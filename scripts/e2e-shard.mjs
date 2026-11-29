@@ -41,7 +41,7 @@ const SHARDS = {
   2: 'hostlayout boardgame remotebuzz partnersend boardedit partnerteams partnerrandom deal editorfixes multislide autosend hostroom',
   3: 'smoke audio save videoedit buzzerfiles themes goon editormedia lists everyone links phonepanel stageitems',
   4: 'stream editorfeatures hosting partnerjudge pregame board finalcards datasafety dealwheel playcopies update boardimages',
-  5: 'buzzerroom desktop fullshow layers cardlimits phonewager phonecards savedcards partnerphones channel rounds pass',
+  5: 'buzzerroom desktop fullshow layers cardlimits phonewager phonecards savedcards partnerphones channel rounds pass partnersides',
 };
 const NOT_TESTS = new Set(['helpers', 'mediafixtures']);
 

@@ -1,0 +1,213 @@
+// @ts-check
+// 🤝 Partner clues played by sides (the clue's Who plays). The picker against everyone else: every other player is on the
+// partner's side as it opens, the stage says "Ann vs everyone else" and "everyone else describes → Ann guesses", and ✔ Got
+// it scores everyone on both sides (each the side's share). The wheel picks partners: it spins until there are as many as
+// the clue wants, never one twice, then Show question ▶. Two teams made as it opens: each player's chip puts them on the
+// other side, then the picker's, then out; PARTNER UP! shows both sides. And the editor's Who plays sets it.
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import {
+  appFile,
+  assert,
+  assertEq,
+  boardTilesIn,
+  editorReady,
+  failureShots,
+  hostPanelIn,
+  launchChromium,
+  openGameFile,
+  packGame,
+  playerRowsIn,
+  resultsPath,
+  section,
+  stageBoxIn,
+  until,
+} from './helpers.mjs';
+
+const file = appFile();
+/** @param {string} id @param {string} t */
+const text = (id, t) => ({
+  id,
+  x: 160,
+  y: 300,
+  w: 1600,
+  h: 300,
+  rotation: 0,
+  opacity: 1,
+  zIndex: 1,
+  kind: 'text',
+  text: t,
+  font: 'Inter',
+  size: 90,
+  weight: 700,
+  italic: false,
+  underline: false,
+  uppercase: false,
+  color: '#ffffff',
+  align: 'center',
+  vAlign: 'middle',
+  lineHeight: 1.2,
+  letterSpacing: 0,
+  autoFit: true,
+});
+/** @param {string} id @param {object} sides */
+const partnerClue = (id, sides) => ({
+  id,
+  value: null,
+  type: 'partner',
+  partner: { game: 'describe', giver: 'partner', got: { giver: 50, guesser: 100 }, missed: { giver: 0, guesser: 0 }, points: 'custom', ...sides },
+  questionSlide: { background: {}, elements: [text(`${id}q`, 'Describe a cat')] },
+  answerSlide: { background: {}, elements: [text(`${id}a`, 'Cat')] },
+  cards: [],
+});
+const game = {
+  id: 'g_partner_sides',
+  version: 2,
+  title: 'Partner sides',
+  settings: {
+    allowNegativeScores: true,
+    deductOnWrong: false,
+    defaultTimerSeconds: 30,
+    finalTimerSeconds: 30,
+    currencySymbol: '$',
+    rollOffDie: 20,
+    pickerFollowsAward: true,
+    timerAutoStart: false,
+    roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' },
+    maxPlayers: 8,
+  },
+  players: ['Ann', 'Bob', 'Cat', 'Dan', 'Eve'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4'][i] })),
+  rounds: [
+    {
+      id: 'r1',
+      name: 'Round 1',
+      mode: 'board',
+      values: [400],
+      dailyDoubleCount: 0,
+      categories: [
+        { id: 'c1', title: 'Everyone', clues: [partnerClue('q1', { sides: 'everyone' })] },
+        { id: 'c2', title: 'Pick two', clues: [partnerClue('q2', { sides: 'pick', sideCount: 2 })] },
+        { id: 'c3', title: 'Teams', clues: [partnerClue('q3', { sides: 'teams' })] },
+        { id: 'c4', title: 'One', clues: [partnerClue('q4', {})] },
+      ],
+    },
+  ],
+  media: [],
+  audio: {},
+  wheels: [],
+  dice: [],
+  theme: {},
+};
+const packPath = resultsPath('partner-sides.brainrot');
+writeFileSync(packPath, await packGame(game, {}));
+
+const browser = await launchChromium();
+const errors = [];
+try {
+  const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => (errors.push(`dialog: ${d.message()}`), d.accept()));
+  await page.goto(pathToFileURL(file).href);
+  await openGameFile(page, packPath);
+  await page.getByText(/^Opened “/).waitFor();
+  await editorReady(page);
+
+  section('The editor’s Who plays');
+  await page.locator('[data-tile="3,0"]').click();
+  const sides = page.locator('[data-partner-sides]');
+  await sides.waitFor();
+  assertEq(await sides.inputValue(), 'one', 'a partner clue without sides is the picker and one partner');
+  await sides.selectOption('pick');
+  await page.getByLabel('How many partners').waitFor();
+  assertEq(await page.getByLabel('How many partners').inputValue(), '2', 'partners the wheel picks: 2 to start with');
+  await sides.selectOption('one');
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  await page.getByRole('button', { name: 'Start game ▶' }).click();
+  await page.locator('main.play').waitFor();
+  const panel = hostPanelIn(page);
+  const stage = stageBoxIn(page);
+  const box = panel.locator('[data-partner-panel]');
+  const sidesLine = panel.locator('[data-partner-sides-line]');
+  /** Open a tile, Ann picking it. @param {number} n */
+  const open = async (n) => {
+    await boardTilesIn(page).nth(n).click();
+    await box.waitFor();
+    const ann = box.getByRole('button', { name: 'Ann picked it' });
+    if (await ann.count()) await ann.click();
+  };
+
+  section('The picker against everyone else');
+  await open(0);
+  assertEq(await sidesLine.innerText(), 'Ann vs everyone else', 'every other player is on the partner’s side as it opens');
+  assertEq(
+    await stage
+      .locator('.pu-pair')
+      .innerText()
+      .then((t) => t.replace(/\s+/g, ' ').trim()),
+    'Ann vs everyone else',
+    'PARTNER UP! says so',
+  );
+  await page.keyboard.press('n');
+  await until(async () => (await stage.locator('[data-partner-badge]').count()) === 1, 'the parts badge');
+  assertEq((await stage.locator('[data-partner-badge]').innerText()).trim(), '🗣️ everyone else describes → 🎯 Ann guesses', 'the badge names the parts');
+  await panel.getByRole('button', { name: /Got it/ }).click();
+  await until(async () => (await playerRowsIn(page).first().innerText()).includes('$400'), 'the points');
+  const rows = (await playerRowsIn(page).allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+  assert(
+    rows[0].includes('$400') && rows.slice(1).every((r) => r.includes('$200')),
+    `✔ Got it scores everyone: the guesser all of it, each describer half (${rows.join(' / ')})`,
+  );
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).first().waitFor();
+
+  section('Partners the wheel picks');
+  await open(1);
+  const spin = panel.locator('[data-partner-sides] button', { hasText: /Spin/ });
+  for (const n of [1, 2]) {
+    await spin.click();
+    await until(async () => (await sidesLine.innerText()).split(' vs ')[1]?.split(', ').length === n, { timeout: 12_000, what: `partner ${n} from the wheel` });
+  }
+  const [, partners] = (await sidesLine.innerText()).split(' vs ');
+  assert(new Set(partners.split(', ')).size === 2 && !partners.includes('Ann'), `two partners, never the picker, never one twice (${partners})`);
+  await until(async () => (await spin.count()) === 0, 'no more spins once there are two');
+  await page.keyboard.press('n');
+  await page.keyboard.press('n');
+  await until(async () => (await stage.locator('[data-partner-badge]').count()) === 1, 'the parts badge');
+  assert((await stage.locator('[data-partner-badge]').innerText()).includes('describe → 🎯 Ann guesses'), 'two describe, Ann guesses');
+  await panel.getByRole('button', { name: /Missed/ }).click();
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).first().waitFor();
+
+  section('Two teams made as it opens');
+  await open(2);
+  const chip = (/** @type {string} */ name) => panel.locator('[data-partner-sides] button', { hasText: name });
+  await chip('Bob').click();
+  await chip('Bob').click();
+  await chip('Cat').click();
+  await chip('Dan').click();
+  await chip('Eve').click();
+  await chip('Eve').click();
+  await chip('Eve').click();
+  assertEq(await sidesLine.innerText(), 'Ann, Bob vs Cat, Dan', 'Bob on Ann’s side, Cat and Dan on the other, Eve out again');
+  assertEq(
+    await stage
+      .locator('.pu-pair')
+      .innerText()
+      .then((t) => t.replace(/\s+/g, ' ').trim()),
+    'Ann Bob vs Cat Dan',
+    'PARTNER UP! shows both sides',
+  );
+  await page.keyboard.press('n');
+  await until(async () => (await stage.locator('[data-partner-badge]').count()) === 1, 'the parts badge');
+  assertEq((await stage.locator('[data-partner-badge]').innerText()).trim(), '🗣️ Cat & Dan describe → 🎯 Ann & Bob guess', 'the badge names both sides');
+  assertEq(errors, [], 'no errors');
+  console.log('Partner sides passed.');
+} catch (e) {
+  await failureShots('partnersides', browser);
+  console.error(errors);
+  throw e;
+} finally {
+  await browser.close();
+}
