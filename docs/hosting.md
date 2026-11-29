@@ -107,7 +107,10 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
 
 - **A player**, anywhere on the host screen: this moment's actions for them, then **★ Make the picker**,
   **✎ Set the score…** and, last, **🗑 Remove player…**.
-- **The stage**: the blue button's step, then the moment's own actions, each with its key.
+- **The stage**: the blue button's step, then the moment's own actions, each with its key, then **🔤 Text here…**,
+  **🖼️ Picture here…** and **📋 Paste a picture** (see [Pictures and text on the stage](#pictures-and-text-on-the-stage)).
+  A tile's menu has them too.
+- **A picture or text box you put on the stage**: edit, duplicate, lock, cover, delete.
 
 ## Playing a clue
 
@@ -129,6 +132,49 @@ place, you can also click that on your stage to play or pause it. If it won't pl
 
 **± Adjust score** gives a different amount. **↩ Put back (keep tile)** (`Shift+Esc`) closes the clue but keeps the
 tile playable.
+
+### Pictures and text on the stage
+
+At any moment of the game (the board, a clue's slide or its answer, the Final, the end…) you can put a picture or some
+words on the stage, say to show a meme or write who's winning a side bet. Not in RPG or board-game rounds, which have
+**✎ Improvise** and their own objects.
+
+- **Add one**: right-click the stage (or a tile) for **🔤 Text here…** or **🖼️ Picture here…**. Text is typed in the
+  panel's strip, then **🔤 Add text**. You can also drop a picture file on the stage, or copy a picture and press
+  `Ctrl+V` (or **📋 Paste a picture**). It goes on where you clicked or dropped it.
+- **Move it**: click it to pick it, then drag it. Drag its handles to resize it and the round knob above it to turn
+  it. Hold `Shift` to move in a straight line, to stretch a picture out of shape (or keep a text box's shape), or to
+  turn in 15° steps. The arrow keys move the picked one too (`Shift`: further). Click beside it, or press `Esc`, to put
+  it down: that click does nothing else, so it won't open a tile by accident.
+- **Its menu** (right-click it): ✎ Edit its words… or 🎨 Edit the picture… (also a double-click or `Enter`),
+  ⚙ Advanced edit… (style, size, layers: the slide editor), ⧉ Duplicate (`Ctrl+D`), ⬆ Bring to front, ⬇ Send to back,
+  🔒 Lock where it is, 📌 On every screen (it stays on every screen until you choose 📍 Only on this screen), a cover,
+  and 🗑 Delete (`Delete`).
+- It belongs to the moment you put it on: it goes when the clue goes on to its answer, and comes back if you go back.
+  It's only for this game; the game file doesn't change. Each change is one step for `Ctrl+Z`.
+
+In a single window viewers see everything you do, the frame and handles too, and the advanced editor says so. There
+**🖼️ Picture here…** opens a file from your computer instead of the game's pictures (whose names could give an answer
+away), and undo steps say "a picture", never its name or words.
+
+### Covered pictures and reveal boards
+
+Any item can be covered: viewers see a numbered card, a heavy blur or nothing in its place until you uncover it. Set it
+in the editor (a slide item's **Covered in play**: Under a numbered card, Blurred or Hidden; a card can have its own
+words and color), or on the stage from a picture's menu (**🙈 Cover it with a numbered card**, **with a blur**, **with
+nothing (hidden)**).
+
+- **Uncover one**: click it on your stage (one you put on the stage: click it once to pick it, then again), or press
+  its button in the host panel's **🙈 Covered** row (the buttons say
+  what the cards say, never what's under them). Press it again to cover it again.
+- **✨ Uncover all**, in that row or the stage's menu, shows the rest at once; **🙈 Cover them all again** puts them back.
+- With the audience window open, your copy of the stage shows the covered ones faded, with a 🙈 label. In a single
+  window you see what viewers see (a hidden one isn't there to click: use the 🙈 Covered row), and you can't edit a
+  covered one until you uncover it.
+
+**A reveal board**: make a tile whose slide holds covered pictures (cards 1, 2, 3…), and tick **No answer (just its
+slides)** in its clue editor. In play, uncover them one by one as the players (or teams) pick them. There's no
+**👁 Reveal answer** on that tile: after its last slide the blue button is **▦ Done ▶ board**.
 
 ### Daily Doubles
 

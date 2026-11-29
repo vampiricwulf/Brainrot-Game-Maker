@@ -67,6 +67,22 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Y` | Open YouTube or online media in its own window |
 | `?` | Every key, with a filter |
 
+## A picture or text box on the stage
+
+With one you put on the stage picked (click it), these keys act on it first (it's put down when the moment changes or
+you click the host panel; `Enter` still awards with players picked, and the arrows still seek a video or sound on
+screen):
+
+| Key | Action |
+|---|---|
+| `Esc` | Put it down |
+| `Delete` or `Backspace` | Take it off the stage |
+| `Enter` | Edit it: a text box's words, or the picture editor |
+| `Ctrl+D` | Duplicate it |
+| Arrow keys / `Shift`+arrows | Move it 10 / 50 pixels |
+| `Ctrl+V` | Put a copied picture on the stage (nothing needs to be picked) |
+| `Shift` while dragging | Move in a straight line; turn in 15° steps; a picture's corner stretches it (a text box's keeps its shape) |
+
 ## RPG and board-game rounds
 
 | Key | Action |

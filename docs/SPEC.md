@@ -135,7 +135,9 @@ Clue {
   hostNotes?: string,               // shown only in host view
   timerSeconds?: number | null,     // override
   tileFace?: { text?: RichText, image?: MediaRef },  // optional custom tile face instead of the value ("???", emoji, meme)
-  empty?: boolean                   // blank tile (not playable)
+  empty?: boolean,                  // blank tile (not playable)
+  noAnswer?: true                   // No answer (just its slides): no Reveal step, ▦ Done ▶ board after the last slide;
+                                    //   its answer slide is kept, unused (a board of covered pictures, say)
 }
 
 FinalRound { category: RichText, categorySlide: Slide, questionSlide: Slide, answerSlide: Slide, timerSeconds, music?: MediaRef }
@@ -147,8 +149,14 @@ Slide {
 }
 
 SlideElement = TextEl | ImageEl | VideoEl | AudioEl | ShapeEl | EmbedEl
-  common: { id, x, y, w, h, rotation, opacity, zIndex, entrance?: Animation, locked? }
+  common: { id, x, y, w, h, rotation, opacity, zIndex, entrance?: Animation, locked?, cover?: Cover }
   // coordinates are in a fixed 1920x1080 logical space, scaled to fit
+
+// Covered in play: viewers see a card, a blur or nothing in the item's place until the host uncovers it
+// (Session.uncovered). Resolved when it's drawn: the slide itself never changes.
+Cover { look: CoverLook, label?: string /* the card's words, ≤ 40; left out: its number, 1, 2, 3… */,
+        color?: string /* the card's color; left out: the theme's tile color */ }
+CoverLook = 'card' | 'blur' | 'hidden'     // a hand-written unknown look is read as 'card'
 
 TextEl  { text: RichText, font, size, weight, italic, underline, color, align, vAlign,
           lineHeight, letterSpacing, stroke?:{color,width}, shadow?:{color,x,y,blur},
@@ -198,7 +206,12 @@ Session {
   gameId, players: Player[] /* {id,name,color,score} */,
   used: Record<clueId, true>, currentRound, scoreLog: ScoreEvent[],
   currentPickerId?: string,         // who picks the next clue (set by roll-off or by the host)
-  finalWagers?: Record<playerId, number>
+  finalWagers?: Record<playerId, number>,
+  stageItems?: Record<string, SlideElement[]>,  // pictures and text boxes the host put on the stage during the game,
+                                    //   by the moment they're on (stageitems.ts stageMoment: the board, a clue's question
+                                    //   slide or answer, a Final's step, a slides round's slide, the end…); '*' (STAGE_EVERY):
+                                    //   on every screen. Never written into the game's slides.
+  uncovered?: Record<elementId, true>  // covered items the host uncovered (a slide's, or one put on the stage)
 }
 ScoreEvent { id, ts, playerId, delta, reason: string /* "Round 1 · Memes $400" */, clueId? , undone? }
 RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* label(s) or numbers */,
@@ -282,6 +295,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   games): with phone buzzers its phones offer no Pass (§6.3), and the tile wears a 🚫 badge on the board (", no Pass"
   in its spoken label). On a ✍ clue, a Daily Double or a partner clue, and in the Final's editor, it shows ticked and
   greyed, its tooltip saying why: those never offer Pass, and their tiles wear no 🚫.
+- Every clue editor has **No answer (just its slides)** after ⬚ Empty tile (greyed on an empty tile; `Clue.noAnswer`):
+  the tile is its question slides alone, with no Reveal step (§6.3), say a board of covered pictures the host uncovers
+  as the players (or teams) pick them. Its answer slide is kept, unused, and the checklist and the validation panel
+  don't count it as a missing answer.
 - Tile badges show the clue type (DD, wheel, dice), whether media is attached, and whether the answer is missing.
 - **Daily Doubles**: toggle any tile as a DD by hand, or press **Randomize Daily Doubles** to place `dailyDoubleCount`
   of them at random, one a category (asked for more, it places what fits, says “Placed 6 of 8 Daily Doubles: one a
@@ -380,6 +397,13 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   box, and inline rich text (per-word color and bold).
 - **Effects / animations** (entrance, per element): none, fade, pop/zoom, slide from edge, typewriter
   (text), shake, and spin. Optional delay. Plays when the slide is shown.
+- **Covered in play** (the Inspector's section on a clue's, a Final's, a slides round's and the tiebreaker's slides, and
+  on the stage's items in play; never a 🤫 card's, nor an RPG screen's or a board's pictures, `ElementBase.cover`): Not covered · Under a numbered card ·
+  Blurred · Hidden. A card has **Card's words** (up to 40 letters; left empty, its number among the slide's items with
+  a cover, 1, 2, 3…, in their order, which doesn't change as they're uncovered) and **Card's color** (the theme's tile
+  color until set). In the editor a covered item shows as it is, with a 🙈 badge of its card's words. In play
+  viewers see the card, the item blurred, or nothing, until the host clicks it or uncovers it from its menu or the host
+  panel's 🙈 Covered row (§6.2), one at a time or all at once.
 - "Apply style to all clues in round/game" and "Save as slide template."
 - Default template: centered, auto-fit clue text in the classic style.
 
@@ -1000,7 +1024,72 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   in a box `Alt+drag`, Select everything here, ＋ Text here…, 🗺 Full map `J`, the map for viewers `V`, 🤝 Regroup `G`). While the check is open, a right-click on the stage
   doesn't open it: the check flashes, as a click does. In one window (on stream) it shows only words the panel shows:
   names and steps, never a card's words, a part, a wager or a typed answer, and ↶ Undo without its step's name. A
-  tile's menu shows its keys too (▶ Open `Enter`, ⬛ Cover the screen `K`).
+  tile's menu shows its keys too (▶ Open `Enter`, ⬛ Cover the screen `K`). After the ways out, a group of the stage's
+  own items (below): **🔤 Text here…**, **🖼️ Picture here…** and **📋 Paste a picture** `Ctrl+V` (from `Shift+F10`,
+  with no spot pointed at, **🔤 Add text…** and **🖼️ Add a picture…**, put in the middle), then, while anything on stage
+  has a cover, **✨ Uncover all (2)** (how many are still covered) or, all uncovered, **🙈 Cover them all again**. A
+  tile's menu has them too, after a line, before ⬛ Cover the screen (the board fills the stage, so the spot is where
+  the tile was clicked). The three adds are greyed under ⬛ Cover ("The screen is covered: uncover it first (K)") and
+  while a tool or anything else is over the stage ("Close what's over the stage first").
+- **Pictures and text on the stage** (`src/lib/stageitems.ts`, `src/play/StageItems.svelte`, `src/play/host/stageops.ts`):
+  at any moment of the game (the board, a round's title card, a clue's question slide, its answer, a Daily Double's
+  splash, PARTNER UP!, each of the Final's steps, a slides round's slide, the tiebreaker, the end), never before it
+  starts nor in an RPG or board-game round (whose stages have objects of their own), the host puts pictures and text
+  boxes on the stage. They're the session's (`Session.stageItems`), kept under the moment they were put on
+  (`stageMoment`, the same key in both windows; a slide by its own id, so slides added or moved in the editor before
+  a resume with the edits keep theirs), so they come back with it (the clue's second slide, its answer) and go
+  with it; **📌 On every screen** keeps one on every moment. They're never written into the game's slides. Their layer
+  is over the moment (the board, a slide, its caption and dots) and under a tool, the countdown and the cover.
+  - *Adding*: 🔤 Text here… asks for the words in the panel's strip ("Text to put here on the stage:", Cancel · **🔤
+    Add text**), and the box goes where the stage was clicked; 🖼️ Picture here… opens the picture picker there (the
+    game's pictures, a file from this computer, a link). A picture file dropped on the stage, or `Ctrl+V` with a
+    picture copied (not while typing, nor with a window open over the game), goes on too, at its own shape (several dropped at
+    once a little apart); 📋 Paste a picture reads the clipboard (the browser may ask; where it can't, a toast says to press
+    `Ctrl+V` on the stage). A file goes into the game being played, as any file added during it. A game file dropped
+    there still opens as one does anywhere. The new item is picked.
+  - *Moving it* (the host's stage only): a click picks an item (a blue frame, 8 handles and a turn knob above it); a drag
+    moves it, its handles resize it (the opposite side or corner stays put, even turned) and the knob turns it. With
+    `Shift` a move keeps to one direction, a picture's corner lets go of its shape (a text box's corner keeps it: the
+    other way round), and a turn goes in 15° steps (without, it settles on a quarter turn within 4°). At least 60 px of
+    it stays on the stage, and it gets no smaller than 24 px. Each drag is one undo step ("Move a picture", "Resize a
+    text box", "Turn a picture"). A 🔒 locked one doesn't move and shows no handles. A press on the stage beside the
+    picked item only puts it down: that click opens no tile and does no step. A double-click (or `Enter`) edits it: a
+    text box's words, asked in the panel's strip ("The text box's words:", **✎ Change**), a picture in the picture
+    editor. In one window the frame and handles are on the stream too: put it down (`Esc`) when it's placed. It's put
+    down by itself when the moment changes and by a press anywhere off the stage (the host panel), so the keys are the
+    game's again; while it's picked, `Enter` still awards with players picked (and presses a tile or button the keys
+    are on), and the arrows seek a video or sound on screen rather than move it. A drag cut short (the touch taken by
+    the system) is still its step.
+  - *Its menu* (a right-click on it, which picks it; `itemMenu`), headed "🖼️ Picture on the stage" or "🔤 Text box on
+    the stage" ("Covered picture" with a cover): ✎ Edit its words… or 🎨 Edit the picture… (filters, crop, draw) `Enter` · ⚙ Advanced edit…
+    (style, size, layers) · ⧉ Duplicate `Ctrl+D` (40 px down and right, picked) · ⬆ Bring to front · ⬇ Send to back ·
+    🔒 Lock where it is / 🔓 Unlock (it moves again) · 📌 On every screen / 📍 Only on this screen · its cover: 🙈 Cover
+    it with a numbered card · with a blur · with nothing (hidden) (the look it has greyed), and once it has one, 👁
+    Uncover it or 🙈 Cover it again and ✕ Take its cover off · 🗑 Delete `Delete`. A right-click on a slide's covered item
+    gives "🙈 A covered item": 👁 Uncover it, then the adds.
+  - *⚙ Advanced edit…* (`src/play/LiveItemsEditor.svelte`): the slide editor on the moment's items ("⚙ Items on the
+    stage", or "⚙ Items on every screen"), the slide on stage under them as a guide only; it and the picture editor work
+    on the game being played (`app.editGame = app.playGame`) and the host's keys are off while it's open. Everything
+    done there is one undo step ("Edit the stage's items", "Edit a picture on the stage"). With an audience window it
+    says "Viewers see changes as you make them."; in one window "One window: viewers see this editor, covered items
+    too. Open 📺 Audience to edit off stream." `Esc` or Done closes it.
+  - *In one window* (on stream): 🖼️ Picture here… opens a file from this computer in the computer's own window instead
+    of the picker (which would show the game's pictures and their names); a picture the game already has is used
+    without a toast naming it; the steps (undo, 📜 Log) say "a picture", "a text box", "a covered picture", never a file
+    name or the words; and a covered item isn't edited until it's uncovered ("Uncover it first: in one window, viewers
+    see what you edit").
+- **Covered items** (`ElementBase.cover`, set in the editor's Inspector, §5.3, or from a stage item's menu): until the
+  host uncovers one, viewers see its card (its words or number, in its color), the item blurred, or nothing. In one
+  window the host sees what viewers see; the host's copy with an audience window shows it as it is, faded and dashed,
+  with a 🙈 badge of its card's words. A click on a slide's covered item on the host's stage uncovers it (and does
+  nothing else); it comes out with a quick turn. One the host put on the stage is picked by a first click (to move it,
+  still covered) and uncovered by a click on it picked, unless that's half of a double-click (which edits it, still
+  covered). A slide's hidden item has nothing to click in one window: it's uncovered from
+  the row below or ✨ Uncover all. Uncovering is the session's (`Session.uncovered`), each one an undo step ("Uncover an
+  item", "Uncover 3 items", "Cover an item again"). **The host panel's 🙈 Covered row** (`host/CoverRow.svelte`, under
+  the media row, only while something on stage has a cover) has a button for each, by its card's words (never what's
+  under it): one press uncovers it (it then shows 👁, faded), another covers it again; then **✨ Uncover all**, or
+  **🙈 Cover them all again** once none is left covered.
 - **The board-game and RPG stage by keyboard**: the host's board-game board is one Tab stop (a roving tabindex: the space
   the keys were last on, else the turn player's, else Start), the arrows go to the nearest space that way (spaceToward,
   as in the editor), `Enter` or `Space` opens its card (the controls come back for it) and `Shift+F10` its menu. A space
@@ -1214,6 +1303,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      so a tile can be purely "spin the punishment wheel" with no question at all.
    - *Dice clue*: the dice roll animation, then the outcome. The question slide is optional too.
    - For wheel/dice tiles with no question, the scoring panel stays available but is collapsed by default.
+   - *No answer* (`Clue.noAnswer`, `answerless()` in session.ts, as a wheel or dice tile with nothing to ask): its
+     question slides are all it shows (a board of covered pictures the host uncovers as the players or teams pick them,
+     say). There's no 👁 Reveal answer anywhere (the flow row, the stage's menu, the check): after its last slide the
+     blue button is ▦ Done ▶ board, and `R` only says "Nothing to reveal: this tile has no answer (▦ Done ▶ board when
+     it's over)". Scoring works as on any clue.
 3. Optional timer starts automatically or manually. At 0: flash/shake + "TIME'S UP" banner, plus the optional user
    audio `timesUpAudio`. Nothing else happens automatically: no auto-reveal and no auto-scoring (phones send words
    typed in a ✍ box and not sent, marked unfinished, which then count as in: see ✍ Everyone answers). A right answer or the
@@ -1318,6 +1412,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   on the same clue, the same player's Final verdict, or for an award that made its player the picker or a Final
   verdict, a step that set the picker or the Final; for a picker award, another one), and for the next Redo. A score
   turned off in 📜 Log › Scores keeps ↷ Restore. Steps (moves, items, tiles…) have no "just this".
+- The stage's own items (§6.2) are steps too, each named without what's in it: Put a picture on the stage, Put a
+  text box on the stage, Move / Resize / Turn a picture (one drag), Change a text box, Duplicate, Bring to the front,
+  Send to the back, Lock, Show on every screen, Cover, Take off the stage; Uncover an item, Uncover 3 items, Cover an item
+  again; Edit the stage's items (all of ⚙ Advanced edit…). Their undo puts back `Session.stageItems` and
+  `Session.uncovered` (toolset.ts `PARTS`).
 - Session state (scores, used tiles, round, log) is autosaved to IndexedDB after every change for **crash recovery**.
 
 ### 6.6 Global tools (available anytime from the toolbar)
@@ -1452,6 +1551,12 @@ moves something adds its line there. The main keys:
 | `A` / `Shift+A` | Open or focus the audience window / the scores-only window |
 | `L` · `H` · `F` · `?` | Log · hide host controls · full-screen · the key list |
 
+With an item the host put on the stage picked (§6.2), its keys come before every other key (`Esc` doesn't go back to
+the board, `Enter` doesn't award, the arrows don't seek): `Esc` puts it down, `Delete` or `Backspace` takes it off the
+stage, `Enter` edits it (a text box's words, a picture in the picture editor), `Ctrl+D` duplicates it (the copy
+picked), and the arrows move it 10 px (`Shift`: 50; not a locked one), each press one undo step. They come after
+the check's keys and `Shift+F10`.
+
 The keys window's During the game part has a group for the blue button and the check (`BLUE` in hostkeys.ts) right
 after Everywhere: `N`, `Shift+N`, `Shift`+click, where `Enter` is Next (a round's title card and categories, a slides
 round with the keys on the blue button, PARTNER UP! before the question, a Daily Double's or the Final's wager box) and
@@ -1480,6 +1585,11 @@ back on the tile) instead of opening it; while the keys are there, number keys t
 ## 7. Audience View Requirements
 - Always renders at 16:9, letterboxed to fit any window size. Designed for a 1920×1080 capture.
 - Never renders answer slides, host notes, DD locations, or wagers until they are explicitly revealed.
+- A covered item (§6.2) is never drawn until the host uncovers it: a card is drawn in its place, or nothing (hidden);
+  blurred, the item itself is drawn under a heavy blur (a video, a sound or an online player can't be blurred: it gets
+  the card, so nothing plays). Phones never get a covered text box's words in the question's text, nor 🤫 Send a card's
+  "what's on stage" a covered item, nor a screen reader its words, until it's uncovered. The pictures and text boxes the host put on the stage are drawn
+  over the moment as on the host's stage, without their frame or handles.
 - Smooth transitions: tile zoom (a clue's question the first time it shows; its next slides, its answer and its question
   again come in quietly), slide fade, score tick animations, and a board-fill animation at round start. Each step
   arrives as one picture (the session and what's over it in one message), as on the host's own copy.
@@ -1674,6 +1784,9 @@ checked by Vitest; **manual** = not automated yet.
 | Round intro | TV-style: title card, tile fill, click-to-reveal categories. Each step can be turned off. |
 | Tile face | Value by default; optional custom text/image |
 | Timer end | Visual + optional user sound. No auto-reveal. |
+| Pictures and text put on the stage in play | The session's, kept by the moment they're on (or on every screen), never written into the game's slides: the game stays as it was written, and they go with Undo, a reload and the audience window like any other step. |
+| Covered items | A cover is the item's (`ElementBase.cover`); what's uncovered is the session's. Both are resolved when the item is drawn, so a slide never changes in play and a rematch starts covered. |
+| No answer | A clue flag (`Clue.noAnswer`), not a clue type: any tile can be its slides alone, and it keeps its type, value, cards and answer slide. |
 
 ## 15. Open Questions
 None at the moment. Risks are handled in the design: the YouTube popup fallback, and codec warnings on media import.
