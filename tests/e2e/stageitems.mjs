@@ -1,0 +1,323 @@
+// @ts-check
+// Pictures and text boxes the host puts on the stage during the game, and covered items. One window: the stage's menu
+// (a tile's too, as the board fills the stage) adds text there (typed in the panel's strip) and a picture; a picture
+// file dropped on the stage goes where it's dropped. An item drags, resizes by a handle, and has its own menu (cover it,
+// delete…); a press beside the picked one only puts it down (the tile under it doesn't open). Items stay with their
+// moment: the board's come back on the board, a clue's question and answer have their own. Delete and Ctrl+Z.
+// A No answer tile of covered pictures (a card, a blur, hidden): viewers see the card's number, never the picture under
+// it, and nothing of a hidden one; a click on one, or its button in the panel's Covered row, uncovers it; the blue
+// button goes to Done ▶ board (no Reveal). Two windows: the audience window draws the items and the covers; the host's
+// copy shows a covered picture faded. In one window no file name reaches the host panel or a toast.
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import {
+  appFile,
+  assert,
+  assertEq,
+  boardTilesIn,
+  confirmStrip,
+  editorReady,
+  failureShots,
+  hostPanelIn,
+  launchChromium,
+  menuLines,
+  openGameFile,
+  openMenu,
+  packGame,
+  png,
+  resultsPath,
+  section,
+  stageBoxIn,
+  toastsIn,
+  until,
+} from './helpers.mjs';
+
+const file = appFile();
+// (Every file's name carries "zqxw": none may show in the host panel or a toast in one window.)
+const files = { red: png(220, 30, 30, 60, 60), green: png(30, 200, 60, 60, 60), blue: png(40, 60, 220, 60, 60) };
+/** @param {string} t @param {number} [y] */
+const text = (t, y = 60) => ({
+  id: `t_${t.replace(/\W/g, '')}`,
+  x: 160,
+  y,
+  w: 1600,
+  h: 160,
+  rotation: 0,
+  opacity: 1,
+  zIndex: 1,
+  kind: 'text',
+  text: t,
+  font: 'Inter',
+  size: 90,
+  weight: 700,
+  italic: false,
+  underline: false,
+  uppercase: false,
+  color: '#ffffff',
+  align: 'center',
+  vAlign: 'middle',
+  lineHeight: 1.2,
+  letterSpacing: 0,
+  autoFit: true,
+});
+/** @param {string} id @param {string} media @param {number} x @param {object} cover */
+const pic = (id, media, x, cover) => ({ id, x, y: 300, w: 500, h: 500, rotation: 0, opacity: 1, zIndex: 2, kind: 'image', media, fit: 'cover', cover });
+const game = {
+  id: 'g_stage_items',
+  version: 2,
+  title: 'Stage items',
+  settings: {
+    allowNegativeScores: true,
+    deductOnWrong: false,
+    defaultTimerSeconds: 30,
+    finalTimerSeconds: 30,
+    currencySymbol: '$',
+    rollOffDie: 20,
+    pickerFollowsAward: true,
+    timerAutoStart: false,
+    roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' },
+    maxPlayers: 8,
+  },
+  players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i] })),
+  rounds: [
+    {
+      id: 'r1',
+      name: 'Round 1',
+      mode: 'board',
+      values: [200, 400],
+      dailyDoubleCount: 0,
+      categories: [
+        {
+          id: 'c1',
+          title: 'Pick a box',
+          clues: [
+            {
+              id: 'q1',
+              value: null,
+              type: 'standard',
+              noAnswer: true,
+              questionSlide: {
+                background: {},
+                elements: [
+                  text('Pick one!'),
+                  pic('e1', 'red', 120, { look: 'card' }),
+                  pic('e2', 'green', 710, { look: 'blur' }),
+                  pic('e3', 'blue', 1300, { look: 'hidden' }),
+                ],
+              },
+              answerSlide: { background: {}, elements: [text('')] },
+            },
+            {
+              id: 'q3',
+              value: null,
+              type: 'standard',
+              questionSlide: { background: {}, elements: [text('Q3')] },
+              answerSlide: { background: {}, elements: [text('A3')] },
+            },
+          ],
+        },
+        {
+          id: 'c2',
+          title: 'Plain',
+          clues: [
+            {
+              id: 'q2',
+              value: null,
+              type: 'standard',
+              questionSlide: { background: {}, elements: [text('Q2')] },
+              answerSlide: { background: {}, elements: [text('A2')] },
+            },
+            {
+              id: 'q4',
+              value: null,
+              type: 'standard',
+              questionSlide: { background: {}, elements: [text('Q4')] },
+              answerSlide: { background: {}, elements: [text('A4')] },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  media: Object.entries(files).map(([id, b]) => ({ id, name: `${id}-zqxw.png`, mime: 'image/png', size: b.length, kind: 'image' })),
+  audio: {},
+  wheels: [],
+  dice: [],
+  theme: {},
+};
+const packPath = resultsPath('stage-items.brainrot');
+writeFileSync(packPath, await packGame(game, files));
+
+const browser = await launchChromium();
+const errors = [];
+try {
+  const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => (errors.push(`dialog: ${d.message()}`), d.accept()));
+  await page.goto(pathToFileURL(file).href);
+  await openGameFile(page, packPath);
+  await page.getByText(/^Opened “/).waitFor();
+  await editorReady(page);
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  await page.getByRole('button', { name: 'Start game ▶' }).click();
+  await page.locator('main.play').waitFor();
+  await boardTilesIn(page).first().waitFor();
+
+  const stage = stageBoxIn(page);
+  const items = stage.locator('[data-stage-item]');
+  const strip = confirmStrip(page);
+  const panel = hostPanelIn(page);
+  /** Nothing the host panel or a toast says names a file. */
+  const noNames = async (/** @type {string} */ when) => {
+    const said = `${await panel.innerText()} ${(await toastsIn(page).allInnerTexts()).join(' ')}`;
+    assert(
+      !said.includes('zqxw'),
+      `no file name in the panel or a toast (${when})${said.includes('zqxw') ? `: ${JSON.stringify(said.slice(Math.max(0, said.indexOf('zqxw') - 120), said.indexOf('zqxw') + 40))}` : ''}`,
+    );
+  };
+
+  section('One window: text from a tile’s menu, a picture dropped on the board');
+  await boardTilesIn(page).nth(1).click({ button: 'right' });
+  const lines = await menuLines(page);
+  assert(
+    ['🔤 Text here…', '🖼️ Picture here…', '📋 Paste a picture · Ctrl+V'].every((l) => lines.includes(l)),
+    `a tile's menu adds text and pictures to the board: ${JSON.stringify(lines)}`,
+  );
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Text here/ })
+    .click();
+  await strip.locator('input').fill('Hello stage');
+  await strip.locator('input').press('Enter');
+  await until(async () => (await items.count()) === 1, 'the text box on the stage');
+  assertEq(await stage.locator('[data-stage-items] .slide').innerText(), 'Hello stage', 'the text box says what was typed');
+  await page.keyboard.press('Escape');
+  const red = files.red.toString('base64');
+  await page.evaluate((b64) => {
+    const bin = atob(b64);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const dt = new DataTransfer();
+    dt.items.add(new File([u], 'dropped-zqxw.png', { type: 'image/png' }));
+    const t = /** @type {HTMLElement} */ (document.querySelector('[data-stage-box]'));
+    // (Measured on the stage itself, not its box: the box has the letterbox round it.)
+    const r = /** @type {HTMLElement} */ (t.querySelector('.stage')).getBoundingClientRect();
+    for (const type of ['dragover', 'drop'])
+      t.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width * 0.75, clientY: r.top + r.height * 0.6 }),
+      );
+  }, red);
+  await until(async () => (await items.count()) === 2, 'the dropped picture on the stage');
+  const sb = /** @type {{ x: number, y: number, width: number, height: number }} */ (await stage.locator('.stage').boundingBox());
+  const dropped = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.nth(1).boundingBox());
+  const mid = { x: dropped.x + dropped.width / 2, y: dropped.y + dropped.height / 2 };
+  assert(
+    Math.abs(mid.x - (sb.x + sb.width * 0.75)) < 4 && Math.abs(mid.y - (sb.y + sb.height * 0.6)) < 4,
+    `the picture is centred where it was dropped (${JSON.stringify(mid)})`,
+  );
+  await noNames('after the drop');
+
+  section('Drag, resize, its menu, and a press beside it');
+  await page.mouse.move(mid.x, mid.y);
+  await page.mouse.down();
+  await page.mouse.move(mid.x - 100, mid.y - 50, { steps: 6 });
+  await page.mouse.up();
+  const moved = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.nth(1).boundingBox());
+  assert(Math.abs(moved.x - (dropped.x - 100)) < 3 && Math.abs(moved.y - (dropped.y - 50)) < 3, 'the picture moved with the drag');
+  // The bottom-right handle: a picture keeps its shape.
+  const handle = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.nth(1).locator('.handle').nth(4).boundingBox());
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 60, handle.y + 60, { steps: 6 });
+  await page.mouse.up();
+  const bigger = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.nth(1).boundingBox());
+  assert(
+    bigger.width > moved.width + 40 && Math.abs(bigger.width / bigger.height - moved.width / moved.height) < 0.05,
+    'the corner handle made it bigger, the same shape',
+  );
+  await items.first().click({ button: 'right' });
+  const itemLines = await menuLines(page);
+  for (const l of ['✎ Edit its words… · Enter', '⧉ Duplicate · Ctrl+D', '🙈 Cover it with a numbered card', '🗑 Delete · Delete'])
+    assert(itemLines.includes(l), `the text box's menu has ${l}`);
+  await openMenu(page)
+    .getByRole('menuitem', { name: /numbered card/ })
+    .click();
+  await until(async () => (await stage.locator('[data-stage-items] .cover-card').count()) === 1, 'the text box under a card');
+  assert(!(await stage.locator('[data-stage-items] .slide').innerText()).includes('Hello'), 'in one window, its words are under the card');
+  // Picked, a press on a tile only puts it down; the next one opens the tile.
+  await boardTilesIn(page).nth(3).click();
+  await page.waitForTimeout(300);
+  assertEq(await stage.locator('[data-slide]').count(), 0, 'a press beside the picked item opened nothing');
+  await boardTilesIn(page).nth(3).click();
+  await stage.locator('[data-slide]').waitFor();
+  assertEq(await items.count(), 0, "the board's items aren't on the clue");
+
+  section('A clue’s question and answer have their own items');
+  await stage.click({ button: 'right', position: { x: 200, y: 120 } });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Text here/ })
+    .click();
+  await strip.locator('input').fill('On the question');
+  await strip.locator('input').press('Enter');
+  await until(async () => (await items.count()) === 1, 'a text box on the question');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('r');
+  await stage.locator('[data-slide="answer"]').waitFor();
+  assertEq(await items.count(), 0, 'the answer has none of the question’s');
+  await page.keyboard.press('r');
+  await stage.locator('[data-slide="1"]').waitFor();
+  assertEq(await items.count(), 1, 'back on the question, its text box is there');
+  await items.first().click();
+  await page.keyboard.press('Delete');
+  await until(async () => (await items.count()) === 0, 'Delete took the picked text box off');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await items.count()) === 1, 'Ctrl+Z put it back');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).first().waitFor();
+  await until(async () => (await items.count()) === 2, "the board's two items again");
+
+  section('A No answer tile of covered pictures');
+  await boardTilesIn(page).first().click();
+  await stage.locator('[data-slide]').waitFor();
+  const slideEl = (/** @type {string} */ id) => stage.locator(`.slide-area [data-el="${id}"]`);
+  await until(async () => (await slideEl('e1').locator('.cover-card').innerText()) === '1', 'the card says 1');
+  assertEq(await slideEl('e1').locator('img').count(), 0, 'no picture under a card (one window)');
+  assertEq(await slideEl('e2').locator('.blurred img').count(), 1, 'the blurred one is blurred');
+  assertEq(await slideEl('e3').count(), 0, 'nothing of a hidden one');
+  const row = panel.locator('[data-cover-row]');
+  assertEq(
+    (await row.locator('button').allInnerTexts()).map((t) => t.trim()),
+    ['1', '2', '3', '👁 Uncover all'],
+    "the panel's Covered row, by the cards' words",
+  );
+  assert((await panel.locator('[data-next]').first().innerText()).includes('Done ▶ board'), 'the blue button is Done ▶ board (no Reveal)');
+  await slideEl('e1').locator('[data-uncover]').click();
+  await until(async () => (await slideEl('e1').locator('img').count()) === 1, 'a click uncovered the card');
+  await row.locator('[data-cover="e3"]').click();
+  await until(async () => (await slideEl('e3').locator('img').count()) === 1, "the panel's button uncovered the hidden one");
+  assertEq(await stage.locator('[data-slide]').count(), 1, 'uncovering never went on to the board');
+  await noNames('with covered pictures');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await slideEl('e3').count()) === 0, 'Ctrl+Z covered it again');
+
+  section('Two windows: the audience draws the covers; the host’s copy shows them faded');
+  const [aud] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: '📺 Audience', exact: true }).click()]);
+  aud.on('pageerror', (e) => errors.push(`[audience] ${e.message}`));
+  const audEl = (/** @type {string} */ id) => aud.locator(`.slide-area [data-el="${id}"]`);
+  await until(async () => (await audEl('e2').locator('.blurred img').count()) === 1, 'the audience window blurs the blurred one');
+  assertEq(await audEl('e3').count(), 0, 'the audience window has nothing of the hidden one');
+  assertEq(await audEl('e1').locator('img').count(), 1, 'the uncovered one shows in the audience window');
+  await until(async () => (await slideEl('e3').locator('.under.covered img').count()) === 1, "the host's copy shows the hidden one faded");
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).first().waitFor();
+  await until(async () => (await aud.locator('[data-stage-items] .cover-card').count()) === 1, "the board's covered text box is a card in the audience window");
+  await until(async () => (await stage.locator('[data-stage-items] .under.covered').count()) === 1, "and faded in the host's copy");
+  assertEq(errors, [], 'no errors');
+  console.log('Stage items passed.');
+} catch (e) {
+  await failureShots('stageitems', browser);
+  console.error(errors);
+  throw e;
+} finally {
+  await browser.close();
+}

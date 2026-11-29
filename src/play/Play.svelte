@@ -357,6 +357,8 @@
   import { addPicture, addPictureFile, addText, coverAll, deleteItem, duplicate, itemMenu, nudgeItem, setItemText, uncover, uncoverAll } from './host/stageops';
   import MediaPicker from '../editor/slide/MediaPicker.svelte';
   import { isGameDrop } from '../lib/mediadrop';
+  import { pickFile } from '../lib/fileio';
+  import { ACCEPT } from '../lib/media.svelte';
   import LiveItemsEditor from './LiveItemsEditor.svelte';
 
   let {
@@ -3876,6 +3878,12 @@
 
   function pickPicture(at?: StagePoint): void {
     if (!momentKey) return;
+    // One window: the picker would be on stream over the stage, the game's pictures and their names in it (an answer,
+    // often). A file from this computer instead, in the computer's own window.
+    if (!dual) {
+      void pickFile(ACCEPT.image).then((f) => f && putPictures([f], at));
+      return;
+    }
     const box = document.querySelector('.play [data-stage-box]')?.getBoundingClientRect();
     const x = stagePt?.x ?? (box ? box.left + box.width / 2 : innerWidth / 2);
     const y = stagePt?.y ?? (box ? box.top + box.height / 2 : innerHeight / 2);

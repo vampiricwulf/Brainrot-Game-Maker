@@ -32,7 +32,8 @@ type At = { x: number; y: number };
 export async function addPictureFile(game: Game, session: Session, key: string, file: File | Blob, at?: At): Promise<SlideElement> {
   const why = file instanceof File ? refusal(file, 'image') : file.type.startsWith('image/') ? null : 'That isn’t a picture.';
   if (why) throw new Error(why);
-  const ref = await addMediaFile(game, file, file instanceof File ? file.name : `pasted.${file.type.split('/')[1] || 'png'}`);
+  // (Quiet: a file the game has already is used without a toast naming it, as one window's toasts are on stream.)
+  const ref = await addMediaFile(game, file, file instanceof File ? file.name : `pasted.${file.type.split('/')[1] || 'png'}`, {}, { quiet: true });
   if (ref.kind !== 'image') throw new Error('That isn’t a picture.');
   return addPicture(session, key, ref.id, at);
 }
