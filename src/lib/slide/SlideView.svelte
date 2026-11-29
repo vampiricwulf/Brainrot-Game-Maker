@@ -258,14 +258,22 @@
       sans-serif;
     pointer-events: none;
   }
-  .uncover-hit {
+  /* (Over the item, seen through in every state: the app's buttons light up under the pointer, this one never does.) */
+  .el > .uncover-hit,
+  .el > .uncover-hit:hover:not(:disabled) {
     position: absolute;
     inset: 0;
     margin: 0;
     padding: 0;
     border: 0;
-    background: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     cursor: pointer;
+  }
+  .el > .uncover-hit:focus-visible {
+    outline: 4px solid #ffcc00;
+    outline-offset: 2px;
   }
   .el.hotspot {
     outline: 3px dashed #ffcc00;

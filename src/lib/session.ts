@@ -627,6 +627,14 @@ export function toolOnlyClue(clue: Clue): boolean {
   return (clue.type === 'wheel' || clue.type === 'dice') && questionSlides(clue).every(blankSlide) && blankSlide(clue.answerSlide);
 }
 
+/**
+ * A tile with no answer to reveal: a wheel or dice tile with nothing to ask, or one ticked No answer (its question slides
+ * alone: covered pictures the host uncovers, say). No 👁 Reveal answer: ▦ Done ▶ board follows its last slide.
+ */
+export function answerless(clue: Clue): boolean {
+  return toolOnlyClue(clue) || !!clue.noAnswer;
+}
+
 /** Points were given (and not undone) for this clue: an award, or what its tile's own wheel or dice gave. */
 export function clueScored(session: Session, clueId: string): boolean {
   return session.scoreLog.some((e) => !e.undone && (e.clueId === clueId || e.toolTile === clueId));

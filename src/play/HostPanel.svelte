@@ -55,9 +55,11 @@
     tiebreakHolds,
     tiedForFirst,
     toolOnlyClue,
+    answerless,
     usedTiles,
   } from '../lib/session';
   import MediaControls from './MediaControls.svelte';
+  import CoverRow from './host/CoverRow.svelte';
   import { localMedia } from '../lib/mediactl.svelte';
   import SoundWarnings from './host/SoundWarnings.svelte';
   import TimerControls from './host/TimerControls.svelte';
@@ -570,6 +572,8 @@
   });
   /** A wheel/dice tile with nothing to ask: no answer to reveal (closing the tool goes back to the board). */
   const toolOnly = $derived(session.phase === 'clue' && !!info && toolOnlyClue(info.clue));
+  /** No answer to reveal (a tool-only tile, or one ticked No answer): no 👁 Reveal answer or 🙈 Hide answer buttons. */
+  const noReveal = $derived(session.phase === 'clue' && !!info && answerless(info.clue));
   /** A wheel or dice tile's tool, in words. */
   const toolName = $derived(info?.clue.type === 'dice' ? 'dice' : 'wheel');
   /**
@@ -1454,6 +1458,7 @@
 
   <SoundWarnings {dual} onhelp={onsound} />
   <MediaControls {dual} />
+  <CoverRow {game} {session} />
 
   {#if showPlayers}
     <div
@@ -1637,7 +1642,7 @@
           {:else}
             {@render kept(VERBS.prevSlide.label)}
           {/if}
-          {#if !up && !toolOnly && !toolFirst && next?.flow !== 'reveal'}
+          {#if !up && !noReveal && !toolFirst && next?.flow !== 'reveal'}
             <button class="ghost" data-flow="reveal" onclick={onreveal} title={VERBS.reveal.title}>{@render iconWord(VERBS.reveal.label)}</button>
           {:else}
             {@render kept(VERBS.reveal.label)}
@@ -1649,7 +1654,7 @@
             <button class="ghost" tabindex="-1">{@render iconWord(tb ? FLOW.backToResults.label : VERBS.done.label)}</button>
             <button class="ghost" tabindex="-1">{@render iconWord(VERBS.hide.label)}</button>
           </span>
-          {#if up && !toolOnly}
+          {#if up && !noReveal}
             <button class="ghost" data-flow="reveal" onclick={onreveal} title={VERBS.hide.title}>{@render iconWord(VERBS.hide.label)}</button>
           {:else if tb}
             <!-- (A skip, while the blue button reveals: it asks first while nobody has won it, as the blue one would.) -->

@@ -33,6 +33,7 @@ import {
   tiebreakHolds,
   tiedForFirst,
   toolOnlyClue,
+  answerless,
   typedAnswer,
 } from '../../lib/session';
 import { describeAction, isRespin, needsSource, sliceLabel } from '../../lib/tools';
@@ -566,7 +567,7 @@ function clueStep(c: GoCtx, done = false): Step | null {
   if (done) return doneStep;
   const pos = slidePosition(s, c.game);
   if (pos && !answerShowing(s) && pos.at < pos.of) return n(FLOW.nextSlide(pos.at, pos.of), 'slide', c.act.slide, { flow: 'pager' });
-  if (!toolOnlyClue(info.clue) && !s.revealed) return n(FLOW.reveal, 'reveal', c.act.reveal, { reveals: true, flow: 'reveal' });
+  if (!answerless(info.clue) && !s.revealed) return n(FLOW.reveal, 'reveal', c.act.reveal, { reveals: true, flow: 'reveal' });
   return doneStep;
 }
 

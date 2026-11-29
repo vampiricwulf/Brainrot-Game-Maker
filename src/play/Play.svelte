@@ -69,6 +69,7 @@
     undo,
     blankSlide,
     toolOnlyClue,
+    answerless,
     stepSlide,
     finalStepFix,
     startTiebreaker,
@@ -1952,6 +1953,8 @@
     // phones. (One an older save has revealed still hides.)
     if (session.phase === 'clue' && info && !session.revealed && toolOnlyClue(info.clue))
       return hint(`Nothing to reveal: this tile is just its ${info.clue.type === 'dice' ? 'dice' : 'wheel'}`);
+    if (session.phase === 'clue' && info && !session.revealed && info.clue.noAnswer)
+      return hint('Nothing to reveal: this tile has no answer (▦ Done ▶ board when it’s over)');
     const wasFinalQuestion = session.phase === 'final' && session.finalStep === 'question';
     revealStep(session);
     if (answerShowing(session)) {
@@ -4057,7 +4060,7 @@
     const pos = slidePosition(session, game);
     if (pos)
       out.push({ id: 'slide-', label: VERBS.prevSlide.label, keys: 'Shift+N', disabled: answerShowing(session) || pos.at <= 1, onclick: () => slideStep(-1) });
-    if (!toolOnlyClue(info.clue)) {
+    if (!answerless(info.clue)) {
       const first = toolFirst ? `Close the ${info.clue.type === 'dice' ? 'dice' : 'wheel'} first: the question’s next` : undefined;
       out.push({
         id: 'reveal',

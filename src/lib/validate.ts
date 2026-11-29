@@ -381,7 +381,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
       });
     const tools = playable.filter((c) => c.type === 'wheel' || c.type === 'dice');
     const noQ = playable.filter((c) => !tools.includes(c) && !slideHasContent(c.questionSlide)).length;
-    const noA = playable.filter((c) => !tools.includes(c) && !slideHasContent(c.answerSlide)).length;
+    const noA = playable.filter((c) => !tools.includes(c) && !c.noAnswer && !slideHasContent(c.answerSlide)).length;
     if (noQ) out.push({ text: `${r.name}: ${plural(noQ, 'clue')} with no question`, tab: i, level: 'warn' });
     if (noA) out.push({ text: `${r.name}: ${plural(noA, 'clue')} with no answer`, tab: i, level: 'warn' });
     // (The board editor says so on the tile, by the same rule.)

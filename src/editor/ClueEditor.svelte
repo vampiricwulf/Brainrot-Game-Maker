@@ -666,6 +666,18 @@
           />
           ⬚ Empty tile<span class="more-words">{' '}(not played)</span></label
         >
+        <label
+          class="check"
+          title="No answer: the tile is its question slides alone (covered pictures you uncover as players pick them, say). There's no Reveal: ▦ Done ▶ board follows the last slide."
+          ><input
+            type="checkbox"
+            disabled={clue.empty}
+            aria-label="No answer (just its slides)"
+            data-no-answer
+            bind:checked={() => !!clue.noAnswer, (v) => (v ? (clue.noAnswer = true) : delete clue.noAnswer)}
+          />
+          No answer<span class="more-words">{' '}(just its slides)</span></label
+        >
         {#if clue.type === 'standard'}
           <label
             class="check"

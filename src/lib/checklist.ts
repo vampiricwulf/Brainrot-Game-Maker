@@ -76,7 +76,9 @@ function unfinished(game: Game, round: BoardRound, firstOnly = false) {
     for (const c of cat.clues) {
       if (c.empty) continue;
       const tool = c.type === 'wheel' || c.type === 'dice';
-      const done = tool ? toolChosen(game, c) : slideHasContent(c.questionSlide) && slideHasContent(c.answerSlide) && cardsToFinish(c) === null;
+      const done = tool
+        ? toolChosen(game, c)
+        : slideHasContent(c.questionSlide) && (!!c.noAnswer || slideHasContent(c.answerSlide)) && cardsToFinish(c) === null;
       if (!done) out.push({ category: cat.id, clue: c.id });
       if (firstOnly && out.length) return out;
     }

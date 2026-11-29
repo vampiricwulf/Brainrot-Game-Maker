@@ -6,7 +6,8 @@
   import { playRange, playsAt, playsStep, playsText } from '../../lib/editing';
   import { itemFileMissing, mediaUrls } from '../../lib/media.svelte';
   import { goTo } from '../../lib/nav.svelte';
-  import type { AudioEl, EmbedEl, EntranceType, Fit, Game, SlideElement, SoundShows, TextEl, VideoEl } from '../../lib/model';
+  import type { AudioEl, CoverLook, EmbedEl, EntranceType, Fit, Game, SlideElement, SoundShows, TextEl, VideoEl } from '../../lib/model';
+  import { COVER_LABEL_MAX } from '../../lib/model';
   import { SOUND_SHOWS, soundShows } from '../../lib/soundonly';
   import { DRIVE_SHARE_HINT, embedName, formatWhen, linkHost } from '../../lib/links';
   import { stageText } from '../../lib/theme';
@@ -175,6 +176,18 @@
     ['shake', 'Shake'],
     ['spin', 'Spin in'],
   ]);
+
+  /** Covered in play (viewers see a card, a blur or nothing until the host uncovers it), or not. */
+  function setCoverLook(look: string): void {
+    if (!look) delete el.cover;
+    else el.cover = { ...el.cover, look: look as CoverLook };
+  }
+  function setCoverLabel(text: string): void {
+    if (!el.cover) return;
+    const t = text.slice(0, COVER_LABEL_MAX);
+    if (t.trim()) el.cover.label = t;
+    else delete el.cover.label;
+  }
 
   function setEntrance(type: string): void {
     // Typing out a text takes about as long as reading it (20 letters a second, 1 to 5 seconds), unless a time was set.
@@ -627,6 +640,39 @@
       {/if}
     </section>
   {/if}
+
+  <section data-cover-settings>
+    <h4>Covered in play</h4>
+    <select value={el.cover?.look ?? ''} onchange={(e) => setCoverLook(e.currentTarget.value)} aria-label="Covered in play">
+      <option value="">Not covered</option>
+      <option value="card">Under a numbered card</option>
+      <option value="blur">Blurred</option>
+      <option value="hidden">Hidden</option>
+    </select>
+    {#if el.cover}
+      {#if el.cover.look === 'card'}
+        <div class="grid2">
+          <label class="field"
+            >Card's words<input
+              type="text"
+              maxlength={COVER_LABEL_MAX}
+              placeholder="Its number"
+              value={el.cover.label ?? ''}
+              oninput={(e) => setCoverLabel(e.currentTarget.value)}
+            /></label
+          >
+          <label class="field"
+            >Card's color<ColorBox
+              value={el.cover.color ?? '#060ce9'}
+              oninput={(e) => el.cover && (el.cover.color = e.currentTarget.value)}
+              aria-label="Card's color"
+            /></label
+          >
+        </div>
+      {/if}
+      <p class="muted small">Viewers see it like this until you click it in play (or 👁 Uncover it from its menu), one at a time or all at once.</p>
+    {/if}
+  </section>
 
   <section>
     <h4>Entrance animation</h4>
