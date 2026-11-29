@@ -1,6 +1,6 @@
 <!--
   The covered items on stage now (the slide's, and those the host put on the stage), by what their cover says (1, 2,
-  3… or their label: what viewers see, never what's under it): one press uncovers one, or covers it again; 👁 Uncover all.
+  3… or their label: what viewers see, never what's under it): one press uncovers one, or covers it again; ✨ Uncover all.
   The same as a click on one on the stage, as undoable steps.
 -->
 <script lang="ts">
@@ -37,7 +37,7 @@
       >
     {/each}
     {#if left}
-      <button class="small" onclick={() => uncoverAll(session, slide, items)}>👁 Uncover all</button>
+      <button class="small" onclick={() => uncoverAll(session, slide, items)}>✨ Uncover all</button>
     {:else}
       <button class="small ghost" onclick={() => coverAll(session, slide, items)}>🙈 Cover them all again</button>
     {/if}

@@ -209,13 +209,14 @@ export function buzzDone(b: BuzzState): BuzzState {
 export const seenAtOnce = (e: SlideElement): boolean => !e.secret && e.opacity > 0 && (e.entrance?.delay ?? 0) <= 2;
 
 /**
- * The question slide's words, for the phones: text boxes only, top to bottom, none hidden from viewers. Its line breaks
+ * The question slide's words, for the phones: text boxes only, top to bottom, none hidden from viewers (nor covered). Its line breaks
  * stay (phones show them), but not its blank lines (a slide's spacing would be empty lines on a phone); cut with "…" at
  * CLUE_TEXT_MAX.
  */
-export function questionText(s: Slide | undefined): string {
+export function questionText(s: Slide | undefined, uncovered?: Record<string, true>): string {
   if (!s) return '';
-  const texts = s.elements.filter((e): e is TextEl => e.kind === 'text' && seenAtOnce(e) && !!e.text.trim());
+  // (Nor one still covered: its words reach the phones once the host uncovers it.)
+  const texts = s.elements.filter((e): e is TextEl => e.kind === 'text' && seenAtOnce(e) && !!e.text.trim() && !(e.cover && !uncovered?.[e.id]));
   texts.sort((a, b) => a.y - b.y || a.x - b.x);
   const words = texts
     .map((t) => t.text.trim())
@@ -965,11 +966,14 @@ export function hostState(
       ? {
           // (A Daily Double's wager screen: no question yet. Its caption says Daily Double, not the tile's value: the
           // wager is what's at stake.)
-          text: dd?.stage === 'splash' ? '' : questionText(shownQuestionSlide(session, info.clue)),
+          text: dd?.stage === 'splash' ? '' : questionText(shownQuestionSlide(session, info.clue), session.uncovered),
           caption: `${categoryLabel(info.category)} · ${dd ? 'Daily Double' : formatPoints(info.value, game.settings.currencySymbol)}`,
         }
       : fin
-        ? { text: questionText(shownQuestionSlide(session, fin)), caption: [finalName(fin), fin.category.trim()].filter(Boolean).join(' · ') }
+        ? {
+            text: questionText(shownQuestionSlide(session, fin), session.uncovered),
+            caption: [finalName(fin), fin.category.trim()].filter(Boolean).join(' · '),
+          }
         : null,
     answering: b.phase === 'answering' ? b.answering : null,
     ...(b.phase === 'answering' && b.rollOrder?.length ? { rollOrder: b.rollOrder.filter((id) => seats.some((s) => s.id === id)) } : {}),

@@ -61,6 +61,8 @@
     from: { x: number; y: number };
     moved: boolean;
     covered: boolean;
+    /** It was the picked one before this press (a covered one uncovers on a click only then). */
+    wasPicked: boolean;
     done?: (label: string) => void;
   };
   let drag: Drag | null = null;
@@ -77,9 +79,10 @@
     e.stopPropagation();
     if (e.button !== 0) return;
     e.preventDefault();
+    const wasPicked = stageSel.id === el.id;
     stageSel.id = el.id;
     const start = { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation };
-    drag = { el, what, handle, sx: e.clientX, sy: e.clientY, start, from: stagePoint(e), moved: false, covered: isCovered(el, uncovered) };
+    drag = { el, what, handle, sx: e.clientX, sy: e.clientY, start, from: stagePoint(e), moved: false, covered: isCovered(el, uncovered), wasPicked };
     try {
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
     } catch {
@@ -108,14 +111,39 @@
     } else if (d.what === 'rotate') el.rotation = rotatedTo(d.start, d.from, stagePoint(e), e.shiftKey);
   }
 
+  const stepWords = (d: Drag) => `${d.what === 'move' ? 'Move' : d.what === 'resize' ? 'Resize' : 'Turn'} a ${itemNoun(d.el)}`;
+
+  /**
+   * A covered item's uncovering, waiting out a double-click: a click on it once it's picked uncovers it, but not one
+   * that's half of a double-click (that edits it, still covered). The first click only picks it (to move it, say).
+   */
+  let uncoverSoon: ReturnType<typeof setTimeout> | undefined;
+  const DOUBLE_MS = 350;
+
   function up(e: PointerEvent): void {
     const d = drag;
     drag = null;
     if (!d) return;
     e.stopPropagation();
-    if (d.moved) d.done?.(`${d.what === 'move' ? 'Move' : d.what === 'resize' ? 'Resize' : 'Turn'} a ${itemNoun(d.el)}`);
-    // A click (no drag) on a covered item uncovers it.
-    else if (d.what === 'move' && d.covered) onuncover?.(d.el.id);
+    if (d.moved) d.done?.(stepWords(d));
+    else if (d.what === 'move' && d.covered && d.wasPicked && onuncover) {
+      clearTimeout(uncoverSoon);
+      const id = d.el.id;
+      uncoverSoon = setTimeout(() => onuncover(id), DOUBLE_MS);
+    }
+  }
+
+  /** A drag cut short (the touch taken by the system, the pointer lost): what it moved is still one step. */
+  function cancel(): void {
+    const d = drag;
+    drag = null;
+    if (d?.moved) d.done?.(stepWords(d));
+  }
+
+  function edit(e: MouseEvent, id: string): void {
+    e.stopPropagation();
+    clearTimeout(uncoverSoon);
+    onedit?.(id);
   }
 
   // A press on the stage beside the picked item puts it down, and that click does nothing else (a tile stays shut).
@@ -124,10 +152,12 @@
     if (!host || !stageSel.id || !layer) return;
     const t = e.target instanceof Element ? e.target : null;
     if (!t || t.closest('.stage-items .hit, .stage-items .knob, .stage-items .handle')) return;
-    // Only on the stage: the host panel's buttons work on the picked item (its menu, the keys).
+    // A press anywhere else (the host panel, a menu) puts it down too, so the keys are the game's again (Enter awards, the
+    // arrows seek…); only one on the stage goes no further.
     const box = layer.closest('[data-stage-box]');
-    if (!box?.contains(t) || e.button !== 0) return;
+    if (t.closest('.cm[role="menu"]')) return;
     unpick();
+    if (!box?.contains(t) || e.button !== 0) return;
     swallow = true;
     e.stopPropagation();
     e.preventDefault();
@@ -138,16 +168,19 @@
     e.stopPropagation();
     e.preventDefault();
   }
+  // A press that never became a click (let go off the window, a touch that became a scroll): the next click is a click.
+  const pressOver = () => swallow && setTimeout(() => (swallow = false), 0);
   // The picked item gone (undone, deleted, another moment): nothing is picked.
   $effect(() => {
     if (host && stageSel.id && !items.some((e) => e.id === stageSel.id)) unpick();
   });
   onDestroy(() => {
+    clearTimeout(uncoverSoon);
     if (host) unpick();
   });
 </script>
 
-<svelte:window onpointerdowncapture={pressAnywhere} onclickcapture={clickAnywhere} />
+<svelte:window onpointerdowncapture={pressAnywhere} onclickcapture={clickAnywhere} onpointerupcapture={pressOver} onpointercancelcapture={pressOver} />
 
 <div class="stage-items" class:host bind:this={layer} data-stage-items>
   <!-- (Each item's own cover and uncovering: SlideView, as on a slide.) -->
@@ -171,9 +204,10 @@
         onpointerdown={(e) => down(e, el, 'move')}
         onpointermove={move}
         onpointerup={up}
-        onpointercancel={() => (drag = null)}
+        onpointercancel={cancel}
+        onlostpointercapture={() => drag && cancel()}
         onclick={(e) => e.stopPropagation()}
-        ondblclick={(e) => (e.stopPropagation(), onedit?.(el.id))}
+        ondblclick={(e) => edit(e, el.id)}
       >
         {#if picked?.id === el.id && !el.locked}
           {#each HANDLES as h (`${h.hx},${h.hy}`)}
@@ -185,9 +219,17 @@
               onpointerdown={(e) => down(e, el, 'resize', h)}
               onpointermove={move}
               onpointerup={up}
+              onpointercancel={cancel}
             ></span>
           {/each}
-          <span class="knob" title="Turn it (Shift: in steps of 15°)" onpointerdown={(e) => down(e, el, 'rotate')} onpointermove={move} onpointerup={up}></span>
+          <span
+            class="knob"
+            title="Turn it (Shift: in steps of 15°)"
+            onpointerdown={(e) => down(e, el, 'rotate')}
+            onpointermove={move}
+            onpointerup={up}
+            onpointercancel={cancel}
+          ></span>
         {/if}
       </div>
     {/each}

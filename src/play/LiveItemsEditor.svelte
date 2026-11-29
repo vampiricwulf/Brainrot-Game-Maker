@@ -50,7 +50,22 @@
     done(image ? 'Edit a picture on the stage' : 'Edit the stage’s items');
   });
   const list = $derived(session.stageItems?.[key] ?? []);
-  const slide = $derived<Slide>({ background: { ...(under?.background ?? {}) }, elements: list });
+  // The slide the editor changes: its items are the session's own list (Delete, its Undo and a paste replace the list
+  // with a new one: that goes to the session too); its background is only the guide under them.
+  const guide = { ...(untrack(() => under)?.background ?? {}) };
+  const slide: Slide = {
+    get background() {
+      return guide;
+    },
+    set background(_) {},
+    get elements() {
+      return session.stageItems?.[key] ?? [];
+    },
+    set elements(v) {
+      session.stageItems ??= {};
+      session.stageItems[key] = v;
+    },
+  };
   const picture = $derived(image ? (list.find((e) => e.id === id && e.kind === 'image') as ImageEl | undefined) : undefined);
 
   let box = $state<HTMLElement>();
@@ -66,7 +81,7 @@
 <svelte:window onkeydown={keyDown} />
 
 {#if image}
-  {#if picture}<ImageEditor el={picture} {onclose} />{/if}
+  {#if picture}<ImageEditor el={picture} {onclose} quiet={!dual} />{/if}
 {:else}
   <div class="backdrop" role="presentation">
     <div class="modal" role="dialog" aria-modal="true" aria-label="Edit the stage’s items" bind:this={box} use:modal data-items-editor>
@@ -80,7 +95,7 @@
         <button class="primary" onclick={onclose} title="Esc">Done</button>
         <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
       </div>
-      <div class="body"><SlideEditor {slide} placeholder="Click to type" fill fallbackBg="#111" /></div>
+      <div class="body"><SlideEditor {slide} coverable placeholder="Click to type" fill fallbackBg="#111" /></div>
     </div>
   </div>
 {/if}

@@ -73,6 +73,10 @@
     else broken[src] = true;
   }
 
+  /** An item that shows without playing (a blur can cover it: a player under a blur would still be heard). */
+  const stillItem = (el: SlideElement) =>
+    el.kind === 'text' || el.kind === 'image' || el.kind === 'shape' || (el.kind === 'embed' && el.embedKind === 'remoteImage');
+
   /** An item coming out from under its cover (only then: a slide coming up shows its uncovered items as they are). */
   function uncoverIn(_: Element): { duration: number; css: (t: number) => string } {
     return { duration: 450, css: (t) => `opacity: ${t}; transform: perspective(900px) rotateY(${(1 - t) * 90}deg) scale(${0.85 + 0.15 * t})` };
@@ -156,7 +160,8 @@
         {@render item(el, typed, entrance)}
       {:else if covered && !hostView}
         <!-- Viewers (one window: the host too) see its cover, never what's under it (a card isn't the item at all). -->
-        {#if el.cover.look === 'blur'}
+        <!-- (Only what's still can be blurred: a video, a sound or an online player would play under it, so it's a card.) -->
+        {#if el.cover.look === 'blur' && stillItem(el)}
           <div class="under blurred" aria-hidden="true">{@render item(el, typed, entrance)}</div>
         {:else}
           <div class="cover-card" style:--cover={el.cover.color} aria-hidden="true">

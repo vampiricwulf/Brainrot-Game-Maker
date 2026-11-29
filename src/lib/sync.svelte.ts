@@ -194,6 +194,11 @@ export function hideFromViewers(ids: string[]): void {
   ids.forEach((id) => privateMedia.add(id));
 }
 
+/** Files viewers may see after all (one put on the stage that a 🤫 card made in play has too). Whether any was kept from them. */
+export function showToViewers(ids: string[]): boolean {
+  return ids.map((id) => privateMedia.delete(id)).some(Boolean);
+}
+
 /**
  * A file the viewers' windows never get: a 🤫 card's own (hideFromViewers), or a 🗜 copy for phones (that one exists
  * would tell which file is on a card).

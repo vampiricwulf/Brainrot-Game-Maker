@@ -287,7 +287,7 @@ try {
   const row = panel.locator('[data-cover-row]');
   assertEq(
     (await row.locator('button').allInnerTexts()).map((t) => t.trim()),
-    ['1', '2', '3', '👁 Uncover all'],
+    ['1', '2', '3', '✨ Uncover all'],
     "the panel's Covered row, by the cards' words",
   );
   assert((await panel.locator('[data-next]').first().innerText()).includes('Done ▶ board'), 'the blue button is Done ▶ board (no Reveal)');
@@ -312,6 +312,13 @@ try {
   await boardTilesIn(page).first().waitFor();
   await until(async () => (await aud.locator('[data-stage-items] .cover-card').count()) === 1, "the board's covered text box is a card in the audience window");
   await until(async () => (await stage.locator('[data-stage-items] .under.covered').count()) === 1, "and faded in the host's copy");
+  // A first click on a covered item only picks it (to move it, still covered); a click on it picked uncovers it.
+  await items.first().click();
+  await page.waitForTimeout(600);
+  assertEq(await aud.locator('[data-stage-items] .cover-card').count(), 1, 'a first click on a covered item only picks it');
+  await items.first().click();
+  await until(async () => (await aud.locator('[data-stage-items] .cover-card').count()) === 0, 'a click on it picked uncovered it');
+  assert((await aud.locator('[data-stage-items] .slide').innerText()).includes('Hello stage'), 'its words show in the audience window');
   assertEq(errors, [], 'no errors');
   console.log('Stage items passed.');
 } catch (e) {

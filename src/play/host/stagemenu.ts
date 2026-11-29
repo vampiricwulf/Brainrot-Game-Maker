@@ -5,7 +5,8 @@
  * takes that step's place (it knows its box: its words, its greyed state). One order everywhere:
  *   the heading ("🤝 Partner clue · Movies $400"), the blue button's step (N: it asks first when something's left, as the
  *   blue button does), a box's leading items (who found a Daily Double), the moment's own actions, the boxes' other
- *   items, the ways out (▦ Done ▶ board, ↩ Put back (keep tile)), then the standing ones (↶ Undo, ⬛ Cover the screen).
+ *   items, the ways out (▦ Done ▶ board, ↩ Put back (keep tile)), the stage's own (🔤 Text here…, 🖼️ Picture here…, its
+ *   covered items), then the standing ones (↶ Undo, ⬛ Cover the screen).
  * Each step shows once: an item with the blue button's words is that step, and goes.
  * Within one moment the items keep their places: one that can't be used now is greyed, not left out.
  */
@@ -65,7 +66,7 @@ function joined(groups: MenuEntry[][]): MenuEntry[] {
  * the step's key if it has none of its own); the rest come after the steps, or before them when they lead. An item with
  * the blue button's words anywhere else is the same step: it's left out, so no step shows twice.
  */
-export function stageMenuOf(m: Moment, boxes: StageItem[], standing: StageItem[]): MenuEntry[] {
+export function stageMenuOf(m: Moment, boxes: StageItem[], standing: StageItem[], stage: StageItem[] = []): MenuEntry[] {
   const main = m.main;
   const own = [...m.steps, ...(m.exits ?? [])];
   const over = (it: StageItem): StageItem => {
@@ -79,7 +80,7 @@ export function stageMenuOf(m: Moment, boxes: StageItem[], standing: StageItem[]
     ...(m.heading ? [{ heading: m.heading }] : []),
     ...joined([
       main ? [main] : [],
-      ...[extra.filter((b) => b.lead), m.steps.map(over), extra.filter((b) => !b.lead), (m.exits ?? []).map(over), standing].map(notMain),
+      ...[extra.filter((b) => b.lead), m.steps.map(over), extra.filter((b) => !b.lead), (m.exits ?? []).map(over), stage, standing].map(notMain),
     ]),
   ];
 }

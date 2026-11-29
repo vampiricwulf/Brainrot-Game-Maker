@@ -16,20 +16,22 @@ function sentences(els: TextEl[]): string {
     .join(' ');
 }
 
-const readable = (slide: Slide): TextEl[] => slide.elements.filter((e): e is TextEl => e.kind === 'text' && !e.secret && e.opacity > 0 && !!e.text.trim());
+/** (Nor one still covered: `uncovered`, the host's uncovered items: session.uncovered.) */
+const readable = (slide: Slide, uncovered?: Record<string, true>): TextEl[] =>
+  slide.elements.filter((e): e is TextEl => e.kind === 'text' && !e.secret && e.opacity > 0 && !!e.text.trim() && !(e.cover && !uncovered?.[e.id]));
 
 /** Seconds after the slide appears that a box comes in (its entrance's delay; 0 = with the slide). */
 const delayOf = (e: TextEl): number => Math.max(0, e.entrance?.delay ?? 0);
 
 /** A slide's words as viewers see them the moment it appears: a text box with an entrance delay isn't on yet. */
-export function slideWords(slide: Slide): string {
-  return sentences(readable(slide).filter((e) => delayOf(e) === 0));
+export function slideWords(slide: Slide, uncovered?: Record<string, true>): string {
+  return sentences(readable(slide, uncovered).filter((e) => delayOf(e) === 0));
 }
 
 /** The words of a slide's text boxes that come in later (an entrance delay), each group at its time, in ms. */
-export function laterWords(slide: Slide): { after: number; words: string }[] {
+export function laterWords(slide: Slide, uncovered?: Record<string, true>): { after: number; words: string }[] {
   const at = new Map<number, TextEl[]>();
-  for (const e of readable(slide)) if (delayOf(e) > 0) at.set(delayOf(e), [...(at.get(delayOf(e)) ?? []), e]);
+  for (const e of readable(slide, uncovered)) if (delayOf(e) > 0) at.set(delayOf(e), [...(at.get(delayOf(e)) ?? []), e]);
   return [...at].sort((a, b) => a[0] - b[0]).map(([d, els]) => ({ after: Math.round(d * 1000), words: sentences(els) }));
 }
 
@@ -61,8 +63,11 @@ export function stageWords(session: Session, game: Game, live: Live): { key: str
     key = `tiebreaker ${session.tiebreakerRevealed ? 'answer' : clueSlideIndex(session, t)}`;
     slide = session.tiebreakerRevealed ? t.answerSlide : shownQuestionSlide(session, t);
   } else return null;
-  const words = slideWords(slide);
-  const later = laterWords(slide);
+  const words = slideWords(slide, session.uncovered);
+  const later = laterWords(slide, session.uncovered);
+  // (A covered text box uncovered is new words: the key changes, so they're said.)
+  const open = slide.elements.filter((e) => e.kind === 'text' && e.cover && session.uncovered?.[e.id]).map((e) => e.id);
+  if (open.length) key += ` open ${open.join(',')}`;
   if (!words && !later.length) return null;
   return later.length ? { key, words, later } : { key, words };
 }

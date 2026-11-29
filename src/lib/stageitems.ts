@@ -9,6 +9,7 @@ import {
   newTextEl,
   SLIDE_H,
   SLIDE_W,
+  type Clue,
   type Cover,
   type Game,
   type Id,
@@ -43,21 +44,30 @@ export function stageMoment(session: Session, game: Game): string | null {
       if (!clue) return `board:${rid}`;
       if (session.dd?.stage === 'splash') return `dd:${clue.id}`;
       if (session.partner?.stage === 'pick') return `pair:${clue.id}`;
-      return session.revealed ? `a:${clue.id}` : `q:${clue.id}:${clueSlideIndex(session, clue)}`;
+      return session.revealed ? `a:${clue.id}` : `q:${clue.id}:${slideKey(session, clue)}`;
     }
     case 'final': {
       const step = session.finalStep ?? 'wagers';
-      if (step === 'question' && isFinal(round)) return `fq:${rid}:${clueSlideIndex(session, round)}`;
+      if (step === 'question' && isFinal(round)) return `fq:${rid}:${slideKey(session, round)}`;
       return `f${step[0]}:${rid}`;
     }
     case 'slides': {
       const sr = slidesRound(session, game);
-      return `s:${rid}:${sr ? clueSlideIndex(session, sr) : 0}`;
+      return `s:${rid}:${sr ? slideKey(session, sr) : '0'}`;
     }
     case 'tiebreaker':
-      return session.tiebreakerRevealed ? 'tb:a' : `tb:${game.tiebreaker ? clueSlideIndex(session, game.tiebreaker) : 0}`;
+      return session.tiebreakerRevealed ? 'tb:a' : `tb:${game.tiebreaker ? slideKey(session, game.tiebreaker) : '0'}`;
   }
   return null;
+}
+
+/**
+ * Which question slide is on, as its items are kept: '0' for the first (it has no id), else the slide's own id, so
+ * slides added, moved or taken out in the editor (a resume with the edits) keep their items.
+ */
+function slideKey(session: Session, holder: Pick<Clue, 'questionSlide' | 'extraSlides'>): string {
+  const i = clueSlideIndex(session, holder);
+  return i === 0 ? '0' : (holder.extraSlides?.[i - 1]?.id ?? String(i));
 }
 
 /** The slide on stage now (a clue's question or answer, a slides round's, the tiebreaker's, the Final's), if any. */
@@ -76,6 +86,29 @@ export function slideOnStage(session: Session, game: Game): Slide | undefined {
   if (fin && session.finalStep === 'question') return shownQuestionSlide(session, fin);
   if (fin && session.finalStep === 'answer') return fin.answerSlide;
   return undefined;
+}
+
+/**
+ * The files of the pictures on the stage now and in the steps Undo or Redo can bring back (a resume that changes the
+ * game keeps them, as it keeps a 🤫 card's).
+ */
+export function stageMediaIds(session: Session): Id[] {
+  const ids = new Set<Id>();
+  const take = (items: Record<string, SlideElement[]> | undefined) => {
+    for (const el of Object.values(items ?? {}).flat())
+      if (el.kind === 'image') [el.media, el.editedMedia].forEach((id) => id && ids.add(id));
+      else if (el.kind === 'video' || el.kind === 'audio') ids.add(el.media);
+  };
+  take(session.stageItems);
+  for (const a of [...(session.actionLog ?? []), ...(session.actionRedo ?? [])])
+    for (const json of [a.before, a.after])
+      if (json?.includes('"stageItems"'))
+        try {
+          take((JSON.parse(json) as { stageItems?: Record<string, SlideElement[]> }).stageItems);
+        } catch {
+          /* (not a step of ours) */
+        }
+  return [...ids];
 }
 
 /** The items on stage now: those on every moment, then this moment's own (drawn in z order). */
@@ -251,8 +284,10 @@ export function resizedBy(start: Box, hx: -1 | 0 | 1, hy: -1 | 0 | 1, dx: number
   let w = hx ? Math.max(MIN_SIZE, start.w + hx * lx) : start.w;
   let h = hy ? Math.max(MIN_SIZE, start.h + hy * ly) : start.h;
   if (keep && hx && hy) {
-    // The bigger change leads; the other follows the shape.
-    const k = Math.max(w / start.w, h / start.h);
+    // The bigger change leads, growing or shrinking; the other follows the shape.
+    const a = w / start.w;
+    const b = h / start.h;
+    const k = Math.abs(a - 1) >= Math.abs(b - 1) ? a : b;
     w = Math.max(MIN_SIZE, start.w * k);
     h = Math.max(MIN_SIZE, start.h * k);
   }

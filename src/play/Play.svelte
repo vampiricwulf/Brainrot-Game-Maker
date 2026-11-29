@@ -326,6 +326,7 @@
     closeAudienceWindow,
     closeScoresWindow,
     hideFromViewers,
+    showToViewers,
     openScoresWindow,
     scoresWindow,
     sound,
@@ -601,7 +602,9 @@
     const ids = (session.cards ?? []).flatMap((c) => ('slide' in c.content ? slideMediaIds(c.content.slide) : []));
     if (!ids.length) return;
     const used = mediaUsage(game);
-    hideFromViewers(ids.filter((id) => !used.has(id)));
+    // (A picture put on the stage is for viewers, though.)
+    const onStage = new Set(slideMediaIds({ background: {}, elements: Object.values(session.stageItems ?? {}).flat() }));
+    hideFromViewers(ids.filter((id) => !used.has(id) && !onStage.has(id)));
   });
   let sentGame: Game | null = null;
   let outSession: Parameters<typeof pushSession>[0] | null = null;
@@ -2159,7 +2162,7 @@
     const m = momentMenu();
     showMenu(new MouseEvent('contextmenu', { clientX: stagePt.x, clientY: stagePt.y }), [
       { heading: text },
-      ...stageMenuOf({ ...m, main: mainItem() }, [], standingItems(m)),
+      ...stageMenuOf({ ...m, main: mainItem() }, [], standingItems(m), stageAddItems()),
     ]);
   }
 
@@ -3816,6 +3819,11 @@
   const momentKey = $derived(app.live.pregame ? null : stageMoment(session, game));
   const itemsNow = $derived(itemsOnStage(session, momentKey));
   const slideNow = $derived(slideOnStage(session, game));
+  // Another moment on stage: what was picked on the last one is put down (one on every screen too).
+  $effect(() => {
+    void momentKey;
+    untrack(() => unpick());
+  });
   /** What the panel's strip asks about the stage's items: text to put on it, or a text box's new words. */
   let itemAsk = $state<{ what: 'text'; at?: StagePoint } | { what: 'words'; id: string } | null>(null);
   const stageAsk = $derived.by<HostAsk | null>(() => {
@@ -3848,6 +3856,17 @@
   /** ⚙ Advanced edit (the slide editor on the stage's items), or 🎨 Edit the picture (the picture editor), open. */
   let itemsEdit = $state<{ key: string; id?: string; image?: boolean } | null>(null);
 
+  // A picture on the stage is for viewers, even the same file as a 🤫 card's made in play (kept from them till now).
+  $effect(() => {
+    const ids = slideMediaIds({ background: {}, elements: Object.values(session.stageItems ?? {}).flat() });
+    untrack(() => {
+      // (The game goes again with it: its file wasn't in the viewers' copy.)
+      if (ids.length && showToViewers(ids)) {
+        sentGame = null;
+        sendSoon();
+      }
+    });
+  });
   /** Adding is greyed under the cover and a tool (it would go on unseen, under the wheel or the dice). */
   const addingOff = $derived(app.live.cover ? 'The screen is covered: uncover it first (K)' : app.live.overlay ? 'Close what’s over the stage first' : null);
 
@@ -3864,7 +3883,7 @@
       ...(any
         ? [
             left
-              ? { id: 'uncoverall', label: `👁 Uncover all (${left})`, onclick: () => uncoverAll(session, slideNow, itemsNow) }
+              ? { id: 'uncoverall', label: `✨ Uncover all (${left})`, onclick: () => uncoverAll(session, slideNow, itemsNow) }
               : { id: 'coverall', label: '🙈 Cover them all again', onclick: () => coverAll(session, slideNow, itemsNow) },
           ]
         : []),
@@ -3908,7 +3927,8 @@
         stageSel.id = (await addPictureFile(game, session, key, f, spot)).id;
         i++;
       } catch (err) {
-        toast(err instanceof Error ? err.message : String(err), 4000);
+        // (One window: the toast is on stream, so it doesn't name the file.)
+        toast(dual ? (err instanceof Error ? err.message : String(err)) : 'That file isn’t a picture that can go on the stage', 4000);
       }
     }
   }
@@ -3971,8 +3991,9 @@
       itemMenu(session, id, momentKey, {
         edit: () => editItem(id),
         advanced: () => {
-          const el = findItem(session, id)?.el;
-          if (!dual && el && isCovered(el, session.uncovered)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
+          // (The editor shows every item kept with it: in one window, none of them may still be covered.)
+          if (!dual && findItem(session, id)?.list.some((x) => isCovered(x, session.uncovered)))
+            return void toast('Uncover them first: in one window, viewers see the editor and everything in it', 4000);
           openItemsEdit(id);
         },
         picked: (x) => (stageSel.id = x),
@@ -3983,9 +4004,13 @@
   /** The picked item's keys: Esc puts it down, Delete takes it off, Enter edits it, Ctrl+D copies it, the arrows move it. */
   function itemKey(e: KeyboardEvent): boolean {
     const id = stageSel.id;
-    if (!id || !findItem(session, id)) return (unpick(), false);
+    // (Only one on the stage now: one picked a moment ago on another, a file still loading then, isn't.)
+    if (!id || !itemsNow.some((x) => x.id === id)) return (unpick(), false);
     const k = e.key;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    const t = e.target instanceof Element ? e.target : null;
+    // A held key is one press (a held Ctrl+D would fill the stage with copies): only the arrows repeat.
+    if (e.repeat && !k.startsWith('Arrow')) return (e.preventDefault(), true);
     if (k === 'Escape' && plain && !e.shiftKey) {
       e.preventDefault();
       unpick();
@@ -3997,7 +4022,8 @@
       unpick();
       return true;
     }
-    if (k === 'Enter' && plain && !e.shiftKey) {
+    // (Enter awards with players picked, and presses the tile or button the keys are on.)
+    if (k === 'Enter' && plain && !e.shiftKey && !selected.length && !t?.closest('button, [role="button"], .tile')) {
       e.preventDefault();
       editItem(id);
       return true;
@@ -4008,7 +4034,8 @@
       return true;
     }
     const arrow: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    if (arrow[k] && plain) {
+    // (With a video or sound on screen the arrows seek it, as ever.)
+    if (arrow[k] && plain && !firstMedia()) {
       e.preventDefault();
       const by = e.shiftKey ? 50 : 10;
       nudgeItem(session, id, arrow[k][0] * by, arrow[k][1] * by);
@@ -4027,9 +4054,8 @@
    * countdown too where the moment's own actions don't have it (the board, a round's title card, Game over…): the
    * status line has ⏱️ only where a clock fits, so T and this menu start one anywhere.
    */
-  function standingItems(m: Moment, at?: StagePoint): StageItem[] {
+  function standingItems(m: Moment): StageItem[] {
     return [
-      ...stageAddItems(at),
       ...(m.steps.some((it) => it.id === 'clock') ? [] : [clockItem()]),
       { id: 'undo', label: '↶ Undo', keys: 'Ctrl+Z', disabled: !undoText, ...(dual && undoText ? { hint: `Undo: ${undoText}` } : {}), onclick: doUndo },
       { id: 'cover', label: app.live.cover ? '▶ Uncover the screen' : '⬛ Cover the screen', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) },
@@ -4424,7 +4450,7 @@
       return flashCheck(CHECK.answerFirst);
     }
     const m = momentMenu(at);
-    showMenu(e, stageMenuOf({ ...m, main: mainItem() }, hideControls ? [] : (boxMenu?.() ?? []), standingItems(m, at)));
+    showMenu(e, stageMenuOf({ ...m, main: mainItem() }, hideControls ? [] : (boxMenu?.() ?? []), standingItems(m), stageAddItems(at)));
   }
 
   /**

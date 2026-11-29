@@ -66,7 +66,7 @@
       oninput={(e) => setSlideText(slide, e.currentTarget.value) && followClueText(app.game, [slide])}></textarea>
   </label>
   {#key `${round.id}-${slideKeyOf(slide)}`}
-    <SlideEditor {slide} styletargets={styleTargets} styleslides quickfield="q" placeholder="Click to type on the slide" tabbed fitheight />
+    <SlideEditor {slide} coverable styletargets={styleTargets} styleslides quickfield="q" placeholder="Click to type on the slide" tabbed fitheight />
   {/key}
 </div>
 

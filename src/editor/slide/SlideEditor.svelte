@@ -121,6 +121,7 @@
     sidetop,
     nouns = SLIDE_NOUNS,
     overlay,
+    coverable = false,
   }: {
     slide: Slide;
     /** The main text elements "Use this style elsewhere" restyles for a scope (the host knows the round). */
@@ -175,6 +176,8 @@
      * drags go through (a board game's spaces and links over its backdrop). Never on stream: it's the editor's only.
      */
     overlay?: Snippet;
+    /** Its items can be covered in play (Inspector's Covered in play): a clue's slides, a Final's, a slides round's, the tiebreaker's. Never a 🤫 card's. */
+    coverable?: boolean;
   } = $props();
   setSlideNouns(() => nouns);
   let editingImage = $state<string | null>(null);
@@ -1573,6 +1576,7 @@
       <Inspector
         el={single}
         {game}
+        coverable={coverable && !onCard}
         card={onCard}
         onTile={themedBg && !slide.background.color && !slide.background.gradient && !slide.background.image}
         fit={fits[single.id]}

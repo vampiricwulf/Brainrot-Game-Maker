@@ -39,7 +39,8 @@
   import { editedFile, fileBytes, gifFrames } from '../../lib/gifedit';
   import { holdUnapplied } from '../../lib/unapplied.svelte';
 
-  let { el, onclose }: { el: ImageEl; onclose: () => void } = $props();
+  /** `quiet`: on stream (one window, in play): the picture's file name isn't shown (it may be the answer). */
+  let { el, onclose, quiet = false }: { el: ImageEl; onclose: () => void; quiet?: boolean } = $props();
 
   const game = editedGame();
   const source = $derived(game.media.find((m) => m.id === el.media));
@@ -602,7 +603,7 @@
       {#if discarding}
         <InlineAsk text="Discard your image edits?" ok="Discard" cancel="Keep editing" danger onok={onclose} oncancel={() => (discarding = false)} />
       {:else}
-        <span class="hint">{source?.name} · output {out.w}×{out.h}px</span>
+        <span class="hint">{quiet ? 'Output' : `${source?.name} · output`} {out.w}×{out.h}px</span>
       {/if}
       {#if tool === 'crop' && edits.crop && img}
         <span class="small crop-size">crop {Math.round(edits.crop.w * oriented.w)}×{Math.round(edits.crop.h * oriented.h)}px</span>

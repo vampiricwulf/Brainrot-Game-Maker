@@ -37,6 +37,7 @@
     stylescope,
     onuploadfont,
     objectsection,
+    coverable = false,
     aligns,
     card = false,
   }: {
@@ -62,6 +63,8 @@
     onuploadfont: (from: HTMLElement) => void;
     /** Extra settings for the item (RPG screens: its class, secret, host notes). */
     objectsection?: Snippet<[SlideElement]>;
+    /** Covered in play is offered: a clue's, a Final's, a slides round's or the tiebreaker's slide, or the stage's items. */
+    coverable?: boolean;
     /** Move it to the slide's edges or middle: shown with X and Y. */
     aligns?: Snippet;
     /** A 🤫 card's item: Sound only isn't offered (a phone plays a card's YouTube video in YouTube's own player). */
@@ -641,38 +644,38 @@
     </section>
   {/if}
 
-  <section data-cover-settings>
-    <h4>Covered in play</h4>
-    <select value={el.cover?.look ?? ''} onchange={(e) => setCoverLook(e.currentTarget.value)} aria-label="Covered in play">
-      <option value="">Not covered</option>
-      <option value="card">Under a numbered card</option>
-      <option value="blur">Blurred</option>
-      <option value="hidden">Hidden</option>
-    </select>
-    {#if el.cover}
-      {#if el.cover.look === 'card'}
-        <div class="grid2">
-          <label class="field"
-            >Card's words<input
-              type="text"
-              maxlength={COVER_LABEL_MAX}
-              placeholder="Its number"
-              value={el.cover.label ?? ''}
-              oninput={(e) => setCoverLabel(e.currentTarget.value)}
-            /></label
-          >
-          <label class="field"
-            >Card's color<ColorBox
-              value={el.cover.color ?? '#060ce9'}
-              oninput={(e) => el.cover && (el.cover.color = e.currentTarget.value)}
-              aria-label="Card's color"
-            /></label
-          >
-        </div>
+  {#if coverable}<section data-cover-settings>
+      <h4>Covered in play</h4>
+      <select value={el.cover?.look ?? ''} onchange={(e) => setCoverLook(e.currentTarget.value)} aria-label="Covered in play">
+        <option value="">Not covered</option>
+        <option value="card">Under a numbered card</option>
+        <option value="blur">Blurred</option>
+        <option value="hidden">Hidden</option>
+      </select>
+      {#if el.cover}
+        {#if el.cover.look === 'card'}
+          <div class="grid2">
+            <label class="field"
+              >Card's words<input
+                type="text"
+                maxlength={COVER_LABEL_MAX}
+                placeholder="Its number"
+                value={el.cover.label ?? ''}
+                oninput={(e) => setCoverLabel(e.currentTarget.value)}
+              /></label
+            >
+            <label class="field"
+              >Card's color<ColorBox
+                value={el.cover.color ?? '#060ce9'}
+                oninput={(e) => el.cover && (el.cover.color = e.currentTarget.value)}
+                aria-label="Card's color"
+              /></label
+            >
+          </div>
+        {/if}
+        <p class="muted small">Viewers see it like this until you click it in play (or 👁 Uncover it from its menu), one at a time or all at once.</p>
       {/if}
-      <p class="muted small">Viewers see it like this until you click it in play (or 👁 Uncover it from its menu), one at a time or all at once.</p>
-    {/if}
-  </section>
+    </section>{/if}
 
   <section>
     <h4>Entrance animation</h4>

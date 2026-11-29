@@ -154,6 +154,21 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     ],
   },
   {
+    title: 'Pictures and text on the stage',
+    keys: [
+      [
+        'Right-click the stage or a tile',
+        '🔤 Text here…, 🖼️ Picture here…, 📋 Paste a picture; a picture or text box put there: its menu (cover, duplicate, delete…)',
+      ],
+      ['Ctrl+V', 'Put a copied picture on the stage (a picture file dropped on it goes on too)'],
+      ['Esc with one picked', 'Put it down (a click beside it does too, and opens nothing)'],
+      ['Delete / Backspace with one picked', 'Take it off the stage (Ctrl+Z brings it back)'],
+      ['Enter with one picked', 'Edit it: a text box’s words, or the picture editor (with players picked, Enter still awards)'],
+      ['Ctrl+D with one picked', 'Duplicate it'],
+      ['Arrows / Shift+arrows with one picked', 'Move it 10 / 50 px (with a video or sound on screen they seek it, as ever)'],
+    ],
+  },
+  {
     title: 'Jeopardy board',
     keys: [
       ['N', 'Round intro: the next step (the title card, then the tiles and categories)'],

@@ -18,6 +18,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import { isCovered } from '../../lib/stageitems';
   import { app, toast } from '../../lib/app.svelte';
   import { popupBlocked } from '../../lib/platform';
   import { announce } from '../../lib/announce';
@@ -208,7 +209,11 @@
    * Only what viewers see of a slide as it comes up: never a secret item, a hotspot, a see-through item, nor one that
    * comes in seconds later (a hint: even once it's in, as nothing says when the slide came up).
    */
-  const viewed = (s: Slide): Slide => ({ ...s, elements: s.elements.filter((e) => seenAtOnce(e) && !(e.kind === 'shape' && e.hotspot)) });
+  // (Not an item still covered on stage: viewers don't see it.)
+  const viewed = (s: Slide): Slide => ({
+    ...s,
+    elements: s.elements.filter((e) => seenAtOnce(e) && !(e.kind === 'shape' && e.hotspot) && !isCovered(e, session.uncovered)),
+  });
   /**
    * What's on stage now, as viewers see it: the open tile's question slide (its answer once shown), a slides round's
    * slide, the Final's, the tiebreaker's, or the RPG screen in view. Nothing over a splash, a title card or the board.

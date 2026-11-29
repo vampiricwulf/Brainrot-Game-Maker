@@ -132,6 +132,7 @@
     />
     {#key slideKey}
       <SlideEditor
+        coverable
         slide={tbSide === 'q' ? qslide : tb.answerSlide}
         styletargets={styleTargets}
         stylescope="round-qa"

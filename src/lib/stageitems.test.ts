@@ -24,6 +24,7 @@ import {
   setCover,
   setUncovered,
   STAGE_EVERY,
+  stageMediaIds,
   stageMoment,
 } from './stageitems';
 
@@ -45,7 +46,7 @@ describe('stageMoment', () => {
     openClue(session, { round: 0, cat: 0, row: 0 }, game);
     expect(stageMoment(session, game)).toBe(`q:${clue.id}:0`);
     stepSlide(session, game, 1);
-    expect(stageMoment(session, game)).toBe(`q:${clue.id}:1`);
+    expect(stageMoment(session, game)).toBe(`q:${clue.id}:${clue.extraSlides![0].id}`);
     reveal(session);
     expect(stageMoment(session, game)).toBe(`a:${clue.id}`);
     backToBoard(session, game);
@@ -202,6 +203,8 @@ describe('dragging', () => {
     expect(resizedBy(box, -1, 0, 50, 999, false)).toEqual({ x: 150, y: 100, w: 150, h: 100 });
     // Keeping the shape: the bigger change leads.
     expect(resizedBy(box, 1, 1, 200, 0, true)).toEqual({ x: 100, y: 100, w: 400, h: 200 });
+    // Shrinking straight in from the corner shrinks it, the same shape.
+    expect(resizedBy(box, 1, 1, -100, 0, true)).toEqual({ x: 100, y: 100, w: 100, h: 50 });
     // Never smaller than the smallest size.
     expect(resizedBy(box, 1, 1, -1000, -1000, false).w).toBe(24);
   });
@@ -247,6 +250,15 @@ describe('undo', () => {
     expect(findItem(session, el.id)).toBeNull();
     redoAction(session);
     expect(findItem(session, el.id)).not.toBeNull();
+  });
+
+  it('keeps the files of pictures on the stage and in the steps Undo can bring back', () => {
+    const { session } = played();
+    const a = newImageEl('m-a');
+    logged(session, 'Put a picture on the stage', () => addItem(session, 'k', a));
+    logged(session, 'Take a picture off the stage', () => removeItem(session, a.id));
+    addItem(session, 'k', newImageEl('m-b'));
+    expect(stageMediaIds(session).sort()).toEqual(['m-a', 'm-b']);
   });
 
   it('logs nothing for a drag that moves nothing', () => {

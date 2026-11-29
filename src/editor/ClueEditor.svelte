@@ -676,7 +676,7 @@
             data-no-answer
             bind:checked={() => !!clue.noAnswer, (v) => (v ? (clue.noAnswer = true) : delete clue.noAnswer)}
           />
-          No answer<span class="more-words">{' '}(just its slides)</span></label
+          No answer<span class="more-words wide-words">{' '}(just its slides)</span></label
         >
         {#if clue.type === 'standard'}
           <label
@@ -946,6 +946,7 @@
               slide={shown === 'card' && card ? card : shown === 'q' ? qslide : clue.answerSlide}
               styletargets={(el: TextEl, scope: string) => textStyleTargets(app.game, round, el, scope, cat)}
               stylecategory
+              coverable
               quickfield={shown}
               placeholder={shown === 'card'
                 ? 'Click to type what they’ll see'

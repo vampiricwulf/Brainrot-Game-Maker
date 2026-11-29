@@ -52,6 +52,7 @@
   import ModeCards from './play/ModeCards.svelte';
   import { goToRound, migrateSession, newSession, randomizeDailyDoubles, rebaseSession, startIntro } from './lib/session';
   import { forgetGameParts } from './lib/toolset';
+  import { stageMediaIds } from './lib/stageitems';
   import { newLive, type Overlay } from './lib/live';
   import { clone, randomizePartnerTiles } from './lib/ops';
   import { slideMediaIds } from './lib/usage';
@@ -975,8 +976,8 @@
       const keep = new Set([
         ...(saved.session.cards ?? []).flatMap((c) => ('slide' in c.content ? slideMediaIds(c.content.slide) : [])),
         ...(saved.session.deal?.hands ?? []).flatMap((h) => slideMediaIds(h.slide)),
-        // And the pictures put on the stage during the game.
-        ...slideMediaIds({ background: {}, elements: Object.values(saved.session.stageItems ?? {}).flat() }),
+        // And the pictures put on the stage during the game (those Undo can bring back too).
+        ...stageMediaIds(saved.session),
       ]);
       for (const m of saved.game.media) if (keep.has(m.id) && !game.media.some((x) => x.id === m.id)) game.media.push(clone(m));
       rebaseSession(saved.session, saved.game, game);

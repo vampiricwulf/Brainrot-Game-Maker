@@ -313,6 +313,7 @@
   <div class="card-edit">
     {#key `${round.id}-${slideKey}`}
       <SlideEditor
+        coverable
         slide={shown === 'card' && card ? card : side === 'q' ? qslide : round.answerSlide}
         styletargets={styleTargets}
         stylescope="round-qa"
