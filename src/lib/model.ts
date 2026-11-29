@@ -400,6 +400,12 @@ export const CLUE_TYPES: readonly ClueType[] = ['standard', 'dailyDouble', 'whee
 /** The ready-made partner games (partner-clues spec §2.2): each sets the part words, the points and the starting cards. */
 export type PartnerGame = 'describe' | 'draw' | 'act' | 'help' | 'split' | 'custom';
 
+/** How many play each part of a partner clue: one each (as ever), partners picked, the picker against everyone, teams. */
+export type PartnerSides = 'one' | 'pick' | 'everyone' | 'teams';
+export const PARTNER_SIDES: readonly PartnerSides[] = ['one', 'pick', 'everyone', 'teams'];
+/** Most partners 'pick' chooses. */
+export const SIDE_COUNT_MAX = 12;
+
 /** The two parts of a partner clue: the one who knows and gives clues, and the one who says the answer. */
 export type PartnerRole = 'giver' | 'guesser';
 
@@ -424,6 +430,16 @@ export interface PartnerRules {
   words?: Partial<Record<PartnerRole, string>>;
   /** The guesser types their guess on their phone (✍, from the question on), else says it out loud. Needs phone buzzers. */
   typeGuess?: boolean;
+  /**
+   * How many play each part (left out: 'one', a partner, as ever). 'pick': partners the wheel (or the host) chooses, up
+   * to `sideCount`; 'everyone': the picker against every other player; 'teams': the host makes two sides as it opens
+   * (the picker's and the other). Either side can be the giver (`giver`, ⇄ Swap).
+   */
+  sides?: PartnerSides;
+  /** 'pick': how many partners (2 or more; left out: 2). */
+  sideCount?: number;
+  /** A side of several: each of them gets the side's share ('each', left out), or they split it ('split'). */
+  sideScore?: 'each' | 'split';
   /**
    * Steal on a miss (partner-clues spec §8.3): ✘ Missed lets everyone else answer, the two locked out (the buzzers open
    * for the rest, or the host picks who steals), for the tile's value. Left out: as ⚖ Game rules says
@@ -1200,8 +1216,15 @@ export interface PartnerState {
   stage: 'pick' | 'distribute' | 'live';
   /** Who picked the tile (as on a Daily Double: whoever was marked to pick). */
   pickerId?: Id;
-  /** Who the wheel or the host chose (the picker themselves: Solo). */
+  /** Who the wheel or the host chose (the picker themselves: Solo). With sides, the first on the other side. */
   partnerId?: Id;
+  /** This play's copy of the clue's sides (left out: one each, as ever): see PartnerRules.sides. */
+  sides?: PartnerSides;
+  /** 'pick': how many partners this play wants. */
+  sideCount?: number;
+  /** With sides: the others on the picker's side, and on the partner's (never Solo, never with a team's describer). */
+  pickerSide?: Id[];
+  partnerSide?: Id[];
   /** How the partner was chosen: the wheel, the host (a chip or 1–9), or the only one there was. */
   how?: 'wheel' | 'host' | 'only';
   /** This play's copy of the clue's rule: the picker is on the partner wheel too (the host can tick it). */
@@ -2182,6 +2205,13 @@ function repairPartner(cl: Clue, ids: Set<Id>): void {
   }
   for (const k of ['includePicker', 'partnerSafe', 'typeGuess', 'steal'] as const) if (p[k] !== undefined && typeof p[k] !== 'boolean') delete p[k];
   if (p.points !== undefined && !POINTS.has(p.points)) delete p.points;
+  if (p.sides !== undefined && (!PARTNER_SIDES.includes(p.sides) || p.sides === 'one')) delete p.sides;
+  if (p.sideCount !== undefined) {
+    const n = typeof p.sideCount === 'number' && Number.isFinite(p.sideCount) ? Math.round(p.sideCount) : NaN;
+    if (Number.isNaN(n)) delete p.sideCount;
+    else p.sideCount = Math.min(SIDE_COUNT_MAX, Math.max(2, n));
+  }
+  if (p.sideScore !== undefined && p.sideScore !== 'each' && p.sideScore !== 'split') delete p.sideScore;
   if (p.words !== undefined) {
     if (!isObj(p.words)) delete p.words;
     else

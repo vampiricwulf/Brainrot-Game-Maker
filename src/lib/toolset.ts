@@ -470,6 +470,8 @@ function capture(session: Session, game?: Game): Record<string, string> {
       how: pt.how ?? null,
       member: pt.member ?? null,
       stage: pt.stage,
+      pickerSide: pt.pickerSide ?? null,
+      partnerSide: pt.partnerSide ?? null,
     });
   for (const w of game?.worlds ?? [])
     for (const m of w.maps) {
@@ -585,12 +587,15 @@ type Pair = {
   how: PartnerState['how'] | null;
   member: PartnerState['member'] | null;
   stage: PartnerState['stage'];
+  /** (Left out in steps from before sides: as none.) */
+  pickerSide?: string[] | null;
+  partnerSide?: string[] | null;
 };
 /** A partner clue's picker, partner and stage again: only while that clue is still the one open. */
 function putPair(session: Session, clue: string, v: Pair | null): void {
   const pt = session.phase === 'clue' ? session.partner : null;
   if (!v || pt?.clue !== clue) return;
-  for (const k of ['pickerId', 'partnerId', 'how', 'member'] as const) {
+  for (const k of ['pickerId', 'partnerId', 'how', 'member', 'pickerSide', 'partnerSide'] as const) {
     if (v[k]) Object.assign(pt, { [k]: v[k] });
     else delete pt[k];
   }

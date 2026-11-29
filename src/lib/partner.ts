@@ -362,19 +362,113 @@ type Seats = Pick<Session, 'players'>;
 export function startPartner(session: Pick<Session, 'players' | 'currentPickerId'>, clue: Clue, now = Date.now()): PartnerState {
   const rules = partnerRules(clue);
   const s: PartnerState = { clue: clue.id, at: now, stage: 'pick', giver: rules.giver, ...(rules.includePicker ? { includePicker: true } : {}) };
+  if (rules.sides && rules.sides !== 'one') {
+    s.sides = rules.sides;
+    if (rules.sides === 'pick') s.sideCount = rules.sideCount ?? 2;
+  }
   if (session.players.some((p) => p.id === session.currentPickerId)) s.pickerId = session.currentPickerId;
+  syncSides(session, s);
   pairOnly(session, s);
   return s;
 }
 
+// ---------- Sides: several players to a part (PartnerRules.sides) ----------
+// The picker and the partner lead each side (pickerId, partnerId: everything that knows one player each keeps working);
+// pickerSide and partnerSide are the others with them. Left out, it's one each, as ever. Never Solo (the partner the
+// picker), so never with a team's describer either.
+
+/** The clue is played by sides (several to a part, or may be). */
+export const sidesOn = (s: Pick<PartnerState, 'sides'>): boolean => !!s.sides && s.sides !== 'one';
+
+type Parts = Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver' | 'pickerSide' | 'partnerSide'>;
+
+/** Who is on each side now, the lead first (Solo: the picker alone, no partner's side). */
+export function sideIds(s: Parts): { picker: Id[]; partner: Id[] } {
+  const picker = s.pickerId ? [s.pickerId, ...(s.pickerSide ?? [])] : [];
+  const partner = s.partnerId && s.partnerId !== s.pickerId ? [s.partnerId, ...(s.partnerSide ?? [])] : [];
+  return { picker, partner };
+}
+
+/**
+ * Put a player on a side, or on neither (`side` null). The picker always leads theirs; the partner's side is led by
+ * its first. Returns whether it took (the picker can't leave their side; only players in the game).
+ */
+export function setSide(session: Seats, s: PartnerState, id: Id, side: 'picker' | 'partner' | null, how: 'wheel' | 'host' = 'host'): boolean {
+  if (!sidesOn(s) || !session.players.some((p) => p.id === id) || id === s.pickerId) return false;
+  const off = (list: Id[] | undefined) => list?.filter((x) => x !== id);
+  s.pickerSide = off(s.pickerSide);
+  s.partnerSide = off(s.partnerSide);
+  if (s.partnerId === id) {
+    // The partner's side's lead leaves it: the next on it leads.
+    const [next, ...rest] = s.partnerSide ?? [];
+    if (next) {
+      s.partnerId = next;
+      s.partnerSide = rest;
+    } else {
+      delete s.partnerId;
+      delete s.how;
+    }
+  }
+  if (side === 'picker') (s.pickerSide ??= []).push(id);
+  else if (side === 'partner') {
+    if (!s.partnerId || s.partnerId === s.pickerId) {
+      s.partnerId = id;
+      s.how = how;
+    } else (s.partnerSide ??= []).push(id);
+  }
+  if (!s.pickerSide?.length) delete s.pickerSide;
+  if (!s.partnerSide?.length) delete s.partnerSide;
+  delete s.member;
+  return true;
+}
+
+/**
+ * The sides kept true to the game: only players in it, each once, never the picker on the partner's side; and the
+ * picker against everyone ('everyone'): every other player on the partner's side (a player put back or joining comes
+ * onto it). Idempotent: called as the tile opens, as the picker changes and as players leave or come back.
+ */
+export function syncSides(session: Seats, s: PartnerState): void {
+  if (!sidesOn(s)) {
+    delete s.pickerSide;
+    delete s.partnerSide;
+    return;
+  }
+  const here = new Set(session.players.map((p) => p.id));
+  const seen = new Set<Id>(s.pickerId ? [s.pickerId] : []);
+  const keep = (list: Id[] | undefined) => (list ?? []).filter((id) => here.has(id) && !seen.has(id) && (seen.add(id), true));
+  // (Solo isn't a side: a partner who is the picker goes.)
+  if (s.partnerId === s.pickerId) delete s.partnerId;
+  s.pickerSide = keep(s.pickerSide);
+  if (s.partnerId && (!here.has(s.partnerId) || seen.has(s.partnerId))) delete s.partnerId;
+  if (s.partnerId) seen.add(s.partnerId);
+  s.partnerSide = keep(s.partnerSide);
+  if (!s.partnerId && s.partnerSide.length) s.partnerId = s.partnerSide.shift();
+  if (s.sides === 'everyone' && s.pickerId) {
+    const rest = session.players.map((p) => p.id).filter((id) => !seen.has(id));
+    if (!s.partnerId && rest.length) {
+      s.partnerId = rest.shift();
+      s.how = 'host';
+    }
+    s.partnerSide.push(...rest);
+  }
+  if (!s.pickerSide.length) delete s.pickerSide;
+  if (!s.partnerSide.length) delete s.partnerSide;
+  if (s.partnerId) delete s.member;
+}
+
 /** Who can be the partner: every player but the picker (the picker too while they can be on the wheel). */
 export function partnerCandidates(session: Seats, s: PartnerState): Player[] {
+  // (With sides: nobody already on one, nor the picker: a side is never Solo.)
+  if (sidesOn(s)) {
+    const on = new Set([...sideIds(s).picker, ...sideIds(s).partner]);
+    return session.players.filter((p) => !on.has(p.id));
+  }
   return session.players.filter((p) => p.id !== s.pickerId || !!s.includePicker);
 }
 
 /** With the picker known and only one player who could be their partner, that's the partner at once (no wheel). */
 export function pairOnly(session: Seats, s: PartnerState): void {
-  if (s.stage !== 'pick' || !s.pickerId || s.partnerId) return;
+  if (s.stage !== 'pick' || !s.pickerId || s.partnerId || s.sides === 'teams') return;
   const can = partnerCandidates(session, s);
   if (can.length !== 1) return;
   s.partnerId = can[0].id;
@@ -387,6 +481,8 @@ export function pairOnly(session: Seats, s: PartnerState): void {
  */
 export function setPartner(session: Seats, s: PartnerState, id: Id, how: 'wheel' | 'host'): boolean {
   if (!session.players.some((p) => p.id === id)) return false;
+  // (Sides: the player joins the partner's side, the first leading it; the picker never: a side isn't Solo.)
+  if (sidesOn(s)) return setSide(session, s, id, 'partner', how);
   if (id === s.pickerId && how === 'host' && !s.includePicker) return false;
   s.partnerId = id;
   s.how = how;
@@ -426,6 +522,7 @@ export function setPartnerPicker(session: Seats, s: PartnerState, id: Id): void 
     delete s.partnerId;
     delete s.how;
   }
+  syncSides(session, s);
   pairOnly(session, s);
 }
 
@@ -445,6 +542,8 @@ export function describer(s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'memb
  */
 export function partnerPickStep(session: Seats, s: PartnerState, describers: number): 'describer' | 'show' | 'picker' | 'nobody' | 'spin' {
   if (s.pickerId && s.partnerId === s.pickerId && !s.member && describers > 1) return 'describer';
+  // Partners picked: the wheel goes on until there are as many as wanted (or nobody's left to pick).
+  if (s.sides === 'pick' && s.pickerId && s.partnerId && sideIds(s).partner.length < (s.sideCount ?? 2) && partnerCandidates(session, s).length) return 'spin';
   if (s.partnerId) return 'show';
   if (!s.pickerId) return 'picker';
   return partnerCandidates(session, s).length ? 'spin' : 'nobody';
@@ -453,7 +552,15 @@ export function partnerPickStep(session: Seats, s: PartnerState, describers: num
 /** Who plays which part now: the giver and the guesser (Solo: the picker, alone, guesses). */
 export function partnerRoles(s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver'>): { giver?: Id; guesser?: Id; solo: boolean } {
   if (s.partnerId && s.partnerId === s.pickerId) return { guesser: s.pickerId, solo: true };
+  // (With sides, these are each side's lead: partSides has everyone on it.)
   return s.giver === 'partner' ? { giver: s.partnerId, guesser: s.pickerId, solo: false } : { giver: s.pickerId, guesser: s.partnerId, solo: false };
+}
+
+/** Everyone playing each part now: the givers and the guessers (one each, or with sides several; Solo: the picker guesses). */
+export function partSides(s: Parts): { givers: Id[]; guessers: Id[] } {
+  if (s.partnerId && s.partnerId === s.pickerId) return { givers: [], guessers: [s.pickerId] };
+  const { picker, partner } = sideIds(s);
+  return s.giver === 'partner' ? { givers: partner, guessers: picker } : { givers: picker, guessers: partner };
 }
 
 /** ⇄ Swap: the parts turn round. The cards that follow a part ("the describer") go with it; the points follow too. */
@@ -477,11 +584,14 @@ export function defaultRecipients(session: Seats, s: PartnerState, to: CardGoesT
     return to === 'giver' ? [one] : to === 'guesser' ? [rest] : to === 'both' ? [one, rest] : [];
   }
   let ids: (Id | undefined)[];
+  // (With sides, a part's card goes to everyone on that side, and "everyone else" is everyone on neither.)
+  const { givers, guessers } = partSides(s);
   if (solo) ids = to === 'guesser' ? [guesser] : [];
-  else if (to === 'giver') ids = [giver];
-  else if (to === 'guesser') ids = [guesser];
-  else if (to === 'both') ids = [giver, guesser];
-  else if (to === 'others') ids = session.players.map((p) => p.id).filter((id) => id !== s.pickerId && id !== s.partnerId);
+  else if (to === 'giver') ids = givers.length ? givers : [giver];
+  else if (to === 'guesser') ids = guessers.length ? guessers : [guesser];
+  else if (to === 'both') ids = [...(givers.length ? givers : [giver]), ...(guessers.length ? guessers : [guesser])];
+  else if (to === 'others')
+    ids = session.players.map((p) => p.id).filter((id) => id !== s.pickerId && id !== s.partnerId && !givers.includes(id) && !guessers.includes(id));
   else if (to === 'picker') ids = [s.pickerId];
   else ids = [];
   return session.players.filter((p) => ids.includes(p.id)).map((p) => ({ seat: p.id }));
@@ -536,12 +646,13 @@ export function setRecipients(session: Seats, s: PartnerState, card: Pick<ClueCa
  * rest of the team the guesser.
  */
 export type CardPart = PartnerRole | 'other' | 'solo';
-export function partOfTo(s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver' | 'member'>, t: CardTo): CardPart {
+export function partOfTo(s: Parts & Pick<PartnerState, 'member'>, t: CardTo): CardPart {
   const r = partnerRoles(s);
   const m = describer(s);
   if (m && t.seat === s.pickerId) return t.member ? (t.member.id === m.id ? 'giver' : 'other') : 'guesser';
   if (r.solo) return t.seat === r.guesser ? 'solo' : 'other';
-  return t.seat === r.giver ? 'giver' : t.seat === r.guesser ? 'guesser' : 'other';
+  const { givers, guessers } = partSides(s);
+  return givers.includes(t.seat) ? 'giver' : guessers.includes(t.seat) ? 'guesser' : 'other';
 }
 
 /** A player's part word now, for their chip or a card's line ("describer"; Solo: ''), '' for anyone else. */
@@ -609,14 +720,13 @@ export function giverLine(rules: PartnerRules, team = false): string {
 type Mark = { right: boolean; delta: number };
 
 /** Who plays it now, the giver first: the two parts (Solo: the picker alone). Nobody before the pair is known. */
-export function partnerPlayers(s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver'>): { id: Id; role: PartnerRole | 'solo' }[] {
+export function partnerPlayers(s: Parts): { id: Id; role: PartnerRole | 'solo' }[] {
   if (!s.pickerId || !s.partnerId) return [];
   const r = partnerRoles(s);
   if (r.solo) return [{ id: s.pickerId, role: 'solo' }];
-  return [
-    { id: r.giver!, role: 'giver' },
-    { id: r.guesser!, role: 'guesser' },
-  ];
+  // (With sides, everyone on each: the givers first.)
+  const { givers, guessers } = partSides(s);
+  return [...givers.map((id) => ({ id, role: 'giver' as const })), ...guessers.map((id) => ({ id, role: 'guesser' as const }))];
 }
 
 /**
@@ -628,25 +738,28 @@ export function partnerPlayers(s: Pick<PartnerState, 'pickerId' | 'partnerId' | 
 export function partnerShares(
   value: number,
   rules: PartnerRules,
-  s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver'>,
+  s: Parts,
   got: boolean,
   marked: Record<Id, unknown> = {},
 ): { id: Id; role: PartnerRole | 'solo'; points: number }[] {
   const parts = tilePoints({ ...rules, giver: s.giver }, value, got);
   const solo = wholePoints((value * (got ? Math.max(rules.got.giver, rules.got.guesser) : rules.missed.guesser)) / 100) || 0;
-  return partnerPlayers(s)
-    .filter((p) => !marked[p.id])
-    .map((p) => ({ ...p, points: p.role === 'solo' ? solo : parts[p.role] }));
+  const players = partnerPlayers(s);
+  // A side of several splits its share when the clue says so (each gets it all, by default).
+  const many = (role: PartnerRole) => players.filter((p) => p.role === role).length;
+  const share = (role: PartnerRole) => (rules.sideScore === 'split' && many(role) > 1 ? wholePoints(parts[role] / many(role)) || 0 : parts[role]);
+  return players.filter((p) => !marked[p.id]).map((p) => ({ ...p, points: p.role === 'solo' ? solo : share(p.role) }));
 }
 
 /**
  * How the two stand on the clue, from their marks since it opened (by hand, or ✔ Got it / ✘ Missed): judged once each of
  * them has one; got when the guesser's is ✔ (Solo: the picker's).
  */
-export function partnerVerdict(s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver'>, marks: Record<Id, Mark>): { judged: boolean; got: boolean } {
+export function partnerVerdict(s: Parts, marks: Record<Id, Mark>): { judged: boolean; got: boolean } {
   const players = partnerPlayers(s);
-  const guesser = players.find((p) => p.role !== 'giver');
-  return { judged: players.length > 0 && players.every((p) => !!marks[p.id]), got: !!guesser && !!marks[guesser.id]?.right };
+  // (A side of guessers got it when any of them is marked right.)
+  const guessers = players.filter((p) => p.role !== 'giver');
+  return { judged: players.length > 0 && players.every((p) => !!marks[p.id]), got: guessers.some((p) => !!marks[p.id]?.right) };
 }
 
 /** "+$400", "−$200", "$0". */
@@ -663,7 +776,7 @@ export function sharesText(shares: { id: Id; points: number }[], name: (id: Id) 
 }
 
 /** The two's marks, the giver first: "Bob ✔ +$400 · Ann ✔ +$200", "Ann ✘ −$200 · Bob ✘ 0". */
-export function marksText(s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver'>, marks: Record<Id, Mark>, name: (id: Id) => string, sym: string): string {
+export function marksText(s: Parts, marks: Record<Id, Mark>, name: (id: Id) => string, sym: string): string {
   return partnerPlayers(s)
     .flatMap(({ id }) => {
       const m = marks[id];
@@ -673,7 +786,7 @@ export function marksText(s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'give
 }
 
 /** The phones' line once it's judged: "✔ Got it! Bob +$400 · Ann +$200", "✘ Missed: Ann −$200" (no points: just that). */
-export function resultLine(s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver'>, marks: Record<Id, Mark>, name: (id: Id) => string, sym: string): string {
+export function resultLine(s: Parts, marks: Record<Id, Mark>, name: (id: Id) => string, sym: string): string {
   const pts = partnerPlayers(s)
     .flatMap(({ id }) => (marks[id]?.delta ? [`${name(id)} ${signed(marks[id].delta, sym)}`] : []))
     .join(' · ');

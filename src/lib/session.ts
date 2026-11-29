@@ -7,6 +7,8 @@ import {
   describer,
   dropFromSends,
   pairOnly,
+  sidesOn,
+  syncSides,
   partnerPlayers,
   partnerReason,
   partnerRoles,
@@ -379,13 +381,24 @@ export function removePlayer(session: Session, playerId: string): void {
   if (session.dd?.playerId === playerId) session.dd.playerId = undefined;
   const pt = session.partner;
   if (pt) {
+    // One of a side's others gone (with sides): they just leave it (the partner's side's lead too, while someone's left
+    // on it to lead it). Picker vs everyone: the side follows who's in the game.
+    const onSide = sidesOn(pt) && playerId !== pt.pickerId && (pt.partnerId !== playerId || !!pt.partnerSide?.length);
+    if (onSide) {
+      if (pt.partnerId === playerId) {
+        pt.partnerId = pt.partnerSide!.shift();
+        if (!pt.partnerSide!.length) delete pt.partnerSide;
+      }
+      syncSides(session, pt);
+    }
     // The picker or the partner gone: back to choosing (the stage shows PARTNER UP! again). Their cards go to nobody.
-    if (pt.pickerId === playerId || pt.partnerId === playerId) {
+    else if (pt.pickerId === playerId || pt.partnerId === playerId) {
       if (pt.pickerId === playerId) delete pt.pickerId;
       delete pt.partnerId;
       delete pt.how;
       delete pt.member;
       pt.stage = 'pick';
+      syncSides(session, pt);
       pairOnly(session, pt);
     }
     for (const [card, to] of Object.entries(pt.deal ?? {})) pt.deal![card] = to.filter((t) => t.seat !== playerId);
@@ -410,6 +423,8 @@ export function restorePlayer(session: Session, playerId: string): void {
   const { inFinal, finalRound, ...p } = removed;
   session.removedPlayers = session.removedPlayers!.filter((x) => x.id !== playerId);
   session.players = [...session.players, p];
+  // Picker vs everyone: back on the partner's side.
+  if (session.partner?.sides === 'everyone') syncSides(session, session.partner);
   // Back into the Final they were taken out of, while it's the one being played.
   const f = session.phase === 'final' ? session.final : null;
   if (inFinal && f && (!finalRound || finalRound === f.roundId) && !f.players.includes(playerId)) {
@@ -1697,6 +1712,23 @@ function repairPartnerState(session: Session): void {
         (t.part === undefined || PARTS.includes(t.part)),
     );
   if (p.member !== undefined && !isMember(p.member)) delete p.member;
+  // Sides: a known kind, and lists of ids (the rest is put right by syncSides as the game goes on).
+  const SIDES: unknown[] = ['pick', 'everyone', 'teams'];
+  if (p.sides !== undefined && !SIDES.includes(p.sides)) delete p.sides;
+  if (p.sideCount !== undefined && !(Number.isInteger(p.sideCount) && p.sideCount >= 1)) delete p.sideCount;
+  for (const k of ['pickerSide', 'partnerSide'] as const) {
+    const list = p[k];
+    if (list === undefined) continue;
+    const ids = Array.isArray(list) ? [...new Set(list.filter((id): id is string => typeof id === 'string'))] : [];
+    if (!p.sides || !ids.length) delete p[k];
+    else p[k] = ids;
+  }
+  // (Never Solo with sides: the partner who is the picker goes, and a team's describer with it.)
+  if (p.sides && p.partnerId && p.partnerId === p.pickerId) {
+    delete p.partnerId;
+    delete p.member;
+  }
+  if (p.sides && (p.pickerSide || p.partnerSide)) delete p.member;
   if (p.deal !== undefined) {
     const ok = typeof p.deal === 'object' && !!p.deal && Object.values(p.deal).every(seats);
     if (!ok) delete p.deal;
