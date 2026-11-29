@@ -12,6 +12,14 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Added
+
+- Pictures and text on the stage while you host: right-click the stage (or a tile on the board) for 🔤 Text here…, 🖼️ Picture here… or 📋 Paste a picture, or drop or paste a picture file on it. Drag one to move it, pull its handles to resize it and its knob to turn it; right-click it to edit its words or the picture (filters, crop), ⚙ Advanced edit…, duplicate, bring to front, lock, show it on every screen, cover it or delete it. Each stays with the moment you put it on (the board, a clue's slide, its answer, the Final…) and every change is one Ctrl+Z. (b6a67bc, ecb56c6, c681ac1, 847bb5f)
+- Covered items: in a clue's (or the Final's, a slides round's, the tiebreaker's) slide, an item can be Covered in play, under a numbered card (its own words and color), blurred or hidden. In play click it, or press its button in the host panel's 🙈 Covered row, to uncover it; ✨ Uncover all shows the rest. Phones and screen readers get a covered text box's words only once it's uncovered. (b99c408, c681ac1, 847bb5f)
+- No answer (just its slides) in the clue editor: a tile that is only its slides, such as a board of covered pictures players pick from. There's no Reveal step: ▦ Done ▶ board follows its last slide. (b99c408, c681ac1)
+
 ## 2026-11-26
 
 ### Added
