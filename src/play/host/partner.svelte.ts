@@ -43,6 +43,8 @@ import {
   setPartnerPicker,
   takeBack,
   toName,
+  cycleSide,
+  sidesOn,
 } from '../../lib/partner';
 import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
 import { copyCardPicture } from './cardcopy';
@@ -237,6 +239,11 @@ export function createPartner(host: PartnerHost) {
     }
     const id = o.segments[o.result]?.id;
     if (!s || s.clue !== o.partnerFor || s.stage !== 'pick' || !id || !setPartner(session, s, id, 'wheel')) return;
+    // (Sides: who it landed on is off the wheel for its next spin, the next partner.)
+    if (sidesOn(s)) {
+      const slice = live.pool?.find((x) => x.id === id);
+      if (slice) slice.off = true;
+    }
     announce(
       id === s.pickerId ? `${playerName(session, id)} plays it alone` : `${playerName(session, id)} is ${playerName(session, s.pickerId ?? '')}’s partner`,
     );
@@ -279,6 +286,12 @@ export function createPartner(host: PartnerHost) {
     if (!s || s.stage !== 'pick' || !s.pickerId) return;
     const name = playerName(session, id);
     if (toolGoing()) return hint('Still spinning: wait for it to land');
+    // (Sides: their number puts them on a side, or moves them on.)
+    if (sidesOn(s)) {
+      const to = cycleSide(session, s, id);
+      if (to === false) return hint(`${name} picked it: they're on their own side`);
+      return announce(to ? `${name} is on ${to === 'picker' ? `${playerName(session, s.pickerId)}’s side` : 'the other side'}` : `${name} isn’t playing it`);
+    }
     if (!setPartner(session, s, id, 'host')) return hint(`${name} picked it: tick “${name} can be on the wheel” to make it Solo`);
     announce(id === s.pickerId ? `${name} plays it alone` : `${name} is ${playerName(session, s.pickerId)}’s partner`);
   }

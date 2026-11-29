@@ -76,6 +76,13 @@
     toKey,
     toName,
     wasCopied,
+    cycleSide,
+    manyVerb,
+    partNames,
+    sideIds,
+    sideOf,
+    sidesOn,
+    sidesText,
   } from '../../lib/partner';
   import { cardItems, cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { clueName, nameList, partnerSteal, stealersLeft } from '../../lib/session';
@@ -225,6 +232,13 @@
       announce(`${moved.map(({ card, n }) => clueCardWords(card, n - 1, true)).join(' and ')} sent to ${name(id)}`);
     });
   }
+  /** Sides: a player's chip puts them on a side, moves them on, or takes them off (cycleSide). */
+  function chooseSide(id: Id): void {
+    if (spinning) return toast('Still spinning: wait for it to land');
+    const to = cycleSide(session, s, id);
+    if (to === false) return;
+    announce(to ? `${name(id)} is on ${to === 'picker' ? `${name(s.pickerId)}’s side` : 'the other side'}` : `${name(id)} isn’t playing it`);
+  }
   function pickerMenu(e: MouseEvent): void {
     dropMenu(e, [
       { heading: noun === 'team' ? 'Which team picked it?' : 'Who picked it?' },
@@ -266,6 +280,11 @@
     // (Teams, the picker's own team: who on it describes is still to choose.)
     if (roles.solo && sameTeamOn && people.length > 1) return `Someone on ${name(s.pickerId)} ${G.verb} · the rest of ${name(s.pickerId)} ${G.guessVerb}`;
     if (roles.solo) return `${name(roles.guesser)} plays it alone (Solo)`;
+    // (Sides: everyone on each, "Bob, Cat & Dan describe · Ann guesses".)
+    if (sidesOn(s) && s.partnerId) {
+      const n = partNames(session, s);
+      return `${n.giver ?? '?'} ${manyVerb(G.verb, !!n.givers)} · ${n.guesser ?? '?'} ${manyVerb(G.guessVerb, !!n.guessers)}`;
+    }
     const who = (role: 'giver' | 'guesser') => partWho({ ...rules, giver: s.giver }, role);
     const giver = roles.giver ? name(roles.giver) : who('giver') === 'the partner' ? 'The partner' : 'The picker';
     return `${giver} ${G.verb} · ${roles.guesser ? name(roles.guesser) : who('guesser')} ${G.guessVerb}`;
@@ -954,45 +973,77 @@
         {/each}
       </div>
     {:else}
-      <!-- The partner: the wheel first, in front of the players it's an alternative to (↻ Spin again in its place once
+      {#if sidesOn(s)}
+        <!-- Sides (several to a part): the wheel picks partners until there are enough (partners picked); each player's
+             chip puts them on a side or takes them off (teams: neither, the other side, the picker's side, neither). -->
+        <div class="row" data-partner-sides>
+          {#if pickStep && s.sides !== 'everyone'}<StepButton step={pickStep} ring={ring === 'partnerspin'} />{/if}
+          <span class="muted"
+            >{s.sides === 'teams'
+              ? 'Make the teams (each press: the other side, then theirs, then out):'
+              : s.sides === 'everyone'
+                ? 'Against everyone (press to leave one out):'
+                : `Partners (${sideIds(s).partner.length} of ${s.sideCount ?? 2}), or choose:`}</span
+          >
+          {#each session.players as p, i (p.id)}
+            {#if p.id !== picker.id}
+              {@const where = sideOf(s, p.id)}
+              {@render chip(
+                p.id,
+                !!where,
+                `${p.name}: ${where === 'picker' ? `on ${picker.name}’s side` : where === 'partner' ? 'on the other side' : 'not playing it'}`,
+                guarded(`side:${p.id}`, () => chooseSide(p.id)),
+                spinning,
+                spinning
+                  ? 'Still spinning'
+                  : `${i < 9 ? `Key ${i + 1}: ` : ''}${where === 'picker' ? `on ${picker.name}’s side` : where === 'partner' ? 'on the other side' : 'not playing it'}`,
+                i + 1,
+              )}
+            {/if}
+          {/each}
+        </div>
+        <div class="row small" data-partner-sides-line><span>{sidesText(session, s)}</span></div>
+      {:else}
+        <!-- The partner: the wheel first, in front of the players it's an alternative to (↻ Spin again in its place once
            there's a partner), then the players to choose from by hand. -->
-      <div class="row" data-partner-row>
-        <span class="muted">Partner:</span>
-        {#if !s.partnerId && pickStep}
-          <StepButton step={pickStep} ring={ring === 'partnerspin'} />
-        {:else if candidates.length && !sameTeamOn}
-          <StepButton step={againStep} />
-        {/if}
-        <span class="muted">or choose:</span>
-        {#each session.players as p, i (p.id)}
-          {@const off = p.id === picker.id && !s.includePicker}
-          {@render chip(
-            p.id,
-            s.partnerId === p.id,
-            `${p.name} is the partner`,
-            guarded(`partner:${p.id}`, () => choosePartner(p.id)),
-            spinning || off,
-            off
-              ? `${p.name} picked it: tick “${p.name} can be on the wheel” to make it Solo`
-              : spinning
-                ? 'Still spinning'
-                : i < 9
-                  ? `Key ${i + 1}: overrule the wheel`
-                  : '',
-            i + 1,
-          )}
-        {/each}
-        <label
-          class="check small"
-          title={wheel
-            ? 'Close the wheel first (✎ Edit wheel puts them on it for one spin)'
-            : 'Put the player who picked it on the partner wheel too: if it lands on them, they play it alone (Solo)'}
-        >
-          <input type="checkbox" checked={!!s.includePicker} disabled={!!wheel} onchange={(e) => includePicker(e.currentTarget.checked)} />
-          {picker.name} can be on the wheel <span class="muted">(alone if it lands on them)</span>
-        </label>
-      </div>
-      {#if noun === 'team' && cardsOn}
+        <div class="row" data-partner-row>
+          <span class="muted">Partner:</span>
+          {#if !s.partnerId && pickStep}
+            <StepButton step={pickStep} ring={ring === 'partnerspin'} />
+          {:else if candidates.length && !sameTeamOn}
+            <StepButton step={againStep} />
+          {/if}
+          <span class="muted">or choose:</span>
+          {#each session.players as p, i (p.id)}
+            {@const off = p.id === picker.id && !s.includePicker}
+            {@render chip(
+              p.id,
+              s.partnerId === p.id,
+              `${p.name} is the partner`,
+              guarded(`partner:${p.id}`, () => choosePartner(p.id)),
+              spinning || off,
+              off
+                ? `${p.name} picked it: tick “${p.name} can be on the wheel” to make it Solo`
+                : spinning
+                  ? 'Still spinning'
+                  : i < 9
+                    ? `Key ${i + 1}: overrule the wheel`
+                    : '',
+              i + 1,
+            )}
+          {/each}
+          <label
+            class="check small"
+            title={wheel
+              ? 'Close the wheel first (✎ Edit wheel puts them on it for one spin)'
+              : 'Put the player who picked it on the partner wheel too: if it lands on them, they play it alone (Solo)'}
+          >
+            <input type="checkbox" checked={!!s.includePicker} disabled={!!wheel} onchange={(e) => includePicker(e.currentTarget.checked)} />
+            {picker.name} can be on the wheel <span class="muted">(alone if it lands on them)</span>
+          </label>
+        </div>
+      {/if}
+      {#if noun === 'team' && cardsOn && !sidesOn(s)}
         <!-- Teams: the picker's own team plays it, one of them describing to the rest (spec §10.2): the describer's wheel
              first, in front of the people to choose from. -->
         <div class="row" data-partner-same>

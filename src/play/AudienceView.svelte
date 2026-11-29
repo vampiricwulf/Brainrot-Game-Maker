@@ -39,7 +39,7 @@
     standings,
     tiedLeaders,
   } from '../lib/session';
-  import { partnerRoles, partnerRules } from '../lib/partner';
+  import { manyVerb, partnerRoles, partnerRules, partSides, sideIds, sidesOn } from '../lib/partner';
   import { onMount, untrack } from 'svelte';
   import { clearOf, joinSpot, type Ink, type Rect } from '../lib/joinspot';
   import { holdWhile, provideCover } from '../lib/hold';
@@ -235,6 +235,26 @@
   const ptMember = $derived(ptSolo && game.settings.buzzTeams ? pt?.member : undefined);
   const ptGiver = $derived(ptRoles?.giver ? byId[ptRoles.giver] : undefined);
   const ptGuesser = $derived(ptRoles?.guesser ? byId[ptRoles.guesser] : undefined);
+  /**
+   * Sides (several to a part): who's on each, the picker's first, and the givers and guessers; null without sides (or
+   * before the other side has anyone). `rest`: the other side is every other player (the picker against everyone).
+   */
+  const ptSides = $derived.by(() => {
+    if (!pt || !sidesOn(pt) || !pt.partnerId) return null;
+    const list = (ids: string[]) => ids.flatMap((id) => (byId[id] ? [byId[id]] : []));
+    const { picker, partner } = sideIds(pt);
+    const { givers, guessers } = partSides(pt);
+    const rest = pt.sides === 'everyone' && partner.length > 1 && picker.length + partner.length === session.players.length;
+    return {
+      picker: list(picker),
+      partner: list(partner),
+      givers: list(givers),
+      guessers: list(guessers),
+      rest,
+      giverRest: rest && givers.length > 1,
+      guesserRest: rest && guessers.length > 1,
+    };
+  });
   /** The parts badge over the question: "🗣️ Bob describes → 🎯 Ann guesses" (Solo: "🤝 Ann · Solo!"). */
   const ptBadge = $derived(!!pt && pt.stage !== 'pick' && (ptSolo || (!!ptGiver && !!ptGuesser)));
   /** Its miss let the others steal it, and nobody has yet: "🔔 Steal! Ann and Bob missed it" in the badge's place. */
@@ -584,9 +604,26 @@
     <div class="pu-plate unknown" class:waiting>?</div>
   {/if}
 {/snippet}
+{#snippet sideNames(list: Player[], rest: boolean)}
+  {#if rest}everyone else{:else}{#each list.slice(0, 4) as p, i (p.id)}{i ? (i === list.length - 1 ? ' & ' : ', ') : ''}<span style:color={p.color}
+        >{p.name}</span
+      >{/each}{#if list.length > 4}{' '}+{list.length - 4}{/if}{/if}
+{/snippet}
+
+{#snippet sidePlates(list: Player[], rest: boolean)}
+  {#if rest}<span class="pu-and">everyone else</span>
+  {:else}
+    {#each list.slice(0, 3) as p (p.id)}{@render plate(p, false)}{/each}
+    {#if list.length > 3}<span class="pu-and">+{list.length - 3}</span>{/if}
+  {/if}
+{/snippet}
+
 {#snippet pairPlates(waiting: boolean)}
   <div class="pu-pair" class:paired={!!ptPartner}>
-    {#if ptSolo && ptMember}
+    {#if ptSides}
+      <!-- Sides: each side's players (three, then how many more), "vs" between. -->
+      {@render sidePlates(ptSides.picker, false)}<span class="pu-and">vs</span>{@render sidePlates(ptSides.partner, ptSides.rest)}
+    {:else if ptSolo && ptMember}
       {@render plate(ptPicker, false)}<span class="pu-and">· {ptMember.name} {ptGame?.verb ?? 'describes'}!</span>
     {:else if ptSolo}
       <!-- (Teams: the picking team plays it among itself, its describer still to be picked.) -->
@@ -786,6 +823,12 @@
         <div class="dd-badge partner-badge" data-partner-badge>
           {#if ptStealOut}
             🔔 Steal! {#each ptStealOut as p, i (p.id)}{i ? ' and ' : ''}<span style:color={p.color}>{p.name}</span>{/each} missed it
+          {:else if ptSides}
+            {ptGame.icon}
+            {@render sideNames(ptSides.givers, ptSides.giverRest)}
+            {manyVerb(ptGame.verb, ptSides.givers.length > 1 && !ptSides.giverRest)} → 🎯
+            {@render sideNames(ptSides.guessers, ptSides.guesserRest)}
+            {manyVerb(ptGame.guessVerb, ptSides.guessers.length > 1 && !ptSides.guesserRest)}
           {:else if ptSolo && ptPicker && ptMember}
             {ptGame.icon} <span style:color={ptPicker.color}>{ptMember.name}</span>
             {ptGame.verb} → 🎯 <span style:color={ptPicker.color}>{ptPicker.name}</span>

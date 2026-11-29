@@ -18,7 +18,9 @@
     MAX_SHARE,
     PART_WORD_MAX,
     PARTNER_GAMES,
+    SIDE_COUNT_MAX,
     type Clue,
+    type PartnerSides,
     type PartnerGame,
     type PartnerPoints,
     type PartnerRole,
@@ -86,6 +88,7 @@
   const moreSet = $derived(
     [
       rules.includePicker ? 'the picker can be on the wheel' : '',
+      rules.sideScore === 'split' ? 'a side splits its points' : '',
       rules.typeGuess ? 'typed guess' : '',
       rules.steal === undefined ? '' : rules.steal ? 'a steal' : 'no steal',
       choice !== (rules.game === 'custom' ? 'custom' : 'game')
@@ -105,6 +108,40 @@
       followClueText(app.game, cardSlides(clue));
     });
   }
+  /** Who plays each part: one partner (as ever), partners the wheel picks, the picker against everyone, teams. */
+  const SIDES: [PartnerSides, string][] = [
+    ['one', 'The picker and one partner'],
+    ['pick', 'The picker and partners the wheel picks'],
+    ['everyone', 'The picker against everyone else'],
+    ['teams', 'Two teams you make when it opens'],
+  ];
+  const sides = $derived<PartnerSides>(rules.sides ?? 'one');
+  function setSides(to: PartnerSides): void {
+    record(`${tile()}: ${SIDES.find(([v]) => v === to)![1].toLowerCase()}`, () => {
+      if (to === 'one') {
+        delete own().sides;
+        delete own().sideCount;
+        delete own().sideScore;
+      } else {
+        own().sides = to;
+        if (to === 'pick') own().sideCount ??= 2;
+        else delete own().sideCount;
+        // (Solo needs the picker on the wheel: no Solo with sides.)
+        delete own().includePicker;
+      }
+    });
+  }
+  function setSideCount(n: number): void {
+    const count = Math.min(SIDE_COUNT_MAX, Math.max(2, Math.round(n) || 2));
+    record(`${tile()}: the wheel picks ${count} partners`, () => (own().sideCount = count));
+  }
+  function setSideScore(split: boolean): void {
+    record(split ? `${tile()}: a side splits its share` : `${tile()}: everyone on a side gets its share`, () => {
+      if (split) own().sideScore = 'split';
+      else delete own().sideScore;
+    });
+  }
+
   function setGiver(giver: 'partner' | 'picker'): void {
     record(`${tile()}: the ${giver} ${game.verb}`, () => (own().giver = giver));
   }
@@ -174,6 +211,30 @@
       {/each}
     </div>
     <span class="sep" aria-hidden="true">·</span>
+    <label
+      class="inline"
+      title="Who plays it: the picker and one partner, or sides of several (the partners the wheel picks, everyone else, or teams you make)"
+    >
+      Who plays
+      <select value={sides} onchange={(e) => setSides(e.currentTarget.value as PartnerSides)} data-partner-sides>
+        {#each SIDES as [v, l] (v)}<option value={v}>{l}</option>{/each}
+      </select>
+    </label>
+    {#if sides === 'pick'}
+      <label class="inline" title="How many partners the wheel picks (2 to {SIDE_COUNT_MAX})">
+        how many
+        <input
+          type="number"
+          class="count"
+          min="2"
+          max={SIDE_COUNT_MAX}
+          value={rules.sideCount ?? 2}
+          onchange={(e) => setSideCount(Number(e.currentTarget.value))}
+          aria-label="How many partners"
+        />
+      </label>
+    {/if}
+    <span class="sep" aria-hidden="true">·</span>
     <span class="money" title="What it comes to on this {formatPoints(value, sym)} tile">{summary}</span>
     <button
       class="small ghost more"
@@ -187,9 +248,18 @@
   {#if more.open}
     <div class="rules">
       <div class="line">
-        <label class="check" title="When it's on, the partner wheel can land on the player who picked the tile: then they play it alone">
-          <input type="checkbox" checked={!!rules.includePicker} onchange={(e) => setIncludePicker(e.currentTarget.checked)} /> The picker can be on the wheel
-        </label>
+        {#if sides === 'one'}
+          <label class="check" title="When it's on, the partner wheel can land on the player who picked the tile: then they play it alone">
+            <input type="checkbox" checked={!!rules.includePicker} onchange={(e) => setIncludePicker(e.currentTarget.checked)} /> The picker can be on the wheel
+          </label>
+        {:else}
+          <label
+            class="check"
+            title="Ticked: a side of several shares its part's points (four guessers each get a quarter). Unticked: each of them gets it all."
+          >
+            <input type="checkbox" checked={rules.sideScore === 'split'} onchange={(e) => setSideScore(e.currentTarget.checked)} /> A side of several splits its points
+          </label>
+        {/if}
         <label
           class="check"
           title="With phone buzzers, the {lowerWord(
@@ -305,6 +375,9 @@
   }
   .sep {
     color: var(--muted);
+  }
+  .count {
+    width: 4em;
   }
   .money {
     font-size: 13px;

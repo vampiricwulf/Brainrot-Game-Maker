@@ -53,7 +53,7 @@
   import { app } from '../lib/app.svelte';
   import { tileToolUp } from '../lib/live';
   import { dealHeld, dealOut } from '../lib/deals';
-  import { toKey } from '../lib/partner';
+  import { sidesOn, sidesText, toKey } from '../lib/partner';
   import ShrinkButton from './host/ShrinkButton.svelte';
   import { letter, usableChoices } from '../lib/choices';
 
@@ -250,15 +250,18 @@
     {/if}
     {#if pt}
       <div class="dd partner" data-partner-info>
-        🤝 Partner clue{pt.pickerId ? ` · ${ptName(pt.pickerId)}` : ''}{pt.partnerId
-          ? pt.partnerId === pt.pickerId
-            ? pt.member
-              ? ` · ${pt.member.name} describes to the rest of the team`
-              : ' · Solo'
-            : ` + ${ptName(pt.partnerId)}`
-          : pt.pickerId
-            ? ' · choosing a partner'
-            : ''}
+        🤝 Partner clue{sidesOn(pt) && pt.partnerId ? ` · ${sidesText(session, pt)}` : pt.pickerId ? ` · ${ptName(pt.pickerId)}` : ''}{sidesOn(pt) &&
+        pt.partnerId
+          ? ''
+          : pt.partnerId
+            ? pt.partnerId === pt.pickerId
+              ? pt.member
+                ? ` · ${pt.member.name} describes to the rest of the team`
+                : ' · Solo'
+              : ` + ${ptName(pt.partnerId)}`
+            : pt.pickerId
+              ? ' · choosing a partner'
+              : ''}
       </div>
     {/if}
     <!-- A clue with several question slides: the one on screen, and the next one coming. -->

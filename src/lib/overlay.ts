@@ -38,6 +38,7 @@ import {
   type PoolSlice,
 } from './tools';
 import { templateSegments, type WheelTemplate } from './wheeltemplates';
+import { sideIds, sidesOn } from './partner';
 
 type WheelOverlay = Extract<NonNullable<Live['overlay']>, { kind: 'wheel' }>;
 /** The main wheel on screen, or one spun together with it: both can be edited for the spin. */
@@ -129,7 +130,9 @@ export function openMemberWheel(live: Live, s: PartnerState, name: string, color
 
 /** The partner wheel's slices as it opens: every player, the picker switched off unless they can be on it. */
 function partnerPool(session: Session, s: PartnerState): PoolSlice[] {
-  return playerSegments(session).map((p) => (p.id === s.pickerId && !s.includePicker ? { ...p, off: true } : p));
+  // (With sides, everyone on one is switched off too: the wheel picks the next partner from the rest.)
+  const on = sidesOn(s) ? new Set([...sideIds(s).picker, ...sideIds(s).partner]) : new Set<string>();
+  return playerSegments(session).map((p) => ((p.id === s.pickerId && !s.includePicker) || on.has(p.id) ? { ...p, off: true } : p));
 }
 
 /** The open partner clue whose partner this wheel picks (null: not a partner wheel, or its clue is closed). */

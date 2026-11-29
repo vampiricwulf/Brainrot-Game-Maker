@@ -55,6 +55,12 @@ import {
   partWords,
   resultLine,
   type CardPart,
+  manyVerb,
+  partNames,
+  partSides,
+  sideIds,
+  sidesOn,
+  sidesText,
 } from './partner';
 import { ANY_SERVER, cardWords, phoneCard, type PhoneCan } from './phonecard';
 import { cardsOut, sentCardId, sentSlide, sentState } from './sentcards';
@@ -339,6 +345,13 @@ function partnerStatus(game: Game, session: Session, s: PartnerState, wheel = fa
         seats: [picker],
         seatsText: line(`🤝 ${team ? 'Your team plays' : 'You play'} this one alone!`),
       };
+    // (Sides: everyone on either side.)
+    if (sidesOn(s))
+      return {
+        text: line(`🤝 Partner clue: ${sidesText(session, s)}`),
+        seats: [...sideIds(s).picker, ...sideIds(s).partner],
+        seatsText: line(`🤝 ${team ? 'Your team plays' : 'You’re playing'} this one!`),
+      };
     return {
       text: line(`🤝 Partner clue: ${nameOf(picker)} + ${nameOf(s.partnerId)}`),
       seats: [picker, s.partnerId!],
@@ -346,14 +359,14 @@ function partnerStatus(game: Game, session: Session, s: PartnerState, wheel = fa
     };
   }
   if (!paired) return { text: line(`🤝 Partner clue: ${nameOf(picker)}`) };
-  const names = { giver: nameOf(giver), guesser: nameOf(guesser), solo };
+  const names = partNames(session, s, solo);
   // Judged (both marked since the tile opened), until the answer shows: how it went, for everyone.
   const marks = clueMarks(session, s.clue, s.at ?? 0);
   if (!session.revealed && partnerVerdict(s, marks).judged)
     return { text: line(resultLine(s, marks, (id) => nameOf(id) ?? '?', game.settings.currencySymbol)) };
   const text = line(`🤝 ${partsLine(rules, names, { past: session.revealed })}`);
   if (session.revealed || solo || !here(giver)) return { text };
-  return { text, seats: [giver], seatsText: line(giverLine(rules, team)) };
+  return { text, seats: partSides(s).givers.filter(here), seatsText: line(giverLine(rules, team || partSides(s).givers.length > 1)) };
 }
 
 /**
@@ -420,6 +433,12 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
       return off('🤝 Partner clue', `${nameOf(picker)} plays it`, { ids: [picker], text: '🤝 Your team plays this one!', sub: 'Wait for the question' });
     if (solo)
       return off('🤝 Partner clue', `${nameOf(picker)} plays it alone`, { ids: [picker], text: '🤝 You play this one alone!', sub: 'Wait for the question' });
+    if (sidesOn(s))
+      return off(`🤝 ${sidesText(session, s)}`, 'Partner clue: nobody buzzes', {
+        ids: [...sideIds(s).picker, ...sideIds(s).partner],
+        text: `🤝 ${team ? 'Your team plays' : 'You’re playing'} this one!`,
+        sub: 'Wait for the question',
+      });
     return off(`🤝 ${nameOf(picker)} + ${nameOf(s.partnerId)}`, 'Partner clue: nobody buzzes', {
       ids: [picker, s.partnerId!],
       text: `🤝 ${team ? 'Your team plays' : 'You two play'} this one!`,
@@ -427,17 +446,19 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
     });
   }
   if (!paired) return off(`🤝 Partner clue: ${nameOf(picker)}`, 'Nobody buzzes on this one');
-  const names = { giver: nameOf(giver), guesser: nameOf(guesser), solo };
+  const names = partNames(session, s, solo);
   const marks = clueMarks(session, s.clue, s.at ?? 0);
   if (!session.revealed && partnerVerdict(s, marks).judged) return off(resultLine(s, marks, (id) => nameOf(id) ?? '?', game.settings.currencySymbol));
   const text = `🤝 ${partsLine(rules, names, { past: session.revealed })}`;
   if (session.revealed) return off(text);
   if (solo || !here(guesser) || !here(giver)) return off(text, 'Nobody buzzes on this one');
   const typed = !!rules.typeGuess;
+  // (Sides: every guesser's phone; with several giving, "Bob & Cat: …".)
+  const many = partSides(s).givers.length > 1;
   return off(text, 'Nobody buzzes on this one', {
-    ids: [guesser],
-    text: `🎯 ${team ? 'Your team is' : 'You’re'} guessing!`,
-    sub: `${nameOf(giver)} ${DOING_NOW[rules.game]}: ${typed ? 'type your guess' : 'say it out loud'}`,
+    ids: partSides(s).guessers.filter(here),
+    text: `🎯 ${team ? 'Your team is' : partSides(s).guessers.length > 1 ? 'Your side is' : 'You’re'} guessing!`,
+    sub: `${many ? `${names.giver} ${manyVerb(DOING_NOW[rules.game], true)}:` : `${nameOf(giver)} ${DOING_NOW[rules.game]}:`} ${typed ? 'type your guess' : 'say it out loud'}`,
   });
 }
 
@@ -795,11 +816,13 @@ export function partnerAnswerAsk(game: Game, session: Session, got: Record<Id, {
   const { guesser } = partnerRoles(s);
   if (!guesser || !session.players.some((p) => p.id === guesser)) return null;
   const judged = partnerVerdict(s, clueMarks(session, s.clue, s.at ?? 0)).judged;
+  // (Sides: every guesser types theirs.)
+  const guessers = (sidesOn(s) ? partSides(s).guessers : [guesser]).filter((id) => session.players.some((p) => p.id === id));
   // (Judged: closed, so words typed and not sent don't come in after the verdict.)
   return {
     id: partnerAnswerId(s),
     open: !session.revealed && !judged,
-    seats: [{ id: guesser, ...(got[guesser] ? { got: got[guesser].n } : {}), ...(judged ? { closed: true as const } : {}) }],
+    seats: guessers.map((id) => ({ id, ...(got[id] ? { got: got[id].n } : {}), ...(judged ? { closed: true as const } : {}) })),
     autoSend: true,
   };
 }

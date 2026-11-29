@@ -67,7 +67,20 @@
   import PartnerControls from './host/PartnerControls.svelte';
   import TileCards from './host/TileCards.svelte';
   import CardOffers from './host/CardOffers.svelte';
-  import { cardRecipients, cardSends, cardSlides, partnerPickStep, partnerRules, partnerShares, partnerVerdict, sentTo, toName } from '../lib/partner';
+  import {
+    cardRecipients,
+    cardSends,
+    cardSlides,
+    partnerPickStep,
+    partnerRules,
+    partnerShares,
+    partnerVerdict,
+    sentTo,
+    sideIds,
+    sidesOn,
+    sidesText,
+    toName,
+  } from '../lib/partner';
   import FinalControls from './host/FinalControls.svelte';
   import EndControls from './host/EndControls.svelte';
   import ToolsControls from './host/ToolsControls.svelte';
@@ -959,7 +972,8 @@
   const partnerFold = $derived(!!partner && partner.stage !== 'pick' && !steal);
   const handGiven = $derived.by(() => {
     if (!partnerFold || !partner) return false;
-    const two = [partner.pickerId, partner.partnerId];
+    // (The players of it: the two, or with sides everyone on either.)
+    const two = sidesOn(partner) ? [...sideIds(partner).picker, ...sideIds(partner).partner] : [partner.pickerId, partner.partnerId];
     const ids = Object.keys(marks);
     return ids.some((id) => !two.includes(id)) || (!partnerJudged && ids.length > 0);
   });
@@ -1335,15 +1349,17 @@
       {#if partner}
         {@const named = (id: string | undefined) => session.players.find((p) => p.id === id)?.name}
         <span class="ddtag partnertag" data-partner-tag
-          >🤝 {named(partner.pickerId) ?? '?'}{partner.partnerId
-            ? partner.partnerId === partner.pickerId
-              ? partner.member
-                ? ` · ${partner.member.name}`
-                : partner.stage === 'pick' && teams
-                  ? ' · its own team'
-                  : ' · Solo'
-              : ` + ${named(partner.partnerId) ?? '?'}`
-            : ''}</span
+          >🤝 {sidesOn(partner) && partner.partnerId ? sidesText(session, partner) : (named(partner.pickerId) ?? '?')}{sidesOn(partner) && partner.partnerId
+            ? ''
+            : partner.partnerId
+              ? partner.partnerId === partner.pickerId
+                ? partner.member
+                  ? ` · ${partner.member.name}`
+                  : partner.stage === 'pick' && teams
+                    ? ' · its own team'
+                    : ' · Solo'
+                : ` + ${named(partner.partnerId) ?? '?'}`
+              : ''}</span
         >
       {/if}
       {#if slidePos && !session.revealed}<span class="slidepos" data-slidepos>Slide {slidePos.at} of {slidePos.of}</span>{/if}

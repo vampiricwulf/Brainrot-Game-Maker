@@ -10,6 +10,8 @@ import {
   partnerPlayers,
   partnerShares,
   partnerVerdict,
+  manyVerb,
+  partNames,
   partOfTo,
   partSides,
   setPartner,
@@ -171,5 +173,18 @@ describe('saved games and sessions', () => {
     expect(session.partner!.pickerSide).toEqual(['b']);
     expect(session.partner!.partnerSide).toBeUndefined();
     expect(session.partner!.member).toBeUndefined();
+  });
+});
+
+describe('in words', () => {
+  it('names a side of several, the picker against everyone as everyone else, the verb to match', () => {
+    const { session, s } = setup({ sides: 'everyone' });
+    expect(partNames(session, s)).toEqual({ giver: 'everyone else', guesser: 'Ann', solo: false, givers: false, guessers: false });
+    const t = setup({ sides: 'teams' });
+    setSide(t.session, t.s, 'b', 'partner');
+    setSide(t.session, t.s, 'c', 'partner');
+    setSide(t.session, t.s, 'd', 'partner');
+    expect(partNames(t.session, t.s)).toMatchObject({ giver: 'Bob, Cat & Dan', guesser: 'Ann', givers: true });
+    expect(['describes', 'guesses', 'has half A', 'acts it out'].map((v) => manyVerb(v, true))).toEqual(['describe', 'guess', 'have half A', 'act it out']);
   });
 });

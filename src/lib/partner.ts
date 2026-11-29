@@ -409,17 +409,45 @@ export function setSide(session: Seats, s: PartnerState, id: Id, side: 'picker' 
       delete s.how;
     }
   }
-  if (side === 'picker') (s.pickerSide ??= []).push(id);
+  // (A new list, assigned: a push onto `(x ??= [])` is lost on the session's reactive copy.)
+  if (side === 'picker') s.pickerSide = [...(s.pickerSide ?? []), id];
   else if (side === 'partner') {
     if (!s.partnerId || s.partnerId === s.pickerId) {
       s.partnerId = id;
       s.how = how;
-    } else (s.partnerSide ??= []).push(id);
+    } else s.partnerSide = [...(s.partnerSide ?? []), id];
   }
   if (!s.pickerSide?.length) delete s.pickerSide;
   if (!s.partnerSide?.length) delete s.partnerSide;
   delete s.member;
   return true;
+}
+
+/** Which side a player is on now (the picker: theirs), or null. */
+export function sideOf(s: Parts, id: Id): 'picker' | 'partner' | null {
+  const { picker, partner } = sideIds(s);
+  return picker.includes(id) ? 'picker' : partner.includes(id) ? 'partner' : null;
+}
+
+/**
+ * A press on a player (their chip, or their number) with sides: onto the other side or off it again (partners picked,
+ * the picker against everyone); teams: neither → the other side → the picker's side → neither. Returns where they are
+ * now, or false when nothing changed (the picker, or no sides).
+ */
+export function cycleSide(session: Seats, s: PartnerState, id: Id): 'picker' | 'partner' | null | false {
+  if (!sidesOn(s) || id === s.pickerId) return false;
+  const now = sideOf(s, id);
+  const next = s.sides === 'teams' ? (now === null ? 'partner' : now === 'partner' ? 'picker' : null) : now ? null : 'partner';
+  return setSide(session, s, id, next) ? next : false;
+}
+
+/** The sides in words: "Ann, Bob vs Cat, Dan and Eve" ("Ann vs everyone else": the picker against all the others). */
+export function sidesText(session: Seats, s: PartnerState): string {
+  const name = (id: Id) => session.players.find((p) => p.id === id)?.name ?? '?';
+  const { picker, partner } = sideIds(s);
+  if (s.sides === 'everyone' && picker.length === 1 && partner.length === session.players.length - 1 && partner.length > 1)
+    return `${name(picker[0])} vs everyone else`;
+  return `${picker.map(name).join(', ') || '?'} vs ${partner.map(name).join(', ') || 'nobody yet'}`;
 }
 
 /**
@@ -699,12 +727,43 @@ const DOING: Record<PartnerGame, { doing: string; did: string; guessed: string }
  * Who plays which part, as one line: "Bob describes → Ann guesses" (`icons`: "🗣️ Bob describes → 🎯 Ann guesses";
  * `past`: "Bob described → Ann guessed"). Solo: "Ann · Solo!".
  */
-export function partsLine(rules: PartnerRules, names: { giver?: string; guesser?: string; solo?: boolean }, { icons = false, past = false } = {}): string {
+export function partsLine(rules: PartnerRules, names: PartNames, { icons = false, past = false } = {}): string {
   if (names.solo) return `${names.guesser ?? '?'} · Solo!`;
   const g = PARTNER_GAMES[rules.game];
   const [giverIcon, guesserIcon] = icons ? [`${g.icon} `, '🎯 '] : ['', ''];
-  const [does, guesses] = past ? [DOING[rules.game].did, DOING[rules.game].guessed] : [g.verb, g.guessVerb];
+  const [does, guesses] = past
+    ? [DOING[rules.game].did, DOING[rules.game].guessed]
+    : [manyVerb(g.verb, !!names.givers), manyVerb(g.guessVerb, !!names.guessers)];
   return `${giverIcon}${names.giver ?? '?'} ${does} → ${guesserIcon}${names.guesser ?? '?'} ${guesses}`;
+}
+
+/** The parts' names (with sides, a list: `givers` / `guessers` say there are several, for the verb). */
+export type PartNames = { giver?: string; guesser?: string; solo?: boolean; givers?: boolean; guessers?: boolean };
+
+/** A part's verb for several ("describes" → "describe", "guesses" → "guess", "has half A" → "have half A"). */
+export function manyVerb(verb: string, many: boolean): string {
+  if (!many) return verb;
+  const [first, ...rest] = verb.split(' ');
+  const plural = first === 'has' ? 'have' : first.endsWith('sses') ? first.slice(0, -2) : first.endsWith('s') ? first.slice(0, -1) : first;
+  return [plural, ...rest].join(' ');
+}
+
+/**
+ * The parts' names for partsLine: one each, or with sides everyone on each ("Bob, Cat & Dan"; the picker against
+ * everyone: "everyone else").
+ */
+export function partNames(session: Seats, s: PartnerState, solo = partnerRoles(s).solo): PartNames {
+  const nameOf = (id?: Id) => (id ? session.players.find((p) => p.id === id)?.name : undefined);
+  const { giver, guesser } = partnerRoles(s);
+  if (!sidesOn(s) || solo) return { giver: nameOf(giver), guesser: nameOf(guesser), solo };
+  const { givers, guessers } = partSides(s);
+  const rest = s.sides === 'everyone' && sideIds(s).picker.length === 1;
+  const list = (ids: Id[]) => {
+    const n = ids.flatMap((id) => nameOf(id) ?? []);
+    return n.length > 1 && rest ? 'everyone else' : n.length > 1 ? `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}` : n[0];
+  };
+  // ("Everyone else" takes the verb of one: "everyone else describes".)
+  return { giver: list(givers), guesser: list(guessers), solo, givers: givers.length > 1 && !rest, guessers: guessers.length > 1 && !rest };
 }
 
 /** What the giver's phone says: "🗣️ You're describing!" (teams: "🗣️ Your team is describing!"). */
