@@ -256,7 +256,8 @@ export function liveTextItem(text: string, at?: { x: number; y: number }): Slide
 /** A picture put on the stage at its size (`size`, worked out from the file), where it was dropped or asked for. */
 export function livePictureItem(media: Id, size: { w: number; h: number }, at?: { x: number; y: number }): SlideElement {
   const el = newImageEl(media, Math.round(size.w), Math.round(size.h));
-  return { ...el, ...centredAt(at, el.w, el.h) };
+  // (Named, so the advanced editor's Layers list never shows its file's name: in one window it's on stream.)
+  return { ...el, ...centredAt(at, el.w, el.h), name: 'Picture' };
 }
 
 // ---------- Dragging ----------
