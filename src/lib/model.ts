@@ -1225,6 +1225,8 @@ export interface PartnerState {
   /** With sides: the others on the picker's side, and on the partner's (never Solo, never with a team's describer). */
   pickerSide?: Id[];
   partnerSide?: Id[];
+  /** The picker against everyone: the players the host left out (each stays out, whoever comes or goes). */
+  sideOut?: Id[];
   /** How the partner was chosen: the wheel, the host (a chip or 1–9), or the only one there was. */
   how?: 'wheel' | 'host' | 'only';
   /** This play's copy of the clue's rule: the picker is on the partner wheel too (the host can tick it). */

@@ -229,7 +229,11 @@
           min="2"
           max={SIDE_COUNT_MAX}
           value={rules.sideCount ?? 2}
-          onchange={(e) => setSideCount(Number(e.currentTarget.value))}
+          onchange={(e) => {
+            setSideCount(Number(e.currentTarget.value));
+            // (Clamped to 2–12: the box shows what was kept.)
+            e.currentTarget.value = String(own().sideCount ?? 2);
+          }}
           aria-label="How many partners"
         />
       </label>

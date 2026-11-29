@@ -16,6 +16,7 @@ import {
   partSides,
   setPartner,
   setPartnerGame,
+  setPartnerPicker,
   setSide,
   sideIds,
   swapParts,
@@ -186,5 +187,52 @@ describe('in words', () => {
     setSide(t.session, t.s, 'd', 'partner');
     expect(partNames(t.session, t.s)).toMatchObject({ giver: 'Bob, Cat & Dan', guesser: 'Ann', givers: true });
     expect(['describes', 'guesses', 'has half A', 'acts it out'].map((v) => manyVerb(v, true))).toEqual(['describe', 'guess', 'have half A', 'act it out']);
+  });
+});
+
+describe('keeping the sides as the host made them', () => {
+  it('a player left out of everyone stays out as others come and go; a joiner after the question stays off', () => {
+    const { session, s } = setup({ sides: 'everyone' });
+    setSide(session, s, 'd', null);
+    removePlayer(session, 'e');
+    restorePlayer(session, 'e');
+    expect(sideIds(s).partner).toEqual(['b', 'c', 'e']);
+    expect(partNames(session, s).giver).toBe('Bob, Cat & Eve');
+    s.stage = 'live';
+    removePlayer(session, 'c');
+    restorePlayer(session, 'c');
+    expect(sideIds(s).partner).toEqual(['b', 'e']);
+  });
+
+  it('who picked it corrected: picked from the other side, the sides change places; the picker’s teammate leads theirs', () => {
+    const { session, s } = setup({ sides: 'teams' });
+    setSide(session, s, 'b', 'picker');
+    setSide(session, s, 'c', 'partner');
+    setSide(session, s, 'd', 'partner');
+    setPartnerPicker(session, s, 'c');
+    expect(sideIds(s)).toEqual({ picker: ['c', 'd'], partner: ['a', 'b'] });
+    setPartnerPicker(session, s, 'd');
+    expect(sideIds(s)).toEqual({ picker: ['d', 'c'], partner: ['a', 'b'] });
+  });
+
+  it('the picker taken out: choosing starts again from scratch', () => {
+    const { session, s } = setup({ sides: 'pick', sideCount: 3 });
+    setPartner(session, s, 'b', 'host');
+    setPartner(session, s, 'c', 'host');
+    removePlayer(session, 'a');
+    expect(s.pickerId).toBeUndefined();
+    expect(s.partnerId).toBeUndefined();
+    expect(s.partnerSide).toBeUndefined();
+  });
+
+  it('says several doing it in their own words', () => {
+    expect(manyVerb('is describing', true)).toBe('are describing');
+    expect(manyVerb('is describing', false)).toBe('is describing');
+  });
+
+  it('keeps Who plays when the partner game changes', () => {
+    const { clue } = setup({ sides: 'pick', sideCount: 4, sideScore: 'split' });
+    setPartnerGame(clue, 'draw');
+    expect(clue.partner).toMatchObject({ game: 'draw', sides: 'pick', sideCount: 4, sideScore: 'split' });
   });
 });

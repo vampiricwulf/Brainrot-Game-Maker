@@ -133,7 +133,9 @@ export function setPartnerGame(clue: Clue, game: PartnerGame): void {
   if (game === 'custom') clue.partner = { ...was, game, points: 'custom', words: partWords(was) };
   else {
     // (Not the game's to set: whether the picker is on the wheel, and the later options.)
-    const kept = (['includePicker', 'typeGuess', 'steal'] as const).flatMap((k) => (was[k] === undefined ? [] : [[k, was[k]]]));
+    const kept = (['includePicker', 'typeGuess', 'steal', 'sides', 'sideCount', 'sideScore'] as const).flatMap((k) =>
+      was[k] === undefined ? [] : [[k, was[k]]],
+    );
     clue.partner = { ...gameRules(game), ...Object.fromEntries(kept) };
   }
   // The old game's starting cards, still empty and going where they started: the new game's replace them (Split clue
@@ -417,6 +419,9 @@ export function setSide(session: Seats, s: PartnerState, id: Id, side: 'picker' 
       s.how = how;
     } else s.partnerSide = [...(s.partnerSide ?? []), id];
   }
+  // (The picker against everyone: one left out stays out, whoever comes or goes; put back, they're in again.)
+  if (s.sides === 'everyone') s.sideOut = side ? (s.sideOut ?? []).filter((x) => x !== id) : [...(s.sideOut ?? []).filter((x) => x !== id), id];
+  if (!s.sideOut?.length) delete s.sideOut;
   if (!s.pickerSide?.length) delete s.pickerSide;
   if (!s.partnerSide?.length) delete s.partnerSide;
   delete s.member;
@@ -459,6 +464,7 @@ export function syncSides(session: Seats, s: PartnerState): void {
   if (!sidesOn(s)) {
     delete s.pickerSide;
     delete s.partnerSide;
+    delete s.sideOut;
     return;
   }
   const here = new Set(session.players.map((p) => p.id));
@@ -470,9 +476,14 @@ export function syncSides(session: Seats, s: PartnerState): void {
   if (s.partnerId && (!here.has(s.partnerId) || seen.has(s.partnerId))) delete s.partnerId;
   if (s.partnerId) seen.add(s.partnerId);
   s.partnerSide = keep(s.partnerSide);
-  if (!s.partnerId && s.partnerSide.length) s.partnerId = s.partnerSide.shift();
-  if (s.sides === 'everyone' && s.pickerId) {
-    const rest = session.players.map((p) => p.id).filter((id) => !seen.has(id));
+  // (Only with a picker: without one, choosing starts again.)
+  if (!s.partnerId && s.pickerId && s.partnerSide.length) s.partnerId = s.partnerSide.shift();
+  const out = new Set((s.sideOut ?? []).filter((id) => here.has(id)));
+  if (out.size) s.sideOut = [...out];
+  else delete s.sideOut;
+  // (Filled only while the sides are being chosen: once the question is up, the sides are who plays it.)
+  if (s.sides === 'everyone' && s.pickerId && s.stage === 'pick') {
+    const rest = session.players.map((p) => p.id).filter((id) => !seen.has(id) && !out.has(id));
     if (!s.partnerId && rest.length) {
       s.partnerId = rest.shift();
       s.how = 'host';
@@ -544,6 +555,26 @@ export function setDescriber(s: PartnerState, m: TeamMember | null): void {
 /** The host changed who picked it: a new picker who was the partner leaves no partner (and an only one may take it). */
 export function setPartnerPicker(session: Seats, s: PartnerState, id: Id): void {
   if (!session.players.some((p) => p.id === id) || s.pickerId === id) return;
+  // Sides: the new picker leads the side they're on (picked from the other side: the sides change places), and the old
+  // picker stays on theirs (partners picked: they're left out).
+  const old = s.pickerId;
+  if (sidesOn(s) && old) {
+    const { picker, partner } = sideIds(s);
+    if (partner.includes(id)) {
+      const others = partner.filter((x) => x !== id);
+      s.pickerId = id;
+      s.pickerSide = others;
+      s.partnerId = old;
+      s.partnerSide = picker.filter((x) => x !== old);
+    } else {
+      s.pickerId = id;
+      s.pickerSide = [...(s.sides === 'pick' ? [] : [old]), ...picker.filter((x) => x !== old && x !== id)];
+    }
+    if (s.sides === 'everyone') s.sideOut = (s.sideOut ?? []).filter((x) => x !== id);
+    delete s.member;
+    syncSides(session, s);
+    return;
+  }
   s.pickerId = id;
   delete s.member;
   if (s.partnerId === id) {
@@ -744,7 +775,8 @@ export type PartNames = { giver?: string; guesser?: string; solo?: boolean; give
 export function manyVerb(verb: string, many: boolean): string {
   if (!many) return verb;
   const [first, ...rest] = verb.split(' ');
-  const plural = first === 'has' ? 'have' : first.endsWith('sses') ? first.slice(0, -2) : first.endsWith('s') ? first.slice(0, -1) : first;
+  const plural =
+    first === 'has' ? 'have' : first === 'is' ? 'are' : first.endsWith('sses') ? first.slice(0, -2) : first.endsWith('s') ? first.slice(0, -1) : first;
   return [plural, ...rest].join(' ');
 }
 
@@ -757,7 +789,8 @@ export function partNames(session: Seats, s: PartnerState, solo = partnerRoles(s
   const { giver, guesser } = partnerRoles(s);
   if (!sidesOn(s) || solo) return { giver: nameOf(giver), guesser: nameOf(guesser), solo };
   const { givers, guessers } = partSides(s);
-  const rest = s.sides === 'everyone' && sideIds(s).picker.length === 1;
+  // ("Everyone else" only while it is: nobody left out.)
+  const rest = s.sides === 'everyone' && sideIds(s).picker.length === 1 && sideIds(s).partner.length === session.players.length - 1;
   const list = (ids: Id[]) => {
     const n = ids.flatMap((id) => nameOf(id) ?? []);
     return n.length > 1 && rest ? 'everyone else' : n.length > 1 ? `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}` : n[0];

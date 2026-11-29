@@ -393,6 +393,11 @@ export function removePlayer(session: Session, playerId: string): void {
     }
     // The picker or the partner gone: back to choosing (the stage shows PARTNER UP! again). Their cards go to nobody.
     else if (pt.pickerId === playerId || pt.partnerId === playerId) {
+      // (Sides: choosing starts again from scratch, the sides too, as for a pair.)
+      if (pt.pickerId === playerId && sidesOn(pt)) {
+        delete pt.pickerSide;
+        delete pt.partnerSide;
+      }
       if (pt.pickerId === playerId) delete pt.pickerId;
       delete pt.partnerId;
       delete pt.how;
@@ -488,7 +493,12 @@ export function ownPlayers(
   if (dd) return { kind: 'dd', ids: dd.playerId ? [dd.playerId] : [], setup: dd.stage === 'splash' };
   const p = session.partner;
   if (p && !partnerSteal(session))
-    return { kind: 'partner', ids: [...new Set([p.pickerId, p.partnerId].filter((id): id is Id => !!id))], setup: p.stage === 'pick' };
+    // (Sides: everyone on either.)
+    return {
+      kind: 'partner',
+      ids: [...new Set([p.pickerId, p.partnerId, ...(sidesOn(p) ? [...(p.pickerSide ?? []), ...(p.partnerSide ?? [])] : [])].filter((id): id is Id => !!id))],
+      setup: p.stage === 'pick',
+    };
   return null;
 }
 
@@ -1716,7 +1726,7 @@ function repairPartnerState(session: Session): void {
   const SIDES: unknown[] = ['pick', 'everyone', 'teams'];
   if (p.sides !== undefined && !SIDES.includes(p.sides)) delete p.sides;
   if (p.sideCount !== undefined && !(Number.isInteger(p.sideCount) && p.sideCount >= 1)) delete p.sideCount;
-  for (const k of ['pickerSide', 'partnerSide'] as const) {
+  for (const k of ['pickerSide', 'partnerSide', 'sideOut'] as const) {
     const list = p[k];
     if (list === undefined) continue;
     const ids = Array.isArray(list) ? [...new Set(list.filter((id): id is string => typeof id === 'string'))] : [];

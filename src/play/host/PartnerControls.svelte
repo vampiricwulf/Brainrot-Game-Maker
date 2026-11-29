@@ -77,6 +77,7 @@
     toName,
     wasCopied,
     cycleSide,
+    partSides,
     manyVerb,
     partNames,
     sideIds,
@@ -654,12 +655,15 @@
    * The guess the guesser typed on their phone (PartnerRules.typeGuess): the guesser's now (after ⇄ Swap, not the old
    * guesser's), from this play of the tile.
    */
-  const guess = $derived.by(() => {
+  const guesses = $derived.by(() => {
     const a = session.remote?.answers;
-    const seat = roles.guesser;
-    if (!rules.typeGuess || s.stage === 'pick' || !seat || a?.id !== partnerAnswerId(s)) return null;
-    const g = a.seats[seat];
-    return g && typeof g.text === 'string' ? { seat, text: g.text, by: g.by, auto: autoSentMark(g.auto) } : null;
+    // (Sides: every guesser's, in their order.)
+    const seats = sidesOn(s) ? partSides(s).guessers : roles.guesser ? [roles.guesser] : [];
+    if (!rules.typeGuess || s.stage === 'pick' || !seats.length || a?.id !== partnerAnswerId(s)) return [];
+    return seats.flatMap((seat) => {
+      const g = a.seats[seat];
+      return g && typeof g.text === 'string' ? [{ seat, text: g.text, by: g.by, auto: autoSentMark(g.auto) }] : [];
+    });
   });
 
   /** 📋 Copy words: the card's words and links, named for who they're for. Nothing of it shows on screen. */
@@ -714,7 +718,11 @@
   /** PARTNER UP!'s step now (partnerPickStep: the status line goes by the same one). */
   const pickStepIs = $derived(s.stage === 'pick' ? partnerPickStep(session, s, people.length) : null);
   /** Nobody else is on the wheel (and Solo isn't ticked). */
-  const nobodyText = $derived(`Nobody to partner with: tick “${name(s.pickerId)} can be on the wheel” to play it Solo, or ${VERBS.putBack.label} · ⇧Esc`);
+  const nobodyText = $derived(
+    sidesOn(s)
+      ? `Nobody left for the other side: press a player to put them on it, or ${VERBS.putBack.label} · ⇧Esc`
+      : `Nobody to partner with: tick “${name(s.pickerId)} can be on the wheel” to play it Solo, or ${VERBS.putBack.label} · ⇧Esc`,
+  );
   /**
    * PARTNER UP!'s spin, in its box (never the blue button's: that's Show question ▶): who on the team describes (teams,
    * the picker's own team playing it, with anyone to describe to), else the partner; none once the pair is set.
@@ -838,6 +846,31 @@
           onclick: () => choosePicker(p.id),
         }));
       // (As in the box: the wheel first, then the people on the team to describe, while the team plays it.)
+      if (sidesOn(s)) {
+        // Sides: the wheel while it's wanted, then each player as their chip does.
+        if (pickStep && s.sides !== 'everyone') out.push(stepItem(pickStep, 'spin'));
+        for (const p of session.players) {
+          if (p.id === s.pickerId) continue;
+          const n = session.players.indexOf(p) + 1;
+          const where = sideOf(s, p.id);
+          out.push({
+            id: `side:${p.id}`,
+            label:
+              where === 'partner'
+                ? s.sides === 'teams'
+                  ? `${p.name} → ${name(s.pickerId)}’s side`
+                  : `Leave ${p.name} out`
+                : where === 'picker'
+                  ? `Leave ${p.name} out`
+                  : `${p.name} → the other side`,
+            keys: n && n <= 9 ? String(n) : undefined,
+            disabled: spinning,
+            onclick: () => chooseSide(p.id),
+          });
+        }
+        out.push(swapItem);
+        return out;
+      }
       if (!s.partnerId && pickStep) out.push(stepItem(pickStep, 'spin'));
       else if (candidates.length && !sameTeamOn) out.push(stepItem(againStep, 'spin'));
       if (sameTeamOn && people.length > 1) out.push(stepItem(member || !pickStep ? memberAgain : pickStep, 'describer'));
@@ -1114,8 +1147,10 @@
       {/if}
       {@render firstLine()}
       {@render parts()}
+      <!-- (Sides are set on PARTNER UP!: once the question is up, who plays it stays.) -->
       <button
         class="ghost small"
+        hidden={sidesOn(s)}
         aria-haspopup="menu"
         onclick={partnerMenu}
         disabled={verdict.judged}
@@ -1320,14 +1355,14 @@
       {#if older}<span class="muted small" data-partner-readiness>{readiness}</span>{/if}
       {@render filesRow()}
     {/if}
-    {#if guess}
+    {#each guesses as guess (guess.seat)}
       <div class="row small" data-partner-guess>
         ✍ {name(guess.seat)}{guess.by ? ` (${guess.by})` : ''}
         {#if dual || session.revealed}guessed: <b dir="auto" class:selectable={dual}>“{foldLines(guess.text)}”</b>{:else}sent a guess (viewers can see this
           window: it shows here once the answer is up){/if}
         {#if guess.auto}<span class="auto" data-auto-sent={guess.seat} title={guess.auto.title}>{guess.auto.text}</span>{/if}
       </div>
-    {/if}
+    {/each}
     <!-- The box's foot, in view as the rows above scroll: ✔ Got it / ✘ Missed, quiet until the clock runs, with what each
          gives (a click judges while handing out the cards too; the keys wait for the countdown), and while the cards are
          handed out, the next step at its right end (📋 for the cards to copy by hand, then 📤 Send and start or ⏱️ Start

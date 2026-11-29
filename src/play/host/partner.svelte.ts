@@ -44,7 +44,10 @@ import {
   takeBack,
   toName,
   cycleSide,
+  sideIds,
+  sideOf,
   sidesOn,
+  syncSides,
 } from '../../lib/partner';
 import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
 import { copyCardPicture } from './cardcopy';
@@ -156,17 +159,39 @@ export function createPartner(host: PartnerHost) {
    * 🎡 Spin for a partner (W): the partner wheel, over the other players (the picker is off it unless they can be on it),
    * spun at once; W again while it's up spins it again. Its landing makes the partner (partnerLanded).
    */
+  // The picker against everyone: a player who joins (from a phone, 👥 Players) while the sides are chosen joins it too.
+  $effect(() => {
+    void session.players.length;
+    untrack(() => {
+      const s = session.partner;
+      if (s?.sides === 'everyone' && s.stage === 'pick') syncSides(session, s);
+    });
+  });
+  /** Sides: who was on one at the last spin (the wheel switched them off; taken off a side since, they go back on it). */
+  const wasOn = new Set<string>();
   function partnerSpin(): void {
     const s = partner;
     if (!s || s.stage !== 'pick') return;
     if (!s.pickerId) return hint(`${pregameTeams ? 'Which team' : 'Who'} picked it? Press their number first (1–${Math.min(9, session.players.length) || 9})`);
+    if (!partnerCandidates(session, s).length && sidesOn(s)) return hint('Nobody left to put on the other side');
     if (!partnerCandidates(session, s).length)
       return hint(`Nobody to partner with: tick “${playerName(session, s.pickerId)} can be on the wheel” to play it Solo, or ${VERBS.putBack.label} · ⇧Esc`);
+    // (Partners picked: no more once there are as many as the clue wants.)
+    if (s.sides === 'pick' && s.partnerId && sideIds(s).partner.length >= (s.sideCount ?? 2))
+      return hint(`${sideIds(s).partner.length} partners already: press one to take them off first`);
     if (toolBusy()) return;
     // (The scores over it: the wheel comes back first.)
     if (app.live.overlay?.kind === 'scoreboard') app.live.overlay = app.live.overlay.under ?? null;
     const o = app.live.overlay;
     if (o?.kind !== 'wheel' || o.partnerFor !== s.clue || o.members) openPartnerWheel(app.live, session, s, playerName(session, s.pickerId));
+    // (Sides: whoever is on one now is off the wheel, and whoever was taken off one is back on it.)
+    const w = app.live.overlay;
+    if (sidesOn(s) && w?.kind === 'wheel' && w.pool) {
+      const on = new Set([...sideIds(s).picker, ...sideIds(s).partner]);
+      w.pool = w.pool.map((x) => ({ ...x, off: on.has(x.id) || (x.off && !wasOn.has(x.id)) || undefined }));
+      wasOn.clear();
+      on.forEach((id) => wasOn.add(id));
+    }
     spinWheel(app.live, session, game);
   }
 
@@ -238,6 +263,8 @@ export function createPartner(host: PartnerHost) {
       return announce(`${seg.label} is the ${info ? lowerWord(partWords(partnerRules(info.clue)).giver) : 'describer'} for ${playerName(session, s.pickerId)}`);
     }
     const id = o.segments[o.result]?.id;
+    // (Sides: one already on a side, put there by hand meanwhile, stays where they are.)
+    if (s && sidesOn(s) && id && sideOf(s, id)) return hint(`${playerName(session, id)} is on a side already: spin again`);
     if (!s || s.clue !== o.partnerFor || s.stage !== 'pick' || !id || !setPartner(session, s, id, 'wheel')) return;
     // (Sides: who it landed on is off the wheel for its next spin, the next partner.)
     if (sidesOn(s)) {

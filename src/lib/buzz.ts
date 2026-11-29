@@ -458,7 +458,7 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
   return off(text, 'Nobody buzzes on this one', {
     ids: partSides(s).guessers.filter(here),
     text: `🎯 ${team ? 'Your team is' : partSides(s).guessers.length > 1 ? 'Your side is' : 'You’re'} guessing!`,
-    sub: `${many ? `${names.giver} ${manyVerb(DOING_NOW[rules.game], true)}:` : `${nameOf(giver)} ${DOING_NOW[rules.game]}:`} ${typed ? 'type your guess' : 'say it out loud'}`,
+    sub: `${many ? `${names.giver} ${manyVerb(DOING_NOW[rules.game], !!names.givers)}:` : `${nameOf(giver)} ${DOING_NOW[rules.game]}:`} ${typed ? 'type your guess' : 'say it out loud'}`,
   });
 }
 

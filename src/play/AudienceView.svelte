@@ -613,8 +613,9 @@
 {#snippet sidePlates(list: Player[], rest: boolean)}
   {#if rest}<span class="pu-and">everyone else</span>
   {:else}
-    {#each list.slice(0, 3) as p (p.id)}{@render plate(p, false)}{/each}
-    {#if list.length > 3}<span class="pu-and">+{list.length - 3}</span>{/if}
+    <!-- (Two a side, then how many more, so many players never squeeze the plates.) -->
+    {#each list.slice(0, list.length > 3 ? 2 : 3) as p (p.id)}{@render plate(p, false)}{/each}
+    {#if list.length > 3}<span class="pu-and">+{list.length - 2}</span>{/if}
   {/if}
 {/snippet}
 
