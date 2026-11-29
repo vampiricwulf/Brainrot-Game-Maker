@@ -975,6 +975,8 @@
       const keep = new Set([
         ...(saved.session.cards ?? []).flatMap((c) => ('slide' in c.content ? slideMediaIds(c.content.slide) : [])),
         ...(saved.session.deal?.hands ?? []).flatMap((h) => slideMediaIds(h.slide)),
+        // And the pictures put on the stage during the game.
+        ...slideMediaIds({ background: {}, elements: Object.values(saved.session.stageItems ?? {}).flat() }),
       ]);
       for (const m of saved.game.media) if (keep.has(m.id) && !game.media.some((x) => x.id === m.id)) game.media.push(clone(m));
       rebaseSession(saved.session, saved.game, game);

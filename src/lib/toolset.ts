@@ -398,7 +398,7 @@ export function sell(game: Game, session: Session, shop: Shop, playerId: string,
 // ---------- Action log (undo for everything that isn't score) ----------
 
 /** The parts of a session the action log can put back. */
-const PARTS = ['stats', 'inventories', 'worlds', 'boardgames', 'stock'] as const;
+const PARTS = ['stats', 'inventories', 'worlds', 'boardgames', 'stock', 'stageItems', 'uncovered'] as const;
 
 /**
  * The game was edited and play goes on with the edits ("Resume with my edits"): the steps forget the boards, screens and

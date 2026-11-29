@@ -71,9 +71,29 @@ export interface ElementBase {
   role?: ObjectRole;
   /** Hidden from the audience until the host reveals it (the host sees it faded). */
   secret?: boolean;
+  /**
+   * Covered until the host uncovers it in play (a click on it, or its menu): viewers see a numbered card, a heavy blur, or
+   * nothing in its place, the host's copy (two windows) sees it faded. What's uncovered is the session's (uncovered).
+   */
+  cover?: Cover;
   /** Never shown on stream. */
   hostNotes?: string;
 }
+
+/** How a covered item looks to viewers until it's uncovered: a card (its number or label), blurred, or not there at all. */
+export type CoverLook = 'card' | 'blur' | 'hidden';
+export const COVER_LOOKS: readonly CoverLook[] = ['card', 'blur', 'hidden'];
+
+export interface Cover {
+  look: CoverLook;
+  /** The card's words (left out: its number among the slide's covered items, 1, 2, 3…). At most COVER_LABEL_MAX. */
+  label?: string;
+  /** The card's color (left out: the theme's tile color). */
+  color?: string;
+}
+
+/** Longest cover card label. */
+export const COVER_LABEL_MAX = 40;
 
 export type EntranceType = 'fade' | 'pop' | 'slide-left' | 'slide-right' | 'slide-up' | 'slide-down' | 'typewriter' | 'shake' | 'spin';
 
@@ -606,6 +626,11 @@ export interface Clue {
   partner?: PartnerRules;
   /** A tile's 🤫 cards, in order (Card 1, Card 2…, or their names): at most MAX_CARDS. Never the answer slide itself. */
   cards?: ClueCard[];
+  /**
+   * No answer: the tile is its question slides alone (a board of covered pictures the host uncovers as players choose
+   * them, say): there's no Reveal step, and ▦ Done ▶ board follows the last slide. Its answer slide is kept, unused.
+   */
+  noAnswer?: true;
 }
 
 /**
@@ -1294,6 +1319,13 @@ export interface Session {
   boardgames?: Record<Id, BoardGameState>;
   /** Shop stock left, by shop (or stock pool) then item; null = unlimited. */
   stock?: Record<Id, Record<Id, number | null>>;
+  /**
+   * Pictures and text boxes the host put on the stage during the game, by the moment they're on (stageitems.ts
+   * stageMoment: the board, a clue's question slide or answer, a Final's step…; STAGE_EVERY: on every one).
+   */
+  stageItems?: Record<string, SlideElement[]>;
+  /** Covered items (a slide's, or one put on the stage) the host uncovered, by item id. */
+  uncovered?: Record<Id, true>;
   /** Everything the host did besides scoring (moves, stats, items, reveals…), newest last, for undo. */
   actionLog?: ActionEvent[];
   actionRedo?: ActionEvent[];
@@ -2211,8 +2243,23 @@ function repairSlide(s: unknown): Slide {
       for (const k of TEXT_STYLE) if (typeof t[k] !== typeof fill![k]) t[k] = fill![k];
     }
     repairNumbers(el);
+    repairCover(el);
   }
   return slide;
+}
+
+/** A cover written by hand: an unknown look is a card, a label isn't longer than COVER_LABEL_MAX; anything else isn't a cover. */
+export function repairCover(el: { cover?: unknown }): void {
+  if (el.cover === undefined) return;
+  if (!isObj(el.cover)) return void delete el.cover;
+  const c = el.cover as unknown as Cover;
+  if (!COVER_LOOKS.includes(c.look)) c.look = 'card';
+  if (c.label !== undefined) {
+    const label = typeof c.label === 'string' ? c.label.trim().slice(0, COVER_LABEL_MAX) : '';
+    if (label) c.label = label;
+    else delete c.label;
+  }
+  if (c.color !== undefined && (typeof c.color !== 'string' || !c.color.trim())) delete c.color;
 }
 
 /** Number settings an older version saved as null (an Inspector field left empty) go back to their defaults. */
@@ -2303,6 +2350,7 @@ function repairGame(g: Game): void {
           repairExtraSlides(cl, ids);
           repairPartner(cl, ids);
           repairChoices(cl);
+          if (cl.noAnswer !== undefined && cl.noAnswer !== true) delete cl.noAnswer;
         }
       }
       // Row values written as text ("100") are those numbers; none (or one that isn't a number): the usual 200, 400… for

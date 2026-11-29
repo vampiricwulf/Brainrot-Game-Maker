@@ -70,6 +70,8 @@
   import { choiceStrip, JOIN_ROOM, PILL_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM } from './stagefit';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
   import { foldLines } from '../lib/buzzproto';
+  import { itemsOnStage, stageMoment } from '../lib/stageitems';
+  import StageItems from './StageItems.svelte';
 
   let {
     game,
@@ -92,6 +94,9 @@
     onspace,
     onspacecard,
     onshopbuy,
+    onuncover,
+    onitemstart,
+    onitemedit,
     selected = [],
     selectedObjects = [],
   }: {
@@ -133,12 +138,20 @@
     onspacecard?: (spaceId: string) => void;
     /** Host only: a ware in the shop on screen was clicked. */
     onshopbuy?: (itemId: string) => void;
+    /** Host only: a covered item (on the slide, or put on the stage) was clicked: uncover it. */
+    onuncover?: (id: string) => void;
+    /** Host only: an item put on the stage starts being dragged (returns what ends it, as one step). */
+    onitemstart?: () => (label: string) => void;
+    /** Host only: an item put on the stage was double-clicked. */
+    onitemedit?: (id: string) => void;
     /** Host only: the selected players (the host's copy in dual mode rings them). */
     selected?: string[];
     /** RPG rounds, host only: the objects selected on the stage. */
     selectedObjects?: string[];
   } = $props();
   const act = (a: StageAction) => onact?.(a);
+  /** What the host put on the stage for the moment on now (and on every moment): none before the game starts. */
+  const stageItems = $derived(live.pregame || demo ? [] : itemsOnStage(session, stageMoment(session, game)));
   const whoWasWho = $derived(dealReveal(session));
   // A screen's entrance is |global: it plays when the screen comes up, whatever brought it (a clue opened from the board,
   // the Final's next step). The editor's previews come up still: each switch of what they show would play it again.
@@ -744,7 +757,12 @@
               <div class="pc-cat">{categoryLabel(info.category)}</div>
             </div>
           {:else}<div class="slide-area" style:scale={fit?.scale} style:transform-origin={fit && `50% ${fit.originY}px`} use:inkOf
-              ><SlideView slide={session.revealed ? info.clue.answerSlide : shownQuestionSlide(session, info.clue)} {role} /></div
+              ><SlideView
+                slide={session.revealed ? info.clue.answerSlide : shownQuestionSlide(session, info.clue)}
+                {role}
+                uncovered={session.uncovered}
+                {onuncover}
+              /></div
             >{/if}
         </div>
       {/key}
@@ -821,14 +839,14 @@
             {@const fAt = clueSlideIndex(session, finalRound)}
             {@const fOf = questionSlides(finalRound).length}
             <div class="slide-area" style:scale={fit?.scale} style:transform-origin={fit && `50% ${fit.originY}px`} data-slide={fAt + 1} use:inkOf>
-              <SlideView slide={shownQuestionSlide(session, finalRound)} {role} />
+              <SlideView slide={shownQuestionSlide(session, finalRound)} {role} uncovered={session.uncovered} {onuncover} />
             </div>
             <!-- Several question slides: where it is (● ○), as on a clue. -->
             {#if fOf > 1}{@render slidePips(fAt, fOf)}{/if}
           {/if}
         {:else if session.finalStep === 'answer'}
           {#if finalRound}<div class="slide-area" style:scale={fit?.scale} style:transform-origin={fit && `50% ${fit.originY}px`} use:inkOf
-              ><SlideView slide={finalRound.answerSlide} {role} /></div
+              ><SlideView slide={finalRound.answerSlide} {role} uncovered={session.uncovered} {onuncover} /></div
             >{/if}
         {:else if session.finalStep === 'reveal'}
           <div class="reveal" class:clickable={!!onact && !!spotlight} onclick={() => spotlight && act('spotlight')} role="presentation">
@@ -921,7 +939,9 @@
     {@const srOf = questionSlides(sr).length}
     {#key `${sr.id}-${srAt}`}
       <div class="full" class:clickable={!!onact} onclick={() => act('reveal')} role="presentation" data-slide={srAt + 1} in:fade|global={{ duration: 300 }}>
-        <div class="slide-area" style:scale={fit?.scale} use:inkOf><SlideView slide={shownQuestionSlide(session, sr)} {role} /></div>
+        <div class="slide-area" style:scale={fit?.scale} use:inkOf
+          ><SlideView slide={shownQuestionSlide(session, sr)} {role} uncovered={session.uncovered} {onuncover} /></div
+        >
       </div>
     {/key}
     {#if srOf > 1}{@render slidePips(srAt, srOf)}{/if}
@@ -940,7 +960,12 @@
         in:fade|global={{ duration: 300 }}
       >
         <div class="slide-area" style:scale={fit?.scale} use:inkOf
-          ><SlideView slide={session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb)} {role} /></div
+          ><SlideView
+            slide={session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb)}
+            {role}
+            uncovered={session.uncovered}
+            {onuncover}
+          /></div
         >
         <div class="final-label small">TIEBREAKER</div>
       </div>
@@ -972,6 +997,11 @@
         {/each}
       </ol>
     </div>
+  {/if}
+
+  {#if stageItems.length}
+    <!-- Pictures and text boxes the host put on the stage for this moment, over it (under the countdown and the tools). -->
+    <StageItems items={stageItems} uncovered={session.uncovered} {role} host={!!onact} onstart={onitemstart} {onuncover} onedit={onitemedit} />
   {/if}
 
   {#if strip}

@@ -247,6 +247,7 @@
   import {
     finalNextStep,
     logged,
+    startStep,
     playStep,
     redoAction,
     redoFrom,
@@ -350,6 +351,12 @@
   import ShrinkDialog from '../editor/ShrinkDialog.svelte';
   import { openShrinkDialog, shrinkDialog } from '../lib/shrink/dialog.svelte';
   import { jobFor, progressText, stopAll } from '../lib/shrink/jobs.svelte';
+  import { coverablesNow, coveredNow, findItem, isCovered, itemsOnStage, slideOnStage, stageMoment } from '../lib/stageitems';
+  import { stageSel, unpick } from './stagepick.svelte';
+  import { addPicture, addPictureFile, addText, coverAll, deleteItem, duplicate, itemMenu, nudgeItem, setItemText, uncover, uncoverAll } from './host/stageops';
+  import MediaPicker from '../editor/slide/MediaPicker.svelte';
+  import { isGameDrop } from '../lib/mediadrop';
+  import LiveItemsEditor from './LiveItemsEditor.svelte';
 
   let {
     onexit,
@@ -3045,11 +3052,15 @@
     const clue = getClue(game, ref)?.clue;
     if (!clue) return;
     const cover = { label: app.live.cover ? '▶ Uncover the screen' : '⬛ Cover the screen', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) };
+    // (The board fills the stage: a picture or text goes on it from a tile's menu too, where it was clicked.)
+    const adds = stageAddItems(boardPoint(e));
+    const also = adds.length ? [{ sep: true } as const, ...adds] : [];
     if (!session.used[clue.id])
       return showMenu(e, [
         { heading: clueName(game, ref) },
         { label: VERBS.tileOpen.label, keys: 'Enter', onclick: () => pick(ref) },
         { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
+        ...also,
         { sep: true },
         cover,
       ]);
@@ -3062,9 +3073,17 @@
           : 'No points given',
       },
       { label: VERBS.tileReopen.label, onclick: () => toggleTile(clue.id) },
+      ...also,
       { sep: true },
       cover,
     ]);
+  }
+
+  /** Where a pointer is on the host's stage, in stage pixels (from anywhere on it: a tile, the board). */
+  function boardPoint(e: MouseEvent): StagePoint | undefined {
+    const box = document.querySelector('.play [data-stage-box] .stage')?.getBoundingClientRect();
+    if (!box || !box.width) return undefined;
+    return { x: ((e.clientX - box.left) / box.width) * SLIDE_W, y: ((e.clientY - box.top) / box.height) * SLIDE_H };
   }
 
   function nextRound(delta: number): void {
@@ -3499,6 +3518,7 @@
 
   /** Files dropped on the stage in an RPG round become hidden objects on the screen they're dropped on. */
   async function dropOnStage(e: DragEvent): Promise<void> {
+    if (momentKey && e.dataTransfer?.files.length) return dropItems(e);
     if (session.phase !== 'rpg' || !e.dataTransfer?.files.length) return;
     e.preventDefault();
     const at = stagePoint(e);
@@ -3785,6 +3805,207 @@
   /** The menu being opened came from Shift+F10 (no spot on the stage was pointed at). */
   let byMenuKey = false;
 
+  // ---------- Pictures and text boxes the host puts on the stage (lib/stageitems.ts, host/stageops.ts) ----------
+
+  /** The moment on stage, as its items are kept (null: an RPG's or a board game's stage, or before the game starts). */
+  const momentKey = $derived(app.live.pregame ? null : stageMoment(session, game));
+  const itemsNow = $derived(itemsOnStage(session, momentKey));
+  const slideNow = $derived(slideOnStage(session, game));
+  /** What the panel's strip asks about the stage's items: text to put on it, or a text box's new words. */
+  let itemAsk = $state<{ what: 'text'; at?: StagePoint } | { what: 'words'; id: string } | null>(null);
+  const stageAsk = $derived.by<HostAsk | null>(() => {
+    const a = itemAsk;
+    if (!a) return null;
+    if (a.what === 'text')
+      return {
+        text: a.at ? 'Text to put here on the stage:' : 'Text to put on the stage:',
+        field: 'Text',
+        ok: '🔤 Add text',
+        onok: (text) => {
+          itemAsk = null;
+          if (text && momentKey) stageSel.id = addText(session, momentKey, text, a.at).id;
+        },
+        oncancel: () => (itemAsk = null),
+      };
+    const el = findItem(session, a.id)?.el;
+    if (el?.kind !== 'text') return null;
+    return {
+      text: 'The text box’s words:',
+      field: 'Text',
+      value: el.text,
+      ok: '✎ Change',
+      onok: (text) => ((itemAsk = null), text && setItemText(session, a.id, text)),
+      oncancel: () => (itemAsk = null),
+    };
+  });
+  /** 🖼️ Picture here…: the picker (the game's pictures, a file from this computer, a link), where the stage was clicked. */
+  let picturePick = $state<{ x: number; y: number; at?: StagePoint; key: string } | null>(null);
+  /** ⚙ Advanced edit (the slide editor on the stage's items), or 🎨 Edit the picture (the picture editor), open. */
+  let itemsEdit = $state<{ key: string; id?: string; image?: boolean } | null>(null);
+
+  /** Adding is greyed under the cover and a tool (it would go on unseen, under the wheel or the dice). */
+  const addingOff = $derived(app.live.cover ? 'The screen is covered: uncover it first (K)' : app.live.overlay ? 'Close what’s over the stage first' : null);
+
+  /** The stage's own items in the moment's menu: add text or a picture there, uncover what's covered. */
+  function stageAddItems(at?: StagePoint): StageItem[] {
+    if (!momentKey) return [];
+    const off = addingOff ? { disabled: true, hint: addingOff } : {};
+    const left = coveredNow(slideNow, itemsNow, session.uncovered).length;
+    const any = coverablesNow(slideNow, itemsNow).length;
+    return [
+      { id: 'addtext', label: at ? '🔤 Text here…' : '🔤 Add text…', ...off, onclick: () => askText(at) },
+      { id: 'addpic', label: at ? '🖼️ Picture here…' : '🖼️ Add a picture…', ...off, onclick: () => pickPicture(at) },
+      { id: 'pastepic', label: '📋 Paste a picture', keys: 'Ctrl+V', ...off, onclick: () => void pasteFromMenu(at) },
+      ...(any
+        ? [
+            left
+              ? { id: 'uncoverall', label: `👁 Uncover all (${left})`, onclick: () => uncoverAll(session, slideNow, itemsNow) }
+              : { id: 'coverall', label: '🙈 Cover them all again', onclick: () => coverAll(session, slideNow, itemsNow) },
+          ]
+        : []),
+    ];
+  }
+
+  function askText(at?: StagePoint): void {
+    hideControls = false;
+    itemAsk = { what: 'text', at };
+  }
+
+  function pickPicture(at?: StagePoint): void {
+    if (!momentKey) return;
+    const box = document.querySelector('.play [data-stage-box]')?.getBoundingClientRect();
+    const x = stagePt?.x ?? (box ? box.left + box.width / 2 : innerWidth / 2);
+    const y = stagePt?.y ?? (box ? box.top + box.height / 2 : innerHeight / 2);
+    // (The picker works on the game being played: a file added there is in it, as one dropped on the stage.)
+    app.editGame = app.playGame;
+    picturePick = { x, y, at, key: momentKey };
+  }
+  function pictureDone(): void {
+    picturePick = null;
+    if (!itemsEdit) app.editGame = null;
+  }
+
+  /** Pictures dropped on the stage or pasted: each goes on, a little apart, and the last is picked. */
+  async function putPictures(files: (File | Blob)[], at?: StagePoint): Promise<void> {
+    const key = momentKey;
+    if (!key) return;
+    if (addingOff) return hint(addingOff);
+    let i = 0;
+    for (const f of files) {
+      try {
+        const spot = at ? { x: at.x + i * 40, y: at.y + i * 40 } : undefined;
+        stageSel.id = (await addPictureFile(game, session, key, f, spot)).id;
+        i++;
+      } catch (err) {
+        toast(err instanceof Error ? err.message : String(err), 4000);
+      }
+    }
+  }
+
+  function dropItems(e: DragEvent): void {
+    // (A game file dropped here opens as one does anywhere: it isn't a picture.)
+    if (isGameDrop(e)) return;
+    e.preventDefault();
+    void putPictures(Array.from(e.dataTransfer?.files ?? []), stagePoint(e));
+  }
+
+  /** Ctrl+V with a picture copied: it goes on the stage (not while typing, nor with a window open over the game). */
+  function onPaste(e: ClipboardEvent): void {
+    if (!momentKey || app.pregame || app.editGame || isTextField(e.target) || (e.target instanceof Element && e.target.closest('[role="dialog"]'))) return;
+    const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
+    e.preventDefault();
+    void putPictures(files);
+  }
+
+  /** 📋 Paste a picture from the menu: the browser may ask first; where it can't read the clipboard, Ctrl+V can. */
+  async function pasteFromMenu(at?: StagePoint): Promise<void> {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) return void (await putPictures([await item.getType(type)], at));
+      }
+      toast('No picture copied: copy one first (or drop a picture file on the stage)', 4000);
+    } catch {
+      toast('Couldn’t read the clipboard here: press Ctrl+V on the stage instead', 4000);
+    }
+  }
+
+  /**
+   * Edit an item: a text box's words (asked in the panel), a picture in the picture editor. In one window a covered one
+   * stays covered: what's edited is on stream.
+   */
+  function editItem(id: string): void {
+    const el = findItem(session, id)?.el;
+    if (!el || !momentKey) return;
+    stageSel.id = id;
+    if (!dual && isCovered(el, session.uncovered)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
+    if (el.kind === 'text') {
+      hideControls = false;
+      itemAsk = { what: 'words', id };
+    } else if (el.kind === 'image') openItemsEdit(id, true);
+    else openItemsEdit(id);
+  }
+
+  function openItemsEdit(id?: string, image = false): void {
+    const key = id ? findItem(session, id)?.key : momentKey;
+    if (!key) return;
+    itemsEdit = { key, id, image };
+  }
+
+  function itemMenuAt(e: MouseEvent, id: string): void {
+    stageSel.id = id;
+    showMenu(
+      e,
+      itemMenu(session, id, momentKey, {
+        edit: () => editItem(id),
+        advanced: () => {
+          const el = findItem(session, id)?.el;
+          if (!dual && el && isCovered(el, session.uncovered)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
+          openItemsEdit(id);
+        },
+        picked: (x) => (stageSel.id = x),
+      }),
+    );
+  }
+
+  /** The picked item's keys: Esc puts it down, Delete takes it off, Enter edits it, Ctrl+D copies it, the arrows move it. */
+  function itemKey(e: KeyboardEvent): boolean {
+    const id = stageSel.id;
+    if (!id || !findItem(session, id)) return (unpick(), false);
+    const k = e.key;
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (k === 'Escape' && plain && !e.shiftKey) {
+      e.preventDefault();
+      unpick();
+      return true;
+    }
+    if ((k === 'Delete' || k === 'Backspace') && plain) {
+      e.preventDefault();
+      deleteItem(session, id);
+      unpick();
+      return true;
+    }
+    if (k === 'Enter' && plain && !e.shiftKey) {
+      e.preventDefault();
+      editItem(id);
+      return true;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && k.toLowerCase() === 'd') {
+      e.preventDefault();
+      stageSel.id = duplicate(session, id, momentKey);
+      return true;
+    }
+    const arrow: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrow[k] && plain) {
+      e.preventDefault();
+      const by = e.shiftKey ? 50 : 10;
+      nudgeItem(session, id, arrow[k][0] * by, arrow[k][1] * by);
+      return true;
+    }
+    return false;
+  }
+
   // ---------- The stage's menu: the moment's own (see host/stagemenu.ts) ----------
 
   /** What the host panel's boxes add to the stage's menu (its own items there; not while the controls are hidden). */
@@ -3795,8 +4016,9 @@
    * countdown too where the moment's own actions don't have it (the board, a round's title card, Game over…): the
    * status line has ⏱️ only where a clock fits, so T and this menu start one anywhere.
    */
-  function standingItems(m: Moment): StageItem[] {
+  function standingItems(m: Moment, at?: StagePoint): StageItem[] {
     return [
+      ...stageAddItems(at),
       ...(m.steps.some((it) => it.id === 'clock') ? [] : [clockItem()]),
       { id: 'undo', label: '↶ Undo', keys: 'Ctrl+Z', disabled: !undoText, ...(dual && undoText ? { hint: `Undo: ${undoText}` } : {}), onclick: doUndo },
       { id: 'cover', label: app.live.cover ? '▶ Uncover the screen' : '⬛ Cover the screen', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) },
@@ -4191,7 +4413,7 @@
       return flashCheck(CHECK.answerFirst);
     }
     const m = momentMenu(at);
-    showMenu(e, stageMenuOf({ ...m, main: mainItem() }, hideControls ? [] : (boxMenu?.() ?? []), standingItems(m)));
+    showMenu(e, stageMenuOf({ ...m, main: mainItem() }, hideControls ? [] : (boxMenu?.() ?? []), standingItems(m, at)));
   }
 
   /**
@@ -4216,6 +4438,17 @@
     const ware = t.closest<HTMLElement>('[data-ware]')?.dataset.ware;
     const shop = app.live.overlay?.kind === 'shop' ? app.live.overlay : undefined;
     if (ware && shop) return showMenu(e, wareMenu(game, session, shop, selected, ware, { stock: () => ((hideControls = false), (stockAsk.item = ware)) }));
+    // A picture or text box the host put on the stage: its own menu. A slide's covered item: uncover it.
+    const itemId = t.closest<HTMLElement>('[data-stage-item]')?.dataset.stageItem;
+    if (itemId && momentKey) return itemMenuAt(e, itemId);
+    const coverId = t.closest<HTMLElement>('[data-uncover]')?.dataset.uncover;
+    if (coverId && momentKey)
+      return showMenu(e, [
+        { heading: '🙈 A covered item' },
+        { label: '👁 Uncover it', onclick: () => uncover(session, coverId) },
+        { sep: true },
+        ...stageAddItems(byMenuKey ? undefined : stagePoint(e)),
+      ]);
     if (session.phase === 'rpg') {
       const { st } = rpgNow(game, session);
       if (!st) return;
@@ -4271,7 +4504,7 @@
       }
     }
     // Anywhere else on the host's stage: the moment's own menu (never the browser's: it may be on stream).
-    momentMenuAt(e);
+    momentMenuAt(e, byMenuKey ? undefined : stagePoint(e));
   }
 
   /**
@@ -4642,6 +4875,8 @@
       if (menuKey(t)) e.preventDefault();
       return;
     }
+    // The picked item on the stage (one the host put there): its keys first.
+    if (stageSel.id && itemKey(e)) return;
     // A held key is one press, as a partner clue's Enter (N would run through every slide on stream, R flash the answer):
     // only the arrows repeat (seeking, the party's moves, the numpad's too), and Tab and the page keys keep their own.
     if (e.repeat && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Escape') && !(session.phase === 'rpg' && NUMPAD[e.code]))
@@ -5119,6 +5354,7 @@
 
 <svelte:window
   onkeydown={onkey}
+  onpaste={onPaste}
   onpointermove={pointerMove}
   onkeydowncapture={(e) => {
     // Ctrl+Enter with the keys on the Start bar's question (its Not yet keeps Enter to itself): Start, as anywhere here.
@@ -5609,7 +5845,8 @@
         data-stage-box
         role="region"
         aria-label="Stage"
-        ondragover={(e) => (itemDrag.now ? itemOver(e) : session.phase === 'rpg' && e.dataTransfer?.types.includes('Files') && e.preventDefault())}
+        ondragover={(e) =>
+          itemDrag.now ? itemOver(e) : (session.phase === 'rpg' || !!momentKey) && e.dataTransfer?.types.includes('Files') && e.preventDefault()}
         ondrop={(e) => (itemDrag.now ? itemDrop(e) : dropOnStage(e))}
         ondragleave={() => itemDrag.now && (dropHover.at = null)}
         oncontextmenu={stageMenu}
@@ -5640,6 +5877,9 @@
             onspacecard={(id) => ((hideControls = false), (bgSpace = id))}
             {selected}
             onshopbuy={(item) => app.live.overlay?.kind === 'shop' && shopBuy(game, session, app.live.overlay, selected, item)}
+            onuncover={(id) => uncover(session, id)}
+            onitemstart={() => startStep(session)}
+            onitemedit={editItem}
           />
         </Stage>
       </div>
@@ -5650,6 +5890,27 @@
     {#if stageNote}
       <!-- Two windows: a click on the stage that opened the check says where it is, there, a moment. -->
       <div class="stage-note" style:left="{stageNote.x}px" style:top="{stageNote.y}px" role="status">{CHECK.seePanel}</div>
+    {/if}
+    {#if picturePick}
+      {@const pp = picturePick}
+      <!-- 🖼️ Picture here…: the picker drops from where the stage was clicked. -->
+      <div class="pic-anchor" style:left="{pp.x}px" style:top="{pp.y}px">
+        <MediaPicker
+          kind="image"
+          onpick={async (id) => {
+            pictureDone();
+            try {
+              stageSel.id = (await addPicture(session, pp.key, id, pp.at)).id;
+            } catch (err) {
+              toast(err instanceof Error ? err.message : String(err), 4000);
+            }
+          }}
+          onclose={pictureDone}
+        />
+      </div>
+    {/if}
+    {#if itemsEdit}
+      <LiveItemsEditor key={itemsEdit.key} id={itemsEdit.id} image={itemsEdit.image} under={slideNow} {dual} onclose={() => (itemsEdit = null)} />
     {/if}
     {#if dragGhost.now}
       <!-- An avatar dragged off the stage (over the host panel), by the pointer. -->
@@ -5707,7 +5968,7 @@
         onslide={slideStep}
         onback={() => back()}
         oncancelclue={cancelClue}
-        askcancel={keepQuestion ?? kickQuestion}
+        askcancel={stageAsk ?? keepQuestion ?? kickQuestion}
         onreopen={toggleTile}
         onundo={doUndo}
         onredo={doRedo}
@@ -6124,6 +6385,12 @@
 {/if}
 
 <style>
+  .pic-anchor {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    z-index: 160;
+  }
   /* As tall as the window at least: the Start bar rests at its foot (a 1080p screen), not under the last card. */
   .pregame {
     max-width: 860px;

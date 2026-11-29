@@ -1,0 +1,290 @@
+// Pictures and text boxes the host puts on the stage during the game (any moment: the board, a clue's question slides or
+// answer, a Final's steps, the end…), and covered items: a slide's or one of these, hidden from viewers behind a card or
+// a blur until the host uncovers it. Pure: the play screen does the steps (undoable, see toolset.ts PARTS) and draws them.
+import {
+  getClue,
+  isFinal,
+  newId,
+  newImageEl,
+  newTextEl,
+  SLIDE_H,
+  SLIDE_W,
+  type Cover,
+  type Game,
+  type Id,
+  type Session,
+  type Slide,
+  type SlideElement,
+} from './model';
+import { clueSlideIndex, currentFinal, shownQuestionSlide, slidesRound } from './session';
+
+/** The key of items that show on every moment (📌 On every screen). */
+export const STAGE_EVERY = '*';
+
+/**
+ * The moment on stage, as the key its items are kept under: the same in the host's and the audience window, from the
+ * session alone. Null where the stage has items of its own (an RPG's screens, a board game's board).
+ */
+export function stageMoment(session: Session, game: Game): string | null {
+  const round = game.rounds[session.currentRound];
+  const rid = round?.id ?? '';
+  // A round's title card (a board round's, a Final's, a slides round's).
+  if (session.intro?.stage === 'title' && session.phase !== 'clue') return `title:${rid}`;
+  switch (session.phase) {
+    case 'rpg':
+    case 'boardgame':
+      return null;
+    case 'end':
+      return 'end';
+    case 'board':
+      return `board:${rid}`;
+    case 'clue': {
+      const clue = session.currentClue ? getClue(game, session.currentClue)?.clue : undefined;
+      if (!clue) return `board:${rid}`;
+      if (session.dd?.stage === 'splash') return `dd:${clue.id}`;
+      if (session.partner?.stage === 'pick') return `pair:${clue.id}`;
+      return session.revealed ? `a:${clue.id}` : `q:${clue.id}:${clueSlideIndex(session, clue)}`;
+    }
+    case 'final': {
+      const step = session.finalStep ?? 'wagers';
+      if (step === 'question' && isFinal(round)) return `fq:${rid}:${clueSlideIndex(session, round)}`;
+      return `f${step[0]}:${rid}`;
+    }
+    case 'slides': {
+      const sr = slidesRound(session, game);
+      return `s:${rid}:${sr ? clueSlideIndex(session, sr) : 0}`;
+    }
+    case 'tiebreaker':
+      return session.tiebreakerRevealed ? 'tb:a' : `tb:${game.tiebreaker ? clueSlideIndex(session, game.tiebreaker) : 0}`;
+  }
+  return null;
+}
+
+/** The slide on stage now (a clue's question or answer, a slides round's, the tiebreaker's, the Final's), if any. */
+export function slideOnStage(session: Session, game: Game): Slide | undefined {
+  if (session.intro?.stage === 'title' && session.phase !== 'clue') return undefined;
+  const sr = session.phase === 'slides' ? slidesRound(session, game) : undefined;
+  if (sr) return shownQuestionSlide(session, sr);
+  if (session.phase === 'clue' && session.currentClue) {
+    const clue = getClue(game, session.currentClue)?.clue;
+    if (!clue || session.dd?.stage === 'splash' || session.partner?.stage === 'pick') return undefined;
+    return session.revealed ? clue.answerSlide : shownQuestionSlide(session, clue);
+  }
+  const tb = session.phase === 'tiebreaker' ? game.tiebreaker : undefined;
+  if (tb) return session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb);
+  const fin = session.phase === 'final' ? currentFinal(session, game) : undefined;
+  if (fin && session.finalStep === 'question') return shownQuestionSlide(session, fin);
+  if (fin && session.finalStep === 'answer') return fin.answerSlide;
+  return undefined;
+}
+
+/** The items on stage now: those on every moment, then this moment's own (drawn in z order). */
+export function itemsOnStage(session: Session, key: string | null): SlideElement[] {
+  if (!key) return [];
+  const items = session.stageItems ?? {};
+  return [...(items[STAGE_EVERY] ?? []), ...(items[key] ?? [])];
+}
+
+/** Where an item is kept (the moment's key, or STAGE_EVERY), and the item. */
+export function findItem(session: Session, id: Id): { key: string; list: SlideElement[]; el: SlideElement; i: number } | null {
+  for (const [key, list] of Object.entries(session.stageItems ?? {})) {
+    const i = list.findIndex((e) => e.id === id);
+    if (i >= 0) return { key, list, el: list[i], i };
+  }
+  return null;
+}
+
+/** The highest z of the items on stage (a new one goes above them all). */
+function topZ(items: SlideElement[]): number {
+  return items.reduce((z, e) => Math.max(z, e.zIndex), 0);
+}
+
+/** Put an item on the moment (`key`), above every other (one on every screen shows over any moment's). */
+export function addItem(session: Session, key: string, el: SlideElement): void {
+  el.zIndex = topZ(Object.values(session.stageItems ?? {}).flat()) + 1;
+  // (Read back after each ??=: its value is what was assigned, not the reactive copy the session keeps, so a push
+  // onto it would be lost in play.)
+  session.stageItems ??= {};
+  session.stageItems[key] ??= [];
+  session.stageItems[key].push(el);
+}
+
+/** Take an item off the stage. Returns whether it was there. */
+export function removeItem(session: Session, id: Id): boolean {
+  const f = findItem(session, id);
+  if (!f) return false;
+  f.list.splice(f.i, 1);
+  if (!f.list.length) delete session.stageItems![f.key];
+  if (session.uncovered?.[id]) delete session.uncovered[id];
+  return true;
+}
+
+/** A copy of an item, a little down and to the right, on the same moment, above the rest. Returns the copy. */
+export function duplicateItem(session: Session, id: Id, now: string | null): SlideElement | null {
+  const f = findItem(session, id);
+  if (!f) return null;
+  const copy: SlideElement = { ...JSON.parse(JSON.stringify(f.el)), id: newId() };
+  Object.assign(copy, clampOnStage({ ...copy, x: copy.x + 40, y: copy.y + 40 }));
+  addItem(session, f.key === STAGE_EVERY ? STAGE_EVERY : (now ?? f.key), copy);
+  return copy;
+}
+
+/** Bring an item above everything on stage now, or send it behind it all. */
+export function restack(session: Session, id: Id, now: string | null, to: 'front' | 'back'): boolean {
+  const f = findItem(session, id);
+  if (!f) return false;
+  const others = itemsOnStage(session, now).filter((e) => e.id !== id);
+  if (!others.length) return false;
+  if (to === 'front') f.el.zIndex = topZ(others) + 1;
+  else {
+    const low = Math.min(...others.map((e) => e.zIndex));
+    // (Kept at 1 or more: the items' layer is over the slide either way.)
+    if (low <= 1) for (const e of others) e.zIndex += 1;
+    f.el.zIndex = Math.max(1, Math.min(...others.map((e) => e.zIndex)) - 1);
+  }
+  return true;
+}
+
+/** 📌 On every screen (true), or only on this moment (false): the item moves to that list. Returns whether it moved. */
+export function pinItem(session: Session, id: Id, now: string | null, every: boolean): boolean {
+  const f = findItem(session, id);
+  if (!f || !now || (f.key === STAGE_EVERY) === every) return false;
+  f.list.splice(f.i, 1);
+  if (!f.list.length) delete session.stageItems![f.key];
+  const to = every ? STAGE_EVERY : now;
+  session.stageItems![to] ??= [];
+  session.stageItems![to].push(f.el);
+  return true;
+}
+
+// ---------- Covered items ----------
+
+/** The item is covered now: it has a cover and the host hasn't uncovered it. */
+export function isCovered(el: Pick<SlideElement, 'id' | 'cover'>, uncovered: Record<Id, true> | undefined): boolean {
+  return !!el.cover && !uncovered?.[el.id];
+}
+
+/** What a cover card says: its own label, else its number among the covered items of what it's on (1, 2, 3…). */
+export function coverLabel(el: Pick<SlideElement, 'id' | 'cover'>, all: Pick<SlideElement, 'id' | 'cover'>[]): string {
+  if (el.cover?.label) return el.cover.label;
+  const n = all.filter((e) => e.cover).findIndex((e) => e.id === el.id);
+  return String(n + 1);
+}
+
+/** Cover an item (look and label kept from before, if it had them), or take its cover off (it shows as it is). */
+export function setCover(el: SlideElement, cover: Cover | null): void {
+  if (cover) el.cover = { ...cover };
+  else delete el.cover;
+}
+
+/** Uncover (true) or cover again (false) an item: a slide's or one on the stage. */
+export function setUncovered(session: Session, id: Id, open: boolean): void {
+  if (open) {
+    session.uncovered ??= {};
+    session.uncovered[id] = true;
+  } else if (session.uncovered) {
+    delete session.uncovered[id];
+    if (!Object.keys(session.uncovered).length) delete session.uncovered;
+  }
+}
+
+/** The covered items on stage now: the slide's, then the stage's own (in their order). */
+export function coveredNow(slide: Slide | undefined, items: SlideElement[], uncovered: Record<Id, true> | undefined): SlideElement[] {
+  return [...(slide?.elements ?? []), ...items].filter((e) => isCovered(e, uncovered));
+}
+
+/** All the items with a cover on stage now, covered or not (for the panel's row of them, in order). */
+export function coverablesNow(slide: Slide | undefined, items: SlideElement[]): SlideElement[] {
+  return [...(slide?.elements ?? []), ...items].filter((e) => e.cover);
+}
+
+// ---------- Making items ----------
+
+/** Keep a box on the stage: at least MIN_ON of it stays in sight, whatever its size. */
+const MIN_ON = 60;
+export function clampOnStage<T extends { x: number; y: number; w: number; h: number }>(el: T): { x: number; y: number } {
+  const x = Math.min(SLIDE_W - MIN_ON, Math.max(MIN_ON - el.w, el.x));
+  const y = Math.min(SLIDE_H - MIN_ON, Math.max(MIN_ON - el.h, el.y));
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+/** A box of w×h centred on a point, kept on the stage (the middle of the stage with no point). */
+export function centredAt(at: { x: number; y: number } | undefined, w: number, h: number): { x: number; y: number } {
+  const p = at ?? { x: SLIDE_W / 2, y: SLIDE_H / 2 };
+  return { x: Math.round(Math.max(0, Math.min(SLIDE_W - w, p.x - w / 2))), y: Math.round(Math.max(0, Math.min(SLIDE_H - h, p.y - h / 2))) };
+}
+
+/** A text box typed onto the stage, where it was asked for (the middle with no point). */
+export function liveTextItem(text: string, at?: { x: number; y: number }): SlideElement {
+  const el = { ...newTextEl(text), size: 80, w: 1000, h: 220, uppercase: false };
+  return { ...el, ...centredAt(at, el.w, el.h) };
+}
+
+/** A picture put on the stage at its size (`size`, worked out from the file), where it was dropped or asked for. */
+export function livePictureItem(media: Id, size: { w: number; h: number }, at?: { x: number; y: number }): SlideElement {
+  const el = newImageEl(media, Math.round(size.w), Math.round(size.h));
+  return { ...el, ...centredAt(at, el.w, el.h) };
+}
+
+// ---------- Dragging ----------
+
+type Box = { x: number; y: number; w: number; h: number; rotation: number };
+
+/** The smallest an item gets by its handles. */
+export const MIN_SIZE = 24;
+
+/** A box moved by (dx, dy) stage pixels, kept on the stage. */
+export function movedBy(start: Box, dx: number, dy: number): { x: number; y: number } {
+  return clampOnStage({ ...start, x: start.x + dx, y: start.y + dy });
+}
+
+/**
+ * A box resized by dragging a handle (hx, hy: -1, 0 or 1 for its side) by (dx, dy) stage pixels, in the box's own turned
+ * axes: the opposite side or corner stays where it is. `keep`: the shape stays (a picture's corner).
+ */
+export function resizedBy(start: Box, hx: -1 | 0 | 1, hy: -1 | 0 | 1, dx: number, dy: number, keep: boolean): { x: number; y: number; w: number; h: number } {
+  const r = (start.rotation * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(r), Math.sin(r)];
+  // The pointer's move in the box's own axes.
+  const lx = dx * cos + dy * sin;
+  const ly = -dx * sin + dy * cos;
+  let w = hx ? Math.max(MIN_SIZE, start.w + hx * lx) : start.w;
+  let h = hy ? Math.max(MIN_SIZE, start.h + hy * ly) : start.h;
+  if (keep && hx && hy) {
+    // The bigger change leads; the other follows the shape.
+    const k = Math.max(w / start.w, h / start.h);
+    w = Math.max(MIN_SIZE, start.w * k);
+    h = Math.max(MIN_SIZE, start.h * k);
+  }
+  // The centre moves by half the change, toward the handle (turned back into the stage's axes).
+  const cx = (hx * (w - start.w)) / 2;
+  const cy = (hy * (h - start.h)) / 2;
+  const mx = cx * cos - cy * sin;
+  const my = cx * sin + cy * cos;
+  const centre = { x: start.x + start.w / 2 + mx, y: start.y + start.h / 2 + my };
+  return { x: Math.round(centre.x - w / 2), y: Math.round(centre.y - h / 2), w: Math.round(w), h: Math.round(h) };
+}
+
+/**
+ * The turn of a box whose knob was grabbed at `from` and is now at `to` (stage points), from `start` degrees: Shift-like
+ * `snap` in 15° steps, else settling on a quarter turn within 4°. Between -180 and 180.
+ */
+export function rotatedTo(start: Box, from: { x: number; y: number }, to: { x: number; y: number }, snap: boolean): number {
+  const c = { x: start.x + start.w / 2, y: start.y + start.h / 2 };
+  const a0 = Math.atan2(from.y - c.y, from.x - c.x);
+  const a1 = Math.atan2(to.y - c.y, to.x - c.x);
+  let deg = start.rotation + ((a1 - a0) * 180) / Math.PI;
+  if (snap) deg = Math.round(deg / 15) * 15;
+  else {
+    const q = Math.round(deg / 90) * 90;
+    if (Math.abs(deg - q) < 4) deg = q;
+  }
+  deg = ((((deg + 180) % 360) + 360) % 360) - 180;
+  return Math.round(deg * 10) / 10 || 0;
+}
+
+/** The step's words for an item: never its file's name nor its words (in one window the panel and Log are on stream). */
+export function itemNoun(el: Pick<SlideElement, 'kind' | 'cover'>): string {
+  const what = el.kind === 'text' ? 'text box' : el.kind === 'image' ? 'picture' : el.kind;
+  return el.cover ? `covered ${what}` : what;
+}

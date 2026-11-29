@@ -52,7 +52,10 @@ export type HostAsk = {
   alt?: string;
   onalt?: () => void;
   altDanger?: boolean;
-  onok: () => void;
+  /** It wants some text (the box's placeholder and name), starting as `value`: onok gets what was typed. */
+  field?: string;
+  value?: string;
+  onok: (text: string) => void;
   oncancel: () => void;
 };
 

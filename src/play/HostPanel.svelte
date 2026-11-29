@@ -2124,7 +2124,9 @@
             alt={ask.alt}
             onalt={ask.onalt}
             altDanger={ask.altDanger}
-            focusCancel
+            field={ask.field}
+            value={ask.value}
+            focusCancel={!ask.field}
             fit
             onok={ask.onok}
             oncancel={ask.oncancel}

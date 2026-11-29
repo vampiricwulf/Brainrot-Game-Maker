@@ -1,0 +1,258 @@
+// Items the host puts on the stage during the game, and covered items (stageitems.ts).
+import { describe, expect, it } from 'vitest';
+import { jeopardyGame } from './testgame';
+import { migrateGame, newId, newImageEl, newTextEl, SLIDE_W, type BoardRound, type SlideElement } from './model';
+import { backToBoard, newSession, openClue, reveal, stepSlide } from './session';
+import { logged, redoAction, startStep, undoAction } from './toolset';
+import {
+  addItem,
+  centredAt,
+  coverLabel,
+  coveredNow,
+  duplicateItem,
+  findItem,
+  isCovered,
+  itemNoun,
+  itemsOnStage,
+  liveTextItem,
+  movedBy,
+  pinItem,
+  removeItem,
+  resizedBy,
+  restack,
+  rotatedTo,
+  setCover,
+  setUncovered,
+  STAGE_EVERY,
+  stageMoment,
+} from './stageitems';
+
+function played() {
+  const game = jeopardyGame();
+  const round = game.rounds[0] as BoardRound;
+  const clue = round.categories[0].clues[0];
+  clue.extraSlides = [{ id: newId(), background: {}, elements: [] }];
+  const session = newSession(game);
+  return { game, round, clue, session };
+}
+
+describe('stageMoment', () => {
+  it('names each moment of a clue by the clue, its slide and its answer', () => {
+    const { game, round, clue, session } = played();
+    session.intro = null;
+    session.phase = 'board';
+    expect(stageMoment(session, game)).toBe(`board:${round.id}`);
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    expect(stageMoment(session, game)).toBe(`q:${clue.id}:0`);
+    stepSlide(session, game, 1);
+    expect(stageMoment(session, game)).toBe(`q:${clue.id}:1`);
+    reveal(session);
+    expect(stageMoment(session, game)).toBe(`a:${clue.id}`);
+    backToBoard(session, game);
+    expect(stageMoment(session, game)).toBe(`board:${round.id}`);
+  });
+
+  it("gives a Daily Double's splash, PARTNER UP! and a round's title card their own moments", () => {
+    const { game, round, clue, session } = played();
+    session.intro = { stage: 'title', revealed: 0 };
+    expect(stageMoment(session, game)).toBe(`title:${round.id}`);
+    session.intro = { stage: 'fill', revealed: 0 };
+    expect(stageMoment(session, game)).toBe(`board:${round.id}`);
+    session.intro = null;
+    clue.type = 'dailyDouble';
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    expect(stageMoment(session, game)).toBe(`dd:${clue.id}`);
+    session.dd = { stage: 'question' };
+    expect(stageMoment(session, game)).toBe(`q:${clue.id}:0`);
+    session.dd = null;
+    session.partner = { clue: clue.id, stage: 'pick', giver: 'partner' };
+    expect(stageMoment(session, game)).toBe(`pair:${clue.id}`);
+  });
+
+  it("names the Final's steps, the tiebreaker and the end, and leaves RPG and board games out", () => {
+    const { game, session } = played();
+    const fin = game.rounds[1];
+    session.currentRound = 1;
+    session.phase = 'final';
+    session.finalStep = 'wagers';
+    expect(stageMoment(session, game)).toBe(`fw:${fin.id}`);
+    session.finalStep = 'question';
+    expect(stageMoment(session, game)).toBe(`fq:${fin.id}:0`);
+    session.finalStep = 'answer';
+    expect(stageMoment(session, game)).toBe(`fa:${fin.id}`);
+    session.finalStep = 'reveal';
+    expect(stageMoment(session, game)).toBe(`fr:${fin.id}`);
+    session.phase = 'end';
+    expect(stageMoment(session, game)).toBe('end');
+    session.phase = 'tiebreaker';
+    expect(stageMoment(session, game)).toBe('tb:0');
+    session.tiebreakerRevealed = true;
+    expect(stageMoment(session, game)).toBe('tb:a');
+    session.phase = 'rpg';
+    expect(stageMoment(session, game)).toBeNull();
+    session.phase = 'boardgame';
+    expect(stageMoment(session, game)).toBeNull();
+  });
+});
+
+describe('items on the stage', () => {
+  const text = (t = 'Hi') => liveTextItem(t);
+
+  it('adds above what is on stage, and shows the ones on every screen with the moment’s own', () => {
+    const { session } = played();
+    const a = text('A');
+    const b = text('B');
+    const every = text('Pinned');
+    addItem(session, 'board:r', a);
+    addItem(session, 'board:r', b);
+    addItem(session, STAGE_EVERY, every);
+    expect(b.zIndex).toBeGreaterThan(a.zIndex);
+    expect(every.zIndex).toBeGreaterThan(b.zIndex);
+    expect(itemsOnStage(session, 'board:r').map((e) => e.id)).toEqual([every.id, a.id, b.id]);
+    expect(itemsOnStage(session, 'end').map((e) => e.id)).toEqual([every.id]);
+    expect(itemsOnStage(session, null)).toEqual([]);
+  });
+
+  it('removes, duplicates, restacks and pins', () => {
+    const { session } = played();
+    const a = text('A');
+    const b = text('B');
+    addItem(session, 'k', a);
+    addItem(session, 'k', b);
+    const c = duplicateItem(session, a.id, 'k')!;
+    expect(c.id).not.toBe(a.id);
+    expect(c.x).toBe(a.x + 40);
+    expect(c.zIndex).toBeGreaterThan(b.zIndex);
+    expect(restack(session, a.id, 'k', 'front')).toBe(true);
+    expect(a.zIndex).toBeGreaterThan(c.zIndex);
+    expect(restack(session, a.id, 'k', 'back')).toBe(true);
+    expect(a.zIndex).toBeLessThan(Math.min(b.zIndex, c.zIndex));
+    expect(a.zIndex).toBeGreaterThanOrEqual(1);
+    expect(pinItem(session, b.id, 'k', true)).toBe(true);
+    expect(findItem(session, b.id)?.key).toBe(STAGE_EVERY);
+    expect(pinItem(session, b.id, 'k', true)).toBe(false);
+    expect(pinItem(session, b.id, 'other', false)).toBe(true);
+    expect(findItem(session, b.id)?.key).toBe('other');
+    setUncovered(session, a.id, true);
+    expect(removeItem(session, a.id)).toBe(true);
+    expect(session.uncovered?.[a.id]).toBeUndefined();
+    expect(removeItem(session, a.id)).toBe(false);
+    removeItem(session, c.id);
+    expect(session.stageItems?.k).toBeUndefined();
+  });
+});
+
+describe('covered items', () => {
+  it('numbers covers in order unless labelled, and uncovering is the session’s', () => {
+    const { session } = played();
+    const els: SlideElement[] = [newTextEl('Title'), newImageEl('m1'), newImageEl('m2'), newImageEl('m3')];
+    setCover(els[1], { look: 'card' });
+    setCover(els[2], { look: 'blur' });
+    setCover(els[3], { look: 'card', label: 'Mystery' });
+    expect(coverLabel(els[1], els)).toBe('1');
+    expect(coverLabel(els[2], els)).toBe('2');
+    expect(coverLabel(els[3], els)).toBe('Mystery');
+    expect(isCovered(els[0], session.uncovered)).toBe(false);
+    expect(isCovered(els[1], session.uncovered)).toBe(true);
+    setUncovered(session, els[1].id, true);
+    expect(isCovered(els[1], session.uncovered)).toBe(false);
+    // (Its number stays: the other cards don't renumber as one is uncovered.)
+    expect(coverLabel(els[2], els)).toBe('2');
+    expect(coveredNow({ background: {}, elements: els.slice(0, 3) }, [els[3]], session.uncovered).map((e) => e.id)).toEqual([els[2].id, els[3].id]);
+    setUncovered(session, els[1].id, false);
+    expect(session.uncovered).toBeUndefined();
+    setCover(els[1], null);
+    expect(els[1].cover).toBeUndefined();
+  });
+
+  it('never names what is covered in a step', () => {
+    expect(itemNoun({ kind: 'image' })).toBe('picture');
+    expect(itemNoun({ kind: 'text', cover: { look: 'card' } })).toBe('covered text box');
+  });
+
+  it('repairs a hand-written cover and a clue’s No answer on load', () => {
+    const game = jeopardyGame();
+    const clue = (game.rounds[0] as BoardRound).categories[0].clues[0];
+    const el = newImageEl('m');
+    (el as unknown as { cover: unknown }).cover = { look: 'sparkles', label: '   ' };
+    const gone = newImageEl('m');
+    (gone as unknown as { cover: unknown }).cover = 'yes';
+    clue.questionSlide.elements.push(el, gone);
+    (clue as unknown as { noAnswer: unknown }).noAnswer = 'yes';
+    const out = migrateGame(JSON.parse(JSON.stringify(game)));
+    const c = (out.rounds[0] as BoardRound).categories[0].clues[0];
+    const [a, b] = c.questionSlide.elements.slice(-2);
+    expect(a.cover).toEqual({ look: 'card' });
+    expect(b.cover).toBeUndefined();
+    expect(c.noAnswer).toBeUndefined();
+  });
+});
+
+describe('dragging', () => {
+  const box = { x: 100, y: 100, w: 200, h: 100, rotation: 0 };
+
+  it('moves, keeping some of the item on the stage', () => {
+    expect(movedBy(box, 50, -20)).toEqual({ x: 150, y: 80 });
+    expect(movedBy(box, 5000, 0).x).toBe(SLIDE_W - 60);
+    expect(movedBy(box, -5000, 0).x).toBe(60 - box.w);
+  });
+
+  it('resizes from a corner or a side, the opposite one staying put', () => {
+    expect(resizedBy(box, 1, 1, 100, 50, false)).toEqual({ x: 100, y: 100, w: 300, h: 150 });
+    expect(resizedBy(box, -1, 0, 50, 999, false)).toEqual({ x: 150, y: 100, w: 150, h: 100 });
+    // Keeping the shape: the bigger change leads.
+    expect(resizedBy(box, 1, 1, 200, 0, true)).toEqual({ x: 100, y: 100, w: 400, h: 200 });
+    // Never smaller than the smallest size.
+    expect(resizedBy(box, 1, 1, -1000, -1000, false).w).toBe(24);
+  });
+
+  it('resizes a turned item along its own axes', () => {
+    const turned = { ...box, rotation: 90 };
+    // Turned a quarter, its width runs down the stage: dragging the right handle down widens it.
+    const r = resizedBy(turned, 1, 0, 0, 100, false);
+    expect(r.w).toBe(300);
+    expect(r.h).toBe(100);
+  });
+
+  it('turns by the knob, settling on quarter turns or snapping to 15°', () => {
+    const c = { x: 200, y: 150 };
+    expect(rotatedTo(box, { x: c.x, y: c.y - 100 }, { x: c.x + 100, y: c.y }, false)).toBe(90);
+    expect(rotatedTo(box, { x: c.x, y: c.y - 100 }, { x: c.x + 3, y: c.y - 100 }, false)).toBe(0);
+    expect(rotatedTo(box, { x: c.x, y: c.y - 100 }, { x: c.x + 100, y: c.y - 60 }, true) % 15).toBe(0);
+  });
+
+  it('centres a new item on a point, inside the stage', () => {
+    expect(centredAt({ x: 960, y: 540 }, 200, 100)).toEqual({ x: 860, y: 490 });
+    expect(centredAt({ x: 0, y: 0 }, 200, 100)).toEqual({ x: 0, y: 0 });
+    expect(centredAt(undefined, 200, 100)).toEqual({ x: 860, y: 490 });
+  });
+});
+
+describe('undo', () => {
+  it('undoes and redoes putting an item on, moving it and uncovering, one step each', () => {
+    const { session } = played();
+    const el = liveTextItem('Hello');
+    logged(session, 'Put a text box on the stage', () => addItem(session, 'k', el));
+    const x0 = el.x;
+    const done = startStep(session);
+    findItem(session, el.id)!.el.x += 100;
+    done('Move a text box');
+    logged(session, 'Uncover an item', () => setUncovered(session, 'slide-el', true));
+    expect(session.actionLog?.map((a) => a.text)).toEqual(['Put a text box on the stage', 'Move a text box', 'Uncover an item']);
+    undoAction(session);
+    expect(session.uncovered?.['slide-el']).toBeUndefined();
+    undoAction(session);
+    expect(findItem(session, el.id)?.el.x).toBe(x0);
+    undoAction(session);
+    expect(findItem(session, el.id)).toBeNull();
+    redoAction(session);
+    expect(findItem(session, el.id)).not.toBeNull();
+  });
+
+  it('logs nothing for a drag that moves nothing', () => {
+    const { session } = played();
+    addItem(session, 'k', liveTextItem('Hi'));
+    startStep(session)('Move a text box');
+    expect(session.actionLog ?? []).toEqual([]);
+  });
+});

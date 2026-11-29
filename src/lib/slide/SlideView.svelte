@@ -15,6 +15,7 @@
   import MissingMedia from './MissingMedia.svelte';
   import YouTubeEmbed from './YouTubeEmbed.svelte';
   import PlayerEmbed from './PlayerEmbed.svelte';
+  import { coverLabel, isCovered } from '../stageitems';
 
   let {
     slide,
@@ -24,6 +25,8 @@
     placeholder,
     onfit,
     card = false,
+    uncovered,
+    onuncover,
   }: {
     slide: Slide;
     mode?: 'edit' | 'play';
@@ -35,12 +38,18 @@
     onfit?: (id: string, r: FitResult) => void;
     /** A 🤫 card's (the card editors'): a YouTube video's Sound only isn't used there, as phones show the video. */
     card?: boolean;
+    /** Play: the covered items the host has uncovered (session.uncovered); the rest show as their cover to viewers. */
+    uncovered?: Record<string, true>;
+    /** Play, the host's window: a click on a covered item uncovers it (and does nothing else). */
+    onuncover?: (id: string) => void;
   } = $props();
 
   /** Seen only by the host (the editor, or the host's copy of the stage), never by viewers. */
   const hostSees = $derived(mode === 'edit' || role === 'mirror');
   // Secret objects and hotspots are the host's alone: viewers (and OBS) never get them drawn at all.
-  const hiddenFromViewers = (el: SlideElement) => el.secret || (el.kind === 'shape' && el.hotspot);
+  // (A covered item hidden outright is the same to viewers until it's uncovered.)
+  const hiddenFromViewers = (el: SlideElement) =>
+    el.secret || (el.kind === 'shape' && el.hotspot) || (mode === 'play' && el.cover?.look === 'hidden' && isCovered(el, uncovered));
   const sorted = $derived([...slide.elements].filter((e) => hostSees || !hiddenFromViewers(e)).sort((a, b) => a.zIndex - b.zIndex));
   const mainText = $derived(slide.elements.find((e) => e.kind === 'text')?.id);
   const bgImage = $derived(slide.background.image ? mediaUrls[slide.background.image] : undefined);
@@ -63,7 +72,58 @@
     if (next && img.src !== next) img.src = next;
     else broken[src] = true;
   }
+
+  /** An item coming out from under its cover (only then: a slide coming up shows its uncovered items as they are). */
+  function uncoverIn(_: Element): { duration: number; css: (t: number) => string } {
+    return { duration: 450, css: (t) => `opacity: ${t}; transform: perspective(900px) rotateY(${(1 - t) * 90}deg) scale(${0.85 + 0.15 * t})` };
+  }
 </script>
+
+{#snippet item(el: SlideElement, typed: boolean, entrance: SlideElement['entrance'])}
+  {#if el.kind === 'text'}
+    <TextBox
+      {el}
+      {onTile}
+      edit={mode === 'edit'}
+      placeholder={el.id === mainText ? placeholder : undefined}
+      onfit={mode === 'edit' && onfit ? (r) => onfit(el.id, r) : undefined}
+      typewriter={typed ? entrance : undefined}
+    />
+  {:else if el.kind === 'image'}
+    {@const src = mediaUrls[el.editedMedia ?? el.media] ?? mediaUrls[el.media]}
+    {#if src && broken[src]}
+      <!-- Viewers (and OBS) see an empty spot; only the host is told why. -->
+      {#if hostView}<div class="missing">
+          <span>{src.startsWith('blob:') ? "Couldn't show this picture (a damaged file?)" : `Couldn't load the picture from ${linkHost(src)}`}</span>
+        </div>{/if}
+    {:else if src}
+      <img {src} alt="" style:object-fit={el.fit} style:border-radius="{el.radius ?? 0}px" draggable="false" onerror={(e) => imgError(e, src)} />
+    {:else}
+      <!-- A file missing from this computer: only the host is told (viewers see an empty spot). -->
+      {#if hostView}<div class="missing"><span>Missing image</span></div>{/if}
+    {/if}
+  {:else if el.kind === 'shape'}
+    <ShapeView {el} />
+  {:else if el.kind === 'video' || el.kind === 'audio'}
+    {@const src = mediaUrls[el.media]}
+    {#if src || mode === 'edit'}
+      <MediaPlayer {el} {src} {mode} {role} label={label(el)} />
+    {:else}
+      {#if hostView}<div class="missing"><span>Missing {el.kind}</span></div>{/if}
+      <MissingMedia id={el.id} kind={el.kind} {role} label={label(el)} />
+    {/if}
+  {:else if el.kind === 'embed'}
+    {#if el.embedKind === 'youtube'}
+      <YouTubeEmbed {el} {mode} {role} {card} label={label(el)} />
+    {:else if el.embedKind === 'drive' || el.embedKind === 'streamable'}
+      <PlayerEmbed {el} {mode} {role} label={label(el)} />
+    {:else if el.embedKind === 'remoteImage'}
+      <img src={el.url} alt="" style:object-fit={el.fit ?? 'contain'} style:border-radius="{el.radius ?? 0}px" draggable="false" />
+    {:else}
+      <MediaPlayer {el} src={el.url} {mode} {role} label={label(el)} />
+    {/if}
+  {/if}
+{/snippet}
 
 <div
   class="slide"
@@ -76,6 +136,7 @@
     {@const entrance = mode === 'play' ? el.entrance : undefined}
     {@const typed = entrance?.type === 'typewriter' && el.kind === 'text'}
     {@const anim = typed ? undefined : entrance}
+    {@const covered = mode === 'play' && isCovered(el, uncovered)}
     <div
       class="el {anim ? `anim anim-${anim.type}` : ''}"
       class:secret={el.secret}
@@ -91,47 +152,37 @@
       style:animation-delay={anim ? `${anim.delay}s` : undefined}
       style:animation-duration={anim ? `${anim.duration}s` : undefined}
     >
-      {#if el.kind === 'text'}
-        <TextBox
-          {el}
-          {onTile}
-          edit={mode === 'edit'}
-          placeholder={el.id === mainText ? placeholder : undefined}
-          onfit={mode === 'edit' && onfit ? (r) => onfit(el.id, r) : undefined}
-          typewriter={typed ? entrance : undefined}
-        />
-      {:else if el.kind === 'image'}
-        {@const src = mediaUrls[el.editedMedia ?? el.media] ?? mediaUrls[el.media]}
-        {#if src && broken[src]}
-          <!-- Viewers (and OBS) see an empty spot; only the host is told why. -->
-          {#if hostView}<div class="missing">
-              <span>{src.startsWith('blob:') ? "Couldn't show this picture (a damaged file?)" : `Couldn't load the picture from ${linkHost(src)}`}</span>
-            </div>{/if}
-        {:else if src}
-          <img {src} alt="" style:object-fit={el.fit} style:border-radius="{el.radius ?? 0}px" draggable="false" onerror={(e) => imgError(e, src)} />
+      {#if !el.cover}
+        {@render item(el, typed, entrance)}
+      {:else if covered && !hostView}
+        <!-- Viewers (one window: the host too) see its cover, never what's under it (a card isn't the item at all). -->
+        {#if el.cover.look === 'blur'}
+          <div class="under blurred" aria-hidden="true">{@render item(el, typed, entrance)}</div>
         {:else}
-          <!-- A file missing from this computer: only the host is told (viewers see an empty spot). -->
-          {#if hostView}<div class="missing"><span>Missing image</span></div>{/if}
+          <div class="cover-card" style:--cover={el.cover.color} aria-hidden="true">
+            <span>{coverLabel(el, slide.elements)}</span>
+          </div>
         {/if}
-      {:else if el.kind === 'shape'}
-        <ShapeView {el} />
-      {:else if el.kind === 'video' || el.kind === 'audio'}
-        {@const src = mediaUrls[el.media]}
-        {#if src || mode === 'edit'}
-          <MediaPlayer {el} {src} {mode} {role} label={label(el)} />
-        {:else}
-          {#if hostView}<div class="missing"><span>Missing {el.kind}</span></div>{/if}
-          <MissingMedia id={el.id} kind={el.kind} {role} label={label(el)} />
+        {#if onuncover}<button
+            class="uncover-hit"
+            data-uncover={el.id}
+            title="Uncover it"
+            aria-label="Uncover it"
+            onclick={(e) => (e.stopPropagation(), onuncover(el.id))}
+          ></button>{/if}
+      {:else}
+        <div class="under" class:covered in:uncoverIn>{@render item(el, typed, entrance)}</div>
+        {#if covered || mode === 'edit'}
+          <span class="cover-badge">🙈 {coverLabel(el, slide.elements)}</span>
         {/if}
-      {:else if el.kind === 'embed'}
-        {#if el.embedKind === 'youtube'}
-          <YouTubeEmbed {el} {mode} {role} {card} label={label(el)} />
-        {:else if el.embedKind === 'drive' || el.embedKind === 'streamable'}
-          <PlayerEmbed {el} {mode} {role} label={label(el)} />
-        {:else if el.embedKind === 'remoteImage'}
-          <img src={el.url} alt="" style:object-fit={el.fit ?? 'contain'} style:border-radius="{el.radius ?? 0}px" draggable="false" />
-        {:else}
-          <MediaPlayer {el} src={el.url} {mode} {role} label={label(el)} />
+        {#if covered}
+          {#if onuncover}<button
+              class="uncover-hit"
+              data-uncover={el.id}
+              title="Uncover it"
+              aria-label="Uncover it"
+              onclick={(e) => (e.stopPropagation(), onuncover(el.id))}
+            ></button>{/if}
         {/if}
       {/if}
     </div>
@@ -155,6 +206,66 @@
     opacity: 0.45 !important;
     outline: 3px dashed rgba(255, 255, 255, 0.8);
     outline-offset: 2px;
+  }
+  /* A covered item: what's under it fills its box (and comes out with a turn when it's uncovered). */
+  .under {
+    width: 100%;
+    height: 100%;
+  }
+  /* The host's copy (two windows) and the editor: faded and dashed, with its cover's label. */
+  .under.covered {
+    opacity: 0.45;
+    outline: 3px dashed rgba(255, 255, 255, 0.85);
+    outline-offset: 2px;
+  }
+  .under.blurred {
+    filter: blur(48px) saturate(0.6);
+    overflow: hidden;
+  }
+  .cover-card {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    container-type: size;
+    background: var(--cover, var(--tile));
+    border: 6px solid rgba(255, 255, 255, 0.85);
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    color: var(--value, #ffcc00);
+    font-family: var(--value-font);
+    text-align: center;
+    overflow: hidden;
+  }
+  .cover-card > span {
+    font-size: min(55cqh, 32cqw);
+    line-height: 1;
+    padding: 0 4%;
+    overflow-wrap: anywhere;
+    text-shadow: 0.06em 0.06em 0 #000;
+  }
+  .cover-badge {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    font:
+      600 28px/1.2 system-ui,
+      sans-serif;
+    pointer-events: none;
+  }
+  .uncover-hit {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
   }
   .el.hotspot {
     outline: 3px dashed #ffcc00;
