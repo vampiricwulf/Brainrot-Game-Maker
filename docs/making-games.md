@@ -58,8 +58,10 @@ video, audio or YouTube, arranged freely.
   clue editor (or 🚫 No Pass in the tile's right-click menu) for a clue everyone has to try; the tile shows a 🚫 on the
   board. On clues everyone answers, Daily Doubles, partner clues and the Final the tick is shown already on, and can't
   be changed: they never offer Pass.
-- **Partner clues** are for two players without buzzers, with an optional steal on a miss. Place them by hand or at
-  random. Their less common settings are under **▸ More rules**.
+- **Partner clues** are for two players without buzzers, with an optional steal on a miss. **Who plays** makes it
+  sides of several instead: the picker and partners the wheel picks (how many: 2–12), the picker against everyone
+  else, or two teams you make when it opens. Place them by hand or at random. Their less common settings are under
+  **▸ More rules**.
 - **Wagers** (Daily Doubles and the Final) go up to the player's score, or up to $2,000 if they have less. Change the
   $2,000 to suit your point values in **⚖ Game rules** on the play screen: “Wagers go up to their score, or at least”.
 

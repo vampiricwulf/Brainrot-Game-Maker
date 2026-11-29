@@ -140,6 +140,17 @@ Clue {
                                     //   its answer slide is kept, unused (a board of covered pictures, say)
 }
 
+// A partner clue's rules and its play in progress: the whole of them in PARTNER-CLUES-SPEC.md §18. Sides (§25 there),
+// several players to a part; left out, one each (the picker and one partner), as before:
+PartnerRules { …, sides?: 'pick' | 'everyone' | 'teams',  // Who plays: partners the wheel picks, the picker against
+                                                           //   everyone else, two teams the host makes as it opens
+                                                           //   (type PartnerSides; its 'one' is never stored)
+               sideCount?: number,          // 'pick': how many partners, 2–12 (left out: 2)
+               sideScore?: 'each' | 'split' }  // a side of several: each gets the side's share (left out), or they split it
+PartnerState { …, pickerId?, partnerId?,    // with sides, the picker and the partner lead each side
+               sides?, sideCount?,          // this play's copy of the clue's
+               pickerSide?: Id[], partnerSide?: Id[] }  // the others on each side (never Solo with sides)
+
 FinalRound { category: RichText, categorySlide: Slide, questionSlide: Slide, answerSlide: Slide, timerSeconds, music?: MediaRef }
 Tiebreaker { questionSlide: Slide, answerSlide: Slide, hostNotes? }   // optional, stored as Game.tiebreaker?
 
@@ -206,6 +217,7 @@ Session {
   gameId, players: Player[] /* {id,name,color,score} */,
   used: Record<clueId, true>, currentRound, scoreLog: ScoreEvent[],
   currentPickerId?: string,         // who picks the next clue (set by roll-off or by the host)
+  partner?: PartnerState | null,    // the 🤝 partner clue in progress (PARTNER-CLUES-SPEC.md §18.2)
   finalWagers?: Record<playerId, number>,
   stageItems?: Record<string, SlideElement[]>,  // pictures and text boxes the host put on the stage during the game,
                                     //   by the moment they're on (stageitems.ts stageMoment: the board, a clue's question
@@ -320,8 +332,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   the copy goes on its Card 1 when that one goes to the giver, and none at all when it goes to anyone else. **⧉ Same as the answer** is in the corner of an empty card's words box (the clue and Final editors), and
   a checklist line about an empty card on a tile or Final with an answer has a ⧉ beside it (and in its menu) for the
   first such card. In the clue editor a partner clue's rules are one line, always in view: 🤝 Game [▾] · Who describes:
-  (•) the partner ( ) the picker · what it comes to on this tile in money · **▸ More rules** (folded at first, then as
-  this computer left it; folded, it lists what's set that isn't the usual). Under it: the picker on the wheel, the typed
+  (•) the partner ( ) the picker · Who plays [▾] (the picker and one partner, partners the wheel picks with how many,
+  2–12, the picker against everyone else, or two teams you make when it opens) · what it comes to on this tile in
+  money · **▸ More rules** (folded at first, then as this computer left it; folded, it lists what's set that isn't the
+  usual). Under it: the picker on the wheel (with sides, ☐ A side of several splits its points instead), the typed
   guess, After a miss, Points ("As in Describe it", No penalty, The guesser loses it all, Custom) with its table, ☑ The
   partner never loses points, and the part words. Under them, one sentence says how it plays; what the buzzer server
   keeps of a card is in 📱 On their phone's tooltip. Both hints read alike: "2 on the board · Start places 1 at random", or
@@ -1227,7 +1241,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
    - *Partner clue* (🤝, PARTNER-CLUES-SPEC.md §6): a PARTNER UP! splash with the picker, a wheel of the other players
      (`W`) or the host's choice (`1–9`) for their partner, then the question with who describes and who guesses, the
      📤 list of who gets each 🤫 card (copied to them with 📋), ⏱ Start the countdown, and ✔ Got it / ✘ Missed, which
-     scores both in one step with the clue's points (the guesser picks next). The 🤝 box holds each of its actions, once,
+     scores both in one step with the clue's points (the guesser picks next). Played by sides (Who plays), each player's
+     chip puts them on a side instead, the wheel picks partners until there are enough, and ✔ Got it / ✘ Missed score
+     everyone on both sides (PARTNER-CLUES-SPEC.md §25). The 🤝 box holds each of its actions, once,
      beside the choices it's an alternative to: its first line says what's next ("Next: 🎡 Spin for a partner, or choose
      one"; the pair set, "Pair set: Show question ▶ (the blue button, or N) puts the question up"), **🎡 Spin for a
      partner** (`W`) comes first in the partner row, in front of the players to choose from by hand (**↻ Spin again** in
@@ -1786,6 +1802,7 @@ checked by Vitest; **manual** = not automated yet.
 | Timer end | Visual + optional user sound. No auto-reveal. |
 | Pictures and text put on the stage in play | The session's, kept by the moment they're on (or on every screen), never written into the game's slides: the game stays as it was written, and they go with Undo, a reload and the audience window like any other step. |
 | Covered items | A cover is the item's (`ElementBase.cover`); what's uncovered is the session's. Both are resolved when the item is drawn, so a slide never changes in play and a rematch starts covered. |
+| Partner clues by sides | Sides extend the existing pair: the picker and the partner lead each side and keep `pickerId` / `partnerId`, with the others in `pickerSide` / `partnerSide`, so old saves and every path that knows one player per part (who picks next, Solo, a team's describer, the steal) stay as they were. 'everyone' (the picker against everyone else) is stored, and `syncSides` keeps it in step with who's in the game. A side of several: each gets the side's share by default (`sideScore` 'each'), 'split' shares it. |
 | No answer | A clue flag (`Clue.noAnswer`), not a clue type: any tile can be its slides alone, and it keeps its type, value, cards and answer slide. |
 
 ## 15. Open Questions

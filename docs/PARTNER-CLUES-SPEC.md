@@ -2,7 +2,7 @@
 
 Status: built. Milestones P1–P5 (§21) have shipped: 🤝 partner clues, 🤫 cards on phones with every kind of media,
 🤫 Send a card… and the 🪟 card window, 🎭 Deal, steal on a miss, 🔀 Randomize for partner tiles, and cards made in the
-editor. Not built: a Partner Double (§21, P4, "if wanted"). The open questions in §23 are kept as they were asked and
+editor. Since then: sides, several players to a part (§25). Not built: a Partner Double (§21, P4, "if wanted"). The open questions in §23 are kept as they were asked and
 weren't updated as they were settled. Where this spec and [`SPEC.md`](SPEC.md) differ, SPEC.md and the app are current; this
 doc stays the reference for how partner clues and cards work and why.
 
@@ -30,6 +30,8 @@ app have today's names.
   plays it with a partner.
 - **The partner** is picked by a wheel on stream, spun over the other players. The picker is left off it unless the
   host ticks them on. Click anyone to overrule the wheel.
+- **Sides (§25):** a clue can also be played by several to a part: the picker and partners the wheel picks, the
+  picker against everyone else, or two teams the host makes as it opens. One partner is the default.
 - **The partner describes and the picker guesses**, by default. The host can turn that round for a clue in the editor,
   or with ⇄ Swap while playing.
 - **🤫 Cards are slides the host makes for the clue** in the editor: words, pictures, GIFs, video and sound (files from
@@ -92,6 +94,7 @@ app have today's names.
 22. [Testing](#22-testing)
 23. [Open questions](#23-open-questions)
 24. [Alternatives considered](#24-alternatives-considered)
+25. [Sides: several players to a part](#25-sides-several-players-to-a-part)
 
 - [Appendix: Review notes](#appendix-review-notes)
 
@@ -335,6 +338,8 @@ On this $400 tile: got → describer +$400, guesser +$200 · missed → guesser 
   columns below follow.
 - **☐ The picker can be on the wheel:** off by default (the request). When it's on, the wheel can land on the picker,
   which makes it Solo (§7.6).
+- **As built, later: Who plays** (one partner, partners the wheel picks, the picker against everyone else, or two teams)
+  and, with sides, ☐ A side of several splits its points in the wheel tick's place (§25.1).
 - **Points:** "Describe it's" (the game's own, §2.2) · "No penalty" (a miss costs nobody) · "The guesser loses it all"
   (a miss costs the guesser 100%; in the clue's part words, "The answerer loses it all") · Custom. Typing in a box
   makes it Custom. None of the ready-made choices costs the partner.
@@ -374,8 +379,8 @@ things happen.
   IT" and the placeholder "Click to type what they'll see". It is a normal slide: text, pictures, GIFs, video, sound,
   embeds and drawing all work.
 - **Goes to** sits at the top of each card tab: the describer · the guesser · both of them · everyone else · nobody
-  (I'll choose when playing). The first two use the game's words. "Everyone else" means every player but the two. It
-  is only where the card starts: the 📤 Distribute step can send it to anyone (§6.5).
+  (I'll choose when playing). The first two use the game's words. "Everyone else" means every player but the two (with sides,
+  every player on neither side: §25.5). It is only where the card starts: the 📤 Distribute step can send it to anyone (§6.5).
 - **⧉ Same as the answer** sits at the top of an empty card. It copies the answer slide's items onto the card once,
   with fresh element ids, as `copyClue` does (ops.ts:56-66). From then on the card is its own: changing the answer
   doesn't change it. It is the only way the answer's content gets onto a card, and only the host's press does it. While
@@ -547,7 +552,9 @@ When the wheel lands (or the host closes it early), Bob is Ann's partner.
     - a server without `cards`: "This buzzer server is older: copy the cards to them (📋)".
   - **Two windows only:** the host column shows each card as text (§6.10).
 - **Stream:** the wheel closes onto the splash, which now shows the pair: the two plates slide together, "Ann 🤝 Bob".
-- **Picker's and partner's phones:** "🤝 You two play this one!" · "Wait for the question".
+  With sides it shows each side's plates instead (§25.3).
+- **Picker's and partner's phones:** "🤝 You two play this one!" · "Wait for the question" (with sides, every phone on
+  either side: "🤝 You’re playing this one!", §25.4).
 - **Other phones:** "🤝 Ann + Bob" · "Partner clue: nobody buzzes".
 
 ### 6.4 Show question
@@ -611,7 +618,7 @@ place, is dropped. The blue button, 👁 Reveal answer, asks first while the car
 - **Each card starts with its default recipients,** worked out from the parts now: "the describer" is Bob, "everyone
   else" is Cat and Dan. A card set to nobody reads "→ nobody yet", and nothing sends it until the host picks someone.
 - **Changing who gets it.** A chip adds or removes that player (or team) for that card: the picker, the partner,
-  anyone else, or several. [Everyone else] picks every player but the two, and [Nobody] clears the row. A row the host
+  anyone else, or several. [Everyone else] picks every player but the two (with sides, on neither side), and [Nobody] clears the row. A row the host
   changed says "(changed)", with ↺ to go back to the default. A row the host hasn't changed follows the parts, so
   ⇄ Swap or a new partner moves it (a sent row then reads "changed: [📤 Send changes]"; nothing goes out or is taken
   back until that is pressed).
@@ -683,7 +690,7 @@ place, is dropped. The blue button, 👁 Reveal answer, asks first while the car
   ✔ Got it, ✘ Missed and the award row do the job.
 - Selecting players by hand (1–9) and using ＋ Award / − Deduct works as for any clue, for odd cases ("Bob said the
   word: −$200").
-- **After a score by hand.** ✔ Got it and ✘ Missed score each of the two who has no mark on this clue yet (`clueMarks`
+- **After a score by hand.** ✔ Got it and ✘ Missed score each of the two (with sides, each on either side: §25.6) who has no mark on this clue yet (`clueMarks`
   since the tile opened, session.ts:396-409; Solo: the one player). So if the host scored Bob by hand first, the buttons
   stay on and score only Ann, and their line says so ("Ann +$200 · Bob already scored"). Once both have a mark, which
   ✔ Got it or ✘ Missed itself always gives (a 0 is logged as a mark too, `logZero`, also when ⚖ Negative scores off
@@ -829,6 +836,8 @@ player wheel with:
 - `name: 'Partner for Ann'`;
 - a new overlay field `partnerFor: clueId`.
 
+With sides (§25.3), everyone already on a side is switched off too, so each spin picks the next partner from the rest.
+
 The slice is switched off rather than left out, so ✎ Edit wheel (WheelEdit.svelte) lists "Ann (off)". The host can put
 Ann on for one spin, or switch off a player who stepped away. `mergePlayers` already keeps `off` when players change
 (overlay.ts:88-93).
@@ -878,6 +887,7 @@ So:
 ### 7.4 Overruling
 
 - A chip or 1–9 sets the partner (`how: 'host'`) at any time before Show question, except while a spin is animating.
+  With sides they put a player on a side or take them off it instead (§25.3).
 - ↻ Spin again (W), in 🎡 Spin for a partner's place in front of the chips, spins again. The new landing replaces any
   earlier choice. Every spin stays in the roll log. While the wheel turns that button is greyed ("Still spinning").
 - The picker's chip is disabled unless they're allowed on the wheel. Pressing their number says "Ann picked it: tick
@@ -901,7 +911,7 @@ So:
 
 ### 7.6 Solo
 
-When the wheel lands on the picker (they were allowed on it, or the host switched their slice on in ✎ Edit wheel), the
+(Never with sides: §25.1.) When the wheel lands on the picker (they were allowed on it, or the host switched their slice on in ✎ Edit wheel), the
 clue is **Solo**:
 
 - the picker plays alone, like a Daily Double without a wager: if it's got, the bigger of the two "got" shares (100% in
@@ -1022,7 +1032,7 @@ isn't late for it (§10.1).
 ### 8.3 Steal on a miss (P4)
 
 A tile option "A miss opens the buzzers for everyone else" opens the buzzers after ✘ Missed with the two players
-locked out (`buzzArm` with them in `lockedOut`). A steal is judged with the normal award row at the full value.
+locked out (with sides, everyone on either side: §25.6) (`buzzArm` with them in `lockedOut`). A steal is judged with the normal award row at the full value.
 
 As built: ⚖ Game rules' "A miss on a partner clue lets the others steal it" (`GameSettings.partnerSteal`, left out:
 off) and each clue's "After a miss" (`PartnerRules.steal`: left out, as the game says; true or false) decide it. ✘ Missed
@@ -1051,7 +1061,8 @@ giver points   = round(v × share.giver / 100)
 guesser points = round(v × share.guesser / 100)
 ```
 
-✔ Got it uses the "If it's got" shares, and ✘ Missed the "If it's missed" shares. Then **☑ The partner never loses
+✔ Got it uses the "If it's got" shares, and ✘ Missed the "If it's missed" shares (with sides, everyone on a side gets
+its part's share, or splits it: §25.6). Then **☑ The partner never loses
 points** (on by default): if the partner's points come out below 0, they are 0. With the game's own points and the
 default parts (the partner describes) the partner's missed share is already 0, so it changes nothing. It matters when
 the partner is the guesser, after "Who describes: the picker" or ⇄ Swap, and with Custom points that give the giver a
@@ -1084,7 +1095,7 @@ default, model.ts:1162), after ✔ Got it the guesser picks next, because they s
 - with the default parts that is the picker, so the board stays where it was and nothing is recorded;
 - after ⇄ Swap or "Who describes: the picker", it is the partner;
 - in Help a friend, the answerer; in a Split clue, Half B;
-- Solo: the picker; teams: the guessing team.
+- Solo: the picker; teams: the guessing team; sides: the guessing side's lead (§25.2).
 
 After ✘ Missed nothing changes. A change is stored on the first event (`ScoreEvent.picker`, model.ts:633-634), so Undo
 gives the board back (session.ts:109-117). Today's `award` only moves the picker for a one-player award
@@ -1116,7 +1127,7 @@ A $0 tile logs ✔ or ✘ 0 events for both, as a Daily Double wagered at 0 does
   share. A chip's ✘ gives their missed share (0 for the partner by default).
 - **The award row:** selecting players (1–9) and ＋ Award / − Deduct uses the Amount, as today, for anything else, such
   as a player the host also gave the card to.
-- **After a score by hand** (the same rule as §6.6): ✔ Got it and ✘ Missed score only whoever of the two has no mark on
+- **After a score by hand** (the same rule as §6.6): ✔ Got it and ✘ Missed score only whoever of the two (with sides, of everyone on them) has no mark on
   this clue yet (`clueMarks` since the tile opened, session.ts:396-409). If the host scored Bob by hand, ✔ Got it gives
   Ann her share and leaves Bob's score as it is. Once both have a mark, from the buttons or by hand, the buttons are
   disabled until an Undo. The chips show what was already given. `partnerJudge` gets the marks and passes them to
@@ -1680,7 +1691,7 @@ because a host can put the answer there:
 |---|---|---|
 | The tile opens, PARTNER UP! | No | As for a Daily Double: `session.partner` is not in the toolset's snapshot (toolset.ts:387). |
 | Spin | No; it's in 📜 Log › Rolls | Spins are never steps (tools.ts:396-402). |
-| Choosing or changing the partner, ⇄ Swap, the picker tick | No | The chips stay there until judging. Making these steps would let an Undo after the tile closed bring back a stale partner state on the board. |
+| Choosing or changing the partner (or the sides, §25), ⇄ Swap, the picker tick | No | The chips stay there until judging. Making these steps would let an Undo after the tile closed bring back a stale partner state on the board. |
 | ▶ Show question | No | Like Show question on a Daily Double. ↩ Put back (keep tile) still works before anything is scored. |
 | Changing a card's recipients | No | The chips stay there until judging. |
 | 📤 Send, ↻ Send again, 📤 Send changes, ✖ Take back | No | A card can't be un-seen. The panel says "Bob already saw it". |
@@ -1834,13 +1845,23 @@ export interface PartnerRules {
   words?: Partial<Record<PartnerRole, string>>;
   /** P2: the guesser types their guess on their phone (else out loud). */
   typeGuess?: boolean;
-  /** P4: a miss opens the buzzers for everyone else, the two locked out. */
+  /** P4: a miss opens the buzzers for everyone else, the two locked out (with sides, everyone on either). */
   steal?: boolean;
+  /**
+   * §25: how many play each part (left out: one each, as ever; the type PartnerSides also has 'one', never stored).
+   * 'pick': partners the wheel picks, up to sideCount;
+   * 'everyone': the picker against every other player; 'teams': two sides the host makes as it opens.
+   */
+  sides?: 'pick' | 'everyone' | 'teams';
+  /** 'pick': how many partners, 2–12 (left out: 2). */
+  sideCount?: number;
+  /** A side of several: each of them gets the side's share ('each', left out), or they split it ('split'). */
+  sideScore?: 'each' | 'split';
 }
 
 /**
  * Who a 🤫 card starts with when the host hands the cards out: on a partner clue a part, both, every player but the two
- * or nobody; on any other tile (P3) 'picker', 'others' or 'nobody'; on a Final (P5) 'playing' (everyone playing it: its
+ * (with sides: a part's whole side; everyone on neither) or nobody; on any other tile (P3) 'picker', 'others' or 'nobody'; on a Final (P5) 'playing' (everyone playing it: its
  * wager screen's ticks) or 'nobody'.
  */
 export type CardGoesTo = PartnerRole | 'both' | 'others' | 'nobody' | 'picker' | 'playing';
@@ -1922,8 +1943,15 @@ export interface PartnerState {
    * 'live': the cards went out (or there are none) and the countdown runs; Enter judges.
    */
   stage: 'pick' | 'distribute' | 'live';
+  /** With sides (§25), the picker and the partner lead each side. */
   pickerId?: Id;
   partnerId?: Id;
+  /** §25: this play's copy of the clue's sides and sideCount (left out: one each). */
+  sides?: 'pick' | 'everyone' | 'teams';
+  sideCount?: number;
+  /** §25: the others on the picker's side, and on the partner's (never Solo with sides). */
+  pickerSide?: Id[];
+  partnerSide?: Id[];
   /** How the partner was chosen: the wheel, the host (a chip or 1–9), or the only one left. */
   how?: 'wheel' | 'host' | 'only';
   /** This play's copy of the clue's rule (the host can tick it). */
@@ -2067,6 +2095,15 @@ export function cardText(slide: Slide): string;   // like questionText (108-118)
 export function partnerCards(game: Game, session: Session, room: { files: Record<Id, string> | null }): HostCard[] | null;
 // phoneStatus (127-162) gets a partner branch and a new parameter (§19.4). It never puts card content in the status line.
 export function phoneStatus(game: Game, session: Session, pregame?: boolean, room?: { cards: boolean }): HostState['status'];
+
+// src/lib/partner.ts, sides (§25), unit-tested in partnersides.test.ts
+export const sidesOn: (s: Pick<PartnerState, 'sides'>) => boolean;
+export function sideIds(s: PartnerState): { picker: Id[]; partner: Id[] };       // each side, its lead first
+export function partSides(s: PartnerState): { givers: Id[]; guessers: Id[] };    // everyone playing each part
+export function setSide(session: Session, s: PartnerState, id: Id, side: 'picker' | 'partner' | null, how?: 'wheel' | 'host'): boolean;
+export function cycleSide(session: Session, s: PartnerState, id: Id): 'picker' | 'partner' | null | false; // a chip or 1–9
+export function syncSides(session: Session, s: PartnerState): void;            // players in the game only, each once; 'everyone' kept full
+export function sidesText(session: Session, s: PartnerState): string;          // "Ann, Bob vs Cat, Dan", "Ann vs everyone else"
 ```
 
 ### 18.5 Migration
@@ -2080,6 +2117,9 @@ In `migrateGame` (model.ts:1271-1309, with the clue repair near 1470-1478):
 - A `partner` that isn't an object is dropped. Shares are clamped to −1000…1000. An unknown `game` becomes `'custom'`,
   and an unknown `giver` becomes `'partner'`. A missing `partnerSafe` means on.
 - A `type: 'partner'` clue with no `partner` gets Describe it's rules.
+
+Sides (§25.7): an unknown `sides` (or `'one'`) is dropped, `sideCount` is kept to 2–12, and an unknown `sideScore` is
+dropped.
 
 `GAME_VERSION` stays 2, because every field is optional. `migrateSession` (session.ts:1145-1154) drops a malformed
 `session.partner`, and sends that aren't well-formed.
@@ -2510,6 +2550,117 @@ answer slide", points on a miss, who picks next and media are answered (§3). Th
 - **Refactoring every `session.dd` use into `ownPlayers()`** in the first milestone: about 80 uses in 10 files, too
   much risk at once. §8.1 changes only the sites that decide buzzing, the award row and the guards; the existing Daily
   Double tests guard them.
+
+## 25. Sides: several players to a part
+
+As built, after P5. A partner clue can be played by sides: several players give, several guess. Everything above
+describes one each (the picker and one partner), which is still the default, and a clue without sides plays exactly as
+before.
+
+### 25.1 In the editor
+
+The clue's one line (§5.2) gets **Who plays** after Who describes:
+
+- **The picker and one partner** (the default: as before);
+- **The picker and partners the wheel picks**, with **how many** beside it (2 to 12, 2 at first);
+- **The picker against everyone else**;
+- **Two teams you make when it opens**.
+
+Either side can give: Who describes (the partner, or the picker) says which side does, and ⇄ Swap still turns it round.
+With sides, ▸ More rules has **☐ A side of several splits its points** in the place of ☐ The picker can be on the
+wheel. Sides are never Solo, so choosing one clears the picker's wheel tick. Ticked, a side of several shares its
+part's points (four guessers each get a quarter); unticked (the default), each of them gets the side's share. Folded,
+More rules lists "a side splits its points" when it's ticked.
+
+"Two teams you make" is not ⚙ Teams (§10): it's two sides of players. With phone teams on, each player row is a team as
+ever, so a side is several teams, and the phones say "Your team…". The "Partner from the same team" row (§10.2) isn't
+offered with sides.
+
+### 25.2 Who leads
+
+The picker and the partner (`pickerId`, `partnerId`) lead each side, and `pickerSide` and `partnerSide` hold the others
+on it. So everything that knows one player per part keeps working: the lead guesser picks next, and the picker always
+leads theirs. When the partner's lead leaves the side (a chip press, or taken out of the game), the next on it leads.
+The partner's side is the "other side" in the panel's words.
+
+### 25.3 PARTNER UP!
+
+The 🤝 box's partner row is replaced by a row of every other player's chip, with a line under it that says the sides:
+"Ann, Bob vs Cat, Dan", "Ann vs everyone else", or "Ann vs nobody yet" before the other side has anyone. "Everyone
+else" (here and on the stage) is only for the picker against everyone, with nobody left out and more than one on the
+other side; otherwise the names are listed.
+
+- **Partners the wheel picks:** "Partners (1 of 2), or choose:". 🎡 Spin for a partner (`W`) spins until there are as
+  many partners as wanted: never the picker, and never one twice (each player it lands on is switched off on the wheel
+  for the next spin). A chip, or the player's number, puts them on the other side or takes them off it. With only one
+  other player in the game, they're the partner as the tile opens, as in §6.1.
+- **The picker against everyone else:** "Against everyone (press to leave one out):". Everyone else is on the other
+  side as the tile opens. A chip press leaves one out, and another puts them back. There's no wheel. A player put back
+  into the game (or a change of picker) fills the side again with everyone who isn't on it.
+- **Two teams you make:** "Make the teams (each press: the other side, then theirs, then out):". Each press on a
+  player's chip (or their number, 1–9) moves them on: the other side → the picker's side → out. 🎡 Spin for a partner
+  is offered until the other side has its first player.
+
+While the wheel turns the chips are greyed ("Still spinning"). Pressing the picker's own number says they picked it:
+they're on their own side. Each press is announced ("Cat is on Ann's side", "Cat is on the other side", "Cat isn't
+playing it").
+
+- **Stream:** PARTNER UP! shows each side's plates, the picker's first, "vs" between: up to 3 a side, then "+2". When
+  the picker plays against everyone else, the other side reads "everyone else". The badge says who gives and who
+  guesses: "🗣️ Cat & Dan describe → 🎯 Ann & Bob guess", "🗣️ everyone else describes → 🎯 Ann guesses" (up to 4 names a
+  side, then +N).
+- **Host:** the panel's 🤝 tag shows the sides ("🤝 Ann, Bob vs Cat, Dan"), and who plays which part reads
+  "Cat & Dan describe · Ann & Bob guess".
+
+### 25.4 Phones
+
+- On PARTNER UP!, once the other side has someone, every phone on either side gets "🤝 You’re playing this one!" (with
+  phone teams, "Your team plays this one!"), and every other phone the sides ("🤝 Ann, Bob vs Cat, Dan").
+- Once the question shows, every guesser's phone gets the guessing line: "🎯 Your side is guessing!" with several
+  guessers ("You’re guessing!" with one; "Your team is guessing!" with phone teams).
+- With ☐ The guesser types their guess on, every guesser types one, and the host sees each.
+
+### 25.5 Cards
+
+A card that goes to a part goes to its whole side: "the describer" is everyone giving, "the guesser" everyone guessing,
+"both of them" everyone on either side. "Everyone else" is the players on neither side. The Distribute chips work as
+before, for anyone.
+
+### 25.6 Judging and points
+
+- **✔ Got it / ✘ Missed** score everyone on both sides in one step (one Ctrl+Z takes it all back). Each player gets
+  their part's share (§9.1), or, with "A side of several splits its points", the share divided by how many are on
+  their side. ☑ The partner never loses points holds for everyone on the partner's side.
+- **Got it** when any guesser is marked right. **Judged** once everyone on both sides has a mark, from the buttons or by
+  hand (§6.6, §9.4: the buttons score only those with no mark yet).
+- **The guessers' lead picks next** (§9.2): the picker when the picker's side guesses.
+- **Steal on a miss** (§8.3): everyone on either side is locked out. The picker against everyone leaves nobody to steal
+  it, unless someone was left out.
+
+### 25.7 Players leaving, Undo, reload
+
+- A player on a side who is taken out of the game just leaves the side (the partner's lead too: the next on it leads).
+  When the picker goes, it's back to choosing from scratch (the sides too); when the last player on the other side
+  goes, back to choosing, as in §17. With the picker against everyone, while the sides are being chosen the other side
+  follows who's in the game (a player put back, or joining from a phone, comes onto it), except anyone the host left
+  out (`PartnerState.sideOut`: they stay out, whoever comes or goes); once the question is up the sides are who plays it.
+- **Who picked it corrected** (Someone else picked it ▾) with sides: picked from the other side, the sides change
+  places (the old picker leads the other side); picked from the picker's own side, they lead it and the old picker
+  stays on it; from neither, they lead the picker's side (teams: with the old picker on it; partners picked: the old
+  picker is left out).
+- **The wheel** never lands on a player on a side: before each spin it switches off everyone on one (and back on anyone
+  taken off one); a landing on someone put on a side by hand meanwhile does nothing ("… is on a side already: spin
+  again"). With partners picked it refuses to spin once there are as many as wanted. The stage's menu offers the chips'
+  moves ("Bob → the other side", "Leave Bob out") instead of Make Bob the partner, and **Another partner ▾** is hidden
+  with sides: once the question is up, who plays it stays.
+- **Typed guesses:** every guesser types one, and the host panel lists each guesser's (the same rule for showing them).
+- Undo (§15.1) puts the sides back as they were with the picker and the partner.
+- **Repair.** In the game (`migrateGame`): an unknown `sides` (or `'one'`) is dropped, `sideCount` is rounded and kept
+  to 2–12 (dropped when it isn't a number), and an unknown `sideScore` is dropped. In the game in progress: an unknown
+  `sides` is dropped, `sideCount` must be a whole number of 1 or more, the side lists keep each id once (dropped without
+  sides), and with sides a partner who is the picker is dropped (never Solo), and a team's describer with it.
+  `syncSides` puts the rest right as the game goes on: only players in the game, each once, never the picker on the
+  other side.
 
 ## Appendix: Review notes
 

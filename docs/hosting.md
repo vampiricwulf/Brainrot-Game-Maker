@@ -189,6 +189,21 @@ On the PARTNER UP! screen, choose who picked the clue and their partner: **🎡 
 hand. Then **Show question ▶**, and **📤 Send and start** sends the card to the describer's phone (or copy it by hand,
 📋). Judge with **✔ Got it** or **✘ Missed**.
 
+A partner clue can be played by sides, several players to a part: set **Who plays** in the clue editor. On PARTNER UP!
+each player's chip (or their number) puts them on a side, and the line under the chips says the sides ("Ann, Bob vs
+Cat, Dan").
+
+- **The picker and partners the wheel picks:** press **🎡 Spin for a partner** (`W`) until there are as many partners
+  as the clue wants. The wheel never lands on the picker, or on someone twice. A chip adds a partner or takes one off.
+- **The picker against everyone else:** everyone else is already on the other side. Press a chip to leave someone out,
+  and again to put them back.
+- **Two teams you make when it opens:** each press on a player moves them on: the other side, then the picker's side,
+  then out.
+
+**⇄ Swap** turns round which side describes. Cards for a part go to everyone on its side. **✔ Got it** (any guesser got
+it) or **✘ Missed** scores everyone on both sides at once: each gets their part's share, or the side splits it if the
+clue says **A side of several splits its points** (under ▸ More rules).
+
 If **A miss on a partner clue lets the others steal it** is on (in ⚖ Game rules, or per clue), ✘ Missed opens the
 buzzers for everyone else (without phones, pick who steals with `1`–`9`). A right steal gets the tile's value; a wrong
 one loses it.
