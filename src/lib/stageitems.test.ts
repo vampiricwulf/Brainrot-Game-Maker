@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { migrateGame, newId, newImageEl, newTextEl, SLIDE_H, SLIDE_W, type BoardRound, type SlideElement } from './model';
 import { backToBoard, newSession, openClue, rebaseSession, reveal, stepSlide } from './session';
-import { addClueSlide, clone, moveClueSlide } from './ops';
+import { addClueSlide, clone, insertClueSlide, moveClueSlide } from './ops';
 import { logged, redoAction, startStep, undoAction } from './toolset';
 import {
   addItem,
@@ -433,6 +433,113 @@ describe('a resume with the edits', () => {
         .some((e) => e.id === onSecond.id),
     ).toBe(false);
     expect(session.liveSlides).toEqual([`a:${clue.id}`]);
+  });
+
+  /** The clue as edited, and the game it's in. */
+  const editing = (game: ReturnType<typeof played>['game']) => {
+    const edited = { ...clone(game), id: 'edited' };
+    return { edited, now: (edited.rounds[0] as BoardRound).categories[0].clues[0] };
+  };
+
+  it('keeps a first slide with nothing on it with its items when it swaps places with the second', () => {
+    const { game, clue, session, second, onFirst, onSecond } = withItems();
+    clue.questionSlide.elements = [];
+    session.liveSlides = [`q:${clue.id}:0`];
+    const { edited, now } = editing(game);
+    moveClueSlide(now, 0, 1);
+    // (It has an id now, one no slide had.)
+    const firstNow = now.extraSlides![0].id;
+    expect(firstNow).not.toBe(second);
+    rebaseSession(session, game, edited);
+    expect(ids(session, `q:${clue.id}:${firstNow}`)).toEqual([onFirst.id]);
+    expect(ids(session, `q:${clue.id}:0`)).toEqual([onSecond.id]);
+    expect(session.liveSlides).toEqual([`q:${clue.id}:${firstNow}`]);
+    // The step Undo keeps follows too: it takes the second slide's item off where that slide is now.
+    undoAction(session, edited);
+    expect(session.stageItems?.[`q:${clue.id}:0`]).toBeUndefined();
+    expect(ids(session, `q:${clue.id}:${firstNow}`)).toEqual([onFirst.id]);
+  });
+
+  it('keeps a first slide with nothing on it with its items when a slide is put before it', () => {
+    const { game, clue, session, second, onFirst, onSecond } = withItems();
+    clue.questionSlide.elements = [];
+    const { edited, now } = editing(game);
+    insertClueSlide(now, -1, { background: {}, elements: [newTextEl('New first')] });
+    expect(now.extraSlides).toHaveLength(2);
+    const firstNow = now.extraSlides![0].id;
+    rebaseSession(session, game, edited);
+    expect(ids(session, `q:${clue.id}:${firstNow}`)).toEqual([onFirst.id]);
+    expect(session.stageItems?.[`q:${clue.id}:0`]).toBeUndefined();
+    expect(ids(session, `q:${clue.id}:${second}`)).toEqual([onSecond.id]);
+  });
+
+  it('leaves a first slide with nothing on it the first when a slide is added after it', () => {
+    const { game, clue, session, second, onFirst, onSecond } = withItems();
+    clue.questionSlide.elements = [];
+    const { edited, now } = editing(game);
+    // (The added slide has a new id too, and a text box: the first, written on or not, is still the first.)
+    addClueSlide(now, 0);
+    for (const write of [false, true]) {
+      if (write) now.questionSlide.elements = [newTextEl('Written since')];
+      const s = clone(session);
+      rebaseSession(s, game, edited);
+      expect(ids(s, `q:${clue.id}:0`)).toEqual([onFirst.id]);
+      expect(s.stageItems?.[`q:${clue.id}:${now.extraSlides![0].id}`]).toBeUndefined();
+      expect(ids(s, `q:${clue.id}:${second}`)).toEqual([onSecond.id]);
+    }
+  });
+
+  it('follows a later slide with nothing on it to the front, but not one whose things are all gone', () => {
+    const { game, clue, session, onFirst, onSecond } = withItems();
+    // (The second slide has nothing on it; the first is known by its text box.)
+    clue.extraSlides![0].elements = [];
+    const { edited, now } = editing(game);
+    moveClueSlide(now, 1, -1);
+    const s = clone(session);
+    rebaseSession(s, game, edited);
+    expect(ids(s, `q:${clue.id}:0`)).toEqual([onSecond.id]);
+    expect(ids(s, `q:${clue.id}:${now.extraSlides![0].id}`)).toEqual([onFirst.id]);
+    // The same edit of a second slide that had a text box, a new one in its place: that slide was taken out.
+    clue.extraSlides![0].elements = [newTextEl('Second')];
+    now.questionSlide.elements = [newTextEl('Another')];
+    rebaseSession(session, game, edited);
+    expect(session.stageItems?.[`q:${clue.id}:0`]).toBeUndefined();
+    expect(ids(session, `q:${clue.id}:${now.extraSlides![0].id}`)).toEqual([onFirst.id]);
+  });
+
+  it('guesses nothing when the slides can’t be told apart', () => {
+    const all = (session: { stageItems?: Record<string, SlideElement[]> }) =>
+      Object.values(session.stageItems ?? {})
+        .flat()
+        .map((e) => e.id);
+    // Two slides with nothing on them swap places: the first stays the first, the other's items go.
+    const a = withItems();
+    a.clue.questionSlide.elements = [];
+    a.clue.extraSlides![0].elements = [];
+    const swapped = editing(a.game);
+    moveClueSlide(swapped.now, 0, 1);
+    rebaseSession(a.session, a.game, swapped.edited);
+    expect(ids(a.session, `q:${a.clue.id}:0`)).toEqual([a.onFirst.id]);
+    expect(all(a.session)).not.toContain(a.onSecond.id);
+    expect(a.session.stageItems?.[`q:${a.clue.id}:${swapped.now.extraSlides![0].id}`]).toBeUndefined();
+    // Another slide took the first's place, and two slides have new ids: the first slide's items go.
+    const b = withItems();
+    b.clue.questionSlide.elements = [];
+    const two = editing(b.game);
+    moveClueSlide(two.now, 0, 1);
+    addClueSlide(two.now, 1);
+    expect(two.now.extraSlides).toHaveLength(2);
+    rebaseSession(b.session, b.game, two.edited);
+    expect(ids(b.session, `q:${b.clue.id}:0`)).toEqual([b.onSecond.id]);
+    expect(all(b.session)).not.toContain(b.onFirst.id);
+    // A slide put before a first slide with nothing on it, itself with nothing on it: still taken for the first.
+    const c = withItems();
+    c.clue.questionSlide.elements = [];
+    const blank = editing(c.game);
+    insertClueSlide(blank.now, -1, { background: {}, elements: [] });
+    rebaseSession(c.session, c.game, blank.edited);
+    expect(ids(c.session, `q:${c.clue.id}:0`)).toEqual([c.onFirst.id]);
+    expect(c.session.stageItems?.[`q:${c.clue.id}:${blank.now.extraSlides![0].id}`]).toBeUndefined();
   });
 });
 

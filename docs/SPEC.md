@@ -1059,6 +1059,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   a resume with the edits keep theirs), so they come back with it (the clue's second slide, its answer) and go
   with it; **📌 On every screen** keeps one on every moment. They're never written into the game's slides. Their layer
   is over the moment (the board, a slide, its caption and dots) and under a tool, the countdown and the cover.
+  At a resume with the edits, `rekeySlideItems` (session.ts) finds each question slide again by its id, else by the
+  items on it: the first slide has no id, a slide loses its id on becoming the first, and the one whose place it took
+  gets a new one. A slide with nothing on it is found by what's left: a first one whose place was taken is the one
+  slide with an id no slide had; a first one behind a slide nobody knows stays the first, unless that slide has
+  things on it and the one slide with a new id has none (it was put before it); a later one whose id is gone is the
+  first now, when the two are the only ones left. Anything else isn't guessed: the items of a slide not found go, as
+  those of a slide taken out do (in `Session.stageItems`, `liveSlides` and the steps Undo keeps alike).
   - *Adding*: 🔤 Text here… asks for the words in the panel's strip ("Text to put here on the stage:", Cancel · **🔤
     Add text**), and the box goes where the stage was clicked; 🖼️ Picture here… opens the picture picker there (the
     game's pictures, a file from this computer, a link). A picture file dropped on the stage, or `Ctrl+V` with a
