@@ -7,13 +7,15 @@
 -->
 <script lang="ts">
   import { getContext, onDestroy, onMount } from 'svelte';
+  import type { MediaRole } from '../lib/mediactl.svelte';
   import type { SlideElement } from '../lib/model';
-  import { isCovered, itemNoun, movedBy, resizedBy, rotatedTo } from '../lib/stageitems';
+  import { clampOnStage, isCovered, itemNoun, movedBy, resizedBy, rotatedTo } from '../lib/stageitems';
   import { stageSel, unpick } from './stagepick.svelte';
 
   let {
     items,
     kind = 'stage',
+    role = 'single',
     uncovered,
     onstart,
     onuncover,
@@ -23,6 +25,8 @@
     items: SlideElement[];
     /** The stage's own items ('stage': data-stage-item), or pictures placed in the editor ('placed': data-placed-item). */
     kind?: 'stage' | 'placed';
+    /** The window's (as SlideView's): in one window ('single'), the host's stage is the stream. */
+    role?: MediaRole;
     uncovered?: Record<string, true>;
     /** A drag begins: returns what ends it as one step (its words), or nothing when nothing moved. */
     onstart?: () => (label: string) => void;
@@ -52,6 +56,11 @@
     return () => ro?.disconnect();
   });
   const picked = $derived(items.find((e) => e.id === stageSel.id));
+  /**
+   * The items with something to press: in one window, not a covered item that's hidden (SlideView leaves it out of the
+   * stream, and its outline or picked frame would show where it is). It's uncovered from 🙈 Covered or ✨ Uncover all.
+   */
+  const pressable = $derived(role === 'mirror' ? items : items.filter((e) => !(e.cover?.look === 'hidden' && isCovered(e, uncovered))));
   /** 🔒 Locked where it is: a stage item locked from its menu. (A placed picture is here because it was unlocked in play: its editor lock doesn't hold it.) */
   const stuck = (el: SlideElement) => kind === 'stage' && !!el.locked;
 
@@ -126,7 +135,11 @@
       // A picture's corner keeps its shape (Shift: it doesn't); a text box's doesn't (Shift: it does).
       const keepShape = (el.kind !== 'text') !== e.shiftKey;
       Object.assign(el, resizedBy(d.start, d.handle.hx, d.handle.hy, dx, dy, keepShape));
-    } else if (d.what === 'rotate') el.rotation = rotatedTo(d.start, d.from, stagePoint(e), e.shiftKey);
+    } else if (d.what === 'rotate') {
+      el.rotation = rotatedTo(d.start, d.from, stagePoint(e), e.shiftKey);
+      // (Turned at the stage's edge, a long box could swing all off it: it moves back in, as a drag would keep it.)
+      Object.assign(el, clampOnStage({ ...d.start, rotation: el.rotation }));
+    }
   }
 
   const stepWords = (d: Drag) => `${d.what === 'move' ? 'Move' : d.what === 'resize' ? 'Resize' : 'Turn'} a ${itemNoun(d.el)}`;
@@ -195,7 +208,7 @@
 <svelte:window onpointerdowncapture={pressAnywhere} onclickcapture={clickAnywhere} onpointerupcapture={pressOver} onpointercancelcapture={pressOver} />
 
 <div class="item-handles" class:placed={kind === 'placed'} bind:this={layer}>
-  {#each items as el (el.id)}
+  {#each pressable as el (el.id)}
     <!-- (A pointer's: the keys act on the picked item from the host's window, Delete and the arrows.) -->
     <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
     <div

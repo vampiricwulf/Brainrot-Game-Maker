@@ -465,6 +465,11 @@ describe('a Final’s 🤫 cards', () => {
     expect(card.elements[0].id).not.toBe(final.answerSlide.elements[0].id);
     setSlideText(final.answerSlide, 'Donkey');
     expect(slideText(card)).toBe('Shrek');
+    // (A card can't be uncovered in play: the answer's covers stay behind.)
+    final.answerSlide.elements[0].cover = { look: 'card' };
+    cardFromAnswer(final, card);
+    expect(card.elements[0].cover).toBeUndefined();
+    expect(final.answerSlide.elements[0].cover).toEqual({ look: 'card' });
   });
 
   it('take the game’s clue text, as a tile’s do', () => {

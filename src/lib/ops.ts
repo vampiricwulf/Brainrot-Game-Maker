@@ -118,7 +118,11 @@ export function copyClue(clue: Clue): Clue {
  */
 export function cardFromAnswer(holder: Pick<Clue, 'answerSlide'>, card: ClueCard): void {
   const copy = clone(holder.answerSlide);
-  for (const e of copy.elements) e.id = newId();
+  // (A card is never covered in play: its answer slide's covers stay behind.)
+  for (const e of copy.elements) {
+    e.id = newId();
+    delete e.cover;
+  }
   card.background = copy.background;
   card.elements = copy.elements;
 }

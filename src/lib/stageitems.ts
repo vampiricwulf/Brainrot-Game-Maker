@@ -278,12 +278,20 @@ export function coverablesNow(slide: Slide | undefined, items: SlideElement[]): 
 
 // ---------- Making items ----------
 
-/** Keep a box on the stage: at least MIN_ON of it stays in sight, whatever its size. */
+/**
+ * Keep a box on the stage: at least MIN_ON of it stays in sight, whatever its size. A turned box is kept by what shows
+ * of it (the box around it, turned), not by its unturned box, which may be all off the stage when it's turned.
+ */
 const MIN_ON = 60;
-export function clampOnStage<T extends { x: number; y: number; w: number; h: number }>(el: T): { x: number; y: number } {
-  const x = Math.min(SLIDE_W - MIN_ON, Math.max(MIN_ON - el.w, el.x));
-  const y = Math.min(SLIDE_H - MIN_ON, Math.max(MIN_ON - el.h, el.y));
-  return { x: Math.round(x), y: Math.round(y) };
+export function clampOnStage<T extends { x: number; y: number; w: number; h: number; rotation?: number }>(el: T): { x: number; y: number } {
+  const r = ((el.rotation ?? 0) * Math.PI) / 180;
+  const [cos, sin] = [Math.abs(Math.cos(r)), Math.abs(Math.sin(r))];
+  // Half the width and height of what shows, around the box's centre.
+  const hw = (el.w * cos + el.h * sin) / 2;
+  const hh = (el.w * sin + el.h * cos) / 2;
+  const cx = Math.min(SLIDE_W - MIN_ON + hw, Math.max(MIN_ON - hw, el.x + el.w / 2));
+  const cy = Math.min(SLIDE_H - MIN_ON + hh, Math.max(MIN_ON - hh, el.y + el.h / 2));
+  return { x: Math.round(cx - el.w / 2), y: Math.round(cy - el.h / 2) };
 }
 
 /** A box of w×h centred on a point, kept on the stage (the middle of the stage with no point). */

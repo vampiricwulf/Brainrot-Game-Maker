@@ -8,6 +8,7 @@ import { app, hint, toast } from '../../lib/app.svelte';
 import { blankName } from '../../lib/model';
 import { playerName, removePlayer, rosterChange } from '../../lib/session';
 import { overlayDoneAt, toolOverlay, type Overlay } from '../../lib/live';
+import { sidesOn } from '../../lib/partner';
 import { startStep } from '../../lib/toolset';
 import { regroupAll, rpgNow } from '../rpg/hostops';
 import { currentPlayer, waysOn } from '../../lib/boardgame';
@@ -96,13 +97,18 @@ export function createMidgame(host: MidgameHost) {
     if (o?.kind === 'sheet' && o.playerId === id) app.live.overlay = null;
     else if (o?.kind === 'scoreboard' && o.under?.kind === 'sheet' && o.under.playerId === id) o.under = undefined;
     // The partner clue's picker or partner: it goes back to choosing (PARTNER UP! on stream again, its countdown gone).
+    // With sides, the partner's side's lead leaving while others are on it doesn't: the next one leads and the clue
+    // goes on, its countdown and wheel too (the same test removePlayer makes).
+    const back = !!partner && (!sidesOn(partner) || partner.pickerId === id || !partner.partnerSide?.length);
     const pt =
-      partner && (partner.pickerId === id || partner.partnerId === id)
+      partner && (partner.pickerId === id || partner.partnerId === id) && back
         ? { picker: partner.pickerId === id, name: playerName(session, id), stage: partner.stage }
         : null;
+    const sideLead = !!partner && !back && partner.partnerId === id ? playerName(session, id) : null;
     if (pt) dropPartnerWheel();
     removePlayer(session, id);
     host.selected = selected.filter((x) => x !== id);
+    if (sideLead && session.partner?.partnerId) toast(`${sideLead} left: ${playerName(session, session.partner.partnerId)} leads the other side now`, 5000);
     if (pt) {
       if (pt.stage !== 'pick') stopPairClock();
       const now = session.partner;

@@ -625,6 +625,7 @@
       <ItemHandles
         kind="placed"
         items={loose}
+        {role}
         uncovered={session.uncovered}
         onstart={() => onplacedstart(stageMoment(session, game) ?? '')}
         {onuncover}

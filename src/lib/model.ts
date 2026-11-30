@@ -2276,18 +2276,23 @@ function repairSlide(s: unknown): Slide {
   const seen = new Set<Id>();
   for (const el of els) {
     ownId(el, seen);
-    // (Its place: a text box's, or the defaults below, as for one saved empty.)
-    const fill = el.kind === 'text' ? newTextEl() : undefined;
-    for (const k of BOX) if (el[k] === undefined) el[k] = fill?.[k] ?? NUMBER_DEFAULTS.find(([path]) => path === k)![1];
-    if (el.kind === 'text') {
-      if (typeof el.text !== 'string') el.text = el.text == null ? '' : String(el.text);
-      const t = el as unknown as Record<string, unknown>;
-      for (const k of TEXT_STYLE) if (typeof t[k] !== typeof fill![k]) t[k] = fill![k];
-    }
-    repairNumbers(el);
-    repairCover(el);
+    repairElement(el);
   }
   return slide;
+}
+
+/** One item on a slide (or put on the stage in play) as saved: its place, its words' look, its numbers and its cover. */
+export function repairElement(el: SlideElement): void {
+  // (Its place: a text box's, or the defaults below, as for one saved empty.)
+  const fill = el.kind === 'text' ? newTextEl() : undefined;
+  for (const k of BOX) if (el[k] === undefined) el[k] = fill?.[k] ?? NUMBER_DEFAULTS.find(([path]) => path === k)![1];
+  if (el.kind === 'text') {
+    if (typeof el.text !== 'string') el.text = el.text == null ? '' : String(el.text);
+    const t = el as unknown as Record<string, unknown>;
+    for (const k of TEXT_STYLE) if (typeof t[k] !== typeof fill![k]) t[k] = fill![k];
+  }
+  repairNumbers(el);
+  repairCover(el);
 }
 
 /** A cover written by hand: an unknown look is a card, a label isn't longer than COVER_LABEL_MAX; anything else isn't a cover. */

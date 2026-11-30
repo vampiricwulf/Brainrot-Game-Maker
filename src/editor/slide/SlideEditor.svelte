@@ -814,6 +814,8 @@
     // (Its files, wheels and dice from another game come in the same step: one Ctrl+Z takes them out too.)
     undoApi.step(`Pasted a ${nouns.page}`, () => {
       const s = takeCopiedSlide(game)!;
+      // (Its covers stay behind where nothing can take them off, as for pasted items.)
+      if (!coverable || onCard) for (const e of s.elements) delete e.cover;
       slide.background = s.background;
       slide.elements = s.elements;
       selected = [];
@@ -1081,6 +1083,8 @@
     const copies = clipboard.elements.map((x) => ({ ...clone(x), id: newId() }));
     // (Copied from the board images: their board-only settings stay behind.)
     for (const c of copies) for (const key of ['behind', 'clickThrough'] as const) delete (c as Record<string, unknown>)[key];
+    // (A cover stays behind where nothing can take it off: a card, an RPG screen, a slice's slide. It would stay a card all game.)
+    if (!coverable || onCard) for (const c of copies) delete c.cover;
     if (at) centreOn(copies, at, SLIDE_W, SLIDE_H);
     else {
       // Copies that would land exactly on an existing item (pasting onto the same slide) shift down-right.

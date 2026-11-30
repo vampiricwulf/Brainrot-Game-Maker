@@ -15,6 +15,7 @@ import {
   itemNoun,
   itemsOnStage,
   liveTextItem,
+  clampOnStage,
   movedBy,
   pinItem,
   removeItem,
@@ -197,6 +198,22 @@ describe('dragging', () => {
     expect(movedBy(box, 50, -20)).toEqual({ x: 150, y: 80 });
     expect(movedBy(box, 5000, 0).x).toBe(SLIDE_W - 60);
     expect(movedBy(box, -5000, 0).x).toBe(60 - box.w);
+  });
+
+  it('keeps some of a turned item on the stage, by what shows of it', () => {
+    // A text box (1000×220) turned a quarter: it shows 220 wide and 1000 tall around its centre.
+    const turned = { x: 400, y: 400, w: 1000, h: 220, rotation: 90 };
+    const left = movedBy(turned, -5000, 0);
+    const cx = left.x + turned.w / 2;
+    expect(cx + 110).toBe(60);
+    const right = movedBy(turned, 5000, 0);
+    expect(right.x + turned.w / 2 - 110).toBe(SLIDE_W - 60);
+    const up = movedBy(turned, 0, -5000);
+    expect(up.y + turned.h / 2 + 500).toBe(60);
+    // Unturned (or turned a half): the same as before.
+    expect(clampOnStage({ ...box, x: -5000 })).toEqual({ x: 60 - box.w, y: 100 });
+    expect(clampOnStage({ ...box, x: -5000, rotation: 180 })).toEqual({ x: 60 - box.w, y: 100 });
+    expect(clampOnStage({ x: -5000, y: 100, w: 200, h: 100 })).toEqual({ x: 60 - 200, y: 100 });
   });
 
   it('resizes from a corner or a side, the opposite one staying put', () => {

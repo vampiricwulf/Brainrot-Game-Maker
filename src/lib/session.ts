@@ -37,7 +37,9 @@ import {
   newId,
   playableClues,
   questionSlides,
+  repairElement,
   type BoardRound,
+  type SlideElement,
   type Clue,
   type ClueRef,
   type ExtraSlide,
@@ -1688,6 +1690,7 @@ export function migrateSession(session: Session, game: Game): Session {
   repairPartnerState(session);
   repairSentCards(session);
   repairDeal(session);
+  repairStageItems(session);
   dropOverCards(game, session);
   // (A steal is opened only by a miss marked so: anything else there isn't one.)
   for (const e of session.scoreLog ?? []) if (e.steal !== undefined && e.steal !== true) delete e.steal;
@@ -1698,6 +1701,44 @@ export function migrateSession(session: Session, game: Game): Session {
   if (session.phase === 'final') session.currentRound = finalIndex;
   seedIntroduced(session, game);
   return session;
+}
+
+const ITEM_KINDS: unknown[] = ['text', 'image', 'video', 'audio', 'shape', 'embed'];
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * What the host put on the stage, uncovered, unlocked and changed during the game, as saved: anything this app can't
+ * read is dropped (a stage item that isn't one, a value that isn't `true`, a key that isn't words), and each item is
+ * put right as a slide's is.
+ */
+function repairStageItems(session: Session): void {
+  if (session.stageItems !== undefined) {
+    if (!isRecord(session.stageItems)) delete session.stageItems;
+    else
+      for (const [k, list] of Object.entries(session.stageItems)) {
+        if (!Array.isArray(list)) {
+          delete session.stageItems[k];
+          continue;
+        }
+        const els = list.filter((e): e is SlideElement => isRecord(e) && typeof e.id === 'string' && !!e.id && ITEM_KINDS.includes(e.kind));
+        for (const el of els) repairElement(el);
+        if (els.length !== list.length) session.stageItems[k] = els;
+      }
+  }
+  for (const key of ['uncovered', 'looseEls'] as const) {
+    const v: unknown = session[key];
+    if (v === undefined) continue;
+    if (!isRecord(v)) delete session[key];
+    else for (const [id, on] of Object.entries(v)) if (on !== true) delete v[id];
+  }
+  const ls: unknown = session.liveSlides;
+  if (ls !== undefined) {
+    if (!Array.isArray(ls)) delete session.liveSlides;
+    else {
+      const keys = [...new Set(ls.filter((k): k is string => typeof k === 'string'))];
+      if (keys.length !== ls.length) session.liveSlides = keys;
+    }
+  }
 }
 
 /** A saved partner clue in progress that isn't one this app can read is dropped (the tile plays on as a plain clue). */

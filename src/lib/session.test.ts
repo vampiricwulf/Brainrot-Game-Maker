@@ -864,6 +864,35 @@ describe('round navigation', () => {
     expect(fresh.session.introducedRounds).toEqual([0, 2]);
   });
 
+  it('puts right a saved game’s stage items, uncovered and unlocked items, and changed slides', () => {
+    const game = jeopardyGame();
+    const session = newSession(game);
+    Object.assign(session, {
+      stageItems: {
+        k: {},
+        board: [
+          { id: 'a', kind: 'text', text: 'Hi', x: null, y: 5, w: 100, h: 50, rotation: 0, opacity: 1, zIndex: 1, cover: { look: 'nope' } },
+          'x',
+          { kind: 'image' },
+        ],
+      },
+      uncovered: { a: true, b: 1 },
+      looseEls: 'all',
+      liveSlides: 'q:x',
+    });
+    migrateSession(session, game);
+    expect(Object.keys(session.stageItems!)).toEqual(['board']);
+    const [el] = session.stageItems!.board;
+    expect(session.stageItems!.board).toHaveLength(1);
+    expect(el).toMatchObject({ id: 'a', x: 0, y: 5, cover: { look: 'card' } });
+    expect(session.uncovered).toEqual({ a: true });
+    expect(session.looseEls).toBeUndefined();
+    expect(session.liveSlides).toBeUndefined();
+    session.liveSlides = ['a', 'a', 3 as unknown as string, 'b'];
+    migrateSession(session, game);
+    expect(session.liveSlides).toEqual(['a', 'b']);
+  });
+
   it('counts a Final as reached once its category was on stream: never from its title card, nor after backing out of it', () => {
     const { game, session } = twoRounds();
     const id = game.rounds[2].id;

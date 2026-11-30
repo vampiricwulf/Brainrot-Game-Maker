@@ -1111,8 +1111,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   with a 🙈 badge of its card's words. A click on a slide's covered item on the host's stage uncovers it (and does
   nothing else); it comes out with a quick turn. One the host put on the stage is picked by a first click (to move it,
   still covered) and uncovered by a click on it picked, unless that's half of a double-click (which edits it, still
-  covered). A slide's hidden item has nothing to click in one window: it's uncovered from
-  the row below or ✨ Uncover all. Uncovering is the session's (`Session.uncovered`), each one an undo step ("Uncover an
+  covered). A hidden item has nothing to click in one window (a slide's, one put on the stage, an unlocked placed
+  picture: no outline on hover, no picked frame): it's uncovered from the row below or ✨ Uncover all. Uncovering is the session's (`Session.uncovered`), each one an undo step ("Uncover an
   item", "Uncover 3 items", "Cover an item again"). **The host panel's 🙈 Covered row** (`host/CoverRow.svelte`, under
   the media row, only while something on stage has a cover) has a button for each, by its card's words (never what's
   under it): one press uncovers it (it then shows 👁, faded), another covers it again; then **✨ Uncover all**, or
