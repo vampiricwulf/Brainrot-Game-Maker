@@ -151,10 +151,13 @@
     const target = openSlide();
     if (!target) return;
     const here = openPlace();
+    const overCard = !!cardOpen;
     step(
       `Pasted a slide over ${openName()} of ${what}`,
       () => {
         const s = takeCopiedSlide(app.game)!;
+        // (Over a card: its covers stay behind, as nothing can take them off a card in play.)
+        if (overCard) for (const e of s.elements) delete e.cover;
         target.background = s.background;
         target.elements = s.elements;
       },
