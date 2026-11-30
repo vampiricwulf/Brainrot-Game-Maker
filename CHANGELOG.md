@@ -34,13 +34,13 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - On a touch screen, a long press on the stage beside a picked picture or text box opens the menu at once, instead of only putting the item down. (e3fbb52)
 - On a touch screen, a finger that drifts a little while holding a picture or text box on the stage no longer nudges it (and logs a move step), and a tap on a picked covered one uncovers it as it should. (e3fbb52)
 - A second finger on the stage (a pinch, a palm on a tablet) no longer makes a dragged picture or text box jump between fingers, and the first drag stays its own Ctrl+Z step. (e3fbb52)
-- In one window, Enter, a double-click or the menu's Edit on a shape, video or sound pasted on the stage no longer opens the full editor while an item on that screen is still covered (it says to uncover them first, as ⚙ Advanced edit does).
-- In one window, the stage items' ⚙ Advanced edit no longer opens the game's media list for 🖼️ Picture, 🎞️ Video, 🔊 Sound or 🔁 Use another…: it takes a file from your computer's own window instead, and what you add is listed in Layers as Picture, Video or Sound, never by its file's name.
-- Pressing `Esc`, `Ctrl+Z` or `Ctrl+Y` (or touching beside the item with a second finger) while resizing, turning or dragging an item on the stage no longer leaves the drag half open: it ends there as one step, so the item doesn't go on resizing under the pointer, and Undo and Redo stay in order.
-- A turned picture or text box can no longer be pushed all the way off the stage at a corner: part of the item itself always stays in sight, at any angle.
-- Deleting an item on the stage that was reached with `Tab` no longer picks the next item, so a second `Delete` can't take off one you didn't choose.
-- Pasting an RPG screen's 🤫 secret object or hotspot on the stage no longer leaves an invisible item there: a hotspot isn't pasted, a secret object is pasted as a plain one, and what's announced counts only what was pasted.
-- Resume with my edits: pictures and text boxes you put on a clue's (or a Final's, a slides round's, the tiebreaker's) question slides stay with their slide when you reordered, added or took out slides in the editor, instead of showing on whichever slide is now first.
+- In one window, Enter, a double-click or the menu's Edit on a shape, video or sound pasted on the stage no longer opens the full editor while an item on that screen is still covered (it says to uncover them first, as ⚙ Advanced edit does). (995cda1)
+- In one window, the stage items' ⚙ Advanced edit no longer opens the game's media list for 🖼️ Picture, 🎞️ Video, 🔊 Sound or 🔁 Use another…: it takes a file from your computer's own window instead, and what you add is listed in Layers as Picture, Video or Sound, never by its file's name. (995cda1, 0367816)
+- Pressing `Esc`, `Ctrl+Z` or `Ctrl+Y` (or touching beside the item with a second finger) while resizing, turning or dragging an item on the stage no longer leaves the drag half open: it ends there as one step, so the item doesn't go on resizing under the pointer, and Undo and Redo stay in order. (995cda1)
+- A turned picture or text box can no longer be pushed all the way off the stage at a corner: part of the item itself always stays in sight, at any angle. (995cda1)
+- Deleting an item on the stage that was reached with `Tab` no longer picks the next item, so a second `Delete` can't take off one you didn't choose. (995cda1)
+- Pasting an RPG screen's 🤫 secret object or hotspot on the stage no longer leaves an invisible item there: a hotspot isn't pasted, a secret object is pasted as a plain one, and what's announced counts only what was pasted. (995cda1)
+- Resume with my edits: pictures and text boxes you put on a clue's (or a Final's, a slides round's, the tiebreaker's) question slides stay with their slide when you reordered, added or took out slides in the editor, instead of showing on whichever slide is now first. (995cda1)
 
 ### Changed
 
@@ -48,7 +48,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - On a touch screen, the handles and the turning knob of a picked picture or text box on the stage are big enough for a finger, and the knob sits further from the top handle. (e3fbb52)
 - The keys reach the pictures and text boxes on the stage: Tab picks one (then the arrows, Delete, Enter and Ctrl+D act on it, until Tab goes on past it), and Shift+F10 opens the picked one's own menu. Screen readers hear each one's name (what it is, its number and its cover's label, never its words or file), and what adding, taking off, copying, moving, uncovering and covering again did. (e3fbb52, 0306c1f)
 - The 🙈 Covered row's buttons say what they do to a screen reader ("Uncover 2", "Cover 2 again"), are big enough for a finger on a touch screen, and say "tap it on the stage" there; each cover on the stage is named by its label too. (e3fbb52)
-- The menu of a shape, video or sound on the stage says ⚙ Edit the shape… (video, sound) for `Enter`, not Edit the picture….
+- The menu of a shape, video or sound on the stage says ⚙ Edit the shape… (video, sound) for `Enter`, not Edit the picture…. (995cda1)
 
 ## 2026-11-29
 
