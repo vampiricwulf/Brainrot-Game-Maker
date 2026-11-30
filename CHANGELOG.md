@@ -24,10 +24,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- Partner clues, the picker against everyone: correcting who picked it (Someone else picked it) now leaves the new picker alone against everyone else, the old picker included, and takes them back in if they'd been left out. It used to turn the sides inside out. The stage says "everyone else" only when the host's panel does. (HASH)
-- Partner clues with several on a side: with nobody on the other side, the check before Show question no longer offers a Solo that couldn't happen. It says nobody is on the other side and offers each player to put there, or Put back. `W` spins no wheel when it's the picker against everyone. (HASH)
-- Partner clues with several on a side: a player's menu and the stage's menu say what the press will do ("Cat → the other side", "Cat → Ann's side", "Leave Cat out") instead of "Make Cat the partner", which could take a partner off. The stage's menu lists each player once. (HASH)
-- Partner clues with several on a side: the score log names everyone who played ("Bob & Dan described, Ann & Cat guessed"), not only the first on each side. (HASH)
+- Partner clues, the picker against everyone: correcting who picked it (Someone else picked it) now leaves the new picker alone against everyone else, the old picker included, and takes them back in if they'd been left out. It used to turn the sides inside out. The stage says "everyone else" only when the host's panel does. (2e2bcb7)
+- Partner clues with several on a side: with nobody on the other side, the check before Show question no longer offers a Solo that couldn't happen. It says nobody is on the other side and offers each player to put there, or Put back. `W` spins no wheel when it's the picker against everyone. (2e2bcb7)
+- Partner clues with several on a side: a player's menu and the stage's menu say what the press will do ("Cat → the other side", "Cat → Ann's side", "Leave Cat out") instead of "Make Cat the partner", which could take a partner off. The stage's menu lists each player once. (2e2bcb7)
+- Partner clues with several on a side: the score log names everyone who played ("Bob & Dan described, Ann & Cat guessed"), not only the first on each side. (2e2bcb7)
 - 🤝 Partner clues by sides: taking the partner's side's lead out of the game no longer stops the countdown or closes the wheel; the next one on that side leads and the clue goes on. (7a6d6a1)
 - A picture or text box turned on the stage can no longer be dragged or turned all the way off it: part of what shows of it always stays in sight. (7a6d6a1)
 - In one window, a hidden covered item on the stage (or an unlocked placed picture) no longer shows its outline or frame on stream when the pointer passes over it. (7a6d6a1)
