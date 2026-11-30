@@ -12,13 +12,6 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
-
-### Fixed
-
-- One window: ⚙ Advanced edit on the stage's items never shows a picture's, video's or sound's file name. One with no name of its own reads Picture, Video or Sound in Layers, the selected item's bar, its right-click menu and to a screen reader. (6fd1d49)
-- Resume with my edits: the pictures and text you put on a clue's first question slide stay with it when that slide has nothing on it and was moved after another slide with nothing on it in the editor. They were dropped. (971e978)
-
 ## 2026-11-30
 
 ### Added
@@ -40,6 +33,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- One window: ⚙ Advanced edit on the stage's items never shows a picture's, video's or sound's file name. One with no name of its own reads Picture, Video or Sound in Layers, the selected item's bar, its right-click menu and to a screen reader. (6fd1d49)
+- Resume with my edits: the pictures and text you put on a clue's first question slide stay with it when that slide has nothing on it and was moved after another slide with nothing on it in the editor. They were dropped. (971e978, a6690d2)
 - Partner clues, the picker against everyone: correcting who picked it (Someone else picked it) now leaves the new picker alone against everyone else, the old picker included, and takes them back in if they'd been left out. It used to turn the sides inside out. The stage says "everyone else" only when the host's panel does. (2e2bcb7)
 - Partner clues with several on a side: with nobody on the other side, the check before Show question no longer offers a Solo that couldn't happen. It says nobody is on the other side and offers each player to put there, or Put back. `W` spins no wheel when it's the picker against everyone. (2e2bcb7)
 - Partner clues with several on a side: a player's menu and the stage's menu say what the press will do ("Cat → the other side", "Cat → Ann's side", "Leave Cat out") instead of "Make Cat the partner", which could take a partner off. The stage's menu lists each player once. (2e2bcb7)
