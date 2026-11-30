@@ -3082,22 +3082,10 @@
     const also = adds.length ? [{ sep: true } as const, ...adds] : [];
     // A board picture over (or under) the tile: its group first.
     const pic = momentKey ? placedUnder(e) : undefined;
-    if (pic) {
-      const group = placedEntries(pic);
-      const menu = (rest: MenuEntry[]) => showMenu(e, [...group, { sep: true }, ...rest]);
-      if (!session.used[clue.id])
-        return menu([
-          { heading: clueName(game, ref) },
-          { label: VERBS.tileOpen.label, keys: 'Enter', onclick: () => pick(ref) },
-          { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
-          ...also,
-          { sep: true },
-          cover,
-        ]);
-      return menu([{ heading: clueName(game, ref) }, { label: VERBS.tileReopen.label, onclick: () => toggleTile(clue.id) }, ...also, { sep: true }, cover]);
-    }
+    const lead: MenuEntry[] = pic ? [...placedEntries(pic), { sep: true }] : [];
     if (!session.used[clue.id])
       return showMenu(e, [
+        ...lead,
         { heading: clueName(game, ref) },
         { label: VERBS.tileOpen.label, keys: 'Enter', onclick: () => pick(ref) },
         { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
@@ -3107,6 +3095,7 @@
       ]);
     const scored = session.scoreLog.filter((x) => !x.undone && x.clueId === clue.id);
     showMenu(e, [
+      ...lead,
       { heading: clueName(game, ref) },
       {
         heading: scored.length
@@ -3891,7 +3880,11 @@
 
   // A picture on the stage is for viewers, even the same file as a 🤫 card's made in play (kept from them till now).
   $effect(() => {
-    const ids = slideMediaIds({ background: {}, elements: Object.values(session.stageItems ?? {}).flat() });
+    // (And the slides changed during the game: a picture put on one in ⚙ Edit the slide… is for viewers too.)
+    const ids = slideMediaIds({
+      background: {},
+      elements: [...Object.values(session.stageItems ?? {}).flat(), ...(session.liveSlides ?? []).flatMap((k) => slideHolder(game, k)?.get() ?? [])],
+    });
     untrack(() => {
       // (The game goes again with it: its file wasn't in the viewers' copy.)
       if (ids.length && showToViewers(ids)) {
@@ -4056,6 +4049,14 @@
     if (byHit) return byHit;
     const onSlide = ok(t?.closest<HTMLElement>('.slide-area [data-el]')?.dataset.el);
     if (onSlide) return onSlide;
+    // (A picture under another item on the slide, a text box over it say: the topmost picture under the pointer.)
+    if (!byMenuKey && !momentKey?.startsWith('board:'))
+      for (const n of document.elementsFromPoint(e.clientX, e.clientY)) {
+        const id = ok(
+          (n as HTMLElement).closest?.<HTMLElement>('.slide-area [data-el], [data-placed-item]')?.dataset.el ?? (n as HTMLElement).dataset?.placedItem,
+        );
+        if (id) return id;
+      }
     if (!momentKey?.startsWith('board:') || byMenuKey) return undefined;
     const p = boardPoint(e);
     if (!p) return undefined;

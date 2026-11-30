@@ -202,7 +202,7 @@ export function setLoose(session: Session, id: string, on: boolean): void {
 export function deletePlaced(session: Session, game: Game, key: string, id: string): boolean {
   const f = placedAt(game, key, id);
   if (!f) return false;
-  placedStep(session, game, key, 'Take a picture off the slide', () => f.set(f.list.filter((e) => e.id !== id)));
+  placedStep(session, game, key, `Take a picture off the ${key.startsWith('board:') ? 'board' : 'slide'}`, () => f.set(f.list.filter((e) => e.id !== id)));
   return true;
 }
 
@@ -231,7 +231,10 @@ export function placedMenu(session: Session, game: Game, key: string, id: string
     const others = list.filter((e) => e.id !== id).map((e) => e.zIndex);
     if (!others.length) return;
     placedStep(session, game, key, to === 'front' ? 'Bring a picture to the front' : 'Send a picture to the back', () => {
-      el.zIndex = to === 'front' ? Math.max(...others) + 1 : Math.min(...others) - 1;
+      if (to === 'front') return void (el.zIndex = Math.max(...others) + 1);
+      // (Never below 1: under 0 it would go behind the slide's own background, out of sight and out of reach.)
+      if (Math.min(...others) <= 1) for (const e of list) if (e.id !== id) e.zIndex += 1;
+      el.zIndex = Math.max(1, Math.min(...list.filter((e) => e.id !== id).map((e) => e.zIndex)) - 1);
     });
   };
   const looks = (['card', 'blur', 'hidden'] as const).map((look): MenuEntry => ({

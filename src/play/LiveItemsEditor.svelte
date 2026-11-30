@@ -58,7 +58,18 @@
     app.editGame = null;
     // (Nothing left on this moment: its list goes, as when the last item is deleted on the stage.)
     if (!placed && session.stageItems?.[key] && !session.stageItems[key].length) delete session.stageItems[key];
-    done(image ? (placed ? 'Edit a picture on the slide' : 'Edit a picture on the stage') : placed ? 'Edit the slide' : 'Edit the stage’s items');
+    const where = key.startsWith('board:') ? 'board' : 'slide';
+    done(
+      image
+        ? placed
+          ? `Edit a picture on the ${where}`
+          : 'Edit a picture on the stage'
+        : placed
+          ? where === 'board'
+            ? 'Edit the board’s pictures'
+            : 'Edit the slide'
+          : 'Edit the stage’s items',
+    );
   });
   const list = $derived(holder ? holder.get() : (session.stageItems?.[key] ?? []));
   // The slide the editor changes: its items are the session's own list (Delete, its Undo and a paste replace the list
@@ -117,7 +128,8 @@
         <button class="primary" onclick={onclose} title="Esc">Done</button>
         <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
       </div>
-      <div class="body"><SlideEditor {slide} coverable placeholder="Click to type" fill fallbackBg="var(--tile)" /></div>
+      <div class="body"><SlideEditor {slide} coverable={!(placed && key.startsWith('board:'))} placeholder="Click to type" fill fallbackBg="var(--tile)" /></div
+      >
     </div>
   </div>
 {/if}

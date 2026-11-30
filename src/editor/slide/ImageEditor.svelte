@@ -502,7 +502,7 @@
       if (closed) return;
       // The edited file and the image showing it: one undo step.
       await stepAsync('Edited image', async () => {
-        const ref = await addMediaFile(game, made.blob, `${base}-edited.${made.ext}`);
+        const ref = await addMediaFile(game, made.blob, `${base}-edited.${made.ext}`, {}, { quiet });
         // The size it had before its first edit, for Use original.
         if (!el.editedMedia && !el.uneditedSize) el.uneditedSize = { w: el.w, h: el.h };
         el.editedMedia = ref.id;

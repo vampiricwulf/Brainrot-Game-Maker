@@ -6,7 +6,7 @@
   host unlocks them (over a slide, inside its fitted area; over a board). Only in the host's window.
 -->
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { getContext, onDestroy, onMount } from 'svelte';
   import type { SlideElement } from '../lib/model';
   import { isCovered, itemNoun, movedBy, resizedBy, rotatedTo } from '../lib/stageitems';
   import { stageSel, unpick } from './stagepick.svelte';
@@ -38,6 +38,13 @@
     return w ? w / 1920 : 1;
   };
   const measure = () => (k = 1 / scale());
+  // The stage scaled (the window resized, the panel's height changed): measured again, once laid out.
+  const stage = getContext<{ scale: number } | undefined>('stage');
+  $effect(() => {
+    void stage?.scale;
+    const f = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(f);
+  });
   onMount(() => {
     measure();
     const ro = layer?.parentElement && new ResizeObserver(measure);
@@ -187,7 +194,7 @@
 
 <svelte:window onpointerdowncapture={pressAnywhere} onclickcapture={clickAnywhere} onpointerupcapture={pressOver} onpointercancelcapture={pressOver} />
 
-<div class="item-handles" bind:this={layer}>
+<div class="item-handles" class:placed={kind === 'placed'} bind:this={layer}>
   {#each items as el (el.id)}
     <!-- (A pointer's: the keys act on the picked item from the host's window, Delete and the arrows.) -->
     <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
@@ -243,6 +250,10 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
+  }
+  /* (A slide's unlocked picture: its handles over the slide's other items, a text box stacked over it too.) */
+  .item-handles.placed {
+    z-index: 100000;
   }
   .hit {
     position: absolute;
