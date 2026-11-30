@@ -25,7 +25,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- Dragging a picture or text box on the stage is lighter: the game in progress is saved once it's let go, not all through the drag. (52ada0e)
+- Dragging a picture or text box on the stage is lighter: the game in progress is saved once it's let go, not all through the drag. (52ada0e, a321a98)
 
 ## 2026-11-29
 
