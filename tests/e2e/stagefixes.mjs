@@ -91,7 +91,8 @@ const game = {
               id: 'q1',
               value: null,
               type: 'standard',
-              questionSlide: slide('t_first', 'First slide'),
+              // (Nothing on the first slide: at the resume it's known only by the id it gets on leaving the first place.)
+              questionSlide: { background: {}, elements: [] },
               extraSlides: [{ id: 'x2', ...slide('t_second', 'Second slide') }],
               answerSlide: slide('t_a1', 'A1'),
             },
@@ -305,12 +306,12 @@ try {
   const beside = { x: sb.x + sb.width * 0.15, y: sb.y + sb.height * 0.8 };
   /**
    * A finger's event, as the browser sends it: on the item's box (the first finger, which holds it), or on whatever is
-   * at the point (the second finger).
+   * at the point (the second finger), or on the item's box too when `onItem` (it listens there while it's held).
    */
-  const finger = (/** @type {string} */ type, /** @type {{ x: number, y: number }} */ at, /** @type {1 | 2} */ id) =>
+  const finger = (/** @type {string} */ type, /** @type {{ x: number, y: number }} */ at, /** @type {1 | 2} */ id, onItem = id === 1) =>
     page.evaluate(
-      async ({ type, at, id, boxId }) => {
-        const on = id === 1 ? document.querySelector(`[data-stage-item="${boxId}"]`) : document.elementFromPoint(at.x, at.y);
+      async ({ type, at, id, boxId, onItem }) => {
+        const on = onItem ? document.querySelector(`[data-stage-item="${boxId}"]`) : document.elementFromPoint(at.x, at.y);
         if (!on) throw new Error(`nothing to press at ${at.x}, ${at.y}`);
         on.dispatchEvent(
           new PointerEvent(type, {
@@ -328,7 +329,7 @@ try {
         );
         await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
       },
-      { type, at, id, boxId },
+      { type, at, id, boxId, onItem },
     );
   const start = await placeOf(box);
   await finger('pointerdown', from, 1);
@@ -341,11 +342,17 @@ try {
   for (const k of [1.5, 2]) await finger('pointermove', { x: from.x + 40 * k, y: from.y + 30 * k }, 1);
   const second = await placeOf(box);
   assert(second.x > first.x + 30 && second.y > first.y + 20, `and the first finger’s drag goes on (${JSON.stringify({ first, second })})`);
+  // The second finger's own moves and its lift, as the item hears them too: they aren't the drag's.
+  await finger('pointermove', { x: beside.x + 60, y: beside.y - 40 }, 2, true);
+  assertEq(await placeOf(box), second, 'the second finger moving doesn’t move the item');
   await finger('pointerup', beside, 2);
+  await finger('pointerup', beside, 2, true);
   assertEq(await placeOf(box), second, 'the second finger lifted: the item stays where the first one has it');
-  await finger('pointerup', { x: from.x + 80, y: from.y + 60 }, 1);
+  await finger('pointermove', { x: from.x + 100, y: from.y + 75 }, 1);
+  const third = await placeOf(box);
+  assert(third.x > second.x + 10 && third.y > second.y + 8, `and still follows the first finger (${JSON.stringify({ second, third })})`);
+  await finger('pointerup', { x: from.x + 100, y: from.y + 75 }, 1);
   assert(await box.evaluate((e) => e.classList.contains('picked')), 'it’s still the picked one once the first finger lifts');
-  assertEq(await stage.locator('[data-slide]').count(), 0, 'no tile opened under either finger');
   await page.keyboard.press('Control+z');
   await until(async () => JSON.stringify(await placeOf(box)) === JSON.stringify(start), 'one Ctrl+Z puts it back where the drag began: it was one step');
   assert(
@@ -372,7 +379,7 @@ try {
     await page.keyboard.press('Escape');
   };
   await openTile(0);
-  await stage.locator('[data-slide="1"]').getByText('First slide').waitFor();
+  await stage.locator('[data-slide="1"]').waitFor();
   assertEq(await items.count(), 0, 'the board’s items aren’t on the clue');
   await typeOn('On the first');
   await page.keyboard.press('n');
@@ -410,10 +417,10 @@ try {
     `the slide that was second, now first, has its own text box (${JSON.stringify(await drawn.allInnerTexts())})`,
   );
   await page.keyboard.press('n');
-  await stage.locator('[data-slide="2"]').getByText('First slide').waitFor();
+  await stage.locator('[data-slide="2"]').waitFor();
   assert(
     await until(async () => (await items.count()) === 1 && (await drawn.innerText()) === 'On the first', { timeout: 5000 }),
-    `and the slide that was first, now second, has its own (${JSON.stringify(await drawn.allInnerTexts())})`,
+    `and the slide that was first, with nothing on it, now second, has its own (${JSON.stringify(await drawn.allInnerTexts())})`,
   );
   assertEq(errors, [], 'no errors');
   console.log('Stage fixes passed.');

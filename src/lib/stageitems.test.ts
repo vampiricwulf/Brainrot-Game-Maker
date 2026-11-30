@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { migrateGame, newId, newImageEl, newTextEl, SLIDE_H, SLIDE_W, type BoardRound, type SlideElement } from './model';
 import { backToBoard, newSession, openClue, rebaseSession, reveal, stepSlide } from './session';
-import { addClueSlide, clone, insertClueSlide, moveClueSlide } from './ops';
+import { addClueSlide, clone, deleteClueSlide, duplicateClueSlide, insertClueSlide, moveClueSlide } from './ops';
 import { logged, redoAction, startStep, undoAction } from './toolset';
 import {
   addItem,
@@ -460,17 +460,49 @@ describe('a resume with the edits', () => {
     expect(ids(session, `q:${clue.id}:${firstNow}`)).toEqual([onFirst.id]);
   });
 
-  it('keeps a first slide with nothing on it with its items when a slide is put before it', () => {
-    const { game, clue, session, second, onFirst, onSecond } = withItems();
-    clue.questionSlide.elements = [];
-    const { edited, now } = editing(game);
-    insertClueSlide(now, -1, { background: {}, elements: [newTextEl('New first')] });
-    expect(now.extraSlides).toHaveLength(2);
-    const firstNow = now.extraSlides![0].id;
-    rebaseSession(session, game, edited);
-    expect(ids(session, `q:${clue.id}:${firstNow}`)).toEqual([onFirst.id]);
-    expect(session.stageItems?.[`q:${clue.id}:0`]).toBeUndefined();
-    expect(ids(session, `q:${clue.id}:${second}`)).toEqual([onSecond.id]);
+  it('leaves a first slide with nothing on it the first when an unknown slide is in its place: put before it, or itself written on, nothing says which', () => {
+    // A slide put before it: its items stay with the first place (as before this rule: not guessed).
+    const put = withItems();
+    put.clue.questionSlide.elements = [];
+    const a = editing(put.game);
+    insertClueSlide(a.now, -1, { background: {}, elements: [newTextEl('New first')] });
+    rebaseSession(put.session, put.game, a.edited);
+    expect(ids(put.session, `q:${put.clue.id}:0`)).toEqual([put.onFirst.id]);
+    expect(ids(put.session, `q:${put.clue.id}:${put.second}`)).toEqual([put.onSecond.id]);
+    // A copy made of it, then the first written on: the same shape, and the items are right to stay.
+    const copy = withItems();
+    copy.clue.questionSlide.elements = [];
+    const b = editing(copy.game);
+    duplicateClueSlide(b.now, 0);
+    b.now.questionSlide.elements.push(newTextEl('Written since'));
+    rebaseSession(copy.session, copy.game, b.edited);
+    expect(ids(copy.session, `q:${copy.clue.id}:0`)).toEqual([copy.onFirst.id]);
+  });
+
+  it('never puts items on a slide with things on it that they were never with: the first taken out and a written slide added, a later one taken out and one pasted first', () => {
+    const gone = withItems();
+    gone.clue.questionSlide.elements = [];
+    const a = editing(gone.game);
+    deleteClueSlide(a.now, 0);
+    insertClueSlide(a.now, 0, { background: {}, elements: [newTextEl('Added since')] });
+    rebaseSession(gone.session, gone.game, a.edited);
+    expect(
+      Object.values(gone.session.stageItems ?? {})
+        .flat()
+        .map((e) => e.id),
+    ).not.toContain(gone.onFirst.id);
+    expect(ids(gone.session, `q:${gone.clue.id}:0`)).toEqual([gone.onSecond.id]);
+    const later = withItems();
+    (later.clue.extraSlides![0] as { elements: unknown[] }).elements = [];
+    const b = editing(later.game);
+    deleteClueSlide(b.now, 1);
+    insertClueSlide(b.now, -1, { background: {}, elements: [newTextEl('Pasted first')] });
+    rebaseSession(later.session, later.game, b.edited);
+    expect(
+      Object.values(later.session.stageItems ?? {})
+        .flat()
+        .map((e) => e.id),
+    ).not.toContain(later.onSecond.id);
   });
 
   it('leaves a first slide with nothing on it the first when a slide is added after it', () => {

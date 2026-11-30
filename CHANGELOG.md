@@ -17,7 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - One window: ⚙ Advanced edit on the stage's items never shows a picture's, video's or sound's file name. One with no name of its own reads Picture, Video or Sound in Layers, the selected item's bar, its right-click menu and to a screen reader. (6fd1d49)
-- Resume with my edits: the pictures and text you put on a clue's first question slide stay with it when that slide has nothing on it and was moved after another slide, or had a slide put before it, in the editor. They were dropped. (971e978)
+- Resume with my edits: the pictures and text you put on a clue's first question slide stay with it when that slide has nothing on it and was moved after another slide with nothing on it in the editor. They were dropped. (971e978)
 
 ## 2026-11-30
 

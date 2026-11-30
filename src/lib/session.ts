@@ -1617,12 +1617,15 @@ function slidesHolder(game: Game, kind: string, id: string): Pick<Clue, 'questio
  * edited game. They're kept by which slide it is ('0' for the first, which has no id, else the slide's id), and a slide
  * that becomes the first loses its id while the one it took the place of gets a new one: each is found again by its id,
  * else by the items on it. A slide with nothing on it can't be known by its items, so, once the others are found:
- * - a first one whose place another slide took is the one slide with an id the old slides didn't have (the id it got);
- * - a first one with an unknown slide in its place is still the first, unless that slide has things on it and the one
- *   slide with a new id has none: then that slide was put before it (a slide added after it would have its text box);
- * - another one whose id is gone is the first now, when it's the only slide not found and the first the only one free.
- * Whatever those don't settle isn't guessed: two slides with new ids, two with nothing on them that swapped places (the
- * first stays the first, the other's items go), a slide that had things on it, all of them gone. The steps Undo and
+ * - a first one whose place another slide took is the one slide with an id the old slides didn't have (the id it got),
+ *   when that slide has nothing on it either;
+ * - a first one with an unknown slide in its place is still the first: nothing tells a slide put before it from this
+ *   one written on since (with a copy made of it, or a slide added after it and emptied);
+ * - another one whose id is gone is the first now, when it's the only slide not found, the first is the only one free
+ *   and has nothing on it either.
+ * Whatever those don't settle isn't guessed (items never show on a slide with things on it they were never put with):
+ * two slides with new ids, a new slide with things on it where this one would be, two with nothing on them that
+ * swapped places (the first stays the first, the other's items go), a slide that had things on it, all of them gone. The steps Undo and
  * Redo keep follow too, or an Undo would put the old places back. Items whose slide was taken out go (those of a clue
  * or round taken out stay as they were, shown nowhere).
  */
@@ -1677,17 +1680,19 @@ function rekeySlideItems(session: Session, from: Game, to: Game): void {
       const had = new Set(olds.map((sl) => (sl as Partial<ExtraSlide>).id));
       const fresh = news.flatMap((x, j) => (j > 0 && !taken.has(j) && !had.has((x as Partial<ExtraSlide>).id) ? [j] : []));
       const bare = !olds[0].elements.length && fresh.length === 1;
-      // Another slide is the first now: it's the one slide with a new id (two of them, or it had things on it that
-      // are all gone: nothing says which, and its items go).
-      if (taken.has(0)) take(0, bare ? fresh[0] : -1);
-      // A slide nobody knows is the first now. Put before it, when that one has things on it and the one with a new
-      // id has none, as this one had (a slide added after it has a text box on it); else it's still the first.
-      else take(0, bare && news[0].elements.length && !news[fresh[0]].elements.length ? fresh[0] : 0);
+      // Another slide is the first now: it's the one slide with a new id, when that one has nothing on it either (as
+      // this one had). Two of them, one with things on it (a slide added since), or this one had things that are all
+      // gone: nothing says which it is, and its items go rather than show on a slide they were never put on.
+      if (taken.has(0)) take(0, bare && !news[fresh[0]].elements.length ? fresh[0] : -1);
+      // A slide nobody knows is the first now: nothing tells a slide put before it from this one written on since (a
+      // copy made of it, a slide added after it and emptied), so it's still the first, as it most often is.
+      else take(0, 0);
     }
     // One other slide with nothing on it whose id is gone, and the first slide the only one left to be it: it moved
     // to the front, where a slide loses its id. (One that had things on it, all gone now, was taken out.)
     const lost = olds.flatMap((_, i) => (at[i] === undefined ? [i] : []));
-    if (lost.length === 1 && lost[0] > 0 && !olds[lost[0]].elements.length && news.length - taken.size === 1) take(lost[0], 0);
+    // (Only onto a first slide with nothing on it too: one with things on it may be a slide put there since.)
+    if (lost.length === 1 && lost[0] > 0 && !olds[lost[0]].elements.length && news.length - taken.size === 1 && !news[0].elements.length) take(lost[0], 0);
     return new Map(olds.map((sl, i) => [key(sl, i), at[i] === undefined ? null : key(news[at[i]], at[i])]));
   };
   /** A key's new one: itself when it isn't a question slide's (or its clue or round is gone), null when its slide is gone. */
