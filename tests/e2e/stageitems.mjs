@@ -319,6 +319,53 @@ try {
   await items.first().click();
   await until(async () => (await aud.locator('[data-stage-items] .cover-card').count()) === 0, 'a click on it picked uncovered it');
   assert((await aud.locator('[data-stage-items] .slide').innerText()).includes('Hello stage'), 'its words show in the audience window');
+
+  section('Ctrl+V, 📌 On every screen, and ⚙ Advanced edit');
+  await page.keyboard.press('Escape');
+  await page.evaluate((b64) => {
+    const bin = atob(b64);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const dt = new DataTransfer();
+    dt.items.add(new File([u], 'pasted-zqxw.png', { type: 'image/png' }));
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, files.green.toString('base64'));
+  await until(async () => (await items.count()) === 3, 'Ctrl+V put the copied picture on the board');
+  await until(async () => (await aud.locator('[data-stage-items] img').count()) === 2, 'the audience window shows it too');
+  await items.nth(2).click({ button: 'right', position: { x: 3, y: 3 } });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /On every screen/ })
+    .click();
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).nth(2).click();
+  await stage.locator('[data-slide]').waitFor();
+  assertEq(await items.count(), 1, '📌 the pinned picture is on the clue too, the board’s others aren’t');
+  await page.keyboard.press('r');
+  await stage.locator('[data-slide="answer"]').waitFor();
+  assertEq(await items.count(), 1, 'and on its answer');
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).first().waitFor();
+  await until(async () => (await items.count()) === 3, 'back on the board: its two and the pinned one');
+  await items.first().click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Advanced edit/ })
+    .click();
+  const ed = page.locator('[data-items-editor]');
+  await ed.waitFor();
+  const inEditor = ed.locator('[data-el]');
+  assertEq(await inEditor.count(), 2, 'the advanced editor has the board’s own two items');
+  const eb = /** @type {{ x: number, y: number, width: number, height: number }} */ (await inEditor.nth(1).boundingBox());
+  await page.mouse.click(eb.x + eb.width / 2, eb.y + eb.height / 2);
+  await page.keyboard.press('Delete');
+  await until(async () => (await items.count()) === 2, 'a Delete in the editor takes it off the stage');
+  await ed.getByTitle(/Undo/).first().click();
+  await until(async () => (await items.count()) === 3, 'the editor’s own Undo puts it back on the stage');
+  await ed.locator('button', { hasText: /Text$/ }).first().click();
+  await until(async () => (await items.count()) === 4, 'a text box added in the editor is on the stage');
+  await ed.getByRole('button', { name: 'Done' }).click();
+  await ed.waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+z');
+  await until(async () => (await items.count()) === 3, 'one Ctrl+Z takes back the whole edit');
   assertEq(errors, [], 'no errors');
   console.log('Stage items passed.');
 } catch (e) {

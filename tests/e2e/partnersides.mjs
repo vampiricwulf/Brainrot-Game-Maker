@@ -89,6 +89,19 @@ const game = {
         { id: 'c2', title: 'Pick two', clues: [partnerClue('q2', { sides: 'pick', sideCount: 2 })] },
         { id: 'c3', title: 'Teams', clues: [partnerClue('q3', { sides: 'teams' })] },
         { id: 'c4', title: 'One', clues: [partnerClue('q4', {})] },
+        {
+          id: 'c5',
+          title: 'Cards',
+          clues: [
+            {
+              ...partnerClue('q5', { sides: 'teams' }),
+              cards: [
+                { id: 'k1', background: {}, elements: [text('k1t', 'Cat')], to: 'giver' },
+                { id: 'k2', background: {}, elements: [text('k2t', 'Guess the animal')], to: 'guesser' },
+              ],
+            },
+          ],
+        },
       ],
     },
   ],
@@ -202,6 +215,28 @@ try {
   await page.keyboard.press('n');
   await until(async () => (await stage.locator('[data-partner-badge]').count()) === 1, 'the parts badge');
   assertEq((await stage.locator('[data-partner-badge]').innerText()).trim(), '🗣️ Cat & Dan describe → 🎯 Ann & Bob guess', 'the badge names both sides');
+  await panel.getByRole('button', { name: /Missed/ }).click();
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).first().waitFor();
+
+  section('Cards go to a whole side; who picked it corrected keeps the teams');
+  await open(4);
+  await chip('Bob').click();
+  await chip('Bob').click();
+  await chip('Cat').click();
+  await chip('Dan').click();
+  const goesTo = async (/** @type {number} */ n) => (await box.locator(`[data-card="${n}"]`).getAttribute('aria-label')) ?? '';
+  const giverCard = await goesTo(1);
+  const guesserCard = await goesTo(2);
+  assert(
+    /Cat \(describer\)/.test(giverCard) && /Dan \(describer\)/.test(giverCard) && !giverCard.includes('Ann'),
+    `the describer’s card goes to the whole describing side (${giverCard})`,
+  );
+  assert(/Ann \(guesser\)/.test(guesserCard) && /Bob \(guesser\)/.test(guesserCard), `the guesser’s card goes to the whole guessing side (${guesserCard})`);
+  await box.getByRole('button', { name: /Someone else picked it/ }).click();
+  await page.locator('.cm[role="menu"]').getByRole('menuitem', { name: 'Cat' }).click();
+  assertEq(await sidesLine.innerText(), 'Cat, Dan vs Ann, Bob', 'Cat picked it, from the other side: the sides change places');
+  assert(/Ann \(describer\)/.test(await goesTo(1)), 'and the describer’s card goes with the part');
   assertEq(errors, [], 'no errors');
   console.log('Partner sides passed.');
 } catch (e) {
