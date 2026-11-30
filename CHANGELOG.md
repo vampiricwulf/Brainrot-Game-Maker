@@ -31,7 +31,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - Dragging a picture or text box on the stage is lighter: the game in progress is saved once it's let go, not all through the drag. (52ada0e, a321a98)
 - On a touch screen, the handles and the turning knob of a picked picture or text box on the stage are big enough for a finger, and the knob sits further from the top handle. (e3fbb52)
-- The keys reach the pictures and text boxes on the stage: Tab picks one (then the arrows, Delete, Enter and Ctrl+D act on it), and Shift+F10 opens the picked one's own menu. Screen readers hear each one's name (what it is, its number and its cover's label, never its words or file), and what adding, taking off, copying, moving, uncovering and covering again did. (e3fbb52)
+- The keys reach the pictures and text boxes on the stage: Tab picks one (then the arrows, Delete, Enter and Ctrl+D act on it, until Tab goes on past it), and Shift+F10 opens the picked one's own menu. Screen readers hear each one's name (what it is, its number and its cover's label, never its words or file), and what adding, taking off, copying, moving, uncovering and covering again did. (e3fbb52, 0306c1f)
 - The 🙈 Covered row's buttons say what they do to a screen reader ("Uncover 2", "Cover 2 again"), are big enough for a finger on a touch screen, and say "tap it on the stage" there; each cover on the stage is named by its label too. (e3fbb52)
 
 ## 2026-11-29
