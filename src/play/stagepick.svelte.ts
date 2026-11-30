@@ -10,4 +10,6 @@ export const stageSel = $state<{ id: string | null; dragging: boolean }>({ id: n
 /** Nothing picked (Esc, a click beside it, the item gone). */
 export function unpick(): void {
   stageSel.id = null;
+  // (One gone mid-drag, undone say, never lets go: play is saved again.)
+  stageSel.dragging = false;
 }

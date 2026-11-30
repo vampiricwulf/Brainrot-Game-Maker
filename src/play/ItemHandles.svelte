@@ -106,6 +106,8 @@
     if (e.button !== 0) return;
     e.preventDefault();
     measure();
+    // (A press with a drag under way, a second finger: that drag ends here, as far as saving goes.)
+    stageSel.dragging = false;
     const wasPicked = stageSel.id === el.id;
     stageSel.id = el.id;
     const start = { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation };
@@ -155,9 +157,9 @@
   function up(e: PointerEvent): void {
     const d = drag;
     drag = null;
+    stageSel.dragging = false;
     if (!d) return;
     e.stopPropagation();
-    if (d.moved) stageSel.dragging = false;
     if (d.moved) d.done?.(stepWords(d));
     else if (d.what === 'move' && d.covered && d.wasPicked && onuncover) {
       clearTimeout(uncoverSoon);
@@ -170,7 +172,7 @@
   function cancel(): void {
     const d = drag;
     drag = null;
-    if (d?.moved) stageSel.dragging = false;
+    stageSel.dragging = false;
     if (d?.moved) d.done?.(stepWords(d));
   }
 
@@ -208,7 +210,7 @@
   onDestroy(() => {
     clearTimeout(uncoverSoon);
     // (Gone mid-drag, the stage moved on by a key: play is saved again.)
-    if (drag?.moved) stageSel.dragging = false;
+    if (drag) stageSel.dragging = false;
   });
 </script>
 

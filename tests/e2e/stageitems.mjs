@@ -375,6 +375,31 @@ try {
   await ed.waitFor({ state: 'detached' });
   await page.keyboard.press('Control+z');
   await until(async () => (await items.count()) === 3, 'one Ctrl+Z takes back the whole edit');
+
+  section('A drag is saved once it’s let go');
+  /** The last item's place on the stage, as a share of the stage's size. */
+  const placeOf = async () => {
+    const st = /** @type {{ x: number, y: number, width: number, height: number }} */ (await stage.locator('.stage').boundingBox());
+    const b = /** @type {{ x: number, y: number }} */ (await items.last().boundingBox());
+    return { x: (b.x - st.x) / st.width, y: (b.y - st.y) / st.height };
+  };
+  const before = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.last().boundingBox());
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 - 80, before.y + before.height / 2 - 40, { steps: 6 });
+  await page.mouse.up();
+  const dragged = await placeOf();
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume game' }).click();
+  await page.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
+  await boardTilesIn(page).first().waitFor();
+  await until(async () => (await items.count()) === 3, 'the items after a reload');
+  const after = await placeOf();
+  assert(
+    Math.abs(after.x - dragged.x) < 0.005 && Math.abs(after.y - dragged.y) < 0.005,
+    `the dragged item is where it was let go after a reload (${JSON.stringify({ dragged, after })})`,
+  );
   assertEq(errors, [], 'no errors');
   console.log('Stage items passed.');
 } catch (e) {
