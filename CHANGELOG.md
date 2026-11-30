@@ -21,6 +21,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window, a hidden covered item on the stage (or an unlocked placed picture) no longer shows its outline or frame on stream when the pointer passes over it. (7a6d6a1)
 - Pasting covered items or a copied slide where nothing can uncover them (a card, an RPG screen, a wheel slice's slide; a copied slide pasted over a card), or ⧉ Same as the answer, no longer brings their covers along, which stayed on all game. (7a6d6a1, 8337db2)
 - A game in progress saved with damaged stage items loads and plays on instead of breaking the stage's right-click and keys. (7a6d6a1)
+- Holding an arrow key to move a picture or text box on the stage is one step: one Ctrl+Z puts it back where it was, and a long hold no longer pushes the rest of the undo history out.
+
+### Changed
+
+- Dragging a picture or text box on the stage is lighter: the game in progress is saved once it's let go, not all through the drag.
 
 ## 2026-11-29
 

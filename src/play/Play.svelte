@@ -651,9 +651,9 @@
     else sendSoon();
   });
   $effect(() => {
-    // The action log (the host's undo history), the buzzer room's key and what the check before going on doesn't ask
-    // about stay here: viewers never need them.
-    const { actionLog, actionRedo, remote, goonQuiet, ...s } = session;
+    // The action log (the host's undo history), the buzzer room's key, what the check before going on doesn't ask about
+    // and the host's 🤫 cards stay here: viewers never need them (forViewers takes the cards out too).
+    const { actionLog, actionRedo, remote, goonQuiet, cards: _c, lastCard: _l, ...s } = session;
     if (viewers && !app.pregame) {
       // Nor wagers that aren't on screen yet (typed by the host or sent from a phone).
       outSession = forViewers($state.snapshot(s));
@@ -4135,11 +4135,32 @@
     if (arrow[k] && plain && !firstMedia()) {
       e.preventDefault();
       const by = e.shiftKey ? 50 : 10;
+      const last = session.actionLog?.at(-1)?.id;
       if (placed) nudgePlaced(session, game, momentKey!, id, arrow[k][0] * by, arrow[k][1] * by);
       else nudgeItem(session, id, arrow[k][0] * by, arrow[k][1] * by);
+      foldNudge(id, e.repeat, last);
       return true;
     }
+    nudgeRun = null;
     return false;
+  }
+
+  /** A held arrow key's run: the item and the step its first press made. */
+  let nudgeRun: { id: string; step: string } | null = null;
+  /**
+   * A held arrow key is one step: each repeat's step folds into the first press's, which already holds where the item
+   * was (Ctrl+Z puts it back there at once, and a long hold doesn't push the rest of the undo history out).
+   */
+  function foldNudge(id: string, repeat: boolean, last: string | undefined): void {
+    const log = session.actionLog;
+    const now = log?.at(-1);
+    // (Nothing moved: at the stage's edge.)
+    if (!log || !now || now.id === last) return;
+    const prev = log.at(-2);
+    const run = nudgeRun;
+    const keysOf = (before: string) => Object.keys(JSON.parse(before) as object);
+    if (repeat && run?.id === id && prev?.id === run.step && !now.score && keysOf(now.before).every((x) => keysOf(prev.before).includes(x))) log.pop();
+    else nudgeRun = { id, step: now.id };
   }
 
   // ---------- The stage's menu: the moment's own (see host/stagemenu.ts) ----------

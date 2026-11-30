@@ -126,6 +126,7 @@
     if (d.what === 'move' && stuck(d.el)) return;
     if (!d.moved) {
       d.moved = true;
+      stageSel.dragging = true;
       d.done = onstart?.();
     }
     const el = d.el;
@@ -156,6 +157,7 @@
     drag = null;
     if (!d) return;
     e.stopPropagation();
+    if (d.moved) stageSel.dragging = false;
     if (d.moved) d.done?.(stepWords(d));
     else if (d.what === 'move' && d.covered && d.wasPicked && onuncover) {
       clearTimeout(uncoverSoon);
@@ -168,6 +170,7 @@
   function cancel(): void {
     const d = drag;
     drag = null;
+    if (d?.moved) stageSel.dragging = false;
     if (d?.moved) d.done?.(stepWords(d));
   }
 
@@ -202,7 +205,11 @@
   }
   // A press that never became a click (let go off the window, a touch that became a scroll): the next click is a click.
   const pressOver = () => swallow && setTimeout(() => (swallow = false), 0);
-  onDestroy(() => clearTimeout(uncoverSoon));
+  onDestroy(() => {
+    clearTimeout(uncoverSoon);
+    // (Gone mid-drag, the stage moved on by a key: play is saved again.)
+    if (drag?.moved) stageSel.dragging = false;
+  });
 </script>
 
 <svelte:window onpointerdowncapture={pressAnywhere} onclickcapture={clickAnywhere} onpointerupcapture={pressOver} onpointercancelcapture={pressOver} />

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { app, toast } from './lib/app.svelte';
+  import { stageSel } from './play/stagepick.svelte';
   import { unapplied } from './lib/unapplied.svelte';
   import {
     clearPlay,
@@ -714,6 +715,8 @@
   /** The game in play as plain JSON (the audience window gets it), or null until its watcher has started. */
   const playCopy = () => (playWatch && playWatched === app.playGame ? playWatch.value() : null);
   $effect(() => {
+    // Not while an item on the stage is being dragged: the drag is saved once, when it's let go.
+    if (stageSel.dragging) return;
     void playRev;
     const session = $state.snapshot(app.session);
     // (The cover too: a game picked up after a reload comes back covered if it was.)

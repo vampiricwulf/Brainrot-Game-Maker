@@ -267,6 +267,14 @@ try {
   await stage.locator('[data-slide="1"]').waitFor();
   assertEq(await items.count(), 1, 'back on the question, its text box is there');
   await items.first().click();
+  // A held arrow key is one step: one Ctrl+Z puts it back where it was.
+  const xOf = async () => /** @type {{ x: number }} */ (await items.first().boundingBox()).x;
+  const x0 = await xOf();
+  for (let i = 0; i < 20; i++) await page.keyboard.down('ArrowRight');
+  await page.keyboard.up('ArrowRight');
+  await until(async () => (await xOf()) > x0 + 50, 'the held arrow moved it');
+  await page.keyboard.press('Control+z');
+  await until(async () => Math.abs((await xOf()) - x0) < 1, 'one Ctrl+Z put the held arrow’s move back');
   await page.keyboard.press('Delete');
   await until(async () => (await items.count()) === 0, 'Delete took the picked text box off');
   await page.keyboard.press('Control+z');
