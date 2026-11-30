@@ -1124,8 +1124,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     still covered, whichever way it's asked for (the menu, or `Enter` or a double-click on a shape, video or sound:
     "Uncover them first: in one window, viewers see the editor and everything in it"); 🖼️ Picture, 🎞️ Video, 🔊 Sound,
     🔁 Use another… and a font take a file from this computer in the computer's own window, never from the game's
-    media list (which names files); what's added is named Picture, Video or Sound in Layers; no toast names a file;
-    and the background has no picture row.
+    media list (which names files); what's added is named Picture, Video or Sound in Layers; a picture, video or
+    sound with no name of its own (one added with an audience window open, or its name emptied) reads Picture, Video
+    or Sound too, in Layers, the selected item's bar, the right-click menu and to a screen reader (`layerLabel`'s
+    `quiet`; a name the host gave it stays); no toast names a file; and the background has no picture row.
   - *In one window* (on stream): 🖼️ Picture here… opens a file from this computer in the computer's own window instead
     of the picker (which would show the game's pictures and their names); a picture the game already has is used
     without a toast naming it; the steps (undo, 📜 Log) say "a picture", "a text box", "a covered picture", never a file

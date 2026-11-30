@@ -65,3 +65,24 @@ describe('editWords', () => {
     expect(editWords({ ...newShapeEl('rect'), hotspot: true })).toBeNull();
   });
 });
+
+describe('where viewers see the window (quiet)', () => {
+  const game = newGame();
+  game.media.push(
+    { id: 'p', name: 'answer-key.png', mime: 'image/png', size: 1, kind: 'image' },
+    { id: 'v', name: 'spoiler.mp4', mime: 'video/mp4', size: 1, kind: 'video' },
+    { id: 's', name: 'the-song.mp3', mime: 'audio/mpeg', size: 1, kind: 'audio' },
+  );
+  const [pic, vid, snd] = [newImageEl('p', 100, 100), newVideoEl('v'), newAudioEl('s')];
+  it('names a picture, video or sound by what it is, never by its file', () => {
+    expect(layerLabel(pic, game)).toBe('answer-key.png');
+    expect([pic, vid, snd].map((el) => layerLabel(el, game, false, true))).toEqual(['Picture', 'Video', 'Sound']);
+    expect(itemsNamed([pic], game, false, 'items', true)).toBe('image “Picture”');
+    expect(itemsNamed([vid], game)).toBe('video “spoiler.mp4”');
+  });
+  it('keeps a name the host gave it, and every other kind as it is', () => {
+    expect(layerLabel({ ...pic, name: 'Map' }, game, false, true)).toBe('Map');
+    expect(layerLabel(newTextEl('Hello'), game, false, true)).toBe('Hello');
+    expect(layerLabel(newShapeEl('rect'), game, false, true)).toBe('Rectangle');
+  });
+});

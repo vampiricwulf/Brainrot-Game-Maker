@@ -629,6 +629,26 @@ try {
   assert(layers.includes('Picture') && !layers.includes('zqxw'), `Layers names it Picture, never by its file: ${JSON.stringify(layers)}`);
   assert(!(await ed.innerText()).includes('zqxw'), 'nothing in the editor names the file');
   await noNames('a file added in the advanced editor');
+  // A picture with no name of its own (one added with an audience window open, or by an older version; here, its name
+  // emptied in Layers) is named by what it is too: in Layers, the selected item's bar, its menu, and what they say aloud.
+  const layerRow = ed.locator('[aria-label="Layers"] [data-layer] button.name', { hasText: 'Picture' }).first();
+  await layerRow.click();
+  await layerRow.press('F2');
+  const nameBox = ed.locator('[aria-label="Layers"] input[aria-label="Layer name"]');
+  await nameBox.fill('');
+  await nameBox.press('Enter');
+  await ed.locator('[aria-label^="Selected: "]').waitFor();
+  const unnamed = await ed.locator('[aria-label="Layers"]').innerText();
+  assert(unnamed.includes('Picture') && !unnamed.includes('zqxw'), `an unnamed picture's layer reads Picture, never its file: ${JSON.stringify(unnamed)}`);
+  assertEq(await ed.locator('[aria-label^="Selected: "]').getAttribute('aria-label'), 'Selected: Picture', 'the selected item’s bar names it by what it is');
+  await layerRow.press('F2');
+  assertEq(await nameBox.inputValue(), 'Picture', 'renaming it starts from Picture, not its file’s name');
+  await nameBox.press('Escape');
+  await layerRow.click({ button: 'right' });
+  const menuSays = await page.locator('[role="menu"][aria-label$=" menu"]').evaluate((m) => `${/** @type {HTMLElement} */ (m).innerText} ${m.outerHTML}`);
+  assert(menuSays.includes('Picture') && !menuSays.includes('zqxw'), 'its menu names it Picture, never by its file');
+  await page.keyboard.press('Escape');
+  assert(!(await ed.evaluate((e) => e.outerHTML.includes('zqxw'))), 'nothing in the editor names the file: no words, tooltip or label');
   await ed.locator('.toolbar button', { hasText: /Shape/ }).first().click();
   await ed.locator('.toolbar button', { hasText: 'Rectangle' }).click();
   await until(async () => (await items.count()) === inOne + 2, 'a shape added in the editor is on the stage');

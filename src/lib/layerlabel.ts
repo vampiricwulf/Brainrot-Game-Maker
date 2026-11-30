@@ -74,15 +74,22 @@ const NOUNS: Record<SlideElement['kind'], [string, string]> = {
 /**
  * Items as the History names a step done to them: shape “Ellipse”, 3 shapes, or 3 items when they're of different
  * kinds (named from the changes alone, a paste of a text box and two shapes was "Added 3 text boxes"). `things`: the
- * editor's word for them (an RPG screen's objects, a board's pictures).
+ * editor's word for them (an RPG screen's objects, a board's pictures). `quiet`: as layerLabel's.
  */
-export function itemsNamed(els: SlideElement[], game: Game, onCard = false, things = 'items'): string {
-  if (els.length === 1) return `${NOUNS[els[0].kind][0]} “${short(layerLabel(els[0], game, onCard))}”`;
+export function itemsNamed(els: SlideElement[], game: Game, onCard = false, things = 'items', quiet = false): string {
+  if (els.length === 1) return `${NOUNS[els[0].kind][0]} “${short(layerLabel(els[0], game, onCard, quiet))}”`;
   return `${els.length} ${new Set(els.map((e) => e.kind)).size === 1 ? NOUNS[els[0].kind][1] : things}`;
 }
 
-/** `onCard`: it's on a 🤫 card, where Sound only isn't used (a card's YouTube video plays in YouTube's own player). */
-export function layerLabel(el: SlideElement, game: Game, onCard = false): string {
+/** What a picture, video or sound is called where its file may not be named (on stream, see layerLabel's `quiet`). */
+export const QUIET_NAME = { image: 'Picture', video: 'Video', audio: 'Sound' } as const;
+
+/**
+ * `onCard`: it's on a 🤫 card, where Sound only isn't used (a card's YouTube video plays in YouTube's own player).
+ * `quiet`: viewers see this window (one window, the stage's ⚙ Advanced edit), so a picture, video or sound with no name
+ * of its own is named by what it is (Picture, Video, Sound), never by its file. A name the host gave it stays.
+ */
+export function layerLabel(el: SlideElement, game: Game, onCard = false, quiet = false): string {
   if (el.name?.trim()) return el.name.trim();
   switch (el.kind) {
     case 'text':
@@ -90,6 +97,7 @@ export function layerLabel(el: SlideElement, game: Game, onCard = false): string
     case 'image':
     case 'video':
     case 'audio':
+      if (quiet) return QUIET_NAME[el.kind];
       return game.media.find((m) => m.id === el.media)?.name ?? (el.kind === 'image' ? 'Image' : el.kind === 'video' ? 'Video' : 'Sound');
     case 'shape':
       // (A line drawn by hand with ✏️ Freehand line; closed with Shift, a shape. A 🖌 Drawpad drawing is a picture.)

@@ -372,7 +372,7 @@
   const NAMES: Record<SlideElement['kind'], string> = { text: 'text box', image: 'image', video: 'video', audio: 'sound', shape: 'shape', embed: 'link' };
   const describe = (els: SlideElement[]) => (els.length === 1 ? NAMES[els[0].kind] : countOf(els.length, nouns));
   /** The items as the History names a step done to them: shape “Ellipse”, 3 shapes, 3 items. */
-  const named = (els: SlideElement[]) => itemsNamed(els, game, onCard, nouns.things);
+  const named = (els: SlideElement[]) => itemsNamed(els, game, onCard, nouns.things, quiet);
 
   // ---------- Adding elements ----------
   /**
@@ -774,7 +774,7 @@
     selected = j < 0 ? [] : [list[j].id];
     // Screen readers hear which item it is: "Rectangle, 2 of 5, locked".
     if (j < 0) announce('Nothing selected');
-    else announce(`${layerLabel(list[j], game, onCard)}, ${j + 1} of ${list.length}${list[j].locked ? ', locked' : ''}`);
+    else announce(`${layerLabel(list[j], game, onCard, quiet)}, ${j + 1} of ${list.length}${list[j].locked ? ', locked' : ''}`);
     return true;
   }
 
@@ -1144,7 +1144,7 @@
     copies.sort((a, b) => a.zIndex - b.zIndex).forEach((c, i) => (c.zIndex = z + i));
     // (Their files, wheels and dice from another game come in the same step: one Ctrl+Z takes them out too. They're
     // named by those files, not in this game yet.)
-    undoApi.step(`Pasted ${itemsNamed(copies, { ...game, media: [...game.media, ...clipboard.media] }, onCard, nouns.things)}`, () => {
+    undoApi.step(`Pasted ${itemsNamed(copies, { ...game, media: [...game.media, ...clipboard.media] }, onCard, nouns.things, quiet)}`, () => {
       adoptMedia(game, elementMediaIds(copies));
       adoptUsedBy(game, copies);
       slide.elements.push(...copies);
@@ -1219,6 +1219,7 @@
     stack={menu.stack}
     selected={slide.elements.filter((e) => selected.includes(e.id))}
     {game}
+    {quiet}
     bind:hovered
     canPaste={clipboard.elements.length > 0}
     canReplace
@@ -1604,6 +1605,7 @@
         all={slide.elements}
         {game}
         card={onCard}
+        {quiet}
         onedit={openEditor}
         onduplicate={duplicate}
         onlock={(on) => menuAction(on ? 'lock' : 'unlock')}
@@ -1619,6 +1621,7 @@
           elements={slide.elements}
           {game}
           card={onCard}
+          {quiet}
           bind:selected
           bind:hidden
           bind:hovered

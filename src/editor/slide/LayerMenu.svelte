@@ -20,6 +20,7 @@
     stack,
     selected,
     game,
+    quiet = false,
     hovered = $bindable(null),
     canPaste,
     canReplace = false,
@@ -55,6 +56,8 @@
     onpick: (id: string) => void;
     onaction: (a: LayerAction) => void;
     onclose: () => void;
+    /** Viewers see this window: a picture, video or sound is never named by its file (layerLabel). */
+    quiet?: boolean;
   } = $props();
   /** The words of the editor it's in (a screen's objects, a board's pictures, a slide's items). */
   const words = slideNouns();
@@ -134,7 +137,8 @@
   aria-label="{Page(say)} {say.thing} menu"
   use:dropdown={onclose}
 >
-  <div class="head">{selected.length > 1 ? countOf(selected.length, say) : selected.length ? layerLabel(selected[0], game) : (where ?? `This ${say.page}`)}</div
+  <div class="head"
+    >{selected.length > 1 ? countOf(selected.length, say) : selected.length ? layerLabel(selected[0], game, false, quiet) : (where ?? `This ${say.page}`)}</div
   >
   {#if picks}
     <div class="sub">Select {aThing(say)} here</div>
@@ -153,7 +157,7 @@
         {#if itemFileDeleted(game, el)}<span class="gone" title="Its file was deleted (Undo in 🕘 History)"
             >⚠<span class="sr-only">{' '}Its file was deleted:</span></span
           >{/if}
-        <span class="txt">{layerLabel(el, game)}</span>
+        <span class="txt">{layerLabel(el, game, false, quiet)}</span>
         {#if el.locked}<span class="muted">🔒</span>{/if}
       </button>
     {/each}

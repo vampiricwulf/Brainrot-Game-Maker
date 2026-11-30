@@ -25,6 +25,7 @@
     ondelete,
     onmenu,
     card = false,
+    quiet = false,
   }: {
     /** The selected items. */
     items: SlideElement[];
@@ -43,6 +44,8 @@
     onmenu: (from: HTMLElement) => void;
     /** On a 🤫 card (Sound only isn't used there). */
     card?: boolean;
+    /** Viewers see this window: a picture, video or sound is never named by its file (layerLabel). */
+    quiet?: boolean;
   } = $props();
   /** The words of the editor it's in (a screen's objects, a board's pictures, a slide's items). */
   const words = slideNouns();
@@ -87,11 +90,13 @@
 <div
   class="itembar"
   role="group"
-  aria-label={one ? `Selected: ${layerLabel(one, game, card)}` : items.length ? `${countOf(items.length, say)} selected` : 'Nothing selected'}
+  aria-label={one ? `Selected: ${layerLabel(one, game, card, quiet)}` : items.length ? `${countOf(items.length, say)} selected` : 'Nothing selected'}
 >
   <div class="what">
     {#if one}
-      <span class="ic" aria-hidden="true">{layerIcon(one)}</span><span class="name" title={layerLabel(one, game, card)}>{layerLabel(one, game, card)}</span>
+      <span class="ic" aria-hidden="true">{layerIcon(one)}</span><span class="name" title={layerLabel(one, game, card, quiet)}
+        >{layerLabel(one, game, card, quiet)}</span
+      >
     {:else if items.length}
       <span class="ic" aria-hidden="true">▦</span><span class="name">{countOf(items.length, say)} selected</span>
     {:else}
@@ -102,7 +107,7 @@
       class="ghost small more"
       onclick={(e) => onmenu(e.currentTarget)}
       aria-haspopup="menu"
-      aria-label={one ? `More for ${layerLabel(one, game, card)}` : items.length ? `More for the selected ${say.things}` : `More for this ${say.page}`}
+      aria-label={one ? `More for ${layerLabel(one, game, card, quiet)}` : items.length ? `More for the selected ${say.things}` : `More for this ${say.page}`}
       title={items.length ? 'Its menu: the same as a right-click on it (Shift+F10)' : `The ${say.page}’s menu: the same as a right-click on an empty spot`}
       >⋯</button
     >

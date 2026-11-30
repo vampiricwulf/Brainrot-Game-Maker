@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- One window: ⚙ Advanced edit on the stage's items never shows a picture's, video's or sound's file name. One with no name of its own reads Picture, Video or Sound in Layers, the selected item's bar, its right-click menu and to a screen reader.
+
 ## 2026-11-30
 
 ### Added
