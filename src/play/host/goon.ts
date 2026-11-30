@@ -14,9 +14,9 @@ import { currentPlayer, HOP_MS, spaceById, spaceShown, waysOn } from '../../lib/
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { pickOf, rightChoice, usableChoices } from '../../lib/choices';
-import { formatPoints, isBoard, isBoardGame, isFinal, roundName, type Action, type Game, type Id, type Session } from '../../lib/model';
+import { formatPoints, isBoard, isBoardGame, isFinal, roundName, type Action, type Game, type Id, type Player, type Session } from '../../lib/model';
 import { cardDone, draftDeltas, scoreCards, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
-import { partnerCandidates, partnerPickStep } from '../../lib/partner';
+import { partnerCandidates, partnerPickStep, sidesOn } from '../../lib/partner';
 import {
   answerShowing,
   coWinnersHold,
@@ -189,6 +189,8 @@ export type GoActs = {
   /** 🎡 Spin for the describer (W), and one of the team chosen to describe. */
   memberSpin: () => void;
   describer: (id: string) => void;
+  /** Sides with nobody on the other one: this player goes onto it. */
+  partnerSide: (id: Id) => void;
   /** Nobody else to partner with: the picker plays it alone (Solo). */
   partnerSolo: () => void;
   /** ↩ Put back (keep tile). */
@@ -968,6 +970,18 @@ function partnerOf(c: GoCtx) {
 /** What follows a send or the clock, said in the status line (with their keys, but on a touch screen). */
 const PLAYING = (): string => `✔ Got it${keyNote('Enter')} or ✘ Missed${keyNote('Shift+Enter')} once they’ve played`;
 
+/** Sides with nobody on the other one: these players, each put onto it by name or number (never moved on, as a chip would). */
+function sideQuicks(c: GoCtx, players: Player[], next: string): Quick[] {
+  return players.map((pl): Quick => ({
+    label: `${pl.name} → the other side`,
+    ...numKey(c, pl.id),
+    then: 'close',
+    run: () => c.act.partnerSide(pl.id),
+    after: `${pl.name} is on the other side · ${next}`,
+    aria: `${pl.name} goes on the other side`,
+  }));
+}
+
 /**
  * PARTNER UP!, at Show question ▶ (3.4 H): who picked it, the partner (or who describes), and with nobody to partner
  * with, Solo or ↩ Put back. Each must be done first: no "anyway". Names and parts only.
@@ -998,6 +1012,18 @@ function pickItems(c: GoCtx): LeftItem[] {
   }
   const picker = name(c, s.pickerId ?? '');
   const next = `${FLOW.showQuestion.label}${keyNote('N')} next`;
+  // The picker against everyone has no wheel: with all the others left out, one comes back by name.
+  if (step === 'spin' && s.sides === 'everyone')
+    return [
+      {
+        id: 'partner',
+        kind: 'first',
+        must: true,
+        text: 'Nobody is on the other side.',
+        enterSay: `Nobody is on the other side: press a player’s number, or click their name`,
+        quick: sideQuicks(c, partnerCandidates(c.session, s), next),
+      },
+    ];
   if (step === 'spin')
     return [
       {
@@ -1058,6 +1084,25 @@ function pickItems(c: GoCtx): LeftItem[] {
         ],
       },
     ];
+  // Sides: never Solo. Everyone is on the picker's side (or there's nobody else): a player for the other side, or Put back.
+  if (step === 'nobody' && sidesOn(s)) {
+    const others = c.session.players.filter((pl) => pl.id !== s.pickerId);
+    return [
+      {
+        id: 'nobody',
+        kind: 'first',
+        must: true,
+        text: 'Nobody is on the other side.',
+        enterSay: others.length
+          ? `Nobody is on the other side: press a player’s number, or click their name`
+          : `Nobody else is playing: ${VERBS.putBack.label} · ⇧Esc`,
+        quick: [
+          ...sideQuicks(c, others, next),
+          { label: VERBS.putBack.label, key: '⇧Esc', then: 'close', run: c.act.putBack, aria: 'Put back: the tile goes back on the board, unused' },
+        ],
+      },
+    ];
+  }
   if (step === 'nobody')
     return [
       {

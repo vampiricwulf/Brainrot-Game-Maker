@@ -75,6 +75,7 @@ const act: GoActs = {
   partnerChoose: (id) => did.push(`partner ${id}`),
   memberSpin: () => did.push('memberspin'),
   describer: (id) => did.push(`describer ${id}`),
+  partnerSide: (id) => did.push(`side ${id}`),
   partnerSolo: () => did.push('solo'),
   putBack: () => did.push('putback'),
   partnerShow: () => did.push('show'),
@@ -743,6 +744,42 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     ]);
     expect(inside({ key: 'Escape', shift: true }, open(st, none), after)).toMatchObject({ do: 'quick', quick: { label: '↩ Put back (keep tile)' } });
     expect(ringOf(none)).toBeNull();
+  });
+
+  it('PARTNER UP! with sides: nobody on the other side is never Solo: a player for it, or ↩ Put back; no wheel against everyone', () => {
+    const { g, s } = partnerUp();
+    // Teams, everyone on Ann's side.
+    Object.assign(s.partner!, { pickerId: 'a', sides: 'teams', pickerSide: ['b', 'c'] });
+    const c = ctx(g, s, { partner: pnow() });
+    const st = mainStep(c)!;
+    const none = leftNow(c, st);
+    expect(lines(none)).toEqual([
+      [
+        'first must: Nobody is on the other side.',
+        'Bob → the other side [2] · close',
+        'Cat → the other side [3] · close',
+        '↩ Put back (keep tile) [⇧Esc] · close',
+      ],
+    ]);
+    expect([enterQuick(none), ringOf(none)]).toEqual([null, null]);
+    expect(inside({ key: 'Enter' }, open(st, none), after)).toEqual({
+      do: 'flash',
+      say: 'Nobody is on the other side: press a player’s number, or click their name',
+    });
+    none[0].quick[1].run();
+    expect(did).toEqual(['side c']);
+    expect(none[0].quick[1].after).toBe('Cat is on the other side · Show question ▶ (N) next');
+    // The picker against everyone, all the others left out: they come back by name, with no wheel.
+    Object.assign(s.partner!, { sides: 'everyone', pickerSide: undefined, sideOut: ['b', 'c'] });
+    const out = leftNow(c, st);
+    expect(lines(out)).toEqual([['first must: Nobody is on the other side.', 'Bob → the other side [2] · close', 'Cat → the other side [3] · close']]);
+    expect([enterQuick(out), ringOf(out)]).toEqual([null, null]);
+    // Partners picked keeps its wheel.
+    Object.assign(s.partner!, { sides: 'pick', sideOut: undefined });
+    expect(lines(leftNow(c, st))[0][1]).toBe('🎡 Spin for a partner [W] ⏎ · close');
+    // Ann alone in the game: only ↩ Put back.
+    s.players = s.players.slice(0, 1);
+    expect(lines(leftNow(c, st))).toEqual([['first must: Nobody is on the other side.', '↩ Put back (keep tile) [⇧Esc] · close']]);
   });
 
   /** The question up, Bob describing to Ann, at 👁 Reveal answer. */

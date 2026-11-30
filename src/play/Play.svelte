@@ -94,6 +94,8 @@
     cardRecipients,
     cardSlides,
     partnerCandidates,
+    sideMoveLabel,
+    sidesOn,
     partnerPlayers,
     partnerRules,
     partnerShares,
@@ -2405,6 +2407,7 @@
     partnerPicker,
     partnerQuick,
     partnerShow,
+    partnerSide,
     partnerSolo,
     partnerSpin,
     partnerTakeBack,
@@ -2535,6 +2538,7 @@
     partnerPicker,
     partnerSpin: () => partnerSpin(),
     partnerChoose,
+    partnerSide,
     memberSpin: () => memberSpin(),
     describer: partnerDescriber,
     partnerSolo,
@@ -4368,6 +4372,36 @@
       const up = toolOverlay(app.live);
       const member = describerWanted() || (up?.kind === 'wheel' && !!up.members);
       const candidates = partnerCandidates(session, s);
+      // Sides: each player as their chip does it (the box's own items take these places), and no wheel with everyone
+      // against the picker.
+      if (sidesOn(s)) {
+        const pickerName = playerName(session, s.pickerId);
+        const moves = session.players
+          .filter((p) => p.id !== s.pickerId)
+          .map((p): StageItem => {
+            const n = session.players.indexOf(p) + 1;
+            return {
+              id: `side:${p.id}`,
+              label: sideMoveLabel(s, p.id, p.name, pickerName),
+              keys: n && n <= 9 ? String(n) : undefined,
+              disabled: going,
+              onclick: () => partnerNumber(n),
+            };
+          });
+        const wheel: StageItem[] =
+          s.sides === 'everyone'
+            ? []
+            : [
+                {
+                  id: 'spin',
+                  label: (s.partnerId ? VERBS.spinAgain : VERBS.partnerSpin).label,
+                  keys: 'W',
+                  disabled: going || !candidates.length,
+                  onclick: partnerSpin,
+                },
+              ];
+        return { heading, steps: [...wheel, ...moves], exits };
+      }
       const spin: StageItem = member
         ? { id: 'describer', label: VERBS.describerSpin.label, keys: 'W', disabled: going, onclick: memberSpin }
         : {

@@ -446,6 +446,16 @@ export function cycleSide(session: Seats, s: PartnerState, id: Id): 'picker' | '
   return setSide(session, s, id, next) ? next : false;
 }
 
+/**
+ * What a press on a player will do with sides (cycleSide), as their chip's menu, the player's menu and the stage's menu
+ * all word it: "Bob → the other side", "Bob → Ann’s side" (teams), "Leave Bob out". `picker`: the picker's name.
+ */
+export function sideMoveLabel(s: PartnerState, id: Id, name: string, picker: string): string {
+  const where = sideOf(s, id);
+  if (where === 'partner') return s.sides === 'teams' ? `${name} → ${picker}’s side` : `Leave ${name} out`;
+  return where === 'picker' ? `Leave ${name} out` : `${name} → the other side`;
+}
+
 /** The sides in words: "Ann, Bob vs Cat, Dan and Eve" ("Ann vs everyone else": the picker against all the others). */
 export function sidesText(session: Seats, s: PartnerState): string {
   const name = (id: Id) => session.players.find((p) => p.id === id)?.name ?? '?';
@@ -558,6 +568,19 @@ export function setPartnerPicker(session: Seats, s: PartnerState, id: Id): void 
   // Sides: the new picker leads the side they're on (picked from the other side: the sides change places), and the old
   // picker stays on theirs (partners picked: they're left out).
   const old = s.pickerId;
+  // The picker against everyone: the new picker alone on their side, and everyone not left out (the old picker too) on
+  // the other, filled again by syncSides. The new picker is in it, whether they were left out or not.
+  if (s.sides === 'everyone') {
+    s.pickerId = id;
+    delete s.pickerSide;
+    delete s.partnerId;
+    delete s.partnerSide;
+    delete s.how;
+    delete s.member;
+    s.sideOut = (s.sideOut ?? []).filter((x) => x !== id);
+    syncSides(session, s);
+    return;
+  }
   if (sidesOn(s) && old) {
     const { picker, partner } = sideIds(s);
     if (partner.includes(id)) {
@@ -570,7 +593,6 @@ export function setPartnerPicker(session: Seats, s: PartnerState, id: Id): void 
       s.pickerId = id;
       s.pickerSide = [...(s.sides === 'pick' ? [] : [old]), ...picker.filter((x) => x !== old && x !== id)];
     }
-    if (s.sides === 'everyone') s.sideOut = (s.sideOut ?? []).filter((x) => x !== id);
     delete s.member;
     syncSides(session, s);
     return;

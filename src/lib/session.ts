@@ -14,6 +14,7 @@ import {
   partnerRoles,
   partnerRules,
   partnerShares,
+  partSides,
   resetRecipients,
   startPartner,
   stealOn,
@@ -740,7 +741,17 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
   const name = (id: Id | undefined) => (id ? playerName(session, id) : undefined);
   // (Teams: one person on the picker's team described to the rest of it: scored as Solo, one award to the team.)
   const m = describer(s);
-  const names = m ? { giver: m.name, guesser: name(s.pickerId) } : { giver: name(roles.giver), guesser: name(roles.guesser), solo: roles.solo };
+  // (Sides: everyone on each, by name ("Bob & Dan described, Ann guessed"): a log row is read later, on its own.)
+  const all = (ids: Id[]) => {
+    const n = ids.flatMap((id) => name(id) ?? []);
+    return n.length > 1 ? `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}` : n[0];
+  };
+  const sides = !m && sidesOn(s) && !roles.solo ? partSides(s) : null;
+  const names = m
+    ? { giver: m.name, guesser: name(s.pickerId) }
+    : sides
+      ? { giver: all(sides.givers), guesser: all(sides.guessers), solo: false }
+      : { giver: name(roles.giver), guesser: name(roles.guesser), solo: roles.solo };
   const reason = `${clueReason(game, ref)} (${partnerReason(rules, names)})`;
   const events: ScoreEvent[] = [];
   for (const { id, points } of partnerShares(value, rules, s, got, clueMarks(session, s.clue, s.at ?? 0))) {

@@ -251,7 +251,8 @@
     const list = (ids: string[]) => ids.flatMap((id) => (byId[id] ? [byId[id]] : []));
     const { picker, partner } = sideIds(pt);
     const { givers, guessers } = partSides(pt);
-    const rest = pt.sides === 'everyone' && partner.length > 1 && picker.length + partner.length === session.players.length;
+    // (The same test as the panel's words, sidesText and partNames: the picker alone against all the others.)
+    const rest = pt.sides === 'everyone' && picker.length === 1 && partner.length === session.players.length - 1 && partner.length > 1;
     return {
       picker: list(picker),
       partner: list(partner),

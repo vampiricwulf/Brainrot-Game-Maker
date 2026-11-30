@@ -10,6 +10,7 @@ import { app, toast } from '../lib/app.svelte';
 import { teamsOn } from '../lib/buzz';
 import { menuItem, menuOf, type MenuEntry } from '../lib/menustate.svelte';
 import { newId, type Game, type Session } from '../lib/model';
+import { sideMoveLabel, sidesOn } from '../lib/partner';
 import { awardOpen, playerName, typedAnswer } from '../lib/session';
 import { logged, setPicker } from '../lib/toolset';
 import { buzzerOn } from '../lib/remote.svelte';
@@ -224,6 +225,25 @@ export function partnerUpVerbs(
   const name = playerName(session, id);
   const key = numberOf(session, id);
   const picker = s.pickerId;
+  // Sides: what their chip would do (onto a side, moved on or left out), never "the partner": the same press.
+  if (sidesOn(s)) {
+    const no = !picker
+      ? 'Who picked it comes first'
+      : id === picker
+        ? `${name} picked it: they’re on their own side`
+        : a.spinning
+          ? 'Still spinning: wait for it to land'
+          : '';
+    return [
+      { label: `★ ${name} picked it`, disabled: picker === id, ...(!picker && key ? { keys: key } : {}), onclick: () => a.picked(id) },
+      {
+        label: `🤝 ${sideMoveLabel(s, id, name, picker ? playerName(session, picker) : '?')}`,
+        disabled: !!no,
+        ...(no ? { hint: no } : key ? { keys: key } : {}),
+        onclick: () => a.partner(id),
+      },
+    ];
+  }
   const why = !picker
     ? 'Who picked it comes first'
     : s.partnerId === id

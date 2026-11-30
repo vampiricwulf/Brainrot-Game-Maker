@@ -22,6 +22,8 @@ import {
   setPartnerPicker,
   setSide,
   sideIds,
+  sideMoveLabel,
+  sidesText,
   swapParts,
 } from './partner';
 import { judgePartner, migrateSession, newSession, openClue, removePlayer, restorePlayer } from './session';
@@ -100,6 +102,8 @@ describe('the picker against everyone', () => {
       ['e', 400],
     ]);
     expect(session.currentPickerId).toBe('b');
+    // The score log names everyone on each side, on every row.
+    expect(new Set(events.map((e) => e.reason.replace(/^.*\(/, '(')))).toEqual(new Set(['(partner clue: Ann described, Bob, Cat, Dan & Eve guessed)']));
   });
 
   it('sends a part’s cards to everyone on that side, and “everyone else” to nobody left', () => {
@@ -216,6 +220,46 @@ describe('keeping the sides as the host made them', () => {
     expect(sideIds(s)).toEqual({ picker: ['c', 'd'], partner: ['a', 'b'] });
     setPartnerPicker(session, s, 'd');
     expect(sideIds(s)).toEqual({ picker: ['d', 'c'], partner: ['a', 'b'] });
+  });
+
+  it('the picker against everyone, who picked it corrected: the new picker alone, everyone not left out against them', () => {
+    // Picked from the other side: the old picker joins it.
+    const { session, s } = setup({ sides: 'everyone' });
+    setSide(session, s, 'e', null);
+    setPartnerPicker(session, s, 'c');
+    expect(sideIds(s)).toEqual({ picker: ['c'], partner: ['a', 'b', 'd'] });
+    expect(s.sideOut).toEqual(['e']);
+    expect(sidesText(session, s)).toBe('Cat vs Ann, Bob, Dan');
+    // One who was left out picked it: they're in, alone on their side.
+    setPartnerPicker(session, s, 'e');
+    expect(sideIds(s)).toEqual({ picker: ['e'], partner: ['a', 'b', 'c', 'd'] });
+    expect(s.sideOut).toBeUndefined();
+    expect(sidesText(session, s)).toBe('Eve vs everyone else');
+    expect(partNames(session, s).giver).toBe('everyone else');
+  });
+
+  it('teams: the score log names everyone on each side', () => {
+    const { g, session, s } = setup({ sides: 'teams' });
+    setSide(session, s, 'c', 'picker');
+    setSide(session, s, 'b', 'partner');
+    setSide(session, s, 'd', 'partner');
+    s.stage = 'live';
+    const events = judgePartner(session, g, true, 400);
+    expect(events).toHaveLength(4);
+    for (const e of events) expect(e.reason).toContain('(partner clue: Bob & Dan described, Ann & Cat guessed)');
+  });
+
+  it('says what a press on a player will do, as their chip does it', () => {
+    const { session, s } = setup({ sides: 'teams' });
+    expect(sideMoveLabel(s, 'b', 'Bob', 'Ann')).toBe('Bob → the other side');
+    setSide(session, s, 'b', 'partner');
+    expect(sideMoveLabel(s, 'b', 'Bob', 'Ann')).toBe('Bob → Ann’s side');
+    setSide(session, s, 'b', 'picker');
+    expect(sideMoveLabel(s, 'b', 'Bob', 'Ann')).toBe('Leave Bob out');
+    const pick = setup({ sides: 'pick' });
+    setPartner(pick.session, pick.s, 'b', 'host');
+    expect(sideMoveLabel(pick.s, 'b', 'Bob', 'Ann')).toBe('Leave Bob out');
+    expect(sideMoveLabel(pick.s, 'c', 'Cat', 'Ann')).toBe('Cat → the other side');
   });
 
   it('the picker taken out: choosing starts again from scratch', () => {

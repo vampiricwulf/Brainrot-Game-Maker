@@ -239,6 +239,33 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     for (const id of ['a', 'b', 'c']) expect(labels(playerMenu(h, id)).indexOf('—')).toBe(3);
   });
 
+  it('PARTNER UP! with sides: the second item says what their chip would do, never “the partner”', () => {
+    const { session } = playing(() => newRound('Jeopardy!'));
+    const done: string[] = [];
+    const act = { picked: () => {}, partner: (id: string) => done.push(`partner ${id}`), spinning: false };
+    session.phase = 'clue';
+    session.partner = { clue: 'x', stage: 'pick', sides: 'pick', pickerId: 'a', partnerId: 'b', partnerSide: ['c'] } as NonNullable<Session['partner']>;
+    const second = (id: string, a = act) => partnerUpVerbs(session, id, a)[1];
+    // Partners picked: one on the other side (its lead or not) is left out by the press; live for both.
+    expect(second('b')).toMatchObject({ label: '🤝 Leave Bob out', disabled: false, keys: '2' });
+    expect(second('c')).toMatchObject({ label: '🤝 Leave Cat out', disabled: false, keys: '3' });
+    click(partnerUpVerbs(session, 'c', act), '🤝 Leave Cat out');
+    expect(done).toEqual(['partner c']);
+    session.partner.partnerSide = [];
+    expect(second('c')).toMatchObject({ label: '🤝 Cat → the other side', disabled: false });
+    // The picker never moves; nothing while the wheel turns.
+    expect(second('a')).toMatchObject({ disabled: true, hint: 'Ann picked it: they’re on their own side' });
+    expect(second('c', { ...act, spinning: true })).toMatchObject({ disabled: true, hint: 'Still spinning: wait for it to land' });
+    // Teams: the other side → the picker's → out.
+    session.partner.sides = 'teams';
+    expect(second('b')).toMatchObject({ label: '🤝 Bob → Ann’s side' });
+    session.partner.pickerSide = ['c'];
+    expect(second('c')).toMatchObject({ label: '🤝 Leave Cat out' });
+    // Nobody marked yet: who picked it comes first.
+    delete session.partner.pickerId;
+    expect(second('c')).toMatchObject({ disabled: true, hint: 'Who picked it comes first' });
+  });
+
   it('the Final’s reveals: Spotlight, Show wager, ✔ Right C / ✘ Wrong X; greyed for one who sits it out', () => {
     const { session } = playing(() => newRound('Jeopardy!'));
     const act = { spotlight: () => {}, showAnswer: () => {}, showWager: () => {}, judge: () => {} };

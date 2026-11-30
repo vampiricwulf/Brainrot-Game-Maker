@@ -82,6 +82,7 @@
     partNames,
     sideIds,
     sideOf,
+    sideMoveLabel,
     sidesOn,
     sidesText,
   } from '../../lib/partner';
@@ -855,17 +856,9 @@
         for (const p of session.players) {
           if (p.id === s.pickerId) continue;
           const n = session.players.indexOf(p) + 1;
-          const where = sideOf(s, p.id);
           out.push({
             id: `side:${p.id}`,
-            label:
-              where === 'partner'
-                ? s.sides === 'teams'
-                  ? `${p.name} → ${name(s.pickerId)}’s side`
-                  : `Leave ${p.name} out`
-                : where === 'picker'
-                  ? `Leave ${p.name} out`
-                  : `${p.name} → the other side`,
+            label: sideMoveLabel(s, p.id, p.name, name(s.pickerId)),
             keys: n && n <= 9 ? String(n) : undefined,
             disabled: spinning,
             onclick: () => chooseSide(p.id),

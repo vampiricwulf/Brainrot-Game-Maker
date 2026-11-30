@@ -44,6 +44,7 @@ import {
   takeBack,
   toName,
   cycleSide,
+  setSide,
   sideIds,
   sideOf,
   sidesOn,
@@ -171,6 +172,8 @@ export function createPartner(host: PartnerHost) {
     const s = partner;
     if (!s || s.stage !== 'pick') return;
     if (!s.pickerId) return hint(`${pregameTeams ? 'Which team' : 'Who'} picked it? Press their number first (1–${Math.min(9, session.players.length) || 9})`);
+    // (The picker against everyone has no wheel: whoever was left out comes back by their chip, or their number.)
+    if (s.sides === 'everyone') return hint('No wheel with everyone against the picker: press a player to put them back on the other side');
     if (!partnerCandidates(session, s).length && sidesOn(s)) return hint('Nobody left to put on the other side');
     if (!partnerCandidates(session, s).length)
       return hint(`Nobody to partner with: tick “${playerName(session, s.pickerId)} can be on the wheel” to play it Solo, or ${VERBS.putBack.label} · ⇧Esc`);
@@ -309,6 +312,15 @@ export function createPartner(host: PartnerHost) {
     if (!setPartner(session, s, id, 'host')) return hint(`${name} picked it: tick “${name} can be on the wheel” to make it Solo`);
     announce(id === s.pickerId ? `${name} plays it alone` : `${name} is ${playerName(session, s.pickerId)}’s partner`);
   }
+  /** Sides with nobody on the other one: this player goes onto it (the check's choice, never moving them on as a chip does). */
+  function partnerSide(id: string): void {
+    const s = partner;
+    if (!s || s.stage !== 'pick' || !s.pickerId || !sidesOn(s)) return;
+    const name = playerName(session, id);
+    if (toolGoing()) return hint('Still spinning: wait for it to land');
+    if (!setSide(session, s, id, 'partner')) return hint(`${name} picked it: they're on their own side`);
+    announce(`${name} is on the other side`);
+  }
   /** Teams, the picker's own team playing it: who on it describes (the check's choice; the 🤝 box has its own). */
   function partnerDescriber(id: string): void {
     const s = partner;
@@ -322,7 +334,8 @@ export function createPartner(host: PartnerHost) {
   /** Nobody else to partner with: the picker plays it alone (Solo), as ticking them onto the wheel and choosing them. */
   function partnerSolo(): void {
     const s = partner;
-    if (!s?.pickerId || s.stage !== 'pick') return;
+    // (Never with sides: a side isn't Solo.)
+    if (!s?.pickerId || s.stage !== 'pick' || sidesOn(s)) return;
     s.includePicker = true;
     if (setPartner(session, s, s.pickerId, 'host')) announce(`${playerName(session, s.pickerId)} plays it alone`);
   }
@@ -804,6 +817,7 @@ export function createPartner(host: PartnerHost) {
     partnerPicker,
     partnerQuick,
     partnerShow,
+    partnerSide,
     partnerSolo,
     partnerSpin,
     partnerTakeBack,
