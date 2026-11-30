@@ -346,7 +346,8 @@ try {
   await page.keyboard.press('Escape');
   await boardTilesIn(page).first().waitFor();
   await until(async () => (await items.count()) === 3, 'back on the board: its two and the pinned one');
-  await items.first().click({ button: 'right' });
+  // (The pinned one is listed first: the board's own text box is the next.)
+  await items.nth(1).click({ button: 'right' });
   await openMenu(page)
     .getByRole('menuitem', { name: /Advanced edit/ })
     .click();

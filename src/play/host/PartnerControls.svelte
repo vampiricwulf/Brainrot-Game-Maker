@@ -359,8 +359,11 @@
   /** The describer's own chip. */
   const memberTo = $derived<CardTo | null>(member && s.pickerId ? { seat: s.pickerId, member } : null);
   const has = (to: CardTo[], t: CardTo) => to.some((x) => toKey(x) === toKey(t));
-  /** Every player but the two. */
-  const others = $derived(session.players.map((p) => p.id).filter((id) => id !== s.pickerId && id !== s.partnerId));
+  /** Every player but the two (with sides, but everyone on either). */
+  const others = $derived.by(() => {
+    const on = new Set([s.pickerId, s.partnerId, ...(sidesOn(s) ? [...sideIds(s).picker, ...sideIds(s).partner] : [])]);
+    return session.players.map((p) => p.id).filter((id) => !on.has(id));
+  });
   /** A part's word for a player's chip ("describer"), while they play it. */
   const partOf = (id: Id): string => (s.partnerId ? partWordOf(rules, s, seatTo(id)) : '');
   function toggle(card: ClueCard, t: CardTo): void {
@@ -1148,15 +1151,14 @@
       {@render firstLine()}
       {@render parts()}
       <!-- (Sides are set on PARTNER UP!: once the question is up, who plays it stays.) -->
-      <button
-        class="ghost small"
-        hidden={sidesOn(s)}
-        aria-haspopup="menu"
-        onclick={partnerMenu}
-        disabled={verdict.judged}
-        title={verdict.judged ? 'It’s judged: undo that first (Ctrl+Z) to choose another partner' : VERBS.partnerChange.title}
-        >{VERBS.partnerChange.label}</button
-      >
+      {#if !sidesOn(s)}<button
+          class="ghost small"
+          aria-haspopup="menu"
+          onclick={partnerMenu}
+          disabled={verdict.judged}
+          title={verdict.judged ? 'It’s judged: undo that first (Ctrl+Z) to choose another partner' : VERBS.partnerChange.title}
+          >{VERBS.partnerChange.label}</button
+        >{/if}
     </div>
     {#if verdict.judged}
       <!-- Judged: the list closes to one line a card (who it went to, and seen). An Undo opens it again. -->

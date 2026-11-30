@@ -66,6 +66,8 @@ export type Overlay =
       players?: boolean;
       /** Set once the host edits this run of the wheel: every slice, including ones switched off. */
       pool?: PoolSlice[];
+      /** A partner wheel with sides: the players it switched off because they were on a side (back on once they aren't). */
+      sideOff?: Id[];
       /** A wheel that isn't saved (quick, ready-made, categories): its slices as it opened, for ↺ Reset after edits. */
       base?: WheelSegment[];
       /** The host's edit box is open (host only). */

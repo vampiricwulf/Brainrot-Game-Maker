@@ -1134,7 +1134,7 @@ const HINTS: Record<PartnerGame, Partial<Record<PartnerRole, string>>> = {
  */
 export function cardLines(
   rules: PartnerRules,
-  s: Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver' | 'member'>,
+  s: Parts & Pick<PartnerState, 'member'>,
   card: Pick<ClueCard, 'hint'> & Partial<Pick<ClueCard, 'to'>>,
   to: (Id | CardTo)[],
   name: (id: Id) => string,
@@ -1145,8 +1145,25 @@ export function cardLines(
   const part = parts.size === 1 ? [...parts][0] : '';
   const role = part === 'giver' || part === 'guesser' ? part : '';
   // (One describing to their own team: the giver is that person, and the guesser is "your team" to them.)
+  // (Sides: everyone playing that part, "Ann & Bob"; four or more, "your side" or "the other side".)
+  const ids = (k: PartnerRole) => (k === 'giver' ? partSides(s).givers : partSides(s).guessers);
+  const sideWho = (k: PartnerRole) => {
+    const list = ids(k).map(name);
+    if (list.length > 3) return part === k ? 'your side' : 'the other side';
+    return list.length > 1 ? `${list.slice(0, -1).join(', ')} & ${list[list.length - 1]}` : list[0];
+  };
   const who = (k: PartnerRole) =>
-    m && s.pickerId ? (k === 'giver' ? m.name : part === 'giver' ? 'your team' : name(s.pickerId)) : r[k] ? name(r[k]!) : 'your partner';
+    m && s.pickerId
+      ? k === 'giver'
+        ? m.name
+        : part === 'giver'
+          ? 'your team'
+          : name(s.pickerId)
+      : r.solo || !ids(k).length
+        ? r[k]
+          ? name(r[k]!)
+          : 'your partner'
+        : sideWho(k);
   const fill = (t: string) => t.replace(/\{(giver|guesser)\}/g, (_, k: PartnerRole) => who(k));
   const own = card.hint?.trim();
   const ownFits = !!own && (card.to !== 'giver' && card.to !== 'guesser' ? true : part === card.to || part === 'solo' || !part);

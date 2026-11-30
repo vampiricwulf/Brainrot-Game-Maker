@@ -167,8 +167,6 @@ export function createPartner(host: PartnerHost) {
       if (s?.sides === 'everyone' && s.stage === 'pick') syncSides(session, s);
     });
   });
-  /** Sides: who was on one at the last spin (the wheel switched them off; taken off a side since, they go back on it). */
-  const wasOn = new Set<string>();
   function partnerSpin(): void {
     const s = partner;
     if (!s || s.stage !== 'pick') return;
@@ -184,14 +182,6 @@ export function createPartner(host: PartnerHost) {
     if (app.live.overlay?.kind === 'scoreboard') app.live.overlay = app.live.overlay.under ?? null;
     const o = app.live.overlay;
     if (o?.kind !== 'wheel' || o.partnerFor !== s.clue || o.members) openPartnerWheel(app.live, session, s, playerName(session, s.pickerId));
-    // (Sides: whoever is on one now is off the wheel, and whoever was taken off one is back on it.)
-    const w = app.live.overlay;
-    if (sidesOn(s) && w?.kind === 'wheel' && w.pool) {
-      const on = new Set([...sideIds(s).picker, ...sideIds(s).partner]);
-      w.pool = w.pool.map((x) => ({ ...x, off: on.has(x.id) || (x.off && !wasOn.has(x.id)) || undefined }));
-      wasOn.clear();
-      on.forEach((id) => wasOn.add(id));
-    }
     spinWheel(app.live, session, game);
   }
 
@@ -263,14 +253,11 @@ export function createPartner(host: PartnerHost) {
       return announce(`${seg.label} is the ${info ? lowerWord(partWords(partnerRules(info.clue)).giver) : 'describer'} for ${playerName(session, s.pickerId)}`);
     }
     const id = o.segments[o.result]?.id;
-    // (Sides: one already on a side, put there by hand meanwhile, stays where they are.)
+    // (Sides: one already on a side, put there by hand meanwhile, stays where they are; and never past the count.)
     if (s && sidesOn(s) && id && sideOf(s, id)) return hint(`${playerName(session, id)} is on a side already: spin again`);
+    if (s && s.sides === 'pick' && s.partnerId && sideIds(s).partner.length >= (s.sideCount ?? 2)) return;
     if (!s || s.clue !== o.partnerFor || s.stage !== 'pick' || !id || !setPartner(session, s, id, 'wheel')) return;
-    // (Sides: who it landed on is off the wheel for its next spin, the next partner.)
-    if (sidesOn(s)) {
-      const slice = live.pool?.find((x) => x.id === id);
-      if (slice) slice.off = true;
-    }
+
     announce(
       id === s.pickerId ? `${playerName(session, id)} plays it alone` : `${playerName(session, id)} is ${playerName(session, s.pickerId ?? '')}’s partner`,
     );

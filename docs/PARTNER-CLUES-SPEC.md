@@ -2605,7 +2605,8 @@ While the wheel turns the chips are greyed ("Still spinning"). Pressing the pick
 they're on their own side. Each press is announced ("Cat is on Ann's side", "Cat is on the other side", "Cat isn't
 playing it").
 
-- **Stream:** PARTNER UP! shows each side's plates, the picker's first, "vs" between: up to 3 a side, then "+2". When
+- **Stream:** PARTNER UP! shows each side's plates, the picker's first, "vs" between: all of a side of up to 3, else
+  2 and then how many more ("+3"). When
   the picker plays against everyone else, the other side reads "everyone else". The badge says who gives and who
   guesses: "🗣️ Cat & Dan describe → 🎯 Ann & Bob guess", "🗣️ everyone else describes → 🎯 Ann guesses" (up to 4 names a
   side, then +N).

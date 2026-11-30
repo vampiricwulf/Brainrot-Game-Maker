@@ -2,8 +2,11 @@
 // the host makes. Each side has several players; either side can be the giver.
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { migrateGame, setSlideText, type BoardRound, type PartnerRules } from './model';
+import { migrateGame, newTextEl, setSlideText, type BoardRound, type PartnerRules } from './model';
+import { partnerAnswerAsk, phoneStatus, questionText } from './buzz';
+import { slideWords } from '../play/stagewords';
 import {
+  cardLines,
   defaultRecipients,
   partnerCandidates,
   partnerPickStep,
@@ -234,5 +237,50 @@ describe('keeping the sides as the host made them', () => {
     const { clue } = setup({ sides: 'pick', sideCount: 4, sideScore: 'split' });
     setPartnerGame(clue, 'draw');
     expect(clue.partner).toMatchObject({ game: 'draw', sides: 'pick', sideCount: 4, sideScore: 'split' });
+  });
+});
+
+describe('phones and cards with sides', () => {
+  it('every phone on a side is told it plays, then every guesser that they guess, in words for several', () => {
+    const { g, session, s } = setup({ sides: 'teams' });
+    setSide(session, s, 'b', 'picker');
+    setSide(session, s, 'c', 'partner');
+    setSide(session, s, 'd', 'partner');
+    expect(phoneStatus(g, session)).toEqual({
+      text: '🤝 Partner clue: Ann, Bob vs Cat, Dan',
+      seats: ['a', 'b', 'c', 'd'],
+      seatsText: '🤝 You’re playing this one!',
+    });
+    s.stage = 'live';
+    expect(phoneStatus(g, session)).toEqual({ text: '🤝 Cat & Dan describe → Ann & Bob guess', seats: ['c', 'd'], seatsText: '🗣️ Your team is describing!' });
+    const off = phoneStatus(g, session, false, { cards: true });
+    expect(off).toMatchObject({ seats: ['a', 'b'], seatsText: '🎯 Your side is guessing!', seatsSub: 'Cat & Dan are describing: say it out loud' });
+  });
+
+  it('asks every guesser for a typed guess', () => {
+    const { g, session, s, clue } = setup({ sides: 'everyone', typeGuess: true });
+    swapParts(s);
+    s.stage = 'live';
+    expect(partnerAnswerAsk(g, session)?.seats.map((x) => x.id)).toEqual(['b', 'c', 'd', 'e']);
+    void clue;
+  });
+
+  it('a card’s hint names the whole side it’s about', () => {
+    const { session, clue, s } = setup({ sides: 'teams' });
+    setSide(session, s, 'b', 'picker');
+    setSide(session, s, 'c', 'partner');
+    const name = (id: string) => session.players.find((p) => p.id === id)!.name;
+    const lines = cardLines(clue.partner!, s, { hint: 'Describe it to {guesser}' }, ['c'], name);
+    expect(lines.hint).toBe('Describe it to Ann & Bob');
+  });
+});
+
+describe('covered text stays off phones and screen readers', () => {
+  it('until it’s uncovered', () => {
+    const slide = { background: {}, elements: [newTextEl('Seen'), { ...newTextEl('Secret'), y: 600, cover: { look: 'card' as const } }] };
+    expect(questionText(slide)).toBe('Seen');
+    expect(questionText(slide, { [slide.elements[1].id]: true })).toBe('Seen\nSecret');
+    expect(slideWords(slide)).toBe('Seen.');
+    expect(slideWords(slide, { [slide.elements[1].id]: true })).toBe('Seen. Secret.');
   });
 });

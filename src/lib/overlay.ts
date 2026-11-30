@@ -488,6 +488,16 @@ function spinExtra(w: ExtraWheel, session: Session, game: Game, startedAt: numbe
 export function spinWheel(live: Live, session: Session, game: Game): void {
   const o = live.overlay;
   if (!o || o.kind !== 'wheel') return;
+  // A partner wheel with sides, however it's spun (the panel, W, a click on the stage, its own box): whoever is on a
+  // side now is off it, whoever was and isn't any more is back on; with partners picked, no spin past the count.
+  const pt = partnerOf(o, session);
+  if (pt && sidesOn(pt) && !o.members) {
+    if (pt.sides === 'pick' && pt.partnerId && sideIds(pt).partner.length >= (pt.sideCount ?? 2)) return;
+    const on = new Set([...sideIds(pt).picker, ...sideIds(pt).partner]);
+    const was = new Set(o.sideOff ?? []);
+    o.pool = (o.pool ?? partnerPool(session, pt)).map((x) => ({ ...x, off: on.has(x.id) || (!!x.off && !was.has(x.id)) || undefined }));
+    o.sideOff = [...on];
+  }
   const preset = o.wheelId ? game.wheels.find((w) => w.id === o.wheelId) : undefined;
   if (wheelSpentUp(o, session, game)) return;
   o.segments = spinSegments(o, session, game);
