@@ -115,11 +115,14 @@ export function copyItem(game: Game, session: Session, id: string, data: DataTra
  */
 export function pasteItems(game: Game, session: Session, key: string): string | null {
   const here = itemsOnStage(session, key);
-  let last: string | null = null;
+  const pasted: SlideElement[] = [];
   for (const src of clipboard.elements) {
+    // (An RPG screen's hotspot is never drawn: on the stage it would be a frame around nothing.)
+    if (src.kind === 'shape' && src.hotspot) continue;
     const el: SlideElement = { ...JSON.parse(JSON.stringify(src)), id: newId() };
-    // (Copied from the board images: their board-only settings stay behind.)
-    for (const k of ['behind', 'clickThrough'] as const) delete (el as unknown as Record<string, unknown>)[k];
+    // (Copied from the board images or an RPG screen: their settings for there stay behind. A 🤫 secret one would be
+    // on the stage with nothing to see.)
+    for (const k of ['behind', 'clickThrough', 'secret', 'role', 'hostNotes'] as const) delete (el as unknown as Record<string, unknown>)[k];
     // (Named by what it is, as one put on here is: an editor's layer name, or its file's, would show in ⚙ Advanced
     // edit's Layers, on stream in one window.)
     delete el.name;
@@ -129,11 +132,11 @@ export function pasteItems(game: Game, session: Session, key: string): string | 
     // (Copied in another game: its file comes along.)
     adoptMedia(game, elementMediaIds([el]));
     logged(session, `Paste a ${itemNoun(el)}`, () => addItem(session, key, el));
-    last = el.id;
+    pasted.push(el);
     here.push(el);
   }
-  if (last) announce(clipboard.elements.length === 1 ? `${Noun(clipboard.elements[0])} pasted, picked` : `${clipboard.elements.length} items pasted`);
-  return last;
+  if (pasted.length) announce(pasted.length === 1 ? `${Noun(pasted[0])} pasted, picked` : `${pasted.length} items pasted`);
+  return pasted.at(-1)?.id ?? null;
 }
 
 /** Nudge the picked item with the arrow keys (`by` stage pixels). */
@@ -253,12 +256,17 @@ export function itemMenu(
   if (!f) return [];
   const el = f.el;
   const noun = itemNoun(el);
+  // (What a pasted one is, in the menu's words: a sound, not "audio".)
+  const what = el.kind === 'audio' ? 'sound' : el.kind === 'video' || el.kind === 'shape' ? el.kind : 'item';
   const step = (text: string, change: () => void) => () => logged(session, text, change);
   return [
     { heading: `${el.kind === 'text' ? '🔤' : '🖼️'} ${noun[0].toUpperCase()}${noun.slice(1)} on the stage` },
     el.kind === 'text'
       ? { label: '✎ Edit its words…', keys: 'Enter', onclick: run.edit }
-      : { label: '🎨 Edit the picture… (filters, crop, draw)', keys: 'Enter', onclick: run.edit },
+      : el.kind === 'image'
+        ? { label: '🎨 Edit the picture… (filters, crop, draw)', keys: 'Enter', onclick: run.edit }
+        : // (A shape, a video, a sound… pasted here: Enter opens the full editor, the only one it has.)
+          { label: `⚙ Edit the ${what}… (style, size, layers)`, keys: 'Enter', onclick: run.edit },
     ...(el.kind === 'text' ? textSizeEntries(session, el) : []),
     { label: '⚙ Advanced edit… (style, size, layers)', onclick: run.advanced },
     { sep: true },

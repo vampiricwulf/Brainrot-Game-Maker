@@ -1589,7 +1589,129 @@ export function rebaseSession(session: Session, from: Game, to: Game): void {
   dropOverCards(to, session);
 }
 
+/** The holder of question slides a stage key names (`q:<clue>:`, `fq:<round>:`, `s:<round>:`, `tb:`), in a game. */
+function slidesHolder(game: Game, kind: string, id: string): Pick<Clue, 'questionSlide' | 'extraSlides'> | undefined {
+  if (kind === 'tb') return game.tiebreaker ?? undefined;
+  if (kind === 'q') {
+    const ref = findClueRef(game, id);
+    return ref ? getClue(game, ref)?.clue : undefined;
+  }
+  const r = game.rounds.find((x) => x.id === id);
+  if (kind === 'fq') return r && isFinal(r) ? r : undefined;
+  return r?.mode === 'slides' ? r : undefined;
+}
+
+/**
+ * The items the host put on question slides, and the slides changed during the game, follow their slides into the
+ * edited game. They're kept by which slide it is ('0' for the first, which has no id, else the slide's id), and a slide
+ * that becomes the first loses its id while the one it took the place of gets a new one: each is found again by its id,
+ * else by the items on it. The steps Undo and Redo keep follow too, or an Undo would put the old places back. Items
+ * whose slide was taken out go (those of a clue or round taken out stay as they were, shown nowhere).
+ */
+function rekeySlideItems(session: Session, from: Game, to: Game): void {
+  const steps = [...(session.actionLog ?? []), ...(session.actionRedo ?? [])];
+  const kept = (json: string | undefined): Record<string, SlideElement[]> | undefined => {
+    if (!json?.includes('"stageItems"')) return undefined;
+    try {
+      const v = (JSON.parse(json) as { stageItems?: unknown }).stageItems;
+      return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, SlideElement[]>) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const keys = new Set<string>([...Object.keys(session.stageItems ?? {}), ...(session.liveSlides ?? [])]);
+  for (const a of steps) for (const json of [a.before, a.after]) for (const k of Object.keys(kept(json) ?? {})) keys.add(k);
+  // Each holder's slides, old place to new (null: the slide is gone), worked out once.
+  const holders = new Map<string, Map<string, string | null> | null>();
+  const slidesMap = (kind: string, id: string): Map<string, string | null> | null => {
+    const was = slidesHolder(from, kind, id);
+    const now = slidesHolder(to, kind, id);
+    if (!was || !now) return null;
+    const key = (sl: Slide, i: number) => (i === 0 ? '0' : ((sl as Partial<ExtraSlide>).id ?? String(i)));
+    const olds = questionSlides(was);
+    const news = questionSlides(now);
+    const at: (number | undefined)[] = olds.map(() => undefined);
+    const taken = new Set<number>();
+    const take = (i: number, j: number) => {
+      if (j < 0 || at[i] !== undefined || taken.has(j)) return;
+      at[i] = j;
+      taken.add(j);
+    };
+    olds.forEach((sl, i) => {
+      const sid = (sl as Partial<ExtraSlide>).id;
+      if (i > 0 && sid)
+        take(
+          i,
+          news.findIndex((x, j) => j > 0 && (x as Partial<ExtraSlide>).id === sid),
+        );
+    });
+    olds.forEach((sl, i) => {
+      const els = new Set(sl.elements.map((e) => e.id));
+      if (at[i] === undefined && els.size)
+        take(
+          i,
+          news.findIndex((x, j) => !taken.has(j) && x.elements.some((e) => els.has(e.id))),
+        );
+    });
+    // (A first slide with nothing on it to know it by: still the first, when no other slide took its place.)
+    take(0, 0);
+    return new Map(olds.map((sl, i) => [key(sl, i), at[i] === undefined ? null : key(news[at[i]], at[i])]));
+  };
+  /** A key's new one: itself when it isn't a question slide's (or its clue or round is gone), null when its slide is gone. */
+  const rekey = (k: string): string | null => {
+    const [kind, a, b] = k.split(':');
+    const tb = kind === 'tb';
+    if (!(tb ? a !== undefined && a !== 'a' && b === undefined : (kind === 'q' || kind === 'fq' || kind === 's') && b !== undefined)) return k;
+    const id = tb ? '' : a;
+    const name = `${kind}:${id}`;
+    if (!holders.has(name)) holders.set(name, slidesMap(kind, id));
+    const map = holders.get(name);
+    if (!map) return k;
+    const old = tb ? a : b;
+    if (!map.has(old)) return k;
+    const n = map.get(old);
+    return n == null ? null : tb ? `tb:${n}` : `${kind}:${id}:${n}`;
+  };
+  const moves = new Map<string, string | null>();
+  for (const k of keys) {
+    const n = rekey(k);
+    if (n !== k) moves.set(k, n);
+  }
+  if (!moves.size) return;
+  // (A new list in one go: two slides that swapped places must not write over each other.)
+  const moved = (items: Record<string, SlideElement[]>): Record<string, SlideElement[]> => {
+    const out: Record<string, SlideElement[]> = {};
+    for (const [k, list] of Object.entries(items)) {
+      const n = moves.has(k) ? moves.get(k) : k;
+      if (n == null) continue;
+      out[n] = out[n] ? [...out[n], ...list] : list;
+    }
+    return out;
+  };
+  if (session.stageItems) {
+    const next = moved(session.stageItems);
+    if (Object.keys(next).length) session.stageItems = next;
+    else delete session.stageItems;
+  }
+  if (session.liveSlides) {
+    const next = [...new Set(session.liveSlides.map((k) => (moves.has(k) ? moves.get(k) : k)).filter((k): k is string => k != null))];
+    if (next.length) session.liveSlides = next;
+    else delete session.liveSlides;
+  }
+  const rewrite = (json: string | undefined): string | undefined => {
+    const items = kept(json);
+    if (!json || !items || !Object.keys(items).some((k) => moves.has(k))) return json;
+    return JSON.stringify({ ...(JSON.parse(json) as Record<string, unknown>), stageItems: moved(items) });
+  };
+  for (const a of steps) {
+    a.before = rewrite(a.before) ?? a.before;
+    if (a.after !== undefined) a.after = rewrite(a.after);
+  }
+}
+
 function rebase(session: Session, from: Game, to: Game): void {
+  // (While the session still names the game it was played with.)
+  rekeySlideItems(session, from, to);
   // The question slide on screen, by its id or its items' ids (the first slide has no id, and loses it on becoming the
   // first): slides added, taken out or moved before it keep it on screen.
   const was = slidesOnShow(session, from);

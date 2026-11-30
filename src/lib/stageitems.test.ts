@@ -1,8 +1,9 @@
 // Items the host puts on the stage during the game, and covered items (stageitems.ts).
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { migrateGame, newId, newImageEl, newTextEl, SLIDE_W, type BoardRound, type SlideElement } from './model';
-import { backToBoard, newSession, openClue, reveal, stepSlide } from './session';
+import { migrateGame, newId, newImageEl, newTextEl, SLIDE_H, SLIDE_W, type BoardRound, type SlideElement } from './model';
+import { backToBoard, newSession, openClue, rebaseSession, reveal, stepSlide } from './session';
+import { addClueSlide, clone, moveClueSlide } from './ops';
 import { logged, redoAction, startStep, undoAction } from './toolset';
 import {
   addItem,
@@ -242,6 +243,28 @@ describe('dragging', () => {
     expect(clampOnStage({ x: -5000, y: 100, w: 200, h: 100 })).toEqual({ x: 60 - 200, y: 100 });
   });
 
+  it('keeps some of a box turned any way on the stage, at a corner too', () => {
+    // A little inside the spot it must cover (the box's place is rounded to whole pixels).
+    const covers = (el: { x: number; y: number; w: number; h: number; rotation: number }, p: { x: number; y: number }) =>
+      pointInBox({ ...el, x: el.x - 1, y: el.y - 1, w: el.w + 2, h: el.h + 2 }, p);
+    // A square turned an eighth: the box around it reaches the corner long before the square does.
+    const square = { x: 700, y: 300, w: 400, h: 400, rotation: 45 };
+    expect(covers({ ...square, ...movedBy(square, -5000, -5000) }, { x: 60, y: 60 })).toBe(true);
+    expect(covers({ ...square, ...movedBy(square, 5000, 5000) }, { x: SLIDE_W - 60, y: SLIDE_H - 60 })).toBe(true);
+    // A long box turned a little, into each corner (the turn's direction matters here).
+    const long = { x: 400, y: 400, w: 1000, h: 220, rotation: 30 };
+    for (const [dx, dy] of [
+      [-5000, -5000],
+      [5000, -5000],
+      [-5000, 5000],
+      [5000, 5000],
+    ])
+      expect(covers({ ...long, ...movedBy(long, dx, dy) }, { x: dx < 0 ? 60 : SLIDE_W - 60, y: dy < 0 ? 60 : SLIDE_H - 60 })).toBe(true);
+    // One with enough of it on the stage stays where it is.
+    expect(clampOnStage(long)).toEqual({ x: 400, y: 400 });
+    expect(clampOnStage({ ...square, x: -150, y: -150 })).toEqual({ x: -150, y: -150 });
+  });
+
   it('resizes from a corner or a side, the opposite one staying put', () => {
     expect(resizedBy(box, 1, 1, 100, 50, false)).toEqual({ x: 100, y: 100, w: 300, h: 150 });
     expect(resizedBy(box, -1, 0, 50, 999, false)).toEqual({ x: 150, y: 100, w: 150, h: 100 });
@@ -336,6 +359,80 @@ describe('undo', () => {
     addItem(session, 'k', liveTextItem('Hi'));
     startStep(session)('Move a text box');
     expect(session.actionLog ?? []).toEqual([]);
+  });
+});
+
+describe('a resume with the edits', () => {
+  /** A clue of two question slides, each with something on it, an item of the host's on each, one put on as a step. */
+  const withItems = () => {
+    const p = played();
+    const { clue, session } = p;
+    clue.extraSlides![0].elements = [newTextEl('Second')];
+    const second = clue.extraSlides![0].id;
+    const [onFirst, onSecond, onAnswer, every] = [liveTextItem('first'), liveTextItem('second'), liveTextItem('answer'), liveTextItem('every')];
+    addItem(session, `q:${clue.id}:0`, onFirst);
+    addItem(session, `a:${clue.id}`, onAnswer);
+    addItem(session, STAGE_EVERY, every);
+    logged(session, 'Put a text box on the stage', () => addItem(session, `q:${clue.id}:${second}`, onSecond));
+    session.liveSlides = [`q:${clue.id}:${second}`, `a:${clue.id}`];
+    return { ...p, second, onFirst, onSecond, onAnswer, every };
+  };
+  const ids = (session: { stageItems?: Record<string, SlideElement[]> }, key: string) => session.stageItems?.[key]?.map((e) => e.id);
+
+  it('keeps the stage’s items as they are when the slides are the same', () => {
+    const { game, clue, session, second } = withItems();
+    // (A first slide with nothing on it, and no id: still the first.)
+    clue.questionSlide.elements = [];
+    const before = clone(session);
+    rebaseSession(session, game, { ...clone(game), id: 'edited' });
+    expect(session.stageItems).toEqual(before.stageItems);
+    expect(session.liveSlides).toEqual(before.liveSlides);
+    expect(session.actionLog).toEqual(before.actionLog);
+    expect(Object.keys(session.stageItems!)).toEqual([`q:${clue.id}:0`, `a:${clue.id}`, STAGE_EVERY, `q:${clue.id}:${second}`]);
+  });
+
+  it('keeps each question slide’s items with their slide when the slides swap places', () => {
+    const { game, clue, session, second, onFirst, onSecond, onAnswer, every } = withItems();
+    const edited = { ...clone(game), id: 'edited' };
+    const now = (edited.rounds[0] as BoardRound).categories[0].clues[0];
+    // The second slide moves to the front: it loses its id, and the one that was first gets a new one.
+    moveClueSlide(now, 1, -1);
+    const firstNow = now.extraSlides![0].id;
+    expect(firstNow).not.toBe(second);
+    rebaseSession(session, game, edited);
+    expect(ids(session, `q:${clue.id}:0`)).toEqual([onSecond.id]);
+    expect(ids(session, `q:${clue.id}:${firstNow}`)).toEqual([onFirst.id]);
+    expect(session.stageItems?.[`q:${clue.id}:${second}`]).toBeUndefined();
+    // The answer's and the ones on every screen stay where they are.
+    expect(ids(session, `a:${clue.id}`)).toEqual([onAnswer.id]);
+    expect(ids(session, STAGE_EVERY)).toEqual([every.id]);
+    expect(session.liveSlides).toEqual([`q:${clue.id}:0`, `a:${clue.id}`]);
+    // Undo takes the item off the slide it's on now, and leaves the other slide's alone.
+    undoAction(session, edited);
+    expect(session.stageItems?.[`q:${clue.id}:0`]).toBeUndefined();
+    expect(ids(session, `q:${clue.id}:${firstNow}`)).toEqual([onFirst.id]);
+    redoAction(session, edited);
+    expect(ids(session, `q:${clue.id}:0`)).toEqual([onSecond.id]);
+  });
+
+  it('keeps the first slide’s items with it when a slide is put before it, and drops those of a slide taken out', () => {
+    const { game, clue, session, second, onFirst, onSecond } = withItems();
+    const edited = { ...clone(game), id: 'edited' };
+    const now = (edited.rounds[0] as BoardRound).categories[0].clues[0];
+    // A new slide after the first, moved to the front; the old second slide taken out.
+    addClueSlide(now, 0);
+    moveClueSlide(now, 1, -1);
+    now.extraSlides = now.extraSlides!.filter((sl) => sl.id !== second);
+    expect(now.extraSlides).toHaveLength(1);
+    rebaseSession(session, game, edited);
+    expect(ids(session, `q:${clue.id}:${now.extraSlides[0].id}`)).toEqual([onFirst.id]);
+    expect(session.stageItems?.[`q:${clue.id}:0`]).toBeUndefined();
+    expect(
+      Object.values(session.stageItems!)
+        .flat()
+        .some((e) => e.id === onSecond.id),
+    ).toBe(false);
+    expect(session.liveSlides).toEqual([`a:${clue.id}`]);
   });
 });
 

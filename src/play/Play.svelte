@@ -367,7 +367,7 @@
     stageMoment,
     toStage,
   } from '../lib/stageitems';
-  import { stageSel, unpick } from './stagepick.svelte';
+  import { endStageDrag, stageSel, unpick } from './stagepick.svelte';
   import {
     addPicture,
     addPictureFile,
@@ -3425,6 +3425,8 @@
    * picker, a Players or Final change). Returns what it took back, or null with nothing to undo.
    */
   function undoOnce(): string | null {
+    // (An item being dragged: the drag ends first, as its own step, and that's the one taken back.)
+    endStageDrag();
     followPasses();
     undoIntoFinal();
     const next = nextUndo(session);
@@ -3454,6 +3456,8 @@
 
   /** One Redo, back the way the Undos went. Returns what it brought back, or null with nothing to redo. */
   function redoOnce(): string | null {
+    // (An item being dragged: the drag ends first, as its own step. A new step leaves nothing to redo.)
+    endStageDrag();
     followPasses();
     const finalWas = session.phase === 'final' ? session.finalStep : undefined;
     // A Redo back onto the Final's question starts its countdown and think music again (as N did); onto the answer, the music stops.
@@ -4059,9 +4063,16 @@
     else openItemsEdit(id);
   }
 
+  /**
+   * The stage's items in the full editor (or, with `image`, one picture in the picture editor). In one window the full
+   * editor shows every item kept with the one it opens for, on stream: none of them may still be covered, whichever way
+   * it's opened (Enter, a double-click, the menu).
+   */
   function openItemsEdit(id?: string, image = false): void {
     const key = id ? findItem(session, id)?.key : momentKey;
     if (!key) return;
+    if (!image && !dual && (session.stageItems?.[key] ?? []).some((x) => isCovered(x, session.uncovered)))
+      return void toast('Uncover them first: in one window, viewers see the editor and everything in it', 4000);
     itemsEdit = { key, id, image };
   }
 
@@ -4071,12 +4082,7 @@
       e,
       itemMenu(session, id, momentKey, {
         edit: () => editItem(id),
-        advanced: () => {
-          // (The editor shows every item kept with it: in one window, none of them may still be covered.)
-          if (!dual && findItem(session, id)?.list.some((x) => isCovered(x, session.uncovered)))
-            return void toast('Uncover them first: in one window, viewers see the editor and everything in it', 4000);
-          openItemsEdit(id);
-        },
+        advanced: () => openItemsEdit(id),
         picked: (x) => (stageSel.id = x),
         copy: () => copyFromMenu((d) => copyItem(game, session, id, d)),
       }),

@@ -49,7 +49,8 @@
   import { announce } from '../../lib/announce';
   import { copyIsTheBrowsers } from '../../lib/undokeys';
   import { dropdown } from '../../lib/menustate.svelte';
-  import { addMediaFile, mediaUrls, slideImageSize, type LinkAdded } from '../../lib/media.svelte';
+  import { ACCEPT, addMediaFile, canPlay, mediaUrls, slideImageSize, type LinkAdded } from '../../lib/media.svelte';
+  import { pickFile } from '../../lib/fileio';
   import { previewMediaScope } from '../../lib/mediactl.svelte';
   import { isGameDrop } from '../../lib/mediadrop';
   import { checkAdded } from '../../lib/shrink/checks.svelte';
@@ -122,6 +123,7 @@
     nouns = SLIDE_NOUNS,
     overlay,
     coverable = false,
+    quiet = false,
   }: {
     slide: Slide;
     /** The main text elements "Use this style elsewhere" restyles for a scope (the host knows the round). */
@@ -178,6 +180,12 @@
     overlay?: Snippet;
     /** Its items can be covered in play (Inspector's Covered in play): a clue's slides, a Final's, a slides round's, the tiebreaker's. Never a 🤫 card's. */
     coverable?: boolean;
+    /**
+     * On stream (the stage's items edited in play, in one window): nothing here names a file. A picture, video, sound
+     * or font is taken from this computer, in the computer's own window, not from the game's files (the picker lists
+     * them by name); what's added is named by what it is, so Layers never shows its file's name; a toast doesn't either.
+     */
+    quiet?: boolean;
   } = $props();
   setSlideNouns(() => nouns);
   let editingImage = $state<string | null>(null);
@@ -452,15 +460,18 @@
     if (kind === 'image') {
       const { w, h } = await slideImageSize(id);
       const el = newImageEl(id, w, h);
+      if (quiet) el.name = 'Picture';
       // Not dropped somewhere: clear of the text (a question alone moves into a band under the picture, the same step).
       add(el, at, at ? undefined : () => placeNewPicture(slide.elements, el), true);
     } else if (kind === 'video') {
       const v = newVideoEl(id);
+      if (quiet) v.name = 'Video';
       if (gif) Object.assign(v, { loop: true, muted: true });
       // Clear of the text, as a picture is.
       add(v, at, at ? undefined : () => placeNewPicture(slide.elements, v), true);
     } else if (kind === 'audio') {
       const a = newAudioEl(id);
+      if (quiet) a.name = 'Sound';
       // Beside the speakers already there, clear of the text where there's room (never on top of the last one).
       add(a, at, at ? undefined : () => placeSpeaker(slide.elements, a), true);
     } else if (kind === 'font') {
@@ -486,6 +497,8 @@
       if (el && (el.kind === 'image' || el.kind === 'video' || el.kind === 'audio'))
         edit(() => {
           el.media = id;
+          // (On stream: one with no name of its own would show its new file's in Layers.)
+          if (quiet) el.name ??= el.kind === 'image' ? 'Picture' : el.kind === 'video' ? 'Video' : 'Sound';
           if (el.kind === 'image') {
             el.editedMedia = undefined;
             el.edits = undefined;
@@ -498,6 +511,39 @@
   }
 
   const KIND_WORD: Partial<Record<MediaKind, string>> = { image: 'a picture', video: 'a video', audio: 'a sound' };
+
+  /**
+   * Ask for a file: a picture, video or sound to add, or to put in place of item `rep`'s; a font. From the game's files
+   * and this computer's (the picker, dropping from `from`), or on stream (`quiet`) from this computer only.
+   */
+  function pick(kind: MediaKind, rep: string | null = null, from?: HTMLElement): void {
+    if (quiet) return void pickOwn(kind, rep);
+    replacing = rep;
+    picker = kind;
+    pickerFrom = from;
+  }
+
+  /** On stream: a file from this computer, in the computer's own window, then as one picked in the picker is. */
+  async function pickOwn(kind: MediaKind, rep: string | null): Promise<void> {
+    const file = await pickFile(ACCEPT[kind]);
+    if (!file) return;
+    try {
+      // The file and the item it makes: one step.
+      await undoApi.stepAsync(null, async () => {
+        const ref = await addMediaFile(game, file, file.name, {}, { quiet: true });
+        if ((ref.kind === 'font') !== (kind === 'font')) throw new Error('another kind of file');
+        if ((ref.kind === 'video' || ref.kind === 'audio') && !canPlay(ref.mime))
+          toast('⚠ This browser may not play that file. Try converting it to MP4 (H.264) or MP3.');
+        // (Never shown: `picked` reads which button asked, and takes them back at once.)
+        replacing = rep;
+        picker = kind;
+        await picked(ref.id);
+      });
+    } catch {
+      // (The toast is on stream: it doesn't name the file.)
+      toast(`That file isn’t ${kind === 'font' ? 'a font' : (KIND_WORD[kind] ?? 'one')} that can be used here`, 4000);
+    }
+  }
 
   /** A finished freehand stroke (slide coordinates) becomes a 'path' shape sized to fit it. */
   function addDrawing(pts: [number, number][], closed: boolean): void {
@@ -567,11 +613,12 @@
     return undoApi.stepAsync(null, async () => {
       for (const file of Array.from(files)) {
         try {
-          const ref = await addMediaFile(game, file);
-          checkAdded(ref);
+          const ref = await addMediaFile(game, file, file.name, {}, { quiet });
+          if (!quiet) checkAdded(ref);
           await addMedia(ref.kind, ref.id, at);
         } catch (e) {
-          toast((e as Error).message);
+          // (On stream the toast doesn't name the file.)
+          toast(quiet ? 'That file isn’t a picture, video or sound that can be used here' : (e as Error).message);
         }
       }
     });
@@ -703,9 +750,7 @@
     } else if (a === 'rename' && single) renameInLayers(single);
     else if (a === 'replace' && (single?.kind === 'image' || single?.kind === 'video' || single?.kind === 'audio')) {
       // As the panel's 🔁 Use another picture… (video…, sound…) does (its picker drops from there).
-      pickerFrom = root?.querySelector<HTMLElement>('.insp [data-replace]') ?? undefined;
-      replacing = single.id;
-      picker = single.kind;
+      pick(single.kind, single.id, root?.querySelector<HTMLElement>('.insp [data-replace]') ?? undefined);
     } else if (a === 'edit-image' && single?.kind === 'image') editingImage = single.id;
     else if (a === 'edit-media' && (single?.kind === 'video' || single?.kind === 'audio')) openMediaDialog({ mode: 'edit', id: single.media, item: single });
     else if (a === 'edit' && single) openEditor(single);
@@ -1163,7 +1208,7 @@
 <svelte:window onkeydowncapture={(e) => !editingImage && onkey(e)} {oncopy} {oncut} {onpaste} />
 
 {#if imageEl}
-  <ImageEditor el={imageEl} onclose={() => (editingImage = null)} />
+  <ImageEditor el={imageEl} onclose={() => (editingImage = null)} {quiet} />
 {/if}
 {#if menu}
   {@const at = menu.at}
@@ -1251,28 +1296,31 @@
             >↺ {themedBg ? 'Theme color' : 'Default color'}</button
           >
         </div>
-        <div class="bg-row">
-          {#if slide.background.image}
-            <img class="bg-thumb" src={mediaUrls[slide.background.image]} alt="The {nouns.page}’s background" draggable="false" />
-            {#if fileDeleted(game, slide.background.image)}<span class="bg-gone" title="Not saved with the game (Undo in 🕘 History, or Change…)"
-                >⚠ Its file was deleted</span
-              >{/if}
-            <button
-              class="small"
-              onclick={() => ((bgMenu = false), (picker = 'image'), (replacing = 'bg'))}
-              title="Another picture behind everything on the {nouns.page}">Change…</button
-            >
-            <button
-              class="small"
-              onclick={() => edit(() => delete slide.background.image)}
-              title="Take the picture off (the color stays; the file stays in 🖼️ Media)">⌫ Clear picture</button
-            >
-          {:else}
-            <button onclick={() => ((bgMenu = false), (picker = 'image'), (replacing = 'bg'))} title="A picture behind everything on the {nouns.page}"
-              >🖼️ Add a picture…</button
-            >
-          {/if}
-        </div>
+        <!-- (On stream there's no picture to pick here: the picker lists the game's files by name.) -->
+        {#if !quiet}
+          <div class="bg-row">
+            {#if slide.background.image}
+              <img class="bg-thumb" src={mediaUrls[slide.background.image]} alt="The {nouns.page}’s background" draggable="false" />
+              {#if fileDeleted(game, slide.background.image)}<span class="bg-gone" title="Not saved with the game (Undo in 🕘 History, or Change…)"
+                  >⚠ Its file was deleted</span
+                >{/if}
+              <button
+                class="small"
+                onclick={() => ((bgMenu = false), (picker = 'image'), (replacing = 'bg'))}
+                title="Another picture behind everything on the {nouns.page}">Change…</button
+              >
+              <button
+                class="small"
+                onclick={() => edit(() => delete slide.background.image)}
+                title="Take the picture off (the color stays; the file stays in 🖼️ Media)">⌫ Clear picture</button
+              >
+            {:else}
+              <button onclick={() => ((bgMenu = false), (picker = 'image'), (replacing = 'bg'))} title="A picture behind everything on the {nouns.page}"
+                >🖼️ Add a picture…</button
+              >
+            {/if}
+          </div>
+        {/if}
         <hr />
         <button
           onclick={() => ((bgMenu = false), edit(() => (slide.background = {}), `Reset the ${nouns.page} background`))}
@@ -1309,15 +1357,21 @@
     <fieldset class="tools" class:wraps={!!tools} disabled={previewing}>
       <button onclick={() => addText()} title="Add a text box">🅣 Text</button>
       <div class="pop">
-        <button onclick={() => (picker = 'image')} title="Add a picture: upload one, link to one online, or reuse one from this game">🖼️ Picture</button>
+        <button onclick={() => (quiet ? pick('image') : (picker = 'image'))} title="Add a picture: upload one, link to one online, or reuse one from this game"
+          >🖼️ Picture</button
+        >
         {#if picker === 'image' && !replacing}<MediaPicker kind="image" onpick={picked} onclose={() => (picker = null)} />{/if}
       </div>
       <div class="pop">
-        <button onclick={() => (picker = 'video')} title="Add a video: upload one, link to one online, or reuse one from this game">🎞️ Video</button>
+        <button onclick={() => (quiet ? pick('video') : (picker = 'video'))} title="Add a video: upload one, link to one online, or reuse one from this game"
+          >🎞️ Video</button
+        >
         {#if picker === 'video' && !replacing}<MediaPicker kind="video" onpick={picked} onclose={() => (picker = null)} />{/if}
       </div>
       <div class="pop">
-        <button onclick={() => (picker = 'audio')} title="Add a sound: upload one, link to one online, or reuse one from this game">🔊 Sound</button>
+        <button onclick={() => (quiet ? pick('audio') : (picker = 'audio'))} title="Add a sound: upload one, link to one online, or reuse one from this game"
+          >🔊 Sound</button
+        >
         {#if picker === 'audio' && !replacing}<MediaPicker kind="audio" onpick={picked} onclose={() => (picker = null)} />{/if}
       </div>
       <div class="pop">
@@ -1588,9 +1642,7 @@
         onorder={order}
         onreplace={(from) => {
           if (single && (single.kind === 'image' || single.kind === 'video' || single.kind === 'audio')) {
-            replacing = single.id;
-            picker = single.kind;
-            pickerFrom = from;
+            pick(single.kind, single.id, from);
           }
         }}
         onapplystyle={styletargets ? applyStyle : undefined}
@@ -1598,9 +1650,7 @@
         {styleslides}
         {stylescope}
         onuploadfont={(from) => {
-          replacing = null;
-          picker = 'font';
-          pickerFrom = from;
+          pick('font', null, from);
         }}
         {objectsection}
         aligns={lineUp}

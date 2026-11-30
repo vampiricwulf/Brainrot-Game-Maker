@@ -287,19 +287,26 @@ export function coverablesNow(slide: Slide | undefined, items: SlideElement[]): 
 // ---------- Making items ----------
 
 /**
- * Keep a box on the stage: at least MIN_ON of it stays in sight, whatever its size. A turned box is kept by what shows
- * of it (the box around it, turned), not by its unturned box, which may be all off the stage when it's turned.
+ * Keep a box on the stage: at least MIN_ON of it stays in sight, whatever its size and however it's turned. The box, as
+ * it's drawn (turned), must cover the spot nearest its centre that's MIN_ON inside the stage: it's moved the least that
+ * gets it there. (Not by the box around the turned one: at a corner that one can be on the stage with nothing in it.)
  */
 const MIN_ON = 60;
 export function clampOnStage<T extends { x: number; y: number; w: number; h: number; rotation?: number }>(el: T): { x: number; y: number } {
   const r = ((el.rotation ?? 0) * Math.PI) / 180;
-  const [cos, sin] = [Math.abs(Math.cos(r)), Math.abs(Math.sin(r))];
-  // Half the width and height of what shows, around the box's centre.
-  const hw = (el.w * cos + el.h * sin) / 2;
-  const hh = (el.w * sin + el.h * cos) / 2;
-  const cx = Math.min(SLIDE_W - MIN_ON + hw, Math.max(MIN_ON - hw, el.x + el.w / 2));
-  const cy = Math.min(SLIDE_H - MIN_ON + hh, Math.max(MIN_ON - hh, el.y + el.h / 2));
-  return { x: Math.round(cx - el.w / 2), y: Math.round(cy - el.h / 2) };
+  const [cos, sin] = [Math.cos(r), Math.sin(r)];
+  const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const cx = el.x + el.w / 2;
+  const cy = el.y + el.h / 2;
+  // The spot to cover, from the centre, along the box's own sides.
+  const dx = within(cx, MIN_ON, SLIDE_W - MIN_ON) - cx;
+  const dy = within(cy, MIN_ON, SLIDE_H - MIN_ON) - cy;
+  const vx = dx * cos + dy * sin;
+  const vy = -dx * sin + dy * cos;
+  // How far it's outside the box (along its sides), turned back to the stage's: the box moves by that.
+  const ex = vx - within(vx, -el.w / 2, el.w / 2);
+  const ey = vy - within(vy, -el.h / 2, el.h / 2);
+  return { x: Math.round(cx + ex * cos - ey * sin - el.w / 2), y: Math.round(cy + ex * sin + ey * cos - el.h / 2) };
 }
 
 /** A box of w×h centred on a point, kept on the stage (the middle of the stage with no point). */

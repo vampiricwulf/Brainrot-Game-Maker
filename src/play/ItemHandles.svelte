@@ -14,7 +14,7 @@
   import { SLIDE_H, SLIDE_W, type SlideElement } from '../lib/model';
   import { STILL_PX } from '../lib/longpress';
   import { clampOnStage, coverLabel, isCovered, itemNoun, movedBy, resizedBy, rotatedTo, toStage } from '../lib/stageitems';
-  import { stageSel, unpick } from './stagepick.svelte';
+  import { dragEnderIs, endStageDrag, setDragEnder, stageSel, unpick } from './stagepick.svelte';
 
   let {
     items,
@@ -164,9 +164,10 @@
     if (e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
     measure();
-    // (A drag still under way, its pointer lost without a word, the item taken off under it: it ends here, as one step.)
+    // (A drag still under way, its pointer lost without a word, the item taken off under it: it ends here, as one step.
+    // Another layer's too.)
+    endStageDrag();
     if (drag) endDrag();
-    // (One left by another layer's drag, its item gone with it: play is saved again.)
     stageSel.dragging = false;
     const wasPicked = stageSel.id === el.id;
     stageSel.id = el.id;
@@ -187,6 +188,8 @@
       holder,
       touch: e.pointerType !== 'mouse',
     };
+    // (From the press on, not the first move: one put down before it moved can't turn into a drag on a later hover.)
+    setDragEnder(endDrag);
     try {
       holder.setPointerCapture(e.pointerId);
     } catch {
@@ -200,6 +203,8 @@
   function move(e: PointerEvent): void {
     const d = drag;
     if (!d || !ours(e)) return;
+    // (A mouse with no button down isn't dragging: a release that never got here, its handle gone under it.)
+    if (e.pointerType === 'mouse' && e.buttons === 0) return endDrag();
     const dx = (e.clientX - d.sx) / scale();
     const dy = (e.clientY - d.sy) / scale();
     // A finger held still drifts a little: it's no drag until it goes further than a long press allows.
@@ -251,6 +256,7 @@
     if (drag && !ours(e)) return;
     const d = drag;
     drag = null;
+    if (dragEnderIs(endDrag)) setDragEnder(null);
     stageSel.dragging = false;
     guides = { x: [], y: [] };
     if (!d) return;
@@ -270,6 +276,7 @@
   function endDrag(): void {
     const d = drag;
     drag = null;
+    if (dragEnderIs(endDrag)) setDragEnder(null);
     stageSel.dragging = false;
     guides = { x: [], y: [] };
     clearTimeout(uncoverSoon);
@@ -304,6 +311,8 @@
   // A press on the stage beside the picked item puts it down, and that click does nothing else (a tile stays shut).
   let swallow = false;
   function pressAnywhere(e: PointerEvent): void {
+    // (A second finger, a palm beside the item, puts nothing down: the first one's drag goes on.)
+    if (!e.isPrimary) return;
     if (!stageSel.id || !layer) return;
     const t = e.target instanceof Element ? e.target : null;
     // (A press on any item's hit box or handle, this layer's or another's, is that item's.)
@@ -327,9 +336,10 @@
   // A press that never became a click (let go off the window, a touch that became a scroll): the next click is a click.
   const pressOver = () => swallow && setTimeout(() => (swallow = false), 0);
   onDestroy(() => {
+    // (Gone mid-drag, the stage moved on by a key: the drag ends as its step, and play is saved again.)
+    if (drag) endDrag();
+    if (dragEnderIs(endDrag)) setDragEnder(null);
     clearTimeout(uncoverSoon);
-    // (Gone mid-drag, the stage moved on by a key: play is saved again.)
-    if (drag) stageSel.dragging = false;
   });
 </script>
 
@@ -337,7 +347,8 @@
 
 <div class="item-handles" class:placed={kind === 'placed'} bind:this={layer} style:--k={k}>
   {#each pressable as el (el.id)}
-    <!-- (Tab reaches it and picks it: then the keys act on it from the host's window, Delete, Enter, the arrows, the menu key.) -->
+    <!-- (Tab reaches it and picks it: then the keys act on it from the host's window, Delete, Enter, the arrows, the menu key.
+         data-no-rescue: when what had the keys goes, a deleted item say, they never land on another item, which would pick it.) -->
     <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events, a11y_no_noninteractive_tabindex -->
     <div
       class="hit"
@@ -346,6 +357,7 @@
       data-stage-item={kind === 'stage' ? el.id : undefined}
       data-placed-item={kind === 'placed' ? el.id : undefined}
       tabindex="0"
+      data-no-rescue
       role="group"
       aria-label={named(el)}
       onfocus={(e) => focused(e, el)}
