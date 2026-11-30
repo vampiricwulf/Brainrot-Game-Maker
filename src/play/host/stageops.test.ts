@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
+import { clipboard } from '../../lib/clipboard.svelte';
 import { newSession } from '../../lib/session';
-import { setCover } from '../../lib/stageitems';
+import { livePictureItem, liveTextItem, setCover } from '../../lib/stageitems';
 import { jeopardyGame } from '../../lib/testgame';
-import { addText, coverAll, deleteItem, duplicate, nudgeItem, uncover, uncoverAll } from './stageops';
+import { addText, coverAll, deleteItem, duplicate, nudgeItem, pasteItems, uncover, uncoverAll } from './stageops';
 
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
 
@@ -37,5 +38,28 @@ describe('stage items said to a screen reader', () => {
     expect(deleteItem(session, a.id)).toBe(true);
     expect(said().at(-1)).toMatch(/taken off the stage$/);
     expect(said().join(' ')).not.toMatch(/secret/i);
+  });
+});
+
+describe('items pasted on the stage', () => {
+  it('names a pasted picture by what it is, never its file or an editor’s layer name, and a text box gets no name', () => {
+    const game = jeopardyGame();
+    const session = newSession(game);
+    const was = clipboard.elements;
+    // (As copied in the editor: the picture named after its file, the text box renamed in Layers.)
+    clipboard.elements = [
+      { ...livePictureItem('m_secret', { w: 400, h: 300 }), name: 'secret-zqxw.png' },
+      { ...liveTextItem('The answer'), name: 'The answer layer' },
+    ];
+    try {
+      expect(pasteItems(game, session, 'k')).toBeTruthy();
+      const pasted = session.stageItems?.k ?? [];
+      expect(pasted.map((el) => el.kind)).toEqual(['image', 'text']);
+      expect(pasted[0].name).toBe('Picture');
+      expect(pasted[1].name).toBeUndefined();
+      expect(JSON.stringify(pasted)).not.toMatch(/zqxw|layer/);
+    } finally {
+      clipboard.elements = was;
+    }
   });
 });

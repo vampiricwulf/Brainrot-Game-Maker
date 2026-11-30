@@ -10,7 +10,9 @@
 // copy shows a covered picture faded. In one window no file name reaches the host panel or a toast.
 // A touch screen: a finger takes a handle or the knob a little outside it, a long press on a picked covered item opens
 // its menu and doesn't uncover it, and one on the stage beside a picked item opens a menu at once. The keys: Tab picks
-// an item (named by what it is and its cover, never its words or file), and Shift+F10 opens its menu.
+// an item (named by what it is and its cover, never its words or file), and Shift+F10 opens its menu. A drag cut short by
+// Undo (the item gone from under the pointer) leaves play saved as ever. A hidden covered item has no box to press in one
+// window: the Covered row uncovers it.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -436,10 +438,10 @@ try {
   await until(async () => (await items.count()) === 3, 'one Ctrl+Z takes back the whole edit');
 
   section('A drag is saved once it’s let go');
-  /** The last item's place on the stage, as a share of the stage's size. */
-  const placeOf = async () => {
+  /** An item's place on the stage (the last one's), as a share of the stage's size. */
+  const placeOf = async (/** @type {import('playwright-core').Locator} */ item = items.last()) => {
     const st = /** @type {{ x: number, y: number, width: number, height: number }} */ (await stage.locator('.stage').boundingBox());
-    const b = /** @type {{ x: number, y: number }} */ (await items.last().boundingBox());
+    const b = /** @type {{ x: number, y: number }} */ (await item.boundingBox());
     return { x: (b.x - st.x) / st.width, y: (b.y - st.y) / st.height };
   };
   const before = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.last().boundingBox());
@@ -448,6 +450,36 @@ try {
   await page.mouse.move(before.x + before.width / 2 - 80, before.y + before.height / 2 - 40, { steps: 6 });
   await page.mouse.up();
   const dragged = await placeOf();
+  // A drag cut short: Ctrl+Z twice with the button down takes back the move, then the item itself, so it's gone from
+  // under the pointer before the button comes up. Play is saved again all the same: a change made by the keys after it
+  // (no press on an item, which would end any drag left open) is there after a reload.
+  await page.evaluate((b64) => {
+    const bin = atob(b64);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const dt = new DataTransfer();
+    dt.items.add(new File([u], 'short-zqxw.png', { type: 'image/png' }));
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, files.blue.toString('base64'));
+  await until(async () => (await items.count()) === 4, 'a picture pasted on the board, to drag');
+  const short = /** @type {{ x: number, y: number, width: number, height: number }} */ (await stage.locator('[data-stage-item].picked').boundingBox());
+  await page.mouse.move(short.x + short.width / 2, short.y + short.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(short.x + short.width / 2 + 70, short.y + short.height / 2 + 30, { steps: 6 });
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await items.count()) === 3, 'two Ctrl+Z in the middle of a drag took the dragged picture off');
+  await page.mouse.up();
+  // (The keys may be on an item still, from a click on it a while back: Tab picks the one it comes to.)
+  await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur());
+  for (let i = 0; i < 80 && !(await page.evaluate(() => !!document.activeElement?.matches('[data-stage-item]'))); i++) await page.keyboard.press('Tab');
+  const nudgedId = await stage.locator('[data-stage-item].picked:focus').getAttribute('data-stage-item');
+  const nudgedItem = stage.locator(`[data-stage-item="${nudgedId}"]`);
+  const unmoved = await placeOf(nudgedItem);
+  await page.keyboard.press('Shift+ArrowDown');
+  await until(async () => (await placeOf(nudgedItem)).y > unmoved.y + 0.02, 'the arrows moved an item reached with Tab');
+  const nudged = await placeOf(nudgedItem);
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(1500);
   await page.reload();
   await page.getByRole('button', { name: 'Resume game' }).click();
@@ -459,6 +491,29 @@ try {
     Math.abs(after.x - dragged.x) < 0.005 && Math.abs(after.y - dragged.y) < 0.005,
     `the dragged item is where it was let go after a reload (${JSON.stringify({ dragged, after })})`,
   );
+  const kept = await placeOf(nudgedItem);
+  assert(
+    Math.abs(kept.x - nudged.x) < 0.005 && Math.abs(kept.y - nudged.y) < 0.005,
+    `a move made after a drag was cut short by Undo is saved too (${JSON.stringify({ unmoved, nudged, kept })})`,
+  );
+
+  section('One window: a hidden covered item has nothing to press, and comes back from the Covered row');
+  const hiddenId = await items.last().getAttribute('data-stage-item');
+  await items.last().click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /with nothing \(hidden\)/ })
+    .click();
+  await until(async () => (await items.count()) === 2, 'covered with nothing, it has no box to press on stream');
+  assertEq(await stage.locator(`[data-stage-item="${hiddenId}"]`).count(), 0, 'the hidden one is the one with no box');
+  assertEq(await stage.locator('.hit.picked').count(), 0, 'and no picked frame shows where it is');
+  await row.locator(`[data-cover="${hiddenId}"]`).click();
+  await until(async () => (await items.count()) === 3, 'its button in the Covered row uncovers it: its box is back');
+  // (As it was: uncovered, then its cover, taken back.)
+  await page.keyboard.press('Control+z');
+  await until(async () => (await items.count()) === 2, 'Ctrl+Z hid it again');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await items.count()) === 3, 'and Ctrl+Z again took its cover off');
+  assertEq(await row.locator(`[data-cover="${hiddenId}"]`).count(), 0, 'it left the Covered row');
 
   section('A touch screen: a finger takes the handles, a long press opens a menu and uncovers nothing');
   const last = items.last();
@@ -503,8 +558,14 @@ try {
   const focused = page.locator('[data-stage-item]:focus');
   assertEq(await focused.count(), 1, 'Tab reaches an item on the stage');
   assert(await focused.evaluate((e) => e.classList.contains('picked')), 'and picks it');
-  const names = (await items.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).join(' | ');
-  assert(/^(Picture|Text box) \d/.test(names) && /covered: \d/.test(names), `each item is named by what it is and its cover: ${names}`);
+  const each = await items.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+  const names = each.join(' | ');
+  assert(
+    each.length > 1 &&
+      each.every((n) => /^(Picture|Text box) \d+ on the stage( \(covered: [^)]+\))?$/.test(n)) &&
+      each.some((n) => /\(covered: \d+\)$/.test(n)),
+    `each item is named by what it is, its number and its cover, and nothing else: ${names}`,
+  );
   assert(!names.includes('zqxw') && !names.includes('Hello'), 'no item is named by its file or its words');
   // (One hanging off the stage, reached by the keys, doesn't scroll the stage over.)
   const shifted = await focused.evaluate(async (hit) => {

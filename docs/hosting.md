@@ -146,7 +146,8 @@ words on the stage, say to show a meme or write who's winning a side bet. Not in
   it. Hold `Shift` to move in a straight line, to stretch a picture out of shape (or keep a text box's shape), or to
   turn in 15° steps. As you drag, it snaps to the middle and edges of the stage and of the other items, with a pink
   guide line (hold `Alt` to move it freely). The arrow keys move the picked one too (`Shift`: further). Click beside
-  it, or press `Esc`, to put it down: that click does nothing else, so it won't open a tile by accident.
+  it, or press `Esc`, to put it down: that click does nothing else, so it won't open a tile by accident. Without a
+  mouse, `Tab` picks each one in turn and `Shift+F10` opens its menu; on a touch screen, a long press opens it.
 - **Its menu** (right-click it): ✎ Edit its words… or 🎨 Edit the picture… (also a double-click or `Enter`), a text
   box's 🔠 Bigger text and 🔡 Smaller text, ⚙ Advanced edit… (style, size, layers: the slide editor), 📋 Copy
   (`Ctrl+C`), ⧉ Duplicate (`Ctrl+D`), ⬆ Bring to front, ⬇ Send to back,
@@ -159,7 +160,8 @@ words on the stage, say to show a meme or write who's winning a side bet. Not in
 
 In a single window viewers see everything you do, the frame and handles too, and the advanced editor says so. There
 **🖼️ Picture here…** opens a file from your computer instead of the game's pictures (whose names could give an answer
-away), and undo steps say "a picture", never its name or words.
+away), and undo steps say "a picture", never its name or words. The advanced editor takes pictures, videos and
+sounds from your computer there too, and doesn't open while something on that screen is still covered.
 
 ### Pictures you placed in the editor
 

@@ -69,12 +69,14 @@ See [Hosting a game](hosting.md) for how the show runs.
 
 ## A picture or text box on the stage
 
-With one you put on the stage picked (click it), these keys act on it first (it's put down when the moment changes or
+With one you put on the stage picked (click it, or `Tab` to it), these keys act on it first (it's put down when the moment changes or
 you click the host panel; `Enter` still awards with players picked, and the arrows still seek a video or sound on
 screen):
 
 | Key | Action |
 |---|---|
+| `Tab` | Pick the next one (on past the last, it's put down) |
+| `Shift+F10` | Its menu (cover, duplicate, delete…) |
 | `Esc` | Put it down |
 | `Delete` or `Backspace` | Take it off the stage |
 | `Enter` | Edit it: a text box's words, or the picture editor |

@@ -3,7 +3,8 @@
 // partner's side as it opens, the stage says "Ann vs everyone else" and "everyone else describes → Ann guesses", and ✔ Got
 // it scores everyone on both sides (each the side's share). The wheel picks partners: it spins until there are as many as
 // the clue wants, never one twice, then Show question ▶. Two teams made as it opens: each player's chip puts them on the
-// other side, then the picker's, then out; PARTNER UP! shows both sides. And the editor's Who plays sets it.
+// other side, then the picker's, then out; PARTNER UP! shows both sides. And the editor's Who plays sets it. With the
+// countdown running, taking the other side's lead out of the game leaves the clue where it is, the next one leading.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -21,6 +22,7 @@ import {
   resultsPath,
   section,
   stageBoxIn,
+  toastsIn,
   until,
 } from './helpers.mjs';
 
@@ -238,6 +240,27 @@ try {
     `the describer’s card goes to the whole describing side (${giverCard})`,
   );
   assert(/Cat \(guesser\)/.test(guesserCard) && /Dan \(guesser\)/.test(guesserCard), `the guesser’s card goes to the whole guessing side (${guesserCard})`);
+
+  section('The other side’s lead taken out with the countdown running: the next one leads, the clue goes on');
+  // (Ann leads the describing side, Bob with her.)
+  // (A moment after the question went up: Enter right behind it starts nothing.)
+  await page.waitForTimeout(1100);
+  await page.keyboard.press('Enter');
+  await stage.locator('.timer').waitFor();
+  await page.getByRole('button', { name: '👥 Players' }).click();
+  await page.getByRole('button', { name: 'Remove Ann' }).click();
+  await page.locator('.modal .ask').getByRole('button', { name: 'Remove', exact: true }).click();
+  await until(
+    async () => (await toastsIn(page).allInnerTexts()).some((t) => t.includes('Ann left: Bob leads the other side now')),
+    'the toast names the new lead',
+  );
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  assertEq(await stage.locator('[data-partner-up]').count(), 0, 'the clue isn’t back at PARTNER UP!');
+  assert(
+    (await stage.locator('[data-partner-badge]').innerText()).includes('Bob describes → 🎯 Cat & Dan guess'),
+    'the question stays up, Bob describing alone',
+  );
+  assertEq(await stage.locator('.timer').count(), 1, 'and the countdown is still on');
   assertEq(errors, [], 'no errors');
   console.log('Partner sides passed.');
 } catch (e) {

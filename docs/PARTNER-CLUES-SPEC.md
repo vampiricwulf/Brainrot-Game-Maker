@@ -2595,8 +2595,9 @@ other side; otherwise the names are listed.
   for the next spin). A chip, or the player's number, puts them on the other side or takes them off it. With only one
   other player in the game, they're the partner as the tile opens, as in §6.1.
 - **The picker against everyone else:** "Against everyone (press to leave one out):". Everyone else is on the other
-  side as the tile opens. A chip press leaves one out, and another puts them back. There's no wheel. A player put back
-  into the game (or a change of picker) fills the side again with everyone who isn't on it.
+  side as the tile opens. A chip press leaves one out, and another puts them back. There's no wheel: `W` says so
+  ("No wheel with everyone against the picker…"), and the stage's menu has no Spin. A player put back into the game
+  (or a change of picker) fills the side again with everyone who isn't on it.
 - **Two teams you make:** "Make the teams (each press: the other side, then theirs, then out):". Each press on a
   player's chip (or their number, 1–9) moves them on: the other side → the picker's side → out. 🎡 Spin for a partner
   is offered until the other side has its first player.
@@ -2604,6 +2605,10 @@ other side; otherwise the names are listed.
 While the wheel turns the chips are greyed ("Still spinning"). Pressing the picker's own number says they picked it:
 they're on their own side. Each press is announced ("Cat is on Ann's side", "Cat is on the other side", "Cat isn't
 playing it").
+
+A side is never Solo. With nobody on the other side at Show question ▶ (every other player left out, or all of them on
+the picker's side), the check before it (§6.9) says "Nobody is on the other side." and offers each player by name or
+number ("Cat → the other side": they go onto it, never moved on as a chip press would) and ↩ Put back, never Solo.
 
 - **Stream:** PARTNER UP! shows each side's plates, the picker's first, "vs" between: all of a side of up to 3, else
   2 and then how many more ("+3"). When
@@ -2635,12 +2640,15 @@ before, for anyone.
 - **Got it** when any guesser is marked right. **Judged** once everyone on both sides has a mark, from the buttons or by
   hand (§6.6, §9.4: the buttons score only those with no mark yet).
 - **The guessers' lead picks next** (§9.2): the picker when the picker's side guesses.
+- **The score log** names everyone on each side, as a row is read later on its own: "partner clue: Bob & Dan
+  described, Ann & Cat guessed".
 - **Steal on a miss** (§8.3): everyone on either side is locked out. The picker against everyone leaves nobody to steal
   it, unless someone was left out.
 
 ### 25.7 Players leaving, Undo, reload
 
-- A player on a side who is taken out of the game just leaves the side (the partner's lead too: the next on it leads).
+- A player on a side who is taken out of the game just leaves the side (the partner's lead too: the next on it leads,
+  a toast says who, and the clue stays where it is, its countdown and its wheel too).
   When the picker goes, it's back to choosing from scratch (the sides too); when the last player on the other side
   goes, back to choosing, as in §17. With the picker against everyone, while the sides are being chosen the other side
   follows who's in the game (a player put back, or joining from a phone, comes onto it), except anyone the host left
@@ -2648,12 +2656,16 @@ before, for anyone.
 - **Who picked it corrected** (Someone else picked it ▾) with sides: picked from the other side, the sides change
   places (the old picker leads the other side); picked from the picker's own side, they lead it and the old picker
   stays on it; from neither, they lead the picker's side (teams: with the old picker on it; partners picked: the old
-  picker is left out).
+  picker is left out). With the picker against everyone it's none of these: the new picker stands alone, and everyone
+  else who wasn't left out, the old picker too, is on the other side (the new picker is taken back in if they'd been
+  left out).
 - **The wheel** never lands on a player on a side: before each spin it switches off everyone on one (and back on anyone
   taken off one); a landing on someone put on a side by hand meanwhile does nothing ("… is on a side already: spin
-  again"). With partners picked it refuses to spin once there are as many as wanted. The stage's menu offers the chips'
-  moves ("Bob → the other side", "Leave Bob out") instead of Make Bob the partner, and **Another partner ▾** is hidden
-  with sides: once the question is up, who plays it stays.
+  again"). With partners picked it refuses to spin once there are as many as wanted. The stage's menu and each player's
+  own menu offer the chip's move in the chip's words (`sideMoveLabel`: "Bob → the other side", "Bob → Ann's side" with
+  teams, "Leave Bob out") instead of Make Bob the partner, each player once; the stage's menu keeps 🎡 Spin in front of
+  them, except with the picker against everyone. **Another partner ▾** is hidden with sides: once the question is up,
+  who plays it stays.
 - **Typed guesses:** every guesser types one, and the host panel lists each guesser's (the same rule for showing them).
 - Undo (§15.1) puts the sides back as they were with the picker and the partner.
 - **Repair.** In the game (`migrateGame`): an unknown `sides` (or `'one'`) is dropped, `sideCount` is rounded and kept

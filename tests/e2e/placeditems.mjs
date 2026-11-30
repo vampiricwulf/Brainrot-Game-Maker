@@ -172,6 +172,8 @@ try {
     boardMenu[0] === '# 🖼️ A picture on the board' && boardMenu.includes('🔓 Unlock it to move it') && boardMenu.includes('# Round 1'),
     `its group heads the board's menu (${boardMenu.slice(0, 3).join(' | ')} …)`,
   );
+  // (One window: the editor's layers name files, so the full editor isn't offered.)
+  assert(!boardMenu.some((l) => /Edit the board/.test(l)), `in one window its menu has no ⚙ Edit the board’s pictures… (${boardMenu.join(' | ')})`);
   await openMenu(page)
     .getByRole('menuitem', { name: /Unlock it to move it/ })
     .click();
@@ -193,6 +195,10 @@ try {
   assert(
     slideMenu[0] === '# 🖼️ A picture on the slide' && slideMenu.includes('👁 Reveal answer · N') && slideMenu.includes('▦ Done ▶ board · Esc'),
     'the picture’s group, then the clue’s own (Reveal answer, Done)',
+  );
+  assert(
+    slideMenu.some((l) => l.startsWith('🎨 Edit the picture…')) && !slideMenu.some((l) => /Edit the slide/.test(l)),
+    `in one window its menu edits the picture, with no ⚙ Edit the slide… (${slideMenu.join(' | ')})`,
   );
   await openMenu(page)
     .getByRole('menuitem', { name: /Unlock it to move it/ })
