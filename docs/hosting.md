@@ -144,12 +144,16 @@ words on the stage, say to show a meme or write who's winning a side bet. Not in
   `Ctrl+V` (or **📋 Paste a picture**). It goes on where you clicked or dropped it.
 - **Move it**: click it to pick it, then drag it. Drag its handles to resize it and the round knob above it to turn
   it. Hold `Shift` to move in a straight line, to stretch a picture out of shape (or keep a text box's shape), or to
-  turn in 15° steps. The arrow keys move the picked one too (`Shift`: further). Click beside it, or press `Esc`, to put
-  it down: that click does nothing else, so it won't open a tile by accident.
-- **Its menu** (right-click it): ✎ Edit its words… or 🎨 Edit the picture… (also a double-click or `Enter`),
-  ⚙ Advanced edit… (style, size, layers: the slide editor), ⧉ Duplicate (`Ctrl+D`), ⬆ Bring to front, ⬇ Send to back,
+  turn in 15° steps. As you drag, it snaps to the middle and edges of the stage and of the other items, with a pink
+  guide line (hold `Alt` to move it freely). The arrow keys move the picked one too (`Shift`: further). Click beside
+  it, or press `Esc`, to put it down: that click does nothing else, so it won't open a tile by accident.
+- **Its menu** (right-click it): ✎ Edit its words… or 🎨 Edit the picture… (also a double-click or `Enter`), a text
+  box's 🔠 Bigger text and 🔡 Smaller text, ⚙ Advanced edit… (style, size, layers: the slide editor), 📋 Copy
+  (`Ctrl+C`), ⧉ Duplicate (`Ctrl+D`), ⬆ Bring to front, ⬇ Send to back,
   🔒 Lock where it is, 📌 On every screen (it stays on every screen until you choose 📍 Only on this screen), a cover,
   and 🗑 Delete (`Delete`).
+- **Copy it to another screen**: pick it and press `Ctrl+C` (or 📋 Copy), go to the other screen (the answer, the next
+  clue, the board) and press `Ctrl+V` (or **📋 Paste** in the stage's menu): a copy goes on in the same place.
 - It belongs to the moment you put it on: it goes when the clue goes on to its answer, and comes back if you go back.
   It's only for this game; the game file doesn't change. Each change is one step for `Ctrl+Z`.
 
@@ -165,7 +169,7 @@ picture under a tile too): its own items come first, then the moment's usual one
 - **🔓 Unlock it to move it**: then drag it, resize it by its handles and turn it by its knob, like a picture you put on
   the stage. **🔒 Lock it where it is** when it's placed.
 - **🎨 Edit the picture…** (filters, crop, draw), **⚙ Edit the slide…** (with the audience window open), ⬆ / ⬇, a cover
-  or 👁 Uncover it, and **🗑 Take it off**.
+  or 👁 Uncover it (and **✕ Take its cover off** if you covered it by mistake), and **🗑 Take it off**.
 - It's for this game only: the game in the editor doesn't change. Each change is one step for `Ctrl+Z`.
 
 ### Covered pictures and reveal boards
@@ -178,6 +182,8 @@ nothing (hidden)**).
 - **Uncover one**: click it on your stage (one you put on the stage: click it once to pick it, then again), or press
   its button in the host panel's **🙈 Covered** row (the buttons say
   what the cards say, never what's under them). Press it again to cover it again.
+- **`Q`** uncovers the next one still covered, in the order of their cards (1, then 2, then 3…): one key a reveal (it's
+  **👁 Uncover the next** in the stage's menu too).
 - **✨ Uncover all**, in that row or the stage's menu, shows the rest at once; **🙈 Cover them all again** puts them back.
 - With the audience window open, your copy of the stage shows the covered ones faded, with a 🙈 label. In a single
   window you see what viewers see (a hidden one isn't there to click: use the 🙈 Covered row), and you can't edit a

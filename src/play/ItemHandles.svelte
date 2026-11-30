@@ -4,12 +4,14 @@
   press on the stage beside the picked one only puts it down (it doesn't also open a tile or go on); a press anywhere
   else puts it down too. Used for the stage's own items (StageItems) and for pictures placed in the editor once the
   host unlocks them (over a slide, inside its fitted area; over a board). Tab reaches each one and picks it, for the
-  keys. Only in the host's window.
+  keys. A drag snaps the item to the stage's middle and edges and to the other items' (a guide line shows each one it
+  snaps to; Alt: no snapping). Only in the host's window.
 -->
 <script lang="ts">
   import { getContext, onDestroy, onMount } from 'svelte';
   import type { MediaRole } from '../lib/mediactl.svelte';
-  import { SLIDE_W, type SlideElement } from '../lib/model';
+  import { bounds, nearestSnap } from '../lib/layers';
+  import { SLIDE_H, SLIDE_W, type SlideElement } from '../lib/model';
   import { STILL_PX } from '../lib/longpress';
   import { clampOnStage, coverLabel, isCovered, itemNoun, movedBy, resizedBy, rotatedTo, toStage } from '../lib/stageitems';
   import { stageSel, unpick } from './stagepick.svelte';
@@ -128,6 +130,27 @@
   let drag: Drag | null = null;
   let layer = $state<HTMLDivElement>();
 
+  /** How near (screen pixels) an edge or middle comes before it snaps: as the slide editor's. */
+  const SNAP_PX = 6;
+  /** The lines a drag snapped to (stage pixels), drawn while it lasts. */
+  let guides = $state<{ x: number[]; y: number[] }>({ x: [], y: [] });
+  const NO_SNAP = { off: 0, at: [] as number[] };
+  /**
+   * What a dragged item snaps to: the stage's edges and middle, and the other items' edges and middles (as drawn, turned).
+   * Not a hidden covered one's in one window: the guide would show where it is, on stream.
+   */
+  function snapTargets(id: string): { xs: number[]; ys: number[] } {
+    const xs = [0, SLIDE_W / 2, SLIDE_W];
+    const ys = [0, SLIDE_H / 2, SLIDE_H];
+    for (const o of among ?? items) {
+      if (o.id === id || (role !== 'mirror' && o.cover?.look === 'hidden' && isCovered(o, uncovered))) continue;
+      const b = bounds(o);
+      xs.push(b.x, b.x + b.w / 2, b.x + b.w);
+      ys.push(b.y, b.y + b.h / 2, b.y + b.h);
+    }
+    return { xs, ys };
+  }
+
   /** A point of the pointer in stage pixels. */
   function stagePoint(e: PointerEvent): { x: number; y: number } {
     const box = layer?.getBoundingClientRect();
@@ -189,9 +212,22 @@
       d.done = onstart?.();
     }
     const el = d.el;
-    if (d.what === 'move')
-      Object.assign(el, movedBy(d.start, e.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? dx : 0) : dx, e.shiftKey ? (Math.abs(dy) >= Math.abs(dx) ? dy : 0) : dy));
-    else if (d.what === 'resize' && d.handle) {
+    if (d.what === 'move') {
+      // Shift: along one line only (the way it moved most), and it snaps on that line only.
+      const along = e.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? 'x' : 'y') : null;
+      const to = movedBy(d.start, along === 'y' ? 0 : dx, along === 'x' ? 0 : dy);
+      if (e.altKey) guides = { x: [], y: [] };
+      else {
+        const b = bounds({ ...d.start, ...to });
+        const { xs, ys } = snapTargets(el.id);
+        const reach = SNAP_PX / scale();
+        const sx = along === 'y' ? NO_SNAP : nearestSnap([b.x, b.x + b.w / 2, b.x + b.w], xs, reach);
+        const sy = along === 'x' ? NO_SNAP : nearestSnap([b.y, b.y + b.h / 2, b.y + b.h], ys, reach);
+        Object.assign(to, clampOnStage({ ...d.start, x: to.x + sx.off, y: to.y + sy.off }));
+        guides = { x: sx.at, y: sy.at };
+      }
+      Object.assign(el, to);
+    } else if (d.what === 'resize' && d.handle) {
       // A picture's corner keeps its shape (Shift: it doesn't); a text box's doesn't (Shift: it does).
       const keepShape = (el.kind !== 'text') !== e.shiftKey;
       Object.assign(el, resizedBy(d.start, d.handle.hx, d.handle.hy, dx, dy, keepShape));
@@ -216,6 +252,7 @@
     const d = drag;
     drag = null;
     stageSel.dragging = false;
+    guides = { x: [], y: [] };
     if (!d) return;
     e.stopPropagation();
     if (d.moved) d.done?.(stepWords(d));
@@ -234,6 +271,7 @@
     const d = drag;
     drag = null;
     stageSel.dragging = false;
+    guides = { x: [], y: [] };
     clearTimeout(uncoverSoon);
     if (!d) return;
     if (d.moved) d.done?.(stepWords(d));
@@ -297,7 +335,7 @@
 
 <svelte:window onpointerdowncapture={pressAnywhere} onclickcapture={clickAnywhere} onpointerupcapture={pressOver} onpointercancelcapture={pressOver} />
 
-<div class="item-handles" class:placed={kind === 'placed'} bind:this={layer}>
+<div class="item-handles" class:placed={kind === 'placed'} bind:this={layer} style:--k={k}>
   {#each pressable as el (el.id)}
     <!-- (Tab reaches it and picks it: then the keys act on it from the host's window, Delete, Enter, the arrows, the menu key.) -->
     <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events, a11y_no_noninteractive_tabindex -->
@@ -352,6 +390,9 @@
       {/if}
     </div>
   {/each}
+  <!-- (The host's only: viewers never see a drag.) -->
+  {#each guides.x as x (x)}<div class="guide v" style:left="{x}px"></div>{/each}
+  {#each guides.y as y (y)}<div class="guide h" style:top="{y}px"></div>{/each}
 </div>
 
 <style>
@@ -363,6 +404,24 @@
   /* (A slide's unlocked picture: its handles over the slide's other items, a text box stacked over it too.) */
   .item-handles.placed {
     z-index: 100000;
+  }
+  .guide {
+    position: absolute;
+    z-index: 1000000;
+    pointer-events: none;
+    background: #ff3dcb;
+  }
+  .guide.v {
+    top: 0;
+    bottom: 0;
+    width: calc(2px * var(--k));
+    translate: -50% 0;
+  }
+  .guide.h {
+    left: 0;
+    right: 0;
+    height: calc(2px * var(--k));
+    translate: 0 -50%;
   }
   .hit {
     position: absolute;

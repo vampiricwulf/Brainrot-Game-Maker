@@ -1039,9 +1039,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   doesn't open it: the check flashes, as a click does. In one window (on stream) it shows only words the panel shows:
   names and steps, never a card's words, a part, a wager or a typed answer, and ↶ Undo without its step's name. A
   tile's menu shows its keys too (▶ Open `Enter`, ⬛ Cover the screen `K`). After the ways out, a group of the stage's
-  own items (below): **🔤 Text here…**, **🖼️ Picture here…** and **📋 Paste a picture** `Ctrl+V` (from `Shift+F10`,
-  with no spot pointed at, **🔤 Add text…** and **🖼️ Add a picture…**, put in the middle), then, while anything on stage
-  has a cover, **✨ Uncover all (2)** (how many are still covered) or, all uncovered, **🙈 Cover them all again**. A
+  own items (below): **🔤 Text here…**, **🖼️ Picture here…** and **📋 Paste a picture** `Ctrl+V` (**📋 Paste** once an
+  item was copied with 📋 Copy) (from `Shift+F10`, with no spot pointed at, **🔤 Add text…** and **🖼️ Add a picture…**,
+  put in the middle), then, while anything on stage has a cover, **👁 Uncover the next (2 left)** `Q` and **✨ Uncover
+  all (2)** (how many are still covered) or, all uncovered, **🙈 Cover them all again**. A
   tile's menu has them too, after a line, before ⬛ Cover the screen (the board fills the stage, so the spot is where
   the tile was clicked). The three adds are greyed under ⬛ Cover ("The screen is covered: uncover it first (K)") and
   while a tool or anything else is over the stage ("Close what's over the stage first").
@@ -1061,11 +1062,21 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     once a little apart); 📋 Paste a picture reads the clipboard (the browser may ask; where it can't, a toast says to press
     `Ctrl+V` on the stage). A file goes into the game being played, as any file added during it. A game file dropped
     there still opens as one does anywhere. The new item is picked.
+  - *Copy and paste*: 📋 Copy in an item's menu (or `Ctrl+C` with it picked, not with text selected) puts it in the
+    app's own clipboard (`lib/clipboard.svelte.ts`, as the editor's copied items: the system clipboard only gets its
+    words, or "1 slide item", and a mark that it's ours). `Ctrl+V` on any moment (or 📋 Paste) then puts a copy there,
+    where it was (40 px down and right when one is already there), its cover with it, still covered, and picked: one
+    undo step, "Paste a picture", "Paste a text box". A picture copied anywhere since goes on instead. Items copied in
+    the editor paste the same way (their files come with them), and one copied here pastes onto a slide in the editor.
   - *Moving it* (the host's stage only): a click picks an item (a blue frame, 8 handles and a turn knob above it); a drag
     moves it, its handles resize it (the opposite side or corner stays put, even turned) and the knob turns it. With
     `Shift` a move keeps to one direction, a picture's corner lets go of its shape (a text box's corner keeps it: the
     other way round), and a turn goes in 15° steps (without, it settles on a quarter turn within 4°). At least 60 px of
-    it stays on the stage, and it gets no smaller than 24 px. Each drag is one undo step ("Move a picture", "Resize a
+    it stays on the stage, and it gets no smaller than 24 px. A move snaps the item's edges and middle to the stage's
+    (0, the middle, the far edge) and to the other items' (as drawn, turned) within 6 screen pixels, as the slide
+    editor does (`nearestSnap`), with a thin pink guide line for each while the drag lasts (with `Shift`, only on its
+    own line; `Alt` held: no snapping). The guides are in the handles' layer, the host's window only (in one window,
+    on stream with the handles); a hidden covered item is never snapped to there, so no guide shows where it is. Each drag is one undo step ("Move a picture", "Resize a
     text box", "Turn a picture"). A 🔒 locked one doesn't move and shows no handles. A press on the stage beside the
     picked item only puts it down: that click opens no tile and does no step. A double-click (or `Enter`) edits it: a
     text box's words, asked in the panel's strip ("The text box's words:", **✎ Change**), a picture in the picture
@@ -1075,8 +1086,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     are on), and the arrows seek a video or sound on screen rather than move it. A drag cut short (the touch taken by
     the system) is still its step.
   - *Its menu* (a right-click on it, which picks it; `itemMenu`), headed "🖼️ Picture on the stage" or "🔤 Text box on
-    the stage" ("Covered picture" with a cover): ✎ Edit its words… or 🎨 Edit the picture… (filters, crop, draw) `Enter` · ⚙ Advanced edit…
-    (style, size, layers) · ⧉ Duplicate `Ctrl+D` (40 px down and right, picked) · ⬆ Bring to front · ⬇ Send to back ·
+    the stage" ("Covered picture" with a cover): ✎ Edit its words… or 🎨 Edit the picture… (filters, crop, draw) `Enter` ·
+    a text box's 🔠 Bigger text / 🔡 Smaller text (its size by 1.25, 16 to 400, its box with it round its middle, as
+    its words shrink to fit the box; greyed at the end; "Resize a text box's words") · ⚙ Advanced edit…
+    (style, size, layers) · 📋 Copy `Ctrl+C` · ⧉ Duplicate `Ctrl+D` (40 px down and right, picked) · ⬆ Bring to front · ⬇ Send to back ·
     🔒 Lock where it is / 🔓 Unlock (it moves again) · 📌 On every screen / 📍 Only on this screen · its cover: 🙈 Cover
     it with a numbered card · with a blur · with nothing (hidden) (the look it has greyed), and once it has one, 👁
     Uncover it or 🙈 Cover it again and ✕ Take its cover off · 🗑 Delete `Delete`. A right-click on a slide's covered item
@@ -1099,7 +1112,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   own items do, whatever its editor lock; `Session.looseEls`) or **🔒 Lock it where it is**, **🎨 Edit the picture…**
   (filters, crop, draw), **⚙ Edit the slide…** / **⚙ Edit the board's pictures…** (two windows only: in one window the
   editor's layers name files), ⬆ Bring to front, ⬇ Send to back, its cover (a slide's: 👁 Uncover it / 🙈 Cover it again,
-  🙈 Cover it with a numbered card / a blur / nothing; a board's pictures have no covers), and **🗑 Take it off (this
+  🙈 Cover it with a numbered card / a blur / nothing, and once it has one ✕ Take its cover off ("Take a picture's
+  cover off": it leaves the 🙈 Covered row); a board's pictures have no covers), and **🗑 Take it off (this
   game)**. With one picked, `Delete`, `Enter` and the arrows act on it (no `Ctrl+D`). The changes are the game being
   played's (`app.playGame`: the editor's game never changes), each one an undo step: the slide (or the board's pictures)
   is kept by the action log once changed (`Session.liveSlides`, the `slide:` key). Other items on a slide (a text box)
@@ -1116,7 +1130,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   item", "Uncover 3 items", "Cover an item again"). **The host panel's 🙈 Covered row** (`host/CoverRow.svelte`, under
   the media row, only while something on stage has a cover) has a button for each, by its card's words (never what's
   under it): one press uncovers it (it then shows 👁, faded), another covers it again; then **✨ Uncover all**, or
-  **🙈 Cover them all again** once none is left covered.
+  **🙈 Cover them all again** once none is left covered. **`Q`** (and 👁 Uncover the next in the stage's menu)
+  uncovers the next one still covered, in the row's order (the slide's, then the stage's own: the cards' 1, 2, 3…),
+  one undo step each, for a reveal board one key at a time; with none covered it says "Nothing covered on stage".
 - **The board-game and RPG stage by keyboard**: the host's board-game board is one Tab stop (a roving tabindex: the space
   the keys were last on, else the turn player's, else Start), the arrows go to the nearest space that way (spaceToward,
   as in the editor), `Enter` or `Space` opens its card (the controls come back for it) and `Shift+F10` its menu. A space
@@ -1583,7 +1599,7 @@ moves something adds its line there. The main keys:
 With an item the host put on the stage picked (§6.2), its keys come before every other key (`Esc` doesn't go back to
 the board, `Enter` doesn't award, the arrows don't seek): `Esc` puts it down, `Delete` or `Backspace` takes it off the
 stage, `Enter` edits it (a text box's words, a picture in the picture editor), `Ctrl+D` duplicates it (the copy
-picked), and the arrows move it 10 px (`Shift`: 50; not a locked one), each press one undo step. They come after
+picked), `Ctrl+C` copies it (`Ctrl+V` on any moment pastes it), and the arrows move it 10 px (`Shift`: 50; not a locked one), each press one undo step. They come after
 the check's keys and `Shift+F10`.
 
 The keys window's During the game part has a group for the blue button and the check (`BLUE` in hostkeys.ts) right

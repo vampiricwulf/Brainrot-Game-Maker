@@ -2,7 +2,8 @@
 // Pictures placed in the editor (a slide's, the board's 🖼️ Board images) during the game. A right-click on one gives
 // its group at the head of the moment's menu (the clue's own Reveal and Done stay under it); 🔓 Unlock it to move it,
 // then it drags, resizes by its handles (a turned one too) and turns, each one Ctrl+Z; a board picture is found under a
-// tile too. Cover it, then 👁 Uncover it. Two windows: the audience window follows. The editor's game never changes.
+// tile too. Cover it, take its cover off (Ctrl+Z puts it back), then 👁 Uncover it. Two windows: the audience window
+// follows. The editor's game never changes.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -176,9 +177,10 @@ try {
     .click();
   const decorHit = stage.locator('[data-placed-item="d1"]');
   await decorHit.waitFor();
-  await drag(p, at(1450, 750));
+  // (Clear of the lines it would snap to: the stage's middle and edges.)
+  await drag(p, at(1450, 770));
   const moved = await where(decorHit);
-  assert(Math.abs(moved.x - 1250) < 8 && Math.abs(moved.y - 550) < 8, `it dragged (${JSON.stringify(moved)})`);
+  assert(Math.abs(moved.x - 1250) < 8 && Math.abs(moved.y - 570) < 8, `it dragged (${JSON.stringify(moved)})`);
   await page.keyboard.press('Control+z');
   await until(async () => Math.abs((await where(decorHit)).x - 1450) < 8, 'Ctrl+Z put it back');
 
@@ -223,6 +225,15 @@ try {
     .getByRole('menuitem', { name: /numbered card/ })
     .click();
   await until(async () => (await stage.locator('.slide-area [data-el="e1"] .cover-card').count()) === 1, 'covered with a card');
+  // ✕ Take its cover off: it shows as it is, and leaves the Covered row; Ctrl+Z puts the cover back.
+  await e1.click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Take its cover off/ })
+    .click();
+  await until(async () => (await stage.locator('.slide-area [data-el="e1"] .cover-card').count()) === 0, 'its cover taken off');
+  assertEq(await page.locator('[data-cover-row]').count(), 0, 'nothing in the Covered row');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await stage.locator('.slide-area [data-el="e1"] .cover-card').count()) === 1, 'Ctrl+Z put its cover back');
   const [aud] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: '📺 Audience', exact: true }).click()]);
   aud.on('pageerror', (e) => errors.push(`[audience] ${e.message}`));
   await until(async () => (await aud.locator('.slide-area [data-el="e1"] .cover-card').count()) === 1, 'the audience window has it covered');

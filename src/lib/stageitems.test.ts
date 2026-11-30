@@ -28,6 +28,8 @@ import {
   setCover,
   setUncovered,
   slideHolder,
+  textSized,
+  TEXT_SIZES,
   STAGE_EVERY,
   stageMediaIds,
   stageMoment,
@@ -388,5 +390,32 @@ describe('pictures placed in the editor, changed during the game', () => {
     expect(clue.questionSlide.elements.find((e) => e.id === 'p1')?.x).toBe(100);
     redoAction(session, game);
     expect(clue.questionSlide.elements.find((e) => e.id === 'p1')?.x).toBe(500);
+  });
+});
+
+describe('textSized', () => {
+  const box = { x: 460, y: 430, w: 1000, h: 220, rotation: 0, size: 80 };
+  it('makes the words and their box bigger or smaller round its middle', () => {
+    const big = textSized(box, 1)!;
+    expect(big.size).toBe(100);
+    expect([big.w, big.h]).toEqual([1250, 275]);
+    expect(big.x + big.w / 2).toBe(box.x + box.w / 2);
+    expect(Math.abs(big.y + big.h / 2 - (box.y + box.h / 2))).toBeLessThanOrEqual(1);
+    const small = textSized(box, -1)!;
+    expect(small.size).toBe(64);
+    expect([small.w, small.h]).toEqual([800, 176]);
+  });
+  it('stops at the smallest and the biggest', () => {
+    expect(textSized({ ...box, size: TEXT_SIZES.min }, -1)).toBeNull();
+    expect(textSized({ ...box, size: TEXT_SIZES.max }, 1)).toBeNull();
+    expect(textSized({ ...box, size: 18 }, -1)!.size).toBe(TEXT_SIZES.min);
+    expect(textSized({ ...box, size: 380 }, 1)!.size).toBe(TEXT_SIZES.max);
+  });
+  it('never grows its box past the stage, and keeps it on the stage', () => {
+    const wide = textSized({ ...box, x: 0, y: 0, w: 1800, h: 1000, size: 200 }, 1)!;
+    expect(wide.w).toBe(SLIDE_W);
+    expect(wide.h).toBe(1080);
+    const edge = textSized({ ...box, x: 1800, y: 1000 }, 1)!;
+    expect(clampOnStage({ ...edge, rotation: 0 })).toEqual({ x: edge.x, y: edge.y });
   });
 });

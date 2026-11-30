@@ -14,6 +14,14 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- Reveal boards: `Q` uncovers the next covered item, in the order of their cards (1, then 2…), one key a reveal. It's 👁 Uncover the next in the stage's menu too.
+- A picture placed on a slide that you covered during the game can have its cover taken off again (✕ Take its cover off in its menu), as the stage's own items can.
+- A text box on the stage has 🔠 Bigger text and 🔡 Smaller text in its menu, so a quick caption can be resized without the advanced editor.
+- Dragging a picture or text box on the stage snaps it to the stage's middle and edges and to the other items, with a guide line while you drag. Hold `Alt` to move it freely.
+- Copy a picture or text box on the stage to another screen: pick it and press `Ctrl+C` (or 📋 Copy in its menu), then `Ctrl+V` on the answer, the next clue or the board puts a copy there, in the same place.
+
 ### Fixed
 
 - 🤝 Partner clues by sides: taking the partner's side's lead out of the game no longer stops the countdown or closes the wheel; the next one on that side leads and the clue goes on. (7a6d6a1)

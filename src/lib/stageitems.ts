@@ -321,6 +321,27 @@ export function livePictureItem(media: Id, size: { w: number; h: number }, at?: 
   return { ...el, ...centredAt(at, el.w, el.h), name: 'Picture' };
 }
 
+/** The smallest and biggest a stage text box's words get from 🔠 Bigger text / 🔡 Smaller text. */
+export const TEXT_SIZES = { min: 16, max: 400 } as const;
+
+/**
+ * A text box's words a step bigger (1) or smaller (-1): its size by 1.25, and its box with it, round its middle (its
+ * words shrink to fit it, so a box that stayed would keep them as they were), kept on the stage. Null at the smallest
+ * or biggest (nothing to do).
+ */
+export function textSized(
+  el: Pick<SlideElement, 'x' | 'y' | 'w' | 'h' | 'rotation'> & { size: number },
+  dir: 1 | -1,
+): { size: number; x: number; y: number; w: number; h: number } | null {
+  const size = Math.max(TEXT_SIZES.min, Math.min(TEXT_SIZES.max, Math.round(dir > 0 ? el.size * 1.25 : el.size / 1.25)));
+  if (size === el.size) return null;
+  const k = size / el.size;
+  const w = Math.max(MIN_SIZE, Math.min(SLIDE_W, Math.round(el.w * k)));
+  const h = Math.max(MIN_SIZE, Math.min(SLIDE_H, Math.round(el.h * k)));
+  const at = { x: Math.round(el.x + (el.w - w) / 2), y: Math.round(el.y + (el.h - h) / 2) };
+  return { size, w, h, ...clampOnStage({ ...at, w, h, rotation: el.rotation }) };
+}
+
 // ---------- Dragging ----------
 
 type Box = { x: number; y: number; w: number; h: number; rotation: number };

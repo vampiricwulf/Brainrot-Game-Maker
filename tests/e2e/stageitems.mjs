@@ -238,9 +238,28 @@ try {
     bigger.width > moved.width + 40 && Math.abs(bigger.width / bigger.height - moved.width / moved.height) < 0.05,
     'the corner handle made it bigger, the same shape',
   );
+  // A drag snaps it to the stage's middle (a guide line shows while it lasts).
+  const pb = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.nth(1).boundingBox());
+  const midX = sb.x + sb.width / 2;
+  await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(midX + 3, pb.y + pb.height / 2 + 1, { steps: 8 });
+  assert((await stage.locator('.item-handles .guide.v').count()) > 0, 'a guide line shows where it snaps');
+  await page.mouse.up();
+  assertEq(await stage.locator('.item-handles .guide').count(), 0, 'the guide goes once it’s let go');
+  const snapped = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.nth(1).boundingBox());
+  assert(Math.abs(snapped.x + snapped.width / 2 - midX) < 1, `a drag near the middle snapped it there (${snapped.x + snapped.width / 2} vs ${midX})`);
   await items.first().click({ button: 'right' });
   const itemLines = await menuLines(page);
-  for (const l of ['✎ Edit its words… · Enter', '⧉ Duplicate · Ctrl+D', '🙈 Cover it with a numbered card', '🗑 Delete · Delete'])
+  for (const l of [
+    '✎ Edit its words… · Enter',
+    '🔠 Bigger text',
+    '🔡 Smaller text',
+    '📋 Copy · Ctrl+C',
+    '⧉ Duplicate · Ctrl+D',
+    '🙈 Cover it with a numbered card',
+    '🗑 Delete · Delete',
+  ])
     assert(itemLines.includes(l), `the text box's menu has ${l}`);
   await openMenu(page)
     .getByRole('menuitem', { name: /numbered card/ })
@@ -263,10 +282,36 @@ try {
   await strip.locator('input').fill('On the question');
   await strip.locator('input').press('Enter');
   await until(async () => (await items.count()) === 1, 'a text box on the question');
+  // 🔠 Bigger text: its words grow (one step).
+  const sizeOf = () =>
+    stage
+      .locator('[data-stage-items] .slide [data-el]')
+      .first()
+      .evaluate((el) => {
+        const t = /** @type {HTMLElement} */ (el.querySelector('*') ?? el);
+        return parseFloat(getComputedStyle(t).fontSize);
+      });
+  const size0 = await sizeOf();
+  await items.first().click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Bigger text/ })
+    .click();
+  await until(async () => (await sizeOf()) > size0 * 1.1, '🔠 Bigger text made its words bigger');
+  await page.keyboard.press('Control+z');
+  await until(async () => Math.abs((await sizeOf()) - size0) < 0.5, 'Ctrl+Z put its size back');
+  // Ctrl+C with it picked, then Ctrl+V on the answer: a copy there, where it was (one step).
+  await items.first().click();
+  await page.keyboard.press('Control+c');
   await page.keyboard.press('Escape');
   await page.keyboard.press('r');
   await stage.locator('[data-slide="answer"]').waitFor();
   assertEq(await items.count(), 0, 'the answer has none of the question’s');
+  await page.keyboard.press('Control+v');
+  await until(async () => (await items.count()) === 1, 'Ctrl+V put the copied text box on the answer');
+  assertEq(await stage.locator('[data-stage-items] .slide').innerText(), 'On the question', 'the copy says what the text box said');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await items.count()) === 0, 'Ctrl+Z took the copy off');
   await page.keyboard.press('r');
   await stage.locator('[data-slide="1"]').waitFor();
   assertEq(await items.count(), 1, 'back on the question, its text box is there');
@@ -297,6 +342,16 @@ try {
   assertEq(await slideEl('e2').locator('.blurred img').count(), 1, 'the blurred one is blurred');
   assertEq(await slideEl('e3').count(), 0, 'nothing of a hidden one');
   const row = panel.locator('[data-cover-row]');
+  // Q uncovers the next covered one, in order of their cards: 1, then 2. Ctrl+Z covers each again.
+  await page.keyboard.press('q');
+  await until(async () => (await slideEl('e1').locator('img').count()) === 1, 'Q uncovered card 1');
+  assertEq(await slideEl('e2').locator('.blurred img').count(), 1, 'and only card 1');
+  await page.keyboard.press('q');
+  await until(async () => (await slideEl('e2').locator('.blurred img').count()) === 0, 'Q again uncovered 2');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await slideEl('e1').locator('img').count()) === 0, 'two Ctrl+Z covered them again');
+  assertEq(await slideEl('e2').locator('.blurred img').count(), 1, 'the blurred one blurred again');
   assertEq(
     (await row.locator('button').allInnerTexts()).map((t) => t.trim()),
     ['1', '2', '3', '✨ Uncover all'],

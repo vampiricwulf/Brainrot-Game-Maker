@@ -373,11 +373,13 @@
     addPictureFile,
     addText,
     coverAll,
+    copyItem,
     coverLabelNow,
     deleteItem,
     deletePlaced,
     duplicate,
     itemMenu,
+    pasteItems,
     nudgeItem,
     nudgePlaced,
     placedAt,
@@ -386,7 +388,9 @@
     touchSlide,
     uncover,
     uncoverAll,
+    uncoverNext,
   } from './host/stageops';
+  import { clipboard, copyFromMenu, pastingOurs } from '../lib/clipboard.svelte';
   import MediaPicker from '../editor/slide/MediaPicker.svelte';
   import { isGameDrop } from '../lib/mediadrop';
   import { pickFile } from '../lib/fileio';
@@ -3925,13 +3929,21 @@
     return [
       { id: 'addtext', label: at ? '🔤 Text here…' : '🔤 Add text…', ...off, onclick: () => askText(at) },
       { id: 'addpic', label: at ? '🖼️ Picture here…' : '🖼️ Add a picture…', ...off, onclick: () => pickPicture(at) },
-      { id: 'pastepic', label: '📋 Paste a picture', keys: 'Ctrl+V', ...off, onclick: () => void pasteFromMenu(at) },
+      {
+        id: 'pastepic',
+        // (An item copied with 📋 Copy, or a picture copied anywhere else: whichever was copied last.)
+        label: clipboard.elements.length ? '📋 Paste' : '📋 Paste a picture',
+        keys: 'Ctrl+V',
+        ...off,
+        onclick: () => void pasteFromMenu(at),
+      },
       ...(any
-        ? [
-            left
-              ? { id: 'uncoverall', label: `✨ Uncover all (${left})`, onclick: () => uncoverAll(session, slideNow, itemsNow) }
-              : { id: 'coverall', label: '🙈 Cover them all again', onclick: () => coverAll(session, slideNow, itemsNow) },
-          ]
+        ? left
+          ? [
+              { id: 'uncovernext', label: `👁 Uncover the next (${left} left)`, keys: 'Q', onclick: () => uncoverNext(session, slideNow, itemsNow) },
+              { id: 'uncoverall', label: `✨ Uncover all (${left})`, onclick: () => uncoverAll(session, slideNow, itemsNow) },
+            ]
+          : [{ id: 'coverall', label: '🙈 Cover them all again', onclick: () => coverAll(session, slideNow, itemsNow) }]
         : []),
     ];
   }
@@ -3986,24 +3998,47 @@
     void putPictures(Array.from(e.dataTransfer?.files ?? []), stagePoint(e));
   }
 
-  /** Ctrl+V with a picture copied: it goes on the stage (not while typing, nor with a window open over the game). */
+  /**
+   * Ctrl+V with a picture copied: it goes on the stage (not while typing, nor with a window open over the game); with an
+   * item copied (📋 Copy, Ctrl+C), a copy of it goes on this screen, where it was.
+   */
   function onPaste(e: ClipboardEvent): void {
     if (!momentKey || app.pregame || app.editGame || isTextField(e.target) || (e.target instanceof Element && e.target.closest('[role="dialog"]'))) return;
+    if (pastingOurs(e.clipboardData)) {
+      e.preventDefault();
+      return pasteOurs();
+    }
     const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
     e.preventDefault();
     void putPictures(files);
   }
 
-  /** 📋 Paste a picture from the menu: the browser may ask first; where it can't read the clipboard, Ctrl+V can. */
+  /** The items copied with 📋 Copy (or in the editor) pasted on this screen, the last one picked. */
+  function pasteOurs(): void {
+    if (!momentKey) return;
+    if (addingOff) return hint(addingOff);
+    const id = pasteItems(game, session, momentKey);
+    if (id) stageSel.id = id;
+  }
+
+  /**
+   * 📋 Paste a picture from the menu (📋 Paste with an item copied): the browser may ask first; where it can't read the
+   * clipboard, Ctrl+V can. An item copied here goes on unless a picture was copied since.
+   */
   async function pasteFromMenu(at?: StagePoint): Promise<void> {
+    const ours = clipboard.elements.length > 0;
     try {
+      let text = '';
       for (const item of await navigator.clipboard.read()) {
         const type = item.types.find((t) => t.startsWith('image/'));
         if (type) return void (await putPictures([await item.getType(type)], at));
+        if (item.types.includes('text/plain')) text ||= await (await item.getType('text/plain')).text();
       }
+      if (ours && (!text || text === clipboard.text)) return pasteOurs();
       toast('No picture copied: copy one first (or drop a picture file on the stage)', 4000);
     } catch {
+      if (ours) return pasteOurs();
       toast('Couldn’t read the clipboard here: press Ctrl+V on the stage instead', 4000);
     }
   }
@@ -4043,6 +4078,7 @@
           openItemsEdit(id);
         },
         picked: (x) => (stageSel.id = x),
+        copy: () => copyFromMenu((d) => copyItem(game, session, id, d)),
       }),
     );
   }
@@ -4140,6 +4176,12 @@
     if ((e.ctrlKey || e.metaKey) && !e.altKey && k.toLowerCase() === 'd' && !placed) {
       e.preventDefault();
       stageSel.id = duplicate(session, id, momentKey);
+      return true;
+    }
+    // Ctrl+C: copied, to paste on another screen with Ctrl+V (not with some text selected: that's the browser's copy).
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k.toLowerCase() === 'c' && !placed && !window.getSelection()?.toString()) {
+      e.preventDefault();
+      copyFromMenu((d) => copyItem(game, session, id, d));
       return true;
     }
     const arrow: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -5348,6 +5390,10 @@
       case 'k':
       case 'b':
         app.live.cover = !app.live.cover;
+        break;
+      // Q: uncover the next covered item, in the order of their cards (a reveal board, one key a reveal).
+      case 'q':
+        if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
         break;
       case 'p':
         pickerPending = true;

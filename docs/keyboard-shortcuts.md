@@ -79,9 +79,12 @@ screen):
 | `Delete` or `Backspace` | Take it off the stage |
 | `Enter` | Edit it: a text box's words, or the picture editor |
 | `Ctrl+D` | Duplicate it |
+| `Ctrl+C` | Copy it: `Ctrl+V` on another screen (the answer, the board…) puts a copy there |
 | Arrow keys / `Shift`+arrows | Move it 10 / 50 pixels |
-| `Ctrl+V` | Put a copied picture on the stage (nothing needs to be picked) |
+| `Ctrl+V` | Put a copied picture, or an item copied with `Ctrl+C`, on the stage (nothing needs to be picked) |
+| `Q` | Uncover the next covered item, in the order of their cards (nothing needs to be picked) |
 | `Shift` while dragging | Move in a straight line; turn in 15° steps; a picture's corner stretches it (a text box's keeps its shape) |
+| `Alt` while dragging | Move freely (without it, it snaps to the stage's middle and edges and to the other items) |
 
 ## RPG and board-game rounds
 

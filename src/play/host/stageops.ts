@@ -3,10 +3,11 @@
 // the Log and the toasts are on stream, and a covered item must stay a secret. Each is said to a screen reader too
 // (announce: not on stream, but in the same words, by what it is and its cover's label, what viewers see).
 import { announce } from '../../lib/announce';
+import { adoptMedia, clipboard, copyElements, elementMediaIds } from '../../lib/clipboard.svelte';
 import { addMediaFile, slideImageSize } from '../../lib/media.svelte';
 import { refusal } from '../../lib/mediadrop';
 import type { MenuEntry } from '../../lib/menustate.svelte';
-import type { CoverLook, Game, Session, Slide, SlideElement } from '../../lib/model';
+import { newId, type CoverLook, type Game, type Session, type Slide, type SlideElement } from '../../lib/model';
 import {
   addItem,
   coverablesNow,
@@ -17,6 +18,7 @@ import {
   isBoardMoment,
   isCovered,
   itemNoun,
+  itemsOnStage,
   livePictureItem,
   liveTextItem,
   movedBy,
@@ -28,6 +30,8 @@ import {
   setUncovered,
   slideHolder,
   STAGE_EVERY,
+  textSized,
+  clampOnStage,
 } from '../../lib/stageitems';
 import { logged } from '../../lib/toolset';
 
@@ -93,6 +97,41 @@ export function duplicate(session: Session, id: string, now: string | null): str
   return copy;
 }
 
+/**
+ * 📋 Copy (Ctrl+C): the item into the app's own clipboard, to paste on another moment (or into a slide in the editor).
+ * `data`: the system clipboard's, marked as ours, when there is one. Said by what it is only.
+ */
+export function copyItem(game: Game, session: Session, id: string, data: DataTransfer | null): boolean {
+  const f = findItem(session, id);
+  if (!f) return false;
+  copyElements(game, [f.el], data);
+  announce(`${Noun(f.el)} copied: Ctrl+V puts it on the stage, on any screen`);
+  return true;
+}
+
+/**
+ * Ctrl+V of copied items (ours, from 📋 Copy here or in the editor): copies of them on the moment `key`, where they were
+ * (a little down and right where one of them is already), above the rest, each one step. Returns the last one's id.
+ */
+export function pasteItems(game: Game, session: Session, key: string): string | null {
+  const here = itemsOnStage(session, key);
+  let last: string | null = null;
+  for (const src of clipboard.elements) {
+    const el: SlideElement = { ...JSON.parse(JSON.stringify(src)), id: newId() };
+    // (Copied from the board images: their board-only settings stay behind.)
+    for (const k of ['behind', 'clickThrough'] as const) delete (el as unknown as Record<string, unknown>)[k];
+    const on = here.some((e) => e.x === el.x && e.y === el.y);
+    Object.assign(el, clampOnStage({ ...el, x: el.x + (on ? 40 : 0), y: el.y + (on ? 40 : 0) }));
+    // (Copied in another game: its file comes along.)
+    adoptMedia(game, elementMediaIds([el]));
+    logged(session, `Paste a ${itemNoun(el)}`, () => addItem(session, key, el));
+    last = el.id;
+    here.push(el);
+  }
+  if (last) announce(clipboard.elements.length === 1 ? `${Noun(clipboard.elements[0])} pasted, picked` : `${clipboard.elements.length} items pasted`);
+  return last;
+}
+
 /** Nudge the picked item with the arrow keys (`by` stage pixels). */
 export function nudgeItem(session: Session, id: string, dx: number, dy: number): void {
   const f = findItem(session, id);
@@ -129,6 +168,17 @@ export function uncoverAll(session: Session, slide: Slide | undefined, items: Sl
     logged(session, `Uncover ${left.length === 1 ? 'an item' : `${left.length} items`}`, () => left.forEach((e) => setUncovered(session, e.id, true)));
   if (left.length) announce(left.length === 1 ? 'Uncovered the last covered item' : `Uncovered all ${left.length}`);
   return left.length;
+}
+
+/**
+ * Uncover the next covered item on stage now (Q): the first still covered, in the order their cards are numbered (the
+ * slide's, then the stage's own). Returns how many are left covered after it, or -1 when none was.
+ */
+export function uncoverNext(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
+  const left = coveredNow(slide, items, session.uncovered);
+  if (!left.length) return -1;
+  uncover(session, left[0].id, true, coverLabelNow(slide, items, left[0].id));
+  return left.length - 1;
 }
 
 /** Cover them all again (the ones on stage now with a cover). Returns how many. */
@@ -171,6 +221,20 @@ function coverEntries(
   ];
 }
 
+/** A text box's 🔠 Bigger text and 🔡 Smaller text (greyed at the biggest or smallest): each one step. */
+function textSizeEntries(session: Session, el: Extract<SlideElement, { kind: 'text' }>): MenuEntry[] {
+  const to = (dir: 1 | -1) => textSized(el, dir);
+  const entry = (dir: 1 | -1, label: string): MenuEntry => ({
+    label,
+    disabled: !to(dir),
+    onclick: () => {
+      const size = to(dir);
+      if (size) logged(session, 'Resize a text box’s words', () => Object.assign(el, size));
+    },
+  });
+  return [entry(1, '🔠 Bigger text'), entry(-1, '🔡 Smaller text')];
+}
+
 /**
  * The menu of an item the host put on the stage: edit it, its place in the stack, lock, pin, cover, delete. `edit`:
  * its words (a text box) or the picture editor (filters, crop…); `advanced`: the full editor for the moment's items.
@@ -179,7 +243,7 @@ export function itemMenu(
   session: Session,
   id: string,
   now: string | null,
-  run: { edit: () => void; advanced: () => void; picked: (id: string | null) => void },
+  run: { edit: () => void; advanced: () => void; picked: (id: string | null) => void; copy: () => void },
 ): MenuEntry[] {
   const f = findItem(session, id);
   if (!f) return [];
@@ -191,8 +255,10 @@ export function itemMenu(
     el.kind === 'text'
       ? { label: '✎ Edit its words…', keys: 'Enter', onclick: run.edit }
       : { label: '🎨 Edit the picture… (filters, crop, draw)', keys: 'Enter', onclick: run.edit },
+    ...(el.kind === 'text' ? textSizeEntries(session, el) : []),
     { label: '⚙ Advanced edit… (style, size, layers)', onclick: run.advanced },
     { sep: true },
+    { label: '📋 Copy', keys: 'Ctrl+C', hint: 'Then Ctrl+V on any screen puts it there', onclick: run.copy },
     { label: '⧉ Duplicate', keys: 'Ctrl+D', onclick: () => run.picked(duplicate(session, id, now)) },
     { label: '⬆ Bring to front', onclick: step(`Bring a ${noun} to the front`, () => restack(session, id, now, 'front')) },
     { label: '⬇ Send to back', onclick: step(`Send a ${noun} to the back`, () => restack(session, id, now, 'back')) },
@@ -296,7 +362,14 @@ export function placedMenu(session: Session, game: Game, key: string, id: string
     { label: '⬆ Bring to front', disabled: list.length < 2, onclick: () => z('front') },
     { label: '⬇ Send to back', disabled: list.length < 2, onclick: () => z('back') },
     // (A board's pictures have no covers: their layer draws none.)
-    ...(board ? [] : coverEntries(session, el, step, 'picture', () => coverLabel(el, list))),
+    ...(board
+      ? []
+      : [
+          ...coverEntries(session, el, step, 'picture', () => coverLabel(el, list)),
+          ...(el.cover
+            ? [{ label: '✕ Take its cover off', onclick: step('Take a picture’s cover off', () => (setCover(el, null), setUncovered(session, id, false))) }]
+            : []),
+        ]),
     { label: '🗑 Take it off (this game)', danger: true, onclick: () => deletePlaced(session, game, key, id) },
   ];
 }
