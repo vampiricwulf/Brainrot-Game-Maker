@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Added
+
+- During the game, right-click a picture placed in the editor (on a slide, or one of the board's 🖼️ Board images, under a tile too) for its own menu: 🔓 Unlock it to move it (then drag, resize and turn it), 🎨 Edit the picture…, ⚙ Edit the slide… (with the audience window open), bring to front or send to back, uncover it or cover it again, and take it off. The changes last for this game only, and each one is a Ctrl+Z. (3d3955c, 5f6b670)
+
 ## 2026-11-29
 
 ### Added

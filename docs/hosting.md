@@ -157,6 +157,17 @@ In a single window viewers see everything you do, the frame and handles too, and
 **🖼️ Picture here…** opens a file from your computer instead of the game's pictures (whose names could give an answer
 away), and undo steps say "a picture", never its name or words.
 
+### Pictures you placed in the editor
+
+The pictures on your slides and your 🖼️ Board images can be changed during the game too. Right-click one (a board
+picture under a tile too): its own items come first, then the moment's usual ones.
+
+- **🔓 Unlock it to move it**: then drag it, resize it by its handles and turn it by its knob, like a picture you put on
+  the stage. **🔒 Lock it where it is** when it's placed.
+- **🎨 Edit the picture…** (filters, crop, draw), **⚙ Edit the slide…** (with the audience window open), ⬆ / ⬇, a cover
+  or 👁 Uncover it, and **🗑 Take it off**.
+- It's for this game only: the game in the editor doesn't change. Each change is one step for `Ctrl+Z`.
+
 ### Covered pictures and reveal boards
 
 Any item can be covered: viewers see a numbered card, a heavy blur or nothing in its place until you uncover it. Set it

@@ -1092,6 +1092,19 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     without a toast naming it; the steps (undo, 📜 Log) say "a picture", "a text box", "a covered picture", never a file
     name or the words; and a covered item isn't edited until it's uncovered ("Uncover it first: in one window, viewers
     see what you edit").
+- **Pictures placed in the editor, during the game** (a slide's pictures and the round's 🖼️ Board images;
+  `stageops.ts` placedMenu, `ItemHandles.svelte`): a right-click on one (on the board, under a tile too: found by where
+  it is) gives its group at the head of the moment's menu, so the moment's own steps (👁 Reveal answer, ▦ Done ▶ board)
+  stay under it: **🔓 Unlock it to move it** (then it drags, resizes by its handles and turns by its knob as the stage's
+  own items do, whatever its editor lock; `Session.looseEls`) or **🔒 Lock it where it is**, **🎨 Edit the picture…**
+  (filters, crop, draw), **⚙ Edit the slide…** / **⚙ Edit the board's pictures…** (two windows only: in one window the
+  editor's layers name files), ⬆ Bring to front, ⬇ Send to back, its cover (a slide's: 👁 Uncover it / 🙈 Cover it again,
+  🙈 Cover it with a numbered card / a blur / nothing; a board's pictures have no covers), and **🗑 Take it off (this
+  game)**. With one picked, `Delete`, `Enter` and the arrows act on it (no `Ctrl+D`). The changes are the game being
+  played's (`app.playGame`: the editor's game never changes), each one an undo step: the slide (or the board's pictures)
+  is kept by the action log once changed (`Session.liveSlides`, the `slide:` key). Other items on a slide (a text box)
+  only uncover and cover again from their menu: a full-slide text box would take every click. In one window a covered
+  picture isn't edited until it's uncovered.
 - **Covered items** (`ElementBase.cover`, set in the editor's Inspector, §5.3, or from a stage item's menu): until the
   host uncovers one, viewers see its card (its words or number, in its color), the item blurred, or nothing. In one
   window the host sees what viewers see; the host's copy with an audience window shows it as it is, faded and dashed,
