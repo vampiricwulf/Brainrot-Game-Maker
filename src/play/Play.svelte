@@ -4394,7 +4394,7 @@
             : [
                 {
                   id: 'spin',
-                  label: (s.partnerId ? VERBS.spinAgain : VERBS.partnerSpin).label,
+                  label: (s.partnerId ? (s.how === 'only' ? VERBS.spinAnyway : VERBS.spinAgain) : VERBS.partnerSpin).label,
                   keys: 'W',
                   disabled: going || !candidates.length,
                   onclick: partnerSpin,
