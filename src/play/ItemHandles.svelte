@@ -81,8 +81,17 @@
   };
   /** Reached with the keys (Tab), not a click: it's picked, so the arrows, Delete, Enter and the menu key act on it. */
   function focused(e: FocusEvent, el: SlideElement): void {
-    if ((e.currentTarget as Element).matches(':focus-visible')) stageSel.id = el.id;
+    const t = e.currentTarget as HTMLElement;
+    if (t.matches(':focus-visible')) stageSel.id = el.id;
+    // (Tab scrolls what it reaches into sight, even in a box that clips it: one hanging off the stage would shift the
+    // whole stage over. Nothing in the stage's box ever scrolls.)
+    const box = t.closest('[data-stage-box]');
+    requestAnimationFrame(() => {
+      for (let n = t.parentElement; n && box?.contains(n); n = n.parentElement) if (n.scrollLeft || n.scrollTop) n.scrollLeft = n.scrollTop = 0;
+    });
   }
+  /** Tab on to what's next: this one is put down, so the keys are the game's again (or the next item's, picked as it's reached). */
+  const tabbed = (e: KeyboardEvent) => e.key === 'Tab' && stageSel.id && unpick();
 
   type Handle = { hx: -1 | 0 | 1; hy: -1 | 0 | 1 };
   const HANDLES: Handle[] = [
@@ -134,6 +143,8 @@
     measure();
     // (A drag still under way, its pointer lost without a word, the item taken off under it: it ends here, as one step.)
     if (drag) endDrag();
+    // (One left by another layer's drag, its item gone with it: play is saved again.)
+    stageSel.dragging = false;
     const wasPicked = stageSel.id === el.id;
     stageSel.id = el.id;
     const start = { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation };
@@ -300,6 +311,7 @@
       role="group"
       aria-label={named(el)}
       onfocus={(e) => focused(e, el)}
+      onkeydown={tabbed}
       style:left="{el.x}px"
       style:top="{el.y}px"
       style:width="{el.w}px"

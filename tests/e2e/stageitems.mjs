@@ -451,10 +451,27 @@ try {
   const names = (await items.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).join(' | ');
   assert(/^(Picture|Text box) \d/.test(names) && /covered: \d/.test(names), `each item is named by what it is and its cover: ${names}`);
   assert(!names.includes('zqxw') && !names.includes('Hello'), 'no item is named by its file or its words');
+  // (One hanging off the stage, reached by the keys, doesn't scroll the stage over.)
+  const shifted = await focused.evaluate(async (hit) => {
+    const h = /** @type {HTMLElement} */ (hit);
+    const was = h.style.left;
+    h.style.left = '1800px';
+    h.blur();
+    h.focus();
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    h.style.left = was;
+    let moved = 0;
+    for (let n = h.parentElement; n; n = n.parentElement) moved += n.scrollLeft + n.scrollTop;
+    return moved;
+  });
+  assertEq(shifted, 0, 'an item hanging off the stage, reached by the keys, scrolls nothing');
   await page.keyboard.press('Shift+F10');
   const keyLines = await menuLines(page);
   assert(keyLines.includes('🗑 Delete · Delete'), `Shift+F10 opens the picked item's own menu: ${JSON.stringify(keyLines)}`);
   await page.keyboard.press('Escape');
+  // Tab on past the items: the last one is put down, so Delete and the arrows are the game's again.
+  for (let i = 0; i < 6 && (await page.evaluate(() => !!document.activeElement?.matches('[data-stage-item]'))); i++) await page.keyboard.press('Tab');
+  assertEq(await stage.locator('.hit.picked').count(), 0, 'tabbing on past the items puts the picked one down');
   assertEq(errors, [], 'no errors');
   console.log('Stage items passed.');
 } catch (e) {
