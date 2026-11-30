@@ -1300,7 +1300,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      scores both in one step with the clue's points (the guesser picks next). Played by sides (Who plays), each player's
      chip puts them on a side instead (their menu and the stage's say the same move: "Cat → the other side", "Leave
      Cat out"), the wheel picks partners until there are enough (the picker against everyone has no wheel), a side is
-     never Solo (with nobody on the other side the check offers each player for it, or ↩ Put back), and ✔ Got it /
+     never Solo (with nobody on the other side the check offers each player for it), and ✔ Got it /
      ✘ Missed score everyone on both sides (PARTNER-CLUES-SPEC.md §25). The 🤝 box holds each of its actions, once,
      beside the choices it's an alternative to: its first line says what's next ("Next: 🎡 Spin for a partner, or choose
      one"; the pair set, "Pair set: Show question ▶ (the blue button, or N) puts the question up"), **🎡 Spin for a

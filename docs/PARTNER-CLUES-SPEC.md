@@ -2606,9 +2606,10 @@ While the wheel turns the chips are greyed ("Still spinning"). Pressing the pick
 they're on their own side. Each press is announced ("Cat is on Ann's side", "Cat is on the other side", "Cat isn't
 playing it").
 
-A side is never Solo. With nobody on the other side at Show question ▶ (every other player left out, or all of them on
-the picker's side), the check before it (§6.9) says "Nobody is on the other side." and offers each player by name or
-number ("Cat → the other side": they go onto it, never moved on as a chip press would) and ↩ Put back, never Solo.
+A side is never Solo. With nobody on the other side at Show question ▶, the check before it (§6.4) says "Nobody is on
+the other side." and offers each player by name or number ("Cat → the other side": they go onto it, never moved on as
+a chip press would), never Solo. With the picker against everyone that's every player left out, and one of them comes
+back; with all of them on the picker's side (or nobody else in the game) it offers ↩ Put back too.
 
 - **Stream:** PARTNER UP! shows each side's plates, the picker's first, "vs" between: all of a side of up to 3, else
   2 and then how many more ("+3"). When
