@@ -9,7 +9,7 @@
   import { app } from '../lib/app.svelte';
   import type { ImageEl, Slide } from '../lib/model';
   import { startStep } from '../lib/toolset';
-  import { slideHolder, STAGE_EVERY } from '../lib/stageitems';
+  import { isBoardMoment, slideHolder, STAGE_EVERY } from '../lib/stageitems';
   import { touchSlide } from './host/stageops';
   import SlideEditor from '../editor/slide/SlideEditor.svelte';
   import ImageEditor from '../editor/slide/ImageEditor.svelte';
@@ -58,7 +58,7 @@
     app.editGame = null;
     // (Nothing left on this moment: its list goes, as when the last item is deleted on the stage.)
     if (!placed && session.stageItems?.[key] && !session.stageItems[key].length) delete session.stageItems[key];
-    const where = key.startsWith('board:') ? 'board' : 'slide';
+    const where = isBoardMoment(key) ? 'board' : 'slide';
     done(
       image
         ? placed
@@ -112,13 +112,7 @@
     <div class="modal" role="dialog" aria-modal="true" aria-label="Edit the stage’s items" bind:this={box} use:modal data-items-editor>
       <div class="row">
         <b class="modal-title"
-          >⚙ {placed
-            ? key.startsWith('board:')
-              ? 'The board’s pictures'
-              : 'The slide'
-            : key === STAGE_EVERY
-              ? 'Items on every screen'
-              : 'Items on the stage'}</b
+          >⚙ {placed ? (isBoardMoment(key) ? 'The board’s pictures' : 'The slide') : key === STAGE_EVERY ? 'Items on every screen' : 'Items on the stage'}</b
         >
         <span class="muted small">
           {dual ? 'Viewers see changes as you make them.' : 'One window: viewers see this editor, covered items too. Open 📺 Audience to edit off stream.'}
@@ -128,8 +122,7 @@
         <button class="primary" onclick={onclose} title="Esc">Done</button>
         <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
       </div>
-      <div class="body"><SlideEditor {slide} coverable={!(placed && key.startsWith('board:'))} placeholder="Click to type" fill fallbackBg="var(--tile)" /></div
-      >
+      <div class="body"><SlideEditor {slide} coverable={!(placed && isBoardMoment(key))} placeholder="Click to type" fill fallbackBg="var(--tile)" /></div>
     </div>
   </div>
 {/if}

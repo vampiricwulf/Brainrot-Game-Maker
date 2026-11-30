@@ -17,7 +17,7 @@ import {
   type Slide,
   type SlideElement,
 } from './model';
-import { clueSlideIndex, currentFinal, shownQuestionSlide, slidesRound } from './session';
+import { clueSlideIndex, currentFinal, findClueRef, shownQuestionSlide, slidesRound } from './session';
 
 /** The key of items that show on every moment (📌 On every screen). */
 export const STAGE_EVERY = '*';
@@ -60,6 +60,9 @@ export function stageMoment(session: Session, game: Game): string | null {
   }
   return null;
 }
+
+/** The moment is a board round's board (`board:<round>`, stageMoment): its pictures are the board's, not a slide's. */
+export const isBoardMoment = (key: string | null | undefined): boolean => key?.startsWith('board:') ?? false;
 
 /**
  * Which question slide is on, as its items are kept: '0' for the first (it has no id), else the slide's own id, so
@@ -122,8 +125,8 @@ export function slideHolder(game: Game, key: string): { get: () => SlideElement[
   const of = (slide: Slide | undefined) => (slide ? { get: () => slide.elements, set: (els: SlideElement[]) => (slide.elements = els) } : null);
   const round = (id: string) => game.rounds.find((r) => r.id === id);
   const clue = (id: string) => {
-    for (const r of game.rounds) if (r.mode === 'board') for (const c of r.categories) for (const cl of c.clues) if (cl.id === id) return cl;
-    return undefined;
+    const ref = findClueRef(game, id);
+    return ref ? getClue(game, ref)?.clue : undefined;
   };
   switch (kind) {
     case 'board': {
@@ -213,14 +216,19 @@ export function restack(session: Session, id: Id, now: string | null, to: 'front
   if (!f) return false;
   const others = itemsOnStage(session, now).filter((e) => e.id !== id);
   if (!others.length) return false;
-  if (to === 'front') f.el.zIndex = topZ(others) + 1;
-  else {
-    const low = Math.min(...others.map((e) => e.zIndex));
-    // (Kept at 1 or more: the items' layer is over the slide either way.)
-    if (low <= 1) for (const e of others) e.zIndex += 1;
-    f.el.zIndex = Math.max(1, Math.min(...others.map((e) => e.zIndex)) - 1);
-  }
+  restackAmong(f.el, others, to);
   return true;
+}
+
+/**
+ * Bring an item above `others`, or send it behind them (they're moved up one first when there's no room under them):
+ * the stage's items, or a slide's or board's pictures. Never below 1: under 0 a slide's picture would go behind the
+ * slide's own background, out of sight and out of reach.
+ */
+export function restackAmong(el: SlideElement, others: SlideElement[], to: 'front' | 'back'): void {
+  if (to === 'front') return void (el.zIndex = topZ(others) + 1);
+  if (Math.min(...others.map((e) => e.zIndex)) <= 1) for (const e of others) e.zIndex += 1;
+  el.zIndex = Math.max(1, Math.min(...others.map((e) => e.zIndex)) - 1);
 }
 
 /** 📌 On every screen (true), or only on this moment (false): the item moves to that list. Returns whether it moved. */
@@ -318,7 +326,7 @@ export function livePictureItem(media: Id, size: { w: number; h: number }, at?: 
 type Box = { x: number; y: number; w: number; h: number; rotation: number };
 
 /** The smallest an item gets by its handles. */
-export const MIN_SIZE = 24;
+const MIN_SIZE = 24;
 
 /** A box moved by (dx, dy) stage pixels, kept on the stage. */
 export function movedBy(start: Box, dx: number, dy: number): { x: number; y: number } {
@@ -352,6 +360,21 @@ export function resizedBy(start: Box, hx: -1 | 0 | 1, hy: -1 | 0 | 1, dx: number
   const my = cx * sin + cy * cos;
   const centre = { x: start.x + start.w / 2 + mx, y: start.y + start.h / 2 + my };
   return { x: Math.round(centre.x - w / 2), y: Math.round(centre.y - h / 2), w: Math.round(w), h: Math.round(h) };
+}
+
+/** A stage point is on a box (turned with it: the point turned back into the box's own axes). */
+export function pointInBox(el: Box, p: { x: number; y: number }): boolean {
+  const r = (-el.rotation * Math.PI) / 180;
+  const dx = p.x - (el.x + el.w / 2);
+  const dy = p.y - (el.y + el.h / 2);
+  const lx = dx * Math.cos(r) - dy * Math.sin(r);
+  const ly = dx * Math.sin(r) + dy * Math.cos(r);
+  return Math.abs(lx) <= el.w / 2 && Math.abs(ly) <= el.h / 2;
+}
+
+/** A pointer's spot in stage pixels (1920×1080), from the box the stage (or a layer of it) is drawn in on screen. */
+export function toStage(box: { left: number; top: number; width: number; height: number }, e: { clientX: number; clientY: number }): { x: number; y: number } {
+  return { x: ((e.clientX - box.left) / box.width) * SLIDE_W, y: ((e.clientY - box.top) / box.height) * SLIDE_H };
 }
 
 /**

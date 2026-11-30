@@ -6,7 +6,7 @@ import { announce } from '../../lib/announce';
 import { addMediaFile, slideImageSize } from '../../lib/media.svelte';
 import { refusal } from '../../lib/mediadrop';
 import type { MenuEntry } from '../../lib/menustate.svelte';
-import type { CoverLook, Game, Session, SlideElement } from '../../lib/model';
+import type { CoverLook, Game, Session, Slide, SlideElement } from '../../lib/model';
 import {
   addItem,
   coverablesNow,
@@ -14,6 +14,7 @@ import {
   coverLabel,
   duplicateItem,
   findItem,
+  isBoardMoment,
   isCovered,
   itemNoun,
   livePictureItem,
@@ -22,12 +23,12 @@ import {
   pinItem,
   removeItem,
   restack,
+  restackAmong,
   setCover,
   setUncovered,
   slideHolder,
   STAGE_EVERY,
 } from '../../lib/stageitems';
-import type { Slide } from '../../lib/model';
 import { logged } from '../../lib/toolset';
 
 type At = { x: number; y: number };
@@ -142,6 +143,35 @@ export function coverAll(session: Session, slide: Slide | undefined, items: Slid
 const LOOK_WORDS: Record<CoverLook, string> = { card: 'a numbered card', blur: 'a blur', hidden: 'nothing (hidden)' };
 
 /**
+ * A covered item's entries of its menu: uncover it or cover it again (when it has a cover), then its cover's looks.
+ * `step`: a change as one step, by its words (the stage's own items, or a placed picture's with its slide kept);
+ * `label`: its cover's label as viewers see it, for a screen reader.
+ */
+function coverEntries(
+  session: Session,
+  el: SlideElement,
+  step: (text: string, change: () => void) => () => void,
+  noun: string,
+  label?: () => string,
+): MenuEntry[] {
+  const looks = (['card', 'blur', 'hidden'] as const).map((look): MenuEntry => ({
+    label: `🙈 Cover it with ${LOOK_WORDS[look]}`,
+    disabled: el.cover?.look === look,
+    onclick: step(`Cover a ${noun}`, () => {
+      setCover(el, { ...el.cover, look });
+      setUncovered(session, el.id, false);
+    }),
+  }));
+  if (!el.cover) return looks;
+  return [
+    isCovered(el, session.uncovered)
+      ? { label: '👁 Uncover it', onclick: () => uncover(session, el.id, true, label?.()) }
+      : { label: '🙈 Cover it again', onclick: () => uncover(session, el.id, false, label?.()) },
+    ...looks,
+  ];
+}
+
+/**
  * The menu of an item the host put on the stage: edit it, its place in the stack, lock, pin, cover, delete. `edit`:
  * its words (a text box) or the picture editor (filters, crop…); `advanced`: the full editor for the moment's items.
  */
@@ -155,16 +185,7 @@ export function itemMenu(
   if (!f) return [];
   const el = f.el;
   const noun = itemNoun(el);
-  const covered = isCovered(el, session.uncovered);
   const step = (text: string, change: () => void) => () => logged(session, text, change);
-  const looks = (['card', 'blur', 'hidden'] as const).map((look): MenuEntry => ({
-    label: `🙈 Cover it with ${LOOK_WORDS[look]}`,
-    disabled: el.cover?.look === look,
-    onclick: step(`Cover a ${itemNoun(el)}`, () => {
-      setCover(el, { ...el.cover, look });
-      setUncovered(session, el.id, false);
-    }),
-  }));
   return [
     { heading: `${el.kind === 'text' ? '🔤' : '🖼️'} ${noun[0].toUpperCase()}${noun.slice(1)} on the stage` },
     el.kind === 'text'
@@ -183,15 +204,10 @@ export function itemMenu(
       ? { label: '📍 Only on this screen', disabled: !now, onclick: step(`Keep a ${noun} on one screen`, () => pinItem(session, id, now, false)) }
       : { label: '📌 On every screen', onclick: step(`Show a ${noun} on every screen`, () => pinItem(session, id, now, true)) },
     { sep: true },
+    ...coverEntries(session, el, step, noun),
     ...(el.cover
-      ? [
-          covered
-            ? { label: '👁 Uncover it', onclick: () => uncover(session, id, true) }
-            : { label: '🙈 Cover it again', onclick: () => uncover(session, id, false) },
-          ...looks,
-          { label: '✕ Take its cover off', onclick: step(`Take a ${noun}'s cover off`, () => (setCover(el, null), setUncovered(session, id, false))) },
-        ]
-      : looks),
+      ? [{ label: '✕ Take its cover off', onclick: step(`Take a ${noun}'s cover off`, () => (setCover(el, null), setUncovered(session, id, false))) }]
+      : []),
     { sep: true },
     { label: '🗑 Delete', keys: 'Delete', danger: true, onclick: () => deleteItem(session, id) && run.picked(null) },
   ];
@@ -207,7 +223,7 @@ export function touchSlide(session: Session, key: string): void {
 }
 
 /** A change to a placed picture as one step: the slide it's on kept with it. */
-export function placedStep(session: Session, game: Game, key: string, text: string, change: () => void): void {
+function placedStep(session: Session, game: Game, key: string, text: string, change: () => void): void {
   touchSlide(session, key);
   logged(session, text, change, game);
 }
@@ -221,7 +237,7 @@ export function placedAt(game: Game, key: string, id: string): { list: SlideElem
 }
 
 /** Unlock a placed picture to move it on the stage, or lock it where it is again. */
-export function setLoose(session: Session, id: string, on: boolean): void {
+function setLoose(session: Session, id: string, on: boolean): void {
   logged(session, on ? 'Unlock a picture to move it' : 'Lock a picture where it is', () => {
     session.looseEls ??= {};
     if (on) session.looseEls[id] = true;
@@ -233,8 +249,9 @@ export function setLoose(session: Session, id: string, on: boolean): void {
 export function deletePlaced(session: Session, game: Game, key: string, id: string): boolean {
   const f = placedAt(game, key, id);
   if (!f) return false;
-  placedStep(session, game, key, `Take a picture off the ${key.startsWith('board:') ? 'board' : 'slide'}`, () => f.set(f.list.filter((e) => e.id !== id)));
-  announce(`Picture taken off the ${key.startsWith('board:') ? 'board' : 'slide'}`);
+  const where = isBoardMoment(key) ? 'board' : 'slide';
+  placedStep(session, game, key, `Take a picture off the ${where}`, () => f.set(f.list.filter((e) => e.id !== id)));
+  announce(`Picture taken off the ${where}`);
   return true;
 }
 
@@ -257,28 +274,14 @@ export function placedMenu(session: Session, game: Game, key: string, id: string
   const f = placedAt(game, key, id);
   if (!f) return [];
   const { el, list } = f;
-  const board = key.startsWith('board:');
+  const board = isBoardMoment(key);
   const loose = !!session.looseEls?.[id];
-  const covered = isCovered(el, session.uncovered);
+  const step = (text: string, change: () => void) => () => placedStep(session, game, key, text, change);
   const z = (to: 'front' | 'back') => {
-    const others = list.filter((e) => e.id !== id).map((e) => e.zIndex);
+    const others = list.filter((e) => e.id !== id);
     if (!others.length) return;
-    placedStep(session, game, key, to === 'front' ? 'Bring a picture to the front' : 'Send a picture to the back', () => {
-      if (to === 'front') return void (el.zIndex = Math.max(...others) + 1);
-      // (Never below 1: under 0 it would go behind the slide's own background, out of sight and out of reach.)
-      if (Math.min(...others) <= 1) for (const e of list) if (e.id !== id) e.zIndex += 1;
-      el.zIndex = Math.max(1, Math.min(...list.filter((e) => e.id !== id).map((e) => e.zIndex)) - 1);
-    });
+    placedStep(session, game, key, to === 'front' ? 'Bring a picture to the front' : 'Send a picture to the back', () => restackAmong(el, others, to));
   };
-  const looks = (['card', 'blur', 'hidden'] as const).map((look): MenuEntry => ({
-    label: `🙈 Cover it with ${LOOK_WORDS[look]}`,
-    disabled: el.cover?.look === look,
-    onclick: () =>
-      placedStep(session, game, key, 'Cover a picture', () => {
-        setCover(el, { ...el.cover, look });
-        setUncovered(session, id, false);
-      }),
-  }));
   return [
     { heading: board ? '🖼️ A picture on the board' : '🖼️ A picture on the slide' },
     loose
@@ -293,16 +296,7 @@ export function placedMenu(session: Session, game: Game, key: string, id: string
     { label: '⬆ Bring to front', disabled: list.length < 2, onclick: () => z('front') },
     { label: '⬇ Send to back', disabled: list.length < 2, onclick: () => z('back') },
     // (A board's pictures have no covers: their layer draws none.)
-    ...(board
-      ? []
-      : el.cover
-        ? [
-            covered
-              ? { label: '👁 Uncover it', onclick: () => uncover(session, id, true, coverLabel(el, list)) }
-              : { label: '🙈 Cover it again', onclick: () => uncover(session, id, false, coverLabel(el, list)) },
-            ...looks,
-          ]
-        : looks),
+    ...(board ? [] : coverEntries(session, el, step, 'picture', () => coverLabel(el, list))),
     { label: '🗑 Take it off (this game)', danger: true, onclick: () => deletePlaced(session, game, key, id) },
   ];
 }

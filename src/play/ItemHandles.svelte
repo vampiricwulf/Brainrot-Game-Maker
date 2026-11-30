@@ -9,9 +9,9 @@
 <script lang="ts">
   import { getContext, onDestroy, onMount } from 'svelte';
   import type { MediaRole } from '../lib/mediactl.svelte';
-  import type { SlideElement } from '../lib/model';
+  import { SLIDE_W, type SlideElement } from '../lib/model';
   import { STILL_PX } from '../lib/longpress';
-  import { clampOnStage, coverLabel, isCovered, itemNoun, movedBy, resizedBy, rotatedTo } from '../lib/stageitems';
+  import { clampOnStage, coverLabel, isCovered, itemNoun, movedBy, resizedBy, rotatedTo, toStage } from '../lib/stageitems';
   import { stageSel, unpick } from './stagepick.svelte';
 
   let {
@@ -44,7 +44,7 @@
   let k = $state(1);
   const scale = () => {
     const w = layer?.getBoundingClientRect().width;
-    return w ? w / 1920 : 1;
+    return w ? w / SLIDE_W : 1;
   };
   const measure = () => (k = 1 / scale());
   // The stage scaled (the window resized, the panel's height changed): measured again, once laid out.
@@ -132,7 +132,7 @@
   function stagePoint(e: PointerEvent): { x: number; y: number } {
     const box = layer?.getBoundingClientRect();
     if (!box) return { x: 0, y: 0 };
-    return { x: ((e.clientX - box.left) / box.width) * 1920, y: ((e.clientY - box.top) / box.height) * 1080 };
+    return toStage(box, e);
   }
 
   function down(e: PointerEvent, el: SlideElement, what: Drag['what'], handle?: Handle): void {

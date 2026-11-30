@@ -70,7 +70,7 @@
   import { choiceStrip, JOIN_ROOM, PILL_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM } from './stagefit';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
   import { foldLines } from '../lib/buzzproto';
-  import { itemsOnStage, stageMoment } from '../lib/stageitems';
+  import { itemsOnStage, placedPicture, stageMoment } from '../lib/stageitems';
   import StageItems from './StageItems.svelte';
   import ItemHandles from './ItemHandles.svelte';
 
@@ -620,7 +620,7 @@
 {#snippet placedHandles(slide: Slide)}
   <!-- Pictures placed in the editor that the host unlocked in play: handles to move, resize and turn them (host only). -->
   {#if onplacedstart}
-    {@const loose = slide.elements.filter((e) => e.kind === 'image' && session.looseEls?.[e.id])}
+    {@const loose = slide.elements.filter((e) => placedPicture(e) && session.looseEls?.[e.id])}
     {#if loose.length}
       <ItemHandles
         kind="placed"

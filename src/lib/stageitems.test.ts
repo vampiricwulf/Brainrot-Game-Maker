@@ -11,6 +11,7 @@ import {
   coveredNow,
   duplicateItem,
   findItem,
+  isBoardMoment,
   isCovered,
   itemNoun,
   itemsOnStage,
@@ -18,9 +19,11 @@ import {
   clampOnStage,
   movedBy,
   pinItem,
+  pointInBox,
   removeItem,
   resizedBy,
   restack,
+  restackAmong,
   rotatedTo,
   setCover,
   setUncovered,
@@ -28,6 +31,7 @@ import {
   STAGE_EVERY,
   stageMediaIds,
   stageMoment,
+  toStage,
 } from './stageitems';
 
 function played() {
@@ -143,6 +147,26 @@ describe('items on the stage', () => {
     removeItem(session, c.id);
     expect(session.stageItems?.k).toBeUndefined();
   });
+
+  it('restacks among any list: above them all, or under them all and never below 1', () => {
+    const at = (...zs: number[]) => zs.map((zIndex) => ({ ...text('x'), zIndex }));
+    const el = { ...text('el'), zIndex: 2 };
+    const others = at(3, 7, 5);
+    restackAmong(el, others, 'front');
+    expect(el.zIndex).toBe(8);
+    restackAmong(el, others, 'back');
+    expect(el.zIndex).toBe(2);
+    expect(others.map((e) => e.zIndex)).toEqual([3, 7, 5]);
+    // (No room under them: they all go up one first.)
+    const low = at(1, 4);
+    restackAmong(el, low, 'back');
+    expect(low.map((e) => e.zIndex)).toEqual([2, 5]);
+    expect(el.zIndex).toBe(1);
+    const zero = at(0, 0);
+    restackAmong(el, zero, 'back');
+    expect(zero.map((e) => e.zIndex)).toEqual([1, 1]);
+    expect(el.zIndex).toBe(1);
+  });
 });
 
 describe('covered items', () => {
@@ -247,6 +271,32 @@ describe('dragging', () => {
     expect(centredAt({ x: 0, y: 0 }, 200, 100)).toEqual({ x: 0, y: 0 });
     expect(centredAt(undefined, 200, 100)).toEqual({ x: 860, y: 490 });
   });
+
+  it('finds a point on a box, turned with it', () => {
+    // A wide box, its centre at (200, 150).
+    expect(pointInBox(box, { x: 290, y: 150 })).toBe(true);
+    expect(pointInBox(box, { x: 200, y: 195 })).toBe(true);
+    expect(pointInBox(box, { x: 310, y: 150 })).toBe(false);
+    expect(pointInBox(box, { x: 200, y: 210 })).toBe(false);
+    // A quarter turn: it stands tall, so a point beside the centre but in its unturned width misses, and one above hits.
+    const tall = { ...box, rotation: 90 };
+    expect(pointInBox(tall, { x: 290, y: 150 })).toBe(false);
+    expect(pointInBox(tall, { x: 200, y: 240 })).toBe(true);
+    expect(pointInBox(tall, { x: 200, y: 60 })).toBe(true);
+    // An eighth of a turn: the unturned box's corner is off it, its own corner now points straight up, and its edge is
+    // the diagonal's halfway point (about 35 from the centre along it).
+    const square = { x: 100, y: 100, w: 100, h: 100, rotation: 45 };
+    expect(pointInBox(square, { x: 103, y: 103 })).toBe(false);
+    expect(pointInBox(square, { x: 150, y: 150 - 70 })).toBe(true);
+    expect(pointInBox(square, { x: 150 + 34, y: 150 + 34 })).toBe(true);
+    expect(pointInBox(square, { x: 150 + 36, y: 150 + 36 })).toBe(false);
+  });
+
+  it('turns a pointer on screen into stage pixels', () => {
+    const screen = { left: 10, top: 20, width: SLIDE_W / 2, height: 540 };
+    expect(toStage(screen, { clientX: 10, clientY: 20 })).toEqual({ x: 0, y: 0 });
+    expect(toStage(screen, { clientX: 10 + SLIDE_W / 4, clientY: 20 + 270 })).toEqual({ x: SLIDE_W / 2, y: 540 });
+  });
 });
 
 describe('undo', () => {
@@ -300,6 +350,9 @@ describe('pictures placed in the editor, changed during the game', () => {
     board.set([{ ...newImageEl('d'), id: 'd1' }]);
     expect(round.decor?.map((d) => d.id)).toEqual(['d1']);
     expect(slideHolder(game, 'q:nope:0')).toBeNull();
+    expect(isBoardMoment(`board:${round.id}`)).toBe(true);
+    expect(isBoardMoment(`q:${clue.id}:0`)).toBe(false);
+    expect(isBoardMoment(null)).toBe(false);
   });
 
   it('undoes and redoes a move and taking it off, the slide kept by the action log', () => {

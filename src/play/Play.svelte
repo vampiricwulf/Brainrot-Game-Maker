@@ -353,7 +353,20 @@
   import ShrinkDialog from '../editor/ShrinkDialog.svelte';
   import { openShrinkDialog, shrinkDialog } from '../lib/shrink/dialog.svelte';
   import { jobFor, progressText, stopAll } from '../lib/shrink/jobs.svelte';
-  import { coverablesNow, coveredNow, findItem, isCovered, itemsOnStage, placedPicture, slideHolder, slideOnStage, stageMoment } from '../lib/stageitems';
+  import {
+    coverablesNow,
+    coveredNow,
+    findItem,
+    isBoardMoment,
+    isCovered,
+    itemsOnStage,
+    placedPicture,
+    pointInBox,
+    slideHolder,
+    slideOnStage,
+    stageMoment,
+    toStage,
+  } from '../lib/stageitems';
   import { stageSel, unpick } from './stagepick.svelte';
   import {
     addPicture,
@@ -3114,7 +3127,7 @@
   function boardPoint(e: MouseEvent): StagePoint | undefined {
     const box = document.querySelector('.play [data-stage-box] .stage')?.getBoundingClientRect();
     if (!box || !box.width) return undefined;
-    return { x: ((e.clientX - box.left) / box.width) * SLIDE_W, y: ((e.clientY - box.top) / box.height) * SLIDE_H };
+    return toStage(box, e);
   }
 
   function nextRound(delta: number): void {
@@ -3715,7 +3728,7 @@
     const pane = (e.target as HTMLElement).closest<HTMLElement>('.pane[data-screen]');
     const box = (pane ?? (e.currentTarget as HTMLElement).querySelector('.stage'))?.getBoundingClientRect();
     if (!box) return { x: SLIDE_W / 2, y: SLIDE_H / 2 };
-    const at = { x: ((e.clientX - box.left) / box.width) * SLIDE_W, y: ((e.clientY - box.top) / box.height) * SLIDE_H };
+    const at = toStage(box, e);
     return pane ? { ...at, screen: { map: pane.dataset.map!, screen: pane.dataset.screen! } } : at;
   }
 
@@ -4057,28 +4070,20 @@
     const onSlide = ok(t?.closest<HTMLElement>('.slide-area [data-el]')?.dataset.el);
     if (onSlide) return onSlide;
     // (A picture under another item on the slide, a text box over it say: the topmost picture under the pointer.)
-    if (!byMenuKey && !momentKey?.startsWith('board:'))
+    if (!byMenuKey && !isBoardMoment(momentKey))
       for (const n of document.elementsFromPoint(e.clientX, e.clientY)) {
         const id = ok(
           (n as HTMLElement).closest?.<HTMLElement>('.slide-area [data-el], [data-placed-item]')?.dataset.el ?? (n as HTMLElement).dataset?.placedItem,
         );
         if (id) return id;
       }
-    if (!momentKey?.startsWith('board:') || byMenuKey) return undefined;
+    if (!isBoardMoment(momentKey) || byMenuKey) return undefined;
     const p = boardPoint(e);
     if (!p) return undefined;
-    const under = [...placedNow]
+    return [...placedNow]
       .filter(placedPicture)
       .sort((a, b) => b.zIndex - a.zIndex)
-      .find((x) => {
-        const r = (-x.rotation * Math.PI) / 180;
-        const dx = p.x - (x.x + x.w / 2);
-        const dy = p.y - (x.y + x.h / 2);
-        const lx = dx * Math.cos(r) - dy * Math.sin(r);
-        const ly = dx * Math.sin(r) + dy * Math.cos(r);
-        return Math.abs(lx) <= x.w / 2 && Math.abs(ly) <= x.h / 2;
-      });
-    return under?.id;
+      .find((x) => pointInBox(x, p))?.id;
   }
 
   /** A placed picture's group of the menu. */
