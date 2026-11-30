@@ -1357,20 +1357,23 @@
     <fieldset class="tools" class:wraps={!!tools} disabled={previewing}>
       <button onclick={() => addText()} title="Add a text box">🅣 Text</button>
       <div class="pop">
-        <button onclick={() => (quiet ? pick('image') : (picker = 'image'))} title="Add a picture: upload one, link to one online, or reuse one from this game"
-          >🖼️ Picture</button
+        <button
+          onclick={() => (quiet ? pick('image') : (picker = 'image'))}
+          title={quiet ? 'Add a picture from this computer' : 'Add a picture: upload one, link to one online, or reuse one from this game'}>🖼️ Picture</button
         >
         {#if picker === 'image' && !replacing}<MediaPicker kind="image" onpick={picked} onclose={() => (picker = null)} />{/if}
       </div>
       <div class="pop">
-        <button onclick={() => (quiet ? pick('video') : (picker = 'video'))} title="Add a video: upload one, link to one online, or reuse one from this game"
-          >🎞️ Video</button
+        <button
+          onclick={() => (quiet ? pick('video') : (picker = 'video'))}
+          title={quiet ? 'Add a video from this computer' : 'Add a video: upload one, link to one online, or reuse one from this game'}>🎞️ Video</button
         >
         {#if picker === 'video' && !replacing}<MediaPicker kind="video" onpick={picked} onclose={() => (picker = null)} />{/if}
       </div>
       <div class="pop">
-        <button onclick={() => (quiet ? pick('audio') : (picker = 'audio'))} title="Add a sound: upload one, link to one online, or reuse one from this game"
-          >🔊 Sound</button
+        <button
+          onclick={() => (quiet ? pick('audio') : (picker = 'audio'))}
+          title={quiet ? 'Add a sound from this computer' : 'Add a sound: upload one, link to one online, or reuse one from this game'}>🔊 Sound</button
         >
         {#if picker === 'audio' && !replacing}<MediaPicker kind="audio" onpick={picked} onclose={() => (picker = null)} />{/if}
       </div>

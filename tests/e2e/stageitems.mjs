@@ -527,6 +527,124 @@ try {
   // Tab on past the items: the last one is put down, so Delete and the arrows are the game's again.
   for (let i = 0; i < 6 && (await page.evaluate(() => !!document.activeElement?.matches('[data-stage-item]'))); i++) await page.keyboard.press('Tab');
   assertEq(await stage.locator('.hit.picked').count(), 0, 'tabbing on past the items puts the picked one down');
+
+  section('Delete on an item reached with Tab picks no other item');
+  for (let i = 0; i < 80 && !(await page.evaluate(() => !!document.activeElement?.matches('[data-stage-item]'))); i++) await page.keyboard.press('Tab');
+  const beforeDelete = await items.count();
+  assertEq(await stage.locator('.hit.picked').count(), 1, 'Tab picked an item again');
+  await page.keyboard.press('Delete');
+  await until(async () => (await items.count()) === beforeDelete - 1, 'Delete took the picked item off');
+  // (The keys land on the nearest control once the item is gone: a moment later.)
+  await page.waitForTimeout(200);
+  assertEq(await stage.locator('.hit.picked').count(), 0, 'no other item is picked once it’s gone');
+  assert(!(await page.evaluate(() => !!document.activeElement?.matches('[data-stage-item]'))), 'and the keys aren’t on another item');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await items.count()) === beforeDelete, 'Ctrl+Z puts it back');
+
+  section('One window: ⚙ Advanced edit takes a file from the computer and names no file');
+  // (Nothing covered: the editor opens in one window.)
+  for (let i = 0; i < 6; i++) {
+    const c = stage.locator('[data-stage-item][aria-label*="covered"]');
+    if (!(await c.count())) break;
+    await c.first().click({ button: 'right', position: { x: 3, y: 3 } });
+    await openMenu(page)
+      .getByRole('menuitem', { name: /Uncover it/ })
+      .click();
+    await page.keyboard.press('Escape');
+  }
+  assertEq(await stage.locator('[data-stage-item][aria-label*="covered"]').count(), 0, 'every item is uncovered');
+  const textBox = stage.locator('[data-stage-item][aria-label^="Text box"]').first();
+  await textBox.click({ button: 'right', position: { x: 3, y: 3 } });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Advanced edit/ })
+    .click();
+  await ed.waitFor();
+  const inOne = await items.count();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), ed.locator('.toolbar button', { hasText: /Picture$/ }).click()]);
+  assertEq(await page.locator('.picker[role="dialog"]').count(), 0, 'in one window 🖼️ Picture opens no list of the game’s files');
+  await chooser.setFiles({ name: 'chosen-zqxw.png', mimeType: 'image/png', buffer: files.blue });
+  await until(async () => (await items.count()) === inOne + 1, 'the file from the computer is on the stage');
+  const layers = await ed.locator('[aria-label="Layers"]').innerText();
+  assert(layers.includes('Picture') && !layers.includes('zqxw'), `Layers names it Picture, never by its file: ${JSON.stringify(layers)}`);
+  assert(!(await ed.innerText()).includes('zqxw'), 'nothing in the editor names the file');
+  await noNames('a file added in the advanced editor');
+  await ed.locator('.toolbar button', { hasText: /Shape/ }).first().click();
+  await ed.locator('.toolbar button', { hasText: 'Rectangle' }).click();
+  await until(async () => (await items.count()) === inOne + 2, 'a shape added in the editor is on the stage');
+  await ed.getByRole('button', { name: 'Done' }).click();
+  await ed.waitFor({ state: 'detached' });
+
+  section('One window: Enter on a shape opens no editor while an item beside it is covered');
+  // (The new picture and the shape lie over the text box: its menu is asked for on the box itself.)
+  const tb = /** @type {{ x: number, y: number }} */ (await textBox.boundingBox());
+  await textBox.dispatchEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: tb.x + 3, clientY: tb.y + 3 });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Cover it again/ })
+    .click();
+  await page.keyboard.press('Escape');
+  // (The shape was added last: it's the top one.)
+  const shape = items.last();
+  await shape.click({ button: 'right' });
+  const shapeLines = await menuLines(page);
+  assert(
+    shapeLines.some((l) => l.startsWith('⚙ Edit the shape…')) && !shapeLines.some((l) => l.includes('Edit the picture')),
+    `a shape's menu says what Enter edits: ${JSON.stringify(shapeLines)}`,
+  );
+  await page.keyboard.press('Escape');
+  await shape.click();
+  await page.keyboard.press('Enter');
+  await until(
+    async () => (await toastsIn(page).allInnerTexts()).some((t) => t.includes('Uncover them first')),
+    'Enter on the shape says to uncover them first',
+  );
+  assertEq(await ed.count(), 0, 'and the editor stays shut');
+  await shape.dblclick();
+  await page.waitForTimeout(200);
+  assertEq(await ed.count(), 0, 'a double-click opens no editor either');
+
+  section('A drag ends at Esc, and at Ctrl+Z, as its own step');
+  const turnOf = () => shape.evaluate((e) => /** @type {HTMLElement} */ (e).style.transform);
+  const boxOf = async () => /** @type {{ x: number, y: number, width: number, height: number }} */ (await shape.boundingBox());
+  await shape.click();
+  const turn0 = await turnOf();
+  const kb = /** @type {{ x: number, y: number, width: number, height: number }} */ (await shape.locator('.knob').boundingBox());
+  await page.mouse.move(kb.x + kb.width / 2, kb.y + kb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(kb.x + kb.width / 2 + 90, kb.y + kb.height / 2 + 40, { steps: 6 });
+  const turn1 = await turnOf();
+  assert(turn1 !== turn0, `the knob turns the shape (${turn0} to ${turn1})`);
+  await page.keyboard.press('Escape');
+  assertEq(await stage.locator('.hit.picked').count(), 0, 'Esc in the middle of a turn puts the item down');
+  // (The button still down: the pointer over the item turns nothing more.)
+  const over = await boxOf();
+  await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2, { steps: 5 });
+  await page.mouse.move(over.x + over.width / 2 + 30, over.y + over.height / 2 - 20, { steps: 5 });
+  assertEq(await turnOf(), turn1, 'after Esc the pointer turns it no further');
+  await page.mouse.up();
+  await page.mouse.move(over.x + over.width / 2 - 20, over.y + over.height / 2 + 10, { steps: 4 });
+  assertEq(await turnOf(), turn1, 'nor once the button is up');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await turnOf()) === turn0, 'the turn was one step: Ctrl+Z takes it back');
+  assert(
+    (await toastsIn(page).allInnerTexts()).some((t) => /Undid Turn a /.test(t)),
+    'named as a turn',
+  );
+  // Ctrl+Z with the button down: the drag ends as a step, and that step is what's undone.
+  await shape.click();
+  const b0 = await boxOf();
+  await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b0.x + b0.width / 2 - 90, b0.y + b0.height / 2 - 50, { steps: 6 });
+  const b1 = await boxOf();
+  assert(Math.abs(b1.x - b0.x) > 40, 'the drag moved the shape');
+  await page.keyboard.press('Control+z');
+  const near = (/** @type {{ x: number, y: number }} */ a, /** @type {{ x: number, y: number }} */ b) => Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2;
+  await until(async () => near(await boxOf(), b0), 'Ctrl+Z in the middle of a drag puts the item back where the drag began');
+  await page.mouse.move(b0.x + b0.width / 2 - 140, b0.y + b0.height / 2 - 20, { steps: 5 });
+  assert(near(await boxOf(), b0), 'and the pointer, still down, moves it no more');
+  await page.mouse.up();
+  await page.keyboard.press('Control+y');
+  await until(async () => near(await boxOf(), b1), 'Ctrl+Y brings the drag back: it was a step of its own');
   assertEq(errors, [], 'no errors');
   console.log('Stage items passed.');
 } catch (e) {
