@@ -20,7 +20,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A picture placed on a slide that you covered during the game can have its cover taken off again (✕ Take its cover off in its menu), as the stage's own items can. (a479af5)
 - A text box on the stage has 🔠 Bigger text and 🔡 Smaller text in its menu, so a quick caption can be resized without the advanced editor. (a479af5)
 - Dragging a picture or text box on the stage snaps it to the stage's middle and edges and to the other items, with a guide line while you drag. Hold `Alt` to move it freely. (a479af5)
-- Copy a picture or text box on the stage to another screen: pick it and press `Ctrl+C` (or 📋 Copy in its menu), then `Ctrl+V` on the answer, the next clue or the board puts a copy there, in the same place. (a479af5)
+- Copy a picture or text box on the stage to another screen: pick it and press `Ctrl+C` (or 📋 Copy in its menu), then `Ctrl+V` on the answer, the next clue or the board puts a copy there, in the same place. (a479af5, 293dae5)
 
 ### Fixed
 
@@ -53,7 +53,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The keys reach the pictures and text boxes on the stage: Tab picks one (then the arrows, Delete, Enter and Ctrl+D act on it, until Tab goes on past it), and Shift+F10 opens the picked one's own menu. Screen readers hear each one's name (what it is, its number and its cover's label, never its words or file), and what adding, taking off, copying, moving, uncovering and covering again did. (e3fbb52, 0306c1f)
 - The 🙈 Covered row's buttons say what they do to a screen reader ("Uncover 2", "Cover 2 again"), are big enough for a finger on a touch screen, and say "tap it on the stage" there; each cover on the stage is named by its label too. (e3fbb52)
 - The menu of a shape, video or sound on the stage says ⚙ Edit the shape… (video, sound) for `Enter`, not Edit the picture…. (995cda1)
-- The `?` key list's Pictures and text on the stage part now has `Tab` (picks one), `Shift+F10` (its menu) and `Shift` while dragging; the keyboard shortcuts page and the hosting guide say so too.
+- The `?` key list's Pictures and text on the stage part now has `Tab` (picks one), `Shift+F10` (its menu) and `Shift` while dragging; the keyboard shortcuts page and the hosting guide say so too. (a9698e1)
 
 ## 2026-11-29
 
