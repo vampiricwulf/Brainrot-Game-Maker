@@ -9,7 +9,8 @@
   import { app } from '../lib/app.svelte';
   import type { ImageEl, Slide } from '../lib/model';
   import { startStep } from '../lib/toolset';
-  import { STAGE_EVERY } from '../lib/stageitems';
+  import { slideHolder, STAGE_EVERY } from '../lib/stageitems';
+  import { touchSlide } from './host/stageops';
   import SlideEditor from '../editor/slide/SlideEditor.svelte';
   import ImageEditor from '../editor/slide/ImageEditor.svelte';
 
@@ -17,6 +18,7 @@
     key,
     id,
     image = false,
+    placed = false,
     under,
     dual = true,
     onclose,
@@ -26,6 +28,11 @@
     /** The item it opened for (the picture, with `image`). */
     id?: string;
     image?: boolean;
+    /**
+     * The items placed in the editor on the moment `key` (a slide's, a board's 🖼️ Board images), in the game being
+     * played, instead of the stage's own.
+     */
+    placed?: boolean;
     /** The slide on stage, its background under the items here (only a guide: changing it here changes nothing). */
     under?: Slide;
     /** An audience window is open (else viewers see this window: the editor itself). */
@@ -34,9 +41,13 @@
   } = $props();
 
   const session = app.session!;
+  // (Placed items: the slide, or the board's pictures, in the game being played: kept by the action log from now on.)
+  const holder = untrack(() => (placed && app.playGame ? slideHolder(app.playGame, key) : null));
+  untrack(() => placed && touchSlide(session, key));
   // One step for the whole edit.
   const done = untrack(() => startStep(session, app.playGame ?? undefined));
   untrack(() => {
+    if (placed) return;
     session.stageItems ??= {};
     session.stageItems[key] ??= [];
   });
@@ -46,10 +57,10 @@
   onDestroy(() => {
     app.editGame = null;
     // (Nothing left on this moment: its list goes, as when the last item is deleted on the stage.)
-    if (session.stageItems?.[key] && !session.stageItems[key].length) delete session.stageItems[key];
-    done(image ? 'Edit a picture on the stage' : 'Edit the stage’s items');
+    if (!placed && session.stageItems?.[key] && !session.stageItems[key].length) delete session.stageItems[key];
+    done(image ? (placed ? 'Edit a picture on the slide' : 'Edit a picture on the stage') : placed ? 'Edit the slide' : 'Edit the stage’s items');
   });
-  const list = $derived(session.stageItems?.[key] ?? []);
+  const list = $derived(holder ? holder.get() : (session.stageItems?.[key] ?? []));
   // The slide the editor changes: its items are the session's own list (Delete, its Undo and a paste replace the list
   // with a new one: that goes to the session too); its background is only the guide under them.
   const guide = { ...(untrack(() => under)?.background ?? {}) };
@@ -59,11 +70,14 @@
     },
     set background(_) {},
     get elements() {
-      return session.stageItems?.[key] ?? [];
+      return holder ? holder.get() : (session.stageItems?.[key] ?? []);
     },
     set elements(v) {
-      session.stageItems ??= {};
-      session.stageItems[key] = v;
+      if (holder) holder.set(v);
+      else {
+        session.stageItems ??= {};
+        session.stageItems[key] = v;
+      }
     },
   };
   const picture = $derived(image ? (list.find((e) => e.id === id && e.kind === 'image') as ImageEl | undefined) : undefined);
@@ -86,7 +100,15 @@
   <div class="backdrop" role="presentation">
     <div class="modal" role="dialog" aria-modal="true" aria-label="Edit the stage’s items" bind:this={box} use:modal data-items-editor>
       <div class="row">
-        <b class="modal-title">⚙ {key === STAGE_EVERY ? 'Items on every screen' : 'Items on the stage'}</b>
+        <b class="modal-title"
+          >⚙ {placed
+            ? key.startsWith('board:')
+              ? 'The board’s pictures'
+              : 'The slide'
+            : key === STAGE_EVERY
+              ? 'Items on every screen'
+              : 'Items on the stage'}</b
+        >
         <span class="muted small">
           {dual ? 'Viewers see changes as you make them.' : 'One window: viewers see this editor, covered items too. Open 📺 Audience to edit off stream.'}
           The slide under them is only a guide here.

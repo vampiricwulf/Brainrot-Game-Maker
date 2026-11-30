@@ -1,0 +1,285 @@
+<!--
+  The host's handles on items: each one can be picked, dragged, resized by its handles and turned by its knob, and each
+  drag is one undoable step (onstart). A click on a covered one, once it's picked, uncovers it; a double-click edits it. A
+  press on the stage beside the picked one only puts it down (it doesn't also open a tile or go on); a press anywhere
+  else puts it down too. Used for the stage's own items (StageItems) and for pictures placed in the editor once the
+  host unlocks them (over a slide, inside its fitted area; over a board). Only in the host's window.
+-->
+<script lang="ts">
+  import { onDestroy, onMount } from 'svelte';
+  import type { SlideElement } from '../lib/model';
+  import { isCovered, itemNoun, movedBy, resizedBy, rotatedTo } from '../lib/stageitems';
+  import { stageSel, unpick } from './stagepick.svelte';
+
+  let {
+    items,
+    kind = 'stage',
+    uncovered,
+    onstart,
+    onuncover,
+    onedit,
+  }: {
+    /** The items that can be picked and moved here (in the 1920×1080 space of what this layer covers). */
+    items: SlideElement[];
+    /** The stage's own items ('stage': data-stage-item), or pictures placed in the editor ('placed': data-placed-item). */
+    kind?: 'stage' | 'placed';
+    uncovered?: Record<string, true>;
+    /** A drag begins: returns what ends it as one step (its words), or nothing when nothing moved. */
+    onstart?: () => (label: string) => void;
+    onuncover?: (id: string) => void;
+    /** A double-click: edit its words, or the picture in the full editor. */
+    onedit?: (id: string) => void;
+  } = $props();
+
+  /** Screen pixels to a pixel of this layer's 1920×1080: measured, as it may be scaled twice (the stage, a fitted slide). */
+  let k = $state(1);
+  const scale = () => {
+    const w = layer?.getBoundingClientRect().width;
+    return w ? w / 1920 : 1;
+  };
+  const measure = () => (k = 1 / scale());
+  onMount(() => {
+    measure();
+    const ro = layer?.parentElement && new ResizeObserver(measure);
+    if (ro && layer?.parentElement) ro.observe(layer.parentElement);
+    return () => ro?.disconnect();
+  });
+  const picked = $derived(items.find((e) => e.id === stageSel.id));
+  /** 🔒 Locked where it is: a stage item locked from its menu. (A placed picture is here because it was unlocked in play: its editor lock doesn't hold it.) */
+  const stuck = (el: SlideElement) => kind === 'stage' && !!el.locked;
+
+  type Handle = { hx: -1 | 0 | 1; hy: -1 | 0 | 1 };
+  const HANDLES: Handle[] = [
+    { hx: -1, hy: -1 },
+    { hx: 0, hy: -1 },
+    { hx: 1, hy: -1 },
+    { hx: 1, hy: 0 },
+    { hx: 1, hy: 1 },
+    { hx: 0, hy: 1 },
+    { hx: -1, hy: 1 },
+    { hx: -1, hy: 0 },
+  ];
+
+  type Drag = {
+    el: SlideElement;
+    what: 'move' | 'resize' | 'rotate';
+    handle?: Handle;
+    sx: number;
+    sy: number;
+    start: { x: number; y: number; w: number; h: number; rotation: number };
+    /** Where the press was, in stage pixels (turning measures from it). */
+    from: { x: number; y: number };
+    moved: boolean;
+    covered: boolean;
+    /** It was the picked one before this press (a covered one uncovers on a click only then). */
+    wasPicked: boolean;
+    done?: (label: string) => void;
+  };
+  let drag: Drag | null = null;
+  let layer = $state<HTMLDivElement>();
+
+  /** A point of the pointer in stage pixels. */
+  function stagePoint(e: PointerEvent): { x: number; y: number } {
+    const box = layer?.getBoundingClientRect();
+    if (!box) return { x: 0, y: 0 };
+    return { x: ((e.clientX - box.left) / box.width) * 1920, y: ((e.clientY - box.top) / box.height) * 1080 };
+  }
+
+  function down(e: PointerEvent, el: SlideElement, what: Drag['what'], handle?: Handle): void {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    e.preventDefault();
+    measure();
+    const wasPicked = stageSel.id === el.id;
+    stageSel.id = el.id;
+    const start = { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation };
+    drag = { el, what, handle, sx: e.clientX, sy: e.clientY, start, from: stagePoint(e), moved: false, covered: isCovered(el, uncovered), wasPicked };
+    try {
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    } catch {
+      /* (a pointer already gone) */
+    }
+  }
+
+  function move(e: PointerEvent): void {
+    const d = drag;
+    if (!d) return;
+    const dx = (e.clientX - d.sx) / scale();
+    const dy = (e.clientY - d.sy) / scale();
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+    if (d.what === 'move' && stuck(d.el)) return;
+    if (!d.moved) {
+      d.moved = true;
+      d.done = onstart?.();
+    }
+    const el = d.el;
+    if (d.what === 'move')
+      Object.assign(el, movedBy(d.start, e.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? dx : 0) : dx, e.shiftKey ? (Math.abs(dy) >= Math.abs(dx) ? dy : 0) : dy));
+    else if (d.what === 'resize' && d.handle) {
+      // A picture's corner keeps its shape (Shift: it doesn't); a text box's doesn't (Shift: it does).
+      const keepShape = (el.kind !== 'text') !== e.shiftKey;
+      Object.assign(el, resizedBy(d.start, d.handle.hx, d.handle.hy, dx, dy, keepShape));
+    } else if (d.what === 'rotate') el.rotation = rotatedTo(d.start, d.from, stagePoint(e), e.shiftKey);
+  }
+
+  const stepWords = (d: Drag) => `${d.what === 'move' ? 'Move' : d.what === 'resize' ? 'Resize' : 'Turn'} a ${itemNoun(d.el)}`;
+
+  /**
+   * A covered item's uncovering, waiting out a double-click: a click on it once it's picked uncovers it, but not one
+   * that's half of a double-click (that edits it, still covered). The first click only picks it (to move it, say).
+   */
+  let uncoverSoon: ReturnType<typeof setTimeout> | undefined;
+  const DOUBLE_MS = 350;
+
+  function up(e: PointerEvent): void {
+    const d = drag;
+    drag = null;
+    if (!d) return;
+    e.stopPropagation();
+    if (d.moved) d.done?.(stepWords(d));
+    else if (d.what === 'move' && d.covered && d.wasPicked && onuncover) {
+      clearTimeout(uncoverSoon);
+      const id = d.el.id;
+      uncoverSoon = setTimeout(() => onuncover(id), DOUBLE_MS);
+    }
+  }
+
+  /** A drag cut short (the touch taken by the system, the pointer lost): what it moved is still one step. */
+  function cancel(): void {
+    const d = drag;
+    drag = null;
+    if (d?.moved) d.done?.(stepWords(d));
+  }
+
+  function edit(e: MouseEvent, id: string): void {
+    e.stopPropagation();
+    clearTimeout(uncoverSoon);
+    onedit?.(id);
+  }
+
+  // A press on the stage beside the picked item puts it down, and that click does nothing else (a tile stays shut).
+  let swallow = false;
+  function pressAnywhere(e: PointerEvent): void {
+    if (!stageSel.id || !layer) return;
+    const t = e.target instanceof Element ? e.target : null;
+    // (A press on any item's hit box or handle, this layer's or another's, is that item's.)
+    if (!t || t.closest('.item-handles :is(.hit, .knob, .handle)')) return;
+    // A press anywhere else (the host panel, a menu) puts it down too, so the keys are the game's again (Enter awards, the
+    // arrows seek…); only one on the stage goes no further.
+    const box = layer.closest('[data-stage-box]');
+    if (t.closest('.cm[role="menu"]')) return;
+    unpick();
+    if (!box?.contains(t) || e.button !== 0) return;
+    swallow = true;
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  function clickAnywhere(e: MouseEvent): void {
+    if (!swallow) return;
+    swallow = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  // A press that never became a click (let go off the window, a touch that became a scroll): the next click is a click.
+  const pressOver = () => swallow && setTimeout(() => (swallow = false), 0);
+  onDestroy(() => clearTimeout(uncoverSoon));
+</script>
+
+<svelte:window onpointerdowncapture={pressAnywhere} onclickcapture={clickAnywhere} onpointerupcapture={pressOver} onpointercancelcapture={pressOver} />
+
+<div class="item-handles" bind:this={layer}>
+  {#each items as el (el.id)}
+    <!-- (A pointer's: the keys act on the picked item from the host's window, Delete and the arrows.) -->
+    <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+    <div
+      class="hit"
+      class:picked={picked?.id === el.id}
+      class:locked={stuck(el)}
+      data-stage-item={kind === 'stage' ? el.id : undefined}
+      data-placed-item={kind === 'placed' ? el.id : undefined}
+      style:left="{el.x}px"
+      style:top="{el.y}px"
+      style:width="{el.w}px"
+      style:height="{el.h}px"
+      style:transform="rotate({el.rotation}deg)"
+      style:z-index={el.zIndex}
+      style:--k={k}
+      onpointerdown={(e) => down(e, el, 'move')}
+      onpointermove={move}
+      onpointerup={up}
+      onpointercancel={cancel}
+      onlostpointercapture={() => drag && cancel()}
+      onclick={(e) => e.stopPropagation()}
+      ondblclick={(e) => edit(e, el.id)}
+    >
+      {#if picked?.id === el.id && !stuck(el)}
+        {#each HANDLES as h (`${h.hx},${h.hy}`)}
+          <span
+            class="handle"
+            style:left="{(h.hx + 1) * 50}%"
+            style:top="{(h.hy + 1) * 50}%"
+            style:cursor={h.hx && h.hy ? (h.hx === h.hy ? 'nwse-resize' : 'nesw-resize') : h.hx ? 'ew-resize' : 'ns-resize'}
+            onpointerdown={(e) => down(e, el, 'resize', h)}
+            onpointermove={move}
+            onpointerup={up}
+            onpointercancel={cancel}
+          ></span>
+        {/each}
+        <span
+          class="knob"
+          title="Turn it (Shift: in steps of 15°)"
+          onpointerdown={(e) => down(e, el, 'rotate')}
+          onpointermove={move}
+          onpointerup={up}
+          onpointercancel={cancel}
+        ></span>
+      {/if}
+    </div>
+  {/each}
+</div>
+
+<style>
+  .item-handles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .hit {
+    position: absolute;
+    box-sizing: border-box;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+  }
+  .hit.locked {
+    cursor: default;
+  }
+  .hit:hover {
+    outline: calc(2px * var(--k)) dashed rgba(255, 255, 255, 0.6);
+  }
+  .hit.picked {
+    outline: calc(2px * var(--k)) solid #4da3ff;
+  }
+  .handle {
+    position: absolute;
+    width: calc(14px * var(--k));
+    height: calc(14px * var(--k));
+    translate: -50% -50%;
+    background: #fff;
+    border: calc(2px * var(--k)) solid #4da3ff;
+    border-radius: 3px;
+    box-sizing: border-box;
+  }
+  .knob {
+    position: absolute;
+    left: 50%;
+    top: calc(-28px * var(--k));
+    width: calc(16px * var(--k));
+    height: calc(16px * var(--k));
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: #4da3ff;
+    border: calc(2px * var(--k)) solid #fff;
+    cursor: grab;
+  }
+</style>

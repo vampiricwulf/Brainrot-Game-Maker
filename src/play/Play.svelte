@@ -353,9 +353,26 @@
   import ShrinkDialog from '../editor/ShrinkDialog.svelte';
   import { openShrinkDialog, shrinkDialog } from '../lib/shrink/dialog.svelte';
   import { jobFor, progressText, stopAll } from '../lib/shrink/jobs.svelte';
-  import { coverablesNow, coveredNow, findItem, isCovered, itemsOnStage, slideOnStage, stageMoment } from '../lib/stageitems';
+  import { coverablesNow, coveredNow, findItem, isCovered, itemsOnStage, placedPicture, slideHolder, slideOnStage, stageMoment } from '../lib/stageitems';
   import { stageSel, unpick } from './stagepick.svelte';
-  import { addPicture, addPictureFile, addText, coverAll, deleteItem, duplicate, itemMenu, nudgeItem, setItemText, uncover, uncoverAll } from './host/stageops';
+  import {
+    addPicture,
+    addPictureFile,
+    addText,
+    coverAll,
+    deleteItem,
+    deletePlaced,
+    duplicate,
+    itemMenu,
+    nudgeItem,
+    nudgePlaced,
+    placedAt,
+    placedMenu,
+    setItemText,
+    touchSlide,
+    uncover,
+    uncoverAll,
+  } from './host/stageops';
   import MediaPicker from '../editor/slide/MediaPicker.svelte';
   import { isGameDrop } from '../lib/mediadrop';
   import { pickFile } from '../lib/fileio';
@@ -3063,6 +3080,22 @@
     // (The board fills the stage: a picture or text goes on it from a tile's menu too, where it was clicked.)
     const adds = stageAddItems(boardPoint(e));
     const also = adds.length ? [{ sep: true } as const, ...adds] : [];
+    // A board picture over (or under) the tile: its group first.
+    const pic = momentKey ? placedUnder(e) : undefined;
+    if (pic) {
+      const group = placedEntries(pic);
+      const menu = (rest: MenuEntry[]) => showMenu(e, [...group, { sep: true }, ...rest]);
+      if (!session.used[clue.id])
+        return menu([
+          { heading: clueName(game, ref) },
+          { label: VERBS.tileOpen.label, keys: 'Enter', onclick: () => pick(ref) },
+          { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
+          ...also,
+          { sep: true },
+          cover,
+        ]);
+      return menu([{ heading: clueName(game, ref) }, { label: VERBS.tileReopen.label, onclick: () => toggleTile(clue.id) }, ...also, { sep: true }, cover]);
+    }
     if (!session.used[clue.id])
       return showMenu(e, [
         { heading: clueName(game, ref) },
@@ -3854,7 +3887,7 @@
   /** 🖼️ Picture here…: the picker (the game's pictures, a file from this computer, a link), where the stage was clicked. */
   let picturePick = $state<{ x: number; y: number; at?: StagePoint; key: string } | null>(null);
   /** ⚙ Advanced edit (the slide editor on the stage's items), or 🎨 Edit the picture (the picture editor), open. */
-  let itemsEdit = $state<{ key: string; id?: string; image?: boolean } | null>(null);
+  let itemsEdit = $state<{ key: string; id?: string; image?: boolean; placed?: boolean } | null>(null);
 
   // A picture on the stage is for viewers, even the same file as a 🤫 card's made in play (kept from them till now).
   $effect(() => {
@@ -4001,11 +4034,72 @@
     );
   }
 
+  // ---------- Pictures placed in the editor (a slide's, the board's), changed during the game ----------
+
+  /** The slide's (or the board's) items placed in the editor, on stage now; those the host unlocked to move. */
+  const placedNow = $derived(momentKey ? (slideHolder(game, momentKey)?.get() ?? []) : []);
+  const looseNow = $derived(placedNow.filter((x) => placedPicture(x) && !!session.looseEls?.[x.id]));
+  // What's picked is on stage now (one of the stage's own, or a picture unlocked here), else nothing is.
+  $effect(() => {
+    const id = stageSel.id;
+    if (id && !itemsNow.some((x) => x.id === id) && !looseNow.some((x) => x.id === id)) untrack(() => unpick());
+  });
+
+  /**
+   * The picture placed in the editor under a right-click: its handles (unlocked), its spot on the slide, or on the board
+   * (by where it is: one under the tiles, or that clicks go through, has nothing to click).
+   */
+  function placedUnder(e: MouseEvent): string | undefined {
+    const t = e.target instanceof Element ? e.target : null;
+    const ok = (id: string | undefined) => (id && placedNow.some((x) => x.id === id && placedPicture(x)) ? id : undefined);
+    const byHit = ok(t?.closest<HTMLElement>('[data-placed-item]')?.dataset.placedItem);
+    if (byHit) return byHit;
+    const onSlide = ok(t?.closest<HTMLElement>('.slide-area [data-el]')?.dataset.el);
+    if (onSlide) return onSlide;
+    if (!momentKey?.startsWith('board:') || byMenuKey) return undefined;
+    const p = boardPoint(e);
+    if (!p) return undefined;
+    const under = [...placedNow]
+      .filter(placedPicture)
+      .sort((a, b) => b.zIndex - a.zIndex)
+      .find((x) => {
+        const r = (-x.rotation * Math.PI) / 180;
+        const dx = p.x - (x.x + x.w / 2);
+        const dy = p.y - (x.y + x.h / 2);
+        const lx = dx * Math.cos(r) - dy * Math.sin(r);
+        const ly = dx * Math.sin(r) + dy * Math.cos(r);
+        return Math.abs(lx) <= x.w / 2 && Math.abs(ly) <= x.h / 2;
+      });
+    return under?.id;
+  }
+
+  /** A placed picture's group of the menu. */
+  function placedEntries(id: string): MenuEntry[] {
+    const key = momentKey;
+    if (!key) return [];
+    return placedMenu(session, game, key, id, {
+      edit: () => editPlaced(id),
+      // (In one window the full editor's layers would name the slide's files, on stream: the picture editor only.)
+      advanced: dual ? () => (itemsEdit = { key, placed: true }) : undefined,
+    });
+  }
+
+  /** The picture editor on a placed picture (in one window, not while it's covered: it's on stream). */
+  function editPlaced(id: string): void {
+    const key = momentKey;
+    const el = key ? placedAt(game, key, id)?.el : undefined;
+    if (!key || !el) return;
+    if (!dual && isCovered(el, session.uncovered)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
+    itemsEdit = { key, id, image: true, placed: true };
+  }
+
   /** The picked item's keys: Esc puts it down, Delete takes it off, Enter edits it, Ctrl+D copies it, the arrows move it. */
   function itemKey(e: KeyboardEvent): boolean {
     const id = stageSel.id;
+    // A picture placed in the editor, unlocked: its keys are as an item's (but no Ctrl+D).
+    const placed = !!id && !!momentKey && looseNow.some((x) => x.id === id);
     // (Only one on the stage now: one picked a moment ago on another, a file still loading then, isn't.)
-    if (!id || !itemsNow.some((x) => x.id === id)) return (unpick(), false);
+    if (!id || (!placed && !itemsNow.some((x) => x.id === id))) return (unpick(), false);
     const k = e.key;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     const t = e.target instanceof Element ? e.target : null;
@@ -4018,17 +4112,19 @@
     }
     if ((k === 'Delete' || k === 'Backspace') && plain) {
       e.preventDefault();
-      deleteItem(session, id);
+      if (placed) deletePlaced(session, game, momentKey!, id);
+      else deleteItem(session, id);
       unpick();
       return true;
     }
     // (Enter awards with players picked, and presses the tile or button the keys are on.)
     if (k === 'Enter' && plain && !e.shiftKey && !selected.length && !t?.closest('button, [role="button"], .tile')) {
       e.preventDefault();
-      editItem(id);
+      if (placed) editPlaced(id);
+      else editItem(id);
       return true;
     }
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && k.toLowerCase() === 'd') {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && k.toLowerCase() === 'd' && !placed) {
       e.preventDefault();
       stageSel.id = duplicate(session, id, momentKey);
       return true;
@@ -4038,7 +4134,8 @@
     if (arrow[k] && plain && !firstMedia()) {
       e.preventDefault();
       const by = e.shiftKey ? 50 : 10;
-      nudgeItem(session, id, arrow[k][0] * by, arrow[k][1] * by);
+      if (placed) nudgePlaced(session, game, momentKey!, id, arrow[k][0] * by, arrow[k][1] * by);
+      else nudgeItem(session, id, arrow[k][0] * by, arrow[k][1] * by);
       return true;
     }
     return false;
@@ -4443,14 +4540,19 @@
    * button's step first (N, through the check), then the moment's own actions as the keys do them, with what the boxes
    * open add, then ↶ Undo and ⬛ Cover the screen.
    */
-  function momentMenuAt(e: MouseEvent, at?: StagePoint): void {
+  function momentMenuAt(e: MouseEvent, at?: StagePoint, lead: MenuEntry[] = []): void {
     // (With the check open, the moment waits on it: the menu doesn't open, the check flashes, as a click does.)
     if (check) {
       e.preventDefault();
       return flashCheck(CHECK.answerFirst);
     }
     const m = momentMenu(at);
-    showMenu(e, stageMenuOf({ ...m, main: mainItem() }, hideControls ? [] : (boxMenu?.() ?? []), standingItems(m), stageAddItems(at)));
+    // (`lead`: what was right-clicked, a group of its own before the moment's.)
+    showMenu(e, [
+      ...lead,
+      ...(lead.length ? [{ sep: true } as const] : []),
+      ...stageMenuOf({ ...m, main: mainItem() }, hideControls ? [] : (boxMenu?.() ?? []), standingItems(m), stageAddItems(at)),
+    ]);
   }
 
   /**
@@ -4478,13 +4580,15 @@
     // A picture or text box the host put on the stage: its own menu. A slide's covered item: uncover it.
     const itemId = t.closest<HTMLElement>('[data-stage-item]')?.dataset.stageItem;
     if (itemId && momentKey) return itemMenuAt(e, itemId);
+    // A picture placed in the editor (a slide's, or the board's): its own group, heading the moment's menu (its Reveal and
+    // Done stay there, however big the picture). Any other covered item: uncover it, likewise.
+    const placedId = momentKey ? placedUnder(e) : undefined;
+    if (placedId) return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), placedEntries(placedId));
     const coverId = t.closest<HTMLElement>('[data-uncover]')?.dataset.uncover;
     if (coverId && momentKey)
-      return showMenu(e, [
+      return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
         { heading: '🙈 A covered item' },
         { label: '👁 Uncover it', onclick: () => uncover(session, coverId) },
-        { sep: true },
-        ...stageAddItems(byMenuKey ? undefined : stagePoint(e)),
       ]);
     if (session.phase === 'rpg') {
       const { st } = rpgNow(game, session);
@@ -5917,6 +6021,8 @@
             onuncover={(id) => uncover(session, id)}
             onitemstart={() => startStep(session)}
             onitemedit={editItem}
+            onplacedstart={(key) => (touchSlide(session, key), startStep(session, game))}
+            onplacededit={editPlaced}
           />
         </Stage>
       </div>
@@ -5947,7 +6053,15 @@
       </div>
     {/if}
     {#if itemsEdit}
-      <LiveItemsEditor key={itemsEdit.key} id={itemsEdit.id} image={itemsEdit.image} under={slideNow} {dual} onclose={() => (itemsEdit = null)} />
+      <LiveItemsEditor
+        key={itemsEdit.key}
+        id={itemsEdit.id}
+        image={itemsEdit.image}
+        placed={itemsEdit.placed}
+        under={slideNow}
+        {dual}
+        onclose={() => (itemsEdit = null)}
+      />
     {/if}
     {#if dragGhost.now}
       <!-- An avatar dragged off the stage (over the host panel), by the pointer. -->

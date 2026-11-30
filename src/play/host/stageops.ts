@@ -21,6 +21,7 @@ import {
   restack,
   setCover,
   setUncovered,
+  slideHolder,
   STAGE_EVERY,
 } from '../../lib/stageitems';
 import type { Slide } from '../../lib/model';
@@ -162,5 +163,110 @@ export function itemMenu(
       : looks),
     { sep: true },
     { label: '🗑 Delete', keys: 'Delete', danger: true, onclick: () => deleteItem(session, id) && run.picked(null) },
+  ];
+}
+
+// ---------- Pictures placed in the editor (a slide's, a board's 🖼️ Board images), changed during the game ----------
+// They're the game being played's (app.playGame: the editor's game never changes), each change one step of the action
+// log, the slide (or board's pictures) kept with it (session.liveSlides, toolset.ts `slide:`), so Undo puts it back.
+
+/** The slide or board about to change: the action log keeps it from now on (before the step starts). */
+export function touchSlide(session: Session, key: string): void {
+  if (!session.liveSlides?.includes(key)) session.liveSlides = [...(session.liveSlides ?? []), key];
+}
+
+/** A change to a placed picture as one step: the slide it's on kept with it. */
+export function placedStep(session: Session, game: Game, key: string, text: string, change: () => void): void {
+  touchSlide(session, key);
+  logged(session, text, change, game);
+}
+
+/** A placed picture on the moment `key`, and the list it's in. */
+export function placedAt(game: Game, key: string, id: string): { list: SlideElement[]; el: SlideElement; set: (els: SlideElement[]) => void } | null {
+  const h = slideHolder(game, key);
+  const list = h?.get() ?? [];
+  const el = list.find((e) => e.id === id);
+  return h && el ? { list, el, set: h.set } : null;
+}
+
+/** Unlock a placed picture to move it on the stage, or lock it where it is again. */
+export function setLoose(session: Session, id: string, on: boolean): void {
+  logged(session, on ? 'Unlock a picture to move it' : 'Lock a picture where it is', () => {
+    session.looseEls ??= {};
+    if (on) session.looseEls[id] = true;
+    else delete session.looseEls[id];
+  });
+}
+
+/** Take a placed picture off its slide or board, for this game. */
+export function deletePlaced(session: Session, game: Game, key: string, id: string): boolean {
+  const f = placedAt(game, key, id);
+  if (!f) return false;
+  placedStep(session, game, key, 'Take a picture off the slide', () => f.set(f.list.filter((e) => e.id !== id)));
+  return true;
+}
+
+/** Nudge a placed picture (unlocked) with the arrow keys. */
+export function nudgePlaced(session: Session, game: Game, key: string, id: string, dx: number, dy: number): void {
+  const f = placedAt(game, key, id);
+  if (!f) return;
+  const to = movedBy(f.el, dx, dy);
+  if (to.x === f.el.x && to.y === f.el.y) return;
+  placedStep(session, game, key, 'Move a picture', () => Object.assign(f.el, to));
+}
+
+/**
+ * The menu of a picture placed in the editor (on a slide, or a board's picture), as a group heading the moment's menu:
+ * unlock it to move it (or lock it again), edit it, its place in the stack, its cover, take it off. `edit`: the picture
+ * editor; `advanced`: the full editor on its slide (left out in one window: its layers name the files).
+ */
+export function placedMenu(session: Session, game: Game, key: string, id: string, run: { edit: () => void; advanced?: () => void }): MenuEntry[] {
+  const f = placedAt(game, key, id);
+  if (!f) return [];
+  const { el, list } = f;
+  const board = key.startsWith('board:');
+  const loose = !!session.looseEls?.[id];
+  const covered = isCovered(el, session.uncovered);
+  const z = (to: 'front' | 'back') => {
+    const others = list.filter((e) => e.id !== id).map((e) => e.zIndex);
+    if (!others.length) return;
+    placedStep(session, game, key, to === 'front' ? 'Bring a picture to the front' : 'Send a picture to the back', () => {
+      el.zIndex = to === 'front' ? Math.max(...others) + 1 : Math.min(...others) - 1;
+    });
+  };
+  const looks = (['card', 'blur', 'hidden'] as const).map((look): MenuEntry => ({
+    label: `🙈 Cover it with ${LOOK_WORDS[look]}`,
+    disabled: el.cover?.look === look,
+    onclick: () =>
+      placedStep(session, game, key, 'Cover a picture', () => {
+        setCover(el, { ...el.cover, look });
+        setUncovered(session, id, false);
+      }),
+  }));
+  return [
+    { heading: board ? '🖼️ A picture on the board' : '🖼️ A picture on the slide' },
+    loose
+      ? { label: '🔒 Lock it where it is', onclick: () => setLoose(session, id, false) }
+      : {
+          label: '🔓 Unlock it to move it',
+          hint: 'Then drag it, pull its handles to resize it, or its knob to turn it',
+          onclick: () => setLoose(session, id, true),
+        },
+    { label: '🎨 Edit the picture… (filters, crop, draw)', onclick: run.edit },
+    ...(run.advanced ? [{ label: `⚙ Edit the ${board ? 'board’s pictures' : 'slide'}…`, onclick: run.advanced }] : []),
+    { label: '⬆ Bring to front', disabled: list.length < 2, onclick: () => z('front') },
+    { label: '⬇ Send to back', disabled: list.length < 2, onclick: () => z('back') },
+    // (A board's pictures have no covers: their layer draws none.)
+    ...(board
+      ? []
+      : el.cover
+        ? [
+            covered
+              ? { label: '👁 Uncover it', onclick: () => uncover(session, id, true) }
+              : { label: '🙈 Cover it again', onclick: () => uncover(session, id, false) },
+            ...looks,
+          ]
+        : looks),
+    { label: '🗑 Take it off (this game)', danger: true, onclick: () => deletePlaced(session, game, key, id) },
   ];
 }

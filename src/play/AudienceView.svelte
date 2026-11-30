@@ -72,6 +72,7 @@
   import { foldLines } from '../lib/buzzproto';
   import { itemsOnStage, stageMoment } from '../lib/stageitems';
   import StageItems from './StageItems.svelte';
+  import ItemHandles from './ItemHandles.svelte';
 
   let {
     game,
@@ -97,6 +98,8 @@
     onuncover,
     onitemstart,
     onitemedit,
+    onplacedstart,
+    onplacededit,
     selected = [],
     selectedObjects = [],
   }: {
@@ -144,6 +147,10 @@
     onitemstart?: () => (label: string) => void;
     /** Host only: an item put on the stage was double-clicked. */
     onitemedit?: (id: string) => void;
+    /** Host only: a picture placed in the editor (unlocked in play) starts being dragged, on the moment `key`. */
+    onplacedstart?: (key: string) => (label: string) => void;
+    /** Host only: a picture placed in the editor (unlocked in play) was double-clicked. */
+    onplacededit?: (id: string) => void;
     /** Host only: the selected players (the host's copy in dual mode rings them). */
     selected?: string[];
     /** RPG rounds, host only: the objects selected on the stage. */
@@ -610,6 +617,23 @@
       >{/each}{#if list.length > 4}{' '}+{list.length - 4}{/if}{/if}
 {/snippet}
 
+{#snippet placedHandles(slide: Slide)}
+  <!-- Pictures placed in the editor that the host unlocked in play: handles to move, resize and turn them (host only). -->
+  {#if onplacedstart}
+    {@const loose = slide.elements.filter((e) => e.kind === 'image' && session.looseEls?.[e.id])}
+    {#if loose.length}
+      <ItemHandles
+        kind="placed"
+        items={loose}
+        uncovered={session.uncovered}
+        onstart={() => onplacedstart(stageMoment(session, game) ?? '')}
+        {onuncover}
+        onedit={onplacededit}
+      />
+    {/if}
+  {/if}
+{/snippet}
+
 {#snippet sidePlates(list: Player[], rest: boolean)}
   {#if rest}<span class="pu-and">everyone else</span>
   {:else}
@@ -728,6 +752,10 @@
           </div>
         {/if}
         {#if decorAbove.length}<div class="layer above"><DecorLayer items={decorAbove} /></div>{/if}
+        <!-- The board's pictures the host unlocked: their handles, over the board (in the host's window). -->
+        {#if onplacedstart && round?.decor?.some((d) => session.looseEls?.[d.id])}<div class="layer above placed"
+            >{@render placedHandles({ background: {}, elements: round.decor })}</div
+          >{/if}
       </div>
     {/if}
   {:else if session.phase === 'clue' && info}
@@ -800,7 +828,7 @@
                 {role}
                 uncovered={session.uncovered}
                 {onuncover}
-              /></div
+              />{@render placedHandles(session.revealed ? info.clue.answerSlide : shownQuestionSlide(session, info.clue))}</div
             >{/if}
         </div>
       {/key}
@@ -883,14 +911,16 @@
             {@const fAt = clueSlideIndex(session, finalRound)}
             {@const fOf = questionSlides(finalRound).length}
             <div class="slide-area" style:scale={fit?.scale} style:transform-origin={fit && `50% ${fit.originY}px`} data-slide={fAt + 1} use:inkOf>
-              <SlideView slide={shownQuestionSlide(session, finalRound)} {role} uncovered={session.uncovered} {onuncover} />
+              <SlideView slide={shownQuestionSlide(session, finalRound)} {role} uncovered={session.uncovered} {onuncover} />{@render placedHandles(
+                shownQuestionSlide(session, finalRound),
+              )}
             </div>
             <!-- Several question slides: where it is (● ○), as on a clue. -->
             {#if fOf > 1}{@render slidePips(fAt, fOf)}{/if}
           {/if}
         {:else if session.finalStep === 'answer'}
           {#if finalRound}<div class="slide-area" style:scale={fit?.scale} style:transform-origin={fit && `50% ${fit.originY}px`} use:inkOf
-              ><SlideView slide={finalRound.answerSlide} {role} uncovered={session.uncovered} {onuncover} /></div
+              ><SlideView slide={finalRound.answerSlide} {role} uncovered={session.uncovered} {onuncover} />{@render placedHandles(finalRound.answerSlide)}</div
             >{/if}
         {:else if session.finalStep === 'reveal'}
           <div class="reveal" class:clickable={!!onact && !!spotlight} onclick={() => spotlight && act('spotlight')} role="presentation">
@@ -984,7 +1014,9 @@
     {#key `${sr.id}-${srAt}`}
       <div class="full" class:clickable={!!onact} onclick={() => act('reveal')} role="presentation" data-slide={srAt + 1} in:fade|global={{ duration: 300 }}>
         <div class="slide-area" style:scale={fit?.scale} use:inkOf
-          ><SlideView slide={shownQuestionSlide(session, sr)} {role} uncovered={session.uncovered} {onuncover} /></div
+          ><SlideView slide={shownQuestionSlide(session, sr)} {role} uncovered={session.uncovered} {onuncover} />{@render placedHandles(
+            shownQuestionSlide(session, sr),
+          )}</div
         >
       </div>
     {/key}
@@ -1009,7 +1041,7 @@
             {role}
             uncovered={session.uncovered}
             {onuncover}
-          /></div
+          />{@render placedHandles(session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb))}</div
         >
         <div class="final-label small">TIEBREAKER</div>
       </div>
@@ -1384,6 +1416,10 @@
   }
   .layer.above {
     z-index: 4;
+  }
+  /* (The handles of the board's pictures the host unlocked: over the tiles, so they can be dragged.) */
+  .layer.placed {
+    z-index: 20;
   }
   .banner {
     position: absolute;

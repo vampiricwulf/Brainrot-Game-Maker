@@ -1351,6 +1351,16 @@ export interface Session {
   stageItems?: Record<string, SlideElement[]>;
   /** Covered items (a slide's, or one put on the stage) the host uncovered, by item id. */
   uncovered?: Record<Id, true>;
+  /**
+   * Pictures placed in the editor (a slide's, a board's 🖼️ Board images) the host unlocked during the game: they drag and
+   * resize on the stage like the stage's own items. By item id.
+   */
+  looseEls?: Record<Id, true>;
+  /**
+   * The slides (and boards' pictures) the host changed during the game, by their moment's key (stageitems.ts
+   * stageMoment): the action log keeps each as it was, so Undo puts it back. Only ever added to.
+   */
+  liveSlides?: string[];
   /** Everything the host did besides scoring (moves, stats, items, reveals…), newest last, for undo. */
   actionLog?: ActionEvent[];
   actionRedo?: ActionEvent[];

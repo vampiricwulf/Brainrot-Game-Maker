@@ -15,11 +15,13 @@ import {
   type Screen,
   type Session,
   type Shop,
+  type SlideElement,
   type StatField,
   type StatValue,
   type Wearable,
   type WorldMap,
 } from './model';
+import { slideHolder } from './stageitems';
 import type { UndoStep } from './timeline';
 import type { Problem } from './validate';
 
@@ -398,7 +400,7 @@ export function sell(game: Game, session: Session, shop: Shop, playerId: string,
 // ---------- Action log (undo for everything that isn't score) ----------
 
 /** The parts of a session the action log can put back. */
-const PARTS = ['stats', 'inventories', 'worlds', 'boardgames', 'stock', 'stageItems', 'uncovered'] as const;
+const PARTS = ['stats', 'inventories', 'worlds', 'boardgames', 'stock', 'stageItems', 'uncovered', 'looseEls'] as const;
 
 /**
  * The game was edited and play goes on with the edits ("Resume with my edits"): the steps forget the boards, screens and
@@ -409,7 +411,7 @@ export function forgetGameParts(session: Session): void {
     if (json === undefined) return json;
     try {
       const o = JSON.parse(json) as Record<string, unknown>;
-      for (const k of Object.keys(o)) if (/^(board|screen|map):/.test(k)) delete o[k];
+      for (const k of Object.keys(o)) if (/^(board|screen|map|slide):/.test(k)) delete o[k];
       return JSON.stringify(o);
     } catch {
       return json;
@@ -481,6 +483,8 @@ function capture(session: Session, game?: Game): Record<string, string> {
     }
   // Board-game boards edited during play (✎ Edit board): their spaces and Start.
   for (const r of game?.rounds ?? []) if (r.mode === 'boardgame') out[`board:${r.id}`] = JSON.stringify({ spaces: r.spaces, start: r.start ?? null });
+  // Slides (and boards' pictures) the host changed during play: each one's items.
+  if (game) for (const k of session.liveSlides ?? []) out[`slide:${k}`] = JSON.stringify(slideHolder(game, k)?.get() ?? null);
   return out;
 }
 
@@ -513,6 +517,7 @@ function restore(session: Session, json: string, game?: Game): void {
     else if (k.startsWith('pair:')) putPair(session, k.slice(5), v as Pair | null);
     else if (k.startsWith('map:') || k.startsWith('screen:')) putBack(game, k, v as WorldMap | Screen | null);
     else if (k.startsWith('board:')) putBoard(game, k.slice(6), v as { spaces: BoardSpace[]; start: string | null } | null);
+    else if (k.startsWith('slide:') && game && Array.isArray(v)) slideHolder(game, k.slice(6))?.set(v as SlideElement[]);
   }
   // Viewers keep following the party they were (switched outside any step) while it's still there, and with one party
   // left there's no split view.

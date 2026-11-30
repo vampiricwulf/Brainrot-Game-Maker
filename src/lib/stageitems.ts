@@ -111,6 +111,51 @@ export function stageMediaIds(session: Session): Id[] {
   return [...ids];
 }
 
+/**
+ * The items placed in the editor on the moment `key` (stageMoment): a slide's elements, or a board's 🖼️ Board images
+ * (`board:<round>`), in the game being played; and how to put a new list in their place. Null when it has none.
+ */
+export function slideHolder(game: Game, key: string): { get: () => SlideElement[]; set: (els: SlideElement[]) => void } | null {
+  const [kind, a, b] = key.split(':');
+  const slideIn = (holder: { questionSlide: Slide; extraSlides?: (Slide & { id: Id })[] } | undefined, k: string | undefined) =>
+    !holder ? undefined : !k || k === '0' ? holder.questionSlide : holder.extraSlides?.find((x) => x.id === k);
+  const of = (slide: Slide | undefined) => (slide ? { get: () => slide.elements, set: (els: SlideElement[]) => (slide.elements = els) } : null);
+  const round = (id: string) => game.rounds.find((r) => r.id === id);
+  const clue = (id: string) => {
+    for (const r of game.rounds) if (r.mode === 'board') for (const c of r.categories) for (const cl of c.clues) if (cl.id === id) return cl;
+    return undefined;
+  };
+  switch (kind) {
+    case 'board': {
+      const r = round(a);
+      if (r?.mode !== 'board') return null;
+      return { get: () => r.decor ?? [], set: (els) => (r.decor = els as typeof r.decor) };
+    }
+    case 'q':
+      return of(slideIn(clue(a), b));
+    case 'a':
+      return of(clue(a)?.answerSlide);
+    case 'fq': {
+      const r = round(a);
+      return of(r && isFinal(r) ? slideIn(r, b) : undefined);
+    }
+    case 'fa': {
+      const r = round(a);
+      return of(r && isFinal(r) ? r.answerSlide : undefined);
+    }
+    case 's': {
+      const r = round(a);
+      return of(r?.mode === 'slides' ? slideIn(r, b) : undefined);
+    }
+    case 'tb':
+      return of(a === 'a' ? game.tiebreaker?.answerSlide : slideIn(game.tiebreaker, a));
+  }
+  return null;
+}
+
+/** A picture placed in the editor that the host can move and edit in play: a slide's image, or a board's picture. */
+export const placedPicture = (el: SlideElement): boolean => el.kind === 'image';
+
 /** The items on stage now: those on every moment, then this moment's own (drawn in z order). */
 export function itemsOnStage(session: Session, key: string | null): SlideElement[] {
   if (!key) return [];

@@ -23,6 +23,7 @@ import {
   rotatedTo,
   setCover,
   setUncovered,
+  slideHolder,
   STAGE_EVERY,
   stageMediaIds,
   stageMoment,
@@ -266,5 +267,56 @@ describe('undo', () => {
     addItem(session, 'k', liveTextItem('Hi'));
     startStep(session)('Move a text box');
     expect(session.actionLog ?? []).toEqual([]);
+  });
+});
+
+describe('pictures placed in the editor, changed during the game', () => {
+  it('finds a slide’s items, or a board’s pictures, by the moment', () => {
+    const { game, round, clue } = played();
+    const pic = newImageEl('m');
+    clue.questionSlide.elements.push(pic);
+    expect(slideHolder(game, `q:${clue.id}:0`)?.get()).toContain(pic);
+    expect(slideHolder(game, `q:${clue.id}:${clue.extraSlides![0].id}`)?.get()).toEqual([]);
+    expect(slideHolder(game, `a:${clue.id}`)?.get()).toBe(clue.answerSlide.elements);
+    const board = slideHolder(game, `board:${round.id}`)!;
+    expect(board.get()).toEqual([]);
+    board.set([{ ...newImageEl('d'), id: 'd1' }]);
+    expect(round.decor?.map((d) => d.id)).toEqual(['d1']);
+    expect(slideHolder(game, 'q:nope:0')).toBeNull();
+  });
+
+  it('undoes and redoes a move and taking it off, the slide kept by the action log', () => {
+    const { game, clue, session } = played();
+    const pic = { ...newImageEl('m'), id: 'p1', x: 100 };
+    clue.questionSlide.elements.push(pic);
+    const key = `q:${clue.id}:0`;
+    session.liveSlides = [key];
+    logged(
+      session,
+      'Move a picture',
+      () =>
+        (slideHolder(game, key)!
+          .get()
+          .find((e) => e.id === 'p1')!.x = 500),
+      game,
+    );
+    logged(
+      session,
+      'Take a picture off the slide',
+      () =>
+        slideHolder(game, key)!.set(
+          slideHolder(game, key)!
+            .get()
+            .filter((e) => e.id !== 'p1'),
+        ),
+      game,
+    );
+    expect(clue.questionSlide.elements.some((e) => e.id === 'p1')).toBe(false);
+    undoAction(session, game);
+    expect(clue.questionSlide.elements.find((e) => e.id === 'p1')?.x).toBe(500);
+    undoAction(session, game);
+    expect(clue.questionSlide.elements.find((e) => e.id === 'p1')?.x).toBe(100);
+    redoAction(session, game);
+    expect(clue.questionSlide.elements.find((e) => e.id === 'p1')?.x).toBe(500);
   });
 });
