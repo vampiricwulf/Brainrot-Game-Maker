@@ -12,7 +12,7 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
+## 2026-11-30
 
 ### Added
 
@@ -21,6 +21,15 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A text box on the stage has 🔠 Bigger text and 🔡 Smaller text in its menu, so a quick caption can be resized without the advanced editor. (a479af5)
 - Dragging a picture or text box on the stage snaps it to the stage's middle and edges and to the other items, with a guide line while you drag. Hold `Alt` to move it freely. (a479af5)
 - Copy a picture or text box on the stage to another screen: pick it and press `Ctrl+C` (or 📋 Copy in its menu), then `Ctrl+V` on the answer, the next clue or the board puts a copy there, in the same place. (a479af5, 293dae5)
+
+### Changed
+
+- Dragging a picture or text box on the stage is lighter: the game in progress is saved once it's let go, not all through the drag. (52ada0e, a321a98)
+- On a touch screen, the handles and the turning knob of a picked picture or text box on the stage are big enough for a finger, and the knob sits further from the top handle. (e3fbb52)
+- The keys reach the pictures and text boxes on the stage: Tab picks one (then the arrows, Delete, Enter and Ctrl+D act on it, until Tab goes on past it), and Shift+F10 opens the picked one's own menu. Screen readers hear each one's name (what it is, its number and its cover's label, never its words or file), and what adding, taking off, copying, moving, uncovering and covering again did. (e3fbb52, 0306c1f)
+- The 🙈 Covered row's buttons say what they do to a screen reader ("Uncover 2", "Cover 2 again"), are big enough for a finger on a touch screen, and say "tap it on the stage" there; each cover on the stage is named by its label too. (e3fbb52)
+- The menu of a shape, video or sound on the stage says ⚙ Edit the shape… (video, sound) for `Enter`, not Edit the picture…. (995cda1)
+- The `?` key list's Pictures and text on the stage part now has `Tab` (picks one), `Shift+F10` (its menu) and `Shift` while dragging; the keyboard shortcuts page and the hosting guide say so too. (a9698e1)
 
 ### Fixed
 
@@ -45,15 +54,6 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Deleting an item on the stage that was reached with `Tab` no longer picks the next item, so a second `Delete` can't take off one you didn't choose. (995cda1)
 - Pasting an RPG screen's 🤫 secret object or hotspot on the stage no longer leaves an invisible item there: a hotspot isn't pasted, a secret object is pasted as a plain one, and what's announced counts only what was pasted. (995cda1)
 - Resume with my edits: pictures and text boxes you put on a clue's (or a Final's, a slides round's, the tiebreaker's) question slides stay with their slide when you reordered, added or took out slides in the editor, instead of showing on whichever slide is now first. (995cda1)
-
-### Changed
-
-- Dragging a picture or text box on the stage is lighter: the game in progress is saved once it's let go, not all through the drag. (52ada0e, a321a98)
-- On a touch screen, the handles and the turning knob of a picked picture or text box on the stage are big enough for a finger, and the knob sits further from the top handle. (e3fbb52)
-- The keys reach the pictures and text boxes on the stage: Tab picks one (then the arrows, Delete, Enter and Ctrl+D act on it, until Tab goes on past it), and Shift+F10 opens the picked one's own menu. Screen readers hear each one's name (what it is, its number and its cover's label, never its words or file), and what adding, taking off, copying, moving, uncovering and covering again did. (e3fbb52, 0306c1f)
-- The 🙈 Covered row's buttons say what they do to a screen reader ("Uncover 2", "Cover 2 again"), are big enough for a finger on a touch screen, and say "tap it on the stage" there; each cover on the stage is named by its label too. (e3fbb52)
-- The menu of a shape, video or sound on the stage says ⚙ Edit the shape… (video, sound) for `Enter`, not Edit the picture…. (995cda1)
-- The `?` key list's Pictures and text on the stage part now has `Tab` (picks one), `Shift+F10` (its menu) and `Shift` while dragging; the keyboard shortcuts page and the hosting guide say so too. (a9698e1)
 
 ## 2026-11-29
 
