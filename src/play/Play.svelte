@@ -360,6 +360,7 @@
     addPictureFile,
     addText,
     coverAll,
+    coverLabelNow,
     deleteItem,
     deletePlaced,
     duplicate,
@@ -3809,6 +3810,12 @@
   function menuKey(t: HTMLElement | null): boolean {
     const main = document.querySelector<HTMLElement>('.play .panel [data-next]');
     let at = !t || t === document.body ? (main ?? document.querySelector<HTMLElement>('.play .stage-box')) : t;
+    // A picked picture or text box (on the stage, or one placed in the editor and unlocked) has the keys: its own menu, as
+    // a right-click on it would open. (Not with the keys on a button of the panel or a player: theirs.)
+    const item = stageSel.id
+      ? document.querySelector<HTMLElement>(`.play :is([data-stage-item="${CSS.escape(stageSel.id)}"], [data-placed-item="${CSS.escape(stageSel.id)}"])`)
+      : null;
+    if (item && (!t || t === document.body || t.closest('.stage-box'))) at = item;
     // The RPG stage itself: the selected player's menu (their avatar on screen), else the selected object's, else its own.
     if (at?.matches('.stage-box .rpg')) {
       const pick = selected[0]
@@ -4610,7 +4617,7 @@
     if (coverId && momentKey)
       return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
         { heading: '🙈 A covered item' },
-        { label: '👁 Uncover it', onclick: () => uncover(session, coverId) },
+        { label: '👁 Uncover it', onclick: () => uncover(session, coverId, true, coverLabelNow(slideNow, itemsNow, coverId)) },
       ]);
     if (session.phase === 'rpg') {
       const { st } = rpgNow(game, session);
@@ -6040,7 +6047,7 @@
             onspacecard={(id) => ((hideControls = false), (bgSpace = id))}
             {selected}
             onshopbuy={(item) => app.live.overlay?.kind === 'shop' && shopBuy(game, session, app.live.overlay, selected, item)}
-            onuncover={(id) => uncover(session, id)}
+            onuncover={(id) => uncover(session, id, true, coverLabelNow(slideNow, itemsNow, id))}
             onitemstart={() => startStep(session)}
             onitemedit={editItem}
             onplacedstart={(key) => (touchSlide(session, key), startStep(session, game))}

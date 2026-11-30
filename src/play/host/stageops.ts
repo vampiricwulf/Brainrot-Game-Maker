@@ -1,6 +1,8 @@
 // The host's pictures and text boxes on the stage during the game (stageitems.ts), as steps: each is one undoable step
 // of the action log (toolset.ts logged), named without what's in it (no file name, no words): in one window the panel,
-// the Log and the toasts are on stream, and a covered item must stay a secret.
+// the Log and the toasts are on stream, and a covered item must stay a secret. Each is said to a screen reader too
+// (announce: not on stream, but in the same words, by what it is and its cover's label, what viewers see).
+import { announce } from '../../lib/announce';
 import { addMediaFile, slideImageSize } from '../../lib/media.svelte';
 import { refusal } from '../../lib/mediadrop';
 import type { MenuEntry } from '../../lib/menustate.svelte';
@@ -9,6 +11,7 @@ import {
   addItem,
   coverablesNow,
   coveredNow,
+  coverLabel,
   duplicateItem,
   findItem,
   isCovered,
@@ -29,6 +32,14 @@ import { logged } from '../../lib/toolset';
 
 type At = { x: number; y: number };
 
+/** "Picture", "Text box". */
+const Noun = (el: SlideElement): string => {
+  const n = itemNoun(el);
+  return `${n[0].toUpperCase()}${n.slice(1)}`;
+};
+/** A new item, picked, said: the keys are its now. */
+const sayAdded = (el: SlideElement) => announce(`${Noun(el)} added to the stage, picked: the arrows move it, Delete takes it off`);
+
 /** A picture file put on the stage (stored in the game being played, as any file added during it). */
 export async function addPictureFile(game: Game, session: Session, key: string, file: File | Blob, at?: At): Promise<SlideElement> {
   const why = file instanceof File ? refusal(file, 'image') : file.type.startsWith('image/') ? null : 'That isn’t a picture.';
@@ -43,6 +54,7 @@ export async function addPictureFile(game: Game, session: Session, key: string, 
 export async function addPicture(session: Session, key: string, media: string, at?: At): Promise<SlideElement> {
   const el = livePictureItem(media, await slideImageSize(media), at);
   logged(session, 'Put a picture on the stage', () => addItem(session, key, el));
+  sayAdded(el);
   return el;
 }
 
@@ -50,6 +62,7 @@ export async function addPicture(session: Session, key: string, media: string, a
 export function addText(session: Session, key: string, text: string, at?: At): SlideElement {
   const el = liveTextItem(text, at);
   logged(session, 'Put a text box on the stage', () => addItem(session, key, el));
+  sayAdded(el);
   return el;
 }
 
@@ -65,6 +78,7 @@ export function deleteItem(session: Session, id: string): boolean {
   const f = findItem(session, id);
   if (!f) return false;
   logged(session, `Take a ${itemNoun(f.el)} off the stage`, () => removeItem(session, id));
+  announce(`${Noun(f.el)} taken off the stage`);
   return true;
 }
 
@@ -74,6 +88,7 @@ export function duplicate(session: Session, id: string, now: string | null): str
   if (!f) return id;
   let copy = id;
   logged(session, `Duplicate a ${itemNoun(f.el)}`, () => (copy = duplicateItem(session, id, now)?.id ?? id));
+  if (copy !== id) announce(`${Noun(f.el)} copied, the copy picked`);
   return copy;
 }
 
@@ -85,11 +100,25 @@ export function nudgeItem(session: Session, id: string, dx: number, dy: number):
   const to = movedBy(el, dx, dy);
   if (to.x === el.x && to.y === el.y) return;
   logged(session, `Move a ${itemNoun(el)}`, () => Object.assign(el, to));
+  // (A held arrow is said once, when it stops.)
+  announce('Moved', 'nudge');
 }
 
-/** Uncover a covered item (a slide's or the stage's), or cover it again. */
-export function uncover(session: Session, id: string, open = true): void {
+/**
+ * Uncover a covered item (a slide's or the stage's), or cover it again. `label`: its cover's label as viewers see it
+ * (numbered among what it's on), for a screen reader; "an item" when the caller doesn't know it.
+ */
+export function uncover(session: Session, id: string, open = true, label?: string): void {
   logged(session, open ? 'Uncover an item' : 'Cover an item again', () => setUncovered(session, id, open));
+  const what = label ?? findItem(session, id)?.el.cover?.label;
+  announce(open ? `Uncovered ${what ?? 'an item'}` : `Covered ${what ?? 'an item'} again`);
+}
+
+/** Its cover's label among what it's on: the slide's items, or the stage's own. */
+export function coverLabelNow(slide: Slide | undefined, items: SlideElement[], id: string): string | undefined {
+  const own = slide?.elements.some((e) => e.id === id) ? slide.elements : items;
+  const el = own.find((e) => e.id === id);
+  return el ? coverLabel(el, own) : undefined;
 }
 
 /** Uncover every covered item on stage now. Returns how many. */
@@ -97,6 +126,7 @@ export function uncoverAll(session: Session, slide: Slide | undefined, items: Sl
   const left = coveredNow(slide, items, session.uncovered);
   if (left.length)
     logged(session, `Uncover ${left.length === 1 ? 'an item' : `${left.length} items`}`, () => left.forEach((e) => setUncovered(session, e.id, true)));
+  if (left.length) announce(left.length === 1 ? 'Uncovered the last covered item' : `Uncovered all ${left.length}`);
   return left.length;
 }
 
@@ -105,6 +135,7 @@ export function coverAll(session: Session, slide: Slide | undefined, items: Slid
   const open = coverablesNow(slide, items).filter((e) => !isCovered(e, session.uncovered));
   if (open.length)
     logged(session, `Cover ${open.length === 1 ? 'an item' : `${open.length} items`} again`, () => open.forEach((e) => setUncovered(session, e.id, false)));
+  if (open.length) announce(open.length === 1 ? 'Covered 1 item again' : `Covered all ${open.length} again`);
   return open.length;
 }
 
@@ -203,6 +234,7 @@ export function deletePlaced(session: Session, game: Game, key: string, id: stri
   const f = placedAt(game, key, id);
   if (!f) return false;
   placedStep(session, game, key, `Take a picture off the ${key.startsWith('board:') ? 'board' : 'slide'}`, () => f.set(f.list.filter((e) => e.id !== id)));
+  announce(`Picture taken off the ${key.startsWith('board:') ? 'board' : 'slide'}`);
   return true;
 }
 
@@ -213,6 +245,7 @@ export function nudgePlaced(session: Session, game: Game, key: string, id: strin
   const to = movedBy(f.el, dx, dy);
   if (to.x === f.el.x && to.y === f.el.y) return;
   placedStep(session, game, key, 'Move a picture', () => Object.assign(f.el, to));
+  announce('Moved', 'nudge');
 }
 
 /**
@@ -265,8 +298,8 @@ export function placedMenu(session: Session, game: Game, key: string, id: string
       : el.cover
         ? [
             covered
-              ? { label: '👁 Uncover it', onclick: () => uncover(session, id, true) }
-              : { label: '🙈 Cover it again', onclick: () => uncover(session, id, false) },
+              ? { label: '👁 Uncover it', onclick: () => uncover(session, id, true, coverLabel(el, list)) }
+              : { label: '🙈 Cover it again', onclick: () => uncover(session, id, false, coverLabel(el, list)) },
             ...looks,
           ]
         : looks),

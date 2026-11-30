@@ -19,10 +19,15 @@ export function longPress(node: HTMLElement): { destroy: () => void } {
     timer = undefined;
     start = null;
   }
-  /** Any press anywhere (a menu's item too) is a new one: only the tap that ended the long press is dropped. */
-  function anyDown(): void {
+  /**
+   * Any press anywhere (a menu's item too) is a new one: only the tap that ended the long press is dropped. One in this
+   * part of the page starts the count. (Heard on the window, first of all: a press that something else stops going any
+   * further, the stage's press beside a picked item that puts it down, still counts.)
+   */
+  function anyDown(e: PointerEvent): void {
     stop();
     opened = false;
+    if (e.target instanceof Node && node.contains(e.target)) down(e);
   }
   function down(e: PointerEvent): void {
     if (e.pointerType === 'mouse' || !e.isPrimary) return;
@@ -61,9 +66,7 @@ export function longPress(node: HTMLElement): { destroy: () => void } {
     e.preventDefault();
     e.stopPropagation();
   }
-  // (The window's first: it runs before the press here starts its count.)
   addEventListener('pointerdown', anyDown, true);
-  node.addEventListener('pointerdown', down, true);
   addEventListener('pointermove', move, true);
   addEventListener('pointerup', end, true);
   addEventListener('pointercancel', end, true);
@@ -74,7 +77,6 @@ export function longPress(node: HTMLElement): { destroy: () => void } {
     destroy() {
       stop();
       removeEventListener('pointerdown', anyDown, true);
-      node.removeEventListener('pointerdown', down, true);
       removeEventListener('pointermove', move, true);
       removeEventListener('pointerup', end, true);
       removeEventListener('pointercancel', end, true);

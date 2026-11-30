@@ -172,7 +172,7 @@
             class="uncover-hit"
             data-uncover={el.id}
             title="Uncover it"
-            aria-label="Uncover it"
+            aria-label="Uncover {coverLabel(el, slide.elements)}"
             onclick={(e) => (e.stopPropagation(), onuncover(el.id))}
           ></button>{/if}
       {:else}
@@ -185,7 +185,7 @@
               class="uncover-hit"
               data-uncover={el.id}
               title="Uncover it"
-              aria-label="Uncover it"
+              aria-label="Uncover {coverLabel(el, slide.elements)}"
               onclick={(e) => (e.stopPropagation(), onuncover(el.id))}
             ></button>{/if}
         {/if}

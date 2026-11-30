@@ -3,13 +3,15 @@
   drag is one undoable step (onstart). A click on a covered one, once it's picked, uncovers it; a double-click edits it. A
   press on the stage beside the picked one only puts it down (it doesn't also open a tile or go on); a press anywhere
   else puts it down too. Used for the stage's own items (StageItems) and for pictures placed in the editor once the
-  host unlocks them (over a slide, inside its fitted area; over a board). Only in the host's window.
+  host unlocks them (over a slide, inside its fitted area; over a board). Tab reaches each one and picks it, for the
+  keys. Only in the host's window.
 -->
 <script lang="ts">
   import { getContext, onDestroy, onMount } from 'svelte';
   import type { MediaRole } from '../lib/mediactl.svelte';
   import type { SlideElement } from '../lib/model';
-  import { clampOnStage, isCovered, itemNoun, movedBy, resizedBy, rotatedTo } from '../lib/stageitems';
+  import { STILL_PX } from '../lib/longpress';
+  import { clampOnStage, coverLabel, isCovered, itemNoun, movedBy, resizedBy, rotatedTo } from '../lib/stageitems';
   import { stageSel, unpick } from './stagepick.svelte';
 
   let {
@@ -20,6 +22,7 @@
     onstart,
     onuncover,
     onedit,
+    among,
   }: {
     /** The items that can be picked and moved here (in the 1920×1080 space of what this layer covers). */
     items: SlideElement[];
@@ -33,6 +36,8 @@
     onuncover?: (id: string) => void;
     /** A double-click: edit its words, or the picture in the full editor. */
     onedit?: (id: string) => void;
+    /** What a cover's number counts among (a slide's items, when only some of them are here): `items` when left out. */
+    among?: SlideElement[];
   } = $props();
 
   /** Screen pixels to a pixel of this layer's 1920×1080: measured, as it may be scaled twice (the stage, a fitted slide). */
@@ -63,6 +68,21 @@
   const pressable = $derived(role === 'mirror' ? items : items.filter((e) => !(e.cover?.look === 'hidden' && isCovered(e, uncovered))));
   /** 🔒 Locked where it is: a stage item locked from its menu. (A placed picture is here because it was unlocked in play: its editor lock doesn't hold it.) */
   const stuck = (el: SlideElement) => kind === 'stage' && !!el.locked;
+  /**
+   * Its name for the keys and a screen reader: what it is and its number, and its cover's label when covered (what
+   * viewers see on the cover). Never its words or its file's name: in one window they'd tell what's covered.
+   */
+  const named = (el: SlideElement): string => {
+    const noun = el.kind === 'text' ? 'Text box' : 'Picture';
+    const n = items.filter((e) => e.kind === el.kind).findIndex((e) => e.id === el.id) + 1;
+    const where = kind === 'stage' ? 'on the stage' : 'placed in the editor';
+    const cover = isCovered(el, uncovered) ? ` (covered: ${coverLabel(el, among ?? items)})` : '';
+    return `${noun} ${n} ${where}${cover}`;
+  };
+  /** Reached with the keys (Tab), not a click: it's picked, so the arrows, Delete, Enter and the menu key act on it. */
+  function focused(e: FocusEvent, el: SlideElement): void {
+    if ((e.currentTarget as Element).matches(':focus-visible')) stageSel.id = el.id;
+  }
 
   type Handle = { hx: -1 | 0 | 1; hy: -1 | 0 | 1 };
   const HANDLES: Handle[] = [
@@ -89,6 +109,11 @@
     covered: boolean;
     /** It was the picked one before this press (a covered one uncovers on a click only then). */
     wasPicked: boolean;
+    /** The pointer pressing (a second finger is no part of it), and what holds it (the item, a handle or the knob). */
+    pointerId: number;
+    holder: Element;
+    /** A finger or a pen: it may slip further before it's a drag (as far as a long press allows). */
+    touch: boolean;
     done?: (label: string) => void;
   };
   let drag: Drag | null = null;
@@ -103,28 +128,49 @@
 
   function down(e: PointerEvent, el: SlideElement, what: Drag['what'], handle?: Handle): void {
     e.stopPropagation();
-    if (e.button !== 0) return;
+    // (A second finger, a pinch or a palm, is no new drag: the first one goes on.)
+    if (e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
     measure();
-    // (A press with a drag under way, a second finger: that drag ends here, as far as saving goes.)
-    stageSel.dragging = false;
+    // (A drag still under way, its pointer lost without a word, the item taken off under it: it ends here, as one step.)
+    if (drag) endDrag();
     const wasPicked = stageSel.id === el.id;
     stageSel.id = el.id;
     const start = { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation };
-    drag = { el, what, handle, sx: e.clientX, sy: e.clientY, start, from: stagePoint(e), moved: false, covered: isCovered(el, uncovered), wasPicked };
+    const holder = e.currentTarget as Element;
+    drag = {
+      el,
+      what,
+      handle,
+      sx: e.clientX,
+      sy: e.clientY,
+      start,
+      from: stagePoint(e),
+      moved: false,
+      covered: isCovered(el, uncovered),
+      wasPicked,
+      pointerId: e.pointerId,
+      holder,
+      touch: e.pointerType !== 'mouse',
+    };
     try {
-      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      holder.setPointerCapture(e.pointerId);
     } catch {
       /* (a pointer already gone) */
     }
   }
 
+  /** This event is the drag's own pointer (not a second finger's). */
+  const ours = (e: PointerEvent): boolean => !!drag && e.pointerId === drag.pointerId;
+
   function move(e: PointerEvent): void {
     const d = drag;
-    if (!d) return;
+    if (!d || !ours(e)) return;
     const dx = (e.clientX - d.sx) / scale();
     const dy = (e.clientY - d.sy) / scale();
-    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+    // A finger held still drifts a little: it's no drag until it goes further than a long press allows.
+    const far = Math.hypot(e.clientX - d.sx, e.clientY - d.sy);
+    if (!d.moved && (d.touch ? far <= STILL_PX : far < 4)) return;
     if (d.what === 'move' && stuck(d.el)) return;
     if (!d.moved) {
       d.moved = true;
@@ -155,6 +201,7 @@
   const DOUBLE_MS = 350;
 
   function up(e: PointerEvent): void {
+    if (drag && !ours(e)) return;
     const d = drag;
     drag = null;
     stageSel.dragging = false;
@@ -168,12 +215,35 @@
     }
   }
 
-  /** A drag cut short (the touch taken by the system, the pointer lost): what it moved is still one step. */
-  function cancel(): void {
+  /**
+   * The drag ends where it is, with no click: what it moved is still one step, and a covered item isn't uncovered. Its
+   * pointer is let go, so nothing it does from now on moves the item.
+   */
+  function endDrag(): void {
     const d = drag;
     drag = null;
     stageSel.dragging = false;
-    if (d?.moved) d.done?.(stepWords(d));
+    clearTimeout(uncoverSoon);
+    if (!d) return;
+    if (d.moved) d.done?.(stepWords(d));
+    try {
+      if (d.holder.hasPointerCapture?.(d.pointerId)) d.holder.releasePointerCapture(d.pointerId);
+    } catch {
+      /* (gone already) */
+    }
+  }
+
+  /** A drag cut short (the touch taken by the system, the pointer lost): what it moved is still one step. */
+  function cancel(e: PointerEvent): void {
+    if (ours(e)) endDrag();
+  }
+
+  /**
+   * A menu opening over the item (a long press, a right-click): the press is the menu's now. The drag ends, so lifting
+   * the finger doesn't uncover a covered item, and sliding to an entry doesn't move it. (It goes on to the stage's menu.)
+   */
+  function menuOver(): void {
+    if (drag) endDrag();
   }
 
   function edit(e: MouseEvent, id: string): void {
@@ -218,14 +288,18 @@
 
 <div class="item-handles" class:placed={kind === 'placed'} bind:this={layer}>
   {#each pressable as el (el.id)}
-    <!-- (A pointer's: the keys act on the picked item from the host's window, Delete and the arrows.) -->
-    <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+    <!-- (Tab reaches it and picks it: then the keys act on it from the host's window, Delete, Enter, the arrows, the menu key.) -->
+    <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events, a11y_no_noninteractive_tabindex -->
     <div
       class="hit"
       class:picked={picked?.id === el.id}
       class:locked={stuck(el)}
       data-stage-item={kind === 'stage' ? el.id : undefined}
       data-placed-item={kind === 'placed' ? el.id : undefined}
+      tabindex="0"
+      role="group"
+      aria-label={named(el)}
+      onfocus={(e) => focused(e, el)}
       style:left="{el.x}px"
       style:top="{el.y}px"
       style:width="{el.w}px"
@@ -237,7 +311,8 @@
       onpointermove={move}
       onpointerup={up}
       onpointercancel={cancel}
-      onlostpointercapture={() => drag && cancel()}
+      onlostpointercapture={cancel}
+      oncontextmenu={menuOver}
       onclick={(e) => e.stopPropagation()}
       ondblclick={(e) => edit(e, el.id)}
     >
@@ -314,5 +389,22 @@
     background: #4da3ff;
     border: calc(2px * var(--k)) solid #fff;
     cursor: grab;
+  }
+  /* A touch screen: each handle and the knob take a finger (32 screen pixels around the little square they show), and
+     the knob sits further off, out of the top handle's way. */
+  @media (hover: none) {
+    .handle::before,
+    .knob::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: calc(32px * var(--k));
+      height: calc(32px * var(--k));
+      translate: -50% -50%;
+    }
+    .knob {
+      top: calc(-44px * var(--k));
+    }
   }
 </style>

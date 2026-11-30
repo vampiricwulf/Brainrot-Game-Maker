@@ -5,8 +5,9 @@
 -->
 <script lang="ts">
   import type { Game, Session } from '../../lib/model';
-  import { coverablesNow, coverLabel, isCovered, itemsOnStage, slideOnStage, stageMoment } from '../../lib/stageitems';
-  import { coverAll, uncover, uncoverAll } from './stageops';
+  import { coverablesNow, isCovered, itemsOnStage, slideOnStage, stageMoment } from '../../lib/stageitems';
+  import { clickWord } from '../../lib/touch.svelte';
+  import { coverAll, coverLabelNow, uncover, uncoverAll } from './stageops';
 
   let { game, session }: { game: Game; session: Session } = $props();
 
@@ -15,11 +16,7 @@
   const all = $derived(coverablesNow(slide, items));
   const left = $derived(all.filter((e) => isCovered(e, session.uncovered)).length);
   /** Its card's words, numbered among what it's on (the slide's, or the stage's own items). */
-  const label = (id: string): string => {
-    const own = slide?.elements.some((e) => e.id === id) ? slide.elements : items;
-    const el = own.find((e) => e.id === id);
-    return el ? coverLabel(el, own) : '?';
-  };
+  const label = (id: string): string => coverLabelNow(slide, items, id) ?? '?';
 </script>
 
 {#if all.length}
@@ -27,13 +24,14 @@
     <span class="nm">🙈 Covered</span>
     {#each all as el (el.id)}
       {@const shut = isCovered(el, session.uncovered)}
+      <!-- (Named by what pressing it does: its number alone says neither that, nor whether it's covered now.) -->
       <button
         class="small"
         class:open={!shut}
-        aria-pressed={!shut}
         data-cover={el.id}
-        title={shut ? 'Uncover it (or click it on the stage)' : 'Cover it again'}
-        onclick={() => uncover(session, el.id, shut)}>{shut ? '' : '👁 '}{label(el.id)}</button
+        aria-label={shut ? `Uncover ${label(el.id)}` : `Cover ${label(el.id)} again`}
+        title={shut ? `Uncover it (or ${clickWord()} it on the stage)` : 'Cover it again'}
+        onclick={() => uncover(session, el.id, shut, label(el.id))}>{shut ? '' : '👁 '}{label(el.id)}</button
       >
     {/each}
     {#if left}
@@ -63,5 +61,12 @@
   }
   .open {
     opacity: 0.65;
+  }
+  /* A touch screen: big enough for a finger. */
+  @media (hover: none) {
+    .small {
+      min-height: 32px;
+      min-width: 32px;
+    }
   }
 </style>

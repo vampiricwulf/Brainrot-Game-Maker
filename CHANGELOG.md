@@ -22,10 +22,17 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Pasting covered items or a copied slide where nothing can uncover them (a card, an RPG screen, a wheel slice's slide; a copied slide pasted over a card), or ⧉ Same as the answer, no longer brings their covers along, which stayed on all game. (7a6d6a1, 8337db2)
 - A game in progress saved with damaged stage items loads and plays on instead of breaking the stage's right-click and keys. (7a6d6a1)
 - Holding an arrow key to move a picture or text box on the stage is one step: one Ctrl+Z puts it back where it was, and a long hold no longer pushes the rest of the undo history out. (52ada0e)
+- On a touch screen, a long press on a picked covered picture or text box on the stage opens its menu without also uncovering it for viewers, and a finger sliding to a menu entry no longer moves it.
+- On a touch screen, a long press on the stage beside a picked picture or text box opens the menu at once, instead of only putting the item down.
+- On a touch screen, a finger that drifts a little while holding a picture or text box on the stage no longer nudges it (and logs a move step), and a tap on a picked covered one uncovers it as it should.
+- A second finger on the stage (a pinch, a palm on a tablet) no longer makes a dragged picture or text box jump between fingers, and the first drag stays its own Ctrl+Z step.
 
 ### Changed
 
 - Dragging a picture or text box on the stage is lighter: the game in progress is saved once it's let go, not all through the drag. (52ada0e, a321a98)
+- On a touch screen, the handles and the turning knob of a picked picture or text box on the stage are big enough for a finger, and the knob sits further from the top handle.
+- The keys reach the pictures and text boxes on the stage: Tab picks one (then the arrows, Delete, Enter and Ctrl+D act on it), and Shift+F10 opens the picked one's own menu. Screen readers hear each one's name (what it is, its number and its cover's label, never its words or file), and what adding, taking off, copying, moving, uncovering and covering again did.
+- The 🙈 Covered row's buttons say what they do to a screen reader ("Uncover 2", "Cover 2 again"), are big enough for a finger on a touch screen, and say "tap it on the stage" there; each cover on the stage is named by its label too.
 
 ## 2026-11-29
 

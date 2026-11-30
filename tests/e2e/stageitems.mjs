@@ -8,6 +8,9 @@
 // it, and nothing of a hidden one; a click on one, or its button in the panel's Covered row, uncovers it; the blue
 // button goes to Done ▶ board (no Reveal). Two windows: the audience window draws the items and the covers; the host's
 // copy shows a covered picture faded. In one window no file name reaches the host panel or a toast.
+// A touch screen: a finger takes a handle or the knob a little outside it, a long press on a picked covered item opens
+// its menu and doesn't uncover it, and one on the stage beside a picked item opens a menu at once. The keys: Tab picks
+// an item (named by what it is and its cover, never its words or file), and Shift+F10 opens its menu.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -20,6 +23,7 @@ import {
   failureShots,
   hostPanelIn,
   launchChromium,
+  longPress,
   menuLines,
   openGameFile,
   openMenu,
@@ -400,6 +404,57 @@ try {
     Math.abs(after.x - dragged.x) < 0.005 && Math.abs(after.y - dragged.y) < 0.005,
     `the dragged item is where it was let go after a reload (${JSON.stringify({ dragged, after })})`,
   );
+
+  section('A touch screen: a finger takes the handles, a long press opens a menu and uncovers nothing');
+  const last = items.last();
+  await last.click();
+  // (No hover, as on a touch screen.)
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  /** What a finger 12px outside this handle's (or the knob's) middle presses: still it, 32px across on a touch screen. */
+  const fingerOn = (/** @type {import('playwright-core').Locator} */ h) =>
+    h.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2 - 12, r.top + r.height / 2 - 12);
+      return at === el;
+    });
+  assert(await fingerOn(last.locator('.handle').first()), 'a finger just outside the corner handle still takes it');
+  assert(await fingerOn(last.locator('.knob')), 'a finger just outside the turning knob still takes it');
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  const cards = stage.locator('[data-stage-items] .cover-card');
+  const cardsBefore = await cards.count();
+  await last.click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /numbered card/ })
+    .click();
+  await until(async () => (await cards.count()) === cardsBefore + 1, 'the picture under a card');
+  // Picked and covered: a long press on it opens its menu, and lifting the finger doesn't uncover it.
+  await longPress(last);
+  await openMenu(page).waitFor();
+  await page.waitForTimeout(500);
+  assertEq(await cards.count(), cardsBefore + 1, 'a long press on a picked covered item opened its menu and left it covered');
+  await page.keyboard.press('Escape');
+  // A long press on the stage beside the picked item opens a menu at once (it puts the item down too).
+  await last.click({ button: 'right' });
+  await page.keyboard.press('Escape');
+  assert(await last.evaluate((e) => e.classList.contains('picked')), 'the item is picked');
+  await longPress(boardTilesIn(page).last());
+  await openMenu(page).waitFor({ timeout: 2000 });
+  assert(!(await last.evaluate((e) => e.classList.contains('picked'))), 'and the item is put down');
+  await page.keyboard.press('Escape');
+
+  section('The keys: Tab picks an item, Shift+F10 opens its menu');
+  for (let i = 0; i < 80 && !(await page.evaluate(() => !!document.activeElement?.matches('[data-stage-item]'))); i++) await page.keyboard.press('Tab');
+  const focused = page.locator('[data-stage-item]:focus');
+  assertEq(await focused.count(), 1, 'Tab reaches an item on the stage');
+  assert(await focused.evaluate((e) => e.classList.contains('picked')), 'and picks it');
+  const names = (await items.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).join(' | ');
+  assert(/^(Picture|Text box) \d/.test(names) && /covered: \d/.test(names), `each item is named by what it is and its cover: ${names}`);
+  assert(!names.includes('zqxw') && !names.includes('Hello'), 'no item is named by its file or its words');
+  await page.keyboard.press('Shift+F10');
+  const keyLines = await menuLines(page);
+  assert(keyLines.includes('🗑 Delete · Delete'), `Shift+F10 opens the picked item's own menu: ${JSON.stringify(keyLines)}`);
+  await page.keyboard.press('Escape');
   assertEq(errors, [], 'no errors');
   console.log('Stage items passed.');
 } catch (e) {
