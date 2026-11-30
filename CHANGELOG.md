@@ -19,7 +19,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🤝 Partner clues by sides: taking the partner's side's lead out of the game no longer stops the countdown or closes the wheel; the next one on that side leads and the clue goes on. (7a6d6a1)
 - A picture or text box turned on the stage can no longer be dragged or turned all the way off it: part of what shows of it always stays in sight. (7a6d6a1)
 - In one window, a hidden covered item on the stage (or an unlocked placed picture) no longer shows its outline or frame on stream when the pointer passes over it. (7a6d6a1)
-- Pasting covered items or a copied slide where nothing can uncover them (a card, an RPG screen, a wheel slice's slide), or ⧉ Same as the answer, no longer brings their covers along, which stayed on all game. (7a6d6a1)
+- Pasting covered items or a copied slide where nothing can uncover them (a card, an RPG screen, a wheel slice's slide; a copied slide pasted over a card), or ⧉ Same as the answer, no longer brings their covers along, which stayed on all game. (7a6d6a1, 8337db2)
 - A game in progress saved with damaged stage items loads and plays on instead of breaking the stage's right-click and keys. (7a6d6a1)
 
 ## 2026-11-29
