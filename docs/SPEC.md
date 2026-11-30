@@ -1067,7 +1067,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     words, or "1 slide item", and a mark that it's ours). `Ctrl+V` on any moment (or 📋 Paste) then puts a copy there,
     where it was (40 px down and right when one is already there), its cover with it, still covered, and picked: one
     undo step, "Paste a picture", "Paste a text box". A picture copied anywhere since goes on instead. Items copied in
-    the editor paste the same way (their files come with them), and one copied here pastes onto a slide in the editor.
+    the editor paste the same way (their files come with them; named by what they are, "Picture", never an editor's
+    layer name or a file's, as ⚙ Advanced edit's Layers is on stream in one window), and one copied here pastes onto a
+    slide in the editor.
   - *Moving it* (the host's stage only): a click picks an item (a blue frame, 8 handles and a turn knob above it); a drag
     moves it, its handles resize it (the opposite side or corner stays put, even turned) and the knob turns it. With
     `Shift` a move keeps to one direction, a picture's corner lets go of its shape (a text box's corner keeps it: the
@@ -1588,6 +1590,7 @@ moves something adds its line there. The main keys:
 | `Shift`+click on the blue button | Its step without asking (must items still ask) |
 | `Esc` / `Shift+Esc` | Back to board (marks the tile used) / ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | "Be right back" cover |
+| `Q` | Uncover the next covered item on stage, in the order of their cards |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🎲 Roll for it, never asking) · `S` scoreboard overlay | Tools |
 | `U` | Buzzer mode: open the buzzers |
