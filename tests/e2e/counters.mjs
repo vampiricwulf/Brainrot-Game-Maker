@@ -1,0 +1,102 @@
+// @ts-check
+// Forge Phase 1: counters and items in every round. The score plates get one thin row (counters on the plates, the
+// items held, "+N" past what fits) only when there's something to show: a plain game's plates are as they always were,
+// and the stage keeps its size. A host-only counter or a 🔒 secret item never draws there.
+import { pathToFileURL } from 'node:url';
+import { addClassicRounds, appFile, assert, boardIn, failureShots, launchChromium, openGameFile, section, stageBoxIn, stored, until } from './helpers.mjs';
+
+const file = appFile();
+const browser = await launchChromium();
+const errors = [];
+/** Each game in a browser of its own (a reload would go back to the game being played). */
+let page = await fresh();
+async function fresh() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('dialog', (d) => d.accept());
+  return p;
+}
+
+const plates = () => stageBoxIn(page).locator('button[data-player-id]');
+const rows = () => stageBoxIn(page).locator('[data-plate-row]');
+const box = async (/** @type {import('playwright-core').Locator} */ l) => {
+  const b = await l.boundingBox();
+  if (!b) throw new Error('not on screen');
+  return b;
+};
+
+/** The classic game, as saved in the editor, with these changes; then ▶ Play and Start (no intro). */
+async function play(/** @type {(game: any) => void} */ change) {
+  if (page.url().startsWith('file:')) page = await fresh();
+  await page.goto(pathToFileURL(file).href);
+  await addClassicRounds(page);
+  await until(async () => (await stored(page, 'editorDraft'))?.rounds?.length === 2, { timeout: 10_000, every: 100 });
+  const game = await stored(page, 'editorDraft');
+  game.players = [
+    { id: 'p1', name: 'Ann', color: '#e6194b' },
+    { id: 'p2', name: 'Bob', color: '#3cb44b' },
+    { id: 'p3', name: 'Cy', color: '#4363d8' },
+  ];
+  change(game);
+  await openGameFile(page, { name: 'Counters.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(game)) });
+  await page.getByRole('button', { name: 'Open anyway' }).click();
+  await page.getByText(/^Opened “/).waitFor();
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  await page.locator('.mode', { hasText: 'Single window' }).click();
+  await page.getByRole('button', { name: 'Start game ▶' }).click();
+  const skip = page.getByRole('button', { name: 'Skip intro' });
+  await skip.waitFor({ timeout: 5000 }).catch(() => {});
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await boardIn(stageBoxIn(page)).waitFor();
+  await plates().first().waitFor();
+}
+
+/** A fixture's counters and items: 🎟 Tickets on the plates, a host-only Doom, a 🔒 secret item and a plain one. */
+function counters(/** @type {any} */ game) {
+  game.statFields = [
+    { id: 'f_tix', name: 'Tickets', type: 'number', start: 2, min: 0, symbol: '🎟', audience: 'hud', display: 'counter', onPlates: true },
+    { id: 'f_doom', name: 'Doom', type: 'number', start: 7, audience: 'hidden', display: 'counter' },
+  ];
+  game.items = [
+    { id: 'i_mario', name: 'Mario', stackable: false },
+    { id: 'i_ring', name: 'Cursed ring', stackable: false, secret: true },
+  ];
+}
+
+try {
+  section('A plain game: no row on the plates, the score box as it always was');
+  await play(() => {});
+  assert((await rows().count()) === 0, 'no thin row on a plain game’s plates');
+  const plainStage = await box(stageBoxIn(page));
+  const plainPlate = await box(plates().first());
+  const plainScore = await box(plates().first().locator('.score'));
+
+  section('Tickets on the plates: the row, in the same plates and the same stage');
+  await play(counters);
+  await rows().first().waitFor();
+  assert((await rows().count()) === 3, 'every plate has the row, so the scores line up');
+  const chips = await rows().first().locator('[data-plate-chip]').allInnerTexts();
+  assert(chips.length === 1 && chips[0].replace(/\s+/g, ' ').trim() === '🎟 2', `Ann’s plate reads “🎟 2” (${chips})`);
+  const stage = await box(stageBoxIn(page));
+  const plate = await box(plates().first());
+  const row = await box(rows().first());
+  const score = await box(plates().first().locator('.score'));
+  assert(Math.abs(stage.width - plainStage.width) < 1 && Math.abs(stage.height - plainStage.height) < 1, 'the stage keeps its size');
+  assert(Math.abs(plate.height - plainPlate.height) < 1, `the plate keeps its height (${plate.height} vs ${plainPlate.height})`);
+  // (The stage is scaled down into the window: 22px of the 1080px stage.)
+  const scale = stage.height / 1080;
+  assert(Math.abs(row.height - 22 * scale) < 1.5, `the row is 22px of the stage (${row.height / scale})`);
+  assert(score.height < plainScore.height && score.height > plainScore.height - 24 * scale, 'the score gives the row its room');
+  const band = await stageBoxIn(page).locator('.score-area').first().boundingBox();
+  assert(!!band && Math.abs(band.height / scale - 230) < 1, `the score band stays 230px (${band && band.height / scale})`);
+  const text = await stageBoxIn(page).innerText();
+  assert(!text.includes('Doom'), 'the host-only Doom never draws');
+
+  assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
+} catch (e) {
+  await failureShots('counters', [page]);
+  throw e;
+} finally {
+  await browser.close();
+}

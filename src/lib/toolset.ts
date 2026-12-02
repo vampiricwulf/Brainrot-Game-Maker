@@ -29,7 +29,7 @@ import type { UndoStep } from './timeline';
 import type { Problem } from './validate';
 import { floored, type ScoreSource } from './rules';
 import { nextInTurn, pickerAfterClose, turnOrderOf } from './picker';
-import { itemSeenBy, itemWords, PANEL_VIEWER, STAGE_VIEWER, type Viewer } from './visibility';
+import { itemSeenBy, itemWords, PANEL_VIEWER, shownItems, shownStats, STAGE_VIEWER, statSeenBy, type Viewer } from './visibility';
 
 export { ownerKey };
 
@@ -157,6 +157,51 @@ export function formatStat(field: StatField, v: StatValue): string {
   if (field.type === 'number')
     return `${field.symbol ?? ''}${Number(v).toLocaleString()}${field.max !== undefined && field.display === 'bar' ? ` / ${field.max}` : ''}`;
   return String(v);
+}
+
+// ---------- On the score plates (Forge Phase 1) ----------
+
+/** One chip on a player's score plate's thin row: a counter on the plates ("🎟 2"), or an item they hold. */
+export type PlateThing =
+  { kind: 'stat'; id: string; text: string; color?: string } | { kind: 'item'; id: string; item: string | null; name: string; icon?: string; qty: number };
+
+/** A counter as its chip says it: "🎟 2" (its symbol, else its name), a ticked checkbox by its name (unticked: none). */
+function plateText(game: Game, session: Session, playerId: string, f: StatField): string | null {
+  const v = statValue(game, session, playerId, f);
+  if (f.type === 'checkbox') return v ? f.name : null;
+  return `${f.symbol || f.name} ${Number(v).toLocaleString()}`;
+}
+
+/**
+ * What player `playerId`'s score plate shows on its thin row, as viewers see it (the plates are on stream, so the
+ * stage's eyes even in the host's own window): the counters marked "On the score plates" (not `skip`, the round's
+ * headline), then what they hold. Never a host-only counter, a game or opponent counter (those have plates of their own)
+ * or a 🔒 secret item (not even as "an item"). The game's "Plates show" can say items only, or nothing.
+ */
+export function plateThings(game: Game, session: Session, playerId: string, skip?: string): PlateThing[] {
+  const show = game.settings.plates;
+  if (show === 'none') return [];
+  const out: PlateThing[] = [];
+  if (show !== 'items')
+    for (const f of shownStats(game, STAGE_VIEWER, 'sheet', playerId)) {
+      if (!f.onPlates || f.id === skip || (f.type !== 'number' && f.type !== 'checkbox')) continue;
+      const text = plateText(game, session, playerId, f);
+      if (text) out.push({ kind: 'stat', id: f.id, text, color: f.color });
+    }
+  for (const e of shownItems(game, inventory(session, playerId), STAGE_VIEWER, playerId)) {
+    const def = itemDef(game, e.item);
+    out.push({ kind: 'item', id: e.id, item: e.item, name: entryName(game, e), icon: def?.icon, qty: e.qty });
+  }
+  return out;
+}
+
+/**
+ * The game's and opponents' counters marked "On the score plates": each a plate of its own after the players' (🏦 Pot,
+ * 👹 The Boss), as viewers see them (never a host-only one). Not when "Plates show" says items only, or nothing.
+ */
+export function gamePlates(game: Game): StatField[] {
+  if (game.settings.plates) return [];
+  return gameFields(game).filter((f) => f.onPlates && (f.type === 'number' || f.type === 'checkbox') && statSeenBy(f, STAGE_VIEWER));
 }
 
 // ---------- Inventory ----------

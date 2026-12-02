@@ -4,7 +4,9 @@
   import { autofit } from '../lib/autofit';
   import { formatPoints, type Game, type Session } from '../lib/model';
   import { score } from '../lib/session';
-  import { plateScores } from './flow';
+  import { chipWidth, plateRow, plateRowRoom, plateScores } from './flow';
+  import { plateThings, type PlateThing } from '../lib/toolset';
+  import { mediaUrls } from '../lib/media.svelte';
   import { secondClick } from '../lib/oneshot';
   import { calmHere } from '../lib/motion.svelte';
   import { ScoreTicker } from './scoretick.svelte';
@@ -52,6 +54,8 @@
     if (top <= 0 || scores.every((s) => s === top)) return new Set<string>();
     return new Set(session.players.filter((_, i) => scores[i] === top).map((p) => p.id));
   });
+  /** The score's padding a side (as .score's below): 24px on a pill plate, else 8px. */
+  const pad = $derived(game.theme?.plateShape === 'pill' ? 24 : 8);
   let barEl = $state<HTMLElement>();
   /** A score that changes counts to its new value (at once with Reduce motion on stream). */
   const ticker = new ScoreTicker(() => calmHere(barEl));
@@ -69,11 +73,30 @@
       sym,
       reserve,
       1920,
-      game.theme?.plateShape === 'pill' ? 24 : 8,
+      pad,
     ),
   );
   const NAME = 36;
   const NAME_MIN = 28;
+  /**
+   * What each plate's thin row shows (counters on the plates, the items held: what viewers may see), and how much of it
+   * fits ("+N" for the rest). The row is there on every plate once any has something, so the scores line up; a plain
+   * game has none, and its plates are as they always were.
+   */
+  const things = $derived(session.players.map((p) => plateThings(game, session, p.id)));
+  const rowOn = $derived(things.some((t) => t.length > 0));
+  const chipText = (t: PlateThing) => (t.kind === 'stat' ? t.text : `${t.icon && mediaUrls[t.icon] ? '' : t.name.slice(0, 10)}${t.qty > 1 ? `×${t.qty}` : ''}`);
+  const rows = $derived.by(() => {
+    if (!rowOn) return [];
+    const room = plateRowRoom(session.players.length, reserve, 1920, pad);
+    return things.map((list) => {
+      const fit = plateRow(
+        list.map((t) => chipWidth(chipText(t), t.kind === 'item' && !!t.icon && !!mediaUrls[t.icon])),
+        room,
+      );
+      return { list: list.slice(0, fit.shown), more: fit.more };
+    });
+  });
 </script>
 
 <div class="bar" bind:this={barEl} style:padding-right={reserve ? `${24 + reserve}px` : undefined}>
@@ -96,6 +119,22 @@
           ><span class="nm" dir="auto">{p.name}</span></span
         >
       </span>
+      {#if rowOn}
+        <!-- The thin row: counters, then items (a picture, else its name), "+N" past what fits. -->
+        <span class="row" data-plate-row>
+          {#each rows[i]?.list ?? [] as t (t.id)}
+            <span
+              class="chip"
+              class:pic={t.kind === 'item' && !!t.icon && !!mediaUrls[t.icon]}
+              style:color={t.kind === 'stat' ? t.color : undefined}
+              data-plate-chip={t.kind}
+              title={t.kind === 'item' ? t.name : undefined}
+              >{#if t.kind === 'item' && t.icon && mediaUrls[t.icon]}<img src={mediaUrls[t.icon]} alt={t.name} draggable="false" />{/if}{chipText(t)}</span
+            >
+          {/each}
+          {#if rows[i]?.more}<span class="chip" data-plate-more>+{rows[i].more}</span>{/if}
+        </span>
+      {/if}
       <span class="score" class:neg={s < 0}>
         <span class="fit" use:autofit={{ size: 64, min: 22, noBreak: true, enabled: true, text: String(s) }}
           ><span class="nm" title={formatPoints(s, sym)}>{shown[i]}</span></span
@@ -231,6 +270,41 @@
     color: #fff;
     font-size: 26px;
     font-weight: 900;
+  }
+  /* The thin row (PLATE_ROW: 22px), from the score's room: the plate keeps its size. */
+  .row {
+    flex: none;
+    height: 22px;
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+    align-items: center;
+    padding: 0 max(8px, calc(var(--plate-radius, 14px) * 0.5));
+    overflow: hidden;
+  }
+  .chip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 22px;
+    padding: 0 3px;
+    border-radius: 11px;
+    background: rgba(0, 0, 0, 0.45);
+    color: var(--stage-text, #fff);
+    font-family: var(--board-font);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 22px;
+    white-space: nowrap;
+  }
+  .chip.pic {
+    padding-left: 0;
+  }
+  .chip img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
   }
   .score {
     flex: 1;

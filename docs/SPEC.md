@@ -1813,6 +1813,13 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   its player's plate name, never over a row of tiles. It's no wider than its plate and a gap, so it never covers the next
   plates' names: a long name gives way with "…", and on a plate too narrow for any of it the pop shows just the points
   (always whole; its ✔ / ✘ gives way too when even that is too wide, the green or red still saying which).
+- The score plates' thin row (Forge Phase 1): once any player has something to show, every plate gets one row of 22px
+  between its name and its score (taken from the score's room, so the band stays 230px and the stage keeps its size):
+  the counters marked "On the score plates" ("🎟 2", a ticked box by its name), then the items they hold (a picture, else
+  the name, "×3" for a stack), and "+N" past what fits. Only what viewers may see (`visibility.ts`, the stage's eyes even
+  on the host's own copy): never a host-only counter or a 🔒 secret item, not even as "an item". A game with no counters
+  or items on its plates has no row. `GameSettings.plates` 'items' shows items only, 'none' nothing (`toolset.ts`
+  plateThings, `flow.ts` plateRow).
 - The countdown over a slide (a clue, the Final, the tiebreaker, a slides round) sits in its top-right corner. When
   nothing of the slide reaches that corner (a text box by its words, a picture, video or shape by its box; a backdrop
   filling the stage doesn't count), the slide stays full size and still under it; otherwise the slide moves down under

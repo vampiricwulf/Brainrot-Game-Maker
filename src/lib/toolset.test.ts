@@ -74,6 +74,8 @@ import {
   gameFields,
   playerFields,
   statNumber,
+  plateThings,
+  gamePlates,
 } from './toolset';
 
 /** How many of catalog item `item` a player holds (all stacks). */
@@ -1334,5 +1336,69 @@ describe('Who picks after a clue closes: the round’s picker policy', () => {
     const old = seats();
     seatFirst(old.session, old.game);
     expect(old.session.currentPickerId).toBeUndefined();
+  });
+});
+
+describe('Forge Phase 1: the score plates’ thin row', () => {
+  function plated() {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b' },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+    ];
+    game.statFields = [
+      { ...newStatField('Tickets'), id: 'tix', symbol: '🎟', start: 2, onPlates: true },
+      { ...newStatField('Gold'), id: 'gold', start: 5 },
+      { ...newStatField('Star'), id: 'star', type: 'checkbox', start: false, onPlates: true },
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', start: 100, onPlates: true },
+      { ...newStatField('Doom'), id: 'doom', audience: 'hidden', start: 3 },
+      { ...newStatField('Secret tix'), id: 'stix', audience: 'hidden', start: 3, onPlates: true },
+    ];
+    game.items = [
+      { id: 'mario', name: 'Mario', stackable: false, icon: 'm_mario' },
+      { id: 'ring', name: 'Cursed ring', stackable: false, secret: true },
+      { id: 'coin', name: 'Coin', stackable: true },
+    ];
+    return { game, session: newSession(game) };
+  }
+
+  it('a plain game has nothing on its plates', () => {
+    const game = jeopardyGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    expect(plateThings(game, newSession(game), 'a')).toEqual([]);
+    expect(gamePlates(game)).toEqual([]);
+  });
+
+  it('the counters on the plates, then the items held; never a host-only one, a game counter or a secret item', () => {
+    const { game, session } = plated();
+    giveItem(game, session, 'a', 'mario');
+    giveItem(game, session, 'a', 'ring');
+    giveItem(game, session, 'a', 'coin', 3);
+    const things = plateThings(game, session, 'a');
+    expect(things.map((t) => (t.kind === 'stat' ? t.text : `${t.name}×${t.qty}`))).toEqual(['🎟 2', 'Mario×1', 'Coin×3']);
+    expect(things[1]).toMatchObject({ kind: 'item', icon: 'm_mario' });
+    // A ticked checkbox shows by its name; Bob has no items.
+    setStat(session, 'b', game.statFields![2], true);
+    expect(plateThings(game, session, 'b').map((t) => t.kind === 'stat' && t.text)).toEqual(['🎟 2', 'Star']);
+    // No symbol: the counter's name.
+    delete game.statFields![0].symbol;
+    expect(plateThings(game, session, 'b')[0]).toMatchObject({ text: 'Tickets 2' });
+  });
+
+  it('“Plates show”: items only, or nothing', () => {
+    const { game, session } = plated();
+    giveItem(game, session, 'a', 'coin');
+    game.settings.plates = 'items';
+    expect(plateThings(game, session, 'a').map((t) => t.kind)).toEqual(['item']);
+    expect(gamePlates(game)).toEqual([]);
+    game.settings.plates = 'none';
+    expect(plateThings(game, session, 'a')).toEqual([]);
+  });
+
+  it('a game or opponent counter on the plates gets a plate of its own (never a host-only one)', () => {
+    const { game } = plated();
+    expect(gamePlates(game).map((f) => f.id)).toEqual(['pot']);
+    game.statFields!.push({ ...newStatField('Boss HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', start: 20, onPlates: true, audience: 'hidden' });
+    expect(gamePlates(game).map((f) => f.id)).toEqual(['pot']);
   });
 });

@@ -4,7 +4,22 @@ import { applyScore, finalChoose, finalJudge, finalNext, goToRound, hasWager, lo
 import { cuesAfter, MAX_CUES, type Overlay, type SoundCue } from '../lib/live';
 import { finalNextStep, logged, revealStep, undoAction, redoAction } from '../lib/toolset';
 import { jeopardyGame } from '../lib/testgame';
-import { awardVerdict, groupPops, missCounts, plateCenter, plateScore, plateScores, platesClear, stopsTimer, wagersIn } from './flow';
+import {
+  awardVerdict,
+  chipWidth,
+  groupPops,
+  missCounts,
+  PLATE_ROW,
+  plateCenter,
+  plateRow,
+  plateRowRoom,
+  plateScore,
+  plateScores,
+  platesClear,
+  plateWidth,
+  stopsTimer,
+  wagersIn,
+} from './flow';
 
 function setup(players = 3) {
   const game = jeopardyGame();
@@ -160,6 +175,39 @@ describe('score pops', () => {
     // A symbol of two or more characters: "R$1K" doesn't fit 20 plates but "1.2K" and "R$0" do; no plate keeps it.
     expect(plateScores([1200, 1500, ...zeros(18)], 'R$').slice(0, 3)).toEqual(['1.2K', '1.5K', '0']);
     expect(plateScores([1200, 1500, ...zeros(16)], 'US$').slice(0, 3)).toEqual(['1.2K', '1.5K', '0']);
+  });
+});
+
+describe('the score plates’ thin row (Forge Phase 1)', () => {
+  it('is one thin row, from the score’s room: the band keeps its height', () => {
+    expect(PLATE_ROW).toBe(22);
+  });
+
+  it('shows every chip that fits, then “+N” for the rest', () => {
+    expect(plateRow([30, 30, 30], 200)).toEqual({ shown: 3, more: 0 });
+    // 3 chips of 60 don't fit 150 with their gaps: 1 and "+2" do.
+    expect(plateRow([60, 60, 60], 150)).toEqual({ shown: 1, more: 2 });
+    // Nothing fits but the "+N".
+    expect(plateRow([200], 50)).toEqual({ shown: 0, more: 1 });
+    expect(plateRow([], 50)).toEqual({ shown: 0, more: 0 });
+  });
+
+  it('at 20 players and 2 game plates (22 plates) a counter or a “+N” still fits', () => {
+    const room = plateRowRoom(22);
+    expect(room).toBeGreaterThan(0);
+    expect(plateWidth(22)).toBeCloseTo((1872 - 18 * 21) / 22);
+    expect(chipWidth('🎟 2')).toBeLessThanOrEqual(room);
+    const r = plateRow([chipWidth('🎟 12'), chipWidth('', true), chipWidth('', true), chipWidth('', true)], room);
+    expect(r.shown + r.more).toBe(4);
+    expect(r.more).toBeGreaterThan(0);
+    // A pill plate pads more: less room.
+    expect(plateRowRoom(22, 0, 1920, 24)).toBeLessThan(room);
+  });
+
+  it('game plates count among the plates: with none, the layout is today’s', () => {
+    expect(plateScores([1200, 800, ...Array<number>(18).fill(0)], '$', 0, 1920, 8, 0)).toEqual(plateScores([1200, 800, ...Array<number>(18).fill(0)], '$'));
+    // 20 players and 2 game plates: narrower plates, shorter scores.
+    expect(plateScores([1200, ...Array<number>(19).fill(0)], 'pts', 0, 1920, 8, 2)[0]).toBe(plateScore(1200, 'pts', 22));
   });
 });
 

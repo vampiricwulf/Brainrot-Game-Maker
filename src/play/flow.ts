@@ -135,10 +135,50 @@ function plateForm(n: number, sym: string, count: number, reserve: number, width
  * set ("1.2K | 800 | 2K", not "$1K | 800 | $2K"): once one plate has to drop it, they all do, each keeping the digits
  * that fit.
  */
-export function plateScores(scores: number[], sym: string, reserve = 0, width = 1920, pad = 8): string[] {
-  const own = scores.map((n) => plateForm(n, sym, scores.length, reserve, width, pad));
+export function plateScores(scores: number[], sym: string, reserve = 0, width = 1920, pad = 8, extras = 0): string[] {
+  const count = scores.length + extras;
+  const own = scores.map((n) => plateForm(n, sym, count, reserve, width, pad));
   // (By the form each plate picked, not by its text matching the no-symbol one: with a symbol of two or more characters
   // "R$1K" can be too wide where "1.2K" fits, so a plate showing "1K" differs from its plain "1.2K".)
   if (!own.some((f) => f.dropped)) return own.map((f) => f.text);
-  return scores.map((n) => plateScore(n, '', scores.length, reserve, width, pad));
+  return scores.map((n) => plateScore(n, '', count, reserve, width, pad));
+}
+
+// ---------- The plates' thin row (Forge Phase 1: counters and items on the score plates) ----------
+
+/**
+ * How tall the thin row of counters and items on a score plate is (px): taken from the score's room, so the score bar
+ * (and the stage) keep their size. Only there when some plate has something to show.
+ */
+export const PLATE_ROW = 22;
+
+/** The gap between two chips on the row (px). */
+const CHIP_GAP = 4;
+
+/**
+ * About how wide a chip on the row is (px, at its 16px): an item's picture (`icon`) is the row's height, with its "×3"
+ * after it; text ≈ 0.6em a character, an emoji 1.25em, a space 0.3em; 3px of padding a side.
+ */
+export function chipWidth(text: string, icon = false): number {
+  const w = [...text].reduce((n, c) => n + (c === ' ' ? 5 : (c.codePointAt(0) ?? 0) > 0x2000 ? 20 : 9.6), 0);
+  return 6 + (icon ? PLATE_ROW + (text ? 2 : 0) : 0) + w;
+}
+
+/** The room for a plate's row: its width less its borders (4px a side) and the score's padding (`pad` a side). */
+export function plateRowRoom(count: number, reserve = 0, width = 1920, pad = 8): number {
+  return plateWidth(count, reserve, width) - 8 - 2 * pad;
+}
+
+/**
+ * How many of a plate's chips (their widths, in order) its row shows in `room` px, and how many go into the "+N" chip
+ * after them (none when they all fit).
+ */
+export function plateRow(widths: number[], room: number): { shown: number; more: number } {
+  const used = (k: number) => widths.slice(0, k).reduce((n, w) => n + w, 0) + CHIP_GAP * Math.max(0, k - 1);
+  if (used(widths.length) <= room) return { shown: widths.length, more: 0 };
+  for (let k = widths.length - 1; k >= 0; k--) {
+    const more = widths.length - k;
+    if (used(k) + (k ? CHIP_GAP : 0) + chipWidth(`+${more}`) <= room) return { shown: k, more };
+  }
+  return { shown: 0, more: widths.length };
 }

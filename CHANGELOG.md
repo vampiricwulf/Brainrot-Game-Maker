@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- The score plates show what players hold: once anyone has an item (or a counter marked for the plates), each plate gets one thin row under the name with those counters ("🎟 2") and items (a picture, else the name), "+3" past what fits. The plates and the stage keep their size, and a game with none looks as before. Host-only counters and 🔒 secret items never show there.
 - A **🔊 Play a sound** button (an object's, an item's Use, a wheel slice's, a board space's) can play one of the game's sounds from 🔊 Sounds, such as Right or Wheel lands, with no file to add: as 🔊 Sounds plays it, at its volume. In one window it says "Play a sound", never the file's name.
 - **Shift+P** passes the pick to the next player (the last one wraps round to the first), as one step Ctrl+Z takes back.
 

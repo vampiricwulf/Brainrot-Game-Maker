@@ -566,6 +566,10 @@ interface StatField {
     and takes no step; an item's Use (spending) and the host's −/+ still do (`rules.ts` floored).
   - In one window, a host-only counter's button, step and message read "a counter changed": no name, no number
     (`visibility.ts` statWords).
+  - **On the score plates** (`onPlates`, numbers and checkboxes, never a host-only one): in every round with a score
+    bar, each plate gets one thin row (22px, from the score's room) with these counters ("🎟 2") and the items the player
+    holds (never a 🔒 secret one), "+N" past what fits. The row is there only when some plate has something to show.
+    `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both.
 - **Score vs currency:** the score stays the score. **Convert** (on the player card or the Stats menu) moves an amount
   between the score and a currency field at a rate chosen at conversion time. Example: "Jeopardy winnings → gold at
   100:1". It is logged as one undoable step.
