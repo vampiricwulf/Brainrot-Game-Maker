@@ -288,6 +288,12 @@ try {
   assert(true, 'an arrow key moves the keys, and the status line names the tile they’re on now');
   await page.keyboard.press('ArrowLeft');
   await until(async () => (await statusLineIn(page).innerText()).includes('Enter opens Category 1 $200'), 'the status line names the first tile again');
+  // A player picked (1): Enter on the tile goes to the Amount box instead, so the line doesn't say it opens the tile.
+  await page.keyboard.press('1');
+  await until(async () => !(await statusLineIn(page).innerText()).includes('Enter opens'), 'with a player picked, no “Enter opens”');
+  await page.keyboard.press('1');
+  await until(async () => (await statusLineIn(page).innerText()).includes('Enter opens Category 1 $200'), 'nobody picked again: “Enter opens” back');
+  assert(true, 'with a player picked (Enter then goes to the Amount box), the status line doesn’t say Enter opens the tile');
   // N on a clue does what the main button shows: 👁 Reveal answer, then ▦ Done ▶ board.
   // (The board takes its keys once it has settled.)
   await page.waitForTimeout(200);

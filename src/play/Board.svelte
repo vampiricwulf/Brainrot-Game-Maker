@@ -364,7 +364,9 @@
   .tile:focus-visible {
     --ring-k: clamp(1, 1 / var(--stage-scale, 1), 3);
     --tile-ring: inset 0 0 0 calc(6px * var(--ring-k)) rgba(0, 0, 0, 0.6);
-    /* (Up to a whole px: browsers draw an outline's width cut down to one.) */
+    /* (Up to a whole px: browsers draw an outline's width cut down to one. A browser without round(): its own size.) */
+    outline: 3px solid #fff;
+    outline-offset: -9px;
     outline: round(up, calc(3px * var(--ring-k)), 1px) solid #fff;
     outline-offset: calc(-6px * var(--ring-k) - round(up, calc(3px * var(--ring-k)), 1px));
   }

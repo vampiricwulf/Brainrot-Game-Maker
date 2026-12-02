@@ -608,7 +608,8 @@
     };
   });
   const keyTileName = $derived.by(() => {
-    if (!keyTile || session.used[keyTile] || session.phase !== 'board') return '';
+    // (Players picked: Enter on a tile goes to the Amount box instead, see Play's onkeydown.)
+    if (!keyTile || session.used[keyTile] || session.phase !== 'board' || selected.length) return '';
     const ref = findClueRef(game, keyTile);
     return ref?.round === session.currentRound ? clueName(game, ref) : '';
   });
