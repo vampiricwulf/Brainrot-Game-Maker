@@ -98,6 +98,7 @@ import {
   logZero,
   finalCostNothing,
   finalLetsNonPositive,
+  applyRank,
 } from './session';
 import { finalNextStep, lastAction, logged, redoAction, revealStep, setPicker, undoAction } from './toolset';
 import { timelineRows } from './timeline';
@@ -2471,5 +2472,93 @@ describe('⚖ Game rules › classic Final: players at $0 or less sit it out (de
     session.players.push({ id: d, name: 'P4', color: '#000004', startScore: 0 });
     finalTakeNewcomers(session, game, game.rounds[1] as FinalRound, [d]);
     expect(session.final!.players).toEqual([a, b]);
+  });
+});
+
+describe('🏅 Rank: placement points as one step, ranking again replaces', () => {
+  /** The rankings counted for `key`: each counted step, whole (every event of it counted). */
+  function counted(session: Session, key: string): string[] {
+    const steps = new Set(session.scoreLog.filter((e) => e.rank?.key === key && !e.undone).map(stepOf));
+    for (const s of steps) expect(session.scoreLog.filter((e) => stepOf(e) === s).every((e) => !e.undone)).toBe(true);
+    return [...steps];
+  }
+
+  it('gives N down to 1 as one step, a place with no points logged too, with no clue on it', () => {
+    const { game, session, a, b, c } = setup();
+    const events = applyRank(session, game, 'cover#x', 'Scenario 3', [{ id: c }, { id: a }, { id: b }]);
+    expect(events.map((e) => [e.playerId, e.delta, e.rank])).toEqual([
+      [c, 3, { key: 'cover#x', place: 1 }],
+      [a, 2, { key: 'cover#x', place: 2 }],
+      [b, 1, { key: 'cover#x', place: 3 }],
+    ]);
+    expect(new Set(events.map(stepOf)).size).toBe(1);
+    expect(events.every((e) => e.clueId === undefined && e.right === undefined && e.reason === '🏅 Scenario 3')).toBe(true);
+    expect(describeStep(session, events, '$')).toBe('🏅 Scenario 3: P3 1st +$3, P1 2nd +$2, P2 3rd +$1');
+    undo(session);
+    expect([score(session, a), score(session, b), score(session, c)]).toEqual([0, 0, 0]);
+    redo(session);
+    expect([score(session, a), score(session, b), score(session, c)]).toEqual([2, 1, 3]);
+    // A 0 for a place is logged all the same (the round's table: 5/3/0).
+    (game.rounds[0] as BoardRound).placement = [5, 3, 0];
+    const zero = applyRank(session, game, 'round:0', 'Round 1', [{ id: a }, { id: b }, { id: c }]);
+    expect(zero.map((e) => e.delta)).toEqual([5, 3, 0]);
+    expect(describeStep(session, zero, '$')).toBe('🏅 Round 1: P1 1st +$5, P2 2nd +$3, P3 3rd');
+  });
+
+  it('ties share a place; a player who sat out gets no place and no event; nobody ranked gives nothing', () => {
+    const { game, session, a, b, c } = setup();
+    const events = applyRank(session, game, 'k', 'Debate', [{ id: a }, { id: b, tie: true }]);
+    expect(events.map((e) => [e.playerId, e.rank!.place, e.delta])).toEqual([
+      [a, 1, 2],
+      [b, 1, 2],
+    ]);
+    expect(events.some((e) => e.playerId === c)).toBe(false);
+    expect(applyRank(session, game, 'k', 'Debate', [])).toEqual([]);
+    expect(counted(session, 'k')).toEqual([stepOf(events[0])]);
+  });
+
+  it('ranking again replaces the ranking before; Undo brings it back whole, Redo replaces it again', () => {
+    const { game, session, a, b, c } = setup();
+    const first = applyRank(session, game, 'k', 'Scenario 1', [{ id: a }, { id: b }, { id: c }]);
+    // (The second leaves out a player the first had.)
+    const second = applyRank(session, game, 'k', 'Scenario 1', [{ id: b }, { id: a }]);
+    expect([score(session, a), score(session, b), score(session, c)]).toEqual([1, 2, 0]);
+    expect(counted(session, 'k')).toEqual([stepOf(second[0])]);
+    // (A one-player re-rank isn't told as a switched verdict.)
+    expect(describeStep(session, second, '$')).toBe('🏅 Scenario 1: P2 1st +$2, P1 2nd +$1');
+    undo(session);
+    expect(counted(session, 'k')).toEqual([stepOf(first[0])]);
+    expect([score(session, a), score(session, b), score(session, c)]).toEqual([3, 2, 1]);
+    redo(session);
+    expect(counted(session, 'k')).toEqual([stepOf(second[0])]);
+    // Another key is another ranking: both count.
+    applyRank(session, game, 'other', 'Scenario 2', [{ id: c }]);
+    expect(counted(session, 'k')).toHaveLength(1);
+    expect(score(session, c)).toBe(1);
+  });
+
+  it('📜 Log: restoring one event of a replaced ranking brings it back whole and takes the newer one back', () => {
+    const { game, session, a, b, c } = setup();
+    const first = applyRank(session, game, 'k', 'S', [{ id: a }, { id: b }, { id: c }]);
+    const second = applyRank(session, game, 'k', 'S', [{ id: c }, { id: b }, { id: a }]);
+    toggleEvent(session, first[1].id);
+    expect(counted(session, 'k')).toEqual([stepOf(first[0])]);
+    expect([score(session, a), score(session, b), score(session, c)]).toEqual([3, 2, 1]);
+    // Undoing one event of a ranking takes all of it back.
+    toggleEvent(session, first[2].id);
+    expect(counted(session, 'k')).toEqual([]);
+    // Restoring the newer ranking's step: it counts, whole, and alone.
+    toggleStep(session, stepOf(second[0]));
+    expect(counted(session, 'k')).toEqual([stepOf(second[0])]);
+    toggleStep(session, stepOf(first[0]));
+    expect(counted(session, 'k')).toEqual([stepOf(first[0])]);
+  });
+
+  it('⇄ Give to… and ⇄ Switch refuse a ranking’s points', () => {
+    const { game, session, a, b } = setup();
+    const [e] = applyRank(session, game, 'k', 'S', [{ id: a }]);
+    expect(giveTo(session, [e.id], b)).toEqual([]);
+    expect(switchPast(session, game, e.id)).toBeNull();
+    expect(score(session, a)).toBe(1);
   });
 });

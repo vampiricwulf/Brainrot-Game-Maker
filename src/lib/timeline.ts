@@ -136,7 +136,8 @@ export function timelineRows(session: Session, game: Game, sym: string, hide = f
  * Why ↷ Redo just this can't bring back the undone score step `step` on its own (null: it can), named as the list
  * names the steps (`hide`: their quiet text, in one window). Refused when it's the next Redo anyway, or when it
  * depends on a step ↷ Redo brings back before it: an Undo that took its player out of the game, a mark on the same
- * clue (a switched verdict, the buzzers, the steal and the countdown follow the marks in order), the same player's
+ * clue (a switched verdict, the buzzers, the steal and the countdown follow the marks in order), a 🏅 ranking of the
+ * same thing (one counts at a time), the same player's
  * Final verdict, or, for an award that made its player the picker or a Final verdict, a step that set the picker or the
  * Final (or another award that made its player the picker: each moves it on from whoever the one before left).
  */
@@ -166,6 +167,8 @@ export function redoStepBlocker(session: Session, step: string, undone: readonly
       u.log === 'score' &&
       waiting(u.id).some(
         (x) =>
+          // (🏅 Another ranking of the same thing: only one counts, so they come back in order.)
+          events.some((e) => !!e.rank && e.rank.key === x.rank?.key) ||
           events.some((e) => e.switched?.includes(x.id)) ||
           x.switched?.some((id) => ids.has(id)) ||
           events.some((e) => !!e.clueId && e.clueId === x.clueId && (!e.clueId.startsWith('final:') || e.playerId === x.playerId)),

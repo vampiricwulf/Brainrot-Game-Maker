@@ -18,6 +18,7 @@ import {
   toggleStep,
   undo,
   logZero,
+  applyRank,
 } from './session';
 import { addStat, buy, logged, newStatField, redoAction, redoFrom, redoOrder, SCORE_CURRENCY, startStep, undoAction, type Undone } from './toolset';
 import { nextUndo, redoStepBlocker, stillUndone, timelineRows, undoOrder } from './timeline';
@@ -487,5 +488,30 @@ describe('a miss that cost nothing in the play history', () => {
     expect(redoStepBlocker(session, undone[0].id, undone, '$')).toBe('It’s next: ↷ Redo brings it back');
     redoOnce(session, game, undone);
     expect(score(session, 'a')).toBe(200);
+  });
+});
+
+describe('🏅 Rank in the history', () => {
+  it('a ranking is one row, told as its places; a re-rank waits on the ranking it replaced', () => {
+    const { game, session } = setup();
+    applyRank(session, game, 'cover#c1', 'Scenario 1', [{ id: 'a' }, { id: 'b' }]);
+    later();
+    applyRank(session, game, 'cover#c1', 'Scenario 1', [{ id: 'b' }, { id: 'a' }]);
+    const rows = timelineRows(session, game, '$');
+    expect(rows.map((r) => [r.text, r.kind === 'score' && r.state])).toEqual([
+      ['🏅 Scenario 1: Bob 1st +$2, Ann 2nd +$1', 'done'],
+      ['🏅 Scenario 1: Ann 1st +$2, Bob 2nd +$1', 'off'],
+    ]);
+    const undone: Undone[] = [];
+    undoOnce(session, game, undone);
+    expect([score(session, 'a'), score(session, 'b')]).toEqual([2, 1]);
+    undoOnce(session, game, undone);
+    expect([score(session, 'a'), score(session, 'b')]).toEqual([0, 0]);
+    const [second, first] = undone.map((u) => u.id);
+    expect(redoStepBlocker(session, first, undone, '$')).toBe('It’s next: ↷ Redo brings it back');
+    expect(redoStepBlocker(session, second, undone, '$')).toBe('It depends on “🏅 Scenario 1: Ann 1st +$2, Bob 2nd +$1”, undone before it: use ↷ Redo to here');
+    expect(redoOnce(session, game, undone)).toBe(true);
+    expect(redoOnce(session, game, undone)).toBe(true);
+    expect([score(session, 'a'), score(session, 'b')]).toEqual([1, 2]);
   });
 });

@@ -1108,7 +1108,10 @@ export interface ScoreEvent {
    * so ⇄ Switch to ✔ gives them, and the 📜 Log says "cost nothing (was −$200)". Whole points, 0 or more.
    */
   stake?: number;
-  /** 🏅 Rank: points for a place (`place`, 1st on) in the ranking `key` (ranking it again replaces these). */
+  /**
+   * 🏅 Rank: points for a place (`place`, 1st on) in the ranking `key` (applyRank in session.ts; ranking it again
+   * replaces these: the new ranking's first event lists the old one's events in `switched`). No `clueId`: no verdict.
+   */
   rank?: { key: string; place: number };
 }
 

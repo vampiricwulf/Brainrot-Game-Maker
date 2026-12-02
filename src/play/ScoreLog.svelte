@@ -5,6 +5,7 @@
 <script lang="ts">
   import { formatPoints, roundName, type Game, type RollEvent, type ScoreEvent, type Session } from '../lib/model';
   import { ROUND_MODES } from '../lib/modes';
+  import { ordinal } from '../lib/rank';
   import { clueMarks, describeStep, giveTo, nameList, reasonText, stepAmount, stepOf, switchChain, switchPast, toggleEvent, toggleStep } from '../lib/session';
   import { redoStepBlocker, timelineRows, type TimelineRow } from '../lib/timeline';
   import type { Undone } from '../lib/toolset';
@@ -89,7 +90,17 @@
   /** "+$200", "−$200", or "$0" (a Final judgment with nothing wagered). */
   const amount = (d: number) => `${d > 0 ? '+' : d < 0 ? '−' : ''}${formatPoints(Math.abs(d), sym)}`;
   /** A Final judgment says which it was; a miss that cost nothing (Misses cost nothing), what it would have taken. */
-  const judged = (e: ScoreEvent) => (e.right === undefined ? '' : e.right ? ' ✔' : e.stake ? ` ✘ cost nothing (was −${formatPoints(e.stake, sym)})` : ' ✘');
+  const judged = (e: ScoreEvent) =>
+    // (🏅 A ranking's place: "🏅 Scenario 3 · 2nd".)
+    e.rank
+      ? ` · ${ordinal(e.rank.place)}`
+      : e.right === undefined
+        ? ''
+        : e.right
+          ? ' ✔'
+          : e.stake
+            ? ` ✘ cost nothing (was −${formatPoints(e.stake, sym)})`
+            : ' ✘';
 
   // ---------- 🕘 History ----------
 
@@ -128,7 +139,12 @@
 
   /** A mark a switched verdict took back (✘ → ✔): restored, it takes the switch back (so it never counts twice). */
   const held = (events: ScoreEvent[]): string | undefined =>
-    events.some((e) => e.undone && switchChain(session, e.id).length) ? 'Takes back the switched verdict that replaced it' : undefined;
+    // (🏅 A ranking's: only one ranking of a thing counts, and it counts whole.)
+    events.some((e) => e.undone && e.rank)
+      ? 'Brings back the whole ranking, and takes back any other ranking of the same thing'
+      : events.some((e) => e.undone && switchChain(session, e.id).length)
+        ? 'Takes back the switched verdict that replaced it'
+        : undefined;
 
   /**
    * ⇄ Give to… and ⇄ Switch to ✔ / ✘ for one player's counted score change(s) (`events`): points given to the wrong
@@ -138,7 +154,9 @@
   function fixItems(events: ScoreEvent[]): MenuEntry[] {
     const live = events.filter((e) => !e.undone);
     const who = live[0]?.playerId;
-    if (!who || live.some((e) => e.playerId !== who || inStep.has(e.id) || e.clueId?.startsWith('final:')) || removed.has(who) || !byId[who]) return [];
+    // (Nor a 🏅 ranking's points: 🏅 Rank it again to change them.)
+    if (!who || live.some((e) => e.playerId !== who || inStep.has(e.id) || e.clueId?.startsWith('final:') || e.rank) || removed.has(who) || !byId[who])
+      return [];
     const done = (made: ScoreEvent[] | null) => {
       if (made?.length) announce(`Now ${describeStep(session, made, sym, hide)}`);
     };
@@ -395,8 +413,11 @@
                   <span class="dot" style:background={p?.color ?? '#666'}></span>
                   <span class="who">{name(e.playerId)}</span>
                   <span class="delta" class:neg={e.delta < 0}>{amount(e.delta)}</span>
-                  {#if !inStep.has(e.id)}<button class="small ghost" onclick={() => toggleEvent(session, e.id)} title={held([e])}
-                      >{e.undone ? '↷ Restore' : '↶ Undo'}</button
+                  {#if e.rank}<span class="muted small">{ordinal(e.rank.place)}</span>{/if}
+                  {#if !inStep.has(e.id)}<button
+                      class="small ghost"
+                      onclick={() => toggleEvent(session, e.id)}
+                      title={e.rank && !e.undone ? 'Takes back the whole ranking' : held([e])}>{e.undone ? '↷ Restore' : '↶ Undo'}</button
                     >{/if}
                 </div>
               {/each}

@@ -22,6 +22,7 @@ import {
   takeBack,
 } from './partner';
 import { missesFree, missesFreeNow } from './rules';
+import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { dropOverCards, repairSentCards } from './sentcards';
 import { dealForViewers, repairDeal } from './deals';
@@ -176,6 +177,9 @@ export function undo(session: Session): ScoreEvent[] {
  * undone, after: so the picker ends where each step left it.)
  */
 function follow(session: Session, events: ScoreEvent[]): void {
+  // A 🏅 ranking counts whole and alone (its own rules, before the verdicts': followRank).
+  followRank(session, events);
+  events = events.filter((e) => !e.rank);
   // A mark a switch took back, counted again (📜 Log's ↷ Restore): the switch is taken back, as an Undo of it would,
   // so the mark never counts twice. (A switch switched in turn: the later one first, then the one it took back.)
   for (const e of events) {
@@ -196,6 +200,33 @@ function follow(session: Session, events: ScoreEvent[]): void {
     session,
     events.filter((e) => e.undone),
   );
+}
+
+/**
+ * 🏅 Rank (applyRank): a ranking counts whole, and only one per key at a time. One of its events counted again (Redo,
+ * 📜 Log's ↷ Restore) brings back the rest of it and takes back any other ranking of the same thing; one undone takes
+ * all of it back, and the ranking it replaced (its `switched`) counts again while no other one of the same thing does.
+ */
+function followRank(session: Session, events: ScoreEvent[]): void {
+  const stepEvents = (step: string) => session.scoreLog.filter((x) => stepOf(x) === step);
+  for (const e of events) {
+    if (!e.rank) continue;
+    const key = e.rank.key;
+    const step = stepOf(e);
+    const mine = stepEvents(step);
+    if (!e.undone) {
+      for (const x of mine) x.undone = false;
+      const ids = new Set(mine.map((x) => x.id));
+      session.redoStack = session.redoStack.filter((id) => !ids.has(id));
+      for (const x of session.scoreLog) if (x.rank?.key === key && stepOf(x) !== step) x.undone = true;
+      continue;
+    }
+    for (const x of mine) x.undone = true;
+    const was = mine.find((x) => x.switched?.length)?.switched ?? [];
+    if (session.scoreLog.some((x) => x.rank?.key === key && !x.undone)) continue;
+    const back = new Set(session.scoreLog.filter((x) => was.includes(x.id)).map(stepOf));
+    for (const x of session.scoreLog) if (back.has(stepOf(x))) x.undone = false;
+  }
 }
 
 /**
@@ -351,6 +382,14 @@ export function describeStep(session: Session, events: ScoreEvent[], sym: string
   if (!events.length) return '';
   const names = nameList(events.map((e) => playerName(session, e.playerId)));
   const why = reasonText(events[0], hide);
+  // 🏅 A ranking: its places, best first ("🏅 Scenario 3: Cat 1st +4, Ann 2nd +3"), never a switched verdict.
+  if (events[0].rank) {
+    const results = events
+      .filter((e) => e.rank)
+      .map((e) => ({ id: e.playerId, place: e.rank!.place, points: e.delta }))
+      .sort((x, y) => x.place - y.place);
+    return rankText(why, results, (id) => playerName(session, id), sym);
+  }
   // Points moved to another player: from whom ("+$200 (Sam → Alex)").
   if (events[0].gave) {
     const from = session.scoreLog.find((x) => events[0].switched?.includes(x.id));
@@ -781,7 +820,7 @@ export function giveTo(session: Session, ids: Id[], to: Id): ScoreEvent[] {
   const was = session.scoreLog.filter((e) => ids.includes(e.id) && !e.undone);
   if (
     !was.length ||
-    was.some((e) => e.clueId?.startsWith('final:')) ||
+    was.some((e) => e.clueId?.startsWith('final:') || e.rank) ||
     new Set(was.map((e) => e.playerId)).size > 1 ||
     was[0].playerId === to ||
     !session.players.some((p) => p.id === to)
@@ -805,7 +844,8 @@ export function giveTo(session: Session, ids: Id[], to: Id): ScoreEvent[] {
  */
 export function switchPast(session: Session, game: Game, id: Id): ScoreEvent[] | null {
   const e = session.scoreLog.find((x) => x.id === id && !x.undone);
-  if (!e?.clueId || e.clueId.startsWith('final:')) return null;
+  // (Not a ranking's points: 🏅 Rank again to change them.)
+  if (!e?.clueId || e.clueId.startsWith('final:') || e.rank) return null;
   const mark = clueMarks(session, e.clueId, e.ts)[e.playerId];
   if (!mark) return null;
   // (A miss that cost nothing switches to ✔ for what was at stake; the rule is the round's it was given in.)
@@ -818,6 +858,40 @@ export function switchNet(session: Pick<Session, 'scoreLog'>, e: ScoreEvent): nu
   if (!e.switched?.length) return null;
   const was = session.scoreLog.filter((x) => e.switched!.includes(x.id));
   return e.delta - was.reduce((n, x) => n + x.delta, 0);
+}
+
+/**
+ * 🏅 Rank: the players in `order` (best first; `tie`: level with the one before) get placement points for ranking `key`
+ * (rank.ts's rankKey), from round `roundIdx`'s table (rank.ts placementTable), as ONE step: an Undo takes it all back.
+ * A place worth 0 is logged too, so the 📜 Log tells every place. Players left out sat out: no place, no points. Ranking
+ * the same thing again replaces the ranking before (it's taken back; an Undo of this one brings it back). The reason is
+ * "🏅 `heading`" (a cover's label as viewers see it, never what's under it). Its events carry no clue: they're no
+ * verdict on it. Returns them (none when nobody is ranked).
+ */
+export function applyRank(session: Session, game: Game, key: string, heading: string, order: readonly Ranked[], roundIdx = session.currentRound): ScoreEvent[] {
+  const here = order.filter((r, i) => session.players.some((p) => p.id === r.id) && order.findIndex((x) => x.id === r.id) === i);
+  if (!here.length) return [];
+  // (The first one ranked never ties with nobody.)
+  const ranked = here.map((r, i) => (i ? r : { id: r.id }));
+  const results = placementPoints(placementTable(game, roundIdx, ranked.length), ranked);
+  const was = session.scoreLog.filter((e) => !e.undone && e.rank?.key === key);
+  for (const e of was) e.undone = true;
+  const batchId = newId();
+  const ts = Date.now();
+  const events = results.map((r): ScoreEvent => ({
+    id: newId(),
+    ts,
+    playerId: r.id,
+    delta: r.points,
+    reason: `🏅 ${heading}`,
+    batchId,
+    round: session.currentRound,
+    rank: { key, place: r.place },
+  }));
+  if (was.length) events[0].switched = was.map((e) => e.id);
+  session.scoreLog.push(...events);
+  clearRedo(session);
+  return events;
 }
 
 /**
