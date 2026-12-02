@@ -36,7 +36,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `P` then `1`–`9` | Make that player the picker |
 | `Shift+P` | Next picker: the seat after the picker picks (the last wraps round to the first) |
 | `Shift+Q` | 🏅 Rank: press the players' numbers best first (`=` ties with the one before), then `Enter` gives the placement points as one step |
-| `I` | 👥 Players, with each one's stats and items under their row (at the selected player's), in every round of a game that has some, and in RPG and board-game rounds |
+| `I` | 👥 Players, in every round; with each one's stats and items under their row (at the selected player's) in a game that has some, and in RPG and board-game rounds |
 | `Shift+I` | 📺 The selected player's sheet on screen (again: the next selected, then off) |
 | `Enter` / `Shift+Enter` | Award / deduct (on one player at the clue's value: ✔ / ✘, where the other one switches a verdict already given) |
 | `C` / `X` | Final reveal: right / wrong |

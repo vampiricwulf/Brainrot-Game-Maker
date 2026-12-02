@@ -159,7 +159,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['S', '📊 Scoreboard on screen, or off it again'],
       [
         'I',
-        '👥 Players, with each one’s stats and items under their row, at the selected player’s (a game that has some, and RPG and board game rounds). A player’s menu: 👥 Their stats & items',
+        '👥 Players: rename, recolor and reorder them, with each one’s stats and items under their row, at the selected player’s (a game that has some, and RPG and board game rounds). A player’s menu: 👥 Their stats & items',
       ],
       ['Shift+I', '📺 The selected player’s sheet on screen (again: the next selected, then off). A player’s menu: 📺 Show their sheet'],
       ['Space', 'Play / pause the slide’s video or audio'],

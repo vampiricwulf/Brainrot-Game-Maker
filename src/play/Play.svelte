@@ -5794,9 +5794,9 @@
       }
       return;
     }
-    // The toolset's keys, in every round with sheets: I is 👥 Players (at the selected player's card), Shift+I the
-    // selected player's sheet on screen (again: the next selected, then off).
-    if (k === 'i' && cardsOn) {
+    // I is 👥 Players in every round (at the selected player's card, where there are cards); Shift+I, in every round
+    // with sheets, the selected player's sheet on screen (again: the next selected, then off).
+    if (k === 'i' && (!e.shiftKey || cardsOn)) {
       e.preventDefault();
       if (e.shiftKey) sheetKey();
       else openCards(selected[0]);

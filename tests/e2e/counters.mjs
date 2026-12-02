@@ -96,6 +96,13 @@ try {
   const plainStage = await box(stageBoxIn(page));
   const plainPlate = await box(plates().first());
   const plainScore = await box(plates().first().locator('.score'));
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('i');
+  const plainPlayers = page.getByRole('dialog', { name: 'Players' });
+  await plainPlayers.waitFor();
+  assert((await plainPlayers.getByRole('group', { name: /'s card$/ }).count()) === 0, 'I opens 👥 Players in a plain game too, with no cards in it');
+  await page.keyboard.press('Escape');
+  await plainPlayers.waitFor({ state: 'detached' });
 
   section('Tickets on the plates: the row, in the same plates and the same stage');
   await play(counters);
