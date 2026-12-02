@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- In an RPG or board-game round on a laptop, the tools row and the round's ◀ / picker / ▶ stay on one line again since 🏅 Rank joined the row: up to 1520px wide 🏅 Rank shows as 🏅 beside the round's navigation, and in those rounds 📊 Scoreboard as 📊 (their tooltips say them), so the host panel keeps its height and the stage its size.
+
 ## 2026-12-02
 
 ### Added
