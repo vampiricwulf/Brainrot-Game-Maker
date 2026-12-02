@@ -146,7 +146,8 @@ try {
   assert(!boardMenu.some((l) => l.endsWith(' · N')), `a board with tiles left: no blue button's step in its menu (${boardMenu.join(' | ')})`);
   await undoItem.click();
   await page.waitForFunction((was) => document.querySelector('.panel .fixed button[title^="Undo"]')?.getAttribute('title') !== was, undoTitle);
-  await statusLineIn(page).click();
+  // At the line's start (the round's name): its middle can be ↶ Reopen a tile…, whose menu would take the keys.
+  await statusLineIn(page).click({ position: { x: 4, y: 4 } });
   await page.keyboard.press('Control+Shift+z');
   await page.waitForFunction((was) => document.querySelector('.panel .fixed button[title^="Undo"]')?.getAttribute('title') === was, undoTitle);
   assert(true, 'its ↶ Undo takes the step back (Ctrl+Shift+Z brings it back)');
@@ -413,7 +414,7 @@ try {
   await page.keyboard.press('2');
   await awardRowIn(page).locator('input').fill('50');
   await awardRowIn(page).locator('input').press('Enter');
-  await statusLineIn(page).click();
+  await statusLineIn(page).click({ position: { x: 4, y: 4 } });
   assert((await scores()) === '$300 $450 $400', `Player 2 +$50 (${await scores()})`);
   await page.keyboard.press('l');
   await page.locator('aside .item', { hasText: '+$50 (Player 2)' }).first().click({ button: 'right' });
@@ -431,7 +432,7 @@ try {
   await awardRowIn(page)
     .getByRole('button', { name: /Deduct/ })
     .click();
-  await statusLineIn(page).click();
+  await statusLineIn(page).click({ position: { x: 4, y: 4 } });
   assert((await scores()) === '$300 $400 $400', `Player 3 back at $400 (${await scores()})`);
 
   // K covers the screen in any round, and the fixed bar's ⬛ Cover shows it (filled, saying ▶ Uncover).
