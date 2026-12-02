@@ -853,7 +853,7 @@
   });
   /** − Deduct's tooltip: under Misses cost nothing, what it does now, and how to take points anyway. */
   const deductTitle = $derived(
-    missFree ? 'Shift+Enter · Misses cost nothing: marks them wrong, $0 (✎ Set the score… in their menu takes points)' : 'Shift+Enter',
+    missFree ? `Shift+Enter · Misses cost nothing: marks them wrong, ${formatPoints(0, sym)} (✎ Set the score… in their menu takes points)` : 'Shift+Enter',
   );
   /** What a quick ✘ takes from one player: their partner share, $0 when misses cost nothing, else the clue's value. */
   const missLoses = (id: string): string =>
@@ -1902,6 +1902,7 @@
             enterJudges={!selected.length}
             ring={goon?.ring === 'judgeall'}
             worth={formatPoints(Math.abs(amount ?? info.value ?? 0), sym)}
+            loses={missFree ? formatPoints(0, sym) : ''}
           />
         </div>
       {/if}
@@ -2114,8 +2115,8 @@
                   if (!selected.length && amount && !ddHidden)
                     hint(
                       touchScreen.on
-                        ? `Now tap who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}, then ${e.shiftKey ? '− Deduct' : '＋ Award'}`
-                        : `Now pick who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)} (1–${pickN}), then ${e.shiftKey ? 'Shift+Enter' : 'Enter'}`,
+                        ? `Now tap who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`}, then ${e.shiftKey ? '− Deduct' : '＋ Award'}`
+                        : `Now pick who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`} (1–${pickN}), then ${e.shiftKey ? 'Shift+Enter' : 'Enter'}`,
                     );
                   else onaward(e.shiftKey ? -1 : 1);
                   amountDone(e.currentTarget);

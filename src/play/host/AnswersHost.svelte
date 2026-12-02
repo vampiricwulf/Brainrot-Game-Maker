@@ -34,6 +34,7 @@
     enterJudges = false,
     ring = false,
     worth = '',
+    loses = '',
     teams = false,
   }: {
     session: Session;
@@ -67,6 +68,8 @@
     enterJudges?: boolean;
     /** What a ✔ gives and a ✘ takes ("$200"), for their words: the same as the score chips' quick ✔ / ✘. */
     worth?: string;
+    /** What a ✘ takes, when not `−worth` ("$0": Misses cost nothing). */
+    loses?: string;
     /** ✔ Judge all is the next thing to do before ▦ Done ▶ board: it wears the ring. */
     ring?: boolean;
     /** Phone buzzer teams: each player is a team (“1 of 2 teams answered”). */
@@ -198,7 +201,7 @@
             {:else if onjudge}
               <!-- (One look and one name with the score chips' quick ✔ / ✘: "Right: Ann +$200".) -->
               {@const right = `Right: ${p.name}${worth ? ` +${worth}` : ''}`}
-              {@const wrong = `Wrong: ${p.name}${worth ? ` −${worth}` : ''}`}
+              {@const wrong = `Wrong: ${p.name}${loses ? ` ${loses}` : worth ? ` −${worth}` : ''}`}
               <button class="small verdict right" onclick={() => onjudge(p.id, 1)} aria-label={right} title={right}>✔</button>
               <button class="small verdict wrong" onclick={() => onjudge(p.id, -1)} aria-label={wrong} title={wrong}>✘</button>
             {/if}

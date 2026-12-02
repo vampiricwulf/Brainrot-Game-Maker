@@ -125,11 +125,17 @@ try {
   await dd.locator('input[type=number]').fill('400');
   await hostPanelIn(page).getByRole('button', { name: 'Show question ▶' }).click();
   await opened();
+  // (Its clock running: nobody else answers a Daily Double, so its miss stops it, $0 or not.)
+  const pause = hostPanelIn(page).locator('.tc button[aria-label="Pause countdown"]');
+  if (!(await pause.count())) await page.keyboard.press('t');
+  await pause.waitFor();
   await chip(1)
     .getByRole('button', { name: /^Wrong:/ })
     .click();
   await chip(1).locator('.mark.wrong').waitFor();
   assert((await scoreOf(1)) === 0, `Bob’s Daily Double miss costs nothing (${await scoreOf(1)})`);
+  await until(async () => (await pause.count()) === 0);
+  assert(true, 'and its clock stops');
   await toBoard();
   await page.keyboard.press('l');
   const log = page.locator('aside[aria-label="Log"]');
@@ -203,7 +209,10 @@ try {
     (await result.innerText()).trim() === '✘ WRONG · $0' && (await savedScore(0)) === ann,
     `the stage says “${(await result.innerText()).trim()}” and the score stays ${ann} (${await savedScore(0)})`,
   );
-  assert(Math.round(was?.height ?? 0) === Math.round(now?.height ?? -1), `the card keeps its height (${was?.height} → ${now?.height})`);
+  assert(
+    Math.round(was?.height ?? 0) === Math.round(now?.height ?? -1) && Math.round(was?.width ?? 0) === Math.round(now?.width ?? -1),
+    `the card keeps its size (${was?.width}×${was?.height} → ${now?.width}×${now?.height})`,
+  );
   // Judged right again: the wager given, and Ctrl+Z back to the $0.
   await page.keyboard.press('c');
   await until(async () => (await savedScore(0)) === ann + 100, { timeout: 10_000, every: 200 });
@@ -229,7 +238,13 @@ try {
     await tick.uncheck();
     await until(async () => (await stored(p2, 'editorDraft'))?.settings?.missesFree === undefined, { timeout: 10_000, every: 100 });
     assert(!(await rules.locator('summary').innerText()).includes('Misses cost nothing'), 'unticked: left out of the game again, and of the gist');
+    // Ctrl+Z takes the tick back, Ctrl+Y brings it back (one step each).
     await tick.check();
+    await p2.locator('.pregame h1').click();
+    await p2.keyboard.press('Control+z');
+    assert(!(await tick.isChecked()), 'Ctrl+Z takes the tick back');
+    await p2.keyboard.press('Control+y');
+    assert(await tick.isChecked(), 'Ctrl+Y brings it back');
     await p2.getByRole('button', { name: 'Start game ▶' }).click();
     await p2.getByRole('button', { name: 'Skip intro' }).click();
     const t0 = boardTilesIn(boardIn(stageBoxIn(p2))).nth(0);

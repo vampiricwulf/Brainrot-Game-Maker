@@ -2418,6 +2418,8 @@ describe('Misses cost nothing in a Final', () => {
     const e = session.scoreLog.at(-1)!;
     expect([score(session, a), e.delta, e.right, e.stake]).toEqual([1000, 0, false, 600]);
     expect(finalCostNothing(session, a)).toBe(true);
+    // (The audience window reads the session as viewers get it.)
+    expect(finalCostNothing(forViewers(session), a)).toBe(true);
     finalJudge(session, game, a, true);
     expect(score(session, a)).toBe(1600);
     expect(finalCostNothing(session, a)).toBe(false);
