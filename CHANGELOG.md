@@ -21,7 +21,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - **🛒 Shop…** on the tools row in every round of a game with shops: the shop goes on the stage for the selected player (else whoever picks), as in RPG and board game rounds. Buying is one step Ctrl+Z takes back.
 - A round can make a counter its headline: the big number on the score plates (and the stats strip) in that round, with the score moving onto the plate's row. Not on the Final or the end screen, and the winner is still whoever has the most points. The checklist warns when a round's headline counter is gone, host only, or not each player's own number. (The editor's setting for it comes later; for now it's in the saved file.)
 - A game's or opponent's counter (a 🏦 Pot, the Boss's HP) has a chip on the tools row with − and ＋, and, when it's marked for the score plates, a plate of its own after the players' that you can right-click for − 1, ＋ 1 and ✎ Set…. Each change is one step Ctrl+Z takes back. In one window a host-only one has no chip and no plate.
-- The score plates show what players hold: once anyone has an item (or a counter marked for the plates), each plate gets one thin row under the name with those counters ("🎟 2") and items (a picture, else the name), "+3" past what fits. The plates and the stage keep their size, and a game with none looks as before. Host-only counters and 🔒 secret items never show there.
+- The score plates show what players hold: once anyone has an item (or a counter marked for the plates), each plate gets one thin row under the name with those counters ("🎟 2") and items (a picture, else the name), "+3" past what fits. The plates and the stage keep their size, and a game with none looks as before. Host-only counters and 🔒 secret items never show there. A game that already hands out items now shows them on its board rounds' plates too. To keep plates as they were, the game needs "Plates show: nothing", which has no setting in the editor yet: for now it's only in the saved file.
 - A **🔊 Play a sound** button (an object's, an item's Use, a wheel slice's, a board space's) can play one of the game's sounds from 🔊 Sounds, such as Right or Wheel lands, with no file to add: as 🔊 Sounds plays it, at its volume. In one window it says "Play a sound", never the file's name.
 - **Shift+P** passes the pick to the next player (the last one wraps round to the first), as one step Ctrl+Z takes back.
 
@@ -72,12 +72,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- The 📊 Stats & items page says its stats, items and shops are for every round (it said RPG and board game rounds).
-
+- The 📊 Stats & items page says its stats, items and shops are for every round: players' cards, sheets and score plates show them, and RPG and board game rounds have a stats strip too.
 - With ⚖ Game rules › Scorer picks next off, the board's status line says the picker keeps the pick: "Maya picks (keeps the pick) · pick a tile".
 - ✅ Before you start warns about a 🔊 Play a sound button whose file was deleted, or that has none chosen (in play it only says so).
 - A stat with a broken "where it shows" setting in a hand-edited save is now host only, instead of showing on the player sheet.
-- 📊 Stats & items no longer says its stats show in any round: it says they're for RPG and board game rounds, where the stats strip, player sheets and their menu's actions are.
 - In one window, the Single window choice, the Going live note and the status line ("Answer hidden (one window: check your answer sheet)") now say that you won't see the answers before you reveal them: keep your own answer sheet, or use the separate audience window.
 - In the desktop app, the computer doesn't go to sleep during a game either: the ▶ Play screen keeps Windows awake (the screen was already kept on), and lets it sleep again back in the editor.
 - Desktop app: the audience and scores windows have no frame, so only the game is on stream. Drag an edge to resize one; move the mouse over it and a strip along the top (to drag the window by) and ✕ Close show, gone again once the mouse is still or leaves the window. (26b1366, 768cd31)
