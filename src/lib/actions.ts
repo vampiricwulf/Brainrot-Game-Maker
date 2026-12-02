@@ -163,19 +163,25 @@ export function needsPlayers(a: Action): boolean {
   return a.do === 'stat' || a.do === 'item' || a.do === 'score' || ((a.do === 'move' || a.do === 'goto') && a.who !== 'party');
 }
 
+/** How one window's words say `n` of a 🔒 secret item, never its name ("a secret item", "2 secret items"). */
+export const secretCount = (n: number) => (n > 1 ? `${n} secret items` : 'a secret item');
+
 /**
  * A one-line description for buttons and the log ("HP −1", "Give 2 Potion"). `on`: where its button is (cardFor);
  * `teams`: each player is a team (the built-in wheel is "Pick a team"); `secretIn`: one window, the board's state, so a
- * Send to a secret space not revealed yet in it says “? (secret)”.
+ * Send to a secret space not revealed yet in it says “? (secret)”. `hush` (one window's words, as with `secretIn`): a
+ * Give / Take of a 🔒 secret item says “a secret item”.
  */
-export function describeAction(game: Game, a: Action, on?: ActionOn, teams = false, secretIn?: BoardGameState): string {
+export function describeAction(game: Game, a: Action, on?: ActionOn, teams = false, secretIn?: BoardGameState, hush = !!secretIn): string {
   switch (a.do) {
     case 'stat': {
       const f = statFields(game).find((x) => x.id === a.field);
       return a.op === 'set' ? `${f?.name ?? 'Stat'} = ${a.amount}` : `${f?.name ?? 'Stat'} ${a.amount >= 0 ? '+' : '−'}${Math.abs(a.amount)}`;
     }
-    case 'item':
-      return `${a.op === 'give' ? 'Give' : 'Take'} ${a.qty} ${itemDef(game, a.item)?.name ?? 'item'}`;
+    case 'item': {
+      const def = itemDef(game, a.item);
+      return `${a.op === 'give' ? 'Give' : 'Take'} ${hush && def?.secret ? secretCount(a.qty) : `${a.qty} ${def?.name ?? 'item'}`}`;
+    }
     case 'score':
       return `${a.amount >= 0 ? '+' : '−'}${formatPoints(Math.abs(a.amount), game.settings.currencySymbol)}`;
     case 'wheel': {

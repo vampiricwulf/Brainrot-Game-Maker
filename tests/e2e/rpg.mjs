@@ -81,7 +81,18 @@ async function secretCard() {
     ],
     items: [
       { id: 'i_sword', name: 'Sword', stackable: false },
-      { id: 'i_ring', name: 'Cursed ring', stackable: false, secret: true },
+      // (Its Use scores, gives a secret item and takes the Sword: none of its steps name a secret item in one window.)
+      {
+        id: 'i_ring',
+        name: 'Cursed ring',
+        stackable: false,
+        secret: true,
+        onUse: [
+          { id: 'u1', do: 'score', amount: 100, who: 'ask' },
+          { id: 'u2', do: 'item', op: 'give', item: 'i_gem', qty: 1, who: 'ask' },
+        ],
+      },
+      { id: 'i_gem', name: 'Dragon gem', stackable: true, secret: true },
     ],
     worlds: [
       {
@@ -122,7 +133,14 @@ async function secretCard() {
     const ann = p.locator('.rh .pc').first();
     if (!(await ann.count())) await p.getByRole('button', { name: /Players: stats & inventory/ }).click();
     await ann.waitFor();
-    await ann.getByLabel('Give Ann an item').selectOption({ label: 'Cursed ring' });
+    // (The ＋ Item… list doesn't name a secret item either while it's open: it numbers them.)
+    const choices = async () => (await ann.getByLabel('Give Ann an item').locator('option').allTextContents()).join(' | ');
+    const listed = await choices();
+    assert(
+      !listed.includes('Cursed ring') && !listed.includes('Dragon gem') && listed.includes('🔒 Secret item 1') && listed.includes('🔒 Secret item 2'),
+      `one window: the ＋ Item… list numbers the secret items, never naming them (${listed})`,
+    );
+    await ann.getByLabel('Give Ann an item').selectOption('i_ring');
     await ann.getByLabel('Give Ann an item').selectOption({ label: 'Sword' });
     await ann.getByRole('button', { name: 'Ann Doom plus 1' }).click();
     await p.waitForTimeout(200);
@@ -166,11 +184,31 @@ async function secretCard() {
     await ann.getByRole('button', { name: /👁 Show/ }).click();
     const open = await shown();
     assert(
-      open.includes('Cursed ring') && (await ann.getByLabel('Ann Doom', { exact: true }).inputValue()) === '8',
-      `👁 Show shows them on the card (${open.replace(/\s+/g, ' ')})`,
+      open.includes('Cursed ring') && (await ann.getByLabel('Ann Doom', { exact: true }).inputValue()) === '8' && (await choices()).includes('Dragon gem'),
+      `👁 Show shows them on the card and in its ＋ Item… list (${open.replace(/\s+/g, ' ')})`,
     );
     await ann.getByRole('button', { name: /🙈 Hide/ }).click();
     assert(!(await shown()).includes('Cursed ring'), '🙈 Hide hides them again');
+    // Using it (it scores and gives another secret item): its step, its toast and the 📜 Log's points say “a secret
+    // item”, never its name nor the one it gives.
+    await ann.getByRole('button', { name: 'Use', exact: true }).click();
+    await p.waitForTimeout(450);
+    await ann.locator('.ia').getByRole('button', { name: 'Use', exact: true }).click();
+    await p.waitForTimeout(300);
+    const used = await hostPanelIn(p)
+      .getByRole('button', { name: /^Last:/ })
+      .innerText();
+    const said = await toastsIn(p).innerText();
+    await p.keyboard.press('l');
+    const log = p.locator('aside[aria-label="Log"]');
+    await log.locator('.tab', { hasText: 'Scores' }).click();
+    const logText = await log.innerText();
+    assert(
+      ![used, said, logText].some((t) => t.includes('Cursed ring') || t.includes('Dragon gem')) &&
+        used.includes('secret item') &&
+        /uses a secret item: \+\$100/.test(logText),
+      `one window: using a secret item names neither it nor what it gives (${used}; ${said}; ${logText.replace(/\s+/g, ' ')})`,
+    );
     await p.close();
   } finally {
     await ctx.close();

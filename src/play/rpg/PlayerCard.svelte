@@ -20,7 +20,7 @@
   import { menuOf, showMenu } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
-  import { describeAction, runAction, type CardOffer } from '../../lib/actions';
+  import { describeAction, runAction, secretCount, type CardOffer } from '../../lib/actions';
   import { offerIn } from '../host/offered.svelte';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
@@ -56,7 +56,7 @@
   import Avatar from '../../lib/rpg/Avatar.svelte';
   import InlineAsk from '../host/InlineAsk.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { count, dropEntry, giveEntry, secretCount } from './hostops';
+  import { count, dropEntry, giveEntry } from './hostops';
 
   let {
     game,
@@ -103,8 +103,13 @@
   const secretItem = (e: (typeof items)[number]) => !!itemDef(game, e.item)?.secret;
   /** What the card calls an entry: a secret one, masked, never by its name. */
   const shownName = (e: (typeof items)[number]) => (masked && secretItem(e) ? '🔒 Secret item' : entryName(game, e));
-  /** One window, with something on the card to keep off stream: the 👁 Show / 🙈 Hide button. */
-  const hasSecrets = $derived(hide && (fields.some((f) => f.audience === 'hidden') || items.some(secretItem)));
+  /** The game's 🔒 secret items, numbered: the ＋ Item… list says “🔒 Secret item 2” for one while masked. */
+  const secretNo = $derived(new Map((game.items ?? []).filter((d) => d.secret).map((d, i) => [d.id, i + 1])));
+  /**
+   * One window, with something on the card to keep off stream: the 👁 Show / 🙈 Hide button (the ＋ Item… list's secret
+   * items count, as it numbers them until then).
+   */
+  const hasSecrets = $derived(hide && (fields.some((f) => f.audience === 'hidden') || secretNo.size > 0));
   let convertAmt = $state<number | null>(null);
   let convertField = $state('');
   const cf = $derived(currencies.find((f) => f.id === convertField) ?? currencies[0]);
@@ -230,15 +235,13 @@
       `${name} uses ${def.name}`,
       () => {
         const before = JSON.stringify([session, app.live]);
-        // (A board game's: its step says a Send to a secret space both ways, for one window.)
-        said = actions.map((a) =>
-          runAction(
-            ctx,
-            a,
-            `${name} uses ${def.name}: ${describeAction(game, a, 'use', teams)}`,
-            bs ? `${name} uses ${def.name}: ${describeAction(game, a, 'use', teams, bs)}` : undefined,
-          ),
-        );
+        // (Its steps and points say it both ways, for one window: a secret item, a secret item it gives or takes, and in a
+        // board game a Send to a secret space, never by name.)
+        said = actions.map((a) => {
+          const text = `${name} uses ${def.name}: ${describeAction(game, a, 'use', teams)}`;
+          const quiet = `${name} uses ${def.secret ? 'a secret item' : def.name}: ${describeAction(game, a, 'use', teams, bs, true)}`;
+          return runAction(ctx, a, text, quiet === text ? undefined : quiet);
+        });
         did = offered || JSON.stringify([session, app.live]) !== before;
         if (did && !def.wearable) change(entryId, `used ${def.name}`, (list, i) => (list[i].qty > 1 ? list[i].qty-- : list.splice(i, 1)));
       },
@@ -557,7 +560,7 @@
         <InlineAsk
           text={masked && def.secret
             ? `${name} uses a secret item (👁 Show says what it does). ${def.wearable ? 'Use it?' : 'Use it up?'}`
-            : `${name} uses ${def.name}: ${def.onUse.map((a) => describeAction(game, a, 'use', teams, hide ? bs : undefined)).join(', ')}. ${def.wearable ? 'Use it?' : 'Use it up?'}`}
+            : `${name} uses ${def.name}: ${def.onUse.map((a) => describeAction(game, a, 'use', teams, hide ? bs : undefined, masked)).join(', ')}. ${def.wearable ? 'Use it?' : 'Use it up?'}`}
           ok="Use"
           onok={() => use(e.id)}
           oncancel={() => (using = null)}
@@ -576,7 +579,7 @@
       }}
     >
       <option value="">＋ Item…</option>
-      {#each game.items ?? [] as it (it.id)}<option value={it.id}>{it.name}</option>{/each}
+      {#each game.items ?? [] as it (it.id)}<option value={it.id}>{masked && it.secret ? `🔒 Secret item ${secretNo.get(it.id)}` : it.name}</option>{/each}
       <option value="*">Something else…</option>
     </select>
     {#if naming}

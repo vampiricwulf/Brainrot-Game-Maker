@@ -467,6 +467,18 @@ describe('objects and items on the RPG stage', () => {
     expect(statNumber(game, session, 'p1', currencyFields(game)[0])).toBe(0);
   });
 
+  it('in one window, picking up a 🔒 secret item says “a secret item”: its button, its step and what the host is told', () => {
+    const { game, session, st, potion } = withLoot();
+    game.items![0].secret = true;
+    const run = { live: newLive(), selected: [] };
+    expect(objectActs(game, session, potion.id, run, null, true).map((a) => a.label)).toEqual(['✋ Ann picks up a secret item']);
+    expect(objectActs(game, session, potion.id, run, null).map((a) => a.label)).toEqual(['✋ Ann picks up Potion']);
+    const chest = { ...potion, id: 'chest', name: 'Treasure', role: { ...potion.role, qty: 3 } };
+    expect(pickUp(game, session, st, chest, 'p1', true)).toBe('Bob picks up 3 secret items');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob picks up 3 × Potion (Treasure)', quiet: 'Bob picks up 3 secret items' });
+    expect(pickUp(game, session, st, potion, 'p1')).toBe('Bob picks up Potion');
+  });
+
   it('picks up only the currency that fits under the max, and leaves the rest', () => {
     const { game, session, st, gold } = withLoot();
     const f = currencyFields(game)[0];

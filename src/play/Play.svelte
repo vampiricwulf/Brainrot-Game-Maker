@@ -3698,7 +3698,7 @@
   function objectPicked(id: string, playerId: string): void {
     const found = objectAt(game, session, id);
     if (!found) return;
-    toast(pickUp(game, session, found.st, found.el, playerId), 3000);
+    toast(pickUp(game, session, found.st, found.el, playerId, !dual), 3000);
     if (rpgObject === id) rpgObject = null;
   }
 

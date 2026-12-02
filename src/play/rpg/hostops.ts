@@ -48,7 +48,7 @@ import { nameList } from '../../lib/session';
 import { addStat, currencyFields, entryName, formatStat, giveItem, inventory, itemDef, logged, statFields, statRoom, transferEntry } from '../../lib/toolset';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
-import { describeAction, needsPlayers, runAction, type RunContext } from '../../lib/actions';
+import { describeAction, needsPlayers, runAction, secretCount, type RunContext } from '../../lib/actions';
 import { offerIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
@@ -556,7 +556,9 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
    */
   const words = (a: Action, quiet: boolean, alias = false) => {
     const t = quiet && secretTarget(game, session, a);
-    return t ? `${a.do === 'reveal' ? 'Reveal' : 'Hide'} ${(alias && t.alias) || hiddenCount(1)} (${t.screen})` : describeAction(game, a, undefined, teams);
+    return t
+      ? `${a.do === 'reveal' ? 'Reveal' : 'Hide'} ${(alias && t.alias) || hiddenCount(1)} (${t.screen})`
+      : describeAction(game, a, undefined, teams, undefined, quiet);
   };
   /** A step's two texts (ActionEvent.quiet): one window's names neither this object nor what it reveals while they're secret. */
   const say = (what: (quiet: boolean) => string): [text: string, quiet: string | undefined] => {
@@ -592,7 +594,9 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     const fits = f && picker ? Math.min(left, statRoom(game, session, picker, f)) : left;
     const what =
       role.class === 'item'
-        ? count(role.qty ?? 1, itemDef(game, role.item)?.name ?? title)
+        ? oneWindow && itemDef(game, role.item)?.secret
+          ? secretCount(role.qty ?? 1)
+          : count(role.qty ?? 1, itemDef(game, role.item)?.name ?? title)
         : f
           ? fits > 0 && fits < left
             ? `${formatStat(f, fits)} of ${formatStat(f, left)}`
@@ -605,7 +609,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
       run: () => {
         if (!picker) return { text: 'Pick who picks it up' };
         const before = session.actionLog?.at(-1)?.id;
-        const text = pickUp(game, session, st, el, picker);
+        const text = pickUp(game, session, st, el, picker, oneWindow);
         // (Only once it was picked up: "can't carry any more" keeps the card open to pick someone else.)
         return { text, close: session.actionLog?.at(-1)?.id !== before };
       },
@@ -756,8 +760,11 @@ export function pileAmount(st: WorldState | undefined, el: SlideElement): number
   return st?.objects[el.id]?.amount ?? el.role?.amount ?? 0;
 }
 
-/** A player picks up an item or a pile of currency lying on a screen: it's theirs, and gone from the screen. Returns the log line. */
-export function pickUp(game: Game, session: Session, st: WorldState, el: SlideElement, playerId: string): string {
+/**
+ * A player picks up an item or a pile of currency lying on a screen: it's theirs, and gone from the screen. Returns the
+ * log line: in one window (`oneWindow`), a 🔒 secret item's says “a secret item” (its step keeps both).
+ */
+export function pickUp(game: Game, session: Session, st: WorldState, el: SlideElement, playerId: string, oneWindow = false): string {
   const role = el.role;
   // Currency: only what fits under the player's max; the rest stays on the screen.
   const f = role?.class === 'currency' ? (statFields(game).find((x) => x.id === role.field) ?? currencyFields(game)[0]) : undefined;
@@ -771,21 +778,25 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
   if (f && amount > 0 && fits <= 0) return `${names(session, [playerId])} can’t carry any more ${f.name} (at most ${formatStat(f, f.max ?? 0)})`;
   if (f && fits < amount)
     text = `${names(session, [playerId])} picks up ${formatStat(f, fits)} of ${objectName(el)} (the most they can carry): ${formatStat(f, amount - fits)} left`;
-  logged(session, text, () => {
-    if (role?.class === 'item') giveItem(game, session, playerId, role.item ?? null, role.qty ?? 1, role.item ? undefined : objectName(el));
-    else if (f) addStat(game, session, playerId, f, fits);
-    if (f && fits < amount) override(st, el.id).amount = amount - fits;
-    else override(st, el.id).taken = true;
-  });
+  const quiet = role?.class === 'item' && itemDef(game, role.item)?.secret ? `${names(session, [playerId])} picks up ${secretCount(role.qty ?? 1)}` : undefined;
+  logged(
+    session,
+    text,
+    () => {
+      if (role?.class === 'item') giveItem(game, session, playerId, role.item ?? null, role.qty ?? 1, role.item ? undefined : objectName(el));
+      else if (f) addStat(game, session, playerId, f, fits);
+      if (f && fits < amount) override(st, el.id).amount = amount - fits;
+      else override(st, el.id).taken = true;
+    },
+    undefined,
+    quiet,
+  );
   blip(app.live, 'pickUp');
-  return text;
+  return (oneWindow && quiet) || text;
 }
 
 /** "2 × Potion", or just "Potion". */
 export const count = (n: number, what: string) => (n > 1 ? `${n} × ${what}` : what);
-
-/** How a step says `n` of a 🔒 secret item in one window, never its name ("a secret item", "2 secret items"). */
-export const secretCount = (n: number) => (n > 1 ? `${n} secret items` : 'a secret item');
 
 /**
  * A player gives `n` of an inventory entry to another player, as one step. Returns the log line (`hide`: one window,

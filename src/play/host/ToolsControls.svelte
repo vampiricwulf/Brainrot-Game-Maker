@@ -157,11 +157,15 @@
     const tile = ownTile;
     const before = new Set(session.scoreLog.map((e) => e.id));
     // (A 🤫 card it offers shows in this box, under what it came to.)
+    // (Its step says a 🔒 secret item it gives or takes both ways: one window says “a secret item”.)
+    const text = `${from}: ${describeAction(game, a, undefined, teams)}`;
+    const quiet = `${from}: ${describeAction(game, a, undefined, teams, undefined, true)}`;
     toast(
       runAction(
-        { game, session, live: app.live, world, st, selected, chosen, teams, offerCard: offerIn(session, 'tool') },
+        { game, session, live: app.live, world, st, selected, chosen, teams, hide: !dual, offerCard: offerIn(session, 'tool') },
         a,
-        `${from}: ${describeAction(game, a, undefined, teams)}`,
+        text,
+        quiet === text ? undefined : quiet,
       ),
       3000,
     );
@@ -456,7 +460,7 @@
       <div class="row">
         <span class="muted small">{outcomeName}:</span>
         {#each outcomeActions(outcome?.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${o.name} → ${outcomeName}`)}
-            >{describeAction(game, a, undefined, teams)}</button
+            >{describeAction(game, a, undefined, teams, undefined, !dual)}</button
           >{/each}
       </div>
     {/if}
@@ -467,7 +471,7 @@
         <div class="row">
           <span class="muted small">Die {f.i + 1} → {label}:</span>
           {#each outcomeActions(f.face.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${diceName} → ${label}`)}
-              >{describeAction(game, a, undefined, teams)}</button
+              >{describeAction(game, a, undefined, teams, undefined, !dual)}</button
             >{/each}
           {#if f.face.timerSeconds}<button class="small" onclick={() => startTimer(app.live, f.face.timerSeconds!)}>⏱️ Start {f.face.timerSeconds} s</button
             >{/if}
@@ -483,7 +487,7 @@
           <div class="row">
             <span class="muted small">{r.w.name} → {label}:</span>
             {#each outcomeActions(r.seg.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${r.w.name} → ${label}`)}
-                >{describeAction(game, a, undefined, teams)}</button
+                >{describeAction(game, a, undefined, teams, undefined, !dual)}</button
               >{/each}
             {#if r.seg.timerSeconds}<button class="small" onclick={() => startTimer(app.live, r.seg.timerSeconds!)}>⏱️ Start {r.seg.timerSeconds} s</button
               >{/if}
