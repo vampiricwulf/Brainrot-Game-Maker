@@ -313,8 +313,10 @@ export interface GameSettings {
   /**
    * What viewers see around the game (set on the pre-game screen): the cards' words and the captions. hideJoinCode:
    * the phone buzzers' join code isn't shown in a corner of the stream during the game (it is by default).
+   * questionOnAnswer: the answer slide shows the question above it (on in a new game; a game saved before it, or with it
+   * off, has none: migrateGame keeps only a true one).
    */
-  stream?: { soonText?: string; coverText?: string; clueCaption?: boolean; placeCaption?: boolean; hideJoinCode?: boolean };
+  stream?: { soonText?: string; coverText?: string; clueCaption?: boolean; placeCaption?: boolean; hideJoinCode?: boolean; questionOnAnswer?: boolean };
   /**
    * Buzzer mode (phone buzzers): during a clue players buzz in from their phones (a buzzer room, see remote.svelte.ts);
    * the fastest answers and a wrong answer locks them out of the clue. Set on the pre-game screen.
@@ -348,6 +350,38 @@ export interface GameSettings {
    * the host shows it.
    */
   ddShowWager?: boolean;
+  /**
+   * Misses cost nothing: a wrong answer (✘, a Daily Double's, a partner clue's share, the Final's) takes no points; the
+   * player is still locked out of the clue. A round can say otherwise (RoundRules.missesFree). Left out: misses cost the
+   * value, as usual.
+   */
+  missesFree?: true;
+  /** The Final by the classic rules: players at 0 or below sit it out, whatever its round says (allowNonPositive). */
+  finalClassic?: true;
+  /** What the score plates show besides the score: nothing, or items (left out: items and counters). */
+  plates?: 'none' | 'items';
+  /** The placement table rounds use when they don't have their own (left out: N down to 1; see rank.ts). */
+  placement?: Placement;
+}
+
+/** Points for 1st, 2nd, 3rd… place (🏅 Rank): whole points, at most MAX_PLAYERS of them. */
+export type Placement = number[];
+
+/** Who picks the next tile once a clue closes (picker.ts). Left out, the game's pickerFollowsAward says: 'award' or 'stay'. */
+export type PickerPolicy = 'award' | 'stay' | 'seat' | 'alternate';
+export const PICKER_POLICIES: readonly PickerPolicy[] = ['award', 'stay', 'seat', 'alternate'];
+
+/**
+ * A round's own rules, each left out to follow the game's (⚖ Game rules). Which rounds have which: a Final has only
+ * missesFree, a slides round has no missesFree, and only a board has `picker` (BoardRound).
+ */
+export interface RoundRules {
+  /** Misses cost nothing in this round (true), or cost the value as usual (false), whatever the game says. */
+  missesFree?: boolean;
+  /** This round's placement table. */
+  placement?: Placement;
+  /** The counter (a stat field's id) that is the big number on the plates in this round, instead of the score. */
+  headline?: Id;
 }
 
 /**
@@ -821,7 +855,7 @@ export interface Category {
 export type RoundMode = 'board' | 'final' | 'rpg' | 'boardgame' | 'slides';
 
 /** A Jeopardy board: categories of clues with values. */
-export interface BoardRound {
+export interface BoardRound extends RoundRules {
   id: Id;
   name: string;
   mode: 'board';
@@ -844,6 +878,8 @@ export interface BoardRound {
   partnerCardFrom?: 'answer' | 'empty';
   /** Free-placed images on this round's board screen (1920×1080 stage coordinates). */
   decor?: BoardDecor[];
+  /** Who picks after a clue closes in this round (left out: as the game's pickerFollowsAward says). */
+  picker?: PickerPolicy;
 }
 
 /**
@@ -858,7 +894,7 @@ export interface BoardDecor extends ImageEl {
 }
 
 /** Final Jeopardy: one category, private wagers, one question, one-by-one reveal. Can go anywhere in the game. */
-export interface FinalRound {
+export interface FinalRound extends Pick<RoundRules, 'missesFree'> {
   id: Id;
   /** Shown on screen and in the host UI, e.g. "Final Jeopardy!" or "Final Brainrot". */
   name: string;
@@ -899,7 +935,7 @@ export interface FinalRound {
  * Slides shown in order, with nothing to answer: an introduction, the rules, a break. The first slide is `questionSlide`
  * and the rest `extraSlides` (as a clue's question slides, so the same slide tools work on them).
  */
-export interface SlidesRound {
+export interface SlidesRound extends Omit<RoundRules, 'missesFree'> {
   id: Id;
   name: string;
   mode: 'slides';
@@ -1670,7 +1706,7 @@ export interface ObjectRole {
   actions?: Action[];
 }
 
-export interface RpgRound {
+export interface RpgRound extends RoundRules {
   id: Id;
   name: string;
   mode: 'rpg';
@@ -1886,6 +1922,8 @@ export function newGame(): Game {
       timerAutoStart: true,
       roundIntro: { titleCard: true, tileFill: true, categoryReveal: 'click' },
       maxPlayers: 8,
+      // (The one new setting a new game has on: migrateGame keeps it only where a file had it on.)
+      stream: { questionOnAnswer: true },
     },
     players: [],
     // The host adds rounds themselves (＋ Add round picks the mode).
@@ -2008,6 +2046,12 @@ export function migrateGame(input: Game): Game {
   // (A round that isn't an object at all, like a null in the list, is dropped.)
   g.rounds = objects<Round>(data.rounds).map((r) => (r.mode ? r : ({ ...(r as object), mode: 'board' } as BoardRound)));
   g.settings = { ...d.settings, ...(data.settings ?? {}) };
+  // The question on the answer slide is on in a new game and off in a game saved before it (or with it off): only a
+  // file that had it on keeps it. A stream with nothing else in it goes.
+  const stream: NonNullable<GameSettings['stream']> = isObj(data.settings?.stream) ? { ...data.settings.stream } : {};
+  if (stream.questionOnAnswer !== true) delete stream.questionOnAnswer;
+  if (Object.keys(stream).length) g.settings.stream = stream;
+  else delete g.settings.stream;
   // "0 or less can play the final round" was a game setting; each Final round has its own now.
   const old = g.settings as GameSettings & { finalAllowNonPositive?: boolean };
   for (const r of g.rounds) if (isFinal(r)) r.allowNonPositive ??= old.finalAllowNonPositive ?? false;
@@ -2394,6 +2438,13 @@ function repairGame(g: Game): void {
   }
   if (g.settings.partnerSteal !== undefined && typeof g.settings.partnerSteal !== 'boolean') delete g.settings.partnerSteal;
   if (g.settings.ddShowWager !== undefined && g.settings.ddShowWager !== true) delete g.settings.ddShowWager;
+  for (const k of ['missesFree', 'finalClassic'] as const) if (g.settings[k] !== undefined && g.settings[k] !== true) delete g.settings[k];
+  if (g.settings.plates !== undefined && g.settings.plates !== 'none' && g.settings.plates !== 'items') delete g.settings.plates;
+  if (g.settings.placement !== undefined) {
+    const table = placementTable(g.settings.placement);
+    if (table) g.settings.placement = table;
+    else delete g.settings.placement;
+  }
   if (typeof g.settings.currencySymbol !== 'string') g.settings.currencySymbol = '$';
   // (Left out, the game's wagers go up to at least WAGER_FLOOR.)
   if (g.settings.wagerFloor !== undefined && g.settings.wagerFloor !== wagerFloor(g.settings)) delete g.settings.wagerFloor;
@@ -2474,6 +2525,7 @@ function repairGame(g: Game): void {
       r.zones = ownIds<BoardZone>(r.zones);
       for (const z of r.zones) z.slide = repairSlide(z.slide);
     }
+    repairRoundRules(r);
   }
   // 📊 Stats, items and shops, and RPG worlds, each world's maps, each map's screens and each screen's looks: an id of
   // its own each in its list (the editor shows each by it).
@@ -2523,6 +2575,40 @@ function repairGame(g: Game): void {
   repairDeals(g);
   repairSavedCards(g);
   linkMoverDice(g);
+}
+
+/** The round rules each kind of round has (RoundRules, and a board's picker). */
+const ROUND_RULES: Record<RoundMode, readonly string[]> = {
+  board: ['missesFree', 'placement', 'headline', 'picker'],
+  slides: ['placement', 'headline'],
+  rpg: ['missesFree', 'placement', 'headline'],
+  boardgame: ['missesFree', 'placement', 'headline'],
+  final: ['missesFree'],
+};
+
+/**
+ * A placement table as saved: whole points from 0 to MAX_POINTS, cut to MAX_PLAYERS places. One that isn't (a place
+ * that isn't one, or none at all) is no table: dropping a bad place would pay the places after it wrongly.
+ */
+function placementTable(v: unknown): Placement | undefined {
+  if (!Array.isArray(v) || !v.length || !v.every((n) => Number.isSafeInteger(n) && n >= 0 && n <= MAX_POINTS)) return undefined;
+  return v.length > MAX_PLAYERS ? v.slice(0, MAX_PLAYERS) : v;
+}
+
+/** A round's own rules: the ones its kind of round has, each a value the app knows; anything else goes. */
+function repairRoundRules(r: Round): void {
+  const o = r as RoundRules & { picker?: unknown };
+  const has = ROUND_RULES[r.mode] ?? [];
+  for (const k of ['missesFree', 'placement', 'headline', 'picker'] as const) if (o[k] !== undefined && !has.includes(k)) delete o[k];
+  if (o.missesFree !== undefined && typeof o.missesFree !== 'boolean') delete o.missesFree;
+  if (o.placement !== undefined) {
+    const table = placementTable(o.placement);
+    if (table) o.placement = table;
+    else delete o.placement;
+  }
+  // (A headline naming a counter that's gone stays: the checklist says so.)
+  if (o.headline !== undefined && (typeof o.headline !== 'string' || !o.headline)) delete o.headline;
+  if (o.picker !== undefined && !PICKER_POLICIES.includes(o.picker as PickerPolicy)) delete o.picker;
 }
 
 /**
@@ -2671,7 +2757,7 @@ export interface BoardZone {
   hostNotes?: string;
 }
 
-export interface BoardGameRound {
+export interface BoardGameRound extends RoundRules {
   id: Id;
   name: string;
   mode: 'boardgame';

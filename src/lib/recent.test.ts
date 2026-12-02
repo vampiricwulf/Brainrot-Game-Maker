@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hasWork, keptWhen, MAX_RECENT, MAX_RECENT_BYTES, planRecent, signature, type RecentEntry } from './recent';
-import { newGame, newRound, newSavedCard } from './model';
+import { migrateGame, newGame, newRound, newSavedCard } from './model';
 
 let n = 0;
 function entry(gameId: string, sig: string, sizes: Record<string, number> = {}): RecentEntry {
@@ -87,6 +87,20 @@ describe('Recent games', () => {
     expect(hasWork(carded)).toBe(true);
     carded.cards = [];
     expect(hasWork(carded)).toBe(false);
+  });
+
+  it('the question on the answer slide (on in a new game, off in an older one) is no work either way', () => {
+    expect(hasWork(newGame())).toBe(false);
+    // A blank game saved before the setting, as it loads: no settings.stream at all.
+    const old = JSON.parse(JSON.stringify(newGame()));
+    delete old.settings.stream;
+    expect(hasWork(migrateGame(old))).toBe(false);
+    const off = newGame();
+    off.settings.stream = { questionOnAnswer: false };
+    expect(hasWork(off)).toBe(false);
+    // Another stream setting is work.
+    off.settings.stream = { questionOnAnswer: true, soonText: 'Soon!' };
+    expect(hasWork(off)).toBe(true);
   });
 });
 

@@ -3,7 +3,7 @@
 // slot, so without this the game it held was gone for good.
 import { del, get, set } from 'idb-keyval';
 import type { SavedHistory, StoredStep } from './history.svelte';
-import { newGame, newId, type Game } from './model';
+import { newGame, newId, type Game, type GameSettings } from './model';
 
 const LIST_KEY = 'recentGames';
 const gameKey = (key: string) => `recentGame:${key}`;
@@ -64,11 +64,21 @@ export function hasWork(game: Game): boolean {
   if (title && title !== fresh.title) return true;
   return (
     differs(game.theme, fresh.theme) ||
-    differs(game.settings, fresh.settings) ||
+    differs(workSettings(game.settings), workSettings(fresh.settings)) ||
     differs(game.audio, fresh.audio) ||
     differs(game.soundsOff, undefined) ||
     differs(game.soundVolume, undefined)
   );
+}
+
+/**
+ * The settings without the question on the answer slide: on in a new game and off in one saved before it, so neither is
+ * work (a blank older game would be, compared with a new one).
+ */
+function workSettings(s: GameSettings): GameSettings {
+  const { stream, ...rest } = s;
+  const { questionOnAnswer: _q, ...others } = stream ?? {};
+  return Object.keys(others).length ? { ...rest, stream: others } : rest;
 }
 
 /** Two settings differ (a part left out is the same as one that's off: a checkbox shown fills it in as false). */

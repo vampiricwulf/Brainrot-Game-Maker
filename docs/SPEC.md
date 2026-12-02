@@ -107,7 +107,19 @@ GameSettings {
   timesUpAudio?: MediaRef           // optional user sound when a timer hits 0
   maxPlayers: 8
   currencySymbol: string            // "$", "", "pts", "🧠", ...
+  // Forge Phase 1 (all optional: a game saved before them loads as it did, and a value the app doesn't know goes):
+  missesFree?: true                 // misses cost nothing (a round can say otherwise: RoundRules)
+  finalClassic?: true               // the Final by the classic rules: players at 0 or below sit it out
+  plates?: 'none' | 'items'         // what the score plates show besides the score (left out: items and counters)
+  placement?: number[]              // 🏅 points for 1st, 2nd…: whole points, at most 20 (left out: N down to 1)
+  stream?: { …, questionOnAnswer?: boolean }  // the question above the answer slide: on in a new game; only a
+                                    //   saved true is kept, so a game saved before it (or with it off) has it off
 }
+
+// A round's own rules, each left out to follow the game's. A board has all four; a slides round placement and headline;
+// an RPG or board-game round all but picker; a Final only missesFree. Repaired on load (migrateGame), never filled in.
+RoundRules { missesFree?: boolean, placement?: number[], headline?: statFieldId /* the plates' big number */,
+             picker?: 'award' | 'stay' | 'seat' | 'alternate' /* left out: as pickerFollowsAward says */ }
 
 PlayerTemplate { id, name, color /* hex, unique */, avatar? /* a picture: the RPG avatar and player sheet */ }
 

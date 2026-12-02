@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
+import { OLD_GAME_FILE, OLD_GAME_LOADED, V1_GAME_FILE, V1_GAME_LOADED } from './goldengames';
 import { parseGame } from './fileio';
 import {
   blankName,
@@ -945,5 +946,98 @@ describe('🗜 copies for phones in saved games', () => {
     // (One with the link of a file isn't a stored copy.)
     expect(withMedia([gif, copy('c1', 'g', { url: 'https://x.test/a.webm' })]).media.map((x) => x.id)).toEqual(['g']);
     expect(JSON.stringify(migrateGame(plain(m)))).toBe(JSON.stringify(m));
+  });
+});
+
+describe('golden saved games (Forge Phase 1: every new field is optional)', () => {
+  const load = (file: object) => JSON.parse(JSON.stringify(migrateGame(JSON.parse(JSON.stringify(file)) as Game)));
+
+  it('an older game loads exactly as it did before (no new settings, no settings.stream)', () => {
+    expect(load(OLD_GAME_FILE)).toStrictEqual(OLD_GAME_LOADED);
+    // (And loading what it loads as changes nothing.)
+    expect(load(OLD_GAME_LOADED)).toStrictEqual(OLD_GAME_LOADED);
+  });
+
+  it('a version-1 game loads exactly as it did before', () => {
+    expect(load(V1_GAME_FILE)).toStrictEqual(V1_GAME_LOADED);
+  });
+
+  it('an older game with the picker not following the award keeps it so (no round says who picks)', () => {
+    const file = { ...OLD_GAME_FILE, settings: { ...OLD_GAME_FILE.settings, pickerFollowsAward: false } };
+    const g = load(file);
+    expect(g).toStrictEqual({ ...OLD_GAME_LOADED, settings: { ...OLD_GAME_LOADED.settings, pickerFollowsAward: false } });
+    expect(g.rounds.some((r: object) => 'picker' in r)).toBe(false);
+  });
+});
+
+describe('Forge Phase 1 settings and round rules in saved games', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  /** The golden old game with these settings and these fields on every round. */
+  function withRules(settings: Record<string, unknown>, rules: Record<string, unknown> = {}): Game {
+    const g = plain(OLD_GAME_FILE);
+    Object.assign(g.settings, settings);
+    for (const r of g.rounds) Object.assign(r, rules);
+    return migrateGame(g);
+  }
+  const ruleFields = (g: Game) =>
+    g.rounds.map((r) => Object.fromEntries(['missesFree', 'placement', 'headline', 'picker'].filter((k) => k in r).map((k) => [k, (r as never)[k]])));
+
+  it('a new game shows the question on the answer slide; an older game, and one saved with it off, do not', () => {
+    expect(newGame().settings.stream).toEqual({ questionOnAnswer: true });
+    expect(migrateGame(plain(newGame())).settings.stream).toEqual({ questionOnAnswer: true });
+    expect('stream' in migrateGame(plain(OLD_GAME_FILE)).settings).toBe(false);
+    const off = plain(newGame());
+    off.settings.stream.questionOnAnswer = false;
+    expect('stream' in migrateGame(off).settings).toBe(false);
+    // (Another stream setting stays; only a true questionOnAnswer is kept.)
+    expect(withRules({ stream: { clueCaption: true, questionOnAnswer: 'yes' } }).settings.stream).toEqual({ clueCaption: true });
+    expect(withRules({ stream: { clueCaption: true } }).settings.stream).toEqual({ clueCaption: true });
+    expect('stream' in withRules({ stream: 'junk' }).settings).toBe(false);
+  });
+
+  it('the test game (a classic Jeopardy game) has no question on the answer slide, as before', () => {
+    expect(jeopardyGame().settings.stream).toBeUndefined();
+  });
+
+  it('keeps the game rules it knows; anything else goes', () => {
+    const ok = withRules({ missesFree: true, finalClassic: true, plates: 'items', placement: [5, 3, 2, 1, 0] });
+    expect([ok.settings.missesFree, ok.settings.finalClassic, ok.settings.plates, ok.settings.placement]).toEqual([true, true, 'items', [5, 3, 2, 1, 0]]);
+    expect(withRules({ plates: 'none' }).settings.plates).toBe('none');
+    const junk = withRules({ missesFree: false, finalClassic: 'yes', plates: 'all', placement: 'abc' });
+    for (const k of ['missesFree', 'finalClassic', 'plates', 'placement']) expect(k in junk.settings).toBe(false);
+  });
+
+  it('a placement table is whole points from 0 to MAX_POINTS, at most one per player the app can have', () => {
+    const table = (placement: unknown) => withRules({ placement }).settings.placement;
+    expect(table([10, 6, 3, 1])).toEqual([10, 6, 3, 1]);
+    expect(table([0])).toEqual([0]);
+    expect(table(Array.from({ length: MAX_PLAYERS + 5 }, (_, i) => 100 - i))).toHaveLength(MAX_PLAYERS);
+    // (One bad place and the table goes whole: a table with a gap would pay the wrong places.)
+    for (const bad of [[], [5, -1], [5, 2.5], [5, '3'], [5, null], [MAX_POINTS + 1], {}]) expect(table(bad)).toBeUndefined();
+  });
+
+  it('round rules: each round keeps the ones its mode has; a value it does not know goes', () => {
+    const g = withRules({}, { missesFree: false, placement: [3, 2, 1], headline: 'f1', picker: 'seat' });
+    // Board, slides, RPG, board game, Final.
+    expect(ruleFields(g)).toEqual([
+      { missesFree: false, placement: [3, 2, 1], headline: 'f1', picker: 'seat' },
+      { placement: [3, 2, 1], headline: 'f1' },
+      { missesFree: false, placement: [3, 2, 1], headline: 'f1' },
+      { missesFree: false, placement: [3, 2, 1], headline: 'f1' },
+      { missesFree: false },
+    ]);
+    for (const picker of ['award', 'stay', 'seat', 'alternate']) expect(ruleFields(withRules({}, { picker }))[0]).toEqual({ picker });
+    const junk = withRules({}, { missesFree: 'no', placement: [1, -1], headline: 7, picker: 'random' });
+    expect(ruleFields(junk)).toEqual([{}, {}, {}, {}, {}]);
+    // (A headline naming a counter that is gone stays: the checklist says so.)
+    expect(ruleFields(withRules({}, { headline: 'gone' }))[0]).toEqual({ headline: 'gone' });
+  });
+
+  it('a game written with every new field loads as written', () => {
+    const g = withRules(
+      { missesFree: true, finalClassic: true, plates: 'none', placement: [4, 3, 2, 1], stream: { questionOnAnswer: true } },
+      { missesFree: true },
+    );
+    expect(migrateGame(plain(g))).toEqual(g);
   });
 });
