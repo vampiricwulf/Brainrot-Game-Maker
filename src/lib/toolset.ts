@@ -68,7 +68,56 @@ export const STAT_PRESETS: { label: string; make: () => StatField }[] = [
   { label: '💪 Power', make: () => ({ ...newStatField('Power'), start: 1 }) },
   { label: '🏷 Status (tags)', make: () => ({ ...newStatField('Status', 'tags'), audience: 'hud' }) },
   { label: '📝 Class (text)', make: () => ({ ...newStatField('Class', 'text'), audience: 'sheet' }) },
+  // (Forge Phase 1: counters on the score plates, for any round.)
+  {
+    label: '🎟 Tickets (on the plates)',
+    make: () => ({ ...newStatField('Tickets'), min: 0, currency: true, symbol: '🎟', color: '#f58231', neverDown: true, onPlates: true }),
+  },
+  {
+    label: '❤ Lives (hearts, on the plates)',
+    make: () => ({ ...newStatField('Lives'), start: 3, min: 0, max: 3, display: 'hearts', color: '#e6194b', onPlates: true }),
+  },
+  { label: '🏦 Pot (the game’s)', make: () => ({ ...newStatField('Pot'), min: 0, symbol: '🏦', color: '#ffcc00', owner: 'game', onPlates: true }) },
+  {
+    label: '👹 Boss HP (an opponent’s)',
+    make: () => ({
+      ...newStatField('Boss HP'),
+      start: 20,
+      min: 0,
+      max: 20,
+      display: 'bar',
+      color: '#911eb4',
+      owner: 'opponent',
+      opponent: 'The Boss',
+      onPlates: true,
+    }),
+  },
 ];
+
+/**
+ * A stat's kind changed (the editor's Kind): its start, and the players' own starts, were of the old kind (10 gold would
+ * start every player ticked as a Yes/no), so they go back to the new kind's default; and what the new kind can't have
+ * goes, as loading the game would drop it (never goes down: numbers; on the plates: numbers and Yes/no).
+ */
+export function setStatType(game: Game, f: StatField, type: StatField['type']): void {
+  if (type === f.type) return;
+  f.type = type;
+  delete f.start;
+  for (const p of game.players) if (p.stats && f.id in p.stats) delete p.stats[f.id];
+  if (type !== 'number') delete f.neverDown;
+  if (type !== 'number' && type !== 'checkbox') delete f.onPlates;
+}
+
+/**
+ * Whose a stat is (the editor's Owner): each player's or team's own (`undefined`), the game's, or an opponent's. Only an
+ * opponent's keeps a name; a shop that charged it charges as if it named none (one value isn't anyone's to spend).
+ */
+export function setStatOwner(game: Game, f: StatField, owner: StatField['owner']): void {
+  if (owner) f.owner = owner;
+  else delete f.owner;
+  if (owner !== 'opponent') delete f.opponent;
+  if (owner) for (const s of game.shops ?? []) if (s.currency === f.id) delete s.currency;
+}
 
 function defaultValue(f: StatField): StatValue {
   if (f.start !== undefined) return Array.isArray(f.start) ? [...f.start] : f.start;

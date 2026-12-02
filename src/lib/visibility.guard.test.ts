@@ -38,11 +38,6 @@ const ALLOWED: { file: RegExp; line: RegExp; why: string }[] = [
     line: /\bel\??\.secret\b/,
     why: 'a screen object’s own 🤫 Secret (hidden until revealed), not an item’s: RPG objects have their own rules',
   },
-  {
-    file: /^src\/editor\/StatsItemsEditor\.svelte$/,
-    line: /bind:value=\{f\.audience\}|bind:checked=\{it\.secret\}/,
-    why: 'the editor’s own boxes for them (until B7.1 sets them through visibility.ts’s setters)',
-  },
 ];
 
 /** The file without its <style> block (CSS classes such as `.audience .title` aren't reads). */

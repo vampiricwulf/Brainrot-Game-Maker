@@ -359,6 +359,13 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
       break;
     // The rules, the buzzers and the players are set on the ▶ Play screen (Go there opens it).
     case 'settings': {
+      // (What the score plates show is set on 📊 Stats & items.)
+      if (path[1] === 'plates') {
+        at.crumbs.push('Stats & items');
+        at.icon = '📊';
+        go({ tab: 'stats' });
+        break;
+      }
       const part = path[1] === 'stream' ? 'stream' : BUZZ_SETTINGS.has(path[1]) ? 'buzzers' : 'rules';
       at.crumbs.push('Play', PLAY_PARTS[part][0]);
       at.icon = PLAY_PARTS[part][1];
@@ -635,6 +642,9 @@ const RULES: Record<string, string> = {
 };
 /** Ticks a game keeps only while they're on (`true`), left out when off. */
 const TICKS = new Set(['partnerSteal', 'ddShowWager', 'missesFree', 'finalClassic']);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** 📊 Stats & items' "The score plates show" choices, in the words on the control (left out: the first). */
+const PLATES: Record<string, string> = { '': 'items and counters', undefined: 'items and counters', items: 'items held only', none: 'nothing but the score' };
 /** Reveal categories' choices, in the words on the control. */
 const REVEALS: Record<string, string> = { click: 'one at a time when I click', auto: 'one at a time automatically', off: 'all at once' };
 /** Settings on the pre-game screen's 📱 Phone buzzers card (the rest are in ⚖ Game rules). */
@@ -657,6 +667,9 @@ const FIELDS: Record<string, string> = {
   onPass: 'passing buttons',
   variants: 'looks',
   statFields: 'stats',
+  owner: 'whose it is',
+  opponent: 'the opponent’s name',
+  audience: 'who sees it',
   stageBg: 'stage background',
   exits: 'ways out',
   winPublic: 'how to win on the board',
@@ -995,6 +1008,7 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
   const top = opPath(op)[0];
 
   if (top === 'settings') {
+    if (k === 'plates') return `The score plates show: ${PLATES[String(v)] ?? PLATES['']}`;
     if (k === 'categoryReveal') return `Reveal categories: ${REVEALS[v as string] ?? v}`;
     const rule = RULES[k] ?? fieldName(k);
     // Left out, the wager floor is the default amount, not off.
@@ -1080,6 +1094,11 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
     return cls ? `Made ${who} ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}` : `Made ${who} ${kind}`;
   }
 
+  // A stat's ticks and an item's who sees it (📊 Stats & items), each said of the stat or the item.
+  if (at.noun === 'stat' && k === 'onPlates' && !several) return v ? `Put ${what(at)} on the score plates` : `Took ${what(at)} off the score plates`;
+  if (at.noun === 'stat' && k === 'neverDown' && !several)
+    return v ? `${cap(what(at))} never goes down from play` : `${cap(what(at))} goes down from play again`;
+  if (at.noun === 'item' && k === 'secret' && !several) return v ? `Made ${what(at)} host only` : `Made ${what(at)} seen by everyone`;
   if (typeof k === 'string' && TOGGLES[k] && (typeof v === 'boolean' || v === undefined) && !several) {
     const who = at.name.trim() ? `“${short(at.name)}”` : `the ${nounOf(at)}`;
     return TOGGLES[k](!!v, who);

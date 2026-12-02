@@ -292,6 +292,43 @@ try {
   assert(first.length === 1 && first[0] === '$0', `her score is on the row, Tickets not twice (${first})`);
   assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size');
 
+  section('The editor: ＋ 🎟 Tickets is on the plates; 🔒 Host only takes it off and greys the box; Ctrl+Z puts it back');
+  page = await fresh();
+  await page.goto(pathToFileURL(file).href);
+  await addClassicRounds(page);
+  await page.getByRole('button', { name: /📊 Stats & items/ }).click();
+  await page.getByRole('button', { name: /🎟 Tickets/ }).click();
+  const tix = page.locator('[data-place^="stat:"]').first();
+  const onPlates = tix.locator('[data-on-plates]');
+  await until(() => onPlates.isChecked(), { timeout: 5000, every: 100 });
+  assert(await tix.locator('[data-never-down]').isChecked(), 'Tickets never goes down from play');
+  /** The editor's saved copy of the first stat, and of the settings. */
+  const saved = async () => (await stored(page, 'editorDraft')) ?? {};
+  await until(async () => (await saved()).statFields?.[0]?.onPlates === true, { timeout: 10_000, every: 100 });
+  await page.getByRole('heading', { name: 'Player stats' }).click();
+  await tix.getByLabel('Tickets: who sees it').selectOption('hidden');
+  assert(!(await onPlates.isChecked()) && (await onPlates.isDisabled()), '🔒 Host only: off the plates, the box greyed');
+  await until(
+    async () => {
+      const f = (await saved()).statFields?.[0];
+      return f?.audience === 'hidden' && f.onPlates === undefined;
+    },
+    { timeout: 10_000, every: 100 },
+  );
+  await page.getByRole('heading', { name: 'Player stats' }).click();
+  await page.keyboard.press('Control+z');
+  await until(() => onPlates.isChecked(), { timeout: 5000, every: 100 });
+  assert(
+    !(await onPlates.isDisabled()) && (await tix.getByLabel('Tickets: who sees it').inputValue()) === 'hud',
+    'Ctrl+Z: one step back, on the strip and on the plates again',
+  );
+  await page.locator('[data-plates-show]').selectOption('items');
+  await until(async () => (await saved()).settings?.plates === 'items', { timeout: 10_000, every: 100 });
+  await page.getByRole('button', { name: /👹 Boss HP/ }).click();
+  const boss = page.locator('[data-place^="stat:"]').nth(1);
+  assert((await boss.getByLabel('Boss HP: whose it is').inputValue()) === 'opponent', 'Boss HP is an opponent’s');
+  assert((await boss.getByLabel('Boss HP: the opponent’s name').inputValue()) === 'The Boss', 'named The Boss');
+
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {
   await failureShots('counters', [page]);

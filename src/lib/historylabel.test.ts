@@ -879,3 +879,35 @@ describe('the editor’s 🤫 Cards in the history', () => {
     expect(placeWhere({ tab: 'cards', card: 'sc1' })).toBe('Cards');
   });
 });
+
+describe('Forge Phase 1: the Stats & items rows’ steps', () => {
+  /** A step on a game with stat HP and item Potion. */
+  function statStep(edit: (g: Game) => void) {
+    const before = sample();
+    before.statFields = [{ ...newStatField('HP'), id: 'hp' }];
+    before.items = [{ id: 'potion', name: 'Potion', stackable: true }];
+    const after = structuredClone(before);
+    edit(after);
+    return describeStep(diff(before, after), before, after);
+  }
+
+  it('says what each tick and choice did, on the stat or item', () => {
+    expect(statStep((g) => (g.statFields![0].onPlates = true))).toMatchObject({
+      label: 'Put stat “HP” on the score plates',
+      place: { tab: 'stats', stat: 'hp' },
+    });
+    expect(statStep((g) => (g.statFields![0].neverDown = true)).label).toBe('Stat “HP” never goes down from play');
+    expect(statStep((g) => (g.statFields![0].owner = 'game')).label).toBe('Changed whose it is of stat “HP”');
+    expect(statStep((g) => (g.statFields![0].audience = 'hidden')).label).toBe('Changed who sees it of stat “HP”');
+    expect(statStep((g) => (g.items![0].secret = true)).label).toBe('Made item “Potion” host only');
+  });
+
+  it('“The score plates show” is a Stats & items step, not a rule', () => {
+    expect(statStep((g) => (g.settings.plates = 'items'))).toMatchObject({
+      label: 'The score plates show: items held only',
+      where: 'Stats & items',
+      place: { tab: 'stats' },
+    });
+    expect(statStep((g) => (g.settings.plates = 'none')).label).toBe('The score plates show: nothing but the score');
+  });
+});

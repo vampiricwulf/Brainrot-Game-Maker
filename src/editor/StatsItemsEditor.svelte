@@ -21,7 +21,20 @@
   import { newId, type ItemDef, type Shop, type StatField, type Wearable } from '../lib/model';
   import { allWorldsAsOne } from '../lib/rpg';
   import { allActions, worldObjects } from '../lib/refs';
-  import { currencyFields, newStatField, STAT_PRESETS, shopCurrency, shopCurrencyGone, SCORE_CURRENCY, statColor, statRangeProblem } from '../lib/toolset';
+  import {
+    currencyFields,
+    newStatField,
+    playerFields,
+    setStatOwner,
+    setStatType,
+    STAT_PRESETS,
+    shopCurrency,
+    shopCurrencyGone,
+    SCORE_CURRENCY,
+    statColor,
+    statRangeProblem,
+  } from '../lib/toolset';
+  import { itemVisibility, setItemSeenBy, setStatWhere, statWhere } from '../lib/visibility';
   import { mediaUrls } from '../lib/media.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
   import ColorBox from '../lib/ColorBox.svelte';
@@ -289,15 +302,10 @@
     );
   }
 
-  /**
-   * A stat's type changed: its start, and the players' own starts, were of the old type (10 gold would start every
-   * player ticked as a Yes/no), so they go back to the new type's default.
-   */
-  function setStatType(f: StatField, type: StatField['type']): void {
-    if (type === f.type) return;
-    f.type = type;
-    delete f.start;
-    for (const p of game.players) if (p.stats && f.id in p.stats) delete p.stats[f.id];
+  /** A tick a stat keeps only while it's on (left out when off, as loading the game keeps it). */
+  function setTick(f: StatField, key: 'onPlates' | 'neverDown', on: boolean): void {
+    if (on) f[key] = true;
+    else delete f[key];
   }
 </script>
 
@@ -314,8 +322,25 @@
 
 <PageHeader
   title="Stats & items"
-  sub="Player stats, the item catalog and shops, for every round (players’ cards, sheets and score plates show them; RPG and board game rounds have a stats strip too). Nothing is enforced: every number can be changed in play."
+  sub="Player stats, the game’s counters, the item catalog and shops, for every round (players’ cards, sheets and score plates show them; RPG and board game rounds have a stats strip too). Nothing is enforced: every number can be changed in play."
 />
+
+<!-- (Left out: items and the counters ticked "On the score plates". The plates are on stream: nothing host only shows there.) -->
+<label class="field plates" title="What the players’ score plates show under the score, in every round (the stage keeps its size)"
+  >The score plates show<select
+    value={game.settings.plates ?? ''}
+    onchange={(e) => {
+      const v = e.currentTarget.value;
+      if (v === 'none' || v === 'items') game.settings.plates = v;
+      else delete game.settings.plates;
+    }}
+    data-plates-show
+  >
+    <option value="">Items held and counters ticked “On the score plates”</option>
+    <option value="items">Items held only</option>
+    <option value="none">Nothing but the score</option>
+  </select></label
+>
 
 <section>
   <h3>Player stats</h3>
@@ -357,7 +382,7 @@
         {@render grip('stat', f.id, 'stats')}
         <input class="name" bind:value={f.name} aria-label="Stat name" />
         <label class="field kind"
-          >Kind<select bind:value={() => f.type, (v) => setStatType(f, v)} aria-label="{f.name} kind">
+          >Kind<select bind:value={() => f.type, (v) => setStatType(game, f, v)} aria-label="{f.name} kind">
             <option value="number">Number</option>
             <option value="text">Text</option>
             <option value="checkbox">Yes/no</option>
@@ -366,6 +391,34 @@
         >
         <!-- What the type needs goes on a line of its own (see .field-row), so every row's audience, color and 🗑 line up. -->
         <div class="by-type">
+          <!-- Whose it is: each player's (or team's) own, or one value for the whole game, or an opponent's (a boss's HP). -->
+          <label class="field"
+            >Owner<select
+              value={f.owner ?? ''}
+              onchange={(e) => setStatOwner(game, f, (e.currentTarget.value || undefined) as StatField['owner'])}
+              aria-label="{f.name}: whose it is"
+              title="Each player (or team) has their own; or the whole game has one (a pot), or an opponent everyone plays against (a boss’s HP): those two get a plate of their own"
+            >
+              <option value="">Each player or team</option>
+              <option value="game">The game</option>
+              <option value="opponent">An opponent</option>
+            </select></label
+          >
+          {#if f.owner === 'opponent'}
+            <label class="field"
+              >Opponent<input
+                class="opp"
+                value={f.opponent ?? ''}
+                placeholder="The Boss"
+                oninput={(e) => {
+                  const v = e.currentTarget.value;
+                  if (v.trim()) f.opponent = v;
+                  else delete f.opponent;
+                }}
+                aria-label="{f.name}: the opponent’s name"
+              /></label
+            >
+          {/if}
           {#if f.type === 'number'}
             <!-- A number counts as it's typed; an emptied box (or a "-" on its way to a number) keeps what it was until it's
                  left: Start then shows its number again, Min and Max have no limit. -->
@@ -412,6 +465,10 @@
               aria-label="{f.name} symbol"
               title="Shown before the number, e.g. 🪙 or $"
             />
+            <label class="check small" title="Judging and wheels, dice and buttons never lower it; spending, an item’s Use and your own − still do"
+              ><input type="checkbox" checked={!!f.neverDown} onchange={(e) => setTick(f, 'neverDown', e.currentTarget.checked)} data-never-down /> Never goes down
+              from play</label
+            >
             {#if statRangeProblem(f)}<span class="warn small" data-warn="range">⚠ {statRangeProblem(f)}</span>{/if}
           {:else if f.type === 'text'}
             <label class="field">Start<input value={String(f.start ?? '')} oninput={(e) => (f.start = e.currentTarget.value)} /></label>
@@ -429,12 +486,30 @@
               />
             </label>
           {/if}
+          {#if f.type === 'number' || f.type === 'checkbox'}
+            <!-- (The plates are on stream: a host-only stat never goes there.) -->
+            <label
+              class="check small"
+              title={statWhere(f) === 'hidden'
+                ? 'A host-only stat never shows on the score plates (they’re on stream)'
+                : 'Shown on the score plates, in every round (a game’s or an opponent’s counter gets a plate of its own)'}
+              ><input
+                type="checkbox"
+                checked={!!f.onPlates}
+                disabled={statWhere(f) === 'hidden'}
+                onchange={(e) => setTick(f, 'onPlates', e.currentTarget.checked)}
+                data-on-plates
+              /> On the score plates</label
+            >
+          {/if}
         </div>
+        <!-- (Set through visibility.ts: a host-only stat leaves the score plates. A game's or an opponent's counter has no
+             strip or sheet of its own: viewers see it, or it's the host's.) -->
         <label class="field who"
-          >Who sees it<select bind:value={f.audience} aria-label="{f.name}: who sees it">
-            <option value="hud">On the stats strip</option>
-            <option value="sheet">Only on the player sheet</option>
-            <option value="hidden">Host only</option>
+          >Who sees it<select bind:value={() => statWhere(f), (v) => setStatWhere(f, v)} aria-label="{f.name}: who sees it">
+            <option value="hud">{f.owner ? 'Everyone' : 'On the stats strip'}</option>
+            {#if !f.owner || statWhere(f) === 'sheet'}<option value="sheet">Only on the player sheet</option>{/if}
+            <option value="hidden">🔒 Host only</option>
           </select></label
         >
         <ColorBox value={statColor(f)} oninput={(e) => (f.color = e.currentTarget.value)} aria-label="{f.name} color" />
@@ -442,20 +517,21 @@
       </div>
     {/each}
   </div>
-  {#if game.statFields?.length && game.players.length}
+  <!-- (A game's or an opponent's counter has one value: no player starts with their own.) -->
+  {#if playerFields(game).length && game.players.length}
     <details class="starts">
       <summary>Per-player starting values ("all mammals start with 4 gold")</summary>
       <table>
         <thead
           ><tr
-            ><th></th>{#each game.statFields as f (f.id)}<th>{f.name}</th>{/each}</tr
+            ><th></th>{#each playerFields(game) as f (f.id)}<th>{f.name}</th>{/each}</tr
           ></thead
         >
         <tbody>
           {#each game.players as p (p.id)}
             <tr>
               <td style:color={p.color}>● {p.name}</td>
-              {#each game.statFields as f (f.id)}
+              {#each playerFields(game) as f (f.id)}
                 <td>
                   {#if f.type === 'number'}
                     <input
@@ -521,7 +597,7 @@
         </tbody>
       </table>
     </details>
-  {:else if game.statFields?.length}
+  {:else if playerFields(game).length}
     <p class="hint">Per-player starting values ("all mammals start with 4 gold") show here once the game has players: add them on the ▶ Play screen.</p>
   {/if}
 </section>
@@ -602,7 +678,16 @@
             <option value="body">Worn on the body</option>
             <option value="badge">Badge</option>
           </select>
-          <label class="check small" title="Only the host sees it in inventories"><input type="checkbox" bind:checked={it.secret} /> Secret</label>
+          <!-- (Set through visibility.ts. 🔒 Host only: viewers see "an item", never its name.) -->
+          <select
+            value={itemVisibility(it).who}
+            onchange={(e) => setItemSeenBy(it, e.currentTarget.value === 'host' ? 'host' : 'everyone')}
+            aria-label="{it.name}: who sees it"
+            title="🔒 Host only: viewers see “an item” where it’s held, never its name"
+          >
+            <option value="everyone">Everyone sees it</option>
+            <option value="host">🔒 Host only</option>
+          </select>
           <!-- (Folded, it says what it holds.) -->
           <button
             class="ghost small"
@@ -937,6 +1022,13 @@
   }
   .pool {
     width: 110px;
+  }
+  .opp {
+    width: 120px;
+  }
+  .plates {
+    max-width: 1200px;
+    margin: 0 0 16px;
   }
   .icon {
     width: 36px;

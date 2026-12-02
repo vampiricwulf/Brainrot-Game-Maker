@@ -554,7 +554,16 @@ interface StatField {
 ```
 
 - **Fields are defined per game** in a Stats tab. Worlds can add their own fields. There are no built-in stats:
-  "Gold" and "HP" are presets offered when creating the first fields.
+  "Gold" and "HP" are presets offered when creating the first fields, with 🎟 Tickets (a currency on the plates that
+  never goes down from play), ❤ Lives (hearts on the plates), 🏦 Pot (the game's) and 👹 Boss HP (an opponent's, The
+  Boss).
+- **Each row** says whose it is (**Owner**: each player or team, the game, or an opponent with its name), **Who sees
+  it** (on the stats strip, only on the player sheet, or 🔒 host only; a game's or an opponent's counter: everyone or
+  🔒 host only), **On the score plates** (numbers and Yes/no; greyed for a host-only one, which leaves the plates) and,
+  for numbers, **Never goes down from play**. An item's **Everyone sees it / 🔒 Host only** replaces its Secret tick.
+  These are set through `visibility.ts`'s setters (setStatWhere, setItemSeenBy), and each change is one editor step.
+  A new Kind drops what that kind can't have, and a new Owner drops the opponent's name (unless it's an opponent) and
+  any shop charging it, as loading would. **The score plates show** (`GameSettings.plates`) is at the top of the page.
 - **Starting values** are set per field, and can be set per player, like "all mammals start with 4 gold".
 - **In play:**
   - Every stat is editable inline on the player's card, with −/+ buttons (Shift for ×10) or typing.

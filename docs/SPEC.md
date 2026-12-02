@@ -292,7 +292,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   sell, buttons, zones, wheel slices (the label gets the room: ↻ Spin again is in the slice's ⋯, ticked when on, and in
   its ▸ More; a slice that spins again says "↻ again" after its label, a click turning it off), a deal's parts (with
   Enter in a name for the next part and Backspace in an empty one), dice and ranges of totals, choices; ▶ Play's
-  players keep ▲ ▼ in view. A stat's dropdowns are labelled Kind,
+  players keep ▲ ▼ in view. A stat's dropdowns are labelled Kind, Owner,
   Shown as and Who sees it; a die How many and Sides (with "1d6"); a deal part How many get it and Their card also shows.
   🔊 Sounds' rows, Checklist lines and the Tiebreaker's entry have menus too (off, the entry reads **＋ Add tiebreaker
   (optional)** and a click turns it on, one step, with the keys in its question; its page's ☑ Include a tiebreaker clue

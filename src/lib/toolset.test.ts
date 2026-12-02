@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_OWNER, newGame, newId, newRound, newTextEl, type BoardRound, type FinalRound, type Game, type Session, type Shop } from './model';
+import { GAME_OWNER, migrateGame, newGame, newId, newRound, newTextEl, type BoardRound, type FinalRound, type Game, type Session, type Shop } from './model';
 import { HOST_VIEWER } from './visibility';
 import {
   applyScore,
@@ -70,6 +70,8 @@ import {
   statRoom,
   statsProblems,
   STAT_PRESETS,
+  setStatOwner,
+  setStatType,
   currencyFields,
   gameFields,
   playerFields,
@@ -1443,5 +1445,60 @@ describe('Forge Phase 1: a round’s headline counter', () => {
     const { game, session } = headed();
     game.statFields![0].onPlates = true;
     expect(plateThings(game, session, 'a', 'pts')).toEqual([]);
+  });
+});
+
+describe('Forge Phase 1: the editor’s Stats & items rows', () => {
+  /** What loading the game would keep of its stats and shops (repairGame, through migrateGame). */
+  const kept = (game: Game) => {
+    const g = migrateGame(structuredClone(game));
+    return { statFields: g.statFields, shops: g.shops };
+  };
+
+  it('offers 🎟 Tickets, ❤ Lives, 🏦 Pot and 👹 Boss HP, each as loading keeps it; Gold stays the second', () => {
+    const names = STAT_PRESETS.map((p) => p.make().name);
+    expect(names).toEqual(expect.arrayContaining(['Tickets', 'Lives', 'Pot', 'Boss HP']));
+    expect(STAT_PRESETS[1].make().name).toBe('Gold');
+    const make = (name: string) => STAT_PRESETS.find((p) => p.make().name === name)!.make();
+    expect(make('Tickets')).toMatchObject({ type: 'number', onPlates: true, neverDown: true, currency: true, symbol: '🎟' });
+    expect(make('Lives')).toMatchObject({ type: 'number', onPlates: true, display: 'hearts' });
+    expect(make('Pot')).toMatchObject({ owner: 'game', onPlates: true });
+    expect(make('Boss HP')).toMatchObject({ owner: 'opponent', opponent: 'The Boss', onPlates: true });
+    const game = newGame();
+    game.statFields = STAT_PRESETS.map((p) => p.make());
+    expect(kept(game).statFields).toEqual(game.statFields);
+  });
+
+  it('a new kind drops what that kind can’t have, as loading would', () => {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b', stats: {} }];
+    const f = { ...newStatField('Tickets'), onPlates: true as const, neverDown: true as const, start: 3 };
+    game.statFields = [f];
+    game.players[0].stats = { [f.id]: 5 };
+    setStatType(game, f, 'checkbox');
+    expect(f).toMatchObject({ type: 'checkbox', onPlates: true });
+    expect(f.neverDown).toBeUndefined();
+    expect(f.start).toBeUndefined();
+    expect(game.players[0].stats).toEqual({});
+    setStatType(game, f, 'text');
+    expect(f.onPlates).toBeUndefined();
+    expect(kept(game).statFields).toEqual(game.statFields);
+  });
+
+  it('a game’s or an opponent’s counter: its opponent’s name only for an opponent, and no shop charges it', () => {
+    const game = newGame();
+    const f = { ...newStatField('Coins'), currency: true };
+    game.statFields = [f];
+    game.shops = [{ id: 's', name: 'Shop', currency: f.id, stock: [] }];
+    setStatOwner(game, f, 'opponent');
+    f.opponent = 'The Dragon';
+    expect(game.shops[0].currency).toBeUndefined();
+    expect(kept(game)).toEqual({ statFields: game.statFields, shops: game.shops });
+    setStatOwner(game, f, 'game');
+    expect(f).toMatchObject({ owner: 'game' });
+    expect(f.opponent).toBeUndefined();
+    setStatOwner(game, f, undefined);
+    expect(f.owner).toBeUndefined();
+    expect(kept(game).statFields).toEqual(game.statFields);
   });
 });
