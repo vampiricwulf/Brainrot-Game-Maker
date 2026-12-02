@@ -42,8 +42,11 @@ const box = async (/** @type {import('playwright-core').Locator} */ l) => {
   return b;
 };
 
-/** The classic game, as saved in the editor, with these changes; then ▶ Play and Start (no intro). */
-async function play(/** @type {(game: any) => void} */ change) {
+/**
+ * The classic game, as saved in the editor, with these changes; then ▶ Play and Start (no intro), in one window, or
+ * with the audience window (`dual`).
+ */
+async function play(/** @type {(game: any) => void} */ change, { dual = false } = {}) {
   if (page.url().startsWith('file:')) page = await fresh();
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
@@ -59,7 +62,8 @@ async function play(/** @type {(game: any) => void} */ change) {
   await page.getByRole('button', { name: 'Open anyway' }).click();
   await page.getByText(/^Opened “/).waitFor();
   await page.getByRole('button', { name: '▶ Play' }).click();
-  await page.locator('.mode', { hasText: 'Single window' }).click();
+  if (dual) await Promise.all([page.waitForEvent('popup'), page.locator('.mode', { hasText: 'Separate audience window' }).click()]);
+  else await page.locator('.mode', { hasText: 'Single window' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   const skip = page.getByRole('button', { name: 'Skip intro' });
   await skip.waitFor({ timeout: 5000 }).catch(() => {});
@@ -229,6 +233,7 @@ try {
   await until(async () => (await rows().first().locator('[data-plate-chip]').allInnerTexts()).join('|').replace(/\s+/g, ' ').includes('🎟 1'));
   const bought = (await rows().first().locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
   assert(bought.length === 2 && bought[1] === 'Mario', `Ann (the first player) buys Mario for a ticket: “🎟 1” and Mario on her plate (${bought})`);
+  assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the shop on the stage keeps its size');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z');
   await until(async () => (await rows().first().locator('[data-plate-chip]').count()) === 1);
@@ -236,6 +241,44 @@ try {
     (await rows().first().locator('[data-plate-chip]').innerText()).replace(/\s+/g, ' ').trim() === '🎟 2',
     'Ctrl+Z takes the purchase back as one step: 🎟 2, no Mario',
   );
+
+  section('With the audience window: the cards window beside the stage preview, in sight');
+  await play(counters, { dual: true });
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('i');
+  const dualWin = page.locator('[data-cards-window]');
+  await dualWin.waitFor();
+  const dualBox = await box(dualWin);
+  const preview = await box(stageBoxIn(page));
+  const vp = page.viewportSize() ?? { width: 0, height: 0 };
+  assert(
+    dualBox.x >= preview.x + preview.width - 1 && dualBox.x + dualBox.width <= vp.width + 1 && dualBox.y >= 0,
+    `two windows: the cards window is beside the stage preview, in the window (${JSON.stringify(dualBox)}, preview ${JSON.stringify(preview)})`,
+  );
+  await page.keyboard.press('i');
+  await dualWin.waitFor({ state: 'detached' });
+  assert(true, 'I again puts it away');
+
+  section('20 players with four counters each on the plates: “+N”, nothing cut off');
+  await play((game) => {
+    game.settings.maxPlayers = 20;
+    game.players = Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, color: `hsl(${i * 18}, 70%, 50%)` }));
+    game.statFields = ['🎟', '❤', '⭐', '💎'].map((symbol, i) => ({
+      id: `f${i}`,
+      name: `C${i}`,
+      type: 'number',
+      start: 12,
+      symbol,
+      audience: 'hud',
+      display: 'counter',
+      onPlates: true,
+    }));
+  });
+  await rows().first().waitFor();
+  assert((await rows().count()) === 20, 'every plate has its row');
+  assert((await stageBoxIn(page).locator('[data-plate-more]').count()) === 20, 'each plate says “+N” for what doesn’t fit');
+  const cut = await rows().evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).length);
+  assert(cut === 0, `no row is wider than its plate (${cut} cut off)`);
 
   section('A round’s headline counter: the big number on the plates, the score on the row');
   await play((game) => {

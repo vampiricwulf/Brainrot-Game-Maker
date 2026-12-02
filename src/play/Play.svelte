@@ -484,6 +484,10 @@
   /** This round has its own cards (in its box). */
   const ownCards = $derived(session.phase === 'rpg' || session.phase === 'boardgame');
   const cardsShownHere = $derived(cardsWin && toolsetOn && !ownCards);
+  // (A round with its own cards puts the window away: it doesn't come back by itself in the next round.)
+  $effect(() => {
+    if (ownCards) untrack(() => (cardsWin = false));
+  });
   /** The 📜 Log's tab (L opens the one used last, 🕘 History to begin with). */
   let logTab = $state<LogTab>('history');
   let showPlayers = $state(false);
@@ -6482,7 +6486,7 @@
     class:ring-off={ringOff}
     class:side
     class:dual
-    class:logged={dual && showLog}
+    class:logged={dual && (showLog || cardsShownHere)}
     oncontextmenu={hostMenu}
     use:focusRescue
     use:longPress

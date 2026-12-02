@@ -109,7 +109,8 @@
     ]),
   );
   const rowOn = $derived(things.some((t) => t.length > 0));
-  const chipText = (t: PlateThing) => (t.kind === 'stat' ? t.text : `${t.icon && mediaUrls[t.icon] ? '' : t.name.slice(0, 10)}${t.qty > 1 ? `×${t.qty}` : ''}`);
+  const chipText = (t: PlateThing) =>
+    t.kind === 'stat' ? t.text : `${t.icon && mediaUrls[t.icon] ? '' : [...t.name].slice(0, 10).join('')}${t.qty > 1 ? `×${t.qty}` : ''}`;
   /**
    * The coin blip: a count on a plate's row that changed ("🎟 +1", "Mario +1") pops over that plate for a moment, never
    * resizing it. Not when the row first shows, nor with Reduce motion on stream.

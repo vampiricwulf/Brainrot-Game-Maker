@@ -1079,8 +1079,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   the Final's wagers' Plays / Sits out this Final and ✎ Set wager… (the keys in their wager box, which in one window
   keeps a phone's amount hidden), its reveals' 🔦 Spotlight, Show answer, Show wager, ✔ Right `C`, ✘ Wrong `X`; the same
   list for every player in a moment, one that doesn't fit them greyed with why, so the next group starts at the same
-  depth; (2) a line, Select · ★ Make the picker · ✎ Set the score…; (3) the round's extras (their sheet, party, turn,
-  zones), then 🗂 Open their card; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
+  depth; (2) a line, Select · ★ Make the picker · ✎ Set the score…; (3) in an RPG or board game round, or any round of
+  a game with stats or items (Forge Phase 1): 📺 Show their sheet, − / ＋ for up to three of their counters (one step
+  each, hostops.ts `bumpStat`), ▶ Use for up to three things they hold (`useEntry`: outside an RPG round a move or a
+  reveal says it needs one, and the item is kept), the round's extras (party, turn, zones), then 🗂 Open their card (in
+  a round without cards of its own, the players' cards window: `I`, over the host panel in one window, beside the stage
+  preview with an audience window; `I` or `Esc` closes it; a round with its own cards puts it away). In one window
+  these lines leave out a host-only counter, call a 🔒 secret item "an item" and never show a value; a plain game has
+  none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
   seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)…, asked in
   the panel's strip, and 🗑 Remove player… (🗑 Remove team… with phone buzzer teams), which asks in 👥 Players as its 🗑
   does, greyed for the last one left (a running game keeps one). Groups with nothing are left out.
@@ -1287,6 +1293,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   while its card is open: the key takes off the object whose card is open, `cardOpen`). In one window a
   masked secret's menu has none of its card's buttons. Steps about an authored secret object (`nameSecret`) keep a
   quiet text, “a hidden object” (objectSay: its card's buttons, rename, class, Lock, NPC stats, Reveal, Go through).
+  **🛒 Shop…** on the tools row (a game with shops, outside RPG and board game rounds, which have their own) puts a
+  shop on the stage in any round, for the selected player, else the picker, else the first (shopops `openShop`,
+  `defaultBuyer`).
   A ware in the shop on the stage (`data-ware`, the host's copy) has a right-click menu (shopops `wareMenu`): 🛒 Buy
   for each player (the buyer changes to them), greyed when sold out, then 📦 Change the stock… (the shop's box asks,
   through `shopask.svelte.ts`).
