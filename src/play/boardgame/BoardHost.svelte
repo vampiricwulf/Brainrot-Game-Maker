@@ -462,7 +462,7 @@
             if (v) openCard(v);
           }}
         >
-          <option value="">🗂 Spaces…</option>
+          <option value="">📍 Spaces…</option>
           {#each round.spaces as s (s.id)}<option value={s.id}>{listNames.get(s.id)}{dual && unrevealed(bs, s) ? ' (secret)' : ''}</option>{/each}
         </select>
         <select
@@ -806,7 +806,7 @@
   select.small {
     padding: 2px 6px;
   }
-  /* (A touch screen, no mouse: 📍 Send to…, 🗂 Spaces… and the other menus at least 28px to tap, not 22px.) */
+  /* (A touch screen, no mouse: 📍 Send to…, 📍 Spaces… and the other menus at least 28px to tap, not 22px.) */
   @media (hover: none) {
     select.small {
       min-height: 28px;

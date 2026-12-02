@@ -482,7 +482,7 @@ try {
     (await toast()) === 'Space 3: Back 3 spaces: Ann · Landed on ? (secret)' && !(await acts.innerText()).includes('Trap Door'),
     `a space's Back 3 spaces onto it: “? (secret)” too (${await toast()})`,
   );
-  // Its card (from 🗂 Spaces…, as a click on its “?” on the stage): “?” too, without its name or note.
+  // Its card (from 📍 Spaces…, as a click on its “?” on the stage): “?” too, without its name or note.
   await page.getByLabel("Open a space's card").selectOption('b6');
   const secretCard = page.getByRole('dialog', { name: /^Space:/ });
   await secretCard.waitFor();

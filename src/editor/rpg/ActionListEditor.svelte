@@ -83,7 +83,7 @@
   let pickingSound = $state<string | null>(null);
 
   const KINDS: [ActionKind, string][] = [
-    ['stat', '📊 Change a stat'],
+    ['stat', '🔢 Change a counter'],
     ['item', '🎒 Give / take an item'],
     ['score', '💯 Change the score'],
     ['wheel', '🎡 Spin a wheel'],

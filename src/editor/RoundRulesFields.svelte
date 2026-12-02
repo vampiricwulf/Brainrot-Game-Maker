@@ -113,7 +113,7 @@
             }}
             data-round-headline
           >
-            <option value="">The score</option>
+            <option value="">The score (the game’s default)</option>
             {#if badHeadline}<option value={badHeadline}
                 >⚠ {game.statFields?.some((f) => f.id === badHeadline) ? 'Can’t be shown' : 'Deleted'} — pick another</option
               >{/if}

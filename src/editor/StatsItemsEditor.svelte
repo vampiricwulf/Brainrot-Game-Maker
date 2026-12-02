@@ -18,7 +18,7 @@
   import { isTextField } from '../lib/undokeys';
   import { pickFile, readTextFile, safeFilename, saveFile, savedWhere } from '../lib/fileio';
   import { readItemsCsv } from '../lib/itemcsv';
-  import { newId, type ItemDef, type Shop, type StatField, type Wearable } from '../lib/model';
+  import { newId, ROUND_RULES, type ItemDef, type RoundRules, type Shop, type StatField, type Wearable } from '../lib/model';
   import { allWorldsAsOne } from '../lib/rpg';
   import { allActions, worldObjects } from '../lib/refs';
   import {
@@ -34,7 +34,7 @@
     statColor,
     statRangeProblem,
   } from '../lib/toolset';
-  import { itemVisibility, setItemSeenBy, setStatWhere, statWhere } from '../lib/visibility';
+  import { itemVisibility, setItemSeenBy, setStatShows, setStatWhere, statShows, statWhere, type StatShows } from '../lib/visibility';
   import { mediaUrls } from '../lib/media.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
   import ColorBox from '../lib/ColorBox.svelte';
@@ -303,10 +303,43 @@
   }
 
   /** A tick a stat keeps only while it's on (left out when off, as loading the game keeps it). */
-  function setTick(f: StatField, key: 'onPlates' | 'neverDown', on: boolean): void {
+  function setTick(f: StatField, key: 'neverDown', on: boolean): void {
     if (on) f[key] = true;
     else delete f[key];
   }
+
+  /**
+   * A number's or Yes/no stat's "Shows" choices, in its words (visibility.ts's statShows: who sees it and whether it's
+   * on the score plates, one select). A game's or an opponent's counter has one value: a plate of its own, or not.
+   */
+  const SHOWS: [StatShows, string][] = [
+    ['plates', 'On the plates and the stats strip'],
+    ['plates-sheet', 'On the plates, the player sheet otherwise'],
+    ['hud', 'On the stats strip'],
+    ['sheet', 'Only on the player sheet'],
+    ['hidden', '🔒 Host only'],
+  ];
+  const COUNTER_SHOWS: [StatShows, string][] = [
+    ['plates', 'On a plate of its own'],
+    ['hud', 'Everyone sees it'],
+    ['hidden', '🔒 Host only'],
+  ];
+  const showsWords = (f: StatField, v: StatShows) => (f.owner ? COUNTER_SHOWS : SHOWS).find(([k]) => k === v)?.[1] ?? v;
+  /** Its "Shows" picked: who sees it and the plates together, one step. */
+  function setShows(f: StatField, v: StatShows): void {
+    if (v === statShows(f)) return;
+    step(`Stat “${f.name}” shows: ${showsWords(f, v).replace('🔒 ', '').toLowerCase()}`, () => setStatShows(f, v));
+  }
+
+  /** The counters on the score plates (as viewers see them: never a host-only one), the players' and the game's own plates. */
+  const onPlates = $derived((game.statFields ?? []).filter((f) => f.onPlates && (f.type === 'number' || f.type === 'checkbox') && statShows(f) !== 'hidden'));
+  /** The rounds whose ⚖ This round's rules make a counter the big number on the plates, and which. */
+  const headlines = $derived(
+    game.rounds.flatMap((r) => {
+      const id = ROUND_RULES[r.mode]?.includes('headline') ? (r as RoundRules).headline : undefined;
+      return id ? [{ round: r.name, counter: game.statFields?.find((f) => f.id === id)?.name ?? '⚠ a deleted counter' }] : [];
+    }),
+  );
 </script>
 
 {#snippet grip(kind: Kind, id: string, what: string)}
@@ -322,28 +355,15 @@
 
 <PageHeader
   title="Stats & items"
-  sub="Player stats, the game’s counters, the item catalog and shops, for every round (players’ cards, sheets and score plates show them; RPG and board game rounds have a stats strip too). Nothing is enforced: every number can be changed in play."
+  sub="Stats and counters, the item catalog and shops, for every round (players’ cards, sheets and score plates show them; RPG and board game rounds have a stats strip too). Nothing is enforced: every number can be changed in play."
 />
 
-<!-- (Left out: items and the counters ticked "On the score plates". The plates are on stream: nothing host only shows there.) -->
-<label class="field plates" title="What the players’ score plates show under the score, in every round (the stage keeps its size)"
-  >The score plates show<select
-    value={game.settings.plates ?? ''}
-    onchange={(e) => {
-      const v = e.currentTarget.value;
-      if (v === 'none' || v === 'items') game.settings.plates = v;
-      else delete game.settings.plates;
-    }}
-    data-plates-show
-  >
-    <option value="">Items held and counters ticked “On the score plates”</option>
-    <option value="items">Items held only</option>
-    <option value="none">Nothing but the score</option>
-  </select></label
->
-
 <section>
-  <h3>Player stats</h3>
+  <h3>Stats and counters</h3>
+  <p class="hint sub">
+    A number stat is a counter: it can go on the score plates, be a round’s big number on them, or be what shops charge. Each player has their own, or the whole
+    game (a pot) or an opponent (a boss’s HP) has one.
+  </p>
   {#if !game.statFields?.length}
     <p class="hint">No stats yet. Start with a preset or make your own:</p>
   {/if}
@@ -355,7 +375,7 @@
         >＋ {p.label}</button
       >
     {/each}
-    <button class="small" onclick={() => addField(newStatField(`Stat ${(game.statFields?.length ?? 0) + 1}`))}>＋ Add custom stat</button>
+    <button class="small" onclick={() => addField(newStatField(`Stat ${(game.statFields?.length ?? 0) + 1}`))}>＋ Add a stat</button>
   </div>
   <!-- A list only with rows in it (one that's empty, or holds only "No items yet", misleads a screen reader). -->
   <div class="list stat-list" role={game.statFields?.length ? 'list' : undefined} aria-label={game.statFields?.length ? 'Stats' : undefined}>
@@ -383,7 +403,7 @@
         <input class="name" bind:value={f.name} aria-label="Stat name" />
         <label class="field kind"
           >Kind<select bind:value={() => f.type, (v) => setStatType(game, f, v)} aria-label="{f.name} kind">
-            <option value="number">Number</option>
+            <option value="number">Number (a counter)</option>
             <option value="text">Text</option>
             <option value="checkbox">Yes/no</option>
             <option value="tags">Tags</option>
@@ -457,11 +477,14 @@
                 <option value="hearts">Hearts</option>
               </select></label
             >
-            <label class="check small"><input type="checkbox" bind:checked={f.currency} /> Currency</label>
+            <!-- (Only a number each player has their own of: one value isn't anyone's to spend.) -->
+            {#if !f.owner}<label class="check small" title="Shops can charge it, and an RPG screen's coins add to it"
+                ><input type="checkbox" bind:checked={f.currency} /> Spent in shops</label
+              >{/if}
             <input
               class="sym"
               bind:value={f.symbol}
-              placeholder={f.currency ? '🪙' : 'Symbol'}
+              placeholder={f.currency && !f.owner ? '🪙' : 'Symbol'}
               aria-label="{f.name} symbol"
               title="Shown before the number, e.g. 🪙 or $"
             />
@@ -486,120 +509,83 @@
               />
             </label>
           {/if}
-          {#if f.type === 'number' || f.type === 'checkbox'}
-            <!-- (The plates are on stream: a host-only stat never goes there.) -->
-            <label
-              class="check small"
-              title={statWhere(f) === 'hidden'
-                ? 'A host-only stat never shows on the score plates (they’re on stream)'
-                : 'Shown on the score plates, in every round (a game’s or an opponent’s counter gets a plate of its own)'}
-              ><input
-                type="checkbox"
-                checked={!!f.onPlates}
-                disabled={statWhere(f) === 'hidden'}
-                onchange={(e) => setTick(f, 'onPlates', e.currentTarget.checked)}
-                data-on-plates
-              /> On the score plates</label
-            >
-          {/if}
         </div>
-        <!-- (Set through visibility.ts: a host-only stat leaves the score plates. A game's or an opponent's counter has no
-             strip or sheet of its own: viewers see it, or it's the host's.) -->
-        <label class="field who"
-          >Who sees it<select bind:value={() => statWhere(f), (v) => setStatWhere(f, v)} aria-label="{f.name}: who sees it">
-            <option value="hud">{f.owner ? 'Everyone' : 'On the stats strip'}</option>
-            {#if !f.owner || statWhere(f) === 'sheet'}<option value="sheet">Only on the player sheet</option>{/if}
-            <option value="hidden">🔒 Host only</option>
-          </select></label
-        >
+        <!-- (Set through visibility.ts. A number or a Yes/no: who sees it and the score plates in one select (the plates are
+             on stream: a host-only one is never there); a game's or an opponent's counter has no strip or sheet of its own,
+             only a plate of its own. Text and tags never go on the plates.) -->
+        {#if f.type === 'number' || f.type === 'checkbox'}
+          <label
+            class="field who"
+            title={f.owner
+              ? 'A plate of its own after the players’ (in every round), or everyone sees it (its chip, its changes), or only you'
+              : 'The score plates (in every round), the stats strip (RPG and board game rounds), the player sheet, or only you'}
+            >Shows<select
+              value={statShows(f)}
+              onchange={(e) => setShows(f, e.currentTarget.value as StatShows)}
+              aria-label="{f.name}: where it shows"
+              data-shows
+            >
+              {#each f.owner ? COUNTER_SHOWS : SHOWS as [v, words] (v)}<option value={v}>{words}</option>{/each}
+            </select></label
+          >
+        {:else}
+          <label class="field who"
+            >Who sees it<select bind:value={() => statWhere(f), (v) => setStatWhere(f, v)} aria-label="{f.name}: who sees it">
+              <option value="hud">{f.owner ? 'Everyone' : 'On the stats strip'}</option>
+              {#if !f.owner || statWhere(f) === 'sheet'}<option value="sheet">Only on the player sheet</option>{/if}
+              <option value="hidden">🔒 Host only</option>
+            </select></label
+          >
+        {/if}
         <ColorBox value={statColor(f)} oninput={(e) => (f.color = e.currentTarget.value)} aria-label="{f.name} color" />
         <RowTools menu={() => rowItems('stat', f, i)} name={f.name} remove={() => removeField(f)} deleteLabel="Delete {f.name}" size="tiny" />
       </div>
     {/each}
   </div>
-  <!-- (A game's or an opponent's counter has one value: no player starts with their own.) -->
-  {#if playerFields(game).length && game.players.length}
-    <details class="starts">
-      <summary>Per-player starting values ("all mammals start with 4 gold")</summary>
-      <table>
-        <thead
-          ><tr
-            ><th></th>{#each playerFields(game) as f (f.id)}<th>{f.name}</th>{/each}</tr
-          ></thead
-        >
-        <tbody>
-          {#each game.players as p (p.id)}
-            <tr>
-              <td style:color={p.color}>● {p.name}</td>
-              {#each playerFields(game) as f (f.id)}
-                <td>
-                  {#if f.type === 'number'}
-                    <input
-                      type="number"
-                      class="n"
-                      placeholder={String(f.start ?? 0)}
-                      value={p.stats?.[f.id] ?? ''}
-                      oninput={(e) => {
-                        const v = e.currentTarget.value;
-                        p.stats = { ...(p.stats ?? {}) };
-                        if (v === '') delete p.stats[f.id];
-                        else p.stats[f.id] = +v;
-                      }}
-                      aria-label="{p.name} starting {f.name}"
-                    />
-                  {:else if f.type === 'text'}
-                    <input
-                      placeholder={String(f.start ?? '')}
-                      value={p.stats?.[f.id] ?? ''}
-                      oninput={(e) => {
-                        // Emptied: their own value goes (they start with the stat's, the box's grey hint).
-                        const v = e.currentTarget.value;
-                        p.stats = { ...(p.stats ?? {}) };
-                        if (v === '') delete p.stats[f.id];
-                        else p.stats[f.id] = v;
-                      }}
-                      aria-label="{p.name} starting {f.name}"
-                    />
-                  {:else if f.type === 'checkbox'}
-                    {@const own = p.stats?.[f.id]}
-                    <select
-                      value={own === undefined ? '' : own ? 'yes' : 'no'}
-                      onchange={(e) => {
-                        const v = e.currentTarget.value;
-                        p.stats = { ...(p.stats ?? {}) };
-                        if (v === '') delete p.stats[f.id];
-                        else p.stats[f.id] = v === 'yes';
-                      }}
-                      aria-label="{p.name} starting {f.name}"
-                    >
-                      <option value="">({f.start === true ? 'yes' : 'no'})</option>
-                      <option value="yes">Yes</option>
-                      <option value="no">No</option>
-                    </select>
-                  {:else}
-                    {@const own = p.stats?.[f.id]}
-                    <input
-                      placeholder={Array.isArray(f.start) ? f.start.join(', ') : ''}
-                      value={Array.isArray(own) ? own.join(', ') : ''}
-                      onchange={(e) => {
-                        const v = e.currentTarget.value;
-                        p.stats = { ...(p.stats ?? {}) };
-                        if (!v.trim()) delete p.stats[f.id];
-                        else p.stats[f.id] = tagList(v);
-                      }}
-                      aria-label="{p.name} starting {f.name}"
-                    />
-                  {/if}
-                </td>
-              {/each}
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </details>
-  {:else if playerFields(game).length}
-    <p class="hint">Per-player starting values ("all mammals start with 4 gold") show here once the game has players: add them on the ▶ Play screen.</p>
+  <!-- (A game's or an opponent's counter has one value: no player starts with their own. Each player's own starting
+       values are set beside their row on the ▶ Play screen.) -->
+  {#if playerFields(game).length}
+    <p class="hint" data-starts-pointer>
+      Start is where every player starts. One who starts elsewhere (“all mammals start with 4 gold”): ▶ Play › 👥 Players › ± Starting values.
+    </p>
   {/if}
+</section>
+
+<section class="plates-block" data-plates-block>
+  <h3>Score plates</h3>
+  <!-- (Left out: items and the counters set to show on the plates. The plates are on stream: nothing host only shows there.) -->
+  <label class="field plates" title="What the players’ score plates show under the score, in every round (the stage keeps its size)"
+    >The score plates show<select
+      value={game.settings.plates ?? ''}
+      onchange={(e) => {
+        const v = e.currentTarget.value;
+        if (v === 'none' || v === 'items') game.settings.plates = v;
+        else delete game.settings.plates;
+      }}
+      data-plates-show
+    >
+      <option value="">Items held and the counters shown on the plates</option>
+      <option value="items">Items held only</option>
+      <option value="none">Nothing but the score</option>
+    </select></label
+  >
+  <p class="hint" data-plates-counters>
+    {#if onPlates.length}
+      On the plates{game.settings.plates ? ' (not while they show ' + (game.settings.plates === 'items' ? 'items only' : 'nothing but the score') + ')' : ''}:
+      {#each onPlates as f (f.id)}<span class="chip" style:border-color={statColor(f)}
+          >{f.symbol ? `${f.symbol} ` : ''}{f.name}{f.owner ? ' · its own plate' : ''}</span
+        >{' '}{/each}
+    {:else}
+      No counter is on the plates: a stat’s Shows puts it there.
+    {/if}
+  </p>
+  <p class="hint" data-plates-headlines>
+    {#if headlines.length}
+      The big number instead of the score (⚖ This round’s rules): {headlines.map((h) => `${h.round}: ${h.counter}`).join(' · ')}.
+    {:else}
+      The big number on the plates is the score; a round’s ⚖ This round’s rules can make it one of the players’ counters instead.
+    {/if}
+  </p>
 </section>
 
 <section>
@@ -1026,9 +1012,21 @@
   .opp {
     width: 120px;
   }
-  .plates {
-    max-width: 1200px;
-    margin: 0 0 16px;
+  .sub {
+    margin: 0;
+  }
+  .plates-block .plates {
+    align-self: flex-start;
+  }
+  .plates-block .hint {
+    margin: 0;
+  }
+  .chip {
+    display: inline-block;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 12px;
   }
   .icon {
     width: 36px;
@@ -1071,11 +1069,5 @@
     font-size: 12px;
     font-weight: 400;
     color: var(--muted);
-  }
-  .starts table td,
-  .starts table th {
-    padding: 2px 6px;
-    text-align: left;
-    font-size: 12px;
   }
 </style>

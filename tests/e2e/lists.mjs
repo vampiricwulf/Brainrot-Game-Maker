@@ -39,11 +39,11 @@ try {
   assert((await values(statNames)).join() === 'Gold,HP,Power', 'each move is its own undo step');
   await dragBy(page, page.locator('[data-place^="stat:"] .drag-grip').nth(2), page.locator('[data-place^="stat:"]').first().locator('input.name'));
   assert((await values(statNames)).join() === 'Power,Gold,HP', 'dragging a stat’s ⋮⋮ reorders it');
-  // A row: ⋮⋮, its fields with their names in sight (Kind, Shown as, Who sees it), then ⋯ (its menu) and, apart, 🗑.
+  // A row: ⋮⋮, its fields with their names in sight (Kind, Shown as, Shows), then ⋯ (its menu) and, apart, 🗑.
   const goldRow = page.locator('[data-place^="stat:"]').nth(1);
   const rowText = await goldRow.innerText();
   assert(
-    ['Kind', 'Shown as', 'Who sees it'].every((w) => rowText.includes(w)),
+    ['Kind', 'Shown as', 'Shows'].every((w) => rowText.includes(w)),
     `a stat's dropdowns say what they are (${rowText.replace(/\s+/g, ' ')})`,
   );
   const [moreAt, binAt] = [

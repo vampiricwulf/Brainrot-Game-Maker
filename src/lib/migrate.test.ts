@@ -35,6 +35,8 @@ import {
   type SavedCard,
 } from './model';
 import { validate } from './validate';
+import type { StatField } from './model';
+import { statShows } from './visibility';
 import { allActions } from './refs';
 import { CUES } from './sounds';
 import { presetTheme } from './theme';
@@ -1079,6 +1081,13 @@ describe('Forge Phase 1 counters, items, covers and sounds in saved games', () =
     // (A stat whose "where it shows" was broken is host only, so it isn't on the plates either.)
     expect(pick(statWith({ onPlates: true, audience: 'nowhere' }), NEW)).toEqual({});
     expect(pick(statWith({ onPlates: true, audience: 'sheet' }), NEW)).toEqual({ onPlates: true });
+  });
+
+  it('a stat on the strip, saved before the one "Shows" select, stays off the plates (no plates for an old RPG game)', () => {
+    const f = statWith({ audience: 'hud' });
+    expect(f.onPlates).toBeUndefined();
+    expect(statShows(f as unknown as StatField)).toBe('hud');
+    expect(statShows(statWith({ audience: 'sheet' }) as unknown as StatField)).toBe('sheet');
   });
 
   it('a cover is 🏅 ranked when uncovered only when it says true', () => {

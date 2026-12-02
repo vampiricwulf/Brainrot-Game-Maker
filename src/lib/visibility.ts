@@ -137,6 +137,36 @@ export function setStatWhere(f: StatField, where: StatField['audience']): void {
   if (where === 'hidden') delete f.onPlates;
 }
 
+/**
+ * A number's or Yes/no stat's one "Shows" choice in the editor, made of its `audience` and `onPlates`: on the score
+ * plates and the stats strip ('plates'), on the plates but not the strip ('plates-sheet'), on the strip ('hud'), only on
+ * the player sheet ('sheet'), or 🔒 host only ('hidden'). A game's or an opponent's counter (one value, no strip or
+ * sheet of its own) has three: a plate of its own ('plates'), everyone sees it ('hud'), host only ('hidden').
+ */
+export type StatShows = 'plates' | 'plates-sheet' | 'hud' | 'sheet' | 'hidden';
+
+/** The "Shows" choice a stat's fields make (every saved state is one of them: a host-only one is never on the plates). */
+export function statShows(f: Pick<StatField, 'audience' | 'onPlates' | 'owner'>): StatShows {
+  const where = statWhere(f);
+  if (where === 'hidden') return 'hidden';
+  // (A game's or an opponent's counter left on "Only on the player sheet" by an older copy: everyone sees it.)
+  if (f.owner) return f.onPlates ? 'plates' : 'hud';
+  if (f.onPlates) return where === 'hud' ? 'plates' : 'plates-sheet';
+  return where;
+}
+
+/**
+ * Set a stat's "Shows" choice: its `audience` and `onPlates` together (one step). A game's or an opponent's counter
+ * keeps an audience viewers see as it was ('sheet' from an older copy stays), so only what was picked changes.
+ */
+export function setStatShows(f: StatField, shows: StatShows): void {
+  if (shows === 'hidden') return setStatWhere(f, 'hidden');
+  const audience: StatField['audience'] = f.owner && statWhere(f) !== 'hidden' ? f.audience : shows === 'sheet' || shows === 'plates-sheet' ? 'sheet' : 'hud';
+  setStatWhere(f, audience);
+  if ((shows === 'plates' || shows === 'plates-sheet') && (f.type === 'number' || f.type === 'checkbox')) f.onPlates = true;
+  else delete f.onPlates;
+}
+
 /** Set who sees an item: everyone, or 🔒 the host only. */
 export function setItemSeenBy(def: ItemDef, who: 'everyone' | 'host'): void {
   if (who === 'host') def.secret = true;
