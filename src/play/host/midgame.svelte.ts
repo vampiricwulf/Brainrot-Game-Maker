@@ -106,7 +106,7 @@ export function createMidgame(host: MidgameHost) {
         : null;
     const sideLead = !!partner && !back && partner.partnerId === id ? playerName(session, id) : null;
     if (pt) dropPartnerWheel();
-    removePlayer(session, id);
+    removePlayer(session, id, game);
     host.selected = selected.filter((x) => x !== id);
     if (sideLead && session.partner?.partnerId) toast(`${sideLead} left: ${playerName(session, session.partner.partnerId)} leads the other side now`, 5000);
     if (pt) {

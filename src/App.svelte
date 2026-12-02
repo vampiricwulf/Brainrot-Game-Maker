@@ -52,7 +52,7 @@
   import { clearMidGameMark, markMidGame, midGameMarked } from './lib/midgame';
   import { audience, audienceTitle, closeAudienceWindow, closeScoresWindow, hostTitle, openAudienceWindow, pushGame, pushLive } from './lib/sync.svelte';
   import ModeCards from './play/ModeCards.svelte';
-  import { goToRound, migrateSession, newSession, randomizeDailyDoubles, rebaseSession, startIntro } from './lib/session';
+  import { goToRound, migrateSession, newSession, randomizeDailyDoubles, rebaseSession, seatFirst, startIntro } from './lib/session';
   import { forgetGameParts } from './lib/toolset';
   import { stageMediaIds } from './lib/stageitems';
   import { newLive, timerBack, type Overlay, type TimerState } from './lib/live';
@@ -909,8 +909,10 @@
     app.session = s;
     app.live = newLive();
     app.pregame = false;
-    if (isBoard(r)) startIntro(s, game);
-    else goToRound(s, game, 0);
+    if (isBoard(r)) {
+      seatFirst(s, game);
+      startIntro(s, game);
+    } else goToRound(s, game, 0);
     app.toast = '';
     app.screen = 'play';
   }

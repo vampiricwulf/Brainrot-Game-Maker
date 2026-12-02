@@ -1,6 +1,6 @@
 // The shared toolset every game mode can use (games-maker spec §5.1): player stats, inventories, shops and the
 // action log that makes all of it undoable. Pure functions over Game + Session, like session.ts.
-import { answerShowing, applyScore, backToBoard, clueName, finalNext, inSteps, revealsFollowRoster, score, stepOf, toggleReveal } from './session';
+import { answerShowing, applyScore, backToBoard, clueMarks, clueName, finalNext, inSteps, revealsFollowRoster, score, stepOf, toggleReveal } from './session';
 import {
   formatPoints,
   getClue,
@@ -28,6 +28,7 @@ import { slideHolder } from './stageitems';
 import type { UndoStep } from './timeline';
 import type { Problem } from './validate';
 import { floored, type ScoreSource } from './rules';
+import { nextInTurn, pickerAfterClose, turnOrderOf } from './picker';
 
 export { ownerKey };
 
@@ -821,7 +822,19 @@ export function closeClue(session: Session, game: Game): string | null {
   if (!c) return backToBoard(session, game);
   let closed: string | null = null;
   const last = session.actionLog?.at(-1);
-  logged(session, `${clueName(game, c.ref)} closed`, () => (closed = backToBoard(session, game)), game);
+  // Who picks next, as the round's policy has it (picker.ts): in seat order the next seat, alternately the scorer, else
+  // the seat after whoever picked it. (Before the close, which forgets who picked the tile.)
+  const anyRight = Object.values(clueMarks(session, c.clueId, c.clueAt ?? 0)).some((m) => m.right);
+  const next = pickerAfterClose(game, session, anyRight);
+  logged(
+    session,
+    `${clueName(game, c.ref)} closed`,
+    () => {
+      closed = backToBoard(session, game);
+      if (next !== undefined) session.currentPickerId = next;
+    },
+    game,
+  );
   const a = session.actionLog?.at(-1);
   if (a && a !== last) a.closed = c;
   return closed;

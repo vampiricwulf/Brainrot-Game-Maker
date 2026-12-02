@@ -22,6 +22,7 @@ import {
   takeBack,
 } from './partner';
 import { missesFree, missesFreeNow } from './rules';
+import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { dropOverCards, repairSentCards } from './sentcards';
 import { dealForViewers, repairDeal } from './deals';
 import {
@@ -384,17 +385,21 @@ export function toggleStep(session: Session, step: string): void {
 
 /**
  * Take a player out mid-game. They move to `removedPlayers` (their log entries stay) so restorePlayer can bring
- * them back with their score, and they drop out of the picker, the Daily Double and the final round.
+ * them back with their score, and they drop out of the picker, the Daily Double and the final round. The picker
+ * leaving: nobody picks, or with `game`, in a round played in seat order or alternately, the next seat (picker.ts).
  */
-export function removePlayer(session: Session, playerId: string): void {
+export function removePlayer(session: Session, playerId: string, game?: Game): void {
   const p = session.players.find((x) => x.id === playerId);
   if (!p) return;
+  const policy = game && session.currentPickerId === playerId ? pickerPolicy(game, session.currentRound) : undefined;
+  const order = turnOrderOf(session);
+  const passTo = policy === 'seat' || policy === 'alternate' ? nextInTurn(order, playerId) : undefined;
   // (Only the Final being played: one left at its reveals catches up when the host goes back to it, see startFinal.)
   const f = session.phase === 'final' ? session.final : null;
   const inFinal = !!f?.players.includes(playerId);
   session.players = session.players.filter((x) => x.id !== playerId);
   session.removedPlayers = [...(session.removedPlayers ?? []), inFinal ? { ...p, inFinal, ...(f?.roundId ? { finalRound: f.roundId } : {}) } : p];
-  if (session.currentPickerId === playerId) session.currentPickerId = undefined;
+  if (session.currentPickerId === playerId) session.currentPickerId = passTo !== playerId ? passTo : undefined;
   if (session.dd?.playerId === playerId) session.dd.playerId = undefined;
   const pt = session.partner;
   if (pt) {
@@ -483,6 +488,15 @@ export function rosterChange(before: { players: Player[]; removed?: Player[] }, 
 }
 
 // ---------- Flow ----------
+
+/**
+ * The game starts on round `index`: in seat order, the first seat picks, unless a player is ★ the picker already (the
+ * host's choice before it started). Other rounds wait for who picks first (🏁 Roll for it, or ★).
+ */
+export function seatFirst(session: Session, game: Game, index = session.currentRound): void {
+  const first = firstPicker(game, session, index);
+  if (first && !session.players.some((p) => p.id === session.currentPickerId)) session.currentPickerId = first;
+}
 
 export function openClue(session: Session, ref: ClueRef, game?: Game): void {
   session.currentClue = ref;
@@ -852,7 +866,7 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
     got &&
     events.length &&
     guesser &&
-    game.settings.pickerFollowsAward !== false &&
+    awardMovesPicker(game, session.currentRound) &&
     session.currentPickerId !== guesser &&
     session.players.some((p) => p.id === guesser)
   ) {
@@ -1038,6 +1052,11 @@ function enterRound(session: Session, game: Game, index: number): void {
     return;
   }
   session.phase = 'board';
+  // A round played in seat order: the first seat picks as it's first entered (coming back to it keeps the pick).
+  if (!shown(target)) {
+    const first = firstPicker(game, session, target);
+    if (first) session.currentPickerId = first;
+  }
   // Only the first visit to a round plays its intro: going back (or returning) shows the board straight away.
   if (changed) {
     if (shown(target)) session.intro = null;

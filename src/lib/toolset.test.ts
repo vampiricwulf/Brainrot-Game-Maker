@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_OWNER, newGame, newId, newTextEl, type BoardRound, type FinalRound, type Game, type Session, type Shop } from './model';
+import { GAME_OWNER, newGame, newId, newRound, newTextEl, type BoardRound, type FinalRound, type Game, type Session, type Shop } from './model';
 import {
   applyScore,
   backToBoard,
@@ -19,6 +19,7 @@ import {
   removePlayer,
   restorePlayer,
   score,
+  seatFirst,
   setScore,
   stepOf,
   toggleEvent,
@@ -1158,5 +1159,114 @@ describe('Forge Phase 1: game and opponent counters keep one value', () => {
     expect(statsProblems(game).map((p) => p.text)).toEqual([
       'Shop “Shop” charged “Chips”, which is the game’s now (not each player’s) (it charges Gold now): pick what it charges',
     ]);
+  });
+});
+
+describe('Who picks after a clue closes: the round’s picker policy', () => {
+  function seats(picker?: BoardRound['picker'], follows = true) {
+    const game = jeopardyGame();
+    game.rounds.splice(1, 0, newRound('Second'));
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b' },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+      { id: 'c', name: 'Cat', color: '#4363d8' },
+    ];
+    game.settings.pickerFollowsAward = follows;
+    const board = game.rounds[0] as BoardRound;
+    if (picker) board.picker = picker;
+    const session = newSession(game);
+    const id = (cat: number, row = 0) => board.categories[cat].clues[row].id;
+    return { game, session, board, id };
+  }
+  const play = (game: Game, session: Session, cat: number) => openClue(session, { round: 0, cat, row: 0 }, game);
+
+  it('in seat order, Done passes the pick to the next seat; Ctrl+Z gives it back; ↶ Reopen and close again still Bob', () => {
+    const { game, session, id } = seats('seat');
+    session.currentPickerId = 'a';
+    play(game, session, 0);
+    // (Ann right on it: in seat order the pick still goes round.)
+    applyScore(session, game, ['a'], 200, 'x', id(0));
+    closeClue(session, game);
+    expect(session.currentPickerId).toBe('b');
+    undoAction(session, game);
+    expect([session.phase, session.currentPickerId]).toEqual(['clue', 'a']);
+    closeClue(session, game);
+    expect(session.currentPickerId).toBe('b');
+    expect(reopenClue(session, game, id(0))).toBe(true);
+    closeClue(session, game);
+    expect(session.currentPickerId).toBe('b');
+  });
+
+  it('Put back and Mark as played change nothing; the last seat wraps round to the first', () => {
+    const { game, session, id } = seats('seat');
+    session.currentPickerId = 'c';
+    play(game, session, 0);
+    backToBoard(session, game, { markUsed: false });
+    expect(session.currentPickerId).toBe('c');
+    logged(session, 'marked as played', () => toggleUsed(session, id(1)));
+    expect(session.currentPickerId).toBe('c');
+    play(game, session, 0);
+    closeClue(session, game);
+    expect(session.currentPickerId).toBe('a');
+  });
+
+  it('alternate: the scorer picks; after a clue nobody got right, the seat after whoever picked it', () => {
+    const { game, session, id } = seats('alternate');
+    session.currentPickerId = 'a';
+    play(game, session, 0);
+    applyScore(session, game, ['b'], -200, 'x', id(0));
+    closeClue(session, game);
+    expect(session.currentPickerId).toBe('b');
+    play(game, session, 1);
+    applyScore(session, game, ['a'], 200, 'x', id(1));
+    // (The award moved the pick to Ann, as ✔ does.)
+    session.currentPickerId = 'a';
+    closeClue(session, game);
+    expect(session.currentPickerId).toBe('a');
+  });
+
+  it('an old game picks as today: "Scorer picks next" on or off, the close never moves the pick', () => {
+    for (const follows of [true, false]) {
+      const { game, session, id } = seats(undefined, follows);
+      session.currentPickerId = 'a';
+      play(game, session, 0);
+      applyScore(session, game, ['b'], -200, 'x', id(0));
+      closeClue(session, game);
+      expect(session.currentPickerId).toBe('a');
+      expect(JSON.stringify(game.rounds[0])).not.toContain('picker');
+    }
+  });
+
+  it('the first seat picks as a seat round is first entered (not coming back to it); a leaving picker passes it on', () => {
+    const { game, session } = seats();
+    (game.rounds[1] as BoardRound).picker = 'seat';
+    session.currentPickerId = 'c';
+    goToRound(session, game, 1);
+    expect(session.currentPickerId).toBe('a');
+    session.currentPickerId = 'b';
+    goToRound(session, game, 0);
+    goToRound(session, game, 1);
+    expect(session.currentPickerId).toBe('b');
+    removePlayer(session, 'b', game);
+    expect(session.currentPickerId).toBe('c');
+    // The last seat leaving: the first one picks.
+    removePlayer(session, 'c', game);
+    expect(session.currentPickerId).toBe('a');
+    // In a round where the scorer picks, a leaving picker leaves nobody picking, as ever.
+    goToRound(session, game, 0);
+    removePlayer(session, 'a', game);
+    expect(session.currentPickerId).toBeUndefined();
+  });
+
+  it('seatFirst: a seat round played first, unless a picker is starred already', () => {
+    const { game, session } = seats('seat');
+    seatFirst(session, game);
+    expect(session.currentPickerId).toBe('a');
+    session.currentPickerId = 'c';
+    seatFirst(session, game);
+    expect(session.currentPickerId).toBe('c');
+    const old = seats();
+    seatFirst(old.session, old.game);
+    expect(old.session.currentPickerId).toBeUndefined();
   });
 });

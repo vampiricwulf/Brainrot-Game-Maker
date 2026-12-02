@@ -207,6 +207,19 @@ describe('✔ Got it / ✘ Missed (judgePartner)', () => {
     swapParts(off.s);
     judgePartner(off.session, off.g, true, 400);
     expect(off.session.currentPickerId).toBe('a');
+    // The round's own policy says first: keeps the pick (stay), seat order (the close passes it on), or the scorer picks.
+    for (const [policy, picks] of [
+      ['stay', 'a'],
+      ['seat', 'a'],
+      ['alternate', 'b'],
+      ['award', 'b'],
+    ] as const) {
+      const r = setup();
+      (r.g.rounds[0] as BoardRound).picker = policy;
+      swapParts(r.s);
+      judgePartner(r.session, r.g, true, 400);
+      expect([policy, r.session.currentPickerId]).toEqual([policy, picks]);
+    }
   });
 
   it('✘ Missed costs the guesser half and marks the partner with a 0', () => {

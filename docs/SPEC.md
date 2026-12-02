@@ -759,6 +759,12 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    set the current picker by hand. Until there is a picker (two or more players, no tile played yet in the round), the
    status line asks "Who picks first? 🏁 Roll for it · or ★ a player" (🏁 Roll for it is a button: everyone rolls);
    with one, it says who picks ("Maya picks · pick a tile (arrows + Enter)").
+   Who picks once a clue closes is the board round's own `picker` (left out: as ⚖ Scorer picks next says, `award` or
+   `stay`; src/lib/picker.ts): `award`, a right answer takes the pick; `stay`, the picker keeps it; `seat`, ▦ Done ▶ board
+   passes it to the seat after whoever picked the tile (the last seat wraps round to the first), the first seat picks as
+   the round is first entered, and a picker who leaves passes it to the next seat; `alternate`, a right answer takes
+   it, and after a clue nobody got right the seat after whoever picked it. ↩ Put back and ✓ Mark as played never move
+   it, and Ctrl+Z on the close gives it back.
 
 ### 6.2 Display modes (toggleable live)
 The mode isn't saved with the game: it's dual while the audience window is open.

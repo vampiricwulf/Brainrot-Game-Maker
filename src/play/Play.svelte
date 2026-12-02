@@ -90,6 +90,7 @@
     slidePosition,
     switchNet,
     switchVerdict,
+    seatFirst,
   } from '../lib/session';
   import {
     cardRecipients,
@@ -269,6 +270,7 @@
   } from '../lib/toolset';
   import { awardVerdict, groupPops, missCounts, stopsTimer } from './flow';
   import { missesFreeNow } from '../lib/rules';
+  import { awardMovesPicker } from '../lib/picker';
   import { nextUndo, redoStepBlocker, stillUndone, type TimelineRow } from '../lib/timeline';
   import {
     addLive,
@@ -1359,9 +1361,9 @@
         `${playerName(session, e.playerId)} ${e.delta > 0 ? '+' : ''}${formatPoints(e.delta, sym)}${switched ? ` (changed to ${sign > 0 ? 'right' : 'wrong'})` : ''}, now ${total}`,
       );
     }
-    // Awarding control of the board follows TV rules: the last correct player picks next.
-    // (Kept on the award, so undoing it gives the picker back.)
-    if (picker && game.settings.pickerFollowsAward !== false && sign > 0 && ids.length === 1 && events.length && session.currentPickerId !== ids[0]) {
+    // Awarding control of the board follows TV rules: the last correct player picks next, unless the round's policy says
+    // otherwise (picker.ts: keeps the pick, or seat order). (Kept on the award, so undoing it gives the picker back.)
+    if (picker && awardMovesPicker(game, session.currentRound) && sign > 0 && ids.length === 1 && events.length && session.currentPickerId !== ids[0]) {
       events[0].picker = { was: session.currentPickerId, now: ids[0] };
       session.currentPickerId = ids[0];
     }
@@ -1432,7 +1434,7 @@
         `${playerName(session, e.playerId)} ${e.delta > 0 ? '+' : ''}${formatPoints(e.delta, sym)}, now ${formatPoints(score(session, e.playerId), sym)}`,
       );
     const first = right.find((e) => e.playerId === plan.right[0]);
-    if (!picked && first && game.settings.pickerFollowsAward !== false && session.currentPickerId !== first.playerId) {
+    if (!picked && first && awardMovesPicker(game, session.currentRound) && session.currentPickerId !== first.playerId) {
       first.picker = { was: session.currentPickerId, now: first.playerId };
       session.currentPickerId = first.playerId;
     }
@@ -5084,7 +5086,11 @@
     app.live.rematch = undefined;
     // A game can open with a Final or an RPG round: those start through goToRound (only a title card).
     if (!isBoard(game.rounds[0])) goToRound(session, game, 0);
-    else startIntro(session, game);
+    else {
+      // (A round played in seat order: the first seat picks, unless one was ★ the picker before.)
+      seatFirst(session, game);
+      startIntro(session, game);
+    }
     if (session.intro?.stage === 'title') introCue();
     // The whole page changed (the status line only speaks up at its next change): screen readers are told, and the keys
     // go on from the board's tile or the panel's main button, not from <body>.
