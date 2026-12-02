@@ -19,6 +19,12 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - In an RPG or board-game round on a laptop, the tools row and the round's ◀ / picker / ▶ stay on one line again since 🏅 Rank joined the row: up to 1520px wide 🏅 Rank shows as 🏅 beside the round's navigation, and in those rounds 📊 Scoreboard as 📊 (their tooltips say them), so the host panel keeps its height and the stage its size.
 
+## Unreleased
+
+### Fixed
+
+- A classic Final's wager row with a long name on a phone-wide window: "sits out: classic rules" stays on the name's line, ending in "…" where it doesn't fit, instead of dropping under it and making the row taller.
+
 ## 2026-12-02
 
 ### Added

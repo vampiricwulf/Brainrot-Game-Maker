@@ -651,7 +651,7 @@
             {:else if f.chosen?.[p.id] === undefined && score(session, p.id) <= 0 && game.settings.finalClassic}
               <!-- ⚖ Game rules' classic Final sat them out (a short tag, the words in its tooltip: the row stays on one line). -->
               <span
-                class="muted small"
+                class="muted small classic-out"
                 title="Classic Final (⚖ Game rules): at {formatPoints(score(session, p.id), sym)} they sit it out. Tick to let them play{cap
                   ? `, up to ${formatPoints(cap, sym)}`
                   : ''}."
@@ -1075,6 +1075,16 @@
   .wrow.out {
     border-style: dashed;
     opacity: 0.7;
+  }
+  /* The classic Final's "sits out" tag takes what's left of its row's line and no more: past it, it ends in "…" (the
+     words are in its tooltip and said to a screen reader) rather than wrapping under the name, so a long name with a
+     wide font still makes a row no higher than one with a wager box. */
+  .wrow .classic-out {
+    flex: 1 1 0;
+    min-width: 4em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .wagers input[type='number'] {
     width: 100px;
