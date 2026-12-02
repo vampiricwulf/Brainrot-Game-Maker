@@ -5158,6 +5158,10 @@
   const wantAudience = $derived(pregame.wantAudience);
   /** The join screen is up: one window only (the audience window has the Starting soon card itself). */
   const joinShown = $derived(app.pregame && joinScreen && !wantAudience);
+  // Start asks something (a game in progress it would discard, phones not in): its question is on the set-up page.
+  $effect(() => {
+    if (pregame.startAsk && joinScreen) untrack(() => (joinScreen = false));
+  });
   const warnings = $derived(pregame.warnings);
   const {
     addSamplePlayers,
@@ -5310,7 +5314,14 @@
     // The ? list hears this window's keys itself; Esc or ? from the audience window (no target here) closes it too.
     if (showKeys && !e.target && (e.key === 'Escape' || e.key === '?')) return void (showKeys = false);
     if (showPlayers && e.key === 'Escape' && e.target) return playersEsc(e);
-    if (app.pregame && joinShown && e.key === 'Escape' && !e.defaultPrevented && !showKeys) return void (e.preventDefault(), leaveJoinScreen());
+    // The join screen takes Esc (back to the set-up page) and Ctrl+Enter (Start, from the set-up page, where a question
+    // it asks shows); no other key does anything there unseen (the page's own keys: Tab, Enter on its buttons).
+    if (app.pregame && joinShown && !showKeys) {
+      if (e.defaultPrevented) return;
+      if (e.key === 'Escape') return void (e.preventDefault(), leaveJoinScreen());
+      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
+      joinScreen = false;
+    }
     if (app.pregame) return pregameKey(e);
     // The live screen editor (RPG) has its own keys, and 🗜's window its own buttons.
     if (showPlayers || showRules || showKeys || showSound || app.editGame || rpgMap || shrinkDialog.open) return;

@@ -10,6 +10,7 @@ import {
   checkItem,
   goOnCheck,
   openBuzzerOptions,
+  openOnStream,
   openRules,
   playWithPlayers,
   quick,
@@ -71,6 +72,18 @@ try {
   await host.waitForFunction(() => document.activeElement?.textContent === '📋 Copy link');
   assert(true, '▶ Start the room pressed with the keys: they go on to 📋 Copy link beside the code (not the page)');
   assert((await card.getByRole('link').innerText()) === `${base}/${code}`, 'the join link points at the room server');
+  // Ctrl+Enter on the join screen, no phone in yet: Start's question shows on the set-up page, never unseen under it.
+  await host.getByRole('button', { name: '📺 Show the join screen' }).click();
+  await host.locator('[data-join-screen]').waitFor();
+  await host.keyboard.press('Control+Enter');
+  const notInAsk = host.locator('.actions [data-start-ask]');
+  await notInAsk.waitFor();
+  assert(
+    (await host.locator('[data-join-screen]').count()) === 0 && (await notInAsk.innerText()).includes('Start anyway?'),
+    `Ctrl+Enter on the join screen goes back to the set-up page, where Start's question shows (${(await notInAsk.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await notInAsk.getByRole('button', { name: 'Not yet' }).click();
+  await notInAsk.waitFor({ state: 'detached' });
 
   // ---------- Two phones join ----------
   const taps = new Map();
@@ -118,8 +131,15 @@ try {
   assert(true, '▶ Play goes back into the same room: same code, both phones still joined');
 
   // ---------- 📺 Show the join screen (one window): the room's QR code, code and lineup on the stage ----------
+  // (With a countdown running: it's on the card too.)
+  await openOnStream(host);
+  await host.getByRole('button', { name: '▶ Start countdown' }).click();
   await host.getByRole('button', { name: '📺 Show the join screen' }).click();
   const joinScreen = host.locator('[data-join-screen]');
+  await joinScreen
+    .locator('.soon-count')
+    .getByText(/^\d+:\d\d$/)
+    .waitFor();
   await joinScreen.locator('.join-code').getByText(code).waitFor();
   const lineupSaid = await joinScreen.locator('.lineup').innerText();
   assert(
@@ -131,6 +151,7 @@ try {
   );
   await host.keyboard.press('Escape');
   await joinScreen.waitFor({ state: 'detached' });
+  await host.getByRole('button', { name: 'Stop countdown' }).click();
   await card.getByText('2 of 2 players joined').waitFor();
   assert(true, 'Esc goes back to the set-up page');
 
