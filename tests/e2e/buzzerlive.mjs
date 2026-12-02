@@ -226,6 +226,18 @@ try {
     !/buzz|test/i.test(undoSays) && platesSay.length === 2 && platesSay.every((t) => /\$0/.test(t)),
     `after 🔔 Test the buzzers the game starts with no step of it to undo and every score at $0 (${undoSays} | ${platesSay.join(' | ').replace(/\s+/g, ' ')})`,
   );
+  // …and nothing of it in the 📜 Log: no buzz, no score, no pick.
+  const logBtn = hostPanelIn(host).getByRole('button', { name: '📜 Log' });
+  await logBtn.click();
+  const log = host.locator('aside[aria-label="Log"]');
+  await log.waitFor();
+  const logSays = (await log.innerText()).replace(/\s+/g, ' ');
+  assert(
+    (await log.getByText('Nothing yet. Scores, moves, items and rolls show up here').count()) === 1 && !/Player [12]|buzz/i.test(logSays),
+    `…and the 📜 Log has nothing of it: no entry at all (${logSays})`,
+  );
+  await log.getByRole('button', { name: 'Close' }).click();
+  await log.waitFor({ state: 'detached' });
   // The join code, small, in a corner of the stream: on the board, at the end of the score bar, never over a tile.
   const badge = stageBoxIn(host).locator('.join-badge');
   await badge.waitFor();
