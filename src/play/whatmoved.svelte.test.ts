@@ -43,6 +43,8 @@ describe('what moved lately', () => {
       expect(game).toContain(w);
     // (The tools row's last button is no longer 📊 Scoreboard.)
     expect(game).not.toContain('… 📊 Scoreboard');
+    // (A board game's box has no 🛒 Shop… of its own any more: it's on the tools row.)
+    expect(game).not.toContain('📺 The board and 🛒 Shop…');
     for (const l of WHAT_MOVED.game) expect(l.trim(), l).toBe(l);
     expect(renames()).toHaveLength(RENAMED.length);
     expect(renames()).toContain('📊 Scores → 📊 Scoreboard');
