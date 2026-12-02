@@ -859,7 +859,34 @@ export function switchPast(session: Session, game: Game, id: Id): ScoreEvent[] |
   if (!mark) return null;
   // (A miss that cost nothing switches to ✔ for what was at stake; the rule is the round's it was given in.)
   const round = e.round ?? findClueRef(game, e.clueId)?.round;
-  return switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, Math.abs(mark.delta) || (mark.stake ?? 0), e.reason, undefined, round);
+  const s = session.partner;
+  // (Each for themselves, on the open clue: one of the others who lost the race (a 0 marked wrong, nothing at stake)
+  // switches to ✔ for the others' share in full, as a ✔ on their chip gives, and, guessing, the board.)
+  const lostRace = !mark.right && !mark.delta && !mark.stake && !!s && e.clueId === s.clue && rivalsOn(s) && rivalIds(s).includes(e.playerId);
+  const amount = lostRace ? raceShare(session, game, e.playerId) : Math.abs(mark.delta) || (mark.stake ?? 0);
+  const events = switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, amount, e.reason, undefined, round);
+  if (events?.length && lostRace && rivalPart(s!) === 'guesser' && awardMovesPicker(game, session.currentRound) && session.currentPickerId !== e.playerId) {
+    events[0].picker = { was: session.currentPickerId, now: e.playerId };
+    session.currentPickerId = e.playerId;
+  }
+  return events;
+}
+
+/**
+ * Each for themselves: what one of the others gets for getting the open clue: what whoever got it got (the same share,
+ * from the same value), else their part's share of the tile's value.
+ */
+function raceShare(session: Session, game: Game, id: Id): number {
+  const s = session.partner;
+  if (!s) return 0;
+  const marks = clueMarks(session, s.clue, s.at ?? 0);
+  const won = rivalIds(s).find((x) => x !== id && marks[x]?.right && marks[x].delta > 0);
+  if (won) return marks[won].delta;
+  const ref = findClueRef(game, s.clue);
+  const found = ref && getClue(game, ref);
+  if (!ref || !found) return 0;
+  const share = partnerShares(clueValue(found.round, ref.row, found.clue), partnerRules(found.clue), s, true, {}, [id]).find((x) => x.id === id);
+  return Math.abs(share?.points ?? 0);
 }
 
 /** A switched verdict's change to the score (the new verdict less the mark it took back): +$400 for ✘ −$200 then ✔. */

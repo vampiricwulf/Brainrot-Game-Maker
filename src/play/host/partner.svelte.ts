@@ -615,10 +615,17 @@ export function createPartner(host: PartnerHost) {
   /** Each for themselves: the others who can still get it (not marked yet), in the players' order. */
   const rivalsOpen = (): string[] => (partner && rivalsOn(partner) ? rivalIds(partner).filter((id) => !partnerMarks[id]) : []);
 
-  /** "Who got it? Press their number (1–4), or Shift+Enter for ✘ Missed". */
+  /**
+   * "Who got it? Press their number (2–5) and Enter, …": the numbers of the others who can still get it (never the
+   * picker's: that would be an ordinary award), a run as "2–5", else a list "2, 4, 5".
+   */
   function whoGotIt(): string {
-    const n = Math.min(9, session.players.length) || 9;
-    return `Who got it? Press their number (1–${n}) and Enter, or click their name · Shift+Enter: ✘ Missed`;
+    const nums = rivalsOpen()
+      .map((id) => session.players.findIndex((p) => p.id === id) + 1)
+      .filter((n) => n > 0 && n <= 9);
+    const run = nums.length > 2 && nums.every((n, i) => !i || n === nums[i - 1] + 1);
+    const which = !nums.length ? '' : run ? ` (${nums[0]}–${nums[nums.length - 1]})` : ` (${nums.join(', ')})`;
+    return `Who got it? Press their number${which} and Enter, or click their name · Shift+Enter: ✘ Missed`;
   }
 
   /**
@@ -639,7 +646,7 @@ export function createPartner(host: PartnerHost) {
     if (e.repeat) return true;
     // Each for themselves: one of the others picked by number, then Enter, is who got it (✔ Got it for them alone, the
     // rest 0), not an award that would leave the rest open for a later ✔ to score them too.
-    if (rivalsOn(s) && s.stage === 'live' && !e.shiftKey && selected.length === 1 && rivalsOpen().includes(selected[0]) && !partnerJudged) {
+    if (rivalsOn(s) && !e.shiftKey && selected.length === 1 && rivalsOpen().includes(selected[0]) && !partnerJudged) {
       if (!partnerTooSoon(e)) partnerJudge(true, selected[0]);
       return true;
     }

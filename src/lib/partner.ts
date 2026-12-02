@@ -146,7 +146,9 @@ export function setPartnerGame(clue: Clue, game: PartnerGame): void {
     const kept = (['includePicker', 'typeGuess', 'steal', 'sides', 'sideCount', 'sideScore', 'rivals'] as const).flatMap((k) =>
       was[k] === undefined ? [] : [[k, was[k]]],
     );
-    clue.partner = { ...gameRules(game), ...Object.fromEntries(kept) };
+    // (Each for themselves: who gives is part of the setting (the race to guess when the picker gives), so it stays.)
+    const giver = was.rivals && was.giver ? { giver: was.giver } : {};
+    clue.partner = { ...gameRules(game), ...Object.fromEntries(kept), ...giver };
   }
   // The old game's starting cards, still empty and going where they started: the new game's replace them (Split clue
   // gets its Half B card). A card with anything on it, a name, or one sent elsewhere, stays.
@@ -492,7 +494,7 @@ export function sideMoveLabel(s: PartnerState, id: Id, name: string, picker: str
 export function sidesText(session: Seats, s: PartnerState): string {
   const name = (id: Id) => session.players.find((p) => p.id === id)?.name ?? '?';
   const { picker, partner } = sideIds(s);
-  if (rivalsOn(s) && picker.length === 1 && partner.length > 1) return `${name(picker[0])} vs each of the others`;
+  if (rivalsOn(s) && everyoneElse(s, session.players.length)) return `${name(picker[0])} vs each of the others`;
   if (everyoneElse(s, session.players.length)) return `${name(picker[0])} vs everyone else`;
   return `${picker.map(name).join(', ') || '?'} vs ${partner.map(name).join(', ') || 'nobody yet'}`;
 }
