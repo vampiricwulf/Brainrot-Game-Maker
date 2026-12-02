@@ -1847,6 +1847,7 @@
   const choicesNote = $derived(phones.choicesNote);
   const answersNote = $derived(phones.answersNote);
   const phonesDown = $derived(phones.phonesDown);
+  const phonesPaused = $derived(phones.phonesPaused);
   const {
     setBuzzSetting,
     ordinal,
@@ -6438,6 +6439,7 @@
         inQueue={queueRows.map((r) => r.id)}
         onrolltie={rollTie}
         {phonesDown}
+        {phonesPaused}
         {passNames}
         passedIds={passed.map((x) => x.seatId)}
         {allPassed}

@@ -1342,3 +1342,36 @@ describe('the host’s mark on words a phone sent by itself (autoSentMark)', () 
     });
   });
 });
+
+describe('⬛ Cover holds the phones (hostState `held`)', () => {
+  const game = jeopardyGame();
+  game.players = [
+    { id: 'a', name: 'Ann', color: '#ff0000' },
+    { id: 'b', name: 'Bo', color: '#00ff00' },
+  ];
+
+  it('open buzzers go as closed, with no early penalty, and the phones say paused', () => {
+    const session = newSession(game);
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const armed = buzzClueOpened(newBuzz(3), true);
+    const st = hostState(game, session, armed, 1000, { held: true });
+    expect(st).toMatchObject({ phase: 'closed', armId: 4, earlyLockMs: 0, held: true });
+    expect(phoneView(st, 'a').paused).toBe(true);
+    // Closed (the host reading) and answering stay as they are, held too.
+    expect(hostState(game, session, buzzClueOpened(newBuzz(3), false), 1000, { held: true })).toMatchObject({ phase: 'closed', earlyLockMs: 0, held: true });
+    expect(hostState(game, session, buzzTake(armed, 'a')!, 1000, { held: true })).toMatchObject({ phase: 'answering', answering: 'a', held: true });
+    // Not covered: as before.
+    const free = hostState(game, session, armed, 1000);
+    expect(free).toMatchObject({ phase: 'armed', earlyLockMs: 1000 });
+    expect(free.held).toBeUndefined();
+    expect(phoneView(free, 'a').paused).toBeUndefined();
+  });
+
+  it('answers or wagers asked for are held (still open); with nothing going on, nothing is', () => {
+    const session = newSession(game);
+    const answers = { id: 'q', open: true, seats: [{ id: 'a' }] };
+    expect(hostState(game, session, newBuzz(), 0, { held: true, answers })).toMatchObject({ held: true, answers: { open: true } });
+    expect(hostState(game, session, newBuzz(), 0, { held: true, answers: { ...answers, open: false } }).held).toBeUndefined();
+    expect(hostState(game, session, newBuzz(), 0, { held: true }).held).toBeUndefined();
+  });
+});

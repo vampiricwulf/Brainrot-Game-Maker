@@ -801,8 +801,8 @@ const serverNow = () => Date.now() + offset;
 /** at: when the press happened (an event's timeStamp, same clock as performance.now()). */
 function buzz(at = performance.now()): void {
   if (!view || view.phase === 'lobby') return;
-  // Passed: the buzzer does nothing until the pass is taken back.
-  if (view.pass?.passed) return;
+  // Passed: the buzzer does nothing until the pass is taken back. Paused (the host covered the screen): nothing either.
+  if (view.pass?.passed || view.paused) return;
   lastPress = performance.now();
   lostArm = -1;
   const reactMs = litArm === view.armId && view.phase === 'armed' ? Math.max(0, Math.round(at - litAt)) : undefined;
@@ -1565,7 +1565,9 @@ function renderBuzz(v: PhoneView): void {
   const sym = v.currency ?? '';
   // Wagers: the player's own box instead of the buzzer (or what's locked in; someone else wagering; sitting out).
   const wager = v.phase === 'lobby' && v.wager ? v.wager : null;
-  const boxUp = !!wager?.mine && wager.open;
+  /** The host covered the screen: everything waits (no buzzing; a box goes, its words kept, till it comes off). */
+  const paused = !!v.paused;
+  const boxUp = !!wager?.mine && wager.open && !paused;
   // The question while its clue is on (or answers are asked for it), what's on over it ("Science · $800"); above the
   // wager box, what's on screen ("Final Jeopardy! · US Presidents", "Daily Double — you're up!"; a Daily Double's
   // category over it, "Science · Daily Double", and its question once it shows). Written only when they change, so a
@@ -1579,7 +1581,7 @@ function renderBuzz(v: PhoneView): void {
   $('wager-form').hidden = !boxUp;
   // A ✍ clue: the answer box instead of the buzzer while answers are open.
   const ans = !boxUp && v.answer?.mine ? v.answer : null;
-  const ansUp = !!ans?.open;
+  const ansUp = !!ans?.open && !paused;
   $('answer-form').hidden = !ansUp;
   // Teams: you is your team; member is the name this phone joined it as.
   const team = !!v.teams;
@@ -1647,9 +1649,9 @@ function renderBuzz(v: PhoneView): void {
   }
   // (The answer box says its question as it opens: again if it opens again.)
   if (!ansUp) saidAsked = '';
-  // Words not sent are kept for their round only.
-  if (!ansUp) saveDraft('answer');
-  if (!boxUp) saveDraft('wager');
+  // Words not sent are kept for their round only (paused, the box comes back with them).
+  if (!ansUp && !paused) saveDraft('answer');
+  if (!boxUp && !paused) saveDraft('wager');
   // (A box in the buzzer's place: no Pass under it.)
   if (boxUp || ansUp) $('pass').hidden = true;
   drawClock();
@@ -1657,7 +1659,7 @@ function renderBuzz(v: PhoneView): void {
   if (ansUp) return renderAnswer(v, ans!, sym);
   if (!ans) ((answerFor = ''), (answerErr = ''));
   answerTap = pickToShow = '';
-  wagerFor = '';
+  if (!paused) wagerFor = '';
   wagerErr = '';
   const left = Math.ceil((lockedUntil - serverNow()) / 1000);
   const mine = result && result.armId === v.armId ? result : null;
@@ -1689,7 +1691,11 @@ function renderBuzz(v: PhoneView): void {
     passSent = null;
     clearTimeout(passTimer);
   }
-  if (ans && !ans.open && v.statusOff && v.status) {
+  if (paused) {
+    // The host covered the screen ("Be right back"): no buzzing, answers or wagers till it comes off.
+    [cls, big, small] = ['off', 'Paused', 'The host paused the game: wait a moment'];
+    greyed = true;
+  } else if (ans && !ans.open && v.statusOff && v.status) {
     // A partner clue's guess, locked (judged, or the answer is up): how it went, over what this seat sent.
     greyed = v.phase === 'lobby';
     // (A guess typed and not sent that went by itself says so, short: under the status, the words still show.)
@@ -1880,7 +1886,7 @@ function renderBuzz(v: PhoneView): void {
   b.setAttribute('aria-label', sentences(heard));
   if (greyed) b.setAttribute('aria-disabled', 'true');
   else b.removeAttribute('aria-disabled');
-  renderPass(v, !b.hidden && v.phase !== 'lobby', team);
+  renderPass(v, !b.hidden && v.phase !== 'lobby' && !paused, team);
   const hostGone = renderFoot(v, sym);
   // (Cards up: the line over them is what's said, not the hidden buzzer's.)
   const said = cardsUp && plain ? [cardBig, cardSmall] : heard;

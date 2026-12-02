@@ -184,6 +184,7 @@
     tieNames = '',
     onrolltie,
     phonesDown = '',
+    phonesPaused = false,
     passNames = '',
     passedIds = [],
     allPassed = false,
@@ -341,6 +342,8 @@
     onrolltie?: () => void;
     /** Buzzer mode with no buzzer room to reach: why phones can't buzz (said instead of "Buzzers open"). */
     phonesDown?: string;
+    /** Phone buzzers under ⬛ Cover: the phones are paused (no buzzing, answers or wagers) till it comes off. */
+    phonesPaused?: boolean;
     /** Phone buzzers: who passed on the open clue from their phone ("Ann, Bob"; teams "Red team (Zoe)"). */
     passNames?: string;
     /** Phone buzzers: the players who passed on the open clue (their chips fade, with a "passed" tag). */
@@ -1983,6 +1986,8 @@
           <div class="row buzzrow" data-buzzrow>
             {#if phonesDown && !selected.length && buzz?.phase !== 'answering'}
               <span class="phones-down" role="status">{phonesDown}</span>
+            {:else if phonesPaused && !selected.length && buzz?.phase !== 'answering'}
+              <span class="phones-down" role="status" data-phones-paused>⏸ Buzzers paused under the cover: phones can’t buzz till it comes off (K)</span>
             {/if}
             {#if tieNames}
               <span class="tie" role="status">Tie: {tieNames}</span>
@@ -1998,7 +2003,7 @@
               <span class="passed-all" role="status">Everyone passed: reveal the answer, or ↺ Reset to let them all buzz again</span>
             {:else if buzz?.phase === 'armed' && !selected.length}
               <!-- (Once anyone has passed, their names get this hint's room.) -->
-              {#if !phonesDown && !passNames}
+              {#if !phonesDown && !phonesPaused && !passNames}
                 <span class="muted hint">🔔 Buzzers open: the fastest phone answers ({touchScreen.on ? 'or tap a player' : `1–${pickN} picks by hand`})</span>
               {/if}
             {:else if buzzClosed && gotIt}

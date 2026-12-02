@@ -307,6 +307,13 @@ export interface HostState {
    * answers lock).
    */
   timer?: PhoneTimer | null;
+  /**
+   * Added later: the host covered the screen (⬛ Cover) mid-clue or while asking for answers or wagers: everything waits.
+   * No buzz counts (none is early either: no penalty), and no answer, wager or pass is taken, though the rounds stay
+   * open. The host sends the buzzers closed meanwhile (an older room still takes no buzz in the race), and opens them
+   * with a new armId after it.
+   */
+  held?: boolean;
 }
 
 /**
@@ -559,6 +566,8 @@ export interface PhoneView {
   verdict?: AnswerVerdict;
   /** Added later: the host's countdown (HostState.timer), while answers or wagers are asked for. */
   timer?: PhoneTimer;
+  /** Added later: the host covered the screen (HostState.held): no buzzing, answers or wagers until it comes off. */
+  paused?: true;
 }
 
 /**
@@ -672,6 +681,7 @@ export function phoneView(
     ...(s.locked ? { locked: true as const } : {}),
     ...(seat && s.verdicts?.[seat.id] ? { verdict: { ...s.verdicts[seat.id] } } : {}),
     ...(seat && s.timer && (s.answers || s.wager) ? { timer: { ...s.timer } } : {}),
+    ...(s.held ? { paused: true as const } : {}),
   };
 }
 

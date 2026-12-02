@@ -1608,6 +1608,7 @@ export class Room {
     const result = (outcome: 'pending' | 'late' | 'early' | 'locked', extra: { lockedUntil?: number } = {}) =>
       this.deps.toPhone(p.conn, { t: 'result', armId, outcome, ...extra });
     if ((st.phase === 'closed' && st.done) || st.answerShown) return result('late'); // the clue is over: no penalty
+    if (st.held) return result('late'); // ⬛ Cover: nothing counts under it, and nothing is early
     // Teams: an early buzz locks the one who jumped, not their teammates.
     const member = st.teams && p.member && this.s.members?.[p.member] ? p.member : undefined;
     if (st.phase === 'closed') {
@@ -1691,7 +1692,8 @@ export class Room {
     if (!st || !ask || !p.seatId) return undefined;
     const seatId = p.seatId;
     const mine = this.s.passes?.id === ask.id ? this.s.passes.seats[seatId] : undefined;
-    const open = st.phase !== 'lobby' && !(st.phase === 'closed' && st.done) && !st.answerShown;
+    // (Under ⬛ Cover nothing changes: no pass, nor one taken back.)
+    const open = st.phase !== 'lobby' && !(st.phase === 'closed' && st.done) && !st.answerShown && !st.held;
     const race = this.s.race;
     const out = !!p.member && !!this.s.clueOut?.includes(p.member);
     const can = mine
@@ -1786,6 +1788,8 @@ export class Room {
     const grace = !!by && !!kept?.lockedAt && now - kept.lockedAt <= AUTO_GRACE_MS;
     // (A seat the host has judged keeps the answer it was judged on.)
     if (!st || !ask || !(ask.open || grace) || ask.id !== id || !seat || !p.seatId || seat.closed) return no('closed');
+    // (⬛ Cover: the round waits, open, till it comes off. Words sent as it locked under it still count.)
+    if (st.held && ask.open) return no('closed');
     if (by && kept?.seats[p.seatId] && !kept.seats[p.seatId].auto) return no('closed');
     if (!this.allow((p.answerRate ??= { start: 0, count: 0 }), ANSWER_RATE, ANSWER_WINDOW_MS)) return no('slow');
     const choice = pick === undefined ? undefined : ask.choices?.find((c) => c.id === pick);
@@ -1821,7 +1825,7 @@ export class Room {
     const no = (reason: WagerRefusal, max?: number) =>
       this.deps.toPhone(p.conn, { t: 'wagered', id: clip(id, 100), ok: false, reason, ...(max !== undefined ? { max } : {}) });
     const seat: WagerSeat | undefined = p.seatId ? ask?.seats.find((x) => x.id === p.seatId) : undefined;
-    if (!st || !ask || !ask.open || ask.id !== id || !seat || !p.seatId) return no('closed');
+    if (!st || !ask || !ask.open || ask.id !== id || !seat || !p.seatId || st.held) return no('closed');
     if (!this.allow((p.wagerRate ??= { start: 0, count: 0 }), WAGER_RATE, WAGER_WINDOW_MS)) return no('slow');
     if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 0 || amount > WAGER_MAX) return no('bad');
     if (ask.limit && amount > seat.max) return no('over', seat.max);
@@ -2028,6 +2032,7 @@ export class Room {
         // A buzz now would still get in line: someone else answers out of a race this seat hasn't buzzed in.
         const canQueue =
           !out &&
+          !st.held &&
           !this.passed(p.seatId) &&
           st.phase === 'answering' &&
           !st.answerShown &&
@@ -2216,6 +2221,7 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
   if (x.teams === true) extra.teams = true;
   if (x.colorPick === true) extra.colorPick = true;
   if (x.answerShown === true) extra.answerShown = true;
+  if (x.held === true) extra.held = true;
   if (isObj(x.answers) && typeof x.answers.id === 'string' && x.answers.id && x.answers.id.length <= 100 && Array.isArray(x.answers.seats)) {
     const aseats: AnswerAsk['seats'] = [];
     for (const a of x.answers.seats.slice(0, 64)) {

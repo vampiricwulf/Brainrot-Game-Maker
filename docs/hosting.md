@@ -290,6 +290,8 @@ The tools row works at any time, in any round:
 - **🤫 Send a card…** and **🎭 Deal…** (see [Secret cards](#secret-cards))
 
 `Esc` puts a tool away. **⬛ Cover** (`K` or `B`) shows a "Be right back" card; the countdown and any video wait under it.
+So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the
+cover comes off the buzzers open afresh.
 
 ![Two wheels spinning together](screenshots/wheels.png)
 

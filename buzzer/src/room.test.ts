@@ -3873,3 +3873,62 @@ describe('passes', () => {
     expect(g.hostLast('passes')!.seats).toEqual([]);
   });
 });
+
+describe('held (⬛ Cover: the host covered the screen)', () => {
+  const answers = { id: 'clue1', open: true, seats: [{ id: 'a' }, { id: 'b' }] };
+  const wager = { id: 'final:r9', kind: 'final' as const, open: true, seats: [{ id: 'a', max: 100 }] };
+
+  it('phones see it paused; a buzz then is neither early nor in the race, and nothing locks the seat', () => {
+    const g = game({ earlyLockMs: 1000 });
+    g.send({ t: 'state', state: state({ phase: 'closed', armId: 1, clue: { text: 'Q?' }, earlyLockMs: 0, held: true }) });
+    expect(g.pa.last('view')!.view.paused).toBe(true);
+    g.pa.send({ t: 'buzz', armId: 1 });
+    expect(g.pa.last('result')).toEqual({ t: 'result', armId: 1, outcome: 'late' });
+    expect(g.room.saved.earlyLocks).toEqual({});
+    // Uncovered: the buzzers open again with a new armId, and the phone that pressed under the cover may buzz.
+    g.arm(2);
+    expect(g.pa.last('view')!.view.paused).toBeUndefined();
+    g.pa.send({ t: 'buzz', armId: 2 });
+    g.tick(MAX_GRACE_MS);
+    expect(g.pa.last('result')?.outcome).toBe('first');
+  });
+
+  it('while answering, the others can’t get in line under it', () => {
+    const g = game();
+    g.arm(1);
+    g.pa.send({ t: 'buzz', armId: 1 });
+    g.tick(MAX_GRACE_MS);
+    g.send({ t: 'state', state: state({ phase: 'answering', armId: 1, answering: 'a', clue: { text: 'Q?' }, held: true }) });
+    expect(g.pb.last('view')!.view.canQueue).toBeUndefined();
+    g.pb.send({ t: 'buzz', armId: 1 });
+    expect(g.pb.last('result')?.outcome).toBe('late');
+    expect(g.room.saved.race?.queue.map((b) => b.seatId)).toEqual(['a']);
+  });
+
+  it('answers, wagers and passes wait: refused while held, the round still open (nothing locks)', () => {
+    const g = game();
+    g.send({ t: 'state', state: state({ phase: 'closed', armId: 1, clue: { text: 'Q?' }, answers, held: true }) });
+    g.pa.send({ t: 'answer', id: 'clue1', text: 'Doge' });
+    expect(g.pa.last('answered')).toMatchObject({ ok: false, reason: 'closed' });
+    expect(g.hostLast('answer')).toBeUndefined();
+    expect(g.room.saved.answers?.lockedAt).toBeUndefined();
+    g.send({ t: 'state', state: state({ phase: 'closed', armId: 1, clue: { text: 'Q?' }, answers }) });
+    g.pa.send({ t: 'answer', id: 'clue1', text: 'Doge' });
+    expect(g.hostLast('answer')).toMatchObject({ seatId: 'a', text: 'Doge' });
+
+    g.send({ t: 'state', state: state({ wager, held: true }) });
+    g.pa.send({ t: 'wager', id: 'final:r9', amount: 50 });
+    expect(g.pa.last('wagered')).toMatchObject({ ok: false, reason: 'closed' });
+    expect(g.hostLast('wager')).toBeUndefined();
+
+    g.send({ t: 'state', state: state({ phase: 'closed', armId: 3, clue: { text: 'Q?' }, pass: { id: 'c1@1' }, held: true }) });
+    expect(g.pa.last('view')!.view.pass?.can).toBeUndefined();
+    g.pa.send({ t: 'pass', id: 'c1@1', on: true });
+    expect(g.hostLast('passes')?.seats ?? []).toEqual([]);
+  });
+
+  it('cleanState keeps it only as true', () => {
+    expect(cleanState({ ...state(), held: true })?.held).toBe(true);
+    expect(cleanState({ ...state(), held: 'yes' })?.held).toBeUndefined();
+  });
+});

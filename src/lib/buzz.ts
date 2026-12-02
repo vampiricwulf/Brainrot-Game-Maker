@@ -968,6 +968,8 @@ export function hostState(
     pass?: PassAsk | null;
     verdicts?: Record<Id, AnswerVerdict> | null;
     timer?: PhoneTimer | null;
+    /** ⬛ Cover is on: what's going on waits (HostState.held), if anything is (a clue, answers or a wager asked for). */
+    held?: boolean;
   } = {},
 ): HostState {
   // A Daily Double keeps the buzzers out, but while its wager is asked for (or locked, the question up) the phones get
@@ -977,13 +979,15 @@ export function hostState(
   // The Final's question goes along with its answers (never on the wager screen: there are none asked then).
   const fin = session.phase === 'final' && extra.answers ? currentFinal(session, game) : undefined;
   const seats = session.players.map((p) => ({ id: p.id, name: clip(p.name.trim(), SEAT_NAME_MAX), color: p.color }));
+  // Under ⬛ Cover: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.
+  const held = !!extra.held && (b.phase !== 'lobby' || !!extra.answers?.open || !!extra.wager?.open);
   return {
     title: clip(game.title, 200),
     seats,
     // Teams: phones join a team the host made (no new players from phones). A full game takes nobody new: its phones
     // don't offer ＋ I'm new, and those waiting are turned away.
     allowNew: !!game.settings.phoneJoin && !teamsOn(game.settings) && session.players.length < game.settings.maxPlayers,
-    phase: b.phase,
+    phase: held && b.phase === 'armed' ? 'closed' : b.phase,
     armId: b.armId,
     clue: info
       ? {
@@ -1001,7 +1005,7 @@ export function hostState(
     answering: b.phase === 'answering' ? b.answering : null,
     ...(b.phase === 'answering' && b.rollOrder?.length ? { rollOrder: b.rollOrder.filter((id) => seats.some((s) => s.id === id)) } : {}),
     lockedOut: b.phase === 'lobby' ? [] : b.lockedOut.filter((id) => seats.some((s) => s.id === id)),
-    earlyLockMs,
+    earlyLockMs: held ? 0 : earlyLockMs,
     scores: Object.fromEntries(session.players.map((p) => [p.id, score(session, p.id)])),
     // Added later (an older room drops them).
     ...(b.phase === 'closed' && b.done ? { done: { by: b.doneBy && seats.some((s) => s.id === b.doneBy) ? b.doneBy : null } } : {}),
@@ -1032,6 +1036,7 @@ export function hostState(
     // (Each player's own verdict on the open buzz-in clue, from the moment it's judged.)
     // (The countdown only while phones are asked for answers or wagers: then a player looks down, not at the stream.)
     ...(extra.timer && (extra.answers || extra.wager) ? { timer: extra.timer } : {}),
+    ...(held ? { held: true } : {}),
     ...(extra.verdicts && info ? { verdicts: Object.fromEntries(Object.entries(extra.verdicts).filter(([id]) => seats.some((x) => x.id === id))) } : {}),
   };
 }

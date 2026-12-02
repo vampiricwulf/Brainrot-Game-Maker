@@ -15,6 +15,7 @@ import { windowCards } from '../../lib/cardwindow';
 import { cardWindow, feedCardWindow } from '../../lib/cardwindow.svelte';
 import { overlayDoneAt } from '../../lib/live';
 import {
+  buzzArm,
   buzzIdle,
   buzzMissed,
   buzzTake,
@@ -318,6 +319,7 @@ export function createPhones(host: PhonesHost) {
       pass: passNow,
       verdicts: phonesOn ? buzzVerdicts(game, session, markSince) : null,
       timer: phoneTimer(app.live.timer, roomClockOffset()),
+      held: !!app.live.cover,
     });
   }
 
@@ -562,11 +564,32 @@ export function createPhones(host: PhonesHost) {
 
   // Whatever the phones need to know (the players, scores, the buzzers, the clue's words) goes to the room as it changes.
   let sentPhase = '';
+  /** The opening the buzzers were held on under ⬛ Cover (sent closed): taken off, they open with a new one. */
+  let heldArm: number | null = null;
   $effect(() => {
     if (!phonesOn || remote.status === 'off' || remote.status === 'error') return;
     // Not before the room has said what it can do (a reload connects afresh): a state worked out before would leave out
     // the 🤫 cards it takes, and the room would take them off the phones and count their late rule again from then.
     if (!remote.welcomed) return;
+    const covered = !!app.live.cover;
+    if (covered && buzz.phase === 'armed') heldArm = buzz.armId;
+    else if (!covered && heldArm !== null) {
+      const was = heldArm;
+      heldArm = null;
+      // Uncovered: the buzzers open afresh (BUZZ! lights up again on the phones, reaction times count from then), before
+      // the room hears them open on the old opening.
+      if (buzz.phase === 'armed' && buzz.armId === was) {
+        const b = buzz;
+        return untrack(() =>
+          setBuzz(
+            buzzArm(
+              b,
+              session.players.map((p) => p.id),
+            ),
+          ),
+        );
+      }
+    }
     const st = roomState();
     // The buzzers opening goes at once (players are racing).
     const now = st.phase !== sentPhase && st.phase === 'armed';
@@ -682,6 +705,18 @@ export function createPhones(host: PhonesHost) {
             ? `⚠ Phones not connected: ${remote.error || 'the buzzer room was lost'} (📱 chip). 1–9 still pick.`
             : '⚠ Phones not connected: the buzzer room can’t be reached right now, so phones can’t buzz. 1–9 still pick.',
   );
+  /** ⬛ Cover is on with phones in the room: they're paused (the state sent is held), and the host panel says so. */
+  const phonesPaused = $derived(phonesOn && !app.pregame && remote.status === 'online' && !!app.live.cover);
+  // Covered while phones are asked for answers or wagers (no buzzer row to say it): the host hears they wait too.
+  let pausedSaid = false;
+  $effect(() => {
+    const on = phonesPaused;
+    untrack(() => {
+      if (on && !pausedSaid && buzz.phase === 'lobby' && (phoneAnswerAsk()?.open || phoneWagerAsk()?.open))
+        toast('⏸ Phones paused under the cover: answers and wagers wait till it comes off', 4000);
+      pausedSaid = on;
+    });
+  });
   // The room turned this game away for good mid-game (it ended, or another window took it): the host is told why, once
   // (the panel line and the 📱 chip keep saying it).
   let lostSaid = '';
@@ -809,6 +844,9 @@ export function createPhones(host: PhonesHost) {
     },
     get answersNote() {
       return answersNote;
+    },
+    get phonesPaused() {
+      return phonesPaused;
     },
     get phonesDown() {
       return phonesDown;

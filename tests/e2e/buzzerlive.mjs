@@ -290,10 +290,38 @@ try {
     .click();
   await big(p1).getByText('Get ready…').waitFor();
   assert(true, 'opening a clue tells the phones to get ready (buzzers still closed)');
+
+  // ---------- ⬛ Cover (K) pauses the phones: no early penalty under it, and the buzzers open afresh after it ----------
+  const pausedLine = hostPanelIn(host).locator('[data-phones-paused]');
+  await host.keyboard.press('k');
+  await big(p1).getByText('Paused').waitFor();
+  assert((await small(p1).innerText()) === 'The host paused the game: wait a moment', 'K mid-clue: the phones say the game is paused');
+  await pausedLine.waitFor();
+  assert(true, 'and the host panel says the buzzers are paused under the cover');
+  await press(p1);
+  await sleep(400);
+  assert((await big(p1).innerText()) === 'Paused', 'a press under the cover does nothing (no "Too early")');
+  await host.keyboard.press('k');
+  await big(p1).getByText('Get ready…').waitFor();
+  assert(await pausedLine.isHidden(), 'K again: "Get ready…" on the phones, with no early lock for the press under the cover');
   await host.keyboard.press('u');
   await big(p1).getByText('BUZZ!').waitFor();
   await big(p2).getByText('BUZZ!').waitFor();
   assert(true, 'U opens the buzzers on both phones');
+  const armsBefore = Object.keys(taps.get(p2).armedAt).map(Number);
+  await host.keyboard.press('k');
+  await big(p2).getByText('Paused').waitFor();
+  await press(p2);
+  await sleep(400);
+  assert((await big(p2).innerText()) === 'Paused' && (await selected()).length === 0, 'the buzzers open, K pauses them: a press under the cover picks nobody');
+  await host.keyboard.press('k');
+  await big(p1).getByText('BUZZ!').waitFor();
+  await big(p2).getByText('BUZZ!').waitFor();
+  const armsAfter = Object.keys(taps.get(p2).armedAt).map(Number);
+  assert(
+    Math.max(...armsAfter) > Math.max(...armsBefore) && (await pausedLine.isHidden()),
+    `uncovered, BUZZ! lights up again on a new opening (${Math.max(...armsBefore)} → ${Math.max(...armsAfter)})`,
+  );
 
   // Player 2 buzzes first.
   await press(p2);
