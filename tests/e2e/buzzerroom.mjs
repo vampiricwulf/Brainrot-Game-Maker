@@ -1148,6 +1148,21 @@ try {
   setState({ status: null, wager: null });
   await big(cat).getByText('Cat').waitFor();
 
+  // The answer, once the host shows it on screen: "Answer: …" under the question on every phone, never before.
+  setState({ phase: 'closed', clue: { text: 'The longest river in Africa', caption: 'Rivers · $400' } });
+  await big(ann).getByText('Get ready…').waitFor();
+  assert(await ann.locator('#clue-answer').isHidden(), 'the question up, its answer not on screen: no answer on the phone');
+  setState({ done: { by: 'c' }, answerShown: true, shownAnswer: 'What is the Nile?' });
+  for (const p of [ann, cat]) await p.locator('#clue-answer', { hasText: 'Answer: What is the Nile?' }).waitFor();
+  const [qBox, aBox] = await ann.evaluate(() => ['clue', 'clue-answer'].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
+  assert(
+    aBox.top >= qBox.bottom - 1 && (await big(ann).innerText()) === 'Cat got it',
+    `the answer on screen: “Answer: What is the Nile?” under the question on every phone, “Cat got it” still on the button (${qBox.bottom} ≤ ${aBox.top})`,
+  );
+  setState({ phase: 'lobby', clue: null, done: null, answerShown: undefined, shownAnswer: undefined });
+  await ann.locator('#clue-answer').waitFor({ state: 'hidden' });
+  assert(true, 'the clue over: the answer goes with it');
+
   // The browser says the phone went offline (out of Wi-Fi range): "Reconnecting…" covers the buzzer at once, not after
   // half a minute of unanswered pings; online again, it's back in its seat.
   const coveredAtOnce = await ann.evaluate(() => {

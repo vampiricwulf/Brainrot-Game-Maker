@@ -667,8 +667,12 @@ export function createPhones(host: PhonesHost) {
       settings: $state.snapshot(game.settings),
       ...(cards ? { cards } : {}),
     };
-    // (Not the last game's places: after ▶ Next game… the phones wait for the next one.)
-    const { over: _over, ...st } = hostState(game, session, buzzIdle(buzz), earlyMs, { status: { text: SETTING_UP }, locked: !!r.locked, cards });
+    // (Not the last game's places: after ▶ Next game… the phones wait for the next one. Nor an answer that was on screen.)
+    const {
+      over: _over,
+      shownAnswer: _shown,
+      ...st
+    } = hostState(game, session, buzzIdle(buzz), earlyMs, { status: { text: SETTING_UP }, locked: !!r.locked, cards });
     sendHostState(st, true);
     keepRoomOpen = true;
     kept.room = saved;

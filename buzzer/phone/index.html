@@ -89,6 +89,8 @@
           <!-- The question only, fitted to the room left (main.ts fitClue); past that it scrolls, ▼ More over it. -->
           <p id="clue" dir="auto"></p>
           <button id="clue-more" type="button" class="more-pill" aria-controls="clue" aria-label="Show more of the question" hidden>▼ More</button>
+          <!-- The answer, once the host has shown it on screen (never before): "Answer: …". -->
+          <p id="clue-answer" dir="auto" hidden></p>
           <!-- The status line, when cards take the buzzer's place: over them on a phone, beside them on its side. -->
           <p id="card-status" hidden><span id="card-status-big" dir="auto"></span><span id="card-status-small" dir="auto"></span></p>
           <p id="host-note" class="warn-note" hidden>The host’s connection dropped: waiting for them…</p>

@@ -1467,7 +1467,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
    switch in its editor, as a ✍ clue's) they tap one instead, the choices show on stream under the question (the right
    one lit with the answer), and each reveal says whether a pick is the one marked ✔ Right. Unticked, the choices are
    kept but unused: the editor shows them dimmed and out of reach, with a line saying to tick ✍ to use them.
-3. Answer reveal.
+3. Answer reveal. With phone buzzers, from here on (through the reveals) every phone shows the answer's words under
+   the question (`HostState.shownAnswer`, "Answer: …"), as on a clue once its answer is revealed; never before.
 4. **Per-player reveal**, one at a time in an order the host chooses: a typed answer first (show it, then mark ✔ / ✘,
    and the wager goes up with the mark; judging first puts it up too), otherwise show the wager, then mark ✔ / ✘; the
    score animates. The blue button (`N`) does Show wager ▶ and Next player ▶, or with a typed answer Show answer ▶

@@ -27,6 +27,8 @@ import {
   places,
   rebaseSession,
   removePlayer,
+  reveal,
+  unreveal,
   setScore,
   undo,
 } from './session';
@@ -288,6 +290,47 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(phoneView({ ...q, wager: undefined }, 'b').clue).toBeNull();
   });
 
+  it('the answer goes to the phones once it is on screen, never before (and goes again with an Undo of the reveal)', () => {
+    const { game, session } = setup();
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const closed = buzzClueOpened(newBuzz(), false);
+    // Before the reveal: closed, armed, answering, a ✍ clue's answers asked for.
+    for (const b of [closed, buzzArm(closed, P), buzzTake(buzzArm(closed, P), 'a')!])
+      expect(JSON.stringify(hostState(game, session, b, 0))).not.toContain('Shiba');
+    expect(JSON.stringify(hostState(game, session, newBuzz(), 0, { answers: { id: 'c', open: true, seats: [{ id: 'a' }] } }))).not.toContain('Shiba');
+    // Revealed: its words (never a secret box's, nor host notes), and every phone shows them.
+    reveal(session);
+    const s = hostState(game, session, buzzDone(buzzTake(buzzArm(closed, P), 'a')!), 0);
+    expect(s.shownAnswer).toBe('What is Shiba Inu?');
+    expect(JSON.stringify(s)).not.toContain('SECRET');
+    expect(JSON.stringify(s)).not.toContain('NOTE');
+    for (const seat of ['a', 'b', null]) expect(phoneView(s, seat).shownAnswer).toBe('What is Shiba Inu?');
+    // Taken off the screen again: gone from the phones.
+    unreveal(session);
+    expect(JSON.stringify(hostState(game, session, closed, 0))).not.toContain('Shiba');
+    // An answer slide with no words: nothing.
+    reveal(session);
+    (game.rounds[0] as BoardRound).categories[0].clues[0].answerSlide = textSlide('');
+    expect(hostState(game, session, closed, 0).shownAnswer).toBeUndefined();
+  });
+
+  it('the Final’s answer goes to the phones once it is on screen (and through the reveals), never before', () => {
+    const { game, session } = setup();
+    const f = game.rounds[1] as FinalRound;
+    f.answerSlide = textSlide('What is the Nile?');
+    goToRound(session, game, 1);
+    session.intro = null;
+    const has = () => JSON.stringify(hostState(game, session, newBuzz(), 0, { answers: finalAnswerAsk(game, session) })).includes('Nile');
+    expect([session.finalStep ?? 'wagers', has()]).toEqual(['wagers', false]);
+    finalNext(session, game);
+    expect([session.finalStep, has()]).toEqual(['question', false]);
+    finalNext(session, game);
+    expect([session.finalStep, has()]).toEqual(['answer', true]);
+    expect(hostState(game, session, newBuzz(), 0).shownAnswer).toBe('What is the Nile?');
+    finalNext(session, game);
+    expect([session.finalStep, has()]).toEqual(['reveal', true]);
+  });
+
   it('lets players pick their colour unless it is turned off or there are teams', () => {
     const { game, session } = setup();
     expect(hostState(game, session, newBuzz(), 0).colorPick).toBe(true);
@@ -298,7 +341,7 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(hostState(game, session, newBuzz(), 0).colorPick).toBeUndefined();
   });
 
-  it('during a clue: the question words and caption only, never the answer, notes, hidden text or media', () => {
+  it('during a clue: the question words and caption only (the answer once it shows), never notes, hidden text or media', () => {
     const { game, session } = setup();
     openClue(session, { round: 0, cat: 0, row: 0 }, game);
     applyScore(session, game, ['b'], 200, 'x');
@@ -309,7 +352,9 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(s.clue?.caption).toMatch(/^Memes · /);
     expect(s).toMatchObject({ phase: 'armed', lockedOut: ['a'], scores: { a: 0, b: 200 } });
     const json = JSON.stringify(s);
-    for (const leak of ['Shiba', 'HOST NOTE', 'LAYER NOTE', 'SECRET', 'img1', 'answerSlide', 'What is', 'hostNotes', 'media']) expect(json).not.toContain(leak);
+    for (const leak of ['HOST NOTE', 'LAYER NOTE', 'SECRET', 'img1', 'answerSlide', 'hostNotes', 'media']) expect(json).not.toContain(leak);
+    // (Revealed: its words, as on screen.)
+    expect(s.shownAnswer).toBe('What is Shiba Inu?');
     expect(Object.keys(s).sort()).toEqual([
       'allowNew',
       'answerShown',
@@ -323,6 +368,7 @@ describe('hostState (what the buzzer room is told)', () => {
       'phase',
       'scores',
       'seats',
+      'shownAnswer',
       'title',
     ]);
   });
@@ -1174,10 +1220,11 @@ describe('phoneStatus: a 🤝 partner clue (partner-clues spec §19.4, a room th
     openClue(session, { round: 0, cat: 0, row: 1 }, g);
     return { g, session, s: session.partner! };
   }
-  /** Nothing of a card in the phones' line or the rest of what the room is told. */
+  /** Nothing of a card in the phones' line or the rest of what the room is told (the answer only once it's on screen). */
   const noCard = (g: ReturnType<typeof setup>['g'], session: ReturnType<typeof setup>['session']) => {
     const said = JSON.stringify([phoneStatus(g, session), hostState(g, session, buzzIdle(newBuzz(3)), 0, { status: phoneStatus(g, session) })]);
-    expect(said).not.toMatch(/xyzzy|secret-pic|Shrek|cards/);
+    expect(said).not.toMatch(/xyzzy|secret-pic|cards/);
+    if (!session.revealed) expect(said).not.toContain('Shrek');
   };
 
   it('each moment: who needs a partner, the pair, who plays which part, how it went, then who played which', () => {

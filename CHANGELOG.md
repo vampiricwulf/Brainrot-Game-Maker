@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- Phones show the answer once it's on screen: "Answer: …" under the question after 👁 Reveal answer, and in the Final from its answer on through the reveals (never before).
 - The player holding up the Final is told: once a player's wager is in, their phone says whom the question still waits on ("Waiting on Cat…"), and the last phone missing says "Everyone's waiting on your wager".
 - A phone's wager box says where the player stands, as well as their score and max: "2nd of 3 · $400 behind" the leader, or "1st of 3 · $200 ahead" of the next (teams: among the teams).
 - Phones in a board game round say whose turn it is, and "Your turn!" on that player's phone (their team's, with teams).

@@ -9,7 +9,8 @@
  *   phone measures its reaction time; the room checks it against that phone's round trip and collects buzzes for a
  *   short grace window before deciding). It moves to 'answering' on its own (so a second buzz can never also win),
  *   tells the host, and the host follows.
- * - Phones only ever see phoneView(): never answers, notes, media or other players' tokens, except the private cards the
+ * - Phones only ever see phoneView(): never answers (until one is on screen: shownAnswer), notes, media or other
+ *   players' tokens, except the private cards the
  *   host sent to that phone (HostState.cards). A card holds whatever the host put on it, the answer included if the host
  *   put it there.
  *
@@ -314,6 +315,11 @@ export interface HostState {
    * with a new armId after it.
    */
   held?: boolean;
+  /**
+   * Added later: the answer's words, once the answer is on screen (a clue's after 👁 Reveal answer, the Final's from its
+   * answer on through the reveals): never before. Phones show "Answer: …" under the question.
+   */
+  shownAnswer?: string;
 }
 
 /**
@@ -574,6 +580,8 @@ export interface PhoneView {
    * ahead of the next (0 when tied); otherwise how far behind the leader. Scores are on stream, so nothing leaks.
    */
   rank?: PhoneRank;
+  /** Added later: the answer's words, once it's on screen (HostState.shownAnswer). */
+  shownAnswer?: string;
 }
 
 /** PhoneView.rank: "2nd of 6 · $400 behind". */
@@ -704,6 +712,7 @@ export function phoneView(
     ...(seat && s.timer && (s.answers || s.wager) ? { timer: { ...s.timer } } : {}),
     ...(s.held ? { paused: true as const } : {}),
     ...rankView(s, seat?.id),
+    ...(s.shownAnswer ? { shownAnswer: s.shownAnswer } : {}),
   };
 }
 

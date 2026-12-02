@@ -1142,7 +1142,9 @@ function fitClue(): void {
 function refitClue(sec: HTMLElement): void {
   const clue = $('clue');
   const cap = $('clue-cap');
-  const asked = `${cap.hidden ? '' : cap.textContent}\n${clue.textContent}`;
+  // (The answer under it too: coming, it takes room from the question.)
+  const shown = $('clue-answer');
+  const asked = `${cap.hidden ? '' : cap.textContent}\n${clue.textContent}\n${shown.hidden ? '' : shown.textContent}`;
   const kbd = keyboardUp();
   // (Multiple choice: which ones, as their buttons take the room a box would.)
   const box = ['wager-form', 'answer-form'].find((id) => !$(id).hidden) ?? '';
@@ -1592,6 +1594,15 @@ function renderBuzz(v: PhoneView): void {
   const cap = $('clue-cap');
   if (cap.textContent !== (q?.caption ?? '')) cap.textContent = q?.caption ?? '';
   cap.hidden = !q?.caption;
+  // The answer, once the host has shown it on screen (never sent before): under the question, said once as it comes.
+  const shown = v.shownAnswer ? `Answer: ${foldLines(v.shownAnswer)}` : '';
+  const answerEl = $('clue-answer');
+  if (answerEl.textContent !== shown) {
+    answerEl.textContent = shown;
+    answerEl.title = shown;
+    if (shown) news(shown);
+  }
+  answerEl.hidden = !shown;
   $('wager-form').hidden = !boxUp;
   // A ✍ clue: the answer box instead of the buzzer while answers are open.
   const ans = !boxUp && v.answer?.mine ? v.answer : null;

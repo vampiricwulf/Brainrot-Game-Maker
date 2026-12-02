@@ -990,6 +990,13 @@ export function hostState(
   // The Final's question goes along with its answers (never on the wager screen: there are none asked then).
   const fin = session.phase === 'final' && extra.answers ? currentFinal(session, game) : undefined;
   const seats = session.players.map((p) => ({ id: p.id, name: clip(p.name.trim(), SEAT_NAME_MAX), color: p.color }));
+  const shownSlide =
+    session.phase === 'clue' && session.revealed
+      ? currentClueInfo(session, game)?.clue.answerSlide
+      : session.phase === 'final' && (session.finalStep === 'answer' || session.finalStep === 'reveal')
+        ? currentFinal(session, game)?.answerSlide
+        : undefined;
+  const shown = shownSlide ? questionText(shownSlide, session.uncovered) : '';
   // Under ⬛ Cover: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.
   const held = !!extra.held && (b.phase !== 'lobby' || !!extra.answers?.open || !!extra.wager?.open);
   return {
@@ -1042,6 +1049,8 @@ export function hostState(
       : {}),
     ...(!game.settings.phoneColorsOff && !teamsOn(game.settings) ? { colorPick: true } : {}),
     ...(info && session.revealed ? { answerShown: true } : {}),
+    // (The answer's words once they're on screen: a clue's revealed, the Final's from its answer on. Never before.)
+    ...(shown ? { shownAnswer: shown } : {}),
     // (Players may pass on it: only while its buzzers are out.)
     ...(extra.pass && b.phase !== 'lobby' && info ? { pass: extra.pass } : {}),
     // (Each player's own verdict on the open buzz-in clue, from the moment it's judged.)

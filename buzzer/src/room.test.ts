@@ -1521,6 +1521,17 @@ describe('untrusted input', () => {
     expect('done' in plain || 'status' in plain || 'currency' in plain || 'locked' in plain).toBe(false);
   });
 
+  it('cleanState: the answer shown on screen (words only, cut at 1000 units), and every phone sees it', () => {
+    expect(cleanState({ ...state(), shownAnswer: 'What is the Nile?' })?.shownAnswer).toBe('What is the Nile?');
+    expect(cleanState({ ...state(), shownAnswer: 'a'.repeat(1200) })?.shownAnswer).toBe(`${'a'.repeat(999)}…`);
+    for (const bad of [42, '   ', null, { text: 'x' }]) expect(cleanState({ ...state(), shownAnswer: bad })).not.toHaveProperty('shownAnswer');
+    const g = game();
+    g.send({ t: 'state', state: state({ phase: 'closed', armId: 1, clue: { text: 'Q?' }, answerShown: true, shownAnswer: 'What is the Nile?' }) });
+    expect(g.pa.last('view')!.view.shownAnswer).toBe('What is the Nile?');
+    g.send({ t: 'state', state: state({ phase: 'closed', armId: 1, clue: { text: 'Q?' } }) });
+    expect(g.pa.last('view')!.view).not.toHaveProperty('shownAnswer');
+  });
+
   it('rate-limits each socket', () => {
     const g = game();
     g.pa.clear();

@@ -337,12 +337,15 @@ locks out the whole team. A room holds up to 24 phones.
 
 On a Daily Double or Final, players type their wager on their phone; it fills your wager box (marked 📱) and only you
 see it. The phone shows their max and won't send more (unless you ticked Ignore the limit), and over the box where
-they stand ("2nd of 3 · $400 behind", from the scores on stream). In a Final, once a player's wager is in their phone says whom
-the question still waits on ("Waiting on Cat…", names only), and the last one missing is told "Everyone's waiting on
-your wager". In a Final they type their
-answer too, and once you judge it in the reveals their phone says how it went ("✔ Right! +$1,200"). The same line, in
-green or red, shows on a ✍ clue's phones as you judge each answer, and on an ordinary buzz-in clue on the phone of the
-player you just marked ("✘ Wrong −$200"); an Undo takes it off the phone again.
+they stand ("2nd of 3 · $400 behind", from the scores on stream). In a Final, once a player's wager is in their phone
+says whom the question still waits on ("Waiting on Cat…", names only), and the last one missing is told "Everyone's
+waiting on your wager". In a Final they type their answer too, and once you judge it in the reveals their phone says
+how it went ("✔ Right! +$1,200"). The same line, in green or red, shows on a ✍ clue's phones as you judge each answer,
+and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"); an Undo takes it off the
+phone again.
+
+Once the answer is on screen (👁 Reveal answer, or the Final's answer and its reveals), every phone shows it under the
+question too ("Answer: What is the Nile?"), never before.
 
 While you run the countdown (`T`) on a ✍ clue or in the Final, each phone shows it over the answer or wager box
 ("⏱ 12 s left", amber in the last 5 seconds), paused, given 10 more seconds or put away as you do. At 0 it says
