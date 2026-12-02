@@ -366,10 +366,10 @@
     focusRoundTab(game.rounds[tab]?.id);
   }
 
-  /** The first screen's cards (✨ the sample, then a card a mode): the arrow keys go from one to another. */
+  /** The first screen's cards (✨ the sample, 🏫 the Classroom board, then a card a mode): the arrow keys go from one to another. */
   function cardKey(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !isArrow(e.key)) return;
-    const cards = [...document.querySelectorAll<HTMLElement>('.first-round .sample, .first-round .mode')];
+    const cards = [...document.querySelectorAll<HTMLElement>('.first-round .sample, .first-round .classroom, .first-round .mode')];
     const to = cardToward(
       cards.map((c) => c.getBoundingClientRect()),
       cards.indexOf(e.currentTarget as HTMLElement),
@@ -1812,11 +1812,27 @@
                   <b>💾 Save</b> makes a game file to move or share.
                 </p>
               {/if}
-              <button class="sample" use:oneShot onclick={showSample} onkeydown={cardKey}>
-                <span class="icon" aria-hidden="true">✨</span>
-                <b>Try a sample game</b>
-                <span class="muted small">An introduction, a small board, an adventure, a board game and a Final, all filled in and ready to play</span>
-              </button>
+              <!-- (The sample, and beside it the 🏫 Classroom board: a whole game for a class, ready to play. ＋ Add round's
+                   Classroom board is the round alone.) -->
+              <div class="samples">
+                <button class="sample" use:oneShot onclick={showSample} onkeydown={cardKey}>
+                  <span class="icon" aria-hidden="true">✨</span>
+                  <b>Try a sample game</b>
+                  <span class="muted small">An introduction, a small board, an adventure, a board game and a Final, all filled in and ready to play</span>
+                </button>
+                <button
+                  class="classroom"
+                  use:oneShot
+                  onclick={showClassroom}
+                  onkeydown={cardKey}
+                  title="A 4 × 5 board of school questions for a class: Team 1–4 take turns in seat order, misses cost nothing, no phones needed"
+                  data-classroom
+                >
+                  <span class="icon" aria-hidden="true">🏫</span>
+                  <b>Classroom board</b>
+                  <span class="muted small">Four teams in seat order, misses cost nothing</span>
+                </button>
+              </div>
               <!-- A card a mode: a blank round, and at most two templates to start from (＋ Add round has them all). -->
               <div class="modes" role="group" aria-label="Kinds of round (the arrow keys move between them)">
                 {#each Object.entries(ROUND_MODES) as [mode, m] (mode)}
@@ -1835,16 +1851,6 @@
                         {#each starts as t (t.label)}
                           <button class="small" use:oneShot title={t.hint} onclick={() => showNew(addTemplate(game, t))}>{t.label}</button>
                         {/each}
-                        <!-- (A whole game: the board, four teams and its rules, ready to play. ＋ Add round's Classroom board is the round alone.) -->
-                        {#if mode === 'board'}
-                          <button
-                            class="small"
-                            use:oneShot
-                            title="A 4 × 5 board of school questions for a class: Team 1–4 take turns in seat order, misses cost nothing, no phones needed"
-                            onclick={showClassroom}
-                            data-classroom>🏫 Classroom board</button
-                          >
-                        {/if}
                       </div>
                     {/if}
                   </div>
@@ -1944,7 +1950,7 @@
       gap: 8px;
     }
     .first-round .card > .mode,
-    .first-round > .sample {
+    .first-round .samples > button {
       padding-block: 13px;
     }
   }
@@ -1962,6 +1968,17 @@
   .first-round h2 {
     font-size: 20px;
   }
+  /* ✨ The sample, and the 🏫 Classroom board beside it (under it on a phone). */
+  .first-round .samples {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 12px;
+  }
+  @media (max-width: 600px) {
+    .first-round .samples {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   .first-round .modes {
     display: grid;
     /* Three, then two (wider): the five modes never leave one alone on a row. */
@@ -1975,7 +1992,8 @@
     grid-column: span 3;
   }
   .first-round .mode,
-  .first-round .sample {
+  .first-round .sample,
+  .first-round .classroom {
     display: flex;
     flex-direction: column;
     align-items: flex-start;

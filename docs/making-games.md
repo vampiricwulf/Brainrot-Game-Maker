@@ -32,8 +32,8 @@ video, audio or YouTube, arranged freely.
 - `Ctrl+C` on a tab copies the round; `Ctrl+V` pastes after it.
 - **＋ Add round** offers the five kinds of round first, then 📥 Import rounds… and 📋 Paste round, then the templates
   to start from (each one's tooltip says what it is). The **Classroom board** template is a 4 × 5 board of school
-  questions whose turns go round in seat order and whose misses cost nothing. On the first screen, the board card's
-  **🏫 Classroom board** makes a whole game of it: four teams (Team 1–4, rename them on ▶ Play) and no phones needed.
+  questions whose turns go round in seat order and whose misses cost nothing. On the first screen, **🏫 Classroom board**
+  (beside ✨ Try a sample game) makes a whole game of it: four teams (Team 1–4, rename them on ▶ Play) and no phones needed.
 - **📥 Import rounds…** brings rounds in from a `.brainrot` file or from a game exported as a web page. The worlds,
   wheels, dice, stats, items, shops and files a round uses come along with it. If something with the same name
   already exists but differs, it comes in as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed

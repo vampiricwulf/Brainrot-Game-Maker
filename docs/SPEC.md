@@ -637,8 +637,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   game show, host it on stream, players buzz in from their phones.", in a browser "Nothing to install.", and online a
   "Get the app ↗" link to the Releases page; one line that never wraps, its words cut short in a narrow window, all of
   them in its tooltip, the link always whole; it wraps on a phone, where the page scrolls), "Add your first round", one short line (New here? ✨ Try the sample, then ▶ Play it; in a
-  browser, that the work is kept in this browser and 💾 Save makes a file), ✨ Try a sample game, then a card a mode (a blank round) with at most two
-  templates in it to start from (＋ Add round has them all; the board's card also has **🏫 Classroom board**, a whole
+  browser, that the work is kept in this browser and 💾 Save makes a file), ✨ Try a sample game with **🏫 Classroom
+  board** beside it (under it on a phone), then a card a mode (a blank round) with at most two
+  templates in it to start from (＋ Add round has them all; 🏫 Classroom board is a whole
   game: a 4 × 5 board of school questions played in seat order, ⚖ Game rules' Misses cost nothing, Team 1–4 and no
   phone buzzers, one step, which New and Open… replace without asking while it's untouched, as the sample; ＋ Add
   round's Classroom board template is the round alone, with Misses cost nothing and Who picks: in seat order as its
