@@ -911,3 +911,21 @@ describe('Forge Phase 1: the Stats & items rows’ steps', () => {
     expect(statStep((g) => (g.settings.plates = 'none')).label).toBe('The score plates show: nothing but the score');
   });
 });
+
+describe('Forge Phase 1: ⚖ Game rules’ placement points', () => {
+  it('says the table, or the default once it’s cleared, whatever changed in it', () => {
+    expect(step((g) => (g.settings.placement = [5, 3, 2, 1, 0]))).toMatchObject({
+      label: 'Rule: Placement points = 5, 3, 2, 1, 0',
+      where: 'Play › Game rules',
+      place: { tab: 'play', part: 'rules' },
+    });
+    const set = sample();
+    set.settings.placement = [5, 3, 2, 1, 0];
+    const changed = structuredClone(set);
+    changed.settings.placement = [10, 3, 2, 1, 0, 0];
+    expect(describeStep(diff(set, changed), set, changed).label).toBe('Rule: Placement points = 10, 3, 2, 1, 0, 0');
+    const cleared = structuredClone(set);
+    delete cleared.settings.placement;
+    expect(describeStep(diff(set, cleared), set, cleared).label).toBe('Rule: Placement points = N down to 1');
+  });
+});

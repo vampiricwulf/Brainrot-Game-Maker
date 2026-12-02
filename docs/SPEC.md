@@ -1656,8 +1656,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   next one skipped: 1, 1, 3), `Backspace` takes the last off, `Enter` gives, `Esc` closes: these keys are the row's
   while it's open, before a picked stage item's or a tile's (`Shift+Enter` deducts nothing there); its own buttons
   reached with `Tab` press as ever. Players past 9 are placed by a click (the chips scroll sideways). Anyone left unplaced sat
-  out: no place, no event. Points come from the round's `placement`, else the game's, else N down to 1 (N: those
-  placed); places past the table get 0 (logged all the same). `applyRank` (session.ts) logs them as ONE step with
+  out: no place, no event. Points come from the round's `placement` (⚖ This round's rules), else the game's (⚖ Game
+  rules › 🏅 Placement points, "5, 3, 2, 1, 0", in its gist once set), else N down to 1 (N: those placed); places past the table get 0 (logged all the same). `applyRank` (session.ts) logs them as ONE step with
   `rank: {key, place}` and no `clueId` (no verdict on the clue: ✔ / ✘, ↩ Put back and the clue's marks ignore it), the
   reason "🏅 heading", and the 📜 Log tells it as one line ("🏅 Scenario 3: Cat 1st +4, Ann 2nd +3"). Ranking the same
   `key` (rank.ts rankKey: a cover, a clue, or the round) again replaces the ranking before: it's taken back, the new

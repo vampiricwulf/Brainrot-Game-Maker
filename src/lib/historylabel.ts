@@ -628,6 +628,7 @@ const RULES: Record<string, string> = {
   partnerSteal: 'Steals on partner clues',
   missesFree: 'Misses cost nothing',
   finalClassic: 'Classic Final (players at 0 or less sit out)',
+  placement: 'Placement points',
   wagerFloor: 'Wagers go up to at least',
   maxPlayers: 'Most players',
   timerAutoStart: 'Countdown starts itself',
@@ -1009,6 +1010,8 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
 
   if (top === 'settings') {
     if (k === 'plates') return `The score plates show: ${PLATES[String(v)] ?? PLATES['']}`;
+    // (The whole table, whichever of its places changed; cleared, the default.)
+    if (opPath(op)[1] === 'placement') return `Rule: Placement points = ${after.settings.placement?.join(', ') ?? 'N down to 1'}`;
     if (k === 'categoryReveal') return `Reveal categories: ${REVEALS[v as string] ?? v}`;
     const rule = RULES[k] ?? fieldName(k);
     // Left out, the wager floor is the default amount, not off.

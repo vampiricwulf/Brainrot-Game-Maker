@@ -621,6 +621,7 @@ export function createPregame(host: PregameHost) {
     'wagerFloor',
     'missesFree',
     'finalClassic',
+    'placement',
   ] as const satisfies readonly (keyof GameSettings)[];
   // ⚖ Game rules changes the game being played (before it, or mid-game from the host panel); the editor's copy of
   // the game keeps each change (undoable there).

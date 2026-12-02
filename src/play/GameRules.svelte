@@ -7,6 +7,7 @@
 <script lang="ts">
   import { countdownSeconds, formatPoints, MAX_PLAYERS, MAX_POINTS, mostPlayers, WAGER_FLOOR, wagerFloor, type GameSettings } from '../lib/model';
   import { app } from '../lib/app.svelte';
+  import { placementWords, readPlacement } from '../lib/rank';
 
   let {
     s,
@@ -57,6 +58,7 @@
       `${s.maxPlayers} ${nouns} at most`,
       s.allowNegativeScores ? 'Negative scores' : 'No negative scores',
       ...(s.missesFree ? ['Misses cost nothing'] : []),
+      ...(s.placement ? [`🏅 ${placementWords(s.placement)}`] : []),
     ].join(' · '),
   );
 </script>
@@ -96,6 +98,27 @@
           Classic Final: {nouns} at 0 or less sit it out
         </label>
       {/if}
+      <!-- (Left out until typed: 🏅 Rank gives N down to 1. A round can say otherwise.) -->
+      <label
+        class="field"
+        title="🏅 Rank's points for 1st, 2nd, 3rd… (past the last place: 0), in every round without its own. Blank: N down to 1, for the {nouns} ranked."
+      >
+        🏅 Placement points
+        <input
+          value={placementWords(s.placement)}
+          placeholder="N down to 1"
+          onchange={(e) => {
+            // ("5, 3, 2, 1, 0"; blank: back to the default, which a game leaves out; one that can't be a table keeps the last.)
+            const table = readPlacement(e.currentTarget.value);
+            if (table === undefined) {
+              if (s.placement !== undefined) delete s.placement;
+            } else if (table && JSON.stringify(table) !== JSON.stringify(s.placement)) s.placement = table;
+            e.currentTarget.value = placementWords(s.placement);
+          }}
+          data-placement
+        />
+        <span class="muted small">1st, 2nd, 3rd… e.g. 5, 3, 2, 1, 0</span>
+      </label>
       <label class="check">
         <input type="checkbox" bind:checked={s.pickerFollowsAward} />
         {teams ? 'Team' : 'Player'} who gets points picks next

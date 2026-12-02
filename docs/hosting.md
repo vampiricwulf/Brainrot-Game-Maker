@@ -24,7 +24,8 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 
 ### Rules
 
-**⚖ Game rules** holds scoring, the wager limit, the most players, the countdown and the round intro. Mid-game, open it from **⚖ Rules** in the
+**⚖ Game rules** holds scoring, the wager limit, 🏅 Placement points (what 🏅 Rank gives 1st, 2nd, 3rd…: type "5, 3, 2,
+1, 0", or leave it blank for N down to 1; a round can have its own), the most players, the countdown and the round intro. Mid-game, open it from **⚖ Rules** in the
 host panel.
 
 ### Before you start

@@ -28,6 +28,7 @@ import {
   launchChromium,
   leaveAnswer,
   openGameFile,
+  openRules,
   playerRowsIn,
   roundNavIn,
   section,
@@ -37,6 +38,7 @@ import {
   boardTilesIn,
   stageBoxIn,
   resultsPath,
+  until,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -414,6 +416,33 @@ try {
       );
     }
     assert(rows.sideways <= 0, `320px classic Final: nothing scrolls sideways (${rows.sideways})`);
+    await ctx.close();
+  }
+
+  section('⚖ Game rules’ 🏅 Placement points at 320px');
+  {
+    const { ctx, page } = await pregame({ width: 320, height: 844 }, { touch: true });
+    const rules = await openRules(page);
+    const field = rules.locator('[data-placement]');
+    await field.fill('5, 3, 2, 1, 0');
+    await field.press('Tab');
+    await until(async () => (await rules.locator('summary').innerText()).includes('🏅 5, 3, 2, 1, 0'), '320px: the table typed is in the rules’ gist');
+    const row = await field.evaluate((input) => {
+      const label = /** @type {HTMLElement} */ (input.closest('label'));
+      const words = [...label.childNodes].find((n) => n.nodeType === 3 && n.textContent?.includes('Placement'));
+      const range = document.createRange();
+      if (words) range.selectNodeContents(words);
+      const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+      const box = input.getBoundingClientRect();
+      return { lines, right: Math.round(box.right), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    assert(
+      row.lines === 1 && row.right <= 320 && row.sideways <= 0,
+      `320px: “🏅 Placement points” on one line, its box inside the window (${JSON.stringify(row)})`,
+    );
+    await page.locator('.pregame h1').click();
+    await page.keyboard.press('Control+z');
+    await until(async () => (await field.inputValue()) === '', '320px: Ctrl+Z takes the table back');
     await ctx.close();
   }
 
