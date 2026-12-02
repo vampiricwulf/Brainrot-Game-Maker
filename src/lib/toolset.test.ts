@@ -1191,6 +1191,9 @@ describe('Who picks after a clue closes: the round’s picker policy', () => {
     expect(session.currentPickerId).toBe('b');
     undoAction(session, game);
     expect([session.phase, session.currentPickerId]).toEqual(['clue', 'a']);
+    redoAction(session, game);
+    expect([session.phase, session.currentPickerId]).toEqual(['board', 'b']);
+    undoAction(session, game);
     closeClue(session, game);
     expect(session.currentPickerId).toBe('b');
     expect(reopenClue(session, game, id(0))).toBe(true);

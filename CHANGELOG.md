@@ -64,6 +64,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
+- With ⚖ Game rules › Scorer picks next off, the board's status line says the picker keeps the pick: "Maya picks (keeps the pick) · pick a tile".
+- ✅ Before you start warns about a 🔊 Play a sound button whose file was deleted, or that has none chosen (in play it only says so).
 - A stat with a broken "where it shows" setting in a hand-edited save is now host only, instead of showing on the player sheet.
 - 📊 Stats & items no longer says its stats show in any round: it says they're for RPG and board game rounds, where the stats strip, player sheets and their menu's actions are.
 - In one window, the Single window choice, the Going live note and the status line ("Answer hidden (one window: check your answer sheet)") now say that you won't see the answers before you reveal them: keep your own answer sheet, or use the separate audience window.

@@ -757,6 +757,14 @@ try {
   const seatLine = () => statusLineIn(p3).innerText();
   await until(async () => (await seatLine()).includes('Ann picks (in seat order: Bob next) · pick a tile'), 'a seat round: the first seat picks');
   assert(!(await seatLine()).includes('Who picks first?'), 'a round played in seat order never asks who picks first');
+  // The rule's words and its ⏭ keep the status line one line at 1024px wide (the words cut short, whole in the tooltip).
+  await p3.setViewportSize({ width: 1024, height: 700 });
+  await until(async () => {
+    const how = await statusLineIn(p3).locator('.how').first().boundingBox();
+    const next = await statusLineIn(p3).locator('[data-next-picker]').boundingBox();
+    return !!how && !!next && how.height < 30 && Math.abs(how.y + how.height / 2 - (next.y + next.height / 2)) < 4;
+  }, '1024px wide: “Ann picks (in seat order: Bob next) · pick a tile” and its ⏭ on one line');
+  await p3.setViewportSize({ width: 1400, height: 900 });
   // (The keys are on the board's first open tile once it's up: Enter opens it.)
   await p3.waitForFunction(() => document.activeElement?.matches('.stage-box .board .tile:not(.used)'));
   await p3.keyboard.press('Enter');
