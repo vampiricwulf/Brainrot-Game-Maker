@@ -2,6 +2,7 @@
 // ⚖ Misses cost nothing: a ✘ leaves the score as it was and pops "✘ $0" (the player still marked wrong), as one Ctrl+Z
 // step; a Daily Double's miss costs nothing either, and 📜 Log's ⇄ Switch to ✔ gives its wager; − Deduct on the board
 // (no question up) still takes points; a round whose own rule says "as usual" deducts.
+// ⚖ Game rules' Classic Final greys the Final's "0 or less can play it" box in the editor, with a note that says why.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -24,6 +25,7 @@ import {
   playerRowsIn,
   roundNavIn,
   roundRulesIn,
+  roundTabsIn,
   section,
   setRoundRule,
   sleep,
@@ -290,6 +292,35 @@ try {
     await ed.reload();
     await field.waitFor({ state: 'attached' });
     assert((await field.inputValue()) === 'free', `kept after a reload (${await field.inputValue()})`);
+    await ctx.close();
+  }
+
+  section('⚖ Game rules’ Classic Final: the Final’s “0 or less can play it” box is greyed, with a note that says why');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const ed = await ctx.newPage();
+    ed.on('pageerror', (e) => errors.push(e.message));
+    ed.on('dialog', (d) => d.accept());
+    await ed.goto(pathToFileURL(file).href);
+    await addClassicRounds(ed);
+    const finalBox = async () => {
+      await roundTabsIn(ed).last().click();
+      const box = ed.locator('input[data-final-nonpositive]');
+      await box.waitFor();
+      return box;
+    };
+    let box = await finalBox();
+    assert(!(await box.isDisabled()) && (await ed.locator('[data-classic-note]').count()) === 0, 'off: the box is in reach, no note');
+    await playWithPlayers(ed, 2);
+    await (await openRules(ed)).locator('[data-final-classic]').check();
+    await until(async () => (await stored(ed, 'editorDraft'))?.settings?.finalClassic === true, { timeout: 10_000, every: 100 });
+    await ed.getByRole('button', { name: '◀ Back to editor', exact: true }).click();
+    box = await finalBox();
+    const note = ed.locator('[data-classic-note]');
+    assert(
+      (await box.isDisabled()) && (await note.innerText()).includes('Classic Final is on'),
+      `on: the box is greyed, its note says Classic Final decides (“${await note.innerText()}”)`,
+    );
     await ctx.close();
   }
 
