@@ -1103,6 +1103,13 @@ export interface ScoreEvent {
    * miss stands, so an Undo of it closes the steal and a Redo opens it again.
    */
   steal?: true;
+  /**
+   * What was at stake on a miss that cost nothing (Misses cost nothing: `delta` is 0): the points it would have taken,
+   * so ⇄ Switch to ✔ gives them, and the 📜 Log says "cost nothing (was −$200)". Whole points, 0 or more.
+   */
+  stake?: number;
+  /** 🏅 Rank: points for a place (`place`, 1st on) in the ranking `key` (ranking it again replaces these). */
+  rank?: { key: string; place: number };
 }
 
 export interface RollEvent {
@@ -1315,6 +1322,11 @@ export interface Session {
   used: Record<Id, true>;
   /** The clue most recently closed (and marked used), for "Reopen last tile". */
   lastClosed?: Id | null;
+  /**
+   * 📺 Show answers after the reveal: the players' typed answers to clue `clue` on stage (`names`: with who wrote each).
+   * Only the host's press sets it, as one step (an Undo takes it down); null or left out: no wall.
+   */
+  answerWall?: { clue: Id; names?: true } | null;
   currentRound: number;
   /** Rounds whose intro has already played, so revisiting a round never replays it. */
   introducedRounds?: number[];
@@ -1387,7 +1399,10 @@ export interface Session {
    * no other tile opened since.
    */
   openedAt?: number;
-  /** Player stats (host-defined fields), by player then field. */
+  /**
+   * Player stats (host-defined fields), by player then field. A game or opponent counter (StatField.owner) has one
+   * value, under GAME_OWNER ('*') in place of a player. (Nothing prunes this by player id, so it stays.)
+   */
   stats?: Record<Id, Record<Id, StatValue>>;
   /** What each player carries. */
   inventories?: Record<Id, InventoryEntry[]>;
@@ -1458,6 +1473,9 @@ export interface Session {
 }
 
 // ---------- Toolset: stats, items, shops, actions (games-maker spec §5.1, §7.7–7.10) ----------
+
+/** Where a game or opponent counter keeps its one value in Session.stats, in place of a player's id. */
+export const GAME_OWNER = '*';
 
 export type StatValue = number | string | boolean | string[];
 

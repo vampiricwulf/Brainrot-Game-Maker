@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, newId, newTextEl, type BoardRound, type FinalRound, type Game, type Session, type Shop } from './model';
+import { GAME_OWNER, newGame, newId, newTextEl, type BoardRound, type FinalRound, type Game, type Session, type Shop } from './model';
 import {
   applyScore,
   backToBoard,
@@ -1050,5 +1050,46 @@ describe('closing a clue (▦ Done ▶ board) is a step', () => {
     undoAction(session, game);
     undoAction(session, game);
     expect(closedClue(session, id(0))?.clue.revealed).toBe(true);
+  });
+});
+
+describe('Forge Phase 1: the answers wall and game counters in the steps', () => {
+  function show() {
+    const game = jeopardyGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    return { game, session: newSession(game) };
+  }
+
+  it('📺 Show answers is one step: Undo takes the wall down, Redo puts it back', () => {
+    const { game, session } = show();
+    logged(session, 'Answers on stage', () => (session.answerWall = { clue: 'c1', names: true }), game);
+    expect(session.answerWall).toEqual({ clue: 'c1', names: true });
+    undoAction(session, game);
+    expect(session.answerWall).toBeUndefined();
+    redoAction(session, game);
+    expect(session.answerWall).toEqual({ clue: 'c1', names: true });
+    logged(session, 'Answers off stage', () => (session.answerWall = null), game);
+    undoAction(session, game);
+    expect(session.answerWall).toEqual({ clue: 'c1', names: true });
+  });
+
+  it('a step saved before the wall existed leaves it as it is', () => {
+    const { game, session } = show();
+    logged(session, 'Co-winners declared', () => (session.coWinners = true), game);
+    const step = session.actionLog!.at(-1)!;
+    const before = JSON.parse(step.before);
+    delete before.answerWall;
+    step.before = JSON.stringify(before);
+    session.answerWall = { clue: 'c1' };
+    undoAction(session, game);
+    expect([session.coWinners, session.answerWall]).toEqual([undefined, { clue: 'c1' }]);
+  });
+
+  it('a game or opponent counter is kept under GAME_OWNER, and its change undoes like a player’s', () => {
+    const { game, session } = show();
+    logged(session, 'Pot +100', () => ((session.stats ??= {})[GAME_OWNER] = { pot: 100 }), game);
+    expect(session.stats![GAME_OWNER]).toEqual({ pot: 100 });
+    undoAction(session, game);
+    expect(session.stats![GAME_OWNER]).toBeUndefined();
   });
 });

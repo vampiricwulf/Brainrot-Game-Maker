@@ -429,9 +429,9 @@ export function forgetGameParts(session: Session): void {
 
 /**
  * The host's own choices a step can put back as they were: the picker, how a tie for first was settled, the players,
- * and the tile changed last (the quick ↶ Reopen's).
+ * the tile changed last (the quick ↶ Reopen's) and the answers wall on stage.
  */
-const HOST = ['currentPickerId', 'coWinners', 'rollOffWinner', 'tieAmong', 'tiebreakClue', 'players', 'removedPlayers', 'lastClosed'] as const;
+const HOST = ['currentPickerId', 'coWinners', 'rollOffWinner', 'tieAmong', 'tiebreakClue', 'players', 'removedPlayers', 'lastClosed', 'answerWall'] as const;
 
 /** Every Final round's state (the one being played, and the ones put away), one per round. */
 function finalStates(session: Session): FinalState[] {

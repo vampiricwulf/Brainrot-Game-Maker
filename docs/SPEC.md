@@ -241,8 +241,14 @@ Session {
                                     //   host unlocked in play: they drag and resize as the stage's own items do
   liveSlides?: string[]             // the slides (and boards' pictures) changed in play, by their moment's key: the
                                     //   action log keeps each as it was, so Undo puts it back. Only ever added to.
+  answerWall?: { clue, names?: true } | null,  // 📺 Show answers after the reveal: players' typed answers to that clue
+                                    //   on stage (names: with who wrote each); set only by the host's press, one step
+  stats?: Record<playerId | '*', Record<fieldId, StatValue>>  // '*' (GAME_OWNER): a game or opponent counter's one value
 }
-ScoreEvent { id, ts, playerId, delta, reason: string /* "Round 1 · Memes $400" */, clueId? , undone? }
+ScoreEvent { id, ts, playerId, delta, reason: string /* "Round 1 · Memes $400" */, clueId? , undone?,
+             stake?: number,                  // a miss that cost nothing (delta 0): the points that were at stake
+             rank?: { key, place } }          // 🏅 Rank: points for a place (1st on) in ranking `key`
+// A saved session's stake, rank or answers wall that isn't one is dropped on load (migrateSession).
 RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* label(s) or numbers */,
              playerIds?: string[] /* optional "who this was for" tag, e.g. who got the punishment */ }
 // Session also keeps rollLog: RollEvent[] (separate from the score log; no score impact)

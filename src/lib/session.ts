@@ -1908,8 +1908,20 @@ export function migrateSession(session: Session, game: Game): Session {
   repairDeal(session);
   repairStageItems(session);
   dropOverCards(game, session);
-  // (A steal is opened only by a miss marked so: anything else there isn't one.)
-  for (const e of session.scoreLog ?? []) if (e.steal !== undefined && e.steal !== true) delete e.steal;
+  // (A steal is opened only by a miss marked so: anything else there isn't one.) A miss's stake is whole points, and a
+  // ranking's place a place in a ranking: anything else there goes (the event stays).
+  for (const e of session.scoreLog ?? []) {
+    if (e.steal !== undefined && e.steal !== true) delete e.steal;
+    if (e.stake !== undefined && !(Number.isSafeInteger(e.stake) && e.stake >= 0 && e.stake <= MAX_POINTS)) delete e.stake;
+    const r: unknown = e.rank;
+    if (r !== undefined && !(isRecord(r) && typeof r.key === 'string' && !!r.key && Number.isSafeInteger(r.place) && (r.place as number) >= 1)) delete e.rank;
+  }
+  // The answers wall names a clue, else there's none (typed answers never go on stage by mistake).
+  const wall: unknown = session.answerWall;
+  if (wall !== undefined && wall !== null) {
+    if (!isRecord(wall) || typeof wall.clue !== 'string' || !wall.clue) delete session.answerWall;
+    else if (wall.names !== undefined && wall.names !== true) delete wall.names;
+  }
   const finalIndex = game.rounds.findIndex((r) => r.id === FINAL_V1_ROUND_ID);
   if (finalIndex < 0) return seedIntroduced(session, game);
   for (const e of session.scoreLog ?? []) if (e.clueId === 'final') e.clueId = finalTag(FINAL_V1_ROUND_ID);

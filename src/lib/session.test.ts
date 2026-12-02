@@ -13,6 +13,7 @@ import {
   type BoardRound,
   type FinalRound,
   type Game,
+  type ScoreEvent,
 } from './model';
 
 const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
@@ -2204,5 +2205,71 @@ describe('⇄ Give to… and ⇄ Switch to ✔ / ✘ on a past score change', ()
     expect(clueMarks(session, id)[a]).toEqual({ right: true, delta: 200 });
     undo(session);
     expect(score(session, a)).toBe(-100);
+  });
+});
+
+describe('Forge Phase 1 session fields in saved games', () => {
+  function played() {
+    const game = jeopardyGame();
+    const session = newSession(game);
+    session.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b', startScore: 0 },
+      { id: 'b', name: 'Bob', color: '#3cb44b', startScore: 0 },
+    ];
+    applyScore(session, game, ['a'], 400, 'Memes $400');
+    applyScore(session, game, ['b'], 0, 'Memes $400');
+    return { game, session };
+  }
+
+  it('an older session loads unchanged: no stake, rank or answers wall appears', () => {
+    const { game, session } = played();
+    migrateSession(session, game);
+    const before = JSON.stringify(session);
+    migrateSession(session, game);
+    expect(JSON.stringify(session)).toBe(before);
+    expect(before).not.toMatch(/"stake"|"rank"|"answerWall"/);
+  });
+
+  it('keeps a miss’s stake and a ranking’s place as written; anything else is dropped (the event stays)', () => {
+    const { game, session } = played();
+    const [a, b] = session.scoreLog;
+    const extra = (o: object) => ({ ...a, ...o, id: newId() });
+    session.scoreLog = [
+      { ...a, stake: 400, rank: { key: 'cover:x', place: 1 } },
+      { ...b, stake: 0 },
+      extra({ stake: -5 }),
+      extra({ stake: 2.5 }),
+      extra({ stake: '400' }),
+      extra({ stake: MAX_POINTS + 1 }),
+      extra({ rank: { key: 'k', place: 0 } }),
+      extra({ rank: { key: 'k', place: 1.5 } }),
+      extra({ rank: { key: '', place: 1 } }),
+      extra({ rank: { place: 2 } }),
+      extra({ rank: 'first' }),
+    ] as ScoreEvent[];
+    migrateSession(session, game);
+    expect(session.scoreLog.map((e) => [e.stake, e.rank])).toEqual([
+      [400, { key: 'cover:x', place: 1 }],
+      [0, undefined],
+      ...Array.from({ length: 9 }, () => [undefined, undefined]),
+    ]);
+    expect(session.scoreLog).toHaveLength(11);
+  });
+
+  it('keeps the answers wall when it names a clue; anything else is no wall (typed answers never show by mistake)', () => {
+    const { game, session } = played();
+    const wall = (v: unknown) => {
+      (session as { answerWall?: unknown }).answerWall = v;
+      migrateSession(session, game);
+      return session.answerWall;
+    };
+    expect(wall({ clue: 'c1' })).toEqual({ clue: 'c1' });
+    expect(wall({ clue: 'c1', names: true })).toEqual({ clue: 'c1', names: true });
+    expect(wall({ clue: 'c1', names: 'yes' })).toEqual({ clue: 'c1' });
+    expect(wall(null)).toBeNull();
+    for (const bad of [{ clue: 5 }, { clue: '' }, { names: true }, 'c1', true]) {
+      expect(wall(bad)).toBeUndefined();
+      expect('answerWall' in session).toBe(false);
+    }
   });
 });
