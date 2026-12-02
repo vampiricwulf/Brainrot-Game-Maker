@@ -63,6 +63,8 @@ play: **Exit › Keep & leave**, a reload, or the tab closed and the app opened 
 game's cover card. The card sits where the stage is in the game, at its size, so a capture of just the stage shows all
 of it; **Resume game** and **Go to the editor** are under it, where the host panel is.
 
+A countdown that was running comes back with the time it had left, paused: press **T** to start it again.
+
 **🔁 Rematch** on the results screen starts again with the same players, colors and pictures.
 
 ## The host panel

@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- A reload or crash mid-countdown no longer loses the clock, on stage or on the phones: Resume brings the countdown back with the time it had left, paused (T starts it again) when the game comes back covered or a while later.
 - 🤫 Send a card…'s 📤 Send is no longer cut off at the bottom of its box: Lasts and 📤 Send (now full size) stay at the box's foot, in sight as it opens, and what's above them fades there while the box has more to scroll.
 - On a touch screen, a long press on a player or a board tile while hosting opens its menu and it stays open when the finger lifts (it closed at once, leaving no tap way to ★ Make the picker, ✓ Mark as played, 📱 Free seat or ⛔ Kick).
 - A phone that buzzed during its early-buzz lock while someone else answers no longer says "Wait" after the lock is over: it counts the lock down ("Too early · Ann is answering · buzz again in 1s"), then says "You can still buzz" as the other phones do.

@@ -13,7 +13,7 @@ import {
   write,
   type SavedRoom,
 } from './persist';
-import type { Overlay } from './live';
+import type { Overlay, TimerState } from './live';
 import { newGame, type Session } from './model';
 
 vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -302,6 +302,31 @@ describe('the game in progress as the page goes away', () => {
     vi.setSystemTime(5000);
     await savePlay(game, session, false, undefined, 'q1');
     expect((await loadPlay())?.toolTile).toBeUndefined();
+    await clearPlay();
+  });
+
+  it('the countdown is kept with the game in progress, in the stored write and in the copy', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const local = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => local.get(k) ?? null,
+      setItem: (k: string, v: string) => void local.set(k, v),
+      removeItem: (k: string) => void local.delete(k),
+    };
+    const game = newGame();
+    const session = { gameId: game.id, scoreLog: [] } as unknown as Session;
+    const timer: TimerState = { total: 30, startedAt: 500, elapsed: 0, expired: false, start: 30 };
+    vi.setSystemTime(1000);
+    await savePlay(game, session, false, undefined, undefined, timer);
+    expect((await loadPlay())?.timer).toEqual(timer);
+    // Written as the page went away (a reload mid-countdown): the copy has it.
+    vi.setSystemTime(2000);
+    rescuePlay(game, session, true, undefined, undefined, { ...timer, elapsed: 4 });
+    expect(await loadPlay()).toEqual({ game, session, savedAt: 2000, cover: true, timer: { ...timer, elapsed: 4 } });
+    // None: none kept.
+    vi.setSystemTime(3000);
+    await savePlay(game, session);
+    expect(await loadPlay()).toEqual({ game, session, savedAt: 3000 });
     await clearPlay();
   });
 

@@ -1,5 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addTime, clockWords, newLive, soonLeft, SOON_NOW_MS, startTimer, tileToolUp, timerRemaining, timerResumed, toggleTimer, type Overlay } from './live';
+import {
+  addTime,
+  clockWords,
+  newLive,
+  soonLeft,
+  SOON_NOW_MS,
+  startTimer,
+  tileToolUp,
+  timerBack,
+  TIMER_BACK_MS,
+  timerRemaining,
+  timerResumed,
+  toggleTimer,
+  type Overlay,
+} from './live';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -78,6 +92,44 @@ describe('the countdown', () => {
     const held = timerResumed({ ...live.timer! }, Date.now());
     vi.advanceTimersByTime(5000);
     expect([timerRemaining(held), held.startedAt]).toEqual([20, null]);
+  });
+
+  it('kept with the game, comes back after a reload with the time it had left: running after a moment, else paused', () => {
+    const live = newLive();
+    startTimer(live, 30);
+    vi.advanceTimersByTime(12_000);
+    // The page went away here, with 18 seconds left…
+    const kept = { ...live.timer! };
+    const left = Date.now();
+    // …and came back a few seconds later: it runs on from 18.
+    vi.advanceTimersByTime(4000);
+    const back = timerBack(kept, left, false);
+    expect([timerRemaining(back), back.startedAt]).toEqual([18, Date.now()]);
+    // Back covered (viewers saw a cover meanwhile), or after a long gap: paused at 18 (the host starts it again).
+    const covered = timerBack(kept, left, true);
+    expect([timerRemaining(covered), covered.startedAt, covered.expired]).toEqual([18, null, false]);
+    vi.advanceTimersByTime(TIMER_BACK_MS);
+    const late = timerBack(kept, left, false);
+    expect([timerRemaining(late), late.startedAt, late.expired]).toEqual([18, null, false]);
+    expect(late.start).toBe(30);
+    // Paused when the page went away: still paused, with what it had left.
+    startTimer(live, 30);
+    vi.advanceTimersByTime(10_000);
+    toggleTimer(live);
+    const pausedAt = Date.now();
+    vi.advanceTimersByTime(5000);
+    const paused = timerBack({ ...live.timer! }, pausedAt, false);
+    expect([timerRemaining(paused), paused.startedAt]).toEqual([20, null]);
+    // No time left as it went away: back run out, its TIME'S UP moment long past (never again on stream).
+    startTimer(live, 5);
+    vi.advanceTimersByTime(5000);
+    const outAt = Date.now();
+    vi.advanceTimersByTime(3000);
+    const out = timerBack({ ...live.timer! }, outAt, false);
+    expect([timerRemaining(out), out.startedAt, out.expired, out.expiredAt]).toEqual([0, null, true, outAt]);
+    // Run out already: as it was.
+    const done = { ...out, expiredAt: 123 };
+    expect(timerBack(done, outAt, false)).toEqual(done);
   });
 });
 

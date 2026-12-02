@@ -2,7 +2,7 @@
 import { del, delMany, get, getMany, keys, set, setMany } from 'idb-keyval';
 import type { SavedHistory, StoredStep } from './history.svelte';
 import type { HostCard } from './buzzproto';
-import type { Overlay } from './live';
+import type { Overlay, TimerState } from './live';
 import type { Game, GameSettings, Session } from './model';
 
 const DRAFT_KEY = 'editorDraft';
@@ -31,6 +31,8 @@ export interface SavedPlay {
   overlay?: Overlay;
   /** That wheel or dice is its wheel/dice tile's own (this clue's): closing it finishes the tile, as before the reload. */
   toolTile?: string;
+  /** The countdown as it stood (`savedAt`: when): resuming brings it back with the time it had left (live.ts timerBack). */
+  timer?: TimerState;
 }
 
 async function safe<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -264,13 +266,14 @@ function dropPlayRescue(stores = rescueStores()): void {
  * The page is going away: a copy of the game in progress that's written at once (call it before starting the last
  * IndexedDB write, see rescueDraft). Too big for the storage with its game: the session alone (the stored game is used).
  */
-export function rescuePlay(game: Game, session: Session, cover = false, overlay?: Overlay, toolTile?: string): void {
+export function rescuePlay(game: Game, session: Session, cover = false, overlay?: Overlay, toolTile?: string, timer?: TimerState): void {
   const base = {
     session,
     savedAt: (playRescuedAt = Date.now()),
     ...(cover ? { cover } : {}),
     ...(overlay ? { overlay } : {}),
     ...(overlay && toolTile ? { toolTile } : {}),
+    ...(timer ? { timer } : {}),
   };
   for (const s of rescueStores())
     try {
@@ -304,6 +307,7 @@ export async function loadPlay(): Promise<SavedPlay | undefined> {
               ...(r.cover ? { cover: true } : {}),
               ...(r.overlay ? { overlay: r.overlay } : {}),
               ...(r.overlay && typeof r.toolTile === 'string' ? { toolTile: r.toolTile } : {}),
+              ...(r.timer && typeof r.timer === 'object' && typeof r.timer.total === 'number' ? { timer: r.timer } : {}),
             };
           continue;
         }
@@ -323,7 +327,7 @@ let playGen = 0;
 let playWrites = 0;
 /** The game in progress may not be stored as it stands: a write of it is under way, or failed and waits to be tried again. */
 export const playUnsure = (): boolean => playWrites > 0 || failed.has('play');
-export const savePlay = (game: Game, session: Session, cover = false, overlay?: Overlay, toolTile?: string) => {
+export const savePlay = (game: Game, session: Session, cover = false, overlay?: Overlay, toolTile?: string, timer?: TimerState) => {
   const gen = playGen;
   return write('play', async () => {
     // (Discarded or over since: it isn't written back.)
@@ -338,6 +342,7 @@ export const savePlay = (game: Game, session: Session, cover = false, overlay?: 
         ...(cover ? { cover } : {}),
         ...(overlay ? { overlay } : {}),
         ...(overlay && toolTile ? { toolTile } : {}),
+        ...(timer ? { timer } : {}),
       } satisfies SavedPlay);
     } catch (err) {
       // (Failed once it was cleared: there's nothing left to keep, so nothing to try again.)

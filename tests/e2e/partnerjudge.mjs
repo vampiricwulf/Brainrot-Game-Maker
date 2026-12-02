@@ -463,8 +463,8 @@ try {
   await resume();
   await panel.waitFor();
   assert(
-    (await gotBtn.isEnabled()) && (await gotBtn.innerText()).includes('⏎') && (await stage('.timer').count()) === 0,
-    'a reload while playing: the judge buttons, the countdown lost (as on any clue)',
+    (await gotBtn.isEnabled()) && (await gotBtn.innerText()).includes('⏎') && (await stage('.timer.paused').count()) === 1,
+    'a reload while playing: the judge buttons, the countdown back paused with the time it had left (as on any clue)',
   );
   const before = await scores();
   await page.keyboard.press('Enter');

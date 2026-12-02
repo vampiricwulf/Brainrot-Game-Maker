@@ -324,6 +324,22 @@ export function timerResumed(t: TimerState, stoppedAt: number, now = Date.now())
   return { ...t, elapsed: t.elapsed + ran, startedAt: t.startedAt === null ? null : now };
 }
 
+/** Longer than this between the game being left and taken up again (a reload, Keep & leave), a countdown comes back paused. */
+export const TIMER_BACK_MS = 30_000;
+
+/**
+ * A countdown kept with the game in progress, left at `leftAt` (a reload, a crash, Keep & leave), as it comes back now:
+ * with the time it had left then. Running, it comes back paused when the game comes back `covered` (viewers saw a cover
+ * meanwhile) or after a long gap (the host starts it again: T), and with no time left, as run out (no TIME'S UP again).
+ * Paused or run out, as it was.
+ */
+export function timerBack(t: TimerState, leftAt: number, covered: boolean, now = Date.now()): TimerState {
+  if (t.expired || t.startedAt === null) return { ...t };
+  const back = timerResumed(t, leftAt, now);
+  if (timerRemaining(back, now) <= 0) return { ...back, elapsed: back.total, startedAt: null, expired: true, expiredAt: leftAt };
+  return covered || now - leftAt > TIMER_BACK_MS ? { ...back, startedAt: null } : back;
+}
+
 /**
  * Give the countdown `seconds` more (negative: take them away, down to none left) without restarting it. Time added
  * after it ran out starts it again.

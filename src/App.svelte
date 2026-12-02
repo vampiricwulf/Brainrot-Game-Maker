@@ -55,7 +55,7 @@
   import { goToRound, migrateSession, newSession, randomizeDailyDoubles, rebaseSession, startIntro } from './lib/session';
   import { forgetGameParts } from './lib/toolset';
   import { stageMediaIds } from './lib/stageitems';
-  import { newLive, type Overlay } from './lib/live';
+  import { newLive, timerBack, type Overlay, type TimerState } from './lib/live';
   import { clone, randomizePartnerTiles } from './lib/ops';
   import { slideMediaIds } from './lib/usage';
   import { sameGame } from './lib/samegame';
@@ -423,7 +423,7 @@
     const playing = app.screen === 'play' && !app.pregame && !app.test && playGame && session && playWatch && playWatched === playGame;
     await Promise.all([
       editing && saveEditorNow(),
-      playing && savePlay(playWatch!.value(), $state.snapshot(session), !!app.live.cover, keptOverlay(), keptTile()),
+      playing && savePlay(playWatch!.value(), $state.snapshot(session), !!app.live.cover, keptOverlay(), keptTile(), keptTimer()),
     ]);
     editing = false;
     playsHere = false;
@@ -543,8 +543,8 @@
   // The game in play too: a burst of host clicks is one write (flushed when leaving, like the draft), a second at most
   // after the first (phones sending wagers one after another don't put it off).
   const savePlaySoon = debounce(
-    (session: Session, cover?: boolean, overlay?: Overlay, toolTile?: string) =>
-      playWatch && mayPlay() && savePlay(playWatch.value(), session, cover, overlay, toolTile),
+    (session: Session, cover?: boolean, overlay?: Overlay, toolTile?: string, timer?: TimerState) =>
+      playWatch && mayPlay() && savePlay(playWatch.value(), session, cover, overlay, toolTile, timer),
     300,
     1000,
   );
@@ -560,6 +560,10 @@
   }
   /** The tile whose own wheel or dice that is (Play forgets it once another tool replaces it): closing it finishes the tile. */
   const keptTile = (): string | undefined => (keptOverlay() ? app.live.toolTile : undefined);
+  /** The countdown, kept with the game in progress: a reload or crash mid-countdown brings it back (see resume). */
+  const keptTimer = (): TimerState | undefined => (app.live.timer ? $state.snapshot(app.live.timer) : undefined);
+  /** A countdown running now: the time it has left changes with no write, so the page going away writes it (flush). */
+  const clockRunning = (): boolean => !!app.live.timer && !app.live.timer.expired && app.live.timer.startedAt !== null;
   // ⚙ Settings → Autosave (desktop app): a copy of the game in the editor every few minutes, only when it changed.
   let autosaving = false;
   let lastAutosaveAt = Date.now();
@@ -686,11 +690,12 @@
       }
       // The game in progress too, when the last host click may not be stored yet: its write waits a moment for more
       // clicks, is under way, or failed. (Not on every hide: no write would follow to drop the copy, and copies of games
-      // long over would pile up.)
+      // long over would pile up.) And while a countdown runs: the copy says when the page went away, so the clock comes
+      // back with the time it had left then, not as it was at the last write (which may be from when it started).
       const { playGame, session } = app;
       const inPlay = loaded && mayPlay() && app.screen === 'play' && !app.pregame && !app.test;
-      if (inPlay && session && playWatch && playWatched === playGame && (savePlaySoon.pending() || playUnsure()))
-        rescuePlay(playWatch.value(), $state.snapshot(session), !!app.live.cover, keptOverlay(), keptTile());
+      if (inPlay && session && playWatch && playWatched === playGame && (savePlaySoon.pending() || playUnsure() || clockRunning()))
+        rescuePlay(playWatch.value(), $state.snapshot(session), !!app.live.cover, keptOverlay(), keptTile(), keptTimer());
       saveEditorSoon.flush();
       savePlaySoon.flush();
     };
@@ -754,10 +759,12 @@
     // (And a wheel or dice on screen.)
     const overlay = keptOverlay();
     const toolTile = keptTile();
+    // (And the countdown: started, paused, time added.)
+    const timer = keptTimer();
     // Nothing is written during pre-game, so an older saved game stays intact until "Start game".
     // (A ▶ Test this round is never written: the game kept to resume stays as it is.)
     if (loaded && !app.pregame && !app.test && session && untrack(() => playWatched && playWatched === app.playGame))
-      savePlaySoon(session, cover, overlay, toolTile);
+      savePlaySoon(session, cover, overlay, toolTile, timer);
   });
 
   const savedTime = (ts: number) => new Date(ts).toLocaleString();
@@ -1053,6 +1060,9 @@
       app.live.overlay = saved.overlay;
       if (saved.toolTile) app.live.toolTile = saved.toolTile;
     }
+    // The countdown comes back with the time it had left when the game was left: paused when it comes back covered (⬛
+    // Cover, or the cover card a reload in one window opens on: viewers saw a cover meanwhile) or after a long gap.
+    if (saved.timer && saved.session.phase !== 'end') app.live.timer = timerBack(saved.timer, saved.savedAt, !!saved.cover || bootCover);
     app.pregame = false;
     app.toast = '';
     app.screen = 'play';
@@ -1166,6 +1176,7 @@
           ...(app.live.cover ? { cover: true } : {}),
           ...(keptOverlay() ? { overlay: keptOverlay() } : {}),
           ...(keptTile() ? { toolTile: keptTile() } : {}),
+          ...(keptTimer() ? { timer: keptTimer() } : {}),
         };
     }
     if (!covered) clearMidGameMark();

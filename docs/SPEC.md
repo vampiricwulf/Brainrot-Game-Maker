@@ -1520,6 +1520,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   board). Their undo puts back `Session.stageItems`, `Session.uncovered` and `Session.looseEls`, and the slides kept
   under `Session.liveSlides` (toolset.ts `PARTS`).
 - Session state (scores, used tiles, round, log) is autosaved to IndexedDB after every change for **crash recovery**.
+  The countdown goes with it (`SavedPlay.timer`, written again as the page goes away while it runs): resuming brings it
+  back with the time it had left then, paused when the game comes back covered (⬛ Cover, or the cover card a reload in
+  one window opens on) or more than 30 s later, so the host starts it again with T (live.ts `timerBack`).
 
 ### 6.6 Global tools (available anytime from the toolbar)
 - **Dice roller**: quick d4–d100, a custom "NdS", or any saved preset. The result animates on the audience view.

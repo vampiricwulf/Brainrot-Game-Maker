@@ -2,7 +2,8 @@
 // A reload mid-game in one window opens on the game's cover card (the window is the one on stream). The card sits in a
 // box the stage's size and place in the game (16:9, the host panel's height under it), its words sized to that box, and
 // Resume game / Go to the editor go under it, where the host panel is: a capture of just the stage (an OBS crop) shows
-// the whole card and none of the host's buttons, at 1280×720, 1366×768 and 1920×1080.
+// the whole card and none of the host's buttons, at 1280×720, 1366×768 and 1920×1080. A countdown running as the page
+// reloaded comes back with the time it had left then, paused (viewers saw the cover meanwhile).
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { appFile, failureShots, launchChromium, openGameFile, assert, boardIn, stageBoxIn, statusLineIn, resultsPath } from './helpers.mjs';
@@ -118,6 +119,12 @@ try {
   }
 
   await page.setViewportSize({ width: 1280, height: 720 });
+  // The countdown runs a few seconds (T), then the page reloads mid-countdown.
+  const clock = stageBoxIn(page).locator('.timer .num');
+  await page.keyboard.press('t');
+  await clock.waitFor();
+  await page.waitForTimeout(4500);
+  const left = Number(await clock.innerText());
   await page.reload();
   const cover = page.getByRole('region', { name: 'Game paused' });
   await cover.waitFor();
@@ -156,6 +163,20 @@ try {
   await page.keyboard.press('Enter');
   await statusLineIn(page, { hasText: 'Answer hidden' }).waitFor();
   assert(true, 'and Enter goes back into the game');
+  const paused = stageBoxIn(page).locator('.timer.paused .num');
+  await paused.waitFor({ timeout: 3000 }).catch(() => {});
+  const back = (await paused.count()) ? Number(await paused.innerText()) : null;
+  await page.waitForTimeout(1300);
+  const still = (await paused.count()) ? Number(await paused.innerText()) : null;
+  assert(
+    back !== null && back <= left && back >= left - 1 && back <= 16 && still === back,
+    `the countdown comes back paused with the time it had left as the page reloaded (${left} s then; back: ${back}, a moment later: ${still})`,
+  );
+  // T starts it again from there.
+  await page.keyboard.press('t');
+  await page.waitForTimeout(1300);
+  const going = Number(await clock.innerText());
+  assert((await paused.count()) === 0 && going < back, `T starts it again from there (${back} → ${going})`);
 
   assert(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join('; ') : ''));
   console.log('Reload cover E2E passed.');
