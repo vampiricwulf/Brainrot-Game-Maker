@@ -17,7 +17,8 @@
   import { buzzerOn } from '../../lib/remote.svelte';
   import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
   import { DragOrder } from '../../lib/dragorder.svelte';
-  import { newId, type Action, type BoardSpace, type Game, type Session } from '../../lib/model';
+  import { openShop } from '../host/shopops';
+  import { type Action, type BoardSpace, type Game, type Session } from '../../lib/model';
   import { lastAction, logged, stepText } from '../../lib/toolset';
   import { overlayDoneAt, toolOverlay } from '../../lib/live';
   import PlayerCard, { cardsShown, playerCards } from '../rpg/PlayerCard.svelte';
@@ -484,7 +485,7 @@
               const id = e.currentTarget.value;
               e.currentTarget.value = '';
               e.currentTarget.blur();
-              if (id) app.live.overlay = { kind: 'shop', nonce: newId(), shopId: id, buyer: selected[0] ?? turnId };
+              if (id) openShop(game, session, id, selected, turnId);
             }}
           >
             <option value="">🛒 Shop…</option>

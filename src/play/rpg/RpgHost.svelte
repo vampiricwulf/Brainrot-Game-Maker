@@ -17,7 +17,8 @@
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { offerIn } from '../host/offered.svelte';
-  import { newId, newImageEl, type Dir8, type Game, type Party, type Screen, type ScreenRef, type Session } from '../../lib/model';
+  import { openShop } from '../host/shopops';
+  import { newImageEl, type Dir8, type Game, type Party, type Screen, type ScreenRef, type Session } from '../../lib/model';
   import {
     activeParty,
     addScreenBeside,
@@ -553,7 +554,7 @@
             const id = e.currentTarget.value;
             e.currentTarget.value = '';
             e.currentTarget.blur();
-            if (id) app.live.overlay = { kind: 'shop', nonce: newId(), shopId: id, buyer: selected[0] ?? party?.members[0] };
+            if (id) openShop(game, session, id, selected, party?.members[0]);
           }}
         >
           <option value="">🛒 Shop…</option>

@@ -1,6 +1,6 @@
 // Buying in the shop on screen, from the host panel or by clicking an item on the stage. One undoable step each.
 import { app, toast } from '../../lib/app.svelte';
-import type { Game, Session } from '../../lib/model';
+import { newId, type Game, type Session } from '../../lib/model';
 import { blip, type Live } from '../../lib/live';
 import { playerName } from '../../lib/session';
 import { buy, formatPrice, itemDef, logged, shopCurrency, shopPrice, stockLeft } from '../../lib/toolset';
@@ -13,6 +13,21 @@ type ShopOverlay = Extract<NonNullable<Live['overlay']>, { kind: 'shop' }>;
 export function shopBuyer(o: ShopOverlay, session: Session, selected: string[]): string | undefined {
   const here = (id?: string) => (id && session.players.some((p) => p.id === id) ? id : undefined);
   return here(o.buyer) ?? here(selected[0]) ?? session.players[0]?.id;
+}
+
+/**
+ * Who buys in a shop just opened: the first selected player, else the round's own (`own`: the RPG party's first member,
+ * the board game's player whose turn it is), else the picker, else the first player.
+ */
+export function defaultBuyer(session: Session, selected: string[], own?: string): string | undefined {
+  const here = (id?: string) => (id && session.players.some((p) => p.id === id) ? id : undefined);
+  return here(selected[0]) ?? here(own) ?? here(session.currentPickerId) ?? session.players[0]?.id;
+}
+
+/** 🛒 Shop…: shop `shopId` on the stage, in any round, for defaultBuyer's buyer (a shop that's gone: nothing). */
+export function openShop(game: Game, session: Session, shopId: string, selected: string[], own?: string): void {
+  if (!game.shops?.some((s) => s.id === shopId)) return;
+  app.live.overlay = { kind: 'shop', nonce: newId(), shopId, buyer: defaultBuyer(session, selected, own) };
 }
 
 /**

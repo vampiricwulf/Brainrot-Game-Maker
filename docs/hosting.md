@@ -318,6 +318,8 @@ The tools row works at any time, in any round:
 - **🏁 Who goes first**
 - **📊 Scoreboard**, with **📋 Copy standings** for chat
 - **🤫 Send a card…** and **🎭 Deal…** (see [Secret cards](#secret-cards))
+- **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, for the selected player, else the picker.
+  An RPG or board game round has its own in its box.
 - **A game's or an opponent's counter** (a 🏦 Pot, the Boss's HP): a chip with its value and **−** / **＋**, one value
   for everyone, nobody to pick. Marked for the score plates, it has a plate of its own after the players'; right-click
   it on the stage for **− 1**, **＋ 1** and **✎ Set…** (asked in the panel's strip, the box empty). In one window a 🔒

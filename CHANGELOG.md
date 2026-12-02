@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- **🛒 Shop…** on the tools row in every round of a game with shops: the shop goes on the stage for the selected player (else whoever picks), as in RPG and board game rounds. Buying is one step Ctrl+Z takes back.
 - A round can make a counter its headline: the big number on the score plates (and the stats strip) in that round, with the score moving onto the plate's row. Not on the Final or the end screen, and the winner is still whoever has the most points. The checklist warns when a round's headline counter is gone, host only, or not each player's own number. (The editor's setting for it comes later; for now it's in the saved file.)
 - A game's or opponent's counter (a 🏦 Pot, the Boss's HP) has a chip on the tools row with − and ＋, and, when it's marked for the score plates, a plate of its own after the players' that you can right-click for − 1, ＋ 1 and ✎ Set…. Each change is one step Ctrl+Z takes back. In one window a host-only one has no chip and no plate.
 - The score plates show what players hold: once anyone has an item (or a counter marked for the plates), each plate gets one thin row under the name with those counters ("🎟 2") and items (a picture, else the name), "+3" past what fits. The plates and the stage keep their size, and a game with none looks as before. Host-only counters and 🔒 secret items never show there.

@@ -5,7 +5,7 @@ import { inventory, newStatField } from '../../lib/toolset';
 import { newLive } from '../../lib/live';
 import { app } from '../../lib/app.svelte';
 import type { MenuEntry } from '../../lib/menustate.svelte';
-import { shopBuy, wareMenu } from './shopops';
+import { defaultBuyer, openShop, shopBuy, wareMenu } from './shopops';
 
 function setup(): { game: Game; session: Session } {
   const game = newGame();
@@ -80,5 +80,28 @@ describe('a 🔒 secret ware in one window', () => {
     shopBuy(game, session, o, [], 'sword', { price: 50 }, true);
     expect(o).toMatchObject({ short: { item: 'sword' } });
     expect(app.toast).toBe('Not enough for Sword: choose in the shop’s box');
+  });
+});
+
+describe('🛒 Shop… in every round', () => {
+  it('the buyer: the selected player, else the round’s own (the party’s, whose turn), else the picker, else the first', () => {
+    const { session } = setup();
+    expect(defaultBuyer(session, ['b'], 'a')).toBe('b');
+    expect(defaultBuyer(session, [], 'b')).toBe('b');
+    session.currentPickerId = 'b';
+    expect(defaultBuyer(session, [])).toBe('b');
+    expect(defaultBuyer(session, ['gone'], 'gone')).toBe('b');
+    session.currentPickerId = undefined;
+    expect(defaultBuyer(session, [])).toBe('a');
+  });
+
+  it('opens the shop on the stage for that buyer (a shop that’s gone: nothing)', () => {
+    const { game, session } = setup();
+    app.live = newLive();
+    openShop(game, session, 'village', ['b']);
+    expect(app.live.overlay).toMatchObject({ kind: 'shop', shopId: 'village', buyer: 'b' });
+    app.live.overlay = null;
+    openShop(game, session, 'gone', []);
+    expect(app.live.overlay).toBeNull();
   });
 });

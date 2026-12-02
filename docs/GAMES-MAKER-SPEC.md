@@ -625,7 +625,9 @@ interface Shop {
 }
 ```
 
-- **Open shop:** available from a shop or NPC object, or from the Shop menu at any time. The audience sees a shop
+- **Open shop:** available from a shop or NPC object, or from the Shop menu at any time, in every round (outside RPG
+  and board game rounds, **🛒 Shop…** on the host's tools row). The buyer is the selected player, else the round's own
+  (the party's first, whose turn it is), else the picker, else the first player (`shopops.ts` defaultBuyer). The audience sees a shop
   overlay: item icons, names, prices and "sold out", in the theme's style. The host sees the same list with buy
   buttons. Moving the party viewers follow to another screen closes it (and an object's pop-up), as a new round does.
 - **Buying:**

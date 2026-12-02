@@ -6726,6 +6726,7 @@
             {game}
             {session}
             {dual}
+            {selected}
             onrolloff={rolloff}
             onstopsounds={introNonce && app.live.sound ? stopSounds : undefined}
             oncardtakeback={cardTakeBack}

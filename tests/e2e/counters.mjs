@@ -9,6 +9,7 @@ import {
   assert,
   boardIn,
   failureShots,
+  hostPanelIn,
   launchChromium,
   menuLines,
   openGameFile,
@@ -150,6 +151,27 @@ try {
   await setBox.press('Enter');
   await until(async () => (await gamePlates.nth(1).innerText()).includes('7'));
   assert(true, '✎ Set… makes it 7');
+
+  section('🛒 Shop… on the board: buy with Tickets, the item on the plate; Ctrl+Z');
+  await play((game) => {
+    counters(game);
+    game.shops = [{ id: 'sh_market', name: 'Market', currency: 'f_tix', stock: [{ item: 'i_mario', price: 1, qty: null }] }];
+  });
+  await toolsRowIn(page).getByLabel('Open a shop').selectOption({ label: 'Market' });
+  await stageBoxIn(page).locator('[data-ware]').first().waitFor();
+  await hostPanelIn(page)
+    .getByRole('button', { name: /^Mario · / })
+    .click();
+  await until(async () => (await rows().first().locator('[data-plate-chip]').allInnerTexts()).join('|').replace(/\s+/g, ' ').includes('🎟 1'));
+  const bought = (await rows().first().locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
+  assert(bought.length === 2 && bought[1] === 'Mario', `Ann (the first player) buys Mario for a ticket: “🎟 1” and Mario on her plate (${bought})`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await rows().first().locator('[data-plate-chip]').count()) === 1);
+  assert(
+    (await rows().first().locator('[data-plate-chip]').innerText()).replace(/\s+/g, ' ').trim() === '🎟 2',
+    'Ctrl+Z takes the purchase back as one step: 🎟 2, no Mario',
+  );
 
   section('A round’s headline counter: the big number on the plates, the score on the row');
   await play((game) => {

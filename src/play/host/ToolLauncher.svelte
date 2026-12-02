@@ -13,6 +13,7 @@
   import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
   import { counterName, formatStat, statValue } from '../../lib/toolset';
   import { bumpStat, counterChips } from '../rpg/hostops';
+  import { openShop } from './shopops';
   import { panelViewer } from '../../lib/visibility';
   import {
     openCategories,
@@ -42,6 +43,7 @@
     game,
     session,
     dual = false,
+    selected = [],
     onrolloff,
     onstopsounds,
     oncardtakeback,
@@ -51,6 +53,8 @@
     session: Session;
     /** An audience window is open: viewers don't see this window. */
     dual?: boolean;
+    /** The players selected (the first buys in a shop opened from 🛒 Shop…). */
+    selected?: string[];
     onrolloff: (ids: string[], sides: number) => void;
     /**
      * 🔇 Stop sounds: shown while the round intro's music may still be playing (it goes on until a tile opens), or the
@@ -481,6 +485,24 @@
     title={scoreboardUp ? 'The scoreboard is on screen: click to put it away (S)' : 'The scoreboard on screen, everyone’s scores (S)'}
     >📊 <span class="name">Scoreboard</span></button
   >
+  <!-- 🛒 Shop… in every round (an RPG's or a board game's box has its own). -->
+  {#if game.shops?.length && session.phase !== 'rpg' && session.phase !== 'boardgame'}
+    <select
+      class="shop"
+      aria-label="Open a shop"
+      title="A shop on the stage: buy for the selected player (else the picker)"
+      onchange={(e) => {
+        const id = e.currentTarget.value;
+        e.currentTarget.value = '';
+        e.currentTarget.blur();
+        menu = null;
+        if (id) openShop(game, session, id, selected);
+      }}
+    >
+      <option value="">🛒 Shop…</option>
+      {#each game.shops as sh (sh.id)}<option value={sh.id}>{sh.name}</option>{/each}
+    </select>
+  {/if}
   {#each chips as f (f.id)}
     {@const nm = counterName(f)}
     <span class="cchip" data-counter-chip={f.id}
