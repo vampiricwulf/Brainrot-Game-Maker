@@ -874,6 +874,13 @@ try {
       (await p2.locator('[data-checks]').innerText()).includes('Start places what isn’t placed yet; the rest are notes.'),
     `a game without phone buzzers that has a partner clue says so in ✅ Before you start, as a note with its two fixes (${await handLine.innerText()})`,
   );
+  // (This copy has no buzzer server: 📱 Use phone buzzers opens ⚙ Settings, where phone buzzers are set up.)
+  await handLine.getByRole('button', { name: '📱 Use phone buzzers' }).click();
+  const settings = p2.getByRole('dialog', { name: 'Settings' });
+  await settings.waitFor();
+  assert(true, 'with no buzzer server, 📱 Use phone buzzers opens ⚙ Settings to set them up');
+  await settings.getByRole('button', { name: 'Close' }).click();
+  await settings.waitFor({ state: 'detached' });
   const plainLine = p2.locator('[data-checks] li', { hasText: 'Tonight the partner clues play as normal clues' });
   await handLine.getByRole('button', { name: '🤝 Make them normal clues' }).click();
   await plainLine.waitFor();

@@ -297,7 +297,8 @@
       <div class="label">Notes</div>
       <div class="notes">{info.clue.hostNotes}</div>
     {/if}
-    {#if cardSlides(info.clue).length}
+    <!-- (Not a partner clue played as a normal one tonight, 🤝 Make them normal clues: its cards go to nobody.) -->
+    {#if cardSlides(info.clue).length && !(info.clue.type === 'partner' && session.plainPartners)}
       {@const clue = info.clue}
       {@const rules = partnerRules(clue)}
       <div class="group" data-partner-cards-info>

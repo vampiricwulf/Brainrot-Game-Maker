@@ -323,7 +323,7 @@ export function createPregame(host: PregameHost) {
    */
   let hand = $state.raw<ReturnType<typeof byHand>>({ partner: 0, deals: false });
   /**
-   * ✅ Before you start › The game: the checks, then one note for what's copied by hand (decision 19: only a note, as
+   * ✅ Before you start › The game: the checks, then one note for what's copied by hand (only a note, as
    * it works without phones, with 📱 Use phone buzzers and 🤝 Make them normal clues), or the note that tonight the
    * partner clues play as normal clues. (With that on, partner clues not placed yet aren't placed: no note for them.)
    */
@@ -779,6 +779,7 @@ export function createPregame(host: PregameHost) {
     // A step of the game's own made here (🤝 Make them normal clues), when it's the newer one to undo (the older one to
     // redo) than the editor's.
     if (sessionStepFirst(key)) {
+      if (key === 'undo') ownUndoneAt = Date.now();
       const a = key === 'undo' ? undoAction(session, game) : redoAction(session, game);
       if (a) return void toast(`${key === 'undo' ? '↶ Undid' : '↷ Redid'} ${a.text}`);
     }
@@ -796,11 +797,16 @@ export function createPregame(host: PregameHost) {
     toast(`${key === 'undo' ? '↶ Undid' : '↷ Redid'} ${done.label}`);
   }
 
+  /** When Ctrl+Z here last undid a step of the game's own (its redo is stale once the editor's history moves on). */
+  let ownUndoneAt = 0;
   /** Ctrl+Z (or Ctrl+Y) here goes to the game's own steps first: the newest of the two logs to undo, the oldest to redo. */
   function sessionStepFirst(key: 'undo' | 'redo'): boolean {
+    const latest = editorHasIt() ? history.entries[history.index - 1] : undefined;
+    // (A change in the editor's history since the game's own step was undone: nothing of the game's left to redo.)
+    if (key === 'redo' && session.actionRedo?.length && latest && !editorSteps.has(latest.id) && latest.end > ownUndoneAt) session.actionRedo = [];
     const own = key === 'undo' ? session.actionLog?.at(-1) : session.actionRedo?.at(-1);
     if (!own) return false;
-    const ed = editorHasIt() ? (key === 'undo' ? history.entries[history.index - 1] : history.entries[history.index]) : undefined;
+    const ed = editorHasIt() ? (key === 'undo' ? latest : history.entries[history.index]) : undefined;
     if (!ed || editorSteps.has(ed.id)) return true;
     return key === 'undo' ? own.ts >= ed.end : own.ts <= ed.ts;
   }

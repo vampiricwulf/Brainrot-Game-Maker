@@ -747,7 +747,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    a round (so "⚠ 2 to check" is the editor's ⚠ 2), and the notes Start takes care of, each line with its own Fix ›
    (where the editor's line goes), 🎲 Place now and 🗜 Make smaller where they apply, and ◀ Fix in editor to the first; never folded.
    With phone buzzers off, a game with 🤝 partner clues or 🎭 deals gets one more note, what the host copies by hand
-   ("🤝 1 partner clue: without phone buzzers you copy its card to the players yourself"; decision 19: a note, not a
+   ("🤝 1 partner clue: without phone buzzers you copy its card to the players yourself": a note, not a
    warning, as that works), with 📱 Use phone buzzers (on as the 📱 card's tick box; with no buzzer server, ⚙ Settings)
    and, for partner clues, 🤝 Make them normal clues: for this session only (`Session.plainPartners`), the partner
    clues play as normal clues (openClue starts no partner state, and their cards go to nobody), Start places no

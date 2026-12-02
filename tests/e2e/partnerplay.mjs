@@ -37,6 +37,8 @@ import {
   awardRowIn,
   boardIn,
   hostPanelIn,
+  keepAndLeave,
+  playerRowsIn,
   stageBoxIn,
   statusLineIn,
   toastsIn,
@@ -767,6 +769,50 @@ try {
   await page.keyboard.press('Escape');
   await boardIn(aud).waitFor();
   await noCards(aud, 'audience: back on the board');
+
+  // ---------- 🤝 Make them normal clues (✅ Before you start): tonight they play as normal clues, the game keeps them ----------
+  section('Make them normal clues');
+  // (A board whose 🤝 Partner clues box asks for more than it has: Start would place the rest.)
+  const plainFile = resultsPath('partner-play-plain.json');
+  writeFileSync(plainFile, JSON.stringify({ ...game, id: 'g_plain', rounds: [{ ...game.rounds[0], partnerCount: 5 }] }));
+  const ctx2 = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const pp = await ctx2.newPage();
+  pp.on('pageerror', (e) => errors.push('[plain] ' + e.message));
+  await pp.goto(pathToFileURL(file).href);
+  await openGameFile(pp, plainFile);
+  await pp.getByText(/^Opened “/).waitFor();
+  await pp.getByRole('button', { name: '▶ Play' }).click();
+  await pp.getByRole('button', { name: '🤝 Make them normal clues' }).click();
+  await pp.locator('[data-checks] li', { hasText: 'Tonight the partner clues play as normal clues' }).waitFor();
+  assert(
+    (await pp.locator('[data-checks] li', { hasText: 'not placed yet' }).count()) === 0,
+    'with them played as normal clues, the partner clues not placed yet are no note: Start places none',
+  );
+  await pp.getByRole('button', { name: 'Start game ▶' }).click();
+  const ppTile = (cat, row) => stageBoxIn(pp).locator(`.tile[data-clue="q${cat}_${row}"]`);
+  await ppTile(0, 1).waitFor();
+  await pp.waitForTimeout(300);
+  assert((await toastsIn(pp, { hasText: 'Placed' }).count()) === 0, 'Start places no partner clues (no “🤝 Placed…”)');
+  await ppTile(0, 1).click();
+  await statusLineIn(pp, { hasText: 'Answer hidden' }).waitFor();
+  assert(
+    (await stageBoxIn(pp).locator('[data-partner-up]').count()) === 0 && (await hostPanelIn(pp).locator('[data-partner-panel]').count()) === 0,
+    'a partner tile opens as a normal clue: no PARTNER UP! on stream, no 🤝 box',
+  );
+  await pp.keyboard.press('2');
+  await pp.keyboard.press('Enter');
+  await playerRowsIn(pp).nth(1).locator('.score', { hasText: '$400' }).waitFor();
+  assert(true, 'anyone can answer it: Bob picked, Enter gives him the tile’s $400');
+  // The saved game keeps its partner clues as they were (none placed): the editor's board says so.
+  await pp.keyboard.press('Escape');
+  await pp.getByRole('button', { name: /Exit/ }).first().click();
+  await pp.waitForTimeout(450);
+  await keepAndLeave(pp);
+  const saved = await pp
+    .locator('main [data-tile]')
+    .evaluateAll((els) => els.filter((e) => (e.getAttribute('aria-label') ?? '').includes('partner clue')).length);
+  assert(saved === 3, `the saved game keeps its 3 partner clues and gets none placed (${saved})`);
+  await ctx2.close();
 
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log('Partner clue play tests passed');
