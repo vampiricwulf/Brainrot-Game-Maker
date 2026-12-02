@@ -1,17 +1,20 @@
 <!--
   A shop for the audience: its wares, prices, what's sold out, and who's shopping. In the host's window a ware can be
   clicked to buy it for the buyer, and right-clicked for its menu (🛒 Buy for each player, 📦 Change the stock…:
-  the game screen's, through data-ware).
+  the game screen's, through data-ware). It's the stage: a 🔒 secret ware is "🔒 Item 1" (no name, picture or
+  description), and a 🔒 host-only currency's balance is •••.
 -->
 <script lang="ts">
   import { textOn } from '../../lib/colors';
   import { mediaUrls } from '../../lib/media.svelte';
   import type { Game, Session } from '../../lib/model';
-  import { balance, formatPrice, itemDef, shopPrice, stockLeft } from '../../lib/toolset';
+  import { balance, formatPrice, itemDef, shopCurrency, shopPrice, stockLeft } from '../../lib/toolset';
+  import { itemSeenBy, maskedItemLabel, MASK, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
 
   let { game, session, shopId, buyer, onbuy }: { game: Game; session: Session; shopId: string; buyer?: string; onbuy?: (itemId: string) => void } = $props();
   const shop = $derived(game.shops?.find((s) => s.id === shopId));
   const who = $derived(session.players.find((p) => p.id === buyer));
+  const cur = $derived(shop ? shopCurrency(game, shop) : 'score');
 </script>
 
 {#if shop}
@@ -20,7 +23,7 @@
     {#if who}
       <div class="who">
         <span class="nm-chip" style:background={who.color} style:color={textOn(who.color)}>{who.name}</span>
-        has {formatPrice(game, shop, balance(game, session, shop, who.id))}
+        has {cur === 'score' || statSeenBy(cur, STAGE_VIEWER, who.id) ? formatPrice(game, shop, balance(game, session, shop, who.id)) : MASK}
       </div>
     {/if}
     <div class="wares">
@@ -30,6 +33,8 @@
         {@const left = stockLeft(session, shop, s.item, game)}
         {#if def && shop.stock.findIndex((x) => x.item === s.item) === i}
           {@const out = left !== null && left <= 0}
+          {@const seen = itemSeenBy(def, STAGE_VIEWER)}
+          {@const name = maskedItemLabel(game, def, STAGE_VIEWER)}
           <svelte:element
             this={onbuy ? 'button' : 'div'}
             class="ware"
@@ -37,13 +42,15 @@
             class:buy={!!onbuy}
             disabled={onbuy ? out : undefined}
             onclick={onbuy ? (e: MouseEvent) => (e.stopPropagation(), onbuy(s.item)) : undefined}
-            aria-label={onbuy ? `Buy ${def.name}` : undefined}
+            aria-label={onbuy ? `Buy ${name}` : undefined}
             data-ware={onbuy ? s.item : undefined}
             role={onbuy ? undefined : 'listitem'}
           >
-            {#if def.icon && mediaUrls[def.icon]}<img src={mediaUrls[def.icon]} alt="" draggable="false" />{:else}<span class="ic">📦</span>{/if}
-            <div class="nm">{def.name}</div>
-            {#if def.description}<div class="desc">{def.description}</div>{/if}
+            {#if seen && def.icon && mediaUrls[def.icon]}<img src={mediaUrls[def.icon]} alt="" draggable="false" />{:else}<span class="ic"
+                >{seen ? '📦' : '🔒'}</span
+              >{/if}
+            <div class="nm">{name}</div>
+            {#if seen && def.description}<div class="desc">{def.description}</div>{/if}
             <div class="price">{formatPrice(game, shop, shopPrice(game, shop, s.item))}</div>
             {#if left !== null}<div class="left">{out ? 'SOLD OUT' : `${left} left`}</div>{/if}
           </svelte:element>

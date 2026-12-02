@@ -631,6 +631,9 @@ interface Shop {
 - **Shared stock:** shops in the same pool (e.g. the Village shop and the Shadow Realm shop) draw on the same
   quantities.
 - **Live edits:** restock, add an item, and change prices, all from the shop overlay and all undoable.
+- **Secret wares:** a 🔒 secret item is "🔒 Item 1" on the stage's overlay (no icon or description), and in one window
+  in the shop's box, a ware's menu and the toasts too; buying one steps as "Ann buys an item" (its points in the 📜 log
+  "Bought an item"). A 🔒 host-only currency's balance shows as •••. A shop never buys a secret item back.
 
 ### 7.10 Actions (triggers)
 

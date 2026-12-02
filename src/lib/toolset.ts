@@ -29,7 +29,7 @@ import type { UndoStep } from './timeline';
 import type { Problem } from './validate';
 import { floored, type ScoreSource } from './rules';
 import { nextInTurn, pickerAfterClose, turnOrderOf } from './picker';
-import { itemSeenBy, STAGE_VIEWER, type Viewer } from './visibility';
+import { itemSeenBy, itemWords, PANEL_VIEWER, STAGE_VIEWER, type Viewer } from './visibility';
 
 export { ownerKey };
 
@@ -357,18 +357,23 @@ export function balance(game: Game, session: Session, shop: Shop, playerId: stri
   return cur === 'score' ? score(session, playerId) : statNumber(game, session, playerId, cur);
 }
 
-/** Pay (or, negative, get paid) in a shop's currency. Points go in the score log. */
-function pay(game: Game, session: Session, shop: Shop, playerId: string, amount: number, reason: string): void {
+/**
+ * Pay (or, negative, get paid) in a shop's currency. Points go in the score log (`quiet`: its reason in one window, for
+ * a 🔒 secret item).
+ */
+function pay(game: Game, session: Session, shop: Shop, playerId: string, amount: number, reason: string, quiet?: string): void {
   if (!amount) return;
   const cur = shopCurrency(game, shop);
-  if (cur === 'score') applyScore(session, game, [playerId], -amount, reason, undefined, true);
+  if (cur === 'score') {
+    for (const e of applyScore(session, game, [playerId], -amount, reason, undefined, true)) if (quiet) e.quiet = quiet;
+  }
   // Buying anyway may go below the field's minimum: stored as it is (where the field keeps it).
   else putStat(session, playerId, cur, statNumber(game, session, playerId, cur) - amount);
 }
 
 /**
  * A purchase: the currency (or points) goes down (below 0 only with `allowShort`), the item is added and the stock
- * goes down. Returns a line for the log, or an error message.
+ * goes down. Returns a line for the log (`quiet`: one window's, for a 🔒 secret item: "an item"), or an error message.
  */
 export function buy(
   game: Game,
@@ -377,30 +382,32 @@ export function buy(
   playerId: string,
   itemId: string,
   { price, allowShort = false }: { price?: number; allowShort?: boolean } = {},
-): { ok: true; text: string } | { ok: false; error: string } {
+): { ok: true; text: string; quiet?: string } | { ok: false; error: string } {
   const cost = price ?? shopPrice(game, shop, itemId);
   const left = stockLeft(session, shop, itemId, game);
   if (left !== null && left <= 0) return { ok: false, error: 'Sold out' };
   const name = itemDef(game, itemId)?.name ?? 'an item';
+  const hush = itemSeenBy(itemDef(game, itemId), PANEL_VIEWER, playerId) ? undefined : itemWords(game, itemId, 1, PANEL_VIEWER);
   if (cost) {
     const have = balance(game, session, shop, playerId);
     if (have < cost && !allowShort) return { ok: false, error: `Short by ${formatPrice(game, shop, cost - have)}` };
-    pay(game, session, shop, playerId, cost, `Bought ${name} (${shop.name})`);
+    pay(game, session, shop, playerId, cost, `Bought ${name} (${shop.name})`, hush && `Bought ${hush} (${shop.name})`);
   }
   giveItem(game, session, playerId, itemId, 1);
   if (left !== null) setStock(session, shop, itemId, left - 1);
   const who = session.players.find((p) => p.id === playerId)?.name ?? 'Someone';
-  return { ok: true, text: `${who} bought ${name}${cost ? ` for ${formatPrice(game, shop, cost)}` : ''}` };
+  const said = (what: string) => `${who} bought ${what}${cost ? ` for ${formatPrice(game, shop, cost)}` : ''}`;
+  return { ok: true, text: said(name), ...(hush ? { quiet: said(hush) } : {}) };
 }
 
 /**
  * What a shop pays for an item it buys back (null = it doesn't): not things made up mid-show, secret items or ones
- * with no price.
+ * with no price. (A shop rule, not a renderer: a 🔒 secret item, one the stage doesn't see, isn't bought back.)
  */
 export function sellPrice(game: Game, shop: Shop, itemId: string | null): number | null {
   if (!shop.buysBack || !itemId) return null;
   const price = shopPrice(game, shop, itemId);
-  if (!price || itemDef(game, itemId)?.secret) return null;
+  if (!price || !itemSeenBy(itemDef(game, itemId), STAGE_VIEWER)) return null;
   return Math.floor(price * shop.buysBack.rate);
 }
 

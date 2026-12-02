@@ -94,6 +94,17 @@ async function secretCard() {
       },
       { id: 'i_gem', name: 'Dragon gem', stackable: true, secret: true },
     ],
+    shops: [
+      {
+        id: 'sh_market',
+        name: 'Market',
+        currency: 'score',
+        stock: [
+          { item: 'i_sword', price: 10, qty: null },
+          { item: 'i_gem', qty: 3 },
+        ],
+      },
+    ],
     worlds: [
       {
         id: 'w1',
@@ -201,6 +212,32 @@ async function secretCard() {
     );
     await ann.getByRole('button', { name: /🙈 Hide/ }).click();
     assert(!(await shown()).includes('Cursed ring'), '🙈 Hide hides them again');
+    // A shop: the stage and the panel's shop box show the secret ware as "🔒 Item 2" (numbered among the secret items),
+    // never by name, and buying it steps as "Ann buys an item".
+    await p.getByLabel('Open a shop').selectOption({ label: 'Market' });
+    await stageBoxIn(p).locator('.shop').waitFor();
+    const shopTc = p.locator('.tc', { hasText: 'Buyer:' });
+    const shopStage = await stageBoxIn(p).locator('.shop').innerText();
+    const shopBox = await shopTc.innerText();
+    assert(
+      ![shopStage, shopBox].some((t) => t.includes('Dragon gem')) &&
+        shopStage.includes('🔒 Item 2') &&
+        shopStage.includes('Sword') &&
+        shopBox.includes('🔒 Item 2'),
+      `one window: the shop shows a secret ware as "🔒 Item 2" on the stage and in its box (${shopStage.replace(/\s+/g, ' ')}; ${shopBox.replace(/\s+/g, ' ')})`,
+    );
+    await shopTc.getByRole('button', { name: /^🔒 Item 2 ·/ }).click();
+    await p.waitForTimeout(200);
+    const boughtStep = await hostPanelIn(p)
+      .getByRole('button', { name: /^Last:/ })
+      .innerText();
+    const boughtToast = await toastsIn(p).innerText();
+    assert(
+      ![boughtStep, boughtToast].some((t) => t.includes('Dragon gem')) && boughtStep.includes('Ann buys an item'),
+      `one window: buying the secret ware says "an item" (${boughtStep}; ${boughtToast})`,
+    );
+    await shopTc.getByRole('button', { name: /Leave shop/ }).click();
+    await stageBoxIn(p).locator('.shop').waitFor({ state: 'detached' });
     // Using it (it scores and gives another secret item): its step, its toast and the 📜 Log's points say “an item”,
     // never its name nor the one it gives.
     await ann.getByRole('button', { name: 'Use', exact: true }).click();

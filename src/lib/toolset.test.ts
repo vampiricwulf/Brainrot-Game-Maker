@@ -579,6 +579,25 @@ describe('Undo and Redo in play (the score log and the action log together)', ()
 });
 
 describe('shops that charge points', () => {
+  it('a 🔒 secret item bought: its words for one window say “an item”, and so do the points in the 📜 log', () => {
+    const { game, session } = setup();
+    game.items!.push({ id: 'ring', name: 'Cursed ring', stackable: false, secret: true });
+    const shop: Shop = {
+      id: 's',
+      name: 'Market',
+      currency: SCORE_CURRENCY,
+      stock: [
+        { item: 'ring', price: 300, qty: null },
+        { item: 'sword', qty: null },
+      ],
+    };
+    setScore(session, 'a', 500);
+    expect(buy(game, session, shop, 'a', 'ring')).toEqual({ ok: true, text: 'Ann bought Cursed ring for $300', quiet: 'Ann bought an item for $300' });
+    expect(session.scoreLog.at(-1)).toMatchObject({ reason: 'Bought Cursed ring (Market)', quiet: 'Bought an item (Market)' });
+    // (Not a secret one: one text.)
+    expect(buy(game, session, shop, 'a', 'sword', { price: 0 })).toEqual({ ok: true, text: 'Ann bought Sword' });
+  });
+
   it('charge the score when set to, or when the game has no currency stat, and undo gives both back', () => {
     const { game, session } = setup();
     const shop: Shop = { id: 's', name: 'Market', currency: SCORE_CURRENCY, stock: [{ item: 'sword', price: 300, qty: null }] };

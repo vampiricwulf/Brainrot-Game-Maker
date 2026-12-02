@@ -4881,7 +4881,8 @@
     // A ware in the shop on the stage: buy it for someone, or change its stock (asked in the shop's box).
     const ware = t.closest<HTMLElement>('[data-ware]')?.dataset.ware;
     const shop = app.live.overlay?.kind === 'shop' ? app.live.overlay : undefined;
-    if (ware && shop) return showMenu(e, wareMenu(game, session, shop, selected, ware, { stock: () => ((hideControls = false), (stockAsk.item = ware)) }));
+    if (ware && shop)
+      return showMenu(e, wareMenu(game, session, shop, selected, ware, { stock: () => ((hideControls = false), (stockAsk.item = ware)), oneWindow: !dual }));
     // A picture or text box the host put on the stage: its own menu. A slide's covered item: uncover it.
     const itemId = t.closest<HTMLElement>('[data-stage-item]')?.dataset.stageItem;
     if (itemId && momentKey) return itemMenuAt(e, itemId);
@@ -6475,7 +6476,7 @@
             onspace={spaceAct}
             onspacecard={(id) => ((hideControls = false), (bgSpace = id))}
             {selected}
-            onshopbuy={(item) => app.live.overlay?.kind === 'shop' && shopBuy(game, session, app.live.overlay, selected, item)}
+            onshopbuy={(item) => app.live.overlay?.kind === 'shop' && shopBuy(game, session, app.live.overlay, selected, item, {}, !dual)}
             onuncover={(id) => uncover(session, id, true, coverLabelNow(slideNow, itemsNow, id))}
             onitemstart={() => startStep(session)}
             onitemedit={editItem}

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { newGame, newId, type Game, type Session } from '../../lib/model';
 import { newSession } from '../../lib/session';
 import { inventory, newStatField } from '../../lib/toolset';
+import { newLive } from '../../lib/live';
+import { app } from '../../lib/app.svelte';
 import type { MenuEntry } from '../../lib/menustate.svelte';
-import { wareMenu } from './shopops';
+import { shopBuy, wareMenu } from './shopops';
 
 function setup(): { game: Game; session: Session } {
   const game = newGame();
@@ -47,5 +49,28 @@ describe('a ware’s menu in the shop on the stage', () => {
     (menu.at(-1) as { onclick: () => void }).onclick();
     expect(asked).toBe(1);
     expect(wareMenu(game, session, o, [], 'gone', { stock: () => {} })).toEqual([]);
+  });
+});
+
+describe('a 🔒 secret ware in one window', () => {
+  function withRing() {
+    const { game, session } = setup();
+    game.items!.push({ id: 'ring', name: 'Cursed ring', stackable: false, secret: true, price: 2 });
+    game.shops![0].stock.push({ item: 'ring', qty: 1 });
+    return { game, session, o: { kind: 'shop' as const, nonce: newId(), shopId: 'village', buyer: 'a' } };
+  }
+
+  it('its menu’s heading is “🔒 Item 1”, and its name with the audience window', () => {
+    const { game, session, o } = withRing();
+    expect(lines(wareMenu(game, session, o, [], 'ring', { stock: () => {}, oneWindow: true }))[0]).toBe('🔒 Item 1 · 🪙2 · 1 left');
+    expect(lines(wareMenu(game, session, o, [], 'ring', { stock: () => {} }))[0]).toBe('Cursed ring · 🪙2 · 1 left');
+  });
+
+  it('buying it is one step whose one-window words say “an item”', () => {
+    const { game, session, o } = withRing();
+    app.live = newLive();
+    shopBuy(game, session, o, [], 'ring', {}, true);
+    expect(inventory(session, 'a').map((e) => e.item)).toEqual(['ring']);
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Ann buys Cursed ring', quiet: 'Ann buys an item' });
   });
 });

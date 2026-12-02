@@ -502,7 +502,7 @@
     <!-- A 🤫 card a slice's or a face's button offered: here, under what it came to. -->
     <CardOffers {game} {session} {dual} at="tool" />
     {#if o.kind === 'shop'}
-      <ShopControls {game} {session} {selected} />
+      <ShopControls {game} {session} {selected} {dual} />
     {/if}
     {#if o.kind === 'wheel' && o.editing}
       {#key o.nonce}<WheelEdit {o} {game} {session} disabled={busy} />{/key}

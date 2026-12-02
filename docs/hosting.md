@@ -483,7 +483,9 @@ The host panel's RPG box has the parties, **🛒 Shop…**, **🗺 Map** on stre
   secret item or a host-only stat.
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
   picking up, going through a door, talking or shopping.
-- **Shops**: right-click a ware on the stage to buy it for a player.
+- **Shops**: right-click a ware on the stage to buy it for a player. A 🔒 secret item is "🔒 Item 1" on the stage
+  (no picture), and in one window in the shop's box, its menu and what buying one says ("Ann buys an item"); a 🔒
+  host-only currency's balance shows as •••.
 - **✎ Improvise** lets you edit the screen live: add screens, text and drawn objects, and keep them in the game with
   💾 Keep in game. Drop a picture on the stage to add it.
 
