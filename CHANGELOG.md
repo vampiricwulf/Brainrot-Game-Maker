@@ -12,7 +12,7 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
+## 2026-12-02
 
 ### Added
 
@@ -51,6 +51,18 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The screen stays awake during a game: the ▶ Play screen (from the pre-game screen to the results) and the audience window while it shows the game hold a screen wake lock, asked for again when the window comes back into view. (326095f0)
 - ⇄ Give to <player> for points given to the wrong player: on a score's row in 📜 Log › 🕘 History (right-click) or Scores (⇄), it moves the same points, for the same clue, to another player in one step Ctrl+Z takes back, the picker left as it is. ⇄ Switch to ✔ / ✘ there changes a verdict given on a clue. (10b80096, e564d6c8)
 
+### Changed
+
+- Phone buzzers: when the room closes mid-game (closed, or lost), phones say "The room closed mid-game" with a box for the new code, instead of "The game is over". Players type the code you put on screen and tap their name. (d9c13dfe)
+- The 📊 Stats & items page says its stats, items and shops are for every round: players' cards, sheets and score plates show them, and RPG and board game rounds have a stats strip too. (8870865f, e59c1ed2)
+- With ⚖ Game rules › Scorer picks next off, the board's status line says the picker keeps the pick: "Maya picks (keeps the pick) · pick a tile". (247e2d19, 2f45e9d7)
+- ✅ Before you start warns about a 🔊 Play a sound button whose file was deleted, or that has none chosen (in play it only says so). (28891295)
+- A stat with a broken "where it shows" setting in a hand-edited save is now host only, instead of showing on the player sheet. (091de7eb)
+- In one window, the Single window choice, the Going live note and the status line ("Answer hidden (one window: check your answer sheet)") now say that you won't see the answers before you reveal them: keep your own answer sheet, or use the separate audience window. (d17480c9)
+- In the desktop app, the computer doesn't go to sleep during a game either: the ▶ Play screen keeps Windows awake (the screen was already kept on), and lets it sleep again back in the editor. (3780f04a)
+- Desktop app: the audience and scores windows have no frame, so only the game is on stream. Drag an edge to resize one; move the mouse over it and a strip along the top (to drag the window by) and ✕ Close show, gone again once the mouse is still or leaves the window. They have no shadow either, so no white edge shows round them on stream. (26b1366, 768cd31, 329d3431)
+- docs/SPEC.md §6.2 says who sees stats and items (src/lib/visibility.ts), docs/GAMES-MAKER-SPEC.md gives the round rules, and docs/keyboard-shortcuts.md lists Shift+P, Shift+Q and I. (0f077f9b)
+
 ### Fixed
 
 - In one window, a stat button that changes a 🔒 host-only stat (an object's, a wheel slice's, a space's or an item's Use) reads "a counter changed" on the button, in the step and in the message, instead of the stat's name and amount. (2c668f5d, 8444705d, 6919655a)
@@ -75,18 +87,6 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The board tile your keys are on is easier to find: the status line names it ("Enter opens Memes $200 · arrows move"), even while one window shows no ring on it, and its ring stays at least 3 screen pixels wide when the stage is shown smaller. (ccdad398, ea7cd649, babe4eb5)
 - The score pop on stage for a right or wrong answer no longer looks like a win when it's a loss: it leads with ✔ on green or ✘ on red, as the Final's CORRECT / WRONG stamp, with the player's name in their colour inside ("✘ Bob −$200" no longer shows on Bob's green). It does for a question pop-up's answer in an RPG or board game round too, and a board game turn's question. (640ca77d, c9248954, 3236db83)
 - The phone e2e files run on Windows too: `startBuzzer()` in tests/e2e/helpers.mjs starts the local buzzer server with node and stops it with taskkill there, and smoke's About check takes the 8-letter build hash git gives in a big repo. (61d85ad7)
-
-### Changed
-
-- Phone buzzers: when the room closes mid-game (closed, or lost), phones say "The room closed mid-game" with a box for the new code, instead of "The game is over". Players type the code you put on screen and tap their name. (d9c13dfe)
-- The 📊 Stats & items page says its stats, items and shops are for every round: players' cards, sheets and score plates show them, and RPG and board game rounds have a stats strip too. (8870865f, e59c1ed2)
-- With ⚖ Game rules › Scorer picks next off, the board's status line says the picker keeps the pick: "Maya picks (keeps the pick) · pick a tile". (247e2d19, 2f45e9d7)
-- ✅ Before you start warns about a 🔊 Play a sound button whose file was deleted, or that has none chosen (in play it only says so). (28891295)
-- A stat with a broken "where it shows" setting in a hand-edited save is now host only, instead of showing on the player sheet. (091de7eb)
-- In one window, the Single window choice, the Going live note and the status line ("Answer hidden (one window: check your answer sheet)") now say that you won't see the answers before you reveal them: keep your own answer sheet, or use the separate audience window. (d17480c9)
-- In the desktop app, the computer doesn't go to sleep during a game either: the ▶ Play screen keeps Windows awake (the screen was already kept on), and lets it sleep again back in the editor. (3780f04a)
-- Desktop app: the audience and scores windows have no frame, so only the game is on stream. Drag an edge to resize one; move the mouse over it and a strip along the top (to drag the window by) and ✕ Close show, gone again once the mouse is still or leaves the window. They have no shadow either, so no white edge shows round them on stream. (26b1366, 768cd31, 329d3431)
-- docs/SPEC.md §6.2 says who sees stats and items (src/lib/visibility.ts), docs/GAMES-MAKER-SPEC.md gives the round rules, and docs/keyboard-shortcuts.md lists Shift+P, Shift+Q and I. (0f077f9b)
 
 ## 2026-11-30
 
