@@ -1516,7 +1516,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   step it depends on, when a step Redo brings back before it must come first (one that brought its player back, a mark
   on the same clue, the same player's Final verdict, or for an award that made its player the picker or a Final
   verdict, a step that set the picker or the Final; for a picker award, another one), and for the next Redo. A score
-  turned off in 📜 Log › Scores keeps ↷ Restore. Steps (moves, items, tiles…) have no "just this".
+  turned off in 📜 Log › Scores keeps ↷ Restore. Steps (moves, items, tiles…) have no "just this". A counted score of
+  one player (its History row's menu, or the ⇄ beside it in 📜 Log › Scores) has **⇄ Give to <player>** for points given
+  to the wrong player: the same points, reason, clue and verdict move to them, as one step (Ctrl+Z gives them back), the
+  picker left as it is ("+$200 (Sam → Alex)"); and on a clue (not a Final, whose rows re-judge it) **⇄ Switch to ✔ / ✘**,
+  as ✔ / ✘ on the open clue switch a verdict.
 - The stage's own items (§6.2) are steps too, each named without what's in it: Put a picture on the stage, Put a
   text box on the stage, Paste a picture, Move / Resize / Turn a picture (one drag, or one hold of an arrow key),
   Change a text box, Resize a text box's words, Duplicate, Bring to the front, Send to the back, Lock, Unlock, Show on

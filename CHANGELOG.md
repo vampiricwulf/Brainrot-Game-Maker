@@ -14,6 +14,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- ⇄ Give to <player> for points given to the wrong player: on a score's row in 📜 Log › 🕘 History (right-click) or Scores (⇄), it moves the same points, for the same clue, to another player in one step Ctrl+Z takes back, the picker left as it is. ⇄ Switch to ✔ / ✘ there changes a verdict given on a clue.
+
 ### Fixed
 
 - A reflex Ctrl+Z on an open clue no longer quietly undoes something from before it (a tile marked as played minutes ago): while nothing in the clue can be undone yet, the first Ctrl+Z asks ("Undo Sports $1,000 marked as played (from before this clue)? Ctrl+Z again").

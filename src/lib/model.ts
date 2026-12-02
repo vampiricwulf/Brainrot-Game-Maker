@@ -1044,6 +1044,11 @@ export interface ScoreEvent {
    * of the mark it took back. Undoing this brings them back; redoing it takes them back again.
    */
   switched?: Id[];
+  /**
+   * ⇄ Give to…: points given to the wrong player, moved to this one (giveTo in session.ts). `switched` lists the events
+   * it took back (the other player's); the picker doesn't follow it either way.
+   */
+  gave?: true;
   /** A Final judgment: marked right or wrong (older saves go by the sign of `delta`; a 0 wager changes nothing). */
   right?: boolean;
   /** The round it was given in (the 📜 Log's history groups by round). */

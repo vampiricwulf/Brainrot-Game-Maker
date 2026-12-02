@@ -18,6 +18,8 @@ import {
 const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
 import { setRowCount, addCategory, removeCategory, clone } from './ops';
 import {
+  giveTo,
+  switchPast,
   applyScore,
   answerShowing,
   backToBoard,
@@ -2146,5 +2148,41 @@ describe('a verdict switched on a clue (✘ then ✔, or ✔ then ✘)', () => {
     expect(score(session, a)).toBe(200);
     toggleEvent(session, x.id);
     expect([score(session, a), session.currentPickerId, sw.undone]).toEqual([-300, b, true]);
+  });
+});
+
+describe('⇄ Give to… and ⇄ Switch to ✔ / ✘ on a past score change', () => {
+  it('moves the points to another player as one step that keeps the clue, its verdict and the picker', () => {
+    const { game, session, a, b } = setup();
+    const id = board(game, 0).categories[0].clues[0].id;
+    session.currentPickerId = a;
+    const [e] = applyScore(session, game, [b], 200, 'Memes $200', id);
+    e.picker = { was: a, now: b };
+    session.currentPickerId = b;
+    const moved = giveTo(session, [e.id], a);
+    expect([score(session, a), score(session, b), session.currentPickerId]).toEqual([200, 0, b]);
+    expect([moved[0].clueId, moved[0].reason]).toEqual([id, 'Memes $200']);
+    expect(clueMarks(session, id)).toEqual({ [a]: { right: true, delta: 200 } });
+    expect(describeStep(session, moved, '$')).toBe('+$200 (P2 → P1) · Memes $200');
+    // One Undo gives it back, a Redo moves it again; the picker stays either way.
+    undo(session);
+    expect([score(session, a), score(session, b), session.currentPickerId]).toEqual([0, 200, b]);
+    redo(session);
+    expect([score(session, a), score(session, b), session.currentPickerId]).toEqual([200, 0, b]);
+    // Nothing to move: to the same player, or one already moved.
+    expect(giveTo(session, [moved[0].id], a)).toEqual([]);
+    expect(giveTo(session, [e.id], a)).toEqual([]);
+  });
+
+  it('switches a past verdict on a clue, ✘ to ✔, as one step', () => {
+    const { game, session, a } = setup();
+    const id = board(game, 0).categories[0].clues[0].id;
+    const [e] = applyScore(session, game, [a], -200, 'Memes $200', id);
+    applyScore(session, game, [a], 100, 'Adjustment');
+    switchPast(session, game, e.id);
+    expect(score(session, a)).toBe(300);
+    expect(clueMarks(session, id)[a]).toEqual({ right: true, delta: 200 });
+    undo(session);
+    expect(score(session, a)).toBe(-100);
   });
 });

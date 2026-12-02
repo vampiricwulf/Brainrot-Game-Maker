@@ -205,7 +205,8 @@ function followSwitch(session: Session, events: ScoreEvent[]): void {
     if (!e.switched?.length) continue;
     const was = session.scoreLog.filter((x) => e.switched!.includes(x.id) && x.undone !== !e.undone && (!e.undone || !stepOff(session, x, e.switched!)));
     for (const x of was) x.undone = !e.undone;
-    followPicker(session, was);
+    // (Points moved to another player leave the picker as it is.)
+    if (!e.gave) followPicker(session, was);
   }
 }
 
@@ -347,6 +348,11 @@ export function describeStep(session: Session, events: ScoreEvent[], sym: string
   if (!events.length) return '';
   const names = nameList(events.map((e) => playerName(session, e.playerId)));
   const why = reasonText(events[0], hide);
+  // Points moved to another player: from whom ("+$200 (Sam → Alex)").
+  if (events[0].gave) {
+    const from = session.scoreLog.find((x) => events[0].switched?.includes(x.id));
+    return `${stepAmount(events, sym)} (${from ? playerName(session, from.playerId) : 'someone'} → ${names})${why ? ` · ${why}` : ''}`;
+  }
   // A switched verdict: the change it made to the score, and from which verdict to which ("+$400 (Ann, ✘ → ✔)").
   const net = events.length === 1 ? switchNet(session, events[0]) : null;
   if (net !== null) {
@@ -714,6 +720,38 @@ export function switchVerdict(
   const events = given.length ? given : logZero(session, [playerId], reason, clueId, right, batchId);
   events[0].switched = was.map((e) => e.id);
   return events;
+}
+
+/**
+ * ⇄ Give to…: one player's score changes `ids` (a 📜 Log row) given to the wrong player move to player `to`, as one step
+ * (an Undo gives them back): the same points, reason, clue and verdict, so a clue's mark moves with them, and the picker
+ * stays as it is. Returns the new changes (none: nothing counted to move, or `to` isn't playing).
+ */
+export function giveTo(session: Session, ids: Id[], to: Id): ScoreEvent[] {
+  const was = session.scoreLog.filter((e) => ids.includes(e.id) && !e.undone);
+  if (!was.length || new Set(was.map((e) => e.playerId)).size > 1 || was[0].playerId === to || !session.players.some((p) => p.id === to)) return [];
+  const batchId = newId();
+  const ts = Date.now();
+  const out = was.map((e): ScoreEvent => {
+    e.undone = true;
+    const { id: _id, ts: _ts, playerId: _p, undone: _u, batchId: _b, picker: _pk, switched: _s, steal: _st, replaces: _r, ...rest } = e;
+    return { ...rest, id: newId(), ts, playerId: to, batchId, switched: [e.id], gave: true };
+  });
+  session.scoreLog.push(...out);
+  clearRedo(session);
+  return out;
+}
+
+/**
+ * ⇄ Switch to ✔ / ✘ on a past score change `id` on a clue (a 📜 Log row): the switch ✔ and ✘ make on the open clue
+ * (switchVerdict), from that change on. Returns the new verdict's changes (null: no switch there).
+ */
+export function switchPast(session: Session, game: Game, id: Id): ScoreEvent[] | null {
+  const e = session.scoreLog.find((x) => x.id === id && !x.undone);
+  if (!e?.clueId || e.clueId.startsWith('final:')) return null;
+  const mark = clueMarks(session, e.clueId, e.ts)[e.playerId];
+  if (!mark) return null;
+  return switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, Math.abs(mark.delta), e.reason);
 }
 
 /** A switched verdict's change to the score (the new verdict less the mark it took back): +$400 for ✘ −$200 then ✔. */

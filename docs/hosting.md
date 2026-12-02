@@ -464,7 +464,9 @@ after a crash. Resume asks again how the game is shown (single window or separat
 screen covered comes back covered.
 
 Every change can be undone with `Ctrl+Z`, including RPG and board-game moves. **📜 Log** (`L`) shows the game's history,
-and you can go back to any point in it.
+and you can go back to any point in it. Points given to the wrong player? Right-click their row in the history (or
+press ⇄ beside it in Scores) for **⇄ Give to <player>**: the same points, for the same clue, in one step. **⇄ Switch to
+✔ / ✘** there changes a verdict given on a clue.
 
 ## Streaming tips
 

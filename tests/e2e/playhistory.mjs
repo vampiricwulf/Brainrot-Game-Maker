@@ -386,6 +386,31 @@ try {
   await confirmStrip(page).getByRole('button', { name: '↶ Take them back' }).click();
   assert((await scores()) === '$300 $400 $400', `↶ Take them back takes Alice's +$200 back (${await scores()})`);
 
+  // Points given to the wrong player: ⇄ Give to… on the 📜 Log's row moves them, as one step Ctrl+Z takes back.
+  await page.keyboard.press('2');
+  await awardRowIn(page).locator('input').fill('50');
+  await awardRowIn(page).locator('input').press('Enter');
+  await statusLineIn(page).click();
+  assert((await scores()) === '$300 $450 $400', `Player 2 +$50 (${await scores()})`);
+  await page.keyboard.press('l');
+  await page.locator('aside .item', { hasText: '+$50 (Player 2)' }).first().click({ button: 'right' });
+  await page.getByRole('menu').getByRole('menuitem', { name: '⇄ Give to Player 3' }).click();
+  assert((await scores()) === '$300 $400 $450', `⇄ Give to Player 3 moves the points (${await scores()})`);
+  assert((await history())[0].startsWith('+$50 (Player 2 → Player 3)'), `the history says so (${(await history())[0]})`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  assert((await scores()) === '$300 $450 $400' && (await toast()).startsWith('Undid +$50 (Player 2 → Player 3)'), 'Ctrl+Z gives them back');
+  await page.keyboard.press('Control+Shift+z');
+  assert((await scores()) === '$300 $400 $450', 'Ctrl+Y moves them again');
+  // (Player 3 back at $400: a new change, so nothing is left to redo.)
+  await page.keyboard.press('3');
+  await awardRowIn(page).locator('input').fill('50');
+  await awardRowIn(page)
+    .getByRole('button', { name: /Deduct/ })
+    .click();
+  await statusLineIn(page).click();
+  assert((await scores()) === '$300 $400 $400', `Player 3 back at $400 (${await scores()})`);
+
   // K covers the screen in any round, and the fixed bar's ⬛ Cover shows it (filled, saying ▶ Uncover).
   await page.keyboard.press('k');
   assert(

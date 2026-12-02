@@ -5,13 +5,13 @@
 <script lang="ts">
   import { formatPoints, roundName, type Game, type RollEvent, type ScoreEvent, type Session } from '../lib/model';
   import { ROUND_MODES } from '../lib/modes';
-  import { nameList, reasonText, stepAmount, stepOf, switchChain, toggleEvent, toggleStep } from '../lib/session';
+  import { clueMarks, describeStep, giveTo, nameList, reasonText, stepAmount, stepOf, switchChain, switchPast, toggleEvent, toggleStep } from '../lib/session';
   import { redoStepBlocker, timelineRows, type TimelineRow } from '../lib/timeline';
   import type { Undone } from '../lib/toolset';
   import InlineAsk from './host/InlineAsk.svelte';
   import { onMount } from 'svelte';
   import { announce } from '../lib/announce';
-  import { showMenu, type MenuEntry } from '../lib/menustate.svelte';
+  import { dropMenu, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
 
   let {
@@ -130,6 +130,38 @@
   const held = (events: ScoreEvent[]): string | undefined =>
     events.some((e) => e.undone && switchChain(session, e.id).length) ? 'Takes back the switched verdict that replaced it' : undefined;
 
+  /**
+   * ⇄ Give to… and ⇄ Switch to ✔ / ✘ for one player's counted score change(s) (`events`): points given to the wrong
+   * player move to another, as one step that keeps the clue; a verdict on a clue switches, as ✔ / ✘ on the open clue
+   * would. None for a removed player's, for a step's own points, or a Final's (its rows re-judge it).
+   */
+  function fixItems(events: ScoreEvent[]): MenuEntry[] {
+    const live = events.filter((e) => !e.undone);
+    const who = live[0]?.playerId;
+    if (!who || live.some((e) => e.playerId !== who || inStep.has(e.id)) || removed.has(who) || !byId[who]) return [];
+    const done = (made: ScoreEvent[] | null) => {
+      if (made?.length) announce(`Now ${describeStep(session, made, sym, hide)}`);
+    };
+    const out: MenuEntry[] = session.players
+      .filter((p) => p.id !== who)
+      .map((p) => ({
+        label: `⇄ Give to ${p.name}`,
+        onclick: () =>
+          done(
+            giveTo(
+              session,
+              live.map((e) => e.id),
+              p.id,
+            ),
+          ),
+        hint: 'The same points, for the same clue',
+      }));
+    const e = live.length === 1 ? live[0] : null;
+    const mark = e?.clueId && !e.clueId.startsWith('final:') ? clueMarks(session, e.clueId, e.ts)[who] : undefined;
+    if (e && mark) out.push({ label: `⇄ Switch to ${mark.right ? '✘' : '✔'}`, onclick: () => done(switchPast(session, game, e.id)) });
+    return out;
+  }
+
   function go(row: TimelineRow): void {
     asking = null;
     if (undone(row)) onredoto(row);
@@ -155,6 +187,8 @@
           },
     ];
     if (row.kind === 'score') {
+      const fixes = row.state === 'done' ? fixItems(row.events) : [];
+      if (fixes.length) items.push({ sep: true }, ...fixes, { sep: true });
       if (row.clueId && onreopen)
         items.push({ label: '↶ Reopen tile', onclick: () => onreopen(row.clueId!), disabled: !reopen, hint: 'Put this tile back on the board' });
       if (row.state === 'done')
@@ -321,6 +355,16 @@
               {:else}
                 <button class="small ghost" onclick={() => toggleEvent(session, first.id)} title={held([first])}>{first.undone ? '↷ Restore' : '↶ Undo'}</button
                 >
+                {@const fixes = fixItems([first])}
+                {#if fixes.length}
+                  <button
+                    class="small ghost"
+                    aria-haspopup="menu"
+                    aria-label="⇄ Give to… or switch"
+                    title="Give it to another player, or switch the verdict"
+                    onclick={(ev) => dropMenu(ev, fixes)}>⇄</button
+                  >
+                {/if}
               {/if}
             </div>
           {:else}
