@@ -1,8 +1,8 @@
 <!--
   One player's stats and items, under their row in 👥 Players (in every round): their own stats (±; a game's or an
   opponent's counter is on 👥 Players' 🏦 The game line instead), inventory (equip, use, give, drop, remove; drag an item
-  onto another player's card or avatar to give it, or onto the stage to drop it there), their sheet on screen, and in an
-  RPG round knocked out and hidden. Every change is one undoable step.
+  onto another player's card to give it, ⬇ drops it on their screen: the stage behind 👥 Players is out of reach while
+  it's open), their sheet on screen, and in an RPG round knocked out and hidden. Every change is one undoable step.
 -->
 <script module lang="ts">
   /**
@@ -338,7 +338,7 @@
                   : []),
                 ...(def?.onUse?.length ? [{ label: 'Use…', onclick: () => (using = e.id) }] : []),
               ],
-              // (Where it goes: to another player, or onto the stage.)
+              // (Where it goes: to another player, or onto their screen.)
               move: [
                 ...session.players
                   .filter((x) => x.id !== p.id)
@@ -361,8 +361,8 @@
           }}
           ondragend={dragDone}
           role="presentation"
-          title="{shown}{about ? `: ${about}` : ''}{hid ? ' (👁 Show shows it, viewers see it too)' : ''} · drag onto another player to give it{pos
-            ? ', or onto the stage to drop it there'
+          title="{shown}{about ? `: ${about}` : ''}{hid ? ' (👁 Show shows it, viewers see it too)' : ''} · drag onto another player’s card to give it{pos
+            ? ' (⬇ drops it on their screen)'
             : ''}"
         >
           {shown}{e.qty > 1 ? ` ×${e.qty}` : ''}{secretItem(e.item) && !hid ? ' 🔒' : ''}

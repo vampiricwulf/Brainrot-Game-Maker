@@ -2210,9 +2210,14 @@ try {
   await openCards();
   await firstCard.getByLabel('Give Potion to').selectOption({ label: 'Player 2' });
   assert((await potions()) === 1 && (await secondCard.locator('.it .nm').allInnerTexts()).join().includes('Potion'), 'giving an item gives one');
-  // − on their only item: gone from their card; Ctrl+Z (👥 Players closed) brings it back.
+  // − on their only item: gone from their card, and the keys aren't left on "＋ Item…" (an arrow key there would give
+  // them an item); Ctrl+Z (👥 Players closed) brings it back.
   await secondCard.getByRole('button', { name: 'Remove Potion' }).click();
   await secondCard.locator('.it').waitFor({ state: 'detached' });
+  assert(!(await page.evaluate(() => !!document.activeElement?.matches('select'))), 'after 🗑 on a player’s last item, no list has the keys');
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(200);
+  assert(!(await secondCard.locator('.it').count()), '…so ↑ gives them nothing from ＋ Item…');
   await closeCards();
   await page.keyboard.press('Control+z');
   assert((await itemsOf(secondCard)).includes('Potion'), '🗑 on a player’s only item takes it, and Ctrl+Z gives it back');
