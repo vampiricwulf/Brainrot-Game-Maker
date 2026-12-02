@@ -422,7 +422,15 @@ try {
   );
   assert((await waiting.count()) === 0, 'and Show question doesn’t wait on them');
   await plays.nth(1).check();
-  assert((await wagerBoxes.nth(1).inputValue()) === '50', 'ticked back in, their wager is kept');
+  // (One window: its box is empty, "hidden"; 👁 held shows it.)
+  const backIn = `${await wagerBoxes.nth(1).inputValue()}${await wagerBoxes.nth(1).getAttribute('placeholder')}`;
+  await finalControlsIn(page)
+    .getByRole('button', { name: /Hold to see the wagers/ })
+    .hover();
+  await page.mouse.down();
+  const kept = await wagerBoxes.nth(1).inputValue();
+  await page.mouse.up();
+  assert(kept === '50' && backIn === 'hidden', `ticked back in, their wager is kept (${kept}, ${backIn})`);
   // Nobody ticked in: the main button goes on to the end instead.
   await plays.nth(0).uncheck();
   await plays.nth(1).uncheck();
