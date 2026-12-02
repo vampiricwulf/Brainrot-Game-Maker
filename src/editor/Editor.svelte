@@ -111,7 +111,7 @@
   import RoundImport from './RoundImport.svelte';
   import { clipboard } from '../lib/clipboard.svelte';
   import { bundleName, sameContent } from '../lib/roundcopy';
-  import { addRoundItems, addSample, addTemplate, copyRoundOf, pasteRound, pickOtherGame } from './roundtools';
+  import { addClassroom, addRoundItems, addSample, addTemplate, copyRoundOf, pasteRound, pickOtherGame } from './roundtools';
   import { firstTemplates } from '../lib/samples';
   import { cardToward, isArrow } from '../lib/gridkeys';
   import { HOSTING_GUIDE, openSite, RELEASES } from '../lib/sitelinks';
@@ -357,6 +357,12 @@
    */
   function showSample(): void {
     tab = addSample(game);
+    focusRoundTab(game.rounds[tab]?.id);
+  }
+
+  /** 🏫 Classroom board (the first screen's board card): shown, the focus on its round's tab, as the sample's is. */
+  function showClassroom(): void {
+    tab = addClassroom(game);
     focusRoundTab(game.rounds[tab]?.id);
   }
 
@@ -1829,6 +1835,16 @@
                         {#each starts as t (t.label)}
                           <button class="small" use:oneShot title={t.hint} onclick={() => showNew(addTemplate(game, t))}>{t.label}</button>
                         {/each}
+                        <!-- (A whole game: the board, four teams and its rules, ready to play. ＋ Add round's Classroom board is the round alone.) -->
+                        {#if mode === 'board'}
+                          <button
+                            class="small"
+                            use:oneShot
+                            title="A 4 × 5 board of school questions for a class: Team 1–4 take turns in seat order, misses cost nothing, no phones needed"
+                            onclick={showClassroom}
+                            data-classroom>🏫 Classroom board</button
+                          >
+                        {/if}
                       </div>
                     {/if}
                   </div>

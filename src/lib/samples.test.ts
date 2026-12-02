@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addSampleGame, firstTemplates, TEMPLATES } from './samples';
+import { addClassroomGame, addSampleGame, classroomRound, firstTemplates, TEMPLATES } from './samples';
 import { isBoard, isBoardGame, isRpg, newGame } from './model';
+import { firstPicker, pickerAfterClose } from './picker';
 import { slideHasContent } from './usage';
 import { validate } from './validate';
 import { goToRound, newSession } from './session';
@@ -233,5 +234,50 @@ describe('the templates on the first screen’s cards', () => {
 
   it('leave out the classic board, which is the board card itself', () => {
     expect(firstTemplates('board').map((t) => t.label)).toEqual(['Quick board, 4 × 3']);
+  });
+});
+
+describe('🏫 The Classroom board', () => {
+  it('is a 4 × 5 board, every clue written, misses free and picked in seat order', () => {
+    const r = classroomRound();
+    expect(r.categories).toHaveLength(4);
+    for (const cat of r.categories) {
+      expect(cat.title.trim()).not.toBe('');
+      expect(cat.clues).toHaveLength(5);
+      for (const c of cat.clues) expect(slideHasContent(c.questionSlide) && slideHasContent(c.answerSlide)).toBe(true);
+    }
+    expect(r).toMatchObject({ missesFree: true, picker: 'seat' });
+  });
+
+  it('from the first screen: the game’s Misses cost nothing, Team 1–4, no phones; it plays in seat order and checks clean', () => {
+    const game = newGame();
+    const at = addClassroomGame(game);
+    expect(at).toBe(0);
+    expect(game.settings.missesFree).toBe(true);
+    expect(game.settings.buzzer).toBeFalsy();
+    expect(game.players.map((p) => p.name)).toEqual(['Team 1', 'Team 2', 'Team 3', 'Team 4']);
+    expect(new Set(game.players.map((p) => p.color)).size).toBe(4);
+    const round = game.rounds[0];
+    expect(isBoard(round) && round.picker).toBe('seat');
+    // (The game's rule says misses cost nothing: the round goes by it.)
+    expect(isBoard(round) && round.missesFree).toBeUndefined();
+    expect(validate(game).filter((p) => p.level === 'warn')).toEqual([]);
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const [t1, t2] = session.players.map((p) => p.id);
+    expect(firstPicker(game, session, 0)).toBe(t1);
+    expect(pickerAfterClose(game, { ...session, currentPickerId: t1, tilePicker: t1 }, true)).toBe(t2);
+  });
+
+  it('from ＋ Add round: only the round, with its own rules; the game’s settings and players stay as they were', () => {
+    const game = newGame();
+    addSampleGame(game);
+    const before = structuredClone({ settings: game.settings, players: game.players });
+    const t = TEMPLATES.find((x) => x.label === 'Classroom board')!;
+    const round = t.make(game);
+    expect(round).toMatchObject({ mode: 'board', missesFree: true, picker: 'seat' });
+    expect({ settings: game.settings, players: game.players }).toEqual(before);
+    // (Not a card of its own on the first screen's board: that's the whole classroom game.)
+    expect(firstTemplates('board')).not.toContain(t);
   });
 });

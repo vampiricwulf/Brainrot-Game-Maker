@@ -638,7 +638,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   "Get the app ↗" link to the Releases page; one line that never wraps, its words cut short in a narrow window, all of
   them in its tooltip, the link always whole; it wraps on a phone, where the page scrolls), "Add your first round", one short line (New here? ✨ Try the sample, then ▶ Play it; in a
   browser, that the work is kept in this browser and 💾 Save makes a file), ✨ Try a sample game, then a card a mode (a blank round) with at most two
-  templates in it to start from (＋ Add round has them all), the arrow keys moving between the cards, and a line for a
+  templates in it to start from (＋ Add round has them all; the board's card also has **🏫 Classroom board**, a whole
+  game: a 4 × 5 board of school questions played in seat order, ⚖ Game rules' Misses cost nothing, Team 1–4 and no
+  phone buzzers, one step, which New and Open… replace without asking while it's untouched, as the sample; ＋ Add
+  round's Classroom board template is the round alone, with Misses cost nothing and Who picks: in seat order as its
+  own rules, the game's settings and players left as they are), the arrow keys moving between the cards, and a line for a
   game file, "Have a game file? 📂 Open a game… or drop it here", with the three newest Recent games as buttons on it
   (title · rounds · when). ▶ Play and 👥 Players & rules ▶ look quiet there (aria-disabled, dimmed, "Add a round
   first…" in their tooltips) but aren't greyed: a click says "Add a round first" and puts the keys on the sample.

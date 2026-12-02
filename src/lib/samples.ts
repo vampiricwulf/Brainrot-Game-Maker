@@ -360,6 +360,12 @@ export const TEMPLATES: Template[] = [
     first: true,
   },
   { mode: 'boardgame', label: 'Race to the finish', hint: 'A path from Start to Finish: first one there wins', make: () => raceRound(), first: true },
+  {
+    mode: 'board',
+    label: 'Classroom board',
+    hint: 'A 4 × 5 board of school questions: turns go round in seat order and misses cost nothing (this round’s rules)',
+    make: () => classroomRound(),
+  },
   { mode: 'slides', label: 'Welcome and rules', hint: 'Two slides to open the show: a welcome, then how it plays', make: () => introRound(), first: true },
 ];
 
@@ -376,6 +382,82 @@ function introRound(welcome = 'Welcome to the show!'): Round {
   const rules = textSlide('How it plays: pick a clue, answer before the others, and the most points wins!');
   r.extraSlides = [{ ...rules, id: newId() }];
   return r;
+}
+
+// ---------- 🏫 The Classroom board ----------
+
+/**
+ * A 4 × 5 board of school questions for a class (Forge Phase 1): played in seat order (every team gets its turn, whoever
+ * answered) and misses cost nothing, as this round's own rules. Added by ＋ Add round's template, to any game.
+ */
+export function classroomRound(name = 'Classroom board'): BoardRound {
+  const r = writtenBoard(
+    name,
+    [100, 200, 300, 400, 500],
+    [
+      [
+        'Animals',
+        [
+          ['The biggest animal that has ever lived', 'The blue whale'],
+          ['A baby frog', 'A tadpole'],
+          ['This animal has black and white stripes', 'The zebra'],
+          ['How many legs a spider has', 'Eight'],
+          ['The only mammal that can truly fly', 'The bat'],
+        ],
+      ],
+      [
+        'Space',
+        [
+          ['The planet we live on', 'Earth'],
+          ['The star at the middle of our solar system', 'The Sun'],
+          ['The red planet', 'Mars'],
+          ['The biggest planet in our solar system', 'Jupiter'],
+          ['The first person to walk on the Moon', 'Neil Armstrong'],
+        ],
+      ],
+      [
+        'Numbers',
+        [
+          ['5 + 5', '10'],
+          ['How many sides a triangle has', 'Three'],
+          ['6 × 7', '42'],
+          ['How many minutes are in an hour', '60'],
+          ['Half of 250', '125'],
+        ],
+      ],
+      [
+        'Words',
+        [
+          ['The opposite of hot', 'Cold'],
+          ['A word that means very big', 'Huge (or giant, enormous)'],
+          ['The plural of mouse', 'Mice'],
+          ['The first letter of the alphabet that is a vowel', 'A'],
+          ['A word that reads the same backwards, like “level”', 'A palindrome'],
+        ],
+      ],
+    ],
+  );
+  r.missesFree = true;
+  r.picker = 'seat';
+  return r;
+}
+
+/**
+ * Add the Classroom board as a game of its own (the editor's first screen): the board played in seat order, the game's
+ * rule that misses cost nothing, four teams to rename (when there are no players) and no phone buzzers. Returns the
+ * index of its round.
+ */
+export function addClassroomGame(game: Game): number {
+  const at = game.rounds.length;
+  const board = classroomRound();
+  // (The game's rule says misses cost nothing, so its round goes by it.)
+  delete board.missesFree;
+  game.rounds.push(board);
+  game.settings.missesFree = true;
+  delete game.settings.buzzer;
+  if (!game.players.length) game.players = [0, 1, 2, 3].map((i) => ({ id: newId(), name: `Team ${i + 1}`, color: PLAYER_PALETTE[[0, 6, 2, 8][i]] }));
+  if (!game.title.trim() || game.title === 'Untitled Game') game.title = 'Classroom board';
+  return at;
 }
 
 // ---------- The sample game ----------

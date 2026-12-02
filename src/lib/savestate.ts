@@ -3,6 +3,8 @@
 
 /** The step ✨ Try a sample game makes (roundtools.ts). */
 export const SAMPLE_STEP = 'Added the sample game';
+/** The step 🏫 Classroom board on the first screen makes (roundtools.ts): a ready-made game too. */
+export const CLASSROOM_STEP = 'Added the Classroom board';
 
 /** The undo history, as far as these need it (history.svelte.ts). */
 export interface HistoryFacts {
@@ -14,7 +16,11 @@ export interface HistoryFacts {
 
 /** The game is the sample just as it came: added to a new game, nothing changed since (playing it changes nothing). */
 export const untouchedSample = (h: HistoryFacts): boolean =>
-  !h.pending && h.origin.kind === 'new' && h.entries.length === 1 && h.index === 1 && h.entries[0].label === SAMPLE_STEP;
+  !h.pending &&
+  h.origin.kind === 'new' &&
+  h.entries.length === 1 &&
+  h.index === 1 &&
+  (h.entries[0].label === SAMPLE_STEP || h.entries[0].label === CLASSROOM_STEP);
 
 /** When the game was last saved as a file: its newest Save or autosave-file mark's time (an export doesn't count). */
 export function lastFileSave(marks: readonly { kind: string; ts: number }[]): number | undefined {

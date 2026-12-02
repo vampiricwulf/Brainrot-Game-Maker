@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lastFileSave, SAMPLE_STEP, saveState, untouchedSample } from './savestate';
+import { CLASSROOM_STEP, lastFileSave, SAMPLE_STEP, saveState, untouchedSample } from './savestate';
 
 const at = () => '2:05 PM';
 
@@ -44,5 +44,8 @@ describe('💾 Save says whether the file is up to date', () => {
     expect(untouchedSample({ ...h, index: 0 })).toBe(false);
     expect(untouchedSample({ ...h, origin: { kind: 'opened' } })).toBe(false);
     expect(untouchedSample({ ...h, entries: [{ label: 'Added round “Jeopardy!”' }] })).toBe(false);
+    // The 🏫 Classroom board from the first screen is one too.
+    expect(untouchedSample({ ...h, entries: [{ label: CLASSROOM_STEP }] })).toBe(true);
+    expect(untouchedSample({ ...h, entries: [{ label: CLASSROOM_STEP }, { label: 'Renamed player “Team 1”' }], index: 2 })).toBe(false);
   });
 });

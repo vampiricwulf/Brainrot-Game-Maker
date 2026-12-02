@@ -10,8 +10,8 @@ import { ROUND_MODES } from '../lib/modes';
 import { roundName, type Game } from '../lib/model';
 import { readGameFile, storeFiles } from '../lib/pack';
 import { addBundledRound, bundleName, copiesMessage, copyRound, mergedMessage, placeFor, uniqueName } from '../lib/roundcopy';
-import { addSampleGame, TEMPLATES, type Template } from '../lib/samples';
-import { SAMPLE_STEP } from '../lib/savestate';
+import { addClassroomGame, addSampleGame, TEMPLATES, type Template } from '../lib/samples';
+import { CLASSROOM_STEP, SAMPLE_STEP } from '../lib/savestate';
 import { validate } from '../lib/validate';
 import type { MenuEntry } from '../lib/menustate.svelte';
 
@@ -60,6 +60,20 @@ export function addSample(game: Game): number {
     return at;
   });
   toast('Added a sample game: press ▶ Play to try it, or change anything');
+  return at;
+}
+
+/**
+ * 🏫 Classroom board, from the first screen: a game of its own (the board in seat order, misses cost nothing, Team 1–4,
+ * no phones), as one step. Returns where its round is.
+ */
+export function addClassroom(game: Game): number {
+  const at = step(CLASSROOM_STEP, () => {
+    const at = addClassroomGame(game);
+    followClueText(game, clueSlides({ ...game, rounds: game.rounds.slice(at), tiebreaker: undefined }));
+    return at;
+  });
+  toast('Added the Classroom board: rename the teams on ▶ Play, then start');
   return at;
 }
 
