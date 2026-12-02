@@ -12,6 +12,19 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Added
+
+- After 🏅 Rank, each placed player's phone says where they came ("🥈 2nd · +$3", gold for 1st), between clues too, until another tile opens. A phone's verdict also says what changed on that player's score plate in the same step, as the stream's pop does ("✔ Right! +$200 · 🎟 +1"). (b88831be)
+- A count on a score plate that changes during a clue or a slide (＋ Tickets, an item given) says so at the foot of the stage ("Ann 🎟 +1"), where before nothing showed it; the plates don't say it again when the board comes back. (c9019988)
+
+### Changed
+
+- One pop per plate: a player's score pop sits on their plate wherever the plates are up (the board, the Final's wagers and reveals, and now the ▭ scores window too), and a count on their plate that changed in the same step joins it ("✔ Ann +$200 · 🎟 +1") instead of a second pop. A newer pop takes the old one's place. With Reduce motion on stream the coin blip now shows for its moment, still. (c9019988)
+- Every number on the score plates counts to its new value: a round's headline counter and a game's or opponent's counter plate (🏦 Pot, the Boss's HP), as the scores already did. A round whose big number is another counter shows it as it is. (c9019988)
+- 🛒 Shop… on a board leaves the score plates in sight: the shop stops above the score bar, the buyer's plate is lit, and when their plate already shows what they pay with it says "Ann is shopping" instead of the balance again. RPG and board game rounds keep the whole stage. (c9019988)
+
 ## 2026-12-02
 
 ### Added

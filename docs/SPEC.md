@@ -1335,7 +1335,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   quiet text, “a hidden object” (objectSay: its card's buttons, rename, class, Lock, NPC stats, Reveal, Go through).
   **🛒 Shop…** on the tools row (a game with shops, outside RPG and board game rounds, which have their own) puts a
   shop on the stage in any round, for the selected player, else the picker, else the first (shopops `openShop`,
-  `defaultBuyer`).
+  `defaultBuyer`). On a board the shop stops above the score bar's band (ToolOverlay `band`, as the Final's wagers do):
+  the plates stay in sight, the buyer's lit, and when their plate already shows what they pay with (the score, or that
+  counter on their plate) the shop says "Ann is shopping" in place of "Ann has 🎟 3". RPG and board game rounds keep
+  the whole stage.
   A ware in the shop on the stage (`data-ware`, the host's copy) has a right-click menu (shopops `wareMenu`): 🛒 Buy
   for each player (the buyer changes to them), greyed when sold out, then 📦 Change the stock… (the shop's box asks,
   through `shopask.svelte.ts`).
@@ -1409,7 +1412,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      On any ordinary buzz-in clue a judged player's phone says how it went from the moment the host judges it, in green
      or red (`HostState.verdicts`, each phone its own seat's only: "✔ Right! +$400" where it said "You got it!",
      "✘ Wrong −$200" over "You've had your go on this one"), with the points that mark gave or took; an Undo takes it
-     away.
+     away. `HostState.verdicts` is each seat's latest result (buzz.ts `seatResults`): that verdict, or where the round's
+     latest 🏅 Rank placed it (`place`, no `right`), given since the last tile opened, so a ranking off a clue reaches
+     the phones too and stays until another tile opens: "🥈 2nd · +$3" between clues, gold for 1st. Either one carries
+     what changed on that seat's plate in the same step (`extra`, the stream pop's words, from what viewers see:
+     "✔ Right! +$200 · 🎟 +1"). Optional fields: an older room drops a place (it wants `right`) and the extra.
    - *Daily Double*: DD splash, then a wager input for the chosen player (up to max(score, the game's wager floor, $2,000 by default); Ignore the limit, unticked on each Daily Double, takes any wager), then the question.
      On the question, the stage's top-left badge says "Ann · Daily Double" (the name a chip filled with their color,
      its text in textOn()), and the wager once the host presses the status line's Show wager, or as the question opens
@@ -1878,9 +1885,11 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   "what's on stage" a covered item, nor a screen reader its words, until it's uncovered. The pictures and text boxes the host put on the stage are drawn
   over the moment as on the host's stage, without their frame or handles.
 - Smooth transitions: tile zoom (a clue's question the first time it shows; its next slides, its answer and its question
-  again come in quietly), slide fade, score tick animations (a plate's score, and the Final's spotlit total, count to
-  the new value over about 0.7 s, on from the last one shown when the plates come back after a clue; at once with
-  Reduce motion on stream, or on the host's own copy when the computer asks for less), and a board-fill animation at
+  again come in quietly), slide fade, score tick animations (every number on the plates: a plate's big number, the score or the round's headline
+  counter, and a game or opponent counter's plate, and the Final's spotlit total, count to the new value over about
+  0.7 s, on from the last one shown when the plates come back after a clue; a round whose big number is another
+  counter shows it as it is; at once with Reduce motion on stream, or on the host's own copy when the computer asks for
+  less), and a board-fill animation at
   round start. Each step
   arrives as one picture (the session and what's over it in one message), as on the host's own copy.
 - Score bar position is configurable: bottom (default), top, or hidden. The Final follows it too: at the top, its
@@ -1889,10 +1898,13 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   tiebreaker, or while a question pop-up is up, or for a board game turn's question once it's put away) leads with its
   verdict, as the Final's CORRECT / WRONG stamp: ✔ on green or ✘ on red, the player's name a chip in their colour inside
   ("✘ Bob −$200"); the host's own ＋ Award / − Deduct with no question up (on the board, in an RPG round) pops in the
-  player's colour. On the board a score pop stays inside the bar's band, over
-  its player's plate name, never over a row of tiles. It's no wider than its plate and a gap, so it never covers the next
-  plates' names: a long name gives way with "…", and on a plate too narrow for any of it the pop shows just the points
-  (always whole; its ✔ / ✘ gives way too when even that is too wide, the green or red still saying which).
+  player's colour. One pop per plate: wherever the plates are up (the board, the Final's wagers and reveals, the ▭
+  scores window) a player's own pop is drawn by the plate itself (ScoreBar, a pill over its name strip, never over a
+  row of tiles), a newer one taking its place, and a count on their plate's row that changed in the same step joins
+  it ("✔ Ann +$200 · 🎟 +1"). A group's pop ("Everyone +$200") stays in the stage's layer. It's no wider than its plate
+  and a gap, so it never covers the next plates' names: a long name gives way with "…", and on a plate too narrow for
+  any of it the pop shows just the points (always whole; its ✔ / ✘ gives way too when even that is too wide, the green
+  or red still saying which). With no plates up (a clue, a slide, the shop) the pops sit at the foot of the stage.
 - The score plates' thin row (Forge Phase 1): once any player has something to show, every plate gets one row of 22px
   between its name and its score (taken from the score's room, so the band stays 230px and the stage keeps its size):
   the counters marked "On the score plates" ("🎟 2", a ticked box by its name), then the items they hold (a picture, else
@@ -1900,8 +1912,12 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   on the host's own copy): never a host-only counter or a 🔒 secret item, not even as "an item". A game with no counters
   or items on its plates has no row. `GameSettings.plates` 'items' shows items only, 'none' nothing (`toolset.ts`
   plateThings, `flow.ts` plateRow). A count that changes there gets the coin blip: "🎟 +1" or "Mario +1" floats up over
-  that plate for a moment (absolutely placed: the plate never resizes; none with Reduce motion on stream, nor when the
-  row first shows; `flow.ts` rowBlips). On the host's copy an item drags from one plate to another: one step giving it
+  that plate for a moment (absolutely placed: the plate never resizes; with Reduce motion on stream it's just there for
+  its moment; none when the row first shows; `flow.ts` rowBlips, plateParts), or joins its player's pop. What changed is
+  kept per window across the plates coming and going (`platediff.svelte.ts`, from plateThings: never a host-only counter
+  or a secret item): a count that changes during a clue or a slide says so at the foot of the stage ("Ann 🎟 +1", or
+  with that player's pop), not in RPG and board game rounds (their stats strip shows it), and the plates coming back
+  don't say it again. On the host's copy an item drags from one plate to another: one step giving it
   (as from a card; a 🔒 secret one never draws, so never drags). A game's or opponent's counter on the plates is a plate of its own after the
   players' ("🏦 Pot", "The Boss: HP"), never a host-only one; it counts among the plates for their widths and where pops
   go (`gamePlates`). The host's tools row has a − / ＋ chip for each (none for a host-only one in one window), and its
