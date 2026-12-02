@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- Drag an item from one player's score plate onto another's to give it to them, as one step Ctrl+Z takes back. A count that changes on a plate ("🎟 +1", "Mario +1") blips over it for a moment; the plate keeps its size.
 - Stats and items work in every round of a game that has them: **I** opens the players' cards (stats and items: give, take, pass on, use) over the host panel, and a player's right-click menu has 📺 Show their sheet, − / ＋ for their first three counters, ▶ Use for what they hold and 🗂 Open their card. In one window the menu never shows a value, leaves out host-only counters and calls a secret item "an item". Outside RPG rounds an item's Use does what it can (points, stats, items, sounds, wheels, dice) and says when a move needs an RPG round. A game without stats or items is as before.
 - **🛒 Shop…** on the tools row in every round of a game with shops: the shop goes on the stage for the selected player (else whoever picks), as in RPG and board game rounds. Buying is one step Ctrl+Z takes back.
 - A round can make a counter its headline: the big number on the score plates (and the stats strip) in that round, with the score moving onto the plate's row. Not on the Final or the end screen, and the winner is still whoever has the most points. The checklist warns when a round's headline counter is gone, host only, or not each player's own number. (The editor's setting for it comes later; for now it's in the saved file.)

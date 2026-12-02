@@ -325,6 +325,8 @@ The tools row works at any time, in any round:
   counters, **▶ Use** for what they hold, and **🗂 Open their card**. In one window a 🔒 host-only counter has no line
   and a 🔒 secret item reads "an item"; no line gives a value. Outside an RPG round an item's Use does what it can
   (points, stats, items, sounds, wheels, dice) and says when a move or a reveal needs an RPG round.
+- **Items on the score plates**: drag one from a player's plate onto another's to give it to them (one step; `Ctrl+Z`
+  gives it back). A count that changes there blips over the plate ("🎟 +1").
 - **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, for the selected player, else the picker.
   An RPG or board game round has its own in its box.
 - **A game's or an opponent's counter** (a 🏦 Pot, the Boss's HP): a chip with its value and **−** / **＋**, one value

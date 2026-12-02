@@ -182,3 +182,18 @@ export function plateRow(widths: number[], room: number): { shown: number; more:
   }
   return { shown: 0, more: widths.length };
 }
+
+/**
+ * The coin blip: what changed on a plate's row since it last showed, by chip (a counter's id, an item's entry id) and by
+ * how much (+1, −2; an item come in counts all it brings). Nothing the first time the row shows (`before` undefined),
+ * nor for a chip that went (its plate just loses it).
+ */
+export function rowBlips(before: Record<string, number> | undefined, after: Record<string, number>): Record<string, number> {
+  if (!before) return {};
+  const out: Record<string, number> = {};
+  for (const [id, n] of Object.entries(after)) {
+    const d = n - (before[id] ?? 0);
+    if (d) out[id] = d;
+  }
+  return out;
+}

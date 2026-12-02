@@ -167,7 +167,8 @@ export const counterName = (f: StatField): string => (f.owner === 'opponent' && 
 
 /** One chip on a player's score plate's thin row: a counter on the plates ("🎟 2"), or an item they hold. */
 export type PlateThing =
-  { kind: 'stat'; id: string; text: string; color?: string } | { kind: 'item'; id: string; item: string | null; name: string; icon?: string; qty: number };
+  | { kind: 'stat'; id: string; text: string; color?: string; n?: number }
+  | { kind: 'item'; id: string; item: string | null; name: string; icon?: string; qty: number };
 
 /** A counter as its chip says it: "🎟 2" (its symbol, else its name), a ticked checkbox by its name (unticked: none). */
 function plateText(game: Game, session: Session, playerId: string, f: StatField): string | null {
@@ -190,7 +191,7 @@ export function plateThings(game: Game, session: Session, playerId: string, skip
     for (const f of shownStats(game, STAGE_VIEWER, 'sheet', playerId)) {
       if (!f.onPlates || f.id === skip || (f.type !== 'number' && f.type !== 'checkbox')) continue;
       const text = plateText(game, session, playerId, f);
-      if (text) out.push({ kind: 'stat', id: f.id, text, color: f.color });
+      if (text) out.push({ kind: 'stat', id: f.id, text, color: f.color, ...(f.type === 'number' && { n: statNumber(game, session, playerId, f) }) });
     }
   for (const e of shownItems(game, inventory(session, playerId), STAGE_VIEWER, playerId)) {
     const def = itemDef(game, e.item);

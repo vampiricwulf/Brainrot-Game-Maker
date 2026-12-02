@@ -569,7 +569,8 @@ interface StatField {
   - **On the score plates** (`onPlates`, numbers and checkboxes, never a host-only one): in every round with a score
     bar, each plate gets one thin row (22px, from the score's room) with these counters ("🎟 2") and the items the player
     holds (never a 🔒 secret one), "+N" past what fits. The row is there only when some plate has something to show.
-    `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both. A game or opponent counter on the
+    `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both. A count that changes gets a coin
+    blip over its plate; on the host's copy an item drags from plate to plate (one step, as from a card). A game or opponent counter on the
     plates gets a plate of its own after the players', and a − / ＋ chip on the host's tools row (in one window none for
     a host-only one); its plate's right-click has − 1 / ＋ 1 / ✎ Set….
   - **In every round** of a game with stats or items: the players' cards (`I`; a window over the host panel in one

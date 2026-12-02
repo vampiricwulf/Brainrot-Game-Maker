@@ -1819,7 +1819,10 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   the name, "×3" for a stack), and "+N" past what fits. Only what viewers may see (`visibility.ts`, the stage's eyes even
   on the host's own copy): never a host-only counter or a 🔒 secret item, not even as "an item". A game with no counters
   or items on its plates has no row. `GameSettings.plates` 'items' shows items only, 'none' nothing (`toolset.ts`
-  plateThings, `flow.ts` plateRow). A game's or opponent's counter on the plates is a plate of its own after the
+  plateThings, `flow.ts` plateRow). A count that changes there gets the coin blip: "🎟 +1" or "Mario +1" floats up over
+  that plate for a moment (absolutely placed: the plate never resizes; none with Reduce motion on stream, nor when the
+  row first shows; `flow.ts` rowBlips). On the host's copy an item drags from one plate to another: one step giving it
+  (as from a card; a 🔒 secret one never draws, so never drags). A game's or opponent's counter on the plates is a plate of its own after the
   players' ("🏦 Pot", "The Boss: HP"), never a host-only one; it counts among the plates for their widths and where pops
   go (`gamePlates`). The host's tools row has a − / ＋ chip for each (none for a host-only one in one window), and its
   plate's right-click menu − 1 / ＋ 1 / ✎ Set… (the Set box never shows the value it has).

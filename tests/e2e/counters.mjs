@@ -151,6 +151,23 @@ try {
   await page.keyboard.press('Control+z');
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
   assert(true, 'Ctrl+Z: 🎟 2');
+  section('Drag an item from plate to plate: one step, a coin blip, the stage as it was');
+  const chipsOf = async (/** @type {number} */ i) => (await rows().nth(i).locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
+  const mario = rows().first().locator('[data-plate-chip="item"]', { hasText: 'Mario' });
+  await mario.dragTo(plates().nth(1));
+  await until(async () => (await chipsOf(1)).includes('Mario'));
+  assert(!(await chipsOf(0)).includes('Mario'), `Ann’s Mario dragged onto Bob’s plate is his (${await chipsOf(0)} | ${await chipsOf(1)})`);
+  const blip = plates().nth(1).locator('[data-plate-blip]');
+  await blip.waitFor();
+  assert((await blip.innerText()).includes('Mario +1'), `a coin blip on Bob’s plate: “${await blip.innerText()}”`);
+  const plateNow = await box(plates().nth(1));
+  assert(Math.abs(plateNow.height - (await box(plates().first())).height) < 1, 'the blip never resizes the plate');
+  const stageAfter = await box(stageBoxIn(page));
+  assert(Math.abs(stageAfter.height - stageBefore.height) < 1 && Math.abs(stageAfter.y - stageBefore.y) < 1, 'the stage keeps its size and place');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await chipsOf(0)).includes('Mario') && !(await chipsOf(1)).includes('Mario'));
+  assert(true, 'one Ctrl+Z gives it back to Ann');
+
   await plates().nth(1).click({ button: 'right' });
   await openMenu(page).getByRole('menuitem', { name: '🗂 Open their card' }).click();
   await win.waitFor();

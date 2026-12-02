@@ -4,12 +4,14 @@
   import { autofit } from '../lib/autofit';
   import { formatPoints, type Game, type Session } from '../lib/model';
   import { score } from '../lib/session';
-  import { chipWidth, plateRow, plateRowRoom, plateScores } from './flow';
+  import { chipWidth, plateRow, plateRowRoom, plateScores, rowBlips } from './flow';
+  import { dragDone, dropHover, itemDrag } from './dragdrop.svelte';
   import { counterName, formatStat, gamePlates, headlineField, plateThings, statColor, statNumber, statValue, type PlateThing } from '../lib/toolset';
   import { GAME_OWNER } from '../lib/model';
   import { mediaUrls } from '../lib/media.svelte';
   import { secondClick } from '../lib/oneshot';
   import { calmHere } from '../lib/motion.svelte';
+  import { untrack } from 'svelte';
   import { ScoreTicker } from './scoretick.svelte';
 
   let {
@@ -108,6 +110,33 @@
   );
   const rowOn = $derived(things.some((t) => t.length > 0));
   const chipText = (t: PlateThing) => (t.kind === 'stat' ? t.text : `${t.icon && mediaUrls[t.icon] ? '' : t.name.slice(0, 10)}${t.qty > 1 ? `×${t.qty}` : ''}`);
+  /**
+   * The coin blip: a count on a plate's row that changed ("🎟 +1", "Mario +1") pops over that plate for a moment, never
+   * resizing it. Not when the row first shows, nor with Reduce motion on stream.
+   */
+  let blips = $state<Record<string, { text: string; key: number }>>({});
+  let lastCounts: Record<string, Record<string, number>> = {};
+  let blipKey = 0;
+  $effect(() => {
+    const now: Record<string, Record<string, number>> = {};
+    const said: typeof blips = {};
+    session.players.forEach((p, i) => {
+      const list = things[i] ?? [];
+      now[p.id] = Object.fromEntries(list.flatMap((t) => (t.kind === 'item' ? [[t.id, t.qty]] : t.n !== undefined ? [[t.id, t.n]] : [])));
+      const moved = Object.entries(rowBlips(lastCounts[p.id], now[p.id]));
+      if (!moved.length) return;
+      const [id, d] = moved[0];
+      const t = list.find((x) => x.id === id);
+      const what = t?.kind === 'item' ? t.name : t?.kind === 'stat' ? t.text.slice(0, t.text.lastIndexOf(' ')) : '';
+      said[p.id] = { text: `${what} ${d > 0 ? '+' : '−'}${Math.abs(d)}`, key: ++blipKey };
+    });
+    lastCounts = now;
+    if (!Object.keys(said).length || untrack(() => calmHere(barEl))) return;
+    untrack(() => (blips = { ...blips, ...said }));
+    setTimeout(() => {
+      blips = Object.fromEntries(Object.entries(blips).filter(([id, b]) => said[id]?.key !== b.key));
+    }, 1400);
+  });
   const rows = $derived.by(() => {
     if (!rowOn) return [];
     const room = plateRowRoom(count, reserve, 1920, pad);
@@ -129,6 +158,7 @@
       class="plate"
       class:picker={litId === p.id}
       class:lead={leaders.has(p.id)}
+      class:drop-on={host && dropHover.at === `player:${p.id}`}
       class:wide
       style:--c={p.color}
       data-player-id={host ? p.id : undefined}
@@ -143,10 +173,21 @@
       </span>
       {#if rowOn}
         <!-- The thin row: counters, then items (a picture, else its name), "+N" past what fits. -->
-        <span class="row" data-plate-row>
+        <span class="row" role="list" data-plate-row>
           {#each rows[i]?.list ?? [] as t (t.id)}
             <span
               class="chip"
+              role="listitem"
+              draggable={host && t.kind === 'item' ? 'true' : undefined}
+              ondragstart={host && t.kind === 'item'
+                ? (e) => {
+                    e.stopPropagation();
+                    e.dataTransfer?.setData('text/plain', t.name);
+                    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                    itemDrag.now = { from: p.id, entryId: t.id, n: 1 };
+                  }
+                : undefined}
+              ondragend={host && t.kind === 'item' ? dragDone : undefined}
               class:pic={t.kind === 'item' && !!t.icon && !!mediaUrls[t.icon]}
               style:color={t.kind === 'stat' ? t.color : undefined}
               data-plate-chip={t.kind}
@@ -154,7 +195,7 @@
               >{#if t.kind === 'item' && t.icon && mediaUrls[t.icon]}<img src={mediaUrls[t.icon]} alt={t.name} draggable="false" />{/if}{chipText(t)}</span
             >
           {/each}
-          {#if rows[i]?.more}<span class="chip" data-plate-more>+{rows[i].more}</span>{/if}
+          {#if rows[i]?.more}<span class="chip" role="listitem" data-plate-more>+{rows[i].more}</span>{/if}
         </span>
       {/if}
       <span class="score" class:neg={s < 0}>
@@ -164,6 +205,7 @@
       </span>
       {#if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}
       {#if ticks.includes(p.id)}<span class="tick" title="Wager in">✔</span>{/if}
+      {#if blips[p.id]}{#key blips[p.id].key}<span class="blip" data-plate-blip>{blips[p.id].text}</span>{/key}{/if}
     </button>
   {/each}
   {#each extras as f (f.id)}
@@ -337,6 +379,52 @@
     font-weight: 700;
     line-height: 22px;
     white-space: nowrap;
+  }
+  .chip[draggable='true'] {
+    cursor: grab;
+  }
+  /* An item dragged over this plate (the host's copy): it goes to them. */
+  .plate.drop-on {
+    box-shadow:
+      0 0 0 4px #fff,
+      0 0 30px 8px var(--c);
+  }
+  /* The coin blip: over the plate's row, floating up and fading; it never takes room. */
+  .blip {
+    position: absolute;
+    left: 50%;
+    top: 40px;
+    translate: -50% 0;
+    z-index: 2;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--value, #ffcc00);
+    color: #000;
+    font-family: var(--board-font);
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 30px;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: blip 1.4s ease-out forwards;
+  }
+  @keyframes blip {
+    0% {
+      opacity: 0;
+      transform: translateY(10px) scale(0.6);
+    }
+    15% {
+      opacity: 1;
+      transform: translateY(0) scale(1.1);
+    }
+    70% {
+      opacity: 1;
+      transform: translateY(-14px) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-24px) scale(1);
+    }
   }
   .chip.pic {
     padding-left: 0;

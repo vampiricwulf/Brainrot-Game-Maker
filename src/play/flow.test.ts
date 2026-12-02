@@ -13,6 +13,7 @@ import {
   plateCenter,
   plateRow,
   plateRowRoom,
+  rowBlips,
   plateScore,
   plateScores,
   platesClear,
@@ -204,6 +205,13 @@ describe('the score plates’ thin row (Forge Phase 1)', () => {
     expect(plateCenter(22, 21) + plateWidth(22) / 2).toBeLessThanOrEqual(1920 - 24 + 0.001);
     // A pill plate pads more: less room.
     expect(plateRowRoom(22, 0, 1920, 24)).toBeLessThan(room);
+  });
+
+  it('a blip for each count that changed on a plate’s row (not the first time it shows, nor for one gone)', () => {
+    expect(rowBlips(undefined, { tix: 2 })).toEqual({});
+    expect(rowBlips({ tix: 2, mario: 1 }, { tix: 3, mario: 1 })).toEqual({ tix: 1 });
+    expect(rowBlips({ tix: 2 }, { tix: 0, coin: 3 })).toEqual({ tix: -2, coin: 3 });
+    expect(rowBlips({ tix: 2, mario: 1 }, { tix: 2 })).toEqual({});
   });
 
   it('game plates count among the plates: with none, the layout is today’s', () => {
