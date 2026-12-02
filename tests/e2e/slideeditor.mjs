@@ -142,6 +142,34 @@ try {
   );
   await page.getByLabel('Slide background color').press('Escape');
 
+  // ---------- The answer's ▶ Preview: the question above it, as on stream (📺 On stream's setting, on in a new game) ----------
+  {
+    await clue.locator('[data-field="q"]').fill('Which meme is a dog?');
+    await clue.getByRole('tab', { name: /^Answer/ }).click();
+    const note = clue.locator('[data-recap-note]');
+    await note.waitFor();
+    assert((await note.innerText()).includes('The question shows above this answer'), 'on the answer’s tab, a note says the question shows above it on stream');
+    await page.getByRole('button', { name: '▶ Preview' }).click();
+    const band = canvas.locator('[data-question-recap]');
+    await band.waitFor();
+    assert((await band.innerText()).includes('Which meme is a dog?'), 'its ▶ Preview draws the question’s words in a band across the top');
+    const scale = await canvas.locator('.under-band').evaluate((e) => getComputedStyle(e).scale);
+    assert(Math.abs(Number(scale) - (1080 - 160) / 1080) < 0.001, `the answer slide smaller under the band, as on stage (scale ${scale})`);
+    await page.keyboard.press('Escape');
+    await band.waitFor({ state: 'detached' });
+    await note.getByRole('button', { name: 'Turn off' }).click();
+    await note.waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: '▶ Preview' }).click();
+    await canvas.locator('.slide').first().waitFor();
+    assert((await band.count()) === 0, 'Turn off: no band in the preview, and no note');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+z');
+    await note.waitFor();
+    assert(await note.isVisible(), 'Ctrl+Z turns it back on');
+    await clue.getByRole('tab', { name: 'Question slide' }).click();
+    assert((await note.count()) === 0, 'the note is the answer’s only');
+  }
+
   // ---------- A right-click beside the question's words: the slide's own menu ----------
   {
     const menu = page.getByRole('menu', { name: 'Slide item menu' });
