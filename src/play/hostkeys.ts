@@ -59,7 +59,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['0', 'Select everyone, or no one (buzzer mode, during a clue: reset the buzzers)'],
       ['Enter / Shift+Enter', 'Award / deduct the amount to the selected players'],
       ['P then 1 – 9', 'Make player N the current picker'],
-      ['Esc', 'Close the log, a tool, Who was who or a card; on a clue: back to the board (the tile is used up); else clear the selection'],
+      [
+        'Esc',
+        'Close the log, a tool, Who was who or a card; on a clue: back to the board, the tile used up (with no points given and the answer not shown: put back, still to play); else clear the selection',
+      ],
       ['K or B', 'Cover: viewers see only a “Be right back” card, and the countdown and the clue’s video wait (again: uncover)'],
       ['T', 'Start / pause the countdown, anywhere (the seconds typed in the status line’s ⏱️ box, where a countdown fits)'],
       ['Shift+T', '10 more seconds on the countdown (none up: start one, as T)'],

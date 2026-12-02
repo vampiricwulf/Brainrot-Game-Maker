@@ -387,6 +387,8 @@ try {
   await stage.locator('[data-slide="2"]').getByText('Second slide').waitFor();
   assertEq(await items.count(), 0, 'slide 2 has none of slide 1’s');
   await typeOn('On the second');
+  // (Its answer shown first: Esc then uses the tile up, as ▦ Done does.)
+  await page.keyboard.press('r');
   await page.keyboard.press('Escape');
   await boardTilesIn(page).first().waitFor();
   await page.getByRole('button', { name: /Exit/ }).first().click();

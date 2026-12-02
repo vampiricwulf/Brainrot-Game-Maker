@@ -1434,7 +1434,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
    right-click menu or the 📜 Log) the tile goes back on the board to be played afresh: the toast says who keeps points from it ("Jordan keeps +$200") and the panel's strip
    offers ↶ Take them back (📜 Log › Scores gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
    is a step too, and the status line's quick ↶ Reopen names the tile changed last, played or skipped. By the blue
-   button, `N` or a click, with points not given it asks first (＋ Award … ▶ board, or ▦ Done anyway); `Esc` goes at once.
+   button, `N` or a click, with points not given it asks first (＋ Award … ▶ board, or ▦ Done anyway); `Esc` goes at once,
+   once points were given or the answer shown (a toast says Ctrl+Z or ↶ Reopen opens it again). Before that, `Esc` is ↩ Put
+   back (keep tile): a reflex Esc never uses a tile up.
 7. When all tiles in a round are used (or the host clicks "Next round"), move to the next round, then Final.
 
 ### 6.4 Final Jeopardy (optional)
@@ -1654,7 +1656,7 @@ moves something adds its line there. The main keys:
 | `R` | Reveal (or hide) the answer |
 | `N` / `Shift+N` | The blue button, Next or Reveal: the round intro, a clue's next slide, 👁 Reveal answer, ▦ Done ▶ board, the Final's steps, Next turn ▶; with something left it asks first (the check), `N` again goes on anyway, except into an answer (`R`) / one step back, never asking |
 | `Shift`+click on the blue button | Its step without asking (must items still ask) |
-| `Esc` / `Shift+Esc` | Back to board (marks the tile used) / ↩ Put back (keep tile): the tile stays playable |
+| `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | "Be right back" cover |
 | `Q` | Uncover the next covered item on stage, in the order of their cards |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |

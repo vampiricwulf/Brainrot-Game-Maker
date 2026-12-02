@@ -37,7 +37,11 @@ export const FLOW = {
   }),
   // A clue.
   reveal: { label: '👁 Reveal answer', title: 'The answer goes on screen (R shows or hides it at once) · or click the slide', anyway: '👁 Reveal anyway' },
-  done: { label: '▦ Done ▶ board', title: 'Back to the board, the tile used (Esc closes at once)', anyway: '▦ Done anyway' },
+  done: {
+    label: '▦ Done ▶ board',
+    title: 'Back to the board, the tile used (Esc closes at once once points were given or the answer shown)',
+    anyway: '▦ Done anyway',
+  },
   // A round played out, or a slides round's last slide: where it goes (the next round, a Final by its name, the end).
   nextRound: { label: 'Next round ▶', title: 'The next round starts' },
   toRound: (name: string): FlowVerb => ({ label: `${name} ▶`, title: `${name} starts` }),
@@ -107,7 +111,11 @@ export const VERBS = {
   prevSlide: { label: '◀ Slide', key: '⇧N', title: 'Shift+N: the slide before' },
   reveal: { label: '👁 Reveal answer', key: 'R', title: 'R (press again to hide)' },
   hide: { label: '🙈 Hide answer', key: 'R', title: 'R (press again to hide)' },
-  done: { label: '▦ Done ▶ board', key: 'Esc', title: 'Esc: back to the board (marks the tile used)' },
+  done: {
+    label: '▦ Done ▶ board',
+    key: 'Esc',
+    title: 'Esc: back to the board (marks the tile used; with no points given and the answer not shown, Esc puts it back instead)',
+  },
   putBack: { label: '↩ Put back (keep tile)', key: '⇧Esc', title: 'Shift+Esc: back to the board without using up this tile' },
 
   // ---------- Phone buzzers ----------

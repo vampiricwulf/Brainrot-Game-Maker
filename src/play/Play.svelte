@@ -3180,6 +3180,20 @@
     if (session.phase !== 'board') untrack(() => (takeBackAsk = null));
   });
 
+  /**
+   * Esc on an open clue. Nothing scored on it and its answer not shown: ↩ Put back (keep tile), so a reflex Esc never uses
+   * a tile up. Otherwise ▦ Done ▶ board at once, and the toast says how to get it back.
+   */
+  function escClue(): void {
+    const id = info?.clue.id;
+    const ref = session.currentClue;
+    // (Before a Daily Double's or partner clue's question shows, closing it leaves the tile on the board anyway.)
+    if (ownPlayers(session)?.setup) return back();
+    if (!id || !ref || (!session.revealed && !clueScored(session, id))) return cancelClue();
+    back();
+    if (session.phase === 'board' && session.used[id]) toast(`${clueName(game, ref)} used up · Ctrl+Z or ↶ Reopen opens it again (Shift+Esc puts a tile back)`);
+  }
+
   /** Put a used tile back on the board, or mark one as played (an undoable step, as closing a clue is). */
   function toggleTile(clueId: string): void {
     const ref = findClueRef(game, clueId);
@@ -5481,7 +5495,7 @@
         else if (bgSpace) bgSpace = null;
         // Shift+Esc cancels: back to the board without using up the tile.
         else if (session.phase === 'clue' && e.shiftKey) cancelClue();
-        else if (session.phase === 'clue') back();
+        else if (session.phase === 'clue') escClue();
         else if (selected.length) selected = [];
         break;
       case 'd':

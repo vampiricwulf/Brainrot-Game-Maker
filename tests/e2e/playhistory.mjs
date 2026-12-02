@@ -302,6 +302,31 @@ try {
   assert((await scores()) === '$300 $400 $400' && (await page.locator('aside .item.redo').count()) === 0, 'Ctrl+Y brings back the rest');
   await page.keyboard.press('Escape');
 
+  // Esc on a clue with nothing scored and its answer not shown puts it back (a reflex Esc never uses a tile up).
+  await tile(0).click();
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  assert(!(await isUsed(0)), 'Esc on a clue with nothing given and the answer hidden puts it back, still to play');
+  // With the answer shown, Esc uses it up, and the toast says how to get it back.
+  await page.waitForTimeout(1100);
+  await tile(0).click();
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
+  await page.keyboard.press('r');
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer is showing'));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  assert(
+    (await isUsed(0)) && (await toast()).startsWith('Category 1 $200 used up · Ctrl+Z or ↶ Reopen opens it again'),
+    `with the answer shown, Esc uses the tile up, saying how to get it back (${await toast()})`,
+  );
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer is showing'));
+  await page.keyboard.press('Shift+Escape');
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  assert(!(await isUsed(0)), 'Ctrl+Z opens it again; Shift+Esc puts it back');
+  await page.waitForTimeout(1100);
+
   // ▦ Done ▶ board is a step: Ctrl+Z opens the clue again as it was (Alice's ✘ still hers), so a ✔ then switches it,
   // never stacks on it. ↶ Reopen does the same, as a step Ctrl+Z takes back.
   await tile(0).click();

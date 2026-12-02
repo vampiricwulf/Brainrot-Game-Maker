@@ -1113,6 +1113,8 @@ await page.locator('.mc .item').waitFor();
 await page.waitForFunction(() => /Open on YouTube|↗/.test(document.querySelector('.mc')?.textContent ?? ''), null, { timeout: 15000 });
 assert(true, 'YouTube clue offers the Open-on-YouTube button to the host');
 await shot('5b-youtube');
+// (Its answer shown first: Esc then uses the tile up, as ▦ Done does.)
+await page.keyboard.press('r');
 await page.keyboard.press('Escape');
 await boardIn(page).waitFor();
 // A misclicked tile can be cancelled without using it up (Shift+Esc or the Cancel button).

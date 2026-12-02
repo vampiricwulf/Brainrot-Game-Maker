@@ -1985,6 +1985,8 @@ try {
     await p7.getByRole('button', { name: 'Skip intro' }).click();
     await boardIn(stageBoxIn(p7)).locator('.tile:not([disabled])').first().click();
     await p7.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
+    // (Its answer shown first: Esc then uses the tile up, as ▦ Done does.)
+    await p7.keyboard.press('r');
     await p7.keyboard.press('Escape');
     await p7.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.includes('End game'));
     // (A click in its first 400 ms is taken for the end of a double-click, and ignored.)

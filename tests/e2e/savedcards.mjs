@@ -603,6 +603,8 @@ try {
   // ---------- A tile played: its card is listed too, under its own heading ----------
   await stageBoxIn(host).locator('.tile[aria-label^="Movies for $200"]').click();
   assert(await until(() => !!last()?.clue), 'Movies $200 opens');
+  // (Its answer shown first: Esc then uses the tile up, as ▦ Done does.)
+  await host.keyboard.press('r');
   await host.keyboard.press('Escape');
   assert(await until(() => !last()?.clue), 'and closes, back to the board');
   dialog = await openSend();

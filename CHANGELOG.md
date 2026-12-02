@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- A reflex Esc on an open clue no longer uses its tile up: with no points given and the answer not shown, Esc puts it back (as ↩ Put back, Shift+Esc), still to play. Once points were given or the answer shown, Esc still goes back to the board at once, and a toast says Ctrl+Z or ↶ Reopen opens it again.
 - A click on the status line's ↶ Reopen while the keys were on a board tile no longer misses: the line named the tile until the press took the keys off it, then got shorter, moving the button from under the pointer.
 - Closing a clue too soon can be undone: Ctrl+Z after ▦ Done ▶ board opens it again just as it was (its ✔ / ✘ still its own, a Daily Double's wager, the partner clue, who was answering and who already missed it), so judging it again switches a verdict instead of giving points twice. The status line's ↶ Reopen does the same for the tile closed last while no other tile has opened since, and says who keeps points; a tile put back on the board to play afresh says who keeps points too ("Jordan keeps +$200"), and the panel offers ↶ Take them back.
 - ✓ Mark as played (skip it) now updates the status line's quick ↶ Reopen: it names the tile changed last, played or skipped (it kept naming the clue played before).

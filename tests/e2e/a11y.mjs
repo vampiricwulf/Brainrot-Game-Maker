@@ -725,7 +725,10 @@ try {
   );
   await page.keyboard.press('Escape');
   await boardIn(page).waitFor();
-  assert((await boardIn(page).locator('.tile.used').count()) === usedBefore + 1, 'and Esc then closes the clue, as before');
+  assert(
+    (await boardIn(page).locator('.tile.used').count()) === usedBefore,
+    'and Esc then closes the clue, as before (nothing given, the answer not shown: put back, still to play)',
+  );
   await exitBtn.click();
   await page.waitForFunction(() => document.activeElement?.textContent === 'Stay');
   await page.keyboard.press('Tab');
