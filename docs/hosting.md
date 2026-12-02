@@ -59,8 +59,11 @@ board-game rounds included: their controls go beside the stage only with the aud
 scroll inside it. **👥 Players**, **⚖ Rules** and the keys (**?**) open in that panel too: their title and **Done**
 stay in sight while the middle scrolls, with a fade at the bottom while there's more below.
 
-With the audience window, viewers see a "Starting soon…" card until you press **Start game**. A single window has no
-such card: it shows the pre-game screen until you start, so keep it off stream until then.
+With the audience window, viewers see a "Starting soon…" card until you press **Start game**. A single window shows
+the pre-game screen until you start: keep it off stream, or press **📺 Show the join screen** (under the mode cards) to
+put the same card on the stage (the game's title, your words, the countdown, who's playing and, with phone buzzers, the
+room's QR code and code), in the size and place the stage has in the game. Under it you see the room line, **◀ Back to
+setup** (`Esc`) and **Start game ▶**.
 
 ### Resuming a game
 
@@ -312,7 +315,8 @@ Players use their phones as buzzers, Jackbox-style.
 
 1. On the pre-game screen's **📱 Phone buzzers** card, tick **Phone buzzers on** (and **Teams** if you want).
 2. Press **▶ Start the room**.
-3. Share the code, link or QR code. It's also on the "Starting soon" card in the audience window.
+3. Share the code, link or QR code. It's also on the "Starting soon" card in the audience window (in one window: 📺 Show
+   the join screen).
 
 Players open the link, tap their name and get a big BUZZ button (on a computer, `Space` buzzes). The bar by
 **Start game ▶** shows who's joined. If you allow it, new players can ask to join: **✔ Add** or **✕ No**. Pressing Start

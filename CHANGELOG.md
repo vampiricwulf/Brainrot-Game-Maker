@@ -17,6 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- 📺 Show the join screen, on the pre-game screen in one window: viewers see the Starting soon card on the stage (the title, the countdown, who's playing and, with phone buzzers, the room's QR code and code), the same size and place as the game's stage. Esc or ◀ Back to setup goes back.
 - 🖨 Answer key: every round's clues, answers and host notes, the Final and the tiebreaker, on a printable sheet in a window of its own (or 📄 saved as a file, to open on your phone). On the pre-game screen under the mode cards, and in ❔ Help during the game. In one window, where you don't see answers before revealing them, it's the sheet to keep at hand; it's never shown on the stage or the host panel.
 - Phones give a soft nudge (a short buzz and a quiet beep, no flash) when something comes for that player alone: "Your pick!", their Daily Double, "Your turn!", a wager or answer box opening, their verdict, everyone waiting on their wager. Once each.
 - Phones show the answer once it's on screen: "Answer: …" under the question after 👁 Reveal answer, and in the Final from its answer on through the reveals (never before).

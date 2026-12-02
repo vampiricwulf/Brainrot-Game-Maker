@@ -468,6 +468,13 @@
   let showRules = $state(false);
   let hideControls = $state(false);
   let showKeys = $state(false);
+  /**
+   * 📺 Show the join screen (one window, before Start): viewers see the audience window's Starting soon card (the QR
+   * code and room code, the countdown, who's playing) on the stage, where the stage is in the game, instead of the
+   * set-up page. Esc, or ◀ Back to setup, comes back.
+   */
+  let joinScreen = $state(false);
+  let joinBtn = $state<HTMLButtonElement | null>(null);
   /** The keys window opens on the keys of what's being played (the pre-game screen's own there). */
   const keysFirst = $derived(app.pregame ? BEFORE : KEYS_FIRST[session.phase]);
   /** 🔊 Test the sound: Test sound, output device, Discord/OBS steps. */
@@ -5002,6 +5009,14 @@
     }
   }
 
+  /** What the join screen's stage shows: the audience window's "Starting soon" card, as viewers there get it. */
+  const soonLive = $derived<Live>({ ...app.live, pregame: true, lineup: lineup() });
+  /** Back from the join screen to the set-up page, the keys on its 📺 Show the join screen. */
+  function leaveJoinScreen(): void {
+    joinScreen = false;
+    void tick().then(() => joinBtn?.focus());
+  }
+
   /** Players (or teams) added by "＋ Add 3 sample players" ("…sample teams"), by id → their sample name. */
   const samples = new Map<string, string>();
   /** Every player's start score as last seen before the game (one deleted, then brought back by an Undo, keeps it). */
@@ -5048,6 +5063,7 @@
     app.resumable = null;
     void clearRoom();
     app.pregame = false;
+    joinScreen = false;
     app.live.soonAt = undefined;
     app.live.rematch = undefined;
     // A game can open with a Final or an RPG round: those start through goToRound (only a title card).
@@ -5138,6 +5154,8 @@
   const streamGistNow = $derived(pregame.streamGistNow);
   const untitled = $derived(pregame.untitled);
   const wantAudience = $derived(pregame.wantAudience);
+  /** The join screen is up: one window only (the audience window has the Starting soon card itself). */
+  const joinShown = $derived(app.pregame && joinScreen && !wantAudience);
   const warnings = $derived(pregame.warnings);
   const {
     addSamplePlayers,
@@ -5290,6 +5308,7 @@
     // The ? list hears this window's keys itself; Esc or ? from the audience window (no target here) closes it too.
     if (showKeys && !e.target && (e.key === 'Escape' || e.key === '?')) return void (showKeys = false);
     if (showPlayers && e.key === 'Escape' && e.target) return playersEsc(e);
+    if (app.pregame && joinShown && e.key === 'Escape' && !e.defaultPrevented && !showKeys) return void (e.preventDefault(), leaveJoinScreen());
     if (app.pregame) return pregameKey(e);
     // The live screen editor (RPG) has its own keys, and 🗜's window its own buttons.
     if (showPlayers || showRules || showKeys || showSound || app.editGame || rpgMap || shrinkDialog.open) return;
@@ -5861,7 +5880,28 @@
   oninput={(e) => fields.input(e as Event & { inputType?: string })}
 />
 
-{#if app.pregame}
+{#if joinShown}
+  <!-- 📺 The join screen (one window, before Start): the Starting soon card on the stage, laid out where the stage is in
+       the game (the same size and place: a crop set in OBS now fits the game), the host's line under it where the host
+       panel is. Nothing here is secret. -->
+  <main class="join-cover" aria-label="Join screen" data-join-screen>
+    <div class="join-stage">
+      <div class="stage-box" data-stage-box role="region" aria-label="Stage">
+        <Stage background={stageKey}>
+          <AudienceView {game} {session} live={soonLive} role="single" />
+        </Stage>
+      </div>
+    </div>
+    <div class="join-host">
+      <span class="small" role="status">
+        {#if roomUp}📱 Room <b>{remote.code}</b> · {joinedText}{#if asksNow.length}{` · ${asksNow.length} want${asksNow.length === 1 ? 's' : ''} to join (◀ Back to setup to let them in)`}{/if}
+        {:else}Viewers see the Starting soon card{/if}
+      </span>
+      <button use:takeFocus onclick={leaveJoinScreen} title="Back to the set-up page (Esc)">◀ Back to setup <kbd aria-hidden="true">Esc</kbd></button>
+      <button class="primary" use:oneShot onclick={() => ((joinScreen = false), void startClicked())} disabled={!session.players.length}>Start game ▶</button>
+    </div>
+  </main>
+{:else if app.pregame}
   <main class="pregame">
     <div class="pregame-top">
       <!-- ▶ Play lands here (keyboard and screen reader users start at the top of the page, not on <body>). The game's
@@ -6048,6 +6088,20 @@
               <button class="small" onclick={() => void openAudience()} title="Open it now, to set up its capture in OBS or Discord (A)">📺 Open it now</button>
             </div>
           {/if}
+          {#if !wantAudience}
+            <!-- 📺 The join screen: the Starting soon card on the stage, for viewers (one window: they see this page). -->
+            <div class="row aud-line small" data-join-line>
+              <button
+                class="small"
+                bind:this={joinBtn}
+                onclick={() => (joinScreen = true)}
+                title="Viewers see the Starting soon card in the stage's place, as with an audience window (Esc comes back)">📺 Show the join screen</button
+              >
+              <span class="muted"
+                >{phonesOn ? 'The QR code and room code to join, the countdown, who’s playing' : 'The Starting soon card: the countdown, who’s playing'}</span
+              >
+            </div>
+          {/if}
           <!-- 🖨 The answer key: the game's clues and answers on a sheet of their own (a window, or a file), never on this page. -->
           <div class="row aud-line small" data-answer-key>
             <button
@@ -6099,7 +6153,8 @@
                     </button>
                   {/if}
                 </div>
-                {#if !dual}<span class="hint small">The card and its countdown show in the 📺 audience window (in one window, viewers see this screen).</span
+                {#if !dual}<span class="hint small"
+                    >The card and its countdown show in the 📺 audience window (in one window: 🖥 Display › 📺 Show the join screen).</span
                   >{/if}
               </div>
               <label class="field">
@@ -6870,6 +6925,32 @@
     z-index: 160;
   }
   /* As tall as the window at least: the Start bar rests at its foot (a 1080p screen), not under the last card. */
+  /* The join screen: as the game is laid out in one window (.stage-area over HostPanel's .panel:not(.dual)), so the
+     stage keeps its size and place from here into the game. */
+  .join-cover {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #000;
+  }
+  .join-stage {
+    flex: 1;
+    min-height: 38vh;
+    display: flex;
+  }
+  .join-host {
+    flex: none;
+    height: min(clamp(280px, 44vh, 440px), 62vh);
+    overflow: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    align-content: safe center;
+    justify-content: center;
+    padding: 8px 14px;
+    background: var(--panel);
+  }
   .pregame {
     max-width: 860px;
     min-height: 100vh;

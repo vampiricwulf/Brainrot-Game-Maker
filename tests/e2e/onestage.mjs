@@ -236,6 +236,22 @@ try {
     await openGameFile(page, gameFile);
     await page.getByText(/^Opened “/).waitFor();
     await page.getByRole('button', { name: '▶ Play' }).click();
+    // 📺 Show the join screen (one window, before Start): the Starting soon card on the stage, in the stage's size and
+    // place in the game (measured once the game is on the board); Esc goes back to the set-up page, on its button.
+    const joinToggle = page.getByRole('button', { name: '📺 Show the join screen' });
+    await joinToggle.click();
+    const join = page.locator('[data-join-screen]');
+    await join.locator('.soon-text').waitFor();
+    await page.waitForTimeout(250);
+    const joinStage = await stageBox(page);
+    const joinSaid = await join.locator('.soon-text').innerText();
+    await page.keyboard.press('Escape');
+    await join.waitFor({ state: 'detached' });
+    await page.waitForTimeout(100);
+    assert(
+      joinSaid === 'Starting soon…' && (await joinToggle.evaluate((b) => b === document.activeElement)),
+      `${w}×${h}: 📺 Show the join screen puts the Starting soon card on the stage, and Esc goes back to the set-up page (${joinSaid})`,
+    );
     // A double-click on Start game ▶ in one window: its second click lands on the host panel (❔ Help, 📺 Audience
     // nearby) and does nothing there: no audience window, no question asked.
     await page.getByRole('button', { name: 'Start game ▶' }).dblclick();
@@ -268,6 +284,7 @@ try {
     const tile = (cat, row) => boardIn(stageBoxIn(page)).locator(`.tile[data-cat="${cat}"][data-row="${row}"]`);
 
     await measure('board');
+    assert(sizes.board === joinStage, `${w}×${h}: the join screen's stage is the game's, the same size and place (${joinStage} / ${sizes.board})`);
     // The windows in the panel (on the board, the panel as it is all game).
     await panelWindow(page, w, h, 'Players', () => hostPanelIn(page).locator('.fixed').getByRole('button', { name: '👥 Players' }).click());
     await panelWindow(page, w, h, 'Game rules', () => hostPanelIn(page).locator('.fixed').getByRole('button', { name: '⚖ Rules' }).click(), true);

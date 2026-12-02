@@ -117,6 +117,23 @@ try {
   await small(p2).getByText('The game starts soon').waitFor();
   assert(true, '▶ Play goes back into the same room: same code, both phones still joined');
 
+  // ---------- 📺 Show the join screen (one window): the room's QR code, code and lineup on the stage ----------
+  await host.getByRole('button', { name: '📺 Show the join screen' }).click();
+  const joinScreen = host.locator('[data-join-screen]');
+  await joinScreen.locator('.join-code').getByText(code).waitFor();
+  const lineupSaid = await joinScreen.locator('.lineup').innerText();
+  assert(
+    (await joinScreen.getByRole('img', { name: 'QR code to join on your phone' }).count()) === 1 &&
+      /📱\s*Player 1/.test(lineupSaid) &&
+      /📱\s*Player 2/.test(lineupSaid) &&
+      (await joinScreen.getByRole('status').innerText()).includes(code),
+    `📺 Show the join screen puts the Starting soon card on the stage: the QR code, the room code, who's in (📱) (${lineupSaid.replace(/\s+/g, ' ')})`,
+  );
+  await host.keyboard.press('Escape');
+  await joinScreen.waitFor({ state: 'detached' });
+  await card.getByText('2 of 2 players joined').waitFor();
+  assert(true, 'Esc goes back to the set-up page');
+
   // ---------- A phone picks its own colour (another player's is struck through) ----------
   await p1.getByRole('button', { name: '🎨 Change your color' }).click();
   const colours = p1.getByRole('group', { name: 'Pick your color' });

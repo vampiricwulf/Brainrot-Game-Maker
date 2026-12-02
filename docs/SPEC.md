@@ -690,7 +690,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    remembered, open by itself while its countdown runs; at 0 the card says "Starting now!" for 30 s, then its own words
    again, and the host's line is ▶ Start countdown again), all saved with the game, and choose **Single window** or **📺 Separate
    audience window** (with 📺 picked, a line under the cards: "not open yet" [📺 Open it now], or "open ✓" [Bring it
-   forward] … [Close it], which asks first; `A` / `Shift+A` open the audience and scores windows here too). A game in
+   forward] … [Close it], which asks first; `A` / `Shift+A` open the audience and scores windows here too; with Single
+   window, **📺 Show the join screen**: the audience window's Starting soon card, QR code and lineup included, drawn on
+   the stage in the game's stage box over a host line of the room's state, ◀ Back to setup (`Esc`) and Start game ▶). A game in
    progress is picked up from the editor with **Resume game**, or here: its card says where it got to and its scores
    ("⏸ Game in progress: Meme Night · Jeopardy! (round 2 of 5) · Ann $400, Bob $200 · saved 2:41 AM"), with ▶ Resume it,
    and the bar notes "⏸ A game in progress is kept". When it has points, a tile played or open, a roll, or a round past
