@@ -425,11 +425,14 @@
    * host put up, after the reveal: Play mirrors it to live.wall). It takes the choices' place there.
    */
   const wall = $derived(session.phase === 'clue' && session.revealed && !!info && !own && !introName && live.wall ? live.wall : null);
-  const wallBox = $derived(wall ? wallStrip(wall.rows.length + (wall.more ? 1 : 0)) : null);
+  const wallBox = $derived(wall && !wall.picks ? wallStrip(wall.rows.length + (wall.more ? 1 : 0)) : null);
+  /** 📺 Show answers on a clue with multiple choices: how many picked each (and who), on the strip of choices. */
+  const picks = $derived(session.phase === 'clue' ? wall?.picks : undefined);
   /**
    * A ✍ clue's (or a typed Final's) multiple choices, in a strip under the question from its first slide (the phones
    * get them as it opens: never before viewers do), with or without phone buzzers. With the answer it stays only while
-   * one is marked ✔ Right, that one lit (`right`). Never who picked what.
+   * one is marked ✔ Right, that one lit (`right`), or while 📺 Show answers is up (`picks`: how many picked each, and with
+   * names on who). Never who picked what otherwise.
    */
   const strip = $derived.by((): { key: string; list: UsableChoice[]; right?: string; cols: number; h: number } | null => {
     let key = '';
@@ -441,7 +444,7 @@
       [key, list, answer] = [finalRound.id, usableChoices(finalRound.choices), session.finalStep === 'answer'];
     }
     const right = rightChoice(list)?.id;
-    if (introName || !list.length || (answer && !right) || (wall && session.phase === 'clue')) return null;
+    if (introName || !list.length || (answer && !right && !picks) || (wall && !picks && session.phase === 'clue')) return null;
     return { key, list, ...(answer ? { right } : {}), ...choiceStrip(list.length) };
   });
   /** What's along the foot of a slide: the strip of choices, or the answers wall (0: nothing). */
@@ -1144,11 +1147,30 @@
     <!-- The question's multiple choices, A to F as the phones letter them; with the answer, the right one lit. -->
     <div class="choices" data-choices style:--cols={strip.cols} style:height="{strip.h - 40}px" in:fade={{ duration: 300 }}>
       {#each strip.list as c, i (c.id)}
-        <div class="choice" class:right={strip.right === c.id} class:dim={!!strip.right && strip.right !== c.id}>
+        {@const got = picks?.[c.id]}
+        <div class="choice" class:right={strip.right === c.id} class:dim={!!strip.right && strip.right !== c.id} data-choice-pick={got ? got.count : undefined}>
           <span class="letter" style:background={chipBg} style:color={chipInk}>{strip.right === c.id ? '✔' : letter(i)}</span>
-          <span class="words" dir="auto" use:autofit={{ size: 56, min: 24, enabled: true, group: `choices:${strip.key}`, text: `${c.text}|${strip.cols}` }}
-            ><span>{c.text}</span></span
-          >
+          {#if got}
+            <!-- 📺 Show answers: how many picked it ("×2"), and with names on, who (never who on a team). -->
+            <span class="said">
+              <span
+                class="words"
+                dir="auto"
+                use:autofit={{
+                  size: 56,
+                  min: 24,
+                  enabled: true,
+                  group: `choices:${strip.key}`,
+                  text: `${c.text}|${strip.cols}|${got.count}|${got.names?.length ?? -1}`,
+                }}><span>{c.text}<span class="times">{` ×${got.count}`}</span></span></span
+              >
+              {#if got.names?.length}<span class="names" dir="auto">{got.names.join(', ')}</span>{/if}
+            </span>
+          {:else}
+            <span class="words" dir="auto" use:autofit={{ size: 56, min: 24, enabled: true, group: `choices:${strip.key}`, text: `${c.text}|${strip.cols}` }}
+              ><span>{c.text}</span></span
+            >
+          {/if}
         </div>
       {/each}
     </div>
@@ -1656,7 +1678,8 @@
     font-size: 56px;
     font-weight: 900;
   }
-  .wall .said {
+  .wall .said,
+  .choice .said {
     flex: 1;
     min-width: 0;
     height: 100%;
@@ -1664,14 +1687,17 @@
     flex-direction: column;
     justify-content: center;
   }
-  .wall .words {
+  .wall .words,
+  .choice .said .words {
     flex: 1;
     height: auto;
   }
-  .wall .times {
+  .wall .times,
+  .choice .times {
     opacity: 0.85;
   }
-  .wall .names {
+  .wall .names,
+  .choice .names {
     font-size: 26px;
     font-weight: 600;
     white-space: nowrap;

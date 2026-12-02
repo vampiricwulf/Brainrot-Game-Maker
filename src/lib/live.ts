@@ -3,7 +3,7 @@ import { newId, type DicePreset, type Id, type Slide, type WheelSegment } from '
 import type { DiceRoll, PoolSlice, RollOffRound } from './tools';
 import type { BuzzState } from './buzz';
 import type { CueKey } from './sounds';
-import type { WallRow } from './answerwall';
+import type { Wall } from './answerwall';
 
 /**
  * What a host click on the stage was on (the host's view decides what it means right now: stageclick.ts): a title card,
@@ -233,9 +233,10 @@ export interface Live {
   /**
    * 📺 Show answers, after the reveal: the open ✍ clue's typed answers grouped, as Session.answerWall has them up (Play
    * mirrors answerwall.ts answerWall here: the audience window doesn't get the answers themselves). Only the words, how
-   * many wrote each, the host's ✔ / ✘ and, with names on, the players' (teams') names: never who on a team typed it.
+   * many wrote each, the host's ✔ / ✘ and, with names on, the players' (teams') names: never who on a team typed it. A
+   * clue with multiple choices: how many picked each (`picks`, and who with names on), for the A–F strip.
    */
-  wall?: { rows: WallRow[]; more: number };
+  wall?: Wall;
   /**
    * 🤫 Just you: the players the open tile's own card went to (players' ids, never what's on it), so the stream can say
    * "Ann has a private question" (partner-clues spec §11).

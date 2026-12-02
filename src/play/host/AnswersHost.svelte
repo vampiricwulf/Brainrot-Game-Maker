@@ -163,7 +163,9 @@
         aria-pressed={!!wall && !wall.names}
         data-box="wall"
         onclick={() => onwall(wall && !wall.names ? null : false)}
-        title="The typed answers on the stage, grouped (“Doge ×2”), with ✔ / ✘ as you judge them: never who wrote which. Press again to take them off. Ctrl+Z takes it back."
+        title={choices.length
+          ? 'How many picked each choice, on the stage’s A–F (“×2”), the right one still lit: never who picked which. Press again to take them off. Ctrl+Z takes it back.'
+          : 'The typed answers on the stage, grouped (“Doge ×2”), with ✔ / ✘ as you judge them: never who wrote which. Press again to take them off. Ctrl+Z takes it back.'}
         >📺 Show answers</button
       >
       <button
@@ -171,8 +173,9 @@
         aria-pressed={!!wall?.names}
         data-box="wall-names"
         onclick={() => onwall(wall?.names ? null : true)}
-        title="The typed answers on the stage with who wrote each (players, or teams). Press again to take them off. Ctrl+Z takes it back."
-        >📺 With names</button
+        title={choices.length
+          ? 'How many picked each choice, on the stage’s A–F, with who picked it (players, or teams). Press again to take them off. Ctrl+Z takes it back.'
+          : 'The typed answers on the stage with who wrote each (players, or teams). Press again to take them off. Ctrl+Z takes it back.'}>📺 With names</button
       >
     </p>
   {/if}

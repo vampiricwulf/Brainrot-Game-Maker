@@ -14,6 +14,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- **📺 Show answers** on a ✍ clue with multiple choices keeps the A–F choices on the stage, each with how many picked it ("Stockholm ×2"), the right one still lit; **📺 With names** adds who picked each under it.
+
 ### Changed
 
 - In one window, a clue's status line says "Answer hidden (one window: check your 🖨 answer key)", and the 🖨 answer key there is a link: it opens the sheet in a window of its own (keep that one off your stream), with **📄 Save** beside it to save it as a file.

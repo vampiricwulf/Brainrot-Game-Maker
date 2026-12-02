@@ -1504,7 +1504,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      same words however typed counted once ("Persian ×2", as the first wrote it), most written first, 8 boxes at most
      (the last "+N more"), each ✔ / ✘ once everyone who wrote it is judged so, in a strip along the foot (the answer
      slide drawn smaller over it, in place of the choices'); **📺 With names** adds the players' (teams') names, never
-     who on a team typed it. Each press is one step (pressed again: off the stage); a clue opening or closing, or R
+     who on a team typed it. With multiple choices the strip of choices stays instead, each with how many picked it
+     ("Stockholm ×2", 0 too; with names, who, under it), the right one still lit; answers that name no choice aren't
+     shown. Each press is one step (pressed again: off the stage); a clue opening or closing, or R
      hiding the answer, takes it down (Session.answerWall; src/lib/answerwall.ts; viewers get only the grouped words,
      live.wall). The buttons keep their room, unseen, until the answer is up, so the stage on stream doesn't move. With **multiple choice** (2–6 choices
      under ✍ in the editor, one marked right: its **Mark right** reads ✔ Right once pressed; **＋ Multiple choice** starts A to D, A being the answer, marked right, when the answer is one line of up to 80 characters), players tap one instead, and ✔ Judge all marks everyone by the right

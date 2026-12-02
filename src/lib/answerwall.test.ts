@@ -96,6 +96,58 @@ describe('the answers wall', () => {
 
 const pair = (w: { game: ReturnType<typeof jeopardyGame>; session: Session }) => [w.game, w.session] as const;
 
+describe('the answers wall on a clue with multiple choices: counts on the A–F strip', () => {
+  function choiceWall(texts: Record<string, string>, opts: { names?: boolean; revealed?: boolean } = {}, picks: Record<string, string> = {}) {
+    const w = wall(texts, opts);
+    const clue = getClue(w.game, { round: 0, cat: 0, row: 0 })!.clue;
+    if (clue.type !== 'standard') throw new Error('a standard clue');
+    clue.everyone = true;
+    clue.choices = [
+      { id: 'a', text: 'Doge' },
+      { id: 'b', text: 'Cheems', right: true },
+      { id: 'c', text: 'Shiba' },
+    ];
+    for (const [id, pick] of Object.entries(picks)) w.session.remote!.answers!.seats[id].pick = pick;
+    return w;
+  }
+
+  it('how many picked each choice (the one sent, else the one the words name), every choice there; no rows', () => {
+    const w = choiceWall({ ann: 'Doge', bob: 'b', cy: 'whatever', dee: '' }, {}, { cy: 'b', dee: 'a' });
+    expect(answerWall(w.game, w.session)).toEqual({ rows: [], more: 0, picks: { a: { count: 2 }, b: { count: 2 }, c: { count: 0 } } });
+  });
+
+  it('answers that name no choice aren’t counted, nor shown', () => {
+    const w = choiceWall({ ann: 'Doge', bob: 'a cat', cy: 'Cheems!' });
+    expect(answerWall(w.game, w.session)!.picks).toEqual({ a: { count: 1 }, b: { count: 0 }, c: { count: 0 } });
+  });
+
+  it('with names: the players’ (teams’) names in seat order, never who on the team picked it', () => {
+    const w = choiceWall({ cy: 'a', ann: 'Doge', bob: 'c' }, { names: true });
+    const shown = answerWall(w.game, w.session)!;
+    expect(shown.picks).toEqual({ a: { count: 2, names: ['Ann', 'Cy'] }, b: { count: 0, names: [] }, c: { count: 1, names: ['Bob'] } });
+    expect(JSON.stringify(shown)).not.toContain('phone person');
+  });
+
+  it('fail closed as the typed wall: nothing before the reveal; answers from another round count nobody', () => {
+    expect(answerWall(...pair(choiceWall({ ann: 'Doge' }, { revealed: false })))).toBeNull();
+    const stale = choiceWall({ ann: 'Doge' });
+    stale.session.remote!.answers!.id = 'an older round';
+    expect(answerWall(stale.game, stale.session)).toEqual({ rows: [], more: 0, picks: { a: { count: 0 }, b: { count: 0 }, c: { count: 0 } } });
+  });
+
+  it('choices kept on a clue that isn’t ✍ any more: the typed wall', () => {
+    const w = choiceWall({ ann: 'Doge' });
+    const clue = getClue(w.game, { round: 0, cat: 0, row: 0 })!.clue;
+    if (clue.type === 'standard') clue.everyone = false;
+    expect(answerWall(w.game, w.session)).toEqual({ rows: [{ text: 'Doge', count: 1 }], more: 0 });
+  });
+
+  it('fitWall keeps the counts', () => {
+    const w = choiceWall({ ann: 'Doge' });
+    expect(fitWall(answerWall(w.game, w.session)!, 2).picks).toEqual({ a: { count: 1 }, b: { count: 0 }, c: { count: 0 } });
+  });
+});
+
 describe('fitWall: the wall in so many boxes, "+N more" in the last', () => {
   const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ text: `a${i}`, count: 1 }));
   it('all of them when they fit; else one box less and the rest counted', () => {
