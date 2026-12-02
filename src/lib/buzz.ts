@@ -77,6 +77,7 @@ import {
   finalWagerCap,
   nameList,
   partnerSteal,
+  partnerTonight,
   roundComplete,
   score,
   shownQuestionSlide,
@@ -949,14 +950,16 @@ export function wagerAsk(game: Game, session: Session, limitsOff: boolean, got: 
 
 /**
  * Whether players may pass on the open clue (HostState.pass), and its round of passes: an ordinary buzz-in clue only (a
- * standard tile, or a wheel or dice tile's question), with the buzzers out (`b`); never a Daily Double, a partner clue,
+ * standard tile, a wheel or dice tile's question, or a partner clue played as a normal one tonight: partnerTonight), with
+ * the buzzers out (`b`); never a Daily Double, a partner clue,
  * a ✍ clue everyone answers, nor one the author marked No Pass (Clue.mustPlay). Null otherwise. Its id is
  * the clue's and when its passes began (BuzzState.passAt), so the clue reopened, or ↺ Reset, starts them over.
  */
 export function passAsk(game: Game, session: Session, b: BuzzState): PassAsk | null {
   if (session.phase !== 'clue' || session.dd || session.partner || b.phase === 'lobby') return null;
   const clue = currentClueInfo(session, game)?.clue;
-  if (!clue || clue.everyone || clue.mustPlay || !['standard', 'wheel', 'dice'].includes(clue.type)) return null;
+  if (!clue || clue.everyone || clue.mustPlay) return null;
+  if (!['standard', 'wheel', 'dice'].includes(clue.type) && !(clue.type === 'partner' && !partnerTonight(session, clue))) return null;
   return { id: clip(`${clue.id}@${b.passAt ?? 0}`, 100) };
 }
 

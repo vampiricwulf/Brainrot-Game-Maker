@@ -408,6 +408,13 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(passAsk(game, session, b)).toBeNull();
     clue.type = 'wheel';
     expect(passAsk(game, session, b)).toEqual({ id: `${clue.id}@7` });
+    // A partner clue: no Pass, unless tonight it plays as a normal clue (🤝 Make them normal clues).
+    clue.type = 'partner';
+    expect(passAsk(game, session, b)).toBeNull();
+    session.plainPartners = true;
+    expect(passAsk(game, session, b)).toEqual({ id: `${clue.id}@7` });
+    delete session.plainPartners;
+    clue.type = 'standard';
     session.dd = { stage: 'question', playerId: 'a', wager: 0 };
     expect(passAsk(game, session, b)).toBeNull();
   });
