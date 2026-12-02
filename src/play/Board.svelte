@@ -359,11 +359,14 @@
     opacity: 1;
   }
   /* The keys' tile on the host's board: a white ring in a dark band, plain on any tile colour (the app's thin blue ring
-     is lost on a blue tile). One window takes it off until the host moves the keys with Tab or an arrow (Play's ring-off). */
+     is lost on a blue tile). One window takes it off until the host moves the keys with Tab or an arrow (Play's ring-off).
+     On a scaled-down stage it grows to stay at least 3 screen px (the band 6), up to 3 times its size on a tiny one. */
   .tile:focus-visible {
-    --tile-ring: inset 0 0 0 6px rgba(0, 0, 0, 0.6);
-    outline: 3px solid #fff;
-    outline-offset: -9px;
+    --ring-k: clamp(1, 1 / var(--stage-scale, 1), 3);
+    --tile-ring: inset 0 0 0 calc(6px * var(--ring-k)) rgba(0, 0, 0, 0.6);
+    /* (Up to a whole px: browsers draw an outline's width cut down to one.) */
+    outline: round(up, calc(3px * var(--ring-k)), 1px) solid #fff;
+    outline-offset: calc(-6px * var(--ring-k) - round(up, calc(3px * var(--ring-k)), 1px));
   }
   /* (Drawn content: never in the tile's text, so the host's stage reads as the audience's.) */
   .tile.host-mark::after {

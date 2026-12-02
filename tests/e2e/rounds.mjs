@@ -27,6 +27,7 @@ import {
   stageBoxIn,
   statusLineIn,
   toastsIn,
+  until,
   inspectorIn,
   resultsPath,
 } from './helpers.mjs';
@@ -273,12 +274,20 @@ try {
   await playWithPlayers(page, 2);
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   await page.getByRole('button', { name: 'Skip intro' }).click();
-  // The board is up: the keys go on from its first open tile (arrows + Enter), and the status line says so.
+  // The board is up: the keys go on from its first open tile, and the status line names it (one window shows no ring on
+  // it until the host moves the keys: this says where Enter goes).
   await page.waitForFunction(() => document.activeElement?.matches('.stage-box .board .tile:not(.used)'));
+  await until(async () => (await statusLineIn(page).innerText()).includes('Enter opens'));
+  const keyedLine = await statusLineIn(page).innerText();
   assert(
-    (await statusLineIn(page).innerText()).includes('Pick a tile on the board. (arrows + Enter)'),
-    'the board comes up with its first open tile in focus: “Pick a tile on the board. (arrows + Enter)”',
+    keyedLine.includes('Pick a tile on the board. Enter opens Category 1 $200 · arrows move'),
+    `the board comes up with its first open tile in focus, named in the status line (${keyedLine})`,
   );
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await statusLineIn(page).innerText()).includes('Enter opens Category 2 $200'), 'the status line names the next tile');
+  assert(true, 'an arrow key moves the keys, and the status line names the tile they’re on now');
+  await page.keyboard.press('ArrowLeft');
+  await until(async () => (await statusLineIn(page).innerText()).includes('Enter opens Category 1 $200'), 'the status line names the first tile again');
   // N on a clue does what the main button shows: 👁 Reveal answer, then ▦ Done ▶ board.
   // (The board takes its keys once it has settled.)
   await page.waitForTimeout(200);

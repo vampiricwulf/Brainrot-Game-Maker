@@ -674,13 +674,15 @@ try {
   const was = await focused();
   await page.keyboard.press((await page.evaluate(() => document.activeElement.dataset.cat)) === '0' ? 'ArrowRight' : 'ArrowLeft');
   await page.waitForFunction((w) => document.activeElement?.matches('.stage-box .board .tile') && document.activeElement.getAttribute('aria-label') !== w, was);
+  // (At least 3 screen px: the stage is scaled down here, and a ring of 3 stage px would be about 2.)
   const moved = await page.evaluate(() => {
     const s = getComputedStyle(document.activeElement);
-    return [document.activeElement.getAttribute('aria-label'), s.outlineStyle, s.outlineColor, s.outlineWidth];
+    const scale = document.querySelector('.stage-box [data-stage]').getBoundingClientRect().width / 1920;
+    return [document.activeElement.getAttribute('aria-label'), s.outlineStyle, s.outlineColor, +(parseFloat(s.outlineWidth) * scale).toFixed(2), scale];
   });
   assert(
-    moved[1] === 'solid' && moved[2] === 'rgb(255, 255, 255)' && moved[3] === '3px',
-    `…until the host moves them with the arrow keys: then the tile they're on shows it, a white ring plain on a blue tile (${was} → ${moved.join(', ')})`,
+    moved[1] === 'solid' && moved[2] === 'rgb(255, 255, 255)' && moved[3] >= 2.95 && moved[4] < 0.9,
+    `…until the host moves them with the arrow keys: then the tile they're on shows it, a white ring plain on a blue tile, at least 3 screen px on a scaled-down stage (${was} → ${moved.join(', ')})`,
   );
   await page.keyboard.press('l');
   const log = page.locator('aside.in-panel');

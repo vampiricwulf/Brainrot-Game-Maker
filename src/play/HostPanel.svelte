@@ -586,6 +586,32 @@
     const ref = session.lastClosed && session.used[session.lastClosed] ? findClueRef(game, session.lastClosed) : null;
     return ref?.round === session.currentRound ? ref : null;
   });
+  /**
+   * The board's tile the keys are on (the host's own stage), still to play in this round: the status line names it
+   * ("Enter opens Memes $200"), as one window shows no ring on it until the host moves the keys. Not a secret: the
+   * stage shows the tile.
+   */
+  let keyTile = $state<string | null>(null);
+  $effect(() => {
+    const read = () => {
+      const a = document.activeElement;
+      keyTile = a instanceof HTMLElement && a.matches('.play .stage-box .tile[data-clue]') ? (a.dataset.clue ?? null) : null;
+    };
+    // (Focus leaving for nothing: read once it's gone.)
+    const left = () => queueMicrotask(read);
+    read();
+    document.addEventListener('focusin', read);
+    document.addEventListener('focusout', left);
+    return () => {
+      document.removeEventListener('focusin', read);
+      document.removeEventListener('focusout', left);
+    };
+  });
+  const keyTileName = $derived.by(() => {
+    if (!keyTile || session.used[keyTile] || session.phase !== 'board') return '';
+    const ref = findClueRef(game, keyTile);
+    return ref?.round === session.currentRound ? clueName(game, ref) : '';
+  });
   /** A wheel/dice tile with nothing to ask: no answer to reveal (closing the tool goes back to the board). */
   const toolOnly = $derived(session.phase === 'clue' && !!info && toolOnlyClue(info.clue));
   /** No answer to reveal (a tool-only tile, or one ticked No answer): no 👁 Reveal answer or 🙈 Hide answer buttons. */
@@ -1309,8 +1335,10 @@
       {:else if done}
         <span class="done">Round complete!</span>
       {:else}
-        <span class="muted how" title={touchScreen.on ? 'Pick a tile on the board.' : 'Pick a tile on the board. (arrows + Enter)'} use:tinyCut
-          >Pick a tile on the board.{#if !touchScreen.on}{' '}<span class="hint">(arrows + Enter)</span>{/if}</span
+        <!-- (The tile the keys are on, named: Enter opens it. Left out of what's said: the tile says it itself.) -->
+        {@const keys = touchScreen.on ? '' : keyTileName ? `Enter opens ${keyTileName} · arrows move` : '(arrows + Enter)'}
+        <span class="muted how" title={keys ? `Pick a tile on the board. ${keys}` : 'Pick a tile on the board.'} use:tinyCut
+          >Pick a tile on the board.{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
         >
       {/if}
       {#if !session.intro && lastClosedRef && session.lastClosed}

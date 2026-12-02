@@ -740,7 +740,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     either (no answer preview in one window): the Single window card, the Going live note and the status line ("Answer
     hidden (one window: check your answer sheet)") say so. A board tile shows its focus ring only once the
     host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
-    the stage). `H` (🙈 Hide) hides the host controls (then
+    the stage), so the status line names the tile the keys are on ("Pick a tile on the board. Enter opens Memes $200 ·
+    arrows move"; not a secret, the stage shows the tile). The ring (white, in a dark band) stays at least 3 screen px
+    on a scaled-down stage. `H` (🙈 Hide) hides the host controls (then
     nothing on the stage shows a focus ring until the host moves the keys: Tab, or the board's arrow keys; Show
     controls shows when the mouse moves, or on a touch screen at a first tap, which does nothing else). The
     panel's status line shows the 📝 host notes of the clue, the slides round, the tiebreaker or the Final (once its

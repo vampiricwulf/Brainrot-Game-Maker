@@ -1,4 +1,5 @@
-<!-- A fixed 1920×1080 logical canvas, scaled and letterboxed to fit its container. -->
+<!-- A fixed 1920×1080 logical canvas, scaled and letterboxed to fit its container (its scale in `--stage-scale`, for what
+     must keep a size in screen pixels, such as the board's focus ring). -->
 <script lang="ts">
   import { setContext, type Snippet } from 'svelte';
   import { SLIDE_H, SLIDE_W } from './model';
@@ -27,6 +28,7 @@
     style:height="{SLIDE_H}px"
     style:background
     style:transform="translate(-50%, -50%) scale({scale})"
+    style:--stage-scale={scale || 1}
   >
     {@render children()}
   </div>
