@@ -2180,15 +2180,17 @@ async function finalBar() {
         const plate = document.querySelectorAll('.stage-box .plate')[1].getBoundingClientRect();
         const who = p.querySelector('.who');
         const amt = p.querySelector('.amt');
+        const mark = p.querySelector('.mark');
         return {
           over: Math.round(Math.max(plate.left - r.left, r.right - plate.right) / k),
           cut: who.offsetWidth > 0 && who.scrollWidth > who.clientWidth,
           whole: amt.scrollWidth <= amt.clientWidth + 1 && amt.getBoundingClientRect().right <= r.right + 0.5,
+          mark: mark && mark.offsetWidth > 0 ? mark.textContent : null,
         };
       });
       assert(
-        onPlate.over <= 10 && onPlate.cut && onPlate.whole,
-        `a pop over Bartholomew Montgomery's plate cuts the name with "…" to stay on the plate, its points whole (${JSON.stringify(onPlate)})`,
+        onPlate.over <= 10 && onPlate.cut && onPlate.whole && onPlate.mark === '✔',
+        `a pop over Bartholomew Montgomery's plate cuts the name with "…" to stay on the plate, its points whole and its ✔ in sight (${JSON.stringify(onPlate)})`,
       );
     } else assert(!(await st('.board-screen .score-area').count()), 'no score bar on the board');
 

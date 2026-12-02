@@ -325,7 +325,7 @@
           if (room < POP_NAME_MIN) who.style.display = 'none';
           else who.style.maxWidth = `${room}px`;
         }
-        if (mark && node.offsetWidth > cap) mark.style.display = 'none';
+        if (mark && who.style.display === 'none' && node.offsetWidth > cap + 1) mark.style.display = 'none';
       }
       const half = node.offsetWidth / 2;
       node.style.setProperty('--nudge', `${Math.min(1920 - half, Math.max(half, at)) - at}px`);
@@ -2300,6 +2300,8 @@
   }
   .pop.right .who,
   .pop.wrong .who {
+    /* (Its padding inside the width popFit gives it.) */
+    box-sizing: border-box;
     padding: 0 0.25em;
     border-radius: 10px;
     box-shadow: inset 0 0 0 3px #fff;
