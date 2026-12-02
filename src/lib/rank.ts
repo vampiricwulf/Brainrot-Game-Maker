@@ -43,7 +43,8 @@ export function placementPoints(table: readonly number[], order: readonly Ranked
 
 /**
  * What a ranking is kept as (ScoreEvent.rank.key): ranking the same thing again replaces it. A cover on a clue's slide
- * ("clue#cover"), a clue, or else the round ("round:1"). Never empty.
+ * ("clue#cover"), any other cover ("cover#id": an item put on the stage is always this, in a clue or not), a clue, or
+ * else the round ("round:1"). Never empty.
  */
 export function rankKey({ clue, cover, round }: { clue?: Id | null; cover?: Id | null; round?: number }): string {
   if (clue) return cover ? `${clue}#${cover}` : clue;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from '../../lib/testgame';
 import { newId, type BoardRound } from '../../lib/model';
-import { applyRank, newSession, openClue } from '../../lib/session';
-import { livePictureItem, setCover } from '../../lib/stageitems';
-import { coverHeading, rankBack, rankFor, rankPick, rankPreview, rankTie, rankWhyNot, rankedNow, unrankedCovers } from './rankops';
+import { applyRank, backToBoard, newSession, openClue } from '../../lib/session';
+import { addItem, livePictureItem, setCover, STAGE_EVERY } from '../../lib/stageitems';
+import { coverHeading, rankBack, rankFor, rankKeyNow, rankPick, rankPreview, rankTie, rankWhyNot, rankedNow, unrankedCovers } from './rankops';
 
 function setup() {
   const game = jeopardyGame();
@@ -77,5 +77,21 @@ describe('🏅 ranked covers uncovered with no placements', () => {
     ]);
     applyRank(session, game, `cover#${a.id}`, 'Scenario 1', [{ id: ids[0] }]);
     expect(unrankedCovers(game, session, undefined, [a, b, c]).map((x) => x.id)).toEqual([b.id]);
+  });
+
+  it('keeps a stage item ranked in a clue as the same ranking once the clue closes', () => {
+    const { game, session, ids } = setup();
+    const a = livePictureItem('a', { w: 100, h: 100 });
+    setCover(a, { look: 'card', label: 'Scenario 1', ranked: true });
+    addItem(session, STAGE_EVERY, a);
+    session.uncovered = { [a.id]: true };
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const key = rankKeyNow(game, session, a.id);
+    expect(key).toBe(`cover#${a.id}`);
+    applyRank(session, game, key, 'Scenario 1', [{ id: ids[0] }, { id: ids[1] }]);
+    backToBoard(session, game);
+    expect(session.phase).toBe('board');
+    expect(unrankedCovers(game, session, undefined, [a])).toEqual([]);
+    expect(rankFor(game, session, { id: a.id, label: 'Scenario 1' })).toMatchObject({ key, order: [{ id: ids[0] }, { id: ids[1] }] });
   });
 });

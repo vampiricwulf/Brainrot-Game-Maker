@@ -1657,7 +1657,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   leave its events alone. Each ranked plate gets a pop with its medal ("🥇 Cy +4"; a place worth nothing: "Di 4th").
   A cover marked 🏅 Ranked when uncovered (`Cover.ranked`, the editor's tick under Covered in play, one history step)
   opens the Rank row on it when it's uncovered on its own (a click, its 🙈 Covered button, its menu, `Q`; never ✨
-  Uncover all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, else `cover#id`, and headed with its card's
+  Uncover all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, else `cover#id` (an item put on the stage always, so one still there after
+  its clue closes is the same ranking), and headed with its card's
   label ("Card 2" for a numbered one); covered again, its row closes. The check before going on (`slide`, `nextround`,
   `done`) asks about each uncovered ranked cover on stage with no ranking counted: "Scenario 4 uncovered, no placements
   given", with 🏅 Rank Scenario 4.
