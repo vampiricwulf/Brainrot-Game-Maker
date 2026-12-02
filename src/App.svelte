@@ -177,8 +177,10 @@
   /** A game in progress in one window (the window on stream), as the page would leave it now. */
   const onStreamMidGame = () => loaded && mayPlay() && app.screen === 'play' && !app.pregame && !app.test && app.session?.phase !== 'end' && !audience.open;
   // Marked while it plays (a crash never gets to say so), cleared once it's over or plays in an audience window. (Left
-  // with Keep & leave, the cover card keeps the mark; Go to the editor and Discard clear it.)
+  // with Keep & leave, the cover card keeps the mark; Go to the editor and Discard clear it. Not a player-only file's:
+  // it shares the builder's storage, and the builder's kept game isn't the one it plays.)
   $effect(() => {
+    if (playerOnly) return;
     if (onStreamMidGame()) markMidGame();
     else if (app.screen === 'play' && !app.pregame && !app.test) clearMidGameMark();
   });
@@ -1149,7 +1151,7 @@
     resumeHidden = false;
     // Kept mid-game in one window (the window on stream): the game's cover card, not the editor with every clue still to
     // play, until the host picks Resume game or Go to the editor.
-    const covered = keep && !!playGame && !!session && !app.pregame && session.phase !== 'end' && !audience.open;
+    const covered = !playerOnly && keep && !!playGame && !!session && !app.pregame && session.phase !== 'end' && !audience.open;
     if (playGame && session && !app.pregame) {
       if (session.phase === 'end' || !keep) {
         app.resumable = null;
