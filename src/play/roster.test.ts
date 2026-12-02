@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { keptRoster } from './roster';
+import type { PlayerTemplate } from '../lib/model';
+import { keptRoster, ownStartsSet, setOwnStart } from './roster';
 
 const t = (id: string, extra: object = {}) => ({ id, name: id.toUpperCase(), color: '#111', ...extra });
 
@@ -45,5 +46,27 @@ describe('the game players the pre-game screen keeps', () => {
     const next = keptRoster(old, [{ id: 'a', name: 'Al', color: '#111' }]);
     (next[0].stats as Record<string, number>).hp = 9;
     expect((old[0] as { stats?: Record<string, number> }).stats?.hp).toBe(5);
+  });
+});
+
+describe('a player’s own starting values (± Starting values)', () => {
+  it('sets one, takes it away (no stats left: none at all), and leaves a player the game doesn’t keep alone', () => {
+    const players: PlayerTemplate[] = [t('a'), t('b', { stats: { hp: 5 } })];
+    setOwnStart(players, 'a', 'gold', 4);
+    expect(players[0].stats).toEqual({ gold: 4 });
+    setOwnStart(players, 'b', 'tags', ['poisoned']);
+    expect(players[1].stats).toEqual({ hp: 5, tags: ['poisoned'] });
+    setOwnStart(players, 'a', 'gold', undefined);
+    expect(players[0]).toEqual(t('a'));
+    setOwnStart(players, 'sample', 'gold', 1);
+    expect(players).toHaveLength(2);
+  });
+
+  it('says whether any player has one of these stats’ own', () => {
+    const players: PlayerTemplate[] = [t('a'), t('b', { stats: { hp: 5 } })];
+    expect(ownStartsSet(players, [{ id: 'hp' }])).toBe(true);
+    expect(ownStartsSet(players, [{ id: 'gold' }])).toBe(false);
+    // (A Yes/no at "no" is a value of its own too.)
+    expect(ownStartsSet([t('c', { stats: { brave: false } })], [{ id: 'brave' }])).toBe(true);
   });
 });

@@ -236,6 +236,9 @@
   import { BEFORE, KEYS_FIRST } from './hostkeys';
   import Stage from '../lib/Stage.svelte';
   import PlayerList from '../editor/PlayerList.svelte';
+  import PlayerStarts from '../editor/PlayerStarts.svelte';
+  import { ownStartsSet } from './roster';
+  import { playerFields } from '../lib/toolset';
   import GameRules from './GameRules.svelte';
   import SettingsDialog from '../editor/SettingsDialog.svelte';
   import InlineAsk from './host/InlineAsk.svelte';
@@ -6223,6 +6226,16 @@
               Who's playing{app.playerOnly ? '' : ' (kept with the game for next time)'}. Names and colors can still change during the game.
             </p>
           {/if}
+          <!-- Each player's own starting values, under their row with the start scores (a game with stats of players' own). -->
+          {#snippet ownStarts(id: string)}
+            <PlayerStarts
+              {game}
+              {id}
+              name={session.players.find((p) => p.id === id)?.name ?? ''}
+              onStream={!wantAudience}
+              onset={(f, v) => pregame.setStartStat(id, f, v)}
+            />
+          {/snippet}
           <!-- Deleting is done at once: the note under the list offers Undo. -->
           <PlayerList
             bind:this={pregame.roster}
@@ -6235,6 +6248,8 @@
             teams={pregameTeams}
             members={pregameTeams && session.remote ? teamMembers : undefined}
             onraise={game.settings.maxPlayers < MAX_PLAYERS ? raiseMost : undefined}
+            starts={playerFields(game).length ? ownStarts : undefined}
+            startsSet={ownStartsSet(game.players, playerFields(game))}
           />
           {#if keyedOut.length && game.theme?.stageBg}
             <p class="warn small" data-warn="chroma">

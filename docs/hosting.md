@@ -13,7 +13,9 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 - Type a name and press `Enter` to add the next player.
 - Drag a row's ⋮⋮ handle, or press `Alt`+arrows, to reorder.
 - Right-click a row for its color, picture, start score, rename and delete. `F2` renames.
-- **± Start scores** sets the points a player has before the first clue.
+- **± Start scores** sets the points a player has before the first clue. In a game with stats, it's **± Starting
+  values**: each player's own starting stats show under their row as well (blank: the stat's Start). In one window this
+  screen is on stream, so 🔒 host-only stats aren't listed there.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo changes on this screen.
 - Who picks first: once the board is up, the status line asks "Who picks first? 🏁 Roll for it · or ★ a player" until
   someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the picker**, or

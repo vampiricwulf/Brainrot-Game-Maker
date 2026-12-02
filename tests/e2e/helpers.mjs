@@ -491,7 +491,7 @@ export async function openOnStream(page) {
  * @param {Page} page
  */
 export async function openStartScores(page) {
-  const toggle = page.getByRole('button', { name: '± Start scores' });
+  const toggle = page.locator('main.pregame [data-start-scores]');
   if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
   await page.locator('.pregame .player input.score').first().waitFor();
 }

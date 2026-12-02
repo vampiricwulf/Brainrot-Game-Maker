@@ -25,14 +25,14 @@ import { checklistLines } from '../../lib/checklist';
 import type { Place } from '../../lib/historylabel';
 import { nextFreeColor } from '../../lib/colors';
 import PlayerList from '../../editor/PlayerList.svelte';
-import { keptRoster, type RosterRow } from '../roster';
+import { keptRoster, setOwnStart, type RosterRow } from '../roster';
 import { joinAsks } from '../JoinAsk.svelte';
 import { phoneWord, whoJoined, type PhoneWord } from '../phonewords';
 import { keptProgress, keptRound } from '../keptgame';
 import { streamGist } from '../streamgist';
 import { RememberedFold } from '../../lib/fold.svelte';
 import { clone, randomizePartnerTiles } from '../../lib/ops';
-import type { Game, GameSettings, MediaRef, Session } from '../../lib/model';
+import type { Game, GameSettings, MediaRef, Session, StatValue } from '../../lib/model';
 import { closeAudienceWindow } from '../../lib/sync.svelte';
 import { mediaUrls } from '../../lib/media.svelte';
 import { onMount, tick, untrack } from 'svelte';
@@ -587,6 +587,15 @@ export function createPregame(host: PregameHost) {
     const next = keptRoster($state.snapshot(g.players), list, before);
     if (JSON.stringify(next) !== JSON.stringify($state.snapshot(g.players))) g.players = next;
   }
+  /**
+   * A player's own starting value for a stat (👥 Players › ± Starting values; `undefined`: the stat's Start), kept with
+   * the game here and in the editor's copy (undoable there, as the list's changes are). A sample player nobody renamed
+   * isn't kept, so has none.
+   */
+  function setStartStat(playerId: string, fieldId: string, v: StatValue | undefined): void {
+    setOwnStart(game.players, playerId, fieldId, v);
+    if (keepsSetup() && app.game !== game) setOwnStart(app.game.players, playerId, fieldId, v);
+  }
   /** The pre-game list as last kept (for its pictures: one taken off there comes off the game's player too). */
   let rosterSeen: { s: unknown; key: string; list: RosterRow[] } = { s: null, key: '', list: [] };
   $effect(() => {
@@ -1062,6 +1071,7 @@ export function createPregame(host: PregameHost) {
     rename,
     resumeKept,
     showAsks,
+    setStartStat,
     setStream,
     startAnyway,
     startClicked,
