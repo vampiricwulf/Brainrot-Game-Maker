@@ -90,6 +90,8 @@ export interface Cover {
   label?: string;
   /** The card's color (left out: the theme's tile color). */
   color?: string;
+  /** 🏅 Ranked when uncovered: uncovering it opens 🏅 Rank, for the host to place the players on it. */
+  ranked?: true;
 }
 
 /** Longest cover card label. */
@@ -1473,9 +1475,23 @@ export interface StatField {
   currency?: boolean;
   /** Shown before the number, e.g. "🪙" or "$". */
   symbol?: string;
-  /** Where the audience sees it: the stats strip, only the full player sheet, or never (host only). */
+  /**
+   * Where the audience sees it: the stats strip, only the full player sheet, or never (host only). A saved game with
+   * none, or one the app doesn't know, has it host only (repairGame).
+   */
   audience: 'hud' | 'sheet' | 'hidden';
   color?: string;
+  /**
+   * Whose value it is: one for the whole game (a pot), or for an opponent everyone plays against (a boss's HP), kept
+   * in Session.stats under GAME_OWNER. Left out: each player (or team) has their own.
+   */
+  owner?: 'game' | 'opponent';
+  /** The opponent's name (owner 'opponent'), as the plates say it: "The Boss". */
+  opponent?: string;
+  /** Numbers: never goes down from play (judging and rules); spending, an item's Use and the host's ± still lower it. */
+  neverDown?: true;
+  /** Numbers and checkboxes: shown on the score plates (never one that's host only). */
+  onPlates?: true;
 }
 
 export interface ItemDef {
@@ -1551,7 +1567,8 @@ export type Action = { id: Id } & (
   | { do: 'dice'; dice: string }
   | { do: 'popup'; slide: Slide }
   | { do: 'question'; question: Slide; answer: Slide; value?: number }
-  | { do: 'sound'; media: Id }
+  /** `cue`: one of the game's sound cues (its file or the built-in sound) instead of `media`. */
+  | { do: 'sound'; media: Id; cue?: keyof GameAudio }
   | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who?: Who }
   | { do: 'item'; item: Id; qty: number; op: 'give' | 'take'; who?: Who }
   | { do: 'score'; amount: number; who?: Who }
@@ -2387,6 +2404,7 @@ export function repairCover(el: { cover?: unknown }): void {
     else delete c.label;
   }
   if (c.color !== undefined && (typeof c.color !== 'string' || !c.color.trim())) delete c.color;
+  if (c.ranked !== undefined && c.ranked !== true) delete c.ranked;
 }
 
 /** Number settings an older version saved as null (an Inspector field left empty) go back to their defaults. */
@@ -2530,6 +2548,7 @@ function repairGame(g: Game): void {
   // 📊 Stats, items and shops, and RPG worlds, each world's maps, each map's screens and each screen's looks: an id of
   // its own each in its list (the editor shows each by it).
   if (g.statFields !== undefined) g.statFields = ownIds<StatField>(g.statFields);
+  for (const f of g.statFields ?? []) repairStatField(f);
   if (g.items !== undefined) g.items = ownIds<ItemDef>(g.items);
   for (const it of g.items ?? []) if (it.onUse !== undefined) it.onUse = ownIds<Action>(it.onUse);
   if (g.shops !== undefined) g.shops = ownIds<Shop>(g.shops);
@@ -2575,6 +2594,73 @@ function repairGame(g: Game): void {
   repairDeals(g);
   repairSavedCards(g);
   linkMoverDice(g);
+  repairSoundCues(g);
+}
+
+const AUDIENCES: unknown[] = ['hud', 'sheet', 'hidden'] satisfies StatField['audience'][];
+
+/**
+ * A stat as saved. Where it shows is one the app knows, else host only: a hand-edited stat that doesn't say is never
+ * shown by mistake. Its owner, floor and plates are ones it can have (on the plates: never a host-only stat).
+ */
+function repairStatField(f: StatField): void {
+  if (!AUDIENCES.includes(f.audience)) f.audience = 'hidden';
+  if (f.owner !== undefined && f.owner !== 'game' && f.owner !== 'opponent') delete f.owner;
+  if (f.opponent !== undefined && (typeof f.opponent !== 'string' || !f.opponent.trim())) delete f.opponent;
+  if (f.neverDown !== undefined && (f.neverDown !== true || f.type !== 'number')) delete f.neverDown;
+  if (f.onPlates !== undefined && (f.onPlates !== true || (f.type !== 'number' && f.type !== 'checkbox') || f.audience === 'hidden')) delete f.onPlates;
+}
+
+/** Every sound cue (sounds.ts CUES names them): a sound button's built-in cue is one of these. */
+const CUE_KEYS: Record<keyof GameAudio, true> = {
+  roundIntro: true,
+  tileOpen: true,
+  dailyDouble: true,
+  partner: true,
+  buzz: true,
+  right: true,
+  wrong: true,
+  reveal: true,
+  timesUp: true,
+  dice: true,
+  wheelTick: true,
+  wheelLand: true,
+  move: true,
+  step: true,
+  blocked: true,
+  doorway: true,
+  pickUp: true,
+  coin: true,
+  hurt: true,
+  finalThink: true,
+  winner: true,
+};
+
+/** The actions in a list as saved (anything there that isn't an object is skipped). */
+const actionsIn = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObj) : []);
+
+/**
+ * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). Every button in the game,
+ * as refs.ts allActions finds them: objects' (every look), items' Use, wheel slices', dice faces' and board spaces'.
+ */
+function repairSoundCues(g: Game): void {
+  const lists: unknown[] = [];
+  for (const w of g.worlds ?? [])
+    for (const m of w.maps)
+      for (const sc of m.screens)
+        for (const sl of [sc.slide, ...(sc.variants ?? []).map((v) => v.slide)])
+          for (const el of sl.elements) lists.push(isObj(el) && isObj(el.role) ? el.role.actions : undefined);
+  for (const it of g.items ?? []) lists.push(it.onUse);
+  for (const w of g.wheels) for (const sg of w.segments) lists.push(isObj(sg) ? sg.actions : undefined);
+  for (const d of g.dice) {
+    for (const die of d.dice)
+      for (const f of (isObj(die) && Array.isArray(die.customFaces) ? die.customFaces : []) as unknown[]) lists.push(isObj(f) ? f.actions : undefined);
+    for (const t of (Array.isArray(d.totalOutcomes) ? d.totalOutcomes : []) as unknown[])
+      lists.push(isObj(t) && isObj(t.outcome) ? t.outcome.actions : undefined);
+  }
+  for (const r of g.rounds) if (isBoardGame(r)) for (const sp of r.spaces) lists.push(sp.onPass, sp.onLand);
+  for (const a of lists.flatMap(actionsIn))
+    if (a.cue !== undefined && (a.do !== 'sound' || typeof a.cue !== 'string' || !Object.hasOwn(CUE_KEYS, a.cue))) delete a.cue;
 }
 
 /** The round rules each kind of round has (RoundRules, and a board's picker). */

@@ -35,6 +35,8 @@ import {
   type SavedCard,
 } from './model';
 import { validate } from './validate';
+import { allActions } from './refs';
+import { CUES } from './sounds';
 import { presetTheme } from './theme';
 import { addSampleGame, TEMPLATES } from './samples';
 import { applyScore, finalJudge, finalTag, migrateSession, newSession, score } from './session';
@@ -952,7 +954,7 @@ describe('🗜 copies for phones in saved games', () => {
 describe('golden saved games (Forge Phase 1: every new field is optional)', () => {
   const load = (file: object) => JSON.parse(JSON.stringify(migrateGame(JSON.parse(JSON.stringify(file)) as Game)));
 
-  it('an older game loads exactly as it did before (no new settings, no settings.stream)', () => {
+  it('an older game loads exactly as it did before (no new settings, no settings.stream); a stat with no "where it shows" is host only', () => {
     expect(load(OLD_GAME_FILE)).toStrictEqual(OLD_GAME_LOADED);
     // (And loading what it loads as changes nothing.)
     expect(load(OLD_GAME_LOADED)).toStrictEqual(OLD_GAME_LOADED);
@@ -1039,5 +1041,86 @@ describe('Forge Phase 1 settings and round rules in saved games', () => {
       { missesFree: true },
     );
     expect(migrateGame(plain(g))).toEqual(g);
+  });
+});
+
+describe('Forge Phase 1 counters, items, covers and sounds in saved games', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  /** The golden old game with these fields on its first stat (Gold, a number on the stats strip). */
+  function statWith(fields: Record<string, unknown>, type = 'number'): Record<string, unknown> {
+    const g = plain(OLD_GAME_FILE);
+    Object.assign(g.statFields[0], { type }, fields);
+    return migrateGame(g).statFields![0] as unknown as Record<string, unknown>;
+  }
+  const pick = (o: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
+  const NEW = ['owner', 'opponent', 'neverDown', 'onPlates'];
+
+  it('a stat’s "where it shows" is one the app knows; none, or another, is host only (never shown by mistake)', () => {
+    for (const audience of ['hud', 'sheet', 'hidden']) expect(statWith({ audience }).audience).toBe(audience);
+    for (const audience of [undefined, null, 'everyone', 1, true]) expect(statWith({ audience }).audience).toBe('hidden');
+  });
+
+  it("a counter's owner, opponent, floor and plates: kept as written, anything else goes", () => {
+    const ok = { owner: 'opponent', opponent: 'The Boss', neverDown: true, onPlates: true };
+    expect(pick(statWith(ok), NEW)).toEqual(ok);
+    expect(pick(statWith({ owner: 'game' }), NEW)).toEqual({ owner: 'game' });
+    expect(pick(statWith({ owner: 'team', opponent: 7, neverDown: 'yes', onPlates: false }), NEW)).toEqual({});
+    expect(pick(statWith({ opponent: '  ' }), NEW)).toEqual({});
+  });
+
+  it('never goes down is for numbers; on the plates is for numbers and checkboxes, and never for a host-only stat', () => {
+    expect(pick(statWith({ neverDown: true, onPlates: true }, 'text'), NEW)).toEqual({});
+    expect(pick(statWith({ neverDown: true, onPlates: true }, 'checkbox'), NEW)).toEqual({ onPlates: true });
+    expect(pick(statWith({ neverDown: true, onPlates: true }, 'tags'), NEW)).toEqual({});
+    expect(pick(statWith({ onPlates: true, audience: 'hidden' }), NEW)).toEqual({});
+    // (A stat whose "where it shows" was broken is host only, so it isn't on the plates either.)
+    expect(pick(statWith({ onPlates: true, audience: 'nowhere' }), NEW)).toEqual({});
+    expect(pick(statWith({ onPlates: true, audience: 'sheet' }), NEW)).toEqual({ onPlates: true });
+  });
+
+  it('a cover is 🏅 ranked when uncovered only when it says true', () => {
+    const cover = (ranked: unknown) => {
+      const g = plain(OLD_GAME_FILE);
+      g.rounds[1].questionSlide.elements[0].cover.ranked = ranked;
+      return migrateGame(g).rounds[1] as unknown as { questionSlide: { elements: { cover: Record<string, unknown> }[] } };
+    };
+    expect(cover(true).questionSlide.elements[0].cover).toEqual({ look: 'card', label: 'Open me', ranked: true });
+    for (const v of [false, 'yes', 1]) expect(cover(v).questionSlide.elements[0].cover).toEqual({ look: 'card', label: 'Open me' });
+  });
+
+  it("a sound button's built-in cue is one the app has; an unknown one goes (the button and its file stay)", () => {
+    const g = plain(OLD_GAME_FILE);
+    const space = g.rounds[3].spaces[0];
+    space.onLand[0].cue = 'right';
+    g.wheels[0].segments[0].actions[0].cue = 'nope';
+    g.items[0].onUse[0].cue = 'winner';
+    g.worlds[0].maps[0].screens[0].slide.elements[0].role.actions[0].cue = 7;
+    g.dice = [
+      {
+        id: 'd1',
+        name: 'D',
+        showTotal: true,
+        dice: [{ id: 'die', sides: 1, count: 1, customFaces: [{ label: '1', actions: [{ id: 'a5', do: 'sound', media: 'm1', cue: 'toString' }] }] }],
+        totalOutcomes: [{ id: 't1', min: 1, max: 1, outcome: { label: 'x', actions: [{ id: 'a6', do: 'sound', media: 'm1', cue: 'coin' }] } }],
+      },
+    ];
+    const m = migrateGame(g);
+    const cues = allActions(m).map((a) => (a.do === 'sound' ? [a.id, a.media, a.cue] : []));
+    expect(cues).toEqual([
+      ['a4', 'm1', undefined],
+      ['a3', 'm1', 'winner'],
+      ['a2', 'm1', undefined],
+      ['a5', 'm1', undefined],
+      ['a6', 'm1', 'coin'],
+      ['a1', 'm1', 'right'],
+    ]);
+  });
+
+  it('every cue the app has can be a sound button’s', () => {
+    for (const [key] of CUES) {
+      const g = plain(OLD_GAME_FILE);
+      g.items[0].onUse[0].cue = key;
+      expect((migrateGame(g).items![0].onUse![0] as { cue?: string }).cue).toBe(key);
+    }
   });
 });

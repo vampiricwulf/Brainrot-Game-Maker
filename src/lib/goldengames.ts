@@ -79,6 +79,8 @@ export const OLD_GAME_FILE = {
     { id: 'f1', name: 'Gold', type: 'number', start: 10, min: 0, currency: true, symbol: '🪙', audience: 'hud', display: 'counter' },
     { id: 'f2', name: 'Class', type: 'text', start: '', audience: 'sheet' },
     { id: 'f3', name: 'Doom', type: 'number', start: 0, audience: 'hidden', display: 'counter' },
+    // (Hand-edited: no "where it shows". It loads host only: before, it showed on the player sheet.)
+    { id: 'f4', name: 'Luck', type: 'number', start: 0, display: 'counter' },
   ],
   items: [{ id: 'i1', name: 'Potion', stackable: true, price: 5, onUse: [{ id: 'a3', do: 'sound', media: 'm1' }] }],
   shops: [{ id: 'sh1', name: 'Shop', currency: 'f1', stock: [{ item: 'i1', qty: null }] }],
@@ -545,6 +547,7 @@ export const OLD_GAME_LOADED = {
       audience: 'hidden',
       display: 'counter',
     },
+    { id: 'f4', name: 'Luck', type: 'number', start: 0, display: 'counter', audience: 'hidden' },
   ],
   items: [
     {
@@ -943,6 +946,7 @@ export const V1_GAME_LOADED = {
       audience: 'hidden',
       display: 'counter',
     },
+    { id: 'f4', name: 'Luck', type: 'number', start: 0, display: 'counter', audience: 'hidden' },
   ],
   items: [
     {

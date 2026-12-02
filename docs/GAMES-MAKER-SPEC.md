@@ -541,8 +541,15 @@ interface StatField {
   display?: 'counter' | 'bar' | 'hearts' | 'pips';
   currency?: { symbol: string; icon?: Id };  // a currency field: used by shops and currency objects
   // all:
-  audience: 'hud' | 'sheet' | 'hidden';    // HUD strip, only on the full sheet, or host-only
+  audience: 'hud' | 'sheet' | 'hidden';    // HUD strip, only on the full sheet, or host-only (a saved stat with none,
+                                           //   or one the app doesn't know, loads host-only: never shown by mistake)
   color?: string;                          // none: red for a bar or hearts, white for a number (the editor's swatch too)
+  // Forge Phase 1 (optional; repaired on load):
+  owner?: 'game' | 'opponent';             // one value for the whole game, or an opponent's (a boss's HP); left out:
+                                           //   each player or team has their own
+  opponent?: string;                       // the opponent's name
+  neverDown?: true;                        // numbers: play (judging, rules) never lowers it; spending and Use still do
+  onPlates?: true;                         // numbers and checkboxes: on the score plates (never a host-only stat)
 }
 ```
 

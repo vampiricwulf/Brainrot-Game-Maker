@@ -178,7 +178,8 @@ SlideElement = TextEl | ImageEl | VideoEl | AudioEl | ShapeEl | EmbedEl
 // Covered in play: viewers see a card, a blur or nothing in the item's place until the host uncovers it
 // (Session.uncovered). Resolved when it's drawn: the slide itself never changes.
 Cover { look: CoverLook, label?: string /* the card's words, ≤ 40; left out: its number, 1, 2, 3… */,
-        color?: string /* the card's color; left out: the theme's tile color */ }
+        color?: string /* the card's color; left out: the theme's tile color */,
+        ranked?: true /* 🏅 Ranked when uncovered: uncovering it opens 🏅 Rank */ }
 CoverLook = 'card' | 'blur' | 'hidden'     // a hand-written unknown look is read as 'card'
 
 TextEl  { text: RichText, font, size, weight, italic, underline, color, align, vAlign,
