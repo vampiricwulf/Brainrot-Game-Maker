@@ -38,6 +38,7 @@ import {
   sleep,
   stageBoxIn,
   startBuzzer,
+  toastsIn,
   startRoomOn,
   tap,
   until,
@@ -191,6 +192,22 @@ try {
     (await answersBox.locator('[data-answer-in]', { hasText: 'Player 1 …' }).count()) === 1 && !(await hostPanelIn(host).innerText()).includes('line one'),
     'typed and not sent: nothing reaches the host while the answers are open',
   );
+  // ⬛ Cover (K): the answers wait. The box goes (its words kept, none sent), the phone says "Paused", and the host hears
+  // the phones wait; taken off, the box comes back with the words.
+  await host.keyboard.press('k');
+  await p1.locator('#buzz-big').getByText('Paused').waitFor();
+  await toastsIn(host).filter({ hasText: '⏸ Phones paused under the cover' }).waitFor();
+  await sleep(500);
+  assert(
+    (await p1.locator('#answer-form').isHidden()) &&
+      (await answersBox.locator('[data-answer-in]', { hasText: 'Player 1 …' }).count()) === 1 &&
+      !(await hostPanelIn(host).innerText()).includes('line one'),
+    'K: the phones say paused, the answer box goes, and the words typed still reach nobody (none sent by themselves)',
+  );
+  await host.keyboard.press('k');
+  await p1.getByLabel(/Your answer/).waitFor();
+  assertEq(await p1.getByLabel(/Your answer/).inputValue(), 'line one\nline two', 'K again: the box comes back with the words typed under the cover');
+  await p1.locator('#answer-state').getByText('Not sent yet').waitFor();
   const before = await stageH();
   await reveal();
   await p1.locator('#buzz-big').getByText('Answers locked').waitFor();

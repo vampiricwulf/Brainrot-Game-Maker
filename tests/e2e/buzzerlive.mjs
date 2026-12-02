@@ -293,11 +293,23 @@ try {
 
   // ---------- ⬛ Cover (K) pauses the phones: no early penalty under it, and the buzzers open afresh after it ----------
   const pausedLine = hostPanelIn(host).locator('[data-phones-paused]');
+  const sizes = () =>
+    host.evaluate(() =>
+      [document.querySelector('[data-stage-box]'), document.querySelector('[data-buzzrow]')].map((e) => {
+        const r = /** @type {Element} */ (e).getBoundingClientRect();
+        return `${Math.round(r.width)}x${Math.round(r.height)}`;
+      }),
+    );
+  const open = await sizes();
   await host.keyboard.press('k');
   await big(p1).getByText('Paused').waitFor();
   assert((await small(p1).innerText()) === 'The host paused the game: wait a moment', 'K mid-clue: the phones say the game is paused');
   await pausedLine.waitFor();
-  assert(true, 'and the host panel says the buzzers are paused under the cover');
+  const covered = await sizes();
+  assert(
+    JSON.stringify(covered) === JSON.stringify(open),
+    `and the host panel says the buzzers are paused under the cover, in the buzzer row: the stage and the row keep their size (${open} → ${covered})`,
+  );
   await press(p1);
   await sleep(400);
   assert((await big(p1).innerText()) === 'Paused', 'a press under the cover does nothing (no "Too early")');
