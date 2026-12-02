@@ -598,7 +598,8 @@ interface StatField {
     `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both. A count that changes gets a coin
     blip over its plate; on the host's copy an item drags from plate to plate (one step, as from a card). A game or opponent counter on the
     plates gets a plate of its own after the players', whose right-click has − 1 / ＋ 1 / ✎ Set…. The game's counters
-    without a plate are one 🏦 chip on the host's tools row (`chipCounters`; in one window none for a host-only one),
+    without a plate on the stage at the moment (none in an RPG or board game round, or during a clue) are one 🏦 chip
+    on the host's tools row (`chipCounters`, given ScoreBar's `hostPlates`; in one window none for a host-only one),
     its menu a heading per counter with − 1 / ＋ 1 / ✎ Set…; all of them are also in 👥 Players' 🏦 The game line.
   - **In every round** of a game with stats or items: the players' cards under their rows in 👥 Players (`I`, at the
     selected player's; RPG and board game rounds too, whose boxes keep a line of names with 🗂), with 🏦 The game's

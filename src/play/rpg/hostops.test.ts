@@ -780,11 +780,13 @@ describe('± on a counter (the card, the plates’ chips, the stage’s menu, a 
     expect(pot.map((m) => ('heading' in m ? m.heading : 'label' in m ? m.label : '—'))).toEqual(['🏦 Pot', '− 1', '＋ 1', '✎ Set…']);
     expect(chipCounters(game, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
     f.pot.onPlates = true;
-    expect(chipCounters(game, false).map((x) => x.id)).toEqual(['boss', 'doom']);
-    expect(chipCounters(game, true).map((x) => x.id)).toEqual(['boss']);
+    // (Its plate on the host's stage: the plate has its verbs. No plate drawn now, as in an RPG round: still on the chip.)
+    expect(chipCounters(game, false, ['pot']).map((x) => x.id)).toEqual(['boss', 'doom']);
+    expect(chipCounters(game, true, ['pot']).map((x) => x.id)).toEqual(['boss']);
+    expect(chipCounters(game, true).map((x) => x.id)).toEqual(['pot', 'boss']);
     // ("Plates show: nothing but the score": no game plates, so the chip has it again.)
     game.settings.plates = 'none';
-    expect(chipCounters(game, true).map((x) => x.id)).toEqual(['pot', 'boss']);
+    expect(chipCounters(game, true, ['pot']).map((x) => x.id)).toEqual(['pot', 'boss']);
   });
 });
 

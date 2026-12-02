@@ -1124,12 +1124,13 @@ export function counterMenu(game: Game, session: Session, f: StatField, oneWindo
 }
 
 /**
- * The game's and opponents' counters the tools row's one 🏦 chip holds: counterChips without those on a plate of their
- * own (their plate's menu has the same verbs).
+ * The game's and opponents' counters the tools row's one 🏦 chip holds: counterChips without those whose plate is on
+ * the host's stage now (`onStage`: ScoreBar's hostPlates; their plate's menu has the same verbs). A plated one keeps
+ * its place on the chip while no plate is drawn (an RPG or board game round, a clue, the score bar hidden).
  */
-export function chipCounters(game: Game, oneWindow: boolean): StatField[] {
+export function chipCounters(game: Game, oneWindow: boolean, onStage: readonly string[] = []): StatField[] {
   const plated = new Set(gamePlates(game).map((f) => f.id));
-  return counterChips(game, oneWindow).filter((f) => !plated.has(f.id));
+  return counterChips(game, oneWindow).filter((f) => !(plated.has(f.id) && onStage.includes(f.id)));
 }
 
 // ---------- An item's Use (a player's card, a player's menu), in every round ----------

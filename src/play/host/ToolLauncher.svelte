@@ -13,6 +13,7 @@
   import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
   import { counterName, formatStat, statValue } from '../../lib/toolset';
   import { chipCounters, counterMenu } from '../rpg/hostops';
+  import { hostPlates } from '../ScoreBar.svelte';
   import { openShop } from './shopops';
   import { dropMenu } from '../../lib/menustate.svelte';
   import { openCategories, openCategoryWheel, openPlayerWheel, openQuickWheel, openTemplateWheel, openWheel, quickDice, rollDice } from '../../lib/overlay';
@@ -70,10 +71,10 @@
   } = $props();
   type Menu = 'dice' | 'wheel' | 'rolloff' | 'card' | 'deal' | 'out' | 'win';
   /**
-   * The game's and opponents' counters without a plate of their own (🏦 Pot, The Boss: HP): one 🏦 chip for them all, the
-   * first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… (as a plate's). In one window never a host-only one.
+   * The game's and opponents' counters without a plate on the stage now (🏦 Pot, The Boss: HP): one 🏦 chip for them all,
+   * the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… (as a plate's). In one window never a host-only one.
    */
-  const chips = $derived(chipCounters(game, !dual));
+  const chips = $derived(chipCounters(game, !dual, hostPlates.on));
   function counterDrop(e: MouseEvent): void {
     dropMenu(
       e,

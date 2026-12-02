@@ -288,6 +288,19 @@ try {
   await setBox.press('Enter');
   await until(async () => (await gamePlates.nth(1).innerText()).includes('7'));
   assert(true, '✎ Set… makes it 7');
+  // A clue open: no plates on the stage, so the plated ones are on the 🏦 chip again (Esc back to the board: gone).
+  await boardIn(stageBoxIn(page)).locator('.tile').first().click();
+  const clueChip = toolsRowIn(page).locator('[data-counter-chip]');
+  await clueChip.waitFor();
+  const clueChipText = (await clueChip.innerText()).replace(/\s+/g, ' ').trim();
+  assert(
+    !(await gamePlates.count()) && clueChipText === '🏦 Pot 🏦501 +1 ▾',
+    `a clue open (no plates drawn): Pot and Boss are on the 🏦 chip (${clueChipText})`,
+  );
+  await page.keyboard.press('Escape');
+  await gamePlates.first().waitFor();
+  await clueChip.waitFor({ state: 'detached' });
+  assert(true, 'back on the board, their plates have them and the chip is gone');
 
   section('A game counter without a plate: one 🏦 chip on the tools row, its menu − 1 · ＋ 1 · ✎ Set…');
   await play((game) => {

@@ -356,8 +356,9 @@ The tools row works at any time, in any round:
   selected player, else the round's own (the party's first, whose turn it is), else the picker.
 - **A game's or an opponent's counter** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for
   the score plates, it has a plate of its own after the players'; right-click it on the stage for **− 1**, **＋ 1** and
-  **✎ Set…** (asked in the panel's strip, the box empty). The ones without a plate share one **🏦** chip on the tools
-  row, with its value; click it for each one's **− 1**, **＋ 1** and **✎ Set…**. All of them are also on 👥 Players'
+  **✎ Set…** (asked in the panel's strip, the box empty). The ones without a plate on the stage at the moment (all of
+  them in an RPG or board game round, or while a clue is open) share one **🏦** chip on the tools row, with its value;
+  click it for each one's **− 1**, **＋ 1** and **✎ Set…**. All of them are also on 👥 Players'
   **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
 
 `Esc` puts a tool away. **⬛ Cover** (`K` or `B`) shows a "Be right back" card; the countdown and any video wait under it.

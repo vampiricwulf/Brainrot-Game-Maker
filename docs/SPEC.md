@@ -1915,7 +1915,8 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   (as from a card; a 🔒 secret one never draws, so never drags). A game's or opponent's counter on the plates is a plate of its own after the
   players' ("🏦 Pot", "The Boss: HP"), never a host-only one; it counts among the plates for their widths and where pops
   go (`gamePlates`). Its plate's right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the value it has). The game's
-  counters without a plate are one 🏦 chip on the host's tools row (hostops `chipCounters`, `data-counter-chip`: the
+  counters without a plate on the host's stage at the moment (ScoreBar's `hostPlates`: none in an RPG or board game round,
+  a clue, or with the bar hidden) are one 🏦 chip on the host's tools row (hostops `chipCounters`, `data-counter-chip`: the
   first one's name and value, "+N" for the rest; none for a host-only one in one window), its menu a heading per counter
   with − 1 / ＋ 1 / ✎ Set…. 👥 Players' top line, 🏦 The game (`data-game-counters`), has every game counter
   (a host-only one's value is ••• in one window), and ⇄ Convert (hostops `convertNow`, one step for everyone picked).
