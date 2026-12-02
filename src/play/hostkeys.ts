@@ -157,7 +157,11 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       ['O', 'Roll-off: who goes first (on a tie for first at the end: the tied players roll for the win; in a buzzer tie: 🎲 Roll for it)'],
       ['S', '📊 Scoreboard on screen, or off it again'],
-      ['I', '👥 Players, with each one’s stats and items (a game that has some; in RPG and board game rounds, the selected player’s sheet)'],
+      [
+        'I',
+        '👥 Players, with each one’s stats and items under their row, at the selected player’s (a game that has some, and RPG and board game rounds). A player’s menu: 👥 Their stats & items',
+      ],
+      ['Shift+I', '📺 The selected player’s sheet on screen (again: the next selected, then off). A player’s menu: 📺 Show their sheet'],
       ['Space', 'Play / pause the slide’s video or audio'],
       ['← / →', 'Seek the media back / forward 5 s'],
       ['M', 'Mute / unmute the media'],
@@ -290,7 +294,6 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['J', 'The full map: jump the party (or some players) to any screen'],
       ['G', 'Regroup everyone here'],
       ['V', 'Show / hide the map on screen'],
-      ['I', 'The selected player’s sheet on screen (again: the next selected, then close)'],
       [
         'Drag on an empty spot',
         'A box: the players, and the things they can pick up or use, inside it are selected. Drag any one of them to move them all (one undo step)',
@@ -317,7 +320,6 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'N / Shift+N',
         'Title card: start the round (N); then Next turn ▶ (asking first while the turn isn’t played: N again goes on) / the previous player’s turn',
       ],
-      ['I', 'The selected player’s sheet on screen'],
       ['Alt+← / → on a name', 'Move them earlier / later in the turn order (✎ Change opens it; or drag the chip)'],
       [
         '← ↑ → ↓ on the board',

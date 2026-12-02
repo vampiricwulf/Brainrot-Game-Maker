@@ -645,7 +645,7 @@ try {
   await page.getByLabel('Steps').fill('2');
   await page.getByRole('button', { name: /^▶ Move Player 2/ }).click();
   await page.locator('.acts').getByRole('button', { name: '+$100' }).click();
-  assert((await page.locator('.bh .pc').nth(1).innerText()).includes('$100'), 'passing Start and pressing its button gives the points');
+  assert((await page.locator('.stage .strip .card').nth(1).innerText()).includes('$100'), 'passing Start and pressing its button gives the points');
 
   // Ctrl+Z undoes the last move.
   await page.keyboard.press('Control+z'); // the points
@@ -738,7 +738,25 @@ try {
     { polling: 500, timeout: 5000 },
   );
   await token1.click();
-  assert((await page.locator('.bh .pc.on').count()) === 1, 'clicking a token selects that player');
+  assert((await page.locator('.bh [data-board-players] .chip[aria-pressed="true"]').count()) === 1, 'clicking a token selects that player');
+  // Their stats and items are in 👥 Players: I opens it at the selected player's card, 🗂 by a name at theirs (Esc
+  // closes it); Shift+I puts the selected player's sheet on screen.
+  const playersWin = page.getByRole('dialog', { name: 'Players' });
+  await page.keyboard.press('i');
+  await playersWin.getByRole('group', { name: "Player 1's card" }).waitFor();
+  assert(true, 'a board game round: I opens 👥 Players at the selected player’s card');
+  await page.keyboard.press('Escape');
+  await playersWin.waitFor({ state: 'detached' });
+  await page.locator('.bh [data-board-players]').getByRole('button', { name: 'Player 2’s stats & items' }).click();
+  await playersWin.getByRole('group', { name: "Player 2's card" }).waitFor();
+  assert(true, '…and 🗂 by a name in the box opens it at theirs');
+  await page.keyboard.press('Escape');
+  await playersWin.waitFor({ state: 'detached' });
+  await page.keyboard.press('Shift+I');
+  await page.locator('.sheet').first().waitFor();
+  assert((await page.locator('.sheet').first().innerText()).includes('Player 1'), 'Shift+I puts the selected player’s sheet on screen');
+  await page.keyboard.press('Escape');
+  await page.locator('.sheet').first().waitFor({ state: 'detached' });
   await token1.click();
   await dragBy(page, token1, page.locator('.stage [data-space]').nth(4));
   assert((await toast()) === 'Player 1 → Space 5', 'a token dragged onto a space sends them there');

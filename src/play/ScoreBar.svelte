@@ -1,4 +1,13 @@
 <!-- Players' name plates + scores along the bottom of the stage (name + color only, spec §14). -->
+<script module lang="ts">
+  /**
+   * The game's and opponents' counters whose plates the host's own stage draws now (its copy of the bar, `host`): the
+   * tools row's 🏦 chip leaves those to their plate's menu, and keeps the rest (no bar in an RPG round, a clue…).
+   */
+  export const hostPlates = $state<{ on: string[]; by: number }>({ on: [], by: 0 });
+  let copies = 0;
+</script>
+
 <script lang="ts">
   import { textOn } from '../lib/colors';
   import { autofit } from '../lib/autofit';
@@ -48,6 +57,14 @@
    * see them (never a host-only one). They count among the plates for the layout (flow.ts), so pops still sit over theirs.
    */
   const extras = $derived(gamePlates(game));
+  $effect(() => {
+    if (!host) return;
+    const me = ++copies;
+    hostPlates.on = extras.map((f) => f.id);
+    hostPlates.by = me;
+    // (Gone, or another copy of the bar took over meanwhile: only its own list is taken away.)
+    return () => void (hostPlates.by === me && (hostPlates.on = []));
+  });
   const count = $derived(session.players.length + extras.length);
   // Few plates: wider plates, so long names fit. A long name shrinks a little (never below a size that reads on a
   // scaled-down stream), then ends in "…": one line, whole words, the same height on every plate.

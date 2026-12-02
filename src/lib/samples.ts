@@ -190,7 +190,7 @@ export function miniQuestRound(game: Game, name = 'Mini quest'): RpgRound {
   lair.slide.elements.push(boss, chest);
   // (A Sword the game already had may do something else when used, or nothing: the note says what it does, if anything.)
   const swordTip = sword.onUse?.length
-    ? ` Bought a Sword? Use it first (its owner's card in Players: stats & inventory › Use: ${sword.onUse.map((a) => describeAction(game, a)).join(', ')}).`
+    ? ` Bought a Sword? Use it first (👥 Players, under its owner's row › Use: ${sword.onUse.map((a) => describeAction(game, a)).join(', ')}).`
     : '';
   lair.hostNotes = `Fight with Compare on the Boss's card (${power.name} vs its Power).${swordTip} Beaten: press Reveal for the treasure, then pick who fought on its card and press +500.`;
   game.worlds = [...(game.worlds ?? []), world];

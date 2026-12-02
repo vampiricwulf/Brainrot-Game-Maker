@@ -630,7 +630,7 @@ try {
   // The turn first in the round's box, its slot within reach of the blue button (from the slot's foot to the blue
   // button's top: 96 px at most), as the 🤝 foot's and a wheel tile's are: beside the stage, where the turn's part sits at
   // the column's foot (at 1280×720, below). Under the stage the box starts with the turn (the turn order, ✎ Edit board's
-  // line and, on a window 900 px tall or more, the players' cards after it), its slot in sight where a click reaches it;
+  // line and, on a window 900 px tall or more, the players' names after it), its slot in sight where a click reaches it;
   // its distance to the blue button is logged.
   const turnReach = (p) =>
     p.evaluate(() => {
@@ -650,8 +650,8 @@ try {
             ? ['order']
             : c.classList.contains('more')
               ? ['more']
-              : c.classList.contains('cards')
-                ? ['cards']
+              : 'boardPlayers' in c.dataset
+                ? ['players']
                 : [],
       ),
     );
@@ -660,8 +660,8 @@ try {
     return r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
   });
   assert(
-    underParts.join() === 'turn,order,more,cards' && slotInSight,
-    `under the stage the round's box starts with the turn, its slot in sight, the players' cards after ✎ Edit board's line (${underParts.join()})`,
+    underParts.join() === 'turn,order,more,players' && slotInSight,
+    `under the stage the round's box starts with the turn, its slot in sight, the players' names after ✎ Edit board's line (${underParts.join()})`,
   );
   // Its own roll (D) is the round's: the slot reads ▶ Move (Enter) in its place, and the blue button stays Next turn ▶.
   // (The rings that say what's next are on buttons: a player's avatar on their card has a ring of their color.)

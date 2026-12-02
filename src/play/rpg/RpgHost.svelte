@@ -17,7 +17,6 @@
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { offerIn } from '../host/offered.svelte';
-  import { openShop } from '../host/shopops';
   import { newImageEl, type Dir8, type Game, type Party, type Screen, type ScreenRef, type Session } from '../../lib/model';
   import {
     activeParty,
@@ -53,8 +52,7 @@
   import { bringAlong } from '../../lib/roundcopy';
   import MapView from './MapView.svelte';
   import ObjectCard from './ObjectCard.svelte';
-  import { cardsShown, playerCards } from './PlayerCard.svelte';
-  import PlayerCards from './PlayerCards.svelte';
+  import { playerCards } from './PlayerCard.svelte';
   import InlineAsk from '../host/InlineAsk.svelte';
   import CardOffers from '../host/CardOffers.svelte';
   import {
@@ -160,27 +158,6 @@
   /** One window (viewers see this panel): what it calls the secret objects here, never their names ("🙈 Hidden object 1"). */
   const aliases = $derived(here && st && !dual ? hiddenNames(st, here.screen) : new Map<string, string>());
   const last = $derived(lastAction(session, session.currentRound));
-  const showPlayers = $derived(cardsShown());
-  let whoRow = $state<HTMLElement>();
-  let cardsEl = $state<HTMLElement>();
-  /**
-   * ▸ Players: stats & inventory, opened by its click: the first card comes into sight in the box that scrolls round it
-   * (it opens under the box's foot), as far as the toggle stays in sight under the selection line. Only that box moves.
-   * (Not when it opens itself: this computer remembers the fold.)
-   */
-  async function openCards(): Promise<void> {
-    playerCards.open = true;
-    await tick();
-    const first = cardsEl?.firstElementChild;
-    let box = cardsEl?.parentElement;
-    while (box && !(/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
-    if (!first || !box || !whoRow) return;
-    const b = box.getBoundingClientRect();
-    // (The selection line, 24px, is sticky at the box's top.)
-    const room = whoRow.getBoundingClientRect().top - b.top - 24;
-    const down = Math.min(first.getBoundingClientRect().bottom - b.bottom, room);
-    if (down > 0) box.scrollTop += down;
-  }
   /** A screen picked on the host map, waiting for "Move here". */
   let picked = $state<ScreenRef | null>(null);
   const pickedFound = $derived(picked && world ? findIn(world, picked) : null);
@@ -547,21 +524,6 @@
         <button class="small" class:on={st.split} aria-pressed={!!st.split} onclick={toggleSplit} title="Show every party's screen at once">▦ Split view</button
         >
       {/if}
-      {#if game.shops?.length}
-        <select
-          class="small"
-          aria-label="Open a shop"
-          onchange={(e) => {
-            const id = e.currentTarget.value;
-            e.currentTarget.value = '';
-            e.currentTarget.blur();
-            if (id) openShop(game, session, id, selected, party?.members[0]);
-          }}
-        >
-          <option value="">🛒 Shop…</option>
-          {#each game.shops as sh (sh.id)}<option value={sh.id}>{sh.name}</option>{/each}
-        </select>
-      {/if}
       <button
         class="small"
         class:on={st.mapShown}
@@ -844,14 +806,13 @@
       {/if}
     </div>
 
-    <div class="row who" bind:this={whoRow}>
-      <button class="ghost small" onclick={() => (showPlayers ? (playerCards.open = false) : void openCards())} aria-expanded={showPlayers}>
-        {showPlayers ? '▾' : '▸'}
-        {ctx.teams ? 'Teams' : 'Players'}: stats & inventory
-      </button>
+    <!-- The players, one compact line: a click selects, 🗂 opens 👥 Players at their stats and items (I: the selected
+         player's). -->
+    <div class="row who" data-rpg-players>
+      <span class="muted small">{ctx.teams ? 'Teams' : 'Players'}:</span>
       {#each session.players as pl, i (pl.id)}
         {@const on = selected.includes(pl.id)}
-        {#if !showPlayers}
+        <span class="pl">
           <button
             class="chip"
             style:border-color={pl.color}
@@ -863,13 +824,15 @@
             ondragstart={(e) => e.dataTransfer?.setData('text/x-player', pl.id)}
             onclick={() => (selected = on ? selected.filter((x) => x !== pl.id) : [...selected, pl.id])}
             title="Key {i + 1} · right-click for their menu · drag onto a party to join it">{pl.name}</button
+          ><button
+            class="ghost small card"
+            aria-label="{pl.name}’s stats & items"
+            title="{pl.name}’s stats and items, in 👥 Players (I)"
+            onclick={() => (playerCards.ask = pl.id)}>🗂</button
           >
-        {/if}
+        </span>
       {/each}
     </div>
-    {#if showPlayers}
-      <PlayerCards {game} {session} {world} {st} hide={!dual} bind:selected bind:el={cardsEl} />
-    {/if}
   </div>
   {#if drawpad && here}
     {@const scr = here.screen}
@@ -973,7 +936,6 @@
     outline: 2px dashed var(--accent);
     outline-offset: 2px;
   }
-  .top select,
   .improv select {
     padding: 2px 6px;
   }
@@ -1187,6 +1149,15 @@
     border-width: 2px;
     padding: 1px 8px;
     font-size: 12px;
+  }
+  /* A name and its 🗂, kept together. */
+  .pl {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .card {
+    padding: 1px 3px;
   }
   .small {
     font-size: 12px;

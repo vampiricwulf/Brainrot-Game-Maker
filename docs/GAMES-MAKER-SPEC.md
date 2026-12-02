@@ -615,12 +615,15 @@ interface StatField {
     holds (never a 🔒 secret one), "+N" past what fits. The row is there only when some plate has something to show.
     `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both. A count that changes gets a coin
     blip over its plate; on the host's copy an item drags from plate to plate (one step, as from a card). A game or opponent counter on the
-    plates gets a plate of its own after the players', and a − / ＋ chip on the host's tools row (in one window none for
-    a host-only one); its plate's right-click has − 1 / ＋ 1 / ✎ Set….
-  - **In every round** of a game with stats or items: the players' cards (`I`; a window over the host panel in one
-    window, outside RPG and board game rounds, which have them in their box), and a player's menu with 📺 Show their
-    sheet, − / ＋ for up to three of their counters (`bumpStat`), ▶ Use for what they hold (`useEntry`: without a
-    world, a move or a reveal says it needs an RPG round) and 🗂 Open their card. In one window the menu leaves out
+    plates gets a plate of its own after the players', whose right-click has − 1 / ＋ 1 / ✎ Set…. The game's counters
+    without a plate on the stage at the moment (none in an RPG or board game round, or during a clue) are one 🏦 chip
+    on the host's tools row (`chipCounters`, given ScoreBar's `hostPlates`; in one window none for a host-only one),
+    its menu a heading per counter with − 1 / ＋ 1 / ✎ Set…; all of them are also in 👥 Players' 🏦 The game line.
+  - **In every round** of a game with stats or items: the players' cards under their rows in 👥 Players (`I`, at the
+    selected player's; RPG and board game rounds too, whose boxes keep a line of names with 🗂), with 🏦 The game's
+    counters and ⇄ Convert at its top, and a player's menu with 📺 Show their sheet (`Shift+I`), each of their counters
+    with − 1 / ＋ 1 / ✎ Set… (`counterVerbs`), ▶ Use for what they hold (`useEntry`: without a world, a move or a reveal
+    says it needs an RPG round), 🛒 Shop for them, and 👥 Their stats & items (`I`). In one window the menu leaves out
     host-only counters, calls a secret item "an item" and never shows a value. A plain game's menu is as before.
   - A round's **headline counter** (`RoundRules.headline`) is the big number on the plates (and the stats strip) in
     that round, the score moving onto the row; not on the Final or the end screen, and standings still go by the score.
@@ -676,8 +679,8 @@ interface Shop {
 }
 ```
 
-- **Open shop:** available from a shop or NPC object, or from the Shop menu at any time, in every round (outside RPG
-  and board game rounds, **🛒 Shop…** on the host's tools row). The buyer is the selected player, else the round's own
+- **Open shop:** available from a shop or NPC object, or from the Shop menu at any time, in every round (**🛒 Shop…**
+  on the host's tools row, RPG and board game rounds too, and 🛒 Shop for them on a player's menu). The buyer is the selected player, else the round's own
   (the party's first, whose turn it is), else the picker, else the first player (`shopops.ts` defaultBuyer). The audience sees a shop
   overlay: item icons, names, prices and "sold out", in the theme's style. The host sees the same list with buy
   buttons. Moving the party viewers follow to another screen closes it (and an object's pop-up), as a new round does.
@@ -851,8 +854,8 @@ It is laid out around the stage the host already has:
   focus switcher.
 - **Map panel:** the host map (§7.12), with click to move the selected party, click to preview (§9.2), and
   Reveal/Hide.
-- **Player cards:** a compact row with avatar, score, pinned stats and inventory count. Clicking a card expands the
-  full sheet: all stats, inventory, give/take, convert, and notes.
+- **Player cards:** a line of the players' names, each with 🗂 opening 👥 Players, where each player's full sheet
+  (all stats, inventory, give/take, use) is under their row, and ⇄ Convert is at the top.
 - **Shared tools:** wheels, dice, roll-off, scoreboard, timer, media controls, sound, log, and a pop-up slide picker.
 
 ### 9.2 Preview vs on air

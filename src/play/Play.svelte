@@ -325,7 +325,7 @@
   import { browserMenuFits } from '../lib/nomenu';
   import { longPress } from '../lib/longpress';
   import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, waysNow } from '../lib/boardgame';
-  import { ensureWorld, focusRef, refindPositions } from '../lib/rpg';
+  import { activeParty, ensureWorld, focusRef, refindPositions } from '../lib/rpg';
   import {
     boardNow,
     isMover,
@@ -343,6 +343,7 @@
   import { boardEdit, setEditing } from './boardgame/boardedit.svelte';
   import { partnerUpVerbs, playerMenu, revealVerbs, type SeatPhone } from './playermenu';
   import PlayerCard, { playerCards } from './rpg/PlayerCard.svelte';
+  import PlayersTools from './rpg/PlayersTools.svelte';
   import { editScreen } from './rpg/screenedit.svelte';
   import { boxNext, dragDone, dragGhost, dropHover, itemDrag } from './dragdrop.svelte';
   import Avatar from '../lib/rpg/Avatar.svelte';
@@ -490,18 +491,55 @@
   let amountOpen = $state(false);
   let amount = $state<number | null>(ddUp ? (ddUp.wager ?? null) : untrack(() => currentClueInfo(session, game)?.value ?? null));
   let showLog = $state(false);
-  /**
-   * The game has counters or items: 👥 Players shows each player's stats and items under their row (their card), and I
-   * or 🗂 Open their card from a player's menu opens it there (in an RPG or board game round, I is the selected player's
-   * sheet and the cards are in the round's box too).
-   */
+  /** The game has counters or items: the toolset (stats & items, sheets) is in every round. */
   const toolsetOn = $derived(!!(game.statFields?.length || game.items?.length));
-  /** This round has its own cards (in its box). */
-  const ownCards = $derived(session.phase === 'rpg' || session.phase === 'boardgame');
-  /** 👥 Players, open on a player's card (from I, or their menu's 🗂 Open their card): it scrolls to it and flashes. */
+  /**
+   * 👥 Players shows each player's stats and items under their row (their card): in a game with counters or items, and
+   * in RPG and board game rounds (knocked out, their avatar, made-up items). The 1-9 keys and the round's box pick who.
+   */
+  const cardsOn = $derived(toolsetOn || session.phase === 'rpg' || session.phase === 'boardgame');
+  /**
+   * 👥 Players, open at a player's card (I, or 👥 Their stats & items on their menu): it scrolls to it and flashes. (In
+   * a round with no cards, just 👥 Players.)
+   */
   function openCards(who?: string): void {
     if (!showPlayers) openPlayers();
-    if (who) playerCards.flash = who;
+    if (who && cardsOn) playerCards.flash = who;
+  }
+  // A round's box asked for a player's card (its 🗂 by their name): 👥 Players, open at it.
+  $effect(() => {
+    const who = playerCards.ask;
+    if (!who) return;
+    untrack(() => {
+      playerCards.ask = null;
+      hideControls = false;
+      openCards(who);
+    });
+  });
+  /** 🛒 Shop… with nobody selected buys for the round's own: the RPG party viewers follow's first player, the board game's turn. */
+  const shopOwn = $derived.by(() => {
+    const { st } = rpgNow(game, session);
+    if (st) return activeParty(st)?.members[0];
+    const { bs } = boardNow(game, session);
+    return bs ? currentPlayer(bs) : undefined;
+  });
+  /**
+   * Shift+I (and its menu line's 📺 Show their sheet): the first selected player's sheet on screen; again, the next
+   * selected player's, then off. Where there are sheets (cardsOn).
+   */
+  function sheetKey(): void {
+    if (app.live.overlay?.kind === 'sheet') {
+      const at = selected.indexOf(app.live.overlay.playerId);
+      // (A sheet put up from a player's menu: the first selected player's next.)
+      const next = selected[at + 1];
+      app.live.overlay = next ? { kind: 'sheet', nonce: newId(), playerId: next } : null;
+      announce(next ? `${playerName(session, next)}’s sheet on screen` : 'Sheet off screen');
+      return;
+    }
+    const id = selected[0] ?? session.players[0]?.id;
+    if (!id) return;
+    app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: id };
+    announce(`${playerName(session, id)}’s sheet on screen`);
   }
   /** The 📜 Log's tab (L opens the one used last, 🕘 History to begin with). */
   let logTab = $state<LogTab>('history');
@@ -4139,8 +4177,9 @@
         toggle: toggleSelect,
         setScore: (who) => ((hideControls = false), (editingScore = who)),
         sendTo: (players, label) => ((hideControls = false), (rpgMapSend = { players, label }), (rpgMap = true)),
-        openCard: (who) => ((hideControls = false), ownCards ? (playerCards.open = true) : openCards(), (playerCards.flash = who)),
+        openCard: (who) => ((hideControls = false), openCards(who)),
         nextPicker: nextPickerNow,
+        setStat: (who, fieldId) => ((hideControls = false), (statAsk = { field: fieldId, player: who })),
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
@@ -4184,19 +4223,23 @@
       kick: () => ((hideControls = false), (partners.keepAsk = null), (kickAsk = id)),
     };
   }
-  /** ✎ Set… a game's or opponent's counter (its plate's menu): its new value, asked in the panel's strip (null: not asking). */
-  let statAsk = $state<string | null>(null);
+  /**
+   * ✎ Set… a counter (a game plate's menu, the tools row's 🏦 chip, a player's menu): its new value, asked in the panel's
+   * strip (`player`: whose, left out for a game's or opponent's; null: not asking).
+   */
+  let statAsk = $state<{ field: string; player?: string } | null>(null);
   const statQuestion = $derived.by<HostAsk | null>(() => {
-    const f = statAsk ? game.statFields?.find((x) => x.id === statAsk) : undefined;
-    if (!f) return null;
+    const f = statAsk ? game.statFields?.find((x) => x.id === statAsk?.field) : undefined;
+    const who = statAsk?.player ? session.players.find((p) => p.id === statAsk?.player) : undefined;
+    if (!f || (statAsk?.player && !who)) return null;
     return {
-      text: `${counterName(f)}’s new value:`,
-      field: counterName(f),
+      text: who ? `${who.name}’s new ${f.name}:` : `${counterName(f)}’s new value:`,
+      field: who ? `${who.name}’s ${f.name}` : counterName(f),
       // (Not the value it has: in one window the panel is on stream, and this box is for the new one.)
       ok: '✎ Set',
       onok: (v) => {
         statAsk = null;
-        if (v.trim() && Number.isFinite(Number(v))) setStatNow(game, session, GAME_OWNER, f, Number(v));
+        if (v.trim() && Number.isFinite(Number(v))) setStatNow(game, session, who?.id ?? GAME_OWNER, f, Number(v));
       },
       oncancel: () => (statAsk = null),
     };
@@ -5093,7 +5136,7 @@
     const counterId = t.closest<HTMLElement>('[data-game-plate]')?.dataset.gamePlate;
     const counter = counterId ? game.statFields?.find((f) => f.id === counterId) : undefined;
     if (counter) {
-      const items = counterMenu(game, session, counter, !dual, () => ((hideControls = false), (statAsk = counter.id)));
+      const items = counterMenu(game, session, counter, !dual, () => ((hideControls = false), (statAsk = { field: counter.id })));
       if (items.length) return showMenu(e, items);
     }
     // A ware in the shop on the stage: buy it for someone, or change its stock (asked in the shop's box).
@@ -5695,22 +5738,12 @@
       }
       return;
     }
-    // The toolset's key in RPG and board-game rounds: a player's sheet (I).
-    if ((session.phase === 'rpg' || session.phase === 'boardgame') && !e.shiftKey && k === 'i') {
+    // The toolset's keys, in every round with sheets: I is 👥 Players (at the selected player's card), Shift+I the
+    // selected player's sheet on screen (again: the next selected, then off).
+    if (k === 'i' && cardsOn) {
       e.preventDefault();
-      if (app.live.overlay?.kind === 'sheet') {
-        // I again: the next selected player's sheet, then closed.
-        const at = selected.indexOf(app.live.overlay.playerId);
-        const next = selected[at + 1];
-        app.live.overlay = next ? { kind: 'sheet', nonce: newId(), playerId: next } : null;
-        announce(next ? `${playerName(session, next)}’s sheet on screen` : 'Sheet off screen');
-      } else {
-        const id = selected[0] ?? session.players[0]?.id;
-        if (id) {
-          app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: id };
-          announce(`${playerName(session, id)}’s sheet on screen`);
-        }
-      }
+      if (e.shiftKey) sheetKey();
+      else openCards(selected[0]);
       return;
     }
 
@@ -5924,11 +5957,6 @@
         break;
       case 'l':
         showLog = !showLog;
-        break;
-      case 'i':
-        // 👥 Players, with each player's stats and items (a game with counters or items; an RPG or board game round's I
-        // is a sheet: above). Esc closes it.
-        if (toolsetOn && !ownCards) openCards();
         break;
       case 'h':
         hideAgain = false;
@@ -6894,7 +6922,7 @@
           showLog = !!tab || !showLog;
         }}
         onplayers={openPlayers}
-        playersCards={toolsetOn}
+        playersCards={cardsOn}
         onrules={() => (showRules = true)}
         rulesTip={roundRulesTip(game, rulesRound)}
         onpickermenu={pickerChipMenu}
@@ -6981,6 +7009,8 @@
             {session}
             {dual}
             {selected}
+            own={shopOwn}
+            onsetcounter={(id) => ((hideControls = false), (statAsk = { field: id }))}
             onrolloff={rolloff}
             onstopsounds={introNonce && app.live.sound ? stopSounds : undefined}
             oncardtakeback={cardTakeBack}
@@ -7041,7 +7071,16 @@
             title="Close (Esc)">✕</button
           ></div
         >
-        <p class="muted">Add, remove, rename or recolor {pregameTeams ? 'teams' : 'players'}. To change a score, click it in the host panel.</p>
+        {#if cardsOn}
+          {@const them = pregameTeams ? 'teams' : 'players'}
+          <p class="muted">
+            Add, remove, rename, recolor and reorder {them}; give and take their stats and items. Scores: click one in the host panel, or ✎ Set the score… on
+            their menu.
+          </p>
+          <PlayersTools {game} {session} {selected} hide={!dual} />
+        {:else}
+          <p class="muted">Add, remove, rename or recolor {pregameTeams ? 'teams' : 'players'}. To change a score, click it in the host panel.</p>
+        {/if}
         <PlayerList
           bind:players={session.players}
           max={game.settings.maxPlayers}
@@ -7054,7 +7093,20 @@
           {#snippet below(id)}
             <!-- Their stats and items, under their row (one window: on stream, as the card hides what it must). -->
             {@const pl = session.players.find((x) => x.id === id)}
-            {#if toolsetOn && pl}<PlayerCard {game} {session} player={pl} hide={!dual} {selected} ontoggle={() => {}} inRow />{/if}
+            <!-- (In an RPG or board game round, with its world or board: ▶ Use moves them, ⬇ drops it on the screen.) -->
+            {@const rpg = rpgNow(game, session)}
+            {@const bg = boardNow(game, session)}
+            {#if cardsOn && pl}<PlayerCard
+                {game}
+                {session}
+                player={pl}
+                hide={!dual}
+                {selected}
+                world={rpg.world}
+                st={rpg.st}
+                board={bg.round}
+                bs={bg.bs}
+              />{/if}
           {/snippet}
         </PlayerList>
         {#if removingPlayer}

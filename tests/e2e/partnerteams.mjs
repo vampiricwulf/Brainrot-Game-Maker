@@ -548,15 +548,15 @@ try {
   );
   await host.keyboard.press('Escape');
 
-  // ---------- The quest next: its players' cards fold says Teams, as the rest of the panel does ----------
+  // ---------- The quest next: its players' line says Teams, as the rest of the panel does ----------
   await sleep(450);
   await roundNavIn(host).locator('.next').click();
   await leaveAnswer(host).waitFor();
   await sleep(450); // (an ask's buttons ignore clicks right after they appear)
   await leaveAnswer(host).click();
-  const fold = host.locator('.rh .who > button').first();
+  const fold = host.locator('.rh [data-rpg-players] > span').first();
   await fold.waitFor();
-  assert((await fold.innerText()).includes('Teams: stats & inventory'), `a quest's cards fold says Teams (${await fold.innerText()})`);
+  assert((await fold.innerText()) === 'Teams:', `a quest's players line says Teams (${await fold.innerText()})`);
 
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log('Partner cards on team phones E2E passed.');

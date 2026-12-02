@@ -1152,11 +1152,12 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   keeps a phone's amount hidden), its reveals' 🔦 Spotlight, Show answer, Show wager, ✔ Right `C`, ✘ Wrong `X`; the same
   list for every player in a moment, one that doesn't fit them greyed with why, so the next group starts at the same
   depth; (2) a line, Select · ★ Make the picker · ✎ Set the score…; (3) in an RPG or board game round, or any round of
-  a game with stats or items (Forge Phase 1): 📺 Show their sheet, − / ＋ for up to three of their counters (one step
-  each, hostops.ts `bumpStat`), ▶ Use for up to three things they hold (`useEntry`: outside an RPG round a move or a
-  reveal says it needs one, and the item is kept), the round's extras (party, turn, zones), then 🗂 Open their card (in
-  a round without cards of its own, the players' cards window: `I`, over the host panel in one window, beside the stage
-  preview with an audience window; `I` or `Esc` closes it; a round with its own cards puts it away). In one window
+  a game with stats or items (Forge Phase 1): 📺 Show their sheet (`Shift+I`: the selected player's), each of their
+  counters as a heading with − 1, ＋ 1 and ✎ Set… (hostops.ts `counterVerbs`, one step each; ✎ Set… asks in the panel's
+  strip), ▶ Use for up to three things they hold (`useEntry`: outside an RPG round a move or a reveal says it needs
+  one, and the item is kept), 🛒 Shop for them (a game with shops, `openShop` with them as buyer), the round's extras
+  (party, turn, zones), then 👥 Their stats & items (`I`: 👥 Players, with each player's card under their row, at
+  theirs; RPG and board game rounds' boxes keep only a line of names, each with 🗂 opening it there). In one window
   these lines leave out a host-only counter, call a 🔒 secret item "an item" and never show a value; a plain game has
   none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
   seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)…, asked in
@@ -1330,8 +1331,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   the column), so its slot is within 96 px of the blue button there and under the stage; its first line may wrap to
   two lines there (it's one line, cut short, under the stage). Then a space's card, the turn
   order in one line with ✎ Change (a RememberedFold, `jb.turnOrderOpen`, closed at first; the chips, their drag and
-  `Alt+←/→`, and 🔀 Shuffle inside), and a line with ✎ Edit board (`E`), 📍 Spaces…, 📺 The board, 🛒 Shop…, the Last:
-  step and ▸ Players. ✎ Edit board (BoardEditLayer on the stage, BoardEditPanel in the box) has the editor's gestures,
+  `Alt+←/→`, and 🔀 Shuffle inside), and a line with ✎ Edit board (`E`), 📍 Spaces…, 📺 The board, the Last:
+  step, and a line of the players' names (`data-board-players`, each with 🗂 opening 👥 Players at their card; 🛒
+  Shop… is on the tools row). ✎ Edit board (BoardEditLayer on the stage, BoardEditPanel in the box) has the editor's gestures,
   one meaning per modifier: Shift+click selects several (`boardEdit.also` beside the picked `sel`: dragged together as
   one step, `Delete` deletes them as one, “Deleted 3 spaces”), Alt+drag from a space or 🔗 Connect to… connects,
   Ctrl+click or a double-click on the board adds. On a touch screen (`hover: none`) the box's hint says it in taps
@@ -1343,7 +1345,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   place (its own CardOffers with `at`) while the place is on screen, else at the panel's top with the rest; only a
   new offer takes the keys.
 - **An RPG round's box** (RpgHost), the pad first at every height: the top row (where, notes, the parties, ✂ Split off,
-  🤝 Regroup, ▦ Split view, 🛒 Shop…, 🗺 Map on stream; in one window the screen's and round's 📝 notes have a slot of
+  🤝 Regroup, ▦ Split view, 🗺 Map on stream (🛒 Shop… is on the tools row); in one window the screen's and round's 📝 notes have a slot of
   their own there on every screen, note or none, one line cut short with the whole of it in its tooltip, so the
   buttons, the pad and the minimap keep their places from screen to screen), the selection line (in one window wider than 600px on the
   top row, in the room between the notes' slot and the party buttons, with twice the notes' share, cut short as it
@@ -1353,7 +1355,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   top row is full already, a line of its own, as with an audience window), a party's rename
   question, then the pad and the minimap beside the `tools` snippet (HostPanel's ToolsControls: in an RPG round a
   tool's box goes here, never at the panel's top) and the object's card or Objects here, then **✎ Improvise** (a RememberedFold, `jb.improviseOpen`,
-  open until first folded; its questions show under it either way), then the players. An object's card, once open,
+  open until first folded; its questions show under it either way), then the players' line (`data-rpg-players`:
+  each name's chip, to pick and drag, and 🗂 opening 👥 Players at their card; the cards themselves are in 👥 Players). An object's card, once open,
   comes into sight: the pad and the minimap pinned under the sticky selection line, the box scrolled to a row's edge
   (a short way scrolls the whole top row out, never half of it) and never so far that the card's top goes under what's
   pinned over it. Beside the stage, with no NEXT button, the action part takes the NEXT row's room as well. It has no
@@ -1365,8 +1368,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   while its card is open: the key takes off the object whose card is open, `cardOpen`). In one window a
   masked secret's menu has none of its card's buttons. Steps about an authored secret object (`nameSecret`) keep a
   quiet text, “a hidden object” (objectSay: its card's buttons, rename, class, Lock, NPC stats, Reveal, Go through).
-  **🛒 Shop…** on the tools row (a game with shops, outside RPG and board game rounds, which have their own) puts a
-  shop on the stage in any round, for the selected player, else the picker, else the first (shopops `openShop`,
+  **🛒 Shop…** on the tools row (a game with shops, in every round) puts a shop on the stage, for the selected
+  player, else the round's own (the RPG party's first, the board game's turn), else the picker, else the first (shopops `openShop`,
   `defaultBuyer`).
   A ware in the shop on the stage (`data-ware`, the host's copy) has a right-click menu (shopops `wareMenu`): 🛒 Buy
   for each player (the buyer changes to them), greyed when sold out, then 📦 Change the stock… (the shop's box asks,
@@ -1940,8 +1943,12 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   row first shows; `flow.ts` rowBlips). On the host's copy an item drags from one plate to another: one step giving it
   (as from a card; a 🔒 secret one never draws, so never drags). A game's or opponent's counter on the plates is a plate of its own after the
   players' ("🏦 Pot", "The Boss: HP"), never a host-only one; it counts among the plates for their widths and where pops
-  go (`gamePlates`). The host's tools row has a − / ＋ chip for each (none for a host-only one in one window), and its
-  plate's right-click menu − 1 / ＋ 1 / ✎ Set… (the Set box never shows the value it has).
+  go (`gamePlates`). Its plate's right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the value it has). The game's
+  counters without a plate on the host's stage at the moment (ScoreBar's `hostPlates`: none in an RPG or board game round,
+  a clue, or with the bar hidden) are one 🏦 chip on the host's tools row (hostops `chipCounters`, `data-counter-chip`: the
+  first one's name and value, "+N" for the rest; none for a host-only one in one window), its menu a heading per counter
+  with − 1 / ＋ 1 / ✎ Set…. 👥 Players' top line, 🏦 The game (`data-game-counters`), has every game counter
+  (a host-only one's value is ••• in one window), and ⇄ Convert (hostops `convertNow`, one step for everyone picked).
   A round's headline counter (`RoundRules.headline`, a number each player has their own of, that viewers see) is the
   plates' big number in that round, in its symbol, the score moving to the front of the row ("$1,200"); the stats
   strip of an RPG or board game round shows it in the score's place. Never on the Final, the tiebreaker or the end
