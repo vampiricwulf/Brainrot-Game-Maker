@@ -780,7 +780,11 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
   // What they got ("3 × Potion", "🪙10"), and the object's name when it says something else ("(Treasure)").
   const got = f ? formatStat(f, amount) : role?.class === 'item' ? count(role.qty ?? 1, itemDef(game, role.item)?.name ?? objectName(el)) : objectName(el);
   let text = `${names(session, [playerId])} picks up ${got}${got === objectName(el) ? '' : ` (${objectName(el)})`}`;
-  if (f && amount > 0 && fits <= 0) return `${names(session, [playerId])} can’t carry any more ${f.name} (at most ${formatStat(f, f.max ?? 0)})`;
+  if (f && amount > 0 && fits <= 0)
+    // (One window, a 🔒 host-only currency: neither it nor its max, which would give their amount away.)
+    return oneWindow && !statSeenBy(f, PANEL_VIEWER)
+      ? `${names(session, [playerId])} can’t carry any more`
+      : `${names(session, [playerId])} can’t carry any more ${f.name} (at most ${formatStat(f, f.max ?? 0)})`;
   if (f && fits < amount)
     text = `${names(session, [playerId])} picks up ${formatStat(f, fits)} of ${objectName(el)} (the most they can carry): ${formatStat(f, amount - fits)} left`;
   const quiet =

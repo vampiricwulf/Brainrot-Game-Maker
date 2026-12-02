@@ -73,4 +73,12 @@ describe('a 🔒 secret ware in one window', () => {
     expect(inventory(session, 'a').map((e) => e.item)).toEqual(['ring']);
     expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Ann buys Cursed ring', quiet: 'Ann buys an item' });
   });
+
+  it('short of a 🔒 host-only currency, it doesn’t say by how much (their balance)', () => {
+    const { game, session, o } = withRing();
+    game.statFields![0].audience = 'hidden';
+    shopBuy(game, session, o, [], 'sword', { price: 50 }, true);
+    expect(o).toMatchObject({ short: { item: 'sword' } });
+    expect(app.toast).toBe('Not enough for Sword: choose in the shop’s box');
+  });
 });

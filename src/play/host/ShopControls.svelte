@@ -197,7 +197,8 @@
     {@const it = o.short.item}
     <!-- (Short at a price typed in: Sell anyway sells at that price.) -->
     {@const at = o.short.price}
-    {@const short = `Short by ${formatPrice(game, shop, gap)} for ${label(it)}.`}
+    <!-- (One window, a 🔒 host-only currency: not by how much, which would give their balance away.) -->
+    {@const short = has(buyer) === MASK ? `Not enough for ${label(it)}.` : `Short by ${formatPrice(game, shop, gap)} for ${label(it)}.`}
     <!-- (Cancel first; Give it free and Other price… between; Sell anyway, the buyer going below zero, last. Each time
          it's asked it comes into view in the round's box, which scrolls, with the keys on Cancel, not on the item.) -->
     {#key o.short}

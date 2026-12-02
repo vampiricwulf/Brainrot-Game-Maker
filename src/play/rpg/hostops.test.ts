@@ -570,6 +570,8 @@ describe('objects and items on the RPG stage', () => {
     expect(objectActs(game, session, gold.id, run, null, true).map((a) => a.label)).toEqual(['✋ Ann picks up Gold']);
     expect(pickUp(game, session, st, gold, 'p1', true)).toBe('Bob picks up Gold: a counter changed');
     expect(session.actionLog?.at(-1)?.quiet).toBe('Bob picks up Gold: a counter changed');
+    game.statFields![0].max = 5;
+    expect(pickUp(game, session, st, { ...gold, id: 'gold2' }, 'p1', true)).toBe('Bob can’t carry any more');
   });
 });
 

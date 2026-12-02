@@ -3,8 +3,8 @@ import { app, toast } from '../../lib/app.svelte';
 import type { Game, Session } from '../../lib/model';
 import { blip, type Live } from '../../lib/live';
 import { playerName } from '../../lib/session';
-import { buy, formatPrice, itemDef, logged, shopPrice, stockLeft } from '../../lib/toolset';
-import { itemSeenBy, itemWords, maskedItemLabel, PANEL_VIEWER, panelViewer } from '../../lib/visibility';
+import { buy, formatPrice, itemDef, logged, shopCurrency, shopPrice, stockLeft } from '../../lib/toolset';
+import { itemSeenBy, itemWords, maskedItemLabel, PANEL_VIEWER, panelViewer, statSeenBy } from '../../lib/visibility';
 import type { MenuEntry } from '../../lib/menustate.svelte';
 
 type ShopOverlay = Extract<NonNullable<Live['overlay']>, { kind: 'shop' }>;
@@ -53,7 +53,10 @@ export function shopBuy(
   } else if (result.error === 'Sold out') toast(`${name} is sold out`);
   else {
     o.short = { item, price: opts.price };
-    toast(`${result.error} for ${name}: choose in the shop’s box`, 3000);
+    // (One window, a 🔒 host-only currency: not by how much, which would give their balance away.)
+    const cur = shopCurrency(game, shop);
+    const short = oneWindow && cur !== 'score' && !statSeenBy(cur, PANEL_VIEWER, buyer) ? 'Not enough' : result.error;
+    toast(`${short} for ${name}: choose in the shop’s box`, 3000);
   }
 }
 

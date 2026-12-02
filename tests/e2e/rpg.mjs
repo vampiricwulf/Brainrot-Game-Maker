@@ -77,7 +77,8 @@ async function secretCard() {
     theme: {},
     statFields: [
       { id: 'f_hp', name: 'HP', type: 'number', start: 10, min: 0, max: 10, display: 'hearts', audience: 'hud' },
-      { id: 'f_doom', name: 'Doom', type: 'number', start: 7, min: 0, max: 99, audience: 'hidden', display: 'counter' },
+      // (A host-only currency too: converting it gives no amount of it in one window.)
+      { id: 'f_doom', name: 'Doom', type: 'number', start: 7, min: 0, max: 99, audience: 'hidden', display: 'counter', currency: true },
     ],
     items: [
       { id: 'i_sword', name: 'Sword', stackable: false },
@@ -238,6 +239,18 @@ async function secretCard() {
     );
     await shopTc.getByRole('button', { name: /Leave shop/ }).click();
     await stageBoxIn(p).locator('.shop').waitFor({ state: 'detached' });
+    // Converting the host-only currency (Doom) to score: its step says "a counter changed", no amount of it (the 📜
+    // Log's points are checked below).
+    await ann.getByLabel('Amount to convert').fill('5');
+    await ann.getByRole('button', { name: 'Doom → Score' }).click();
+    await p.waitForTimeout(200);
+    const converted = await hostPanelIn(p)
+      .getByRole('button', { name: /^Last:/ })
+      .innerText();
+    assert(
+      !converted.includes('Doom') && converted.includes('a counter changed') && !/3/.test(await shown()),
+      `one window: converting a host-only currency says "a counter changed", not it nor how much is left (${converted})`,
+    );
     // Using it (it scores and gives another secret item): its step, its toast and the 📜 Log's points say “an item”,
     // never its name nor the one it gives.
     await ann.getByRole('button', { name: 'Use', exact: true }).click();
@@ -253,7 +266,7 @@ async function secretCard() {
     await log.locator('.tab', { hasText: 'Scores' }).click();
     const logText = await log.innerText();
     assert(
-      ![used, said, logText].some((t) => t.includes('Cursed ring') || t.includes('Dragon gem')) &&
+      ![used, said, logText].some((t) => t.includes('Cursed ring') || t.includes('Dragon gem') || t.includes('Doom')) &&
         used.includes('uses an item') &&
         /uses an item: \+\$100/.test(logText),
       `one window: using a secret item names neither it nor what it gives (${used}; ${said}; ${logText.replace(/\s+/g, ' ')})`,
