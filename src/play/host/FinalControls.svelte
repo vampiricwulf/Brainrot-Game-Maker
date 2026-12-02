@@ -141,9 +141,11 @@
   // says what it waits on).
   offerExposed(() =>
     session.finalStep === 'wagers'
-      ? '⚠ Viewers can see this: they see this window, the wagers as you type them too. Open the 📺 audience window to keep them secret.'
+      ? '⚠ Viewers can see this window: a wager you type shows as dots, and its box is empty once it’s in (hold 👁 to check them: viewers see them then too). The 📺 audience window shows them only to you.'
       : null,
   );
+  /** One window: 👁 held, the wagers the host typed show in their boxes (viewers see them too, only while it's held). */
+  let peek = $state(false);
 
   /** Who plays, in the rows' order (the players' order: the reveal order, lowest score first, isn't the screen's). */
   const rowOrder = () => session.players.map((p) => p.id).filter((id) => !!f?.players.includes(id));
@@ -539,6 +541,22 @@
         {:else if waitLine}
           <span class="muted">{waitLine.text}</span>
         {/if}
+        {#if !dual && f.players.length}
+          <!-- One window: the wagers typed here are dots, then empty boxes; this shows them only while it's held. -->
+          <button
+            class="small ghost peek"
+            class:on={peek}
+            aria-label="Hold to see the wagers you typed"
+            title="Hold to see the wagers you typed (viewers see them too while you hold it)"
+            onpointerdown={() => (peek = true)}
+            onpointerup={() => (peek = false)}
+            onpointerleave={() => (peek = false)}
+            onpointercancel={() => (peek = false)}
+            onblur={() => (peek = false)}
+            onkeydown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), (peek = true))}
+            onkeyup={() => (peek = false)}>👁</button
+          >
+        {/if}
       </div>
       <!-- One row per player: plays or sits out (players at 0 or less sit out unless the round lets them play), and their wager. -->
       <div class="wagers" role="list" aria-label="Who plays and their wagers" tabindex="-1" bind:this={wagersEl}>
@@ -547,9 +565,10 @@
           {@const cap = finalWagerCap(session, game, p.id)}
           {@const w = f.wagers[p.id]}
           {@const phone = plays && wagerFromPhone(f, p.id)}
-          {@const hide = !dual && phone}
+          {@const hide = !dual && (phone || !peek)}
           <!-- One window: viewers see this panel, so a phone's amount stays hidden here (as ✍ answers and 🤫 card words
-               do) until it's shown in the reveals. Typing a wager over it makes it the host's. -->
+               do) until it's shown in the reveals. Typing a wager over it makes it the host's. One the host types shows as
+               dots, and the box is empty again once it's left (👁 held shows those). -->
           <div class="wrow chip" class:out={!plays} style:border-color={p.color} role="listitem" data-player={p.id} data-player-id={p.id}>
             <label class="check" title={plays ? 'Untick: sits out this Final' : 'Tick: plays this Final'}>
               <input type="checkbox" checked={plays} onchange={() => toggleIn(p.id)} data-plays={p.id} />
@@ -562,7 +581,8 @@
                 min="0"
                 step="1"
                 value={hide ? '' : (w ?? '')}
-                placeholder={hide ? 'hidden' : 'wager'}
+                placeholder={hide && w !== undefined ? 'hidden' : 'wager'}
+                style:-webkit-text-security={dual || peek ? undefined : 'disc'}
                 aria-label="{p.name}’s wager"
                 title={override
                   ? `No max now (their score: ${formatPoints(score(session, p.id), sym)})`
@@ -585,7 +605,11 @@
                   wagerDone();
                   wagerStep = { id: p.id, was: f.wagers[p.id], ...sourceOf(f, p.id) };
                 }}
-                onblur={wagerDone}
+                onblur={(e) => {
+                  wagerDone();
+                  // (One window: what was typed doesn't stay in sight.)
+                  if (!dual) e.currentTarget.value = '';
+                }}
                 onkeydown={(e) => {
                   if (e.key === 'Enter') wagerEnter(p.id);
                   // N (no number has one) is the blue button, as anywhere else: a wager still missing, the keys go to its
@@ -801,6 +825,7 @@
                     max={override ? undefined : cap}
                     value={hideW ? '' : (f.wagers[id] ?? '')}
                     placeholder={hideW ? 'hidden' : 'wager'}
+                    style:-webkit-text-security={dual ? undefined : 'disc'}
                     aria-label="{p?.name}’s wager"
                     data-reveal-wager={id}
                     onkeydown={(e) => e.key === 'Enter' && setWager(id, e.currentTarget)}
@@ -1023,6 +1048,13 @@
   /* (Focused only to hold the keys, with phones sending the wagers: no ring on stream.) */
   .wagers:focus {
     outline: none;
+  }
+  /* One window: 👁, held to see the wagers typed, at the end of the line over them. */
+  .peek {
+    margin-left: auto;
+  }
+  .peek.on {
+    border-color: var(--accent);
   }
   .wrow {
     display: flex;

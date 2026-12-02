@@ -38,9 +38,11 @@ The **✅ Before you start** list shows two groups:
 
 In two-window mode, **📺 Open it now** (or **Start game**) opens the audience window. Click it once so it can play sound.
 
-> **Single window shows viewers everything on screen**, including wagers as you type them, the players' typed answers
-> once the answer is up, and host notes (a hidden object goes by "🙈 Hidden object", never its name). Use the separate
-> audience window when that matters.
+> **Single window shows viewers everything on screen**, including the players' typed answers once the answer is up, and
+> host notes (a hidden object goes by "🙈 Hidden object", never its name). A Final wager you type shows as dots, and its
+> box is empty once it's in (hold 👁 to check them: viewers see them while you hold it). A player's card keeps a 🔒
+> host-only stat's value and a 🔒 secret item's name off it until its 👁 Show. Use the separate audience window when
+> that matters.
 
 In a single window the stage keeps one size and place for the whole game, from the first board to the Final and the
 results, so a crop you set in OBS once fits every round. The host panel under it is the same height throughout (RPG and

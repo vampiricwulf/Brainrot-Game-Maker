@@ -2246,7 +2246,9 @@ try {
   // Pre-game: single window says what viewers see, and the audience window is recommended.
   const warn = await page.locator('.pregame .exposed').innerText();
   assert(
-    (await page.locator('.pregame .exposed').count()) === 1 && warn.includes('everything on it is on stream') && warn.includes('wagers as you type them'),
+    (await page.locator('.pregame .exposed').count()) === 1 &&
+      warn.includes('everything on it is on stream') &&
+      warn.includes('a wager you type shows as dots'),
     'single-window mode warns once (in ✅ Before you start) that viewers see everything',
   );
   assert(!(await page.locator('.modes').innerText()).includes('Recommended'), 'neither display mode is tagged “Recommended” (single window is the default)');
@@ -2450,16 +2452,31 @@ try {
   assert(!(await page.locator('.stage .final-label').count()), 'a Final without a category shows its name once');
   assert((await stageSize()) === finalSize, `taking wagers keeps the stage at ${finalSize}`);
   assert(
-    (await hostPanelIn(page).locator('[data-viewers]').getAttribute('title')).includes('the wagers as you type them'),
-    'the status line’s ⚠ Viewers see this chip says viewers see the wager boxes',
+    (await hostPanelIn(page).locator('[data-viewers]').getAttribute('title')).includes('a wager you type shows as dots'),
+    'the status line’s ⚠ Viewers see this chip says viewers see the wager boxes, a typed wager as dots',
   );
-  assert((await statusLineIn(page).innerText()).includes('viewers can see them'), 'so does the status line');
+  assert((await statusLineIn(page).innerText()).includes('show as dots'), 'so does the status line');
   assert((await page.locator('.stage .score-area .plate').count()) === 3, 'the scores stay on screen while wagers are taken');
   const ticks = await page.locator('.stage .score-area .tick').count();
   const boxes = finalControlsIn(page).locator('.wagers input[data-wager]');
   for (let i = 0; i < 3; i++) await boxes.nth(i).fill('0');
+  // One window: a wager the host types shows as dots while it's typed, and the box is empty once it's left ("hidden");
+  // holding 👁 shows the wagers typed (viewers see them then too), letting go hides them again.
+  const typing = await boxes.nth(2).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security'));
   await finalControlsIn(page).click({ position: { x: 2, y: 2 } });
   await page.waitForTimeout(200);
+  const left = await boxes.evaluateAll((els) => els.map((el) => `${el.value}|${el.placeholder}`).join());
+  assert(
+    typing === 'disc' && left === '|hidden,|hidden,|hidden',
+    `one window: a typed wager shows as dots, and once it's in the box is empty, “hidden” (${typing}; ${left})`,
+  );
+  const peek = finalControlsIn(page).getByRole('button', { name: /Hold to see the wagers/ });
+  await peek.hover();
+  await page.mouse.down();
+  const held = await boxes.evaluateAll((els) => els.map((el) => el.value).join());
+  await page.mouse.up();
+  const after = await boxes.evaluateAll((els) => els.map((el) => el.value).join());
+  assert(held === '0,0,0' && after === ',,', `holding 👁 shows the typed wagers, letting go hides them (${held} / ${after})`);
   assert((await page.locator('.stage .score-area .tick').count()) === 3 && ticks < 3, 'a ✔ shows on each plate once that wager is in');
   // The ▭ scores window shows them too; its 3 plates stay put when the question's countdown comes beside them.
   const [sc] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Shift+A')]);

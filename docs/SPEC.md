@@ -1436,7 +1436,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
    only (never to the audience window or other phones), and the host can still change it. A Daily Double's player can
    do the same before its question shows. The box's first line says whose wager it waits on, by name only ("Waiting on
    Bob's phone & Cat"), or "✓ All 3 wagers in: Show question ▶ (N)"; in one window the status line's ⚠ chip says
-   viewers see the wager boxes.
+   viewers see the wager boxes, so a wager the host types there shows as dots and its box is empty again once it's
+   left ("hidden", as a phone's is); 👁 at the end of the box's first line, held, shows the wagers the host typed
+   (viewers see them while it's held). A wager typed in the reveals shows as dots too.
 2. Question slide + timer (default 30 s) + optional music file. With phone buzzers (and ✍ Players type their answers on
    their phones, on unless the host unticks it in the round's editor), each player in it types their answer on their
    phone (a team: anyone on it) from the question until the answer shows; only the host sees them (in one window, not

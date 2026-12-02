@@ -734,8 +734,10 @@
   })();
   const openBuzzers = () => onopenbuzzers?.();
   const finalStepText = $derived({
-    // Single window: viewers see this window, the wager boxes too.
-    wagers: dual ? 'Category on screen · taking wagers (only you see them)' : 'Category on screen · taking wagers (viewers can see them in this window)',
+    // Single window: viewers see this window, the wager boxes too (a wager typed there shows as dots).
+    wagers: dual
+      ? 'Category on screen · taking wagers (only you see them)'
+      : 'Category on screen · taking wagers (typed ones show as dots: viewers see this window)',
     question: 'Question on screen',
     answer: 'Answer on screen',
     reveal: teams ? 'Team reveals' : 'Player reveals',

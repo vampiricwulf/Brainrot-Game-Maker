@@ -6523,8 +6523,8 @@
         <ul>
           {#if !wantAudience}
             <li class="lead exposed">
-              🖥 Viewers see this page now (one window): everything on it is on stream. In the game they see the wagers as you type them, the players' typed
-              answers once the answer is up, and host notes. H hides the controls; the 📺 audience window keeps them secret.
+              🖥 Viewers see this page now (one window): everything on it is on stream. In the game they see the players' typed answers once the answer is up,
+              and host notes (a wager you type shows as dots). H hides the controls; the 📺 audience window keeps them secret.
             </li>
           {:else}
             <li class:done={dual}>
