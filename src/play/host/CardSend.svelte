@@ -91,6 +91,18 @@
     more?: Snippet;
   } = $props();
 
+  /**
+   * The box it's pinned in keeps room for it at its foot when it scrolls to a box given the keys (Tab to the words box):
+   * scrolled clear of the foot, not under it.
+   */
+  function clearOfFoot(foot: HTMLElement): () => void {
+    const box = foot.closest<HTMLElement>('.menu');
+    if (!box) return () => {};
+    const ro = new ResizeObserver(() => (box.style.scrollPaddingBottom = `${foot.offsetHeight}px`));
+    ro.observe(foot);
+    return () => ro.disconnect();
+  }
+
   /** This copy's own radio groups (an offer and the tools row's dialog can be on screen at once). */
   const uid = $props.id();
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
@@ -755,8 +767,29 @@
     >
   {/if}
   {@render more?.()}
-  <!-- (Pinned at the box's foot when it scrolls: Lasts and 📤 Send, then what was sent.) -->
-  <div class="foot" class:pinned data-card-send-foot>
+  <!-- (What was sent: scrolled into sight just above the pinned foot.) -->
+  {#if said}<div class="small" role="status" tabindex="-1" data-card-said bind:this={saidRow}>✓ {said}</div>{/if}
+  {#if sentCopy && sentCopySlide}
+    {@const label = sentCopy.card.label}
+    {@const whom = sentCopy.names.join(', ')}
+    {@const sl = sentCopySlide}
+    <!-- (The card that went, for those with no phone here: a quick card's words are gone from the form above.) -->
+    <div class="row wrap" data-card-said-copy bind:this={copyRow}>
+      {#if cardWords(sl) || cardLinks(game, sl).length}
+        <button
+          class="small"
+          onclick={copySent}
+          aria-label="Copy {label}’s words for {whom}"
+          title="Copies “For {whom} only” with {label}’s words and links, to paste in a DM">📋 Copy words</button
+        >
+      {/if}
+      {#if hasPicture(game, sl) && canCopyPicture}
+        <button class="small" onclick={() => copyCardPicture(game, sl, label, whom)} aria-label="Copy {label}’s picture for {whom}">📋 Copy picture</button>
+      {/if}
+    </div>
+  {/if}
+  <!-- (Pinned at the box's foot when it scrolls: Lasts and 📤 Send.) -->
+  <div class="foot" class:pinned data-card-send-foot {@attach pinned ? clearOfFoot : undefined}>
     {#if roundOn}
       <div class="row wrap" role="radiogroup" aria-label="How long it lasts">
         <span class="muted small">Lasts</span>
@@ -781,7 +814,7 @@
             `Shows it in the 🪟 card window, to ${windowName} alone, until you take it back or it’s over`}>🪟 Show {windowName}</button
         >
       {/if}
-      <!-- (Not a greyed one for a quick card that went, its words gone: the line under it copies that one.) -->
+      <!-- (Not a greyed one for a quick card that went, its words gone: the line over it copies that one.) -->
       {#if (!cardsOn || noPhone.length) && (hasSomething || !sentCopy)}
         <button
           class="small"
@@ -797,26 +830,6 @@
       {/if}
     </div>
     {#if alreadyText}<div class="small muted" data-card-already>{alreadyText}</div>{/if}
-    {#if said}<div class="small" role="status" tabindex="-1" data-card-said bind:this={saidRow}>✓ {said}</div>{/if}
-    {#if sentCopy && sentCopySlide}
-      {@const label = sentCopy.card.label}
-      {@const whom = sentCopy.names.join(', ')}
-      {@const sl = sentCopySlide}
-      <!-- (The card that went, for those with no phone here: a quick card's words are gone from the form above.) -->
-      <div class="row wrap" data-card-said-copy bind:this={copyRow}>
-        {#if cardWords(sl) || cardLinks(game, sl).length}
-          <button
-            class="small"
-            onclick={copySent}
-            aria-label="Copy {label}’s words for {whom}"
-            title="Copies “For {whom} only” with {label}’s words and links, to paste in a DM">📋 Copy words</button
-          >
-        {/if}
-        {#if hasPicture(game, sl) && canCopyPicture}
-          <button class="small" onclick={() => copyCardPicture(game, sl, label, whom)} aria-label="Copy {label}’s picture for {whom}">📋 Copy picture</button>
-        {/if}
-      </div>
-    {/if}
   </div>
 </div>
 

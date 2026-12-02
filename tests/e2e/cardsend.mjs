@@ -426,12 +426,24 @@ try {
 
   // ---------- One window: 📤 Send in sight as the box opens, on a laptop and on a tablet ----------
   // The box scrolls in the room over the tools row: 📤 Send and Lasts stay pinned at its foot (a normal-size button,
-  // not a small one), and what's under them while there's more fades out there.
-  for (const [w, h] of [
-    [1440, 900],
-    [1024, 768],
-  ]) {
+  // not a small one), and what's under them while there's more fades out there. On a touch screen too (no hover: the
+  // box's rows 32px to tap), where a field the keys reach is scrolled clear of the pinned foot.
+  const hostCdp = await host.context().newCDPSession(host);
+  for (const [w, h, touch] of /** @type {[number, number, boolean][]} */ ([
+    [1440, 900, false],
+    [1024, 768, false],
+    [1280, 720, true],
+    [1024, 768, true],
+  ])) {
     await host.setViewportSize({ width: w, height: h });
+    await hostCdp.send('Emulation.setEmulatedMedia', {
+      features: touch
+        ? [
+            { name: 'hover', value: 'none' },
+            { name: 'pointer', value: 'coarse' },
+          ]
+        : [],
+    });
     await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
     dialog = host.getByRole('dialog', { name: 'Send a card' });
     await dialog.waitFor();
@@ -458,15 +470,27 @@ try {
     });
     assert(
       seen.send && seen.lasts && seen.font >= 13,
-      `${w}×${h}, one window: 📤 Send (${seen.font}px, normal size) and Lasts in sight as the box opens, nothing scrolled (${JSON.stringify(seen)})`,
+      `${w}×${h}${touch ? ' touch' : ''}, one window: 📤 Send (${seen.font}px, normal size) and Lasts in sight as the box opens, nothing scrolled (${JSON.stringify(seen)})`,
     );
     assert(
       !seen.scrolls || (seen.more && seen.fade.includes('gradient')),
-      `${w}×${h}: with more in the box than its room, its foot fades over what's below (${JSON.stringify(seen)})`,
+      `${w}×${h}${touch ? ' touch' : ''}: with more in the box than its room, its foot fades over what's below (${JSON.stringify(seen)})`,
     );
+    // The keys on the card's words box (at the foot of what scrolls): it's scrolled into sight above the pinned foot.
+    await dialog.getByRole('textbox', { name: 'The card’s words' }).focus();
+    await host.waitForTimeout(200);
+    const words = await dialog.evaluate((menu) => {
+      const el = /** @type {Element} */ (document.activeElement);
+      const r = el.getBoundingClientRect();
+      const foot = menu.querySelector('[data-card-send-foot]')?.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+      return { clear: !!foot && r.bottom <= foot.top + 0.5 && el.contains(at), bottom: Math.round(r.bottom), foot: Math.round(foot?.top ?? 0) };
+    });
+    assert(words.clear, `${w}×${h}${touch ? ' touch' : ''}: the words box, given the keys, is in sight above the pinned foot (${JSON.stringify(words)})`);
     await host.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
   }
+  await hostCdp.send('Emulation.setEmulatedMedia', { features: [] });
   await host.setViewportSize({ width: 1400, height: 900 });
 
   // ---------- One window: an SVG already in the game, on a quick card ----------
@@ -675,7 +699,7 @@ try {
   await host.unroute('**/api/rooms/*/files', filesRoute);
   await offStream(host, 'the host page in one window', 'a card’s picture that didn’t go up');
 
-  // ---------- A quick card for a player with no phone: copied from the line under 📤 Send, once it went ----------
+  // ---------- A quick card for a player with no phone: copied from the line over 📤 Send, once it went ----------
   await cat.context().close();
   await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
   dialog = host.getByRole('dialog', { name: 'Send a card' });
@@ -719,8 +743,13 @@ try {
   const copyRow = dialog.locator('[data-card-said-copy]');
   assert(
     await until(async () => (await place(saidLine)).in && (await place(copyRow)).in),
-    `the ✓ line and its 📋 copy row are in view under 📤 Send (${JSON.stringify([await place(saidLine), await place(copyRow)])})`,
+    `the ✓ line and its 📋 copy row are in view over 📤 Send (${JSON.stringify([await place(saidLine), await place(copyRow)])})`,
   );
+  // On a tablet, what went stays out of the pinned foot (Lasts and 📤 Send): it scrolls above it, the form keeping room.
+  await host.setViewportSize({ width: 1024, height: 768 });
+  const footShare = () => dialog.evaluate((m) => /** @type {HTMLElement} */ (m.querySelector('[data-card-send-foot]')).offsetHeight / m.clientHeight);
+  assert(await until(async () => (await footShare()) < 0.5), `1024×768, a card sent: the pinned foot takes under half the box (${await footShare()})`);
+  await host.setViewportSize({ width: 1400, height: 900 });
   const lastLabel = (await saidLine.innerText()).match(/Card \d+/)?.[0];
   assert(
     (await saidLine.innerText()) === `✓ ${lastLabel} sent to Ann, Bob, Cat · 📵 Cat has no phone here: copy it to them (📋)`,
