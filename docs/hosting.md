@@ -320,7 +320,8 @@ More settings are under **▸ Buzzer options**. **🔒 Lock seats** keeps new ph
 - The fastest reaction wins, timed on each phone, so the usual delay of a phone's connection doesn't cost the buzz. A very
   slow one (more than about 0.4 s there and back) can still lose a close race.
 - Every buzz is listed in the panel, fastest first. A wrong answer locks that player out and the next one answers.
-  **⏭ Skip** passes them on with no points taken.
+  **⏭ Skip** passes them on with no points taken. When nobody is next and the buzzers open again for the rest, the stage
+  says so: "🔔 Buzzers open" with each player, those who missed it struck through.
 - A phone gives a soft nudge (a short buzz and a quiet beep) when something comes for that player alone: their pick, their
   Daily Double, their turn in a board game, a wager or answer box opening, their verdict, everyone waiting on their wager.
 - **↺ Reset buzzers** (`0`) lets everyone buzz again (and forgets who passed). `Ctrl+Z` puts the buzzers back as they

@@ -6,7 +6,7 @@ import { goToRound, newSession, openClue, startTiebreaker } from '../lib/session
 import { newLive } from '../lib/live';
 import { openWheel, toggleScoreboard } from '../lib/overlay';
 import { newWheel } from '../lib/tools';
-import { slideWords, stageWords } from './stagewords';
+import { buzzersReopened, slideWords, stageWords } from './stagewords';
 
 const REF = { round: 0, cat: 0, row: 1 };
 
@@ -120,5 +120,36 @@ describe('the words on stream, for screen readers', () => {
     setSlideText(clue.questionSlide, '');
     soon.text = ' ';
     expect(stageWords(s, g, live)).toEqual({ key: `clue ${clue.id} 0`, words: '', later: [{ after: 8000, words: 'Hint: it’s a song.' }] });
+  });
+});
+
+describe('the buzzers open again after a miss', () => {
+  it('names everyone, those who missed it out, while the buzzers are open again and nobody is answering', () => {
+    const { g, s, live } = setup();
+    openClue(s, REF, g);
+    expect(buzzersReopened(s, live)).toBe(null);
+    live.buzz = { phase: 'armed', armId: 2, answering: null, lockedOut: [] };
+    // (Open from the start: nothing to say, the clue just opened.)
+    expect(buzzersReopened(s, live)).toBe(null);
+    live.buzz = { phase: 'armed', armId: 3, answering: null, lockedOut: ['a'] };
+    expect(buzzersReopened(s, live)).toEqual([
+      { id: 'a', out: true },
+      { id: 'b', out: false },
+    ]);
+    // Someone buzzed: they're answering (their own pill).
+    live.buzz = { phase: 'answering', armId: 3, answering: 'b', lockedOut: ['a'] };
+    expect(buzzersReopened(s, live)).toBe(null);
+    // Closed, the answer up, something over the stage, or a Daily Double: nothing.
+    live.buzz = { phase: 'closed', armId: 3, answering: null, lockedOut: ['a'] };
+    expect(buzzersReopened(s, live)).toBe(null);
+    live.buzz = { phase: 'armed', armId: 3, answering: null, lockedOut: ['a'] };
+    s.revealed = true;
+    expect(buzzersReopened(s, live)).toBe(null);
+    s.revealed = false;
+    toggleScoreboard(live);
+    expect(buzzersReopened(s, live)).toBe(null);
+    toggleScoreboard(live);
+    s.dd = { stage: 'question', playerId: 'a', wager: 100 };
+    expect(buzzersReopened(s, live)).toBe(null);
   });
 });

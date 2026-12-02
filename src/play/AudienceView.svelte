@@ -6,6 +6,7 @@
 <script lang="ts">
   import { calmHere, fade as fadeIn, fly as flyIn, scale as scaleIn } from '../lib/motion.svelte';
   import { ScoreTicker } from './scoretick.svelte';
+  import { buzzersReopened } from './stagewords';
   import type { ScaleParams, TransitionConfig } from 'svelte/transition';
   import { textOn } from '../lib/colors';
   import {
@@ -370,6 +371,14 @@
     if (session.intro?.stage !== 'title' || session.phase === 'board' || !r) return null;
     return isFinal(r) ? finalName(r) : roundName(r, session.currentRound);
   });
+  /**
+   * After a miss the buzzers open again for the others: "🔔 Buzzers open" with each player, those who missed it struck
+   * through, until someone buzzes or the answer shows (a pill in the top band, as "Ann is answering" is).
+   */
+  const reopened = $derived.by(() => {
+    const r = own ? null : buzzersReopened(session, live);
+    return r?.flatMap((x) => (byId[x.id] ? [{ p: byId[x.id], out: x.out }] : [])) ?? null;
+  });
   // (Not once the answer is on screen: the host picking who gets the points isn't someone answering.)
   const answering = $derived(session.phase === 'clue' && !own && !session.revealed && live.buzz?.answering ? byId[live.buzz.answering] : undefined);
   /**
@@ -386,6 +395,7 @@
     if (!onSlide) return 0;
     const pill =
       answering ||
+      reopened ||
       buzzNow ||
       (session.phase === 'clue' && session.dd?.stage === 'question' && ddPlayer) ||
       ptBadge ||
@@ -1115,6 +1125,18 @@
 
   {#if answering}
     <AnsweringPlate player={answering} by={live.buzz?.by} />
+  {:else if reopened}
+    <!-- The buzzers open again after a miss: who may still buzz, and who missed it (struck through, in words too). -->
+    <div class="everyone reopened" data-buzzers-open in:fly={{ y: -60, duration: 250 }}>
+      <span>🔔 Buzzers open</span>
+      {#each reopened as { p, out } (p.id)}
+        {#if out}<s class="who out" style:background={p.color} style:color={textOn(p.color)} title="{p.name} missed it">{p.name}</s>{:else}<span
+            class="who"
+            style:background={p.color}
+            style:color={textOn(p.color)}>{p.name}</span
+          >{/if}
+      {/each}
+    </div>
   {:else if live.answers && session.phase === 'clue' && !session.revealed}
     <!-- A ✍ clue: everyone answers on their phone; a dot per player fills in once theirs is in (never the words). -->
     <div class="everyone" data-everyone in:fly={{ y: -60, duration: 250 }}>
@@ -1210,7 +1232,8 @@
      moment's "🔔 Buzz now!". -->
   {#if buzzNow}
     <div class="buzz-now" data-buzz-now aria-hidden="true">
-      {#key live.buzz?.armId}<div class="bn-pill" in:scale={{ start: 0.6, duration: 250 }}>🔔 Buzz now!</div>{/key}
+      <!-- (Not after a miss: "🔔 Buzzers open" says it there, with who may still buzz.) -->
+      {#if !reopened}{#key live.buzz?.armId}<div class="bn-pill" in:scale={{ start: 0.6, duration: 250 }}>🔔 Buzz now!</div>{/key}{/if}
     </div>
   {/if}
 
@@ -1686,6 +1709,27 @@
     border-radius: 999px;
     z-index: 16;
     pointer-events: none;
+  }
+  /* After a miss: each player a filled chip, those who missed it dimmed and struck through. */
+  .everyone.reopened {
+    max-width: 1700px;
+    gap: 14px;
+    overflow: hidden;
+  }
+  .everyone .who {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 16px;
+    border-radius: 12px;
+    font-size: 38px;
+    text-decoration: none;
+  }
+  .everyone .who.out {
+    opacity: 0.45;
+    text-decoration: line-through;
+    text-decoration-thickness: 5px;
   }
   .everyone .dots {
     display: flex;

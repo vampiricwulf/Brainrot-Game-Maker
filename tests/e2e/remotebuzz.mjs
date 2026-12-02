@@ -530,6 +530,17 @@ try {
   );
   await aud.locator('.plate').waitFor({ state: 'detached' });
   assert(true, 'the plate goes');
+  // Viewers see the buzzers are open again, and who missed it: "🔔 Buzzers open" with each player, Players 2 and 3 struck
+  // through (and no "Buzz now!" pill over it).
+  const reopened = aud.locator('[data-buzzers-open]');
+  await reopened.waitFor();
+  const chips = await reopened.locator('.who').evaluateAll((els) => els.map((e) => `${e.textContent}${e.matches('s.out') ? ' (out)' : ''}`));
+  assert(
+    (await reopened.innerText()).startsWith('🔔 Buzzers open') &&
+      chips.join(' | ') === 'Player 1 | Player 2 (out) | Player 3 (out) | Zed' &&
+      (await aud.locator('[data-buzz-now] .bn-pill').count()) === 0,
+    `after the misses, viewers see "🔔 Buzzers open", the players who missed struck through (${chips.join(' | ')})`,
+  );
   // A late buzz for the old opening doesn't count.
   const n = (await sent()).length;
   await say({ t: 'buzz', armId: armed.armId, seatId: seats[0].id, rank: 1, afterMs: 0 });
@@ -543,6 +554,8 @@ try {
   await page.keyboard.press('4');
   await stateIs((s, id) => s.answering === id, (await state()).seats[3].id);
   assert(true, 'number keys pick who answers by hand (Zed, 4)');
+  await reopened.waitFor({ state: 'detached' });
+  assert(true, 'someone answering: “Buzzers open” goes (“Zed is answering” instead)');
   // ↺ Reset buzzers: nobody locked out, open for everyone.
   await page.getByRole('button', { name: '↺ Reset buzzers' }).click();
   await stateIs((s) => s.phase === 'armed' && s.lockedOut.length === 0 && !s.answering);

@@ -71,3 +71,15 @@ export function stageWords(session: Session, game: Game, live: Live): { key: str
   if (!words && !later.length) return null;
   return later.length ? { key, words, later } : { key, words };
 }
+
+/**
+ * After a miss, the buzzers open again for the others: every player, `out` for those who missed it (BuzzState.lockedOut),
+ * while they're open and nobody is answering, its answer not up and nothing over the stage. null: not now (a clue just
+ * opened, a Daily Double, a partner clue's steal, which says it its own way, ✍ Everyone answers).
+ */
+export function buzzersReopened(session: Session, live: Live): { id: string; out: boolean }[] | null {
+  const b = live.buzz;
+  if (session.phase !== 'clue' || session.revealed || session.dd || session.partner || live.answers || live.overlay || live.cover) return null;
+  if (!b || b.phase !== 'armed' || b.answering || !b.lockedOut.length) return null;
+  return session.players.map((p) => ({ id: p.id, out: b.lockedOut.includes(p.id) }));
+}

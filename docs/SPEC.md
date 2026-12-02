@@ -1744,7 +1744,10 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   nothing of the slide reaches that corner (a text box by its words, a picture, video or shape by its box; a backdrop
   filling the stage doesn't count), the slide stays full size and still under it; otherwise the slide moves down under
   it, smaller, so it never covers the first line. "Ann is answering" and the Daily Double badge, across the top middle,
-  always move the slide down. The join code keeps clear of the countdown either way.
+  always move the slide down. So does "🔔 Buzzers open" after a miss, when the buzzers open again for the rest (nobody
+  answering, the answer not shown; not a Daily Double, partner clue or ✍ clue): each player as a chip in their color,
+  those who missed it (BuzzState.lockedOut) dimmed and struck through; with "When I press U" it stands in for the
+  "🔔 Buzz now!" pill (the light around the stage stays). The join code keeps clear of the countdown either way.
 - The Final's reveal card keeps one width for the whole Final (its longest player name's, within the stage), so its
   frame stays put from one player to the next.
 - Can be opened, closed, and reopened without losing sync. On reopen, the full state is resent.
