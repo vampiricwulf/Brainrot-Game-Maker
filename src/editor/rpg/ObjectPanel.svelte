@@ -152,7 +152,7 @@
             <option value={r.field}>{game.statFields?.find((f) => f.id === r.field)?.name ?? '⚠ Deleted currency — pick another'}</option>
           {/if}
           {#each currencyFields(game) as f (f.id)}<option value={f.id}>{f.name}</option>{:else}<option value={undefined}
-              >Add a currency in 📊 Stats & items</option
+              >Add a stat spent in shops in 📊 Stats & items</option
             >{/each}
         </select>
       </div>

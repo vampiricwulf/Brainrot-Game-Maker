@@ -332,7 +332,7 @@
                   ? '⚠ Deleted stat — pick another'
                   : numbers.length
                     ? '— choose —'
-                    : 'Add a number stat in 📊 Stats & items'}</option
+                    : 'Add a number (a counter) in 📊 Stats & items'}</option
               >
             {/if}
             {#each numbers as f (f.id)}<option value={f.id}>{f.name}</option>{/each}

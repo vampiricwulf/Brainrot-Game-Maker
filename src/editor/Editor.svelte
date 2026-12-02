@@ -1634,7 +1634,7 @@
           class:optional={!statsUsed}
           aria-current={tab === 'stats' ? 'page' : undefined}
           onclick={() => openTab('stats')}
-          title={statsUsed ? 'Player stats, items and shops (every round)' : 'Optional: player stats, items and shops, for every round'}
+          title={statsUsed ? 'Stats and counters, items and shops (every round)' : 'Optional: stats and counters, items and shops, for every round'}
           >📊 Stats & items{#if !statsUsed}{' '}<span class="opt">(optional)</span>{/if}</button
         >
         <button class:active={tab === 'media'} aria-current={tab === 'media' ? 'page' : undefined} onclick={() => openTab('media')}

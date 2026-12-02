@@ -228,7 +228,7 @@ function plateText(game: Game, session: Session, playerId: string, f: StatField)
 
 /**
  * What player `playerId`'s score plate shows on its thin row, as viewers see it (the plates are on stream, so the
- * stage's eyes even in the host's own window): the counters marked "On the score plates" (not `skip`, the round's
+ * stage's eyes even in the host's own window): the counters whose Shows puts them on the plates (not `skip`, the round's
  * headline), then what they hold. Never a host-only counter, a game or opponent counter (those have plates of their own)
  * or a 🔒 secret item (not even as "an item"). The game's "Plates show" can say items only, or nothing.
  */
