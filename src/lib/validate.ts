@@ -47,6 +47,7 @@ import { toolChosen } from './tools';
 import { placeAt, type Place } from './historylabel';
 import { categoryTooLong } from './boardfit';
 import { statsProblems } from './toolset';
+import { STAGE_VIEWER, statSeenBy } from './visibility';
 import { actionProblem, allActions, objectsWhere } from './refs';
 import { dealSetupProblems, partName } from './deals';
 import type { Verdict } from './shrink/playable';
@@ -458,6 +459,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
   }
 
   out.push(...statsProblems(game), ...toolButtonProblems(game, room), ...savedCardProblems(game, room));
+  out.push(...headlineProblems(game));
   const lowering = scoreLowerers(game);
   if (lowering) out.push(lowering);
 
@@ -599,6 +601,28 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
       level: 'warn',
       player: `${plural(temporary, 'online link')} ${temporary === 1 ? 'stops' : 'stop'} working soon (temporary upload sites)`,
     });
+  return out;
+}
+
+/**
+ * A round's headline counter (the plates' big number) that can't be: one that's gone, a host-only one (never named: the
+ * check shows on stream in one window), or one that isn't each player's own number. The plates show the score then.
+ */
+function headlineProblems(game: Game): Problem[] {
+  const out: Problem[] = [];
+  game.rounds.forEach((r, i) => {
+    const id = (r as RoundRules).headline;
+    if (!id) return;
+    const f = game.statFields?.find((x) => x.id === id);
+    const why = !f
+      ? 'its headline counter is gone'
+      : !statSeenBy(f, STAGE_VIEWER)
+        ? 'its headline counter is host only'
+        : f.owner || f.type !== 'number'
+          ? `its headline “${f.name}” isn’t each player’s own number`
+          : null;
+    if (why) out.push({ text: `${r.name}: ${why}, so the plates show the score`, tab: i, level: 'warn' });
+  });
   return out;
 }
 

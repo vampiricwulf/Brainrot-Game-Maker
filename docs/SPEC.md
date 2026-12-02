@@ -1823,6 +1823,11 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   players' ("🏦 Pot", "The Boss: HP"), never a host-only one; it counts among the plates for their widths and where pops
   go (`gamePlates`). The host's tools row has a − / ＋ chip for each (none for a host-only one in one window), and its
   plate's right-click menu − 1 / ＋ 1 / ✎ Set… (the Set box never shows the value it has).
+  A round's headline counter (`RoundRules.headline`, a number each player has their own of, that viewers see) is the
+  plates' big number in that round, in its symbol, the score moving to the front of the row ("$1,200"); the stats
+  strip of an RPG or board game round shows it in the score's place. Never on the Final, the tiebreaker or the end
+  screen, and who wins still goes by the score. One that's gone, host only or not a player's own number is left out
+  (the plates show the score) and the checklist warns, never naming a host-only one (`toolset.ts` headlineField).
 - The countdown over a slide (a clue, the Final, the tiebreaker, a slides round) sits in its top-right corner. When
   nothing of the slide reaches that corner (a text box by its words, a picture, video or shape by its box; a backdrop
   filling the stage doesn't count), the slide stays full size and still under it; otherwise the slide moves down under

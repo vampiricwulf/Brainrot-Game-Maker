@@ -1149,3 +1149,26 @@ describe('Misses cost nothing, with things that can still lower a score', () => 
     expect(line(game)?.text).toBe('Misses cost nothing, but some things can still lower a score: 1 wheel slice or die face');
   });
 });
+
+describe('a round’s headline counter', () => {
+  function headed(headline: string) {
+    const game = jeopardyGame();
+    game.statFields = [
+      { id: 'pts', name: 'Points', type: 'number', audience: 'hud' },
+      { id: 'doom', name: 'Doom', type: 'number', audience: 'hidden' },
+      { id: 'pot', name: 'Pot', type: 'number', audience: 'hud', owner: 'game' },
+    ];
+    (game.rounds[0] as BoardRound).headline = headline;
+    return validate(game).filter((p) => p.text.includes('headline'));
+  }
+
+  it('a counter viewers see is fine', () => {
+    expect(headed('pts')).toEqual([]);
+  });
+
+  it('warns when it names one that’s gone, host only (never by name: it’s on stream in one window) or the game’s', () => {
+    expect(headed('gone').map((p) => [p.text, p.level])).toEqual([['Jeopardy!: its headline counter is gone, so the plates show the score', 'warn']]);
+    expect(headed('doom')[0].text).toBe('Jeopardy!: its headline counter is host only, so the plates show the score');
+    expect(headed('pot')[0].text).toBe('Jeopardy!: its headline “Pot” isn’t each player’s own number, so the plates show the score');
+  });
+});

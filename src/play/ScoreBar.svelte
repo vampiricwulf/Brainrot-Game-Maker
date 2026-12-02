@@ -5,7 +5,7 @@
   import { formatPoints, type Game, type Session } from '../lib/model';
   import { score } from '../lib/session';
   import { chipWidth, plateRow, plateRowRoom, plateScores } from './flow';
-  import { counterName, formatStat, gamePlates, plateThings, statColor, statValue, type PlateThing } from '../lib/toolset';
+  import { counterName, formatStat, gamePlates, headlineField, plateThings, statColor, statNumber, statValue, type PlateThing } from '../lib/toolset';
   import { GAME_OWNER } from '../lib/model';
   import { mediaUrls } from '../lib/media.svelte';
   import { secondClick } from '../lib/oneshot';
@@ -74,15 +74,24 @@
    * Every score as its plate shows it, short enough for the plate's room (its padding is .score's below: 24px on a pill
    * plate, else 8px), as it counts to a new one.
    */
+  /**
+   * The round's headline counter (RoundRules.headline): the plates' big number in its place, the score going onto the row
+   * (first). Not on the Final or the end screen. The leader glow still goes by the score.
+   */
+  const head = $derived(headlineField(game, session));
+  /** Each plate's big number: the headline counter's, else the score. */
+  const big = $derived(session.players.map((p) => (head ? statNumber(game, session, p.id, head) : score(session, p.id))));
   const shown = $derived(
-    plateScores(
-      session.players.map((p) => ticker.at(p.id, score(session, p.id), fresh)),
-      sym,
-      reserve,
-      1920,
-      pad,
-      extras.length,
-    ),
+    head
+      ? plateScores(big, head.symbol ?? '', reserve, 1920, pad, extras.length)
+      : plateScores(
+          session.players.map((p) => ticker.at(p.id, score(session, p.id), fresh)),
+          sym,
+          reserve,
+          1920,
+          pad,
+          extras.length,
+        ),
   );
   const NAME = 36;
   const NAME_MIN = 28;
@@ -91,7 +100,12 @@
    * fits ("+N" for the rest). The row is there on every plate once any has something, so the scores line up; a plain
    * game has none, and its plates are as they always were.
    */
-  const things = $derived(session.players.map((p) => plateThings(game, session, p.id)));
+  const things = $derived(
+    session.players.map((p): PlateThing[] => [
+      ...(head ? [{ kind: 'stat' as const, id: '·score', text: formatPoints(score(session, p.id), sym) }] : []),
+      ...plateThings(game, session, p.id, head?.id),
+    ]),
+  );
   const rowOn = $derived(things.some((t) => t.length > 0));
   const chipText = (t: PlateThing) => (t.kind === 'stat' ? t.text : `${t.icon && mediaUrls[t.icon] ? '' : t.name.slice(0, 10)}${t.qty > 1 ? `×${t.qty}` : ''}`);
   const rows = $derived.by(() => {
@@ -110,7 +124,7 @@
 <div class="bar" bind:this={barEl} style:padding-right={reserve ? `${24 + reserve}px` : undefined}>
   <!-- (A double-click on a plate is one click: it never makes them the picker and takes it away again.) -->
   {#each session.players as p, i (p.id)}
-    {@const s = score(session, p.id)}
+    {@const s = big[i]}
     <button
       class="plate"
       class:picker={litId === p.id}
@@ -145,7 +159,7 @@
       {/if}
       <span class="score" class:neg={s < 0}>
         <span class="fit" use:autofit={{ size: 64, min: 22, noBreak: true, enabled: true, text: String(s) }}
-          ><span class="nm" title={formatPoints(s, sym)}>{shown[i]}</span></span
+          ><span class="nm" title={head ? `${head.name} ${formatStat(head, s)}` : formatPoints(s, sym)}>{shown[i]}</span></span
         >
       </span>
       {#if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}

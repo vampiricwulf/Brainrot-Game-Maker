@@ -14,6 +14,7 @@ import {
   type ItemDef,
   type OpenClue,
   type PartnerState,
+  type RoundRules,
   type ScoreEvent,
   type Screen,
   type Session,
@@ -196,6 +197,18 @@ export function plateThings(game: Game, session: Session, playerId: string, skip
     out.push({ kind: 'item', id: e.id, item: e.item, name: entryName(game, e), icon: def?.icon, qty: e.qty });
   }
   return out;
+}
+
+/**
+ * The round's headline counter (RoundRules.headline): the big number on the plates (and the stats strip) in place of
+ * the score, which goes onto the plates' row. Only a number each player has their own of, that viewers see; never on
+ * the Final, the tiebreaker or the end screen. (Who wins still goes by the score: standings() doesn't change.)
+ */
+export function headlineField(game: Game, session: Session): StatField | undefined {
+  if (session.phase === 'final' || session.phase === 'tiebreaker' || session.phase === 'end') return undefined;
+  const id = (game.rounds[session.currentRound] as RoundRules | undefined)?.headline;
+  const f = id ? playerFields(game).find((x) => x.id === id) : undefined;
+  return f?.type === 'number' && statSeenBy(f, STAGE_VIEWER) ? f : undefined;
 }
 
 /**

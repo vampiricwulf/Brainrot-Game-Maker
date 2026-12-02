@@ -572,6 +572,9 @@ interface StatField {
     `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both. A game or opponent counter on the
     plates gets a plate of its own after the players', and a − / ＋ chip on the host's tools row (in one window none for
     a host-only one); its plate's right-click has − 1 / ＋ 1 / ✎ Set….
+  - A round's **headline counter** (`RoundRules.headline`) is the big number on the plates (and the stats strip) in
+    that round, the score moving onto the row; not on the Final or the end screen, and standings still go by the score.
+    The checklist warns about one that's gone, host only, or not each player's own number.
 - **Score vs currency:** the score stays the score. **Convert** (on the player card or the Stats menu) moves an amount
   between the score and a currency field at a rate chosen at conversion time. Example: "Jeopardy winnings → gold at
   100:1". It is logged as one undoable step.

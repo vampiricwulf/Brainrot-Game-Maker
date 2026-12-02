@@ -76,6 +76,7 @@ import {
   statNumber,
   plateThings,
   gamePlates,
+  headlineField,
 } from './toolset';
 
 /** How many of catalog item `item` a player holds (all stacks). */
@@ -1400,5 +1401,47 @@ describe('Forge Phase 1: the score plates’ thin row', () => {
     expect(gamePlates(game).map((f) => f.id)).toEqual(['pot']);
     game.statFields!.push({ ...newStatField('Boss HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', start: 20, onPlates: true, audience: 'hidden' });
     expect(gamePlates(game).map((f) => f.id)).toEqual(['pot']);
+  });
+});
+
+describe('Forge Phase 1: a round’s headline counter', () => {
+  function headed() {
+    const game = jeopardyGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    game.statFields = [
+      { ...newStatField('Points'), id: 'pts', start: 3, symbol: '⭐' },
+      { ...newStatField('Doom'), id: 'doom', audience: 'hidden' },
+      { ...newStatField('Pot'), id: 'pot', owner: 'game' },
+      { ...newStatField('Class', 'text'), id: 'cls' },
+    ];
+    (game.rounds[0] as BoardRound).headline = 'pts';
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    return { game, session, round: game.rounds[0] as BoardRound };
+  }
+
+  it('is the big number in its round: a player’s own number viewers see', () => {
+    const { game, session, round } = headed();
+    expect(headlineField(game, session)?.id).toBe('pts');
+    for (const bad of ['doom', 'pot', 'cls', 'gone']) {
+      round.headline = bad;
+      expect(headlineField(game, session)).toBeUndefined();
+    }
+    delete round.headline;
+    expect(headlineField(game, session)).toBeUndefined();
+  });
+
+  it('never on the Final or the end screen', () => {
+    const { game, session } = headed();
+    session.phase = 'final';
+    expect(headlineField(game, session)).toBeUndefined();
+    session.phase = 'end';
+    expect(headlineField(game, session)).toBeUndefined();
+  });
+
+  it('leaves the plates’ row to the score: the headline isn’t a chip there', () => {
+    const { game, session } = headed();
+    game.statFields![0].onPlates = true;
+    expect(plateThings(game, session, 'a', 'pts')).toEqual([]);
   });
 });

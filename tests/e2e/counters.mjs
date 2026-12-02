@@ -151,6 +151,18 @@ try {
   await until(async () => (await gamePlates.nth(1).innerText()).includes('7'));
   assert(true, '✎ Set… makes it 7');
 
+  section('A round’s headline counter: the big number on the plates, the score on the row');
+  await play((game) => {
+    counters(game);
+    game.rounds[0].headline = 'f_tix';
+  });
+  await rows().first().waitFor();
+  const big = (await plates().first().locator('.score').innerText()).trim();
+  const first = (await rows().first().locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
+  assert(big.includes('2') && !big.includes('$'), `Ann’s plate’s big number is her Tickets (${big})`);
+  assert(first.length === 1 && first[0] === '$0', `her score is on the row, Tickets not twice (${first})`);
+  assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size');
+
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {
   await failureShots('counters', [page]);

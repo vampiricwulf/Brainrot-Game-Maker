@@ -3,7 +3,7 @@
   import { textOn } from '../../lib/colors';
   import { formatPoints, type Game, type Player, type Session } from '../../lib/model';
   import { score } from '../../lib/session';
-  import { formatStat, statColor, statValue } from '../../lib/toolset';
+  import { formatStat, headlineField, statColor, statValue } from '../../lib/toolset';
   import { shownStats, STAGE_VIEWER } from '../../lib/visibility';
   import Avatar from '../../lib/rpg/Avatar.svelte';
   import { dropHover } from '../dragdrop.svelte';
@@ -26,7 +26,9 @@
     draggable?: boolean;
   } = $props();
   // (What viewers see: the stats on the strip, never a 🔒 host-only one, nor a game's or opponent's counter.)
-  const fields = $derived(shownStats(game, STAGE_VIEWER, 'hud'));
+  /** The round's headline counter: the big number in the score's place (the score after it, small). */
+  const head = $derived(headlineField(game, session));
+  const fields = $derived(shownStats(game, STAGE_VIEWER, 'hud').filter((f) => f.id !== head?.id));
   // Smaller cards when there's a lot on them. Always one row (the stage is scaled into the room above it, so a second
   // row would only shrink the play): past 6 players the cards are compact and share the width; past 9 they drop the
   // avatar (the name, in the player's colour, is on the card).
@@ -56,7 +58,10 @@
       <div class="info">
         <div class="name" style:background={p.color} style:color={textOn(p.color)}>{p.name}</div>
         <div class="stats">
-          {#if showScore}<span class="score">{formatPoints(score(session, p.id), game.settings.currencySymbol)}</span>{/if}
+          {#if head}<span class="score" title={head.name}>{formatStat(head, statValue(game, session, p.id, head))}</span>{#if showScore}<span class="num"
+                >{formatPoints(score(session, p.id), game.settings.currencySymbol)}</span
+              >{/if}
+          {:else if showScore}<span class="score">{formatPoints(score(session, p.id), game.settings.currencySymbol)}</span>{/if}
           {#each fields as f (f.id)}
             {@const v = statValue(game, session, p.id, f)}
             {#if f.type === 'number' && f.display === 'bar' && f.max}
