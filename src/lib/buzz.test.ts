@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
+import { newBoardGameRound } from './boardgame';
 import {
   newImageEl,
   newTextEl,
@@ -449,6 +450,28 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(hostState(game, session, newBuzz(), 0).over).toBe(true);
     session.phase = 'board';
     expect(hostState(game, session, newBuzz(), 0).over).toBeUndefined();
+  });
+
+  it('phoneStatus: a board game round says whose turn it is, and "Your turn!" on that player’s phone', () => {
+    const { game, session } = setup();
+    const round = newBoardGameRound('Race');
+    game.rounds.push(round);
+    session.currentRound = game.rounds.length - 1;
+    session.intro = null;
+    session.phase = 'boardgame';
+    // (No turn order yet: the round's name, as before.)
+    expect(phoneStatus(game, session)).toEqual({ text: 'Race' });
+    session.boardgames = { [round.id]: { positions: {}, order: ['a', 'b'], turn: 1 } };
+    expect(phoneStatus(game, session)).toEqual({ text: 'Bo’s turn', seats: ['b'], seatsText: 'Your turn! Race' });
+    // A room that takes a small line: "Your turn!" is the big line, the round's name under it.
+    expect(phoneStatus(game, session, false, { cards: true })).toEqual({ text: 'Bo’s turn', seats: ['b'], seatsText: 'Your turn!', seatsSub: 'Race' });
+    game.settings.buzzTeams = true;
+    expect(phoneStatus(game, session, false, { cards: true })?.seatsText).toBe('Your team’s turn!');
+    game.settings.buzzTeams = false;
+    // A player who left: nobody's turn to say.
+    session.boardgames[round.id].order = ['zz'];
+    session.boardgames[round.id].turn = 0;
+    expect(phoneStatus(game, session)).toEqual({ text: 'Race' });
   });
 
   it('phoneStatus: the tiebreaker clue greys the buttons (the tied players answer out loud)', () => {

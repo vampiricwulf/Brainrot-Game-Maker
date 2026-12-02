@@ -236,7 +236,8 @@ export { SETTING_UP };
 
 /**
  * A short line for the phones about what's on screen when nobody buzzes: the round starting, who picks, a Daily Double
- * (its player sees "you're up"), a partner clue (who plays which part), a Final, an RPG or board game round, the end.
+ * (its player sees "you're up"), a partner clue (who plays which part), a Final, an RPG round, whose turn it is in a board game
+ * round (that player sees "Your turn!"), the end.
  * Null during an ordinary clue. `room.cards`: the buzzer room takes cards, so its phones also grey their button and
  * show a small line under the big one (status.off, sub, seatsSub) on a partner clue. `room.partnerWheel`: the partner
  * wheel is up on stage (the picker's phone says it's spinning for their partner only then).
@@ -295,8 +296,18 @@ export function phoneStatus(
       // (During the wagers each phone in it shows its wager box under this, which says so.)
       return { text: n };
     }
+    case 'boardgame': {
+      // Whose turn it is (the stage's banner says so too): "Your turn!" on that player's phone, the round's name under it.
+      if (!round) return null;
+      const name = roundName(round, session.currentRound);
+      const bs = session.boardgames?.[round.id];
+      const id = bs?.order[bs.turn];
+      const who = nameOf(id);
+      if (!who || !id) return { text: name };
+      const turn = teamsOn(game.settings) ? 'Your team’s turn!' : 'Your turn!';
+      return { text: `${who}’s turn`, seats: [id], ...(room.cards ? { seatsText: turn, seatsSub: name } : { seatsText: `${turn} ${name}` }) };
+    }
     case 'rpg':
-    case 'boardgame':
     case 'slides':
       return round ? { text: roundName(round, session.currentRound) } : null;
     case 'tiebreaker': {
