@@ -610,7 +610,7 @@ export function createPregame(host: PregameHost) {
   const RULES = [
     'allowNegativeScores',
     'deductOnWrong',
-    'pickerFollowsAward',
+    'picker',
     'currencySymbol',
     'maxPlayers',
     'defaultTimerSeconds',

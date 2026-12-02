@@ -49,6 +49,19 @@ describe('a player’s right-click menu', () => {
     expect(labels(playerMenu(host, 'b'))).toContain('★ No picker');
   });
 
+  it('the picker’s menu passes the pick on: ⏭ Pass to the next seat (Shift+P), under ★ No picker', () => {
+    const { host, session, asked } = playing(() => newRound('Jeopardy!'));
+    const withNext: PlayerMenuHost = { ...host, nextPicker: () => asked.push('next') };
+    session.currentPickerId = 'c';
+    const items = playerMenu(withNext, 'c');
+    expect(labels(items)).toEqual(['Cat', 'Select', '★ No picker', '⏭ Pass to Ann', '✎ Set the score…']);
+    expect(items.find((i) => 'label' in i && i.label === '⏭ Pass to Ann')).toMatchObject({ keys: 'Shift+P' });
+    click(items, '⏭ Pass to Ann');
+    expect(asked).toEqual(['next']);
+    // (Not on anyone else's menu.)
+    expect(labels(playerMenu(withNext, 'a'))).not.toContain('⏭ Pass to Bob');
+  });
+
   it('shows the keys that do the same: their number to select them, P then it for the picker', () => {
     const { host } = playing(() => newRound('Jeopardy!'));
     const keys = (items: MenuEntry[]) => items.map((i) => ('label' in i ? (i.keys ?? '') : ''));

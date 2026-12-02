@@ -11,6 +11,7 @@ import {
   mainButton,
   noDailyDoubles,
   openGameFile,
+  openMenu,
   playWithPlayers,
   leaveAnswer,
   confirmStrip,
@@ -23,6 +24,7 @@ import {
   finalControlsIn,
   hostPanelIn,
   playerRowsIn,
+  setRoundRule,
   roundTabsIn,
   stageBoxIn,
   statusLineIn,
@@ -97,7 +99,7 @@ try {
   assert((await roundNames()).at(-1) === 'Final round 2', 'a second Final gets its own name');
   await page.locator('.grid input[data-round-name]').fill('Midgame Wager');
   // TV rule for this one: players with $0 sit it out.
-  await page.getByLabel('Players with a score of 0 or less can play it').uncheck();
+  await setRoundRule(page, '[data-round-nonpositive]', 'sit');
   // Answers on paper for this one: a step named so (↶ Undo says it), and Ctrl+Z ticks it again.
   const typed = page.getByLabel('✍ Players type their answers on their phones');
   const finalMust = page.getByLabel('🚫 No Pass (everyone must play)');
@@ -759,13 +761,13 @@ try {
   const seatLine = () => statusLineIn(p3).innerText();
   await until(async () => (await seatLine()).includes('Ann picks (in seat order: Bob next) · pick a tile'), 'a seat round: the first seat picks');
   assert(!(await seatLine()).includes('Who picks first?'), 'a round played in seat order never asks who picks first');
-  // The rule's words and its ⏭ keep the status line one line at 1024px wide (the words cut short, whole in the tooltip).
+  // The rule's words on the ★ picker chip keep the status line one line at 1024px wide (cut short, whole in the tooltip).
   await p3.setViewportSize({ width: 1024, height: 700 });
   await until(async () => {
     const how = await statusLineIn(p3).locator('.how').first().boundingBox();
-    const next = await statusLineIn(p3).locator('[data-next-picker]').boundingBox();
-    return !!how && !!next && how.height < 30 && Math.abs(how.y + how.height / 2 - (next.y + next.height / 2)) < 4;
-  }, '1024px wide: “Ann picks (in seat order: Bob next) · pick a tile” and its ⏭ on one line');
+    const chip = await statusLineIn(p3).locator('[data-picker-chip]').boundingBox();
+    return !!how && !!chip && how.height < 30 && Math.abs(how.y + how.height / 2 - (chip.y + chip.height / 2)) < 4;
+  }, '1024px wide: “★ Ann picks (in seat order: Bob next) · pick a tile” on one line');
   await p3.setViewportSize({ width: 1400, height: 900 });
   // (The keys are on the board's first open tile once it's up: Enter opens it.)
   await p3.waitForFunction(() => document.activeElement?.matches('.stage-box .board .tile:not(.used)'));
@@ -778,8 +780,11 @@ try {
   await mainButton(p3, /Done/).waitFor();
   await p3.keyboard.press('Shift+Escape');
   await until(async () => (await seatLine()).includes('Ann picks'), 'Ctrl+Z on the close gives the pick back (the tile put back)');
-  await statusLineIn(p3).locator('[data-next-picker]').click();
-  await until(async () => (await seatLine()).includes('Bob picks'), '⏭ passes the pick to the next seat');
+  await statusLineIn(p3).locator('[data-picker-chip]').click();
+  await openMenu(p3)
+    .getByRole('menuitem', { name: /⏭ Pass to Bob/ })
+    .click();
+  await until(async () => (await seatLine()).includes('Bob picks'), 'the ★ chip’s ⏭ passes the pick to the next seat');
   await p3.keyboard.press('Shift+P');
   await p3.keyboard.press('Shift+P');
   await until(async () => (await seatLine()).includes('Ann picks'), 'Shift+P twice more: the last seat wraps round to the first');

@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import { app } from '../lib/app.svelte';
+  import GameRulesLink from './GameRulesLink.svelte';
   import { followClueText } from '../lib/cluetext';
   import { step as record } from '../lib/history.svelte';
   import { RememberedFold } from '../lib/fold.svelte';
@@ -318,6 +319,7 @@
             <option value="off">No steal</option>
           </select>
         </label>
+        {#if app.screen !== 'play'}<GameRulesLink />{/if}
       </div>
       <div class="line">
         <label class="field">

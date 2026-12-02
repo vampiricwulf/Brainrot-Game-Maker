@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { newFinalRound, newGame, newRound, newSlidesRound } from './model';
+import { newFinalRound, newGame, newRound, newSlidesRound, type BoardRound, type FinalRound } from './model';
 import { floored, missesFree, missesFreeNow, missLoss, type ScoreSource } from './rules';
+import { gameRulesGist, roundOverrides, roundRulesGist, roundRulesTip } from './rulesgist';
 
 function game(gameRule: boolean, roundRule?: boolean) {
   const g = newGame();
@@ -70,5 +71,64 @@ describe('floored: never down from play, spending allowed', () => {
     ['host', true, 0, 2, -3, -2],
   ] as const)('%s, neverDown %s, min %s, from %s by %s: %s', (source, neverDown, min, before, delta, taken) => {
     expect(floored(delta, before, { min, neverDown }, source)).toBe(taken);
+  });
+});
+
+describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’s fold, the ⚖ tooltip, the notes', () => {
+  const plate = (id: string, name: string, audience: 'hud' | 'hidden') => ({ id, name, type: 'number' as const, default: 0, audience });
+
+  it('⚖ Game rules’ gist names every rule that isn’t the default', () => {
+    const g = newGame();
+    expect(gameRulesGist(g.settings)).toBe('No countdown · 8 players at most · Negative scores');
+    Object.assign(g.settings, { missesFree: true, placement: [5, 3, 1], picker: 'seat', finalClassic: true, partnerSteal: true, deductOnWrong: false });
+    expect(gameRulesGist(g.settings, { teams: true, hasFinal: true })).toBe(
+      'No countdown · 8 teams at most · Negative scores · Misses cost nothing · 🏅 5, 3, 1 · In seat order · Classic Final · Partner steals · No quick ✔/✘',
+    );
+    // (No Final: the Classic Final isn't said.)
+    expect(gameRulesGist(g.settings)).not.toContain('Classic Final');
+  });
+
+  it('a round’s fold: its own rules, then the rest as ⚖ Game rules have them', () => {
+    const g = game(true);
+    const board = g.rounds[0] as BoardRound;
+    expect(roundRulesGist(g, board)).toBe('As ⚖ Game rules: misses cost nothing · 🏅 N down to 1 · whoever scores picks next');
+    board.missesFree = false;
+    board.picker = 'alternate';
+    expect(roundRulesGist(g, board)).toBe('Misses cost points · Whoever scores, else the next seat · as ⚖ Game rules: 🏅 N down to 1');
+    board.placement = [3, 2, 1];
+    expect(roundRulesGist(g, board)).toBe('Misses cost points · 🏅 3, 2, 1 · Whoever scores, else the next seat');
+    // A Final: misses, and who at 0 or less plays (as the Classic Final says, else its own).
+    const final = g.rounds[2] as FinalRound;
+    expect(roundRulesGist(g, final)).toBe('As ⚖ Game rules: misses cost nothing · at 0 or less: can play');
+    g.settings.finalClassic = true;
+    expect(roundRulesGist(g, final)).toBe('As ⚖ Game rules: misses cost nothing · at 0 or less: sit it out');
+    final.nonPositive = 'play';
+    expect(roundRulesGist(g, final)).toBe('At 0 or less: can play · as ⚖ Game rules: misses cost nothing');
+  });
+
+  it('the big number is named only when viewers can see it (on stream in one window)', () => {
+    const g = game(false);
+    g.statFields = [plate('s', 'Stars', 'hud'), plate('h', 'Secret', 'hidden')];
+    const board = g.rounds[0] as BoardRound;
+    board.headline = 's';
+    expect(roundRulesGist(g, board)).toContain('Plates: Stars');
+    board.headline = 'h';
+    expect(roundRulesGist(g, board)).toContain('Plates: ⚠ a counter viewers can’t see');
+    expect(roundRulesGist(g, board)).not.toContain('Secret');
+    expect(roundRulesTip(g, board)).not.toContain('Secret');
+    board.headline = 'gone';
+    expect(roundRulesGist(g, board)).toContain('Plates: ⚠ a deleted counter');
+  });
+
+  it('the ⚖ tooltip and the notes beside ⚖ Game rules: what the round sets otherwise', () => {
+    const g = game(false, true);
+    expect(roundRulesTip(g, g.rounds[0])).toBe('This round: misses cost nothing');
+    expect(roundRulesTip(g, g.rounds[1])).toBe('This round: as ⚖ Game rules say');
+    expect(roundRulesTip(g, undefined)).toBe('This round: as ⚖ Game rules say');
+    (g.rounds[0] as BoardRound).picker = 'seat';
+    expect(roundOverrides(g, g.rounds[0])).toEqual({ missesFree: 'this round: misses cost nothing', picker: 'this round: in seat order' });
+    (g.rounds[2] as FinalRound).nonPositive = 'sit';
+    expect(roundOverrides(g, g.rounds[2])).toEqual({ finalClassic: 'this round: at 0 or less: sit it out' });
+    expect(roundOverrides(g, undefined)).toEqual({});
   });
 });

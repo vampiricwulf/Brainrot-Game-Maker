@@ -175,12 +175,13 @@
     onjudge,
     onrolloff,
     onwhofirst,
-    onnextpicker,
+    onpickermenu,
     onlog,
     logOpen = false,
     onplayers,
     playersCards = false,
     onrules,
+    rulesTip = '',
     onhide,
     onexit,
     onaudience,
@@ -333,8 +334,8 @@
     onrolloff?: (ids: string[]) => void;
     /** 🏁 Roll for it (the board's "Who picks first?"): everyone rolls for who picks first. */
     onwhofirst?: () => void;
-    /** ⏭ Next picker (Shift+P): the next seat picks (a round played in seat order or alternately). */
-    onnextpicker?: () => void;
+    /** The board's ★ picker chip, clicked: its menu (★ a player, ⏭ Pass to the next seat, 🏁 Roll for it, the rule). */
+    onpickermenu?: (e: MouseEvent) => void;
     /** Open or close the 📜 Log (with a tab: open it on that tab). */
     onlog: (tab?: LogTab) => void;
     /** The 📜 Log is open (its button shows it pressed). */
@@ -344,6 +345,8 @@
     playersCards?: boolean;
     /** ⚖ Game rules, mid-game (a window). */
     onrules: () => void;
+    /** What the round being played sets apart from ⚖ Game rules, for the ⚖ button's tooltip ("This round: misses cost nothing"). */
+    rulesTip?: string;
     onhide: () => void;
     /** Leave the game: `keep`, it stays saved to resume later; else it's discarded. */
     onexit: (keep: boolean) => void;
@@ -1405,35 +1408,34 @@
       {:else}
         <!-- (The tile the keys are on, named: Enter opens it. Left out of what's said: the tile says it itself.) -->
         {@const keys = touchScreen.on ? '' : keyTileName ? `Enter opens ${keyTileName} · arrows move` : '(arrows + Enter)'}
-        <!-- Who picks, in words, with the round's rule (picker.ts; not a secret: the stage's plate glows for them too).
-             Nobody yet on a fresh board with two or more players: who picks first, rolled for or starred (not in a round
-             played in seat order: its first seat picks). -->
+        <!-- Who picks, in words, with the round's rule (picker.ts; not a secret: the stage's plate glows for them too), on
+             the ★ picker chip: its menu ★ makes another player the picker, ⏭ passes to the next seat (Shift+P), 🏁 rolls
+             for it, and says the rule. Nobody yet on a fresh board with two or more players: who picks first, rolled for
+             or starred (not in a round played in seat order: its first seat picks). -->
         {@const picker = session.players.find((p) => p.id === session.currentPickerId)}
         {@const policy = pickerPolicy(game, session.currentRound)}
-        {@const turns = (policy === 'seat' || policy === 'alternate') && session.players.length >= 2 && !!onnextpicker}
+        {#snippet chip(words: string)}{#if onpickermenu}<button
+              class="small ghost picker-chip"
+              data-picker-chip
+              aria-haspopup="menu"
+              onclick={onpickermenu}
+              title="Who picks: ★ another {teams ? 'team' : 'player'}, ⏭ pass to the next seat (Shift+P), 🏁 roll for it">★ {words}</button
+            >{:else}{words}{/if}{/snippet}
         {#if picker}
-          {@const say = `${pickerSays(game, session) ?? `${picker.name} picks`} · pick a tile`}
-          <span class="muted how" title={keys ? `${say} ${keys}` : say} use:tinyCut
-            >{say}{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
-          >{#if turns}<button
-              class="small ghost"
-              data-next-picker
-              onclick={onnextpicker}
-              aria-label="Next picker"
-              title="Next picker: the next seat picks (Shift+P)">⏭</button
-            >{/if}
-        {:else if turns && policy === 'seat'}
+          {@const words = pickerSays(game, session) ?? `${picker.name} picks`}
+          <span class="muted how" title={`${words} · pick a tile${keys ? ` ${keys}` : ''}`} use:tinyCut
+            >{@render chip(words)} · pick a tile{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
+          >
+        {:else if policy === 'seat' && session.players.length >= 2}
           <span class="muted how" title="Nobody picks: ⏭ the first seat picks (Shift+P){keys ? ` · ${keys}` : ''}" use:tinyCut
-            >Nobody picks <button class="small ghost" data-next-picker onclick={onnextpicker} title="Next picker: the first seat picks (Shift+P)"
-              >⏭ Next picker</button
-            >{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
+            >{@render chip('Who picks?')}{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
           >
         {:else if session.players.length >= 2 && !used.length && policy !== 'seat'}
           <span
             class="muted how"
             title="Who picks first? 🏁 Roll for it, or ★ a {teams ? 'team' : 'player'} (right-click them, or P then their number){keys ? ` · ${keys}` : ''}"
             use:tinyCut
-            >Who picks first?{#if onwhofirst}{' '}<button
+            >{@render chip('Who picks first?')}{#if onwhofirst}{' '}<button
                 class="small ghost"
                 data-who-first
                 onclick={onwhofirst}
@@ -2349,7 +2351,11 @@
         title={playersCards ? `${teams ? 'Teams' : 'Players'}: the list, with each one’s stats and items (I)` : teams ? 'Teams' : 'Players'}
         >👥 <span class="txt">{teams ? 'Teams' : 'Players'}</span></button
       >
-      <button onclick={onrules} title="⚖ Game rules: scoring, most players, the countdown, the round intro">⚖ <span class="txt">Rules</span></button>
+      <button
+        onclick={onrules}
+        title="⚖ Game rules and this round's own: scoring, who picks next, the Final…{rulesTip ? ` · ${rulesTip}` : ''}"
+        data-rules-button>⚖ <span class="txt">Rules</span></button
+      >
     </span>
     <span class="divider" aria-hidden="true"></span>
     <span class="group g-screen">

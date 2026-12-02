@@ -98,6 +98,7 @@ import {
   logZero,
   finalCostNothing,
   finalLetsNonPositive,
+  finalSitsOutBy,
   applyRank,
 } from './session';
 import { finalNextStep, lastAction, logged, redoAction, revealStep, setPicker, undoAction } from './toolset';
@@ -109,7 +110,7 @@ function setup(players = 3) {
   const game = jeopardyGame();
   for (let i = 0; i < players; i++) game.players.push({ id: newId(), name: `P${i + 1}`, color: `#00000${i}` });
   // These tests go by the TV rule: players with 0 or less sit out the Final.
-  for (const r of game.rounds) if (r.mode === 'final') r.allowNonPositive = false;
+  for (const r of game.rounds) if (r.mode === 'final') r.nonPositive = 'sit';
   const session = newSession(game);
   const [a, b, c] = session.players.map((p) => p.id);
   return { game, session, a, b, c };
@@ -1176,9 +1177,9 @@ describe('final wagers', () => {
     expect(session.phase).toBe(game.rounds.length > 2 ? 'board' : 'end');
   });
 
-  it('lets players with 0 or less play a Final that allows it (the default for a new one)', () => {
+  it('lets players with 0 or less play a Final that goes by ⚖ Game rules (a new one), the Classic Final off', () => {
     const { game, session, a, b, c } = setup();
-    for (const r of game.rounds) if (r.mode === 'final') r.allowNonPositive = newFinalRound().allowNonPositive;
+    for (const r of game.rounds) if (r.mode === 'final') r.nonPositive = newFinalRound().nonPositive;
     applyScore(session, game, [a], 1000, 'x');
     applyScore(session, game, [b], -200, 'x');
     goToRound(session, game, 1);
@@ -1187,7 +1188,7 @@ describe('final wagers', () => {
 
   it('fills in nothing for players at 0 or less: they can wager up to $2,000', () => {
     const { game, session, a, b, c } = setup();
-    for (const r of game.rounds) if (r.mode === 'final') r.allowNonPositive = true;
+    for (const r of game.rounds) if (r.mode === 'final') r.nonPositive = 'play';
     applyScore(session, game, [a], 1000, 'x');
     applyScore(session, game, [b], -200, 'x');
     goToRound(session, game, 1);
@@ -1201,7 +1202,7 @@ describe('final wagers', () => {
   it('fills in a wager of 0 for players who have nothing to wager (a game whose wagers go up to their score only)', () => {
     const { game, session, a, b, c } = setup();
     game.settings.wagerFloor = 0;
-    for (const r of game.rounds) if (r.mode === 'final') r.allowNonPositive = true;
+    for (const r of game.rounds) if (r.mode === 'final') r.nonPositive = 'play';
     applyScore(session, game, [a], 1000, 'x');
     applyScore(session, game, [b], -200, 'x');
     goToRound(session, game, 1);
@@ -1216,7 +1217,7 @@ describe('final wagers', () => {
 
   it('leaves a wager that is already in (typed before going back to the round before)', () => {
     const { game, session, a, b } = setup();
-    for (const r of game.rounds) if (r.mode === 'final') r.allowNonPositive = true;
+    for (const r of game.rounds) if (r.mode === 'final') r.nonPositive = 'play';
     applyScore(session, game, [a], 1000, 'x');
     goToRound(session, game, 1);
     session.final!.wagers[b] = 50;
@@ -1227,7 +1228,7 @@ describe('final wagers', () => {
   it('drops a filled-in 0 when the player has something to wager after going back a round; keeps who sent a wager', () => {
     const { game, session, a, b, c } = setup();
     game.settings.wagerFloor = 0;
-    for (const r of game.rounds) if (r.mode === 'final') r.allowNonPositive = true;
+    for (const r of game.rounds) if (r.mode === 'final') r.nonPositive = 'play';
     applyScore(session, game, [a], 1000, 'x');
     goToRound(session, game, 1);
     expect(session.final!.wagers[b]).toBe(0);
@@ -1255,7 +1256,7 @@ describe('final wagers', () => {
 
   it('takes in a player added on the wager screen if their score lets them play (not one the host ticked out)', () => {
     const { game, session, a, b, c } = setup();
-    for (const r of game.rounds) if (r.mode === 'final') r.allowNonPositive = true;
+    for (const r of game.rounds) if (r.mode === 'final') r.nonPositive = 'play';
     applyScore(session, game, [a], 500, 'x');
     goToRound(session, game, 1);
     finalChoose(session, game, c, false);
@@ -1267,7 +1268,7 @@ describe('final wagers', () => {
     expect([session.final!.wagers[d], session.final!.wagerFrom?.[d], finalWagerCap(session, game, d)]).toEqual([undefined, undefined, 2000]);
     expect(session.final!.order.indexOf(d)).toBeLessThan(session.final!.order.indexOf(a));
     // Under the TV rule a newcomer at $0 sits out; nobody comes in once the question is up.
-    (game.rounds[1] as FinalRound).allowNonPositive = false;
+    (game.rounds[1] as FinalRound).nonPositive = 'sit';
     const e = newId();
     session.players.push({ id: e, name: 'P5', color: '#000005', startScore: 0 });
     finalTakeNewcomers(session, game, game.rounds[1] as FinalRound, [e]);
@@ -1312,7 +1313,7 @@ describe('final wagers', () => {
   it('reads a session saved on the old category step as the wager screen', () => {
     const { game, session, a, c } = setup();
     game.settings.wagerFloor = 0;
-    for (const r of game.rounds) if (r.mode === 'final') r.allowNonPositive = true;
+    for (const r of game.rounds) if (r.mode === 'final') r.nonPositive = 'play';
     applyScore(session, game, [a], 500, 'x');
     goToRound(session, game, 1);
     session.final!.wagers = {};
@@ -1420,15 +1421,30 @@ describe('final wagers', () => {
     expect(finalWagerEditable(session, a)).toBe(false);
   });
 
-  it('carries the old game setting over to each Final round', () => {
+  it('carries the old game setting, and the old tick, over to each Final round’s own rule', () => {
+    const final = (g: Game) => g.rounds.find((r) => r.mode === 'final') as FinalRound & { allowNonPositive?: boolean };
     const old = jeopardyGame();
-    for (const r of old.rounds) if (r.mode === 'final') delete r.allowNonPositive;
-    (old.settings as unknown as Record<string, unknown>).finalAllowNonPositive = true;
-    const g = migrateGame(JSON.parse(JSON.stringify(old)));
-    expect(g.rounds.filter((r) => r.mode === 'final').map((r) => (r as FinalRound).allowNonPositive)).toEqual([true]);
-    expect('finalAllowNonPositive' in g.settings).toBe(false);
-    delete (old.settings as unknown as Record<string, unknown>).finalAllowNonPositive;
-    expect((migrateGame(JSON.parse(JSON.stringify(old))).rounds.find((r) => r.mode === 'final') as FinalRound).allowNonPositive).toBe(false);
+    delete final(old).nonPositive;
+    const load = (over: Record<string, unknown>, tick?: boolean) => {
+      const file = JSON.parse(JSON.stringify(old));
+      Object.assign(file.settings, over);
+      if (tick !== undefined) final(file).allowNonPositive = tick;
+      return migrateGame(file);
+    };
+    // The old game setting: on, they play as ⚖ Game rules say (nothing saved); off, the Final sits them out.
+    const on = load({ finalAllowNonPositive: true });
+    expect([final(on).nonPositive, 'finalAllowNonPositive' in on.settings, 'allowNonPositive' in final(on)]).toEqual([undefined, false, false]);
+    expect(final(load({ finalAllowNonPositive: false })).nonPositive).toBe('sit');
+    // The Final's own tick (it beat the game setting): ticked, as ⚖ Game rules say; unticked, they sit it out.
+    expect(final(load({ finalAllowNonPositive: false }, true)).nonPositive).toBeUndefined();
+    expect(final(load({}, false)).nonPositive).toBe('sit');
+    // Changed by the consolidation: a Final with neither (what a new Final saves now) goes by ⚖ Game rules; before it, a
+    // game with no setting sat them out.
+    expect(final(load({})).nonPositive).toBeUndefined();
+    // A Final's own rule is kept as saved.
+    const own = JSON.parse(JSON.stringify(old));
+    final(own).nonPositive = 'play';
+    expect(final(migrateGame(own)).nonPositive).toBe('play');
   });
 });
 
@@ -2445,13 +2461,13 @@ describe('⚖ Game rules › classic Final: players at $0 or less sit it out (de
   function atWagers(classic: boolean) {
     const s = setup();
     const { game, session, a } = s;
-    (game.rounds[1] as FinalRound).allowNonPositive = true;
+    delete (game.rounds[1] as FinalRound).nonPositive;
     if (classic) game.settings.finalClassic = true;
     applyScore(session, game, [a], 500, 'x');
     return s;
   }
 
-  it('classic beats the round’s “players at 0 or less can play it”', () => {
+  it('classic sits them out of a Final that goes by ⚖ Game rules; a Final’s own rule beats it', () => {
     const round = (g: Game) => g.rounds[1] as FinalRound;
     const open = atWagers(false);
     expect(finalLetsNonPositive(open.game, round(open.game))).toBe(true);
@@ -2461,6 +2477,14 @@ describe('⚖ Game rules › classic Final: players at $0 or less sit it out (de
     expect(finalLetsNonPositive(classic.game, round(classic.game))).toBe(false);
     goToRound(classic.session, classic.game, 1);
     expect(classic.session.final!.players).toEqual([classic.a]);
+    // The Final's own ⚖ This round's rules: Can play beats the Classic Final, Sit it out sits them out without it.
+    expect([finalLetsNonPositive(classic.game, { nonPositive: 'play' }), finalSitsOutBy(classic.game, { nonPositive: 'play' })]).toEqual([true, null]);
+    expect(finalSitsOutBy(classic.game, round(classic.game))).toBe('classic');
+    expect([finalLetsNonPositive(open.game, { nonPositive: 'sit' }), finalSitsOutBy(open.game, { nonPositive: 'sit' })]).toEqual([false, 'round']);
+    const own = atWagers(true);
+    round(own.game).nonPositive = 'play';
+    goToRound(own.session, own.game, 1);
+    expect(own.session.final!.players).toEqual([own.a, own.b, own.c]);
   });
 
   it('a player the host ticks in still plays; newcomers follow the rule', () => {

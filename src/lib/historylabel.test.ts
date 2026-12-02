@@ -336,6 +336,13 @@ describe('step labels', () => {
     delete costly.settings.missesFree;
     expect(describeStep(diff(free, costly), free, costly).label).toBe('Rule: Misses cost nothing off');
     expect(step((g) => (g.settings.finalClassic = true)).label).toBe('Rule: Classic Final (players at 0 or less sit out) on');
+    // ⚖ Who picks next: left out, whoever scores.
+    expect(step((g) => (g.settings.picker = 'seat'))).toMatchObject({ label: 'Rule: Who picks next: in seat order', where: 'Play › Game rules' });
+    const seated = sample();
+    seated.settings.picker = 'stay';
+    const scored = structuredClone(seated);
+    delete scored.settings.picker;
+    expect(describeStep(diff(seated, scored), seated, scored).label).toBe('Rule: Who picks next: whoever scores picks next');
     expect(step((g) => (g.settings.roundIntro.titleCard = false)).label).toBe('Rule: Round title card off');
     // The wager floor: left out (back at the default), it reads as the default amount, not off.
     expect(step((g) => (g.settings.wagerFloor = 500))).toMatchObject({ label: 'Rule: Wagers go up to at least = 500', where: 'Play › Game rules' });
@@ -614,12 +621,12 @@ describe('step labels', () => {
     expect(step((g) => (board(g).dailyDoubleCount = 2)).label).toBe('Set round “Jeopardy!” to 2 Daily Doubles');
     expect(step((g) => (board(g).partnerCount = 3)).label).toBe('Set round “Jeopardy!” to 3 partner clues');
     // A Final's settings, as its editor names them.
+    // (Who at 0 or less plays it is in ⚖ This round's rules, which names its own steps; a change it didn't name:)
     const sits = structuredClone(sample());
-    final(sits).allowNonPositive = false;
+    final(sits).nonPositive = 'sit';
     const plays = structuredClone(sits);
-    final(plays).allowNonPositive = true;
-    expect(describeStep(diff(sits, plays), sits, plays).label).toBe('“Final Jeopardy!”: players at 0 or less can play it');
-    expect(describeStep(diff(plays, sits), plays, sits).label).toBe('“Final Jeopardy!”: players at 0 or less sit it out');
+    final(plays).nonPositive = 'play';
+    expect(describeStep(diff(sits, plays), sits, plays).label).toBe('Changed who at 0 or less plays of round “Final Jeopardy!”');
     expect(step((g) => (final(g).timerSeconds = 45)).label).toBe('Set the think time of round “Final Jeopardy!” to 45 s');
     const counted = structuredClone(sample());
     board(counted).partnerCount = 3;

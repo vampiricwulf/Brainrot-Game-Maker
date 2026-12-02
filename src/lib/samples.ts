@@ -443,17 +443,19 @@ export function classroomRound(name = 'Classroom board'): BoardRound {
 }
 
 /**
- * Add the Classroom board as a game of its own (the editor's first screen): the board played in seat order, the game's
- * rule that misses cost nothing, four teams to rename (when there are no players) and no phone buzzers. Returns the
- * index of its round.
+ * Add the Classroom board as a game of its own (the editor's first screen): the game's rules that boards are played in
+ * seat order and misses cost nothing, four teams to rename (when there are no players) and no phone buzzers. Returns
+ * the index of its round.
  */
 export function addClassroomGame(game: Game): number {
   const at = game.rounds.length;
   const board = classroomRound();
-  // (The game's rule says misses cost nothing, so its round goes by it.)
+  // (The game's rules say seat order and misses cost nothing, so its round goes by them.)
   delete board.missesFree;
+  delete board.picker;
   game.rounds.push(board);
   game.settings.missesFree = true;
+  game.settings.picker = 'seat';
   delete game.settings.buzzer;
   if (!game.players.length) game.players = [0, 1, 2, 3].map((i) => ({ id: newId(), name: `Team ${i + 1}`, color: PLAYER_PALETTE[[0, 6, 2, 8][i]] }));
   if (!game.title.trim() || game.title === 'Untitled Game') game.title = 'Classroom board';

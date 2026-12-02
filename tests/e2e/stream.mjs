@@ -991,8 +991,8 @@ async function viewers() {
   const plates = () => aud.locator('.plate').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)).join());
   const before = await plates();
 
-  // 🏁 Who goes first for 12: everything on the stage, the result line's room kept from the start.
-  await host.getByRole('button', { name: '🏁 Who goes first' }).click();
+  // 🏁 Roll-off (who goes first) for 12: everything on the stage, the result line's room kept from the start.
+  await host.getByRole('button', { name: '🏁 Roll-off' }).click();
   await host.getByRole('button', { name: /^Roll for 12/ }).click();
   await aud.locator('.ov .title').waitFor();
   await aud.waitForTimeout(300);

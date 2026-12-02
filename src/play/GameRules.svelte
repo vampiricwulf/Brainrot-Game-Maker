@@ -1,13 +1,27 @@
 <!--
-  ⚖ Game rules (scoring, most players, the countdown, the round intro; the buzzers are on the 📱 Phone buzzers card). On the
-  pre-game screen, folded away until opened (this computer remembers whether it was open); mid-game, the same rules
-  open in a window from the host panel (`folded={false}`). Saved with the game: the play screen keeps the editor's copy
-  of it in step (an undoable change in its history).
+  ⚖ Game rules, in parts: Scoring, Turns, Final & specials, the countdown, the round intro, and the host panel's quick
+  ✔/✘ (the buzzers are on the 📱 Phone buzzers card). On the pre-game screen, folded away until opened (this computer
+  remembers whether it was open); mid-game, the same rules open in a window from the host panel, and in the editor from
+  a round's ⚖ This round's rules (`folded={false}`). Saved with the game: the play screen keeps the editor's copy of it
+  in step (an undoable change in its history). `notes`: the rules the round being played sets otherwise, said beside them.
 -->
 <script lang="ts">
-  import { countdownSeconds, formatPoints, MAX_PLAYERS, MAX_POINTS, mostPlayers, WAGER_FLOOR, wagerFloor, type GameSettings } from '../lib/model';
+  import {
+    countdownSeconds,
+    formatPoints,
+    MAX_PLAYERS,
+    MAX_POINTS,
+    mostPlayers,
+    PICKER_POLICIES,
+    WAGER_FLOOR,
+    wagerFloor,
+    type GameSettings,
+    type PickerPolicy,
+  } from '../lib/model';
   import { app } from '../lib/app.svelte';
+  import { PICKER_WORDS } from '../lib/picker';
   import { placementWords, readPlacement } from '../lib/rank';
+  import { gameRulesGist, type RuleNotes } from '../lib/rulesgist';
 
   let {
     s,
@@ -15,6 +29,7 @@
     teams = false,
     folded = true,
     hasFinal = false,
+    notes = {},
   }: {
     s: GameSettings;
     /** Players in the game now ("Most players" never goes below it). */
@@ -25,6 +40,8 @@
     folded?: boolean;
     /** The game has a Final: its classic-rules tick shows. */
     hasFinal?: boolean;
+    /** Mid-game: the rules the round being played sets otherwise, a note beside each ("this round: misses cost points"). */
+    notes?: RuleNotes;
   } = $props();
 
   const OPEN_KEY = 'jb.rulesOpen';
@@ -51,26 +68,19 @@
   /** "players" or "teams". */
   const nouns = $derived(teams ? 'teams' : 'players');
 
-  /** The rules at a glance, on the closed fold. */
-  const gist = $derived(
-    [
-      s.defaultTimerSeconds ? `${s.defaultTimerSeconds} s countdown` : 'No countdown',
-      `${s.maxPlayers} ${nouns} at most`,
-      s.allowNegativeScores ? 'Negative scores' : 'No negative scores',
-      ...(s.missesFree ? ['Misses cost nothing'] : []),
-      ...(s.placement ? [`🏅 ${placementWords(s.placement)}`] : []),
-    ].join(' · '),
-  );
+  /** The rules at a glance, on the closed fold: every one that isn't the default. */
+  const gist = $derived(gameRulesGist(s, { teams, hasFinal }));
 </script>
+
+{#snippet note(key: keyof RuleNotes)}
+  {#if notes[key]}<span class="muted small round-note" data-round-note={key}>({notes[key]})</span>{/if}
+{/snippet}
 
 {#snippet body()}
   <div class="body">
-    <h3>Scoring and {nouns}</h3>
+    <h3>Scoring</h3>
     <div class="grid">
       <label class="check"><input type="checkbox" bind:checked={s.allowNegativeScores} /> Allow negative scores</label>
-      <label class="check">
-        <input type="checkbox" bind:checked={s.deductOnWrong} /> Show quick ✔/✘ buttons (one click for right or wrong)
-      </label>
       <!-- (Left out until ticked: a game saved without it takes points for a miss, as ever. A round can say otherwise.) -->
       <label
         class="check"
@@ -81,29 +91,15 @@
           checked={!!s.missesFree}
           onchange={(e) => (e.currentTarget.checked ? (s.missesFree = true) : delete s.missesFree)}
           data-misses-free
-        /> Misses cost nothing (scores never go down for a wrong answer)
+        />
+        Misses cost nothing (scores never go down for a wrong answer){@render note('missesFree')}
       </label>
-      {#if hasFinal}
-        <!-- (Left out until ticked: each Final's own "players at 0 or less can play it" box decides, as before.) -->
-        <label
-          class="check"
-          title="As on TV: {nouns} with a score of 0 or less sit out the Final, whatever its round says. You can still tick one in at the wagers."
-        >
-          <input
-            type="checkbox"
-            checked={!!s.finalClassic}
-            onchange={(e) => (e.currentTarget.checked ? (s.finalClassic = true) : delete s.finalClassic)}
-            data-final-classic
-          />
-          Classic Final: {nouns} at 0 or less sit it out
-        </label>
-      {/if}
       <!-- (Left out until typed: 🏅 Rank gives N down to 1. A round can say otherwise.) -->
       <label
         class="field"
         title="🏅 Rank's points for 1st, 2nd, 3rd… (past the last place: 0), in every round without its own. Blank: N down to 1, for the {nouns} ranked."
       >
-        🏅 Placement points
+        🏅 Placement points{@render note('placement')}
         <input
           value={placementWords(s.placement)}
           placeholder="N down to 1"
@@ -119,10 +115,79 @@
         />
         <span class="muted small">1st, 2nd, 3rd… e.g. 5, 3, 2, 1, 0</span>
       </label>
-      <label class="check">
-        <input type="checkbox" bind:checked={s.pickerFollowsAward} />
-        {teams ? 'Team' : 'Player'} who gets points picks next
+      <label class="field">
+        Points symbol
+        <input
+          bind:value={s.currencySymbol}
+          placeholder="$, pts, 🧠, or blank"
+          maxlength="6"
+          title="A word (pts, coins) goes after the number: 200 pts. $, € or 🧠 goes in front: $200"
+        />
       </label>
+    </div>
+
+    <h3>Turns</h3>
+    <div class="grid">
+      <!-- (Left out: whoever scores picks next. Seat order and turns are for boards; a round can say otherwise.) -->
+      <label
+        class="field"
+        title="Who picks the next tile once a clue closes, on every board without its own rule (a {teams
+          ? 'team'
+          : 'player'} is one seat). In seat order, and Whoever scores, else the next seat, are for boards: other rounds go by whoever scores."
+      >
+        Who picks next{@render note('picker')}
+        <select
+          value={s.picker ?? 'award'}
+          onchange={(e) => {
+            const v = e.currentTarget.value as PickerPolicy;
+            if (v === 'award') delete s.picker;
+            else if (PICKER_POLICIES.includes(v)) s.picker = v;
+          }}
+          data-picker-rule
+        >
+          {#each PICKER_POLICIES as k (k)}<option value={k}>{PICKER_WORDS[k]}</option>{/each}
+        </select>
+      </label>
+      <label class="field">
+        Most {nouns}
+        <input
+          type="number"
+          min={Math.max(1, players)}
+          max={MAX_PLAYERS}
+          value={s.maxPlayers}
+          onchange={(e) => {
+            // Never fewer than the players already listed; emptied (or not a number), it keeps the last value.
+            const v = e.currentTarget.value.trim() === '' ? NaN : +e.currentTarget.value;
+            const n = Number.isFinite(v) ? mostPlayers(Math.round(v), players) : s.maxPlayers;
+            if (n !== s.maxPlayers) s.maxPlayers = n;
+            e.currentTarget.value = String(s.maxPlayers);
+          }}
+        />
+      </label>
+    </div>
+    {#if s.maxPlayers > 9}
+      <p class="muted small">While hosting, the number keys 1–9 pick only the first 9 {nouns}: click the others.</p>
+    {:else}
+      <p class="muted small">While hosting, the number keys 1–{s.maxPlayers} pick {nouns}.</p>
+    {/if}
+
+    <h3>Final & specials</h3>
+    <div class="grid">
+      {#if hasFinal}
+        <!-- (Left out until ticked: players at 0 or less play. A Final's own rules can say otherwise either way.) -->
+        <label
+          class="check"
+          title="As on TV: {nouns} with a score of 0 or less sit out every Final whose own rules (⚖ This round's rules) don't say otherwise. You can still tick one in at the wagers."
+        >
+          <input
+            type="checkbox"
+            checked={!!s.finalClassic}
+            onchange={(e) => (e.currentTarget.checked ? (s.finalClassic = true) : delete s.finalClassic)}
+            data-final-classic
+          />
+          Classic Final: {nouns} at 0 or less sit it out{@render note('finalClassic')}
+        </label>
+      {/if}
       <!-- (Left out until ticked: a game saved without it has no steals. Each partner clue can say otherwise.) -->
       <label
         class="check"
@@ -144,15 +209,6 @@
           onchange={(e) => (e.currentTarget.checked ? (s.ddShowWager = true) : delete s.ddShowWager)}
           data-dd-show-wager
         /> Show the Daily Double wager when the question opens
-      </label>
-      <label class="field">
-        Points symbol
-        <input
-          bind:value={s.currencySymbol}
-          placeholder="$, pts, 🧠, or blank"
-          maxlength="6"
-          title="A word (pts, coins) goes after the number: 200 pts. $, € or 🧠 goes in front: $200"
-        />
       </label>
       <label
         class="field"
@@ -179,28 +235,7 @@
         />
         <span class="muted small">{formatPoints(wagerFloor(s), s.currencySymbol)} for a {teams ? 'team' : 'player'} with less</span>
       </label>
-      <label class="field">
-        Most {nouns}
-        <input
-          type="number"
-          min={Math.max(1, players)}
-          max={MAX_PLAYERS}
-          value={s.maxPlayers}
-          onchange={(e) => {
-            // Never fewer than the players already listed; emptied (or not a number), it keeps the last value.
-            const v = e.currentTarget.value.trim() === '' ? NaN : +e.currentTarget.value;
-            const n = Number.isFinite(v) ? mostPlayers(Math.round(v), players) : s.maxPlayers;
-            if (n !== s.maxPlayers) s.maxPlayers = n;
-            e.currentTarget.value = String(s.maxPlayers);
-          }}
-        />
-      </label>
     </div>
-    {#if s.maxPlayers > 9}
-      <p class="muted small">While hosting, the number keys 1–9 pick only the first 9 {nouns}: click the others.</p>
-    {:else}
-      <p class="muted small">While hosting, the number keys 1–{s.maxPlayers} pick {nouns}.</p>
-    {/if}
 
     <h3>Countdown</h3>
     <div class="grid">
@@ -235,6 +270,13 @@
           <option value="auto">One at a time automatically</option>
           <option value="off">All at once</option>
         </select>
+      </label>
+    </div>
+
+    <h3>Host panel</h3>
+    <div class="grid">
+      <label class="check">
+        <input type="checkbox" bind:checked={s.deductOnWrong} /> Show quick ✔/✘ buttons (one click for right or wrong)
       </label>
     </div>
   </div>
@@ -279,6 +321,9 @@
   }
   .small {
     font-size: 12px;
+  }
+  .round-note {
+    margin-left: 4px;
   }
   .grid {
     display: grid;

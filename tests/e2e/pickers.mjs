@@ -1,7 +1,10 @@
 // @ts-check
-// Who picks (Forge Phase 1): a board round's own "Who picks" in ⚖ This round's rules, saved with the game, one step
-// Ctrl+Z takes back, kept after a reload. And the 🏫 Classroom board from the first screen: four teams that pick in seat
-// order (Team 2 after Team 1's clue closes, Ctrl+Z gives it back, Shift+P and ⏭ pass it on), kept after a reload.
+// Who picks next (Forge Phase 1): a board round's own "Who picks next" in ⚖ This round's rules, saved with the game, one
+// step Ctrl+Z takes back, kept after a reload; the fold says the rules as the round plays them; its "⚖ Game rules…" link
+// opens the game's rules in a window, where Who picks next is the same four-way choice (an editor step, and ▶ Play has
+// it). And the 🏫 Classroom board from the first screen: four teams that pick in seat order (the game's rule: Team 2
+// after Team 1's clue closes, Ctrl+Z gives it back, Shift+P and the ★ picker chip's ⏭ pass it on, its ★ makes another
+// team the picker), kept after a reload; mid-game ⚖ Rules opens with "This round" first, its change one step.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -11,6 +14,7 @@ import {
   launchChromium,
   mainButton,
   noDailyDoubles,
+  openMenu,
   roundRulesIn,
   section,
   setRoundRule,
@@ -36,10 +40,32 @@ try {
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
   const fold = roundRulesIn(page).first();
-  assert((await fold.locator('summary').innerText()).includes('As ⚖ Game rules say'), 'a new board goes by ⚖ Game rules');
+  assert(
+    (await fold.locator('summary').innerText()).includes('As ⚖ Game rules: misses cost points · 🏅 N down to 1 · whoever scores picks next'),
+    'a new board goes by ⚖ Game rules, the fold saying them as it plays',
+  );
   await setRoundRule(page, '[data-round-picker]', 'seat');
   await until(async () => (await savedRound()).picker === 'seat', { timeout: 10_000, every: 100 });
-  assert((await fold.locator('summary').innerText()).includes('In seat order'), 'the fold says so when closed');
+  assert((await fold.locator('summary').innerText()).includes('In seat order · as ⚖ Game rules: misses cost points'), 'the fold says so when closed');
+
+  section('The editor: ⚖ Game rules… from the round’s fold, Who picks next game-wide, an editor step');
+  await fold.locator('[data-game-rules-link]').click();
+  const win = page.locator('[data-game-rules-window]');
+  await win.waitFor();
+  for (const part of ['Scoring', 'Turns', 'Final & specials', 'Host panel'])
+    assert(await win.locator('h3', { hasText: part }).isVisible(), `⚖ Game rules has its ${part} part`);
+  await win.locator('select[data-picker-rule]').selectOption('stay');
+  await until(async () => (await stored(page, 'editorDraft'))?.settings?.picker === 'stay', { timeout: 10_000, every: 100 });
+  await page.keyboard.press('Escape');
+  await win.waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+z');
+  await until(async () => (await stored(page, 'editorDraft'))?.settings?.picker === undefined, { timeout: 10_000, every: 100 });
+  await page.keyboard.press('Control+y');
+  await until(async () => (await stored(page, 'editorDraft'))?.settings?.picker === 'stay', { timeout: 10_000, every: 100 });
+  assert(
+    (await pickerBox().locator('option[value=""]').innerText()).includes('As ⚖ Game rules say (the picker keeps the pick)'),
+    'the round’s choice says what the game’s rule is now',
+  );
   await fold.locator('summary').click();
   await page.keyboard.press('Control+z');
   await until(async () => (await savedRound()).picker === undefined, { timeout: 10_000, every: 100 });
@@ -67,7 +93,10 @@ try {
   );
   assert(game.settings.missesFree === true && !game.settings.buzzer, 'the game’s misses cost nothing, and no phone buzzers');
   assert(game.players.map((/** @type {any} */ p) => p.name).join() === 'Team 1,Team 2,Team 3,Team 4', 'four teams to rename');
-  assert(game.rounds[0].picker === 'seat' && game.rounds[0].categories.length === 4, 'a 4 × 5 board played in seat order');
+  assert(
+    game.settings.picker === 'seat' && game.rounds[0].picker === undefined && game.rounds[0].categories.length === 4,
+    'a 4 × 5 board played in seat order (the game’s rule)',
+  );
   await cls.getByRole('button', { name: '▶ Play' }).click();
   await cls.getByRole('button', { name: 'Start game ▶' }).click();
   const skip = cls.getByRole('button', { name: 'Skip intro' });
@@ -87,8 +116,49 @@ try {
   await until(async () => (await line()).includes('Team 1 picks'), { what: 'Ctrl+Z on the close gives Team 1 the pick back' });
   await cls.keyboard.press('Shift+P');
   await until(async () => (await line()).includes('Team 2 picks'), { what: 'Shift+P passes it to Team 2' });
-  await statusLineIn(cls).locator('[data-next-picker]').click();
-  await until(async () => (await line()).includes('Team 3 picks'), { what: '⏭ passes it to Team 3' });
+  const chip = statusLineIn(cls).locator('[data-picker-chip]');
+  assert((await chip.innerText()).startsWith('★ Team 2 picks (in seat order'), `the picker's words are the ★ chip (${await chip.innerText()})`);
+  assert((await statusLineIn(cls).locator('[data-next-picker]').count()) === 0, 'no ⏭ of its own on the status line');
+  await chip.click();
+  await openMenu(cls).waitFor();
+  assert(
+    (await openMenu(cls).innerText()).includes('Rule: in seat order (⚖ Game rules)'),
+    `its menu says the rule and where it's from (${await openMenu(cls).innerText()})`,
+  );
+  await openMenu(cls)
+    .getByRole('menuitem', { name: /⏭ Pass to Team 3/ })
+    .click();
+  await until(async () => (await line()).includes('Team 3 picks'), { what: 'the chip’s ⏭ passes it to Team 3' });
+  await chip.click();
+  await openMenu(cls)
+    .getByRole('menuitem', { name: /★ Team 1/ })
+    .click();
+  await until(async () => (await line()).includes('Team 1 picks'), { what: 'the chip’s ★ makes Team 1 the picker' });
+  await cls.keyboard.press('Control+z');
+  await until(async () => (await line()).includes('Team 3 picks'), { what: 'Ctrl+Z takes the chip’s ★ back' });
+
+  section('Mid-game ⚖ Rules: This round first, its change one step, the game’s rule noted');
+  await cls.locator('[data-rules-button]').click();
+  const rules = cls.locator('.rules-modal');
+  await rules.waitFor();
+  const thisRound = rules.locator('[data-this-round-rules]');
+  assert((await thisRound.locator('h3').innerText()).startsWith('This round: '), 'the window opens with the round being played');
+  await thisRound.locator('select[data-round-picker]').selectOption('award');
+  await until(async () => (await stored(cls, 'editorDraft'))?.rounds?.[0]?.picker === 'award', { timeout: 10_000, every: 100 });
+  assert(
+    (await rules.locator('[data-round-note="picker"]').innerText()).includes('this round: whoever scores picks next'),
+    'the game’s Who picks next says the round sets it otherwise',
+  );
+  assert(
+    ((await cls.locator('[data-rules-button]').getAttribute('title')) ?? '').includes('This round: whoever scores picks next'),
+    'the ⚖ button’s tooltip says what this round sets',
+  );
+  await until(async () => (await line()).includes('Team 3 picks · pick a tile'), { what: 'the status line goes by the round’s rule at once' });
+  await thisRound.locator('select[data-round-picker]').selectOption('');
+  await until(async () => (await stored(cls, 'editorDraft'))?.rounds?.[0]?.picker === undefined, { timeout: 10_000, every: 100 });
+  assert((await rules.locator('[data-round-note]').count()) === 0, 'back as the game’s rules say: no note');
+  await cls.keyboard.press('Escape');
+  await rules.waitFor({ state: 'detached' });
   await cls.reload();
   await cls.getByRole('button', { name: 'Resume game' }).click();
   await cls.locator('.mode', { hasText: 'Single window' }).click();

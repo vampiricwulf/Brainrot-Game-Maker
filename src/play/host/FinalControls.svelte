@@ -22,6 +22,7 @@
     finalRevealNow,
     finalSetWager,
     finalShow,
+    finalSitsOutBy,
     finalUnjudged,
     finalWagerCap,
     finalWagerEditable,
@@ -648,7 +649,7 @@
               {#if !override && !cap}
                 <span class="muted small">can only wager {formatPoints(0, sym)}</span>
               {/if}
-            {:else if f.chosen?.[p.id] === undefined && score(session, p.id) <= 0 && game.settings.finalClassic}
+            {:else if f.chosen?.[p.id] === undefined && score(session, p.id) <= 0 && round && finalSitsOutBy(game, round) === 'classic'}
               <!-- ⚖ Game rules' classic Final sat them out (a short tag, the words in its tooltip: the row stays on one line). -->
               <span
                 class="muted small classic-out"
@@ -658,11 +659,11 @@
                 data-classic-out={p.id}>sits out: classic rules</span
               >
             {:else}
-              <!-- (Left out for their score, not by the host: say so, they can still be ticked in.) -->
-              <span class="muted small"
+              <!-- (Left out for their score by this Final's own rule, not by the host: say so, they can still be ticked in.) -->
+              <span class="muted small" data-round-out={f.chosen?.[p.id] === false || score(session, p.id) > 0 ? undefined : p.id}
                 >{f.chosen?.[p.id] === false || score(session, p.id) > 0
                   ? 'sits out'
-                  : `sits out: no points (tick to let them play${cap ? `, up to ${formatPoints(cap, sym)}` : ''})`}</span
+                  : `sits out: this Final’s rules (tick to let them play${cap ? `, up to ${formatPoints(cap, sym)}` : ''})`}</span
               >
             {/if}
           </div>

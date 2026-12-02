@@ -109,17 +109,25 @@ GameSettings {
   currencySymbol: string            // "$", "", "pts", "🧠", ...
   // Forge Phase 1 (all optional: a game saved before them loads as it did, and a value the app doesn't know goes):
   missesFree?: true                 // misses cost nothing (a round can say otherwise: RoundRules)
-  finalClassic?: true               // the Final by the classic rules: players at 0 or below sit it out
+  finalClassic?: true               // the Final by the classic rules: players at 0 or below sit it out (a Final's own
+                                    //   nonPositive says otherwise)
+  picker?: 'stay' | 'seat' | 'alternate'  // ⚖ Who picks next on every board without its own (left out: whoever scores,
+                                    //   'award'); seat and alternate are for boards, other rounds go by whoever scores.
+                                    //   An older game's pickerFollowsAward: false loads as 'stay', true as left out
   plates?: 'none' | 'items'         // what the score plates show besides the score (left out: items and counters)
   placement?: number[]              // 🏅 points for 1st, 2nd…: whole points, at most 20 (left out: N down to 1)
   stream?: { …, questionOnAnswer?: boolean }  // the question above the answer slide: on in a new game; only a
                                     //   saved true is kept, so a game saved before it (or with it off) has it off
 }
 
-// A round's own rules, each left out to follow the game's. A board has all four; a slides round placement and headline;
-// an RPG or board-game round all but picker; a Final only missesFree. Repaired on load (migrateGame), never filled in.
+// A round's own rules, each left out to follow the game's (model.ts ROUND_RULES). A board has missesFree, placement,
+// headline and picker; a slides round placement and headline; an RPG or board-game round all but picker; a Final
+// missesFree and nonPositive. Repaired on load (migrateGame), never filled in.
 RoundRules { missesFree?: boolean, placement?: number[], headline?: statFieldId /* the plates' big number */,
-             picker?: 'award' | 'stay' | 'seat' | 'alternate' /* left out: as pickerFollowsAward says */ }
+             picker?: 'award' | 'stay' | 'seat' | 'alternate' /* left out: as the game's picker says */,
+             nonPositive?: 'play' | 'sit' /* a Final: players at 0 or less play it or sit it out, whatever the Classic
+                                             Final says; left out, as it says. An older Final's allowNonPositive: false
+                                             loads as 'sit', true as left out */ }
 
 PlayerTemplate { id, name, color /* hex, unique */, avatar? /* a picture: the RPG avatar and player sheet */ }
 
@@ -317,14 +325,24 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 ### 5.2 Board editor
 - A grid view of the round that mirrors the play board. Click a category header or tile to edit it.
 - **⚖ This round's rules** (`RoundRulesFields.svelte`), a fold under the board's settings (and on a slides, RPG, board
-  game or Final round's page, with the rules that kind has: `ROUND_RULES` in model.ts). Closed, it says what the round
-  sets ("As ⚖ Game rules say" when nothing). **Misses**: as ⚖ Game rules say (left out), cost nothing, or cost points.
+  game or Final round's page, with the rules that kind has: `ROUND_RULES` in model.ts). Closed, it says the rules as the
+  round plays them: what it sets, then the rest "as ⚖ Game rules" ("In seat order · as ⚖ Game rules: misses cost points
+  · 🏅 N down to 1"; `rulesgist.ts`, which never names a counter viewers can't see). **Misses**: as ⚖ Game rules say
+  (left out), cost nothing, or cost points.
   **🏅 Placement points**: "5, 3, 2, 1, 0" (blank: the game's, else N down to 1; a box that can't be one keeps what it
   had). **Big number on the plates**: the score, or a number each player has their own of that viewers see (one set
-  that can't be, gone or host only, shows as "⚠ … — pick another"). **Who picks** (a board): as ⚖ Game rules say,
-  whoever scores, the picker keeps it, in seat order, or whoever scores else the next seat. Each change is one step,
-  named for the round ("Who picks: in seat order in round “Jeopardy!”"). While ⚖ Game rules' Classic Final is on, a
-  Final's "Players with a score of 0 or less can play it" box is greyed with a note that the game's rule decides.
+  that can't be, gone or host only, shows as "⚠ … — pick another"). **Who picks next** (a board): as ⚖ Game rules say,
+  whoever scores, the picker keeps it, in seat order, or whoever scores else the next seat (the same words as ⚖ Game
+  rules', `PICKER_WORDS` in picker.ts). **Players at 0 or less** (a Final): as ⚖ Game rules say (everyone plays, or with
+  its Classic Final on, they sit out), can play, or sit it out. Each change is one step, named for the round ("Who picks
+  next: in seat order in round “Jeopardy!”"). At the fold's end, **⚖ Game rules…** opens the game's rules in a window
+  (also beside a partner clue's "After a miss"), each change an editor step; not while the game is being played (the
+  host panel's ⚖ Rules is for that). Mid-game, the host panel's ⚖ Rules opens with "This round: <name>", this fold
+  (open) for the round being played: each change goes to the game played and, as one step, to the editor's copy; the
+  game's rules under it say beside one the round sets otherwise "(this round: …)", and the ⚖ button's tooltip says what
+  the round sets ("This round: misses cost nothing"). ⚖ Game rules is in parts: Scoring, Turns (Who picks next, Most
+  players), Final & specials, Countdown, Round intro, Host panel (the quick ✔/✘); its closed line names every rule
+  that isn't the default.
 - Add/remove/reorder categories and rows (drag and drop, or `Alt`+`←`/`→` on a tile or a category's name for its
   category and `Alt`+`↑`/`↓` on a tile for its row, the keys going with it). Duplicate a category. Make a tile a
   **⬚ Empty tile** (its one name: the clue editor's "⬚ Empty tile (not played)", the tile menu's ⬚ Empty tile).
@@ -782,17 +800,22 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    as the window, so the Start bar rests at the window's foot.
 3. Start. The board is shown. The host can immediately run a **roll-off** (§6.6) to decide who picks first, or
    set the current picker by hand. Until there is a picker (two or more players, no tile played yet in the round), the
-   status line asks "Who picks first? 🏁 Roll for it · or ★ a player" (🏁 Roll for it is a button: everyone rolls);
-   with one, it says who picks ("Maya picks · pick a tile (arrows + Enter)").
-   Who picks once a clue closes is the board round's own `picker` (left out: as ⚖ Scorer picks next says, `award` or
-   `stay`; src/lib/picker.ts): `award`, a right answer takes the pick; `stay`, the picker keeps it; `seat`, ▦ Done ▶ board
+   status line asks "★ Who picks first? 🏁 Roll for it · or ★ a player" (🏁 Roll for it is a button: everyone rolls);
+   with one, it says who picks ("★ Maya picks · pick a tile (arrows + Enter)"). The ★ words are the **picker chip**: its
+   menu lists the players (★ one to make them the picker, `P` then their number), **⏭ Pass to <next>** (`Shift+P`, in
+   every policy), **🏁 Roll for it** (`O`) and the rule as a note ("Rule: in seat order (this round)"). The picker's own
+   right-click menu has ⏭ Pass to <next> under ★ No picker too.
+   Who picks once a clue closes is the board round's own `picker`, else ⚖ Game rules' **Who picks next**
+   (`settings.picker`), else `award` (src/lib/picker.ts `pickerPolicy`; a game-wide `seat` or `alternate` is for boards,
+   other rounds go by whoever scores): `award`, a right answer takes the pick; `stay`, the picker keeps it; `seat`, ▦ Done ▶ board
    passes it to the seat after whoever picked the tile (the last seat wraps round to the first), the first seat picks as
    the round is first entered, and a picker who leaves passes it to the next seat (one who leaves while their tile is open: the close leaves it
    there, so no seat is skipped); `alternate`, a right answer takes
    it, and after a clue nobody got right the seat after whoever picked it. ↩ Put back and ✓ Mark as played never move
    it, and Ctrl+Z on the close gives it back. The status line says the rule: "Maya picks (in seat order: Sam next)",
-   "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", with **⏭** (Next picker) in
-   seat-order and alternate rounds; a seat-order round never asks "Who picks first?" (with nobody picking, it offers
+   "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ⏭
+   passes the pick on); a seat-order round never asks "Who picks first?" (with nobody picking, its chip says "★ Who
+   picks?" and its menu offers
    ⏭ Next picker). `Shift+P` (⏭ Next picker) passes the pick to the seat after the picker, the last wrapping round,
    as one step (on a seat-order round's open tile it says the pick passes on as the tile closes).
 
@@ -865,7 +888,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     action part's rows go on under its sticky foot (the flow row, or a 🤝 partner clue's ✔ Got it row), they fade out
     just above it and a **▾ more** tab sits on its top edge at its right end (`data-more`, scrollmore.ts; the fade alone
     on a window under 500px tall or 600px wide or less); it takes no room and no click, and goes at the end. An open 🎲 / 🎡 / 🏁 menu or the 📱 phones list stays inside it too,
-    scrolling. A tools-row pop-up (🎲 Dice, 🎡 Wheel, 🏁 Who goes first, 🤫 Send a card…, 🎭 Deal…, the cards out, 🪟)
+    scrolling. A tools-row pop-up (🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Send a card…, 🎭 Deal…, the cards out, 🪟)
     closes when Tab or Shift+Tab takes the focus out of it and its button (the focus staying where it went), as a
     click outside does; Esc closes it and gives its button the keys back. The app moving the focus by itself (a check
     or an offer coming up), a window opened from it (🗜 Make smaller, a question), a toast, another window or the 🪟 card
@@ -1578,10 +1601,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 
 ### 6.4 Final Jeopardy (optional)
 1. Category slide and wager entry together: on one screen the host ticks who plays (players with ≤ 0 can be excluded or
-   allowed, a setting of the round, `allowNonPositive`, on for a new Final; ⚖ Game rules' **Classic Final: players at 0
-   or less sit it out**, `finalClassic`, beats it for every Final (session.ts `finalLetsNonPositive`, read as the Final
-   starts and for newcomers), their wager row reading "sits out: classic rules" (`data-classic-out`), the host still
-   free to tick them in) and enters each player's wager in the host view only. Wagers are whole numbers,
+   allowed: the Final's own ⚖ This round's rules › Players at 0 or less, `nonPositive`, 'play' or 'sit'; left out, as in
+   a new Final, ⚖ Game rules decide: they play unless its **Classic Final: players at 0 or less sit it out**,
+   `finalClassic`, is on (session.ts `finalLetsNonPositive`, read as the Final starts and for newcomers). Their wager row
+   says which rule decided: "sits out: classic rules" (`data-classic-out`) or "sits out: this Final's rules"
+   (`data-round-out`), the host still free to tick them in) and enters each player's wager in the host view only. Wagers are whole numbers,
    0 or more, up to their score, or the game's wager floor ($2,000 unless ⚖ Game rules says otherwise) if they have
    less. The limit holds by default; Ignore the limits, unticked as each Final starts, takes any wager. A wager stays editable until it's
    revealed, and remembers whether the host or the player's phone entered it. With phone buzzers, each player in it (a
@@ -2087,7 +2111,7 @@ checked by Vitest; **manual** = not automated yet.
 | Mechanics | Daily Doubles, negative scores/deductions, Final wagers, timers |
 | Wager cap | Daily Doubles and the Final: max(score, the game's wager floor, $2,000 unless ⚖ Game rules says otherwise), held by default; the host can tick Ignore the limit(s) |
 | Wheel/dice results | General-purpose outcomes (punishments, dares, prompts, numbers) with optional details/media/timer. Score actions are a rare, optional extra, always host-confirmed. |
-| Who goes first | One-click roll-off (a die per player, in their color; ties re-roll). The winner becomes the current picker. |
+| 🏁 Roll-off (who goes first) | One-click roll-off (a die per player, in their color; ties re-roll). The winner becomes the current picker. |
 | Punishment tracking | Roll log only (optional player tag). No on-stream tally or active-effect badges. |
 | Wheel/dice placement | Full-screen overlay on the audience view |
 | Score bar | Name + color only (a player's picture is their RPG avatar, not on the plate) |

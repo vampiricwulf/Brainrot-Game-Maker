@@ -15,18 +15,26 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 - Right-click a row for its color, picture, start score, rename and delete. `F2` renames.
 - **± Start scores** sets the points a player has before the first clue.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo changes on this screen.
-- Who picks first: once the board is up, the status line asks "Who picks first? 🏁 Roll for it · or ★ a player" until
-  someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the picker**, or
-  `P` then their number). After that it says who picks: "Maya picks · pick a tile" ("Maya picks (keeps the pick)" with
-  ⚖ Game rules › Scorer picks next off). `Shift+P` passes the pick to the next player (the last one wraps round to the
-  first). A board can have its own rule, in the editor on its page under ⚖ This round's rules › Who picks: in seat order
-  the first player picks first and the pick goes round the table after each clue, whoever got it.
+- Who picks first: once the board is up, the status line asks "★ Who picks first? 🏁 Roll for it · or ★ a player"
+  until someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the
+  picker**, or `P` then their number). After that it says who picks: "★ Maya picks · pick a tile" ("★ Maya picks (keeps
+  the pick)" with ⚖ Game rules › Who picks next › The picker keeps the pick). The ★ words are a chip: click it to ★
+  another player, **⏭ Pass to** the next one (`Shift+P`, the last one wraps round to the first) or **🏁 Roll for it**;
+  it also says the rule. ⚖ Game rules › **Who picks next** sets it for every board: whoever scores, the picker keeps
+  it, in seat order (the first player picks first and the pick goes round the table after each clue, whoever got it),
+  or whoever scores, else the next seat. A board can have its own, in the editor on its page under ⚖ This round's
+  rules › Who picks next, or mid-game in ⚖ Rules › This round.
 
 ### Rules
 
-**⚖ Game rules** holds scoring, the wager limit, 🏅 Placement points (what 🏅 Rank gives 1st, 2nd, 3rd…: type "5, 3, 2,
-1, 0", or leave it blank for N down to 1; a round can have its own), the most players, the countdown and the round intro. Mid-game, open it from **⚖ Rules** in the
-host panel.
+**⚖ Game rules** comes in parts: **Scoring** (negative scores, misses, 🏅 Placement points: what 🏅 Rank gives 1st,
+2nd, 3rd…, type "5, 3, 2, 1, 0", or leave it blank for N down to 1; the points symbol), **Turns** (who picks next, the
+most players), **Final & specials** (the Classic Final, partner steals, the Daily Double's wager, the wager limit), the
+countdown, the round intro, and **Host panel** (the quick ✔/✘ buttons). Closed, its line names every rule that isn't
+the default. In the editor, **⚖ Game rules…** at the end of a round's ⚖ This round's rules opens the same window.
+Mid-game, open it from **⚖ Rules** in the host panel (its tooltip says what this round sets): it starts with **This
+round**, the rules the round being played sets for itself (each change one undoable step in the editor), and a game
+rule this round sets otherwise says so beside it ("this round: misses cost points").
 
 ### Before you start
 
@@ -100,7 +108,7 @@ The panel keeps the same layout in every round:
    or ⏱ Start the countdown in the stage's right-click menu starts one, and its ⏱ shows while it's up.
 2. **Score chips** for each player.
 3. **The action row** for this moment, with the **blue button** at its right.
-4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Who goes first, 🤫 Send a card…, 🎭 Deal… and 📊 Scoreboard, with the round
+4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Send a card…, 🎭 Deal… and 📊 Scoreboard, with the round
    navigation (◀ Previous round, the round list, Next round ▶) on the right. Leaving a round early asks
    first. In the round list, `↓` and `↑` only move it (or type a round's first letter); `Enter` asks to go there.
 5. **A fixed bar**: ↶ Undo, ↷ Redo, 📜 Log (shown pressed while it's open; with an audience window it opens beside
@@ -287,11 +295,11 @@ too. They never show before the answer, and come off when you hide the answer or
 
 ### Final Jeopardy
 
-First the wagers: players send theirs from their phone, or you type them in. Untick a player who sits out. A new Final
-lets players with a score of 0 or less play it too (its **Players with a score of 0 or less can play it** box, in the
-editor, is ticked); with that box unticked, as in classic Jeopardy, they sit out until you tick them. ⚖ Game rules ›
-**Classic Final: players at 0 or less sit it out** does that for every Final, whatever its box says: their row reads
-"sits out: classic rules", and you can still tick them in. Wagers go up to
+First the wagers: players send theirs from their phone, or you type them in. Untick a player who sits out. Players
+with a score of 0 or less play the Final too, unless ⚖ Game rules › **Classic Final: players at 0 or less sit it out**
+is on: then, as in classic Jeopardy, they sit out until you tick them, their row reading "sits out: classic rules". A
+Final can say otherwise in its ⚖ This round's rules › **Players at 0 or less** (Can play, or Sit it out: their row then
+reads "sits out: this Final's rules"). Wagers go up to
 the player's score, or $2,000 if they have less, as on
 a Daily Double; **Ignore the limits** takes any wager for this Final. Then the blue button walks through it: **Show question ▶**,
 **👁 Reveal answer**, **Start player reveals ▶**, then for each player **Show wager ▶** and **Next player ▶**, and
@@ -330,7 +338,7 @@ The tools row works at any time, in any round:
 - **🎲 Dice**
 - **🎡 Wheel**, including a built-in **Pick a player** wheel (**Pick a team** with phone buzzer teams). Several wheels can
   spin at once.
-- **🏁 Who goes first**
+- **🏁 Roll-off**: who goes first (each player rolls a die; the highest picks)
 - **📊 Scoreboard**, with **📋 Copy standings** for chat
 - **🏅 Rank** (`Shift+Q`): placement points, for a debate, a drawing or any task judged by ranking. The Rank row takes
   the Amount row's place (the stage keeps its size), headed with what you're ranking: the open clue, else the round.

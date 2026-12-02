@@ -306,8 +306,12 @@ export interface GameSettings {
   finalTimerSeconds: number;
   currencySymbol: string;
   rollOffDie: number;
-  /** After a single-player award, that player becomes the current picker (TV-style). */
-  pickerFollowsAward: boolean;
+  /**
+   * Who picks the next tile once a clue closes, in every board round without its own (picker.ts): left out, whoever
+   * scores picks next (TV-style). 'seat' and 'alternate' are for boards: other rounds go by whoever scores. (Older games
+   * said it with `pickerFollowsAward`: false became 'stay', true left out.)
+   */
+  picker?: PickerPolicy;
   maxPlayers: number;
   /** Start a clue's countdown automatically when it opens (if it has a timer). */
   timerAutoStart: boolean;
@@ -358,7 +362,10 @@ export interface GameSettings {
    * value, as usual.
    */
   missesFree?: true;
-  /** The Final by the classic rules: players at 0 or below sit it out, whatever its round says (allowNonPositive). */
+  /**
+   * The Final by the classic rules: players at 0 or below sit it out, in every Final whose own rules don't say otherwise
+   * (RoundRules.nonPositive). Left out: they play it.
+   */
   finalClassic?: true;
   /** What the score plates show besides the score: nothing, or items (left out: items and counters). */
   plates?: 'none' | 'items';
@@ -369,17 +376,23 @@ export interface GameSettings {
 /** Points for 1st, 2nd, 3rd… place (🏅 Rank): whole points, at most MAX_PLAYERS of them. */
 export type Placement = number[];
 
-/** Who picks the next tile once a clue closes (picker.ts). Left out, the game's pickerFollowsAward says: 'award' or 'stay'. */
+/** Who picks the next tile once a clue closes (picker.ts): the round's, else the game's, else 'award'. */
 export type PickerPolicy = 'award' | 'stay' | 'seat' | 'alternate';
 export const PICKER_POLICIES: readonly PickerPolicy[] = ['award', 'stay', 'seat', 'alternate'];
 
 /**
- * A round's own rules, each left out to follow the game's (⚖ Game rules). Which rounds have which: a Final has only
- * missesFree, a slides round has no missesFree, and only a board has `picker` (BoardRound).
+ * A round's own rules, each left out to follow the game's (⚖ Game rules). Which rounds have which (ROUND_RULES): a
+ * Final has only missesFree and nonPositive, a slides round has no missesFree, and only a board has `picker` (BoardRound).
  */
 export interface RoundRules {
   /** Misses cost nothing in this round (true), or cost the value as usual (false), whatever the game says. */
   missesFree?: boolean;
+  /**
+   * A Final: players with a score of 0 or less can play it ('play') or sit it out ('sit'), whatever ⚖ Game rules'
+   * Classic Final says. Left out: as it says (they play, or with it on, sit out). Older games said it with the Final's
+   * `allowNonPositive`: false became 'sit', true left out.
+   */
+  nonPositive?: 'play' | 'sit';
   /** This round's placement table. */
   placement?: Placement;
   /** The counter (a stat field's id) that is the big number on the plates in this round, instead of the score. */
@@ -886,7 +899,7 @@ export interface BoardRound extends RoundRules {
   partnerCardFrom?: 'answer' | 'empty';
   /** Free-placed images on this round's board screen (1920×1080 stage coordinates). */
   decor?: BoardDecor[];
-  /** Who picks after a clue closes in this round (left out: as the game's pickerFollowsAward says). */
+  /** Who picks after a clue closes in this round (left out: as the game's `picker` says). */
   picker?: PickerPolicy;
 }
 
@@ -902,7 +915,7 @@ export interface BoardDecor extends ImageEl {
 }
 
 /** Final Jeopardy: one category, private wagers, one question, one-by-one reveal. Can go anywhere in the game. */
-export interface FinalRound extends Pick<RoundRules, 'missesFree'> {
+export interface FinalRound extends Pick<RoundRules, 'missesFree' | 'nonPositive'> {
   id: Id;
   /** Shown on screen and in the host UI, e.g. "Final Jeopardy!" or "Final Brainrot". */
   name: string;
@@ -919,11 +932,6 @@ export interface FinalRound extends Pick<RoundRules, 'missesFree'> {
    */
   cards?: ClueCard[];
   timerSeconds: number;
-  /**
-   * Players with a score of 0 or less can play it too. They can wager up to the game's wager floor; a 0 is filled in
-   * only when that floor is 0.
-   */
-  allowNonPositive?: boolean;
   /**
    * Phone buzzers: players don't type their answer on their phone (✍); they answer out loud or on paper. Left out: they
    * type it (from the question until the answer shows).
@@ -1953,7 +1961,7 @@ export function newRound(name: string, cats = 6, values: number[] = DEFAULT_VALU
 }
 
 export function newFinalRound(name = 'Final Jeopardy!'): FinalRound {
-  return { id: newId(), name, mode: 'final', category: '', questionSlide: textSlide(), answerSlide: textSlide(), timerSeconds: 30, allowNonPositive: true };
+  return { id: newId(), name, mode: 'final', category: '', questionSlide: textSlide(), answerSlide: textSlide(), timerSeconds: 30 };
 }
 
 export function newSlidesRound(name = 'Introduction'): SlidesRound {
@@ -1972,7 +1980,6 @@ export function newGame(): Game {
       finalTimerSeconds: 30,
       currencySymbol: '$',
       rollOffDie: 20,
-      pickerFollowsAward: true,
       timerAutoStart: true,
       roundIntro: { titleCard: true, tileFill: true, categoryReveal: 'click' },
       maxPlayers: 8,
@@ -2106,10 +2113,21 @@ export function migrateGame(input: Game): Game {
   if (stream.questionOnAnswer !== true) delete stream.questionOnAnswer;
   if (Object.keys(stream).length) g.settings.stream = stream;
   else delete g.settings.stream;
-  // "0 or less can play the final round" was a game setting; each Final round has its own now.
-  const old = g.settings as GameSettings & { finalAllowNonPositive?: boolean };
-  for (const r of g.rounds) if (isFinal(r)) r.allowNonPositive ??= old.finalAllowNonPositive ?? false;
+  // "0 or less can play the final round" was a game setting, then each Final's tick (allowNonPositive): now a Final's
+  // own rule says it only to sit them out (or let them play whatever the Classic Final says). A tick that let them
+  // play goes by ⚖ Game rules (they play unless the Classic Final is on); one that didn't sits them out, as before.
+  const old = g.settings as GameSettings & { finalAllowNonPositive?: boolean; pickerFollowsAward?: boolean };
+  for (const r of g.rounds) {
+    if (!isFinal(r)) continue;
+    const was = r as FinalRound & { allowNonPositive?: boolean };
+    const allowed = was.allowNonPositive ?? old.finalAllowNonPositive;
+    if (allowed === false && was.nonPositive === undefined) was.nonPositive = 'sit';
+    delete was.allowNonPositive;
+  }
   delete old.finalAllowNonPositive;
+  // "Player who gets points picks next" was a tick (pickerFollowsAward): off is the pick staying put; on, the default.
+  if (old.pickerFollowsAward === false && old.picker === undefined) old.picker = 'stay';
+  delete old.pickerFollowsAward;
   // Buzzers are phones only now: buzzing from this computer's keys (and the audience window's buzz keys) is gone.
   const buzzOld = g.settings as GameSettings & { buzzKeys?: string; buzzFrom?: string };
   delete buzzOld.buzzKeys;
@@ -2495,6 +2513,8 @@ function repairGame(g: Game): void {
   if (g.settings.partnerSteal !== undefined && typeof g.settings.partnerSteal !== 'boolean') delete g.settings.partnerSteal;
   if (g.settings.ddShowWager !== undefined && g.settings.ddShowWager !== true) delete g.settings.ddShowWager;
   for (const k of ['missesFree', 'finalClassic'] as const) if (g.settings[k] !== undefined && g.settings[k] !== true) delete g.settings[k];
+  // (Whoever scores picks next is the default, left out.)
+  if (g.settings.picker !== undefined && (!PICKER_POLICIES.includes(g.settings.picker) || g.settings.picker === 'award')) delete g.settings.picker;
   if (g.settings.plates !== undefined && g.settings.plates !== 'none' && g.settings.plates !== 'items') delete g.settings.plates;
   if (g.settings.placement !== undefined) {
     const table = savedPlacement(g.settings.placement);
@@ -2703,13 +2723,15 @@ function repairSoundCues(g: Game): void {
     if (a.cue !== undefined && (a.do !== 'sound' || typeof a.cue !== 'string' || !Object.hasOwn(CUE_KEYS, a.cue))) delete a.cue;
 }
 
+/** A round rule: one of RoundRules, or a board's picker. */
+export type RoundRule = keyof RoundRules | 'picker';
 /** The round rules each kind of round has (RoundRules, and a board's picker). */
-export const ROUND_RULES: Record<RoundMode, readonly (keyof RoundRules | 'picker')[]> = {
+export const ROUND_RULES: Record<RoundMode, readonly RoundRule[]> = {
   board: ['missesFree', 'placement', 'headline', 'picker'],
   slides: ['placement', 'headline'],
   rpg: ['missesFree', 'placement', 'headline'],
   boardgame: ['missesFree', 'placement', 'headline'],
-  final: ['missesFree'],
+  final: ['missesFree', 'nonPositive'],
 };
 
 /**
@@ -2725,8 +2747,9 @@ export function savedPlacement(v: unknown): Placement | undefined {
 function repairRoundRules(r: Round): void {
   const o = r as RoundRules & { picker?: unknown };
   const has = ROUND_RULES[r.mode] ?? [];
-  for (const k of ['missesFree', 'placement', 'headline', 'picker'] as const) if (o[k] !== undefined && !has.includes(k)) delete o[k];
+  for (const k of ['missesFree', 'nonPositive', 'placement', 'headline', 'picker'] as const) if (o[k] !== undefined && !has.includes(k)) delete o[k];
   if (o.missesFree !== undefined && typeof o.missesFree !== 'boolean') delete o.missesFree;
+  if (o.nonPositive !== undefined && o.nonPositive !== 'play' && o.nonPositive !== 'sit') delete o.nonPositive;
   if (o.placement !== undefined) {
     const table = savedPlacement(o.placement);
     if (table) o.placement = table;

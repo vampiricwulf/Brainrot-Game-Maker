@@ -197,13 +197,13 @@ describe('✔ Got it / ✘ Missed (judgePartner)', () => {
     expect(session.currentPickerId).toBe('b');
   });
 
-  it('the guesser picks next only after ✔ Got it, and only while “Player who gets points picks next” is on', () => {
+  it('the guesser picks next only after ✔ Got it, and only while ⚖ Who picks next is “Whoever scores picks next”', () => {
     const missed = setup();
     swapParts(missed.s);
     judgePartner(missed.session, missed.g, false, 400);
     expect(missed.session.currentPickerId).toBe('a');
     const off = setup();
-    off.g.settings.pickerFollowsAward = false;
+    off.g.settings.picker = 'stay';
     swapParts(off.s);
     judgePartner(off.session, off.g, true, 400);
     expect(off.session.currentPickerId).toBe('a');

@@ -341,10 +341,13 @@ rules, so an old game plays as before:
 | `placement` (🏅 Rank's points: `rank.ts`) | yes | yes | yes | yes | – |
 | `headline` (the counter that's the plates' big number) | yes | yes | yes | yes | – |
 | `picker` (who picks next: `picker.ts`) | yes | – | – | – | – |
+| `nonPositive` (players at 0 or less play the Final, or sit it out) | – | – | – | – | yes |
 
-The game-wide ones are `GameSettings.missesFree`, `placement`, `finalClassic` (players at $0 or less sit the Final
-out, over a Final's own box) and `pickerFollowsAward` (an absent `picker` follows the award when it's on, and stays
-put when it's off). `repairGame` drops a value it doesn't know and a field a round's kind can't have.
+The game-wide ones are `GameSettings.missesFree`, `placement`, `finalClassic` (players at $0 or less sit out every
+Final without its own `nonPositive`) and `picker` (⚖ Who picks next for every board without its own; left out,
+whoever scores). Older games' `pickerFollowsAward` (false: 'stay') and a Final's `allowNonPositive` (false: 'sit')
+load into them. Their words in a line (a round's fold, the ⚖ button's tooltip mid-game, the notes in ⚖ Game rules
+beside a rule the round being played sets otherwise) are `rulesgist.ts`'s. `repairGame` drops a value it doesn't know and a field a round's kind can't have.
 
 ## 7. Round mode: RPG (the map game)
 

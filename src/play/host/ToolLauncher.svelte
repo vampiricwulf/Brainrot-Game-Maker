@@ -365,11 +365,14 @@
     {/if}
   </div>
   <div class="pop" onfocusout={(e) => leave(e, 'rolloff')}>
-    <button onclick={(e) => toggle('rolloff', e)} title="O rolls for everyone" aria-haspopup="dialog" aria-expanded={menu === 'rolloff'}
-      >🏁 Who goes first</button
+    <button
+      onclick={(e) => toggle('rolloff', e)}
+      title="Everyone you tick rolls a die: the highest goes first (O rolls for everyone)"
+      aria-haspopup="dialog"
+      aria-expanded={menu === 'rolloff'}>🏁 Roll-off</button
     >
     {#if menu === 'rolloff'}
-      <div class="menu" role="dialog" aria-label="Who goes first" use:anchored={at}>
+      <div class="menu" role="dialog" aria-label="Roll-off" use:anchored={at}>
         <div class="muted small">Everyone included rolls; tied leaders re-roll.</div>
         {#each session.players as p (p.id)}
           <label class="check small">
@@ -665,7 +668,7 @@
     text-align: left;
   }
   /* A touch screen (no mouse): the menus' own buttons and boxes (🎲 Dice's d4…2d6, its Roll and saved dice, 🎡 Wheel's
-     and 🏁 Who goes first's) at least 32px to tap, and the dice a little further apart. (A tick box's row, its label,
+     and 🏁 Roll-off's) at least 32px to tap, and the dice a little further apart. (A tick box's row, its label,
      not the box itself, which would only stretch.) */
   @media (hover: none) {
     .menu :is(button, input:not([type='checkbox']), select, label.check) {

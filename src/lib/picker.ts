@@ -1,16 +1,27 @@
 // Who picks the next tile (Forge Phase 1): a board round's picker policy, the seat order, and who picks once a clue
 // closes. Pure functions over Game and Session, unit-tested in picker.test.ts; play asks here (nothing else decides).
+import type { MenuEntry } from './menustate.svelte';
 import type { Game, Id, PickerPolicy, Session } from './model';
 
 /**
- * Round `roundIdx`'s picker policy: its own (a board's `picker`), else as the game's "Scorer picks next"
- * (pickerFollowsAward, on unless it says false) has it: the scorer picks ('award'), or the pick stays put ('stay').
+ * Round `roundIdx`'s picker policy: its own (a board's `picker`), else ⚖ Game rules' Who picks next (`settings.picker`),
+ * else whoever scores ('award'). Seat order and taking turns are for boards: a round that isn't one (or none) goes by
+ * whoever scores under them, as ever.
  */
 export function pickerPolicy(game: Game, roundIdx: number): PickerPolicy {
   const r = game.rounds[roundIdx];
-  const own = r?.mode === 'board' ? r.picker : undefined;
-  return own ?? (game.settings.pickerFollowsAward !== false ? 'award' : 'stay');
+  if (r?.mode === 'board' && r.picker) return r.picker;
+  const p = game.settings.picker ?? 'award';
+  return r?.mode === 'board' || p === 'stay' ? p : 'award';
 }
+
+/** Who picks next, in the words on the controls: ⚖ Game rules', ⚖ This round's rules', the ★ picker chip's note. */
+export const PICKER_WORDS: Record<PickerPolicy, string> = {
+  award: 'Whoever scores picks next',
+  stay: 'The picker keeps the pick',
+  seat: 'In seat order',
+  alternate: 'Whoever scores, else the next seat',
+};
 
 /** The seats in turn order: the players (a team is one seat) as they're listed. */
 export const turnOrderOf = (session: Pick<Session, 'players'>): Id[] => session.players.map((p) => p.id);
@@ -66,4 +77,49 @@ export function pickerSays(game: Game, session: Pick<Session, 'players' | 'curre
   if (policy === 'seat') return `${name} picks (in seat order${next && next !== name ? `: ${next} next` : ''})`;
   if (policy === 'alternate') return `${name} picks (a right answer takes the pick${next && next !== name ? `, else ${next}` : ''})`;
   return `${name} picks`;
+}
+
+/** What the ★ picker chip's menu does (the host's screen makes each a step). */
+export interface PickerMenuHost {
+  /** ★ Make them the picker. */
+  make: (id: string) => void;
+  /** ⏭ The next seat picks (Shift+P). */
+  next: () => void;
+  /** 🏁 Everyone rolls for it (O), where it can be used now. */
+  roll?: () => void;
+}
+
+/**
+ * The board's ★ picker chip's menu (the status line's "★ Ann picks"): ★ each player to make them the picker (P, their
+ * number), ⏭ Pass to the next seat (Shift+P, in every policy), 🏁 Roll for it (O), and the round's rule as a note.
+ */
+export function pickerMenu(game: Game, session: Pick<Session, 'players' | 'currentRound' | 'currentPickerId'>, h: PickerMenuHost): MenuEntry[] {
+  const next = session.players.find((p) => p.id === nextInTurn(turnOrderOf(session), session.currentPickerId));
+  const policy = pickerPolicy(game, session.currentRound);
+  const round = game.rounds[session.currentRound];
+  const own = round?.mode === 'board' && !!round.picker;
+  return [
+    { heading: 'Who picks' },
+    ...session.players.map((p, i): MenuEntry => {
+      const now = p.id === session.currentPickerId;
+      return {
+        label: now ? `★ ${p.name} picks now` : `★ ${p.name}`,
+        disabled: now,
+        keys: !now && i < 9 ? `P, ${i + 1}` : undefined,
+        hint: now ? undefined : `Make ${p.name} the picker`,
+        onclick: () => h.make(p.id),
+      };
+    }),
+    { sep: true },
+    {
+      label: next ? `⏭ Pass to ${next.name}` : '⏭ Pass to the next seat',
+      keys: 'Shift+P',
+      disabled: !next || next.id === session.currentPickerId,
+      hint: 'The seat after the picker picks (the last one wraps round to the first)',
+      onclick: h.next,
+    },
+    ...(h.roll ? [{ label: '🏁 Roll for it', keys: 'O', hint: 'Everyone rolls a die: the highest picks', onclick: h.roll }] : []),
+    { sep: true },
+    { heading: `Rule: ${PICKER_WORDS[policy].toLowerCase()} (${own ? 'this round' : '⚖ Game rules'})` },
+  ];
 }
