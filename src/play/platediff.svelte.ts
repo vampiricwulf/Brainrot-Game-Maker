@@ -4,12 +4,13 @@
 // eyes: never a host-only counter or a 🔒 secret item), so it's safe on stream and on a player's phone.
 import { untrack } from 'svelte';
 import type { Game, Session } from '../lib/model';
-import { headlineField, plateThings } from '../lib/toolset';
+import { plateThings } from '../lib/toolset';
 import { moveWords, plateCounts, plateMoves, type PlateMove } from './flow';
 
 /**
  * One player's plate changed: by chip (`moves`), in words ("🎟 +1", "Mario +1"), when (Date.now(), as a pop's `at`), and
- * an order.
+ * an order. (Every chip, the round's headline counter too: the plates leave that one out themselves, as their big
+ * number counts it up, but the foot of the stage and a phone say it.)
  */
 export interface PlateChange {
   playerId: string;
@@ -50,13 +51,11 @@ class PlateDiffs {
    */
   feed(game: Game, session: Session): void {
     const lists = session.players.map((p) => [p.id, plateThings(game, session, p.id)] as const);
-    // (The round's headline counter is the plate's big number, which counts up itself: counted, not said.)
-    const head = headlineField(game, session)?.id;
     untrack(() => {
       const now = Date.now();
       const said: PlateChange[] = [];
       for (const [id, list] of lists) {
-        const moves = plateMoves(this.#last[id], list, head);
+        const moves = plateMoves(this.#last[id], list);
         this.#last[id] = plateCounts(list);
         const parts = moveWords(moves);
         if (!parts.length) continue;
@@ -103,8 +102,21 @@ export const plateDiffs = new PlateDiffs();
  * The changes said with a pop that came up at `at` (Date.now(); an older host's pop has none: any kept change), each
  * chip by all it moved (a ＋1 then its Ctrl+Z while the pop is up: nothing).
  */
-export function popParts(playerId: string, at: number | undefined, recent: PlateChange[]): string[] {
-  return moveWords(recent.filter((c) => c.playerId === playerId && c.at >= (at ?? 0) - SAME_STEP_MS).flatMap((c) => c.moves));
+export function popParts(playerId: string, at: number | undefined, recent: PlateChange[], skip?: string): string[] {
+  return moveWords(
+    recent
+      .filter((c) => c.playerId === playerId && c.at >= (at ?? 0) - SAME_STEP_MS)
+      .flatMap((c) => c.moves)
+      .filter((m) => m.id !== skip),
+  );
+}
+
+/**
+ * A change's words, less a chip not said there (`skip`: on the plates, the round's headline counter, which is their big
+ * number, counting up itself).
+ */
+export function changeWords(c: PlateChange, skip?: string): string[] {
+  return skip ? moveWords(c.moves.filter((m) => m.id !== skip)) : c.parts;
 }
 
 /**

@@ -21,7 +21,7 @@
   import { secondClick } from '../lib/oneshot';
   import { calmHere, fade, fly } from '../lib/motion.svelte';
   import { ScoreTicker } from './scoretick.svelte';
-  import { BlipWatch, plateDiffs, popParts } from './platediff.svelte';
+  import { BlipWatch, changeWords, plateDiffs, popParts } from './platediff.svelte';
 
   let {
     game,
@@ -257,7 +257,7 @@
       {#if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}
       {#if ticks.includes(p.id)}<span class="tick" title="Wager in">✔</span>{/if}
       {#each popOf(p.id) as pp (pp.id)}
-        {@const more = popParts(p.id, pp.at, plateDiffs.recent)}
+        {@const more = popParts(p.id, pp.at, plateDiffs.recent, head?.id)}
         <!-- An answer judged: ✔ / ✘ first, on green or red, the name a chip in its colour inside. -->
         <span
           class="pop anchored"
@@ -279,8 +279,10 @@
             >{:else}<span class="who">{pp.text}</span>{/if}</span
         >
       {:else}
-        {#if blips.shown[p.id]}{#key blips.shown[p.id].key}<span class="blip" data-plate-blip in:fly={{ y: 10, duration: 200 }} out:fade={{ duration: 300 }}
-              >{blips.shown[p.id].parts.join(' · ')}</span
+        {@const said = blips.shown[p.id] ? changeWords(blips.shown[p.id], head?.id) : []}
+        <!-- (Not the round's headline counter: it's the plate's big number, counting up itself.) -->
+        {#if said.length}{#key blips.shown[p.id].key}<span class="blip" data-plate-blip in:fly={{ y: 10, duration: 200 }} out:fade={{ duration: 300 }}
+              >{said.join(' · ')}</span
             >{/key}{/if}
       {/each}
     </button>

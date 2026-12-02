@@ -4,7 +4,7 @@ import type { StatField } from '../lib/model';
 import { newSession } from '../lib/session';
 import { jeopardyGame } from '../lib/testgame';
 import { giveItem, setStat } from '../lib/toolset';
-import { BLIP_MS, BlipWatch, KEEP_MS, plateDiffs, popParts } from './platediff.svelte';
+import { BLIP_MS, BlipWatch, changeWords, KEEP_MS, plateDiffs, popParts } from './platediff.svelte';
 
 function setup() {
   const game = jeopardyGame();
@@ -136,18 +136,22 @@ describe('what changes on the score plates (plateDiffs)', () => {
     expect(popParts('a', at, plateDiffs.recent)).toEqual([]);
   });
 
-  it('the round’s headline counter is the big number: not said on the row, and a round with it or without isn’t a change', () => {
+  it('the round’s headline counter: kept (the foot of the stage and a phone say it), the plates leaving it out', () => {
     const { game, session, tix } = setup();
     Object.assign(game.rounds[0], { headline: tix.id });
     plateDiffs.feed(game, session);
+    const t = Date.now();
     setStat(session, 'a', tix, 3);
+    giveItem(game, session, 'a', 'mario');
     plateDiffs.feed(game, session);
-    expect(plateDiffs.recent).toEqual([]);
+    const [c] = plateDiffs.recent;
+    expect(c.parts).toEqual(['🎟 +1', 'Mario +1']);
+    expect(plateDiffs.near('a', t)).toEqual(['🎟 +1', 'Mario +1']);
+    expect(changeWords(c, tix.id)).toEqual(['Mario +1']);
+    expect(popParts('a', t, plateDiffs.recent, tix.id)).toEqual(['Mario +1']);
+    // (A round without it: no change.)
     Object.assign(game.rounds[0], { headline: undefined });
     plateDiffs.feed(game, session);
-    expect(plateDiffs.recent).toEqual([]);
-    setStat(session, 'a', tix, 4);
-    plateDiffs.feed(game, session);
-    expect(plateDiffs.recent.map((c) => c.parts)).toEqual([['🎟 +1']]);
+    expect(plateDiffs.recent.length).toBe(1);
   });
 });
