@@ -1354,6 +1354,22 @@ async function reloadMidGame() {
     `the status line's 🖨 answer key opens the sheet in a window of its own, never on this page (${keyLinked.slice(0, 200)})`,
   );
   assert((await statusLineIn(page).getByRole('button', { name: '📄 Save' }).count()) === 1, 'and 📄 Save beside it saves the sheet as a file');
+  // Enter on the link, with a player picked (when Enter would award them), opens the sheet and gives nobody points.
+  await page.keyboard.press('1');
+  await hostPanelIn(page).locator('[data-player-row].on').first().waitFor();
+  const scoresBefore = await playerRowsIn(hostPanelIn(page)).allInnerTexts();
+  await statusLineIn(page).locator('[data-answer-key-link]').focus();
+  const [byEnter] = await Promise.all([ctx.waitForEvent('page'), page.keyboard.press('Enter')]);
+  await byEnter.waitForLoadState();
+  const keyEntered = await byEnter.locator('body').innerText();
+  await byEnter.close();
+  await page.waitForTimeout(300);
+  assert(
+    keyEntered.includes('Secret question one: the answer') &&
+      JSON.stringify(await playerRowsIn(hostPanelIn(page)).allInnerTexts()) === JSON.stringify(scoresBefore),
+    'Enter on the 🖨 answer key link (a player picked) opens the sheet, and awards nobody',
+  );
+  await page.keyboard.press('1');
   // During the game it's in ❔ Help (in the host panel's box), and the page still never shows an answer.
   await hostPanelIn(page).locator('button.help').click();
   const keyDuring = await keySheet(page.getByRole('dialog').getByRole('button', { name: '🖨 Answer key' }));

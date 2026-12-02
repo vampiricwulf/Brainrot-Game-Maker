@@ -5613,6 +5613,8 @@
       (t === tabbedTo || t.matches('.tile[data-clue]:not(.used)'))
     )
       return;
+    // Enter on a link (the status line's 🖨 answer key) follows it, however the keys got there: it never awards too.
+    if (e.key === 'Enter' && !e.shiftKey && t?.matches('a[href]')) return;
     if (e.key === '?') {
       showKeys = true;
       return;
