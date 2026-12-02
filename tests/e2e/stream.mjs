@@ -1021,6 +1021,11 @@ async function viewers() {
   // A Daily Double: only who found it plays, so no join code. (The computer set to reduce motion: the host's own copy of
   // the stage comes up still, what viewers see keeps to Reduce motion on stream, off here.)
   await host.emulateMedia({ reducedMotion: 'reduce' });
+  // (⚖ Game rules › Show the Daily Double wager when the question opens, ticked mid-game: viewers see the wager with it.)
+  await hostPanelIn(host).getByRole('button', { name: '⚖ Rules', exact: true }).click();
+  await host.getByLabel('Show the Daily Double wager when the question opens').check();
+  await host.keyboard.press('Escape');
+  await host.getByLabel('Show the Daily Double wager when the question opens').waitFor({ state: 'detached' });
   await host.evaluate(() => (window.__entrances = []));
   await boardTilesIn(boardIn(host)).first().click();
   // (Two windows: a click on the host's copy of the splash with no wager typed says what's missing in the status line,
@@ -1040,6 +1045,20 @@ async function viewers() {
   await host.locator('.dd input[type=number]').press('Enter');
   await aud.locator('.dd-badge').waitFor();
   assert((await badge.count()) === 0, 'no join code over a Daily Double’s question (nobody buzzes)');
+  // Its badge: the wager on it at once (the setting), the player's name a filled chip in their color, readable.
+  const ddBadge = await aud.locator('.dd-badge').evaluate((b) => {
+    const name = /** @type {HTMLElement} */ (b.querySelector('.dd-name'));
+    return {
+      text: b.textContent.replace(/\s+/g, ' ').trim(),
+      bg: getComputedStyle(name).backgroundColor,
+      ink: getComputedStyle(name).color,
+      border: getComputedStyle(b).borderTopColor,
+    };
+  });
+  assert(
+    / · Daily Double · \$0$/.test(ddBadge.text) && ddBadge.bg === ddBadge.border && ddBadge.ink !== ddBadge.bg,
+    `with Show the Daily Double wager ticked, viewers see the wager as the question opens, the name a filled chip (${JSON.stringify(ddBadge)})`,
+  );
   const ddIn = await aud.evaluate(() =>
     window.__entrances
       .filter((e) => /\.(dd-in|full)\b/.test(e.el))

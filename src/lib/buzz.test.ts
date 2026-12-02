@@ -278,7 +278,7 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(JSON.stringify(splash)).not.toContain('doge');
     for (const seat of ['a', 'b']) expect(phoneView(splash, seat).clue).toEqual({ text: '', caption: 'Memes · Daily Double' });
     // The question up: every phone has it, under the same caption (not the tile's $200: the wager is what's at stake).
-    ddShowQuestion(session, 'b', 300);
+    ddShowQuestion(session, game, 'b', 300);
     const q = hostState(game, session, newBuzz(), 0, { wager: ask() });
     expect(q.clue).toEqual({ text: 'This dog says doge', caption: 'Memes · Daily Double' });
     expect(JSON.stringify(q)).not.toContain('Shiba');
@@ -766,7 +766,7 @@ describe('wagerAsk (the wagers phones may send)', () => {
     applyScore(dd.session, dd.game, ['b'], 1500, 'x');
     openClue(dd.session, { round: 0, cat: 0, row: 0 }, dd.game);
     Object.assign(dd.session.dd!, { playerId: 'b', draft: 700, draftFrom: 'phone' });
-    ddShowQuestion(dd.session, 'b', 700);
+    ddShowQuestion(dd.session, dd.game, 'b', 700);
     const st = hostState(dd.game, dd.session, newBuzz(), 0, { wager: wagerAsk(dd.game, dd.session, true, { b: 1 }, { b: 700 }) });
     expect(phoneView(st, 'b', null, null, { amount: 900, n: 2 }).wager).toMatchObject({ open: false, mine: true, amount: 700 });
   });
@@ -807,7 +807,7 @@ describe('wagerAsk (the wagers phones may send)', () => {
     // From the phone (taken as count 2): not the host's.
     Object.assign(session.dd!, { draft: 400, draftFrom: 'phone' });
     expect(wagerAsk(game, session, true, { b: 2 })!.seats).toEqual([{ id: 'b', max: 2000, amount: 400, got: 2 }]);
-    ddShowQuestion(session, 'b', 400);
+    ddShowQuestion(session, game, 'b', 400);
     expect(wagerAsk(game, session, true)).toMatchObject({ open: false, seats: [{ id: 'b', amount: 400 }] });
     // Marked: no wager to show (the phones say how it went); an Undo of the mark brings it back.
     applyScore(session, game, ['b'], 400, 'Right', clue);

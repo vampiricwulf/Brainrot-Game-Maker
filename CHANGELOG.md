@@ -25,10 +25,12 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Start game ▶ asks first when phone buzzers are on and some players' phones haven't joined: "Bob and Cy haven’t joined on their phones. Start anyway?" (it goes once they're all in).
 - Scores on the stage count to their new value (about 0.7 s) instead of jumping: the score plates, and the Final's spotlit total. With Reduce motion on stream they change at once.
 - After a miss, when the buzzers open again for the others, the stage says so: "🔔 Buzzers open" across the top, with each player, those who missed it struck through.
+- ⚖ Game rules › "Show the Daily Double wager when the question opens": viewers see the stake as soon as the question is up, without pressing Show wager (off by default, as before).
 - ⇄ Give to <player> for points given to the wrong player: on a score's row in 📜 Log › 🕘 History (right-click) or Scores (⇄), it moves the same points, for the same clue, to another player in one step Ctrl+Z takes back, the picker left as it is. ⇄ Switch to ✔ / ✘ there changes a verdict given on a clue.
 
 ### Fixed
 
+- The Daily Double badge on stage shows the player's name as a chip filled with their color, readable, instead of colored text on dark navy.
 - A reflex Ctrl+Z on an open clue no longer quietly undoes something from before it (a tile marked as played minutes ago): while nothing in the clue can be undone yet, the first Ctrl+Z asks ("Undo Sports $1,000 marked as played (from before this clue)? Ctrl+Z again").
 - A reflex Esc on an open clue no longer uses its tile up: with no points given and the answer not shown, Esc puts it back (as ↩ Put back, Shift+Esc), still to play. Once points were given or the answer shown, Esc still goes back to the board at once, and a toast says Ctrl+Z or ↶ Reopen opens it again.
 - A click on the status line's ↶ Reopen while the keys were on a board tile no longer misses: the line named the tile until the press took the keys off it, then got shorter, moving the button from under the pointer.

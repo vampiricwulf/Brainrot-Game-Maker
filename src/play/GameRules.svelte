@@ -79,6 +79,18 @@
         <input type="checkbox" checked={!!s.partnerSteal} onchange={(e) => (e.currentTarget.checked ? (s.partnerSteal = true) : delete s.partnerSteal)} /> A miss
         on a partner clue lets the others steal it
       </label>
+      <!-- (Left out until ticked: the wager stays hidden until the host's Show wager, as before.) -->
+      <label
+        class="check"
+        title="Puts the wager on the stage as a Daily Double's question opens, as Show wager does. Unticked, it stays hidden until you show it."
+      >
+        <input
+          type="checkbox"
+          checked={!!s.ddShowWager}
+          onchange={(e) => (e.currentTarget.checked ? (s.ddShowWager = true) : delete s.ddShowWager)}
+          data-dd-show-wager
+        /> Show the Daily Double wager when the question opens
+      </label>
       <label class="field">
         Points symbol
         <input

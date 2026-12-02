@@ -789,7 +789,7 @@ describe('the host’s own choices', () => {
     const board = game.rounds[0] as BoardRound;
     board.categories[0].clues[0].type = 'dailyDouble';
     openClue(session, { round: 0, cat: 0, row: 0 }, game);
-    ddShowQuestion(session, 'b', 300);
+    ddShowQuestion(session, game, 'b', 300);
     logged(session, 'Removed Bob', () => removePlayer(session, 'b'));
     expect(session.dd?.playerId).toBeUndefined();
     undoAction(session, game);
@@ -974,7 +974,7 @@ describe('closing a clue (▦ Done ▶ board) is a step', () => {
     const { game, session, board } = show();
     board.categories[0].clues[0].type = 'dailyDouble';
     openClue(session, { round: 0, cat: 0, row: 0 }, game);
-    ddShowQuestion(session, 'b', 300);
+    ddShowQuestion(session, game, 'b', 300);
     closeClue(session, game);
     undoAction(session, game);
     expect([session.dd?.stage, session.dd?.playerId, session.dd?.wager]).toEqual(['question', 'b', 300]);

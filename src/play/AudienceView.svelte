@@ -868,8 +868,8 @@
         <div class="caption" style:max-width={captionMax} style:bottom={foot ? `${foot}px` : undefined}>{captionText}</div>
       {/if}
       {#if session.dd?.stage === 'question' && ddPlayer}
-        <div class="dd-badge" style:border-color={ddPlayer.color}>
-          <span style:color={ddPlayer.color}>{ddPlayer.name}</span> · Daily Double{#if session.dd.shown}{` · ${formatPoints(session.dd.wager ?? 0, sym)}`}{/if}
+        <div class="dd-badge" data-dd-badge style:border-color={ddPlayer.color}>
+          <span class="dd-name" style:background={ddPlayer.color} style:color={textOn(ddPlayer.color)}>{ddPlayer.name}</span> · Daily Double{#if session.dd.shown}{` · ${formatPoints(session.dd.wager ?? 0, sym)}`}{/if}
         </div>
       {/if}
       {#if ptBadge && ptGame}
@@ -1962,6 +1962,11 @@
     border: 5px solid;
     border-radius: 16px;
     z-index: 15;
+  }
+  /* Their name as a filled chip in their color (colored text on the dark badge is hard to read). */
+  .dd-name {
+    padding: 0 14px;
+    border-radius: 10px;
   }
   /* The Final's category slide. */
   .final-cat {

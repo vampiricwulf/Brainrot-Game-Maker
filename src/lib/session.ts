@@ -1049,11 +1049,16 @@ export function ddCap(session: Session, game: Game, playerId: string): number {
   return Math.max(score(session, playerId), wagerFloor(game.settings));
 }
 
-export function ddShowQuestion(session: Session, playerId: string, wager: number): void {
+/**
+ * A Daily Double's question, for its player's wager. ⚖ Show the Daily Double wager (GameSettings.ddShowWager) puts the
+ * wager on stage now, as Show wager does (never sooner: a phone's wager stays hidden on the splash).
+ */
+export function ddShowQuestion(session: Session, game: Game, playerId: string, wager: number): void {
   if (!session.dd) return;
   session.dd.playerId = playerId;
   session.dd.wager = wager;
   session.dd.stage = 'question';
+  if (game.settings.ddShowWager) session.dd.shown = true;
 }
 
 /**

@@ -24,6 +24,7 @@ import {
   answerShowing,
   backToBoard,
   ddCap,
+  ddShowQuestion,
   finalAdjustWager,
   finalJudge,
   toggleReveal,
@@ -252,6 +253,22 @@ describe('flow', () => {
     expect(score(session, c)).toBe(0);
     finalNext(session, game);
     expect(session.phase).toBe('end');
+  });
+
+  it('shows a Daily Double’s wager on stage when its question opens only with ⚖ Show the Daily Double wager', () => {
+    const { game, session, a } = setup();
+    const open = () => {
+      session.dd = { stage: 'splash', draft: 300, draftFrom: 'phone' };
+      ddShowQuestion(session, game, a, 300);
+      return session.dd;
+    };
+    expect(open()).toMatchObject({ stage: 'question', playerId: a, wager: 300 });
+    expect(session.dd?.shown).toBeFalsy();
+    game.settings.ddShowWager = true;
+    expect(open()).toMatchObject({ stage: 'question', wager: 300, shown: true });
+    // (Never on the splash: a phone's wager stays hidden until the question.)
+    session.dd = { stage: 'splash', draft: 300, draftFrom: 'phone' };
+    expect(session.dd.shown).toBeUndefined();
   });
 
   it('caps wagers at their score, or $2,000 when they have less (Daily Doubles and the Final alike)', () => {

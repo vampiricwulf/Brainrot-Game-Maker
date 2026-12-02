@@ -1309,6 +1309,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      "✘ Wrong −$200" over "You've had your go on this one"), with the points that mark gave or took; an Undo takes it
      away.
    - *Daily Double*: DD splash, then a wager input for the chosen player (up to max(score, the game's wager floor, $2,000 by default); Ignore the limit, unticked on each Daily Double, takes any wager), then the question.
+     On the question, the stage's top-left badge says "Ann · Daily Double" (the name a chip filled with their color,
+     its text in textOn()), and the wager once the host presses the status line's Show wager, or as the question opens
+     with ⚖ Game rules › **Show the Daily Double wager when the question opens** (GameSettings.ddShowWager; off, as
+     left out: hidden until shown; never on the splash).
      The ⭐ box's first row is “Daily Double! Who found it?” and the players; its Wager row holds the Wager box, Ignore the
      limit and True Daily Double, then the max's words, cut short where the row is narrow. **Show question ▶** is the
      blue button's (`N`, or `Enter` in the Wager box), never greyed: with who found it or the wager missing, below 0 or

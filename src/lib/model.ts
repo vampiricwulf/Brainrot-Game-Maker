@@ -343,6 +343,11 @@ export interface GameSettings {
    * steals.
    */
   partnerSteal?: boolean;
+  /**
+   * A Daily Double's wager goes on stage when its question opens (as Show wager does). Left out: it stays hidden until
+   * the host shows it.
+   */
+  ddShowWager?: boolean;
 }
 
 /**
@@ -2388,6 +2393,7 @@ function repairGame(g: Game): void {
     if (fixed !== secs) g.settings.defaultTimerSeconds = fixed;
   }
   if (g.settings.partnerSteal !== undefined && typeof g.settings.partnerSteal !== 'boolean') delete g.settings.partnerSteal;
+  if (g.settings.ddShowWager !== undefined && g.settings.ddShowWager !== true) delete g.settings.ddShowWager;
   if (typeof g.settings.currencySymbol !== 'string') g.settings.currencySymbol = '$';
   // (Left out, the game's wagers go up to at least WAGER_FLOOR.)
   if (g.settings.wagerFloor !== undefined && g.settings.wagerFloor !== wagerFloor(g.settings)) delete g.settings.wagerFloor;

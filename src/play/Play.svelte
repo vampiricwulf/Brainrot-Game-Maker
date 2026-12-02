@@ -2321,7 +2321,7 @@
     else clickSay(text);
   }
   function ddShow(playerId: string, wager: number): void {
-    ddShowQuestion(session, playerId, wager);
+    ddShowQuestion(session, game, playerId, wager);
     ddShownAt = Date.now();
     selected = [playerId];
     amount = wager;
