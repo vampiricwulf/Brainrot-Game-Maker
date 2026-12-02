@@ -990,6 +990,40 @@ export function buzzVerdicts(game: Game, session: Session, since = 0): Record<Id
 }
 
 /**
+ * Each player's latest result as their phone says it (HostState.verdicts): how the host judged them on the open buzz-in
+ * clue (buzzVerdicts, since `since`), else where the round's latest 🏅 Rank placed them, given since the last tile
+ * opened: so a ranking off a clue (a debate's, a slide's) reaches the phones too, and stays until another tile opens or
+ * another ranking takes its place. `extra(id, at)`: what changed on that player's plate in the same step (at: when it was
+ * given), as the stream's pop says it. Null when there's nothing to say.
+ */
+export function seatResults(game: Game, session: Session, since = 0, extra?: (id: Id, at: number) => string[]): Record<Id, AnswerVerdict> | null {
+  const out: Record<Id, AnswerVerdict> = {};
+  const at: Record<Id, number> = {};
+  const opened = session.openedAt ?? 0;
+  const last = [...session.scoreLog].reverse().find((e) => !e.undone && e.rank && e.ts >= opened);
+  if (last?.rank && (last.round ?? session.currentRound) === session.currentRound)
+    for (const e of session.scoreLog)
+      if (!e.undone && e.rank?.key === last.rank.key && session.players.some((p) => p.id === e.playerId)) {
+        out[e.playerId] = { delta: e.delta, place: e.rank.place };
+        at[e.playerId] = e.ts;
+      }
+  const marks = buzzVerdicts(game, session, since);
+  const clue = marks ? currentClueInfo(session, game)?.clue : undefined;
+  for (const [id, v] of Object.entries(marks ?? {})) {
+    const e = [...session.scoreLog].reverse().find((x) => !x.undone && x.playerId === id && x.clueId === clue?.id && x.ts >= since);
+    if (at[id] !== undefined && e && e.ts < at[id]) continue;
+    out[id] = v;
+    if (e) at[id] = e.ts;
+  }
+  if (extra)
+    for (const id of Object.keys(out)) {
+      const more = at[id] !== undefined ? extra(id, at[id]) : [];
+      if (more.length) out[id] = { ...out[id], extra: more };
+    }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
  * The host's countdown as the phones get it (HostState.timer): running, when it ends on the buzzer room's clock
  * (`offset`: the room's clock less this one's); paused, the time it has left; run out, none left. Null without one
  * (hidden). Worked out from when it started, never from now, so it stays the same until the clock is changed.
@@ -1108,11 +1142,14 @@ export function hostState(
     ...(shown ? { shownAnswer: shown } : {}),
     // (Players may pass on it: only while its buzzers are out.)
     ...(extra.pass && b.phase !== 'lobby' && info ? { pass: extra.pass } : {}),
-    // (Each player's own verdict on the open buzz-in clue, from the moment it's judged.)
+    // (Each player's own result: their verdict on the open buzz-in clue, from the moment it's judged, or their 🏅 place.)
     // (The countdown only while phones are asked for answers or wagers: then a player looks down, not at the stream.)
     ...(extra.timer && (extra.answers || extra.wager) ? { timer: extra.timer } : {}),
     ...(held ? { held: true } : {}),
-    ...(extra.verdicts && info ? { verdicts: Object.fromEntries(Object.entries(extra.verdicts).filter(([id]) => seats.some((x) => x.id === id))) } : {}),
+    // (A 🏅 place off a clue too: it outlives the clue it may have been given in.)
+    ...(extra.verdicts && (info || Object.values(extra.verdicts).some((v) => v.place))
+      ? { verdicts: Object.fromEntries(Object.entries(extra.verdicts).filter(([id, v]) => seats.some((x) => x.id === id) && (info || v.place))) }
+      : {}),
   };
 }
 

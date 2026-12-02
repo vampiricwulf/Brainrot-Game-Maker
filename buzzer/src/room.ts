@@ -108,6 +108,7 @@ import {
   clipUnits,
   cleanAnswer,
   cleanName,
+  cleanVerdict,
   CLUE_TEXT_MAX,
   KICK_BLOCK_MS,
   type AnswerAsk,
@@ -2255,8 +2256,11 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
   }
   if (isObj(x.verdicts)) {
     const verdicts: Record<string, AnswerVerdict> = {};
-    for (const [k, v] of Object.entries(x.verdicts))
-      if (ids.has(k) && isObj(v) && typeof v.right === 'boolean' && Number.isSafeInteger(v.delta)) verdicts[k] = { right: v.right, delta: v.delta as number };
+    for (const [k, v] of Object.entries(x.verdicts)) {
+      // (✔ / ✘ and the points, or a 🏅 place; with what changed on the plate, as short words.)
+      const clean = ids.has(k) ? cleanVerdict(v) : undefined;
+      if (clean) verdicts[k] = clean;
+    }
     if (Object.keys(verdicts).length) extra.verdicts = verdicts;
   }
   if (isObj(x.timer)) {

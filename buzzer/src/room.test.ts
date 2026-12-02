@@ -3689,6 +3689,30 @@ describe('verdicts on a buzz-in clue', () => {
     expect(st?.verdicts).toEqual({ a: { right: true, delta: 400 } });
     expect(cleanState({ ...state(), verdicts: { zz: { right: true, delta: 1 } } })?.verdicts).toBeUndefined();
   });
+
+  it('a 🏅 place with no right, and what changed on the plate as short words; nothing else', () => {
+    const st = cleanState({
+      ...state(),
+      verdicts: {
+        a: { delta: 3, place: 2, extra: ['🎟 +1', 7, '', 'x'.repeat(200), 'Mario +1', 'more'] },
+        b: { delta: 1, place: 0 },
+        c: { delta: 1, place: 1.5 },
+      },
+    });
+    const a = st?.verdicts?.a;
+    expect(a?.place).toBe(2);
+    expect(a?.right).toBeUndefined();
+    expect(a?.extra?.length).toBe(3);
+    expect(a?.extra?.[0]).toBe('🎟 +1');
+    expect([...a!.extra![1]].length).toBeLessThanOrEqual(60);
+    expect(st?.verdicts?.b).toBeUndefined();
+    expect(st?.verdicts?.c).toBeUndefined();
+    // On to the phone (its own seat's only), off a clue too.
+    const g = game();
+    g.send({ t: 'state', state: state({ verdicts: { a: { delta: 3, place: 2, extra: ['🎟 +1'] } } }) });
+    expect(g.pa.last('view')!.view.verdict).toEqual({ delta: 3, place: 2, extra: ['🎟 +1'] });
+    expect(g.pb.last('view')!.view.verdict).toBeUndefined();
+  });
 });
 
 describe('the countdown', () => {

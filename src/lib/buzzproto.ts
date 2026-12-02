@@ -298,8 +298,9 @@ export interface HostState {
    */
   pass?: PassAsk | null;
   /**
-   * Added later: how the host judged each seat on the open buzz-in clue (✔ / ✘, and the points it gave or took), from
-   * the moment it's judged; an Undo takes it away. phoneView() gives each phone its own seat's only.
+   * Added later: each seat's latest result: how the host judged it on the open buzz-in clue (✔ / ✘, and the points it
+   * gave or took), from the moment it's judged, or where 🏅 Rank placed it (until another tile opens, also off a clue);
+   * an Undo takes it away. phoneView() gives each phone its own seat's only.
    */
   verdicts?: Record<string, AnswerVerdict> | null;
   /**
@@ -440,10 +441,44 @@ export type AutoSent = 'time' | 'lock';
 /** How long after the answers lock the room still takes a phone's words sent by itself (`auto`: it hears of the lock late). */
 export const AUTO_GRACE_MS = 3000;
 
-/** How a seat's answer was judged, as its phones are told once the stream shows it: right or not, and the points. */
+/**
+ * A seat's latest result, as its phones are told once the stream shows it: how its answer was judged (right or not) and
+ * the points, or (added later) where 🏅 Rank placed it (`place`, 1st on, with no `right`) and its placement points.
+ * `extra` (added later): what changed on its score plate in the same step, as the stream's pop says it ("🎟 +1",
+ * "Mario +1"; never a host-only counter or a secret item). An older phone reads only `right` and `delta`.
+ */
 export interface AnswerVerdict {
-  right: boolean;
+  right?: boolean;
   delta: number;
+  place?: number;
+  extra?: string[];
+}
+/** At most this many `extra` parts, each at most VERDICT_EXTRA_LEN characters (the room drops the rest). */
+export const VERDICT_EXTRA_MAX = 3;
+export const VERDICT_EXTRA_LEN = 60;
+
+/**
+ * A seat's result as the room takes it from the host (HostState.verdicts): whole points, and right or wrong, or a place
+ * (1st to 999th) with no right; its `extra` only as short strings. Anything else: none.
+ */
+export function cleanVerdict(v: unknown): AnswerVerdict | undefined {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const x = v as Record<string, unknown>;
+  if (!Number.isSafeInteger(x.delta)) return undefined;
+  const place = Number.isSafeInteger(x.place) && (x.place as number) >= 1 && (x.place as number) <= 999 ? (x.place as number) : undefined;
+  if (typeof x.right !== 'boolean' && !place) return undefined;
+  const extra = Array.isArray(x.extra)
+    ? x.extra
+        .filter((s): s is string => typeof s === 'string' && !!s.trim())
+        .slice(0, VERDICT_EXTRA_MAX)
+        .map((s) => clip(s, VERDICT_EXTRA_LEN))
+    : [];
+  return {
+    ...(typeof x.right === 'boolean' ? { right: x.right } : {}),
+    delta: x.delta as number,
+    ...(place ? { place } : {}),
+    ...(extra.length ? { extra } : {}),
+  };
 }
 
 /** An answer a phone sent, as the room keeps it (per seat: a team's newest, whoever on it sent it). */
@@ -573,7 +608,7 @@ export interface PhoneView {
   locked?: true;
   /** Added later ('pass', the room adds it): this clue takes passes (HostState.pass), as this phone should see it. */
   pass?: PhonePass;
-  /** Added later: how the host judged this phone's seat on the open buzz-in clue (HostState.verdicts). */
+  /** Added later: this phone's seat's latest result (HostState.verdicts): judged on the open buzz-in clue, or 🏅 placed. */
   verdict?: AnswerVerdict;
   /** Added later: the host's countdown (HostState.timer), while answers or wagers are asked for. */
   timer?: PhoneTimer;

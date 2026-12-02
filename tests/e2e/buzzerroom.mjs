@@ -1206,6 +1206,15 @@ try {
   await nudged(5, 'everyone’s waiting on her wager: a nudge');
   setState({ status: null, wager: null });
   await big(ann).getByText('Ann').waitFor();
+  // 🏅 Rank between clues: where she came, with what changed on her plate in the same step; nothing on Cat's phone.
+  setState({ verdicts: { a: { delta: 3, place: 2, extra: ['🎟 +1'] } } });
+  await big(ann).getByText(/2nd/).waitFor();
+  const placed = (await big(ann).innerText()).replace(/⁠/g, '');
+  assert(/^🥈 2nd · \+\D*3\D* · 🎟 \+1$/.test(placed), `a 🏅 place off a clue: “${placed}” on her phone`);
+  await nudged(6, 'her place comes: a nudge');
+  assert(!(await big(cat).innerText()).includes('2nd'), 'Cat’s phone says nothing of Ann’s place');
+  setState({ verdicts: null });
+  await big(ann).getByText('Ann').waitFor();
 
   // The browser says the phone went offline (out of Wi-Fi range): "Reconnecting…" covers the buzzer at once, not after
   // half a minute of unanswered pings; online again, it's back in its seat.
