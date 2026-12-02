@@ -968,6 +968,11 @@ export interface QueuedBuzz {
   arrivedLate?: boolean;
   /** Added later. Teams: the team member whose buzz it was (the team's first; teammates' later buzzes don't count). */
   by?: string;
+  /**
+   * Added later: its reaction time as the room ranked it (ms from BUZZ! lighting up on its phone to the press, checked
+   * against that phone's round trip), for 🔔 Test the buzzers. An older room leaves it out (afterMs is still there).
+   */
+  reactMs?: number;
 }
 
 /** Buzzes this close (ms) are a tie: below that it's touch sampling and screen timing, not who reacted first. */

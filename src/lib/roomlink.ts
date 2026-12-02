@@ -105,6 +105,7 @@ function parseQueued(x: unknown): QueuedBuzz | null {
     ...(x.rolled !== undefined ? { rolled: x.rolled } : {}),
     ...(x.arrivedLate === true ? { arrivedLate: true } : {}),
     ...(isStr(x.by, 100) && x.by ? { by: x.by } : {}),
+    ...(isNum(x.reactMs) && x.reactMs >= 0 ? { reactMs: Math.round(x.reactMs) } : {}),
   };
 }
 

@@ -64,6 +64,8 @@ import {
   teamsOn,
   wagerAsk,
   whoBuzzed,
+  practiceLine,
+  practiceRows,
 } from './buzz';
 import { CARDS_MAX, phoneView, OLD_FILE_LIMITS } from './buzzproto';
 import { phoneCard } from './phonecard';
@@ -1522,5 +1524,41 @@ describe('⬛ Cover holds the phones (hostState `held`)', () => {
     expect(hostState(game, session, newBuzz(), 0, { held: true, answers })).toMatchObject({ held: true, answers: { open: true } });
     expect(hostState(game, session, newBuzz(), 0, { held: true, answers: { ...answers, open: false } }).held).toBeUndefined();
     expect(hostState(game, session, newBuzz(), 0, { held: true }).held).toBeUndefined();
+  });
+});
+
+describe('🔔 Test the buzzers (practice rows)', () => {
+  const players = [
+    { id: 'a', name: 'Ann' },
+    { id: 'b', name: 'Bob' },
+    { id: 'c', name: 'Cy' },
+    { id: 'd', name: 'Dee' },
+  ];
+  it('lists who buzzed, fastest first with their reaction time; a phone that never buzzed is flagged; no phone is said', () => {
+    const rows = practiceRows(
+      players,
+      [
+        { seatId: 'b', afterMs: 0, reactMs: 312 },
+        { seatId: 'a', afterMs: 140, reactMs: 452 },
+        { seatId: 'gone', afterMs: 200, reactMs: 512 },
+      ],
+      ['a', 'b', 'c'],
+    );
+    expect(rows.map(practiceLine)).toEqual(['1. Bob · 0.31 s', '2. Ann · 0.45 s', '⚠ Cy: no buzz from their phone', 'Dee: no phone in the room']);
+    expect(rows.filter((r) => r.silent).map((r) => r.id)).toEqual(['c']);
+  });
+  it('an older buzzer server (no reaction time): how far behind the first', () => {
+    const rows = practiceRows(
+      players.slice(0, 2),
+      [
+        { seatId: 'a', afterMs: 0 },
+        { seatId: 'b', afterMs: 120, by: 'Zoe' },
+      ],
+      ['a', 'b'],
+    );
+    expect(rows.map(practiceLine)).toEqual(['1. Ann · first', '2. Zoe (Bob) · +0.12 s']);
+  });
+  it('nobody buzzed yet: every phone in the room is flagged', () => {
+    expect(practiceRows(players.slice(0, 2), [], ['a', 'b']).every((r) => r.silent)).toBe(true);
   });
 });

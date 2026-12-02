@@ -195,6 +195,17 @@ describe('parseRoomMsg', () => {
       expect(parseRoomMsg(JSON.stringify({ t: 'passes', ...JSON.parse(bad) }))).toBeNull();
   });
 
+  it('takes a queued buzz’s reaction time (added later, for 🔔 Test the buzzers), a whole number of ms or none', () => {
+    expect(parseRoomMsg('{"t":"queue","armId":2,"queue":[{"seatId":"a","afterMs":0,"reactMs":312},{"seatId":"b","afterMs":9,"reactMs":-4}]}')).toEqual({
+      t: 'queue',
+      armId: 2,
+      queue: [
+        { seatId: 'a', afterMs: 0, reactMs: 312 },
+        { seatId: 'b', afterMs: 9 },
+      ],
+    });
+  });
+
   it('takes the teams fields (added later): what the room can do, who on a team buzzed, who is on which phone', () => {
     expect(parseRoomMsg(JSON.stringify({ ...welcome, features: ['teams', 7, 'x'.repeat(50)] }))).toEqual({ ...welcome, features: ['teams'] });
     expect(parseRoomMsg('{"t":"buzz","armId":3,"seatId":"a","rank":1,"afterMs":0,"by":"Ann"}')).toMatchObject({ seatId: 'a', by: 'Ann' });

@@ -5,6 +5,7 @@
   Players open the link (or scan the code) and tap their name.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { GameSettings, Session } from '../lib/model';
   import BuzzerOptions, { type SetBuzzSetting } from './BuzzerOptions.svelte';
   import QrCode from '../lib/QrCode.svelte';
@@ -31,6 +32,7 @@
     onmenu,
     onrename,
     uses = '',
+    buzztest,
   }: {
     session: Session;
     settings: GameSettings;
@@ -53,6 +55,8 @@
     onrename?: (id: string) => void;
     /** What this game uses phones for, and what the host does without them (said while phone buzzers are off). */
     uses?: string;
+    /** 🔔 Test the buzzers (the pre-game screen's), under the phones list while the room is up. */
+    buzztest?: Snippet;
   } = $props();
   /** Phones in the room with a seat: turning Teams on or off asks first (every phone picks again). */
   const seatedPhones = $derived(remote.phones.filter((p) => p.seatId).length);
@@ -232,6 +236,7 @@
     {/if}
     <!-- 3. Who's in: who's asking to join first, then each player's phone. -->
     <PhoneList {session} {max} {onadd} {onreject} {onkick} teams={!!settings.buzzTeams} {onkickmember} {onmove} {onmenu} {onrename} />
+    {@render buzztest?.()}
     <!-- 4. The options, folded. -->
     <BuzzerOptions {settings} onset={setOption} problem={optionsProblem} />
     <!-- 5. Lock seats, and closing the room apart at the other end (it asks while any phone is in). -->

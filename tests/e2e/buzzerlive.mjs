@@ -134,6 +134,30 @@ try {
   await card.getByText('2 of 2 players joined').waitFor();
   assert(true, 'Esc goes back to the set-up page');
 
+  // ---------- 🔔 Test the buzzers: a practice race before the game (no points, nothing in the log) ----------
+  const buzzTest = host.locator('[data-buzz-test]');
+  await buzzTest.getByRole('button', { name: '🔔 Test the buzzers' }).click();
+  await big(p1).getByText('Get ready…').waitFor();
+  // Player 2 jumps the gun: too early, locked out as in the game.
+  await press(p2);
+  await big(p2).getByText('Too early').waitFor();
+  await big(p1).getByText('BUZZ!').waitFor();
+  await buzzTest.getByText('🔔 Buzzers open: buzz now!').waitFor();
+  await press(p1);
+  await buzzTest.getByText(/^1\. Player 1 · \d\.\d\d s$/).waitFor();
+  const testRows = await buzzTest.getByRole('list', { name: 'Buzzer test' }).locator('li').allInnerTexts();
+  assert(
+    testRows.length === 2 && testRows[1] === '⚠ Player 2: no buzz from their phone',
+    `🔔 Test the buzzers: the phones light up after "Get ready…", and the host sees who buzzed with their reaction time, and the phone that never did (${testRows.join(' | ')})`,
+  );
+  await buzzTest.getByRole('button', { name: '■ Done' }).click();
+  await small(p1).getByText('The game starts soon').waitFor();
+  await small(p2).getByText('The game starts soon').waitFor();
+  assert(
+    (await buzzTest.getByRole('button', { name: '🔔 Test again' }).isEnabled()) && (await buzzTest.locator('li').count()) === 2,
+    '■ Done sends the phones back to "The game starts soon"; the results stay, with 🔔 Test again',
+  );
+
   // ---------- A phone picks its own colour (another player's is struck through) ----------
   await p1.getByRole('button', { name: '🎨 Change your color' }).click();
   const colours = p1.getByRole('group', { name: 'Pick your color' });
@@ -162,6 +186,14 @@ try {
   // ---------- A clue: closed, then opened with U ----------
   await host.getByRole('button', { name: 'Start game ▶' }).click();
   await host.getByRole('button', { name: 'Skip intro' }).click();
+  // (The buzzer test counted for nothing: no step of its own to undo, every score 0.)
+  await stageBoxIn(host).locator('.plate').nth(1).waitFor();
+  const undoSays = (await hostPanelIn(host).getByRole('button', { name: /Undo/ }).getAttribute('title')) ?? '';
+  const platesSay = await stageBoxIn(host).locator('.plate').allInnerTexts();
+  assert(
+    !/buzz|test/i.test(undoSays) && platesSay.length === 2 && platesSay.every((t) => /\$0/.test(t)),
+    `after 🔔 Test the buzzers the game starts with no step of it to undo and every score at $0 (${undoSays} | ${platesSay.join(' | ').replace(/\s+/g, ' ')})`,
+  );
   // The join code, small, in a corner of the stream: on the board, at the end of the score bar, never over a tile.
   const badge = stageBoxIn(host).locator('.join-badge');
   await badge.waitFor();

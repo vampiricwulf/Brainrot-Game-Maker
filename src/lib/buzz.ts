@@ -22,6 +22,7 @@ import {
   type AutoSent,
   type PassAsk,
   type PhoneTimer,
+  type QueuedBuzz,
 } from './buzzproto';
 import {
   categoryLabel,
@@ -122,6 +123,47 @@ export const teamsOn = (settings: { buzzTeams?: boolean }): boolean => !!setting
 
 /** Who buzzed, as the host and viewers see it: "Ann (Red team)" for a team member, else the player's name. */
 export const whoBuzzed = (name: string, by?: string | null): string => (by ? `${by} (${name})` : name);
+
+/**
+ * 🔔 Test the buzzers (the pre-game screen's practice race), a row per player: who buzzed, fastest first, with their
+ * reaction time (reactMs; from an older buzzer server only how far behind the first: afterMs), then the players whose
+ * phone is in the room (`phoneSeats`) but never buzzed (`silent`: flagged), then those with no phone in it.
+ */
+export interface PracticeRow {
+  id: Id;
+  name: string;
+  place?: number;
+  reactMs?: number;
+  afterMs?: number;
+  by?: string;
+  silent?: boolean;
+  noPhone?: boolean;
+}
+export function practiceRows(players: readonly { id: Id; name: string }[], queue: readonly QueuedBuzz[], phoneSeats: readonly Id[]): PracticeRow[] {
+  const nameOf = (id: Id) => players.find((p) => p.id === id)?.name ?? '?';
+  const buzzed = queue
+    .filter((q, i) => players.some((p) => p.id === q.seatId) && queue.findIndex((x) => x.seatId === q.seatId) === i)
+    .map((q, i): PracticeRow => ({
+      id: q.seatId,
+      name: nameOf(q.seatId),
+      place: i + 1,
+      afterMs: q.afterMs,
+      ...(q.reactMs !== undefined ? { reactMs: q.reactMs } : {}),
+      ...(q.by ? { by: q.by } : {}),
+    }));
+  const rest = players
+    .filter((p) => !buzzed.some((r) => r.id === p.id))
+    .map((p): PracticeRow => ({ id: p.id, name: p.name, ...(phoneSeats.includes(p.id) ? { silent: true } : { noPhone: true }) }));
+  return [...buzzed, ...rest];
+}
+const secs = (ms: number): string => `${(ms / 1000).toFixed(2)} s`;
+/** A practice row in words: "1. Ann · 0.31 s", "⚠ Cy: no buzz from their phone", "Dee: no phone in the room". */
+export function practiceLine(r: PracticeRow): string {
+  if (r.silent) return `⚠ ${r.name}: no buzz from their phone`;
+  if (r.noPhone) return `${r.name}: no phone in the room`;
+  const time = r.reactMs !== undefined ? secs(r.reactMs) : r.place === 1 ? 'first' : `+${secs(r.afterMs ?? 0)}`;
+  return `${r.place}. ${whoBuzzed(r.name, r.by)} · ${time}`;
+}
 
 /**
  * The buzz order with each player (team) once, fastest first: a teammate's later buzz never counts as another place.

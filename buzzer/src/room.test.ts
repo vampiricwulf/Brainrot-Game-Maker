@@ -720,7 +720,7 @@ describe('the race', () => {
     g.tick(MAX_GRACE_MS);
     expect(g.pb.last('result')).toEqual({ t: 'result', armId: 1, outcome: 'first', rank: 1, afterMs: 0 });
     expect(g.hostLast('buzz')).toEqual({ t: 'buzz', armId: 1, seatId: 'b', rank: 1, afterMs: 0 });
-    expect(g.hostLast('queue')).toEqual({ t: 'queue', armId: 1, queue: [{ seatId: 'b', afterMs: 0 }] });
+    expect(g.hostLast('queue')).toEqual({ t: 'queue', armId: 1, queue: [{ seatId: 'b', afterMs: 0, reactMs: 300 }] });
     expect(g.room.saved.state).toMatchObject({ phase: 'answering', answering: 'b' });
     expect(g.pa.last('view')?.view.answering).toEqual({ name: 'Bob', color: '#00ff00', you: false });
     expect(g.pb.last('view')?.view.answering?.you).toBe(true);
@@ -843,8 +843,8 @@ describe('the race', () => {
     g.tick(MAX_GRACE_MS);
     expect(g.room.saved.state?.answering).toBe('b');
     expect(g.hostLast('queue')?.queue).toEqual([
-      { seatId: 'b', afterMs: 0 },
-      { seatId: 'a', afterMs: 70 },
+      { seatId: 'b', afterMs: 0, reactMs: 200 },
+      { seatId: 'a', afterMs: 70, reactMs: 270 },
     ]);
   });
 
@@ -864,8 +864,8 @@ describe('the race', () => {
     g.tick(MAX_GRACE_MS);
     expect(g.room.saved.state?.answering).toBe('a');
     expect(g.hostLast('queue')?.queue).toEqual([
-      { seatId: 'a', afterMs: 0 },
-      { seatId: 'b', afterMs: 40 },
+      { seatId: 'a', afterMs: 0, reactMs: 300 },
+      { seatId: 'b', afterMs: 40, reactMs: 340 },
     ]);
   });
 
@@ -968,8 +968,8 @@ describe('the race', () => {
     g.t.now += 50;
     g.pb.send({ t: 'buzz', armId: 1, reactMs: 250 });
     expect(g.hostLast('queue')?.queue).toEqual([
-      { seatId: 'a', afterMs: 0 },
-      { seatId: 'b', afterMs: 0, arrivedLate: true },
+      { seatId: 'a', afterMs: 0, reactMs: 300 },
+      { seatId: 'b', afterMs: 0, arrivedLate: true, reactMs: 250 },
     ]);
     expect(g.pb.last('result')).toEqual({ t: 'result', armId: 1, outcome: 'late', rank: 2, afterMs: 0, behind: 'Ann', arrivedLate: true });
   });
@@ -1027,9 +1027,9 @@ describe('the race', () => {
       t: 'queue',
       armId: 1,
       queue: [
-        { seatId: 'b', afterMs: 0 },
-        { seatId: 'c', afterMs: 5 },
-        { seatId: 'a', afterMs: 80 },
+        { seatId: 'b', afterMs: 0, reactMs: 200 },
+        { seatId: 'c', afterMs: 5, reactMs: 205 },
+        { seatId: 'a', afterMs: 80, reactMs: 280 },
       ],
       tie: ['b', 'c'],
     });
@@ -1047,9 +1047,9 @@ describe('the race', () => {
       t: 'queue',
       armId: 1,
       queue: [
-        { seatId: 'c', afterMs: 0 },
-        { seatId: 'b', afterMs: 0 },
-        { seatId: 'a', afterMs: 75 },
+        { seatId: 'c', afterMs: 0, reactMs: 205 },
+        { seatId: 'b', afterMs: 0, reactMs: 200 },
+        { seatId: 'a', afterMs: 75, reactMs: 280 },
       ],
     });
     expect(g.pc.last('result')).toMatchObject({ outcome: 'first', rank: 1 });
@@ -1072,9 +1072,9 @@ describe('the race', () => {
     expect(g.room.saved.state).toMatchObject({ phase: 'answering', answering: 'c' });
     expect(g.room.saved.state).not.toHaveProperty('rollOrder');
     expect(g.hostLast('queue')?.queue).toEqual([
-      { seatId: 'c', afterMs: 0, rolled: 1 },
-      { seatId: 'a', afterMs: 0, rolled: 2 },
-      { seatId: 'b', afterMs: 0, rolled: 3 },
+      { seatId: 'c', afterMs: 0, rolled: 1, reactMs: 207 },
+      { seatId: 'a', afterMs: 0, rolled: 2, reactMs: 200 },
+      { seatId: 'b', afterMs: 0, rolled: 3, reactMs: 204 },
     ]);
     expect(g.pc.last('result')).toMatchObject({ outcome: 'first', rolled: 1 });
     expect(g.pa.last('result')).toMatchObject({ outcome: 'late', rank: 2, rolled: 2 });
@@ -1994,7 +1994,7 @@ describe('teams', () => {
     g.t.now += 100;
     g.pa.send({ t: 'buzz', armId: 1, reactMs: 80 });
     g.tick(MAX_GRACE_MS);
-    expect(g.hostLast('queue')!.queue[0]).toEqual({ seatId: 'a', afterMs: 0 });
+    expect(g.hostLast('queue')!.queue[0]).toEqual({ seatId: 'a', afterMs: 0, reactMs: 80 });
     expect(g.pa.last('result')?.by).toBeUndefined();
     expect(g.pa.last('view')!.view.teams).toBeUndefined();
   });

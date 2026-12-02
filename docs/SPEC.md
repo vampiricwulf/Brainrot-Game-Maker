@@ -692,7 +692,12 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    audience window** (with 📺 picked, a line under the cards: "not open yet" [📺 Open it now], or "open ✓" [Bring it
    forward] … [Close it], which asks first; `A` / `Shift+A` open the audience and scores windows here too; with Single
    window, **📺 Show the join screen**: the audience window's Starting soon card, QR code and lineup included, drawn on
-   the stage in the game's stage box over a host line of the room's state, ◀ Back to setup (`Esc`) and Start game ▶). A game in
+   the stage in the game's stage box over a host line of the room's state, ◀ Back to setup (`Esc`) and Start game ▶;
+   with a buzzer room and a phone in it, **🔔 Test the buzzers** under the 📱 card's phones list: a practice race on
+   an opening of its own, closed ("Get ready…") then armed 1.5–3 s later with the game's early-buzz wait, listing the
+   buzzes fastest first with their reaction times (QueuedBuzz.reactMs, from the room) and flagging seated phones that
+   never buzzed. Never scored, logged, an undo step or a pick; ■ Done, Start game ▶ or leaving end it, and the game's
+   openings go on from after it). A game in
    progress is picked up from the editor with **Resume game**, or here: its card says where it got to and its scores
    ("⏸ Game in progress: Meme Night · Jeopardy! (round 2 of 5) · Ann $400, Bob $200 · saved 2:41 AM"), with ▶ Resume it,
    and the bar notes "⏸ A game in progress is kept". When it has points, a tile played or open, a roll, or a round past

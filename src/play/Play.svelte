@@ -168,6 +168,7 @@
     buzzTake,
     cardsFullText,
     newBuzz,
+    practiceLine,
     roomCardsFull,
     teamsOn,
     whoBuzzed,
@@ -5064,6 +5065,7 @@
     void clearRoom();
     app.pregame = false;
     joinScreen = false;
+    phones.stopPractice(true);
     app.live.soonAt = undefined;
     app.live.rematch = undefined;
     // A game can open with a Final or an RPG round: those start through goToRound (only a title card).
@@ -6049,7 +6051,39 @@
             onmenu={(e, id) => pregame.roster?.openMenu(e, id)}
             onrename={(id) => pregame.roster?.rename(id)}
             uses={phoneUsesNow}
-          />
+          >
+            {#snippet buzztest()}
+              <!-- 🔔 Test the buzzers: a practice race (no points, nothing in the 📜 Log), its results under it. -->
+              {@const p = phones.practice}
+              <div class="buzz-test" data-buzz-test>
+                <div class="row">
+                  {#if p && p.stage !== 'done'}
+                    <span class="small" role="status"
+                      >{p.stage === 'armed' ? '🔔 Buzzers open: buzz now!' : 'Get ready… (the phones light up in a moment)'}</span
+                    >
+                    <button class="small" onclick={() => phones.stopPractice()}>■ Done</button>
+                  {:else}
+                    <button
+                      class="small"
+                      onclick={() => phones.startPractice()}
+                      disabled={!phones.canPractice}
+                      title={phones.canPractice
+                        ? 'A practice buzz: the phones light up BUZZ! after a moment (a buzz before that is too early), and you see who buzzed, how fast, and whose phone never did. No points, nothing in the log.'
+                        : 'Once a phone has joined'}>{p ? '🔔 Test again' : '🔔 Test the buzzers'}</button
+                    >
+                    {#if !p}<span class="muted small">A practice buzz: no points, nothing in the log</span>{/if}
+                  {/if}
+                </div>
+                {#if p}
+                  <ol class="small buzz-test-rows" aria-label="Buzzer test">
+                    {#each phones.practiceNow as r (r.id)}
+                      <li class:warn={r.silent} class:muted={r.noPhone}>{practiceLine(r)}</li>
+                    {/each}
+                  </ol>
+                {/if}
+              </div>
+            {/snippet}
+          </PhoneRoom>
         </div>
         {#if !twoCols.current}{@render beforeStart()}{/if}
       </div>
@@ -6950,6 +6984,11 @@
     justify-content: center;
     padding: 8px 14px;
     background: var(--panel);
+  }
+  .buzz-test-rows {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
   }
   .pregame {
     max-width: 860px;

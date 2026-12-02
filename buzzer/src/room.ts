@@ -1926,7 +1926,14 @@ export class Room {
       const r = race.rolled?.indexOf(b.seatId) ?? -1;
       // Reacted faster than the first, but got here after the window: it says so rather than "0.00 s behind".
       const late = b.late && b.key < firstKey ? { arrivedLate: true as const } : {};
-      return { seatId: b.seatId, afterMs: Math.max(0, b.key - lead.key), ...(r >= 0 ? { rolled: r + 1 } : {}), ...late, ...(b.by ? { by: b.by } : {}) };
+      return {
+        seatId: b.seatId,
+        afterMs: Math.max(0, b.key - lead.key),
+        ...(r >= 0 ? { rolled: r + 1 } : {}),
+        ...late,
+        ...(b.by ? { by: b.by } : {}),
+        reactMs: Math.max(0, Math.round(b.key)),
+      };
     });
     const msg: RoomToHost = { t: 'queue', armId: race.armId, queue, ...(race.tie ? { tie: race.tie } : {}) };
     const key = JSON.stringify(msg);
