@@ -94,6 +94,7 @@
     slidePosition,
     switchNet,
     switchVerdict,
+    attachGains,
     seatFirst,
     applyRank,
   } from '../lib/session';
@@ -242,8 +243,8 @@
   import PlayerList from '../editor/PlayerList.svelte';
   import PlayerStarts from '../editor/PlayerStarts.svelte';
   import { ownStartsSet } from './roster';
-  import { playerFields } from '../lib/toolset';
-  import { statWhere } from '../lib/visibility';
+  import { playerFields, syncGains } from '../lib/toolset';
+  import { panelViewer, statWhere } from '../lib/visibility';
   import GameRules from './GameRules.svelte';
   import RoundRulesFields from '../editor/RoundRulesFields.svelte';
   import { roundOverrides, roundRulesTip } from '../lib/rulesgist';
@@ -1460,6 +1461,8 @@
         ? switchVerdict(session, game, ids[0], info.clue.id, partner?.at ?? markSince, sign > 0, zero ? 0 : amt!, reasonNow(), batch)
         : null;
     const events = switched ?? scoreInto(sign, ids, zero ? 0 : amt!, batch, free);
+    // 🎁 Right on a board clue: what the clue also gives (once each per opening; a switch gave it already).
+    if (judged === 'right' && session.phase === 'clue' && info && !switched) attachGains(session, game, events, partner?.at ?? markSince);
     if (events.length) playCue(app.live, game, sign > 0 ? 'right' : 'wrong');
     // A Daily Double's own player wrong: nobody else answers it, so its clock is done too (no TIME'S UP after).
     const ownMiss = sign < 0 && session.phase === 'clue' && session.dd?.stage === 'question' && ids.length === 1 && ids[0] === session.dd.playerId;
@@ -1507,6 +1510,18 @@
     const still = buzzing && b?.answering && !ids.includes(b.answering) && app.live.buzz === b ? b.answering : null;
     selected = next ? [next] : still ? [still] : [];
   }
+
+  // 🎁 The items question rewards gave follow the score log (ScoreEvent.gain): given when a right answer counts, taken back
+  // when it's undone, switched, turned off in 📜 Log or moved, whatever did it (syncGains: once each). A note for what
+  // couldn't be taken back.
+  $effect(() => {
+    void session.scoreLog.map((e) => (e.gain?.items ? `${e.id}${e.undone ? '-' : '+'}` : '')).join('');
+    void Object.keys(session.granted ?? {}).join();
+    untrack(() => {
+      const notes = syncGains(game, session, panelViewer(!dual));
+      if (notes.length) toast(notes.join(' · '));
+    });
+  });
 
   // (Closed as the moment changes: a clue opened or closed, another round.)
   $effect(() => {
@@ -1625,6 +1640,7 @@
     const picked = session.scoreLog.some((e) => !e.undone && e.clueId === clueId && (e.right ?? e.delta > 0));
     const batch = newId();
     const right = scoreInto(1, plan.right, amt, batch);
+    attachGains(session, game, right, markSince);
     const wrong = scoreInto(-1, plan.wrong, amt, batch, !missCounts(-1, 'wrong', missesFreeNow(game, session)));
     const events = [...right, ...wrong];
     if (!events.length) return;

@@ -13,6 +13,7 @@
     categoryLabel,
     clueValue,
     clueValueTyped,
+    fitRowOnRight,
     formatPoints,
     newImageEl,
     PARTNER_COUNT_MAX,
@@ -21,6 +22,7 @@
     playableClues,
     roundName,
     slideText,
+    type Action,
     type BoardRound,
     type Category,
     type Clue,
@@ -76,6 +78,9 @@
   import { isWholeSheet, pasteColumn } from '../lib/clueimport';
   import { oneShot } from '../lib/oneshot';
   import RoundRulesFields from './RoundRulesFields.svelte';
+  import RewardDialog from './RewardDialog.svelte';
+  import { rewardsOffered, rewardWords } from '../lib/rewards';
+  import { HOST_VIEWER } from '../lib/visibility';
 
   let { round }: { round: BoardRound } = $props();
   /** The clue open in the clue editor, by ids (an undo that puts a category back moves the others along). */
@@ -121,6 +126,17 @@
   let catPicker = $state<number | null>(null);
   let dropTarget = $state<string | null>(null);
   const sym = $derived(app.game.settings.currencySymbol);
+  /** 🎁 The game has a counter or an item a question could give: each row value gets its "＋ also gives" chip. */
+  const rewardsOn = $derived(rewardsOffered(app.game));
+  /** The row whose 🎁 reward is being set (its chip's window), or null. */
+  let rewardRow = $state<number | null>(null);
+  /** Row `row`'s 🎁 reward set to `list` (none: nothing), the rows' list kept as long as the values. */
+  function setRowReward(row: number, list: Action[] | null | undefined): void {
+    const all = round.values.map((_, i) => round.rowOnRight?.[i]);
+    all[row] = list?.length ? list : undefined;
+    round.rowOnRight = all;
+    fitRowOnRight(round);
+  }
   const name = $derived(roundName(round, app.game.rounds.indexOf(round)));
   /** At most one Daily Double a playable tile (and 10). */
   const ddMax = $derived(Math.min(10, playableClues(round).length));
@@ -984,20 +1000,40 @@
     <div class="inputs">
       {#each round.values as _, i}
         <!-- Left blank, a row keeps its value (a blank isn't $0). -->
-        <input
-          type="number"
-          value={round.values[i]}
-          oninput={(e) => {
-            // Whole points, 0 or more (like a clue's own value).
-            const v = clueValueTyped(e.currentTarget.value);
-            if (v !== null) round.values[i] = v;
-          }}
-          onchange={(e) => (e.currentTarget.value = String(round.values[i]))}
-          aria-label="Row {i + 1} value"
-          oncontextmenu={(e) => rowMenu(e, i)}
-          onkeydown={(e) => isMenuKey(e) && keyMenu(e, rowItems(i))}
-          title="Right-click (or Shift+F10) to insert, move or delete this row"
-        />
+        {#snippet valueBox()}
+          <input
+            type="number"
+            value={round.values[i]}
+            oninput={(e) => {
+              // Whole points, 0 or more (like a clue's own value).
+              const v = clueValueTyped(e.currentTarget.value);
+              if (v !== null) round.values[i] = v;
+            }}
+            onchange={(e) => (e.currentTarget.value = String(round.values[i]))}
+            aria-label="Row {i + 1} value"
+            oncontextmenu={(e) => rowMenu(e, i)}
+            onkeydown={(e) => isMenuKey(e) && keyMenu(e, rowItems(i))}
+            title="Right-click (or Shift+F10) to insert, move or delete this row"
+          />
+        {/snippet}
+        {#if rewardsOn}
+          <!-- 🎁 What a right answer on the row's tiles also gives (a tile's own wins), under its value. -->
+          {@const gives = rewardWords(app.game, round.rowOnRight?.[i], HOST_VIEWER)}
+          <span class="row-value">
+            {@render valueBox()}
+            <button
+              class="ghost tiny gives"
+              class:set={!!gives}
+              data-row-reward={i}
+              onclick={() => (rewardRow = i)}
+              aria-label="Row {i + 1} also gives: {gives || 'nothing'}"
+              title={gives ? `A right answer on row ${i + 1} also gives ${gives}` : `Give a counter or an item for a right answer on row ${i + 1}, too`}
+              >{gives ? `🎁 ${gives}` : '＋ also gives'}</button
+            >
+          </span>
+        {:else}
+          {@render valueBox()}
+        {/if}
       {/each}
       <!-- (×2 and ÷2 wrap to the next line together.) -->
       <span class="scale">
@@ -1317,6 +1353,16 @@
 {#if editing}
   <ClueEditor {round} {toolFirst} bind:pos={() => editing!, (p) => openAt(p.cat, p.row)} onclose={closeClue} />
 {/if}
+{#if rewardRow !== null && rewardRow < round.values.length}
+  {@const row = rewardRow}
+  <RewardDialog
+    title="Row {row + 1} · {formatPoints(round.values[row], sym)} also gives"
+    actions={round.rowOnRight?.[row]}
+    onchange={(list) => setRowReward(row, list)}
+    onclose={() => (rewardRow = null)}
+  />
+{/if}
+
 {#if decorOpen}
   <BoardDecorEditor {round} onclose={() => (decorOpen = false)} />
 {/if}
@@ -1395,6 +1441,23 @@
   }
   .values input {
     width: 80px;
+  }
+  /* 🎁 A row value with its "＋ also gives" chip under it. */
+  .row-value {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .row-value .gives {
+    max-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .row-value .gives.set {
+    color: inherit;
   }
   .drop-ask {
     margin-bottom: 8px;

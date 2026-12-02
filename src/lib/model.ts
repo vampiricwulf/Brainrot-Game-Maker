@@ -707,6 +707,12 @@ export interface Clue {
    * them, say): there's no Reveal step, and ▦ Done ▶ board follows the last slide. Its answer slide is kept, unused.
    */
   noAnswer?: true;
+  /**
+   * 🎁 What a right answer also gives (question rewards): counters (`stat`, op add) and items (`item`, op give) for each
+   * player judged right, with its points or instead of them (Value 0). Left out: as the category's, else the row's
+   * (clueOnRight). `[]` or null: none, ignoring the row's.
+   */
+  onRight?: Action[] | null;
 }
 
 /**
@@ -870,6 +876,8 @@ export interface Category {
   imageFit?: 'contain' | 'cover';
   /** Show the name on top of the image. */
   showTitleOverImage?: boolean;
+  /** 🎁 What a right answer on its tiles also gives, over the row's (a tile's own wins: clueOnRight). No editor yet. */
+  onRight?: Action[];
 }
 
 /** How a round plays. Each game is a list of rounds, and each round picks its mode. */
@@ -901,6 +909,11 @@ export interface BoardRound extends RoundRules {
   decor?: BoardDecor[];
   /** Who picks after a clue closes in this round (left out: as the game's `picker` says). */
   picker?: PickerPolicy;
+  /**
+   * 🎁 What a right answer on each row's tiles also gives (parallel to `values`, by position like them; a hole or null:
+   * nothing). A tile's or category's own wins (clueOnRight).
+   */
+  rowOnRight?: (Action[] | undefined)[];
 }
 
 /**
@@ -1127,6 +1140,18 @@ export interface ScoreEvent {
    * replaces these: the new ranking's first event lists the old one's events in `switched`). No `clueId`: no verdict.
    */
   rank?: { key: string; place: number };
+  /**
+   * 🎁 What the question also gave this player for a right answer (its `onRight`, frozen at judging: amounts as given).
+   * Counters are worked out from the log (toolset.ts statValue), items given and taken back by syncGains: so an Undo,
+   * ⇄ Switch or a 📜 Log toggle of this event takes the reward back with the points, and ⇄ Give to… moves it.
+   */
+  gain?: Gain;
+}
+
+/** A question reward as given (ScoreEvent.gain): counters by how much, items by how many. */
+export interface Gain {
+  stats?: { field: Id; amount: number }[];
+  items?: { item: Id; qty: number }[];
 }
 
 export interface RollEvent {
@@ -1430,6 +1455,11 @@ export interface Session {
   stats?: Record<Id, Record<Id, StatValue>>;
   /** What each player carries. */
   inventories?: Record<Id, InventoryEntry[]>;
+  /**
+   * 🎁 The items question rewards gave (by score event id: syncGains), so one whose event stops counting is taken back
+   * just once.
+   */
+  granted?: Record<Id, { player: Id; items: { item: Id; qty: number }[] }>;
   /** RPG state per world (shared by every round that uses the world). */
   worlds?: Record<Id, WorldState>;
   /** Board game state per board-game round (by round id). */
@@ -2001,6 +2031,18 @@ export function clueValue(round: BoardRound, row: number, clue: Clue): number {
   return clue.value ?? round.values[row] ?? 0;
 }
 
+/** The kinds of action a question can also give (question rewards): a counter added to, an item given. */
+export const isRewardAction = (a: Action): boolean => (a.do === 'stat' && a.op === 'add') || (a.do === 'item' && a.op === 'give');
+
+/**
+ * 🎁 What a right answer on a tile also gives: the tile's own (`[]` or null: none, the row's ignored), else its
+ * category's, else its row's. Only counters added to and items given (isRewardAction).
+ */
+export function clueOnRight(round: BoardRound, cat: Pick<Category, 'onRight'> | undefined, row: number, clue: Pick<Clue, 'onRight'>): Action[] {
+  const list = clue.onRight !== undefined ? clue.onRight : (cat?.onRight ?? round.rowOnRight?.[row]);
+  return (list ?? []).filter(isRewardAction);
+}
+
 export function getClue(game: Game, ref: ClueRef): { round: BoardRound; category: Category; clue: Clue } | null {
   const r = game.rounds[ref.round];
   const round = isBoard(r) ? r : undefined;
@@ -2266,6 +2308,40 @@ function ownId(o: { id: Id }, seen: Set<Id>): void {
  * The objects in a list, an id of its own each in it (a copy made by hand gets a new one; the first keeps its own, so
  * what points at it still does).
  */
+/**
+ * 🎁 A question reward's actions as saved: counters added to (whole numbers) and items given (at least 1), each with an
+ * id of its own and no `who` (it's whoever got it right). Other kinds go. Not a list: undefined. (A counter or item
+ * deleted since stays named: the checklist says so, and judging skips it.)
+ */
+function rewardList(v: unknown): Action[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const list = ownIds<Action>(
+    v.filter((a) => isObj(a) && ((a.do === 'stat' && (a.op === undefined || a.op === 'add')) || (a.do === 'item' && (a.op === undefined || a.op === 'give')))),
+  );
+  for (const a of list) {
+    if (a.do === 'stat') {
+      a.op = 'add';
+      a.amount = Math.round(Number(a.amount)) || 0;
+      if (typeof a.field !== 'string') a.field = '';
+      delete a.who;
+    } else if (a.do === 'item') {
+      a.op = 'give';
+      a.qty = Math.max(1, Math.round(Number(a.qty)) || 1);
+      if (typeof a.item !== 'string') a.item = '';
+      delete a.who;
+    }
+  }
+  return list;
+}
+
+/** A board's 🎁 row rewards as long as its rows (cut or padded with holes), and gone when no row has any. */
+export function fitRowOnRight(round: BoardRound): void {
+  if (!round.rowOnRight) return;
+  const list = round.values.map((_, i) => (round.rowOnRight?.[i]?.length ? round.rowOnRight[i] : undefined));
+  if (list.some((l) => l !== undefined)) round.rowOnRight = list;
+  else delete round.rowOnRight;
+}
+
 function ownIds<T extends { id: Id }>(v: unknown): T[] {
   const list = objects<T>(v);
   const seen = new Set<Id>();
@@ -2564,6 +2640,17 @@ function repairGame(g: Game): void {
           repairPartner(cl, ids);
           repairChoices(cl);
           if (cl.noAnswer !== undefined && cl.noAnswer !== true) delete cl.noAnswer;
+          // 🎁 (null: none, the row's ignored; anything else not a list goes.)
+          if (cl.onRight !== undefined && cl.onRight !== null) {
+            const list = rewardList(cl.onRight);
+            if (list) cl.onRight = list;
+            else delete cl.onRight;
+          }
+        }
+        if (c.onRight !== undefined) {
+          const list = rewardList(c.onRight);
+          if (list) c.onRight = list;
+          else delete c.onRight;
         }
       }
       // Row values written as text ("100") are those numbers; none (or one that isn't a number): the usual 200, 400… for
@@ -2582,6 +2669,12 @@ function repairGame(g: Game): void {
         r.values.push(b + (b > a ? b - a : 200));
       }
       for (const c of cats) while (c.clues.length < rows) c.clues.push({ ...newClue(), empty: true });
+      // 🎁 One per row (a hole: none), never more rows of them than values.
+      if (r.rowOnRight !== undefined) {
+        const rowList: unknown[] = Array.isArray(r.rowOnRight) ? r.rowOnRight : [];
+        r.rowOnRight = r.values.map((_, i) => rewardList(rowList[i]) ?? undefined);
+        fitRowOnRight(r);
+      }
       repairPartnerTiles(r);
     } else if (isFinal(r)) {
       r.questionSlide = repairSlide(r.questionSlide);

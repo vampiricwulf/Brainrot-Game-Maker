@@ -25,12 +25,14 @@ import {
   takeBack,
 } from './partner';
 import { missesFree, missesFreeNow } from './rules';
+import { gainFor } from './rewards';
 import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { dropOverCards, repairSentCards } from './sentcards';
 import { dealForViewers, repairDeal } from './deals';
 import {
   categoryLabel,
+  clueOnRight,
   clueValue,
   FINAL_V1_ROUND_ID,
   finalName,
@@ -54,6 +56,7 @@ import {
   type FinalAnswer,
   type FinalRound,
   type FinalState,
+  type Gain,
   type Game,
   type Id,
   type PartnerState,
@@ -816,6 +819,8 @@ export function switchVerdict(
   // (A 0, or nothing left to take with ⚖ Negative scores off: logged all the same, so the mark reads the new verdict.)
   const events = given.length ? given : logZero(session, [playerId], reason, clueId, right, batchId, free ? a : undefined);
   events[0].switched = was.map((e) => e.id);
+  // 🎁 Switched to ✔: the clue's reward (the ✔ taken back by a switch to ✘ took its reward back with it).
+  if (right) attachGains(session, game, events, since);
   return events;
 }
 
@@ -983,6 +988,17 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
     // (Each for themselves: the others who didn't get it lost the race, marked wrong, never as getting it.)
     const right = got && !(rivals?.includes(id) && !winners.includes(id));
     events.push(...(scored.length ? scored : logZero(session, [id], reason, s.clue, right, batchId, stake)));
+  }
+  // 🎁 Got it: the clue's reward for whoever guessed it (with sides, everyone guessing; each for themselves, whoever got
+  // it first), never for whoever described it.
+  if (got) {
+    const takers = rivals ? winners : m ? [s.pickerId] : sides ? sides.guessers : [roles.guesser];
+    attachGains(
+      session,
+      game,
+      events.filter((e) => takers.includes(e.playerId)),
+      s.at ?? 0,
+    );
   }
   // (Each for themselves, the others guessing: whoever got it picks next.)
   const guesser = race === 'guesser' ? winners[0] : roles.guesser;
@@ -1851,6 +1867,29 @@ export function findClueRef(game: Game, clueId: string): ClueRef | null {
   return null;
 }
 
+/**
+ * 🎁 Question rewards: each of `events` that marks a player right on a board clue gets what the clue also gives
+ * (clueOnRight, frozen by gainFor) on it, once per player per opening of the clue (since `since`: a second ＋ Award gives
+ * more points, not a second reward; ⇄ Switch to ✘ and back to ✔ gives it again, as the first one no longer counts).
+ * Not a wheel or dice tile with nothing to ask (it's never judged). A miss never gets one.
+ */
+export function attachGains(session: Session, game: Game, events: readonly ScoreEvent[], since = 0): void {
+  for (const e of events) {
+    if (e.undone || e.gain || !e.clueId || !(e.right ?? e.delta > 0)) continue;
+    // (By id: the log may hold it as a state proxy of `e`, which a write to `e` itself wouldn't reach once read.)
+    const had = session.scoreLog.some((x) => x.id !== e.id && !x.undone && x.gain && x.clueId === e.clueId && x.playerId === e.playerId && x.ts >= since);
+    if (had) continue;
+    const ref = findClueRef(game, e.clueId);
+    const at = ref && getClue(game, ref);
+    if (!ref || !at || at.clue.empty || toolOnlyClue(at.clue)) continue;
+    const gain = gainFor(game, session, clueOnRight(at.round, at.category, ref.row, at.clue), e.playerId);
+    if (!gain) continue;
+    e.gain = gain;
+    const kept = session.scoreLog.find((x) => x.id === e.id);
+    if (kept && kept !== e) kept.gain = gain;
+  }
+}
+
 /** Used tiles of a round, in board order (for the host's "Reopen a tile" list). */
 export function usedTiles(session: Session, game: Game, round = session.currentRound): { id: string; ref: ClueRef }[] {
   const out: { id: string; ref: ClueRef }[] = [];
@@ -2136,6 +2175,23 @@ export function migrateSession(session: Session, game: Game): Session {
     if (e.stake !== undefined && !(Number.isSafeInteger(e.stake) && e.stake >= 0 && e.stake <= MAX_POINTS)) delete e.stake;
     const r: unknown = e.rank;
     if (r !== undefined && !(isRecord(r) && typeof r.key === 'string' && !!r.key && Number.isSafeInteger(r.place) && (r.place as number) >= 1)) delete e.rank;
+    // 🎁 A question's reward as given: counters by whole numbers, items by at least 1 (anything else there goes).
+    if (e.gain !== undefined) {
+      const g = savedGain(e.gain);
+      if (g) e.gain = g;
+      else delete e.gain;
+    }
+  }
+  // 🎁 The items questions gave, by score change (syncGains): anything this app can't read goes.
+  if (session.granted !== undefined) {
+    if (!isRecord(session.granted)) delete session.granted;
+    else
+      for (const [id, g] of Object.entries(session.granted as Record<string, unknown>)) {
+        const player = isRecord(g) && typeof g.player === 'string' ? g.player : undefined;
+        const items = player && isRecord(g) ? savedGain({ items: g.items })?.items : undefined;
+        if (player && items) session.granted[id] = { player, items };
+        else delete session.granted[id];
+      }
   }
   // The answers wall names a clue, else there's none (typed answers never go on stage by mistake).
   const wall: unknown = session.answerWall;
@@ -2152,6 +2208,22 @@ export function migrateSession(session: Session, game: Game): Session {
   if (session.phase === 'final') session.currentRound = finalIndex;
   seedIntroduced(session, game);
   return session;
+}
+
+/** A saved 🎁 reward as given (ScoreEvent.gain), put right: undefined when nothing in it can be read. */
+function savedGain(v: unknown): Gain | undefined {
+  if (!isRecord(v)) return undefined;
+  const stats = (Array.isArray(v.stats) ? v.stats : []).filter(
+    (x): x is { field: string; amount: number } => isRecord(x) && typeof x.field === 'string' && Number.isSafeInteger(x.amount) && x.amount !== 0,
+  );
+  const items = (Array.isArray(v.items) ? v.items : []).filter(
+    (x): x is { item: string; qty: number } => isRecord(x) && typeof x.item === 'string' && Number.isSafeInteger(x.qty) && (x.qty as number) > 0,
+  );
+  if (!stats.length && !items.length) return undefined;
+  return {
+    ...(stats.length ? { stats: stats.map((x) => ({ field: x.field, amount: x.amount })) } : {}),
+    ...(items.length ? { items: items.map((x) => ({ item: x.item, qty: x.qty })) } : {}),
+  };
 }
 
 const ITEM_KINDS: unknown[] = ['text', 'image', 'video', 'audio', 'shape', 'embed'];

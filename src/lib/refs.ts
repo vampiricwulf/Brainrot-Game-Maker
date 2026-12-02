@@ -88,7 +88,7 @@ export function objectPointsNowhere(game: Game, el: SlideElement, world: World):
   return (r.actions ?? []).some((a) => actionProblem(game, a, { world }) !== null);
 }
 
-/** Every button in the game: objects' (every look), items' Use, wheel slices', dice faces' and board spaces'. */
+/** Every button in the game: objects' (every look), items' Use, wheel slices', dice faces' and board spaces', and question rewards. */
 export function allActions(game: Game): Action[] {
   const lists: (Action[] | undefined)[] = [];
   for (const w of game.worlds ?? []) for (const el of worldObjects(w)) lists.push(el.role?.actions);
@@ -99,5 +99,11 @@ export function allActions(game: Game): Action[] {
     for (const t of d.totalOutcomes ?? []) lists.push(t.outcome.actions);
   }
   for (const r of game.rounds) if (r.mode === 'boardgame') for (const s of r.spaces) lists.push(s.onPass, s.onLand);
+  // 🎁 Question rewards: a board's rows', categories' and tiles' own.
+  for (const r of game.rounds)
+    if (r.mode === 'board') {
+      lists.push(...(r.rowOnRight ?? []));
+      for (const c of r.categories) lists.push(c.onRight, ...c.clues.map((cl) => cl.onRight ?? undefined));
+    }
   return lists.flatMap((l) => l ?? []);
 }

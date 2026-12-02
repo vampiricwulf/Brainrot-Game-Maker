@@ -70,6 +70,9 @@
   import ToolPopup, { newTool } from './tools/ToolPopup.svelte';
   import { WHEEL_TEMPLATES, wheelFromTemplate } from '../lib/wheeltemplates';
   import { uniqueName } from '../lib/roundcopy';
+  import RewardDialog from './RewardDialog.svelte';
+  import { rewardsOffered, rewardWords } from '../lib/rewards';
+  import { HOST_VIEWER } from '../lib/visibility';
 
   let {
     round,
@@ -89,6 +92,18 @@
   // Why No Pass (everyone must play) is always on for this clue, when it is: those are played by everyone in them.
   const mustWhy = $derived(clue ? noPassFixed(clue) : '');
   const sym = $derived(app.game.settings.currencySymbol);
+  /** 🎁 What a right answer also gives: the chip beside Value (once the game has a counter or an item), its window. */
+  const rewardsOn = $derived(rewardsOffered(app.game));
+  let rewarding = $state(false);
+  /** What the tile gives as its category's, else its row's (what "blank" means), in words, and whose it is. */
+  const inheritedReward = $derived.by(() => {
+    const fromCat = cat?.onRight !== undefined;
+    return {
+      from: fromCat ? 'the category’s' : 'the row’s',
+      words: rewardWords(app.game, fromCat ? cat.onRight : round.rowOnRight?.[pos.row], HOST_VIEWER),
+    };
+  });
+  const ownReward = $derived(clue?.onRight === undefined ? null : rewardWords(app.game, clue.onRight, HOST_VIEWER));
 
   const TYPE_WORDS: Record<ClueType, string> = {
     standard: 'a standard tile',
@@ -731,6 +746,20 @@
             onchange={(e) => (e.currentTarget.value = clue.value === null ? '' : String(clue.value))}
           />
         </label>
+        {#if rewardsOn && !clue.empty}
+          <!-- 🎁 What a right answer also gives: blank goes by the row's (shown greyed, as Value's placeholder is). -->
+          <button
+            class="small gives"
+            class:inherited={ownReward === null}
+            data-clue-reward
+            onclick={() => (rewarding = true)}
+            aria-label="Also gives: {ownReward === null
+              ? `as ${inheritedReward.from}${inheritedReward.words ? ` (${inheritedReward.words})` : ''}`
+              : ownReward || 'none'}"
+            title="What a right answer also gives (a counter or an item), with its points or instead of them (Value 0)"
+            >🎁 {ownReward === null ? inheritedReward.words || 'Also gives' : ownReward || 'None'}</button
+          >
+        {/if}
         <label class="field" title="Countdown when this clue opens. Blank = game default, 0 = no countdown.">
           ⏱️ Countdown (s)
           <!-- Whole seconds, at least 1 (blank: the game's default, 0: none). -->
@@ -783,6 +812,15 @@
         </div>
       </div>
 
+      {#if rewarding && !clue.empty}
+        <RewardDialog
+          title="{tileName()} also gives"
+          actions={clue.onRight}
+          inherited={inheritedReward}
+          onchange={(list) => (list === undefined ? delete clue.onRight : (clue.onRight = list))}
+          onclose={() => (rewarding = false)}
+        />
+      {/if}
       {#if !clue.empty && clue.type === 'partner'}
         <PartnerSettings {clue} value={clue.value ?? round.values[pos.row] ?? 0} tile={tileName} />
       {/if}
@@ -1042,6 +1080,16 @@
   }
   .secs {
     width: 70px;
+  }
+  /* 🎁 Also gives: short (its words in full in its name), greyed while it goes by the row's, as Value's placeholder. */
+  .gives {
+    max-width: 14ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gives.inherited {
+    color: var(--muted);
   }
   .face {
     width: 12ch;

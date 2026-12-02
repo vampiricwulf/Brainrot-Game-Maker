@@ -3,6 +3,7 @@ import {
   boardRounds,
   cardSlides,
   dailyDoublesPlaced,
+  fitRowOnRight,
   gameRules,
   partnerTilesPlaced,
   isBoard,
@@ -235,6 +236,8 @@ export function insertRow(round: BoardRound, at: number): boolean {
   if (round.values.length >= 10) return false;
   const n = round.values.length;
   round.values.push((round.values[n - 1] ?? 0) + rowStep(round.values));
+  // (🎁 Row rewards belong to the positions too: the new bottom row has none.)
+  fitRowOnRight(round);
   for (const cat of round.categories) cat.clues.splice(at, 0, newClue());
   return true;
 }
@@ -455,6 +458,7 @@ export function followPartners(round: BoardRound): void {
 export function deleteRow(round: BoardRound, at: number): boolean {
   if (round.values.length <= 1 || at < 0 || at >= round.values.length) return false;
   round.values.pop();
+  fitRowOnRight(round);
   for (const cat of round.categories) cat.clues.splice(at, 1);
   return true;
 }
@@ -492,6 +496,7 @@ export function setRowCount(round: BoardRound, rows: number): void {
   } else {
     round.values.length = rows;
   }
+  fitRowOnRight(round);
   for (const cat of round.categories) {
     while (cat.clues.length < rows) cat.clues.push(newClue());
     cat.clues.length = rows;

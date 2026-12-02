@@ -47,19 +47,23 @@ export function groupPops(events: ScoreEvent[], players: Player[], sym: string, 
     if (!players.some((p) => p.id === e.playerId)) continue;
     byDelta.set(e.delta, [...(byDelta.get(e.delta) ?? []), e]);
   }
-  const amount = (d: number) => `${d > 0 ? '+' : ''}${formatPoints(d, sym)}`;
+  // (🎁 A right answer worth no points that gave a reward: no "$0", the reward's words follow the name on the plates.)
+  const amount = (d: number, list: ScoreEvent[]) =>
+    d === 0 && verdict === 'right' && list.every((e) => e.gain) ? '' : `${d > 0 ? '+' : ''}${formatPoints(d, sym)}`;
   const out: Omit<Pop, 'id'>[] = [];
   for (const [delta, list] of byDelta) {
     if (list.length === 1) {
       const p = players.find((x) => x.id === list[0].playerId)!;
-      out.push({ text: `${p.name} ${amount(delta)}`, who: p.name, amount: amount(delta), color: p.color, playerId: p.id, ...(verdict && { verdict }) });
+      const a = amount(delta, list);
+      out.push({ text: a ? `${p.name} ${a}` : p.name, who: p.name, amount: a, color: p.color, playerId: p.id, ...(verdict && { verdict }) });
       continue;
     }
     const everyone = list.length === players.length && players.length > 2;
     const names = nameList(list.map((e) => players.find((p) => p.id === e.playerId)!.name));
     // Too many names to read in one pop: how many instead.
     const who = everyone ? 'Everyone' : names.length > 40 ? `${list.length} players` : names;
-    out.push({ text: `${who} ${amount(delta)}`, who, amount: amount(delta), color: groupColor, ...(verdict && { verdict }) });
+    const a = amount(delta, list);
+    out.push({ text: a ? `${who} ${a}` : who, who, amount: a, color: groupColor, ...(verdict && { verdict }) });
   }
   return out;
 }

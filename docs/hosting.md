@@ -251,6 +251,14 @@ nothing (hidden)**).
 slides)** in its clue editor. In play, uncover them one by one as the players (or teams) pick them. There's no
 **👁 Reveal answer** on that tile: after its last slide the blue button is **▦ Done ▶ board**.
 
+### Questions that give tickets or items
+
+A question can give a counter (🎟 Tickets, say) or an item to whoever gets it right, as well as its points, or instead
+of them when its value is 0. Set it for a whole row under the round's row values (＋ also gives), or for one tile with
+its 🎁 Also gives chip (its own, or none). Viewers see a small badge on the tile until it's played. In play nothing
+changes: ✔ or ＋ Award gives the points and the reward together (the button says so), and Ctrl+Z or ⇄ Switch takes both
+back. A wrong answer never costs any. A host-only counter or a secret item is given quietly, and never shows on the tile.
+
 ### Daily Doubles
 
 Pick who found it, type the wager (or press **True Daily Double**), then `Enter` or **Show question ▶**. A wager goes
