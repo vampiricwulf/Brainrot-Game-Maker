@@ -21,7 +21,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- In one window, a clue's status line says "Answer hidden (one window: check your 🖨 answer key)", and the 🖨 answer key there is a link: it opens the sheet in a window of its own (keep that one off your stream), with **📄 Save** beside it to save it as a file. (2b55ef15, c51b6843)
+- In one window, a clue's status line says "Answer hidden (one window: check your 🖨 answer key)", and the 🖨 answer key there is a link: it opens the sheet in a window of its own (keep that one off your stream), with **📄 Save** beside it to save it as a file. (2b55ef15, c51b6843, b151b2fc)
 - The desktop app's audience and scores windows: the cursor, the ✕ and drag strip, and the "Host window closed" notice now come and go together, once the mouse has been still for 2 seconds, and that notice sits in the strip instead of a bar of its own. (97f186d3)
 
 ## 2026-12-02
