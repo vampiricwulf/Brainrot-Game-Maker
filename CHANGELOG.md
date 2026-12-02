@@ -26,6 +26,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Scores on the stage count to their new value (about 0.7 s) instead of jumping: the score plates, and the Final's spotlit total. With Reduce motion on stream they change at once.
 - After a miss, when the buzzers open again for the others, the stage says so: "🔔 Buzzers open" across the top, with each player, those who missed it struck through.
 - ⚖ Game rules › "Show the Daily Double wager when the question opens": viewers see the stake as soon as the question is up, without pressing Show wager (off by default, as before).
+- The screen stays awake during a game: the ▶ Play screen (from the pre-game screen to the results) and the audience window while it shows the game hold a screen wake lock, asked for again when the window comes back into view.
 - ⇄ Give to <player> for points given to the wrong player: on a score's row in 📜 Log › 🕘 History (right-click) or Scores (⇄), it moves the same points, for the same clue, to another player in one step Ctrl+Z takes back, the picker left as it is. ⇄ Switch to ✔ / ✘ there changes a verdict given on a clue.
 
 ### Fixed

@@ -60,6 +60,22 @@ const play = page.getByRole('button', { name: '▶ Play', exact: true });
 const back = page.getByRole('button', { name: '◀ Back to editor' });
 const start = page.getByRole('button', { name: 'Start game ▶' });
 
+// The screen's wake lock, counted: how many are held now (a fake one, so it's the same however the browser runs).
+await page.addInitScript(() => {
+  const w = { held: 0 };
+  /** @type {any} */ (window).__wake = w;
+  Object.defineProperty(navigator, 'wakeLock', {
+    value: {
+      request: async () => {
+        w.held++;
+        const s = { released: false, release: async () => void (s.released || ((s.released = true), w.held--)) };
+        return s;
+      },
+    },
+  });
+});
+const wakeHeld = () => page.evaluate(() => /** @type {any} */ (window).__wake.held);
+
 try {
   await page.goto(pathToFileURL(file).href);
   await page.getByRole('button', { name: '＋ Add round' }).click();
@@ -79,8 +95,12 @@ try {
   await start.waitFor();
   assert(await page.getByRole('heading', { name: '👥 Players' }).isVisible(), 'it opens the ▶ Play screen at 👥 Players');
   assert((await page.title()) === '▶ Playing · Brainrot Games Maker', `the ▶ Play screen's tab says ▶ Playing (${await page.title()})`);
+  await until(async () => (await wakeHeld()) === 1, 'the play screen holds a wake lock');
+  assert(true, 'the ▶ Play screen keeps the screen awake (one wake lock held)');
   await back.click();
   await page.getByRole('button', { name: '＋ Add round' }).waitFor();
+  await until(async () => (await wakeHeld()) === 0, 'the editor lets the wake lock go');
+  assert(true, 'back in the editor, the wake lock is let go');
   assert((await page.title()) === 'Brainrot Games Maker', `back in the editor, the tab says the editor's title again (${await page.title()})`);
   // 🔊 Sounds points there in one line (the sidebar's 👥 Players & rules ▶ is the way in, not a second button).
   const elsewhere = page.locator('.elsewhere');

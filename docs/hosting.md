@@ -493,6 +493,9 @@ press ⇄ beside it in Scores) for **⇄ Give to <player>**: the same points, fo
 - **Green screen:** set Theme › Stage background to chroma green or magenta to key it out. The pre-game screen warns when
   a player's color or part of the theme is close to the key.
 - **Scores only:** **▭ Scores window** (`Shift+A`) opens a scores-only window for a lower third.
+- **The screen stays awake** while the ▶ Play screen is open (from the pre-game screen to the results) and while the
+  audience window shows the game, where the browser allows it (a wake lock; on battery saver it may still sleep). The
+  desktop app doesn't keep the computer itself from sleeping yet.
 - **On stream options:** the pre-game screen's **📺 On stream** fold edits the "Starting soon" and cover cards (with a
   countdown: at 0 the card says "Starting now!" for about 30 seconds, then it has its own words again) and has **Reduce
   motion on stream**.

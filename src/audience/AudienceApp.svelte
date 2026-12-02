@@ -17,6 +17,7 @@
   import AudienceView from '../play/AudienceView.svelte';
   import ScoresView from '../play/ScoresView.svelte';
   import { STAGE_KEYS } from '../lib/theme';
+  import { holdWakeLock } from '../lib/wakelock';
 
   let { scores = false }: { scores?: boolean } = $props();
 
@@ -249,6 +250,10 @@
   }
 
   const keyColor = $derived(game?.theme?.stageBg ? STAGE_KEYS[game.theme.stageBg] : undefined);
+
+  // While it shows a game (the "Starting soon" card on), the screen stays awake (asked again when the window shows).
+  const showing = $derived(!!game);
+  $effect(() => (showing ? holdWakeLock() : undefined));
 
   /** A file dropped on this window is ignored: the browser would open it in place of the stream. */
   function ignoreFiles(e: DragEvent): void {
