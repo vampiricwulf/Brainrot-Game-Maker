@@ -25,7 +25,8 @@ import {
   takeBack,
 } from './partner';
 import { missesFree, missesFreeNow } from './rules';
-import { gainFor } from './rewards';
+import { gainFor, rewardWords } from './rewards';
+import { panelViewer } from './visibility';
 import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { dropOverCards, repairSentCards } from './sentcards';
@@ -382,10 +383,12 @@ export const reasonText = (e: Pick<ScoreEvent, 'reason' | 'quiet'>, hide: boolea
 
 /**
  * "+$200 × 3 (Alex, Sam & Jo) · Jeopardy! · Memes $200": what one undo step changed. `hide`: a single window, where a
- * reason says its quiet text.
+ * reason says its quiet text. `game`: with it, what a question gave too (🎁, in one window a hidden one as "a counter").
  */
-export function describeStep(session: Session, events: ScoreEvent[], sym: string, hide = false): string {
+export function describeStep(session: Session, events: ScoreEvent[], sym: string, hide = false, game?: Game): string {
   if (!events.length) return '';
+  const gifts = game ? [...new Set(events.flatMap((e) => (e.gain ? [rewardWords(game, e.gain, panelViewer(hide))] : [])).filter(Boolean))] : [];
+  const gift = gifts.length === 1 ? `🎁 ${gifts[0]}` : gifts.length ? '🎁 rewards' : '';
   const names = nameList(events.map((e) => playerName(session, e.playerId)));
   const why = reasonText(events[0], hide);
   // 🏅 A ranking: its places, best first ("🏅 Scenario 3: Cat 1st +4, Ann 2nd +3"), never a switched verdict.
@@ -405,7 +408,7 @@ export function describeStep(session: Session, events: ScoreEvent[], sym: string
   const net = events.length === 1 ? switchNet(session, events[0]) : null;
   if (net !== null) {
     const now = events[0].right ?? events[0].delta > 0;
-    return `${net > 0 ? '+' : ''}${formatPoints(net, sym)} (${names}, ${now ? '✘ → ✔' : '✔ → ✘'})${why ? ` · ${why}` : ''}`;
+    return `${net > 0 ? '+' : ''}${formatPoints(net, sym)}${gift ? ` · ${gift}` : ''} (${names}, ${now ? '✘ → ✔' : '✔ → ✘'})${why ? ` · ${why}` : ''}`;
   }
   // Misses cost nothing: what it would have taken ("✘ cost nothing (Ann, was −$200)").
   const stake = events[0].stake;
@@ -413,7 +416,9 @@ export function describeStep(session: Session, events: ScoreEvent[], sym: string
     const many = events.length > 1 ? ` × ${events.length}` : '';
     return `✘ cost nothing${many} (${names}, was −${formatPoints(stake, sym)})${why ? ` · ${why}` : ''}`;
   }
-  return `${stepAmount(events, sym)} (${names})${why ? ` · ${why}` : ''}`;
+  // (🎁 Worth no points: what it gave alone.)
+  const amount = gift && events.every((e) => e.delta === 0) ? gift : `${stepAmount(events, sym)}${gift ? ` · ${gift}` : ''}`;
+  return `${amount} (${names})${why ? ` · ${why}` : ''}`;
 }
 
 /** Undo (or restore, if it's fully undone) a whole step from the score log. */
@@ -1874,8 +1879,13 @@ export function findClueRef(game: Game, clueId: string): ClueRef | null {
  * Not a wheel or dice tile with nothing to ask (it's never judged). A miss never gets one.
  */
 export function attachGains(session: Session, game: Game, events: readonly ScoreEvent[], since = 0): void {
+  const p = session.partner;
   for (const e of events) {
     if (e.undone || e.gain || !e.clueId || !(e.right ?? e.delta > 0)) continue;
+    // (A partner clue: whoever guessed it, never whoever described it, by ✔ Got it or a ✔ on their chip. A stealer,
+    // not one of them, gets it as on any clue.)
+    const takers = p && p.stage !== 'pick' && p.clue === e.clueId ? partnerTakers(p) : null;
+    if (takers && partnerPlayers(p!).some((x) => x.id === e.playerId) && !takers.includes(e.playerId)) continue;
     // (By id: the log may hold it as a state proxy of `e`, which a write to `e` itself wouldn't reach once read.)
     const had = session.scoreLog.some((x) => x.id !== e.id && !x.undone && x.gain && x.clueId === e.clueId && x.playerId === e.playerId && x.ts >= since);
     if (had) continue;
@@ -1888,6 +1898,18 @@ export function attachGains(session: Session, game: Game, events: readonly Score
     const kept = session.scoreLog.find((x) => x.id === e.id);
     if (kept && kept !== e) kept.gain = gain;
   }
+}
+
+/**
+ * 🎁 Who on a partner clue can get its reward: whoever guesses (a team's own describer: the team; sides: everyone
+ * guessing; each for themselves: any of the others, as whoever got it first is the one marked right). null: anyone.
+ */
+function partnerTakers(s: PartnerState): Id[] | null {
+  const roles = partnerRoles(s);
+  if (!roles.solo && rivalsOn(s)) return rivalIds(s);
+  if (describer(s)) return s.pickerId ? [s.pickerId] : null;
+  if (!roles.solo && sidesOn(s)) return partSides(s).guessers;
+  return roles.guesser ? [roles.guesser] : null;
 }
 
 /** Used tiles of a round, in board order (for the host's "Reopen a tile" list). */

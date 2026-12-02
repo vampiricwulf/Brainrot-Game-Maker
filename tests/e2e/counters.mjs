@@ -617,6 +617,17 @@ try {
     (await tileReward.getAttribute('class'))?.includes('inherited') && (await tileReward.innerText()).includes('1'),
     `the tile’s 🎁 chip shows the row’s, greyed (${await tileReward.innerText()})`,
   );
+  // (At 1280 wide the chip fits its row: nothing in it overlaps, nothing past its edge.)
+  const crowded = await tileReward.evaluate((el) => {
+    const row = /** @type {HTMLElement} */ (el.parentElement);
+    const edge = row.getBoundingClientRect().right + 1;
+    const boxes = [...row.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width && r.height);
+    const hit = boxes.some((p, i) =>
+      boxes.some((q, j) => j > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1),
+    );
+    return hit || boxes.some((r) => r.right > edge);
+  });
+  assert(!crowded, 'the 🎁 chip fits beside Value: nothing in its row overlaps or runs past it');
   await tileReward.click();
   await rewardDlg.waitFor();
   await rewardDlg.getByLabel(/None \(ignore/).check();
@@ -718,6 +729,8 @@ try {
       { id: 'rw5', do: 'item', item: 'i_ring', op: 'give', qty: 1 },
     ];
     r.categories[4].clues[last].onRight = null;
+    r.categories[4].clues[0].type = 'dailyDouble';
+    r.categories[4].clues[0].onRight = [tix('rw6', 2)];
   });
   const tile = (/** @type {number} */ cat, /** @type {number} */ row) => boardIn(stageBoxIn(page)).locator(`.tile[data-cat="${cat}"][data-row="${row}"]`);
   const badge = async (/** @type {number} */ cat, /** @type {number} */ row) => {
@@ -782,6 +795,19 @@ try {
   await until(async () => (await gained('p3', 'f_doom')) === 5, { timeout: 10_000, every: 100 });
   const onStream = (await stageBoxIn(page).innerText()) + (await hostPanelIn(page).innerText());
   assert(!/Doom|Cursed ring/.test(onStream), 'Cy gets the host-only Doom and the secret ring, and neither is named on stream');
+  await page.keyboard.press('Escape');
+  await plates().first().waitFor();
+
+  // A Daily Double's right answer: the wager, and the reward with it.
+  await tile(4, 0).click();
+  const dd = hostPanelIn(page).locator('[data-dd]');
+  await dd.waitFor();
+  await dd.locator('[data-dd-names] button.chip', { hasText: 'Ann' }).click();
+  await dd.locator('input[type=number]').fill('300');
+  await hostPanelIn(page).getByRole('button', { name: 'Show question ▶' }).click();
+  await stageBoxIn(page).locator('.slide-area').first().waitFor();
+  await page.getByRole('button', { name: /^Right: Ann( |$)/ }).click();
+  await annGained(3, 'a Daily Double’s ✔ gives Ann its 🎟 2 with the wager');
   await page.keyboard.press('Escape');
   await plates().first().waitFor();
 

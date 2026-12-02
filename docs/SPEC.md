@@ -1441,7 +1441,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 **🎁 Question rewards in play** (`rewards.ts`, `attachGains` in session.ts): each player judged right on a board clue
 (✔ / ＋ Award while it's up, a Daily Double's right answer whatever the wager, ✍ Everyone answers' rows and ✔ Judge all,
 a partner clue's guesser on ✔ Got it — with sides everyone guessing, each for themselves whoever got it first, never
-whoever described it — and the stealer on a steal) gets what the clue also gives (`clueOnRight`), once per player per
+whoever described it, by ✔ Got it or a ✔ on their chip — and the stealer on a steal) gets what the clue also gives (`clueOnRight`), once per player per
 opening of the clue: a second ＋ Award gives points, not a second reward. Never the Final, 🏅 Rank, the tiebreaker, a
 wheel or dice tile with nothing to ask, or the host's own ± with no question up. A miss never gives or takes any (no
 cost for a wrong answer). The reward rides on the right answer's score event (`ScoreEvent.gain`, frozen at judging: a
@@ -1454,7 +1454,7 @@ of their own. On the board a tile's reward is a corner badge under its value ("�
 viewers may see, never a 🔒 host-only counter or a secret item; the value keeps its size) until the tile is played; a
 0-point tile with no face of its own shows the reward as its face (all of it hidden: its "$0", never a hint that there's
 more). The pop is the plate pop ("✔ Ann +$1,000 · 🎟 +1", from the plates' own diff, so only counters and items the
-plates show; a 0-point one has no "$0": "✔ Ann · Mario +1"), and phones say it on their verdict line the same way. The
+plates show; a 0-point one has no "$0": "✔ Ann · Mario +1", unless all it gave is hidden, which keeps its "$0"), and phones say it on their verdict line the same way. An undo step's toast, ↷ Redo and 📜 Log's rows name it too ("+$1,000 · 🎁 🎟 1 (Ann)"). The
 host panel's ＋ Award and quick ✔ name it ("＋ Award Ann +$1,000 · 🎟 1"); in one window a host-only counter is "a
 counter" and a secret item "an item" there.
 

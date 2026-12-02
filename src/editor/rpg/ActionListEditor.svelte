@@ -243,6 +243,10 @@
     const left = clipboard.actions.length - copies.length;
     if (!copies.length) return void toast('Those buttons can’t work here');
     for (const a of copies) {
+      // (🎁 A reward: at least 1, to whoever is judged right.)
+      if (reward && a.do === 'stat') a.amount = Math.max(1, Math.round(Number(a.amount)) || 1);
+      if (reward && a.do === 'item') a.qty = Math.max(1, Math.round(Number(a.qty)) || 1);
+      if (reward && (a.do === 'stat' || a.do === 'item')) delete a.who;
       // Spaces and objects of somewhere else: pick them again here.
       if (a.do === 'goto' && !board?.spaces.some((s) => s.id === a.space) && !board?.zones.some((z) => z.id === a.zone)) a.space = a.zone = undefined;
       if ((a.do === 'reveal' || a.do === 'hide') && !objects.some((o) => o.id === a.object)) a.object = objects[0]?.id;

@@ -1492,7 +1492,7 @@
     // One pop per player, or one for a group ("Everyone +$200"). A switched verdict: one pop with the change to the
     // score (✘ −$200 then ✔: "+$400"), so what viewers see on the score bar adds up.
     const shown = events.map((e) => ({ ...e, delta: switchNet(session, e) ?? e.delta }));
-    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged)) pop(p);
+    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged, game)) pop(p);
     // Screen readers: what changed, and where that leaves each player.
     for (const e of shown) {
       const total = formatPoints(score(session, e.playerId), sym);
@@ -1649,7 +1649,7 @@
       [right, 'right'],
       [wrong, 'wrong'],
     ] as const)
-      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v)) pop(p);
+      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v, game)) pop(p);
     // (Each player's name and total, never what they picked.)
     for (const e of events)
       announce(
@@ -3834,7 +3834,7 @@
       return `${stepText(a, !dual)}${inRound(a)}`;
     }
     const here = (e: ScoreEvent) => !e.undone && stepOf(e) === next?.id && session.players.some((p) => p.id === e.playerId);
-    return next ? describeStep(session, session.scoreLog.filter(here), sym, !dual) : null;
+    return next ? describeStep(session, session.scoreLog.filter(here), sym, !dual, game) : null;
   });
   const redoText = $derived.by(() => {
     const from = redoFrom(session, [...undone]);
@@ -3911,7 +3911,7 @@
     stealFollow(events);
     buzzFollow(events, true);
     timerFollow(events, true);
-    return describeStep(session, events, sym, !dual);
+    return describeStep(session, events, sym, !dual, game);
   }
 
   /** One Redo, back the way the Undos went. Returns what it brought back, or null with nothing to redo. */
@@ -3947,7 +3947,7 @@
     stealFollow(events);
     buzzFollow(events, false);
     timerFollow(events, false);
-    return after(events.length ? describeStep(session, events, sym, !dual) : null);
+    return after(events.length ? describeStep(session, events, sym, !dual, game) : null);
   }
 
   function doUndo(): void {
@@ -4018,7 +4018,7 @@
     stealFollow(events);
     buzzFollow(events, false);
     timerFollow(events, false);
-    toast(`Redid ${describeStep(session, events, sym, !dual)}`);
+    toast(`Redid ${describeStep(session, events, sym, !dual, game)}`);
   }
 
   /** 🕘 History's ↷ Redo to here: redo until that row is back. */

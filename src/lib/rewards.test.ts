@@ -9,6 +9,7 @@ import {
   applyScore,
   attachGains,
   giveTo,
+  describeStep,
   judgePartner,
   logZero,
   migrateSession,
@@ -26,7 +27,7 @@ import { allActions } from './refs';
 import { rewardProblems } from './validate';
 import { PANEL_VIEWER, STAGE_VIEWER } from './visibility';
 import { groupPops } from '../play/flow';
-import { setPartner, setPartnerGame } from './partner';
+import { partnerRoles, setPartner, setPartnerGame } from './partner';
 
 const stat = (field: string, amount = 1): Action => ({ id: newId(), do: 'stat', field, op: 'add', amount });
 const item = (id: string, qty = 1): Action => ({ id: newId(), do: 'item', item: id, qty, op: 'give' });
@@ -139,6 +140,8 @@ describe('saving and editing', () => {
     expect(p.map((x) => x.level)).toEqual(['warn', 'info']);
     expect(p[0].text).toContain('that item no longer exists');
     expect(p[1].text).toContain('host-only');
+    r.categories[3].clues[0].onRight = [stat('tix', 0)];
+    expect(rewardProblems(g, r, 'Jeopardy!', 0).some((x) => x.level === 'warn' && x.text.includes('less than 1'))).toBe(true);
   });
 });
 
@@ -252,6 +255,28 @@ describe('judging (the reward on the right answer’s score event)', () => {
     expect(judgePartner(session, g, false, 400).some((e) => e.gain)).toBe(false);
   });
 
+  it('a partner clue judged by a ✔ on a chip: the describer gets none, the guesser and a stealer do', () => {
+    const { g, r, session, tickets } = setup();
+    const clue = r.categories[0].clues[1];
+    clue.type = 'partner';
+    setPartnerGame(clue, 'describe');
+    setSlideText(clue.answerSlide, 'Shrek');
+    clue.onRight = [stat('tix')];
+    session.currentPickerId = 'a';
+    openClue(session, { round: 0, cat: 0, row: 1 }, g);
+    const s = session.partner!;
+    setPartner(session, s, 'b', 'wheel');
+    s.stage = 'live';
+    const { giver, guesser } = partnerRoles(s);
+    right(g, session, [giver!], clue.id);
+    expect(statNumber(g, session, giver!, tickets)).toBe(0);
+    right(g, session, [guesser!], clue.id);
+    expect(statNumber(g, session, guesser!, tickets)).toBe(1);
+    // (Cat isn't one of the two: a steal, as on any clue.)
+    right(g, session, ['c'], clue.id);
+    expect(statNumber(g, session, 'c', tickets)).toBe(1);
+  });
+
   it('a saved game’s rewards as given are put right', () => {
     const { g, session } = setup();
     const [e] = applyScore(session, g, ['a'], 200, 'x');
@@ -323,10 +348,30 @@ describe('words', () => {
     r.rowOnRight = [[stat('tix')]];
     const id = open(g, session);
     const events = right(g, session, ['a'], id, 0);
-    const [p] = groupPops(events, session.players, '$', '#fc0', 'right');
+    const [p] = groupPops(events, session.players, '$', '#fc0', 'right', g);
     expect(p.amount).toBe('');
     expect(p.text).toBe('Ann');
-    const [d] = groupPops(logZero(session, ['b'], 'x', id, true), session.players, '$', '#fc0', 'right');
+    const [d] = groupPops(logZero(session, ['b'], 'x', id, true), session.players, '$', '#fc0', 'right', g);
     expect(d.amount).toBe('$0');
+  });
+
+  it('one whose reward is all hidden keeps its "$0" (never a hint there is more)', () => {
+    const { g, r, session } = setup();
+    r.rowOnRight = [[stat('gold'), item('map')]];
+    const id = open(g, session);
+    const events = right(g, session, ['a'], id, 0);
+    expect(events[0].gain).toBeDefined();
+    expect(groupPops(events, session.players, '$', '#fc0', 'right', g)[0].amount).toBe('$0');
+  });
+
+  it('an undo step says what it gave too; in one window a hidden one as "a counter"', () => {
+    const { g, r, session } = setup();
+    r.rowOnRight = [[stat('tix')], [stat('gold')]];
+    const id = open(g, session);
+    expect(describeStep(session, right(g, session, ['a'], id), '$', false, g)).toBe('+$200 · 🎁 🎟 1 (Ann) · Memes');
+    const zero = open(g, session, 1, 0);
+    expect(describeStep(session, right(g, session, ['b'], zero, 0), '$', false, g)).toBe('🎁 🎟 1 (Bob) · Memes');
+    const hidden = open(g, session, 0, 1);
+    expect(describeStep(session, right(g, session, ['c'], hidden), '$', true, g)).toBe('+$200 · 🎁 a counter (Cat) · Memes');
   });
 });

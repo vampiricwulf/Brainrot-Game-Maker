@@ -765,10 +765,13 @@ export function rewardProblems(game: Game, round: BoardRound, name: string, tab:
       : a.do === 'item' && !!game.items?.some((d) => d.id === a.item && !itemSeenBy(d, STAGE_VIEWER));
   const bad: { place: Place; why: string }[] = [];
   const hidden: Place[] = [];
+  // (A counter added by less than 1 gives nothing: judging skips it.)
+  const none: Place[] = [];
   const check = (list: readonly Action[] | null | undefined, place: Place) => {
     for (const a of list ?? []) {
       const w = why(a);
       if (w) bad.push({ place, why: w });
+      else if (a.do === 'stat' && !(Number(a.amount) >= 1)) none.push(place);
       else if (quiet(a)) hidden.push(place);
     }
   };
@@ -785,6 +788,13 @@ export function rewardProblems(game: Game, round: BoardRound, name: string, tab:
       tab,
       level: 'warn',
       place: bad[0].place,
+    });
+  if (none.length)
+    out.push({
+      text: `${name}: ${plural(none.length, '🎁 reward')} add${none.length === 1 ? 's' : ''} less than 1 to a counter, so ${none.length === 1 ? 'it gives' : 'they give'} nothing: set 1 or more`,
+      tab,
+      level: 'warn',
+      place: none[0],
     });
   if (hidden.length)
     out.push({

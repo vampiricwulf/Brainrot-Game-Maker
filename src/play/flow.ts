@@ -1,7 +1,8 @@
 // Small rules of hosting a board game (Jeopardy-style), kept apart from Play.svelte so they can be tested: when the
 // countdown stops, how score pops are worded and where they go.
 import type { Overlay, Pop } from '../lib/live';
-import { compactPoints, formatPoints, wordSymbol, type Player, type ScoreEvent, type Session } from '../lib/model';
+import { compactPoints, formatPoints, wordSymbol, type Game, type Player, type ScoreEvent, type Session } from '../lib/model';
+import { rewardParts } from '../lib/rewards';
 import { nameList } from '../lib/session';
 import { medal, ordinal } from '../lib/rank';
 import type { PlateThing } from '../lib/toolset';
@@ -41,15 +42,25 @@ export function missCounts(sign: 1 | -1, verdict: 'right' | 'wrong' | undefined,
  * `verdict`: an answer judged (✔ / ✘), which the pop leads with; the host's own ＋ Award / − Deduct on the board has none.
  * (By the host's mark, not the points: a wrong answer at 0, with no negative scores, takes nothing and is still wrong.)
  */
-export function groupPops(events: ScoreEvent[], players: Player[], sym: string, groupColor: string, verdict?: 'right' | 'wrong'): Omit<Pop, 'id'>[] {
+export function groupPops(
+  events: ScoreEvent[],
+  players: Player[],
+  sym: string,
+  groupColor: string,
+  verdict?: 'right' | 'wrong',
+  game?: Game,
+): Omit<Pop, 'id'>[] {
   const byDelta = new Map<number, ScoreEvent[]>();
   for (const e of events) {
     if (!players.some((p) => p.id === e.playerId)) continue;
     byDelta.set(e.delta, [...(byDelta.get(e.delta) ?? []), e]);
   }
-  // (🎁 A right answer worth no points that gave a reward: no "$0", the reward's words follow the name on the plates.)
+  // (🎁 A right answer worth no points that gave a reward viewers see: no "$0", the reward's words follow the name on the
+  // plates. One all 🔒 hidden keeps its "$0", as any other: never a hint that there's more.)
   const amount = (d: number, list: ScoreEvent[]) =>
-    d === 0 && verdict === 'right' && list.every((e) => e.gain) ? '' : `${d > 0 ? '+' : ''}${formatPoints(d, sym)}`;
+    d === 0 && verdict === 'right' && game && list.every((e) => rewardParts(game, e.gain).some((x) => !x.hidden))
+      ? ''
+      : `${d > 0 ? '+' : ''}${formatPoints(d, sym)}`;
   const out: Omit<Pop, 'id'>[] = [];
   for (const [delta, list] of byDelta) {
     if (list.length === 1) {

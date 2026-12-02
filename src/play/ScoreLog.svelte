@@ -158,7 +158,7 @@
     if (!who || live.some((e) => e.playerId !== who || inStep.has(e.id) || e.clueId?.startsWith('final:') || e.rank) || removed.has(who) || !byId[who])
       return [];
     const done = (made: ScoreEvent[] | null) => {
-      if (made?.length) announce(`Now ${describeStep(session, made, sym, hide)}`);
+      if (made?.length) announce(`Now ${describeStep(session, made, sym, hide, game)}`);
     };
     const out: MenuEntry[] = session.players
       .filter((p) => p.id !== who)
