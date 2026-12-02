@@ -10,7 +10,10 @@
   import { modalOpen } from '../../lib/modal';
   import { app, toast } from '../../lib/app.svelte';
   import { popupBlocked } from '../../lib/platform';
-  import type { Game, SentCard, Session } from '../../lib/model';
+  import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
+  import { counterName, formatStat, statValue } from '../../lib/toolset';
+  import { bumpStat, counterChips } from '../rpg/hostops';
+  import { panelViewer } from '../../lib/visibility';
   import {
     openCategories,
     openCategoryWheel,
@@ -60,6 +63,15 @@
     ondealgone: (cards: SentCard[]) => void;
   } = $props();
   type Menu = 'dice' | 'wheel' | 'rolloff' | 'card' | 'deal' | 'out' | 'win';
+  /**
+   * The game's and opponents' counters (🏦 Pot, The Boss: HP), each a chip with − / ＋: one value, nobody to pick. In one
+   * window never a host-only one (no chip at all).
+   */
+  const chips = $derived(counterChips(game, !dual));
+  function bump(f: (typeof chips)[number], d: number): void {
+    const said = bumpStat(game, session, GAME_OWNER, f, d, panelViewer(!dual));
+    if (said) toast(said);
+  }
   let menu = $state<Menu | null>(null);
   /** Whose cards the 🪟 card window shows (names only). */
   const winName = $derived(cardWindow.open ? session.players.find((p) => p.id === cardWindow.seat)?.name : undefined);
@@ -469,6 +481,17 @@
     title={scoreboardUp ? 'The scoreboard is on screen: click to put it away (S)' : 'The scoreboard on screen, everyone’s scores (S)'}
     >📊 <span class="name">Scoreboard</span></button
   >
+  {#each chips as f (f.id)}
+    {@const nm = counterName(f)}
+    <span class="cchip" data-counter-chip={f.id}
+      ><span class="cname">{nm} {formatStat(f, statValue(game, session, GAME_OWNER, f))}</span><button
+        class="small"
+        aria-label="{nm} minus 1"
+        title="{nm} − 1"
+        onclick={() => bump(f, -1)}>−</button
+      ><button class="small" aria-label="{nm} plus 1" title="{nm} + 1" onclick={() => bump(f, 1)}>＋</button></span
+    >
+  {/each}
   {#if onstopsounds}
     <button
       class="stop"
@@ -487,6 +510,19 @@
 {#if menu}<div class="backdrop" onclick={() => (menu = null)} role="presentation"></div>{/if}
 
 <style>
+  .cchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding-left: 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .cchip button {
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
   .tl {
     display: flex;
     flex-wrap: wrap;

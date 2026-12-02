@@ -5,7 +5,8 @@
   import { formatPoints, type Game, type Session } from '../lib/model';
   import { score } from '../lib/session';
   import { chipWidth, plateRow, plateRowRoom, plateScores } from './flow';
-  import { plateThings, type PlateThing } from '../lib/toolset';
+  import { counterName, formatStat, gamePlates, plateThings, statColor, statValue, type PlateThing } from '../lib/toolset';
+  import { GAME_OWNER } from '../lib/model';
   import { mediaUrls } from '../lib/media.svelte';
   import { secondClick } from '../lib/oneshot';
   import { calmHere } from '../lib/motion.svelte';
@@ -40,9 +41,15 @@
   } = $props();
   const sym = $derived(game.settings.currencySymbol);
   const litId = $derived(lit === undefined ? session.currentPickerId : lit);
-  // Few players: wider plates, so long names fit. A long name shrinks a little (never below a size that reads on a
+  /**
+   * The game's and opponents' counters on the plates (🏦 Pot, The Boss: HP): a plate each after the players', as viewers
+   * see them (never a host-only one). They count among the plates for the layout (flow.ts), so pops still sit over theirs.
+   */
+  const extras = $derived(gamePlates(game));
+  const count = $derived(session.players.length + extras.length);
+  // Few plates: wider plates, so long names fit. A long name shrinks a little (never below a size that reads on a
   // scaled-down stream), then ends in "…": one line, whole words, the same height on every plate.
-  const wide = $derived(session.players.length <= 4);
+  const wide = $derived(count <= 4);
   /**
    * The theme's leader glow: the players with the top score, when it's above 0 and someone has less (nobody leads
    * while everyone's level).
@@ -74,6 +81,7 @@
       reserve,
       1920,
       pad,
+      extras.length,
     ),
   );
   const NAME = 36;
@@ -88,7 +96,7 @@
   const chipText = (t: PlateThing) => (t.kind === 'stat' ? t.text : `${t.icon && mediaUrls[t.icon] ? '' : t.name.slice(0, 10)}${t.qty > 1 ? `×${t.qty}` : ''}`);
   const rows = $derived.by(() => {
     if (!rowOn) return [];
-    const room = plateRowRoom(session.players.length, reserve, 1920, pad);
+    const room = plateRowRoom(count, reserve, 1920, pad);
     return things.map((list) => {
       const fit = plateRow(
         list.map((t) => chipWidth(chipText(t), t.kind === 'item' && !!t.icon && !!mediaUrls[t.icon])),
@@ -144,6 +152,20 @@
       {#if ticks.includes(p.id)}<span class="tick" title="Wager in">✔</span>{/if}
     </button>
   {/each}
+  {#each extras as f (f.id)}
+    {@const c = f.color ?? statColor(f)}
+    {@const v = formatStat(f, statValue(game, session, GAME_OWNER, f))}
+    {@const nm = counterName(f)}
+    <div class="plate game" class:wide style:--c={c} data-game-plate={host ? f.id : undefined} data-counter-plate>
+      <span class="name" style:background={c} style:color={textOn(c)} title={nm}>
+        <span class="fit" use:autofit={{ size: NAME, min: NAME_MIN, noBreak: true, enabled: true, text: nm }}><span class="nm" dir="auto">{nm}</span></span>
+      </span>
+      {#if rowOn}<span class="row"></span>{/if}
+      <span class="score">
+        <span class="fit" use:autofit={{ size: 64, min: 22, noBreak: true, enabled: true, text: v }}><span class="nm">{v}</span></span>
+      </span>
+    </div>
+  {/each}
 </div>
 
 <style>
@@ -179,6 +201,10 @@
   }
   .plate.wide {
     max-width: 420px;
+  }
+  /* A game's or opponent's counter: not a player, nothing to click (the host's right-click gives its menu). */
+  .plate.game {
+    cursor: default;
   }
   .plate:disabled {
     opacity: 1;

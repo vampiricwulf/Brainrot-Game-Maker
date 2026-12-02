@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
-import { newGame, newImageEl, newShapeEl, textSlide, type Game, type Session, type SlideElement, type WorldState } from '../../lib/model';
+import { GAME_OWNER, newGame, newImageEl, newShapeEl, textSlide, type Game, type Session, type SlideElement, type WorldState } from '../../lib/model';
 import { addScreenBeside, ensureWorld, newRpgRound, splitParty } from '../../lib/rpg';
 import { goToRound, newSession, score } from '../../lib/session';
 import { currencyFields, inventory, newStatField, statNumber, undoAction } from '../../lib/toolset';
 import {
   addLive,
   avatarRange,
+  bumpStat,
+  counterChips,
+  counterMenu,
+  setStatNow,
   avatarSpot,
   bigObject,
   centredOn,
@@ -710,5 +714,57 @@ describe('dragging a selection together on the RPG stage', () => {
     expect(fillsScreen({ x: 0, y: 0, w: 1920, h: 1080, rotation: 0 })).toBe(true);
     expect(fillsScreen({ x: 10, y: 0, w: 1920, h: 1080, rotation: 0 })).toBe(false);
     expect([bigObject({ w: 960, h: 540 }), bigObject({ w: 900, h: 300 })]).toEqual([true, false]);
+  });
+});
+
+describe('± on a counter (the card, the plates’ chips, the stage’s menu, a player’s menu)', () => {
+  function counters() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob'].map((name, i) => ({ id: `p${i}`, name, color: '#e6194b' }));
+    game.statFields = [
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', start: 100, symbol: '🏦' },
+      { ...newStatField('HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', start: 3, min: 0 },
+      { ...newStatField('Doom'), id: 'doom', owner: 'game', audience: 'hidden', start: 7 },
+      { ...newStatField('Tickets'), id: 'tix', start: 2 },
+    ];
+    return { game, session: newSession(game), f: Object.fromEntries(game.statFields.map((x) => [x.id, x])) };
+  }
+
+  it('is one step, worded by whose it is, and Ctrl+Z puts it back', () => {
+    const { game, session, f } = counters();
+    expect(bumpStat(game, session, GAME_OWNER, f.pot, 50)).toBeNull();
+    expect(bumpStat(game, session, GAME_OWNER, f.boss, -1)).toBeNull();
+    expect(bumpStat(game, session, 'p1', f.tix, 1)).toBeNull();
+    expect(session.actionLog?.map((a) => a.text)).toEqual(['Pot +50', 'The Boss: HP −1', 'Bob: Tickets +1']);
+    expect([statNumber(game, session, 'p0', f.pot), statNumber(game, session, 'p0', f.boss)]).toEqual([150, 2]);
+    undoAction(session, game);
+    undoAction(session, game);
+    expect([statNumber(game, session, 'p0', f.pot), statNumber(game, session, 'p0', f.boss)]).toEqual([150, 3]);
+  });
+
+  it('a host-only counter’s step says “a counter changed” in one window; at its limit nothing is logged', () => {
+    const { game, session, f } = counters();
+    bumpStat(game, session, GAME_OWNER, f.doom, 1);
+    expect(stepText(session.actionLog![0], true)).toBe('a counter changed');
+    expect(stepText(session.actionLog![0], false)).toBe('Doom +1');
+    setStatNow(game, session, GAME_OWNER, f.boss, 0);
+    expect(stepText(session.actionLog![1], false)).toBe('The Boss: HP = 0');
+    expect(bumpStat(game, session, GAME_OWNER, f.boss, -1)).toBe('The Boss’s HP is already at its min (0)');
+    expect(session.actionLog).toHaveLength(2);
+  });
+
+  it('the tools row’s chips and a game plate’s menu: in one window never a host-only counter, and never its value', () => {
+    const { game, session, f } = counters();
+    expect(counterChips(game, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
+    expect(counterChips(game, true).map((x) => x.id)).toEqual(['pot', 'boss']);
+    let asked = '';
+    const menu = counterMenu(game, session, f.boss, true, () => (asked = 'boss'));
+    expect(menu.map((m) => ('heading' in m ? m.heading : 'label' in m ? m.label : '—'))).toEqual(['The Boss: HP', '− 1', '＋ 1', '✎ Set…']);
+    (menu[1] as { onclick: () => void }).onclick();
+    expect(statNumber(game, session, 'p0', f.boss)).toBe(2);
+    (menu[3] as { onclick: () => void }).onclick();
+    expect(asked).toBe('boss');
+    expect(counterMenu(game, session, f.doom, true, () => {})).toEqual([]);
+    expect(counterMenu(game, session, f.doom, false, () => {}).length).toBe(4);
   });
 });

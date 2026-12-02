@@ -51,6 +51,7 @@
   import { autoPlay } from '../lib/audioout.svelte';
   import { cuesAfter, soonLeft as soonLeftAt, tileToolUp, type Live, type SoundCue, type StageAction } from '../lib/live';
   import { plateCenter, plateWidth, wagersIn } from './flow';
+  import { gamePlates } from '../lib/toolset';
   import { autofit } from '../lib/autofit';
   import SlideView from '../lib/slide/SlideView.svelte';
   import Board from './Board.svelte';
@@ -314,7 +315,7 @@
   function popX(playerId: string | undefined): number | null {
     const i = playerId ? session.players.findIndex((p) => p.id === playerId) : -1;
     if (i < 0) return null;
-    return plateCenter(session.players.length, i, barReserve);
+    return plateCenter(session.players.length + gamePlates(game).length, i, barReserve);
   }
   /** Less room than this for a pop's name ("Ch…" at best): it shows just the points (its plate says whose they are). */
   const POP_NAME_MIN = 60;
@@ -614,7 +615,7 @@
   /** Room kept free at the score bar's right end on the board: the join code's (and a gap), the countdown's. */
   const barReserve = $derived((codeSpot === 'bar' ? Math.max(JOIN_ROOM, barJoinW + 16) : 0) + (timerBar ? TIMER_ROOM : 0));
   /** How wide a pop over a plate may be: its plate and a gap (9px past each edge), so it never covers the next plates' names. */
-  const popCap = $derived(plateWidth(session.players.length, barReserve) + 18);
+  const popCap = $derived(plateWidth(session.players.length + gamePlates(game).length, barReserve) + 18);
   const ties = $derived(tiedLeaders(session));
   /** A tie for first the host hasn't settled yet (roll-off, tiebreaker clue or co-winners): nobody has won so far. */
   const tieOpen = $derived(!!ties.length && !coWinnersHold(session));

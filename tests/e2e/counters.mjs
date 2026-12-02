@@ -3,7 +3,22 @@
 // items held, "+N" past what fits) only when there's something to show: a plain game's plates are as they always were,
 // and the stage keeps its size. A host-only counter or a 🔒 secret item never draws there.
 import { pathToFileURL } from 'node:url';
-import { addClassicRounds, appFile, assert, boardIn, failureShots, launchChromium, openGameFile, section, stageBoxIn, stored, until } from './helpers.mjs';
+import {
+  addClassicRounds,
+  appFile,
+  assert,
+  boardIn,
+  failureShots,
+  launchChromium,
+  menuLines,
+  openGameFile,
+  openMenu,
+  section,
+  stageBoxIn,
+  stored,
+  toolsRowIn,
+  until,
+} from './helpers.mjs';
 
 const file = appFile();
 const browser = await launchChromium();
@@ -92,6 +107,49 @@ try {
   assert(!!band && Math.abs(band.height / scale - 230) < 1, `the score band stays 230px (${band && band.height / scale})`);
   const text = await stageBoxIn(page).innerText();
   assert(!text.includes('Doom'), 'the host-only Doom never draws');
+
+  section('A game’s and an opponent’s counters: plates of their own, chips on the tools row, − 1 from the stage');
+  await play((game) => {
+    counters(game);
+    game.statFields.push(
+      { id: 'f_pot', name: 'Pot', type: 'number', start: 500, symbol: '🏦', audience: 'hud', display: 'counter', owner: 'game', onPlates: true },
+      { id: 'f_boss', name: 'HP', type: 'number', start: 20, min: 0, audience: 'hud', display: 'counter', owner: 'opponent', opponent: 'Boss', onPlates: true },
+      { id: 'f_secret', name: 'Mood', type: 'number', start: 9, audience: 'hidden', display: 'counter', owner: 'game' },
+    );
+  });
+  const gamePlates = stageBoxIn(page).locator('[data-counter-plate]');
+  await gamePlates.first().waitFor();
+  const shownPlates = (await gamePlates.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  assert(shownPlates.length === 2 && shownPlates[0] === 'Pot 🏦500' && shownPlates[1] === 'Boss: HP 20', `Pot and Boss have plates (${shownPlates})`);
+  assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size');
+  const toolChips = (await toolsRowIn(page).locator('[data-counter-chip]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  assert(
+    toolChips.length === 2 && toolChips[0].startsWith('Pot 🏦500') && toolChips[1].startsWith('Boss: HP 20') && !toolChips.join().includes('Mood'),
+    `one window: the tools row has Pot’s and Boss’s chips, none for the host-only Mood (${toolChips})`,
+  );
+  const panelText = await page.locator('.play > .panel').innerText();
+  assert(!panelText.includes('Mood'), 'one window: nothing in the host panel names the host-only counter');
+  await toolsRowIn(page).getByRole('button', { name: 'Pot plus 1' }).click();
+  await until(async () => (await gamePlates.first().innerText()).includes('501'));
+  assert(true, 'Pot’s ＋ makes it 501 on its plate');
+  await gamePlates.nth(1).click({ button: 'right' });
+  const lines = await menuLines(page);
+  assert(lines.join('|').includes('− 1') && !lines.join('|').includes('20'), `Boss’s menu: − 1, ＋ 1, ✎ Set…, never its value (${lines})`);
+  await openMenu(page).getByRole('menuitem', { name: '− 1' }).click();
+  await until(async () => (await gamePlates.nth(1).innerText()).includes('19'));
+  assert(true, 'Boss − 1 from the stage: 19');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await gamePlates.nth(1).innerText()).includes('20'));
+  assert(true, 'Ctrl+Z puts Boss back to 20');
+  await gamePlates.nth(1).click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: '✎ Set…' }).click();
+  const setBox = page.getByRole('textbox', { name: 'Boss: HP' });
+  await setBox.waitFor();
+  assert((await setBox.inputValue()) === '', 'the ✎ Set box doesn’t show the value it has');
+  await setBox.fill('7');
+  await setBox.press('Enter');
+  await until(async () => (await gamePlates.nth(1).innerText()).includes('7'));
+  assert(true, '✎ Set… makes it 7');
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {

@@ -318,6 +318,10 @@ The tools row works at any time, in any round:
 - **🏁 Who goes first**
 - **📊 Scoreboard**, with **📋 Copy standings** for chat
 - **🤫 Send a card…** and **🎭 Deal…** (see [Secret cards](#secret-cards))
+- **A game's or an opponent's counter** (a 🏦 Pot, the Boss's HP): a chip with its value and **−** / **＋**, one value
+  for everyone, nobody to pick. Marked for the score plates, it has a plate of its own after the players'; right-click
+  it on the stage for **− 1**, **＋ 1** and **✎ Set…** (asked in the panel's strip, the box empty). In one window a 🔒
+  host-only one has no chip and no plate.
 
 `Esc` puts a tool away. **⬛ Cover** (`K` or `B`) shows a "Be right back" card; the countdown and any video wait under it.
 So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the

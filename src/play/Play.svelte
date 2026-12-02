@@ -15,6 +15,7 @@
     clueCardWords,
     finalName,
     formatPoints,
+    GAME_OWNER,
     getClue,
     isBoard,
     isBoardGame,
@@ -254,6 +255,7 @@
   import { watchSinks } from '../lib/audioout.svelte';
   import {
     closedClue,
+    counterName,
     finalNextStep,
     logged,
     reopenClue,
@@ -276,6 +278,7 @@
   import {
     addLive,
     bigObject,
+    counterMenu,
     droppedFile,
     dropEntry,
     everythingOn,
@@ -292,6 +295,7 @@
     selectionWords,
     sendPlayers,
     START_FIRST,
+    setStatNow,
     staysWords,
     stepParty,
     toggleMap,
@@ -3996,6 +4000,23 @@
       kick: () => ((hideControls = false), (partners.keepAsk = null), (kickAsk = id)),
     };
   }
+  /** ✎ Set… a game's or opponent's counter (its plate's menu): its new value, asked in the panel's strip (null: not asking). */
+  let statAsk = $state<string | null>(null);
+  const statQuestion = $derived.by<HostAsk | null>(() => {
+    const f = statAsk ? game.statFields?.find((x) => x.id === statAsk) : undefined;
+    if (!f) return null;
+    return {
+      text: `${counterName(f)}’s new value:`,
+      field: counterName(f),
+      // (Not the value it has: in one window the panel is on stream, and this box is for the new one.)
+      ok: '✎ Set',
+      onok: (v) => {
+        statAsk = null;
+        if (v.trim() && Number.isFinite(Number(v))) setStatNow(game, session, GAME_OWNER, f, Number(v));
+      },
+      oncancel: () => (statAsk = null),
+    };
+  });
   /** ⛔ Kick from phone asked from a player's menu: it asks first, in the panel's strip (null: not asking). */
   let kickAsk = $state<string | null>(null);
   // (One question at a time in the strip: putting a tile back asked since puts this one away.)
@@ -4878,6 +4899,13 @@
     const playerId = t.closest<HTMLElement>('[data-player-id]')?.dataset.playerId;
     const spaceId = t.closest<HTMLElement>('[data-space]')?.dataset.space;
     if (playerId && session.players.some((p) => p.id === playerId)) return playerMenuAt(e);
+    // A game's or opponent's counter on the score bar: − 1, ＋ 1, ✎ Set… (asked in the panel's strip).
+    const counterId = t.closest<HTMLElement>('[data-game-plate]')?.dataset.gamePlate;
+    const counter = counterId ? game.statFields?.find((f) => f.id === counterId) : undefined;
+    if (counter) {
+      const items = counterMenu(game, session, counter, !dual, () => ((hideControls = false), (statAsk = counter.id)));
+      if (items.length) return showMenu(e, items);
+    }
     // A ware in the shop on the stage: buy it for someone, or change its stock (asked in the shop's box).
     const ware = t.closest<HTMLElement>('[data-ware]')?.dataset.ware;
     const shop = app.live.overlay?.kind === 'shop' ? app.live.overlay : undefined;
@@ -6579,7 +6607,7 @@
         onslide={slideStep}
         onback={() => back()}
         oncancelclue={cancelClue}
-        askcancel={stageAsk ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
+        askcancel={stageAsk ?? statQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
         onreopen={reopenTile}
         onundo={doUndo}
         onredo={doRedo}

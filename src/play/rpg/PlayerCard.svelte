@@ -21,7 +21,7 @@
   import { app, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { describeAction, runAction, type CardOffer } from '../../lib/actions';
-  import { itemSeenBy, itemWords, maskedItemLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWhere, statWords } from '../../lib/visibility';
+  import { itemSeenBy, itemWords, maskedItemLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWhere } from '../../lib/visibility';
   import { offerIn } from '../host/offered.svelte';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
@@ -37,10 +37,8 @@
     type WorldState,
   } from '../../lib/model';
   import { applyScore, score } from '../../lib/session';
-  import { blip } from '../../lib/live';
   import {
     addStat,
-    clampStat,
     currencyFields,
     entryName,
     formatStat,
@@ -48,7 +46,6 @@
     inventory,
     itemDef,
     logged,
-    setStat,
     statFields,
     statNumber,
     statRoom,
@@ -57,7 +54,7 @@
   import Avatar from '../../lib/rpg/Avatar.svelte';
   import InlineAsk from '../host/InlineAsk.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { count, dropEntry, giveEntry } from './hostops';
+  import { bumpStat, count, dropEntry, giveEntry, setStatNow } from './hostops';
 
   let {
     game,
@@ -120,8 +117,6 @@
    * items count, as it numbers them until then).
    */
   const hasSecrets = $derived(hide && (fields.some(hostOnly) || (game.items ?? []).some((d) => !itemSeenBy(d, PANEL_VIEWER))));
-  /** A step's one-window words, where they differ (else none). */
-  const quietIf = (text: string, quiet: string) => (quiet === text ? undefined : quiet);
   let convertAmt = $state<number | null>(null);
   let convertField = $state('');
   const cf = $derived(currencies.find((f) => f.id === convertField) ?? currencies[0]);
@@ -135,36 +130,17 @@
     return () => clearTimeout(t);
   });
 
+  /** ± on a stat: one step (hostops.ts bumpStat), "a counter changed" for a host-only one in one window. */
   function bump(fieldId: string, delta: number): void {
     const f = fields.find((x) => x.id === fieldId);
-    if (!f) return;
-    let changed = 0;
-    const by = `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`;
-    const text = `${name}: ${f.name} ${by}`;
-    // (A host-only one's step says "a counter changed" in one window: ActionEvent.quiet.)
-    logged(session, text, () => (changed = addStat(game, session, p.id, f, delta)), undefined, quietIf(text, statWords(f, by, PANEL_VIEWER, name, p.id)));
-    if (!changed) {
-      // (Past its limit already, as after a Buy anyway: says where it is. A host-only one, masked: not the number.)
-      const now = statNumber(game, session, p.id, f);
-      const lim = delta > 0 ? f.max : f.min;
-      if (!statSeenBy(f, viewer, p.id)) return void toast(`${name}’s ${f.name} is at its ${delta > 0 ? 'max' : 'min'} already`);
-      toast(
-        now === lim
-          ? `${name}’s ${f.name} is already at its ${delta > 0 ? 'max' : 'min'} (${lim})`
-          : `${name}’s ${f.name} is at ${now}, ${delta > 0 ? 'above its max' : 'below its min'} (${lim})`,
-      );
-    } else if (delta < 0 && !f.currency) blip(app.live, 'hurt');
+    const said = f && bumpStat(game, session, p.id, f, delta, viewer);
+    if (said) toast(said);
   }
 
   /** Set a stat (a number stays within the field's min and max: the log says what it became). */
   function set(fieldId: string, v: string | boolean | string[]): void {
     const f = fields.find((x) => x.id === fieldId);
-    if (!f) return;
-    const value = clampStat(f, f.type === 'number' ? Number(v) : v);
-    const to = `= ${Array.isArray(value) ? value.join(', ') : value}`;
-    const text = `${name}: ${f.name} ${to}`;
-    // (A host-only one's step doesn't say what it became in one window, "a counter changed": ActionEvent.quiet.)
-    logged(session, text, () => setStat(session, p.id, f, value), undefined, quietIf(text, statWords(f, to, PANEL_VIEWER, name, p.id)));
+    if (f) setStatNow(game, session, p.id, f, v);
   }
 
   // "Something else…" and Use ask inline (a browser dialog would show on stream).

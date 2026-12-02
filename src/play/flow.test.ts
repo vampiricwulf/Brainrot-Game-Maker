@@ -200,6 +200,8 @@ describe('the score plates’ thin row (Forge Phase 1)', () => {
     const r = plateRow([chipWidth('🎟 12'), chipWidth('', true), chipWidth('', true), chipWidth('', true)], room);
     expect(r.shown + r.more).toBe(4);
     expect(r.more).toBeGreaterThan(0);
+    // All 22 plates fit the bar.
+    expect(plateCenter(22, 21) + plateWidth(22) / 2).toBeLessThanOrEqual(1920 - 24 + 0.001);
     // A pill plate pads more: less room.
     expect(plateRowRoom(22, 0, 1920, 24)).toBeLessThan(room);
   });

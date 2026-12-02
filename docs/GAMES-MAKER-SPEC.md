@@ -569,7 +569,9 @@ interface StatField {
   - **On the score plates** (`onPlates`, numbers and checkboxes, never a host-only one): in every round with a score
     bar, each plate gets one thin row (22px, from the score's room) with these counters ("🎟 2") and the items the player
     holds (never a 🔒 secret one), "+N" past what fits. The row is there only when some plate has something to show.
-    `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both.
+    `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both. A game or opponent counter on the
+    plates gets a plate of its own after the players', and a − / ＋ chip on the host's tools row (in one window none for
+    a host-only one); its plate's right-click has − 1 / ＋ 1 / ✎ Set….
 - **Score vs currency:** the score stays the score. **Convert** (on the player card or the Stats menu) moves an amount
   between the score and a currency field at a rate chosen at conversion time. Example: "Jeopardy winnings → gold at
   100:1". It is logged as one undoable step.

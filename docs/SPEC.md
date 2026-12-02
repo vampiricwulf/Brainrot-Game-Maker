@@ -1819,7 +1819,10 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   the name, "×3" for a stack), and "+N" past what fits. Only what viewers may see (`visibility.ts`, the stage's eyes even
   on the host's own copy): never a host-only counter or a 🔒 secret item, not even as "an item". A game with no counters
   or items on its plates has no row. `GameSettings.plates` 'items' shows items only, 'none' nothing (`toolset.ts`
-  plateThings, `flow.ts` plateRow).
+  plateThings, `flow.ts` plateRow). A game's or opponent's counter on the plates is a plate of its own after the
+  players' ("🏦 Pot", "The Boss: HP"), never a host-only one; it counts among the plates for their widths and where pops
+  go (`gamePlates`). The host's tools row has a − / ＋ chip for each (none for a host-only one in one window), and its
+  plate's right-click menu − 1 / ＋ 1 / ✎ Set… (the Set box never shows the value it has).
 - The countdown over a slide (a clue, the Final, the tiebreaker, a slides round) sits in its top-right corner. When
   nothing of the slide reaches that corner (a text box by its words, a picture, video or shape by its box; a backdrop
   filling the stage doesn't count), the slide stays full size and still under it; otherwise the slide moves down under

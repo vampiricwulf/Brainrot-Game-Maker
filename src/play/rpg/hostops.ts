@@ -45,17 +45,34 @@ import {
 } from '../../lib/rpg';
 import { bounds, catchable, type Box } from '../../lib/layers';
 import { nameList } from '../../lib/session';
-import { addStat, currencyFields, entryName, formatStat, giveItem, inventory, itemDef, logged, statFields, statRoom, transferEntry } from '../../lib/toolset';
+import {
+  addStat,
+  clampStat,
+  currencyFields,
+  entryName,
+  formatStat,
+  giveItem,
+  inventory,
+  itemDef,
+  logged,
+  setStat,
+  counterName,
+  gameFields,
+  statFields,
+  statNumber,
+  statRoom,
+  transferEntry,
+} from '../../lib/toolset';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
 import { describeAction, needsPlayers, runAction, type RunContext } from '../../lib/actions';
-import { itemSeenBy, itemWords, PANEL_VIEWER, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
+import { itemSeenBy, itemWords, PANEL_VIEWER, panelViewer, STAGE_VIEWER, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { offerIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
 import { objectsWhere } from '../../lib/refs';
-import { newAudioEl, newVideoEl } from '../../lib/model';
+import { GAME_OWNER, newAudioEl, newVideoEl, type StatField, type StatValue } from '../../lib/model';
 
 /** The RPG round being played, its world and the world's state (all undefined outside an RPG round). */
 export function rpgNow(game: Game, session: Session) {
@@ -945,3 +962,74 @@ export async function droppedFile(game: Game, file: File, at: { x: number; y: nu
 }
 
 export { findIn, focusRef, partyOn };
+
+// ---------- ± on a counter (a player's card, the plates' chips, the stage's menu, a player's menu) ----------
+
+/** Whose a counter's change is, as its step says it: the player's (or team's) name, an opponent's, or none (the game's). */
+function statWho(session: Session, playerId: string, f: StatField): string | undefined {
+  if (f.owner) return f.owner === 'opponent' ? f.opponent || undefined : undefined;
+  return session.players.find((p) => p.id === playerId)?.name;
+}
+
+/**
+ * Add `delta` to a counter, as one step: "Ann: Tickets +1", "Pot +50", "The Boss: HP −1" (`playerId`: GAME_OWNER, or
+ * any player, for a game or opponent counter). In one window a host-only one's step says "a counter changed". Nothing
+ * changed (at its limit): no step, and what to tell the host (by `viewer`'s eyes: a masked one isn't told the number);
+ * else null. A counter going down (not a currency) blips.
+ */
+export function bumpStat(game: Game, session: Session, playerId: string, f: StatField, delta: number, viewer: Viewer = PANEL_VIEWER): string | null {
+  let changed = 0;
+  const by = `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`;
+  const who = statWho(session, playerId, f);
+  const text = `${who ? `${who}: ` : ''}${f.name} ${by}`;
+  const quiet = statWords(f, by, PANEL_VIEWER, who, playerId);
+  logged(session, text, () => (changed = addStat(game, session, playerId, f, delta)), undefined, quiet === text ? undefined : quiet);
+  if (changed) {
+    if (delta < 0 && !f.currency) blip(app.live, 'hurt');
+    return null;
+  }
+  // (Past its limit already, as after a Buy anyway: says where it is. A host-only one, masked: not the number.)
+  const whose = who ? `${who}’s ${f.name}` : f.name;
+  const now = statNumber(game, session, playerId, f);
+  const lim = delta > 0 ? f.max : f.min;
+  if (!statSeenBy(f, viewer, playerId)) return `${whose} is at its ${delta > 0 ? 'max' : 'min'} already`;
+  return now === lim
+    ? `${whose} is already at its ${delta > 0 ? 'max' : 'min'} (${lim})`
+    : `${whose} is at ${now}, ${delta > 0 ? 'above its max' : 'below its min'} (${lim})`;
+}
+
+/** Set a counter to `v` (a number within its min and max), as one step: "Pot = 500"; "a counter changed" for a host-only one in one window. */
+export function setStatNow(game: Game, session: Session, playerId: string, f: StatField, v: StatValue): void {
+  const value = clampStat(f, f.type === 'number' ? Number(v) : v);
+  const to = `= ${Array.isArray(value) ? value.join(', ') : value}`;
+  const who = statWho(session, playerId, f);
+  const text = `${who ? `${who}: ` : ''}${f.name} ${to}`;
+  const quiet = statWords(f, to, PANEL_VIEWER, who, playerId);
+  logged(session, text, () => setStat(session, playerId, f, value), undefined, quiet === text ? undefined : quiet);
+}
+
+/**
+ * The game's and opponents' number counters, each a chip with − / ＋ on the tools row (one value each, nobody to pick).
+ * In one window (`oneWindow`: the panel's on stream) never a host-only one: no chip at all, not even masked.
+ */
+export function counterChips(game: Game, oneWindow: boolean): StatField[] {
+  return gameFields(game).filter((f) => f.type === 'number' && statSeenBy(f, panelViewer(oneWindow), GAME_OWNER));
+}
+
+/**
+ * A game or opponent counter's menu (its plate on the stage, right-clicked): − 1, ＋ 1 and ✎ Set… (`set`: asked in the
+ * panel's strip). None for a host-only one in one window. Its words never give the value.
+ */
+export function counterMenu(game: Game, session: Session, f: StatField, oneWindow: boolean, set: () => void): MenuEntry[] {
+  if (f.type !== 'number' || !statSeenBy(f, panelViewer(oneWindow), GAME_OWNER)) return [];
+  const bump = (d: number) => () => {
+    const said = bumpStat(game, session, GAME_OWNER, f, d, panelViewer(oneWindow));
+    if (said) toast(said);
+  };
+  return [
+    { heading: counterName(f) },
+    { label: '− 1', onclick: bump(-1) },
+    { label: '＋ 1', onclick: bump(1) },
+    { label: '✎ Set…', hint: 'Its new value, asked in the host panel', onclick: set },
+  ];
+}

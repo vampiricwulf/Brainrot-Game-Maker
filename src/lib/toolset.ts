@@ -161,6 +161,9 @@ export function formatStat(field: StatField, v: StatValue): string {
 
 // ---------- On the score plates (Forge Phase 1) ----------
 
+/** What a game or opponent counter is called on its chip, its plate and its menu: "Pot", "The Boss: HP". */
+export const counterName = (f: StatField): string => (f.owner === 'opponent' && f.opponent ? `${f.opponent}: ${f.name}` : f.name);
+
 /** One chip on a player's score plate's thin row: a counter on the plates ("🎟 2"), or an item they hold. */
 export type PlateThing =
   { kind: 'stat'; id: string; text: string; color?: string } | { kind: 'item'; id: string; item: string | null; name: string; icon?: string; qty: number };

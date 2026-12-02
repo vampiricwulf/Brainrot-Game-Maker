@@ -10,6 +10,7 @@
   import ScoreBar from './ScoreBar.svelte';
   import TimerDisplay from './TimerDisplay.svelte';
   import { platesClear, wagersIn } from './flow';
+  import { gamePlates } from '../lib/toolset';
 
   let { game, session, live }: { game: Game; session: Session | null; live: Live } = $props();
 
@@ -22,7 +23,7 @@
   /** The countdown's slot, at the right end. */
   const CLOCK = 280;
   /** The plates fit clear of the countdown's slot as they are: they stay put when it comes and goes. */
-  const clear = $derived(platesClear(session?.players.length ?? 0, CLOCK));
+  const clear = $derived(platesClear((session?.players.length ?? 0) + gamePlates(game).length, CLOCK));
 </script>
 
 <!-- data-stage: viewers see it, so ⚙ Settings › Reduce motion on stream calms it like the stage (app.css). -->
