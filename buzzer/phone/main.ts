@@ -1661,6 +1661,8 @@ function renderBuzz(v: PhoneView): void {
   wagerErr = '';
   const left = Math.ceil((lockedUntil - serverNow()) / 1000);
   const mine = result && result.armId === v.armId ? result : null;
+  /** This seat's buzz on this arm came while an early lock ran (it's over once `left` is 0, and the seat may buzz). */
+  const early = mine?.outcome === 'locked' && mine.lockedUntil ? mine : null;
   let cls = '';
   let big = '';
   let small = '';
@@ -1801,7 +1803,11 @@ function renderBuzz(v: PhoneView): void {
         team ? `Your team is ${ordinal(mine.rank)}` : `You're ${ordinal(mine.rank)}`,
         mate ? `${mate} buzzed for your team · ${how}` : how,
       ];
-    } else if (v.canQueue && !mine) [cls, big, small] = ['queue', 'You can still buzz', `${who}. Buzz to be next in line if they miss`];
+    } else if (v.canQueue && early && left > 0) {
+      // Buzzed while an early lock still ran: it says how long, then (re-drawn when it ends) that they may buzz again.
+      [cls, big, small] = ['locked', 'Too early', `${who} · buzz again in ${left}s`];
+      spoken = 'Wait a moment before buzzing again';
+    } else if (v.canQueue && (!mine || early)) [cls, big, small] = ['queue', 'You can still buzz', `${who}. Buzz to be next in line if they miss`];
     else [cls, big, small] = ['off', mine?.outcome === 'late' ? 'Too late' : 'Wait', who];
   } else if (v.phase === 'closed' && v.done) {
     const by = v.done.by;

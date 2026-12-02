@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- A phone that buzzed during its early-buzz lock while someone else answers no longer says "Wait" after the lock is over: it counts the lock down ("Too early · Ann is answering · buzz again in 1s"), then says "You can still buzz" as the other phones do.
 - In one window, leaving a game in the middle no longer puts the editor, with every question still to play, on stream: Exit › Keep & leave, and closing the tab then opening the app again, now open on the game's "Be right back" card (as a reload already did), with Resume game and Go to the editor under it. Exit's question says so.
 - In one window, a player's card in an RPG or board game round no longer shows a 🔒 host-only stat's value or a 🔒 secret item's name on stream: they wait for the card's 👁 Show, and the steps, the 📜 log and the toasts about a secret item say "a secret item".
 - In one window, a Final wager you type no longer shows on stream as you type it: it shows as dots, and its box is empty again once it's in ("hidden", as a phone's wager is). Hold 👁 over the wager boxes to check the ones you typed. A wager typed in the reveals shows as dots too.

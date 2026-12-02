@@ -295,6 +295,15 @@ try {
     `"You were first by …" for Ann, "You're 2nd — ${await small(loser).innerText()}" for Dee`,
   );
   await small(bob).getByText(`${winnerName} is answering`).waitFor();
+  // Bob's buzz while locked came back "locked" for this arm: while the lock runs he's told how long, and once it's over
+  // he may buzz again (to be next in line), not "Wait".
+  const bobNow = `${await big(bob).innerText()} · ${await small(bob).innerText()}`;
+  assert(
+    /^Too early · Ann is answering · buzz again in \ds$/.test(bobNow) || bobNow.startsWith('You can still buzz'),
+    `an early lock running out while someone answers counts down ("${bobNow}"), not "Wait"`,
+  );
+  await big(bob).getByText('You can still buzz', { exact: true }).waitFor({ timeout: 4000 });
+  assert(true, 'once the early lock is over, the locked phone says "You can still buzz" (re-drawn when it ends)');
   await shot(winner, 'first');
   await shot(loser, 'late');
 
