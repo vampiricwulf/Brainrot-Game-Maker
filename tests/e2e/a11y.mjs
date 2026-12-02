@@ -1168,8 +1168,9 @@ try {
     await heardHas('“Never gonna give you up” is the song of this prank.');
     await sp.waitForTimeout(700);
     assert(
-      spoken.some((t) => /Memes \$200 · Answer hidden\. “Never gonna give you up” is the song of this prank\./.test(t)) &&
-        !spoken.some((t) => /Rickroll|Psst/.test(t)),
+      spoken.some((t) =>
+        /Memes \$200 · Answer hidden \(one window: check your answer sheet\)\. “Never gonna give you up” is the song of this prank\./.test(t),
+      ) && !spoken.some((t) => /Rickroll|Psst/.test(t)),
       `opening a clue says its question, after its name (“${spoken.at(-1)}”), never its answer nor a secret text box`,
     );
     await sp.keyboard.press('r');

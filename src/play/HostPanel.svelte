@@ -510,7 +510,10 @@
     if (partner?.stage === 'distribute' && partnerUnsent && clockRuns)
       return `Countdown running: Enter sends the ${partnerUnsent === 1 ? 'card' : `${partnerUnsent} cards`}`;
     const sent = sentNote ? ` · ${sentNote}` : '';
-    return partner?.stage === 'distribute' ? `Answer hidden · hand out the cards${sent}` : `Answer hidden${sent}`;
+    // (One window: the host doesn't see it either, unlike with the audience window's preview. Said where nothing else is.)
+    return partner?.stage === 'distribute'
+      ? `Answer hidden · hand out the cards${sent}`
+      : `Answer hidden${dual ? '' : ' (one window: check your answer sheet)'}${sent}`;
   });
   /** PARTNER UP!'s status line: what it waits on, in the main button's order (partnerPickStep), so the two agree. */
   const pickLine = $derived.by(() => {

@@ -1292,10 +1292,23 @@ async function reloadMidGame() {
   await openGameFile(page, gameFile);
   await page.getByText(/^Opened “/).waitFor();
   await page.getByRole('button', { name: '▶ Play' }).click();
+  // One window: the host doesn't see the answers before revealing them either, and the Single window card, the Going
+  // live note and the status line say so (a first-time host would only find out on the first clue).
+  const singleCard = await page.locator('.mode', { hasText: 'Single window' }).innerText();
+  const goingLive = await page.locator('.pregame .exposed').innerText();
+  assert(
+    singleCard.includes('You won’t see the answers before you reveal them') && goingLive.includes('You won’t see the answers before you reveal them'),
+    `the Single window card and the Going live note say the host won't see the answers before revealing them (${singleCard.replace(/\s+/g, ' ')})`,
+  );
   await page.locator('.mode', { hasText: 'Single window' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   await boardIn(stageBoxIn(page)).locator('.tile[data-clue="qa"]').click();
   await statusLineIn(page, { hasText: 'Answer hidden' }).waitFor();
+  const hiddenSaid = await statusLineIn(page).innerText();
+  assert(
+    hiddenSaid.includes('Answer hidden (one window: check your answer sheet)'),
+    `in one window the status line says why the answer is hidden (${hiddenSaid})`,
+  );
   let cover = page.getByRole('region', { name: 'Game paused' });
   const editorSeen = () => page.evaluate(() => window.__editorSeen);
   const reloadToCover = async () => {
@@ -1396,6 +1409,7 @@ async function reloadMidGame() {
   await statusBarIn(page).locator('.kept').getByRole('button', { name: 'Resume game' }).click();
   const [aud] = await Promise.all([ctx.waitForEvent('page'), page.locator('.mode-ask .mode', { hasText: 'Separate audience window' }).click()]);
   await statusLineIn(page, { hasText: 'Answer hidden' }).waitFor();
+  assert(!(await statusLineIn(page).innerText()).includes('one window'), 'with the audience window, the status line says only “Answer hidden”');
   await page.reload();
   await page.locator('nav[aria-label="Editor"]').waitFor();
   assert((await cover.count()) === 0, 'with an audience window, a reload mid-game opens the editor, as before');
