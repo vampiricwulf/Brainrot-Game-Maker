@@ -305,22 +305,31 @@ try {
   assert(first.length === 1 && first[0] === '$0', `her score is on the row, Tickets not twice (${first})`);
   assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size');
 
-  section('The editor: ＋ 🎟 Tickets is on the plates; 🔒 Host only takes it off and greys the box; Ctrl+Z puts it back');
+  section('The editor: ＋ 🎟 Tickets shows on the plates; 🔒 Host only takes it off them; Ctrl+Z puts it back, one step');
   page = await fresh();
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
   await page.getByRole('button', { name: /📊 Stats & items/ }).click();
   await page.getByRole('button', { name: /🎟 Tickets/ }).click();
   const tix = page.locator('[data-place^="stat:"]').first();
-  const onPlates = tix.locator('[data-on-plates]');
-  await until(() => onPlates.isChecked(), { timeout: 5000, every: 100 });
+  /** Tickets' one "Shows" select: who sees it and the plates together. */
+  const shows = tix.getByLabel('Tickets: where it shows');
+  await until(async () => (await shows.inputValue()) === 'plates', { timeout: 5000, every: 100 });
   assert(await tix.locator('[data-never-down]').isChecked(), 'Tickets never goes down from play');
+  assert(await tix.getByLabel('Spent in shops').isChecked(), 'Tickets is spent in shops');
+  assert(
+    (await shows.locator('option').allInnerTexts()).join(' | ') ===
+      'On the plates and the stats strip | On the plates, the player sheet otherwise | On the stats strip | Only on the player sheet | 🔒 Host only',
+    'a player’s counter shows on the plates and the strip, the plates only, the strip, the sheet, or the host only',
+  );
+  assert((await tix.getByLabel('Kind').locator('option:checked').innerText()).trim() === 'Number (a counter)', 'its kind says a number is a counter');
+  const platesCounters = page.locator('[data-plates-counters]');
+  assert((await platesCounters.innerText()).includes('Tickets'), `the Score plates block lists Tickets on the plates (${await platesCounters.innerText()})`);
   /** The editor's saved copy of the first stat, and of the settings. */
   const saved = async () => (await stored(page, 'editorDraft')) ?? {};
   await until(async () => (await saved()).statFields?.[0]?.onPlates === true, { timeout: 10_000, every: 100 });
-  await page.getByRole('heading', { name: 'Player stats' }).click();
-  await tix.getByLabel('Tickets: who sees it').selectOption('hidden');
-  assert(!(await onPlates.isChecked()) && (await onPlates.isDisabled()), '🔒 Host only: off the plates, the box greyed');
+  await page.getByRole('heading', { name: 'Stats and counters' }).click();
+  await shows.selectOption('hidden');
   await until(
     async () => {
       const f = (await saved()).statFields?.[0];
@@ -328,19 +337,41 @@ try {
     },
     { timeout: 10_000, every: 100 },
   );
-  await page.getByRole('heading', { name: 'Player stats' }).click();
+  assert((await platesCounters.innerText()).includes('No counter is on the plates'), '🔒 Host only: off the plates, and the block says none is on them');
+  await page.getByRole('heading', { name: 'Stats and counters' }).click();
   await page.keyboard.press('Control+z');
-  await until(() => onPlates.isChecked(), { timeout: 5000, every: 100 });
-  assert(
-    !(await onPlates.isDisabled()) && (await tix.getByLabel('Tickets: who sees it').inputValue()) === 'hud',
-    'Ctrl+Z: one step back, on the strip and on the plates again',
+  await until(async () => (await shows.inputValue()) === 'plates', { timeout: 5000, every: 100 });
+  await until(
+    async () => {
+      const f = (await saved()).statFields?.[0];
+      return f?.audience === 'hud' && f.onPlates === true;
+    },
+    { timeout: 10_000, every: 100 },
   );
+  await page.getByRole('heading', { name: 'Stats and counters' }).click();
+  await shows.selectOption('sheet');
+  await until(
+    async () => {
+      const f = (await saved()).statFields?.[0];
+      return f?.audience === 'sheet' && f.onPlates === undefined;
+    },
+    { timeout: 10_000, every: 100 },
+  );
+  await page.getByRole('heading', { name: 'Stats and counters' }).click();
+  await page.keyboard.press('Control+z');
+  await until(async () => (await shows.inputValue()) === 'plates', { timeout: 5000, every: 100 });
   await page.locator('[data-plates-show]').selectOption('items');
   await until(async () => (await saved()).settings?.plates === 'items', { timeout: 10_000, every: 100 });
   await page.getByRole('button', { name: /👹 Boss HP/ }).click();
   const boss = page.locator('[data-place^="stat:"]').nth(1);
   assert((await boss.getByLabel('Boss HP: whose it is').inputValue()) === 'opponent', 'Boss HP is an opponent’s');
   assert((await boss.getByLabel('Boss HP: the opponent’s name').inputValue()) === 'The Boss', 'named The Boss');
+  assert(
+    (await boss.getByLabel('Boss HP: where it shows').locator('option').allInnerTexts()).join(' | ') ===
+      'On a plate of its own | Everyone sees it | 🔒 Host only',
+    'an opponent’s counter: a plate of its own, everyone, or the host only',
+  );
+  assert((await boss.getByLabel('Spent in shops').count()) === 0, 'one value isn’t anyone’s to spend: no Spent in shops');
 
   section('The editor: a board’s Big number on the plates, saved, undone and redone, kept after a reload');
   const tixId = (await saved()).statFields?.[0]?.id;
@@ -359,6 +390,74 @@ try {
   await page.reload();
   await headline.waitFor({ state: 'attached' });
   assert((await headline.inputValue()) === tixId, 'kept after a reload');
+  assert(
+    (await headline
+      .locator('option')
+      .first()
+      .evaluate((o) => o.textContent?.trim())) === 'The score (the game’s default)',
+    'a round’s Big number left as it is: the score, the game’s default',
+  );
+  await page.getByRole('button', { name: /📊 Stats & items/ }).click();
+  const headlinesNote = await page.locator('[data-plates-headlines]').innerText();
+  assert(headlinesNote.includes('Tickets'), `the Score plates block names the round whose big number is Tickets (${headlinesNote})`);
+
+  section('Starting values: each player’s own under their row on ▶ Play (± Starting values), kept with the game, undone in one step');
+  assert(
+    (await page.locator('[data-starts-pointer]').innerText()).includes('± Starting values'),
+    'Stats & items points to ▶ Play › 👥 Players › ± Starting values for each player’s own',
+  );
+  // (A host-only stat: its name never shows on the pre-game screen in one window, which is on stream.)
+  await page.getByRole('button', { name: '＋ Add a stat' }).click();
+  const doom = page.locator('[data-place^="stat:"]').nth(2);
+  await doom.locator('input.name').fill('Doom');
+  await doom.getByLabel('Doom: where it shows').selectOption('hidden');
+  await until(async () => (await saved()).statFields?.[2]?.audience === 'hidden', { timeout: 10_000, every: 100 });
+  await page.getByRole('button', { name: '▶ Play', exact: true }).click();
+  await page.getByRole('button', { name: /Add 3 sample players/ }).click();
+  await page.getByLabel('Player 1 name').fill('Ann');
+  const startsBtn = page.locator('main.pregame [data-start-scores]');
+  assert(
+    (await startsBtn.innerText()).trim() === '± Starting values',
+    `with stats of players’ own the button says ± Starting values (${await startsBtn.innerText()})`,
+  );
+  await startsBtn.click();
+  const annRow = page.locator('main.pregame [data-place^="player:"]').first();
+  const annTix = annRow.getByLabel('Ann starting Tickets');
+  await annTix.waitFor();
+  assert((await annTix.getAttribute('placeholder')) === '0', 'blank: the stat’s Start, its grey hint');
+  assert((await annRow.getByLabel(/starting Boss HP/).count()) === 0, 'an opponent’s counter has one value: no player starts with their own');
+  assert(
+    !(await page.locator('main.pregame').innerText()).includes('Doom') && (await annRow.locator('[data-starts-secret]').count()) === 1,
+    'in one window (on stream) a host-only stat is left out, by name too, and a line says one is',
+  );
+  const sampleRow = page.locator('main.pregame [data-place^="player:"]').nth(1);
+  assert((await sampleRow.innerText()).includes('A sample player'), 'a sample player nobody renamed says to rename them first (the game doesn’t keep them)');
+  await annTix.fill('5');
+  await until(async () => (await saved()).players?.[0]?.stats?.[tixId] === 5, { timeout: 10_000, every: 100 });
+  assert(await startsBtn.isDisabled(), 'a starting value set keeps them in sight, as a start score that isn’t 0 does');
+  await annTix.fill('');
+  await until(async () => (await saved()).players?.[0]?.stats === undefined, { timeout: 10_000, every: 100 });
+  await annTix.fill('7');
+  await until(async () => (await saved()).players?.[0]?.stats?.[tixId] === 7, { timeout: 10_000, every: 100 });
+  await page.locator('main.pregame h2', { hasText: '👥 Players' }).click();
+  await page.keyboard.press('Control+z');
+  await until(async () => (await saved()).players?.[0]?.stats?.[tixId] !== 7, { timeout: 10_000, every: 100 });
+  assert((await annTix.inputValue()) !== '7', `Ctrl+Z takes the starting value back, in the box too (${await annTix.inputValue()})`);
+  assert(
+    (await annRow.locator('[data-starts-secret]').innerText()).includes('Stats & items'),
+    'the line for the host-only stat says where its starting values are set',
+  );
+
+  section('A 🔒 host-only stat’s own starting values: in 📊 Stats & items (the one-window pre-game screen leaves them out)');
+  await page.getByRole('button', { name: '◀ Back to editor', exact: true }).click();
+  await page.getByRole('button', { name: /📊 Stats & items/ }).click();
+  const hostStarts = page.locator('[data-host-starts]');
+  await hostStarts.locator('summary').click();
+  assert((await hostStarts.getByLabel(/starting Tickets/).count()) === 0, 'only the host-only stats are there (Tickets is set on ▶ Play)');
+  const doomId = (await saved()).statFields?.[2]?.id;
+  await hostStarts.getByLabel('Ann starting Doom').fill('3');
+  await until(async () => (await saved()).players?.[0]?.stats?.[doomId] === 3, { timeout: 10_000, every: 100 });
+  assert(true, 'Ann’s own Doom start is set there, kept with the game');
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {

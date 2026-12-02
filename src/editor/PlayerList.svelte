@@ -46,6 +46,8 @@
     members,
     phone,
     below,
+    starts,
+    startsSet = false,
   }: {
     players: P[];
     max?: number;
@@ -70,6 +72,13 @@
     phone?: (id: string) => PhoneWord;
     /** In the game, under each row (lined up with its name): their stats and items (a game that has some). */
     below?: Snippet<[string]>;
+    /**
+     * Before the game, in a game with stats of players' own: each player's own starting values, under their row while
+     * the start scores show (the button says ± Starting values then).
+     */
+    starts?: Snippet<[string]>;
+    /** A player has a starting value of their own: they stay in sight, as a start score that isn't 0 does. */
+    startsSet?: boolean;
   } = $props();
   /** "Player" or "Team" (each row is a team when phone buzzer teams are on). */
   const noun = $derived(teams ? 'Team' : 'Player');
@@ -81,7 +90,7 @@
   /** The start score column (rare: a new host takes it for the live score), behind ± Start scores. */
   const scoreFold = new RememberedFold('jb.startScoresOpen');
   /** A start score that isn't 0 always shows (the fold opens by itself, and stays so). */
-  const scoreSet = $derived(showScores && players.some((p) => (p.startScore ?? 0) !== 0));
+  const scoreSet = $derived(showScores && (players.some((p) => (p.startScore ?? 0) !== 0) || (!!starts && startsSet)));
   $effect(() => {
     const on = scoreSet;
     untrack(() => scoreFold.need(on));
@@ -410,6 +419,7 @@
           <span class="on-team muted small" dir="auto">{on.length ? `On it: ${on.join(', ')}` : 'Nobody on it yet'}</span>
         {/if}
         {#if below}<div class="below">{@render below(p.id)}</div>{/if}
+        {#if starts && scoresShown}<div class="below starts" data-starts={p.id}>{@render starts(p.id)}</div>{/if}
       </div>
     {/each}
   </div>
@@ -422,8 +432,14 @@
         aria-pressed={scoresShown}
         disabled={scoreSet}
         onclick={() => scoreFold.set(!scoreFold.open)}
-        title={scoreSet ? 'A start score isn’t 0, so they stay in sight' : `Points a ${lower} has before the first clue (0 unless you set one)`}
-        data-start-scores>± Start scores</button
+        title={scoreSet
+          ? starts
+            ? 'A start score isn’t 0, or a starting value is set, so they stay in sight'
+            : 'A start score isn’t 0, so they stay in sight'
+          : starts
+            ? `Points a ${lower} has before the first clue (0 unless you set one), and where they start each stat (its Start unless you set one)`
+            : `Points a ${lower} has before the first clue (0 unless you set one)`}
+        data-start-scores>{starts ? '± Starting values' : '± Start scores'}</button
       >
     {/if}
     <span class="muted">
@@ -490,6 +506,13 @@
     flex-basis: 100%;
     padding-left: 30px;
     box-sizing: border-box;
+  }
+  /* Their own starting values: in a row that wraps, under the name. */
+  .below.starts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
   }
   .player.dragging {
     opacity: 0.5;

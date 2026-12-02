@@ -83,7 +83,7 @@
   let pickingSound = $state<string | null>(null);
 
   const KINDS: [ActionKind, string][] = [
-    ['stat', '📊 Change a stat'],
+    ['stat', '🔢 Change a counter'],
     ['item', '🎒 Give / take an item'],
     ['score', '💯 Change the score'],
     ['wheel', '🎡 Spin a wheel'],
@@ -329,10 +329,10 @@
             {#if !numbers.some((f) => f.id === a.field)}
               <option value={a.field}
                 >{a.field && !game.statFields?.some((f) => f.id === a.field)
-                  ? '⚠ Deleted stat — pick another'
+                  ? '⚠ Deleted counter — pick another'
                   : numbers.length
                     ? '— choose —'
-                    : 'Add a number stat in 📊 Stats & items'}</option
+                    : 'Add a number (a counter) in 📊 Stats & items'}</option
               >
             {/if}
             {#each numbers as f (f.id)}<option value={f.id}>{f.name}</option>{/each}

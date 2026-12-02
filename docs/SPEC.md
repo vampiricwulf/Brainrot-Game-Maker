@@ -33,7 +33,7 @@ runs the board, decides who gets points, and controls media.
   from ▼; the editor keeps its dense rows. In the game, a touch screen with no mouse makes the host panel's fixed
   bar (↶ Undo … 🚪 Exit), ⋯ Tools and every button in the Final's reveal rows (▲ ▼, the name, Show answer, ½ Halve,
   0 Nullify, Show wager, ✔ Right, ✘ Wrong) at least 32 px to tap, a wrapped reveal row's lines 10 px apart (✔ Right and
-  ✘ Wrong clear of ½ Halve and 0 Nullify), and the RPG's and board game's menus (＋ Screen…, 📍 Send to…, 🗂 Spaces…)
+  ✘ Wrong clear of ½ Halve and 0 Nullify), and the RPG's and board game's menus (＋ Screen…, 📍 Send to…, 📍 Spaces…)
   at least 28 px; the rest of the panel keeps its sizes.
 
 ---
@@ -295,7 +295,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   its ▸ More; a slice that spins again says "↻ again" after its label, a click turning it off), a deal's parts (with
   Enter in a name for the next part and Backspace in an empty one), dice and ranges of totals, choices; ▶ Play's
   players keep ▲ ▼ in view. A stat's dropdowns are labelled Kind, Owner,
-  Shown as and Who sees it; a die How many and Sides (with "1d6"); a deal part How many get it and Their card also shows.
+  Shown as and Shows (Who sees it for words and tags); a die How many and Sides (with "1d6"); a deal part How many get it and Their card also shows.
   🔊 Sounds' rows, Checklist lines and the Tiebreaker's entry have menus too (off, the entry reads **＋ Add tiebreaker
   (optional)** and a click turns it on, one step, with the keys in its question; its page's ☑ Include a tiebreaker clue
   turns it off; its menu starts with what a click does, ❓ Open it or ＋ Add tiebreaker, and ends, red, with 🗑 Turn it
@@ -720,14 +720,19 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 ### 6.1 Launch
 1. Open a game (`.brainrot` or the embedded game in a standalone HTML).
 2. **Pre-game screen**: confirm or edit players (names, colors, pictures, starting scores, behind ± Start scores by
-   ＋ Add player, shown whenever one isn't 0; a row's menu, from a
+   ＋ Add player, shown whenever one isn't 0; in a game with stats of players' own it's **± Starting values**, and each
+   player's own starting values show under their row too, blank for the stat's Start, kept with the game and shown
+   whenever one is set; in one window, where this page is on stream, a 🔒 host-only stat is left out, its name too, with
+   a line saying how many and that they're set in 📊 Stats & items › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
    ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Game rules, 📱 Phone
    buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · cover card · captions on ·
    question over answers"; **Show the question above the answer**, decision 21: a clue's and the Final's answer slide
    gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
    one is up, clear of the countdown's corner), the slide drawn smaller under it; none for a question with no words; on
-   in a new game, off in one saved before it (`stream.questionOnAnswer`),
+   in a new game, off in one saved before it (`stream.questionOnAnswer`); the clue editor's and the Final's answer tab say so under
+   the slide ("📺 The question shows above this answer on stream … Turn off", one editor step) and its ▶ Preview
+   draws the band the same way (`QuestionBand.svelte`, the stage's own),
    remembered, open by itself while its countdown runs; at 0 the card says "Starting now!" for 30 s, then its own words
    again, and the host's line is ▶ Start countdown again), all saved with the game, and choose **Single window** or **📺 Separate
    audience window** (with 📺 picked, a line under the cards: "not open yet" [📺 Open it now], or "open ✓" [Bring it
@@ -1302,13 +1307,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   the column), so its slot is within 96 px of the blue button there and under the stage; its first line may wrap to
   two lines there (it's one line, cut short, under the stage). Then a space's card, the turn
   order in one line with ✎ Change (a RememberedFold, `jb.turnOrderOpen`, closed at first; the chips, their drag and
-  `Alt+←/→`, and 🔀 Shuffle inside), and a line with ✎ Edit board (`E`), 🗂 Spaces…, 📺 The board, 🛒 Shop…, the Last:
+  `Alt+←/→`, and 🔀 Shuffle inside), and a line with ✎ Edit board (`E`), 📍 Spaces…, 📺 The board, 🛒 Shop…, the Last:
   step and ▸ Players. ✎ Edit board (BoardEditLayer on the stage, BoardEditPanel in the box) has the editor's gestures,
   one meaning per modifier: Shift+click selects several (`boardEdit.also` beside the picked `sel`: dragged together as
   one step, `Delete` deletes them as one, “Deleted 3 spaces”), Alt+drag from a space or 🔗 Connect to… connects,
   Ctrl+click or a double-click on the board adds. On a touch screen (`hover: none`) the box's hint says it in taps
   (`.not-touch` / `.touch-only`), and its ☐ Select several (`boardEdit.several`, off again when editing ends) makes a
-  tap on a space what Shift+click is. In one window 📍 Send … to… and 🗂 Spaces… name a secret space not revealed yet “? (secret)”
+  tap on a space what Shift+click is. In one window 📍 Send … to… and 📍 Spaces… name a secret space not revealed yet “? (secret)”
   (spaceListShown), and every step, point and card offer its buttons make keeps a quiet text that says it so
   (ActionEvent.quiet, ScoreEvent.quiet, CardOffer.quiet), whichever window it was made in. A 🤫 card an action
   offers keeps where it was made (OpenOffer.at: 'land', 'space:<id>', 'object:<id>', 'tool'), and shows under that
@@ -1902,7 +1907,7 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   (always whole; its ✔ / ✘ gives way too when even that is too wide, the green or red still saying which).
 - The score plates' thin row (Forge Phase 1): once any player has something to show, every plate gets one row of 22px
   between its name and its score (taken from the score's room, so the band stays 230px and the stage keeps its size):
-  the counters marked "On the score plates" ("🎟 2", a ticked box by its name), then the items they hold (a picture, else
+  the counters whose Shows puts them on the plates ("🎟 2", a ticked box by its name), then the items they hold (a picture, else
   the name, "×3" for a stack), and "+N" past what fits. Only what viewers may see (`visibility.ts`, the stage's eyes even
   on the host's own copy): never a host-only counter or a 🔒 secret item, not even as "an item". A game with no counters
   or items on its plates has no row. `GameSettings.plates` 'items' shows items only, 'none' nothing (`toolset.ts`

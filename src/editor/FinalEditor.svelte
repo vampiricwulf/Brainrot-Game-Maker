@@ -30,6 +30,8 @@
   import { slideHasContent } from '../lib/usage';
   import CardBar from './CardBar.svelte';
   import SameAsAnswer from './SameAsAnswer.svelte';
+  import RecapNote from './RecapNote.svelte';
+  import { questionText } from '../lib/buzz';
   import ChoicesEditor from './ChoicesEditor.svelte';
   import PhoneCardPreview from './PhoneCardPreview.svelte';
   import SlideEditor from './slide/SlideEditor.svelte';
@@ -44,6 +46,8 @@
   const qslides = $derived(questionSlides(round));
   const at = $derived(Math.min(qi, Math.max(0, qslides.length - 1)));
   const qslide = $derived(qslides[at]);
+  /** 📺 On stream › Show the question above the answer: its ▶ Preview draws the question's band, as the stage does. */
+  const recap = $derived(app.game.settings.stream?.questionOnAnswer ? questionText(qslides.at(-1)) : '');
 
   // ---------- 🤫 Cards ----------
   // Its cards: slides only the players the host sends them to see, offered in the Final's panel from the wagers to the
@@ -343,11 +347,13 @@
             : undefined}
         tabbed
         fitheight
+        previewabove={shown === 'a' ? recap : ''}
       />
     {/key}
     <!-- (No clue: a Final's card has no role or hint line, and is each player's own, as sessionCards sends it.) -->
     {#if shown === 'card' && card && phoneView}<PhoneCardPreview game={app.game} {card} />{/if}
   </div>
+  {#if shown === 'a' && recap}<RecapNote />{/if}
 </div>
 
 <style>

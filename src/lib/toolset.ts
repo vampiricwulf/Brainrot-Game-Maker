@@ -64,7 +64,7 @@ export function newStatField(name: string, type: StatField['type'] = 'number'): 
 /** Ready-made fields offered when a game has none yet. */
 export const STAT_PRESETS: { label: string; make: () => StatField }[] = [
   { label: '❤ HP (bar, 0–10)', make: () => ({ ...newStatField('HP'), start: 10, min: 0, max: 10, display: 'bar', color: '#e6194b' }) },
-  { label: '🪙 Gold (currency)', make: () => ({ ...newStatField('Gold'), start: 10, min: 0, currency: true, symbol: '🪙', color: '#ffcc00' }) },
+  { label: '🪙 Gold (spent in shops)', make: () => ({ ...newStatField('Gold'), start: 10, min: 0, currency: true, symbol: '🪙', color: '#ffcc00' }) },
   { label: '💪 Power', make: () => ({ ...newStatField('Power'), start: 1 }) },
   { label: '🏷 Status (tags)', make: () => ({ ...newStatField('Status', 'tags'), audience: 'hud' }) },
   { label: '📝 Class (text)', make: () => ({ ...newStatField('Class', 'text'), audience: 'sheet' }) },
@@ -228,7 +228,7 @@ function plateText(game: Game, session: Session, playerId: string, f: StatField)
 
 /**
  * What player `playerId`'s score plate shows on its thin row, as viewers see it (the plates are on stream, so the
- * stage's eyes even in the host's own window): the counters marked "On the score plates" (not `skip`, the round's
+ * stage's eyes even in the host's own window): the counters whose Shows puts them on the plates (not `skip`, the round's
  * headline), then what they hold. Never a host-only counter, a game or opponent counter (those have plates of their own)
  * or a 🔒 secret item (not even as "an item"). The game's "Plates show" can say items only, or nothing.
  */

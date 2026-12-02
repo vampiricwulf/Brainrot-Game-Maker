@@ -1282,7 +1282,7 @@ try {
   await page.getByRole('menuitem', { name: /RPG/ }).click();
   await page.getByRole('button', { name: '📊 Stats & items' }).click();
   await page.getByRole('button', { name: /HP \(bar/ }).click();
-  await page.getByRole('button', { name: /Gold \(currency/ }).click();
+  await page.getByRole('button', { name: /Gold \(spent in shops/ }).click();
   // Gold starts at 10, enough to try a shop; this game starts everyone broke (the shop below asks when they're short).
   const goldStart = page
     .locator('label.field', { hasText: /^Start/ })
@@ -1294,7 +1294,7 @@ try {
   await page.getByLabel('Item name').fill('Potion');
   // Using it takes 1 HP (the first stat). A new item has its More open.
   await page.getByRole('button', { name: '＋ Add button' }).click();
-  await page.getByRole('menuitem', { name: '📊 Change a stat' }).click();
+  await page.getByRole('menuitem', { name: '🔢 Change a counter' }).click();
   // A hat, drawn right on an avatar: it goes where it was drawn, and the preview shows it.
   await page.getByRole('button', { name: '＋ Add item', exact: true }).click();
   await page.getByLabel('Item name').nth(1).fill('Hat');

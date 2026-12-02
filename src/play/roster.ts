@@ -1,6 +1,6 @@
 // The game's players as the pre-game screen keeps them (keepRoster, in host/pregame.svelte.ts): the list there, with what only the
 // game's own copy has (stats) kept. Pure: unit-tested in roster.test.ts.
-import type { PlayerTemplate } from '../lib/model';
+import type { PlayerTemplate, StatValue } from '../lib/model';
 
 /** A player as the pre-game list has them. */
 export type RosterRow = Pick<PlayerTemplate, 'id' | 'name' | 'color' | 'avatar'>;
@@ -20,3 +20,22 @@ export function keptRoster(old: readonly PlayerTemplate[], list: readonly Roster
     return t;
   });
 }
+
+/**
+ * Player `id`'s own starting value for stat `field` (👥 Players › ± Starting values): `undefined` takes it away (they
+ * start at the stat's Start), and a player left with none has no `stats` at all, as a new one. Not there (a sample
+ * player nobody renamed, which the game doesn't keep): nothing changes.
+ */
+export function setOwnStart(players: PlayerTemplate[], id: string, field: string, v: StatValue | undefined): void {
+  const t = players.find((p) => p.id === id);
+  if (!t) return;
+  const stats = { ...(t.stats ?? {}) };
+  if (v === undefined) delete stats[field];
+  else stats[field] = Array.isArray(v) ? [...v] : v;
+  if (Object.keys(stats).length) t.stats = stats;
+  else delete t.stats;
+}
+
+/** Whether any player starts a stat in `fields` somewhere of their own (± Starting values then stays in sight). */
+export const ownStartsSet = (players: readonly PlayerTemplate[], fields: readonly { id: string }[]): boolean =>
+  players.some((p) => fields.some((f) => p.stats?.[f.id] !== undefined));

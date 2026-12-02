@@ -495,7 +495,7 @@ try {
   assert((await page.locator('.stage .turn-banner').innerText()).includes('Player 1'), 'Player 1 goes first');
   assert((await page.locator('.stage .on-board').count()) === 2, 'both tokens are on the board');
   // The round's box, the turn first: the turn box, then the turn order folded to one line (“Turn order: Player 1 → Player
-  // 2 ✎ Change”), then ✎ Edit board, 🗂 Spaces… and 📺 The board on a line of their own. Beside the stage (this window is
+  // 2 ✎ Change”), then ✎ Edit board, 📍 Spaces… and 📺 The board on a line of their own. Beside the stage (this window is
   // 3:2) the turn's part is at the column's foot instead, by the blue button.
   const besideStage = (await page.locator('.play.side').count()) > 0;
   const boxParts = await page
@@ -520,7 +520,7 @@ try {
       .count()) === 1 &&
       (await page.locator('.bh .more').getByLabel("Open a space's card").count()) === 1 &&
       (await page.locator('.bh .move').getByLabel('Send to').count()) === 1,
-    '✎ Edit board and 🗂 Spaces… are on the line after it; 📍 Send to… is in the turn box',
+    '✎ Edit board and 📍 Spaces… are on the line after it; 📍 Send to… is in the turn box',
   );
   await orderRow.getByRole('button', { name: '✎ Change' }).click();
   assert(
@@ -747,7 +747,7 @@ try {
   await card.waitFor();
   await page.keyboard.press('Escape');
   assert(!(await card.count()), 'clicking a space opens its card, and Esc closes it');
-  // …and from the keyboard: the host panel's 🗂 Spaces… list opens it, with the focus in it.
+  // …and from the keyboard: the host panel's 📍 Spaces… list opens it, with the focus in it.
   await page.getByLabel("Open a space's card").selectOption({ label: 'Space 2' });
   await card.waitFor();
   assert(await card.evaluate((c) => c.contains(document.activeElement)), 'the Spaces… list opens a space’s card, focus inside');

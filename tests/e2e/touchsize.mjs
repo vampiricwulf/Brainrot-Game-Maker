@@ -2,7 +2,7 @@
 // Hosting on a touch screen with no mouse (a phone held upright, a tablet either way up): the host panel's fixed bar
 // (↶ Undo … 🚪 Exit) and ⋯ Tools are at least 32px to tap, and so is every button in the Final's reveal rows (▲ ▼, the
 // name, ½ Halve, 0 Nullify, Show wager, ✔ Right, ✘ Wrong), whose ✔ Right / ✘ Wrong stay clear of ½ Halve, 0 Nullify
-// and Show wager where a row wraps; the RPG's and the board game's menus (＋ Screen…, 📍 Send to…, 🗂 Spaces…) at least
+// and Show wager where a row wraps; the RPG's and the board game's menus (＋ Screen…, 📍 Send to…, 📍 Spaces…) at least
 // 28px. A touch screen shows no tooltips, so the bar keeps the words a sign can't say (▭ Scores window, 📺 Audience,
 // 🙈 Hide), and all of its words where they fit on one line (1100px wide and up); on an upright phone its buttons wrap
 // one by one (three rows from 320 to 390px wide, no more than one more than before), on a tablet held upright (768,

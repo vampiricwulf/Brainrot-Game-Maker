@@ -142,6 +142,34 @@ try {
   );
   await page.getByLabel('Slide background color').press('Escape');
 
+  // ---------- The answer's ▶ Preview: the question above it, as on stream (📺 On stream's setting, on in a new game) ----------
+  {
+    await clue.locator('[data-field="q"]').fill('Which meme is a dog?');
+    await clue.getByRole('tab', { name: /^Answer/ }).click();
+    const note = clue.locator('[data-recap-note]');
+    await note.waitFor();
+    assert((await note.innerText()).includes('The question shows above this answer'), 'on the answer’s tab, a note says the question shows above it on stream');
+    await page.getByRole('button', { name: '▶ Preview' }).click();
+    const band = canvas.locator('[data-question-recap]');
+    await band.waitFor();
+    assert((await band.innerText()).includes('Which meme is a dog?'), 'its ▶ Preview draws the question’s words in a band across the top');
+    const scale = await canvas.locator('.under-band').evaluate((e) => getComputedStyle(e).scale);
+    assert(Math.abs(Number(scale) - (1080 - 160) / 1080) < 0.001, `the answer slide smaller under the band, as on stage (scale ${scale})`);
+    await page.keyboard.press('Escape');
+    await band.waitFor({ state: 'detached' });
+    await note.getByRole('button', { name: 'Turn off' }).click();
+    await note.waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: '▶ Preview' }).click();
+    await canvas.locator('.slide').first().waitFor();
+    assert((await band.count()) === 0, 'Turn off: no band in the preview, and no note');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+z');
+    await note.waitFor();
+    assert(await note.isVisible(), 'Ctrl+Z turns it back on');
+    await clue.getByRole('tab', { name: 'Question slide' }).click();
+    assert((await note.count()) === 0, 'the note is the answer’s only');
+  }
+
   // ---------- A right-click beside the question's words: the slide's own menu ----------
   {
     const menu = page.getByRole('menu', { name: 'Slide item menu' });
@@ -1179,6 +1207,26 @@ try {
   assert(!!drawing && drawing.y + drawing.h >= 1070, `drawn along the pad's bottom edge, it sits at the slide's bottom (${drawing?.y} + ${drawing?.h})`);
   assert(!(await leaveAsks(page)), 'once it’s inserted, closing the tab asks nothing');
   await page.setViewportSize({ width: 1400, height: 900 });
+
+  // ---------- The Final's answer: the same note and band as a clue's ----------
+  {
+    // (Its tab, from the keyboard: the page is scrolled to the drawing's slide, its toolbar over the tabs.)
+    await roundTabsIn(page, { hasText: 'Final' }).press('Enter');
+    const fq = page.locator('main [data-field="q"]');
+    await fq.fill('Which meme is a cat?');
+    await page
+      .locator('main')
+      .getByRole('tab', { name: /^Answer/ })
+      .click();
+    const note = page.locator('main [data-recap-note]');
+    await note.waitFor();
+    await page.getByRole('button', { name: '▶ Preview' }).click();
+    const band = canvas.locator('[data-question-recap]');
+    await band.waitFor();
+    assert((await band.innerText()).includes('Which meme is a cat?'), 'the Final’s answer: the note, and ▶ Preview draws its question’s band');
+    await page.keyboard.press('Escape');
+    await band.waitFor({ state: 'detached' });
+  }
 
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log('\nSlide editor E2E passed.');

@@ -18,8 +18,14 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - 🤝 Partner clues: **the picker against everyone else, each for themselves.** Set **Everyone else** to *each for themselves* in the clue editor: the picker keeps their part (they describe and the others race to guess, or ⇄ Swap the other way round), and you mark who got it under **Who got it?** (or their number, then `Enter`). They alone get the share and the board; the rest get 0, and ✘ Missed gives each of them their missed share. (26799f75, 4f90447f)
 
+- The clue editor's and the Final's **answer tab** say when 📺 On stream › Show the question above the answer is on ("📺 The question shows above this answer on stream", with **Turn off**), and its **▶ Preview** draws the question's band over the answer, the slide a little smaller under it, as viewers will see it. (050e2734, 846927a2)
+- **± Starting values** on the ▶ Play screen's 👥 Players, in a game with stats: each player's own starting stats under their row ("all mammals start with 4 gold"), blank for the stat's Start. In one window (this screen is on stream) 🔒 host-only stats aren't listed there: theirs are set in 📊 Stats & items › 🔒 Host-only starting values. (3a40ad69, 846927a2)
+
 ### Changed
 
+- **📊 Stats & items**: a number or Yes/no stat has one **Shows** select (on the plates and the stats strip, on the plates only, on the stats strip, only on the player sheet, or 🔒 host only) in place of Who sees it and the "On the score plates" tick; a game's or an opponent's counter: on a plate of its own, everyone sees it, or 🔒 host only. A **Score plates** block after the stats has "The score plates show", the counters on the plates, and the rounds whose ⚖ rules make a counter the big number. 🎨 Theme › Score plates points there. (df252187)
+- **📊 Stats & items** words: "Stats and counters" (was Player stats), ＋ Add a stat, Kind "Number (a counter)", "Spent in shops" (was Currency, now only for each player's own number; the preset is ＋ 🪙 Gold (spent in shops)), and a button's **🔢 Change a counter** (was 📊 Change a stat). A round's Big number on the plates says "The score (the game's default)". A board game's 🗂 Spaces… list is **📍 Spaces…**. (df252187, 34ed8069, 846927a2)
+- Each player's own starting values moved from the table at the foot of 📊 Stats & items to ▶ Play › 👥 Players › ± Starting values (the page points there); only 🔒 host-only stats' stay there, in a fold of their own. (3a40ad69, df252187, 846927a2)
 - **👥 Players** in a game with stats or items shows each player's stats and items under their row, in the one window: before, they had a window of their own that only `I` or a player's 🗂 Open their card opened. `I` and 🗂 Open their card now open 👥 Players (at their card). (03811bab, 592b4d72)
 
 ### Removed

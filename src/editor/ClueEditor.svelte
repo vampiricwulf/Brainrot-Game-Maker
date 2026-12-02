@@ -52,8 +52,10 @@
   } from '../lib/model';
   import { addCard, deleteCard, duplicateCard, GOES_TO, goesToLabel, moveCard, partnerRules, TILE_GOES_TO, tileGoesToLabel } from '../lib/partner';
   import { clip } from '../lib/buzzproto';
+  import { questionText } from '../lib/buzz';
   import CardBar from './CardBar.svelte';
   import SameAsAnswer from './SameAsAnswer.svelte';
+  import RecapNote from './RecapNote.svelte';
   import PartnerSettings from './PartnerSettings.svelte';
   import ChoicesEditor from './ChoicesEditor.svelte';
   import PhoneCardPreview from './PhoneCardPreview.svelte';
@@ -119,6 +121,11 @@
   /** The question slide open (0: the first), kept while the Answer tab is open. */
   let qi = $state(0);
   const qslides = $derived(clue ? questionSlides(clue) : []);
+  /**
+   * 📺 On stream › Show the question above the answer is on: the answer slide has the question's words in a band over
+   * it on stage (the last question slide's, as the phones get them), so its ▶ Preview does too. None with no words.
+   */
+  const recap = $derived(app.game.settings.stream?.questionOnAnswer && clue && !clue.noAnswer ? questionText(qslides.at(-1)) : '');
   const at = $derived(Math.min(qi, Math.max(0, qslides.length - 1)));
   const qslide = $derived(qslides[at]);
 
@@ -965,10 +972,13 @@
                   : undefined}
               fill
               tabbed
+              previewabove={shown === 'a' ? recap : ''}
             />
           {/key}
           {#if shown === 'card' && card && phoneView}<PhoneCardPreview game={app.game} {clue} {card} />{/if}
         </div>
+        <!-- (Under the answer: on stream, the question shows over it, the slide a little smaller; ▶ Preview shows it so.) -->
+        {#if shown === 'a' && recap}<RecapNote />{/if}
       {/if}
     </div>
   </div>

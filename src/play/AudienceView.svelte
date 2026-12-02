@@ -53,6 +53,7 @@
   import { plateCenter, plateWidth, wagersIn } from './flow';
   import { gamePlates } from '../lib/toolset';
   import { autofit } from '../lib/autofit';
+  import QuestionBand from './QuestionBand.svelte';
   import SlideView from '../lib/slide/SlideView.svelte';
   import Board from './Board.svelte';
   import ScoreBar from './ScoreBar.svelte';
@@ -1183,16 +1184,7 @@
 
   {#if recap}
     <!-- The question above the answer (its words, cut short to fit two lines' room), clear of the countdown's corner. -->
-    <div
-      class="recap"
-      data-question-recap
-      style:top="{band + 20}px"
-      style:right="{live.timer && !band ? TIMER_ROOM : 24}px"
-      style:height="{QUESTION_BAND - 36}px"
-      in:fade={{ duration: 300 }}
-    >
-      <span class="words" dir="auto" use:autofit={{ size: 52, min: 24, enabled: true, text: `${recap}|${live.timer ? 1 : 0}` }}><span>{recap}</span></span>
-    </div>
+    <QuestionBand text={recap} top={band + 20} right={live.timer && !band ? TIMER_ROOM : 24} fit={live.timer ? '1' : '0'} />
   {/if}
 
   {#if live.timer && (session.phase === 'clue' || session.phase === 'final' || session.phase === 'tiebreaker' || session.phase === 'slides' || session.phase === 'board' || session.phase === 'rpg' || session.phase === 'boardgame' || session.phase === 'end')}
@@ -2426,29 +2418,6 @@
     font-weight: 700;
     padding: 0 6px;
     font-variant-numeric: tabular-nums;
-  }
-  /* The question above the answer: a band across the top, the slide drawn smaller under it. */
-  .recap {
-    position: absolute;
-    left: 24px;
-    z-index: 15;
-    box-sizing: border-box;
-    padding: 8px 24px;
-    border-radius: 18px;
-    background: rgba(0, 0, 0, 0.7);
-    color: #fff;
-    font-family: var(--board-font);
-    font-weight: 700;
-    pointer-events: none;
-    display: grid;
-  }
-  .recap .words {
-    display: grid;
-    align-items: center;
-    text-align: center;
-    line-height: 1.15;
-    overflow: hidden;
-    white-space: pre-line;
   }
   .caption {
     position: absolute;

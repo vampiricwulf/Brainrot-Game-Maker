@@ -81,6 +81,8 @@
   } from '../../lib/model';
   import Stage from '../../lib/Stage.svelte';
   import StageRibbon from './StageRibbon.svelte';
+  import QuestionBand from '../../play/QuestionBand.svelte';
+  import { QUESTION_BAND, slideFit } from '../../play/stagefit';
   import ColorBox from '../../lib/ColorBox.svelte';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import EditLayer from './EditLayer.svelte';
@@ -124,6 +126,7 @@
     overlay,
     coverable = false,
     quiet = false,
+    previewabove = '',
   }: {
     slide: Slide;
     /** The main text elements "Use this style elsewhere" restyles for a scope (the host knows the round). */
@@ -186,8 +189,15 @@
      * them by name); what's added is named by what it is, so Layers never shows its file's name; a toast doesn't either.
      */
     quiet?: boolean;
+    /**
+     * Words ▶ Preview draws in a band across the top, the slide smaller under it, as the stage does (a clue's answer
+     * with 📺 the question above it). Nothing while it's edited.
+     */
+    previewabove?: string;
   } = $props();
   setSlideNouns(() => nouns);
+  /** ▶ Preview with the question above the answer: the slide's size and place under the band. */
+  const aboveFit = $derived(previewabove ? slideFit(QUESTION_BAND, 0) : null);
   let editingImage = $state<string | null>(null);
   const imageEl = $derived(slide.elements.find((e) => e.id === editingImage && e.kind === 'image') as ImageEl | undefined);
 
@@ -1529,8 +1539,16 @@
         <Stage>
           {#if previewing}
             {#key previewKey}
-              <!-- 'single' is the audible role Play uses in a single window; 'mirror' is muted. -->
-              <SlideView {slide} mode="play" role={previewMuted ? 'mirror' : 'single'} {fallbackBg} card={onCard} />
+              <!-- 'single' is the audible role Play uses in a single window; 'mirror' is muted. With the question above
+                   it, the slide is drawn smaller under the band, as on stage. -->
+              {#if aboveFit}
+                <div class="under-band" style:scale={aboveFit.scale} style:transform-origin="50% {aboveFit.originY}px">
+                  <SlideView {slide} mode="play" role={previewMuted ? 'mirror' : 'single'} {fallbackBg} card={onCard} />
+                </div>
+                <QuestionBand text={previewabove} />
+              {:else}
+                <SlideView {slide} mode="play" role={previewMuted ? 'mirror' : 'single'} {fallbackBg} card={onCard} />
+              {/if}
             {/key}
           {:else}
             <SlideView slide={editView} mode="edit" {placeholder} {fallbackBg} card={onCard} onfit={(id, r) => (fits[id] = r)} />
@@ -1745,6 +1763,11 @@
 <style>
   /* A host's guide over the slide (a board's spaces): seen over every item (under the ribbon, 999, and the edit
      layer, 1000), never in the way. */
+  .under-band {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+  }
   .guide {
     position: absolute;
     inset: 0;

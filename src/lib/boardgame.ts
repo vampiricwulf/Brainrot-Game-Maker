@@ -128,7 +128,7 @@ export function previousOf(round: BoardGameRound, id: Id): BoardSpace[] {
 }
 
 /**
- * Each space's name in the host's lists (📍 Send to…, 🗂 Spaces…, Connect to…): one whose name repeats says where it is,
+ * Each space's name in the host's lists (📍 Send to…, 📍 Spaces…, Connect to…): one whose name repeats says where it is,
  * “Bonus (after Space 6)”, and one still the same as another its place among them, “Go back (2nd)”.
  */
 export function spaceListNames(round: BoardGameRound): Map<Id, string> {

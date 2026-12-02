@@ -574,14 +574,29 @@ interface StatField {
   "Gold" and "HP" are presets offered when creating the first fields, with 🎟 Tickets (a currency on the plates that
   never goes down from play), ❤ Lives (hearts on the plates), 🏦 Pot (the game's) and 👹 Boss HP (an opponent's, The
   Boss).
-- **Each row** says whose it is (**Owner**: each player or team, the game, or an opponent with its name), **Who sees
-  it** (on the stats strip, only on the player sheet, or 🔒 host only; a game's or an opponent's counter: everyone or
-  🔒 host only), **On the score plates** (numbers and Yes/no; greyed for a host-only one, which leaves the plates) and,
-  for numbers, **Never goes down from play**. An item's **Everyone sees it / 🔒 Host only** replaces its Secret tick.
-  These are set through `visibility.ts`'s setters (setStatWhere, setItemSeenBy), and each change is one editor step.
-  A new Kind drops what that kind can't have, and a new Owner drops the opponent's name (unless it's an opponent) and
-  any shop charging it, as loading would. **The score plates show** (`GameSettings.plates`) is at the top of the page.
-- **Starting values** are set per field, and can be set per player, like "all mammals start with 4 gold".
+- **The page's words** (📊 Stats & items › **Stats and counters**, ＋ Add a stat): a number stat is a counter (Kind
+  **Number (a counter)**): it can go on the score plates, be a round's big number there, or be what shops charge.
+- **Each row** says whose it is (**Owner**: each player or team, the game, or an opponent with its name), and where it
+  shows. A number or a Yes/no has one **Shows** select (visibility.ts `statShows` / `setStatShows`, writing `audience`
+  and `onPlates` together, one editor step): On the plates and the stats strip · On the plates, the player sheet
+  otherwise · On the stats strip · Only on the player sheet · 🔒 Host only (which is never on the plates). A game's or
+  an opponent's counter: On a plate of its own · Everyone sees it · 🔒 Host only. Text and tags keep **Who sees it**
+  (on the stats strip, only on the player sheet, or 🔒 host only). Numbers also have **Never goes down from play** and,
+  for each player's own, **Spent in shops** (`currency`; not offered for one value, which isn't anyone's to spend). An
+  item's **Everyone sees it / 🔒 Host only** replaces its Secret tick. These are set through `visibility.ts`'s setters
+  (setStatShows, setStatWhere, setItemSeenBy), and each change is one editor step. A new Kind drops what that kind
+  can't have, and a new Owner drops the opponent's name (unless it's an opponent) and any shop charging it, as loading
+  would. No saved game changes on loading: an old stat on the strip stays off the plates.
+- **Score plates**, a block after the stats: **The score plates show** (`GameSettings.plates`), the counters on the
+  plates as chips (a game's or an opponent's "its own plate"), and the rounds whose ⚖ This round's rules make a counter
+  the big number instead of the score. 🎨 Theme › Score plates says that what they show is set here. There is no
+  game-wide big number: a round's rule says "The score (the game's default)".
+- **Starting values** are set per field (Start: every player starts there), and per player on the ▶ Play screen's
+  👥 Players, like "all mammals start with 4 gold": ± Starting values (± Start scores in a game with no stats of
+  players' own) shows each player's start score and, under their row, their own starting values (blank: the stat's
+  Start, its grey hint). A value set there keeps them in sight. They're kept with the game (the editor's copy too, one
+  undoable step each). A sample player nobody renamed isn't kept, so it has none (its row says to rename it first). In one window that screen is on stream and leaves out a
+  🔒 host-only stat; its per-player starting values are set in 📊 Stats & items › 🔒 Host-only starting values instead.
 - **In play:**
   - Every stat is editable inline on the player's card, with −/+ buttons (Shift for ×10) or typing.
   - Bars and hearts animate.
