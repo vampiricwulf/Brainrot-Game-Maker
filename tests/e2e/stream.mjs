@@ -16,38 +16,39 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
-  appFile,
-  failureShots,
   addClassicRounds,
+  appFile,
+  assert,
+  boardIn,
+  boardTilesIn,
+  confirmStrip,
+  failureShots,
+  finalControlsIn,
   flowButton,
   flowIs,
+  hostPanelIn,
+  launchChromium,
+  leaveAnswer,
   mainButton,
   mainLabel,
   noSelection,
   openGameFile,
   openOnStream,
+  playerRowsIn,
   playWithPlayers,
+  resultsPath,
+  revealAnyway,
+  roundNavIn,
+  section,
   selectedWords,
   showChecklist,
-  stored,
-  leaveAnswer,
-  revealAnyway,
-  assert,
-  launchChromium,
-  section,
-  until,
-  boardIn,
-  boardTilesIn,
-  confirmStrip,
-  finalControlsIn,
-  hostPanelIn,
-  playerRowsIn,
-  roundNavIn,
   stageBoxIn,
+  startNewGame,
   statusBarIn,
   statusLineIn,
+  stored,
   toastsIn,
-  resultsPath,
+  until,
 } from './helpers.mjs';
 
 /**
@@ -968,7 +969,7 @@ async function viewers() {
       window.__entrances = [];
       return out;
     }, cls);
-  await host.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(host);
   const skip = host.getByRole('button', { name: 'Skip intro' });
   if (await skip.isVisible().catch(() => false)) await skip.click();
   await boardTilesIn(boardIn(aud)).first().waitFor();
@@ -1599,7 +1600,7 @@ async function tileTools() {
   await card.getByLabel(/Buzzer mode/).check();
   await card.getByRole('button', { name: '▶ Start the room' }).click();
   await card.getByLabel('Room code BCDF').waitFor();
-  await host.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(host);
   const skip = host.getByRole('button', { name: 'Skip intro' });
   if (await skip.isVisible().catch(() => false)) await skip.click();
   const stage = (sel) => stageBoxIn(host).locator(sel);

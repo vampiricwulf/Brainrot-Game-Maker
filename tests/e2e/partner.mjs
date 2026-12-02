@@ -18,32 +18,33 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
-  appFile,
-  failureShots,
   addClassicRounds,
+  appFile,
+  assert,
+  awardRowIn,
+  boardIn,
   boxHasAction,
   checkItem,
+  confirmStrip,
+  failureShots,
   flowIs,
   goOnCheck,
+  hostPanelIn,
+  launchChromium,
   mainButton,
   mainLabel,
   openGameFile,
+  playerRowsIn,
   playWithPlayers,
   png,
-  stepButton,
-  assert,
-  launchChromium,
-  section,
-  awardRowIn,
-  boardIn,
-  confirmStrip,
-  hostPanelIn,
-  playerRowsIn,
-  roundTabsIn,
-  stageBoxIn,
-  statusLineIn,
-  toastsIn,
   resultsPath,
+  roundTabsIn,
+  section,
+  stageBoxIn,
+  startNewGame,
+  statusLineIn,
+  stepButton,
+  toastsIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -249,7 +250,7 @@ async function roomGame(names, teams) {
   const card = p.getByRole('region', { name: 'Phone buzzers' });
   await card.getByRole('button', { name: '▶ Start the room' }).click();
   await card.getByLabel('Room code BCDF').waitFor();
-  await p.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(p);
   await stageBoxIn(p).locator('.tile').first().waitFor();
   const state = () => p.evaluate(() => window.__state());
   return {

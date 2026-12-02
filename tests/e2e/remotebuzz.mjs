@@ -9,38 +9,39 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
-  appFile,
   addClassicRounds,
   addPlayers,
   answerReplace,
-  checkItem,
-  exportHtml,
-  flowIs,
-  goOnCheck,
-  mainButton,
-  openBuzzerOptions,
-  openRules,
-  playWithPlayers,
-  quick,
-  leaveAnswer,
-  stored,
-  revealAnyway,
-  failureShots,
+  appFile,
   assert,
-  launchChromium,
-  until,
   awardRowIn,
   boardIn,
   boardTilesIn,
+  checkItem,
+  exportHtml,
+  failureShots,
   finalControlsIn,
+  flowIs,
+  goOnCheck,
   hostPanelIn,
+  keepAndLeave,
+  launchChromium,
+  leaveAnswer,
+  mainButton,
+  openBuzzerOptions,
+  openRules,
   playerRowsIn,
+  playWithPlayers,
+  quick,
+  resultsPath,
+  revealAnyway,
   stageBoxIn,
+  startNewGame,
   statusBarIn,
   statusLineIn,
+  stored,
   toastsIn,
-  resultsPath,
-  keepAndLeave,
+  until,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -418,7 +419,7 @@ try {
   await shot('rb-2-soon', aud);
 
   // ---------- A clue: the host opens the buzzers, a phone buzzes ----------
-  await page.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(page);
   await page.getByRole('button', { name: 'Skip intro' }).click();
   await stateIs((s) => s.phase === 'lobby');
   await boardTilesIn(boardIn(stageBoxIn(page)))
@@ -1018,7 +1019,7 @@ try {
     await card.getByRole('button', { name: '▶ Start the room' }).click();
     await card.getByLabel('Room code BCDF').waitFor();
     const since = await page.evaluate(() => Date.now());
-    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    await startNewGame(page);
     await page.getByRole('button', { name: 'Skip intro' }).click();
     const saved = () =>
       page.evaluate(
