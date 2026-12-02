@@ -164,19 +164,24 @@ export function createPregame(host: PregameHost) {
   const keptWhere = $derived(keptGame ? keptRound(keptGame.game, keptGame.session) : { name: '', at: '' });
   /**
    * Start was pressed and asks first, in its bar: phone buzzers on with no room (start it first, or play without
-   * phones), a game in progress it would throw away (`lose`), or both, as one question. `at`: when it asked (a second
+   * phones), a game in progress it would throw away (`lose`), or both, as one question; or the room up with some
+   * players' phones not in it (`phones`: who, from `joined.waiting` as they are now). `at`: when it asked (a second
    * Ctrl+Enter or click that soon is the same double press, not the answer).
    */
-  let startAsk = $state<{ at: number; noRoom: boolean; lose: boolean } | null>(null);
+  let startAsk = $state<{ at: number; noRoom: boolean; lose: boolean; phones?: boolean } | null>(null);
+  /** The phones still to join, while Start asks about them: their names (none once they're all in). */
+  const notIn = $derived(startAsk?.phones && roomUp && remote.status === 'online' ? joined.waiting : []);
   $effect(() => {
     if (startAsk?.noRoom && (roomUp || !phonesOn)) startAsk = null;
+    // Everyone's phone in now (or the room gone): nothing left to ask about them.
+    else if (startAsk?.phones && !notIn.length) startAsk = startAsk.lose ? { ...startAsk, phones: false } : null;
   });
   /** A second press this soon after Start asked (a held or doubled Ctrl+Enter) doesn't answer it. */
   const ASK_GUARD_MS = 500;
 
   /**
-   * Start game ▶ (or Ctrl+Enter, `byKey`): with phone buzzers on and no room yet, or a game in progress it would discard,
-   * it asks first, and the next press (not the second half of a double one) goes on; with the audience window picked,
+   * Start game ▶ (or Ctrl+Enter, `byKey`): with phone buzzers on and no room yet, some players' phones not in the room
+   * yet, or a game in progress it would discard, it asks first, and the next press (not the second half of a double one) goes on; with the audience window picked,
    * that opens now (from the click: a browser lets only a click open it). While it asks about the game in progress, a
    * click on it doesn't answer (its red Start new game does, or a later Ctrl+Enter): the question flashes, the keys on
    * Not yet.
@@ -188,7 +193,8 @@ export function createPregame(host: PregameHost) {
       if (startAsk.lose && !byKey) return flashTo('.actions [data-start-ask] .ia > button', '.actions [data-start-ask] .ia');
     } else {
       const noRoom = phonesOn && !roomUp;
-      if (noRoom || keptLoses) return void (startAsk = { at: Date.now(), noRoom, lose: keptLoses });
+      const phones = roomUp && remote.status === 'online' && joined.waiting.length > 0;
+      if (noRoom || keptLoses || phones) return void (startAsk = { at: Date.now(), noRoom, lose: keptLoses, phones });
     }
     await startAnyway();
   }
@@ -930,6 +936,10 @@ export function createPregame(host: PregameHost) {
     },
     get startAsk() {
       return startAsk;
+    },
+    /** The phones Start asks about (see startAsk). */
+    get notIn() {
+      return notIn;
     },
     set startAsk(v: typeof startAsk) {
       startAsk = v;

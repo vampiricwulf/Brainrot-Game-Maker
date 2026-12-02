@@ -22,25 +22,26 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  assert,
+  boardIn,
   confirmStrip,
+  failureShots,
+  hostPanelIn,
+  launchChromium,
+  leaveAnswer,
   openGameFile,
   recordSeen,
+  resultsPath,
+  roundNavIn,
+  section,
+  sleep,
+  stageBoxIn,
   startBuzzer,
+  startNewGame,
   startRoomOn,
   stored,
-  leaveAnswer,
-  failureShots,
-  assert,
-  sleep,
-  launchChromium,
-  untilWith,
-  section,
-  boardIn,
-  roundNavIn,
-  stageBoxIn,
   toolsRowIn,
-  hostPanelIn,
-  resultsPath,
+  untilWith,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -278,7 +279,7 @@ try {
   };
   for (const name of ['Ann', 'Bob', 'Cat', 'Dan', 'Fay']) await join(name);
   const watcher = await open('watcher');
-  await host.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(host);
   await stageBoxIn(host).locator('.tile').first().waitFor();
   const seat = Object.fromEntries(last().seats.map((x) => [x.name, x.id]));
   const nameOf = Object.fromEntries(Object.entries(seat).map(([n, id]) => [id, n]));

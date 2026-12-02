@@ -309,7 +309,8 @@ Players use their phones as buzzers, Jackbox-style.
 3. Share the code, link or QR code. It's also on the "Starting soon" card in the audience window.
 
 Players open the link, tap their name and get a big BUZZ button (on a computer, `Space` buzzes). The bar by
-**Start game ▶** shows who's joined. If you allow it, new players can ask to join: **✔ Add** or **✕ No**.
+**Start game ▶** shows who's joined. If you allow it, new players can ask to join: **✔ Add** or **✕ No**. Pressing Start
+game ▶ before every player's phone is in asks first ("Bob and Cy haven’t joined on their phones. Start anyway?").
 
 More settings are under **▸ Buzzer options**. **🔒 Lock seats** keeps new phones out.
 

@@ -12,28 +12,29 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  assert,
   confirmStrip,
+  failureShots,
   flowButton,
   flowIs,
+  hostPanelIn,
+  launchChromium,
+  leaveAnswer,
   mainButton,
   openGameFile,
   packGame,
   png,
   recordSeen,
+  resultsPath,
   shownOf,
+  sleep,
+  stageBoxIn,
   startBuzzer,
+  startNewGame,
   startRoomOn,
   stepButton,
-  leaveAnswer,
-  failureShots,
-  assert,
-  sleep,
-  launchChromium,
-  until,
-  hostPanelIn,
-  stageBoxIn,
   toolsRowIn,
-  resultsPath,
+  until,
 } from './helpers.mjs';
 import { wav } from './mediafixtures.mjs';
 
@@ -231,7 +232,7 @@ try {
   };
   const ann = await join('ann', 'Ann');
   const bob = await join('bob', 'Bob');
-  await host.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(host);
   await host.locator('.rh').waitFor();
   assert(await until(() => !!last()?.seats?.length), 'the room has the players');
   const seat = Object.fromEntries(last().seats.map((x) => [x.name, x.id]));

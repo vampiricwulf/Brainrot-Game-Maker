@@ -23,33 +23,34 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
-  appFile,
   anyway,
+  appFile,
+  assert,
+  boardIn,
   checkItem,
   editorReady,
+  failureShots,
+  finalControlsIn,
   flowIs,
   goOnCheck,
+  hostPanelIn,
+  launchChromium,
   mainButton,
   notYet,
   openBuzzerOptions,
   openGameFile,
+  playerRowsIn,
   quick,
   quickInSight,
-  startBuzzer,
-  startRoomOn,
-  stepButton,
-  failureShots,
-  assert,
-  launchChromium,
-  section,
-  boardIn,
-  finalControlsIn,
-  hostPanelIn,
-  playerRowsIn,
-  stageBoxIn,
-  statusLineIn,
-  toastsIn,
   resultsPath,
+  section,
+  stageBoxIn,
+  startBuzzer,
+  startNewGame,
+  startRoomOn,
+  statusLineIn,
+  stepButton,
+  toastsIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -201,7 +202,7 @@ async function host(name, server, from = gameFile, opts = { viewport: { width: 1
 
 /** Start game ▶, the categories' reveal skipped: the board. */
 async function start(page) {
-  await page.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(page);
   await page.getByRole('button', { name: 'Skip intro' }).click();
   await boardIn(stageBoxIn(page)).waitFor();
 }

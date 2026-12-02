@@ -14,24 +14,25 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  assert,
   editorReady,
+  failureShots,
   forgetSeen,
+  hostPanelIn,
+  launchChromium,
   openGameFile,
   packGame,
   recordSeen,
+  resultsPath,
+  section,
   seenWhere,
   shownOf,
+  stageBoxIn,
   startBuzzer,
+  startNewGame,
   startRoomOn,
   stored,
-  failureShots,
-  assert,
-  launchChromium,
   untilWith,
-  section,
-  hostPanelIn,
-  stageBoxIn,
-  resultsPath,
 } from './helpers.mjs';
 import { gif, noise, wav } from './mediafixtures.mjs';
 
@@ -313,7 +314,7 @@ try {
   await ann.getByRole('heading', { name: 'Tap your name' }).waitFor();
   await ann.getByRole('button', { name: 'Ann', exact: true }).click();
   await ann.locator('#me').getByText('Ann').waitFor();
-  await page.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(page);
   await stageBoxIn(page).locator('.tile').first().waitFor();
   await stageBoxIn(page).locator('.tile[aria-label^="Memes for $200"]').click();
   const tilePart = hostPanelIn(page).locator('[data-tile-cards]');

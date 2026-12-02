@@ -238,7 +238,7 @@
   import HostPanel from './HostPanel.svelte';
   import ModeCards from './ModeCards.svelte';
   import JoinAsk from './JoinAsk.svelte';
-  import { waitingFor } from './phonewords';
+  import { notJoined, waitingFor } from './phonewords';
   import { keptScores, savedWhen } from './keptgame';
   import { stageWords } from './stagewords';
   import ScoreLog, { type LogTab } from './ScoreLog.svelte';
@@ -6133,6 +6133,8 @@
                Not yet leaves things as they are; a later Ctrl+Enter answers the last button. -->
           {@const where = [keptWhere.name, keptWhere.at].filter(Boolean).join(', ')}
           {@const lost = `the game in progress${where ? ` (${where})` : ''}`}
+          <!-- (Some players' phones not in the room yet: who, as it is now.) -->
+          {@const notIn = notJoined(pregame.notIn)}
           {@const noRoom = keptRoom
             ? `no room is started for a new game (the game in progress's phones wait in room ${keptRoom}: ▶ Resume it goes back to them)`
             : "the buzzer room isn't started: no phone can join"}
@@ -6141,13 +6143,15 @@
               text={pregame.startAsk.noRoom && pregame.startAsk.lose
                 ? `Start without phones, and discard ${lost}? Phone buzzers are on, but ${noRoom}.`
                 : pregame.startAsk.lose
-                  ? `Start a new game? The game in progress${where ? ` (${where})` : ''} is discarded.`
-                  : `Phone buzzers are on, but ${noRoom}.`}
+                  ? `Start a new game? The game in progress${where ? ` (${where})` : ''} is discarded.${notIn ? ` ${notIn}` : ''}`
+                  : pregame.startAsk.noRoom
+                    ? `Phone buzzers are on, but ${noRoom}.`
+                    : `${notIn} Start anyway?`}
               alts={[
                 ...(pregame.startAsk.lose ? [{ label: '▶ Resume it instead', onclick: () => void resumeKept(false) }] : []),
                 ...(pregame.startAsk.noRoom ? [{ label: '📱 Start the room', onclick: () => void startRoomHere(), strong: true }] : []),
               ]}
-              ok={pregame.startAsk.noRoom ? 'Start without phones' : 'Start new game'}
+              ok={pregame.startAsk.noRoom ? 'Start without phones' : pregame.startAsk.lose ? 'Start new game' : 'Start anyway'}
               danger={pregame.startAsk.lose}
               plain={!pregame.startAsk.lose}
               cancel="Not yet"

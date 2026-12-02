@@ -9,23 +9,24 @@
 // and the host's panel says ✓ seen. The tile closing takes it away. Needs `npm ci` in buzzer/.
 import { pathToFileURL } from 'node:url';
 import {
-  appFile,
   addClassicRounds,
+  appFile,
+  assert,
   boxHasAction,
+  failureShots,
+  hostPanelIn,
+  launchChromium,
   playWithPlayers,
   png,
-  startRoomOn,
-  failureShots,
-  assert,
+  resultsPath,
   sleep,
-  launchChromium,
-  startBuzzer,
-  untilWith,
-  hostPanelIn,
   stageBoxIn,
+  startBuzzer,
+  startNewGame,
+  startRoomOn,
   statusLineIn,
   toastsIn,
-  resultsPath,
+  untilWith,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -141,7 +142,19 @@ try {
   };
   const ann = await join('ann', 'Player 1');
   const bob = await join('bob', 'Player 2');
+  // Start with a player's phone not in the room asks first, naming them; Not yet leaves things as they are.
   await host.getByRole('button', { name: 'Start game ▶' }).click();
+  const ask = host.locator('.actions [data-start-ask]');
+  await ask.waitFor();
+  assert(
+    (await ask.innerText()).includes('Player 3 hasn’t joined on their phone. Start anyway?') &&
+      (await ask.getByRole('button', { name: 'Start anyway' }).count()) === 1,
+    `Start with Player 3's phone not in the room asks first: “Player 3 hasn’t joined on their phone. Start anyway?” (${await ask.innerText()})`,
+  );
+  await ask.getByRole('button', { name: 'Not yet' }).click();
+  await ask.waitFor({ state: 'detached' });
+  assert((await host.locator('main.play').count()) === 0, 'Not yet: the game hasn’t started');
+  await startNewGame(host);
   await host.getByRole('button', { name: 'Skip intro' }).click();
   await host.keyboard.press('p');
   await host.keyboard.press('1');

@@ -37,6 +37,19 @@ export function waitingFor(names: readonly string[], most = 3): string {
   return `waiting for ${shown}${names.length > most ? ` +${names.length - most} more` : ''}`;
 }
 
+/**
+ * Start game ▶ with the room up and some players' phones not in it: "Bob and Cy haven’t joined on their phones." (a few
+ * names, then how many more; none: '').
+ */
+export function notJoined(names: readonly string[], most = 3): string {
+  if (!names.length) return '';
+  const all = names.length <= most;
+  const shown = all ? names.slice(0, -1) : names.slice(0, most);
+  const last = all ? names[names.length - 1] : `${names.length - most} more`;
+  const who = shown.length ? `${shown.join(', ')} and ${last}` : last;
+  return names.length === 1 ? `${who} hasn’t joined on their phone.` : `${who} haven’t joined on their phones.`;
+}
+
 /** How a 👥 row's phone is: its words, their tone, and a tooltip saying what it means. */
 export interface PhoneWord {
   text: string;

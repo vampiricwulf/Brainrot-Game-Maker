@@ -420,7 +420,8 @@ export async function playWithPlayers(page, n) {
 
 /**
  * ▶ Play's Start game ▶, and, when it asks first about the game in progress it would throw away (one with points, tiles
- * played or rolls), its Start new game (past the question's double-click guard). Resolves once the game is on screen.
+ * played or rolls), its Start new game, or about players' phones not in the room yet, its Start anyway (past the
+ * question's double-click guard). Resolves once the game is on screen.
  * @param {Page} page
  */
 export async function startNewGame(page) {
@@ -430,7 +431,10 @@ export async function startNewGame(page) {
   ).jsonValue();
   if (which === 'ask') {
     await page.waitForTimeout(450);
-    await page.locator('.actions [data-start-ask]').getByRole('button', { name: 'Start new game' }).click();
+    await page
+      .locator('.actions [data-start-ask]')
+      .getByRole('button', { name: /^(Start new game|Start anyway)$/ })
+      .click();
   }
   await page.locator('main.play').waitFor();
 }

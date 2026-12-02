@@ -22,6 +22,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A phone's wager box says where the player stands, as well as their score and max: "2nd of 3 · $400 behind" the leader, or "1st of 3 · $200 ahead" of the next (teams: among the teams).
 - Phones in a board game round say whose turn it is, and "Your turn!" on that player's phone (their team's, with teams).
 - The board's status line says who picks: "Maya picks · pick a tile (arrows + Enter)". Before anyone does, with two or more players, it asks "Who picks first? 🏁 Roll for it · or ★ a player", and 🏁 Roll for it rolls for everyone.
+- Start game ▶ asks first when phone buzzers are on and some players' phones haven't joined: "Bob and Cy haven’t joined on their phones. Start anyway?" (it goes once they're all in).
 - ⇄ Give to <player> for points given to the wrong player: on a score's row in 📜 Log › 🕘 History (right-click) or Scores (⇄), it moves the same points, for the same clue, to another player in one step Ctrl+Z takes back, the picker left as it is. ⇄ Switch to ✔ / ✘ there changes a verdict given on a clue.
 
 ### Fixed

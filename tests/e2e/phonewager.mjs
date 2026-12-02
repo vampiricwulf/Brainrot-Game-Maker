@@ -14,36 +14,37 @@
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
-  appFile,
   addClassicRounds,
   anyway,
-  launchChromium,
-  checkItem,
-  flowIs,
-  goOnCheck,
-  mainButton,
-  noSelection,
-  openBuzzerOptions,
-  quick,
-  playWithPlayers,
-  recordSeen,
-  seenWhere,
-  selectedWords,
-  shownOf,
-  startRoomOn,
-  leaveAnswer,
-  revealAnyway,
-  failureShots,
+  appFile,
   assert,
-  sleep,
-  startBuzzer,
   awardRowIn,
   boardIn,
   boardTilesIn,
+  checkItem,
+  failureShots,
   finalControlsIn,
+  flowIs,
+  goOnCheck,
   hostPanelIn,
+  launchChromium,
+  leaveAnswer,
+  mainButton,
+  noSelection,
+  openBuzzerOptions,
+  playWithPlayers,
+  quick,
+  recordSeen,
+  revealAnyway,
   roundTabsIn,
+  seenWhere,
+  selectedWords,
+  shownOf,
+  sleep,
   stageBoxIn,
+  startBuzzer,
+  startNewGame,
+  startRoomOn,
   statusLineIn,
   toastsIn,
 } from './helpers.mjs';
@@ -153,7 +154,7 @@ try {
   };
   const ann = await join('ann', 'Player 1');
   const bo = await join('bo', 'Player 2');
-  await host.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(host);
   await host.getByRole('button', { name: 'Skip intro' }).click();
 
   // ---------- A Daily Double ----------

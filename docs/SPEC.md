@@ -697,7 +697,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    the first, Start game (or `Ctrl+Enter`) asks in the bar first: Not yet (the focus) · ▶ Resume it instead · Start new
    game (red). A second press within half a second of the question (a held or doubled `Ctrl+Enter`) doesn't answer it.
    With phone buzzers on and no room it's one question for both ("Start without phones, and discard the game in
-   progress?", with 📱 Start the room as the answer to press). While the buzzer room is
+   progress?", with 📱 Start the room as the answer to press). With the room up and some players' phones not in it,
+   Start asks the same way, naming them as they are now: "Bob and Cy haven’t joined on their phones. Start anyway?"
+   (Not yet · Start anyway; the question goes once they're all in). While the buzzer room is
    up, each 👥 row says how its phone is in words where the name's chip was (📱 in, 📱 waiting, 📵 lost 0:12, ⛔ kicked
    1:40, 🔒 locked out), and the sticky Start bar has the room's live line, one line high: who's asking to join with ✔ Add / ✕ No (two or
    more: how many, and Show ↓ to the 📱 card's list), else the code, who's in and who it's waiting for, plain until

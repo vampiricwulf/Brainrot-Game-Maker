@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KICK_BLOCK_MS } from '../lib/buzzproto';
-import { buzzerGist, phoneWord, waitingFor, whoJoined } from './phonewords';
+import { buzzerGist, notJoined, phoneWord, waitingFor, whoJoined } from './phonewords';
 
 const players = [
   { id: 'a', name: 'Ann' },
@@ -42,6 +42,16 @@ describe('the ▶ Play bar’s room line', () => {
     expect(waitingFor(['Bob', 'Cat'])).toBe('waiting for Bob, Cat');
     expect(waitingFor(['Ann', 'Bob', 'Cat'])).toBe('waiting for Ann, Bob, Cat');
     expect(waitingFor(['Ann', 'Bob', 'Cat', 'Dee', 'Eve'])).toBe('waiting for Ann, Bob, Cat +2 more');
+  });
+});
+
+describe('Start game ▶ with phones still to join', () => {
+  it('names who hasn’t joined, a few names then how many more', () => {
+    expect(notJoined(['Bob'])).toBe('Bob hasn’t joined on their phone.');
+    expect(notJoined(['Bob', 'Cy'])).toBe('Bob and Cy haven’t joined on their phones.');
+    expect(notJoined(['Ann', 'Bob', 'Cy'])).toBe('Ann, Bob and Cy haven’t joined on their phones.');
+    expect(notJoined(['Ann', 'Bob', 'Cy', 'Di', 'Ed'])).toBe('Ann, Bob, Cy and 2 more haven’t joined on their phones.');
+    expect(notJoined([])).toBe('');
   });
 });
 

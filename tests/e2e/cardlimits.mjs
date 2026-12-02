@@ -17,24 +17,25 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  assert,
   editorReady,
+  failureShots,
   forgetSeen,
+  launchChromium,
   openGameFile,
   packGame,
   recordSeen,
-  roomKeys,
-  shownOf,
-  startBuzzer,
-  startRoomOn,
-  failureShots,
-  assert,
-  sleep,
-  launchChromium,
-  untilWith,
-  section,
-  stageBoxIn,
-  toolsRowIn,
   resultsPath,
+  roomKeys,
+  section,
+  shownOf,
+  sleep,
+  stageBoxIn,
+  startBuzzer,
+  startNewGame,
+  startRoomOn,
+  toolsRowIn,
+  untilWith,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -373,7 +374,7 @@ try {
     await (
       await phoneCtx.newCDPSession(bob)
     ).send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: 2 * MB, uploadThroughput: -1 });
-    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    await startNewGame(page);
     await stageBoxIn(page).locator('.tile').first().waitFor();
     // (The editor named the files: from here on, in play, nothing may.)
     await forgetSeen(page);

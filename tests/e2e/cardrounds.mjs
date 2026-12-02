@@ -17,7 +17,13 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  assert,
+  failureShots,
   goOnCheck,
+  hostPanelIn,
+  keepAndLeave,
+  launchChromium,
+  leaveAnswer,
   mainButton,
   mainLabel,
   openGameFile,
@@ -25,24 +31,19 @@ import {
   png,
   quick,
   recordSeen,
+  resultsPath,
+  section,
   shownOf,
+  sleep,
+  stageBoxIn,
   startBuzzer,
+  startNewGame,
   startRoomOn,
+  statusBarIn,
   stepButton,
   stored,
-  leaveAnswer,
-  failureShots,
-  assert,
-  sleep,
-  launchChromium,
-  untilWith,
-  section,
-  hostPanelIn,
-  stageBoxIn,
-  statusBarIn,
   toolsRowIn,
-  resultsPath,
-  keepAndLeave,
+  untilWith,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -339,7 +340,7 @@ try {
   const ann = await join('ann', 'Ann');
   let bob = await join('bob', 'Bob');
   const cat = await join('cat', 'Cat');
-  await host.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(host);
   await stageBoxIn(host).locator('.tile').first().waitFor();
   assert(await until(() => (last()?.seats?.length ?? 0) === 4), 'the room has the four players');
   const seat = Object.fromEntries(last().seats.map((x) => [x.name, x.id]));
