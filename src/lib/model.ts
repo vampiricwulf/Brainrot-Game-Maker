@@ -1482,6 +1482,9 @@ export interface Session {
 /** Where a game or opponent counter keeps its one value in Session.stats, in place of a player's id. */
 export const GAME_OWNER = '*';
 
+/** Where a stat's value for player `playerId` is kept in Session.stats: the player's own, or a game or opponent counter's one. */
+export const ownerKey = (field: Pick<StatField, 'owner'>, playerId: Id): Id => (field.owner ? GAME_OWNER : playerId);
+
 export type StatValue = number | string | boolean | string[];
 
 export interface StatField {
