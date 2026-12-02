@@ -937,9 +937,10 @@ export async function freePort() {
  * @param {{ vars?: Record<string, string | number> }} [opts]
  */
 export async function startBuzzer(prefix, { vars = {} } = {}) {
-  const { spawn } = await import('node:child_process');
+  const { spawn, execFileSync } = await import('node:child_process');
   const { mkdtempSync } = await import('node:fs');
   const dir = join(repo, 'buzzer');
+  const win = process.platform === 'win32';
   if (!existsSync(join(dir, 'node_modules/.bin/wrangler'))) throw new Error(`Run \`npm ci\` in ${dir} first (no wrangler at node_modules/.bin/wrangler)`);
   const port = await freePort();
   const inspector = await freePort();
@@ -949,9 +950,12 @@ export async function startBuzzer(prefix, { vars = {} } = {}) {
   let wrangler;
   const start = async () => {
     log = '';
+    // (On Windows .bin/wrangler is a shell script node can't spawn: run wrangler's own script with node instead.)
+    const [cmd, first] = win ? [process.execPath, [join(dir, 'node_modules/wrangler/bin/wrangler.js')]] : [join(dir, 'node_modules/.bin/wrangler'), []];
     wrangler = spawn(
-      join(dir, 'node_modules/.bin/wrangler'),
+      cmd,
       [
+        ...first,
         'dev',
         '--ip',
         '127.0.0.1',
@@ -965,7 +969,12 @@ export async function startBuzzer(prefix, { vars = {} } = {}) {
         'warn',
         ...buzzerVars(vars),
       ],
-      { cwd: dir, detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' } },
+      {
+        cwd: dir,
+        detached: !win,
+        windowsHide: true,
+        env: { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' },
+      },
     );
     wrangler.stdout.on('data', (d) => (log += d));
     wrangler.stderr.on('data', (d) => (log += d));
@@ -982,14 +991,22 @@ export async function startBuzzer(prefix, { vars = {} } = {}) {
   };
   const kill = (signal = 'SIGTERM') => {
     try {
-      process.kill(-wrangler.pid, signal);
+      // (Windows has no process groups: taskkill /T ends wrangler and the workerd it started.)
+      if (win) execFileSync('taskkill', ['/pid', String(wrangler.pid), '/T', '/F'], { stdio: 'ignore' });
+      else process.kill(-wrangler.pid, signal);
     } catch {
       // already gone
     }
   };
   const stop = () => {
     kill();
-    rmSync(persist, { recursive: true, force: true });
+    try {
+      rmSync(persist, { recursive: true, force: true, maxRetries: win ? 10 : 0 });
+    } catch (e) {
+      // (On Windows a just-killed workerd can hold its files a moment longer: leave the temp folder rather than hide
+      // the test's own result behind this.)
+      if (!win) throw e;
+    }
   };
   const restart = async () => {
     const gone = wrangler.exitCode !== null ? Promise.resolve() : new Promise((ok) => wrangler.once('exit', ok));

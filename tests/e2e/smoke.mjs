@@ -229,7 +229,7 @@ await page.getByRole('menuitem', { name: 'ℹ About' }).click();
 const about = page.getByRole('dialog', { name: 'About Brainrot Games Maker' });
 const aboutText = await about.innerText();
 assert(
-  /Version\s+\d+\.\d+\.\d+ \(single HTML file\)/.test(aboutText) && /Build\s+(\w{7}, )?\d{4}-\d\d-\d\d/.test(aboutText),
+  /Version\s+\d+\.\d+\.\d+ \(single HTML file\)/.test(aboutText) && /Build\s+(\w{7,}, )?\d{4}-\d\d-\d\d/.test(aboutText),
   'About shows the version and build',
 );
 assert(
