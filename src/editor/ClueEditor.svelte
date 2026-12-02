@@ -73,6 +73,7 @@
   import RewardDialog from './RewardDialog.svelte';
   import { rewardsOffered, rewardWords } from '../lib/rewards';
   import { HOST_VIEWER } from '../lib/visibility';
+  import { toolOnlyClue } from '../lib/session';
 
   let {
     round,
@@ -746,7 +747,8 @@
             onchange={(e) => (e.currentTarget.value = clue.value === null ? '' : String(clue.value))}
           />
         </label>
-        {#if rewardsOn && !clue.empty}
+        <!-- (Not on a wheel or dice tile with nothing to ask: it's never judged, so it gives none.) -->
+        {#if rewardsOn && !clue.empty && !toolOnlyClue(clue)}
           <!-- 🎁 What a right answer also gives: blank goes by the row's (shown greyed, as Value's placeholder is). -->
           <button
             class="small gives"
@@ -812,7 +814,7 @@
         </div>
       </div>
 
-      {#if rewarding && !clue.empty}
+      {#if rewarding && !clue.empty && !toolOnlyClue(clue)}
         <RewardDialog
           title="{tileName()} also gives"
           actions={clue.onRight}

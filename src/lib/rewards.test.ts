@@ -17,13 +17,17 @@ import {
   newSession,
   openClue,
   redo,
+  removePlayer,
+  restorePlayer,
   rewardFor,
   switchPast,
   switchVerdict,
+  tileReward,
   toggleEvent,
+  toolOnlyClue,
   undo,
 } from './session';
-import { addStat, inventory, logged, newStatField, setStat, statNumber, syncGains, takeItem, undoAction } from './toolset';
+import { addStat, closeClue, inventory, logged, newStatField, reopenClue, setStat, statNumber, syncGains, takeItem, undoAction } from './toolset';
 import { gainFor, rewardBadge, rewardWords } from './rewards';
 import { allActions } from './refs';
 import { rewardProblems } from './validate';
@@ -344,6 +348,45 @@ describe('judging (the reward on the right answer’s score event)', () => {
     expect(statNumber(g, session, 'b', tickets)).toBe(1);
     undo(session);
     expect(statNumber(g, session, 'a', tickets)).toBe(1);
+  });
+
+  it('a wheel or dice tile with nothing to ask gives none, and shows none (the row’s reward left out)', () => {
+    const { g, r, session } = setup();
+    r.rowOnRight = [[stat('tix')]];
+    const clue = r.categories[0].clues[0];
+    clue.type = 'wheel';
+    for (const s of [clue.questionSlide, clue.answerSlide]) s.elements = [];
+    expect(toolOnlyClue(clue)).toBe(true);
+    expect(tileReward(r, r.categories[0], 0, clue)).toEqual([]);
+    expect(rewardFor(session, g, clue.id, 'a')).toBeUndefined();
+    expect(tileReward(r, r.categories[1], 0, r.categories[1].clues[0]).length).toBe(1);
+  });
+
+  it('↶ Reopen as it was is the same opening: a second ✔ gives none', () => {
+    const { g, r, session, tickets } = setup();
+    r.rowOnRight = [[stat('tix')]];
+    const id = open(g, session);
+    const at = session.clueAt;
+    right(g, session, ['a'], id);
+    closeClue(session, g);
+    expect(reopenClue(session, g, id)).toBe(true);
+    const again = applyScore(session, g, ['a'], 200, 'Memes', id);
+    attachGains(session, g, again, at);
+    expect(statNumber(g, session, 'a', tickets)).toBe(1);
+  });
+
+  it('a player taken out keeps what questions gave them, and has it put back', () => {
+    const { g, r, session, tickets } = setup();
+    r.rowOnRight = [[stat('tix'), item('key')]];
+    const id = open(g, session);
+    right(g, session, ['a'], id);
+    syncGains(g, session);
+    removePlayer(session, 'a');
+    syncGains(g, session);
+    restorePlayer(session, 'a');
+    syncGains(g, session);
+    expect(statNumber(g, session, 'a', tickets)).toBe(1);
+    expect(inventory(session, 'a')).toEqual([expect.objectContaining({ item: 'key', qty: 1 })]);
   });
 
   it('a saved game’s rewards as given are put right', () => {

@@ -49,7 +49,9 @@ import {
   playableClues,
   questionSlides,
   repairElement,
+  type Action,
   type BoardRound,
+  type Category,
   type SlideElement,
   type Clue,
   type ClueRef,
@@ -1911,8 +1913,16 @@ export function rewardFor(session: Session, game: Game, clueId: string, playerId
   }
   const ref = findClueRef(game, clueId);
   const at = ref && getClue(game, ref);
-  if (!ref || !at || at.clue.empty || toolOnlyClue(at.clue)) return undefined;
-  return gainFor(game, session, clueOnRight(at.round, at.category, ref.row, at.clue), playerId);
+  if (!ref || !at) return undefined;
+  return gainFor(game, session, tileReward(at.round, at.category, ref.row, at.clue), playerId);
+}
+
+/**
+ * 🎁 What a tile gives for a right answer (clueOnRight), as play gives it: nothing on an empty tile or a wheel or dice
+ * tile with nothing to ask (never judged). The stage's badge, the clue editor's 🎁 chip and rewardFor all go by it.
+ */
+export function tileReward(round: BoardRound, cat: Pick<Category, 'onRight'> | undefined, row: number, clue: Clue): Action[] {
+  return clue.empty || toolOnlyClue(clue) ? [] : clueOnRight(round, cat, row, clue);
 }
 
 /** 🎁 Player `playerId` may get clue `clueId`'s reward as far as its partner clue, while it's up, says (partnerTakers). */

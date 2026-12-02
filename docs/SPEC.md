@@ -1453,7 +1453,8 @@ counter by what it could still take under its max), never as a step of its own: 
 taken back by `syncGains` (Play runs it whenever what counts changes; `Session.granted` keeps what it gave, by event,
 so each is taken back once; one traded away since isn't, and a toast says so). So Ctrl+Z, Redo, ⇄ Switch (✔ → ✘ takes
 it back, ✘ → ✔ gives it again), 📜 Log's toggles and ⇄ Switch, and ⇄ Give to… (it moves with the points) need nothing
-of their own. On the board a tile's reward is a corner badge under its value ("🎁 🎟 1", `rewardBadge`: only what
+of their own. On the board a tile's reward (`tileReward`: none on a wheel or dice tile with nothing to ask, whose clue
+editor has no 🎁 chip either) is a corner badge under its value ("🎁 🎟 1", `rewardBadge`: only what
 viewers may see, never a 🔒 host-only counter or a secret item; the value keeps its size) until the tile is played; a
 0-point tile with no face of its own shows the reward as its face (all of it hidden: its "$0", never a hint that there's
 more). The pop is the plate pop ("✔ Ann +$1,000 · 🎟 +1", from the plates' own diff, so only counters and items the
