@@ -334,11 +334,9 @@ The tools row works at any time, in any round:
   given. Points are N down to 1 for N placed. Ranking the same thing again starts from the ranking given and replaces
   it; `Ctrl+Z` brings the one before back. Not in a Final.
 - **🤫 Send a card…** and **🎭 Deal…** (see [Secret cards](#secret-cards))
-- **Players' cards** (**👥 Players › 🗂 Stats & items**, or `I`, in a game with stats or items; RPG and board game
-  rounds have them in their box, where `I` shows the selected player's sheet): every player's stats and items, to give,
-  take, pass on and use, in a window over the host panel in one window (beside the stage preview with the audience
-  window). In such a game **👥 Players** has two tabs, **👥 Players** (the list) and **🗂 Stats & items**, and the button
-  opens the one used last; `I`, `Esc` or the button again closes the stats & items. A player's
+- **Players' cards** (in a game with stats or items): **👥 Players** shows each player's stats and items under their
+  row, to give, take, pass on and use, beside renaming, recoloring and reordering them. `I` opens it too (RPG and board
+  game rounds also have the cards in their box, where `I` shows the selected player's sheet); `Esc` closes it. A player's
   right-click menu has, in every round of such a game, **📺 Show their sheet**, **−** / **＋** for their first three
   counters, **▶ Use** for what they hold, and **🗂 Open their card**. In one window a 🔒 host-only counter has no line
   and a 🔒 secret item reads "an item"; no line gives a value. Outside an RPG round an item's Use does what it can

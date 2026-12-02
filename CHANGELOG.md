@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- **👥 Players** in a game with stats or items has two tabs at the top: **👥 Players** (the list) and **🗂 Stats & items** (every player's card, which only `I` or a player's 🗂 Open their card opened before). The button opens the tab used last, and closes 🗂 Stats & items when it's open.
+- **👥 Players** in a game with stats or items shows each player's stats and items under their row, in the one window: before, they had a window of their own that only `I` or a player's 🗂 Open their card opened. `I` and 🗂 Open their card now open 👥 Players (at their card).
 
 ## 2026-12-02
 

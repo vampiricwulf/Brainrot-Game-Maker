@@ -1,5 +1,5 @@
-<!-- The players' cards, one each (PlayerCard): in the RPG and board game host panels, and in any other round in the
-     cards window over the host panel. Clicking a card's name selects or deselects them. -->
+<!-- The players' cards, one each (PlayerCard): in the RPG and board game host panels (in any round, 👥 Players has
+     them under each row). Clicking a card's name selects or deselects them. -->
 <script lang="ts">
   import type { BoardGameRound, BoardGameState, Game, Session, World, WorldState } from '../../lib/model';
   import PlayerCard from './PlayerCard.svelte';

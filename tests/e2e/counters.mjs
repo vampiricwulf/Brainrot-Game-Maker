@@ -116,19 +116,32 @@ try {
   const text = await stageBoxIn(page).innerText();
   assert(!text.includes('Doom'), 'the host-only Doom never draws');
 
+  /** Esc out of 👥 Players (the first one leaves a box or list in it, if one has the focus). */
+  const closePlayers = async () => {
+    const dlg = page.getByRole('dialog', { name: 'Players' });
+    for (let i = 0; i < 3 && (await dlg.count()); i++) await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached' });
+  };
   section('The players’ cards (I) and menu in a board round: give items, ± a counter; secrets stay off the stage');
   await play(counters);
   const panelBox = await box(hostPanelIn(page));
   const stageBefore = await box(stageBoxIn(page));
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('i');
-  const win = page.locator('[data-cards-window]');
+  const win = page.getByRole('dialog', { name: 'Players' });
   await win.waitFor();
+  // (It moves into the host panel's box once that's measured.)
+  const inPanel = async () => {
+    const b = await box(win);
+    return b.y >= panelBox.y - 1 && b.y + b.height <= panelBox.y + panelBox.height + 1;
+  };
+  await until(inPanel, 3000).catch(() => {});
   const winBox = await box(win);
   assert(
     winBox.y >= panelBox.y - 1 && winBox.y + winBox.height <= panelBox.y + panelBox.height + 1,
-    `one window: the cards window sits inside the host panel (${JSON.stringify(winBox)} in ${JSON.stringify(panelBox)})`,
+    `one window: I opens 👥 Players, inside the host panel (${JSON.stringify(winBox)} in ${JSON.stringify(panelBox)})`,
   );
+  assert((await win.locator('[data-place^="player:"]').getByRole('group', { name: "Ann's card" }).count()) === 1, 'Ann’s stats and items are under her row');
   const stageNow = await box(stageBoxIn(page));
   assert(Math.abs(stageNow.height - stageBefore.height) < 1 && Math.abs(stageNow.y - stageBefore.y) < 1, 'the stage keeps its size and place');
   const giveAnn = win.getByLabel('Give Ann an item');
@@ -141,8 +154,7 @@ try {
     annChips[1] === 'Mario' && !stageText.includes('Cursed') && !stageText.includes('an item'),
     `Ann’s plate shows Mario; her 🔒 secret ring never draws, not even as “an item” (${annChips})`,
   );
-  await page.keyboard.press('Escape');
-  await win.waitFor({ state: 'detached' });
+  await closePlayers();
   await plates().first().click({ button: 'right' });
   const annMenu = await menuLines(page);
   assert(
@@ -178,35 +190,12 @@ try {
   await plates().nth(1).click({ button: 'right' });
   await openMenu(page).getByRole('menuitem', { name: '🗂 Open their card' }).click();
   await win.waitFor();
-  assert(true, '🗂 Open their card opens the cards window');
-
-  section('👥 Players: two tabs, the list and 🗂 Stats & items; the button opens the one used last');
-  const playersBtn = hostPanelIn(page).locator('button', { hasText: '👥' }).first();
-  const listDialog = page.getByRole('dialog', { name: 'Players' });
-  const tab = (/** @type {string} */ name) => page.getByRole('tab', { name });
-  assert((await tab('🗂 Stats & items').getAttribute('aria-selected')) === 'true', 'the cards window has the tabs, 🗂 Stats & items selected');
-  await tab('👥 Players').click();
-  await listDialog.waitFor();
-  await win.waitFor({ state: 'detached' });
-  assert((await tab('👥 Players').getAttribute('aria-selected')) === 'true', 'its 👥 Players tab opens the list in its place');
-  await tab('🗂 Stats & items').click();
-  await win.waitFor();
-  await listDialog.waitFor({ state: 'detached' });
-  assert(true, 'the list’s 🗂 Stats & items tab opens the cards in its place');
-  await page.keyboard.press('Escape');
-  await win.waitFor({ state: 'detached' });
-  await playersBtn.click();
-  await win.waitFor();
-  assert(true, '👥 Players opens 🗂 Stats & items, the tab used last');
-  await tab('👥 Players').click();
-  await listDialog.waitFor();
-  await page.keyboard.press('Escape');
-  await listDialog.waitFor({ state: 'detached' });
-  await playersBtn.click();
-  await listDialog.waitFor();
-  assert(!(await win.count()), '…and the list once it was used last');
-  await page.keyboard.press('Escape');
-  await listDialog.waitFor({ state: 'detached' });
+  assert(true, '🗂 Open their card opens 👥 Players');
+  await closePlayers();
+  await hostPanelIn(page).locator('button', { hasText: '👥' }).first().click();
+  await win.getByRole('group', { name: "Bob's card" }).waitFor();
+  assert(true, '👥 Players has each player’s stats and items');
+  await closePlayers();
 
   section('A game’s and an opponent’s counters: plates of their own, chips on the tools row, − 1 from the stage');
   await play((game) => {
@@ -273,29 +262,15 @@ try {
     'Ctrl+Z takes the purchase back as one step: 🎟 2, no Mario',
   );
 
-  section('With the audience window: the cards window beside the stage preview, in sight');
+  section('With the audience window: I opens 👥 Players with the cards');
   await play(counters, { dual: true });
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('i');
-  const dualWin = page.locator('[data-cards-window]');
+  const dualWin = page.getByRole('dialog', { name: 'Players' });
   await dualWin.waitFor();
-  const dualBox = await box(dualWin);
-  const preview = await box(stageBoxIn(page));
-  const vp = page.viewportSize() ?? { width: 0, height: 0 };
-  assert(
-    dualBox.x >= preview.x + preview.width - 1 && dualBox.x + dualBox.width <= vp.width + 1 && dualBox.y >= 0,
-    `two windows: the cards window is beside the stage preview, in the window (${JSON.stringify(dualBox)}, preview ${JSON.stringify(preview)})`,
-  );
-  await page.keyboard.press('i');
-  await dualWin.waitFor({ state: 'detached' });
-  assert(true, 'I again puts it away');
-  const dualPlayers = hostPanelIn(page).locator('button', { hasText: '👥' }).first();
-  await dualPlayers.click();
-  await dualWin.waitFor();
-  assert((await dualPlayers.getAttribute('aria-pressed')) === 'true', 'two windows: 👥 Players (I used last) opens the cards, and shows pressed');
-  await dualPlayers.click();
-  await dualWin.waitFor({ state: 'detached' });
-  assert(true, '👥 Players again puts them away');
+  assert((await dualWin.getByRole('group', { name: "Ann's card" }).count()) === 1, 'two windows: I opens 👥 Players with the cards');
+  await closePlayers();
+  assert(true, 'Esc puts it away');
 
   section('20 players with four counters each on the plates: “+N”, nothing cut off');
   await play((game) => {

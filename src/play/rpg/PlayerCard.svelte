@@ -66,6 +66,7 @@
     hide = false,
     selected,
     ontoggle,
+    inRow = false,
   }: {
     game: Game;
     session: Session;
@@ -84,6 +85,8 @@
     hide?: boolean;
     selected: string[];
     ontoggle: () => void;
+    /** Under their row in 👥 Players: the row has their name, so the card goes without it and its score (and its border). */
+    inRow?: boolean;
   } = $props();
 
   const on = $derived(selected.includes(p.id));
@@ -292,6 +295,7 @@
 <div
   class="pc"
   class:on
+  class:in-row={inRow}
   class:flash={playerCards.flash === p.id}
   class:drop-on={dropHover.at === `player:${p.id}`}
   style:--c={p.color}
@@ -307,20 +311,20 @@
   ondrop={dropItem}
 >
   <div class="row head" data-player-id={p.id}>
-    <button
-      class="who"
-      onclick={ontoggle}
-      style:background={on ? p.color : undefined}
-      style:color={on ? textOn(p.color) : undefined}
-      aria-pressed={on}
-      draggable={st ? 'true' : undefined}
-      ondragstart={st ? (e) => e.dataTransfer?.setData('text/x-player', p.id) : undefined}
-      title="Select (key {session.players.findIndex((x) => x.id === p.id) + 1}) · right-click for their menu{st ? ' · drag onto a party to join it' : ''}"
-    >
-      <Avatar player={p} size={28} />
-      <span class="name">{p.name}</span>
-    </button>
-    <span class="score">{formatPoints(score(session, p.id), game.settings.currencySymbol)}</span>
+    {#if !inRow}<button
+        class="who"
+        onclick={ontoggle}
+        style:background={on ? p.color : undefined}
+        style:color={on ? textOn(p.color) : undefined}
+        aria-pressed={on}
+        draggable={st ? 'true' : undefined}
+        ondragstart={st ? (e) => e.dataTransfer?.setData('text/x-player', p.id) : undefined}
+        title="Select (key {session.players.findIndex((x) => x.id === p.id) + 1}) · right-click for their menu{st ? ' · drag onto a party to join it' : ''}"
+      >
+        <Avatar player={p} size={28} />
+        <span class="name">{p.name}</span>
+      </button>
+      <span class="score">{formatPoints(score(session, p.id), game.settings.currencySymbol)}</span>{/if}
     <span class="spacer"></span>
     {#if pos && st}
       {@const w = st}
@@ -574,6 +578,13 @@
     min-width: 250px;
     flex: 0 1 300px;
     font-size: 12px;
+  }
+  .pc.in-row {
+    border-width: 0 0 0 2px;
+    border-radius: 0;
+    padding: 2px 0 2px 8px;
+    min-width: 0;
+    flex: none;
   }
   .pc.on {
     box-shadow: 0 0 0 2px var(--c);

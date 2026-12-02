@@ -179,7 +179,6 @@
     logOpen = false,
     onplayers,
     playersCards = false,
-    playersOn = false,
     onrules,
     onhide,
     onexit,
@@ -339,12 +338,9 @@
     onlog: (tab?: LogTab) => void;
     /** The 📜 Log is open (its button shows it pressed). */
     logOpen?: boolean;
-    /** 👥 Players: the list, or (a game with stats or items, outside RPG and board game rounds) their 🗂 stats & items tab, the one used last. */
     onplayers: () => void;
-    /** 👥 Players has a 🗂 Stats & items tab here (its title says so). */
+    /** 👥 Players shows each player's stats and items too (a game with some: its title says so). */
     playersCards?: boolean;
-    /** The 🗂 Stats & items tab is open (👥 shows pressed; a click puts it away). */
-    playersOn?: boolean;
     /** ⚖ Game rules, mid-game (a window). */
     onrules: () => void;
     onhide: () => void;
@@ -2348,15 +2344,8 @@
       <!-- The game's rules go with its players (Most players). -->
       <button
         onclick={onplayers}
-        class:on={playersOn}
-        aria-pressed={playersCards ? playersOn : undefined}
-        title={playersCards
-          ? playersOn
-            ? `Close the ${teams ? 'teams' : 'players'}’ stats & items (I)`
-            : `${teams ? 'Teams' : 'Players'}: the list, and their 🗂 stats & items (I)`
-          : teams
-            ? 'Teams'
-            : 'Players'}>👥 <span class="txt">{teams ? 'Teams' : 'Players'}</span></button
+        title={playersCards ? `${teams ? 'Teams' : 'Players'}: the list, with each one’s stats and items (I)` : teams ? 'Teams' : 'Players'}
+        >👥 <span class="txt">{teams ? 'Teams' : 'Players'}</span></button
       >
       <button onclick={onrules} title="⚖ Game rules: scoring, most players, the countdown, the round intro">⚖ <span class="txt">Rules</span></button>
     </span>

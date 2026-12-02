@@ -23,6 +23,7 @@
   import ColorBox from '../lib/ColorBox.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
   import { mediaDrop } from '../lib/mediadrop';
+  import type { Snippet } from 'svelte';
 
   interface P {
     id: string;
@@ -44,6 +45,7 @@
     teams = false,
     members,
     phone,
+    below,
   }: {
     players: P[];
     max?: number;
@@ -66,6 +68,8 @@
     members?: (id: string) => string[];
     /** While the buzzer room is up: each row's phone in words ("📱 in", "📵 lost 0:12"), where the name's chip was. */
     phone?: (id: string) => PhoneWord;
+    /** In the game, under each row (lined up with its name): their stats and items (a game that has some). */
+    below?: Snippet<[string]>;
   } = $props();
   /** "Player" or "Team" (each row is a team when phone buzzer teams are on). */
   const noun = $derived(teams ? 'Team' : 'Player');
@@ -405,6 +409,7 @@
           {@const on = members(p.id)}
           <span class="on-team muted small" dir="auto">{on.length ? `On it: ${on.join(', ')}` : 'Nobody on it yet'}</span>
         {/if}
+        {#if below}<div class="below">{@render below(p.id)}</div>{/if}
       </div>
     {/each}
   </div>
@@ -480,6 +485,11 @@
     flex-basis: 100%;
     padding-left: 30px;
     margin-top: -4px;
+  }
+  .below {
+    flex-basis: 100%;
+    padding-left: 30px;
+    box-sizing: border-box;
   }
   .player.dragging {
     opacity: 0.5;
