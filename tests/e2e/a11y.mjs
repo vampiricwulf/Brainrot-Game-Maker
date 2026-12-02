@@ -24,6 +24,7 @@ import {
   toastsIn,
   resultsPath,
   toolsRowIn,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -900,7 +901,7 @@ try {
   await playersDlg.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: /Exit/ }).click();
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(page);
   await page.getByRole('button', { name: 'Resume game' }).waitFor();
   await page.waitForFunction(() => document.activeElement?.matches('.editor button.play'));
   assert(true, 'leaving the game puts the keys on ▶ Play (not on the page)');

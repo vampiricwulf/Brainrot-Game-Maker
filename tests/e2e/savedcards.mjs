@@ -42,6 +42,7 @@ import {
   toolsRowIn,
   hostPanelIn,
   resultsPath,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -682,7 +683,7 @@ try {
   section('Changed in the editor');
   await host.getByRole('button', { name: 'Exit' }).click();
   await host.waitForTimeout(450);
-  await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(host);
   await editorReady(host);
   await cardsTab.click();
   await row('Wild card').click();
@@ -724,7 +725,7 @@ try {
   // Keep & leave, then ⏹ Close the room… in the bar over the editor: Resume game plays on with no phones getting cards.
   await host.getByRole('button', { name: 'Exit' }).click();
   await host.waitForTimeout(450);
-  await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(host);
   await editorReady(host);
   const roomBar = statusBarIn(host).locator('.room-bar');
   await roomBar.getByRole('button', { name: '⏹ Close the room…' }).click();
@@ -759,7 +760,7 @@ try {
   const WILD3 = 'Wild3-qkzvx words';
   await host.getByRole('button', { name: 'Exit' }).click();
   await host.waitForTimeout(450);
-  await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(host);
   await editorReady(host);
   await cardsTab.click();
   await row('Wild card').click();

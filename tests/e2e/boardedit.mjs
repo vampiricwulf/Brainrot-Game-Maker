@@ -30,6 +30,7 @@ import {
   stageBoxIn,
   toastsIn,
   resultsPath,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -845,7 +846,7 @@ try {
   // No Keep in game: the editor's game is as it was.
   await page.getByRole('button', { name: 'Exit' }).click();
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(page);
   await roundTabsIn(page, { hasText: 'Board game' }).click();
   const edSpaces = page.locator('.canvas [data-space]');
   await edSpaces.first().waitFor();
@@ -993,7 +994,7 @@ try {
   await host.locator('[data-board-editing]').waitFor({ state: 'detached' });
   await host.getByRole('button', { name: 'Exit' }).click();
   await host.waitForTimeout(450);
-  await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(host);
   await roundTabsIn(host, { hasText: 'Board game' }).click();
   const ed2 = host.locator('.canvas [data-space]');
   await ed2.first().waitFor();

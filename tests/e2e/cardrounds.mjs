@@ -42,6 +42,7 @@ import {
   statusBarIn,
   toolsRowIn,
   resultsPath,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -821,7 +822,7 @@ try {
   await aud.close();
   await host.getByRole('button', { name: 'Exit' }).click();
   await sleep(500);
-  await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(host);
   await statusBarIn(host).locator('.room-bar').getByText(code).waitFor();
   assert(await until(() => win.isClosed()), 'leaving the game (Keep & leave) closes the card window');
   const SETTING_UP = 'The host is setting up — hang on';
@@ -986,7 +987,7 @@ try {
   );
   await host.getByRole('button', { name: 'Exit' }).click();
   await sleep(500);
-  await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(host);
   assert(await until(() => last()?.status?.text === SETTING_UP && cards()[0]?.id === lastCard.id), 'Keep & leave: the card stays out, under its id');
   await sleep(1000);
   assert(

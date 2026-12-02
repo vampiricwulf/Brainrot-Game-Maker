@@ -38,6 +38,7 @@ import {
   until,
   boardIn,
   boardTilesIn,
+  confirmStrip,
   finalControlsIn,
   hostPanelIn,
   playerRowsIn,
@@ -1285,7 +1286,7 @@ async function reloadMidGame() {
       if (document.querySelector('nav[aria-label="Editor"]')) window.__editorSeen++;
     }).observe(document, { subtree: true, childList: true });
   });
-  const page = await ctx.newPage();
+  let page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`[reload] ${e.message}`));
   await page.goto(pathToFileURL(file).href);
   await openGameFile(page, gameFile);
@@ -1295,7 +1296,7 @@ async function reloadMidGame() {
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   await boardIn(stageBoxIn(page)).locator('.tile[data-clue="qa"]').click();
   await statusLineIn(page, { hasText: 'Answer hidden' }).waitFor();
-  const cover = page.getByRole('region', { name: 'Game paused' });
+  let cover = page.getByRole('region', { name: 'Game paused' });
   const editorSeen = () => page.evaluate(() => window.__editorSeen);
   const reloadToCover = async () => {
     await page.reload();
@@ -1340,7 +1341,7 @@ async function reloadMidGame() {
   await cover.getByRole('button', { name: 'Go to the editor' }).click();
   await page.locator('nav[aria-label="Editor"]').waitFor();
   assert((await statusBarIn(page).locator('.kept').innerText()).includes('Kept to resume'), 'Go to the editor shows the editor, the game kept to resume');
-  // Keep & leave, then a reload: the editor, as before.
+  // Keep & leave in one window: the cover card too, never the editor (every clue still to play) on stream.
   await statusBarIn(page).locator('.kept').getByRole('button', { name: 'Resume game' }).click();
   await page.waitForFunction(() => !!document.activeElement?.matches('.mode-ask .mode.on'));
   await page.keyboard.press('Enter');
@@ -1348,11 +1349,49 @@ async function reloadMidGame() {
   await page.getByRole('button', { name: '🚪 Exit' }).click();
   // (Past the question's guard against a double click.)
   await page.waitForTimeout(450);
+  const exitSaid = await confirmStrip(page).innerText();
+  assert(exitSaid.includes('Back in a sec'), `in one window, Exit's question says viewers see the cover card once it's kept (${exitSaid})`);
+  await page.evaluate(() => (window.__editorSeen = 0));
   await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await cover.waitFor();
+  await page.waitForTimeout(300);
+  const leftSaid = await cover.innerText();
+  assert(
+    (await editorSeen()) === 0 && leftSaid.includes('Back in a sec') && !leftSaid.includes('Secret question'),
+    `Keep & leave in one window: the game's cover card, never the editor (${leftSaid.replace(/\s+/g, ' ')})`,
+  );
+  await reloadToCover();
+  assert((await editorSeen()) === 0, 'Keep & leave, then a reload: the cover card again');
+  // The tab closed mid-game (not a reload: its session storage is gone) and the app opened again: the cover card too.
+  await cover.getByRole('button', { name: 'Resume game' }).click();
+  await page.waitForFunction(() => !!document.activeElement?.matches('.mode-ask .mode.on'));
+  await page.keyboard.press('Enter');
+  await statusLineIn(page, { hasText: 'Answer hidden' }).waitFor();
+  const reopen = async () => {
+    await page.close();
+    page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`[reopened] ${e.message}`));
+    cover = page.getByRole('region', { name: 'Game paused' });
+    await page.goto(pathToFileURL(file).href);
+  };
+  await reopen();
+  await cover.waitFor();
+  await page.waitForTimeout(300);
+  const reopenSaid = await cover.innerText();
+  assert(
+    (await editorSeen()) === 0 && reopenSaid.includes('Back in a sec') && !reopenSaid.includes('Secret question'),
+    `the tab closed mid-game in one window, the app opened again: the game's cover card, never the editor (${reopenSaid.replace(/\s+/g, ' ')})`,
+  );
+  // Go to the editor: closed and opened again, the editor (the host picked it), the game still kept to resume.
+  await cover.getByRole('button', { name: 'Go to the editor' }).click();
   await page.locator('nav[aria-label="Editor"]').waitFor();
-  await page.reload();
+  await reopen();
   await page.locator('nav[aria-label="Editor"]').waitFor();
-  assert((await cover.count()) === 0, 'Keep & leave, then a reload: the editor, as before');
+  await page.waitForTimeout(300);
+  assert(
+    (await cover.count()) === 0 && (await statusBarIn(page).locator('.kept').innerText()).includes('Kept to resume'),
+    'after Go to the editor, the app closed and opened again: the editor, the game kept to resume',
+  );
   // With a separate audience window (the one on stream), a reload mid-game opens the editor, as before.
   await statusBarIn(page).locator('.kept').getByRole('button', { name: 'Resume game' }).click();
   const [aud] = await Promise.all([ctx.waitForEvent('page'), page.locator('.mode-ask .mode', { hasText: 'Separate audience window' }).click()]);

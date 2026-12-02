@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- In one window, leaving a game in the middle no longer puts the editor, with every question still to play, on stream: Exit › Keep & leave, and closing the tab then opening the app again, now open on the game's "Be right back" card (as a reload already did), with Resume game and Go to the editor under it. Exit's question says so.
+
 ## 2026-11-30
 
 ### Added

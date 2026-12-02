@@ -26,6 +26,7 @@ import {
   playerRowsIn,
   stageBoxIn,
   statusBarIn,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -525,7 +526,7 @@ try {
   // ---------- Exit › Keep & leave keeps the room; ⏹ Close the room… ends it ----------
   await host.getByRole('button', { name: 'Exit' }).click();
   await host.waitForTimeout(450);
-  await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(host);
   await small(p1).getByText('The host is setting up — hang on').waitFor();
   assert(
     (await fetch(`${base}/api/rooms/${code}`)).status !== 404 && (await p1.locator('main').getByText('The game is over').count()) === 0,

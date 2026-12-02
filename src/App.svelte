@@ -49,6 +49,7 @@
   import { nextFreeColor } from './lib/colors';
   import { checkForUpdate, recheckHourly } from './lib/update.svelte';
   import { registerGameFonts } from './lib/fonts';
+  import { clearMidGameMark, markMidGame, midGameMarked } from './lib/midgame';
   import { audience, audienceTitle, closeAudienceWindow, closeScoresWindow, hostTitle, openAudienceWindow, pushGame, pushLive } from './lib/sync.svelte';
   import ModeCards from './play/ModeCards.svelte';
   import { goToRound, migrateSession, newSession, randomizeDailyDoubles, rebaseSession, startIntro } from './lib/session';
@@ -157,12 +158,29 @@
    * cover, not the editor with every clue still to play (bootCover). Read once, as the page starts.
    */
   const MIDGAME_KEY = 'brainrot.leftMidGame';
-  const leftMidGame = untrack(() => !playerOnly) && takeFlag(MIDGAME_KEY);
-  /** The page reloaded mid-game in one window: the game's cover card until the host picks Resume game or the editor. */
+  const reloadedMidGame = untrack(() => !playerOnly) && takeFlag(MIDGAME_KEY);
+  /** And closed mid-game in one window, then opened again (that tab's flag is gone: a mark in localStorage, midgame.ts). */
+  const reopenedMidGame = untrack(() => !playerOnly) && !reloadedMidGame && midGameMarked();
+  const leftMidGame = reloadedMidGame || reopenedMidGame;
+  /**
+   * The page reloaded or was opened again mid-game in one window, or the host left it with Exit › Keep & leave there:
+   * the game's cover card until the host picks Resume game or the editor. `why` says which, under the card.
+   */
   let bootCover = $state(false);
+  /** This tab took over from one playing a game ("Edit here"): no cover for that game's mark. */
+  let tookOver = false;
+  let bootWhy = $state<'reload' | 'reopen' | 'left'>('reload');
   $effect(() => {
-    // (Gone once the game screen is up: Keep & leave later comes back to the editor.)
+    // (Gone once the game screen is up.)
     if (app.screen !== 'editor') bootCover = false;
+  });
+  /** A game in progress in one window (the window on stream), as the page would leave it now. */
+  const onStreamMidGame = () => loaded && mayPlay() && app.screen === 'play' && !app.pregame && !app.test && app.session?.phase !== 'end' && !audience.open;
+  // Marked while it plays (a crash never gets to say so), cleared once it's over or plays in an audience window. (Left
+  // with Keep & leave, the cover card keeps the mark; Go to the editor and Discard clear it.)
+  $effect(() => {
+    if (onStreamMidGame()) markMidGame();
+    else if (app.screen === 'play' && !app.pregame && !app.test) clearMidGameMark();
   });
   /** A flag kept in this tab for its next page (read once, then gone). */
   function takeFlag(key: string): boolean {
@@ -233,10 +251,16 @@
       return;
     }
     holdOpenLock();
-    if (!(await claimEditor(takeAsked(), stopEditing))) {
+    const take = takeAsked();
+    if (!(await claimEditor(take, stopEditing))) {
       paused = true;
       loaded = true;
       return;
+    }
+    // Taken over from a tab still playing: its mark is that live game's, and the host asked to edit here.
+    if (take) {
+      tookOver = true;
+      clearMidGameMark();
     }
     editing = true;
     ownsLock = true;
@@ -271,7 +295,10 @@
     // A finished game stays too, so its results can still be viewed after a reload.
     if (play) app.resumable = resumed(play);
     // (Before the editor is ever shown: this window may be the one on stream.)
-    if (leftMidGame && app.resumable && app.resumable.session.phase !== 'end') bootCover = true;
+    if (leftMidGame && !tookOver && app.resumable && app.resumable.session.phase !== 'end') {
+      bootCover = true;
+      bootWhy = reloadedMidGame ? 'reload' : 'reopen';
+    } else if (reopenedMidGame) clearMidGameMark();
     // Drop stored media that no saved game uses any more.
     await pruneMedia([app.game, app.resumable?.game], held);
     loaded = true;
@@ -672,13 +699,14 @@
     // Going away mid-game in one window, or with the cover still up: the next page in this tab opens on the cover too.
     // (Not on hiding the tab: the game goes on when it's shown again.)
     const marked = () => {
-      const midGame = loaded && mayPlay() && app.screen === 'play' && !app.pregame && !app.test && app.session?.phase !== 'end' && !audience.open;
-      if (!playerOnly && (midGame || (bootCover && app.screen === 'editor')))
+      if (!playerOnly && (onStreamMidGame() || (bootCover && app.screen === 'editor'))) {
+        markMidGame();
         try {
           sessionStorage.setItem(MIDGAME_KEY, '1');
         } catch {
           // No session storage: the editor shows, as before.
         }
+      }
     };
     window.addEventListener('pagehide', flush);
     window.addEventListener('pagehide', marked);
@@ -1058,6 +1086,8 @@
       sendSetup(rest);
     }
     await clearPlay();
+    clearMidGameMark();
+    bootCover = false;
     // (A write of it that failed is dropped with it.)
     app.playUnstored = false;
     toast('Saved game discarded');
@@ -1117,6 +1147,9 @@
     savePlaySoon.flush();
     const { playGame, session } = app;
     resumeHidden = false;
+    // Kept mid-game in one window (the window on stream): the game's cover card, not the editor with every clue still to
+    // play, until the host picks Resume game or Go to the editor.
+    const covered = keep && !!playGame && !!session && !app.pregame && session.phase !== 'end' && !audience.open;
     if (playGame && session && !app.pregame) {
       if (session.phase === 'end' || !keep) {
         app.resumable = null;
@@ -1133,7 +1166,12 @@
           ...(keptTile() ? { toolTile: keptTile() } : {}),
         };
     }
+    if (!covered) clearMidGameMark();
     leavePlay();
+    if (covered) {
+      bootCover = true;
+      bootWhy = 'left';
+    }
   }
 
   /**
@@ -1319,10 +1357,16 @@
       {#if resuming}
         {@render modeAsk()}
       {:else}
-        <span class="muted small">The page reloaded during the game: viewers see this card.</span>
+        <span class="muted small"
+          >{bootWhy === 'left'
+            ? 'You left the game (Keep & leave)'
+            : bootWhy === 'reopen'
+              ? 'The app was closed during the game'
+              : 'The page reloaded during the game'}: viewers see this card.</span
+        >
         <!-- svelte-ignore a11y_autofocus -->
         <button class="primary" use:oneShot autofocus onclick={() => askResume()}>Resume game</button>
-        <button onclick={() => ((bootCover = false), focusMain())}>Go to the editor</button>
+        <button onclick={() => ((bootCover = false), clearMidGameMark(), focusMain())}>Go to the editor</button>
       {/if}
     </div>
   </div>

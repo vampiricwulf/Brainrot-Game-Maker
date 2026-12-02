@@ -827,9 +827,10 @@
         oncancel: () => (askExit = false),
       };
     // Asked once here: kept, the game waits to be resumed (from ▶ Play, or the line over the editor); discarded, it's gone.
+    // In one window, kept, viewers see the game's cover card (not the editor, with every clue still to play): it says so.
     if (askExit)
       return {
-        text: 'Leave this game: keep it to resume later?',
+        text: `Leave this game: keep it to resume later?${dual ? '' : ` Kept, viewers see your “${game.settings.stream?.coverText?.trim() || 'Be right back'}” card until you resume or go to the editor.`}`,
         ok: 'Keep & leave',
         alt: 'Discard & leave',
         altDanger: true,

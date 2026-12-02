@@ -31,6 +31,7 @@ import {
   statusBarIn,
   statusLineIn,
   toastsIn,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -575,7 +576,7 @@ try {
   // ---------- Kept for another game: the room keeps its teams, so nobody picks again ----------
   await host.getByRole('button', { name: 'Exit' }).click();
   await host.waitForTimeout(450);
-  await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(host);
   const roomBar = statusBarIn(host).locator('.room-bar');
   await roomBar.getByText('Resume game goes back into it').waitFor();
   const barText = (await roomBar.innerText()).replace(/\s+/g, ' ');
@@ -723,7 +724,7 @@ try {
   // ---------- Exit › Keep & leave, then Resume with my edits: the game kept the room's Teams, so the teams play on ----------
   await host.getByRole('button', { name: 'Exit' }).click();
   await host.waitForTimeout(450);
-  await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(host);
   const settingUp = ann.locator('main').getByText('The host is setting up — hang on');
   await settingUp.waitFor();
   // An edit undone in the editor: the game is as it was played, so nothing is offered to resume with.

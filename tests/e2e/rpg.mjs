@@ -27,6 +27,7 @@ import {
   stageBoxIn,
   toastsIn,
   resultsPath,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -973,7 +974,7 @@ async function boxSelect() {
     // game ▶ asks before throwing it away.
     await host.getByRole('button', { name: /Exit/ }).first().click();
     await host.waitForTimeout(450);
-    await host.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+    await keepAndLeave(host);
     await host.getByRole('button', { name: '▶ Play' }).click();
     // (One window this time: the audience window was picked for the last game.)
     await host.locator('.mode', { hasText: 'Single window' }).click();

@@ -40,6 +40,7 @@ import {
   statusLineIn,
   toastsIn,
   resultsPath,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -860,7 +861,7 @@ try {
   const exitKeep = async () => {
     await page.getByRole('button', { name: 'Exit' }).click();
     await page.waitForTimeout(450);
-    await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+    await keepAndLeave(page);
   };
   await exitKeep();
   const roomBar = statusBarIn(page).locator('.room-bar');

@@ -20,6 +20,7 @@ import {
   startNewGame,
   toastsIn,
   resultsPath,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -590,7 +591,7 @@ try {
   await startNewGame(page);
   // (Kept, to resume.)
   await page.getByRole('button', { name: '🚪 Exit' }).click();
-  await answerAsk(page.getByRole('button', { name: 'Keep & leave', exact: true }));
+  await keepAndLeave(page);
   await page.locator('.editor').waitFor();
   await historyTab.click();
   assert(

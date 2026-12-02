@@ -757,6 +757,21 @@ export async function answerAsk(button) {
 }
 
 /**
+ * Exit › Keep & leave (the question already asked), on to the editor. In one window the kept game first shows its
+ * cover card (viewers see that window, so never the editor with the clues still to play): its Go to the editor goes
+ * on. With an audience window the editor is there at once.
+ * @param {Page} page
+ */
+export async function keepAndLeave(page) {
+  await answerAsk(page.getByRole('button', { name: 'Keep & leave', exact: true }));
+  const cover = page.getByRole('region', { name: 'Game paused' });
+  const editor = page.locator('nav[aria-label="Editor"]');
+  await cover.or(editor).first().waitFor();
+  if (await cover.count()) await cover.getByRole('button', { name: 'Go to the editor' }).click();
+  await editor.waitFor();
+}
+
+/**
  * Leaving a round's question, its answer that goes: Go to Double Jeopardy! ▶, End game ▶ (Keep playing stays).
  * @param {Page} page
  */

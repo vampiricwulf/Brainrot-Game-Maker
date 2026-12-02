@@ -30,6 +30,7 @@ import {
   toastsIn,
   until,
   resultsPath,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -544,7 +545,7 @@ try {
   await page.getByRole('button', { name: /Exit/ }).first().click();
   assert((await confirmStrip(page).innerText()).includes('keep it to resume later?'), 'Exit asks whether to keep the game to resume later');
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(page);
   const kept = statusBarIn(page).locator('.kept');
   await kept.waitFor();
   const keptBox = await kept.boundingBox();
@@ -601,7 +602,7 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Exit/ }).first().click();
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(page);
   await kept.waitFor();
   await page.getByRole('button', { name: '＋ Add round' }).click();
   await page.getByRole('menuitem', { name: /Jeopardy board/ }).click();
@@ -755,7 +756,7 @@ try {
   await page.getByRole('button', { name: /Exit/ }).first().click();
   // (A question's buttons ignore clicks right after it appears.)
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(page);
   await page.getByRole('button', { name: /^More:/ }).waitFor();
 
   // ---------- An exported player-only file: no pointer to the editor's settings ----------

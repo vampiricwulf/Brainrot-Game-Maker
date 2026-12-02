@@ -26,6 +26,7 @@ import {
   stageBoxIn,
   toastsIn,
   until,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -390,7 +391,7 @@ try {
   await boardTilesIn(page).first().waitFor();
   await page.getByRole('button', { name: /Exit/ }).first().click();
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(page);
   // The editor: slide 2 moved before slide 1.
   await page.locator('.grid .tile').first().click();
   await dialog.waitFor();

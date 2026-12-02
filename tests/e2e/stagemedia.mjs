@@ -27,6 +27,7 @@ import {
   stageBoxIn,
   toolsRowIn,
   resultsPath,
+  keepAndLeave,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -611,7 +612,7 @@ try {
   const left = await page.locator(hostSong).evaluate((a) => a.currentTime);
   await page.getByRole('button', { name: '🚪 Exit' }).click();
   await page.waitForTimeout(450); // (a click right away is ignored: a double-click guard)
-  await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(page);
   await page.getByRole('button', { name: 'Resume game' }).waitFor();
   await page.locator('.tile').nth(1).click();
   await page.getByRole('button', { name: '▶ Preview' }).click();

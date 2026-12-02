@@ -79,7 +79,7 @@ async function exitGame() {
   const asked = await confirmStrip(page).innerText();
   // The ask ignores the second half of a double-click on Exit.
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  await keepAndLeave(page);
   return asked;
 }
 
@@ -126,6 +126,7 @@ import {
   toastsIn,
   toolsRowIn,
   resultsPath,
+  keepAndLeave,
 } from './helpers.mjs';
 /** Solid-ish RGB PNG of the given size (a horizontal gradient). */
 function bigPng(w, h) {

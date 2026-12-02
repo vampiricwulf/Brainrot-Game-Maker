@@ -644,6 +644,12 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   An untitled game's first export asks ⬇ Name your game, with Export.
 - **Autosave** of the editing session to IndexedDB after every change: the next launch opens where you left off (a game
   in progress offers Resume game). The desktop app can also write timed autosaves into BrainrotSaves (⚙ Settings).
+  A game left in the middle in one window (the window on stream) never shows the editor, with every clue still to
+  play: Exit › Keep & leave (its question says so), a reload (a flag in the tab's sessionStorage), or the tab closed and
+  the app opened again within 12 hours (a timestamped mark in localStorage, kept while such a game plays: `midgame.ts`)
+  opens on the game's cover card, laid out where the stage is, with Resume game and Go to the editor under it. Go to
+  the editor, Discard, the game's end or the audience window clear the mark; a tab taking over from one still playing
+  ignores it.
   A reload in the same tab opens the editor on the page or round it had open, with a board's clue editor open again if
   it was (kept per tab in sessionStorage, for that game only: `editorplace.ts`).
 - Import/export of plain `game.json` without media, for easy hand-editing or AI-assisted question writing. A slip with
