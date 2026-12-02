@@ -98,3 +98,16 @@ export function autoSentLine(why: 'time' | 'lock', { short, by, lower }: { short
   const head = typeof short === 'string' ? short : short ? sent : `${sent} ${why === 'time' ? 'when time ran out' : 'as answers locked'}`;
   return `⏱️ ${head}${by ? `, from ${by}` : ''}, unfinished`;
 }
+
+/** 1st, 2nd, 3rd, 4th… */
+export const ordinal = (n: number): string => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'));
+
+/**
+ * Where this seat stands while the game is on (PhoneView.rank), over the wager box: "2nd of 6 · $400 behind" (the
+ * leader), "1st of 6 · $200 ahead" (of the next), "Tied for 1st of 3".
+ */
+export function rankLine(r: { place: number; of: number; gap: number; tied?: boolean }, sym: string): string {
+  const where = `${r.tied ? 'Tied for ' : ''}${ordinal(r.place)} of ${r.of}`;
+  if (!r.gap) return where;
+  return `${where} · ${money(r.gap, sym)} ${r.place === 1 ? 'ahead' : 'behind'}`;
+}

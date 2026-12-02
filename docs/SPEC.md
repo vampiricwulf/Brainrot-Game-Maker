@@ -1447,7 +1447,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
    less. The limit holds by default; Ignore the limits, unticked as each Final starts, takes any wager. A wager stays editable until it's
    revealed, and remembers whether the host or the player's phone entered it. With phone buzzers, each player in it (a
    team: anyone on it) can send their wager from their phone until the question is shown; the amount goes to the host
-   only (never to the audience window or other phones), and the host can still change it. A Daily Double's player can
+   only (never to the audience window or other phones), and the host can still change it. Over its box a phone says
+   where its seat stands by score ("2nd of 3 · $400 behind" the leader, "1st of 3 · $200 ahead" of the next). A Daily Double's player can
    do the same before its question shows. The box's first line says whose wager it waits on, by name only ("Waiting on
    Bob's phone & Cat"), or "✓ All 3 wagers in: Show question ▶ (N)"; in one window the status line's ⚠ chip says
    viewers see the wager boxes, so a wager the host types there shows as dots and its box is empty again once it's

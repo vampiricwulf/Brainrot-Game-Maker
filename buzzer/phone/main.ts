@@ -43,7 +43,20 @@ import { barAt, fromBar, fromSquare, hexToHsv, hsvToHex, nudge, squareAt, type H
 import { anyVerdict, colorWords, hueText, squareText, typedHex } from './anycolor';
 import { cardFocus, clearCards, coverCards, drawCards, initCards, retapCards, retryCardFiles } from './cardpanel';
 import { cardsLine, lateLine } from './cards';
-import { autoSentLine, clockLine, clockUp, HOST_AWAY_SAY_MS, hadGoLine, hostAwayLine, money, passButton, passedLines, verdictLine } from './lines';
+import {
+  autoSentLine,
+  clockLine,
+  clockUp,
+  HOST_AWAY_SAY_MS,
+  hadGoLine,
+  hostAwayLine,
+  money,
+  ordinal,
+  passButton,
+  passedLines,
+  rankLine,
+  verdictLine,
+} from './lines';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const screens = ['s-code', 's-wait', 's-seats', 's-new', 's-team', 's-msg', 's-buzz'] as const;
@@ -2271,7 +2284,8 @@ function renderWager(v: PhoneView, w: PhoneWager, sym: string): void {
   inp.max = w.limit && w.max !== undefined ? String(w.max) : '';
   // (Not held to a max: the host takes any amount, so none is shown; a score of 0 or less would read "Max $0".)
   const max = !w.limit ? 'No limit' : w.max !== undefined ? `Max ${money(w.max, sym)}` : '';
-  $('wager-info').textContent = [`Score ${money(you.score, sym)}`, max].filter(Boolean).join(' · ');
+  // (Where this seat stands, and how far from the leader: what a wager is weighed against, from a phone with no stream.)
+  $('wager-info').textContent = [`Score ${money(you.score, sym)}`, v.rank ? rankLine(v.rank, sym) : '', max].filter(Boolean).join(' · ');
   const state = drawWagerState(w, team, sym);
   $('wager-err').textContent = wagerErr;
   drawWagerSend(w);
@@ -2617,8 +2631,6 @@ function placeLine(v: PhoneView): { big: string; small: string } {
 
 /** 0.04 s */
 const secs = (ms: number): string => `${(ms / 1000).toFixed(2)} s`;
-/** 1st, 2nd, 3rd, 4th… */
-const ordinal = (n: number): string => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'));
 
 // ---- private cards ----
 

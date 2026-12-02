@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoSentLine, clockLine, clockUp, hadGoLine, hostAwayLine, money, passButton, passedLines, verdictLine as line } from './lines';
+import { autoSentLine, clockLine, clockUp, hadGoLine, hostAwayLine, money, ordinal, passButton, passedLines, rankLine, verdictLine as line } from './lines';
 
 describe('money', () => {
   it('puts $ or an emoji in front, a word after, and a minus sign before', () => {
@@ -111,5 +111,18 @@ describe('words typed and not sent, sent by the phone itself (clockUp, autoSentL
     expect(autoSentLine('time', { short: true })).toBe('⏱️ Sent, unfinished');
     expect(autoSentLine('lock', { short: true })).toBe('⏱️ Sent, unfinished');
     expect(autoSentLine('lock', { short: 'Your team’s' })).toBe('⏱️ Your team’s, unfinished');
+  });
+});
+
+describe('rankLine: where a seat stands, over the wager box', () => {
+  it('its place among them, and how far behind the leader (1st: ahead of the next)', () => {
+    expect(rankLine({ place: 2, of: 6, gap: 400 }, '$')).toBe('2nd of 6 · $400 behind');
+    expect(rankLine({ place: 1, of: 3, gap: 1200 }, '$')).toBe('1st of 3 · $1,200 ahead');
+    expect(rankLine({ place: 3, of: 3, gap: 50, tied: true }, 'pts')).toBe('Tied for 3rd of 3 · 50 pts behind');
+    expect(rankLine({ place: 1, of: 4, gap: 0, tied: true }, '$')).toBe('Tied for 1st of 4');
+  });
+
+  it('ordinal: 1st, 2nd, 3rd, 4th, 11th to 13th, 21st, 112th', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 112].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '112th']);
   });
 });

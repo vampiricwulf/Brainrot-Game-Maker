@@ -568,6 +568,20 @@ export interface PhoneView {
   timer?: PhoneTimer;
   /** Added later: the host covered the screen (HostState.held): no buzzing, answers or wagers until it comes off. */
   paused?: true;
+  /**
+   * Added later (the room adds it): where this phone's seat stands by score, among `of` seats (teams: teams), while the
+   * game is on (over: `final`). place: 1 + how many scored more (tied: others have the same score). gap: 1st, how far
+   * ahead of the next (0 when tied); otherwise how far behind the leader. Scores are on stream, so nothing leaks.
+   */
+  rank?: PhoneRank;
+}
+
+/** PhoneView.rank: "2nd of 6 · $400 behind". */
+export interface PhoneRank {
+  place: number;
+  of: number;
+  gap: number;
+  tied?: true;
 }
 
 /**
@@ -682,7 +696,18 @@ export function phoneView(
     ...(seat && s.verdicts?.[seat.id] ? { verdict: { ...s.verdicts[seat.id] } } : {}),
     ...(seat && s.timer && (s.answers || s.wager) ? { timer: { ...s.timer } } : {}),
     ...(s.held ? { paused: true as const } : {}),
+    ...rankView(s, seat?.id),
   };
+}
+
+/** Where a seat stands by score while the game is on (PhoneView.rank): only with two seats or more. */
+function rankView(s: HostState, seatId: string | undefined): Pick<PhoneView, 'rank'> {
+  if (!seatId || s.over || s.seats.length < 2) return {};
+  const mine = s.scores[seatId] ?? 0;
+  const others = s.seats.filter((x) => x.id !== seatId).map((x) => s.scores[x.id] ?? 0);
+  const best = Math.max(...others);
+  const place = 1 + others.filter((x) => x > mine).length;
+  return { rank: { place, of: s.seats.length, gap: Math.abs(best - mine), ...(others.includes(mine) ? { tied: true as const } : {}) } };
 }
 
 /** The answers part of a phone's view: its own seat's words only. */

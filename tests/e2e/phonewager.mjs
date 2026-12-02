@@ -193,8 +193,8 @@ try {
   );
   assert(await wagerInfoOverBox(ann), 'their score and max are over the box (in sight while they type), not under Send wager');
   assert(
-    (await ann.locator('#wager-info').innerText()) === 'Score $0 · Max $2,000',
-    `with their score and their max: $2,000 at $0 (${await ann.locator('#wager-info').innerText()})`,
+    (await ann.locator('#wager-info').innerText()) === 'Score $0 · Tied for 1st of 3 · Max $2,000',
+    `with their score, where they stand and their max: $2,000 at $0 (${await ann.locator('#wager-info').innerText()})`,
   );
   await big(bo).getByText('Player 1 is wagering…').waitFor();
   assert(true, 'the other phones see "Player 1 is wagering…"');
@@ -244,13 +244,13 @@ try {
   );
   // Ticked, the phone has no max; unticked again, it's back.
   await dd.getByLabel('Ignore the limit').check();
-  await ann.waitForFunction(() => document.getElementById('wager-info').textContent === 'Score $0 · No limit');
+  await ann.waitForFunction(() => document.getElementById('wager-info').textContent === 'Score $0 · Tied for 1st of 3 · No limit');
   assert(
     (await dd.locator('.max').innerText()).startsWith('No max now (it would be $2,000'),
     'Ignore the limit ticked: the phone says “No limit”, the box “No max now”',
   );
   await dd.getByLabel('Ignore the limit').uncheck();
-  await ann.waitForFunction(() => document.getElementById('wager-info').textContent === 'Score $0 · Max $2,000');
+  await ann.waitForFunction(() => document.getElementById('wager-info').textContent === 'Score $0 · Tied for 1st of 3 · Max $2,000');
   // A refusal of what was typed goes as soon as the box is fixed.
   await sendWager(ann, '');
   await ann.locator('#wager-err').getByText('Type a whole number, 0 or more.').waitFor();
@@ -387,8 +387,8 @@ try {
     'the Final’s wager screen (under the Final’s name): every phone in it gets its wager box, “Your wager (shown on stream at the reveals)”, score and max over the box',
   );
   assert(
-    (await bo.locator('#wager-info').innerText()) === 'Score $0 · Max $2,000',
-    `a player at $0 can wager up to $2,000, and their phone says so (${await bo.locator('#wager-info').innerText()})`,
+    (await bo.locator('#wager-info').innerText()) === 'Score $0 · Tied for 2nd of 3 · $700 behind · Max $2,000',
+    `a player at $0 can wager up to $2,000, and their phone says so, with where they stand and how far behind the leader (${await bo.locator('#wager-info').innerText()})`,
   );
   await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 … waiting' }).waitFor();
   const tagW = (name) =>

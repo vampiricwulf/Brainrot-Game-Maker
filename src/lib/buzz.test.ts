@@ -492,6 +492,27 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(phoneStatus(game, session)).toEqual({ text: 'Tiebreaker!' });
   });
 
+  it('phoneView: each phone gets its seat’s place and gap while the game is on (scores are on stream)', () => {
+    const { game, session } = setup();
+    game.players.push({ id: 'c', name: 'Cy', color: '#0000ff' });
+    session.players.push({ id: 'c', name: 'Cy', color: '#0000ff', startScore: 0 });
+    setScore(session, 'a', 1200);
+    setScore(session, 'b', 800);
+    setScore(session, 'c', -200);
+    const s = hostState(game, session, newBuzz(), 0);
+    // 1st: how far ahead of the next; the others: how far behind the leader.
+    expect(phoneView(s, 'a').rank).toEqual({ place: 1, of: 3, gap: 400 });
+    expect(phoneView(s, 'b').rank).toEqual({ place: 2, of: 3, gap: 400 });
+    expect(phoneView(s, 'c').rank).toEqual({ place: 3, of: 3, gap: 1400 });
+    // Tied: the same place, said so (tied for 1st: no gap).
+    expect(phoneView({ ...s, scores: { a: 500, b: 500, c: 0 } }, 'b').rank).toEqual({ place: 1, of: 3, gap: 0, tied: true });
+    expect(phoneView({ ...s, scores: { a: 900, b: 500, c: 500 } }, 'c').rank).toEqual({ place: 2, of: 3, gap: 400, tied: true });
+    // Not for a phone with no seat, a game of one, or a game that's over (where it came says it then).
+    expect(phoneView(s, null).rank).toBeUndefined();
+    expect(phoneView({ ...s, seats: s.seats.slice(0, 1) }, 'a').rank).toBeUndefined();
+    expect(phoneView({ ...s, over: true }, 'a').rank).toBeUndefined();
+  });
+
   it('game over after a tiebreaker: the room is told who won it, so the phones rank as the end screen does', () => {
     const { game, session } = setup();
     session.phase = 'end';
