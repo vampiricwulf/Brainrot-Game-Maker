@@ -31,6 +31,7 @@
     coWinnersHold,
     currentClueInfo,
     currentFinal,
+    finalCostNothing,
     nameList,
     ownPlayers,
     partnerSteal,
@@ -1007,7 +1008,10 @@
                     {/if}
                   </div>
                   {#if res}
-                    <div class="spot-result {res}" in:scale={{ start: 2, duration: 350 }}>{res === 'right' ? '✔ CORRECT' : '✘ WRONG'}</div>
+                    <!-- (Misses cost nothing: a wrong one took nothing, and says so on the same line.) -->
+                    <div class="spot-result {res}" in:scale={{ start: 2, duration: 350 }} data-spot-result
+                      >{res === 'right' ? '✔ CORRECT' : finalCostNothing(session, spotlight.id) ? `✘ WRONG · ${formatPoints(0, sym)}` : '✘ WRONG'}</div
+                    >
                   {:else}
                     <!-- Its room kept: the card doesn't jump when the result comes in. -->
                     <div class="spot-hold" aria-hidden="true">✔ CORRECT</div>
@@ -2151,6 +2155,8 @@
     font-weight: 900;
     padding: 4px 30px;
     border-radius: 14px;
+    /* (One line, "✘ WRONG · $0" too: the card keeps its height.) */
+    white-space: nowrap;
   }
   .spot-hold {
     visibility: hidden;

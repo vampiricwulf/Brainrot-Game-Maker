@@ -53,6 +53,7 @@
     partnerPickStep,
     partnerRoles,
     partnerRules,
+    noLoss,
     partnerShares,
     partnerVerdict,
     partWho,
@@ -93,6 +94,7 @@
   import { autoSentMark, cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
   import { cardWindow } from '../../lib/cardwindow.svelte';
   import { cardsOut, sendCard } from '../../lib/sentcards';
+  import { missesFreeNow } from '../../lib/rules';
   import { dropMenu } from '../../lib/menustate.svelte';
   import { announce } from '../../lib/announce';
   import { copyText } from '../standings';
@@ -329,9 +331,9 @@
   const verdict = $derived(partnerVerdict(s, marks));
   /** Enter and Shift+Enter judge (nobody picked) once the clock runs: the buttons show their keys then. */
   const judgeKeys = $derived(s.stage === 'live' && !verdict.judged);
-  /** What ✔ Got it and ✘ Missed give now: to whoever of the two isn't scored yet. */
+  /** What ✔ Got it and ✘ Missed give now: to whoever of the two isn't scored yet (a miss nothing, if misses cost nothing). */
   const gotShares = $derived(partnerShares(value, rules, s, true, marks));
-  const missShares = $derived(partnerShares(value, rules, s, false, marks));
+  const missShares = $derived(partnerShares(value, noLoss(rules, missesFreeNow(game, session)), s, false, marks));
   /**
    * Steal on a miss (partner-clues spec §8.3): ✘ Missed let the others answer it, the two locked out. Who can still steal
    * it (not one of the two, nor one who missed the steal), and who did.

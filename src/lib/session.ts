@@ -13,6 +13,7 @@ import {
   partnerReason,
   partnerRoles,
   partnerRules,
+  noLoss,
   partnerShares,
   partSides,
   resetRecipients,
@@ -20,7 +21,7 @@ import {
   stealOn,
   takeBack,
 } from './partner';
-import { missesFree } from './rules';
+import { missesFree, missesFreeNow } from './rules';
 import { dropOverCards, repairSentCards } from './sentcards';
 import { dealForViewers, repairDeal } from './deals';
 import {
@@ -837,9 +838,14 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
       : { giver: name(roles.giver), guesser: name(roles.guesser), solo: roles.solo };
   const reason = `${clueReason(game, ref)} (${partnerReason(rules, names)})`;
   const events: ScoreEvent[] = [];
-  for (const { id, points } of partnerShares(value, rules, s, got, clueMarks(session, s.clue, s.at ?? 0))) {
+  const marks = clueMarks(session, s.clue, s.at ?? 0);
+  // Misses cost nothing: a miss takes nobody's points (as "No penalty"), each 0 keeping what their share would have taken.
+  const free = !got && missesFreeNow(game, session);
+  const lost = Object.fromEntries(partnerShares(value, rules, s, got, marks).map((x) => [x.id, x.points]));
+  for (const { id, points } of partnerShares(value, noLoss(rules, free), s, got, marks)) {
     const scored = points ? applyScore(session, game, [id], points, reason, s.clue, false, batchId) : [];
-    events.push(...(scored.length ? scored : logZero(session, [id], reason, s.clue, got, batchId)));
+    const stake = free && lost[id] < 0 ? -lost[id] : undefined;
+    events.push(...(scored.length ? scored : logZero(session, [id], reason, s.clue, got, batchId, stake)));
   }
   const guesser = roles.guesser;
   if (
@@ -1146,6 +1152,18 @@ export function randomizeDailyDoubles(round: BoardRound, count: number, rand = M
 /** clueId that tags a Final round's score events (so re-judging finds the earlier one). */
 export function finalTag(roundId: string): string {
   return `final:${roundId}`;
+}
+
+/**
+ * The player's Final judgment that counts now was a miss that cost nothing (Misses cost nothing, something wagered): the
+ * stage says "✘ WRONG · $0". By the judgment itself, so a rule changed since, or an Undo, keeps what it says true.
+ */
+export function finalCostNothing(session: Pick<Session, 'scoreLog' | 'final'>, playerId: string): boolean {
+  const f = session.final;
+  if (!f?.roundId || f.results[playerId] !== 'wrong') return false;
+  const tag = finalTag(f.roundId);
+  const e = [...session.scoreLog].reverse().find((x) => !x.undone && x.playerId === playerId && x.clueId === tag);
+  return !!e && e.delta === 0 && !!e.stake;
 }
 
 /** The Final round state that score events tagged `tag` belong to (the one being played, or one put away). */
@@ -1541,10 +1559,14 @@ export function finalJudge(session: Session, game: Game, playerId: string, right
   const wager = f.wagers[playerId] ?? 0;
   f.results[playerId] = right ? 'right' : 'wrong';
   f.shown[playerId] = true;
-  let [e] = applyScore(session, game, [playerId], right ? wager : -wager, finalName(round), tag);
+  // Misses cost nothing (the Final's own rule, else the game's): wrong takes nothing, the wager kept as what was at stake.
+  const free = !right && missesFree(game, session.currentRound);
+  let [e] = free ? [] : applyScore(session, game, [playerId], right ? wager : -wager, finalName(round), tag);
   // Nothing to add or take (a 0 wager, or no points left to lose): logged all the same, so Undo takes it back too.
   if (!e) {
     e = { id: newId(), ts: Date.now(), playerId, delta: 0, reason: finalName(round), clueId: tag, round: session.currentRound };
+    const stake = free ? stakeOf(wager) : 0;
+    if (stake) e.stake = stake;
     session.scoreLog.push(e);
     clearRedo(session);
   }

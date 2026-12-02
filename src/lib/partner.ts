@@ -114,6 +114,16 @@ export function tilePoints(rules: PartnerRules, value: number, got: boolean): Re
 }
 
 /**
+ * The clue's rules with a miss costing nobody anything when `free` (Misses cost nothing): its losing shares 0, as the
+ * Points choice "No penalty" has them, so a miss scores one way whichever says so. (Not free: the rules as they are.)
+ */
+export function noLoss(rules: PartnerRules, free: boolean): PartnerRules {
+  if (!free) return rules;
+  const m = rules.missed;
+  return { ...rules, missed: { giver: Math.max(0, m.giver), guesser: Math.max(0, m.guesser) } };
+}
+
+/**
  * Steal on a miss is on for the clue (partner-clues spec §8.3): its own say, else ⚖ Game rules' "A miss on a partner
  * clue lets the others steal it".
  */

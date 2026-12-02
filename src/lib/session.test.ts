@@ -96,6 +96,7 @@ import {
   switchNet,
   switchChain,
   logZero,
+  finalCostNothing,
 } from './session';
 import { finalNextStep, lastAction, logged, redoAction, revealStep, setPicker, undoAction } from './toolset';
 import { timelineRows } from './timeline';
@@ -2392,5 +2393,46 @@ describe('Misses cost nothing: a forgiven miss keeps its stake', () => {
     expect(back.scoreLog[0].stake).toBe(200);
     switchPast(back, game, e.id);
     expect(score(back, a)).toBe(200);
+  });
+});
+
+describe('Misses cost nothing in a Final', () => {
+  function atReveals(free: { game?: boolean; round?: boolean }) {
+    const s = setup();
+    const { game, session, a } = s;
+    if (free.game) game.settings.missesFree = true;
+    if (free.round !== undefined) (game.rounds[1] as FinalRound).missesFree = free.round;
+    applyScore(session, game, [a], 1000, 'x');
+    goToRound(session, game, 1);
+    session.final!.wagers[a] = 600;
+    finalNext(session, game);
+    finalNext(session, game);
+    finalNext(session, game);
+    return s;
+  }
+
+  it('a wrong Final costs nothing, with the wager at stake; judged right again it gives the wager; Undo works', () => {
+    const { game, session, a } = atReveals({ game: true });
+    finalJudge(session, game, a, false);
+    const e = session.scoreLog.at(-1)!;
+    expect([score(session, a), e.delta, e.right, e.stake]).toEqual([1000, 0, false, 600]);
+    expect(finalCostNothing(session, a)).toBe(true);
+    finalJudge(session, game, a, true);
+    expect(score(session, a)).toBe(1600);
+    expect(finalCostNothing(session, a)).toBe(false);
+    undo(session);
+    expect(score(session, a)).toBe(1000);
+    // (The rule turned off since: the stage still says what the judgment did.)
+    delete game.settings.missesFree;
+    expect(finalCostNothing(session, a)).toBe(true);
+  });
+
+  it('the Final’s own rule beats the game’s', () => {
+    const asUsual = atReveals({ game: true, round: false });
+    finalJudge(asUsual.session, asUsual.game, asUsual.a, false);
+    expect(score(asUsual.session, asUsual.a)).toBe(400);
+    const own = atReveals({ round: true });
+    finalJudge(own.session, own.game, own.a, false);
+    expect(score(own.session, own.a)).toBe(1000);
   });
 });

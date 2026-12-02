@@ -6,6 +6,7 @@ import { jeopardyGame } from './testgame';
 import { gameRules, setSlideText, type BoardRound, type PartnerRules, type PartnerState } from './model';
 import {
   marksText,
+  noLoss,
   partnerPlayers,
   partnerReason,
   partnerShares,
@@ -302,5 +303,33 @@ describe('saved and read back', () => {
     session.partner = { clue: clue.id, at: 'soon' as unknown as number, stage: 'live', giver: 'partner', pickerId: 'a', partnerId: 'b' };
     migrateSession(session, g);
     expect(session.partner).toEqual({ clue: clue.id, stage: 'live', giver: 'partner', pickerId: 'a', partnerId: 'b' });
+  });
+});
+
+describe('Misses cost nothing on a partner clue', () => {
+  it('noLoss: a miss’s losing shares become 0, as “No penalty” has them (a got share stays)', () => {
+    const rules = rulesOf('describe');
+    expect(noLoss(rules, false)).toBe(rules);
+    expect(pts(partnerShares(400, noLoss(rules, true), pair(), false))).toEqual({ b: 0, a: 0 });
+    expect(pts(partnerShares(400, noLoss(rules, true), pair(), true))).toEqual({ b: 400, a: 200 });
+  });
+
+  it('✘ Missed gives each a 0 with what was at stake, the same marks as “No penalty”; ✔ after it gives the shares', () => {
+    const free = setup();
+    free.g.settings.missesFree = true;
+    const events = judgePartner(free.session, free.g, false, 400);
+    expect(events.map((e) => [e.playerId, e.delta, e.right, e.stake])).toEqual([
+      ['b', 0, false, undefined],
+      ['a', 0, false, 200],
+    ]);
+    const none = setup();
+    setPartnerPoints(none.clue, 'none');
+    const plain = judgePartner(none.session, none.g, false, 400);
+    expect(plain.map((e) => [e.playerId, e.delta, e.right])).toEqual(events.map((e) => [e.playerId, e.delta, e.right]));
+    // Undo, then ✔ Got it: the shares as ever.
+    undo(free.session);
+    expect(clueMarks(free.session, free.clue.id)).toEqual({});
+    judgePartner(free.session, free.g, true, 400);
+    expect(clueMarks(free.session, free.clue.id)).toEqual({ b: { right: true, delta: 400 }, a: { right: true, delta: 200 } });
   });
 });

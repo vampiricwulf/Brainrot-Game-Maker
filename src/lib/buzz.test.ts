@@ -1208,6 +1208,17 @@ describe('the Final’s typed answers (finalAnswerAsk, and its question in hostS
     expect(finalAnswerAsk(game, session)!.seats.some((x) => x.verdict)).toBe(false);
   });
 
+  it('Misses cost nothing: a wrong Final reaches the phone as wrong with no points (an old phone page reads “✘ Wrong”)', () => {
+    const { game, session } = setup();
+    game.settings.missesFree = true;
+    finalNext(session, game);
+    session.final!.answers = { a: { text: 'Adams', n: 1 }, b: { text: 'Washington', n: 1 } };
+    finalNext(session, game);
+    finalNext(session, game);
+    finalJudge(session, game, 'b', false);
+    expect(finalAnswerAsk(game, session)!.seats[1].verdict).toEqual({ right: false, delta: 0 });
+  });
+
   it('the phones get the Final’s question and caption only with its answers asked, never what viewers can’t see yet', () => {
     const { game, session, round } = setup();
     finalNext(session, game);

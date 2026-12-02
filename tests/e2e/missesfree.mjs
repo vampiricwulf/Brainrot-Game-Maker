@@ -11,6 +11,10 @@ import {
   boardIn,
   boardTilesIn,
   failureShots,
+  finalControlsIn,
+  mainButton,
+  revealAnyway,
+  statusLineIn,
   hostPanelIn,
   launchChromium,
   leaveAnswer,
@@ -35,6 +39,13 @@ const tile = (i) => boardTilesIn(boardIn(stageBoxIn(page))).nth(i);
 const chip = (i = 0) => playerRowsIn(page).nth(i);
 const money = (/** @type {string} */ t) => Number(t.trim().replace('−', '-').replace(/[$,]/g, ''));
 const scoreOf = async (i = 0) => money(await chip(i).locator('.score').innerText());
+/** Player `i`'s score as the saved session has it (the Final's screens have no player rows), once autosave holds it. */
+async function savedScore(i = 0) {
+  const s = await stored(page);
+  const p = s?.session?.players?.[i] ?? s?.players?.[i];
+  const log = s?.session?.scoreLog ?? s?.scoreLog ?? [];
+  return (p?.startScore ?? 0) + log.filter((e) => !e.undone && e.playerId === p?.id).reduce((n, e) => n + e.delta, 0);
+}
 const opened = () => page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
 /** Back to the board from an open clue (its ▦ Done ▶ board, past the check's "anyway"). */
 async function toBoard() {
@@ -150,6 +161,54 @@ try {
     .click();
   await until(async () => (await scoreOf(1)) === before - 200);
   assert(true, `round two’s own “as usual” beats the game’s rule: ✘ takes $200 (${before} → ${await scoreOf(1)})`);
+
+  section('A wrong Final costs nothing: the stage says ✘ WRONG · $0, the card the same height');
+  await toBoard();
+  await sleep(450);
+  await roundNavIn(page)
+    .getByRole('button', { name: /^Final Jeopardy!/ })
+    .or(roundNavIn(page).getByRole('button', { name: 'Next round ▶' }))
+    .first()
+    .click();
+  await leaveAnswer(page).waitFor();
+  await sleep(450);
+  await leaveAnswer(page).evaluate((e) => /** @type {HTMLElement} */ (e).click());
+  await finalControlsIn(page).locator('.wagers').or(stageBoxIn(page).locator('.title-card')).first().waitFor();
+  if (await stageBoxIn(page).locator('.title-card').count()) await page.keyboard.press('n');
+  const wagers = finalControlsIn(page).locator('.wagers input[data-wager]');
+  await wagers.first().waitFor();
+  for (let i = 0; i < (await wagers.count()); i++) await wagers.nth(i).fill('100');
+  const ann = await savedScore(0);
+  await page.keyboard.press('n');
+  await statusLineIn(page, { hasText: 'Question on screen' }).waitFor();
+  await mainButton(page, '👁 Reveal answer').click();
+  await revealAnyway(page);
+  await statusLineIn(page, { hasText: 'Answer on screen' }).waitFor();
+  await page.keyboard.press('n');
+  await statusLineIn(page, { hasText: 'Player reveals' }).waitFor();
+  // (Lowest score first: Player 1.)
+  await page.keyboard.press('n');
+  await stageBoxIn(page).locator('.spot-wager', { hasText: '$100' }).waitFor();
+  const card = stageBoxIn(page).locator('.spot');
+  const was = await card.boundingBox();
+  await page.keyboard.press('x');
+  const result = stageBoxIn(page).locator('[data-spot-result]');
+  await result.waitFor();
+  await sleep(500);
+  const now = await card.boundingBox();
+  await sleep(1500); // (autosave)
+  assert(
+    (await result.innerText()).trim() === '✘ WRONG · $0' && (await savedScore(0)) === ann,
+    `the stage says “${(await result.innerText()).trim()}” and the score stays ${ann} (${await savedScore(0)})`,
+  );
+  assert(Math.round(was?.height ?? 0) === Math.round(now?.height ?? -1), `the card keeps its height (${was?.height} → ${now?.height})`);
+  // Judged right again: the wager given, and Ctrl+Z back to the $0.
+  await page.keyboard.press('c');
+  await until(async () => (await savedScore(0)) === ann + 100, { timeout: 10_000, every: 200 });
+  await page.keyboard.press('Control+z');
+  await until(async () => (await savedScore(0)) === ann, { timeout: 10_000, every: 200 });
+  await stageBoxIn(page).locator('[data-spot-result]', { hasText: '✘ WRONG · $0' }).waitFor();
+  assert(true, 'judged right again it gives the $100; Ctrl+Z puts the ✘ $0 back');
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);
   console.log('missesfree: all passed');
