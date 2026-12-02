@@ -55,7 +55,9 @@
   let barEl = $state<HTMLElement>();
   /** A score that changes counts to its new value (at once with Reduce motion on stream). */
   const ticker = new ScoreTicker(() => calmHere(barEl));
-  $effect(() => ticker.to(Object.fromEntries(session.players.map((p) => [p.id, score(session, p.id)]))));
+  /** Nothing scored yet in this game: the scores show as they are (a plate shown before was another game's). */
+  const fresh = $derived(!session.scoreLog.length);
+  $effect(() => ticker.to(Object.fromEntries(session.players.map((p) => [p.id, score(session, p.id)])), fresh));
   $effect(() => () => ticker.stop());
   /**
    * Every score as its plate shows it, short enough for the plate's room (its padding is .score's below: 24px on a pill
@@ -63,7 +65,7 @@
    */
   const shown = $derived(
     plateScores(
-      session.players.map((p) => ticker.at(p.id, score(session, p.id))),
+      session.players.map((p) => ticker.at(p.id, score(session, p.id), fresh)),
       sym,
       reserve,
       1920,

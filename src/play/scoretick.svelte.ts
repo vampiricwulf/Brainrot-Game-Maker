@@ -33,19 +33,22 @@ export class ScoreTicker {
     this.#calm = calm;
   }
 
-  /** The score to show for this player now (`score`: theirs as it is). */
-  at(id: string, score: number): number {
-    return this.#shown[id] ?? lastShown.get(id) ?? score;
+  /** The score to show for this player now (`score`: theirs as it is; `snap`: as `to`'s). */
+  at(id: string, score: number, snap = false): number {
+    return this.#shown[id] ?? (snap ? score : (lastShown.get(id) ?? score));
   }
 
-  /** The scores as they are now: each that changed counts to its new value (at once when calm). */
-  to(scores: Record<string, number>): void {
+  /**
+   * The scores as they are now: each that changed counts to its new value (at once when calm, or `snap`: nothing scored
+   * yet in this game, so what a plate showed before is another game's).
+   */
+  to(scores: Record<string, number>, snap = false): void {
     // (In an effect: it follows the scores, not each frame's count.)
-    untrack(() => this.#to(scores));
+    untrack(() => this.#to(scores, snap));
   }
-  #to(scores: Record<string, number>): void {
+  #to(scores: Record<string, number>, snap: boolean): void {
     const now = performance.now();
-    const calm = this.#calm();
+    const calm = snap || this.#calm();
     for (const [id, score] of Object.entries(scores)) {
       const from = this.#shown[id] ?? lastShown.get(id) ?? score;
       const run = this.#runs.get(id);

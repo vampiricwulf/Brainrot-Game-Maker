@@ -280,8 +280,13 @@
   /** The spotlit player's total on their card counts to its new one once they're judged (as the plates do). */
   let spotScoreEl = $state<HTMLElement>();
   const spotTicker = new ScoreTicker(() => calmHere(spotScoreEl));
+  // (A new spotlight starts on their score as it is: it counts only when they're judged.)
+  let spotFor = $state('');
   $effect(() => {
-    if (spotlight) spotTicker.to({ [spotlight.id]: score(session, spotlight.id) });
+    if (!spotlight) return;
+    const id = spotlight.id;
+    spotTicker.to({ [id]: score(session, id) }, untrack(() => spotFor) !== id);
+    spotFor = id;
   });
   $effect(() => () => spotTicker.stop());
   /**
@@ -1007,7 +1012,9 @@
                     <!-- Its room kept: the card doesn't jump when the result comes in. -->
                     <div class="spot-hold" aria-hidden="true">✔ CORRECT</div>
                   {/if}
-                  <div class="spot-score" bind:this={spotScoreEl}>{formatPoints(spotTicker.at(spotlight.id, score(session, spotlight.id)), sym)}</div>
+                  <div class="spot-score" bind:this={spotScoreEl}
+                    >{formatPoints(spotTicker.at(spotlight.id, score(session, spotlight.id), spotFor !== spotlight.id), sym)}</div
+                  >
                 </div>
               {/key}
             {/if}
@@ -1712,7 +1719,7 @@
   }
   /* After a miss: each player a filled chip, those who missed it dimmed and struck through. */
   .everyone.reopened {
-    max-width: 1700px;
+    max-width: 1300px;
     gap: 14px;
     overflow: hidden;
   }

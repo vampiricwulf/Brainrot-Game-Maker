@@ -51,6 +51,18 @@ describe('the plates’ scores', () => {
     t.stop();
   });
 
+  it('a new game (nothing scored yet) shows its scores as they are, not counting from the last game’s', () => {
+    const last = new ScoreTicker(() => false);
+    last.to({ d: 3000 });
+    last.stop();
+    const t = new ScoreTicker(() => false);
+    expect(t.at('d', 0, true)).toBe(0);
+    t.to({ d: 0 }, true);
+    expect(t.at('d', 0)).toBe(0);
+    expect(frames.length).toBe(0);
+    t.stop();
+  });
+
   it('with motion reduced, change at once', () => {
     const t = new ScoreTicker(() => true);
     t.to({ b: 100 });
