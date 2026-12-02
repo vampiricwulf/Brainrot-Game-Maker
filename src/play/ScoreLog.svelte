@@ -138,7 +138,7 @@
   function fixItems(events: ScoreEvent[]): MenuEntry[] {
     const live = events.filter((e) => !e.undone);
     const who = live[0]?.playerId;
-    if (!who || live.some((e) => e.playerId !== who || inStep.has(e.id)) || removed.has(who) || !byId[who]) return [];
+    if (!who || live.some((e) => e.playerId !== who || inStep.has(e.id) || e.clueId?.startsWith('final:')) || removed.has(who) || !byId[who]) return [];
     const done = (made: ScoreEvent[] | null) => {
       if (made?.length) announce(`Now ${describeStep(session, made, sym, hide)}`);
     };

@@ -369,6 +369,27 @@ try {
   await page.keyboard.press('Control+z');
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Category 1 for $200, played');
   assert(await isUsed(0), 'Ctrl+Z closes it again');
+  // With another clue open, an Undo reaching that close only puts its tile back: the open clue's countdown and the
+  // player picked on it stay.
+  await page.waitForTimeout(1100);
+  await tile(2).click();
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
+  await page.keyboard.press('t');
+  await page.locator('.tc .left').waitFor();
+  await page.keyboard.press('2');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  assert(
+    (await toast()).startsWith('Undid Category 1 $200 closed') && (await page.locator('.tc .left').count()) === 1 && (await selected()) === 1,
+    `an Undo of another clue's close leaves the open clue's countdown and pick (${await toast()})`,
+  );
+  await page.keyboard.press('Control+Shift+z');
+  await page.locator('.tc button[title="Hide the countdown"]').click();
+  await page.keyboard.press('2');
+  await page.keyboard.press('Shift+Escape');
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  assert(await isUsed(0), 'and its Redo marks that tile played again');
+
   // Another tile opened since (and put back): ↶ Reopen only puts it back on the board, saying who keeps points, and
   // the panel's strip offers to take them back.
   await page.waitForTimeout(1100);

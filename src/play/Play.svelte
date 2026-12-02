@@ -3095,8 +3095,11 @@
     flashIt: () => flashCheck(),
   });
 
+  /** Which clue is open now (null: none), so an Undo or Redo can tell whether it opened or closed one. */
+  const openNow = () => (session.phase === 'clue' ? clueKey(session.currentClue) : null);
   /**
-   * A step that closed a clue (▦ Done ▶ board) or opened one again (↶ Reopen), undone or redone: the panel follows, as
+   * A step that closed a clue (▦ Done ▶ board) or opened one again (↶ Reopen), undone or redone, that opened or closed it
+   * (not one that only put its tile back, with another clue open): the panel follows, as
    * the clue opening or ▦ Done would. Opened again, whoever was answering (or playing the Daily Double) still is, and
    * the Amount is the clue's (the buzzers come back by themselves, from the clue's saved state).
    */
@@ -3545,12 +3548,13 @@
     const next = nextUndo(session);
     if (next?.log === 'action') {
       const was = session.partner?.stage;
+      const clueWas = openNow();
       const a = undoAction(session, game)!;
       undone.push({ log: 'action', id: a.id });
       pairClockFollow(was);
       resetFollow(a, true);
       clockFollow(a, true);
-      clueFollow(a);
+      if (openNow() !== clueWas) clueFollow(a);
       // A Daily Double's player back (taken out, then the Undo): picked again, for its ✔ / ✘ and Enter.
       const dd = session.phase === 'clue' ? session.dd : null;
       if (dd?.stage === 'question' && dd.playerId && !selected.length) selected = [dd.playerId];
@@ -3587,12 +3591,13 @@
     };
     if (redoFrom(session, undone) === 'action') {
       const was = session.partner?.stage;
+      const clueWas = openNow();
       const a = redoAction(session, game);
       pairClockFollow(was);
       if (a) {
         resetFollow(a, false);
         clockFollow(a, false);
-        clueFollow(a);
+        if (openNow() !== clueWas) clueFollow(a);
       }
       if (a) return after(`${stepText(a, !dual)}${inRound(a)}`);
     }
@@ -3639,12 +3644,16 @@
   /** 🕘 History's ↶ Undo to here: undo every step newer than the row (a roll or a change undone in Scores marks a moment). */
   function undoBackTo(row: TimelineRow): void {
     const moment = row.kind === 'roll' || (row.kind === 'score' && row.state === 'off');
+    const wasOpen = openNow();
     let n = 0;
     // Undo goes newest first, so the row is reached once everything newer is undone.
     for (let next = nextUndo(session); next && next.id !== row.id && (moment ? next.ts > row.ts : next.ts >= row.ts) && n < 1000; next = nextUndo(session)) {
       if (!undoOnce()) break;
       n++;
     }
+    // A clue an Undo of its ▦ Done opened again, though it was opened after the row: back to the board, its tile to play
+    // (as it was then).
+    if (openNow() && openNow() !== wasOpen && (session.clueAt ?? 0) > row.ts) back(true);
     if (n) toast(`Undid ${n} step${n === 1 ? '' : 's'} (back to ${clock(row.ts)})`, 4000);
   }
 

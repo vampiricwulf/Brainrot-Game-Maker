@@ -728,8 +728,16 @@ export function switchVerdict(
  * stays as it is. Returns the new changes (none: nothing counted to move, or `to` isn't playing).
  */
 export function giveTo(session: Session, ids: Id[], to: Id): ScoreEvent[] {
+  // (Not a Final's judgments: each player has one, and its rows re-judge it.)
   const was = session.scoreLog.filter((e) => ids.includes(e.id) && !e.undone);
-  if (!was.length || new Set(was.map((e) => e.playerId)).size > 1 || was[0].playerId === to || !session.players.some((p) => p.id === to)) return [];
+  if (
+    !was.length ||
+    was.some((e) => e.clueId?.startsWith('final:')) ||
+    new Set(was.map((e) => e.playerId)).size > 1 ||
+    was[0].playerId === to ||
+    !session.players.some((p) => p.id === to)
+  )
+    return [];
   const batchId = newId();
   const ts = Date.now();
   const out = was.map((e): ScoreEvent => {

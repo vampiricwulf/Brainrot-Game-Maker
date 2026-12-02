@@ -2172,6 +2172,9 @@ describe('⇄ Give to… and ⇄ Switch to ✔ / ✘ on a past score change', ()
     // Nothing to move: to the same player, or one already moved.
     expect(giveTo(session, [moved[0].id], a)).toEqual([]);
     expect(giveTo(session, [e.id], a)).toEqual([]);
+    // Nor a Final's judgment (its rows re-judge it).
+    const [f] = applyScore(session, game, [b], 300, 'Final', 'final:r_final');
+    expect(giveTo(session, [f.id], a)).toEqual([]);
   });
 
   it('switches a past verdict on a clue, ✘ to ✔, as one step', () => {
