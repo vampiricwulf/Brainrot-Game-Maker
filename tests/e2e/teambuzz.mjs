@@ -754,8 +754,8 @@ try {
   await host.getByRole('button', { name: 'Exit' }).click();
   await host.waitForTimeout(450);
   await host.getByRole('button', { name: 'Discard & leave', exact: true }).click();
-  await ann.locator('main').getByText('The game is over').waitFor();
-  assert(true, 'Discard & leave closes the room');
+  await ann.locator('main').getByText('The room closed mid-game').waitFor();
+  assert(await ann.locator('#msg-code-in').isVisible(), 'Discard & leave closes the room: a phone mid-game says so, with a box for the new code');
 
   // ---------- Sample teams in a room kept for the same game: Ctrl+Z of a rule leaves them listed ----------
   await host.getByRole('button', { name: '▶ Play' }).click();
