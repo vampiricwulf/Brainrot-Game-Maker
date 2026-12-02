@@ -1,5 +1,6 @@
 <!--
-  Host panel: "📱 3/4", the phones joined. Click for the list (kick, people asking to join), the code and the link. It
+  Host panel: "📱 3/4", the phones joined. Click for the list (kick, people asking to join), the code and the link. A
+  room started again mid-game, with phones not back in it ("· 2 not back"): 📺 Show the new code (`onshowcode`). It
   drops from the chip, always whole in the window and over everything else (see anchored.ts). In a single window it
   stays in the host panel (which grows for it), scrolling if it must, so it doesn't cover the stage viewers see; with an
   audience window it may go over the stage's preview.
@@ -25,6 +26,9 @@
     onlock,
     onkickmember,
     onmove,
+    notBack = [],
+    newCodeShown = false,
+    onshowcode,
   }: {
     session: Session;
     settings: GameSettings;
@@ -38,6 +42,12 @@
     /** Teams: take one person off their team / put them on another. */
     onkickmember: (seatId: string, member: string, name: string) => void;
     onmove: (member: string, seatId: string, name: string) => void;
+    /** A room started again mid-game: the players (teams) whose phone isn't in it yet, by name. */
+    notBack?: string[];
+    /** 📺 Show the new code is up (the cover, with the new code on it). */
+    newCodeShown?: boolean;
+    /** 📺 Show the new code (true), or take it down (false). */
+    onshowcode?: (on: boolean) => void;
   } = $props();
 
   let open = $state(false);
@@ -73,7 +83,7 @@
           ? '📱 ⚠ Phones not connected'
           : remote.status === 'error'
             ? '📱 ⚠ Room lost'
-            : `📱 ${settings.buzzTeams ? `${people} ${people === 1 ? 'person' : 'people'} · ` : ''}${joined}/${session.players.length}${settings.buzzTeams ? ' teams' : ''}${asking ? ` · ${asking} asking` : ''}${full ? ' · room full' : ''}`,
+            : `📱 ${settings.buzzTeams ? `${people} ${people === 1 ? 'person' : 'people'} · ` : ''}${joined}/${session.players.length}${settings.buzzTeams ? ' teams' : ''}${asking ? ` · ${asking} asking` : ''}${full ? ' · room full' : ''}${notBack.length && onshowcode ? ` · ${notBack.length} not back` : ''}`,
   );
 </script>
 
@@ -83,7 +93,7 @@
   <button
     class="small chip"
     class:warn={trouble}
-    class:ask={asking > 0}
+    class:ask={asking > 0 || (!!onshowcode && notBack.length > 0)}
     aria-expanded={open}
     aria-controls="phone-pop"
     bind:this={chip}
@@ -123,6 +133,23 @@
         {:else if remote.status === 'error'}
           <p class="warn small selectable" role="alert">⚠ {remote.error || 'Lost the buzzer room'}</p>
           <button class="small" onclick={onstart}>Start a new room</button>
+        {/if}
+        {#if onshowcode && (notBack.length || newCodeShown)}
+          <!-- A room started again mid-game: the phones not back ask for the new code, from the stream. -->
+          <div class="newcode" data-not-back>
+            <p class="small">
+              {notBack.length
+                ? `New room: ${notBack.join(', ')} ${notBack.length === 1 ? 'isn’t' : 'aren’t'} back yet. Their phones ask for the new code.`
+                : 'Every phone is back in the new room.'}
+            </p>
+            <button
+              class="small"
+              aria-pressed={newCodeShown}
+              onclick={() => onshowcode(!newCodeShown)}
+              title="Covers the stage (⬛ Cover) with the new code and link on it, even with the join code hidden from the stream. The game waits under it (the countdown, media, the buzzers). Esc takes it down, and it comes down by itself once every phone is back."
+              >📺 Show the new code</button
+            >
+          </div>
         {/if}
         <PhoneList {session} {max} {onadd} {onreject} {onkick} {onlock} teams={!!settings.buzzTeams} {onkickmember} {onmove} />
       {/if}
@@ -177,5 +204,14 @@
   }
   .warn {
     color: var(--warn);
+  }
+  .newcode {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 6px 8px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
   }
 </style>

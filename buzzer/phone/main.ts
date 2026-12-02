@@ -507,7 +507,23 @@ function ended(): void {
 }
 
 /**
- * A code typed in a code box (the first screen's, or the notice's when the room closed mid-game): joins it, starting
+ * The code form: on the first screen ("Room code"), or under the notice when the room closed mid-game (`underNotice`:
+ * "The new code", from the stream), emptied as it comes there. One form, so it's typed and turned down the same way.
+ */
+function placeCodeForm(underNotice: boolean): void {
+  const form = $('code-form');
+  const home = $(underNotice ? 's-msg' : 's-code');
+  if (form.parentElement === home) return;
+  home.insertBefore(form, underNotice ? $('msg-btn') : null);
+  $('code-label').textContent = underNotice ? 'The new code' : 'Room code';
+  if (underNotice) {
+    $<HTMLInputElement>('code-in').value = '';
+    $('code-err').textContent = '';
+  }
+}
+
+/**
+ * A code typed in the code box (on the first screen, or under the notice when the room closed mid-game): joins it, starting
  * afresh (nothing of the old room's seats, connection or game seen is kept; the name this browser saved is).
  */
 function submitCode(box: HTMLInputElement, err: HTMLElement): void {
@@ -1402,6 +1418,7 @@ function render(): void {
   $('sound').hidden = !(seatId && view?.you);
   // Cards go with the seat (and the game): only the buzz screen has them.
   if (notice || !(seatId && view?.you)) dropCards();
+  placeCodeForm(!!code && !!notice?.code);
   if (!code) return show('s-code');
   if (notice) {
     const fresh = $('s-msg').hidden;
@@ -1410,7 +1427,6 @@ function render(): void {
     const btn = $('msg-btn');
     btn.hidden = !notice.button;
     btn.textContent = notice.button?.label ?? '';
-    $('msg-code-form').hidden = !notice.code;
     say(`${notice.title}. ${notice.text}`);
     show('s-msg');
     // Desktop: the keys go to the notice as it comes up (its title, read first), not to its button: Space, pressed a
@@ -3213,10 +3229,6 @@ drawSound();
 $('code-form').addEventListener('submit', (e) => {
   e.preventDefault();
   submitCode($<HTMLInputElement>('code-in'), $('code-err'));
-});
-$('msg-code-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  submitCode($<HTMLInputElement>('msg-code-in'), $('msg-code-err'));
 });
 $('new-btn').addEventListener('click', () => {
   newForm = true;

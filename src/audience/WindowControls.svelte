@@ -1,31 +1,15 @@
 <!--
   The desktop app's audience and scores windows have no frame (nothing but the stage on stream): their own ✕ Close and a
-  strip along the top to drag the window by, only while the mouse moves over the window (src/lib/hoverreveal.ts). The
-  edges resize it as usual. Never a tooltip or a focus: nothing stays on screen once the mouse is still or away, and keys
-  keep going to the host.
+  strip along the top to drag the window by, only while the mouse moves over the window (`shown`: AudienceApp's one
+  src/lib/hoverreveal.ts timer, which shows the cursor and the host-left notice too). The edges resize it as usual.
+  Never a tooltip or a focus: nothing stays on screen once the mouse is still or away, and keys keep going to the host.
+  `note` (the host window closed): its words in the strip.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { hoverReveal } from '../lib/hoverreveal';
   import { toggleFullscreen } from '../lib/platform';
 
-  let { what }: { what: string } = $props();
-
-  let shown = $state(false);
-
-  onMount(() => {
-    const reveal = hoverReveal((v) => (shown = v));
-    const onmove = (e: MouseEvent) => reveal.move(e.screenX, e.screenY);
-    const onleave = () => reveal.leave();
-    window.addEventListener('mousemove', onmove);
-    document.documentElement.addEventListener('mouseleave', onleave);
-    return () => {
-      window.removeEventListener('mousemove', onmove);
-      document.documentElement.removeEventListener('mouseleave', onleave);
-      reveal.dispose();
-    };
-  });
+  let { what, shown, note = '' }: { what: string; shown: boolean; note?: string } = $props();
 
   async function thisWindow() {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
@@ -56,7 +40,9 @@
 {#if shown}
   <!-- (The window's own double-click toggles full-screen: the strip's is handled above, once.) -->
   <div class="controls" data-window-controls transition:fade={{ duration: 120 }}>
-    <div class="strip" role="presentation" onmousedown={drag} ondblclick={(e) => e.stopPropagation()}></div>
+    <div class="strip" role="presentation" onmousedown={drag} ondblclick={(e) => e.stopPropagation()}>
+      {#if note}<span class="note" data-window-note>{note}</span>{/if}
+    </div>
     <button
       type="button"
       class="close"
@@ -81,8 +67,25 @@
   }
   .strip {
     flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
     cursor: move;
+  }
+  /* (The strip still drags the window under its words.) */
+  .note {
+    pointer-events: none;
+    max-width: calc(100% - 16px);
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: rgba(229, 72, 77, 0.9);
+    color: #fff;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .close {
     width: 46px;

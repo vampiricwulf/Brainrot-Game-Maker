@@ -728,10 +728,12 @@ try {
   assert((await fetch(`${base}/api/rooms/${code}`)).status === 404, '⏹ Close the room… closes it once the host’s line is back');
   assert(
     (await p1.locator('main').getByText('The game is over').count()) === 0 &&
-      (await p1.locator('#msg-code-in').isVisible()) &&
+      (await p1.locator('#s-msg #code-in').isVisible()) &&
+      (await p1.locator('#code-in').count()) === 1 &&
+      (await p1.locator('#s-msg label[for="code-in"]').innerText()) === 'The new code' &&
       (await p1.locator('#msg-btn').isHidden()) &&
       (await p1.locator('main').innerText()).includes('type the new code from the stream here'),
-    'a phone that saw the game going is told the room closed mid-game, with a box for the new code (not "The game is over")',
+    'a phone that saw the game going is told the room closed mid-game, with the first screen’s code box for the new code (not "The game is over")',
   );
   await late.locator('main').getByText('The host closed this room').waitFor();
   assert(
@@ -753,16 +755,19 @@ try {
   );
 
   // ---------- The host starts a new room: the phone types its code in the notice's box, and is back in ----------
-  await p1.locator('#msg-code-in').fill('B');
-  await p1.locator('#msg-code-in').press('Enter');
-  await p1.locator('#msg-code-err').getByText('A room code is 4 letters').waitFor();
-  assert(await p1.locator('#msg-code-in').evaluate((el) => el === document.activeElement), 'a short code is turned down in the notice, the box keeps the keys');
+  await p1.locator('#s-msg #code-in').fill('B');
+  await p1.locator('#s-msg #code-in').press('Enter');
+  await p1.locator('#s-msg #code-err').getByText('A room code is 4 letters').waitFor();
+  assert(
+    await p1.locator('#s-msg #code-in').evaluate((el) => el === document.activeElement),
+    'a short code is turned down in the notice, the box keeps the keys',
+  );
   await host.getByRole('button', { name: '▶ Play' }).click();
   const code2 = await startRoomOn(card);
   assert(code2 !== code, `a new room (${code2})`);
   await p1.evaluate(() => localStorage.setItem('brainrot-buzzer:name', 'Zoe'));
-  await p1.locator('#msg-code-in').fill(code2.toLowerCase());
-  await p1.locator('#msg-code-in').press('Enter');
+  await p1.locator('#s-msg #code-in').fill(code2.toLowerCase());
+  await p1.locator('#s-msg #code-in').press('Enter');
   await p1.getByRole('heading', { name: 'Tap your name' }).waitFor();
   assert(
     new URL(p1.url()).pathname === `/${code2}` && (await p1.locator('#overlay').isHidden()) && (await p1.locator('#code').innerText()) === code2,

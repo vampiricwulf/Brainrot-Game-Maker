@@ -146,6 +146,7 @@
     oncancelclue,
     askcancel = null,
     onreopen,
+    onanswerkey,
     onundo,
     onredo,
     onnextround,
@@ -288,6 +289,11 @@
      * as it was (while no other tile opened since).
      */
     onreopen: (clueId: string, last?: boolean) => void;
+    /**
+     * 🖨 Answer key (Play's answerKey): the sheet in a window of its own, or saved as a file (`save`). One window: the
+     * status line's "check your 🖨 answer key" link while a clue's answer is hidden.
+     */
+    onanswerkey?: (save?: boolean) => void;
     onundo: () => void;
     onredo: () => void;
     onnextround: () => void;
@@ -530,6 +536,8 @@
       return `${more ? `${VERBS.nextSlide.label} (or a tap on the stage) shows the next slide` : 'The last slide: the blue button goes on (or two taps on the stage)'} · ${VERBS.prevSlide.label} the one before`;
     return `${more ? 'N (or a click on the stage) shows the next slide' : 'The last slide: N goes on (or two clicks on the stage)'} · Shift+N the one before`;
   });
+  /** The status line's link to the 🖨 Answer key (one window, a clue's answer hidden): see keyLink. */
+  const KEY_LINK = '🖨 answer key';
   /** What the status line says of the open clue: where it is. */
   const clueSay = $derived.by((): string => {
     if (toolOnly) return toolTileSay;
@@ -549,8 +557,14 @@
     // (One window: the host doesn't see it either, unlike with the audience window's preview. Said where nothing else is.)
     return partner?.stage === 'distribute'
       ? `Answer hidden · hand out the cards${sent}`
-      : `Answer hidden${dual ? '' : ' (one window: check your answer sheet)'}${sent}`;
+      : `Answer hidden${dual ? '' : ` (one window: check your ${KEY_LINK})`}${sent}`;
   });
+  /**
+   * One window, a clue's answer hidden: the status line's "check your 🖨 answer key" is a link to the sheet (in a window of
+   * its own), with 📄 Save beside it. Its words are in the line's words (`clueSay`, its tooltip and what's read out): the
+   * link is drawn in their place.
+   */
+  const keyLink = $derived(!!onanswerkey && !dual && clueSay.startsWith(`Answer hidden (one window: check your ${KEY_LINK})`));
   /** PARTNER UP!'s status line: what it waits on, in the main button's order (partnerPickStep), so the two agree. */
   const pickLine = $derived.by(() => {
     if (partner?.stage !== 'pick') return '';
@@ -1515,7 +1529,23 @@
       <!-- (Cut short on a narrow window, never wrapping the line: its tooltip has it whole. Cut to a sliver, it's hidden
            with the "·" before it.) -->
       <span class="say" class:muted={!session.revealed || toolOnly} class:revealed={session.revealed && !toolOnly} title={clueSay} use:tinyCut={clueSay}
-        >{clueSay}</span
+        >{#if keyLink && onanswerkey}{@const [before, after] = clueSay.split(KEY_LINK)}{before}<a
+            href="#answer-key"
+            class="keylink"
+            data-answer-key-link
+            title="Every clue and answer on a sheet in a window of its own, opened apart from this one: keep that window off your stream"
+            onclick={(e) => {
+              e.preventDefault();
+              // (Clicked with the mouse, it gives the keys back: 1, Enter after checking the sheet awards, as ever, never
+              // opening it again. Enter on it, reached with the keys, opens it: see Play's keys.)
+              if (e.detail) e.currentTarget.blur();
+              onanswerkey();
+            }}>{KEY_LINK}</a
+          >{after.startsWith(')') ? ')' : ''}<button
+            class="small ghost keysave"
+            onclick={() => onanswerkey(true)}
+            title="Save the answer key as a page to open on your phone or print">📄 Save</button
+          >{after.replace(/^\)/, '')}{:else}{clueSay}{/if}</span
       >
       {#if info.clue.hostNotes && !dual}<span class="notes" title="Host notes (viewers can see them in this window): {info.clue.hostNotes}"
           >📝 {info.clue.hostNotes}</span
@@ -3449,6 +3479,20 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  /* One window, a clue's answer hidden: "check your 🖨 answer key" (a link to the sheet) and 📄 Save, in the line's words:
+     cut short with them on a narrow window, never wrapping the line (the stage keeps its size). */
+  .keylink {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .keysave {
+    margin-left: 6px;
+    padding: 0 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    vertical-align: baseline;
   }
   /* One line, cut short (the whole note is in its tooltip): a long one doesn't push the row onto more lines, shrinking
      the stage viewers see. (It takes the row's room, not the spacer's.) */

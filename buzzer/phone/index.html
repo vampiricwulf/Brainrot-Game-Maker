@@ -28,8 +28,9 @@
     <main>
       <section id="s-code" hidden>
         <h1>Join a game</h1>
+        <!-- (The room closed mid-game: this form goes under the notice, for the new code: see main.ts render.) -->
         <form id="code-form">
-          <label for="code-in">Room code</label>
+          <label for="code-in" id="code-label">Room code</label>
           <input id="code-in" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="4" placeholder="BKTZ" />
           <button type="submit" class="primary">Join</button>
           <p id="code-err" class="err" role="alert"></p>
@@ -78,13 +79,8 @@
       <section id="s-msg" hidden>
         <h1 id="msg-title" tabindex="-1"></h1>
         <p id="msg-text"></p>
-        <!-- The room closed mid-game: the new code goes in here (the name and seat are picked again, nothing else lost). -->
-        <form id="msg-code-form" hidden>
-          <label for="msg-code-in">The new code</label>
-          <input id="msg-code-in" class="code-in" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="4" placeholder="BKTZ" />
-          <button type="submit" class="primary">Join</button>
-          <p id="msg-code-err" class="err" role="alert"></p>
-        </form>
+        <!-- The room closed mid-game: the first screen's code form comes in here for the new code (the name and seat are
+             picked again, nothing else lost). -->
         <button id="msg-btn" class="primary" hidden></button>
       </section>
 

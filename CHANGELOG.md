@@ -22,6 +22,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - **± Starting values** on the ▶ Play screen's 👥 Players, in a game with stats: each player's own starting stats under their row ("all mammals start with 4 gold"), blank for the stat's Start. In one window (this screen is on stream) 🔒 host-only stats aren't listed there: theirs are set in 📊 Stats & items › 🔒 Host-only starting values. (3a40ad69, 846927a2)
 - After 🏅 Rank, each placed player's phone says where they came ("🥈 2nd · +$3", gold for 1st), between clues too, until another tile opens. That line, and a buzz-in clue's verdict, also say what changed on that player's score plate in the same step, as the stream's pop does ("✔ Right! +$200 · 🎟 +1"). (b88831be)
 - A count on a score plate that changes during a clue or a slide (＋ Tickets, an item given) says so at the foot of the stage ("Ann 🎟 +1"), where before nothing showed it; the plates don't say it again when the board comes back. (c9019988)
+- **📺 Show answers** on a ✍ clue with multiple choices keeps the A–F choices on the stage, each with how many picked it ("Stockholm ×2"), the right one still lit; **📺 With names** adds who picked each under it. (42972b0a)
+- A buzzer room started again mid-game (📱 chip › Start a new room, after one was lost or closed): the 📱 chip says how many phones aren't back yet ("· 2 not back") and its list names them, with **📺 Show the new code**: the cover goes up with the new room's code and link on it, even if you hid the join code from the stream. `Esc` takes it down, and it comes down by itself once they're all back (a cover you put up yourself with `K` stays up, only the code comes off). On the phones, the box for the new code under "The room closed mid-game" is now the first screen's code box. (ab4b7a17, e49eac36)
 
 ### Changed
 
@@ -40,6 +42,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - One pop per plate: a player's score pop sits on their plate wherever the plates are up (the board, the Final's wagers and reveals, and now the ▭ scores window too), and a count on their plate that changed in the same step joins it ("✔ Ann +$200 · 🎟 +1") instead of a second pop. A newer pop takes the old one's place. With Reduce motion on stream the coin blip now shows for its moment, still. (c9019988)
 - Every number on the score plates counts to its new value: a round's headline counter and a game's or opponent's counter plate (🏦 Pot, the Boss's HP), as the scores already did. A round whose big number is another counter shows it as it is. (c9019988)
 - 🛒 Shop… on a board leaves the score plates in sight: the shop stops above the score bar, the buyer's plate is lit, and when their plate already shows what they pay with it says "Ann is shopping" instead of the balance again. RPG and board game rounds keep the whole stage. (c9019988)
+- In one window, a clue's status line says "Answer hidden (one window: check your 🖨 answer key)", and the 🖨 answer key there is a link: it opens the sheet in a window of its own (keep that one off your stream), with **📄 Save** beside it to save it as a file. (2b55ef15, c51b6843, b151b2fc)
+- The desktop app's audience and scores windows: the cursor, the ✕ and drag strip, and the "Host window closed" notice now come and go together, once the mouse has been still for 2 seconds, and that notice sits in the strip instead of a bar of its own. (97f186d3)
 
 ### Removed
 

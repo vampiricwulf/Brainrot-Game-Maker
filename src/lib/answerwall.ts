@@ -1,8 +1,10 @@
-// 📺 Show answers after the reveal (decision 20): the players' typed answers to the open clue, grouped, for the stage.
-// Pure: answerwall.test.ts. Only what the host put up (Session.answerWall), only once the answer is revealed, and
-// never who on a team typed it (an answer's `by`): a name is the seat's (the player's or the team's).
+// 📺 Show answers after the reveal (decision 20): the players' typed answers to the open clue, grouped, for the stage;
+// on a clue with multiple choices, how many picked each (the A–F strip stays, with the counts). Pure: answerwall.test.ts.
+// Only what the host put up (Session.answerWall), only once the answer is revealed, and never who on a team typed it
+// (an answer's `by`): a name is the seat's (the player's or the team's).
 import { answerRoundId } from './buzz';
-import { getClue, type Game, type Session } from './model';
+import { pickOf, usableChoices } from './choices';
+import { getClue, type Game, type Id, type Session } from './model';
 import { clueMarks, playerName } from './session';
 
 /**
@@ -24,24 +26,56 @@ export interface WallRow {
   names?: string[];
 }
 
+/** A choice's count on the stage's A–F strip: how many picked it, and with names on, who (in seat order). */
+export interface WallPick {
+  count: number;
+  names?: string[];
+}
+
+/**
+ * What 📺 Show answers puts on the stage: the answers grouped (`rows`, `more` that didn't fit), or on a clue with
+ * multiple choices `picks` (by choice id, every choice there: 0 when nobody picked it) and no rows: answers that name no
+ * choice aren't shown.
+ */
+export interface Wall {
+  rows: WallRow[];
+  more: number;
+  picks?: Record<Id, WallPick>;
+}
+
 /** How many answers the wall shows at most; the rest are "+N". */
 export const WALL_CAP = 8;
 
 /**
  * The answers wall for the stage, or null when there's none to show: the host hasn't put one up, it's for another clue
  * than the one open, or its answer isn't revealed (fail closed). Most written first (then in seat order), at most `cap`
- * rows; `more`: how many more answers (rows) didn’t fit ("+N").
+ * rows; `more`: how many more answers (rows) didn’t fit ("+N"). A clue with multiple choices: how many picked each
+ * (`picks`), as ✔ Judge all reads a pick (the choice sent, else the one its words name).
  */
-export function answerWall(game: Game, session: Session, cap = WALL_CAP): { rows: WallRow[]; more: number } | null {
+export function answerWall(game: Game, session: Session, cap = WALL_CAP): Wall | null {
   const wall = session.answerWall;
-  const open = session.currentClue ? getClue(game, session.currentClue)?.clue.id : undefined;
-  if (!wall || !open || wall.clue !== open || !session.revealed) return null;
+  const clue = session.currentClue ? getClue(game, session.currentClue)?.clue : undefined;
+  const open = clue?.id;
+  if (!wall || !clue || !open || wall.clue !== open || !session.revealed) return null;
   const sent = session.remote?.answers;
-  if (!sent || sent.id !== answerRoundId(session, open)) return { rows: [], more: 0 };
+  const fresh = !!sent && sent.id === answerRoundId(session, open);
+  const choices = clue.type === 'standard' && clue.everyone ? usableChoices(clue.choices) : [];
+  if (choices.length) {
+    const picks: Record<Id, WallPick> = Object.fromEntries(choices.map((c) => [c.id, wall.names ? { count: 0, names: [] } : { count: 0 }]));
+    for (const p of fresh ? session.players : []) {
+      const a = sent!.seats[p.id];
+      const id = a ? pickOf(a, choices) : null;
+      if (!id) continue;
+      picks[id].count++;
+      picks[id].names?.push(playerName(session, p.id));
+    }
+    return { rows: [], more: 0, picks };
+  }
+  if (!fresh) return { rows: [], more: 0 };
   const marks = clueMarks(session, open, session.clueAt ?? 0);
   const groups = new Map<string, { row: WallRow; right: number; wrong: number }>();
   for (const p of session.players) {
-    const text = sent.seats[p.id]?.text?.trim();
+    const text = sent!.seats[p.id]?.text?.trim();
     if (!text) continue;
     const key = normAnswer(text);
     const g = groups.get(key) ?? groups.set(key, { row: { text, count: 0 }, right: 0, wrong: 0 }).get(key)!;
@@ -60,8 +94,8 @@ export function answerWall(game: Game, session: Session, cap = WALL_CAP): { rows
 }
 
 /** The wall in `boxes` boxes: as it is when it fits, else one answer fewer, its last box "+N more". */
-export function fitWall(wall: { rows: WallRow[]; more: number }, boxes: number): { rows: WallRow[]; more: number } {
+export function fitWall(wall: Wall, boxes: number): Wall {
   if (!wall.more && wall.rows.length <= boxes) return wall;
   const rows = wall.rows.slice(0, boxes - 1);
-  return { rows, more: wall.more + wall.rows.length - rows.length };
+  return { ...wall, rows, more: wall.more + wall.rows.length - rows.length };
 }

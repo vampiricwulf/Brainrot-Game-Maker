@@ -212,6 +212,7 @@
   import type { RoomQueue } from '../lib/roomlink';
   import PhoneRoom from './PhoneRoom.svelte';
   import PhoneChip from './host/PhoneChip.svelte';
+  import { forgetNotBack, phonesBackState, phonesNotBack } from './host/phoneaway.svelte';
   import {
     applyScoreCard,
     openDice,
@@ -2069,6 +2070,53 @@
     onnextgame: () => onnextgame?.(),
   });
   const phonesOn = $derived(phones.phonesOn);
+  /**
+   * A room started again mid-game (the last one lost or closed): the seats whose phone isn't in it yet. Their phones say
+   * the room closed, with a box for the new code from the stream: the 📱 chip offers 📺 Show the new code.
+   */
+  const notBack = $derived(app.pregame || !phonesOn ? [] : phonesNotBack(session.players.map((p) => p.id)));
+  /** Where that wait is: 'back' only the moment the last of those phones is back in the room (see notBackState). */
+  const backState = $derived(app.pregame || !phonesOn ? 'none' : phonesBackState(session.players.map((p) => p.id)));
+  /** 📺 Show the new code raised the cover itself (it wasn't up already): taking the code down takes the cover down too. */
+  let coverForCode = false;
+  /**
+   * 📺 Show the new code: ⬛ Cover up with the new room's code and link on it (even with the join code hidden from the
+   * stream), or down again. It comes down with Esc, or by itself once every phone is back; K takes it down as any cover.
+   * A cover that was up already (K) stays up: only the code goes.
+   */
+  function showNewCode(on: boolean): void {
+    if (on) {
+      coverForCode = !app.live.cover;
+      app.live.cover = true;
+      app.live.coverCode = true;
+    } else {
+      delete app.live.coverCode;
+      if (coverForCode) app.live.cover = false;
+      coverForCode = false;
+    }
+  }
+  // The new code goes with the cover (K, the stage menu). Every phone back: the code comes down (and the cover it
+  // raised). Nobody left to wait for otherwise (the room gone too, phones off, their players removed, a reload): only the
+  // code goes, the cover stays. Then the wait is over: a phone gone later is 📵 offline, not "not back".
+  $effect(() => {
+    const code = !!app.live.coverCode;
+    const up = !!app.live.cover;
+    const state = backState;
+    untrack(() => {
+      if (code && !up) {
+        delete app.live.coverCode;
+        coverForCode = false;
+      } else if (code && state === 'back') {
+        const lifted = coverForCode;
+        showNewCode(false);
+        toast(`Every phone is back in the new room${lifted ? ': the cover came down' : ': the code is off the cover'}`, 4000);
+      } else if (code && state === 'none') {
+        delete app.live.coverCode;
+        coverForCode = false;
+      }
+      if (state !== 'waiting') forgetNotBack();
+    });
+  });
   const queueRows = $derived(phones.queueRows);
   const passNow = $derived(phones.passNow);
   const passed = $derived(phones.passed);
@@ -5684,6 +5732,8 @@
       (t === tabbedTo || t.matches('.tile[data-clue]:not(.used)'))
     )
       return;
+    // Enter on a link (the status line's 🖨 answer key) follows it, however the keys got there: it never awards too.
+    if (e.key === 'Enter' && !e.shiftKey && t?.matches('a[href]')) return;
     if (e.key === '?') {
       showKeys = true;
       return;
@@ -5880,7 +5930,9 @@
         revealToggle();
         break;
       case 'escape':
-        if (showLog) showLog = false;
+        // (📺 Show the new code's cover: Esc takes it down, before anything else.)
+        if (app.live.coverCode) showNewCode(false);
+        else if (showLog) showLog = false;
         // (Shift+Esc on a wheel or dice tile with its own wheel or dice up cancels, as ↩ Put back does: the tool goes with
         // the tile, not once its score effect was given.)
         else if (app.live.overlay && e.shiftKey && session.phase === 'clue' && info && tileToolUp(app.live, info.clue)) cancelClue();
@@ -6891,6 +6943,7 @@
         oncancelclue={cancelClue}
         askcancel={stageAsk ?? statQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
         onreopen={reopenTile}
+        onanswerkey={(save) => void answerKey(save)}
         onundo={doUndo}
         onredo={doRedo}
         {everyone}
@@ -7004,6 +7057,9 @@
               onlock={lockSeats}
               onkickmember={kickTeamMember}
               onmove={moveTeamMember}
+              notBack={notBack.map((id) => playerName(session, id))}
+              newCodeShown={!!app.live.coverCode}
+              onshowcode={showNewCode}
             />
           {/if}
         {/snippet}

@@ -768,6 +768,14 @@ try {
   await shot('rb-4-host');
 
   // ---------- The room ends mid-game (4004): the panel says so, with no code or link of the dead room ----------
+  // (Two phones in it as it ends: Player 1's and Player 2's.)
+  await say({
+    t: 'phones',
+    phones: [
+      { conn: 'c1', seatId: seats[0].id, connected: true },
+      { conn: 'c2', seatId: seats[1].id, connected: true },
+    ],
+  });
   await boardIn(stageBoxIn(page)).locator('.tile:not(.used)').first().click();
   await stateIs((s) => s.phase === 'closed' && !!s.clue);
   // (Every toast is said to screen readers too, even the same words again: the live region's host keeps the last words
@@ -815,6 +823,67 @@ try {
     (await page.evaluate(() => window.__room.posts)) === 3 && (await pop.getByRole('button', { name: '📋 Copy link' }).count()) === 1,
     'Start a new room makes one, and 📋 Copy link is back',
   );
+  // The phones that were in the dead room aren't in this one yet (they ask for the new code): the chip says so, and
+  // offers 📺 Show the new code, the cover with the code on it (the game waits under it). Esc takes it down.
+  const notBack = pop.locator('[data-not-back]');
+  await notBack.waitFor();
+  const showCode = notBack.getByRole('button', { name: '📺 Show the new code' });
+  assert(
+    (await chip.innerText()).endsWith(' · 2 not back') && (await notBack.innerText()).includes('Player 1, Player 2 aren’t back yet'),
+    `a room made again mid-game: the 📱 chip says who isn’t back yet (${await chip.innerText()} · ${(await notBack.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await showCode.click();
+  const coverJoin = aud.locator('.cover [data-cover-join]');
+  await coverJoin.waitFor();
+  assert(
+    (await coverJoin.innerText()).startsWith('📱 The new code: BCDF') && (await showCode.getAttribute('aria-pressed')) === 'true',
+    `📺 Show the new code covers the stream with the new code on it (${await coverJoin.innerText()})`,
+  );
+  await page.keyboard.press('Escape');
+  await pop.waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await aud.locator('.cover').waitFor({ state: 'detached' });
+  assert((await boardIn(stageBoxIn(page)).count()) === 0, 'Esc takes it down (the clue stays open)');
+  // Over a cover the host put up first (K): Esc takes the code off, and the host's cover stays.
+  await page.keyboard.press('k');
+  await aud.locator('.cover').waitFor();
+  await chip.click();
+  await showCode.click();
+  await coverJoin.getByText('📱 The new code').waitFor();
+  await page.keyboard.press('Escape');
+  await pop.waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await until(async () => !(await aud.locator('.cover').innerText()).includes('The new code'), { timeout: 3000, what: 'the code off the cover' });
+  assert((await aud.locator('.cover').count()) === 1, 'over a cover put up with K, Esc takes only the new code off: the cover stays');
+  await page.keyboard.press('k');
+  await aud.locator('.cover').waitFor({ state: 'detached' });
+  // Up again, it comes down by itself once every phone is back (one back: still up).
+  await chip.click();
+  await showCode.click();
+  await coverJoin.waitFor();
+  await say({ t: 'phones', phones: [{ conn: 'c3', seatId: seats[0].id, connected: true }] });
+  await until(async () => (await chip.innerText()).endsWith(' · 1 not back'), { timeout: 3000, what: 'one phone back' });
+  assert(
+    (await coverJoin.count()) === 1 && (await notBack.innerText()).includes('Player 2 isn’t back yet'),
+    'one phone back: the code stays up, Player 2 not back',
+  );
+  await say({
+    t: 'phones',
+    phones: [
+      { conn: 'c3', seatId: seats[0].id, connected: true },
+      { conn: 'c4', seatId: seats[1].id, connected: true },
+    ],
+  });
+  await aud.locator('.cover').waitFor({ state: 'detached' });
+  await toastsIn(page, { hasText: 'Every phone is back in the new room' }).waitFor();
+  assert(
+    !(await chip.innerText()).includes('not back') && (await notBack.count()) === 0,
+    'every phone back: the cover comes down by itself, and the chip stops asking',
+  );
+  // (Gone again later, they're phones offline as any, 📵: not "not back".)
+  await say({ t: 'phones', phones: [] });
+  await page.waitForTimeout(300);
+  assert(!(await chip.innerText()).includes('not back'), 'once all were back, a phone gone later isn’t “not back” again');
   await page.keyboard.press('Escape');
   await pop.waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');

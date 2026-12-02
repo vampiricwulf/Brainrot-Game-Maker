@@ -544,6 +544,31 @@ try {
     'with the answer, the stage’s choices light the one marked ✔ Right (B), the others dimmed',
   );
   if (process.env.SCREENSHOTS) await host.screenshot({ path: `${process.env.SCREENSHOTS}/everyone-choices-locked.png` });
+  // 📺 Show answers on choices: the A–F strip stays (no wall of typed answers), each choice with how many picked it, the
+  // right one still lit; with names, who; pressed again, the counts go. The stage keeps its size.
+  const pickCounts = () => stageStrip.locator('.choice').evaluateAll((els) => els.map((e) => e.getAttribute('data-choice-pick')));
+  await answersBox.getByRole('button', { name: '📺 Show answers' }).click();
+  await until(async () => (await pickCounts()).every((n) => n !== null), { timeout: 3000, what: 'the counts on the stage’s choices' });
+  const shownCounts = await pickCounts();
+  assert(
+    JSON.stringify(shownCounts) === JSON.stringify(['1', '1', '0', '0']) &&
+      (await stageBoxIn(host).locator('[data-answer-wall]').count()) === 0 &&
+      (await stageStrip.locator('.choice.right').innerText()).replace(/\s+/g, ' ') === '✔ Stockholm ×1' &&
+      (await stageStrip.locator('.choice.dim').count()) === 3 &&
+      !(await stageStrip.innerText()).includes('Player'),
+    `📺 Show answers on a multiple-choice clue: the A–D strip stays with "×N" on each (${shownCounts}), the right one lit, no names`,
+  );
+  await answersBox.getByRole('button', { name: '📺 With names' }).click();
+  await stageStrip.locator('.choice.right .names').getByText('Player 2').waitFor();
+  assert(
+    (await stageStrip.locator('.choice').first().locator('.names').innerText()) === 'Player 1' &&
+      (await stageStrip.locator('.choice').nth(2).locator('.names').count()) === 0 &&
+      (await stageH()) === hiddenH,
+    '📺 With names: who picked each under it (none under a choice nobody picked), and the stage keeps its size',
+  );
+  await answersBox.getByRole('button', { name: '📺 With names' }).click();
+  await until(async () => (await pickCounts()).every((n) => n === null), { timeout: 3000, what: 'the counts gone' });
+  assert((await stageStrip.locator('.choice.right').count()) === 1, 'pressed again, the counts go and the strip stays as it was, the right one lit');
   // N (▦ Done ▶ board) with the answers in and none judged asks first ("Before you go on", names and counts, never
   // the words), ✔ Judge all ▶ board in it; Esc (Not yet) leaves the tile open.
   await host.keyboard.press('n');

@@ -71,7 +71,8 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 > reveal them** either ("Answer hidden"): keep the answer key at hand, or use the separate audience window, which shows
 > them only to you.
 
-**🖨 Answer key** (under the mode cards, and in **❔ Help** during the game) opens every round's clues, answers and host
+**🖨 Answer key** (under the mode cards, in **❔ Help** during the game, and in one window the status line's "check
+your 🖨 answer key" while a clue's answer is hidden, with **📄 Save** beside it) opens every round's clues, answers and host
 notes, the Final and the tiebreaker on a sheet in a window of its own, with a 🖨 Print button: keep that window off your
 stream. **📄 Save it as a file** saves the same page to open on your phone (the desktop app always saves it). Opened
 during the game, it marks the tiles already played and the Daily Doubles Start placed.
@@ -293,7 +294,8 @@ one loses it.
 
 Everyone types an answer on their phone (or taps a multiple choice); only you see them. Judge each with ✔ / ✘, or
 **✔ Judge all**. Once the answer is up, **📺 Show answers** puts them on the stage for everyone, grouped ("Persian ×2")
-with your ✔ / ✘, and **📺 With names** says who wrote each. Press it again to take them off; `Ctrl+Z` takes it back
+with your ✔ / ✘, and **📺 With names** says who wrote each. With multiple choices, the choices stay on the stage,
+each with how many picked it ("×2"), the right one lit. Press it again to take them off; `Ctrl+Z` takes it back
 too. They never show before the answer, and come off when you hide the answer or close the clue.
 
 ### Final Jeopardy
@@ -477,8 +479,10 @@ The room stays open through the pre-game screen, reloads, **◀ Back to editor**
 way than ▶ Next game…, or turning Buzzer mode off.
 
 If it closes mid-game (you closed it, or it was lost), the phones say "The room closed mid-game" with a box for the new
-code: start the room again and put its code on screen, and players type it there and tap their name. Once the game's
-end is on screen, they say where they came instead.
+code: start the room again (📱 chip › Start a new room) and put its code on screen, and players type it there and tap
+their name. The 📱 chip says how many aren't back yet ("· 2 not back"); its **📺 Show the new code** covers the stage
+with the new code on it (even if you hid the join code from the stream), and the cover comes down with `Esc`, or by
+itself once they're all back (a cover you put up yourself with `K` stays: only the code comes off). Once the game's end is on screen, they say where they came instead.
 
 ### The buzzer server
 

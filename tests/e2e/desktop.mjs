@@ -872,6 +872,30 @@ try {
       await controls.waitFor({ timeout: 2000 });
       await ap.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent('mouseleave')));
       assert(await until(async () => (await controls.count()) === 0, 1000), `${hash}: they hide once the pointer leaves the window`);
+      // The host page gone: "Host window closed" in that strip, on the same timer (with the cursor), not a bar of its own.
+      if (hash === '#audience') {
+        await ap.evaluate(() => {
+          const c = new BroadcastChannel('brainrot-games-sync');
+          c.postMessage({ from: 'host', msg: { type: 'bye' } });
+          c.close();
+        });
+        await ap.mouse.move(500, 300);
+        await ap.mouse.move(510, 310);
+        const note = controls.locator('[data-window-note]');
+        await note.waitFor({ timeout: 2000 });
+        assert(
+          (await note.innerText()).startsWith('Host window closed') && (await ap.locator('.banner').count()) === 0 && !(await ap.locator('.aud.idle').count()),
+          `${hash}: the host gone, its notice sits in the strip beside ✕ (no bar of its own), the cursor showing`,
+        );
+        await until(async () => (await controls.count()) === 0, { timeout: 4000, what: `${hash}: the notice goes with the strip` });
+        // (No game came to this window: nothing's on stream, so the notice stays, as a bar of its own.)
+        assert(
+          (await ap.locator('[data-window-note]').count()) === 0 &&
+            (await ap.locator('.aud.idle').count()) === 1 &&
+            (await ap.locator('.banner').count()) === 1,
+          `${hash}: once the mouse is still, the strip and the cursor go together (with no game on it, the notice stays as a bar)`,
+        );
+      }
       // The strip drags the window; ✕ closes it, and a key never goes to it.
       await ap.mouse.move(400, 300);
       await ap.mouse.move(400, 10);

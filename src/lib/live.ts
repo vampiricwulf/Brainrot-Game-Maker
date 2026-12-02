@@ -3,7 +3,7 @@ import { newId, type DicePreset, type Id, type Slide, type WheelSegment } from '
 import type { DiceRoll, PoolSlice, RollOffRound } from './tools';
 import type { BuzzState } from './buzz';
 import type { CueKey } from './sounds';
-import type { WallRow } from './answerwall';
+import type { Wall } from './answerwall';
 
 /**
  * What a host click on the stage was on (the host's view decides what it means right now: stageclick.ts): a title card,
@@ -223,6 +223,11 @@ export interface Live {
   scoreDrafts?: Record<string, ScoreDraft>;
   /** Panic button: the audience sees only the cover card. */
   cover?: boolean;
+  /**
+   * The cover is up for 📺 Show the new code (the 📱 chip, a room started again mid-game): its join line shows the new
+   * code even with the join code hidden from the stream (📺 On stream). Goes with the cover (Esc, K, or every phone back).
+   */
+  coverCode?: boolean;
   /** The host is still on the pre-game screen: viewers see a "Starting soon" card (the board would give it away). */
   pregame?: boolean;
   /** When the show starts (ms timestamp): the "Starting soon" card counts down to it. */
@@ -238,9 +243,10 @@ export interface Live {
   /**
    * 📺 Show answers, after the reveal: the open ✍ clue's typed answers grouped, as Session.answerWall has them up (Play
    * mirrors answerwall.ts answerWall here: the audience window doesn't get the answers themselves). Only the words, how
-   * many wrote each, the host's ✔ / ✘ and, with names on, the players' (teams') names: never who on a team typed it.
+   * many wrote each, the host's ✔ / ✘ and, with names on, the players' (teams') names: never who on a team typed it. A
+   * clue with multiple choices: how many picked each (`picks`, and who with names on), for the A–F strip.
    */
-  wall?: { rows: WallRow[]; more: number };
+  wall?: Wall;
   /**
    * 🤫 Just you: the players the open tile's own card went to (players' ids, never what's on it), so the stream can say
    * "Ann has a private question" (partner-clues spec §11).

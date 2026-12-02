@@ -1345,9 +1345,39 @@ async function reloadMidGame() {
   await statusLineIn(page, { hasText: 'Answer hidden' }).waitFor();
   const hiddenSaid = await statusLineIn(page).innerText();
   assert(
-    hiddenSaid.includes('Answer hidden (one window: check your answer sheet)'),
+    hiddenSaid.includes('Answer hidden (one window: check your 🖨 answer key)'),
     `in one window the status line says why the answer is hidden (${hiddenSaid})`,
   );
+  // Its "🖨 answer key" is a link to the sheet (in a window of its own), with 📄 Save beside it.
+  const keyLinked = await keySheet(statusLineIn(page).locator('[data-answer-key-link]'));
+  assert(
+    keyLinked.includes('Secret question one: the answer') && !(await page.locator('body').innerText()).includes(': the answer'),
+    `the status line's 🖨 answer key opens the sheet in a window of its own, never on this page (${keyLinked.slice(0, 200)})`,
+  );
+  assert((await statusLineIn(page).getByRole('button', { name: '📄 Save' }).count()) === 1, 'and 📄 Save beside it saves the sheet as a file');
+  // Enter on the link, with a player picked (when Enter would award them), opens the sheet and gives nobody points.
+  await page.keyboard.press('1');
+  await hostPanelIn(page).locator('[data-player-row].on').first().waitFor();
+  const scoresBefore = await playerRowsIn(hostPanelIn(page)).allInnerTexts();
+  await statusLineIn(page).locator('[data-answer-key-link]').focus();
+  const [byEnter] = await Promise.all([ctx.waitForEvent('page'), page.keyboard.press('Enter')]);
+  await byEnter.waitForLoadState();
+  const keyEntered = await byEnter.locator('body').innerText();
+  await byEnter.close();
+  await page.waitForTimeout(300);
+  assert(
+    keyEntered.includes('Secret question one: the answer') &&
+      JSON.stringify(await playerRowsIn(hostPanelIn(page)).allInnerTexts()) === JSON.stringify(scoresBefore),
+    'Enter on the 🖨 answer key link (a player picked) opens the sheet, and awards nobody',
+  );
+  // Clicked with the mouse, the link doesn't keep the keys: the host checks the sheet, then 1, Enter awards as ever
+  // (Enter doesn't open the sheet again).
+  await keySheet(statusLineIn(page).locator('[data-answer-key-link]'));
+  assert(
+    await page.evaluate(() => !document.activeElement?.matches('[data-answer-key-link]')),
+    'the 🖨 answer key link, clicked with the mouse, gives the keys back (Enter after it awards, not the sheet again)',
+  );
+  await page.keyboard.press('1');
   // During the game it's in ❔ Help (in the host panel's box), and the page still never shows an answer.
   await hostPanelIn(page).locator('button.help').click();
   const keyDuring = await keySheet(page.getByRole('dialog').getByRole('button', { name: '🖨 Answer key' }));
