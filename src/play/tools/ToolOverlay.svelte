@@ -1,4 +1,7 @@
-<!-- Full-screen overlay for wheel / dice / roll-off / scoreboard on the audience view (spec §14 placement). -->
+<!--
+  Full-screen overlay for wheel / dice / roll-off / scoreboard on the audience view (spec §14 placement). The shop on a
+  board leaves the score bar's band in sight (`band`), as the Final's wager screen does: the buyer's plate is lit there.
+-->
 <script lang="ts">
   import { fade } from '../../lib/motion.svelte';
   import type { Overlay } from '../../lib/live';
@@ -21,6 +24,7 @@
     onclick,
     onshopbuy,
     passthrough = false,
+    band = null,
   }: {
     o: Overlay;
     game: Game;
@@ -31,10 +35,21 @@
     onshopbuy?: (itemId: string) => void;
     /** Host, ✎ Edit board: still shown, but clicks go through to the board under it. */
     passthrough?: boolean;
+    /** The score bar's band on the stage (1080 high), left uncovered (the shop on a board); null: the whole stage. */
+    band?: { top: number; height: number } | null;
   } = $props();
 </script>
 
-<div class="ov" class:clickable={!!onclick} class:passthrough transition:fade={{ duration: 200 }} onclick={() => onclick?.()} role="presentation">
+<div
+  class="ov"
+  class:clickable={!!onclick}
+  class:passthrough
+  style:top={band ? `${band.top === 0 ? band.height : 0}px` : undefined}
+  style:bottom={band ? `${band.top === 0 ? 0 : 1080 - band.top}px` : undefined}
+  transition:fade={{ duration: 200 }}
+  onclick={() => onclick?.()}
+  role="presentation"
+>
   {#key o.nonce}
     {#if o.kind === 'wheel'}
       <WheelView {o} {game} {role} />
@@ -47,7 +62,7 @@
     {:else if o.kind === 'sheet'}
       <PlayerSheet {game} {session} playerId={o.playerId} />
     {:else if o.kind === 'shop'}
-      <ShopView {game} {session} shopId={o.shopId} buyer={o.buyer} onbuy={onshopbuy} />
+      <ShopView {game} {session} shopId={o.shopId} buyer={o.buyer} onbuy={onshopbuy} plates={!!band} />
     {:else if o.kind === 'scoreboard'}
       {@const ranked = places(session)}
       <div class="sb" style:--n={ranked.length}>

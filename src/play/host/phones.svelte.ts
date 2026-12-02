@@ -14,12 +14,13 @@ import { dealHeld, dealtIn } from '../../lib/deals';
 import { windowCards } from '../../lib/cardwindow';
 import { cardWindow, feedCardWindow } from '../../lib/cardwindow.svelte';
 import { overlayDoneAt } from '../../lib/live';
+import { plateDiffs } from '../platediff.svelte';
 import {
   buzzArm,
   buzzIdle,
   buzzMissed,
   buzzTake,
-  buzzVerdicts,
+  seatResults,
   phoneTimer,
   everyoneAnswerAsk,
   finalAnswerAsk,
@@ -365,7 +366,8 @@ export function createPhones(host: PhonesHost) {
       answers: phoneAnswerAsk(),
       cards: cards ? hostCards(game, session, phoneCan(session)) : null,
       pass: passNow,
-      verdicts: phonesOn ? buzzVerdicts(game, session, markSince) : null,
+      // (Each seat's latest result, with what changed on its plate in the same step, as the stage's pop says it.)
+      verdicts: phonesOn ? seatResults(game, session, markSince, (id, at) => plateDiffs.near(id, at)) : null,
       timer: phoneTimer(app.live.timer, roomClockOffset()),
       held: !!app.live.cover,
     });

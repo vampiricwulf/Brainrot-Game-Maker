@@ -331,8 +331,8 @@ try {
   await saidHas(/Player 2 \+\$50/);
   await page.waitForFunction((id) => document.activeElement?.matches(`.stage-box .tile[data-clue="${id}"]`), from);
   assert(true, 'then 50, Enter: the keys are back on that tile');
-  const pop50 = stage('.pops .pop', { hasText: '$50' });
-  assert((await pop50.count()) === 1, 'the +$50 pops up on stage');
+  const pop50 = stage('.plate .pop', { hasText: '$50' });
+  assert((await pop50.count()) === 1, 'the +$50 pops up on stage, over that player’s plate');
   // Redo with nothing to redo says so, as Undo does. (Then Undo: the scores stay as they were.)
   await page.keyboard.press('Control+y');
   await toastsIn(page, { hasText: 'Nothing to redo' }).waitFor();

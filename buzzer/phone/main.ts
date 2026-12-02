@@ -56,6 +56,7 @@ import {
   passButton,
   passedLines,
   rankLine,
+  verdictClass,
   verdictLine,
   waitingLine,
 } from './lines';
@@ -1742,8 +1743,12 @@ function renderBuzz(v: PhoneView): void {
       wager: boxUp ? wager!.id : '',
       answer: ansUp ? ans!.id : '',
       last: wager?.last ? wager.id : '',
-      // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict.)
-      verdict: v.verdict && !you.out ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta}` : '',
+      // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict. Nor by what changed
+      // on the plate with it, which may come a moment after the verdict: the same verdict, its line just longer.)
+      verdict:
+        v.verdict && !you.out
+          ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta} ${v.verdict.place ?? ''} ${v.verdict.key ?? ''}`
+          : '',
       judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta}` : '',
     },
     paused,
@@ -1777,10 +1782,10 @@ function renderBuzz(v: PhoneView): void {
   /** Not answering this round (a Final this seat sits out): what's on is over the question already. */
   const notIn = team ? 'Your team isn’t in this one' : 'You’re not in this one';
   /**
-   * How the host judged this seat on the open buzz-in clue ("✘ Wrong −$200"), green or red: not for one who had their
-   * go on another team (it's this team's).
+   * This seat's latest result: how the host judged it on the open buzz-in clue ("✘ Wrong −$200"), green or red, or where
+   * 🏅 Rank placed it ("🥈 2nd · +$3"): not for one who had their go on another team (it's this team's).
    */
-  const judged = v.verdict && !you.out ? ([v.verdict.right ? 'right' : 'wrong', verdictLine(v.verdict, sym)] as const) : null;
+  const judged = v.verdict && !you.out ? ([verdictClass(v.verdict), verdictLine(v.verdict, sym)] as const) : null;
   /** Passing on this clue (an ordinary buzz-in one): the room's, until a press of Pass is in. */
   const pass = v.pass;
   if (passSent && (!pass || pass.id !== passSent.id || !!pass.passed === passSent.on)) {
@@ -1861,6 +1866,9 @@ function renderBuzz(v: PhoneView): void {
     // not the name (the line under the button has it).
     [big, small] = [v.status ?? '', v.statusSub];
     plain = true;
+  } else if (v.phase === 'lobby' && judged && v.verdict?.place) {
+    // Where 🏅 Rank placed this seat ("🥈 2nd · +$3"), off a clue too, until another tile opens: what's on under it.
+    [cls, big, small] = [...judged, v.status || 'Wait for the next clue'];
   } else if (v.phase === 'lobby') {
     big = you.name;
     // (A question up with answers asked, none of them this seat's: the round's name is over it already.)

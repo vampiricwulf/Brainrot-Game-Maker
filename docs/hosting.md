@@ -362,9 +362,12 @@ The tools row works at any time, in any round:
   (`I`). In one window a 🔒 host-only counter has no line and a 🔒 secret item reads "an item"; no line gives a value. Outside an RPG round an item's Use does what it can
   (points, stats, items, sounds, wheels, dice) and says when a move or a reveal needs an RPG round.
 - **Items on the score plates**: drag one from a player's plate onto another's to give it to them (one step; `Ctrl+Z`
-  gives it back). A count that changes there blips over the plate ("🎟 +1").
+  gives it back). A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
+  came with it ("✔ Ann +$200 · 🎟 +1": one pop per plate). One that changes during a clue says so at the foot of the
+  stage.
 - **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
-  selected player, else the round's own (the party's first, whose turn it is), else the picker.
+  selected player, else the round's own (the party's first, whose turn it is), else the picker. On a board it leaves
+  the score plates in sight under it, the buyer's plate lit.
 - **A game's or an opponent's counter** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for
   the score plates, it has a plate of its own after the players'; right-click it on the stage for **− 1**, **＋ 1** and
   **✎ Set…** (asked in the panel's strip, the box empty). The ones without a plate on the stage at the moment (all of
@@ -439,7 +442,9 @@ says whom the question still waits on ("Waiting on Cat…", names only), and the
 waiting on your wager". In a Final they type their answer too, and once you judge it in the reveals their phone says
 how it went ("✔ Right! +$1,200"). The same line, in green or red, shows on a ✍ clue's phones as you judge each answer,
 and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"); an Undo takes it off the
-phone again.
+phone again. After 🏅 Rank each placed player's phone says where they came ("🥈 2nd · +$3"), off a clue too, until
+another tile opens. On that line and a buzz-in clue's, whatever changed on their score plate in the same step goes
+on the line too ("✔ Right! +$200 · 🎟 +1"), as the stream's pop says it.
 
 Once the answer is on screen (👁 Reveal answer, or the Final's answer and its reveals), every phone shows it under the
 question too ("Answer: What is the Nile?"), never before.

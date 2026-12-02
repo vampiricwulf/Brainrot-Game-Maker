@@ -6,9 +6,10 @@ import { untrack } from 'svelte';
 export const TICK_MS = 700;
 
 /**
- * The score a plate last showed for each player, in this window: a plate drawn again (the board back after a clue, the
- * 📊 Scoreboard, the Final's spotlight card) counts on from it, not from nothing. Not known (a window just opened, a game
- * resumed): it shows the score as it is.
+ * The number a plate last showed for each key, in this window (`p:<player id>`, a player's big number: the score or the
+ * round's headline counter; `g:<counter id>`, a game or opponent counter's plate): a plate drawn again (the board back
+ * after a clue, the Final's spotlight card) counts on from it, not from nothing. Not known (a window just opened, a game
+ * resumed): it shows the number as it is.
  */
 const lastShown = new Map<string, number>();
 

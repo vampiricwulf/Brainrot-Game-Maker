@@ -25,11 +25,32 @@ export function hostAwayLine(ms: number): string {
   return `The host has been away ${away}. Your seat is kept: this page picks up by itself when they’re back.`;
 }
 
+/** A seat's latest result as a phone gets it (PhoneView.verdict): judged right or wrong, or 🏅 placed. */
+type Result = { right?: boolean; delta: number; place?: number; extra?: string[] };
+
 /**
- * The Final's verdict on this seat, once the stream shows it: "✔ Right! +$1,200", "✘ Wrong −$2,000" (no amount for 0).
- * (A word joiner keeps the sign on the amount's line.)
+ * This seat's latest result, once the stream shows it: "✔ Right! +$1,200", "✘ Wrong −$2,000" (no amount for 0), or where
+ * 🏅 Rank placed it, "🥈 2nd · +$3" ("4th" with no points); then what changed on its plate in the same step, as the
+ * stream's pop says it: "✔ Right! +$200 · 🎟 +1". (A word joiner keeps the sign on the amount's line.)
  */
-export function verdictLine(v: { right: boolean; delta: number }, sym: string): string {
+export function verdictLine(v: Result, sym: string): string {
+  const more = v.extra?.length ? ` · ${v.extra.join(' · ')}` : '';
+  if (v.place) {
+    const medal = ['🥇', '🥈', '🥉'][v.place - 1];
+    const pts = v.delta ? ` · ${v.delta > 0 ? '+' : '−'}⁠${money(Math.abs(v.delta), sym)}` : '';
+    return `${medal ? `${medal} ` : ''}${ordinal(v.place)}${pts}${more}`;
+  }
+  return `${verdictWords(v, sym)}${more}`;
+}
+
+/** The button's colour for a result: green right, red wrong; a place gold for 1st, green with points, else grey. */
+export function verdictClass(v: Result): 'right' | 'wrong' | 'won' | 'off' {
+  if (v.place) return v.place === 1 ? 'won' : v.delta > 0 ? 'right' : 'off';
+  return v.right ? 'right' : 'wrong';
+}
+
+/** A verdict's words and points: "✔ Right! +$1,200", "✘ Wrong −$2,000" (no amount for 0). */
+function verdictWords(v: Result, sym: string): string {
   const amount = v.delta ? ` ${v.delta > 0 ? '+' : '−'}\u2060${money(Math.abs(v.delta), sym)}` : '';
   return `${v.right ? '✔ Right!' : '✘ Wrong'}${amount}`;
 }

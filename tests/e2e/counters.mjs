@@ -14,6 +14,8 @@ import {
   menuLines,
   openGameFile,
   openMenu,
+  awardRowIn,
+  playerRowsIn,
   roundRulesIn,
   roundTabsIn,
   section,
@@ -199,6 +201,48 @@ try {
     'Shift+I again takes it off (Bob was the only one selected), and never opens 👥 Players',
   );
   await page.keyboard.press('2');
+
+  section('Points and a count in the same moment: one pop on the plate, the count joining it, no blip after');
+  await page.waitForTimeout(2800); // the Ctrl+Z above is long forgotten
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('1');
+  await awardRowIn(page).locator('input').fill('100');
+  await awardRowIn(page).getByRole('button', { name: /Award/ }).click();
+  const annPop = plates().first().locator('[data-plate-pop]');
+  await annPop.waitFor();
+  await plates().first().click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: '＋ 1' }).click();
+  await annPop.locator('[data-plate-blip]').waitFor();
+  const merged = (await annPop.innerText()).replace(/\s+/g, ' ').trim();
+  assert(
+    /^Ann \+\$100 · 🎟 \+1$/.test(merged) && (await plates().first().locator('.blip').count()) === 0,
+    `one pop on Ann’s plate: “${merged}”, no blip beside it`,
+  );
+  await annPop.waitFor({ state: 'detached', timeout: 5000 });
+  await page.waitForTimeout(300);
+  assert((await plates().first().locator('.blip').count()) === 0, 'and no blip after it: the count was said with the pop');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
+
+  section('A count changed during a clue says so at the foot of the stage; the board back, it isn’t said again');
+  await boardIn(stageBoxIn(page)).locator('.tile').first().click();
+  await stageBoxIn(page).locator('.slide-area').first().waitFor();
+  await playerRowsIn(page).first().locator('.sel').click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: '＋ 1' }).click();
+  const footPop = stageBoxIn(page).locator('.pops [data-plate-blip]:not([inert])');
+  await footPop.waitFor();
+  const footText = (await footPop.innerText()).replace(/\s+/g, ' ').trim();
+  assert(footText === 'Ann 🎟 +1', `during the clue (no plates up), ＋ Tickets pops at the foot: “${footText}”`);
+  await page.keyboard.press('Control+z');
+  await until(async () => (await stageBoxIn(page).locator('.pops [data-plate-blip]:not([inert])', { hasText: '−1' }).count()) === 1);
+  assert(true, 'Ctrl+Z: “Ann 🎟 −1” there too');
+  await page.keyboard.press('Escape');
+  await plates().first().waitFor();
+  await page.waitForTimeout(600);
+  assert((await stageBoxIn(page).locator('.plate [data-plate-blip]').count()) === 0, 'back on the board, the plates don’t say it again');
+  await stageBoxIn(page).locator('.tile:not(.used)').first().waitFor();
+
   section('Drag an item from plate to plate: one step, a coin blip, the stage as it was');
   const chipsOf = async (/** @type {number} */ i) => (await rows().nth(i).locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
   const mario = rows().first().locator('[data-plate-chip="item"]', { hasText: 'Mario' });
@@ -362,6 +406,21 @@ try {
   });
   await toolsRowIn(page).getByLabel('Open a shop').selectOption({ label: 'Market' });
   await stageBoxIn(page).locator('[data-ware]').first().waitFor();
+  {
+    // The shop over the board stops above the score bar (as the Final's wagers do): the plates stay in sight, the
+    // buyer's lit, and with Tickets on her plate it doesn't say them again.
+    const ov = await box(stageBoxIn(page).locator('.ov'));
+    const bar = await box(stageBoxIn(page).locator('.board-screen .score-area'));
+    assert(ov.y + ov.height <= bar.y + 1, `the shop leaves the score bar in sight (shop to ${Math.round(ov.y + ov.height)}, bar from ${Math.round(bar.y)})`);
+    const who = (await stageBoxIn(page).locator('.shop .who').innerText()).replace(/\s+/g, ' ').trim();
+    assert(who === 'Ann is shopping', `the shop says who's shopping, her Tickets on her plate (“${who}”)`);
+    assert(
+      await plates()
+        .first()
+        .evaluate((el) => el.classList.contains('picker')),
+      'Ann’s plate, the buyer’s, is lit',
+    );
+  }
   await hostPanelIn(page)
     .getByRole('button', { name: /^Mario · / })
     .click();

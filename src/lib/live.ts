@@ -24,6 +24,11 @@ export interface Pop {
   amount?: string;
   /** An answer judged: the pop leads with ✔ / ✘ in green / red, its name in the player's colour inside. */
   verdict?: 'right' | 'wrong';
+  /**
+   * When it came up (Date.now()): a count on its player's plate that changed in the same step joins it ("✔ Ann +$200 ·
+   * 🎟 +1", platediff.svelte.ts). An older host's pops have none.
+   */
+  at?: number;
 }
 
 /** Countdown clock. Time is computed from timestamps so both windows agree without ticking messages. */

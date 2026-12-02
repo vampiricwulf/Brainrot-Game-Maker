@@ -6,6 +6,11 @@
    */
   export const hostPlates = $state<{ on: string[]; by: number }>({ on: [], by: 0 });
   let copies = 0;
+  /**
+   * What the plates' big number was last shown as in this window (the score, or a round's headline counter's id): a
+   * plate drawn in a round whose big number is another shows the new one as it is, never counting from the old one's.
+   */
+  let bigShown = $state<string | null>(null);
 </script>
 
 <script lang="ts">
@@ -13,15 +18,16 @@
   import { autofit } from '../lib/autofit';
   import { formatPoints, type Game, type Session } from '../lib/model';
   import { score } from '../lib/session';
-  import { chipWidth, plateRow, plateRowRoom, plateScores, rowBlips } from './flow';
+  import { chipWidth, plateRow, plateRowRoom, plateScores } from './flow';
   import { dragDone, dropHover, itemDrag } from './dragdrop.svelte';
   import { counterName, formatStat, gamePlates, headlineField, plateThings, statColor, statNumber, statValue, type PlateThing } from '../lib/toolset';
   import { GAME_OWNER } from '../lib/model';
+  import type { Pop } from '../lib/live';
   import { mediaUrls } from '../lib/media.svelte';
   import { secondClick } from '../lib/oneshot';
-  import { calmHere } from '../lib/motion.svelte';
-  import { untrack } from 'svelte';
+  import { calmHere, fade, fly } from '../lib/motion.svelte';
   import { ScoreTicker } from './scoretick.svelte';
+  import { BlipWatch, changeWords, plateDiffs, popParts } from './platediff.svelte';
 
   let {
     game,
@@ -33,6 +39,8 @@
     ticks = [],
     reserve = 0,
     phones = [],
+    pops = [],
+    top = false,
   }: {
     game: Game;
     session: Session;
@@ -49,6 +57,13 @@
     reserve?: number;
     /** Players with a phone buzzer connected (📱 on their plate). */
     phones?: string[];
+    /**
+     * The score pops on stage (Live.pops): a player's own sits over their plate, one at a time, with what changed on
+     * their plate's row in the same step ("✔ Ann +$200 · 🎟 +1"). A group's stays with the stage.
+     */
+    pops?: Pop[];
+    /** The bar is at the top of the stage: its pops come in from above. */
+    top?: boolean;
   } = $props();
   const sym = $derived(game.settings.currencySymbol);
   const litId = $derived(lit === undefined ? session.currentPickerId : lit);
@@ -83,16 +98,6 @@
   /** The score's padding a side (as .score's below): 24px on a pill plate, else 8px. */
   const pad = $derived(game.theme?.plateShape === 'pill' ? 24 : 8);
   let barEl = $state<HTMLElement>();
-  /** A score that changes counts to its new value (at once with Reduce motion on stream). */
-  const ticker = new ScoreTicker(() => calmHere(barEl));
-  /** Nothing scored yet in this game: the scores show as they are (a plate shown before was another game's). */
-  const fresh = $derived(!session.scoreLog.length);
-  $effect(() => ticker.to(Object.fromEntries(session.players.map((p) => [p.id, score(session, p.id)])), fresh));
-  $effect(() => () => ticker.stop());
-  /**
-   * Every score as its plate shows it, short enough for the plate's room (its padding is .score's below: 24px on a pill
-   * plate, else 8px), as it counts to a new one.
-   */
   /**
    * The round's headline counter (RoundRules.headline): the plates' big number in its place, the score going onto the row
    * (first). Not on the Final or the end screen. The leader glow still goes by the score.
@@ -100,18 +105,42 @@
   const head = $derived(headlineField(game, session));
   /** Each plate's big number: the headline counter's, else the score. */
   const big = $derived(session.players.map((p) => (head ? statNumber(game, session, p.id, head) : score(session, p.id))));
+  /**
+   * Every number on the plates counts to its new value (at once with Reduce motion on stream): each player's big number
+   * (`p:<id>`, the score or the round's headline counter) and each game or opponent counter's plate (`g:<id>`).
+   */
+  const ticker = new ScoreTicker(() => calmHere(barEl));
+  /**
+   * Shown as they are, not counted to: nothing scored yet in this game (a plate shown before was another game's), or a
+   * big number that's another counter than the plates last showed (a new round's headline).
+   */
+  const snap = $derived(!session.scoreLog.length || bigShown !== (head?.id ?? ''));
+  /** The game plates' numbers (a checkbox has none to count). */
+  const gameNums = $derived(extras.flatMap((f) => (f.type === 'number' ? [[`g:${f.id}`, statNumber(game, session, GAME_OWNER, f)] as const] : [])));
+  $effect(() => {
+    ticker.to(Object.fromEntries([...session.players.map((p, i) => [`p:${p.id}`, big[i]] as const), ...gameNums]), snap);
+    bigShown = head?.id ?? '';
+  });
+  $effect(() => () => ticker.stop());
+  /**
+   * Every big number as its plate shows it, short enough for the plate's room (its padding is .score's below: 24px on a
+   * pill plate, else 8px), as it counts to a new one.
+   */
   const shown = $derived(
-    head
-      ? plateScores(big, head.symbol ?? '', reserve, 1920, pad, extras.length)
-      : plateScores(
-          session.players.map((p) => ticker.at(p.id, score(session, p.id), fresh)),
-          sym,
-          reserve,
-          1920,
-          pad,
-          extras.length,
-        ),
+    plateScores(
+      session.players.map((p, i) => ticker.at(`p:${p.id}`, big[i], snap)),
+      head ? (head.symbol ?? '') : sym,
+      reserve,
+      1920,
+      pad,
+      extras.length,
+    ),
   );
+  /** A game plate's number as it shows, counting to a new one like the players'. */
+  const gameShown = (f: (typeof extras)[number]): string => {
+    const v = statValue(game, session, GAME_OWNER, f);
+    return formatStat(f, f.type === 'number' ? ticker.at(`g:${f.id}`, Number(v), snap) : v);
+  };
   const NAME = 36;
   const NAME_MIN = 28;
   /**
@@ -129,32 +158,50 @@
   const chipText = (t: PlateThing) =>
     t.kind === 'stat' ? t.text : `${t.icon && mediaUrls[t.icon] ? '' : [...t.name].slice(0, 10).join('')}${t.qty > 1 ? `×${t.qty}` : ''}`;
   /**
-   * The coin blip: a count on a plate's row that changed ("🎟 +1", "Mario +1") pops over that plate for a moment, never
-   * resizing it. Not when the row first shows, nor with Reduce motion on stream.
+   * One pop per plate. A player's score pop sits over their plate; a count on its row that changed in the same step
+   * joins it ("✔ Ann +$200 · 🎟 +1"). One that changed on its own (an item dragged over, ＋ 1 on a counter) is the coin
+   * blip ("🎟 +1", "Mario +1") for a moment. Neither ever resizes the plate. The changes are this window's
+   * (platediff.svelte.ts), so the plates coming back after a clue don't say again what changed during it.
    */
-  let blips = $state<Record<string, { text: string; key: number }>>({});
-  let lastCounts: Record<string, Record<string, number>> = {};
-  let blipKey = 0;
-  $effect(() => {
-    const now: Record<string, Record<string, number>> = {};
-    const said: typeof blips = {};
-    session.players.forEach((p, i) => {
-      const list = things[i] ?? [];
-      now[p.id] = Object.fromEntries(list.flatMap((t) => (t.kind === 'item' ? [[t.id, t.qty]] : t.n !== undefined ? [[t.id, t.n]] : [])));
-      const moved = Object.entries(rowBlips(lastCounts[p.id], now[p.id]));
-      if (!moved.length) return;
-      const [id, d] = moved[0];
-      const t = list.find((x) => x.id === id);
-      const what = t?.kind === 'item' ? t.name : t?.kind === 'stat' ? t.text.slice(0, t.text.lastIndexOf(' ')) : '';
-      said[p.id] = { text: `${what} ${d > 0 ? '+' : '−'}${Math.abs(d)}`, key: ++blipKey };
-    });
-    lastCounts = now;
-    if (!Object.keys(said).length || untrack(() => calmHere(barEl))) return;
-    untrack(() => (blips = { ...blips, ...said }));
-    setTimeout(() => {
-      blips = Object.fromEntries(Object.entries(blips).filter(([id, b]) => said[id]?.key !== b.key));
-    }, 1400);
-  });
+  const blips = new BlipWatch();
+  $effect(() => blips.watch(true, (id) => pops.some((x) => x.playerId === id)));
+  $effect(() => () => blips.stop());
+  /** The newest score pop over player `id`'s plate (one at a time: a newer one takes its place). */
+  const popOf = (id: string): Pop[] => {
+    const own = pops.filter((x) => x.playerId === id);
+    return own.length ? [own[own.length - 1]] : [];
+  };
+  /**
+   * A pop over a plate: no wider than the plate (and the gap a side), so it never covers the next plate's name. Its
+   * name gives way ("…", or left out where too little of it would show), then its ✔ / ✘ (its green or red still says
+   * which); its points always show whole.
+   */
+  function fitPop(node: HTMLElement) {
+    const fit = () => {
+      const plate = node.parentElement;
+      if (!plate) return;
+      const cap = plate.offsetWidth + 18;
+      const who = node.querySelector<HTMLElement>('.who');
+      const mark = node.querySelector<HTMLElement>('.mark');
+      if (who) who.style.display = who.style.maxWidth = '';
+      if (mark) mark.style.display = '';
+      if (!who || !node.querySelector('.amt')) return;
+      who.style.maxWidth = 'none';
+      const room = cap - (node.offsetWidth - who.offsetWidth);
+      if (who.scrollWidth > room) {
+        if (room < POP_NAME_MIN) who.style.display = 'none';
+        else who.style.maxWidth = `${room}px`;
+      }
+      if (mark && who.style.display === 'none' && node.offsetWidth > cap + 1) mark.style.display = 'none';
+    };
+    fit();
+    // Again when its size changes for another reason (a font finishing loading, a change joining it).
+    const ro = new ResizeObserver(fit);
+    ro.observe(node);
+    return { destroy: () => ro.disconnect() };
+  }
+  /** Less room than this for a pop's name ("Ch…" at best): it shows just the points (its plate says whose they are). */
+  const POP_NAME_MIN = 60;
   const rows = $derived.by(() => {
     if (!rowOn) return [];
     const room = plateRowRoom(count, reserve, 1920, pad);
@@ -223,12 +270,40 @@
       </span>
       {#if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}
       {#if ticks.includes(p.id)}<span class="tick" title="Wager in">✔</span>{/if}
-      {#if blips[p.id]}{#key blips[p.id].key}<span class="blip" data-plate-blip>{blips[p.id].text}</span>{/key}{/if}
+      {#each popOf(p.id) as pp (pp.id)}
+        {@const more = popParts(p.id, pp.at, plateDiffs.recent, head?.id)}
+        <!-- An answer judged: ✔ / ✘ first, on green or red, the name a chip in its colour inside. -->
+        <span
+          class="pop anchored"
+          class:right={pp.verdict === 'right'}
+          class:wrong={pp.verdict === 'wrong'}
+          style:background={pp.verdict ? undefined : pp.color}
+          style:color={pp.verdict ? undefined : textOn(pp.color)}
+          data-plate-pop
+          use:fitPop
+          in:fly={{ y: top ? -40 : 40, duration: 250 }}
+          out:fade
+          >{#if pp.verdict}<span class="mark">{pp.verdict === 'right' ? '✔' : '✘'}</span>{' '}{/if}{#if pp.who}<span
+              class="who"
+              style:background={pp.verdict ? pp.color : undefined}
+              style:color={pp.verdict ? textOn(pp.color) : undefined}>{pp.who}</span
+            >
+            <span class="amt"
+              >{pp.amount}{#if more.length}<span data-plate-blip>{` · ${more.join(' · ')}`}</span>{/if}</span
+            >{:else}<span class="who">{pp.text}</span>{/if}</span
+        >
+      {:else}
+        {@const said = blips.shown[p.id] ? changeWords(blips.shown[p.id], head?.id) : []}
+        <!-- (Not the round's headline counter: it's the plate's big number, counting up itself.) -->
+        {#if said.length}{#key blips.shown[p.id].key}<span class="blip" data-plate-blip in:fly={{ y: 10, duration: 200 }} out:fade={{ duration: 300 }}
+              >{said.join(' · ')}</span
+            >{/key}{/if}
+      {/each}
     </button>
   {/each}
   {#each extras as f (f.id)}
     {@const c = f.color ?? statColor(f)}
-    {@const v = formatStat(f, statValue(game, session, GAME_OWNER, f))}
+    {@const v = gameShown(f)}
     {@const nm = counterName(f)}
     <div class="plate game" class:wide style:--c={c} data-game-plate={host ? f.id : undefined} data-counter-plate>
       <span class="name" style:background={c} style:color={textOn(c)} title={nm}>
@@ -407,7 +482,8 @@
       0 0 0 4px #fff,
       0 0 30px 8px var(--c);
   }
-  /* The coin blip: over the plate's row, floating up and fading; it never takes room. */
+  /* The coin blip: a pill over the plate's row (with Reduce motion on stream it's just there for its moment); it never
+     takes room. */
   .blip {
     position: absolute;
     left: 50%;
@@ -424,25 +500,54 @@
     line-height: 30px;
     white-space: nowrap;
     pointer-events: none;
-    animation: blip 1.4s ease-out forwards;
   }
-  @keyframes blip {
-    0% {
-      opacity: 0;
-      transform: translateY(10px) scale(0.6);
-    }
-    15% {
-      opacity: 1;
-      transform: translateY(0) scale(1.1);
-    }
-    70% {
-      opacity: 1;
-      transform: translateY(-14px) scale(1);
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(-24px) scale(1);
-    }
+  /*
+   * A score pop over its plate: a pill the height of the name strip, laid over it and clear of the score under it (as big
+   * as the name, to read on a scaled-down stream). The plate keeps its size.
+   */
+  .pop {
+    position: absolute;
+    left: 50%;
+    top: -12px;
+    translate: -50% 0;
+    z-index: 3;
+    box-sizing: border-box;
+    white-space: nowrap;
+    font-family: var(--value-font);
+    font-size: 42px;
+    font-weight: 800;
+    line-height: 1.1;
+    padding: 2px 22px;
+    border-radius: 999px;
+    border: 4px solid #fff;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+  }
+  /* A long name gives way ("…"); the points always show. */
+  .pop .who {
+    display: inline-block;
+    max-width: 1400px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+  }
+  /* The verdict, as the Final's CORRECT / WRONG stamp: green or red, white words, the name a chip in its colour. */
+  .pop.right,
+  .pop.wrong {
+    color: #fff;
+  }
+  .pop.right {
+    background: var(--right, #1f9d55);
+  }
+  .pop.wrong {
+    background: #c53030;
+  }
+  .pop.right .who,
+  .pop.wrong .who {
+    box-sizing: border-box;
+    padding: 0 0.25em;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 3px #fff;
   }
   .chip.pic {
     padding-left: 0;

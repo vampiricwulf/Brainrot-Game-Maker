@@ -51,6 +51,7 @@
   import { autoPlay } from '../lib/audioout.svelte';
   import { cuesAfter, soonLeft as soonLeftAt, tileToolUp, type Live, type SoundCue, type StageAction } from '../lib/live';
   import { plateCenter, plateWidth, wagersIn } from './flow';
+  import { BlipWatch, plateDiffs, popParts } from './platediff.svelte';
   import { gamePlates } from '../lib/toolset';
   import { autofit } from '../lib/autofit';
   import QuestionBand from './QuestionBand.svelte';
@@ -284,7 +285,7 @@
     session.phase === 'clue' && info && !session.revealed ? (live.tileCardFor ?? []).flatMap((id) => (byId[id] ? [byId[id]] : [])) : [],
   );
   const spotlight = $derived(session.final?.current ? byId[session.final.current] : undefined);
-  /** The spotlit player's total on their card counts to its new one once they're judged (as the plates do). */
+  /** The spotlit player's total on their card counts to its new one once they're judged (as the plates do: the same `p:<id>`). */
   let spotScoreEl = $state<HTMLElement>();
   const spotTicker = new ScoreTicker(() => calmHere(spotScoreEl));
   // (A new spotlight starts on their score as it is: it counts only when they're judged.)
@@ -292,7 +293,7 @@
   $effect(() => {
     if (!spotlight) return;
     const id = spotlight.id;
-    spotTicker.to({ [id]: score(session, id) }, untrack(() => spotFor) !== id);
+    spotTicker.to({ [`p:${id}`]: score(session, id) }, untrack(() => spotFor) !== id);
     spotFor = id;
   });
   $effect(() => () => spotTicker.stop());
@@ -316,6 +317,46 @@
   const popsOnBar = $derived(session.phase === 'board' && !session.intro && layout.score ? layout.score : null);
   /** The score bar is at the top of the board: pops fly in from above. */
   const barTop = $derived(!!popsOnBar && popsOnBar.top === 0);
+  /**
+   * The score plates are on stage (the board's bar, the Final's wagers and reveals): a player's own pop sits over their
+   * plate there (ScoreBar draws it, with what changed on their plate's row in the same step). Only a group's stays here.
+   */
+  const platesUp = $derived(
+    (session.phase === 'board' && session.intro?.stage !== 'title' && !!layout.score) ||
+      (session.phase === 'final' && bar !== 'hidden' && (session.finalStep === 'wagers' || session.finalStep === 'reveal')),
+  );
+  /**
+   * The shop over the board: it stops above the score bar's band (as the Final's wager screen does), the buyer's plate
+   * lit (null: nobody's chosen, the picker's is). Undefined: no shop there (RPG and board game rounds keep the whole
+   * stage).
+   */
+  const shopBuyer = $derived(
+    live.overlay?.kind === 'shop' && session.phase === 'board' && session.intro?.stage !== 'title' && layout.score ? (live.overlay.buyer ?? null) : undefined,
+  );
+  /** The pops this layer shows: all but those on the plates. */
+  const stagePops = $derived(platesUp ? live.pops.filter((p) => !p.playerId || !session.players.some((x) => x.id === p.playerId)) : live.pops);
+  // The plates' changes in this window (a counter, an item held: as viewers see them), kept while the plates are gone;
+  // forgotten on the pre-game screen, so a new game (a 🔁 Rematch, the same players) starts from its own.
+  $effect(() => {
+    if (demo) return;
+    if (live.pregame) plateDiffs.reset();
+    else plateDiffs.feed(game, session);
+  });
+  /**
+   * With no plates up (a clue, a slide, the shop over the stage), a count that changes on a player's plate still says
+   * so at the foot: with their score pop if one came with it ("✔ Ann +$200 · 🎟 +1"), else in a pop of its own ("Ann 🎟
+   * +1"). Not in RPG and board game rounds (their stats strip shows it), nor on the end screen.
+   */
+  const changesHere = $derived(!platesUp && !demo && session.phase !== 'rpg' && session.phase !== 'boardgame' && session.phase !== 'end');
+  const blips = new BlipWatch();
+  // (Only what changes while there are no plates up: one made on the board isn't said again as a clue opens.)
+  $effect(() => blips.watch(changesHere, (id) => stagePops.some((p) => p.playerId === id)));
+  $effect(() => () => blips.stop());
+  const footBlips = $derived(
+    changesHere
+      ? Object.values(blips.shown).filter((c) => !stagePops.some((p) => p.playerId === c.playerId) && session.players.some((x) => x.id === c.playerId))
+      : [],
+  );
   /** A player's pop over their plate (its centre: popFit keeps it on the stage); null for a group's pop. */
   function popX(playerId: string | undefined): number | null {
     const i = playerId ? session.players.findIndex((p) => p.id === playerId) : -1;
@@ -807,7 +848,17 @@
         </div>
         {#if layout.score}
           <div class="score-area bar-{bar}" style:top="{layout.score.top}px" style:height="{layout.score.height}px">
-            <ScoreBar {game} {session} phones={live.phones} {onpicker} host={!!onact} reserve={barReserve} />
+            <ScoreBar
+              {game}
+              {session}
+              phones={live.phones}
+              onpicker={shopBuyer === undefined ? onpicker : undefined}
+              host={!!onact}
+              reserve={barReserve}
+              pops={live.pops}
+              top={layout.score.top === 0}
+              lit={shopBuyer ?? undefined}
+            />
           </div>
         {/if}
         {#if decorAbove.length}<div class="layer above"><DecorLayer items={decorAbove} /></div>{/if}
@@ -968,7 +1019,9 @@
           <div class="final-cat"><SlideView slide={finalCategorySlide} /></div>
           <div class="final-sub">Make your wagers…</div>
           <!-- The scores stay up while players decide what to wager (a ✔ once a wager is in). -->
-          {#if bar !== 'hidden'}<div class="score-area"><ScoreBar {game} {session} phones={live.phones} host={!!onact} lit={null} {ticks} /></div>{/if}
+          {#if bar !== 'hidden'}<div class="score-area"
+              ><ScoreBar {game} {session} phones={live.phones} host={!!onact} lit={null} {ticks} pops={live.pops} top={bar === 'top'} /></div
+            >{/if}
         {:else if session.finalStep === 'question'}
           {#if finalRound}
             {@const fAt = clueSlideIndex(session, finalRound)}
@@ -1049,7 +1102,7 @@
                     <div class="spot-hold" aria-hidden="true">✔ CORRECT</div>
                   {/if}
                   <div class="spot-score" bind:this={spotScoreEl}
-                    >{formatPoints(spotTicker.at(spotlight.id, score(session, spotlight.id), spotFor !== spotlight.id), sym)}</div
+                    >{formatPoints(spotTicker.at(`p:${spotlight.id}`, score(session, spotlight.id), spotFor !== spotlight.id), sym)}</div
                   >
                 </div>
               {/key}
@@ -1065,6 +1118,8 @@
                 hint="Click to spotlight this player (right-click: judge them)"
                 host={!!onact}
                 lit={session.final?.current ?? null}
+                pops={live.pops}
+                top={bar === 'top'}
               />
             </div>
           {/if}
@@ -1233,7 +1288,16 @@
      a space there, it doesn't move anyone.) -->
   {#if live.overlay}
     {@const editing = !!onact && boardEdit.on && session.phase === 'boardgame'}
-    <ToolOverlay o={live.overlay} {game} {session} {role} passthrough={editing} onclick={onact && !editing ? () => act('overlay') : undefined} {onshopbuy} />
+    <ToolOverlay
+      o={live.overlay}
+      {game}
+      {session}
+      {role}
+      passthrough={editing}
+      onclick={onact && !editing ? () => act('overlay') : undefined}
+      {onshopbuy}
+      band={shopBuyer !== undefined ? layout.score : null}
+    />
   {/if}
 
   <!--
@@ -1247,8 +1311,9 @@
     style:bottom={popsOnBar ? undefined : `${(foot || 40) + (captionUp ? 90 : 0)}px`}
     class:on-bar={!!popsOnBar}
   >
-    {#each live.pops as p (p.id)}
+    {#each stagePops as p (p.id)}
       {@const at = popsOnBar ? popX(p.playerId) : null}
+      {@const more = changesHere && p.playerId ? popParts(p.playerId, p.at, plateDiffs.recent) : []}
       <div
         class="pop"
         class:anchored={at !== null}
@@ -1268,7 +1333,15 @@
             style:background={p.verdict ? p.color : undefined}
             style:color={p.verdict ? textOn(p.color) : undefined}>{p.who}</span
           >
-          <span class="amt">{p.amount}</span>{:else}<span class="who">{p.text}</span>{/if}
+          <span class="amt"
+            >{p.amount}{#if more.length}<span data-plate-blip>{` · ${more.join(' · ')}`}</span>{/if}</span
+          >{:else}<span class="who">{p.text}</span>{/if}
+      </div>
+    {/each}
+    {#each footBlips as c (c.key)}
+      {@const pl = session.players.find((x) => x.id === c.playerId)!}
+      <div class="pop" data-plate-blip style:background={pl.color} style:color={textOn(pl.color)} in:fly={{ y: 60, duration: 250 }} out:fade>
+        <span class="who">{pl.name}</span> <span class="amt">{c.parts.join(' · ')}</span>
       </div>
     {/each}
   </div>

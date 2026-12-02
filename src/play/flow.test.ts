@@ -11,6 +11,7 @@ import {
   missCounts,
   PLATE_ROW,
   plateCenter,
+  plateParts,
   plateRow,
   plateRowRoom,
   rowBlips,
@@ -213,6 +214,20 @@ describe('the score plates’ thin row (Forge Phase 1)', () => {
     expect(rowBlips({ tix: 2, mario: 1 }, { tix: 3, mario: 1 })).toEqual({ tix: 1 });
     expect(rowBlips({ tix: 2 }, { tix: 0, coin: 3 })).toEqual({ tix: -2, coin: 3 });
     expect(rowBlips({ tix: 2, mario: 1 }, { tix: 2 })).toEqual({});
+  });
+
+  it('a plate’s changes in words, for its pop and the phone: a counter by its symbol, an item by its name, two at most', () => {
+    const row = (tix: number, mario = 0, coin = 0) => [
+      { kind: 'stat' as const, id: 'tix', text: `🎟 ${tix}`, n: tix },
+      { kind: 'stat' as const, id: 'lucky', text: 'Lucky' },
+      ...(mario ? [{ kind: 'item' as const, id: 'e1', item: 'mario', name: 'Mario', qty: mario }] : []),
+      ...(coin ? [{ kind: 'item' as const, id: 'e2', item: 'coin', name: 'Gold coin', qty: coin }] : []),
+    ];
+    expect(plateParts(undefined, row(3))).toEqual([]);
+    expect(plateParts({ tix: 2 }, row(3))).toEqual(['🎟 +1']);
+    expect(plateParts({ tix: 3, e1: 1 }, row(1, 1))).toEqual(['🎟 −2']);
+    expect(plateParts({ tix: 3 }, row(3, 1))).toEqual(['Mario +1']);
+    expect(plateParts({ tix: 3 }, row(4, 1, 2))).toEqual(['🎟 +1', 'Mario +1']);
   });
 
   it('game plates count among the plates: with none, the layout is today’s', () => {
