@@ -10,10 +10,12 @@
 //    gets narrower), nothing scrolling sideways, in both window modes (in one window out from behind ⋯ Tools);
 // 4. a tap's note on a wrapped status line (320px, the Final's wagers not typed) covers the line's first line only:
 //    ⏱️ Start and the seconds box under it are still hit at their centres;
-// 5. the check before going on (the Final's clock running), opened at 1280×720 then the window made 1920×1080, in one
+// 5. ⚖ Game rules' classic Final at 320px: a player at $0 (Bartholomew, the long name too) sits out, and their row's
+//    "sits out: classic rules" stays on one line, no higher than a row with a wager box, inside the panel;
+// 6. the check before going on (the Final's clock running), opened at 1280×720 then the window made 1920×1080, in one
 //    window and with an audience window: its lines keep their room and its buttons in sight (scrolled to), nothing past the window's
 //    edge, and the blue button's spot follows the blue button;
-// 6. a round's intro at 640 to 1280px wide: the status line naming a long category just revealed stays one line.
+// 7. a round's intro at 640 to 1280px wide: the status line naming a long category just revealed stays one line.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -151,6 +153,9 @@ const introGame = {
 };
 const introPath = resultsPath('hostnarrow-intro.json');
 writeFileSync(introPath, JSON.stringify(introGame));
+// (The same, with ⚖ Game rules' classic Final: players at $0 or less sit it out.)
+const classicPath = resultsPath('hostnarrow-classic.json');
+writeFileSync(classicPath, JSON.stringify({ ...game, settings: { ...game.settings, finalClassic: true } }));
 
 /**
  * A new page on the game's pre-game screen.
@@ -358,6 +363,57 @@ try {
       seen.start === 'hit' && seen.seconds === 'hit' && seen.note > 0 && seen.note < seen.lines,
       `320px: the note covers the status line's first line only, ⏱️ Start and the seconds box still hit (${JSON.stringify(seen)})`,
     );
+    await ctx.close();
+  }
+
+  section('A classic Final’s wager rows at 320px');
+  {
+    const { ctx, page } = await pregame({ width: 320, height: 844 }, { touch: true, path: classicPath });
+    await start(page);
+    await nextRound(page);
+    await nextRound(page);
+    const panel = hostPanelIn(page);
+    await panel.locator('[data-classic-out]').first().waitFor();
+    assertEq(await panel.locator('[data-classic-out]').count(), 3, '320px classic Final: all three at $0 sit out, each row saying classic rules');
+    // Ann ticked in, for a row with a wager box to measure against.
+    await panel.locator('input[data-plays="p1"]').evaluate((e) => /** @type {HTMLElement} */ (e).click());
+    await panel.locator('input[data-wager="p1"]').waitFor();
+    await sleep(300);
+    const rows = await page.evaluate(() => {
+      const panelEl = /** @type {HTMLElement} */ (document.querySelector('[data-host-panel]'));
+      const edge = panelEl.getBoundingClientRect().right;
+      /** @param {string} id */
+      const row = (id) => {
+        const r = /** @type {HTMLElement} */ (document.querySelector(`[data-final-controls] .wagers .wrow[data-player="${id}"]`));
+        const tag = r.querySelector('[data-classic-out]');
+        const box = r.getBoundingClientRect();
+        return {
+          h: Math.round(box.height),
+          right: Math.round(box.right),
+          tagLines: tag ? tag.getClientRects().length : 0,
+          tagH: Math.round(tag?.getBoundingClientRect().height ?? 0),
+        };
+      };
+      return {
+        edge: Math.round(edge),
+        ann: row('p1'),
+        bart: row('p2'),
+        cy: row('p3'),
+        sideways: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth,
+      };
+    });
+    const lineH = await panel
+      .locator('[data-classic-out]')
+      .first()
+      .evaluate((e) => parseFloat(getComputedStyle(e).lineHeight) || 0);
+    for (const who of /** @type {const} */ (['bart', 'cy'])) {
+      const r = rows[who];
+      assert(
+        r.tagLines === 1 && (lineH === 0 || r.tagH <= lineH * 1.5) && r.h <= rows.ann.h && r.right <= rows.edge + 0.5,
+        `320px classic Final: ${who === 'bart' ? 'Bartholomew' : 'Cy'}’s “sits out: classic rules” stays one line, the row no higher than Ann’s with a wager box, inside the panel (${JSON.stringify({ ...rows, lineH })})`,
+      );
+    }
+    assert(rows.sideways <= 0, `320px classic Final: nothing scrolls sideways (${rows.sideways})`);
     await ctx.close();
   }
 
