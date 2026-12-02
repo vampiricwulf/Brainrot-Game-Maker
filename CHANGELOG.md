@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- Desktop app: the audience and scores windows have no frame, so only the game is on stream. Drag an edge to resize one; move the mouse over it and a strip along the top (to drag the window by) and ✕ Close show, gone again once the mouse is still or leaves the window. (26b1366)
+- Desktop app: the audience and scores windows have no frame, so only the game is on stream. Drag an edge to resize one; move the mouse over it and a strip along the top (to drag the window by) and ✕ Close show, gone again once the mouse is still or leaves the window. (26b1366, 768cd31)
 
 ## 2026-11-30
 
