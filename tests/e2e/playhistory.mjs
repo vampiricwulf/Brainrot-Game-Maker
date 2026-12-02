@@ -26,6 +26,7 @@ import {
   statusLineIn,
   toastsIn,
   awardRowIn,
+  flowButton,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -300,6 +301,51 @@ try {
   await page.keyboard.press('Control+Shift+z');
   assert((await scores()) === '$300 $400 $400' && (await page.locator('aside .item.redo').count()) === 0, 'Ctrl+Y brings back the rest');
   await page.keyboard.press('Escape');
+
+  // ▦ Done ▶ board is a step: Ctrl+Z opens the clue again as it was (Alice's ✘ still hers), so a ✔ then switches it,
+  // never stacks on it. ↶ Reopen does the same, as a step Ctrl+Z takes back.
+  await tile(0).click();
+  await page.waitForTimeout(1100);
+  await page.keyboard.press('1');
+  await page.keyboard.press('Shift+Enter');
+  assert((await scores()) === '$100 $400 $400', 'Alice ✘ on Category 1 $200');
+  await flowButton(page, 'done', '▦ Done ▶ board').click();
+  assert(await isUsed(0), '▦ Done ▶ board uses the tile up');
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Category 1'));
+  assert(
+    (await scores()) === '$100 $400 $400' && (await toast()).includes('Undid Category 1 $200 closed'),
+    `Ctrl+Z after ▦ Done opens the clue again, Alice's ✘ still standing (${await scores()}, ${await toast()})`,
+  );
+  await page.keyboard.press('1');
+  await page.keyboard.press('Enter');
+  assert((await scores()) === '$500 $400 $400', `✔ on the clue opened again switches Alice's ✘ (+$200, not $300) (${await scores()})`);
+  await flowButton(page, 'done', '▦ Done ▶ board').click();
+  await statusLineIn(page).getByRole('button', { name: '↶ Reopen Category 1 $200' }).click();
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Category 1'));
+  assert(
+    (await toast()) === 'Category 1 $200 is open again, as it was: Alice keeps +$200',
+    `↶ Reopen opens it again as it was, saying who keeps points (${await toast()})`,
+  );
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Category 1 for $200, played');
+  assert(await isUsed(0), 'Ctrl+Z closes it again');
+  // Another tile opened since (and put back): ↶ Reopen only puts it back on the board, saying who keeps points, and
+  // the panel's strip offers to take them back.
+  await page.waitForTimeout(1100);
+  await tile(2).click();
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
+  await page.keyboard.press('Shift+Escape');
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  // (Clicked with the keys on a tile still to play: the status line names it until the click, so the button stays put.)
+  await statusLineIn(page).getByRole('button', { name: '↶ Reopen Category 1 $200' }).click();
+  assert(
+    !(await isUsed(0)) && (await toast()) === 'Category 1 $200 is back on the board: Alice keeps +$200',
+    `with another tile opened since, ↶ Reopen puts the tile back on the board, saying who keeps points (${await toast()})`,
+  );
+  await page.waitForTimeout(450);
+  await confirmStrip(page).getByRole('button', { name: '↶ Take them back' }).click();
+  assert((await scores()) === '$300 $400 $400', `↶ Take them back takes Alice's +$200 back (${await scores()})`);
 
   // K covers the screen in any round, and the fixed bar's ⬛ Cover shows it (filled, saying ▶ Uncover).
   await page.keyboard.press('k');

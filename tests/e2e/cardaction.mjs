@@ -608,8 +608,8 @@ try {
   await win2.getByText(TIP).waitFor({ state: 'detached' });
   assert(await win2.getByText('Extra card 9').isVisible(), 'the tile closed: its card goes from the card window (the round’s stay)');
   assert(!(await confirmStrip(solo).count()), 'and the question left unanswered goes with the tile');
+  // (↶ Reopen opens it again as it was: its card went with it.)
   await solo.getByRole('button', { name: '↶ Reopen Movies $200' }).click();
-  await stageBoxIn(solo).locator('.tile[aria-label^="Movies for $200"]').click();
   await soloTile.waitFor();
   assert(!(await confirmStrip(solo).count()), 'opened again, the tile asks nothing by itself');
   await solo.keyboard.press('Shift+Escape');

@@ -1427,8 +1427,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      player's verdict (a second buzzer, a steal) is never a switch. The Final's ✔ / ✘ re-judge the same way already.
 5. **Reveal answer**: shows the answer slide in the audience view (by the blue button, `N` or a click: with the buzzers
    never opened, ✍ answers still coming in or a 🤫 card not sent, it asks first; `R` shows it at once).
-6. **Back to board**: marks the tile used. "Unmark" is available by right-clicking the tile. By the blue button, `N` or
-   a click, with points not given it asks first (＋ Award … ▶ board, or ▦ Done anyway); `Esc` goes at once.
+6. **Back to board**: marks the tile used, as one step: `Ctrl+Z` opens the clue again just as it was (its marks, a Daily
+   Double's wager, the partner clue, who was answering and who already missed it), so judging it again switches a
+   verdict, never stacks points. The status line's quick **↶ Reopen <tile>** does the same for the tile closed last while
+   no other tile has opened since, as a step `Ctrl+Z` takes back. Otherwise (and from ↶ Reopen a tile…, a used tile's
+   right-click menu or the 📜 Log) the tile goes back on the board to be played afresh: the toast says who keeps points from it ("Jordan keeps +$200") and the panel's strip
+   offers ↶ Take them back (📜 Log › Scores gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
+   is a step too, and the status line's quick ↶ Reopen names the tile changed last, played or skipped. By the blue
+   button, `N` or a click, with points not given it asks first (＋ Award … ▶ board, or ▦ Done anyway); `Esc` goes at once.
 7. When all tiles in a round are used (or the host clicks "Next round"), move to the next round, then Final.
 
 ### 6.4 Final Jeopardy (optional)

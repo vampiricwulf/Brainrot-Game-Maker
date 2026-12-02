@@ -267,8 +267,11 @@
     oncancelclue: () => void;
     /** What ↩ Put back (keep tile) asks first when a card went (Play asks it): in the strip. */
     askcancel?: HostAsk | null;
-    /** Put a used tile back on the board. */
-    onreopen: (clueId: string) => void;
+    /**
+     * Put a used tile back on the board. `last`: the status line's quick ↶ Reopen, which opens the clue closed last again
+     * as it was (while no other tile opened since).
+     */
+    onreopen: (clueId: string, last?: boolean) => void;
     onundo: () => void;
     onredo: () => void;
     onnextround: () => void;
@@ -574,11 +577,12 @@
   });
   const used = $derived(session.phase === 'board' ? usedTiles(session, game) : []);
   /**
-   * ↶ Reopen (the status line's button, or a tile picked from ↶ Reopen a tile…): back on the board, and the keys go to
-   * that tile, as after ▦ Done ▶ board, so the arrows and Enter go on from it (not the panel's first button).
+   * ↶ Reopen (the status line's button, `last`, or a tile picked from ↶ Reopen a tile…): back on the board, and the keys
+   * go to that tile, as after ▦ Done ▶ board, so the arrows and Enter go on from it (not the panel's first button). (The
+   * status line's opens the clue closed last again as it was, when it can: no tile to go to then.)
    */
-  function reopenPicked(id: string): void {
-    onreopen(id);
+  function reopenPicked(id: string, last = false): void {
+    onreopen(id, last);
     void tick().then(() => document.querySelector<HTMLElement>(`.play .stage-box .tile[data-clue="${id}"]`)?.focus({ preventScroll: true }));
   }
   // Only in the round it's from: reopening a tile of another round would change a board nobody is looking at.
@@ -593,18 +597,34 @@
    */
   let keyTile = $state<string | null>(null);
   $effect(() => {
+    // A press on the status line's own buttons (↶ Reopen …) keeps its words until the click: the mouse-down takes the
+    // keys off the tile, and the line getting shorter then would move the button from under the pointer.
+    let pressing = false;
     const read = () => {
+      if (pressing) return;
       const a = document.activeElement;
       keyTile = a instanceof HTMLElement && a.matches('.play .stage-box .tile[data-clue]') ? (a.dataset.clue ?? null) : null;
     };
     // (Focus leaving for nothing: read once it's gone.)
     const left = () => queueMicrotask(read);
+    const down = (e: PointerEvent) => (pressing = e.target instanceof Element && !!e.target.closest('.play .panel .status'));
+    const up = () => {
+      if (!pressing) return;
+      // (After the click, which comes once the button is let go.)
+      setTimeout(() => ((pressing = false), read()));
+    };
     read();
     document.addEventListener('focusin', read);
     document.addEventListener('focusout', left);
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
     return () => {
       document.removeEventListener('focusin', read);
       document.removeEventListener('focusout', left);
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('pointerup', up, true);
+      document.removeEventListener('pointercancel', up, true);
     };
   });
   const keyTileName = $derived.by(() => {
@@ -1223,7 +1243,7 @@
     if (scoring && !showAward) out.push({ label: amountFold, onclick: openAmount });
     if (session.phase === 'board' && !session.intro && lastClosedRef && session.lastClosed) {
       const id = session.lastClosed;
-      out.push({ label: `↶ Reopen ${clueName(game, lastClosedRef)}`, onclick: () => onreopen(id) });
+      out.push({ label: `↶ Reopen ${clueName(game, lastClosedRef)}`, onclick: () => onreopen(id, true) });
     }
     return out;
   });
@@ -1344,7 +1364,11 @@
       {/if}
       {#if !session.intro && lastClosedRef && session.lastClosed}
         {@const id = session.lastClosed}
-        <button class="small ghost" onclick={() => reopenPicked(id)} title="Put the last tile you closed or marked as played back on the board">
+        <button
+          class="small ghost"
+          onclick={() => reopenPicked(id, true)}
+          title="The last tile you closed opens again as it was (Ctrl+Z closes it again); one marked as played goes back on the board"
+        >
           ↶ Reopen {clueName(game, lastClosedRef)}
         </button>
       {/if}

@@ -1148,12 +1148,22 @@ await page.locator('.full').waitFor();
 await page.keyboard.press('Escape');
 await boardIn(page).waitFor();
 
-// Putting a tile back is a step too, in order with score changes: Ctrl+Z takes back both reopens, then the score.
+// Closing a tile and putting one back are steps too: Ctrl+Z first opens the tile closed last again (as it was), then
+// takes back putting it back; Ctrl+Y twice closes it again.
 await page.keyboard.press('Control+z');
-assert((await toastsIn(page).innerText()).includes('Undid Memes $200 back on the board'), 'Ctrl+Z first takes back the tile reopened last');
+await page.locator('.full').waitFor();
+assert((await toastsIn(page).innerText()).includes('Undid Memes $200 closed'), 'Ctrl+Z first opens the tile closed last again');
 await page.keyboard.press('Control+z');
-await page.keyboard.press('Control+z');
-assert((await scoreOf(2)) === '$0', 'Ctrl+Z undoes the last score change');
+assert((await toastsIn(page).innerText()).includes('Undid Memes $200 back on the board'), 'then takes back the tile put back');
+await page.keyboard.press('Control+Shift+z');
+await page.keyboard.press('Control+Shift+z');
+await boardIn(page).waitFor();
+assert(await isUsed(0), 'Ctrl+Y twice: it’s closed again');
+// (Player 3 back at $0, typed.)
+await playerRowsIn(page).nth(2).locator('.score').click();
+await page.keyboard.type('0');
+await page.keyboard.press('Enter');
+assert((await scoreOf(2)) === '$0', 'a score typed in its box');
 // Esc while editing a score cancels the edit.
 await playerRowsIn(page).nth(2).locator('.score').click();
 await page.keyboard.type('777');

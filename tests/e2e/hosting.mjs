@@ -228,14 +228,18 @@ try {
   await page.waitForTimeout(150);
   assert((await focused()) === 'Category 2 for $200, played', `after the clue, the keys go on from its tile (${await focused()})`);
   assert((await stage('.board .tile:not([tabindex="-1"])').count()) === 1, 'the board is one Tab stop (a roving tabindex)');
-  // ↶ Reopen in the status line (pressed with the keys): the keys go to that tile, not the panel's first button.
+  // ↶ Reopen in the status line (pressed with the keys): the clue just closed opens again as it was (its answer still
+  // showing), and Ctrl+Z closes it again, the keys back on its tile.
   await statusLineIn(page).getByRole('button', { name: '↶ Reopen Category 2 $200' }).focus();
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(150);
-  assert((await focused()) === 'Category 2 for $200', `↶ Reopen Category 2 $200: the keys go to the tile put back (${await focused()})`);
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer is showing'));
+  assert(
+    (await toastsIn(page).innerText()).includes('Category 2 $200 is open again, as it was') && (await status()).includes('Category 2'),
+    `↶ Reopen Category 2 $200 opens the clue again as it was, its answer still showing (${await toastsIn(page).innerText()})`,
+  );
   await page.keyboard.press('Control+z');
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Category 2 for $200, played');
-  assert(true, 'Ctrl+Z marks it played again, the keys still on it');
+  assert(true, 'Ctrl+Z closes it again, the keys back on its tile');
   await page.keyboard.press('ArrowDown');
   assert((await focused()) === 'Category 2 for $400', `↓ moves down the board (${await focused()})`);
   await page.keyboard.press('ArrowLeft');

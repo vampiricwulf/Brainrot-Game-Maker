@@ -479,6 +479,7 @@ export function openClue(session: Session, ref: ClueRef, game?: Game): void {
   session.dd = clue?.type === 'dailyDouble' ? { stage: 'splash', playerId: session.currentPickerId } : null;
   session.tilePicker = session.currentPickerId ?? null;
   session.clueAt = Date.now();
+  session.openedAt = session.clueAt;
   session.partner = clue?.type === 'partner' ? startPartner(session, clue) : null;
 }
 

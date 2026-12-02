@@ -1,8 +1,9 @@
 // The shared toolset every game mode can use (games-maker spec §5.1): player stats, inventories, shops and the
 // action log that makes all of it undoable. Pure functions over Game + Session, like session.ts.
-import { answerShowing, applyScore, finalNext, inSteps, revealsFollowRoster, score, stepOf, toggleReveal } from './session';
+import { answerShowing, applyScore, backToBoard, clueName, finalNext, inSteps, revealsFollowRoster, score, stepOf, toggleReveal } from './session';
 import {
   formatPoints,
+  getClue,
   newId,
   type ActionEvent,
   type BoardSpace,
@@ -10,6 +11,7 @@ import {
   type Game,
   type InventoryEntry,
   type ItemDef,
+  type OpenClue,
   type PartnerState,
   type ScoreEvent,
   type Screen,
@@ -420,6 +422,8 @@ export function forgetGameParts(session: Session): void {
   for (const e of [...(session.actionLog ?? []), ...(session.actionRedo ?? [])]) {
     e.before = strip(e.before) ?? e.before;
     if (e.after !== undefined) e.after = strip(e.after);
+    // A clue closed before the edits isn't opened again as it was (its slides may have changed): only its tile comes back.
+    delete e.closed;
   }
 }
 
@@ -438,8 +442,8 @@ function finalStates(session: Session): FinalState[] {
 /**
  * What a step can change, part by part as JSON: the session's parts and the host's choices, and with `game` each map
  * and screen of the game being played (improvising changes those: a new screen, a new look, renaming an object on a
- * screen). Tiles go one by one: closing a clue marks its tile played outside any step, so a step only puts back the
- * tiles it changed itself. A Final keeps who plays, the reveal order and the wagers (its results follow the score log).
+ * screen). Tiles go one by one, so a step only puts back the tiles it changed itself (closing a clue is a step of its
+ * own: closeClue). A Final keeps who plays, the reveal order and the wagers (its results follow the score log).
  */
 function capture(session: Session, game?: Game): Record<string, string> {
   const out: Record<string, string> = {};
@@ -717,11 +721,119 @@ export function lastAction(session: Session, round?: number): ActionEvent | unde
   return round === undefined || e?.round === round ? e : undefined;
 }
 
+// ---------- Closing a clue as a step (Ctrl+Z opens it again as it was) ----------
+
+const copy = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+
+/** The open clue as it is now (null off a clue). */
+export function clueState(session: Session, game: Game): OpenClue | null {
+  const ref = session.phase === 'clue' ? session.currentClue : null;
+  const clue = ref && getClue(game, ref)?.clue;
+  if (!ref || !clue) return null;
+  const key = `${ref.round}.${ref.cat}.${ref.row}`;
+  const buzz = session.remote?.buzz?.clue === key ? session.remote.buzz : undefined;
+  return copy({
+    ref: { ...ref },
+    clueId: clue.id,
+    ...(session.slide !== undefined ? { slide: session.slide } : {}),
+    revealed: session.revealed,
+    dd: session.dd ?? null,
+    partner: session.partner ?? null,
+    ...(session.tilePicker !== undefined ? { tilePicker: session.tilePicker } : {}),
+    ...(session.clueAt !== undefined ? { clueAt: session.clueAt } : {}),
+    ...(buzz ? { buzz } : {}),
+  });
+}
+
+/**
+ * The clue `c` can open again as it was: the board of its round is up (no intro, no other clue open). Never over
+ * another clue: an Undo reaching back to an older close only puts its tile back then.
+ */
+const canOpen = (session: Session, c: OpenClue): boolean => session.phase === 'board' && !session.intro && session.currentRound === c.ref.round;
+
+/** Open clue `c` again as it was (its tile's marks, a Daily Double's wager, the partner clue, the phone buzzers). */
+function openAgain(session: Session, c: OpenClue): void {
+  const v = copy(c);
+  session.currentClue = v.ref;
+  session.phase = 'clue';
+  if (v.slide !== undefined) session.slide = v.slide;
+  else delete session.slide;
+  session.revealed = v.revealed;
+  session.dd = v.dd;
+  session.partner = v.partner;
+  if (v.tilePicker !== undefined) session.tilePicker = v.tilePicker;
+  else delete session.tilePicker;
+  if (v.clueAt !== undefined) session.clueAt = v.clueAt;
+  else delete session.clueAt;
+  // (Play's buzzers pick these up as after a reload: who's answering, who already missed it.)
+  if (session.remote && v.buzz) session.remote.buzz = v.buzz;
+}
+
+/** Close clue `c` again if it's the one open (its tile follows the step's own parts). Returns it as it is now. */
+function shutAgain(session: Session, game: Game | undefined, c: OpenClue): OpenClue {
+  const now = game ? clueState(session, game) : null;
+  if (!game || !now || now.clueId !== c.clueId) return c;
+  backToBoard(session, game, { markUsed: false });
+  return now;
+}
+
+/**
+ * ▦ Done ▶ board as a step: the open clue closes and its tile is used up (backToBoard), and Ctrl+Z opens it again just
+ * as it was, so judging it again never stacks points on its first play. Returns the clue's id (null: nothing was open).
+ */
+export function closeClue(session: Session, game: Game): string | null {
+  const c = clueState(session, game);
+  if (!c) return backToBoard(session, game);
+  let closed: string | null = null;
+  const last = session.actionLog?.at(-1);
+  logged(session, `${clueName(game, c.ref)} closed`, () => (closed = backToBoard(session, game)), game);
+  const a = session.actionLog?.at(-1);
+  if (a && a !== last) a.closed = c;
+  return closed;
+}
+
+/**
+ * The clue ↶ Reopen can open again as it was: tile `clueId` closed by a step still in the action log, with no other
+ * tile opened since and the board of its round up. Null otherwise (↶ Reopen puts the tile back on the board then).
+ */
+export function closedClue(session: Session, clueId: string): { step: ActionEvent; clue: OpenClue } | null {
+  if (!session.used[clueId]) return null;
+  const step = [...(session.actionLog ?? [])].reverse().find((a) => a.closed?.clueId === clueId || a.opened?.clueId === clueId);
+  const c = step?.closed;
+  if (!step || !c || c.clueAt === undefined || c.clueAt !== session.openedAt || !canOpen(session, c)) return null;
+  return { step, clue: c };
+}
+
+/** ↶ Reopen as a step: clue `clueId` opens again as it was (see closedClue). Returns whether it did. */
+export function reopenClue(session: Session, game: Game, clueId: string): boolean {
+  const found = closedClue(session, clueId);
+  if (!found) return false;
+  const c = found.clue;
+  const last = session.actionLog?.at(-1);
+  logged(
+    session,
+    `${clueName(game, c.ref)} opened again`,
+    () => {
+      delete session.used[clueId];
+      if (session.lastClosed === clueId) session.lastClosed = null;
+      openAgain(session, c);
+    },
+    game,
+  );
+  const a = session.actionLog?.at(-1);
+  if (a && a !== last) a.opened = copy(c);
+  return session.phase === 'clue';
+}
+
 /** Undo the newest step. Pass the game being played, so screens changed while improvising are put back too. */
 export function undoAction(session: Session, game?: Game): ActionEvent | null {
   const e = session.actionLog?.pop();
   if (!e) return null;
   const after = partsOf(capture(session, game), Object.keys(JSON.parse(e.before)));
+  // A clue it closed opens again as it was, one it opened again closes (before its parts: a Daily Double's player only
+  // goes back onto its clue while that's open).
+  if (e.opened) e.opened = shutAgain(session, game, e.opened);
+  if (e.closed && canOpen(session, e.closed)) openAgain(session, e.closed);
   restore(session, e.before, game);
   // Its points come off the score log (as they are now, for a redo).
   const ids = new Set(e.score?.map((x) => x.id));
@@ -741,6 +853,8 @@ export function redoAction(session: Session, game?: Game): ActionEvent | null {
   const e = session.actionRedo?.pop();
   if (!e?.after) return null;
   const before = partsOf(capture(session, game), Object.keys(JSON.parse(e.after)));
+  if (e.closed) e.closed = shutAgain(session, game, e.closed);
+  if (e.opened && canOpen(session, e.opened)) openAgain(session, e.opened);
   restore(session, e.after, game);
   if (e.score?.length) {
     // (What they replaced stops counting again.)

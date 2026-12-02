@@ -3,6 +3,7 @@ import { newGame, newId, newTextEl, type BoardRound, type FinalRound, type Game,
 import {
   applyScore,
   backToBoard,
+  clueMarks,
   ddShowQuestion,
   finalJudge,
   finalNext,
@@ -31,6 +32,9 @@ import {
   addStat,
   buy,
   clampStat,
+  closeClue,
+  closedClue,
+  reopenClue,
   lastAction,
   startStep,
   giveItem,
@@ -925,5 +929,106 @@ describe('limits the editor and the host can trip over', () => {
     );
     shop.currency = SCORE_CURRENCY;
     expect(shopCurrencyGone(game, shop)).toBe(false);
+  });
+});
+
+describe('closing a clue (▦ Done ▶ board) is a step', () => {
+  function show() {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b' },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+    ];
+    const session = newSession(game);
+    const board = game.rounds[0] as BoardRound;
+    const id = (cat: number, row = 0) => board.categories[cat].clues[row].id;
+    return { game, session, board, id };
+  }
+
+  it('Ctrl+Z opens it again as it was: its marks still its own, so judging again switches them, never stacks', () => {
+    const { game, session, id } = show();
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const at = session.clueAt;
+    applyScore(session, game, ['a'], -200, 'x', id(0));
+    session.revealed = true;
+    expect(closeClue(session, game)).toBe(id(0));
+    expect([session.phase, session.used[id(0)], session.lastClosed]).toEqual(['board', true, id(0)]);
+    expect(lastAction(session)?.text).toMatch(/ closed$/);
+    undoAction(session, game);
+    expect([session.phase, session.currentClue, session.revealed, session.clueAt, session.used[id(0)]]).toEqual([
+      'clue',
+      { round: 0, cat: 0, row: 0 },
+      true,
+      at,
+      undefined,
+    ]);
+    // (Ann's ✘ is still a mark on this play of it.)
+    expect(clueMarks(session, id(0), session.clueAt)).toEqual({ a: { right: false, delta: -200 } });
+    redoAction(session, game);
+    expect([session.phase, session.used[id(0)], session.lastClosed]).toEqual(['board', true, id(0)]);
+    undoAction(session, game);
+    expect([session.phase, session.clueAt]).toEqual(['clue', at]);
+  });
+
+  it('puts back a Daily Double’s wager, a partner clue and the phone buzzers', () => {
+    const { game, session, board } = show();
+    board.categories[0].clues[0].type = 'dailyDouble';
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    ddShowQuestion(session, 'b', 300);
+    closeClue(session, game);
+    undoAction(session, game);
+    expect([session.dd?.stage, session.dd?.playerId, session.dd?.wager]).toEqual(['question', 'b', 300]);
+    closeClue(session, game);
+    board.categories[0].clues[1].type = 'partner';
+    session.currentPickerId = 'a';
+    session.remote = { code: 'ABCD', hostToken: 't', base: 'x' };
+    openClue(session, { round: 0, cat: 0, row: 1 }, game);
+    Object.assign(session.partner!, { partnerId: 'b', how: 'host', stage: 'live' });
+    const pair = { ...session.partner! };
+    const buzz = { phase: 'answering' as const, armId: 3, answering: 'a', lockedOut: ['b'], clue: '0.0.1', floor: 2 };
+    session.remote.buzz = { ...buzz } as typeof session.remote.buzz;
+    closeClue(session, game);
+    // (Play puts the buzzers away once the clue closes.)
+    delete session.remote.buzz;
+    undoAction(session, game);
+    expect(session.partner).toEqual(pair);
+    expect(session.remote.buzz).toEqual(buzz);
+  });
+
+  it('an Undo over another clue opened since only puts the tile back; Put back (keep tile) is no step', () => {
+    const { game, session, id } = show();
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    closeClue(session, game);
+    const steps = session.actionLog!.length;
+    openClue(session, { round: 0, cat: 1, row: 0 }, game);
+    backToBoard(session, game, { markUsed: false });
+    expect(session.actionLog!.length).toBe(steps);
+    openClue(session, { round: 0, cat: 1, row: 0 }, game);
+    undoAction(session, game);
+    expect([session.currentClue, session.used[id(0)]]).toEqual([{ round: 0, cat: 1, row: 0 }, undefined]);
+  });
+
+  it('↶ Reopen opens the last clue closed again as it was, as a step, only while no other tile opened since', () => {
+    const { game, session, id } = show();
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const at = session.clueAt;
+    applyScore(session, game, ['a'], 200, 'x', id(0));
+    closeClue(session, game);
+    setPicker(session, 'b');
+    expect(closedClue(session, id(0))?.clue.clueAt).toBe(at);
+    expect(reopenClue(session, game, id(0))).toBe(true);
+    expect([session.phase, session.clueAt, session.used[id(0)], session.currentPickerId]).toEqual(['clue', at, undefined, 'b']);
+    expect(lastAction(session)?.text).toMatch(/ opened again$/);
+    // Its Undo closes it again, its Redo opens it again.
+    undoAction(session, game);
+    expect([session.phase, session.used[id(0)], session.lastClosed]).toEqual(['board', true, id(0)]);
+    redoAction(session, game);
+    expect([session.phase, session.clueAt]).toEqual(['clue', at]);
+    closeClue(session, game);
+    // Another tile opened since (and put back): ↶ Reopen only puts this one back on the board.
+    openClue(session, { round: 0, cat: 1, row: 0 }, game);
+    backToBoard(session, game, { markUsed: false });
+    expect(closedClue(session, id(0))).toBeNull();
+    expect(reopenClue(session, game, id(0))).toBe(false);
   });
 });

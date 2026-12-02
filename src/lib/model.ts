@@ -1334,6 +1334,11 @@ export interface Session {
    * starts afresh), after a reload too. Left out off a tile, and in older saves (then all of it).
    */
   clueAt?: number;
+  /**
+   * When the last tile opened (its clueAt, kept once it closes): ↶ Reopen opens a closed clue again as it was only when
+   * no other tile opened since.
+   */
+  openedAt?: number;
   /** Player stats (host-defined fields), by player then field. */
   stats?: Record<Id, Record<Id, StatValue>>;
   /** What each player carries. */
@@ -1544,6 +1549,27 @@ export interface ActionEvent {
   after?: string;
   /** Points the step spent or earned (a shop that charges points): they come off the score log when it's undone. */
   score?: ScoreEvent[];
+  /** The step closed this clue (▦ Done ▶ board): its Undo opens it again just as it was, its Redo closes it again. */
+  closed?: OpenClue;
+  /** The step opened this closed clue again as it was (↶ Reopen): its Undo closes it again, its Redo opens it again. */
+  opened?: OpenClue;
+}
+
+/**
+ * An open clue as it was (toolset.ts's clueState): where it is and how far it got, so closing it can be undone without
+ * starting it afresh (the marks given on it still its, a Daily Double's wager kept, the buzzers as they were).
+ */
+export interface OpenClue {
+  ref: ClueRef;
+  clueId: Id;
+  slide?: number;
+  revealed: boolean;
+  dd: Session['dd'];
+  partner: PartnerState | null;
+  tilePicker?: Id | null;
+  clueAt?: number;
+  /** The phone buzzers on it (Session.remote.buzz), with a room. */
+  buzz?: NonNullable<Session['remote']>['buzz'];
 }
 
 // ---------- RPG mode: worlds, maps, screens, objects (games-maker spec §7) ----------

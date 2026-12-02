@@ -55,6 +55,7 @@ import { copyCardPicture } from './cardcopy';
 import { copyText } from '../standings';
 import { phoneCan } from '../../lib/cardfiles.svelte';
 import { cardsOut, sentSlide, takeBackCard } from '../../lib/sentcards';
+import { closeClue } from '../../lib/toolset';
 import { type GoSource, type Step } from './goon';
 import { overlayDoneAt, startTimer, tileToolUp, timerRemaining, toggleTimer, toolOverlay, type TimerState } from '../../lib/live';
 import { cardsFullText, roomCardsFull, teamsOn } from '../../lib/buzz';
@@ -685,8 +686,10 @@ export function createPartner(host: PartnerHost) {
     }
     const clueId = info?.clue.id;
     keepAsk = null;
-    // The host panel's status row then offers "↶ Reopen <tile>" (no toast: it would cover the round buttons).
-    backToBoard(session, game, { markUsed: !keep && !notPlayedYet() });
+    // The host panel's status row then offers "↶ Reopen <tile>" (no toast: it would cover the round buttons). Using the
+    // tile up is a step: Ctrl+Z (or that ↶ Reopen) opens the clue again as it was.
+    if (keep || notPlayedYet()) backToBoard(session, game, { markUsed: false });
+    else closeClue(session, game);
     dropPartnerWheel();
     host.selected = [];
     host.amount = null;

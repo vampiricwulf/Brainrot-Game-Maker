@@ -50,6 +50,7 @@
     finalTag,
     finalUnjudged,
     findClueRef,
+    toggleEvent,
     hasWager,
     typedAnswer,
     goToRound,
@@ -248,8 +249,10 @@
   import { BUILTIN } from '../lib/sounds';
   import { watchSinks } from '../lib/audioout.svelte';
   import {
+    closedClue,
     finalNextStep,
     logged,
+    reopenClue,
     startStep,
     playStep,
     redoAction,
@@ -3092,7 +3095,92 @@
     flashIt: () => flashCheck(),
   });
 
-  /** Put a used tile back on the board, or mark one as played (an undoable step, unlike closing a clue). */
+  /**
+   * A step that closed a clue (▦ Done ▶ board) or opened one again (↶ Reopen), undone or redone: the panel follows, as
+   * the clue opening or ▦ Done would. Opened again, whoever was answering (or playing the Daily Double) still is, and
+   * the Amount is the clue's (the buzzers come back by themselves, from the clue's saved state).
+   */
+  function clueFollow(a: ActionEvent): void {
+    if (!a.closed && !a.opened) return;
+    amount = null;
+    selected = [];
+    app.live.timer = null;
+    delete app.live.toolTile;
+    dropPartnerWheel();
+    if (session.phase !== 'clue') {
+      // Closed again: the keys go on from its tile, as after ▦ Done ▶ board.
+      const id = (a.closed ?? a.opened)!.clueId;
+      void tick().then(() => {
+        ringOff = true;
+        document.querySelector<HTMLElement>(`.play .stage-box .tile[data-clue="${id}"]`)?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    const dd = session.dd;
+    const b = session.remote?.buzz;
+    if (dd?.stage === 'question' && dd.playerId) selected = [dd.playerId];
+    else if (!session.partner && b?.clue === clueKey(session.currentClue) && b.phase === 'answering' && b.answering) selected = [b.answering];
+    amount = dd?.stage === 'question' ? (dd.wager ?? null) : (currentClueInfo(session, game)?.value ?? null);
+  }
+
+  /** Who keeps points from a tile ("Jordan keeps +$200, Sam keeps −$200"): its score changes still counted, by player. */
+  function keepsText(clueId: string): string {
+    const by = new Map<string, number>();
+    for (const e of session.scoreLog)
+      if (!e.undone && (e.clueId === clueId || e.toolTile === clueId) && session.players.some((p) => p.id === e.playerId))
+        by.set(e.playerId, (by.get(e.playerId) ?? 0) + e.delta);
+    return [...by].map(([id, d]) => `${playerName(session, id)} keeps ${d < 0 ? '' : '+'}${formatPoints(d, sym)}`).join(', ');
+  }
+
+  /**
+   * ↶ Reopen a used tile. The status line's quick one (`last`) opens the clue closed last again just as it was, while no
+   * other tile opened since, as a step (Ctrl+Z closes it again): its marks stay its own, so judging it again switches
+   * them, never stacks points. Otherwise (↶ Reopen a tile…, its menu, the 📜 Log) the tile goes back on the board to be
+   * played afresh: the toast says who keeps points from it, and the panel's strip offers ↶ Take them back.
+   */
+  function reopenTile(clueId: string, last = false): void {
+    if (!session.used[clueId]) return toggleTile(clueId);
+    const ref = findClueRef(game, clueId);
+    const name = ref ? clueName(game, ref) : 'That tile';
+    const keeps = keepsText(clueId);
+    if (last && closedClue(session, clueId) && reopenClue(session, game, clueId)) {
+      clueFollow(session.actionLog!.at(-1)!);
+      return toast(`${name} is open again, as it was${keeps ? `: ${keeps}` : ''}`);
+    }
+    toggleTile(clueId);
+    if (!keeps) return;
+    toast(`${name} is back on the board: ${keeps}`);
+    takeBackAsk = clueId;
+  }
+  /** A tile put back on the board with points still given for it: the panel's strip offers to take them back. */
+  let takeBackAsk = $state<string | null>(null);
+  const takeBackQuestion = $derived.by<HostAsk | null>(() => {
+    const id = takeBackAsk;
+    if (!id || session.phase !== 'board' || session.used[id]) return null;
+    const keeps = keepsText(id);
+    if (!keeps) return null;
+    const ref = findClueRef(game, id);
+    return {
+      text: `${ref ? clueName(game, ref) : 'That tile'} is back on the board: ${keeps}.`,
+      ok: '↶ Take them back',
+      cancel: 'Keep them',
+      onok: () => {
+        takeBackAsk = null;
+        // (One at a time, newest first: a switched verdict taken back brings back the mark it took, taken back next.)
+        const counted = () =>
+          [...session.scoreLog].reverse().find((e) => !e.undone && (e.clueId === id || e.toolTile === id) && session.players.some((p) => p.id === e.playerId));
+        for (let e = counted(), n = 0; e && n < 1000; e = counted(), n++) toggleEvent(session, e.id);
+        toast(`Took back the points for ${ref ? clueName(game, ref) : 'that tile'} (📜 Log › Scores gives them back)`);
+      },
+      oncancel: () => (takeBackAsk = null),
+    };
+  });
+  // (Gone once the board moves on: a tile opens, the round changes.)
+  $effect(() => {
+    if (session.phase !== 'board') untrack(() => (takeBackAsk = null));
+  });
+
+  /** Put a used tile back on the board, or mark one as played (an undoable step, as closing a clue is). */
   function toggleTile(clueId: string): void {
     const ref = findClueRef(game, clueId);
     const name = ref ? clueName(game, ref) : 'That tile';
@@ -3131,7 +3219,7 @@
           ? scored.map((x) => `${playerName(session, x.playerId)} ${x.delta < 0 ? '' : '+'}${formatPoints(x.delta, sym)}`).join(', ')
           : 'No points given',
       },
-      { label: VERBS.tileReopen.label, onclick: () => toggleTile(clue.id) },
+      { label: VERBS.tileReopen.label, onclick: () => reopenTile(clue.id) },
       ...also,
       { sep: true },
       cover,
@@ -3448,6 +3536,7 @@
       pairClockFollow(was);
       resetFollow(a, true);
       clockFollow(a, true);
+      clueFollow(a);
       // A Daily Double's player back (taken out, then the Undo): picked again, for its ✔ / ✘ and Enter.
       const dd = session.phase === 'clue' ? session.dd : null;
       if (dd?.stage === 'question' && dd.playerId && !selected.length) selected = [dd.playerId];
@@ -3489,6 +3578,7 @@
       if (a) {
         resetFollow(a, false);
         clockFollow(a, false);
+        clueFollow(a);
       }
       if (a) return after(`${stepText(a, !dual)}${inRound(a)}`);
     }
@@ -6249,8 +6339,8 @@
         onslide={slideStep}
         onback={() => back()}
         oncancelclue={cancelClue}
-        askcancel={stageAsk ?? keepQuestion ?? kickQuestion}
-        onreopen={toggleTile}
+        askcancel={stageAsk ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
+        onreopen={reopenTile}
         onundo={doUndo}
         onredo={doRedo}
         {everyone}
@@ -6381,7 +6471,7 @@
       beside={dual ? logBeside : null}
       spinning={spinningIds}
       undos={undone}
-      onreopen={toggleTile}
+      onreopen={reopenTile}
       onback={undoBackTo}
       onredoto={redoUpTo}
       onredoone={redoOne}

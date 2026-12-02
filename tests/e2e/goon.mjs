@@ -361,9 +361,23 @@ try {
     await goOnCheck(page).waitFor({ state: 'detached' });
     await boardIn(stageBoxIn(page)).waitFor();
     assert((await boardUp(page)) && (await annScore()) === '$200', 'the check’s ＋ Award Ann $200 ▶ board gives the points and goes back to the board');
+    // (The first Ctrl+Z opens the clue again as it was, its award still Ann's; the next takes the award back.)
     await page.keyboard.press('Control+z');
-    await toastsIn(page, { hasText: 'Undid' }).waitFor();
-    assert((await annScore()) === '$0' && (await boardUp(page)), 'Ctrl+Z takes the award back, and the board stays');
+    await toastsIn(page, { hasText: 'closed' }).waitFor();
+    assert((await annScore()) === '$200' && !(await boardUp(page)), 'Ctrl+Z opens the clue again, Ann’s award still hers');
+    await page.keyboard.press('Control+z');
+    await toastsIn(page, { hasText: 'Undid +$200' }).waitFor();
+    assert((await annScore()) === '$0', 'Ctrl+Z again takes the award back');
+    await page.keyboard.press('Control+Shift+z');
+    await page.keyboard.press('Control+Shift+z');
+    await boardIn(stageBoxIn(page)).waitFor();
+    assert((await annScore()) === '$200' && (await boardUp(page)), 'and Ctrl+Y twice brings back both, the board up');
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    await toastsIn(page, { hasText: 'Undid +$200' }).waitFor();
+    await mainButton(page).click({ modifiers: ['Shift'] });
+    await boardIn(stageBoxIn(page)).waitFor();
+    assert((await annScore()) === '$0' && (await boardUp(page)), 'the award taken back, the clue closes with no points');
 
     // A double-click on a fix does one thing. Ann and Bob both picked (a line each): Ann's ＋ Award keeps the check open,
     // Bob's ＋ Award Bob $400 ▶ board then where hers was, and the double-click's second click gives him nothing. On his
