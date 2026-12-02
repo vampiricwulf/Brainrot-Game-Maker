@@ -150,7 +150,7 @@
    * (platediff.svelte.ts), so the plates coming back after a clue don't say again what changed during it.
    */
   const blips = new BlipWatch();
-  $effect(() => blips.watch());
+  $effect(() => blips.watch(true, (id) => pops.some((x) => x.playerId === id)));
   $effect(() => () => blips.stop());
   /** The newest score pop over player `id`'s plate (one at a time: a newer one takes its place). */
   const popOf = (id: string): Pop[] => {

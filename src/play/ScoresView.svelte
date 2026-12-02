@@ -26,8 +26,10 @@
   /** The plates fit clear of the countdown's slot as they are: they stay put when it comes and goes. */
   const clear = $derived(platesClear((session?.players.length ?? 0) + gamePlates(game).length, CLOCK));
   // What changes on the plates' rows: a count that changed with a score pops with it, else blips on its own.
+  // (Forgotten on the pre-game screen: a new game starts from its own plates.)
   $effect(() => {
-    if (session) plateDiffs.feed(game, session);
+    if (live.pregame) plateDiffs.reset();
+    else if (session) plateDiffs.feed(game, session);
   });
 </script>
 

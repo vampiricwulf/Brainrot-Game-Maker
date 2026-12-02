@@ -2238,7 +2238,9 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
       if (!isObj(a) || typeof a.id !== 'string' || !ids.has(a.id) || aseats.some((o) => o.id === a.id)) continue;
       const got = Number.isSafeInteger(a.got) && (a.got as number) > 0 ? (a.got as number) : undefined;
       const v = a.verdict;
-      const verdict = isObj(v) && typeof v.right === 'boolean' && Number.isSafeInteger(v.delta) ? { right: v.right, delta: v.delta as number } : undefined;
+      // (Judged right or wrong, with what changed on the plate in the same step: a ✍ clue's, the Final's.)
+      const clean = cleanVerdict(v);
+      const verdict = clean && clean.right !== undefined ? clean : undefined;
       aseats.push({ id: a.id, ...(got ? { got } : {}), ...(a.closed === true ? { closed: true as const } : {}), ...(verdict ? { verdict } : {}) });
     }
     const choices = cleanChoices(x.answers.choices);

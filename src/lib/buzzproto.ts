@@ -445,13 +445,15 @@ export const AUTO_GRACE_MS = 3000;
  * A seat's latest result, as its phones are told once the stream shows it: how its answer was judged (right or not) and
  * the points, or (added later) where 🏅 Rank placed it (`place`, 1st on, with no `right`) and its placement points.
  * `extra` (added later): what changed on its score plate in the same step, as the stream's pop says it ("🎟 +1",
- * "Mario +1"; never a host-only counter or a secret item). An older phone reads only `right` and `delta`.
+ * "Mario +1"; never a host-only counter or a secret item). `key` (added later): which ranking placed it, so one
+ * placing the seat the same again is new to its phone. An older phone reads only `right` and `delta`.
  */
 export interface AnswerVerdict {
   right?: boolean;
   delta: number;
   place?: number;
   extra?: string[];
+  key?: string;
 }
 /** At most this many `extra` parts, each at most VERDICT_EXTRA_LEN characters (the room drops the rest). */
 export const VERDICT_EXTRA_MAX = 3;
@@ -459,7 +461,7 @@ export const VERDICT_EXTRA_LEN = 60;
 
 /**
  * A seat's result as the room takes it from the host (HostState.verdicts): whole points, and right or wrong, or a place
- * (1st to 999th) with no right; its `extra` only as short strings. Anything else: none.
+ * (1st to 999th) with no right; its `extra` only as short strings, its `key` as a short one. Anything else: none.
  */
 export function cleanVerdict(v: unknown): AnswerVerdict | undefined {
   if (typeof v !== 'object' || v === null) return undefined;
@@ -478,6 +480,7 @@ export function cleanVerdict(v: unknown): AnswerVerdict | undefined {
     delta: x.delta as number,
     ...(place ? { place } : {}),
     ...(extra.length ? { extra } : {}),
+    ...(typeof x.key === 'string' && x.key && x.key.length <= 100 ? { key: x.key } : {}),
   };
 }
 

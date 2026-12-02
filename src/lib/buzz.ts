@@ -1004,7 +1004,7 @@ export function seatResults(game: Game, session: Session, since = 0, extra?: (id
   if (last?.rank && (last.round ?? session.currentRound) === session.currentRound)
     for (const e of session.scoreLog)
       if (!e.undone && e.rank?.key === last.rank.key && session.players.some((p) => p.id === e.playerId)) {
-        out[e.playerId] = { delta: e.delta, place: e.rank.place };
+        out[e.playerId] = { delta: e.delta, place: e.rank.place, key: e.batchId ?? String(e.ts) };
         at[e.playerId] = e.ts;
       }
   const marks = buzzVerdicts(game, session, since);

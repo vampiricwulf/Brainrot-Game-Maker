@@ -275,6 +275,7 @@
     type Undone,
   } from '../lib/toolset';
   import { awardVerdict, groupPops, missCounts, rankPops, stopsTimer } from './flow';
+  import { plateDiffs } from './platediff.svelte';
   import RankRow from './host/RankRow.svelte';
   import { rankBack, rankFor, rankPick, rankTie, rankWhyNot, unrankedCovers, type RankNow } from './host/rankops';
   import { rankText } from '../lib/rank';
@@ -1297,6 +1298,11 @@
     if (!audience.open) openAudience();
     else closeAudienceWindow();
   }
+
+  // What changed on the plates is this game's: the pre-game screen (a new game, a 🔁 Rematch) forgets the last one's.
+  $effect(() => {
+    if (app.pregame) plateDiffs.reset();
+  });
 
   /** A score pop on stream for a moment. */
   function pop(p: Omit<Pop, 'id'>): void {

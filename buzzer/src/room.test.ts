@@ -3712,6 +3712,17 @@ describe('verdicts on a buzz-in clue', () => {
     g.send({ t: 'state', state: state({ verdicts: { a: { delta: 3, place: 2, extra: ['🎟 +1'] } } }) });
     expect(g.pa.last('view')!.view.verdict).toEqual({ delta: 3, place: 2, extra: ['🎟 +1'] });
     expect(g.pb.last('view')!.view.verdict).toBeUndefined();
+    // Which ranking it was: a short key, kept.
+    expect(cleanState({ ...state(), verdicts: { a: { delta: 3, place: 2, key: 'b1' } } })?.verdicts?.a?.key).toBe('b1');
+    expect(cleanState({ ...state(), verdicts: { a: { delta: 3, place: 2, key: 'k'.repeat(101) } } })?.verdicts?.a?.key).toBeUndefined();
+    // A ✍ clue's (or the Final's) verdict keeps what changed on the plate too; one with no right or wrong is none.
+    const answers = (verdict: unknown) => ({ id: 'q1', open: false, seats: [{ id: 'a', verdict }] });
+    expect(cleanState({ ...state(), answers: answers({ right: true, delta: 200, extra: ['🎟 +1'] }) } as never)?.answers?.seats[0].verdict).toEqual({
+      right: true,
+      delta: 200,
+      extra: ['🎟 +1'],
+    });
+    expect(cleanState({ ...state(), answers: answers({ delta: 3, place: 1 }) } as never)?.answers?.seats[0].verdict).toBeUndefined();
   });
 });
 

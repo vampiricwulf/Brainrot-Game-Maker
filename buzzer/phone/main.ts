@@ -1746,9 +1746,9 @@ function renderBuzz(v: PhoneView): void {
       // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict.)
       verdict:
         v.verdict && !you.out
-          ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta} ${v.verdict.place ?? ''} ${v.verdict.extra?.join(' ') ?? ''}`
+          ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta} ${v.verdict.place ?? ''} ${v.verdict.key ?? ''} ${v.verdict.extra?.join(' ') ?? ''}`
           : '',
-      judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta}` : '',
+      judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta} ${ans.verdict.extra?.join(' ') ?? ''}` : '',
     },
     paused,
   );

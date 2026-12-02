@@ -331,9 +331,12 @@
   );
   /** The pops this layer shows: all but those on the plates. */
   const stagePops = $derived(platesUp ? live.pops.filter((p) => !p.playerId || !session.players.some((x) => x.id === p.playerId)) : live.pops);
-  // The plates' changes in this window (a counter, an item held: as viewers see them), kept while the plates are gone.
+  // The plates' changes in this window (a counter, an item held: as viewers see them), kept while the plates are gone;
+  // forgotten on the pre-game screen, so a new game (a 🔁 Rematch, the same players) starts from its own.
   $effect(() => {
-    if (!demo) plateDiffs.feed(game, session);
+    if (demo) return;
+    if (live.pregame) plateDiffs.reset();
+    else plateDiffs.feed(game, session);
   });
   /**
    * With no plates up (a clue, a slide, the shop over the stage), a count that changes on a player's plate still says
@@ -343,7 +346,7 @@
   const changesHere = $derived(!platesUp && !demo && session.phase !== 'rpg' && session.phase !== 'boardgame' && session.phase !== 'end');
   const blips = new BlipWatch();
   // (Only what changes while there are no plates up: one made on the board isn't said again as a clue opens.)
-  $effect(() => blips.watch(changesHere));
+  $effect(() => blips.watch(changesHere, (id) => stagePops.some((p) => p.playerId === id)));
   $effect(() => () => blips.stop());
   const footBlips = $derived(
     changesHere
@@ -845,7 +848,7 @@
               {game}
               {session}
               phones={live.phones}
-              {onpicker}
+              onpicker={shopBuyer === undefined ? onpicker : undefined}
               host={!!onact}
               reserve={barReserve}
               pops={live.pops}

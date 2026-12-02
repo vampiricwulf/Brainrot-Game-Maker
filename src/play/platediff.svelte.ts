@@ -69,11 +69,16 @@ class PlateDiffs {
     return c && Math.abs(c.at - at) <= SAME_STEP_MS ? c.parts : [];
   }
 
-  /** Forget everything (the unit tests). */
+  /**
+   * Forget everything: a new game (the pre-game screen, a 🔁 Rematch) starts from its own plates, never diffed against
+   * the last game's, which may have the same players. (And the unit tests.)
+   */
   reset(): void {
-    this.recent = [];
-    this.#newest.clear();
-    this.#last = {};
+    untrack(() => {
+      if (this.recent.length) this.recent = [];
+      this.#newest.clear();
+      this.#last = {};
+    });
   }
 }
 
@@ -97,14 +102,18 @@ export class BlipWatch {
   #seen = plateDiffs.key;
   #timers = new Set<ReturnType<typeof setTimeout>>();
 
-  /** In an effect: what's new shows (`on` false: it's let go by, not shown later either). */
-  watch(on = true): void {
+  /**
+   * In an effect: what's new shows. `on` false: it's let go by, not shown later either. `popUp(id)`: that player has a
+   * score pop up here, which the change joins (popParts) instead of a blip of its own, then or after the pop.
+   */
+  watch(on = true, popUp?: (playerId: string) => boolean): void {
     const list = plateDiffs.recent;
     untrack(() => {
-      const fresh = list.filter((c) => c.key > this.#seen);
+      const all = list.filter((c) => c.key > this.#seen);
+      if (!all.length) return;
+      this.#seen = Math.max(...all.map((c) => c.key));
+      const fresh = on ? all.filter((c) => !popUp?.(c.playerId)) : [];
       if (!fresh.length) return;
-      this.#seen = Math.max(...fresh.map((c) => c.key));
-      if (!on) return;
       this.shown = { ...this.shown, ...Object.fromEntries(fresh.map((c) => [c.playerId, c])) };
       const t = setTimeout(() => {
         this.#timers.delete(t);

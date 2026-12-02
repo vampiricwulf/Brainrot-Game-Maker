@@ -84,4 +84,37 @@ describe('what changes on the score plates (plateDiffs)', () => {
     });
     cleanup();
   });
+
+  it('a change for a player whose pop is up joins the pop: no blip then, nor after it', () => {
+    const { game, session, tix } = setup();
+    plateDiffs.feed(game, session);
+    const cleanup = $effect.root(() => {
+      const w = new BlipWatch();
+      let popUp = true;
+      $effect(() => w.watch(true, () => popUp));
+      flushSync();
+      setStat(session, 'a', tix, 3);
+      plateDiffs.feed(game, session);
+      flushSync();
+      expect(w.shown.a).toBeUndefined();
+      popUp = false;
+      setStat(session, 'a', tix, 4);
+      plateDiffs.feed(game, session);
+      flushSync();
+      expect(w.shown.a?.parts).toEqual(['🎟 +1']);
+      w.stop();
+    });
+    cleanup();
+  });
+
+  it('a new game starts from its own plates: after reset, the same players’ counters say nothing', () => {
+    const { game, session, tix } = setup();
+    setStat(session, 'a', tix, 9);
+    plateDiffs.feed(game, session);
+    plateDiffs.reset();
+    const again = setup();
+    plateDiffs.feed(again.game, again.session);
+    expect(plateDiffs.recent).toEqual([]);
+    expect(plateDiffs.near('a', Date.now())).toEqual([]);
+  });
 });

@@ -14,6 +14,7 @@ import {
   menuLines,
   openGameFile,
   openMenu,
+  awardRowIn,
   playerRowsIn,
   roundRulesIn,
   roundTabsIn,
@@ -159,6 +160,29 @@ try {
   await page.keyboard.press('Control+z');
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
   assert(true, 'Ctrl+Z: 🎟 2');
+  section('Points and a count in the same moment: one pop on the plate, the count joining it, no blip after');
+  await page.waitForTimeout(2800); // the Ctrl+Z above is long forgotten
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('1');
+  await awardRowIn(page).locator('input').fill('100');
+  await awardRowIn(page).getByRole('button', { name: /Award/ }).click();
+  const annPop = plates().first().locator('[data-plate-pop]');
+  await annPop.waitFor();
+  await plates().first().click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: '＋ Tickets' }).click();
+  await annPop.locator('[data-plate-blip]').waitFor();
+  const merged = (await annPop.innerText()).replace(/\s+/g, ' ').trim();
+  assert(
+    /^Ann \+\$100 · 🎟 \+1$/.test(merged) && (await plates().first().locator('.blip').count()) === 0,
+    `one pop on Ann’s plate: “${merged}”, no blip beside it`,
+  );
+  await annPop.waitFor({ state: 'detached', timeout: 5000 });
+  await page.waitForTimeout(300);
+  assert((await plates().first().locator('.blip').count()) === 0, 'and no blip after it: the count was said with the pop');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
+
   section('A count changed during a clue says so at the foot of the stage; the board back, it isn’t said again');
   await boardIn(stageBoxIn(page)).locator('.tile').first().click();
   await stageBoxIn(page).locator('.slide-area').first().waitFor();

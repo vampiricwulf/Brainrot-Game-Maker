@@ -1065,17 +1065,18 @@ describe('each seat’s latest result on its phone: judged, or 🏅 placed (seat
     expect(seatResults(game, session)).toBeNull();
     session.scoreLog.push(ranked('c', 1, 3, 100), ranked('a', 2, 2, 100));
     const r = seatResults(game, session)!;
-    expect(r).toEqual({ c: { delta: 3, place: 1 }, a: { delta: 2, place: 2 } });
+    expect(r).toEqual({ c: { delta: 3, place: 1, key: '100' }, a: { delta: 2, place: 2, key: '100' } });
     // On the board, no clue up: the phones get it all the same, each its own.
     const st = hostState(game, session, newBuzz(), 0, { verdicts: r });
-    expect(phoneView(st, 'a').verdict).toEqual({ delta: 2, place: 2 });
+    expect(phoneView(st, 'a').verdict).toEqual({ delta: 2, place: 2, key: '100' });
     expect(phoneView(st, 'b').verdict).toBeUndefined();
     // A buzz-in verdict with no place stays off the board, as before.
     expect(hostState(game, session, newBuzz(), 0, { verdicts: { b: { right: true, delta: 200 } } }).verdicts).toBeUndefined();
     // Ranked again: the new ranking (the old one undone) is what they see.
     for (const e of session.scoreLog) e.undone = true;
     session.scoreLog.push(ranked('a', 1, 3, 200, 'k1'));
-    expect(seatResults(game, session)).toEqual({ a: { delta: 3, place: 1 } });
+    // (Its own key: a ranking that places her the same as before is still news to her phone.)
+    expect(seatResults(game, session)).toEqual({ a: { delta: 3, place: 1, key: '200' } });
     // Another tile opened since: it's over.
     openClue(session, { round: 0, cat: 0, row: 0 }, game);
     expect(seatResults(game, session, session.clueAt)).toBeNull();
@@ -1088,7 +1089,10 @@ describe('each seat’s latest result on its phone: judged, or 🏅 placed (seat
     session.scoreLog.push(ranked('a', 1, 3, at + 1), ranked('b', 2, 2, at + 1));
     session.scoreLog.push({ id: 'e1', ts: at + 5, playerId: 'b', delta: 200, reason: 'x', clueId: clue.id, right: true });
     const extra = (id: string, when: number) => (id === 'b' && when === at + 5 ? ['🎟 +1'] : []);
-    expect(seatResults(game, session, at, extra)).toEqual({ a: { delta: 3, place: 1 }, b: { right: true, delta: 200, extra: ['🎟 +1'] } });
+    expect(seatResults(game, session, at, extra)).toEqual({
+      a: { delta: 3, place: 1, key: String(at + 1) },
+      b: { right: true, delta: 200, extra: ['🎟 +1'] },
+    });
   });
 });
 
