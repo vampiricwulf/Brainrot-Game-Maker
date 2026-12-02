@@ -466,7 +466,8 @@ The host panel's RPG box has the parties, **🛒 Shop…**, **🗺 Map** on stre
 - **Player cards** (`I`) show stats and inventory. In one window a 🔒 host-only stat's value and a 🔒 secret item's
   name wait for the card's **👁 Show** (viewers see them then too; its **＋ Item…** list numbers the secret items,
   "🔒 Secret item 1", until then), and its steps say "a secret item", as do the points it gives in the 📜 log, picking
-  one up and the buttons of an object, a space or a wheel slice that give or take one.
+  one up and the buttons of an object, a space or a wheel slice that give or take one. Such a button that changes a
+  🔒 host-only stat reads "a counter changed" (its button, its step and what it tells you): no name, no number.
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
   picking up, going through a door, talking or shopping.
 - **Shops**: right-click a ware on the stage to buy it for a player.
