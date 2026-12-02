@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Changed
+
+- In one window, a clue's status line says "Answer hidden (one window: check your 🖨 answer key)", and the 🖨 answer key there is a link: it opens the sheet in a window of its own (keep that one off your stream), with **📄 Save** beside it to save it as a file.
+
 ## 2026-12-02
 
 ### Added

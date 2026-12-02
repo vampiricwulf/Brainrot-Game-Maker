@@ -1344,9 +1344,16 @@ async function reloadMidGame() {
   await statusLineIn(page, { hasText: 'Answer hidden' }).waitFor();
   const hiddenSaid = await statusLineIn(page).innerText();
   assert(
-    hiddenSaid.includes('Answer hidden (one window: check your answer sheet)'),
+    hiddenSaid.includes('Answer hidden (one window: check your 🖨 answer key)'),
     `in one window the status line says why the answer is hidden (${hiddenSaid})`,
   );
+  // Its "🖨 answer key" is a link to the sheet (in a window of its own), with 📄 Save beside it.
+  const keyLinked = await keySheet(statusLineIn(page).locator('[data-answer-key-link]'));
+  assert(
+    keyLinked.includes('Secret question one: the answer') && !(await page.locator('body').innerText()).includes(': the answer'),
+    `the status line's 🖨 answer key opens the sheet in a window of its own, never on this page (${keyLinked.slice(0, 200)})`,
+  );
+  assert((await statusLineIn(page).getByRole('button', { name: '📄 Save' }).count()) === 1, 'and 📄 Save beside it saves the sheet as a file');
   // During the game it's in ❔ Help (in the host panel's box), and the page still never shows an answer.
   await hostPanelIn(page).locator('button.help').click();
   const keyDuring = await keySheet(page.getByRole('dialog').getByRole('button', { name: '🖨 Answer key' }));

@@ -60,7 +60,8 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 > reveal them** either ("Answer hidden"): keep the answer key at hand, or use the separate audience window, which shows
 > them only to you.
 
-**🖨 Answer key** (under the mode cards, and in **❔ Help** during the game) opens every round's clues, answers and host
+**🖨 Answer key** (under the mode cards, in **❔ Help** during the game, and in one window the status line's "check
+your 🖨 answer key" while a clue's answer is hidden, with **📄 Save** beside it) opens every round's clues, answers and host
 notes, the Final and the tiebreaker on a sheet in a window of its own, with a 🖨 Print button: keep that window off your
 stream. **📄 Save it as a file** saves the same page to open on your phone (the desktop app always saves it). Opened
 during the game, it marks the tiles already played and the Daily Doubles Start placed.

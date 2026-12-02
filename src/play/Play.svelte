@@ -6787,6 +6787,7 @@
         oncancelclue={cancelClue}
         askcancel={stageAsk ?? statQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
         onreopen={reopenTile}
+        onanswerkey={(save) => void answerKey(save)}
         onundo={doUndo}
         onredo={doRedo}
         {everyone}
