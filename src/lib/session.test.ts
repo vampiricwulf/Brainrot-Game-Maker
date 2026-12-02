@@ -97,6 +97,7 @@ import {
   switchChain,
   logZero,
   finalCostNothing,
+  finalLetsNonPositive,
 } from './session';
 import { finalNextStep, lastAction, logged, redoAction, revealStep, setPicker, undoAction } from './toolset';
 import { timelineRows } from './timeline';
@@ -2434,5 +2435,39 @@ describe('Misses cost nothing in a Final', () => {
     const own = atReveals({ round: true });
     finalJudge(own.session, own.game, own.a, false);
     expect(score(own.session, own.a)).toBe(1000);
+  });
+});
+
+describe('⚖ Game rules › classic Final: players at $0 or less sit it out (decision 18)', () => {
+  function atWagers(classic: boolean) {
+    const s = setup();
+    const { game, session, a } = s;
+    (game.rounds[1] as FinalRound).allowNonPositive = true;
+    if (classic) game.settings.finalClassic = true;
+    applyScore(session, game, [a], 500, 'x');
+    return s;
+  }
+
+  it('classic beats the round’s “players at 0 or less can play it”', () => {
+    const round = (g: Game) => g.rounds[1] as FinalRound;
+    const open = atWagers(false);
+    expect(finalLetsNonPositive(open.game, round(open.game))).toBe(true);
+    goToRound(open.session, open.game, 1);
+    expect(open.session.final!.players).toEqual([open.a, open.b, open.c]);
+    const classic = atWagers(true);
+    expect(finalLetsNonPositive(classic.game, round(classic.game))).toBe(false);
+    goToRound(classic.session, classic.game, 1);
+    expect(classic.session.final!.players).toEqual([classic.a]);
+  });
+
+  it('a player the host ticks in still plays; newcomers follow the rule', () => {
+    const { game, session, a, b } = atWagers(true);
+    goToRound(session, game, 1);
+    finalChoose(session, game, b, true);
+    expect(session.final!.players).toEqual([a, b]);
+    const d = newId();
+    session.players.push({ id: d, name: 'P4', color: '#000004', startScore: 0 });
+    finalTakeNewcomers(session, game, game.rounds[1] as FinalRound, [d]);
+    expect(session.final!.players).toEqual([a, b]);
   });
 });

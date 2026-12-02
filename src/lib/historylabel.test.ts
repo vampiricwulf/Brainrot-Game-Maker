@@ -335,6 +335,7 @@ describe('step labels', () => {
     const costly = structuredClone(free);
     delete costly.settings.missesFree;
     expect(describeStep(diff(free, costly), free, costly).label).toBe('Rule: Misses cost nothing off');
+    expect(step((g) => (g.settings.finalClassic = true)).label).toBe('Rule: Classic Final (players at 0 or less sit out) on');
     expect(step((g) => (g.settings.roundIntro.titleCard = false)).label).toBe('Rule: Round title card off');
     // The wager floor: left out (back at the default), it reads as the default amount, not off.
     expect(step((g) => (g.settings.wagerFloor = 500))).toMatchObject({ label: 'Rule: Wagers go up to at least = 500', where: 'Play › Game rules' });

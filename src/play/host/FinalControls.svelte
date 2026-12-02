@@ -648,6 +648,15 @@
               {#if !override && !cap}
                 <span class="muted small">can only wager {formatPoints(0, sym)}</span>
               {/if}
+            {:else if f.chosen?.[p.id] === undefined && score(session, p.id) <= 0 && game.settings.finalClassic}
+              <!-- ⚖ Game rules' classic Final sat them out (a short tag, the words in its tooltip: the row stays on one line). -->
+              <span
+                class="muted small"
+                title="Classic Final (⚖ Game rules): at {formatPoints(score(session, p.id), sym)} they sit it out. Tick to let them play{cap
+                  ? `, up to ${formatPoints(cap, sym)}`
+                  : ''}."
+                data-classic-out={p.id}>sits out: classic rules</span
+              >
             {:else}
               <!-- (Left out for their score, not by the host: say so, they can still be ticked in.) -->
               <span class="muted small"

@@ -395,12 +395,53 @@ try {
   await page.getByRole('button', { name: '◀ Previous round' }).click();
   await boardIn(stageBoxIn(page)).waitFor();
   assert((await finalControlsIn(page).count()) === 0, 'the Final’s title card has ◀ Previous round: back to Double Jeopardy! without starting the Final');
+  // ⚖ Game rules › Classic Final (decision 18): the player at $0 sits it out, though this Final lets them play.
+  await page.getByRole('button', { name: '⚖ Rules' }).click();
+  const rulesWindow = page.getByRole('dialog', { name: 'Game rules' });
+  await rulesWindow.locator('[data-final-classic]').check();
+  await rulesWindow.getByRole('button', { name: 'Done' }).click();
   await page.waitForTimeout(450);
   await picker.selectOption({ label: 'Final Jeopardy! 🏆' });
   await page.waitForTimeout(450);
   await leaveAnswer(page).click();
   // (Its title card was shown already: it opens on the round.)
   await finalControlsIn(page).waitFor();
+  {
+    const out = finalControlsIn(page).locator('[data-classic-out]');
+    await out.waitFor();
+    const outRow = finalControlsIn(page).locator('.wagers .wrow.out');
+    const inRow = finalControlsIn(page).locator('.wagers .wrow:not(.out)');
+    const [h0, h1] = [(await outRow.boundingBox())?.height, (await inRow.boundingBox())?.height];
+    assert(
+      (await finalControlsIn(page).locator('.wagers input[data-wager]').count()) === 1 && (await out.innerText()) === 'sits out: classic rules',
+      `classic Final: the player at $0 sits out, their row saying why (“${await out.innerText()}”)`,
+    );
+    assert(h0 !== undefined && h0 === h1, `and the row stays one line, as high as the others (${h0}, ${h1})`);
+    // (A narrow host window too: the tag is short, its words in its tooltip.)
+    for (const width of [640, 900]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(300);
+      const [n0, n1] = [(await outRow.boundingBox())?.height, (await inRow.boundingBox())?.height];
+      assert(
+        n0 !== undefined && n1 !== undefined && n0 <= n1,
+        `${width}px wide: the classic row stays one line, no higher than a row with a wager box (${n0}, ${n1})`,
+      );
+    }
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const who = await out.getAttribute('data-classic-out');
+    await finalControlsIn(page).locator(`.wagers input[data-plays="${who}"]`).check();
+    await finalControlsIn(page).locator(`.wagers input[data-wager="${who}"]`).waitFor();
+    assert(true, 'the host can still tick them in');
+    await page.keyboard.press('Control+z');
+    await out.waitFor();
+    assert((await finalControlsIn(page).locator('.wagers input[data-wager]').count()) === 1, 'Ctrl+Z sits them out again, the row saying classic rules');
+    // (The rest of this Final lets players at $0 play: the rule off, and them ticked in.)
+    await page.getByRole('button', { name: '⚖ Rules' }).click();
+    await rulesWindow.locator('[data-final-classic]').uncheck();
+    await rulesWindow.getByRole('button', { name: 'Done' }).click();
+    await finalControlsIn(page).locator(`.wagers input[data-plays="${who}"]`).check();
+    await finalControlsIn(page).locator(`.wagers input[data-wager="${who}"]`).waitFor();
+  }
   assert((await stageBoxIn(page).locator('.full').innerText()).toUpperCase().includes('FINAL JEOPARDY!'), 'the round picker jumps straight to any round');
   // No "Lock category, take wagers" step: the category is up and the wager screen with it, who plays on the same screen.
   assert((await page.getByRole('button', { name: /Lock category|take wagers/ }).count()) === 0, 'the Final opens straight on its wager screen (no lock step)');

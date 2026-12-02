@@ -272,7 +272,9 @@ Everyone types an answer on their phone (or taps a multiple choice); only you se
 
 First the wagers: players send theirs from their phone, or you type them in. Untick a player who sits out. A new Final
 lets players with a score of 0 or less play it too (its **Players with a score of 0 or less can play it** box, in the
-editor, is ticked); with that box unticked, as in classic Jeopardy, they sit out until you tick them. Wagers go up to
+editor, is ticked); with that box unticked, as in classic Jeopardy, they sit out until you tick them. ⚖ Game rules ›
+**Classic Final: players at 0 or less sit it out** does that for every Final, whatever its box says: their row reads
+"sits out: classic rules", and you can still tick them in. Wagers go up to
 the player's score, or $2,000 if they have less, as on
 a Daily Double; **Ignore the limits** takes any wager for this Final. Then the blue button walks through it: **Show question ▶**,
 **👁 Reveal answer**, **Start player reveals ▶**, then for each player **Show wager ▶** and **Next player ▶**, and

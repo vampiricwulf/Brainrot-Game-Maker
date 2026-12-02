@@ -13,6 +13,7 @@
     players,
     teams = false,
     folded = true,
+    hasFinal = false,
   }: {
     s: GameSettings;
     /** Players in the game now ("Most players" never goes below it). */
@@ -21,6 +22,8 @@
     teams?: boolean;
     /** On the pre-game screen: a fold with its heading (mid-game, the window around it has the heading). */
     folded?: boolean;
+    /** The game has a Final: its classic-rules tick shows. */
+    hasFinal?: boolean;
   } = $props();
 
   const OPEN_KEY = 'jb.rulesOpen';
@@ -78,6 +81,21 @@
           data-misses-free
         /> Misses cost nothing (scores never go down for a wrong answer)
       </label>
+      {#if hasFinal}
+        <!-- (Left out until ticked: each Final's own "players at 0 or less can play it" box decides, as before.) -->
+        <label
+          class="check"
+          title="As on TV: {nouns} with a score of 0 or less sit out the Final, whatever its round says. You can still tick one in at the wagers."
+        >
+          <input
+            type="checkbox"
+            checked={!!s.finalClassic}
+            onchange={(e) => (e.currentTarget.checked ? (s.finalClassic = true) : delete s.finalClassic)}
+            data-final-classic
+          />
+          Classic Final: {nouns} at 0 or less sit it out
+        </label>
+      {/if}
       <label class="check">
         <input type="checkbox" bind:checked={s.pickerFollowsAward} />
         {teams ? 'Team' : 'Player'} who gets points picks next

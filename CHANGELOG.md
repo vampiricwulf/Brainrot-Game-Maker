@@ -16,6 +16,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- ⚖ Game rules › **Classic Final: players at 0 or less sit it out**, for games with a Final: as on TV, whatever each Final's own "players at 0 or less can play it" box says. Their wager row says "sits out: classic rules", and you can still tick them in.
+
 - ⚖ Game rules › **Misses cost nothing**: a wrong answer takes no points. ✘, a Daily Double's miss, a partner clue's ✘ Missed and a wrong Final mark the player wrong (still locked out of the buzzers) and pop "✘ Ann $0"; the buttons say $0, the Log says "✘ cost nothing (was −$200)", and ⇄ Switch to ✔ gives the points. − Deduct with no question up, ✎ Set the score…, the shop and wheels, dice and buttons that take points still lower scores (✅ Before you start warns about those). The Final shows ✘ WRONG · $0.
 
 - ✅ Before you start says when you'll copy cards by hand: a game without phone buzzers that has 🤝 partner clues or 🎭 deals gets a note (no more "✓ Nothing to check"), with 📱 Use phone buzzers and 🤝 Make them normal clues. The second is for tonight only: the partner clues play as normal clues (anyone can buzz, and with phone buzzers players can Pass), the saved game keeps them, and Ctrl+Z takes it back. The editor's checklist notes deals without phones too.

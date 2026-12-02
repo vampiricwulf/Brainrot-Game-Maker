@@ -1504,7 +1504,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 
 ### 6.4 Final Jeopardy (optional)
 1. Category slide and wager entry together: on one screen the host ticks who plays (players with ≤ 0 can be excluded or
-   allowed, a setting of the round) and enters each player's wager in the host view only. Wagers are whole numbers,
+   allowed, a setting of the round, `allowNonPositive`, on for a new Final; ⚖ Game rules' **Classic Final: players at 0
+   or less sit it out**, `finalClassic`, beats it for every Final (session.ts `finalLetsNonPositive`, read as the Final
+   starts and for newcomers), their wager row reading "sits out: classic rules" (`data-classic-out`), the host still
+   free to tick them in) and enters each player's wager in the host view only. Wagers are whole numbers,
    0 or more, up to their score, or the game's wager floor ($2,000 unless ⚖ Game rules says otherwise) if they have
    less. The limit holds by default; Ignore the limits, unticked as each Final starts, takes any wager. A wager stays editable until it's
    revealed, and remembers whether the host or the player's phone entered it. With phone buzzers, each player in it (a

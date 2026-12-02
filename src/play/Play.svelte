@@ -6119,7 +6119,7 @@
         {#if !twoCols.current}{@render beforeStart()}{/if}
       </div>
       <div class="col">
-        <GameRules s={game.settings} players={session.players.length} teams={pregameTeams} />
+        <GameRules s={game.settings} players={session.players.length} teams={pregameTeams} hasFinal={game.rounds.some(isFinal)} />
 
         <section class="part" aria-labelledby="pregame-display">
           <h2 id="pregame-display">🖥 Display</h2>
@@ -6820,7 +6820,7 @@
         <button class="ghost modal-x" onclick={() => (showRules = false)} aria-label="Close" title="Close (Esc)">✕</button>
       </div>
       <p class="muted">For this game from now on{editorHasIt() ? ', and kept with it in the editor' : ''}.</p>
-      <GameRules s={game.settings} players={session.players.length} teams={pregameTeams} folded={false} />
+      <GameRules s={game.settings} players={session.players.length} teams={pregameTeams} folded={false} hasFinal={game.rounds.some(isFinal)} />
       <div class="modal-foot"><button class="primary" onclick={() => (showRules = false)}>Done</button></div>
     </div>
   </div>

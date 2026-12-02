@@ -1198,6 +1198,14 @@ export function revealsFollowRoster(session: Session, f: FinalState): void {
 }
 
 /**
+ * Players at 0 or less play this Final unless the host ticks them out: the round lets them (allowNonPositive, on for a
+ * new Final), and ⚖ Game rules' classic Final (`finalClassic`, decision 18) doesn't make them sit it out.
+ */
+export function finalLetsNonPositive(game: Pick<Game, 'settings'>, round: Pick<FinalRound, 'allowNonPositive'>): boolean {
+  return !!round.allowNonPositive && !game.settings.finalClassic;
+}
+
+/**
  * Enter a Final round: its category goes on screen and the wagers are taken at once (the host picks who plays on the
  * same screen). Coming back to one (after a trip elsewhere) picks up its wagers and results; eligibility is checked
  * again because scores may have changed, keeping what was entered for players who are still in.
@@ -1220,7 +1228,7 @@ export function startFinal(session: Session, game: Game, round: FinalRound): voi
   }
   // Players the host ticked in or sat out stay that way; the others play if their score lets them (newcomers too).
   const chosen = prev?.chosen;
-  const eligible = session.players.filter((p) => chosen?.[p.id] ?? (round.allowNonPositive || score(session, p.id) > 0)).map((p) => p.id);
+  const eligible = session.players.filter((p) => chosen?.[p.id] ?? (finalLetsNonPositive(game, round) || score(session, p.id) > 0)).map((p) => p.id);
   // Reveal in TV order: lowest score first.
   const order = [...eligible].sort((a, b) => score(session, a) - score(session, b));
   const keep = <T>(r: Record<string, T> | undefined) => Object.fromEntries(Object.entries(r ?? {}).filter(([id]) => eligible.includes(id)));
@@ -1303,7 +1311,10 @@ export function finalTakeNewcomers(session: Session, game: Game, round: FinalRou
   const f = session.final;
   if (!f || session.phase !== 'final' || session.finalStep !== 'wagers' || f.roundId !== round.id) return;
   const add = session.players
-    .filter((p) => ids.includes(p.id) && !f.players.includes(p.id) && f.chosen?.[p.id] === undefined && (round.allowNonPositive || score(session, p.id) > 0))
+    .filter(
+      (p) =>
+        ids.includes(p.id) && !f.players.includes(p.id) && f.chosen?.[p.id] === undefined && (finalLetsNonPositive(game, round) || score(session, p.id) > 0),
+    )
     .map((p) => p.id);
   if (!add.length) return;
   f.players = [...f.players, ...add];

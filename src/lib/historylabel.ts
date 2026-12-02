@@ -620,6 +620,7 @@ const RULES: Record<string, string> = {
   pickerFollowsAward: 'Scorer picks next',
   partnerSteal: 'Steals on partner clues',
   missesFree: 'Misses cost nothing',
+  finalClassic: 'Classic Final (players at 0 or less sit out)',
   wagerFloor: 'Wagers go up to at least',
   maxPlayers: 'Most players',
   timerAutoStart: 'Countdown starts itself',
