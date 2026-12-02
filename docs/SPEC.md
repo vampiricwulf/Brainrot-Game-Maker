@@ -719,7 +719,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    ＋ Add player, shown whenever one isn't 0; a row's menu, from a
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
    ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Game rules, 📱 Phone
-   buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · cover card · captions on",
+   buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · cover card · captions on ·
+   question over answers"; **Show the question above the answer**, decision 21: a clue's and the Final's answer slide
+   gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
+   one is up, clear of the countdown's corner), the slide drawn smaller under it; none for a question with no words; on
+   in a new game, off in one saved before it (`stream.questionOnAnswer`),
    remembered, open by itself while its countdown runs; at 0 the card says "Starting now!" for 30 s, then its own words
    again, and the host's line is ▶ Start countdown again), all saved with the game, and choose **Single window** or **📺 Separate
    audience window** (with 📺 picked, a line under the cards: "not open yet" [📺 Open it now], or "open ✓" [Bring it

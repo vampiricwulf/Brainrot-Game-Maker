@@ -1094,6 +1094,7 @@ async function viewers() {
   // Its answer, then its question again (R, R): both quietly, the question not zooming in from nothing again.
   await host.keyboard.press('r');
   await aud.locator('[data-slide="answer"]').waitFor();
+  assert((await aud.locator('[data-question-recap]').count()) === 0, 'a game saved before the question above the answer existed doesn’t show it');
   await host.keyboard.press('r');
   await aud.locator('[data-slide="1"]').waitFor();
   const again = await cameIn('full');
@@ -2303,6 +2304,11 @@ async function nextRoundOf(p) {
 try {
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
+  // (The second clue has a question, for the question above its answer.)
+  await page.locator('.tile').nth(1).click();
+  const clueEditor = page.getByRole('dialog', { name: 'Edit clue' });
+  await clueEditor.locator('[data-field="q"]').fill('Name a dog breed');
+  await clueEditor.getByRole('button', { name: /Done/ }).click();
   await playWithPlayers(page, 3);
 
   // Pre-game: single window says what viewers see, and the audience window is recommended.
@@ -2332,6 +2338,15 @@ try {
     /“Back in a sec, chat” · countdown [12]:\d\d · cover “Snack break” · captions on/.test(streamLine),
     `📺 On stream’s line says what’s set (${streamLine})`,
   );
+  // A new game shows the question above the answer (an older one doesn't, until this is ticked); the line says so.
+  const qOnA = page.getByLabel(/Show the question above the answer/);
+  assert(
+    (await qOnA.isChecked()) && streamLine.endsWith(' · question over answers'),
+    `a new game has Show the question above the answer ticked (${streamLine})`,
+  );
+  await qOnA.uncheck();
+  assert(!(await streamFold.locator('summary').innerText()).includes('question over answers'), 'unticked, the line no longer says it');
+  await qOnA.check();
   // Reduce motion on stream is here too (the same setting as ⚙ Settings).
   await page.getByLabel(/Reduce motion on stream/).check();
   assert(await page.evaluate(() => document.documentElement.classList.contains('reduce-stream')), 'the pre-game screen has Reduce motion on stream');
@@ -2427,6 +2442,25 @@ try {
   // (Well before the pop's own 2.2 s, after its fade-out.)
   await page.waitForTimeout(700);
   assert(!(await page.locator('.stage .pop').count()), 'a new clue clears the score pops');
+  // The answer, with the question above it: its words in a band across the top, the slide smaller under it, the stage
+  // its size.
+  const asked = 'Name a dog breed';
+  const recap = page.locator('.stage [data-question-recap]');
+  assert((await recap.count()) === 0, 'no question band over the question itself');
+  await page.keyboard.press('r');
+  await recap.waitFor();
+  const band = await recap.boundingBox();
+  const answerArea = await page.locator('.stage [data-slide="answer"] .slide-area').boundingBox();
+  const stageBox = await page.locator('.stage').boundingBox();
+  assert(
+    (await recap.innerText()).replace(/\s+/g, ' ').trim() === asked &&
+      (await stageSize()) === board &&
+      band.y + band.height <= answerArea.y + 1 &&
+      answerArea.height < stageBox.height - 1,
+    `the answer slide has the question above it (“${asked}”), the slide drawn smaller under it, the stage still ${board}`,
+  );
+  await page.keyboard.press('r');
+  await recap.waitFor({ state: 'detached' });
 
   // B covers (as K does) in a Jeopardy round too, instead of leaving the clue; the card says what the host typed.
   await page.keyboard.press('b');

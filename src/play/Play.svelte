@@ -6447,6 +6447,15 @@
                 />
                 Show the category and value on clue screens (“MEMES · $400”)
               </label>
+              <label class="check">
+                <input
+                  type="checkbox"
+                  checked={!!stream.questionOnAnswer}
+                  onchange={(e) =>
+                    setStream('questionOnAnswer', e.currentTarget.checked || undefined, `Question above the answer ${e.currentTarget.checked ? 'on' : 'off'}`)}
+                />
+                Show the question above the answer (in a band over the answer slide, which is drawn a little smaller)
+              </label>
               {#if game.rounds.some(isRpg)}
                 <label class="check">
                   <input

@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- ▶ Play › 📺 On stream › **Show the question above the answer**: each clue's and Final's answer has the question's words in a band across the top, the answer slide drawn a little smaller under it. On in a new game; a game made before it keeps its answer slides as they were until you tick it.
 - **📺 Show answers** on a ✍ Everyone answers clue, once the answer is up: the players' typed answers go on the stage, grouped ("Persian ×2") with your ✔ / ✘, and **📺 With names** adds who wrote each. Never before the answer; one step `Ctrl+Z` takes back, and it comes off when you hide the answer or close the clue.
 - **🏫 Classroom board**, on the first screen beside ✨ Try a sample game: a game for a class, ready to play. A 4 × 5 board of school questions, four teams (Team 1–4, to rename) who take turns in seat order, misses that cost nothing, and no phones needed. ＋ Add round has a Classroom board template too: the board alone, with turns in seat order and misses that cost nothing as its own rules, the game's settings and players left as they are.
 - ⚖ Game rules › **🏅 Placement points**: what 🏅 Rank gives 1st, 2nd, 3rd… in every round without its own ("5, 3, 2, 1, 0"; places past the last get 0). Blank, it's N down to 1 as before. The rules' summary shows it once set, and Ctrl+Z takes a change back.

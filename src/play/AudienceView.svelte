@@ -71,7 +71,8 @@
   import QrCode from '../lib/QrCode.svelte';
   import CuePlayer from './CuePlayer.svelte';
   import { soundUrl } from './cues';
-  import { choiceStrip, JOIN_ROOM, PILL_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM, wallStrip } from './stagefit';
+  import { choiceStrip, JOIN_ROOM, PILL_BAND, QUESTION_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM, wallStrip } from './stagefit';
+  import { questionText } from '../lib/buzz';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
   import { foldLines } from '../lib/buzzproto';
   import { itemsOnStage, placedPicture, stageMoment } from '../lib/stageitems';
@@ -445,8 +446,22 @@
   });
   /** What's along the foot of a slide: the strip of choices, or the answers wall (0: nothing). */
   const bottom = $derived(strip?.h ?? wallBox?.h ?? 0);
+  /**
+   * 📺 On stream › Show the question above the answer (decision 21): a clue's or the Final's answer slide has the
+   * question's words (as the phones get them: none hidden from viewers, nor still covered) in a band across its top, under
+   * a badge's band when one is up; none with no words (a picture question). The slide shrinks under it.
+   */
+  const recap = $derived.by(() => {
+    if (!stream?.questionOnAnswer || introName) return '';
+    if (session.phase === 'clue' && info && session.revealed && !own?.setup) return questionText(shownQuestionSlide(session, info.clue), session.uncovered);
+    if (session.phase === 'final' && finalRound && session.finalStep === 'answer')
+      return questionText(shownQuestionSlide(session, finalRound), session.uncovered);
+    return '';
+  });
+  /** What's along the top of a slide: a badge's or the countdown's band, and the question above the answer. */
+  const top = $derived(band + (recap ? QUESTION_BAND : 0));
   /** The slide drawn smaller between the top band and the strip of choices or the wall (both, either or neither). */
-  const fit = $derived(slideFit(band, bottom));
+  const fit = $derived(slideFit(top, bottom));
   /** What's along the foot (the caption, the slide dots, score pops) sits this far up: above the strip, if it's there. */
   const foot = $derived(bottom ? bottom + 8 : 0);
   const coverText = $derived(stream?.coverText?.trim() || 'Be right back');
@@ -592,7 +607,7 @@
     const slide = shownSlide;
     if (!slide) return { corner: 'br' as const, small: false };
     const taken: Rect[] = [];
-    if (band) taken.push({ x: 0, y: 0, w: 1920, h: band });
+    if (top) taken.push({ x: 0, y: 0, w: 1920, h: top });
     else if (live.timer) taken.push(TIMER_CORNER);
     if (tb) taken.push({ x: 0, y: 24, w: 1920, h: 70 });
     if (bottom) taken.push({ x: 0, y: 1080 - bottom, w: 1920, h: bottom });
@@ -1156,6 +1171,20 @@
       {/each}
       {#if wall.more}<div class="choice more" data-wall-more>+{wall.more} more</div>{/if}
       {#if !wall.rows.length && !wall.more}<div class="choice more" data-wall-none>No answers came in</div>{/if}
+    </div>
+  {/if}
+
+  {#if recap}
+    <!-- The question above the answer (its words, cut short to fit two lines' room), clear of the countdown's corner. -->
+    <div
+      class="recap"
+      data-question-recap
+      style:top="{band + 20}px"
+      style:right="{live.timer && !band ? TIMER_ROOM : 24}px"
+      style:height="{QUESTION_BAND - 36}px"
+      in:fade={{ duration: 300 }}
+    >
+      <span class="words" dir="auto" use:autofit={{ size: 52, min: 24, enabled: true, text: `${recap}|${live.timer ? 1 : 0}` }}><span>{recap}</span></span>
     </div>
   {/if}
 
@@ -2390,6 +2419,29 @@
     font-weight: 700;
     padding: 0 6px;
     font-variant-numeric: tabular-nums;
+  }
+  /* The question above the answer: a band across the top, the slide drawn smaller under it. */
+  .recap {
+    position: absolute;
+    left: 24px;
+    z-index: 15;
+    box-sizing: border-box;
+    padding: 8px 24px;
+    border-radius: 18px;
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    font-family: var(--board-font);
+    font-weight: 700;
+    pointer-events: none;
+    display: grid;
+  }
+  .recap .words {
+    display: grid;
+    align-items: center;
+    text-align: center;
+    line-height: 1.15;
+    overflow: hidden;
+    white-space: pre-line;
   }
   .caption {
     position: absolute;

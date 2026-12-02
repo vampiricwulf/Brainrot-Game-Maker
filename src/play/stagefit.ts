@@ -10,6 +10,11 @@ export const TIMER_CORNER = { x: 1920 - TIMER_ROOM, y: 0, w: TIMER_ROOM, h: TIME
 export const JOIN_ROOM = 230;
 /** "Ann is answering" / the Daily Double badge along the top. */
 export const PILL_BAND = 130;
+/**
+ * The question above the answer (📺 On stream › Show the question above the answer): its band across the top of an
+ * answer slide, which shrinks under it (under a badge's band too, when one is up).
+ */
+export const QUESTION_BAND = 160;
 /** A multiple choice's box in the strip under a question, and the gap between boxes (and rows). */
 export const CHOICE_H = 120;
 export const CHOICE_GAP = 16;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aboveStrip, choiceStrip, PILL_BAND, slideFit, TIMER_BAND, WALL_MOST, wallStrip } from './stagefit';
+import { aboveStrip, choiceStrip, PILL_BAND, QUESTION_BAND, slideFit, TIMER_BAND, WALL_MOST, wallStrip } from './stagefit';
 import { CONFETTI_MS, confettiAlpha, confettiRunning, confettiX, PIECES } from './confetti';
 import { Announcer, ANNOUNCE_WAIT } from '../lib/announce';
 
@@ -78,6 +78,18 @@ describe('📺 Show answers: the wall along the foot of the answer (wallStrip)',
     // The slide shrinks into what's left above it, and keeps its shape.
     const f = slideFit(0, wallStrip(8).h)!;
     expect(1080 * f.scale).toBeCloseTo(1080 - wallStrip(8).h);
+  });
+});
+
+describe('the question above the answer (QUESTION_BAND)', () => {
+  it('a band across the top the answer slide shrinks under, with a wall or choices at the foot too', () => {
+    const f = slideFit(QUESTION_BAND, 0)!;
+    expect(f.originY).toBe(1080);
+    expect(1080 * f.scale).toBe(1080 - QUESTION_BAND);
+    const both = slideFit(QUESTION_BAND, wallStrip(8).h)!;
+    // (Its top lands on the band's foot, its foot on the wall's top.)
+    expect(both.originY * (1 - both.scale)).toBeCloseTo(QUESTION_BAND);
+    expect(QUESTION_BAND).toBeLessThan(TIMER_BAND);
   });
 });
 

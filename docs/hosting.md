@@ -578,7 +578,9 @@ press ⇄ beside it in Scores) for **⇄ Give to <player>**: the same points, fo
   right corner show, gone again once the mouse is still. `F` or a double-click toggles full-screen.
 - **On stream options:** the pre-game screen's **📺 On stream** fold edits the "Starting soon" and cover cards (with a
   countdown: at 0 the card says "Starting now!" for about 30 seconds, then it has its own words again) and has **Reduce
-  motion on stream**.
+  motion on stream**. **Show the question above the answer** puts the question's words in a band across the top of each
+  clue's and Final's answer, the answer slide drawn a little smaller under it, so viewers who missed it know what was
+  asked. It's on in a new game; a game made before it has it off until you tick it.
 - **Sounds** are built in and on by default. Preview, replace or turn each off in the editor's 🔊 Sounds tab. See also
   [Streaming the sound to Discord or OBS](streaming-sound.md).
 - **Low resolution:** the stage reads on a 720p or 480p stream, and new players get colors color-blind viewers can tell

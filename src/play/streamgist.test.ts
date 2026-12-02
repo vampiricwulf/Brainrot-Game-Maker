@@ -21,6 +21,11 @@ describe('▶ Play’s 📺 On stream fold, closed', () => {
     expect(streamGist({}, { osMotion: true, reduceMotion: true })).toBe('“Starting soon” card · cover card · reduce motion');
   });
 
+  it('says when the answer slides show the question above them', () => {
+    expect(streamGist({ questionOnAnswer: true })).toBe('“Starting soon” card · cover card · question over answers');
+    expect(streamGist({ questionOnAnswer: true, clueCaption: true })).toBe('“Starting soon” card · cover card · captions on · question over answers');
+  });
+
   it('long words typed for a card are cut short', () => {
     expect(streamGist({ soonText: 'We are starting very soon, grab a snack and a drink' })).toBe('“We are starting very so…” · cover card');
   });
