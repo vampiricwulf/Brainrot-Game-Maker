@@ -185,6 +185,9 @@ h1 {
   text-align: center;
   margin: 0;
 }
+#msg-code-form {
+  width: 100%;
+}
 /* (A computer puts the keys on a notice's title as it comes up, to be read first: no ring around it.) */
 #msg-title:focus {
   outline: none;
@@ -221,7 +224,8 @@ textarea:focus {
   outline: none;
   border-color: var(--accent);
 }
-#code-in {
+#code-in,
+.code-in {
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 0.3em;

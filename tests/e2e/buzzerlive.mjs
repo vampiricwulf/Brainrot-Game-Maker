@@ -685,6 +685,9 @@ try {
   assert(true, 'back online, the host picks the player who buzzed while it was away');
   await host.keyboard.press('Escape');
 
+  // (Its colour, to compare once it's back in another room.)
+  const p1Seat = await seatOf(p1);
+
   // ---------- Exit › Keep & leave keeps the room; ⏹ Close the room… ends it ----------
   await host.getByRole('button', { name: 'Exit' }).click();
   await host.waitForTimeout(450);
@@ -721,25 +724,60 @@ try {
   await host.locator('.room-bar').waitFor({ state: 'detached' });
   assert((await fetch(`${base}/api/rooms/${code}`)).status !== 404, 'pressed while the host’s line is dead: the room can’t be told yet');
   hostTap.blocked = false;
-  await p1.locator('main').getByText('The game is over').waitFor({ timeout: 30_000 });
-  assert((await fetch(`${base}/api/rooms/${code}`)).status === 404, '⏹ Close the room… closes it once the host’s line is back: phones say the game is over');
+  await p1.locator('main').getByText('The room closed mid-game').waitFor({ timeout: 30_000 });
+  assert((await fetch(`${base}/api/rooms/${code}`)).status === 404, '⏹ Close the room… closes it once the host’s line is back');
+  assert(
+    (await p1.locator('main').getByText('The game is over').count()) === 0 &&
+      (await p1.locator('#msg-code-in').isVisible()) &&
+      (await p1.locator('#msg-btn').isHidden()) &&
+      (await p1.locator('main').innerText()).includes('type the new code from the stream here'),
+    'a phone that saw the game going is told the room closed mid-game, with a box for the new code (not "The game is over")',
+  );
   await late.locator('main').getByText('The host closed this room').waitFor();
   assert(
     (await late.locator('main').innerText()).includes('If the game is still on, ask for the new code') &&
       (await late.locator('main').getByText('The game is over').count()) === 0,
     'a phone that never saw the game start is told the host closed the room (ask for the new code), not that the game is over',
   );
-  // Woken up, it finds the room gone at once: "The game is over", not "Reconnecting…" over and over.
+  // Woken up, it finds the room gone at once: "The room closed mid-game", not "Reconnecting…" over and over.
   const p2Routes = p2Tap.routes.length;
   p2Tap.blocked = false;
   await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await p2.locator('main').getByText('The game is over').waitFor();
+  await p2.locator('main').getByText('The room closed mid-game').waitFor();
   // (Told by the room it's gone, 4004, on the connection it makes: not from the check a phone makes after a few tries.
   // Two at most: a retry starting just as it wakes is replaced.)
   const woke = p2Tap.routes.slice(p2Routes);
   assert(
     woke.length >= 1 && woke.length <= 2 && woke.some((r) => r.closed === 4004) && (await p2.locator('#overlay').isHidden()),
-    `a phone asleep when the room closed says the game is over when it wakes (${woke.length} connection, closed with ${woke.map((r) => r.closed).join()}; no retrying)`,
+    `a phone asleep when the room closed says so when it wakes (${woke.length} connection, closed with ${woke.map((r) => r.closed).join()}; no retrying)`,
+  );
+
+  // ---------- The host starts a new room: the phone types its code in the notice's box, and is back in ----------
+  await p1.locator('#msg-code-in').fill('B');
+  await p1.locator('#msg-code-in').press('Enter');
+  await p1.locator('#msg-code-err').getByText('A room code is 4 letters').waitFor();
+  assert(await p1.locator('#msg-code-in').evaluate((el) => el === document.activeElement), 'a short code is turned down in the notice, the box keeps the keys');
+  await host.getByRole('button', { name: '▶ Play' }).click();
+  const code2 = await startRoomOn(card);
+  assert(code2 !== code, `a new room (${code2})`);
+  await p1.evaluate(() => localStorage.setItem('brainrot-buzzer:name', 'Zoe'));
+  await p1.locator('#msg-code-in').fill(code2.toLowerCase());
+  await p1.locator('#msg-code-in').press('Enter');
+  await p1.getByRole('heading', { name: 'Tap your name' }).waitFor();
+  assert(
+    new URL(p1.url()).pathname === `/${code2}` && (await p1.locator('#overlay').isHidden()) && (await p1.locator('#code').innerText()) === code2,
+    'the new code from the notice joins the new room: its seat list, no "Reconnecting…" from the old one',
+  );
+  await p1.getByRole('button', { name: 'Player 1' }).click();
+  await p1.locator('#me').getByText('Player 1').waitFor();
+  // (The colour is the host's for the seat: a new game's pre-game screen starts from the game's own colours, not the
+  // one the phone picked in the last session. The phone keeps no colour of its own, so nothing of it is lost.)
+  const back = await seatOf(p1);
+  assert(
+    /^#[0-9a-f]{6}$/i.test(back) &&
+      (await p1.evaluate(() => localStorage.getItem('brainrot-buzzer:name'))) === 'Zoe' &&
+      (await small(p1).innerText()) === 'The game starts soon',
+    `back in as Player 1 in the room's colour for the seat (${back}; ${p1Seat} in the last session), the name this browser saved kept, waiting for the game to start`,
   );
 
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

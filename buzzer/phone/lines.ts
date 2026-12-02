@@ -123,3 +123,20 @@ export function waitingLine(w: { waiting?: string[]; last?: boolean }, team: boo
   if (w.last) return `Everyone’s waiting on ${team ? 'your team’s' : 'your'} wager.`;
   return w.waiting?.length ? `Waiting on ${nameList(w.waiting)}…` : '';
 }
+
+/**
+ * What a phone says when its room ends (decision 17). The game's end on screen: where it came (`place`), or that the game
+ * is over. Mid-game (`gameSeen`, the end not seen: the host closed the room, or it was lost): the room closed, with a box
+ * for the new code (`code`) the host puts up, so nobody has to go back to the start. Before the game started: the host
+ * closed the room (maybe to start another one).
+ */
+export function endedNotice(r: { place: { big: string; small: string } | null; over: boolean; gameSeen: boolean }): {
+  title: string;
+  text: string;
+  code?: true;
+} {
+  if (r.place) return { title: `${r.place.big} ${r.place.small}`, text: 'Thanks for playing!' };
+  if (r.over) return { title: 'The game is over', text: 'Thanks for playing!' };
+  if (r.gameSeen) return { title: 'The room closed mid-game', text: 'If the game is still on, type the new code from the stream here.', code: true };
+  return { title: 'The host closed this room', text: 'If the game is still on, ask for the new code.' };
+}

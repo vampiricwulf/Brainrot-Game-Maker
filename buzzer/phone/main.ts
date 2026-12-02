@@ -47,6 +47,7 @@ import {
   autoSentLine,
   clockLine,
   clockUp,
+  endedNotice,
   HOST_AWAY_SAY_MS,
   hadGoLine,
   hostAwayLine,
@@ -74,6 +75,8 @@ interface Notice {
   final?: boolean;
   /** The room was full: it goes away once the room lets this phone in. */
   full?: boolean;
+  /** The room closed mid-game: a box for the new code under the words (no button). */
+  code?: boolean;
 }
 
 /** No pong this long after a ping sent to check the connection: it's dead, start again. */
@@ -488,20 +491,47 @@ function dropped(s: WebSocket, wait?: number, closeCode?: number): void {
 }
 
 function ended(): void {
-  // The game's end was on screen: where you came stays up ("You came 1st with $700 🎉"). Closed before this phone saw
-  // the game start (on the seat list, or waiting for it): the host closed the room, maybe to start another one.
-  const came = view?.final && view.you ? placeLine(view) : null;
+  // The game's end was on screen: where you came stays up ("You came 1st with $700 🎉"). Closed mid-game (the host
+  // closed it, or it was lost): a box for the new code, right here. Closed before this phone saw the game start (on the
+  // seat list, or waiting for it): the host closed the room, maybe to start another one.
+  const said = endedNotice({ place: view?.final && view.you ? placeLine(view) : null, over: !!view?.final, gameSeen });
   saveSeat(null);
   seatId = null;
   outOf = null;
   view = null;
   const button = { label: 'Join another game', run: () => location.assign('/') };
-  notice =
-    came || gameSeen
-      ? { title: came ? `${came.big} ${came.small}` : 'The game is over', text: 'Thanks for playing!', final: true, button }
-      : { title: 'The host closed this room', text: 'If the game is still on, ask for the new code.', final: true, button };
+  notice = { title: said.title, text: said.text, final: true, ...(said.code ? { code: true } : { button }) };
   ws?.close();
   render();
+}
+
+/**
+ * A code typed in a code box (the first screen's, or the notice's when the room closed mid-game): joins it, starting
+ * afresh (nothing of the old room's seats, connection or game seen is kept; the name this browser saved is).
+ */
+function submitCode(box: HTMLInputElement, err: HTMLElement): void {
+  // (Joined with the keys alone: the page may play sound from now on.)
+  unlockAudio();
+  const c = box.value.trim().toUpperCase();
+  if (isRoomCode(c)) {
+    err.textContent = '';
+    if (ws) detach(ws);
+    ws = null;
+    clearTimeout(retryTimer);
+    clearInterval(pingTimer);
+    connected = everConnected = gameSeen = rejoining = seatMoved = teamAsked = fullJoin = newForm = false;
+    attempts = fullTries = 0;
+    seats = view = teamPick = outOf = pendingName = seatId = null;
+    seatsNote = '';
+    void start(c, true);
+  } else {
+    err.textContent = /^[A-Z]{4}$/.test(c)
+      ? `Room codes have no vowels (${[...c].filter((x) => !ROOM_ALPHABET.includes(x)).join(', ')}): check the code on the stream.`
+      : 'A room code is 4 letters (no vowels), like on the stream.';
+    // (Back in the box, selected, as for a code with no game: a phone's keyboard stays up to fix it.)
+    box.focus();
+    box.select();
+  }
 }
 
 /** The host took this phone's player (its team) out of the game, or put them back (with the seats locked: no way in yet). */
@@ -1379,6 +1409,7 @@ function render(): void {
     const btn = $('msg-btn');
     btn.hidden = !notice.button;
     btn.textContent = notice.button?.label ?? '';
+    $('msg-code-form').hidden = !notice.code;
     say(`${notice.title}. ${notice.text}`);
     show('s-msg');
     // Desktop: the keys go to the notice as it comes up (its title, read first), not to its button: Space, pressed a
@@ -3173,21 +3204,11 @@ drawSound();
 
 $('code-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  // (Joined with the keys alone: the page may play sound from now on.)
-  unlockAudio();
-  const c = $<HTMLInputElement>('code-in').value.trim().toUpperCase();
-  if (isRoomCode(c)) {
-    $('code-err').textContent = '';
-    void start(c, true);
-  } else {
-    $('code-err').textContent = /^[A-Z]{4}$/.test(c)
-      ? `Room codes have no vowels (${[...c].filter((x) => !ROOM_ALPHABET.includes(x)).join(', ')}): check the code on the stream.`
-      : 'A room code is 4 letters (no vowels), like on the stream.';
-    // (Back in the box, selected, as for a code with no game: a phone's keyboard stays up to fix it.)
-    const box = $<HTMLInputElement>('code-in');
-    box.focus();
-    box.select();
-  }
+  submitCode($<HTMLInputElement>('code-in'), $('code-err'));
+});
+$('msg-code-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  submitCode($<HTMLInputElement>('msg-code-in'), $('msg-code-err'));
 });
 $('new-btn').addEventListener('click', () => {
   newForm = true;

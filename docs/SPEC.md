@@ -750,7 +750,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    such as a phone's, just 📱 and ⛔, their words in their tooltips);
    "▸ Buzzer options · Buzzers open with the clue · new players: no · colors on phones · 1 s early wait" folded (the
    line says each as set; remembered on this computer; it opens by itself only for an option this buzzer server can't
-   do); and a foot row, 🔒 Lock seats left and ⏹ Close the room… right, which asks while any phone is in. With phone
+   do); and a foot row, 🔒 Lock seats left and ⏹ Close the room… right, which asks while any phone is in. A room that
+   ends (closed, or lost) tells each phone: where it came once the game's end was on screen, "The room closed mid-game"
+   with a box for the new code once it saw the game going (the code typed there joins afresh: the name the browser
+   saved is kept), "The host closed this room" before that (phone/lines.ts endedNotice). With phone
    buzzers off it says what the game uses phones for (🤝 partner cards, 🤫 cards, 🎭 deals, ✍ multiple choice) and what
    the host does without them. **✅ Before you start** (at the foot of the right column on a wide window, after the
    players' cards on a narrow one) is one card in two groups: *Going live* (not "On stream", the name of the 📺 On

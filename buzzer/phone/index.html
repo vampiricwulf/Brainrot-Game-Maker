@@ -78,6 +78,13 @@
       <section id="s-msg" hidden>
         <h1 id="msg-title" tabindex="-1"></h1>
         <p id="msg-text"></p>
+        <!-- The room closed mid-game: the new code goes in here (the name and seat are picked again, nothing else lost). -->
+        <form id="msg-code-form" hidden>
+          <label for="msg-code-in">The new code</label>
+          <input id="msg-code-in" class="code-in" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="4" placeholder="BKTZ" />
+          <button type="submit" class="primary">Join</button>
+          <p id="msg-code-err" class="err" role="alert"></p>
+        </form>
         <button id="msg-btn" class="primary" hidden></button>
       </section>
 

@@ -78,6 +78,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
+- Phone buzzers: when the room closes mid-game (closed, or lost), phones say "The room closed mid-game" with a box for the new code, instead of "The game is over". Players type the code you put on screen and tap their name.
 - The 📊 Stats & items page says its stats, items and shops are for every round: players' cards, sheets and score plates show them, and RPG and board game rounds have a stats strip too.
 - With ⚖ Game rules › Scorer picks next off, the board's status line says the picker keeps the pick: "Maya picks (keeps the pick) · pick a tile".
 - ✅ Before you start warns about a 🔊 Play a sound button whose file was deleted, or that has none chosen (in play it only says so).

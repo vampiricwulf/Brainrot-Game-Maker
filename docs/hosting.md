@@ -447,6 +447,10 @@ The room stays open through the pre-game screen, reloads, **◀ Back to editor**
 **▶ Next game…**. It closes with **Exit › Discard & leave**, **⏹ Close the room…**, leaving the results screen any other
 way than ▶ Next game…, or turning Buzzer mode off.
 
+If it closes mid-game (you closed it, or it was lost), the phones say "The room closed mid-game" with a box for the new
+code: start the room again and put its code on screen, and players type it there and tap their name. Once the game's
+end is on screen, they say where they came instead.
+
 ### The buzzer server
 
 Release builds come with a buzzer server. A copy built without one says "Phone buzzers aren't set up in this copy",

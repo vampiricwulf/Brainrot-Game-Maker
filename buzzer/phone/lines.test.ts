@@ -3,6 +3,7 @@ import {
   autoSentLine,
   clockLine,
   clockUp,
+  endedNotice,
   hadGoLine,
   hostAwayLine,
   money,
@@ -148,5 +149,28 @@ describe('waitingLine: whom the Final’s wagers wait on', () => {
     expect(waitingLine({ last: true }, false)).toBe('Everyone’s waiting on your wager.');
     expect(waitingLine({ last: true }, true)).toBe('Everyone’s waiting on your team’s wager.');
     expect(waitingLine({}, false)).toBe('');
+  });
+});
+
+describe('endedNotice: what a phone says when its room ends', () => {
+  it('the game’s end on screen: where you came stays up', () => {
+    expect(endedNotice({ place: { big: 'You came 1st', small: 'with $700 🎉' }, over: true, gameSeen: true })).toEqual({
+      title: 'You came 1st with $700 🎉',
+      text: 'Thanks for playing!',
+    });
+    expect(endedNotice({ place: null, over: true, gameSeen: true })).toEqual({ title: 'The game is over', text: 'Thanks for playing!' });
+  });
+  it('mid-game (the game seen going, not its end): the room closed, with a box for the new code', () => {
+    expect(endedNotice({ place: null, over: false, gameSeen: true })).toEqual({
+      title: 'The room closed mid-game',
+      text: 'If the game is still on, type the new code from the stream here.',
+      code: true,
+    });
+  });
+  it('before the game started: the host closed the room, ask for the new code', () => {
+    expect(endedNotice({ place: null, over: false, gameSeen: false })).toEqual({
+      title: 'The host closed this room',
+      text: 'If the game is still on, ask for the new code.',
+    });
   });
 });
