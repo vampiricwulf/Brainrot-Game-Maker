@@ -398,7 +398,8 @@
   import { clipboard, copyFromMenu, pastingOurs } from '../lib/clipboard.svelte';
   import MediaPicker from '../editor/slide/MediaPicker.svelte';
   import { isGameDrop } from '../lib/mediadrop';
-  import { pickFile } from '../lib/fileio';
+  import { pickFile, safeFilename, saveFile, savedWhere } from '../lib/fileio';
+  import { answerKeyHtml } from '../lib/answerkey';
   import { ACCEPT } from '../lib/media.svelte';
   import LiveItemsEditor from './LiveItemsEditor.svelte';
   import { holdWakeLock } from '../lib/wakelock';
@@ -4978,6 +4979,29 @@
     } else bgSpace = bgSpace === id ? null : id;
   }
 
+  /**
+   * 🖨 Answer key: the game's clues and answers on a sheet of their own, for the host (in one window the panel never shows
+   * an answer before it's revealed). In a window of its own (keep it off the stream), or saved as a file (`save`, or the
+   * desktop app, or the window blocked) to print or open on a phone. Never drawn in the host panel or on the stage.
+   */
+  async function answerKey(save = false): Promise<void> {
+    const html = answerKeyHtml($state.snapshot(game), { used: app.pregame ? {} : $state.snapshot(session.used), beforeStart: app.pregame });
+    const blob = new Blob([html], { type: 'text/html' });
+    if (!save && !inTauri()) {
+      const url = URL.createObjectURL(blob);
+      const w = window.open(url, 'jb-answer-key', 'popup=yes,width=900,height=900');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (w) return toast('🖨 The answer key opened in its own window: keep that window off your stream', 5000);
+    }
+    const name = `${safeFilename(game.title)}-answer-key.html`;
+    try {
+      const saved = await saveFile(name, blob);
+      toast(`🖨 Answer key: ${savedWhere(saved, name)}. Print it, or open it on your phone`, 6000);
+    } catch (err) {
+      toast(`Couldn’t save the answer key: ${err instanceof Error ? err.message : err}`, 5000);
+    }
+  }
+
   /** Players (or teams) added by "＋ Add 3 sample players" ("…sample teams"), by id → their sample name. */
   const samples = new Map<string, string>();
   /** Every player's start score as last seen before the game (one deleted, then brought back by an Undo, keeps it). */
@@ -6024,6 +6048,21 @@
               <button class="small" onclick={() => void openAudience()} title="Open it now, to set up its capture in OBS or Discord (A)">📺 Open it now</button>
             </div>
           {/if}
+          <!-- 🖨 The answer key: the game's clues and answers on a sheet of their own (a window, or a file), never on this page. -->
+          <div class="row aud-line small" data-answer-key>
+            <button
+              class="small"
+              onclick={() => void answerKey()}
+              title="Every clue, answer and host note on a sheet in a window of its own, to print (keep that window off your stream). Also in ❔ Help during the game."
+              >🖨 Answer key</button
+            >
+            <button class="small ghost" onclick={() => void answerKey(true)} title="Save the answer key as a page to open on your phone or print"
+              >📄 Save it as a file</button
+            >
+            <span class="muted"
+              >{wantAudience ? 'Every answer, for your eyes only' : 'In one window you see answers only once revealed: keep this sheet at hand'}</span
+            >
+          </div>
         </section>
 
         <section class="part" data-place="play:stream" aria-labelledby="pregame-stream">
@@ -6627,6 +6666,7 @@
 {/if}
 {#if showKeys}
   <KeysHelp
+    onanswerkey={() => void answerKey()}
     area={app.pregame ? null : panelBox}
     first={keysFirst}
     silenced={app.pregame ? [] : (session.goonQuiet ?? [])}
@@ -6687,7 +6727,7 @@
           {#if !wantAudience}
             <li class="lead exposed">
               🖥 Viewers see this page now (one window): everything on it is on stream. In the game they see the players' typed answers once the answer is up,
-              and host notes (a wager you type shows as dots). You won’t see the answers before you reveal them: keep your own answer sheet. H hides the
+              and host notes (a wager you type shows as dots). You won’t see the answers before you reveal them: keep the 🖨 Answer key at hand. H hides the
               controls; the 📺 audience window keeps them secret and shows you the answers.
             </li>
           {:else}

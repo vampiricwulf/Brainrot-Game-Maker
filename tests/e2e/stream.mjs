@@ -1320,6 +1320,23 @@ async function reloadMidGame() {
     singleCard.includes('You won’t see the answers before you reveal them') && goingLive.includes('You won’t see the answers before you reveal them'),
     `the Single window card and the Going live note say the host won't see the answers before revealing them (${singleCard.replace(/\s+/g, ' ')})`,
   );
+  // 🖨 Answer key: every clue and its answer on a sheet in a window of its own, never on this page (it's on stream).
+  const keySheet = async (button) => {
+    const [sheet] = await Promise.all([ctx.waitForEvent('page'), button.click()]);
+    await sheet.waitForLoadState();
+    const text = await sheet.locator('body').innerText();
+    await sheet.close();
+    return text;
+  };
+  const keyBefore = await keySheet(page.locator('[data-answer-key]').getByRole('button', { name: '🖨 Answer key' }));
+  assert(
+    keyBefore.includes('Reload show · Answer key') &&
+      keyBefore.includes('Secret question one') &&
+      keyBefore.includes('Secret question one: the answer') &&
+      keyBefore.includes('Secret question two: the answer') &&
+      !(await page.locator('body').innerText()).includes(': the answer'),
+    `the pre-game screen's 🖨 Answer key opens every clue and answer in a window of its own, not on this page (${keyBefore.slice(0, 300)})`,
+  );
   await page.locator('.mode', { hasText: 'Single window' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   await boardIn(stageBoxIn(page)).locator('.tile[data-clue="qa"]').click();
@@ -1329,6 +1346,15 @@ async function reloadMidGame() {
     hiddenSaid.includes('Answer hidden (one window: check your answer sheet)'),
     `in one window the status line says why the answer is hidden (${hiddenSaid})`,
   );
+  // During the game it's in ❔ Help (in the host panel's box), and the page still never shows an answer.
+  await hostPanelIn(page).locator('button.help').click();
+  const keyDuring = await keySheet(page.getByRole('dialog').getByRole('button', { name: '🖨 Answer key' }));
+  const pageNow = await page.locator('body').innerText();
+  assert(
+    keyDuring.includes('Secret question one: the answer') && !pageNow.includes(': the answer'),
+    `❔ Help's 🖨 Answer key opens the sheet mid-game, and the answer is still nowhere on the page (${keyDuring.slice(0, 200)})`,
+  );
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
   let cover = page.getByRole('region', { name: 'Game paused' });
   const editorSeen = () => page.evaluate(() => window.__editorSeen);
   const reloadToCover = async () => {

@@ -742,7 +742,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     on a wide window; on a phone on its side, beside it all game).
     Nothing answer-revealing is rendered until the host clicks Reveal, so the host doesn't see the answer before then
     either (no answer preview in one window): the Single window card, the Going live note and the status line ("Answer
-    hidden (one window: check your answer sheet)") say so. A board tile shows its focus ring only once the
+    hidden (one window: check your answer sheet)") say so. The host's sheet is the 🖨 Answer key (the pre-game
+    screen's 🖥 Display card, and ❔ Help during the game): every clue, answer and host note, the Final and the
+    tiebreaker, as a page in a window of its own or saved as a file (src/lib/answerkey.ts), never drawn in the host
+    panel or on the stage. A board tile shows its focus ring only once the
     host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
     the stage), so the status line names the tile the keys are on ("Maya picks · pick a tile Enter opens Memes $200 ·
     arrows move"; not a secret, the stage shows the tile). The ring (white, in a dark band) stays at least 3 screen px

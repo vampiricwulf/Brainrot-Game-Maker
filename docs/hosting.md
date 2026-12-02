@@ -36,7 +36,7 @@ The **✅ Before you start** list shows two groups:
 
 | Mode | What viewers see | Use it when |
 |---|---|---|
-| **Single window** | This window. Press `H` to hide your controls. You don't see answers before you reveal them. | You share one screen and don't mind viewers seeing your panel, and you keep your own answer sheet. |
+| **Single window** | This window. Press `H` to hide your controls. You don't see answers before you reveal them. | You share one screen and don't mind viewers seeing your panel, and you keep the 🖨 answer key at hand. |
 | **📺 Separate audience window** | A clean window for OBS or Discord. Your window keeps the answers, notes and controls. | You stream. Recommended. |
 
 In two-window mode, **📺 Open it now** (or **Start game**) opens the audience window. Click it once so it can play sound.
@@ -45,8 +45,13 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 > host notes (a hidden object goes by "🙈 Hidden object", never its name). A Final wager you type shows as dots, and its
 > box is empty once it's in (hold 👁 to check them: viewers see them while you hold it). A player's card keeps a 🔒
 > host-only stat's value and a 🔒 secret item's name off it until its 👁 Show. So **you don't see the answers before you
-> reveal them** either ("Answer hidden"): keep your own answer sheet, or use the separate audience window, which shows
+> reveal them** either ("Answer hidden"): keep the answer key at hand, or use the separate audience window, which shows
 > them only to you.
+
+**🖨 Answer key** (under the mode cards, and in **❔ Help** during the game) opens every round's clues, answers and host
+notes, the Final and the tiebreaker on a sheet in a window of its own, with a 🖨 Print button: keep that window off your
+stream. **📄 Save it as a file** saves the same page to open on your phone (the desktop app always saves it). Opened
+during the game, it marks the tiles already played and the Daily Doubles Start placed.
 
 In a single window the stage keeps one size and place for the whole game, from the first board to the Final and the
 results, so a crop you set in OBS once fits every round. The host panel under it is the same height throughout (RPG and

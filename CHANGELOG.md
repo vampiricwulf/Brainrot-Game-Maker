@@ -17,6 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- 🖨 Answer key: every round's clues, answers and host notes, the Final and the tiebreaker, on a printable sheet in a window of its own (or 📄 saved as a file, to open on your phone). On the pre-game screen under the mode cards, and in ❔ Help during the game. In one window, where you don't see answers before revealing them, it's the sheet to keep at hand; it's never shown on the stage or the host panel.
 - Phones give a soft nudge (a short buzz and a quiet beep, no flash) when something comes for that player alone: "Your pick!", their Daily Double, "Your turn!", a wager or answer box opening, their verdict, everyone waiting on their wager. Once each.
 - Phones show the answer once it's on screen: "Answer: …" under the question after 👁 Reveal answer, and in the Final from its answer on through the reveals (never before).
 - The player holding up the Final is told: once a player's wager is in, their phone says whom the question still waits on ("Waiting on Cat…"), and the last phone missing says "Everyone's waiting on your wager".

@@ -29,6 +29,7 @@
     first,
     silenced = [],
     onaskagain,
+    onanswerkey,
   }: {
     onclose: () => void;
     /** Where it was opened: it starts on that part (the editor's, or the game's). */
@@ -43,6 +44,8 @@
     silenced?: readonly Silenced[];
     /** Ask again: the check asks about that kind again. */
     onaskagain?: (kind: Silenced) => void;
+    /** The game's 🖨 Answer key (the play screen's): a sheet of every clue and answer, in a window of its own. */
+    onanswerkey?: () => void;
   } = $props();
   const quiet = $derived(onaskagain ? silencedRows(silenced) : []);
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -176,6 +179,13 @@
     {#if part === 'game'}<p class="muted">The keys work in the audience window too (F there makes it full-screen).</p>{/if}
     <div class="modal-foot">
       <button class="ghost" onclick={() => openSite(HOSTING_GUIDE)} title={guideTitle}>📖 How to host ↗</button>
+      {#if onanswerkey}<button
+          class="ghost"
+          onclick={onanswerkey}
+          data-answer-key
+          title="Every clue, answer and host note on a sheet in a window of its own, to print or keep beside you (keep that window off your stream)"
+          >🖨 Answer key</button
+        >{/if}
       <button
         class="ghost"
         onclick={() => (showTipsAgain(), (tipsShown = true))}

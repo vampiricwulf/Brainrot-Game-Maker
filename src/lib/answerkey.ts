@@ -1,0 +1,166 @@
+// 🖨 Answer key: a printable sheet of the game's clues and answers for the host (rounds, categories, values, the Final,
+// the tiebreaker). In one window the host panel never shows an answer before it's revealed (it's on stream), so the
+// host keeps this sheet instead: opened in a window of its own or saved as a file (to print, or open on a phone). It is
+// never drawn in the host panel or on the stage.
+import {
+  cardSlides,
+  categoryLabel,
+  clueCardWords,
+  clueValue,
+  finalName,
+  formatPoints,
+  isBoard,
+  isFinal,
+  PARTNER_GAMES,
+  questionSlides,
+  roundName,
+  type Choice,
+  type Clue,
+  type Game,
+  type Id,
+  type Slide,
+  type TextEl,
+} from './model';
+import { letter, usableChoices } from './choices';
+
+const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/**
+ * Everything a slide says, for the host's eyes only: every text box top to bottom (hidden, covered and late ones
+ * too), then what else is on it ("🖼️ picture", "🎞️ video", "🔊 sound") when it has more than words.
+ */
+export function slideWords(s: Slide | undefined): string {
+  if (!s) return '';
+  const texts = s.elements.filter((e): e is TextEl => e.kind === 'text' && !!e.text.trim());
+  texts.sort((a, b) => a.y - b.y || a.x - b.x);
+  const words = texts.map((t) => t.text.trim().replace(/\n\s*\n+/g, '\n'));
+  const kinds = new Set(
+    s.elements.map((e) =>
+      e.kind !== 'embed' ? e.kind : e.embedKind === 'remoteImage' ? 'image' : e.embedKind === 'remoteAudio' || e.soundOnly ? 'audio' : 'video',
+    ),
+  );
+  const more = [kinds.has('image') && '🖼️ picture', kinds.has('video') && '🎞️ video', kinds.has('audio') && '🔊 sound'].filter(Boolean);
+  return [...words, ...(more.length ? [`(${more.join(', ')})`] : [])].join('\n');
+}
+
+const cell = (s: string): string => (s ? esc(s).replace(/\n/g, '<br>') : '<span class="none">—</span>');
+
+function choicesText(list: Choice[] | undefined): string {
+  return usableChoices(list)
+    .map((c, i) => `${letter(i)}. ${c.text}${c.right ? ' ✔' : ''}`)
+    .join('\n');
+}
+
+/** A clue's question (all its question slides), with its multiple choices under it. */
+function question(c: Pick<Clue, 'questionSlide' | 'extraSlides'> & { choices?: Choice[] }): string {
+  const q = questionSlides(c).map(slideWords).filter(Boolean).join('\n— next slide —\n');
+  const ch = choicesText(c.choices);
+  return [q, ch].filter(Boolean).join('\n');
+}
+
+/** What kind of tile it is, when it's more than a plain one. */
+function clueTags(c: Clue): string[] {
+  const tags: string[] = [];
+  if (c.type === 'dailyDouble') tags.push('Daily Double');
+  if (c.type === 'partner') tags.push(`🤝 Partner clue${c.partner ? ` (${PARTNER_GAMES[c.partner.game]?.label ?? 'custom'})` : ''}`);
+  if (c.type === 'wheel') tags.push('🎡 Wheel');
+  if (c.type === 'dice') tags.push('🎲 Dice');
+  if (c.everyone) tags.push('✍ Everyone answers');
+  if (c.noAnswer) tags.push('No answer step');
+  return tags;
+}
+
+/** A tile's 🤫 cards: "Card 1: …" each. */
+function cardsText(c: Pick<Clue, 'cards'>): string {
+  return cardSlides(c)
+    .map((card, i) => `🤫 ${clueCardWords(card, i, true)}: ${slideWords(card) || '(empty)'}`)
+    .join('\n');
+}
+
+/**
+ * The answer key as a whole HTML page (its own styles, a 🖨 Print button). `used`: the tiles already played (marked
+ * "played"), when it's opened mid-game. `beforeStart`: opened before the game starts, when Start may still put Daily
+ * Doubles on a board short of them (the sheet says so). Every word from the game is escaped.
+ */
+export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { used?: Record<Id, true>; beforeStart?: boolean } = {}): string {
+  const sym = game.settings.currencySymbol ?? '$';
+  const parts: string[] = [];
+  const ddShort = game.rounds.some(
+    (r) => isBoard(r) && r.categories.flatMap((c) => c.clues).filter((c) => c.type === 'dailyDouble').length < (r.dailyDoubleCount ?? 1),
+  );
+  if (beforeStart && ddShort)
+    parts.push('<p class="muted">Start game puts the Daily Doubles not placed yet on tiles at random: open the key again during the game to see them.</p>');
+  game.rounds.forEach((r, ri) => {
+    const name = esc(roundName(r, ri));
+    if (isBoard(r)) {
+      parts.push(`<h2>${name}</h2>`);
+      for (const cat of r.categories) {
+        const rows = cat.clues
+          .map((c, row) => {
+            if (c.empty) return '';
+            const tags = clueTags(c);
+            if (used[c.id]) tags.push('played');
+            const notes = [c.hostNotes?.trim() ?? '', cardsText(c)].filter(Boolean).join('\n');
+            return (
+              `<tr${used[c.id] ? ' class="used"' : ''}><td class="val">${esc(formatPoints(clueValue(r, row, c), sym))}` +
+              `${tags.length ? `<div class="tags">${esc(tags.join(' · '))}</div>` : ''}</td>` +
+              `<td>${cell(question(c))}</td><td class="ans">${cell(c.noAnswer ? '' : slideWords(c.answerSlide))}</td><td>${cell(notes)}</td></tr>`
+            );
+          })
+          .join('');
+        parts.push(
+          `<h3>${esc(categoryLabel(cat))}</h3><table><thead><tr><th>Value</th><th>Question</th><th>Answer</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table>`,
+        );
+      }
+    } else if (isFinal(r)) {
+      const notes = [r.hostNotes?.trim() ?? '', cardsText(r)].filter(Boolean).join('\n');
+      parts.push(
+        `<h2>${esc(finalName(r))}</h2>` +
+          `<table class="one"><tbody><tr><th>Category</th><td>${cell(r.category.trim())}</td></tr>` +
+          `<tr><th>Question</th><td>${cell(question(r))}</td></tr>` +
+          `<tr><th>Answer</th><td class="ans">${cell(slideWords(r.answerSlide))}</td></tr>` +
+          `<tr><th>Notes</th><td>${cell(notes)}</td></tr></tbody></table>`,
+      );
+    } else {
+      const what = r.mode === 'slides' ? 'Slides' : r.mode === 'rpg' ? 'RPG round' : 'Board game round';
+      parts.push(`<h2>${name}</h2><p class="muted">${what}: no clues to list.</p>`);
+    }
+  });
+  const t = game.tiebreaker;
+  if (t)
+    parts.push(
+      `<h2>Tiebreaker</h2><table class="one"><tbody><tr><th>Question</th><td>${cell(question(t))}</td></tr>` +
+        `<tr><th>Answer</th><td class="ans">${cell(slideWords(t.answerSlide))}</td></tr>` +
+        `<tr><th>Notes</th><td>${cell(t.hostNotes?.trim() ?? '')}</td></tr></tbody></table>`,
+    );
+  const title = esc(game.title.trim() || 'Untitled Game');
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} · Answer key</title>
+<style>
+  :root { color-scheme: light; }
+  body { font: 15px/1.4 system-ui, sans-serif; color: #111; background: #fff; margin: 16px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 19px; margin: 24px 0 6px; border-bottom: 2px solid #111; }
+  h3 { font-size: 16px; margin: 14px 0 4px; }
+  .warn { color: #8a1c00; font-weight: 600; }
+  .muted, .none { color: #666; }
+  table { border-collapse: collapse; width: 100%; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  th { background: #eee; }
+  table.one th { width: 7em; }
+  .val { white-space: nowrap; font-weight: 600; }
+  .tags { font-weight: 400; font-size: 12px; color: #444; white-space: normal; }
+  .ans { font-weight: 600; }
+  tr.used td { color: #777; }
+  @media print { button { display: none; } body { margin: 0; } }
+</style></head>
+<body>
+<header><h1>${title} · Answer key</h1><button type="button" onclick="print()">🖨 Print</button>
+<span class="warn">Keep this off stream: it has every answer.</span></header>
+${parts.join('\n')}
+</body></html>
+`;
+}
