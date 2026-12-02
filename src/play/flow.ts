@@ -17,8 +17,10 @@ export function stopsTimer(phase: string, what: 'right' | 'wrong' | 'reveal', ow
 /**
  * The score pops for one award: one pop per player when one player scored, else ONE pop for the group ("Everyone
  * +$200", "Ann, Bo & Cy +$200"). Players who got a different amount (a deduction stopped at 0) get their own pops.
+ * `verdict`: an answer judged (✔ / ✘), which the pop leads with; the host's own ＋ Award / − Deduct on the board has none.
+ * (By the host's mark, not the points: a wrong answer at 0, with no negative scores, takes nothing and is still wrong.)
  */
-export function groupPops(events: ScoreEvent[], players: Player[], sym: string, groupColor: string): Omit<Pop, 'id'>[] {
+export function groupPops(events: ScoreEvent[], players: Player[], sym: string, groupColor: string, verdict?: 'right' | 'wrong'): Omit<Pop, 'id'>[] {
   const byDelta = new Map<number, ScoreEvent[]>();
   for (const e of events) {
     if (!players.some((p) => p.id === e.playerId)) continue;
@@ -29,14 +31,14 @@ export function groupPops(events: ScoreEvent[], players: Player[], sym: string, 
   for (const [delta, list] of byDelta) {
     if (list.length === 1) {
       const p = players.find((x) => x.id === list[0].playerId)!;
-      out.push({ text: `${p.name} ${amount(delta)}`, who: p.name, amount: amount(delta), color: p.color, playerId: p.id });
+      out.push({ text: `${p.name} ${amount(delta)}`, who: p.name, amount: amount(delta), color: p.color, playerId: p.id, ...(verdict && { verdict }) });
       continue;
     }
     const everyone = list.length === players.length && players.length > 2;
     const names = nameList(list.map((e) => players.find((p) => p.id === e.playerId)!.name));
     // Too many names to read in one pop: how many instead.
     const who = everyone ? 'Everyone' : names.length > 40 ? `${list.length} players` : names;
-    out.push({ text: `${who} ${amount(delta)}`, who, amount: amount(delta), color: groupColor });
+    out.push({ text: `${who} ${amount(delta)}`, who, amount: amount(delta), color: groupColor, ...(verdict && { verdict }) });
   }
   return out;
 }

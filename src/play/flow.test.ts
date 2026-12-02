@@ -61,6 +61,20 @@ describe('score pops', () => {
     expect(groupPops(ded, session.players, '$', '#fc0').map((p) => p.text)).toEqual(['Ann −$500', 'Bo −$200']);
   });
 
+  it('leads a judged answer’s pop with its verdict (not the player’s colour), and leaves an adjustment without one', () => {
+    const { game, session, ids } = setup(3);
+    const wrong = applyScore(session, game, [ids[1]], -200, 'x');
+    expect(groupPops(wrong, session.players, '$', '#fc0', 'wrong')).toEqual([
+      { text: 'Bo −$200', who: 'Bo', amount: '−$200', color: '#000001', playerId: ids[1], verdict: 'wrong' },
+    ]);
+    const right = applyScore(session, game, ids, 200, 'x');
+    expect(groupPops(right, session.players, '$', '#fc0', 'right').map((p) => p.verdict)).toEqual(['right']);
+    // No negative scores: a wrong answer at 0 takes nothing, and is still wrong.
+    expect(groupPops(logZero(session, [ids[0]], 'x', undefined, false), session.players, '$', '#fc0', 'wrong')[0].verdict).toBe('wrong');
+    // The host's ＋ Award / − Deduct on the board: no verdict.
+    expect(groupPops(wrong, session.players, '$', '#fc0')[0].verdict).toBeUndefined();
+  });
+
   it('sits a player’s pop over their plate, as the score bar lays them out', () => {
     // 3 players: 420px plates, centred.
     expect(plateCenter(3, 0)).toBe(522);

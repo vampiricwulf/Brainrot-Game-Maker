@@ -1320,7 +1320,9 @@
     // One pop per player, or one for a group ("Everyone +$200"). A switched verdict: one pop with the change to the
     // score (✘ −$200 then ✔: "+$400"), so what viewers see on the score bar adds up.
     const shown = events.map((e) => ({ ...e, delta: switchNet(session, e) ?? e.delta }));
-    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00')) pop(p);
+    // (An answer judged leads with its ✔ / ✘; the host's own adjustment on the board has none.)
+    const judged = session.phase === 'clue' || session.phase === 'tiebreaker' ? (sign > 0 ? 'right' : 'wrong') : undefined;
+    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged)) pop(p);
     // Screen readers: what changed, and where that leaves each player.
     for (const e of shown) {
       const total = formatPoints(score(session, e.playerId), sym);
@@ -1389,7 +1391,11 @@
     const events = [...right, ...wrong];
     if (!events.length) return;
     playCue(app.live, game, right.length ? 'right' : 'wrong');
-    for (const p of groupPops(events, session.players, sym, game.theme?.value || '#ffcc00')) pop(p);
+    for (const [list, v] of [
+      [right, 'right'],
+      [wrong, 'wrong'],
+    ] as const)
+      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v)) pop(p);
     // (Each player's name and total, never what they picked.)
     for (const e of events)
       announce(
@@ -2477,7 +2483,7 @@
     const events = scoreInto(-1, ids, zero ? 0 : Math.abs(amt), newId());
     if (!events.length) return;
     playCue(app.live, game, 'wrong');
-    for (const p of groupPops(events, session.players, sym, game.theme?.value || '#ffcc00')) pop(p);
+    for (const p of groupPops(events, session.players, sym, game.theme?.value || '#ffcc00', 'wrong')) pop(p);
     for (const e of events)
       announce(
         `${playerName(session, e.playerId)} ${e.delta > 0 ? '+' : ''}${formatPoints(e.delta, sym)}, now ${formatPoints(score(session, e.playerId), sym)}`,

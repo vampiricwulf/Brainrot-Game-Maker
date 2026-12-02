@@ -305,12 +305,15 @@
   const POP_NAME_MIN = 60;
   /**
    * A pop over a plate: its name gives way ("…", or left out where too little of it would show) so the pop is no wider
-   * than `cap`; its points always show whole. Then it's nudged to stay on the stage (by its real width).
+   * than `cap`; its points always show whole. Still too wide without the name, its ✔ / ✘ gives way too (its green or
+   * red still says which). Then it's nudged to stay on the stage (by its real width).
    */
   function popFit(node: HTMLElement, o: { at: number | null; cap: number }) {
     const fit = ({ at, cap }: { at: number | null; cap: number }) => {
       const who = node.querySelector<HTMLElement>('.who');
+      const mark = node.querySelector<HTMLElement>('.mark');
       if (who) who.style.display = who.style.maxWidth = '';
+      if (mark) mark.style.display = '';
       if (at === null) {
         node.style.removeProperty('--nudge');
         return;
@@ -322,6 +325,7 @@
           if (room < POP_NAME_MIN) who.style.display = 'none';
           else who.style.maxWidth = `${room}px`;
         }
+        if (mark && node.offsetWidth > cap) mark.style.display = 'none';
       }
       const half = node.offsetWidth / 2;
       node.style.setProperty('--nudge', `${Math.min(1920 - half, Math.max(half, at)) - at}px`);
@@ -1152,12 +1156,21 @@
         class:anchored={at !== null}
         style:left={at !== null ? `${at}px` : undefined}
         use:popFit={{ at, cap: popCap }}
-        style:background={p.color}
-        style:color={textOn(p.color)}
+        class:right={p.verdict === 'right'}
+        class:wrong={p.verdict === 'wrong'}
+        style:background={p.verdict ? undefined : p.color}
+        style:color={p.verdict ? undefined : textOn(p.color)}
         in:fly={{ y: barTop ? -60 : 60, duration: 250 }}
         out:fade
       >
-        {#if p.who}<span class="who">{p.who}</span> <span class="amt">{p.amount}</span>{:else}<span class="who">{p.text}</span>{/if}
+        <!-- An answer judged: ✔ / ✘ first, on the Final's CORRECT / WRONG green or red, the name in its own colour inside
+             (a player's colour alone says nothing: Bob's green −$200 read as a win). -->
+        {#if p.verdict}<span class="mark">{p.verdict === 'right' ? '✔' : '✘'}</span>{' '}{/if}{#if p.who}<span
+            class="who"
+            style:background={p.verdict ? p.color : undefined}
+            style:color={p.verdict ? textOn(p.color) : undefined}>{p.who}</span
+          >
+          <span class="amt">{p.amount}</span>{:else}<span class="who">{p.text}</span>{/if}
       </div>
     {/each}
   </div>
@@ -2273,5 +2286,22 @@
     border-radius: 16px;
     border: 5px solid #fff;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  }
+  /* The verdict, as the Final's CORRECT / WRONG stamp: green or red, white words, the name a chip in its colour. */
+  .pop.right,
+  .pop.wrong {
+    color: #fff;
+  }
+  .pop.right {
+    background: var(--right, #1f9d55);
+  }
+  .pop.wrong {
+    background: #c53030;
+  }
+  .pop.right .who,
+  .pop.wrong .who {
+    padding: 0 0.25em;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 3px #fff;
   }
 </style>

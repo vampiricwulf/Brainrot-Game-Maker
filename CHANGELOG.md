@@ -20,6 +20,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window, a player's card in an RPG or board game round no longer shows a 🔒 host-only stat's value or a 🔒 secret item's name on stream: they wait for the card's 👁 Show, and the steps, the 📜 log and the toasts about a secret item say "a secret item".
 - In one window, a Final wager you type no longer shows on stream as you type it: it shows as dots, and its box is empty again once it's in ("hidden", as a phone's wager is). Hold 👁 over the wager boxes to check the ones you typed. A wager typed in the reveals shows as dots too.
 - In one window, a 🔒 secret item's name no longer shows on stream when it's used (the points it gives, in the 📜 log), picked up, listed in a player card's ＋ Item… list ("🔒 Secret item 1" until 👁 Show), or given or taken by the buttons of an object, a space, an item or a wheel slice: they say "a secret item".
+- The score pop on stage for a right or wrong answer no longer looks like a win when it's a loss: it leads with ✔ on green or ✘ on red, as the Final's CORRECT / WRONG stamp, with the player's name in their colour inside ("✘ Bob −$200" no longer shows on Bob's green).
 
 ### Changed
 

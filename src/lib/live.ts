@@ -21,6 +21,8 @@ export interface Pop {
   /** The text in two parts: who (cut short with "…" when long) and the points (always shown). */
   who?: string;
   amount?: string;
+  /** An answer judged: the pop leads with ✔ / ✘ in green / red, its name in the player's colour inside. */
+  verdict?: 'right' | 'wrong';
 }
 
 /** Countdown clock. Time is computed from timestamps so both windows agree without ticking messages. */

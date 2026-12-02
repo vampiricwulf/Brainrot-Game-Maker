@@ -253,7 +253,7 @@ try {
   await stage('.pop', { hasText: '$400' }).first().waitFor();
   // (The earlier award's pop may still be fading.)
   const pops = (await stage('.pop').allInnerTexts()).filter((t) => t.includes('$400'));
-  assert(pops.length === 1 && pops[0] === 'Everyone +$400', `a group award shows one pop (${pops.join(' | ')})`);
+  assert(pops.length === 1 && pops[0] === '✔ Everyone +$400', `a group award shows one pop, led by its ✔ (${pops.join(' | ')})`);
   await page.keyboard.press('Escape');
   // ± Adjust score, then Esc in the Amount box: the keys go to the board's tile, not the page itself.
   await page.getByRole('button', { name: '± Adjust score' }).click();
@@ -527,6 +527,20 @@ try {
   const chip2 = playerRowsIn(page).nth(1);
   await chip2.getByRole('button', { name: /^Wrong:/ }).click();
   await chip2.locator('.mark.wrong').waitFor();
+  // The pop says wrong in red with a ✘, whatever the player's colour: their name is a chip in it, the minus a real "−".
+  const wrongPop = await stage('.pop', { hasText: 'Player 2' })
+    .last()
+    .evaluate((p) => ({
+      text: p.innerText,
+      bg: getComputedStyle(p).backgroundColor,
+      who: getComputedStyle(p.querySelector('.who')).backgroundColor,
+    }));
+  assert(
+    /^✘ Player 2 −\$/.test(wrongPop.text) && wrongPop.bg === 'rgb(197, 48, 48)' && wrongPop.who !== wrongPop.bg,
+    `a wrong answer's pop leads with ✘ on red, the name a chip in the player's colour (${JSON.stringify(wrongPop)})`,
+  );
+  // (Once it has flown in, and Player 1's has gone.)
+  if (shots) await page.waitForTimeout(1500).then(() => shot('host-1b-wrong-pop'));
   const [wrong1, wrong2] = [await scoreOf(chip), await scoreOf(chip2)];
   await chip.getByRole('button', { name: /^Right:/ }).click();
   await chip.locator('.mark.right').waitFor();

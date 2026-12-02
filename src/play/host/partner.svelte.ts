@@ -572,6 +572,7 @@ export function createPartner(host: PartnerHost) {
       session.players,
       sym,
       game.theme?.value || '#ffcc00',
+      got ? 'right' : 'wrong',
     ))
       pop(p);
     const each = events.map(
