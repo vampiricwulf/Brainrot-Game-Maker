@@ -4,7 +4,8 @@
   stage and the host's mirror in dual mode.
 -->
 <script lang="ts">
-  import { fade as fadeIn, fly as flyIn, scale as scaleIn } from '../lib/motion.svelte';
+  import { calmHere, fade as fadeIn, fly as flyIn, scale as scaleIn } from '../lib/motion.svelte';
+  import { ScoreTicker } from './scoretick.svelte';
   import type { ScaleParams, TransitionConfig } from 'svelte/transition';
   import { textOn } from '../lib/colors';
   import {
@@ -275,6 +276,13 @@
     session.phase === 'clue' && info && !session.revealed ? (live.tileCardFor ?? []).flatMap((id) => (byId[id] ? [byId[id]] : [])) : [],
   );
   const spotlight = $derived(session.final?.current ? byId[session.final.current] : undefined);
+  /** The spotlit player's total on their card counts to its new one once they're judged (as the plates do). */
+  let spotScoreEl = $state<HTMLElement>();
+  const spotTicker = new ScoreTicker(() => calmHere(spotScoreEl));
+  $effect(() => {
+    if (spotlight) spotTicker.to({ [spotlight.id]: score(session, spotlight.id) });
+  });
+  $effect(() => () => spotTicker.stop());
   /**
    * The Final's question with phones taking answers: who plays it, for "✍ Answers on phones" (only when one of them has
    * a phone connected: no pill nobody can fill).
@@ -989,7 +997,7 @@
                     <!-- Its room kept: the card doesn't jump when the result comes in. -->
                     <div class="spot-hold" aria-hidden="true">✔ CORRECT</div>
                   {/if}
-                  <div class="spot-score">{formatPoints(score(session, spotlight.id), sym)}</div>
+                  <div class="spot-score" bind:this={spotScoreEl}>{formatPoints(spotTicker.at(spotlight.id, score(session, spotlight.id)), sym)}</div>
                 </div>
               {/key}
             {/if}

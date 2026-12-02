@@ -6,6 +6,8 @@
   import { score } from '../lib/session';
   import { plateScores } from './flow';
   import { secondClick } from '../lib/oneshot';
+  import { calmHere } from '../lib/motion.svelte';
+  import { ScoreTicker } from './scoretick.svelte';
 
   let {
     game,
@@ -50,13 +52,18 @@
     if (top <= 0 || scores.every((s) => s === top)) return new Set<string>();
     return new Set(session.players.filter((_, i) => scores[i] === top).map((p) => p.id));
   });
+  let barEl = $state<HTMLElement>();
+  /** A score that changes counts to its new value (at once with Reduce motion on stream). */
+  const ticker = new ScoreTicker(() => calmHere(barEl));
+  $effect(() => ticker.to(Object.fromEntries(session.players.map((p) => [p.id, score(session, p.id)]))));
+  $effect(() => () => ticker.stop());
   /**
    * Every score as its plate shows it, short enough for the plate's room (its padding is .score's below: 24px on a pill
-   * plate, else 8px).
+   * plate, else 8px), as it counts to a new one.
    */
   const shown = $derived(
     plateScores(
-      session.players.map((p) => score(session, p.id)),
+      session.players.map((p) => ticker.at(p.id, score(session, p.id))),
       sym,
       reserve,
       1920,
@@ -67,7 +74,7 @@
   const NAME_MIN = 28;
 </script>
 
-<div class="bar" style:padding-right={reserve ? `${24 + reserve}px` : undefined}>
+<div class="bar" bind:this={barEl} style:padding-right={reserve ? `${24 + reserve}px` : undefined}>
   <!-- (A double-click on a plate is one click: it never makes them the picker and takes it away again.) -->
   {#each session.players as p, i (p.id)}
     {@const s = score(session, p.id)}

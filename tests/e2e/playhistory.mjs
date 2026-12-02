@@ -4,29 +4,30 @@
 // keys that go with it (0, Esc, K, Shift+N, 1–9 in the reveals, Enter on a board game, keys from the audience window).
 import { pathToFileURL } from 'node:url';
 import {
-  appFile,
-  failureShots,
   addClassicRounds,
+  appFile,
+  assert,
+  awardRowIn,
+  boardIn,
+  boardTilesIn,
+  confirmStrip,
+  failureShots,
+  finalControlsIn,
+  flowButton,
+  hostPanelIn,
+  launchChromium,
+  leaveAnswer,
   mainButton,
   menuLines,
   openMenu,
-  playWithPlayers,
-  leaveAnswer,
-  confirmStrip,
-  revealAnyway,
-  assert,
-  launchChromium,
-  boardIn,
-  boardTilesIn,
-  finalControlsIn,
-  hostPanelIn,
   playerRowsIn,
+  playWithPlayers,
+  revealAnyway,
   roundNavIn,
   stageBoxIn,
   statusLineIn,
   toastsIn,
-  awardRowIn,
-  flowButton,
+  until,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -567,6 +568,7 @@ try {
   await scoreAsk.getByRole('textbox').fill('−$200');
   await scoreAsk.getByRole('textbox').press('Enter');
   await scoreAsk.waitFor({ state: 'detached' });
+  await until(async () => (await plate3.locator('.score').innerText()) === '−$200', 'the plate counts to −$200');
   assert((await plate3.locator('.score').innerText()) === '−$200', 'a score typed as “−$200” reads (a symbol and a minus sign around the number)');
   const row3 = finalControlsIn(page).locator('.wagers .wrow', { hasText: 'Player 3' });
   const tip = () => row3.locator('input[data-wager]').getAttribute('title');
@@ -582,6 +584,7 @@ try {
   await scoreAsk.getByRole('textbox').fill('400');
   await scoreAsk.getByRole('textbox').press('Enter');
   await scoreAsk.waitFor({ state: 'detached' });
+  await until(async () => (await plate3.locator('.score').innerText()) === '$400', 'the plate counts to $400');
   assert((await plate3.locator('.score').innerText()) === '$400', 'and a plain number still sets it ($400)');
   // A wager past the most points is kept at the most, and its box says so (not a digit typed on past it).
   const wager1 = finalControlsIn(page).locator('.wagers input[data-wager]').first();

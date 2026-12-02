@@ -355,7 +355,10 @@ async function show(how) {
   /** A score: on the stage's plates, or (at the end) on the panel's chips. */
   const scoreOf = async (name) => {
     const plate = stageBoxIn(host).locator('.plate', { hasText: name });
-    const t = (await plate.count()) ? await plate.first().innerText() : await hostPanelIn(host).locator(`.p[aria-label="${name}"] .score`).innerText();
+    // (A plate's number counts to a new score for a moment: its tooltip has the score as it is.)
+    const t = (await plate.count())
+      ? await plate.first().locator('.score .nm').getAttribute('title')
+      : await hostPanelIn(host).locator(`.p[aria-label="${name}"] .score`).innerText();
     return Number(t.replace(/[^\d-]/g, '') || 0);
   };
   /** The answer (R, or a click on the stage), then the board (Esc, or a click), or what `check` says comes next. */

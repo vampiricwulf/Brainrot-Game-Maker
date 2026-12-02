@@ -1725,7 +1725,10 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   "what's on stage" a covered item, nor a screen reader its words, until it's uncovered. The pictures and text boxes the host put on the stage are drawn
   over the moment as on the host's stage, without their frame or handles.
 - Smooth transitions: tile zoom (a clue's question the first time it shows; its next slides, its answer and its question
-  again come in quietly), slide fade, score tick animations, and a board-fill animation at round start. Each step
+  again come in quietly), slide fade, score tick animations (a plate's score, and the Final's spotlit total, count to
+  the new value over about 0.7 s, on from the last one shown when the plates come back after a clue; at once with
+  Reduce motion on stream, or on the host's own copy when the computer asks for less), and a board-fill animation at
+  round start. Each step
   arrives as one picture (the session and what's over it in one message), as on the host's own copy.
 - Score bar position is configurable: bottom (default), top, or hidden. The Final follows it too: at the top, its
   wagers and reveals sit under the plates; hidden, they're left out (the reveal card says each player's total, and the

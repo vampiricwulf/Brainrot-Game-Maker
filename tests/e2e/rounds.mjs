@@ -505,11 +505,31 @@ try {
   const wagerOf = async () => Number((await row.locator('.cell.sw').innerText()).match(/wager\D*([\d,]+)/)[1].replace(/,/g, ''));
   const plate = stageBoxIn(page).locator('.plate', { hasText: first }).locator('.score');
   const pts = async () => Number((await plate.innerText()).replace(/[^\d-]/g, ''));
+  // (Judged just now: their plate is still counting to their new score, for up to 0.7 s.)
+  await page.waitForTimeout(800);
   const [w0, s0] = [await wagerOf(), await pts()];
+  // (The plate's score counts to its new value, about 0.7 s: every number it shows on the way is kept.)
+  await plate.evaluate((el) => {
+    const seen = [el.textContent];
+    /** @type {any} */ (window).__plateSeen = seen;
+    new MutationObserver(() => seen.push(el.textContent)).observe(el, { subtree: true, childList: true, characterData: true });
+  });
   await row.getByRole('button', { name: `Halve wager: ${first}` }).click();
-  const [w1, s1] = [await wagerOf(), await pts()];
+  const w1 = await until(async () => ((await wagerOf()) !== w0 ? wagerOf() : 0), 'the wager halved');
+  const s1 = s0 - (w0 - w1);
+  await until(async () => (await pts()) === s1, 'the plate counts to the new score');
+  const counted = [
+    ...new Set(await page.evaluate(() => /** @type {any} */ (window).__plateSeen.map((/** @type {string} */ t) => Number(t.replace(/[^\d-]/g, ''))))),
+  ];
+  assert(
+    w0 - w1 >= 10 && counted.length >= 3 && counted[0] === s0 && counted.at(-1) === s1 && counted.slice(1, -1).every((n) => n < s0 && n > s1),
+    `the stage plate's score counts to its new value, not a jump (${counted.join(' → ')})`,
+  );
   await row.getByRole('button', { name: `Nullify wager: ${first}` }).click();
-  const [w2, s2] = [await wagerOf(), await pts()];
+  await until(async () => (await wagerOf()) === 0, 'the wager made 0');
+  const w2 = 0;
+  const s2 = s0 - w0;
+  await until(async () => (await pts()) === s2, 'the plate counts to the new score');
   assert(
     w1 === Math.floor(w0 / 2) &&
       s1 === s0 - (w0 - w1) &&
