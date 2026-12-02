@@ -121,6 +121,8 @@ import {
   hostPanelIn,
   inspectorIn,
   playerRowsIn,
+  roundRulesIn,
+  setRoundRule,
   roundTabsIn,
   stageBoxIn,
   toastsIn,
@@ -838,9 +840,11 @@ await page.getByRole('button', { name: 'Done' }).click();
 await page.getByRole('button', { name: 'Final Jeopardy!', exact: true }).click();
 await page.locator('.grid input[data-round-name]').fill('Final Brainrot');
 assert((await page.getByRole('button', { name: 'Final Brainrot', exact: true }).count()) === 1, 'final round renamed (editor nav follows)');
-const zeroCanPlay = page.getByLabel('Players with a score of 0 or less can play it');
-assert(await zeroCanPlay.isChecked(), 'a new Final lets players with 0 or less play');
-await zeroCanPlay.uncheck();
+assert(
+  (await roundRulesIn(page).first().locator('[data-round-gist]').innerText()).includes('at 0 or less: can play'),
+  'a new Final lets players with 0 or less play (as ⚖ Game rules say)',
+);
+await setRoundRule(page, '[data-round-nonpositive]', 'sit');
 
 // The Final is a round of its own, with its own mode bar and slide editor.
 assert((await page.locator('.ra .mode-chip').innerText()).includes('Final Jeopardy'), 'the Final round shows its mode');

@@ -85,7 +85,7 @@ try {
   const rules = await openRules(host);
   const rulesText = (await rules.innerText()).replace(/\s+/g, ' ');
   assert(
-    ['8 teams at most', 'Scoring and teams', 'Team who gets points picks next', 'the number keys 1–8 pick teams'].every((t) => rulesText.includes(t)) &&
+    ['8 teams at most', 'Most teams', 'Who picks next', 'the number keys 1–8 pick teams'].every((t) => rulesText.includes(t)) &&
       (await rules.getByLabel('Most teams').isVisible()),
     `⚖ Game rules speak of teams too (${rulesText.slice(0, 160)}…)`,
   );

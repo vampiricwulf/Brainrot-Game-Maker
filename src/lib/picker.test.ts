@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, newRound, newSlidesRound, type PickerPolicy, type Player, type Session } from './model';
-import { awardMovesPicker, firstPicker, nextInTurn, pickerAfterClose, pickerPolicy, pickerSays, turnOrderOf } from './picker';
+import type { MenuItem } from './menustate.svelte';
+import { migrateGame, newGame, newRound, newSlidesRound, type Game, type PickerPolicy, type Player, type Session } from './model';
+import { awardMovesPicker, firstPicker, nextInTurn, pickerAfterClose, pickerMenu, pickerPolicy, pickerSays, turnOrderOf } from './picker';
 
 const PLAYERS: Player[] = [
   { id: 'a', name: 'Ann', color: '#e6194b', startScore: 0 },
@@ -8,13 +9,20 @@ const PLAYERS: Player[] = [
   { id: 'c', name: 'Cy', color: '#4363d8', startScore: 0 },
 ];
 
-function game(picker?: PickerPolicy, follows?: boolean) {
+/** A board (its own policy `picker`) and a slides round, the game's Who picks next `rule`. */
+function game(picker?: PickerPolicy, rule?: PickerPolicy) {
   const g = newGame();
   const board = newRound('Round 1');
   if (picker) board.picker = picker;
   g.rounds = [board, newSlidesRound()];
-  if (follows !== undefined) g.settings.pickerFollowsAward = follows;
+  if (rule) g.settings.picker = rule;
   return g;
+}
+/** An older game, saved with "Player who gets points picks next" on or off (or without it), as it loads now. */
+function older(follows?: boolean): Game {
+  const file = JSON.parse(JSON.stringify(game())) as Game & { settings: { pickerFollowsAward?: boolean } };
+  if (follows !== undefined) file.settings.pickerFollowsAward = follows;
+  return migrateGame(file);
 }
 const session = (over: Partial<Pick<Session, 'players' | 'currentPickerId' | 'tilePicker'>> = {}) => ({
   players: PLAYERS,
@@ -23,21 +31,38 @@ const session = (over: Partial<Pick<Session, 'players' | 'currentPickerId' | 'ti
   ...over,
 });
 
-describe('the picker policy: the round’s, else as "Scorer picks next" says', () => {
-  it('no policy of its own: the scorer picks with pickerFollowsAward on (or left out), the pick stays put with it off', () => {
+describe('the picker policy: the round’s, else ⚖ Game rules’ Who picks next', () => {
+  it('no policy of its own: as the game’s rule, whoever scores when it has none', () => {
     expect(pickerPolicy(game(), 0)).toBe('award');
-    expect(pickerPolicy(game(undefined, true), 0)).toBe('award');
-    expect(pickerPolicy(game(undefined, false), 0)).toBe('stay');
-    const old = game();
-    delete (old.settings as { pickerFollowsAward?: boolean }).pickerFollowsAward;
-    expect(pickerPolicy(old, 0)).toBe('award');
+    for (const p of ['award', 'stay', 'seat', 'alternate'] as const) expect(pickerPolicy(game(undefined, p), 0)).toBe(p);
   });
 
-  it('a round’s own policy wins; a round that isn’t a board, or none, follows the game', () => {
-    expect(pickerPolicy(game('seat', true), 0)).toBe('seat');
-    expect(pickerPolicy(game('award', false), 0)).toBe('award');
-    expect(pickerPolicy(game('seat', false), 1)).toBe('stay');
+  it('an older game’s "Player who gets points picks next": on (or left out) is whoever scores, off the pick staying put', () => {
+    expect([older(true), older(), older(false)].map((g) => [g.settings.picker, pickerPolicy(g, 0)])).toEqual([
+      [undefined, 'award'],
+      [undefined, 'award'],
+      ['stay', 'stay'],
+    ]);
+    for (const g of [older(true), older(false)]) expect('pickerFollowsAward' in g.settings).toBe(false);
+    // (Loading it again changes nothing.)
+    expect(migrateGame(JSON.parse(JSON.stringify(older(false)))).settings.picker).toBe('stay');
+  });
+
+  it('a round’s own policy wins; a round that isn’t a board, or none, goes by the game’s, whoever scores for a board-only one', () => {
+    expect(pickerPolicy(game('seat', 'award'), 0)).toBe('seat');
+    expect(pickerPolicy(game('award', 'stay'), 0)).toBe('award');
+    expect(pickerPolicy(game('seat', 'stay'), 1)).toBe('stay');
+    expect(pickerPolicy(game(undefined, 'seat'), 1)).toBe('award');
+    expect(pickerPolicy(game(undefined, 'alternate'), 1)).toBe('award');
     expect(pickerPolicy(game('seat'), 9)).toBe('award');
+  });
+
+  it('a saved rule that isn’t one, or whoever scores (the default), isn’t kept', () => {
+    for (const v of ['random', 'award', 7]) {
+      const file = JSON.parse(JSON.stringify(game())) as Game;
+      (file.settings as unknown as Record<string, unknown>).picker = v;
+      expect('picker' in migrateGame(file).settings).toBe(false);
+    }
   });
 
   it.each([
@@ -49,11 +74,18 @@ describe('the picker policy: the round’s, else as "Scorer picks next" says', (
     expect(awardMovesPicker(game(p), 0)).toBe(moves);
   });
 
-  it('an old game picks as it did: the award moves the pick with pickerFollowsAward on, not with it off', () => {
-    expect(awardMovesPicker(game(undefined, true), 0)).toBe(true);
-    expect(awardMovesPicker(game(undefined, false), 0)).toBe(false);
-    expect(pickerAfterClose(game(undefined, true), session({ currentPickerId: 'b', tilePicker: 'a' }), true)).toBe('b');
-    expect(pickerAfterClose(game(undefined, false), session({ tilePicker: 'a' }), false)).toBe('a');
+  it('an old game picks as it did: the award moves the pick with "Player who gets points picks next" on, not with it off', () => {
+    expect(awardMovesPicker(older(true), 0)).toBe(true);
+    expect(awardMovesPicker(older(false), 0)).toBe(false);
+    expect(pickerAfterClose(older(true), session({ currentPickerId: 'b', tilePicker: 'a' }), true)).toBe('b');
+    expect(pickerAfterClose(older(false), session({ tilePicker: 'a' }), false)).toBe('a');
+  });
+
+  it('the game’s seat order plays a board as a round’s own does: the first seat picks first, the close passes it on', () => {
+    const g = game(undefined, 'seat');
+    expect(firstPicker(g, { players: PLAYERS }, 0)).toBe('a');
+    expect(firstPicker(g, { players: PLAYERS }, 1)).toBeUndefined();
+    expect(pickerAfterClose(g, session({ currentPickerId: 'a', tilePicker: 'a' }), true)).toBe('b');
   });
 });
 
@@ -117,5 +149,47 @@ describe('pickerSays: the picker and the rule', () => {
   it('nobody picks: nothing to say; alone, no "next"', () => {
     expect(pickerSays(game('seat'), session({ currentPickerId: undefined }))).toBeNull();
     expect(pickerSays(game('seat'), session({ players: [PLAYERS[0]] }))).toBe('Ann picks (in seat order)');
+  });
+});
+
+describe('the ★ picker chip’s menu', () => {
+  const items = (g: Game, over: Parameters<typeof session>[0] = {}, roll = true) => {
+    const calls: string[] = [];
+    const menu = pickerMenu(g, session(over), {
+      make: (id) => calls.push(`make ${id}`),
+      next: () => calls.push('next'),
+      roll: roll ? () => calls.push('roll') : undefined,
+    });
+    return { menu, calls, item: (label: string) => menu.find((e): e is MenuItem => 'label' in e && e.label === label)! };
+  };
+
+  it('★ each player (the picker greyed), ⏭ Pass to the next seat, 🏁 Roll for it, and the rule as a note', () => {
+    const { menu, calls, item } = items(game('seat'));
+    expect(
+      menu.map((e) => ('label' in e ? `${e.label}${e.keys ? ` [${e.keys}]` : ''}${e.disabled ? ' (greyed)' : ''}` : 'heading' in e ? `# ${e.heading}` : '—')),
+    ).toEqual([
+      '# Who picks',
+      '★ Ann picks now (greyed)',
+      '★ Bob [P, 2]',
+      '★ Cy [P, 3]',
+      '—',
+      '⏭ Pass to Bob [Shift+P]',
+      '🏁 Roll for it [O]',
+      '—',
+      '# Rule: in seat order (this round)',
+    ]);
+    item('★ Cy').onclick();
+    item('⏭ Pass to Bob').onclick();
+    item('🏁 Roll for it').onclick();
+    expect(calls).toEqual(['make c', 'next', 'roll']);
+  });
+
+  it('⏭ in every policy; nobody picks yet: the first seat; no roll where it can’t be used; the game’s rule named so', () => {
+    const { menu, item } = items(game(undefined, 'stay'), { currentPickerId: undefined }, false);
+    expect(item('⏭ Pass to Ann').disabled).toBeFalsy();
+    expect(menu.some((e) => 'label' in e && e.label.startsWith('🏁'))).toBe(false);
+    expect(menu.at(-1)).toEqual({ heading: 'Rule: the picker keeps the pick (⚖ Game rules)' });
+    // Alone: nobody to pass to.
+    expect(items(game(), { players: [PLAYERS[0]] }).item('⏭ Pass to Ann').disabled).toBe(true);
   });
 });

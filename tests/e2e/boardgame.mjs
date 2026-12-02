@@ -836,7 +836,7 @@ try {
   await page.locator('.bh').waitFor();
   // Its title card has a Skip intro too.
   await page.getByRole('button', { name: 'Skip intro' }).click();
-  assert(!(await page.getByRole('button', { name: /Roll/ }).count()), 'one-space boards have no dice');
+  assert(!(await page.getByRole('button', { name: /Roll(?!-off)/ }).count()), 'one-space boards have no dice');
   const way2 = page.locator('.bh .move').getByRole('button', { name: '→ Space 2' });
   assert(
     (await mainLabel(page)) === 'Next turn ▶' && (await way2.evaluate((b) => b.classList.contains('ring') && b.textContent.includes('⏎'))),

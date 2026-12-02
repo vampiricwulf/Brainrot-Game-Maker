@@ -14,6 +14,7 @@ import {
   type DealPart,
   type Game,
   type MediaKind,
+  type PickerPolicy,
   type Round,
   type Slide,
   type SlideElement,
@@ -26,6 +27,7 @@ import { PRESETS, type ThemePreset } from './theme';
 import { cueName, hasBuiltin, type CueKey } from './sounds';
 import { letter } from './choices';
 import { fontLabel } from './fonts';
+import { PICKER_WORDS } from './picker';
 import { mediaPaths } from './usage';
 
 export type Side = 'q' | 'a';
@@ -624,7 +626,7 @@ const RULES: Record<string, string> = {
   finalTimerSeconds: 'Final countdown',
   currencySymbol: 'Points symbol',
   rollOffDie: 'Roll-off die',
-  pickerFollowsAward: 'Scorer picks next',
+  picker: 'Who picks next',
   partnerSteal: 'Steals on partner clues',
   missesFree: 'Misses cost nothing',
   finalClassic: 'Classic Final (players at 0 or less sit out)',
@@ -654,7 +656,7 @@ const FIELDS: Record<string, string> = {
   hostNotes: 'host notes',
   winNotes: 'win notes',
   timerSeconds: 'timer',
-  allowNonPositive: 'who can play',
+  nonPositive: 'who at 0 or less plays',
   tileFace: 'tile face',
   imageFit: 'image fit',
   showTitleOverImage: 'name over the image',
@@ -686,8 +688,6 @@ const TOGGLES: Record<string, (on: boolean, who: string) => string> = {
   secret: (on, who) => (on ? `Made ${who} secret` : `Made ${who} not secret`),
   showName: (on, who) => (on ? `Showed the name of ${who}` : `Hid the name of ${who}`),
   statsShown: (on, who) => (on ? `Showed the stats of ${who} to viewers` : `Hid the stats of ${who} from viewers`),
-  // (A Final's.)
-  allowNonPositive: (on, who) => (on ? `${who}: players at 0 or less can play it` : `${who}: players at 0 or less sit it out`),
 };
 /** Fields that are words people type: a change says what they say now. */
 const TEXTS = new Set(['text', 'category', 'hostNotes', 'details', 'description', 'label', 'winNotes', 'notes']);
@@ -1013,6 +1013,8 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
     // (The whole table, whichever of its places changed; cleared, the default.)
     if (opPath(op)[1] === 'placement') return `Rule: Placement points = ${after.settings.placement?.join(', ') ?? 'N down to 1'}`;
     if (k === 'categoryReveal') return `Reveal categories: ${REVEALS[v as string] ?? v}`;
+    // (Left out: whoever scores picks next.)
+    if (k === 'picker') return `Rule: Who picks next: ${PICKER_WORDS[(v as PickerPolicy | undefined) ?? 'award'].toLowerCase()}`;
     const rule = RULES[k] ?? fieldName(k);
     // Left out, the wager floor is the default amount, not off.
     if (k === 'wagerFloor') return `Rule: ${rule} = ${v ?? WAGER_FLOOR}`;

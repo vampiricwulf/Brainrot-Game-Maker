@@ -11,6 +11,7 @@ import { teamsOn } from '../lib/buzz';
 import { menuItem, menuOf, type MenuEntry } from '../lib/menustate.svelte';
 import { newId, type Game, type Session } from '../lib/model';
 import { sideMoveLabel, sidesOn } from '../lib/partner';
+import { nextInTurn, turnOrderOf } from '../lib/picker';
 import { awardOpen, playerName, typedAnswer } from '../lib/session';
 import { inventory, itemDef, logged, playerFields, setPicker } from '../lib/toolset';
 import { itemWords, panelViewer, statSeenBy } from '../lib/visibility';
@@ -31,6 +32,8 @@ export interface PlayerMenuHost {
   sendTo: (players: string[], label: string) => void;
   /** Unfold the players' cards at theirs. */
   openCard: (id: string) => void;
+  /** ⏭ The next seat picks (Shift+P): offered on the picker's menu, under ★ No picker. */
+  nextPicker?: () => void;
   /**
    * This moment's verbs for them, first in the menu: the boxes' own actions (✔ Right, ★ Ann picked it, ⭐ Bob found it,
    * 📤 Send to Bob only…), the same list for every player in a moment (one that doesn't fit them greyed).
@@ -74,6 +77,8 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
   const n = session.players.indexOf(p) + 1;
   const key = n <= 9 ? String(n) : undefined;
   const verbs = h.verbs?.(id) ?? [];
+  // (Who picks after them: the picker's menu passes the pick on.)
+  const next = session.players.find((x) => x.id === nextInTurn(turnOrderOf(session), id));
   // The toolset, in every round: their sheet, their counters, what they hold, their card. (A plain game has none of it.)
   const own = phase === 'rpg' || phase === 'boardgame';
   const tools = !!(h.game.statFields?.length || h.game.items?.length);
@@ -111,6 +116,9 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
             keys: key && session.currentPickerId !== id ? `P, ${key}` : undefined,
             onclick: () => setPicker(session, session.currentPickerId === id ? undefined : id),
           },
+          ...(h.nextPicker && session.currentPickerId === id && next && next.id !== id
+            ? [{ label: `⏭ Pass to ${next.name}`, keys: 'Shift+P', hint: 'The seat after them picks', onclick: h.nextPicker }]
+            : []),
         ]
       : []),
     { label: '✎ Set the score…', onclick: () => h.setScore(id) },

@@ -2,7 +2,8 @@
 // ⚖ Misses cost nothing: a ✘ leaves the score as it was and pops "✘ $0" (the player still marked wrong), as one Ctrl+Z
 // step; a Daily Double's miss costs nothing either, and 📜 Log's ⇄ Switch to ✔ gives its wager; − Deduct on the board
 // (no question up) still takes points; a round whose own rule says "as usual" deducts.
-// ⚖ Game rules' Classic Final greys the Final's "0 or less can play it" box in the editor, with a note that says why.
+// A Final's "Players at 0 or less" is in its ⚖ This round's rules: "As ⚖ Game rules say" names what the Classic Final
+// makes it, and its own Can play / Sit it out is one step, the fold saying it.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -295,7 +296,7 @@ try {
     await ctx.close();
   }
 
-  section('⚖ Game rules’ Classic Final: the Final’s “0 or less can play it” box is greyed, with a note that says why');
+  section('A Final’s Players at 0 or less: in its ⚖ This round’s rules, as ⚖ Game rules’ Classic Final says unless it says otherwise');
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const ed = await ctx.newPage();
@@ -303,24 +304,38 @@ try {
     ed.on('dialog', (d) => d.accept());
     await ed.goto(pathToFileURL(file).href);
     await addClassicRounds(ed);
-    const finalBox = async () => {
+    const finalRules = async () => {
       await roundTabsIn(ed).last().click();
-      const box = ed.locator('input[data-final-nonpositive]');
-      await box.waitFor();
-      return box;
+      const fold = roundRulesIn(ed).first();
+      await fold.waitFor();
+      return fold;
     };
-    let box = await finalBox();
-    assert(!(await box.isDisabled()) && (await ed.locator('[data-classic-note]').count()) === 0, 'off: the box is in reach, no note');
+    const savedFinal = async () => (await stored(ed, 'editorDraft'))?.rounds?.find((/** @type {any} */ r) => r.mode === 'final') ?? {};
+    let fold = await finalRules();
+    assert((await ed.locator('input[data-final-nonpositive]').count()) === 0, 'no tick of its own beside the timer any more');
+    assert((await fold.locator('summary').innerText()).includes('at 0 or less: can play'), 'a new Final: as ⚖ Game rules say, everyone plays');
+    assert(!('nonPositive' in (await savedFinal())) && !('allowNonPositive' in (await savedFinal())), 'a new Final saves nothing for it');
     await playWithPlayers(ed, 2);
     await (await openRules(ed)).locator('[data-final-classic]').check();
     await until(async () => (await stored(ed, 'editorDraft'))?.settings?.finalClassic === true, { timeout: 10_000, every: 100 });
     await ed.getByRole('button', { name: '◀ Back to editor', exact: true }).click();
-    box = await finalBox();
-    const note = ed.locator('[data-classic-note]');
+    fold = await finalRules();
+    assert((await fold.locator('summary').innerText()).includes('at 0 or less: sit it out'), 'with the Classic Final on, the fold says they sit it out');
+    await fold.locator('summary').click();
+    const select = fold.locator('select[data-round-nonpositive]');
     assert(
-      (await box.isDisabled()) && (await note.innerText()).includes('Classic Final is on'),
-      `on: the box is greyed, its note says Classic Final decides (“${await note.innerText()}”)`,
+      (await select.locator('option[value=""]').innerText()).includes('As ⚖ Game rules say (classic: they sit out)'),
+      'its “as ⚖ Game rules say” names what the Classic Final makes it',
     );
+    await select.selectOption('play');
+    await until(async () => (await savedFinal()).nonPositive === 'play', { timeout: 10_000, every: 100 });
+    assert((await fold.locator('[data-round-gist]').innerText()).startsWith('At 0 or less: can play'), 'its own Can play, said first on the fold');
+    await fold.locator('summary').click();
+    await ed.keyboard.press('Control+z');
+    await until(async () => (await savedFinal()).nonPositive === undefined, { timeout: 10_000, every: 100 });
+    await fold.locator('summary').click();
+    await select.selectOption('sit');
+    await until(async () => (await savedFinal()).nonPositive === 'sit', { timeout: 10_000, every: 100 });
     await ctx.close();
   }
 

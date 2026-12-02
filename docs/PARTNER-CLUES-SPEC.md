@@ -217,7 +217,7 @@ words. The other rows are this spec's proposals; the ones marked **ask** are in 
 | Who describes | **Owner:** the partner describes (the giver) and the picker guesses. The host can change it per clue ("Who describes") and while playing (⇄ Swap). | "Default the partner describes, but the host has the option to change." |
 | Handing the cards out | **Owner:** after the question shows, a 📤 Distribute step lists each card with its default recipients. The host can give any card to any players or teams (the picker, the partner, the others, several, nobody), then sends them all at once or one at a time. ↻ Send again and ✖ Take back stay until judging. One key sends the list as it stands. | "The spinner chooses the partner, the question slide appears, then the host has controls to "distribute" the content to the selected players and during that distribution they'd be able to change who gets what instead of following default." One key keeps the usual case as fast as draft 2's. |
 | Points | **Owner:** per clue, up to the host: the game's points, two other ready-made choices, or any numbers. Describe it: got → describer 100%, guesser 50%; missed → guesser −50%, describer 0. No ready-made choice costs the partner, and ☑ The partner never loses points keeps it that way after a swap. | "That's up to the host, but generally the partner will be the one who doesn't receive any penalties." |
-| Who picks next | **Owner:** the guesser, after ✔ Got it (while ⚖ "Player who gets points picks next" is on, as it is by default). | "The guesser." |
+| Who picks next | **Owner:** the guesser, after ✔ Got it (while ⚖ Who picks next is "Whoever scores picks next", as it is by default). | "The guesser." |
 | Media on phones | **Owner:** the first phone release (P2) carries words, pictures, GIFs, video and sound, from online links and from the host's computer, and YouTube, Drive and Streamable videos. | "I would like if they could receive pictures/videos/embedded youtube as well." So uploading the host's files ships with phone cards, not after them. |
 | Card content on the buzzer server | **Owner:** acceptable. A sent card's words, links and files are kept in the buzzer room until the tile closes or the host takes the card back (files: until 10 minutes after no card uses them). The spec, the editor's hint and the README say so plainly (§14.9). | Answer 1. A phone can only get what the room has. Today the room never gets answers, notes or media (buzzproto.ts:12, buzz.ts:210-213, buzzer/README.md:28-31); those lines change to "only the cards the host sent". In P1 nothing new reaches the server. |
 | A clue type or a flag | A new `ClueType` `'partner'`. | The request is "a special type like Daily Double". The two exhaustive `Record<ClueType,…>` maps (ClueEditor.svelte:32, RoundEditor.svelte:220) make TypeScript point at every editor place. Daily Double placement and ✍ Everyone answers already take only `'standard'` tiles (session.ts:644, validate.ts:39, Play.svelte:833-840), so partner tiles are left out with no new code. The cost: an older app plays a partner tile as a plain buzzer clue (§17). |
@@ -1095,8 +1095,8 @@ clue: Bob described, Ann guessed)" on both lines. The step says "score changes" 
 
 ### 9.2 Who picks next
 
-**The guesser** (the owner's answer). With ⚖ "Player who gets points picks next" on (`pickerFollowsAward`, on by
-default, model.ts:1162), after ✔ Got it the guesser picks next, because they said the answer:
+**The guesser** (the owner's answer). With ⚖ Who picks next as "Whoever scores picks next" (`settings.picker` left
+out, the default; picker.ts `awardMovesPicker`), after ✔ Got it the guesser picks next, because they said the answer:
 
 - with the default parts that is the picker, so the board stays where it was and nothing is recorded;
 - after ⇄ Swap or "Who describes: the picker", it is the partner;
@@ -2411,7 +2411,7 @@ Example CHANGELOG lines:
   - `awardOpen` and the guards;
   - `ownPlayers` gives the same answers as today's Daily Double checks at every site in §8.1;
   - ✔ Got it is one batch, and one undo takes it back; the guesser picks next only when it isn't already the picker,
-    and only with `pickerFollowsAward` on;
+    and only where a right answer takes the pick (`awardMovesPicker`);
   - P3: `forViewers` drops `cards`.
 - overlay.test.ts: the partner wheel's `segments` never have the picker's slice, from the moment it opens; it never
   lands on them over 1,000 spins; `mergePlayers` keeps `off`; `spinWheel` sets `rollId` to the id of the RollEvent it

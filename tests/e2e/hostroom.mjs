@@ -304,7 +304,7 @@ try {
       .click();
 
     for (const [name, what, tool] of [
-      ['Movies for $600', 'a dice tile', /Roll/],
+      ['Movies for $600', 'a dice tile', /Roll(?!-off)/],
       ['Memes for $600', 'a wheel tile', /Spin!/],
     ]) {
       await tile(page, String(name)).click();

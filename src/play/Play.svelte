@@ -30,6 +30,8 @@
     roundName,
     wholePoints,
     type ClueRef,
+    type PickerPolicy,
+    type RoundRules,
   } from '../lib/model';
   import {
     applyScore,
@@ -82,6 +84,7 @@
     tiedLeaders,
     winnerKnown,
     finalTakeNewcomers,
+    finalLetsNonPositive,
     forViewers,
     coWinnersHold,
     ownPlayers,
@@ -227,7 +230,7 @@
   import { tileDice } from '../lib/tools';
   import { dailyDoublesShort } from '../lib/validate';
   import type { Place } from '../lib/historylabel';
-  import { mark } from '../lib/history.svelte';
+  import { mark, step } from '../lib/history.svelte';
   import { obsKeyed } from '../lib/colors';
   import { announce } from '../lib/announce';
   import { keyedRoundColors, keyedThemeColors, otherStageKey, roundStageColors, STAGE_KEYS } from '../lib/theme';
@@ -241,6 +244,8 @@
   import { playerFields } from '../lib/toolset';
   import { statWhere } from '../lib/visibility';
   import GameRules from './GameRules.svelte';
+  import RoundRulesFields from '../editor/RoundRulesFields.svelte';
+  import { roundOverrides, roundRulesTip } from '../lib/rulesgist';
   import SettingsDialog from '../editor/SettingsDialog.svelte';
   import InlineAsk from './host/InlineAsk.svelte';
   import AudienceView from './AudienceView.svelte';
@@ -285,7 +290,7 @@
   import { rankBack, rankFor, rankPick, rankTie, rankWhyNot, unrankedCovers, type RankNow } from './host/rankops';
   import { rankText } from '../lib/rank';
   import { missesFreeNow } from '../lib/rules';
-  import { awardMovesPicker, pickerPolicy } from '../lib/picker';
+  import { awardMovesPicker, pickerMenu, pickerPolicy } from '../lib/picker';
   import { nextUndo, redoStepBlocker, stillUndone, type TimelineRow } from '../lib/timeline';
   import {
     addLive,
@@ -316,7 +321,7 @@
     type RpgAsk,
     type StagePoint,
   } from './rpg/hostops';
-  import { isMenuKey, showMenu, type MenuEntry } from '../lib/menustate.svelte';
+  import { dropMenu, isMenuKey, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
   import { longPress } from '../lib/longpress';
   import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, waysNow } from '../lib/boardgame';
@@ -501,6 +506,27 @@
   /** The 📜 Log's tab (L opens the one used last, 🕘 History to begin with). */
   let logTab = $state<LogTab>('history');
   let showPlayers = $state(false);
+  /**
+   * The round being played, for ⚖ Rules mid-game: its own rules at the top of the window, and the game's it sets
+   * otherwise noted beside them.
+   */
+  const rulesRound = $derived(game.rounds[session.currentRound]);
+  /**
+   * A change to the round being played's own rules, from ⚖ Rules: made in the game played, and kept in the editor's copy
+   * as one undoable step there (as ⚖ Game rules' changes are).
+   */
+  function applyRoundRule(label: string, set: (r: RoundRules & { picker?: PickerPolicy }) => void): void {
+    const r = rulesRound;
+    if (!r) return;
+    const lets = isFinal(r) ? finalLetsNonPositive(game, r) : null;
+    set(r as RoundRules);
+    // (The Final being played: who's in it was settled as its wagers began. Said, so the change doesn't seem to do nothing.)
+    if (isFinal(r) && session.phase === 'final' && session.final?.roundId === r.id && finalLetsNonPositive(game, r) !== lets)
+      hint('Who plays this Final is set already: tick players in or out at the wagers');
+    // (The app's copy of this game: the editor's, or a play-only file's own, as ⚖ Game rules' changes are kept.)
+    const ed = app.game.id === game.id ? app.game.rounds.find((x) => x.id === r.id) : undefined;
+    if (ed && ed !== r) step(label, () => set(ed as RoundRules), { during: 'play' });
+  }
   /** ⚖ Game rules mid-game (the host panel's ⚖ Rules): the same rules as before the game, in a window. */
   let showRules = $state(false);
   let hideControls = $state(false);
@@ -3534,9 +3560,30 @@
   }
 
   /** Same players (names, colors and pictures) at 0 and a fresh board, via the pre-game screen. */
+  /** The board's ★ picker chip (the status line): ★ a player, ⏭ Pass to the next seat, 🏁 Roll for it, the rule. */
+  function pickerChipMenu(e: MouseEvent): void {
+    dropMenu(
+      e,
+      pickerMenu(game, session, {
+        make: (id) => setPicker(session, id),
+        next: nextPickerNow,
+        roll:
+          session.phase === 'board'
+            ? () =>
+                !toolBusy() &&
+                rolloff(
+                  session.players.map((p) => p.id),
+                  game.settings.rollOffDie || 20,
+                )
+            : undefined,
+      }),
+    );
+  }
+
   /**
-   * ⏭ Next picker (Shift+P, the status line's ⏭): the seat after the picker picks, as a step. Not on a tile of a round
-   * played in seat order: its close passes the pick on from whoever picked it.
+   * ⏭ Pass to the next seat (Shift+P, the ★ picker chip's menu, the picker's right-click menu): the seat after the
+   * picker picks, as a step. Not on a tile of a round played in seat order: its close passes the pick on from whoever
+   * picked it.
    */
   function nextPickerNow(): void {
     if (session.phase === 'clue' && pickerPolicy(game, session.currentRound) === 'seat') return hint('In seat order, the pick passes on as the tile closes');
@@ -4093,6 +4140,7 @@
         setScore: (who) => ((hideControls = false), (editingScore = who)),
         sendTo: (players, label) => ((hideControls = false), (rpgMapSend = { players, label }), (rpgMap = true)),
         openCard: (who) => ((hideControls = false), ownCards ? (playerCards.open = true) : openCards(), (playerCards.flash = who)),
+        nextPicker: nextPickerNow,
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
@@ -4680,7 +4728,7 @@
     } else if (o.kind === 'popup') {
       heading = `🖼️ ${o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}`;
       if (o.answer) steps.push({ id: 'reveal', label: o.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle });
-    } else if (o.kind === 'rolloff') heading = o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Who goes first';
+    } else if (o.kind === 'rolloff') heading = o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Roll-off';
     else if (o.kind === 'scoreboard') heading = '📊 Scoreboard on screen';
     else if (o.kind === 'sheet') heading = `📺 ${playerName(session, o.playerId)}’s sheet`;
     else if (o.kind === 'shop') heading = `🛒 ${game.shops?.find((s) => s.id === o.shopId)?.name ?? 'Shop'}`;
@@ -5870,7 +5918,7 @@
         } else if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
         break;
       case 'p':
-        // Shift+P: ⏭ the next seat picks (as the status line's ⏭ Next picker), as a step; P then a number: that player.
+        // Shift+P: ⏭ the next seat picks (as the ★ picker chip's ⏭ Pass to), as a step; P then a number: that player.
         if (e.shiftKey) nextPickerNow();
         else pickerPending = true;
         break;
@@ -6848,6 +6896,8 @@
         onplayers={openPlayers}
         playersCards={toolsetOn}
         onrules={() => (showRules = true)}
+        rulesTip={roundRulesTip(game, rulesRound)}
+        onpickermenu={pickerChipMenu}
         {dual}
         {side}
         onaudience={toggleAudience}
@@ -6871,7 +6921,6 @@
         passedIds={passed.map((x) => x.seatId)}
         {allPassed}
         onrolloff={(ids) => rolloff(ids, game.settings.rollOffDie || 20, 'tiebreak')}
-        onnextpicker={nextPickerNow}
         onwhofirst={() =>
           !toolBusy() &&
           rolloff(
@@ -7082,7 +7131,21 @@
         <button class="ghost modal-x" onclick={() => (showRules = false)} aria-label="Close" title="Close (Esc)">✕</button>
       </div>
       <p class="muted">For this game from now on{editorHasIt() ? ', and kept with it in the editor' : ''}.</p>
-      <GameRules s={game.settings} players={session.players.length} teams={pregameTeams} folded={false} hasFinal={game.rounds.some(isFinal)} />
+      {#if rulesRound}
+        <!-- The round being played: its own rules first (they go before the game's), as one step each. -->
+        <div class="this-round" data-this-round-rules>
+          <h3>This round: {roundName(rulesRound, session.currentRound)}</h3>
+          <RoundRulesFields round={rulesRound} {game} apply={applyRoundRule} open />
+        </div>
+      {/if}
+      <GameRules
+        s={game.settings}
+        players={session.players.length}
+        teams={pregameTeams}
+        folded={false}
+        hasFinal={game.rounds.some(isFinal)}
+        notes={roundOverrides(game, rulesRound)}
+      />
       <div class="modal-foot"><button class="primary" onclick={() => (showRules = false)}>Done</button></div>
     </div>
   </div>
@@ -7805,6 +7868,11 @@
      the band under the stage without scrolling. */
   .backdrop.in-panel .rules-modal {
     width: min(1180px, 100%);
+  }
+  /* ⚖ Rules mid-game: the round being played's own rules, above the game's. */
+  .rules-modal .this-round h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
   }
   .modal {
     background: var(--panel);

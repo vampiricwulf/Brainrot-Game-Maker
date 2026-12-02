@@ -1231,7 +1231,7 @@ describe('Who picks after a clue closes: the round’s picker policy', () => {
       { id: 'b', name: 'Bob', color: '#3cb44b' },
       { id: 'c', name: 'Cat', color: '#4363d8' },
     ];
-    game.settings.pickerFollowsAward = follows;
+    if (!follows) game.settings.picker = 'stay';
     const board = game.rounds[0] as BoardRound;
     if (picker) board.picker = picker;
     const session = newSession(game);

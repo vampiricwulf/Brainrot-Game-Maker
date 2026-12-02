@@ -1344,11 +1344,17 @@ export function revealsFollowRoster(session: Session, f: FinalState): void {
 }
 
 /**
- * Players at 0 or less play this Final unless the host ticks them out: the round lets them (allowNonPositive, on for a
- * new Final), and ⚖ Game rules' classic Final (`finalClassic`, decision 18) doesn't make them sit it out.
+ * Players at 0 or less play this Final (unless the host ticks them out): its own rule says so (`nonPositive`, ⚖ This
+ * round's rules), else ⚖ Game rules do: they play unless its Classic Final is on (`finalClassic`, decision 18).
  */
-export function finalLetsNonPositive(game: Pick<Game, 'settings'>, round: Pick<FinalRound, 'allowNonPositive'>): boolean {
-  return !!round.allowNonPositive && !game.settings.finalClassic;
+export function finalLetsNonPositive(game: Pick<Game, 'settings'>, round: Pick<FinalRound, 'nonPositive'>): boolean {
+  return round.nonPositive ? round.nonPositive === 'play' : !game.settings.finalClassic;
+}
+
+/** Which rule sits players at 0 or less out of this Final: its own ('round'), ⚖ Game rules' Classic Final ('classic'), or none. */
+export function finalSitsOutBy(game: Pick<Game, 'settings'>, round: Pick<FinalRound, 'nonPositive'>): 'round' | 'classic' | null {
+  if (finalLetsNonPositive(game, round)) return null;
+  return round.nonPositive === 'sit' ? 'round' : 'classic';
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addClassroomGame, addSampleGame, classroomRound, firstTemplates, TEMPLATES } from './samples';
 import { isBoard, isBoardGame, isRpg, newGame } from './model';
-import { firstPicker, pickerAfterClose } from './picker';
+import { firstPicker, pickerAfterClose, pickerPolicy } from './picker';
 import { slideHasContent } from './usage';
 import { validate } from './validate';
 import { goToRound, newSession } from './session';
@@ -249,18 +249,20 @@ describe('🏫 The Classroom board', () => {
     expect(r).toMatchObject({ missesFree: true, picker: 'seat' });
   });
 
-  it('from the first screen: the game’s Misses cost nothing, Team 1–4, no phones; it plays in seat order and checks clean', () => {
+  it('from the first screen: the game’s Misses cost nothing and seat order, Team 1–4, no phones; it plays in seat order and checks clean', () => {
     const game = newGame();
     const at = addClassroomGame(game);
     expect(at).toBe(0);
     expect(game.settings.missesFree).toBe(true);
+    expect(game.settings.picker).toBe('seat');
     expect(game.settings.buzzer).toBeFalsy();
     expect(game.players.map((p) => p.name)).toEqual(['Team 1', 'Team 2', 'Team 3', 'Team 4']);
     expect(new Set(game.players.map((p) => p.color)).size).toBe(4);
     const round = game.rounds[0];
-    expect(isBoard(round) && round.picker).toBe('seat');
-    // (The game's rule says misses cost nothing: the round goes by it.)
+    // (The game's rules say seat order and misses cost nothing: the round goes by them.)
+    expect(isBoard(round) && round.picker).toBeUndefined();
     expect(isBoard(round) && round.missesFree).toBeUndefined();
+    expect(pickerPolicy(game, 0)).toBe('seat');
     expect(validate(game).filter((p) => p.level === 'warn')).toEqual([]);
     const session = newSession(game);
     goToRound(session, game, 0);

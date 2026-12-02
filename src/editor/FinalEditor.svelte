@@ -198,24 +198,7 @@
         }}
       /></label
     >
-    <!-- (⚖ Game rules' Classic Final decides while it's on: greyed, with why.) -->
-    <label
-      class="check"
-      title={app.game.settings.finalClassic
-        ? '⚖ Game rules’ Classic Final is on: players at 0 or less sit it out, whatever this box says (you can still tick one in at the wagers)'
-        : undefined}
-    >
-      <input
-        type="checkbox"
-        checked={round.allowNonPositive ?? false}
-        disabled={!!app.game.settings.finalClassic}
-        onchange={(e) => (round.allowNonPositive = e.currentTarget.checked)}
-        data-final-nonpositive
-      />
-      Players with a score of 0 or less can play it{#if app.game.settings.finalClassic}<span class="muted small" data-classic-note
-          >{' '}(off: ⚖ Game rules’ Classic Final is on)</span
-        >{/if}
-    </label>
+    <!-- (Whether players at 0 or less play it is in ⚖ This round's rules, below: as ⚖ Game rules say, or its own.) -->
     <label
       class="check"
       title="With phone buzzers: once the question shows, each player in it types their answer on their phone (on a team, anyone on it) until you show the answer. Only you see them until you reveal each one. Off, or without phone buzzers: they answer out loud or on paper."

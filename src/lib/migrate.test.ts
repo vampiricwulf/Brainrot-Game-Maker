@@ -958,22 +958,55 @@ describe('🗜 copies for phones in saved games', () => {
 
 describe('golden saved games (Forge Phase 1: every new field is optional)', () => {
   const load = (file: object) => JSON.parse(JSON.stringify(migrateGame(JSON.parse(JSON.stringify(file)) as Game)));
+  /**
+   * What a golden game loaded as, changed as the rules' consolidation changes it (and nothing else): "Player who gets
+   * points picks next" became ⚖ Who picks next (on, the default, is left out; off is the pick staying put), and a Final's
+   * "players at 0 or less can play it" became its own rule (ticked: as ⚖ Game rules say, left out; unticked: sit it out).
+   */
+  function consolidated<T extends { settings: object; rounds: object[] }>(loaded: T): T {
+    const g = JSON.parse(JSON.stringify(loaded)) as { settings: Record<string, unknown>; rounds: Record<string, unknown>[] };
+    if (g.settings.pickerFollowsAward === false) g.settings.picker = 'stay';
+    delete g.settings.pickerFollowsAward;
+    for (const r of g.rounds) {
+      if (r.mode !== 'final') continue;
+      if (r.allowNonPositive === false) r.nonPositive = 'sit';
+      delete r.allowNonPositive;
+    }
+    return g as unknown as T;
+  }
 
   it('an older game loads exactly as it did before (no new settings, no settings.stream); a stat with no "where it shows" is host only', () => {
-    expect(load(OLD_GAME_FILE)).toStrictEqual(OLD_GAME_LOADED);
+    expect(load(OLD_GAME_FILE)).toStrictEqual(consolidated(OLD_GAME_LOADED));
     // (And loading what it loads as changes nothing.)
-    expect(load(OLD_GAME_LOADED)).toStrictEqual(OLD_GAME_LOADED);
+    expect(load(consolidated(OLD_GAME_LOADED))).toStrictEqual(consolidated(OLD_GAME_LOADED));
+    expect(load(OLD_GAME_LOADED)).toStrictEqual(consolidated(OLD_GAME_LOADED));
   });
 
   it('a version-1 game loads exactly as it did before', () => {
-    expect(load(V1_GAME_FILE)).toStrictEqual(V1_GAME_LOADED);
+    expect(load(V1_GAME_FILE)).toStrictEqual(consolidated(V1_GAME_LOADED));
   });
 
   it('an older game with the picker not following the award keeps it so (no round says who picks)', () => {
     const file = { ...OLD_GAME_FILE, settings: { ...OLD_GAME_FILE.settings, pickerFollowsAward: false } };
     const g = load(file);
-    expect(g).toStrictEqual({ ...OLD_GAME_LOADED, settings: { ...OLD_GAME_LOADED.settings, pickerFollowsAward: false } });
+    expect(g).toStrictEqual(consolidated({ ...OLD_GAME_LOADED, settings: { ...OLD_GAME_LOADED.settings, pickerFollowsAward: false } }));
+    expect(g.settings.picker).toBe('stay');
     expect(g.rounds.some((r: object) => 'picker' in r)).toBe(false);
+  });
+
+  it('a version-1 Final goes by ⚖ Game rules for players at 0 or less, whatever its old game setting said (as it played)', () => {
+    const file = { ...V1_GAME_FILE, settings: { ...V1_GAME_FILE.settings, finalAllowNonPositive: false } };
+    const g = load(file);
+    expect(g.rounds.filter((r: { mode: string }) => r.mode === 'final').map((r: object) => 'nonPositive' in r || 'allowNonPositive' in r)).toEqual([false]);
+  });
+
+  it('an older Final whose players at 0 or less sat it out still sits them out, by its own rule', () => {
+    const file = JSON.parse(JSON.stringify(OLD_GAME_FILE));
+    for (const r of file.rounds) if (r.mode === 'final') r.allowNonPositive = false;
+    const g = load(file);
+    expect(g.rounds.filter((r: { mode: string }) => r.mode === 'final').map((r: object) => [(r as FinalRound).nonPositive, 'allowNonPositive' in r])).toEqual([
+      ['sit', false],
+    ]);
   });
 });
 
@@ -987,7 +1020,9 @@ describe('Forge Phase 1 settings and round rules in saved games', () => {
     return migrateGame(g);
   }
   const ruleFields = (g: Game) =>
-    g.rounds.map((r) => Object.fromEntries(['missesFree', 'placement', 'headline', 'picker'].filter((k) => k in r).map((k) => [k, (r as never)[k]])));
+    g.rounds.map((r) =>
+      Object.fromEntries(['missesFree', 'nonPositive', 'placement', 'headline', 'picker'].filter((k) => k in r).map((k) => [k, (r as never)[k]])),
+    );
 
   it('a new game shows the question on the answer slide; an older game, and one saved with it off, do not', () => {
     expect(newGame().settings.stream).toEqual({ questionOnAnswer: true });
@@ -1024,17 +1059,18 @@ describe('Forge Phase 1 settings and round rules in saved games', () => {
   });
 
   it('round rules: each round keeps the ones its mode has; a value it does not know goes', () => {
-    const g = withRules({}, { missesFree: false, placement: [3, 2, 1], headline: 'f1', picker: 'seat' });
+    const g = withRules({}, { missesFree: false, nonPositive: 'play', placement: [3, 2, 1], headline: 'f1', picker: 'seat' });
     // Board, slides, RPG, board game, Final.
     expect(ruleFields(g)).toEqual([
       { missesFree: false, placement: [3, 2, 1], headline: 'f1', picker: 'seat' },
       { placement: [3, 2, 1], headline: 'f1' },
       { missesFree: false, placement: [3, 2, 1], headline: 'f1' },
       { missesFree: false, placement: [3, 2, 1], headline: 'f1' },
-      { missesFree: false },
+      { missesFree: false, nonPositive: 'play' },
     ]);
     for (const picker of ['award', 'stay', 'seat', 'alternate']) expect(ruleFields(withRules({}, { picker }))[0]).toEqual({ picker });
-    const junk = withRules({}, { missesFree: 'no', placement: [1, -1], headline: 7, picker: 'random' });
+    for (const nonPositive of ['play', 'sit']) expect(ruleFields(withRules({}, { nonPositive }))[4]).toEqual({ nonPositive });
+    const junk = withRules({}, { missesFree: 'no', nonPositive: 'maybe', placement: [1, -1], headline: 7, picker: 'random' });
     expect(ruleFields(junk)).toEqual([{}, {}, {}, {}, {}]);
     // (A headline naming a counter that is gone stays: the checklist says so.)
     expect(ruleFields(withRules({}, { headline: 'gone' }))[0]).toEqual({ headline: 'gone' });
@@ -1042,7 +1078,7 @@ describe('Forge Phase 1 settings and round rules in saved games', () => {
 
   it('a game written with every new field loads as written', () => {
     const g = withRules(
-      { missesFree: true, finalClassic: true, plates: 'none', placement: [4, 3, 2, 1], stream: { questionOnAnswer: true } },
+      { missesFree: true, finalClassic: true, plates: 'none', placement: [4, 3, 2, 1], picker: 'alternate', stream: { questionOnAnswer: true } },
       { missesFree: true },
     );
     expect(migrateGame(plain(g))).toEqual(g);
