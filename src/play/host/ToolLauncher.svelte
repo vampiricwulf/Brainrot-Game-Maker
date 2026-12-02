@@ -12,9 +12,9 @@
   import { popupBlocked } from '../../lib/platform';
   import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
   import { counterName, formatStat, statValue } from '../../lib/toolset';
-  import { bumpStat, counterChips } from '../rpg/hostops';
+  import { chipCounters, counterMenu } from '../rpg/hostops';
   import { openShop } from './shopops';
-  import { panelViewer } from '../../lib/visibility';
+  import { dropMenu } from '../../lib/menustate.svelte';
   import { openCategories, openCategoryWheel, openPlayerWheel, openQuickWheel, openTemplateWheel, openWheel, quickDice, rollDice } from '../../lib/overlay';
   import { WHEEL_TEMPLATES } from '../../lib/wheeltemplates';
   import { parseDice, parseQuickWheel, QUICK_DICE } from '../../lib/tools';
@@ -34,6 +34,8 @@
     session,
     dual = false,
     selected = [],
+    own,
+    onsetcounter,
     onrolloff,
     onstopsounds,
     oncardtakeback,
@@ -47,6 +49,10 @@
     dual?: boolean;
     /** The players selected (the first buys in a shop opened from 🛒 Shop…). */
     selected?: string[];
+    /** Who buys in a shop opened from 🛒 Shop… with nobody selected: the RPG party's first member, the board game's turn. */
+    own?: string;
+    /** ✎ Set… a game's or opponent's counter from the 🏦 chip's menu: its new value, asked in the panel's strip. */
+    onsetcounter?: (fieldId: string) => void;
     onrolloff: (ids: string[], sides: number) => void;
     /**
      * 🔇 Stop sounds: shown while the round intro's music may still be playing (it goes on until a tile opens), or the
@@ -64,13 +70,15 @@
   } = $props();
   type Menu = 'dice' | 'wheel' | 'rolloff' | 'card' | 'deal' | 'out' | 'win';
   /**
-   * The game's and opponents' counters (🏦 Pot, The Boss: HP), each a chip with − / ＋: one value, nobody to pick. In one
-   * window never a host-only one (no chip at all).
+   * The game's and opponents' counters without a plate of their own (🏦 Pot, The Boss: HP): one 🏦 chip for them all, the
+   * first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… (as a plate's). In one window never a host-only one.
    */
-  const chips = $derived(counterChips(game, !dual));
-  function bump(f: (typeof chips)[number], d: number): void {
-    const said = bumpStat(game, session, GAME_OWNER, f, d, panelViewer(!dual));
-    if (said) toast(said);
+  const chips = $derived(chipCounters(game, !dual));
+  function counterDrop(e: MouseEvent): void {
+    dropMenu(
+      e,
+      chips.flatMap((f) => counterMenu(game, session, f, !dual, () => onsetcounter?.(f.id))),
+    );
   }
   let menu = $state<Menu | null>(null);
   /** Whose cards the 🪟 card window shows (names only). */
@@ -482,35 +490,41 @@
         : '🏅 Rank: place the players best first, and give placement points as one step (Shift+Q)'}>🏅 <span class="word">Rank</span></button
     >
   {/if}
-  <!-- 🛒 Shop… in every round (an RPG's or a board game's box has its own). -->
-  {#if game.shops?.length && session.phase !== 'rpg' && session.phase !== 'boardgame'}
+  <!-- 🛒 Shop… in every round (RPG and board game rounds too): for the selected player, else the round's own. -->
+  {#if game.shops?.length}
     <select
-      class="shop"
+      class="shop-pick"
       aria-label="Open a shop"
-      title="A shop on the stage: buy for the selected player (else the picker)"
+      title="A shop on the stage: buy for the selected player (else {session.phase === 'rpg'
+        ? 'the party’s first player'
+        : session.phase === 'boardgame'
+          ? 'the player whose turn it is'
+          : 'the picker'}; a player’s menu has 🛒 Shop for them)"
       onchange={(e) => {
         const id = e.currentTarget.value;
         e.currentTarget.value = '';
         e.currentTarget.blur();
         menu = null;
-        if (id) openShop(game, session, id, selected);
+        if (id) openShop(game, session, id, selected, own);
       }}
     >
       <option value="">🛒 Shop…</option>
       {#each game.shops as sh (sh.id)}<option value={sh.id}>{sh.name}</option>{/each}
     </select>
   {/if}
-  {#each chips as f (f.id)}
-    {@const nm = counterName(f)}
-    <span class="cchip" data-counter-chip={f.id}
-      ><span class="cname">{nm} {formatStat(f, statValue(game, session, GAME_OWNER, f))}</span><button
-        class="small"
-        aria-label="{nm} minus 1"
-        title="{nm} − 1"
-        onclick={() => bump(f, -1)}>−</button
-      ><button class="small" aria-label="{nm} plus 1" title="{nm} + 1" onclick={() => bump(f, 1)}>＋</button></span
+  {#if chips.length}
+    {@const f = chips[0]}
+    <button
+      class="cchip"
+      data-counter-chip={f.id}
+      aria-haspopup="menu"
+      title="{chips.length > 1 ? 'The game’s counters' : 'The game’s counter'}: − 1, ＋ 1 or ✎ Set… (👥 Players has them too)"
+      onclick={counterDrop}
+      >🏦 {counterName(f)}
+      {formatStat(f, statValue(game, session, GAME_OWNER, f))}{chips.length > 1 ? ` +${chips.length - 1}` : ''}
+      ▾</button
     >
-  {/each}
+  {/if}
   {#if onstopsounds}
     <button
       class="stop"
@@ -530,17 +544,8 @@
 
 <style>
   .cchip {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding-left: 8px;
-    border: 1px solid var(--border);
     border-radius: 999px;
     white-space: nowrap;
-  }
-  .cchip button {
-    padding: 2px 8px;
-    border-radius: 999px;
   }
   .tl {
     display: flex;

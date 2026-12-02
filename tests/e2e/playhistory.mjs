@@ -469,7 +469,7 @@ try {
   assert((await history())[0] === 'Party east', "the RPG's Last: line opens the history, where the move is");
   await page.keyboard.press('Escape');
   // A player's sheet on the stage is for this round.
-  await page.keyboard.press('i');
+  await page.keyboard.press('Shift+I');
   await stageBoxIn(page).locator('.sheet').waitFor();
 
   // Board game: D, then Enter moves; Shift+N goes back a turn.

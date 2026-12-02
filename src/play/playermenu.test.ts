@@ -71,14 +71,19 @@ describe('a player’s right-click menu', () => {
       '✂ Split off (own party)',
       '🗺️ Send to…',
       '👥 Join Party 1',
-      '🗂 Open their card',
+      '👥 Their stats & items',
     ]);
     // Cat's party is just her: splitting off does nothing more.
     expect(playerMenu(host, 'c').find((i) => 'label' in i && i.label.startsWith('✂'))).toMatchObject({ disabled: true });
     const ann = playerMenu(host, 'a');
-    expect(labels(ann).slice(8)).toEqual(['✂ Split off the 2 selected', '🗺️ Send the 2 selected to…', '👥 Join Party 2 (the 2 selected)', '🗂 Open their card']);
+    expect(labels(ann).slice(8)).toEqual([
+      '✂ Split off the 2 selected',
+      '🗺️ Send the 2 selected to…',
+      '👥 Join Party 2 (the 2 selected)',
+      '👥 Their stats & items',
+    ]);
     click(ann, /^🗺️/);
-    click(ann, '🗂 Open their card');
+    click(ann, '👥 Their stats & items');
     expect(asked).toEqual(['send a,b as the 2 selected', 'card a']);
     click(ann, /^👥/);
     expect(st.parties.map((p) => p.members)).toEqual([['c', 'a', 'b']]);
@@ -101,7 +106,7 @@ describe('a player’s right-click menu', () => {
       '🎲 Make it their turn',
       '🌀 Send to Shadow Realm',
       '🏁 Send to Start',
-      '🗂 Open their card',
+      '👥 Their stats & items',
     ]);
     click(items, '🎲 Make it their turn');
     click(items, '🌀 Send to Shadow Realm');
@@ -142,40 +147,75 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
     expect(labels(playerMenu(host, 'a'))).toEqual(['Ann', 'Select', '★ Make the picker', '✎ Set the score…']);
   });
 
-  it('their sheet, up to 3 of their counters’ − / ＋, Use for what they hold, and their card', () => {
-    const { host } = stocked();
-    expect(labels(playerMenu(host, 'a'))).toEqual([
+  it('their sheet, each of their counters’ − 1 · ＋ 1 · ✎ Set… under its name, Use for what they hold, and their stats & items', () => {
+    const { host, asked } = stocked();
+    host.setStat = (id, field) => asked.push(`set ${id} ${field}`);
+    const items = playerMenu(host, 'a');
+    expect(labels(items)).toEqual([
       'Ann',
       'Select',
       '★ Make the picker',
       '✎ Set the score…',
       '—',
       '📺 Show their sheet',
-      '− Tickets',
-      '＋ Tickets',
-      '− Doom',
-      '＋ Doom',
-      '− Lives',
-      '＋ Lives',
+      '🎟 Tickets',
+      '− 1',
+      '＋ 1',
+      '✎ Set…',
+      'Doom',
+      '− 1',
+      '＋ 1',
+      '✎ Set…',
+      'Lives',
+      '− 1',
+      '＋ 1',
+      '✎ Set…',
+      'Stars',
+      '− 1',
+      '＋ 1',
+      '✎ Set…',
       '▶ Use Wand',
       '▶ Use Map',
       '▶ Use Cursed ring',
-      '🗂 Open their card',
+      '👥 Their stats & items',
     ]);
+    // (Never a game's counter: the Pot is on its plate, the tools row's 🏦 chip and 👥 Players' 🏦 The game.)
+    expect(labels(items)).not.toContain('Pot');
+    // The keys that do the same: I opens 👥 Players; Shift+I puts the selected (else the first) player's sheet up.
+    const keyOf = (l: string, list = items) => {
+      const i = list.find((x) => 'label' in x && x.label === l);
+      return i && 'label' in i ? i.keys : undefined;
+    };
+    expect([keyOf('👥 Their stats & items'), keyOf('📺 Show their sheet')]).toEqual(['I', 'Shift+I']);
+    expect(keyOf('📺 Show their sheet', playerMenu(host, 'b'))).toBeUndefined();
+    const set = items.filter((i) => 'label' in i && i.label === '✎ Set…');
+    (set[2] as { onclick: () => void }).onclick();
+    expect(asked).toEqual(['set a lives']);
+  });
+
+  it('🛒 Shop for them, in a game with shops: the shop on the stage with them buying', () => {
+    const { host, game } = stocked();
+    game.shops = [{ id: 'mk', name: 'Market', stock: [] }];
+    app.live = newLive();
+    click(playerMenu(host, 'b'), '🛒 Shop for Bob');
+    expect(app.live.overlay).toMatchObject({ kind: 'shop', shopId: 'mk', buyer: 'b' });
+    game.shops.push({ id: 'tv', name: 'Tavern', stock: [] });
+    expect(labels(playerMenu(host, 'b')).filter((l) => l.startsWith('🛒'))).toEqual(['🛒 Shop for Bob: Market', '🛒 Shop for Bob: Tavern']);
   });
 
   it('one window: no host-only counter, a secret item as “an item”, and never a value', () => {
     const { host } = stocked(true);
     const said = labels(playerMenu(host, 'a'));
-    expect(said).not.toContain('− Doom');
+    expect(said).not.toContain('Doom');
     expect(said).toContain('▶ Use an item');
-    expect(said.join(' ')).not.toMatch(/Cursed|\d/);
+    // (− 1 and ＋ 1 say what a press does, not a value.)
+    expect(said.filter((l) => l !== '− 1' && l !== '＋ 1').join(' ')).not.toMatch(/Cursed|\d/);
   });
 
   it('a counter’s ＋ is one step; Use of a wheel works on the board, a world action says it needs an RPG round', () => {
     const { host, game, session } = stocked();
     app.live = newLive();
-    click(playerMenu(host, 'a'), '＋ Tickets');
+    click(playerMenu(host, 'a'), '＋ 1');
     expect(statNumber(game, session, 'a', game.statFields![0])).toBe(3);
     expect(session.actionLog?.at(-1)?.text).toBe('Ann: Tickets +1');
     click(playerMenu(host, 'a'), '▶ Use Wand');

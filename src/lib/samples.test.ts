@@ -111,7 +111,7 @@ describe('round templates', () => {
     const boss = lair.slide.elements.find((e) => e.name === 'Boss')!.role!.stats!.find((x) => x.name === 'Power')!.value as number;
     const session = newSession(game);
     expect(statNumber(game, session, 'a', power)).toBeLessThan(boss);
-    // What Use on its owner's card (Players: stats & inventory) does: it acts on them.
+    // What Use on its owner's card (👥 Players, under their row) does: it acts on them.
     const sword = game.items!.find((x) => x.name === 'Sword')!;
     for (const a of sword.onUse!) runAction({ game, session, live: newLive(), selected: [], chosen: ['a'] }, a);
     expect(statNumber(game, session, 'a', power)).toBeGreaterThan(boss);

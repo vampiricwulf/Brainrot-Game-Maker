@@ -4,7 +4,7 @@
 // order. Its heading is their name only (never a card's or a part's). Every change is one undoable step.
 // One order everywhere: this moment's verbs for them (✔ Right / ✘ Wrong, who picked it, the partner, who found it…, the
 // same list for every player, one that doesn't fit them greyed, so what follows starts at the same depth), a line, then
-// Select · ★ Make the picker · ✎ Set the score…, the round's extras and 🗂 Open their card, their phone's seat while the
+// Select · ★ Make the picker · ✎ Set the score…, the round's extras and 👥 Their stats & items, their phone's seat while the
 // room is up, and last, in red, ⛔ Kick from phone and 🗑 Remove player (both ask first; 👥 Players can restore them).
 import { app, toast } from '../lib/app.svelte';
 import { teamsOn } from '../lib/buzz';
@@ -16,7 +16,8 @@ import { inventory, itemDef, logged, playerFields, setPicker } from '../lib/tool
 import { itemWords, panelViewer, statSeenBy } from '../lib/visibility';
 import { buzzerOn } from '../lib/remote.svelte';
 import { boardNow, sendNow, setTurn } from './boardgame/bgops';
-import { bumpStat, joinPartyNow, rpgNow, splitOff, useEntry } from './rpg/hostops';
+import { counterVerbs, joinPartyNow, rpgNow, splitOff, useEntry } from './rpg/hostops';
+import { openShop } from './host/shopops';
 
 /** What the menu needs from the host's screen. */
 export interface PlayerMenuHost {
@@ -29,8 +30,10 @@ export interface PlayerMenuHost {
   setScore: (id: string) => void;
   /** Open the full map to send these players somewhere (`label`: who they are, for its buttons). */
   sendTo: (players: string[], label: string) => void;
-  /** Unfold the players' cards at theirs. */
+  /** 👥 Players, open at their card (their stats and items, under their row). */
   openCard: (id: string) => void;
+  /** ✎ Set… one of their counters: its new value, asked in the panel's strip (left out: no ✎ Set… lines). */
+  setStat?: (id: string, fieldId: string) => void;
   /**
    * This moment's verbs for them, first in the menu: the boxes' own actions (✔ Right, ★ Ann picked it, ⭐ Bob found it,
    * 📤 Send to Bob only…), the same list for every player in a moment (one that doesn't fit them greyed).
@@ -74,15 +77,30 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
   const n = session.players.indexOf(p) + 1;
   const key = n <= 9 ? String(n) : undefined;
   const verbs = h.verbs?.(id) ?? [];
-  // The toolset, in every round: their sheet, their counters, what they hold, their card. (A plain game has none of it.)
+  // The toolset, in every round: their sheet, their counters, what they hold, a shop, their stats & items in 👥 Players.
+  // (A plain game has none of it.)
   const own = phase === 'rpg' || phase === 'boardgame';
   const tools = !!(h.game.statFields?.length || h.game.items?.length);
+  // (Shift+I puts the first selected player's sheet up, else the first player's.)
+  const sheetKey = (h.selected[0] ?? session.players[0]?.id) === id ? 'Shift+I' : undefined;
   const extras: MenuEntry[] = [
-    ...(own || tools ? [{ label: '📺 Show their sheet', onclick: () => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: id }) }] : []),
+    ...(own || tools
+      ? [{ label: '📺 Show their sheet', keys: sheetKey, onclick: () => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: id }) }]
+      : []),
     ...counterItems(h, id),
     ...useItems(h, id),
+    ...shopItems(h, id, p.name),
     ...(phase === 'rpg' ? rpgItems(h, id, p.name) : phase === 'boardgame' ? boardItems(h, id) : []),
-    ...(!own && tools ? [{ label: '🗂 Open their card', hint: 'Their stats and items: give, take, pass to someone, use', onclick: () => h.openCard(id) }] : []),
+    ...(own || tools
+      ? [
+          {
+            label: '👥 Their stats & items',
+            keys: 'I',
+            hint: 'In 👥 Players, under their row: give, take, pass to someone, use',
+            onclick: () => h.openCard(id),
+          },
+        ]
+      : []),
   ];
   const phone = h.phone?.(id) ?? null;
   const noPhone = phone?.down ? 'The buzzer room isn’t reachable right now' : 'No phone has their seat';
@@ -296,23 +314,29 @@ export function revealVerbs(
 
 // ---------- The toolset's lines (every round) ----------
 
-/** How many of their counters get − / ＋ lines (the rest are on their card). */
-const COUNTER_LINES = 3;
+/** How many of the things they hold get ▶ Use lines (the rest are on their card). */
+const USE_LINES = 3;
 
 /**
- * − / ＋ one of their first counters (their own numbers; in one window never a host-only one): one step each, worded
- * by hostops.ts bumpStat ("a counter changed" for a host-only one in one window). The lines never give a value.
+ * Each of their counters (their own numbers; in one window never a host-only one), under its heading: − 1 · ＋ 1 ·
+ * ✎ Set…, the verbs a game counter's plate has (hostops.ts counterVerbs). One step each ("a counter changed" for a
+ * host-only one in one window); the lines never give a value.
  */
 function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   const viewer = panelViewer(!!h.oneWindow);
-  const say = (text: string | null) => text && toast(text);
   return playerFields(h.game)
     .filter((f) => f.type === 'number' && statSeenBy(f, viewer, id))
-    .slice(0, COUNTER_LINES)
-    .flatMap((f) => [
-      { label: `− ${f.name}`, hint: `One less (${f.name})`, onclick: () => say(bumpStat(h.game, h.session, id, f, -1, viewer)) },
-      { label: `＋ ${f.name}`, hint: `One more (${f.name})`, onclick: () => say(bumpStat(h.game, h.session, id, f, 1, viewer)) },
-    ]);
+    .flatMap((f) => counterVerbs(h.game, h.session, f, id, viewer, h.setStat && (() => h.setStat!(id, f.id))));
+}
+
+/** 🛒 Shop for Ann (a game with shops): the shop on the stage, with them buying (one line each with several shops). */
+function shopItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
+  const shops = h.game.shops ?? [];
+  return shops.map((s) => ({
+    label: shops.length > 1 ? `🛒 Shop for ${name}: ${s.name}` : `🛒 Shop for ${name}`,
+    hint: shops.length > 1 ? undefined : s.name,
+    onclick: () => openShop(h.game, h.session, s.id, [id]),
+  }));
 }
 
 /**
@@ -327,7 +351,7 @@ function useItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   const { round: board, bs } = boardNow(game, session);
   return inventory(session, id)
     .filter((e) => itemDef(game, e.item)?.onUse?.length)
-    .slice(0, COUNTER_LINES)
+    .slice(0, USE_LINES)
     .map((e) => ({
       label: `▶ Use ${itemWords(game, e.item, 1, viewer, e.name, id)}`,
       onclick: () => {
@@ -365,11 +389,10 @@ function rpgItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
     ...st.parties
       .filter((pt) => !group.every((m) => pt.members.includes(m)))
       .map((pt) => ({ label: `👥 Join ${pt.name}${group.length > 1 ? ` (${them})` : ''}`, onclick: () => say(joinPartyNow(game, session, group, pt.id)) })),
-    { label: '🗂 Open their card', onclick: () => h.openCard(id) },
   ];
 }
 
-/** Board-game rounds: their turn, sending them to a zone or back to Start, and their card. */
+/** Board-game rounds: their turn, sending them to a zone or back to Start. */
 function boardItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   const { game, session } = h;
   const { round, bs } = boardNow(game, session);
@@ -378,7 +401,6 @@ function boardItems(h: PlayerMenuHost, id: string): MenuEntry[] {
     { label: '🎲 Make it their turn', disabled: bs.order[bs.turn] === id, onclick: () => setTurn(game, session, id) },
     ...round.zones.map((z) => ({ label: `🌀 Send to ${z.name}`, onclick: () => sendNow(game, session, [id], { zone: z.id }) })),
     { label: '🏁 Send to Start', onclick: () => sendNow(game, session, [id], { space: round.start ?? round.spaces[0]?.id }) },
-    { label: '🗂 Open their card', onclick: () => h.openCard(id) },
   ];
 }
 

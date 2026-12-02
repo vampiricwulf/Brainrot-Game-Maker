@@ -1,56 +1,26 @@
 <!--
-  One player's card in the RPG host panel: stats (±), inventory (equip, use, give, drop, remove; drag an item onto
-  another player's card or avatar to give it, or onto the stage to drop it there), their sheet on screen, knocked out,
-  and converting score to or from a currency. Every change is one undoable step.
+  One player's stats and items, under their row in 👥 Players (in every round): their own stats (±; a game's or an
+  opponent's counter is on 👥 Players' 🏦 The game line instead), inventory (equip, use, give, drop, remove; drag an item
+  onto another player's card or avatar to give it, or onto the stage to drop it there), their sheet on screen, and in an
+  RPG round knocked out and hidden. Every change is one undoable step.
 -->
 <script module lang="ts">
-  /** The host folded or unfolded the players' cards (null: not yet), and the card to show them (it flashes). */
-  export const playerCards = $state<{ open: boolean | null; flash: string | null }>({ open: null, flash: null });
-
   /**
-   * The players' cards show in the RPG and board game host panels: as the host last chose, in any round of the show,
-   * else only on a tall window (on a short one the stage needs the room).
+   * `flash`: the card to show (from I, or 👥 Their stats & items on their menu): it comes into view and flashes. `ask`: a
+   * card asked for from a round's box (an RPG's or a board game's 🗂 by a name), for 👥 Players to open at (Play does).
    */
-  export function cardsShown(): boolean {
-    return playerCards.open ?? window.innerHeight >= 900;
-  }
+  export const playerCards = $state<{ flash: string | null; ask: string | null }>({ flash: null, ask: null });
 </script>
 
 <script lang="ts">
   import { menuOf, showMenu } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
-  import { textOn } from '../../lib/colors';
   import { describeAction } from '../../lib/actions';
   import { itemSeenBy, itemWords, maskedItemLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWhere } from '../../lib/visibility';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
-  import {
-    formatPoints,
-    newId,
-    type BoardGameRound,
-    type BoardGameState,
-    type Game,
-    type Player,
-    type Session,
-    type World,
-    type WorldState,
-  } from '../../lib/model';
-  import { applyScore, score } from '../../lib/session';
-  import {
-    addStat,
-    currencyFields,
-    entryName,
-    formatStat,
-    giveItem,
-    inventory,
-    itemDef,
-    logged,
-    statFields,
-    statNumber,
-    statRoom,
-    statValue,
-  } from '../../lib/toolset';
-  import Avatar from '../../lib/rpg/Avatar.svelte';
+  import { newId, type BoardGameRound, type BoardGameState, type Game, type Player, type Session, type World, type WorldState } from '../../lib/model';
+  import { entryName, giveItem, inventory, itemDef, logged, playerFields, statValue } from '../../lib/toolset';
   import InlineAsk from '../host/InlineAsk.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
   import { bumpStat, count, dropEntry, giveEntry, setStatNow, useEntry } from './hostops';
@@ -65,8 +35,6 @@
     bs,
     hide = false,
     selected,
-    ontoggle,
-    inRow = false,
   }: {
     game: Game;
     session: Session;
@@ -83,18 +51,14 @@
      * what a Use says.
      */
     hide?: boolean;
+    /** The players selected in the host panel (an item's Use can be for them). */
     selected: string[];
-    ontoggle: () => void;
-    /** Under their row in 👥 Players: the row has their name, so the card goes without it and its score (and its border). */
-    inRow?: boolean;
   } = $props();
 
-  const on = $derived(selected.includes(p.id));
-  const fields = $derived(statFields(game));
+  const fields = $derived(playerFields(game));
   const items = $derived(inventory(session, p.id));
   const pos = $derived(st?.positions[p.id]);
   const name = $derived(p.name);
-  const currencies = $derived(currencyFields(game));
   /** Each player is a team (phone buzzers with Teams): the 🎯 wheel is "Pick a team". */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
   /** 👁 Show pressed: the host-only stats' values and the secret items' names on this card (viewers see them too). */
@@ -119,9 +83,6 @@
    * items count, as it numbers them until then).
    */
   const hasSecrets = $derived(hide && (fields.some(hostOnly) || (game.items ?? []).some((d) => !itemSeenBy(d, PANEL_VIEWER))));
-  let convertAmt = $state<number | null>(null);
-  let convertField = $state('');
-  const cf = $derived(currencies.find((f) => f.id === convertField) ?? currencies[0]);
 
   // Their card was asked for (from their menu): it comes into view and flashes.
   let cardEl = $state<HTMLElement>();
@@ -238,64 +199,10 @@
     e.preventDefault();
     giveEntry(game, session, d.from, p.id, d.entryId, d.n, hide);
   }
-
-  function convert(toCurrency: boolean): void {
-    const amt = Math.abs(convertAmt ?? 0);
-    if (!amt || !cf) return;
-    // A 🔒 host-only currency: its steps and the 📜 log's points say "a counter changed" in one window, and while the card
-    // masks it its toasts give no amount of it (the score's change is on the plates anyway).
-    const hidden = hostOnly(cf);
-    const quiet = !statSeenBy(cf, viewer, p.id);
-    // One undoable step: the points and the currency change together.
-    if (toCurrency) {
-      const have = score(session, p.id);
-      if (have < amt) return void toast(`${name} only has ${formatPoints(have, game.settings.currencySymbol)}`);
-      // Only as much as fits under the currency's max: the rest stays as score (it isn't lost).
-      const room = statRoom(game, session, p.id, cf);
-      if (room <= 0) return void toast(quiet ? `${name} has no room for more` : `${name}’s ${cf.name} is full (${formatStat(cf, cf.max ?? 0)} at most)`);
-      const n = Math.min(amt, room);
-      const pts = formatPoints(n, game.settings.currencySymbol);
-      logged(
-        session,
-        `${name}: ${pts} score → ${formatStat(cf, n)}`,
-        () => {
-          for (const e of applyScore(session, game, [p.id], -n, `Converted to ${cf.name}`)) if (hidden) e.quiet = 'Converted: a counter changed';
-          addStat(game, session, p.id, cf, n);
-        },
-        undefined,
-        hidden ? `${name}: ${pts} score converted, a counter changed` : undefined,
-      );
-      if (n < amt)
-        toast(
-          quiet
-            ? 'Only part of it fit: the rest stays as score'
-            : `Only ${formatStat(cf, n)} fit (${cf.name} goes up to ${formatStat(cf, cf.max ?? 0)}): the rest stays as score`,
-          4000,
-        );
-    } else {
-      // Never below the currency's min (it would keep the rest, and the score would gain it anyway).
-      const have = statNumber(game, session, p.id, cf) - Math.max(0, cf.min ?? 0);
-      if (have < amt)
-        return void toast(quiet ? `${name} doesn’t have that much to convert` : `${name} only has ${formatStat(cf, Math.max(0, have))} to convert`);
-      logged(
-        session,
-        `${name}: ${formatStat(cf, amt)} → score`,
-        () => {
-          addStat(game, session, p.id, cf, -amt);
-          for (const e of applyScore(session, game, [p.id], amt, `Converted from ${cf.name}`)) if (hidden) e.quiet = 'Converted: a counter changed';
-        },
-        undefined,
-        hidden ? `${name}: a counter changed, converted to score` : undefined,
-      );
-    }
-    convertAmt = null;
-  }
 </script>
 
 <div
   class="pc"
-  class:on
-  class:in-row={inRow}
   class:flash={playerCards.flash === p.id}
   class:drop-on={dropHover.at === `player:${p.id}`}
   style:--c={p.color}
@@ -310,21 +217,8 @@
   ondragleave={(e) => !cardEl?.contains(e.relatedTarget as Node) && dropHover.at === `player:${p.id}` && (dropHover.at = null)}
   ondrop={dropItem}
 >
+  <!-- (Their row above has their name and score.) -->
   <div class="row head" data-player-id={p.id}>
-    {#if !inRow}<button
-        class="who"
-        onclick={ontoggle}
-        style:background={on ? p.color : undefined}
-        style:color={on ? textOn(p.color) : undefined}
-        aria-pressed={on}
-        draggable={st ? 'true' : undefined}
-        ondragstart={st ? (e) => e.dataTransfer?.setData('text/x-player', p.id) : undefined}
-        title="Select (key {session.players.findIndex((x) => x.id === p.id) + 1}) · right-click for their menu{st ? ' · drag onto a party to join it' : ''}"
-      >
-        <Avatar player={p} size={28} />
-        <span class="name">{p.name}</span>
-      </button>
-      <span class="score">{formatPoints(score(session, p.id), game.settings.currencySymbol)}</span>{/if}
     <span class="spacer"></span>
     {#if pos && st}
       {@const w = st}
@@ -357,9 +251,8 @@
     {/if}
     <button
       class="tiny"
-      title="Show {p.name}'s sheet on screen (I)"
-      aria-label="Show {p.name}'s sheet on screen"
-      onclick={() => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: p.id })}>📺</button
+      title="Show {p.name}'s sheet on screen (Shift+I: the selected player's)"
+      onclick={() => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: p.id })}>📺 Show sheet</button
     >
   </div>
   {#if fields.length}
@@ -552,19 +445,6 @@
       <InlineAsk field="Name of the item" ok="Give" onok={giveMadeUp} oncancel={() => (naming = false)} />
     {/if}
   </div>
-  {#if currencies.length}
-    <div class="row conv">
-      <input class="num" type="number" min="0" placeholder="Amt" bind:value={convertAmt} aria-label="Amount to convert" />
-      {#if currencies.length > 1}
-        <!-- Shows the one the buttons use (the first, until another is picked). -->
-        <select class="tiny" value={cf?.id} onchange={(e) => (convertField = e.currentTarget.value)} aria-label="Currency">
-          {#each currencies as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-        </select>
-      {/if}
-      <button class="tiny" disabled={!convertAmt} onclick={() => convert(true)} title="Take it off the score, add it to {cf?.name}">Score → {cf?.name}</button>
-      <button class="tiny" disabled={!convertAmt} onclick={() => convert(false)} title="Take it off {cf?.name}, add it to the score">{cf?.name} → Score</button>
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -572,22 +452,14 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    padding: 5px;
-    border: 2px solid var(--c);
-    border-radius: 8px;
-    min-width: 250px;
-    flex: 0 1 300px;
+    /* (Under their row: a line of their color down its left, as their row's chip has.) */
+    border-left: 2px solid var(--c);
+    padding: 2px 0 2px 8px;
     font-size: 12px;
   }
-  .pc.in-row {
-    border-width: 0 0 0 2px;
-    border-radius: 0;
-    padding: 2px 0 2px 8px;
-    min-width: 0;
-    flex: none;
-  }
-  .pc.on {
-    box-shadow: 0 0 0 2px var(--c);
+  /* (Their 💫 🫥 👁 📺 on one line.) */
+  .head {
+    flex-wrap: nowrap;
   }
   /* A dragged item would go to them. */
   .pc.drop-on {
@@ -613,28 +485,6 @@
     align-items: center;
     gap: 4px;
     flex-wrap: wrap;
-  }
-  /* One line: a long name is cut short (it's in full on the stats strip and the sheet), so 📺 stays beside it. */
-  .head {
-    flex-wrap: nowrap;
-  }
-  .who {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    font-weight: 700;
-    padding: 2px 8px 2px 2px;
-    /* (Selected, it's filled with their color, as a player's chip is.) */
-    border-color: var(--control-border);
-  }
-  .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .score {
-    font-weight: 700;
   }
   .stats {
     display: grid;
@@ -665,10 +515,6 @@
     min-width: 24px;
     text-align: center;
     opacity: 0.7;
-  }
-  .num {
-    width: 64px;
-    padding: 1px 4px;
   }
   /* A stat's number: − and + do what the box's spinners would, so they're hidden (they'd cover the number). */
   .sn {

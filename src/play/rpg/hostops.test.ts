@@ -10,6 +10,9 @@ import {
   bumpStat,
   counterChips,
   counterMenu,
+  chipCounters,
+  convertNow,
+  counterHeading,
   setStatNow,
   avatarSpot,
   bigObject,
@@ -49,6 +52,7 @@ import {
 import { newLive } from '../../lib/live';
 import type { MenuEntry } from '../../lib/menustate.svelte';
 import { stepText } from '../../lib/toolset';
+import { PANEL_VIEWER, STAGE_VIEWER } from '../../lib/visibility';
 
 // (What screen readers are told.)
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
@@ -766,5 +770,68 @@ describe('± on a counter (the card, the plates’ chips, the stage’s menu, a 
     expect(asked).toBe('boss');
     expect(counterMenu(game, session, f.doom, true, () => {})).toEqual([]);
     expect(counterMenu(game, session, f.doom, false, () => {}).length).toBe(4);
+  });
+
+  it('one verb set: a counter is headed by its symbol and name, never its value; the 🏦 chip leaves out the plated ones', () => {
+    const { game, session, f } = counters();
+    expect([f.pot, f.boss, f.tix].map(counterHeading)).toEqual(['🏦 Pot', 'The Boss: HP', 'Tickets']);
+    expect(counterHeading({ ...f.tix, symbol: '$' })).toBe('Tickets');
+    const pot = counterMenu(game, session, f.pot, false, () => {});
+    expect(pot.map((m) => ('heading' in m ? m.heading : 'label' in m ? m.label : '—'))).toEqual(['🏦 Pot', '− 1', '＋ 1', '✎ Set…']);
+    expect(chipCounters(game, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
+    f.pot.onPlates = true;
+    expect(chipCounters(game, false).map((x) => x.id)).toEqual(['boss', 'doom']);
+    expect(chipCounters(game, true).map((x) => x.id)).toEqual(['boss']);
+    // ("Plates show: nothing but the score": no game plates, so the chip has it again.)
+    game.settings.plates = 'none';
+    expect(chipCounters(game, true).map((x) => x.id)).toEqual(['pot', 'boss']);
+  });
+});
+
+describe('⇄ Convert in 👥 Players: score to a currency and back, for the players picked, as one step', () => {
+  function bank(audience: 'hud' | 'hidden' = 'hud') {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: `p${i}`, name, color: '#e6194b' }));
+    const gold = { ...newStatField('Gold'), id: 'gold', currency: true, symbol: '🪙', start: 5, min: 0, max: 50, audience };
+    game.statFields = [gold];
+    const session = newSession(game);
+    session.players.forEach((p, i) => (p.startScore = [100, 30, 200][i]));
+    return { game, session, gold };
+  }
+  const scores = (session: Session) => session.players.map((p) => score(session, p.id));
+
+  it('converts for each one picked in one step Ctrl+Z takes back, leaving out who can’t, and says why', () => {
+    const { game, session, gold } = bank();
+    const said = convertNow(game, session, ['p0', 'p1', 'p2'], gold, 40, true, PANEL_VIEWER);
+    expect(scores(session)).toEqual([60, 30, 160]);
+    expect(['p0', 'p1', 'p2'].map((id) => statNumber(game, session, id, gold))).toEqual([45, 5, 45]);
+    expect(said).toBe('Bob only has $30');
+    expect(session.actionLog).toHaveLength(1);
+    expect(session.actionLog![0].text).toBe('Ann: $40 score → 🪙40 · Cat: $40 score → 🪙40');
+    undoAction(session, game);
+    expect(scores(session)).toEqual([100, 30, 200]);
+    expect(statNumber(game, session, 'p0', gold)).toBe(5);
+  });
+
+  it('only what fits under the max goes (the rest stays as score); back to score never goes below the min', () => {
+    const { game, session, gold } = bank();
+    expect(convertNow(game, session, ['p2'], gold, 100, true, PANEL_VIEWER)).toBe('Only 🪙45 fit for Cat (Gold goes up to 🪙50): the rest stays as score');
+    expect([score(session, 'p2'), statNumber(game, session, 'p2', gold)]).toEqual([155, 50]);
+    expect(convertNow(game, session, ['p0', 'p2'], gold, 10, false, PANEL_VIEWER)).toBe('Ann only has 🪙5 to convert');
+    expect([score(session, 'p2'), statNumber(game, session, 'p2', gold)]).toEqual([165, 40]);
+    // Nobody can: no step at all.
+    const steps = session.actionLog!.length;
+    expect(convertNow(game, session, ['p1'], gold, 31, true, PANEL_VIEWER)).toBe('Bob only has $30');
+    expect(session.actionLog).toHaveLength(steps);
+  });
+
+  it('a 🔒 host-only currency: in one window its step says “a counter changed”, and what it tells gives no amount of it', () => {
+    const { game, session, gold } = bank('hidden');
+    expect(convertNow(game, session, ['p1'], gold, 10, false, STAGE_VIEWER)).toBe('Bob doesn’t have that much to convert');
+    convertNow(game, session, ['p0'], gold, 20, true, STAGE_VIEWER);
+    const step = session.actionLog!.at(-1)!;
+    expect(stepText(step, false)).toBe('Ann: $20 score → 🪙20');
+    expect(stepText(step, true)).toBe('Ann: $20 score converted, a counter changed');
+    expect(session.scoreLog.at(-1)?.quiet).toBe('Converted: a counter changed');
   });
 });

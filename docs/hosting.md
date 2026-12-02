@@ -340,21 +340,25 @@ The tools row works at any time, in any round:
   given. Points are N down to 1 for N placed. Ranking the same thing again starts from the ranking given and replaces
   it; `Ctrl+Z` brings the one before back. Not in a Final.
 - **🤫 Send a card…** and **🎭 Deal…** (see [Secret cards](#secret-cards))
-- **Players' cards** (in a game with stats or items): **👥 Players** shows each player's stats and items under their
-  row, to give, take, pass on and use, beside renaming, recoloring and reordering them. `I` opens it too (RPG and board
-  game rounds also have the cards in their box, where `I` shows the selected player's sheet); `Esc` closes it. A player's
-  right-click menu has, in every round of such a game, **📺 Show their sheet**, **−** / **＋** for their first three
-  counters, **▶ Use** for what they hold, and **🗂 Open their card**. In one window a 🔒 host-only counter has no line
-  and a 🔒 secret item reads "an item"; no line gives a value. Outside an RPG round an item's Use does what it can
+- **Players' cards** (in a game with stats or items, and in RPG and board game rounds): **👥 Players** shows each
+  player's stats and items under their row, to give, take, pass on and use, beside renaming, recoloring and reordering
+  them. `I` opens it at the selected player's; `Esc` closes it. `Shift+I` puts the selected player's sheet on screen
+  (again: the next selected, then off). An RPG or board game round's box keeps a line of the players' names, each with
+  🗂 to open 👥 Players at theirs. At the top of 👥 Players, **🏦 The game** has the game's own counters, and **⇄ Convert**
+  turns score into a currency (or back) for the players you pick, as one step. A player's right-click menu has, in
+  every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their counters with **− 1**, **＋ 1** and
+  **✎ Set…**, **▶ Use** for what they hold, **🛒 Shop for them** (a game with shops), and **👥 Their stats & items**
+  (`I`). In one window a 🔒 host-only counter has no line and a 🔒 secret item reads "an item"; no line gives a value. Outside an RPG round an item's Use does what it can
   (points, stats, items, sounds, wheels, dice) and says when a move or a reveal needs an RPG round.
 - **Items on the score plates**: drag one from a player's plate onto another's to give it to them (one step; `Ctrl+Z`
   gives it back). A count that changes there blips over the plate ("🎟 +1").
-- **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, for the selected player, else the picker.
-  An RPG or board game round has its own in its box.
-- **A game's or an opponent's counter** (a 🏦 Pot, the Boss's HP): a chip with its value and **−** / **＋**, one value
-  for everyone, nobody to pick. Marked for the score plates, it has a plate of its own after the players'; right-click
-  it on the stage for **− 1**, **＋ 1** and **✎ Set…** (asked in the panel's strip, the box empty). In one window a 🔒
-  host-only one has no chip and no plate.
+- **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
+  selected player, else the round's own (the party's first, whose turn it is), else the picker.
+- **A game's or an opponent's counter** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for
+  the score plates, it has a plate of its own after the players'; right-click it on the stage for **− 1**, **＋ 1** and
+  **✎ Set…** (asked in the panel's strip, the box empty). The ones without a plate share one **🏦** chip on the tools
+  row, with its value; click it for each one's **− 1**, **＋ 1** and **✎ Set…**. All of them are also on 👥 Players'
+  **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
 
 `Esc` puts a tool away. **⬛ Cover** (`K` or `B`) shows a "Be right back" card; the countdown and any video wait under it.
 So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the
@@ -508,13 +512,14 @@ out until you take the cards back, deal a new one or end it, whatever round you'
 
 ![An RPG round](screenshots/play-rpg.png)
 
-The host panel's RPG box has the parties, **🛒 Shop…**, **🗺 Map** on stream, a movement pad, a minimap, and the players.
+The host panel's RPG box has the parties, **🗺 Map** on stream, a movement pad, a minimap, and a line of the players'
+names (**🛒 Shop…** is on the tools row).
 
 - **Move the party** with the pad, the arrow keys, the numpad or `Alt`+arrows. The minimap expands to the full map
   (`J`), where you can jump the party anywhere.
 - **The map on stream** (`V`) shows only what viewers know.
 - **Split and regroup** parties (`G` regroups everyone here).
-- **Player cards** (`I`) show stats and inventory. In one window a 🔒 host-only stat's value and a 🔒 secret item's
+- **Player cards** (`I`, or 🗂 by a name: in 👥 Players, under each row) show stats and inventory. In one window a 🔒 host-only stat's value and a 🔒 secret item's
   name wait for the card's **👁 Show** (viewers see them then too: until then the item reads "🔒 an item", and its
   **＋ Item…** list numbers the secret items, "🔒 Item 1"). Its steps say "an item" ("Ann gives 2 items to Bob"), as do
   the points it gives in the 📜 log, picking one up, dropping one (on the stage it's "📦 🔒 an item") and the buttons of

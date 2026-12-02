@@ -6,7 +6,7 @@
 //    short; the go-on card's long "Next turn anyway: …" button stays inside the card.
 // 3. Mini quest, in two windows and in one: the Shopkeeper's card scrolled into sight never leaves the top row cut in
 //    half; short of gold in the shop, the question comes into sight with the keys on Cancel, and the toast names the
-//    item; ▸ Players: stats & inventory opened shows the first sheet, the toggle still in sight.
+//    item; 🗂 by the first name in the players' line opens 👥 Players with that player's stats and items in sight.
 // 4. 3 × 3 dungeon, one window: ⤢ Full map opens with the party's screen (the bottom row) in sight.
 // 5. Mini quest, two windows: the Boss's card, taller than the box, opens with its top under the pinned pad and map
 //    (the round's part takes the empty main-button row, so the box has that room too).
@@ -203,30 +203,26 @@ try {
     await ask.waitFor({ state: 'detached' });
     await page.keyboard.press('Escape');
 
-    // ▸ Players: stats & inventory, opened at the box's foot: the first sheet comes into sight, the toggle too.
+    // The players' line in the box: 🗂 by the first name opens 👥 Players with that player's stats and items in sight.
     await page.locator('.mode-host:not(.tools)').evaluate((e) => (e.scrollTop = 0));
-    const toggle = rh.getByRole('button', { name: /Players: stats & inventory/ });
-    if ((await toggle.getAttribute('aria-expanded')) === 'true') await toggle.click();
-    await toggle.click();
-    const sheet = rh.locator('.cards > *').first();
+    await rh.locator('[data-rpg-players] button.card').first().click();
+    const dlg = page.getByRole('dialog', { name: /^(Players|Teams)$/ });
+    const sheet = dlg.locator('.pc').first();
     await sheet.waitFor();
     const seen = await until(page, () => {
-      const m = [...document.querySelectorAll('.mode-host')].at(-1).getBoundingClientRect();
-      const c = document.querySelector('.rh .cards > *').getBoundingClientRect();
-      const t = document.querySelector('.rh .row.who [aria-expanded]').getBoundingClientRect();
-      const shown = Math.min(c.bottom, m.bottom) - Math.max(c.top, m.top);
-      return t.top >= m.top && shown >= Math.min(c.height, m.height - 80) - 1;
+      const d = document.querySelector('[role="dialog"][aria-label="Players"], [role="dialog"][aria-label="Teams"]').getBoundingClientRect();
+      const c = document.querySelector('[role="dialog"][aria-label="Players"] .pc, [role="dialog"][aria-label="Teams"] .pc').getBoundingClientRect();
+      const shown = Math.min(c.bottom, d.bottom, innerHeight) - Math.max(c.top, d.top, 0);
+      return shown >= Math.min(c.height, 40) - 1;
     });
-    const at = await page.evaluate(() => {
-      const r = (q) => document.querySelector(q).getBoundingClientRect();
-      return {
-        box: [...document.querySelectorAll('.mode-host')].at(-1).getBoundingClientRect().toJSON(),
-        sheet: r('.rh .cards > *').toJSON(),
-        toggle: r('.rh .row.who [aria-expanded]').toJSON(),
-      };
-    });
-    assert(seen, `opened, the first player's sheet comes into sight in the box, the toggle still in sight (${JSON.stringify(at)})`);
+    const at = await page.evaluate(() => ({
+      dialog: document.querySelector('[role="dialog"][aria-label="Players"], [role="dialog"][aria-label="Teams"]').getBoundingClientRect().toJSON(),
+      sheet: document.querySelector('[role="dialog"][aria-label="Players"] .pc, [role="dialog"][aria-label="Teams"] .pc').getBoundingClientRect().toJSON(),
+    }));
+    assert(seen, `🗂 opens 👥 Players with the first player's stats and items in sight (${JSON.stringify(at)})`);
     assert((await stageAt(page)) === stage, 'and the stage keeps its place and size');
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached' });
     if (shots) await page.screenshot({ path: `${shots}/worldfixes-sheets-${two ? 2 : 1}.png` });
     await ctx.close();
   }

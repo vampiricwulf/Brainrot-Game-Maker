@@ -645,7 +645,7 @@ try {
   await page.getByLabel('Steps').fill('2');
   await page.getByRole('button', { name: /^▶ Move Player 2/ }).click();
   await page.locator('.acts').getByRole('button', { name: '+$100' }).click();
-  assert((await page.locator('.bh .pc').nth(1).innerText()).includes('$100'), 'passing Start and pressing its button gives the points');
+  assert((await page.locator('.stage .strip .card').nth(1).innerText()).includes('$100'), 'passing Start and pressing its button gives the points');
 
   // Ctrl+Z undoes the last move.
   await page.keyboard.press('Control+z'); // the points
@@ -738,7 +738,7 @@ try {
     { polling: 500, timeout: 5000 },
   );
   await token1.click();
-  assert((await page.locator('.bh .pc.on').count()) === 1, 'clicking a token selects that player');
+  assert((await page.locator('.bh [data-board-players] .chip[aria-pressed="true"]').count()) === 1, 'clicking a token selects that player');
   await token1.click();
   await dragBy(page, token1, page.locator('.stage [data-space]').nth(4));
   assert((await toast()) === 'Player 1 → Space 5', 'a token dragged onto a space sends them there');

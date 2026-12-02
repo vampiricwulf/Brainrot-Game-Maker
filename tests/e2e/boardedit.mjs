@@ -374,7 +374,8 @@ try {
   // Points given on one turn stay for the next player picked then (100, 1 Enter, 2 Enter), but not into the next turn:
   // there Enter with a player picked and a count waiting moves them, as the main button says.
   const amountBox = awardRowIn(page).getByLabel('Amount');
-  const card = (name) => page.locator('.bh .pc', { hasText: name }).innerText();
+  // (Their score: on their card on the stage's strip.)
+  const card = (name) => stageBoxIn(page).locator('.strip .card', { hasText: name }).innerText();
   await skipTurn(page);
   await page.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();
   // (One window: the Amount row is folded behind ± Adjust score, in the tools row; a pick on the stage leaves it so.)

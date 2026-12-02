@@ -142,9 +142,18 @@ async function secretCard() {
     await p.locator('.mode', { hasText: 'Single window' }).click();
     await p.getByRole('button', { name: 'Start game ▶' }).click();
     await stageBoxIn(p).locator('.rpg .avatar[data-player-id="p2"]').waitFor();
-    const ann = p.locator('.rh .pc').first();
-    if (!(await ann.count())) await p.getByRole('button', { name: /Players: stats & inventory/ }).click();
-    await ann.waitFor();
+    // Ann's stats and items: under her row in 👥 Players, opened by 🗂 by her name in the RPG box (Esc closes it).
+    const cardsWin = p.getByRole('dialog', { name: 'Players' });
+    const ann = cardsWin.getByRole('group', { name: "Ann's card" });
+    const openAnn = async () => {
+      await p.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s stats & items' }).click();
+      await ann.waitFor();
+    };
+    const closeCards = async () => {
+      for (let i = 0; i < 3 && (await cardsWin.count()); i++) await p.keyboard.press('Escape');
+      await cardsWin.waitFor({ state: 'detached' });
+    };
+    await openAnn();
     // (The ＋ Item… list doesn't name a secret item either while it's open: it numbers them, "🔒 Item 1".)
     const choices = async () => (await ann.getByLabel('Give Ann an item').locator('option').allTextContents()).join(' | ');
     const listed = await choices();
@@ -184,13 +193,14 @@ async function secretCard() {
     );
     // The stage never names them (it asks visibility.ts): the stats strip, and Ann's sheet on screen, with her Sword
     // but neither the secret ring (not even as "an item") nor her host-only Doom.
-    await ann.getByRole('button', { name: "Show Ann's sheet on screen" }).click();
+    await ann.getByRole('button', { name: '📺 Show sheet' }).click();
     await stageBoxIn(p).getByText('Inventory').waitFor();
     const stage = await stageBoxIn(p).innerText();
     assert(
       !stage.includes('Cursed ring') && !stage.includes('Doom') && !stage.includes('an item') && stage.includes('Sword') && stage.includes('HP'),
       `one window: the stage shows Ann's Sword and HP, never the secret ring nor Doom (${stage.replace(/\s+/g, ' ')})`,
     );
+    await closeCards();
     await p.keyboard.press('Escape');
     await stageBoxIn(p).getByText('Inventory').waitFor({ state: 'detached' });
     // The steps' words in one window don't name it either (📜 Log, Undo's tooltip).
@@ -204,6 +214,7 @@ async function secretCard() {
     await p.keyboard.press('Control+Shift+z');
     await p.keyboard.press('Control+Shift+z');
     await p.waitForTimeout(200);
+    await openAnn();
     // 👁 Show: the card shows them (viewers see them then too); 🙈 Hide hides them again.
     await ann.getByRole('button', { name: /👁 Show/ }).click();
     const open = await shown();
@@ -213,7 +224,8 @@ async function secretCard() {
     );
     await ann.getByRole('button', { name: /🙈 Hide/ }).click();
     assert(!(await shown()).includes('Cursed ring'), '🙈 Hide hides them again');
-    // A shop: the stage and the panel's shop box show the secret ware as "🔒 Item 2" (numbered among the secret items),
+    await closeCards();
+    // A shop (🛒 Shop… on the tools row, in an RPG round too): the stage and the panel's shop box show the secret ware as "🔒 Item 2" (numbered among the secret items),
     // never by name, and buying it steps as "Ann buys an item".
     await p.getByLabel('Open a shop').selectOption({ label: 'Market' });
     await stageBoxIn(p).locator('.shop').waitFor();
@@ -239,10 +251,14 @@ async function secretCard() {
     );
     await shopTc.getByRole('button', { name: /Leave shop/ }).click();
     await stageBoxIn(p).locator('.shop').waitFor({ state: 'detached' });
-    // Converting the host-only currency (Doom) to score: its step says "a counter changed", no amount of it (the 📜
-    // Log's points are checked below).
-    await ann.getByLabel('Amount to convert').fill('5');
-    await ann.getByRole('button', { name: 'Doom → Score' }).click();
+    // Converting the host-only currency (Doom) to score (⇄ Convert, at the top of 👥 Players, for Ann): its step says
+    // "a counter changed", no amount of it (the 📜 Log's points are checked below).
+    await openAnn();
+    const conv = cardsWin.getByRole('group', { name: 'Convert score' });
+    if ((await conv.getByRole('button', { name: 'Ann', exact: true }).getAttribute('aria-pressed')) !== 'true')
+      await conv.getByRole('button', { name: 'Ann', exact: true }).click();
+    await conv.getByLabel('Amount to convert').fill('5');
+    await conv.getByRole('button', { name: 'Doom → Score' }).click();
     await p.waitForTimeout(200);
     const converted = await hostPanelIn(p)
       .getByRole('button', { name: /^Last:/ })
@@ -261,6 +277,7 @@ async function secretCard() {
       .getByRole('button', { name: /^Last:/ })
       .innerText();
     const said = await toastsIn(p).innerText();
+    await closeCards();
     await p.keyboard.press('l');
     const log = p.locator('aside[aria-label="Log"]');
     await log.locator('.tab', { hasText: 'Scores' }).click();
@@ -750,16 +767,18 @@ async function bigWorld() {
   await host.keyboard.press('Escape');
   await host.getByRole('dialog', { name: 'Object: Riddle cat' }).waitFor({ state: 'detached' });
 
-  // Two Helmets (not stackable: a row each), both worn: one helmet on Ann's avatar, and the panel keeps up. (The
-  // players' cards are folded away in a short window: open them for this, then fold them again.)
-  const cardsToggle = host.getByRole('button', { name: /Players: stats & inventory/ });
-  await cardsToggle.click();
-  const annCard = host.locator('.rh .pc').first();
-  // With two currencies, the card's list shows the one its buttons convert (not a blank).
-  const convertsTo = await annCard.getByLabel('Currency').evaluate((s) => s.options[s.selectedIndex]?.text ?? '');
+  // Two Helmets (not stackable: a row each), both worn: one helmet on Ann's avatar, and the panel keeps up. (Her stats
+  // and items are in 👥 Players: 🗂 by her name in the RPG box opens it at hers; Esc closes it.)
+  const cardsWin = host.getByRole('dialog', { name: 'Players' });
+  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s stats & items' }).click();
+  const annCard = cardsWin.getByRole('group', { name: "Ann's card" });
+  await annCard.waitFor();
+  // With two currencies, ⇄ Convert's list shows the one its buttons convert (not a blank).
+  const conv = cardsWin.getByRole('group', { name: 'Convert score' });
+  const convertsTo = await conv.getByLabel('Currency').evaluate((s) => s.options[s.selectedIndex]?.text ?? '');
   assert(
-    convertsTo === 'Gold' && (await annCard.getByRole('button', { name: 'Score → Gold' }).count()) === 1,
-    `with two currencies the card's list shows the one its buttons use (${convertsTo})`,
+    convertsTo === 'Gold' && (await conv.getByRole('button', { name: 'Score → Gold' }).count()) === 1,
+    `with two currencies ⇄ Convert's list shows the one its buttons use (${convertsTo})`,
   );
   for (let i = 0; i < 2; i++) await annCard.getByLabel('Give Ann an item').selectOption({ label: 'Helmet' });
   for (let i = 1; i <= 2; i++) {
@@ -774,8 +793,8 @@ async function bigWorld() {
     (await aud.locator('.avatar[data-player-id="p1"] .gear').count()) === 1 && !errors.length,
     'two Helmets worn show one helmet on the avatar, with no page error',
   );
-  await cardsToggle.click();
-  await annCard.waitFor({ state: 'detached' });
+  for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
+  await cardsWin.waitFor({ state: 'detached' });
 
   // Cy & Dee split off and walk south (viewers follow them); the Trap at the Village hurts the party standing there.
   await host.keyboard.press('Escape');
@@ -1988,20 +2007,39 @@ try {
     await page.waitForTimeout(300);
   }
 
+  // The players' stats and items are in 👥 Players, under their rows: 🗂 by a name in the RPG box opens it at theirs,
+  // and Esc closes it (the round's keys wait while it's open).
+  const cardsDlg = page.getByRole('dialog', { name: 'Players' });
+  const firstCard = cardsDlg.getByRole('group', { name: "Player 1's card" });
+  const secondCard = cardsDlg.getByRole('group', { name: "Player 2's card" });
+  const openCards = async () => {
+    if (!(await cardsDlg.count())) await page.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Player 1’s stats & items' }).click();
+    await firstCard.waitFor();
+  };
+  const closeCards = async () => {
+    for (let i = 0; i < 3 && (await cardsDlg.count()); i++) await page.keyboard.press('Escape');
+    await cardsDlg.waitFor({ state: 'detached' });
+  };
+  /** A card's item rows' words (👥 Players opened for them, then closed). */
+  const itemsOf = async (/** @type {import('playwright-core').Locator} */ card, sel = '.it') => {
+    await openCards();
+    const t = (await card.locator(sel).allInnerTexts()).join();
+    await closeCards();
+    return t;
+  };
   // Give Player 1 the hat and equip it: it shows on their avatar.
-  await page.locator('.rh .pc').first().getByLabel('Give Player 1 an item').selectOption({ label: 'Hat' });
-  await page.locator('.rh .pc').first().getByRole('button', { name: 'Equip' }).click();
+  await openCards();
+  await firstCard.getByLabel('Give Player 1 an item').selectOption({ label: 'Hat' });
+  await firstCard.getByRole('button', { name: 'Equip' }).click();
   await page.locator('.rpg .avatar .gear img').first().waitFor();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rpg-hat-stage.png` });
   assert(true, 'an equipped hat shows on the avatar on stage');
   // An item made up on the spot: the card asks for its name.
-  await page.locator('.rh .pc').first().getByLabel('Give Player 1 an item').selectOption({ label: 'Something else…' });
-  await page.locator('.rh .pc').first().getByRole('textbox', { name: 'Name of the item' }).fill('Rubber duck');
+  await firstCard.getByLabel('Give Player 1 an item').selectOption({ label: 'Something else…' });
+  await firstCard.getByRole('textbox', { name: 'Name of the item' }).fill('Rubber duck');
   await page.keyboard.press('Enter');
-  assert(
-    (await page.locator('.rh .pc').first().locator('.it').allInnerTexts()).join().includes('Rubber duck'),
-    'Something else… asks for a name in the card, then gives it',
-  );
+  assert((await firstCard.locator('.it').allInnerTexts()).join().includes('Rubber duck'), 'Something else… asks for a name in the card, then gives it');
+  await closeCards();
 
   // The secret Potion is in the host's list (numbered, in one window): reveal it, then pick it up.
   await page.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 1', exact: true }).click();
@@ -2012,24 +2050,27 @@ try {
   assert((await page.locator('.rpg').innerText()).toLowerCase().includes('potion'), 'revealed, viewers see the Potion');
   await card.locator('.who').getByRole('button').first().click();
   await card.getByRole('button', { name: /picks up Potion$/ }).click();
-  const firstCard = page.locator('.rh .pc').first();
-  assert((await firstCard.locator('.it').allInnerTexts()).join().includes('Potion'), 'picking it up puts it in the player’s inventory');
   assert(!(await page.locator('.rpg').innerText()).toLowerCase().includes('potion'), 'and it is gone from the screen');
+  assert((await itemsOf(firstCard)).includes('Potion'), 'picking it up puts it in the player’s inventory');
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(200);
-  assert(!(await firstCard.locator('.it').allInnerTexts()).join().includes('Potion'), 'undo gives it back to the screen');
+  assert(!(await itemsOf(firstCard)).includes('Potion'), 'undo gives it back to the screen');
   await page.keyboard.press('Control+Shift+z');
   await page.waitForTimeout(200);
-  assert((await firstCard.locator('.it').allInnerTexts()).join().includes('Potion'), 'redo picks it up again');
+  assert((await itemsOf(firstCard)).includes('Potion'), 'redo picks it up again');
 
   // Stats: HP down one.
+  await openCards();
   await firstCard.getByRole('button', { name: /HP minus 1/ }).click();
   assert((await firstCard.getByLabel(/ HP$/).inputValue()) === '9', 'HP − takes one off');
   assert((await page.locator('.rpg .strip').first().innerText()).includes('HP 9'), 'the stats strip shows the new HP');
   // Score and actions share Ctrl+Z, newest first: an award, then undo takes the award back, then the HP.
+  await closeCards();
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(200);
+  await openCards();
   assert((await firstCard.getByLabel(/ HP$/).inputValue()) === '10', 'undo puts the HP back');
+  await closeCards();
 
   // Map and cover.
   const saidNow = (re) => page.waitForFunction((src) => new RegExp(src).test(document.getElementById('live-region')?.dataset.said ?? ''), re.source);
@@ -2104,13 +2145,22 @@ try {
   await shopTc.getByRole('spinbutton', { name: 'Stock left' }).waitFor();
   await answerAsk(shopTc.getByRole('group', { name: /How many .+ left\?/ }).getByRole('button', { name: 'Cancel' }));
   await shopTc.getByRole('spinbutton', { name: 'Stock left' }).waitFor({ state: 'detached' });
-  const potions = async () =>
-    (await firstCard.locator('.it .nm').allInnerTexts()).filter((t) => t.startsWith('Potion')).reduce((n, t) => n + Number(t.match(/×(\d+)/)?.[1] ?? 1), 0);
+  const potions = async () => {
+    const open = !!(await cardsDlg.count());
+    await openCards();
+    const n = (await firstCard.locator('.it .nm').allInnerTexts())
+      .filter((t) => t.startsWith('Potion'))
+      .reduce((n, t) => n + Number(t.match(/×(\d+)/)?.[1] ?? 1), 0);
+    if (!open) await closeCards();
+    return n;
+  };
   await shopTc.getByRole('button', { name: /^Potion ·/ }).click();
   await shopTc.getByText('Short by 🪙1 for Potion.').waitFor();
   assert(true, 'short of gold, the host is asked');
   // The row follows the buyer's gold: with enough it goes, and Ctrl+Z (taking the gold back) brings it back.
+  await openCards();
   await firstCard.getByRole('button', { name: 'Player 1 Gold plus 1' }).click();
+  await closeCards();
   await shopTc.getByText(/^Short by/).waitFor({ state: 'detached' });
   assert(true, 'with the gold to pay, the host is no longer told they are short');
   await page.keyboard.press('Control+z');
@@ -2157,31 +2207,26 @@ try {
   await page.keyboard.press('Control+z');
   await page.locator('.rh .where', { hasText: 'New south of Start' }).waitFor();
   // Give one of the two Potions (not the whole stack), then a typed amount.
+  await openCards();
   await firstCard.getByLabel('Give Potion to').selectOption({ label: 'Player 2' });
-  const secondCard = page.locator('.rh .pc').nth(1);
   assert((await potions()) === 1 && (await secondCard.locator('.it .nm').allInnerTexts()).join().includes('Potion'), 'giving an item gives one');
-  // − on their only item: the keys go to a button on their card, not to "＋ Item…" (an arrow key there would give them
-  // an item instead of moving the party).
+  // − on their only item: gone from their card; Ctrl+Z (👥 Players closed) brings it back.
   await secondCard.getByRole('button', { name: 'Remove Potion' }).click();
   await secondCard.locator('.it').waitFor({ state: 'detached' });
-  await page.waitForFunction(() => document.activeElement?.matches('.rh .pc button'));
-  await page.keyboard.press('ArrowUp');
-  await page.locator('.rh .where', { hasText: / · Start$/ }).waitFor();
-  assert(!(await secondCard.locator('.it').count()), 'after − on a player’s last item, ↑ moves the party (nothing given from ＋ Item…)');
+  await closeCards();
   await page.keyboard.press('Control+z');
-  await page.locator('.rh .where', { hasText: 'New south of Start' }).waitFor();
-  await page.keyboard.press('Control+z');
-  await secondCard.locator('.it', { hasText: 'Potion' }).waitFor();
+  assert((await itemsOf(secondCard)).includes('Potion'), '🗑 on a player’s only item takes it, and Ctrl+Z gives it back');
 
-  // The player sheet.
-  await page.keyboard.press('i');
+  // The player sheet: Shift+I (I opens 👥 Players).
+  await page.keyboard.press('Shift+I');
   await page.locator('.sheet').waitFor();
-  assert((await page.locator('.sheet').innerText()).includes('Potion'), 'I shows a player sheet with the inventory');
+  assert((await page.locator('.sheet').innerText()).includes('Potion'), 'Shift+I shows a player sheet with the inventory');
   await saidNow(/’s sheet on screen/);
   assert(true, `and says whose (“${await page.evaluate(() => document.getElementById('live-region').dataset.said)}”)`);
   await page.keyboard.press('Escape');
 
   // Use: the card says what the item does and asks first.
+  await openCards();
   const hp = await firstCard.getByLabel(/ HP$/).inputValue();
   await firstCard.locator('.it', { hasText: 'Potion' }).getByRole('button', { name: 'Use', exact: true }).click();
   await firstCard.getByText('Player 1 uses Potion: HP −1. Use it up?').waitFor();
@@ -2192,6 +2237,7 @@ try {
     (await firstCard.getByLabel(/ HP$/).inputValue()) === String(+hp - 1) && (await potions()) === 0,
     'Use asks in the card, then runs what the item does and uses it up',
   );
+  await closeCards();
 
   // Dragging things where they go. An avatar dropped on another screen of the minimap goes there on its own.
   const avatars = page.locator('.rpg .avatar[data-player-id]');
@@ -2212,10 +2258,12 @@ try {
   await page.locator('.rpg .strip .card').first().click({ button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: '🫥 Show their avatar' }).click();
   assert((await avatars.count()) === 2, '…and show it again');
-  // An item dragged onto another player's card goes to them (scrolled into view: the host column scrolls).
+  // An item dragged onto another player's card (in 👥 Players) goes to them (scrolled into view: the window scrolls).
+  await openCards();
   await secondCard.scrollIntoViewIfNeeded();
-  await dragBy(page, firstCard.locator('.it .nm', { hasText: 'Rubber duck' }), secondCard);
+  await dragBy(page, firstCard.locator('.it .nm', { hasText: 'Rubber duck' }), secondCard.locator('.row.head'));
   assert((await secondCard.locator('.it .nm').allInnerTexts()).join().includes('Rubber duck'), 'an item dragged onto another player’s card goes to them');
+  await closeCards();
   // Delete takes off the object whose card is open (Ctrl+Z brings it back); the host panel's list has their menu too.
   await page.locator('.rh .objs').getByRole('button', { name: /Lava/ }).click();
   await page.getByRole('dialog', { name: 'Object: Lava' }).waitFor();

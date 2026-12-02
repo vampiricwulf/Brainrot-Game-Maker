@@ -17,12 +17,10 @@
   import { buzzerOn } from '../../lib/remote.svelte';
   import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
   import { DragOrder } from '../../lib/dragorder.svelte';
-  import { openShop } from '../host/shopops';
   import { type Action, type BoardSpace, type Game, type Session } from '../../lib/model';
   import { lastAction, logged, stepText } from '../../lib/toolset';
   import { overlayDoneAt, toolOverlay } from '../../lib/live';
-  import { cardsShown, playerCards } from '../rpg/PlayerCard.svelte';
-  import PlayerCards from '../rpg/PlayerCards.svelte';
+  import { playerCards } from '../rpg/PlayerCard.svelte';
   import {
     actsShown,
     boardNow,
@@ -123,7 +121,6 @@
   const recent = $derived(lastAction(session, session.currentRound));
   /** Zones with players in them, or on screen: their notes (how to escape…) are worth having at hand. */
   const zones = $derived(round && bs ? busyZones(round, bs) : []);
-  const showPlayers = $derived(cardsShown());
   /** This turn's move is made (or there's nothing to roll: a fork to pick). */
   const moved = $derived(!!bs && (!!bs.fork || (!!last && last.playerId === turnId && (last.turn ?? 0) === (bs.turns ?? 0))));
   /** A space's name here: in one window (on stream), a secret one not revealed yet is “?”, as on the board. */
@@ -478,29 +475,11 @@
           <option value="">📺 The board</option>
           {#each round.zones as z (z.id)}<option value={z.id}>📺 {z.name}</option>{/each}
         </select>
-        {#if game.shops?.length}
-          <select
-            class="small"
-            aria-label="Open a shop"
-            onchange={(e) => {
-              const id = e.currentTarget.value;
-              e.currentTarget.value = '';
-              e.currentTarget.blur();
-              if (id) openShop(game, session, id, selected, turnId);
-            }}
-          >
-            <option value="">🛒 Shop…</option>
-            {#each game.shops as sh (sh.id)}<option value={sh.id}>{sh.name}</option>{/each}
-          </select>
-        {/if}
       {/if}
       <span class="spacer"></span>
       {#if recent}<button class="muted small last" onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"
           >Last: {stepText(recent, !dual)}</button
         >{/if}
-      <button class="ghost small" onclick={() => (playerCards.open = !showPlayers)} aria-expanded={showPlayers}
-        >{showPlayers ? '▾' : '▸'} {ctx.teams ? 'Teams' : 'Players'}</button
-      >
     </div>
 
     {#if round.winNotes || (round.hostNotes && !dual) || (!dual && zones.some((z) => z.hostNotes))}
@@ -516,9 +495,31 @@
         {/if}
       </div>
     {/if}
-    {#if showPlayers}
-      <PlayerCards {game} {session} board={round} {bs} hide={!dual} bind:selected />
-    {/if}
+    <!-- The players, one compact line: a click selects, 🗂 opens 👥 Players at their stats and items (I: the selected
+         player's). -->
+    <div class="row who" data-board-players>
+      <span class="muted small">{ctx.teams ? 'Teams' : 'Players'}:</span>
+      {#each session.players as pl, i (pl.id)}
+        {@const on = selected.includes(pl.id)}
+        <span class="pl">
+          <button
+            class="chip small"
+            style:border-color={pl.color}
+            style:background={on ? pl.color : undefined}
+            style:color={on ? textOn(pl.color) : undefined}
+            data-player-id={pl.id}
+            aria-pressed={on}
+            onclick={() => (selected = on ? selected.filter((x) => x !== pl.id) : [...selected, pl.id])}
+            title="Key {i + 1} · right-click for their menu">{pl.name}</button
+          ><button
+            class="ghost small card"
+            aria-label="{pl.name}’s stats & items"
+            title="{pl.name}’s stats and items, in 👥 Players (I)"
+            onclick={() => (playerCards.ask = pl.id)}>🗂</button
+          >
+        </span>
+      {/each}
+    </div>
 
     <!-- Beside the stage: the turn's part at the column's foot, by the blue button (it stays in sight as the rest scrolls). -->
     {#if side && !boardEdit.on}
@@ -814,6 +815,19 @@
   }
   .small {
     font-size: 12px;
+  }
+  /* The players' line: a name and its 🗂, kept together. */
+  .chip {
+    border-width: 2px;
+    padding: 1px 8px;
+  }
+  .pl {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .card {
+    padding: 1px 3px;
   }
   .tiny {
     font-size: 12px;

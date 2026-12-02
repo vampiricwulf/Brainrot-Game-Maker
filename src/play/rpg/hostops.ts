@@ -44,7 +44,7 @@ import {
   worldById,
 } from '../../lib/rpg';
 import { bounds, catchable, type Box } from '../../lib/layers';
-import { nameList } from '../../lib/session';
+import { applyScore, nameList, score } from '../../lib/session';
 import {
   addStat,
   clampStat,
@@ -58,6 +58,7 @@ import {
   setStat,
   counterName,
   gameFields,
+  gamePlates,
   statFields,
   statNumber,
   statRoom,
@@ -72,7 +73,7 @@ import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
 import { objectsWhere } from '../../lib/refs';
-import { GAME_OWNER, newAudioEl, newVideoEl, type BoardGameRound, type BoardGameState, type StatField, type StatValue } from '../../lib/model';
+import { formatPoints, GAME_OWNER, newAudioEl, newVideoEl, type BoardGameRound, type BoardGameState, type StatField, type StatValue } from '../../lib/model';
 
 /** The RPG round being played, its world and the world's state (all undefined outside an RPG round). */
 export function rpgNow(game: Game, session: Session) {
@@ -1009,6 +1010,80 @@ export function setStatNow(game: Game, session: Session, playerId: string, f: St
 }
 
 /**
+ * ⇄ Convert (👥 Players): `amt` of each of `ids`' score into the currency `cf` (`toCurrency`), or back into the score,
+ * as one step for them all. Score → currency: a player with less score than that is left out, and only what fits under
+ * the currency's max goes (the rest stays as score). Currency → score: never below its min (a player without that much
+ * is left out). A 🔒 host-only currency's step and points say "a counter changed" in one window, and what it tells the
+ * host (by `viewer`'s eyes) gives no amount of it. Returns what to tell the host (null: all of it done, nothing to say).
+ */
+export function convertNow(game: Game, session: Session, ids: string[], cf: StatField, amt: number, toCurrency: boolean, viewer: Viewer): string | null {
+  const want = Math.abs(Math.round(amt));
+  if (!want || !ids.length) return null;
+  const sym = game.settings.currencySymbol;
+  const notes: string[] = [];
+  const going: { id: string; name: string; n: number }[] = [];
+  for (const id of ids) {
+    const name = session.players.find((p) => p.id === id)?.name;
+    if (!name) continue;
+    const quiet = !statSeenBy(cf, viewer, id);
+    if (toCurrency) {
+      const have = score(session, id);
+      if (have < want) {
+        notes.push(`${name} only has ${formatPoints(have, sym)}`);
+        continue;
+      }
+      const room = statRoom(game, session, id, cf);
+      if (room <= 0) {
+        notes.push(quiet ? `${name} has no room for more` : `${name}’s ${cf.name} is full (${formatStat(cf, cf.max ?? 0)} at most)`);
+        continue;
+      }
+      const n = Math.min(want, room);
+      if (n < want)
+        notes.push(
+          quiet
+            ? `Only part of it fit for ${name}: the rest stays as score`
+            : `Only ${formatStat(cf, n)} fit for ${name} (${cf.name} goes up to ${formatStat(cf, cf.max ?? 0)}): the rest stays as score`,
+        );
+      going.push({ id, name, n });
+    } else {
+      const have = statNumber(game, session, id, cf) - Math.max(0, cf.min ?? 0);
+      if (have < want) {
+        notes.push(quiet ? `${name} doesn’t have that much to convert` : `${name} only has ${formatStat(cf, Math.max(0, have))} to convert`);
+        continue;
+      }
+      going.push({ id, name, n: want });
+    }
+  }
+  if (!going.length) return notes.join(' · ') || null;
+  const hidden = !statSeenBy(cf, PANEL_VIEWER, going[0].id);
+  const pts = (n: number) => formatPoints(n, sym);
+  const text = going
+    .map((x) => (toCurrency ? `${x.name}: ${pts(x.n)} score → ${formatStat(cf, x.n)}` : `${x.name}: ${formatStat(cf, x.n)} → score`))
+    .join(' · ');
+  const quiet = going
+    .map((x) => (toCurrency ? `${x.name}: ${pts(x.n)} score converted, a counter changed` : `${x.name}: a counter changed, converted to score`))
+    .join(' · ');
+  logged(
+    session,
+    text,
+    () => {
+      for (const x of going) {
+        if (toCurrency) {
+          for (const e of applyScore(session, game, [x.id], -x.n, `Converted to ${cf.name}`)) if (hidden) e.quiet = 'Converted: a counter changed';
+          addStat(game, session, x.id, cf, x.n);
+        } else {
+          addStat(game, session, x.id, cf, -x.n);
+          for (const e of applyScore(session, game, [x.id], x.n, `Converted from ${cf.name}`)) if (hidden) e.quiet = 'Converted: a counter changed';
+        }
+      }
+    },
+    undefined,
+    hidden ? quiet : undefined,
+  );
+  return notes.join(' · ') || null;
+}
+
+/**
  * The game's and opponents' number counters, each a chip with − / ＋ on the tools row (one value each, nobody to pick).
  * In one window (`oneWindow`: the panel's on stream) never a host-only one: no chip at all, not even masked.
  */
@@ -1016,22 +1091,45 @@ export function counterChips(game: Game, oneWindow: boolean): StatField[] {
   return gameFields(game).filter((f) => f.type === 'number' && statSeenBy(f, panelViewer(oneWindow), GAME_OWNER));
 }
 
+/** A counter as its menus and chips head it: its symbol (an emoji, not a "$"), then its name ("🎟 Tickets", "The Boss: HP"). Never its value. */
+export const counterHeading = (f: StatField): string => `${f.symbol && !/^[\p{L}\p{N}\p{Sc}]/u.test(f.symbol) ? `${f.symbol} ` : ''}${counterName(f)}`;
+
 /**
- * A game or opponent counter's menu (its plate on the stage, right-clicked): − 1, ＋ 1 and ✎ Set… (`set`: asked in the
- * panel's strip). None for a host-only one in one window. Its words never give the value.
+ * The one verb set for a counter, wherever it's changed from (a game plate's menu, the tools row's 🏦 chip, a player's
+ * menu): its heading, − 1, ＋ 1 and ✎ Set… (`set`: its new value, asked in the panel's strip; left out: no ✎ Set…).
+ * `who`: the player whose counter it is, or GAME_OWNER for a game's or opponent's. Each is one step (bumpStat), and the
+ * words never give the value (the menu is on stream in one window).
  */
-export function counterMenu(game: Game, session: Session, f: StatField, oneWindow: boolean, set: () => void): MenuEntry[] {
-  if (f.type !== 'number' || !statSeenBy(f, panelViewer(oneWindow), GAME_OWNER)) return [];
+export function counterVerbs(game: Game, session: Session, f: StatField, who: string, viewer: Viewer, set?: () => void): MenuEntry[] {
+  const name = counterName(f);
   const bump = (d: number) => () => {
-    const said = bumpStat(game, session, GAME_OWNER, f, d, panelViewer(oneWindow));
+    const said = bumpStat(game, session, who, f, d, viewer);
     if (said) toast(said);
   };
   return [
-    { heading: counterName(f) },
-    { label: '− 1', onclick: bump(-1) },
-    { label: '＋ 1', onclick: bump(1) },
-    { label: '✎ Set…', hint: 'Its new value, asked in the host panel', onclick: set },
+    { heading: counterHeading(f) },
+    { label: '− 1', hint: `One less (${name})`, onclick: bump(-1) },
+    { label: '＋ 1', hint: `One more (${name})`, onclick: bump(1) },
+    ...(set ? [{ label: '✎ Set…', hint: 'Its new value, asked in the host panel', onclick: set }] : []),
   ];
+}
+
+/**
+ * A game or opponent counter's menu (its plate on the stage, right-clicked; the tools row's 🏦 chip): counterVerbs. None
+ * for a host-only one in one window.
+ */
+export function counterMenu(game: Game, session: Session, f: StatField, oneWindow: boolean, set: () => void): MenuEntry[] {
+  if (f.type !== 'number' || !statSeenBy(f, panelViewer(oneWindow), GAME_OWNER)) return [];
+  return counterVerbs(game, session, f, GAME_OWNER, panelViewer(oneWindow), set);
+}
+
+/**
+ * The game's and opponents' counters the tools row's one 🏦 chip holds: counterChips without those on a plate of their
+ * own (their plate's menu has the same verbs).
+ */
+export function chipCounters(game: Game, oneWindow: boolean): StatField[] {
+  const plated = new Set(gamePlates(game).map((f) => f.id));
+  return counterChips(game, oneWindow).filter((f) => !plated.has(f.id));
 }
 
 // ---------- An item's Use (a player's card, a player's menu), in every round ----------
