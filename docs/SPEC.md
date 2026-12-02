@@ -803,7 +803,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   - *Audience window*: opened with a button. Clean, full-screen friendly, no controls, and never shows answers until the
     host reveals them. Meant to be captured in OBS (window capture). It mirrors state via `postMessage`.
     In the desktop app it (and the scores-only window) has no frame: its edges resize it, and only while the mouse moves
-    over it (never when it's still, nor once the pointer leaves) a strip along the top drags it (a double-click there
+    over it (never when it's still, nor once the pointer leaves: one timer, src/lib/hoverreveal.ts, for the strip, the
+    cursor and "Host window closed", which sits in the strip there) a strip along the top drags it (a double-click there
     toggles full-screen, as anywhere in the window) and ✕ in the top right corner closes it. Neither takes the focus or
     keys, has a tooltip, or moves the stage. In a browser the window keeps the browser's frame.
   - Media plays in the **audience window** so that OBS picks up its audio. The host window shows controls and a muted mirror/progress.

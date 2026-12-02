@@ -19,6 +19,7 @@
   import ScoresView from '../play/ScoresView.svelte';
   import { STAGE_KEYS } from '../lib/theme';
   import { holdWakeLock } from '../lib/wakelock';
+  import { hoverReveal } from '../lib/hoverreveal';
 
   let { scores = false }: { scores?: boolean } = $props();
 
@@ -26,8 +27,24 @@
   let session = $state<Session | null>(null);
   let live = $state<Live>(newLive());
   let status = $state<'waiting' | 'connected' | 'no-host' | 'host-left'>('waiting');
-  let idle = $state(false);
-  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * The window's chrome shows (src/lib/hoverreveal.ts): only while the mouse is over it and moved in the last moments,
+   * as it's on stream. One timer for all of it: the cursor, the "Host window closed" notice and, in the desktop app,
+   * the ✕ and the strip to drag the window by (WindowControls), so they come and go together.
+   */
+  let shown = $state(false);
+  onMount(() => {
+    const reveal = hoverReveal((v) => (shown = v));
+    const onmove = (e: MouseEvent) => reveal.move(e.screenX, e.screenY);
+    const onleave = () => reveal.leave();
+    window.addEventListener('mousemove', onmove);
+    document.documentElement.addEventListener('mouseleave', onleave);
+    return () => {
+      window.removeEventListener('mousemove', onmove);
+      document.documentElement.removeEventListener('mouseleave', onleave);
+      reveal.dispose();
+    };
+  });
   // Browsers only allow sound autoplay after the user has clicked this window once. The desktop app
   // starts its windows with autoplay allowed (WebView2's --autoplay-policy=no-user-gesture-required).
   // Remembered for this window (its session storage), so the host isn't asked again for a window already clicked; a
@@ -196,7 +213,6 @@
     const offSinks = watchSinks();
     send(hello());
     send({ type: 'audience-event', event: { kind: 'activation', active: activated } });
-    poke();
     return () => {
       window.removeEventListener('message', onmsg);
       window.removeEventListener('beforeunload', onunload);
@@ -209,13 +225,6 @@
       offSinks();
     };
   });
-
-  // Hide the cursor when the mouse is still so it never shows up on stream.
-  function poke(): void {
-    idle = false;
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => (idle = true), 1500);
-  }
 
   // Keys that don't count as a click (browsers ignore Esc and modifier keys).
   const NO_GESTURE = ['Escape', 'Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'];
@@ -250,6 +259,15 @@
     if (!ctrlKey && !metaKey && !/^F\d+$/.test(key)) e.preventDefault();
   }
 
+  /** The host page went away: what this window says (with the mouse over it, or before a game came). */
+  const hostLeft = $derived(
+    status !== 'host-left'
+      ? ''
+      : scores
+        ? 'Host window closed. This window reconnects when the host page is open again.'
+        : 'Host window closed. Reopen the audience window from the host to reconnect.',
+  );
+
   const keyColor = $derived(game?.theme?.stageBg ? STAGE_KEYS[game.theme.stageBg] : undefined);
 
   // While it shows a game (the "Starting soon" card on), the screen stays awake (asked again when the window shows).
@@ -267,7 +285,6 @@
   ondragover={ignoreFiles}
   ondrop={ignoreFiles}
   oncontextmenu={(e) => e.preventDefault()}
-  onmousemove={poke}
   onkeydown={(e) => {
     // A key press (not Shift, Ctrl, Alt or Esc) counts as the click that allows sound, too.
     activate(e);
@@ -277,9 +294,10 @@
 />
 
 <!-- A touch only counts once the finger lifts, hence pointerup too. -->
+<!-- (The cursor too: it goes once the mouse is still, so it never shows on stream.) -->
 <div
   class="aud"
-  class:idle
+  class:idle={!shown}
   style:background={keyColor}
   style:--letterbox={keyColor}
   ondblclick={toggleFullscreen}
@@ -314,17 +332,14 @@
   {#if (!activated || blockedSince) && !scores && status === 'connected'}
     <div class="activate" role="status" title="Browsers keep this window quiet until it's clicked once">🔊 Click to enable sound</div>
   {/if}
-  <!-- The same: viewers keep the last picture, not a red bar (nothing's on stream before the game came, though). -->
-  {#if status === 'host-left' && (!idle || !game)}
-    <div class="banner"
-      >{scores
-        ? 'Host window closed. This window reconnects when the host page is open again.'
-        : 'Host window closed. Reopen the audience window from the host to reconnect.'}</div
-    >
+  <!-- The same: viewers keep the last picture, not a red bar (nothing's on stream before the game came, though). In the
+       desktop app, with the mouse moving, it's in the strip to drag the window by, beside ✕. -->
+  {#if hostLeft && (shown || !game) && !(inTauri() && shown)}
+    <div class="banner">{hostLeft}</div>
   {/if}
   <!-- The desktop app's window has no frame: its ✕ and a strip to drag it by show while the mouse moves over it. -->
   {#if inTauri()}
-    <WindowControls what={scores ? 'the scores window' : 'the audience window'} />
+    <WindowControls what={scores ? 'the scores window' : 'the audience window'} {shown} note={hostLeft} />
   {/if}
 </div>
 
