@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Changed
+
+- Desktop app: the audience and scores windows have no frame, so only the game is on stream. Drag an edge to resize one; move the mouse over it and a strip along the top (to drag the window by) and ✕ Close show, gone again once the mouse is still or leaves the window.
+
 ## 2026-11-30
 
 ### Added

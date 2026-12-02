@@ -459,6 +459,9 @@ and you can go back to any point in it.
 - **Green screen:** set Theme › Stage background to chroma green or magenta to key it out. The pre-game screen warns when
   a player's color or part of the theme is close to the key.
 - **Scores only:** **▭ Scores window** (`Shift+A`) opens a scores-only window for a lower third.
+- **Desktop app:** its audience and scores windows have no frame, so only the game is captured. Drag an edge to resize
+  one; move the mouse over it and a strip along the top (drag it to move the window) and **✕** (close it) in the top
+  right corner show, gone again once the mouse is still. `F` or a double-click toggles full-screen.
 - **On stream options:** the pre-game screen's **📺 On stream** fold edits the "Starting soon" and cover cards (with a
   countdown: at 0 the card says "Starting now!" for about 30 seconds, then it has its own words again) and has **Reduce
   motion on stream**.

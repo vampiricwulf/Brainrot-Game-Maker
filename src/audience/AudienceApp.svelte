@@ -15,6 +15,7 @@
   import { registerGameFonts } from '../lib/fonts';
   import Stage from '../lib/Stage.svelte';
   import AudienceView from '../play/AudienceView.svelte';
+  import WindowControls from './WindowControls.svelte';
   import ScoresView from '../play/ScoresView.svelte';
   import { STAGE_KEYS } from '../lib/theme';
 
@@ -315,6 +316,10 @@
         ? 'Host window closed. This window reconnects when the host page is open again.'
         : 'Host window closed. Reopen the audience window from the host to reconnect.'}</div
     >
+  {/if}
+  <!-- The desktop app's window has no frame: its ✕ and a strip to drag it by show while the mouse moves over it. -->
+  {#if inTauri()}
+    <WindowControls what={scores ? 'the scores window' : 'the audience window'} />
   {/if}
 </div>
 
