@@ -318,6 +318,13 @@ The tools row works at any time, in any round:
 - **🏁 Who goes first**
 - **📊 Scoreboard**, with **📋 Copy standings** for chat
 - **🤫 Send a card…** and **🎭 Deal…** (see [Secret cards](#secret-cards))
+- **Players' cards** (`I`, in a game with stats or items; RPG and board game rounds have them in their box, where `I`
+  shows the selected player's sheet): every player's stats and items, to give, take, pass on and use, in a window over
+  the host panel in one window (beside the stage preview with the audience window); `I` or `Esc` closes it. A player's
+  right-click menu has, in every round of such a game, **📺 Show their sheet**, **−** / **＋** for their first three
+  counters, **▶ Use** for what they hold, and **🗂 Open their card**. In one window a 🔒 host-only counter has no line
+  and a 🔒 secret item reads "an item"; no line gives a value. Outside an RPG round an item's Use does what it can
+  (points, stats, items, sounds, wheels, dice) and says when a move or a reveal needs an RPG round.
 - **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, for the selected player, else the picker.
   An RPG or board game round has its own in its box.
 - **A game's or an opponent's counter** (a 🏦 Pot, the Boss's HP): a chip with its value and **−** / **＋**, one value

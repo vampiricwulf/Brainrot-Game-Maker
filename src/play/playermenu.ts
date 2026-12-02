@@ -12,10 +12,11 @@ import { menuItem, menuOf, type MenuEntry } from '../lib/menustate.svelte';
 import { newId, type Game, type Session } from '../lib/model';
 import { sideMoveLabel, sidesOn } from '../lib/partner';
 import { awardOpen, playerName, typedAnswer } from '../lib/session';
-import { logged, setPicker } from '../lib/toolset';
+import { inventory, itemDef, logged, playerFields, setPicker } from '../lib/toolset';
+import { itemWords, panelViewer, statSeenBy } from '../lib/visibility';
 import { buzzerOn } from '../lib/remote.svelte';
 import { boardNow, sendNow, setTurn } from './boardgame/bgops';
-import { joinPartyNow, rpgNow, splitOff } from './rpg/hostops';
+import { bumpStat, joinPartyNow, rpgNow, splitOff, useEntry } from './rpg/hostops';
 
 /** What the menu needs from the host's screen. */
 export interface PlayerMenuHost {
@@ -39,6 +40,11 @@ export interface PlayerMenuHost {
   phone?: (id: string) => SeatPhone | null;
   /** 🗑 Remove player… (team… with phone buzzer teams): it asks first, as the 👥 Players window does. */
   remove?: (id: string) => void;
+  /**
+   * One window (no audience window): the menu is on stream, so its counter lines leave out a host-only one and its Use
+   * lines call a 🔒 secret item "an item". Never a value either way.
+   */
+  oneWindow?: boolean;
 }
 
 /** A player's seat in the buzzer room, for their menu: what their phone can have done now. */
@@ -68,11 +74,15 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
   const n = session.players.indexOf(p) + 1;
   const key = n <= 9 ? String(n) : undefined;
   const verbs = h.verbs?.(id) ?? [];
+  // The toolset, in every round: their sheet, their counters, what they hold, their card. (A plain game has none of it.)
+  const own = phase === 'rpg' || phase === 'boardgame';
+  const tools = !!(h.game.statFields?.length || h.game.items?.length);
   const extras: MenuEntry[] = [
-    ...(phase === 'rpg' || phase === 'boardgame'
-      ? [{ label: '📺 Show their sheet', onclick: () => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: id }) }]
-      : []),
+    ...(own || tools ? [{ label: '📺 Show their sheet', onclick: () => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: id }) }] : []),
+    ...counterItems(h, id),
+    ...useItems(h, id),
     ...(phase === 'rpg' ? rpgItems(h, id, p.name) : phase === 'boardgame' ? boardItems(h, id) : []),
+    ...(!own && tools ? [{ label: '🗂 Open their card', hint: 'Their stats and items: give, take, pass to someone, use', onclick: () => h.openCard(id) }] : []),
   ];
   const phone = h.phone?.(id) ?? null;
   const noPhone = phone?.down ? 'The buzzer room isn’t reachable right now' : 'No phone has their seat';
@@ -282,6 +292,49 @@ export function revealVerbs(
     { label: '✔ Right', disabled: !plays, ...out, ...(now ? { keys: 'C' } : {}), onclick: () => a.judge(id, true) },
     { label: '✘ Wrong', disabled: !plays, ...out, ...(now ? { keys: 'X' } : {}), onclick: () => a.judge(id, false) },
   ];
+}
+
+// ---------- The toolset's lines (every round) ----------
+
+/** How many of their counters get − / ＋ lines (the rest are on their card). */
+const COUNTER_LINES = 3;
+
+/**
+ * − / ＋ one of their first counters (their own numbers; in one window never a host-only one): one step each, worded
+ * by hostops.ts bumpStat ("a counter changed" for a host-only one in one window). The lines never give a value.
+ */
+function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
+  const viewer = panelViewer(!!h.oneWindow);
+  const say = (text: string | null) => text && toast(text);
+  return playerFields(h.game)
+    .filter((f) => f.type === 'number' && statSeenBy(f, viewer, id))
+    .slice(0, COUNTER_LINES)
+    .flatMap((f) => [
+      { label: `− ${f.name}`, hint: `One less (${f.name})`, onclick: () => say(bumpStat(h.game, h.session, id, f, -1, viewer)) },
+      { label: `＋ ${f.name}`, hint: `One more (${f.name})`, onclick: () => say(bumpStat(h.game, h.session, id, f, 1, viewer)) },
+    ]);
+}
+
+/**
+ * ▶ Use for each thing they hold that can be used (one line each, the first few): as its Use on their card. In one
+ * window a 🔒 secret one is "an item". Outside an RPG round a move or a reveal says it needs one.
+ */
+function useItems(h: PlayerMenuHost, id: string): MenuEntry[] {
+  const { game, session } = h;
+  const viewer = panelViewer(!!h.oneWindow);
+  const teams = buzzerOn(game.settings) && teamsOn(game.settings);
+  const { world, st } = rpgNow(game, session);
+  const { round: board, bs } = boardNow(game, session);
+  return inventory(session, id)
+    .filter((e) => itemDef(game, e.item)?.onUse?.length)
+    .slice(0, COUNTER_LINES)
+    .map((e) => ({
+      label: `▶ Use ${itemWords(game, e.item, 1, viewer, e.name, id)}`,
+      onclick: () => {
+        const said = useEntry(game, session, id, e.id, { world, st, board, bs, hide: !!h.oneWindow, selected: h.selected, teams, viewer });
+        if (said) toast(said, 3000);
+      },
+    }));
 }
 
 // ---------- The round's extras ----------

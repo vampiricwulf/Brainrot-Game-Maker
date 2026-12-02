@@ -1621,15 +1621,14 @@
           title="Private cards made before the show: during play, 🤫 Send a card… sends one to the players you choose, on their phones only, never on stream"
           >🤫 Cards{game.cards?.length ? ` (${game.cards.length})` : ''}</button
         >
-        <!-- (Only RPG and board game rounds use stats and items: muted, "(optional)", until one does or it has anything.) -->
+        <!-- (Stats and items work in every round, but a game needs none: muted, "(optional)", until it has an RPG or board
+             game round, or anything here.) -->
         <button
           class:active={tab === 'stats'}
           class:optional={!statsUsed}
           aria-current={tab === 'stats' ? 'page' : undefined}
           onclick={() => openTab('stats')}
-          title={statsUsed
-            ? 'Player stats, items and shops (RPG and board game rounds)'
-            : 'Optional: player stats, items and shops, for RPG and board game rounds'}
+          title={statsUsed ? 'Player stats, items and shops (every round)' : 'Optional: player stats, items and shops, for every round'}
           >📊 Stats & items{#if !statsUsed}{' '}<span class="opt">(optional)</span>{/if}</button
         >
         <button class:active={tab === 'media'} aria-current={tab === 'media' ? 'page' : undefined} onclick={() => openTab('media')}

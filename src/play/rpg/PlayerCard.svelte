@@ -20,9 +20,8 @@
   import { menuOf, showMenu } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
-  import { describeAction, runAction, type CardOffer } from '../../lib/actions';
+  import { describeAction } from '../../lib/actions';
   import { itemSeenBy, itemWords, maskedItemLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWhere } from '../../lib/visibility';
-  import { offerIn } from '../host/offered.svelte';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import {
@@ -54,7 +53,7 @@
   import Avatar from '../../lib/rpg/Avatar.svelte';
   import InlineAsk from '../host/InlineAsk.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { bumpStat, count, dropEntry, giveEntry, setStatNow } from './hostops';
+  import { bumpStat, count, dropEntry, giveEntry, setStatNow, useEntry } from './hostops';
 
   let {
     game,
@@ -189,60 +188,9 @@
   }
 
   function use(entryId: string): void {
-    const e = items.find((x) => x.id === entryId);
-    const def = itemDef(game, e?.item);
     using = null;
-    if (!e || !def?.onUse?.length) return;
-    const actions = def.onUse;
-    // (A 🤫 card it offers counts as using it: the host sends it from the offer.)
-    let offered = false;
-    const offer = offerIn(session);
-    // "The party" is the party the player using it is in (where they are), not the one viewers follow.
-    const ctx = {
-      game,
-      session,
-      live: app.live,
-      world,
-      st,
-      board,
-      bs,
-      hide,
-      selected,
-      chosen: [p.id],
-      teams,
-      at: st?.positions[p.id]?.screen,
-      offerCard: (o: CardOffer) => ((offered = true), offer(o)),
-      // (Using an item is spending: a counter that never goes down from play still goes down.)
-      source: 'spend' as const,
-    };
-    let said: string[] = [];
-    let did = false;
-    // One undoable step: what it does, and using it up (only when it did something: "Pick who it's for first" keeps it).
-    // (A secret item's says “an item” in one window.)
-    logged(
-      session,
-      `${name} uses ${def.name}`,
-      () => {
-        const before = JSON.stringify([session, app.live]);
-        // (Its steps and points say it both ways, for one window: a secret item, a secret item it gives or takes, and in a
-        // board game a Send to a secret space, never by name.)
-        said = actions.map((a) => {
-          const text = `${name} uses ${def.name}: ${describeAction(game, a, 'use', teams)}`;
-          const quiet = `${name} uses ${quietly(def.id, 1)}: ${describeAction(game, a, 'use', teams, bs, true)}`;
-          return runAction(ctx, a, text, quiet === text ? undefined : quiet);
-        });
-        did = offered || JSON.stringify([session, app.live]) !== before;
-        if (did && !def.wearable) change(entryId, `used ${def.name}`, (list, i) => (list[i].qty > 1 ? list[i].qty-- : list.splice(i, 1)));
-      },
-      undefined,
-      secretItem(def.id) ? `${name} uses ${quietly(def.id, 1)}` : undefined,
-    );
-    // Nothing changed (HP already full, nobody picked…): say so, as it isn't used up. (Notes only remind the host.)
-    const idle = !did && actions.some((a) => a.do !== 'note');
-    // (A secret item, masked: what it did isn't said on stream either.)
-    if (!itemSeenBy(def, viewer, p.id))
-      return void toast(idle ? `It did nothing${def.wearable ? '' : `, so ${name} keeps it`}` : `${name} used ${quietly(def.id, 1)}`, 3000);
-    toast(idle ? `${def.name} did nothing${def.wearable ? '' : `, so ${name} keeps it`} (${said.join(' · ')})` : said.join(' · '), 3000);
+    const said = useEntry(game, session, p.id, entryId, { world, st, board, bs, hide, selected, teams, viewer });
+    if (said) toast(said, 3000);
   }
 
   /** How many of a stack the give / drop / remove buttons move (1 unless typed). */

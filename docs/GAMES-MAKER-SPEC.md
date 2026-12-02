@@ -572,6 +572,11 @@ interface StatField {
     `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both. A game or opponent counter on the
     plates gets a plate of its own after the players', and a − / ＋ chip on the host's tools row (in one window none for
     a host-only one); its plate's right-click has − 1 / ＋ 1 / ✎ Set….
+  - **In every round** of a game with stats or items: the players' cards (`I`; a window over the host panel in one
+    window, outside RPG and board game rounds, which have them in their box), and a player's menu with 📺 Show their
+    sheet, − / ＋ for up to three of their counters (`bumpStat`), ▶ Use for what they hold (`useEntry`: without a
+    world, a move or a reveal says it needs an RPG round) and 🗂 Open their card. In one window the menu leaves out
+    host-only counters, calls a secret item "an item" and never shows a value. A plain game's menu is as before.
   - A round's **headline counter** (`RoundRules.headline`) is the big number on the plates (and the stats strip) in
     that round, the score moving onto the row; not on the Final or the end screen, and standings still go by the score.
     The checklist warns about one that's gone, host only, or not each player's own number.

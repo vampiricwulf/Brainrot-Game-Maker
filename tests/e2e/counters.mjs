@@ -109,6 +109,53 @@ try {
   const text = await stageBoxIn(page).innerText();
   assert(!text.includes('Doom'), 'the host-only Doom never draws');
 
+  section('The players’ cards (I) and menu in a board round: give items, ± a counter; secrets stay off the stage');
+  await play(counters);
+  const panelBox = await box(hostPanelIn(page));
+  const stageBefore = await box(stageBoxIn(page));
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('i');
+  const win = page.locator('[data-cards-window]');
+  await win.waitFor();
+  const winBox = await box(win);
+  assert(
+    winBox.y >= panelBox.y - 1 && winBox.y + winBox.height <= panelBox.y + panelBox.height + 1,
+    `one window: the cards window sits inside the host panel (${JSON.stringify(winBox)} in ${JSON.stringify(panelBox)})`,
+  );
+  const stageNow = await box(stageBoxIn(page));
+  assert(Math.abs(stageNow.height - stageBefore.height) < 1 && Math.abs(stageNow.y - stageBefore.y) < 1, 'the stage keeps its size and place');
+  const giveAnn = win.getByLabel('Give Ann an item');
+  await giveAnn.selectOption({ label: 'Mario' });
+  await giveAnn.selectOption({ label: '🔒 Item 1' });
+  await until(async () => (await rows().first().locator('[data-plate-chip]').count()) === 2);
+  const annChips = (await rows().first().locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
+  const stageText = await stageBoxIn(page).innerText();
+  assert(
+    annChips[1] === 'Mario' && !stageText.includes('Cursed') && !stageText.includes('an item'),
+    `Ann’s plate shows Mario; her 🔒 secret ring never draws, not even as “an item” (${annChips})`,
+  );
+  await page.keyboard.press('Escape');
+  await win.waitFor({ state: 'detached' });
+  await plates().first().click({ button: 'right' });
+  const annMenu = await menuLines(page);
+  assert(
+    annMenu.includes('＋ Tickets') &&
+      annMenu.includes('🗂 Open their card') &&
+      !annMenu.join('|').includes('Doom') &&
+      !annMenu.some((l) => /Tickets/.test(l) && /\d/.test(l)),
+    `one window: Ann’s menu has ＋ Tickets and her card, never the host-only Doom nor a number (${annMenu})`,
+  );
+  await openMenu(page).getByRole('menuitem', { name: '＋ Tickets' }).click();
+  await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('3'));
+  assert(true, '＋ Tickets from her menu: 🎟 3');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
+  assert(true, 'Ctrl+Z: 🎟 2');
+  await plates().nth(1).click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: '🗂 Open their card' }).click();
+  await win.waitFor();
+  assert(true, '🗂 Open their card opens the cards window');
+
   section('A game’s and an opponent’s counters: plates of their own, chips on the tools row, − 1 from the stage');
   await play((game) => {
     counters(game);

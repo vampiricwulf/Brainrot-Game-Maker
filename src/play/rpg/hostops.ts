@@ -65,14 +65,14 @@ import {
 } from '../../lib/toolset';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
-import { describeAction, needsPlayers, runAction, type RunContext } from '../../lib/actions';
+import { describeAction, needsPlayers, runAction, type CardOffer, type RunContext } from '../../lib/actions';
 import { itemSeenBy, itemWords, PANEL_VIEWER, panelViewer, STAGE_VIEWER, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { offerIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
 import { objectsWhere } from '../../lib/refs';
-import { GAME_OWNER, newAudioEl, newVideoEl, type StatField, type StatValue } from '../../lib/model';
+import { GAME_OWNER, newAudioEl, newVideoEl, type BoardGameRound, type BoardGameState, type StatField, type StatValue } from '../../lib/model';
 
 /** The RPG round being played, its world and the world's state (all undefined outside an RPG round). */
 export function rpgNow(game: Game, session: Session) {
@@ -1032,4 +1032,91 @@ export function counterMenu(game: Game, session: Session, f: StatField, oneWindo
     { label: '＋ 1', onclick: bump(1) },
     { label: '✎ Set…', hint: 'Its new value, asked in the host panel', onclick: set },
   ];
+}
+
+// ---------- An item's Use (a player's card, a player's menu), in every round ----------
+
+/** Where an item's Use runs: an RPG round's world (moves, reveals), a board game's board (sends), else neither. */
+export interface UseWhere {
+  world?: World;
+  st?: WorldState;
+  board?: BoardGameRound;
+  bs?: BoardGameState;
+  /** One window: its steps and what it says never name a 🔒 secret item. */
+  hide: boolean;
+  selected: string[];
+  /** Each player is a team (the 🎯 wheel is "Pick a team"). */
+  teams: boolean;
+  /** Who reads what it tells the host (a card unmasked with 👁 Show: the host's eyes). */
+  viewer: Viewer;
+}
+
+/**
+ * Player `playerId` uses inventory entry `entryId`: its item's actions run, as one undoable step that also uses it up
+ * (a worn item stays), only when it did something. Outside an RPG round there's no world: a stat, item, score, sound,
+ * wheel or dice action works, a move or a reveal says it needs one (and the item is kept). Returns what to tell the host.
+ */
+export function useEntry(game: Game, session: Session, playerId: string, entryId: string, w: UseWhere): string | null {
+  const name = names(session, [playerId]);
+  const e = inventory(session, playerId).find((x) => x.id === entryId);
+  const def = itemDef(game, e?.item);
+  if (!e || !def?.onUse?.length) return null;
+  const actions = def.onUse;
+  const secret = !itemSeenBy(def, PANEL_VIEWER, playerId);
+  const quietly = itemWords(game, def.id, 1, PANEL_VIEWER, undefined, playerId);
+  // (A 🤫 card it offers counts as using it: the host sends it from the offer.)
+  let offered = false;
+  const offer = offerIn(session);
+  // "The party" is the party the player using it is in (where they are), not the one viewers follow.
+  const ctx: RunContext = {
+    game,
+    session,
+    live: app.live,
+    world: w.world,
+    st: w.st,
+    board: w.board,
+    bs: w.bs,
+    hide: w.hide,
+    selected: w.selected,
+    chosen: [playerId],
+    teams: w.teams,
+    at: w.st?.positions[playerId]?.screen,
+    offerCard: (o: CardOffer) => ((offered = true), offer(o)),
+    // (Using an item is spending: a counter that never goes down from play still goes down.)
+    source: 'spend',
+  };
+  let said: string[] = [];
+  let did = false;
+  // One undoable step: what it does, and using it up (only when it did something: "Pick who it's for first" keeps it).
+  // (A secret item's says “an item” in one window.)
+  logged(
+    session,
+    `${name} uses ${def.name}`,
+    () => {
+      const before = JSON.stringify([session, app.live]);
+      // (Its steps and points say it both ways, for one window: a secret item, a secret item it gives or takes, and in a
+      // board game a Send to a secret space, never by name.)
+      said = actions.map((a) => {
+        const text = `${name} uses ${def.name}: ${describeAction(game, a, 'use', w.teams)}`;
+        const quiet = `${name} uses ${quietly}: ${describeAction(game, a, 'use', w.teams, w.bs, true)}`;
+        return runAction(ctx, a, text, quiet === text ? undefined : quiet);
+      });
+      did = offered || JSON.stringify([session, app.live]) !== before;
+      if (did && !def.wearable) {
+        const list = session.inventories?.[playerId];
+        const i = list?.findIndex((x) => x.id === entryId) ?? -1;
+        if (list && i >= 0) {
+          if (list[i].qty > 1) list[i].qty--;
+          else list.splice(i, 1);
+        }
+      }
+    },
+    undefined,
+    secret ? `${name} uses ${quietly}` : undefined,
+  );
+  // Nothing changed (HP already full, nobody picked…): say so, as it isn't used up. (Notes only remind the host.)
+  const idle = !did && actions.some((a) => a.do !== 'note');
+  // (A secret item, masked: what it did isn't said on stream either.)
+  if (!itemSeenBy(def, w.viewer, playerId)) return idle ? `It did nothing${def.wearable ? '' : `, so ${name} keeps it`}` : `${name} used ${quietly}`;
+  return idle ? `${def.name} did nothing${def.wearable ? '' : `, so ${name} keeps it`} (${said.join(' · ')})` : said.join(' · ');
 }

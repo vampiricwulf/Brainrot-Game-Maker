@@ -153,6 +153,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       ['O', 'Roll-off: who goes first (on a tie for first at the end: the tied players roll for the win; in a buzzer tie: 🎲 Roll for it)'],
       ['S', '📊 Scoreboard on screen, or off it again'],
+      ['I', 'The players’ cards: stats and items (a game that has some; in RPG and board game rounds, the selected player’s sheet)'],
       ['Space', 'Play / pause the slide’s video or audio'],
       ['← / →', 'Seek the media back / forward 5 s'],
       ['M', 'Mute / unmute the media'],

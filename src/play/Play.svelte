@@ -326,6 +326,7 @@
   import { boardEdit, setEditing } from './boardgame/boardedit.svelte';
   import { partnerUpVerbs, playerMenu, revealVerbs, type SeatPhone } from './playermenu';
   import { playerCards } from './rpg/PlayerCard.svelte';
+  import PlayerCards from './rpg/PlayerCards.svelte';
   import { editScreen } from './rpg/screenedit.svelte';
   import { boxNext, dragDone, dragGhost, dropHover, itemDrag } from './dragdrop.svelte';
   import Avatar from '../lib/rpg/Avatar.svelte';
@@ -472,6 +473,17 @@
   let amountOpen = $state(false);
   let amount = $state<number | null>(ddUp ? (ddUp.wager ?? null) : untrack(() => currentClueInfo(session, game)?.value ?? null));
   let showLog = $state(false);
+  /**
+   * The players' cards window (I, or 🗂 Open their card from a player's menu) in a round without cards of its own (an RPG
+   * or board game round has them in its box): over the host panel in one window, beside the stage preview with an
+   * audience window. Only in a game with counters or items. Never opens by itself.
+   */
+  let cardsWin = $state(false);
+  /** The game has counters or items: the players' cards, and I, are in every round. */
+  const toolsetOn = $derived(!!(game.statFields?.length || game.items?.length));
+  /** This round has its own cards (in its box). */
+  const ownCards = $derived(session.phase === 'rpg' || session.phase === 'boardgame');
+  const cardsShownHere = $derived(cardsWin && toolsetOn && !ownCards);
   /** The 📜 Log's tab (L opens the one used last, 🕘 History to begin with). */
   let logTab = $state<LogTab>('history');
   let showPlayers = $state(false);
@@ -630,7 +642,9 @@
    * Single window: a list or window open in the host panel (?, L, 👥 Players, ⚖ Rules, 🔊 Sound, 🗜 Make smaller, the
    * RPG's ⤢ Full map, ✎ Edit board's ⚙ Buttons).
    */
-  const panelWindow = $derived(!dual && (showKeys || showPlayers || showRules || showLog || showSound || !!shrinkDialog.open || rpgMap || !!boardEdit.buttons));
+  const panelWindow = $derived(
+    !dual && (showKeys || showPlayers || showRules || showLog || cardsShownHere || showSound || !!shrinkDialog.open || rpgMap || !!boardEdit.buttons),
+  );
   /** The pre-game screen's "things to check" box (the bar at the foot brings it into view). */
   let checksEl = $state<HTMLElement>();
   /** A window wide for its height (1280×720, 1920×1080), where a tall host panel fits better beside the stage. */
@@ -897,7 +911,7 @@
   /** With an audience window: where the 📜 Log goes, in the room its margin takes from the stage preview and info. */
   let logBeside = $state<{ top: number; left: number; height: number } | null>(null);
   $effect(() => {
-    if (!dual || !showLog) return void (logBeside = null);
+    if (!dual || !(showLog || cardsShownHere)) return void (logBeside = null);
     let ro: ResizeObserver | undefined;
     const read = () => {
       const el = document.querySelector<HTMLElement>('.play > .stage-area');
@@ -3957,7 +3971,8 @@
         toggle: toggleSelect,
         setScore: (who) => ((hideControls = false), (editingScore = who)),
         sendTo: (players, label) => ((hideControls = false), (rpgMapSend = { players, label }), (rpgMap = true)),
-        openCard: (who) => ((hideControls = false), (playerCards.open = true), (playerCards.flash = who)),
+        openCard: (who) => ((hideControls = false), ownCards ? (playerCards.open = true) : (cardsWin = true), (playerCards.flash = who)),
+        oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
         remove: (who) => ((hideControls = false), openPlayers(), (midgame.removing = who)),
@@ -5644,6 +5659,7 @@
         break;
       case 'escape':
         if (showLog) showLog = false;
+        else if (cardsShownHere) cardsWin = false;
         // (Shift+Esc on a wheel or dice tile with its own wheel or dice up cancels, as ↩ Put back does: the tool goes with
         // the tile, not once its score effect was given.)
         else if (app.live.overlay && e.shiftKey && session.phase === 'clue' && info && tileToolUp(app.live, info.clue)) cancelClue();
@@ -5720,6 +5736,13 @@
         break;
       case 'l':
         showLog = !showLog;
+        break;
+      case 'i':
+        // The players' cards (a game with counters or items; an RPG or board game round's I is a sheet: above).
+        if (toolsetOn && !ownCards) {
+          cardsWin = !cardsWin;
+          announce(cardsWin ? 'Players’ cards open' : 'Players’ cards closed');
+        }
         break;
       case 'h':
         hideAgain = false;
@@ -6736,6 +6759,30 @@
       </HostPanel>
     {/if}
   </main>
+  {#if cardsShownHere && (dual || panelBox)}
+    <!-- The players' cards (I): in one window over the host panel only, never over the stage viewers see. -->
+    <aside
+      class="cards-win"
+      class:in-panel={!!panelBox}
+      class:beside={!panelBox && !!logBeside}
+      style:top={panelBox ? `${panelBox.top}px` : logBeside ? `${logBeside.top}px` : undefined}
+      style:left={panelBox ? `${panelBox.left}px` : logBeside ? `${logBeside.left}px` : undefined}
+      style:width={panelBox ? `${panelBox.width}px` : undefined}
+      style:height={panelBox ? `${panelBox.height}px` : logBeside ? `${logBeside.height}px` : undefined}
+      aria-label="Players’ cards"
+      data-cards-window
+    >
+      <div class="row cards-head">
+        <b>🗂 {pregameTeams ? 'Teams' : 'Players'}: stats & items</b><span class="spacer"></span><button
+          class="ghost modal-x"
+          onclick={() => (cardsWin = false)}
+          aria-label="Close"
+          title="Close (I or Esc)">✕</button
+        >
+      </div>
+      <PlayerCards {game} {session} hide={!dual} bind:selected --cards-max="none" />
+    </aside>
+  {/if}
   {#if showLog && (dual || panelBox)}
     <!-- Single window: in the host panel's own box (scrolling there), never over the stage viewers see. -->
     <ScoreLog
@@ -7573,6 +7620,34 @@
   :global(body:has(.play.side:not(.dual):not(.hidden)) .toast) {
     right: 8px;
     max-width: calc(clamp(300px, 40vw, 380px) - 16px);
+  }
+  /* The players' cards (I): as the 📜 Log, in the host panel's box in one window, else beside the stage preview. */
+  .cards-win {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(460px, 100vw);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+    box-sizing: border-box;
+    overflow: auto;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    box-shadow: -8px 0 30px rgba(0, 0, 0, 0.4);
+  }
+  .cards-win.in-panel,
+  .cards-win.beside {
+    right: auto;
+    bottom: auto;
+  }
+  .cards-win.in-panel {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    box-shadow: none;
   }
   .backdrop {
     position: fixed;

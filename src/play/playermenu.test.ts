@@ -5,6 +5,10 @@ import { newRpgRound, splitParty } from '../lib/rpg';
 import { goToRound, newSession } from '../lib/session';
 import type { MenuEntry } from '../lib/menustate.svelte';
 import { prefs } from '../lib/prefs.svelte';
+import { newStatField, giveItem, inventory, statNumber } from '../lib/toolset';
+import { newWheel } from '../lib/tools';
+import { app } from '../lib/app.svelte';
+import { newLive } from '../lib/live';
 import { partnerUpVerbs, playerMenu, revealVerbs, rosterMenu, verdictVerbs, type PlayerMenuHost, type SeatPhone } from './playermenu';
 
 /** A game of three players on the round `make` makes, being played, and what the menu asked the host's screen to do. */
@@ -104,6 +108,82 @@ describe('a player’s right-click menu', () => {
     const bs = session.boardgames![round.id];
     expect(bs.order[bs.turn]).toBe('c');
     expect(bs.positions.c).toEqual({ zone: 'shadow' });
+  });
+});
+
+describe('a player’s menu in every round (Forge Phase 1: counters and items)', () => {
+  /** A Jeopardy board in a game with counters and items: Ann holds a Wand that spins a wheel and a Map that moves her. */
+  function stocked(oneWindow = false) {
+    const p = playing(() => newRound('Jeopardy!'));
+    const { game, session, host } = p;
+    game.statFields = [
+      { ...newStatField('Tickets'), id: 'tix', symbol: '🎟', start: 2 },
+      { ...newStatField('Doom'), id: 'doom', audience: 'hidden', start: 7 },
+      { ...newStatField('Lives'), id: 'lives', start: 3 },
+      { ...newStatField('Stars'), id: 'stars', start: 0 },
+      { ...newStatField('Pot'), id: 'pot', owner: 'game' },
+      { ...newStatField('Class', 'text'), id: 'cls' },
+    ];
+    game.wheels = [newWheel('Prizes')];
+    game.items = [
+      { id: 'wand', name: 'Wand', stackable: false, onUse: [{ id: 'u1', do: 'wheel', wheel: game.wheels[0].id }] },
+      { id: 'map', name: 'Map', stackable: false, onUse: [{ id: 'u2', do: 'move', to: { map: 'm', screen: 's' } }] },
+      { id: 'ring', name: 'Cursed ring', stackable: false, secret: true, onUse: [{ id: 'u3', do: 'note', text: 'Boo' }] },
+    ];
+    giveItem(game, session, 'a', 'wand');
+    giveItem(game, session, 'a', 'map');
+    giveItem(game, session, 'a', 'ring');
+    host.oneWindow = oneWindow;
+    return p;
+  }
+
+  it('a plain game’s menu is as it was (no sheet, no card, no counters)', () => {
+    const { host } = playing(() => newRound('Jeopardy!'));
+    expect(labels(playerMenu(host, 'a'))).toEqual(['Ann', 'Select', '★ Make the picker', '✎ Set the score…']);
+  });
+
+  it('their sheet, up to 3 of their counters’ − / ＋, Use for what they hold, and their card', () => {
+    const { host } = stocked();
+    expect(labels(playerMenu(host, 'a'))).toEqual([
+      'Ann',
+      'Select',
+      '★ Make the picker',
+      '✎ Set the score…',
+      '—',
+      '📺 Show their sheet',
+      '− Tickets',
+      '＋ Tickets',
+      '− Doom',
+      '＋ Doom',
+      '− Lives',
+      '＋ Lives',
+      '▶ Use Wand',
+      '▶ Use Map',
+      '▶ Use Cursed ring',
+      '🗂 Open their card',
+    ]);
+  });
+
+  it('one window: no host-only counter, a secret item as “an item”, and never a value', () => {
+    const { host } = stocked(true);
+    const said = labels(playerMenu(host, 'a'));
+    expect(said).not.toContain('− Doom');
+    expect(said).toContain('▶ Use an item');
+    expect(said.join(' ')).not.toMatch(/Cursed|\d/);
+  });
+
+  it('a counter’s ＋ is one step; Use of a wheel works on the board, a world action says it needs an RPG round', () => {
+    const { host, game, session } = stocked();
+    app.live = newLive();
+    click(playerMenu(host, 'a'), '＋ Tickets');
+    expect(statNumber(game, session, 'a', game.statFields![0])).toBe(3);
+    expect(session.actionLog?.at(-1)?.text).toBe('Ann: Tickets +1');
+    click(playerMenu(host, 'a'), '▶ Use Wand');
+    expect(app.live.overlay?.kind).toBe('wheel');
+    expect(inventory(session, 'a').map((e) => e.item)).toEqual(['map', 'ring']);
+    click(playerMenu(host, 'a'), '▶ Use Map');
+    expect(inventory(session, 'a').map((e) => e.item)).toEqual(['map', 'ring']);
+    expect(app.toast).toMatch(/only work in RPG rounds/);
   });
 });
 

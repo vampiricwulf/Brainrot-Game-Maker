@@ -21,7 +21,8 @@
   import { type Action, type BoardSpace, type Game, type Session } from '../../lib/model';
   import { lastAction, logged, stepText } from '../../lib/toolset';
   import { overlayDoneAt, toolOverlay } from '../../lib/live';
-  import PlayerCard, { cardsShown, playerCards } from '../rpg/PlayerCard.svelte';
+  import { cardsShown, playerCards } from '../rpg/PlayerCard.svelte';
+  import PlayerCards from '../rpg/PlayerCards.svelte';
   import {
     actsShown,
     boardNow,
@@ -516,20 +517,7 @@
       </div>
     {/if}
     {#if showPlayers}
-      <div class="cards">
-        {#each session.players as pl (pl.id)}
-          <PlayerCard
-            {game}
-            {session}
-            player={pl}
-            board={round}
-            {bs}
-            hide={!dual}
-            {selected}
-            ontoggle={() => (selected = selected.includes(pl.id) ? selected.filter((x) => x !== pl.id) : [...selected, pl.id])}
-          />
-        {/each}
-      </div>
+      <PlayerCards {game} {session} board={round} {bs} hide={!dual} bind:selected />
     {/if}
 
     <!-- Beside the stage: the turn's part at the column's foot, by the blue button (it stays in sight as the rest scrolls). -->
@@ -814,13 +802,6 @@
   }
   .last:hover {
     text-decoration: underline;
-  }
-  .cards {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    max-height: 260px;
-    overflow: auto;
   }
   select.small {
     padding: 2px 6px;

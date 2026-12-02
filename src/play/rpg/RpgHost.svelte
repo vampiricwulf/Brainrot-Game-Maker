@@ -53,7 +53,8 @@
   import { bringAlong } from '../../lib/roundcopy';
   import MapView from './MapView.svelte';
   import ObjectCard from './ObjectCard.svelte';
-  import PlayerCard, { cardsShown, playerCards } from './PlayerCard.svelte';
+  import { cardsShown, playerCards } from './PlayerCard.svelte';
+  import PlayerCards from './PlayerCards.svelte';
   import InlineAsk from '../host/InlineAsk.svelte';
   import CardOffers from '../host/CardOffers.svelte';
   import {
@@ -867,20 +868,7 @@
       {/each}
     </div>
     {#if showPlayers}
-      <div class="cards" bind:this={cardsEl}>
-        {#each session.players as pl (pl.id)}
-          <PlayerCard
-            {game}
-            {session}
-            player={pl}
-            {world}
-            {st}
-            hide={!dual}
-            {selected}
-            ontoggle={() => (selected = selected.includes(pl.id) ? selected.filter((x) => x !== pl.id) : [...selected, pl.id])}
-          />
-        {/each}
-      </div>
+      <PlayerCards {game} {session} {world} {st} hide={!dual} bind:selected bind:el={cardsEl} />
     {/if}
   </div>
   {#if drawpad && here}
@@ -1194,13 +1182,6 @@
   }
   .last:hover {
     text-decoration: underline;
-  }
-  .cards {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    max-height: 260px;
-    overflow: auto;
   }
   .chip {
     border-width: 2px;

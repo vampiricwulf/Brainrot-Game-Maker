@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- Stats and items work in every round of a game that has them: **I** opens the players' cards (stats and items: give, take, pass on, use) over the host panel, and a player's right-click menu has 📺 Show their sheet, − / ＋ for their first three counters, ▶ Use for what they hold and 🗂 Open their card. In one window the menu never shows a value, leaves out host-only counters and calls a secret item "an item". Outside RPG rounds an item's Use does what it can (points, stats, items, sounds, wheels, dice) and says when a move needs an RPG round. A game without stats or items is as before.
 - **🛒 Shop…** on the tools row in every round of a game with shops: the shop goes on the stage for the selected player (else whoever picks), as in RPG and board game rounds. Buying is one step Ctrl+Z takes back.
 - A round can make a counter its headline: the big number on the score plates (and the stats strip) in that round, with the score moving onto the plate's row. Not on the Final or the end screen, and the winner is still whoever has the most points. The checklist warns when a round's headline counter is gone, host only, or not each player's own number. (The editor's setting for it comes later; for now it's in the saved file.)
 - A game's or opponent's counter (a 🏦 Pot, the Boss's HP) has a chip on the tools row with − and ＋, and, when it's marked for the score plates, a plate of its own after the players' that you can right-click for − 1, ＋ 1 and ✎ Set…. Each change is one step Ctrl+Z takes back. In one window a host-only one has no chip and no plate.
@@ -69,6 +70,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The score pop on stage for a right or wrong answer no longer looks like a win when it's a loss: it leads with ✔ on green or ✘ on red, as the Final's CORRECT / WRONG stamp, with the player's name in their colour inside ("✘ Bob −$200" no longer shows on Bob's green). It does for a question pop-up's answer in an RPG or board game round too, and a board game turn's question.
 
 ### Changed
+
+- The 📊 Stats & items page says its stats, items and shops are for every round (it said RPG and board game rounds).
 
 - With ⚖ Game rules › Scorer picks next off, the board's status line says the picker keeps the pick: "Maya picks (keeps the pick) · pick a tile".
 - ✅ Before you start warns about a 🔊 Play a sound button whose file was deleted, or that has none chosen (in play it only says so).
