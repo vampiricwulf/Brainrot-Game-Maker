@@ -2082,8 +2082,10 @@ function migrateV1(data: GameV1): Game {
       timerSeconds: final.timerSeconds || 30,
       // A stable id, so a game in progress saved with this game can find its final round again.
       id: FINAL_V1_ROUND_ID,
+      // (Its players at 0 or less always played it, whatever the old game setting said: as ⚖ Game rules say now.)
+      allowNonPositive: true,
       ...(off ? { wasOff: true } : {}),
-    });
+    } as FinalRound);
   }
   return { ...rest, version: 2, rounds } as Game;
 }

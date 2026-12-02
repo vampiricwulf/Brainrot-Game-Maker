@@ -1419,7 +1419,7 @@
               data-picker-chip
               aria-haspopup="menu"
               onclick={onpickermenu}
-              title="Who picks: ★ another {teams ? 'team' : 'player'}, ⏭ pass to the next seat (Shift+P), 🏁 roll for it">★ {words}</button
+              title="{words}: ★ another {teams ? 'team' : 'player'}, ⏭ pass to the next seat (Shift+P), 🏁 roll for it">★ {words}</button
             >{:else}{words}{/if}{/snippet}
         {#if picker}
           {@const words = pickerSays(game, session) ?? `${picker.name} picks`}

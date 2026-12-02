@@ -514,7 +514,8 @@
     const r = rulesRound;
     if (!r) return;
     set(r as RoundRules);
-    const ed = editorHasIt() ? app.game.rounds.find((x) => x.id === r.id) : undefined;
+    // (The app's copy of this game: the editor's, or a play-only file's own, as ⚖ Game rules' changes are kept.)
+    const ed = app.game.id === game.id ? app.game.rounds.find((x) => x.id === r.id) : undefined;
     if (ed && ed !== r) step(label, () => set(ed as RoundRules), { during: 'play' });
   }
   /** ⚖ Game rules mid-game (the host panel's ⚖ Rules): the same rules as before the game, in a window. */

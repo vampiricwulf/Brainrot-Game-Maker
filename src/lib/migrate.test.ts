@@ -992,6 +992,12 @@ describe('golden saved games (Forge Phase 1: every new field is optional)', () =
     expect(g.rounds.some((r: object) => 'picker' in r)).toBe(false);
   });
 
+  it('a version-1 Final goes by ⚖ Game rules for players at 0 or less, whatever its old game setting said (as it played)', () => {
+    const file = { ...V1_GAME_FILE, settings: { ...V1_GAME_FILE.settings, finalAllowNonPositive: false } };
+    const g = load(file);
+    expect(g.rounds.filter((r: { mode: string }) => r.mode === 'final').map((r: object) => 'nonPositive' in r || 'allowNonPositive' in r)).toEqual([false]);
+  });
+
   it('an older Final whose players at 0 or less sat it out still sits them out, by its own rule', () => {
     const file = JSON.parse(JSON.stringify(OLD_GAME_FILE));
     for (const r of file.rounds) if (r.mode === 'final') r.allowNonPositive = false;

@@ -86,6 +86,12 @@ describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’
     );
     // (No Final: the Classic Final isn't said.)
     expect(gameRulesGist(g.settings)).not.toContain('Classic Final');
+    const more = newGame();
+    Object.assign(more.settings, { currencySymbol: 'pts', defaultTimerSeconds: 20, timerAutoStart: false });
+    more.settings.roundIntro.categoryReveal = 'off';
+    expect(gameRulesGist(more.settings)).toBe(
+      '20 s countdown · 8 players at most · Negative scores · Points: 100 pts · Countdown started by hand · Round intro changed',
+    );
   });
 
   it('a round’s fold: its own rules, then the rest as ⚖ Game rules have them', () => {
