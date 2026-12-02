@@ -1842,6 +1842,8 @@ function renderBuzz(v: PhoneView): void {
     [cls, big, small] = by
       ? ['team', `${by} was first`, 'for your team · just a practice']
       : ['first', team && !v.answering.byYou ? 'Your team was first!' : 'You were first!', `First${ahead} · just a practice, no points`];
+    // (“Al was first for your team”: one sentence.)
+    whole = !!by;
   } else if (v.phase === 'answering' && v.answering?.you && team && !v.answering.byYou) {
     // Your team is answering: a teammate buzzed (or the host picked the team).
     const by = v.answering.by;
