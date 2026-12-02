@@ -762,7 +762,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    Who picks once a clue closes is the board round's own `picker` (left out: as ⚖ Scorer picks next says, `award` or
    `stay`; src/lib/picker.ts): `award`, a right answer takes the pick; `stay`, the picker keeps it; `seat`, ▦ Done ▶ board
    passes it to the seat after whoever picked the tile (the last seat wraps round to the first), the first seat picks as
-   the round is first entered, and a picker who leaves passes it to the next seat; `alternate`, a right answer takes
+   the round is first entered, and a picker who leaves passes it to the next seat (one who leaves while their tile is open: the close leaves it
+   there, so no seat is skipped); `alternate`, a right answer takes
    it, and after a clue nobody got right the seat after whoever picked it. ↩ Put back and ✓ Mark as played never move
    it, and Ctrl+Z on the close gives it back. The status line says the rule: "Maya picks (in seat order: Sam next)",
    "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", with **⏭** (Next picker) in

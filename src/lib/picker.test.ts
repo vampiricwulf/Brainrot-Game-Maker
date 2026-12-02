@@ -78,6 +78,14 @@ describe('seat order', () => {
     expect(pickerAfterClose(g, session({ players: [] }), false)).toBeUndefined();
   });
 
+  it('whoever picked the tile left while it was open: the pick their leaving passed on stays (no seat skipped)', () => {
+    const left = PLAYERS.filter((p) => p.id !== 'b');
+    expect(pickerAfterClose(game('seat'), session({ players: left, currentPickerId: 'c', tilePicker: 'b' }), false)).toBe('c');
+    expect(pickerAfterClose(game('alternate'), session({ players: left, currentPickerId: 'c', tilePicker: 'b' }), false)).toBe('c');
+    // (The last seat left: the first picks.)
+    expect(pickerAfterClose(game('seat'), session({ players: PLAYERS.slice(0, 2), currentPickerId: 'a', tilePicker: 'c' }), false)).toBe('a');
+  });
+
   it('alternate: the scorer keeps the pick the award gave; when nobody got it right, the next seat picks', () => {
     const g = game('alternate');
     expect(pickerAfterClose(g, session({ currentPickerId: 'c', tilePicker: 'a' }), true)).toBe('c');

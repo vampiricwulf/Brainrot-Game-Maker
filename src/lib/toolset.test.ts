@@ -1214,6 +1214,18 @@ describe('Who picks after a clue closes: the round’s picker policy', () => {
     expect(session.currentPickerId).toBe('a');
   });
 
+  it('the seat who picked the open tile leaves: the pick goes to the next seat and stays there as it closes', () => {
+    for (const policy of ['seat', 'alternate'] as const) {
+      const { game, session } = seats(policy);
+      session.currentPickerId = 'b';
+      play(game, session, 0);
+      removePlayer(session, 'b', game);
+      expect(session.currentPickerId).toBe('c');
+      closeClue(session, game);
+      expect(session.currentPickerId).toBe('c');
+    }
+  });
+
   it('alternate: the scorer picks; after a clue nobody got right, the seat after whoever picked it', () => {
     const { game, session, id } = seats('alternate');
     session.currentPickerId = 'a';

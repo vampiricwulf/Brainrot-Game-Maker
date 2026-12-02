@@ -32,6 +32,7 @@ export function awardMovesPicker(game: Game, roundIdx: number): boolean {
  * Who picks once the open clue closes (`anyRight`: someone got it right on it). 'seat': the seat after whoever picked
  * this tile (Session.tilePicker; in an older save, the picker now). 'alternate': the scorer picks (the award moved the
  * pick already), and when nobody got it right, the seat after whoever picked it. 'award' and 'stay': the picker now.
+ * Whoever picked it gone (removePlayer passed the pick on to the seat after them): the picker now, so no seat is skipped.
  */
 export function pickerAfterClose(
   game: Game,
@@ -39,8 +40,11 @@ export function pickerAfterClose(
   anyRight: boolean,
 ): Id | undefined {
   const policy = pickerPolicy(game, session.currentRound);
-  if (policy === 'seat' || (policy === 'alternate' && !anyRight)) return nextInTurn(turnOrderOf(session), session.tilePicker ?? session.currentPickerId);
-  return session.currentPickerId;
+  if (policy !== 'seat' && !(policy === 'alternate' && !anyRight)) return session.currentPickerId;
+  const order = turnOrderOf(session);
+  // (Whoever picked it left while it was open: their leaving passed the pick to the seat after them already.)
+  if (session.tilePicker && !order.includes(session.tilePicker)) return session.currentPickerId;
+  return nextInTurn(order, session.tilePicker ?? session.currentPickerId);
 }
 
 /** Who picks first in round `roundIdx` when its policy says so (the first seat, in a 'seat' round), else nobody yet. */
