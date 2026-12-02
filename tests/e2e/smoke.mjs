@@ -1151,10 +1151,15 @@ await page.keyboard.press('Escape');
 await boardIn(page).waitFor();
 
 // Closing a tile and putting one back are steps too: Ctrl+Z first opens the tile closed last again (as it was), then
-// takes back putting it back; Ctrl+Y twice closes it again.
+// (asking first, as that's from before the clue) takes back putting it back; Ctrl+Y twice closes it again.
 await page.keyboard.press('Control+z');
 await page.locator('.full').waitFor();
 assert((await toastsIn(page).innerText()).includes('Undid Memes $200 closed'), 'Ctrl+Z first opens the tile closed last again');
+await page.keyboard.press('Control+z');
+assert(
+  (await toastsIn(page).innerText()) === 'Undo Memes $200 back on the board (from before this clue)? Ctrl+Z again',
+  `on the clue, Ctrl+Z for a step from before it asks first (${await toastsIn(page).innerText()})`,
+);
 await page.keyboard.press('Control+z');
 assert((await toastsIn(page).innerText()).includes('Undid Memes $200 back on the board'), 'then takes back the tile put back');
 await page.keyboard.press('Control+Shift+z');

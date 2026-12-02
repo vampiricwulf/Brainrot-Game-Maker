@@ -3610,6 +3610,24 @@
     else toast('Nothing to undo');
   }
 
+  /** When Ctrl+Z last asked about a step from before the open clue (see undoKey). */
+  let undoAskedAt = 0;
+  /**
+   * Ctrl+Z. On an open clue with nothing in it to undo yet, the next step is from before it (a tile marked played minutes
+   * ago): the first press asks, the second (within a few seconds) undoes it. A reflex Ctrl+Z never changes something
+   * unrelated unseen. (↶ Undo, the stage's menu and 📜 Log go straight on.)
+   */
+  function undoKey(): void {
+    const next = nextUndo(session);
+    const at = session.phase === 'clue' ? session.clueAt : undefined;
+    if (next && at !== undefined && next.ts < at && undoText && Date.now() - undoAskedAt > 5000) {
+      undoAskedAt = Date.now();
+      return hint(`Undo ${undoText} (from before this clue)? Ctrl+Z again`, 5000);
+    }
+    undoAskedAt = 0;
+    doUndo();
+  }
+
   function doRedo(): void {
     const text = redoOnce();
     if (text) toast(`Redid ${text}`);
@@ -5282,7 +5300,7 @@
     if ((e.ctrlKey || e.metaKey) && k === 'z') {
       e.preventDefault();
       if (e.shiftKey) doRedo();
-      else doUndo();
+      else undoKey();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && k === 'y') {

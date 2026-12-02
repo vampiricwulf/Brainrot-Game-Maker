@@ -1663,7 +1663,7 @@ moves something adds its line there. The main keys:
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🎲 Roll for it, never asking) · `S` scoreboard overlay | Tools |
 | `U` | Buzzer mode: open the buzzers |
 | `P`, then `1`–`9` | Set current picker to player N |
-| `Ctrl+Z` / `Ctrl+Shift+Z` (`Ctrl+Y`) | Undo / redo (scores, moves, tiles, the Final…) |
+| `Ctrl+Z` / `Ctrl+Shift+Z` (`Ctrl+Y`) | Undo / redo (scores, moves, tiles, the Final…). On a clue with nothing in it to undo yet, `Ctrl+Z` for a step from before it asks first ("Undo Sports $1,000 marked as played (from before this clue)? Ctrl+Z again") |
 | `A` / `Shift+A` | Open or focus the audience window / the scores-only window |
 | `L` · `H` · `F` · `?` | Log · hide host controls · full-screen · the key list |
 

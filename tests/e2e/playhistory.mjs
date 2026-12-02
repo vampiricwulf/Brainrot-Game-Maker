@@ -83,6 +83,20 @@ try {
   assert(!(await isUsed(1)) && (await toast()).includes('Undid Category 2 $200 marked as played'), 'Ctrl+Z puts the tile back');
   await page.keyboard.press('Control+Shift+z');
   assert(await isUsed(1), 'Ctrl+Shift+Z marks it again');
+  // On an open clue with nothing in it to undo, a Ctrl+Z for a step from before it asks first; Ctrl+Z again does it.
+  await tile(0).click();
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
+  await page.keyboard.press('Control+z');
+  assert(
+    (await toast()) === 'Undo Category 2 $200 marked as played (from before this clue)? Ctrl+Z again',
+    `a Ctrl+Z on a clue for a step from before it asks first (${await toast()})`,
+  );
+  await page.keyboard.press('Control+z');
+  assert((await toast()).includes('Undid Category 2 $200 marked as played'), 'Ctrl+Z again undoes it');
+  await page.keyboard.press('Control+Shift+z');
+  await page.keyboard.press('Shift+Escape');
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  assert(await isUsed(1), 'Ctrl+Shift+Z marks it again, on the clue too');
 
   // 0 selects everyone (a group award is 0, then Enter), Esc clears the selection.
   await page.keyboard.press('0');

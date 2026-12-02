@@ -66,7 +66,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['K or B', 'Cover: viewers see only a “Be right back” card, and the countdown and the clue’s video wait (again: uncover)'],
       ['T', 'Start / pause the countdown, anywhere (the seconds typed in the status line’s ⏱️ box, where a countdown fits)'],
       ['Shift+T', '10 more seconds on the countdown (none up: start one, as T)'],
-      ['Ctrl+Z', 'Undo the last change: a score, a move, a stat or item, a tile, the picker, the turn order, Players or the Final'],
+      [
+        'Ctrl+Z',
+        'Undo the last change: a score, a move, a stat or item, a tile, the picker, the turn order, Players or the Final (on a clue, one from before it asks first: Ctrl+Z again)',
+      ],
       ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'],
       [
         'Right-click a player',
