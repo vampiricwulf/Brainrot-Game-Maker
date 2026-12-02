@@ -1011,7 +1011,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   card or a 🎭 part and who's dealt in, the Final's wager and reveal rows, ✍ answers' rows, a wheel's "Who was it for?", a
   score card's players, a shop's buyer) opens the same menu (`data-player-id`), headed by the name only (never a card's
   or a part's). `Shift+F10` or the menu key on the button opens it under it, and `Esc` gives the button the keys back;
-  a long press on a touch screen opens it too, and the tap that ends the press is dropped (longpress.ts). In a box over
+  a long press on a touch screen opens it too, and the tap that ends the press is dropped, its mouse-down too, so the
+  menu stays open when the finger lifts (longpress.ts). In a box over
   the panel (🤫 Send a card…, 🎭 Deal…) the menu opens over the box, which stays open. A box to type in keeps the
   browser's menu. Its items show their keys (Select `2`, ★ Make the picker `P, 2`, the Final's ✔ Right `C`). One order
   everywhere: (1) this moment's verbs for them, each a box's own action (slots.svelte.ts `offerPlayerVerbs`, and Play's

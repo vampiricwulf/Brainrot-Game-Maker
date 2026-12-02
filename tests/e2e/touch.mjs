@@ -13,7 +13,14 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  addClassicRounds,
   addPlayers,
+  boardTilesIn,
+  hostPanelIn,
+  menuLines,
+  openMenu,
+  playerRowsIn,
+  playWithPlayers,
   failureShots,
   startBuzzer,
   startRoomOn,
@@ -311,6 +318,41 @@ try {
     'with a mouse, a space at a time: its keys as before',
   );
   assertEq(mouseStep.first, 'Ann’s turn: → the way on (Enter, or click the space on the stage).', 'and its turn box says Enter');
+
+  // ---------- A long press while hosting, by a real finger (CDP touch) ----------
+  section('A long press on a player or a board tile while hosting on a tablet: its menu stays open when the finger lifts');
+  {
+    const { ctx, page } = await open({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+    await addClassicRounds(page);
+    await playWithPlayers(page, 2);
+    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    await page.getByRole('button', { name: 'Skip intro' }).click();
+    await boardTilesIn(page).first().waitFor();
+    await hostPanelIn(page).waitFor();
+    const cdp = await ctx.newCDPSession(page);
+    /** A finger held still on `target`'s middle for 900 ms, then lifted, as a touch screen sends it (the browser's own
+     * pointer, touch and compat mouse events). @param {import('playwright-core').Locator} target */
+    const hold = async (target) => {
+      const b = await target.boundingBox();
+      if (!b) throw new Error('nothing to press');
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+      await page.waitForTimeout(900);
+      await openMenu(page).waitFor();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(400);
+    };
+    for (const [what, target] of /** @type {[string, import('playwright-core').Locator][]} */ ([
+      ['a player in the host panel', playerRowsIn(page).nth(1).locator('.sel')],
+      ['a board tile', boardTilesIn(page).first()],
+    ])) {
+      await hold(target);
+      const lines = (await openMenu(page).isVisible()) ? await menuLines(page) : [];
+      assert(lines.length > 1, `${what}: a long press opens its menu, still open once the finger lifts (${lines.slice(0, 3).join(' | ')})`);
+      await page.keyboard.press('Escape');
+      await openMenu(page).waitFor({ state: 'detached' });
+    }
+    await ctx.close();
+  }
 
   // ---------- A phone ----------
   {

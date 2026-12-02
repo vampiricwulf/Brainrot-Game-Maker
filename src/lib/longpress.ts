@@ -1,6 +1,7 @@
 // A long press on a touch screen opens what a right-click opens (a player's menu, the stage's): `use:longPress` on the
 // part of the page that has menus. A finger held still that long sends a right-click where it is, and the tap that ends
-// the press is dropped, so it never presses what the menu opened over. (Where the browser sends its own right-click for
+// the press is dropped, so it never presses what the menu opened over (nor does the mouse-down a browser sends with it
+// take the keys off the menu, which would close it). (Where the browser sends its own right-click for
 // a long press, that one goes and this one doesn't.)
 
 /** How long a finger is held still for a menu. */
@@ -66,6 +67,13 @@ export function longPress(node: HTMLElement): { destroy: () => void } {
     e.preventDefault();
     e.stopPropagation();
   }
+  /**
+   * The mouse-down a touch screen sends as the finger lifts (any new press starts with a pointerdown, which ends
+   * `opened`): it would put the keys on what's under the finger, and the menu, losing them, would close.
+   */
+  function mouseDown(e: MouseEvent): void {
+    if (opened) e.preventDefault();
+  }
   addEventListener('pointerdown', anyDown, true);
   addEventListener('pointermove', move, true);
   addEventListener('pointerup', end, true);
@@ -73,6 +81,7 @@ export function longPress(node: HTMLElement): { destroy: () => void } {
   node.addEventListener('contextmenu', native, true);
   // (On the window: the menu may have opened under the finger, outside this part of the page.)
   addEventListener('click', click, true);
+  addEventListener('mousedown', mouseDown, true);
   return {
     destroy() {
       stop();
@@ -82,6 +91,7 @@ export function longPress(node: HTMLElement): { destroy: () => void } {
       removeEventListener('pointercancel', end, true);
       node.removeEventListener('contextmenu', native, true);
       removeEventListener('click', click, true);
+      removeEventListener('mousedown', mouseDown, true);
     },
   };
 }
