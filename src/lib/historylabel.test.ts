@@ -929,3 +929,16 @@ describe('Forge Phase 1: ⚖ Game rules’ placement points', () => {
     expect(describeStep(diff(set, cleared), set, cleared).label).toBe('Rule: Placement points = N down to 1');
   });
 });
+
+describe('Forge Phase 1: a slide thing’s secret is not an item’s', () => {
+  it('a shape (an “item” on a slide) made secret reads as before, not “host only”', () => {
+    const before = sample();
+    const shape = newShapeEl('rect');
+    board(before).categories[0].clues[0].questionSlide.elements.push(shape);
+    const after = structuredClone(before);
+    board(after).categories[0].clues[0].questionSlide.elements.at(-1)!.secret = true;
+    const label = describeStep(diff(before, after), before, after).label;
+    expect(label).toMatch(/secret/);
+    expect(label).not.toContain('host only');
+  });
+});

@@ -1098,10 +1098,11 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
   }
 
   // A stat's ticks and an item's who sees it (📊 Stats & items), each said of the stat or the item.
-  if (at.noun === 'stat' && k === 'onPlates' && !several) return v ? `Put ${what(at)} on the score plates` : `Took ${what(at)} off the score plates`;
-  if (at.noun === 'stat' && k === 'neverDown' && !several)
+  if (top === 'statFields' && at.noun === 'stat' && k === 'onPlates' && !several)
+    return v ? `Put ${what(at)} on the score plates` : `Took ${what(at)} off the score plates`;
+  if (top === 'statFields' && at.noun === 'stat' && k === 'neverDown' && !several)
     return v ? `${cap(what(at))} never goes down from play` : `${cap(what(at))} goes down from play again`;
-  if (at.noun === 'item' && k === 'secret' && !several) return v ? `Made ${what(at)} host only` : `Made ${what(at)} seen by everyone`;
+  if (top === 'items' && at.noun === 'item' && k === 'secret' && !several) return v ? `Made ${what(at)} host only` : `Made ${what(at)} seen by everyone`;
   if (typeof k === 'string' && TOGGLES[k] && (typeof v === 'boolean' || v === undefined) && !several) {
     const who = at.name.trim() ? `“${short(at.name)}”` : `the ${nounOf(at)}`;
     return TOGGLES[k](!!v, who);

@@ -14,7 +14,10 @@ import {
   menuLines,
   openGameFile,
   openMenu,
+  roundRulesIn,
+  roundTabsIn,
   section,
+  setRoundRule,
   stageBoxIn,
   stored,
   toolsRowIn,
@@ -328,6 +331,24 @@ try {
   const boss = page.locator('[data-place^="stat:"]').nth(1);
   assert((await boss.getByLabel('Boss HP: whose it is').inputValue()) === 'opponent', 'Boss HP is an opponent’s');
   assert((await boss.getByLabel('Boss HP: the opponent’s name').inputValue()) === 'The Boss', 'named The Boss');
+
+  section('The editor: a board’s Big number on the plates, saved, undone and redone, kept after a reload');
+  const tixId = (await saved()).statFields?.[0]?.id;
+  await roundTabsIn(page).first().click();
+  const headline = roundRulesIn(page).first().locator('[data-round-headline]');
+  const options = await headline.locator('option').evaluateAll((els) => els.map((el) => el.textContent?.trim()));
+  assert(options.includes('Tickets') && !options.includes('Boss HP'), `it offers each player’s own Tickets, not the Boss’s HP (${options})`);
+  await setRoundRule(page, '[data-round-headline]', tixId);
+  const savedHeadline = async () => (await saved()).rounds?.[0]?.headline;
+  await until(async () => (await savedHeadline()) === tixId, { timeout: 10_000, every: 100 });
+  await roundRulesIn(page).first().locator('summary').click();
+  await page.keyboard.press('Control+z');
+  await until(async () => (await savedHeadline()) === undefined, { timeout: 10_000, every: 100 });
+  await page.keyboard.press('Control+y');
+  await until(async () => (await savedHeadline()) === tixId, { timeout: 10_000, every: 100 });
+  await page.reload();
+  await headline.waitFor({ state: 'attached' });
+  assert((await headline.inputValue()) === tixId, 'kept after a reload');
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {
