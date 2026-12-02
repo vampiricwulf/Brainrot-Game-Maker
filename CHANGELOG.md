@@ -20,7 +20,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Removed
 
-- The **📊 Scoreboard** button on the tools row. `S` still puts the scoreboard on screen (and takes it off), with 📋 Copy standings.
+- The **📊 Scoreboard** button on the tools row. `S` still puts the scoreboard on screen (and takes it off), with 📋 Copy standings. (92e6b7c6)
 
 ## 2026-12-02
 
