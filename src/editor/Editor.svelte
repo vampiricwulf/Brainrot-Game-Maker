@@ -2044,6 +2044,20 @@
   .first-round .sample {
     border-color: var(--accent);
   }
+  /* (These two whole games have their icon beside their words, not above them: side by side their words take two lines,
+     and a line for the icon too would push 📂 Open a game… off a 1280×720 window with a wide font such as CI's.) */
+  .first-round .samples > button {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    justify-items: start;
+    column-gap: 12px;
+    row-gap: 4px;
+  }
+  .first-round .samples > button > .icon {
+    grid-row: span 2;
+    line-height: 1.2;
+  }
   .first-round .icon {
     font-size: 28px;
   }

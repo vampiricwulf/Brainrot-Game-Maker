@@ -11,6 +11,7 @@ How to add to it: commit the line with the change (or the merge that brings it i
 `### Removed`, in plain words for the people who make and host games. Once the commit hashes are known, add them to the
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
+- The first screen's ✨ Try a sample game and 🏫 Classroom board have their icon beside their words, not above them, so 📂 Open a game… is in view again under a notice in a 1280×720 window with a wider font (as on some Linux desktops).
 
 ## Unreleased
 
