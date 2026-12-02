@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_OWNER, newGame, newId, newRound, newTextEl, type BoardRound, type FinalRound, type Game, type Session, type Shop } from './model';
+import { HOST_VIEWER } from './visibility';
 import {
   applyScore,
   backToBoard,
@@ -616,6 +617,16 @@ describe('worn items', () => {
     for (const e of inventory(session, 'a').filter((e) => e.item === 'sword')) e.equipped = true;
     expect(inventory(session, 'a').filter((e) => e.equipped)).toHaveLength(2);
     expect(wornItems(game, session, 'a').map((d) => d.id)).toEqual(['sword']);
+  });
+
+  it('a 🔒 secret one worn never shows on the stage (it would name it on stream), only to the host', () => {
+    const { game, session } = setup();
+    game.items!.push({ id: 'crown', name: 'Cursed crown', stackable: false, secret: true, wearable: { slot: 'head' } });
+    giveItem(game, session, 'a', 'sword', 1);
+    giveItem(game, session, 'a', 'crown', 1);
+    for (const e of inventory(session, 'a')) e.equipped = true;
+    expect(wornItems(game, session, 'a').map((d) => d.id)).toEqual(['sword']);
+    expect(wornItems(game, session, 'a', HOST_VIEWER).map((d) => d.id)).toEqual(['sword', 'crown']);
   });
 });
 

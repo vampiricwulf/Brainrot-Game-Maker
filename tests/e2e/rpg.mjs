@@ -169,6 +169,17 @@ async function secretCard() {
         !last.includes('Doom ='),
       `one window: Ann's card shows her Sword, but not the secret item's name nor her host-only Doom (${masked.replace(/\s+/g, ' ')}; ${last})`,
     );
+    // The stage never names them (it asks visibility.ts): the stats strip, and Ann's sheet on screen, with her Sword
+    // but neither the secret ring (not even as "an item") nor her host-only Doom.
+    await ann.getByRole('button', { name: "Show Ann's sheet on screen" }).click();
+    await stageBoxIn(p).getByText('Inventory').waitFor();
+    const stage = await stageBoxIn(p).innerText();
+    assert(
+      !stage.includes('Cursed ring') && !stage.includes('Doom') && !stage.includes('an item') && stage.includes('Sword') && stage.includes('HP'),
+      `one window: the stage shows Ann's Sword and HP, never the secret ring nor Doom (${stage.replace(/\s+/g, ' ')})`,
+    );
+    await p.keyboard.press('Escape');
+    await stageBoxIn(p).getByText('Inventory').waitFor({ state: 'detached' });
     // The steps' words in one window don't name it either (📜 Log, Undo's tooltip).
     await p.keyboard.press('Control+z');
     await p.keyboard.press('Control+z');

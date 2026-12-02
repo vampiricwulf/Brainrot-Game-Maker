@@ -29,6 +29,7 @@ import type { UndoStep } from './timeline';
 import type { Problem } from './validate';
 import { floored, type ScoreSource } from './rules';
 import { nextInTurn, pickerAfterClose, turnOrderOf } from './picker';
+import { itemSeenBy, STAGE_VIEWER, type Viewer } from './visibility';
 
 export { ownerKey };
 
@@ -1054,14 +1055,16 @@ export function wornPlace(w: Wearable): { x: number; y: number; w: number; rotat
   return { x: w.x ?? d.x, y: w.y ?? d.y, w: w.w ?? d.w, rotate: w.rotate ?? 0, behind: !!w.behind };
 }
 
-/** The worn items a player has equipped (their catalog entries). */
-export function wornItems(game: Game, session: Session, playerId: string): ItemDef[] {
+/**
+ * The worn items a player has equipped (their catalog entries) that `viewer` sees: on the stage (by default), not a
+ * 🔒 secret one, which would show on stream on the avatar.
+ */
+export function wornItems(game: Game, session: Session, playerId: string, viewer: Viewer = STAGE_VIEWER): ItemDef[] {
   return (
     inventory(session, playerId)
       .filter((e) => e.equipped)
       .map((e) => itemDef(game, e.item))
-      // (Not a secret one: it would show on stream on the avatar, though the sheet keeps it out of the list.)
-      .filter((d): d is ItemDef => !!d?.wearable && !d.secret)
+      .filter((d): d is ItemDef => !!d?.wearable && itemSeenBy(d, viewer, playerId))
       // Two copies of one item worn show once: AvatarToken keys its gear by item id, and a repeated key would throw and stop every update.
       .filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i)
   );

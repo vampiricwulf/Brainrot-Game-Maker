@@ -1,16 +1,18 @@
-<!-- One player's full sheet for the audience: avatar, score, every stat that isn't host-only, and their inventory. -->
+<!-- One player's full sheet for the audience: avatar, score, every stat that isn't host-only, and their inventory (but secret items). -->
 <script lang="ts">
   import { textOn } from '../../lib/colors';
   import { mediaUrls } from '../../lib/media.svelte';
   import { formatPoints, type Game, type Session } from '../../lib/model';
   import { score } from '../../lib/session';
-  import { entryName, formatStat, inventory, itemDef, statFields, statValue, wornItems } from '../../lib/toolset';
+  import { entryName, formatStat, inventory, itemDef, statValue, wornItems } from '../../lib/toolset';
+  import { shownItems, shownStats, STAGE_VIEWER } from '../../lib/visibility';
   import AvatarToken from '../../lib/rpg/AvatarToken.svelte';
 
   let { game, session, playerId }: { game: Game; session: Session; playerId: string } = $props();
   const p = $derived(session.players.find((x) => x.id === playerId));
-  const fields = $derived(statFields(game).filter((f) => f.audience !== 'hidden'));
-  const items = $derived(inventory(session, playerId).filter((e) => !itemDef(game, e.item)?.secret));
+  // (On the stage: never a 🔒 host-only stat, and never a 🔒 secret item, not even as "an item".)
+  const fields = $derived(shownStats(game, STAGE_VIEWER, 'sheet', playerId));
+  const items = $derived(shownItems(game, inventory(session, playerId), STAGE_VIEWER, playerId));
 </script>
 
 {#if p}
