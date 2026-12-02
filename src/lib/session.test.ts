@@ -2223,7 +2223,8 @@ describe('Forge Phase 1 session fields in saved games', () => {
 
   it('an older session loads unchanged: no stake, rank or answers wall appears', () => {
     const { game, session } = played();
-    migrateSession(session, game);
+    // (The round on screen counts as shown, as a session saved now has it.)
+    session.introducedRounds = [0];
     const before = JSON.stringify(session);
     migrateSession(session, game);
     expect(JSON.stringify(session)).toBe(before);

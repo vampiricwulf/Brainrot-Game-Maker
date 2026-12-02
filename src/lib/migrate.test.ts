@@ -302,6 +302,9 @@ describe('hand-edited games', () => {
     addSampleGame(game);
     for (const t of TEMPLATES) game.rounds.push(t.make(game));
     expect(allIds(migrateGame(plain(game)))).toEqual(allIds(plain(game)));
+    // (Their stats say where they show: none goes host only on a save and reload.)
+    expect(game.statFields?.length).toBeTruthy();
+    expect(migrateGame(plain(game)).statFields).toEqual(plain(game).statFields);
   });
 
   it('reads a clue type it doesn’t know as a plain clue (a Daily Double’s as one), and numbers written as text as numbers', () => {
