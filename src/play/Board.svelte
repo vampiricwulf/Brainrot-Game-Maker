@@ -364,11 +364,17 @@
   .tile:focus-visible {
     --ring-k: clamp(1, 1 / var(--stage-scale, 1), 3);
     --tile-ring: inset 0 0 0 calc(6px * var(--ring-k)) rgba(0, 0, 0, 0.6);
-    /* (Up to a whole px: browsers draw an outline's width cut down to one. A browser without round(): its own size.) */
+    /* (A browser without round(): its own size. Not a second declaration here: with a var() in it, that one would win
+       when the CSS is read and then leave no ring at all.) */
     outline: 3px solid #fff;
     outline-offset: -9px;
-    outline: round(up, calc(3px * var(--ring-k)), 1px) solid #fff;
-    outline-offset: calc(-6px * var(--ring-k) - round(up, calc(3px * var(--ring-k)), 1px));
+  }
+  /* (Up to a whole px: browsers draw an outline's width cut down to one.) */
+  @supports (outline-width: round(up, 3.5px, 1px)) {
+    .tile:focus-visible {
+      outline: round(up, calc(3px * var(--ring-k)), 1px) solid #fff;
+      outline-offset: calc(-6px * var(--ring-k) - round(up, calc(3px * var(--ring-k)), 1px));
+    }
   }
   /* (Drawn content: never in the tile's text, so the host's stage reads as the audience's.) */
   .tile.host-mark::after {

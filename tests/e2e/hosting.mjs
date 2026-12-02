@@ -684,6 +684,27 @@ try {
     moved[1] === 'solid' && moved[2] === 'rgb(255, 255, 255)' && moved[3] >= 2.95 && moved[4] < 0.9,
     `…until the host moves them with the arrow keys: then the tile they're on shows it, a white ring plain on a blue tile, at least 3 screen px on a scaled-down stage (${was} → ${moved.join(', ')})`,
   );
+  // A browser without CSS round() still draws it: the plain 3px ring is its own rule, and the round() one only in an
+  // @supports for it (a var() in the same rule would win at parse time and leave no ring at all there).
+  const ringRules = await page.evaluate(() => {
+    const out = [];
+    const walk = (rules, cond) => {
+      for (const r of rules) {
+        // (A style rule has cssRules too, for nesting: it's looked at first.)
+        if (r instanceof CSSStyleRule) {
+          if (/\.tile(\.svelte-[\w-]+)?:focus-visible$/.test(r.selectorText) && r.style.outline)
+            out.push({ cond, width: r.style.getPropertyValue('outline-width'), outline: r.style.outline });
+        } else if (r instanceof CSSSupportsRule) walk(r.cssRules, r.conditionText);
+        else if ('cssRules' in r) walk(r.cssRules, cond);
+      }
+    };
+    for (const s of document.styleSheets) walk(s.cssRules, null);
+    return out;
+  });
+  assert(
+    ringRules.some((r) => !r.cond && r.width === '3px') && ringRules.every((r) => !r.outline.includes('round(') || (r.cond ?? '').includes('round(')),
+    `a browser without round() keeps the plain 3px ring: round() only under @supports (${JSON.stringify(ringRules)})`,
+  );
   await page.keyboard.press('l');
   const log = page.locator('aside.in-panel');
   await log.waitFor();
