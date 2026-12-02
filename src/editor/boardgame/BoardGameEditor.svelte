@@ -56,6 +56,7 @@
   import { RememberedFold } from '../../lib/fold.svelte';
   import ToolPopup, { freeName, newTool } from '../tools/ToolPopup.svelte';
   import { newWheel } from '../../lib/tools';
+  import RoundRulesFields from '../RoundRulesFields.svelte';
 
   let { round }: { round: BoardGameRound } = $props();
   const game = $derived(app.game);
@@ -857,6 +858,7 @@
     <label class="check small"><input type="checkbox" bind:checked={round.winPublic} /> Show it on the board</label>
     <label class="field grow">Host notes (off stream, except in a single window)<input bind:value={round.hostNotes} data-field="round-notes" /></label>
   </div>
+  <RoundRulesFields {round} />
 
   <!-- Which part of the board to edit: buttons that say which is shown (not tabs, which promise arrow keys). -->
   <div class="tabs" role="group" aria-label="Edit">

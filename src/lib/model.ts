@@ -2488,7 +2488,7 @@ function repairGame(g: Game): void {
   for (const k of ['missesFree', 'finalClassic'] as const) if (g.settings[k] !== undefined && g.settings[k] !== true) delete g.settings[k];
   if (g.settings.plates !== undefined && g.settings.plates !== 'none' && g.settings.plates !== 'items') delete g.settings.plates;
   if (g.settings.placement !== undefined) {
-    const table = placementTable(g.settings.placement);
+    const table = savedPlacement(g.settings.placement);
     if (table) g.settings.placement = table;
     else delete g.settings.placement;
   }
@@ -2695,7 +2695,7 @@ function repairSoundCues(g: Game): void {
 }
 
 /** The round rules each kind of round has (RoundRules, and a board's picker). */
-const ROUND_RULES: Record<RoundMode, readonly string[]> = {
+export const ROUND_RULES: Record<RoundMode, readonly (keyof RoundRules | 'picker')[]> = {
   board: ['missesFree', 'placement', 'headline', 'picker'],
   slides: ['placement', 'headline'],
   rpg: ['missesFree', 'placement', 'headline'],
@@ -2707,7 +2707,7 @@ const ROUND_RULES: Record<RoundMode, readonly string[]> = {
  * A placement table as saved: whole points from 0 to MAX_POINTS, cut to MAX_PLAYERS places. One that isn't (a place
  * that isn't one, or none at all) is no table: dropping a bad place would pay the places after it wrongly.
  */
-function placementTable(v: unknown): Placement | undefined {
+export function savedPlacement(v: unknown): Placement | undefined {
   if (!Array.isArray(v) || !v.length || !v.every((n) => Number.isSafeInteger(n) && n >= 0 && n <= MAX_POINTS)) return undefined;
   return v.length > MAX_PLAYERS ? v.slice(0, MAX_PLAYERS) : v;
 }
@@ -2719,7 +2719,7 @@ function repairRoundRules(r: Round): void {
   for (const k of ['missesFree', 'placement', 'headline', 'picker'] as const) if (o[k] !== undefined && !has.includes(k)) delete o[k];
   if (o.missesFree !== undefined && typeof o.missesFree !== 'boolean') delete o.missesFree;
   if (o.placement !== undefined) {
-    const table = placementTable(o.placement);
+    const table = savedPlacement(o.placement);
     if (table) o.placement = table;
     else delete o.placement;
   }

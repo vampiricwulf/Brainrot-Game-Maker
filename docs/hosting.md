@@ -19,7 +19,8 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
   someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the picker**, or
   `P` then their number). After that it says who picks: "Maya picks · pick a tile" ("Maya picks (keeps the pick)" with
   ⚖ Game rules › Scorer picks next off). `Shift+P` passes the pick to the next player (the last one wraps round to the
-  first).
+  first). A board can have its own rule, in the editor on its page under ⚖ This round's rules › Who picks: in seat order
+  the first player picks first and the pick goes round the table after each clue, whoever got it.
 
 ### Rules
 

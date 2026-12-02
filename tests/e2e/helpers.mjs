@@ -227,6 +227,24 @@ export async function addClassicRounds(page) {
 }
 
 /**
+ * Set one of the open round's ⚖ This round's rules in the editor (`field`: its box, as `[data-round-…]`; `value`: an
+ * option's value, or the words typed in a box), the fold opened first if it's closed.
+ * @param {Page} page
+ * @param {string} field
+ * @param {string} value
+ */
+export async function setRoundRule(page, field, value) {
+  const fold = roundRulesIn(page).first();
+  if (!(await fold.evaluate((el) => /** @type {HTMLDetailsElement} */ (el).open))) await fold.locator('summary').click();
+  const box = fold.locator(field);
+  if ((await box.evaluate((el) => el.tagName)) === 'SELECT') await box.selectOption(value);
+  else {
+    await box.fill(value);
+    await box.press('Tab');
+  }
+}
+
+/**
  * The open board wants no Daily Doubles (none go on at random when the game starts).
  * @param {Page} page
  */
@@ -634,6 +652,8 @@ export const finalControlsIn = hook('data-final-controls');
 export const roundNavIn = hook('data-round-nav');
 /** The editor's round tabs, one per round, in the side nav (`nav > button.round-tab`). */
 export const roundTabsIn = hook('data-round-tab');
+/** The editor's ⚖ This round's rules fold, on a round's page (`.round-rules`). */
+export const roundRulesIn = hook('data-round-rules');
 /** The app's status bar at the bottom: the phone room, the saved game, the stream window (`.status-bar`). */
 export const statusBarIn = hook('data-status-bar');
 /** The slide editor's inspector, beside the canvas (`.insp`). */

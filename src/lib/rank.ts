@@ -1,6 +1,6 @@
 // 🏅 Rank (Forge Phase 1): placement points for 1st, 2nd, 3rd…, ties, players who sat out, and how a ranking is told.
 // Pure functions, unit-tested in rank.test.ts.
-import { formatPoints, type Game, type Id, type RoundRules } from './model';
+import { formatPoints, savedPlacement, type Game, type Id, type Placement, type RoundRules } from './model';
 
 /**
  * Round `roundIdx`'s placement table for `places` places: its own (RoundRules.placement), else the game's (⚖ Game
@@ -78,3 +78,19 @@ export function rankText(
   ];
   return `${heading}: ${parts.join(', ')}`;
 }
+
+/**
+ * A placement table as typed in ⚖ Game rules or a round's rules ("5, 3, 2, 1, 0"; spaces or slashes do too): its points
+ * (at most MAX_PLAYERS places, as loading keeps it), `undefined` when blank (the default), or null when it can't be one
+ * (a place that isn't a whole number, 0 or more).
+ */
+export function readPlacement(text: string): Placement | undefined | null {
+  const t = text.trim();
+  if (!t) return undefined;
+  const parts = t.split(/\s*[,/]\s*|\s+/);
+  if (parts.some((p) => !/^\d+$/.test(p))) return null;
+  return savedPlacement(parts.map(Number)) ?? null;
+}
+
+/** A placement table as the boxes show it ("5, 3, 2, 1, 0"; none: ''). */
+export const placementWords = (table: readonly number[] | undefined): string => (table ? table.join(', ') : '');

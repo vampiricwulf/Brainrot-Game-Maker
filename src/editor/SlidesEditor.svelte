@@ -8,6 +8,7 @@
   import { followClueText } from '../lib/cluetext';
   import SlideEditor from './slide/SlideEditor.svelte';
   import SlideTabs, { slideKeyOf } from './SlideTabs.svelte';
+  import RoundRulesFields from './RoundRulesFields.svelte';
 
   let { round }: { round: SlidesRound } = $props();
   // (SlideTabs' Answer side never opens here.)
@@ -43,6 +44,8 @@
       Host notes (off stream, except in a single window)
       <textarea rows="1" data-field="round-notes" value={round.hostNotes ?? ''} oninput={(e) => (round.hostNotes = e.currentTarget.value)}></textarea>
     </label>
+    <!-- (On the fields' line, so the slide under them keeps its room.) -->
+    <RoundRulesFields {round} />
   </div>
   <SlideTabs
     holder={round}

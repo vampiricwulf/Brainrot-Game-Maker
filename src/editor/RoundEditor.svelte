@@ -75,6 +75,7 @@
   import ClueImport from './ClueImport.svelte';
   import { isWholeSheet, pasteColumn } from '../lib/clueimport';
   import { oneShot } from '../lib/oneshot';
+  import RoundRulesFields from './RoundRulesFields.svelte';
 
   let { round }: { round: BoardRound } = $props();
   /** The clue open in the clue editor, by ids (an undo that puts a category back moves the others along). */
@@ -1105,6 +1106,7 @@
     </div>
   </div>
 </div>
+<div class="rules-row"><RoundRulesFields {round} /></div>
 
 {#if tileDrop && dropAt}
   {@const n = tileDrop.files.length}
@@ -1336,6 +1338,9 @@
 </div>
 
 <style>
+  .rules-row {
+    margin: 0 0 8px;
+  }
   .head {
     display: flex;
     gap: 12px;

@@ -20,7 +20,9 @@ import {
   openGameFile,
   playerRowsIn,
   quick,
+  roundRulesIn,
   section,
+  setRoundRule,
   stageBoxIn,
   stored,
   toolsRowIn,
@@ -332,6 +334,29 @@ try {
   assert(sameBox(await box(stageBoxIn(page)), bgStage), 'the stage keeps its size in a board game round');
   assert(sameBox(await box(hostPanelIn(page)), bgPanel), 'the host panel keeps its size there too');
   await page.keyboard.press('Escape');
+
+  section('The editor: a board’s 🏅 Placement points, saved, undone and redone, kept after a reload');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const ed = await ctx.newPage();
+    ed.on('pageerror', (e) => errors.push(e.message));
+    ed.on('dialog', (d) => d.accept());
+    await ed.goto(pathToFileURL(file).href);
+    await addClassicRounds(ed);
+    const saved = async () => (await stored(ed, 'editorDraft'))?.rounds?.[0]?.placement;
+    const field = roundRulesIn(ed).first().locator('[data-round-placement]');
+    await setRoundRule(ed, '[data-round-placement]', '5 3 2 1 0');
+    await until(async () => JSON.stringify(await saved()) === '[5,3,2,1,0]', { timeout: 10_000, every: 100 });
+    await roundRulesIn(ed).first().locator('summary').click();
+    await ed.keyboard.press('Control+z');
+    await until(async () => (await saved()) === undefined, { timeout: 10_000, every: 100 });
+    await ed.keyboard.press('Control+y');
+    await until(async () => JSON.stringify(await saved()) === '[5,3,2,1,0]', { timeout: 10_000, every: 100 });
+    await ed.reload();
+    await field.waitFor({ state: 'attached' });
+    assert((await field.inputValue()) === '5, 3, 2, 1, 0', `kept after a reload (${await field.inputValue()})`);
+    await ctx.close();
+  }
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);
   console.log('ranking: all passed');

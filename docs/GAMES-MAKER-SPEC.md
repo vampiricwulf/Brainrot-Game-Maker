@@ -589,7 +589,8 @@ interface StatField {
     host-only counters, calls a secret item "an item" and never shows a value. A plain game's menu is as before.
   - A round's **headline counter** (`RoundRules.headline`) is the big number on the plates (and the stats strip) in
     that round, the score moving onto the row; not on the Final or the end screen, and standings still go by the score.
-    The checklist warns about one that's gone, host only, or not each player's own number.
+    The checklist warns about one that's gone, host only, or not each player's own number. It is set on the round's
+    page, in ⚖ This round's rules › Big number on the plates.
 - **Score vs currency:** the score stays the score. **Convert** (on the player card or the Stats menu) moves an amount
   between the score and a currency field at a rate chosen at conversion time. Example: "Jeopardy winnings → gold at
   100:1". It is logged as one undoable step.

@@ -10,6 +10,7 @@
   import { tick } from 'svelte';
   import ScreenPicker from './ScreenPicker.svelte';
   import WorldEditor from './WorldEditor.svelte';
+  import RoundRulesFields from '../RoundRulesFields.svelte';
 
   let { round }: { round: RpgRound } = $props();
   const game = $derived(app.game);
@@ -105,6 +106,7 @@
       </label>
     </div>
     <p class="muted small">An adventure is a map of screens (places) the players walk between.</p>
+    <RoundRulesFields {round} />
     {#if sharing}
       <p class="muted small" data-world-shared>
         {sharing} other round{sharing === 1 ? '' : 's'} play{sharing === 1 ? 's' : ''} this adventure too: it carries on where it was left (the start only applies

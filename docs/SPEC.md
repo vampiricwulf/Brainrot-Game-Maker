@@ -314,6 +314,15 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 
 ### 5.2 Board editor
 - A grid view of the round that mirrors the play board. Click a category header or tile to edit it.
+- **⚖ This round's rules** (`RoundRulesFields.svelte`), a fold under the board's settings (and on a slides, RPG, board
+  game or Final round's page, with the rules that kind has: `ROUND_RULES` in model.ts). Closed, it says what the round
+  sets ("As ⚖ Game rules say" when nothing). **Misses**: as ⚖ Game rules say (left out), cost nothing, or cost points.
+  **🏅 Placement points**: "5, 3, 2, 1, 0" (blank: the game's, else N down to 1; a box that can't be one keeps what it
+  had). **Big number on the plates**: the score, or a number each player has their own of that viewers see (one set
+  that can't be, gone or host only, shows as "⚠ … — pick another"). **Who picks** (a board): as ⚖ Game rules say,
+  whoever scores, the picker keeps it, in seat order, or whoever scores else the next seat. Each change is one step,
+  named for the round ("Who picks: in seat order in round “Jeopardy!”"). While ⚖ Game rules' Classic Final is on, a
+  Final's "Players with a score of 0 or less can play it" box is greyed with a note that the game's rule decides.
 - Add/remove/reorder categories and rows (drag and drop, or `Alt`+`←`/`→` on a tile or a category's name for its
   category and `Alt`+`↑`/`↓` on a tile for its row, the keys going with it). Duplicate a category. Make a tile a
   **⬚ Empty tile** (its one name: the clue editor's "⬚ Empty tile (not played)", the tile menu's ⬚ Empty tile).

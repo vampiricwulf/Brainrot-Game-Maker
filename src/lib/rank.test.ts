@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, newRound } from './model';
-import { medal, ordinal, placementPoints, placementTable, rankKey, rankText, type Ranked } from './rank';
+import { medal, ordinal, placementPoints, placementTable, placementWords, rankKey, rankText, readPlacement, type Ranked } from './rank';
 
 function game(own?: number[], game?: number[]) {
   const g = newGame();
@@ -106,5 +106,19 @@ describe('the words', () => {
     expect(rankKey({ cover: 'el9' })).toBe('cover#el9');
     expect(rankKey({ round: 2 })).toBe('round:2');
     expect(rankKey({})).toBe('round:0');
+  });
+});
+
+describe('a placement table as typed (⚖ Game rules, a round’s rules)', () => {
+  it('reads "5, 3, 2, 1, 0", blank as the default, and refuses what can’t be one', () => {
+    expect(readPlacement('5, 3, 2, 1, 0')).toEqual([5, 3, 2, 1, 0]);
+    expect(readPlacement(' 10 5  2 ')).toEqual([10, 5, 2]);
+    expect(readPlacement('5/3/1')).toEqual([5, 3, 1]);
+    expect(readPlacement('  ')).toBeUndefined();
+    for (const bad of ['5, x, 1', '5, -1', '2.5', '5,,3']) expect(readPlacement(bad)).toBeNull();
+    // At most 20 places (MAX_PLAYERS), as loading keeps it.
+    expect(readPlacement(Array.from({ length: 25 }, () => '1').join(','))).toHaveLength(20);
+    expect(placementWords([5, 3, 2, 1, 0])).toBe('5, 3, 2, 1, 0');
+    expect(placementWords(undefined)).toBe('');
   });
 });

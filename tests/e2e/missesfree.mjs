@@ -23,7 +23,9 @@ import {
   playWithPlayers,
   playerRowsIn,
   roundNavIn,
+  roundRulesIn,
   section,
+  setRoundRule,
   sleep,
   stageBoxIn,
   stored,
@@ -266,6 +268,29 @@ try {
     await playerRowsIn(p2).first().locator('.mark.wrong').waitFor();
     assert(money(await playerRowsIn(p2).first().locator('.score').innerText()) === 0, 'and the ✘ takes nothing');
     await ctx2.close();
+  }
+
+  section('The editor: a board’s Misses cost nothing, saved, undone and redone, kept after a reload');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const ed = await ctx.newPage();
+    ed.on('pageerror', (e) => errors.push(e.message));
+    ed.on('dialog', (d) => d.accept());
+    await ed.goto(pathToFileURL(file).href);
+    await addClassicRounds(ed);
+    const saved = async () => (await stored(ed, 'editorDraft'))?.rounds?.[0]?.missesFree;
+    const field = roundRulesIn(ed).first().locator('[data-round-misses]');
+    await setRoundRule(ed, '[data-round-misses]', 'free');
+    await until(async () => JSON.stringify(await saved()) === 'true', { timeout: 10_000, every: 100 });
+    await roundRulesIn(ed).first().locator('summary').click();
+    await ed.keyboard.press('Control+z');
+    await until(async () => (await saved()) === undefined, { timeout: 10_000, every: 100 });
+    await ed.keyboard.press('Control+y');
+    await until(async () => JSON.stringify(await saved()) === 'true', { timeout: 10_000, every: 100 });
+    await ed.reload();
+    await field.waitFor({ state: 'attached' });
+    assert((await field.inputValue()) === 'free', `kept after a reload (${await field.inputValue()})`);
+    await ctx.close();
   }
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);

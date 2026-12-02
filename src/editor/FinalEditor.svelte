@@ -34,6 +34,7 @@
   import PhoneCardPreview from './PhoneCardPreview.svelte';
   import SlideEditor from './slide/SlideEditor.svelte';
   import SlideTabs, { slideKeyOf } from './SlideTabs.svelte';
+  import RoundRulesFields from './RoundRulesFields.svelte';
 
   let { round }: { round: FinalRound } = $props();
   let side = $state<Side>('q');
@@ -193,9 +194,23 @@
         }}
       /></label
     >
-    <label class="check">
-      <input type="checkbox" checked={round.allowNonPositive ?? false} onchange={(e) => (round.allowNonPositive = e.currentTarget.checked)} />
-      Players with a score of 0 or less can play it
+    <!-- (⚖ Game rules' Classic Final decides while it's on: greyed, with why.) -->
+    <label
+      class="check"
+      title={app.game.settings.finalClassic
+        ? '⚖ Game rules’ Classic Final is on: players at 0 or less sit it out, whatever this box says (you can still tick one in at the wagers)'
+        : undefined}
+    >
+      <input
+        type="checkbox"
+        checked={round.allowNonPositive ?? false}
+        disabled={!!app.game.settings.finalClassic}
+        onchange={(e) => (round.allowNonPositive = e.currentTarget.checked)}
+        data-final-nonpositive
+      />
+      Players with a score of 0 or less can play it{#if app.game.settings.finalClassic}<span class="muted small" data-classic-note
+          >{' '}(off: ⚖ Game rules’ Classic Final is on)</span
+        >{/if}
     </label>
     <label
       class="check"
@@ -209,6 +224,8 @@
       <input type="checkbox" checked disabled aria-label="🚫 No Pass (everyone must play)" data-must-fixed />
       🚫 No Pass (everyone must play)
     </label>
+    <!-- (On the fields' lines, so the slide under them keeps its room.) -->
+    <RoundRulesFields {round} />
     <!-- (Wagers go up to their score, or the game's floor in ⚖ Game rules; the wager screen says so, by its Ignore the limits.) -->
     <span class="hint">
       While the category is up you tick who plays and enter each wager in private (with phone buzzers, players send theirs from their phone), then they're
