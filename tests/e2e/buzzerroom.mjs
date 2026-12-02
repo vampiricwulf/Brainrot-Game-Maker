@@ -1196,6 +1196,11 @@ try {
   setState({ status: { text: 'Final Jeopardy! · Rivers' }, wager: finalAsk({}) });
   await ann.locator('#wager-in').waitFor();
   await nudged(4, 'the Final’s wager box opens: a nudge');
+  setState({ held: true });
+  await big(ann).getByText('Paused').waitFor();
+  setState({ held: undefined });
+  await ann.locator('#wager-in').waitFor();
+  await nudged(4, 'the same box back after ⬛ Cover: none again');
   setState({ wager: finalAsk({ b: 0, c: 0 }) });
   await ann.locator('#wager-state', { hasText: 'Everyone’s waiting on your wager.' }).waitFor();
   await nudged(5, 'everyone’s waiting on her wager: a nudge');

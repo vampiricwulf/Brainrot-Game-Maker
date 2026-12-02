@@ -329,6 +329,12 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(hostState(game, session, newBuzz(), 0).shownAnswer).toBe('What is the Nile?');
     finalNext(session, game);
     expect([session.finalStep, has()]).toEqual(['reveal', true]);
+    // Under a title card, or with the state of another Final (not this round's): nothing.
+    session.intro = { stage: 'title', revealed: 0 };
+    expect(has()).toBe(false);
+    session.intro = null;
+    session.final!.roundId = 'another-final';
+    expect(has()).toBe(false);
   });
 
   it('lets players pick their colour unless it is turned off or there are teams', () => {

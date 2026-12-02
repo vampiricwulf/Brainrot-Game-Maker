@@ -32,6 +32,7 @@ import {
   roundName,
   type CardSend,
   type CardTo,
+  type FinalRound,
   type Game,
   type Id,
   type PartnerState,
@@ -953,12 +954,19 @@ export function phoneTimer(t: TimerState | null | undefined, offset = 0): PhoneT
   return t.startedAt === null ? { left: Math.round(left) } : { endsAt: Math.round(t.startedAt + offset + left) };
 }
 
+/** The Final whose state this is (as wagerAsk checks it): not another Final's, nor under its title card. */
+function shownFinal(session: Session, game: Game): FinalRound | undefined {
+  const r = currentFinal(session, game);
+  return r && session.final?.roundId === r.id ? r : undefined;
+}
+
 /** A player's name as the phones get it (the room takes 40 characters at most). */
 export const SEAT_NAME_MAX = 40;
 
 /**
  * What the buzzer room gets: the players, scores and the buzzers' state, and while a clue is open its question's words
- * and caption (the question slide on screen). Built here only, from a whitelist: never answers, host notes, media or
+ * and caption (the question slide on screen). Built here only, from a whitelist: never answers (but an answer's words
+ * once it's on screen, shownAnswer), host notes, media or
  * the game's other content, except the cards the host sent (hostCards: built only from session.partner.sent and
  * session.cards, which only the host's presses add to). A card holds whatever the host put on it. `extra`: the phones' status line (phoneStatus), 🔒 locked seats, the wagers
  * and answers phones may send, those cards (only for a room that takes them), whether players may pass (passAsk), and
@@ -993,8 +1001,8 @@ export function hostState(
   const shownSlide =
     session.phase === 'clue' && session.revealed
       ? currentClueInfo(session, game)?.clue.answerSlide
-      : session.phase === 'final' && (session.finalStep === 'answer' || session.finalStep === 'reveal')
-        ? currentFinal(session, game)?.answerSlide
+      : session.phase === 'final' && (session.finalStep === 'answer' || session.finalStep === 'reveal') && session.intro?.stage !== 'title'
+        ? shownFinal(session, game)?.answerSlide
         : undefined;
   const shown = shownSlide ? questionText(shownSlide, session.uncovered) : '';
   // Under ⬛ Cover: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.

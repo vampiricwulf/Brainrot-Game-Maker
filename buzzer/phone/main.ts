@@ -962,16 +962,18 @@ function beep(notes: number[], volume = 0.25): void {
 const softCued: Record<string, string> = {};
 
 /**
- * Notes the events on screen now, by kind (a key each, '' for none): true when one is new (not while paused, when it
- * still counts as seen). A kind that goes and comes back (a second "Your pick!" after a clue) is new again.
+ * Notes the events on screen now, by kind (a key each, '' for none): true when one is new. A kind that goes and comes
+ * back (a second "Your pick!" after a clue) is new again. Paused (⬛ Cover), nothing is noted.
  */
 function softCues(events: Record<string, string>, paused: boolean): boolean {
+  // (Paused, nothing changes: what was up before comes back after it without a nudge.)
+  if (paused) return false;
   let fresh = false;
   for (const [kind, key] of Object.entries(events)) {
     if (key && key !== softCued[kind]) fresh = true;
     softCued[kind] = key;
   }
-  return fresh && !paused;
+  return fresh;
 }
 
 /** A soft nudge: a short buzz and a quiet low beep, no flash (gentler than BUZZ! lighting or "You're answering!"). */
@@ -2383,8 +2385,8 @@ function wagerState(w: PhoneWager, team: boolean, sym: string): string {
     const hidden = w.hidden
       ? `${team ? 'Your team’s' : 'Your'} wager is in with the host (not shown on a phone that joined after the wagers began). Sending one replaces it.`
       : '';
-    // (The last one missing in the Final: everyone's waiting on it.)
-    return [waitingLine(w, team), unsent, hidden].filter(Boolean).join(' ');
+    // (The last one missing in the Final: everyone's waiting on it. After "Not sent yet…", which keeps its amber.)
+    return [unsent, hidden, waitingLine(w, team)].filter(Boolean).join(' ');
   }
   const amt = money(w.amount, sym);
   // (As numbers: "00" typed after the 0 the host put in for a player with nothing to wager is the same wager.)
