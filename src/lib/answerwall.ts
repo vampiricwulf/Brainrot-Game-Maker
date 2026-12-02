@@ -58,3 +58,10 @@ export function answerWall(game: Game, session: Session, cap = WALL_CAP): { rows
   rows.sort((a, b) => b.count - a.count);
   return { rows: rows.slice(0, cap), more: Math.max(0, rows.length - cap) };
 }
+
+/** The wall in `boxes` boxes: as it is when it fits, else one answer fewer, its last box "+N more". */
+export function fitWall(wall: { rows: WallRow[]; more: number }, boxes: number): { rows: WallRow[]; more: number } {
+  if (!wall.more && wall.rows.length <= boxes) return wall;
+  const rows = wall.rows.slice(0, boxes - 1);
+  return { rows, more: wall.more + wall.rows.length - rows.length };
+}

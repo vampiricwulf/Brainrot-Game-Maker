@@ -31,6 +31,7 @@
     choices = [],
     note = '',
     onjudgeall,
+    onwall,
     enterJudges = false,
     ring = false,
     worth = '',
@@ -64,6 +65,11 @@
     note?: string;
     /** ✔ Judge all (once the answers are locked, with a choice marked ✔ Right). */
     onjudgeall?: () => void;
+    /**
+     * A ✍ clue: 📺 Show answers on the stage once the answer is up (names: with who wrote each), or, null, off it again.
+     * (Not the Final's: its answers go up one by one.)
+     */
+    onwall?: (names: boolean | null) => void;
     /** Nobody is selected: Enter is ✔ Judge all (its button shows ⏎). */
     enterJudges?: boolean;
     /** What a ✔ gives and a ✘ takes ("$200"), for their words: the same as the score chips' quick ✔ / ✘. */
@@ -134,6 +140,8 @@
           ? 'Waiting…'
           : 'No answer';
   const inMark = (id: string) => (answers[id] ? `✔${answers[id].auto ? ' ⏱️' : ''}` : open ? '…' : '—');
+  /** 📺 Show answers: what's on the stage now for this clue (none: null). */
+  const wall = $derived(clueId && session.answerWall?.clue === clueId ? session.answerWall : null);
 </script>
 
 <section class="answers" aria-label="Answers from phones">
@@ -146,6 +154,28 @@
         >{/if}</span
     >
   </div>
+  {#if onwall}
+    <!-- 📺 Show answers, once the answer is up (never before): its row keeps its room until then, so in one window the stage
+         on stream doesn't move as it comes. -->
+    <p class="wall-row" class:unseen={!session.revealed} aria-hidden={!session.revealed || undefined} inert={!session.revealed}>
+      <button
+        class="small"
+        aria-pressed={!!wall && !wall.names}
+        data-box="wall"
+        onclick={() => onwall(wall && !wall.names ? null : false)}
+        title="The typed answers on the stage, grouped (“Doge ×2”), with ✔ / ✘ as you judge them: never who wrote which. Press again to take them off. Ctrl+Z takes it back."
+        >📺 Show answers</button
+      >
+      <button
+        class="small"
+        aria-pressed={!!wall?.names}
+        data-box="wall-names"
+        onclick={() => onwall(wall?.names ? null : true)}
+        title="The typed answers on the stage with who wrote each (players, or teams). Press again to take them off. Ctrl+Z takes it back."
+        >📺 With names</button
+      >
+    </p>
+  {/if}
   {#if note}<p class="small note">{note}</p>{/if}
   {#if words && choices.length}
     <p class="small counts" data-choice-counts>{countsLine(choiceCounts(ids, answers, choices))}</p>
@@ -241,6 +271,15 @@
     grid-area: 1 / 1;
   }
   .room {
+    visibility: hidden;
+  }
+  .wall-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 0;
+  }
+  .wall-row.unseen {
     visibility: hidden;
   }
   kbd {

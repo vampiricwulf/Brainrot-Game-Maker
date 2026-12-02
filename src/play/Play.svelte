@@ -162,6 +162,8 @@
     type StageAction,
     type TimerState,
   } from '../lib/live';
+  import { answerWall, fitWall } from '../lib/answerwall';
+  import { WALL_MOST } from './stagefit';
   import {
     answerRoundId,
     buzzArm,
@@ -794,6 +796,35 @@
       app.live.answers = { in: inNow };
     });
   });
+  // 📺 Show answers: the wall the host put up, grouped, mirrored for viewers (the audience window never gets the answers
+  // themselves, nor who on a team typed one): only while its clue is open with the answer up.
+  $effect(() => {
+    const w = answerWall(game, session, WALL_MOST);
+    const next = w ? fitWall(w, WALL_MOST) : null;
+    untrack(() => {
+      if (!next) return void (app.live.wall && delete app.live.wall);
+      if (app.live.wall && JSON.stringify(app.live.wall) === JSON.stringify(next)) return;
+      app.live.wall = next;
+    });
+  });
+  // The wall goes with its clue's answer (session.ts takes it down as a clue opens or closes, or R hides the answer): one
+  // left up any other way comes down here. Never put up here, nor a step: Undo and Redo put it back as they were.
+  $effect(() => {
+    const w = session.answerWall;
+    if (!w) return;
+    const open = session.phase === 'clue' && session.revealed && !!info && info.clue.id === w.clue;
+    if (!open) untrack(() => delete session.answerWall);
+  });
+  /** 📺 Show answers (names: with who wrote each) or, null, off the stage: one step. */
+  function answerWallSet(names: boolean | null): void {
+    const id = info?.clue.id;
+    if (!id || !session.revealed) return;
+    logged(
+      session,
+      names === null ? 'Answers off the stage' : names ? 'Answers on stage, with names' : 'Answers on stage',
+      () => (session.answerWall = names === null ? null : { clue: id, ...(names ? { names: true as const } : {}) }),
+    );
+  }
   // 🤫 Just you: a standard tile's own card went to someone (sent from its panel, until the tile closes): the stream says
   // who has a private question, never what's on it. (Not a Daily Double's or a partner clue's: their badges say who plays.)
   $effect(() => {
@@ -6752,6 +6783,7 @@
         {everyone}
         {choicesNote}
         onanswerjudgeall={() => (judgeAll(), answersJudged())}
+        onanswerwall={answerWallSet}
         answerPhones={app.live.phones ?? []}
         onanswerjudge={(id, sign) => {
           // (The first right answer picks next, not whoever was ticked last.)

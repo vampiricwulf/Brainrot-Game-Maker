@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aboveStrip, choiceStrip, PILL_BAND, slideFit, TIMER_BAND } from './stagefit';
+import { aboveStrip, choiceStrip, PILL_BAND, slideFit, TIMER_BAND, WALL_MOST, wallStrip } from './stagefit';
 import { CONFETTI_MS, confettiAlpha, confettiRunning, confettiX, PIECES } from './confetti';
 import { Announcer, ANNOUNCE_WAIT } from '../lib/announce';
 
@@ -63,6 +63,21 @@ describe('a slide between a top band and a multiple choice strip (slideFit)', ()
       { cols: 3, h: 296 },
       { cols: 3, h: 296 },
     ]);
+  });
+});
+
+describe('📺 Show answers: the wall along the foot of the answer (wallStrip)', () => {
+  it('up to 4 boxes on a row, two rows at most, and the room it takes from the slide', () => {
+    expect(wallStrip(1)).toEqual({ cols: 1, h: 120 + 40 });
+    expect(wallStrip(4)).toEqual({ cols: 4, h: 120 + 40 });
+    expect(wallStrip(5)).toEqual({ cols: 4, h: 2 * 120 + 16 + 40 });
+    expect(wallStrip(WALL_MOST)).toEqual(wallStrip(5));
+    expect(WALL_MOST).toBe(8);
+    // (None typed: one box says so.)
+    expect(wallStrip(0)).toEqual(wallStrip(1));
+    // The slide shrinks into what's left above it, and keeps its shape.
+    const f = slideFit(0, wallStrip(8).h)!;
+    expect(1080 * f.scale).toBeCloseTo(1080 - wallStrip(8).h);
   });
 });
 

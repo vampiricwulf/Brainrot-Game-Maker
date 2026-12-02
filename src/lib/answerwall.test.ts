@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerWall, normAnswer } from './answerwall';
+import { answerWall, fitWall, normAnswer } from './answerwall';
 import { answerRoundId } from './buzz';
 import { getClue, type Session } from './model';
 import { applyScore, logZero, newSession, openClue } from './session';
@@ -95,3 +95,12 @@ describe('the answers wall', () => {
 });
 
 const pair = (w: { game: ReturnType<typeof jeopardyGame>; session: Session }) => [w.game, w.session] as const;
+
+describe('fitWall: the wall in so many boxes, "+N more" in the last', () => {
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ text: `a${i}`, count: 1 }));
+  it('all of them when they fit; else one box less and the rest counted', () => {
+    expect(fitWall({ rows: rows(8), more: 0 }, 8)).toEqual({ rows: rows(8), more: 0 });
+    expect(fitWall({ rows: rows(8), more: 3 }, 8)).toEqual({ rows: rows(7), more: 4 });
+    expect(fitWall({ rows: rows(2), more: 0 }, 8)).toEqual({ rows: rows(2), more: 0 });
+  });
+});

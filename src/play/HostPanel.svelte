@@ -156,6 +156,7 @@
     answerPhones = [],
     onanswerjudge = () => {},
     onanswerjudgeall = () => {},
+    onanswerwall = () => {},
     onbackfromend,
     onrematch,
     onskipintro,
@@ -301,6 +302,8 @@
     onanswerjudge?: (playerId: string, sign: 1 | -1) => void;
     /** ✔ Judge all on a multiple-choice ✍ clue (once its answers are locked). */
     onanswerjudgeall?: () => void;
+    /** 📺 Show answers on a ✍ clue, after the reveal (names: with who wrote each); null takes them off the stage. */
+    onanswerwall?: (names: boolean | null) => void;
     onbackfromend: () => void;
     onrematch: () => void;
     onskipintro: () => void;
@@ -1924,6 +1927,7 @@
             choices={usableChoices(info.clue.choices)}
             note={choicesNote}
             onjudgeall={onanswerjudgeall}
+            onwall={onanswerwall}
             enterJudges={!selected.length}
             ring={goon?.ring === 'judgeall'}
             worth={formatPoints(Math.abs(amount ?? info.value ?? 0), sym)}

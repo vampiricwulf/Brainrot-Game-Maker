@@ -18,6 +18,8 @@ import {
   openClue,
   redo,
   removePlayer,
+  reveal,
+  unreveal,
   restorePlayer,
   score,
   seatFirst,
@@ -1112,6 +1114,28 @@ describe('Forge Phase 1: the answers wall and game counters in the steps', () =>
     logged(session, 'Answers off stage', () => (session.answerWall = null), game);
     undoAction(session, game);
     expect(session.answerWall).toEqual({ clue: 'c1', names: true });
+  });
+
+  it('the wall goes with its clue: a new clue, the answer hidden again and the clue closing take it down', () => {
+    const { game, session } = show();
+    const ref = { round: 0, cat: 0, row: 0 };
+    const up = () => {
+      openClue(session, ref, game);
+      reveal(session);
+      logged(session, 'Answers on stage', () => (session.answerWall = { clue: 'x' }), game);
+    };
+    up();
+    unreveal(session);
+    expect(session.answerWall).toBeFalsy();
+    up();
+    openClue(session, { round: 0, cat: 1, row: 0 }, game);
+    expect(session.answerWall).toBeFalsy();
+    up();
+    // Closing the clue is a step that takes it down: its Undo opens the clue again with the wall up.
+    closeClue(session, game);
+    expect(session.answerWall).toBeFalsy();
+    undoAction(session, game);
+    expect(session.answerWall).toEqual({ clue: 'x' });
   });
 
   it('a step saved before the wall existed leaves it as it is', () => {

@@ -71,7 +71,7 @@
   import QrCode from '../lib/QrCode.svelte';
   import CuePlayer from './CuePlayer.svelte';
   import { soundUrl } from './cues';
-  import { choiceStrip, JOIN_ROOM, PILL_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM } from './stagefit';
+  import { choiceStrip, JOIN_ROOM, PILL_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM, wallStrip } from './stagefit';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
   import { foldLines } from '../lib/buzzproto';
   import { itemsOnStage, placedPicture, stageMoment } from '../lib/stageitems';
@@ -420,6 +420,12 @@
   const timerBar = $derived(timerOnBoard && layout.score ? layout.score : null);
   const boardDown = $derived(timerOnBoard && !layout.score ? Math.max(0, TIMER_BAND - layout.board.top) : 0);
   /**
+   * 📺 Show answers: the open ✍ clue's typed answers, grouped, in a strip along the foot of its answer (only what the
+   * host put up, after the reveal: Play mirrors it to live.wall). It takes the choices' place there.
+   */
+  const wall = $derived(session.phase === 'clue' && session.revealed && !!info && !own && !introName && live.wall ? live.wall : null);
+  const wallBox = $derived(wall ? wallStrip(wall.rows.length + (wall.more ? 1 : 0)) : null);
+  /**
    * A ✍ clue's (or a typed Final's) multiple choices, in a strip under the question from its first slide (the phones
    * get them as it opens: never before viewers do), with or without phone buzzers. With the answer it stays only while
    * one is marked ✔ Right, that one lit (`right`). Never who picked what.
@@ -434,13 +440,15 @@
       [key, list, answer] = [finalRound.id, usableChoices(finalRound.choices), session.finalStep === 'answer'];
     }
     const right = rightChoice(list)?.id;
-    if (introName || !list.length || (answer && !right)) return null;
+    if (introName || !list.length || (answer && !right) || (wall && session.phase === 'clue')) return null;
     return { key, list, ...(answer ? { right } : {}), ...choiceStrip(list.length) };
   });
-  /** The slide drawn smaller between the top band and the strip of choices (both, either or neither). */
-  const fit = $derived(slideFit(band, strip?.h ?? 0));
+  /** What's along the foot of a slide: the strip of choices, or the answers wall (0: nothing). */
+  const bottom = $derived(strip?.h ?? wallBox?.h ?? 0);
+  /** The slide drawn smaller between the top band and the strip of choices or the wall (both, either or neither). */
+  const fit = $derived(slideFit(band, bottom));
   /** What's along the foot (the caption, the slide dots, score pops) sits this far up: above the strip, if it's there. */
-  const foot = $derived(strip ? strip.h + 8 : 0);
+  const foot = $derived(bottom ? bottom + 8 : 0);
   const coverText = $derived(stream?.coverText?.trim() || 'Be right back');
   const keyColor = $derived(game.theme?.stageBg ? STAGE_KEYS[game.theme.stageBg] : undefined);
   /** The Daily Double and PARTNER UP! splashes' colors, clear of that key. */
@@ -570,7 +578,7 @@
    */
   const timerClear = $derived.by(() => {
     if (!shownSlide) return false;
-    const f = slideFit(0, strip?.h ?? 0);
+    const f = slideFit(0, bottom);
     return clearOf(shownSlide, TIMER_CORNER, ink, f?.scale ?? 1, f?.originY ?? 1080);
   });
   /**
@@ -587,7 +595,7 @@
     if (band) taken.push({ x: 0, y: 0, w: 1920, h: band });
     else if (live.timer) taken.push(TIMER_CORNER);
     if (tb) taken.push({ x: 0, y: 24, w: 1920, h: 70 });
-    if (strip) taken.push({ x: 0, y: 1080 - strip.h, w: 1920, h: strip.h });
+    if (bottom) taken.push({ x: 0, y: 1080 - bottom, w: 1920, h: bottom });
     if (session.phase === 'clue' && info && stream?.clueCaption) {
       const text = captionText;
       taken.push({ x: 24, y: 1080 - (foot || 24) - 72, w: Math.min(1500, 44 + text.length * 26), h: 72 });
@@ -1129,6 +1137,26 @@
         </div>
       {/each}
     </div>
+  {:else if wall && wallBox}
+    <!-- 📺 Show answers: what the players typed, grouped ("Doge ×2"), most written first, ✔ / ✘ once judged; names only
+         when the host chose them (the players' or teams', never who on a team typed it). -->
+    <div class="choices wall" data-answer-wall style:--cols={wallBox.cols} style:height="{wallBox.h - 40}px" in:fade={{ duration: 300 }}>
+      {#each wall.rows as r, i (i)}
+        <div class="choice" class:right={r.mark === 'right'} class:wrong={r.mark === 'wrong'} data-wall-row>
+          {#if r.mark}<span class="mark" aria-label={r.mark === 'right' ? 'right' : 'wrong'}>{r.mark === 'right' ? '✔' : '✘'}</span>{/if}
+          <span class="said">
+            <span class="words" dir="auto" use:autofit={{ size: 48, min: 22, enabled: true, group: `wall:${info?.clue.id}`, text: `${r.text}|${wallBox.cols}` }}
+              ><span
+                >{r.text}{#if r.count > 1}<span class="times">{` ×${r.count}`}</span>{/if}</span
+              ></span
+            >
+            {#if r.names}<span class="names" dir="auto">{r.names.join(', ')}</span>{/if}
+          </span>
+        </div>
+      {/each}
+      {#if wall.more}<div class="choice more" data-wall-more>+{wall.more} more</div>{/if}
+      {#if !wall.rows.length && !wall.more}<div class="choice more" data-wall-none>No answers came in</div>{/if}
+    </div>
   {/if}
 
   {#if live.timer && (session.phase === 'clue' || session.phase === 'final' || session.phase === 'tiebreaker' || session.phase === 'slides' || session.phase === 'board' || session.phase === 'rpg' || session.phase === 'boardgame' || session.phase === 'end')}
@@ -1584,6 +1612,42 @@
   }
   .choice.dim {
     opacity: 0.4;
+  }
+  /* 📺 Show answers' boxes: the words (and "×2") big, the names small under them, ✔ / ✘ in front once judged. */
+  .wall .choice.wrong {
+    background: #c53030;
+    border-color: #fff;
+  }
+  .wall .choice.more {
+    justify-content: center;
+    font-size: 48px;
+  }
+  .wall .mark {
+    flex: none;
+    font-size: 56px;
+    font-weight: 900;
+  }
+  .wall .said {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .wall .words {
+    flex: 1;
+    height: auto;
+  }
+  .wall .times {
+    opacity: 0.85;
+  }
+  .wall .names {
+    font-size: 26px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .clickable {
     cursor: pointer;

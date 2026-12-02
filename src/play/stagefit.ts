@@ -24,6 +24,21 @@ export function choiceStrip(n: number): { cols: number; h: number } {
   return { cols, h: rows * CHOICE_H + (rows - 1) * CHOICE_GAP + 24 + 16 };
 }
 
+/** 📺 Show answers: the most boxes the wall has (answers, and "+N more" in the last when there are more). */
+export const WALL_MOST = 8;
+
+/**
+ * 📺 Show answers' wall of typed answers along the foot of the answer (`n` boxes: none typed is one box saying so): up
+ * to 4 a row, so 2 rows at most, each a multiple choice's height, and the room it takes from the slide (24 below, 16
+ * above).
+ */
+export function wallStrip(n: number): { cols: number; h: number } {
+  const boxes = Math.min(WALL_MOST, Math.max(1, n));
+  const cols = Math.min(4, boxes);
+  const rows = Math.ceil(boxes / cols);
+  return { cols, h: rows * CHOICE_H + (rows - 1) * CHOICE_GAP + 24 + 16 };
+}
+
 /**
  * A slide drawn smaller between a top band (`top`, the countdown's or a badge's) and a bottom strip (`bottom`, the
  * multiple choices): its scale, and where it shrinks toward (stage px from the top), so it fills just the room between

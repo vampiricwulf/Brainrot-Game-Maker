@@ -541,6 +541,8 @@ export function openClue(session: Session, ref: ClueRef, game?: Game): void {
   session.currentClue = ref;
   delete session.slide;
   session.revealed = false;
+  // (📺 Show answers is for one clue's answer: a new clue starts without it.)
+  delete session.answerWall;
   session.phase = 'clue';
   const clue = game && getClue(game, ref)?.clue;
   session.dd = clue?.type === 'dailyDouble' ? { stage: 'splash', playerId: session.currentPickerId } : null;
@@ -674,7 +676,11 @@ export function reveal(session: Session): void {
 
 /** Take the answer off screen again (e.g. it was revealed by accident). */
 export function unreveal(session: Session): void {
-  if (session.phase === 'clue') session.revealed = false;
+  if (session.phase === 'clue') {
+    session.revealed = false;
+    // (The answers wall only ever shows after the reveal.)
+    delete session.answerWall;
+  }
   if (session.phase === 'tiebreaker') session.tiebreakerRevealed = false;
   if (session.phase === 'final' && session.finalStep === 'answer') session.finalStep = 'question';
 }
@@ -967,6 +973,7 @@ export function backToBoard(session: Session, game: Game, { markUsed = true }: {
   session.currentClue = null;
   delete session.slide;
   session.revealed = false;
+  delete session.answerWall;
   session.dd = null;
   delete session.tilePicker;
   delete session.clueAt;
@@ -1077,6 +1084,7 @@ function enterRound(session: Session, game: Game, index: number): void {
   session.currentClue = null;
   delete session.slide;
   session.revealed = false;
+  delete session.answerWall;
   session.dd = null;
   delete session.tilePicker;
   delete session.clueAt;
@@ -1150,6 +1158,7 @@ export function backToLastRound(session: Session, game: Game, index = game.round
   session.currentClue = null;
   delete session.slide;
   session.revealed = false;
+  delete session.answerWall;
   session.dd = null;
   delete session.tilePicker;
   delete session.clueAt;

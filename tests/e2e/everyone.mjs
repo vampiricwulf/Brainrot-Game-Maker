@@ -216,6 +216,14 @@ try {
 
   const stageH = () => stageBoxIn(host).evaluate((e) => Math.round(e.getBoundingClientRect().height));
   const typedH = await stageH();
+  // 📺 Show answers: never before the reveal (its buttons keep their room, unseen).
+  const showAnswers = answersBox.getByRole('button', { name: '📺 Show answers' });
+  const withNames = answersBox.getByRole('button', { name: '📺 With names' });
+  const stageWall = stageBoxIn(host).locator('[data-answer-wall]');
+  assert(
+    (await showAnswers.isHidden()) && (await stageWall.count()) === 0,
+    'before the reveal there’s no 📺 Show answers to press, and no answers on the stage',
+  );
   await host.keyboard.press('r');
   await p1.locator('#buzz-big').getByText('Answers locked').waitFor();
   assert((await p1.locator('#buzz-small').innerText()) === 'Yours: “Shiba Inu”', 'showing the answer locks them: the phone keeps its own in sight');
@@ -279,6 +287,17 @@ try {
     (await p1.locator('#buzz-small').innerText()) === 'Yours: “Shiba Inu”',
     'judged: Player 1’s phone says ✔ Right! (green), Player 2’s ✘ Wrong (red), each over its own answer',
   );
+  // 📺 Show answers, after the reveal: the stage shows them grouped with the marks, and keeps its size.
+  const stageRect = () => stageBoxIn(host).evaluate((e) => JSON.stringify(e.getBoundingClientRect()));
+  const rectBefore = await stageRect();
+  await showAnswers.click();
+  await stageWall.locator('[data-wall-row]').nth(1).waitFor();
+  const wallRows = (await stageWall.locator('[data-wall-row]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  assert(
+    wallRows[0] === '✔ Shiba Inu' && wallRows[1].startsWith('✘ Corgi, the short-legged') && (await showAnswers.getAttribute('aria-pressed')) === 'true',
+    `📺 Show answers puts the typed answers on the stage, with ✔ / ✘ as judged, no names (${JSON.stringify(wallRows)})`,
+  );
+  assert((await stageRect()) === rectBefore, `and the stage keeps its size and place (${rectBefore})`);
 
   await host.keyboard.press('r');
   await host.waitForTimeout(800);
@@ -286,6 +305,7 @@ try {
     (await p1.locator('#buzz-big').innerText()).startsWith('✔ Right!') && (await p1.locator('#answer-form').isHidden()),
     'hiding the answer again doesn’t open them: nobody changes theirs after seeing it',
   );
+  assert((await stageWall.count()) === 0, 'R hides the answer: the answers come off the stage with it');
   // Still locked: the stream's ✍ pill doesn't come back (nobody is answering), and the box says the answer was up.
   await answersBox.getByRole('status').getByText('locked (the answer was on screen)').waitFor();
   assert((await pill.count()) === 0, 'hidden again: no ✍ pill on stream, and the box says “locked (the answer was on screen)”');
@@ -325,10 +345,10 @@ try {
   assert(true, `paused (⏱️ ${paused} s left · paused), 10 more seconds (${paused + 10}), and going again: the phones follow`);
   await p1.getByLabel(/Your answer/).fill('Siamese');
   await p1.getByRole('button', { name: 'Send answer' }).click();
-  await p2.getByLabel(/Your answer/).fill('Bulldog');
+  await p2.getByLabel(/Your answer/).fill('persian!');
   await p2.getByRole('button', { name: 'Send answer' }).click();
   await row('Player 1').getByText('“Siamese”').waitFor();
-  await row('Player 2').getByText('“Bulldog”').waitFor();
+  await row('Player 2').getByText('“persian!”').waitFor();
   assert(
     (await answersBox.getByRole('status').innerText()).includes('only you see them') &&
       (await row('Player 1')
@@ -386,11 +406,50 @@ try {
   await host.keyboard.press('Enter');
   await row('Player 2').getByText('✔ Right').waitFor();
   assert(true, '✔ reached with Tab and pressed with Enter: the keys go to the next ✔, and Enter marks Player 2 right (not “Select a player first”)');
+  // (What the audience window is sent from here on: never who on a team typed an answer.)
+  await aud.evaluate(() => {
+    /** @type {any} */ (window).__walls = [];
+    window.addEventListener('message', (e) => e.data?.live?.wall && /** @type {any} */ (window).__walls.push(JSON.stringify(e.data.live.wall)));
+  });
+  assert((await aud.locator('[data-answer-wall]').count()) === 0, 'nothing on the audience window’s stage before the reveal');
   await host.keyboard.press('r');
   await aud.locator('.timer').waitFor({ state: 'detached' });
   await clock(p1).waitFor({ state: 'hidden' });
   await clock(p2).waitFor({ state: 'hidden' });
   assert(true, 'showing the answer ends it (on the phones too)');
+  // 📺 Show answers: one group for the same answer however it was typed ("Persian ×2", as the first wrote it), then with names.
+  const audWall = aud.locator('[data-answer-wall]');
+  const audRows = async () => (await audWall.locator('[data-wall-row]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  await showAnswers.click();
+  await audWall.locator('[data-wall-row]').first().waitFor();
+  assert(
+    JSON.stringify(await audRows()) === JSON.stringify(['✔ Persian ×2']),
+    `the audience window shows “Persian ×2”, ✔ (${JSON.stringify(await audRows())})`,
+  );
+  await withNames.click();
+  await audWall.getByText('Player 1, Player 2').waitFor();
+  assert(
+    (await withNames.getAttribute('aria-pressed')) === 'true' && (await showAnswers.getAttribute('aria-pressed')) === 'false',
+    '📺 With names adds who wrote each (the players’ names, in seat order)',
+  );
+  // Each press is one step: Ctrl+Z takes the names off, then the wall; Ctrl+Y puts it back, and it stays.
+  await host.keyboard.press('Control+z');
+  await audWall.getByText('Player 1, Player 2').waitFor({ state: 'detached' });
+  assert((await audRows()).length === 1, 'Ctrl+Z: the wall without names');
+  await host.keyboard.press('Control+z');
+  await audWall.waitFor({ state: 'detached' });
+  await host.keyboard.press('Control+y');
+  await audWall.locator('[data-wall-row]').first().waitFor();
+  await host.waitForTimeout(600);
+  assert(
+    (await audWall.count()) === 1 && (await showAnswers.getAttribute('aria-pressed')) === 'true',
+    'Ctrl+Z takes the wall down and Ctrl+Y puts it back, where it stays (nothing takes it down again)',
+  );
+  const walls = await aud.evaluate(() => /** @type {any} */ (window).__walls);
+  assert(
+    walls.length > 0 && walls.every((w) => !w.includes('"by"')),
+    `what the audience window is sent has the words, counts, marks and names, never who on a team typed one (${walls.at(-1)})`,
+  );
 
   // ---------- Multiple choice: phones tap one; the host sees the picks, how many picked each, and ✔ Judge all ----------
   // (At 1024×768: up to 1180px wide the host panel's buttons are a size bigger, ✔ Judge all's kept room too.)

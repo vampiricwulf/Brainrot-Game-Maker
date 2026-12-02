@@ -275,7 +275,9 @@ one loses it.
 ### Everyone answers
 
 Everyone types an answer on their phone (or taps a multiple choice); only you see them. Judge each with ✔ / ✘, or
-**✔ Judge all**.
+**✔ Judge all**. Once the answer is up, **📺 Show answers** puts them on the stage for everyone, grouped ("Persian ×2")
+with your ✔ / ✘, and **📺 With names** says who wrote each. Press it again to take them off; `Ctrl+Z` takes it back
+too. They never show before the answer, and come off when you hide the answer or close the clue.
 
 ### Final Jeopardy
 

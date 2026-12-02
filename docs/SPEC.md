@@ -825,7 +825,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     menu, hints and undo steps say “? (secret)”, a step taken with the audience window open too once it closes (each step
     keeps a quiet text for one window), its Name box behind 👁 Show while it stays picked, and its ⚙ Buttons… window's
     buttons and notes behind 👁 Show its buttons). While a box viewers can read is up (a 🤝 partner clue's, a tile's or
-    the Final's 🤫 cards, a Daily Double's wager, a ✍ clue's answers), the status line carries one ⚠ Viewers see this
+    the Final's 🤫 cards, a Daily Double's wager, a ✍ clue's answers: on the stage too only once the answer is up, at
+    the host's 📺 Show answers), the status line carries one ⚠ Viewers see this
     chip, always in view, saying in its tooltip (and to screen readers) what they can read there; the line keeps one
     line, a clue's or the Final's words cut short (…) on a narrow window, the whole of them in their tooltip. Words cut
     to a sliver (under 3 characters of them: a stray letter) are hidden instead, with the "·" before them (screen
@@ -1474,7 +1475,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      time's up / ⏱ sent at lock beside the words (amber, its tooltip saying it may be unfinished); in one window, where
      the words wait, ✔ ⏱ and the tooltip without them. A phone that typed nothing still says "None sent". Only the host sees the answers (in one window, not until the answer is up: till then each player's row says whether
      theirs is in, in the room the words then take, long ones scrolling in it, so the stage keeps its size); the stream shows ✍ and who has answered
-     while answers are open; the host marks each ✔ / ✘ for the tile's value. With **multiple choice** (2–6 choices
+     while answers are open; the host marks each ✔ / ✘ for the tile's value. Once the answer is up, and only at the
+     host's press, **📺 Show answers** puts them on the stage too (decision 20; never before the reveal): grouped, the
+     same words however typed counted once ("Persian ×2", as the first wrote it), most written first, 8 boxes at most
+     (the last "+N more"), each ✔ / ✘ once everyone who wrote it is judged so, in a strip along the foot (the answer
+     slide drawn smaller over it, in place of the choices'); **📺 With names** adds the players' (teams') names, never
+     who on a team typed it. Each press is one step (pressed again: off the stage); a clue opening or closing, or R
+     hiding the answer, takes it down (Session.answerWall; src/lib/answerwall.ts; viewers get only the grouped words,
+     live.wall). The buttons keep their room, unseen, until the answer is up, so the stage on stream doesn't move. With **multiple choice** (2–6 choices
      under ✍ in the editor, one marked right: its **Mark right** reads ✔ Right once pressed; **＋ Multiple choice** starts A to D, A being the answer, marked right, when the answer is one line of up to 80 characters), players tap one instead, and ✔ Judge all marks everyone by the right
      choice in one step (`Enter` too, with nobody selected; its button shows ⏎ then). The stream shows the choices under the question (the slide drawn smaller over them, the right
      one lit with the answer). Without phone buzzers it plays as a normal clue, the choices still on stream.
