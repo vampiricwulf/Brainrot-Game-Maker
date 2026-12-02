@@ -24,6 +24,7 @@ const FILES = [
     .filter((f) => /^Shop.*\.svelte$/.test(f))
     .map((f) => `src/play/host/${f}`),
   'src/play/host/shopops.ts',
+  'src/play/platediff.svelte.ts',
   'src/play/host/ToolsControls.svelte',
   'src/editor/StatsItemsEditor.svelte',
 ];

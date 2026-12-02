@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- After 🏅 Rank, each placed player's phone says where they came ("🥈 2nd · +$3", gold for 1st), between clues too, until another tile opens. A phone's verdict also says what changed on that player's score plate in the same step, as the stream's pop does ("✔ Right! +$200 · 🎟 +1"). (b88831be)
+- After 🏅 Rank, each placed player's phone says where they came ("🥈 2nd · +$3", gold for 1st), between clues too, until another tile opens. That line, and a buzz-in clue's verdict, also say what changed on that player's score plate in the same step, as the stream's pop does ("✔ Right! +$200 · 🎟 +1"). (b88831be)
 - A count on a score plate that changes during a clue or a slide (＋ Tickets, an item given) says so at the foot of the stage ("Ann 🎟 +1"), where before nothing showed it; the plates don't say it again when the board comes back. (c9019988)
 
 ### Changed

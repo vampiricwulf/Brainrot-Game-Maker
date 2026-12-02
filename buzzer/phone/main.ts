@@ -1743,12 +1743,13 @@ function renderBuzz(v: PhoneView): void {
       wager: boxUp ? wager!.id : '',
       answer: ansUp ? ans!.id : '',
       last: wager?.last ? wager.id : '',
-      // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict.)
+      // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict. Nor by what changed
+      // on the plate with it, which may come a moment after the verdict: the same verdict, its line just longer.)
       verdict:
         v.verdict && !you.out
-          ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta} ${v.verdict.place ?? ''} ${v.verdict.key ?? ''} ${v.verdict.extra?.join(' ') ?? ''}`
+          ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta} ${v.verdict.place ?? ''} ${v.verdict.key ?? ''}`
           : '',
-      judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta} ${ans.verdict.extra?.join(' ') ?? ''}` : '',
+      judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta}` : '',
     },
     paused,
   );

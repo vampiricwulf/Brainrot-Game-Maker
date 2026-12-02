@@ -421,8 +421,8 @@ waiting on your wager". In a Final they type their answer too, and once you judg
 how it went ("✔ Right! +$1,200"). The same line, in green or red, shows on a ✍ clue's phones as you judge each answer,
 and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"); an Undo takes it off the
 phone again. After 🏅 Rank each placed player's phone says where they came ("🥈 2nd · +$3"), off a clue too, until
-another tile opens. Whatever changed on their score plate in the same step goes on the line too ("✔ Right! +$200 · 🎟
-+1"), as the stream's pop says it.
+another tile opens. On that line and a buzz-in clue's, whatever changed on their score plate in the same step goes
+on the line too ("✔ Right! +$200 · 🎟 +1"), as the stream's pop says it.
 
 Once the answer is on screen (👁 Reveal answer, or the Final's answer and its reveals), every phone shows it under the
 question too ("Answer: What is the Nile?"), never before.

@@ -4,12 +4,16 @@
 // eyes: never a host-only counter or a 🔒 secret item), so it's safe on stream and on a player's phone.
 import { untrack } from 'svelte';
 import type { Game, Session } from '../lib/model';
-import { plateThings } from '../lib/toolset';
-import { plateCounts, plateParts } from './flow';
+import { headlineField, plateThings } from '../lib/toolset';
+import { moveWords, plateCounts, plateMoves, type PlateMove } from './flow';
 
-/** One player's plate changed: in words ("🎟 +1", "Mario +1"), when (Date.now(), as a pop's `at`), and an order. */
+/**
+ * One player's plate changed: by chip (`moves`), in words ("🎟 +1", "Mario +1"), when (Date.now(), as a pop's `at`), and
+ * an order.
+ */
 export interface PlateChange {
   playerId: string;
+  moves: PlateMove[];
   parts: string[];
   at: number;
   key: number;
@@ -21,12 +25,17 @@ export const KEEP_MS = 2600;
 export const BLIP_MS = 1400;
 /** A change this long before a pop (or any time after it came up) is the same step's: it joins that pop. */
 export const SAME_STEP_MS = 600;
+/** How many of a player's changes are kept for their phone's result. */
+const PAST_MAX = 20;
 
 class PlateDiffs {
   /** The changes of the last KEEP_MS, oldest first. */
   recent = $state<PlateChange[]>([]);
-  /** Each player's newest change, however long ago (a phone's result names the one that came with it). */
-  #newest = new Map<string, PlateChange>();
+  /**
+   * Each player's last few changes, however long ago (a phone's result names those that came with it: the same ones
+   * whatever changes after).
+   */
+  #past = new Map<string, PlateChange[]>();
   #last: Record<string, Record<string, number>> = {};
   #key = 0;
 
@@ -41,15 +50,18 @@ class PlateDiffs {
    */
   feed(game: Game, session: Session): void {
     const lists = session.players.map((p) => [p.id, plateThings(game, session, p.id)] as const);
+    // (The round's headline counter is the plate's big number, which counts up itself: counted, not said.)
+    const head = headlineField(game, session)?.id;
     untrack(() => {
       const now = Date.now();
       const said: PlateChange[] = [];
       for (const [id, list] of lists) {
-        const parts = plateParts(this.#last[id], list);
+        const moves = plateMoves(this.#last[id], list, head);
         this.#last[id] = plateCounts(list);
+        const parts = moveWords(moves);
         if (!parts.length) continue;
-        const c = { playerId: id, parts, at: now, key: ++this.#key };
-        this.#newest.set(id, c);
+        const c = { playerId: id, moves, parts, at: now, key: ++this.#key };
+        this.#past.set(id, [...(this.#past.get(id) ?? []), c].slice(-PAST_MAX));
         said.push(c);
       }
       if (!said.length) return;
@@ -61,12 +73,14 @@ class PlateDiffs {
     });
   }
 
-  /** Player `id`'s change that came with something done at `at` (Date.now()): within SAME_STEP_MS of it, else none. */
+  /**
+   * Player `id`'s changes that came with something done at `at` (Date.now()): within SAME_STEP_MS of it, else none.
+   * The same whatever changes later.
+   */
   near(id: string, at: number): string[] {
     // (Read in an effect, it runs again as a change comes in: one may come just after what it's asked about.)
     void this.recent;
-    const c = this.#newest.get(id);
-    return c && Math.abs(c.at - at) <= SAME_STEP_MS ? c.parts : [];
+    return moveWords((this.#past.get(id) ?? []).filter((c) => Math.abs(c.at - at) <= SAME_STEP_MS).flatMap((c) => c.moves));
   }
 
   /**
@@ -76,7 +90,7 @@ class PlateDiffs {
   reset(): void {
     untrack(() => {
       if (this.recent.length) this.recent = [];
-      this.#newest.clear();
+      this.#past.clear();
       this.#last = {};
     });
   }
@@ -85,12 +99,12 @@ class PlateDiffs {
 /** This window's plate changes. */
 export const plateDiffs = new PlateDiffs();
 
-/** The changes said with a pop that came up at `at` (Date.now(); an older host's pop has none: any kept change). */
+/**
+ * The changes said with a pop that came up at `at` (Date.now(); an older host's pop has none: any kept change), each
+ * chip by all it moved (a ＋1 then its Ctrl+Z while the pop is up: nothing).
+ */
 export function popParts(playerId: string, at: number | undefined, recent: PlateChange[]): string[] {
-  return recent
-    .filter((c) => c.playerId === playerId && c.at >= (at ?? 0) - SAME_STEP_MS)
-    .flatMap((c) => c.parts)
-    .slice(-2);
+  return moveWords(recent.filter((c) => c.playerId === playerId && c.at >= (at ?? 0) - SAME_STEP_MS).flatMap((c) => c.moves));
 }
 
 /**

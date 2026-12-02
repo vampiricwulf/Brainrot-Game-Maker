@@ -1415,7 +1415,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      away. `HostState.verdicts` is each seat's latest result (buzz.ts `seatResults`): that verdict, or where the round's
      latest 🏅 Rank placed it (`place`, no `right`), given since the last tile opened, so a ranking off a clue reaches
      the phones too and stays until another tile opens: "🥈 2nd · +$3" between clues, gold for 1st. Either one carries
-     what changed on that seat's plate in the same step (`extra`, the stream pop's words, from what viewers see:
+     what changed on that seat's plate in the same step (not yet a ✍ clue's or the Final's verdict) (`extra`, the stream pop's words, from what viewers see:
      "✔ Right! +$200 · 🎟 +1"). Optional fields: an older room drops a place (it wants `right`) and the extra.
    - *Daily Double*: DD splash, then a wager input for the chosen player (up to max(score, the game's wager floor, $2,000 by default); Ignore the limit, unticked on each Daily Double, takes any wager), then the question.
      On the question, the stage's top-left badge says "Ann · Daily Double" (the name a chip filled with their color,

@@ -852,7 +852,7 @@
               host={!!onact}
               reserve={barReserve}
               pops={live.pops}
-              top={barTop}
+              top={layout.score.top === 0}
               lit={shopBuyer ?? undefined}
             />
           </div>

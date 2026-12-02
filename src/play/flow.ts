@@ -226,18 +226,49 @@ export function plateCounts(list: PlateThing[]): Record<string, number> {
 /** At most this many changes are said at once on a plate ("🎟 +1 · Mario +1"): more would run past it. */
 export const PLATE_PARTS_MAX = 2;
 
+/** One chip on a plate's row that changed: its id, its words ("🎟", "Mario") and by how much. */
+export interface PlateMove {
+  id: string;
+  what: string;
+  d: number;
+}
+
 /**
- * A plate row's changes in words, for its pop and the phone's line: "🎟 +1" (a counter by its symbol, else its name),
- * "Mario +1" (an item by its name), "−" for a fall. Built only from the row as viewers see it (plateThings: never a
- * host-only counter or a 🔒 secret item), against what it counted before (`before`; undefined: the row's first showing,
- * so nothing). At most PLATE_PARTS_MAX.
+ * A plate row's changes, by chip, against what it counted before (`before`; undefined: the row's first showing, so
+ * nothing). Built only from the row as viewers see it (plateThings: never a host-only counter or a 🔒 secret item).
+ * `skip`: a chip not said (the round's headline counter: the plate's big number already counts it up).
  */
-export function plateParts(before: Record<string, number> | undefined, list: PlateThing[]): string[] {
-  const out: string[] = [];
+export function plateMoves(before: Record<string, number> | undefined, list: PlateThing[], skip?: string): PlateMove[] {
+  const out: PlateMove[] = [];
   for (const [id, d] of Object.entries(rowBlips(before, plateCounts(list)))) {
+    if (id === skip) continue;
     const t = list.find((x) => x.id === id);
     const what = t?.kind === 'item' ? t.name : t?.kind === 'stat' ? t.text.slice(0, t.text.lastIndexOf(' ')) : '';
-    if (what) out.push(`${what} ${d > 0 ? '+' : '−'}${Math.abs(d)}`);
+    if (what) out.push({ id, what, d });
   }
-  return out.slice(0, PLATE_PARTS_MAX);
+  return out;
+}
+
+/**
+ * Changes in words, for a pop and the phone's line: "🎟 +1" (a counter by its symbol, else its name), "Mario +1" (an item
+ * by its name), "−" for a fall. The same chip changed more than once counts once, by all it moved (a ＋1 then its Ctrl+Z:
+ * nothing). At most PLATE_PARTS_MAX, the newest.
+ */
+export function moveWords(moves: PlateMove[]): string[] {
+  return netWords(moves).slice(-PLATE_PARTS_MAX);
+}
+
+function netWords(moves: PlateMove[]): string[] {
+  const net = new Map<string, PlateMove>();
+  for (const m of moves) {
+    const was = net.get(m.id);
+    net.delete(m.id);
+    net.set(m.id, { ...m, d: (was?.d ?? 0) + m.d });
+  }
+  return [...net.values()].filter((m) => m.d).map((m) => `${m.what} ${m.d > 0 ? '+' : '−'}${Math.abs(m.d)}`);
+}
+
+/** A plate row's changes in words (plateMoves, moveWords): at most PLATE_PARTS_MAX. */
+export function plateParts(before: Record<string, number> | undefined, list: PlateThing[], skip?: string): string[] {
+  return netWords(plateMoves(before, list, skip)).slice(0, PLATE_PARTS_MAX);
 }

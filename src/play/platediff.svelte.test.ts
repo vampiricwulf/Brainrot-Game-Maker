@@ -117,4 +117,37 @@ describe('what changes on the score plates (plateDiffs)', () => {
     expect(plateDiffs.recent).toEqual([]);
     expect(plateDiffs.near('a', Date.now())).toEqual([]);
   });
+  it('a phone’s result keeps the change made with it, whatever changes after; a ＋1 and its Ctrl+Z on a pop say nothing', () => {
+    const { game, session, tix } = setup();
+    plateDiffs.feed(game, session);
+    const t = Date.now();
+    setStat(session, 'a', tix, 3);
+    plateDiffs.feed(game, session);
+    vi.advanceTimersByTime(3000);
+    setStat(session, 'a', tix, 5);
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.near('a', t)).toEqual(['🎟 +1']);
+    expect(plateDiffs.near('a', Date.now())).toEqual(['🎟 +2']);
+    // (The pop of the last step: its ＋2, then a Ctrl+Z of it while the pop is up.)
+    const at = Date.now();
+    vi.advanceTimersByTime(300);
+    setStat(session, 'a', tix, 3);
+    plateDiffs.feed(game, session);
+    expect(popParts('a', at, plateDiffs.recent)).toEqual([]);
+  });
+
+  it('the round’s headline counter is the big number: not said on the row, and a round with it or without isn’t a change', () => {
+    const { game, session, tix } = setup();
+    Object.assign(game.rounds[0], { headline: tix.id });
+    plateDiffs.feed(game, session);
+    setStat(session, 'a', tix, 3);
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent).toEqual([]);
+    Object.assign(game.rounds[0], { headline: undefined });
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent).toEqual([]);
+    setStat(session, 'a', tix, 4);
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent.map((c) => c.parts)).toEqual([['🎟 +1']]);
+  });
 });
