@@ -1327,7 +1327,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   top row is full already, a line of its own, as with an audience window), a party's rename
   question, then the pad and the minimap beside the `tools` snippet (HostPanel's ToolsControls: in an RPG round a
   tool's box goes here, never at the panel's top) and the object's card or Objects here, then **✎ Improvise** (a RememberedFold, `jb.improviseOpen`,
-  open until first folded; its questions show under it either way), then the players. An object's card, once open,
+  open until first folded; its questions show under it either way), then the players' line (`data-rpg-players`:
+  each name's chip, to pick and drag, and 🗂 opening 👥 Players at their card; the cards themselves are in 👥 Players). An object's card, once open,
   comes into sight: the pad and the minimap pinned under the sticky selection line, the box scrolled to a row's edge
   (a short way scrolls the whole top row out, never half of it) and never so far that the card's top goes under what's
   pinned over it. Beside the stage, with no NEXT button, the action part takes the NEXT row's room as well. It has no

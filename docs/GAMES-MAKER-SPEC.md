@@ -835,8 +835,8 @@ It is laid out around the stage the host already has:
   focus switcher.
 - **Map panel:** the host map (§7.12), with click to move the selected party, click to preview (§9.2), and
   Reveal/Hide.
-- **Player cards:** a compact row with avatar, score, pinned stats and inventory count. Clicking a card expands the
-  full sheet: all stats, inventory, give/take, convert, and notes.
+- **Player cards:** a line of the players' names, each with 🗂 opening 👥 Players, where each player's full sheet
+  (all stats, inventory, give/take, use) is under their row, and ⇄ Convert is at the top.
 - **Shared tools:** wheels, dice, roll-off, scoreboard, timer, media controls, sound, log, and a pop-up slide picker.
 
 ### 9.2 Preview vs on air
