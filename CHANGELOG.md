@@ -16,13 +16,13 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- **📺 Show answers** on a ✍ clue with multiple choices keeps the A–F choices on the stage, each with how many picked it ("Stockholm ×2"), the right one still lit; **📺 With names** adds who picked each under it.
-- A buzzer room started again mid-game (📱 chip › Start a new room, after one was lost or closed): the 📱 chip says how many phones aren't back yet ("· 2 not back") and its list names them, with **📺 Show the new code**: the cover goes up with the new room's code and link on it, even if you hid the join code from the stream. `Esc` takes it down, and it comes down by itself once they're all back. On the phones, the box for the new code under "The room closed mid-game" is now the first screen's code box.
+- **📺 Show answers** on a ✍ clue with multiple choices keeps the A–F choices on the stage, each with how many picked it ("Stockholm ×2"), the right one still lit; **📺 With names** adds who picked each under it. (42972b0a)
+- A buzzer room started again mid-game (📱 chip › Start a new room, after one was lost or closed): the 📱 chip says how many phones aren't back yet ("· 2 not back") and its list names them, with **📺 Show the new code**: the cover goes up with the new room's code and link on it, even if you hid the join code from the stream. `Esc` takes it down, and it comes down by itself once they're all back. On the phones, the box for the new code under "The room closed mid-game" is now the first screen's code box. (ab4b7a17)
 
 ### Changed
 
-- In one window, a clue's status line says "Answer hidden (one window: check your 🖨 answer key)", and the 🖨 answer key there is a link: it opens the sheet in a window of its own (keep that one off your stream), with **📄 Save** beside it to save it as a file.
-- The desktop app's audience and scores windows: the cursor, the ✕ and drag strip, and the "Host window closed" notice now come and go together, once the mouse has been still for 2 seconds, and that notice sits in the strip instead of a bar of its own.
+- In one window, a clue's status line says "Answer hidden (one window: check your 🖨 answer key)", and the 🖨 answer key there is a link: it opens the sheet in a window of its own (keep that one off your stream), with **📄 Save** beside it to save it as a file. (2b55ef15)
+- The desktop app's audience and scores windows: the cursor, the ✕ and drag strip, and the "Host window closed" notice now come and go together, once the mouse has been still for 2 seconds, and that notice sits in the strip instead of a bar of its own. (97f186d3)
 
 ## 2026-12-02
 
