@@ -1025,8 +1025,10 @@ describe('closing a clue (▦ Done ▶ board) is a step', () => {
     redoAction(session, game);
     expect([session.phase, session.clueAt]).toEqual(['clue', at]);
     closeClue(session, game);
-    // Another tile opened since (and put back): ↶ Reopen only puts this one back on the board.
+    // Another tile opened since (and put back): ↶ Reopen only puts this one back on the board. (Its own time, even in the
+    // same millisecond.)
     openClue(session, { round: 0, cat: 1, row: 0 }, game);
+    session.openedAt = at! + 1;
     backToBoard(session, game, { markUsed: false });
     expect(closedClue(session, id(0))).toBeNull();
     expect(reopenClue(session, game, id(0))).toBe(false);

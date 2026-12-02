@@ -406,6 +406,12 @@ try {
   await closeIt();
   await hostPanelIn(host).getByRole('button', { name: '↶ Reopen Category 1 $200' }).click();
   await answeringAgain('the status line’s ↶ Reopen');
+  // Its Ctrl+Z closes it again, and Ctrl+Y opens it again as it was.
+  await host.keyboard.press('Control+z');
+  await boardIn(stageBoxIn(host)).waitFor();
+  await p1.waitForFunction(() => !document.getElementById('buzz-big').textContent.includes('answering'));
+  await host.keyboard.press('Control+y');
+  await answeringAgain('Ctrl+Y of ↶ Reopen');
   // Wrong too: everyone has missed it, the buzzers stay closed. ↺ Reset buzzers lets them both buzz again.
   await host.keyboard.press('Shift+Enter');
   await small(p1).getByText('You’ve had your go on this one').waitFor();
