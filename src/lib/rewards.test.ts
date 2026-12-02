@@ -8,6 +8,7 @@ import { deleteRow, insertRow, moveRow, setRowCount } from './ops';
 import {
   applyScore,
   attachGains,
+  backToBoard,
   giveTo,
   describeStep,
   judgePartner,
@@ -16,6 +17,7 @@ import {
   newSession,
   openClue,
   redo,
+  rewardFor,
   switchPast,
   switchVerdict,
   toggleEvent,
@@ -277,13 +279,82 @@ describe('judging (the reward on the right answer’s score event)', () => {
     expect(statNumber(g, session, 'c', tickets)).toBe(1);
   });
 
+  it('a partner clue’s describer gets none by a ⇄ Switch from the 📜 Log once it closed, either way they were marked', () => {
+    for (const got of [true, false]) {
+      const { g, r, session, tickets } = setup();
+      const clue = r.categories[0].clues[1];
+      clue.type = 'partner';
+      setPartnerGame(clue, 'describe');
+      setSlideText(clue.answerSlide, 'Shrek');
+      clue.onRight = [stat('tix')];
+      session.currentPickerId = 'a';
+      openClue(session, { round: 0, cat: 0, row: 1 }, g);
+      const s = session.partner!;
+      setPartner(session, s, 'b', 'wheel');
+      s.stage = 'live';
+      const { giver } = partnerRoles(s);
+      const events = judgePartner(session, g, got, 400);
+      backToBoard(session, g);
+      let mark = events.find((e) => e.playerId === giver)!;
+      // (Got it: ✔ → ✘ → ✔. Missed: ✘ → ✔.)
+      for (let i = 0; i < (got ? 2 : 1); i++) mark = switchPast(session, g, mark.id)![0];
+      expect(mark.right ?? mark.delta > 0).toBe(true);
+      expect(statNumber(g, session, giver!, tickets)).toBe(0);
+    }
+  });
+
+  it('each for themselves with the others describing: the picker, who guessed, gets it, never the describer who won', () => {
+    const { g, r, session, tickets } = setup();
+    const clue = r.categories[0].clues[1];
+    clue.type = 'partner';
+    setPartnerGame(clue, 'describe');
+    Object.assign(clue.partner!, { sides: 'everyone', rivals: true });
+    setSlideText(clue.questionSlide, 'Describe it!');
+    clue.onRight = [stat('tix')];
+    session.currentPickerId = 'a';
+    openClue(session, { round: 0, cat: 0, row: 1 }, g);
+    session.partner!.stage = 'live';
+    expect(session.partner!.giver).toBe('partner');
+    expect(rewardFor(session, g, clue.id, 'c')).toBeUndefined();
+    expect(rewardFor(session, g, clue.id, 'a')).toBeDefined();
+    judgePartner(session, g, true, 400, undefined, 'c');
+    expect(statNumber(g, session, 'c', tickets)).toBe(0);
+    expect(statNumber(g, session, 'a', tickets)).toBe(1);
+  });
+
+  it('a second ＋ Award switched ✘ and back from the 📜 Log is no second reward', () => {
+    const { g, r, session, tickets } = setup();
+    r.rowOnRight = [[stat('tix')]];
+    const id = open(g, session);
+    right(g, session, ['a'], id);
+    const [second] = right(g, session, ['a'], id);
+    expect(statNumber(g, session, 'a', tickets)).toBe(1);
+    const [wrong] = switchPast(session, g, second.id)!;
+    switchPast(session, g, wrong.id);
+    expect(statNumber(g, session, 'a', tickets)).toBe(1);
+  });
+
+  it('⇄ Give to… someone who has the clue’s reward already moves the points, not a second reward', () => {
+    const { g, r, session, tickets } = setup();
+    r.rowOnRight = [[stat('tix')]];
+    const id = open(g, session);
+    const [ann] = right(g, session, ['a', 'b'], id);
+    giveTo(session, [ann.id], 'b');
+    expect(statNumber(g, session, 'a', tickets)).toBe(0);
+    expect(statNumber(g, session, 'b', tickets)).toBe(1);
+    undo(session);
+    expect(statNumber(g, session, 'a', tickets)).toBe(1);
+  });
+
   it('a saved game’s rewards as given are put right', () => {
     const { g, session } = setup();
     const [e] = applyScore(session, g, ['a'], 200, 'x');
     e.gain = { stats: [{ field: 'tix', amount: 1.5 }], items: [{ item: 'key', qty: 1 }] };
+    e.noReward = 'yes' as unknown as true;
     session.granted = { [e.id]: { player: 'a', items: [{ item: 'key', qty: 1 }] }, bad: 'x' as never };
     migrateSession(session, g);
     expect(e.gain).toEqual({ items: [{ item: 'key', qty: 1 }] });
+    expect('noReward' in e).toBe(false);
     expect(Object.keys(session.granted)).toEqual([e.id]);
   });
 });

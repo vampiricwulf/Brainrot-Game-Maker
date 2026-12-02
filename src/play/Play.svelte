@@ -95,6 +95,7 @@
     switchNet,
     switchVerdict,
     attachGains,
+    stampNoReward,
     seatFirst,
     applyRank,
   } from '../lib/session';
@@ -1462,7 +1463,9 @@
         : null;
     const events = switched ?? scoreInto(sign, ids, zero ? 0 : amt!, batch, free);
     // 🎁 Right on a board clue: what the clue also gives (once each per opening; a switch gave it already).
+    // (A partner clue's describer, either way: never theirs, even switched once it's closed.)
     if (judged === 'right' && session.phase === 'clue' && info && !switched) attachGains(session, game, events, partner?.at ?? markSince);
+    else if (session.phase === 'clue' && info) stampNoReward(session, events);
     if (events.length) playCue(app.live, game, sign > 0 ? 'right' : 'wrong');
     // A Daily Double's own player wrong: nobody else answers it, so its clock is done too (no TIME'S UP after).
     const ownMiss = sign < 0 && session.phase === 'clue' && session.dd?.stage === 'question' && ids.length === 1 && ids[0] === session.dd.playerId;

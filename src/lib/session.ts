@@ -812,6 +812,7 @@ export function switchVerdict(
   reason: string,
   batchId = newId(),
   round: number | undefined = session.currentRound,
+  rewardSince = since,
 ): ScoreEvent[] | null {
   const mark = clueMarks(session, clueId, since)[playerId];
   if (!mark || mark.right === right) return null;
@@ -824,8 +825,11 @@ export function switchVerdict(
   // (A 0, or nothing left to take with ⚖ Negative scores off: logged all the same, so the mark reads the new verdict.)
   const events = given.length ? given : logZero(session, [playerId], reason, clueId, right, batchId, free ? a : undefined);
   events[0].switched = was.map((e) => e.id);
-  // 🎁 Switched to ✔: the clue's reward (the ✔ taken back by a switch to ✘ took its reward back with it).
-  if (right) attachGains(session, game, events, since);
+  // 🎁 A partner clue's describer stays one (its roles may be gone by now). Switched to ✔: the clue's reward (the ✔
+  // taken back by a switch to ✘ took its reward back with it), unless they still have it on this opening (`rewardSince`).
+  if (was.some((e) => e.noReward)) stampNoReward(session, events, true);
+  if (right) attachGains(session, game, events, rewardSince);
+  else stampNoReward(session, events);
   return events;
 }
 
@@ -847,10 +851,16 @@ export function giveTo(session: Session, ids: Id[], to: Id): ScoreEvent[] {
     return [];
   const batchId = newId();
   const ts = Date.now();
+  // (🎁 A reward moves with the points, unless `to` has the clue's already, or described it: a reward once each.)
+  const kept = (e: ScoreEvent) =>
+    !!e.clueId &&
+    partnerTaker(session, e.clueId, to) &&
+    !session.scoreLog.some((x) => !x.undone && x.clueId === e.clueId && x.playerId === to && (x.gain || x.noReward));
   const out = was.map((e): ScoreEvent => {
+    const { id: _id, ts: _ts, playerId: _p, undone: _u, batchId: _b, picker: _pk, switched: _s, steal: _st, replaces: _r, gain, noReward: _n, ...rest } = e;
+    const moved: ScoreEvent = { ...rest, id: newId(), ts, playerId: to, batchId, switched: [e.id], gave: true, ...(gain && kept(e) ? { gain } : {}) };
     e.undone = true;
-    const { id: _id, ts: _ts, playerId: _p, undone: _u, batchId: _b, picker: _pk, switched: _s, steal: _st, replaces: _r, ...rest } = e;
-    return { ...rest, id: newId(), ts, playerId: to, batchId, switched: [e.id], gave: true };
+    return moved;
   });
   session.scoreLog.push(...out);
   clearRedo(session);
@@ -874,7 +884,8 @@ export function switchPast(session: Session, game: Game, id: Id): ScoreEvent[] |
   // switches to ✔ for the others' share in full, as a ✔ on their chip gives, and, guessing, the board.)
   const lostRace = !mark.right && !mark.delta && !mark.stake && !!s && e.clueId === s.clue && rivalsOn(s) && rivalIds(s).includes(e.playerId);
   const amount = lostRace ? raceShare(session, game, e.playerId) : Math.abs(mark.delta) || (mark.stake ?? 0);
-  const events = switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, amount, e.reason, undefined, round);
+  // (🎁 Its reward once whatever opening it was in: a second ＋ Award switched ✘ and back is no second reward.)
+  const events = switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, amount, e.reason, undefined, round, 0);
   if (events?.length && lostRace && rivalPart(s!) === 'guesser' && awardMovesPicker(game, session.currentRound) && session.currentPickerId !== e.playerId) {
     events[0].picker = { was: session.currentPickerId, now: e.playerId };
     session.currentPickerId = e.playerId;
@@ -995,16 +1006,9 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
     events.push(...(scored.length ? scored : logZero(session, [id], reason, s.clue, right, batchId, stake)));
   }
   // 🎁 Got it: the clue's reward for whoever guessed it (with sides, everyone guessing; each for themselves, whoever got
-  // it first), never for whoever described it.
-  if (got) {
-    const takers = rivals ? winners : m ? [s.pickerId] : sides ? sides.guessers : [roles.guesser];
-    attachGains(
-      session,
-      game,
-      events.filter((e) => takers.includes(e.playerId)),
-      s.at ?? 0,
-    );
-  }
+  // it first, or the picker when the others describe), never for whoever described it, now or switched later.
+  stampNoReward(session, events);
+  if (got) attachGains(session, game, events, s.at ?? 0);
   // (Each for themselves, the others guessing: whoever got it picks next.)
   const guesser = race === 'guesser' ? winners[0] : roles.guesser;
   if (
@@ -1874,26 +1878,17 @@ export function findClueRef(game: Game, clueId: string): ClueRef | null {
 
 /**
  * 🎁 Question rewards: each of `events` that marks a player right on a board clue gets what the clue also gives
- * (clueOnRight, frozen by gainFor) on it, once per player per opening of the clue (since `since`: a second ＋ Award gives
+ * (rewardFor, frozen by gainFor) on it, once per player per opening of the clue (since `since`: a second ＋ Award gives
  * more points, not a second reward; ⇄ Switch to ✘ and back to ✔ gives it again, as the first one no longer counts).
- * Not a wheel or dice tile with nothing to ask (it's never judged). A miss never gets one.
+ * Not a wheel or dice tile with nothing to ask (it's never judged), nor a partner clue's describer. A miss never gets one.
  */
 export function attachGains(session: Session, game: Game, events: readonly ScoreEvent[], since = 0): void {
-  const p = session.partner;
+  stampNoReward(session, events);
   for (const e of events) {
-    if (e.undone || e.gain || !e.clueId || !(e.right ?? e.delta > 0)) continue;
-    // (A partner clue: whoever guessed it, never whoever described it, by ✔ Got it or a ✔ on their chip. A stealer,
-    // not one of them, gets it as on any clue.)
-    const takers = p && p.stage !== 'pick' && p.clue === e.clueId ? partnerTakers(p) : null;
-    if (takers && partnerPlayers(p!).some((x) => x.id === e.playerId) && !takers.includes(e.playerId)) continue;
-    // (By id: the log may hold it as a state proxy of `e`, which a write to `e` itself wouldn't reach once read.)
-    const had = session.scoreLog.some((x) => x.id !== e.id && !x.undone && x.gain && x.clueId === e.clueId && x.playerId === e.playerId && x.ts >= since);
-    if (had) continue;
-    const ref = findClueRef(game, e.clueId);
-    const at = ref && getClue(game, ref);
-    if (!ref || !at || at.clue.empty || toolOnlyClue(at.clue)) continue;
-    const gain = gainFor(game, session, clueOnRight(at.round, at.category, ref.row, at.clue), e.playerId);
+    if (e.undone || e.gain || e.noReward || !e.clueId || !(e.right ?? e.delta > 0)) continue;
+    const gain = rewardFor(session, game, e.clueId, e.playerId, since, e.id);
     if (!gain) continue;
+    // (By id: the log may hold it as a state proxy of `e`, which a write to `e` itself wouldn't reach once read.)
     e.gain = gain;
     const kept = session.scoreLog.find((x) => x.id === e.id);
     if (kept && kept !== e) kept.gain = gain;
@@ -1901,12 +1896,53 @@ export function attachGains(session: Session, game: Game, events: readonly Score
 }
 
 /**
+ * 🎁 What a right answer on clue `clueId` would give player `playerId` now (what attachGains gives, and what the host
+ * panel's ＋ Award and ✔ say): undefined for none: they got it already on this opening (since `since`; `self`: the score
+ * change being given it, not counted), they described the partner clue (now, or as marked: noReward), the clue gives
+ * nothing (or is a wheel or dice tile with nothing to ask), or nothing it gives is left to give (a counter at its max).
+ */
+export function rewardFor(session: Session, game: Game, clueId: string, playerId: string, since = 0, self?: Id): Gain | undefined {
+  // (A partner clue: whoever guessed it, never whoever described it, by ✔ Got it or a ✔ on their chip. A stealer, not
+  // one of them, gets it as on any clue.)
+  if (!partnerTaker(session, clueId, playerId)) return undefined;
+  for (const x of session.scoreLog) {
+    if (x.id === self || x.undone || x.clueId !== clueId || x.playerId !== playerId || x.ts < since) continue;
+    if (x.gain || x.noReward) return undefined;
+  }
+  const ref = findClueRef(game, clueId);
+  const at = ref && getClue(game, ref);
+  if (!ref || !at || at.clue.empty || toolOnlyClue(at.clue)) return undefined;
+  return gainFor(game, session, clueOnRight(at.round, at.category, ref.row, at.clue), playerId);
+}
+
+/** 🎁 Player `playerId` may get clue `clueId`'s reward as far as its partner clue, while it's up, says (partnerTakers). */
+function partnerTaker(session: Session, clueId: string, playerId: string): boolean {
+  const p = session.partner;
+  const takers = p && p.stage !== 'pick' && p.clue === clueId ? partnerTakers(p) : null;
+  return !takers || !partnerPlayers(p!).some((x) => x.id === playerId) || takers.includes(playerId);
+}
+
+/**
+ * 🎁 Marks of a partner clue's describers, while it's up (✔ or ✘, Got it, Missed or their chip): noReward, so a ⇄ Switch
+ * of them after it closed (its roles gone) still gives them none. `all`: every one of them (a describer's mark switched).
+ */
+export function stampNoReward(session: Session, events: readonly ScoreEvent[], all = false): void {
+  for (const e of events) {
+    if (e.noReward || !e.clueId || (!all && partnerTaker(session, e.clueId, e.playerId))) continue;
+    e.noReward = true;
+    const kept = session.scoreLog.find((x) => x.id === e.id);
+    if (kept && kept !== e) kept.noReward = true;
+  }
+}
+
+/**
  * 🎁 Who on a partner clue can get its reward: whoever guesses (a team's own describer: the team; sides: everyone
- * guessing; each for themselves: any of the others, as whoever got it first is the one marked right). null: anyone.
+ * guessing; each for themselves: any of the others racing to guess, as whoever got it first is the one marked right, or,
+ * the others describing, the picker). null: anyone.
  */
 function partnerTakers(s: PartnerState): Id[] | null {
   const roles = partnerRoles(s);
-  if (!roles.solo && rivalsOn(s)) return rivalIds(s);
+  if (!roles.solo && rivalsOn(s)) return rivalPart(s) === 'guesser' ? rivalIds(s) : s.pickerId ? [s.pickerId] : [];
   if (describer(s)) return s.pickerId ? [s.pickerId] : null;
   if (!roles.solo && sidesOn(s)) return partSides(s).guessers;
   return roles.guesser ? [roles.guesser] : null;
@@ -2203,6 +2239,7 @@ export function migrateSession(session: Session, game: Game): Session {
       if (g) e.gain = g;
       else delete e.gain;
     }
+    if (e.noReward !== undefined && e.noReward !== true) delete e.noReward;
   }
   // 🎁 The items questions gave, by score change (syncGains): anything this app can't read goes.
   if (session.granted !== undefined) {

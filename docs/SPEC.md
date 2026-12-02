@@ -1440,9 +1440,12 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 ### 6.3 Game flow
 **🎁 Question rewards in play** (`rewards.ts`, `attachGains` in session.ts): each player judged right on a board clue
 (✔ / ＋ Award while it's up, a Daily Double's right answer whatever the wager, ✍ Everyone answers' rows and ✔ Judge all,
-a partner clue's guesser on ✔ Got it — with sides everyone guessing, each for themselves whoever got it first, never
-whoever described it, by ✔ Got it or a ✔ on their chip — and the stealer on a steal) gets what the clue also gives (`clueOnRight`), once per player per
-opening of the clue: a second ＋ Award gives points, not a second reward. Never the Final, 🏅 Rank, the tiebreaker, a
+a partner clue's guesser on ✔ Got it — with sides everyone guessing, each for themselves whoever got it first (the
+others describing: the picker, who guessed), never whoever described it, by ✔ Got it or a ✔ on their chip, nor by a
+⇄ Switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — and the stealer on a
+steal) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
+＋ Award gives points, not a second reward, and a ⇄ Switch from 📜 Log or ⇄ Give to… gives none to a player who still
+has the clue's (the reward moves without it). The host panel's ＋ Award and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
 wheel or dice tile with nothing to ask, or the host's own ± with no question up. A miss never gives or takes any (no
 cost for a wrong answer). The reward rides on the right answer's score event (`ScoreEvent.gain`, frozen at judging: a
 counter by what it could still take under its max), never as a step of its own: counters are worked out from the log

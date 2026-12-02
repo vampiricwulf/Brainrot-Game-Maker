@@ -1146,6 +1146,11 @@ export interface ScoreEvent {
    * ⇄ Switch or a 📜 Log toggle of this event takes the reward back with the points, and ⇄ Give to… moves it.
    */
   gain?: Gain;
+  /**
+   * 🎁 A partner clue's describer (whoever gave it, not whoever guessed): marked as it was judged, so this mark, or a
+   * ⇄ Switch of it later (the clue closed, its roles gone), never gets the clue's reward.
+   */
+  noReward?: true;
 }
 
 /** A question reward as given (ScoreEvent.gain): counters by how much, items by how many. */

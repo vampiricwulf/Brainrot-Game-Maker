@@ -22,6 +22,7 @@ import {
   setRoundRule,
   stageBoxIn,
   stored,
+  toastsIn,
   toolsRowIn,
   until,
 } from './helpers.mjs';
@@ -746,6 +747,15 @@ try {
   assert(zeroTile === 'Mario' && (await badge(2, 0)) === '', `a 0-point tile shows its reward as its face, no “$0” (${zeroTile})`);
   const value = await tile(0, last).locator('.v').innerText();
   assert(value === '$1,000', `the value keeps its place and its words (${value})`);
+  // (The badge sits over its tile: a tile with one is the size of one without, and the board the stage's.)
+  const [withBadge, without, zeroBox] = await Promise.all([tile(0, last).boundingBox(), tile(4, last).boundingBox(), tile(2, 0).boundingBox()]);
+  assert(
+    !!withBadge &&
+      !!without &&
+      !!zeroBox &&
+      [without, zeroBox].every((b) => Math.abs(b.width - withBadge.width) < 1 && Math.abs(b.height - withBadge.height) < 1),
+    `tiles keep their size with a badge or a reward face (${JSON.stringify([withBadge, without, zeroBox])})`,
+  );
 
   await tile(0, last).click();
   await stageBoxIn(page).locator('.slide-area').first().waitFor();
@@ -795,6 +805,15 @@ try {
   await until(async () => (await gained('p3', 'f_doom')) === 5, { timeout: 10_000, every: 100 });
   const onStream = (await stageBoxIn(page).innerText()) + (await hostPanelIn(page).innerText());
   assert(!/Doom|Cursed ring/.test(onStream), 'Cy gets the host-only Doom and the secret ring, and neither is named on stream');
+  // (Its undo step's toast and its Redo say them as "a counter" / "an item" too.)
+  await page.keyboard.press('Control+z');
+  await until(async () => (await gained('p3', 'f_doom')) === 0, { timeout: 10_000, every: 100 });
+  const undoWords = await toastsIn(page).last().innerText();
+  assert(/a counter · an item/.test(undoWords) && !/Doom|ring/.test(undoWords), `the undo toast keeps them quiet (${undoWords})`);
+  await page.keyboard.press('Control+y');
+  await until(async () => (await gained('p3', 'f_doom')) === 5, { timeout: 10_000, every: 100 });
+  const pageWords = await page.locator('body').innerText();
+  assert(!/Doom|Cursed ring/.test(pageWords), 'Ctrl+Y gives them back, still unnamed anywhere in the window');
   await page.keyboard.press('Escape');
   await plates().first().waitFor();
 

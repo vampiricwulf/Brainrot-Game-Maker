@@ -29,7 +29,6 @@
   import {
     categoryLabel,
     clueCardWords,
-    clueOnRight,
     clueValue,
     finalName,
     formatPoints,
@@ -51,6 +50,7 @@
     findClueRef,
     ownPlayers,
     partnerSteal,
+    rewardFor,
     roundComplete,
     score,
     setScore,
@@ -882,14 +882,13 @@
   };
   /**
    * 🎁 What the open clue also gives `id` for a right answer now, in this panel's words (in one window it's on stream: a
-   * host-only counter is "a counter", a secret item "an item"). '' once they got it on this opening, or for none.
+   * host-only counter is "a counter", a secret item "an item"). '' once they got it on this opening, for a partner clue's
+   * describer, or for none (as session.ts rewardFor: what a ✔ would give them, a counter at its max left out).
    */
   const rewardNow = (id: string): string => {
     const c = session.phase === 'clue' && info && !own?.setup && session.currentClue ? info : null;
     if (!c || toolOnly) return '';
-    const since = partner?.at ?? markSince;
-    if (session.scoreLog.some((e) => !e.undone && e.gain && e.clueId === c.clue.id && e.playerId === id && e.ts >= since)) return '';
-    return rewardWords(game, clueOnRight(c.round, c.category, session.currentClue!.row, c.clue), panelViewer(!dual));
+    return rewardWords(game, rewardFor(session, game, c.clue.id, id, partner?.at ?? markSince), panelViewer(!dual));
   };
   /** ＋ Award with the reward it gives too ("＋ Award Ann +$1,000 · 🎟 1"): only one player picked. */
   const awardLabel = $derived.by(() => {
