@@ -18,6 +18,7 @@ import {
 } from './model';
 import { movePlayer, sendTo, skipTurns, spaceById, spaceSaid } from './boardgame';
 import { blip, playSound, startTimer, type Live } from './live';
+import { BUILTIN, CUES, cueMedia, cueVolume, hasBuiltin, type CueKey } from './sounds';
 import { addWheel, openPlayerWheel, openWheel, playerWheelName, quickDice, rollDice } from './overlay';
 import { parseDice } from './tools';
 import { layerLabel } from './layerlabel';
@@ -173,6 +174,9 @@ export function needsPlayers(a: Action, game?: Game): boolean {
   return a.do === 'stat' || a.do === 'item' || a.do === 'score' || ((a.do === 'move' || a.do === 'goto') && a.who !== 'party');
 }
 
+/** A built-in cue's name, as 🔊 Sounds lists it ("Right", "Time's up"). */
+const cueLabel = (key: CueKey): string => CUES.find(([k]) => k === key)?.[1] ?? key;
+
 /** How one window's words say `n` of a 🔒 secret item, never its name ("a secret item", "2 secret items"). */
 export const secretCount = (n: number) => (n > 1 ? `${n} secret items` : 'a secret item');
 
@@ -207,7 +211,9 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'question':
       return 'Ask the question';
     case 'sound':
-      return `Play ${game.media.find((m) => m.id === a.media)?.name ?? 'sound'}`;
+      // (A file's name is the host's own: one window says "Play a sound".)
+      if (a.cue) return `Play the ${cueLabel(a.cue)} sound`;
+      return hush ? 'Play a sound' : `Play ${game.media.find((m) => m.id === a.media)?.name ?? 'sound'}`;
     // Where it goes, and what it shows or hides and where (it may be on another screen than the stage shows).
     case 'move': {
       const s = game.worlds
@@ -369,10 +375,23 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         at: Date.now(),
       };
       return said;
-    case 'sound':
-      if (!a.media) return 'No sound chosen';
-      playSound(live, a.media);
-      return said;
+    case 'sound': {
+      // One window: never the file's name (a caller's quiet words, else "Play a sound").
+      const shown = ctx.hide && !quiet && label === undefined ? describeAction(game, a, undefined, !!ctx.teams, undefined, true) : said;
+      if (!a.cue) {
+        if (!a.media) return 'No sound chosen';
+        playSound(live, a.media);
+        return shown;
+      }
+      // A built-in cue, as 🔊 Sounds has it: its file (the built-in sound where that's missing), at its volume.
+      const media = cueMedia(game, a.cue);
+      if (!media)
+        return game.soundsOff?.[a.cue]
+          ? `The ${cueLabel(a.cue)} sound is switched off in 🔊 Sounds`
+          : `The ${cueLabel(a.cue)} sound has no file: choose one in 🔊 Sounds`;
+      playSound(live, media, false, cueVolume(game, a.cue), hasBuiltin(a.cue) ? BUILTIN + a.cue : undefined);
+      return shown;
+    }
     case 'move': {
       if (!ctx.world || !ctx.st) return 'Moves only work in RPG rounds';
       // The party: the one standing where the object is (only another one than the followed party needs naming).

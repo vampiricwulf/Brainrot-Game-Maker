@@ -29,6 +29,7 @@
     type World,
   } from '../../lib/model';
   import { mediaUrls } from '../../lib/media.svelte';
+  import { CUES, type CueKey } from '../../lib/sounds';
   import { itemDef, itemQty, MAX_UNSTACKED, statFields } from '../../lib/toolset';
   import { typedSteps } from '../../lib/actions';
   import { layerLabel } from '../../lib/layerlabel';
@@ -445,15 +446,35 @@
           >
           <button class="small" onclick={() => (editing = { action: a, which: 'question' })}>Edit slides…</button>
         {:else if a.do === 'sound'}
-          <div class="pop">
-            <button class="small" onclick={() => (pickingSound = a.id)} use:mediaDrop={{ kind: 'audio', onpick: (id) => (a.media = id) }}>
-              {a.media ? `🔊 ${game.media.find((m) => m.id === a.media)?.name ?? 'sound'}` : 'Choose sound…'}
-            </button>
-            {#if pickingSound === a.id}
-              <MediaPicker kind="audio" onpick={(id) => ((a.media = id), (pickingSound = null))} onclose={() => (pickingSound = null)} />
-            {/if}
-          </div>
-          {#if a.media && !mediaUrls[a.media]}<span class="warn small">missing</span>{/if}
+          <!-- A file of the game's, or one of 🔊 Sounds' cues (its file there, else the built-in sound, at its volume). -->
+          <select
+            aria-label="Sound"
+            title="A sound file, or one of the game's sounds as 🔊 Sounds has it"
+            value={a.cue ?? ''}
+            onchange={(e) => {
+              const v = e.currentTarget.value as CueKey | '';
+              if (v) {
+                a.cue = v;
+                a.media = '';
+              } else delete a.cue;
+            }}
+          >
+            <option value="">A sound file</option>
+            <optgroup label="The game’s sounds (🔊 Sounds)">
+              {#each CUES as [key, name] (key)}<option value={key}>{name}</option>{/each}
+            </optgroup>
+          </select>
+          {#if !a.cue}
+            <div class="pop">
+              <button class="small" onclick={() => (pickingSound = a.id)} use:mediaDrop={{ kind: 'audio', onpick: (id) => (a.media = id) }}>
+                {a.media ? `🔊 ${game.media.find((m) => m.id === a.media)?.name ?? 'sound'}` : 'Choose sound…'}
+              </button>
+              {#if pickingSound === a.id}
+                <MediaPicker kind="audio" onpick={(id) => ((a.media = id), (pickingSound = null))} onclose={() => (pickingSound = null)} />
+              {/if}
+            </div>
+            {#if a.media && !mediaUrls[a.media]}<span class="warn small">missing</span>{/if}
+          {/if}
         {:else if a.do === 'move'}
           {#if world}<ScreenPicker {world} value={a.to} onchange={(r) => r && (a.to = r)} />{/if}
           {@render who(a, 'party')}

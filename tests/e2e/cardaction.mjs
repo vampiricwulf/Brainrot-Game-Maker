@@ -98,7 +98,14 @@ try {
     stroke: '#000',
     strokeWidth: 0,
     radius: 0,
-    role: { class: 'npc', actions: [{ id: 'a_mission', do: 'card', slide: slide(text(MISSION), image('pic', 400)), to: 'trigger' }] },
+    role: {
+      class: 'npc',
+      actions: [
+        { id: 'a_mission', do: 'card', slide: slide(text(MISSION), image('pic', 400)), to: 'trigger' },
+        // 🔊 Sounds' Right cue (no file of its own: the built-in sound).
+        { id: 'a_bell', do: 'sound', media: '', cue: 'right' },
+      ],
+    },
   };
   const game = {
     id: 'g_card_action',
@@ -177,6 +184,15 @@ try {
     } catch {}
   }, base);
   await ctx.addInitScript(recordSeen);
+  // Which sounds each window plays (a built-in one's link ends in #its-name).
+  await ctx.addInitScript(() => {
+    window.__plays = [];
+    const real = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      window.__plays.push(this.src);
+      return real.call(this);
+    };
+  });
   const host = watch(await ctx.newPage(), 'host');
   const states = [];
   host.on('websocket', (ws) =>
@@ -213,6 +229,24 @@ try {
   );
   assert((await whoGets.inputValue()) === 'trigger', 'it starts with whoever uses it');
   assert((await host.getByLabel('How long it lasts').last().inputValue()) === 'round', 'and lasts until the round ends');
+  // 🔊 Play a sound: a file, or one of the game's sounds (🔊 Sounds' cues), which needs no file.
+  await host.getByRole('button', { name: '＋ Add button' }).last().click();
+  await host.getByRole('menuitem', { name: '🔊 Play a sound' }).click();
+  const sound = host.getByLabel('Sound', { exact: true }).last();
+  const choices = await sound.locator('option').allInnerTexts();
+  assert(
+    choices[0] === 'A sound file' && choices.includes('Right') && choices.includes('Wheel lands'),
+    `🔊 Play a sound offers a file or the game’s sounds (${choices.join(' | ')})`,
+  );
+  assert((await host.getByRole('button', { name: 'Choose sound…' }).count()) === 1, 'a file first: Choose sound…');
+  // (Its own step: changes a moment apart aren't joined into one.)
+  await sleep(2400);
+  await sound.selectOption({ label: 'Right' });
+  await until(async () => !(await host.getByRole('button', { name: 'Choose sound…' }).count()), 'Right chosen: no file to choose');
+  await host.keyboard.press('Control+z');
+  await until(async () => (await sound.inputValue()) === '', 'Ctrl+Z takes the choice back (a file again)');
+  await host.keyboard.press('Control+y');
+  await until(async () => (await sound.inputValue()) === 'right', 'Ctrl+Y: Right again');
 
   // ---------- Play, with phones for Ann and Bob ----------
   await host.getByRole('button', { name: '▶ Play' }).click();
@@ -248,6 +282,10 @@ try {
   await host.locator('.rpg .hit[data-object="el_spy"]').click();
   const objCard = host.getByRole('dialog', { name: 'Object: Spy master' });
   await objCard.waitFor();
+  // (Its 🔊 button plays 🔊 Sounds' Right cue on stream: the audience window plays the built-in sound.)
+  await objCard.getByRole('button', { name: 'Play the Right sound' }).click();
+  await aud.waitForFunction(() => window.__plays.some((s) => s.endsWith('#right')));
+  assert(true, 'a 🔊 button with the Right cue plays the built-in Right sound in the audience window');
   await objCard.locator('.who').getByRole('button', { name: 'Bob', exact: true }).click();
   await objCard.getByRole('button', { name: '🤫 Card for whoever set it off' }).click();
   const offer = hostPanelIn(host).locator('[data-card-offer]');

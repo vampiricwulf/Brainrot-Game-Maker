@@ -640,7 +640,8 @@ type Action =
   | { do: 'dice'; dice: Id | string /*"2d6"*/ }
   | { do: 'popup'; slide: Slide | Id; closeAfter?: number }          // sign, dialogue, jump-scare
   | { do: 'question'; question: Slide; answer: Slide; value?: number; timer?: number }  // a Jeopardy-style clue
-  | { do: 'sound' | 'video'; media: Id }
+  | { do: 'sound'; media: Id; cue?: CueKey }  // cue: one of 🔊 Sounds' sounds (Right, Wheel lands…) in place of a file
+  | { do: 'video'; media: Id }
   | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who: Who }
   | { do: 'item'; item: Id; qty: number; op: 'give' | 'take'; who: Who }
   | { do: 'score'; amount: number; who: Who }
@@ -651,6 +652,10 @@ type Action =
 type Who = 'party' | 'selected' | 'picker' | 'ask' | Id;           // 'ask' = the host picks when it runs
 ```
 
+- **🔊 Play a sound** plays a file of the game's, or one of 🔊 Sounds' sounds (`cue`): its file there, else the
+  built-in sound, at its volume ("Play the Right sound"); one switched off in 🔊 Sounds plays nothing and says so. A
+  file that's gone, or none chosen, is flagged in the checklist. In one window the button and its step say "Play a
+  sound", never the file's name.
 - **The host always confirms.** An object's card lists its actions as buttons: each one runs on its own, or "Run all"
   runs them in order. The host can edit a step's numbers right there before it runs ("take 3 HP" → 5). An action
   never fires by itself because an avatar was dragged somewhere. This is a deliberate difference from Foundry's

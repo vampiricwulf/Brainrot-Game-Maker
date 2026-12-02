@@ -6,6 +6,7 @@ import { GAME_OWNER, newGame, newImageEl, newShapeEl, PLAYER_WHEEL, textSlide, t
 import { copyActions } from './listedit';
 import { cardsOut } from './sentcards';
 import { mediaUsage } from './usage';
+import { actionProblem } from './refs';
 import { logged, stepText, undoAction } from './toolset';
 import { addScreenBeside, ensureWorld, moveTo, newRpgRound, newWorld } from './rpg';
 import { newSession } from './session';
@@ -424,5 +425,64 @@ describe('a stat button on a game or opponent counter', () => {
     expect(stepText(step, false)).toBe('Grudge +7');
     expect(describeAction(ctx.game, { ...grudge, op: 'set' })).toBe('Grudge = 7');
     expect(runAction(ctx, { id: '1', do: 'stat', field: 'doom', op: 'add', amount: -2 })).not.toMatch(/Doom|\d/);
+  });
+});
+
+describe('🔊 a sound button', () => {
+  const file = (ctx: RunContext) => {
+    ctx.game.media.push({ id: 'boing', name: 'boing-xqz.wav', mime: 'audio/wav', size: 10, kind: 'audio' });
+    return { id: '1', do: 'sound', media: 'boing' } as Action;
+  };
+  const right: Action = { id: '2', do: 'sound', media: '', cue: 'right' };
+
+  it('plays a built-in cue: Right as 🔊 Sounds has it, at its volume, the built-in sound if its file is missing', () => {
+    const ctx = setup();
+    expect(runAction(ctx, right)).toBe('Play the Right sound');
+    expect([ctx.live.sound?.media, ctx.live.sound?.volume]).toEqual(['builtin:right', undefined]);
+    ctx.game.soundVolume = { right: 0.4 };
+    ctx.game.media.push({ id: 'ding', name: 'ding.wav', mime: 'audio/wav', size: 10, kind: 'audio' });
+    ctx.game.audio = { right: 'ding' };
+    runAction(ctx, right);
+    expect([ctx.live.sound?.media, ctx.live.sound?.volume, ctx.live.sound?.fallback]).toEqual(['ding', 0.4, 'builtin:right']);
+  });
+
+  it('a cue switched off in 🔊 Sounds plays nothing and says so', () => {
+    const ctx = setup();
+    ctx.game.soundsOff = { right: true };
+    expect(runAction(ctx, right)).toBe('The Right sound is switched off in 🔊 Sounds');
+    expect(ctx.live.sound ?? null).toBeNull();
+    // (The think music has no built-in sound: with no file chosen for it, nothing to play.)
+    expect(runAction(ctx, { id: '3', do: 'sound', media: '', cue: 'finalThink' })).toBe(
+      'The Final round think music sound has no file: choose one in 🔊 Sounds',
+    );
+  });
+
+  it('a file that is gone, or none chosen, is flagged (and plays nothing)', () => {
+    const ctx = setup();
+    const gone: Action = { id: '1', do: 'sound', media: 'gone' };
+    expect(actionProblem(ctx.game, gone)).toBe('That sound no longer exists');
+    expect(actionProblem(ctx.game, { id: '1', do: 'sound', media: '' })).toBe('No sound chosen');
+    expect(actionProblem(ctx.game, right)).toBeNull();
+    expect(actionProblem(ctx.game, file(ctx))).toBeNull();
+    expect(runAction(ctx, gone)).toBe('That sound no longer exists');
+    expect(ctx.live.sound ?? null).toBeNull();
+  });
+
+  it('one window never names the file: "Play a sound"; a cue is named either way', () => {
+    const ctx = setup();
+    const a = file(ctx);
+    expect(describeAction(ctx.game, a)).toBe('Play boing-xqz.wav');
+    expect(describeAction(ctx.game, a, undefined, false, undefined, true)).toBe('Play a sound');
+    expect(runAction({ ...ctx, hide: true }, a)).toBe('Play a sound');
+    expect(runAction({ ...ctx, hide: true }, a, 'Bell: Play boing-xqz.wav', 'Bell: Play a sound')).toBe('Bell: Play a sound');
+    expect(describeAction(ctx.game, right, undefined, false, undefined, true)).toBe('Play the Right sound');
+    expect(ctx.live.sound?.media).toBe('boing');
+  });
+
+  it('a cue uses no file of the game: only a file button counts where files are used', () => {
+    const ctx = setup();
+    const a = file(ctx);
+    ctx.game.items = [{ id: 'bell', name: 'Bell', stackable: true, onUse: [a, { ...right, media: 'boing' }] }];
+    expect(mediaUsage(ctx.game).get('boing')).toBe(1);
   });
 });

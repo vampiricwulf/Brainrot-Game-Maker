@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- A **🔊 Play a sound** button (an object's, an item's Use, a wheel slice's, a board space's) can play one of the game's sounds from 🔊 Sounds, such as Right or Wheel lands, with no file to add: as 🔊 Sounds plays it, at its volume. In one window it says "Play a sound", never the file's name.
 - **Shift+P** passes the pick to the next player (the last one wraps round to the first), as one step Ctrl+Z takes back.
 
 - ⚖ Game rules › **Classic Final: players at 0 or less sit it out**, for games with a Final: as on TV, whatever each Final's own "players at 0 or less can play it" box says. Their wager row says "sits out: classic rules", and you can still tick them in.

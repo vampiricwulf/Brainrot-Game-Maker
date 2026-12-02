@@ -243,7 +243,7 @@ export function extraMediaRefs(game: Game): string[] {
   for (const it of game.items ?? []) {
     if (it.icon) out.push(it.icon);
     if (it.wearable?.image) out.push(it.wearable.image);
-    for (const a of it.onUse ?? []) if (a.do === 'sound') out.push(a.media);
+    for (const a of it.onUse ?? []) if (a.do === 'sound' && !a.cue) out.push(a.media);
   }
   for (const w of game.worlds ?? [])
     for (const m of w.maps) {
@@ -251,16 +251,16 @@ export function extraMediaRefs(game: Game): string[] {
       for (const sc of m.screens) {
         if (sc.music) out.push(sc.music);
         for (const look of [sc.slide, ...(sc.variants ?? []).map((v) => v.slide)])
-          for (const el of look.elements) for (const a of el.role?.actions ?? []) if (a.do === 'sound') out.push(a.media);
+          for (const el of look.elements) for (const a of el.role?.actions ?? []) if (a.do === 'sound' && !a.cue) out.push(a.media);
       }
     }
   for (const r of game.rounds)
     if (isBoardGame(r))
       for (const sp of r.spaces) {
         if (sp.icon) out.push(sp.icon);
-        for (const a of [...(sp.onPass ?? []), ...(sp.onLand ?? [])]) if (a.do === 'sound') out.push(a.media);
+        for (const a of [...(sp.onPass ?? []), ...(sp.onLand ?? [])]) if (a.do === 'sound' && !a.cue) out.push(a.media);
       }
-  for (const { outcome } of allOutcomes(game)) for (const a of outcome.actions ?? []) if (a.do === 'sound') out.push(a.media);
+  for (const { outcome } of allOutcomes(game)) for (const a of outcome.actions ?? []) if (a.do === 'sound' && !a.cue) out.push(a.media);
   return out;
 }
 

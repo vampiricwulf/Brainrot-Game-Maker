@@ -36,6 +36,11 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
       const worlds = where.world ? [where.world] : (game.worlds ?? []);
       return !worlds.length || worlds.some((w) => worldObjects(w).some((el) => el.id === a.object)) ? null : 'That object no longer exists';
     }
+    case 'sound':
+      // (A built-in cue plays as 🔊 Sounds has it: no file of its own.)
+      if (a.cue) return null;
+      if (!a.media) return 'No sound chosen';
+      return game.media.some((m) => m.id === a.media) ? null : 'That sound no longer exists';
     case 'goto':
       if (!where.board) return null;
       if (a.zone) return where.board.zones.some((z) => z.id === a.zone) ? null : 'That zone no longer exists';
