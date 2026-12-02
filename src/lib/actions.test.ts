@@ -40,23 +40,34 @@ describe('a wheel button', () => {
 });
 
 describe('a 🔒 secret item in one window', () => {
-  it('a Give / Take of it says “a secret item” in the quiet words, and its name otherwise', () => {
+  it('a Give / Take of it says “an item” in the quiet words, and its name otherwise', () => {
     const ctx = setup();
     ctx.game.items!.push({ id: 'ring', name: 'Cursed ring', stackable: true, secret: true });
     const give: Action = { id: '1', do: 'item', item: 'ring', qty: 1, op: 'give', who: 'selected' };
     expect(describeAction(ctx.game, give)).toBe('Give 1 Cursed ring');
-    expect(describeAction(ctx.game, give, undefined, false, undefined, true)).toBe('Give a secret item');
-    expect(describeAction(ctx.game, { ...give, op: 'take', qty: 2 }, undefined, false, undefined, true)).toBe('Take 2 secret items');
+    expect(describeAction(ctx.game, give, undefined, false, undefined, true)).toBe('Give an item');
+    expect(describeAction(ctx.game, { ...give, op: 'take', qty: 2 }, undefined, false, undefined, true)).toBe('Take 2 items');
     // (Not a secret one: as ever.)
     expect(describeAction(ctx.game, { ...give, item: 'potion' }, undefined, false, undefined, true)).toBe('Give 1 Potion');
+  });
+
+  it('a Give run with no words of the caller’s keeps “an item” for its step, and says it in one window', () => {
+    const ctx = setup();
+    ctx.game.items!.push({ id: 'ring', name: 'Cursed ring', stackable: true, secret: true });
+    const give: Action = { id: '1', do: 'item', item: 'ring', qty: 2, op: 'give', who: 'selected' };
+    expect(runAction(ctx, give)).toBe('Give 2 Cursed ring: Ann');
+    expect(ctx.session.actionLog?.at(-1)).toMatchObject({ text: 'Give 2 Cursed ring (Ann)', quiet: 'Give 2 items (Ann)' });
+    expect(runAction({ ...ctx, hide: true }, give)).toBe('Give 2 items: Ann');
+    // (Not a secret one: one text.)
+    runAction({ ...ctx, hide: true }, { ...give, item: 'potion' });
+    expect(ctx.session.actionLog?.at(-1)?.quiet).toBeUndefined();
   });
 
   it('points it gives keep the quiet words for the 📜 Log in one window', () => {
     const ctx = setup();
     const [e] =
-      (runAction(ctx, { id: '1', do: 'score', amount: 100, who: 'selected' }, 'Ann uses Cursed ring: +$100', 'Ann uses a secret item: +$100'),
-      ctx.session.scoreLog);
-    expect([e.reason, e.quiet]).toEqual(['Ann uses Cursed ring: +$100', 'Ann uses a secret item: +$100']);
+      (runAction(ctx, { id: '1', do: 'score', amount: 100, who: 'selected' }, 'Ann uses Cursed ring: +$100', 'Ann uses an item: +$100'), ctx.session.scoreLog);
+    expect([e.reason, e.quiet]).toEqual(['Ann uses Cursed ring: +$100', 'Ann uses an item: +$100']);
   });
 });
 

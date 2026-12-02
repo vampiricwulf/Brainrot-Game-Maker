@@ -474,10 +474,13 @@ The host panel's RPG box has the parties, **🛒 Shop…**, **🗺 Map** on stre
 - **The map on stream** (`V`) shows only what viewers know.
 - **Split and regroup** parties (`G` regroups everyone here).
 - **Player cards** (`I`) show stats and inventory. In one window a 🔒 host-only stat's value and a 🔒 secret item's
-  name wait for the card's **👁 Show** (viewers see them then too; its **＋ Item…** list numbers the secret items,
-  "🔒 Secret item 1", until then), and its steps say "a secret item", as do the points it gives in the 📜 log, picking
-  one up and the buttons of an object, a space or a wheel slice that give or take one. Such a button that changes a
-  🔒 host-only stat reads "a counter changed" (its button, its step and what it tells you): no name, no number.
+  name wait for the card's **👁 Show** (viewers see them then too: until then the item reads "🔒 an item", and its
+  **＋ Item…** list numbers the secret items, "🔒 Item 1"). Its steps say "an item" ("Ann gives 2 items to Bob"), as do
+  the points it gives in the 📜 log, picking one up, dropping one (on the stage it's "📦 🔒 an item") and the buttons of
+  an object, a space or a wheel slice that give or take one. A change to a 🔒 host-only stat reads "a counter changed",
+  on the card's ± and in a button's step and what it tells you: no name, no number; so does converting score to or from
+  a host-only currency, and picking up a pile of one. The stats strip, the player sheet and the avatars never show a
+  secret item or a host-only stat.
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
   picking up, going through a door, talking or shopping.
 - **Shops**: right-click a ware on the stage to buy it for a player.

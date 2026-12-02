@@ -597,8 +597,11 @@ interface InventoryEntry { id: Id; item: Id | null; name?: string; qty: number; 
 - **The audience** sees inventories on the **player sheet overlay**, which the host pops up for one player at a time
   (key I, or the card's 📺 button): a big card with the avatar, all non-hidden stats and the inventory. Items can also
   show as icons on the HUD. Individual items can be marked "secret" so only the host sees them. In one window (the
-  host panel on stream) a player card shows a secret item as "🔒 Secret item" and a host-only stat's value as •••
-  until its 👁 Show, and the steps and toasts about them say "a secret item" (each step keeps a quiet text).
+  host panel on stream) a player card shows a secret item as "🔒 an item" (its ＋ Item… list as "🔒 Item 1") and a
+  host-only stat's value as ••• until its 👁 Show, and the steps and toasts about them say "an item" / "2 items" and
+  "a counter changed" (each step keeps a quiet text). Every renderer asks `src/lib/visibility.ts` (statSeenBy,
+  itemSeenBy, shownStats, shownItems, itemWords, statWords); a test keeps the stat and item files from reading
+  `audience` or `secret` themselves.
 
 ### 7.9 Shops
 

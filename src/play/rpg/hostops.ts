@@ -48,7 +48,8 @@ import { nameList } from '../../lib/session';
 import { addStat, currencyFields, entryName, formatStat, giveItem, inventory, itemDef, logged, statFields, statRoom, transferEntry } from '../../lib/toolset';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
-import { describeAction, needsPlayers, runAction, secretCount, type RunContext } from '../../lib/actions';
+import { describeAction, needsPlayers, runAction, type RunContext } from '../../lib/actions';
+import { itemSeenBy, itemWords, PANEL_VIEWER, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
 import { offerIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
@@ -592,16 +593,19 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     const left = pileAmount(st, el);
     // (Only what fits under their max, "🪙15 of 🪙30"; the rest stays on the screen.)
     const fits = f && picker ? Math.min(left, statRoom(game, session, picker, f)) : left;
+    // (One window: a 🔒 secret item is "an item", and a 🔒 host-only currency's pile is the object, not how much fits.)
     const what =
       role.class === 'item'
-        ? oneWindow && itemDef(game, role.item)?.secret
-          ? secretCount(role.qty ?? 1)
+        ? oneWindow && !itemSeenBy(itemDef(game, role.item), PANEL_VIEWER)
+          ? itemWords(game, role.item, role.qty ?? 1, PANEL_VIEWER)
           : count(role.qty ?? 1, itemDef(game, role.item)?.name ?? title)
-        : f
-          ? fits > 0 && fits < left
-            ? `${formatStat(f, fits)} of ${formatStat(f, left)}`
-            : formatStat(f, left)
-          : String(left);
+        : oneWindow && f && !statSeenBy(f, PANEL_VIEWER)
+          ? title
+          : f
+            ? fits > 0 && fits < left
+              ? `${formatStat(f, fits)} of ${formatStat(f, left)}`
+              : formatStat(f, left)
+            : String(left);
     acts.push({
       id: 'pick',
       label: `✋ ${pickerName} picks up ${what}`,
@@ -762,7 +766,8 @@ export function pileAmount(st: WorldState | undefined, el: SlideElement): number
 
 /**
  * A player picks up an item or a pile of currency lying on a screen: it's theirs, and gone from the screen. Returns the
- * log line: in one window (`oneWindow`), a 🔒 secret item's says “a secret item” (its step keeps both).
+ * log line: in one window (`oneWindow`), a 🔒 secret item's says “an item”, and a 🔒 host-only currency's “a counter
+ * changed”, with no amount (its step keeps both).
  */
 export function pickUp(game: Game, session: Session, st: WorldState, el: SlideElement, playerId: string, oneWindow = false): string {
   const role = el.role;
@@ -778,7 +783,12 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
   if (f && amount > 0 && fits <= 0) return `${names(session, [playerId])} can’t carry any more ${f.name} (at most ${formatStat(f, f.max ?? 0)})`;
   if (f && fits < amount)
     text = `${names(session, [playerId])} picks up ${formatStat(f, fits)} of ${objectName(el)} (the most they can carry): ${formatStat(f, amount - fits)} left`;
-  const quiet = role?.class === 'item' && itemDef(game, role.item)?.secret ? `${names(session, [playerId])} picks up ${secretCount(role.qty ?? 1)}` : undefined;
+  const quiet =
+    role?.class === 'item' && !itemSeenBy(itemDef(game, role.item), PANEL_VIEWER)
+      ? `${names(session, [playerId])} picks up ${itemWords(game, role.item, role.qty ?? 1, PANEL_VIEWER)}`
+      : f && !statSeenBy(f, PANEL_VIEWER)
+        ? `${names(session, [playerId])} picks up ${objectName(el)}: a counter changed`
+        : undefined;
   logged(
     session,
     text,
@@ -800,14 +810,14 @@ export const count = (n: number, what: string) => (n > 1 ? `${n} × ${what}` : w
 
 /**
  * A player gives `n` of an inventory entry to another player, as one step. Returns the log line (`hide`: one window,
- * where a secret item's line says “a secret item”, as its step does there).
+ * where a secret item's line says “an item”, as its step does there).
  */
 export function giveEntry(game: Game, session: Session, from: string, to: string, entryId: string, n: number, hide = false): string | null {
   const e = inventory(session, from).find((x) => x.id === entryId);
   if (!e || from === to || !session.players.some((p) => p.id === to)) return null;
   const say = (what: string) => `${names(session, [from])} gives ${what} to ${names(session, [to])}`;
   const text = say(count(n, entryName(game, e)));
-  const quiet = itemDef(game, e.item)?.secret ? say(secretCount(n)) : undefined;
+  const quiet = itemSeenBy(itemDef(game, e.item), PANEL_VIEWER) ? undefined : say(itemWords(game, e.item, n, PANEL_VIEWER));
   logged(session, text, () => transferEntry(session, from, to, entryId, n, game), undefined, quiet);
   return (hide && quiet) || text;
 }
@@ -822,7 +832,7 @@ export function dropEntry(game: Game, session: Session, playerId: string, entryI
   const e = inventory(session, playerId).find((x) => x.id === entryId);
   if (!st || !by || !e) return null;
   const text = `${names(session, [playerId])} drops ${count(n, entryName(game, e))}`;
-  const quiet = itemDef(game, e.item)?.secret ? `${names(session, [playerId])} drops ${secretCount(n)}` : undefined;
+  const quiet = itemSeenBy(itemDef(game, e.item), PANEL_VIEWER) ? undefined : `${names(session, [playerId])} drops ${itemWords(game, e.item, n, PANEL_VIEWER)}`;
   logged(
     session,
     text,
@@ -861,16 +871,18 @@ function spotNear(st: WorldState, by: Position, w: number, h: number): { x: numb
 
 /**
  * An item a player drops on their screen (drop-to-add): its icon, or a label, with the item class so it can be
- * picked up. It lands next to them, clear of the avatars.
+ * picked up. It lands next to them, clear of the avatars. A 🔒 secret one is on the stage, so it's “📦 🔒 an item”,
+ * with no icon and not named.
  */
 export function droppedObject(game: Game, e: InventoryEntry, st: WorldState, by: Position): SlideElement {
   const def = itemDef(game, e.item);
   const size = 160;
-  const el: SlideElement = def?.icon
-    ? newImageEl(def.icon, size, size)
-    : { ...newTextEl(`📦 ${entryName(game, e)}`), size: 44, uppercase: false, autoFit: true, w: 340, h: 90 };
+  const seen = itemSeenBy(def, STAGE_VIEWER);
+  const name = seen ? entryName(game, e) : `🔒 ${itemWords(game, e.item, e.qty, STAGE_VIEWER)}`;
+  const el: SlideElement =
+    def?.icon && seen ? newImageEl(def.icon, size, size) : { ...newTextEl(`📦 ${name}`), size: 44, uppercase: false, autoFit: true, w: 340, h: 90 };
   Object.assign(el, spotNear(st, by, el.w, el.h));
-  el.name = entryName(game, e);
+  el.name = name;
   el.role = { class: 'item', item: e.item ?? undefined, qty: e.qty };
   return el;
 }

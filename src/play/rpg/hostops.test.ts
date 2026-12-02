@@ -337,7 +337,7 @@ describe('objects and items on the RPG stage', () => {
     expect(opened).toEqual(['card']);
   });
 
-  it('in one window, a character’s button that gives a 🔒 secret item says “a secret item”: its label, its step and what the host is told', () => {
+  it('in one window, a character’s button that gives a 🔒 secret item says “an item”: its label, its step and what the host is told', () => {
     const { game, session } = setup();
     const screen = game.worlds![0].maps[0].screens[0];
     game.items = [{ id: 'ring', name: 'Cursed ring', stackable: false, secret: true }];
@@ -350,9 +350,9 @@ describe('objects and items on the RPG stage', () => {
     const run = { live: newLive(), selected: [] };
     expect(objectActs(game, session, npc.id, run, null).map((a) => a.label)).toEqual(['Give 1 Cursed ring']);
     const [give] = objectActs(game, session, npc.id, run, ['p0'], true);
-    expect(give.label).toBe('Give a secret item');
-    expect(give.run().text).toBe('Witch: Give a secret item: Ann');
-    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Witch: Give 1 Cursed ring (Ann)', quiet: 'Witch: Give a secret item (Ann)' });
+    expect(give.label).toBe('Give an item');
+    expect(give.run().text).toBe('Witch: Give an item: Ann');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Witch: Give 1 Cursed ring (Ann)', quiet: 'Witch: Give an item (Ann)' });
     expect(inventory(session, 'p0').map((e) => e.item)).toEqual(['ring']);
   });
 
@@ -486,15 +486,15 @@ describe('objects and items on the RPG stage', () => {
     expect(statNumber(game, session, 'p1', currencyFields(game)[0])).toBe(0);
   });
 
-  it('in one window, picking up a 🔒 secret item says “a secret item”: its button, its step and what the host is told', () => {
+  it('in one window, picking up a 🔒 secret item says “an item”: its button, its step and what the host is told', () => {
     const { game, session, st, potion } = withLoot();
     game.items![0].secret = true;
     const run = { live: newLive(), selected: [] };
-    expect(objectActs(game, session, potion.id, run, null, true).map((a) => a.label)).toEqual(['✋ Ann picks up a secret item']);
+    expect(objectActs(game, session, potion.id, run, null, true).map((a) => a.label)).toEqual(['✋ Ann picks up an item']);
     expect(objectActs(game, session, potion.id, run, null).map((a) => a.label)).toEqual(['✋ Ann picks up Potion']);
     const chest = { ...potion, id: 'chest', name: 'Treasure', role: { ...potion.role, qty: 3 } };
-    expect(pickUp(game, session, st, chest, 'p1', true)).toBe('Bob picks up 3 secret items');
-    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob picks up 3 × Potion (Treasure)', quiet: 'Bob picks up 3 secret items' });
+    expect(pickUp(game, session, st, chest, 'p1', true)).toBe('Bob picks up 3 items');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob picks up 3 × Potion (Treasure)', quiet: 'Bob picks up 3 items' });
     expect(pickUp(game, session, st, potion, 'p1')).toBe('Bob picks up Potion');
   });
 
@@ -537,18 +537,39 @@ describe('objects and items on the RPG stage', () => {
     expect(score(session, 'p0')).toBe(0);
   });
 
-  it('never names a secret item in one window: its step’s quiet words, and what it says there, say “a secret item”', () => {
+  it('never names a secret item in one window: its step’s quiet words, and what it says there, say “an item”', () => {
     const { game, session, st, potion } = withLoot();
     game.items![0].secret = true;
     pickUp(game, session, st, potion, 'p0');
     pickUp(game, session, st, { ...potion, id: 'potion2' }, 'p0');
     const entry = inventory(session, 'p0')[0];
-    expect(giveEntry(game, session, 'p0', 'p1', entry.id, 2, true)).toBe('Ann gives 2 secret items to Bob');
-    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Ann gives 2 × Potion to Bob', quiet: 'Ann gives 2 secret items to Bob' });
+    expect(giveEntry(game, session, 'p0', 'p1', entry.id, 2, true)).toBe('Ann gives 2 items to Bob');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Ann gives 2 × Potion to Bob', quiet: 'Ann gives 2 items to Bob' });
     const bobs = inventory(session, 'p1')[0];
     // (With the audience window, the host's own words name it, the step still keeping its quiet words for one window.)
     expect(dropEntry(game, session, 'p1', bobs.id, 1, { x: 200, y: 200 })).toBe('Bob drops Potion');
-    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob drops Potion', quiet: 'Bob drops a secret item' });
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob drops Potion', quiet: 'Bob drops an item' });
+  });
+
+  it('drops a 🔒 secret item on the stage as “📦 🔒 an item”: no icon, no name (viewers see it)', () => {
+    const { game, session, st, potion } = withLoot();
+    game.items![0].secret = true;
+    game.items![0].icon = 'icon1';
+    pickUp(game, session, st, potion, 'p0');
+    const el = droppedObject(game, inventory(session, 'p0')[0], st, st.positions.p0);
+    expect([el.kind, el.name, el.kind === 'text' && el.text]).toEqual(['text', '🔒 an item', '📦 🔒 an item']);
+    expect(el.role).toEqual({ class: 'item', item: 'potion', qty: 1 });
+    game.items![0].secret = false;
+    expect(droppedObject(game, inventory(session, 'p0')[0], st, st.positions.p0).kind).toBe('image');
+  });
+
+  it('in one window, picking up a pile of a 🔒 host-only currency says neither how much nor the counter', () => {
+    const { game, session, st, gold } = withLoot();
+    game.statFields![0].audience = 'hidden';
+    const run = { live: newLive(), selected: [] };
+    expect(objectActs(game, session, gold.id, run, null, true).map((a) => a.label)).toEqual(['✋ Ann picks up Gold']);
+    expect(pickUp(game, session, st, gold, 'p1', true)).toBe('Bob picks up Gold: a counter changed');
+    expect(session.actionLog?.at(-1)?.quiet).toBe('Bob picks up Gold: a counter changed');
   });
 });
 

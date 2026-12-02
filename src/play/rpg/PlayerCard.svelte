@@ -20,7 +20,8 @@
   import { menuOf, showMenu } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
-  import { describeAction, runAction, secretCount, type CardOffer } from '../../lib/actions';
+  import { describeAction, runAction, type CardOffer } from '../../lib/actions';
+  import { itemSeenBy, itemWords, maskedItemLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWhere, statWords } from '../../lib/visibility';
   import { offerIn } from '../host/offered.svelte';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
@@ -81,7 +82,8 @@
     bs?: BoardGameState;
     /**
      * One window (viewers see this card): its 🔒 host-only stats' values and 🔒 secret items' names wait for 👁 Show, and
-     * its steps say “a secret item”; in a board game a secret space not revealed yet is “? (secret)” in what a Use says.
+     * its steps say “an item” and “a counter changed”; in a board game a secret space not revealed yet is “? (secret)” in
+     * what a Use says.
      */
     hide?: boolean;
     selected: string[];
@@ -100,16 +102,26 @@
   let unmasked = $state(false);
   /** One window: host-only stats and secret items wait for 👁 Show. */
   const masked = $derived(hide && !unmasked);
-  const secretItem = (e: (typeof items)[number]) => !!itemDef(game, e.item)?.secret;
-  /** What the card calls an entry: a secret one, masked, never by its name. */
-  const shownName = (e: (typeof items)[number]) => (masked && secretItem(e) ? '🔒 Secret item' : entryName(game, e));
-  /** The game's 🔒 secret items, numbered: the ＋ Item… list says “🔒 Secret item 2” for one while masked. */
-  const secretNo = $derived(new Map((game.items ?? []).filter((d) => d.secret).map((d, i) => [d.id, i + 1])));
+  /** Who sees what the card shows: in one window viewers (the panel's on stream) until 👁 Show, else the host alone. */
+  const viewer = $derived(panelViewer(masked));
+  /**
+   * Not for viewers' eyes in one window (a 🔒 secret item, a 🔒 host-only stat): a step's quiet words never name it,
+   * 👁 Show or not (they're kept on the step: the 📜 log shows them in one window).
+   */
+  const secretItem = (item: string | null | undefined) => !itemSeenBy(itemDef(game, item), PANEL_VIEWER, p.id);
+  const hostOnly = (f: (typeof fields)[number]) => !statSeenBy(f, PANEL_VIEWER, p.id);
+  /** `n` of an item in a step's quiet words: "an item", "2 items" for a secret one. */
+  const quietly = (item: string | null | undefined, n: number, made?: string) => itemWords(game, item, n, PANEL_VIEWER, made, p.id);
+  /** What the card calls an entry: a secret one, masked, never by its name (“🔒 an item”). */
+  const shownName = (e: (typeof items)[number]) =>
+    itemSeenBy(itemDef(game, e.item), viewer, p.id) ? entryName(game, e) : `🔒 ${itemWords(game, e.item, 1, viewer, e.name, p.id)}`;
   /**
    * One window, with something on the card to keep off stream: the 👁 Show / 🙈 Hide button (the ＋ Item… list's secret
    * items count, as it numbers them until then).
    */
-  const hasSecrets = $derived(hide && (fields.some((f) => f.audience === 'hidden') || secretNo.size > 0));
+  const hasSecrets = $derived(hide && (fields.some(hostOnly) || (game.items ?? []).some((d) => !itemSeenBy(d, PANEL_VIEWER))));
+  /** A step's one-window words, where they differ (else none). */
+  const quietIf = (text: string, quiet: string) => (quiet === text ? undefined : quiet);
   let convertAmt = $state<number | null>(null);
   let convertField = $state('');
   const cf = $derived(currencies.find((f) => f.id === convertField) ?? currencies[0]);
@@ -127,12 +139,15 @@
     const f = fields.find((x) => x.id === fieldId);
     if (!f) return;
     let changed = 0;
-    logged(session, `${name}: ${f.name} ${delta > 0 ? '+' : '−'}${Math.abs(delta)}`, () => (changed = addStat(game, session, p.id, f, delta)));
+    const by = `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`;
+    const text = `${name}: ${f.name} ${by}`;
+    // (A host-only one's step says "a counter changed" in one window: ActionEvent.quiet.)
+    logged(session, text, () => (changed = addStat(game, session, p.id, f, delta)), undefined, quietIf(text, statWords(f, by, PANEL_VIEWER, name, p.id)));
     if (!changed) {
       // (Past its limit already, as after a Buy anyway: says where it is. A host-only one, masked: not the number.)
       const now = statNumber(game, session, p.id, f);
       const lim = delta > 0 ? f.max : f.min;
-      if (masked && f.audience === 'hidden') return void toast(`${name}’s ${f.name} is at its ${delta > 0 ? 'max' : 'min'} already`);
+      if (!statSeenBy(f, viewer, p.id)) return void toast(`${name}’s ${f.name} is at its ${delta > 0 ? 'max' : 'min'} already`);
       toast(
         now === lim
           ? `${name}’s ${f.name} is already at its ${delta > 0 ? 'max' : 'min'} (${lim})`
@@ -146,14 +161,10 @@
     const f = fields.find((x) => x.id === fieldId);
     if (!f) return;
     const value = clampStat(f, f.type === 'number' ? Number(v) : v);
-    // (A host-only one's step doesn't say what it became in one window: ActionEvent.quiet.)
-    logged(
-      session,
-      `${name}: ${f.name} = ${Array.isArray(value) ? value.join(', ') : value}`,
-      () => setStat(session, p.id, f, value),
-      undefined,
-      f.audience === 'hidden' ? `${name}: ${f.name} changed` : undefined,
-    );
+    const to = `= ${Array.isArray(value) ? value.join(', ') : value}`;
+    const text = `${name}: ${f.name} ${to}`;
+    // (A host-only one's step doesn't say what it became in one window, "a counter changed": ActionEvent.quiet.)
+    logged(session, text, () => setStat(session, p.id, f, value), undefined, quietIf(text, statWords(f, to, PANEL_VIEWER, name, p.id)));
   }
 
   // "Something else…" and Use ask inline (a browser dialog would show on stream).
@@ -171,7 +182,7 @@
       `${name} gets ${def?.name}`,
       () => giveItem(game, session, p.id, itemId, 1),
       undefined,
-      def?.secret ? `${name} gets a secret item` : undefined,
+      secretItem(itemId) ? `${name} gets ${quietly(itemId, 1)}` : undefined,
     );
   }
 
@@ -196,9 +207,9 @@
     );
   }
   /** Equip or unequip a worn item, as one step. */
-  function wear(e: (typeof items)[number], name: string, secret: boolean): void {
+  function wear(e: (typeof items)[number], name: string): void {
     const verb = e.equipped ? 'unequips' : 'equips';
-    change(e.id, `${verb} ${name}`, (l, i) => (l[i].equipped = !e.equipped), secret ? `${verb} a secret item` : undefined);
+    change(e.id, `${verb} ${name}`, (l, i) => (l[i].equipped = !e.equipped), secretItem(e.item) ? `${verb} ${quietly(e.item, 1)}` : undefined);
   }
 
   function use(entryId: string): void {
@@ -231,7 +242,7 @@
     let said: string[] = [];
     let did = false;
     // One undoable step: what it does, and using it up (only when it did something: "Pick who it's for first" keeps it).
-    // (A secret item's says “a secret item” in one window.)
+    // (A secret item's says “an item” in one window.)
     logged(
       session,
       `${name} uses ${def.name}`,
@@ -241,19 +252,20 @@
         // board game a Send to a secret space, never by name.)
         said = actions.map((a) => {
           const text = `${name} uses ${def.name}: ${describeAction(game, a, 'use', teams)}`;
-          const quiet = `${name} uses ${def.secret ? 'a secret item' : def.name}: ${describeAction(game, a, 'use', teams, bs, true)}`;
+          const quiet = `${name} uses ${quietly(def.id, 1)}: ${describeAction(game, a, 'use', teams, bs, true)}`;
           return runAction(ctx, a, text, quiet === text ? undefined : quiet);
         });
         did = offered || JSON.stringify([session, app.live]) !== before;
         if (did && !def.wearable) change(entryId, `used ${def.name}`, (list, i) => (list[i].qty > 1 ? list[i].qty-- : list.splice(i, 1)));
       },
       undefined,
-      def.secret ? `${name} uses a secret item` : undefined,
+      secretItem(def.id) ? `${name} uses ${quietly(def.id, 1)}` : undefined,
     );
     // Nothing changed (HP already full, nobody picked…): say so, as it isn't used up. (Notes only remind the host.)
     const idle = !did && actions.some((a) => a.do !== 'note');
     // (A secret item, masked: what it did isn't said on stream either.)
-    if (masked && def.secret) return void toast(idle ? `It did nothing${def.wearable ? '' : `, so ${name} keeps it`}` : `${name} used a secret item`, 3000);
+    if (!itemSeenBy(def, viewer, p.id))
+      return void toast(idle ? `It did nothing${def.wearable ? '' : `, so ${name} keeps it`}` : `${name} used ${quietly(def.id, 1)}`, 3000);
     toast(idle ? `${def.name} did nothing${def.wearable ? '' : `, so ${name} keeps it`} (${said.join(' · ')})` : said.join(' · '), 3000);
   }
 
@@ -276,7 +288,7 @@
       entryId,
       `loses ${count(n, entryName(game, e))}`,
       (l, i) => (l[i].qty > n ? (l[i].qty -= n) : l.splice(i, 1)),
-      secretItem(e) ? `loses ${secretCount(n)}` : undefined,
+      secretItem(e.item) ? `loses ${quietly(e.item, n, e.name)}` : undefined,
     );
     delete amounts[entryId];
   }
@@ -303,27 +315,51 @@
   function convert(toCurrency: boolean): void {
     const amt = Math.abs(convertAmt ?? 0);
     if (!amt || !cf) return;
+    // A 🔒 host-only currency: its steps and the 📜 log's points say "a counter changed" in one window, and while the card
+    // masks it its toasts give no amount of it (the score's change is on the plates anyway).
+    const hidden = hostOnly(cf);
+    const quiet = !statSeenBy(cf, viewer, p.id);
     // One undoable step: the points and the currency change together.
     if (toCurrency) {
       const have = score(session, p.id);
       if (have < amt) return void toast(`${name} only has ${formatPoints(have, game.settings.currencySymbol)}`);
       // Only as much as fits under the currency's max: the rest stays as score (it isn't lost).
       const room = statRoom(game, session, p.id, cf);
-      if (room <= 0) return void toast(`${name}’s ${cf.name} is full (${formatStat(cf, cf.max ?? 0)} at most)`);
+      if (room <= 0) return void toast(quiet ? `${name} has no room for more` : `${name}’s ${cf.name} is full (${formatStat(cf, cf.max ?? 0)} at most)`);
       const n = Math.min(amt, room);
-      logged(session, `${name}: ${formatPoints(n, game.settings.currencySymbol)} score → ${formatStat(cf, n)}`, () => {
-        applyScore(session, game, [p.id], -n, `Converted to ${cf.name}`);
-        addStat(game, session, p.id, cf, n);
-      });
-      if (n < amt) toast(`Only ${formatStat(cf, n)} fit (${cf.name} goes up to ${formatStat(cf, cf.max ?? 0)}): the rest stays as score`, 4000);
+      const pts = formatPoints(n, game.settings.currencySymbol);
+      logged(
+        session,
+        `${name}: ${pts} score → ${formatStat(cf, n)}`,
+        () => {
+          for (const e of applyScore(session, game, [p.id], -n, `Converted to ${cf.name}`)) if (hidden) e.quiet = 'Converted: a counter changed';
+          addStat(game, session, p.id, cf, n);
+        },
+        undefined,
+        hidden ? `${name}: ${pts} score converted, a counter changed` : undefined,
+      );
+      if (n < amt)
+        toast(
+          quiet
+            ? 'Only part of it fit: the rest stays as score'
+            : `Only ${formatStat(cf, n)} fit (${cf.name} goes up to ${formatStat(cf, cf.max ?? 0)}): the rest stays as score`,
+          4000,
+        );
     } else {
       // Never below the currency's min (it would keep the rest, and the score would gain it anyway).
       const have = statNumber(game, session, p.id, cf) - Math.max(0, cf.min ?? 0);
-      if (have < amt) return void toast(`${name} only has ${formatStat(cf, Math.max(0, have))} to convert`);
-      logged(session, `${name}: ${formatStat(cf, amt)} → score`, () => {
-        addStat(game, session, p.id, cf, -amt);
-        applyScore(session, game, [p.id], amt, `Converted from ${cf.name}`);
-      });
+      if (have < amt)
+        return void toast(quiet ? `${name} doesn’t have that much to convert` : `${name} only has ${formatStat(cf, Math.max(0, have))} to convert`);
+      logged(
+        session,
+        `${name}: ${formatStat(cf, amt)} → score`,
+        () => {
+          addStat(game, session, p.id, cf, -amt);
+          for (const e of applyScore(session, game, [p.id], amt, `Converted from ${cf.name}`)) if (hidden) e.quiet = 'Converted: a counter changed';
+        },
+        undefined,
+        hidden ? `${name}: a counter changed, converted to score` : undefined,
+      );
     }
     convertAmt = null;
   }
@@ -403,11 +439,11 @@
     <div class="stats">
       {#each fields as f (f.id)}
         {@const v = statValue(game, session, p.id, f)}
-        <span class="k" title="{f.name}: {f.audience === 'hidden' ? 'host only' : f.audience === 'sheet' ? 'on the player sheet' : 'on the stats strip'}">
-          {f.name}{f.audience === 'hidden' ? ' 🔒' : ''}
+        <span class="k" title="{f.name}: {hostOnly(f) ? 'host only' : statWhere(f) === 'sheet' ? 'on the player sheet' : 'on the stats strip'}">
+          {f.name}{hostOnly(f) ? ' 🔒' : ''}
         </span>
         <span class="v">
-          {#if masked && f.audience === 'hidden'}
+          {#if !statSeenBy(f, viewer, p.id)}
             <!-- One window: its value stays off stream (± still work, unseen) until 👁 Show. -->
             {#if f.type === 'number'}<button class="tiny" onclick={() => bump(f.id, -1)} aria-label="{p.name} {f.name} minus 1">−</button>{/if}
             <span class="hid" title="Host only: 👁 Show shows it (viewers see it too)">•••</span>
@@ -458,7 +494,7 @@
   <div class="inv">
     {#each items as e (e.id)}
       {@const def = itemDef(game, e.item)}
-      {@const hid = masked && !!def?.secret}
+      {@const hid = !itemSeenBy(def, viewer, p.id)}
       {@const about = hid ? undefined : (def?.hostNotes ?? def?.description)}
       {@const shown = shownName(e)}
       <div
@@ -475,7 +511,7 @@
                   ? [
                       {
                         label: e.equipped ? 'Unequip' : 'Equip',
-                        onclick: () => wear(e, def.name, !!def.secret),
+                        onclick: () => wear(e, def.name),
                       },
                     ]
                   : []),
@@ -508,12 +544,12 @@
             ? ', or onto the stage to drop it there'
             : ''}"
         >
-          {shown}{e.qty > 1 ? ` ×${e.qty}` : ''}{def?.secret && !hid ? ' 🔒' : ''}
+          {shown}{e.qty > 1 ? ` ×${e.qty}` : ''}{secretItem(e.item) && !hid ? ' 🔒' : ''}
         </span>
         <!-- The buttons stay together: on the name's line, or all on the next one. -->
         <span class="acts">
           {#if def?.wearable}
-            <button class="tiny" class:on={e.equipped} aria-pressed={!!e.equipped} onclick={() => wear(e, def.name, !!def.secret)}>
+            <button class="tiny" class:on={e.equipped} aria-pressed={!!e.equipped} onclick={() => wear(e, def.name)}>
               {e.equipped ? 'Unequip' : 'Equip'}
             </button>
           {/if}
@@ -560,8 +596,8 @@
       </div>
       {#if using === e.id && def?.onUse?.length}
         <InlineAsk
-          text={masked && def.secret
-            ? `${name} uses a secret item (👁 Show says what it does). ${def.wearable ? 'Use it?' : 'Use it up?'}`
+          text={hid
+            ? `${name} uses ${shown} (👁 Show says what it does). ${def.wearable ? 'Use it?' : 'Use it up?'}`
             : `${name} uses ${def.name}: ${def.onUse.map((a) => describeAction(game, a, 'use', teams, hide ? bs : undefined, masked)).join(', ')}. ${def.wearable ? 'Use it?' : 'Use it up?'}`}
           ok="Use"
           onok={() => use(e.id)}
@@ -581,7 +617,7 @@
       }}
     >
       <option value="">＋ Item…</option>
-      {#each game.items ?? [] as it (it.id)}<option value={it.id}>{masked && it.secret ? `🔒 Secret item ${secretNo.get(it.id)}` : it.name}</option>{/each}
+      {#each game.items ?? [] as it (it.id)}<option value={it.id}>{maskedItemLabel(game, it, viewer)}</option>{/each}
       <option value="*">Something else…</option>
     </select>
     {#if naming}

@@ -3915,7 +3915,7 @@
     dragDone();
     if (!d) return;
     e.preventDefault();
-    // (One window: a secret item's toast says “a secret item”, as its step does there.)
+    // (One window: a secret item's toast says “an item”, as its step does there.)
     const said = to
       ? to !== d.from && giveEntry(game, session, d.from, to, d.entryId, d.n, !dual)
       : dropEntry(game, session, d.from, d.entryId, d.n, stagePoint(e), !dual);

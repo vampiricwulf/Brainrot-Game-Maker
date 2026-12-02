@@ -157,7 +157,7 @@
     const tile = ownTile;
     const before = new Set(session.scoreLog.map((e) => e.id));
     // (A 🤫 card it offers shows in this box, under what it came to.)
-    // (Its step says a 🔒 secret item it gives or takes both ways: one window says “a secret item”.)
+    // (Its step says a 🔒 secret item it gives or takes both ways: one window says “an item”.)
     const text = `${from}: ${describeAction(game, a, undefined, teams)}`;
     const quiet = `${from}: ${describeAction(game, a, undefined, teams, undefined, true)}`;
     toast(

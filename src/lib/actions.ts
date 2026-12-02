@@ -27,7 +27,7 @@ import { applyScore, nameList } from './session';
 import { activeParty, moveTo, override, partyOn } from './rpg';
 import { addStat, clampStat, giveItem, itemDef, logged, setStat, statFields, statValue, takeItem } from './toolset';
 import { floored } from './rules';
-import { HOST_VIEWER, PANEL_VIEWER, statSeenBy, statWords } from './visibility';
+import { HOST_VIEWER, itemSeenBy, itemWords, PANEL_VIEWER, statSeenBy, statWords } from './visibility';
 
 export interface RunContext {
   game: Game;
@@ -177,14 +177,11 @@ export function needsPlayers(a: Action, game?: Game): boolean {
 /** A built-in cue's name, as 🔊 Sounds lists it ("Right", "Time's up"). */
 const cueLabel = (key: CueKey): string => CUES.find(([k]) => k === key)?.[1] ?? key;
 
-/** How one window's words say `n` of a 🔒 secret item, never its name ("a secret item", "2 secret items"). */
-export const secretCount = (n: number) => (n > 1 ? `${n} secret items` : 'a secret item');
-
 /**
  * A one-line description for buttons and the log ("HP −1", "Give 2 Potion"). `on`: where its button is (cardFor);
  * `teams`: each player is a team (the built-in wheel is "Pick a team"); `secretIn`: one window, the board's state, so a
  * Send to a secret space not revealed yet in it says “? (secret)”. `hush` (one window's words, as with `secretIn`): a
- * Give / Take of a 🔒 secret item says “a secret item”.
+ * Give / Take of a 🔒 secret item says “an item” (itemWords).
  */
 export function describeAction(game: Game, a: Action, on?: ActionOn, teams = false, secretIn?: BoardGameState, hush = !!secretIn): string {
   switch (a.do) {
@@ -195,8 +192,10 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
       return f ? statWords(f, change, hush ? PANEL_VIEWER : HOST_VIEWER) : `Stat ${change}`;
     }
     case 'item': {
+      // (One window: one viewers don't see is "an item" / "2 items", never its name.)
       const def = itemDef(game, a.item);
-      return `${a.op === 'give' ? 'Give' : 'Take'} ${hush && def?.secret ? secretCount(a.qty) : `${a.qty} ${def?.name ?? 'item'}`}`;
+      const what = hush && !itemSeenBy(def, PANEL_VIEWER) ? itemWords(game, a.item, a.qty, PANEL_VIEWER) : `${a.qty} ${def?.name ?? 'item'}`;
+      return `${a.op === 'give' ? 'Give' : 'Take'} ${what}`;
     }
     case 'score':
       return `${a.amount >= 0 ? '+' : '−'}${formatPoints(Math.abs(a.amount), game.settings.currencySymbol)}`;
@@ -322,17 +321,23 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
     case 'item': {
       const who = targets(ctx, a.who);
       if (!who.length) return 'Pick who it’s for first';
-      const [t, q] = step(` (${names(ctx, who)})`);
+      // (One window: a 🔒 secret item's step says "an item", unless the caller said it already.)
+      const hushed =
+        quiet ??
+        (label === undefined && !itemSeenBy(itemDef(game, a.item), PANEL_VIEWER)
+          ? describeAction(game, a, undefined, !!ctx.teams, undefined, true)
+          : undefined);
+      const forWho = ` (${names(ctx, who)})`;
       logged(
         session,
-        t,
+        `${text}${forWho}`,
         () => {
           for (const id of who) a.op === 'give' ? giveItem(game, session, id, a.item, a.qty) : takeItem(session, id, a.item, a.qty);
         },
         undefined,
-        q || undefined,
+        hushed ? `${hushed}${forWho}` : undefined,
       );
-      return `${said}: ${names(ctx, who)}`;
+      return `${ctx.hide && hushed ? hushed : text}: ${names(ctx, who)}`;
     }
     case 'score': {
       const who = targets(ctx, a.who);
