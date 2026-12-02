@@ -35,6 +35,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- In one window, a stat button that changes a 🔒 host-only stat (an object's, a wheel slice's, a space's or an item's Use) reads "a counter changed" on the button, in the step and in the message, instead of the stat's name and amount.
 - The Daily Double badge on stage shows the player's name as a chip filled with their color, readable, instead of colored text on dark navy.
 - A reflex Ctrl+Z on an open clue no longer quietly undoes something from before it (a tile marked as played minutes ago): while nothing in the clue can be undone yet, the first Ctrl+Z asks ("Undo Sports $1,000 marked as played (from before this clue)? Ctrl+Z again").
 - A reflex Esc on an open clue no longer uses its tile up: with no points given and the answer not shown, Esc puts it back (as ↩ Put back, Shift+Esc), still to play. Once points were given or the answer shown, Esc still goes back to the board at once, and a toast says Ctrl+Z or ↶ Reopen opens it again.

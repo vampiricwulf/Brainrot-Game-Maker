@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { cardTargets, describeAction, outcomeActions, runAction, targets, typedSteps, type CardOffer, type RunContext } from './actions';
+import { cardTargets, describeAction, needsPlayers, outcomeActions, runAction, targets, typedSteps, type CardOffer, type RunContext } from './actions';
 import { ensureBoard, movePlayer, newBoardGameRound, nextTurn } from './boardgame';
 import { newLive } from './live';
-import { newGame, newImageEl, newShapeEl, PLAYER_WHEEL, textSlide, type Action, type CardWho } from './model';
+import { GAME_OWNER, newGame, newImageEl, newShapeEl, PLAYER_WHEEL, textSlide, type Action, type CardWho } from './model';
 import { copyActions } from './listedit';
 import { cardsOut } from './sentcards';
 import { mediaUsage } from './usage';
-import { logged } from './toolset';
+import { logged, stepText, undoAction } from './toolset';
 import { addScreenBeside, ensureWorld, moveTo, newRpgRound, newWorld } from './rpg';
 import { newSession } from './session';
-import { newStatField, statValue } from './toolset';
+import { newStatField, statNumber, statValue } from './toolset';
 
 function setup(): RunContext {
   const game = newGame();
@@ -358,5 +358,71 @@ describe('🤫 a card button (partner-clues spec §12.2)', () => {
     const [copy] = copyActions([card]);
     expect(copy.do === 'card' && copy.slide.elements.map((e) => e.id)).not.toContain(pic.id);
     expect(copy.do === 'card' && copy.slide.elements).toHaveLength(2);
+  });
+});
+
+describe('a stat button on a game or opponent counter', () => {
+  function counters(): RunContext {
+    const ctx = setup();
+    ctx.game.players.push({ id: 'b', name: 'Bob', color: '#3cb44b' });
+    ctx.session = newSession(ctx.game);
+    ctx.selected = [];
+    ctx.game.statFields = [
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', audience: 'hud' },
+      { ...newStatField('Doom'), id: 'doom', owner: 'opponent', opponent: 'The Boss', audience: 'hidden', start: 30, min: 0, neverDown: true },
+      { ...newStatField('Grudge'), id: 'grudge', owner: 'game', audience: 'hidden', start: 12 },
+    ];
+    return ctx;
+  }
+  const pot = (amount: number): Action => ({ id: '1', do: 'stat', field: 'pot', op: 'add', amount });
+
+  it('needs nobody picked: it writes the one value once, as one step that undoes', () => {
+    const ctx = counters();
+    expect(needsPlayers(pot(100), ctx.game)).toBe(false);
+    expect(needsPlayers({ id: '1', do: 'stat', field: 'class', op: 'set', amount: 1 }, ctx.game)).toBe(true);
+    expect(needsPlayers(pot(100))).toBe(true);
+    expect(runAction(ctx, pot(100))).toBe('Pot +100');
+    expect(ctx.session.stats).toEqual({ [GAME_OWNER]: { pot: 100 } });
+    expect(ctx.session.actionLog?.map((s) => s.text)).toEqual(['Pot +100']);
+    undoAction(ctx.session, ctx.game);
+    expect(statNumber(ctx.game, ctx.session, 'a', ctx.game.statFields![0])).toBe(0);
+  });
+
+  it('never down from play: a rule’s −5 says so and takes no step; an item’s Use (spending) lowers it', () => {
+    const ctx = counters();
+    const hit: Action = { id: '1', do: 'stat', field: 'doom', op: 'add', amount: -5 };
+    expect(runAction(ctx, hit)).toMatch(/never goes down/);
+    expect(ctx.session.actionLog ?? []).toEqual([]);
+    expect(runAction(ctx, { ...hit, op: 'set', amount: 3 })).toMatch(/never goes down/);
+    expect(ctx.session.actionLog ?? []).toEqual([]);
+    runAction({ ...ctx, source: 'spend' }, hit);
+    expect(statNumber(ctx.game, ctx.session, 'b', ctx.game.statFields![1])).toBe(25);
+  });
+
+  it('a player’s own never-down stat is held back by a rule too', () => {
+    const ctx = setup();
+    ctx.game.statFields = [{ ...newStatField('Tickets'), id: 't', start: 4, neverDown: true }];
+    expect(runAction(ctx, { id: '1', do: 'stat', field: 't', op: 'add', amount: -1 })).toMatch(/never goes down/);
+    expect(statNumber(ctx.game, ctx.session, 'a', ctx.game.statFields[0])).toBe(4);
+    runAction({ ...ctx, source: 'spend' }, { id: '1', do: 'stat', field: 't', op: 'add', amount: -1 });
+    expect(statNumber(ctx.game, ctx.session, 'a', ctx.game.statFields[0])).toBe(3);
+    // (One at its min that may go down says what it always did.)
+    ctx.game.statFields.push({ ...newStatField('HP'), id: 'hp', start: 0, min: 0 });
+    expect(runAction(ctx, { id: '1', do: 'stat', field: 'hp', op: 'add', amount: -1 })).toBe('HP −1: Ann');
+  });
+
+  it('one window: a host-only counter’s step, message and button say neither its name nor a number', () => {
+    const ctx = { ...counters(), hide: true };
+    const grudge: Action = { id: '1', do: 'stat', field: 'grudge', op: 'add', amount: 7 };
+    const said = runAction(ctx, grudge);
+    const step = ctx.session.actionLog!.at(-1)!;
+    for (const words of [said, stepText(step, true), describeAction(ctx.game, grudge, undefined, false, undefined, true)]) {
+      expect(words).not.toMatch(/Grudge|\d/);
+      expect(words).toContain('a counter changed');
+    }
+    // (The host's own window says it.)
+    expect(stepText(step, false)).toBe('Grudge +7');
+    expect(describeAction(ctx.game, { ...grudge, op: 'set' })).toBe('Grudge = 7');
+    expect(runAction(ctx, { id: '1', do: 'stat', field: 'doom', op: 'add', amount: -2 })).not.toMatch(/Doom|\d/);
   });
 });

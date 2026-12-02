@@ -5,6 +5,7 @@ import {
   formatPoints,
   getClue,
   newId,
+  ownerKey,
   type ActionEvent,
   type BoardSpace,
   type FinalState,
@@ -26,11 +27,24 @@ import {
 import { slideHolder } from './stageitems';
 import type { UndoStep } from './timeline';
 import type { Problem } from './validate';
+import { floored, type ScoreSource } from './rules';
+
+export { ownerKey };
 
 // ---------- Stats ----------
 
 export function statFields(game: Game): StatField[] {
   return game.statFields ?? [];
+}
+
+/** The stats each player (or team) has their own of. */
+export function playerFields(game: Game): StatField[] {
+  return statFields(game).filter((f) => !f.owner);
+}
+
+/** The game's and opponents' counters: one value each, whoever it's changed for (kept under GAME_OWNER). */
+export function gameFields(game: Game): StatField[] {
+  return statFields(game).filter((f) => !!f.owner);
 }
 
 export function newStatField(name: string, type: StatField['type'] = 'number'): StatField {
@@ -58,11 +72,14 @@ function defaultValue(f: StatField): StatValue {
   return f.type === 'number' ? 0 : f.type === 'checkbox' ? false : f.type === 'tags' ? [] : '';
 }
 
-/** A player's value for a field: set during the game, else the game's value for them, else the field's start. */
+/**
+ * A player's value for a field: set during the game, else the game's value for them, else the field's start. A game or
+ * opponent counter has one value, whoever it's asked for (a player's own start doesn't count).
+ */
 export function statValue(game: Game, session: Session, playerId: string, field: StatField): StatValue {
-  const v = session.stats?.[playerId]?.[field.id];
+  const v = session.stats?.[ownerKey(field, playerId)]?.[field.id];
   if (v !== undefined) return v;
-  const t = game.players.find((p) => p.id === playerId)?.stats?.[field.id];
+  const t = field.owner ? undefined : game.players.find((p) => p.id === playerId)?.stats?.[field.id];
   return t !== undefined ? t : defaultValue(field);
 }
 
@@ -83,30 +100,34 @@ export function clampStat(field: StatField, value: StatValue): StatValue {
 }
 
 export function setStat(session: Session, playerId: string, field: StatField, value: StatValue): void {
-  const v = clampStat(field, value);
+  putStat(session, playerId, field, clampStat(field, value));
+}
+
+/** Store a value as it is (not kept within the field's min and max), where the field keeps it (ownerKey). */
+function putStat(session: Session, playerId: string, field: StatField, v: StatValue): void {
+  const key = ownerKey(field, playerId);
   // Assign first, then read back: with Svelte state proxies, `(x ??= {})[k] = v` would write into the raw object.
   session.stats ??= {};
-  session.stats[playerId] ??= {};
-  session.stats[playerId][field.id] = v;
+  session.stats[key] ??= {};
+  session.stats[key][field.id] = v;
 }
 
 /**
  * Add to a number stat (clamped to its min/max). One already past them (a shop's "Buy anyway" took it below its min,
  * a sale above its max) isn't pulled back by a change the other way: it moves by the change, just never further out.
- * Returns the change actually made.
+ * `source`: where the change comes from (the host's ± by default): one that never goes down from play isn't lowered
+ * by judging or a rule (rules.ts floored). Returns the change actually made.
  */
-export function addStat(game: Game, session: Session, playerId: string, field: StatField, delta: number): number {
+export function addStat(game: Game, session: Session, playerId: string, field: StatField, delta: number, source: ScoreSource = 'host'): number {
   const before = statNumber(game, session, playerId, field);
   if (field.type !== 'number') return 0;
   const lo = Math.min(field.min ?? -Infinity, before);
   const hi = Math.max(field.max ?? Infinity, before);
-  const after = Math.min(hi, Math.max(lo, before + (Number(delta) || 0)));
+  const after = Math.min(hi, Math.max(lo, before + floored(Number(delta) || 0, before, field, source)));
   // No change, no write: a stat still at its start value isn't stored, and storing it would count as a change
   // (an item's Use would be used up for nothing, and + at the max would log a step).
   if (after === before) return 0;
-  session.stats ??= {};
-  session.stats[playerId] ??= {};
-  session.stats[playerId][field.id] = after;
+  putStat(session, playerId, field, after);
   return after - before;
 }
 
@@ -115,10 +136,13 @@ export function statRoom(game: Game, session: Session, playerId: string, field: 
   return field.max === undefined ? Infinity : Math.max(0, field.max - statNumber(game, session, playerId, field));
 }
 
-/** The currency stats (shops charge them). */
+/** The currency stats (shops charge them): the players' own (a shop never charges a game or opponent counter). */
 export function currencyFields(game: Game): StatField[] {
-  return statFields(game).filter((f) => f.type === 'number' && f.currency);
+  return playerFields(game).filter((f) => f.type === 'number' && f.currency);
 }
+
+/** A stat a shop can charge: a number each player has their own of. */
+const chargeable = (f: StatField) => f.type === 'number' && !f.owner;
 
 /** The color a stat shows in on the stats strip: its own, else red for a bar or hearts, else the strip's white. */
 export function statColor(f: StatField): string {
@@ -270,16 +294,16 @@ export const SCORE_CURRENCY = 'score';
  */
 export function shopCurrency(game: Game, shop: Shop): StatField | 'score' {
   if (shop.currency === SCORE_CURRENCY) return 'score';
-  // (A stat that's no longer a number can't be charged: as if it were gone.)
-  return statFields(game).find((f) => f.id === shop.currency && f.type === 'number') ?? currencyFields(game)[0] ?? 'score';
+  // (A stat that's no longer a number, or is the game's or an opponent's now, can't be charged: as if it were gone.)
+  return statFields(game).find((f) => f.id === shop.currency && chargeable(f)) ?? currencyFields(game)[0] ?? 'score';
 }
 
 /**
- * The shop charges a stat that was deleted since, or isn't a number any more (it then charges the first currency, or
- * points, until one is picked).
+ * The shop charges a stat that was deleted since, or isn't a number any more, or is the game's or an opponent's now (it
+ * then charges the first currency, or points, until one is picked).
  */
 export function shopCurrencyGone(game: Game, shop: Shop): boolean {
-  return !!shop.currency && shop.currency !== SCORE_CURRENCY && !statFields(game).some((f) => f.id === shop.currency && f.type === 'number');
+  return !!shop.currency && shop.currency !== SCORE_CURRENCY && !statFields(game).some((f) => f.id === shop.currency && chargeable(f));
 }
 
 /** What's wrong with a number stat's Start, Min and Max ("Min is more than Max"), or null. */
@@ -304,7 +328,11 @@ export function statsProblems(game: Game): Problem[] {
       const cur = shopCurrency(game, s);
       const now = cur === 'score' ? 'points' : cur.name;
       const was = statFields(game).find((f) => f.id === s.currency);
-      const what = was ? `“${was.name}”, which isn't a number now` : 'a deleted stat';
+      const what = !was
+        ? 'a deleted stat'
+        : was.type !== 'number'
+          ? `“${was.name}”, which isn't a number now`
+          : `“${was.name}”, which is ${was.owner === 'opponent' ? 'an opponent’s' : 'the game’s'} now (not each player’s)`;
       out.push({
         text: `Shop “${s.name}” charged ${what} (it charges ${now} now): pick what it charges`,
         tab: 'stats',
@@ -332,12 +360,8 @@ function pay(game: Game, session: Session, shop: Shop, playerId: string, amount:
   if (!amount) return;
   const cur = shopCurrency(game, shop);
   if (cur === 'score') applyScore(session, game, [playerId], -amount, reason, undefined, true);
-  else {
-    // Buying anyway may go below the field's minimum: set it directly.
-    session.stats ??= {};
-    session.stats[playerId] ??= {};
-    session.stats[playerId][cur.id] = statNumber(game, session, playerId, cur) - amount;
-  }
+  // Buying anyway may go below the field's minimum: stored as it is (where the field keeps it).
+  else putStat(session, playerId, cur, statNumber(game, session, playerId, cur) - amount);
 }
 
 /**

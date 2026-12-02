@@ -249,7 +249,7 @@
 
   /** A passed or landed space's button: logged with the space's name, as from its card. */
   function run(s: BoardSpace, a: Action, who: string, on: 'land' | 'pass'): void {
-    if (needsPlayers(a) && !who) return void hint('Pick who it’s for first');
+    if (needsPlayers(a, game) && !who) return void hint('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and the landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
     const go = () => runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, bs, s, a, on, !!ctx.teams) : [`${s.name}: ${actText(a, on)}`]));

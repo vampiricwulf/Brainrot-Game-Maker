@@ -151,7 +151,7 @@
 
   /** A slice's action button: for the players it was for (see `chosen`), else the selected. `from` names it in the log. */
   function runOutcome(a: Action, from: string): void {
-    if (needsPlayers(a) && !chosen.length && !selected.length) return void toast('Tag who it was for first');
+    if (needsPlayers(a, game) && !chosen.length && !selected.length) return void toast('Tag who it was for first');
     const { world, st } = rpgNow(game, session);
     // (Its tile and the score log before it ran: the action can put something else up in the wheel's place.)
     const tile = ownTile;

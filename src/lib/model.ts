@@ -2578,6 +2578,8 @@ function repairGame(g: Game): void {
   if (g.items !== undefined) g.items = ownIds<ItemDef>(g.items);
   for (const it of g.items ?? []) if (it.onUse !== undefined) it.onUse = ownIds<Action>(it.onUse);
   if (g.shops !== undefined) g.shops = ownIds<Shop>(g.shops);
+  // (A shop never charges a game's or an opponent's counter, one value for everyone: it charges as if it named none.)
+  for (const s of g.shops ?? []) if (s.currency && g.statFields?.some((f) => f.id === s.currency && f.owner)) delete s.currency;
   if (g.worlds !== undefined) g.worlds = ownIds<World>(g.worlds);
   for (const w of g.worlds ?? []) {
     w.maps = ownIds<WorldMap>(w.maps);

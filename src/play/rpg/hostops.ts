@@ -641,8 +641,8 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     acts.push({
       id: `a:${a.id}`,
       label: words(a, oneWindow, true),
-      ...(needsPlayers(a) && !who.length ? { asks: 'who' as const } : {}),
-      run: () => (needsPlayers(a) && !who.length ? { text: 'Pick who it’s for first' } : { text: runAction(ctx, a, ...said(a)) }),
+      ...(needsPlayers(a, game) && !who.length ? { asks: 'who' as const } : {}),
+      run: () => (needsPlayers(a, game) && !who.length ? { text: 'Pick who it’s for first' } : { text: runAction(ctx, a, ...said(a)) }),
     });
   if (list.length > 1)
     acts.push({
@@ -650,9 +650,9 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
       label: '▶ Run all',
       small: true,
       title: 'Every action above, in order',
-      ...(list.some(needsPlayers) && !who.length ? { asks: 'who' as const } : {}),
+      ...(list.some((a) => needsPlayers(a, game)) && !who.length ? { asks: 'who' as const } : {}),
       run: () => {
-        if (list.some(needsPlayers) && !who.length) return { text: 'Pick who it’s for first' };
+        if (list.some((a) => needsPlayers(a, game)) && !who.length) return { text: 'Pick who it’s for first' };
         let out: string[] = [];
         // One undoable step for all of them.
         const [text, quiet] = say((q) => list.map((a) => words(a, q)).join(', '));

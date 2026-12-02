@@ -225,6 +225,8 @@
       teams,
       at: st?.positions[p.id]?.screen,
       offerCard: (o: CardOffer) => ((offered = true), offer(o)),
+      // (Using an item is spending: a counter that never goes down from play still goes down.)
+      source: 'spend' as const,
     };
     let said: string[] = [];
     let did = false;

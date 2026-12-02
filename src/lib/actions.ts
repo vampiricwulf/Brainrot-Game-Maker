@@ -2,6 +2,7 @@
 // changes go through toolset.logged() (undoable); show-only effects (wheels, pop-ups, sounds, timers) go to Live.
 import {
   formatPoints,
+  GAME_OWNER,
   newId,
   PLAYER_WHEEL,
   type Action,
@@ -24,6 +25,8 @@ import { actionProblem, objectsWhere } from './refs';
 import { applyScore, nameList } from './session';
 import { activeParty, moveTo, override, partyOn } from './rpg';
 import { addStat, clampStat, giveItem, itemDef, logged, setStat, statFields, statValue, takeItem } from './toolset';
+import { floored } from './rules';
+import { HOST_VIEWER, PANEL_VIEWER, statSeenBy, statWords } from './visibility';
 
 export interface RunContext {
   game: Game;
@@ -50,6 +53,11 @@ export interface RunContext {
    * Without it, a card action does nothing.
    */
   offerCard?: (offer: CardOffer) => void;
+  /**
+   * The buttons are spending (an item's Use): a counter that never goes down from play still goes down. Left out, a
+   * button is a rule, which doesn't lower one.
+   */
+  source?: 'spend';
 }
 
 /**
@@ -158,7 +166,9 @@ export function typedSteps(steps: number, typed: number): number {
   return (steps < 0 ? -1 : 1) * (n < 0 ? -1 : 1) * Math.max(1, Math.abs(n));
 }
 
-export function needsPlayers(a: Action): boolean {
+export function needsPlayers(a: Action, game?: Game): boolean {
+  // (A game's or an opponent's counter has one value: nobody to pick.)
+  if (a.do === 'stat' && game?.statFields?.find((f) => f.id === a.field)?.owner) return false;
   if (a.do === 'steps' || a.do === 'skip' || a.do === 'again') return !!a.who && a.who !== 'party';
   return a.do === 'stat' || a.do === 'item' || a.do === 'score' || ((a.do === 'move' || a.do === 'goto') && a.who !== 'party');
 }
@@ -175,8 +185,10 @@ export const secretCount = (n: number) => (n > 1 ? `${n} secret items` : 'a secr
 export function describeAction(game: Game, a: Action, on?: ActionOn, teams = false, secretIn?: BoardGameState, hush = !!secretIn): string {
   switch (a.do) {
     case 'stat': {
+      // (One window: a host-only counter is "a counter changed", no name and no number.)
       const f = statFields(game).find((x) => x.id === a.field);
-      return a.op === 'set' ? `${f?.name ?? 'Stat'} = ${a.amount}` : `${f?.name ?? 'Stat'} ${a.amount >= 0 ? '+' : '−'}${Math.abs(a.amount)}`;
+      const change = a.op === 'set' ? `= ${a.amount}` : `${a.amount >= 0 ? '+' : '−'}${Math.abs(a.amount)}`;
+      return f ? statWords(f, change, hush ? PANEL_VIEWER : HOST_VIEWER) : `Stat ${change}`;
     }
     case 'item': {
       const def = itemDef(game, a.item);
@@ -252,27 +264,54 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
   switch (a.do) {
     case 'stat': {
       const f = statFields(game).find((x) => x.id === a.field);
-      const who = targets(ctx, a.who);
       if (!f) return 'That stat no longer exists';
+      // A game's or an opponent's counter has one value: written once, for nobody in particular.
+      const one = !!f.owner;
+      const who = one ? [GAME_OWNER] : targets(ctx, a.who);
       if (!who.length) return 'Pick who it’s for first';
+      // A button is a rule (an item's Use is spending): one that never goes down from play isn't lowered by it.
+      const source = ctx.source ?? 'rule';
+      // (One window: a host-only counter's step says "a counter changed", unless the caller said it already.)
+      const hushed =
+        quiet ?? (label === undefined && !statSeenBy(f, PANEL_VIEWER) ? describeAction(game, a, undefined, !!ctx.teams, undefined, true) : undefined);
+      const shown = ctx.hide && hushed ? hushed : text;
+      const forWho = one ? '' : ` (${names(ctx, who)})`;
       let moved = 0;
-      const [t, q] = step(` (${names(ctx, who)})`);
+      let changed = 0;
+      let held = false;
       logged(
         session,
-        t,
+        `${text}${forWho}`,
         () => {
           for (const id of who) {
-            if (a.op === 'add') moved += Math.abs(addStat(game, session, id, f, a.amount));
+            const now = statValue(game, session, id, f);
+            if (a.op === 'add') {
+              const d = addStat(game, session, id, f, a.amount, source);
+              moved += Math.abs(d);
+              changed += d ? 1 : 0;
+              held ||= !d && a.amount < 0 && !!f.neverDown && floored(a.amount, Number(now) || 0, f, source) === 0;
+              continue;
+            }
+            const to = clampStat(f, a.amount);
             // (Not for a player already there: storing a start value would count as a change, and an item used up for nothing.)
-            else if (JSON.stringify(statValue(game, session, id, f)) !== JSON.stringify(clampStat(f, a.amount))) setStat(session, id, f, a.amount);
+            if (JSON.stringify(now) === JSON.stringify(to)) continue;
+            const by = Number(to) - (Number(now) || 0);
+            if (f.neverDown && by < 0 && floored(by, Number(now) || 0, f, source) === 0) {
+              held = true;
+              continue;
+            }
+            setStat(session, id, f, a.amount);
+            changed++;
           }
         },
         undefined,
-        q || undefined,
+        hushed ? `${hushed}${forWho}` : undefined,
       );
+      // Nothing changed because it never goes down from play: say so (no step was taken).
+      if (held && !changed) return `${ctx.hide && !statSeenBy(f, PANEL_VIEWER) ? 'That counter' : f.name} never goes down from play`;
       // Damage (HP down…), not money spent; not when nobody lost any (all at their min).
       if (moved && a.amount < 0 && !f.currency) blip(live, 'hurt');
-      return `${said}: ${names(ctx, who)}`;
+      return one ? shown : `${shown}: ${names(ctx, who)}`;
     }
     case 'item': {
       const who = targets(ctx, a.who);

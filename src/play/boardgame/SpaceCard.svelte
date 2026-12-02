@@ -56,7 +56,7 @@
   const actText = (a: Action, on: 'land' | 'pass') => describeAction(game, a, on, teams, dual ? undefined : bs);
 
   function run(a: Action, on: 'land' | 'pass'): void {
-    if (needsPlayers(a) && !who.length) return void toast('Pick who it’s for first');
+    if (needsPlayers(a, game) && !who.length) return void toast('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and a landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void toast('Pick who it’s for first (1–9)');
     const go = () =>

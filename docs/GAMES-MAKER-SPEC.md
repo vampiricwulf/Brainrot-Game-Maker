@@ -560,6 +560,12 @@ interface StatField {
   - Every stat is editable inline on the player's card, with −/+ buttons (Shift for ×10) or typing.
   - Bars and hearts animate.
   - Changes go in the action log with a reason and can be undone.
+  - A game or opponent counter (`owner`) has one value, kept in `Session.stats['*']`: a change for any player is the
+    value everyone sees, and a stat button on one needs nobody picked. A shop never charges one (a saved shop that names
+    one charges as if it named none). `neverDown`: a button (a rule) or judging never lowers it, and the button says so
+    and takes no step; an item's Use (spending) and the host's −/+ still do (`rules.ts` floored).
+  - In one window, a host-only counter's button, step and message read "a counter changed": no name, no number
+    (`visibility.ts` statWords).
 - **Score vs currency:** the score stays the score. **Convert** (on the player card or the Stats menu) moves an amount
   between the score and a currency field at a rate chosen at conversion time. Example: "Jeopardy winnings → gold at
   100:1". It is logged as one undoable step.

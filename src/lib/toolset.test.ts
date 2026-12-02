@@ -67,6 +67,10 @@ import {
   statRoom,
   statsProblems,
   STAT_PRESETS,
+  currencyFields,
+  gameFields,
+  playerFields,
+  statNumber,
 } from './toolset';
 
 /** How many of catalog item `item` a player holds (all stacks). */
@@ -1091,5 +1095,68 @@ describe('Forge Phase 1: the answers wall and game counters in the steps', () =>
     expect(session.stats![GAME_OWNER]).toEqual({ pot: 100 });
     undoAction(session, game);
     expect(session.stats![GAME_OWNER]).toBeUndefined();
+  });
+});
+
+describe('Forge Phase 1: game and opponent counters keep one value', () => {
+  function counters() {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b', stats: { pot: 999 } },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+    ];
+    game.statFields = [
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', start: 0 },
+      { ...newStatField('Boss HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', start: 20, min: 0, neverDown: true },
+      { ...newStatField('Gold'), id: 'gold', currency: true, start: 10 },
+      { ...newStatField('Chips'), id: 'chips', owner: 'game', currency: true, start: 50 },
+    ];
+    const [pot, boss, gold, chips] = game.statFields;
+    return { game, session: newSession(game), pot, boss, gold, chips };
+  }
+
+  it('player A’s change is the value player B sees, kept once under GAME_OWNER (a player’s own start doesn’t count)', () => {
+    const { game, session, pot } = counters();
+    expect(statValue(game, session, 'a', pot)).toBe(0);
+    addStat(game, session, 'a', pot, 100);
+    expect([statNumber(game, session, 'b', pot), statNumber(game, session, GAME_OWNER, pot)]).toEqual([100, 100]);
+    setStat(session, 'b', pot, 40);
+    expect(statValue(game, session, 'a', pot)).toBe(40);
+    expect(session.stats).toEqual({ [GAME_OWNER]: { pot: 40 } });
+  });
+
+  it('a change is one step, and its Undo puts the value back', () => {
+    const { game, session, pot } = counters();
+    logged(session, 'Pot +100', () => addStat(game, session, 'a', pot, 100), game);
+    undoAction(session, game);
+    expect(statNumber(game, session, 'b', pot)).toBe(0);
+  });
+
+  it('never down from play: judging and rules don’t lower it; the host’s ± and spending do (never below its min but by spending)', () => {
+    const { game, session, boss } = counters();
+    expect(addStat(game, session, 'a', boss, -5, 'rule')).toBe(0);
+    expect(addStat(game, session, 'a', boss, -5, 'judge')).toBe(0);
+    expect(addStat(game, session, 'a', boss, -5, 'spend')).toBe(-5);
+    expect(addStat(game, session, 'a', boss, -5)).toBe(-5);
+    expect(addStat(game, session, 'a', boss, -50, 'host')).toBe(-10);
+    expect(addStat(game, session, 'a', boss, 3, 'rule')).toBe(3);
+  });
+
+  it('the players’ own stats and the game’s are told apart; a shop never charges a game or opponent counter', () => {
+    const { game, session, gold, chips } = counters();
+    expect(playerFields(game).map((f) => f.id)).toEqual(['gold']);
+    expect(gameFields(game).map((f) => f.id)).toEqual(['pot', 'boss', 'chips']);
+    expect(currencyFields(game)).toEqual([gold]);
+    game.items = [{ id: 'potion', name: 'Potion', stackable: true, price: 3 }];
+    const shop: Shop = { id: 's', name: 'Shop', currency: 'chips', stock: [{ item: 'potion', qty: null }] };
+    game.shops = [shop];
+    expect(shopCurrency(game, shop)).toBe(gold);
+    expect(shopCurrencyGone(game, shop)).toBe(true);
+    expect(buy(game, session, shop, 'a', 'potion').ok).toBe(true);
+    expect([statNumber(game, session, 'a', gold), statNumber(game, session, 'b', chips)]).toEqual([7, 50]);
+    expect(session.stats?.[GAME_OWNER]).toBeUndefined();
+    expect(statsProblems(game).map((p) => p.text)).toEqual([
+      'Shop “Shop” charged “Chips”, which is the game’s now (not each player’s) (it charges Gold now): pick what it charges',
+    ]);
   });
 });

@@ -1127,3 +1127,20 @@ describe('Forge Phase 1 counters, items, covers and sounds in saved games', () =
     }
   });
 });
+
+describe('Forge Phase 1: a shop never charges a game or opponent counter', () => {
+  it('a saved shop charging one charges as if it named none (its first currency, else points)', () => {
+    const g = newGame();
+    g.statFields = [
+      { id: 'pot', name: 'Pot', type: 'number', audience: 'hud', currency: true, owner: 'game' },
+      { id: 'gold', name: 'Gold', type: 'number', audience: 'hud', currency: true },
+    ];
+    g.shops = [
+      { id: 's1', name: 'Pot shop', currency: 'pot', stock: [] },
+      { id: 's2', name: 'Gold shop', currency: 'gold', stock: [] },
+    ];
+    const loaded = migrateGame(JSON.parse(JSON.stringify(g)));
+    expect(loaded.shops!.map((s) => s.currency)).toEqual([undefined, 'gold']);
+    expect(loaded.statFields).toEqual(g.statFields);
+  });
+});
