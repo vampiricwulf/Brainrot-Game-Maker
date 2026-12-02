@@ -81,7 +81,7 @@ async function secretCard() {
     ],
     items: [
       { id: 'i_sword', name: 'Sword', stackable: false },
-      // (Its Use scores, gives a secret item and takes the Sword: none of its steps name a secret item in one window.)
+      // (Its Use scores and gives another secret item: none of its steps name a secret item in one window.)
       {
         id: 'i_ring',
         name: 'Cursed ring',

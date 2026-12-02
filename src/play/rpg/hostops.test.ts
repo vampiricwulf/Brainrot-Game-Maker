@@ -337,6 +337,25 @@ describe('objects and items on the RPG stage', () => {
     expect(opened).toEqual(['card']);
   });
 
+  it('in one window, a character’s button that gives a 🔒 secret item says “a secret item”: its label, its step and what the host is told', () => {
+    const { game, session } = setup();
+    const screen = game.worlds![0].maps[0].screens[0];
+    game.items = [{ id: 'ring', name: 'Cursed ring', stackable: false, secret: true }];
+    const npc = {
+      ...newShapeEl('rect'),
+      name: 'Witch',
+      role: { class: 'npc' as const, actions: [{ id: 'g', do: 'item' as const, op: 'give' as const, item: 'ring', qty: 1, who: 'ask' as const }] },
+    };
+    screen.slide.elements.push(npc);
+    const run = { live: newLive(), selected: [] };
+    expect(objectActs(game, session, npc.id, run, null).map((a) => a.label)).toEqual(['Give 1 Cursed ring']);
+    const [give] = objectActs(game, session, npc.id, run, ['p0'], true);
+    expect(give.label).toBe('Give a secret item');
+    expect(give.run().text).toBe('Witch: Give a secret item: Ann');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Witch: Give 1 Cursed ring (Ann)', quiet: 'Witch: Give a secret item (Ann)' });
+    expect(inventory(session, 'p0').map((e) => e.item)).toEqual(['ring']);
+  });
+
   it('a locked doorway’s Go through asks first (its menu opens its card); its Lock is a small button', () => {
     const { game, session } = setup();
     const map = game.worlds![0].maps[0];
