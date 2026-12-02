@@ -559,6 +559,15 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(phoneView({ ...s, over: true }, 'a').rank).toBeUndefined();
   });
 
+  it('phoneView: a status line meant for this seat alone is marked as its own (the phone nudges for it)', () => {
+    const { game, session } = setup();
+    const s = hostState(game, session, newBuzz(), 0, { status: { text: 'Ann picks the next clue', seats: ['a'], seatsText: 'Your pick!' } });
+    expect(phoneView(s, 'a')).toMatchObject({ status: 'Your pick!', statusMine: true });
+    expect(phoneView(s, 'b').status).toBe('Ann picks the next clue');
+    expect(phoneView(s, 'b')).not.toHaveProperty('statusMine');
+    expect(phoneView({ ...s, status: { text: 'Round 2 is starting' } }, 'a')).not.toHaveProperty('statusMine');
+  });
+
   it('phoneView: the Final’s wagers say who they wait on (names only), and the last one missing that it’s theirs', () => {
     const { game, session } = setup();
     game.players.push({ id: 'c', name: 'Cy', color: '#0000ff' });

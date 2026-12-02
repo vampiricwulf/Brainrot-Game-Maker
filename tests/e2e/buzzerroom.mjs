@@ -1163,6 +1163,45 @@ try {
   await ann.locator('#clue-answer').waitFor({ state: 'hidden' });
   assert(true, 'the clue over: the answer goes with it');
 
+  // Soft nudges: a short buzz (and a quiet beep, no flash) as something comes for this seat alone, once each.
+  for (const p of [ann, cat])
+    await p.evaluate(() => {
+      window.nudges = 0;
+      navigator.vibrate = (v) => (v === 60 && window.nudges++, true);
+    });
+  const nudges = (p) => p.evaluate(() => window.nudges);
+  const nudged = async (n, what) => {
+    await until(async () => (await nudges(ann)) === n, what);
+    await sleep(300);
+    assert((await nudges(ann)) === n, `${what} (${n} in all)`);
+  };
+  const pick = { text: 'Ann picks the next clue', seats: ['a'], seatsText: 'Your pick!', seatsSub: 'Tell the host which clue' };
+  setState({ status: pick });
+  await big(ann).getByText('Your pick!').waitFor();
+  await nudged(1, 'Ann’s pick: her phone nudges once');
+  setState({ scores: { ...hs.scores, a: 250 } });
+  await ann.locator('#me').getByText('250').waitFor();
+  await nudged(1, 'and not again as the view changes (a new score)');
+  assert((await nudges(cat)) === 0, 'Cat’s phone, not hers to pick, doesn’t nudge');
+  setState({ status: null, phase: 'closed', clue: { text: 'Q11', caption: 'Rivers · $200' } });
+  await big(ann).getByText('Get ready…').waitFor();
+  setState({ phase: 'closed', done: { by: 'a' }, verdicts: { a: { right: true, delta: 200 } } });
+  await big(ann).getByText(/Right/).waitFor();
+  await nudged(2, 'her verdict comes: a nudge');
+  setState({ armId: hs.armId + 1 });
+  await nudged(2, 'the same verdict, the buzzers moving on: none again');
+  setState({ phase: 'lobby', clue: null, done: null, verdicts: null, status: pick, scores: { ...hs.scores, a: 200 } });
+  await big(ann).getByText('Your pick!').waitFor();
+  await nudged(3, 'her pick again after the clue: a nudge again');
+  setState({ status: { text: 'Final Jeopardy! · Rivers' }, wager: finalAsk({}) });
+  await ann.locator('#wager-in').waitFor();
+  await nudged(4, 'the Final’s wager box opens: a nudge');
+  setState({ wager: finalAsk({ b: 0, c: 0 }) });
+  await ann.locator('#wager-state', { hasText: 'Everyone’s waiting on your wager.' }).waitFor();
+  await nudged(5, 'everyone’s waiting on her wager: a nudge');
+  setState({ status: null, wager: null });
+  await big(ann).getByText('Ann').waitFor();
+
   // The browser says the phone went offline (out of Wi-Fi range): "Reconnecting…" covers the buzzer at once, not after
   // half a minute of unanswered pings; online again, it's back in its seat.
   const coveredAtOnce = await ann.evaluate(() => {

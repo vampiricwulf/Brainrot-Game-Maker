@@ -939,8 +939,8 @@ function unlockAudio(): void {
   }
 }
 
-/** A short beep: one note for BUZZ!, two going up for "you're answering". */
-function beep(notes: number[]): void {
+/** A short beep: one note for BUZZ!, two going up for "you're answering" (a quiet one for a nudge: `volume`). */
+function beep(notes: number[], volume = 0.25): void {
   if (!soundOn || !audio || audio.state !== 'running') return;
   const t0 = audio.currentTime;
   notes.forEach((hz, i) => {
@@ -950,12 +950,34 @@ function beep(notes: number[]): void {
     o.frequency.value = hz;
     const at = t0 + i * 0.11;
     g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(0.25, at + 0.01);
+    g.gain.exponentialRampToValueAtTime(volume, at + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
     o.connect(g).connect(audio!.destination);
     o.start(at);
     o.stop(at + 0.12);
   });
+}
+
+/** The soft cues played, by kind of event (its key; '' while there's none), so each plays once, as it comes. */
+const softCued: Record<string, string> = {};
+
+/**
+ * Notes the events on screen now, by kind (a key each, '' for none): true when one is new (not while paused, when it
+ * still counts as seen). A kind that goes and comes back (a second "Your pick!" after a clue) is new again.
+ */
+function softCues(events: Record<string, string>, paused: boolean): boolean {
+  let fresh = false;
+  for (const [kind, key] of Object.entries(events)) {
+    if (key && key !== softCued[kind]) fresh = true;
+    softCued[kind] = key;
+  }
+  return fresh && !paused;
+}
+
+/** A soft nudge: a short buzz and a quiet low beep, no flash (gentler than BUZZ! lighting or "You're answering!"). */
+function softCue(): void {
+  vibrate(60);
+  beep([523], 0.08);
 }
 
 function flash(): void {
@@ -1679,7 +1701,23 @@ function renderBuzz(v: PhoneView): void {
   if (!boxUp && !paused) saveDraft('wager');
   // (A box in the buzzer's place: no Pass under it.)
   if (boxUp || ansUp) $('pass').hidden = true;
+  // A soft nudge (a short buzz and a quiet beep, no flash) as something comes for this seat: its own line ("Your pick!",
+  // "Daily Double — you're up!", "Your turn!"), a box to fill, a verdict, everyone waiting on its wager. Each once.
+  const nudge = softCues(
+    {
+      own: v.statusMine && v.status ? v.status : '',
+      wager: boxUp ? wager!.id : '',
+      answer: ansUp ? ans!.id : '',
+      last: wager?.last ? wager.id : '',
+      // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict.)
+      verdict: v.verdict && !you.out ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta}` : '',
+      judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta}` : '',
+    },
+    paused,
+  );
   drawClock();
+  // (With a box up, now: it takes BUZZ!'s place, so no louder cue comes with it.)
+  if (nudge && (boxUp || ansUp)) softCue();
   if (boxUp) return renderWager(v, wager!, sym);
   if (ansUp) return renderAnswer(v, ans!, sym);
   if (!ans) ((answerFor = ''), (answerErr = ''));
@@ -1881,6 +1919,8 @@ function renderBuzz(v: PhoneView): void {
   if (lit) litArm = v.armId;
   // A beep and a flash when BUZZ! lights up and when you're answering (each once).
   const cue = cls === 'armed' ? `armed ${v.armId}` : cls === 'first' ? `first ${v.armId}` : '';
+  // (The soft nudge only without the louder cue: BUZZ! lighting, or you're answering.)
+  if (nudge && !(cue && cue !== cued)) softCue();
   if (cue && cue !== cued) {
     beep(cls === 'armed' ? [880] : [660, 990]);
     flash();

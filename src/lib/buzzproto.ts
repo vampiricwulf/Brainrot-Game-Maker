@@ -582,6 +582,8 @@ export interface PhoneView {
   rank?: PhoneRank;
   /** Added later: the answer's words, once it's on screen (HostState.shownAnswer). */
   shownAnswer?: string;
+  /** Added later: `status` is this seat's own line (status.seatsText: "Your pick!", "Your turn!"): the phone nudges. */
+  statusMine?: true;
 }
 
 /** PhoneView.rank: "2nd of 6 · $400 behind". */
@@ -698,6 +700,7 @@ export function phoneView(
       : null,
     ...doneView(s, seatId),
     ...(s.status?.text ? { status: own ? s.status.seatsText! : s.status.text } : {}),
+    ...(s.status?.text && own ? { statusMine: true as const } : {}),
     ...(s.status?.text && sub ? { statusSub: sub } : {}),
     ...(s.status?.text && s.status.off ? { statusOff: true as const } : {}),
     ...(s.currency ? { currency: s.currency } : {}),

@@ -317,6 +317,8 @@ More settings are under **▸ Buzzer options**. **🔒 Lock seats** keeps new ph
   slow one (more than about 0.4 s there and back) can still lose a close race.
 - Every buzz is listed in the panel, fastest first. A wrong answer locks that player out and the next one answers.
   **⏭ Skip** passes them on with no points taken.
+- A phone gives a soft nudge (a short buzz and a quiet beep) when something comes for that player alone: their pick, their
+  Daily Double, their turn in a board game, a wager or answer box opening, their verdict, everyone waiting on their wager.
 - **↺ Reset buzzers** (`0`) lets everyone buzz again (and forgets who passed). `Ctrl+Z` puts the buzzers back as they
   were, with the buzz order, who missed it and who passed.
 - **Pass**: on an ordinary buzz-in clue, each phone has **Pass: I won't buzz on this one** under the buzzer (`P` on a
