@@ -35,6 +35,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
+mod keepawake;
 mod migrate;
 mod saves;
 mod screencolor;
@@ -1093,6 +1094,7 @@ fn main() {
             close_audience,
             can_self_update,
             install_update,
+            keepawake::keep_awake,
             screencolor::pick_screen_color
         ])
         .setup(|app| {

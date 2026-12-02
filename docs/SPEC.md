@@ -1757,7 +1757,8 @@ back on the tile) instead of opening it; while the keys are there, number keys t
 - Can be opened, closed, and reopened without losing sync. On reopen, the full state is resent.
 - Keeps the screen awake (a screen wake lock, `lib/wakelock.ts`) while it shows the game, as the host's ▶ Play screen
   does from the pre-game screen to the results; asked for again each time the window shows (the browser lets it go when
-  hidden), let go when it's left. Where the browser has none or refuses it, the screen may sleep as before.
+  hidden), let go when it's left. Where the browser has none or refuses it, the screen may sleep as before. In the desktop
+  app the ▶ Play screen also keeps Windows itself from sleeping (`keep_awake`, src-tauri/src/keepawake.rs), until it's left.
 
 ---
 

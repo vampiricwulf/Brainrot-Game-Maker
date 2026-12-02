@@ -402,6 +402,7 @@
   import { ACCEPT } from '../lib/media.svelte';
   import LiveItemsEditor from './LiveItemsEditor.svelte';
   import { holdWakeLock } from '../lib/wakelock';
+  import { keepComputerAwake } from '../lib/desktop.svelte';
 
   let {
     onexit,
@@ -500,8 +501,15 @@
     untrack(() => (timerSeconds = null));
   });
   // The play screen open (the pre-game screen, the game, its results): the screen stays awake, asked again each time the
-  // window shows; let go once it's left.
-  $effect(() => holdWakeLock());
+  // window shows, and in the desktop app the computer doesn't sleep either; let go once it's left.
+  $effect(() => {
+    const stop = holdWakeLock();
+    keepComputerAwake(true);
+    return () => {
+      stop();
+      keepComputerAwake(false);
+    };
+  });
   /** RPG rounds: the object whose card is open in the host panel. */
   let rpgObject = $state<string | null>(null);
   /** RPG rounds: the objects selected on the stage (Shift/Ctrl+click, or a box): they drag with the selected players. */

@@ -6,7 +6,8 @@
 // (one during a game waits for the editor), and one that finishes once a game has started waits for ⟳ Restart. The 💧
 // in a color box's picker (a theme color, a slide's text color, a caption's in the image editor) puts the color picked
 // on the screen in it, one undo step, and Esc there changes nothing; a player's color another player has is turned
-// down. Also in a browser: Open… takes an exported .html.
+// down. The ▶ Play screen keeps the computer from sleeping (keep_awake), and lets it go back in the editor. Also in a
+// browser: Open… takes an exported .html.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -65,7 +66,13 @@ function fakeDesktop() {
     unregisterCallback: (id) => callbacks.delete(id),
     convertFileSrc: (p) => p,
     async invoke(cmd, args, options) {
-      window.__calls.push(cmd === 'save_file' ? `${cmd} ${decodeURIComponent(options.headers['x-name'])} ${options.headers['x-mode']}` : cmd);
+      window.__calls.push(
+        cmd === 'save_file'
+          ? `${cmd} ${decodeURIComponent(options.headers['x-name'])} ${options.headers['x-mode']}`
+          : cmd === 'keep_awake'
+            ? `${cmd} ${args.on}`
+            : cmd,
+      );
       switch (cmd) {
         case 'plugin:event|listen':
           (listeners[args.event] ??= []).push(args.handler);
@@ -635,8 +642,12 @@ try {
   await d.getByRole('button', { name: 'Start game ▶' }).waitFor();
   await d.evaluate(() => window.__installDone());
   await toastsIn(d, { hasText: 'Version 99.0.0 is ready' }).waitFor();
-  assert(!(await calls(d)).includes('restart_app'), 'an update that finishes once a game has started doesn’t restart the app');
+  const inGame = await calls(d);
+  assert(!inGame.includes('restart_app'), 'an update that finishes once a game has started doesn’t restart the app');
+  assert(inGame.includes('keep_awake true'), `the ▶ Play screen keeps the computer from sleeping (${inGame.join(', ')})`);
   await d.getByRole('button', { name: '◀ Back to editor' }).click();
+  await d.waitForFunction(() => window.__calls.includes('keep_awake false'), null, { timeout: 5000 });
+  assert(true, '…and back in the editor, lets it sleep again');
   await notice.getByRole('button', { name: '⟳ Restart into 99.0.0' }).waitFor();
   assert(true, 'back in the editor, ⟳ Restart into 99.0.0 is offered');
   await notice.getByRole('button', { name: 'Not now' }).click();

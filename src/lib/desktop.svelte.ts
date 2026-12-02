@@ -76,6 +76,14 @@ export function closeAudienceNative(scores = false): void {
   if (inTauri()) invoke('close_audience', { scores }).catch(() => {});
 }
 
+/**
+ * Keep the computer from sleeping (desktop app; see src-tauri/src/keepawake.rs), or let it sleep again. The screen is
+ * kept on by the page's own wake lock (lib/wakelock.ts).
+ */
+export function keepComputerAwake(on: boolean): void {
+  if (inTauri()) invoke('keep_awake', { on }).catch(() => {});
+}
+
 /** Switch the Discord audio fix on or off (from the next start). Resolves to an error message, or null. */
 export async function setAudioFix(on: boolean): Promise<string | null> {
   try {

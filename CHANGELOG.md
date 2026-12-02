@@ -13,6 +13,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
 ## Unreleased
+- In the desktop app, the computer doesn't go to sleep during a game either: the ▶ Play screen keeps Windows awake (the screen was already kept on), and lets it sleep again back in the editor.
 
 ### Added
 
