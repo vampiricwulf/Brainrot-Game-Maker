@@ -180,6 +180,34 @@ try {
   await win.waitFor();
   assert(true, '🗂 Open their card opens the cards window');
 
+  section('👥 Players: two tabs, the list and 🗂 Stats & items; the button opens the one used last');
+  const playersBtn = hostPanelIn(page).locator('button', { hasText: '👥' }).first();
+  const listDialog = page.getByRole('dialog', { name: 'Players' });
+  const tab = (/** @type {string} */ name) => page.getByRole('tab', { name });
+  assert((await tab('🗂 Stats & items').getAttribute('aria-selected')) === 'true', 'the cards window has the tabs, 🗂 Stats & items selected');
+  await tab('👥 Players').click();
+  await listDialog.waitFor();
+  await win.waitFor({ state: 'detached' });
+  assert((await tab('👥 Players').getAttribute('aria-selected')) === 'true', 'its 👥 Players tab opens the list in its place');
+  await tab('🗂 Stats & items').click();
+  await win.waitFor();
+  await listDialog.waitFor({ state: 'detached' });
+  assert(true, 'the list’s 🗂 Stats & items tab opens the cards in its place');
+  await page.keyboard.press('Escape');
+  await win.waitFor({ state: 'detached' });
+  await playersBtn.click();
+  await win.waitFor();
+  assert(true, '👥 Players opens 🗂 Stats & items, the tab used last');
+  await tab('👥 Players').click();
+  await listDialog.waitFor();
+  await page.keyboard.press('Escape');
+  await listDialog.waitFor({ state: 'detached' });
+  await playersBtn.click();
+  await listDialog.waitFor();
+  assert(!(await win.count()), '…and the list once it was used last');
+  await page.keyboard.press('Escape');
+  await listDialog.waitFor({ state: 'detached' });
+
   section('A game’s and an opponent’s counters: plates of their own, chips on the tools row, − 1 from the stage');
   await play((game) => {
     counters(game);
@@ -261,6 +289,13 @@ try {
   await page.keyboard.press('i');
   await dualWin.waitFor({ state: 'detached' });
   assert(true, 'I again puts it away');
+  const dualPlayers = hostPanelIn(page).locator('button', { hasText: '👥' }).first();
+  await dualPlayers.click();
+  await dualWin.waitFor();
+  assert((await dualPlayers.getAttribute('aria-pressed')) === 'true', 'two windows: 👥 Players (I used last) opens the cards, and shows pressed');
+  await dualPlayers.click();
+  await dualWin.waitFor({ state: 'detached' });
+  assert(true, '👥 Players again puts them away');
 
   section('20 players with four counters each on the plates: “+N”, nothing cut off');
   await play((game) => {

@@ -481,7 +481,7 @@
   let amount = $state<number | null>(ddUp ? (ddUp.wager ?? null) : untrack(() => currentClueInfo(session, game)?.value ?? null));
   let showLog = $state(false);
   /**
-   * The players' cards window (I, or 🗂 Open their card from a player's menu) in a round without cards of its own (an RPG
+   * The players' cards window (👥 Players › 🗂 Stats & items, I, or 🗂 Open their card from a player's menu) in a round without cards of its own (an RPG
    * or board game round has them in its box): over the host panel in one window, beside the stage preview with an
    * audience window. Only in a game with counters or items. Never opens by itself.
    */
@@ -491,6 +491,27 @@
   /** This round has its own cards (in its box). */
   const ownCards = $derived(session.phase === 'rpg' || session.phase === 'boardgame');
   const cardsShownHere = $derived(cardsWin && toolsetOn && !ownCards);
+  /** 👥 Players has two tabs here: the list, and the 🗂 stats & items (the cards window). */
+  const playersCards = $derived(toolsetOn && !ownCards);
+  /** 👥 Players' tab used last (its button opens that one again, as 📜 Log does). */
+  let playersTab = $state<'list' | 'cards'>('list');
+  /** 👥 Players: the tab used last; with the cards open, it puts them away. */
+  function playersButton(): void {
+    if (cardsShownHere) cardsWin = false;
+    else if (playersCards && playersTab === 'cards') cardsWin = true;
+    else openPlayers();
+  }
+  /** The tabs at the top of 👥 Players and of its 🗂 Stats & items: one closes, the other opens in its place. */
+  function playersTabTo(tab: 'list' | 'cards'): void {
+    playersTab = tab;
+    if (tab === 'cards') {
+      closePlayers();
+      cardsWin = true;
+    } else {
+      cardsWin = false;
+      openPlayers();
+    }
+  }
   // (A round with its own cards puts the window away: it doesn't come back by itself in the next round.)
   $effect(() => {
     if (ownCards) untrack(() => (cardsWin = false));
@@ -4088,7 +4109,11 @@
         toggle: toggleSelect,
         setScore: (who) => ((hideControls = false), (editingScore = who)),
         sendTo: (players, label) => ((hideControls = false), (rpgMapSend = { players, label }), (rpgMap = true)),
-        openCard: (who) => ((hideControls = false), ownCards ? (playerCards.open = true) : (cardsWin = true), (playerCards.flash = who)),
+        openCard: (who) => (
+          (hideControls = false),
+          ownCards ? (playerCards.open = true) : ((cardsWin = true), (playersTab = 'cards')),
+          (playerCards.flash = who)
+        ),
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
@@ -5872,6 +5897,7 @@
         // The players' cards (a game with counters or items; an RPG or board game round's I is a sheet: above).
         if (toolsetOn && !ownCards) {
           cardsWin = !cardsWin;
+          if (cardsWin) playersTab = 'cards';
           announce(cardsWin ? 'Players’ cards open' : 'Players’ cards closed');
         }
         break;
@@ -6823,7 +6849,9 @@
           if (tab) logTab = tab;
           showLog = !!tab || !showLog;
         }}
-        onplayers={openPlayers}
+        onplayers={playersButton}
+        {playersCards}
+        playersOn={cardsShownHere}
         onrules={() => (showRules = true)}
         {dual}
         {side}
@@ -6918,6 +6946,15 @@
       </HostPanel>
     {/if}
   </main>
+  {#snippet playersTabs(on: 'list' | 'cards')}
+    <!-- 👥 Players' two tabs (a game with stats or items): the list, and their stats & items. -->
+    <div class="row players-tabs" role="tablist" aria-label={pregameTeams ? 'Teams' : 'Players'}>
+      <button role="tab" class="small" aria-selected={on === 'list'} onclick={() => on !== 'list' && playersTabTo('list')}
+        >👥 {pregameTeams ? 'Teams' : 'Players'}</button
+      >
+      <button role="tab" class="small" aria-selected={on === 'cards'} title="I" onclick={() => on !== 'cards' && playersTabTo('cards')}>🗂 Stats & items</button>
+    </div>
+  {/snippet}
   {#if cardsShownHere && (dual || panelBox)}
     <!-- The players' cards (I): in one window over the host panel only, never over the stage viewers see. -->
     <aside
@@ -6932,7 +6969,7 @@
       data-cards-window
     >
       <div class="row cards-head">
-        <b>🗂 {pregameTeams ? 'Teams' : 'Players'}: stats & items</b><span class="spacer"></span><button
+        {@render playersTabs('cards')}<span class="spacer"></span><button
           class="ghost modal-x"
           onclick={() => (cardsWin = false)}
           aria-label="Close"
@@ -6986,12 +7023,9 @@
         bind:this={midgame.playersBox}
       >
         <div class="row" data-head
-          ><h2 class="modal-title">{pregameTeams ? '👥 Teams' : '👥 Players'}</h2><span class="spacer"></span><button
-            class="ghost modal-x"
-            onclick={closePlayers}
-            aria-label="Close"
-            title="Close (Esc)">✕</button
-          ></div
+          >{#if playersCards}{@render playersTabs('list')}{:else}<h2 class="modal-title">{pregameTeams ? '👥 Teams' : '👥 Players'}</h2>{/if}<span
+            class="spacer"
+          ></span><button class="ghost modal-x" onclick={closePlayers} aria-label="Close" title="Close (Esc)">✕</button></div
         >
         <p class="muted">Add, remove, rename or recolor {pregameTeams ? 'teams' : 'players'}. To change a score, click it in the host panel.</p>
         <PlayerList
@@ -7802,6 +7836,9 @@
   .cards-win.beside {
     right: auto;
     bottom: auto;
+  }
+  .players-tabs {
+    gap: 4px;
   }
   .cards-win.in-panel {
     border-left: none;

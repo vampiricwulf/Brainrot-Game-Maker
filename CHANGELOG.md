@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Changed
+
+- **👥 Players** in a game with stats or items has two tabs at the top: **👥 Players** (the list) and **🗂 Stats & items** (every player's card, which only `I` or a player's 🗂 Open their card opened before). The button opens the tab used last, and closes 🗂 Stats & items when it's open.
+
 ## 2026-12-02
 
 ### Added
