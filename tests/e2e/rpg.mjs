@@ -46,6 +46,137 @@ page.on('dialog', (d) => {
 const where = () => page.locator('.rh .where').innerText();
 const toast = () => toastsIn(page).innerText();
 
+/**
+ * One window (viewers see the host panel): a player's card keeps a 🔒 host-only stat's value and a 🔒 secret item's name
+ * off it (and off the steps' words) until 👁 Show; with the audience window, the card shows them as before.
+ */
+async function secretCard() {
+  section('Host-only stats and secret items on the players’ cards, one window');
+  const game = {
+    id: 'g_secret_card',
+    version: 2,
+    title: 'Secret card',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: true,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i] })),
+    rounds: [{ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' }],
+    media: [],
+    audio: {},
+    wheels: [],
+    dice: [],
+    theme: {},
+    statFields: [
+      { id: 'f_hp', name: 'HP', type: 'number', start: 10, min: 0, max: 10, display: 'hearts', audience: 'hud' },
+      { id: 'f_doom', name: 'Doom', type: 'number', start: 7, min: 0, max: 99, audience: 'hidden', display: 'counter' },
+    ],
+    items: [
+      { id: 'i_sword', name: 'Sword', stackable: false },
+      { id: 'i_ring', name: 'Cursed ring', stackable: false, secret: true },
+    ],
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm1',
+            name: 'Overworld',
+            cols: 1,
+            rows: 1,
+            screens: [{ id: 's_start', name: 'Start', col: 0, row: 0, slide: { background: { color: '#2f6b3a' }, elements: [] } }],
+            visibility: 'discovered',
+            showExits: true,
+            revealNeighbors: true,
+            diagonals: false,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ],
+  };
+  const gameFile = resultsPath('rpg-secret-card.json');
+  writeFileSync(gameFile, JSON.stringify(game));
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  try {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`[secret card] ${e.message}`));
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, gameFile);
+    await p.getByText(/^Opened “/).waitFor();
+    await editorReady(p);
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.locator('.mode', { hasText: 'Single window' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await stageBoxIn(p).locator('.rpg .avatar[data-player-id="p2"]').waitFor();
+    const ann = p.locator('.rh .pc').first();
+    if (!(await ann.count())) await p.getByRole('button', { name: /Players: stats & inventory/ }).click();
+    await ann.waitFor();
+    await ann.getByLabel('Give Ann an item').selectOption({ label: 'Cursed ring' });
+    await ann.getByLabel('Give Ann an item').selectOption({ label: 'Sword' });
+    await ann.getByRole('button', { name: 'Ann Doom plus 1' }).click();
+    await p.waitForTimeout(200);
+    // (What viewers can read on the card: its words, its tooltips and its boxes' values. Not its lists' choices, unseen
+    // until one is opened: the ＋ Item… list names every item there is.)
+    const shown = () =>
+      ann.evaluate((el) => {
+        const copy = /** @type {HTMLElement} */ (el.cloneNode(true));
+        for (const s of copy.querySelectorAll('select')) s.remove();
+        return [
+          copy.textContent,
+          ...[...el.querySelectorAll('[title]')].map((e) => e.getAttribute('title')),
+          ...[...el.querySelectorAll('input:not([type=checkbox])')].map((e) => /** @type {HTMLInputElement} */ (e).value),
+        ].join(' | ');
+      });
+    const masked = await shown();
+    const last = await hostPanelIn(p)
+      .getByRole('button', { name: /^Last:/ })
+      .innerText();
+    assert(
+      !masked.includes('Cursed ring') &&
+        !/\b8\b/.test(masked) &&
+        !(await ann.getByLabel('Ann Doom', { exact: true }).count()) &&
+        masked.includes('Sword') &&
+        masked.includes('Secret item') &&
+        !last.includes('Doom ='),
+      `one window: Ann's card shows her Sword, but not the secret item's name nor her host-only Doom (${masked.replace(/\s+/g, ' ')}; ${last})`,
+    );
+    // The steps' words in one window don't name it either (📜 Log, Undo's tooltip).
+    await p.keyboard.press('Control+z');
+    await p.keyboard.press('Control+z');
+    await p.waitForTimeout(200);
+    const undone = await hostPanelIn(p)
+      .getByRole('button', { name: /^Last:/ })
+      .innerText();
+    assert(!undone.includes('Cursed ring') && undone.includes('secret item'), `one window: the step giving it says “a secret item” (${undone})`);
+    await p.keyboard.press('Control+Shift+z');
+    await p.keyboard.press('Control+Shift+z');
+    await p.waitForTimeout(200);
+    // 👁 Show: the card shows them (viewers see them then too); 🙈 Hide hides them again.
+    await ann.getByRole('button', { name: /👁 Show/ }).click();
+    const open = await shown();
+    assert(
+      open.includes('Cursed ring') && (await ann.getByLabel('Ann Doom', { exact: true }).inputValue()) === '8',
+      `👁 Show shows them on the card (${open.replace(/\s+/g, ' ')})`,
+    );
+    await ann.getByRole('button', { name: /🙈 Hide/ }).click();
+    assert(!(await shown()).includes('Cursed ring'), '🙈 Hide hides them again');
+    await p.close();
+  } finally {
+    await ctx.close();
+  }
+}
+
 /** A big world (20×20 screens) from a file, with four players and an audience window. */
 async function bigWorld() {
   section('A 20×20 world');
@@ -2044,6 +2175,7 @@ try {
 
   await bigWorld();
   await boxSelect();
+  await secretCard();
   console.log('rpg: all passed');
 } catch (e) {
   await failureShots('rpg', page);

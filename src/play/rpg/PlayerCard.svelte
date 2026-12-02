@@ -56,7 +56,7 @@
   import Avatar from '../../lib/rpg/Avatar.svelte';
   import InlineAsk from '../host/InlineAsk.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { count, dropEntry, giveEntry } from './hostops';
+  import { count, dropEntry, giveEntry, secretCount } from './hostops';
 
   let {
     game,
@@ -79,7 +79,10 @@
     /** Board-game rounds: for items whose "Use" sends players somewhere. */
     board?: BoardGameRound;
     bs?: BoardGameState;
-    /** Board games in one window (on stream): a secret space not revealed yet is “? (secret)” in what a Use says. */
+    /**
+     * One window (viewers see this card): its 🔒 host-only stats' values and 🔒 secret items' names wait for 👁 Show, and
+     * its steps say “a secret item”; in a board game a secret space not revealed yet is “? (secret)” in what a Use says.
+     */
     hide?: boolean;
     selected: string[];
     ontoggle: () => void;
@@ -93,6 +96,15 @@
   const currencies = $derived(currencyFields(game));
   /** Each player is a team (phone buzzers with Teams): the 🎯 wheel is "Pick a team". */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
+  /** 👁 Show pressed: the host-only stats' values and the secret items' names on this card (viewers see them too). */
+  let unmasked = $state(false);
+  /** One window: host-only stats and secret items wait for 👁 Show. */
+  const masked = $derived(hide && !unmasked);
+  const secretItem = (e: (typeof items)[number]) => !!itemDef(game, e.item)?.secret;
+  /** What the card calls an entry: a secret one, masked, never by its name. */
+  const shownName = (e: (typeof items)[number]) => (masked && secretItem(e) ? '🔒 Secret item' : entryName(game, e));
+  /** One window, with something on the card to keep off stream: the 👁 Show / 🙈 Hide button. */
+  const hasSecrets = $derived(hide && (fields.some((f) => f.audience === 'hidden') || items.some(secretItem)));
   let convertAmt = $state<number | null>(null);
   let convertField = $state('');
   const cf = $derived(currencies.find((f) => f.id === convertField) ?? currencies[0]);
@@ -112,9 +124,10 @@
     let changed = 0;
     logged(session, `${name}: ${f.name} ${delta > 0 ? '+' : '−'}${Math.abs(delta)}`, () => (changed = addStat(game, session, p.id, f, delta)));
     if (!changed) {
-      // (Past its limit already, as after a Buy anyway: says where it is.)
+      // (Past its limit already, as after a Buy anyway: says where it is. A host-only one, masked: not the number.)
       const now = statNumber(game, session, p.id, f);
       const lim = delta > 0 ? f.max : f.min;
+      if (masked && f.audience === 'hidden') return void toast(`${name}’s ${f.name} is at its ${delta > 0 ? 'max' : 'min'} already`);
       toast(
         now === lim
           ? `${name}’s ${f.name} is already at its ${delta > 0 ? 'max' : 'min'} (${lim})`
@@ -128,7 +141,14 @@
     const f = fields.find((x) => x.id === fieldId);
     if (!f) return;
     const value = clampStat(f, f.type === 'number' ? Number(v) : v);
-    logged(session, `${name}: ${f.name} = ${Array.isArray(value) ? value.join(', ') : value}`, () => setStat(session, p.id, f, value));
+    // (A host-only one's step doesn't say what it became in one window: ActionEvent.quiet.)
+    logged(
+      session,
+      `${name}: ${f.name} = ${Array.isArray(value) ? value.join(', ') : value}`,
+      () => setStat(session, p.id, f, value),
+      undefined,
+      f.audience === 'hidden' ? `${name}: ${f.name} changed` : undefined,
+    );
   }
 
   // "Something else…" and Use ask inline (a browser dialog would show on stream).
@@ -140,7 +160,14 @@
   function giveNew(itemId: string): void {
     if (!itemId) return;
     if (itemId === '*') return void (naming = true);
-    logged(session, `${name} gets ${itemDef(game, itemId)?.name}`, () => giveItem(game, session, p.id, itemId, 1));
+    const def = itemDef(game, itemId);
+    logged(
+      session,
+      `${name} gets ${def?.name}`,
+      () => giveItem(game, session, p.id, itemId, 1),
+      undefined,
+      def?.secret ? `${name} gets a secret item` : undefined,
+    );
   }
 
   /** An item made up on the spot (not one of the game's items). */
@@ -149,12 +176,24 @@
     logged(session, `${name} gets ${n}`, () => giveItem(game, session, p.id, null, 1, n));
   }
 
-  function change(entryId: string, text: string, fn: (list: typeof items, i: number) => void): void {
-    logged(session, `${name}: ${text}`, () => {
-      const list = session.inventories?.[p.id];
-      const i = list?.findIndex((e) => e.id === entryId) ?? -1;
-      if (list && i >= 0) fn(list, i);
-    });
+  /** A change to one of their entries, as one step (`quiet`: its words for one window, for a secret item). */
+  function change(entryId: string, text: string, fn: (list: typeof items, i: number) => void, quiet?: string): void {
+    logged(
+      session,
+      `${name}: ${text}`,
+      () => {
+        const list = session.inventories?.[p.id];
+        const i = list?.findIndex((e) => e.id === entryId) ?? -1;
+        if (list && i >= 0) fn(list, i);
+      },
+      undefined,
+      quiet && `${name}: ${quiet}`,
+    );
+  }
+  /** Equip or unequip a worn item, as one step. */
+  function wear(e: (typeof items)[number], name: string, secret: boolean): void {
+    const verb = e.equipped ? 'unequips' : 'equips';
+    change(e.id, `${verb} ${name}`, (l, i) => (l[i].equipped = !e.equipped), secret ? `${verb} a secret item` : undefined);
   }
 
   function use(entryId: string): void {
@@ -185,22 +224,31 @@
     let said: string[] = [];
     let did = false;
     // One undoable step: what it does, and using it up (only when it did something: "Pick who it's for first" keeps it).
-    logged(session, `${name} uses ${def.name}`, () => {
-      const before = JSON.stringify([session, app.live]);
-      // (A board game's: its step says a Send to a secret space both ways, for one window.)
-      said = actions.map((a) =>
-        runAction(
-          ctx,
-          a,
-          `${name} uses ${def.name}: ${describeAction(game, a, 'use', teams)}`,
-          bs ? `${name} uses ${def.name}: ${describeAction(game, a, 'use', teams, bs)}` : undefined,
-        ),
-      );
-      did = offered || JSON.stringify([session, app.live]) !== before;
-      if (did && !def.wearable) change(entryId, `used ${def.name}`, (list, i) => (list[i].qty > 1 ? list[i].qty-- : list.splice(i, 1)));
-    });
+    // (A secret item's says “a secret item” in one window.)
+    logged(
+      session,
+      `${name} uses ${def.name}`,
+      () => {
+        const before = JSON.stringify([session, app.live]);
+        // (A board game's: its step says a Send to a secret space both ways, for one window.)
+        said = actions.map((a) =>
+          runAction(
+            ctx,
+            a,
+            `${name} uses ${def.name}: ${describeAction(game, a, 'use', teams)}`,
+            bs ? `${name} uses ${def.name}: ${describeAction(game, a, 'use', teams, bs)}` : undefined,
+          ),
+        );
+        did = offered || JSON.stringify([session, app.live]) !== before;
+        if (did && !def.wearable) change(entryId, `used ${def.name}`, (list, i) => (list[i].qty > 1 ? list[i].qty-- : list.splice(i, 1)));
+      },
+      undefined,
+      def.secret ? `${name} uses a secret item` : undefined,
+    );
     // Nothing changed (HP already full, nobody picked…): say so, as it isn't used up. (Notes only remind the host.)
     const idle = !did && actions.some((a) => a.do !== 'note');
+    // (A secret item, masked: what it did isn't said on stream either.)
+    if (masked && def.secret) return void toast(idle ? `It did nothing${def.wearable ? '' : `, so ${name} keeps it`}` : `${name} used a secret item`, 3000);
     toast(idle ? `${def.name} did nothing${def.wearable ? '' : `, so ${name} keeps it`} (${said.join(' · ')})` : said.join(' · '), 3000);
   }
 
@@ -211,7 +259,7 @@
   function give(entryId: string, to: string): void {
     const e = items.find((x) => x.id === entryId);
     if (!e) return;
-    giveEntry(game, session, p.id, to, entryId, howMany(entryId, e.qty));
+    giveEntry(game, session, p.id, to, entryId, howMany(entryId, e.qty), hide);
     delete amounts[entryId];
   }
 
@@ -219,14 +267,19 @@
     const e = items.find((x) => x.id === entryId);
     if (!e) return;
     const n = howMany(entryId, e.qty);
-    change(entryId, `loses ${count(n, entryName(game, e))}`, (l, i) => (l[i].qty > n ? (l[i].qty -= n) : l.splice(i, 1)));
+    change(
+      entryId,
+      `loses ${count(n, entryName(game, e))}`,
+      (l, i) => (l[i].qty > n ? (l[i].qty -= n) : l.splice(i, 1)),
+      secretItem(e) ? `loses ${secretCount(n)}` : undefined,
+    );
     delete amounts[entryId];
   }
 
   function drop(entryId: string): void {
     const e = items.find((x) => x.id === entryId);
     if (!e || !pos) return;
-    dropEntry(game, session, p.id, entryId, howMany(entryId, e.qty));
+    dropEntry(game, session, p.id, entryId, howMany(entryId, e.qty), undefined, hide);
     delete amounts[entryId];
   }
 
@@ -239,7 +292,7 @@
     dragDone();
     if (!d || d.from === p.id) return;
     e.preventDefault();
-    giveEntry(game, session, d.from, p.id, d.entryId, d.n);
+    giveEntry(game, session, d.from, p.id, d.entryId, d.n, hide);
   }
 
   function convert(toCurrency: boolean): void {
@@ -323,6 +376,16 @@
         onclick={() => logged(session, `${name} ${pos.hidden ? 'shown' : 'hidden'}`, () => (w.positions[p.id].hidden = !pos.hidden))}>🫥</button
       >
     {/if}
+    {#if hasSecrets}
+      <!-- One window: the host-only stats' values and the secret items' names, here only when asked for. -->
+      <button
+        class="tiny"
+        class:on={unmasked}
+        aria-pressed={unmasked}
+        title={unmasked ? 'Hide the host-only stats and secret items again' : 'Shows their host-only stats and secret items here (viewers see them too)'}
+        onclick={() => (unmasked = !unmasked)}>{unmasked ? '🙈 Hide' : '👁 Show'}</button
+      >
+    {/if}
     <button
       class="tiny"
       title="Show {p.name}'s sheet on screen (I)"
@@ -339,7 +402,12 @@
           {f.name}{f.audience === 'hidden' ? ' 🔒' : ''}
         </span>
         <span class="v">
-          {#if f.type === 'number'}
+          {#if masked && f.audience === 'hidden'}
+            <!-- One window: its value stays off stream (± still work, unseen) until 👁 Show. -->
+            {#if f.type === 'number'}<button class="tiny" onclick={() => bump(f.id, -1)} aria-label="{p.name} {f.name} minus 1">−</button>{/if}
+            <span class="hid" title="Host only: 👁 Show shows it (viewers see it too)">•••</span>
+            {#if f.type === 'number'}<button class="tiny" onclick={() => bump(f.id, 1)} aria-label="{p.name} {f.name} plus 1">+</button>{/if}
+          {:else if f.type === 'number'}
             <button class="tiny" onclick={() => bump(f.id, -1)} aria-label="{p.name} {f.name} minus 1">−</button>
             <!-- Its max is in the tooltip (the stats strip's bar shows it too): the box fits beside the next stat's name. -->
             <input
@@ -385,22 +453,24 @@
   <div class="inv">
     {#each items as e (e.id)}
       {@const def = itemDef(game, e.item)}
-      {@const about = def?.hostNotes ?? def?.description}
+      {@const hid = masked && !!def?.secret}
+      {@const about = hid ? undefined : (def?.hostNotes ?? def?.description)}
+      {@const shown = shownName(e)}
       <div
         class="row it"
         role="group"
-        aria-label={entryName(game, e)}
+        aria-label={shown}
         oncontextmenu={(ev) =>
           showMenu(
             ev,
             menuOf({
-              heading: `${entryName(game, e)}${e.qty > 1 ? ` ×${e.qty}` : ''}`,
+              heading: `${shown}${e.qty > 1 ? ` ×${e.qty}` : ''}`,
               verbs: [
                 ...(def?.wearable
                   ? [
                       {
                         label: e.equipped ? 'Unequip' : 'Equip',
-                        onclick: () => change(e.id, `${e.equipped ? 'unequips' : 'equips'} ${def.name}`, (l, i) => (l[i].equipped = !e.equipped)),
+                        onclick: () => wear(e, def.name, !!def.secret),
                       },
                     ]
                   : []),
@@ -429,19 +499,16 @@
           }}
           ondragend={dragDone}
           role="presentation"
-          title="{entryName(game, e)}{about ? `: ${about}` : ''} · drag onto another player to give it{pos ? ', or onto the stage to drop it there' : ''}"
+          title="{shown}{about ? `: ${about}` : ''}{hid ? ' (👁 Show shows it, viewers see it too)' : ''} · drag onto another player to give it{pos
+            ? ', or onto the stage to drop it there'
+            : ''}"
         >
-          {entryName(game, e)}{e.qty > 1 ? ` ×${e.qty}` : ''}{def?.secret ? ' 🔒' : ''}
+          {shown}{e.qty > 1 ? ` ×${e.qty}` : ''}{def?.secret && !hid ? ' 🔒' : ''}
         </span>
         <!-- The buttons stay together: on the name's line, or all on the next one. -->
         <span class="acts">
           {#if def?.wearable}
-            <button
-              class="tiny"
-              class:on={e.equipped}
-              aria-pressed={!!e.equipped}
-              onclick={() => change(e.id, `${e.equipped ? 'unequips' : 'equips'} ${def.name}`, (l, i) => (l[i].equipped = !e.equipped))}
-            >
+            <button class="tiny" class:on={e.equipped} aria-pressed={!!e.equipped} onclick={() => wear(e, def.name, !!def.secret)}>
               {e.equipped ? 'Unequip' : 'Equip'}
             </button>
           {/if}
@@ -454,13 +521,13 @@
               max={e.qty}
               value={amounts[e.id] ?? 1}
               oninput={(ev) => (amounts[e.id] = +ev.currentTarget.value)}
-              aria-label="How many of {entryName(game, e)}"
+              aria-label="How many of {shown}"
               title="How many to give, drop or remove"
             />
           {/if}
           <select
             class="tiny"
-            aria-label="Give {entryName(game, e)} to"
+            aria-label="Give {shown} to"
             onchange={(ev) => {
               const to = ev.currentTarget.value;
               ev.currentTarget.value = '';
@@ -475,22 +542,22 @@
           {#if pos}<button
               class="tiny"
               title="Drop it on this screen (it can be picked up again)"
-              aria-label="Drop {entryName(game, e)} on this screen"
+              aria-label="Drop {shown} on this screen"
               onclick={() => drop(e.id)}>⬇</button
             >{/if}
           <button
             class="tiny danger"
             title="Remove {e.qty > 1 ? 'that many' : 'it'} (Undo brings it back)"
-            aria-label="Remove {entryName(game, e)}"
+            aria-label="Remove {shown}"
             onclick={() => remove(e.id)}>🗑</button
           >
         </span>
       </div>
       {#if using === e.id && def?.onUse?.length}
         <InlineAsk
-          text="{name} uses {def.name}: {def.onUse.map((a) => describeAction(game, a, 'use', teams, hide ? bs : undefined)).join(', ')}. {def.wearable
-            ? 'Use it?'
-            : 'Use it up?'}"
+          text={masked && def.secret
+            ? `${name} uses a secret item (👁 Show says what it does). ${def.wearable ? 'Use it?' : 'Use it up?'}`
+            : `${name} uses ${def.name}: ${def.onUse.map((a) => describeAction(game, a, 'use', teams, hide ? bs : undefined)).join(', ')}. ${def.wearable ? 'Use it?' : 'Use it up?'}`}
           ok="Use"
           onok={() => use(e.id)}
           oncancel={() => (using = null)}
@@ -615,6 +682,13 @@
     align-items: center;
     gap: 2px;
     min-width: 0;
+  }
+  /* A host-only stat's value, in one window until 👁 Show: where its box would be. */
+  .hid {
+    flex: 1;
+    min-width: 24px;
+    text-align: center;
+    opacity: 0.7;
   }
   .num {
     width: 64px;

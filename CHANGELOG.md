@@ -17,6 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - In one window, leaving a game in the middle no longer puts the editor, with every question still to play, on stream: Exit › Keep & leave, and closing the tab then opening the app again, now open on the game's "Be right back" card (as a reload already did), with Resume game and Go to the editor under it. Exit's question says so.
+- In one window, a player's card in an RPG or board game round no longer shows a 🔒 host-only stat's value or a 🔒 secret item's name on stream: they wait for the card's 👁 Show, and the steps, the 📜 log and the toasts about a secret item say "a secret item".
 
 ## 2026-11-30
 

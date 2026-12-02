@@ -874,6 +874,7 @@
             player={pl}
             {world}
             {st}
+            hide={!dual}
             {selected}
             ontoggle={() => (selected = selected.includes(pl.id) ? selected.filter((x) => x !== pl.id) : [...selected, pl.id])}
           />

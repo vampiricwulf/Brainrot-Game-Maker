@@ -409,7 +409,8 @@ The host panel's RPG box has the parties, **🛒 Shop…**, **🗺 Map** on stre
   (`J`), where you can jump the party anywhere.
 - **The map on stream** (`V`) shows only what viewers know.
 - **Split and regroup** parties (`G` regroups everyone here).
-- **Player cards** (`I`) show stats and inventory.
+- **Player cards** (`I`) show stats and inventory. In one window a 🔒 host-only stat's value and a 🔒 secret item's
+  name wait for the card's **👁 Show** (viewers see them then too), and its steps say "a secret item".
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
   picking up, going through a door, talking or shopping.
 - **Shops**: right-click a ware on the stage to buy it for a player.

@@ -784,39 +784,54 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
 /** "2 × Potion", or just "Potion". */
 export const count = (n: number, what: string) => (n > 1 ? `${n} × ${what}` : what);
 
-/** A player gives `n` of an inventory entry to another player, as one step. Returns the log line. */
-export function giveEntry(game: Game, session: Session, from: string, to: string, entryId: string, n: number): string | null {
+/** How a step says `n` of a 🔒 secret item in one window, never its name ("a secret item", "2 secret items"). */
+export const secretCount = (n: number) => (n > 1 ? `${n} secret items` : 'a secret item');
+
+/**
+ * A player gives `n` of an inventory entry to another player, as one step. Returns the log line (`hide`: one window,
+ * where a secret item's line says “a secret item”, as its step does there).
+ */
+export function giveEntry(game: Game, session: Session, from: string, to: string, entryId: string, n: number, hide = false): string | null {
   const e = inventory(session, from).find((x) => x.id === entryId);
   if (!e || from === to || !session.players.some((p) => p.id === to)) return null;
-  const text = `${names(session, [from])} gives ${count(n, entryName(game, e))} to ${names(session, [to])}`;
-  logged(session, text, () => transferEntry(session, from, to, entryId, n, game));
-  return text;
+  const say = (what: string) => `${names(session, [from])} gives ${what} to ${names(session, [to])}`;
+  const text = say(count(n, entryName(game, e)));
+  const quiet = itemDef(game, e.item)?.secret ? say(secretCount(n)) : undefined;
+  logged(session, text, () => transferEntry(session, from, to, entryId, n, game), undefined, quiet);
+  return (hide && quiet) || text;
 }
 
 /**
  * A player drops `n` of an inventory entry on the stage, as one step (it can be picked up again): at a spot on the
  * screen under it (dragged there), else next to them. Returns the log line.
  */
-export function dropEntry(game: Game, session: Session, playerId: string, entryId: string, n: number, at?: StagePoint): string | null {
+export function dropEntry(game: Game, session: Session, playerId: string, entryId: string, n: number, at?: StagePoint, hide = false): string | null {
   const { st } = rpgNow(game, session);
   const by = st?.positions[playerId];
   const e = inventory(session, playerId).find((x) => x.id === entryId);
   if (!st || !by || !e) return null;
   const text = `${names(session, [playerId])} drops ${count(n, entryName(game, e))}`;
-  logged(session, text, () => {
-    const el = droppedObject(game, { ...e, qty: n }, st, by);
-    if (at) Object.assign(el, centredOn(at, el.w, el.h));
-    const screen = at?.screen?.screen ?? by.screen;
-    st.added[screen] ??= [];
-    st.added[screen].push(el);
-    const list = session.inventories?.[playerId];
-    const i = list?.findIndex((x) => x.id === entryId) ?? -1;
-    if (list && i >= 0) {
-      if (list[i].qty > n) list[i].qty -= n;
-      else list.splice(i, 1);
-    }
-  });
-  return text;
+  const quiet = itemDef(game, e.item)?.secret ? `${names(session, [playerId])} drops ${secretCount(n)}` : undefined;
+  logged(
+    session,
+    text,
+    () => {
+      const el = droppedObject(game, { ...e, qty: n }, st, by);
+      if (at) Object.assign(el, centredOn(at, el.w, el.h));
+      const screen = at?.screen?.screen ?? by.screen;
+      st.added[screen] ??= [];
+      st.added[screen].push(el);
+      const list = session.inventories?.[playerId];
+      const i = list?.findIndex((x) => x.id === entryId) ?? -1;
+      if (list && i >= 0) {
+        if (list[i].qty > n) list[i].qty -= n;
+        else list.splice(i, 1);
+      }
+    },
+    undefined,
+    quiet,
+  );
+  return (hide && quiet) || text;
 }
 
 /** Make a party the one the audience follows and the pad moves. */

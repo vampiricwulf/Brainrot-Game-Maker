@@ -505,6 +505,20 @@ describe('objects and items on the RPG stage', () => {
     expect(dropped.role).toEqual({ class: 'item', item: 'potion', qty: 1 });
     expect(score(session, 'p0')).toBe(0);
   });
+
+  it('never names a secret item in one window: its step’s quiet words, and what it says there, say “a secret item”', () => {
+    const { game, session, st, potion } = withLoot();
+    game.items![0].secret = true;
+    pickUp(game, session, st, potion, 'p0');
+    pickUp(game, session, st, { ...potion, id: 'potion2' }, 'p0');
+    const entry = inventory(session, 'p0')[0];
+    expect(giveEntry(game, session, 'p0', 'p1', entry.id, 2, true)).toBe('Ann gives 2 secret items to Bob');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Ann gives 2 × Potion to Bob', quiet: 'Ann gives 2 secret items to Bob' });
+    const bobs = inventory(session, 'p1')[0];
+    // (With the audience window, the host's own words name it, the step still keeping its quiet words for one window.)
+    expect(dropEntry(game, session, 'p1', bobs.id, 1, { x: 200, y: 200 })).toBe('Bob drops Potion');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob drops Potion', quiet: 'Bob drops a secret item' });
+  });
 });
 
 describe('splitting off', () => {
