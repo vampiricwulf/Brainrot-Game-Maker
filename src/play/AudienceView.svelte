@@ -42,7 +42,7 @@
     standings,
     tiedLeaders,
   } from '../lib/session';
-  import { manyVerb, partnerRoles, partnerRules, partSides, sideIds, sidesOn } from '../lib/partner';
+  import { everyoneElse, manyVerb, partnerRoles, partnerRules, partSides, raceVerb, rivalPart, rivalsOn, sideIds, sidesOn } from '../lib/partner';
   import { onMount, untrack } from 'svelte';
   import { clearOf, joinSpot, type Ink, type Rect } from '../lib/joinspot';
   import { holdWhile, provideCover } from '../lib/hold';
@@ -257,8 +257,11 @@
     const { picker, partner } = sideIds(pt);
     const { givers, guessers } = partSides(pt);
     // (The same test as the panel's words, sidesText and partNames: the picker alone against all the others.)
-    const rest = pt.sides === 'everyone' && picker.length === 1 && partner.length === session.players.length - 1 && partner.length > 1;
+    const rest = everyoneElse(pt, session.players.length);
+    // (Each for themselves: the others' part, "everyone races to guess".)
+    const race = rivalsOn(pt) ? rivalPart(pt) : null;
     return {
+      race,
       picker: list(picker),
       partner: list(partner),
       givers: list(givers),
@@ -664,9 +667,9 @@
     <div class="pu-plate unknown" class:waiting>?</div>
   {/if}
 {/snippet}
-{#snippet sideNames(list: Player[], rest: boolean)}
-  {#if rest}everyone else{:else}{#each list.slice(0, 4) as p, i (p.id)}{i ? (i === list.length - 1 ? ' & ' : ', ') : ''}<span style:color={p.color}
-        >{p.name}</span
+{#snippet sideNames(list: Player[], rest: boolean, race = false)}
+  {#if rest}{race ? 'everyone' : 'everyone else'}{:else}{#each list.slice(0, 4) as p, i (p.id)}{i ? (i === list.length - 1 ? ' & ' : ', ') : ''}<span
+        style:color={p.color}>{p.name}</span
       >{/each}{#if list.length > 4}{' '}+{list.length - 4}{/if}{/if}
 {/snippet}
 
@@ -689,8 +692,8 @@
   {/if}
 {/snippet}
 
-{#snippet sidePlates(list: Player[], rest: boolean)}
-  {#if rest}<span class="pu-and">everyone else</span>
+{#snippet sidePlates(list: Player[], rest: boolean, race = false)}
+  {#if rest}<span class="pu-and">{race ? 'each of the others' : 'everyone else'}</span>
   {:else}
     <!-- (Two a side, then how many more, so many players never squeeze the plates.) -->
     {#each list.slice(0, list.length > 3 ? 2 : 3) as p (p.id)}{@render plate(p, false)}{/each}
@@ -702,7 +705,7 @@
   <div class="pu-pair" class:paired={!!ptPartner}>
     {#if ptSides}
       <!-- Sides: each side's players (three, then how many more), "vs" between. -->
-      {@render sidePlates(ptSides.picker, false)}<span class="pu-and">vs</span>{@render sidePlates(ptSides.partner, ptSides.rest)}
+      {@render sidePlates(ptSides.picker, false)}<span class="pu-and">vs</span>{@render sidePlates(ptSides.partner, ptSides.rest, !!ptSides.race)}
     {:else if ptSolo && ptMember}
       {@render plate(ptPicker, false)}<span class="pu-and">· {ptMember.name} {ptGame?.verb ?? 'describes'}!</span>
     {:else if ptSolo}
@@ -909,10 +912,14 @@
             🔔 Steal! {#each ptStealOut as p, i (p.id)}{i ? ' and ' : ''}<span style:color={p.color}>{p.name}</span>{/each} missed it
           {:else if ptSides}
             {ptGame.icon}
-            {@render sideNames(ptSides.givers, ptSides.giverRest)}
-            {manyVerb(ptGame.verb, ptSides.givers.length > 1 && !ptSides.giverRest)} → 🎯
-            {@render sideNames(ptSides.guessers, ptSides.guesserRest)}
-            {manyVerb(ptGame.guessVerb, ptSides.guessers.length > 1 && !ptSides.guesserRest)}
+            {@render sideNames(ptSides.givers, ptSides.giverRest, ptSides.race === 'giver')}
+            {ptSides.race === 'giver'
+              ? raceVerb(ptGame, 'giver', ptSides.givers.length > 1 && !ptSides.giverRest)
+              : manyVerb(ptGame.verb, ptSides.givers.length > 1 && !ptSides.giverRest)} → 🎯
+            {@render sideNames(ptSides.guessers, ptSides.guesserRest, ptSides.race === 'guesser')}
+            {ptSides.race === 'guesser'
+              ? raceVerb(ptGame, 'guesser', ptSides.guessers.length > 1 && !ptSides.guesserRest)
+              : manyVerb(ptGame.guessVerb, ptSides.guessers.length > 1 && !ptSides.guesserRest)}
           {:else if ptSolo && ptPicker && ptMember}
             {ptGame.icon} <span style:color={ptPicker.color}>{ptMember.name}</span>
             {ptGame.verb} → 🎯 <span style:color={ptPicker.color}>{ptPicker.name}</span>

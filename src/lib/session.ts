@@ -8,6 +8,9 @@ import {
   dropFromSends,
   pairOnly,
   sidesOn,
+  rivalIds,
+  rivalPart,
+  rivalsOn,
   syncSides,
   partnerPlayers,
   partnerReason,
@@ -908,8 +911,12 @@ export function applyRank(session: Session, game: Game, key: string, heading: st
  * gets points picks next" is on), kept on the first event so an Undo gives the board back. With Steal on a miss on (the
  * clue's, or ⚖ Game rules'), ✘ Missed lets everyone else steal it: its events say so (partnerSteal). Returns the events:
  * none when both were already scored, or before the question shows.
+ *
+ * Each for themselves (PartnerState.rivals): ✔ Got it needs `winner`, the one of the others who got it (or one already
+ * marked right on it): they get the others' share in full and, guessing, the board; the rest of the others get a 0
+ * marked wrong (they lost the race, they didn't miss it), and the picker their part's share. Nothing without a winner.
  */
-export function judgePartner(session: Session, game: Game, got: boolean, value: number, batchId = newId()): ScoreEvent[] {
+export function judgePartner(session: Session, game: Game, got: boolean, value: number, batchId = newId(), winner?: Id): ScoreEvent[] {
   const s = session.partner;
   const ref = session.currentClue;
   const clue = ref ? getClue(game, ref)?.clue : undefined;
@@ -924,24 +931,34 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
     const n = ids.flatMap((id) => name(id) ?? []);
     return n.length > 1 ? `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}` : n[0];
   };
+  const marks = clueMarks(session, s.clue, s.at ?? 0);
+  // Each for themselves: who got it (the one pressed, else any of the others marked right on it already).
+  const rivals = !roles.solo && rivalsOn(s) ? rivalIds(s) : null;
+  const winners = rivals ? (winner && rivals.includes(winner) ? [winner] : rivals.filter((id) => marks[id]?.right)) : [];
+  if (rivals && got && !winners.length) return [];
+  const race = rivals && got ? rivalPart(s) : undefined;
   const sides = !m && sidesOn(s) && !roles.solo ? partSides(s) : null;
+  // (Each for themselves, got: the picker and whoever got it, "Ann drew, Bob guessed it first".)
+  const parts = sides && race ? (race === 'guesser' ? { givers: sides.givers, guessers: winners } : { givers: winners, guessers: sides.guessers }) : sides;
   const names = m
     ? { giver: m.name, guesser: name(s.pickerId) }
-    : sides
-      ? { giver: all(sides.givers), guesser: all(sides.guessers), solo: false }
+    : parts
+      ? { giver: all(parts.givers), guesser: all(parts.guessers), solo: false }
       : { giver: name(roles.giver), guesser: name(roles.guesser), solo: roles.solo };
-  const reason = `${clueReason(game, ref)} (${partnerReason(rules, names)})`;
+  const reason = `${clueReason(game, ref)} (${partnerReason(rules, names, race)})`;
   const events: ScoreEvent[] = [];
-  const marks = clueMarks(session, s.clue, s.at ?? 0);
   // Misses cost nothing: a miss takes nobody's points (as "No penalty"), each 0 keeping what their share would have taken.
   const free = !got && missesFreeNow(game, session);
-  const lost = Object.fromEntries(partnerShares(value, rules, s, got, marks).map((x) => [x.id, x.points]));
-  for (const { id, points } of partnerShares(value, noLoss(rules, free), s, got, marks)) {
+  const lost = Object.fromEntries(partnerShares(value, rules, s, got, marks, winners).map((x) => [x.id, x.points]));
+  for (const { id, points } of partnerShares(value, noLoss(rules, free), s, got, marks, winners)) {
     const scored = points ? applyScore(session, game, [id], points, reason, s.clue, false, batchId) : [];
     const stake = free && lost[id] < 0 ? -lost[id] : undefined;
-    events.push(...(scored.length ? scored : logZero(session, [id], reason, s.clue, got, batchId, stake)));
+    // (Each for themselves: the others who didn't get it lost the race, marked wrong, never as getting it.)
+    const right = got && !(rivals?.includes(id) && !winners.includes(id));
+    events.push(...(scored.length ? scored : logZero(session, [id], reason, s.clue, right, batchId, stake)));
   }
-  const guesser = roles.guesser;
+  // (Each for themselves, the others guessing: whoever got it picks next.)
+  const guesser = race === 'guesser' ? winners[0] : roles.guesser;
   if (
     got &&
     events.length &&
@@ -2168,6 +2185,7 @@ function repairPartnerState(session: Session): void {
   const SIDES: unknown[] = ['pick', 'everyone', 'teams'];
   if (p.sides !== undefined && !SIDES.includes(p.sides)) delete p.sides;
   if (p.sideCount !== undefined && !(Number.isInteger(p.sideCount) && p.sideCount >= 1)) delete p.sideCount;
+  if (p.rivals !== undefined && (p.rivals !== true || p.sides !== 'everyone')) delete p.rivals;
   for (const k of ['pickerSide', 'partnerSide', 'sideOut'] as const) {
     const list = p[k];
     if (list === undefined) continue;

@@ -84,8 +84,8 @@ const act: GoActs = {
     did.push('handout');
   },
   copyCard: (id) => did.push(`copy ${id}`),
-  partnerJudge: (got) => {
-    did.push(got ? 'got' : 'missed');
+  partnerJudge: (got, winner) => {
+    did.push(got ? (winner ? `got ${winner}` : 'got') : 'missed');
   },
   closeTool: () => did.push('closetool'),
   spin: () => did.push('spin'),
@@ -912,6 +912,41 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     const on = leftNow(ctx(g, s, { partner: pnow({ judged: true, stealers: ['c'] }), selected: ['c'], amount: 400 }), st);
     expect(lines(on)).toEqual([['first: Cat is stealing it: right or wrong?', '＋ Award Cat $400 ▶ reveal ⏎ · go', '− Deduct Cat $400 [⇧⏎] · keep']]);
     expect(leftNow(ctx(g, s, { partner: pnow({ judged: true }) }), st)).toEqual([]);
+  });
+
+  it('each for themselves: a ✔ for each of the others by their number, no Enter; one marked right already: ✔ Got it ⏎', () => {
+    const { g, s } = question('live');
+    const rivals = { rivals: true, rivalIds: ['b', 'c'], pair: ['a', 'b', 'c'] };
+    const c = ctx(g, s, { partner: pnow({ ...rivals, clock: { left: 23, running: true } }) });
+    const st = mainStep(c)!;
+    const items = leftNow(c, st);
+    expect(lines(items)).toEqual([
+      [
+        'first: Ann, Bob & Cat are still playing (23 s left).',
+        '✔ Bob got it ▶ reveal [2] · go',
+        '✔ Cat got it ▶ reveal [3] · go',
+        '✘ Missed (no points) ▶ reveal [⇧⏎] · go',
+      ],
+    ]);
+    expect(enterQuick(items)).toBeNull();
+    // (3 picks Cat, as outside: then Enter is Cat getting it, partnerEnter.)
+    expect(inside({ key: '3' }, open(st, items), after)).toEqual({ do: 'pass' });
+    // Cat picked: Enter is Cat getting it.
+    const picked = leftNow(ctx(g, s, { partner: pnow({ ...rivals, clock: { left: 23, running: true } }), selected: ['c'] }), st);
+    expect(inside({ key: 'Enter' }, open(st, picked), after)).toMatchObject({ do: 'quick', quick: { label: '✔ Cat got it ▶ reveal' } });
+    items[0].quick[1].run();
+    expect(did).toEqual(['got c']);
+    expect(lines(leftNow(ctx(g, s, { partner: pnow(rivals) }), st))[0][0]).toBe('first: Not judged yet: who got it?');
+    // At ▦ Done ▶ board, the same.
+    s.revealed = true;
+    const done = leftNow(ctx(g, s, { partner: pnow(rivals) }), mainStep(ctx(g, s, { partner: pnow(rivals) }))!);
+    expect(lines(done)).toEqual([
+      ['loss: Not judged yet: who got it?', '✔ Bob got it ▶ board [2] · go', '✔ Cat got it ▶ board [3] · go', '✘ Missed ▶ board [⇧⏎] · go'],
+    ]);
+    // Bob marked right on his chip already: a plain ✔ Got it finishes it.
+    const wc = ctx(g, s, { partner: pnow({ ...rivals, rivalIds: ['c'], rivalWon: true }) });
+    const won = leftNow(wc, mainStep(wc)!);
+    expect(lines(won)[0][1]).toBe('✔ Got it ▶ board ⏎ · go');
   });
 
   it('at ▦ Done ▶ board: not judged loses their points (✔ / ✘ ▶ board); judged, nothing', () => {

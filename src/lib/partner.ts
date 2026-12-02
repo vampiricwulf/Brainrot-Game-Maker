@@ -143,7 +143,7 @@ export function setPartnerGame(clue: Clue, game: PartnerGame): void {
   if (game === 'custom') clue.partner = { ...was, game, points: 'custom', words: partWords(was) };
   else {
     // (Not the game's to set: whether the picker is on the wheel, and the later options.)
-    const kept = (['includePicker', 'typeGuess', 'steal', 'sides', 'sideCount', 'sideScore'] as const).flatMap((k) =>
+    const kept = (['includePicker', 'typeGuess', 'steal', 'sides', 'sideCount', 'sideScore', 'rivals'] as const).flatMap((k) =>
       was[k] === undefined ? [] : [[k, was[k]]],
     );
     clue.partner = { ...gameRules(game), ...Object.fromEntries(kept) };
@@ -377,6 +377,7 @@ export function startPartner(session: Pick<Session, 'players' | 'currentPickerId
   if (rules.sides && rules.sides !== 'one') {
     s.sides = rules.sides;
     if (rules.sides === 'pick') s.sideCount = rules.sideCount ?? 2;
+    if (rules.sides === 'everyone' && rules.rivals) s.rivals = true;
   }
   if (session.players.some((p) => p.id === session.currentPickerId)) s.pickerId = session.currentPickerId;
   syncSides(session, s);
@@ -392,7 +393,25 @@ export function startPartner(session: Pick<Session, 'players' | 'currentPickerId
 /** The clue is played by sides (several to a part, or may be). */
 export const sidesOn = (s: Pick<PartnerState, 'sides'>): boolean => !!s.sides && s.sides !== 'one';
 
-type Parts = Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver' | 'pickerSide' | 'partnerSide'>;
+type Parts = Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver' | 'pickerSide' | 'partnerSide' | 'sides' | 'rivals'>;
+
+/**
+ * The picker against everyone, each for themselves (PartnerRules.rivals): the picker keeps their part, and every other
+ * player plays the other part on their own. Only whoever the host marks as getting it scores (rivalIds, rivalPart).
+ */
+export const rivalsOn = (s: Pick<PartnerState, 'sides' | 'rivals'>): boolean => s.sides === 'everyone' && !!s.rivals;
+
+/** Each for themselves: the others playing against each other (everyone on the other side, not the left out). */
+export const rivalIds = (s: Parts): Id[] => (rivalsOn(s) ? sideIds(s).partner : []);
+
+/** Each for themselves: the part the others play ("guesser" when the picker gives, as the race to guess). */
+export const rivalPart = (s: Pick<PartnerState, 'giver'>): PartnerRole => (s.giver === 'partner' ? 'giver' : 'guesser');
+
+/** The picker alone against all the other players (nobody left out, more than one of them): "everyone else". */
+export function everyoneElse(s: Parts, players: number): boolean {
+  const { picker, partner } = sideIds(s);
+  return s.sides === 'everyone' && picker.length === 1 && partner.length === players - 1 && partner.length > 1;
+}
 
 /** Who is on each side now, the lead first (Solo: the picker alone, no partner's side). */
 export function sideIds(s: Parts): { picker: Id[]; partner: Id[] } {
@@ -466,12 +485,15 @@ export function sideMoveLabel(s: PartnerState, id: Id, name: string, picker: str
   return where === 'picker' ? `Leave ${name} out` : `${name} → the other side`;
 }
 
-/** The sides in words: "Ann, Bob vs Cat, Dan and Eve" ("Ann vs everyone else": the picker against all the others). */
+/**
+ * The sides in words: "Ann, Bob vs Cat, Dan and Eve" ("Ann vs everyone else": the picker against all the others; each for
+ * themselves: "Ann vs each of the others").
+ */
 export function sidesText(session: Seats, s: PartnerState): string {
   const name = (id: Id) => session.players.find((p) => p.id === id)?.name ?? '?';
   const { picker, partner } = sideIds(s);
-  if (s.sides === 'everyone' && picker.length === 1 && partner.length === session.players.length - 1 && partner.length > 1)
-    return `${name(picker[0])} vs everyone else`;
+  if (rivalsOn(s) && picker.length === 1 && partner.length > 1) return `${name(picker[0])} vs each of the others`;
+  if (everyoneElse(s, session.players.length)) return `${name(picker[0])} vs everyone else`;
   return `${picker.map(name).join(', ') || '?'} vs ${partner.map(name).join(', ') || 'nobody yet'}`;
 }
 
@@ -481,6 +503,7 @@ export function sidesText(session: Seats, s: PartnerState): string {
  * onto it). Idempotent: called as the tile opens, as the picker changes and as players leave or come back.
  */
 export function syncSides(session: Seats, s: PartnerState): void {
+  if (s.sides !== 'everyone') delete s.rivals;
   if (!sidesOn(s)) {
     delete s.pickerSide;
     delete s.partnerSide;
@@ -796,12 +819,26 @@ export function partsLine(rules: PartnerRules, names: PartNames, { icons = false
   const [giverIcon, guesserIcon] = icons ? [`${g.icon} `, '🎯 '] : ['', ''];
   const [does, guesses] = past
     ? [DOING[rules.game].did, DOING[rules.game].guessed]
-    : [manyVerb(g.verb, !!names.givers), manyVerb(g.guessVerb, !!names.guessers)];
+    : [
+        names.race === 'giver' ? raceVerb(g, 'giver', !!names.givers) : manyVerb(g.verb, !!names.givers),
+        names.race === 'guesser' ? raceVerb(g, 'guesser', !!names.guessers) : manyVerb(g.guessVerb, !!names.guessers),
+      ];
   return `${giverIcon}${names.giver ?? '?'} ${does} → ${guesserIcon}${names.guesser ?? '?'} ${guesses}`;
 }
 
-/** The parts' names (with sides, a list: `givers` / `guessers` say there are several, for the verb). */
-export type PartNames = { giver?: string; guesser?: string; solo?: boolean; givers?: boolean; guessers?: boolean };
+/**
+ * The parts' names (with sides, a list: `givers` / `guessers` say there are several, for the verb). `race`: the part the
+ * others play each for themselves (PartnerRules.rivals).
+ */
+export type PartNames = { giver?: string; guesser?: string; solo?: boolean; givers?: boolean; guessers?: boolean; race?: PartnerRole };
+
+/**
+ * The verb of the part the others play each for themselves: "races to guess" ("race to guess" for a list of names), or
+ * "describes, each for themselves".
+ */
+export function raceVerb(g: { verb: string; guessVerb: string }, part: PartnerRole, many: boolean): string {
+  return part === 'guesser' ? `${many ? 'race' : 'races'} to ${manyVerb(g.guessVerb, true)}` : `${manyVerb(g.verb, many)}, each for themselves`;
+}
 
 /** A part's verb for several ("describes" → "describe", "guesses" → "guess", "has half A" → "have half A"). */
 export function manyVerb(verb: string, many: boolean): string {
@@ -814,7 +851,7 @@ export function manyVerb(verb: string, many: boolean): string {
 
 /**
  * The parts' names for partsLine: one each, or with sides everyone on each ("Bob, Cat & Dan"; the picker against
- * everyone: "everyone else").
+ * everyone: "everyone else"; each for themselves: "everyone", with `race`).
  */
 export function partNames(session: Seats, s: PartnerState, solo = partnerRoles(s).solo): PartNames {
   const nameOf = (id?: Id) => (id ? session.players.find((p) => p.id === id)?.name : undefined);
@@ -822,13 +859,22 @@ export function partNames(session: Seats, s: PartnerState, solo = partnerRoles(s
   if (!sidesOn(s) || solo) return { giver: nameOf(giver), guesser: nameOf(guesser), solo };
   const { givers, guessers } = partSides(s);
   // ("Everyone else" only while it is: nobody left out.)
-  const rest = s.sides === 'everyone' && sideIds(s).picker.length === 1 && sideIds(s).partner.length === session.players.length - 1;
+  const rest = everyoneElse(s, session.players.length);
+  // (Each for themselves: "everyone races to guess", as the others play against each other, not with the picker.)
+  const race = rivalsOn(s) ? rivalPart(s) : undefined;
   const list = (ids: Id[]) => {
     const n = ids.flatMap((id) => nameOf(id) ?? []);
-    return n.length > 1 && rest ? 'everyone else' : n.length > 1 ? `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}` : n[0];
+    return n.length > 1 && rest ? (race ? 'everyone' : 'everyone else') : n.length > 1 ? `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}` : n[0];
   };
   // ("Everyone else" takes the verb of one: "everyone else describes".)
-  return { giver: list(givers), guesser: list(guessers), solo, givers: givers.length > 1 && !rest, guessers: guessers.length > 1 && !rest };
+  return {
+    giver: list(givers),
+    guesser: list(guessers),
+    solo,
+    givers: givers.length > 1 && !rest,
+    guessers: guessers.length > 1 && !rest,
+    ...(race ? { race } : {}),
+  };
 }
 
 /** What the giver's phone says: "🗣️ You're describing!" (teams: "🗣️ Your team is describing!"). */
@@ -857,7 +903,9 @@ export function partnerPlayers(s: Parts): { id: Id; role: PartnerRole | 'solo' }
  * What ✔ Got it (`got`) or ✘ Missed gives each of the two on a tile worth `value`: their part's share, in whole points,
  * with the parts as they're played now (after ⇄ Swap the partner may be the guesser). ☑ The partner never loses points
  * keeps the partner at 0 or more. Solo: the bigger of the two "got" shares, or the guesser's "missed" share. Anyone in
- * `marked` (already scored on this clue, by hand say) is left out.
+ * `marked` (already scored on this clue, by hand say) is left out. Each for themselves (rivalsOn): on ✔ only the others
+ * in `winners` get their part's share, in full, and the rest of them 0; on ✘ each of them gets their missed share in
+ * full (never split either way).
  */
 export function partnerShares(
   value: number,
@@ -865,10 +913,17 @@ export function partnerShares(
   s: Parts,
   got: boolean,
   marked: Record<Id, unknown> = {},
+  winners: Id[] = [],
 ): { id: Id; role: PartnerRole | 'solo'; points: number }[] {
   const parts = tilePoints({ ...rules, giver: s.giver }, value, got);
   const solo = wholePoints((value * (got ? Math.max(rules.got.giver, rules.got.guesser) : rules.missed.guesser)) / 100) || 0;
   const players = partnerPlayers(s);
+  if (rivalsOn(s) && players.length > 1) {
+    const rivals = rivalIds(s);
+    return players
+      .filter((p) => !marked[p.id])
+      .map((p) => ({ ...p, points: rivals.includes(p.id) && got && !winners.includes(p.id) ? 0 : parts[p.role as PartnerRole] }));
+  }
   // A side of several splits its share when the clue says so (each gets it all, by default).
   const many = (role: PartnerRole) => players.filter((p) => p.role === role).length;
   const share = (role: PartnerRole) => (rules.sideScore === 'split' && many(role) > 1 ? wholePoints(parts[role] / many(role)) || 0 : parts[role]);
@@ -909,19 +964,36 @@ export function marksText(s: Parts, marks: Record<Id, Mark>, name: (id: Id) => s
     .join(' · ');
 }
 
-/** The phones' line once it's judged: "✔ Got it! Bob +$400 · Ann +$200", "✘ Missed: Ann −$200" (no points: just that). */
-export function resultLine(s: Parts, marks: Record<Id, Mark>, name: (id: Id) => string, sym: string): string {
-  const pts = partnerPlayers(s)
-    .flatMap(({ id }) => (marks[id]?.delta ? [`${name(id)} ${signed(marks[id].delta, sym)}`] : []))
-    .join(' · ');
-  return partnerVerdict(s, marks).got ? `✔ Got it!${pts ? ` ${pts}` : ''}` : `✘ Missed${pts ? `: ${pts}` : ''}`;
+/** Each for themselves: the others marked right on it (who got it), in the players' order. */
+export function rivalWinners(s: Parts, marks: Record<Id, Mark>): Id[] {
+  return rivalIds(s).filter((id) => marks[id]?.right);
 }
 
-/** The score log's words after the tile's name: "partner clue: Bob described, Ann guessed" (Solo: "Ann played it alone"). */
-export function partnerReason(rules: PartnerRules, names: { giver?: string; guesser?: string; solo?: boolean }): string {
+/**
+ * The phones' line once it's judged: "✔ Got it! Bob +$400 · Ann +$200", "✘ Missed: Ann −$200" (no points: just that).
+ * Each for themselves, whoever got it first: "✔ Bob got it! Bob +$400 · Ann +$200" (the others giving: "✔ Got it!").
+ */
+export function resultLine(s: Parts, marks: Record<Id, Mark>, name: (id: Id) => string, sym: string): string {
+  const got = partnerVerdict(s, marks).got;
+  const won = got ? rivalWinners(s, marks) : [];
+  const ids = partnerPlayers(s).map((p) => p.id);
+  const pts = [...won, ...ids.filter((id) => !won.includes(id))]
+    .flatMap((id) => (marks[id]?.delta ? [`${name(id)} ${signed(marks[id].delta, sym)}`] : []))
+    .join(' · ');
+  if (!got) return `✘ Missed${pts ? `: ${pts}` : ''}`;
+  const who = won.length && rivalPart(s) === 'guesser' ? `${won.map(name).join(' & ')} got it!` : 'Got it!';
+  return `✔ ${who}${pts ? ` ${pts}` : ''}`;
+}
+
+/**
+ * The score log's words after the tile's name: "partner clue: Bob described, Ann guessed" (Solo: "Ann played it alone").
+ * `first`: each for themselves, the part whoever got it played first ("Ann described, Bob guessed it first").
+ */
+export function partnerReason(rules: PartnerRules, names: { giver?: string; guesser?: string; solo?: boolean }, first?: PartnerRole): string {
   if (names.solo) return `partner clue: ${names.guesser ?? '?'} played it alone`;
   const d = DOING[rules.game];
-  return `partner clue: ${names.giver ?? '?'} ${d.did}, ${names.guesser ?? '?'} ${d.guessed}`;
+  const won = (role: PartnerRole) => (first !== role ? '' : role === 'guesser' && d.guessed === 'guessed' ? ' it first' : ' first');
+  return `partner clue: ${names.giver ?? '?'} ${d.did}${won('giver')}, ${names.guesser ?? '?'} ${d.guessed}${won('guesser')}`;
 }
 
 const ITEM_WORDS: Record<CardItem['kind'], [string, string]> = {
@@ -1177,10 +1249,13 @@ export function cardLines(
   const part = parts.size === 1 ? [...parts][0] : '';
   const role = part === 'giver' || part === 'guesser' ? part : '';
   // (One describing to their own team: the giver is that person, and the guesser is "your team" to them.)
-  // (Sides: everyone playing that part, "Ann & Bob"; four or more, "your side" or "the other side".)
+  // (Sides: everyone playing that part, "Ann & Bob"; four or more, "your side" or "the other side"; each for
+  // themselves, "everyone".)
   const ids = (k: PartnerRole) => (k === 'giver' ? partSides(s).givers : partSides(s).guessers);
   const sideWho = (k: PartnerRole) => {
     const list = ids(k).map(name);
+    // (Each for themselves: the others aren't a side, so never "your side".)
+    if (list.length > 3 && rivalsOn(s) && k === rivalPart(s)) return part === k ? 'all the others' : 'everyone';
     if (list.length > 3) return part === k ? 'your side' : 'the other side';
     return list.length > 1 ? `${list.slice(0, -1).join(', ')} & ${list[list.length - 1]}` : list[0];
   };

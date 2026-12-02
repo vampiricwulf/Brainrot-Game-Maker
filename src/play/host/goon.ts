@@ -202,8 +202,8 @@ export type GoActs = {
   partnerClock: () => void | false;
   /** 📋 Copy a card's words (or picture), to paste to its players: never on screen. */
   copyCard: (cardId: Id) => void;
-  /** ✔ Got it or ✘ Missed (false: the keys' guards held it, saying so). */
-  partnerJudge: (got: boolean) => void | false;
+  /** ✔ Got it or ✘ Missed (false: the keys' guards held it, saying so). Each for themselves: `winner`, who got it. */
+  partnerJudge: (got: boolean, winner?: Id) => void | false;
   // What's over the stage: a wheel, dice, the scores, a sheet, a roll-off, a pop-up.
   /** It goes, as the blue button's step (a tile's own wheel or dice: its question, or the board). */
   closeTool: () => void;
@@ -306,6 +306,12 @@ export type PartnerNow = {
   stealers: Id[];
   /** Who plays it, the giver first (Solo: the one). */
   pair: Id[];
+  /** Each for themselves (PartnerRules.rivals): the others play against each other, and ✔ is for one of them. */
+  rivals?: boolean;
+  /** Each for themselves: the others who can still get it (not marked yet), in the players' order. */
+  rivalIds?: Id[];
+  /** Each for themselves: one of the others is marked right already (a plain ✔ Got it finishes it, the rest 0). */
+  rivalWon?: boolean;
 };
 
 /** What the check reads: Play's state and lib's, never a box's. */
@@ -1262,20 +1268,40 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
   if (p.clock === 'out') return [];
   if (!p.clock && !p.cards) return [{ ...hand, text: 'The countdown hasn’t started: they haven’t played yet.', quick: [clockQ()] }];
   const one = p.pair.length === 1;
+  // (Each for themselves: a ✔ for each of the others, by their number: they alone get it.)
+  const gotQ: Quick[] =
+    p.rivals && !p.rivalWon
+      ? (p.rivalIds ?? []).map((id) => ({
+          label: `✔ ${name(c, id)} got it ▶ reveal`,
+          ...numKey(c, id),
+          // (Their number picks them, as outside: then Enter is them getting it.)
+          ...(c.selected.length === 1 && c.selected[0] === id ? { enter: true } : {}),
+          then: 'go' as const,
+          tone: 'good' as const,
+          run: () => c.act.partnerJudge(true, id),
+          aria: `${name(c, id)} got it, then the answer`,
+        }))
+      : [
+          {
+            label: `✔ Got it (${p.got}) ▶ reveal`,
+            enter: true,
+            then: 'go',
+            tone: 'good',
+            run: () => c.act.partnerJudge(true),
+            aria: `Got it: ${p.got}, then the answer`,
+          },
+        ];
   return [
     {
       id: 'playing',
       kind: 'first',
-      text: p.clock ? `${pair} ${one ? 'is' : 'are'} still playing (${p.clock.left} s left).` : `Not judged yet: did ${pair} get it?`,
+      text: p.clock
+        ? `${pair} ${one ? 'is' : 'are'} still playing (${p.clock.left} s left).`
+        : p.rivals && !p.rivalWon
+          ? `Not judged yet: who got it?`
+          : `Not judged yet: did ${pair} get it?`,
       quick: [
-        {
-          label: `✔ Got it (${p.got}) ▶ reveal`,
-          enter: true,
-          then: 'go',
-          tone: 'good',
-          run: () => c.act.partnerJudge(true),
-          aria: `Got it: ${p.got}, then the answer`,
-        },
+        ...gotQ,
         p.stealOn
           ? {
               label: '✘ Missed: a steal opens',
@@ -1304,21 +1330,37 @@ function partnerJudgeItems(c: GoCtx): LeftItem[] {
   const x = partnerOf(c);
   if (!x || x.s.stage === 'pick' || x.p.judged) return [];
   const { p } = x;
+  // (Each for themselves: a ✔ for each of the others, by their number.)
+  const gotQ: Quick[] =
+    p.rivals && !p.rivalWon
+      ? (p.rivalIds ?? []).map((id) => ({
+          label: `✔ ${name(c, id)} got it ▶ board`,
+          ...numKey(c, id),
+          // (Their number picks them, as outside: then Enter is them getting it.)
+          ...(c.selected.length === 1 && c.selected[0] === id ? { enter: true } : {}),
+          then: 'go' as const,
+          tone: 'good' as const,
+          run: () => c.act.partnerJudge(true, id),
+          aria: `${name(c, id)} got it, then back to the board`,
+        }))
+      : [
+          {
+            label: '✔ Got it ▶ board',
+            enter: true,
+            then: 'go',
+            tone: 'good',
+            run: () => c.act.partnerJudge(true),
+            aria: `Got it: ${p.got}, then back to the board`,
+          },
+        ];
   return [
     {
       id: 'judged',
       kind: 'loss',
-      text: `Not judged yet: did ${named(c, p.pair)} get it?`,
+      text: p.rivals && !p.rivalWon ? `Not judged yet: who got it?` : `Not judged yet: did ${named(c, p.pair)} get it?`,
       lost: 'no points',
       quick: [
-        {
-          label: '✔ Got it ▶ board',
-          enter: true,
-          then: 'go',
-          tone: 'good',
-          run: () => c.act.partnerJudge(true),
-          aria: `Got it: ${p.got}, then back to the board`,
-        },
+        ...gotQ,
         {
           label: '✘ Missed ▶ board',
           key: '⇧⏎',

@@ -31,7 +31,8 @@ app have today's names.
 - **The partner** is picked by a wheel on stream, spun over the other players. The picker is left off it unless the
   host ticks them on. Click anyone to overrule the wheel.
 - **Sides (§25):** a clue can also be played by several to a part: the picker and partners the wheel picks, the
-  picker against everyone else, or two teams the host makes as it opens. One partner is the default.
+  picker against everyone else (as one side, or each for themselves: §25.8), or two teams the host makes as it opens.
+  One partner is the default.
 - **The partner describes and the picker guesses**, by default. The host can turn that round for a clue in the editor,
   or with ⇄ Swap while playing.
 - **🤫 Cards are slides the host makes for the clue** in the editor: words, pictures, GIFs, video and sound (files from
@@ -94,7 +95,7 @@ app have today's names.
 22. [Testing](#22-testing)
 23. [Open questions](#23-open-questions)
 24. [Alternatives considered](#24-alternatives-considered)
-25. [Sides: several players to a part](#25-sides-several-players-to-a-part)
+25. [Sides: several players to a part](#25-sides-several-players-to-a-part) (§25.8: each for themselves)
 
 - [Appendix: Review notes](#appendix-review-notes)
 
@@ -339,7 +340,8 @@ On this $400 tile: got → describer +$400, guesser +$200 · missed → guesser 
 - **☐ The picker can be on the wheel:** off by default (the request). When it's on, the wheel can land on the picker,
   which makes it Solo (§7.6).
 - **As built, later: Who plays** (one partner, partners the wheel picks, the picker against everyone else, or two teams)
-  and, with sides, ☐ A side of several splits its points in the wheel tick's place (§25.1).
+  and, with sides, ☐ A side of several splits its points in the wheel tick's place (§25.1). With the picker against
+  everyone, **Everyone else: plays as one side / each for themselves** beside it (§25.8).
 - **Points:** "Describe it's" (the game's own, §2.2) · "No penalty" (a miss costs nobody) · "The guesser loses it all"
   (a miss costs the guesser 100%; in the clue's part words, "The answerer loses it all") · Custom. Typing in a box
   makes it Custom. None of the ready-made choices costs the partner.
@@ -1066,7 +1068,7 @@ guesser points = round(v × share.guesser / 100)
 ```
 
 ✔ Got it uses the "If it's got" shares, and ✘ Missed the "If it's missed" shares (with sides, everyone on a side gets
-its part's share, or splits it: §25.6). Then **☑ The partner never loses
+its part's share, or splits it: §25.6; each for themselves, only whoever got it gets the others' share: §25.8). Then **☑ The partner never loses
 points** (on by default): if the partner's points come out below 0, they are 0. With the game's own points and the
 default parts (the partner describes) the partner's missed share is already 0, so it changes nothing. It matters when
 the partner is the guesser, after "Who describes: the picker" or ⇄ Swap, and with Custom points that give the giver a
@@ -1099,7 +1101,8 @@ default, model.ts:1162), after ✔ Got it the guesser picks next, because they s
 - with the default parts that is the picker, so the board stays where it was and nothing is recorded;
 - after ⇄ Swap or "Who describes: the picker", it is the partner;
 - in Help a friend, the answerer; in a Split clue, Half B;
-- Solo: the picker; teams: the guessing team; sides: the guessing side's lead (§25.2).
+- Solo: the picker; teams: the guessing team; sides: the guessing side's lead (§25.2); each for themselves, with the
+  others guessing: whoever got it (§25.8).
 
 After ✘ Missed nothing changes. A change is stored on the first event (`ScoreEvent.picker`, model.ts:633-634), so Undo
 gives the board back (session.ts:109-117). Today's `award` only moves the picker for a one-player award
@@ -1861,6 +1864,8 @@ export interface PartnerRules {
   sideCount?: number;
   /** A side of several: each of them gets the side's share ('each', left out), or they split it ('split'). */
   sideScore?: 'each' | 'split';
+  /** §25.8: 'everyone' only: the others play each for themselves (left out: as one side). */
+  rivals?: true;
 }
 
 /**
@@ -1956,6 +1961,8 @@ export interface PartnerState {
   /** §25: the others on the picker's side, and on the partner's (never Solo with sides). */
   pickerSide?: Id[];
   partnerSide?: Id[];
+  /** §25.8: this play's copy of the clue's rivals (kept only with 'everyone'). */
+  rivals?: true;
   /** How the partner was chosen: the wheel, the host (a chip or 1–9), or the only one left. */
   how?: 'wheel' | 'host' | 'only';
   /** This play's copy of the clue's rule (the host can tick it). */
@@ -2108,6 +2115,10 @@ export function setSide(session: Session, s: PartnerState, id: Id, side: 'picker
 export function cycleSide(session: Session, s: PartnerState, id: Id): 'picker' | 'partner' | null | false; // a chip or 1–9
 export function syncSides(session: Session, s: PartnerState): void;            // players in the game only, each once; 'everyone' kept full
 export function sidesText(session: Session, s: PartnerState): string;          // "Ann, Bob vs Cat, Dan", "Ann vs everyone else"
+export const rivalsOn: (s: Pick<PartnerState, 'sides' | 'rivals'>) => boolean; // §25.8: the picker against everyone, each for themselves
+export const rivalIds: (s: PartnerState) => Id[];                              // the others, racing each other
+export const rivalPart: (s: Pick<PartnerState, 'giver'>) => PartnerRole;        // the part they play
+export function partnerShares(value: number, rules: PartnerRules, s: PartnerState, got: boolean, marked?: Record<Id, unknown>, winners?: Id[]): { id: Id; role: PartnerRole | 'solo'; points: number }[];
 ```
 
 ### 18.5 Migration
@@ -2649,6 +2660,7 @@ before, for anyone.
   described, Ann & Cat guessed".
 - **Steal on a miss** (§8.3): everyone on either side is locked out. The picker against everyone leaves nobody to steal
   it, unless someone was left out.
+- **Each for themselves** scores differently: see §25.8.
 
 ### 25.7 Players leaving, Undo, reload
 
@@ -2678,7 +2690,47 @@ before, for anyone.
   `sides` is dropped, `sideCount` must be a whole number of 1 or more, the side lists keep each id once (dropped without
   sides), and with sides a partner who is the picker is dropped (never Solo), and a team's describer with it.
   `syncSides` puts the rest right as the game goes on: only players in the game, each once, never the picker on the
-  other side.
+  other side. `rivals` (§25.8) is dropped unless `sides` is `'everyone'`, in the game and in the game in progress;
+  `GAME_VERSION` stays 2. An older app keeps the key it doesn't know and plays the clue as the picker against everyone
+  else on one side, the nearest it has.
+
+### 25.8 Each for themselves
+
+As built, later. The picker against everyone has a second way to play: **each for themselves**. The picker keeps their
+part, and every other player plays the other part on their own, against each other. Only whoever gets it scores.
+
+- **Editor:** with Who plays "The picker against everyone else", **Everyone else: plays as one side / each for
+  themselves** comes beside it (`PartnerRules.rivals: true`). Choosing each for themselves makes the picker the one who
+  gives the clues when the partner was giving them (the race to guess), and hides ☐ A side of several splits its
+  points (never split). Any other Who plays clears it. The points table names the other part "(each of the others)",
+  the money line "guesser who got it +$400", and folded, More rules lists "the others each for themselves".
+- **Either way round:** Who describes and ⇄ Swap work as ever. The picker describes (or draws, or acts it out) and the
+  others race to guess; or the others each describe and the picker guesses, and whoever's clue got it scores. The
+  ⇄ Swap button's tooltip says so.
+- **PARTNER UP!:** the chips row reads "Each against each other (press to leave one out):", and the line under it
+  "Ann vs each of the others", as the stage does. Leaving one out works as before.
+- **Who got it? (v1: the host marks it).** Nobody buzzes. The box's foot has a **Who got it?** row of the others' chips
+  in place of ✔ Got it, with what ✔ gives ("winner +$400 · Ann +$200"), and ✘ Missed beside it. A chip press, or the
+  player's number then Enter, says who got it. Enter alone only asks ("Who got it? Press their number…"), and
+  Shift+Enter is ✘ Missed for everyone. The stage's menu has "✔ Bob got it" for each of them, and so does the check
+  before going on (their number on each picks them, as outside, and Enter is then theirs). Real buzzing among the others is left for later.
+- **Points:** whoever got it gets the others' part's share in full, never split, and, when the others guess, the board.
+  The picker gets their part's share. Each of the others who didn't get it gets a 0, marked ✘: they lost the race, they
+  didn't miss it, so a loss never costs them. ✘ Missed gives each of them their missed share in full, ☑ The partner
+  never loses points holding them at 0 or more. All of it is one step: one Ctrl+Z takes it back.
+- **A tie:** after ✔, a ✔ on another's score chip switches their ✘ 0 to the full share. Before ✔, a ✔ on one's score
+  chip gives them alone the share (and, guessing, the board), the rest still open; ✔ Got it then finishes it, the rest
+  0.
+- **Words:** the badge says "🗣️ Ann describes → 🎯 everyone races to guess", or "🗣️ everyone describes, each for
+  themselves → 🎯 Ann guesses" (with some left out, the names: "Bob, Cat & Dan race to guess"). The phones' line once
+  judged names who got it first: "✔ Cat got it! Cat +$400 · Ann +$200". The score log reads "partner clue: Ann
+  described, Cat guessed it first". A card's hint never says "your side" to one of the others.
+- **Phones:** the others racing to guess get "🎯 Race to guess! First right answer scores", with "Ann is describing: say
+  it out loud" (or "type your guess"). The others giving each get "You're describing!". Nothing new reaches the buzzer
+  server.
+- **One window:** the row names players, points and who got it, never a typed guess's words (they stay hidden until the
+  answer is up, as ever).
+- **Steal:** only players left out can steal it after ✘ Missed (everyone else played it).
 
 ## Appendix: Review notes
 

@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Added
+
+- 🤝 Partner clues: **the picker against everyone else, each for themselves.** Set **Everyone else** to *each for themselves* in the clue editor: the picker keeps their part (they describe and the others race to guess, or ⇄ Swap the other way round), and you mark who got it under **Who got it?** (or their number, then `Enter`). They alone get the share and the board; the rest get 0, and ✘ Missed gives each of them their missed share.
+
 ## 2026-12-02
 
 ### Added

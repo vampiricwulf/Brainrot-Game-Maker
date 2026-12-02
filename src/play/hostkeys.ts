@@ -225,6 +225,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Start the countdown: with no card waiting for a phone the clue goes live (the first Enter after it only says so); with cards to send, Enter still sends them',
       ],
       ['Esc on a partner clue before the question', 'Back to the board: the tile stays playable'],
+      [
+        '1–9, then Enter, on a partner clue each for themselves',
+        'Who of the others got it: they alone get the others’ share, the rest of them 0 (Shift+Enter: ✘ Missed for everyone; Enter alone only asks who)',
+      ],
       ['1–9, then Enter, in a partner clue’s steal', 'After ✘ Missed with steals on: who steals it, then right (Shift+Enter: wrong), as on any clue'],
       ['Right-click a tile', `${VERBS.tileOpen.label}, ${VERBS.tileSkip.label} without opening it, or ${VERBS.tileReopen.label} once it’s used`],
     ],

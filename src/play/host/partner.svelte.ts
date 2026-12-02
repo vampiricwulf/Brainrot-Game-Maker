@@ -35,6 +35,9 @@ import {
   partnerRules,
   partnerShares,
   partnerVerdict,
+  rivalIds,
+  rivalPart,
+  rivalsOn,
   partWords,
   recipientsText,
   sendCards,
@@ -513,7 +516,7 @@ export function createPartner(host: PartnerHost) {
    * ✔ Got it / ✘ Missed from the check before going on: pressed by a key, the keys' own guards first (a moment after the
    * clock started, the first Enter after T). False: it waited, and said so.
    */
-  function checkJudge(got: boolean): false | void {
+  function checkJudge(got: boolean, winner?: string): false | void {
     if (host.quickKey) {
       if (partnerLiveByT && got) {
         partnerLiveByT = false;
@@ -522,7 +525,7 @@ export function createPartner(host: PartnerHost) {
       }
       if (partnerTooSoon(host.quickKey)) return false;
     }
-    partnerJudge(got);
+    partnerJudge(got, winner);
   }
 
   /**
@@ -552,13 +555,15 @@ export function createPartner(host: PartnerHost) {
   /**
    * ✔ Got it (`got`) or ✘ Missed on a partner clue (spec §6.6, §9.1): each of the two not yet scored on it gets their
    * part's share, in one undo step. ✔ Got it stops the countdown (kept for an Undo, as award does) and the guesser picks
-   * next. Cards not handed out by then stay where they are.
+   * next. Cards not handed out by then stay where they are. Each for themselves: ✔ Got it is for `winner`, the one of the
+   * others who got it (without one: the host is asked who).
    */
-  function partnerJudge(got: boolean): void {
+  function partnerJudge(got: boolean, winner?: string): void {
     const s = partner;
     if (!s || s.stage === 'pick' || !info) return;
     const batch = newId();
-    const events = judgePartner(session, game, got, partnerValue(), batch);
+    const events = judgePartner(session, game, got, partnerValue(), batch, winner);
+    if (!events.length && got && rivalsOn(s) && !partnerJudged) return hint(whoGotIt());
     if (!events.length) return hint(`${judgedText()} (Ctrl+Z takes it back)`);
     partnerLiveByT = false;
     playCue(app.live, game, got ? 'right' : 'wrong');
@@ -598,9 +603,22 @@ export function createPartner(host: PartnerHost) {
   function partnerQuick(id: string, got: boolean): void {
     const s = partner;
     if (!s || !info) return;
-    const share = partnerShares(partnerValue(), partnerRules(info.clue), s, got).find((x) => x.id === id);
+    // (Each for themselves: a ✔ on one of the others is that one getting it, with the others' share in full and, guessing,
+    // the board; the rest stay open, so a second ✔ makes a tie.)
+    const rival = rivalsOn(s) && rivalIds(s).includes(id);
+    const share = partnerShares(partnerValue(), partnerRules(info.clue), s, got, {}, rival ? [id] : []).find((x) => x.id === id);
     if (!share) return award(got ? 1 : -1, [id], info.value, true, true);
-    award(share.points > 0 ? 1 : share.points < 0 ? -1 : got ? 1 : -1, [id], Math.abs(share.points), partnerRoles(s).guesser === id, true);
+    const board = rival ? got && rivalPart(s) === 'guesser' : partnerRoles(s).guesser === id;
+    award(share.points > 0 ? 1 : share.points < 0 ? -1 : got ? 1 : -1, [id], Math.abs(share.points), board, true);
+  }
+
+  /** Each for themselves: the others who can still get it (not marked yet), in the players' order. */
+  const rivalsOpen = (): string[] => (partner && rivalsOn(partner) ? rivalIds(partner).filter((id) => !partnerMarks[id]) : []);
+
+  /** "Who got it? Press their number (1–4), or Shift+Enter for ✘ Missed". */
+  function whoGotIt(): string {
+    const n = Math.min(9, session.players.length) || 9;
+    return `Who got it? Press their number (1–${n}) and Enter, or click their name · Shift+Enter: ✘ Missed`;
   }
 
   /**
@@ -619,6 +637,12 @@ export function createPartner(host: PartnerHost) {
       return true;
     }
     if (e.repeat) return true;
+    // Each for themselves: one of the others picked by number, then Enter, is who got it (✔ Got it for them alone, the
+    // rest 0), not an award that would leave the rest open for a later ✔ to score them too.
+    if (rivalsOn(s) && s.stage === 'live' && !e.shiftKey && selected.length === 1 && rivalsOpen().includes(selected[0]) && !partnerJudged) {
+      if (!partnerTooSoon(e)) partnerJudge(true, selected[0]);
+      return true;
+    }
     if (selected.length) return partnerTooSoon(e);
     if (partnerJudged) {
       const steal = partnerSteal(session);
@@ -647,6 +671,11 @@ export function createPartner(host: PartnerHost) {
     if (partnerLiveByT && !e.shiftKey) {
       partnerLiveByT = false;
       hint('Countdown running: Enter again for ✔ Got it');
+      return true;
+    }
+    // (Each for themselves: Enter alone can't say who got it.)
+    if (rivalsOn(s) && !e.shiftKey && !rivalIds(s).some((id) => partnerMarks[id]?.right)) {
+      hint(whoGotIt());
       return true;
     }
     if (!partnerTooSoon(e)) partnerJudge(!e.shiftKey);

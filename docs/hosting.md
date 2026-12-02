@@ -261,12 +261,18 @@ Cat, Dan").
   as the clue wants. The wheel never lands on the picker, or on someone twice. A chip adds a partner or takes one off.
 - **The picker against everyone else:** everyone else is already on the other side. Press a chip to leave someone out,
   and again to put them back.
+- **Each for themselves** (with the picker against everyone else, set **Everyone else** to *each for themselves*): the
+  picker keeps their part (they describe, and everyone else races to guess, or ⇄ Swap the other way round), and the
+  others play against each other. Once someone gets it, press their chip under **Who got it?** at the foot of the 🤝
+  box, or their number and then `Enter`.
 - **Two teams you make when it opens:** each press on a player moves them on: the other side, then the picker's side,
   then out.
 
 **⇄ Swap** turns round which side describes. Cards for a part go to everyone on its side. **✔ Got it** (any guesser got
 it) or **✘ Missed** scores everyone on both sides at once: each gets their part's share, or the side splits it if the
-clue says **A side of several splits its points** (under ▸ More rules).
+clue says **A side of several splits its points** (under ▸ More rules). Each for themselves, only the one you mark
+gets the others' share (in full, never split, and the board when they were guessing); the rest of them get 0, and the
+picker gets their part's share. **✘ Missed** gives each of them their missed share. One `Ctrl+Z` takes it all back.
 
 If **A miss on a partner clue lets the others steal it** is on (in ⚖ Game rules, or per clue), ✘ Missed opens the
 buzzers for everyone else (without phones, pick who steals with `1`–`9`). A right steal gets the tile's value; a wrong

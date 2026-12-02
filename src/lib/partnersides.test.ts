@@ -25,8 +25,13 @@ import {
   sideMoveLabel,
   sidesText,
   swapParts,
+  partsLine,
+  resultLine,
+  rivalIds,
+  rivalPart,
+  rivalsOn,
 } from './partner';
-import { judgePartner, migrateSession, newSession, openClue, removePlayer, restorePlayer } from './session';
+import { applyScore, clueMarks, judgePartner, migrateSession, newSession, openClue, partnerSteal, removePlayer, restorePlayer, switchVerdict } from './session';
 import { logged, undoAction } from './toolset';
 
 const REF = { round: 0, cat: 0, row: 1 };
@@ -326,5 +331,180 @@ describe('covered text stays off phones and screen readers', () => {
     expect(questionText(slide, { [slide.elements[1].id]: true })).toBe('Seen\nSecret');
     expect(slideWords(slide)).toBe('Seen.');
     expect(slideWords(slide, { [slide.elements[1].id]: true })).toBe('Seen. Secret.');
+  });
+});
+
+describe('the picker against everyone, each for themselves', () => {
+  /** Ann describes (the picker gives), the others race to guess: the describer 50%, whoever gets it 100%. */
+  function race(more: Partial<PartnerRules> = {}) {
+    const t = setup({ sides: 'everyone', rivals: true, giver: 'picker', got: { giver: 50, guesser: 100 }, points: 'custom', ...more });
+    t.s.stage = 'live';
+    return t;
+  }
+  const marks = (t: ReturnType<typeof race>) => clueMarks(t.session, t.s.clue, t.s.at ?? 0);
+  const nameIn = (t: ReturnType<typeof race>) => (id: string) => t.session.players.find((p) => p.id === id)!.name;
+
+  it('copies the rule into the play, and only with the picker against everyone', () => {
+    expect(race().s.rivals).toBe(true);
+    expect(rivalsOn(race().s)).toBe(true);
+    expect(rivalIds(race().s)).toEqual(['b', 'c', 'd', 'e']);
+    expect(setup({ sides: 'teams', rivals: true }).s.rivals).toBeUndefined();
+  });
+
+  it('✔ for one of the others: they alone get the guesser’s share, the rest 0 marked wrong, the picker theirs, and the board', () => {
+    const t = race();
+    expect(partnerShares(400, t.clue.partner!, t.s, true, {}, ['c']).map((x) => [x.id, x.points])).toEqual([
+      ['a', 200],
+      ['b', 0],
+      ['c', 400],
+      ['d', 0],
+      ['e', 0],
+    ]);
+    const events = judgePartner(t.session, t.g, true, 400, undefined, 'c');
+    expect(events.map((e) => [e.playerId, e.delta])).toEqual([
+      ['a', 200],
+      ['b', 0],
+      ['c', 400],
+      ['d', 0],
+      ['e', 0],
+    ]);
+    const m = marks(t);
+    expect(['b', 'd', 'e'].map((id) => m[id])).toEqual([
+      { right: false, delta: 0 },
+      { right: false, delta: 0 },
+      { right: false, delta: 0 },
+    ]);
+    expect(m.c).toEqual({ right: true, delta: 400 });
+    expect(partnerVerdict(t.s, m)).toEqual({ judged: true, got: true });
+    expect(t.session.currentPickerId).toBe('c');
+    // One undo step, and the log says who got it first.
+    expect(new Set(events.map((e) => e.batchId)).size).toBe(1);
+    expect(events[0].reason).toContain('(partner clue: Ann described, Cat guessed it first)');
+    // No steal: the ones who lost the race aren't stealers.
+    expect(partnerSteal(t.session)).toBeNull();
+    // How it went, the winner first.
+    expect(resultLine(t.s, m, nameIn(t), '$')).toBe('✔ Cat got it! Cat +$400 · Ann +$200');
+  });
+
+  it('✔ needs who got it: nothing without one, unless one is marked right already', () => {
+    const t = race();
+    expect(judgePartner(t.session, t.g, true, 400)).toEqual([]);
+    expect(t.session.scoreLog).toHaveLength(0);
+    // (A ✔ on Dan's score chip first, as partnerQuick gives it: Dan alone, the rest still open.)
+    applyScore(t.session, t.g, ['d'], 400, 'Movies $400', t.s.clue);
+    expect(partnerVerdict(t.s, marks(t))).toEqual({ judged: false, got: true });
+    const events = judgePartner(t.session, t.g, true, 400);
+    expect(events.map((e) => [e.playerId, e.delta])).toEqual([
+      ['a', 200],
+      ['b', 0],
+      ['c', 0],
+      ['e', 0],
+    ]);
+    expect(partnerVerdict(t.s, marks(t))).toEqual({ judged: true, got: true });
+    expect(t.session.currentPickerId).toBe('d');
+  });
+
+  it('a tie: a second one marked right after (their ✘ 0 switched) gets the full share, never split', () => {
+    const t = race();
+    judgePartner(t.session, t.g, true, 400, undefined, 'c');
+    const share = partnerShares(400, t.clue.partner!, t.s, true, {}, ['e']).find((x) => x.id === 'e')!.points;
+    expect(share).toBe(400);
+    switchVerdict(t.session, t.g, 'e', t.s.clue, t.s.at ?? 0, true, share, 'Movies $400');
+    const m = marks(t);
+    expect([m.c, m.e]).toEqual([
+      { right: true, delta: 400 },
+      { right: true, delta: 400 },
+    ]);
+    expect(resultLine(t.s, m, nameIn(t), '$')).toBe('✔ Cat & Eve got it! Cat +$400 · Eve +$400 · Ann +$200');
+  });
+
+  it('✘ Missed: each of the others gets their missed share in full, never split, the partner kept at 0 or more', () => {
+    const t = race({ missed: { giver: -50, guesser: -50 } });
+    // (☑ The partner never loses points: the others play the partner's part, so they're kept at 0.)
+    expect(partnerShares(400, t.clue.partner!, t.s, false).map((x) => x.points)).toEqual([-200, 0, 0, 0, 0]);
+    const lose = race({ missed: { giver: -50, guesser: -50 }, partnerSafe: false, sideScore: 'split' });
+    expect(partnerShares(400, lose.clue.partner!, lose.s, false).map((x) => x.points)).toEqual([-200, -200, -200, -200, -200]);
+    judgePartner(t.session, t.g, false, 400);
+    const m = marks(t);
+    expect(Object.values(m).every((x) => !x.right)).toBe(true);
+    expect(partnerVerdict(t.s, m)).toEqual({ judged: true, got: false });
+  });
+
+  it('a steal after ✘ Missed only for the players left out: everyone else played it', () => {
+    const all = race({ steal: true });
+    expect(judgePartner(all.session, all.g, false, 400).some((e) => e.steal)).toBe(false);
+    expect(partnerSteal(all.session)).toBeNull();
+    const out = race({ steal: true });
+    out.s.stage = 'pick';
+    setSide(out.session, out.s, 'e', null);
+    out.s.stage = 'live';
+    expect(judgePartner(out.session, out.g, false, 400).every((e) => e.steal)).toBe(true);
+    expect(partnerSteal(out.session)).toEqual({ out: ['a', 'b', 'c', 'd'] });
+  });
+
+  it('swapped: the others each give the clues, the picker guesses; the board goes to the picker', () => {
+    const t = race();
+    swapParts(t.s);
+    t.session.currentPickerId = 'b';
+    expect(rivalPart(t.s)).toBe('giver');
+    const events = judgePartner(t.session, t.g, true, 400, undefined, 'd');
+    expect(events.map((e) => [e.playerId, e.delta])).toEqual([
+      ['b', 0],
+      ['c', 0],
+      ['d', 200],
+      ['e', 0],
+      ['a', 400],
+    ]);
+    expect(events[0].reason).toContain('(partner clue: Dan described first, Ann guessed)');
+    expect(t.session.currentPickerId).toBe('a');
+    expect(resultLine(t.s, marks(t), nameIn(t), '$')).toBe('✔ Got it! Dan +$200 · Ann +$400');
+  });
+
+  it('in words: each of the others, everyone racing to guess, or each describing for themselves', () => {
+    const t = race();
+    expect(sidesText(t.session, t.s)).toBe('Ann vs each of the others');
+    const n = partNames(t.session, t.s);
+    expect(n).toMatchObject({ giver: 'Ann', guesser: 'everyone', race: 'guesser' });
+    expect(partsLine(t.clue.partner!, n, { icons: true })).toBe('🗣️ Ann describes → 🎯 everyone races to guess');
+    swapParts(t.s);
+    expect(partsLine(t.clue.partner!, partNames(t.session, t.s), { icons: true })).toBe('🗣️ everyone describes, each for themselves → 🎯 Ann guesses');
+    // One left out: by name.
+    const out = race();
+    out.s.stage = 'pick';
+    setSide(out.session, out.s, 'e', null);
+    expect(partsLine(out.clue.partner!, partNames(out.session, out.s))).toBe('Ann describes → Bob, Cat & Dan race to guess');
+  });
+
+  it('phones: the others are told to race, each for themselves', () => {
+    const t = race();
+    expect(phoneStatus(t.g, t.session)).toEqual({
+      text: '🤝 Ann describes → everyone races to guess',
+      seats: ['b', 'c', 'd', 'e'],
+      seatsText: '🎯 Race to guess! First right answer scores',
+    });
+    expect(phoneStatus(t.g, t.session, false, { cards: true })).toMatchObject({
+      seats: ['b', 'c', 'd', 'e'],
+      seatsText: '🎯 Race to guess! First right answer scores',
+      seatsSub: 'Ann is describing: say it out loud',
+    });
+    swapParts(t.s);
+    expect(phoneStatus(t.g, t.session)).toMatchObject({ seats: ['b', 'c', 'd', 'e'], seatsText: '🗣️ You’re describing!' });
+  });
+
+  it('keeps the rule when the game changes; a saved game or session drops it without the picker against everyone', () => {
+    const { clue } = setup({ sides: 'everyone', rivals: true });
+    setPartnerGame(clue, 'draw');
+    expect(clue.partner).toMatchObject({ game: 'draw', sides: 'everyone', rivals: true });
+    const reload = (g: ReturnType<typeof setup>['g']) => (migrateGame(JSON.parse(JSON.stringify(g))).rounds[0] as BoardRound).categories[0].clues[1];
+    expect(reload(setup({ sides: 'pick', rivals: true }).g).partner!.rivals).toBeUndefined();
+    expect(reload(setup({ sides: 'everyone', rivals: true }).g).partner!.rivals).toBe(true);
+    expect(reload(setup({ sides: 'everyone', rivals: 'yes' as unknown as true }).g).partner!.rivals).toBeUndefined();
+    const t = setup({ sides: 'teams' });
+    Object.assign(t.session.partner!, { rivals: true });
+    migrateSession(t.session, t.g);
+    expect(t.session.partner!.rivals).toBeUndefined();
+    const r = race();
+    migrateSession(r.session, r.g);
+    expect(r.session.partner!.rivals).toBe(true);
   });
 });
