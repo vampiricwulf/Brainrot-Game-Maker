@@ -168,8 +168,8 @@ try {
   await buzzTest.getByText(/^1\. Player 1 · \d\.\d\d s$/).waitFor();
   const testRows = await buzzTest.getByRole('list', { name: 'Buzzer test' }).locator('li').allInnerTexts();
   assert(
-    testRows.length === 2 && testRows[1] === '⚠ Player 2: no buzz from their phone',
-    `🔔 Test the buzzers: the phones light up after "Get ready…", and the host sees who buzzed with their reaction time, and the phone that never did (${testRows.join(' | ')})`,
+    testRows.length === 2 && testRows[1] === '⚠ Player 2: no buzz in time',
+    `🔔 Test the buzzers: the phones light up after "Get ready…", and the host sees who buzzed with their reaction time, and the phone that was too early and never buzzed again: no buzz in time (${testRows.join(' | ')})`,
   );
   await buzzTest.getByRole('button', { name: '■ Done' }).click();
   await small(p1).getByText('The game starts soon').waitFor();

@@ -1544,7 +1544,7 @@ describe('🔔 Test the buzzers (practice rows)', () => {
       ],
       ['a', 'b', 'c'],
     );
-    expect(rows.map(practiceLine)).toEqual(['1. Bob · 0.31 s', '2. Ann · 0.45 s', '⚠ Cy: no buzz from their phone', 'Dee: no phone in the room']);
+    expect(rows.map(practiceLine)).toEqual(['1. Bob · 0.31 s', '2. Ann · 0.45 s', '⚠ Cy: no buzz in time', 'Dee: no phone in the room']);
     expect(rows.filter((r) => r.silent).map((r) => r.id)).toEqual(['c']);
   });
   it('an older buzzer server (no reaction time): how far behind the first', () => {

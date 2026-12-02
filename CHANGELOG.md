@@ -17,7 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- 🔔 Test the buzzers, on the pre-game screen's 📱 card once a phone is in: a practice buzz before the game. Phones say "Get ready…" then light up (too early still waits, as in the game), and you see who buzzed in what order with their reaction time, and which phones never buzzed. No points, nothing in the log.
+- 🔔 Test the buzzers, on the pre-game screen's 📱 card once a phone is in: a practice buzz before the game. Phones say "Get ready…" then light up (too early still waits, as in the game), and you see who buzzed in what order with their reaction time, and which phones never buzzed in time (⚠ no buzz in time: too early and not again, or a phone not working). No points, nothing in the log.
 - 📺 Show the join screen, on the pre-game screen in one window: viewers see the Starting soon card on the stage (the title, the countdown, who's playing and, with phone buzzers, the room's QR code and code), the same size and place as the game's stage. Esc or ◀ Back to setup goes back.
 - 🖨 Answer key: every round's clues, answers and host notes, the Final and the tiebreaker, on a printable sheet in a window of its own (or 📄 saved as a file, to open on your phone). On the pre-game screen under the mode cards, and in ❔ Help during the game. In one window, where you don't see answers before revealing them, it's the sheet to keep at hand; it's never shown on the stage or the host panel.
 - Phones give a soft nudge (a short buzz and a quiet beep, no flash) when something comes for that player alone: "Your pick!", their Daily Double, "Your turn!", a wager or answer box opening, their verdict, everyone waiting on their wager. Once each.

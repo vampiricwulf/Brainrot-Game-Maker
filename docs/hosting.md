@@ -326,7 +326,8 @@ More settings are under **▸ Buzzer options**. **🔒 Lock seats** keeps new ph
 
 **🔔 Test the buzzers** (under the phones list, once a phone is in) is a practice race before the game: the phones say
 "Get ready…", then light up BUZZ! a moment later (a buzz before that is too early and waits, as in the game). You see who
-buzzed in what order with their reaction time, and **⚠ no buzz from their phone** for a phone that never did. It gives no
+buzzed in what order with their reaction time, and **⚠ no buzz in time** for a phone that never did (it may have
+buzzed too early and not again, or not be working: ask that player). It gives no
 points, adds nothing to the 📜 Log and can't be undone because it never happened: **■ Done** sends the phones back to
 "The game starts soon" (the results stay, with **🔔 Test again**), and **Start game ▶** ends it too. The fastest phone
 says "You're answering!" as in a real race.
