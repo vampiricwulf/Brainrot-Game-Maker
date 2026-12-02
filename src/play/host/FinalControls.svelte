@@ -659,11 +659,13 @@
                 data-classic-out={p.id}>sits out: classic rules</span
               >
             {:else}
-              <!-- (Left out for their score by this Final's own rule, not by the host: say so, they can still be ticked in.) -->
-              <span class="muted small" data-round-out={f.chosen?.[p.id] === false || score(session, p.id) > 0 ? undefined : p.id}
+              {@const byRound = f.chosen?.[p.id] === undefined && score(session, p.id) <= 0 && !!round && finalSitsOutBy(game, round) === 'round'}
+              <!-- (Left out for their score, not by the host: say which rule, this Final's own, or none now (one changed
+                   since the wagers began). They can still be ticked in.) -->
+              <span class="muted small" data-round-out={byRound ? p.id : undefined}
                 >{f.chosen?.[p.id] === false || score(session, p.id) > 0
                   ? 'sits out'
-                  : `sits out: this Final’s rules (tick to let them play${cap ? `, up to ${formatPoints(cap, sym)}` : ''})`}</span
+                  : `sits out: ${byRound ? 'this Final’s rules' : 'no points'} (tick to let them play${cap ? `, up to ${formatPoints(cap, sym)}` : ''})`}</span
               >
             {/if}
           </div>

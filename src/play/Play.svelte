@@ -84,6 +84,7 @@
     tiedLeaders,
     winnerKnown,
     finalTakeNewcomers,
+    finalLetsNonPositive,
     forViewers,
     coWinnersHold,
     ownPlayers,
@@ -513,7 +514,11 @@
   function applyRoundRule(label: string, set: (r: RoundRules & { picker?: PickerPolicy }) => void): void {
     const r = rulesRound;
     if (!r) return;
+    const lets = isFinal(r) ? finalLetsNonPositive(game, r) : null;
     set(r as RoundRules);
+    // (The Final being played: who's in it was settled as its wagers began. Said, so the change doesn't seem to do nothing.)
+    if (isFinal(r) && session.phase === 'final' && session.final?.roundId === r.id && finalLetsNonPositive(game, r) !== lets)
+      hint('Who plays this Final is set already: tick players in or out at the wagers');
     // (The app's copy of this game: the editor's, or a play-only file's own, as ⚖ Game rules' changes are kept.)
     const ed = app.game.id === game.id ? app.game.rounds.find((x) => x.id === r.id) : undefined;
     if (ed && ed !== r) step(label, () => set(ed as RoundRules), { during: 'play' });
@@ -3551,10 +3556,6 @@
   }
 
   /** Same players (names, colors and pictures) at 0 and a fresh board, via the pre-game screen. */
-  /**
-   * ⏭ Next picker (Shift+P, the status line's ⏭): the seat after the picker picks, as a step. Not on a tile of a round
-   * played in seat order: its close passes the pick on from whoever picked it.
-   */
   /** The board's ★ picker chip (the status line): ★ a player, ⏭ Pass to the next seat, 🏁 Roll for it, the rule. */
   function pickerChipMenu(e: MouseEvent): void {
     dropMenu(
@@ -3575,6 +3576,11 @@
     );
   }
 
+  /**
+   * ⏭ Pass to the next seat (Shift+P, the ★ picker chip's menu, the picker's right-click menu): the seat after the
+   * picker picks, as a step. Not on a tile of a round played in seat order: its close passes the pick on from whoever
+   * picked it.
+   */
   function nextPickerNow(): void {
     if (session.phase === 'clue' && pickerPolicy(game, session.currentRound) === 'seat') return hint('In seat order, the pick passes on as the tile closes');
     nextPicker(session);
@@ -4718,7 +4724,7 @@
     } else if (o.kind === 'popup') {
       heading = `🖼️ ${o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}`;
       if (o.answer) steps.push({ id: 'reveal', label: o.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle });
-    } else if (o.kind === 'rolloff') heading = o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Who goes first';
+    } else if (o.kind === 'rolloff') heading = o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Roll-off';
     else if (o.kind === 'scoreboard') heading = '📊 Scoreboard on screen';
     else if (o.kind === 'sheet') heading = `📺 ${playerName(session, o.playerId)}’s sheet`;
     else if (o.kind === 'shop') heading = `🛒 ${game.shops?.find((s) => s.id === o.shopId)?.name ?? 'Shop'}`;
@@ -5908,7 +5914,7 @@
         } else if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
         break;
       case 'p':
-        // Shift+P: ⏭ the next seat picks (as the status line's ⏭ Next picker), as a step; P then a number: that player.
+        // Shift+P: ⏭ the next seat picks (as the ★ picker chip's ⏭ Pass to), as a step; P then a number: that player.
         if (e.shiftKey) nextPickerNow();
         else pickerPending = true;
         break;

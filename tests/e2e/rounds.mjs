@@ -448,6 +448,12 @@ try {
     await page.getByRole('button', { name: '⚖ Rules' }).click();
     await rulesWindow.locator('[data-final-classic]').uncheck();
     await rulesWindow.getByRole('button', { name: 'Done' }).click();
+    // (Still sat out from before: no rule does it now, and the row never blames this Final's own rules, which it hasn't.)
+    {
+      const row = finalControlsIn(page).locator(`.wagers .wrow[data-player="${who}"]`);
+      await until(async () => (await row.innerText()).includes('sits out: no points'), { what: 'the row says no points, not classic rules' });
+      assert((await row.locator('[data-round-out]').count()) === 0, 'and not “this Final’s rules”: the Final has no rule of its own');
+    }
     await finalControlsIn(page).locator(`.wagers input[data-plays="${who}"]`).check();
     await finalControlsIn(page).locator(`.wagers input[data-wager="${who}"]`).waitFor();
   }

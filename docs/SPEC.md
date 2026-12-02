@@ -816,7 +816,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ⏭
    passes the pick on); a seat-order round never asks "Who picks first?" (with nobody picking, its chip says "★ Who
    picks?" and its menu offers
-   ⏭ Next picker). `Shift+P` (⏭ Next picker) passes the pick to the seat after the picker, the last wrapping round,
+   ⏭ Pass to the first seat). `Shift+P` (⏭ Next picker) passes the pick to the seat after the picker, the last wrapping round,
    as one step (on a seat-order round's open tile it says the pick passes on as the tile closes).
 
 ### 6.2 Display modes (toggleable live)

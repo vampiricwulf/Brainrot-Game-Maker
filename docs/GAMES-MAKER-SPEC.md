@@ -878,7 +878,7 @@ Everything the host can do without prep:
 | I | Open the selected player's sheet |
 | O | Open the shop for the current screen (roll-off moves to Shift+O in RPG rounds) |
 | P then 1–9 | Make player N the picker (as today) |
-| Shift+P | Next picker: the seat after the picker (⏭ in a seat-order round's status line) |
+| Shift+P | Next picker: the seat after the picker (⏭ Pass to, in the board's ★ picker chip menu) |
 | Shift+Q | 🏅 Rank: place players best first (1–9, = ties), Enter gives the placement points as one step |
 | 1–9 | Select players (as today) |
 | Enter / Shift+Enter | Award/deduct score (as today) |
