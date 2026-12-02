@@ -758,6 +758,11 @@ fn open_popup(
     features: NewWindowFeatures,
 ) -> NewWindowResponse<tauri::Wry> {
     let n = POPUPS.fetch_add(1, Ordering::SeqCst);
+    // The audience and scores windows are captured on stream: no frame, only the page (its own ✕ and a strip to drag
+    // it by show while the mouse moves over it, src/audience/WindowControls.svelte). Undecorated and resizable, Tauri
+    // still resizes it from its edges on Windows; with the shadow, from outside the window as usual (the top edge's
+    // few pixels excepted), so the page keeps its other edges.
+    let stream = is_audience(&url) || is_scores(&url);
     // (Until the page names it after the game.)
     let title = if is_audience(&url) {
         "Brainrot Games Maker · Audience".to_string()
@@ -779,6 +784,8 @@ fn open_popup(
     .inner_size(1280.0, 720.0)
     .min_inner_size(320.0, 180.0)
     .resizable(true)
+    .decorations(!stream)
+    .shadow(true)
     // Applies the requested size/position and, crucially, shares the opener's webview environment.
     .window_features(features)
     // Windows opened by the page can open windows too (e.g. "Open on YouTube" clicked in the audience window).

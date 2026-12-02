@@ -13,7 +13,6 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
 ## Unreleased
-- In the desktop app, the computer doesn't go to sleep during a game either: the ▶ Play screen keeps Windows awake (the screen was already kept on), and lets it sleep again back in the editor.
 
 ### Added
 
@@ -58,6 +57,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - 📊 Stats & items no longer says its stats show in any round: it says they're for RPG and board game rounds, where the stats strip, player sheets and their menu's actions are.
 - In one window, the Single window choice, the Going live note and the status line ("Answer hidden (one window: check your answer sheet)") now say that you won't see the answers before you reveal them: keep your own answer sheet, or use the separate audience window.
+- In the desktop app, the computer doesn't go to sleep during a game either: the ▶ Play screen keeps Windows awake (the screen was already kept on), and lets it sleep again back in the editor.
+- Desktop app: the audience and scores windows have no frame, so only the game is on stream. Drag an edge to resize one; move the mouse over it and a strip along the top (to drag the window by) and ✕ Close show, gone again once the mouse is still or leaves the window. (26b1366, 768cd31)
 
 ## 2026-11-30
 

@@ -514,6 +514,9 @@ press ⇄ beside it in Scores) for **⇄ Give to <player>**: the same points, fo
 - **The screen stays awake** while the ▶ Play screen is open (from the pre-game screen to the results) and while the
   audience window shows the game, where the browser allows it (a wake lock; on battery saver it may still sleep). In the
   desktop app the computer itself doesn't go to sleep either while the ▶ Play screen is open.
+- **Desktop app:** its audience and scores windows have no frame, so only the game is captured. Drag an edge to resize
+  one; move the mouse over it and a strip along the top (drag it to move the window) and **✕** (close it) in the top
+  right corner show, gone again once the mouse is still. `F` or a double-click toggles full-screen.
 - **On stream options:** the pre-game screen's **📺 On stream** fold edits the "Starting soon" and cover cards (with a
   countdown: at 0 the card says "Starting now!" for about 30 seconds, then it has its own words again) and has **Reduce
   motion on stream**.

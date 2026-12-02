@@ -45,7 +45,7 @@ runs the board, decides who gets points, and controls media.
 | `brainrot-game-maker.html` | Single self-contained file (editor + player). Built with Vite + `vite-plugin-singlefile`. | **P0** |
 | Game pack `*.brainrot` (zip) | Main save format: `game.json` plus a `media/` folder. | **P0** |
 | Standalone game `*.html` | Export: player-only HTML with the game and media base64-embedded. Expected games are small (< 100 MB of mostly images + short clips), so this is a first-class sharing option. Soft warning at 100 MB, strong warning at 250 MB; each says how much is files nothing in the game uses (over 10 MB of them). | **P1** |
-| Desktop `.exe` / `.app` | Tauri wrapper around the same build. Saves into a `BrainrotSaves` folder next to the exe (Open… lists it), writes big files natively, opens a game it's opened with, and updates itself in place from signed releases. The color picker's 💧 Pick from the screen is the app's own there (Windows), since WebView2's eyedropper doesn't work on some PCs: a still picture of every screen with a magnifier; a click or `Enter` picks, the arrow keys move one pixel (ten with `Shift`), `Esc`, a right-click or switching away cancels. | **P2** |
+| Desktop `.exe` / `.app` | Tauri wrapper around the same build. Saves into a `BrainrotSaves` folder next to the exe (Open… lists it), writes big files natively, opens a game it's opened with, and updates itself in place from signed releases. Its audience and scores windows have no frame (✕ and a strip to drag them by show while the mouse moves over them). The color picker's 💧 Pick from the screen is the app's own there (Windows), since WebView2's eyedropper doesn't work on some PCs: a still picture of every screen with a magnifier; a click or `Enter` picks, the arrow keys move one pixel (ten with `Shift`), `Esc`, a right-click or switching away cancels. | **P2** |
 
 **Browser targets:** latest Chrome, Edge, and Firefox. Safari is best-effort.
 Everything must work from a `file://` URL with no server. Fonts and libraries are bundled; the app goes online only for
@@ -744,6 +744,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     panel, media controls, timer controls, and tools.
   - *Audience window*: opened with a button. Clean, full-screen friendly, no controls, and never shows answers until the
     host reveals them. Meant to be captured in OBS (window capture). It mirrors state via `postMessage`.
+    In the desktop app it (and the scores-only window) has no frame: its edges resize it, and only while the mouse moves
+    over it (never when it's still, nor once the pointer leaves) a strip along the top drags it (a double-click there
+    toggles full-screen, as anywhere in the window) and ✕ in the top right corner closes it. Neither takes the focus or
+    keys, has a tooltip, or moves the stage. In a browser the window keeps the browser's frame.
   - Media plays in the **audience window** so that OBS picks up its audio. The host window shows controls and a muted mirror/progress.
 - **Single window** (the default)
   - One view: the stage, with the host panel under it (with an audience window, beside it in RPG and board-game rounds

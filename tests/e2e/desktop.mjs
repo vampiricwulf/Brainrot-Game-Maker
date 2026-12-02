@@ -6,8 +6,10 @@
 // (one during a game waits for the editor), and one that finishes once a game has started waits for ⟳ Restart. The 💧
 // in a color box's picker (a theme color, a slide's text color, a caption's in the image editor) puts the color picked
 // on the screen in it, one undo step, and Esc there changes nothing; a player's color another player has is turned
-// down. The ▶ Play screen keeps the computer from sleeping (keep_awake), and lets it go back in the editor. Also in a
-// browser: Open… takes an exported .html.
+// down. The ▶ Play screen keeps the computer from sleeping (keep_awake), and lets it go back in the editor. The audience and
+// scores windows have no frame: ✕ Close and a strip to drag the window by show only while the mouse moves over it, ✕
+// closes it and the strip drags it. Also in a browser: Open… takes an exported .html, and the audience window shows no ✕
+// of its own.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -26,6 +28,7 @@ import {
   roundTabsIn,
   toastsIn,
   resultsPath,
+  until,
 } from './helpers.mjs';
 import { gif, noise } from './mediafixtures.mjs';
 
@@ -832,6 +835,74 @@ try {
     await hp.waitForFunction(() => window.__calls.includes('restart_app'));
     assert(true, 'and the app restarts into it once it’s in place');
     await hctx.close();
+  }
+
+  // The app's audience and scores windows have no frame: ✕ Close and a strip to drag the window by show only while the
+  // mouse moves over the window (they're on stream), and never in a browser's audience window.
+  {
+    section('The audience window’s own ✕ and drag strip');
+    const actx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await actx.addInitScript(fakeDesktop);
+    for (const [hash, name] of [
+      ['#audience', 'the audience window'],
+      ['#audience-scores', 'the scores window'],
+    ]) {
+      const ap = await actx.newPage();
+      ap.on('pageerror', (e) => errors.push(`[${hash}] ${e.message}`));
+      await ap.goto(url + hash);
+      const controls = ap.locator('[data-window-controls]');
+      await ap.locator('.aud').waitFor();
+      await ap.waitForTimeout(600);
+      assert((await controls.count()) === 0, `${hash}: nothing shows while the mouse hasn't moved over it`);
+      await ap.mouse.move(640, 360);
+      await ap.mouse.move(650, 370);
+      await controls.waitFor({ timeout: 2000 });
+      const close = controls.getByRole('button', { name: `Close ${name}` });
+      assert(await close.isVisible(), `${hash}: a mouse move shows ✕ Close`);
+      const box = await close.boundingBox();
+      assert(box && box.y === 0 && Math.round(box.x + box.width) === 1280, `${hash}: ✕ sits in the top right corner (${JSON.stringify(box)})`);
+      // Still mousemoves at the same point (the page changing under a still cursor) don't keep it.
+      const shownFor = Date.now();
+      await ap.mouse.move(655, 372);
+      await ap.mouse.move(655, 372);
+      await until(async () => (await controls.count()) === 0, { timeout: 4000, what: `${hash}: the controls hide once the mouse is still` });
+      const lasted = Date.now() - shownFor;
+      assert(lasted >= 1900 && lasted < 3500, `${hash}: they hide about 2 s after the mouse stops (${lasted} ms)`);
+      await ap.mouse.move(300, 300);
+      await controls.waitFor({ timeout: 2000 });
+      await ap.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent('mouseleave')));
+      assert(await until(async () => (await controls.count()) === 0, 1000), `${hash}: they hide once the pointer leaves the window`);
+      // The strip drags the window; ✕ closes it, and a key never goes to it.
+      await ap.mouse.move(400, 300);
+      await ap.mouse.move(400, 10);
+      await ap.evaluate(() => window.__calls.splice(0));
+      await ap.mouse.down();
+      await ap.mouse.up();
+      assert(await until(() => ap.evaluate(() => window.__calls.includes('plugin:window|start_dragging')), 2000), `${hash}: the strip drags the window`);
+      // A double-click there toggles full-screen once (not once for the strip and again for the window).
+      await ap.evaluate(() => window.__calls.splice(0));
+      await ap.mouse.dblclick(400, 10);
+      await ap.waitForTimeout(300);
+      const fulls = await ap.evaluate(() => window.__calls.filter((c) => c === 'plugin:window|set_fullscreen').length);
+      assert(fulls === 1, `${hash}: a double-click on the strip toggles full-screen once (${fulls})`);
+      await ap.mouse.move(1260, 12);
+      await close.click();
+      assert(await until(() => ap.evaluate(() => window.__calls.includes('plugin:window|close')), 2000), `${hash}: ✕ closes the window`);
+      assert(await ap.evaluate(() => document.activeElement === document.body), `${hash}: the click leaves no focus on ✕ (Enter can't close the window)`);
+      await ap.close();
+    }
+    await actx.close();
+    // In a browser the window keeps its frame: nothing of the sort.
+    const bctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const bp = await bctx.newPage();
+    bp.on('pageerror', (e) => errors.push(`[browser audience] ${e.message}`));
+    await bp.goto(url + '#audience');
+    await bp.locator('.aud').waitFor();
+    await bp.mouse.move(640, 360);
+    await bp.mouse.move(1260, 12);
+    await bp.waitForTimeout(300);
+    assert((await bp.locator('[data-window-controls]').count()) === 0, 'in a browser the audience window shows no ✕ or strip of its own');
+    await bctx.close();
   }
 
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

@@ -547,6 +547,7 @@ try {
     const [created] = await calls(page, 'plugin:webview|create_webview_window');
     assert(created.options.additionalBrowserArgs === ARGS, 'with the Discord audio fix on, the fallback audience window gets the same WebView2 switches');
     assert(created.options.url === 'index.html#audience' && created.options.label.startsWith('popup-audience-'), 'it opens the audience page');
+    assert(created.options.decorations === false && created.options.resizable === true, 'with no frame, and resizable');
     assert(created.options.title === 'Untitled Game · Audience', `it's titled after the game, like the page inside (${created.options.title})`);
     // The desktop app's audience window connects over the channel and may play sound without a click.
     const aud = watch(await context.newPage(), 'desktop audience');

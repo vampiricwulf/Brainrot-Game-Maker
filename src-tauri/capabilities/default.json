@@ -3,5 +3,11 @@
   "identifier": "default",
   "description": "Host window and the windows it opens (audience, media popups)",
   "windows": ["main", "popup-*"],
-  "permissions": ["core:default", "core:window:allow-set-fullscreen", "core:webview:allow-create-webview-window"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:webview:allow-create-webview-window"
+  ]
 }

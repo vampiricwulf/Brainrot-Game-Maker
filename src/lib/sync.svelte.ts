@@ -404,6 +404,9 @@ async function openNativeAudience(title: string): Promise<boolean> {
       width: 1280,
       height: 720,
       resizable: true,
+      // No frame, as the app's own audience window (src-tauri/src/main.rs open_popup): the page's ✕ and strip move and close it.
+      decorations: false,
+      shadow: true,
       // With the Discord audio fix on, the app runs with its own WebView2 switches, and WebView2 only creates
       // windows with exactly the same ones (the option is real but missing from the TypeScript types).
       ...(args ? { additionalBrowserArgs: args } : {}),
