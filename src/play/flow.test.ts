@@ -4,7 +4,7 @@ import { applyScore, finalChoose, finalJudge, finalNext, goToRound, hasWager, lo
 import { cuesAfter, MAX_CUES, type Overlay, type SoundCue } from '../lib/live';
 import { finalNextStep, logged, revealStep, undoAction, redoAction } from '../lib/toolset';
 import { jeopardyGame } from '../lib/testgame';
-import { awardVerdict, groupPops, plateCenter, plateScore, plateScores, platesClear, stopsTimer, wagersIn } from './flow';
+import { awardVerdict, groupPops, missCounts, plateCenter, plateScore, plateScores, platesClear, stopsTimer, wagersIn } from './flow';
 
 function setup(players = 3) {
   const game = jeopardyGame();
@@ -89,6 +89,18 @@ describe('score pops', () => {
     expect(awardVerdict(-1, 'rpg', sign, false)).toBeUndefined();
     expect(awardVerdict(1, 'rpg', null, false)).toBeUndefined();
     expect(awardVerdict(-1, 'board', null, false)).toBeUndefined();
+  });
+
+  it('Misses cost nothing: only a wrong answer judged is forgiven; − Deduct on the board and right answers count', () => {
+    // (Under the rule: a ✘ on a clue, the tiebreaker or a question pop-up takes nothing.)
+    expect(missCounts(-1, 'wrong', true)).toBe(false);
+    expect(missCounts(-1, awardVerdict(-1, 'tiebreaker', null, false), true)).toBe(false);
+    // The host's own − Deduct with no question up (the board, an RPG round) still takes points.
+    expect(missCounts(-1, awardVerdict(-1, 'board', null, false), true)).toBe(true);
+    expect(missCounts(-1, awardVerdict(-1, 'rpg', null, false), true)).toBe(true);
+    // Without the rule, and for ✔, nothing changes.
+    expect(missCounts(-1, 'wrong', false)).toBe(true);
+    expect(missCounts(1, 'right', true)).toBe(true);
   });
 
   it('sits a player’s pop over their plate, as the score bar lays them out', () => {

@@ -25,6 +25,15 @@ export function awardVerdict(sign: 1 | -1, phase: string, overlay: Overlay | nul
 }
 
 /**
+ * An award takes or gives its points as usual (false: a miss forgiven, logged as $0 with what was at stake). Under Misses
+ * cost nothing (`free`), a wrong answer judged (`verdict`, awardVerdict's: ✘, a Daily Double's miss, − Deduct while a
+ * question is up) takes nothing; the host's own − Deduct with no question up still does, as ✎ Set, the shop and spending.
+ */
+export function missCounts(sign: 1 | -1, verdict: 'right' | 'wrong' | undefined, free: boolean): boolean {
+  return !(free && sign < 0 && verdict === 'wrong');
+}
+
+/**
  * The score pops for one award: one pop per player when one player scored, else ONE pop for the group ("Everyone
  * +$200", "Ann, Bo & Cy +$200"). Players who got a different amount (a deduction stopped at 0) get their own pops.
  * `verdict`: an answer judged (✔ / ✘), which the pop leads with; the host's own ＋ Award / − Deduct on the board has none.

@@ -266,7 +266,8 @@
     whoWasWhoStep,
     type Undone,
   } from '../lib/toolset';
-  import { awardVerdict, groupPops, stopsTimer } from './flow';
+  import { awardVerdict, groupPops, missCounts, stopsTimer } from './flow';
+  import { missesFreeNow } from '../lib/rules';
   import { nextUndo, redoStepBlocker, stillUndone, type TimelineRow } from '../lib/timeline';
   import {
     addLive,
@@ -1311,11 +1312,15 @@
     const zero = amt === 0 && session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnlyClue(info.clue));
     if (!amt && !zero) return hint('Enter an amount first');
     const batch = newId();
+    // (An answer judged leads with its ✔ / ✘, a question pop-up's or a board game turn's too; the host's own adjustment
+    // has none.) Misses cost nothing: a wrong one takes nothing (− Deduct with no question up still does).
+    const judged = awardVerdict(sign, session.phase, toolOverlay(app.live), !!bgQuestion && bgQuestion.turn === bgAmountKey);
+    const free = !missCounts(sign, judged, missesFreeNow(game, session));
     const switched =
       verdict && ids.length === 1 && session.phase === 'clue' && info
         ? switchVerdict(session, game, ids[0], info.clue.id, partner?.at ?? markSince, sign > 0, zero ? 0 : amt!, reasonNow(), batch)
         : null;
-    const events = switched ?? scoreInto(sign, ids, zero ? 0 : amt!, batch);
+    const events = switched ?? scoreInto(sign, ids, zero ? 0 : amt!, batch, free);
     if (events.length) playCue(app.live, game, sign > 0 ? 'right' : 'wrong');
     // A Daily Double's own player wrong: nobody else answers it, so its clock is done too (no TIME'S UP after).
     const ownMiss = sign < 0 && session.phase === 'clue' && session.dd?.stage === 'question' && ids.length === 1 && ids[0] === session.dd.playerId;
@@ -1345,9 +1350,6 @@
     // One pop per player, or one for a group ("Everyone +$200"). A switched verdict: one pop with the change to the
     // score (✘ −$200 then ✔: "+$400"), so what viewers see on the score bar adds up.
     const shown = events.map((e) => ({ ...e, delta: switchNet(session, e) ?? e.delta }));
-    // (An answer judged leads with its ✔ / ✘, a question pop-up's or a board game turn's too; the host's own adjustment
-    // has none.)
-    const judged = awardVerdict(sign, session.phase, toolOverlay(app.live), !!bgQuestion && bgQuestion.turn === bgAmountKey);
     for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged)) pop(p);
     // Screen readers: what changed, and where that leaves each player.
     for (const e of shown) {
@@ -1370,10 +1372,11 @@
   /**
    * Players `ids` right (sign 1) or wrong (-1) for `amt` (0: nothing at stake, still right or wrong), in step `batch`:
    * the score log's events. Wrong with no negative scores, from a player on 0 (or less): nothing to take, but it's still
-   * a wrong answer (the log says so, the cue plays, and in Buzzer mode that player is locked out).
+   * a wrong answer (the log says so, the cue plays, and in Buzzer mode that player is locked out). `free`: a miss under
+   * Misses cost nothing (missCounts), logged as $0 with `amt` at stake, the player still wrong (and locked out).
    */
-  function scoreInto(sign: 1 | -1, ids: string[], amt: number, batch: string): ScoreEvent[] {
-    if (!amt) return logZero(session, ids, reasonNow(), info?.clue.id, sign > 0, batch);
+  function scoreInto(sign: 1 | -1, ids: string[], amt: number, batch: string, free = false): ScoreEvent[] {
+    if (!amt || (free && sign < 0)) return logZero(session, ids, reasonNow(), info?.clue.id, sign > 0, batch, free ? amt : undefined);
     const events = applyScore(session, game, ids, sign * Math.abs(amt), reasonNow(), info?.clue.id, false, batch);
     if (sign < 0) {
       const missed = ids.filter((id) => !events.some((e) => e.playerId === id));
@@ -1413,7 +1416,7 @@
     const picked = session.scoreLog.some((e) => !e.undone && e.clueId === clueId && (e.right ?? e.delta > 0));
     const batch = newId();
     const right = scoreInto(1, plan.right, amt, batch);
-    const wrong = scoreInto(-1, plan.wrong, amt, batch);
+    const wrong = scoreInto(-1, plan.wrong, amt, batch, !missCounts(-1, 'wrong', missesFreeNow(game, session)));
     const events = [...right, ...wrong];
     if (!events.length) return;
     playCue(app.live, game, right.length ? 'right' : 'wrong');
@@ -2509,7 +2512,7 @@
     const amt = amount ?? info.value;
     const zero = amt === 0 && info.value === 0 && !toolOnlyClue(info.clue);
     if (!amt && !zero) return hint('Enter an amount first');
-    const events = scoreInto(-1, ids, zero ? 0 : Math.abs(amt), newId());
+    const events = scoreInto(-1, ids, zero ? 0 : Math.abs(amt), newId(), !missCounts(-1, 'wrong', missesFreeNow(game, session)));
     if (!events.length) return;
     playCue(app.live, game, 'wrong');
     for (const p of groupPops(events, session.players, sym, game.theme?.value || '#ffcc00', 'wrong')) pop(p);
