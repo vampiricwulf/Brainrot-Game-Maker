@@ -295,6 +295,15 @@ try {
   assert(!(await statusLineIn(page).innerText()).includes('Who picks first?'), 'with a picker, it no longer asks who picks first');
   await page.keyboard.press('Control+z');
   await until(async () => (await statusLineIn(page).innerText()).includes('Who picks first?'), 'Ctrl+Z takes the picker back: who picks first again');
+  // 🏁 Roll for it: everyone rolls (🏁 Who goes first on stage), and the winner picks.
+  await statusLineIn(page).getByRole('button', { name: '🏁 Roll for it' }).click();
+  await stageBoxIn(page).locator('.ov').waitFor();
+  await until(async () => / picks · pick a tile/.test(await statusLineIn(page).innerText()), { timeout: 20_000, what: 'the roll’s winner picks' });
+  assert(true, '🏁 Roll for it rolls for everyone, and the status line then says who picks');
+  await page.keyboard.press('Escape');
+  await stageBoxIn(page).locator('.ov').waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+z');
+  await until(async () => (await statusLineIn(page).innerText()).includes('Who picks first?'), 'Ctrl+Z takes the roll’s picker back');
   await page.locator('.stage-box .board .tile:not(.used)').first().focus();
   await page.keyboard.press('ArrowRight');
   await until(async () => (await statusLineIn(page).innerText()).includes('Enter opens Category 2 $200'), 'the status line names the next tile');

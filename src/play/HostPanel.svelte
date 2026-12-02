@@ -1375,7 +1375,7 @@
         {:else if session.players.length >= 2 && !used.length}
           <span
             class="muted how"
-            title="Who picks first? 🏁 Roll for it, or ★ a player (right-click them, or P then their number){keys ? ` · ${keys}` : ''}"
+            title="Who picks first? 🏁 Roll for it, or ★ a {teams ? 'team' : 'player'} (right-click them, or P then their number){keys ? ` · ${keys}` : ''}"
             use:tinyCut
             >Who picks first?{#if onwhofirst}{' '}<button
                 class="small ghost"
@@ -1384,7 +1384,7 @@
                 title="Everyone rolls a die: the highest picks first (O)">🏁 Roll for it</button
               >{:else}{' '}🏁 Roll for it{/if}
             <span class="hint"
-              >· or ★ a player{#if keys}{' '}· {keys}{/if}</span
+              >· or ★ a {teams ? 'team' : 'player'}{#if keys}{' '}· {keys}{/if}</span
             ></span
           >
         {:else}
