@@ -2646,7 +2646,17 @@ describe('wagers', () => {
         }),
       }),
     });
-    expect(g.pa.last('view')!.view.wager).toEqual({ id: 'final:r9', kind: 'final', open: true, mine: true, max: 100, amount: 30, host: true });
+    // (Bob's isn't in: the question waits on him, by name.)
+    expect(g.pa.last('view')!.view.wager).toEqual({
+      id: 'final:r9',
+      kind: 'final',
+      open: true,
+      mine: true,
+      max: 100,
+      amount: 30,
+      host: true,
+      waiting: ['Bob'],
+    });
     // Sent again: theirs again (n goes on from what the host took).
     g.pa.send({ t: 'wager', id: 'final:r9', amount: 70 });
     expect(g.hostLast('wager')).toMatchObject({ amount: 70, n: 2 });

@@ -628,6 +628,13 @@ export interface PhoneWager {
    * began; see phoneView's `late`). Sending one replaces it.
    */
   hidden?: boolean;
+  /**
+   * Added later: the Final's wagers, open, this seat's in: the others still missing (names only, in seat order), whom
+   * the question waits on.
+   */
+  waiting?: string[];
+  /** Added later: the Final's wagers, open: this seat's is the only one missing (everyone's waiting on it). */
+  last?: true;
 }
 
 /** A team member as the room knows them: id (not a credential) and the name they joined with. */
@@ -782,6 +789,11 @@ function wagerView(s: HostState, seatId: string | null, me?: MemberRef | null, s
   // Locked: one the host never took (sent just as the question showed) isn't the wager, the host's amount is.
   const phone = !!sent && !own.fromHost && !cleared && (w.open || taken);
   const amount = phone ? sent.amount : late ? undefined : own.amount;
+  // The Final's wagers still open: who the question waits on (names only; one this seat's phone sent counts as in).
+  const missing =
+    w.kind === 'final' && w.open ? w.seats.filter((x) => (x.id === seatId ? !phone && own.amount === undefined : x.amount === undefined)).map((x) => x.id) : [];
+  const waiting = missing.includes(seatId) ? [] : missing.map((id) => s.seats.find((x) => x.id === id)?.name ?? '').filter(Boolean);
+  const last = missing.length === 1 && missing[0] === seatId && w.seats.length > 1;
   return {
     wager: {
       id: w.id,
@@ -795,6 +807,8 @@ function wagerView(s: HostState, seatId: string | null, me?: MemberRef | null, s
       ...(phone && s.teams && sent.by ? { by: sent.by, byYou: !!me && me.id === sent.member } : {}),
       ...(amount !== undefined && own.fromHost ? { host: true } : {}),
       ...(amount === undefined && own.amount !== undefined ? { hidden: true } : {}),
+      ...(waiting.length ? { waiting } : {}),
+      ...(last ? { last: true as const } : {}),
     },
   };
 }

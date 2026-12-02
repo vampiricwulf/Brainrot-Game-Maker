@@ -111,3 +111,15 @@ export function rankLine(r: { place: number; of: number; gap: number; tied?: boo
   if (!r.gap) return where;
   return `${where} · ${money(r.gap, sym)} ${r.place === 1 ? 'ahead' : 'behind'}`;
 }
+
+/** Names as a list: "Cat", "Bob & Cat", "Ann, Bob & Cat". */
+const nameList = (names: string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`);
+
+/**
+ * The Final's wagers, under a seat's own once it's in: whom the question still waits on ("Waiting on Bob & Cat…"); and
+ * on the phone of the last one missing, that it's theirs everyone's waiting on.
+ */
+export function waitingLine(w: { waiting?: string[]; last?: boolean }, team: boolean): string {
+  if (w.last) return `Everyone’s waiting on ${team ? 'your team’s' : 'your'} wager.`;
+  return w.waiting?.length ? `Waiting on ${nameList(w.waiting)}…` : '';
+}

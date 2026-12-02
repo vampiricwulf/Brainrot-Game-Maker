@@ -56,6 +56,7 @@ import {
   passedLines,
   rankLine,
   verdictLine,
+  waitingLine,
 } from './lines';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -2331,7 +2332,8 @@ function wagerState(w: PhoneWager, team: boolean, sym: string): string {
     const hidden = w.hidden
       ? `${team ? 'Your team’s' : 'Your'} wager is in with the host (not shown on a phone that joined after the wagers began). Sending one replaces it.`
       : '';
-    return [unsent, hidden].filter(Boolean).join(' ');
+    // (The last one missing in the Final: everyone's waiting on it.)
+    return [waitingLine(w, team), unsent, hidden].filter(Boolean).join(' ');
   }
   const amt = money(w.amount, sym);
   // (As numbers: "00" typed after the 0 the host put in for a player with nothing to wager is the same wager.)
@@ -2341,7 +2343,9 @@ function wagerState(w: PhoneWager, team: boolean, sym: string): string {
       ? `What the host has: ${amt}`
       : `${tap(`Not sent yet: tap ${w.host ? 'Send' : 'Change'} wager to send it.`)} What the host has: ${amt}`;
   // The box holds what this phone sent: its quiet "✔ Sent" button says so, and the box shows the amount.
-  if (quietSent(w, team)) return 'You can change it until the question shows.';
+  // (Then whom the Final still waits on, names only.)
+  const waits = waitingLine(w, team);
+  if (quietSent(w, team)) return ['You can change it until the question shows.', waits].filter(Boolean).join(' ');
   const what = w.host
     ? `The host has ${team ? 'your team’s' : 'your'} wager as ${amt}`
     : team && w.by
@@ -2349,7 +2353,7 @@ function wagerState(w: PhoneWager, team: boolean, sym: string): string {
       : w.sent
         ? `✔ Sent: ${amt}`
         : '';
-  return `${what}. You can change it until the question shows.`;
+  return [`${what}. You can change it until the question shows.`, waits].filter(Boolean).join(' ');
 }
 
 /**

@@ -1376,7 +1376,8 @@ try {
     `a wager typed but not sent: “Not sent yet…”, in amber (${typedWager.join(', ')})`,
   );
   await cat.keyboard.press('Enter');
-  await cat.locator('#wager-state').getByText('You can change it until the question shows.', { exact: true }).waitFor();
+  // (Then whom the question waits on: Ann, on paper, has none in yet.)
+  await cat.locator('#wager-state').getByText('You can change it until the question shows. Waiting on Ann…', { exact: true }).waitFor();
   await cat.locator('#wager-in').fill('900');
   const unsentWager = await colour(cat, 'wager-state');
   assert(
@@ -1386,7 +1387,7 @@ try {
   await cat.locator('#wager-in').fill('300');
   const sentAgain = await colour(cat, 'wager-state');
   assert(
-    sentAgain[0] === 'You can change it until the question shows.' &&
+    sentAgain[0] === 'You can change it until the question shows. Waiting on Ann…' &&
       sentAgain[1] !== 'rgb(255, 210, 122)' &&
       (await cat.locator('#wager-send').innerText()) === '✔ Sent',
     `the amount sent typed back: the quiet “✔ Sent” again, and the line under it quiet too (${sentAgain.join(', ')})`,

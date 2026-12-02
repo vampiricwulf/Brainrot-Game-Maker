@@ -482,10 +482,12 @@ try {
   assert(true, '↶ Undo of a phone’s change: its phone says the host has the one before ($1,234), not the $1,300 it sent');
   await host.getByRole('button', { name: '↷ Redo' }).click();
   await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 ✔ $1,300 from phone' }).waitFor();
-  await ann.locator('#wager-state').getByText('You can change it until the question shows.', { exact: true }).waitFor();
+  // (Then whom the question waits on: Player 3, with no phone, has no wager yet.)
+  const wagerSentLine = 'You can change it until the question shows. Waiting on Player 3…';
+  await ann.locator('#wager-state').getByText(wagerSentLine, { exact: true }).waitFor();
   // A phone reload shows its own wager again.
   await ann.reload();
-  await ann.locator('#wager-state').getByText('You can change it until the question shows.', { exact: true }).waitFor();
+  await ann.locator('#wager-state').getByText(wagerSentLine, { exact: true }).waitFor();
   assert((await ann.locator('#wager-in').inputValue()) === '1300', 'a phone reload comes back to its own wager');
   // The host changes Player 2's: it's the host's now (the phone says so).
   await box('Player 2').fill('2000');

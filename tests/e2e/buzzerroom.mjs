@@ -1118,6 +1118,36 @@ try {
   setState({ wager: null });
   await big(cat).getByText('Cat').waitFor();
 
+  // The Final's wagers: once Ann's is in, her phone says whom the question waits on (names only, never amounts); the
+  // last one missing is told everyone's waiting on theirs.
+  const finalAsk = (amounts) => ({
+    id: 'fw',
+    kind: 'final',
+    open: true,
+    seats: ['a', 'b', 'c'].map((id) => ({ id, max: 1000, ...(amounts[id] !== undefined ? { amount: amounts[id], got: 1 } : {}) })),
+  });
+  setState({ status: { text: 'Final Jeopardy! · Rivers' }, wager: finalAsk({}) });
+  await ann.locator('#wager-in').waitFor();
+  assert(
+    !(await ann.locator('#wager-state').innerText()).includes('Waiting') && !(await cat.locator('#wager-state').innerText()).includes('waiting'),
+    'the Final’s wagers open: nobody is told who it waits on yet',
+  );
+  await ann.locator('#wager-in').fill('100');
+  await ann.locator('#wager-send').click();
+  await host.wait((m) => m.t === 'wager' && m.id === 'fw' && m.seatId === 'a', 'Ann’s Final wager');
+  setState({ wager: finalAsk({ a: 100 }) });
+  await ann.locator('#wager-state', { hasText: 'Waiting on Bob & Cat…' }).waitFor();
+  assert(true, 'Ann’s wager in: her phone says “Waiting on Bob & Cat…”');
+  setState({ wager: finalAsk({ a: 100, b: 0 }) });
+  await cat.locator('#wager-state', { hasText: 'Everyone’s waiting on your wager.' }).waitFor();
+  await ann.locator('#wager-state', { hasText: 'Waiting on Cat…' }).waitFor();
+  assert(
+    !(await ann.locator('#wager-state').innerText()).includes('$'),
+    'only Cat’s is missing: her phone says “Everyone’s waiting on your wager.”, Ann’s “Waiting on Cat…” (no amounts)',
+  );
+  setState({ status: null, wager: null });
+  await big(cat).getByText('Cat').waitFor();
+
   // The browser says the phone went offline (out of Wi-Fi range): "Reconnecting…" covers the buzzer at once, not after
   // half a minute of unanswered pings; online again, it's back in its seat.
   const coveredAtOnce = await ann.evaluate(() => {

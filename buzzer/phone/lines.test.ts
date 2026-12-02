@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { autoSentLine, clockLine, clockUp, hadGoLine, hostAwayLine, money, ordinal, passButton, passedLines, rankLine, verdictLine as line } from './lines';
+import {
+  autoSentLine,
+  clockLine,
+  clockUp,
+  hadGoLine,
+  hostAwayLine,
+  money,
+  ordinal,
+  passButton,
+  passedLines,
+  rankLine,
+  verdictLine as line,
+  waitingLine,
+} from './lines';
 
 describe('money', () => {
   it('puts $ or an emoji in front, a word after, and a minus sign before', () => {
@@ -124,5 +137,16 @@ describe('rankLine: where a seat stands, over the wager box', () => {
 
   it('ordinal: 1st, 2nd, 3rd, 4th, 11th to 13th, 21st, 112th', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 112].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '112th']);
+  });
+});
+
+describe('waitingLine: whom the Final’s wagers wait on', () => {
+  it('names the others still missing once yours is in, and tells the last one missing it’s theirs', () => {
+    expect(waitingLine({ waiting: ['Cat'] }, false)).toBe('Waiting on Cat…');
+    expect(waitingLine({ waiting: ['Bob', 'Cat'] }, false)).toBe('Waiting on Bob & Cat…');
+    expect(waitingLine({ waiting: ['Al', 'Bob', 'Cat'] }, true)).toBe('Waiting on Al, Bob & Cat…');
+    expect(waitingLine({ last: true }, false)).toBe('Everyone’s waiting on your wager.');
+    expect(waitingLine({ last: true }, true)).toBe('Everyone’s waiting on your team’s wager.');
+    expect(waitingLine({}, false)).toBe('');
   });
 });

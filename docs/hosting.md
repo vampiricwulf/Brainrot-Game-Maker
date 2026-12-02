@@ -337,7 +337,9 @@ locks out the whole team. A room holds up to 24 phones.
 
 On a Daily Double or Final, players type their wager on their phone; it fills your wager box (marked 📱) and only you
 see it. The phone shows their max and won't send more (unless you ticked Ignore the limit), and over the box where
-they stand ("2nd of 3 · $400 behind", from the scores on stream). In a Final they type their
+they stand ("2nd of 3 · $400 behind", from the scores on stream). In a Final, once a player's wager is in their phone says whom
+the question still waits on ("Waiting on Cat…", names only), and the last one missing is told "Everyone's waiting on
+your wager". In a Final they type their
 answer too, and once you judge it in the reveals their phone says how it went ("✔ Right! +$1,200"). The same line, in
 green or red, shows on a ✍ clue's phones as you judge each answer, and on an ordinary buzz-in clue on the phone of the
 player you just marked ("✘ Wrong −$200"); an Undo takes it off the phone again.

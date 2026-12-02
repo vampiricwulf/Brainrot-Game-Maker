@@ -513,6 +513,49 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(phoneView({ ...s, over: true }, 'a').rank).toBeUndefined();
   });
 
+  it('phoneView: the Final’s wagers say who they wait on (names only), and the last one missing that it’s theirs', () => {
+    const { game, session } = setup();
+    game.players.push({ id: 'c', name: 'Cy', color: '#0000ff' });
+    session.players.push({ id: 'c', name: 'Cy', color: '#0000ff', startScore: 0 });
+    const base = hostState(game, session, newBuzz(), 0);
+    const ask = (seats: { id: string; max: number; amount?: number }[], open = true, kind: 'dd' | 'final' = 'final') => ({
+      ...base,
+      wager: { id: 'w', kind, open, seats },
+    });
+    // Nobody's in yet: nobody is told to hurry, nor who's missing.
+    const none = ask([
+      { id: 'a', max: 2000 },
+      { id: 'b', max: 2000 },
+      { id: 'c', max: 2000 },
+    ]);
+    for (const id of ['a', 'b', 'c']) expect(phoneView(none, id).wager).not.toHaveProperty('waiting');
+    for (const id of ['a', 'b', 'c']) expect(phoneView(none, id).wager).not.toHaveProperty('last');
+    // Ann's in: her phone says who it waits on (never their amounts); theirs say nothing yet.
+    const one = ask([
+      { id: 'a', max: 2000, amount: 300 },
+      { id: 'b', max: 2000 },
+      { id: 'c', max: 2000 },
+    ]);
+    expect(phoneView(one, 'a').wager).toMatchObject({ waiting: ['Bo', 'Cy'] });
+    expect(phoneView(one, 'b').wager).not.toHaveProperty('last');
+    // Only Cy is missing: everyone's waiting on her, and her phone says so.
+    const two = ask([
+      { id: 'a', max: 2000, amount: 300 },
+      { id: 'b', max: 2000, amount: 0 },
+      { id: 'c', max: 2000 },
+    ]);
+    expect(phoneView(two, 'a').wager).toMatchObject({ waiting: ['Cy'] });
+    expect(phoneView(two, 'c').wager).toMatchObject({ last: true });
+    expect(phoneView(two, 'c').wager).not.toHaveProperty('waiting');
+    // A phone of Cy's that sent one the host hasn't taken yet: hers is in.
+    expect(phoneView(two, 'c', null, null, { amount: 100, n: 1 }).wager).not.toHaveProperty('last');
+    // Not once the wagers lock, nor on a Daily Double (one player), nor alone in the Final.
+    expect(phoneView(ask(two.wager.seats, false), 'c').wager).not.toHaveProperty('last');
+    expect(phoneView(ask(two.wager.seats, false), 'a').wager).not.toHaveProperty('waiting');
+    expect(phoneView(ask([{ id: 'c', max: 2000 }], true, 'dd'), 'c').wager).not.toHaveProperty('last');
+    expect(phoneView(ask([{ id: 'c', max: 2000 }]), 'c').wager).not.toHaveProperty('last');
+  });
+
   it('game over after a tiebreaker: the room is told who won it, so the phones rank as the end screen does', () => {
     const { game, session } = setup();
     session.phase = 'end';
