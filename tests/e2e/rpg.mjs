@@ -1152,6 +1152,8 @@ async function boxSelect() {
 }
 
 try {
+  // (First: in its own window, before the layout checks, which measure fonts that differ from machine to machine.)
+  await secretCard();
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
 
@@ -2175,7 +2177,6 @@ try {
 
   await bigWorld();
   await boxSelect();
-  await secretCard();
   console.log('rpg: all passed');
 } catch (e) {
   await failureShots('rpg', page);
