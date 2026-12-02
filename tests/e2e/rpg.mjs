@@ -1282,7 +1282,7 @@ try {
   await page.getByRole('menuitem', { name: /RPG/ }).click();
   await page.getByRole('button', { name: '📊 Stats & items' }).click();
   await page.getByRole('button', { name: /HP \(bar/ }).click();
-  await page.getByRole('button', { name: /Gold \(currency/ }).click();
+  await page.getByRole('button', { name: /Gold \(spent in shops/ }).click();
   // Gold starts at 10, enough to try a shop; this game starts everyone broke (the shop below asks when they're short).
   const goldStart = page
     .locator('label.field', { hasText: /^Start/ })

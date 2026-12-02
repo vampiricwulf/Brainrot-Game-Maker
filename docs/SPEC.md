@@ -723,14 +723,14 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    ＋ Add player, shown whenever one isn't 0; in a game with stats of players' own it's **± Starting values**, and each
    player's own starting values show under their row too, blank for the stat's Start, kept with the game and shown
    whenever one is set; in one window, where this page is on stream, a 🔒 host-only stat is left out, its name too, with
-   a line saying how many; a sample player nobody renamed has none; a row's menu, from a
+   a line saying how many and that they're set in 📊 Stats & items › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
    ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Game rules, 📱 Phone
    buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · cover card · captions on ·
    question over answers"; **Show the question above the answer**, decision 21: a clue's and the Final's answer slide
    gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
    one is up, clear of the countdown's corner), the slide drawn smaller under it; none for a question with no words; on
-   in a new game, off in one saved before it (`stream.questionOnAnswer`); the clue editor's answer tab says so under
+   in a new game, off in one saved before it (`stream.questionOnAnswer`); the clue editor's and the Final's answer tab say so under
    the slide ("📺 The question shows above this answer on stream … Turn off", one editor step) and its ▶ Preview
    draws the band the same way (`QuestionBand.svelte`, the stage's own),
    remembered, open by itself while its countdown runs; at 0 the card says "Starting now!" for 30 s, then its own words

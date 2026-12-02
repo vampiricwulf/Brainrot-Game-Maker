@@ -41,6 +41,8 @@
   import { mediaDrop } from '../lib/mediadrop';
   import ActionListEditor from './rpg/ActionListEditor.svelte';
   import WornLookEditor from './WornLookEditor.svelte';
+  import StatStartInput from './StatStartInput.svelte';
+  import { setOwnStart } from '../play/roster';
 
   const game = $derived(app.game);
   let iconFor = $state<string | null>(null);
@@ -333,11 +335,17 @@
 
   /** The counters on the score plates (as viewers see them: never a host-only one), the players' and the game's own plates. */
   const onPlates = $derived((game.statFields ?? []).filter((f) => f.onPlates && (f.type === 'number' || f.type === 'checkbox') && statShows(f) !== 'hidden'));
+  /** The 🔒 host-only stats each player has their own of: their own starting values are set here (one window leaves them off ▶ Play). */
+  const hostOnlyStarts = $derived(playerFields(game).filter((f) => statWhere(f) === 'hidden'));
   /** The rounds whose ⚖ This round's rules make a counter the big number on the plates, and which. */
   const headlines = $derived(
     game.rounds.flatMap((r) => {
       const id = ROUND_RULES[r.mode]?.includes('headline') ? (r as RoundRules).headline : undefined;
-      return id ? [{ round: r.name, counter: game.statFields?.find((f) => f.id === id)?.name ?? '⚠ a deleted counter' }] : [];
+      if (!id) return [];
+      // (As the round's option says: one it can't be, host only or not a number of each player's own, isn't shown.)
+      const f = game.statFields?.find((x) => x.id === id);
+      const ok = f && !f.owner && f.type === 'number' && statWhere(f) !== 'hidden';
+      return [{ round: r.name, counter: !f ? '⚠ a deleted counter' : ok ? f.name : `⚠ ${f.name} (can’t be shown: the score shows)` }];
     }),
   );
 </script>
@@ -543,11 +551,25 @@
     {/each}
   </div>
   <!-- (A game's or an opponent's counter has one value: no player starts with their own. Each player's own starting
-       values are set beside their row on the ▶ Play screen.) -->
+       values are set beside their row on the ▶ Play screen; a 🔒 host-only stat's here too, as that screen is on stream
+       in one window and leaves them out.) -->
   {#if playerFields(game).length}
     <p class="hint" data-starts-pointer>
       Start is where every player starts. One who starts elsewhere (“all mammals start with 4 gold”): ▶ Play › 👥 Players › ± Starting values.
     </p>
+  {/if}
+  {#if hostOnlyStarts.length && game.players.length}
+    <details class="host-starts" data-host-starts>
+      <summary>🔒 Host-only starting values (left out of ± Starting values in one window, which is on stream)</summary>
+      {#each game.players as p (p.id)}
+        <div class="start-row">
+          <span class="who" style:color={p.color} dir="auto">● {p.name}</span>
+          {#each hostOnlyStarts as f (f.id)}
+            <StatStartInput field={f} value={p.stats?.[f.id]} label="{p.name} starting {f.name}" onset={(v) => setOwnStart(game.players, p.id, f.id, v)} />
+          {/each}
+        </div>
+      {/each}
+    </details>
   {/if}
 </section>
 
@@ -1017,6 +1039,21 @@
   }
   .plates-block .plates {
     align-self: flex-start;
+  }
+  .host-starts summary {
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .start-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    margin-top: 4px;
+  }
+  .start-row .who {
+    min-width: 10ch;
+    font-size: 12px;
   }
   .plates-block .hint {
     margin: 0;

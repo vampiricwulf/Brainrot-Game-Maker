@@ -27,7 +27,7 @@ try {
 
   // ---------- Stats ----------
   await page.getByRole('button', { name: '📊 Stats & items' }).click();
-  for (const p of [/HP \(bar/, /Gold \(currency/, /Power/]) await page.getByRole('button', { name: p }).click();
+  for (const p of [/HP \(bar/, /Gold \(spent in shops/, /Power/]) await page.getByRole('button', { name: p }).click();
   const statNames = page.getByLabel('Stat name');
   await statNames.first().focus();
   await page.keyboard.press('Alt+ArrowDown');

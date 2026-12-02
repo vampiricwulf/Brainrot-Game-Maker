@@ -125,7 +125,7 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 | **🎨 Theme** | Presets, colors, fonts (including your own font file) and background images. Click something in the preview to jump to its setting. |
 | **🎡 Wheels, dice & deals** | Weighted wheels, custom dice and deals (a secret part for everyone). Outcomes can change scores or add buttons. |
 | **🤫 Cards** | Private cards made ahead of time. During the show, **🤫 Send a card…** sends one to chosen players' phones. |
-| **📊 Stats & items** | HP bars, currencies, tickets, lives, a game's pot or a boss's HP, items, wearable gear and shops, in every round (players' cards and score plates; RPG and board game rounds have a stats strip too). Each stat says whose it is, who sees it, whether it's on the score plates and whether play can lower it. |
+| **📊 Stats & items** | Stats and counters (HP bars, money spent in shops, tickets, lives, a game's pot or a boss's HP), items, wearable gear and shops, in every round (players' cards and score plates; RPG and board game rounds have a stats strip too). Each stat says whose it is, where it shows (the score plates, the stats strip, the player sheet or only you) and whether play can lower it; the Score plates block says what the plates show. Each player's own starting values are set on ▶ Play › 👥 Players › ± Starting values. |
 
 ### Themes
 

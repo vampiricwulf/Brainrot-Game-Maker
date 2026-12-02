@@ -443,6 +443,21 @@ try {
   await page.keyboard.press('Control+z');
   await until(async () => (await saved()).players?.[0]?.stats?.[tixId] !== 7, { timeout: 10_000, every: 100 });
   assert((await annTix.inputValue()) !== '7', `Ctrl+Z takes the starting value back, in the box too (${await annTix.inputValue()})`);
+  assert(
+    (await annRow.locator('[data-starts-secret]').innerText()).includes('Stats & items'),
+    'the line for the host-only stat says where its starting values are set',
+  );
+
+  section('A 🔒 host-only stat’s own starting values: in 📊 Stats & items (the one-window pre-game screen leaves them out)');
+  await page.getByRole('button', { name: '◀ Back to editor', exact: true }).click();
+  await page.getByRole('button', { name: /📊 Stats & items/ }).click();
+  const hostStarts = page.locator('[data-host-starts]');
+  await hostStarts.locator('summary').click();
+  assert((await hostStarts.getByLabel(/starting Tickets/).count()) === 0, 'only the host-only stats are there (Tickets is set on ▶ Play)');
+  const doomId = (await saved()).statFields?.[2]?.id;
+  await hostStarts.getByLabel('Ann starting Doom').fill('3');
+  await until(async () => (await saved()).players?.[0]?.stats?.[doomId] === 3, { timeout: 10_000, every: 100 });
+  assert(true, 'Ann’s own Doom start is set there, kept with the game');
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {

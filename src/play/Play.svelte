@@ -239,6 +239,7 @@
   import PlayerStarts from '../editor/PlayerStarts.svelte';
   import { ownStartsSet } from './roster';
   import { playerFields } from '../lib/toolset';
+  import { statWhere } from '../lib/visibility';
   import GameRules from './GameRules.svelte';
   import SettingsDialog from '../editor/SettingsDialog.svelte';
   import InlineAsk from './host/InlineAsk.svelte';
@@ -6249,7 +6250,10 @@
             members={pregameTeams && session.remote ? teamMembers : undefined}
             onraise={game.settings.maxPlayers < MAX_PLAYERS ? raiseMost : undefined}
             starts={playerFields(game).length ? ownStarts : undefined}
-            startsSet={ownStartsSet(game.players, playerFields(game))}
+            startsSet={ownStartsSet(
+              game.players,
+              playerFields(game).filter((f) => wantAudience || statWhere(f) !== 'hidden'),
+            )}
           />
           {#if keyedOut.length && game.theme?.stageBg}
             <p class="warn small" data-warn="chroma">

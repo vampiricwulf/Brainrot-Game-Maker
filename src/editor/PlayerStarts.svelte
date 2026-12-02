@@ -1,7 +1,7 @@
 <!--
   One player's own starting values (the pre-game 👥 Players › ± Starting values, under their row): a box for each stat
   of players' own, blank for the stat's Start. In one window this page is on stream, so a 🔒 host-only stat (its name
-  and its values) isn't there: a line says how many are left out and where they can be set. A sample player nobody
+  and its values) isn't there: a line says how many are left out and where they're set (📊 Stats & items). A sample player nobody
   renamed isn't kept with the game, so it has none: its row says to rename it first.
 -->
 <script lang="ts">
@@ -42,8 +42,8 @@
     />
   {/each}
   {#if secret}<span class="muted small" data-starts-secret
-      >＋ {secret} 🔒 host-only stat{secret === 1 ? '' : 's'}: this page is on stream (one window), so {secret === 1 ? 'its' : 'their'} starting values show here
-      with 📺 Separate audience window picked</span
+      >＋ {secret} 🔒 host-only stat{secret === 1 ? '' : 's'}: this page is on stream (one window), so {secret === 1 ? 'its' : 'their'} starting values are set in
+      📊 Stats & items › 🔒 Host-only starting values</span
     >{/if}
 {:else}
   <span class="muted small">A sample player: rename them to give them starting values of their own.</span>

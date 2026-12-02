@@ -329,7 +329,7 @@
             {#if !numbers.some((f) => f.id === a.field)}
               <option value={a.field}
                 >{a.field && !game.statFields?.some((f) => f.id === a.field)
-                  ? '⚠ Deleted stat — pick another'
+                  ? '⚠ Deleted counter — pick another'
                   : numbers.length
                     ? '— choose —'
                     : 'Add a number (a counter) in 📊 Stats & items'}</option

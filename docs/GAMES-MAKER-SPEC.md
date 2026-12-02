@@ -595,7 +595,8 @@ interface StatField {
   👥 Players, like "all mammals start with 4 gold": ± Starting values (± Start scores in a game with no stats of
   players' own) shows each player's start score and, under their row, their own starting values (blank: the stat's
   Start, its grey hint). A value set there keeps them in sight. They're kept with the game (the editor's copy too, one
-  undoable step each). A sample player nobody renamed isn't kept, so it has none (its row says to rename it first).
+  undoable step each). A sample player nobody renamed isn't kept, so it has none (its row says to rename it first). In one window that screen is on stream and leaves out a
+  🔒 host-only stat; its per-player starting values are set in 📊 Stats & items › 🔒 Host-only starting values instead.
 - **In play:**
   - Every stat is editable inline on the player's card, with −/+ buttons (Shift for ×10) or typing.
   - Bars and hearts animate.

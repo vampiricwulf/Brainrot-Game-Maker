@@ -55,6 +55,7 @@
   import { questionText } from '../lib/buzz';
   import CardBar from './CardBar.svelte';
   import SameAsAnswer from './SameAsAnswer.svelte';
+  import RecapNote from './RecapNote.svelte';
   import PartnerSettings from './PartnerSettings.svelte';
   import ChoicesEditor from './ChoicesEditor.svelte';
   import PhoneCardPreview from './PhoneCardPreview.svelte';
@@ -125,13 +126,6 @@
    * it on stage (the last question slide's, as the phones get them), so its ▶ Preview does too. None with no words.
    */
   const recap = $derived(app.game.settings.stream?.questionOnAnswer && clue && !clue.noAnswer ? questionText(qslides.at(-1)) : '');
-  /** The note's Turn off: the setting goes (one step in the editor's history), here and for every answer. */
-  function recapOff(): void {
-    record('Question above the answer off', () => {
-      const stream = app.game.settings.stream;
-      if (stream) delete stream.questionOnAnswer;
-    });
-  }
   const at = $derived(Math.min(qi, Math.max(0, qslides.length - 1)));
   const qslide = $derived(qslides[at]);
 
@@ -983,13 +977,8 @@
           {/key}
           {#if shown === 'card' && card && phoneView}<PhoneCardPreview game={app.game} {clue} {card} />{/if}
         </div>
-        {#if shown === 'a' && recap}
-          <!-- (Under the answer: on stream, the question shows over it, the slide a little smaller; ▶ Preview shows it so.) -->
-          <p class="recap-note muted small" data-recap-note>
-            📺 The question shows above this answer on stream (▶ Play › 📺 On stream; ▶ Preview shows it) ·
-            <button class="ghost small" onclick={recapOff} title="Every clue’s and the Final’s answer: no band with the question over it">Turn off</button>
-          </p>
-        {/if}
+        <!-- (Under the answer: on stream, the question shows over it, the slide a little smaller; ▶ Preview shows it so.) -->
+        {#if shown === 'a' && recap}<RecapNote />{/if}
       {/if}
     </div>
   </div>
@@ -1096,9 +1085,6 @@
     flex: 1 1 0;
     min-height: 300px;
     min-width: 0;
-  }
-  .recap-note {
-    margin: 0;
   }
   .card-edit > :global(.se) {
     min-width: 0;

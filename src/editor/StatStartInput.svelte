@@ -31,7 +31,7 @@
   ];
 </script>
 
-<label class="start" title="Where this player starts (blank: the stat’s Start, {field.name} for everyone)">
+<label class="start" title="Where this player starts {field.name} (blank: the stat’s Start, the same for everyone)">
   <span class="name" dir="auto">{field.symbol ? `${field.symbol} ` : ''}{field.name}</span>
   {#if field.type === 'number'}
     <input

@@ -1208,6 +1208,26 @@ try {
   assert(!(await leaveAsks(page)), 'once it’s inserted, closing the tab asks nothing');
   await page.setViewportSize({ width: 1400, height: 900 });
 
+  // ---------- The Final's answer: the same note and band as a clue's ----------
+  {
+    // (Its tab, from the keyboard: the page is scrolled to the drawing's slide, its toolbar over the tabs.)
+    await roundTabsIn(page, { hasText: 'Final' }).press('Enter');
+    const fq = page.locator('main [data-field="q"]');
+    await fq.fill('Which meme is a cat?');
+    await page
+      .locator('main')
+      .getByRole('tab', { name: /^Answer/ })
+      .click();
+    const note = page.locator('main [data-recap-note]');
+    await note.waitFor();
+    await page.getByRole('button', { name: '▶ Preview' }).click();
+    const band = canvas.locator('[data-question-recap]');
+    await band.waitFor();
+    assert((await band.innerText()).includes('Which meme is a cat?'), 'the Final’s answer: the note, and ▶ Preview draws its question’s band');
+    await page.keyboard.press('Escape');
+    await band.waitFor({ state: 'detached' });
+  }
+
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log('\nSlide editor E2E passed.');
 } catch (e) {
