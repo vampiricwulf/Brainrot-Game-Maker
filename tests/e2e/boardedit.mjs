@@ -387,6 +387,11 @@ try {
     (await card('Bob')).includes('$200') && (await amountBox.inputValue()) === '200',
     `Amount 200, 2, Enter: Bob gets it, and it stays for another (${await amountBox.inputValue()})`,
   );
+  // (No question this turn: the host's own points, so the pop has no ✔ / ✘, in Bob's colour.)
+  const adjPop = stageBoxIn(page).locator('.pop', { hasText: 'Bob' }).last();
+  await adjPop.waitFor();
+  const adjIs = await adjPop.evaluate((p) => [p.innerText, p.matches('.right, .wrong')]);
+  assert(adjIs[0] === 'Bob +$200' && !adjIs[1], `with no question up, points given pop without a verdict (${adjIs.join(', ')})`);
   // (Bob's turn not played: Shift+click on Next turn ▶ goes on without asking.)
   await skipTurn(page);
   await page.locator('.stage .turn-banner', { hasText: 'Ann' }).waitFor();

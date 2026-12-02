@@ -1,6 +1,6 @@
 // Small rules of hosting a board game (Jeopardy-style), kept apart from Play.svelte so they can be tested: when the
 // countdown stops, how score pops are worded and where they go.
-import type { Pop } from '../lib/live';
+import type { Overlay, Pop } from '../lib/live';
 import { compactPoints, formatPoints, wordSymbol, type Player, type ScoreEvent, type Session } from '../lib/model';
 import { nameList } from '../lib/session';
 
@@ -12,6 +12,16 @@ import { nameList } from '../lib/session';
 export function stopsTimer(phase: string, what: 'right' | 'wrong' | 'reveal', ownPlayer = false): boolean {
   if (what === 'wrong') return ownPlayer && phase === 'clue';
   return phase === 'clue' || phase === 'tiebreaker' || (what === 'reveal' && phase === 'final');
+}
+
+/**
+ * An award's verdict for its pop (groupPops): an answer judged on a clue or the tiebreaker, or while a question is up to
+ * judge (a question pop-up, in an RPG or board game round as anywhere), or a board game turn's question put away; none
+ * for the host's own adjustment otherwise. (`overlay`: what's on stage under the scores, toolOverlay.)
+ */
+export function awardVerdict(sign: 1 | -1, phase: string, overlay: Overlay | null, turnQuestion: boolean): 'right' | 'wrong' | undefined {
+  const question = phase === 'clue' || phase === 'tiebreaker' || (overlay?.kind === 'popup' && !!overlay.answer) || (phase === 'boardgame' && turnQuestion);
+  return question ? (sign > 0 ? 'right' : 'wrong') : undefined;
 }
 
 /**

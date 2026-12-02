@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { newId, type Session } from '../lib/model';
 import { applyScore, finalChoose, finalJudge, finalNext, goToRound, hasWager, logZero, newSession, score, undo } from '../lib/session';
-import { cuesAfter, MAX_CUES, type SoundCue } from '../lib/live';
+import { cuesAfter, MAX_CUES, type Overlay, type SoundCue } from '../lib/live';
 import { finalNextStep, logged, revealStep, undoAction, redoAction } from '../lib/toolset';
 import { jeopardyGame } from '../lib/testgame';
-import { groupPops, plateCenter, plateScore, plateScores, platesClear, stopsTimer, wagersIn } from './flow';
+import { awardVerdict, groupPops, plateCenter, plateScore, plateScores, platesClear, stopsTimer, wagersIn } from './flow';
 
 function setup(players = 3) {
   const game = jeopardyGame();
@@ -73,6 +73,22 @@ describe('score pops', () => {
     expect(groupPops(logZero(session, [ids[0]], 'x', undefined, false), session.players, '$', '#fc0', 'wrong')[0].verdict).toBe('wrong');
     // The host's ＋ Award / − Deduct on the board: no verdict.
     expect(groupPops(wrong, session.players, '$', '#fc0')[0].verdict).toBeUndefined();
+  });
+
+  it('gives an award a verdict on a clue, the tiebreaker, or a question still to judge, and none for an adjustment', () => {
+    expect(awardVerdict(-1, 'clue', null, false)).toBe('wrong');
+    expect(awardVerdict(1, 'tiebreaker', null, false)).toBe('right');
+    // An RPG or board game question pop-up: judged.
+    const question = { kind: 'popup', nonce: 'n', slide: { elements: [] }, answer: { elements: [] }, value: 200, at: 1 } as unknown as Overlay;
+    expect(awardVerdict(-1, 'rpg', question, false)).toBe('wrong');
+    expect(awardVerdict(1, 'boardgame', question, false)).toBe('right');
+    // A board game turn's question, put away: still that question's.
+    expect(awardVerdict(-1, 'boardgame', null, true)).toBe('wrong');
+    // A plain pop-up (a sign, no answer), or nothing up: the host's own adjustment.
+    const sign = { kind: 'popup', nonce: 'n', slide: { elements: [] } } as unknown as Overlay;
+    expect(awardVerdict(-1, 'rpg', sign, false)).toBeUndefined();
+    expect(awardVerdict(1, 'rpg', null, false)).toBeUndefined();
+    expect(awardVerdict(-1, 'board', null, false)).toBeUndefined();
   });
 
   it('sits a player’s pop over their plate, as the score bar lays them out', () => {

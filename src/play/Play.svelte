@@ -261,7 +261,7 @@
     whoWasWhoStep,
     type Undone,
   } from '../lib/toolset';
-  import { groupPops, stopsTimer } from './flow';
+  import { awardVerdict, groupPops, stopsTimer } from './flow';
   import { nextUndo, redoStepBlocker, stillUndone, type TimelineRow } from '../lib/timeline';
   import {
     addLive,
@@ -1320,8 +1320,9 @@
     // One pop per player, or one for a group ("Everyone +$200"). A switched verdict: one pop with the change to the
     // score (✘ −$200 then ✔: "+$400"), so what viewers see on the score bar adds up.
     const shown = events.map((e) => ({ ...e, delta: switchNet(session, e) ?? e.delta }));
-    // (An answer judged leads with its ✔ / ✘; the host's own adjustment on the board has none.)
-    const judged = session.phase === 'clue' || session.phase === 'tiebreaker' ? (sign > 0 ? 'right' : 'wrong') : undefined;
+    // (An answer judged leads with its ✔ / ✘, a question pop-up's or a board game turn's too; the host's own adjustment
+    // has none.)
+    const judged = awardVerdict(sign, session.phase, toolOverlay(app.live), !!bgQuestion && bgQuestion.turn === bgAmountKey);
     for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged)) pop(p);
     // Screen readers: what changed, and where that leaves each player.
     for (const e of shown) {

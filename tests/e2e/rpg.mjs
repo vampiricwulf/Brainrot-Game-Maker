@@ -668,6 +668,22 @@ async function bigWorld() {
     (await popBox.getByRole('button', { name: '✕ Close', exact: true }).count()) === 0,
     'its answer up: the blue button is Next ▶, and the box has no ✕ Close any more',
   );
+  // Bob got it wrong: his pop says so with ✘ on red, not on his own green (where −$100 would read as a win). (Undone
+  // after: the rest goes on from the scores as they were.)
+  await host.keyboard.press('2');
+  await hostPanelIn(host).locator('[data-award-row] input').fill('100');
+  await hostPanelIn(host)
+    .locator('[data-award-row]')
+    .getByRole('button', { name: /Deduct/ })
+    .click();
+  const qPop = aud.locator('.pop', { hasText: 'Bob' }).last();
+  await qPop.waitFor();
+  const qPopIs = await qPop.evaluate((p) => ({ text: p.innerText, bg: getComputedStyle(p).backgroundColor }));
+  assert(
+    /^✘ Bob −/.test(qPopIs.text) && qPopIs.bg === 'rgb(197, 48, 48)',
+    `a wrong answer to a question pop-up pops with ✘ on red, as a clue's does (${JSON.stringify(qPopIs)})`,
+  );
+  await host.keyboard.press('Control+z');
   await host.keyboard.press('Escape');
   await host.keyboard.press('Escape');
   await host.getByRole('dialog', { name: 'Object: Riddle cat' }).waitFor({ state: 'detached' });
