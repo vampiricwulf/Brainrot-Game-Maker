@@ -720,7 +720,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    "⚠ 2 to check" ("ℹ 1 note" for notes alone), which scrolls to it with the keys on it. The page is at least as tall
    as the window, so the Start bar rests at the window's foot.
 3. Start. The board is shown. The host can immediately run a **roll-off** (§6.6) to decide who picks first, or
-   set the current picker by hand.
+   set the current picker by hand. Until there is a picker (two or more players, no tile played yet in the round), the
+   status line asks "Who picks first? 🏁 Roll for it · or ★ a player" (🏁 Roll for it is a button: everyone rolls);
+   with one, it says who picks ("Maya picks · pick a tile (arrows + Enter)").
 
 ### 6.2 Display modes (toggleable live)
 The mode isn't saved with the game: it's dual while the audience window is open.
@@ -740,7 +742,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     either (no answer preview in one window): the Single window card, the Going live note and the status line ("Answer
     hidden (one window: check your answer sheet)") say so. A board tile shows its focus ring only once the
     host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
-    the stage), so the status line names the tile the keys are on ("Pick a tile on the board. Enter opens Memes $200 ·
+    the stage), so the status line names the tile the keys are on ("Maya picks · pick a tile Enter opens Memes $200 ·
     arrows move"; not a secret, the stage shows the tile). The ring (white, in a dark band) stays at least 3 screen px
     on a scaled-down stage. `H` (🙈 Hide) hides the host controls (then
     nothing on the stage shows a focus ring until the host moves the keys: Tab, or the board's arrow keys; Show

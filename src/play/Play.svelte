@@ -6444,6 +6444,12 @@
         passedIds={passed.map((x) => x.seatId)}
         {allPassed}
         onrolloff={(ids) => rolloff(ids, game.settings.rollOffDie || 20, 'tiebreak')}
+        onwhofirst={() =>
+          !toolBusy() &&
+          rolloff(
+            session.players.map((p) => p.id),
+            game.settings.rollOffDie || 20,
+          )}
         onhide={hideByButton}
         onexit={exitGame}
       >

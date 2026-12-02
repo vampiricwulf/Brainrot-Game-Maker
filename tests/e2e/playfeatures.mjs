@@ -255,7 +255,7 @@ try {
   await stageBoxIn(page).locator('.full[data-slide="answer"]').waitFor();
   const sb = await stageBox();
   await page.mouse.dblclick(sb.x + spot[0] * sb.width, sb.y + spot[1] * sb.height);
-  assert((await status()).includes('Pick a tile'), `a double-click on the answer goes back to the board, no other tile opens (${await status()})`);
+  assert(/pick a tile|Who picks first/i.test(await status()), `a double-click on the answer goes back to the board, no other tile opens (${await status()})`);
   // With the audience window open, the host's own board marks the Daily Double Start placed at random; viewers' doesn't.
   const marked = boardIn(stageBoxIn(page)).locator('.tile.host-mark');
   await boardTilesIn(boardIn(aud)).first().waitFor();

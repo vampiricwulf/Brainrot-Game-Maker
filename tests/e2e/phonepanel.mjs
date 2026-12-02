@@ -395,7 +395,7 @@ try {
     await statusSays(page, 'Revealing the categories');
     await roomy(page, where, 'the categories coming up', stage0);
     await tapIt(skip, `${where}: Skip intro, while the categories come up,`);
-    await statusSays(page, 'Pick a tile');
+    await statusSays(page, /pick a tile|Who picks first/i);
 
     // A clue, then a player picked (its flow row: ↩ Put back, ＋ Award, − Deduct), put back.
     const tiles = boardTilesIn(boardIn(stageBoxIn(page)));
@@ -433,7 +433,7 @@ try {
     await sleep(300);
     await roomy(page, where, 'a clue with a player picked', stage0);
     await tapIt(flowButton(page, 'putback'), `${where}: ↩ Put back`);
-    await statusSays(page, 'Pick a tile');
+    await statusSays(page, /pick a tile|Who picks first/i);
 
     // The Daily Double's wager box, put back.
     await tiles.nth(11).tap();
@@ -480,7 +480,7 @@ try {
       );
     }
     await tapIt(flowButton(page, 'putback'), `${where}: the Daily Double's ↩ Put back`);
-    await statusSays(page, 'Pick a tile');
+    await statusSays(page, /pick a tile|Who picks first/i);
 
     // 🎲 Dice from the tools row, rolled: its box under the stage, its buttons in sight.
     await toolsOut(page);

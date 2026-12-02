@@ -280,9 +280,22 @@ try {
   await until(async () => (await statusLineIn(page).innerText()).includes('Enter opens'));
   const keyedLine = await statusLineIn(page).innerText();
   assert(
-    keyedLine.includes('Pick a tile on the board. Enter opens Category 1 $200 · arrows move'),
-    `the board comes up with its first open tile in focus, named in the status line (${keyedLine})`,
+    keyedLine.includes('Who picks first? 🏁 Roll for it · or ★ a player · Enter opens Category 1 $200 · arrows move'),
+    `the board comes up with its first open tile in focus, named in the status line, and asks who picks first (${keyedLine})`,
   );
+  assert((await statusLineIn(page).getByRole('button', { name: '🏁 Roll for it' }).count()) === 1, '“🏁 Roll for it” is a button');
+  // A picker (P, then their number): the status line names them, in words.
+  const firstName = (await stageBoxIn(page).locator('.plate .name').first().innerText()).trim();
+  await page.keyboard.press('p');
+  await page.keyboard.press('1');
+  await until(
+    async () => (await statusLineIn(page).innerText()).includes(`${firstName} picks · pick a tile Enter opens Category 1 $200 · arrows move`),
+    'the status line says who picks',
+  );
+  assert(!(await statusLineIn(page).innerText()).includes('Who picks first?'), 'with a picker, it no longer asks who picks first');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await statusLineIn(page).innerText()).includes('Who picks first?'), 'Ctrl+Z takes the picker back: who picks first again');
+  await page.locator('.stage-box .board .tile:not(.used)').first().focus();
   await page.keyboard.press('ArrowRight');
   await until(async () => (await statusLineIn(page).innerText()).includes('Enter opens Category 2 $200'), 'the status line names the next tile');
   assert(true, 'an arrow key moves the keys, and the status line names the tile they’re on now');

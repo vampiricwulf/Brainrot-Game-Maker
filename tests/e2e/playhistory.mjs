@@ -95,7 +95,7 @@ try {
   assert((await toast()).includes('Undid Category 2 $200 marked as played'), 'Ctrl+Z again undoes it');
   await page.keyboard.press('Control+Shift+z');
   await page.keyboard.press('Shift+Escape');
-  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  await page.waitForFunction(() => /pick a tile|Who picks first/i.test(document.querySelector('.panel .status')?.textContent ?? ''));
   assert(await isUsed(1), 'Ctrl+Shift+Z marks it again, on the clue too');
 
   // 0 selects everyone (a group award is 0, then Enter), Esc clears the selection.
@@ -275,7 +275,8 @@ try {
         .getByRole('button', { name: /Deduct/ })
         .click();
     else await awardRowIn(page).locator('input').press('Enter');
-    await statusLineIn(page).click();
+    // (On the line's round name, at its start: its middle can be a button, as the line's words change.)
+    await statusLineIn(page).click({ position: { x: 4, y: 4 } });
   }
   assert((await scores()) === '$300 $400 $400', `four adjustments that add up to nothing (${await scores()})`);
   for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
@@ -320,7 +321,7 @@ try {
   await tile(0).click();
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  await page.waitForFunction(() => /pick a tile|Who picks first/i.test(document.querySelector('.panel .status')?.textContent ?? ''));
   assert(!(await isUsed(0)), 'Esc on a clue with nothing given and the answer hidden puts it back, still to play');
   // With the answer shown, Esc uses it up, and the toast says how to get it back.
   await page.waitForTimeout(1100);
@@ -329,7 +330,7 @@ try {
   await page.keyboard.press('r');
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer is showing'));
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  await page.waitForFunction(() => /pick a tile|Who picks first/i.test(document.querySelector('.panel .status')?.textContent ?? ''));
   assert(
     (await isUsed(0)) && (await toast()).startsWith('Category 1 $200 used up · Ctrl+Z or ↶ Reopen opens it again'),
     `with the answer shown, Esc uses the tile up, saying how to get it back (${await toast()})`,
@@ -337,7 +338,7 @@ try {
   await page.keyboard.press('Control+z');
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer is showing'));
   await page.keyboard.press('Shift+Escape');
-  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  await page.waitForFunction(() => /pick a tile|Who picks first/i.test(document.querySelector('.panel .status')?.textContent ?? ''));
   assert(!(await isUsed(0)), 'Ctrl+Z opens it again; Shift+Esc puts it back');
   await page.waitForTimeout(1100);
 
@@ -387,7 +388,7 @@ try {
   await page.locator('.tc button[title="Hide the countdown"]').click();
   await page.keyboard.press('2');
   await page.keyboard.press('Shift+Escape');
-  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  await page.waitForFunction(() => /pick a tile|Who picks first/i.test(document.querySelector('.panel .status')?.textContent ?? ''));
   assert(await isUsed(0), 'and its Redo marks that tile played again');
 
   // Another tile opened since (and put back): ↶ Reopen only puts it back on the board, saying who keeps points, and
@@ -396,7 +397,7 @@ try {
   await tile(2).click();
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
   await page.keyboard.press('Shift+Escape');
-  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Pick a tile'));
+  await page.waitForFunction(() => /pick a tile|Who picks first/i.test(document.querySelector('.panel .status')?.textContent ?? ''));
   // (Clicked with the keys on a tile still to play: the status line names it until the click, so the button stays put.)
   await statusLineIn(page).getByRole('button', { name: '↶ Reopen Category 1 $200' }).click();
   assert(

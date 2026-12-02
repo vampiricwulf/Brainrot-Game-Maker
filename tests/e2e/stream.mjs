@@ -2439,7 +2439,7 @@ try {
   await touch.detach();
   await page.keyboard.press('h');
   assert(
-    (await statusLineIn(page).innerText()).includes('Pick a tile'),
+    /pick a tile|Who picks first/i.test(await statusLineIn(page).innerText()),
     'controls hidden, a tap on the touch screen shows Show controls, and the tile it landed on stays shut',
   );
 

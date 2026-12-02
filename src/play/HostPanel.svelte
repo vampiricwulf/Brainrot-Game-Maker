@@ -169,6 +169,7 @@
     oncowinners,
     onjudge,
     onrolloff,
+    onwhofirst,
     onlog,
     logOpen = false,
     onplayers,
@@ -315,6 +316,8 @@
     /** The Final reveals: a player marked right or wrong (with its sound). */
     onjudge: (playerId: string, right: boolean) => void;
     onrolloff?: (ids: string[]) => void;
+    /** 🏁 Roll for it (the board's "Who picks first?"): everyone rolls for who picks first. */
+    onwhofirst?: () => void;
     /** Open or close the 📜 Log (with a tab: open it on that tab). */
     onlog: (tab?: LogTab) => void;
     /** The 📜 Log is open (its button shows it pressed). */
@@ -1361,9 +1364,34 @@
       {:else}
         <!-- (The tile the keys are on, named: Enter opens it. Left out of what's said: the tile says it itself.) -->
         {@const keys = touchScreen.on ? '' : keyTileName ? `Enter opens ${keyTileName} · arrows move` : '(arrows + Enter)'}
-        <span class="muted how" title={keys ? `Pick a tile on the board. ${keys}` : 'Pick a tile on the board.'} use:tinyCut
-          >Pick a tile on the board.{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
-        >
+        <!-- Who picks, in words (not a secret: the stage's plate glows for them too). Nobody yet on a fresh board with two
+             or more players: who picks first, rolled for or starred. -->
+        {@const picker = session.players.find((p) => p.id === session.currentPickerId)}
+        {#if picker}
+          {@const say = `${picker.name} picks · pick a tile`}
+          <span class="muted how" title={keys ? `${say} ${keys}` : say} use:tinyCut
+            >{picker.name} picks · pick a tile{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
+          >
+        {:else if session.players.length >= 2 && !used.length}
+          <span
+            class="muted how"
+            title="Who picks first? 🏁 Roll for it, or ★ a player (right-click them, or P then their number){keys ? ` · ${keys}` : ''}"
+            use:tinyCut
+            >Who picks first?{#if onwhofirst}{' '}<button
+                class="small ghost"
+                data-who-first
+                onclick={onwhofirst}
+                title="Everyone rolls a die: the highest picks first (O)">🏁 Roll for it</button
+              >{:else}{' '}🏁 Roll for it{/if}
+            <span class="hint"
+              >· or ★ a player{#if keys}{' '}· {keys}{/if}</span
+            ></span
+          >
+        {:else}
+          <span class="muted how" title={keys ? `Pick a tile on the board. ${keys}` : 'Pick a tile on the board.'} use:tinyCut
+            >Pick a tile on the board.{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
+          >
+        {/if}
       {/if}
       {#if !session.intro && lastClosedRef && session.lastClosed}
         {@const id = session.lastClosed}

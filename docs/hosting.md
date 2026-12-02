@@ -15,6 +15,9 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 - Right-click a row for its color, picture, start score, rename and delete. `F2` renames.
 - **± Start scores** sets the points a player has before the first clue.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo changes on this screen.
+- Who picks first: once the board is up, the status line asks "Who picks first? 🏁 Roll for it · or ★ a player" until
+  someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the picker**, or
+  `P` then their number). After that it says who picks: "Maya picks · pick a tile".
 
 ### Rules
 
