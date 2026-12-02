@@ -224,6 +224,11 @@ nothing (hidden)**).
 - **`Q`** uncovers the next one still covered, in the order of their cards (1, then 2, then 3…): one key a reveal (it's
   **👁 Uncover the next** in the stage's menu too).
 - **✨ Uncover all**, in that row or the stage's menu, shows the rest at once; **🙈 Cover them all again** puts them back.
+- **🏅 Ranked when uncovered** (a covered item's tick in the editor, for a debate's scenarios or a task's entries):
+  uncovering one opens **🏅 Rank** headed with its card's words ("Scenario 3", or "Card 2" for a numbered card), never
+  what's under it. Going on (the next slide, the next round, ▦ Done ▶ board) with one uncovered and no placements given
+  asks first: "Scenario 3 uncovered, no placements given", with **🏅 Rank Scenario 3**. ✨ Uncover all doesn't open it:
+  the check asks about each instead. Covering it again closes its Rank row.
 - With the audience window open, your copy of the stage shows the covered ones faded, with a 🙈 label. In a single
   window you see what viewers see (a hidden one isn't there to click: use the 🙈 Covered row), and you can't edit a
   covered one until you uncover it.

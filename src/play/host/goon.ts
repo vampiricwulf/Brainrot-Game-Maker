@@ -241,6 +241,8 @@ export type GoActs = {
   boardMove: (steps: number, way?: Id) => void;
   /** The turn's landing actions, for whoever landed (as its ▶ Run all or ▶ Start does). */
   boardLanding: () => void;
+  /** 🏅 Rank opens on this ranked cover (as uncovering it did). */
+  rank: (cover: Id) => void;
 };
 
 /** A board game's turn as the check reads it: this screen's state (the host panel's turn box is H's to hide). */
@@ -350,6 +352,8 @@ export type GoCtx = {
   final: FinalNow;
   /** A board game's turn (null outside one). */
   board: BoardNow | null;
+  /** 🏅 The ranked covers uncovered on stage with no placements given (rankops.ts unrankedCovers; left out: none). */
+  unranked?: { id: Id; label: string }[];
   /**
    * The controls hidden (H): what's said goes in a toast (with an audience window; in one window, on air, none
    * shows), with no box under it, so it names whom it waits on (left out: the controls show).
@@ -2021,25 +2025,41 @@ export function leftNow(c: GoCtx, step: Step): LeftItem[] {
     step.id === 'reveal'
       ? [...partnerPlayItems(c), ...buzzItems(c), ...answersItems(c), ...cardItems(c)]
       : step.id === 'done'
-        ? [...partnerJudgeItems(c), ...scoreItems(c), ...judgeItems(c)]
-        : step.id === 'question'
-          ? pickItems(c)
-          : step.id === 'tool'
-            ? toolItems(c)
-            : step.id === 'finalshow'
-              ? finalWaits(c) || !c.session.final?.players.length
-                ? []
-                : cardItems(c, true)
-              : step.id === 'finalreveal'
-                ? finalRevealItems(c)
-                : step.id === 'spot' || step.id === 'finish'
-                  ? verdictItems(c, step)
-                  : step.id === 'results'
-                    ? tieItems(c)
-                    : step.id === 'turn'
-                      ? turnItems(c)
-                      : [];
+        ? [...partnerJudgeItems(c), ...scoreItems(c), ...judgeItems(c), ...rankItems(c)]
+        : step.id === 'slide' || step.id === 'nextround'
+          ? rankItems(c)
+          : step.id === 'question'
+            ? pickItems(c)
+            : step.id === 'tool'
+              ? toolItems(c)
+              : step.id === 'finalshow'
+                ? finalWaits(c) || !c.session.final?.players.length
+                  ? []
+                  : cardItems(c, true)
+                : step.id === 'finalreveal'
+                  ? finalRevealItems(c)
+                  : step.id === 'spot' || step.id === 'finish'
+                    ? verdictItems(c, step)
+                    : step.id === 'results'
+                      ? tieItems(c)
+                      : step.id === 'turn'
+                        ? turnItems(c)
+                        : [];
   return all.filter((i) => !quieted(c, i));
+}
+
+/**
+ * 🏅 A ranked cover uncovered with no placements given (going on to the next slide, round or the board would leave it):
+ * "Scenario 4 uncovered, no placements given", with 🏅 Rank it (the Rank row opens on it, the check closes).
+ */
+function rankItems(c: GoCtx): LeftItem[] {
+  return (c.unranked ?? []).map((u): LeftItem => ({
+    id: `rank:${u.id}`,
+    kind: 'loss',
+    text: `${u.label} uncovered, no placements given`,
+    lost: 'its placement points',
+    quick: [{ label: `🏅 Rank ${u.label}`, then: 'close', run: () => c.act.rank(u.id), aria: `Rank the players on ${u.label}` }],
+  }));
 }
 
 /** Its kind silenced this game. */

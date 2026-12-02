@@ -11,10 +11,13 @@ import {
   boardIn,
   boardTilesIn,
   failureShots,
+  goOnCheck,
   hostPanelIn,
+  inspectorIn,
   launchChromium,
   openGameFile,
   playerRowsIn,
+  quick,
   section,
   stageBoxIn,
   stored,
@@ -38,10 +41,24 @@ const box = async (/** @type {import('playwright-core').Locator} */ l) => {
   return b;
 };
 const money = (/** @type {string} */ t) => Number(t.trim().replace('−', '-').replace(/[$,]/g, ''));
-/** Every player's score (their chip in the host panel), in seat order (Ann, Bob, Cy, Di). */
-const scores = async () => (await playerRowsIn(page).locator('.score').allInnerTexts()).map(money);
+/**
+ * Every player's score, in seat order (Ann, Bob, Cy, Di): their chips in the host panel, or (a slides round has none)
+ * the score log autosave holds, less `base`.
+ */
+const scores = async () => {
+  const chips = await playerRowsIn(page).locator('.score').allInnerTexts();
+  if (chips.length) return chips.map((t, i) => money(t) - (base[i] ?? 0));
+  const s = (await stored(page))?.session;
+  if (!s) return [];
+  /** @param {string} id */
+  const of = (id) =>
+    s.scoreLog.filter((/** @type {any} */ e) => !e.undone && e.playerId === id).reduce((/** @type {number} */ n, /** @type {any} */ e) => n + e.delta, 0);
+  return s.players.map((/** @type {any} */ p, /** @type {number} */ i) => of(p.id) - (base[i] ?? 0));
+};
+/** What the scores were when the board came up (the board's sections count from there). */
+let base = [0, 0, 0, 0];
 const scoresAre = async (/** @type {number[]} */ want, /** @type {string} */ msg) => {
-  await until(async () => JSON.stringify(await scores()) === JSON.stringify(want), { timeout: 3000, every: 100 }).catch(() => {});
+  await until(async () => JSON.stringify(await scores()) === JSON.stringify(want), { timeout: 6000, every: 150 }).catch(() => {});
   const got = await scores();
   assert(JSON.stringify(got) === JSON.stringify(want), `${msg} (${got})`);
 };
@@ -61,17 +78,121 @@ try {
     { id: 'p3', name: 'Cy', color: '#4363d8' },
     { id: 'p4', name: 'Di', color: '#f58231' },
   ];
+  // A debate first: a slides round whose two scenarios are covered and 🏅 Ranked when uncovered (5/3/0 for places), then
+  // a slide after them; the classic board after it.
+  const text = game.rounds[0].categories[0].clues[0].questionSlide.elements[0];
+  const el = (/** @type {string} */ id, /** @type {string} */ words, /** @type {number} */ y, /** @type {any} */ cover) => ({
+    ...text,
+    id,
+    text: words,
+    y,
+    h: 200,
+    ...(cover && { cover }),
+  });
+  game.rounds.unshift({
+    id: 'r_debate',
+    name: 'Debate',
+    mode: 'slides',
+    placement: [5, 3, 0],
+    questionSlide: {
+      background: {},
+      elements: [
+        el('s1', 'SECRET PINEAPPLE', 100, { look: 'card', label: 'Scenario 1', ranked: true }),
+        el('s2', 'SECRET MANGO', 500, { look: 'card', ranked: true }),
+      ],
+    },
+    extraSlides: [{ background: {}, elements: [el('end', 'That was the debate', 300)] }],
+  });
   await openGameFile(page, { name: 'Ranking.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(game)) });
   await page.getByRole('button', { name: 'Open anyway' }).click();
   await page.getByText(/^Opened “/).waitFor();
+
+  section('The editor: a covered item’s 🏅 Ranked when uncovered tick, one step Ctrl+Z takes back');
+  await page.getByRole('button', { name: 'Debate', exact: true }).click();
+  const s1 = page.locator('[data-el="s1"]').first();
+  await s1.waitFor();
+  await s1.click({ force: true });
+  const tick = inspectorIn(page).locator('[data-cover-ranked]');
+  await tick.waitFor();
+  assert(await tick.isChecked(), 'Scenario 1’s tick is on, as saved');
+  await tick.uncheck();
+  await until(async () => (await stored(page, 'editorDraft'))?.rounds?.[0]?.questionSlide?.elements?.[0]?.cover?.ranked === undefined, {
+    timeout: 5000,
+    every: 100,
+  });
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+z');
+  await until(async () => (await stored(page, 'editorDraft'))?.rounds?.[0]?.questionSlide?.elements?.[0]?.cover?.ranked === true, {
+    timeout: 5000,
+    every: 100,
+  });
+  assert(true, 'unticked, then one Ctrl+Z ticks it again (the saved draft says so)');
+
   await page.getByRole('button', { name: '▶ Play' }).click();
   await page.locator('.mode', { hasText: 'Single window' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   const skip = page.getByRole('button', { name: 'Skip intro' });
   await skip.waitFor({ timeout: 5000 }).catch(() => {});
   if (await skip.isVisible().catch(() => false)) await skip.click();
+  await hostPanelIn(page).locator('[data-cover-row]').waitFor();
+
+  section('A ranked cover uncovered (Q) opens 🏅 Rank on it, by its label, never what’s under it; the stage keeps its size');
+  await keysHome();
+  const debateStage = await box(stageBoxIn(page));
+  const debatePanel = await box(hostPanelIn(page));
+  await page.keyboard.press('q');
+  await rankRow().waitFor();
+  const said = await rankRow().innerText();
+  assert(said.includes('🏅 Scenario 1') && !/PINEAPPLE|MANGO/i.test(said), `headed “Scenario 1”, not the words under it (${said})`);
+  assert(!/PINEAPPLE|MANGO/i.test(await hostPanelIn(page).innerText()), 'the panel never shows the covered words');
+  assert(sameBox(await box(stageBoxIn(page)), debateStage), 'the stage keeps its size in a slides round');
+  assert(sameBox(await box(hostPanelIn(page)), debatePanel), 'the host panel keeps its size there too');
+  for (const k of ['1', '2', '3']) await page.keyboard.press(k);
+  await page.keyboard.press('Enter');
+  await scoresAre([5, 3, 0, 0], 'the round’s table: Ann 5, Bob 3, Cy 0 (a place all the same), Di sat out');
+
+  section('Its button in the 🙈 Covered row opens it too; covered again, the row closes');
+  const card2 = hostPanelIn(page).locator('[data-cover="s2"]');
+  await card2.click();
+  await rankRow().waitFor();
+  assert((await rankRow().innerText()).includes('🏅 Card 2'), 'a numbered card: “Card 2”');
+  await card2.click();
+  await rankRow().waitFor({ state: 'detached' });
+  await card2.click();
+  await rankRow().waitFor();
+  await keysHome();
+  await page.keyboard.press('Escape');
+  await rankRow().waitFor({ state: 'detached' });
+
+  section('Going on with a ranked cover uncovered and no placements: the check asks, 🏅 Rank it opens the row');
+  await page.keyboard.press('n');
+  const ask = goOnCheck(page).locator('[data-goon-item="rank:s2"]');
+  await ask.waitFor();
+  assert((await ask.innerText()).includes('Card 2 uncovered, no placements given'), `the check: ${await ask.innerText()}`);
+  await goOnCheck(page, { ready: true }).waitFor();
+  await quick(page, '🏅 Rank Card 2').click();
+  await rankRow().waitFor();
+  await keysHome();
+  await page.keyboard.press('4');
+  await page.keyboard.press('Enter');
+  await scoresAre([5, 3, 0, 5], 'Di 1st on Card 2: +5');
+  await page.keyboard.press('n');
+  await stageBoxIn(page).getByText('That was the debate').waitFor();
+  assert((await goOnCheck(page).count()) === 0, 'both ranked: on to the next slide, nothing asked');
+  await page.keyboard.press('Control+z');
+  await scoresAre([5, 3, 0, 0], 'Ctrl+Z takes Card 2’s ranking back');
+  await page.keyboard.press('Control+y');
+  await scoresAre([5, 3, 0, 5], 'Ctrl+Y gives it again');
+  await page.keyboard.press('n');
+  const yes = page.getByRole('button', { name: /^Go to Jeopardy! ▶$/ });
+  if (await yes.isVisible({ timeout: 2000 }).catch(() => false)) await yes.click();
+  const skip2 = page.getByRole('button', { name: 'Skip intro' });
+  await skip2.waitFor({ timeout: 5000 }).catch(() => {});
+  if (await skip2.isVisible().catch(() => false)) await skip2.click();
   await boardIn(stageBoxIn(page)).waitFor();
   await plates().first().waitFor();
+  // (The board's sections count from here.)
+  base = [5, 3, 0, 5];
 
   section('On the board: Shift+Q opens the Rank row in the Amount row’s place; the stage keeps its size');
   await keysHome();

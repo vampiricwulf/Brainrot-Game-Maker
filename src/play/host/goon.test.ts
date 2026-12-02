@@ -105,6 +105,7 @@ const act: GoActs = {
   boardRoll: () => did.push('boardroll'),
   boardMove: (steps, way) => did.push(`move ${steps}${way ? ` ${way}` : ''}`),
   boardLanding: () => did.push('landing'),
+  rank: (id) => did.push(`rank ${id}`),
 };
 
 /** Ann, Bob and Cat; a board, then the Final. */
@@ -1812,5 +1813,27 @@ describe('a board game’s turn (3.4 L)', () => {
     expect(goOnDecision('shift', st, leftNow(at(), st), false, false)).toBe('run');
     // With the controls hidden in one window, a turn not rolled goes on, as N did.
     expect(goOnDecision('n', st, items, true, false)).toBe('run');
+  });
+});
+
+describe('🏅 a ranked cover uncovered with no placements given', () => {
+  it('asks before the next slide, the next round or ▦ Done ▶ board, with 🏅 Rank it as its fix', () => {
+    const { g, s } = setup();
+    const r = newSlidesRound();
+    r.extraSlides = [{ ...r.questionSlide, id: 'b' }];
+    g.rounds.unshift(r);
+    s.phase = 'slides';
+    s.currentRound = 0;
+    const unranked = [{ id: 'c1', label: 'Scenario 4' }];
+    const c = ctx(g, s, { unranked });
+    const items = leftNow(c, mainStep(c)!);
+    expect(lines(items)).toEqual([['loss: Scenario 4 uncovered, no placements given', '🏅 Rank Scenario 4 · close']]);
+    expect(items[0].lost).toBe('its placement points');
+    items[0].quick[0].run();
+    expect(did).toEqual(['rank c1']);
+    s.slide = 1;
+    expect(leftNow(c, mainStep(c)!)).toHaveLength(1);
+    // None left unranked: nothing to ask.
+    expect(leftNow(ctx(g, s), mainStep(ctx(g, s))!)).toEqual([]);
   });
 });

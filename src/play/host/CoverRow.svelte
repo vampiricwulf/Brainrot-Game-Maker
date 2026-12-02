@@ -2,7 +2,7 @@
   The covered items on stage now (the slide's, and those the host put on the stage), by what their cover says (1, 2,
   3… or their label: what viewers see, never what's under it): one press uncovers one, or covers it again; ✨ Uncover all
   (Q uncovers the next one, in this order).
-  The same as a click on one on the stage, as undoable steps.
+  The same as a click on one on the stage, as undoable steps. One 🏅 Ranked when uncovered opens 🏅 Rank on it.
 -->
 <script lang="ts">
   import type { Game, Session } from '../../lib/model';
@@ -32,7 +32,7 @@
         data-cover={el.id}
         aria-label={shut ? `Uncover ${label(el.id)}` : `Cover ${label(el.id)} again`}
         title={shut ? `Uncover it (or ${clickWord()} it on the stage; Q uncovers the next one, in order)` : 'Cover it again'}
-        onclick={() => uncover(session, el.id, shut, label(el.id))}>{shut ? '' : '👁 '}{label(el.id)}</button
+        onclick={() => uncover(session, el.id, shut, label(el.id), !!el.cover?.ranked)}>{shut ? '' : '👁 '}{label(el.id)}</button
       >
     {/each}
     {#if left}

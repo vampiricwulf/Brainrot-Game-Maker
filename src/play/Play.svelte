@@ -274,7 +274,7 @@
   } from '../lib/toolset';
   import { awardVerdict, groupPops, missCounts, rankPops, stopsTimer } from './flow';
   import RankRow from './host/RankRow.svelte';
-  import { rankBack, rankFor, rankPick, rankTie, rankWhyNot, type RankNow } from './host/rankops';
+  import { rankBack, rankFor, rankPick, rankTie, rankWhyNot, unrankedCovers, type RankNow } from './host/rankops';
   import { rankText } from '../lib/rank';
   import { missesFreeNow } from '../lib/rules';
   import { awardMovesPicker, pickerPolicy } from '../lib/picker';
@@ -410,6 +410,7 @@
     uncover,
     uncoverAll,
     uncoverNext,
+    rankHook,
   } from './host/stageops';
   import { clipboard, copyFromMenu, pastingOurs } from '../lib/clipboard.svelte';
   import MediaPicker from '../editor/slide/MediaPicker.svelte';
@@ -1410,6 +1411,19 @@
     void session.currentRound;
     void session.currentClue;
     untrack(() => (ranking = null));
+  });
+
+  /** One covered item on stage uncovered (a click, its menu): a 🏅 ranked one opens 🏅 Rank on it (rankHook). */
+  function uncoverOne(id: string): void {
+    const el = [...(slideNow?.elements ?? []), ...itemsNow].find((e) => e.id === id);
+    uncover(session, id, true, coverLabelNow(slideNow, itemsNow, id), !!el?.cover?.ranked);
+  }
+  rankHook.open = (c) => openRank(c);
+  onDestroy(() => (rankHook.open = undefined));
+  // (Its cover covered again: the Rank row on it closes.)
+  $effect(() => {
+    const id = ranking?.cover;
+    if (id && !session.uncovered?.[id]) untrack(() => (ranking = null));
   });
 
   /** 🏅 Rank opens on what's on now (`cover`: a ranked cover just uncovered), or says why it can't. */
@@ -2694,6 +2708,7 @@
     boardRoll: () => dKey(),
     boardMove: (steps, way) => boardMoveBy(steps, way),
     boardLanding: () => boardLanding(),
+    rank: (id) => openRank({ id, label: coverLabelNow(slideNow, itemsNow, id) ?? '?' }),
   };
 
   /**
@@ -2868,6 +2883,7 @@
           : null,
       // (The controls hidden: a wager missing is said in a toast, naming whose, with no box under it.)
       controlsHidden: hideControls,
+      unranked: unrankedCovers(game, session, slideNow, itemsNow),
       act: goActs,
     };
   });
@@ -4998,7 +5014,7 @@
     if (coverId && momentKey)
       return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
         { heading: '🙈 A covered item' },
-        { label: '👁 Uncover it', onclick: () => uncover(session, coverId, true, coverLabelNow(slideNow, itemsNow, coverId)) },
+        { label: '👁 Uncover it', onclick: () => uncoverOne(coverId) },
       ]);
     if (session.phase === 'rpg') {
       const { st } = rpgNow(game, session);
@@ -6602,7 +6618,7 @@
             onspacecard={(id) => ((hideControls = false), (bgSpace = id))}
             {selected}
             onshopbuy={(item) => app.live.overlay?.kind === 'shop' && shopBuy(game, session, app.live.overlay, selected, item, {}, !dual)}
-            onuncover={(id) => uncover(session, id, true, coverLabelNow(slideNow, itemsNow, id))}
+            onuncover={uncoverOne}
             onitemstart={() => startStep(session)}
             onitemedit={editItem}
             onplacedstart={(key) => (touchSlide(session, key), startStep(session, game))}

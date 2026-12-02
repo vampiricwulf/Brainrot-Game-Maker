@@ -4,7 +4,7 @@ import { clipboard } from '../../lib/clipboard.svelte';
 import { newSession } from '../../lib/session';
 import { livePictureItem, liveTextItem, setCover } from '../../lib/stageitems';
 import { jeopardyGame } from '../../lib/testgame';
-import { addText, coverAll, deleteItem, duplicate, nudgeItem, pasteItems, uncover, uncoverAll } from './stageops';
+import { addText, coverAll, deleteItem, duplicate, nudgeItem, pasteItems, rankHook, uncover, uncoverAll, uncoverNext } from './stageops';
 
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
 
@@ -60,6 +60,35 @@ describe('items pasted on the stage', () => {
       expect(JSON.stringify(pasted)).not.toMatch(/zqxw|layer/);
     } finally {
       clipboard.elements = was;
+    }
+  });
+});
+
+describe('🏅 a ranked cover uncovered', () => {
+  it('opens 🏅 Rank on it by its label: one uncovered (Q, its button, a click), not all at once, nor one covered again', () => {
+    const session = newSession(jeopardyGame());
+    const a = addText(session, 'k', 'Under it');
+    const b = addText(session, 'k', 'Another');
+    const c = addText(session, 'k', 'Plain');
+    setCover(a, { look: 'card', label: 'Scenario 1', ranked: true });
+    setCover(b, { look: 'card', ranked: true });
+    setCover(c, { look: 'card' });
+    const asked: string[] = [];
+    rankHook.open = (r) => asked.push(`${r.id} ${r.label}`);
+    try {
+      uncoverNext(session, undefined, [a, b, c]);
+      expect(asked).toEqual([`${a.id} Scenario 1`]);
+      uncover(session, a.id, false, 'Scenario 1', true);
+      expect(asked).toHaveLength(1);
+      uncover(session, c.id, true, '3');
+      expect(asked).toHaveLength(1);
+      uncover(session, b.id, true, '2', true);
+      expect(asked.at(-1)).toBe(`${b.id} 2`);
+      uncover(session, b.id, false);
+      expect(uncoverAll(session, undefined, [a, b, c])).toBe(2);
+      expect(asked).toHaveLength(2);
+    } finally {
+      rankHook.open = undefined;
     }
   });
 });

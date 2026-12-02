@@ -4,6 +4,8 @@
 import { roundName, type Game, type Id, type Session } from '../../lib/model';
 import { placementPoints, placementTable, rankKey, type Ranked } from '../../lib/rank';
 import { clueName, stepOf } from '../../lib/session';
+import { coverablesNow, coverLabel, isCovered } from '../../lib/stageitems';
+import type { Slide, SlideElement } from '../../lib/model';
 
 /** The Rank row, open: what it ranks (`key`, told as `heading`), and the players placed so far, best first. */
 export interface RankNow {
@@ -37,11 +39,29 @@ export const coverHeading = (label: string): string => (/^\d+$/.test(label) ? `C
 export function rankFor(game: Game, session: Session, cover?: { id: Id; label: string }): RankNow | null {
   if (rankWhyNot(game, session)) return null;
   const ref = session.phase === 'clue' ? session.currentClue : null;
-  const clue = ref ? (game.rounds[ref.round] as { categories?: { clues: { id: Id }[] }[] })?.categories?.[ref.cat]?.clues[ref.row]?.id : undefined;
   const round = session.currentRound;
-  const key = rankKey({ clue, cover: cover?.id, round });
+  const key = rankKeyNow(game, session, cover?.id);
   const heading = cover ? coverHeading(cover.label) : ref ? clueName(game, ref) || 'This clue' : roundName(game.rounds[round], round);
   return { key, heading, round, ...(cover && { cover: cover.id }), order: rankedNow(session, key) };
+}
+
+/** What a ranking of `cover` (else the open clue, else the round) is kept as now (rank.ts rankKey). */
+export function rankKeyNow(game: Game, session: Session, cover?: Id): string {
+  const ref = session.phase === 'clue' ? session.currentClue : null;
+  const clue = ref ? (game.rounds[ref.round] as { categories?: { clues: { id: Id }[] }[] })?.categories?.[ref.cat]?.clues[ref.row]?.id : undefined;
+  return rankKey({ clue, cover, round: session.currentRound });
+}
+
+/**
+ * The 🏅 ranked covers on stage now (the slide's, then the stage's own) that are uncovered with no ranking counted for
+ * them: the check before going on asks about them. Each by its heading (rankFor's: "Scenario 4", "Card 2").
+ */
+export function unrankedCovers(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[]): { id: Id; label: string }[] {
+  if (rankWhyNot(game, session)) return [];
+  const own = (el: SlideElement) => (slide?.elements.includes(el) ? slide.elements : items);
+  return coverablesNow(slide, items)
+    .filter((el) => el.cover?.ranked && !isCovered(el, session.uncovered) && !rankedNow(session, rankKeyNow(game, session, el.id)).length)
+    .map((el) => ({ id: el.id, label: coverHeading(coverLabel(el, own(el))) }));
 }
 
 /** The ranking counted for `key` now, best first (tied places as ties), or [] for none. */

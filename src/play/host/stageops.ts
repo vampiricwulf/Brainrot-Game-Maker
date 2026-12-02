@@ -152,13 +152,21 @@ export function nudgeItem(session: Session, id: string, dx: number, dy: number):
 }
 
 /**
- * Uncover a covered item (a slide's or the stage's), or cover it again. `label`: its cover's label as viewers see it
- * (numbered among what it's on), for a screen reader; "an item" when the caller doesn't know it.
+ * 🏅 What opens 🏅 Rank when one ranked cover is uncovered (Play sets it): by its id and its label as viewers see it.
+ * Only uncover() calls it, so an Undo or Redo of the uncovering never opens it again, nor does ✨ Uncover all.
  */
-export function uncover(session: Session, id: string, open = true, label?: string): void {
+export const rankHook: { open?: (cover: { id: string; label: string }) => void } = {};
+
+/**
+ * Uncover a covered item (a slide's or the stage's), or cover it again. `label`: its cover's label as viewers see it
+ * (numbered among what it's on), for a screen reader; "an item" when the caller doesn't know it. `ranked`: its cover is
+ * 🏅 Ranked when uncovered, so uncovering it opens 🏅 Rank on it (rankHook).
+ */
+export function uncover(session: Session, id: string, open = true, label?: string, ranked = false): void {
   logged(session, open ? 'Uncover an item' : 'Cover an item again', () => setUncovered(session, id, open));
   const what = label ?? findItem(session, id)?.el.cover?.label;
   announce(open ? `Uncovered ${what ?? 'an item'}` : `Covered ${what ?? 'an item'} again`);
+  if (open && ranked) rankHook.open?.({ id, label: what ?? '?' });
 }
 
 /** Its cover's label among what it's on: the slide's items, or the stage's own. */
@@ -184,7 +192,7 @@ export function uncoverAll(session: Session, slide: Slide | undefined, items: Sl
 export function uncoverNext(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
   const left = coveredNow(slide, items, session.uncovered);
   if (!left.length) return -1;
-  uncover(session, left[0].id, true, coverLabelNow(slide, items, left[0].id));
+  uncover(session, left[0].id, true, coverLabelNow(slide, items, left[0].id), !!left[0].cover?.ranked);
   return left.length - 1;
 }
 
@@ -222,7 +230,7 @@ function coverEntries(
   if (!el.cover) return looks;
   return [
     isCovered(el, session.uncovered)
-      ? { label: '👁 Uncover it', onclick: () => uncover(session, el.id, true, label?.()) }
+      ? { label: '👁 Uncover it', onclick: () => uncover(session, el.id, true, label?.(), !!el.cover?.ranked) }
       : { label: '🙈 Cover it again', onclick: () => uncover(session, el.id, false, label?.()) },
     ...looks,
   ];

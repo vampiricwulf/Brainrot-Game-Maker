@@ -185,6 +185,12 @@
     if (!look) delete el.cover;
     else el.cover = { ...el.cover, look: look as CoverLook };
   }
+  /** 🏅 Ranked when uncovered: uncovering it in play opens 🏅 Rank, to place the players on it. */
+  function setCoverRanked(on: boolean): void {
+    if (!el.cover) return;
+    if (on) el.cover.ranked = true;
+    else delete el.cover.ranked;
+  }
   function setCoverLabel(text: string): void {
     if (!el.cover) return;
     const t = text.slice(0, COVER_LABEL_MAX);
@@ -673,6 +679,9 @@
             >
           </div>
         {/if}
+        <label class="check" title="Uncovering it in play opens 🏅 Rank, to place the players on it (a debate's scenario, a task): the points go by placement"
+          ><input type="checkbox" checked={!!el.cover.ranked} onchange={(e) => setCoverRanked(e.currentTarget.checked)} data-cover-ranked /> 🏅 Ranked when uncovered</label
+        >
         <p class="muted small">Viewers see it like this until you click it in play (or 👁 Uncover it from its menu), one at a time or all at once.</p>
       {/if}
     </section>{/if}
