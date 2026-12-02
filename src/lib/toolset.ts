@@ -794,13 +794,19 @@ export function closeClue(session: Session, game: Game): string | null {
 
 /**
  * The clue ↶ Reopen can open again as it was: tile `clueId` closed by a step still in the action log, with no other
- * tile opened since and the board of its round up. Null otherwise (↶ Reopen puts the tile back on the board then).
+ * tile opened since, the tile not put back on the board or marked as played since, and the board of its round up. Null
+ * otherwise (↶ Reopen puts the tile back on the board then).
  */
 export function closedClue(session: Session, clueId: string): { step: ActionEvent; clue: OpenClue } | null {
   if (!session.used[clueId]) return null;
-  const step = [...(session.actionLog ?? [])].reverse().find((a) => a.closed?.clueId === clueId || a.opened?.clueId === clueId);
+  const log = session.actionLog ?? [];
+  let i = log.length - 1;
+  while (i >= 0 && log[i].closed?.clueId !== clueId && log[i].opened?.clueId !== clueId) i--;
+  const step = log[i];
   const c = step?.closed;
   if (!step || !c || c.clueAt === undefined || c.clueAt !== session.openedAt || !canOpen(session, c)) return null;
+  // (A later step that put the tile back or marked it as played moved on from that play.)
+  if (log.slice(i + 1).some((a) => `used:${clueId}` in JSON.parse(a.before))) return null;
   return { step, clue: c };
 }
 

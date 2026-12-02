@@ -1031,4 +1031,22 @@ describe('closing a clue (▦ Done ▶ board) is a step', () => {
     expect(closedClue(session, id(0))).toBeNull();
     expect(reopenClue(session, game, id(0))).toBe(false);
   });
+
+  it('↶ Reopen never brings back an old play once its tile was put back on the board or marked as played since', () => {
+    const { game, session, id } = show();
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    session.revealed = true;
+    closeClue(session, game);
+    // Put back (a fresh play), then ✓ Mark as played without opening it.
+    logged(session, 'back on the board', () => toggleUsed(session, id(0)));
+    logged(session, 'marked as played', () => toggleUsed(session, id(0)));
+    expect(session.lastClosed).toBe(id(0));
+    expect(closedClue(session, id(0))).toBeNull();
+    expect(reopenClue(session, game, id(0))).toBe(false);
+    expect(session.phase).toBe('board');
+    // Undoing those two steps brings the close back as the newest change to the tile: ↶ Reopen opens it as it was again.
+    undoAction(session, game);
+    undoAction(session, game);
+    expect(closedClue(session, id(0))?.clue.revealed).toBe(true);
+  });
 });

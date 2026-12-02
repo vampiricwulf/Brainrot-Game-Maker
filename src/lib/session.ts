@@ -484,7 +484,8 @@ export function openClue(session: Session, ref: ClueRef, game?: Game): void {
   const clue = game && getClue(game, ref)?.clue;
   session.dd = clue?.type === 'dailyDouble' ? { stage: 'splash', playerId: session.currentPickerId } : null;
   session.tilePicker = session.currentPickerId ?? null;
-  session.clueAt = Date.now();
+  // (Each opening its own time, even two in one millisecond: it tells this play's marks, and ↶ Reopen's, apart.)
+  session.clueAt = Math.max(Date.now(), (session.openedAt ?? 0) + 1);
   session.openedAt = session.clueAt;
   session.partner = clue?.type === 'partner' ? startPartner(session, clue) : null;
 }
