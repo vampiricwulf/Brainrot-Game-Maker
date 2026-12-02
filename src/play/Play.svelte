@@ -1536,7 +1536,8 @@
    */
   const resetSteps = new Map<string, { clue: string | undefined; before: BuzzState; after: BuzzState; queue: RoomQueue | null }>();
   function resetFollow(a: ActionEvent, undone: boolean): void {
-    if (!buzzing || !(`pass:${openClueKey}` in JSON.parse(a.before))) return;
+    // (A clue closed or opened again by the step: its buzzers come back by themselves, from the clue's saved state.)
+    if (!buzzing || a.closed || a.opened || !(`pass:${openClueKey}` in JSON.parse(a.before))) return;
     const s = resetSteps.get(a.id);
     if (s && s.clue === info?.clue.id) {
       const to = undone ? s.before : s.after;

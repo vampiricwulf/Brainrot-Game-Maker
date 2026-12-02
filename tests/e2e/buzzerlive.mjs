@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import {
   appFile,
   addClassicRounds,
+  anyway,
   checkItem,
   goOnCheck,
   openBuzzerOptions,
@@ -383,6 +384,28 @@ try {
     (await big(p1).innerText()) === "You're answering!" && (await small(p2).innerText()) === 'Player 1 is answering',
     'a host reload mid-clue keeps who is answering (the buzzers are not opened afresh)',
   );
+  // Closed too soon (▦ Done ▶ board, then ▦ Done anyway): Ctrl+Z, then the status line's ↶ Reopen, open it again just as
+  // it was, the phones too: Player 1 answering, Player 2 still locked out (checked by the wrong answer below).
+  const closeIt = async () => {
+    await hostPanelIn(host).locator('[data-flow="done"]').click();
+    await goOnCheck(host, { ready: true }).waitFor();
+    await anyway(host).click();
+    await boardIn(stageBoxIn(host)).waitFor();
+    await p1.waitForFunction(() => !document.getElementById('buzz-big').textContent.includes('answering'));
+  };
+  const answeringAgain = async (how) => {
+    await big(p1).getByText("You're answering!").waitFor();
+    await small(p2).getByText('Player 1 is answering').waitFor();
+    await host.waitForFunction(() => [...document.querySelectorAll('.panel .p .sel[aria-pressed="true"]')].some((e) => e.textContent.includes('Player 1')));
+    assert((await big(p2).innerText()) !== 'BUZZ!', `${how} opens the clue again as it was on the phones: Player 1 answering, Player 2 can't buzz`);
+  };
+  await closeIt();
+  assert((await big(p1).innerText()) !== "You're answering!", '▦ Done ▶ board closes the clue on the phones');
+  await host.keyboard.press('Control+z');
+  await answeringAgain('Ctrl+Z after ▦ Done ▶ board');
+  await closeIt();
+  await hostPanelIn(host).getByRole('button', { name: '↶ Reopen Category 1 $200' }).click();
+  await answeringAgain('the status line’s ↶ Reopen');
   // Wrong too: everyone has missed it, the buzzers stay closed. ↺ Reset buzzers lets them both buzz again.
   await host.keyboard.press('Shift+Enter');
   await small(p1).getByText('You’ve had your go on this one').waitFor();
