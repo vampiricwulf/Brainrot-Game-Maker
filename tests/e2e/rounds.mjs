@@ -736,6 +736,8 @@ try {
         name: 'Seats',
         mode: 'board',
         picker: 'seat',
+        // (No Daily Double placed at random on one of its two tiles: its first tile opens as a plain clue.)
+        dailyDoubleCount: 0,
         values: [100],
         categories: ['Cats', 'Dogs'].map((title, i) => ({
           id: `c${i}`,
