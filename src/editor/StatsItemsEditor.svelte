@@ -1,6 +1,6 @@
 <!--
   📊 Stats & items: the game's player stats (HP, Gold, Vibes… host-defined), the item catalog, and shops. Used by
-  RPG rounds, and shown on the stats strip in any mode.
+  RPG and board game rounds: their stats strip, player sheets and player menus.
 -->
 <script lang="ts">
   import PageHeader from './PageHeader.svelte';
@@ -313,7 +313,7 @@
 
 <PageHeader
   title="Stats & items"
-  sub="Player stats, the item catalog and shops, for RPG rounds (the stats strip shows in any round). Nothing is enforced: every number can be changed in play."
+  sub="Player stats, the item catalog and shops, for RPG and board game rounds (their stats strip and player sheets show the stats). Nothing is enforced: every number can be changed in play."
 />
 
 <section>

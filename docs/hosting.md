@@ -51,7 +51,8 @@ board-game rounds included: their controls go beside the stage only with the aud
 scroll inside it. **👥 Players**, **⚖ Rules** and the keys (**?**) open in that panel too: their title and **Done**
 stay in sight while the middle scrolls, with a fade at the bottom while there's more below.
 
-Until you press **Start game**, viewers see a "Starting soon…" card.
+With the audience window, viewers see a "Starting soon…" card until you press **Start game**. A single window has no
+such card: it shows the pre-game screen until you start, so keep it off stream until then.
 
 ### Resuming a game
 
@@ -240,8 +241,10 @@ Everyone types an answer on their phone (or taps a multiple choice); only you se
 
 ### Final Jeopardy
 
-First the wagers: players send theirs from their phone, or you type them in. Untick a player who sits out (players
-with no points sit out until you tick them). Wagers go up to the player's score, or $2,000 if they have less, as on
+First the wagers: players send theirs from their phone, or you type them in. Untick a player who sits out. A new Final
+lets players with a score of 0 or less play it too (its **Players with a score of 0 or less can play it** box, in the
+editor, is ticked); with that box unticked, as in classic Jeopardy, they sit out until you tick them. Wagers go up to
+the player's score, or $2,000 if they have less, as on
 a Daily Double; **Ignore the limits** takes any wager for this Final. Then the blue button walks through it: **Show question ▶**,
 **👁 Reveal answer**, **Start player reveals ▶**, then for each player **Show wager ▶** and **Next player ▶**, and
 finally **Finish game ▶**. Judge each player with **✔ Right** (`C`) or **✘ Wrong** (`X`). With answers typed on phones
@@ -295,7 +298,7 @@ Players use their phones as buzzers, Jackbox-style.
 
 1. On the pre-game screen's **📱 Phone buzzers** card, tick **Phone buzzers on** (and **Teams** if you want).
 2. Press **▶ Start the room**.
-3. Share the code, link or QR code. It's also on the viewers' "Starting soon" card.
+3. Share the code, link or QR code. It's also on the "Starting soon" card in the audience window.
 
 Players open the link, tap their name and get a big BUZZ button (on a computer, `Space` buzzes). The bar by
 **Start game ▶** shows who's joined. If you allow it, new players can ask to join: **✔ Add** or **✕ No**.
@@ -305,7 +308,8 @@ More settings are under **▸ Buzzer options**. **🔒 Lock seats** keeps new ph
 ### Buzzing
 
 - The buzzers open when the clue does, or when you press `U` (**🔔 Open the buzzers**), depending on your options.
-- The fastest reaction wins, timed on each phone, so a slow connection doesn't cost the buzz.
+- The fastest reaction wins, timed on each phone, so the usual delay of a phone's connection doesn't cost the buzz. A very
+  slow one (more than about 0.4 s there and back) can still lose a close race.
 - Every buzz is listed in the panel, fastest first. A wrong answer locks that player out and the next one answers.
   **⏭ Skip** passes them on with no points taken.
 - **↺ Reset buzzers** (`0`) lets everyone buzz again (and forgets who passed). `Ctrl+Z` puts the buzzers back as they
