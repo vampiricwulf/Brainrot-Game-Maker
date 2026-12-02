@@ -329,6 +329,23 @@ interface Session {
 The tiebreaker stays an **end-screen tool**: an optional question and answer at game level (`game.tiebreaker`).
 Ties only matter at the end.
 
+### 6.4 Round rules (Forge Phase 1)
+
+A round can override some of ⚖ Game rules for itself (`RoundRules`, all optional; one editor component,
+`RoundRulesFields.svelte`, the fold ⚖ This round's rules on the round's page). Left out, a field goes by the game's
+rules, so an old game plays as before:
+
+| Field | Board | Slides | RPG | Board game | Final |
+|---|---|---|---|---|---|
+| `missesFree` (a miss costs nothing: `rules.ts`) | yes | – | yes | yes | yes |
+| `placement` (🏅 Rank's points: `rank.ts`) | yes | yes | yes | yes | – |
+| `headline` (the counter that's the plates' big number) | yes | yes | yes | yes | – |
+| `picker` (who picks next: `picker.ts`) | yes | – | – | – | – |
+
+The game-wide ones are `GameSettings.missesFree`, `placement`, `finalClassic` (players at $0 or less sit the Final
+out, over a Final's own box) and `pickerFollowsAward` (an absent `picker` follows the award when it's on, and stays
+put when it's off). `repairGame` drops a value it doesn't know and a field a round's kind can't have.
+
 ## 7. Round mode: RPG (the map game)
 
 ### 7.1 Concepts
@@ -883,6 +900,15 @@ Every action also has a button, so a Stream Deck or other hotkey device can send
   `audienceProjection(state)`.
 - **Hidden objects, regions, spawn points, host notes, undiscovered screens, secret items and hidden stats are never
   drawn** in the audience window or the host's mirror of it. Tests check each of these (§13).
+- **Stats and items ask one module** (Forge Phase 1): `src/lib/visibility.ts` decides who sees each one for four
+  viewers (the host's own window, the host panel in one window, the stage, a player's phone) from today's fields only,
+  a stat's `audience` and an item's `secret` (a stat with neither 'hud' nor 'sheet' is host only, so an unknown value
+  fails closed). `owner` says whose a value is, never who sees it. Hidden things are said in one set of words
+  everywhere: "an item" / "N items", "🔒 an item", "🔒 Item N", "•••", "a counter changed". Its setters
+  (setStatWhere, setItemSeenBy) are what 📊 Stats & items writes through, and a host-only stat leaves the score plates.
+  `visibility.guard.test.ts` fails if a stat or item file reads `audience` or `secret` itself, and its sentinel checks
+  the stage's and the one-window panel's words for a host-only stat's and a secret item's names (SPEC §6.2, "Who sees
+  stats and items").
 - **Cover:** hold B, or toggle it, to put the theme's cover card over the audience view instantly, for fixing
   something mid-show.
 - Map thumbnails of undiscovered screens are never made for the audience, so no snapshot can leak them.

@@ -938,6 +938,24 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      take a second click (“click again”, counted from 0.6 s on); a double-click is one click. The words show in the
      status line's start, over it (nothing in the line moves); with the controls hidden they head the moment's menu at
      the pointer. While the check is open a click on the stage only flashes it.
+- **Who sees stats and items** (Forge Phase 1; `src/lib/visibility.ts`, the one place that reads a stat's `audience`
+  and an item's `secret`; GAMES-MAKER-SPEC §7.7–7.9). Four viewers: the **host's own window** (only with an audience
+  window: it sees everything), the **host panel in one window** (on stream, so it sees what viewers see), the **stage**
+  (the audience window, the scores-only window and the host's stage preview: the stage's eyes even on the host's own
+  copy) and a **seat** (one player's or team's phone; Phase 1 sends phones no stats or items). A stat shown on the stats
+  strip or only on the player sheet is everyone's; 🔒 host only, or a saved value the app doesn't know, is the host's
+  alone (fail closed: repaired on load to host only). An item marked 🔒 Host only (`secret`) is the host's; one made
+  up mid-show is everyone's. Whose a value is (`owner`: each player or team, the game, an opponent) is a separate
+  setting from who sees it, and a game's or an opponent's counter belongs to no seat. What a viewer may not see is said
+  in the same words everywhere: an item is "an item" / "3 items" (on a card "🔒 an item"), a list offering the game's
+  items numbers it "🔒 Item 2" among the hidden ones, a value is "•••" (on the host's card until its 👁 Show, a peek in
+  that window only), and a change to a host-only counter is "a counter changed", with no name and no number. A
+  host-only counter or a 🔒 item is never drawn on the score plates, as a game plate, a tools-row chip in one window, a
+  stage right-click entry or a ✎ Set box's value; each step about one keeps a quiet text, which the Log says in one
+  window, so a step taken with the audience window open stays masked once it closes. Selling back is a shop rule that asks the same question: a 🔒 item is never
+  bought back. `src/lib/visibility.guard.test.ts` keeps the stat and item files (toolset, actions, the RPG views, the
+  shop, the tools row and 📊 Stats & items) from reading `audience` or `secret` themselves, and a sentinel checks that
+  a host-only stat's and a secret item's names never reach the stage's or the one-window panel's words.
 - **A question asked in the panel** (host/InlineAsk.svelte, never a browser dialog: it would show on stream): the
   question, a box when it wants a name or a number, then **Cancel** first, the answers between, and the answer last,
   blue (red when it can't easily be taken back), each named for what it does. In a box `Enter` answers and `Esc`
