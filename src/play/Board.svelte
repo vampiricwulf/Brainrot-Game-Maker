@@ -1,6 +1,8 @@
 <!-- The game board in stage coordinates (fills its parent). -->
 <script lang="ts">
   import { categoryLabel, clueValue, formatPoints, isBoard, type Clue, type ClueRef, type Game, type Session } from '../lib/model';
+  import { rewardBadge } from '../lib/rewards';
+  import { tileReward } from '../lib/session';
   import { autofit, softHyphens } from '../lib/autofit';
   import { CAT_FLOOR, CAT_MIN, oneWord } from '../lib/boardfit';
   import { imgFallback, mediaUrls } from '../lib/media.svelte';
@@ -153,7 +155,12 @@
       {#each round.categories as cat, ci (cat.id)}
         {@const clue = cat.clues[row]}
         {@const used = clue.empty || !!session.used[clue.id]}
-        {@const value = formatPoints(clueValue(round, row, clue), sym)}
+        {@const points = clueValue(round, row, clue)}
+        <!-- 🎁 What a right answer also gives, as viewers may see it (never a 🔒 host-only counter or a secret item): a badge
+             in the corner until the tile is played; a tile worth no points with no face of its own shows it as its face. -->
+        {@const gives = used ? '' : rewardBadge(game, tileReward(round, cat, row, clue))}
+        {@const prizeFace = !!gives && points === 0 && !clue.tileFace?.text && !clue.tileFace?.image}
+        {@const value = prizeFace ? gives : formatPoints(points, sym)}
         {@const mark = hostMarks && !used ? markOf(clue) : null}
         <!-- One Tab stop for the whole board (the arrow keys reach every tile, played ones too, for their menu). -->
         <button
@@ -177,7 +184,13 @@
           aria-disabled={used || undefined}
           onclick={(e) => !used && onpick?.({ round: session.currentRound, cat: ci, row }, e.detail === 0)}
           oncontextmenu={ontilemenu && !clue.empty ? (e) => ontilemenu(e, { round: session.currentRound, cat: ci, row }) : undefined}
-          aria-label="{categoryLabel(cat)} for {value}{clue.empty ? ', empty' : used ? ', played' : mark ? `, ${mark[1]}` : ''}"
+          aria-label="{categoryLabel(cat)} for {value}{gives && !prizeFace ? `, also gives ${gives}` : ''}{clue.empty
+            ? ', empty'
+            : used
+              ? ', played'
+              : mark
+                ? `, ${mark[1]}`
+                : ''}"
         >
           {#if !used}
             {#if clue.tileFace?.image && mediaUrls[clue.tileFace.image]}
@@ -185,11 +198,14 @@
             {/if}
             {#if clue.tileFace?.text}
               <span class="face" use:autofit={{ size: 84, enabled: true, cache: true, text: clue.tileFace.text }}><span>{clue.tileFace.text}</span></span>
+            {:else if prizeFace}
+              <span class="face" data-tile-reward-face use:autofit={{ size: 84, min: 24, enabled: true, cache: true, text: value }}><span>{value}</span></span>
             {:else if !clue.tileFace?.image}
               <span class="face" use:autofit={{ size: 84, min: 24, noBreak: true, enabled: true, cache: true, group: valueGroup, text: value }}
                 ><span class="v">{value}</span></span
               >
             {/if}
+            {#if gives && !prizeFace}<span class="gives" data-tile-reward aria-hidden="true">🎁 {gives}</span>{/if}
           {/if}
         </button>
       {/each}
@@ -375,6 +391,21 @@
       outline: round(up, calc(3px * var(--ring-k)), 1px) solid #fff;
       outline-offset: calc(-6px * var(--ring-k) - round(up, calc(3px * var(--ring-k)), 1px));
     }
+  }
+  /* 🎁 A tile's reward, in the corner under its value (the host's marks are in the top one): over the tile, so the value
+     keeps its size. */
+  .gives {
+    position: absolute;
+    right: 8px;
+    bottom: 6px;
+    max-width: calc(100% - 16px);
+    font-size: 26px;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 2px 2px 0 var(--tile-shadow, #000);
+    pointer-events: none;
   }
   /* (Drawn content: never in the tile's text, so the host's stage reads as the audience's.) */
   .tile.host-mark::after {

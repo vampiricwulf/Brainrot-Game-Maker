@@ -110,7 +110,7 @@ export function timelineRows(session: Session, game: Game, sym: string, hide = f
       kind: 'score',
       id,
       ts,
-      text: describeStep(session, events, sym, hide) + judged(events[0]),
+      text: describeStep(session, events, sym, hide, game) + judged(events[0]),
       events,
       state,
       clueId: events[0].clueId,

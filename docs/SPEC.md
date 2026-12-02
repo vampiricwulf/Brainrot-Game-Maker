@@ -324,6 +324,19 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 
 ### 5.2 Board editor
 - A grid view of the round that mirrors the play board. Click a category header or tile to edit it.
+- **🎁 Question rewards** (`rewards.ts`): a right answer on a tile can also give counters (a number each player has
+  their own of, added to) and items (given), with its points or instead of them (Value 0: no `noPoints` flag). Kept as
+  `Action` lists of only those two kinds (`isRewardAction`, no Who: it's whoever is judged right): `Clue.onRight`
+  (left out: as the row's; `[]` or null: none, ignoring the row's), `Category.onRight` (in the model and the resolver,
+  no editor yet) and `BoardRound.rowOnRight` (parallel to `values`, by position like them: inserting, moving and deleting
+  rows, and the Rows box, keep it as long as the values; a round copied or pasted carries it). One resolver,
+  `clueOnRight` beside `clueValue`: the tile's own, else its category's, else its row's. The editor shows them only once
+  the game has such a counter or an item: under each **Row values** box a "＋ also gives" chip (set: "🎁 🎟 1"), and
+  beside a clue's **Value** a "🎁 Also gives" chip (greyed: the row's, as Value's placeholder); each opens a window with
+  the button list (`ActionListEditor`'s `reward` mode: + amount, at least 1, and the item, no Who or Take), a tile's with
+  **As the row's / Its own… / None (ignore the row's)**. The checklist warns about one that points at a counter or item
+  deleted since (or a counter that isn't each player's own), and notes one giving a 🔒 host-only counter or a secret
+  item (given quietly, never on its tile). Deleting an item clears it there too (refs.ts `allActions` lists them).
 - **⚖ This round's rules** (`RoundRulesFields.svelte`), a fold under the board's settings (and on a slides, RPG, board
   game or Final round's page, with the rules that kind has: `ROUND_RULES` in model.ts). Closed, it says the rules as the
   round plays them: what it sets, then the rest "as ⚖ Game rules" ("In seat order · as ⚖ Game rules: misses cost points
@@ -1425,6 +1438,30 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   title renames on a double-click or `F2`.
 
 ### 6.3 Game flow
+**🎁 Question rewards in play** (`rewards.ts`, `attachGains` in session.ts): each player judged right on a board clue
+(✔ / ＋ Award while it's up, a Daily Double's right answer whatever the wager, ✍ Everyone answers' rows and ✔ Judge all,
+a partner clue's guesser on ✔ Got it — with sides everyone guessing, each for themselves whoever got it first (the
+others describing: the picker, who guessed), never whoever described it, by ✔ Got it or a ✔ on their chip, nor by a
+⇄ Switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — and the stealer on a
+steal) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
+＋ Award gives points, not a second reward, and a ⇄ Switch from 📜 Log or ⇄ Give to… gives none to a player who still
+has the clue's (the reward moves without it). The host panel's ＋ Award and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
+wheel or dice tile with nothing to ask, or the host's own ± with no question up. A miss never gives or takes any (no
+cost for a wrong answer). The reward rides on the right answer's score event (`ScoreEvent.gain`, frozen at judging: a
+counter by what it could still take under its max), never as a step of its own: counters are worked out from the log
+(toolset.ts `statValue` adds `gainSum` of the events still counted; `putStat` stores the rest), and items are given and
+taken back by `syncGains` (Play runs it whenever what counts changes; `Session.granted` keeps what it gave, by event,
+so each is taken back once; one traded away since isn't, and a toast says so). So Ctrl+Z, Redo, ⇄ Switch (✔ → ✘ takes
+it back, ✘ → ✔ gives it again), 📜 Log's toggles and ⇄ Switch, and ⇄ Give to… (it moves with the points) need nothing
+of their own. On the board a tile's reward (`tileReward`: none on a wheel or dice tile with nothing to ask, whose clue
+editor has no 🎁 chip either) is a corner badge under its value ("🎁 🎟 1", `rewardBadge`: only what
+viewers may see, never a 🔒 host-only counter or a secret item; the value keeps its size) until the tile is played; a
+0-point tile with no face of its own shows the reward as its face (all of it hidden: its "$0", never a hint that there's
+more). The pop is the plate pop ("✔ Ann +$1,000 · 🎟 +1", from the plates' own diff, so only counters and items the
+plates show; a 0-point one has no "$0": "✔ Ann · Mario +1", unless all it gave is hidden, which keeps its "$0"), and phones say it on their verdict line the same way. An undo step's toast, ↷ Redo and 📜 Log's rows name it too ("+$1,000 · 🎁 🎟 1 (Ann)"). The
+host panel's ＋ Award and quick ✔ name it ("＋ Award Ann +$1,000 · 🎟 1"); in one window a host-only counter is "a
+counter" and a secret item "an item" there.
+
 0. **Round intro** (each step can be turned off in settings): the round title card ("DOUBLE JEOPARDY!") → tiles fill in
    randomly with a cascading animation → categories are revealed one at a time on each host click (or automatically).
 1. **Board**: category headers + tiles (value or custom face). Used tiles are dimmed or blank. The score bar shows each

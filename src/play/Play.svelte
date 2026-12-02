@@ -94,6 +94,8 @@
     slidePosition,
     switchNet,
     switchVerdict,
+    attachGains,
+    stampNoReward,
     seatFirst,
     applyRank,
   } from '../lib/session';
@@ -242,8 +244,8 @@
   import PlayerList from '../editor/PlayerList.svelte';
   import PlayerStarts from '../editor/PlayerStarts.svelte';
   import { ownStartsSet } from './roster';
-  import { playerFields } from '../lib/toolset';
-  import { statWhere } from '../lib/visibility';
+  import { playerFields, syncGains } from '../lib/toolset';
+  import { panelViewer, statWhere } from '../lib/visibility';
   import GameRules from './GameRules.svelte';
   import RoundRulesFields from '../editor/RoundRulesFields.svelte';
   import { roundOverrides, roundRulesTip } from '../lib/rulesgist';
@@ -1460,6 +1462,10 @@
         ? switchVerdict(session, game, ids[0], info.clue.id, partner?.at ?? markSince, sign > 0, zero ? 0 : amt!, reasonNow(), batch)
         : null;
     const events = switched ?? scoreInto(sign, ids, zero ? 0 : amt!, batch, free);
+    // 🎁 Right on a board clue: what the clue also gives (once each per opening; a switch gave it already).
+    // (A partner clue's describer, either way: never theirs, even switched once it's closed.)
+    if (judged === 'right' && session.phase === 'clue' && info && !switched) attachGains(session, game, events, partner?.at ?? markSince);
+    else if (session.phase === 'clue' && info) stampNoReward(session, events);
     if (events.length) playCue(app.live, game, sign > 0 ? 'right' : 'wrong');
     // A Daily Double's own player wrong: nobody else answers it, so its clock is done too (no TIME'S UP after).
     const ownMiss = sign < 0 && session.phase === 'clue' && session.dd?.stage === 'question' && ids.length === 1 && ids[0] === session.dd.playerId;
@@ -1489,7 +1495,7 @@
     // One pop per player, or one for a group ("Everyone +$200"). A switched verdict: one pop with the change to the
     // score (✘ −$200 then ✔: "+$400"), so what viewers see on the score bar adds up.
     const shown = events.map((e) => ({ ...e, delta: switchNet(session, e) ?? e.delta }));
-    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged)) pop(p);
+    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged, game)) pop(p);
     // Screen readers: what changed, and where that leaves each player.
     for (const e of shown) {
       const total = formatPoints(score(session, e.playerId), sym);
@@ -1507,6 +1513,18 @@
     const still = buzzing && b?.answering && !ids.includes(b.answering) && app.live.buzz === b ? b.answering : null;
     selected = next ? [next] : still ? [still] : [];
   }
+
+  // 🎁 The items question rewards gave follow the score log (ScoreEvent.gain): given when a right answer counts, taken back
+  // when it's undone, switched, turned off in 📜 Log or moved, whatever did it (syncGains: once each). A note for what
+  // couldn't be taken back.
+  $effect(() => {
+    void session.scoreLog.map((e) => (e.gain?.items ? `${e.id}${e.undone ? '-' : '+'}` : '')).join('');
+    void Object.keys(session.granted ?? {}).join();
+    untrack(() => {
+      const notes = syncGains(game, session, panelViewer(!dual));
+      if (notes.length) toast(notes.join(' · '));
+    });
+  });
 
   // (Closed as the moment changes: a clue opened or closed, another round.)
   $effect(() => {
@@ -1625,6 +1643,7 @@
     const picked = session.scoreLog.some((e) => !e.undone && e.clueId === clueId && (e.right ?? e.delta > 0));
     const batch = newId();
     const right = scoreInto(1, plan.right, amt, batch);
+    attachGains(session, game, right, markSince);
     const wrong = scoreInto(-1, plan.wrong, amt, batch, !missCounts(-1, 'wrong', missesFreeNow(game, session)));
     const events = [...right, ...wrong];
     if (!events.length) return;
@@ -1633,7 +1652,7 @@
       [right, 'right'],
       [wrong, 'wrong'],
     ] as const)
-      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v)) pop(p);
+      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v, game)) pop(p);
     // (Each player's name and total, never what they picked.)
     for (const e of events)
       announce(
@@ -3818,7 +3837,7 @@
       return `${stepText(a, !dual)}${inRound(a)}`;
     }
     const here = (e: ScoreEvent) => !e.undone && stepOf(e) === next?.id && session.players.some((p) => p.id === e.playerId);
-    return next ? describeStep(session, session.scoreLog.filter(here), sym, !dual) : null;
+    return next ? describeStep(session, session.scoreLog.filter(here), sym, !dual, game) : null;
   });
   const redoText = $derived.by(() => {
     const from = redoFrom(session, [...undone]);
@@ -3895,7 +3914,7 @@
     stealFollow(events);
     buzzFollow(events, true);
     timerFollow(events, true);
-    return describeStep(session, events, sym, !dual);
+    return describeStep(session, events, sym, !dual, game);
   }
 
   /** One Redo, back the way the Undos went. Returns what it brought back, or null with nothing to redo. */
@@ -3931,7 +3950,7 @@
     stealFollow(events);
     buzzFollow(events, false);
     timerFollow(events, false);
-    return after(events.length ? describeStep(session, events, sym, !dual) : null);
+    return after(events.length ? describeStep(session, events, sym, !dual, game) : null);
   }
 
   function doUndo(): void {
@@ -4002,7 +4021,7 @@
     stealFollow(events);
     buzzFollow(events, false);
     timerFollow(events, false);
-    toast(`Redid ${describeStep(session, events, sym, !dual)}`);
+    toast(`Redid ${describeStep(session, events, sym, !dual, game)}`);
   }
 
   /** 🕘 History's ↷ Redo to here: redo until that row is back. */

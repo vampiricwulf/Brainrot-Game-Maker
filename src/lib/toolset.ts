@@ -129,10 +129,31 @@ function defaultValue(f: StatField): StatValue {
  * opponent counter has one value, whoever it's asked for (a player's own start doesn't count).
  */
 export function statValue(game: Game, session: Session, playerId: string, field: StatField): StatValue {
+  const base = baseValue(game, session, playerId, field);
+  // 🎁 What questions gave them (ScoreEvent.gain), worked out from the score log: an Undo takes it back with the points.
+  const g = field.type === 'number' && !field.owner ? gainSum(session, playerId, field.id) : 0;
+  return g ? (Number(base) || 0) + g : base;
+}
+
+/** A player's value for a field before what questions gave them (statValue less gainSum). */
+function baseValue(game: Game, session: Session, playerId: string, field: StatField): StatValue {
   const v = session.stats?.[ownerKey(field, playerId)]?.[field.id];
   if (v !== undefined) return v;
   const t = field.owner ? undefined : game.players.find((p) => p.id === playerId)?.stats?.[field.id];
   return t !== undefined ? t : defaultValue(field);
+}
+
+/**
+ * 🎁 How much the questions a player got right added to counter `fieldId` (ScoreEvent.gain), over the score changes
+ * still counted. 0 with none.
+ */
+export function gainSum(session: Pick<Session, 'scoreLog'>, playerId: string, fieldId: string): number {
+  let n = 0;
+  for (const e of session.scoreLog) {
+    if (e.undone || e.playerId !== playerId || !e.gain?.stats) continue;
+    for (const g of e.gain.stats) if (g.field === fieldId) n += g.amount;
+  }
+  return n;
 }
 
 export function statNumber(game: Game, session: Session, playerId: string, field: StatField): number {
@@ -158,6 +179,9 @@ export function setStat(session: Session, playerId: string, field: StatField, va
 /** Store a value as it is (not kept within the field's min and max), where the field keeps it (ownerKey). */
 function putStat(session: Session, playerId: string, field: StatField, v: StatValue): void {
   const key = ownerKey(field, playerId);
+  // (What questions gave is kept in the score log: only the rest is stored. See statValue.)
+  const g = field.type === 'number' && !field.owner ? gainSum(session, playerId, field.id) : 0;
+  if (g) v = (Number(v) || 0) - g;
   // Assign first, then read back: with Svelte state proxies, `(x ??= {})[k] = v` would write into the raw object.
   session.stats ??= {};
   session.stats[key] ??= {};
@@ -335,6 +359,39 @@ export function takeItem(session: Session, playerId: string, item: string | null
   }
   for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1);
   return qty - left;
+}
+
+/**
+ * 🎁 The items question rewards gave, kept as the score log says (ScoreEvent.gain): one whose score change counts and
+ * wasn't given yet is given now, one given whose change no longer counts (undone, switched, turned off in 📜 Log, moved
+ * by ⇄ Give to…) is taken back, once each (Session.granted). Run it after anything that changes what counts; it's
+ * idempotent. Returns notes for what couldn't be taken back (traded or used since): "Ann no longer has Key: not taken
+ * back", in `viewer`'s words.
+ */
+export function syncGains(game: Game, session: Session, viewer: Viewer = PANEL_VIEWER): string[] {
+  const notes: string[] = [];
+  const counted = new Map<string, ScoreEvent>();
+  for (const e of session.scoreLog) if (!e.undone && e.gain?.items?.length) counted.set(e.id, e);
+  for (const [id, g] of Object.entries(session.granted ?? {})) {
+    if (counted.has(id)) continue;
+    for (const it of g.items) {
+      const took = takeItem(session, g.player, it.item, it.qty);
+      if (took < it.qty) {
+        const who = session.players.find((p) => p.id === g.player)?.name ?? 'They';
+        notes.push(`${who} no longer has ${itemWords(game, it.item, it.qty - took, viewer, undefined, g.player)}: not taken back`);
+      }
+    }
+    delete session.granted![id];
+  }
+  for (const [id, e] of counted) {
+    if (session.granted?.[id]) continue;
+    const items = e.gain!.items!.filter((it) => itemDef(game, it.item) && it.qty > 0);
+    for (const it of items) giveItem(game, session, e.playerId, it.item, it.qty);
+    session.granted ??= {};
+    session.granted[id] = { player: e.playerId, items: items.map((it) => ({ ...it })) };
+  }
+  if (session.granted && !Object.keys(session.granted).length) delete session.granted;
+  return notes;
 }
 
 /**
@@ -546,7 +603,7 @@ export function sell(game: Game, session: Session, shop: Shop, playerId: string,
 // ---------- Action log (undo for everything that isn't score) ----------
 
 /** The parts of a session the action log can put back. */
-const PARTS = ['stats', 'inventories', 'worlds', 'boardgames', 'stock', 'stageItems', 'uncovered', 'looseEls'] as const;
+const PARTS = ['stats', 'inventories', 'granted', 'worlds', 'boardgames', 'stock', 'stageItems', 'uncovered', 'looseEls'] as const;
 
 /**
  * The game was edited and play goes on with the edits ("Resume with my edits"): the steps forget the boards, screens and
@@ -834,6 +891,8 @@ export function startStep(session: Session, game?: Game): (text: string, quiet?:
     open.delete(before);
     const now = capture(session, game);
     const keys = [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((k) => before[k] !== now[k]);
+    // (Items held and the 🎁 items questions gave go back together: syncGains then still knows what it gave.)
+    if (keys.includes('inventories') && !keys.includes('granted')) keys.push('granted');
     // Steps still under way (the Players dialog's, the live screen editor's) start from this one's result for what it
     // changed: undoing one of them later never takes this one back with it (a phone wager that came in meanwhile).
     for (const b of open) for (const k of keys) b[k] = now[k];

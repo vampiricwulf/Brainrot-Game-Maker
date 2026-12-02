@@ -17,6 +17,7 @@ const read = (path: string) => readFileSync(new URL(path, ROOT), 'utf8');
 const FILES = [
   'src/lib/toolset.ts',
   'src/lib/actions.ts',
+  'src/lib/rewards.ts',
   ...readdirSync(new URL('src/play/rpg/', ROOT))
     .filter((f) => /\.(ts|svelte)$/.test(f) && !f.endsWith('.test.ts'))
     .map((f) => `src/play/rpg/${f}`),

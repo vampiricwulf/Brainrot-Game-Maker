@@ -1356,7 +1356,7 @@
             style:color={p.verdict ? textOn(p.color) : undefined}>{p.who}</span
           >
           <span class="amt"
-            >{p.amount}{#if more.length}<span data-plate-blip>{` · ${more.join(' · ')}`}</span>{/if}</span
+            >{p.amount}{#if more.length}<span data-plate-blip>{`${p.amount ? ' · ' : ''}${more.join(' · ')}`}</span>{/if}</span
           >{:else}<span class="who">{p.text}</span>{/if}
       </div>
     {/each}

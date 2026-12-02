@@ -1,7 +1,8 @@
 // Small rules of hosting a board game (Jeopardy-style), kept apart from Play.svelte so they can be tested: when the
 // countdown stops, how score pops are worded and where they go.
 import type { Overlay, Pop } from '../lib/live';
-import { compactPoints, formatPoints, wordSymbol, type Player, type ScoreEvent, type Session } from '../lib/model';
+import { compactPoints, formatPoints, wordSymbol, type Game, type Player, type ScoreEvent, type Session } from '../lib/model';
+import { rewardParts } from '../lib/rewards';
 import { nameList } from '../lib/session';
 import { medal, ordinal } from '../lib/rank';
 import type { PlateThing } from '../lib/toolset';
@@ -41,25 +42,39 @@ export function missCounts(sign: 1 | -1, verdict: 'right' | 'wrong' | undefined,
  * `verdict`: an answer judged (✔ / ✘), which the pop leads with; the host's own ＋ Award / − Deduct on the board has none.
  * (By the host's mark, not the points: a wrong answer at 0, with no negative scores, takes nothing and is still wrong.)
  */
-export function groupPops(events: ScoreEvent[], players: Player[], sym: string, groupColor: string, verdict?: 'right' | 'wrong'): Omit<Pop, 'id'>[] {
+export function groupPops(
+  events: ScoreEvent[],
+  players: Player[],
+  sym: string,
+  groupColor: string,
+  verdict?: 'right' | 'wrong',
+  game?: Game,
+): Omit<Pop, 'id'>[] {
   const byDelta = new Map<number, ScoreEvent[]>();
   for (const e of events) {
     if (!players.some((p) => p.id === e.playerId)) continue;
     byDelta.set(e.delta, [...(byDelta.get(e.delta) ?? []), e]);
   }
-  const amount = (d: number) => `${d > 0 ? '+' : ''}${formatPoints(d, sym)}`;
+  // (🎁 A right answer worth no points that gave a reward viewers see: no "$0", the reward's words follow the name on the
+  // plates. One all 🔒 hidden keeps its "$0", as any other: never a hint that there's more.)
+  const amount = (d: number, list: ScoreEvent[]) =>
+    d === 0 && verdict === 'right' && game && list.every((e) => rewardParts(game, e.gain).some((x) => !x.hidden))
+      ? ''
+      : `${d > 0 ? '+' : ''}${formatPoints(d, sym)}`;
   const out: Omit<Pop, 'id'>[] = [];
   for (const [delta, list] of byDelta) {
     if (list.length === 1) {
       const p = players.find((x) => x.id === list[0].playerId)!;
-      out.push({ text: `${p.name} ${amount(delta)}`, who: p.name, amount: amount(delta), color: p.color, playerId: p.id, ...(verdict && { verdict }) });
+      const a = amount(delta, list);
+      out.push({ text: a ? `${p.name} ${a}` : p.name, who: p.name, amount: a, color: p.color, playerId: p.id, ...(verdict && { verdict }) });
       continue;
     }
     const everyone = list.length === players.length && players.length > 2;
     const names = nameList(list.map((e) => players.find((p) => p.id === e.playerId)!.name));
     // Too many names to read in one pop: how many instead.
     const who = everyone ? 'Everyone' : names.length > 40 ? `${list.length} players` : names;
-    out.push({ text: `${who} ${amount(delta)}`, who, amount: amount(delta), color: groupColor, ...(verdict && { verdict }) });
+    const a = amount(delta, list);
+    out.push({ text: a ? `${who} ${a}` : who, who, amount: a, color: groupColor, ...(verdict && { verdict }) });
   }
   return out;
 }

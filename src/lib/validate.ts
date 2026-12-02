@@ -46,8 +46,8 @@ import { mediaPath, mediaUsage, onlineCount, slideHasContent, slideMediaIds } fr
 import { toolChosen } from './tools';
 import { placeAt, type Place } from './historylabel';
 import { categoryTooLong } from './boardfit';
-import { statsProblems } from './toolset';
-import { STAGE_VIEWER, statSeenBy } from './visibility';
+import { playerFields, statsProblems } from './toolset';
+import { itemSeenBy, STAGE_VIEWER, statSeenBy } from './visibility';
 import { actionProblem, allActions, objectsWhere } from './refs';
 import { dealSetupProblems, partName } from './deals';
 import type { Verdict } from './shrink/playable';
@@ -448,6 +448,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
       });
     out.push(...partnerProblems(game, round, i, room));
     out.push(...boardChoiceProblems(round, r.name, i));
+    out.push(...rewardProblems(game, round, r.name, i));
   });
   // The tiebreaker once ticked on: a tie at the end offers it as the main button, so an empty one puts a blank slide on stream.
   const tb = game.tiebreaker;
@@ -739,6 +740,70 @@ function boardChoiceProblems(round: BoardRound, name: string, tab: number): Prob
     ...line('same', 'two choices the same', 'warn'),
     ...line('noRight', 'choices but none marked ✔ Right (you judge each answer)', 'info'),
   ];
+}
+
+/**
+ * 🎁 A board's question rewards (its rows', categories' and tiles' onRight) that point nowhere (a counter or item deleted,
+ * none chosen, a counter that isn't a player's own number), or that give a 🔒 host-only counter or a secret item (only a
+ * note: it's given quietly, and its tile's badge leaves it out). Each said once, at the first such place.
+ */
+export function rewardProblems(game: Game, round: BoardRound, name: string, tab: number): Problem[] {
+  const fields = playerFields(game).filter((f) => f.type === 'number');
+  const why = (a: Action): string | null => {
+    const p = actionProblem(game, a);
+    if (p)
+      return p
+        .replace(/^That stat/, 'that counter')
+        .replace(/^That /, 'that ')
+        .replace(/^No stat/, 'no counter')
+        .replace(/^No /, 'no ');
+    return a.do === 'stat' && !fields.some((f) => f.id === a.field) ? 'that counter isn’t each player’s own' : null;
+  };
+  const quiet = (a: Action): boolean =>
+    a.do === 'stat'
+      ? !!fields.find((f) => f.id === a.field && !statSeenBy(f, STAGE_VIEWER))
+      : a.do === 'item' && !!game.items?.some((d) => d.id === a.item && !itemSeenBy(d, STAGE_VIEWER));
+  const bad: { place: Place; why: string }[] = [];
+  const hidden: Place[] = [];
+  // (A counter added by less than 1 gives nothing: judging skips it.)
+  const none: Place[] = [];
+  const check = (list: readonly Action[] | null | undefined, place: Place) => {
+    for (const a of list ?? []) {
+      const w = why(a);
+      if (w) bad.push({ place, why: w });
+      else if (a.do === 'stat' && !(Number(a.amount) >= 1)) none.push(place);
+      else if (quiet(a)) hidden.push(place);
+    }
+  };
+  const values: Place = { tab: 'round', round: round.id, part: { kind: 'values' } };
+  for (const l of round.rowOnRight ?? []) check(l, values);
+  for (const c of round.categories) {
+    check(c.onRight, { tab: 'round', round: round.id, part: { kind: 'category', category: c.id } });
+    for (const cl of c.clues) if (!cl.empty) check(cl.onRight, { tab: 'round', round: round.id, part: { kind: 'clue', category: c.id, clue: cl.id } });
+  }
+  const out: Problem[] = [];
+  if (bad.length)
+    out.push({
+      text: `${name}: ${plural(bad.length, '🎁 reward')} point${bad.length === 1 ? 's' : ''} nowhere (${bad[0].why}): pick another`,
+      tab,
+      level: 'warn',
+      place: bad[0].place,
+    });
+  if (none.length)
+    out.push({
+      text: `${name}: ${plural(none.length, '🎁 reward')} add${none.length === 1 ? 's' : ''} less than 1 to a counter, so ${none.length === 1 ? 'it gives' : 'they give'} nothing: set 1 or more`,
+      tab,
+      level: 'warn',
+      place: none[0],
+    });
+  if (hidden.length)
+    out.push({
+      text: `${name}: ${plural(hidden.length, '🎁 reward')} give${hidden.length === 1 ? 's' : ''} a host-only counter or a secret item: given quietly (viewers see "a counter changed"), and never on its tile`,
+      tab,
+      level: 'info',
+      place: hidden[0],
+    });
+  return out;
 }
 
 /**

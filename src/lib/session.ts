@@ -25,12 +25,15 @@ import {
   takeBack,
 } from './partner';
 import { missesFree, missesFreeNow } from './rules';
+import { gainFor, rewardWords } from './rewards';
+import { panelViewer } from './visibility';
 import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { dropOverCards, repairSentCards } from './sentcards';
 import { dealForViewers, repairDeal } from './deals';
 import {
   categoryLabel,
+  clueOnRight,
   clueValue,
   FINAL_V1_ROUND_ID,
   finalName,
@@ -46,7 +49,9 @@ import {
   playableClues,
   questionSlides,
   repairElement,
+  type Action,
   type BoardRound,
+  type Category,
   type SlideElement,
   type Clue,
   type ClueRef,
@@ -54,6 +59,7 @@ import {
   type FinalAnswer,
   type FinalRound,
   type FinalState,
+  type Gain,
   type Game,
   type Id,
   type PartnerState,
@@ -379,10 +385,12 @@ export const reasonText = (e: Pick<ScoreEvent, 'reason' | 'quiet'>, hide: boolea
 
 /**
  * "+$200 × 3 (Alex, Sam & Jo) · Jeopardy! · Memes $200": what one undo step changed. `hide`: a single window, where a
- * reason says its quiet text.
+ * reason says its quiet text. `game`: with it, what a question gave too (🎁, in one window a hidden one as "a counter").
  */
-export function describeStep(session: Session, events: ScoreEvent[], sym: string, hide = false): string {
+export function describeStep(session: Session, events: ScoreEvent[], sym: string, hide = false, game?: Game): string {
   if (!events.length) return '';
+  const gifts = game ? [...new Set(events.flatMap((e) => (e.gain ? [rewardWords(game, e.gain, panelViewer(hide))] : [])).filter(Boolean))] : [];
+  const gift = gifts.length === 1 ? `🎁 ${gifts[0]}` : gifts.length ? '🎁 rewards' : '';
   const names = nameList(events.map((e) => playerName(session, e.playerId)));
   const why = reasonText(events[0], hide);
   // 🏅 A ranking: its places, best first ("🏅 Scenario 3: Cat 1st +4, Ann 2nd +3"), never a switched verdict.
@@ -402,7 +410,7 @@ export function describeStep(session: Session, events: ScoreEvent[], sym: string
   const net = events.length === 1 ? switchNet(session, events[0]) : null;
   if (net !== null) {
     const now = events[0].right ?? events[0].delta > 0;
-    return `${net > 0 ? '+' : ''}${formatPoints(net, sym)} (${names}, ${now ? '✘ → ✔' : '✔ → ✘'})${why ? ` · ${why}` : ''}`;
+    return `${net > 0 ? '+' : ''}${formatPoints(net, sym)}${gift ? ` · ${gift}` : ''} (${names}, ${now ? '✘ → ✔' : '✔ → ✘'})${why ? ` · ${why}` : ''}`;
   }
   // Misses cost nothing: what it would have taken ("✘ cost nothing (Ann, was −$200)").
   const stake = events[0].stake;
@@ -410,7 +418,9 @@ export function describeStep(session: Session, events: ScoreEvent[], sym: string
     const many = events.length > 1 ? ` × ${events.length}` : '';
     return `✘ cost nothing${many} (${names}, was −${formatPoints(stake, sym)})${why ? ` · ${why}` : ''}`;
   }
-  return `${stepAmount(events, sym)} (${names})${why ? ` · ${why}` : ''}`;
+  // (🎁 Worth no points: what it gave alone.)
+  const amount = gift && events.every((e) => e.delta === 0) ? gift : `${stepAmount(events, sym)}${gift ? ` · ${gift}` : ''}`;
+  return `${amount} (${names})${why ? ` · ${why}` : ''}`;
 }
 
 /** Undo (or restore, if it's fully undone) a whole step from the score log. */
@@ -804,6 +814,7 @@ export function switchVerdict(
   reason: string,
   batchId = newId(),
   round: number | undefined = session.currentRound,
+  rewardSince = since,
 ): ScoreEvent[] | null {
   const mark = clueMarks(session, clueId, since)[playerId];
   if (!mark || mark.right === right) return null;
@@ -816,6 +827,11 @@ export function switchVerdict(
   // (A 0, or nothing left to take with ⚖ Negative scores off: logged all the same, so the mark reads the new verdict.)
   const events = given.length ? given : logZero(session, [playerId], reason, clueId, right, batchId, free ? a : undefined);
   events[0].switched = was.map((e) => e.id);
+  // 🎁 A partner clue's describer stays one (its roles may be gone by now). Switched to ✔: the clue's reward (the ✔
+  // taken back by a switch to ✘ took its reward back with it), unless they still have it on this opening (`rewardSince`).
+  if (was.some((e) => e.noReward)) stampNoReward(session, events, true);
+  if (right) attachGains(session, game, events, rewardSince);
+  else stampNoReward(session, events);
   return events;
 }
 
@@ -837,10 +853,16 @@ export function giveTo(session: Session, ids: Id[], to: Id): ScoreEvent[] {
     return [];
   const batchId = newId();
   const ts = Date.now();
+  // (🎁 A reward moves with the points, unless `to` has the clue's already, or described it: a reward once each.)
+  const kept = (e: ScoreEvent) =>
+    !!e.clueId &&
+    partnerTaker(session, e.clueId, to) &&
+    !session.scoreLog.some((x) => !x.undone && x.clueId === e.clueId && x.playerId === to && (x.gain || x.noReward));
   const out = was.map((e): ScoreEvent => {
+    const { id: _id, ts: _ts, playerId: _p, undone: _u, batchId: _b, picker: _pk, switched: _s, steal: _st, replaces: _r, gain, noReward: _n, ...rest } = e;
+    const moved: ScoreEvent = { ...rest, id: newId(), ts, playerId: to, batchId, switched: [e.id], gave: true, ...(gain && kept(e) ? { gain } : {}) };
     e.undone = true;
-    const { id: _id, ts: _ts, playerId: _p, undone: _u, batchId: _b, picker: _pk, switched: _s, steal: _st, replaces: _r, ...rest } = e;
-    return { ...rest, id: newId(), ts, playerId: to, batchId, switched: [e.id], gave: true };
+    return moved;
   });
   session.scoreLog.push(...out);
   clearRedo(session);
@@ -864,7 +886,8 @@ export function switchPast(session: Session, game: Game, id: Id): ScoreEvent[] |
   // switches to ✔ for the others' share in full, as a ✔ on their chip gives, and, guessing, the board.)
   const lostRace = !mark.right && !mark.delta && !mark.stake && !!s && e.clueId === s.clue && rivalsOn(s) && rivalIds(s).includes(e.playerId);
   const amount = lostRace ? raceShare(session, game, e.playerId) : Math.abs(mark.delta) || (mark.stake ?? 0);
-  const events = switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, amount, e.reason, undefined, round);
+  // (🎁 Its reward once whatever opening it was in: a second ＋ Award switched ✘ and back is no second reward.)
+  const events = switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, amount, e.reason, undefined, round, 0);
   if (events?.length && lostRace && rivalPart(s!) === 'guesser' && awardMovesPicker(game, session.currentRound) && session.currentPickerId !== e.playerId) {
     events[0].picker = { was: session.currentPickerId, now: e.playerId };
     session.currentPickerId = e.playerId;
@@ -984,6 +1007,10 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
     const right = got && !(rivals?.includes(id) && !winners.includes(id));
     events.push(...(scored.length ? scored : logZero(session, [id], reason, s.clue, right, batchId, stake)));
   }
+  // 🎁 Got it: the clue's reward for whoever guessed it (with sides, everyone guessing; each for themselves, whoever got
+  // it first, or the picker when the others describe), never for whoever described it, now or switched later.
+  stampNoReward(session, events);
+  if (got) attachGains(session, game, events, s.at ?? 0);
   // (Each for themselves, the others guessing: whoever got it picks next.)
   const guesser = race === 'guesser' ? winners[0] : roles.guesser;
   if (
@@ -1851,6 +1878,86 @@ export function findClueRef(game: Game, clueId: string): ClueRef | null {
   return null;
 }
 
+/**
+ * 🎁 Question rewards: each of `events` that marks a player right on a board clue gets what the clue also gives
+ * (rewardFor, frozen by gainFor) on it, once per player per opening of the clue (since `since`: a second ＋ Award gives
+ * more points, not a second reward; ⇄ Switch to ✘ and back to ✔ gives it again, as the first one no longer counts).
+ * Not a wheel or dice tile with nothing to ask (it's never judged), nor a partner clue's describer. A miss never gets one.
+ */
+export function attachGains(session: Session, game: Game, events: readonly ScoreEvent[], since = 0): void {
+  stampNoReward(session, events);
+  for (const e of events) {
+    if (e.undone || e.gain || e.noReward || !e.clueId || !(e.right ?? e.delta > 0)) continue;
+    const gain = rewardFor(session, game, e.clueId, e.playerId, since, e.id);
+    if (!gain) continue;
+    // (By id: the log may hold it as a state proxy of `e`, which a write to `e` itself wouldn't reach once read.)
+    e.gain = gain;
+    const kept = session.scoreLog.find((x) => x.id === e.id);
+    if (kept && kept !== e) kept.gain = gain;
+  }
+}
+
+/**
+ * 🎁 What a right answer on clue `clueId` would give player `playerId` now (what attachGains gives, and what the host
+ * panel's ＋ Award and ✔ say): undefined for none: they got it already on this opening (since `since`; `self`: the score
+ * change being given it, not counted), they described the partner clue (now, or as marked: noReward), the clue gives
+ * nothing (or is a wheel or dice tile with nothing to ask), or nothing it gives is left to give (a counter at its max).
+ */
+export function rewardFor(session: Session, game: Game, clueId: string, playerId: string, since = 0, self?: Id): Gain | undefined {
+  // (A partner clue: whoever guessed it, never whoever described it, by ✔ Got it or a ✔ on their chip. A stealer, not
+  // one of them, gets it as on any clue.)
+  if (!partnerTaker(session, clueId, playerId)) return undefined;
+  for (const x of session.scoreLog) {
+    if (x.id === self || x.undone || x.clueId !== clueId || x.playerId !== playerId || x.ts < since) continue;
+    if (x.gain || x.noReward) return undefined;
+  }
+  const ref = findClueRef(game, clueId);
+  const at = ref && getClue(game, ref);
+  if (!ref || !at) return undefined;
+  return gainFor(game, session, tileReward(at.round, at.category, ref.row, at.clue), playerId);
+}
+
+/**
+ * 🎁 What a tile gives for a right answer (clueOnRight), as play gives it: nothing on an empty tile or a wheel or dice
+ * tile with nothing to ask (never judged). The stage's badge, the clue editor's 🎁 chip and rewardFor all go by it.
+ */
+export function tileReward(round: BoardRound, cat: Pick<Category, 'onRight'> | undefined, row: number, clue: Clue): Action[] {
+  return clue.empty || toolOnlyClue(clue) ? [] : clueOnRight(round, cat, row, clue);
+}
+
+/** 🎁 Player `playerId` may get clue `clueId`'s reward as far as its partner clue, while it's up, says (partnerTakers). */
+function partnerTaker(session: Session, clueId: string, playerId: string): boolean {
+  const p = session.partner;
+  const takers = p && p.stage !== 'pick' && p.clue === clueId ? partnerTakers(p) : null;
+  return !takers || !partnerPlayers(p!).some((x) => x.id === playerId) || takers.includes(playerId);
+}
+
+/**
+ * 🎁 Marks of a partner clue's describers, while it's up (✔ or ✘, Got it, Missed or their chip): noReward, so a ⇄ Switch
+ * of them after it closed (its roles gone) still gives them none. `all`: every one of them (a describer's mark switched).
+ */
+export function stampNoReward(session: Session, events: readonly ScoreEvent[], all = false): void {
+  for (const e of events) {
+    if (e.noReward || !e.clueId || (!all && partnerTaker(session, e.clueId, e.playerId))) continue;
+    e.noReward = true;
+    const kept = session.scoreLog.find((x) => x.id === e.id);
+    if (kept && kept !== e) kept.noReward = true;
+  }
+}
+
+/**
+ * 🎁 Who on a partner clue can get its reward: whoever guesses (a team's own describer: the team; sides: everyone
+ * guessing; each for themselves: any of the others racing to guess, as whoever got it first is the one marked right, or,
+ * the others describing, the picker). null: anyone.
+ */
+function partnerTakers(s: PartnerState): Id[] | null {
+  const roles = partnerRoles(s);
+  if (!roles.solo && rivalsOn(s)) return rivalPart(s) === 'guesser' ? rivalIds(s) : s.pickerId ? [s.pickerId] : [];
+  if (describer(s)) return s.pickerId ? [s.pickerId] : null;
+  if (!roles.solo && sidesOn(s)) return partSides(s).guessers;
+  return roles.guesser ? [roles.guesser] : null;
+}
+
 /** Used tiles of a round, in board order (for the host's "Reopen a tile" list). */
 export function usedTiles(session: Session, game: Game, round = session.currentRound): { id: string; ref: ClueRef }[] {
   const out: { id: string; ref: ClueRef }[] = [];
@@ -2136,6 +2243,24 @@ export function migrateSession(session: Session, game: Game): Session {
     if (e.stake !== undefined && !(Number.isSafeInteger(e.stake) && e.stake >= 0 && e.stake <= MAX_POINTS)) delete e.stake;
     const r: unknown = e.rank;
     if (r !== undefined && !(isRecord(r) && typeof r.key === 'string' && !!r.key && Number.isSafeInteger(r.place) && (r.place as number) >= 1)) delete e.rank;
+    // 🎁 A question's reward as given: counters by whole numbers, items by at least 1 (anything else there goes).
+    if (e.gain !== undefined) {
+      const g = savedGain(e.gain);
+      if (g) e.gain = g;
+      else delete e.gain;
+    }
+    if (e.noReward !== undefined && e.noReward !== true) delete e.noReward;
+  }
+  // 🎁 The items questions gave, by score change (syncGains): anything this app can't read goes.
+  if (session.granted !== undefined) {
+    if (!isRecord(session.granted)) delete session.granted;
+    else
+      for (const [id, g] of Object.entries(session.granted as Record<string, unknown>)) {
+        const player = isRecord(g) && typeof g.player === 'string' ? g.player : undefined;
+        const items = player && isRecord(g) ? savedGain({ items: g.items })?.items : undefined;
+        if (player && items) session.granted[id] = { player, items };
+        else delete session.granted[id];
+      }
   }
   // The answers wall names a clue, else there's none (typed answers never go on stage by mistake).
   const wall: unknown = session.answerWall;
@@ -2152,6 +2277,22 @@ export function migrateSession(session: Session, game: Game): Session {
   if (session.phase === 'final') session.currentRound = finalIndex;
   seedIntroduced(session, game);
   return session;
+}
+
+/** A saved 🎁 reward as given (ScoreEvent.gain), put right: undefined when nothing in it can be read. */
+function savedGain(v: unknown): Gain | undefined {
+  if (!isRecord(v)) return undefined;
+  const stats = (Array.isArray(v.stats) ? v.stats : []).filter(
+    (x): x is { field: string; amount: number } => isRecord(x) && typeof x.field === 'string' && Number.isSafeInteger(x.amount) && x.amount !== 0,
+  );
+  const items = (Array.isArray(v.items) ? v.items : []).filter(
+    (x): x is { item: string; qty: number } => isRecord(x) && typeof x.item === 'string' && Number.isSafeInteger(x.qty) && (x.qty as number) > 0,
+  );
+  if (!stats.length && !items.length) return undefined;
+  return {
+    ...(stats.length ? { stats: stats.map((x) => ({ field: x.field, amount: x.amount })) } : {}),
+    ...(items.length ? { items: items.map((x) => ({ item: x.item, qty: x.qty })) } : {}),
+  };
 }
 
 const ITEM_KINDS: unknown[] = ['text', 'image', 'video', 'audio', 'shape', 'embed'];

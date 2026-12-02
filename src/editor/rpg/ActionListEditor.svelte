@@ -16,6 +16,7 @@
   import { isTextField } from '../../lib/undokeys';
   import { announce } from '../../lib/announce';
   import {
+    isRewardAction,
     newId,
     PLAYER_WHEEL,
     setSlideText,
@@ -30,7 +31,7 @@
   } from '../../lib/model';
   import { mediaUrls } from '../../lib/media.svelte';
   import { CUES, type CueKey } from '../../lib/sounds';
-  import { itemDef, itemQty, MAX_UNSTACKED, statFields } from '../../lib/toolset';
+  import { itemDef, itemQty, MAX_UNSTACKED, playerFields, statFields } from '../../lib/toolset';
   import { typedSteps } from '../../lib/actions';
   import { layerLabel } from '../../lib/layerlabel';
   import MediaPicker from '../slide/MediaPicker.svelte';
@@ -47,6 +48,7 @@
     addLabel = '＋ Add button',
     askLabel = 'Host picks who',
     passing = false,
+    reward = false,
   }: {
     actions: Action[] | undefined;
     /** For "Go to" (moves need a world). */
@@ -61,12 +63,18 @@
     askLabel?: string;
     /** Board games: a space's "when passed" buttons (whoever passes it, not whoever landed there). */
     passing?: boolean;
+    /**
+     * 🎁 A question's reward (what a right answer also gives): only a player's own counter added to and an item given, to
+     * whoever got it right (no Who, no take or set).
+     */
+    reward?: boolean;
   } = $props();
   /** The first map with a screen: where a new "Go to a screen" button points (the main map may have none). */
   const firstMap = $derived(world?.maps.find((m) => m.screens.length));
 
   const game = $derived(editedGame());
-  const numbers = $derived(statFields(game).filter((f) => f.type === 'number'));
+  // (A reward goes to a player: their own counters only.)
+  const numbers = $derived((reward ? playerFields(game) : statFields(game)).filter((f) => f.type === 'number'));
   let editing = $state<{ action: Action; which: 'slide' | 'question' | 'answer' } | null>(null);
   /** On a board space, the player its buttons are for (or the ones picked on its card). */
   const spacePlayer = $derived(passing ? 'Whoever passes it' : 'Whoever landed there');
@@ -104,6 +112,8 @@
     ['note', '📝 Host note'],
   ];
   const LABEL = Object.fromEntries(KINDS) as Record<ActionKind, string>;
+  /** 🎁 What a question can also give (its reward's kinds). */
+  const REWARD_KINDS: ActionKind[] = ['stat', 'item'];
   /** Kinds only a board game's spaces have. */
   const BOARD_ONLY: ActionKind[] = ['goto', 'steps', 'skip', 'again'];
 
@@ -111,10 +121,14 @@
     const id = newId();
     switch (kind) {
       case 'stat':
-        // Only number stats can go up or down.
-        return { id, do: 'stat', field: numbers[0]?.id ?? '', op: 'add', amount: -1, who: 'ask' };
+        // Only number stats can go up or down. (A reward: +1, to whoever got it right.)
+        return reward
+          ? { id, do: 'stat', field: numbers[0]?.id ?? '', op: 'add', amount: 1 }
+          : { id, do: 'stat', field: numbers[0]?.id ?? '', op: 'add', amount: -1, who: 'ask' };
       case 'item':
-        return { id, do: 'item', item: game.items?.[0]?.id ?? '', qty: 1, op: 'give', who: 'ask' };
+        return reward
+          ? { id, do: 'item', item: game.items?.[0]?.id ?? '', qty: 1, op: 'give' }
+          : { id, do: 'item', item: game.items?.[0]?.id ?? '', qty: 1, op: 'give', who: 'ask' };
       case 'score':
         return { id, do: 'score', amount: 100, who: 'ask' };
       case 'wheel':
@@ -216,11 +230,23 @@
   function paste(): void {
     // (The same kinds ＋ Add button offers here.)
     const fits = (a: Action) =>
-      BOARD_ONLY.includes(a.do) ? !!board : a.do === 'move' ? !board && !!firstMap : a.do === 'reveal' || a.do === 'hide' ? objects.length > 0 : true;
+      reward
+        ? isRewardAction(a)
+        : BOARD_ONLY.includes(a.do)
+          ? !!board
+          : a.do === 'move'
+            ? !board && !!firstMap
+            : a.do === 'reveal' || a.do === 'hide'
+              ? objects.length > 0
+              : true;
     const copies = copyActions(clipboard.actions.filter(fits));
     const left = clipboard.actions.length - copies.length;
     if (!copies.length) return void toast('Those buttons can’t work here');
     for (const a of copies) {
+      // (🎁 A reward: at least 1, to whoever is judged right.)
+      if (reward && a.do === 'stat') a.amount = Math.max(1, Math.round(Number(a.amount)) || 1);
+      if (reward && a.do === 'item') a.qty = Math.max(1, Math.round(Number(a.qty)) || 1);
+      if (reward && (a.do === 'stat' || a.do === 'item')) delete a.who;
       // Spaces and objects of somewhere else: pick them again here.
       if (a.do === 'goto' && !board?.spaces.some((s) => s.id === a.space) && !board?.zones.some((z) => z.id === a.zone)) a.space = a.zone = undefined;
       if ((a.do === 'reveal' || a.do === 'hide') && !objects.some((o) => o.id === a.object)) a.object = objects[0]?.id;
@@ -249,14 +275,22 @@
     dropMenu(
       e,
       // Board spaces send players to a space (there are no screens); Reveal / Hide need objects on the same screen.
-      KINDS.filter(([k]) => (BOARD_ONLY.includes(k) ? !!board : k === 'move' ? !board : k === 'reveal' || k === 'hide' ? objects.length > 0 : true)).map(
-        ([k, l]) => ({
-          label: l,
-          onclick: () => add(k),
-          disabled: k === 'move' && !firstMap,
-          hint: k === 'move' && !firstMap ? (world ? 'Add a screen to a map first' : 'Add an RPG round (a world of screens) first') : undefined,
-        }),
-      ),
+      KINDS.filter(([k]) =>
+        reward
+          ? REWARD_KINDS.includes(k)
+          : BOARD_ONLY.includes(k)
+            ? !!board
+            : k === 'move'
+              ? !board
+              : k === 'reveal' || k === 'hide'
+                ? objects.length > 0
+                : true,
+      ).map(([k, l]) => ({
+        label: l,
+        onclick: () => add(k),
+        disabled: k === 'move' && !firstMap,
+        hint: k === 'move' && !firstMap ? (world ? 'Add a screen to a map first' : 'Add an RPG round (a world of screens) first') : undefined,
+      })),
     );
   }
 
@@ -337,18 +371,33 @@
             {/if}
             {#each numbers as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
           </select>
-          <select bind:value={a.op} aria-label="Change"><option value="add">add</option><option value="set">set to</option></select>
-          <!-- (Emptied, a number box keeps its number: "HP = null" would set HP to 0.) -->
-          <input
-            type="number"
-            bind:value={() => a.amount, (v) => keepNum(v, (n) => (a.amount = n))}
-            onchange={(e) => shown(e, a.amount)}
-            aria-label="Amount"
-            class="n"
-          />
-          {@render who(a)}
+          {#if reward}
+            <!-- (A reward adds, at least 1, to whoever got it right.) -->
+            <span class="small muted">+</span>
+            <input
+              type="number"
+              min="1"
+              bind:value={() => a.amount, (v) => keepNum(v, (n) => (a.amount = Math.max(1, Math.round(n))))}
+              onchange={(e) => shown(e, a.amount)}
+              aria-label="Amount"
+              class="n"
+            />
+          {:else}
+            <select bind:value={a.op} aria-label="Change"><option value="add">add</option><option value="set">set to</option></select>
+            <!-- (Emptied, a number box keeps its number: "HP = null" would set HP to 0.) -->
+            <input
+              type="number"
+              bind:value={() => a.amount, (v) => keepNum(v, (n) => (a.amount = n))}
+              onchange={(e) => shown(e, a.amount)}
+              aria-label="Amount"
+              class="n"
+            />
+            {@render who(a)}
+          {/if}
         {:else if a.do === 'item'}
-          <select bind:value={a.op} aria-label="Give or take"><option value="give">Give</option><option value="take">Take</option></select>
+          {#if !reward}
+            <select bind:value={a.op} aria-label="Give or take"><option value="give">Give</option><option value="take">Take</option></select>
+          {/if}
           <input
             type="number"
             min="1"
@@ -364,7 +413,7 @@
             {/if}
             {#each game.items ?? [] as it (it.id)}<option value={it.id}>{it.name}</option>{/each}
           </select>
-          {@render who(a)}
+          {#if !reward}{@render who(a)}{/if}
         {:else if a.do === 'score'}
           <input
             type="number"

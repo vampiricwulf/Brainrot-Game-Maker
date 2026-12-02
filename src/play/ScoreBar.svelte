@@ -289,7 +289,7 @@
               style:color={pp.verdict ? textOn(pp.color) : undefined}>{pp.who}</span
             >
             <span class="amt"
-              >{pp.amount}{#if more.length}<span data-plate-blip>{` · ${more.join(' · ')}`}</span>{/if}</span
+              >{pp.amount}{#if more.length}<span data-plate-blip>{`${pp.amount ? ' · ' : ''}${more.join(' · ')}`}</span>{/if}</span
             >{:else}<span class="who">{pp.text}</span>{/if}</span
         >
       {:else}

@@ -24,6 +24,8 @@
   import { endLine, tiebreakLine } from './host/endlines';
   import { movedNew } from './whatmoved.svelte';
   import { clickWord, keyNote, touchScreen } from '../lib/touch.svelte';
+  import { rewardWords } from '../lib/rewards';
+  import { panelViewer } from '../lib/visibility';
   import {
     categoryLabel,
     clueCardWords,
@@ -48,6 +50,7 @@
     findClueRef,
     ownPlayers,
     partnerSteal,
+    rewardFor,
     roundComplete,
     score,
     setScore,
@@ -877,7 +880,24 @@
     const tail = selected.length === 1 && amount && !ddHidden ? `${sign}${formatPoints(Math.abs(amount), sym)}` : '';
     return { head, tail, text: [head, pickedName, tail].filter(Boolean).join(' ') };
   };
-  const awardLabel = $derived(scoreLabel('＋ Award', '+'));
+  /**
+   * 🎁 What the open clue also gives `id` for a right answer now, in this panel's words (in one window it's on stream: a
+   * host-only counter is "a counter", a secret item "an item"). '' once they got it on this opening, for a partner clue's
+   * describer, or for none (as session.ts rewardFor: what a ✔ would give them, a counter at its max left out).
+   */
+  const rewardNow = (id: string): string => {
+    const c = session.phase === 'clue' && info && !own?.setup && session.currentClue ? info : null;
+    if (!c || toolOnly) return '';
+    return rewardWords(game, rewardFor(session, game, c.clue.id, id, partner?.at ?? markSince), panelViewer(!dual));
+  };
+  /** ＋ Award with the reward it gives too ("＋ Award Ann +$1,000 · 🎟 1"): only one player picked. */
+  const awardLabel = $derived.by(() => {
+    const l = scoreLabel('＋ Award', '+');
+    const r = selected.length === 1 ? rewardNow(selected[0]) : '';
+    if (!r) return l;
+    const tail = l.tail ? `${l.tail} · ${r}` : ` ${r}`;
+    return { ...l, tail, text: [l.head, pickedName, l.tail ? `${l.tail} · ${r}` : r].filter(Boolean).join(' ') };
+  });
   const deductLabel = $derived.by(() => {
     const l = scoreLabel('− Deduct', '−');
     // (Misses cost nothing: it marks them wrong and takes nothing.)
@@ -1751,7 +1771,8 @@
                  other one switches the verdict, a slip fixed (the mark taken back, the new one given: Play's award). -->
                 {@const was = marks[p.id]?.right}
                 <!-- (A partner clue: each of the two's own share, a ✘ often 0 for the partner.) -->
-                {@const gets = quickShare(p.id, true) ?? (ddHidden ? '+ the wager' : `+${formatPoints(quickValue, sym)}`)}
+                {@const prize = rewardNow(p.id)}
+                {@const gets = `${quickShare(p.id, true) ?? (ddHidden ? '+ the wager' : `+${formatPoints(quickValue, sym)}`)}${prize ? ` · ${prize}` : ''}`}
                 {@const loses = missLoses(p.id)}
                 <button
                   class="small quick right"

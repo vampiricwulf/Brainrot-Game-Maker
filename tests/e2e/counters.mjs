@@ -22,6 +22,7 @@ import {
   setRoundRule,
   stageBoxIn,
   stored,
+  toastsIn,
   toolsRowIn,
   until,
 } from './helpers.mjs';
@@ -588,6 +589,58 @@ try {
   const headlinesNote = await page.locator('[data-plates-headlines]').innerText();
   assert(headlinesNote.includes('Tickets'), `the Score plates block names the round whose big number is Tickets (${headlinesNote})`);
 
+  section('The editor: 🎁 a row’s “＋ also gives”, and a tile showing the row’s greyed beside its Value');
+  await roundTabsIn(page).first().click();
+  const rowChip = page.locator('[data-row-reward="0"]');
+  await rowChip.waitFor();
+  assert((await rowChip.innerText()).trim() === '＋ also gives', 'each row value has its “＋ also gives” chip (the game has Tickets)');
+  await rowChip.click();
+  const rewardDlg = page.locator('[data-reward-dialog]');
+  await rewardDlg.waitFor();
+  await rewardDlg.getByRole('button', { name: '＋ Counter or item' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '🔢 Change a counter' }).click();
+  const rowReward = async () => (await saved()).rounds?.[0]?.rowOnRight?.[0];
+  await until(async () => (await rowReward())?.[0]?.field === tixId, { timeout: 10_000, every: 100 });
+  const given = (await rowReward())[0];
+  assert(
+    given.do === 'stat' && given.op === 'add' && given.amount === 1 && !given.who,
+    `row 1 gives Tickets +1, to whoever gets it right (${JSON.stringify(given)})`,
+  );
+  assert((await rewardDlg.getByLabel('Who').count()) === 0, 'no Who, Take or Set there');
+  await rewardDlg.getByRole('button', { name: 'Done' }).click();
+  await rewardDlg.waitFor({ state: 'detached' });
+  assert((await rowChip.innerText()).trim().startsWith('🎁'), `the chip says what it gives (${(await rowChip.innerText()).trim()})`);
+  await page.locator('.grid .tile').first().click();
+  const clueDlg = page.getByRole('dialog', { name: 'Edit clue' });
+  await clueDlg.waitFor();
+  const tileReward = clueDlg.locator('[data-clue-reward]');
+  assert(
+    (await tileReward.getAttribute('class'))?.includes('inherited') && (await tileReward.innerText()).includes('1'),
+    `the tile’s 🎁 chip shows the row’s, greyed (${await tileReward.innerText()})`,
+  );
+  // (At 1280 wide the chip fits its row: nothing in it overlaps, nothing past its edge.)
+  const crowded = await tileReward.evaluate((el) => {
+    const row = /** @type {HTMLElement} */ (el.parentElement);
+    const edge = row.getBoundingClientRect().right + 1;
+    const boxes = [...row.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width && r.height);
+    const hit = boxes.some((p, i) =>
+      boxes.some((q, j) => j > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1),
+    );
+    return hit || boxes.some((r) => r.right > edge);
+  });
+  assert(!crowded, 'the 🎁 chip fits beside Value: nothing in its row overlaps or runs past it');
+  await tileReward.click();
+  await rewardDlg.waitFor();
+  await rewardDlg.getByLabel(/None \(ignore/).check();
+  await until(async () => (await saved()).rounds?.[0]?.categories?.[0]?.clues?.[0]?.onRight === null, { timeout: 10_000, every: 100 });
+  assert(true, 'None (ignore the row’s) saves null on the tile');
+  await rewardDlg.getByRole('button', { name: 'Done' }).click();
+  await rewardDlg.waitFor({ state: 'detached' });
+  assert((await tileReward.innerText()).trim() === '🎁 None', 'the chip says None');
+  await page.keyboard.press('Escape');
+  await clueDlg.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: /📊 Stats & items/ }).click();
+
   section('Starting values: each player’s own under their row on ▶ Play (± Starting values), kept with the game, undone in one step');
   assert(
     (await page.locator('[data-starts-pointer]').innerText()).includes('± Starting values'),
@@ -645,6 +698,137 @@ try {
   await hostStarts.getByLabel('Ann starting Doom').fill('3');
   await until(async () => (await saved()).players?.[0]?.stats?.[doomId] === 3, { timeout: 10_000, every: 100 });
   assert(true, 'Ann’s own Doom start is set there, kept with the game');
+
+  section('🎁 Question rewards: a row gives 🎟 1, a tile its own, a 0-point tile the reward alone, a host-only one never drawn');
+  /** What questions gave player `id` of counter `field` so far, as the game in progress was saved. */
+  const gained = async (/** @type {string} */ id, field = 'f_tix') => {
+    const s = (await stored(page))?.session;
+    let n = 0;
+    for (const e of s?.scoreLog ?? []) if (!e.undone && e.playerId === id) for (const g of e.gain?.stats ?? []) if (g.field === field) n += g.amount;
+    return n;
+  };
+  /** Wait until the saved game says Ann has `n` 🎟 from questions. */
+  const annGained = async (/** @type {number} */ n, /** @type {string} */ what) => {
+    await until(async () => (await gained('p1')) === n, { timeout: 10_000, every: 100 });
+    assert(true, what);
+  };
+  let last = 0;
+  await play((game) => {
+    counters(game);
+    const r = game.rounds[0];
+    last = r.values.length - 1;
+    r.dailyDoubleCount = 0;
+    r.partnerCount = 0;
+    for (const c of r.categories) for (const cl of c.clues) cl.type = 'standard';
+    const tix = (/** @type {string} */ id, amount = 1) => ({ id, do: 'stat', field: 'f_tix', op: 'add', amount });
+    r.rowOnRight = r.values.map((/** @type {number} */ _, /** @type {number} */ i) => (i === last ? [tix('rw1')] : null));
+    r.categories[1].clues[last].onRight = [tix('rw2', 3)];
+    r.categories[2].clues[0].value = 0;
+    r.categories[2].clues[0].onRight = [{ id: 'rw3', do: 'item', item: 'i_mario', op: 'give', qty: 1 }];
+    r.categories[3].clues[last].onRight = [
+      { id: 'rw4', do: 'stat', field: 'f_doom', op: 'add', amount: 5 },
+      { id: 'rw5', do: 'item', item: 'i_ring', op: 'give', qty: 1 },
+    ];
+    r.categories[4].clues[last].onRight = null;
+    r.categories[4].clues[0].type = 'dailyDouble';
+    r.categories[4].clues[0].onRight = [tix('rw6', 2)];
+  });
+  const tile = (/** @type {number} */ cat, /** @type {number} */ row) => boardIn(stageBoxIn(page)).locator(`.tile[data-cat="${cat}"][data-row="${row}"]`);
+  const badge = async (/** @type {number} */ cat, /** @type {number} */ row) => {
+    const b = tile(cat, row).locator('[data-tile-reward]');
+    return (await b.count()) ? (await b.innerText()).replace(/\s+/g, ' ').trim() : '';
+  };
+  assert((await badge(0, last)) === '🎁 🎟 1', `the row’s reward is a badge in the corner of its tiles (${await badge(0, last)})`);
+  assert((await badge(1, last)) === '🎁 🎟 3', `a tile’s own reward is its badge (${await badge(1, last)})`);
+  assert((await badge(4, last)) === '', 'a tile with none (the row’s ignored) has no badge');
+  const doomTile = (await tile(3, last).innerText()) + (await tile(3, last).getAttribute('aria-label'));
+  assert((await badge(3, last)) === '' && !/Doom|ring/.test(doomTile), `a host-only counter and a secret item are never drawn (${doomTile})`);
+  const zeroTile = (await tile(2, 0).innerText()).replace(/\s+/g, ' ').trim();
+  assert(zeroTile === 'Mario' && (await badge(2, 0)) === '', `a 0-point tile shows its reward as its face, no “$0” (${zeroTile})`);
+  const value = await tile(0, last).locator('.v').innerText();
+  assert(value === '$1,000', `the value keeps its place and its words (${value})`);
+  // (The badge sits over its tile: a tile with one is the size of one without, and the board the stage's.)
+  const [withBadge, without, zeroBox] = await Promise.all([tile(0, last).boundingBox(), tile(4, last).boundingBox(), tile(2, 0).boundingBox()]);
+  assert(
+    !!withBadge &&
+      !!without &&
+      !!zeroBox &&
+      [without, zeroBox].every((b) => Math.abs(b.width - withBadge.width) < 1 && Math.abs(b.height - withBadge.height) < 1),
+    `tiles keep their size with a badge or a reward face (${JSON.stringify([withBadge, without, zeroBox])})`,
+  );
+
+  await tile(0, last).click();
+  await stageBoxIn(page).locator('.slide-area').first().waitFor();
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('1');
+  const awardButton = awardRowIn(page).getByRole('button', { name: /Award/ });
+  await until(async () => /· 🎟 1$/.test((await awardButton.getAttribute('aria-label')) ?? ''));
+  assert(true, `＋ Award names the reward: “${await awardButton.getAttribute('aria-label')}”`);
+  await awardButton.click();
+  const verdictPop = stageBoxIn(page).locator('.pops .pop', { hasText: 'Ann' }).last();
+  await verdictPop.locator('[data-plate-blip]').waitFor();
+  const popText = (await verdictPop.innerText()).replace(/\s+/g, ' ').trim();
+  assert(/^✔ Ann \+\$1,000 · 🎟 \+1$/.test(popText), `one pop: “${popText}”`);
+  await annGained(1, '✔ gives Ann 🎟 1');
+  await page.keyboard.press('Control+z');
+  await annGained(0, 'Ctrl+Z takes it back with the points');
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('1');
+  await awardButton.click();
+  await annGained(1, '＋ Award again gives it again');
+  await page.getByRole('button', { name: /^Wrong: Ann( |$)/ }).click();
+  await annGained(0, '⇄ Switch to ✘ takes it back');
+  await page.keyboard.press('Control+z');
+  await annGained(1, 'Ctrl+Z of the switch gives it back');
+  await page.keyboard.press('Escape');
+  await plates().first().waitFor();
+  await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('3'));
+  assert((await badge(0, last)) === '', 'Ann’s plate reads 🎟 3, and the played tile’s badge is gone');
+
+  await tile(2, 0).click();
+  await stageBoxIn(page).locator('.slide-area').first().waitFor();
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('2');
+  await awardButton.click();
+  await page.keyboard.press('Escape');
+  await plates().first().waitFor();
+  await rows().nth(1).locator('[data-plate-chip="item"]', { hasText: 'Mario' }).waitFor();
+  assert(true, 'the 0-point tile gives Bob a Mario, on his plate');
+
+  await tile(3, last).click();
+  await stageBoxIn(page).locator('.slide-area').first().waitFor();
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('3');
+  const hushed = (await awardButton.getAttribute('aria-label')) ?? '';
+  assert(/a counter · an item$/.test(hushed) && !/Doom|ring/.test(hushed), `in one window ＋ Award says “a counter · an item”, never their names (${hushed})`);
+  await awardButton.click();
+  await until(async () => (await gained('p3', 'f_doom')) === 5, { timeout: 10_000, every: 100 });
+  const onStream = (await stageBoxIn(page).innerText()) + (await hostPanelIn(page).innerText());
+  assert(!/Doom|Cursed ring/.test(onStream), 'Cy gets the host-only Doom and the secret ring, and neither is named on stream');
+  // (Its undo step's toast and its Redo say them as "a counter" / "an item" too.)
+  await page.keyboard.press('Control+z');
+  await until(async () => (await gained('p3', 'f_doom')) === 0, { timeout: 10_000, every: 100 });
+  const undoWords = await toastsIn(page).last().innerText();
+  assert(/a counter · an item/.test(undoWords) && !/Doom|ring/.test(undoWords), `the undo toast keeps them quiet (${undoWords})`);
+  await page.keyboard.press('Control+y');
+  await until(async () => (await gained('p3', 'f_doom')) === 5, { timeout: 10_000, every: 100 });
+  const pageWords = await page.locator('body').innerText();
+  assert(!/Doom|Cursed ring/.test(pageWords), 'Ctrl+Y gives them back, still unnamed anywhere in the window');
+  await page.keyboard.press('Escape');
+  await plates().first().waitFor();
+
+  // A Daily Double's right answer: the wager, and the reward with it.
+  await tile(4, 0).click();
+  const dd = hostPanelIn(page).locator('[data-dd]');
+  await dd.waitFor();
+  await dd.locator('[data-dd-names] button.chip', { hasText: 'Ann' }).click();
+  await dd.locator('input[type=number]').fill('300');
+  await hostPanelIn(page).getByRole('button', { name: 'Show question ▶' }).click();
+  await stageBoxIn(page).locator('.slide-area').first().waitFor();
+  await page.getByRole('button', { name: /^Right: Ann( |$)/ }).click();
+  await annGained(3, 'a Daily Double’s ✔ gives Ann its 🎟 2 with the wager');
+  await page.keyboard.press('Escape');
+  await plates().first().waitFor();
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {
