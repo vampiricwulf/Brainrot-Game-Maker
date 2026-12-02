@@ -1032,6 +1032,12 @@ export function setPicker(session: Session, playerId: string | undefined, how = 
   logged(session, who ? `${who} picks next${how}` : 'No picker', () => (session.currentPickerId = playerId));
 }
 
+/** ⏭ Next picker (Shift+P): the seat after the picker picks (the last wraps round; nobody yet: the first), as a step. */
+export function nextPicker(session: Session): void {
+  const next = nextInTurn(turnOrderOf(session), session.currentPickerId);
+  if (next) setPicker(session, next);
+}
+
 // ---------- Worn items ----------
 
 /** Where each slot's items go on the avatar by default (avatar sizes from its center). */

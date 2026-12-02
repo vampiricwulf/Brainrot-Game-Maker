@@ -59,6 +59,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['0', 'Select everyone, or no one (buzzer mode, during a clue: reset the buzzers)'],
       ['Enter / Shift+Enter', 'Award / deduct the amount to the selected players'],
       ['P then 1 – 9', 'Make player N the current picker'],
+      ['Shift+P', 'Next picker: the seat after the picker picks (the last one wraps round to the first)'],
       [
         'Esc',
         'Close the log, a tool, Who was who or a card; on a clue: back to the board, the tile used up (with no points given and the answer not shown: put back, still to play); else clear the selection',

@@ -263,6 +263,7 @@
     redoFrom,
     revealStep,
     setPicker,
+    nextPicker,
     stepText,
     undoAction,
     whoWasWhoStep,
@@ -270,7 +271,7 @@
   } from '../lib/toolset';
   import { awardVerdict, groupPops, missCounts, stopsTimer } from './flow';
   import { missesFreeNow } from '../lib/rules';
-  import { awardMovesPicker } from '../lib/picker';
+  import { awardMovesPicker, pickerPolicy } from '../lib/picker';
   import { nextUndo, redoStepBlocker, stillUndone, type TimelineRow } from '../lib/timeline';
   import {
     addLive,
@@ -3394,6 +3395,17 @@
   }
 
   /** Same players (names, colors and pictures) at 0 and a fresh board, via the pre-game screen. */
+  /**
+   * ⏭ Next picker (Shift+P, the status line's ⏭): the seat after the picker picks, as a step. Not on a tile of a round
+   * played in seat order: its close passes the pick on from whoever picked it.
+   */
+  function nextPickerNow(): void {
+    if (session.phase === 'clue' && pickerPolicy(game, session.currentRound) === 'seat') return hint('In seat order, the pick passes on as the tile closes');
+    nextPicker(session);
+    const p = session.players.find((x) => x.id === session.currentPickerId);
+    if (p) announce(`${p.name} picks next`);
+  }
+
   function rematch(): void {
     // Until the rematch starts, the finished game stays viewable from the editor ("View results").
     app.resumable = { game: $state.snapshot(game), session: $state.snapshot(session), savedAt: Date.now() };
@@ -5673,7 +5685,9 @@
         if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
         break;
       case 'p':
-        pickerPending = true;
+        // Shift+P: ⏭ the next seat picks (as the status line's ⏭ Next picker), as a step; P then a number: that player.
+        if (e.shiftKey) nextPickerNow();
+        else pickerPending = true;
         break;
       case 'l':
         showLog = !showLog;
@@ -6626,6 +6640,7 @@
         passedIds={passed.map((x) => x.seatId)}
         {allPassed}
         onrolloff={(ids) => rolloff(ids, game.settings.rollOffDie || 20, 'tiebreak')}
+        onnextpicker={nextPickerNow}
         onwhofirst={() =>
           !toolBusy() &&
           rolloff(

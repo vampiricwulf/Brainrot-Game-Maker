@@ -10,6 +10,7 @@
   import { announce, announceChanges } from '../lib/announce';
   import { scrollMore } from '../lib/scrollmore';
   import { textOn } from '../lib/colors';
+  import { pickerPolicy, pickerSays } from '../lib/picker';
   import { hostSlots, offerMenu, panelGuard, type HostAsk, type NextAction, type PlayerVerb, type PlayerVerbs } from './host/slots.svelte';
   import { verdictVerbs } from './playermenu';
   import type { StageItem } from './host/stagemenu';
@@ -172,6 +173,7 @@
     onjudge,
     onrolloff,
     onwhofirst,
+    onnextpicker,
     onlog,
     logOpen = false,
     onplayers,
@@ -325,6 +327,8 @@
     onrolloff?: (ids: string[]) => void;
     /** 🏁 Roll for it (the board's "Who picks first?"): everyone rolls for who picks first. */
     onwhofirst?: () => void;
+    /** ⏭ Next picker (Shift+P): the next seat picks (a round played in seat order or alternately). */
+    onnextpicker?: () => void;
     /** Open or close the 📜 Log (with a tab: open it on that tab). */
     onlog: (tab?: LogTab) => void;
     /** The 📜 Log is open (its button shows it pressed). */
@@ -1387,15 +1391,30 @@
       {:else}
         <!-- (The tile the keys are on, named: Enter opens it. Left out of what's said: the tile says it itself.) -->
         {@const keys = touchScreen.on ? '' : keyTileName ? `Enter opens ${keyTileName} · arrows move` : '(arrows + Enter)'}
-        <!-- Who picks, in words (not a secret: the stage's plate glows for them too). Nobody yet on a fresh board with two
-             or more players: who picks first, rolled for or starred. -->
+        <!-- Who picks, in words, with the round's rule (picker.ts; not a secret: the stage's plate glows for them too).
+             Nobody yet on a fresh board with two or more players: who picks first, rolled for or starred (not in a round
+             played in seat order: its first seat picks). -->
         {@const picker = session.players.find((p) => p.id === session.currentPickerId)}
+        {@const policy = pickerPolicy(game, session.currentRound)}
+        {@const turns = (policy === 'seat' || policy === 'alternate') && session.players.length >= 2 && !!onnextpicker}
         {#if picker}
-          {@const say = `${picker.name} picks · pick a tile`}
+          {@const say = `${pickerSays(game, session) ?? `${picker.name} picks`} · pick a tile`}
           <span class="muted how" title={keys ? `${say} ${keys}` : say} use:tinyCut
-            >{picker.name} picks · pick a tile{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
+            >{say}{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
+          >{#if turns}<button
+              class="small ghost"
+              data-next-picker
+              onclick={onnextpicker}
+              aria-label="Next picker"
+              title="Next picker: the next seat picks (Shift+P)">⏭</button
+            >{/if}
+        {:else if turns && policy === 'seat'}
+          <span class="muted how" title="Nobody picks: ⏭ the first seat picks (Shift+P){keys ? ` · ${keys}` : ''}" use:tinyCut
+            >Nobody picks <button class="small ghost" data-next-picker onclick={onnextpicker} title="Next picker: the first seat picks (Shift+P)"
+              >⏭ Next picker</button
+            >{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
           >
-        {:else if session.players.length >= 2 && !used.length}
+        {:else if session.players.length >= 2 && !used.length && policy !== 'seat'}
           <span
             class="muted how"
             title="Who picks first? 🏁 Roll for it, or ★ a {teams ? 'team' : 'player'} (right-click them, or P then their number){keys ? ` · ${keys}` : ''}"

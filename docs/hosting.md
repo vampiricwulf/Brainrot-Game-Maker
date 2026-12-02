@@ -17,7 +17,8 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 - `Ctrl+Z` and `Ctrl+Y` undo and redo changes on this screen.
 - Who picks first: once the board is up, the status line asks "Who picks first? 🏁 Roll for it · or ★ a player" until
   someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the picker**, or
-  `P` then their number). After that it says who picks: "Maya picks · pick a tile".
+  `P` then their number). After that it says who picks: "Maya picks · pick a tile". `Shift+P` passes the pick to the
+  next player (the last one wraps round to the first).
 
 ### Rules
 

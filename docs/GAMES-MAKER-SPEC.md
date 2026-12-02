@@ -820,6 +820,7 @@ Everything the host can do without prep:
 | I | Open the selected player's sheet |
 | O | Open the shop for the current screen (roll-off moves to Shift+O in RPG rounds) |
 | P then 1–9 | Make player N the picker (as today) |
+| Shift+P | Next picker: the seat after the picker (⏭ in a seat-order round's status line) |
 | 1–9 | Select players (as today) |
 | Enter / Shift+Enter | Award/deduct score (as today) |
 | W / D / T / S / L / H / F / A / Space / Ctrl+Z | As today (wheel, dice, timer, scoreboard, log, hide controls, full screen, audience, media, undo) |

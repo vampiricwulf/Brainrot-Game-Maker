@@ -54,6 +54,7 @@ import {
   sell,
   sellPrice,
   setPicker,
+  nextPicker,
   setStat,
   statValue,
   stockLeft,
@@ -1256,6 +1257,26 @@ describe('Who picks after a clue closes: the round’s picker policy', () => {
     goToRound(session, game, 0);
     removePlayer(session, 'a', game);
     expect(session.currentPickerId).toBeUndefined();
+  });
+
+  it('⏭ Next picker (Shift+P): the next seat picks, wrapping round, as one step; nobody picking yet: the first seat', () => {
+    const { game, session } = seats('seat');
+    const steps = session.actionLog?.length ?? 0;
+    nextPicker(session);
+    expect(session.currentPickerId).toBe('a');
+    nextPicker(session);
+    nextPicker(session);
+    expect(session.currentPickerId).toBe('c');
+    nextPicker(session);
+    expect(session.currentPickerId).toBe('a');
+    expect(session.actionLog!.length - steps).toBe(4);
+    expect(lastAction(session)?.text).toBe('Ann picks next');
+    undoAction(session, game);
+    expect(session.currentPickerId).toBe('c');
+    // (Nobody to pick: no step.)
+    session.players = [];
+    nextPicker(session);
+    expect(session.actionLog!.length - steps).toBe(3);
   });
 
   it('seatFirst: a seat round played first, unless a picker is starred already', () => {

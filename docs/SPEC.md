@@ -764,7 +764,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    passes it to the seat after whoever picked the tile (the last seat wraps round to the first), the first seat picks as
    the round is first entered, and a picker who leaves passes it to the next seat; `alternate`, a right answer takes
    it, and after a clue nobody got right the seat after whoever picked it. ↩ Put back and ✓ Mark as played never move
-   it, and Ctrl+Z on the close gives it back.
+   it, and Ctrl+Z on the close gives it back. The status line says the rule: "Maya picks (in seat order: Sam next)",
+   "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", with **⏭** (Next picker) in
+   seat-order and alternate rounds; a seat-order round never asks "Who picks first?" (with nobody picking, it offers
+   ⏭ Next picker). `Shift+P` (⏭ Next picker) passes the pick to the seat after the picker, the last wrapping round,
+   as one step (on a seat-order round's open tile it says the pick passes on as the tile closes).
 
 ### 6.2 Display modes (toggleable live)
 The mode isn't saved with the game: it's dual while the audience window is open.
@@ -1744,6 +1748,7 @@ moves something adds its line there. The main keys:
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🎲 Roll for it, never asking) · `S` scoreboard overlay | Tools |
 | `U` | Buzzer mode: open the buzzers |
 | `P`, then `1`–`9` | Set current picker to player N |
+| `Shift+P` | Next picker: the seat after the picker (the last wraps round to the first) |
 | `Ctrl+Z` / `Ctrl+Shift+Z` (`Ctrl+Y`) | Undo / redo (scores, moves, tiles, the Final…). On a clue with nothing in it to undo yet, `Ctrl+Z` for a step from before it asks first ("Undo Sports $1,000 marked as played (from before this clue)? Ctrl+Z again") |
 | `A` / `Shift+A` | Open or focus the audience window / the scores-only window |
 | `L` · `H` · `F` · `?` | Log · hide host controls · full-screen · the key list |

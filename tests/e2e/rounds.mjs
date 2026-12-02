@@ -295,6 +295,13 @@ try {
   assert(!(await statusLineIn(page).innerText()).includes('Who picks first?'), 'with a picker, it no longer asks who picks first');
   await page.keyboard.press('Control+z');
   await until(async () => (await statusLineIn(page).innerText()).includes('Who picks first?'), 'Ctrl+Z takes the picker back: who picks first again');
+  // Shift+P (⏭ Next picker): with nobody picking, the first seat picks; Ctrl+Z takes it back. (Here the scorer picks
+  // next, so the status line has no ⏭: that's for rounds played in seat order.)
+  await page.keyboard.press('Shift+P');
+  await until(async () => (await statusLineIn(page).innerText()).includes(`${firstName} picks · pick a tile`), 'Shift+P: the first seat picks');
+  assert((await statusLineIn(page).locator('[data-next-picker]').count()) === 0, 'a round where the scorer picks next has no ⏭ in the status line');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await statusLineIn(page).innerText()).includes('Who picks first?'), 'Ctrl+Z takes Shift+P’s picker back');
   // 🏁 Roll for it: everyone rolls (🏁 Who goes first on stage), and the winner picks.
   await statusLineIn(page).getByRole('button', { name: '🏁 Roll for it' }).click();
   await stageBoxIn(page).locator('.ov').waitFor();
@@ -709,6 +716,64 @@ try {
   await p2.keyboard.press('n');
   await toastsIn(p2, { hasText: 'Round complete: click Old Final ▶ to go on' }).waitFor();
   assert((await boardIn(stageBoxIn(p2)).count()) === 1, 'N on a played-out board says to click Old Final ▶ to go on (the board stays)');
+
+  // A board round played in seat order (its `picker`, set in a saved game): the first seat picks, never "Who picks first?",
+  // the status line says the rule, and ▦ Done passes the pick on (Ctrl+Z gives it back); ⏭ and Shift+P pass it by hand.
+  const seatGame = {
+    id: 'seats',
+    version: 2,
+    title: 'Seat Game',
+    settings: { roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' } },
+    players: ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b', '#4363d8'][i] })),
+    media: [],
+    audio: {},
+    wheels: [],
+    dice: [],
+    theme: {},
+    rounds: [
+      {
+        id: 'r1',
+        name: 'Seats',
+        mode: 'board',
+        picker: 'seat',
+        values: [100],
+        categories: ['Cats', 'Dogs'].map((title, i) => ({
+          id: `c${i}`,
+          title,
+          clues: [{ id: `k${i}`, value: null, type: 'standard', questionSlide: text(`Q${i}`), answerSlide: text(`A${i}`) }],
+        })),
+      },
+    ],
+  };
+  writeFileSync(resultsPath('seat-game.json'), JSON.stringify(seatGame));
+  const seatCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const p3 = await seatCtx.newPage();
+  p3.on('pageerror', (e) => errors.push(e.message));
+  await p3.goto(pathToFileURL(file).href);
+  await openGameFile(p3, resultsPath('seat-game.json'));
+  await p3.waitForFunction(() => document.querySelector('input.title')?.value === 'Seat Game');
+  await p3.getByRole('button', { name: '▶ Play' }).click();
+  await p3.getByRole('button', { name: 'Start game ▶' }).click();
+  const seatLine = () => statusLineIn(p3).innerText();
+  await until(async () => (await seatLine()).includes('Ann picks (in seat order: Bob next) · pick a tile'), 'a seat round: the first seat picks');
+  assert(!(await seatLine()).includes('Who picks first?'), 'a round played in seat order never asks who picks first');
+  await boardTilesIn(boardIn(stageBoxIn(p3)))
+    .first()
+    .click();
+  await mainButton(p3, '👁 Reveal answer').click();
+  await mainButton(p3, /Done/).click();
+  await until(async () => (await seatLine()).includes('Bob picks (in seat order: Cat next)'), '▦ Done passes the pick to the next seat');
+  await p3.keyboard.press('Control+z');
+  // (The tile opens again as it was: ↩ Put back leaves the pick where Ctrl+Z put it.)
+  await mainButton(p3, /Done/).waitFor();
+  await p3.keyboard.press('Shift+Escape');
+  await until(async () => (await seatLine()).includes('Ann picks'), 'Ctrl+Z on the close gives the pick back (the tile put back)');
+  await statusLineIn(p3).locator('[data-next-picker]').click();
+  await until(async () => (await seatLine()).includes('Bob picks'), '⏭ passes the pick to the next seat');
+  await p3.keyboard.press('Shift+P');
+  await p3.keyboard.press('Shift+P');
+  await until(async () => (await seatLine()).includes('Ann picks'), 'Shift+P twice more: the last seat wraps round to the first');
+  await seatCtx.close();
   await fresh.close();
 
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

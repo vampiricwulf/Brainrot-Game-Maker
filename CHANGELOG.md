@@ -16,6 +16,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- **Shift+P** passes the pick to the next player (the last one wraps round to the first), as one step Ctrl+Z takes back.
+
 - ⚖ Game rules › **Classic Final: players at 0 or less sit it out**, for games with a Final: as on TV, whatever each Final's own "players at 0 or less can play it" box says. Their wager row says "sits out: classic rules", and you can still tick them in.
 
 - ⚖ Game rules › **Misses cost nothing**: a wrong answer takes no points. ✘, a Daily Double's miss, a partner clue's ✘ Missed and a wrong Final mark the player wrong (still locked out of the buzzers) and pop "✘ Ann $0"; the buttons say $0, the Log says "✘ cost nothing (was −$200)", and ⇄ Switch to ✔ gives the points. − Deduct with no question up, ✎ Set the score…, the shop and wheels, dice and buttons that take points still lower scores (✅ Before you start warns about those). The Final shows ✘ WRONG · $0.
