@@ -1639,6 +1639,19 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   `settings.rollOffDie` (d20 default) and can be changed in the dialog. The host can include or exclude players
   before rolling (e.g. only the tied players at Final, or a tiebreaker between two). The roll-off is written to the roll log.
   - **Result**: the winner becomes the **current picker**.
+- **🏅 Rank** (`Shift+Q`, or 🏅 Rank on the tools row; not in a Final, at the end or before a round starts): the Rank
+  row takes the Amount row's place (or the folded ± Adjust score's), one line at its height, so the stage keeps its
+  size. Its heading is what viewers can read: a ranked cover's label, else the open clue's name, else the round's. The
+  number keys place players best first (again: out), `=` ties the last one with the one before (a shared place, the
+  next one skipped: 1, 1, 3), `Backspace` takes the last off, `Enter` gives, `Esc` closes. Anyone left unplaced sat
+  out: no place, no event. Points come from the round's `placement`, else the game's, else N down to 1 (N: those
+  placed); places past the table get 0 (logged all the same). `applyRank` (session.ts) logs them as ONE step with
+  `rank: {key, place}` and no `clueId` (no verdict on the clue: ✔ / ✘, ↩ Put back and the clue's marks ignore it), the
+  reason "🏅 heading", and the 📜 Log tells it as one line ("🏅 Scenario 3: Cat 1st +4, Ann 2nd +3"). Ranking the same
+  `key` (rank.ts rankKey: a cover, a clue, or the round) again replaces the ranking before: it's taken back, the new
+  one's first event lists it in `switched`, and an Undo brings it back. A ranking always counts whole, and only one per
+  key: 📜 Log's ↷ Restore of one of its events brings back all of it and takes back any other; ⇄ Give to… and ⇄ Switch
+  leave its events alone. Each ranked plate gets a pop with its medal ("🥇 Cy +4"; a place worth nothing: "Di 4th").
 - **Current picker marker**: the score bar highlights the player who picks the next clue (a glowing outline or arrow in
   their color). The host can move it anytime by clicking a player's name plate, or with `P` then the player's number. Optional
   setting: after an award, move the marker automatically to the player who was awarded (TV-style control of the board).
@@ -1759,6 +1772,7 @@ moves something adds its line there. The main keys:
 | `U` | Buzzer mode: open the buzzers |
 | `P`, then `1`–`9` | Set current picker to player N |
 | `Shift+P` | Next picker: the seat after the picker (the last wraps round to the first) |
+| `Shift+Q` | 🏅 Rank (§6.6): then `1`–`9` place players best first, `=` ties, `Backspace` takes the last off, `Enter` gives the points as one step, `Esc` closes |
 | `Ctrl+Z` / `Ctrl+Shift+Z` (`Ctrl+Y`) | Undo / redo (scores, moves, tiles, the Final…). On a clue with nothing in it to undo yet, `Ctrl+Z` for a step from before it asks first ("Undo Sports $1,000 marked as played (from before this clue)? Ctrl+Z again") |
 | `A` / `Shift+A` | Open or focus the audience window / the scores-only window |
 | `L` · `H` · `F` · `?` | Log · hide host controls · full-screen · the key list |

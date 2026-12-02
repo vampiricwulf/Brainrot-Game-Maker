@@ -61,6 +61,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['P then 1 – 9', 'Make player N the current picker'],
       ['Shift+P', 'Next picker: the seat after the picker picks (the last one wraps round to the first)'],
       [
+        'Shift+Q',
+        '🏅 Rank: place the players best first (their numbers, again takes one out; = ties with the one before; Backspace takes the last off; anyone left out sat out), then Enter gives the placement points as one step. Esc: nothing given',
+      ],
+      [
         'Esc',
         'Close the log, a tool, Who was who or a card; on a clue: back to the board, the tile used up (with no points given and the answer not shown: put back, still to play); else clear the selection',
       ],

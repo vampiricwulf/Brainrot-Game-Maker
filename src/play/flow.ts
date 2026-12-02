@@ -3,6 +3,7 @@
 import type { Overlay, Pop } from '../lib/live';
 import { compactPoints, formatPoints, wordSymbol, type Player, type ScoreEvent, type Session } from '../lib/model';
 import { nameList } from '../lib/session';
+import { medal, ordinal } from '../lib/rank';
 
 /**
  * The countdown has done its job: a right answer during a clue (or the tiebreaker), or the answer going up. A wrong
@@ -58,6 +59,24 @@ export function groupPops(events: ScoreEvent[], players: Player[], sym: string, 
     // Too many names to read in one pop: how many instead.
     const who = everyone ? 'Everyone' : names.length > 40 ? `${list.length} players` : names;
     out.push({ text: `${who} ${amount(delta)}`, who, amount: amount(delta), color: groupColor, ...(verdict && { verdict }) });
+  }
+  return out;
+}
+
+/**
+ * 🏅 Rank's pops: one over each ranked player's plate, led by their medal for the first three places ("🥇 Cy +$5"); a
+ * place with no points says the place ("Di 4th"). Players who sat out get none. (No new strip on the stage: the medals
+ * are in the pops.)
+ */
+export function rankPops(events: ScoreEvent[], players: Player[], sym: string): Omit<Pop, 'id'>[] {
+  const out: Omit<Pop, 'id'>[] = [];
+  for (const e of events) {
+    const p = players.find((x) => x.id === e.playerId);
+    if (!p || !e.rank) continue;
+    const m = medal(e.rank.place);
+    const who = m ? `${m} ${p.name}` : p.name;
+    const amount = e.delta ? `${e.delta > 0 ? '+' : ''}${formatPoints(e.delta, sym)}` : ordinal(e.rank.place);
+    out.push({ text: `${who} ${amount}`, who, amount, color: p.color, playerId: p.id });
   }
   return out;
 }

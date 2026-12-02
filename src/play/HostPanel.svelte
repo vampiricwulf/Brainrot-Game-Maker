@@ -194,6 +194,7 @@
     passedIds = [],
     allPassed = false,
     buzzExtra,
+    rankRow,
     inQueue = [],
     phoneChip,
     boxMenu = $bindable(null),
@@ -366,6 +367,11 @@
     allPassed?: boolean;
     /** Buzzer mode: what phones add to the buzzer row (later buzzes, the phones' status). */
     buzzExtra?: Snippet;
+    /**
+     * 🏅 Rank, open (Play's RankRow): it takes the Amount row's place (or the folded one's: ± Adjust score), at its height,
+     * so the stage keeps its size.
+     */
+    rankRow?: Snippet;
     /** The players in the buzz order buzzExtra lists (those who missed struck out there, so not named again here). */
     inQueue?: string[];
     /** Phone buzzers: the "📱 3/4" chip (its list of phones). */
@@ -2041,7 +2047,15 @@
            steps at its right end (see flowEnd); the Amount row is it while that's open (below). On PARTNER UP! ↩ Put back
            alone (a Daily Double's splash has its own row for it: the ⭐ box's Wager row, its whole room). -->
       <!-- (Not for a folded Amount row alone in an RPG or board-game round: its ± Adjust score is in the tools row.) -->
-      {#if !showAward && (session.intro || (session.phase === 'clue' && !ddWager) || session.phase === 'tiebreaker' || session.phase === 'slides' || (scoring && !roundFold))}
+      <!-- 🏅 Rank: the Amount row's place (the folded one's too), one line at its height. -->
+      {#snippet rankSlot()}
+        <div class="row award rankrow" class:flowrow={session.phase === 'clue'} data-flowrow data-rank-row role="group" aria-label="🏅 Rank">
+          {@render rankRow?.()}
+        </div>
+      {/snippet}
+      {#if rankRow && !showAward}
+        {@render rankSlot()}
+      {:else if !showAward && (session.intro || (session.phase === 'clue' && !ddWager) || session.phase === 'tiebreaker' || session.phase === 'slides' || (scoring && !roundFold))}
         <div class="row flow" class:flowrow={session.phase === 'clue' || session.phase === 'tiebreaker'} data-flowrow>
           {#if session.phase === 'clue' && info}{@render putBack()}{/if}
           {@render rowOwn()}
@@ -2109,90 +2123,94 @@
             {/if}
           </div>
         {/if}
-        <div class="row award" data-award-row class:flowrow={session.phase === 'clue' || session.phase === 'tiebreaker'} data-flowrow>
-          {#if session.phase === 'clue' && info}{@render putBack()}{/if}
-          <!-- (A phone on its side, in the column beside the stage: the word is the box's placeholder instead.) -->
-          <label class="check">
-            <span class="amt">Amount</span>
-            <input
-              type="number"
-              min="0"
-              bind:value={() => (ddHidden ? null : amount), (v) => (amount = wholePoints(v === null ? null : Math.abs(v)))}
-              placeholder={ddHidden ? 'hidden' : side && !dual ? 'Amount' : undefined}
-              bind:this={amountBox}
-              onfocus={(e) => {
-                amountKeys = true;
-                amountFrom = e.relatedTarget instanceof HTMLElement && e.relatedTarget.matches('.tile[data-clue]') ? e.relatedTarget : null;
-              }}
-              onblur={() => ((amountKeys = false), (amountFrom = null))}
-              onkeydown={(e) => {
-                // Give the keys back to the shortcuts afterwards, so the next "2" selects a player instead of typing.
-                // (Its Enter goes no further: given back to a tile, it would open it.)
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  // The points typed first (± Adjust score): who gets them next.
-                  if (!selected.length && amount && !ddHidden)
-                    hint(
-                      touchScreen.on
-                        ? `Now tap who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`}, then ${e.shiftKey ? '− Deduct' : '＋ Award'}`
-                        : `Now pick who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`} (1–${pickN}), then ${e.shiftKey ? 'Shift+Enter' : 'Enter'}`,
-                    );
-                  else onaward(e.shiftKey ? -1 : 1);
-                  amountDone(e.currentTarget);
-                } else if (e.key === 'Escape') amountDone(e.currentTarget);
-              }}
-            />
-          </label>
-          <!-- ＋ Award / − Deduct's text: the name apart (in full in its tooltip, and in the button's name for screen
+        {#if rankRow}
+          {@render rankSlot()}
+        {:else}
+          <div class="row award" data-award-row class:flowrow={session.phase === 'clue' || session.phase === 'tiebreaker'} data-flowrow>
+            {#if session.phase === 'clue' && info}{@render putBack()}{/if}
+            <!-- (A phone on its side, in the column beside the stage: the word is the box's placeholder instead.) -->
+            <label class="check">
+              <span class="amt">Amount</span>
+              <input
+                type="number"
+                min="0"
+                bind:value={() => (ddHidden ? null : amount), (v) => (amount = wholePoints(v === null ? null : Math.abs(v)))}
+                placeholder={ddHidden ? 'hidden' : side && !dual ? 'Amount' : undefined}
+                bind:this={amountBox}
+                onfocus={(e) => {
+                  amountKeys = true;
+                  amountFrom = e.relatedTarget instanceof HTMLElement && e.relatedTarget.matches('.tile[data-clue]') ? e.relatedTarget : null;
+                }}
+                onblur={() => ((amountKeys = false), (amountFrom = null))}
+                onkeydown={(e) => {
+                  // Give the keys back to the shortcuts afterwards, so the next "2" selects a player instead of typing.
+                  // (Its Enter goes no further: given back to a tile, it would open it.)
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    // The points typed first (± Adjust score): who gets them next.
+                    if (!selected.length && amount && !ddHidden)
+                      hint(
+                        touchScreen.on
+                          ? `Now tap who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`}, then ${e.shiftKey ? '− Deduct' : '＋ Award'}`
+                          : `Now pick who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`} (1–${pickN}), then ${e.shiftKey ? 'Shift+Enter' : 'Enter'}`,
+                      );
+                    else onaward(e.shiftKey ? -1 : 1);
+                    amountDone(e.currentTarget);
+                  } else if (e.key === 'Escape') amountDone(e.currentTarget);
+                }}
+              />
+            </label>
+            <!-- ＋ Award / − Deduct's text: the name apart (in full in its tooltip, and in the button's name for screen
                readers), so a crowded row cuts it short instead of wrapping: see .named. -->
-          {#snippet scoreText(l: { head: string; tail: string }, key: string)}
-            {l.head}{#if pickedName}<span class="who" dir="auto" title={pickedName}>{pickedName}</span>{/if}{l.tail}
-            <kbd aria-hidden="true">{key}</kbd>
-          {/snippet}
-          <!-- (Green, never blue: the main button is the panel's one blue.) -->
-          <button class="good named" disabled={!canAward} onclick={() => onaward(1)} title={canAward ? 'Enter' : awardWhyNot} aria-label={awardLabel.text}>
-            {@render scoreText(awardLabel, '⏎')}
-          </button>
-          <button
-            class="bad named"
-            disabled={!canAward || (session.phase === 'tiebreaker' && !amount)}
-            onclick={() => onaward(-1)}
-            title={canAward ? deductTitle : awardWhyNot}
-            aria-label={deductLabel.text}
-          >
-            {@render scoreText(deductLabel, '⇧⏎')}
-          </button>
-          <!-- (Buzzer mode: the buzzers' own things are on their row, above.) -->
-          {#if selected.length && !buzzing}
-            <!-- (Just ✕ on a narrow window, so the row stays one line: see the media query. An RPG round's is the RPG box's
+            {#snippet scoreText(l: { head: string; tail: string }, key: string)}
+              {l.head}{#if pickedName}<span class="who" dir="auto" title={pickedName}>{pickedName}</span>{/if}{l.tail}
+              <kbd aria-hidden="true">{key}</kbd>
+            {/snippet}
+            <!-- (Green, never blue: the main button is the panel's one blue.) -->
+            <button class="good named" disabled={!canAward} onclick={() => onaward(1)} title={canAward ? 'Enter' : awardWhyNot} aria-label={awardLabel.text}>
+              {@render scoreText(awardLabel, '⏎')}
+            </button>
+            <button
+              class="bad named"
+              disabled={!canAward || (session.phase === 'tiebreaker' && !amount)}
+              onclick={() => onaward(-1)}
+              title={canAward ? deductTitle : awardWhyNot}
+              aria-label={deductLabel.text}
+            >
+              {@render scoreText(deductLabel, '⇧⏎')}
+            </button>
+            <!-- (Buzzer mode: the buzzers' own things are on their row, above.) -->
+            {#if selected.length && !buzzing}
+              <!-- (Just ✕ on a narrow window, so the row stays one line: see the media query. An RPG round's is the RPG box's
                  selection line's Clear selection, for players and objects at once: not two.) -->
-            {#if session.phase !== 'rpg'}
-              <button class="ghost clear" onclick={() => (selected = [])} title="Clear selection (Esc)" aria-label="Clear selection"
-                ><span class="word">Clear selection</span><span class="x" aria-hidden="true">✕</span></button
-              >
-            {/if}
-            <!-- (An RPG or board-game round's row folds back with players picked too: picking doesn't open it there.) -->
-            {#if roundFold}
+              {#if session.phase !== 'rpg'}
+                <button class="ghost clear" onclick={() => (selected = [])} title="Clear selection (Esc)" aria-label="Clear selection"
+                  ><span class="word">Clear selection</span><span class="x" aria-hidden="true">✕</span></button
+                >
+              {/if}
+              <!-- (An RPG or board-game round's row folds back with players picked too: picking doesn't open it there.) -->
+              {#if roundFold}
+                <button class="ghost" onclick={foldAmount} title="Fold the Amount row back (± Adjust score opens it)">✕ Close</button>
+              {/if}
+            {:else if session.phase === 'board' || roundFold}
+              <!-- (It folds the row back: ± Adjust score.) -->
               <button class="ghost" onclick={foldAmount} title="Fold the Amount row back (± Adjust score opens it)">✕ Close</button>
-            {/if}
-          {:else if session.phase === 'board' || roundFold}
-            <!-- (It folds the row back: ± Adjust score.) -->
-            <button class="ghost" onclick={foldAmount} title="Fold the Amount row back (± Adjust score opens it)">✕ Close</button>
-          {:else if !toolOnly && !buzzing}
-            <!-- (In the tiebreaker this row is for points: its 🏆 row settles the tie.) -->
-            <!-- (On a touch screen no keys: who to tap (a clue's chips, the RPG's or board game's players on the stage). Up to
+            {:else if !toolOnly && !buzzing}
+              <!-- (In the tiebreaker this row is for points: its 🏆 row settles the tie.) -->
+              <!-- (On a touch screen no keys: who to tap (a clue's chips, the RPG's or board game's players on the stage). Up to
                  1000px wide not even that: it would be cut to "T…".) -->
-            {@const pickHint = touchScreen.on
-              ? `Tap who ${session.phase === 'tiebreaker' ? 'gets them' : pickWho}`
-              : session.phase === 'tiebreaker'
-                ? `Pick who gets them (1–${pickN})`
-                : `Pick who ${pickWho} (1–${pickN}, 0 for everyone)`}
-            <span class="muted hint pick-hint" title={pickHint}>{pickHint}</span>
-          {/if}
-          <span class="spacer"></span>
-          {@render rowOwn()}
-          {@render flowEnd()}
-        </div>
+              {@const pickHint = touchScreen.on
+                ? `Tap who ${session.phase === 'tiebreaker' ? 'gets them' : pickWho}`
+                : session.phase === 'tiebreaker'
+                  ? `Pick who gets them (1–${pickN})`
+                  : `Pick who ${pickWho} (1–${pickN}, 0 for everyone)`}
+              <span class="muted hint pick-hint" title={pickHint}>{pickHint}</span>
+            {/if}
+            <span class="spacer"></span>
+            {@render rowOwn()}
+            {@render flowEnd()}
+          </div>
+        {/if}
       {/if}
     </div>
 
@@ -2582,6 +2600,12 @@
     min-height: 0;
   }
   /* The folded row (± Adjust score) as tall as the Amount row: opening a clue doesn't resize the stage. */
+  /* 🏅 Rank's row: one line, whatever it holds (the stage keeps its size): its chips shrink, cut short. */
+  .rankrow {
+    flex-wrap: nowrap;
+    min-height: 32px;
+    overflow: hidden;
+  }
   .flow {
     min-height: 32px;
   }

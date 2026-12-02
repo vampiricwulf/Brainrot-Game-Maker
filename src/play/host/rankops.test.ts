@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { jeopardyGame } from '../../lib/testgame';
+import { newId, type BoardRound } from '../../lib/model';
+import { applyRank, newSession, openClue } from '../../lib/session';
+import { coverHeading, rankBack, rankFor, rankPick, rankPreview, rankTie, rankWhyNot, rankedNow } from './rankops';
+
+function setup() {
+  const game = jeopardyGame();
+  for (const name of ['Ann', 'Bo', 'Cy']) game.players.push({ id: newId(), name, color: '#000000' });
+  const session = newSession(game);
+  return { game, session, ids: session.players.map((p) => p.id) };
+}
+
+describe('🏅 Rank row', () => {
+  it('ranks a cover by its label, the open clue by its name, else the round', () => {
+    const { game, session } = setup();
+    expect(rankFor(game, session)).toMatchObject({ key: 'round:0', heading: 'Jeopardy!', round: 0, order: [] });
+    expect(rankFor(game, session, { id: 'c1', label: 'Scenario 3' })).toMatchObject({ key: 'cover#c1', heading: 'Scenario 3', cover: 'c1' });
+    expect(coverHeading('2')).toBe('Card 2');
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const id = (game.rounds[0] as BoardRound).categories[0].clues[0].id;
+    expect(rankFor(game, session)?.key).toBe(id);
+    expect(rankFor(game, session, { id: 'c1', label: 'A' })?.key).toBe(`${id}#c1`);
+  });
+
+  it("can't open on a Final, at the end, or before the round starts", () => {
+    const { game, session } = setup();
+    session.phase = 'final';
+    expect(rankWhyNot(game, session)).toBe('A Final has no placement points: its wagers decide');
+    expect(rankFor(game, session)).toBeNull();
+    session.phase = 'end';
+    expect(rankWhyNot(game, session)).toBe('Nothing to rank now');
+  });
+
+  it('numbers place players in turn, again takes them out; = ties with the one before; Backspace takes the last off', () => {
+    let order = rankPick([], 'a');
+    order = rankPick(order, 'b');
+    expect(rankTie(order)).toEqual([{ id: 'a' }, { id: 'b', tie: true }]);
+    expect(rankTie(rankTie(order))).toEqual(order);
+    expect(rankTie([{ id: 'a' }])).toEqual([{ id: 'a' }]);
+    order = rankTie(rankPick(order, 'c'));
+    expect(rankPick(order, 'a')).toEqual([{ id: 'b' }, { id: 'c', tie: true }]);
+    expect(rankBack(order)).toEqual([{ id: 'a' }, { id: 'b' }]);
+  });
+
+  it('previews the points and starts from the ranking already given', () => {
+    const { game, session, ids } = setup();
+    expect(rankPreview(game, 0, [{ id: ids[0] }, { id: ids[1], tie: true }, { id: ids[2] }])).toEqual([
+      { id: ids[0], place: 1, points: 3 },
+      { id: ids[1], place: 1, points: 3 },
+      { id: ids[2], place: 3, points: 1 },
+    ]);
+    applyRank(session, game, 'round:0', 'Jeopardy!', [{ id: ids[2] }, { id: ids[0], tie: true }]);
+    expect(rankedNow(session, 'round:0')).toEqual([{ id: ids[2] }, { id: ids[0], tie: true }]);
+    expect(rankFor(game, session)?.order).toEqual([{ id: ids[2] }, { id: ids[0], tie: true }]);
+  });
+});

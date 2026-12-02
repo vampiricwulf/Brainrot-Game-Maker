@@ -92,6 +92,7 @@
     switchNet,
     switchVerdict,
     seatFirst,
+    applyRank,
   } from '../lib/session';
   import {
     cardRecipients,
@@ -271,7 +272,10 @@
     whoWasWhoStep,
     type Undone,
   } from '../lib/toolset';
-  import { awardVerdict, groupPops, missCounts, stopsTimer } from './flow';
+  import { awardVerdict, groupPops, missCounts, rankPops, stopsTimer } from './flow';
+  import RankRow from './host/RankRow.svelte';
+  import { rankBack, rankFor, rankPick, rankTie, rankWhyNot, type RankNow } from './host/rankops';
+  import { rankText } from '../lib/rank';
   import { missesFreeNow } from '../lib/rules';
   import { awardMovesPicker, pickerPolicy } from '../lib/picker';
   import { nextUndo, redoStepBlocker, stillUndone, type TimelineRow } from '../lib/timeline';
@@ -508,6 +512,11 @@
   let showSound = $state(false);
   /** P was pressed: the next 1–9 sets the picker. */
   let pickerPending = $state(false);
+  /**
+   * 🏅 Rank, open (Shift+Q, 🏅 Rank in the tools row, a ranked cover uncovered): what it ranks and who's placed so far.
+   * It takes the Amount row's place; the number keys place players, Enter gives the points (giveRank), Esc closes it.
+   */
+  let ranking = $state<RankNow | null>(null);
   /** Everyone in the final reveal is judged and N was pressed once: the next N finishes the game. */
   let finishArmed = $state(false);
   /**
@@ -1393,6 +1402,54 @@
     // A quick ✔/✘ on someone else (a blurted answer) leaves whoever is answering with the turn.
     const still = buzzing && b?.answering && !ids.includes(b.answering) && app.live.buzz === b ? b.answering : null;
     selected = next ? [next] : still ? [still] : [];
+  }
+
+  // (Closed as the moment changes: a clue opened or closed, another round.)
+  $effect(() => {
+    void session.phase;
+    void session.currentRound;
+    void session.currentClue;
+    untrack(() => (ranking = null));
+  });
+
+  /** 🏅 Rank opens on what's on now (`cover`: a ranked cover just uncovered), or says why it can't. */
+  function openRank(cover?: { id: string; label: string }): void {
+    const why = rankWhyNot(game, session);
+    if (why) return hint(why);
+    ranking = rankFor(game, session, cover);
+    if (ranking) hint(`🏅 Rank ${ranking.heading}: ${touchScreen.on ? 'tap' : 'press'} the players best first (= ties), then Enter`);
+  }
+
+  /** 🏅 Rank's Enter: the placement points as one step (Ctrl+Z takes it back), a pop with its medal over each plate. */
+  function giveRank(): void {
+    const r = ranking;
+    if (!r) return;
+    if (!r.order.length) return hint(`Place someone first: ${touchScreen.on ? 'tap them' : 'their number'}, best first`);
+    const satOut = session.players.filter((p) => !r.order.some((x) => x.id === p.id)).map((p) => p.id);
+    const events = applyRank(session, game, r.key, r.heading, r.order, r.round);
+    ranking = null;
+    if (!events.length) return;
+    for (const p of rankPops(events, session.players, sym)) pop(p);
+    const results = events.map((e) => ({ id: e.playerId, place: e.rank!.place, points: e.delta }));
+    announce(rankText(`🏅 ${r.heading}`, results, (id) => playerName(session, id), sym, satOut));
+  }
+
+  /** 🏅 Rank's own keys while it's open: 1–9 place (again: take out), = ties, Backspace, Enter gives, Esc closes. */
+  function rankKeys(e: KeyboardEvent): boolean {
+    const r = ranking;
+    if (!r || e.shiftKey) return false;
+    if (/^[1-9]$/.test(e.key)) {
+      const p = session.players[+e.key - 1];
+      if (p) r.order = rankPick(r.order, p.id);
+    } else if (e.key === '0') hint('Press the players’ numbers, best first: anyone left out sat out');
+    else if (e.key === '=') r.order = rankTie(r.order);
+    else if (e.key === 'Backspace') r.order = rankBack(r.order);
+    else if (e.key === 'Enter') giveRank();
+    else if (e.key === 'Escape') {
+      ranking = null;
+      hint('🏅 Rank closed: nothing given');
+    } else return false;
+    return true;
   }
 
   /**
@@ -5497,6 +5554,13 @@
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
+    // 🏅 Rank open: its keys first (the numbers place players, Enter gives the points: never an award).
+    if (rankKeys(e)) {
+      e.preventDefault();
+      pickerPending = false;
+      return;
+    }
+
     // Board games: E edits the board; while it's edited, its own keys (and none of the round's moves).
     if (session.phase === 'boardgame' && (boardEdit.on || (k === 'e' && !e.shiftKey)) && boardEditKey(e, k)) {
       e.preventDefault();
@@ -5730,8 +5794,14 @@
         app.live.cover = !app.live.cover;
         break;
       // Q: uncover the next covered item, in the order of their cards (a reveal board, one key a reveal).
+      // Shift+Q: 🏅 Rank (again: closed, nothing given).
       case 'q':
-        if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
+        if (e.shiftKey) {
+          if (ranking) {
+            ranking = null;
+            hint('🏅 Rank closed: nothing given');
+          } else openRank();
+        } else if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
         break;
       case 'p':
         // Shift+P: ⏭ the next seat picks (as the status line's ⏭ Next picker), as a step; P then a number: that player.
@@ -6598,6 +6668,21 @@
           >{coarse ? 'Tap the screen, then Show controls (top right), to bring the controls back' : 'Press H to bring the controls back'}</div
         >{/if}
     {:else}
+      {#snippet rankRowNow()}
+        {#if ranking}
+          {@const r = ranking}
+          <RankRow
+            {game}
+            {session}
+            rank={r}
+            {sym}
+            onpick={(id) => (r.order = rankPick(r.order, id))}
+            ontie={() => (r.order = rankTie(r.order))}
+            ongive={giveRank}
+            oncancel={() => (ranking = null)}
+          />
+        {/if}
+      {/snippet}
       <HostPanel
         {game}
         {session}
@@ -6705,6 +6790,7 @@
           )}
         onhide={hideByButton}
         onexit={exitGame}
+        rankRow={ranking ? rankRowNow : undefined}
       >
         {#snippet buzzExtra()}
           {#if buzzing && buzz.phase === 'answering' && buzz.answering && buzz.by}
@@ -6750,6 +6836,8 @@
         {/snippet}
         {#snippet tools()}
           <ToolLauncher
+            onrank={rankWhyNot(game, session) ? undefined : () => (ranking ? (ranking = null) : openRank())}
+            rankOn={!!ranking}
             {game}
             {session}
             {dual}

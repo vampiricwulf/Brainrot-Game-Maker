@@ -317,6 +317,13 @@ The tools row works at any time, in any round:
   spin at once.
 - **🏁 Who goes first**
 - **📊 Scoreboard**, with **📋 Copy standings** for chat
+- **🏅 Rank** (`Shift+Q`): placement points, for a debate, a drawing or any task judged by ranking. The Rank row takes
+  the Amount row's place (the stage keeps its size), headed with what you're ranking: the open clue, else the round.
+  Press the players' numbers best first (or click their chips; again takes one out), `=` to tie the last one with the
+  one before (they share the place), `Backspace` to take the last one off. Anyone left out sat out: no place, no points.
+  `Enter` (**✔ Give points**) gives them all as one step, with a 🥇🥈🥉 pop over each plate; `Esc` closes it, nothing
+  given. Points are N down to 1 for N placed. Ranking the same thing again starts from the ranking given and replaces
+  it; `Ctrl+Z` brings the one before back. Not in a Final.
 - **🤫 Send a card…** and **🎭 Deal…** (see [Secret cards](#secret-cards))
 - **Players' cards** (`I`, in a game with stats or items; RPG and board game rounds have them in their box, where `I`
   shows the selected player's sheet): every player's stats and items, to give, take, pass on and use, in a window over

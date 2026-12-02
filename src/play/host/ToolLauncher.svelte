@@ -1,5 +1,5 @@
 <!--
-  Dice / wheel / roll-off / scoreboard buttons, usable any time (spec §6.6), 🤫 Send a card…, 🎭 Deal…, the cards out
+  Dice / wheel / roll-off / scoreboard / 🏅 Rank buttons, usable any time (spec §6.6), 🤫 Send a card…, 🎭 Deal…, the cards out
   and the 🪟 card window (partner-clues spec §11, §12.2, §13.6), and 🔇 Stop sounds while a round intro or the Final's
   think music may play.
 -->
@@ -48,6 +48,8 @@
     onstopsounds,
     oncardtakeback,
     ondealgone,
+    onrank,
+    rankOn = false,
   }: {
     game: Game;
     session: Session;
@@ -65,6 +67,10 @@
     oncardtakeback: (id: string) => void;
     /** A 🎭 deal's cards were taken back (↩ Take the cards back, or a new deal). */
     ondealgone: (cards: SentCard[]) => void;
+    /** 🏅 Rank: opens the Rank row (again: closes it), where there's something to rank (left out: not now). */
+    onrank?: () => void;
+    /** The Rank row is open. */
+    rankOn?: boolean;
   } = $props();
   type Menu = 'dice' | 'wheel' | 'rolloff' | 'card' | 'deal' | 'out' | 'win';
   /**
@@ -485,6 +491,16 @@
     title={scoreboardUp ? 'The scoreboard is on screen: click to put it away (S)' : 'The scoreboard on screen, everyone’s scores (S)'}
     >📊 <span class="name">Scoreboard</span></button
   >
+  {#if onrank}
+    <button
+      onclick={() => ((menu = null), onrank())}
+      aria-pressed={rankOn}
+      data-rank-tool
+      title={rankOn
+        ? '🏅 Rank is open: click to close it, nothing given (Shift+Q)'
+        : '🏅 Rank: place the players best first, and give placement points as one step (Shift+Q)'}>🏅 <span class="word">Rank</span></button
+    >
+  {/if}
   <!-- 🛒 Shop… in every round (an RPG's or a board game's box has its own). -->
   {#if game.shops?.length && session.phase !== 'rpg' && session.phase !== 'boardgame'}
     <select

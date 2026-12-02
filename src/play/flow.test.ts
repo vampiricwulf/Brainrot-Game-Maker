@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newId, type Session } from '../lib/model';
-import { applyScore, finalChoose, finalJudge, finalNext, goToRound, hasWager, logZero, newSession, score, undo } from '../lib/session';
+import { applyRank, applyScore, finalChoose, finalJudge, finalNext, goToRound, hasWager, logZero, newSession, score, undo } from '../lib/session';
 import { cuesAfter, MAX_CUES, type Overlay, type SoundCue } from '../lib/live';
 import { finalNextStep, logged, revealStep, undoAction, redoAction } from '../lib/toolset';
 import { jeopardyGame } from '../lib/testgame';
@@ -18,6 +18,7 @@ import {
   plateScores,
   platesClear,
   plateWidth,
+  rankPops,
   stopsTimer,
   wagersIn,
 } from './flow';
@@ -329,5 +330,20 @@ describe('Daily Double wagered at 0', () => {
     expect(session.scoreLog.length).toBe(1);
     expect(score(session, ids[0])).toBe(0);
     expect(undo(session).length).toBe(1);
+  });
+});
+
+describe('🏅 Rank pops', () => {
+  it('one pop per plate, with its medal and points (a place with none says the place); sat out: no pop', () => {
+    const { game, session, ids } = setup(4);
+    (game.rounds[0] as { placement?: number[] }).placement = [5, 3, 0];
+    const events = applyRank(session, game, 'k', 'S', [{ id: ids[2] }, { id: ids[0] }, { id: ids[1], tie: true }]);
+    expect(rankPops(events, session.players, '$')).toEqual([
+      { text: '🥇 Cy +$5', who: '🥇 Cy', amount: '+$5', color: '#000002', playerId: ids[2] },
+      { text: '🥈 Ann +$3', who: '🥈 Ann', amount: '+$3', color: '#000000', playerId: ids[0] },
+      { text: '🥈 Bo +$3', who: '🥈 Bo', amount: '+$3', color: '#000001', playerId: ids[1] },
+    ]);
+    const more = applyRank(session, game, 'k2', 'S', [{ id: ids[0] }, { id: ids[1] }, { id: ids[2] }, { id: ids[3] }]);
+    expect(rankPops(more, session.players, '$').at(-1)).toEqual({ text: 'Di 4th', who: 'Di', amount: '4th', color: '#000003', playerId: ids[3] });
   });
 });
