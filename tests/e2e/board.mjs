@@ -705,8 +705,8 @@ try {
   await page.getByRole('button', { name: '＋ Add wheel' }).click();
   await tabs.nth(0).click();
   await tile(2, 2).click();
-  await page.locator('select').first().selectOption('wheel');
-  await page.locator('select').nth(1).selectOption({ label: 'Wheel 1' });
+  await page.locator('select:visible').first().selectOption('wheel');
+  await page.locator('select:visible').nth(1).selectOption({ label: 'Wheel 1' });
   await key('Escape');
   await key('Control+c');
   await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -716,7 +716,7 @@ try {
   await key('Control+v');
   await tile(0, 0).click();
   const wheelShown = await page
-    .locator('select')
+    .locator('select:visible')
     .nth(1)
     .evaluate((s) => s.options[s.selectedIndex].text);
   await key('Escape');
