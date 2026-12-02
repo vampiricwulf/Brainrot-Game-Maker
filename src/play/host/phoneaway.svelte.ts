@@ -61,6 +61,23 @@ export function seatsNotBack(
   return again.seats.filter((id) => players.includes(id) && !phones.some((p) => p.seatId === id && p.connected));
 }
 
+/**
+ * Where the wait for the last room's phones is: 'waiting' (some of `players` not back yet), 'back' (every one of them
+ * back, in this room, reachable: the moment the wait ends), or 'none' (no room made again, it's gone or out of reach
+ * too, or none of those seats is still a player: nobody's coming back, which isn't "every phone is back").
+ */
+export function notBackState(
+  again: { room: string; seats: string[] } | null,
+  room: string | null,
+  online: boolean,
+  phones: readonly { seatId?: string | null; connected?: boolean }[],
+  players: readonly string[],
+): 'waiting' | 'back' | 'none' {
+  if (!again || again.room !== room) return 'none';
+  if (seatsNotBack(again, room, phones, players).length) return 'waiting';
+  return online && again.seats.some((id) => players.includes(id)) ? 'back' : 'none';
+}
+
 /** Keeps the "since when" (and the seats each room had a phone for) up to date while the host panel is up (call it from a component). */
 export function watchPhonesAway(): void {
   $effect(() => {
@@ -86,6 +103,11 @@ export function watchPhonesAway(): void {
 /** Every phone is back (or the room made again is gone): nobody is waited for any more, whatever happens later. */
 export function forgetNotBack(): void {
   again.room = null;
+}
+
+/** Where the wait for the last room's phones is now (see notBackState). */
+export function phonesBackState(players: readonly string[]): 'waiting' | 'back' | 'none' {
+  return notBackState(again.room, roomKey(), remote.status === 'online', remote.phones, players);
 }
 
 /** The seats (of `players`) that had a phone in the room before this one, made again, and have none in it yet. */

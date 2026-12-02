@@ -844,6 +844,19 @@ try {
   await page.keyboard.press('Escape');
   await aud.locator('.cover').waitFor({ state: 'detached' });
   assert((await boardIn(stageBoxIn(page)).count()) === 0, 'Esc takes it down (the clue stays open)');
+  // Over a cover the host put up first (K): Esc takes the code off, and the host's cover stays.
+  await page.keyboard.press('k');
+  await aud.locator('.cover').waitFor();
+  await chip.click();
+  await showCode.click();
+  await coverJoin.getByText('📱 The new code').waitFor();
+  await page.keyboard.press('Escape');
+  await pop.waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await until(async () => !(await aud.locator('.cover').innerText()).includes('The new code'), { timeout: 3000, what: 'the code off the cover' });
+  assert((await aud.locator('.cover').count()) === 1, 'over a cover put up with K, Esc takes only the new code off: the cover stays');
+  await page.keyboard.press('k');
+  await aud.locator('.cover').waitFor({ state: 'detached' });
   // Up again, it comes down by itself once every phone is back (one back: still up).
   await chip.click();
   await showCode.click();

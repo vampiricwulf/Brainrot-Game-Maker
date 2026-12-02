@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roomSeats, seatsNotBack } from './phoneaway.svelte';
+import { notBackState, roomSeats, seatsNotBack } from './phoneaway.svelte';
 
 const phone = (seatId: string | null, connected = true) => ({ seatId, connected });
 
@@ -38,5 +38,20 @@ describe('seatsNotBack', () => {
     expect(seatsNotBack(again, null, [], ['ann', 'bob'])).toEqual([]);
     expect(seatsNotBack(again, 'LMNP#3', [], ['ann', 'bob'])).toEqual([]);
     expect(seatsNotBack(null, 'GHJK#2', [], ['ann'])).toEqual([]);
+  });
+});
+
+describe('notBackState: “every phone is back” only when they are', () => {
+  const again = { room: 'GHJK#2', seats: ['ann', 'bob'] };
+  it('waiting while one isn’t; back once all are, in that room, reachable', () => {
+    expect(notBackState(again, 'GHJK#2', true, [phone('ann')], ['ann', 'bob'])).toBe('waiting');
+    expect(notBackState(again, 'GHJK#2', true, [phone('ann'), phone('bob')], ['ann', 'bob'])).toBe('back');
+  });
+  it('none, not back, when nobody’s coming: the room gone or out of reach, their players removed, or no room made again', () => {
+    expect(notBackState(again, null, false, [], ['ann', 'bob'])).toBe('none');
+    expect(notBackState(again, 'LMNP#3', true, [], ['ann', 'bob'])).toBe('none');
+    expect(notBackState(again, 'GHJK#2', false, [phone('ann'), phone('bob')], ['ann', 'bob'])).toBe('none');
+    expect(notBackState(again, 'GHJK#2', true, [], ['cy'])).toBe('none');
+    expect(notBackState(null, 'GHJK#2', true, [], ['ann'])).toBe('none');
   });
 });

@@ -763,7 +763,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    back"), and its list names them, with **📺 Show the new code**: ⬛ Cover goes up with the new room's code and link
    on it ("📱 The new code: BCDF", even with the join code hidden from the stream; Live.coverCode), the game waiting
    under it as under any cover. It comes down with `Esc`, `K`, or by itself once every one of those phones is back
-   (src/play/host/phoneaway.svelte.ts). With phone
+   (src/play/host/phoneaway.svelte.ts); over a cover the host put up first (`K`), only the code comes off. Nobody left to
+   wait for otherwise (that room gone too, phones off, their players removed): the code comes off, the cover stays. With phone
    buzzers off it says what the game uses phones for (🤝 partner cards, 🤫 cards, 🎭 deals, ✍ multiple choice) and what
    the host does without them. **✅ Before you start** (at the foot of the right column on a wide window, after the
    players' cards on a narrow one) is one card in two groups: *Going live* (not "On stream", the name of the 📺 On

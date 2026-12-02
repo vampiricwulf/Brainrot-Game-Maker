@@ -17,7 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Added
 
 - **📺 Show answers** on a ✍ clue with multiple choices keeps the A–F choices on the stage, each with how many picked it ("Stockholm ×2"), the right one still lit; **📺 With names** adds who picked each under it. (42972b0a)
-- A buzzer room started again mid-game (📱 chip › Start a new room, after one was lost or closed): the 📱 chip says how many phones aren't back yet ("· 2 not back") and its list names them, with **📺 Show the new code**: the cover goes up with the new room's code and link on it, even if you hid the join code from the stream. `Esc` takes it down, and it comes down by itself once they're all back. On the phones, the box for the new code under "The room closed mid-game" is now the first screen's code box. (ab4b7a17)
+- A buzzer room started again mid-game (📱 chip › Start a new room, after one was lost or closed): the 📱 chip says how many phones aren't back yet ("· 2 not back") and its list names them, with **📺 Show the new code**: the cover goes up with the new room's code and link on it, even if you hid the join code from the stream. `Esc` takes it down, and it comes down by itself once they're all back (a cover you put up yourself with `K` stays up, only the code comes off). On the phones, the box for the new code under "The room closed mid-game" is now the first screen's code box. (ab4b7a17)
 
 ### Changed
 

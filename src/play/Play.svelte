@@ -207,7 +207,7 @@
   import type { RoomQueue } from '../lib/roomlink';
   import PhoneRoom from './PhoneRoom.svelte';
   import PhoneChip from './host/PhoneChip.svelte';
-  import { forgetNotBack, phonesNotBack } from './host/phoneaway.svelte';
+  import { forgetNotBack, phonesBackState, phonesNotBack } from './host/phoneaway.svelte';
   import {
     applyScoreCard,
     openDice,
@@ -2004,34 +2004,46 @@
    * the room closed, with a box for the new code from the stream: the 📱 chip offers 📺 Show the new code.
    */
   const notBack = $derived(app.pregame || !phonesOn ? [] : phonesNotBack(session.players.map((p) => p.id)));
+  /** Where that wait is: 'back' only the moment the last of those phones is back in the room (see notBackState). */
+  const backState = $derived(app.pregame || !phonesOn ? 'none' : phonesBackState(session.players.map((p) => p.id)));
+  /** 📺 Show the new code raised the cover itself (it wasn't up already): taking the code down takes the cover down too. */
+  let coverForCode = false;
   /**
    * 📺 Show the new code: ⬛ Cover up with the new room's code and link on it (even with the join code hidden from the
    * stream), or down again. It comes down with Esc, or by itself once every phone is back; K takes it down as any cover.
+   * A cover that was up already (K) stays up: only the code goes.
    */
   function showNewCode(on: boolean): void {
     if (on) {
+      coverForCode = !app.live.cover;
       app.live.cover = true;
       app.live.coverCode = true;
     } else {
       delete app.live.coverCode;
-      app.live.cover = false;
+      if (coverForCode) app.live.cover = false;
+      coverForCode = false;
     }
   }
-  // Every phone back in the new room (or the game over, or phones off): a phone gone later is 📵 offline, not "not back".
+  // The new code goes with the cover (K, the stage menu). Every phone back: the code comes down (and the cover it
+  // raised). Nobody left to wait for otherwise (the room gone too, phones off, their players removed, a reload): only the
+  // code goes, the cover stays. Then the wait is over: a phone gone later is 📵 offline, not "not back".
   $effect(() => {
-    if (!notBack.length) untrack(forgetNotBack);
-  });
-  // The new code goes with the cover (K, the stage menu), and the cover it raised comes down once every phone is back.
-  $effect(() => {
-    if (!app.live.coverCode) return;
+    const code = !!app.live.coverCode;
     const up = !!app.live.cover;
-    const back = !notBack.length;
+    const state = backState;
     untrack(() => {
-      if (!up) delete app.live.coverCode;
-      else if (back) {
+      if (code && !up) {
+        delete app.live.coverCode;
+        coverForCode = false;
+      } else if (code && state === 'back') {
+        const lifted = coverForCode;
         showNewCode(false);
-        toast('Every phone is back in the new room: the cover came down', 4000);
+        toast(`Every phone is back in the new room${lifted ? ': the cover came down' : ': the code is off the cover'}`, 4000);
+      } else if (code && state === 'none') {
+        delete app.live.coverCode;
+        coverForCode = false;
       }
+      if (state !== 'waiting') forgetNotBack();
     });
   });
   const queueRows = $derived(phones.queueRows);
