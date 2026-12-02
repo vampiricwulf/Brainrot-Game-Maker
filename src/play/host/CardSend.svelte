@@ -93,14 +93,27 @@
 
   /**
    * The box it's pinned in keeps room for it at its foot when it scrolls to a box given the keys (Tab to the words box):
-   * scrolled clear of the foot, not under it.
+   * scrolled clear of the foot, not under it. The browser's own scroll on focus leaves a box alone while any of it shows
+   * (as the words box can, its top in sight over the foot, with wider fonts): then it's scrolled up clear of the foot here.
    */
   function clearOfFoot(foot: HTMLElement): () => void {
     const box = foot.closest<HTMLElement>('.menu');
     if (!box) return () => {};
     const ro = new ResizeObserver(() => (box.style.scrollPaddingBottom = `${foot.offsetHeight}px`));
     ro.observe(foot);
-    return () => ro.disconnect();
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || foot.contains(el)) return;
+      const r = el.getBoundingClientRect();
+      // (Not past its top: one taller than the room keeps its top in sight.)
+      const under = Math.min(r.bottom - foot.getBoundingClientRect().top, r.top - box.getBoundingClientRect().top);
+      if (under > 0) box.scrollTop += Math.ceil(under);
+    };
+    box.addEventListener('focusin', onFocus);
+    return () => {
+      ro.disconnect();
+      box.removeEventListener('focusin', onFocus);
+    };
   }
 
   /** This copy's own radio groups (an offer and the tools row's dialog can be on screen at once). */

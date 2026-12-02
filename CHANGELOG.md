@@ -25,6 +25,12 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - A classic Final's wager row with a long name on a phone-wide window: "sits out: classic rules" stays on the name's line, ending in "…" where it doesn't fit, instead of dropping under it and making the row taller.
 
+## Unreleased
+
+### Fixed
+
+- 🤫 Send a card…: Tab to the card's words box when only its top shows over 📤 Send scrolls it up clear of the pinned foot, as it already did when none of it showed (the browser's own scroll leaves a box alone while any of it is in sight; wider fonts put it there as the box opens).
+
 ## 2026-12-02
 
 ### Added

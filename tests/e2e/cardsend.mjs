@@ -487,6 +487,22 @@ try {
       return { clear: !!foot && r.bottom <= foot.top + 0.5 && el.contains(at), bottom: Math.round(r.bottom), foot: Math.round(foot?.top ?? 0) };
     });
     assert(words.clear, `${w}×${h}${touch ? ' touch' : ''}: the words box, given the keys, is in sight above the pinned foot (${JSON.stringify(words)})`);
+    // And from just its top in sight over the foot (where wider fonts put it as the box opens): the browser's own scroll
+    // on focus leaves a box alone while any of it shows.
+    await dialog.evaluate((menu) => {
+      /** @type {HTMLElement} */ (document.activeElement).blur();
+      const t = /** @type {Element} */ (menu.querySelector('textarea')).getBoundingClientRect().top;
+      const f = /** @type {Element} */ (menu.querySelector('[data-card-send-foot]')).getBoundingClientRect().top;
+      menu.scrollTop += t - (f - 20);
+    });
+    await dialog.getByRole('textbox', { name: 'The card’s words' }).focus();
+    await host.waitForTimeout(200);
+    const part = await dialog.evaluate((menu) => {
+      const r = /** @type {Element} */ (menu.querySelector('textarea')).getBoundingClientRect();
+      const foot = /** @type {Element} */ (menu.querySelector('[data-card-send-foot]')).getBoundingClientRect();
+      return { clear: r.bottom <= foot.top + 0.5, bottom: Math.round(r.bottom), foot: Math.round(foot.top) };
+    });
+    assert(part.clear, `${w}×${h}${touch ? ' touch' : ''}: so does one with only its top in sight over the foot (${JSON.stringify(part)})`);
     await host.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
   }
