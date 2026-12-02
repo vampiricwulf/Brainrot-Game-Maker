@@ -815,10 +815,17 @@ try {
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Question on screen'));
   await page.keyboard.press('Control+z');
   await boxes.first().waitFor();
+  // (One window: the boxes are empty, "hidden"; 👁 held shows the wagers typed.)
+  const empty = await boxes.evaluateAll((els) => els.map((e) => `${e.value}${e.placeholder}`));
+  await finalControlsIn(page)
+    .getByRole('button', { name: /Hold to see the wagers/ })
+    .hover();
+  await page.mouse.down();
   const kept = await boxes.evaluateAll((els) => els.map((e) => e.value));
+  await page.mouse.up();
   assert(
-    kept.every((v, i) => v === String(100 + i)),
-    `Ctrl+Z after the question goes back to the wagers, all kept (${kept.join(', ')})`,
+    kept.every((v, i) => v === String(100 + i)) && empty.every((v) => v === 'hidden'),
+    `Ctrl+Z after the question goes back to the wagers, all kept (${kept.join(', ')}; ${empty.join(', ')})`,
   );
   await page.keyboard.press('n');
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Question on screen'));
