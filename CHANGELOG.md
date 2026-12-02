@@ -16,7 +16,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- **👥 Players** in a game with stats or items shows each player's stats and items under their row, in the one window: before, they had a window of their own that only `I` or a player's 🗂 Open their card opened. `I` and 🗂 Open their card now open 👥 Players (at their card).
+- **👥 Players** in a game with stats or items shows each player's stats and items under their row, in the one window: before, they had a window of their own that only `I` or a player's 🗂 Open their card opened. `I` and 🗂 Open their card now open 👥 Players (at their card). (03811bab, 592b4d72)
+
+### Removed
+
+- The **📊 Scoreboard** button on the tools row. `S` still puts the scoreboard on screen (and takes it off), with 📋 Copy standings.
 
 ## 2026-12-02
 

@@ -15,17 +15,7 @@
   import { bumpStat, counterChips } from '../rpg/hostops';
   import { openShop } from './shopops';
   import { panelViewer } from '../../lib/visibility';
-  import {
-    openCategories,
-    openCategoryWheel,
-    openPlayerWheel,
-    openQuickWheel,
-    openTemplateWheel,
-    openWheel,
-    quickDice,
-    rollDice,
-    toggleScoreboard,
-  } from '../../lib/overlay';
+  import { openCategories, openCategoryWheel, openPlayerWheel, openQuickWheel, openTemplateWheel, openWheel, quickDice, rollDice } from '../../lib/overlay';
   import { WHEEL_TEMPLATES } from '../../lib/wheeltemplates';
   import { parseDice, parseQuickWheel, QUICK_DICE } from '../../lib/tools';
   import { audience } from '../../lib/sync.svelte';
@@ -85,8 +75,6 @@
   let menu = $state<Menu | null>(null);
   /** Whose cards the 🪟 card window shows (names only). */
   const winName = $derived(cardWindow.open ? session.players.find((p) => p.id === cardWindow.seat)?.name : undefined);
-  /** 📊 Scoreboard is on screen. */
-  const scoreboardUp = $derived(app.live.overlay?.kind === 'scoreboard');
   /**
    * The 🤫 cards out now (sent with Send a card… or from a tile's panel): the tools row says how many, never what. A 🎭
    * deal's are under 🎭 Deal….
@@ -484,13 +472,6 @@
       {/if}
     </div>
   {/if}
-  <!-- (Pressed while it's on screen: S, or this, puts it away.) -->
-  <button
-    onclick={() => ((menu = null), toggleScoreboard(app.live))}
-    aria-pressed={scoreboardUp}
-    title={scoreboardUp ? 'The scoreboard is on screen: click to put it away (S)' : 'The scoreboard on screen, everyone’s scores (S)'}
-    >📊 <span class="name">Scoreboard</span></button
-  >
   {#if onrank}
     <button
       onclick={() => ((menu = null), onrank())}
@@ -581,13 +562,13 @@
   }
   /* On a touch screen, a phone held upright and not tall (up to 800px: 360×740), a tablet on its side shorter than
      768px up to 1240px wide (1024×700: the panel's at its shortest there, and with their words the row takes two lines),
-     or any window up to 500px tall (a phone on its side), 🤫 🎭 and 📊 as their signs after all: their words would take
+     or any window up to 500px tall (a phone on its side), 🤫 and 🎭 as their signs after all: their words would take
      the tools row a line more, out of the room the moment's box needs there (a 🎲 roll's, a round's; on its side, the
      fixed bar too). */
   @media (hover: none) and (max-width: 560px) and (max-height: 800px),
     (hover: none) and (max-width: 1240px) and (max-height: 767px),
     (hover: none) and (max-height: 500px) {
-    .tl :is(.word, .name) {
+    .tl .word {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -638,19 +619,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     vertical-align: bottom;
-  }
-  /* (And up to 1040px wide 📊 Scoreboard as 📊: room for 🔇 and 🤫 2 beside a Go to round with a long round name in it.
-     In DejaVu Sans, the widest font it's drawn in, that row takes 998px with the word: a 1026px window. With a mouse
-     only: a touch screen shows no tooltip, so there it keeps its word.) */
-  @media (max-width: 1040px) and (hover: hover) {
-    .tl .name {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
   }
   .pop {
     position: relative;
@@ -742,7 +710,7 @@
     flex-basis: 100%;
     color: var(--warn);
   }
-  /* (A deal out, the card window open: an outline. 📊 Scoreboard on screen is pressed, the one selected look.) */
+  /* (A deal out, the card window open: an outline.) */
   .on {
     outline: 1px solid var(--accent);
   }

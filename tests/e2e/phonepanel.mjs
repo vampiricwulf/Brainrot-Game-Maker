@@ -9,7 +9,7 @@
 // board round's title card and categories, the Final's title card), ↩ Put back on a clue and a Daily Double, the roll's
 // own button, 🎲 Roll then ▶ Move in a board game, Finish now… and its Finish. Up to 700px tall the tools row (with the
 // round's ◀ / ▶) folds behind ⋯ Tools, out again with a tap, and the status line's how-to keeps to one line (whole in
-// its tooltip, at every moment); with the row kept out (📊 Scoreboard on, at 320×568) the moment's box still has room
+// its tooltip, at every moment); the moment's box keeps room
 // and the panel scrolls (a tablet never folds it). A phone on its side, one window (844×390, 932×430, 667×375, 640×360):
 // the host panel is a column beside the stage at every moment, the stage far wider than under it was and one size and
 // place all game; the tools row folds behind ⋯ Tools there too, the status line's how-to keeps to one line, and with
@@ -567,27 +567,6 @@ try {
     await sleep(400);
     await roomy(page, where, "the end's tie", stage0);
     await noKeys(page, where, 'game over');
-    await ctx.close();
-  }
-
-  // The tools row kept out on a small phone (📊 Scoreboard on: no ⋯ Tools to fold it): each moment's box still has
-  // room, the panel scrolling if it must.
-  section('A small phone, 320×568, with 📊 Scoreboard on');
-  {
-    const where = '320×568 with 📊 Scoreboard on';
-    const { ctx, page } = await sample({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
-    const stage0 = (await layout(page)).stage;
-    await toolsOut(page);
-    await toolsRowIn(page).getByRole('button', { name: /📊/ }).tap();
-    await toolsRowIn(page).locator('[aria-pressed="true"]').filter({ hasText: '📊' }).waitFor();
-    await sleep(400);
-    assert(!(await hostPanelIn(page).getByRole('button', { name: '⋯ Tools' }).isVisible()), `${where}: the tools row stays out, no ⋯ Tools`);
-    await roomy(page, where, 'a slide', stage0, true);
-    await nextRound(page);
-    await statusSays(page, 'Round intro');
-    await roomy(page, where, "the board's title card", stage0, true);
-    const skip = page.getByRole('button', { name: 'Skip intro' });
-    await tapIt(skip, `${where}: Skip intro`);
     await ctx.close();
   }
 

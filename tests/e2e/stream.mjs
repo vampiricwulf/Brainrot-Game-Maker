@@ -2523,8 +2523,8 @@ try {
     'controls hidden, a tap on the touch screen shows Show controls, and the tile it landed on stays shut',
   );
 
-  // 📊 Scoreboard: copy the standings.
-  await page.getByRole('button', { name: '📊 Scoreboard' }).click();
+  // The scoreboard (S): copy the standings.
+  await page.keyboard.press('s');
   await stageBoxIn(page).locator('.sb .line').first().waitFor();
   await page.waitForTimeout(600);
   await scoresStayOneLine(stageBoxIn(page).locator('.sb .line'), 'the Scoreboard');

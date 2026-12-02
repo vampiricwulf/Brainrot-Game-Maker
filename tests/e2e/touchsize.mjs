@@ -9,7 +9,7 @@
 // 820) it's one line; on a phone on its side (740×360) the panel is a column beside the stage: signs, wrapping, the
 // tools row behind ⋯ Tools, the bar in two rows at most; on a short touch window not 3:2 (720×500) the panel is under
 // the stage: signs, one line. The
-// tools row keeps 🤫 Send a card…, 🎭 Deal… and 📊 Scoreboard in words, but on an upright phone up to 800px tall
+// tools row keeps 🤫 Send a card… and 🎭 Deal… in words, but on an upright phone up to 800px tall
 // (360×740), a tablet on its side shorter than 768px (1024×700, 1024×600: there the row stays one line) and a phone on
 // its side. Each moment's box keeps its room (60px, or all it needs: the RPG's and the board game's at 1024×600 too),
 // the stage is the same size as with a mouse (on a tablet held upright, at the top, the screen's width, as on a phone),
@@ -196,13 +196,13 @@ try {
     // shorter than 768px (1024×700, its panel at its shortest) or a phone on its side, the words would take it a line
     // more, out of the moment's room: signs there, and on a tablet so the row stays one line.)
     if (b.tools.length) {
-      const tw = [/^🤫 Send a card/, /^🎭 Deal/, /^📊/].map((re) => toolWord(b, re));
+      const tw = [/^🤫 Send a card/, /^🎭 Deal/].map((re) => toolWord(b, re));
       const signs = (w <= 560 && h <= 800) || (w <= 1240 && h < 768) || h <= 500;
-      if (!signs) assert(tw.every(Boolean), `${say(t)}: the tools row keeps 🤫 Send a card…, 🎭 Deal… and 📊 Scoreboard in words (${tw})`);
+      if (!signs) assert(tw.every(Boolean), `${say(t)}: the tools row keeps 🤫 Send a card… and 🎭 Deal… in words (${tw})`);
       else
         assert(
           tw.every((x) => x === false),
-          `${say(t)}: the tools row's 🤫 🎭 📊 as their signs, a line less (${tw})`,
+          `${say(t)}: the tools row's 🤫 🎭 as their signs, a line less (${tw})`,
         );
       if (w > 560 && h > 500 && h < 768) assert(b.toolRows === 1, `${say(t)}: a short tablet's tools row on one line (${b.toolRows} rows)`);
     } else
@@ -263,11 +263,7 @@ try {
     );
     assert(b.rows === 1, `${say(o)}: the bar on one line (${b.rows} rows)`);
     const send = toolWord(b, /^🤫 Send a card/);
-    const score = toolWord(b, /^📊/);
-    assert(
-      send === w > 1240 && score === w > 1040,
-      `${say(o)}: 🤫 Send a card… ${send ? 'with' : 'without'} its word, 📊 Scoreboard ${score ? 'with' : 'without'}`,
-    );
+    assert(send === w > 1240, `${say(o)}: 🤫 Send a card… ${send ? 'with' : 'without'} its word`);
     const small = b.buttons.filter((x) => x.h >= 32);
     assert(small.length === 0, `${say(o)}: its buttons keep their size (${b.buttons.map((x) => x.h).join('/')})`);
     await ctx.close();

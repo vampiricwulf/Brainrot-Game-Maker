@@ -34,7 +34,7 @@
 // Spin! first and no Close (the blue button is Next ▶), landed too, and a wheel tile's bar the same with the blue Show
 // question ▶ within 96 px of its Spin! (↩ Put back in sight, as on PARTNER UP! and a Daily Double's splash, where it
 // leads the Wager row). At 1280×720 with long team names, the Final's reveal rows keep straight columns, one line each,
-// Finish now… at the left of their box's foot, and the tools row folds behind ⋯ Tools (out while 📊 Scoreboard is on),
+// Finish now… at the left of their box's foot, and the tools row folds behind ⋯ Tools,
 // giving three rows or more their ✔ Right and ✘ Wrong in sight; at 1920×1080, where the rows fit, it stays out. From
 // 360 to 1920px wide (big scores, ½ Halve and 0 Nullify, typed answers or none, one window or two) no control in a reveal
 // row is drawn over another or past its row, the stage its size, and a panel scrolled down stays so as a row changes.
@@ -2121,20 +2121,9 @@ try {
       `1280×720, the Final's reveals in one window: the tools row folds behind ⋯ Tools, and ${shownRows} of the 4 reveal rows have ✔ Right and ✘ Wrong whole in sight`,
     );
     await folded.click();
-    await toolsRowIn(pl)
-      .getByRole('button', { name: /Scoreboard/ })
-      .waitFor();
-    assert((await folded.getAttribute('aria-expanded')) === 'true', '⋯ Tools brings the tools row back (🎲 Dice … 📊 Scoreboard)');
-    // (Something on in it keeps it out: 📊 Scoreboard pressed, and ⋯ Tools isn't needed then.)
+    await toolsRowIn(pl).getByRole('button', { name: '🎲 Dice' }).waitFor();
+    assert((await folded.getAttribute('aria-expanded')) === 'true', '⋯ Tools brings the tools row back (🎲 Dice …)');
     await folded.click();
-    await toolsRowIn(pl).waitFor({ state: 'hidden' });
-    await pl.keyboard.press('s');
-    await toolsRowIn(pl).locator('button[aria-pressed="true"]', { hasText: 'Scoreboard' }).waitFor();
-    assert(
-      (await folded.isHidden()) && (await toolsRowIn(pl).isVisible()),
-      'with 📊 Scoreboard on screen (S) the tools row stays out to show it, ⋯ Tools gone',
-    );
-    await pl.keyboard.press('s');
     await toolsRowIn(pl).waitFor({ state: 'hidden' });
     // Each next player in turn (C judges, N spotlights the next): their row stops above the box's sticky foot, not
     // under it, so its ✔ Right / ✘ Wrong are in sight.
@@ -2187,9 +2176,7 @@ try {
       return [m.scrollHeight, m.clientHeight];
     });
     assert(
-      (await toolsRowIn(pw)
-        .getByRole('button', { name: /Scoreboard/ })
-        .isVisible()) &&
+      (await toolsRowIn(pw).getByRole('button', { name: '🎲 Dice' }).isVisible()) &&
         (await pw.locator('.toolsfold').count()) === 0 &&
         box[0] <= box[1] + 1 &&
         (await stageAt()) === before,
@@ -2516,11 +2503,11 @@ try {
       await tools.locator('[data-card-window-warn]').waitFor({ state: 'detached' });
       onBoard['🔇 and 🤫 1'] = await stageH();
       const named = await Promise.all(
-        ['🔇 Stop sounds', '🤫 1 card out', '◀ Previous round', '📊 Scoreboard', next].map((name) => tools.getByRole('button', { name, exact: true }).count()),
+        ['🔇 Stop sounds', '🤫 1 card out', '◀ Previous round', next].map((name) => tools.getByRole('button', { name, exact: true }).count()),
       );
       assert(
         named.every((c) => c === 1),
-        `${at}: with both there, 🔇 Stop sounds, the cards out, ◀ Previous round, 📊 Scoreboard and ${next} are still named in full`,
+        `${at}: with both there, 🔇 Stop sounds, the cards out, ◀ Previous round and ${next} are still named in full`,
       );
       if (round === 'Double Jeopardy!') {
         const tip = await tools.getByRole('button', { name: next, exact: true }).getAttribute('title');

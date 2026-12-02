@@ -2990,14 +2990,12 @@
       white-space: nowrap;
     }
   }
-  /* With a mouse, under the stage up to 1520px wide, beside the round's ◀ / picker / ▶: 🏅 Rank as 🏅, and in an RPG or
-     board-game round (its ± Adjust score in the row too) 📊 Scoreboard as 📊 (still read out by name, their tooltips say
-     them), so the tools and the round's navigation stay on one line and the stage keeps one size. (In DejaVu Sans, the
+  /* With a mouse, under the stage up to 1520px wide, beside the round's ◀ / picker / ▶: 🏅 Rank as 🏅 (still read out by
+     name, its tooltip says it), so the tools and the round's navigation stay on one line and the stage keeps one size. (In DejaVu Sans, the
      widest font it's drawn in, a board-game turn's row with both words takes 1300px: at 1280 wide the round's
      navigation went to a line of its own.) */
   @media (max-width: 1520px) and (hover: hover) {
-    .panel:not(.side) > .toolsrow:has(:global(.rn)) :global([data-rank-tool] .word),
-    .panel:not(.side) > .toolsrow:has(:global([data-adjust-score])) :global(.tl .name) {
+    .panel:not(.side) > .toolsrow:has(:global(.rn)) :global([data-rank-tool] .word) {
       position: absolute;
       width: 1px;
       height: 1px;
