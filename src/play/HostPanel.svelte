@@ -1527,7 +1527,13 @@
             class="keylink"
             data-answer-key-link
             title="Every clue and answer on a sheet in a window of its own, opened apart from this one: keep that window off your stream"
-            onclick={(e) => (e.preventDefault(), onanswerkey())}>{KEY_LINK}</a
+            onclick={(e) => {
+              e.preventDefault();
+              // (Clicked with the mouse, it gives the keys back: 1, Enter after checking the sheet awards, as ever, never
+              // opening it again. Enter on it, reached with the keys, opens it: see Play's keys.)
+              if (e.detail) e.currentTarget.blur();
+              onanswerkey();
+            }}>{KEY_LINK}</a
           >{after.startsWith(')') ? ')' : ''}<button
             class="small ghost keysave"
             onclick={() => onanswerkey(true)}

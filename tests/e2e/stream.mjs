@@ -1369,6 +1369,13 @@ async function reloadMidGame() {
       JSON.stringify(await playerRowsIn(hostPanelIn(page)).allInnerTexts()) === JSON.stringify(scoresBefore),
     'Enter on the 🖨 answer key link (a player picked) opens the sheet, and awards nobody',
   );
+  // Clicked with the mouse, the link doesn't keep the keys: the host checks the sheet, then 1, Enter awards as ever
+  // (Enter doesn't open the sheet again).
+  await keySheet(statusLineIn(page).locator('[data-answer-key-link]'));
+  assert(
+    await page.evaluate(() => !document.activeElement?.matches('[data-answer-key-link]')),
+    'the 🖨 answer key link, clicked with the mouse, gives the keys back (Enter after it awards, not the sheet again)',
+  );
   await page.keyboard.press('1');
   // During the game it's in ❔ Help (in the host panel's box), and the page still never shows an answer.
   await hostPanelIn(page).locator('button.help').click();
