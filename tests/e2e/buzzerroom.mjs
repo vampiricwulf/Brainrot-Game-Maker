@@ -249,7 +249,9 @@ try {
   await big(bob).getByText('Too early').waitFor();
   assert(/wait \ds/.test(await small(bob).innerText()), 'Bob buzzed early (Space): "Too early — wait 1s"');
 
-  // Armed: Bob is still locked; Ann and Dee race, Ann reacts faster.
+  // Armed: Bob is still locked (he pressed again just before: the wait starts over); Ann and Dee race, Ann reacts faster.
+  await bob.keyboard.press('Space');
+  await sleep(100);
   setState({ phase: 'armed', armId: 1 });
   await big(ann).getByText('BUZZ!').waitFor();
   await big(dee).getByText('BUZZ!').waitFor();
@@ -267,6 +269,12 @@ try {
   await press(ann);
   await sleep(150);
   await press(dee);
+  // Bob's buzz while locked came back "locked" for this arm: while the lock runs he's told how long (he may buzz again
+  // once it's over), not "Wait".
+  await small(bob)
+    .getByText(/^Ann is answering · buzz again in \ds$/)
+    .waitFor({ timeout: 3000 });
+  assert((await big(bob).innerText()) === 'Too early', `an early lock still running while someone answers counts down (${await small(bob).innerText()})`);
   const first = await host.wait((m) => m.t === 'buzz' && m.armId === 1 && m.rank === 1, 'the winner');
   const second = await host.wait((m) => m.t === 'buzz' && m.armId === 1 && m.rank === 2, 'the runner-up');
   assert(first.seatId === 'a' && second.seatId === 'd' && second.afterMs >= 100, `Ann reacted first and wins; Dee is 2nd (${second.afterMs} ms slower)`);
@@ -295,13 +303,6 @@ try {
     `"You were first by …" for Ann, "You're 2nd — ${await small(loser).innerText()}" for Dee`,
   );
   await small(bob).getByText(`${winnerName} is answering`).waitFor();
-  // Bob's buzz while locked came back "locked" for this arm: while the lock runs he's told how long, and once it's over
-  // he may buzz again (to be next in line), not "Wait".
-  const bobNow = `${await big(bob).innerText()} · ${await small(bob).innerText()}`;
-  assert(
-    /^Too early · Ann is answering · buzz again in \ds$/.test(bobNow) || bobNow.startsWith('You can still buzz'),
-    `an early lock running out while someone answers counts down ("${bobNow}"), not "Wait"`,
-  );
   await big(bob).getByText('You can still buzz', { exact: true }).waitFor({ timeout: 4000 });
   assert(true, 'once the early lock is over, the locked phone says "You can still buzz" (re-drawn when it ends)');
   await shot(winner, 'first');
