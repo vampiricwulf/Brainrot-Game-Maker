@@ -31,8 +31,18 @@ describe('what moved lately', () => {
       '⏱️ Start the countdown',
       '⋯ Tools',
       '700 px tall',
+      '👥 Their stats & items (I)',
+      'Shift+I',
+      '★ chip',
+      '⏭ Pass to the next seat (Shift+P',
+      '🏅 Rank (Shift+Q) is there',
+      'the 📊 Scoreboard button is gone',
+      '🛒 Shop…',
+      'This round',
     ])
       expect(game).toContain(w);
+    // (The tools row's last button is no longer 📊 Scoreboard.)
+    expect(game).not.toContain('… 📊 Scoreboard');
     for (const l of WHAT_MOVED.game) expect(l.trim(), l).toBe(l);
     expect(renames()).toHaveLength(RENAMED.length);
     expect(renames()).toContain('📊 Scores → 📊 Scoreboard');
@@ -61,8 +71,15 @@ describe('what moved lately', () => {
       '▸ Share or bring in a theme',
       '📥 Import rounds…',
       'Start new anyway',
+      '⚖ Game rules… link',
+      'Sit it out',
+      'Shows select',
+      '± Starting values',
+      '＋ also gives',
+      '🎁 Also gives',
     ])
       expect(editor).toContain(w);
+    expect(renames()).toEqual(expect.arrayContaining(['🗂 Open their card → 👥 Their stats & items', '🏁 Who goes first → 🏁 Roll-off']));
     expect(movedNew('editor', null)).toBe(true);
   });
 

@@ -40,6 +40,13 @@ export const RENAMED: [string, string][] = [
   ['🚫 No Pass (everyone must play)', 'Everyone must play (no Pass)'],
   ['⏱️ Start the countdown', '⏱️ Start the clock'],
   ['⏸️ Pause the countdown', '⏸ Pause the clock'],
+  ['👥 Their stats & items', '🗂 Open their card'],
+  ['🏁 Roll-off', '🏁 Who goes first'],
+  ['Who picks next', 'Player who gets points picks next'],
+  ['Who picks next', 'Scorer picks next'],
+  ['Spent in shops', 'Currency'],
+  ['🔢 Change a counter', '📊 Change a stat'],
+  ['🔒 Host only', 'Secret'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

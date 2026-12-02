@@ -58,11 +58,14 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['1 – 9', 'Select / deselect player N (for scoring)'],
       ['0', 'Select everyone, or no one (buzzer mode, during a clue: reset the buzzers)'],
       ['Enter / Shift+Enter', 'Award / deduct the amount to the selected players'],
-      ['P then 1 – 9', 'Make player N the current picker'],
-      ['Shift+P', 'Next picker: the seat after the picker picks (the last one wraps round to the first)'],
+      ['P then 1 – 9', 'Make player N the current picker (on the board, the ★ chip’s menu on the status line ★s one too)'],
+      [
+        'Shift+P',
+        '⏭ Pass to the next seat: the seat after the picker picks (the last one wraps round to the first), in every round. On the board it’s in the ★ chip’s menu (“★ Maya picks” on the status line, with ★ another player, 🏁 Roll for it and the round’s Who picks next) and on the picker’s right-click menu',
+      ],
       [
         'Shift+Q',
-        '🏅 Rank: place the players best first (their numbers, again takes one out; = ties with the one before; Backspace takes the last off; anyone left out sat out), then Enter gives the placement points as one step. Esc: nothing given',
+        '🏅 Rank (on the tools row too): place the players best first (their numbers, again takes one out; = ties with the one before; Backspace takes the last off; anyone left out sat out), then Enter gives the placement points as one step. Esc: nothing given',
       ],
       [
         'Esc',
@@ -78,7 +81,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'],
       [
         'Right-click a player',
-        'Their menu: on the stage (avatar, token, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it, ⭐ found it…), then Select, ★ Make the picker, ✎ Set the score…; ⛔ Kick from phone and 🗑 Remove player… last. Shift+F10 on their button, or a long press, opens it too',
+        'Their menu: on the stage (avatar, token, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it, ⭐ found it…), then Select, ★ Make the picker (the picker’s: ⏭ Pass to the next seat, Shift+P), ✎ Set the score…; in a game with stats or items 📺 Show their sheet (Shift+I), each of their counters’ − 1, ＋ 1 and ✎ Set…, ▶ Use for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their stats & items (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 host-only counter has no line there and a 🔒 secret item reads “an item”. Shift+F10 on their button, or a long press, opens it too',
       ],
       [
         'Right-click the stage',
@@ -155,13 +158,29 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'N with a tool on screen',
         'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, 👁 Reveal answer, then Next ▶; any other tool, the scores or a sheet, Next ▶ puts it away. A score effect not given asks first',
       ],
-      ['O', 'Roll-off: who goes first (on a tie for first at the end: the tied players roll for the win; in a buzzer tie: 🎲 Roll for it)'],
+      ['O', '🏁 Roll-off: who goes first (on a tie for first at the end: the tied players roll for the win; in a buzzer tie: 🎲 Roll for it)'],
       ['S', '📊 Scoreboard on screen, or off it again'],
       [
         'I',
         '👥 Players: rename, recolor and reorder them, with each one’s stats and items under their row, at the selected player’s (a game that has some, and RPG and board game rounds). A player’s menu: 👥 Their stats & items',
       ],
       ['Shift+I', '📺 The selected player’s sheet on screen (again: the next selected, then off). A player’s menu: 📺 Show their sheet'],
+      [
+        '🛒 Shop… on the tools row',
+        'A game with shops: a shop on the stage, in every round, for the selected player (else the RPG party’s first, whose turn it is in a board game, or the picker). A player’s menu: 🛒 Shop for them',
+      ],
+      [
+        'Drag an item from a score plate',
+        'Onto another player’s plate: it goes to them, as one step (Ctrl+Z gives it back). In 👥 Players, drag it from one player’s card onto another’s',
+      ],
+      [
+        'Right-click a game counter’s plate',
+        'A game’s or an opponent’s counter on a plate of its own (a 🏦 Pot, the Boss’s HP): − 1, ＋ 1 and ✎ Set… (its new value, asked in the host panel)',
+      ],
+      [
+        '🏦 on the tools row',
+        'The game’s counters without a plate on the stage at the moment (all of them in RPG and board game rounds, or while a clue is open): each one’s − 1, ＋ 1 and ✎ Set…. 👥 Players’ 🏦 The game has them too',
+      ],
       ['Space', 'Play / pause the slide’s video or audio'],
       ['← / →', 'Seek the media back / forward 5 s'],
       ['M', 'Mute / unmute the media'],
@@ -232,6 +251,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       [
         '1–9, then Enter, on a partner clue each for themselves',
         'Who of the others got it: they alone get the others’ share, the rest of them 0 (Shift+Enter: ✘ Missed for everyone; Enter alone only asks who)',
+      ],
+      [
+        '📺 Show answers on a ✍ clue',
+        'Once the answer is up: the typed answers on the stage, grouped (“Doge ×2”), or on multiple choices how many picked each, never who; 📺 With names adds who. Again takes them off',
       ],
       ['1–9, then Enter, in a partner clue’s steal', 'After ✘ Missed with steals on: who steals it, then right (Shift+Enter: wrong), as on any clue'],
       ['Right-click a tile', `${VERBS.tileOpen.label}, ${VERBS.tileSkip.label} without opening it, or ${VERBS.tileReopen.label} once it’s used`],

@@ -34,10 +34,11 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `1`–`9` | Select player 1–9 |
 | `0` | Select everyone or no one |
 | `P` then `1`–`9` | Make that player the picker |
-| `Shift+P` | Next picker: the seat after the picker picks (the last wraps round to the first) |
-| `Shift+Q` | 🏅 Rank: press the players' numbers best first (`=` ties with the one before), then `Enter` gives the placement points as one step |
+| `Shift+P` | ⏭ Pass to the next seat: the seat after the picker picks (the last wraps round to the first). On the board it's also in the menu of the ★ chip on the status line ("★ Maya picks"), with ★ another player and 🏁 Roll for it |
+| `Shift+Q` | 🏅 Rank (on the tools row too): press the players' numbers best first (`=` ties with the one before), then `Enter` gives the placement points as one step |
 | `I` | 👥 Players, in every round; with each one's stats and items under their row (at the selected player's) in a game that has some, and in RPG and board-game rounds |
 | `Shift+I` | 📺 The selected player's sheet on screen (again: the next selected, then off) |
+| Drag an item from a score plate onto another | Give it to that player (one step; `Ctrl+Z` gives it back). In 👥 Players, drag it from one player's card onto another's |
 | `Enter` / `Shift+Enter` | Award / deduct (on one player at the clue's value: ✔ / ✘, where the other one switches a verdict already given) |
 | `C` / `X` | Final reveal: right / wrong |
 
@@ -48,8 +49,8 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `T` / `Shift+T` | Start or pause the countdown / 10 more seconds |
 | `D` | Roll the dice again |
 | `W` | Wheel (on a partner clue: spin for a partner) |
-| `O` | Roll-off (on a tie for first, or a buzzer tie) |
-| `S` | Scoreboard |
+| `O` | 🏁 Roll-off (on a tie for first, or a buzzer tie) |
+| `S` | 📊 Scoreboard on screen, or off it again (it has no button on the tools row), with 📋 Copy standings |
 
 ## Phone buzzers
 
@@ -109,6 +110,14 @@ screen):
 
 Right-click, `Shift+F10` or the menu key opens the menu of what you point at, or what has the keys: a player, a tile, a
 board-game space, or the stage. Each item shows its key.
+
+- **A player**: this moment's actions for them first, then Select, ★ Make the picker (the picker's has ⏭ Pass to the
+  next seat, `Shift+P`), ✎ Set the score…. In a game with stats or items: 📺 Show their sheet (`Shift+I`), each of their
+  counters' − 1, ＋ 1 and ✎ Set…, ▶ Use, 🛒 Shop for them (a game with shops) and 👥 Their stats & items (`I`).
+- **A game's or an opponent's counter on its own plate** (a 🏦 Pot, the Boss's HP): − 1, ＋ 1 and ✎ Set…. The ones
+  with no plate on the stage at the moment are under the **🏦** chip on the tools row, with the same three.
+- On a ✍ clue, once the answer is up, **📺 Show answers** puts the typed answers on the stage (never who wrote which;
+  **📺 With names** adds who). **🛒 Shop…** on the tools row puts a shop on the stage, for the selected player.
 
 ## In the check
 

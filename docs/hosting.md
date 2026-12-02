@@ -112,7 +112,8 @@ The panel keeps the same layout in every round:
    or ⏱ Start the countdown in the stage's right-click menu starts one, and its ⏱ shows while it's up.
 2. **Score chips** for each player.
 3. **The action row** for this moment, with the **blue button** at its right.
-4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Send a card…, 🎭 Deal… and 📊 Scoreboard, with the round
+4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Send a card…, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the
+   🏦 chip (the game's counters), with the round
    navigation (◀ Previous round, the round list, Next round ▶) on the right. Leaving a round early asks
    first. In the round list, `↓` and `↑` only move it (or type a round's first letter); `Enter` asks to go there.
 5. **A fixed bar**: ↶ Undo, ↷ Redo, 📜 Log (shown pressed while it's open; with an audience window it opens beside
@@ -147,8 +148,10 @@ A click on the stage does the blue button's step, or what the stage shows: spins
 
 Right-click (or `Shift+F10`, or a long press) for a menu.
 
-- **A player**, anywhere on the host screen: this moment's actions for them, then **★ Make the picker**,
-  **✎ Set the score…** and, last, **🗑 Remove player…**.
+- **A player**, anywhere on the host screen: this moment's actions for them, then **★ Make the picker** (the picker's
+  has **⏭ Pass to** the next seat, `Shift+P`), **✎ Set the score…**, in a game with stats or items their sheet, counters,
+  items, shop and **👥 Their stats & items** (`I`, see [Tools](#tools)) and, last, **🗑 Remove player…**.
+- **A game's or an opponent's counter** on its own score plate: **− 1**, **＋ 1** and **✎ Set…**.
 - **The stage**: the blue button's step, then the moment's own actions, each with its key, then **🔤 Text here…**,
   **🖼️ Picture here…** and **📋 Paste a picture** (see [Pictures and text on the stage](#pictures-and-text-on-the-stage)).
   A tile's menu has them too.
@@ -352,7 +355,7 @@ The tools row works at any time, in any round:
 - **🎡 Wheel**, including a built-in **Pick a player** wheel (**Pick a team** with phone buzzer teams). Several wheels can
   spin at once.
 - **🏁 Roll-off**: who goes first (each player rolls a die; the highest picks)
-- **📊 Scoreboard**, with **📋 Copy standings** for chat
+- **📊 Scoreboard** (`S`, no button): on screen, or off it again, with **📋 Copy standings** for chat
 - **🏅 Rank** (`Shift+Q`): placement points, for a debate, a drawing or any task judged by ranking. The Rank row takes
   the Amount row's place (the stage keeps its size), headed with what you're ranking: the open clue, else the round.
   Press the players' numbers best first (or click their chips; again takes one out), `=` to tie the last one with the
