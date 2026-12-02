@@ -1582,7 +1582,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 - **🤫 Send a card…** (PARTNER-CLUES-SPEC.md §12): a private card for chosen players' phones, in any round (a tile's
   card made in the editor, a quick one, or the slide on screen), lasting until the round ends or until taken back;
   `🤫 N cards out` lists them by number ("Card 2 → Ann"), never what's on them, with ↻ Send again and ↩ Take back. At
-  most 8 are out at once. A 🪟 card window shows one player's cards, for a player with no phone. A player taken out
+  most 8 are out at once. Its box scrolls in the room over the tools row with Lasts and 📤 Send (a full-size button, and
+  what was sent under it) pinned at its foot, in sight as it opens; while more of the box is out of sight, the edge just above them fades
+  (`data-more`, scrollmore.ts). A 🪟 card window shows one player's cards, for a player with no phone. A player taken out
   keeps their place on the cards (a ↻ Send again meanwhile too), left out of the list while they're out; once they're back (Ctrl+Z, ↩ Restore)
   ↻ Send again sends theirs.
 - **🎭 Deal…** (PARTNER-CLUES-SPEC.md §11): secret parts for everyone (a spy, a wolf, a captain, a prompt each), from a

@@ -6,6 +6,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { anchored } from '../../lib/anchored';
+  import { scrollMore } from '../../lib/scrollmore';
   import { modalOpen } from '../../lib/modal';
   import { app, toast } from '../../lib/app.svelte';
   import { popupBlocked } from '../../lib/platform';
@@ -393,9 +394,11 @@
       >🤫 <span class="word">Send a card…</span></button
     >
     {#if menu === 'card'}
-      <div class="menu wide" role="dialog" aria-label="Send a card" use:anchored={at}>
-        <CardSend {game} {session} {dual} />
-        <div class="winpick">{@render winPick()}</div>
+      <!-- (Its Lasts and 📤 Send pinned at its foot, the card window's picker above them: see CardSend.) -->
+      <div class="menu wide" role="dialog" aria-label="Send a card" use:anchored={at} use:scrollMore>
+        <CardSend {game} {session} {dual} pinned>
+          {#snippet more()}<div class="winpick">{@render winPick()}</div>{/snippet}
+        </CardSend>
       </div>
     {/if}
   </div>

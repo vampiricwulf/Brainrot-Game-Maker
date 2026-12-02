@@ -17,7 +17,7 @@
   only when the host presses 📤 Send here.
 -->
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { isCovered } from '../../lib/stageitems';
   import { app, toast } from '../../lib/app.svelte';
   import { popupBlocked } from '../../lib/platform';
@@ -72,6 +72,8 @@
     dual = false,
     preset,
     onsent,
+    pinned = false,
+    more,
   }: {
     game: Game;
     session: Session;
@@ -80,6 +82,13 @@
     preset?: { slide: Slide; to: Id[]; until: 'round' | 'host' };
     /** It went (📤 Send). */
     onsent?: (c: SentCard) => void;
+    /**
+     * In a box that scrolls (the tools row's 🤫 Send a card…): Lasts and 📤 Send (normal size) are pinned at its foot, in
+     * sight as it opens, and what's under them fades while there's more (the box's data-more: see scrollmore.ts).
+     */
+    pinned?: boolean;
+    /** What the box holds after the form, above the pinned foot (the 🪟 card window's picker). */
+    more?: Snippet;
   } = $props();
 
   /** This copy's own radio groups (an offer and the tools row's dialog can be on screen at once). */
@@ -713,18 +722,6 @@
     {/if}
   {/if}
 
-  {#if roundOn}
-    <div class="row wrap" role="radiogroup" aria-label="How long it lasts">
-      <span class="muted small">Lasts</span>
-      <label class="check small"
-        ><input type="radio" name="card-lasts-{uid}" value="round" bind:group={lasts} onchange={() => (ownLasts = 'round')} /> until the round ends</label
-      >
-      <label class="check small"
-        ><input type="radio" name="card-lasts-{uid}" value="host" bind:group={lasts} onchange={() => (ownLasts = 'host')} /> until I take it back</label
-      >
-    </div>
-  {/if}
-
   <!-- (🗜 Make smaller: the files of it that are big, or too big for the buzzer server, made smaller for phones.) -->
   {#if left}<div class="small warn"><span>{left}</span><ShrinkButton {game} items={phone?.items ?? []} which="big" /></div>{/if}
   {#if slow}<div class="small muted"><span data-card-slow>{slow}</span><ShrinkButton {game} items={phone?.items ?? []} which="slow" /></div>{/if}
@@ -740,33 +737,6 @@
     </div>
   {/if}
   {#if full}<div class="small warn" data-cards-full>{cardsFullText(game, session)}</div>{/if}
-  <div class="row wrap">
-    {#if cardsOn}
-      <button class="primary small" onclick={send} disabled={!canSend} title={cant || `Sends it to ${names.join(', ')} now`}>📤 Send</button>
-    {:else if windowName}
-      <button
-        class="primary small"
-        onclick={send}
-        disabled={!canSend}
-        title={(cant && cant !== 'Choose who gets it first' ? cant : '') ||
-          `Shows it in the 🪟 card window, to ${windowName} alone, until you take it back or it’s over`}>🪟 Show {windowName}</button
-      >
-    {/if}
-    <!-- (Not a greyed one for a quick card that went, its words gone: the line under it copies that one.) -->
-    {#if (!cardsOn || noPhone.length) && (hasSomething || !sentCopy)}
-      <button
-        class="small"
-        onclick={copyWords}
-        disabled={!to.length || !slide || (!cardWords(slide) && !cardLinks(game, slide).length)}
-        title="Copies “For … only” with the card’s words and links, to paste in a DM">📋 Copy words</button
-      >
-      {#if slide && hasPicture(game, slide) && canCopyPicture}
-        <button class="small" onclick={() => copyCardPicture(game, slide, 'The card', names.join(', ') || 'them')} disabled={!to.length}>📋 Copy picture</button
-        >
-      {/if}
-    {/if}
-  </div>
-  {#if alreadyText}<div class="small muted" data-card-already>{alreadyText}</div>{/if}
   {#if !cardsOn}
     <div class="muted small">
       {room
@@ -777,26 +747,6 @@
         >{:else}, or open a 🪟 card window for one of them.{/if}
     </div>
   {/if}
-  {#if said}<div class="small" role="status" tabindex="-1" data-card-said bind:this={saidRow}>✓ {said}</div>{/if}
-  {#if sentCopy && sentCopySlide}
-    {@const label = sentCopy.card.label}
-    {@const whom = sentCopy.names.join(', ')}
-    {@const sl = sentCopySlide}
-    <!-- (The card that went, for those with no phone here: a quick card's words are gone from the form above.) -->
-    <div class="row wrap" data-card-said-copy bind:this={copyRow}>
-      {#if cardWords(sl) || cardLinks(game, sl).length}
-        <button
-          class="small"
-          onclick={copySent}
-          aria-label="Copy {label}’s words for {whom}"
-          title="Copies “For {whom} only” with {label}’s words and links, to paste in a DM">📋 Copy words</button
-        >
-      {/if}
-      {#if hasPicture(game, sl) && canCopyPicture}
-        <button class="small" onclick={() => copyCardPicture(game, sl, label, whom)} aria-label="Copy {label}’s picture for {whom}">📋 Copy picture</button>
-      {/if}
-    </div>
-  {/if}
   {#if !dual}
     <span class="exposed"
       >{preset
@@ -804,6 +754,70 @@
         : `⚠ Viewers can see this window: what you type is hidden (👁 Show shows it to them too); of a card made ${app.playerOnly ? 'for this game' : 'in the editor'} they see its name or its tile, never what’s on it.`}</span
     >
   {/if}
+  {@render more?.()}
+  <!-- (Pinned at the box's foot when it scrolls: Lasts and 📤 Send, then what was sent.) -->
+  <div class="foot" class:pinned data-card-send-foot>
+    {#if roundOn}
+      <div class="row wrap" role="radiogroup" aria-label="How long it lasts">
+        <span class="muted small">Lasts</span>
+        <label class="check small"
+          ><input type="radio" name="card-lasts-{uid}" value="round" bind:group={lasts} onchange={() => (ownLasts = 'round')} /> until the round ends</label
+        >
+        <label class="check small"
+          ><input type="radio" name="card-lasts-{uid}" value="host" bind:group={lasts} onchange={() => (ownLasts = 'host')} /> until I take it back</label
+        >
+      </div>
+    {/if}
+    <div class="row wrap">
+      {#if cardsOn}
+        <button class="primary" class:small={!pinned} onclick={send} disabled={!canSend} title={cant || `Sends it to ${names.join(', ')} now`}>📤 Send</button>
+      {:else if windowName}
+        <button
+          class="primary"
+          class:small={!pinned}
+          onclick={send}
+          disabled={!canSend}
+          title={(cant && cant !== 'Choose who gets it first' ? cant : '') ||
+            `Shows it in the 🪟 card window, to ${windowName} alone, until you take it back or it’s over`}>🪟 Show {windowName}</button
+        >
+      {/if}
+      <!-- (Not a greyed one for a quick card that went, its words gone: the line under it copies that one.) -->
+      {#if (!cardsOn || noPhone.length) && (hasSomething || !sentCopy)}
+        <button
+          class="small"
+          onclick={copyWords}
+          disabled={!to.length || !slide || (!cardWords(slide) && !cardLinks(game, slide).length)}
+          title="Copies “For … only” with the card’s words and links, to paste in a DM">📋 Copy words</button
+        >
+        {#if slide && hasPicture(game, slide) && canCopyPicture}
+          <button class="small" onclick={() => copyCardPicture(game, slide, 'The card', names.join(', ') || 'them')} disabled={!to.length}
+            >📋 Copy picture</button
+          >
+        {/if}
+      {/if}
+    </div>
+    {#if alreadyText}<div class="small muted" data-card-already>{alreadyText}</div>{/if}
+    {#if said}<div class="small" role="status" tabindex="-1" data-card-said bind:this={saidRow}>✓ {said}</div>{/if}
+    {#if sentCopy && sentCopySlide}
+      {@const label = sentCopy.card.label}
+      {@const whom = sentCopy.names.join(', ')}
+      {@const sl = sentCopySlide}
+      <!-- (The card that went, for those with no phone here: a quick card's words are gone from the form above.) -->
+      <div class="row wrap" data-card-said-copy bind:this={copyRow}>
+        {#if cardWords(sl) || cardLinks(game, sl).length}
+          <button
+            class="small"
+            onclick={copySent}
+            aria-label="Copy {label}’s words for {whom}"
+            title="Copies “For {whom} only” with {label}’s words and links, to paste in a DM">📋 Copy words</button
+          >
+        {/if}
+        {#if hasPicture(game, sl) && canCopyPicture}
+          <button class="small" onclick={() => copyCardPicture(game, sl, label, whom)} aria-label="Copy {label}’s picture for {whom}">📋 Copy picture</button>
+        {/if}
+      </div>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -811,6 +825,30 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .foot {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  /* Pinned at the scrolling box's foot (its padding covered too), over what scrolls under it; while there's more below,
+     a fade over its top edge says so. */
+  .foot.pinned {
+    position: sticky;
+    bottom: -10px;
+    margin: 0 -10px -10px;
+    padding: 6px 10px 10px;
+    background: var(--panel);
+  }
+  :global([data-more]) > .send > .foot.pinned::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 24px;
+    background: linear-gradient(transparent, var(--panel));
+    pointer-events: none;
   }
   .head {
     font-size: 12px;

@@ -424,6 +424,51 @@ try {
   assert(await until(async () => !(await cardsOn(ann)) && !(await cardsOn(cat))), 'Ann’s and Cat’s phones drop it');
   await host.keyboard.press('Escape');
 
+  // ---------- One window: 📤 Send in sight as the box opens, on a laptop and on a tablet ----------
+  // The box scrolls in the room over the tools row: 📤 Send and Lasts stay pinned at its foot (a normal-size button,
+  // not a small one), and what's under them while there's more fades out there.
+  for (const [w, h] of [
+    [1440, 900],
+    [1024, 768],
+  ]) {
+    await host.setViewportSize({ width: w, height: h });
+    await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
+    dialog = host.getByRole('dialog', { name: 'Send a card' });
+    await dialog.waitFor();
+    await dialog.getByRole('radio', { name: 'A quick card' }).check();
+    await host.waitForTimeout(200);
+    const seen = await dialog.evaluate((menu) => {
+      const inSight = (/** @type {Element | null | undefined} */ el) => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const m = menu.getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.top >= m.top - 0.5 && r.bottom <= m.bottom + 0.5 && !!at && el.contains(at);
+      };
+      const send = [...menu.querySelectorAll('button')].find((b) => b.textContent?.trim() === '📤 Send');
+      const lasts = menu.querySelector('[aria-label="How long it lasts"]');
+      return {
+        scrolls: menu.scrollHeight > menu.clientHeight + 1,
+        send: inSight(send),
+        lasts: inSight(lasts),
+        font: send ? parseFloat(getComputedStyle(send).fontSize) : 0,
+        more: menu.hasAttribute('data-more'),
+        fade: send ? getComputedStyle(/** @type {Element} */ (send.closest('[data-card-send-foot]') ?? send), '::before').backgroundImage : '',
+      };
+    });
+    assert(
+      seen.send && seen.lasts && seen.font >= 13,
+      `${w}×${h}, one window: 📤 Send (${seen.font}px, normal size) and Lasts in sight as the box opens, nothing scrolled (${JSON.stringify(seen)})`,
+    );
+    assert(
+      !seen.scrolls || (seen.more && seen.fade.includes('gradient')),
+      `${w}×${h}: with more in the box than its room, its foot fades over what's below (${JSON.stringify(seen)})`,
+    );
+    await host.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+  }
+  await host.setViewportSize({ width: 1400, height: 900 });
+
   // ---------- One window: an SVG already in the game, on a quick card ----------
   await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
   dialog = host.getByRole('dialog', { name: 'Send a card' });
