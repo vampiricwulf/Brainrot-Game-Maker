@@ -149,6 +149,14 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     expect(v('steal')).toEqual(['✔ Stole it +$200', '✘ Wrong $0']);
   });
 
+  it('Misses cost nothing: marked wrong, the ✘ says how to take points anyway (− Deduct takes none)', () => {
+    const verbs = verdictVerbs('Ann', { kind: 'clue', gets: '+$200', loses: '$0', marked: false, free: true, right: () => {}, wrong: () => {} });
+    expect(verbs.map((v) => ('label' in v ? [v.label, v.hint] : []))).toEqual([
+      ['✔ Right +$200', 'Changes Ann’s ✘ to ✔ (the ✘ taken back)'],
+      ['✘ Wrong $0', 'Ann is marked wrong on this clue (✎ Set the score… takes points)'],
+    ]);
+  });
+
   it('their phone’s seat while the room is up, then ⛔ Kick and 🗑 Remove player, red and last (both ask)', () => {
     const { host, asked } = playing(() => newRound('Jeopardy!'));
     const seat = (on: boolean, letBack = false): SeatPhone => ({

@@ -32,6 +32,8 @@ import {
   type Game,
   type Id,
   type MediaRef,
+  type RoundRules,
+  type ScoreAction,
   type Slide,
 } from './model';
 import { lowerWord, partnerRules, partnerSpot, partWords, stealOn } from './partner';
@@ -45,7 +47,7 @@ import { toolChosen } from './tools';
 import { placeAt, type Place } from './historylabel';
 import { categoryTooLong } from './boardfit';
 import { statsProblems } from './toolset';
-import { actionProblem, objectsWhere } from './refs';
+import { actionProblem, allActions, objectsWhere } from './refs';
 import { dealSetupProblems, partName } from './deals';
 import type { Verdict } from './shrink/playable';
 import { aOrAn, fixBoxName } from './shrink/words';
@@ -456,6 +458,8 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
   }
 
   out.push(...statsProblems(game), ...toolButtonProblems(game, room), ...savedCardProblems(game, room));
+  const lowering = scoreLowerers(game);
+  if (lowering) out.push(lowering);
 
   const known = new Set(game.media.map((m) => m.id));
   const usage = mediaUsage(game);
@@ -596,6 +600,42 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
       player: `${plural(temporary, 'online link')} ${temporary === 1 ? 'stops' : 'stop'} working soon (temporary upload sites)`,
     });
   return out;
+}
+
+/** A wheel slice's or die face's score effect can lower someone's score (a steal, a swap, Bankrupt, halving, a minus). */
+export function lowersScore(a: ScoreAction): boolean {
+  switch (a.kind) {
+    case 'steal':
+    case 'swapScores':
+    case 'setScore':
+      return true;
+    case 'multiplyScore':
+      return a.factor < 1;
+    case 'addPoints':
+      return a.amount < 0;
+    case 'addRollTimes':
+      return a.multiplier < 0;
+  }
+}
+
+/**
+ * Misses cost nothing (the game's rule, or a round's own) while some things can still lower a score: wheel slices and
+ * dice faces, and buttons that take points. Not stopped (the rule is about misses), but said, in counts only: the line
+ * shows on the pre-game screen, on stream in one window, so it names no slice, space or object.
+ */
+function scoreLowerers(game: Game): Problem | null {
+  if (!game.settings.missesFree && !game.rounds.some((r) => (r as RoundRules).missesFree === true)) return null;
+  const outcomes = [
+    ...game.wheels.flatMap((w) => w.segments),
+    ...game.dice.flatMap((d) => [...d.dice.flatMap((die) => die.customFaces ?? []), ...(d.totalOutcomes ?? []).map((t) => t.outcome)]),
+  ].filter((o) => o?.scoreAction && lowersScore(o.scoreAction)).length;
+  const buttons = allActions(game).filter((a) => a.do === 'score' && a.amount < 0).length;
+  if (!outcomes && !buttons) return null;
+  const said = [
+    ...(outcomes ? [`${outcomes} ${outcomes === 1 ? 'wheel slice or die face' : 'wheel slices or dice faces'}`] : []),
+    ...(buttons ? [`${buttons} button${buttons === 1 ? '' : 's'}`] : []),
+  ];
+  return { text: `Misses cost nothing, but some things can still lower a score: ${said.join(', ')}`, tab: outcomes ? 'tools' : 'play', level: 'warn' };
 }
 
 /**

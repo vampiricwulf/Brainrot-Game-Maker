@@ -2775,6 +2775,7 @@
       clockUp: !!app.live.timer && !app.live.timer.expired,
       cards: tileCardsLeft(),
       ddHidden: !dual && session.dd?.stage === 'question' && session.dd.draftFrom === 'phone' && !session.dd.shown,
+      missFree: missesFreeNow(game, session),
       wagerLimitsOff,
       ddPhone: !!session.dd?.playerId && wagerPhones.includes(session.dd.playerId),
       partner: partnerNow,
@@ -5268,6 +5269,10 @@
   });
   const removingPlayer = $derived(midgame.removingPlayer);
   const bgQuestion = $derived(midgame.bgQuestion);
+  /** Misses cost nothing, and − Deduct now would be a miss judged (a question up): it takes nothing (award's missCounts). */
+  const deductFree = $derived(
+    !missCounts(-1, awardVerdict(-1, session.phase, toolOverlay(app.live), !!bgQuestion && bgQuestion.turn === bgAmountKey), missesFreeNow(game, session)),
+  );
   const {
     regroupKey,
     removeFromGame,
@@ -6520,6 +6525,7 @@
       <HostPanel
         {game}
         {session}
+        missFree={deductFree}
         bind:selected
         bind:amount
         bind:adjust={amountOpen}

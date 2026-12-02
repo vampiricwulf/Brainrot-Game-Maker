@@ -149,6 +149,12 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
    (✘ −$200, then ✔, ends at +$200), and one `Ctrl+Z` puts the ✘ back. `Enter` / `Shift+Enter` on one player at the
    clue's value work as their ✔ / ✘ (with another amount, they award or deduct on top). The **＋ Award** and
    **− Deduct** buttons always give or take more.
+
+   With ⚖ Game rules › **Misses cost nothing** ticked, a wrong answer takes nothing: ✘ (and − Deduct while a question is
+   up, a Daily Double's miss, a partner clue's ✘ Missed, a wrong Final) marks the player wrong and locks them out as
+   usual, but their score stays, and the pop says "✘ Ann $0". The buttons say $0. To take points anyway, use **✎ Set the
+   score…** in their menu, or − Deduct with no question up. Wheels, dice and buttons that take points still do (✅ Before
+   you start says how many there are). Under this rule the Final is risk-free: a wrong one shows **✘ WRONG · $0**.
 4. Press `R` (or the blue **👁 Reveal answer**) to show the answer.
 5. Press **▦ Done ▶ board** to go back. Closed too soon, or a player disputes it? `Ctrl+Z` (or the status line's
    **↶ Reopen**) opens the clue again just as it was, with its points still its own: judging it again switches a

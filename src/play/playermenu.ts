@@ -171,6 +171,8 @@ export interface Verdict {
   marked?: boolean;
   /** They're the one selected, so Enter (⏎) and Shift+Enter (⇧⏎) do these. */
   enter?: boolean;
+  /** Misses cost nothing: a ✘ takes nothing, and − Deduct no more (✎ Set the score… does). */
+  free?: boolean;
   right: () => void;
   wrong: () => void;
 }
@@ -201,7 +203,7 @@ export function verdictVerbs(name: string, v: Verdict): MenuEntry[] {
       label: `${no} ${v.loses}`,
       disabled: v.marked === false,
       ...(v.marked === false
-        ? { hint: `${name} is marked wrong on this clue (− Deduct takes more)` }
+        ? { hint: `${name} is marked wrong on this clue (${v.free ? '✎ Set the score… takes points' : '− Deduct takes more'})` }
         : v.marked === true
           ? { hint: `Changes ${name}’s ✔ to ✘ (the ✔ taken back)` }
           : {}),

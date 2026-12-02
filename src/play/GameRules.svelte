@@ -53,6 +53,7 @@
       s.defaultTimerSeconds ? `${s.defaultTimerSeconds} s countdown` : 'No countdown',
       `${s.maxPlayers} ${nouns} at most`,
       s.allowNegativeScores ? 'Negative scores' : 'No negative scores',
+      ...(s.missesFree ? ['Misses cost nothing'] : []),
     ].join(' · '),
   );
 </script>
@@ -64,6 +65,18 @@
       <label class="check"><input type="checkbox" bind:checked={s.allowNegativeScores} /> Allow negative scores</label>
       <label class="check">
         <input type="checkbox" bind:checked={s.deductOnWrong} /> Show quick ✔/✘ buttons (one click for right or wrong)
+      </label>
+      <!-- (Left out until ticked: a game saved without it takes points for a miss, as ever. A round can say otherwise.) -->
+      <label
+        class="check"
+        title="A wrong answer (✘, a Daily Double's, a partner clue's miss, the Final's) takes nothing: the player is still marked wrong and locked out. Under this rule the Final is risk-free. Wheels, dice and buttons can still lower scores, and so can − Deduct with no question up and ✎ Set the score…"
+      >
+        <input
+          type="checkbox"
+          checked={!!s.missesFree}
+          onchange={(e) => (e.currentTarget.checked ? (s.missesFree = true) : delete s.missesFree)}
+          data-misses-free
+        /> Misses cost nothing (scores never go down for a wrong answer)
       </label>
       <label class="check">
         <input type="checkbox" bind:checked={s.pickerFollowsAward} />

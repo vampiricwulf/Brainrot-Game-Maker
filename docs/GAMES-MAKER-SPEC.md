@@ -656,7 +656,9 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | Id;           // 'ask' = th
   never fires by itself because an avatar was dragged somewhere. This is a deliberate difference from Foundry's
   auto-triggers.
 - **A question action** shows the clue slide full-screen with the usual reveal (R), timer and award/deduct keys.
-  This is how a door guardian asks a trivia question.
+  This is how a door guardian asks a trivia question. Under ⚖ Game rules › Misses cost nothing (or the round's own
+  rule, which beats it) a miss on it takes nothing, as on a board (SPEC §6.3); a `do: 'score'` button, a wheel's or
+  dice's score effect and the host's − Deduct with no question up still lower scores.
 - **Wheel outcomes can hold actions** (not just `scoreAction`). For example, a Bad Wheel slice "Go to the Shadow
   Realm" carries a move action, shown as a button when it lands.
 - **Every run is logged** in the action log and can be undone (§9.5).

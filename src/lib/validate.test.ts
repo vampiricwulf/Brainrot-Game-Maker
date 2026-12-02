@@ -1102,3 +1102,50 @@ describe('cards and deals copied by hand (▶ Play’s ✅ Before you start says
     expect(validate(game).filter((p) => p.byHand)).toEqual([]);
   });
 });
+
+describe('Misses cost nothing, with things that can still lower a score', () => {
+  const line = (game: ReturnType<typeof jeopardyGame>) => validate(game).find((p) => p.text.startsWith('Misses cost nothing'));
+  function withWheel(...actions: NonNullable<ReturnType<typeof newWheel>['segments'][number]['scoreAction']>[]) {
+    const game = jeopardyGame();
+    const wheel = newWheel('Chaos');
+    actions.forEach((a, i) => (wheel.segments[i].scoreAction = a));
+    game.wheels = [wheel];
+    return game;
+  }
+
+  it('warns for a steal slice, a −1× roll, a negative score button; counts only, naming nothing', async () => {
+    const game = withWheel({ kind: 'steal', amount: 300 }, { kind: 'addRollTimes', multiplier: -1 });
+    expect(line(game)).toBeUndefined();
+    game.settings.missesFree = true;
+    expect(line(game)).toEqual({
+      text: 'Misses cost nothing, but some things can still lower a score: 2 wheel slices or dice faces',
+      tab: 'tools',
+      level: 'warn',
+    });
+    const { newDice } = await import('./tools');
+    const dice = newDice('Fate');
+    dice.totalOutcomes = [{ id: 't1', min: 1, max: 6, outcome: { label: 'Ouch', actions: [{ id: 'a1', do: 'score', amount: -100 }] } }];
+    game.dice = [dice];
+    expect(line(game)?.text).toBe('Misses cost nothing, but some things can still lower a score: 2 wheel slices or dice faces, 1 button');
+  });
+
+  it('no warning for points that only go up (Double!, +$200); halving, Bankrupt, a swap and a minus warn', () => {
+    const game = withWheel({ kind: 'multiplyScore', factor: 2 }, { kind: 'addPoints', amount: 200 }, { kind: 'addRollTimes', multiplier: 1 });
+    game.settings.missesFree = true;
+    expect(line(game)).toBeUndefined();
+    const halve = withWheel(
+      { kind: 'multiplyScore', factor: 0.5 },
+      { kind: 'setScore', amount: 0 },
+      { kind: 'swapScores' },
+      { kind: 'addPoints', amount: -50 },
+    );
+    halve.settings.missesFree = true;
+    expect(line(halve)?.text).toBe('Misses cost nothing, but some things can still lower a score: 4 wheel slices or dice faces');
+  });
+
+  it('a round whose own rule says misses cost nothing warns too', () => {
+    const game = withWheel({ kind: 'swapScores' });
+    (game.rounds[0] as BoardRound).missesFree = true;
+    expect(line(game)?.text).toBe('Misses cost nothing, but some things can still lower a score: 1 wheel slice or die face');
+  });
+});

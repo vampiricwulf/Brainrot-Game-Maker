@@ -330,6 +330,27 @@ describe('what’s left (3.4)', () => {
     expect(did).toEqual(['+400 b keep']);
   });
 
+  it('A: under Misses cost nothing the − says what it does: ✘ Wrong, $0', () => {
+    const { g, s } = setup();
+    openClue(s, REF, g);
+    s.revealed = true;
+    const one = ctx(g, s, { selected: ['a'], amount: 400, missFree: true });
+    expect(lines(leftNow(one, mainStep(one)!))).toEqual([
+      ['loss: Ann is answering and has no points for this clue yet.', '＋ Award Ann $400 ▶ board ⏎ · go', '✘ Wrong Ann $0 ▶ board [⇧⏎] · go'],
+    ]);
+    const [item] = leftNow(one, mainStep(one)!);
+    expect(item.quick[1].aria).toBe('Mark Ann wrong (it costs nothing), then back to the board');
+    item.quick[1].run();
+    expect(did).toEqual(['-400 a']);
+    const two = ctx(g, s, { selected: ['a', 'b'], marks: {}, missFree: true });
+    expect(leftNow(two, mainStep(two)!)[0].quick.map((q) => `${q.line}: ${q.label}`)).toEqual([
+      'Ann: ＋ Award $400',
+      'Ann: ✘ Wrong',
+      'Bob: ＋ Award $400',
+      'Bob: ✘ Wrong',
+    ]);
+  });
+
   it('A: a Daily Double’s player not judged; in one window a phone’s wager stays hidden', () => {
     const { g, s } = setup();
     openClue(s, REF, g);

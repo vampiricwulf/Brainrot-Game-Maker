@@ -19,6 +19,8 @@ import {
   launchChromium,
   leaveAnswer,
   openGameFile,
+  openRules,
+  playWithPlayers,
   playerRowsIn,
   roundNavIn,
   section,
@@ -209,6 +211,47 @@ try {
   await until(async () => (await savedScore(0)) === ann, { timeout: 10_000, every: 200 });
   await stageBoxIn(page).locator('[data-spot-result]', { hasText: '✘ WRONG · $0' }).waitFor();
   assert(true, 'judged right again it gives the $100; Ctrl+Z puts the ✘ $0 back');
+
+  section('⚖ Game rules’ tick: saved with the game, said in the gist, and it works in play');
+  {
+    const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const p2 = await ctx2.newPage();
+    p2.on('pageerror', (e) => errors.push(e.message));
+    p2.on('dialog', (d) => d.accept());
+    await p2.goto(pathToFileURL(file).href);
+    await addClassicRounds(p2);
+    await playWithPlayers(p2, 2);
+    const rules = await openRules(p2);
+    const tick = rules.locator('[data-misses-free]');
+    await tick.check();
+    await until(async () => (await stored(p2, 'editorDraft'))?.settings?.missesFree === true, { timeout: 10_000, every: 100 });
+    assert((await rules.locator('summary').innerText()).includes('Misses cost nothing'), 'ticked: saved with the game, and the rules’ gist says so');
+    await tick.uncheck();
+    await until(async () => (await stored(p2, 'editorDraft'))?.settings?.missesFree === undefined, { timeout: 10_000, every: 100 });
+    assert(!(await rules.locator('summary').innerText()).includes('Misses cost nothing'), 'unticked: left out of the game again, and of the gist');
+    await tick.check();
+    await p2.getByRole('button', { name: 'Start game ▶' }).click();
+    await p2.getByRole('button', { name: 'Skip intro' }).click();
+    const t0 = boardTilesIn(boardIn(stageBoxIn(p2))).nth(0);
+    await t0.click();
+    await p2.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
+    const wrong = playerRowsIn(p2)
+      .first()
+      .getByRole('button', { name: /^Wrong:/ });
+    const title = (await wrong.getAttribute('title')) ?? '';
+    assert(!title.includes('−$') && title.includes('$0'), `the ✘ says it takes nothing (“${title}”)`);
+    await p2.keyboard.press('1');
+    const deduct = awardRowIn(p2).getByRole('button', { name: /^− Deduct/ });
+    const deductTitle = (await deduct.getAttribute('title')) ?? '';
+    assert(
+      (await deduct.getAttribute('aria-label'))?.endsWith('$0') && deductTitle.includes('✎ Set the score'),
+      `− Deduct with the question up says $0, and how to take points (“${await deduct.getAttribute('aria-label')}”, “${deductTitle}”)`,
+    );
+    await wrong.click();
+    await playerRowsIn(p2).first().locator('.mark.wrong').waitFor();
+    assert(money(await playerRowsIn(p2).first().locator('.score').innerText()) === 0, 'and the ✘ takes nothing');
+    await ctx2.close();
+  }
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);
   console.log('missesfree: all passed');

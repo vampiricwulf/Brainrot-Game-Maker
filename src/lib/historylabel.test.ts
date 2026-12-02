@@ -328,6 +328,13 @@ describe('step labels', () => {
       place: { tab: 'play', part: 'stream' },
     });
     expect(step((g) => (g.settings.currencySymbol = 'pts')).label).toBe('Rule: Points symbol = pts');
+    // A tick kept only while it's on (left out when off) reads on and off.
+    expect(step((g) => (g.settings.missesFree = true))).toMatchObject({ label: 'Rule: Misses cost nothing on', where: 'Play › Game rules' });
+    const free = sample();
+    free.settings.missesFree = true;
+    const costly = structuredClone(free);
+    delete costly.settings.missesFree;
+    expect(describeStep(diff(free, costly), free, costly).label).toBe('Rule: Misses cost nothing off');
     expect(step((g) => (g.settings.roundIntro.titleCard = false)).label).toBe('Rule: Round title card off');
     // The wager floor: left out (back at the default), it reads as the default amount, not off.
     expect(step((g) => (g.settings.wagerFloor = 500))).toMatchObject({ label: 'Rule: Wagers go up to at least = 500', where: 'Play › Game rules' });

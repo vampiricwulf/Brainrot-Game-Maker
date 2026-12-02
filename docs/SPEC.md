@@ -265,7 +265,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   default, ⚖ Game rules › Most players), name, unique color, a picture (an RPG round's avatar and player sheet). The
   color picker prevents duplicates and suggests a distinct palette. The score bar shows name plates in each player's
   color.
-- Toggles: Final Jeopardy on/off, negative scores, deduct-on-wrong, default countdown.
+- Toggles: Final Jeopardy on/off, negative scores, deduct-on-wrong, misses cost nothing, default countdown.
 - **A round's menu** is the same from a right-click (or Shift+F10) on its tab, ⋯ at the end of its page's top bar, and a
   right-click on that bar: ▶ Test this round · ✎ Rename (F2) · ⧉ Duplicate (Ctrl+D) · 📋 Copy round (Ctrl+C) · 📋 Paste
   round after it (Ctrl+V) · ▲ Move up (Alt+↑) · ▼ Move down (Alt+↓) · 🗑 Delete round (Delete). The keys work on its tab;
@@ -1470,7 +1470,19 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      with the change to the score ("Ann +$400"), and the undo says "+$400 (Ann, ✘ → ✔)". Enter / Shift+Enter on the
      one selected at the clue's value are the same verdicts (with another amount, an award on top); the ＋ Award /
      − Deduct buttons always add on top. Marks count since the tile opened (the session's `clueAt`, kept over a
-     reload: a tile put back and opened again starts afresh). In 📜 Log › Scores the mark a switch took back reads
+     reload: a tile put back and opened again starts afresh).
+   - **Misses cost nothing** (⚖ Game rules' `missesFree`, or a round's own `RoundRules.missesFree`, which beats it;
+     rules.ts): a miss judged (✘, Shift+Enter, − Deduct while a question is up, a Daily Double's miss, ✔ Judge all's
+     and ✘ The rest are wrong's misses, a partner clue's ✘ Missed, a wrong Final) takes nothing. It is logged as a $0
+     score event with what was at stake (`ScoreEvent.stake`), the player still marked wrong (and locked out of the
+     buzzers), its pop "✘ Ann $0"; the undo and 📜 Log say "✘ cost nothing (Ann, was −$200)", and ⇄ Switch to ✔ gives
+     the stake (the rule read from the round the change was given in). The ✘ buttons, − Deduct and the check's quick
+     buttons say $0 ("✘ Wrong Ann $0 ▶ board"), − Deduct's tooltip naming ✎ Set the score… as the way to take points.
+     − Deduct with no question up, ✎ Set, the shop, spending, and wheel, dice and button score effects still lower
+     scores; the checklist warns (in counts only) about slices, faces and buttons that can. A partner clue's miss scores
+     as its Points choice "No penalty" does (partner.ts `noLoss`). A wrong Final shows "✘ WRONG · $0" on the stage (on
+     one line: the card keeps its size), by the judgment itself; phones get delta 0 ("✘ Wrong").
+   - In 📜 Log › Scores the mark a switch took back reads
      undone; its ↷ Restore (or its step's ↷ Restore all) takes the switch back, as an Undo of it would, so it never
      counts twice, and an Undo of the switch leaves that mark off when the host turned the rest of its step off (by
      Undo all, or each of the other players' lines one by one: the Log doesn't tell those apart). Another

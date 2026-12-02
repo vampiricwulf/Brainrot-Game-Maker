@@ -619,6 +619,7 @@ const RULES: Record<string, string> = {
   rollOffDie: 'Roll-off die',
   pickerFollowsAward: 'Scorer picks next',
   partnerSteal: 'Steals on partner clues',
+  missesFree: 'Misses cost nothing',
   wagerFloor: 'Wagers go up to at least',
   maxPlayers: 'Most players',
   timerAutoStart: 'Countdown starts itself',
@@ -631,6 +632,8 @@ const RULES: Record<string, string> = {
   earlyBuzzLock: 'Early buzz wait',
   buzzTeams: 'Teams',
 };
+/** Ticks a game keeps only while they're on (`true`), left out when off. */
+const TICKS = new Set(['partnerSteal', 'ddShowWager', 'missesFree', 'finalClassic']);
 /** Reveal categories' choices, in the words on the control. */
 const REVEALS: Record<string, string> = { click: 'one at a time when I click', auto: 'one at a time automatically', off: 'all at once' };
 /** Settings on the pre-game screen's 📱 Phone buzzers card (the rest are in ⚖ Game rules). */
@@ -995,6 +998,8 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
     const rule = RULES[k] ?? fieldName(k);
     // Left out, the wager floor is the default amount, not off.
     if (k === 'wagerFloor') return `Rule: ${rule} = ${v ?? WAGER_FLOOR}`;
+    // A tick a game keeps only while it's on: left out, it's off.
+    if (v === undefined && TICKS.has(String(k))) return `Rule: ${rule} off`;
     return typeof v === 'boolean' ? `Rule: ${rule} ${v ? 'on' : 'off'}` : `Rule: ${rule} = ${v ?? 'off'}`;
   }
   if (top === 'soundsOff') {

@@ -73,6 +73,7 @@
     cardSlides,
     partnerPickStep,
     partnerRules,
+    noLoss,
     partnerShares,
     partnerVerdict,
     sentTo,
@@ -105,6 +106,7 @@
   let {
     game,
     session,
+    missFree = false,
     selected = $bindable(),
     amount = $bindable(),
     adjust = $bindable(false),
@@ -226,6 +228,11 @@
     bgSpace?: string | null;
     /** The player whose score is being set (clicked here, or ✎ Set the score… in their menu). */
     editingScore?: string | null;
+    /**
+     * Misses cost nothing, a question up (Play's missCounts): − Deduct and ✘ mark them wrong and take nothing, so they say
+     * $0 (✎ Set the score… still takes points).
+     */
+    missFree?: boolean;
     /** Wagers: "Ignore the limit(s)" is ticked (unticked by default: a wager is held to its max). */
     wagerLimitsOff?: boolean;
     /** Players (teams) with a phone in the buzzer room that can send their wager from it. */
@@ -837,7 +844,20 @@
     return { head, tail, text: [head, pickedName, tail].filter(Boolean).join(' ') };
   };
   const awardLabel = $derived(scoreLabel('＋ Award', '+'));
-  const deductLabel = $derived(scoreLabel('− Deduct', '−'));
+  const deductLabel = $derived.by(() => {
+    const l = scoreLabel('− Deduct', '−');
+    // (Misses cost nothing: it marks them wrong and takes nothing.)
+    if (!missFree || !l.tail) return l;
+    const tail = formatPoints(0, sym);
+    return { ...l, tail, text: [l.head, pickedName, tail].filter(Boolean).join(' ') };
+  });
+  /** − Deduct's tooltip: under Misses cost nothing, what it does now, and how to take points anyway. */
+  const deductTitle = $derived(
+    missFree ? 'Shift+Enter · Misses cost nothing: marks them wrong, $0 (✎ Set the score… in their menu takes points)' : 'Shift+Enter',
+  );
+  /** What a quick ✘ takes from one player: their partner share, $0 when misses cost nothing, else the clue's value. */
+  const missLoses = (id: string): string =>
+    quickShare(id, false) ?? (missFree ? formatPoints(0, sym) : ddHidden ? '− the wager' : `−${formatPoints(quickValue, sym)}`);
 
   const scoreFor = $derived(session.players.find((p) => p.id === editingScore));
   // The NEXT cell and the confirmation strip, filled by the parts in here too (see slots).
@@ -1085,7 +1105,9 @@
    */
   function quickShare(id: string, got: boolean): string | null {
     if (!partner || !info) return null;
-    const p = partnerShares(partnerValue, partnerRules(info.clue), partner, got).find((x) => x.id === id)?.points;
+    // (Misses cost nothing: a missed share takes nothing.)
+    const rules = noLoss(partnerRules(info.clue), !got && missFree);
+    const p = partnerShares(partnerValue, rules, partner, got).find((x) => x.id === id)?.points;
     return p === undefined ? null : `${p > 0 ? '+' : ''}${formatPoints(p, sym)}`;
   }
   /** ⏱️'s ✕ where no clock fits (it goes with the countdown): the focus goes on to the main button, as after ✔ / ✘. */
@@ -1276,7 +1298,7 @@
             ? `${p.name} isn’t in this partner clue`
             : '';
     const gets = quickShare(id, true) ?? (ddHidden ? '+ the wager' : `+${formatPoints(quickValue, sym)}`);
-    const loses = quickShare(id, false) ?? (ddHidden ? '− the wager' : `−${formatPoints(quickValue, sym)}`);
+    const loses = missLoses(id);
     // (Enter and Shift+Enter do these for the one selected, at the clue's value: a partner clue's Enter judges the pair.)
     const enter = selected.length === 1 && selected[0] === id && (!partner || !!steal) && (amount ?? quickValue) === quickValue;
     return verdictVerbs(p.name, {
@@ -1285,6 +1307,7 @@
       loses: notTheirs ? null : loses,
       ...(notTheirs ? { why: notTheirs } : {}),
       marked: marks[id]?.right,
+      free: missFree,
       enter,
       right: () => onright(id),
       wrong: () => onwrong(id),
@@ -1664,7 +1687,7 @@
                 {@const was = marks[p.id]?.right}
                 <!-- (A partner clue: each of the two's own share, a ✘ often 0 for the partner.) -->
                 {@const gets = quickShare(p.id, true) ?? (ddHidden ? '+ the wager' : `+${formatPoints(quickValue, sym)}`)}
-                {@const loses = quickShare(p.id, false) ?? (ddHidden ? '− the wager' : `−${formatPoints(quickValue, sym)}`)}
+                {@const loses = missLoses(p.id)}
                 <button
                   class="small quick right"
                   onclick={() => (onright(p.id), judged())}
@@ -1686,7 +1709,7 @@
                   disabled={was === false}
                   aria-label="Wrong: {p.name} {loses}"
                   title={was === false
-                    ? `${p.name} is marked wrong on this clue (− Deduct takes more)`
+                    ? `${p.name} is marked wrong on this clue (${missFree ? '✎ Set the score… takes points' : '− Deduct takes more'})`
                     : was === true
                       ? `Change to wrong: ${p.name} ${loses} (the ✔ taken back)`
                       : partner && !steal
@@ -2114,7 +2137,7 @@
             class="bad named"
             disabled={!canAward || (session.phase === 'tiebreaker' && !amount)}
             onclick={() => onaward(-1)}
-            title={canAward ? 'Shift+Enter' : awardWhyNot}
+            title={canAward ? deductTitle : awardWhyNot}
             aria-label={deductLabel.text}
           >
             {@render scoreText(deductLabel, '⇧⏎')}

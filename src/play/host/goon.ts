@@ -338,6 +338,8 @@ export type GoCtx = {
   cards: { id: Id; name: string; to: Id[]; full?: string }[];
   /** One window: a Daily Double wager sent from a phone, not on screen yet. */
   ddHidden: boolean;
+  /** Misses cost nothing now (the round's rule, else the game's): a − on a question marks it wrong and takes nothing. */
+  missFree?: boolean;
   /** "Ignore the limit(s)" is ticked: a Daily Double's or the Final's wager may be over the max. */
   wagerLimitsOff: boolean;
   /** Who found the Daily Double has a phone here that can send their wager. */
@@ -614,6 +616,16 @@ export function judgedOn(session: Pick<Session, 'scoreLog'>, clueId: string): Re
 /** The selector of a ✍ clue's answer row's ✔ (where the keys go to judge it). */
 export const answerRow = (id: Id): string => `.play .panel [data-answer-row="${id}"] button.good`;
 
+/**
+ * The − of a quick pair while a question is up: "− Deduct Ann $200", or under Misses cost nothing (GoCtx.missFree) what
+ * pressing it does, "✘ Wrong Ann $0" (wrong, and it takes nothing).
+ */
+const minus = (c: GoCtx, who: string, pts: string) => (c.missFree ? `✘ Wrong ${who} ${formatPoints(0, sym(c))}` : `− Deduct ${who} ${pts}`);
+/** Its word alone, on a line already naming who. */
+const minusWord = (c: GoCtx) => (c.missFree ? '✘ Wrong' : '− Deduct');
+/** Its words for a screen reader. */
+const minusAria = (c: GoCtx, who: string, pts: string) => (c.missFree ? `Mark ${who} wrong (it costs nothing)` : `Deduct ${pts} from ${who}`);
+
 /** Points not given before the tile closes: a Daily Double's player, the players picked (3.4 A). */
 function scoreItems(c: GoCtx): LeftItem[] {
   const s = c.session;
@@ -642,12 +654,12 @@ function scoreItems(c: GoCtx): LeftItem[] {
           aria: `Award ${who} ${said}, then back to the board`,
         },
         {
-          label: `− Deduct ${who} ${pts} ▶ board`,
+          label: `${minus(c, who, pts)} ▶ board`,
           key: '⇧⏎',
           then: 'go',
           tone: 'bad',
           run: () => c.act.award(-1, [ddId], w),
-          aria: `Deduct ${said} from ${who}, then back to the board`,
+          aria: `${minusAria(c, who, said)}, then back to the board`,
         },
       ],
     });
@@ -674,12 +686,12 @@ function scoreItems(c: GoCtx): LeftItem[] {
           aria: `Award ${who} ${pts}, then back to the board`,
         },
         {
-          label: `− Deduct ${who} ${pts} ▶ board`,
+          label: `${minus(c, who, pts)} ▶ board`,
           key: '⇧⏎',
           then: 'go',
           tone: 'bad',
           run: () => c.act.award(-1, [id], a),
-          aria: `Deduct ${pts} from ${who}, then back to the board`,
+          aria: `${minusAria(c, who, pts)}, then back to the board`,
         },
       ],
     });
@@ -695,7 +707,7 @@ function scoreItems(c: GoCtx): LeftItem[] {
         const who = name(c, id);
         return [
           { line: who, label: `＋ Award ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Award ${who} ${pts}` },
-          { line: who, label: '− Deduct', then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: `Deduct ${pts} from ${who}` },
+          { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, pts) },
         ];
       }),
     });
@@ -1153,7 +1165,7 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
               run: () => c.act.award(1, [on], a),
               aria: `Award ${who} ${pts}, then the answer`,
             },
-            { label: `− Deduct ${who} ${pts}`, key: '⇧⏎', then: 'keep', tone: 'bad', run: () => c.act.award(-1, [on], a), aria: `Deduct ${pts} from ${who}` },
+            { label: minus(c, who, pts), key: '⇧⏎', then: 'keep', tone: 'bad', run: () => c.act.award(-1, [on], a), aria: minusAria(c, who, pts) },
           ],
         },
       ];
@@ -1441,12 +1453,12 @@ function popupItems(c: GoCtx, o: Extract<Overlay, { kind: 'popup' }>): LeftItem[
             aria: `Award ${who} ${pts}, then the question goes`,
           },
           {
-            label: `− Deduct ${who} ${pts} and close it`,
+            label: `${minus(c, who, pts)} and close it`,
             key: '⇧⏎',
             then: 'go',
             tone: 'bad',
             run: () => c.act.award(-1, [id], a),
-            aria: `Deduct ${pts} from ${who}, then the question goes`,
+            aria: `${minusAria(c, who, pts)}, then the question goes`,
           },
         ],
       },
@@ -1463,7 +1475,7 @@ function popupItems(c: GoCtx, o: Extract<Overlay, { kind: 'popup' }>): LeftItem[
         const who = name(c, id);
         return [
           { line: who, label: `＋ Award ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Award ${who} ${pts}` },
-          { line: who, label: '− Deduct', then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: `Deduct ${pts} from ${who}` },
+          { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, pts) },
         ];
       }),
     },
@@ -1927,12 +1939,12 @@ function questionItems(c: GoCtx, t: Turn): LeftItem[] {
             aria: `Award ${who} ${pts}, then the next turn`,
           },
           {
-            label: `− Deduct ${who} ${pts} ▶ next turn`,
+            label: `${minus(c, who, pts)} ▶ next turn`,
             key: '⇧⏎',
             then: 'go',
             tone: 'bad',
             run: () => c.act.award(-1, [id], a),
-            aria: `Deduct ${pts} from ${who}, then the next turn`,
+            aria: `${minusAria(c, who, pts)}, then the next turn`,
           },
         ],
       },
@@ -1946,7 +1958,7 @@ function questionItems(c: GoCtx, t: Turn): LeftItem[] {
         const who = name(c, id);
         return [
           { line: who, label: `＋ Award ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Award ${who} ${pts}` },
-          { line: who, label: '− Deduct', then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: `Deduct ${pts} from ${who}` },
+          { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, pts) },
         ];
       }),
     },
