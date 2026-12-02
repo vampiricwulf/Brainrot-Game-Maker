@@ -21,7 +21,8 @@ import { newBoardGameRound } from './boardgame';
 import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
 import { addCard } from './partner';
-import { nameGivesAway, phoneUses, phoneUsesLine, savedCardProblems, validate } from './validate';
+import { byHand, nameGivesAway, phoneUses, phoneUsesLine, savedCardProblems, validate } from './validate';
+import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
 import { OLD_FILE_LIMITS } from './buzzproto';
 import type { Verdict } from './shrink/playable';
 
@@ -368,7 +369,7 @@ describe('🤝 partner clues', () => {
         // (Where viewers read it, ▶ Play in one window, it doesn't say which tile: it may be a partner clue.)
         quiet: { text: "A tile in Jeopardy!: card 1 is empty: there's nothing on it to send" },
       },
-      { text: 'Partner clues: without phone buzzers you copy the cards to the players yourself', tab: 'play', level: 'info' },
+      { text: 'Partner clues: without phone buzzers you copy the cards to the players yourself', tab: 'play', level: 'info', byHand: 'partner' },
     ]);
     setSlideText(card, 'Shrek');
     game.settings.buzzer = true;
@@ -1075,5 +1076,29 @@ describe('what a game uses phones for (▶ Play’s 📱 card, with phone buzzer
     expect(phoneUsesLine({ partner: 0, cards: false, deals: false, choices: true })).toBe(
       'This game uses phones for ✍ multiple choice. Without phone buzzers the choices show on stream and players say the letter.',
     );
+  });
+});
+
+describe('cards and deals copied by hand (▶ Play’s ✅ Before you start says so)', () => {
+  it('partner clues and deals, without phone buzzers: a note each, marked as copied by hand', () => {
+    const game = jeopardyGame();
+    const round = game.rounds[0] as BoardRound;
+    setClueType(round, round.categories[0].clues[0], 'partner');
+    setClueType(round, round.categories[1].clues[0], 'partner');
+    game.deals = [dealFromTemplate(DEAL_TEMPLATES[0], 'Secret roles')];
+    expect(byHand(game)).toEqual({ partner: 2, deals: true });
+    expect(validate(game).filter((p) => p.byHand)).toEqual([
+      { text: 'Partner clues: without phone buzzers you copy the cards to the players yourself', tab: 'play', level: 'info', byHand: 'partner' },
+      { text: 'Deals: without phone buzzers you copy each player’s part to them yourself', tab: 'play', level: 'info', byHand: 'deals' },
+    ]);
+    // With phone buzzers: the phones get them.
+    game.settings.buzzer = true;
+    expect(validate(game).filter((p) => p.byHand)).toEqual([]);
+  });
+
+  it('nothing for a game with neither', () => {
+    const game = jeopardyGame();
+    expect(byHand(game)).toEqual({ partner: 0, deals: false });
+    expect(validate(game).filter((p) => p.byHand)).toEqual([]);
   });
 });

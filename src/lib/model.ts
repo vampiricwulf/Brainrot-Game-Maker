@@ -1327,6 +1327,11 @@ export interface Session {
    * Only the host's press sets it, as one step (an Undo takes it down); null or left out: no wall.
    */
   answerWall?: { clue: Id; names?: true } | null;
+  /**
+   * 🤝 Make them normal clues (▶ Play's ✅ Before you start, a game without phone buzzers): tonight the partner clues
+   * play as normal clues. The game itself keeps them partner clues. Set and cleared as one step (an Undo takes it back).
+   */
+  plainPartners?: true | null;
   currentRound: number;
   /** Rounds whose intro has already played, so revisiting a round never replays it. */
   introducedRounds?: number[];

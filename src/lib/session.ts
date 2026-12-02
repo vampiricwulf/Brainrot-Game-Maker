@@ -486,7 +486,12 @@ export function openClue(session: Session, ref: ClueRef, game?: Game): void {
   session.tilePicker = session.currentPickerId ?? null;
   session.clueAt = Date.now();
   session.openedAt = session.clueAt;
-  session.partner = clue?.type === 'partner' ? startPartner(session, clue) : null;
+  session.partner = clue && partnerTonight(session, clue) ? startPartner(session, clue) : null;
+}
+
+/** A 🤝 partner clue that plays as one tonight (not while 🤝 Make them normal clues is on: then it's a normal clue). */
+export function partnerTonight(session: Pick<Session, 'plainPartners'>, clue: Pick<Clue, 'type'> | null | undefined): boolean {
+  return clue?.type === 'partner' && !session.plainPartners;
 }
 
 /**
@@ -1828,7 +1833,7 @@ function rebase(session: Session, from: Game, to: Game): void {
   // from the phones it was sent to. (A card edited since it was sent is taken off them by its hash: partnerCards.)
   const nowClue = ref ? getClue(to, ref)?.clue : undefined;
   const pt = session.partner;
-  if (pt && (nowClue?.type !== 'partner' || nowClue.id !== pt.clue)) session.partner = null;
+  if (pt && (!partnerTonight(session, nowClue) || nowClue?.id !== pt.clue)) session.partner = null;
   else if (pt && nowClue) {
     const gone = (id: string) => !cardSlides(nowClue).some((c) => c.id === id);
     for (const id of Object.keys(pt.deal ?? {})) if (gone(id)) resetRecipients(pt, id);
@@ -1922,6 +1927,8 @@ export function migrateSession(session: Session, game: Game): Session {
     if (!isRecord(wall) || typeof wall.clue !== 'string' || !wall.clue) delete session.answerWall;
     else if (wall.names !== undefined && wall.names !== true) delete wall.names;
   }
+  // 🤝 Make them normal clues is on or off (anything else there: off).
+  if (session.plainPartners !== undefined && session.plainPartners !== true) delete session.plainPartners;
   const finalIndex = game.rounds.findIndex((r) => r.id === FINAL_V1_ROUND_ID);
   if (finalIndex < 0) return seedIntroduced(session, game);
   for (const e of session.scoreLog ?? []) if (e.clueId === 'final') e.clueId = finalTag(FINAL_V1_ROUND_ID);

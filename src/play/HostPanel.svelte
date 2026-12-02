@@ -1853,8 +1853,9 @@
         {/key}
       {/if}
 
-      <!-- A tile's own 🤫 cards (any tile but a partner clue, whose 📤 Hand out the cards list has them): sent only by a press. -->
-      {#if session.phase === 'clue' && info && !partner && cardSlides(info.clue).length}
+      <!-- A tile's own 🤫 cards (any tile but a partner clue, whose 📤 Hand out the cards list has them, or which plays as a
+           normal clue tonight: its cards are for partners): sent only by a press. -->
+      {#if session.phase === 'clue' && info && !partner && info.clue.type !== 'partner' && cardSlides(info.clue).length}
         {#key info.clue.id}
           <TileCards {game} {session} clue={info.clue} ontakeback={oncardtakeback} ring={goon?.ring} />
         {/key}

@@ -32,6 +32,14 @@ The **✅ Before you start** list shows two groups:
 - **The game**: things worth fixing, one line a round as in the editor's Checklist (the same count), each with
   **Fix ›** to that place in the editor. They're only warnings.
 
+In a game without phone buzzers that has 🤝 partner clues or 🎭 deals, *The game* also says you'll copy their cards
+or parts to the players yourself. That works, but it's only a note, with two fixes:
+
+- **📱 Use phone buzzers** turns them on (the phones get the cards); without a buzzer server it opens ⚙ Settings to set
+  one up.
+- **🤝 Make them normal clues** plays tonight's partner clues as normal clues: anyone can buzz, no cards to copy. The
+  saved game keeps them as partner clues. `Ctrl+Z`, or **🤝 Play them as partner clues**, takes it back.
+
 ### Pick how viewers see the game
 
 | Mode | What viewers see | Use it when |

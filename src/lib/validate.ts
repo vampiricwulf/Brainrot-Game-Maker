@@ -78,6 +78,11 @@ export interface Problem {
    * (it may be a Daily Double or a partner clue), a secret board-game space, a secret RPG object (`player`: as `player`).
    */
   quiet?: { text: string; player?: string };
+  /**
+   * Without phone buzzers the host copies these to the players by hand: 🤝 partner clues' cards, or 🎭 deals' parts
+   * (▶ Play's ✅ Before you start lists them as one note, with 📱 Use phone buzzers and 🤝 Make them normal clues).
+   */
+  byHand?: 'partner' | 'deals';
 }
 
 /**
@@ -142,6 +147,17 @@ export function phoneUsesLine(u: ReturnType<typeof phoneUses>): string {
     : 'the choices show on stream and players say the letter';
   const list = what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what.at(-1)}` : what[0];
   return `This game uses phones for ${list}. Without phone buzzers ${without}.`;
+}
+
+/**
+ * What the host would copy to the players by hand without phone buzzers: how many 🤝 partner clues the game has, and
+ * whether it has 🎭 deals (their lines in the checklist are Problem.byHand).
+ */
+export function byHand(game: Game): { partner: number; deals: boolean } {
+  return {
+    partner: boardRounds(game).reduce((n, r) => n + playableClues(r).filter((c) => c.type === 'partner').length, 0),
+    deals: !!game.deals?.length,
+  };
 }
 
 /** "1 clue", "3 clues" ("category" → "categories"). */
@@ -447,7 +463,10 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
   // in its tooltip, not here: there's nothing to fix.)
   const partners = boardRounds(game).flatMap((r) => playableClues(r).filter((c) => c.type === 'partner'));
   if (partners.length && !game.settings.buzzer)
-    out.push({ text: 'Partner clues: without phone buzzers you copy the cards to the players yourself', tab: 'play', level: 'info' });
+    out.push({ text: 'Partner clues: without phone buzzers you copy the cards to the players yourself', tab: 'play', level: 'info', byHand: 'partner' });
+  // 🎭 Deals with nobody on phones: the host hands each player their part.
+  if (byHand(game).deals && !game.settings.buzzer)
+    out.push({ text: 'Deals: without phone buzzers you copy each player’s part to them yourself', tab: 'play', level: 'info', byHand: 'deals' });
   // Multiple choice with nobody on phones: the choices still show on stream, under the question.
   const choices =
     boardRounds(game).some((r) => playableClues(r).some((c) => c.type === 'standard' && c.everyone && usableChoices(c.choices).length)) ||

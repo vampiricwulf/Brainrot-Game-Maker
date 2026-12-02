@@ -14,6 +14,7 @@ import {
   type FinalRound,
   type Game,
   type ScoreEvent,
+  type Session,
 } from './model';
 
 const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
@@ -37,6 +38,8 @@ import {
   tiedLeaders,
   newSession,
   openClue,
+  ownPlayers,
+  partnerTonight,
   redo,
   forgetRedo,
   roundComplete,
@@ -2272,5 +2275,45 @@ describe('Forge Phase 1 session fields in saved games', () => {
       expect(wall(bad)).toBeUndefined();
       expect('answerWall' in session).toBe(false);
     }
+  });
+});
+
+describe('🤝 Make them normal clues (tonight only)', () => {
+  it('a partner tile plays as a normal clue while the switch is on, and the game keeps it a partner clue', () => {
+    const { game, session } = setup();
+    const clue = board(game, 0).categories[0].clues[0];
+    clue.type = 'partner';
+    session.plainPartners = true;
+    expect(partnerTonight(session, clue)).toBe(false);
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    expect(session.partner).toBeNull();
+    expect(ownPlayers(session)).toBeNull();
+    expect(clue.type).toBe('partner');
+
+    // Off again: a partner clue as before.
+    delete session.plainPartners;
+    expect(partnerTonight(session, clue)).toBe(true);
+    openClue(session, { round: 0, cat: 0, row: 1 }, game);
+    expect(session.partner).toBeNull();
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    expect(session.partner?.clue).toBe(clue.id);
+  });
+
+  it('is one step: Undo plays them as partner clues again, Redo as normal clues', () => {
+    const { game, session } = setup();
+    logged(session, 'Partner clues play as normal clues tonight', () => (session.plainPartners = true), game);
+    expect(session.plainPartners).toBe(true);
+    undoAction(session, game);
+    expect(session.plainPartners).toBeUndefined();
+    redoAction(session, game);
+    expect(session.plainPartners).toBe(true);
+  });
+
+  it('a saved game in progress keeps the switch; anything else there is off', () => {
+    const { game, session } = setup();
+    session.plainPartners = true;
+    expect(migrateSession(clone(session), game).plainPartners).toBe(true);
+    const bad = { ...clone(session), plainPartners: 'yes' } as unknown as Session;
+    expect('plainPartners' in migrateSession(bad, game)).toBe(false);
   });
 });

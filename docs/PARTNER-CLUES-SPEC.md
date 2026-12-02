@@ -456,7 +456,11 @@ In validate.ts (its checks at 118-134, each a warning or an info) and checklist.
   card has a video too big for phones…") and the cards of 🤫 Send a card buttons on items, wheel slices, dice, RPG
   objects and board spaces, each going to its owner.
 - **Info**, only with Buzzer mode off: "Partner clues: without phone buzzers you copy the cards to the players
-  yourself."
+  yourself." (And for 🎭 deals: "Deals: without phone buzzers you copy each player’s part to them yourself.") ▶ Play's
+  ✅ Before you start lists them too, as one note ("🤝 1 partner clue: without phone buzzers you copy its card to the
+  players yourself"), never "✓ Nothing to check", with 📱 Use phone buzzers and 🤝 Make them normal clues. The second
+  is for tonight only: the partner clues play as normal clues (no PARTNER UP!, nobody's cards; anyone can buzz), the
+  saved game keeps them, and it's one step (Ctrl+Z, or 🤝 Play them as partner clues, takes it back).
 - **Info**, only with ⚖ Deduct on wrong off: "Deduct on wrong is off, but 3 partner clues take points on a miss: their
   own Points say so." A partner clue's points are its own (§9.1), so a host who turned deductions off sees where they
   still happen.

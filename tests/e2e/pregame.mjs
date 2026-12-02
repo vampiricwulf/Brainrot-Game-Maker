@@ -855,18 +855,53 @@ try {
   await p2.getByRole('button', { name: '🎨 Theme' }).click();
   await p2.getByRole('button', { name: '▶ Play', exact: true }).click();
   const pointer = p2.locator('.actions [data-checks-pointer]');
-  await pointer.getByText('ℹ 1 note').waitFor();
+  // (The sample's 🤝 partner clue, in a game without phone buzzers: a note of its own, below.)
+  await pointer.getByText('ℹ 2 notes').waitFor();
   assert(
     (await p2.getByRole('button', { name: /to check/ }).count()) === 0,
-    'a Daily Double Start places is a note (the bar’s pointer: ℹ 1 note), not “⚠ 1 to check”',
+    'a Daily Double Start places is a note (the bar’s pointer: ℹ 2 notes, with the partner clue’s), not “⚠ 1 to check”',
   );
   assert(
     (await p2.locator('[data-checks] li').first().innerText()).startsWith('ℹ Jeopardy!: 1 Daily Double not placed yet'),
     'its line in ✅ Before you start says ℹ, as the editor does',
   );
+  // ---------- Cards copied by hand: a note (never “✓ Nothing to check”), with 📱 Use phone buzzers and 🤝 Make them normal clues ----------
+  const handLine = p2.locator('[data-checks] li', { hasText: 'without phone buzzers' });
+  assert(
+    (await handLine.innerText()).startsWith('ℹ 🤝 1 partner clue: without phone buzzers you copy its card to the players yourself') &&
+      (await handLine.getByRole('button', { name: '📱 Use phone buzzers' }).count()) === 1 &&
+      (await handLine.getByRole('button', { name: '🤝 Make them normal clues' }).count()) === 1 &&
+      (await p2.locator('[data-checks]').innerText()).includes('Start places what isn’t placed yet; the rest are notes.'),
+    `a game without phone buzzers that has a partner clue says so in ✅ Before you start, as a note with its two fixes (${await handLine.innerText()})`,
+  );
+  const plainLine = p2.locator('[data-checks] li', { hasText: 'Tonight the partner clues play as normal clues' });
+  await handLine.getByRole('button', { name: '🤝 Make them normal clues' }).click();
+  await plainLine.waitFor();
+  assert(
+    (await handLine.count()) === 0 && (await plainLine.getByRole('button', { name: '🤝 Play them as partner clues' }).count()) === 1,
+    '🤝 Make them normal clues: tonight the partner clues play as normal clues, said in its place, with the way back',
+  );
+  // Ctrl+Z here takes it back (one step of the game's), Ctrl+Y does it again.
+  await p2.locator('#pregame-before').click();
+  await p2.keyboard.press('Control+z');
+  await handLine.waitFor();
+  assert((await plainLine.count()) === 0, 'Ctrl+Z takes 🤝 Make them normal clues back: the partner clue’s note is back');
+  await p2.keyboard.press('Control+y');
+  await plainLine.waitFor();
+  assert((await handLine.count()) === 0, 'Ctrl+Y does it again');
   await p2.getByRole('button', { name: '◀ Back to editor' }).click();
   await p2.getByRole('button', { name: '▶ Play', exact: true }).waitFor();
   assert((await tabShown()).includes('Theme'), '◀ Back to editor opens the tab ▶ Play was pressed on (🎨 Theme)');
+  // It was for tonight only: the saved game keeps its partner clue (the editor's checklist still says so), and the next
+  // ▶ Play starts with it off.
+  await showChecklist(p2);
+  await p2.locator('nav .problem', { hasText: 'Partner clues: without phone buzzers' }).waitFor({ state: 'attached' });
+  assert(true, '🤝 Make them normal clues left the saved game as it was: its partner clue is still one');
+  await p2.getByRole('button', { name: '▶ Play', exact: true }).click();
+  await handLine.waitFor();
+  assert((await plainLine.count()) === 0, 'the next ▶ Play plays them as partner clues again');
+  await p2.getByRole('button', { name: '◀ Back to editor' }).click();
+  await p2.getByRole('button', { name: '▶ Play', exact: true }).waitFor();
   await p2.getByRole('button', { name: 'Final Jeopardy!', exact: true }).first().click();
   await p2.getByRole('tab', { name: /^Answer slide/ }).click();
   await p2.locator('main [data-field="a"]').fill('');

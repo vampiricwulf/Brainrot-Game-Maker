@@ -19,7 +19,8 @@ import { teamsOn } from '../../lib/buzz';
 import { scrollBehavior } from '../../lib/motion.svelte';
 import { buzzerBase, buzzerOn, closeRoom, inRoom, remote, roomHasCards, roomHasFiles, roomStillOpen } from '../../lib/remote.svelte';
 import { clearRoom, debounce, type SavedRoom } from '../../lib/persist';
-import { dailyDoublesShort, partnerTilesShort, phoneUses, phoneUsesLine, validate, type Problem } from '../../lib/validate';
+import { byHand, dailyDoublesShort, partnerTilesShort, phoneUses, phoneUsesLine, validate, type Problem } from '../../lib/validate';
+import { logged, redoAction, undoAction } from '../../lib/toolset';
 import { checklistLines } from '../../lib/checklist';
 import type { Place } from '../../lib/historylabel';
 import { nextFreeColor } from '../../lib/colors';
@@ -316,13 +317,41 @@ export function createPregame(host: PregameHost) {
     checksEl?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
     checksEl?.focus({ preventScroll: true });
   }
-  /** Of the checks, the warnings (the rest are notes Start takes care of, such as Daily Doubles not placed yet). */
-  const warnings = $derived(checks.filter((c) => c.level === 'warn').length);
+  /**
+   * What the host copies to the players by hand without phone buzzers (🤝 partner clues' cards, 🎭 deals' parts), as the
+   * last check worked it out: its note follows phone buzzers and 🤝 Make them normal clues at once (shownChecks).
+   */
+  let hand = $state.raw<ReturnType<typeof byHand>>({ partner: 0, deals: false });
+  /**
+   * ✅ Before you start › The game: the checks, then one note for what's copied by hand (decision 19: only a note, as
+   * it works without phones, with 📱 Use phone buzzers and 🤝 Make them normal clues), or the note that tonight the
+   * partner clues play as normal clues. (With that on, partner clues not placed yet aren't placed: no note for them.)
+   */
+  const shownChecks = $derived.by((): GameCheck[] => {
+    const plain = !!session.plainPartners && hand.partner > 0;
+    const out = plain ? checks.filter((c) => c.ptRound === undefined) : [...checks];
+    const partner = plain ? 0 : hand.partner;
+    if (!phonesOn && (partner || hand.deals)) {
+      const clues = `🤝 ${partner} partner clue${partner === 1 ? '' : 's'}`;
+      const text = !hand.deals
+        ? `${clues}: without phone buzzers you copy ${partner === 1 ? 'its card' : 'their cards'} to the players yourself`
+        : !partner
+          ? '🎭 Deals: without phone buzzers you copy each player’s part to them yourself'
+          : `${clues} and 🎭 deals: without phone buzzers you copy the cards and the parts to the players yourself`;
+      out.push({ text, level: 'info', hand: { partner: partner > 0 } });
+    }
+    if (plain) out.push({ text: '🤝 Tonight the partner clues play as normal clues (the saved game keeps them)', level: 'info', plain: true });
+    return out;
+  });
+  /** Of the checks, the warnings (the rest are notes: Start takes care of Daily Doubles not placed yet, say). */
+  const warnings = $derived(shownChecks.filter((c) => c.level === 'warn').length);
   /** Where ◀ Fix in editor goes: the first warning's tab (else the first note's). */
   const fixAt = $derived((checks.find((c) => c.level === 'warn' && c.fix) ?? checks.find((c) => c.fix))?.fix);
   const recheck = debounce(() => {
     if (!host.left && app.pregame) {
-      checks = gameChecks(gameCopy?.() ?? $state.snapshot(game));
+      const g = gameCopy?.() ?? $state.snapshot(game);
+      checks = gameChecks(g);
+      hand = byHand(g);
       checksReady = true;
     }
   }, 300);
@@ -359,6 +388,10 @@ export function createPregame(host: PregameHost) {
     shrink?: string;
     /** Where its own Fix › goes. */
     place?: Place;
+    /** The note for what's copied by hand: 📱 Use phone buzzers, and with partner clues 🤝 Make them normal clues. */
+    hand?: { partner: boolean };
+    /** The note that tonight the partner clues play as normal clues: 🤝 Play them as partner clues. */
+    plain?: true;
   }
   function gameChecks(g: Game): GameCheck[] {
     // (A board short of Daily Doubles gets a button to place them.)
@@ -462,6 +495,31 @@ export function createPregame(host: PregameHost) {
     );
     if (tell) toast(`Placed ${n} Daily Double${n === 1 ? '' : 's'} in ${r.name}`);
     return n;
+  }
+
+  /**
+   * 📱 Use phone buzzers (✅ Before you start's note for what's copied by hand): turned on as the 📱 card's tick box does
+   * (kept with the game, undoable), and the card in sight for its ▶ Start the room. With no buzzer server here: ⚙ Settings,
+   * at the phone buzzers.
+   */
+  function useBuzzers(): void {
+    if (!buzzerBase()) return void (showSettings = true);
+    phones.setBuzzSetting('buzzer', true, 'Buzzer mode');
+    void tick().then(() => document.querySelector('[data-place="play:buzzers"]')?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }));
+  }
+
+  /**
+   * 🤝 Make them normal clues: tonight the partner clues play as normal clues, the saved game unchanged (its one undoable
+   * step); 🤝 Play them as partner clues turns it off again, as a step too.
+   */
+  function plainPartners(on: boolean): void {
+    if (on === !!session.plainPartners) return;
+    const text = on ? 'Partner clues play as normal clues tonight' : 'Partner clues play as partner clues again';
+    logged(session, text, () => {
+      if (on) session.plainPartners = true;
+      else delete session.plainPartners;
+    });
+    toast(on ? '🤝 Tonight the partner clues play as normal clues (Ctrl+Z undoes it)' : '🤝 The partner clues play as partner clues again');
   }
 
   /** A board's 🤝 Partner clues box asks for more than it has, with tiles to put them on. */
@@ -718,6 +776,12 @@ export function createPregame(host: PregameHost) {
     e.preventDefault();
     // A window over the screen (🔊 Test the sound…, ⚙ Settings, 🗜) isn't about the game.
     if (showSound || showSettings || shrinkDialog.open) return;
+    // A step of the game's own made here (🤝 Make them normal clues), when it's the newer one to undo (the older one to
+    // redo) than the editor's.
+    if (sessionStepFirst(key)) {
+      const a = key === 'undo' ? undoAction(session, game) : redoAction(session, game);
+      if (a) return void toast(`${key === 'undo' ? '↶ Undid' : '↷ Redid'} ${a.text}`);
+    }
     if (!editorHasIt()) return void toast(app.playerOnly ? 'Nothing to undo here' : 'Undo works for the game open in the editor');
     commit();
     const next = key === 'undo' ? history.entries[history.index - 1] : history.entries[history.index];
@@ -730,6 +794,15 @@ export function createPregame(host: PregameHost) {
     if (!done) return;
     fromEditor(was);
     toast(`${key === 'undo' ? '↶ Undid' : '↷ Redid'} ${done.label}`);
+  }
+
+  /** Ctrl+Z (or Ctrl+Y) here goes to the game's own steps first: the newest of the two logs to undo, the oldest to redo. */
+  function sessionStepFirst(key: 'undo' | 'redo'): boolean {
+    const own = key === 'undo' ? session.actionLog?.at(-1) : session.actionRedo?.at(-1);
+    if (!own) return false;
+    const ed = editorHasIt() ? (key === 'undo' ? history.entries[history.index - 1] : history.entries[history.index]) : undefined;
+    if (!ed || editorSteps.has(ed.id)) return true;
+    return key === 'undo' ? own.ts >= ed.end : own.ts <= ed.ts;
   }
 
   /** The buzzer settings (the 📱 Phone buzzers card). */
@@ -858,7 +931,7 @@ export function createPregame(host: PregameHost) {
       return asksNow;
     },
     get checks() {
-      return checks;
+      return shownChecks;
     },
     get checksReady() {
       return checksReady;
@@ -972,6 +1045,8 @@ export function createPregame(host: PregameHost) {
     pickDisplay,
     placeDailyDoubles,
     placePartnerTiles,
+    plainPartners,
+    useBuzzers,
     pregameKey,
     raiseMost,
     recheckNow,

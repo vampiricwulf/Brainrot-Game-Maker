@@ -29,7 +29,7 @@
   const markOf = (clue: Clue): [string, string] | null =>
     clue.type === 'dailyDouble'
       ? ['⭐', 'Daily Double']
-      : clue.type === 'partner'
+      : clue.type === 'partner' && !session.plainPartners
         ? ['🤝', 'partner clue']
         : clue.everyone && clue.type === 'standard'
           ? ['✍', 'everyone answers']

@@ -745,7 +745,14 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    them back), the warnings about stream sound and a closed audience window above them (never folded; 🖥 Display says
    none of these again), and *The game*, validate()'s warnings grouped as the editor's checklist groups them, one line
    a round (so "⚠ 2 to check" is the editor's ⚠ 2), and the notes Start takes care of, each line with its own Fix ›
-   (where the editor's line goes), 🎲 Place now and 🗜 Make smaller where they apply, and ◀ Fix in editor to the first; never folded. The Start bar keeps one pointer,
+   (where the editor's line goes), 🎲 Place now and 🗜 Make smaller where they apply, and ◀ Fix in editor to the first; never folded.
+   With phone buzzers off, a game with 🤝 partner clues or 🎭 deals gets one more note, what the host copies by hand
+   ("🤝 1 partner clue: without phone buzzers you copy its card to the players yourself"; decision 19: a note, not a
+   warning, as that works), with 📱 Use phone buzzers (on as the 📱 card's tick box; with no buzzer server, ⚙ Settings)
+   and, for partner clues, 🤝 Make them normal clues: for this session only (`Session.plainPartners`), the partner
+   clues play as normal clues (openClue starts no partner state, and their cards go to nobody), Start places no
+   missing ones, and the saved game is unchanged. It's one step (Ctrl+Z on this screen takes it back, Ctrl+Y does it
+   again); its note then says so, with 🤝 Play them as partner clues. The Start bar keeps one pointer,
    "⚠ 2 to check" ("ℹ 1 note" for notes alone), which scrolls to it with the keys on it. The page is at least as tall
    as the window, so the Start bar rests at the window's foot.
 3. Start. The board is shown. The host can immediately run a **roll-off** (§6.6) to decide who picks first, or

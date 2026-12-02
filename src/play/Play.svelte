@@ -176,6 +176,7 @@
   } from '../lib/buzz';
   import { KICK_BLOCK_MS } from '../lib/buzzproto';
   import {
+    buzzerBase,
     buzzerOn,
     closeRoom,
     endRoom,
@@ -2460,7 +2461,8 @@
    * wagers, before its question.
    */
   function cardHolder(): { holder: Clue | FinalRound; final: boolean } | null {
-    if (session.phase === 'clue' && info && !partner) return { holder: info.clue, final: false };
+    // (A partner clue played as a normal one tonight: its cards are for partners, so none.)
+    if (session.phase === 'clue' && info && !partner && info.clue.type !== 'partner') return { holder: info.clue, final: false };
     if (session.phase === 'final' && (session.finalStep ?? 'wagers') === 'wagers' && finalRound) return { holder: finalRound, final: true };
     return null;
   }
@@ -5035,7 +5037,10 @@
     session.players.forEach((p) => (p.startScore = wholePoints(p.startScore) ?? 0));
     // A board short of the 🤝 partner clues its box asks for: the rest go on tiles with a written question and answer
     // now, before the Daily Doubles (which never land on one), each board a step as 🎲 Place now is.
-    const pts = game.rounds.flatMap((r, ri) => (isBoard(r) && partnerShort(r) ? [{ n: placePartnerTiles(ri, false), name: r.name }] : []));
+    // (Not with 🤝 Make them normal clues on: tonight they'd play as normal clues anyway, and the saved game stays as it is.)
+    const pts = session.plainPartners
+      ? []
+      : game.rounds.flatMap((r, ri) => (isBoard(r) && partnerShort(r) ? [{ n: placePartnerTiles(ri, false), name: r.name }] : []));
     const ptN = pts.reduce((a, p) => a + p.n, 0);
     // A board short of Daily Doubles (a new one's ⭐ Daily Doubles 1, none placed) would play without them: the rest go
     // in at random now, each board a step as 🎲 Place now is.
@@ -5173,6 +5178,8 @@
     pickDisplay,
     placeDailyDoubles,
     placePartnerTiles,
+    plainPartners,
+    useBuzzers,
     pregameKey,
     raiseMost,
     recheckNow,
@@ -6899,6 +6906,32 @@
                   }}>🎲 Place now</button
                 >
               {/if}
+              {#if c.hand}
+                <!-- (Only a note: copying by hand works. Its two fixes, for tonight.) -->
+                {#if buzzerBase() || !app.playerOnly}
+                  <button
+                    class="small"
+                    data-use-buzzers
+                    aria-describedby="pregame-check-{i}"
+                    onclick={useBuzzers}
+                    title={buzzerBase() ? 'Turn phone buzzers on: the phones get the cards' : 'Set up phone buzzers in ⚙ Settings'}>📱 Use phone buzzers</button
+                  >
+                {/if}
+                {#if c.hand.partner}
+                  <button
+                    class="small"
+                    data-plain-partners
+                    aria-describedby="pregame-check-{i}"
+                    onclick={() => plainPartners(true)}
+                    title="Tonight only: the partner clues play as normal clues (the saved game keeps them)">🤝 Make them normal clues</button
+                  >
+                {/if}
+              {/if}
+              {#if c.plain}
+                <button class="small" data-partner-clues aria-describedby="pregame-check-{i}" onclick={() => plainPartners(false)}
+                  >🤝 Play them as partner clues</button
+                >
+              {/if}
               {#if c.shrink}
                 {@const id = c.shrink}
                 {@const job = jobFor(id)}
@@ -6928,7 +6961,15 @@
         </ul>
         <div class="row">
           {#if !app.playerOnly && fixAt}<button class="small" onclick={() => backToEditor(fixAt)}>◀ Fix in editor</button>{/if}
-          <span class="muted small">{warnings ? 'These are only warnings: you can still start.' : 'Start takes care of these.'}</span>
+          <span class="muted small"
+            >{warnings
+              ? 'These are only warnings: you can still start.'
+              : checks.every((c) => c.ddRound !== undefined || c.ptRound !== undefined)
+                ? 'Start takes care of these.'
+                : checks.some((c) => c.ddRound !== undefined || c.ptRound !== undefined)
+                  ? 'Start places what isn’t placed yet; the rest are notes.'
+                  : 'Only notes: you can start as it is.'}</span
+          >
         </div>
       {:else if checksReady}
         <p class="muted small">✓ Nothing to check: the game is ready to play.</p>
