@@ -4,6 +4,7 @@ import type { Overlay, Pop } from '../lib/live';
 import { compactPoints, formatPoints, wordSymbol, type Player, type ScoreEvent, type Session } from '../lib/model';
 import { nameList } from '../lib/session';
 import { medal, ordinal } from '../lib/rank';
+import type { PlateThing } from '../lib/toolset';
 
 /**
  * The countdown has done its job: a right answer during a clue (or the tiebreaker), or the answer going up. A wrong
@@ -215,4 +216,28 @@ export function rowBlips(before: Record<string, number> | undefined, after: Reco
     if (d) out[id] = d;
   }
   return out;
+}
+
+/** What a plate's row counts, by chip (a counter's id, an item's entry id): what rowBlips compares. */
+export function plateCounts(list: PlateThing[]): Record<string, number> {
+  return Object.fromEntries(list.flatMap((t) => (t.kind === 'item' ? [[t.id, t.qty]] : t.n !== undefined ? [[t.id, t.n]] : [])));
+}
+
+/** At most this many changes are said at once on a plate ("🎟 +1 · Mario +1"): more would run past it. */
+export const PLATE_PARTS_MAX = 2;
+
+/**
+ * A plate row's changes in words, for its pop and the phone's line: "🎟 +1" (a counter by its symbol, else its name),
+ * "Mario +1" (an item by its name), "−" for a fall. Built only from the row as viewers see it (plateThings: never a
+ * host-only counter or a 🔒 secret item), against what it counted before (`before`; undefined: the row's first showing,
+ * so nothing). At most PLATE_PARTS_MAX.
+ */
+export function plateParts(before: Record<string, number> | undefined, list: PlateThing[]): string[] {
+  const out: string[] = [];
+  for (const [id, d] of Object.entries(rowBlips(before, plateCounts(list)))) {
+    const t = list.find((x) => x.id === id);
+    const what = t?.kind === 'item' ? t.name : t?.kind === 'stat' ? t.text.slice(0, t.text.lastIndexOf(' ')) : '';
+    if (what) out.push(`${what} ${d > 0 ? '+' : '−'}${Math.abs(d)}`);
+  }
+  return out.slice(0, PLATE_PARTS_MAX);
 }

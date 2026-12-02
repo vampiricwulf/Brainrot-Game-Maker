@@ -239,7 +239,10 @@ try {
   await page.keyboard.press('Enter');
   await rankRow().waitFor({ state: 'detached' });
   await scoresAre([3, 1, 4, 2], 'Ann 2nd +3, Bob 4th +1, Cy 1st +4, Di 3rd +2');
-  assert((await stageBoxIn(page).getByText('🥇 Cy').count()) > 0, 'a 🥇 pop over Cy’s plate');
+  assert(
+    (await stageBoxIn(page).locator('.plate', { hasText: 'Cy' }).locator('.pop', { hasText: '🥇 Cy' }).count()) === 1,
+    'a 🥇 pop over Cy’s plate (on the plate itself: one pop per plate)',
+  );
   await page.keyboard.press('Control+z');
   await scoresAre([0, 0, 0, 0], 'one Ctrl+Z takes the whole ranking back');
   await page.keyboard.press('Control+y');

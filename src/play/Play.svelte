@@ -1302,7 +1302,7 @@
   function pop(p: Omit<Pop, 'id'>): void {
     const id = newId();
     const live = app.live;
-    live.pops.push({ id, ...p });
+    live.pops.push({ id, at: Date.now(), ...p });
     later(() => (live.pops = live.pops.filter((x) => x.id !== id)), 2200);
   }
 

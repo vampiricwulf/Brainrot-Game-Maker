@@ -11,6 +11,7 @@
   import TimerDisplay from './TimerDisplay.svelte';
   import { platesClear, wagersIn } from './flow';
   import { gamePlates } from '../lib/toolset';
+  import { plateDiffs } from './platediff.svelte';
 
   let { game, session, live }: { game: Game; session: Session | null; live: Live } = $props();
 
@@ -24,6 +25,10 @@
   const CLOCK = 280;
   /** The plates fit clear of the countdown's slot as they are: they stay put when it comes and goes. */
   const clear = $derived(platesClear((session?.players.length ?? 0) + gamePlates(game).length, CLOCK));
+  // What changes on the plates' rows: a count that changed with a score pops with it, else blips on its own.
+  $effect(() => {
+    if (session) plateDiffs.feed(game, session);
+  });
 </script>
 
 <!-- data-stage: viewers see it, so ⚙ Settings › Reduce motion on stream calms it like the stage (app.css). -->
@@ -43,7 +48,8 @@
     >
       <!-- In a Final nobody picks: the spotlit player in its reveals is lit, else nobody (as on the stage); nor on the
            results or the tiebreaker. Plates too many to fit clear of the countdown make room for it while it's up (their
-           scores shortened to fit). The ✔ of a Final wager that's in, as on the stage. -->
+           scores shortened to fit). The ✔ of a Final wager that's in, and the players' score pops over their plates, as on
+           the stage. -->
       <div class="plates">
         <ScoreBar
           {game}
@@ -51,6 +57,7 @@
           reserve={live.timer && !clear ? CLOCK : 0}
           ticks={wagersIn(session)}
           phones={live.phones}
+          pops={live.pops}
           lit={session.phase === 'final'
             ? session.finalStep === 'reveal'
               ? (session.final?.current ?? null)

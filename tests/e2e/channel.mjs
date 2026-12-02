@@ -12,6 +12,7 @@ import {
   assert,
   launchChromium,
   boardIn,
+  awardRowIn,
   boardTilesIn,
   hostPanelIn,
   statusBarIn,
@@ -214,6 +215,20 @@ try {
   await closeScores.waitFor();
   await sc.locator('.strip .plate').first().waitFor();
   assert(true, 'a scores window left open while the host page reloads is taken back, and shows the scores');
+  // A player's score pop sits on their plate there too (one pop per plate), as on the stage.
+  await host2.locator('body').click({ position: { x: 5, y: 5 } });
+  await host2.keyboard.press('1');
+  await awardRowIn(host2).locator('input').fill('100');
+  await awardRowIn(host2).getByRole('button', { name: /Award/ }).click();
+  const scPop = sc.locator('.strip .plate .pop');
+  await scPop.waitFor();
+  await sc.waitForTimeout(400);
+  const [pb, plb] = [await scPop.boundingBox(), await sc.locator('.strip .plate').first().boundingBox()];
+  const mid = pb && plb ? pb.x + pb.width / 2 : NaN;
+  assert(
+    !!pb && !!plb && mid > plb.x && mid < plb.x + plb.width && (await scPop.innerText()).includes('+'),
+    `the scores window: the score pop sits over that player's plate (“${await scPop.innerText()}”)`,
+  );
   await Promise.all([sc.waitForEvent('close'), closeScores.click()]);
   assert(sc.isClosed(), 'and the host panel’s ▭ closes it');
 

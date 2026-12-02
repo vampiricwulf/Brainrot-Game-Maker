@@ -660,7 +660,8 @@ async function crowd() {
   await host.keyboard.press('Escape');
   await boardTilesIn(boardIn(aud)).first().waitFor();
   await aud.waitForTimeout(300);
-  const onBar = await aud.locator('.pop').boundingBox();
+  // (The pop at the foot fades as the one on the plate comes: the plate's.)
+  const onBar = await aud.locator('.pop:not([inert])').boundingBox();
   assert(onBar.x >= 0 && onBar.x + onBar.width <= 1280.5, `back on the board, the pop over the last plate stays on the stage (${JSON.stringify(onBar)})`);
   // It stays on its own plate: never over the next plate's name (12 narrow plates: its long name gives way, the points
   // show whole).
@@ -2212,9 +2213,10 @@ async function finalBar() {
       await host.keyboard.press('2');
       await host.keyboard.press('Enter');
       await host.keyboard.press('Escape');
-      await st('.pop').waitFor();
+      // (The pop at the foot fades as the one on the plate comes: the plate's.)
+      await st('.pop:not([inert])').waitFor();
       await host.waitForTimeout(400);
-      const [pop, bar, row] = [await box('.pop'), await box('.board-screen .score-area'), await box('.board .tile')];
+      const [pop, bar, row] = [await box('.pop:not([inert])'), await box('.board-screen .score-area'), await box('.board .tile')];
       assert(
         bar.top < 1 && pop.top >= bar.top && pop.bottom <= bar.bottom + 0.5 && pop.bottom <= row.top,
         `the pop stays in the top bar's band, off the tiles (pop ${Math.round(pop.top)}–${Math.round(pop.bottom)}, bar to ${Math.round(bar.bottom)}, tiles from ${Math.round(row.top)})`,
@@ -2425,10 +2427,11 @@ try {
 
   // Score pops: over the score bar once back on the board, gone when the next clue opens.
   await page.keyboard.press('Enter');
-  await page.locator('.stage .pop').waitFor();
+  await page.locator('.stage .pop:not([inert])').waitFor();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
-  const pop = await page.locator('.stage .pop').boundingBox();
+  // (The pop at the foot fades as the one on the plate comes: the plate's.)
+  const pop = await page.locator('.stage .pop:not([inert])').boundingBox();
   const bar = await page.locator('.stage .board-screen .score-area').boundingBox();
   const plate = await page.locator('.stage .plate').first().boundingBox();
   const num = await page.locator('.stage .plate').first().locator('.score').boundingBox();
