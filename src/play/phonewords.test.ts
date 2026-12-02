@@ -52,6 +52,8 @@ describe('Start game ▶ with phones still to join', () => {
     expect(notJoined(['Ann', 'Bob', 'Cy'])).toBe('Ann, Bob and Cy haven’t joined on their phones.');
     expect(notJoined(['Ann', 'Bob', 'Cy', 'Di', 'Ed'])).toBe('Ann, Bob, Cy and 2 more haven’t joined on their phones.');
     expect(notJoined([])).toBe('');
+    expect(notJoined(['Red'], true)).toBe('Red has nobody on a phone yet.');
+    expect(notJoined(['Red', 'Blue'], true)).toBe('Red and Blue have nobody on a phone yet.');
   });
 });
 

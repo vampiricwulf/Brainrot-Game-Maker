@@ -524,8 +524,13 @@ try {
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: /Start game ▶/ }).tap({ timeout: 5000 });
+    // (The third player's phone isn't in: Start asks first, and its Start anyway takes a tap too.)
+    const anyway = page.locator('.actions [data-start-ask]').getByRole('button', { name: 'Start anyway' });
+    await anyway.waitFor();
+    await page.waitForTimeout(450);
+    await anyway.tap({ timeout: 5000 });
     await page.locator('main.play').waitFor();
-    assert(true, 'and Start game ▶ takes a tap');
+    assert(true, 'and Start game ▶ takes a tap (and the ask about a phone not in, its Start anyway)');
     await ctx.close();
   }
 

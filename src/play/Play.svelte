@@ -6138,7 +6138,7 @@
           {@const where = [keptWhere.name, keptWhere.at].filter(Boolean).join(', ')}
           {@const lost = `the game in progress${where ? ` (${where})` : ''}`}
           <!-- (Some players' phones not in the room yet: who, as it is now.) -->
-          {@const notIn = notJoined(pregame.notIn)}
+          {@const notIn = notJoined(pregame.notIn, pregameTeams)}
           {@const noRoom = keptRoom
             ? `no room is started for a new game (the game in progress's phones wait in room ${keptRoom}: ▶ Resume it goes back to them)`
             : "the buzzer room isn't started: no phone can join"}

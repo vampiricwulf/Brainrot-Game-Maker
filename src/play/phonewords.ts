@@ -39,14 +39,16 @@ export function waitingFor(names: readonly string[], most = 3): string {
 
 /**
  * Start game ▶ with the room up and some players' phones not in it: "Bob and Cy haven’t joined on their phones." (a few
- * names, then how many more; none: '').
+ * names, then how many more; none: ''). `teams`: "Red has nobody on a phone yet."
  */
-export function notJoined(names: readonly string[], most = 3): string {
+export function notJoined(names: readonly string[], teams = false, most = 3): string {
   if (!names.length) return '';
   const all = names.length <= most;
   const shown = all ? names.slice(0, -1) : names.slice(0, most);
   const last = all ? names[names.length - 1] : `${names.length - most} more`;
   const who = shown.length ? `${shown.join(', ')} and ${last}` : last;
+  // (Teams: a team's row waits for anyone on it.)
+  if (teams) return `${who} ${names.length === 1 ? 'has' : 'have'} nobody on a phone yet.`;
   return names.length === 1 ? `${who} hasn’t joined on their phone.` : `${who} haven’t joined on their phones.`;
 }
 
