@@ -9,20 +9,21 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
-  openGameFile,
-  leaveAnswer,
-  failureShots,
   assert,
-  launchChromium,
-  section,
   boardIn,
   boardTilesIn,
   confirmStrip,
+  failureShots,
   hostPanelIn,
-  roundNavIn,
-  stageBoxIn,
-  statusLineIn,
+  launchChromium,
+  leaveAnswer,
+  openGameFile,
   resultsPath,
+  roundNavIn,
+  section,
+  stageBoxIn,
+  startNewGame,
+  statusLineIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -244,7 +245,7 @@ async function playWithPhones(page, dual) {
       ],
     }),
   );
-  await page.getByRole('button', { name: 'Start game ▶' }).click();
+  await startNewGame(page);
   await hostPanelIn(page).waitFor();
   if (await page.getByRole('button', { name: 'Skip intro' }).count()) await page.getByRole('button', { name: 'Skip intro' }).click();
 }
