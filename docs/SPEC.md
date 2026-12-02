@@ -1639,11 +1639,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   `settings.rollOffDie` (d20 default) and can be changed in the dialog. The host can include or exclude players
   before rolling (e.g. only the tied players at Final, or a tiebreaker between two). The roll-off is written to the roll log.
   - **Result**: the winner becomes the **current picker**.
-- **🏅 Rank** (`Shift+Q`, or 🏅 Rank on the tools row; not in a Final, at the end or before a round starts): the Rank
+- **🏅 Rank** (`Shift+Q`, or 🏅 Rank on the tools row; not in a Final, at the end, on a Daily Double's splash or before
+  a round starts): the Rank
   row takes the Amount row's place (or the folded ± Adjust score's), one line at its height, so the stage keeps its
   size. Its heading is what viewers can read: a ranked cover's label, else the open clue's name, else the round's. The
   number keys place players best first (again: out), `=` ties the last one with the one before (a shared place, the
-  next one skipped: 1, 1, 3), `Backspace` takes the last off, `Enter` gives, `Esc` closes. Anyone left unplaced sat
+  next one skipped: 1, 1, 3), `Backspace` takes the last off, `Enter` gives, `Esc` closes: these keys are the row's
+  while it's open, before a picked stage item's or a tile's (`Shift+Enter` deducts nothing there); its own buttons
+  reached with `Tab` press as ever. Players past 9 are placed by a click (the chips scroll sideways). Anyone left unplaced sat
   out: no place, no event. Points come from the round's `placement`, else the game's, else N down to 1 (N: those
   placed); places past the table get 0 (logged all the same). `applyRank` (session.ts) logs them as ONE step with
   `rank: {key, place}` and no `clueId` (no verdict on the clue: ✔ / ✘, ↩ Put back and the clue's marks ignore it), the

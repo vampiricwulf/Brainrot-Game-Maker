@@ -14,6 +14,8 @@ import {
   goOnCheck,
   hostPanelIn,
   inspectorIn,
+  leaveAnswer,
+  answerAsk,
   launchChromium,
   openGameFile,
   playerRowsIn,
@@ -102,6 +104,24 @@ try {
       ],
     },
     extraSlides: [{ background: {}, elements: [el('end', 'That was the debate', 300)] }],
+  });
+  // A board game round after the board (a one-window round whose Amount row folds into the tools row).
+  const spaces = [0, 1, 2].map((i) => ({
+    id: `b${i}`,
+    name: i ? `Space ${i + 1}` : 'Start',
+    x: 400 + i * 500,
+    y: 540,
+    color: '#4363d8',
+    next: [`b${(i + 1) % 3}`],
+  }));
+  game.rounds.splice(2, 0, {
+    id: 'r_bg',
+    name: 'Race',
+    mode: 'boardgame',
+    slide: { background: { color: '#1d5e3a' }, elements: [] },
+    spaces,
+    mover: { kind: 'dice', dice: 'd6' },
+    zones: [],
   });
   await openGameFile(page, { name: 'Ranking.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(game)) });
   await page.getByRole('button', { name: 'Open anyway' }).click();
@@ -251,6 +271,29 @@ try {
   await rankRow().waitFor({ state: 'detached' });
   await scoresAre([3, 2, 2, 0], 'nothing given');
 
+  section('With the keys on a tile: Enter gives the ranking (no tile opens); Shift+Enter never deducts');
+  await boardTilesIn(boardIn(stageBoxIn(page)))
+    .nth(3)
+    .focus();
+  await page.keyboard.press('Shift+Q');
+  await rankRow().waitFor();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
+  await page.keyboard.press('4');
+  await page.keyboard.press('Enter');
+  await scoresAre([0, 0, 0, 1], 'Di, alone, 1st of 1 (the ranking before replaced)');
+  assert(await boardIn(stageBoxIn(page)).isVisible(), 'still on the board: Enter on the tile gave the ranking, it opened no tile');
+  await page.keyboard.press('Control+z');
+  await scoresAre([3, 2, 2, 0], 'Ctrl+Z: the ranking before is back');
+  await keysHome();
+  await page.keyboard.press('1');
+  await page.keyboard.press('Shift+Q');
+  await rankRow().waitFor();
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.press('Escape');
+  await rankRow().waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await scoresAre([3, 2, 2, 0], 'Shift+Enter with Ann selected took nothing from her');
+
   section('In a clue: headed with the clue’s name; the stage keeps its size; Enter never awards');
   await boardTilesIn(boardIn(stageBoxIn(page)))
     .nth(0)
@@ -268,6 +311,27 @@ try {
   await page.keyboard.press('Enter');
   await scoresAre([3, 3, 2, 0], 'Bob, the only one placed, is 1st of 1: +1 (no award on the clue)');
   assert((await hostPanelIn(page).locator('.mark.right, .mark.wrong').count()) === 0, 'no ✔ / ✘ mark on anyone’s chip: a ranking is no verdict');
+
+  section('A board game round in one window: the Rank row keeps the stage’s size');
+  await keysHome();
+  await page.keyboard.press('Escape');
+  await boardIn(stageBoxIn(page)).waitFor();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Next round ▶' }).click();
+  await answerAsk(leaveAnswer(page));
+  const titleCard = stageBoxIn(page).locator('.title-card');
+  await titleCard.waitFor({ timeout: 3000 }).catch(() => {});
+  if (await titleCard.isVisible()) await titleCard.click();
+  await page.waitForFunction(() => !document.querySelector('[data-stage-box] .title-card'));
+  await keysHome();
+  const bgStage = await box(stageBoxIn(page));
+  const bgPanel = await box(hostPanelIn(page));
+  await page.keyboard.press('Shift+Q');
+  await rankRow().waitFor();
+  assert((await rankRow().innerText()).includes('🏅 Race'), `headed with the round (${await rankRow().innerText()})`);
+  assert(sameBox(await box(stageBoxIn(page)), bgStage), 'the stage keeps its size in a board game round');
+  assert(sameBox(await box(hostPanelIn(page)), bgPanel), 'the host panel keeps its size there too');
+  await page.keyboard.press('Escape');
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);
   console.log('ranking: all passed');

@@ -24,13 +24,16 @@ describe('🏅 Rank row', () => {
     expect(rankFor(game, session, { id: 'c1', label: 'A' })?.key).toBe(`${id}#c1`);
   });
 
-  it("can't open on a Final, at the end, or before the round starts", () => {
-    const { game, session } = setup();
+  it("can't open on a Final, at the end, a Daily Double's splash, or before the round starts", () => {
+    const { game, session, ids } = setup();
     session.phase = 'final';
     expect(rankWhyNot(game, session)).toBe('A Final has no placement points: its wagers decide');
     expect(rankFor(game, session)).toBeNull();
     session.phase = 'end';
     expect(rankWhyNot(game, session)).toBe('Nothing to rank now');
+    session.phase = 'clue';
+    session.dd = { stage: 'splash', playerId: ids[0] } as typeof session.dd;
+    expect(rankWhyNot(game, session)).toBe('The Daily Double’s wager first');
   });
 
   it('numbers place players in turn, again takes them out; = ties with the one before; Backspace takes the last off', () => {

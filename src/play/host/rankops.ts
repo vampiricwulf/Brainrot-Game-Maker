@@ -25,6 +25,8 @@ export function rankWhyNot(game: Game, session: Session): string | null {
   if (session.intro) return 'Start the round first';
   if (session.phase === 'final') return 'A Final has no placement points: its wagers decide';
   if (session.phase === 'tiebreaker' || session.phase === 'end') return 'Nothing to rank now';
+  // (A Daily Double's splash: its wager row has the panel's room.)
+  if (session.phase === 'clue' && session.dd?.stage === 'splash') return 'The Daily Double’s wager first';
   if (!['board', 'clue', 'slides', 'rpg', 'boardgame'].includes(session.phase)) return 'Nothing to rank now';
   return game.rounds[session.currentRound] ? null : 'Nothing to rank now';
 }

@@ -87,20 +87,23 @@
     flex: 0 1 auto;
     min-width: 3em;
   }
+  /* (Many players: the chips scroll sideways, no scrollbar to change the row's height; Tab to one brings it into sight.) */
   .chips {
     display: flex;
     gap: 4px;
     min-width: 0;
     flex: 0 1 auto;
-    overflow: hidden;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar {
+    display: none;
   }
   .chip {
     border-left: 4px solid var(--c);
     white-space: nowrap;
     opacity: 0.7;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: 0 0 auto;
   }
   .chip.placed {
     opacity: 1;

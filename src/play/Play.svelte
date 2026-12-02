@@ -1451,7 +1451,16 @@
   /** 🏅 Rank's own keys while it's open: 1–9 place (again: take out), = ties, Backspace, Enter gives, Esc closes. */
   function rankKeys(e: KeyboardEvent): boolean {
     const r = ranking;
-    if (!r || e.shiftKey) return false;
+    if (!r || e.ctrlKey || e.metaKey || e.altKey) return false;
+    // (Shift+Enter would deduct: nothing while it's open. Shift+Q closes it, in the keys' switch.)
+    if (e.shiftKey) {
+      if (e.key !== 'Enter') return false;
+      hint('Enter gives the placement points (Esc: nothing given)');
+      return true;
+    }
+    const mine = /^[0-9]$/.test(e.key) || ['=', 'Backspace', 'Enter', 'Escape'].includes(e.key);
+    // (A held key is one press.)
+    if (mine && e.repeat) return true;
     if (/^[1-9]$/.test(e.key)) {
       const p = session.players[+e.key - 1];
       if (p) r.order = rankPick(r.order, p.id);
@@ -5497,6 +5506,14 @@
     }
     // The check before going on is open: its keys first (3.6).
     if (check && checkKey(e, t)) return;
+    // 🏅 Rank open: its keys next, before a picked stage item's, a tile's or a button's Enter (the numbers place players,
+    // Enter gives the points: never an award, never a tile opened). Its own buttons reached with Tab press as ever.
+    if (ranking && t && t === tabbedTo && t.closest('[data-rank-row]') && (e.key === 'Enter' || e.key === ' ')) return;
+    if (rankKeys(e)) {
+      e.preventDefault();
+      pickerPending = false;
+      return;
+    }
     // Shift+F10 or the menu key: the menu of what has the keys, as a right-click on it.
     if (isMenuKey(e)) {
       if (menuKey(t)) e.preventDefault();
@@ -5569,13 +5586,6 @@
       }
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-
-    // 🏅 Rank open: its keys first (the numbers place players, Enter gives the points: never an award).
-    if (rankKeys(e)) {
-      e.preventDefault();
-      pickerPending = false;
-      return;
-    }
 
     // Board games: E edits the board; while it's edited, its own keys (and none of the round's moves).
     if (session.phase === 'boardgame' && (boardEdit.on || (k === 'e' && !e.shiftKey)) && boardEditKey(e, k)) {
