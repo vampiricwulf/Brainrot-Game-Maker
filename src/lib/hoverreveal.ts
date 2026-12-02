@@ -6,7 +6,11 @@
 export const REVEAL_MS = 2000;
 
 export interface HoverReveal {
-  /** A mousemove at screen point (x, y). One at the same point as the last (the page moved under a still cursor) doesn't count. */
+  /**
+   * A mousemove at screen point (x, y). Only a move from another point counts: the first one after start or a leave only
+   * says where the pointer is (Windows sends one when the window opens or is uncovered under a still cursor), and one at
+   * the same point as the last (the page moved under a still cursor) doesn't count either.
+   */
   move(x: number, y: number): void;
   /** The pointer left the window: hide now. */
   leave(): void;
@@ -26,8 +30,9 @@ export function hoverReveal(onChange: (shown: boolean) => void, ms = REVEAL_MS):
   };
   return {
     move(x, y) {
-      if (last && last.x === x && last.y === y) return;
+      const from = last;
       last = { x, y };
+      if (!from || (from.x === x && from.y === y)) return;
       set(true);
       clearTimeout(timer);
       timer = setTimeout(() => set(false), ms);

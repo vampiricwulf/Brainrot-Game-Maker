@@ -852,10 +852,11 @@ try {
       assert(box && box.y === 0 && Math.round(box.x + box.width) === 1280, `${hash}: ✕ sits in the top right corner (${JSON.stringify(box)})`);
       // Still mousemoves at the same point (the page changing under a still cursor) don't keep it.
       const shownFor = Date.now();
-      await ap.mouse.move(650, 370);
+      await ap.mouse.move(655, 372);
+      await ap.mouse.move(655, 372);
       await until(async () => (await controls.count()) === 0, { timeout: 4000, what: `${hash}: the controls hide once the mouse is still` });
       const lasted = Date.now() - shownFor;
-      assert(lasted > 1500 && lasted < 3200, `${hash}: they hide about 2 s after the mouse stops (${lasted} ms)`);
+      assert(lasted >= 1900 && lasted < 3500, `${hash}: they hide about 2 s after the mouse stops (${lasted} ms)`);
       await ap.mouse.move(300, 300);
       await controls.waitFor({ timeout: 2000 });
       await ap.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent('mouseleave')));
@@ -867,6 +868,12 @@ try {
       await ap.mouse.down();
       await ap.mouse.up();
       assert(await until(() => ap.evaluate(() => window.__calls.includes('plugin:window|start_dragging')), 2000), `${hash}: the strip drags the window`);
+      // A double-click there toggles full-screen once (not once for the strip and again for the window).
+      await ap.evaluate(() => window.__calls.splice(0));
+      await ap.mouse.dblclick(400, 10);
+      await ap.waitForTimeout(300);
+      const fulls = await ap.evaluate(() => window.__calls.filter((c) => c === 'plugin:window|set_fullscreen').length);
+      assert(fulls === 1, `${hash}: a double-click on the strip toggles full-screen once (${fulls})`);
       await ap.mouse.move(1260, 12);
       await close.click();
       assert(await until(() => ap.evaluate(() => window.__calls.includes('plugin:window|close')), 2000), `${hash}: ✕ closes the window`);
