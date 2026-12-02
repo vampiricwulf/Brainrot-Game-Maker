@@ -20,6 +20,7 @@ import {
   stealOn,
   takeBack,
 } from './partner';
+import { missesFree } from './rules';
 import { dropOverCards, repairSentCards } from './sentcards';
 import { dealForViewers, repairDeal } from './deals';
 import {
@@ -359,6 +360,12 @@ export function describeStep(session: Session, events: ScoreEvent[], sym: string
     const now = events[0].right ?? events[0].delta > 0;
     return `${net > 0 ? '+' : ''}${formatPoints(net, sym)} (${names}, ${now ? '✘ → ✔' : '✔ → ✘'})${why ? ` · ${why}` : ''}`;
   }
+  // Misses cost nothing: what it would have taken ("✘ cost nothing (Ann, was −$200)").
+  const stake = events[0].stake;
+  if (stake && events.every((e) => e.delta === 0 && e.stake === stake)) {
+    const many = events.length > 1 ? ` × ${events.length}` : '';
+    return `✘ cost nothing${many} (${names}, was −${formatPoints(stake, sym)})${why ? ` · ${why}` : ''}`;
+  }
   return `${stepAmount(events, sym)} (${names})${why ? ` · ${why}` : ''}`;
 }
 
@@ -643,18 +650,34 @@ export function awardOpen(session: Session): boolean {
 
 /**
  * A 0 result for these players, logged all the same (a Daily Double wagered at 0, like a Final's 0 wager), so the log
- * says what happened and Undo takes it back. Returns the events.
+ * says what happened and Undo takes it back. `stake`: a miss that cost nothing (Misses cost nothing), with the points it
+ * would have taken (whole points; kept only when there were some). Returns the events.
  */
-export function logZero(session: Session, playerIds: string[], reason: string, clueId: string | undefined, right: boolean, batchId = newId()): ScoreEvent[] {
+export function logZero(
+  session: Session,
+  playerIds: string[],
+  reason: string,
+  clueId: string | undefined,
+  right: boolean,
+  batchId = newId(),
+  stake?: number,
+): ScoreEvent[] {
   const events: ScoreEvent[] = [];
+  const kept = stakeOf(stake);
   for (const playerId of playerIds) {
     if (!session.players.some((p) => p.id === playerId)) continue;
     const e: ScoreEvent = { id: newId(), ts: Date.now(), playerId, delta: 0, reason, clueId, batchId, round: session.currentRound, right };
+    if (kept) e.stake = kept;
     session.scoreLog.push(e);
     events.push(e);
   }
   if (events.length) clearRedo(session);
   return events;
+}
+
+/** What was at stake on a forgiven miss, as a score event keeps it: whole points up to MAX_POINTS (0: none). */
+export function stakeOf(stake: number | undefined): number {
+  return Math.min(MAX_POINTS, Math.round(Math.abs(Number(stake) || 0)));
 }
 
 /** Nothing on the slide but empty text. */
@@ -685,12 +708,15 @@ export function clueScored(session: Session, clueId: string): boolean {
  * wrong by their last mark, with the points it came to. The host panel shows it on their chip, a second ✔ or ✘ the
  * same way isn't taken again, and the other one switches it (switchVerdict).
  */
-export function clueMarks(session: Session, clueId: string, since = 0): Record<string, { right: boolean; delta: number }> {
-  const marks: Record<string, { right: boolean; delta: number }> = {};
+export function clueMarks(session: Session, clueId: string, since = 0): Record<string, { right: boolean; delta: number; stake?: number }> {
+  const marks: Record<string, { right: boolean; delta: number; stake?: number }> = {};
   for (const e of session.scoreLog) {
     if (e.undone || e.clueId !== clueId || e.ts < since) continue;
     const right = e.right ?? e.delta > 0;
-    marks[e.playerId] = { right, delta: (marks[e.playerId]?.delta ?? 0) + e.delta };
+    const was = marks[e.playerId];
+    // (A miss that cost nothing: what was at stake, for ⇄ Switch to ✔ to give.)
+    const stake = (was?.stake ?? 0) + (e.stake ?? 0);
+    marks[e.playerId] = { right, delta: (was?.delta ?? 0) + e.delta, ...(stake ? { stake } : {}) };
   }
   return marks;
 }
@@ -700,8 +726,9 @@ export function clueMarks(session: Session, clueId: string, since = 0): Record<s
  * fixed, so a switch, not a second verdict. Their mark is taken back (every score change it came to: a ✘ and a
  * − Deduct after it too, and the board if it gave them it), then the new verdict gives or takes `amount` (the clue's
  * value, a Daily Double's wager, a partner clue's share) on the score without it, as ✔ / ✘ would have the first time.
- * One step (`batchId`): an Undo puts the old mark back. Ann ✘ −$200, then ✔: +$200, not $0. Returns the new verdict's
- * events, or null when it's no switch (not marked on the clue, or marked the same way: ＋ Award gives more).
+ * One step (`batchId`): an Undo puts the old mark back. Ann ✘ −$200, then ✔: +$200, not $0. Under Misses cost nothing in
+ * round `round` (the one played now, unless said), the new ✘ takes nothing: a $0 with `amount` at stake. Returns the
+ * new verdict's events, or null when it's no switch (not marked on the clue, or marked the same way: ＋ Award gives more).
  */
 export function switchVerdict(
   session: Session,
@@ -713,6 +740,7 @@ export function switchVerdict(
   amount: number,
   reason: string,
   batchId = newId(),
+  round: number | undefined = session.currentRound,
 ): ScoreEvent[] | null {
   const mark = clueMarks(session, clueId, since)[playerId];
   if (!mark || mark.right === right) return null;
@@ -720,9 +748,10 @@ export function switchVerdict(
   for (const e of was) e.undone = true;
   followPicker(session, was);
   const a = Math.abs(amount);
-  const given = a ? applyScore(session, game, [playerId], right ? a : -a, reason, clueId, false, batchId) : [];
+  const free = !right && missesFree(game, round);
+  const given = a && !free ? applyScore(session, game, [playerId], right ? a : -a, reason, clueId, false, batchId) : [];
   // (A 0, or nothing left to take with ⚖ Negative scores off: logged all the same, so the mark reads the new verdict.)
-  const events = given.length ? given : logZero(session, [playerId], reason, clueId, right, batchId);
+  const events = given.length ? given : logZero(session, [playerId], reason, clueId, right, batchId, free ? a : undefined);
   events[0].switched = was.map((e) => e.id);
   return events;
 }
@@ -764,7 +793,9 @@ export function switchPast(session: Session, game: Game, id: Id): ScoreEvent[] |
   if (!e?.clueId || e.clueId.startsWith('final:')) return null;
   const mark = clueMarks(session, e.clueId, e.ts)[e.playerId];
   if (!mark) return null;
-  return switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, Math.abs(mark.delta), e.reason);
+  // (A miss that cost nothing switches to ✔ for what was at stake; the rule is the round's it was given in.)
+  const round = e.round ?? findClueRef(game, e.clueId)?.round;
+  return switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, Math.abs(mark.delta) || (mark.stake ?? 0), e.reason, undefined, round);
 }
 
 /** A switched verdict's change to the score (the new verdict less the mark it took back): +$400 for ✘ −$200 then ✔. */

@@ -2317,3 +2317,80 @@ describe('🤝 Make them normal clues (tonight only)', () => {
     expect('plainPartners' in migrateSession(bad, game)).toBe(false);
   });
 });
+
+describe('Misses cost nothing: a forgiven miss keeps its stake', () => {
+  /** A quick ✔ / ✘ as Play gives it under the rule: a switch, else a forgiven ✘ logs $0 with what was at stake. */
+  function quick(s: ReturnType<typeof setup>, id: string, right: boolean, amount = 200) {
+    const switched = switchVerdict(s.session, s.game, id, 'q1', 0, right, amount, 'Memes $200');
+    if (switched) return switched;
+    if (!right && s.game.settings.missesFree) return logZero(s.session, [id], 'Memes $200', 'q1', false, undefined, amount);
+    return applyScore(s.session, s.game, [id], right ? amount : -amount, 'Memes $200', 'q1');
+  }
+
+  it('logZero keeps the stake (whole points, only when something was at stake), and clueMarks gives it', () => {
+    const { session, a, b } = setup();
+    const [e] = logZero(session, [a], 'Memes $200', 'q1', false, undefined, 200);
+    expect([e.delta, e.stake, e.right]).toEqual([0, 200, false]);
+    logZero(session, [b], 'Memes $200', 'q1', false, undefined, 0);
+    expect(session.scoreLog[1].stake).toBeUndefined();
+    expect(clueMarks(session, 'q1')).toEqual({ [a]: { right: false, delta: 0, stake: 200 }, [b]: { right: false, delta: 0 } });
+    expect(logZero(session, [a], 'x', 'q2', false, undefined, -150.6)[0].stake).toBe(151);
+  });
+
+  it('✘ to ✔ gives the value back (+$200, not $0); ✔ to ✘ takes the ✔ back and logs $0 with the stake', () => {
+    const s = setup();
+    const { session, a } = s;
+    s.game.settings.missesFree = true;
+    const miss = quick(s, a, false);
+    expect(score(session, a)).toBe(0);
+    expect(describeStep(session, miss, '$')).toBe('✘ cost nothing (P1, was −$200) · Memes $200');
+    const right = quick(s, a, true);
+    expect(score(session, a)).toBe(200);
+    expect(describeStep(session, right, '$')).toBe('+$200 (P1, ✘ → ✔) · Memes $200');
+    const wrong = quick(s, a, false);
+    expect(score(session, a)).toBe(0);
+    expect(wrong[0].stake).toBe(200);
+    expect(clueMarks(session, 'q1')[a]).toEqual({ right: false, delta: 0, stake: 200 });
+    expect(describeStep(session, wrong, '$')).toBe('−$200 (P1, ✔ → ✘) · Memes $200');
+    undo(session);
+    expect(score(session, a)).toBe(200);
+  });
+
+  it('several players forgiven in one step are said once', () => {
+    const { session, a, b } = setup();
+    const events = logZero(session, [a, b], 'Memes $200', 'q1', false, undefined, 200);
+    expect(describeStep(session, events, '$')).toBe('✘ cost nothing × 2 (P1 & P2, was −$200) · Memes $200');
+  });
+
+  it('⇄ Switch to ✔ in 📜 Log on a forgiven miss gives the stake, and the rule is the round’s it was given in', () => {
+    const { game, session, a, b } = setup();
+    const id = board(game, 0).categories[0].clues[0].id;
+    const [e] = logZero(session, [a], 'Memes $200', id, false, undefined, 200);
+    switchPast(session, game, e.id);
+    expect(score(session, a)).toBe(200);
+    // ✔ to ✘ in a round whose own rule says misses cost nothing, the game's rule off: $0, with the stake.
+    (game.rounds[0] as BoardRound).missesFree = true;
+    const [r] = applyScore(session, game, [b], 200, 'Memes $200', id);
+    session.currentRound = 1;
+    const made = switchPast(session, game, r.id)!;
+    expect([score(session, b), made[0].delta, made[0].stake]).toEqual([0, 0, 200]);
+    // The round's own "as usual" beats the game's rule.
+    const s2 = setup();
+    s2.game.settings.missesFree = true;
+    (s2.game.rounds[0] as BoardRound).missesFree = false;
+    const [r2] = applyScore(s2.session, s2.game, [s2.a], 200, 'Memes $200', id);
+    switchPast(s2.session, s2.game, r2.id);
+    expect(score(s2.session, s2.a)).toBe(-200);
+  });
+
+  it('the stake survives a reload, so ⇄ still gives it after a resume', () => {
+    const { game, session, a } = setup();
+    const id = board(game, 0).categories[0].clues[0].id;
+    const [e] = logZero(session, [a], 'Memes $200', id, false, undefined, 200);
+    const back: Session = JSON.parse(JSON.stringify(session));
+    migrateSession(back, game);
+    expect(back.scoreLog[0].stake).toBe(200);
+    switchPast(back, game, e.id);
+    expect(score(back, a)).toBe(200);
+  });
+});

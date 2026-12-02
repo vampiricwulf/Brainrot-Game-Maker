@@ -68,8 +68,11 @@ export function undoOrder(session: Session): UndoStep[] {
   return out;
 }
 
-/** A Final judgment says which it was, as the Scores tab does ("$0 (Ann) · Final Jeopardy! ✔"). */
-const judged = (e: ScoreEvent) => (e.right === undefined ? '' : e.right ? ' ✔' : ' ✘');
+/**
+ * A Final judgment says which it was, as the Scores tab does ("$0 (Ann) · Final Jeopardy! ✔"). (A miss that cost nothing
+ * says ✘ already: "✘ cost nothing (Ann, was −$200)".)
+ */
+const judged = (e: ScoreEvent) => (e.right === undefined || e.stake ? '' : e.right ? ' ✔' : ' ✘');
 
 /** The round a score change was given in (older saves: its clue's round, or its Final's). */
 function roundOf(game: Game, e: ScoreEvent): number | undefined {

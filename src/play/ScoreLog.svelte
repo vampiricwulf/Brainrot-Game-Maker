@@ -88,8 +88,8 @@
   const name = (id: string) => (byId[id] ? byId[id].name + (removed.has(id) ? ' (removed)' : '') : '(removed player)');
   /** "+$200", "−$200", or "$0" (a Final judgment with nothing wagered). */
   const amount = (d: number) => `${d > 0 ? '+' : d < 0 ? '−' : ''}${formatPoints(Math.abs(d), sym)}`;
-  /** A Final judgment says which it was. */
-  const judged = (e: ScoreEvent) => (e.right === undefined ? '' : e.right ? ' ✔' : ' ✘');
+  /** A Final judgment says which it was; a miss that cost nothing (Misses cost nothing), what it would have taken. */
+  const judged = (e: ScoreEvent) => (e.right === undefined ? '' : e.right ? ' ✔' : e.stake ? ` ✘ cost nothing (was −${formatPoints(e.stake, sym)})` : ' ✘');
 
   // ---------- 🕘 History ----------
 

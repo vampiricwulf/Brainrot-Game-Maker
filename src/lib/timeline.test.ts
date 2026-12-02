@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { newFinalRound, newGame, newRound, type Game, type Session, type Shop } from './model';
+import { newFinalRound, newGame, newRound, type BoardRound, type Game, type Session, type Shop } from './model';
 import {
   applyScore,
   finalAdjustWager,
@@ -17,6 +17,7 @@ import {
   toggleEvent,
   toggleStep,
   undo,
+  logZero,
 } from './session';
 import { addStat, buy, logged, newStatField, redoAction, redoFrom, redoOrder, SCORE_CURRENCY, startStep, undoAction, type Undone } from './toolset';
 import { nextUndo, redoStepBlocker, stillUndone, timelineRows, undoOrder } from './timeline';
@@ -469,3 +470,22 @@ const stepOfTop = (session: Session) => {
   const e = session.scoreLog.find((x) => x.id === session.redoStack.at(-1))!;
   return e.batchId ?? e.id;
 };
+
+describe('a miss that cost nothing in the play history', () => {
+  it('says what was at stake once (no second ✘), and its switch to ✔ redoes as one step', () => {
+    const { game, session } = setup();
+    game.settings.missesFree = true;
+    const id = (game.rounds[0] as BoardRound).categories[0].clues[0].id;
+    logZero(session, ['a'], 'Memes $200', id, false, undefined, 200);
+    later();
+    switchVerdict(session, game, 'a', id, 0, true, 200, 'Memes $200');
+    const texts = () => timelineRows(session, game, '$').map((r) => r.text);
+    expect(texts()).toEqual(['+$200 (Ann, ✘ → ✔) · Memes $200', '✘ cost nothing (Ann, was −$200) · Memes $200']);
+    const undone: Undone[] = [];
+    undoOnce(session, game, undone);
+    expect(score(session, 'a')).toBe(0);
+    expect(redoStepBlocker(session, undone[0].id, undone, '$')).toBe('It’s next: ↷ Redo brings it back');
+    redoOnce(session, game, undone);
+    expect(score(session, 'a')).toBe(200);
+  });
+});
