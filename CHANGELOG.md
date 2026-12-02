@@ -12,15 +12,6 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
-
-### Fixed
-
-- In an RPG or board-game round on a laptop, the tools row and the round's ◀ / picker / ▶ stay on one line again since 🏅 Rank joined the row: up to 1520px wide 🏅 Rank shows as 🏅 beside the round's navigation, and in those rounds 📊 Scoreboard as 📊 (their tooltips say them), so the host panel keeps its height and the stage its size. (87e5b22e)
-- The first screen's ✨ Try a sample game and 🏫 Classroom board have their icon beside their words, not above them, so 📂 Open a game… is in view again under a notice in a 1280×720 window with a wider font (as on some Linux desktops). (f28404e7)
-- A classic Final's wager row with a long name on a phone-wide window: "sits out: classic rules" stays on the name's line, ending in "…" where it doesn't fit, instead of dropping under it and making the row taller. (fdb416e4)
-- 🤫 Send a card…: Tab to the card's words box when only its top shows over 📤 Send scrolls it up clear of the pinned foot, as it already did when none of it showed (the browser's own scroll leaves a box alone while any of it is in sight; wider fonts put it there as the box opens). (2fd4ee1a)
-
 ## 2026-12-02
 
 ### Added
@@ -74,6 +65,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- In an RPG or board-game round on a laptop, the tools row and the round's ◀ / picker / ▶ stay on one line again since 🏅 Rank joined the row: up to 1520px wide 🏅 Rank shows as 🏅 beside the round's navigation, and in those rounds 📊 Scoreboard as 📊 (their tooltips say them), so the host panel keeps its height and the stage its size. (87e5b22e)
+- The first screen's ✨ Try a sample game and 🏫 Classroom board have their icon beside their words, not above them, so 📂 Open a game… is in view again under a notice in a 1280×720 window with a wider font (as on some Linux desktops). (f28404e7)
+- A classic Final's wager row with a long name on a phone-wide window: "sits out: classic rules" stays on the name's line, ending in "…" where it doesn't fit, instead of dropping under it and making the row taller. (fdb416e4)
+- 🤫 Send a card…: Tab to the card's words box when only its top shows over 📤 Send scrolls it up clear of the pinned foot, as it already did when none of it showed (the browser's own scroll leaves a box alone while any of it is in sight; wider fonts put it there as the box opens). (2fd4ee1a)
 - In one window, a stat button that changes a 🔒 host-only stat (an object's, a wheel slice's, a space's or an item's Use) reads "a counter changed" on the button, in the step and in the message, instead of the stat's name and amount. (2c668f5d, 8444705d, 6919655a)
 - The Daily Double badge on stage shows the player's name as a chip filled with their color, readable, instead of colored text on dark navy. (0c02481c)
 - A reflex Ctrl+Z on an open clue no longer quietly undoes something from before it (a tile marked as played minutes ago): while nothing in the clue can be undone yet, the first Ctrl+Z asks ("Undo Sports $1,000 marked as played (from before this clue)? Ctrl+Z again"). (e0f54393)
