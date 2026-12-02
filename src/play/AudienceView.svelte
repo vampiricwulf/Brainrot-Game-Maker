@@ -1338,9 +1338,13 @@
             >{coverText}</span
           ></div
         >
-        {#if live.room && !stream?.hideJoinCode}
-          <div class="cover-join"
-            >{live.room.closed ? '📱 Players’ buzzers' : '📱 Buzz from your phone'}: <b>{live.room.code}</b> · {live.room.link.replace(/^https?:\/\//, '')}</div
+        {#if live.room && (!stream?.hideJoinCode || live.coverCode)}
+          <!-- (📺 Show the new code: the room started again, the players' phones ask for its code.) -->
+          <div class="cover-join" data-cover-join
+            >{live.coverCode ? '📱 The new code' : live.room.closed ? '📱 Players’ buzzers' : '📱 Buzz from your phone'}: <b>{live.room.code}</b> · {live.room.link.replace(
+              /^https?:\/\//,
+              '',
+            )}</div
           >
         {/if}
       </div>

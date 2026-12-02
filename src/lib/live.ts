@@ -218,6 +218,11 @@ export interface Live {
   scoreDrafts?: Record<string, ScoreDraft>;
   /** Panic button: the audience sees only the cover card. */
   cover?: boolean;
+  /**
+   * The cover is up for 📺 Show the new code (the 📱 chip, a room started again mid-game): its join line shows the new
+   * code even with the join code hidden from the stream (📺 On stream). Goes with the cover (Esc, K, or every phone back).
+   */
+  coverCode?: boolean;
   /** The host is still on the pre-game screen: viewers see a "Starting soon" card (the board would give it away). */
   pregame?: boolean;
   /** When the show starts (ms timestamp): the "Starting soon" card counts down to it. */

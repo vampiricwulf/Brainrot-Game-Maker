@@ -452,8 +452,10 @@ The room stays open through the pre-game screen, reloads, **◀ Back to editor**
 way than ▶ Next game…, or turning Buzzer mode off.
 
 If it closes mid-game (you closed it, or it was lost), the phones say "The room closed mid-game" with a box for the new
-code: start the room again and put its code on screen, and players type it there and tap their name. Once the game's
-end is on screen, they say where they came instead.
+code: start the room again (📱 chip › Start a new room) and put its code on screen, and players type it there and tap
+their name. The 📱 chip says how many aren't back yet ("· 2 not back"); its **📺 Show the new code** covers the stage
+with the new code on it (even if you hid the join code from the stream), and the cover comes down with `Esc`, or by
+itself once they're all back. Once the game's end is on screen, they say where they came instead.
 
 ### The buzzer server
 

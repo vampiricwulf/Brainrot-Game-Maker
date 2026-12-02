@@ -756,8 +756,14 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    line says each as set; remembered on this computer; it opens by itself only for an option this buzzer server can't
    do); and a foot row, 🔒 Lock seats left and ⏹ Close the room… right, which asks while any phone is in. A room that
    ends (closed, or lost) tells each phone: where it came once the game's end was on screen, "The room closed mid-game"
-   with a box for the new code once it saw the game going (the code typed there joins afresh: the name the browser
-   saved is kept), "The host closed this room" before that (phone/lines.ts endedNotice). With phone
+   with a box for the new code once it saw the game going (the first screen's code box, moved under the notice and
+   labelled "The new code"; the code typed there joins afresh: the name the browser saved is kept), "The host closed
+   this room" before that (phone/lines.ts endedNotice). A room made again mid-game (Start a new room, after one was
+   lost or closed): the host panel's 📱 chip says how many phones of the last room aren't in it yet ("📱 0/3 · 2 not
+   back"), and its list names them, with **📺 Show the new code**: ⬛ Cover goes up with the new room's code and link
+   on it ("📱 The new code: BCDF", even with the join code hidden from the stream; Live.coverCode), the game waiting
+   under it as under any cover. It comes down with `Esc`, `K`, or by itself once every one of those phones is back
+   (src/play/host/phoneaway.svelte.ts). With phone
    buzzers off it says what the game uses phones for (🤝 partner cards, 🤫 cards, 🎭 deals, ✍ multiple choice) and what
    the host does without them. **✅ Before you start** (at the foot of the right column on a wide window, after the
    players' cards on a narrow one) is one card in two groups: *Going live* (not "On stream", the name of the 📺 On

@@ -207,6 +207,7 @@
   import type { RoomQueue } from '../lib/roomlink';
   import PhoneRoom from './PhoneRoom.svelte';
   import PhoneChip from './host/PhoneChip.svelte';
+  import { forgetNotBack, phonesNotBack } from './host/phoneaway.svelte';
   import {
     applyScoreCard,
     openDice,
@@ -1998,6 +1999,41 @@
     onnextgame: () => onnextgame?.(),
   });
   const phonesOn = $derived(phones.phonesOn);
+  /**
+   * A room started again mid-game (the last one lost or closed): the seats whose phone isn't in it yet. Their phones say
+   * the room closed, with a box for the new code from the stream: the 📱 chip offers 📺 Show the new code.
+   */
+  const notBack = $derived(app.pregame || !phonesOn ? [] : phonesNotBack(session.players.map((p) => p.id)));
+  /**
+   * 📺 Show the new code: ⬛ Cover up with the new room's code and link on it (even with the join code hidden from the
+   * stream), or down again. It comes down with Esc, or by itself once every phone is back; K takes it down as any cover.
+   */
+  function showNewCode(on: boolean): void {
+    if (on) {
+      app.live.cover = true;
+      app.live.coverCode = true;
+    } else {
+      delete app.live.coverCode;
+      app.live.cover = false;
+    }
+  }
+  // Every phone back in the new room (or the game over, or phones off): a phone gone later is 📵 offline, not "not back".
+  $effect(() => {
+    if (!notBack.length) untrack(forgetNotBack);
+  });
+  // The new code goes with the cover (K, the stage menu), and the cover it raised comes down once every phone is back.
+  $effect(() => {
+    if (!app.live.coverCode) return;
+    const up = !!app.live.cover;
+    const back = !notBack.length;
+    untrack(() => {
+      if (!up) delete app.live.coverCode;
+      else if (back) {
+        showNewCode(false);
+        toast('Every phone is back in the new room: the cover came down', 4000);
+      }
+    });
+  });
   const queueRows = $derived(phones.queueRows);
   const passNow = $derived(phones.passNow);
   const passed = $derived(phones.passed);
@@ -5783,7 +5819,9 @@
         revealToggle();
         break;
       case 'escape':
-        if (showLog) showLog = false;
+        // (📺 Show the new code's cover: Esc takes it down, before anything else.)
+        if (app.live.coverCode) showNewCode(false);
+        else if (showLog) showLog = false;
         else if (cardsShownHere) cardsWin = false;
         // (Shift+Esc on a wheel or dice tile with its own wheel or dice up cancels, as ↩ Put back does: the tool goes with
         // the tile, not once its score effect was given.)
@@ -6899,6 +6937,9 @@
               onlock={lockSeats}
               onkickmember={kickTeamMember}
               onmove={moveTeamMember}
+              notBack={notBack.map((id) => playerName(session, id))}
+              newCodeShown={!!app.live.coverCode}
+              onshowcode={showNewCode}
             />
           {/if}
         {/snippet}

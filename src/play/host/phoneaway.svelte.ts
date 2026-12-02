@@ -2,6 +2,10 @@
  * Phone buzzers: whose phone dropped (it held their seat, and none is connected for it now), and since when. The host
  * panel's chips show 📵 on them, the phones list "📵 lost 0:12". Only while the room itself is reachable (the
  * room's list of phones is stale otherwise, and would say they all dropped).
+ *
+ * And a room made again (the last one lost or closed): the seats that had a phone in the last room
+ * and have none in this one yet (`notBack`), for the 📱 chip's 📺 Show the new code. Those phones say "The room closed
+ * mid-game" with a box for the new code from the stream.
  */
 import { untrack } from 'svelte';
 import { remote } from '../../lib/remote.svelte';
@@ -16,7 +20,48 @@ function awayNow(): string[] {
   return [...seats].filter((id) => !remote.phones.some((p) => p.seatId === id && p.connected));
 }
 
-/** Keeps the "since when" up to date while the host panel is up (call it from a component). */
+/** The room the seats below had a phone in (its key: see roomKey), and those seats. */
+const seen = $state<{ room: string | null; seats: string[] }>({ room: null, seats: [] });
+/** The room made again: its key, and the seats that had a phone in the room before it. */
+const again = $state<{ room: { room: string; seats: string[] } | null }>({ room: null });
+
+/** Which room this is: its code, and which of the rooms this page made (one made again may have the same code). */
+const roomKey = (): string | null => (remote.code ? `${remote.code}#${remote.made}` : null);
+
+/**
+ * What a room's list of phones says to remember, as the room goes from one to another: the seats with a phone in this
+ * room as its list has them now (`seen`: a phone that dropped stays in it, a seat kicked doesn't), and once a new room
+ * is reached, those of the last room as it last listed them (`again`). Pure, for the tests. Only a list the room sent
+ * while it's reachable counts (`online`): a room lost or out of reach has no list worth keeping.
+ */
+export function roomSeats(
+  was: { room: string | null; seats: string[] },
+  room: string | null,
+  online: boolean,
+  phones: readonly { seatId?: string | null }[],
+): { seen: { room: string | null; seats: string[] }; again?: { room: string; seats: string[] } } {
+  if (!room || !online) return { seen: was };
+  const seats: string[] = [];
+  for (const p of phones) if (p.seatId && !seats.includes(p.seatId)) seats.push(p.seatId);
+  const fresh = room !== was.room && !!was.room && was.seats.length > 0;
+  return { seen: { room, seats }, ...(fresh ? { again: { room, seats: [...was.seats] } } : {}) };
+}
+
+/**
+ * The seats of `players` that had a phone in the last room and have none connected in this new one yet. Empty when
+ * no room was made again (or it's gone too).
+ */
+export function seatsNotBack(
+  again: { room: string; seats: string[] } | null,
+  room: string | null,
+  phones: readonly { seatId?: string | null; connected?: boolean }[],
+  players: readonly string[],
+): string[] {
+  if (!again || again.room !== room) return [];
+  return again.seats.filter((id) => players.includes(id) && !phones.some((p) => p.seatId === id && p.connected));
+}
+
+/** Keeps the "since when" (and the seats each room had a phone for) up to date while the host panel is up (call it from a component). */
 export function watchPhonesAway(): void {
   $effect(() => {
     const away = awayNow();
@@ -26,6 +71,26 @@ export function watchPhonesAway(): void {
       for (const id of Object.keys(since)) if (!away.includes(id)) delete since[id];
     });
   });
+  $effect(() => {
+    const room = roomKey();
+    const online = remote.status === 'online';
+    const phones = remote.phones;
+    untrack(() => {
+      const next = roomSeats($state.snapshot(seen), room, online, phones);
+      if (next.seen.room !== seen.room || next.seen.seats.join() !== seen.seats.join()) Object.assign(seen, next.seen);
+      if (next.again) again.room = next.again;
+    });
+  });
+}
+
+/** Every phone is back (or the room made again is gone): nobody is waited for any more, whatever happens later. */
+export function forgetNotBack(): void {
+  again.room = null;
+}
+
+/** The seats (of `players`) that had a phone in the room before this one, made again, and have none in it yet. */
+export function phonesNotBack(players: readonly string[]): string[] {
+  return seatsNotBack(again.room, roomKey(), remote.phones, players);
 }
 
 /** When this seat's phone dropped (ms), or null while it's connected (or has none). */

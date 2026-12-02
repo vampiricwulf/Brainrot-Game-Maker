@@ -69,6 +69,8 @@ export const remote = $state<{
   fullAt: number;
   /** Seats kicked from here (seat id → when): for the 2 minutes their phone is kept off, the host can ↩ Let it back. */
   kicked: Record<string, number>;
+  /** How many rooms this page has made (startRoom): a room made again is a new one, whatever its code. */
+  made: number;
 }>({
   status: 'off',
   code: null,
@@ -86,6 +88,7 @@ export const remote = $state<{
   answered: [],
   fullAt: 0,
   kicked: {},
+  made: 0,
 });
 
 /** How long "Room full" shows after the room last turned a phone away. */
@@ -204,6 +207,8 @@ export function onRoomWager(fn: (w: RoomWager) => void): () => void {
 export async function startRoom(base = buzzerBase()): Promise<(NewRoom & { base: string }) | null> {
   if (!base) return null;
   const l = newLink(base);
+  // (Before it's made: its code never shows under the last room's count.)
+  remote.made++;
   try {
     const room = await l.create();
     return { ...room, base };
