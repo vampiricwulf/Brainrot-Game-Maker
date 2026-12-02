@@ -813,6 +813,16 @@ describe('closing and reopening tiles', () => {
     expect(toggleUsed(session, id)).toBe(true);
     expect(findClueRef(game, id)).toEqual({ round: 0, cat: 0, row: 0 });
   });
+
+  it('a tile marked as played is the last one changed: the quick ↶ Reopen names it', () => {
+    const { game, session } = setup();
+    const [a, b] = board(game, 0).categories.map((c) => c.clues[0].id);
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    backToBoard(session, game);
+    expect(session.lastClosed).toBe(a);
+    toggleUsed(session, b);
+    expect(session.lastClosed).toBe(b);
+  });
 });
 
 describe('round navigation', () => {

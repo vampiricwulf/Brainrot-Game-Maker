@@ -1344,7 +1344,7 @@
       {/if}
       {#if !session.intro && lastClosedRef && session.lastClosed}
         {@const id = session.lastClosed}
-        <button class="small ghost" onclick={() => reopenPicked(id)} title="Put the last tile you closed back on the board">
+        <button class="small ghost" onclick={() => reopenPicked(id)} title="Put the last tile you closed or marked as played back on the board">
           ↶ Reopen {clueName(game, lastClosedRef)}
         </button>
       {/if}

@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- ✓ Mark as played (skip it) now updates the status line's quick ↶ Reopen: it names the tile changed last, played or skipped (it kept naming the clue played before).
 - A reload or crash mid-countdown no longer loses the clock, on stage or on the phones: Resume brings the countdown back with the time it had left, paused (T starts it again) when the game comes back covered or a while later.
 - 🤫 Send a card…'s 📤 Send is no longer cut off at the bottom of its box: Lasts and 📤 Send (now full size) stay at the box's foot, in sight as it opens, and what's above them fades there while the box has more to scroll.
 - On a touch screen, a long press on a player or a board tile while hosting opens its menu and it stays open when the finger lifts (it closed at once, leaving no tap way to ★ Make the picker, ✓ Mark as played, 📱 Free seat or ⛔ Kick).

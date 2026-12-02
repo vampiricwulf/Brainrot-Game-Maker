@@ -800,7 +800,10 @@ export function backToBoard(session: Session, game: Game, { markUsed = true }: {
   return closed;
 }
 
-/** Mark a tile used, or put a used tile back on the board. Returns whether it's used now. */
+/**
+ * Mark a tile used, or put a used tile back on the board. Returns whether it's used now. One marked as played is the
+ * last tile changed, as one closed is (the status line's quick ↶ Reopen names it).
+ */
 export function toggleUsed(session: Session, clueId: string): boolean {
   if (session.used[clueId]) {
     delete session.used[clueId];
@@ -808,6 +811,7 @@ export function toggleUsed(session: Session, clueId: string): boolean {
     return false;
   }
   session.used[clueId] = true;
+  session.lastClosed = clueId;
   return true;
 }
 

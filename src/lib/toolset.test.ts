@@ -631,6 +631,11 @@ describe('the host’s own choices', () => {
     expect(Object.keys(session.used)).toEqual([tile(1)]);
     redoAction(session);
     expect(session.used[tile(0)]).toBe(true);
+    // Marked as played, it's the last one changed; its Undo names the one before again.
+    logged(session, 'Memes $200 marked as played', () => toggleUsed(session, tile(2)));
+    expect(session.lastClosed).toBe(tile(2));
+    undoAction(session);
+    expect(session.lastClosed).toBe(tile(1));
     // Reopening the tile just closed, then undoing that, closes it again.
     logged(session, 'back on the board', () => toggleUsed(session, tile(1)));
     expect([session.used[tile(1)], session.lastClosed]).toEqual([undefined, null]);

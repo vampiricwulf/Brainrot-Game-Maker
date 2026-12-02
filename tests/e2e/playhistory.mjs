@@ -74,6 +74,10 @@ try {
   assert(menu.includes('▶ Open') && menu.includes('Mark as played'), 'right-clicking a tile offers Open and Mark as played');
   await page.getByRole('menuitem', { name: /Mark as played/ }).click();
   assert(await isUsed(1), 'Mark as played uses the tile up without opening it');
+  assert(
+    (await statusLineIn(page).getByRole('button', { name: '↶ Reopen Category 2 $200' }).count()) === 1,
+    'the status line’s quick ↶ Reopen names the tile marked as played (the tile changed last)',
+  );
   await page.keyboard.press('Control+z');
   assert(!(await isUsed(1)) && (await toast()).includes('Undid Category 2 $200 marked as played'), 'Ctrl+Z puts the tile back');
   await page.keyboard.press('Control+Shift+z');
