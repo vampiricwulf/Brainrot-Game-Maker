@@ -2229,6 +2229,7 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
   if (x.colorPick === true) extra.colorPick = true;
   if (x.answerShown === true) extra.answerShown = true;
   if (x.held === true) extra.held = true;
+  if (x.practice === true) extra.practice = true;
   if (typeof x.shownAnswer === 'string' && x.shownAnswer.trim()) extra.shownAnswer = clipUnits(x.shownAnswer.trim(), CLUE_TEXT_MAX);
   if (isObj(x.answers) && typeof x.answers.id === 'string' && x.answers.id && x.answers.id.length <= 100 && Array.isArray(x.answers.seats)) {
     const aseats: AnswerAsk['seats'] = [];

@@ -3953,3 +3953,23 @@ describe('held (⬛ Cover: the host covered the screen)', () => {
     expect(cleanState({ ...state(), held: 'yes' })?.held).toBeUndefined();
   });
 });
+
+describe('practice (🔔 Test the buzzers: a race before the game)', () => {
+  it('the phones are told it’s a practice, the race run as any other', () => {
+    const g = game();
+    g.send({ t: 'state', state: state({ phase: 'armed', armId: 1, earlyLockMs: 0, practice: true }) });
+    expect(g.pa.last('view')!.view.practice).toBe(true);
+    g.pa.send({ t: 'buzz', armId: 1 });
+    g.tick(MAX_GRACE_MS);
+    expect(g.pa.last('result')?.outcome).toBe('first');
+    expect(g.pb.last('view')!.view).toMatchObject({ phase: 'answering', practice: true });
+    // Back to the lobby (■ Done): not any more.
+    g.send({ t: 'state', state: state() });
+    expect(g.pa.last('view')!.view.practice).toBeUndefined();
+  });
+
+  it('cleanState keeps it only as true', () => {
+    expect(cleanState({ ...state(), practice: true })?.practice).toBe(true);
+    expect(cleanState({ ...state(), practice: 1 })?.practice).toBeUndefined();
+  });
+});

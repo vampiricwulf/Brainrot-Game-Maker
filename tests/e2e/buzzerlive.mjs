@@ -166,6 +166,17 @@ try {
   await buzzTest.getByText('🔔 Buzzers open: buzz now!').waitFor();
   await press(p1);
   await buzzTest.getByText(/^1\. Player 1 · \d\.\d\d s$/).waitFor();
+  // The phones say it's a test, not that someone is answering (the game hasn't started).
+  await big(p1).getByText('You were first!').waitFor();
+  await small(p2)
+    .getByText(/Player 1 was first/)
+    .waitFor();
+  const p1Small = await small(p1).innerText();
+  const p2Says = `${await big(p2).innerText()} | ${await small(p2).innerText()}`;
+  assert(
+    /practice/i.test(p1Small) && !/answering/i.test(p2Says),
+    `the phones say it's a practice: "You were first!" on the fastest (${p1Small}), "Player 1 was first" on the other, not "is answering" (${p2Says})`,
+  );
   const testRows = await buzzTest.getByRole('list', { name: 'Buzzer test' }).locator('li').allInnerTexts();
   assert(
     testRows.length === 2 && testRows[1] === '⚠ Player 2: no buzz in time',

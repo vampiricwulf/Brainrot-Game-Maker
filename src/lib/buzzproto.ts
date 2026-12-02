@@ -320,6 +320,11 @@ export interface HostState {
    * answer on through the reveals): never before. Phones show "Answer: …" under the question.
    */
   shownAnswer?: string;
+  /**
+   * Added later: 🔔 Test the buzzers, a practice race before the game (no points). The room runs it as any race; phones
+   * say it's a test ("You were first!", "Ann was first"), not that someone is answering.
+   */
+  practice?: boolean;
 }
 
 /**
@@ -584,6 +589,8 @@ export interface PhoneView {
   shownAnswer?: string;
   /** Added later: `status` is this seat's own line (status.seatsText: "Your pick!", "Your turn!"): the phone nudges. */
   statusMine?: true;
+  /** Added later: the race is 🔔 Test the buzzers' practice one (HostState.practice). */
+  practice?: true;
 }
 
 /** PhoneView.rank: "2nd of 6 · $400 behind". */
@@ -716,6 +723,7 @@ export function phoneView(
     ...(s.held ? { paused: true as const } : {}),
     ...rankView(s, seat?.id),
     ...(s.shownAnswer ? { shownAnswer: s.shownAnswer } : {}),
+    ...(s.practice ? { practice: true as const } : {}),
   };
 }
 

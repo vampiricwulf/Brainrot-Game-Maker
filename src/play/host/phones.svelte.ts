@@ -369,9 +369,10 @@ export function createPhones(host: PhonesHost) {
       timer: phoneTimer(app.live.timer, roomClockOffset()),
       held: !!app.live.cover,
     });
-    // 🔔 Test the buzzers: the phones' buzzers, getting ready then open, on the practice race's own opening.
+    // 🔔 Test the buzzers: the phones' buzzers, getting ready then open, on the practice race's own opening (said to be
+    // one: the fastest phone says "You were first!", not "You're answering!").
     const p = app.pregame && practice?.stage !== 'done' ? practice : null;
-    return p ? { ...st, phase: p.stage === 'armed' ? 'armed' : 'closed', armId: p.armId } : st;
+    return p ? { ...st, phase: p.stage === 'armed' ? 'armed' : 'closed', armId: p.armId, practice: true } : st;
   }
 
   /**

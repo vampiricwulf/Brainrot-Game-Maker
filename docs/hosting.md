@@ -329,8 +329,9 @@ More settings are under **▸ Buzzer options**. **🔒 Lock seats** keeps new ph
 buzzed in what order with their reaction time, and **⚠ no buzz in time** for a phone that never did (it may have
 buzzed too early and not again, or not be working: ask that player). It gives no
 points, adds nothing to the 📜 Log and can't be undone because it never happened: **■ Done** sends the phones back to
-"The game starts soon" (the results stay, with **🔔 Test again**), and **Start game ▶** ends it too. The fastest phone
-says "You're answering!" as in a real race.
+"The game starts soon" (the results stay, with **🔔 Test again**), and **Start game ▶** ends it too. The phones say
+it's a practice: the fastest one "You were first!", the others "Ann was first" (nobody "is answering"; an older buzzer
+server still says "You're answering!").
 
 ### Buzzing
 

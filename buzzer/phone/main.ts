@@ -1835,6 +1835,13 @@ function renderBuzz(v: PhoneView): void {
     // (A question up with answers asked, none of them this seat's: the round's name is over it already.)
     small = q && (!v.status || v.status === q.caption) ? notIn : v.status || 'Wait for the next clue';
     plain = true;
+  } else if (v.phase === 'answering' && v.answering?.you && v.practice) {
+    // 🔔 Test the buzzers (before the game): nobody answers, it only says who was fastest.
+    const by = team && !v.answering.byYou ? v.answering.by : undefined;
+    const ahead = mine?.byMs !== undefined ? ` by ${secs(mine.byMs)}` : '';
+    [cls, big, small] = by
+      ? ['team', `${by} was first`, 'for your team · just a practice']
+      : ['first', team && !v.answering.byYou ? 'Your team was first!' : 'You were first!', `First${ahead} · just a practice, no points`];
   } else if (v.phase === 'answering' && v.answering?.you && team && !v.answering.byYou) {
     // Your team is answering: a teammate buzzed (or the host picked the team).
     const by = v.answering.by;
@@ -1856,7 +1863,9 @@ function renderBuzz(v: PhoneView): void {
     cls = 'off';
     greyed = true;
   } else if (v.phase === 'answering') {
-    const who = v.answering ? `${v.answering.name} is answering${v.answering.by ? ` (${v.answering.by})` : ''}` : 'Tie! The host decides';
+    // (🔔 Test the buzzers: who was fastest, nobody answering; buzzing now only shows how fast.)
+    const is = v.practice ? 'was first' : 'is answering';
+    const who = v.answering ? `${v.answering.name} ${is}${v.answering.by ? ` (${v.answering.by})` : ''}` : 'Tie! The host decides';
     // Out of this clue (wrong, or skipped): no place in the order to show any more.
     if (you.lockedOut) [cls, big, small] = judged ? [...judged, who] : ['off', 'Wait', who];
     else if (mine?.outcome === 'tie') [cls, big, small] = ['off', 'Tie!', 'The host decides who goes first'];
@@ -1878,7 +1887,12 @@ function renderBuzz(v: PhoneView): void {
       // Buzzed while an early lock still ran: it says how long, then (re-drawn when it ends) that they may buzz again.
       [cls, big, small] = ['locked', 'Too early', `${who} · buzz again in ${left}s`];
       spoken = 'Wait a moment before buzzing again';
-    } else if (v.canQueue && (!mine || early)) [cls, big, small] = ['queue', 'You can still buzz', `${who}. Buzz to be next in line if they miss`];
+    } else if (v.canQueue && (!mine || early))
+      [cls, big, small] = [
+        'queue',
+        'You can still buzz',
+        v.practice ? `${who}. Just a practice: buzz to see your place` : `${who}. Buzz to be next in line if they miss`,
+      ];
     else [cls, big, small] = ['off', mine?.outcome === 'late' ? 'Too late' : 'Wait', who];
   } else if (v.phase === 'closed' && v.done) {
     const by = v.done.by;
