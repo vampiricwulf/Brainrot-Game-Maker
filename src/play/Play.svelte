@@ -104,6 +104,8 @@
     partnerRules,
     noLoss,
     partnerShares,
+    rivalIds,
+    rivalsOn,
     sendCards,
     sharesText,
     stealOn,
@@ -2870,6 +2872,9 @@
       stealOn: stealOn(rules, game.settings),
       stealers: steal && !steal.by && !session.revealed && !t?.expired ? stealersLeft(session.players, steal, partnerMarks) : [],
       pair: partnerPlayers(s).map((x) => x.id),
+      ...(rivalsOn(s)
+        ? { rivals: true, rivalIds: rivalIds(s).filter((id) => !partnerMarks[id]), rivalWon: rivalIds(s).some((id) => partnerMarks[id]?.right) }
+        : {}),
     };
   });
 
@@ -4785,8 +4790,14 @@
     }
     const live = s.stage === 'live' && !judged;
     const steal = !!partnerSteal(session);
+    // (Each for themselves: a ✔ for each of the others not marked yet, by name.)
+    const rivalWon = rivalsOn(s) && rivalIds(s).some((x) => partnerMarks[x]?.right);
+    if (rivalsOn(s))
+      for (const id of rivalIds(s).filter((x) => !partnerMarks[x]))
+        steps.push({ id: `got:${id}`, label: `✔ ${playerName(session, id)} got it`, disabled: judged || steal, onclick: () => partnerJudge(true, id) });
+    if (!rivalsOn(s) || rivalWon)
+      steps.push({ id: 'got', label: VERBS.gotIt.label, keys: live ? 'Enter' : undefined, disabled: judged || steal, onclick: () => partnerJudge(true) });
     steps.push(
-      { id: 'got', label: VERBS.gotIt.label, keys: live ? 'Enter' : undefined, disabled: judged || steal, onclick: () => partnerJudge(true) },
       { id: 'missed', label: VERBS.missed.label, keys: live ? 'Shift+Enter' : undefined, disabled: judged || steal, onclick: () => partnerJudge(false) },
       ...clueSteps(),
     );

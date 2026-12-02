@@ -88,7 +88,8 @@
   const moreSet = $derived(
     [
       rules.includePicker ? 'the picker can be on the wheel' : '',
-      rules.sideScore === 'split' ? 'a side splits its points' : '',
+      rules.sideScore === 'split' && !rules.rivals ? 'a side splits its points' : '',
+      rules.rivals ? 'the others each for themselves' : '',
       rules.typeGuess ? 'typed guess' : '',
       rules.steal === undefined ? '' : rules.steal ? 'a steal' : 'no steal',
       choice !== (rules.game === 'custom' ? 'custom' : 'game')
@@ -118,6 +119,8 @@
   const sides = $derived<PartnerSides>(rules.sides ?? 'one');
   function setSides(to: PartnerSides): void {
     record(`${tile()}: ${SIDES.find(([v]) => v === to)![1].toLowerCase()}`, () => {
+      // (Each for themselves is only for the picker against everyone: it goes with any other choice.)
+      if (to !== 'everyone') delete own().rivals;
       if (to === 'one') {
         delete own().sides;
         delete own().sideCount;
@@ -131,6 +134,22 @@
       }
     });
   }
+  /**
+   * The picker against everyone: the others play as one side (left out), or each for themselves (PartnerRules.rivals).
+   * Switched on, the picker gives the clues (they race to guess) when the clue still had the partner giving them.
+   */
+  function setRivals(on: boolean): void {
+    record(on ? `${tile()}: the others each for themselves` : `${tile()}: everyone else plays as one side`, () => {
+      if (on) {
+        own().rivals = true;
+        delete own().sideScore;
+        if (own().giver === 'partner') own().giver = 'picker';
+      } else delete own().rivals;
+    });
+  }
+  /** Who plays a part in the points table's heading: "the partner", "the picker" (each for themselves: "each of the others"). */
+  const whoPlays = (r: PartnerRole) =>
+    rules.sides === 'everyone' && rules.rivals && partWho(rules, r) === 'the partner' ? 'each of the others' : partWho(rules, r);
   function setSideCount(n: number): void {
     const count = Math.min(SIDE_COUNT_MAX, Math.max(2, Math.round(n) || 2));
     record(`${tile()}: the wheel picks ${count} partners`, () => (own().sideCount = count));
@@ -179,13 +198,16 @@
   }
 
   /** "describer +$400, guesser +$200" (parts that get nothing left out). */
-  function says(pts: Record<PartnerRole, number>): string {
+  function says(pts: Record<PartnerRole, number>, first = false): string {
     return ROLES.filter((r) => pts[r] !== 0)
-      .map((r) => `${lowerWord(words[r])} ${pts[r] > 0 ? '+' : ''}${formatPoints(pts[r], sym)}`)
+      .map(
+        (r) =>
+          `${lowerWord(words[r])}${first && whoPlays(r) === 'each of the others' ? ' who got it' : ''} ${pts[r] > 0 ? '+' : ''}${formatPoints(pts[r], sym)}`,
+      )
       .join(', ');
   }
   const summary = $derived(
-    `got → ${says(tilePoints(rules, value, true)) || 'nobody gets points'} · missed → ${says(tilePoints(rules, value, false)) || 'nobody loses points'}${stealOn(rules, app.game.settings) ? `, then a steal: ${formatPoints(value, sym)}` : ''}`,
+    `got → ${says(tilePoints(rules, value, true), true) || 'nobody gets points'} · missed → ${says(tilePoints(rules, value, false)) || 'nobody loses points'}${stealOn(rules, app.game.settings) ? `, then a steal: ${formatPoints(value, sym)}` : ''}`,
   );
 </script>
 
@@ -238,6 +260,18 @@
         />
       </label>
     {/if}
+    {#if sides === 'everyone'}
+      <label
+        class="inline"
+        title="As one side: everyone else plays the other part together, and each of them scores when it's got. Each for themselves: they race against each other, and only whoever you mark as getting it scores (the rest of them 0)"
+      >
+        Everyone else
+        <select value={rules.rivals ? 'rivals' : 'side'} onchange={(e) => setRivals(e.currentTarget.value === 'rivals')} data-partner-rivals>
+          <option value="side">plays as one side</option>
+          <option value="rivals">each for themselves</option>
+        </select>
+      </label>
+    {/if}
     <span class="sep" aria-hidden="true">·</span>
     <span class="money" title="What it comes to on this {formatPoints(value, sym)} tile">{summary}</span>
     <button
@@ -256,7 +290,7 @@
           <label class="check" title="When it's on, the partner wheel can land on the player who picked the tile: then they play it alone">
             <input type="checkbox" checked={!!rules.includePicker} onchange={(e) => setIncludePicker(e.currentTarget.checked)} /> The picker can be on the wheel
           </label>
-        {:else}
+        {:else if !(sides === 'everyone' && rules.rivals)}
           <label
             class="check"
             title="Ticked: a side of several shares its part's points (four guessers each get a quarter). Unticked: each of them gets it all."
@@ -296,7 +330,7 @@
           <thead>
             <tr>
               <th></th>
-              {#each ROLES as r (r)}<th scope="col">{words[r]} <span class="muted">({partWho(rules, r)})</span></th>{/each}
+              {#each ROLES as r (r)}<th scope="col">{words[r]} <span class="muted">({whoPlays(r)})</span></th>{/each}
             </tr>
           </thead>
           <tbody>
@@ -352,7 +386,13 @@
       </div>
     </div>
   {/if}
-  <p class="hint">When it’s picked, a wheel picks a partner, nobody buzzes, and you send the 🤫 cards after the question shows.</p>
+  <p class="hint">
+    {sides === 'everyone'
+      ? rules.rivals
+        ? 'When it’s picked, the picker plays against each of the others, nobody buzzes, and you mark who got it first.'
+        : 'When it’s picked, the picker plays against everyone else, nobody buzzes, and you send the 🤫 cards after the question shows.'
+      : 'When it’s picked, a wheel picks a partner, nobody buzzes, and you send the 🤫 cards after the question shows.'}
+  </p>
 </div>
 
 <style>

@@ -80,6 +80,7 @@
     sentTo,
     sideIds,
     sidesOn,
+    rivalsOn,
     sidesText,
     toName,
   } from '../lib/partner';
@@ -316,7 +317,7 @@
     /** 🎡 Spin for the describer: the member wheel (teams, the picker's own team playing it). */
     onpartnermemberspin?: () => void;
     /** ✔ Got it (true) or ✘ Missed (false) on a partner clue: both of the two in one step. */
-    onpartnerjudge?: (got: boolean) => void;
+    onpartnerjudge?: (got: boolean, winner?: string) => void;
     /** ↩ Take back a card sent with 🤫 Send a card… or from a tile's or the Final's panel. */
     oncardtakeback?: (id: string) => void;
     onfinalstep: () => void;
@@ -1123,7 +1124,8 @@
     if (!partner || !info) return null;
     // (Misses cost nothing: a missed share takes nothing.)
     const rules = noLoss(partnerRules(info.clue), !got && missFree);
-    const p = partnerShares(partnerValue, rules, partner, got).find((x) => x.id === id)?.points;
+    // (Each for themselves: a ✔ on one of the others is them getting it, the others' share in full.)
+    const p = partnerShares(partnerValue, rules, partner, got, {}, rivalsOn(partner) ? [id] : []).find((x) => x.id === id)?.points;
     return p === undefined ? null : `${p > 0 ? '+' : ''}${formatPoints(p, sym)}`;
   }
   /** ⏱️'s ✕ where no clock fits (it goes with the countdown): the focus goes on to the main button, as after ✔ / ✘. */

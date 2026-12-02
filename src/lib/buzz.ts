@@ -63,6 +63,9 @@ import {
   sideIds,
   sidesOn,
   sidesText,
+  rivalIds,
+  rivalPart,
+  rivalsOn,
 } from './partner';
 import { ANY_SERVER, cardWords, phoneCard, type PhoneCan } from './phonecard';
 import { cardsOut, sentCardId, sentSlide, sentState } from './sentcards';
@@ -423,8 +426,17 @@ function partnerStatus(game: Game, session: Session, s: PartnerState, wheel = fa
     return { text: line(resultLine(s, marks, (id) => nameOf(id) ?? '?', game.settings.currencySymbol)) };
   const text = line(`🤝 ${partsLine(rules, names, { past: session.revealed })}`);
   if (session.revealed || solo || !here(giver)) return { text };
-  return { text, seats: partSides(s).givers.filter(here), seatsText: line(giverLine(rules, team || partSides(s).givers.length > 1)) };
+  // (Each for themselves: the others racing to guess get the race; giving, each their own "You're describing!".)
+  if (rivalsOn(s) && rivalPart(s) === 'guesser') return { text, seats: rivalIds(s).filter(here), seatsText: line(RACE) };
+  return {
+    text,
+    seats: partSides(s).givers.filter(here),
+    seatsText: line(giverLine(rules, team || (!rivalsOn(s) && partSides(s).givers.length > 1))),
+  };
 }
+
+/** Each for themselves, the others guessing: their phones' line. */
+const RACE = '🎯 Race to guess! First right answer scores';
 
 /**
  * The picker's phone while their partner is still to choose: the wheel turning for them only while it's up on stage
@@ -510,6 +522,13 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
   if (session.revealed) return off(text);
   if (solo || !here(guesser) || !here(giver)) return off(text, 'Nobody buzzes on this one');
   const typed = !!rules.typeGuess;
+  // (Each for themselves, the others guessing: the race, on each of their phones.)
+  if (rivalsOn(s) && rivalPart(s) === 'guesser')
+    return off(text, 'Nobody buzzes on this one', {
+      ids: rivalIds(s).filter(here),
+      text: RACE,
+      sub: `${nameOf(s.pickerId)} ${DOING_NOW[rules.game]}: ${typed ? 'type your guess' : 'say it out loud'}`,
+    });
   // (Sides: every guesser's phone; with several giving, "Bob & Cat: …".)
   const many = partSides(s).givers.length > 1;
   return off(text, 'Nobody buzzes on this one', {

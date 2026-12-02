@@ -5,6 +5,8 @@
 // the clue wants, never one twice, then Show question ▶. Two teams made as it opens: each player's chip puts them on the
 // other side, then the picker's, then out; PARTNER UP! shows both sides. And the editor's Who plays sets it. With the
 // countdown running, taking the other side's lead out of the game leaves the clue where it is, the next one leading.
+// Each for themselves (the picker against everyone, the others racing): the editor's choice sets it and clears it with
+// Who plays; in play, a rival's number then Enter scores only that rival (the guesser's share) and the picker theirs.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -91,6 +93,7 @@ const game = {
         { id: 'c2', title: 'Pick two', clues: [partnerClue('q2', { sides: 'pick', sideCount: 2 })] },
         { id: 'c3', title: 'Teams', clues: [partnerClue('q3', { sides: 'teams' })] },
         { id: 'c4', title: 'One', clues: [partnerClue('q4', {})] },
+        { id: 'c6', title: 'Race', clues: [partnerClue('q6', { sides: 'everyone', rivals: true, giver: 'picker' })] },
         {
           id: 'c5',
           title: 'Cards',
@@ -135,6 +138,18 @@ try {
   await sides.selectOption('pick');
   await page.getByLabel('How many partners').waitFor();
   assertEq(await page.getByLabel('How many partners').inputValue(), '2', 'partners the wheel picks: 2 to start with');
+  section('The editor’s each for themselves');
+  await sides.selectOption('everyone');
+  const rivals = page.locator('[data-partner-rivals]');
+  await rivals.waitFor();
+  assertEq(await rivals.inputValue(), 'side', 'everyone else plays as one side to start with');
+  await rivals.selectOption('rivals');
+  assertEq(await rivals.inputValue(), 'rivals', 'each for themselves, chosen');
+  assert(await page.getByRole('radio', { name: 'the picker' }).isChecked(), 'switched on, the picker gives the clues (the others race to guess)');
+  await sides.selectOption('pick');
+  assertEq(await rivals.count(), 0, 'only with the picker against everyone');
+  await sides.selectOption('everyone');
+  assertEq(await page.locator('[data-partner-rivals]').inputValue(), 'side', 'another Who plays cleared it');
   await sides.selectOption('one');
   await page.getByRole('button', { name: 'Done' }).click();
 
@@ -221,8 +236,58 @@ try {
   await page.keyboard.press('Escape');
   await boardTilesIn(page).first().waitFor();
 
-  section('Cards go to a whole side; who picked it corrected keeps the teams');
+  section('The picker against everyone, each for themselves');
+  // (The scores before it, on the board: the player rows are out of sight on PARTNER UP!)
+  const before = (await playerRowsIn(page).allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+  // (Columns: Everyone, Pick two, Teams, One, Race, Cards.)
   await open(4);
+  assertEq(await sidesLine.innerText(), 'Ann vs each of the others', 'the others each for themselves');
+  assertEq(
+    await stage
+      .locator('.pu-pair')
+      .innerText()
+      .then((t) => t.replace(/\s+/g, ' ').trim()),
+    'Ann vs each of the others',
+    'PARTNER UP! says so',
+  );
+  await page.keyboard.press('n');
+  await until(async () => (await stage.locator('[data-partner-badge]').count()) === 1, 'the parts badge');
+  assertEq((await stage.locator('[data-partner-badge]').innerText()).trim(), '🗣️ Ann describes → 🎯 everyone races to guess', 'the badge says it’s a race');
+  await panel.locator('[data-partner-who]').waitFor();
+  assertEq(
+    await panel
+      .locator('[data-partner-foot] .chip')
+      .allInnerTexts()
+      .then((t) => t.map((x) => x.replace(/\s+/g, ' ').trim())),
+    ['2Bobguesser', '3Catguesser', '4Danguesser', '5Eveguesser'],
+    'Who got it? names each of the others, with their number',
+  );
+  assertEq(await panel.locator('[data-judge-got]').innerText(), 'winner +$400 · Ann +$200', 'what ✔ gives: the winner the guesser’s share, Ann hers');
+  // (A moment after the question went up: Enter right behind it judges nothing.)
+  await page.waitForTimeout(1100);
+  await page.keyboard.press('3');
+  await page.keyboard.press('Enter');
+  await until(async () => (await panel.locator('[data-judged]').count()) === 1, 'judged');
+  const after = (await playerRowsIn(page).allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+  /** @param {string} row */
+  const money = (row) => Number(/\$(-?[\d,]+)/.exec(row)?.[1].replace(/,/g, '') ?? NaN);
+  const gained = after.map((r, i) => money(r) - money(before[i]));
+  assertEq(gained, [200, 0, 400, 0, 0], `only Cat gets the guesser’s share, Ann the describer’s, the rest nothing (${after.join(' / ')})`);
+  assert((await panel.locator('[data-judged]').innerText()).includes('Bob ✘ 0'), 'the ones who lost the race are marked ✘ 0');
+  // One Ctrl+Z takes it all back (the board back with Ann too); ✘ Missed then (no points) keeps Ann picking.
+  await page.keyboard.press('Control+z');
+  await until(async () => (await panel.locator('[data-partner-who]').count()) === 1, 'Who got it? again after Ctrl+Z');
+  assertEq(
+    (await playerRowsIn(page).allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')),
+    before,
+    'one undo step',
+  );
+  await panel.getByRole('button', { name: /Missed/ }).click();
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).first().waitFor();
+
+  section('Cards go to a whole side; who picked it corrected keeps the teams');
+  await open(5);
   await chip('Bob').click();
   await chip('Bob').click();
   await chip('Cat').click();

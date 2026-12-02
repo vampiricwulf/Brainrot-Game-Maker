@@ -482,6 +482,12 @@ export interface PartnerRules {
   /** A side of several: each of them gets the side's share ('each', left out), or they split it ('split'). */
   sideScore?: 'each' | 'split';
   /**
+   * 'everyone' only: the others play each for themselves (left out: as one side). The picker keeps their part (giver,
+   * ⇄ Swap) and the host marks which of the others got it: they alone get the others' share in full (never split) and
+   * the board; the rest of them get 0. ✘ Missed gives each of the others their missed share.
+   */
+  rivals?: true;
+  /**
    * Steal on a miss (partner-clues spec §8.3): ✘ Missed lets everyone else answer, the two locked out (the buzzers open
    * for the rest, or the host picks who steals), for the tile's value. Left out: as ⚖ Game rules says
    * (GameSettings.partnerSteal); false: never on this clue.
@@ -1285,6 +1291,8 @@ export interface PartnerState {
   partnerSide?: Id[];
   /** The picker against everyone: the players the host left out (each stays out, whoever comes or goes). */
   sideOut?: Id[];
+  /** The picker against everyone: this play's copy of PartnerRules.rivals (the others each for themselves). */
+  rivals?: true;
   /** How the partner was chosen: the wheel, the host (a chip or 1–9), or the only one there was. */
   how?: 'wheel' | 'host' | 'only';
   /** This play's copy of the clue's rule: the picker is on the partner wheel too (the host can tick it). */
@@ -2350,6 +2358,7 @@ function repairPartner(cl: Clue, ids: Set<Id>): void {
     else p.sideCount = Math.min(SIDE_COUNT_MAX, Math.max(2, n));
   }
   if (p.sideScore !== undefined && p.sideScore !== 'each' && p.sideScore !== 'split') delete p.sideScore;
+  if (p.rivals !== undefined && (p.rivals !== true || p.sides !== 'everyone')) delete p.rivals;
   if (p.words !== undefined) {
     if (!isObj(p.words)) delete p.words;
     else

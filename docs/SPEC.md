@@ -158,9 +158,11 @@ PartnerRules { …, sides?: 'pick' | 'everyone' | 'teams',  // Who plays: partne
                                                            //   everyone else, two teams the host makes as it opens
                                                            //   (type PartnerSides; its 'one' is never stored)
                sideCount?: number,          // 'pick': how many partners, 2–12 (left out: 2)
-               sideScore?: 'each' | 'split' }  // a side of several: each gets the side's share (left out), or they split it
+               sideScore?: 'each' | 'split',   // a side of several: each gets the side's share (left out), or they split it
+               rivals?: true }              // 'everyone' only: the others each for themselves (§25.8 there): only
+                                            //   whoever the host marks as getting it scores, the rest of them 0
 PartnerState { …, pickerId?, partnerId?,    // with sides, the picker and the partner lead each side
-               sides?, sideCount?,          // this play's copy of the clue's
+               sides?, sideCount?, rivals?, // this play's copy of the clue's
                pickerSide?: Id[], partnerSide?: Id[] }  // the others on each side (never Solo with sides)
 
 FinalRound { category: RichText, categorySlide: Slide, questionSlide: Slide, answerSlide: Slide, timerSeconds, music?: MediaRef }
@@ -365,7 +367,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   a checklist line about an empty card on a tile or Final with an answer has a ⧉ beside it (and in its menu) for the
   first such card. In the clue editor a partner clue's rules are one line, always in view: 🤝 Game [▾] · Who describes:
   (•) the partner ( ) the picker · Who plays [▾] (the picker and one partner, partners the wheel picks with how many,
-  2–12, the picker against everyone else, or two teams you make when it opens) · what it comes to on this tile in
+  2–12, the picker against everyone else, or two teams you make when it opens; against everyone else, **Everyone else
+  [▾]** beside it: plays as one side, or each for themselves, where only whoever gets it scores and the picker gives
+  the clues when the partner was giving them) · what it comes to on this tile in
   money · **▸ More rules** (folded at first, then as this computer left it; folded, it lists what's set that isn't the
   usual). Under it: the picker on the wheel (with sides, ☐ A side of several splits its points instead), the typed
   guess, After a miss, Points ("As in Describe it", No penalty, The guesser loses it all, Custom) with its table, ☑ The
@@ -1432,7 +1436,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      chip puts them on a side instead (their menu and the stage's say the same move: "Cat → the other side", "Leave
      Cat out"), the wheel picks partners until there are enough (the picker against everyone has no wheel), a side is
      never Solo (with nobody on the other side the check offers each player for it), and ✔ Got it /
-     ✘ Missed score everyone on both sides (PARTNER-CLUES-SPEC.md §25). The 🤝 box holds each of its actions, once,
+     ✘ Missed score everyone on both sides (PARTNER-CLUES-SPEC.md §25). Each for themselves, the box's foot asks **Who
+     got it?** with a chip for each of the others (or their number, then Enter): they alone get the others' share and,
+     guessing, the board, the rest of them a 0 marked ✘, the picker their part's share; ✘ Missed gives each their
+     missed share (PARTNER-CLUES-SPEC.md §25.8). The 🤝 box holds each of its actions, once,
      beside the choices it's an alternative to: its first line says what's next ("Next: 🎡 Spin for a partner, or choose
      one"; the pair set, "Pair set: Show question ▶ (the blue button, or N) puts the question up"), **🎡 Spin for a
      partner** (`W`) comes first in the partner row, in front of the players to choose from by hand (**↻ Spin again** in

@@ -86,6 +86,10 @@
     sideMoveLabel,
     sidesOn,
     sidesText,
+    raceVerb,
+    rivalIds,
+    rivalPart,
+    rivalsOn,
   } from '../../lib/partner';
   import { cardItems, cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { clueName, nameList, partnerSteal, stealersLeft } from '../../lib/session';
@@ -138,8 +142,8 @@
     value: number;
     /** Each player's mark on the clue since it opened (clueMarks): who's scored already. */
     marks: Record<Id, { right: boolean; delta: number }>;
-    /** ✔ Got it (true) or ✘ Missed: both of the two in one step. */
-    onjudge: (got: boolean) => void;
+    /** ✔ Got it (true) or ✘ Missed: both of the two in one step (each for themselves: `winner`, who of the others got it). */
+    onjudge: (got: boolean, winner?: Id) => void;
     /** ↩ Take back: the card goes from every phone it was sent to. */
     ontakeback: (card: Id) => void;
     /** ↩ Take back a card shown in the 🪟 card window (no phone gets cards): it's one of the cards out. */
@@ -285,9 +289,12 @@
     if (roles.solo && sameTeamOn && people.length > 1) return `Someone on ${name(s.pickerId)} ${G.verb} · the rest of ${name(s.pickerId)} ${G.guessVerb}`;
     if (roles.solo) return `${name(roles.guesser)} plays it alone (Solo)`;
     // (Sides: everyone on each, "Bob, Cat & Dan describe · Ann guesses".)
+    // (Each for themselves: "Ann draws · everyone races to guess".)
     if (sidesOn(s) && s.partnerId) {
       const n = partNames(session, s);
-      return `${n.giver ?? '?'} ${manyVerb(G.verb, !!n.givers)} · ${n.guesser ?? '?'} ${manyVerb(G.guessVerb, !!n.guessers)}`;
+      const verb = (part: 'giver' | 'guesser', many: boolean) =>
+        n.race === part ? raceVerb(G, part, many) : manyVerb(part === 'giver' ? G.verb : G.guessVerb, many);
+      return `${n.giver ?? '?'} ${verb('giver', !!n.givers)} · ${n.guesser ?? '?'} ${verb('guesser', !!n.guessers)}`;
     }
     const who = (role: 'giver' | 'guesser') => partWho({ ...rules, giver: s.giver }, role);
     const giver = roles.giver ? name(roles.giver) : who('giver') === 'the partner' ? 'The partner' : 'The picker';
@@ -333,6 +340,22 @@
   const judgeKeys = $derived(s.stage === 'live' && !verdict.judged);
   /** What ✔ Got it and ✘ Missed give now: to whoever of the two isn't scored yet (a miss nothing, if misses cost nothing). */
   const gotShares = $derived(partnerShares(value, rules, s, true, marks));
+  /**
+   * Each for themselves (PartnerRules.rivals): the others still to be marked, each one the host can press as the one who
+   * got it, and what ✔ gives then: "winner +$400 · Ann +$200" (names, points and parts only: never a guess's words).
+   */
+  const rivals = $derived(rivalsOn(s) && !roles.solo);
+  const rivalsOpen = $derived(rivals ? rivalIds(s).filter((id) => !marks[id]) : []);
+  /** One of the others is marked right already (a ✔ on their score chip): a plain ✔ Got it finishes it, the rest 0. */
+  const rivalWon = $derived(rivals && rivalIds(s).some((id) => marks[id]?.right));
+  const winnerShares = $derived.by(() => {
+    if (!rivals) return '';
+    const all = partnerShares(value, rules, s, true, marks, rivalIds(s));
+    const first = all.find((x) => rivalIds(s).includes(x.id));
+    // (The winner first: "winner +$400 · Ann +$200".)
+    const shown = [...(first ? [first] : []), ...all.filter((x) => !rivalIds(s).includes(x.id))];
+    return sharesText(shown, (id) => (id === first?.id ? 'winner' : name(id)), sym);
+  });
   const missShares = $derived(partnerShares(value, noLoss(rules, missesFreeNow(game, session)), s, false, marks));
   /**
    * Steal on a miss (partner-clues spec §8.3): ✘ Missed let the others answer it, the two locked out. Who can still steal
@@ -887,11 +910,11 @@
     }
     if (handStep) out.push(stepItem(handStep, 'hand'));
     const off = verdict.judged || !!steal;
-    out.push(
-      { id: 'got', label: VERBS.gotIt.label, keys: judgeKeys ? 'Enter' : undefined, disabled: off, onclick: () => onjudge(true) },
-      { id: 'missed', label: VERBS.missed.label, keys: judgeKeys ? 'Shift+Enter' : undefined, disabled: off, onclick: () => onjudge(false) },
-      swapItem,
-    );
+    // (Each for themselves: ✔ for each of the others who can still get it, by name.)
+    if (rivals) for (const id of rivalsOpen) out.push({ id: `got:${id}`, label: `✔ ${name(id)} got it`, disabled: off, onclick: () => onjudge(true, id) });
+    if (!rivals || rivalWon)
+      out.push({ id: 'got', label: VERBS.gotIt.label, keys: judgeKeys ? 'Enter' : undefined, disabled: off, onclick: () => onjudge(true) });
+    out.push({ id: 'missed', label: VERBS.missed.label, keys: judgeKeys ? 'Shift+Enter' : undefined, disabled: off, onclick: () => onjudge(false) }, swapItem);
     return out;
   });
 </script>
@@ -968,7 +991,9 @@
       ? 'Solo: one player plays both parts'
       : verdict.judged
         ? 'It’s judged: undo that first (Ctrl+Z) to change the parts'
-        : `Turn the parts round: the ${lowerWord(words.giver)} becomes the ${lowerWord(words.guesser)} (the cards that follow a part go with it, and so do the points)`}
+        : rivalsOn(s)
+          ? `Turn the parts round: ${name(s.pickerId)} becomes the ${lowerWord(words[s.giver === 'picker' ? 'guesser' : 'giver'])}, and the others each the ${lowerWord(words[rivalPart(s) === 'giver' ? 'guesser' : 'giver'])}, each for themselves`
+          : `Turn the parts round: the ${lowerWord(words.giver)} becomes the ${lowerWord(words.guesser)} (the cards that follow a part go with it, and so do the points)`}
     >⇄ Swap</button
   >
 {/snippet}
@@ -1013,7 +1038,9 @@
             >{s.sides === 'teams'
               ? 'Make the teams (each press: the other side, then theirs, then out):'
               : s.sides === 'everyone'
-                ? 'Against everyone (press to leave one out):'
+                ? s.rivals
+                  ? 'Each against each other (press to leave one out):'
+                  : 'Against everyone (press to leave one out):'
                 : `Partners (${sideIds(s).partner.length} of ${s.sideCount ?? 2}), or choose:`}</span
           >
           {#each session.players as p, i (p.id)}
@@ -1369,15 +1396,44 @@
          stealers' quick buttons in view. -->
     {#if !steal}
       <div class="row judge foot" data-partner-judge data-partner-foot>
-        <button
-          class:good={!handStep}
-          class:ghost={!!handStep}
-          onclick={guarded('got', () => onjudge(true))}
-          disabled={verdict.judged}
-          title={verdict.judged ? 'Judged: Ctrl+Z takes it back' : judgeKeys ? 'Enter (nobody picked)' : 'Scores both now (Enter starts the countdown first)'}
-          >✔ Got it{#if judgeKeys}{' '}<kbd aria-hidden="true">⏎</kbd>{/if}</button
-        >
-        {#if !verdict.judged}<span class="small shares" data-judge-got>{sharesText(gotShares, name, sym)}{already}</span>{/if}
+        {#if rivals && !verdict.judged}
+          <!-- Each for themselves: who of the others got it (a press, or their number and Enter): they alone score. -->
+          <span class="small" data-partner-who>Who got it?</span>
+          {#each rivalsOpen as id (id)}
+            {@const i = session.players.findIndex((p) => p.id === id)}
+            {@render chip(
+              id,
+              selected.includes(id),
+              `${name(id)} got it`,
+              guarded(`got:${id}`, () => onjudge(true, id)),
+              false,
+              `${i >= 0 && i < 9 ? `Key ${i + 1}, then Enter: ` : ''}${name(id)} got it (the rest of them 0)`,
+              i + 1,
+            )}
+          {/each}
+          <span class="small shares" data-judge-got>{winnerShares}</span>
+          {#if rivalWon}
+            <button
+              class="good"
+              onclick={guarded('got', () => onjudge(true))}
+              title="{nameList(
+                rivalIds(s)
+                  .filter((id) => marks[id]?.right)
+                  .map(name),
+              )} got it: the rest of them 0 (Enter)">✔ Got it</button
+            >
+          {/if}
+        {:else}
+          <button
+            class:good={!handStep}
+            class:ghost={!!handStep}
+            onclick={guarded('got', () => onjudge(true))}
+            disabled={verdict.judged}
+            title={verdict.judged ? 'Judged: Ctrl+Z takes it back' : judgeKeys ? 'Enter (nobody picked)' : 'Scores both now (Enter starts the countdown first)'}
+            >✔ Got it{#if judgeKeys}{' '}<kbd aria-hidden="true">⏎</kbd>{/if}</button
+          >
+          {#if !verdict.judged}<span class="small shares" data-judge-got>{sharesText(gotShares, name, sym)}{already}</span>{/if}
+        {/if}
         <button
           class:bad={!handStep}
           class:ghost={!!handStep}

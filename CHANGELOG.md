@@ -14,6 +14,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- 🤝 Partner clues: **the picker against everyone else, each for themselves.** Set **Everyone else** to *each for themselves* in the clue editor: the picker keeps their part (they describe and the others race to guess, or ⇄ Swap the other way round), and you mark who got it under **Who got it?** (or their number, then `Enter`). They alone get the share and the board; the rest get 0, and ✘ Missed gives each of them their missed share. (26799f75, 4f90447f)
+
 ### Changed
 
 - **👥 Players** in a game with stats or items shows each player's stats and items under their row, in the one window: before, they had a window of their own that only `I` or a player's 🗂 Open their card opened. `I` and 🗂 Open their card now open 👥 Players (at their card). (03811bab, 592b4d72)
