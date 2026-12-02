@@ -757,9 +757,9 @@ try {
   const seatLine = () => statusLineIn(p3).innerText();
   await until(async () => (await seatLine()).includes('Ann picks (in seat order: Bob next) · pick a tile'), 'a seat round: the first seat picks');
   assert(!(await seatLine()).includes('Who picks first?'), 'a round played in seat order never asks who picks first');
-  await boardTilesIn(boardIn(stageBoxIn(p3)))
-    .first()
-    .click();
+  // (The keys are on the board's first open tile once it's up: Enter opens it.)
+  await p3.waitForFunction(() => document.activeElement?.matches('.stage-box .board .tile:not(.used)'));
+  await p3.keyboard.press('Enter');
   await mainButton(p3, '👁 Reveal answer').click();
   await mainButton(p3, /Done/).click();
   await until(async () => (await seatLine()).includes('Bob picks (in seat order: Cat next)'), '▦ Done passes the pick to the next seat');
