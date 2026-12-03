@@ -73,7 +73,7 @@
 
 {#if has.length}
   <details class="round-rules" data-round-rules bind:open={shown}>
-    <summary><b>⚖ This round's rules</b> <span class="muted small" data-round-gist>{gist}</span></summary>
+    <summary title={gist}><b>⚖ This round's rules</b> <span class="muted small" data-round-gist>{gist}</span></summary>
     <div class="fields">
       {#if has.includes('missesFree')}
         <label class="field" title="Whether a wrong answer takes points in this round. Left as the game's rules say, ⚖ Game rules decide.">

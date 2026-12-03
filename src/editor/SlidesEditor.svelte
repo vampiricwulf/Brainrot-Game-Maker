@@ -93,6 +93,17 @@
     flex: 1;
     min-width: 240px;
   }
+  /* ⚖ This round's rules, folded, stays on the fields' line however long its gist (cut short, in full in its tooltip),
+     so the slide under them keeps its room; opened, it takes a line of its own. */
+  .grid :global(.round-rules:not([open])) {
+    max-width: 340px;
+    min-width: 0;
+  }
+  .grid :global(.round-rules:not([open]) summary) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   /* (A gap between it and the slide's 🅣 Text / 🖼️ Picture row, which otherwise sits on its border.) */
   .quick {
     margin-bottom: 8px;
