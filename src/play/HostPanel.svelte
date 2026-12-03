@@ -1788,7 +1788,9 @@
           {/if}
           {#if head}
             {@const v = formatStat(head, statValue(game, session, p.id, head))}
-            <span class="headnum" data-headline title="{head.name}: the plates' big number this round">{head.symbol ? v : `${head.name} ${v}`}</span>
+            {@const words = head.symbol ? v : `${head.name} ${v}`}
+            <!-- (A digit's room more than it needs: 9 to 10 mid-clue doesn't widen the chip and wrap the row.) -->
+            <span class="headnum" data-headline style:min-width="{words.length + 1}ch" title="{head.name}: the plates' big number this round">{words}</span>
           {/if}
           <!-- On the board and during a clue, the mark's place is kept (empty until they're marked), and ✔ / ✘'s where they
                aren't offered (the board, a wheel tile, another player's Daily Double): the chips keep one width, so

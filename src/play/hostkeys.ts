@@ -61,7 +61,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['P then 1 – 9', 'Make player N the current picker (on the board, the ★ chip’s menu on the status line ★s one too)'],
       [
         'Shift+P',
-        '⏭ Pass to the next seat: the seat after the picker picks (the last one wraps round to the first), in every round. On the board it’s in the ★ chip’s menu (“★ Maya picks” on the status line, with ★ another player, 🏁 Roll for it and the round’s Who picks next) and on the picker’s right-click menu',
+        '⏭ Pass to the next seat: the seat after the picker picks (the last one wraps round to the first), in every round. On the board it’s in the ★ chip’s menu (“★ Maya picks” on the status line, with ★ another player, ☆ Clear on the picker’s own line, 🏁 Roll for it and the round’s Who picks next; with nobody picking yet it’s ⏭ Start with the first seat) and on the picker’s right-click menu',
       ],
       [
         'Shift+Q',

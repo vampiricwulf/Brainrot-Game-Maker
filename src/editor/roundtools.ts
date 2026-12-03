@@ -153,7 +153,8 @@ export function addRoundItems(
     ? 'A filled-in board, adventure, board game and Final, added at the end: to see how they play'
     : 'An introduction, a board, an adventure, a board game and a Final, all filled in: to see how they play';
   const intro = !game.rounds.some((r) => r.mode === 'slides');
-  const after = open !== undefined && addAfter && intro && game.rounds[open] ? open : undefined;
+  // (Not after a Final: new rounds stay before the Finals at the end.)
+  const after = open !== undefined && addAfter && intro && game.rounds[open] && game.rounds[open].mode !== 'final' ? open : undefined;
   return [
     ...Object.entries(ROUND_MODES).flatMap(([mode, m]): MenuEntry[] => {
       const line = { label: `${m.icon} ${m.label}`, hint: m.hint, onclick: () => add(mode as keyof typeof ROUND_MODES) };

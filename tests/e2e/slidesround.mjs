@@ -65,6 +65,11 @@ try {
   );
   await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
   await page.waitForFunction(() => document.querySelectorAll('nav > button.round-tab').length === 2);
+  // Not after a Final: new rounds stay before it.
+  await roundTabsIn(page).nth(1).click();
+  await page.getByRole('button', { name: '＋ Add round' }).click();
+  assert((await page.getByRole('menuitem', { name: /Slides after/ }).count()) === 0, 'with the Final open, no “📽️ Slides after” line');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '＋ Add round' }).click();
   await page.getByRole('menuitem', { name: /Slides \(an introduction, at the start\)/ }).click();
   assert(

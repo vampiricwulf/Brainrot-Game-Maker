@@ -10,6 +10,7 @@ import {
   boardIn,
   failureShots,
   hostPanelIn,
+  boardTilesIn,
   launchChromium,
   menuLines,
   openGameFile,
@@ -428,6 +429,21 @@ try {
       'Ann’s plate, the buyer’s, is lit',
     );
   }
+  {
+    // On a laptop's 1280×720, the shop's name is on its Buyer line, so its Buy row is in sight in the panel.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(300);
+    const buy = hostPanelIn(page).getByRole('button', { name: /^Mario · / });
+    const seen = await buy.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3);
+      return !!hit && el.contains(hit);
+    });
+    const head = (await hostPanelIn(page).locator('[data-tool-controls] .row').first().innerText()).replace(/\s+/g, ' ');
+    assert(seen && head.startsWith('🛒 Market Buyer:'), `1280×720: the shop's Buy row is whole in sight, its name on the Buyer line (“${head}”)`);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(300);
+  }
   await hostPanelIn(page)
     .getByRole('button', { name: /^Mario · / })
     .click();
@@ -491,6 +507,21 @@ try {
   assert(big.includes('2') && !big.includes('$'), `Ann’s plate’s big number is her Tickets (${big})`);
   assert(first.length === 1 && first[0] === '$0', `her score is on the row, Tickets not twice (${first})`);
   assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size');
+  {
+    // The host panel's rows show it beside the score, as the plates do, and opening a clue moves nothing.
+    const said = (await playerRowsIn(page).first().locator('[data-headline]').innerText()).trim();
+    assert(said === '🎟2', `Ann's row in the host panel shows her Tickets beside her score (${said})`);
+    const rowsBefore = await playerRowsIn(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).join());
+    await boardTilesIn(stageBoxIn(page)).nth(1).click();
+    await page.getByRole('button', { name: '↩ Put back (keep tile)' }).first().waitFor();
+    const rowsAfter = await playerRowsIn(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).join());
+    assert(
+      Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1 && (await playerRowsIn(page).first().locator('[data-headline]').count()) === 1,
+      `in a clue too, and the stage keeps its size (rows ${rowsBefore} on the board, ${rowsAfter} in the clue)`,
+    );
+    await page.keyboard.press('Escape');
+    await boardIn(stageBoxIn(page)).waitFor();
+  }
 
   section('The editor: ＋ 🎟 Tickets shows on the plates; 🔒 Host only takes it off them; Ctrl+Z puts it back, one step');
   page = await fresh();

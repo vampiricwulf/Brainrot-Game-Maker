@@ -754,7 +754,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    ＋ Add player, shown whenever one isn't 0; in a game with stats of players' own it's **± Starting values**, and each
    player's own starting values show under their row too, blank for the stat's Start, kept with the game and shown
    whenever one is set; in one window, where this page is on stream, a 🔒 host-only stat is left out, its name too, with
-   a line saying how many and that they're set in 📊 Stats & items › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
+   one line under the list (said once, not under each row: StartsSecretNote) saying how many and that they're set in 📊 Stats & items › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
    ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Game rules, 📱 Phone
    buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · cover card · captions on ·
@@ -1782,7 +1782,7 @@ counter" and a secret item "an item" there.
   `settings.rollOffDie` (d20 default) and can be changed in the dialog. The host can include or exclude players
   before rolling (e.g. only the tied players at Final, or a tiebreaker between two). The roll-off is written to the roll log.
   - **Result**: the winner becomes the **current picker**.
-- **🏅 Rank** (`Shift+Q`, or 🏅 Rank on the tools row; not in a Final, at the end, on a Daily Double's splash or before
+- **🏅 Rank** (`Shift+Q`, or 🏅 Rank on the tools row, shown as 🏅 alone with a mouse up to 1520px wide, on every screen; not in a Final, at the end, on a Daily Double's splash or before
   a round starts): the Rank
   row takes the Amount row's place (or the folded ± Adjust score's), one line at its height, so the stage keeps its
   size. Its heading is what viewers can read: a ranked cover's label, else the open clue's name, else the round's. The
