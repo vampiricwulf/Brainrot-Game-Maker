@@ -52,6 +52,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The stage's 🛒 shop: a long item name takes two lines at most, so its price and stock always show, and a sold-out ware has a bright **SOLD OUT** ribbon across it instead of dim red words cut off at its foot.
 - A player's right-click menu puts each counter on one line ("🎟 Tickets  − 1  ＋ 1  ✎ Set…"), so with two or three counters it still fits a laptop's window.
 - The tools row's counter chip reads "🏦 Pot 500 · 1 more ▾" (was "🏦 Pot 🏦500 +1 ▾": the 🏦 twice, and a "+1" that read like a gain); a counter with no symbol of its own shows 🔢, and its tooltip lists every counter's value.
+- A 🤝 partner clue played each for themselves says so in the same words everywhere in its box: "Each for themselves (press to leave one out)", **Ready:** Show question ▶ (not "Pair set": there's no pair), and "Who got it first? Click them (✘ Missed if nobody)" until one is marked (its foot has their chips, not a ✔ Got it). With a sheet or the scores up over a partner clue, its box says the blue button puts that away first.
 
 ### Fixed
 
@@ -61,6 +62,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Going back to the board after a clue, the verdict's pop at the foot of the stage faded out over another player's plate for a moment: it goes at once now (the plate's own pop says it).
 - A pop or a change on an end plate ("🎟 −2 · Sword of a Thousand Truths +1") ran past the plate and off the stage: it shrinks to the plate's width, the name going first, the points and the rewards kept.
 - The player who picks next after 🏅 Rank saw only "Your pick!" on their phone, never their place: their phone says the place first ("🥈 2nd · +$2"), with "Your pick! Tell the host which clue" under it.
+- In one window on a laptop (1280×720), a 🤝 partner clue's box left ↩ Put back, ± Other points… and ▦ Done ▶ board half cut off under it: when they don't all fit, the tools row folds behind **⋯ Tools** (as in the Final's reveals), and the box's "🤫 No cards on this clue" line shares the line with who describes.
 
 ### Removed
 

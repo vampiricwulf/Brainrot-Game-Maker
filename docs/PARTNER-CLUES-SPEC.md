@@ -2707,8 +2707,10 @@ part, and every other player plays the other part on their own, against each oth
 - **Either way round:** Who describes and ⇄ Swap work as ever. The picker describes (or draws, or acts it out) and the
   others race to guess; or the others each describe and the picker guesses, and whoever's clue got it scores. The
   ⇄ Swap button's tooltip says so.
-- **PARTNER UP!:** the chips row reads "Each against each other (press to leave one out):", and the line under it
-  "Ann vs each of the others", as the stage does. Leaving one out works as before.
+- **PARTNER UP!:** the chips row reads "Each for themselves (press to leave one out):", and the line under it
+  "Ann vs each of the others", as the stage does; the box's next step says "Ready: Show question ▶…" (there's no pair).
+  Leaving one out works as before. Until one of them is marked, the box's first line asks "Who got it first? Click
+  them (✘ Missed if nobody)": its foot has their chips, not a ✔ Got it.
 - **Who got it? (v1: the host marks it).** Nobody buzzes. The box's foot has a **Who got it?** row of the others' chips
   in place of ✔ Got it, with what ✔ gives ("winner +$400 · Ann +$200"), and ✘ Missed beside it. A chip press, or the
   player's number then Enter, says who got it. Enter alone only asks ("Who got it? Press their number…"), and

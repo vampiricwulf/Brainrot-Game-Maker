@@ -793,6 +793,33 @@
    * keeps it out, as in the Final's reveals.
    */
   const phoneFold = $derived(!dual && (side || smallPhone.current));
+  /**
+   * A 🤝 partner clue in one window under the stage, its box and the flow row (↩ Put back, ± Other points…, ▦ Done ▶
+   * board) not all in sight with the tools row out (a laptop's 1280×720): the tools row folds behind ⋯ Tools, as in
+   * the Final's reveals, so they're whole. Measured with the tools row out as each step comes (and on a resize), never
+   * on what the fold itself changes.
+   */
+  const partnerHere = $derived(!dual && !side && !!partner);
+  let partnerCrowded = $state(false);
+  $effect(() => {
+    if (!partnerHere || !panelEl) return void (partnerCrowded = false);
+    const panel = panelEl;
+    void JSON.stringify(session.partner);
+    void session.revealed;
+    void app.live.overlay?.kind;
+    void app.live.timer?.expired;
+    const measure = (): void => {
+      partnerCrowded = false;
+      void tick().then(() => {
+        const box = panel.querySelector<HTMLElement>('[data-host-action]');
+        if (box && partnerHere) partnerCrowded = box.scrollHeight > box.clientHeight + 1;
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  });
+  const partnerToolsFold = $derived(partnerHere && partnerCrowded);
   /** ⋯ Tools pressed: the row is out again, for these reveals (or this slide's clips, or this moment on a short phone). */
   let toolsOut = $state(false);
   $effect(() => {
@@ -1388,7 +1415,7 @@
   class:keepchips={held && (session.phase === 'end' || session.phase === 'tiebreaker')}
   class:tilebox
   class:quiettools={quietTools}
-  class:foldtools={(revealFold || phoneFold) && !toolsOut && !ask}
+  class:foldtools={(revealFold || phoneFold || partnerToolsFold) && !toolsOut && !ask}
   class:mediafold={mediaFold && !toolsOut && !ask}
   onpointerdowncapture={(e) => goon?.check && e.target instanceof Element && !e.target.closest('[data-goon], .cover-toggle') && goon.away()}
 >
@@ -1636,8 +1663,8 @@
     {#if pickerPending}<span class="pending">Picker: press 1–{Math.min(9, session.players.length)}</span>{/if}
     <span class="spacer"></span>
     {@render phoneChip?.()}
-    {#if revealFold || mediaFold || phoneFold}
-      {@const rows = revealFold ? 'the reveal rows' : mediaFold ? 'the media rows' : "this moment's controls"}
+    {#if revealFold || mediaFold || phoneFold || partnerToolsFold}
+      {@const rows = revealFold ? 'the reveal rows' : mediaFold ? 'the media rows' : partnerToolsFold ? 'the partner box' : "this moment's controls"}
       <button
         class="small ghost toolsfold"
         aria-expanded={toolsOut}
@@ -1645,7 +1672,8 @@
         onclick={() => (toolsOut = !toolsOut)}
         title={toolsOut
           ? `Fold the tools row away: ${rows} get its room`
-          : `The tools row (🎲 Dice, 🎡 Wheel, 📊 Scoreboard…${phoneFold ? ', ◀ / ▶ rounds' : ''}), folded away so ${rows} have its room`}>⋯ Tools</button
+          : `The tools row (🎲 Dice, 🎡 Wheel, 🏁 Roll-off…${phoneFold ? ', ◀ / ▶ rounds' : ''}), folded away so ${rows} ${partnerToolsFold ? 'has' : 'have'} its room`}
+        >⋯ Tools</button
       >
     {/if}
     {#if clockFits}

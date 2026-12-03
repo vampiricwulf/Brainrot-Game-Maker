@@ -835,11 +835,24 @@
       if (pickStepIs === 'nobody') return { text: nobodyText, warn: true };
       if (pickStepIs === 'describer') return { text: `Next: ${VERBS.describerSpin.label}, or choose one` };
       // (The pair set: the next step is the show's, the blue button's.)
-      if (pickStepIs === 'show') return { text: `Pair set: ${FLOW.showQuestion.label} (the blue button${keyNote('N', ', or ')}) puts the question up` };
+      if (pickStepIs === 'show')
+        return {
+          text: `${rivalsOn(s) ? 'Ready' : 'Pair set'}: ${FLOW.showQuestion.label} (the blue button${keyNote('N', ', or ')}) puts the question up`,
+        };
       return { text: `Next: ${VERBS.partnerSpin.label}, or choose one` };
     }
     if (steal && !steal.by && stealLeft.length && !session.revealed) return { text: 'Next: who steals it?' };
-    if (verdict.judged || steal) return { text: `Next: ${session.revealed ? VERBS.done.label : VERBS.reveal.label} (the blue button${keyNote('N', ', or ')})` };
+    if (verdict.judged || steal) {
+      // (A sheet or the scores put up over it: the blue button puts that away first, so this says so too.)
+      const o = app.live.overlay?.kind;
+      const away = o === 'sheet' ? 'the sheet' : o === 'scoreboard' ? 'the scores' : '';
+      const then = session.revealed ? VERBS.done.label : VERBS.reveal.label;
+      return {
+        text: away
+          ? `Next: Next ▶ puts ${away} away (the blue button${keyNote('N', ', or ')}), then ${then}`
+          : `Next: ${then} (the blue button${keyNote('N', ', or ')})`,
+      };
+    }
     if (handStep) {
       if (unsentToGo.length && clockRuns)
         return toCopy.length
@@ -857,6 +870,8 @@
         : { text: 'Next: ⏱️ Start the countdown' };
     }
     // (The verdict due: ✔ Got it and ✘ Missed an equal pair at the foot, neither blue, the keys where they were.)
+    // (Each for themselves: the foot has the others' chips, not a ✔ Got it, until one is marked.)
+    if (rivals && !rivalWon) return { text: `${app.live.timer?.expired ? 'Time’s up: who' : 'Who'} got it first? Click them (✘ Missed if nobody)` };
     return { text: app.live.timer?.expired ? 'Time’s up: did they get it?' : 'Did they get it? ✔ Got it or ✘ Missed' };
   });
 
@@ -1039,7 +1054,7 @@
               ? 'Make the teams (each press: the other side, then theirs, then out):'
               : s.sides === 'everyone'
                 ? s.rivals
-                  ? 'Each against each other (press to leave one out):'
+                  ? 'Each for themselves (press to leave one out):'
                   : 'Against everyone (press to leave one out):'
                 : `Partners (${sideIds(s).partner.length} of ${s.sideCount ?? 2}), or choose:`}</span
           >
@@ -1138,7 +1153,15 @@
         </div>
       {/if}
     {/if}
-    <div class="row">{@render parts()}</div>
+    <div class="row">
+      {@render parts()}
+      {#if !cards.length}
+        <!-- (On the same line: one line less in the box, which a laptop's panel needs.) -->
+        <span class="muted small" data-partner-cards
+          >🤫 No cards on this clue: {autoClock ? 'the question starts the countdown' : 'start the countdown yourself (T) once the question is up'}.</span
+        >
+      {/if}
+    </div>
     {#if cards.length}
       <!-- The cards, who each goes to, how they reach them and their files: one quiet line, open on a click (or by itself
            when there's something to see first), remembered on this computer. -->
@@ -1150,12 +1173,6 @@
         <span class="muted small" data-partner-readiness>{readiness}</span>
         {@render filesRow()}
       </details>
-    {:else}
-      <div class="row small" data-partner-cards>
-        <span class="muted"
-          >🤫 No cards on this clue: {autoClock ? 'the question starts the countdown' : 'start the countdown yourself (T) once the question is up'}.</span
-        >
-      </div>
     {/if}
   {:else}
     <div class="row">
