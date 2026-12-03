@@ -6,7 +6,7 @@
 //    short; the go-on card's long "Next turn anyway: …" button stays inside the card.
 // 3. Mini quest, in two windows and in one: the Shopkeeper's card scrolled into sight never leaves the top row cut in
 //    half; short of gold in the shop, the question comes into sight with the keys on Cancel, and the toast names the
-//    item; 🗂 by the first name in the players' line opens 👥 Players with that player's stats and items in sight.
+//    item; 👥 by the first name in the players' line opens 👥 Players with that player's stats and items in sight.
 // 4. 3 × 3 dungeon, one window: ⤢ Full map opens with the party's screen (the bottom row) in sight.
 // 5. Mini quest, two windows: the Boss's card, taller than the box, opens with its top under the pinned pad and map
 //    (the round's part takes the empty main-button row, so the box has that room too).
@@ -203,7 +203,7 @@ try {
     await ask.waitFor({ state: 'detached' });
     await page.keyboard.press('Escape');
 
-    // The players' line in the box: 🗂 by the first name opens 👥 Players with that player's stats and items in sight.
+    // The players' line in the box: 👥 by the first name opens 👥 Players with that player's stats and items in sight.
     await page.locator('.mode-host:not(.tools)').evaluate((e) => (e.scrollTop = 0));
     await rh.locator('[data-rpg-players] button.card').first().click();
     const dlg = page.getByRole('dialog', { name: /^(Players|Teams)$/ });
@@ -219,7 +219,7 @@ try {
       dialog: document.querySelector('[role="dialog"][aria-label="Players"], [role="dialog"][aria-label="Teams"]').getBoundingClientRect().toJSON(),
       sheet: document.querySelector('[role="dialog"][aria-label="Players"] .pc, [role="dialog"][aria-label="Teams"] .pc').getBoundingClientRect().toJSON(),
     }));
-    assert(seen, `🗂 opens 👥 Players with the first player's stats and items in sight (${JSON.stringify(at)})`);
+    assert(seen, `👥 opens 👥 Players with the first player's stats and items in sight (${JSON.stringify(at)})`);
     assert((await stageAt(page)) === stage, 'and the stage keeps its place and size');
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached' });

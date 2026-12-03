@@ -829,7 +829,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    with one, it says who picks ("★ Maya picks · pick a tile (arrows + Enter)"). The ★ words are the **picker chip**: its
    menu lists the players (★ one to make them the picker, `P` then their number), **⏭ Pass to <next>** (`Shift+P`, in
    every policy), **🏁 Roll for it** (`O`) and the rule as a note ("Rule: in seat order (this round)"). The picker's own
-   right-click menu has ⏭ Pass to <next> under ★ No picker too.
+   right-click menu has ⏭ Pass to <next> under ☆ Clear the picker too.
    Who picks once a clue closes is the board round's own `picker`, else ⚖ Game rules' **Who picks next**
    (`settings.picker`), else `award` (src/lib/picker.ts `pickerPolicy`; a game-wide `seat` or `alternate` is for boards,
    other rounds go by whoever scores): `award`, a right answer takes the pick; `stay`, the picker keeps it; `seat`, ▦ Done ▶ board
@@ -982,7 +982,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      that's the blue button's step it goes through the check (`goOn('stage')`), so a click never loses anything:
      PARTNER UP! (Show question ▶), a Daily Double's splash (its question; who found it or the wager missing, the status
      line says so and the keys stay in the Wager box: the click never takes them), the spotlit Final player's card
-     (Show answer ▶, Show wager ▶, Next player ▶; never a verdict), the tiebreaker's answer (🏁 Back to results, asking
+     (Show answer ▶, Show wager ▶, Next player ▶; never a verdict), the tiebreaker's answer (↩ Back to results, asking
      who won). Where it's what the stage itself shows, the click
      does it: a title card, a wheel spins, dice roll, landed board-game dice move the token, a pop-up's answer, and a
      partner clue's countdown while its cards are handed out with none for a phone (the status line: “Countdown started” with
@@ -1038,7 +1038,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   (three rows from 320 to 390 px wide, as tall as its two or three were, so the moment's box keeps its room), and on
   a phone on its side (up to 500 px tall) all signs: under the stage on one line, in the column beside it (above)
   wrapping button by button;
-  likewise the tools row's 🤫 Send a card…, 🎭 Deal… and 📊 Scoreboard keep their words on a touch screen (as signs
+  likewise the tools row's 🤫 Send a card… and 🎭 Deal… keep their words on a touch screen (as signs
   only with a mouse up to 1240 and 1040 px), the row wrapping in the panel where it must, except on a phone held
   upright up to 800 px tall (360×740), a tablet on its side shorter than 768 px up to 1240 px wide (1024×700, the panel
   at its shortest; there the row stays one line) or a phone on its side, where their words would take the row a line
@@ -1050,10 +1050,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   PARTNER UP! it has a row of its own), then at its right end ◀ Slide (more than one question slide), 👁 Reveal answer
   while the main button is still a slide, and an end place: ▦ Done ▶ board, a quiet skip while the main button is
   👁 Reveal answer (it asks first as the main button would), then 🙈 Hide answer once the answer is up (the tiebreaker's
-  the same with 🏁 Back to results). The main button's step is never in the row. An unused place keeps its room (an
+  the same with ↩ Back to results). The main button's step is never in the row. An unused place keeps its room (an
   unseen copy, no `data-flow` mark), the end place is as wide as the wider of its two, and the main button keeps one
   width while the row has its places (unseen copies of its steps there: Next slide ▶, 👁 Reveal answer, ▦ Done ▶ board
-  or 🏁 Back to results), so the row beside it never shifts as it goes from one to the next; Put back takes the room
+  or ↩ Back to results), so the row beside it never shifts as it goes from one to the next; Put back takes the room
   left after ＋ Award and − Deduct, and its words and the places' go by that room (container queries on `.pbslot` and `.slots`:
   "(keep tile)", then "Put back", then the places' words; signs stay, the names whole), so the row never wraps. The row
   is sticky at the action part's foot, except in a one-window 🤝 partner clue once its box has a foot (✔ Got it,
@@ -1064,7 +1064,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   a tile with no question), over a question pop-up 👁 Reveal answer then Next ▶, over any other tool, the scores, a sheet
   or a roll-off Next ▶, which only puts it away; the Final's Show question ▶, 👁 Reveal answer, Start player reveals ▶,
   Show answer ▶ / Show wager ▶ / Next player ▶ and Finish game ▶ (or the next round's name), never greyed; the
-  tiebreaker clue's slides, 👁 Reveal answer and 🏁 Back to results; a board game's Next turn ▶, ◀ Previous turn quiet
+  tiebreaker clue's slides, 👁 Reveal answer and ↩ Back to results; a board game's Next turn ▶, ◀ Previous turn quiet
   beside it, none while ✎ Edit board is open (its ✓ Done editing `Esc` is in the edit panel); greyed only while a wheel turns or dice roll), `N`
   its key in every round (`Enter` too where it's Next: an intro, a slides round, PARTNER UP!, a Daily Double's Wager box,
   the Final's wager boxes); a played-out board's Next round ▶ goes on only from a click. The end screen has none: a tie
@@ -1103,7 +1103,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   all / ▶ Start, the stage's menu, the check: bgops `runLanding`), and an Undo of what ran it takes the mark back) or “Before you go on” (a
   loss: a player picked or a Daily Double's player with no points, ✍ answers not judged, a partner clue not judged, at ▦
   Done; a wheel's or dice's score effect not given, before it goes; a question pop-up's player picked with no points, at
-  its Next ▶; the tiebreaker clue with nobody its winner while they're still tied, at 🏁 Back to results or its row's
+  its Next ▶; the tiebreaker clue with nobody its winner while they're still tied, at ↩ Back to results or its row's
   skip: 🏆 Ann won ▶ results for each tied player, `Enter` on the one picked; a board game's question worth points that
   came up this turn with nobody given any, at Next turn ▶: ＋ Award Ann $200 ▶ next turn). A tool from the tools row never asks
   whether it spun. A Daily Double's who found it and wager, and the Final's wagers, are typed, so they never open it:
@@ -1180,7 +1180,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   strip), ▶ Use for up to three things they hold (`useEntry`: outside an RPG round a move or a reveal says it needs
   one, and the item is kept), 🛒 Shop for them (a game with shops, `openShop` with them as buyer), the round's extras
   (party, turn, zones), then 👥 Their stats & items (`I`: 👥 Players, with each player's card under their row, at
-  theirs; RPG and board game rounds' boxes keep only a line of names, each with 🗂 opening it there). In one window
+  theirs; RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it there). In one window
   these lines leave out a host-only counter, call a 🔒 secret item "an item" and never show a value; a plain game has
   none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
   seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)…, asked in
@@ -1355,7 +1355,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   two lines there (it's one line, cut short, under the stage). Then a space's card, the turn
   order in one line with ✎ Change (a RememberedFold, `jb.turnOrderOpen`, closed at first; the chips, their drag and
   `Alt+←/→`, and 🔀 Shuffle inside), and a line with ✎ Edit board (`E`), 📍 Spaces…, 📺 The board, the Last:
-  step, and a line of the players' names (`data-board-players`, each with 🗂 opening 👥 Players at their card; 🛒
+  step, and a line of the players' names (`data-board-players`, each with 👥 opening 👥 Players at their card; 🛒
   Shop… is on the tools row). ✎ Edit board (BoardEditLayer on the stage, BoardEditPanel in the box) has the editor's gestures,
   one meaning per modifier: Shift+click selects several (`boardEdit.also` beside the picked `sel`: dragged together as
   one step, `Delete` deletes them as one, “Deleted 3 spaces”), Alt+drag from a space or 🔗 Connect to… connects,
@@ -1379,7 +1379,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   question, then the pad and the minimap beside the `tools` snippet (HostPanel's ToolsControls: in an RPG round a
   tool's box goes here, never at the panel's top) and the object's card or Objects here, then **✎ Improvise** (a RememberedFold, `jb.improviseOpen`,
   open until first folded; its questions show under it either way), then the players' line (`data-rpg-players`:
-  each name's chip, to pick and drag, and 🗂 opening 👥 Players at their card; the cards themselves are in 👥 Players). An object's card, once open,
+  each name's chip, to pick and drag, and 👥 opening 👥 Players at their card; the cards themselves are in 👥 Players). An object's card, once open,
   comes into sight: the pad and the minimap pinned under the sticky selection line, the box scrolled to a row's edge
   (a short way scrolls the whole top row out, never half of it) and never so far that the card's top goes under what's
   pinned over it. Beside the stage, with no NEXT button, the action part takes the NEXT row's room as well. It has no
@@ -1712,7 +1712,7 @@ counter" and a secret item "an item" there.
    screen the how-to above them names no keys). Finishing early is a quiet **Finish now…** at the left of the box's foot, beside "2 still to
    judge", away from the verdicts, asking first in the strip; it isn't there while the blue button is Finish game ▶
    itself. In one window, where the rows don't all fit with it out, the tools row folds away during the reveals (⋯ Tools
-   in the status line brings it back; it stays while something in it is on, 📊 Scoreboard pressed, a deal or cards
+   in the status line brings it back; it stays while something in it is on, a deal or cards
    out), so the rows get its room: three or four in sight at 1280×720. Where they fit (1920×1080) it stays. With everyone judged, `N` twice finishes. `1`–`9` spotlight a player by their number (in the players'
    order), shown on each row.
 5. **Tie check**: if two or more players are tied for first, the results screen's tie box offers every way to settle it
@@ -1720,7 +1720,7 @@ counter" and a secret item "an item" there.
    - **Tiebreaker clue** (the pre-written `Game.tiebreaker`, if authored; greyed with why otherwise). Its box asks
      "Who won? 🏆 Ann 🏆 Bob", the tied players only: one click settles the tie with no points (as the winner, a number
      then `Enter`, and ＋ Award with 0 do; another 🏆 changes it), and the Amount row folds behind ± Also give points…
-     for points as on any clue; its 🏁 Back to results asks with the same 🏆 while nobody has won it, or
+     for points as on any clue; its ↩ Back to results asks with the same 🏆 while nobody has won it, or
    - **Tiebreaker roll-off** between only the tied players (§6.6, `O`), or
    - **Declare co-winners**.
    The same tie check runs at the end of the game when Final Jeopardy is off.

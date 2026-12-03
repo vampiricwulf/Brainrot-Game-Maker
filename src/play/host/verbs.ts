@@ -55,7 +55,7 @@ export const FLOW = {
   nextPlayer: (noun: string): FlowVerb => ({ label: `Next ${noun} ▶`, title: `The next ${noun} in the reveals` }),
   finishGame: { label: 'Finish game ▶', title: 'The results go on screen' },
   nextNamed: (round: string): FlowVerb => ({ label: `Next: ${round} ▶`, title: `${round} starts` }),
-  backToResults: { label: '🏁 Back to results', title: 'Back to the results', anyway: '🏁 Back to results, still tied' },
+  backToResults: { label: '↩ Back to results', title: 'Back to the results', anyway: '↩ Back to results, still tied' },
   nextTurn: { label: 'Next turn ▶', title: 'The next player’s turn', anyway: 'Next turn anyway' },
 } as const satisfies Record<string, FlowVerb | ((...args: never[]) => FlowVerb)>;
 
@@ -167,7 +167,7 @@ export const VERBS = {
   tileSkip: { label: '✓ Mark as played (skip it)' },
   tileReopen: { label: '↶ Reopen this tile' },
 
-  // ---------- A tie at the end (its box; 🏁 Back to results from the tiebreaker is FLOW's) ----------
+  // ---------- A tie at the end (its box; ↩ Back to results from the tiebreaker is FLOW's) ----------
   tiebreakerClue: { label: '❓ Tiebreaker clue' },
   rollOff: { label: '🎲 Tiebreaker roll-off', key: 'O' },
   coWinners: { label: '🤝 Declare co-winners' },

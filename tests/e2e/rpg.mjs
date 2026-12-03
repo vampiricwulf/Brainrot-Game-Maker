@@ -142,7 +142,7 @@ async function secretCard() {
     await p.locator('.mode', { hasText: 'Single window' }).click();
     await p.getByRole('button', { name: 'Start game ▶' }).click();
     await stageBoxIn(p).locator('.rpg .avatar[data-player-id="p2"]').waitFor();
-    // Ann's stats and items: under her row in 👥 Players, opened by 🗂 by her name in the RPG box (Esc closes it).
+    // Ann's stats and items: under her row in 👥 Players, opened by 👥 by her name in the RPG box (Esc closes it).
     const cardsWin = p.getByRole('dialog', { name: 'Players' });
     const ann = cardsWin.getByRole('group', { name: "Ann's card" });
     const openAnn = async () => {
@@ -770,7 +770,7 @@ async function bigWorld() {
   await host.getByRole('dialog', { name: 'Object: Riddle cat' }).waitFor({ state: 'detached' });
 
   // Two Helmets (not stackable: a row each), both worn: one helmet on Ann's avatar, and the panel keeps up. (Her stats
-  // and items are in 👥 Players: 🗂 by her name in the RPG box opens it at hers; Esc closes it.)
+  // and items are in 👥 Players: 👥 by her name in the RPG box opens it at hers; Esc closes it.)
   const cardsWin = host.getByRole('dialog', { name: 'Players' });
   await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s stats & items' }).click();
   const annCard = cardsWin.getByRole('group', { name: "Ann's card" });
@@ -2009,7 +2009,7 @@ try {
     await page.waitForTimeout(300);
   }
 
-  // The players' stats and items are in 👥 Players, under their rows: 🗂 by a name in the RPG box opens it at theirs,
+  // The players' stats and items are in 👥 Players, under their rows: 👥 by a name in the RPG box opens it at theirs,
   // and Esc closes it (the round's keys wait while it's open).
   const cardsDlg = page.getByRole('dialog', { name: 'Players' });
   const firstCard = cardsDlg.getByRole('group', { name: "Player 1's card" });

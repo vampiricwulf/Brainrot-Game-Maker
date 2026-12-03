@@ -22,7 +22,7 @@ export function endLine(session: Session): string {
 
 /**
  * The tiebreaker clue: who won it, by their 🏆 (or their number, then Enter), then back to the results; once won,
- * "🏆 Bob won · 🏁 Back to results (N)" (another 🏆 changes it). Points given there may settle it too. `touch`: a touch
+ * "🏆 Bob won · ↩ Back to results (N)" (another 🏆 changes it). Points given there may settle it too. `touch`: a touch
  * screen, no keys: the buttons only ("Tap their 🏆").
  */
 export function tiebreakLine(session: Session, touch = false): string {

@@ -822,7 +822,7 @@ try {
   await statusLineIn(page).click();
   await page.keyboard.press(String(tiedAt[0] + 1));
   await page.keyboard.press('Enter');
-  await statusLineIn(page, { hasText: `🏆 ${first} won · 🏁 Back to results (N)` }).waitFor();
+  await statusLineIn(page, { hasText: `🏆 ${first} won · ↩ Back to results (N)` }).waitFor();
   assert(true, `once ${first} is picked (a number, then Enter), the panel says so and to go back to the results`);
   const tbWho = hostPanelIn(page).locator('[data-tb-who]');
   await tbWho.getByRole('button', { name: `🏆 ${other}` }).click();

@@ -195,7 +195,7 @@ const CHIP_GAP = 4;
  * after it; text ≈ 0.6em a character, an emoji 1.25em, a space 0.3em; 3px of padding a side.
  */
 export function chipWidth(text: string, icon = false): number {
-  const w = [...text].reduce((n, c) => n + (c === ' ' ? 5 : (c.codePointAt(0) ?? 0) > 0x2000 ? 20 : 9.6), 0);
+  const w = [...text].reduce((n, c) => n + (c === ' ' ? 5.1 : (c.codePointAt(0) ?? 0) > 0x2000 ? 21.25 : 10.2), 0);
   return 6 + (icon ? PLATE_ROW + (text ? 2 : 0) : 0) + w;
 }
 

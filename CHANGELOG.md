@@ -55,6 +55,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A 🤝 partner clue played each for themselves says so in the same words everywhere in its box: "Each for themselves (press to leave one out)", **Ready:** Show question ▶ (not "Pair set": there's no pair), and "Who got it first? Click them (✘ Missed if nobody)" until one is marked (its foot has their chips, not a ✔ Got it). With a sheet or the scores up over a partner clue, its box says the blue button puts that away first.
 - **📊 Stats & items**: **＋ Add a stat** gives the new stat the next color, and in a game with no RPG or board game round it shows on the score plates from the start. The Shows choice for the stats strip says where that is ("On the stats strip (RPG and board game rounds)"). A shop's **＋ Add everything** leaves out 🔒 host-only items (they sell as a mystery item: add them one by one, marked 🔒 in the list).
 - A question that gives something but is worth 0 shows **🎁 Mario** (what it gives) on its tile, on the stage and in the editor's grid, in place of $0; the grid marks a tile that also gives something with a 🎁.
+- The counters and items under a score plate's number are a little bigger and bolder, with a shadow, to read off a stream.
+- Words: the button by a name in an RPG's or a board game's box that opens 👥 Players is 👥 (was 🗂); a board game's **📍 Send to Start** (was 🏁), the tiebreaker's **↩ Back to results** (was 🏁), the picker's menu **☆ Clear the picker** (was ★ No picker), and a Final's rule says **Players with a score of 0 or less**.
 
 ### Fixed
 

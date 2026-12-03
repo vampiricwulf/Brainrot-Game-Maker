@@ -5,7 +5,7 @@
 // last slide. Then a game that ends with a Final (in one window, its notes wait for its answer to be up)
 // and a long slides outro after it, in two windows: the outro's dots say "1 / 22" (they'd run off the stage), its host
 // notes keep their lines, the tiebreaker's notes show; in the tiebreaker N follows the main button (the answer, then
-// 🏁 Back to results, which warns first with a tied player picked and no winner given), points given there settle the
+// ↩ Back to results, which warns first with a tied player picked and no winner given), points given there settle the
 // tie (the panel says so), and Ctrl+Z takes back that award there, then goes back to the Final's reveals for its last
 // judgment (not out of sight), from the outro too.
 import { writeFileSync } from 'node:fs';
@@ -436,12 +436,12 @@ try {
     `the tiebreaker asks who won, the tied players only (${tbWho.join(' | ')}), its Amount row folded behind ± Also give points…`,
   );
   assert((await p2.locator('.info .notes').innerText()) === 'Closest without going over wins', 'the tiebreaker’s host notes show in the info column');
-  // N: the answer, then 🏁 Back to results (its key on it).
+  // N: the answer, then ↩ Back to results (its key on it).
   assert((await mainLabel(p2)) === '👁 Reveal answer', 'its one question slide up: 👁 Reveal answer is the main button');
   await p2.keyboard.press('n');
   await s2.locator('[data-slide="answer"]').getByText('Forty-two').waitFor();
-  await p2.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('🏁 Back to results'));
-  assert((await mainButton(p2).locator('kbd').innerText()) === 'N', 'N reveals the answer, then 🏁 Back to results is the main button, with N on it');
+  await p2.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('↩ Back to results'));
+  assert((await mainButton(p2).locator('kbd').innerText()) === 'N', 'N reveals the answer, then ↩ Back to results is the main button, with N on it');
   // A click on its answer goes back to the results as the blue button does, through the check: nobody has won it yet,
   // so it asks (🏆 each tied player); Not yet leaves the tiebreaker up.
   await p2.waitForTimeout(500);
@@ -449,7 +449,7 @@ try {
   await checkItem(p2, 'tie').waitFor();
   assert(
     (await goOnCheck(p2).locator('[data-quick]').count()) === 2 && (await statusLineIn(p2).locator('b').innerText()) === 'Tiebreaker',
-    'a click on the tiebreaker’s answer asks first, as 🏁 Back to results does: 🏆 each tied player',
+    'a click on the tiebreaker’s answer asks first, as ↩ Back to results does: 🏆 each tied player',
   );
   await goOnCheck(p2, { ready: true }).waitFor();
   await p2.keyboard.press('Escape');
@@ -480,7 +480,7 @@ try {
   await p2.getByRole('button', { name: '± Also give points…' }).click();
   await awardRowIn(p2).getByLabel('Amount').fill('100');
   await awardRowIn(p2).getByLabel('Amount').press('Enter');
-  await statusLineIn(p2, { hasText: 'Nobody is tied for first any more: 🏁 Back to results' }).waitFor();
+  await statusLineIn(p2, { hasText: 'Nobody is tied for first any more: ↩ Back to results' }).waitFor();
   assert(true, '$100 to Ann in the tiebreaker: “Nobody is tied for first any more”');
   // Ctrl+Z takes that back there (the tiebreaker stays up), then the Final's last judgment goes back to its reveals,
   // past the outro after it.

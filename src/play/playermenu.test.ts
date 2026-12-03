@@ -49,15 +49,15 @@ describe('a player’s right-click menu', () => {
     click(items, '✎ Set the score…');
     expect(session.currentPickerId).toBe('b');
     expect(asked).toEqual(['score b']);
-    expect(labels(playerMenu(host, 'b'))).toContain('★ No picker');
+    expect(labels(playerMenu(host, 'b'))).toContain('☆ Clear the picker');
   });
 
-  it('the picker’s menu passes the pick on: ⏭ Pass to the next seat (Shift+P), under ★ No picker', () => {
+  it('the picker’s menu passes the pick on: ⏭ Pass to the next seat (Shift+P), under ☆ Clear the picker', () => {
     const { host, session, asked } = playing(() => newRound('Jeopardy!'));
     const withNext: PlayerMenuHost = { ...host, nextPicker: () => asked.push('next') };
     session.currentPickerId = 'c';
     const items = playerMenu(withNext, 'c');
-    expect(labels(items)).toEqual(['Cat', 'Select', '★ No picker', '⏭ Pass to Ann', '✎ Set the score…']);
+    expect(labels(items)).toEqual(['Cat', 'Select', '☆ Clear the picker', '⏭ Pass to Ann', '✎ Set the score…']);
     expect(items.find((i) => 'label' in i && i.label === '⏭ Pass to Ann')).toMatchObject({ keys: 'Shift+P' });
     click(items, '⏭ Pass to Ann');
     expect(asked).toEqual(['next']);
@@ -121,7 +121,7 @@ describe('a player’s right-click menu', () => {
       '📺 Show their sheet',
       '🎲 Make it their turn',
       '🌀 Send to Shadow Realm',
-      '🏁 Send to Start',
+      '📍 Send to Start',
       '👥 Their stats & items',
     ]);
     click(items, '🎲 Make it their turn');

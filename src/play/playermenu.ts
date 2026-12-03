@@ -33,7 +33,7 @@ export interface PlayerMenuHost {
   sendTo: (players: string[], label: string) => void;
   /** 👥 Players, open at their card (their stats and items, under their row). */
   openCard: (id: string) => void;
-  /** ⏭ The next seat picks (Shift+P): offered on the picker's menu, under ★ No picker. */
+  /** ⏭ The next seat picks (Shift+P): offered on the picker's menu, under ☆ Clear the picker. */
   nextPicker?: () => void;
   /** ✎ Set… one of their counters: its new value, asked in the panel's strip (left out: no ✎ Set… lines). */
   setStat?: (id: string, fieldId: string) => void;
@@ -130,7 +130,7 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
     ...(phase === 'board' || phase === 'clue'
       ? [
           {
-            label: session.currentPickerId === id ? '★ No picker' : '★ Make the picker',
+            label: session.currentPickerId === id ? '☆ Clear the picker' : '★ Make the picker',
             keys: key && session.currentPickerId !== id ? `P, ${key}` : undefined,
             onclick: () => setPicker(session, session.currentPickerId === id ? undefined : id),
           },
@@ -409,7 +409,7 @@ function boardItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   return [
     { label: '🎲 Make it their turn', disabled: bs.order[bs.turn] === id, onclick: () => setTurn(game, session, id) },
     ...round.zones.map((z) => ({ label: `🌀 Send to ${z.name}`, onclick: () => sendNow(game, session, [id], { zone: z.id }) })),
-    { label: '🏁 Send to Start', onclick: () => sendNow(game, session, [id], { space: round.start ?? round.spaces[0]?.id }) },
+    { label: '📍 Send to Start', onclick: () => sendNow(game, session, [id], { space: round.start ?? round.spaces[0]?.id }) },
   ];
 }
 

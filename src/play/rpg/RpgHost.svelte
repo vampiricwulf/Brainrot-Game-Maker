@@ -806,7 +806,7 @@
       {/if}
     </div>
 
-    <!-- The players, one compact line: a click selects, 🗂 opens 👥 Players at their stats and items (I: the selected
+    <!-- The players, one compact line: a click selects, 👥 opens 👥 Players at their stats and items (I: the selected
          player's). -->
     <div class="row who" data-rpg-players>
       <span class="muted small">{ctx.teams ? 'Teams' : 'Players'}:</span>
@@ -828,7 +828,7 @@
             class="ghost small card"
             aria-label="{pl.name}’s stats & items"
             title="{pl.name}’s stats and items, in 👥 Players (I)"
-            onclick={() => (playerCards.ask = pl.id)}>🗂</button
+            onclick={() => (playerCards.ask = pl.id)}>👥</button
           >
         </span>
       {/each}
@@ -1150,7 +1150,7 @@
     padding: 1px 8px;
     font-size: 12px;
   }
-  /* A name and its 🗂, kept together. */
+  /* A name and its 👥, kept together. */
   .pl {
     display: inline-flex;
     align-items: center;

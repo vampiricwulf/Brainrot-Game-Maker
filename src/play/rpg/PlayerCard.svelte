@@ -7,7 +7,7 @@
 <script module lang="ts">
   /**
    * `flash`: the card to show (from I, or 👥 Their stats & items on their menu): it comes into view and flashes. `ask`: a
-   * card asked for from a round's box (an RPG's or a board game's 🗂 by a name), for 👥 Players to open at (Play does).
+   * card asked for from a round's box (an RPG's or a board game's 👥 by a name), for 👥 Players to open at (Play does).
    */
   export const playerCards = $state<{ flash: string | null; ask: string | null }>({ flash: null, ask: null });
 </script>

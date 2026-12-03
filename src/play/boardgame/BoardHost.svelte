@@ -495,7 +495,7 @@
         {/if}
       </div>
     {/if}
-    <!-- The players, one compact line: a click selects, 🗂 opens 👥 Players at their stats and items (I: the selected
+    <!-- The players, one compact line: a click selects, 👥 opens 👥 Players at their stats and items (I: the selected
          player's). -->
     <div class="row who" data-board-players>
       <span class="muted small">{ctx.teams ? 'Teams' : 'Players'}:</span>
@@ -515,7 +515,7 @@
             class="ghost small card"
             aria-label="{pl.name}’s stats & items"
             title="{pl.name}’s stats and items, in 👥 Players (I)"
-            onclick={() => (playerCards.ask = pl.id)}>🗂</button
+            onclick={() => (playerCards.ask = pl.id)}>👥</button
           >
         </span>
       {/each}
@@ -816,7 +816,7 @@
   .small {
     font-size: 12px;
   }
-  /* The players' line: a name and its 🗂, kept together. */
+  /* The players' line: a name and its 👥, kept together. */
   .chip {
     border-width: 2px;
     padding: 1px 8px;

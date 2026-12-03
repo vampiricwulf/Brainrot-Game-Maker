@@ -152,7 +152,7 @@ describe('a click on the stage', () => {
     ['the tiebreaker’s question: its answer', { phase: 'tiebreaker', step: step('reveal', '👁 Reveal answer') }, { do: 'go' }],
     [
       'the tiebreaker’s answer: back to the results, through the check (who won)',
-      { on: 'back', phase: 'tiebreaker', step: step('results', '🏁 Back to results', true) },
+      { on: 'back', phase: 'tiebreaker', step: step('results', '↩ Back to results', true) },
       { do: 'go' },
     ],
     ['the tiebreaker’s answer with no blue button: nothing', { on: 'back', phase: 'tiebreaker' }, { do: 'none' }],

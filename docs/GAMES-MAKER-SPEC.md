@@ -624,7 +624,7 @@ interface StatField {
     on the host's tools row (`chipCounters`, given ScoreBar's `hostPlates`; in one window none for a host-only one),
     its menu a heading per counter with − 1 / ＋ 1 / ✎ Set…; all of them are also in 👥 Players' 🏦 The game line.
   - **In every round** of a game with stats or items: the players' cards under their rows in 👥 Players (`I`, at the
-    selected player's; RPG and board game rounds too, whose boxes keep a line of names with 🗂), with 🏦 The game's
+    selected player's; RPG and board game rounds too, whose boxes keep a line of names with 👥), with 🏦 The game's
     counters and ⇄ Convert at its top, and a player's menu with 📺 Show their sheet (`Shift+I`), each of their counters
     with − 1 / ＋ 1 / ✎ Set… (`counterVerbs`), ▶ Use for what they hold (`useEntry`: without a world, a move or a reveal
     says it needs an RPG round), 🛒 Shop for them, and 👥 Their stats & items (`I`). In one window the menu leaves out
@@ -858,7 +858,7 @@ It is laid out around the stage the host already has:
   focus switcher.
 - **Map panel:** the host map (§7.12), with click to move the selected party, click to preview (§9.2), and
   Reveal/Hide.
-- **Player cards:** a line of the players' names, each with 🗂 opening 👥 Players, where each player's full sheet
+- **Player cards:** a line of the players' names, each with 👥 opening 👥 Players, where each player's full sheet
   (all stats, inventory, give/take, use) is under their row, and ⇄ Convert is at the top.
 - **Shared tools:** wheels, dice, roll-off, scoreboard, timer, media controls, sound, log, and a pop-up slide picker.
 

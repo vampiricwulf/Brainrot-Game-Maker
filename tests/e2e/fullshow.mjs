@@ -651,12 +651,12 @@ async function show(how) {
   await click(hostPanelIn(host).locator('[data-tie]').getByRole('button', { name: '❓ Tiebreaker clue' }), 'the tiebreaker clue', mainIs('👁 Reveal answer'));
   assert((await stageBoxIn(host).locator('.join-badge').count()) === 0, 'no join code on the tiebreaker clue (answered out loud: nobody buzzes)');
   if (byKeys) {
-    await key('r', 'its answer', mainIs('🏁 Back to results'));
+    await key('r', 'its answer', mainIs('↩ Back to results'));
     await key(String(NAMES.indexOf(winner) + 1), `${winner} picked`, async () => (await playerRowsIn(host).locator('.sel[aria-pressed="true"]').count()) === 1);
     await key('Enter', `${winner} the winner`, settled);
     await key('n', 'the results', over);
   } else {
-    await stageClick('its answer', mainIs('🏁 Back to results'));
+    await stageClick('its answer', mainIs('↩ Back to results'));
     await click(
       hostPanelIn(host)
         .locator('[data-tb-who]')
@@ -664,7 +664,7 @@ async function show(how) {
       `${winner} the winner`,
       settled,
     );
-    await main('🏁 Back to results', 'the results', over);
+    await main('↩ Back to results', 'the results', over);
   }
   assert(true, `${winner} won the tiebreaker, and the show is over`);
   assert(

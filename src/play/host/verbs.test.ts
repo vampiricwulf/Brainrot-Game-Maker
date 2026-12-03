@@ -105,7 +105,7 @@ describe('the host screen’s words for each step', () => {
       'Next team ▶',
       'Finish game ▶',
       'Next: Double Jeopardy! ▶',
-      '🏁 Back to results',
+      '↩ Back to results',
       'Next turn ▶',
     ]);
     // (Spec 1.2: never on the main button.)

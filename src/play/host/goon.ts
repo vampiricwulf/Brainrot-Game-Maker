@@ -227,7 +227,7 @@ export type GoActs = {
   finalNext: () => void;
   /** ✔ Right or ✘ Wrong for this player (their answer and wager go up with it), as C and X do. */
   judge: (id: Id, right: boolean) => void;
-  /** 🏁 Back to results, from the tiebreaker. */
+  /** ↩ Back to results, from the tiebreaker. */
   tbBack: () => void;
   /** 🏆 This player won the tiebreaker (no points: as ＋ Award with 0). */
   tbWin: (id: Id) => void;
@@ -533,7 +533,7 @@ function finalStepOf(c: GoCtx): Step | null {
   return n(finishVerb(c), 'finish', c.act.finalOn);
 }
 
-/** The tiebreaker clue's step: its slides, 👁 Reveal answer, then 🏁 Back to results. */
+/** The tiebreaker clue's step: its slides, 👁 Reveal answer, then ↩ Back to results. */
 function tiebreakerStep(c: GoCtx): Step | null {
   const s = c.session;
   const pos = slidePosition(s, c.game);
@@ -592,7 +592,7 @@ function clueStep(c: GoCtx, done = false): Step | null {
 export const mayAsk = (st: Step): boolean => ['reveal', 'done', 'tool', 'finalshow', 'finalreveal', 'spot', 'finish', 'results', 'turn'].includes(st.id);
 
 /**
- * ▦ Done ▶ board as a skip (the clue's row, while the blue button is 👁 Reveal answer), or the tiebreaker's 🏁 Back to
+ * ▦ Done ▶ board as a skip (the clue's row, while the blue button is 👁 Reveal answer), or the tiebreaker's ↩ Back to
  * results there: it asks as the blue one would.
  */
 export const doneStep = (c: GoCtx): Step | null =>
@@ -600,7 +600,7 @@ export const doneStep = (c: GoCtx): Step | null =>
 
 /**
  * The words of the steps the blue button takes while a clue's flow row has its places (the tiebreaker's too): Next
- * slide ▶ (with more than one question slide), 👁 Reveal answer, then ▦ Done ▶ board (🏁 Back to results). The panel
+ * slide ▶ (with more than one question slide), 👁 Reveal answer, then ▦ Done ▶ board (↩ Back to results). The panel
  * gives the button the room of the widest, so the row beside it never shifts as it goes from one to the next. (A tile's
  * own tool's Show question ▶ and a tool's Next ▶ are narrower than 👁 Reveal answer.)
  */
@@ -1684,7 +1684,7 @@ export function likelyVerdict(c: Pick<GoCtx, 'session' | 'game' | 'dual'>, id: I
 }
 
 /**
- * The tiebreaker with nobody its winner while they're still tied, at 🏁 Back to results (3.4 J): 🏆 each tied player
+ * The tiebreaker with nobody its winner while they're still tied, at ↩ Back to results (3.4 J): 🏆 each tied player
  * won it (the one picked shows ⏎: "1, Enter").
  */
 function tieItems(c: GoCtx): LeftItem[] {

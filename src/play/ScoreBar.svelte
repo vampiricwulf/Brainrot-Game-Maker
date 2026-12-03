@@ -485,9 +485,11 @@
     background: rgba(0, 0, 0, 0.45);
     color: var(--stage-text, #fff);
     font-family: var(--board-font);
-    font-size: 16px;
-    font-weight: 700;
+    /* (Heavy, and as big as a counter on each of 22 plates lets it be: read off a stream, under the score.) */
+    font-size: 17px;
+    font-weight: 800;
     line-height: 22px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
     white-space: nowrap;
   }
   .chip[draggable='true'] {

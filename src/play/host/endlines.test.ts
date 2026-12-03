@@ -37,10 +37,10 @@ describe('the status line at the end and in the tiebreaker', () => {
     Object.assign(s, { rollOffWinner: 'a', tieAmong: ['a', 'b'] });
     expect(tiebreakLine(s)).toBe('Who won the tiebreaker? Click their 🏆, or press their number then Enter');
     s.tiebreakClue = true;
-    expect(tiebreakLine(s)).toBe('🏆 Ann won · 🏁 Back to results (N)');
+    expect(tiebreakLine(s)).toBe('🏆 Ann won · ↩ Back to results (N)');
     // Points given there settled it.
     applyScore(s, g, ['b'], 100, 'x');
-    expect(tiebreakLine(s)).toBe('Nobody is tied for first any more: 🏁 Back to results (N)');
+    expect(tiebreakLine(s)).toBe('Nobody is tied for first any more: ↩ Back to results (N)');
   });
 
   it('on a touch screen: the buttons, no keys', () => {
@@ -49,6 +49,6 @@ describe('the status line at the end and in the tiebreaker', () => {
     startTiebreaker(s);
     expect(tiebreakLine(s, true)).toBe('Who won the tiebreaker? Tap their 🏆');
     Object.assign(s, { rollOffWinner: 'a', tieAmong: ['a', 'b'], tiebreakClue: true });
-    expect(tiebreakLine(s, true)).toBe('🏆 Ann won · 🏁 Back to results');
+    expect(tiebreakLine(s, true)).toBe('🏆 Ann won · ↩ Back to results');
   });
 });

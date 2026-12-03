@@ -1869,7 +1869,7 @@
   <!-- The flow row's other places, at its right end beside the blue button, each kept while it's unused, so nothing moves
        as the clue goes on: ◀ Slide (with more than one question slide), 👁 Reveal answer while the blue button is still a
        slide, then the end place: ▦ Done ▶ board, a quiet skip while the blue button reveals (it asks first as the blue
-       one would: goon.flowDone), and 🙈 Hide answer there once the answer is up (the tiebreaker's: 🏁 Back to results).
+       one would: goon.flowDone), and 🙈 Hide answer there once the answer is up (the tiebreaker's: ↩ Back to results).
        The blue button's own step is never here. As the row runs out of room their words go (see .slots): their signs,
        still named in full. -->
   {#snippet flowEnd()}

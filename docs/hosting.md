@@ -368,7 +368,7 @@ The tools row works at any time, in any round:
   player's stats and items under their row, to give, take, pass on and use, beside renaming, recoloring and reordering
   them. `I` opens it at the selected player's; `Esc` closes it. `Shift+I` puts the selected player's sheet on screen
   (again: the next selected, then off). An RPG or board game round's box keeps a line of the players' names, each with
-  🗂 to open 👥 Players at theirs. At the top of 👥 Players, **🏦 The game** has the game's own counters, and **⇄ Convert**
+  👥 to open 👥 Players at theirs. At the top of 👥 Players, **🏦 The game** has the game's own counters, and **⇄ Convert**
   turns score into a currency (or back) for the players you pick, as one step. A player's right-click menu has, in
   every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their counters with **− 1**, **＋ 1** and
   **✎ Set…**, **▶ Use** for what they hold, **🛒 Shop for them** (a game with shops), and **👥 Their stats & items**
@@ -551,7 +551,7 @@ names (**🛒 Shop…** is on the tools row).
   (`J`), where you can jump the party anywhere.
 - **The map on stream** (`V`) shows only what viewers know.
 - **Split and regroup** parties (`G` regroups everyone here).
-- **Player cards** (`I`, or 🗂 by a name: in 👥 Players, under each row) show stats and inventory. In one window a 🔒 host-only stat's name and value and a 🔒 secret item's
+- **Player cards** (`I`, or 👥 by a name: in 👥 Players, under each row) show stats and inventory. In one window a 🔒 host-only stat's name and value and a 🔒 secret item's
   name wait for the card's **👁 Show secrets** (viewers see them then too: until then the stat reads "🔒 Counter 1" with
   its value as •••, the item "🔒 an item", and its
   **＋ Item…** list numbers the secret items, "🔒 Item 1"). Its steps say "an item" ("Ann gives 2 items to Bob"), as do

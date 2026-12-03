@@ -739,7 +739,7 @@ try {
   );
   await token1.click();
   assert((await page.locator('.bh [data-board-players] .chip[aria-pressed="true"]').count()) === 1, 'clicking a token selects that player');
-  // Their stats and items are in 👥 Players: I opens it at the selected player's card, 🗂 by a name at theirs (Esc
+  // Their stats and items are in 👥 Players: I opens it at the selected player's card, 👥 by a name at theirs (Esc
   // closes it); Shift+I puts the selected player's sheet on screen.
   const playersWin = page.getByRole('dialog', { name: 'Players' });
   await page.keyboard.press('i');
@@ -749,7 +749,7 @@ try {
   await playersWin.waitFor({ state: 'detached' });
   await page.locator('.bh [data-board-players]').getByRole('button', { name: 'Player 2’s stats & items' }).click();
   await playersWin.getByRole('group', { name: "Player 2's card" }).waitFor();
-  assert(true, '…and 🗂 by a name in the box opens it at theirs');
+  assert(true, '…and 👥 by a name in the box opens it at theirs');
   await page.keyboard.press('Escape');
   await playersWin.waitFor({ state: 'detached' });
   await page.keyboard.press('Shift+I');

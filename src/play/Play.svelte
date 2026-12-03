@@ -509,7 +509,7 @@
     if (!showPlayers) openPlayers();
     if (who && cardsOn) playerCards.flash = who;
   }
-  // A round's box asked for a player's card (its 🗂 by their name): 👥 Players, open at it.
+  // A round's box asked for a player's card (its 👥 by their name): 👥 Players, open at it.
   $effect(() => {
     const who = playerCards.ask;
     if (!who) return;
@@ -1687,13 +1687,13 @@
     const id = ids[0];
     if (sign < 0) return hint('Nothing to deduct: click the winner’s 🏆 (± Also give points… to give or take some)');
     // (Points given here settled it.)
-    if (!tiedForFirst(session).length) return hint('Nobody is tied for first any more: 🏁 Back to results');
+    if (!tiedForFirst(session).length) return hint('Nobody is tied for first any more: ↩ Back to results');
     if (ids.length > 1) return hint(`Who won? Click their 🏆, or select the one ${pregameTeams ? 'team' : 'player'} who did, then Enter`);
     // (Tied, settled or not: picking the other one replaces a wrong pick, as a step of its own.)
     if (!tiedForFirst(session).some((p) => p.id === id)) return hint(`${playerName(session, id)} isn’t tied for first`);
     const tied = tiedForFirst(session).map((p) => p.id);
     if (session.rollOffWinner === id && session.tiebreakClue && tiebreakHolds(session, tied))
-      return hint(`${playerName(session, id)} already won the tiebreaker: 🏁 Back to results`);
+      return hint(`${playerName(session, id)} already won the tiebreaker: ↩ Back to results`);
     logged(session, `${playerName(session, id)} won the tiebreaker clue`, () => {
       session.rollOffWinner = id;
       session.tieAmong = tied;
@@ -3213,7 +3213,7 @@
 
   /**
    * ▦ Done ▶ board as a skip, while the blue button is still 👁 Reveal answer or a slide (the clue's row, the stage's
-   * menu), or the tiebreaker's 🏁 Back to results there: it asks as the blue one would.
+   * menu), or the tiebreaker's ↩ Back to results there: it asks as the blue one would.
    */
   function doneSkip(source: GoSource): void {
     const d = doneStep(go);
@@ -3664,7 +3664,7 @@
     app.live.timer = null;
   }
 
-  /** 🏁 Back to results from the tiebreaker clue: the fanfare if it settled the tie. */
+  /** ↩ Back to results from the tiebreaker clue: the fanfare if it settled the tie. */
   function tiebreakerDone(): void {
     session.phase = 'end';
     app.live.timer = null;
@@ -3875,7 +3875,7 @@
         ? `step:${fin.id}` in JSON.parse(session.actionLog!.at(-1)!.before)
         : !!next && session.scoreLog.some((e) => !e.undone && stepOf(e) === next.id && e.clueId === finalTag(fin.id));
     if (!ofFinal) return;
-    // (The tiebreaker's countdown goes with it, as 🏁 Back to results stops it.)
+    // (The tiebreaker's countdown goes with it, as ↩ Back to results stops it.)
     app.live.timer = null;
     app.live.sound = null;
     app.live.overlay = null;
@@ -6185,7 +6185,7 @@
       // question, or with no wager the keys to its Wager box.)
       else if (mainNow) goOn('n', mainNow);
     } else if (session.phase === 'tiebreaker') {
-      // The tiebreaker: N the blue button (the next slide, 👁 Reveal answer, 🏁 Back to results, asking first while
+      // The tiebreaker: N the blue button (the next slide, 👁 Reveal answer, ↩ Back to results, asking first while
       // nobody has won it); Shift+N the slide before.
       if (e.shiftKey) slideStep(-1);
       else if (mainNow) goOn('n', mainNow);

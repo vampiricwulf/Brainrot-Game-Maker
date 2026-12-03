@@ -252,7 +252,7 @@ describe('the blue button in every moment (1.3)', () => {
     applyScore(s, g, ['a', 'b'], 500, 'x');
     startTiebreaker(s);
     expect(words(g, s, () => (s.tiebreakerRevealed = true))).toEqual(flowSteps(true, true));
-    expect(flowSteps(true, true)).toEqual(['Next slide ▶', '👁 Reveal answer', '🏁 Back to results']);
+    expect(flowSteps(true, true)).toEqual(['Next slide ▶', '👁 Reveal answer', '↩ Back to results']);
   });
 
   it('moments with no blue button, and the ones whose state isn’t given: no step', () => {
@@ -1521,7 +1521,7 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     expect(ringOf(leftNow(c, mainStep(c)!))).toBe('verdict:right');
   });
 
-  it('the tiebreaker: its slides, 👁 Reveal answer, then 🏁 Back to results, which asks while they’re still tied (🏆 each tied player, the one picked ⏎)', () => {
+  it('the tiebreaker: its slides, 👁 Reveal answer, then ↩ Back to results, which asks while they’re still tied (🏆 each tied player, the one picked ⏎)', () => {
     const { g, s } = setup();
     g.tiebreaker = { questionSlide: textSlide('Q'), extraSlides: [{ ...textSlide('Q2'), id: 'q2' }], answerSlide: textSlide('A') };
     applyScore(s, g, ['a', 'b'], 500, 'x');
@@ -1531,18 +1531,18 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     s.slide = 1;
     const reveal = mainStep(c())!;
     expect([said(reveal), reveal.id, leftNow(c(), reveal)]).toEqual(['👁 Reveal answer · N · reveals', 'reveal', []]);
-    // (Its row's 🏁 Back to results, a skip while the blue button reveals: it asks as the blue one would.)
+    // (Its row's ↩ Back to results, a skip while the blue button reveals: it asks as the blue one would.)
     expect(doneStep(c())!.id).toBe('results');
     s.tiebreakerRevealed = true;
     const back = mainStep(c())!;
-    expect([said(back), back.id, back.flow]).toEqual(['🏁 Back to results · N', 'results', 'done']);
+    expect([said(back), back.id, back.flow]).toEqual(['↩ Back to results · N', 'results', 'done']);
     const items = leftNow(c(), back);
     expect(lines(items)).toEqual([
       ['loss: Nobody has won the tiebreaker: Ann & Bob are still tied.', '🏆 Ann won ▶ results · go', '🏆 Bob won ▶ results · go'],
     ]);
     const ck = open(back, items);
     expect([anywayLabel(ck), inside({ key: 'Enter' }, ck, after), inside({ key: 'n' }, ck, after)]).toEqual([
-      '🏁 Back to results, still tied',
+      '↩ Back to results, still tied',
       { do: 'flash', say: 'Who won? Click their 🏆, or press their number then Enter' },
       { do: 'anyway' },
     ]);

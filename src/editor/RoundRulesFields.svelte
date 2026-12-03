@@ -99,7 +99,7 @@
           class="field"
           title="Whether players with a score of 0 or less play this Final. They wager up to the game's wager floor; you can still tick anyone in or out at the wagers."
         >
-          Players at 0 or less<select
+          Players with a score of 0 or less<select
             value={rules.nonPositive ?? ''}
             onchange={(e) => {
               const v = e.currentTarget.value;
