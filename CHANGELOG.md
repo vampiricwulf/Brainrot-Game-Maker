@@ -80,6 +80,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A player's color picker in a short host panel (👥 Players on a 720p screen) stays in the panel, beside the color box and scrolling, instead of opening over the stage. (c290ac7f)
 - 🛒 A shop's box in a short host panel (1280×720) showed only its name and the Buyer row, with Buy cut off: the shop's name is on the Buyer line now, so the Buy row is in sight. (98824f66)
 - A question worth 0 whose tile shows its reward ("🎁 Mario") was still called "$0" in the host panel (↶ Reopen, the "used up" toast, the log): it's "Category 3 🎁 Mario" there too. (98824f66)
+- The ▭ Scores window (and an audience window opened or reloaded mid-game) showed a right answer's pop without its reward ("✔ Ann +$1,000", no "· 🎟 +1"): each window worked the reward out from what it had seen change, so one that came in late had nothing to add. The host now puts the reward on the pop itself, so every window says it, one that came in late too. (25d8cdb1, 4271b661)
 
 ### Removed
 

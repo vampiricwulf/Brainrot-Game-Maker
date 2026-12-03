@@ -520,6 +520,26 @@ describe('words', () => {
     expect(d.amount).toBe('$0');
   });
 
+  it('a right answer’s pop carries what it gave on the plate (the same data for every window), never a hidden part', () => {
+    const { g, r, session, tickets } = setup();
+    tickets.onPlates = true;
+    r.rowOnRight = [[stat('tix', 2), stat('gold', 5), item('key'), item('map')]];
+    const id = open(g, session);
+    const [p] = groupPops(right(g, session, ['a'], id), session.players, '$', '#fc0', 'right', g);
+    expect(p.moves).toEqual([
+      { id: 'tix', what: '🎟', d: 2 },
+      { id: 'item:key', what: 'Key', d: 1 },
+    ]);
+    expect(JSON.stringify(p)).not.toMatch(/Gold|Map/);
+    // A counter not on the plates, or plates that show items only or nothing: not said there either.
+    tickets.onPlates = undefined;
+    expect(groupPops(session.scoreLog.slice(-1), session.players, '$', '#fc0', 'right', g)[0].moves).toEqual([{ id: 'item:key', what: 'Key', d: 1 }]);
+    g.settings.plates = 'none';
+    expect(groupPops(session.scoreLog.slice(-1), session.players, '$', '#fc0', 'right', g)[0].moves).toBeUndefined();
+    // Called with no game (an older call): no moves, each window says what it saw.
+    expect(groupPops(session.scoreLog.slice(-1), session.players, '$', '#fc0', 'right')[0].moves).toBeUndefined();
+  });
+
   it('one whose reward is all hidden keeps its "$0" (never a hint there is more)', () => {
     const { g, r, session } = setup();
     r.rowOnRight = [[stat('gold'), item('map')]];

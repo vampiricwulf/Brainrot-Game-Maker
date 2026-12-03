@@ -1462,7 +1462,8 @@ editor has no 🎁 chip either) is a corner badge under its value ("🎁 🎟 1"
 viewers may see, never a 🔒 host-only counter or a secret item; the value keeps its size) until the tile is played; a
 0-point tile with no face of its own shows the reward as its face (all of it hidden: its "$0", never a hint that there's
 more). The pop is the plate pop ("✔ Ann +$1,000 · 🎟 +1", from the plates' own diff, so only counters and items the
-plates show; a 0-point one has no "$0": "✔ Ann · Mario +1", unless all it gave is hidden, which keeps its "$0"), and phones say it on their verdict line the same way. An undo step's toast, ↷ Redo and 📜 Log's rows name it too ("+$1,000 · 🎁 🎟 1 (Ann)"). The
+plates show; the host also puts the reward on the pop as the plates show it, `Pop.moves`, so a window that didn't see
+the change, the ▭ scores window or an audience window opened or reloaded while the pop is up, says it too; a 0-point one has no "$0": "✔ Ann · Mario +1", unless all it gave is hidden, which keeps its "$0"), and phones say it on their verdict line the same way. An undo step's toast, ↷ Redo and 📜 Log's rows name it too ("+$1,000 · 🎁 🎟 1 (Ann)"). The
 host panel's ＋ Award and quick ✔ name it ("＋ Award Ann +$1,000 · 🎟 1"); in one window a host-only counter is "a
 counter" and a secret item "an item" there.
 

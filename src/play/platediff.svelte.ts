@@ -3,6 +3,7 @@
 // stage), and doesn't blip again when the board comes back. Built only from what viewers see (plateThings, the stage's
 // eyes: never a host-only counter or a 🔒 secret item), so it's safe on stream and on a player's phone.
 import { untrack } from 'svelte';
+import type { Pop } from '../lib/live';
 import type { Game, Session } from '../lib/model';
 import { plateThings } from '../lib/toolset';
 import { moveWords, plateCounts, plateMoves, type PlateMove } from './flow';
@@ -103,6 +104,18 @@ class PlateDiffs {
 
 /** This window's plate changes. */
 export const plateDiffs = new PlateDiffs();
+
+/**
+ * What a player's score pop says after its points: the changes this window saw in the same step (popParts), as before;
+ * in a window that saw none (one opened or reloaded after the award, the ▭ scores window), the 🎁 reward the host put on
+ * it (Pop.moves). (What it saw wins: a change made with it that isn't the reward, or one turned off in 📜 Log while the
+ * pop is up, is said as it is.) `skip`: a chip not said (on the plates, the round's headline counter).
+ */
+export function popWords(pop: Pick<Pop, 'playerId' | 'at' | 'moves'>, recent: PlateChange[], skip?: string): string[] {
+  if (!pop.playerId) return [];
+  const seen = recent.some((c) => c.playerId === pop.playerId && sameStep(pop.at, c.at));
+  return seen || !pop.moves ? popParts(pop.playerId, pop.at, recent, skip) : moveWords(pop.moves.filter((m) => m.id !== skip));
+}
 
 /**
  * The changes said with a pop that came up at `at` (Date.now(); an older host's pop has none: any kept change), made

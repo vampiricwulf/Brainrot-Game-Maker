@@ -858,6 +858,15 @@ try {
   await verdictPop.locator('[data-plate-blip]').waitFor();
   const popText = (await verdictPop.innerText()).replace(/\s+/g, ' ').trim();
   assert(/^✔ Ann \+\$1,000 · 🎟 \+1$/.test(popText), `one pop: “${popText}”`);
+  // The ▭ scores window opened while that pop is up (it never saw Ann's 🎟 change): its pop says the reward all the same,
+  // as the host put it on the pop.
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  const [sc] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Shift+A')]);
+  sc.on('pageerror', (e) => errors.push(`scores window: ${e.message}`));
+  const scPop = sc.locator('[data-plate-pop]').first();
+  await scPop.locator('[data-plate-blip]').waitFor({ timeout: 2000 });
+  const scText = (await scPop.innerText()).replace(/\s+/g, ' ').trim();
+  assert(/^✔ Ann \+\$1,000 · 🎟 \+1$/.test(scText), `the ▭ scores window opened after the award says the same: “${scText}”`);
   await annGained(1, '✔ gives Ann 🎟 1');
   await page.keyboard.press('Control+z');
   await annGained(0, 'Ctrl+Z takes it back with the points');
@@ -893,7 +902,11 @@ try {
   await awardButton.click();
   await until(async () => (await gained('p3', 'f_doom')) === 5, { timeout: 10_000, every: 100 });
   const onStream = (await stageBoxIn(page).innerText()) + (await hostPanelIn(page).innerText());
-  assert(!/Doom|Cursed ring/.test(onStream), 'Cy gets the host-only Doom and the secret ring, and neither is named on stream');
+  const onScores = await sc.locator('body').innerText();
+  assert(
+    !/Doom|Cursed ring/.test(onStream + onScores),
+    'Cy gets the host-only Doom and the secret ring, and neither is named on stream (nor in the ▭ scores window)',
+  );
   // (Its undo step's toast and its Redo say them as "a counter" / "an item" too.)
   await page.keyboard.press('Control+z');
   await until(async () => (await gained('p3', 'f_doom')) === 0, { timeout: 10_000, every: 100 });

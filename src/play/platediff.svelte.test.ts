@@ -4,7 +4,7 @@ import type { StatField } from '../lib/model';
 import { newSession } from '../lib/session';
 import { jeopardyGame } from '../lib/testgame';
 import { giveItem, setStat } from '../lib/toolset';
-import { BLIP_MS, BlipWatch, changeWords, KEEP_MS, plateDiffs, popParts, sameStep } from './platediff.svelte';
+import { BLIP_MS, BlipWatch, changeWords, KEEP_MS, plateDiffs, popParts, popWords, sameStep } from './platediff.svelte';
 
 function setup() {
   const game = jeopardyGame();
@@ -124,6 +124,34 @@ describe('what changes on the score plates (plateDiffs)', () => {
       w.stop();
     });
     cleanup();
+  });
+
+  it('a pop the host put its reward on says it in a window that saw nothing change (the ▭ scores window opened after the award)', () => {
+    const { game, session, tix } = setup();
+    // (This window's first look is already after the award: nothing said.)
+    setStat(session, 'a', tix, 4);
+    giveItem(game, session, 'a', 'mario');
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent).toEqual([]);
+    const moves = [
+      { id: 'tix', what: '🎟', d: 2 },
+      { id: 'item:mario', what: 'Mario', d: 1 },
+    ];
+    expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent)).toEqual(['🎟 +2', 'Mario +1']);
+    // The plates leave out the round's headline counter.
+    expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent, 'tix')).toEqual(['Mario +1']);
+    // A window that saw a change in the same step says what it saw (a change that isn't the reward too), not the host's
+    // words; so does an older host's pop (no moves).
+    setStat(session, 'a', tix, 5);
+    plateDiffs.feed(game, session);
+    expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent)).toEqual(['🎟 +1']);
+    expect(popWords({ playerId: 'a', at: Date.now() }, plateDiffs.recent)).toEqual(['🎟 +1']);
+    // The reward turned off (📜 Log) while its pop is up, in a window that saw both: nothing, not the host's "🎟 +2".
+    setStat(session, 'a', tix, 4);
+    plateDiffs.feed(game, session);
+    expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent)).toEqual([]);
+    // A pop with no player says nothing more.
+    expect(popWords({ at: Date.now(), moves }, plateDiffs.recent)).toEqual([]);
   });
 
   it('a new game starts from its own plates: after reset, the same players’ counters say nothing', () => {
