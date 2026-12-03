@@ -16,11 +16,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- **👥 Players in one window** fades its last rows at its bottom edge again while more players are below, as ⚖ Rules and the keys do: since its Done moved up beside ✕, a list cut at the edge of the band under the stage gave no sign it went on.
-- 👥 **Enter in a player's name goes to Done again in one window.** In the game's 👥 Players over the host panel, Enter in a name now puts the keys on Done (by ✕) and a second Enter closes the window, as it does elsewhere; it had only left the box, so the window stayed open.
+- **👥 Players in one window** fades its last rows at its bottom edge again while more players are below, as ⚖ Rules and the keys do: since its Done moved up beside ✕, a list cut at the edge of the band under the stage gave no sign it went on (e5aa1f77).
+- 👥 **Enter in a player's name goes to Done again in one window.** In the game's 👥 Players over the host panel, Enter in a name now puts the keys on Done (by ✕) and a second Enter closes the window, as it does elsewhere; it had only left the box, so the window stayed open (5488aa40).
 - 📊 Stats & items on a phone no longer scrolls sideways: the Score plates block's "The score plates show" menu gives
-  way to the page's width instead of stretching to its longest choice.
-- A slides round's page shows its whole slide again on a laptop screen: ⚖ This round's rules, folded, stays on the line with Round name and Host notes however long its summary (cut short there, in full in its tooltip), instead of taking a line of its own and shrinking the slide.
+  way to the page's width instead of stretching to its longest choice (7426bade).
+- A slides round's page shows its whole slide again on a laptop screen: ⚖ This round's rules, folded, stays on the line with Round name and Host notes however long its summary (cut short there, in full in its tooltip), instead of taking a line of its own and shrinking the slide (928c90f5).
 
 ## 2026-12-02
 
