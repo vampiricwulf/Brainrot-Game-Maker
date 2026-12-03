@@ -937,12 +937,14 @@ export function partnerAnswerAsk(game: Game, session: Session, got: Record<Id, {
 /**
  * A 🤝 partner clue played each for themselves, the others racing to type their guess (partnerAnswerAsk open): who races
  * (`of`) and whose guess is in (`in`), for the stage's ✍ dots. Ids only, never the words. `got`: the guesses the host
- * took for this play. Null otherwise.
+ * took for this play. A racer judged already stays only with their guess in. Null otherwise.
  */
 export function raceGuesses(game: Game, session: Session, got: Record<Id, { n: number }> = {}): { of: Id[]; in: Id[] } | null {
   const s = session.partner;
   if (!s || !rivalsOn(s) || rivalPart(s) !== 'guesser' || !partnerAnswerAsk(game, session, got)?.open) return null;
-  const of = rivalIds(s).filter((id) => session.players.some((p) => p.id === id));
+  // (One judged already with no guess in is out of it (their box closed): no hollow dot for them.)
+  const marks = clueMarks(session, s.clue, s.at ?? 0);
+  const of = rivalIds(s).filter((id) => session.players.some((p) => p.id === id) && (!marks[id] || got[id]));
   return of.length ? { of, in: of.filter((id) => got[id]) } : null;
 }
 

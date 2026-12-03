@@ -2746,7 +2746,8 @@ part, and every other player plays the other part on their own, against each oth
 - **Stage:** while the others type their guesses on phones, the parts badge ends with ✍ and a dot per racer, in their
   colour, filled once their guess is in (the dots ✍ Everyone answers uses; "1 of 4 guesses in" to a screen reader).
   Names and colours only, never a guess's words. The badge's own words come first and give way: a long badge cuts
-  them (…), never a dot. The dots go once it's judged or the answer is up. (`Live.guesses`, from `raceGuesses`.)
+  them (…), never a dot. One judged already keeps a dot only with their guess in (else their box closed, and their dot
+  goes). The dots go once it's judged or the answer is up. (`Live.guesses`, from `raceGuesses`.)
 - **One window:** the row names players, points and who got it, never a typed guess's words (they stay hidden until the
   answer is up, as ever).
 - **Steal:** only players left out can steal it after ✘ Missed (everyone else played it).

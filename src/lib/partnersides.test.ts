@@ -595,6 +595,10 @@ describe('the picker against everyone, each for themselves', () => {
     const ask = partnerAnswerAsk(t.g, t.session, { c: { n: 1 } })!;
     expect(ask.open).toBe(true);
     expect(ask.seats).toEqual([{ id: 'b' }, { id: 'c', got: 1, closed: true }, { id: 'd' }, { id: 'e' }]);
+    // (Judged, Cat keeps his filled dot; one judged with no guess in has none: their box is closed.)
+    expect(raceGuesses(t.g, t.session, { c: { n: 1 } })).toEqual({ of: ['b', 'c', 'd', 'e'], in: ['c'] });
+    applyScore(t.session, t.g, ['d'], -400, 'Movies $400', t.s.clue, true);
+    expect(raceGuesses(t.g, t.session, { c: { n: 1 } })).toEqual({ of: ['b', 'c', 'e'], in: ['c'] });
     judgePartner(t.session, t.g, true, 400);
     expect(raceGuesses(t.g, t.session)).toBeNull();
     // (Swapped, the picker guessing alone: no race to show.)

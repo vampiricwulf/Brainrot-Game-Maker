@@ -234,6 +234,11 @@ try {
   section('One racer judged: their phone says how, the other types on');
   await host.getByRole('button', { name: /^Right: Cat( |$)/ }).click();
   assert(await says(cat, '✔ Right! +$400'), 'Cat’s phone: “✔ Right! +$400”');
+  assert(!(await cat.getByLabel(/Your answer/).isVisible()), 'Cat’s ✍ box has closed');
+  assert(
+    await until(async () => (await dots.count()) === 1 && (await stage.locator('[data-race-guesses] .dot.in').count()) === 1),
+    'the stage keeps Bob’s filled dot, and none for Cat (judged, no guess in)',
+  );
   assert(
     await until(async () => (await bob.getByLabel(/Your answer/).isVisible()) || (await bob.locator('#answer-state').isVisible())),
     'Bob’s phone still has his ✍ box: he races on',
