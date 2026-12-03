@@ -12,16 +12,6 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
-
-### Fixed
-
-- **👥 Players in one window** fades its last rows at its bottom edge again while more players are below, as ⚖ Rules and the keys do: since its Done moved up beside ✕, a list cut at the edge of the band under the stage gave no sign it went on (e5aa1f77).
-- 👥 **Enter in a player's name goes to Done again in one window.** In the game's 👥 Players over the host panel, Enter in a name now puts the keys on Done (by ✕) and a second Enter closes the window, as it does elsewhere; it had only left the box, so the window stayed open (5488aa40).
-- 📊 Stats & items on a phone no longer scrolls sideways: the Score plates block's "The score plates show" menu gives
-  way to the page's width instead of stretching to its longest choice (7426bade).
-- A slides round's page shows its whole slide again on a laptop screen: ⚖ This round's rules, folded, stays on the line with Round name and Host notes however long its summary (cut short there, in full in its tooltip), instead of taking a line of its own and shrinking the slide (928c90f5).
-
 ## 2026-12-02
 
 ### Added
@@ -123,6 +113,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- **👥 Players in one window** fades its last rows at its bottom edge again while more players are below, as ⚖ Rules and the keys do: since its Done moved up beside ✕, a list cut at the edge of the band under the stage gave no sign it went on (e5aa1f77).
+- 👥 **Enter in a player's name goes to Done again in one window.** In the game's 👥 Players over the host panel, Enter in a name now puts the keys on Done (by ✕) and a second Enter closes the window, as it does elsewhere; it had only left the box, so the window stayed open (5488aa40).
+- 📊 Stats & items on a phone no longer scrolls sideways: the Score plates block's "The score plates show" menu gives
+  way to the page's width instead of stretching to its longest choice (7426bade).
+- A slides round's page shows its whole slide again on a laptop screen: ⚖ This round's rules, folded, stays on the line with Round name and Host notes however long its summary (cut short there, in full in its tooltip), instead of taking a line of its own and shrinking the slide (928c90f5).
 - In one window, 👥 Players named a 🔒 host-only stat ("Doom 🔒") on a player's card, on 🏦 The game line and on ⇄ Convert's buttons: it's **🔒 Counter 1** there now (numbered among the host-only ones) until **👁 Show secrets**, as a secret item is "🔒 Item 1". (7e81d1c4)
 - ⇄ Switching a verdict (✔ then ✘) left the old "✔ Ann +$1,000" pop beside a new "✘ Ann −$2,000" (the net change, read as a $2,000 loss): the new pop replaces the old one and says the verdict it is now, "✘ Ann −$1,000", as her chip in the panel does. (0eea9654)
 - A purchase made while a win's pop was still up joined that pop ("+$1,000 · 🎟 −1 · Mario +1", as if the shop paid out): a change on a plate joins a pop only in the same step; a later one says itself in place of the pop. (0eea9654)
