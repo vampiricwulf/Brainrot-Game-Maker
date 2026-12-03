@@ -57,14 +57,14 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A question that gives something but is worth 0 shows **🎁 Mario** (what it gives) on its tile, on the stage and in the editor's grid, in place of $0; the grid marks a tile that also gives something with a 🎁. (c290ac7f)
 - The counters and items under a score plate's number are a little bigger and bolder, with a shadow, to read off a stream. (214d9f0d)
 - Words: the button by a name in an RPG's or a board game's box that opens 👥 Players is 👥 (was 🗂); a board game's **📍 Send to Start** (was 🏁), the tiebreaker's **↩ Back to results** (was 🏁), the picker's menu **☆ Clear the picker** (was ★ No picker), and a Final's rule says **Players with a score of 0 or less**. (214d9f0d)
-- In a round whose plates show another counter as the big number (🎟 Tickets, say), each player's row in the host panel shows it beside their score, so you don't have to open 👥 Players to see it.
-- The ★ picker chip's menu: the picker's own line, "★ Cy picks now · ☆ Clear", clears the pick; with nobody picking yet, ⏭ says **⏭ Start with Ann** (not "Pass to").
-- 🏅 Rank on the tools row is 🏅 (its name in its tooltip) on every screen up to 1520px wide, a clue's too: before, it was 🏅 on the board and 🏅 Rank in a clue.
-- Rules in plain words: placement points left blank say **"1 for last, +1 each place up"** (was "N down to 1"), and a Final's "Players with a score of 0 or less" choice says *As ⚖ Game rules say (can play)*, the same words as its closed line.
-- ＋ Add round: with a round open and no slides round yet, **📽️ Slides after “Jeopardy!”** adds the slides right after the open round; **📽️ Slides (an introduction, at the start)** still puts a game's first slides round first.
-- Words: the player sheet's list is **Items** (was Inventory), an RPG stage's right-click **🔤 Text here…** (was ＋, as on every other stage), a board game's stage menu **🔀 Shuffle the turn order** (was 🔀 Shuffle), and the clue editor's reward chip **🎁 Gives…** (was cut to "Also giv…"). The partner clue settings lose their stray "·" separators, and say "each for themselves" in their hint too.
-- The "Category 3 $600 used up" toast is shorter, and goes as soon as another tile opens.
-- On the ▶ Play screen in one window, the line about 🔒 host-only stats under ± Starting values is said once under the players, not under every player.
+- In a round whose plates show another counter as the big number (🎟 Tickets, say), each player's row in the host panel shows it beside their score, so you don't have to open 👥 Players to see it. (98824f66)
+- The ★ picker chip's menu: the picker's own line, "★ Cy picks now · ☆ Clear", clears the pick; with nobody picking yet, ⏭ says **⏭ Start with Ann** (not "Pass to"). (98824f66)
+- 🏅 Rank on the tools row is 🏅 (its name in its tooltip) on every screen up to 1520px wide, a clue's too: before, it was 🏅 on the board and 🏅 Rank in a clue. (98824f66)
+- Rules in plain words: placement points left blank say **"1 for last, +1 each place up"** (was "N down to 1"), and a Final's "Players with a score of 0 or less" choice says *As ⚖ Game rules say (can play)*, the same words as its closed line. (98824f66)
+- ＋ Add round: with a round open and no slides round yet, **📽️ Slides after “Jeopardy!”** adds the slides right after the open round; **📽️ Slides (an introduction, at the start)** still puts a game's first slides round first. (98824f66)
+- Words: the player sheet's list is **Items** (was Inventory), an RPG stage's right-click **🔤 Text here…** (was ＋, as on every other stage), a board game's stage menu **🔀 Shuffle the turn order** (was 🔀 Shuffle), and the clue editor's reward chip **🎁 Gives…** (was cut to "Also giv…"). The partner clue settings lose their stray "·" separators, and say "each for themselves" in their hint too. (98824f66)
+- The "Category 3 $600 used up" toast is shorter, and goes as soon as another tile opens. (98824f66)
+- On the ▶ Play screen in one window, the line about 🔒 host-only stats under ± Starting values is said once under the players, not under every player. (98824f66)
 
 ### Fixed
 
@@ -77,8 +77,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window on a laptop (1280×720), a 🤝 partner clue's box left ↩ Put back, ± Other points… and ▦ Done ▶ board half cut off under it: when they don't all fit, the tools row folds behind **⋯ Tools** (as in the Final's reveals), and the box's "🤫 No cards on this clue" line shares the line with who describes. (065d21b4)
 - A shop that sells nothing yet is listed in the 📊 Stats & items checklist ("Shop “X” sells nothing yet") and left out of 🛒 Shop… and a player's 🛒 Shop for them; opened anyway, its box says to stock it in 📊 Stats & items. (c290ac7f)
 - A player's color picker in a short host panel (👥 Players on a 720p screen) stays in the panel, beside the color box and scrolling, instead of opening over the stage. (c290ac7f)
-- 🛒 A shop's box in a short host panel (1280×720) showed only its name and the Buyer row, with Buy cut off: the shop's name is on the Buyer line now, so the Buy row is in sight.
-- A question worth 0 whose tile shows its reward ("🎁 Mario") was still called "$0" in the host panel (↶ Reopen, the "used up" toast, the log): it's "Category 3 🎁 Mario" there too.
+- 🛒 A shop's box in a short host panel (1280×720) showed only its name and the Buyer row, with Buy cut off: the shop's name is on the Buyer line now, so the Buy row is in sight. (98824f66)
+- A question worth 0 whose tile shows its reward ("🎁 Mario") was still called "$0" in the host panel (↶ Reopen, the "used up" toast, the log): it's "Category 3 🎁 Mario" there too. (98824f66)
 
 ### Removed
 
