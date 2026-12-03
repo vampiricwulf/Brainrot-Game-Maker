@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- **👥 Players in one window** fades its last rows at its bottom edge again while more players are below, as ⚖ Rules and the keys do: since its Done moved up beside ✕, a list cut at the edge of the band under the stage gave no sign it went on.
+
 ## 2026-12-02
 
 ### Added

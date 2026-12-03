@@ -570,7 +570,8 @@ body:has(.in-panel [aria-modal='true']) .toast {
 }
 /* One window: a window in the host panel (.in-panel: 👥 Players, ⚖ Rules, the keys) scrolls in that box. Its head (the
    title, ✕, the keys' filter) stays at the top and its foot (Done) at the bottom, and while there's more below, the
-   rows fade out over the foot (data-more: see scrollmore.ts). */
+   rows fade out over the foot (data-more: see scrollmore.ts). (👥 Players has its Done in the head, beside ✕, and no
+   foot: its rows fade at its bottom edge, in Play.svelte.) */
 .in-panel [role='dialog'] > [data-head] {
   position: sticky;
   top: -18px;

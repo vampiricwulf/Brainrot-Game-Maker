@@ -171,7 +171,7 @@ const stageBox = (page) =>
 /**
  * A window in the host panel (👥 Players, ⚖ Rules, the keys): inside the panel, off the stage; its title and Done in
  * sight (what's at their middle is them) at the top and as it scrolls to the foot; faded over Done while there's more
- * below, and not at the foot.
+ * below, and not at the foot. (👥 Players has Done in its head, beside ✕, and no foot: its rows fade at its bottom edge.)
  */
 async function panelWindow(page, w, h, name, open, wide = false) {
   await open();
@@ -189,19 +189,22 @@ async function panelWindow(page, w, h, name, open, wide = false) {
   const look = () =>
     dialog.evaluate((d) => {
       const inSight = (el) => {
+        if (!el) return false;
         const r = el.getBoundingClientRect();
-        return !!el && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
       };
       const panel = document.querySelector('.play > .panel').getBoundingClientRect();
       const stage = document.querySelector('.stage-box').getBoundingClientRect();
       const r = d.getBoundingClientRect();
-      const done = [...d.querySelectorAll('.modal-foot button')].find((b) => b.textContent.trim() === 'Done');
+      // (Done in the foot, or in the head beside ✕ in 👥 Players.)
+      const done = [...d.querySelectorAll('.modal-foot button, [data-head] button')].find((b) => b.textContent.trim() === 'Done');
+      const foot = d.querySelector(':scope > .modal-foot');
       return {
         inPanel: r.top >= panel.top - 1 && r.bottom <= panel.bottom + 1 && r.top >= stage.bottom - 1,
         scrolls: d.scrollHeight > d.clientHeight + 1,
         title: inSight(d.querySelector('.modal-title')),
         done: inSight(done),
-        fade: d.hasAttribute('data-more') && getComputedStyle(d.querySelector('.modal-foot'), '::before').content !== 'none',
+        fade: d.hasAttribute('data-more') && getComputedStyle(foot ?? d, foot ? '::before' : '::after').content !== 'none',
       };
     });
   const top = await look();

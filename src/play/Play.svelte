@@ -8043,6 +8043,20 @@
     padding: 8px 12px;
     gap: 4px;
   }
+  /* There it has no foot (Done is beside ✕), so while there's more below, its last rows fade out at its foot edge
+     instead of over Done (data-more: see scrollmore.ts). The fade takes no room (its margin takes back its height and
+     the gap) and never takes a click. */
+  .backdrop.in-panel .players-modal:global([data-more])::after {
+    content: '';
+    display: block;
+    flex-shrink: 0;
+    position: sticky;
+    bottom: 0;
+    height: 24px;
+    margin-top: -28px;
+    background: linear-gradient(transparent, var(--panel));
+    pointer-events: none;
+  }
   .players-modal .about {
     margin-left: 6px;
     cursor: help;
