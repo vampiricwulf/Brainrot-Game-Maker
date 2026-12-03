@@ -9,8 +9,8 @@
   import { toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { GAME_OWNER, type Game, type Session } from '../../lib/model';
-  import { counterName, currencyFields, gameFields, statValue } from '../../lib/toolset';
-  import { panelViewer, statSeenBy } from '../../lib/visibility';
+  import { counterName, currencyFields, gameFields, statFields, statValue } from '../../lib/toolset';
+  import { maskedStatLabel, panelViewer, statSeenBy } from '../../lib/visibility';
   import { bumpStat, convertNow, counterHeading, setStatNow } from './hostops';
 
   let {
@@ -30,6 +30,12 @@
   const viewer = $derived(panelViewer(hide));
   const counters = $derived(gameFields(game));
   const currencies = $derived(currencyFields(game));
+  /**
+   * A counter's name here: in one window a 🔒 host-only one is "🔒 Counter 2" (numbered as on the players' cards), its
+   * name kept off stream as its value is.
+   */
+  const allFields = $derived(statFields(game));
+  const label = (f: (typeof counters)[number], name = f.name) => maskedStatLabel(allFields, f, viewer, name);
 
   function bump(f: (typeof counters)[number], d: number): void {
     const said = bumpStat(game, session, GAME_OWNER, f, d, viewer);
@@ -42,6 +48,7 @@
   let amt = $state<number | null>(null);
   let currency = $state('');
   const cf = $derived(currencies.find((f) => f.id === currency) ?? currencies[0]);
+  const cfName = $derived(cf ? label(cf) : '');
   const why = $derived(!here.length ? 'Pick who first (their names here)' : !amt ? 'Type how much first' : '');
 
   function convert(toCurrency: boolean): void {
@@ -58,12 +65,12 @@
       <div class="row game" role="group" aria-label="The game's counters" data-game-counters>
         <span class="lead">🏦 The game</span>
         {#each counters as f (f.id)}
-          {@const nm = counterName(f)}
-          {@const v = statValue(game, session, GAME_OWNER, f)}
           {@const seen = statSeenBy(f, viewer, GAME_OWNER)}
+          {@const nm = label(f, counterName(f))}
+          {@const v = statValue(game, session, GAME_OWNER, f)}
           <span class="c" data-game-counter={f.id}>
             <span class="k" title={seen ? nm : `${nm}: host only (viewers don’t see it)`}
-              >{counterHeading(f)}{statSeenBy(f, panelViewer(true), GAME_OWNER) ? '' : ' 🔒'}</span
+              >{seen ? counterHeading(f) : nm}{seen && !statSeenBy(f, panelViewer(true), GAME_OWNER) ? ' 🔒' : ''}</span
             >
             {#if f.type === 'number'}
               <button class="tiny" onclick={() => bump(f, -1)} aria-label="{nm} minus 1">−</button>
@@ -119,14 +126,14 @@
         {#if currencies.length > 1}
           <!-- Shows the one the buttons use (the first, until another is picked). -->
           <select class="tiny" value={cf?.id} onchange={(e) => (currency = e.currentTarget.value)} aria-label="Currency">
-            {#each currencies as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+            {#each currencies as c (c.id)}<option value={c.id}>{label(c)}</option>{/each}
           </select>
         {/if}
-        <button class="tiny" disabled={!!why} onclick={() => convert(true)} title={why || `Take it off their score, add it to their ${cf?.name}`}
-          >Score → {cf?.name}</button
+        <button class="tiny" disabled={!!why} onclick={() => convert(true)} title={why || `Take it off their score, add it to their ${cfName}`}
+          >Score → {cfName}</button
         >
-        <button class="tiny" disabled={!!why} onclick={() => convert(false)} title={why || `Take it off their ${cf?.name}, add it to their score`}
-          >{cf?.name} → Score</button
+        <button class="tiny" disabled={!!why} onclick={() => convert(false)} title={why || `Take it off their ${cfName}, add it to their score`}
+          >{cfName} → Score</button
         >
         <span class="for muted">for</span>
         {#each session.players as pl (pl.id)}
@@ -147,10 +154,11 @@
 {/if}
 
 <style>
+  /* (🏦 The game and ⇄ Convert share a line when there's room.) */
   .pt {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 4px 18px;
     margin-bottom: 6px;
     font-size: 12px;
   }

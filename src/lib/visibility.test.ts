@@ -8,6 +8,7 @@ import {
   MASK,
   maskedItemLabel,
   maskedItems,
+  maskedStatLabel,
   PANEL_VIEWER,
   panelViewer,
   setItemSeenBy,
@@ -153,6 +154,12 @@ describe('the masked words', () => {
     expect(maskedItems(g, held, HOST_VIEWER)[0].label).toBe('Skeleton key');
     expect(g.items!.map((d) => maskedItemLabel(g, d, PANEL_VIEWER))).toEqual(['Potion', '🔒 Item 1', '🔒 Item 2']);
     expect(g.items!.map((d) => maskedItemLabel(g, d, HOST_VIEWER))).toEqual(['Potion', 'Skeleton key', 'Treasure map']);
+  });
+
+  it('a host-only stat is "🔒 Counter N" to the one-window panel, numbered among the host-only ones', () => {
+    const fs = game().statFields!;
+    expect(fs.map((f) => maskedStatLabel(fs, f, PANEL_VIEWER))).toEqual(['HP', 'Class', '🔒 Counter 1', 'Gold', 'Pot', '🔒 Counter 2']);
+    expect(maskedStatLabel(fs, fs[5], HOST_VIEWER, 'The Boss: Boss HP')).toBe('The Boss: Boss HP');
   });
 
   it('statWords in one window: a host-only counter changed, with no name and no number', () => {

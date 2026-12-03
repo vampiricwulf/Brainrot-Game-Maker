@@ -310,9 +310,10 @@ try {
       (await gameLine.getByLabel('Pot', { exact: true }).inputValue()) === '500' &&
       (await gameLine.getByLabel('Boss: HP', { exact: true }).inputValue()) === '20' &&
       !lineText.includes('9') &&
-      lineText.includes('Mood 🔒') &&
+      !lineText.includes('Mood') &&
+      lineText.includes('🔒 Counter 2') &&
       lineText.includes('•••'),
-    `one window: 👥 Players’ 🏦 The game line has Pot 500 and Boss: HP 20, the host-only Mood as ••• (${lineText})`,
+    `one window: 👥 Players’ 🏦 The game line has Pot 500 and Boss: HP 20, the host-only Mood as “🔒 Counter 2” ••• (its name off stream too) (${lineText})`,
   );
   assert(
     !(await playersWin.locator('[data-place^="player:"]').getByText('Pot').count()),
@@ -552,10 +553,10 @@ try {
   await until(async () => (await saved()).settings?.plates === 'items', { timeout: 10_000, every: 100 });
   await page.getByRole('button', { name: /👹 Boss HP/ }).click();
   const boss = page.locator('[data-place^="stat:"]').nth(1);
-  assert((await boss.getByLabel('Boss HP: whose it is').inputValue()) === 'opponent', 'Boss HP is an opponent’s');
-  assert((await boss.getByLabel('Boss HP: the opponent’s name').inputValue()) === 'The Boss', 'named The Boss');
+  assert((await boss.getByLabel('The Boss: HP: whose it is').inputValue()) === 'opponent', 'Boss HP is an opponent’s');
+  assert((await boss.getByLabel('The Boss: HP: the opponent’s name').inputValue()) === 'The Boss', 'named The Boss');
   assert(
-    (await boss.getByLabel('Boss HP: where it shows').locator('option').allInnerTexts()).join(' | ') ===
+    (await boss.getByLabel('The Boss: HP: where it shows').locator('option').allInnerTexts()).join(' | ') ===
       'On a plate of its own | Everyone sees it | 🔒 Host only',
     'an opponent’s counter: a plate of its own, everyone, or the host only',
   );
@@ -566,7 +567,7 @@ try {
   await roundTabsIn(page).first().click();
   const headline = roundRulesIn(page).first().locator('[data-round-headline]');
   const options = await headline.locator('option').evaluateAll((els) => els.map((el) => el.textContent?.trim()));
-  assert(options.includes('Tickets') && !options.includes('Boss HP'), `it offers each player’s own Tickets, not the Boss’s HP (${options})`);
+  assert(options.includes('Tickets') && !options.some((o) => /HP/.test(o ?? '')), `it offers each player’s own Tickets, not the Boss’s HP (${options})`);
   await setRoundRule(page, '[data-round-headline]', tixId);
   const savedHeadline = async () => (await saved()).rounds?.[0]?.headline;
   await until(async () => (await savedHeadline()) === tixId, { timeout: 10_000, every: 100 });

@@ -1002,8 +1002,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   up mid-show is everyone's. Whose a value is (`owner`: each player or team, the game, an opponent) is a separate
   setting from who sees it, and a game's or an opponent's counter belongs to no seat. What a viewer may not see is said
   in the same words everywhere: an item is "an item" / "3 items" (on a card "🔒 an item"), a list offering the game's
-  items numbers it "🔒 Item 2" among the hidden ones, a value is "•••" (on the host's card until its 👁 Show, a peek in
-  that window only), and a change to a host-only counter is "a counter changed", with no name and no number. A
+  items numbers it "🔒 Item 2" among the hidden ones, a host-only stat or counter is "🔒 Counter 2" (numbered among the
+  host-only ones, in 👥 Players and ⇄ Convert), a value is "•••" (on the host's card until its 👁 Show secrets, a peek
+  in that window only, which shows the names too), and a change to a host-only counter is "a counter changed", with no name and no number. A
   host-only counter or a 🔒 item is never drawn on the score plates, as a game plate, a tools-row chip in one window, a
   stage right-click entry or a ✎ Set box's value; each step about one keeps a quiet text, which the Log says in one
   window, so a step taken with the audience window open stays masked once it closes. Selling back is a shop rule that asks the same question: a 🔒 item is never

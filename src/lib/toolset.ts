@@ -81,7 +81,7 @@ export const STAT_PRESETS: { label: string; make: () => StatField }[] = [
   {
     label: '👹 Boss HP (an opponent’s)',
     make: () => ({
-      ...newStatField('Boss HP'),
+      ...newStatField('HP'),
       start: 20,
       min: 0,
       max: 20,

@@ -116,6 +116,16 @@ export function maskedItemLabel(game: Game, def: ItemDef, viewer: Viewer): strin
   return `🔒 Item ${unseen.indexOf(def) + 1 || unseen.length + 1}`;
 }
 
+/**
+ * A stat as a list or card names it to `viewer`: its name (`name`: a counter's, "The Boss: HP"), or "🔒 Counter 2" for a
+ * host-only one it doesn't see (numbered among `fields`' host-only ones, so the host can still tell them apart).
+ */
+export function maskedStatLabel(fields: readonly StatField[], f: StatField, viewer: Viewer, name: string = f.name): string {
+  if (statSeenBy(f, viewer)) return name;
+  const unseen = fields.filter((x) => !statSeenBy(x, viewer));
+  return `🔒 Counter ${unseen.indexOf(f) + 1 || unseen.length + 1}`;
+}
+
 /** A stat's value as `viewer` may read it (`text`: as formatStat writes it), or "•••". */
 export const statText = (f: Pick<StatField, 'audience' | 'owner'>, text: string, viewer: Viewer, playerId?: Id): string =>
   statSeenBy(f, viewer, playerId) ? text : MASK;

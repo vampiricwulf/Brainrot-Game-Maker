@@ -7121,6 +7121,12 @@
     />
   {/if}
   {#if showPlayers}
+    <!-- One window: over the band under the stage, as wide as it is, its words in the title's ⓘ and Done beside ✕, so
+         the players' cards have the room (a few in sight at once on a laptop). -->
+    {@const them = pregameTeams ? 'teams' : 'players'}
+    {@const about = cardsOn
+      ? `Add, remove, rename, recolor and reorder ${them}; give and take their stats and items. Scores: click one in the host panel, or ✎ Set the score… on their menu.`
+      : `Add, remove, rename or recolor ${them}. To change a score, click it in the host panel.`}
     <!-- Every click, change or dropped row (a player dragged to a new place) in here ends a step (see commitRoster, in host/midgame.svelte.ts). -->
     <div
       class="backdrop"
@@ -7136,7 +7142,7 @@
     >
       <!-- Phone buzzer teams: each row is a team, as before the game (a new one is "Team 4", not "Player 4"). -->
       <div
-        class="modal"
+        class="modal players-modal"
         role="dialog"
         aria-modal="true"
         aria-label={pregameTeams ? 'Teams' : 'Players'}
@@ -7145,22 +7151,18 @@
         bind:this={midgame.playersBox}
       >
         <div class="row" data-head
-          ><h2 class="modal-title">{pregameTeams ? '👥 Teams' : '👥 Players'}</h2><span class="spacer"></span><button
+          ><h2 class="modal-title">{pregameTeams ? '👥 Teams' : '👥 Players'}</h2>{#if panelBox}<span class="muted about" title={about} aria-label={about}
+              >ⓘ</span
+            >{/if}<span class="spacer"></span>{#if panelBox}<button class="primary small" onclick={closePlayers}>Done</button>{/if}<button
             class="ghost modal-x"
             onclick={closePlayers}
             aria-label="Close"
             title="Close (Esc)">✕</button
           ></div
         >
+        {#if !panelBox}<p class="muted">{about}</p>{/if}
         {#if cardsOn}
-          {@const them = pregameTeams ? 'teams' : 'players'}
-          <p class="muted">
-            Add, remove, rename, recolor and reorder {them}; give and take their stats and items. Scores: click one in the host panel, or ✎ Set the score… on
-            their menu.
-          </p>
           <PlayersTools {game} {session} {selected} hide={!dual} />
-        {:else}
-          <p class="muted">Add, remove, rename or recolor {pregameTeams ? 'teams' : 'players'}. To change a score, click it in the host panel.</p>
         {/if}
         <PlayerList
           bind:players={session.players}
@@ -7224,7 +7226,7 @@
             {/each}
           </div>
         {/if}
-        <div class="modal-foot"><button class="primary" onclick={closePlayers}>Done</button></div>
+        {#if !panelBox}<div class="modal-foot"><button class="primary" onclick={closePlayers}>Done</button></div>{/if}
       </div>
     </div>
   {/if}
@@ -7999,8 +8001,18 @@
   }
   /* One window: ⚖ Game rules takes the panel's width (its fields' grids flow into more columns), so more of it shows in
      the band under the stage without scrolling. */
-  .backdrop.in-panel .rules-modal {
+  .backdrop.in-panel .rules-modal,
+  .backdrop.in-panel .players-modal {
     width: min(1180px, 100%);
+  }
+  /* 👥 Players over the band under the stage: tighter, so more players are in sight. */
+  .backdrop.in-panel .players-modal {
+    padding: 8px 12px;
+    gap: 4px;
+  }
+  .players-modal .about {
+    margin-left: 6px;
+    cursor: help;
   }
   /* ⚖ Rules mid-game: the round being played's own rules, above the game's. */
   .rules-modal .this-round h3 {

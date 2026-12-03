@@ -163,7 +163,7 @@ async function secretCard() {
     );
     await ann.getByLabel('Give Ann an item').selectOption('i_ring');
     await ann.getByLabel('Give Ann an item').selectOption({ label: 'Sword' });
-    await ann.getByRole('button', { name: 'Ann Doom plus 1' }).click();
+    await ann.getByRole('button', { name: 'Ann 🔒 Counter 1 plus 1' }).click();
     await p.waitForTimeout(200);
     // (What viewers can read on the card: its words, its tooltips and its boxes' values. Not its lists' choices, unseen
     // until one is opened: the ＋ Item… list names every item there is.)
@@ -183,6 +183,8 @@ async function secretCard() {
       .innerText();
     assert(
       !masked.includes('Cursed ring') &&
+        !masked.includes('Doom') &&
+        masked.includes('🔒 Counter 1') &&
         !/\b8\b/.test(masked) &&
         !(await ann.getByLabel('Ann Doom', { exact: true }).count()) &&
         masked.includes('Sword') &&
@@ -258,7 +260,7 @@ async function secretCard() {
     if ((await conv.getByRole('button', { name: 'Ann', exact: true }).getAttribute('aria-pressed')) !== 'true')
       await conv.getByRole('button', { name: 'Ann', exact: true }).click();
     await conv.getByLabel('Amount to convert').fill('5');
-    await conv.getByRole('button', { name: 'Doom → Score' }).click();
+    await conv.getByRole('button', { name: '🔒 Counter 1 → Score' }).click();
     await p.waitForTimeout(200);
     const converted = await hostPanelIn(p)
       .getByRole('button', { name: /^Last:/ })
@@ -2266,7 +2268,7 @@ try {
   // An item dragged onto another player's card (in 👥 Players) goes to them (scrolled into view: the window scrolls).
   await openCards();
   await secondCard.scrollIntoViewIfNeeded();
-  await dragBy(page, firstCard.locator('.it .nm', { hasText: 'Rubber duck' }), secondCard.locator('.row.head'));
+  await dragBy(page, firstCard.locator('.it .nm', { hasText: 'Rubber duck' }), secondCard.locator('.line .end'));
   assert((await secondCard.locator('.it .nm').allInnerTexts()).join().includes('Rubber duck'), 'an item dragged onto another player’s card goes to them');
   await closeCards();
   // Delete takes off the object whose card is open (Ctrl+Z brings it back); the host panel's list has their menu too.

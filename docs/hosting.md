@@ -67,7 +67,7 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 > **Single window shows viewers everything on screen**, including the players' typed answers once the answer is up, and
 > host notes (a hidden object goes by "🙈 Hidden object", never its name). A Final wager you type shows as dots, and its
 > box is empty once it's in (hold 👁 to check them: viewers see them while you hold it). A player's card keeps a 🔒
-> host-only stat's value and a 🔒 secret item's name off it until its 👁 Show. So **you don't see the answers before you
+> host-only stat's name and value and a 🔒 secret item's name off it until its 👁 Show secrets. So **you don't see the answers before you
 > reveal them** either ("Answer hidden"): keep the answer key at hand, or use the separate audience window, which shows
 > them only to you.
 
@@ -551,8 +551,9 @@ names (**🛒 Shop…** is on the tools row).
   (`J`), where you can jump the party anywhere.
 - **The map on stream** (`V`) shows only what viewers know.
 - **Split and regroup** parties (`G` regroups everyone here).
-- **Player cards** (`I`, or 🗂 by a name: in 👥 Players, under each row) show stats and inventory. In one window a 🔒 host-only stat's value and a 🔒 secret item's
-  name wait for the card's **👁 Show** (viewers see them then too: until then the item reads "🔒 an item", and its
+- **Player cards** (`I`, or 🗂 by a name: in 👥 Players, under each row) show stats and inventory. In one window a 🔒 host-only stat's name and value and a 🔒 secret item's
+  name wait for the card's **👁 Show secrets** (viewers see them then too: until then the stat reads "🔒 Counter 1" with
+  its value as •••, the item "🔒 an item", and its
   **＋ Item…** list numbers the secret items, "🔒 Item 1"). Its steps say "an item" ("Ann gives 2 items to Bob"), as do
   the points it gives in the 📜 log, picking one up, dropping one (on the stage it's "📦 🔒 an item") and the buttons of
   an object, a space or a wheel slice that give or take one. A change to a 🔒 host-only stat reads "a counter changed",

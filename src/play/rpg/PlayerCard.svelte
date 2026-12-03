@@ -16,11 +16,11 @@
   import { menuOf, showMenu } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
   import { describeAction } from '../../lib/actions';
-  import { itemSeenBy, itemWords, maskedItemLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWhere } from '../../lib/visibility';
+  import { itemSeenBy, itemWords, maskedItemLabel, maskedStatLabel, PANEL_VIEWER, panelViewer, statSeenBy, statShows } from '../../lib/visibility';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { newId, type BoardGameRound, type BoardGameState, type Game, type Player, type Session, type World, type WorldState } from '../../lib/model';
-  import { entryName, giveItem, inventory, itemDef, logged, playerFields, statValue } from '../../lib/toolset';
+  import { entryName, giveItem, inventory, itemDef, logged, playerFields, statFields, statValue } from '../../lib/toolset';
   import InlineAsk from '../host/InlineAsk.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
   import { bumpStat, count, dropEntry, giveEntry, setStatNow, useEntry } from './hostops';
@@ -73,6 +73,21 @@
    */
   const secretItem = (item: string | null | undefined) => !itemSeenBy(itemDef(game, item), PANEL_VIEWER, p.id);
   const hostOnly = (f: (typeof fields)[number]) => !statSeenBy(f, PANEL_VIEWER, p.id);
+  /**
+   * A stat's name as the card says it: in one window a 🔒 host-only one is "🔒 Counter 1" until 👁 Show secrets (its
+   * name, too, is kept off stream), numbered among the game's host-only stats as 👥 Players' 🏦 The game line has them.
+   */
+  const allFields = $derived(statFields(game));
+  const statLabel = (f: (typeof fields)[number]) => maskedStatLabel(allFields, f, viewer);
+  /** Where a stat shows, in the editor's Shows words. */
+  const statWhereWords = (f: (typeof fields)[number]) =>
+    ({
+      plates: 'on the plates and the stats strip',
+      'plates-sheet': 'on the plates (the player sheet otherwise)',
+      hud: 'on the stats strip',
+      sheet: 'on the player sheet',
+      hidden: 'host only',
+    })[statShows(f)];
   /** `n` of an item in a step's quiet words: "an item", "2 items" for a secret one. */
   const quietly = (item: string | null | undefined, n: number, made?: string) => itemWords(game, item, n, PANEL_VIEWER, made, p.id);
   /** What the card calls an entry: a secret one, masked, never by its name (“🔒 an item”). */
@@ -217,109 +232,68 @@
   ondragleave={(e) => !cardEl?.contains(e.relatedTarget as Node) && dropHover.at === `player:${p.id}` && (dropHover.at = null)}
   ondrop={dropItem}
 >
-  <!-- (Their row above has their name and score.) -->
-  <div class="row head" data-player-id={p.id}>
-    <span class="spacer"></span>
-    {#if pos && st}
-      {@const w = st}
-      <button
-        class="tiny"
-        class:on={pos.down}
-        title="Knocked out (shown grey and tipped over)"
-        aria-label="{name} knocked out"
-        aria-pressed={!!pos.down}
-        onclick={() => logged(session, `${name} ${pos.down ? 'gets up' : 'is knocked out'}`, () => (w.positions[p.id].down = !pos.down))}>💫</button
-      >
-      <button
-        class="tiny"
-        class:on={pos.hidden}
-        title="Hide their avatar from the screen"
-        aria-label="Hide {name}'s avatar"
-        aria-pressed={!!pos.hidden}
-        onclick={() => logged(session, `${name} ${pos.hidden ? 'shown' : 'hidden'}`, () => (w.positions[p.id].hidden = !pos.hidden))}>🫥</button
-      >
-    {/if}
-    {#if hasSecrets}
-      <!-- One window: the host-only stats' values and the secret items' names, here only when asked for. -->
-      <button
-        class="tiny"
-        class:on={unmasked}
-        aria-pressed={unmasked}
-        title={unmasked ? 'Hide the host-only stats and secret items again' : 'Shows their host-only stats and secret items here (viewers see them too)'}
-        onclick={() => (unmasked = !unmasked)}>{unmasked ? '🙈 Hide' : '👁 Show'}</button
-      >
-    {/if}
-    <button
-      class="tiny"
-      title="Show {p.name}'s sheet on screen (Shift+I: the selected player's)"
-      onclick={() => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: p.id })}>📺 Show sheet</button
-    >
-  </div>
-  {#if fields.length}
-    <!-- Two stats a line (name, value, name, value), so a card stays short. -->
-    <div class="stats">
-      {#each fields as f (f.id)}
-        {@const v = statValue(game, session, p.id, f)}
-        <span class="k" title="{f.name}: {hostOnly(f) ? 'host only' : statWhere(f) === 'sheet' ? 'on the player sheet' : 'on the stats strip'}">
-          {f.name}{hostOnly(f) ? ' 🔒' : ''}
-        </span>
-        <span class="v">
-          {#if !statSeenBy(f, viewer, p.id)}
-            <!-- One window: its value stays off stream (± still work, unseen) until 👁 Show. -->
-            {#if f.type === 'number'}<button class="tiny" onclick={() => bump(f.id, -1)} aria-label="{p.name} {f.name} minus 1">−</button>{/if}
-            <span class="hid" title="Host only: 👁 Show shows it (viewers see it too)">•••</span>
-            {#if f.type === 'number'}<button class="tiny" onclick={() => bump(f.id, 1)} aria-label="{p.name} {f.name} plus 1">+</button>{/if}
-          {:else if f.type === 'number'}
-            <button class="tiny" onclick={() => bump(f.id, -1)} aria-label="{p.name} {f.name} minus 1">−</button>
-            <!-- Its max is in the tooltip (the stats strip's bar shows it too): the box fits beside the next stat's name. -->
-            <input
-              class="sn"
-              type="number"
-              value={v}
-              aria-label="{p.name} {f.name}"
-              title={f.max === undefined ? undefined : `Up to ${f.max}`}
-              onchange={(e) => {
-                // Emptied (to type another): the stat stays as it was.
-                if (e.currentTarget.value.trim()) set(f.id, e.currentTarget.value);
-                // Kept within min and max: the box shows what it became (even when that's what it was).
-                e.currentTarget.value = String(statValue(game, session, p.id, f));
-              }}
-              onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            />
-            <button class="tiny" onclick={() => bump(f.id, 1)} aria-label="{p.name} {f.name} plus 1">+</button>
-          {:else if f.type === 'checkbox'}
-            <input type="checkbox" checked={!!v} onchange={(e) => set(f.id, e.currentTarget.checked)} aria-label="{p.name} {f.name}" />
-          {:else if f.type === 'tags'}
-            <input
-              class="txt"
-              value={Array.isArray(v) ? v.join(', ') : ''}
-              placeholder="tag, tag"
-              aria-label="{p.name} {f.name}"
-              onchange={(e) =>
-                set(f.id, [
-                  ...new Set(
-                    e.currentTarget.value
-                      .split(',')
-                      .map((t) => t.trim())
-                      .filter(Boolean),
-                  ),
-                ])}
-            />
-          {:else}
-            <input class="txt" value={String(v)} aria-label="{p.name} {f.name}" onchange={(e) => set(f.id, e.currentTarget.value)} />
-          {/if}
-        </span>
-      {/each}
-    </div>
-  {/if}
-  <div class="inv">
+  <!-- (Their row above has their name and score.) One line, wrapping as it must: their stats (a narrow box each), their
+       items (a chip each, its buttons beside it), ＋ Item…, then 💫 🫥 👁 📺 at its end. So in one window, where 👥 Players
+       has the band under the stage, a player takes a line or two and several are in sight at once. -->
+  <div class="line" data-player-id={p.id}>
+    {#each fields as f (f.id)}
+      {@const v = statValue(game, session, p.id, f)}
+      {@const nm = statLabel(f)}
+      <span class="st" data-stat={f.id}>
+        <span class="k" title="{nm}: {hostOnly(f) ? 'host only' : statWhereWords(f)}">{nm}{hostOnly(f) && nm === f.name ? ' 🔒' : ''}</span>
+        {#if !statSeenBy(f, viewer, p.id)}
+          <!-- One window: its value stays off stream (± still work, unseen) until 👁 Show secrets. -->
+          {#if f.type === 'number'}<button class="tiny" onclick={() => bump(f.id, -1)} aria-label="{p.name} {nm} minus 1">−</button>{/if}
+          <span class="hid" title="Host only: 👁 Show secrets shows it (viewers see it too)">•••</span>
+          {#if f.type === 'number'}<button class="tiny" onclick={() => bump(f.id, 1)} aria-label="{p.name} {nm} plus 1">＋</button>{/if}
+        {:else if f.type === 'number'}
+          <button class="tiny" onclick={() => bump(f.id, -1)} aria-label="{p.name} {nm} minus 1">−</button>
+          <!-- Its max is in the tooltip (the stats strip's bar shows it too). -->
+          <input
+            class="sn"
+            type="number"
+            value={v}
+            aria-label="{p.name} {nm}"
+            title={f.max === undefined ? undefined : `Up to ${f.max}`}
+            onchange={(e) => {
+              // Emptied (to type another): the stat stays as it was.
+              if (e.currentTarget.value.trim()) set(f.id, e.currentTarget.value);
+              // Kept within min and max: the box shows what it became (even when that's what it was).
+              e.currentTarget.value = String(statValue(game, session, p.id, f));
+            }}
+            onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+          <button class="tiny" onclick={() => bump(f.id, 1)} aria-label="{p.name} {nm} plus 1">＋</button>
+        {:else if f.type === 'checkbox'}
+          <input type="checkbox" checked={!!v} onchange={(e) => set(f.id, e.currentTarget.checked)} aria-label="{p.name} {nm}" />
+        {:else if f.type === 'tags'}
+          <input
+            class="txt"
+            value={Array.isArray(v) ? v.join(', ') : ''}
+            placeholder="tag, tag"
+            aria-label="{p.name} {nm}"
+            onchange={(e) =>
+              set(f.id, [
+                ...new Set(
+                  e.currentTarget.value
+                    .split(',')
+                    .map((t) => t.trim())
+                    .filter(Boolean),
+                ),
+              ])}
+          />
+        {:else}
+          <input class="txt" value={String(v)} aria-label="{p.name} {nm}" onchange={(e) => set(f.id, e.currentTarget.value)} />
+        {/if}
+      </span>
+    {/each}
     {#each items as e (e.id)}
       {@const def = itemDef(game, e.item)}
       {@const hid = !itemSeenBy(def, viewer, p.id)}
       {@const about = hid ? undefined : (def?.hostNotes ?? def?.description)}
       {@const shown = shownName(e)}
-      <div
-        class="row it"
+      <span
+        class="it"
         role="group"
         aria-label={shown}
         oncontextmenu={(ev) =>
@@ -361,13 +335,13 @@
           }}
           ondragend={dragDone}
           role="presentation"
-          title="{shown}{about ? `: ${about}` : ''}{hid ? ' (👁 Show shows it, viewers see it too)' : ''} · drag onto another player’s card to give it{pos
-            ? ' (⬇ drops it on their screen)'
-            : ''}"
+          title="{shown}{about ? `: ${about}` : ''}{hid
+            ? ' (👁 Show secrets shows it, viewers see it too)'
+            : ''} · drag onto another player’s card to give it{pos ? ' (⬇ drops it on their screen)' : ''}"
         >
           {shown}{e.qty > 1 ? ` ×${e.qty}` : ''}{secretItem(e.item) && !hid ? ' 🔒' : ''}
         </span>
-        <!-- The buttons stay together: on the name's line, or all on the next one. -->
+        <!-- The buttons stay together, beside the name. -->
         <span class="acts">
           {#if def?.wearable}
             <button class="tiny" class:on={e.equipped} aria-pressed={!!e.equipped} onclick={() => wear(e, def.name)}>
@@ -388,7 +362,7 @@
             />
           {/if}
           <select
-            class="tiny"
+            class="tiny give"
             aria-label="Give {shown} to"
             onchange={(ev) => {
               const to = ev.currentTarget.value;
@@ -414,17 +388,7 @@
             onclick={() => remove(e.id)}>🗑</button
           >
         </span>
-      </div>
-      {#if using === e.id && def?.onUse?.length}
-        <InlineAsk
-          text={hid
-            ? `${name} uses ${shown} (👁 Show says what it does). ${def.wearable ? 'Use it?' : 'Use it up?'}`
-            : `${name} uses ${def.name}: ${def.onUse.map((a) => describeAction(game, a, 'use', teams, hide ? bs : undefined, masked)).join(', ')}. ${def.wearable ? 'Use it?' : 'Use it up?'}`}
-          ok="Use"
-          onok={() => use(e.id)}
-          oncancel={() => (using = null)}
-        />
-      {/if}
+      </span>
     {/each}
     <select
       class="tiny add"
@@ -441,10 +405,63 @@
       {#each game.items ?? [] as it (it.id)}<option value={it.id}>{maskedItemLabel(game, it, viewer)}</option>{/each}
       <option value="*">Something else…</option>
     </select>
-    {#if naming}
-      <InlineAsk field="Name of the item" ok="Give" onok={giveMadeUp} oncancel={() => (naming = false)} />
-    {/if}
+    <span class="end">
+      {#if pos && st}
+        {@const w = st}
+        <button
+          class="tiny"
+          class:on={pos.down}
+          title="Knocked out (shown grey and tipped over)"
+          aria-label="{name} knocked out"
+          aria-pressed={!!pos.down}
+          onclick={() => logged(session, `${name} ${pos.down ? 'gets up' : 'is knocked out'}`, () => (w.positions[p.id].down = !pos.down))}>💫</button
+        >
+        <button
+          class="tiny"
+          class:on={pos.hidden}
+          title="Hide their avatar from the screen"
+          aria-label="Hide {name}'s avatar"
+          aria-pressed={!!pos.hidden}
+          onclick={() => logged(session, `${name} ${pos.hidden ? 'shown' : 'hidden'}`, () => (w.positions[p.id].hidden = !pos.hidden))}>🫥</button
+        >
+      {/if}
+      {#if hasSecrets}
+        <!-- One window: the host-only stats' names and values and the secret items' names, here only when asked for. -->
+        <button
+          class="tiny"
+          class:on={unmasked}
+          aria-pressed={unmasked}
+          title={unmasked
+            ? 'Hide the host-only stats and secret items again'
+            : 'Shows their host-only stats and secret items here: this panel is on stream, so viewers see them too'}
+          onclick={() => (unmasked = !unmasked)}>{unmasked ? '🙈 Hide secrets' : '👁 Show secrets'}</button
+        >
+      {/if}
+      <button
+        class="tiny"
+        title="Show {p.name}'s sheet on screen (Shift+I: the selected player's)"
+        onclick={() => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: p.id })}>📺 Show sheet</button
+      >
+    </span>
   </div>
+  {#each items as e (e.id)}
+    {@const def = itemDef(game, e.item)}
+    {#if using === e.id && def?.onUse?.length}
+      {@const hid = !itemSeenBy(def, viewer, p.id)}
+      {@const shown = shownName(e)}
+      <InlineAsk
+        text={hid
+          ? `${name} uses ${shown} (👁 Show secrets says what it does). ${def.wearable ? 'Use it?' : 'Use it up?'}`
+          : `${name} uses ${def.name}: ${def.onUse.map((a) => describeAction(game, a, 'use', teams, hide ? bs : undefined, masked)).join(', ')}. ${def.wearable ? 'Use it?' : 'Use it up?'}`}
+        ok="Use"
+        onok={() => use(e.id)}
+        oncancel={() => (using = null)}
+      />
+    {/if}
+  {/each}
+  {#if naming}
+    <InlineAsk field="Name of the item" ok="Give" onok={giveMadeUp} oncancel={() => (naming = false)} />
+  {/if}
 </div>
 
 <style>
@@ -456,10 +473,6 @@
     border-left: 2px solid var(--c);
     padding: 2px 0 2px 8px;
     font-size: 12px;
-  }
-  /* (Their 💫 🫥 👁 📺 on one line.) */
-  .head {
-    flex-wrap: nowrap;
   }
   /* A dragged item would go to them. */
   .pc.drop-on {
@@ -477,73 +490,64 @@
         0 0 18px var(--c);
     }
   }
-  .it .nm[draggable='true'] {
-    cursor: grab;
-  }
-  .row {
+  .line {
     display: flex;
     align-items: center;
-    gap: 4px;
     flex-wrap: wrap;
+    gap: 4px 10px;
   }
-  .stats {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 3px 4px;
+  /* A stat: its name, then − box ＋ (a narrow box: numbers are short). */
+  .st {
+    display: inline-flex;
     align-items: center;
+    gap: 2px;
   }
   .k {
-    max-width: 64px;
+    max-width: 110px;
+    margin-right: 2px;
     opacity: 0.85;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The second stat on a line stands apart from the first. */
-  .k:nth-child(4n + 3) {
-    margin-left: 6px;
-  }
-  .v {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    min-width: 0;
-  }
-  /* A host-only stat's value, in one window until 👁 Show: where its box would be. */
+  /* A host-only stat's value, in one window until 👁 Show secrets: where its box would be. */
   .hid {
-    flex: 1;
-    min-width: 24px;
+    min-width: 44px;
     text-align: center;
     opacity: 0.7;
   }
-  /* A stat's number: − and + do what the box's spinners would, so they're hidden (they'd cover the number). */
+  /* A stat's number: − and ＋ do what the box's spinners would, so they're hidden (they'd cover the number). */
   .sn {
-    flex: 1;
-    min-width: 24px;
+    width: 52px;
     padding: 1px 3px;
     appearance: textfield;
   }
   .sn::-webkit-inner-spin-button {
     display: none;
   }
-  .v .tiny {
+  .st .tiny {
     padding: 1px 4px;
   }
   .txt {
-    flex: 1;
-    min-width: 0;
+    width: 110px;
     padding: 1px 4px;
   }
   .tiny {
     font-size: 12px;
     padding: 1px 6px;
   }
-  .inv {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    border-top: 1px solid var(--border);
-    padding-top: 3px;
+  /* An item: a chip with its buttons. */
+  .it {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 1px 2px 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  .it .nm[draggable='true'] {
+    cursor: grab;
   }
   .qty {
     width: 44px;
@@ -551,8 +555,8 @@
   }
   /* A long name is cut short (it's in full in its tooltip). */
   .nm {
-    flex: 1;
-    min-width: 60px;
+    min-width: 30px;
+    max-width: 160px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -560,18 +564,21 @@
   .acts {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    margin-left: auto;
-  }
-  /* A long item or player name never widens the card (the Give → list gets narrower). */
-  .add,
-  .acts {
-    max-width: 100%;
-  }
-  .acts select {
+    gap: 3px;
     min-width: 0;
   }
+  /* A long player name never widens the chip (the Give → list gets narrower). */
+  .give {
+    min-width: 0;
+    max-width: 90px;
+  }
   .add {
-    align-self: flex-start;
+    max-width: 130px;
+  }
+  /* 💫 🫥 👁 📺 at the line's end (on its own line's right when it wraps). */
+  .end {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: auto;
   }
 </style>

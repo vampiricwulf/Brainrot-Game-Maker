@@ -34,6 +34,7 @@ import { jeopardyGame } from './testgame';
 import { addScreenBeside, newWorld } from './rpg';
 import {
   addStat,
+  counterName,
   buy,
   clampStat,
   closeClue,
@@ -1481,13 +1482,14 @@ describe('Forge Phase 1: the editor’s Stats & items rows', () => {
 
   it('offers 🎟 Tickets, ❤ Lives, 🏦 Pot and 👹 Boss HP, each as loading keeps it; Gold stays the second', () => {
     const names = STAT_PRESETS.map((p) => p.make().name);
-    expect(names).toEqual(expect.arrayContaining(['Tickets', 'Lives', 'Pot', 'Boss HP']));
+    expect(names).toEqual(expect.arrayContaining(['Tickets', 'Lives', 'Pot', 'HP']));
     expect(STAT_PRESETS[1].make().name).toBe('Gold');
     const make = (name: string) => STAT_PRESETS.find((p) => p.make().name === name)!.make();
     expect(make('Tickets')).toMatchObject({ type: 'number', onPlates: true, neverDown: true, currency: true, symbol: '🎟' });
     expect(make('Lives')).toMatchObject({ type: 'number', onPlates: true, display: 'hearts' });
     expect(make('Pot')).toMatchObject({ owner: 'game', onPlates: true });
-    expect(make('Boss HP')).toMatchObject({ owner: 'opponent', opponent: 'The Boss', onPlates: true });
+    expect(STAT_PRESETS.at(-1)!.make()).toMatchObject({ name: 'HP', owner: 'opponent', opponent: 'The Boss', onPlates: true });
+    expect(counterName(STAT_PRESETS.at(-1)!.make())).toBe('The Boss: HP');
     const game = newGame();
     game.statFields = STAT_PRESETS.map((p) => p.make());
     expect(kept(game).statFields).toEqual(game.statFields);

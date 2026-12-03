@@ -46,6 +46,12 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window, a clue's status line says "Answer hidden (one window: check your 🖨 answer key)", and the 🖨 answer key there is a link: it opens the sheet in a window of its own (keep that one off your stream), with **📄 Save** beside it to save it as a file. (2b55ef15, c51b6843, b151b2fc, 89cdbb17)
 - The desktop app's audience and scores windows: the cursor, the ✕ and drag strip, and the "Host window closed" notice now come and go together, once the mouse has been still for 2 seconds, and that notice sits in the strip instead of a bar of its own. (97f186d3, 89cdbb17)
 - ❔ Help's keys window lists where things went: **🆕 What moved lately** has the ★ picker chip, 🏁 Roll-off, 🏅 Rank on the tools row and no 📊 Scoreboard button (`S` still), ⚖ Rules' This round, and in the editor ⚖ This round's rules with its ⚖ Game rules… link, 📊 Stats & items' Shows select, ± Starting values and a question's ＋ also gives / 🎁 Also gives. Its filter finds 👥 Their stats & items, 🏁 Roll-off and Who picks next by their old names, and its Renamed line has Spent in shops, 🔢 Change a counter and 🔒 Host only too, and its During the game list has a player's whole right-click menu, ⏭ `Shift+P`, dragging an item between score plates, a game counter's plate menu and the 🏦 chip, 🛒 Shop… and 📺 Show answers. (5003216e, 699bccf1)
+- **👥 Players in one window** has room for the players: it takes the band under the stage's whole width, its words are in the title's ⓘ and **Done** sits beside ✕, and each player's stats (narrow boxes), items (a chip each, with **Give →** and 🗑), **＋ Item…**, **👁 Show secrets** and **📺 Show sheet** share one line, so three players are in sight on a 1280×720 laptop where one was. 🏦 The game and ⇄ Convert share a line too.
+- The 👹 Boss HP preset's counter is named **HP**, so it reads "The Boss: HP" on its plate and menus, not "The Boss: Boss HP".
+
+### Fixed
+
+- In one window, 👥 Players named a 🔒 host-only stat ("Doom 🔒") on a player's card, on 🏦 The game line and on ⇄ Convert's buttons: it's **🔒 Counter 1** there now (numbered among the host-only ones) until **👁 Show secrets**, as a secret item is "🔒 Item 1".
 
 ### Removed
 

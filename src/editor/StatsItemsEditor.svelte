@@ -28,6 +28,7 @@
     setStatOwner,
     setStatType,
     STAT_PRESETS,
+    counterName,
     shopCurrency,
     shopCurrencyGone,
     SCORE_CURRENCY,
@@ -377,8 +378,8 @@
   {/if}
   <div class="presets">
     {#each STAT_PRESETS as p (p.label)}
-      {@const name = p.make().name}
-      {@const added = game.statFields?.some((f) => f.name.trim().toLowerCase() === name.toLowerCase())}
+      {@const name = counterName(p.make())}
+      {@const added = game.statFields?.some((f) => counterName(f).trim().toLowerCase() === name.toLowerCase())}
       <button class="small" onclick={() => addField(p.make())} disabled={added} title={added ? `This game has a stat called ${name}` : undefined}
         >＋ {p.label}</button
       >
@@ -424,7 +425,7 @@
             >Owner<select
               value={f.owner ?? ''}
               onchange={(e) => setStatOwner(game, f, (e.currentTarget.value || undefined) as StatField['owner'])}
-              aria-label="{f.name}: whose it is"
+              aria-label="{counterName(f)}: whose it is"
               title="Each player (or team) has their own; or the whole game has one (a pot), or an opponent everyone plays against (a boss’s HP): those two get a plate of their own"
             >
               <option value="">Each player or team</option>
@@ -443,7 +444,7 @@
                   if (v.trim()) f.opponent = v;
                   else delete f.opponent;
                 }}
-                aria-label="{f.name}: the opponent’s name"
+                aria-label="{counterName(f)}: the opponent’s name"
               /></label
             >
           {/if}
@@ -530,7 +531,7 @@
             >Shows<select
               value={statShows(f)}
               onchange={(e) => setShows(f, e.currentTarget.value as StatShows)}
-              aria-label="{f.name}: where it shows"
+              aria-label="{counterName(f)}: where it shows"
               data-shows
             >
               {#each f.owner ? COUNTER_SHOWS : SHOWS as [v, words] (v)}<option value={v}>{words}</option>{/each}
