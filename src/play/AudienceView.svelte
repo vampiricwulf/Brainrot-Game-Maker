@@ -51,7 +51,7 @@
   import { autoPlay } from '../lib/audioout.svelte';
   import { cuesAfter, soonLeft as soonLeftAt, tileToolUp, type Live, type SoundCue, type StageAction } from '../lib/live';
   import { plateCenter, plateWidth, wagersIn } from './flow';
-  import { BlipWatch, plateDiffs, popParts, sameStep } from './platediff.svelte';
+  import { BlipWatch, plateDiffs, popWords, sameStep } from './platediff.svelte';
   import { gamePlates } from '../lib/toolset';
   import { autofit } from '../lib/autofit';
   import QuestionBand from './QuestionBand.svelte';
@@ -1342,7 +1342,7 @@
   >
     {#each stagePops as p (p.id)}
       {@const at = popsOnBar ? popX(p.playerId) : null}
-      {@const more = changesHere && p.playerId ? popParts(p.playerId, p.at, plateDiffs.recent) : []}
+      {@const more = changesHere && p.playerId ? popWords(p, plateDiffs.recent) : []}
       <div
         class="pop"
         class:anchored={at !== null}

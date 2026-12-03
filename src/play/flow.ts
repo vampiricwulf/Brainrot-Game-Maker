@@ -1,11 +1,12 @@
 // Small rules of hosting a board game (Jeopardy-style), kept apart from Play.svelte so they can be tested: when the
 // countdown stops, how score pops are worded and where they go.
 import type { Overlay, Pop } from '../lib/live';
-import { compactPoints, formatPoints, wordSymbol, type Game, type Player, type ScoreEvent, type Session } from '../lib/model';
-import { rewardParts } from '../lib/rewards';
+import { compactPoints, formatPoints, wordSymbol, type Game, type Gain, type Player, type ScoreEvent, type Session } from '../lib/model';
+import { rewardFields, rewardParts } from '../lib/rewards';
 import { nameList } from '../lib/session';
 import { medal, ordinal } from '../lib/rank';
-import type { PlateThing } from '../lib/toolset';
+import { itemDef, type PlateThing } from '../lib/toolset';
+import { itemSeenBy, shownStats, STAGE_VIEWER } from '../lib/visibility';
 
 /**
  * The countdown has done its job: a right answer during a clue (or the tiebreaker), or the answer going up. A wrong
@@ -66,7 +67,17 @@ export function groupPops(
     if (list.length === 1) {
       const p = players.find((x) => x.id === list[0].playerId)!;
       const a = amount(delta, list);
-      out.push({ text: a ? `${p.name} ${a}` : p.name, who: p.name, amount: a, color: p.color, playerId: p.id, ...(verdict && { verdict }) });
+      // (🎁 What came with it on their plate, said by the host: the same in every window, whatever each saw change.)
+      const moves = game && verdict === 'right' ? list.flatMap((e) => gainMoves(game, p.id, e.gain)) : undefined;
+      out.push({
+        text: a ? `${p.name} ${a}` : p.name,
+        who: p.name,
+        amount: a,
+        color: p.color,
+        playerId: p.id,
+        ...(verdict && { verdict }),
+        ...(moves && { moves }),
+      });
       continue;
     }
     const everyone = list.length === players.length && players.length > 2;
@@ -75,6 +86,30 @@ export function groupPops(
     const who = everyone ? 'Everyone' : names.length > 40 ? `${list.length} players` : names;
     const a = amount(delta, list);
     out.push({ text: a ? `${who} ${a}` : who, who, amount: a, color: groupColor, ...(verdict && { verdict }) });
+  }
+  return out;
+}
+
+/**
+ * What a right answer's 🎁 reward (`gain`) puts on player `playerId`'s plate row, by chip, as plateMoves says a change
+ * ("🎟 +2", "Mario +1"): only what the row shows viewers (plateThings: a counter on the score plates, items unless the
+ * plates show nothing; never a host-only counter or a 🔒 secret item). The host puts them on the pop (Pop.moves), so the
+ * stage, the audience window and the ▭ scores window all say the same, one opened or reloaded after the award too.
+ */
+export function gainMoves(game: Game, playerId: string, gain: Gain | undefined): PlateMove[] {
+  const show = game.settings.plates;
+  if (!gain || show === 'none') return [];
+  const out: PlateMove[] = [];
+  if (show !== 'items') {
+    const onPlates = new Set(shownStats(game, STAGE_VIEWER, 'sheet', playerId).flatMap((f) => (f.onPlates && f.type === 'number' ? [f.id] : [])));
+    for (const s of gain.stats ?? []) {
+      const f = rewardFields(game).find((x) => x.id === s.field);
+      if (f && s.amount && onPlates.has(f.id)) out.push({ id: f.id, what: f.symbol || f.name, d: s.amount });
+    }
+  }
+  for (const it of gain.items ?? []) {
+    const def = itemDef(game, it.item);
+    if (def && it.qty && itemSeenBy(def, STAGE_VIEWER, playerId)) out.push({ id: `item:${def.id}`, what: def.name, d: it.qty });
   }
   return out;
 }

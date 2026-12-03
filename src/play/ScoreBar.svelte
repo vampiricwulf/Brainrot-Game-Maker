@@ -27,7 +27,7 @@
   import { secondClick } from '../lib/oneshot';
   import { calmHere, fade, fly } from '../lib/motion.svelte';
   import { ScoreTicker } from './scoretick.svelte';
-  import { BlipWatch, changeWords, plateDiffs, popParts, SAME_STEP_MS, sameStep } from './platediff.svelte';
+  import { BlipWatch, changeWords, plateDiffs, popWords, SAME_STEP_MS, sameStep } from './platediff.svelte';
 
   let {
     game,
@@ -284,7 +284,7 @@
       {#if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}
       {#if ticks.includes(p.id)}<span class="tick" title="Wager in">✔</span>{/if}
       {#each popOf(p.id) as pp (pp.id)}
-        {@const more = popParts(p.id, pp.at, plateDiffs.recent, head?.id)}
+        {@const more = popWords(pp, plateDiffs.recent, head?.id)}
         <!-- An answer judged: ✔ / ✘ first, on green or red, the name a chip in its colour inside. -->
         <span
           class="pop anchored"

@@ -29,6 +29,12 @@ export interface Pop {
    * 🎟 +1", platediff.svelte.ts). An older host's pops have none.
    */
   at?: number;
+  /**
+   * 🎁 What the right answer also gave on its player's plate row, by chip ("🎟 +1", "Mario +1": flow.ts gainMoves), as
+   * viewers may see it: put on by the host, so every window says the same, one opened or reloaded after the award too.
+   * With it, a window says these instead of the changes it saw itself; without it (an older host's pop), what it saw.
+   */
+  moves?: { id: string; what: string; d: number }[];
 }
 
 /** Countdown clock. Time is computed from timestamps so both windows agree without ticking messages. */
