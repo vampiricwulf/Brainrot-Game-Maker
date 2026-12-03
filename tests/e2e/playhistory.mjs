@@ -337,6 +337,17 @@ try {
     (await isUsed(0)) && (await toast()).startsWith('Category 1 $200 used up · Ctrl+Z or ↶ Reopen opens it again'),
     `with the answer shown, Esc uses the tile up, saying how to get it back (${await toast()})`,
   );
+  // The toast goes as soon as another tile opens (put back with Esc, nothing given: no step).
+  await page.waitForTimeout(1100);
+  await tile(2).click();
+  await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
+  // (Well before the toast's own time is up, about 4 s.)
+  await until(async () => (await toastsIn(page).filter({ hasText: 'used up' }).count()) === 0, { timeout: 1000, every: 100 });
+  assert((await toastsIn(page).filter({ hasText: 'used up' }).count()) === 0, 'the “used up” toast goes once another tile opens');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => /pick a tile|Who picks first/i.test(document.querySelector('.panel .status')?.textContent ?? ''));
+  assert(!(await isUsed(2)), 'that tile, put back with nothing given, is still to play');
+  await page.waitForTimeout(1100);
   await page.keyboard.press('Control+z');
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer is showing'));
   await page.keyboard.press('Shift+Escape');

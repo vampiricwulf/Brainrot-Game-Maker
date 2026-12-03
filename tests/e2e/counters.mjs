@@ -516,7 +516,9 @@ try {
     await page.getByRole('button', { name: '↩ Put back (keep tile)' }).first().waitFor();
     const rowsAfter = await playerRowsIn(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).join());
     assert(
-      Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1 && (await playerRowsIn(page).first().locator('[data-headline]').count()) === 1,
+      Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1 &&
+        (await playerRowsIn(page).first().locator('[data-headline]').count()) === 1 &&
+        rowsBefore === rowsAfter,
       `in a clue too, and the stage keeps its size (rows ${rowsBefore} on the board, ${rowsAfter} in the clue)`,
     );
     await page.keyboard.press('Escape');
