@@ -1058,8 +1058,14 @@
   .sub {
     margin: 0;
   }
+  /* As wide as its longest option, but never wider than the page (a phone's 390 px): the select gives way. */
   .plates-block .plates {
     align-self: flex-start;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .plates-block .plates select {
+    max-width: 100%;
   }
   .host-starts summary {
     cursor: pointer;
