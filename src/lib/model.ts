@@ -876,7 +876,10 @@ export interface Category {
   imageFit?: 'contain' | 'cover';
   /** Show the name on top of the image. */
   showTitleOverImage?: boolean;
-  /** 🎁 What a right answer on its tiles also gives, over the row's (a tile's own wins: clueOnRight). No editor yet. */
+  /**
+   * 🎁 What a right answer on its tiles also gives, over the row's (a tile's own wins: clueOnRight). Set from its header's
+   * "＋ also gives" chip on the Round page (or its menu's 🎁 Also gives…); never `[]` (none: left out, the rows' go).
+   */
   onRight?: Action[];
 }
 
@@ -2041,10 +2044,11 @@ export const isRewardAction = (a: Action): boolean => (a.do === 'stat' && a.op =
 
 /**
  * 🎁 What a right answer on a tile also gives: the tile's own (`[]` or null: none, the row's ignored), else its
- * category's, else its row's. Only counters added to and items given (isRewardAction).
+ * category's (an empty one: as the row's, as its editor says), else its row's. Only counters added to and items given
+ * (isRewardAction).
  */
 export function clueOnRight(round: BoardRound, cat: Pick<Category, 'onRight'> | undefined, row: number, clue: Pick<Clue, 'onRight'>): Action[] {
-  const list = clue.onRight !== undefined ? clue.onRight : (cat?.onRight ?? round.rowOnRight?.[row]);
+  const list = clue.onRight !== undefined ? clue.onRight : cat?.onRight?.length ? cat.onRight : round.rowOnRight?.[row];
   return (list ?? []).filter(isRewardAction);
 }
 
@@ -2652,9 +2656,10 @@ function repairGame(g: Game): void {
             else delete cl.onRight;
           }
         }
+        // 🎁 (Never [], none: left out, so its tiles go by their rows'.)
         if (c.onRight !== undefined) {
           const list = rewardList(c.onRight);
-          if (list) c.onRight = list;
+          if (list?.length) c.onRight = list;
           else delete c.onRight;
         }
       }

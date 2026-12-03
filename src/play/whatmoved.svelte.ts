@@ -75,7 +75,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'A round’s ⚖ This round’s rules says, closed, the rules the round plays by (its own, then the game’s), and ends with a ⚖ Game rules… link that opens the game’s rules in a window (a partner clue’s After a miss has it too). ⚖ Game rules comes in parts (Scoring, Turns, Final & specials, Countdown, Round intro, Host panel), and its Who picks next (it was a tick, Player who gets points picks next) offers a round’s four choices.',
     'The Final’s players at 0 or less moved from the tick beside its timer into its ⚖ This round’s rules: As ⚖ Game rules say, Can play or Sit it out.',
     '📊 Stats & items: a stat’s Who sees it and its On the score plates tick are one Shows select, and the plates’ settings are a Score plates block after the stats. Each player’s own starting values moved to ▶ Play › 👥 Players › ± Starting values (only 🔒 host-only stats’ stay here, in a fold of their own). New names: Player stats → Stats and counters, Currency → Spent in shops, a button’s 📊 Change a stat → 🔢 Change a counter, an item’s Secret tick → its 🔒 Host only.',
-    'Questions that give counters or items: on a board round’s page each row value has ＋ also gives under it (in a game with counters or items), and a tile’s clue has 🎁 Gives… beside its Value.',
+    'Questions that give counters or items: on a board round’s page each row value and each category has ＋ also gives under it (in a game with counters or items), and a tile’s clue has 🎁 Gives… beside its Value.',
   ],
 };
 

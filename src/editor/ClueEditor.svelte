@@ -96,10 +96,14 @@
   /** 🎁 What a right answer also gives: the chip beside Value (once the game has a counter or an item), its window. */
   const rewardsOn = $derived(rewardsOffered(app.game));
   let rewarding = $state(false);
-  /** What the tile gives as its category's, else its row's (what "blank" means), in words, and whose it is. */
+  /**
+   * What the tile gives as its category's, else its row's (what "blank" means), in words, and whose it is (`fromCat`:
+   * its category's, which its chip names: "As the category’s: 🎟 1").
+   */
   const inheritedReward = $derived.by(() => {
-    const fromCat = cat?.onRight !== undefined;
+    const fromCat = !!cat?.onRight?.length;
     return {
+      fromCat,
       from: fromCat ? 'the category’s' : 'the row’s',
       words: rewardWords(app.game, fromCat ? cat.onRight : round.rowOnRight?.[pos.row], HOST_VIEWER),
     };
@@ -749,17 +753,26 @@
         </label>
         <!-- (Not on a wheel or dice tile with nothing to ask: it's never judged, so it gives none.) -->
         {#if rewardsOn && !clue.empty && !toolOnlyClue(clue)}
-          <!-- 🎁 What a right answer also gives: blank goes by the row's (shown greyed, as Value's placeholder is). -->
+          <!-- 🎁 What a right answer also gives: blank goes by the category's, else the row's (shown greyed, as Value's
+               placeholder is; the category's says so, as it wins over the row's). -->
+          {@const fromCat = ownReward === null && inheritedReward.fromCat}
           <button
             class="small gives"
             class:inherited={ownReward === null}
+            class:from-cat={fromCat}
             data-clue-reward
             onclick={() => (rewarding = true)}
             aria-label="Also gives: {ownReward === null
               ? `as ${inheritedReward.from}${inheritedReward.words ? ` (${inheritedReward.words})` : ''}`
               : ownReward || 'none'}"
-            title="What a right answer also gives (a counter or an item), with its points or instead of them (Value 0)"
-            >🎁 {ownReward === null ? inheritedReward.words || 'Gives…' : ownReward || 'None'}</button
+            title="What a right answer also gives (a counter or an item), with its points or instead of them (Value 0). Blank: its category’s, else its row’s{fromCat
+              ? ` (now the category’s: ${inheritedReward.words || 'nothing'})`
+              : ''}"
+            >🎁 {fromCat
+              ? `As the category’s: ${inheritedReward.words || 'nothing'}`
+              : ownReward === null
+                ? inheritedReward.words || 'Gives…'
+                : ownReward || 'None'}</button
           >
         {/if}
         <label class="field" title="Countdown when this clue opens. Blank = game default, 0 = no countdown.">
@@ -1089,6 +1102,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* (The category's names it: "As the category’s: 🎟 1".) */
+  .gives.from-cat {
+    max-width: 26ch;
   }
   .gives.inherited {
     color: var(--muted);

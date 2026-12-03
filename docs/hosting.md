@@ -257,8 +257,10 @@ slides)** in its clue editor. In play, uncover them one by one as the players (o
 ### Questions that give tickets or items
 
 A question can give a counter (🎟 Tickets, say) or an item to whoever gets it right, as well as its points, or instead
-of them when its value is 0. Set it for a whole row under the round's row values (＋ also gives), or for one tile with
-its 🎁 Gives… chip (its own, or none). Viewers see a small badge on the tile until it's played. In play nothing
+of them when its value is 0. Set it for a whole row under the round's row values (＋ also gives), for a whole category
+under its name (the same ＋ also gives, or 🎁 Also gives… in its ⋯ menu), or for one tile with its 🎁 Gives… chip
+(its own, or none). A tile's own goes first, then its category's, then its row's: the tile's chip says which it goes by
+("As the category's: 🎟 1"). Viewers see a small badge on the tile until it's played. In play nothing
 changes: ✔ or ＋ Award gives the points and the reward together (the button says so), and Ctrl+Z or ⇄ Switch takes both
 back. A wrong answer never costs any. A host-only counter or a secret item is given quietly, and never shows on the tile.
 

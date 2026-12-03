@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { adoptUsedBy, clipboard, copyElements, holdMedia, holdUsedBy, pastingGone, toolHere } from './clipboard.svelte';
-import { newClue, newGame, newId, newTextEl, type Game, type ItemDef, type Shop } from './model';
+import { newCategory, newClue, newGame, newId, newTextEl, type BoardRound, type Game, type ItemDef, type Shop } from './model';
+import { pasteCategory } from './ops';
+import { jeopardyGame } from './testgame';
 import { newScreen } from './rpg';
 import { newStatField } from './toolset';
 import { newDice, newWheel } from './tools';
@@ -92,6 +94,35 @@ describe('copying an RPG screen into another game', () => {
     expect(b.items?.map((x) => x.name)).toEqual(['Potion']);
     expect(b.statFields?.map((x) => x.name).sort()).toEqual(['Gold', 'HP']);
     expect(b.media.map((m) => m.id)).toEqual(['m2']);
+  });
+});
+
+describe('copying a category that gives a counter and an item into another game', () => {
+  it('brings that counter and item with it, its reward pointing at them', () => {
+    const a = newGame();
+    const tix = newStatField('Tickets');
+    const key: ItemDef = { id: newId(), name: 'Key', stackable: false };
+    a.statFields = [newStatField('Unused'), tix];
+    a.items = [key];
+    const cat = newCategory(3, 'Memes');
+    cat.onRight = [
+      { id: newId(), do: 'stat', field: tix.id, op: 'add', amount: 2 },
+      { id: newId(), do: 'item', item: key.id, op: 'give', qty: 1 },
+    ];
+    clipboard.items = [];
+    clipboard.shops = [];
+    clipboard.statFields = [];
+    clipboard.media = [];
+    holdUsedBy(a, cat);
+    const b = jeopardyGame();
+    b.statFields = [];
+    b.items = [];
+    const round = b.rounds[0] as BoardRound;
+    pasteCategory(round, 0, cat);
+    adoptUsedBy(b, round.categories[0]);
+    expect(b.statFields?.map((x) => x.name)).toEqual(['Tickets']);
+    expect(b.items?.map((x) => x.name)).toEqual(['Key']);
+    expect(round.categories[0].onRight?.map((x) => (x.do === 'stat' ? x.field : x.do === 'item' ? x.item : ''))).toEqual([tix.id, key.id]);
   });
 });
 
