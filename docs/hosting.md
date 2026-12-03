@@ -287,7 +287,10 @@ Cat, Dan").
 - **Each for themselves** (with the picker against everyone else, set **Everyone else** to *each for themselves*): the
   picker keeps their part (they describe, and everyone else races to guess, or ⇄ Swap the other way round), and the
   others play against each other. Once someone gets it, press their chip under **Who got it?** at the foot of the 🤝
-  box, or their number and then `Enter`.
+  box, or their number and then `Enter`. With phones, the picker's phone says "🗣️ You're describing!" and the others'
+  "🎯 Race to guess!", and each of the others' phones says how it went for them as they're judged ("✔ Right! +$400",
+  "✘ Wrong"). When they type their guesses, the stage's badge has a ✍ dot per racer that fills once their guess is in
+  (never the words).
 - **Two teams you make when it opens:** each press on a player moves them on: the other side, then the picker's side,
   then out.
 

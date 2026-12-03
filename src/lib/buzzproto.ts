@@ -252,6 +252,12 @@ export interface HostState {
     /** Added with 'cards': the small line under it, for everyone (sub) and for `seats` (seatsSub). */
     sub?: string;
     seatsSub?: string;
+    /**
+     * Added later: a second group of seats with a pair of lines of its own, as `seats` has (a partner race: the picker's
+     * "✏️ You're drawing!" while the others' phones say "🎯 Race to guess!"). A seat in both sees `seats`' lines. An
+     * older room drops it: those seats see `text`.
+     */
+    also?: { seats: string[]; text: string; sub?: string };
   } | null;
   /** The points symbol ("$"), for the scores phones show. */
   currency?: string;
@@ -718,9 +724,11 @@ export function phoneView(
 ): PhoneView {
   const seat = seatId ? s.seats.find((x) => x.id === seatId) : undefined;
   const a = s.phase === 'answering' && s.answering ? s.seats.find((x) => x.id === s.answering) : undefined;
-  // The status line's seats see their own pair of lines (the big one and the small one under it).
-  const own = !!seatId && !!s.status?.seatsText && !!s.status.seats?.includes(seatId);
-  const sub = own ? s.status?.seatsSub : s.status?.sub;
+  // The status line's seats see their own pair of lines (the big one and the small one under it); then its second group's.
+  const first = !!seatId && !!s.status?.seatsText && !!s.status.seats?.includes(seatId);
+  const also = !first && !!seatId && !!s.status?.also?.text && s.status.also.seats.includes(seatId) ? s.status.also : undefined;
+  const own = first || !!also;
+  const sub = first ? s.status?.seatsSub : also ? also.sub : s.status?.sub;
   return {
     title: s.title,
     phase: s.phase,
@@ -744,7 +752,7 @@ export function phoneView(
         }
       : null,
     ...doneView(s, seatId),
-    ...(s.status?.text ? { status: own ? s.status.seatsText! : s.status.text } : {}),
+    ...(s.status?.text ? { status: also ? also.text : first ? s.status.seatsText! : s.status.text } : {}),
     ...(s.status?.text && own ? { statusMine: true as const } : {}),
     ...(s.status?.text && sub ? { statusSub: sub } : {}),
     ...(s.status?.text && s.status.off ? { statusOff: true as const } : {}),

@@ -111,7 +111,9 @@ room, plus the phone page it serves. It is not part of the app's single-file bui
   sends one card per part, each with its own lines) says on the phone that others have it too, never who. A card id
   gone from the host's state is forgotten at once, so a closed tile leaves nothing of its cards in the room.
   With `status.off` the phones in the lobby grey their buzz button (disabled, to a screen reader too), with the status
-  line as its big line and `status.sub` (and `seatsSub` for the status line's seats) as the small one.
+  line as its big line and `status.sub` (and `seatsSub` for the status line's seats) as the small one. `status.also`
+  (added later) is a second group of seats with a big line and a small one of their own (a partner race's picker,
+  while the others' phones say "Race to guess!"); a seat in both sees `seats`' lines.
 - **On the phone**, a card takes the buzz button's place while nobody buzzes, with what the button would say over it
   ("Answers locked" or "Wager locked" with what's in, where they came; between clues, the status line), and goes above a
   wager or answer box when one is up, newest first, its part and hint over a "Tap to see" cover (🙈 Hide puts it back).

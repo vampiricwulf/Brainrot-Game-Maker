@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { migrateGame, newTextEl, setSlideText, type BoardRound, type PartnerRules } from './model';
-import { partnerAnswerAsk, phoneStatus, questionText } from './buzz';
+import { buzzVerdicts, hostState, newBuzz, partnerAnswerAsk, phoneStatus, questionText, raceGuesses, seatResults } from './buzz';
+import { phoneView } from './buzzproto';
 import { slideWords } from '../play/stagewords';
 import {
   cardLines,
@@ -505,20 +506,99 @@ describe('the picker against everyone, each for themselves', () => {
     expect(sidesText(out.session, out.s)).toBe('Ann vs Bob, Cat, Dan');
   });
 
-  it('phones: the others are told to race, each for themselves', () => {
+  it('phones: the others are told to race, each for themselves; the picker their own part', () => {
     const t = race();
     expect(phoneStatus(t.g, t.session)).toEqual({
       text: '🤝 Ann describes → everyone races to guess',
       seats: ['b', 'c', 'd', 'e'],
       seatsText: '🎯 Race to guess! First right answer scores',
+      also: { seats: ['a'], text: '🗣️ You’re describing!' },
     });
     expect(phoneStatus(t.g, t.session, false, { cards: true })).toMatchObject({
       seats: ['b', 'c', 'd', 'e'],
       seatsText: '🎯 Race to guess! First right answer scores',
       seatsSub: 'Ann is describing: say it out loud',
+      also: { seats: ['a'], text: '🗣️ You’re describing!', sub: 'You’re the describer: the others race to guess' },
     });
     swapParts(t.s);
     expect(phoneStatus(t.g, t.session)).toMatchObject({ seats: ['b', 'c', 'd', 'e'], seatsText: '🗣️ You’re describing!' });
+    // (With cards: the picker guessing, the others each their own line.)
+    expect(phoneStatus(t.g, t.session, false, { cards: true })).toMatchObject({
+      seats: ['a'],
+      seatsText: '🎯 You’re guessing!',
+      also: { seats: ['b', 'c', 'd', 'e'], text: '🗣️ You’re describing!', sub: 'Each for themselves: you score if Ann gets it from you' },
+    });
+  });
+
+  it('phones: each racer sees their own ✔ or ✘ as they’re judged, the others still racing; never a plain partner clue', () => {
+    const t = race();
+    const cards = { cards: true };
+    expect(buzzVerdicts(t.g, t.session)).toBeNull();
+    // (Cat's chip ✔ first: Cat alone is judged, the rest race on.)
+    applyScore(t.session, t.g, ['c'], 400, 'Movies $400', t.s.clue);
+    expect(buzzVerdicts(t.g, t.session)).toEqual({ c: { right: true, delta: 400 } });
+    expect(phoneStatus(t.g, t.session, false, cards)).toMatchObject({ seats: ['b', 'd', 'e'], also: { seats: ['a'] } });
+    // ✔ for Cat: the others 0, marked wrong; the picker's share isn't a racer's verdict.
+    judgePartner(t.session, t.g, true, 400);
+    expect(buzzVerdicts(t.g, t.session)).toEqual({
+      b: { right: false, delta: 0 },
+      c: { right: true, delta: 400 },
+      d: { right: false, delta: 0 },
+      e: { right: false, delta: 0 },
+    });
+    expect(seatResults(t.g, t.session)).toMatchObject({ c: { right: true, delta: 400 } });
+    // The room gets them though nobody buzzes (the buzzers stay closed), and each phone its own.
+    const st = phoneStatus(t.g, t.session, false, cards);
+    const room = hostState(t.g, t.session, newBuzz(), 0, { status: st, verdicts: seatResults(t.g, t.session) });
+    expect(room.phase).toBe('lobby');
+    expect(phoneView(room, 'c').verdict).toEqual({ right: true, delta: 400 });
+    expect(phoneView(room, 'b').verdict).toEqual({ right: false, delta: 0 });
+    expect(phoneView(room, 'a').verdict).toBeUndefined();
+    expect(phoneView(room, 'c').status).toBe('✔ Cat got it! Cat +$400 · Ann +$200');
+    // (Not each for themselves: how it went is the status line's, no verdicts.)
+    const plain = setup({ sides: 'everyone' });
+    plain.s.stage = 'live';
+    judgePartner(plain.session, plain.g, true, 400);
+    expect(buzzVerdicts(plain.g, plain.session)).toBeNull();
+  });
+
+  it('phones: the picker sees their own line through the room, the racers the race, anyone left out the clue', () => {
+    const t = race();
+    t.s.stage = 'pick';
+    setSide(t.session, t.s, 'e', null);
+    t.s.stage = 'live';
+    const room = hostState(t.g, t.session, newBuzz(), 0, { status: phoneStatus(t.g, t.session, false, { cards: true }) });
+    expect(phoneView(room, 'a')).toMatchObject({
+      status: '🗣️ You’re describing!',
+      statusSub: 'You’re the describer: the others race to guess',
+      statusMine: true,
+    });
+    expect(phoneView(room, 'b')).toMatchObject({ status: '🎯 Race to guess! First right answer scores', statusMine: true });
+    expect(phoneView(room, 'e')).toMatchObject({ status: '🤝 Ann describes → Bob, Cat & Dan race to guess', statusSub: 'Nobody buzzes on this one' });
+    expect(phoneView(room, 'e').statusMine).toBeUndefined();
+    // (An older room drops the second group: the picker sees the clue's line.)
+    const { also: _, ...old } = room.status!;
+    expect(phoneView({ ...room, status: old }, 'a').status).toBe('🤝 Ann describes → Bob, Cat & Dan race to guess');
+  });
+
+  it('typed guesses: a racer judged is closed, the others type on; the stage’s ✍ dots say whose is in, never the words', () => {
+    const t = race({ typeGuess: true });
+    expect(raceGuesses(t.g, t.session)).toEqual({ of: ['b', 'c', 'd', 'e'], in: [] });
+    expect(raceGuesses(t.g, t.session, { c: { n: 1 } })).toEqual({ of: ['b', 'c', 'd', 'e'], in: ['c'] });
+    applyScore(t.session, t.g, ['c'], 400, 'Movies $400', t.s.clue);
+    const ask = partnerAnswerAsk(t.g, t.session, { c: { n: 1 } })!;
+    expect(ask.open).toBe(true);
+    expect(ask.seats).toEqual([{ id: 'b' }, { id: 'c', got: 1, closed: true }, { id: 'd' }, { id: 'e' }]);
+    judgePartner(t.session, t.g, true, 400);
+    expect(raceGuesses(t.g, t.session)).toBeNull();
+    // (Swapped, the picker guessing alone: no race to show.)
+    const swapped = race({ typeGuess: true });
+    swapParts(swapped.s);
+    expect(raceGuesses(swapped.g, swapped.session)).toBeNull();
+    // (Not each for themselves: none either.)
+    const plain = setup({ sides: 'everyone', giver: 'picker', typeGuess: true });
+    plain.s.stage = 'live';
+    expect(raceGuesses(plain.g, plain.session)).toBeNull();
   });
 
   it('keeps the rule when the game changes; a saved game or session drops it without the picker against everyone', () => {

@@ -241,6 +241,11 @@ export interface Live {
   /** A ✍ clue: everyone answers on their phone; `in`: the players whose answer is in (never the words). */
   answers?: { in: string[] };
   /**
+   * A 🤝 partner clue played each for themselves, the others typing their guesses on phones (buzz.ts raceGuesses): who
+   * races (`of`) and whose guess is in (`in`), players' ids only, never the words. The stage's ✍ dots.
+   */
+  guesses?: { of: string[]; in: string[] };
+  /**
    * 📺 Show answers, after the reveal: the open ✍ clue's typed answers grouped, as Session.answerWall has them up (Play
    * mirrors answerwall.ts answerWall here: the audience window doesn't get the answers themselves). Only the words, how
    * many wrote each, the host's ✔ / ✘ and, with names on, the players' (teams') names: never who on a team typed it. A

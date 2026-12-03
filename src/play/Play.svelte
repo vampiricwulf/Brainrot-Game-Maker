@@ -180,7 +180,9 @@
     buzzTake,
     cardsFullText,
     newBuzz,
+    partnerAnswerId,
     practiceLine,
+    raceGuesses,
     roomCardsFull,
     teamsOn,
     whoBuzzed,
@@ -862,6 +864,19 @@
       const was = app.live.answers?.in ?? [];
       if (app.live.answers && was.length === inNow.length && was.every((x, i) => x === inNow[i])) return;
       app.live.answers = { in: inNow };
+    });
+  });
+  // A 🤝 partner clue played each for themselves, the others typing their guesses on phones: viewers see who races and
+  // whose guess is in (never what), until it's judged or its answer shows.
+  $effect(() => {
+    const s = partner;
+    const got = s && session.remote?.answers?.id === partnerAnswerId(s) ? session.remote.answers.seats : undefined;
+    const race = s && info && phonesOn && roomHasAnswers() ? raceGuesses(game, session, got) : null;
+    untrack(() => {
+      if (!race) return void (app.live.guesses && delete app.live.guesses);
+      const was = app.live.guesses;
+      if (was && JSON.stringify(was) === JSON.stringify(race)) return;
+      app.live.guesses = race;
     });
   });
   // 📺 Show answers: the wall the host put up, grouped, mirrored for viewers (the audience window never gets the answers
