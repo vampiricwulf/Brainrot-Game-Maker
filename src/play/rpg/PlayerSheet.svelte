@@ -32,7 +32,7 @@
         {/each}
       </div>
       <div class="inv">
-        <div class="k">Inventory</div>
+        <div class="k">Items</div>
         {#each items as e (e.id)}
           {@const def = itemDef(game, e.item)}
           <div class="it">

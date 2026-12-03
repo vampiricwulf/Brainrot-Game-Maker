@@ -331,131 +331,133 @@
 
 {#if o}
   <div class="tc" data-tool-controls>
-    <div class="row">
-      {#if o.kind === 'wheel'}
-        <b>🎡 {o.name}</b>
-        {#if spinPlace}<StepButton step={spinPlace} {ring} />{/if}
-        <button
-          class="small"
-          class:on={o.editing}
-          aria-pressed={!!o.editing}
-          onclick={() => ((o.editing = !o.editing), o.editing && (editExtra = null))}
-          title="Turn slices off or change their chances for this spin"
-        >
-          ✎ Edit wheel{wheelEdited(o, session) ? ' (edited)' : ''}
-        </button>
-        {#each o.extra ?? [] as w (w.key)}
-          <span class="xw" class:on={editExtra === w.key}>
-            ＋ {w.name}{w.pool ? ' (edited)' : ''}
-            <button
-              class="ghost tiny"
-              aria-pressed={editExtra === w.key}
-              onclick={() => ((editExtra = editExtra === w.key ? null : w.key), editExtra && (o.editing = false))}
-              aria-label="Edit {w.name} for this spin"
-              title="Turn slices off or change their chances for this spin">✎</button
-            >
-            <button
-              class="ghost tiny danger"
-              disabled={busy}
-              onclick={() => removeWheel(app.live, w.key)}
-              aria-label="Stop spinning {w.name}"
-              title="Take {w.name} off this spin">🗑</button
-            >
-          </span>
-        {/each}
-        <select
-          class="small"
-          bind:this={another}
-          aria-label="Spin another wheel too"
-          disabled={busy}
-          title="Spin several wheels at once"
-          onchange={(e) => {
-            const id = e.currentTarget.value;
-            e.currentTarget.value = '';
-            e.currentTarget.blur();
-            if (id) addWheel(app.live, session, game, id, teams);
-          }}
-        >
-          <option value="">＋ Spin another wheel too…</option>
-          {#each game.wheels as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
-          <option value={PLAYER_WHEEL}>🎯 Pick a {teams ? 'team' : 'player'}</option>
-        </select>
-        {#if spent && !busy}<span class="warn small" role="status">Every slice has landed: Restore to spin again</span>
-        {:else if again && landed}<span class="small" role="status">↻ It landed on {outcomeName}: spin again{keyNote('W')}</span>{/if}
-        {#if removed}
+    <!-- (A shop's name heads its Buyer row instead, in ShopControls: a line less, so its Buy row is in sight in a short
+         panel.) -->
+    {#if o.kind !== 'shop'}
+      <div class="row">
+        {#if o.kind === 'wheel'}
+          <b>🎡 {o.name}</b>
+          {#if spinPlace}<StepButton step={spinPlace} {ring} />{/if}
           <button
-            class="ghost small"
-            onclick={() => {
-              if (!o.wheelId || !session.removedSegments) return;
-              session.removedSegments[o.wheelId] = [];
-              // Back on the wheel on screen now, not only at the next spin (unless it's showing a result).
-              for (const w of [o, ...(o.extra ?? [])]) if (w.wheelId === o.wheelId && !w.spin) w.segments = spinSegments(w, session, game);
+            class="small"
+            class:on={o.editing}
+            aria-pressed={!!o.editing}
+            onclick={() => ((o.editing = !o.editing), o.editing && (editExtra = null))}
+            title="Turn slices off or change their chances for this spin"
+          >
+            ✎ Edit wheel{wheelEdited(o, session) ? ' (edited)' : ''}
+          </button>
+          {#each o.extra ?? [] as w (w.key)}
+            <span class="xw" class:on={editExtra === w.key}>
+              ＋ {w.name}{w.pool ? ' (edited)' : ''}
+              <button
+                class="ghost tiny"
+                aria-pressed={editExtra === w.key}
+                onclick={() => ((editExtra = editExtra === w.key ? null : w.key), editExtra && (o.editing = false))}
+                aria-label="Edit {w.name} for this spin"
+                title="Turn slices off or change their chances for this spin">✎</button
+              >
+              <button
+                class="ghost tiny danger"
+                disabled={busy}
+                onclick={() => removeWheel(app.live, w.key)}
+                aria-label="Stop spinning {w.name}"
+                title="Take {w.name} off this spin">🗑</button
+              >
+            </span>
+          {/each}
+          <select
+            class="small"
+            bind:this={another}
+            aria-label="Spin another wheel too"
+            disabled={busy}
+            title="Spin several wheels at once"
+            onchange={(e) => {
+              const id = e.currentTarget.value;
+              e.currentTarget.value = '';
+              e.currentTarget.blur();
+              if (id) addWheel(app.live, session, game, id, teams);
             }}
           >
-            Restore {removed} used slice{removed === 1 ? '' : 's'}
+            <option value="">＋ Spin another wheel too…</option>
+            {#each game.wheels as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+            <option value={PLAYER_WHEEL}>🎯 Pick a {teams ? 'team' : 'player'}</option>
+          </select>
+          {#if spent && !busy}<span class="warn small" role="status">Every slice has landed: Restore to spin again</span>
+          {:else if again && landed}<span class="small" role="status">↻ It landed on {outcomeName}: spin again{keyNote('W')}</span>{/if}
+          {#if removed}
+            <button
+              class="ghost small"
+              onclick={() => {
+                if (!o.wheelId || !session.removedSegments) return;
+                session.removedSegments[o.wheelId] = [];
+                // Back on the wheel on screen now, not only at the next spin (unless it's showing a result).
+                for (const w of [o, ...(o.extra ?? [])]) if (w.wheelId === o.wheelId && !w.spin) w.segments = spinSegments(w, session, game);
+              }}
+            >
+              Restore {removed} used slice{removed === 1 ? '' : 's'}
+            </button>
+          {/if}
+        {:else if o.kind === 'dice'}
+          <b>🎲 {o.name}</b>
+          {#if spinPlace}<StepButton step={spinPlace} {ring} />{/if}
+        {:else if o.kind === 'rolloff'}
+          <b>{o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Roll-off'}</b>
+          {#if !busy && o.purpose === 'buzz'}
+            <span>Answering order: {o.ranking.map((id) => session.players.find((p) => p.id === id)?.name ?? '?').join(' → ')}</span>
+          {:else if !busy}
+            <!-- (What it did: the board's picker, else, as viewers are told, who goes first; a board game's turn.) -->
+            <span
+              >{session.players.find((p) => p.id === o.winner)?.name}
+              {o.purpose === 'tiebreak' ? 'wins the game.' : session.phase === 'board' || session.phase === 'clue' ? 'picks first.' : 'goes first.'}</span
+            >
+          {:else}<span class="muted">Rolling…</span>{/if}
+        {:else if o.kind === 'popup'}
+          <b>🖼️ {o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}</b>
+          {#if o.value}<span class="muted small">worth {o.value}</span>{/if}
+          <!-- (Its 👁 Reveal answer is the blue button's.) -->
+          {#if o.answer && o.revealed}<button onclick={() => (o.revealed = false)} title="R">🙈 Hide answer</button>{/if}
+        {:else if o.kind === 'sheet'}
+          {@const i = session.players.findIndex((p) => p.id === o.playerId)}
+          <b>📺 {session.players[i]?.name ?? 'Player'}'s sheet</b>
+          <button
+            class="small"
+            disabled={i <= 0}
+            onclick={() => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: session.players[i - 1].id })}
+            aria-label="Previous player's sheet">◀</button
+          >
+          <button
+            class="small"
+            disabled={i >= session.players.length - 1}
+            onclick={() => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: session.players[i + 1].id })}
+            aria-label="Next player's sheet">▶</button
+          >
+        {:else}
+          <b>📊 Scoreboard on screen</b>
+          {#if o.kind === 'scoreboard' && o.under}
+            <span class="muted small"
+              >{FLOW.next.label} (or S) puts the {o.under.kind === 'rolloff' ? 'roll-off' : o.under.kind === 'popup' ? 'pop-up' : o.under.kind} back</span
+            >
+          {/if}
+          <button
+            class="small"
+            onclick={() => copyText(standingsText(game, session), 'Standings copied: paste them in chat')}
+            title="The standings as one line of text, for chat"
+          >
+            📋 Copy standings
           </button>
         {/if}
-      {:else if o.kind === 'dice'}
-        <b>🎲 {o.name}</b>
-        {#if spinPlace}<StepButton step={spinPlace} {ring} />{/if}
-      {:else if o.kind === 'rolloff'}
-        <b>{o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Roll-off'}</b>
-        {#if !busy && o.purpose === 'buzz'}
-          <span>Answering order: {o.ranking.map((id) => session.players.find((p) => p.id === id)?.name ?? '?').join(' → ')}</span>
-        {:else if !busy}
-          <!-- (What it did: the board's picker, else, as viewers are told, who goes first; a board game's turn.) -->
-          <span
-            >{session.players.find((p) => p.id === o.winner)?.name}
-            {o.purpose === 'tiebreak' ? 'wins the game.' : session.phase === 'board' || session.phase === 'clue' ? 'picks first.' : 'goes first.'}</span
-          >
-        {:else}<span class="muted">Rolling…</span>{/if}
-      {:else if o.kind === 'popup'}
-        <b>🖼️ {o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}</b>
-        {#if o.value}<span class="muted small">worth {o.value}</span>{/if}
-        <!-- (Its 👁 Reveal answer is the blue button's.) -->
-        {#if o.answer && o.revealed}<button onclick={() => (o.revealed = false)} title="R">🙈 Hide answer</button>{/if}
-      {:else if o.kind === 'sheet'}
-        {@const i = session.players.findIndex((p) => p.id === o.playerId)}
-        <b>📺 {session.players[i]?.name ?? 'Player'}'s sheet</b>
-        <button
-          class="small"
-          disabled={i <= 0}
-          onclick={() => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: session.players[i - 1].id })}
-          aria-label="Previous player's sheet">◀</button
-        >
-        <button
-          class="small"
-          disabled={i >= session.players.length - 1}
-          onclick={() => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: session.players[i + 1].id })}
-          aria-label="Next player's sheet">▶</button
-        >
-      {:else if o.kind === 'shop'}
-        <b>🛒 {game.shops?.find((s) => s.id === o.shopId)?.name ?? 'Shop'}</b>
-      {:else}
-        <b>📊 Scoreboard on screen</b>
-        {#if o.kind === 'scoreboard' && o.under}
-          <span class="muted small"
-            >{FLOW.next.label} (or S) puts the {o.under.kind === 'rolloff' ? 'roll-off' : o.under.kind === 'popup' ? 'pop-up' : o.under.kind} back</span
+        <span class="spacer"></span>
+        {#if resultText && !busy}<span class="result" title={resultText}>Result: <b>{resultText}</b></span>{/if}
+        <!-- No Close here: putting it away is the blue button's (Show question ▶, ▦ Done ▶ board, Next ▶), or Esc. A question
+           pop-up before its answer keeps ✕ Close, last: it puts the question away unseen (the blue button reveals it). -->
+        {#if o.kind === 'popup' && o.answer && !o.revealed}
+          <button use:oneShot onclick={() => onclose()} title={closeTitle}
+            >{VERBS.closeToolBox.label} <kbd aria-hidden="true">{VERBS.closeToolBox.key}</kbd></button
           >
         {/if}
-        <button
-          class="small"
-          onclick={() => copyText(standingsText(game, session), 'Standings copied: paste them in chat')}
-          title="The standings as one line of text, for chat"
-        >
-          📋 Copy standings
-        </button>
-      {/if}
-      <span class="spacer"></span>
-      {#if resultText && !busy}<span class="result" title={resultText}>Result: <b>{resultText}</b></span>{/if}
-      <!-- No Close here: putting it away is the blue button's (Show question ▶, ▦ Done ▶ board, Next ▶), or Esc. A question
-           pop-up before its answer keeps ✕ Close, last: it puts the question away unseen (the blue button reveals it). -->
-      {#if o.kind === 'popup' && o.answer && !o.revealed}
-        <button use:oneShot onclick={() => onclose()} title={closeTitle}
-          >{VERBS.closeToolBox.label} <kbd aria-hidden="true">{VERBS.closeToolBox.key}</kbd></button
-        >
-      {/if}
-    </div>
+      </div>
+    {/if}
     {#if outcomeActions(outcome?.actions).length && !busy && (o.kind === 'wheel' || o.kind === 'dice')}
       <div class="row">
         <span class="muted small">{outcomeName}:</span>

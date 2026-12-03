@@ -41,7 +41,7 @@ try {
   await addClassicRounds(page);
   const fold = roundRulesIn(page).first();
   assert(
-    (await fold.locator('summary').innerText()).includes('As ⚖ Game rules: misses cost points · 🏅 N down to 1 · whoever scores picks next'),
+    (await fold.locator('summary').innerText()).includes('As ⚖ Game rules: misses cost points · 🏅 1 for last, +1 each place up · whoever scores picks next'),
     'a new board goes by ⚖ Game rules, the fold saying them as it plays',
   );
   await setRoundRule(page, '[data-round-picker]', 'seat');

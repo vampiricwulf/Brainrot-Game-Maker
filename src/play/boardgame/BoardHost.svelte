@@ -185,7 +185,7 @@
       ? `${turnName}’s turn: ${VERBS.boardSpin.label}, then ▶ Move (or ${clickWord()} the wheel).`
       : `${turnName}’s turn: 🎲 Roll, then ▶ Move (or ${clickWord()} the dice).`;
   });
-  // The stage's menu: the turn box's own actions (its slot, or the one way on), then ✎ Edit board and 🔀 Shuffle. (Next
+  // The stage's menu: the turn box's own actions (its slot, or the one way on), then ✎ Edit board and 🔀 Shuffle the turn order. (Next
   // turn ▶ is the blue button's step: the moment's own.)
   offerMenu('turn', () => {
     if (!bs || !round) return [];
@@ -207,7 +207,7 @@
       );
     out.push(
       { id: 'edit', label: '✎ Edit board', keys: 'E', onclick: () => setEditing(true) },
-      { label: '🔀 Shuffle', hint: 'The turn order, shuffled (whose turn it is stays theirs)', onclick: shuffle },
+      { label: '🔀 Shuffle the turn order', hint: 'The turn order, shuffled (whose turn it is stays theirs)', onclick: shuffle },
     );
     return out;
   });

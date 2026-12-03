@@ -666,8 +666,10 @@ try {
   assert((await annTix.getAttribute('placeholder')) === '0', 'blank: the stat’s Start, its grey hint');
   assert((await annRow.getByLabel(/starting Boss HP/).count()) === 0, 'an opponent’s counter has one value: no player starts with their own');
   assert(
-    !(await page.locator('main.pregame').innerText()).includes('Doom') && (await annRow.locator('[data-starts-secret]').count()) === 1,
-    'in one window (on stream) a host-only stat is left out, by name too, and a line says one is',
+    !(await page.locator('main.pregame').innerText()).includes('Doom') &&
+      (await annRow.locator('[data-starts-secret]').count()) === 0 &&
+      (await page.locator('main.pregame [data-starts-secret]').count()) === 1,
+    'in one window (on stream) a host-only stat is left out, by name too, and one line under the list (not under every row) says one is',
   );
   const sampleRow = page.locator('main.pregame [data-place^="player:"]').nth(1);
   assert((await sampleRow.innerText()).includes('A sample player'), 'a sample player nobody renamed says to rename them first (the game doesn’t keep them)');
@@ -683,7 +685,7 @@ try {
   await until(async () => (await saved()).players?.[0]?.stats?.[tixId] !== 7, { timeout: 10_000, every: 100 });
   assert((await annTix.inputValue()) !== '7', `Ctrl+Z takes the starting value back, in the box too (${await annTix.inputValue()})`);
   assert(
-    (await annRow.locator('[data-starts-secret]').innerText()).includes('Stats & items'),
+    (await page.locator('main.pregame [data-starts-secret]').innerText()).includes('Stats & items'),
     'the line for the host-only stat says where its starting values are set',
   );
 

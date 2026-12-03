@@ -133,21 +133,45 @@ export async function pickOtherGame(): Promise<Game | null> {
   }
 }
 
-/** The ＋ Add round menu: the blank modes, a round from elsewhere (imported or pasted), then the templates (one line each). */
+/**
+ * The ＋ Add round menu: the blank modes, a round from elsewhere (imported or pasted), then the templates (one line each).
+ * A game's first slides round goes first (its introduction): with a round open (`open`, its index), a line under 📽️
+ * Slides offers it after that one instead (`addAfter`), so it isn't only to be dragged there.
+ */
 export function addRoundItems(
   game: Game,
   add: (mode: keyof typeof ROUND_MODES) => void,
   shown: (at: number) => void,
   importRounds: () => void,
   sample?: () => void,
+  open?: number,
+  addAfter?: (mode: keyof typeof ROUND_MODES, i: number) => void,
 ): MenuEntry[] {
   const b = clipboard.round;
   // (Its introduction comes only in an empty game: see addSampleGame.)
   const sampleHint = game.rounds.length
     ? 'A filled-in board, adventure, board game and Final, added at the end: to see how they play'
     : 'An introduction, a board, an adventure, a board game and a Final, all filled in: to see how they play';
+  const intro = !game.rounds.some((r) => r.mode === 'slides');
+  const after = open !== undefined && addAfter && intro && game.rounds[open] ? open : undefined;
   return [
-    ...Object.entries(ROUND_MODES).map(([mode, m]) => ({ label: `${m.icon} ${m.label}`, hint: m.hint, onclick: () => add(mode as keyof typeof ROUND_MODES) })),
+    ...Object.entries(ROUND_MODES).flatMap(([mode, m]): MenuEntry[] => {
+      const line = { label: `${m.icon} ${m.label}`, hint: m.hint, onclick: () => add(mode as keyof typeof ROUND_MODES) };
+      if (mode !== 'slides' || !intro || !game.rounds.length) return [line];
+      // (The first slides round is the introduction: said, with the way to have it here instead.)
+      return [
+        { ...line, label: `${m.icon} ${m.label} (an introduction, at the start)` },
+        ...(after !== undefined
+          ? [
+              {
+                label: `${m.icon} ${m.label} after “${roundName(game.rounds[after], after)}”`,
+                hint: m.hint,
+                onclick: () => addAfter!(mode as keyof typeof ROUND_MODES, after),
+              },
+            ]
+          : []),
+      ];
+    }),
     { sep: true },
     // (Up here, under the kinds, so a short window shows them: they bring in what the author already has.)
     {

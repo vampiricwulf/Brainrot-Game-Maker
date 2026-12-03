@@ -78,7 +78,7 @@ describe('what moved lately', () => {
       'Shows select',
       '± Starting values',
       '＋ also gives',
-      '🎁 Also gives',
+      '🎁 Gives…',
     ])
       expect(editor).toContain(w);
     expect(renames()).toEqual(expect.arrayContaining(['🗂 Open their card → 👥 Their stats & items', '🏁 Who goes first → 🏁 Roll-off']));

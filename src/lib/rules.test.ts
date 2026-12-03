@@ -97,10 +97,10 @@ describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’
   it('a round’s fold: its own rules, then the rest as ⚖ Game rules have them', () => {
     const g = game(true);
     const board = g.rounds[0] as BoardRound;
-    expect(roundRulesGist(g, board)).toBe('As ⚖ Game rules: misses cost nothing · 🏅 N down to 1 · whoever scores picks next');
+    expect(roundRulesGist(g, board)).toBe('As ⚖ Game rules: misses cost nothing · 🏅 1 for last, +1 each place up · whoever scores picks next');
     board.missesFree = false;
     board.picker = 'alternate';
-    expect(roundRulesGist(g, board)).toBe('Misses cost points · Whoever scores, else the next seat · as ⚖ Game rules: 🏅 N down to 1');
+    expect(roundRulesGist(g, board)).toBe('Misses cost points · Whoever scores, else the next seat · as ⚖ Game rules: 🏅 1 for last, +1 each place up');
     board.placement = [3, 2, 1];
     expect(roundRulesGist(g, board)).toBe('Misses cost points · 🏅 3, 2, 1 · Whoever scores, else the next seat');
     // A Final: misses, and who at 0 or less plays (as the Classic Final says, else its own).

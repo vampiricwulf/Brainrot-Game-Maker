@@ -31,7 +31,7 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 ### Rules
 
 **⚖ Game rules** comes in parts: **Scoring** (negative scores, misses, 🏅 Placement points: what 🏅 Rank gives 1st,
-2nd, 3rd…, type "5, 3, 2, 1, 0", or leave it blank for N down to 1; the points symbol), **Turns** (who picks next, the
+2nd, 3rd…, type "5, 3, 2, 1, 0", or leave it blank for 1 point for last place and one more for each place up; the points symbol), **Turns** (who picks next, the
 most players), **Final & specials** (the Classic Final, partner steals, the Daily Double's wager, the wager limit), the
 countdown, the round intro, and **Host panel** (the quick ✔/✘ buttons). Closed, its line names every rule that isn't
 the default. In the editor, **⚖ Game rules…** at the end of a round's ⚖ This round's rules opens the same window.
@@ -258,7 +258,7 @@ slides)** in its clue editor. In play, uncover them one by one as the players (o
 
 A question can give a counter (🎟 Tickets, say) or an item to whoever gets it right, as well as its points, or instead
 of them when its value is 0. Set it for a whole row under the round's row values (＋ also gives), or for one tile with
-its 🎁 Also gives chip (its own, or none). Viewers see a small badge on the tile until it's played. In play nothing
+its 🎁 Gives… chip (its own, or none). Viewers see a small badge on the tile until it's played. In play nothing
 changes: ✔ or ＋ Award gives the points and the reward together (the button says so), and Ctrl+Z or ⇄ Switch takes both
 back. A wrong answer never costs any. A host-only counter or a secret item is given quietly, and never shows on the tile.
 

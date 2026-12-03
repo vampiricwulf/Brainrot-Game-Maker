@@ -94,3 +94,6 @@ export function readPlacement(text: string): Placement | undefined | null {
 
 /** A placement table as the boxes show it ("5, 3, 2, 1, 0"; none: ''). */
 export const placementWords = (table: readonly number[] | undefined): string => (table ? table.join(', ') : '');
+
+/** The placement points with no table set (N down to 1, N those placed), in words a host reads at a glance. */
+export const PLACEMENT_DEFAULT = '1 for last, +1 each place up';

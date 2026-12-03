@@ -142,7 +142,7 @@ describe('the stage’s menu', () => {
       () => (ran = 'all'),
     );
     const m = stageMenuOf(
-      { heading: 'Adventure', steps: [...sel, item('＋ Text here…'), item('🗺️ Full map (jump anywhere)', { keys: 'J' }), item('🤝 Regroup', { keys: 'G' })] },
+      { heading: 'Adventure', steps: [...sel, item('🔤 Text here…'), item('🗺️ Full map (jump anywhere)', { keys: 'J' }), item('🤝 Regroup', { keys: 'G' })] },
       [],
       [item('↶ Undo', { keys: 'Ctrl+Z' })],
     );
@@ -150,7 +150,7 @@ describe('the stage’s menu', () => {
       '# Adventure',
       '▭ Select in a box · Alt+drag',
       'Select everything here',
-      '＋ Text here…',
+      '🔤 Text here…',
       '🗺️ Full map (jump anywhere) · J',
       '🤝 Regroup · G',
       '—',

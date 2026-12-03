@@ -158,18 +158,19 @@ describe('the ★ picker chip’s menu', () => {
     const menu = pickerMenu(g, session(over), {
       make: (id) => calls.push(`make ${id}`),
       next: () => calls.push('next'),
+      clear: () => calls.push('clear'),
       roll: roll ? () => calls.push('roll') : undefined,
     });
     return { menu, calls, item: (label: string) => menu.find((e): e is MenuItem => 'label' in e && e.label === label)! };
   };
 
-  it('★ each player (the picker greyed), ⏭ Pass to the next seat, 🏁 Roll for it, and the rule as a note', () => {
+  it('★ each player (the picker’s own line clears it), ⏭ Pass to the next seat, 🏁 Roll for it, and the rule as a note', () => {
     const { menu, calls, item } = items(game('seat'));
     expect(
       menu.map((e) => ('label' in e ? `${e.label}${e.keys ? ` [${e.keys}]` : ''}${e.disabled ? ' (greyed)' : ''}` : 'heading' in e ? `# ${e.heading}` : '—')),
     ).toEqual([
       '# Who picks',
-      '★ Ann picks now (greyed)',
+      '★ Ann picks now · ☆ Clear',
       '★ Bob [P, 2]',
       '★ Cy [P, 3]',
       '—',
@@ -181,12 +182,14 @@ describe('the ★ picker chip’s menu', () => {
     item('★ Cy').onclick();
     item('⏭ Pass to Bob').onclick();
     item('🏁 Roll for it').onclick();
-    expect(calls).toEqual(['make c', 'next', 'roll']);
+    item('★ Ann picks now · ☆ Clear').onclick();
+    expect(calls).toEqual(['make c', 'next', 'roll', 'clear']);
   });
 
-  it('⏭ in every policy; nobody picks yet: the first seat; no roll where it can’t be used; the game’s rule named so', () => {
+  it('⏭ in every policy; nobody picks yet: ⏭ Start with the first seat; no roll where it can’t be used; the game’s rule named so', () => {
     const { menu, item } = items(game(undefined, 'stay'), { currentPickerId: undefined }, false);
-    expect(item('⏭ Pass to Ann').disabled).toBeFalsy();
+    expect(item('⏭ Start with Ann').disabled).toBeFalsy();
+    expect(menu.some((e) => 'label' in e && e.label.startsWith('⏭ Pass to'))).toBe(false);
     expect(menu.some((e) => 'label' in e && e.label.startsWith('🏁'))).toBe(false);
     expect(menu.at(-1)).toEqual({ heading: 'Rule: the picker keeps the pick (⚖ Game rules)' });
     // Alone: nobody to pass to.

@@ -25,7 +25,7 @@ import {
   takeBack,
 } from './partner';
 import { missesFree, missesFreeNow } from './rules';
-import { gainFor, rewardWords } from './rewards';
+import { gainFor, rewardBadge, rewardWords } from './rewards';
 import { panelViewer } from './visibility';
 import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
@@ -1861,7 +1861,9 @@ export function clueReason(game: Game, ref: ClueRef): string {
 export function clueName(game: Game, ref: ClueRef): string {
   const f = getClue(game, ref);
   if (!f) return '';
-  return `${categoryLabel(f.category)} ${formatPoints(clueValue(f.round, ref.row, f.clue), game.settings.currencySymbol)}`;
+  // (A tile worth nothing whose face is its 🎁 reward is named by it, as viewers see it: "Category 3 🎁 Mario".)
+  const prize = tilePrize(game, f.round, f.category, ref.row, f.clue);
+  return `${categoryLabel(f.category)} ${prize ? `🎁 ${prize}` : formatPoints(clueValue(f.round, ref.row, f.clue), game.settings.currencySymbol)}`;
 }
 
 /** Where a clue sits on the board, by id. */
@@ -1923,6 +1925,16 @@ export function rewardFor(session: Session, game: Game, clueId: string, playerId
  */
 export function tileReward(round: BoardRound, cat: Pick<Category, 'onRight'> | undefined, row: number, clue: Clue): Action[] {
   return clue.empty || toolOnlyClue(clue) ? [] : clueOnRight(round, cat, row, clue);
+}
+
+/**
+ * A tile worth no points with no face of its own shows its 🎁 reward as its face ("Mario", as viewers may see it: never a
+ * 🔒 host-only counter or a secret item): that reward's words, else ''. The stage's tile and clueName (the panel's
+ * Reopen, the toasts and the log, on stream in one window) both go by it.
+ */
+export function tilePrize(game: Game, round: BoardRound, cat: Pick<Category, 'onRight'> | undefined, row: number, clue: Clue): string {
+  if (clueValue(round, row, clue) !== 0 || clue.tileFace?.text || clue.tileFace?.image) return '';
+  return rewardBadge(game, tileReward(round, cat, row, clue));
 }
 
 /** 🎁 Player `playerId` may get clue `clueId`'s reward as far as its partner clue, while it's up, says (partnerTakers). */

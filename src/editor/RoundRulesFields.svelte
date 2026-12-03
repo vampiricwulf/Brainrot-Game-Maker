@@ -13,7 +13,7 @@
   import { step } from '../lib/history.svelte';
   import { PICKER_POLICIES, ROUND_RULES, roundName, type Game, type PickerPolicy, type Round, type RoundRules } from '../lib/model';
   import { PICKER_WORDS } from '../lib/picker';
-  import { placementWords, readPlacement } from '../lib/rank';
+  import { PLACEMENT_DEFAULT, placementWords, readPlacement } from '../lib/rank';
   import { roundRulesGist } from '../lib/rulesgist';
   import { playerFields } from '../lib/toolset';
   import { STAGE_VIEWER, statSeenBy } from '../lib/visibility';
@@ -67,7 +67,8 @@
   const asGame = $derived(game.settings.missesFree ? 'cost nothing' : 'cost points');
   /** Who picks as ⚖ Game rules say, on a board (seat order and turns are for boards). */
   const pickerAsGame = $derived(PICKER_WORDS[game.settings.picker ?? 'award'].toLowerCase());
-  const zeroAsGame = $derived(game.settings.finalClassic ? 'classic: they sit out' : 'everyone plays');
+  // (In the gist's words, "can play" / "sit it out", so the select and the fold say the same.)
+  const zeroAsGame = $derived(game.settings.finalClassic ? 'sit it out: the Classic Final' : 'can play');
 </script>
 
 {#if has.length}
@@ -127,7 +128,7 @@
           🏅 Placement points
           <input
             value={placementWords(rules.placement)}
-            placeholder={placementWords(game.settings.placement) || 'N down to 1'}
+            placeholder={placementWords(game.settings.placement) || PLACEMENT_DEFAULT}
             onchange={(e) => {
               const table = readPlacement(e.currentTarget.value);
               // (Not a table, "5, x": it keeps what it had.)

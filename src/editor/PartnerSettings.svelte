@@ -226,14 +226,12 @@
         {#each GAMES as g (g)}<option value={g}>{PARTNER_GAMES[g].icon} {PARTNER_GAMES[g].label}</option>{/each}
       </select>
     </label>
-    <span class="sep" aria-hidden="true">·</span>
     <div class="who" role="radiogroup" aria-label="Who {game.verb}">
       <span class="lbl">Who {game.verb}:</span>
       {#each GIVERS as g (g)}
         <label class="check"><input type="radio" name="giver-{clue.id}" checked={rules.giver === g} onchange={() => setGiver(g)} /> the {g}</label>
       {/each}
     </div>
-    <span class="sep" aria-hidden="true">·</span>
     <label
       class="inline"
       title="Who plays it: the picker and one partner, or sides of several (the partners the wheel picks, everyone else, or teams you make)"
@@ -273,7 +271,6 @@
         </select>
       </label>
     {/if}
-    <span class="sep" aria-hidden="true">·</span>
     <span class="money" title="What it comes to on this {formatPoints(value, sym)} tile">{summary}</span>
     <button
       class="small ghost more"
@@ -391,7 +388,7 @@
   <p class="hint">
     {sides === 'everyone'
       ? rules.rivals
-        ? 'When it’s picked, the picker plays against each of the others, nobody buzzes, and you mark who got it first.'
+        ? 'When it’s picked, everyone else plays each for themselves against the picker: nobody buzzes, and you mark who got it first.'
         : 'When it’s picked, the picker plays against everyone else, nobody buzzes, and you send the 🤫 cards after the question shows.'
       : 'When it’s picked, a wheel picks a partner, nobody buzzes, and you send the 🤫 cards after the question shows.'}
   </p>
@@ -418,9 +415,6 @@
   }
   .inline select {
     color: var(--text);
-  }
-  .sep {
-    color: var(--muted);
   }
   .count {
     width: 4em;

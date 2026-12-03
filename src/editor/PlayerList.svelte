@@ -47,6 +47,7 @@
     phone,
     below,
     starts,
+    startsNote,
     startsSet = false,
   }: {
     players: P[];
@@ -77,6 +78,8 @@
      * the start scores show (the button says ± Starting values then).
      */
     starts?: Snippet<[string]>;
+    /** Under the list while the starting values show: a line said once for every row (one window's 🔒 host-only stats). */
+    startsNote?: Snippet;
     /** A player has a starting value of their own: they stay in sight, as a start score that isn't 0 does. */
     startsSet?: boolean;
   } = $props();
@@ -423,6 +426,7 @@
       </div>
     {/each}
   </div>
+  {#if starts && startsNote && scoresShown}{@render startsNote()}{/if}
   <div class="row">
     <button class="add" onclick={addAndName} disabled={players.length >= max}>＋ Add {lower}</button>
     {#if showScores}

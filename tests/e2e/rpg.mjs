@@ -196,7 +196,7 @@ async function secretCard() {
     // The stage never names them (it asks visibility.ts): the stats strip, and Ann's sheet on screen, with her Sword
     // but neither the secret ring (not even as "an item") nor her host-only Doom.
     await ann.getByRole('button', { name: '📺 Show sheet' }).click();
-    await stageBoxIn(p).getByText('Inventory').waitFor();
+    await stageBoxIn(p).getByText('Items', { exact: true }).waitFor();
     const stage = await stageBoxIn(p).innerText();
     assert(
       !stage.includes('Cursed ring') && !stage.includes('Doom') && !stage.includes('an item') && stage.includes('Sword') && stage.includes('HP'),
@@ -204,7 +204,7 @@ async function secretCard() {
     );
     await closeCards();
     await p.keyboard.press('Escape');
-    await stageBoxIn(p).getByText('Inventory').waitFor({ state: 'detached' });
+    await stageBoxIn(p).getByText('Items', { exact: true }).waitFor({ state: 'detached' });
     // The steps' words in one window don't name it either (📜 Log, Undo's tooltip).
     await p.keyboard.press('Control+z');
     await p.keyboard.press('Control+z');
@@ -1687,13 +1687,13 @@ try {
   await page.keyboard.press('Escape');
   // Text right there: the host panel asks for it, and it lands where the stage was clicked (its card opens).
   await page.mouse.click(stageBox.x + stageBox.width * 0.75, stageBox.y + stageBox.height * 0.25, { button: 'right' });
-  await page.getByRole('menu').getByRole('menuitem', { name: '＋ Text here…' }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: '🔤 Text here…' }).click();
   await page.locator('.rh .ask', { hasText: 'Text to put here' }).waitFor();
   await page.locator('.rh').getByRole('textbox', { name: 'Text', exact: true }).fill('X marks the spot');
   await page.keyboard.press('Enter');
   const spot = page.getByRole('dialog', { name: 'Object: X marks the spot' });
   await spot.waitFor();
-  assert(true, 'right-click ＋ Text here… asks in the host panel, then adds the text and opens its card');
+  assert(true, 'right-click 🔤 Text here… asks in the host panel, then adds the text and opens its card');
   await spot.getByRole('button', { name: '🗑 Remove' }).click();
   // The stage is a Tab stop: Shift+F10 there opens the round's own menu, or the selected player's.
   await stageBoxIn(page).locator('.rpg[tabindex="0"]').focus();

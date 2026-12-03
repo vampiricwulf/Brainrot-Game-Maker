@@ -9,6 +9,7 @@ import {
   applyScore,
   attachGains,
   backToBoard,
+  clueName,
   giveTo,
   describeStep,
   judgePartner,
@@ -22,6 +23,7 @@ import {
   rewardFor,
   switchPast,
   switchVerdict,
+  tilePrize,
   tileReward,
   toggleEvent,
   toolOnlyClue,
@@ -455,6 +457,22 @@ describe('words', () => {
     expect(rewardWords(g, list, STAGE_VIEWER)).toBe('🎟 1 · a counter · Key · an item');
     expect(rewardWords(g, list, { kind: 'host' })).toBe('🎟 1 · Gold 5 · Key · Map');
     expect(rewardBadge(g, [stat('gold')])).toBe('');
+  });
+
+  it('a tile worth no points is named by its 🎁 face, as viewers see it (clueName: Reopen, the toasts, the log)', () => {
+    const { g, r } = setup();
+    const clue = r.categories[0].clues[0];
+    clue.onRight = [item('key'), item('map')];
+    expect(clueName(g, { round: 0, cat: 0, row: 0 })).toBe(`Memes $${(200).toLocaleString()}`);
+    clue.value = 0;
+    expect(tilePrize(g, r, r.categories[0], 0, clue)).toBe('Key');
+    expect(clueName(g, { round: 0, cat: 0, row: 0 })).toBe('Memes 🎁 Key');
+    // All of it hidden from viewers, or a face of its own: by its value, as the stage shows it.
+    clue.onRight = [item('map')];
+    expect(clueName(g, { round: 0, cat: 0, row: 0 })).toBe('Memes $0');
+    clue.onRight = [item('key')];
+    clue.tileFace = { text: 'Mystery' };
+    expect(tilePrize(g, r, r.categories[0], 0, clue)).toBe('');
   });
 
   it('a right answer worth no points that gave a reward pops without "$0"', () => {

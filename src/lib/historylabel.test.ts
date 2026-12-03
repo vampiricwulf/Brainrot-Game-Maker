@@ -933,7 +933,7 @@ describe('Forge Phase 1: ⚖ Game rules’ placement points', () => {
     expect(describeStep(diff(set, changed), set, changed).label).toBe('Rule: Placement points = 10, 3, 2, 1, 0, 0');
     const cleared = structuredClone(set);
     delete cleared.settings.placement;
-    expect(describeStep(diff(set, cleared), set, cleared).label).toBe('Rule: Placement points = N down to 1');
+    expect(describeStep(diff(set, cleared), set, cleared).label).toBe('Rule: Placement points = 1 for last, +1 each place up');
   });
 });
 
