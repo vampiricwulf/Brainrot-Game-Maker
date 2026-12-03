@@ -547,6 +547,8 @@ describe('the picker against everyone, each for themselves', () => {
       e: { right: false, delta: 0 },
     });
     expect(seatResults(t.g, t.session)).toMatchObject({ c: { right: true, delta: 400 } });
+    // (With what changed on the plate in the same step, as the stream's pop says it.)
+    expect(seatResults(t.g, t.session, 0, (id) => (id === 'c' ? ['🎟 +1'] : []))?.c).toEqual({ right: true, delta: 400, extra: ['🎟 +1'] });
     // The room gets them though nobody buzzes (the buzzers stay closed), and each phone its own.
     const st = phoneStatus(t.g, t.session, false, cards);
     const room = hostState(t.g, t.session, newBuzz(), 0, { status: st, verdicts: seatResults(t.g, t.session) });
