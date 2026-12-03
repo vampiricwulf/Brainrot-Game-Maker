@@ -17,6 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - **👥 Players in one window** fades its last rows at its bottom edge again while more players are below, as ⚖ Rules and the keys do: since its Done moved up beside ✕, a list cut at the edge of the band under the stage gave no sign it went on.
+- 👥 **Enter in a player's name goes to Done again in one window.** In the game's 👥 Players over the host panel, Enter in a name now puts the keys on Done (by ✕) and a second Enter closes the window, as it does elsewhere; it had only left the box, so the window stayed open.
 
 ## 2026-12-02
 

@@ -172,6 +172,8 @@ try {
   await page.keyboard.press('Control+Shift+z');
   // In the game, Enter in a name keeps it and goes to Done (no “Player 4” on stream at once); Enter again closes.
   await page.getByRole('button', { name: '👥 Players' }).click();
+  // (Once it's over the host panel, as it is in one window a frame after it opens: its Done by ✕, not at its foot.)
+  await page.getByRole('dialog', { name: 'Players' }).locator('[data-head] [data-done]').waitFor();
   await page.getByLabel('Player 3 name').focus();
   await page.keyboard.press('Enter');
   const onDone = await page

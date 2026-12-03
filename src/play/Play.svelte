@@ -7186,7 +7186,7 @@
         <div class="row" data-head
           ><h2 class="modal-title">{pregameTeams ? '👥 Teams' : '👥 Players'}</h2>{#if panelBox}<span class="muted about" title={about} aria-label={about}
               >ⓘ</span
-            >{/if}<span class="spacer"></span>{#if panelBox}<button class="primary small" onclick={closePlayers}>Done</button>{/if}<button
+            >{/if}<span class="spacer"></span>{#if panelBox}<button class="primary small" data-done onclick={closePlayers}>Done</button>{/if}<button
             class="ghost modal-x"
             onclick={closePlayers}
             aria-label="Close"
@@ -7259,7 +7259,7 @@
             {/each}
           </div>
         {/if}
-        {#if !panelBox}<div class="modal-foot"><button class="primary" onclick={closePlayers}>Done</button></div>{/if}
+        {#if !panelBox}<div class="modal-foot"><button class="primary" data-done onclick={closePlayers}>Done</button></div>{/if}
       </div>
     </div>
   {/if}

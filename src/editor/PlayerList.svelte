@@ -142,7 +142,8 @@
     e.preventDefault();
     if (inGame) {
       const box = e.currentTarget as HTMLInputElement;
-      const done = box.closest('[role="dialog"]')?.querySelector<HTMLElement>('.modal-foot button.primary');
+      // (Its Done is marked: at the foot, or in the title row by ✕ in one window.)
+      const done = box.closest('[role="dialog"]')?.querySelector<HTMLElement>('button[data-done]');
       if (done) done.focus();
       else box.blur();
       return;
