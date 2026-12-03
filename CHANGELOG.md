@@ -69,7 +69,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window on a laptop (1280×720), a 🤝 partner clue's box left ↩ Put back, ± Other points… and ▦ Done ▶ board half cut off under it: when they don't all fit, the tools row folds behind **⋯ Tools** (as in the Final's reveals), and the box's "🤫 No cards on this clue" line shares the line with who describes. (065d21b4)
 - A shop that sells nothing yet is listed in the 📊 Stats & items checklist ("Shop “X” sells nothing yet") and left out of 🛒 Shop… and a player's 🛒 Shop for them; opened anyway, its box says to stock it in 📊 Stats & items. (c290ac7f)
 - A player's color picker in a short host panel (👥 Players on a 720p screen) stays in the panel, beside the color box and scrolling, instead of opening over the stage. (c290ac7f)
-- The ▭ Scores window (and an audience window opened or reloaded mid-game) showed a right answer's pop without its reward ("✔ Ann +$1,000", no "· 🎟 +1"): each window worked the reward out from what it had seen change, so one that came in late had nothing to add. The host now puts the reward on the pop itself, so every window says the same.
+- The ▭ Scores window (and an audience window opened or reloaded mid-game) showed a right answer's pop without its reward ("✔ Ann +$1,000", no "· 🎟 +1"): each window worked the reward out from what it had seen change, so one that came in late had nothing to add. The host now puts the reward on the pop itself, so every window says the same. (25d8cdb1)
 
 ### Removed
 
