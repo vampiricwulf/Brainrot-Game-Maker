@@ -484,7 +484,7 @@ describe('words', () => {
     tickets.onPlates = undefined;
     expect(groupPops(session.scoreLog.slice(-1), session.players, '$', '#fc0', 'right', g)[0].moves).toEqual([{ id: 'item:key', what: 'Key', d: 1 }]);
     g.settings.plates = 'none';
-    expect(groupPops(session.scoreLog.slice(-1), session.players, '$', '#fc0', 'right', g)[0].moves).toEqual([]);
+    expect(groupPops(session.scoreLog.slice(-1), session.players, '$', '#fc0', 'right', g)[0].moves).toBeUndefined();
     // Called with no game (an older call): no moves, each window says what it saw.
     expect(groupPops(session.scoreLog.slice(-1), session.players, '$', '#fc0', 'right')[0].moves).toBeUndefined();
   });

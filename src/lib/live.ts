@@ -31,8 +31,9 @@ export interface Pop {
   at?: number;
   /**
    * 🎁 What the right answer also gave on its player's plate row, by chip ("🎟 +1", "Mario +1": flow.ts gainMoves), as
-   * viewers may see it: put on by the host, so every window says the same, one opened or reloaded after the award too.
-   * With it, a window says these instead of the changes it saw itself; without it (an older host's pop), what it saw.
+   * viewers may see it: put on by the host, so a window opened or reloaded after the award says it too. A window that
+   * saw the change itself says what it saw (platediff.svelte.ts popWords). None when it gave nothing viewers see, and on
+   * an older host's pops.
    */
   moves?: { id: string; what: string; d: number }[];
 }

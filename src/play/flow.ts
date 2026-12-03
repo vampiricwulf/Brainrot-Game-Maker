@@ -67,8 +67,8 @@ export function groupPops(
     if (list.length === 1) {
       const p = players.find((x) => x.id === list[0].playerId)!;
       const a = amount(delta, list);
-      // (🎁 What came with it on their plate, said by the host: the same in every window, whatever each saw change.)
-      const moves = game && verdict === 'right' ? list.flatMap((e) => gainMoves(game, p.id, e.gain)) : undefined;
+      // (🎁 What came with it on their plate, put on by the host for a window that didn't see it change: popWords.)
+      const moves = game && verdict === 'right' ? list.flatMap((e) => gainMoves(game, p.id, e.gain)) : [];
       out.push({
         text: a ? `${p.name} ${a}` : p.name,
         who: p.name,
@@ -76,7 +76,7 @@ export function groupPops(
         color: p.color,
         playerId: p.id,
         ...(verdict && { verdict }),
-        ...(moves && { moves }),
+        ...(moves.length > 0 && { moves }),
       });
       continue;
     }
@@ -93,8 +93,8 @@ export function groupPops(
 /**
  * What a right answer's 🎁 reward (`gain`) puts on player `playerId`'s plate row, by chip, as plateMoves says a change
  * ("🎟 +2", "Mario +1"): only what the row shows viewers (plateThings: a counter on the score plates, items unless the
- * plates show nothing; never a host-only counter or a 🔒 secret item). The host puts them on the pop (Pop.moves), so the
- * stage, the audience window and the ▭ scores window all say the same, one opened or reloaded after the award too.
+ * plates show nothing; never a host-only counter or a 🔒 secret item). The host puts them on the pop (Pop.moves), so a
+ * window opened or reloaded after the award (the ▭ scores window, the audience window) says them too.
  */
 export function gainMoves(game: Game, playerId: string, gain: Gain | undefined): PlateMove[] {
   const show = game.settings.plates;

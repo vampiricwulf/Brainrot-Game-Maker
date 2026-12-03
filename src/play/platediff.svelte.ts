@@ -106,13 +106,15 @@ class PlateDiffs {
 export const plateDiffs = new PlateDiffs();
 
 /**
- * What a player's score pop says after its points: the 🎁 reward the host put on it (Pop.moves, the same in every
- * window, one opened or reloaded after the award too), else (an older host's pop) the changes this window saw in the
- * same step (popParts). `skip`: a chip not said (on the plates, the round's headline counter).
+ * What a player's score pop says after its points: the changes this window saw in the same step (popParts), as before;
+ * in a window that saw none (one opened or reloaded after the award, the ▭ scores window), the 🎁 reward the host put on
+ * it (Pop.moves). (What it saw wins: a change made with it that isn't the reward, or one turned off in 📜 Log while the
+ * pop is up, is said as it is.) `skip`: a chip not said (on the plates, the round's headline counter).
  */
 export function popWords(pop: Pick<Pop, 'playerId' | 'at' | 'moves'>, recent: PlateChange[], skip?: string): string[] {
-  if (pop.moves) return moveWords(pop.moves.filter((m) => m.id !== skip));
-  return pop.playerId ? popParts(pop.playerId, pop.at, recent, skip) : [];
+  if (!pop.playerId) return [];
+  const seen = recent.some((c) => c.playerId === pop.playerId && sameStep(pop.at, c.at));
+  return seen || !pop.moves ? popParts(pop.playerId, pop.at, recent, skip) : moveWords(pop.moves.filter((m) => m.id !== skip));
 }
 
 /**

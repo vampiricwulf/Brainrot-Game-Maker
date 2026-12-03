@@ -138,13 +138,20 @@ describe('what changes on the score plates (plateDiffs)', () => {
       { id: 'item:mario', what: 'Mario', d: 1 },
     ];
     expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent)).toEqual(['🎟 +2', 'Mario +1']);
-    // The plates leave out the round's headline counter; the host's words win over what this window saw.
+    // The plates leave out the round's headline counter.
     expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent, 'tix')).toEqual(['Mario +1']);
+    // A window that saw a change in the same step says what it saw (a change that isn't the reward too), not the host's
+    // words; so does an older host's pop (no moves).
     setStat(session, 'a', tix, 5);
     plateDiffs.feed(game, session);
-    expect(popWords({ playerId: 'a', at: Date.now(), moves: [] }, plateDiffs.recent)).toEqual([]);
-    // An older host's pop (no moves): what this window saw in the same step.
+    expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent)).toEqual(['🎟 +1']);
     expect(popWords({ playerId: 'a', at: Date.now() }, plateDiffs.recent)).toEqual(['🎟 +1']);
+    // The reward turned off (📜 Log) while its pop is up, in a window that saw both: nothing, not the host's "🎟 +2".
+    setStat(session, 'a', tix, 4);
+    plateDiffs.feed(game, session);
+    expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent)).toEqual([]);
+    // A pop with no player says nothing more.
+    expect(popWords({ at: Date.now(), moves }, plateDiffs.recent)).toEqual([]);
   });
 
   it('a new game starts from its own plates: after reset, the same players’ counters say nothing', () => {
