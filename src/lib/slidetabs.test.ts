@@ -19,7 +19,7 @@ const acts = (): SlideTabActs & { done: string[] } => {
 };
 /** The items as shown: "label [key]", greyed ones marked "(off)". */
 const shown = (m: MenuEntry[]) =>
-  m.map((e) => ('heading' in e ? `# ${e.heading}` : 'sep' in e ? '—' : `${e.label}${e.keys ? ` [${e.keys}]` : ''}${e.disabled ? ' (off)' : ''}`));
+  m.map((e) => ('heading' in e ? `# ${e.heading}` : 'sep' in e || 'row' in e ? '—' : `${e.label}${e.keys ? ` [${e.keys}]` : ''}${e.disabled ? ' (off)' : ''}`));
 const item = (m: MenuEntry[], label: string) => m.find((e) => 'label' in e && e.label === label) as Extract<MenuEntry, { label: string }>;
 
 describe("a slide tab's menu", () => {

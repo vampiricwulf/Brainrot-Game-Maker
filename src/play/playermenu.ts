@@ -17,7 +17,7 @@ import { inventory, itemDef, logged, playerFields, setPicker } from '../lib/tool
 import { itemWords, panelViewer, statSeenBy } from '../lib/visibility';
 import { buzzerOn } from '../lib/remote.svelte';
 import { boardNow, sendNow, setTurn } from './boardgame/bgops';
-import { counterVerbs, joinPartyNow, rpgNow, splitOff, useEntry } from './rpg/hostops';
+import { counterRow, joinPartyNow, rpgNow, splitOff, useEntry } from './rpg/hostops';
 import { openShop } from './host/shopops';
 
 /** What the menu needs from the host's screen. */
@@ -326,15 +326,15 @@ export function revealVerbs(
 const USE_LINES = 3;
 
 /**
- * Each of their counters (their own numbers; in one window never a host-only one), under its heading: − 1 · ＋ 1 ·
- * ✎ Set…, the verbs a game counter's plate has (hostops.ts counterVerbs). One step each ("a counter changed" for a
- * host-only one in one window); the lines never give a value.
+ * Each of their counters (their own numbers; in one window never a host-only one), one line each: its name, − 1 · ＋ 1
+ * · ✎ Set…, the verbs a game counter's plate has (hostops.ts counterRow). One step each ("a counter changed" for a
+ * host-only one in one window); the lines never give a value. (One line each, so the menu fits a laptop's window.)
  */
 function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   const viewer = panelViewer(!!h.oneWindow);
   return playerFields(h.game)
     .filter((f) => f.type === 'number' && statSeenBy(f, viewer, id))
-    .flatMap((f) => counterVerbs(h.game, h.session, f, id, viewer, h.setStat && (() => h.setStat!(id, f.id))));
+    .map((f) => counterRow(h.game, h.session, f, id, viewer, h.setStat && (() => h.setStat!(id, f.id))));
 }
 
 /** 🛒 Shop for Ann (a game with shops): the shop on the stage, with them buying (one line each with several shops). */

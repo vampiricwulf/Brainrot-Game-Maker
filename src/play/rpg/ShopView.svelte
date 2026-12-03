@@ -142,20 +142,27 @@
     padding: 2px 16px;
     border-radius: 10px;
   }
-  .ware.out {
+  /* Sold out: the ware dimmed, a bright SOLD OUT ribbon across it (never cut off at its foot). */
+  .ware.out > :not(.left) {
     opacity: 0.45;
   }
   .ware img,
   .ic {
-    width: 140px;
-    height: 140px;
+    width: 120px;
+    height: 120px;
     object-fit: contain;
-    font-size: 110px;
-    line-height: 140px;
+    font-size: 96px;
+    line-height: 120px;
   }
+  /* A long name takes two lines at most (in full in the panel's shop box), so price and stock always have room. */
   .nm {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
     font:
-      44px 'Anton',
+      44px/1.1 'Anton',
       'Oswald',
       sans-serif;
   }
@@ -173,7 +180,19 @@
     font-weight: 700;
   }
   .out .left {
-    color: #e6194b;
-    font-size: 40px;
+    position: absolute;
+    top: 38%;
+    left: -12px;
+    right: -12px;
+    rotate: -10deg;
+    padding: 4px 0;
+    background: #e6194b;
+    color: #fff;
+    font:
+      48px 'Anton',
+      'Oswald',
+      sans-serif;
+    letter-spacing: 0.06em;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
   }
 </style>

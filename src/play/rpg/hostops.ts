@@ -1114,6 +1114,11 @@ export function counterVerbs(game: Game, session: Session, f: StatField, who: st
   ];
 }
 
+/** A counter's verbs on one line of a menu (a player's menu, with a counter or two each: it stays short). */
+export function counterRow(game: Game, session: Session, f: StatField, who: string, viewer: Viewer, set?: () => void): MenuEntry {
+  return { row: counterHeading(f), items: counterVerbs(game, session, f, who, viewer, set).filter((e): e is MenuItem => 'label' in e) };
+}
+
 /**
  * A game or opponent counter's menu (its plate on the stage, right-clicked; the tools row's 🏦 chip): counterVerbs. None
  * for a host-only one in one window.

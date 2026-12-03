@@ -51,7 +51,7 @@
   import { autoPlay } from '../lib/audioout.svelte';
   import { cuesAfter, soonLeft as soonLeftAt, tileToolUp, type Live, type SoundCue, type StageAction } from '../lib/live';
   import { plateCenter, plateWidth, wagersIn } from './flow';
-  import { BlipWatch, plateDiffs, popParts } from './platediff.svelte';
+  import { BlipWatch, plateDiffs, popParts, sameStep } from './platediff.svelte';
   import { gamePlates } from '../lib/toolset';
   import { autofit } from '../lib/autofit';
   import QuestionBand from './QuestionBand.svelte';
@@ -350,13 +350,20 @@
   const changesHere = $derived(!platesUp && !demo && session.phase !== 'rpg' && session.phase !== 'boardgame' && session.phase !== 'end');
   const blips = new BlipWatch();
   // (Only what changes while there are no plates up: one made on the board isn't said again as a clue opens.)
-  $effect(() => blips.watch(changesHere, (id) => stagePops.some((p) => p.playerId === id)));
+  $effect(() => blips.watch(changesHere, (id, at) => stagePops.some((p) => p.playerId === id && sameStep(p.at, at))));
   $effect(() => () => blips.stop());
   const footBlips = $derived(
     changesHere
-      ? Object.values(blips.shown).filter((c) => !stagePops.some((p) => p.playerId === c.playerId) && session.players.some((x) => x.id === c.playerId))
+      ? Object.values(blips.shown).filter(
+          (c) => !stagePops.some((p) => p.playerId === c.playerId && sameStep(p.at, c.at)) && session.players.some((x) => x.id === c.playerId),
+        )
       : [],
   );
+  /**
+   * A foot pop leaving: at once when it's because the plates came back (the board after a clue), as the layer moves up
+   * onto the score bar then and a fading pop would sit over another player's plate; the plate's own pop says it.
+   */
+  const popOut = (node: Element) => (platesUp ? { duration: 0 } : fade(node));
   /** A player's pop over their plate (its centre: popFit keeps it on the stage); null for a group's pop. */
   function popX(playerId: string | undefined): number | null {
     const i = playerId ? session.players.findIndex((p) => p.id === playerId) : -1;
@@ -1346,7 +1353,7 @@
         style:background={p.verdict ? undefined : p.color}
         style:color={p.verdict ? undefined : textOn(p.color)}
         in:fly={{ y: barTop ? -60 : 60, duration: 250 }}
-        out:fade
+        out:popOut
       >
         <!-- An answer judged: ✔ / ✘ first, on the Final's CORRECT / WRONG green or red, the name in its own colour inside
              (a player's colour alone says nothing: Bob's green −$200 read as a win). -->
@@ -1362,7 +1369,7 @@
     {/each}
     {#each footBlips as c (c.key)}
       {@const pl = session.players.find((x) => x.id === c.playerId)!}
-      <div class="pop" data-plate-blip style:background={pl.color} style:color={textOn(pl.color)} in:fly={{ y: 60, duration: 250 }} out:fade>
+      <div class="pop" data-plate-blip style:background={pl.color} style:color={textOn(pl.color)} in:fly={{ y: 60, duration: 250 }} out:popOut>
         <span class="who">{pl.name}</span> <span class="amt">{c.parts.join(' · ')}</span>
       </div>
     {/each}
@@ -1410,13 +1417,20 @@
             >{coverText}</span
           ></div
         >
-        {#if live.room && (!stream?.hideJoinCode || live.coverCode)}
-          <!-- (📺 Show the new code: the room started again, the players' phones ask for its code.) -->
+        {#if live.room && live.coverCode}
+          <!-- (📺 Show the new code: the room started again, the players' phones ask for its code. The join screen's card:
+               a QR code, the code big, the link, for viewers to type or scan from the stream.) -->
+          <div class="join cover-join" data-cover-join>
+            <QrCode text={live.room.link} size={200} label="QR code to join on your phone" />
+            <div class="join-text">
+              <div class="join-how">📱 New buzzer code</div>
+              <div class="join-code"><b>{live.room.code}</b></div>
+              <div class="join-link">{live.room.link.replace(/^https?:\/\//, '')}</div>
+            </div>
+          </div>
+        {:else if live.room && !stream?.hideJoinCode}
           <div class="cover-join" data-cover-join
-            >{live.coverCode ? '📱 The new code' : live.room.closed ? '📱 Players’ buzzers' : '📱 Buzz from your phone'}: <b>{live.room.code}</b> · {live.room.link.replace(
-              /^https?:\/\//,
-              '',
-            )}</div
+            >{live.room.closed ? '📱 Players’ buzzers' : '📱 Buzz from your phone'}: <b>{live.room.code}</b> · {live.room.link.replace(/^https?:\/\//, '')}</div
           >
         {/if}
       </div>
@@ -1466,6 +1480,14 @@
   }
   .cover-join b {
     letter-spacing: 0.12em;
+  }
+  /* (The new code's card on the cover: the join screen's, a little smaller under "Be right back".) */
+  .join.cover-join {
+    margin-top: 24px;
+    text-shadow: none;
+  }
+  .join.cover-join .join-code {
+    font-size: 104px;
   }
   /* The join code, small, in a corner (or at the end of the score bar on the board). */
   .join-badge {

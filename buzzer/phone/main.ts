@@ -502,6 +502,8 @@ function ended(): void {
   view = null;
   const button = { label: 'Join another game', run: () => location.assign('/') };
   notice = { title: said.title, text: said.text, final: true, ...(said.code ? { code: true } : { button }) };
+  // (The old room's code leaves the header: next to "type the new code here" it read as the one to type.)
+  if (said.code) $('code').textContent = '';
   ws?.close();
   render();
 }
@@ -1877,14 +1879,15 @@ function renderBuzz(v: PhoneView): void {
     // Nobody buzzes (a partner clue): greyed, with who plays which part as the big line and what's going on under it.
     [cls, big, small] = ['off', v.status, v.statusSub ?? ''];
     greyed = true;
+  } else if (v.phase === 'lobby' && judged && v.verdict?.place) {
+    // Where 🏅 Rank placed this seat ("🥈 2nd · +$3"), off a clue too, until another tile opens: what's on under it,
+    // their own pick too ("Your pick! Tell the host which clue"), so the one who picks next still learns their place.
+    [cls, big, small] = [...judged, (v.statusSub && !q ? `${v.status ?? ''} ${v.statusSub}`.trim() : v.status) || 'Wait for the next clue'];
   } else if (v.phase === 'lobby' && v.statusSub && !q) {
     // A line for this seat alone, with what to do under it ("Your pick!" "Tell the host which clue"): the big line,
     // not the name (the line under the button has it).
     [big, small] = [v.status ?? '', v.statusSub];
     plain = true;
-  } else if (v.phase === 'lobby' && judged && v.verdict?.place) {
-    // Where 🏅 Rank placed this seat ("🥈 2nd · +$3"), off a clue too, until another tile opens: what's on under it.
-    [cls, big, small] = [...judged, v.status || 'Wait for the next clue'];
   } else if (v.phase === 'lobby') {
     big = you.name;
     // (A question up with answers asked, none of them this seat's: the round's name is over it already.)

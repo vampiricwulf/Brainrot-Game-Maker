@@ -167,15 +167,13 @@ try {
   await closePlayers();
   await plates().first().click({ button: 'right' });
   const annMenu = await menuLines(page);
-  const tixAt = annMenu.indexOf('# 🎟 Tickets');
   assert(
-    tixAt > 0 &&
-      annMenu.slice(tixAt + 1, tixAt + 4).join('|') === '− 1|＋ 1|✎ Set…' &&
+    annMenu.includes('🎟 Tickets: − 1 · ＋ 1 · ✎ Set…') &&
       annMenu.includes('👥 Their stats & items · I') &&
       annMenu.includes('📺 Show their sheet · Shift+I') &&
       !annMenu.join('|').includes('Doom') &&
       !annMenu.some((l) => /Tickets/.test(l) && /\d/.test(l)),
-    `one window: Ann’s menu has 🎟 Tickets with − 1 · ＋ 1 · ✎ Set…, 👥 Their stats & items (I), never the host-only Doom nor a number (${annMenu})`,
+    `one window: Ann’s menu has 🎟 Tickets with − 1 · ＋ 1 · ✎ Set… on one line, 👥 Their stats & items (I), never the host-only Doom nor a number (${annMenu})`,
   );
   await openMenu(page).getByRole('menuitem', { name: '＋ 1' }).click();
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('3'));
@@ -347,7 +345,7 @@ try {
   await clueChip.waitFor();
   const clueChipText = (await clueChip.innerText()).replace(/\s+/g, ' ').trim();
   assert(
-    !(await gamePlates.count()) && clueChipText === '🏦 Pot 🏦501 +1 ▾',
+    !(await gamePlates.count()) && clueChipText === '🏦 Pot 501 · 1 more ▾',
     `a clue open (no plates drawn): Pot and Boss are on the 🏦 chip (${clueChipText})`,
   );
   await page.keyboard.press('Escape');
@@ -366,7 +364,7 @@ try {
   const chip = toolsRowIn(page).locator('[data-counter-chip]');
   assert((await chip.count()) === 1, 'one chip for both');
   const chipText = (await chip.innerText()).replace(/\s+/g, ' ').trim();
-  assert(chipText === '🏦 Pot 🏦500 +1 ▾', `it reads “🏦 Pot 🏦500 +1 ▾”: the first one’s value, and how many more (${chipText})`);
+  assert(chipText === '🏦 Pot 500 · 1 more ▾', `it reads “🏦 Pot 500 · 1 more ▾”: the first one’s value, and how many more (${chipText})`);
   await chip.click();
   const chipMenu = await menuLines(page);
   assert(

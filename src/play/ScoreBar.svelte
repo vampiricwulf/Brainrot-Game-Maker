@@ -27,7 +27,7 @@
   import { secondClick } from '../lib/oneshot';
   import { calmHere, fade, fly } from '../lib/motion.svelte';
   import { ScoreTicker } from './scoretick.svelte';
-  import { BlipWatch, changeWords, plateDiffs, popParts } from './platediff.svelte';
+  import { BlipWatch, changeWords, plateDiffs, popParts, SAME_STEP_MS, sameStep } from './platediff.svelte';
 
   let {
     game,
@@ -164,15 +164,20 @@
    * (platediff.svelte.ts), so the plates coming back after a clue don't say again what changed during it.
    */
   const blips = new BlipWatch();
-  $effect(() => blips.watch(true, (id) => pops.some((x) => x.playerId === id)));
+  $effect(() => blips.watch(true, (id, at) => pops.some((x) => x.playerId === id && sameStep(x.at, at))));
   $effect(() => () => blips.stop());
-  /** The newest score pop over player `id`'s plate (one at a time: a newer one takes its place). */
+  /**
+   * The newest score pop over player `id`'s plate (one at a time: a newer one takes its place, and so does a change of
+   * a later step's blip: a purchase while a win's pop is up says the purchase, not "+$1,000 · Mario +1").
+   */
   const popOf = (id: string): Pop[] => {
     const own = pops.filter((x) => x.playerId === id);
-    return own.length ? [own[own.length - 1]] : [];
+    const b = blips.shown[id];
+    const last = own[own.length - 1];
+    return last && !(b && last.at !== undefined && b.at > last.at + SAME_STEP_MS) ? [last] : [];
   };
   /**
-   * A pop over a plate: no wider than the plate (and the gap a side), so it never covers the next plate's name. Its
+   * A pop (or a blip) over a plate: no wider than the plate (and the gap a side), so it never covers the next plate's name. Its
    * name gives way ("…", or left out where too little of it would show), then its ✔ / ✘ (its green or red still says
    * which); its points always show whole.
    */
@@ -185,14 +190,22 @@
       const mark = node.querySelector<HTMLElement>('.mark');
       if (who) who.style.display = who.style.maxWidth = '';
       if (mark) mark.style.display = '';
-      if (!who || !node.querySelector('.amt')) return;
-      who.style.maxWidth = 'none';
-      const room = cap - (node.offsetWidth - who.offsetWidth);
-      if (who.scrollWidth > room) {
-        if (room < POP_NAME_MIN) who.style.display = 'none';
-        else who.style.maxWidth = `${room}px`;
+      node.style.fontSize = '';
+      if (who && node.querySelector('.amt')) {
+        who.style.maxWidth = 'none';
+        const room = cap - (node.offsetWidth - who.offsetWidth);
+        if (who.scrollWidth > room) {
+          if (room < POP_NAME_MIN) who.style.display = 'none';
+          else who.style.maxWidth = `${room}px`;
+        }
+        if (mark && who.style.display === 'none' && node.offsetWidth > cap + 1) mark.style.display = 'none';
       }
-      if (mark && who.style.display === 'none' && node.offsetWidth > cap + 1) mark.style.display = 'none';
+      // Still wider than the plate (the points and what came with them: "🎟 −2 · Sword of a Thousand Truths +1"): its
+      // type shrinks to fit, down to half, so the end plates' pops stay on the stage and the rewards are kept.
+      if (node.offsetWidth > cap + 1) {
+        const size = parseFloat(getComputedStyle(node).fontSize);
+        node.style.fontSize = `${Math.max(size / 2, (size * cap) / node.offsetWidth)}px`;
+      }
     };
     fit();
     // Again when its size changes for another reason (a font finishing loading, a change joining it).
@@ -295,8 +308,12 @@
       {:else}
         {@const said = blips.shown[p.id] ? changeWords(blips.shown[p.id], head?.id) : []}
         <!-- (Not the round's headline counter: it's the plate's big number, counting up itself.) -->
-        {#if said.length}{#key blips.shown[p.id].key}<span class="blip" data-plate-blip in:fly={{ y: 10, duration: 200 }} out:fade={{ duration: 300 }}
-              >{said.join(' · ')}</span
+        {#if said.length}{#key blips.shown[p.id].key}<span
+              class="blip"
+              data-plate-blip
+              use:fitPop
+              in:fly={{ y: 10, duration: 200 }}
+              out:fade={{ duration: 300 }}>{said.join(' · ')}</span
             >{/key}{/if}
       {/each}
     </button>

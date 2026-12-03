@@ -116,6 +116,16 @@
         <div class="sep" role="separator"></div>
       {:else if 'heading' in item}
         <div class="heading">{item.heading}</div>
+      {:else if 'row' in item}
+        <!-- (A counter's verbs on one line: its name, then each, read out with the name.) -->
+        <div class="mrow" role="group" aria-label={item.row}>
+          <span class="rname">{item.row}</span>
+          {#each item.items as it, j (j)}
+            <button role="menuitem" class="rbtn" title={it.hint} aria-label="{item.row}: {it.label}" onclick={() => run(it.onclick)}
+              ><span class="label">{it.label}</span></button
+            >
+          {/each}
+        </div>
       {:else}
         <!-- (A second line says what it does: read after its name, not as part of it.) -->
         <button
@@ -214,6 +224,24 @@
     height: 1px;
     margin: 4px 2px;
     background: var(--border);
+  }
+  .mrow {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-left: 10px;
+    font-size: 13px;
+  }
+  .rname {
+    flex: 1;
+    min-width: 0;
+    margin-right: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rbtn {
+    padding: 4px 8px;
   }
   .heading {
     padding: 4px 10px 2px;

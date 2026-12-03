@@ -24,8 +24,14 @@ export interface PlateChange {
 export const KEEP_MS = 2600;
 /** How long a change says so on its own (no pop with it): the coin blip's time. */
 export const BLIP_MS = 1400;
-/** A change this long before a pop (or any time after it came up) is the same step's: it joins that pop. */
+/**
+ * A change this long before or after a pop came up is the same step's: it joins that pop. (One later, a purchase while
+ * a win's pop is still up, is a step of its own: it never joins the win, which would read as the win's.)
+ */
 export const SAME_STEP_MS = 600;
+
+/** Whether a change made at `changeAt` is the same step as a pop that came up at `popAt` (an older host's pop: any). */
+export const sameStep = (popAt: number | undefined, changeAt: number): boolean => popAt === undefined || Math.abs(changeAt - popAt) <= SAME_STEP_MS;
 /** How many of a player's changes are kept for their phone's result. */
 const PAST_MAX = 20;
 
@@ -99,13 +105,13 @@ class PlateDiffs {
 export const plateDiffs = new PlateDiffs();
 
 /**
- * The changes said with a pop that came up at `at` (Date.now(); an older host's pop has none: any kept change), each
- * chip by all it moved (a ＋1 then its Ctrl+Z while the pop is up: nothing).
+ * The changes said with a pop that came up at `at` (Date.now(); an older host's pop has none: any kept change), made
+ * in the same step (sameStep), each chip by all it moved (a ＋1 then its Ctrl+Z while the pop is up: nothing).
  */
 export function popParts(playerId: string, at: number | undefined, recent: PlateChange[], skip?: string): string[] {
   return moveWords(
     recent
-      .filter((c) => c.playerId === playerId && c.at >= (at ?? 0) - SAME_STEP_MS)
+      .filter((c) => c.playerId === playerId && sameStep(at, c.at))
       .flatMap((c) => c.moves)
       .filter((m) => m.id !== skip),
   );
@@ -129,16 +135,17 @@ export class BlipWatch {
   #timers = new Set<ReturnType<typeof setTimeout>>();
 
   /**
-   * In an effect: what's new shows. `on` false: it's let go by, not shown later either. `popUp(id)`: that player has a
-   * score pop up here, which the change joins (popParts) instead of a blip of its own, then or after the pop.
+   * In an effect: what's new shows. `on` false: it's let go by, not shown later either. `popUp(id, at)`: that player
+   * has a score pop up here of the same step as a change made at `at` (sameStep), which the change joins (popParts)
+   * instead of a blip of its own, then or after the pop.
    */
-  watch(on = true, popUp?: (playerId: string) => boolean): void {
+  watch(on = true, popUp?: (playerId: string, at: number) => boolean): void {
     const list = plateDiffs.recent;
     untrack(() => {
       const all = list.filter((c) => c.key > this.#seen);
       if (!all.length) return;
       this.#seen = Math.max(...all.map((c) => c.key));
-      const fresh = on ? all.filter((c) => !popUp?.(c.playerId)) : [];
+      const fresh = on ? all.filter((c) => !popUp?.(c.playerId, c.at)) : [];
       if (!fresh.length) return;
       this.shown = { ...this.shown, ...Object.fromEntries(fresh.map((c) => [c.playerId, c])) };
       const t = setTimeout(() => {

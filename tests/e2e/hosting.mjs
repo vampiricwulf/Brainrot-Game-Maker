@@ -525,7 +525,7 @@ try {
     'a player marked ✘ shows it on their chip (✘ −$400), and ✘ is off for them on this clue (✔ still on)',
   );
   // A slip fixed with the other one: ✔ after ✘ switches the verdict (the ✘'s −$400 taken back, +$400 given), in one
-  // step, with one pop for the change. Another player's ✘ on the clue is their own, and stays.
+  // step, its pop saying the verdict it is now (as the chip does) in place of the ✘'s. Another player's ✘ on the clue is their own, and stays.
   const money = (t) => Number(t.trim().replace('−', '-').replace(/[$,]/g, ''));
   const scoreOf = async (c) => money(await c.locator('.score').innerText());
   const chip2 = playerRowsIn(page).nth(1);
@@ -548,13 +548,13 @@ try {
   const [wrong1, wrong2] = [await scoreOf(chip), await scoreOf(chip2)];
   await chip.getByRole('button', { name: /^Right:/ }).click();
   await chip.locator('.mark.right').waitFor();
-  await stage('.pop', { hasText: 'Player 1 +$800' }).waitFor();
+  await stage('.pop', { hasText: 'Player 1 +$400' }).waitFor();
   assert(
     (await scoreOf(chip)) === wrong1 + 800 &&
       (await chip.locator('.mark').innerText()).trim() === '✔ +$400' &&
       (await chip.getByRole('button', { name: /^Right:/ }).isDisabled()) &&
       (await chip.getByRole('button', { name: /^Wrong:/ }).isEnabled()),
-    '✔ after ✘ switches the verdict: the ✘ taken back and +$400 given, the chip reads ✔ +$400, one pop “Player 1 +$800”',
+    '✔ after ✘ switches the verdict: the ✘ taken back and +$400 given, the chip reads ✔ +$400, one pop “✔ Player 1 +$400” (not the +$800 net)',
   );
   assert(
     (await scoreOf(chip2)) === wrong2 && (await chip2.locator('.mark').innerText()).trim() === '✘ −$400',

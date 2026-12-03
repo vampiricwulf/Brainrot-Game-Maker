@@ -4,7 +4,7 @@ import type { StatField } from '../lib/model';
 import { newSession } from '../lib/session';
 import { jeopardyGame } from '../lib/testgame';
 import { giveItem, setStat } from '../lib/toolset';
-import { BLIP_MS, BlipWatch, changeWords, KEEP_MS, plateDiffs, popParts } from './platediff.svelte';
+import { BLIP_MS, BlipWatch, changeWords, KEEP_MS, plateDiffs, popParts, sameStep } from './platediff.svelte';
 
 function setup() {
   const game = jeopardyGame();
@@ -61,6 +61,25 @@ describe('what changes on the score plates (plateDiffs)', () => {
     expect(popParts('a', t + 5000, plateDiffs.recent)).toEqual([]);
     expect(plateDiffs.near('a', t)).toEqual(['🎟 +1']);
     expect(plateDiffs.near('a', t - 5000)).toEqual([]);
+  });
+
+  it('a change a step later (a purchase while a win’s pop is up) never joins that pop: it blips on its own', () => {
+    const { game, session, tix } = setup();
+    plateDiffs.feed(game, session);
+    const t = Date.now();
+    const cleanup = $effect.root(() => {
+      const w = new BlipWatch();
+      $effect(() => w.watch(true, (_, at) => sameStep(t, at)));
+      flushSync();
+      vi.advanceTimersByTime(1000);
+      setStat(session, 'a', tix, 1);
+      plateDiffs.feed(game, session);
+      flushSync();
+      expect(popParts('a', t, plateDiffs.recent)).toEqual([]);
+      expect(w.shown.a?.parts).toEqual(['🎟 −1']);
+      w.stop();
+    });
+    cleanup();
   });
 
   it('a blip shows each new change for its moment, never one from before it started watching', () => {

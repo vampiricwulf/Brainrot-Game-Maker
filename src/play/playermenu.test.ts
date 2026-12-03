@@ -30,10 +30,13 @@ function playing(make: (game: Game) => Game['rounds'][number], selected: string[
   };
   return { game, session, host, asked };
 }
-const labels = (items: MenuEntry[]) => items.map((i) => ('label' in i ? i.label : 'heading' in i ? i.heading : '—'));
+const labels = (items: MenuEntry[]) =>
+  items.map((i) => ('label' in i ? i.label : 'heading' in i ? i.heading : 'row' in i ? `${i.row}: ${i.items.map((x) => x.label).join(' · ')}` : '—'));
 const click = (items: MenuEntry[], label: string | RegExp) => {
-  const i = items.find((x) => 'label' in x && (typeof label === 'string' ? x.label === label : label.test(x.label)));
-  if (!i || !('onclick' in i)) throw new Error(`no ${label}`);
+  const i = items
+    .flatMap((x): { label?: string; onclick?: () => void }[] => ('row' in x ? x.items : 'label' in x ? [x] : []))
+    .find((x) => x.label !== undefined && (typeof label === 'string' ? x.label === label : label.test(x.label)));
+  if (!i?.onclick) throw new Error(`no ${label}`);
   i.onclick();
 };
 
@@ -160,7 +163,7 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
     expect(labels(playerMenu(host, 'a'))).toEqual(['Ann', 'Select', '★ Make the picker', '✎ Set the score…']);
   });
 
-  it('their sheet, each of their counters’ − 1 · ＋ 1 · ✎ Set… under its name, Use for what they hold, and their stats & items', () => {
+  it('their sheet, each of their counters’ − 1 · ＋ 1 · ✎ Set… on one line after its name, Use for what they hold, and their stats & items', () => {
     const { host, asked } = stocked();
     host.setStat = (id, field) => asked.push(`set ${id} ${field}`);
     const items = playerMenu(host, 'a');
@@ -171,22 +174,10 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
       '✎ Set the score…',
       '—',
       '📺 Show their sheet',
-      '🎟 Tickets',
-      '− 1',
-      '＋ 1',
-      '✎ Set…',
-      'Doom',
-      '− 1',
-      '＋ 1',
-      '✎ Set…',
-      'Lives',
-      '− 1',
-      '＋ 1',
-      '✎ Set…',
-      'Stars',
-      '− 1',
-      '＋ 1',
-      '✎ Set…',
+      '🎟 Tickets: − 1 · ＋ 1 · ✎ Set…',
+      'Doom: − 1 · ＋ 1 · ✎ Set…',
+      'Lives: − 1 · ＋ 1 · ✎ Set…',
+      'Stars: − 1 · ＋ 1 · ✎ Set…',
       '▶ Use Wand',
       '▶ Use Map',
       '▶ Use Cursed ring',
@@ -201,7 +192,7 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
     };
     expect([keyOf('👥 Their stats & items'), keyOf('📺 Show their sheet')]).toEqual(['I', 'Shift+I']);
     expect(keyOf('📺 Show their sheet', playerMenu(host, 'b'))).toBeUndefined();
-    const set = items.filter((i) => 'label' in i && i.label === '✎ Set…');
+    const set = items.flatMap((i) => ('row' in i ? i.items : [])).filter((i) => i.label === '✎ Set…');
     (set[2] as { onclick: () => void }).onclick();
     expect(asked).toEqual(['set a lives']);
   });
@@ -222,7 +213,7 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
     expect(said).not.toContain('Doom');
     expect(said).toContain('▶ Use an item');
     // (− 1 and ＋ 1 say what a press does, not a value.)
-    expect(said.filter((l) => l !== '− 1' && l !== '＋ 1').join(' ')).not.toMatch(/Cursed|\d/);
+    expect(said.map((l) => l.replace(/− 1|＋ 1/g, '')).join(' ')).not.toMatch(/Cursed|\d/);
   });
 
   it('a counter’s ＋ is one step; Use of a wheel works on the board, a world action says it needs an RPG round', () => {

@@ -736,6 +736,9 @@ export async function menuLines(page) {
     [...el.children].map((c) => {
       if (c.classList.contains('sep')) return '—';
       if (c.classList.contains('heading')) return `# ${c.textContent.trim()}`;
+      // (A counter's line: "🎟 Tickets: − 1 · ＋ 1 · ✎ Set…".)
+      if (c.classList.contains('mrow'))
+        return `${c.querySelector('.rname')?.textContent.trim()}: ${[...c.querySelectorAll('button .label')].map((b) => b.textContent.trim()).join(' · ')}`;
       const key = c.querySelector('kbd')?.textContent.trim();
       return `${c.querySelector('.label')?.textContent.trim()}${key ? ` · ${key}` : ''}${/** @type {HTMLButtonElement} */ (c).disabled ? ' (off)' : ''}`;
     }),

@@ -48,10 +48,19 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - ❔ Help's keys window lists where things went: **🆕 What moved lately** has the ★ picker chip, 🏁 Roll-off, 🏅 Rank on the tools row and no 📊 Scoreboard button (`S` still), ⚖ Rules' This round, and in the editor ⚖ This round's rules with its ⚖ Game rules… link, 📊 Stats & items' Shows select, ± Starting values and a question's ＋ also gives / 🎁 Also gives. Its filter finds 👥 Their stats & items, 🏁 Roll-off and Who picks next by their old names, and its Renamed line has Spent in shops, 🔢 Change a counter and 🔒 Host only too, and its During the game list has a player's whole right-click menu, ⏭ `Shift+P`, dragging an item between score plates, a game counter's plate menu and the 🏦 chip, 🛒 Shop… and 📺 Show answers. (5003216e, 699bccf1)
 - **👥 Players in one window** has room for the players: it takes the band under the stage's whole width, its words are in the title's ⓘ and **Done** sits beside ✕, and each player's stats (narrow boxes), items (a chip each, with **Give →** and 🗑), **＋ Item…**, **👁 Show secrets** and **📺 Show sheet** share one line, so three players are in sight on a 1280×720 laptop where one was. 🏦 The game and ⇄ Convert share a line too.
 - The 👹 Boss HP preset's counter is named **HP**, so it reads "The Boss: HP" on its plate and menus, not "The Boss: Boss HP".
+- 📺 **Show the new code** puts the join screen's card on the cover (a QR code, the code big, the link), titled "📱 New buzzer code", in place of one small line. On a phone whose room closed mid-game, the code box reads "4 letters" in light type (not a code-like "BKTZ") and the old code leaves the header.
+- The stage's 🛒 shop: a long item name takes two lines at most, so its price and stock always show, and a sold-out ware has a bright **SOLD OUT** ribbon across it instead of dim red words cut off at its foot.
+- A player's right-click menu puts each counter on one line ("🎟 Tickets  − 1  ＋ 1  ✎ Set…"), so with two or three counters it still fits a laptop's window.
+- The tools row's counter chip reads "🏦 Pot 500 · 1 more ▾" (was "🏦 Pot 🏦500 +1 ▾": the 🏦 twice, and a "+1" that read like a gain); a counter with no symbol of its own shows 🔢, and its tooltip lists every counter's value.
 
 ### Fixed
 
 - In one window, 👥 Players named a 🔒 host-only stat ("Doom 🔒") on a player's card, on 🏦 The game line and on ⇄ Convert's buttons: it's **🔒 Counter 1** there now (numbered among the host-only ones) until **👁 Show secrets**, as a secret item is "🔒 Item 1".
+- ⇄ Switching a verdict (✔ then ✘) left the old "✔ Ann +$1,000" pop beside a new "✘ Ann −$2,000" (the net change, read as a $2,000 loss): the new pop replaces the old one and says the verdict it is now, "✘ Ann −$1,000", as her chip in the panel does.
+- A purchase made while a win's pop was still up joined that pop ("+$1,000 · 🎟 −1 · Mario +1", as if the shop paid out): a change on a plate joins a pop only in the same step; a later one says itself in place of the pop.
+- Going back to the board after a clue, the verdict's pop at the foot of the stage faded out over another player's plate for a moment: it goes at once now (the plate's own pop says it).
+- A pop or a change on an end plate ("🎟 −2 · Sword of a Thousand Truths +1") ran past the plate and off the stage: it shrinks to the plate's width, the name going first, the points and the rewards kept.
+- The player who picks next after 🏅 Rank saw only "Your pick!" on their phone, never their place: their phone says the place first ("🥈 2nd · +$2"), with "Your pick! Tell the host which clue" under it.
 
 ### Removed
 

@@ -92,7 +92,6 @@
     partnerSteal,
     stealersLeft,
     slidePosition,
-    switchNet,
     switchVerdict,
     attachGains,
     stampNoReward,
@@ -1492,9 +1491,11 @@
     // The buzzers as they were, for an Undo of this award (and as they are now, for a Redo).
     if (buzzBefore && app.live.buzz && app.live.buzz !== b)
       buzzSteps.set(batch, { clue: info?.clue.id, before: buzzBefore, after: $state.snapshot(app.live.buzz) as BuzzState });
-    // One pop per player, or one for a group ("Everyone +$200"). A switched verdict: one pop with the change to the
-    // score (✘ −$200 then ✔: "+$400"), so what viewers see on the score bar adds up.
-    const shown = events.map((e) => ({ ...e, delta: switchNet(session, e) ?? e.delta }));
+    // One pop per player, or one for a group ("Everyone +$200"). A switched verdict says what it is now, as their chip
+    // in the panel does (✘ −$200 then ✔: "✔ Ann +$200", not the +$400 net that reads as a bigger win), in place of the
+    // pop it switches (two pops, ✔ then ✘, side by side at the foot read as two verdicts).
+    if (switched) app.live.pops = app.live.pops.filter((x) => !x.playerId || !ids.includes(x.playerId));
+    const shown = events;
     for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged, game)) pop(p);
     // Screen readers: what changed, and where that leaves each player.
     for (const e of shown) {

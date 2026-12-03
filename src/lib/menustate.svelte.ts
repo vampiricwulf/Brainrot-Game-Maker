@@ -9,7 +9,9 @@ export type MenuEntry =
    */
   | { label: string; onclick: () => void; disabled?: boolean; danger?: boolean; hint?: string; detail?: string; keys?: string }
   | { sep: true }
-  | { heading: string };
+  | { heading: string }
+  /** A line of small items after its name ("🎟 Tickets  − 1  ＋ 1  ✎ Set…"): a counter's verbs on one line. */
+  | { row: string; items: { label: string; onclick: () => void; hint?: string }[] };
 
 /** One item of a menu. */
 export type MenuItem = Extract<MenuEntry, { label: string }>;

@@ -2011,8 +2011,9 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   go (`gamePlates`). Its plate's right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the value it has). The game's
   counters without a plate on the host's stage at the moment (ScoreBar's `hostPlates`: none in an RPG or board game round,
   a clue, or with the bar hidden) are one 🏦 chip on the host's tools row (hostops `chipCounters`, `data-counter-chip`: the
-  first one's name and value, "+N" for the rest; none for a host-only one in one window), its menu a heading per counter
-  with − 1 / ＋ 1 / ✎ Set…. 👥 Players' top line, 🏦 The game (`data-game-counters`), has every game counter
+  first one's symbol, name and value, "🏦 Pot 500 · 1 more ▾", 🔢 for one with no symbol; none for a host-only one in
+  one window), its menu a heading per counter with − 1 / ＋ 1 / ✎ Set…. A player's menu puts each of their counters on
+  one line instead ("🎟 Tickets − 1 ＋ 1 ✎ Set…"), so it fits a laptop's window. 👥 Players' top line, 🏦 The game (`data-game-counters`), has every game counter
   (a host-only one's value is ••• in one window), and ⇄ Convert (hostops `convertNow`, one step for everyone picked).
   A round's headline counter (`RoundRules.headline`, a number each player has their own of, that viewers see) is the
   plates' big number in that round, in its symbol, the score moving to the front of the row ("$1,200"); the stats

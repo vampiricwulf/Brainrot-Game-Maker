@@ -7,7 +7,7 @@ import { VERBS } from './verbs';
 const item = (label: string, more: Partial<StageItem> = {}): StageItem => ({ label, onclick: () => {}, ...more });
 /** Each line as it reads: "# heading", "words · key", " (off)" when greyed, "—" for a line. */
 const lines = (m: MenuEntry[]) =>
-  m.map((i) => ('sep' in i ? '—' : 'heading' in i ? `# ${i.heading}` : `${i.label}${i.keys ? ` · ${i.keys}` : ''}${i.disabled ? ' (off)' : ''}`));
+  m.map((i) => ('sep' in i || 'row' in i ? '—' : 'heading' in i ? `# ${i.heading}` : `${i.label}${i.keys ? ` · ${i.keys}` : ''}${i.disabled ? ' (off)' : ''}`));
 
 describe('the stage’s menu', () => {
   it('says a key cap in a menu’s words', () => {

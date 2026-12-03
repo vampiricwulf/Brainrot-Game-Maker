@@ -836,8 +836,10 @@ try {
   const coverJoin = aud.locator('.cover [data-cover-join]');
   await coverJoin.waitFor();
   assert(
-    (await coverJoin.innerText()).startsWith('📱 The new code: BCDF') && (await showCode.getAttribute('aria-pressed')) === 'true',
-    `📺 Show the new code covers the stream with the new code on it (${await coverJoin.innerText()})`,
+    /^📱 New buzzer code\s+BCDF\s/.test(await coverJoin.innerText()) &&
+      (await coverJoin.getByRole('img', { name: 'QR code to join on your phone' }).count()) === 1 &&
+      (await showCode.getAttribute('aria-pressed')) === 'true',
+    `📺 Show the new code covers the stream with the join screen's card: a QR code, the new code big, the link (${await coverJoin.innerText()})`,
   );
   await page.keyboard.press('Escape');
   await pop.waitFor({ state: 'detached' });
@@ -849,11 +851,11 @@ try {
   await aud.locator('.cover').waitFor();
   await chip.click();
   await showCode.click();
-  await coverJoin.getByText('📱 The new code').waitFor();
+  await coverJoin.getByText('📱 New buzzer code').waitFor();
   await page.keyboard.press('Escape');
   await pop.waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
-  await until(async () => !(await aud.locator('.cover').innerText()).includes('The new code'), { timeout: 3000, what: 'the code off the cover' });
+  await until(async () => !(await aud.locator('.cover').innerText()).includes('New buzzer code'), { timeout: 3000, what: 'the code off the cover' });
   assert((await aud.locator('.cover').count()) === 1, 'over a cover put up with K, Esc takes only the new code off: the cover stays');
   await page.keyboard.press('k');
   await aud.locator('.cover').waitFor({ state: 'detached' });
