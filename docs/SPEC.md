@@ -332,7 +332,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   rows, and the Rows box, keep it as long as the values; a round copied or pasted carries it). One resolver,
   `clueOnRight` beside `clueValue`: the tile's own, else its category's, else its row's. The editor shows them only once
   the game has such a counter or an item: under each **Row values** box a "＋ also gives" chip (set: "🎁 🎟 1"), the
-  same chip under each category's header (beside its ⋯ and 🖼️; its ⋯ menu has **🎁 Also gives…** too), and beside a
+  same chip on a line of its own under each category's header (its ⋯ menu has **🎁 Also gives…** too), and beside a
   clue's **Value** a "🎁 Also gives" chip (greyed: the row's, as Value's placeholder; the category's says so, "As the
   category's: 🎟 1", as it goes over the row's); each opens the one window (`RewardDialog`) with the button list
   (`ActionListEditor`'s `reward` mode: + amount, at least 1, and the item, no Who or Take), a tile's with **As the

@@ -74,6 +74,8 @@ describe('which reward a tile gives (clueOnRight)', () => {
     const clue = cat.clues[2];
     r.rowOnRight = [undefined, undefined, [stat('tix', 1)]];
     expect(clueOnRight(r, cat, 2, clue).map((a) => a.do === 'stat' && a.amount)).toEqual([1]);
+    cat.onRight = [];
+    expect(clueOnRight(r, cat, 2, clue).map((a) => a.do === 'stat' && a.amount)).toEqual([1]);
     cat.onRight = [stat('tix', 2)];
     expect(clueOnRight(r, cat, 2, clue).map((a) => a.do === 'stat' && a.amount)).toEqual([2]);
     clue.onRight = [stat('tix', 3)];

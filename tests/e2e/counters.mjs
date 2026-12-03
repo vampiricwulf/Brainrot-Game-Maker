@@ -659,6 +659,11 @@ try {
   await rewardDlg.getByRole('button', { name: 'Done' }).click();
   await rewardDlg.waitFor({ state: 'detached' });
   assert((await catChip.innerText()).trim().startsWith('🎁'), `the header’s chip says what it gives (${(await catChip.innerText()).trim()})`);
+  await catChip.click();
+  await rewardDlg.waitFor();
+  assert((await rewardDlg.locator('#reward-heading').innerText()).includes('also gives'), 'the chip opens the same window');
+  await rewardDlg.getByRole('button', { name: 'Done' }).click();
+  await rewardDlg.waitFor({ state: 'detached' });
   assert((await page.locator('.grid .tile[data-tile="1,2"] [data-tile-gives]').count()) === 1, 'a tile of it with no row reward shows 🎁 on the board');
   await page.locator('.grid .tile[data-tile="1,0"]').click();
   await clueDlg.waitFor();

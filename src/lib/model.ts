@@ -2044,10 +2044,11 @@ export const isRewardAction = (a: Action): boolean => (a.do === 'stat' && a.op =
 
 /**
  * 🎁 What a right answer on a tile also gives: the tile's own (`[]` or null: none, the row's ignored), else its
- * category's, else its row's. Only counters added to and items given (isRewardAction).
+ * category's (an empty one: as the row's, as its editor says), else its row's. Only counters added to and items given
+ * (isRewardAction).
  */
 export function clueOnRight(round: BoardRound, cat: Pick<Category, 'onRight'> | undefined, row: number, clue: Pick<Clue, 'onRight'>): Action[] {
-  const list = clue.onRight !== undefined ? clue.onRight : (cat?.onRight ?? round.rowOnRight?.[row]);
+  const list = clue.onRight !== undefined ? clue.onRight : cat?.onRight?.length ? cat.onRight : round.rowOnRight?.[row];
   return (list ?? []).filter(isRewardAction);
 }
 
