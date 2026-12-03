@@ -2220,6 +2220,12 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
       st.seatsText = clip(x.status.seatsText.trim(), STATUS_MAX);
       if (typeof x.status.seatsSub === 'string' && x.status.seatsSub.trim()) st.seatsSub = clip(x.status.seatsSub.trim(), STATUS_MAX);
     }
+    // (A second group of seats with its own lines: a partner race's picker.)
+    const also = x.status.also;
+    if (isObj(also) && Array.isArray(also.seats) && typeof also.text === 'string' && also.text.trim()) {
+      st.also = { seats: also.seats.filter((id): id is string => typeof id === 'string' && ids.has(id)), text: clip(also.text.trim(), STATUS_MAX) };
+      if (typeof also.sub === 'string' && also.sub.trim()) st.also.sub = clip(also.sub.trim(), STATUS_MAX);
+    }
     if (x.status.off === true) st.off = true;
     if (typeof x.status.sub === 'string' && x.status.sub.trim()) st.sub = clip(x.status.sub.trim(), STATUS_MAX);
     extra.status = st;

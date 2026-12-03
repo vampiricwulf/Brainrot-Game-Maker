@@ -1392,6 +1392,29 @@ describe('sending', () => {
     expect(g.pb.last('view')?.view.status).toBeUndefined();
   });
 
+  it('a status line’s second group of seats (a partner race’s picker) sees its own lines; a bad one is dropped', () => {
+    const g = game();
+    const status = {
+      text: '🤝 Ann draws → everyone races to guess',
+      off: true,
+      sub: 'Nobody buzzes on this one',
+      seats: ['b', 'c'],
+      seatsText: '🎯 Race to guess!',
+      also: { seats: ['a', 'zz', 3], text: '  ✏️ You’re drawing!  ', sub: 'You’re the drawer' },
+    };
+    g.send({ t: 'state', state: state({ status: status as unknown as HostState['status'] }) });
+    expect(g.pa.last('view')?.view).toMatchObject({ status: '✏️ You’re drawing!', statusSub: 'You’re the drawer', statusMine: true });
+    expect(g.pb.last('view')?.view).toMatchObject({ status: '🎯 Race to guess!', statusMine: true });
+    expect(cleanState({ ...state(), status })?.status?.also).toEqual({ seats: ['a'], text: '✏️ You’re drawing!', sub: 'You’re the drawer' });
+    for (const bad of [null, 'x', { seats: 'a', text: 'x' }, { seats: ['a'], text: '  ' }])
+      expect(cleanState({ ...state(), status: { ...status, also: bad } })?.status).not.toHaveProperty('also');
+    // (Without it, an older host's: those seats see the line everyone does.)
+    const { also: _, ...old } = status;
+    g.send({ t: 'state', state: state({ status: old }) });
+    expect(g.pa.last('view')?.view).toMatchObject({ status: '🤝 Ann draws → everyone races to guess', statusSub: 'Nobody buzzes on this one' });
+    expect(g.pa.last('view')?.view.statusMine).toBeUndefined();
+  });
+
   it('a host that dropped mid-race hears who won when it comes back', () => {
     const g = game();
     g.arm(1);

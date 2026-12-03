@@ -1815,15 +1815,19 @@ function renderBuzz(v: PhoneView): void {
     [cls, big, small] = ['off', 'Paused', 'The host paused the game: wait a moment'];
     greyed = true;
   } else if (ans && !ans.open && v.statusOff && v.status) {
-    // A partner clue's guess, locked (judged, or the answer is up): how it went, over what this seat sent.
+    // A partner clue's guess, locked (judged, or the answer is up): how it went, over what this seat sent. Each for
+    // themselves, this seat's own verdict ("✔ Right! +$400"), green or red, over it.
     greyed = v.phase === 'lobby';
+    const own = judged && !v.verdict?.place ? judged : null;
     // (A guess typed and not sent that went by itself says so, short: under the status, the words still show.)
     [cls, big, small] = [
-      'off',
-      v.status,
+      own ? own[0] : 'off',
+      own ? own[1] : v.status,
       ans.text
         ? `${ans.auto ? autoSentLine(ans.auto, { short: true }) : team ? 'Your team’s guess' : 'Your guess'}: “${foldLines(ans.text)}”`
-        : (v.statusSub ?? ''),
+        : own
+          ? v.status
+          : (v.statusSub ?? ''),
     ];
   } else if (ans && !ans.open) {
     // A ✍ clue whose answer is on screen: what this seat sent stays in sight (or that one is in, as for wagers). In the
@@ -1875,6 +1879,11 @@ function renderBuzz(v: PhoneView): void {
     // (Gold for 1st, a shared 1st too.)
     cls = v.final.place === 1 ? 'won' : 'off';
     whole = true;
+  } else if (v.phase === 'lobby' && judged && !v.verdict?.place && v.status) {
+    // A partner clue played each for themselves: this seat judged ("✔ Right! +$400"), green or red, over how it went
+    // (or what's on while the others race on). Greyed: nobody buzzes on it.
+    [cls, big, small] = [...judged, v.status];
+    greyed = !!v.statusOff;
   } else if (v.phase === 'lobby' && v.statusOff && v.status) {
     // Nobody buzzes (a partner clue): greyed, with who plays which part as the big line and what's going on under it.
     [cls, big, small] = ['off', v.status, v.statusSub ?? ''];

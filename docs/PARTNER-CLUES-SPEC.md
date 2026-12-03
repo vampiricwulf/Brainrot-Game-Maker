@@ -2166,6 +2166,8 @@ export interface HostState {
     /** Added with 'cards': the small line under it, for everyone (sub) and for `seats` (seatsSub). ≤ 120 each. */
     sub?: string;
     seatsSub?: string;
+    /** Added later (§25.8): a second group of seats with lines of their own (a race's picker). An older room drops it. */
+    also?: { seats: string[]; text: string; sub?: string };
   } | null;
   /** Added later ('cards'): the cards the host sent, which only the phones they were sent to see. */
   cards?: HostCard[] | null;
@@ -2728,8 +2730,24 @@ part, and every other player plays the other part on their own, against each oth
   judged names who got it first: "✔ Cat got it! Cat +$400 · Ann +$200". The score log reads "partner clue: Ann
   described, Cat guessed it first". A card's hint never says "your side" to one of the others.
 - **Phones:** the others racing to guess get "🎯 Race to guess! First right answer scores", with "Ann is describing: say
-  it out loud" (or "type your guess"). The others giving each get "You're describing!". Nothing new reaches the buzzer
-  server.
+  it out loud" (or "type your guess"), each with their ✍ box when they type their guess. The picker's own phone says
+  what's theirs: "🗣️ You're describing!", with "You're the describer: the others race to guess" under it (the clue's
+  part word). Swapped, the others giving each get "You're describing!" and the picker "🎯 You're guessing!". Both go
+  in the status line the host already sends: its `seats` lines for one part, and a second group of seats with lines of
+  their own, `status.also` (`{ seats, text, sub? }`), for the other; the room passes it on to just those seats. An
+  older room drops `also`, and the picker then sees the clue's line, as before.
+- **Each one's own verdict:** as each of the others is judged (✔ on their chip, or ✔ Got it / ✘ Missed for the rest), their
+  phone says how it went for them, green or red, as a buzz-in clue's does: "✔ Right! +$400" (with what came with it,
+  "· 🎟 +1"), or "✘ Wrong" for one who lost the race (0). Under it, their guess ("Your guess: “…”") or how it went for
+  everyone. It goes in the per-seat verdicts the host already sends (`HostState.verdicts`, `buzzVerdicts`, counted from
+  when the tile opened), though nobody buzzes on the clue; each phone gets only its own. One judged is left out of the
+  race's line, and its ✍ box closes, while the rest race and type on. The picker's share is in the line, not a verdict.
+  An older phone page shows the line as before.
+- **Stage:** while the others type their guesses on phones, the parts badge ends with ✍ and a dot per racer, in their
+  colour, filled once their guess is in (the dots ✍ Everyone answers uses; "1 of 4 guesses in" to a screen reader).
+  Names and colours only, never a guess's words. The badge's own words come first and give way: a long badge cuts
+  them (…), never a dot. One judged already keeps a dot only with their guess in (else their box closed, and their dot
+  goes). The dots go once it's judged or the answer is up. (`Live.guesses`, from `raceGuesses`.)
 - **One window:** the row names players, points and who got it, never a typed guess's words (they stay hidden until the
   answer is up, as ever).
 - **Steal:** only players left out can steal it after ✘ Missed (everyone else played it).

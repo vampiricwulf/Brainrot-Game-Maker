@@ -275,6 +275,16 @@
   });
   /** The parts badge over the question: "🗣️ Bob describes → 🎯 Ann guesses" (Solo: "🤝 Ann · Solo!"). */
   const ptBadge = $derived(!!pt && pt.stage !== 'pick' && (ptSolo || (!!ptGiver && !!ptGuesser)));
+  /**
+   * Each for themselves, the others typing their guesses on phones (Live.guesses): the racers, for the badge's ✍ dots,
+   * and whose guess is in. Names and colours only.
+   */
+  const raceDots = $derived.by(() => {
+    const g = live.guesses;
+    if (!g || session.phase !== 'clue' || session.revealed || ptStealOut) return null;
+    const list = g.of.flatMap((id) => (byId[id] ? [byId[id]] : []));
+    return list.length ? { list, in: g.in } : null;
+  });
   /** Its miss let the others steal it, and nobody has yet: "🔔 Steal! Ann and Bob missed it" in the badge's place. */
   const ptStealOut = $derived.by(() => {
     const st = pt && !session.revealed ? partnerSteal(session) : null;
@@ -719,6 +729,13 @@
     <div class="pu-plate unknown" class:waiting>?</div>
   {/if}
 {/snippet}
+{#snippet answerDots(list: Player[], ins: string[], label: string)}
+  <!-- A dot per player, filled in once theirs is in (never the words). -->
+  <span class="dots" role="img" aria-label={label}>
+    {#each list as p (p.id)}<span class="dot" class:in={ins.includes(p.id)} style:--c={p.color} title={p.name}></span>{/each}
+  </span>
+{/snippet}
+
 {#snippet sideNames(list: Player[], rest: boolean, race = false)}
   {#if rest}{race ? 'everyone' : 'everyone else'}{:else}{#each list.slice(0, 4) as p, i (p.id)}{i ? (i === list.length - 1 ? ' & ' : ', ') : ''}<span
         style:color={p.color}>{p.name}</span
@@ -968,30 +985,38 @@
         </div>
       {/if}
       {#if ptBadge && ptGame}
-        <!-- Who plays which part, in their colours and in words (colour is never the only sign). -->
-        <div class="dd-badge partner-badge" data-partner-badge>
-          {#if ptStealOut}
-            🔔 Steal! {#each ptStealOut as p, i (p.id)}{i ? ' and ' : ''}<span style:color={p.color}>{p.name}</span>{/each} missed it
-          {:else if ptSides}
-            {ptGame.icon}
-            {@render sideNames(ptSides.givers, ptSides.giverRest, ptSides.race === 'giver')}
-            {ptSides.race === 'giver'
-              ? raceVerb(ptGame, 'giver', ptSides.givers.length > 1 && !ptSides.giverRest)
-              : manyVerb(ptGame.verb, ptSides.givers.length > 1 && !ptSides.giverRest)} → 🎯
-            {@render sideNames(ptSides.guessers, ptSides.guesserRest, ptSides.race === 'guesser')}
-            {ptSides.race === 'guesser'
-              ? raceVerb(ptGame, 'guesser', ptSides.guessers.length > 1 && !ptSides.guesserRest)
-              : manyVerb(ptGame.guessVerb, ptSides.guessers.length > 1 && !ptSides.guesserRest)}
-          {:else if ptSolo && ptPicker && ptMember}
-            {ptGame.icon} <span style:color={ptPicker.color}>{ptMember.name}</span>
-            {ptGame.verb} → 🎯 <span style:color={ptPicker.color}>{ptPicker.name}</span>
-            {ptGame.guessVerb}
-          {:else if ptSolo && ptPicker}
-            🤝 <span style:color={ptPicker.color}>{ptPicker.name}</span> · Solo!
-          {:else if ptGiver && ptGuesser}
-            {ptGame.icon} <span style:color={ptGiver.color}>{ptGiver.name}</span>
-            {ptGame.verb} → 🎯 <span style:color={ptGuesser.color}>{ptGuesser.name}</span>
-            {ptGame.guessVerb}
+        <!-- Who plays which part, in their colours and in words (colour is never the only sign). Each for themselves, the
+           others typing their guesses: ✍ a dot per racer at its end, filled once their guess is in (never the words). -->
+        <div class="dd-badge partner-badge" class:raced={!!raceDots} data-partner-badge>
+          <span class="pt-words">
+            {#if ptStealOut}
+              🔔 Steal! {#each ptStealOut as p, i (p.id)}{i ? ' and ' : ''}<span style:color={p.color}>{p.name}</span>{/each} missed it
+            {:else if ptSides}
+              {ptGame.icon}
+              {@render sideNames(ptSides.givers, ptSides.giverRest, ptSides.race === 'giver')}
+              {ptSides.race === 'giver'
+                ? raceVerb(ptGame, 'giver', ptSides.givers.length > 1 && !ptSides.giverRest)
+                : manyVerb(ptGame.verb, ptSides.givers.length > 1 && !ptSides.giverRest)} → 🎯
+              {@render sideNames(ptSides.guessers, ptSides.guesserRest, ptSides.race === 'guesser')}
+              {ptSides.race === 'guesser'
+                ? raceVerb(ptGame, 'guesser', ptSides.guessers.length > 1 && !ptSides.guesserRest)
+                : manyVerb(ptGame.guessVerb, ptSides.guessers.length > 1 && !ptSides.guesserRest)}
+            {:else if ptSolo && ptPicker && ptMember}
+              {ptGame.icon} <span style:color={ptPicker.color}>{ptMember.name}</span>
+              {ptGame.verb} → 🎯 <span style:color={ptPicker.color}>{ptPicker.name}</span>
+              {ptGame.guessVerb}
+            {:else if ptSolo && ptPicker}
+              🤝 <span style:color={ptPicker.color}>{ptPicker.name}</span> · Solo!
+            {:else if ptGiver && ptGuesser}
+              {ptGame.icon} <span style:color={ptGiver.color}>{ptGiver.name}</span>
+              {ptGame.verb} → 🎯 <span style:color={ptGuesser.color}>{ptGuesser.name}</span>
+              {ptGame.guessVerb}
+            {/if}
+          </span>
+          {#if raceDots}
+            <span class="pt-race" data-race-guesses
+              >✍ {@render answerDots(raceDots.list, raceDots.in, `${raceDots.in.length} of ${raceDots.list.length} guesses in`)}</span
+            >
           {/if}
         </div>
       {/if}
@@ -1293,17 +1318,13 @@
     <!-- A ✍ clue: everyone answers on their phone; a dot per player fills in once theirs is in (never the words). -->
     <div class="everyone" data-everyone in:fly={{ y: -60, duration: 250 }}>
       <span>✍ Everyone answers</span>
-      <span class="dots" role="img" aria-label="{live.answers.in.length} of {session.players.length} answers in">
-        {#each session.players as p (p.id)}<span class="dot" class:in={live.answers.in.includes(p.id)} style:--c={p.color} title={p.name}></span>{/each}
-      </span>
+      {@render answerDots(session.players, live.answers.in, `${live.answers.in.length} of ${session.players.length} answers in`)}
     </div>
   {:else if live.answers && finalAnswering.length}
     <!-- The Final's question: its players type their answer on their phone (not "everyone": some may sit it out). -->
     <div class="everyone" data-everyone in:fly={{ y: -60, duration: 250 }}>
       <span>✍ Answers on phones</span>
-      <span class="dots" role="img" aria-label="{live.answers.in.length} of {finalAnswering.length} answers in">
-        {#each finalAnswering as p (p.id)}<span class="dot" class:in={live.answers.in.includes(p.id)} style:--c={p.color} title={p.name}></span>{/each}
-      </span>
+      {@render answerDots(finalAnswering, live.answers.in, `${live.answers.in.length} of ${finalAnswering.length} answers in`)}
     </div>
   {/if}
 
@@ -1960,18 +1981,21 @@
     text-decoration: line-through;
     text-decoration-thickness: 5px;
   }
-  .everyone .dots {
+  .everyone .dots,
+  .partner-badge .dots {
     display: flex;
     gap: 10px;
   }
-  .everyone .dot {
+  .everyone .dot,
+  .partner-badge .dot {
     width: 30px;
     height: 30px;
     border-radius: 50%;
     border: 4px solid var(--c);
     transition: background 0.2s;
   }
-  .everyone .dot.in {
+  .everyone .dot.in,
+  .partner-badge .dot.in {
     background: var(--c);
   }
   .lineup-phone {
@@ -2177,6 +2201,23 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* With the racers' ✍ dots: the words give way (…), the dots stay whole at the end. */
+  .partner-badge.raced {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .partner-badge.raced .pt-words {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pt-race {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
   .dd-badge {
     position: absolute;

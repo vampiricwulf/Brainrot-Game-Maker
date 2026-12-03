@@ -55,6 +55,7 @@ import {
   partOfTo,
   partsLine,
   partWords,
+  lowerWord,
   resultLine,
   type CardPart,
   manyVerb,
@@ -426,17 +427,29 @@ function partnerStatus(game: Game, session: Session, s: PartnerState, wheel = fa
     return { text: line(resultLine(s, marks, (id) => nameOf(id) ?? '?', game.settings.currencySymbol)) };
   const text = line(`🤝 ${partsLine(rules, names, { past: session.revealed })}`);
   if (session.revealed || solo || !here(giver)) return { text };
-  // (Each for themselves: the others racing to guess get the race; giving, each their own "You're describing!".)
-  if (rivalsOn(s) && rivalPart(s) === 'guesser') return { text, seats: rivalIds(s).filter(here), seatsText: line(RACE) };
+  // (Each for themselves: the others racing to guess get the race, those judged already left out (their phone says how
+  // it went); the picker their own "You're describing!". Giving, each their own "You're describing!".)
+  if (rivalsOn(s) && rivalPart(s) === 'guesser')
+    return withAlso({ text, seats: rivalIds(s).filter((id) => here(id) && !marks[id]), seatsText: line(RACE) }, [picker], line(giverLine(rules)));
   return {
     text,
-    seats: partSides(s).givers.filter(here),
+    // (Each for themselves, the others giving: those judged already left out, as racing.)
+    seats: partSides(s).givers.filter((id) => here(id) && !(rivalsOn(s) && marks[id])),
     seatsText: line(giverLine(rules, team || (!rivalsOn(s) && partSides(s).givers.length > 1))),
   };
 }
 
 /** Each for themselves, the others guessing: their phones' line. */
 const RACE = '🎯 Race to guess! First right answer scores';
+
+/**
+ * A status line with a second group of seats seeing their own lines (HostState.status.also): a partner race's picker,
+ * say. Left as it is with nobody in the group.
+ */
+function withAlso(st: HostState['status'], ids: Id[], text: string, sub?: string): HostState['status'] {
+  if (!st || !ids.length) return st;
+  return { ...st, also: { seats: ids, text, ...(sub ? { sub } : {}) } };
+}
 
 /**
  * The picker's phone while their partner is still to choose: the wheel turning for them only while it's up on stage
@@ -522,20 +535,35 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
   if (session.revealed) return off(text);
   if (solo || !here(guesser) || !here(giver)) return off(text, 'Nobody buzzes on this one');
   const typed = !!rules.typeGuess;
-  // (Each for themselves, the others guessing: the race, on each of their phones.)
+  // (Each for themselves, the others guessing: the race, on each of their phones not judged yet (a phone judged says how
+  // it went); the picker's phone, their own line with their part's word.)
   if (rivalsOn(s) && rivalPart(s) === 'guesser')
-    return off(text, 'Nobody buzzes on this one', {
-      ids: rivalIds(s).filter(here),
-      text: RACE,
-      sub: `${nameOf(s.pickerId)} ${DOING_NOW[rules.game]}: ${typed ? 'type your guess' : 'say it out loud'}`,
-    });
+    return withAlso(
+      off(text, 'Nobody buzzes on this one', {
+        ids: rivalIds(s).filter((id) => here(id) && !marks[id]),
+        text: RACE,
+        sub: `${nameOf(s.pickerId)} ${DOING_NOW[rules.game]}: ${typed ? 'type your guess' : 'say it out loud'}`,
+      }),
+      [picker],
+      line(giverLine(rules)),
+      line(`You’re the ${lowerWord(partWords(rules).giver)}: the others race to guess`),
+    );
   // (Sides: every guesser's phone; with several giving, "Bob & Cat: …".)
   const many = partSides(s).givers.length > 1;
-  return off(text, 'Nobody buzzes on this one', {
+  const st = off(text, 'Nobody buzzes on this one', {
     ids: partSides(s).guessers.filter(here),
     text: `🎯 ${team ? 'Your team is' : partSides(s).guessers.length > 1 ? 'Your side is' : 'You’re'} guessing!`,
     sub: `${many ? `${names.giver} ${manyVerb(DOING_NOW[rules.game], !!names.givers)}:` : `${nameOf(giver)} ${DOING_NOW[rules.game]}:`} ${typed ? 'type your guess' : 'say it out loud'}`,
   });
+  // (Each for themselves, the others giving: each of their phones not judged yet, its own line with the part's word.)
+  if (rivalsOn(s))
+    return withAlso(
+      st,
+      rivalIds(s).filter((id) => here(id) && !marks[id]),
+      line(giverLine(rules)),
+      line(`Each for themselves: you score if ${nameOf(picker)} gets it from you`),
+    );
+  return st;
 }
 
 /**
@@ -891,16 +919,33 @@ export function partnerAnswerAsk(game: Game, session: Session, got: Record<Id, {
   if (!s || !clue || clue.id !== s.clue || s.stage === 'pick' || !partnerRules(clue).typeGuess) return null;
   const { guesser } = partnerRoles(s);
   if (!guesser || !session.players.some((p) => p.id === guesser)) return null;
-  const judged = partnerVerdict(s, clueMarks(session, s.clue, s.at ?? 0)).judged;
+  const marks = clueMarks(session, s.clue, s.at ?? 0);
+  const judged = partnerVerdict(s, marks).judged;
   // (Sides: every guesser types theirs.)
   const guessers = (sidesOn(s) ? partSides(s).guessers : [guesser]).filter((id) => session.players.some((p) => p.id === id));
-  // (Judged: closed, so words typed and not sent don't come in after the verdict.)
+  // (Judged: closed, so words typed and not sent don't come in after the verdict. Each for themselves, each racer as
+  // they're judged: the others race on.)
+  const closed = (id: Id) => judged || (rivalsOn(s) && !!marks[id]);
   return {
     id: partnerAnswerId(s),
     open: !session.revealed && !judged,
-    seats: guessers.map((id) => ({ id, ...(got[id] ? { got: got[id].n } : {}), ...(judged ? { closed: true as const } : {}) })),
+    seats: guessers.map((id) => ({ id, ...(got[id] ? { got: got[id].n } : {}), ...(closed(id) ? { closed: true as const } : {}) })),
     autoSend: true,
   };
+}
+
+/**
+ * A 🤝 partner clue played each for themselves, the others racing to type their guess (partnerAnswerAsk open): who races
+ * (`of`) and whose guess is in (`in`), for the stage's ✍ dots. Ids only, never the words. `got`: the guesses the host
+ * took for this play. A racer judged already stays only with their guess in. Null otherwise.
+ */
+export function raceGuesses(game: Game, session: Session, got: Record<Id, { n: number }> = {}): { of: Id[]; in: Id[] } | null {
+  const s = session.partner;
+  if (!s || !rivalsOn(s) || rivalPart(s) !== 'guesser' || !partnerAnswerAsk(game, session, got)?.open) return null;
+  // (One judged already with no guess in is out of it (their box closed): no hollow dot for them.)
+  const marks = clueMarks(session, s.clue, s.at ?? 0);
+  const of = rivalIds(s).filter((id) => session.players.some((p) => p.id === id) && (!marks[id] || got[id]));
+  return of.length ? { of, in: of.filter((id) => got[id]) } : null;
 }
 
 /**
@@ -995,18 +1040,25 @@ function lastVerdicts(session: Session, clueId: string, since = 0): Record<Id, A
 
 /**
  * How the host judged each player on the open buzz-in clue (HostState.verdicts), from the moment each is judged
- * (lastVerdicts) since `since` (when the clue opened: Play's markSince). Null for anything else (a Daily Double and a
- * partner clue say how it went in the status line, a ✍ clue with its answers, the Final in its reveals) and before
- * anyone is judged.
+ * (lastVerdicts) since `since` (when the clue opened: Play's markSince). A 🤝 partner clue played each for themselves
+ * (rivalsOn): each of the others racing, as they're judged, since the tile opened (its own ✔ or ✘ on their phone). Null
+ * for anything else (a Daily Double and any other partner clue say how it went in the status line, a ✍ clue with its
+ * answers, the Final in its reveals) and before anyone is judged.
  */
 export function buzzVerdicts(game: Game, session: Session, since = 0): Record<Id, AnswerVerdict> | null {
-  if (session.phase !== 'clue' || session.dd || session.partner) return null;
+  if (session.phase !== 'clue' || session.dd) return null;
   const clue = currentClueInfo(session, game)?.clue;
   if (!clue || clue.everyone) return null;
-  const marks = lastVerdicts(session, clue.id, since);
-  const out = Object.fromEntries(session.players.filter((p) => marks[p.id]).map((p) => [p.id, marks[p.id]]));
+  const s = session.partner;
+  if (s && (!rivalsOn(s) || s.clue !== clue.id || s.stage === 'pick')) return null;
+  const marks = lastVerdicts(session, clue.id, markFrom(session, since));
+  const who = s ? rivalIds(s) : null;
+  const out = Object.fromEntries(session.players.filter((p) => marks[p.id] && (!who || who.includes(p.id))).map((p) => [p.id, marks[p.id]]));
   return Object.keys(out).length ? out : null;
 }
+
+/** When a clue's marks count from: a partner clue's since its tile opened (as the host panel reads them), else `since`. */
+const markFrom = (session: Session, since: number): number => (session.phase === 'clue' && session.partner ? (session.partner.at ?? since) : since);
 
 /**
  * Each player's latest result as their phone says it (HostState.verdicts): how the host judged them on the open buzz-in
@@ -1028,8 +1080,9 @@ export function seatResults(game: Game, session: Session, since = 0, extra?: (id
       }
   const marks = buzzVerdicts(game, session, since);
   const clue = marks ? currentClueInfo(session, game)?.clue : undefined;
+  const from = markFrom(session, since);
   for (const [id, v] of Object.entries(marks ?? {})) {
-    const e = [...session.scoreLog].reverse().find((x) => !x.undone && x.playerId === id && x.clueId === clue?.id && x.ts >= since);
+    const e = [...session.scoreLog].reverse().find((x) => !x.undone && x.playerId === id && x.clueId === clue?.id && x.ts >= from);
     if (at[id] !== undefined && e && e.ts < at[id]) continue;
     out[id] = v;
     if (e) at[id] = e.ts;
@@ -1095,6 +1148,8 @@ export function hostState(
   // what's on screen too: its category over the wager box, then its question.
   const dd = session.phase === 'clue' && session.dd && extra.wager?.kind === 'dd' ? session.dd : null;
   const info = (b.phase !== 'lobby' || extra.answers || dd) && session.phase === 'clue' ? currentClueInfo(session, game) : null;
+  /** A clue's verdicts go along: an open buzz-in clue's, or a partner clue's (nobody buzzes on it: its buzzers stay closed). */
+  const onClue = !!info || (session.phase === 'clue' && !!session.partner);
   // The Final's question goes along with its answers (never on the wager screen: there are none asked then).
   const fin = session.phase === 'final' && extra.answers ? currentFinal(session, game) : undefined;
   const seats = session.players.map((p) => ({ id: p.id, name: clip(p.name.trim(), SEAT_NAME_MAX), color: p.color }));
@@ -1165,9 +1220,9 @@ export function hostState(
     // (The countdown only while phones are asked for answers or wagers: then a player looks down, not at the stream.)
     ...(extra.timer && (extra.answers || extra.wager) ? { timer: extra.timer } : {}),
     ...(held ? { held: true } : {}),
-    // (A 🏅 place off a clue too: it outlives the clue it may have been given in.)
-    ...(extra.verdicts && (info || Object.values(extra.verdicts).some((v) => v.place))
-      ? { verdicts: Object.fromEntries(Object.entries(extra.verdicts).filter(([id, v]) => seats.some((x) => x.id === id) && (info || v.place))) }
+    // (A 🏅 place off a clue too: it outlives the clue it may have been given in. A partner clue's, its buzzers closed.)
+    ...(extra.verdicts && (onClue || Object.values(extra.verdicts).some((v) => v.place))
+      ? { verdicts: Object.fromEntries(Object.entries(extra.verdicts).filter(([id, v]) => seats.some((x) => x.id === id) && (onClue || v.place))) }
       : {}),
   };
 }
