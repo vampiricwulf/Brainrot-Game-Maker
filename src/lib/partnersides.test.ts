@@ -528,6 +528,10 @@ describe('the picker against everyone, each for themselves', () => {
       seatsText: '🎯 You’re guessing!',
       also: { seats: ['b', 'c', 'd', 'e'], text: '🗣️ You’re describing!', sub: 'Each for themselves: you score if Ann gets it from you' },
     });
+    // (One of them judged: left out of "You're describing!", with cards or without: their phone says how it went.)
+    applyScore(t.session, t.g, ['c'], 200, 'Movies $400', t.s.clue);
+    expect(phoneStatus(t.g, t.session)).toMatchObject({ seats: ['b', 'd', 'e'] });
+    expect(phoneStatus(t.g, t.session, false, { cards: true })?.also?.seats).toEqual(['b', 'd', 'e']);
   });
 
   it('phones: each racer sees their own ✔ or ✘ as they’re judged, the others still racing; never a plain partner clue', () => {

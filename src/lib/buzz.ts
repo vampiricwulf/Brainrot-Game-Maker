@@ -433,7 +433,8 @@ function partnerStatus(game: Game, session: Session, s: PartnerState, wheel = fa
     return withAlso({ text, seats: rivalIds(s).filter((id) => here(id) && !marks[id]), seatsText: line(RACE) }, [picker], line(giverLine(rules)));
   return {
     text,
-    seats: partSides(s).givers.filter(here),
+    // (Each for themselves, the others giving: those judged already left out, as racing.)
+    seats: partSides(s).givers.filter((id) => here(id) && !(rivalsOn(s) && marks[id])),
     seatsText: line(giverLine(rules, team || (!rivalsOn(s) && partSides(s).givers.length > 1))),
   };
 }
