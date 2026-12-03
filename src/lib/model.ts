@@ -2656,9 +2656,10 @@ function repairGame(g: Game): void {
             else delete cl.onRight;
           }
         }
+        // 🎁 (Never [], none: left out, so its tiles go by their rows'.)
         if (c.onRight !== undefined) {
           const list = rewardList(c.onRight);
-          if (list) c.onRight = list;
+          if (list?.length) c.onRight = list;
           else delete c.onRight;
         }
       }

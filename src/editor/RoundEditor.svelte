@@ -1272,7 +1272,8 @@
         </div>
         {#if rewardsOn}
           <!-- 🎁 What a right answer on its tiles also gives, over their rows' (a tile's own wins), as a row's chip. -->
-          {@const gives = rewardWords(app.game, cat.onRight, HOST_VIEWER)}
+          <!-- (Set, but its counter or item deleted since: it still goes over the rows', giving nothing, so it says so.) -->
+          {@const gives = rewardWords(app.game, cat.onRight, HOST_VIEWER) || (cat.onRight?.length ? 'nothing' : '')}
           {@const who = categoryLabel(cat) || `Category ${ci + 1}`}
           <button
             class="ghost tiny gives cat-gives"

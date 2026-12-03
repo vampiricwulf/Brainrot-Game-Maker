@@ -766,10 +766,10 @@
               ? `as ${inheritedReward.from}${inheritedReward.words ? ` (${inheritedReward.words})` : ''}`
               : ownReward || 'none'}"
             title="What a right answer also gives (a counter or an item), with its points or instead of them (Value 0). Blank: its category’s, else its row’s{fromCat
-              ? ` (now the category’s: ${inheritedReward.words})`
+              ? ` (now the category’s: ${inheritedReward.words || 'nothing'})`
               : ''}"
             >🎁 {fromCat
-              ? `As the category’s: ${inheritedReward.words}`
+              ? `As the category’s: ${inheritedReward.words || 'nothing'}`
               : ownReward === null
                 ? inheritedReward.words || 'Also gives'
                 : ownReward || 'None'}</button

@@ -113,6 +113,10 @@ describe('saving and editing', () => {
     ];
     r.categories[0].clues[0].onRight = null;
     r.categories[0].clues[1].onRight = 'nope' as unknown as Action[];
+    // (A category's empty one, or one of only buttons that aren't rewards, is none: left out.)
+    r.categories[1].onRight = [];
+    r.categories[2].onRight = [{ id: 'y', do: 'score', amount: 1 }];
+    r.categories[3].onRight = [stat('tix', 2)];
     const back = migrateGame(JSON.parse(JSON.stringify(g)));
     const b = back.rounds[0] as BoardRound;
     expect(b.rowOnRight?.length).toBe(b.values.length);
@@ -120,6 +124,9 @@ describe('saving and editing', () => {
     expect(b.rowOnRight?.[1]).toBeUndefined();
     expect(b.categories[0].clues[0].onRight).toBeNull();
     expect('onRight' in b.categories[0].clues[1]).toBe(false);
+    expect('onRight' in b.categories[1]).toBe(false);
+    expect('onRight' in b.categories[2]).toBe(false);
+    expect(b.categories[3].onRight).toEqual([{ id: expect.any(String), do: 'stat', field: 'tix', op: 'add', amount: 2 }]);
   });
 
   it('inserting, deleting and moving rows, and the Rows box, keep the row rewards by position, as the values', () => {
