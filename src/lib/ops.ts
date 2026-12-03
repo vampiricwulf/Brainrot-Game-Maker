@@ -542,16 +542,18 @@ export function duplicateCategory(round: BoardRound, index: number): void {
 }
 
 /**
- * A copied category pasted over column `ci`: its name, picture and clues (each with ids of its own), the column keeping
- * its place and its id. A row it has no clue for is left empty. Returns how many of its clues didn't fit (it had more
- * rows than this board).
+ * A copied category pasted over column `ci`: its name, picture, 🎁 reward and clues (each with ids of its own), the
+ * column keeping its place and its id. A row it has no clue for is left empty. Returns how many of its clues didn't fit
+ * (it had more rows than this board).
  */
 export function pasteCategory(round: BoardRound, ci: number, from: Category): number {
   const cat = round.categories[ci];
   if (!cat) return 0;
   const copy = clone(from);
   cat.title = copy.title;
-  for (const k of ['image', 'imageFit', 'showTitleOverImage'] as const) {
+  if (copy.onRight?.length) copy.onRight = copy.onRight.map((a) => ({ ...a, id: newId() }));
+  else delete copy.onRight;
+  for (const k of ['image', 'imageFit', 'showTitleOverImage', 'onRight'] as const) {
     if (copy[k] === undefined) delete cat[k];
     else (cat as Record<typeof k, unknown>)[k] = copy[k];
   }

@@ -327,14 +327,16 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **🎁 Question rewards** (`rewards.ts`): a right answer on a tile can also give counters (a number each player has
   their own of, added to) and items (given), with its points or instead of them (Value 0: no `noPoints` flag). Kept as
   `Action` lists of only those two kinds (`isRewardAction`, no Who: it's whoever is judged right): `Clue.onRight`
-  (left out: as the row's; `[]` or null: none, ignoring the row's), `Category.onRight` (in the model and the resolver,
-  no editor yet) and `BoardRound.rowOnRight` (parallel to `values`, by position like them: inserting, moving and deleting
+  (left out: as its category's, else its row's; `[]` or null: none, ignoring both), `Category.onRight` (left out: as
+  each row's; never `[]`; a category moved, duplicated, copied or pasted over another carries it) and `BoardRound.rowOnRight` (parallel to `values`, by position like them: inserting, moving and deleting
   rows, and the Rows box, keep it as long as the values; a round copied or pasted carries it). One resolver,
   `clueOnRight` beside `clueValue`: the tile's own, else its category's, else its row's. The editor shows them only once
-  the game has such a counter or an item: under each **Row values** box a "＋ also gives" chip (set: "🎁 🎟 1"), and
-  beside a clue's **Value** a "🎁 Also gives" chip (greyed: the row's, as Value's placeholder); each opens a window with
-  the button list (`ActionListEditor`'s `reward` mode: + amount, at least 1, and the item, no Who or Take), a tile's with
-  **As the row's / Its own… / None (ignore the row's)**. The checklist warns about one that points at a counter or item
+  the game has such a counter or an item: under each **Row values** box a "＋ also gives" chip (set: "🎁 🎟 1"), the
+  same chip under each category's header (beside its ⋯ and 🖼️; its ⋯ menu has **🎁 Also gives…** too), and beside a
+  clue's **Value** a "🎁 Also gives" chip (greyed: the row's, as Value's placeholder; the category's says so, "As the
+  category's: 🎟 1", as it goes over the row's); each opens the one window (`RewardDialog`) with the button list
+  (`ActionListEditor`'s `reward` mode: + amount, at least 1, and the item, no Who or Take), a tile's with **As the
+  category's (or row's) / Its own… / None (ignore …)**. The checklist warns about one that points at a counter or item
   deleted since (or a counter that isn't each player's own), and notes one giving a 🔒 host-only counter or a secret
   item (given quietly, never on its tile). Deleting an item clears it there too (refs.ts `allActions` lists them).
 - **⚖ This round's rules** (`RoundRulesFields.svelte`), a fold under the board's settings (and on a slides, RPG, board

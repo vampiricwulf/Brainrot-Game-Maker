@@ -1,7 +1,8 @@
 <!--
-  🎁 What a right answer also gives (question rewards): a row's (under its value on the Round page) or a tile's (beside
-  its Value in the clue strip). Counters each player has their own of, added to, and items given, to every player judged
-  right, with the points or instead of them (Value 0). A tile goes by its row's unless it has its own, or none.
+  🎁 What a right answer also gives (question rewards): a row's (under its value on the Round page), a category's (under
+  its header there) or a tile's (beside its Value in the clue strip). Counters each player has their own of, added to,
+  and items given, to every player judged right, with the points or instead of them (Value 0). A tile goes by its
+  category's, else its row's, unless it has its own, or none.
 -->
 <script lang="ts">
   import { modal } from '../lib/modal';
@@ -11,12 +12,15 @@
   let {
     title,
     actions,
+    note,
     inherited,
     onchange,
     onclose,
   }: {
-    /** "Row 3 · $600 also gives", "Memes $400 also gives". */
+    /** "Row 3 · $600 also gives", "Memes also gives" (a category's), "Memes $400 also gives". */
     title: string;
+    /** A line on whose tiles give it (a category's: over their rows'). */
+    note?: string;
     /** The list. A tile's: undefined is as the row's, null (or []) none. */
     actions: Action[] | null | undefined;
     /** A tile's: what it gives as its row's (or category's), in words ('' for nothing), and whose it is. */
@@ -47,6 +51,7 @@
       Each player you mark right gets it, with the points (set the value to 0 to give it instead of points). Undo and ⇄ Switch take it back with them; a wrong
       answer never costs any.
     </p>
+    {#if note}<p class="hint" data-reward-note>{note}</p>{/if}
     {#if inherited}
       <div class="modes" role="radiogroup" aria-label="What this tile gives">
         <label class="check"

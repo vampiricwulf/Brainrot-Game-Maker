@@ -638,6 +638,49 @@ try {
   assert((await tileReward.innerText()).trim() === '🎁 None', 'the chip says None');
   await page.keyboard.press('Escape');
   await clueDlg.waitFor({ state: 'detached' });
+
+  section('The editor: 🎁 a category’s “＋ also gives” under its header; its tiles say “As the category’s”, a tile’s own wins');
+  const catChip = page.locator('[data-cat-reward="1"]');
+  assert((await catChip.innerText()).trim() === '＋ also gives', `each category has its “＋ also gives” chip (${await catChip.innerText()})`);
+  await page.getByRole('button', { name: /^More for category 2/ }).click();
+  const catGivesItem = openMenu(page).getByRole('menuitem', { name: '🎁 Also gives…' });
+  await catGivesItem.waitFor();
+  await catGivesItem.click();
+  await rewardDlg.waitFor();
+  assert(
+    (await rewardDlg.locator('[data-reward-note]').innerText()).includes('instead of its row’s'),
+    'its window (from the ⋯ menu too) says it goes over the row’s',
+  );
+  await rewardDlg.getByRole('button', { name: '＋ Counter or item' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '🔢 Change a counter' }).click();
+  const catReward = async () => (await saved()).rounds?.[0]?.categories?.[1]?.onRight;
+  await until(async () => (await catReward())?.[0]?.field === tixId, { timeout: 10_000, every: 100 });
+  assert(true, 'category 2 gives Tickets +1, saved on the category');
+  await rewardDlg.getByRole('button', { name: 'Done' }).click();
+  await rewardDlg.waitFor({ state: 'detached' });
+  assert((await catChip.innerText()).trim().startsWith('🎁'), `the header’s chip says what it gives (${(await catChip.innerText()).trim()})`);
+  assert((await page.locator('.grid .tile[data-tile="1,2"] [data-tile-gives]').count()) === 1, 'a tile of it with no row reward shows 🎁 on the board');
+  await page.locator('.grid .tile[data-tile="1,0"]').click();
+  await clueDlg.waitFor();
+  const asCat = (await tileReward.innerText()).trim();
+  assert(
+    /^🎁 As the category’s: .*1$/.test(asCat) && !!(await tileReward.getAttribute('class'))?.includes('inherited'),
+    `its tile’s 🎁 chip names the category’s, greyed, over the row’s (${asCat})`,
+  );
+  assert(!(await tileReward.evaluate((el) => el.scrollWidth > el.clientWidth + 1)), 'the words fit the chip, not cut off');
+  await tileReward.click();
+  await rewardDlg.waitFor();
+  assert(await rewardDlg.getByLabel(/As the category’s/).isChecked(), 'its window has “As the category’s” picked');
+  await rewardDlg.getByLabel('Its own…').check();
+  await rewardDlg.getByRole('button', { name: '＋ Counter or item' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '🔢 Change a counter' }).click();
+  await until(async () => (await saved()).rounds?.[0]?.categories?.[1]?.clues?.[0]?.onRight?.length === 1, { timeout: 10_000, every: 100 });
+  await rewardDlg.getByRole('button', { name: 'Done' }).click();
+  await rewardDlg.waitFor({ state: 'detached' });
+  const own = (await tileReward.innerText()).trim();
+  assert(!own.includes('category') && !(await tileReward.getAttribute('class'))?.includes('inherited'), `a tile’s own wins: its chip shows its own (${own})`);
+  await page.keyboard.press('Escape');
+  await clueDlg.waitFor({ state: 'detached' });
   await page.getByRole('button', { name: /📊 Stats & items/ }).click();
 
   section('Starting values: each player’s own under their row on ▶ Play (± Starting values), kept with the game, undone in one step');
@@ -731,6 +774,10 @@ try {
     r.categories[4].clues[last].onRight = null;
     r.categories[4].clues[0].type = 'dailyDouble';
     r.categories[4].clues[0].onRight = [tix('rw6', 2)];
+    // 🎁 A category's, over its rows' (the last row's 🎟 1 too), and a tile of it with its own.
+    if (r.categories.length < 6) throw new Error('the classic board has 6 categories');
+    r.categories[5].onRight = [tix('rc1', 4)];
+    r.categories[5].clues[0].onRight = [tix('rc2', 2)];
   });
   const tile = (/** @type {number} */ cat, /** @type {number} */ row) => boardIn(stageBoxIn(page)).locator(`.tile[data-cat="${cat}"][data-row="${row}"]`);
   const badge = async (/** @type {number} */ cat, /** @type {number} */ row) => {
@@ -740,6 +787,9 @@ try {
   assert((await badge(0, last)) === '🎁 🎟 1', `the row’s reward is a badge in the corner of its tiles (${await badge(0, last)})`);
   assert((await badge(1, last)) === '🎁 🎟 3', `a tile’s own reward is its badge (${await badge(1, last)})`);
   assert((await badge(4, last)) === '', 'a tile with none (the row’s ignored) has no badge');
+  assert((await badge(5, 1)) === '🎁 🎟 4', `a category’s reward is the badge of its tiles (${await badge(5, 1)})`);
+  assert((await badge(5, last)) === '🎁 🎟 4', `a category’s goes over its row’s (${await badge(5, last)})`);
+  assert((await badge(5, 0)) === '🎁 🎟 2', `a tile’s own goes over its category’s (${await badge(5, 0)})`);
   const doomTile = (await tile(3, last).innerText()) + (await tile(3, last).getAttribute('aria-label'));
   assert((await badge(3, last)) === '' && !/Doom|ring/.test(doomTile), `a host-only counter and a secret item are never drawn (${doomTile})`);
   const zeroTile = (await tile(2, 0).innerText()).replace(/\s+/g, ' ').trim();

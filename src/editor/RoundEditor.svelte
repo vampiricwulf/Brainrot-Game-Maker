@@ -137,6 +137,13 @@
     round.rowOnRight = all;
     fitRowOnRight(round);
   }
+  /** The category (by id, so a move can't change which) whose 🎁 reward is being set (its chip's window), or null. */
+  let rewardCat = $state<string | null>(null);
+  /** A category's 🎁 reward set to `list` (none: left out, so its tiles go by their rows' again). */
+  function setCatReward(cat: Category, list: Action[] | null | undefined): void {
+    if (list?.length) cat.onRight = list;
+    else delete cat.onRight;
+  }
   const name = $derived(roundName(round, app.game.rounds.indexOf(round)));
   /** At most one Daily Double a playable tile (and 10). */
   const ddMax = $derived(Math.min(10, playableClues(round).length));
@@ -806,7 +813,11 @@
     const n = round.categories.length;
     return menuOf({
       heading: categoryLabel(cat),
-      verbs: [{ label: '🖼️ Image…', onclick: () => (catPicker = ci) }],
+      verbs: [
+        { label: '🖼️ Image…', onclick: () => (catPicker = ci) },
+        // (Once the game has a counter or an item a question could give, as its header's chip.)
+        ...(rewardsOn ? [{ label: '🎁 Also gives…', onclick: () => (rewardCat = cat.id) }] : []),
+      ],
       duplicate: menuItem.duplicate(
         () => step(`Duplicated category “${categoryLabel(cat)}”`, () => (duplicateCategory(round, ci), followDailyDoubles(round))),
         { disabled: n >= 10, keys: false },
@@ -1259,6 +1270,21 @@
             {/if}
           </span>
         </div>
+        {#if rewardsOn}
+          <!-- 🎁 What a right answer on its tiles also gives, over their rows' (a tile's own wins), as a row's chip. -->
+          {@const gives = rewardWords(app.game, cat.onRight, HOST_VIEWER)}
+          {@const who = categoryLabel(cat) || `Category ${ci + 1}`}
+          <button
+            class="ghost tiny gives cat-gives"
+            class:set={!!gives}
+            data-cat-reward={ci}
+            onclick={() => (rewardCat = cat.id)}
+            aria-label="{who} also gives: {gives || 'as each row’s'}"
+            title={gives
+              ? `A right answer on any tile of ${who} also gives ${gives}, over its row’s (a tile’s own wins)`
+              : `Give a counter or an item for a right answer on any tile of ${who}, over its row’s`}>{gives ? `🎁 ${gives}` : '＋ also gives'}</button
+          >
+        {/if}
       </div>
     {/each}
     {#each round.values as _, row}
@@ -1367,6 +1393,18 @@
     onclose={() => (rewardRow = null)}
   />
 {/if}
+{#if rewardCat !== null}
+  {@const rcat = round.categories.find((c) => c.id === rewardCat)}
+  {#if rcat}
+    <RewardDialog
+      title="{categoryLabel(rcat) || `Category ${round.categories.indexOf(rcat) + 1}`} also gives"
+      actions={rcat.onRight}
+      note="Every tile of the category gives it, instead of its row’s (a tile’s own wins)."
+      onchange={(list) => setCatReward(rcat, list)}
+      onclose={() => (rewardCat = null)}
+    />
+  {/if}
+{/if}
 
 {#if decorOpen}
   <BoardDecorEditor {round} onclose={() => (decorOpen = false)} />
@@ -1462,6 +1500,18 @@
     color: var(--muted);
   }
   .row-value .gives.set {
+    color: inherit;
+  }
+  /* A category's, under its tools: the column's width at most (its words in full in its name). */
+  .cat-gives {
+    align-self: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .cat-gives.set {
     color: inherit;
   }
   .drop-ask {

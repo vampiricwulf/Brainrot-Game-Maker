@@ -876,7 +876,10 @@ export interface Category {
   imageFit?: 'contain' | 'cover';
   /** Show the name on top of the image. */
   showTitleOverImage?: boolean;
-  /** 🎁 What a right answer on its tiles also gives, over the row's (a tile's own wins: clueOnRight). No editor yet. */
+  /**
+   * 🎁 What a right answer on its tiles also gives, over the row's (a tile's own wins: clueOnRight). Set from its header's
+   * "＋ also gives" chip on the Round page (or its menu's 🎁 Also gives…); never `[]` (none: left out, the rows' go).
+   */
   onRight?: Action[];
 }
 

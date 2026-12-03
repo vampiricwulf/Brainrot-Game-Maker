@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { clueOnRight, migrateGame, newId, setSlideText, type Action, type BoardRound, type Game, type ItemDef, type StatField } from './model';
-import { deleteRow, insertRow, moveRow, setRowCount } from './ops';
+import { deleteRow, duplicateCategory, insertRow, moveCategory, moveRow, pasteCategory, setRowCount } from './ops';
 import {
   applyScore,
   attachGains,
@@ -148,6 +148,30 @@ describe('saving and editing', () => {
     expect(p[1].text).toContain('host-only');
     r.categories[3].clues[0].onRight = [stat('tix', 0)];
     expect(rewardProblems(g, r, 'Jeopardy!', 0).some((x) => x.level === 'warn' && x.text.includes('less than 1'))).toBe(true);
+  });
+
+  it('a category’s reward is a button of the game’s, and one pointing nowhere leads to its category', () => {
+    const { g, r } = setup();
+    r.categories[2].onRight = [item('gone')];
+    expect(allActions(g).some((a) => a.do === 'item' && a.item === 'gone')).toBe(true);
+    const [p] = rewardProblems(g, r, 'Jeopardy!', 0);
+    expect(p.level).toBe('warn');
+    expect(p.place).toEqual({ tab: 'round', round: r.id, part: { kind: 'category', category: r.categories[2].id } });
+  });
+
+  it('a category’s reward goes with it when it’s duplicated, moved or pasted over another (none pasted: none)', () => {
+    const { r } = setup();
+    r.categories[0].onRight = [stat('tix', 2)];
+    moveCategory(r, 0, 2);
+    expect(r.categories[2].onRight?.[0]).toMatchObject({ field: 'tix', amount: 2 });
+    duplicateCategory(r, 2);
+    expect(r.categories[3].onRight?.[0]).toMatchObject({ field: 'tix', amount: 2 });
+    pasteCategory(r, 0, r.categories[2]);
+    expect(r.categories[0].onRight?.[0]).toMatchObject({ field: 'tix', amount: 2 });
+    expect(r.categories[0].onRight?.[0].id).not.toBe(r.categories[2].onRight?.[0].id);
+    expect(clueOnRight(r, r.categories[0], 1, r.categories[0].clues[1]).map((a) => a.do === 'stat' && a.amount)).toEqual([2]);
+    pasteCategory(r, 2, r.categories[1]);
+    expect('onRight' in r.categories[2]).toBe(false);
   });
 });
 
