@@ -20,7 +20,7 @@
   } from '../lib/model';
   import { app } from '../lib/app.svelte';
   import { PICKER_WORDS } from '../lib/picker';
-  import { placementWords, readPlacement } from '../lib/rank';
+  import { PLACEMENT_DEFAULT, placementWords, readPlacement } from '../lib/rank';
   import { gameRulesGist, type RuleNotes } from '../lib/rulesgist';
 
   let {
@@ -94,15 +94,17 @@
         />
         Misses cost nothing (scores never go down for a wrong answer){@render note('missesFree')}
       </label>
-      <!-- (Left out until typed: 🏅 Rank gives N down to 1. A round can say otherwise.) -->
+      <!-- (Left out until typed: 🏅 Rank gives N down to 1, PLACEMENT_DEFAULT. A round can say otherwise.) -->
       <label
         class="field"
-        title="🏅 Rank's points for 1st, 2nd, 3rd… (past the last place: 0), in every round without its own. Blank: N down to 1, for the {nouns} ranked."
+        title="🏅 Rank's points for 1st, 2nd, 3rd… (past the last place: 0), in every round without its own. Blank: 1 for the last {teams
+          ? 'team'
+          : 'player'} ranked, one more each place up."
       >
         🏅 Placement points{@render note('placement')}
         <input
           value={placementWords(s.placement)}
-          placeholder="N down to 1"
+          placeholder={PLACEMENT_DEFAULT}
           onchange={(e) => {
             // ("5, 3, 2, 1, 0"; blank: back to the default, which a game leaves out; one that can't be a table keeps the last.)
             const table = readPlacement(e.currentTarget.value);

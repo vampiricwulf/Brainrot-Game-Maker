@@ -759,7 +759,7 @@
               ? `as ${inheritedReward.from}${inheritedReward.words ? ` (${inheritedReward.words})` : ''}`
               : ownReward || 'none'}"
             title="What a right answer also gives (a counter or an item), with its points or instead of them (Value 0)"
-            >🎁 {ownReward === null ? inheritedReward.words || 'Also gives' : ownReward || 'None'}</button
+            >🎁 {ownReward === null ? inheritedReward.words || 'Gives…' : ownReward || 'None'}</button
           >
         {/if}
         <label class="field" title="Countdown when this clue opens. Blank = game default, 0 = no countdown.">
@@ -1083,7 +1083,7 @@
   .secs {
     width: 70px;
   }
-  /* 🎁 Also gives: short (its words in full in its name), greyed while it goes by the row's, as Value's placeholder. */
+  /* 🎁 Gives… (Also gives, in its name): short (its words in full in its name), greyed while it goes by the row's, as Value's placeholder. */
   .gives {
     max-width: 14ch;
     overflow: hidden;

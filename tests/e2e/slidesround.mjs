@@ -55,8 +55,23 @@ try {
   assert((await roundNames())[0] === 'Introduction', 'the 📽️ Welcome and rules template goes first, and says so');
   await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
   await page.waitForFunction(() => document.querySelectorAll('nav > button.round-tab').length === 2);
+  // With a round open, ＋ Add round offers the slides after it too (taken back after).
+  await roundTabsIn(page).first().click();
   await page.getByRole('button', { name: '＋ Add round' }).click();
-  await page.getByRole('menuitem', { name: /Slides/ }).click();
+  await page.getByRole('menuitem', { name: '📽️ Slides after “Jeopardy!”' }).click();
+  assert(
+    (await roundNames()).join('|') === 'Jeopardy!|Slides 1|Final Jeopardy!',
+    `📽️ Slides after “Jeopardy!” puts it after the open round (${(await roundNames()).join(', ')})`,
+  );
+  await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('nav > button.round-tab').length === 2);
+  // Not after a Final: new rounds stay before it.
+  await roundTabsIn(page).nth(1).click();
+  await page.getByRole('button', { name: '＋ Add round' }).click();
+  assert((await page.getByRole('menuitem', { name: /Slides after/ }).count()) === 0, 'with the Final open, no “📽️ Slides after” line');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '＋ Add round' }).click();
+  await page.getByRole('menuitem', { name: /Slides \(an introduction, at the start\)/ }).click();
   assert(
     (await roundNames()).join('|') === 'Introduction|Jeopardy!|Final Jeopardy!',
     `the first slides round is the introduction: it goes first (${(await roundNames()).join(', ')})`,

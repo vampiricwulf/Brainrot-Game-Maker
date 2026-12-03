@@ -119,7 +119,7 @@
   } = $props();
   /**
    * ✎ Improvise: open until the host first folds it, then as they left it (this computer remembers). Its questions
-   * (a name for a new screen or look, text: a stage right-click's ＋ Text here… too) show under it either way.
+   * (a name for a new screen or look, text: a stage right-click's 🔤 Text here… too) show under it either way.
    */
   const improvise = new RememberedFold('jb.improviseOpen', true);
   /** The drawpad is open (drawing an object for the screen on air). */

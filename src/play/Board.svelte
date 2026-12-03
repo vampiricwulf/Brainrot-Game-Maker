@@ -2,7 +2,7 @@
 <script lang="ts">
   import { categoryLabel, clueValue, formatPoints, isBoard, type Clue, type ClueRef, type Game, type Session } from '../lib/model';
   import { rewardBadge } from '../lib/rewards';
-  import { tileReward } from '../lib/session';
+  import { tilePrize, tileReward } from '../lib/session';
   import { autofit, softHyphens } from '../lib/autofit';
   import { CAT_FLOOR, CAT_MIN, oneWord } from '../lib/boardfit';
   import { imgFallback, mediaUrls } from '../lib/media.svelte';
@@ -159,7 +159,7 @@
         <!-- 🎁 What a right answer also gives, as viewers may see it (never a 🔒 host-only counter or a secret item): a badge
              in the corner until the tile is played; a tile worth no points with no face of its own shows it as its face. -->
         {@const gives = used ? '' : rewardBadge(game, tileReward(round, cat, row, clue))}
-        {@const prizeFace = !!gives && points === 0 && !clue.tileFace?.text && !clue.tileFace?.image}
+        {@const prizeFace = !!gives && !!tilePrize(game, round, cat, row, clue)}
         <!-- (A prize face leads with 🎁, so viewers can tell it from a value.) -->
         {@const value = prizeFace ? `🎁 ${gives}` : formatPoints(points, sym)}
         {@const mark = hostMarks && !used ? markOf(clue) : null}

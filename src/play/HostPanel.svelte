@@ -25,6 +25,7 @@
   import { movedNew } from './whatmoved.svelte';
   import { clickWord, keyNote, touchScreen } from '../lib/touch.svelte';
   import { rewardWords } from '../lib/rewards';
+  import { formatStat, headlineField, statValue } from '../lib/toolset';
   import { panelViewer } from '../lib/visibility';
   import {
     categoryLabel,
@@ -458,6 +459,11 @@
 
   const info = $derived(currentClueInfo(session, game));
   const sym = $derived(game.settings.currencySymbol);
+  /**
+   * The round's headline counter (⚖ This round's rules › Big number on the plates): beside each score, as the plates
+   * show it big. (Only one viewers see: headlineField never gives a host-only one.)
+   */
+  const head = $derived(headlineField(game, session));
   const round = $derived(game.rounds[session.currentRound]);
   /** A board game's own dice or movement wheel is up: its box goes under the turn box (BoardHost), not on top. */
   const moverUp = $derived(session.phase === 'boardgame' && isBoardGame(round) && !!session.boardgames?.[round.id] && isMover(round, app.live.overlay));
@@ -1780,6 +1786,12 @@
               {formatPoints(score(session, p.id), sym)}
             </button>
           {/if}
+          {#if head}
+            {@const v = formatStat(head, statValue(game, session, p.id, head))}
+            {@const words = head.symbol ? v : `${head.name} ${v}`}
+            <!-- (A digit's room more than it needs: 9 to 10 mid-clue doesn't widen the chip and wrap the row.) -->
+            <span class="headnum" data-headline style:min-width="{words.length + 1}ch" title="{head.name}: the plates' big number this round">{words}</span>
+          {/if}
           <!-- On the board and during a clue, the mark's place is kept (empty until they're marked), and ✔ / ✘'s where they
                aren't offered (the board, a wheel tile, another player's Daily Double): the chips keep one width, so
                opening a clue never wraps the row and shrinks the stage, and ✔ / ✘ never move under the host's cursor. The
@@ -3080,9 +3092,10 @@
   /* With a mouse, under the stage up to 1520px wide, beside the round's ◀ / picker / ▶: 🏅 Rank as 🏅 (still read out by
      name, its tooltip says it), so the tools and the round's navigation stay on one line and the stage keeps one size. (In DejaVu Sans, the
      widest font it's drawn in, a board-game turn's row with both words takes 1300px: at 1280 wide the round's
-     navigation went to a line of its own.) */
+     navigation went to a line of its own.) The same on every screen, a clue's too, where there's no navigation beside
+     it: a button that's 🏅 on the board and 🏅 Rank in a clue is hard to find. */
   @media (max-width: 1520px) and (hover: hover) {
-    .panel:not(.side) > .toolsrow:has(:global(.rn)) :global([data-rank-tool] .word) {
+    .panel:not(.side) > .toolsrow :global([data-rank-tool] .word) {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -3799,6 +3812,13 @@
     padding-inline: 8px;
   }
   /* (Bold as the score button is: its width, set in ch as the button's is, then comes out the same.) */
+  /* The round's headline counter beside the score (the plates' big number), bold as the score. */
+  .headnum {
+    font-weight: 700;
+    font-size: 13px;
+    white-space: nowrap;
+    padding-inline: 2px;
+  }
   .score-edit {
     font-weight: 700;
     /* (Its text as wide as the button's: 7px and its 1px edge, the button's 8px.) */

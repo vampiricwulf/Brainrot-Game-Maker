@@ -324,7 +324,7 @@ try {
     await fold.locator('summary').click();
     const select = fold.locator('select[data-round-nonpositive]');
     assert(
-      (await select.locator('option[value=""]').innerText()).includes('As ⚖ Game rules say (classic: they sit out)'),
+      (await select.locator('option[value=""]').innerText()).includes('As ⚖ Game rules say (sit it out: the Classic Final)'),
       'its “as ⚖ Game rules say” names what the Classic Final makes it',
     );
     await select.selectOption('play');

@@ -10,6 +10,7 @@ import {
   boardIn,
   failureShots,
   hostPanelIn,
+  boardTilesIn,
   launchChromium,
   menuLines,
   openGameFile,
@@ -428,6 +429,21 @@ try {
       'Ann’s plate, the buyer’s, is lit',
     );
   }
+  {
+    // On a laptop's 1280×720, the shop's name is on its Buyer line, so its Buy row is in sight in the panel.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(300);
+    const buy = hostPanelIn(page).getByRole('button', { name: /^Mario · / });
+    const seen = await buy.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3);
+      return !!hit && el.contains(hit);
+    });
+    const head = (await hostPanelIn(page).locator('[data-tool-controls] .row').first().innerText()).replace(/\s+/g, ' ');
+    assert(seen && head.startsWith('🛒 Market Buyer:'), `1280×720: the shop's Buy row is whole in sight, its name on the Buyer line (“${head}”)`);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(300);
+  }
   await hostPanelIn(page)
     .getByRole('button', { name: /^Mario · / })
     .click();
@@ -491,6 +507,23 @@ try {
   assert(big.includes('2') && !big.includes('$'), `Ann’s plate’s big number is her Tickets (${big})`);
   assert(first.length === 1 && first[0] === '$0', `her score is on the row, Tickets not twice (${first})`);
   assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size');
+  {
+    // The host panel's rows show it beside the score, as the plates do, and opening a clue moves nothing.
+    const said = (await playerRowsIn(page).first().locator('[data-headline]').innerText()).trim();
+    assert(said === '🎟2', `Ann's row in the host panel shows her Tickets beside her score (${said})`);
+    const rowsBefore = await playerRowsIn(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).join());
+    await boardTilesIn(stageBoxIn(page)).nth(1).click();
+    await page.getByRole('button', { name: '↩ Put back (keep tile)' }).first().waitFor();
+    const rowsAfter = await playerRowsIn(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).join());
+    assert(
+      Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1 &&
+        (await playerRowsIn(page).first().locator('[data-headline]').count()) === 1 &&
+        rowsBefore === rowsAfter,
+      `in a clue too, and the stage keeps its size (rows ${rowsBefore} on the board, ${rowsAfter} in the clue)`,
+    );
+    await page.keyboard.press('Escape');
+    await boardIn(stageBoxIn(page)).waitFor();
+  }
 
   section('The editor: ＋ 🎟 Tickets shows on the plates; 🔒 Host only takes it off them; Ctrl+Z puts it back, one step');
   page = await fresh();
@@ -666,8 +699,10 @@ try {
   assert((await annTix.getAttribute('placeholder')) === '0', 'blank: the stat’s Start, its grey hint');
   assert((await annRow.getByLabel(/starting Boss HP/).count()) === 0, 'an opponent’s counter has one value: no player starts with their own');
   assert(
-    !(await page.locator('main.pregame').innerText()).includes('Doom') && (await annRow.locator('[data-starts-secret]').count()) === 1,
-    'in one window (on stream) a host-only stat is left out, by name too, and a line says one is',
+    !(await page.locator('main.pregame').innerText()).includes('Doom') &&
+      (await annRow.locator('[data-starts-secret]').count()) === 0 &&
+      (await page.locator('main.pregame [data-starts-secret]').count()) === 1,
+    'in one window (on stream) a host-only stat is left out, by name too, and one line under the list (not under every row) says one is',
   );
   const sampleRow = page.locator('main.pregame [data-place^="player:"]').nth(1);
   assert((await sampleRow.innerText()).includes('A sample player'), 'a sample player nobody renamed says to rename them first (the game doesn’t keep them)');
@@ -683,7 +718,7 @@ try {
   await until(async () => (await saved()).players?.[0]?.stats?.[tixId] !== 7, { timeout: 10_000, every: 100 });
   assert((await annTix.inputValue()) !== '7', `Ctrl+Z takes the starting value back, in the box too (${await annTix.inputValue()})`);
   assert(
-    (await annRow.locator('[data-starts-secret]').innerText()).includes('Stats & items'),
+    (await page.locator('main.pregame [data-starts-secret]').innerText()).includes('Stats & items'),
     'the line for the host-only stat says where its starting values are set',
   );
 

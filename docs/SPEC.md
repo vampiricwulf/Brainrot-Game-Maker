@@ -332,7 +332,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   rows, and the Rows box, keep it as long as the values; a round copied or pasted carries it). One resolver,
   `clueOnRight` beside `clueValue`: the tile's own, else its category's, else its row's. The editor shows them only once
   the game has such a counter or an item: under each **Row values** box a "＋ also gives" chip (set: "🎁 🎟 1"), and
-  beside a clue's **Value** a "🎁 Also gives" chip (greyed: the row's, as Value's placeholder); each opens a window with
+  beside a clue's **Value** a "🎁 Gives…" chip (greyed: the row's, as Value's placeholder); each opens a window with
   the button list (`ActionListEditor`'s `reward` mode: + amount, at least 1, and the item, no Who or Take), a tile's with
   **As the row's / Its own… / None (ignore the row's)**. The checklist warns about one that points at a counter or item
   deleted since (or a counter that isn't each player's own), and notes one giving a 🔒 host-only counter or a secret
@@ -340,14 +340,14 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **⚖ This round's rules** (`RoundRulesFields.svelte`), a fold under the board's settings (and on a slides, RPG, board
   game or Final round's page, with the rules that kind has: `ROUND_RULES` in model.ts). Closed, it says the rules as the
   round plays them: what it sets, then the rest "as ⚖ Game rules" ("In seat order · as ⚖ Game rules: misses cost points
-  · 🏅 N down to 1"; `rulesgist.ts`, which never names a counter viewers can't see). **Misses**: as ⚖ Game rules say
+  · 🏅 1 for last, +1 each place up"; `rulesgist.ts`, which never names a counter viewers can't see). **Misses**: as ⚖ Game rules say
   (left out), cost nothing, or cost points.
-  **🏅 Placement points**: "5, 3, 2, 1, 0" (blank: the game's, else N down to 1; a box that can't be one keeps what it
-  had). **Big number on the plates**: the score, or a number each player has their own of that viewers see (one set
+  **🏅 Placement points**: "5, 3, 2, 1, 0" (blank: the game's, else N down to 1, said "1 for last, +1 each place up"
+  (`PLACEMENT_DEFAULT` in rank.ts) in its grey hint and the gist; a box that can't be one keeps what it had). **Big number on the plates**: the score, or a number each player has their own of that viewers see (one set
   that can't be, gone or host only, shows as "⚠ … — pick another"). **Who picks next** (a board): as ⚖ Game rules say,
   whoever scores, the picker keeps it, in seat order, or whoever scores else the next seat (the same words as ⚖ Game
-  rules', `PICKER_WORDS` in picker.ts). **Players at 0 or less** (a Final): as ⚖ Game rules say (everyone plays, or with
-  its Classic Final on, they sit out), can play, or sit it out. Each change is one step, named for the round ("Who picks
+  rules', `PICKER_WORDS` in picker.ts). **Players with a score of 0 or less** (a Final): as ⚖ Game rules say ("can play", or
+  with its Classic Final on "sit it out: the Classic Final", the gist's words), can play, or sit it out. Each change is one step, named for the round ("Who picks
   next: in seat order in round “Jeopardy!”"). At the fold's end, **⚖ Game rules…** opens the game's rules in a window
   (also beside a partner clue's "After a miss"), each change an editor step; not while the game is being played (the
   host panel's ⚖ Rules is for that). Mid-game, the host panel's ⚖ Rules opens with "This round: <name>", this fold
@@ -754,7 +754,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    ＋ Add player, shown whenever one isn't 0; in a game with stats of players' own it's **± Starting values**, and each
    player's own starting values show under their row too, blank for the stat's Start, kept with the game and shown
    whenever one is set; in one window, where this page is on stream, a 🔒 host-only stat is left out, its name too, with
-   a line saying how many and that they're set in 📊 Stats & items › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
+   one line under the list (said once, not under each row: StartsSecretNote) saying how many and that they're set in 📊 Stats & items › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
    ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Game rules, 📱 Phone
    buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · cover card · captions on ·
@@ -827,8 +827,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    set the current picker by hand. Until there is a picker (two or more players, no tile played yet in the round), the
    status line asks "★ Who picks first? 🏁 Roll for it · or ★ a player" (🏁 Roll for it is a button: everyone rolls);
    with one, it says who picks ("★ Maya picks · pick a tile (arrows + Enter)"). The ★ words are the **picker chip**: its
-   menu lists the players (★ one to make them the picker, `P` then their number), **⏭ Pass to <next>** (`Shift+P`, in
-   every policy), **🏁 Roll for it** (`O`) and the rule as a note ("Rule: in seat order (this round)"). The picker's own
+   menu lists the players (★ one to make them the picker, `P` then their number; the picker's own line, "★ Maya picks
+   now · ☆ Clear", clears the pick), **⏭ Pass to <next>** (`Shift+P`, in every policy; with nobody picking yet, **⏭ Start
+   with <first seat>**), **🏁 Roll for it** (`O`) and the rule as a note ("Rule: in seat order (this round)"). The picker's own
    right-click menu has ⏭ Pass to <next> under ☆ Clear the picker too.
    Who picks once a clue closes is the board round's own `picker`, else ⚖ Game rules' **Who picks next**
    (`settings.picker`), else `award` (src/lib/picker.ts `pickerPolicy`; a game-wide `seat` or `alternate` is for boards,
@@ -841,7 +842,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ⏭
    passes the pick on); a seat-order round never asks "Who picks first?" (with nobody picking, its chip says "★ Who
    picks?" and its menu offers
-   ⏭ Pass to the first seat). `Shift+P` (⏭ Next picker) passes the pick to the seat after the picker, the last wrapping round,
+   ⏭ Start with the first seat). `Shift+P` (⏭ Next picker) passes the pick to the seat after the picker, the last wrapping round,
    as one step (on a seat-order round's open tile it says the pick passes on as the tile closes).
 
 ### 6.2 Display modes (toggleable live)
@@ -1208,7 +1209,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   before, 👁 Reveal answer `R`, the reveals' player before, ✔ Right `C` / ✘ Wrong `X`, finishing early); the tiebreaker;
   a tie at the end (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🤝 Declare co-winners, then the end screen's
   buttons); a board game's turn (🎲 Roll `D`, ▶ Move `Enter`, ◀ Previous turn, ✎ Edit board `E`); an RPG round (▭ Select
-  in a box `Alt+drag`, Select everything here, ＋ Text here…, 🗺 Full map `J`, the map for viewers `V`, 🤝 Regroup `G`). While the check is open, a right-click on the stage
+  in a box `Alt+drag`, Select everything here, 🔤 Text here…, 🗺 Full map `J`, the map for viewers `V`, 🤝 Regroup `G`). While the check is open, a right-click on the stage
   doesn't open it: the check flashes, as a click does. In one window (on stream) it shows only words the panel shows:
   names and steps, never a card's words, a part, a wager or a typed answer, and ↶ Undo without its step's name. A
   tile's menu shows its keys too (▶ Open `Enter`, ⬛ Cover the screen `K`). After the ways out, a group of the stage's
@@ -1781,7 +1782,7 @@ counter" and a secret item "an item" there.
   `settings.rollOffDie` (d20 default) and can be changed in the dialog. The host can include or exclude players
   before rolling (e.g. only the tied players at Final, or a tiebreaker between two). The roll-off is written to the roll log.
   - **Result**: the winner becomes the **current picker**.
-- **🏅 Rank** (`Shift+Q`, or 🏅 Rank on the tools row; not in a Final, at the end, on a Daily Double's splash or before
+- **🏅 Rank** (`Shift+Q`, or 🏅 Rank on the tools row, shown as 🏅 alone with a mouse up to 1520px wide, on every screen; not in a Final, at the end, on a Daily Double's splash or before
   a round starts): the Rank
   row takes the Amount row's place (or the folded ± Adjust score's), one line at its height, so the stage keeps its
   size. Its heading is what viewers can read: a ranked cover's label, else the open clue's name, else the round's. The
@@ -2017,7 +2018,8 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   (a host-only one's value is ••• in one window), and ⇄ Convert (hostops `convertNow`, one step for everyone picked).
   A round's headline counter (`RoundRules.headline`, a number each player has their own of, that viewers see) is the
   plates' big number in that round, in its symbol, the score moving to the front of the row ("$1,200"); the stats
-  strip of an RPG or board game round shows it in the score's place. Never on the Final, the tiebreaker or the end
+  strip of an RPG or board game round shows it in the score's place, and each player's chip in the host panel shows it
+  beside their score ("🎟6", or "Tickets 6" with no symbol; `data-headline`). Never on the Final, the tiebreaker or the end
   screen, and who wins still goes by the score. One that's gone, host only or not a player's own number is left out
   (the plates show the score) and the checklist warns, never naming a host-only one (`toolset.ts` headlineField).
 - The countdown over a slide (a clue, the Final, the tiebreaker, a slides round) sits in its top-right corner. When

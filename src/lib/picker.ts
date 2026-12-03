@@ -85,13 +85,16 @@ export interface PickerMenuHost {
   make: (id: string) => void;
   /** ⏭ The next seat picks (Shift+P). */
   next: () => void;
+  /** ☆ Nobody picks (the picker's own line). Left out: that line is greyed. */
+  clear?: () => void;
   /** 🏁 Everyone rolls for it (O), where it can be used now. */
   roll?: () => void;
 }
 
 /**
  * The board's ★ picker chip's menu (the status line's "★ Ann picks"): ★ each player to make them the picker (P, their
- * number), ⏭ Pass to the next seat (Shift+P, in every policy), 🏁 Roll for it (O), and the round's rule as a note.
+ * number; the picker's own line clears it, where the host can), ⏭ Pass to the next seat (Shift+P, in every policy;
+ * with nobody picking yet, ⏭ Start with the first seat), 🏁 Roll for it (O), and the round's rule as a note.
  */
 export function pickerMenu(game: Game, session: Pick<Session, 'players' | 'currentRound' | 'currentPickerId'>, h: PickerMenuHost): MenuEntry[] {
   const next = session.players.find((p) => p.id === nextInTurn(turnOrderOf(session), session.currentPickerId));
@@ -102,20 +105,23 @@ export function pickerMenu(game: Game, session: Pick<Session, 'players' | 'curre
     { heading: 'Who picks' },
     ...session.players.map((p, i): MenuEntry => {
       const now = p.id === session.currentPickerId;
-      return {
-        label: now ? `★ ${p.name} picks now` : `★ ${p.name}`,
-        disabled: now,
-        keys: !now && i < 9 ? `P, ${i + 1}` : undefined,
-        hint: now ? undefined : `Make ${p.name} the picker`,
-        onclick: () => h.make(p.id),
-      };
+      // (The picker's own line says what a click on it does: it clears the pick, as their menu's ☆ Clear the picker.)
+      return now
+        ? {
+            label: h.clear ? `★ ${p.name} picks now · ☆ Clear` : `★ ${p.name} picks now`,
+            disabled: !h.clear,
+            hint: h.clear ? 'Clear the picker: nobody picks until you ★ someone' : undefined,
+            onclick: () => h.clear?.(),
+          }
+        : { label: `★ ${p.name}`, keys: i < 9 ? `P, ${i + 1}` : undefined, hint: `Make ${p.name} the picker`, onclick: () => h.make(p.id) };
     }),
     { sep: true },
     {
-      label: next ? `⏭ Pass to ${next.name}` : '⏭ Pass to the next seat',
+      // (Nobody picks yet: there's nobody to pass from, so it starts with the first seat.)
+      label: !next ? '⏭ Pass to the next seat' : session.currentPickerId ? `⏭ Pass to ${next.name}` : `⏭ Start with ${next.name}`,
       keys: 'Shift+P',
       disabled: !next || next.id === session.currentPickerId,
-      hint: 'The seat after the picker picks (the last one wraps round to the first)',
+      hint: session.currentPickerId ? 'The seat after the picker picks (the last one wraps round to the first)' : 'Nobody picks yet: the first seat picks',
       onclick: h.next,
     },
     ...(h.roll ? [{ label: '🏁 Roll for it', keys: 'O', hint: 'Everyone rolls a die: the highest picks', onclick: h.roll }] : []),

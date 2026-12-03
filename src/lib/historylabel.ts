@@ -23,6 +23,7 @@ import {
 import { describeAction } from './actions';
 import { ROUND_MODES } from './modes';
 import { OBJECT_CLASSES } from './rpg';
+import { PLACEMENT_DEFAULT } from './rank';
 import { PRESETS, type ThemePreset } from './theme';
 import { cueName, hasBuiltin, type CueKey } from './sounds';
 import { letter } from './choices';
@@ -1011,7 +1012,7 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
   if (top === 'settings') {
     if (k === 'plates') return `The score plates show: ${PLATES[String(v)] ?? PLATES['']}`;
     // (The whole table, whichever of its places changed; cleared, the default.)
-    if (opPath(op)[1] === 'placement') return `Rule: Placement points = ${after.settings.placement?.join(', ') ?? 'N down to 1'}`;
+    if (opPath(op)[1] === 'placement') return `Rule: Placement points = ${after.settings.placement?.join(', ') ?? PLACEMENT_DEFAULT}`;
     if (k === 'categoryReveal') return `Reveal categories: ${REVEALS[v as string] ?? v}`;
     // (Left out: whoever scores picks next.)
     if (k === 'picker') return `Rule: Who picks next: ${PICKER_WORDS[(v as PickerPolicy | undefined) ?? 'award'].toLowerCase()}`;

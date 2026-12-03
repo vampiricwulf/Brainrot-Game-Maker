@@ -127,7 +127,9 @@
 </script>
 
 {#if shop && o}
+  <!-- (The shop's name and the buyer on one line: in a short panel the Buy row under it stays in sight.) -->
   <div class="row">
+    <b>🛒 {shop.name}</b>
     <span class="muted small">Buyer:</span>
     {#each session.players as p (p.id)}
       {@const on = buyer === p.id}

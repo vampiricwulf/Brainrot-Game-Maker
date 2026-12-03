@@ -14,7 +14,7 @@ import {
   type PickerPolicy,
 } from './model';
 import { PICKER_WORDS, pickerPolicy } from './picker';
-import { placementWords } from './rank';
+import { PLACEMENT_DEFAULT, placementWords } from './rank';
 import { STAGE_VIEWER, statSeenBy } from './visibility';
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -72,7 +72,7 @@ export function roundRuleWords(game: Game, round: Round): RoundRuleWords[] {
       out.push({ key, own, words: (own ? r.missesFree : !!s.missesFree) ? 'Misses cost nothing' : 'Misses cost points' });
     } else if (key === 'placement') {
       const table = r.placement ?? s.placement;
-      out.push({ key, own: !!r.placement, words: `🏅 ${table ? placementWords(table) : 'N down to 1'}` });
+      out.push({ key, own: !!r.placement, words: `🏅 ${table ? placementWords(table) : PLACEMENT_DEFAULT}` });
     } else if (key === 'headline') {
       if (r.headline) out.push({ key, own: true, words: `Plates: ${headlineName(game, r.headline)}` });
     } else if (key === 'picker') {
@@ -90,7 +90,7 @@ export function roundRuleWords(game: Game, round: Round): RoundRuleWords[] {
 
 /**
  * A round's ⚖ This round's rules on its closed fold, as the round plays: what it sets, then the rest "as ⚖ Game rules"
- * ("Misses cost nothing · as ⚖ Game rules: 🏅 N down to 1 · whoever scores picks next").
+ * ("Misses cost nothing · as ⚖ Game rules: 🏅 1 for last, +1 each place up · whoever scores picks next").
  */
 export function roundRulesGist(game: Game, round: Round): string {
   const words = roundRuleWords(game, round);

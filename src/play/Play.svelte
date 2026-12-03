@@ -3,7 +3,7 @@
   import { modal, takeFocus } from '../lib/modal';
   import { scrollMore } from '../lib/scrollmore';
   import { keyNote, touchScreen } from '../lib/touch.svelte';
-  import { app, hint, sceneFrom, toast, toastMs } from '../lib/app.svelte';
+  import { app, clearToast, hint, sceneFrom, toast, toastMs } from '../lib/app.svelte';
   import { clockNow } from '../lib/clocknow.svelte';
   import { prefs, savePrefs } from '../lib/prefs.svelte';
   import { STREAM_MOVES_HINT, streamMovesThoughAsked } from '../lib/motion.svelte';
@@ -242,6 +242,7 @@
   import Stage from '../lib/Stage.svelte';
   import PlayerList from '../editor/PlayerList.svelte';
   import PlayerStarts from '../editor/PlayerStarts.svelte';
+  import StartsSecretNote from '../editor/StartsSecretNote.svelte';
   import { ownStartsSet } from './roster';
   import { playerFields, syncGains } from '../lib/toolset';
   import { panelViewer, statWhere } from '../lib/visibility';
@@ -3508,8 +3509,18 @@
     if (ownPlayers(session)?.setup) return back();
     if (!id || !ref || (!session.revealed && !clueScored(session, id))) return cancelClue();
     back();
-    if (session.phase === 'board' && session.used[id]) toast(`${clueName(game, ref)} used up · Ctrl+Z or ↶ Reopen opens it again (Shift+Esc puts a tile back)`);
+    if (session.phase === 'board' && session.used[id]) toast((usedUpSaid = `${clueName(game, ref)} used up · Ctrl+Z or ↶ Reopen opens it again`));
   }
+
+  /** escClue's toast, said last: it goes once the board does (another tile opens, the round moves on). */
+  let usedUpSaid = '';
+  $effect(() => {
+    if (session.phase !== 'board' || session.currentClue)
+      untrack(() => {
+        if (usedUpSaid && app.toast === usedUpSaid) clearToast();
+        usedUpSaid = '';
+      });
+  });
 
   /** Put a used tile back on the board, or mark one as played (an undoable step, as closing a clue is). */
   function toggleTile(clueId: string): void {
@@ -3679,6 +3690,7 @@
       pickerMenu(game, session, {
         make: (id) => setPicker(session, id),
         next: nextPickerNow,
+        clear: () => setPicker(session, undefined),
         roll:
           session.phase === 'board'
             ? () =>
@@ -5058,7 +5070,7 @@
     return [
       ...selectItems({ players: here.players.length, objects: here.objects.length }, boxNextDrag, () => selectAllHere(at)),
       // The host panel asks for the text (with the controls hidden, they come back for it).
-      ...(at ? [{ label: '＋ Text here…', onclick: () => ((hideControls = false), (rpgAsk = { what: 'text', at })) }] : []),
+      ...(at ? [{ label: '🔤 Text here…', onclick: () => ((hideControls = false), (rpgAsk = { what: 'text', at })) }] : []),
       { label: '🗺️ Full map (jump anywhere)', keys: 'J', onclick: () => (rpgMap = true) },
       { label: st.mapShown ? '🗺️ Hide the map from viewers' : '🗺️ Show the map to viewers', keys: 'V', onclick: () => toggleMap(game, session) },
       { label: '🤝 Regroup', keys: 'G', onclick: regroupKey },
@@ -6391,6 +6403,10 @@
               onset={(f, v) => pregame.setStartStat(id, f, v)}
             />
           {/snippet}
+          <!-- (One window: the 🔒 host-only stats the boxes leave out, said once under the list.) -->
+          {#snippet startsNote()}
+            {#if !wantAudience}<StartsSecretNote {game} />{/if}
+          {/snippet}
           <!-- Deleting is done at once: the note under the list offers Undo. -->
           <PlayerList
             bind:this={pregame.roster}
@@ -6404,6 +6420,7 @@
             members={pregameTeams && session.remote ? teamMembers : undefined}
             onraise={game.settings.maxPlayers < MAX_PLAYERS ? raiseMost : undefined}
             starts={playerFields(game).length ? ownStarts : undefined}
+            {startsNote}
             startsSet={ownStartsSet(
               game.players,
               playerFields(game).filter((f) => wantAudience || statWhere(f) !== 'hidden'),

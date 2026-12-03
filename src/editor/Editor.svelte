@@ -293,12 +293,13 @@
 
   /**
    * Add a round of `mode`. New rounds go before Final rounds at the end, so the Final stays last; the first slides round
-   * is the game's introduction, so it goes first.
+   * is the game's introduction, so it goes first. `after` (＋ Add round's "📽️ Slides after “…”"): right after that round
+   * instead, still before the Finals at the end.
    */
-  function addRound(mode: RoundMode): void {
-    let at = game.rounds.length;
+  function addRound(mode: RoundMode, after?: number): void {
+    let at = after === undefined ? game.rounds.length : after + 1;
     if (mode !== 'final') while (at > 0 && isFinal(game.rounds[at - 1])) at--;
-    const intro = mode === 'slides' && !game.rounds.some(isSlides);
+    const intro = mode === 'slides' && !game.rounds.some(isSlides) && after === undefined;
     if (intro) at = 0;
     // A step of its own, so its name and fields typed right after are steps too: Ctrl+Z never takes the round with them.
     const round = step(null, () => {
@@ -341,7 +342,7 @@
 
   /** The round modes, templates and rounds from elsewhere, under the button. The menu keeps every key: Delete or an arrow never reaches what's selected behind it. */
   function addRoundMenu(e: MouseEvent): void {
-    dropMenu(e, addRoundItems(game, addRound, showNew, importRounds, showSample));
+    dropMenu(e, addRoundItems(game, addRound, showNew, importRounds, showSample, typeof tab === 'number' ? tab : undefined, addRound));
   }
 
   /** A round just added (a template, a pasted or imported round): shown, with its name ready to type over. */
