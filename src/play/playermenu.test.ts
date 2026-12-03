@@ -5,11 +5,12 @@ import { newRpgRound, splitParty } from '../lib/rpg';
 import { goToRound, newSession } from '../lib/session';
 import type { MenuEntry } from '../lib/menustate.svelte';
 import { prefs } from '../lib/prefs.svelte';
-import { newStatField, giveItem, inventory, statNumber } from '../lib/toolset';
+import { addStat, newStatField, setStat, statNumber, stepText } from '../lib/toolset';
+import { liveGame, makeUpToken } from '../lib/tokens';
 import { newWheel } from '../lib/tools';
 import { app } from '../lib/app.svelte';
 import { newLive } from '../lib/live';
-import { partnerUpVerbs, playerMenu, revealVerbs, rosterMenu, verdictVerbs, type PlayerMenuHost, type SeatPhone } from './playermenu';
+import { partnerUpVerbs, playerMenu, revealVerbs, rosterMenu, spendQuestion, verdictVerbs, type PlayerMenuHost, type SeatPhone } from './playermenu';
 
 /** A game of three players on the round `make` makes, being played, and what the menu asked the host's screen to do. */
 function playing(make: (game: Game) => Game['rounds'][number], selected: string[] = []) {
@@ -87,7 +88,7 @@ describe('a player’s right-click menu', () => {
       '✂ Split off (own party)',
       '🗺️ Send to…',
       '👥 Join Party 1',
-      '👥 Their stats & items',
+      '👥 Their tokens & stats',
     ]);
     // Cat's party is just her: splitting off does nothing more.
     expect(playerMenu(host, 'c').find((i) => 'label' in i && i.label.startsWith('✂'))).toMatchObject({ disabled: true });
@@ -96,10 +97,10 @@ describe('a player’s right-click menu', () => {
       '✂ Split off the 2 selected',
       '🗺️ Send the 2 selected to…',
       '👥 Join Party 2 (the 2 selected)',
-      '👥 Their stats & items',
+      '👥 Their tokens & stats',
     ]);
     click(ann, /^🗺️/);
-    click(ann, '👥 Their stats & items');
+    click(ann, '👥 Their tokens & stats');
     expect(asked).toEqual(['send a,b as the 2 selected', 'card a']);
     click(ann, /^👥/);
     expect(st.parties.map((p) => p.members)).toEqual([['c', 'a', 'b']]);
@@ -122,7 +123,7 @@ describe('a player’s right-click menu', () => {
       '🎲 Make it their turn',
       '🌀 Send to Shadow Realm',
       '📍 Send to Start',
-      '👥 Their stats & items',
+      '👥 Their tokens & stats',
     ]);
     click(items, '🎲 Make it their turn');
     click(items, '🌀 Send to Shadow Realm');
@@ -132,8 +133,8 @@ describe('a player’s right-click menu', () => {
   });
 });
 
-describe('a player’s menu in every round (Forge Phase 1: counters and items)', () => {
-  /** A Jeopardy board in a game with counters and items: Ann holds a Wand that spins a wheel and a Map that moves her. */
+describe('a player’s menu in every round (💠 tokens)', () => {
+  /** A Jeopardy board in a game with tokens: Ann holds a Wand that spins a wheel and a Map that moves her. */
   function stocked(oneWindow = false) {
     const p = playing(() => newRound('Jeopardy!'));
     const { game, session, host } = p;
@@ -146,15 +147,32 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
       { ...newStatField('Class', 'text'), id: 'cls' },
     ];
     game.wheels = [newWheel('Prizes')];
-    game.items = [
-      { id: 'wand', name: 'Wand', stackable: false, onUse: [{ id: 'u1', do: 'wheel', wheel: game.wheels[0].id }] },
-      { id: 'map', name: 'Map', stackable: false, onUse: [{ id: 'u2', do: 'move', to: { map: 'm', screen: 's' } }] },
-      { id: 'ring', name: 'Cursed ring', stackable: false, secret: true, onUse: [{ id: 'u3', do: 'note', text: 'Boo' }] },
-    ];
-    giveItem(game, session, 'a', 'wand');
-    giveItem(game, session, 'a', 'map');
-    giveItem(game, session, 'a', 'ring');
+    // (Tokens held like a thing, which a spend does something with: on the menu while held.)
+    const thing = (id: string, name: string, onUse: NonNullable<Game['statFields']>[number]['onUse'], more = {}) => ({
+      ...newStatField(name),
+      id,
+      min: 0,
+      audience: 'sheet' as const,
+      spendCost: 1,
+      onUse,
+      ...more,
+    });
+    game.statFields.push(
+      thing('wand', 'Wand', [{ id: 'u1', do: 'wheel', wheel: game.wheels[0].id }]),
+      thing('map', 'Map', [{ id: 'u2', do: 'move', to: { map: 'm', screen: 's' } }]),
+      thing('ring', 'Cursed ring', [{ id: 'u3', do: 'note', text: 'Boo' }], { audience: 'hidden' }),
+      thing('key', 'Key', [{ id: 'u4', do: 'note', text: 'Click' }]),
+    );
+    for (const id of ['wand', 'map', 'ring'])
+      setStat(
+        session,
+        'a',
+        game.statFields.find((f) => f.id === id)!,
+        1,
+      );
     host.oneWindow = oneWindow;
+    // (One window: a 🔒 token's ▶ line asks first, in the panel's strip.)
+    if (oneWindow) host.askSpend = (id, field) => p.asked.push(`spend ${id} ${field}`);
     return p;
   }
 
@@ -163,7 +181,7 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
     expect(labels(playerMenu(host, 'a'))).toEqual(['Ann', 'Select', '★ Make the picker', '✎ Set the score…']);
   });
 
-  it('their sheet, each of their counters’ − 1 · ＋ 1 · ✎ Set… on one line after its name, Use for what they hold, and their stats & items', () => {
+  it('their sheet, each of their tokens’ − 1 · ＋ 1 · ✎ Set… on one line after its name (a thing only while held), ▶ Spend, and their card', () => {
     const { host, asked } = stocked();
     host.setStat = (id, field) => asked.push(`set ${id} ${field}`);
     const items = playerMenu(host, 'a');
@@ -178,23 +196,35 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
       'Doom: − 1 · ＋ 1 · ✎ Set…',
       'Lives: − 1 · ＋ 1 · ✎ Set…',
       'Stars: − 1 · ＋ 1 · ✎ Set…',
-      '▶ Use Wand',
-      '▶ Use Map',
-      '▶ Use Cursed ring',
-      '👥 Their stats & items',
+      'Wand: − 1 · ＋ 1 · ✎ Set…',
+      'Map: − 1 · ＋ 1 · ✎ Set…',
+      'Cursed ring: − 1 · ＋ 1 · ✎ Set…',
+      '▶ Spend 1 Wand',
+      '▶ Spend 1 Map',
+      '▶ Spend 1 Cursed ring',
+      '👥 Their tokens & stats',
     ]);
-    // (Never a game's counter: the Pot is on its plate, the tools row's 🏦 chip and 👥 Players' 🏦 The game.)
+    // (Never a game's token: the Pot is on its plate, the tools row's 🏦 chip and 👥 Players' 🏦 The game.)
     expect(labels(items)).not.toContain('Pot');
     // The keys that do the same: I opens 👥 Players; Shift+I puts the selected (else the first) player's sheet up.
     const keyOf = (l: string, list = items) => {
       const i = list.find((x) => 'label' in x && x.label === l);
       return i && 'label' in i ? i.keys : undefined;
     };
-    expect([keyOf('👥 Their stats & items'), keyOf('📺 Show their sheet')]).toEqual(['I', 'Shift+I']);
+    expect([keyOf('👥 Their tokens & stats'), keyOf('📺 Show their sheet')]).toEqual(['I', 'Shift+I']);
     expect(keyOf('📺 Show their sheet', playerMenu(host, 'b'))).toBeUndefined();
     const set = items.flatMap((i) => ('row' in i ? i.items : [])).filter((i) => i.label === '✎ Set…');
     (set[2] as { onclick: () => void }).onclick();
     expect(asked).toEqual(['set a lives']);
+  });
+
+  it('a token made up during the show has a line only while they hold some (not a 0 line for everyone)', () => {
+    const { host, session, game } = stocked();
+    const banana = makeUpToken(session, 'Banana');
+    const has = (id: string) => labels(playerMenu(host, id)).some((l) => l.startsWith('Banana'));
+    expect([has('a'), has('b')]).toEqual([false, false]);
+    addStat(liveGame(game, session), session, 'a', banana, 1);
+    expect([has('a'), has('b')]).toEqual([true, false]);
   });
 
   it('🛒 Shop for them, in a game with shops: the shop on the stage with them buying', () => {
@@ -210,26 +240,80 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
     expect(labels(playerMenu(host, 'b')).filter((l) => l.startsWith('🛒'))).toEqual(['🛒 Shop for Bob: Market', '🛒 Shop for Bob: Tavern']);
   });
 
-  it('one window: no host-only counter, a secret item as “an item”, and never a value', () => {
-    const { host } = stocked(true);
+  it('one window: no 🔒 token’s line, a 🔒 one spent as “🔒 Token 2”, and never a value', () => {
+    const { host, game, session, asked } = stocked(true);
     const said = labels(playerMenu(host, 'a'));
-    expect(said).not.toContain('Doom');
-    expect(said).toContain('▶ Use an item');
+    expect(said.join(' ')).not.toMatch(/Doom/);
+    // (Neither what kind it is (▶ Use, or what one costs) nor whether they hold any: listed held or not.)
+    // (Every 🔒 one, whatever it does (Doom does nothing when spent), after the ones viewers see: Ann's Wand and Map
+    // keep their lines, and the first 🔒 one fills the last.)
+    expect(said.filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend 1 Wand', '▶ Spend 1 Map', '▶ Spend or use 🔒 Token 1']);
+    expect(labels(playerMenu(host, 'b')).filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend or use 🔒 Token 1', '▶ Spend or use 🔒 Token 2']);
     // (− 1 and ＋ 1 say what a press does, not a value.)
-    expect(said.map((l) => l.replace(/− 1|＋ 1/g, '')).join(' ')).not.toMatch(/Cursed|\d/);
+    expect(said.map((l) => l.replace(/− 1|＋ 1|Spend 1|Token \d/g, '')).join(' ')).not.toMatch(/Cursed|\d/);
+    // (Clicked, it asks first, as its chip's ▶ Spend or use does: nothing spent yet, nothing in the log.)
+    const doom = game.statFields!.find((f) => f.id === 'doom')!;
+    app.live = newLive();
+    const steps = session.actionLog?.length ?? 0;
+    click(playerMenu(host, 'a'), '▶ Spend or use 🔒 Token 1');
+    expect(asked).toEqual(['spend a doom']);
+    expect(statNumber(game, session, 'a', doom)).toBe(7);
+    expect(session.actionLog?.length ?? 0).toBe(steps);
+    // (The strip's question names it as the menu does, never what it does; OK spends it: one less, in masked words.)
+    const q = spendQuestion(host, 'a', 'doom')!;
+    expect(q.text).toBe('Ann spends or uses 🔒 Token 1 (👁 Show secrets in 👥 Players says what it does). Go ahead?');
+    q.onok();
+    expect(statNumber(game, session, 'a', doom)).toBe(6);
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann spends or uses a token');
+    expect(spendQuestion(host, 'zz', 'doom')).toBeNull();
   });
 
-  it('a counter’s ＋ is one step; Use of a wheel works on the board, a world action says it needs an RPG round', () => {
+  it('one window: with nothing to ask in (no askSpend), no 🔒 ▶ line at all, so none is spent without a question', () => {
+    const { host } = stocked(true);
+    delete host.askSpend;
+    expect(labels(playerMenu(host, 'a')).filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend 1 Wand', '▶ Spend 1 Map']);
+  });
+
+  it('one window: the 🔒 ▶ lines never push out a token they hold that viewers see', () => {
+    const { host, game } = stocked(true);
+    // (Three 🔒 ones that do something, listed before the Wand and the Map Ann holds.)
+    const hush = (id: string) => ({ ...newStatField(id), id, audience: 'hidden' as const, onUse: [{ id: `n${id}`, do: 'note' as const, text: 'x' }] });
+    game.statFields!.unshift(hush('h1'), hush('h2'), hush('h3'));
+    const said = labels(playerMenu(host, 'a')).filter((l) => l.startsWith('▶'));
+    expect(said.slice(0, 2)).toEqual(['▶ Spend 1 Wand', '▶ Spend 1 Map']);
+    expect(said).toHaveLength(3);
+  });
+
+  it('one window: a 🔒 token’s ▶ line is there whether they hold one or not (none: said in masked words)', () => {
+    const { host, game, session, asked } = stocked(true);
+    const ring = game.statFields!.find((f) => f.id === 'ring')!;
+    setStat(session, 'b', ring, 0);
+    expect(labels(playerMenu(host, 'b'))).toContain('▶ Spend or use 🔒 Token 2');
+    app.live = newLive();
+    click(playerMenu(host, 'b'), '▶ Spend or use 🔒 Token 2');
+    expect(asked).toEqual(['spend b ring']);
+    spendQuestion(host, 'b', 'ring')!.onok();
+    expect(statNumber(game, session, 'b', ring)).toBe(0);
+  });
+
+  it('a token’s ＋ is one step; spending a wheel works on the board, a world action says it needs an RPG round', () => {
     const { host, game, session } = stocked();
     app.live = newLive();
     click(playerMenu(host, 'a'), '＋ 1');
     expect(statNumber(game, session, 'a', game.statFields![0])).toBe(3);
     expect(session.actionLog?.at(-1)?.text).toBe('Ann: Tickets +1');
-    click(playerMenu(host, 'a'), '▶ Use Wand');
+    const held = (id: string) =>
+      statNumber(
+        game,
+        session,
+        'a',
+        game.statFields!.find((f) => f.id === id)!,
+      );
+    click(playerMenu(host, 'a'), '▶ Spend 1 Wand');
     expect(app.live.overlay?.kind).toBe('wheel');
-    expect(inventory(session, 'a').map((e) => e.item)).toEqual(['map', 'ring']);
-    click(playerMenu(host, 'a'), '▶ Use Map');
-    expect(inventory(session, 'a').map((e) => e.item)).toEqual(['map', 'ring']);
+    expect([held('wand'), held('map'), held('ring')]).toEqual([0, 1, 1]);
+    click(playerMenu(host, 'a'), '▶ Spend 1 Map');
+    expect([held('wand'), held('map'), held('ring')]).toEqual([0, 1, 1]);
     expect(app.toast).toMatch(/only work in RPG rounds/);
   });
 });

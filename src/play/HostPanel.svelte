@@ -24,7 +24,6 @@
   import { endLine, tiebreakLine } from './host/endlines';
   import { movedNew } from './whatmoved.svelte';
   import { clickWord, keyNote, touchScreen } from '../lib/touch.svelte';
-  import { rewardWords } from '../lib/rewards';
   import { formatStat, headlineField, statValue } from '../lib/toolset';
   import { panelViewer } from '../lib/visibility';
   import {
@@ -51,7 +50,7 @@
     findClueRef,
     ownPlayers,
     partnerSteal,
-    rewardFor,
+    rewardText,
     roundComplete,
     score,
     setScore,
@@ -351,7 +350,7 @@
     /** The 📜 Log is open (its button shows it pressed). */
     logOpen?: boolean;
     onplayers: () => void;
-    /** 👥 Players shows each player's stats and items too (a game with some: its title says so). */
+    /** 👥 Players shows each player's tokens and stats too (a game with some: its title says so). */
     playersCards?: boolean;
     /** ⚖ Game rules, mid-game (a window). */
     onrules: () => void;
@@ -460,7 +459,7 @@
   const info = $derived(currentClueInfo(session, game));
   const sym = $derived(game.settings.currencySymbol);
   /**
-   * The round's headline counter (⚖ This round's rules › Big number on the plates): beside each score, as the plates
+   * The round's headline token (⚖ This round's rules › Big number on the plates): beside each score, as the plates
    * show it big. (Only one viewers see: headlineField never gives a host-only one.)
    */
   const head = $derived(headlineField(game, session));
@@ -534,9 +533,9 @@
   const boardHow = $derived.by((): string => {
     const step = round?.mode === 'boardgame' && round.mover.kind === 'step';
     if (!touchScreen.on)
-      return `${step ? 'Pick the way (→ buttons, the space, or Enter when there’s one)' : 'D rolls or spins, then ▶ Move (Enter)'} · Shift+N turn back · click a token to select them, drag it to send them`;
+      return `${step ? 'Pick the way (→ buttons, the space, or Enter when there’s one)' : 'D rolls or spins, then ▶ Move (Enter)'} · Shift+N turn back · click a piece to select them, drag it to send them`;
     const roll = round?.mode === 'boardgame' && round.mover.kind === 'wheel' ? VERBS.boardSpin.label : VERBS.boardRoll.label;
-    return `${step ? 'Pick the way (→ buttons, or tap the space)' : `${roll}, then ▶ Move`} · ${VERBS.prevTurn.label} to go back · tap a token to select them, drag it to send them`;
+    return `${step ? 'Pick the way (→ buttons, or tap the space)' : `${roll}, then ▶ Move`} · ${VERBS.prevTurn.label} to go back · tap a piece to select them, drag it to send them`;
   });
   /** A slides round's how-to on the status line: N and Shift+N, or on a touch screen the buttons beside the stage. */
   const slidesHow = $derived.by((): string => {
@@ -915,13 +914,14 @@
   };
   /**
    * 🎁 What the open clue also gives `id` for a right answer now, in this panel's words (in one window it's on stream: a
-   * host-only counter is "a counter", a secret item "an item"). '' once they got it on this opening, for a partner clue's
-   * describer, or for none (as session.ts rewardFor: what a ✔ would give them, a counter at its max left out).
+   * 🔒 token is "a token"), as the show has the tokens. '' once they got it on this opening, for a partner clue's
+   * describer, or for none (as session.ts rewardFor: what a ✔ would give them, a token at its max left out; a 🔒 one is
+   * "a token" for every player, so the label never tells who's at its max: rewardText).
    */
   const rewardNow = (id: string): string => {
     const c = session.phase === 'clue' && info && !own?.setup && session.currentClue ? info : null;
     if (!c || toolOnly) return '';
-    return rewardWords(game, rewardFor(session, game, c.clue.id, id, partner?.at ?? markSince), panelViewer(!dual));
+    return rewardText(session, game, c.clue.id, id, partner?.at ?? markSince, panelViewer(!dual));
   };
   /** ＋ Award with the reward it gives too ("＋ Award Ann +$1,000 · 🎟 1"): only one player picked. */
   const awardLabel = $derived.by(() => {
@@ -2439,7 +2439,7 @@
       <!-- The game's rules go with its players (Most players). -->
       <button
         onclick={onplayers}
-        title={playersCards ? `${teams ? 'Teams' : 'Players'}: the list, with each one’s stats and items (I)` : teams ? 'Teams' : 'Players'}
+        title={playersCards ? `${teams ? 'Teams' : 'Players'}: the list, with each one’s tokens and stats (I)` : teams ? 'Teams' : 'Players'}
         >👥 <span class="txt">{teams ? 'Teams' : 'Players'}</span></button
       >
       <button
@@ -3812,7 +3812,7 @@
     padding-inline: 8px;
   }
   /* (Bold as the score button is: its width, set in ch as the button's is, then comes out the same.) */
-  /* The round's headline counter beside the score (the plates' big number), bold as the score. */
+  /* The round's headline token beside the score (the plates' big number), bold as the score. */
   .headnum {
     font-weight: 700;
     font-size: 13px;

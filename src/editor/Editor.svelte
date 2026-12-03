@@ -110,7 +110,7 @@
   import { libraryMedia } from '../lib/phonecopies';
   import RoundImport from './RoundImport.svelte';
   import { clipboard } from '../lib/clipboard.svelte';
-  import { bundleName, sameContent } from '../lib/roundcopy';
+  import { bundleName, migrationKeeps } from '../lib/roundcopy';
   import { addClassroom, addRoundItems, addSample, addTemplate, copyRoundOf, pasteRound, pickOtherGame } from './roundtools';
   import { firstTemplates } from '../lib/samples';
   import { cardToward, isArrow } from '../lib/gridkeys';
@@ -189,12 +189,10 @@
   }
   const game = $derived(app.game);
   /**
-   * 📊 Stats & items is in use: an RPG or board game round plays with it, or it has anything in it. Until then the
+   * 💠 Tokens & stats is in use: an RPG or board game round plays with it, or it has anything in it. Until then the
    * sidebar lists it muted, "(optional)", as the Tiebreaker before it's turned on.
    */
-  const statsUsed = $derived(
-    game.rounds.some((r) => r.mode === 'rpg' || r.mode === 'boardgame') || !!game.statFields?.length || !!game.items?.length || !!game.shops?.length,
-  );
+  const statsUsed = $derived(game.rounds.some((r) => r.mode === 'rpg' || r.mode === 'boardgame') || !!game.statFields?.length || !!game.shops?.length);
   // The page open, for a reload (editorplace.ts).
   $effect(() => {
     const page = typeof tab === 'number' ? game.rounds[tab]?.id : tab;
@@ -632,7 +630,7 @@
   /**
    * A checklist line: its tab, at the first thing to finish there (a board's first unfinished tile, an RPG's screen, a
    * board game's space, a Final's question or answer, a Slides round's empty slide, an empty 🤫 card's words, a stat's,
-   * item's, shop's, wheel's or dice's row has the focus).
+   * token's, shop's, wheel's or dice's row has the focus).
    */
   function goFix(line: ChecklistLine, exact?: Place): void {
     // The game's name: its box at the top, selected to type over.
@@ -649,7 +647,7 @@
     tab = line.round ? at : line.tab;
     const round = line.round ? game.rounds[at] : undefined;
     const place = exact ?? ((round && isBoard(round) && boardPlace(game, round)) || line.place);
-    // A stat, an item or a shop in 📊 Stats & items, a wheel or dice in 🎡 Wheels, dice & deals, a card in 🤫 Cards: it
+    // A token, a stat or a shop in 💠 Tokens & stats, a wheel or dice in 🎡 Wheels, dice & deals, a card in 🤫 Cards: it
     // flashes there, and the keys go to it (out of the checklist). An empty 🤫 card: its words box, ready to type (as
     // ＋ Add card does).
     if (place?.tab === 'stats' || place?.tab === 'tools' || place?.tab === 'cards') {
@@ -874,7 +872,7 @@
     // keys (see App.svelte). (Compared with a copy: migrateGame changes parts of the game it's given.)
     const plain = JSON.stringify(kept.draft);
     const g = migrateGame(kept.draft);
-    const history = JSON.stringify(g) === plain || sameContent(g, JSON.parse(plain)) ? kept.history : undefined;
+    const history = migrationKeeps(g, plain) ? kept.history : undefined;
     if (!(await replaceGame(g, { kind: 'reopened', label: `Reopened “${g.title}”` }, history, entry.key))) return;
     await forgetRecent(entry.key);
     recentSeq++;
@@ -1413,7 +1411,7 @@
     {/if}
     <!-- (One group that wraps as one, at the right end of whichever line it's on: ▶ Play stays where it always is.) -->
     <div class="end">
-      <button class="ghost" onclick={() => (finding = true)} aria-label="Find" title="Find clues, screens, spaces, items… anywhere in the game (Ctrl+F)"
+      <button class="ghost" onclick={() => (finding = true)} aria-label="Find" title="Find clues, screens, spaces, tokens… anywhere in the game (Ctrl+F)"
         ><span aria-hidden="true">🔍</span><span class="word">Find</span></button
       >
       <button
@@ -1628,15 +1626,15 @@
           title="Private cards made before the show: during play, 🤫 Send a card… sends one to the players you choose, on their phones only, never on stream"
           >🤫 Cards{game.cards?.length ? ` (${game.cards.length})` : ''}</button
         >
-        <!-- (Stats and items work in every round, but a game needs none: muted, "(optional)", until it has an RPG or board
+        <!-- (Tokens and stats work in every round, but a game needs none: muted, "(optional)", until it has an RPG or board
              game round, or anything here.) -->
         <button
           class:active={tab === 'stats'}
           class:optional={!statsUsed}
           aria-current={tab === 'stats' ? 'page' : undefined}
           onclick={() => openTab('stats')}
-          title={statsUsed ? 'Stats and counters, items and shops (every round)' : 'Optional: stats and counters, items and shops, for every round'}
-          >📊 Stats & items{#if !statsUsed}{' '}<span class="opt">(optional)</span>{/if}</button
+          title={statsUsed ? 'Tokens, stats and shops (every round)' : 'Optional: tokens, stats and shops, for every round'}
+          >💠 Tokens & stats{#if !statsUsed}{' '}<span class="opt">(optional)</span>{/if}</button
         >
         <button class:active={tab === 'media'} aria-current={tab === 'media' ? 'page' : undefined} onclick={() => openTab('media')}
           >🖼️ Media ({libraryMedia(game).length})</button

@@ -241,12 +241,12 @@ describe('a box on an RPG stage', () => {
   it('catches players and the things that move in play, never doors, shops, zones, hazards or scenery', () => {
     const all = [
       t('ann', at(100, 100), { avatar: true }),
-      ...['item', 'currency', 'npc', 'interactable', 'doorway', 'shop', 'zone', 'hazard', 'spawn', 'blocker', ''].map((c, i) =>
+      ...['item', 'npc', 'interactable', 'doorway', 'shop', 'zone', 'hazard', 'spawn', 'blocker', ''].map((c, i) =>
         t(c || 'scenery', at(120 + i * 60, 300), { class: c }),
       ),
       t('nameless', at(200, 200)),
     ];
-    expect(ids(caughtBy(all, from, to))).toEqual(['ann', 'item', 'currency', 'npc', 'interactable']);
+    expect(ids(caughtBy(all, from, to))).toEqual(['ann', 'item', 'npc', 'interactable']);
   });
 
   it('leaves out anything 🔒 locked, and what viewers never see (a hotspot), whatever its class', () => {
@@ -260,11 +260,7 @@ describe('a box on an RPG stage', () => {
 
   it('takes what has its middle inside the box, from any two corners', () => {
     // The Sword's middle (150, 150) is in; the Gold's (950, 650) is past the box's foot, though it overlaps it.
-    const all = [
-      t('sword', at(100, 100), { class: 'item' }),
-      t('gold', at(900, 600), { class: 'currency' }),
-      t('bob', at(980, 550, 120, 150), { avatar: true }),
-    ];
+    const all = [t('sword', at(100, 100), { class: 'item' }), t('gold', at(900, 600), { class: 'item' }), t('bob', at(980, 550, 120, 150), { avatar: true })];
     expect(ids(caughtBy(all, to, from))).toEqual(['sword']);
     expect(ids(caughtBy(all, { x: 1100, y: 700 }, { x: 140, y: 140 }))).toEqual(['sword', 'gold', 'bob']);
   });

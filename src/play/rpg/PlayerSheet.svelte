@@ -1,46 +1,81 @@
-<!-- One player's full sheet for the audience: avatar, score, every stat that isn't host-only, and their inventory (but secret items). -->
+<!--
+  One player's full sheet for the audience (📺): avatar, score, their tokens ("⛑ Helmet ×2 (1 worn)") and their stats,
+  as viewers see them and as the show has them (liveGame: a token shown on the plates mid-show is on it too). Never a 🔒
+  host-only or holder-only one, not even as "a token".
+-->
 <script lang="ts">
   import { textOn } from '../../lib/colors';
   import { mediaUrls } from '../../lib/media.svelte';
-  import { formatPoints, type Game, type Session } from '../../lib/model';
+  import { formatPoints, type Game, type Session, type StatField } from '../../lib/model';
   import { score } from '../../lib/session';
-  import { entryName, formatStat, inventory, itemDef, statValue, wornItems } from '../../lib/toolset';
-  import { shownItems, shownStats, STAGE_VIEWER } from '../../lib/visibility';
+  import { chipAtZero, formatStat, statNumber, statValue } from '../../lib/toolset';
+  import { liveGame, wornCount, wornTokens } from '../../lib/tokens';
+  import { shownStats, STAGE_VIEWER } from '../../lib/visibility';
   import AvatarToken from '../../lib/rpg/AvatarToken.svelte';
 
   let { game, session, playerId }: { game: Game; session: Session; playerId: string } = $props();
   const p = $derived(session.players.find((x) => x.id === playerId));
-  // (On the stage: never a 🔒 host-only stat, and never a 🔒 secret item, not even as "an item".)
-  const fields = $derived(shownStats(game, STAGE_VIEWER, 'sheet', playerId));
-  const items = $derived(shownItems(game, inventory(session, playerId), STAGE_VIEWER, playerId));
+  const live = $derived(liveGame(game, session));
+  const fields = $derived(shownStats(live, STAGE_VIEWER, 'sheet', playerId));
+  const madeUp = $derived(new Set((session.madeUp ?? []).map((f) => f.id)));
+  /**
+   * Their tokens, in the game's order, then the ones made up during the show: a plain count (🎟 0, hearts) even at 0; one
+   * held like a thing (a Potion, a Helmet, Mario) or made up during the show only while they hold some.
+   */
+  const tokens = $derived(
+    fields.flatMap((f) => {
+      if (f.type !== 'number') return [];
+      const n = statNumber(live, session, playerId, f);
+      if (n === 0 && (!chipAtZero(f) || madeUp.has(f.id))) return [];
+      return [{ f, n, worn: f.wearable ? wornCount(live, session, playerId, f) : 0 }];
+    }),
+  );
+  const stats = $derived(fields.filter((f) => f.type !== 'number'));
+  /** A token's emoji, when its symbol is one (not a letter, a digit or a currency sign: "$" goes with the number). */
+  const emojiOf = (f: StatField): string | undefined => (f.symbol && !/^[\p{L}\p{N}\p{Sc}]/u.test(f.symbol) ? f.symbol : undefined);
+  /**
+   * How many, as the sheet says it: one of a kind, nothing ("(worn)" when worn); one held like a thing, "×2" past one, and
+   * how many are worn ("×2 (1 worn)"); a plain count, its number ("12", "7 / 10" for a bar).
+   */
+  function howMany(f: StatField, n: number, worn: number): string {
+    const wearing = worn > 0 ? (n > 1 ? `(${worn} worn)` : '(worn)') : '';
+    if (f.unique) return wearing;
+    if (!chipAtZero(f)) return [n > 1 ? `×${n.toLocaleString()}` : '', wearing].filter(Boolean).join(' ');
+    return formatStat({ ...f, symbol: emojiOf(f) ? undefined : f.symbol }, n);
+  }
 </script>
 
 {#if p}
   <div class="sheet" style:--c={p.color}>
     <div class="head">
-      <AvatarToken player={p} size={220} worn={wornItems(game, session, p.id)} name={false} />
+      <AvatarToken player={p} size={220} worn={wornTokens(game, session, p.id)} name={false} />
       <div>
         <div class="name" style:background={p.color} style:color={textOn(p.color)}>{p.name}</div>
         <div class="score">{formatPoints(score(session, p.id), game.settings.currencySymbol)}</div>
       </div>
     </div>
     <div class="cols">
-      <div class="stats">
-        {#each fields as f (f.id)}
-          {@const v = statValue(game, session, p.id, f)}
-          <div class="stat"><span class="k">{f.name}</span><span class="v" style:color={f.color}>{formatStat(f, v) || '—'}</span></div>
-        {/each}
-      </div>
-      <div class="inv">
-        <div class="k">Items</div>
-        {#each items as e (e.id)}
-          {@const def = itemDef(game, e.item)}
+      <div class="inv" data-sheet-tokens>
+        <div class="k">Tokens</div>
+        {#each tokens as t (t.f.id)}
+          {@const pic = t.f.icon ? mediaUrls[t.f.icon] : undefined}
+          {@const many = howMany(t.f, t.n, t.worn)}
+          {@const emoji = pic ? undefined : emojiOf(t.f)}
+          <!-- (One line of words, "⛑ Helmet ×2 (1 worn)", after its picture if it has one.) -->
           <div class="it">
-            {#if def?.icon && mediaUrls[def.icon]}<img src={mediaUrls[def.icon]} alt="" draggable="false" />{:else}<span class="ic">📦</span>{/if}
-            <span>{entryName(game, e)}{e.qty > 1 ? ` ×${e.qty}` : ''}{e.equipped ? ' (equipped)' : ''}</span>
+            {#if pic}<img src={pic} alt="" draggable="false" />{/if}<span class="tn"
+              >{emoji ? `${emoji} ` : ''}{t.f.name}{#if many}{' '}<span class="v" style:color={t.f.color}>{many}</span>{/if}</span
+            >
           </div>
         {:else}
-          <div class="muted">Empty pockets.</div>
+          <div class="muted">None yet.</div>
+        {/each}
+      </div>
+      <div class="stats" data-sheet-stats>
+        {#if stats.length}<div class="k">Stats</div>{/if}
+        {#each stats as f (f.id)}
+          {@const v = statValue(live, session, p.id, f)}
+          <div class="stat"><span class="k">{f.name}</span><span class="v" style:color={f.color}>{formatStat(f, v) || '—'}</span></div>
         {/each}
       </div>
     </div>
@@ -115,8 +150,11 @@
     gap: 16px;
     font-size: 38px;
   }
-  .it img,
-  .ic {
+  .tn {
+    flex: 1;
+    min-width: 0;
+  }
+  .it img {
     width: 64px;
     height: 64px;
     object-fit: contain;

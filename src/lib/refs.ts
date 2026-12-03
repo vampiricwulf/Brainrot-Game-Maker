@@ -1,4 +1,4 @@
-// What the parts of a game point at (a button's stat, item, shop, wheel, screen, space or zone; an object's item or
+// What the parts of a game point at (a button's token, shop, wheel, screen, space or zone; an object's token pile or
 // shop) and whether it's still there. Deleting something can leave these pointing nowhere: the editor's checklist
 // lists them, and running such a button says why it can't instead of misbehaving.
 import { PLAYER_WHEEL, type Action, type BoardGameRound, type Game, type Screen, type SlideElement, type World, type WorldMap } from './model';
@@ -8,25 +8,26 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
   switch (a.do) {
     case 'stat': {
       const f = game.statFields?.find((x) => x.id === a.field);
-      if (!f) return a.field ? 'That stat no longer exists' : 'No stat chosen';
-      return f.type === 'number' ? null : 'That stat isn’t a number';
+      if (!f) return a.field ? 'That token no longer exists' : 'No token chosen';
+      return f.type === 'number' ? null : 'That’s a stat, not a token';
     }
+    // (A game saved before tokens gave or took items: each is a token now, with the item's id.)
     case 'item':
-      if (!a.item) return 'No item chosen';
-      return game.items?.some((i) => i.id === a.item) ? null : 'That item no longer exists';
+      if (!a.item) return 'No token chosen';
+      return game.statFields?.some((f) => f.id === a.item && f.type === 'number') ? null : 'That token no longer exists';
     case 'shop':
       if (!a.shop) return 'No shop chosen';
       return game.shops?.some((s) => s.id === a.shop) ? null : 'That shop no longer exists';
     case 'wheel':
       return a.wheel === PLAYER_WHEEL || game.wheels.some((w) => w.id === a.wheel) ? null : 'That wheel no longer exists';
     case 'move': {
-      // An RPG round's own world says; a button elsewhere (an item's Use, a wheel slice's) goes by the world with that
+      // An RPG round's own world says; a button elsewhere (a token's Spend, a wheel slice's) goes by the world with that
       // map (one in no world at all is a screen deleted with its map).
       const worlds = where.world ? [where.world] : (game.worlds ?? []);
       if (!worlds.length) return null;
       const m = worlds.flatMap((w) => w.maps).find((x) => x.id === a.to.map);
       if (m?.screens.some((s) => s.id === a.to.screen)) return null;
-      // Picked from another world (an item's Use can go to any): not deleted, just not where this round plays.
+      // Picked from another world (a token's Spend can go to any): not deleted, just not where this round plays.
       const other = where.world && game.worlds?.find((w) => w.maps.some((x) => x.id === a.to.map && x.screens.some((s) => s.id === a.to.screen)));
       return other ? `That screen is in “${other.name}”, not this round’s world` : 'That screen no longer exists';
     }
@@ -74,25 +75,24 @@ export function worldObjects(world: World): SlideElement[] {
   return world.maps.flatMap((m) => m.screens.flatMap((s) => [s.slide, ...(s.variants ?? []).map((v) => v.slide)].flatMap((sl) => sl.elements)));
 }
 
-/** Whether an RPG object points nowhere: its item, shop or currency, or one of its buttons'. */
+/** Whether an RPG object points nowhere: its pile's token, its shop, or one of its buttons'. */
 export function objectPointsNowhere(game: Game, el: SlideElement, world: World): boolean {
   const r = el.role;
   if (!r) return false;
-  if (r.class === 'item' && r.item && !game.items?.some((i) => i.id === r.item)) return true;
+  // (A pile names a token: each player's, or a game's or an opponent's, which picking it up adds to, as an old gold pile
+  // that added to the 🏦 Pot does; with none, a made-up one named after it, or nothing at all.)
+  if (r.class === 'item' && r.item && !game.statFields?.some((f) => f.id === r.item && f.type === 'number')) return true;
   if ((r.class === 'npc' || r.class === 'shop') && r.shop && !game.shops?.some((s) => s.id === r.shop)) return true;
   // A shop with no shop chosen has nothing to sell (its card has no 🛒).
   if (r.class === 'shop' && !r.shop) return true;
-  // (A pile with no currency chosen gives the first currency, as picking it up does; with none, it points nowhere.)
-  if (r.class === 'currency' && !(r.field ? game.statFields?.some((f) => f.id === r.field) : game.statFields?.some((f) => f.type === 'number' && f.currency)))
-    return true;
   return (r.actions ?? []).some((a) => actionProblem(game, a, { world }) !== null);
 }
 
-/** Every button in the game: objects' (every look), items' Use, wheel slices', dice faces' and board spaces', and question rewards. */
+/** Every button in the game: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces', and question rewards. */
 export function allActions(game: Game): Action[] {
   const lists: (Action[] | undefined)[] = [];
   for (const w of game.worlds ?? []) for (const el of worldObjects(w)) lists.push(el.role?.actions);
-  for (const it of game.items ?? []) lists.push(it.onUse);
+  for (const f of game.statFields ?? []) lists.push(f.onUse);
   for (const w of game.wheels) for (const s of w.segments) lists.push(s.actions);
   for (const d of game.dice) {
     for (const die of d.dice) for (const f of die.customFaces ?? []) lists.push(f.actions);

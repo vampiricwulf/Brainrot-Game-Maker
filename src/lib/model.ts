@@ -367,8 +367,11 @@ export interface GameSettings {
    * (RoundRules.nonPositive). Left out: they play it.
    */
   finalClassic?: true;
-  /** What the score plates show besides the score: nothing, or items (left out: items and counters). */
-  plates?: 'none' | 'items';
+  /**
+   * What the score plates show besides the score: nothing ("Nothing but the score"), else each token ticked "On the
+   * plates" (left out). (Older games could say 'items', items held only: migrateGame turns that into the tokens' own ticks.)
+   */
+  plates?: 'none';
   /** The placement table rounds use when they don't have their own (left out: N down to 1; see rank.ts). */
   placement?: Placement;
 }
@@ -1008,10 +1011,21 @@ export interface Game {
   /** 🤫 Cards made before the show, in the order 🤫 Send a card… lists them (the editor's 🤫 Cards tab). */
   cards?: SavedCard[];
   theme: Theme;
-  /** Host-defined player stats (HP, Gold, Vibes…), used by RPG rounds and shown on the stats strip. */
+  /**
+   * 💠 Tokens and stats (HP, Gold, Potions, Vibes…): every number is a token (something someone has a count of), the
+   * rest are stats. Used by RPG rounds and shown on the plates, the stats strip and the player sheet.
+   */
   statFields?: StatField[];
-  /** The item catalog (RPG pick-ups, shops, inventories). */
+  /**
+   * Legacy: the item catalog of games saved before tokens. migrateGame makes each item a token, so a loaded game never
+   * has it.
+   */
   items?: ItemDef[];
+  /**
+   * 1: the game is saved with tokens (its items and currency ticks are converted). Left out in games saved before.
+   * (Only a later version of the app would write a higher number.)
+   */
+  tokensVersion?: number;
   shops?: Shop[];
   /** RPG worlds (maps of screens). Rounds in RPG mode play one of them. */
   worlds?: World[];
@@ -1156,9 +1170,10 @@ export interface ScoreEvent {
   noReward?: true;
 }
 
-/** A question reward as given (ScoreEvent.gain): counters by how much, items by how many. */
+/** A question reward as given (ScoreEvent.gain): tokens by how much. */
 export interface Gain {
   stats?: { field: Id; amount: number }[];
+  /** Legacy: items given, in sessions saved before tokens (migrateSession folds them into `stats`). */
   items?: { item: Id; qty: number }[];
 }
 
@@ -1461,12 +1476,46 @@ export interface Session {
    * value, under GAME_OWNER ('*') in place of a player. (Nothing prunes this by player id, so it stays.)
    */
   stats?: Record<Id, Record<Id, StatValue>>;
-  /** What each player carries. */
-  inventories?: Record<Id, InventoryEntry[]>;
   /**
-   * 🎁 The items question rewards gave (by score event id: syncGains), so one whose event stops counting is taken back
-   * just once.
+   * How many of a token each player wears (worn gear: StatField.wearable), by player then token. Read as no more than
+   * they have.
    */
+  worn?: Record<Id, Record<Id, number>>;
+  /**
+   * Tokens made up during this show (ids `mu_…`): never written to the game. Each is a player token like any other
+   * (seen by everyone on the player sheet, not on the plates).
+   */
+  madeUp?: StatField[];
+  /**
+   * The host's reveal or hide of a token for this show, by token: true, shown on the plates (a host-only or holder-only
+   * one is seen on the sheet too); false, off the plates. Left out: as the game says.
+   */
+  shown?: Record<Id, boolean>;
+  /**
+   * 🎁 Question rewards that stopped counting once the player had spent some of them (toolset.ts settleGains), by score
+   * event: how much of each token was written into their stored value then (not taken back), to come back off exactly
+   * if it counts again. Kept (empty) for each one checked. `worn`: how many of each token the player wore that it left
+   * them without (taken off then), put back on when it counts again.
+   */
+  keptGains?: Record<Id, { player: Id; stats: { field: Id; amount: number }[]; worn?: { field: Id; n: number }[] }>;
+  /**
+   * 🎁 The parts of question rewards (by score event, then token) left out to keep one of a kind one in the whole game
+   * when the reward counted again after someone else got it (toolset.ts settleUnique). The score event itself is never
+   * changed, so an Undo of what caused it (kept here with the counts) brings the part back, and a reward that stops
+   * counting is judged afresh when it counts again.
+   */
+  droppedGains?: Record<Id, Id[]>;
+  /**
+   * 🎁 How much of question rewards' parts (by score event, then token) is left out to keep a player within the token's
+   * max, when the reward counted again (Redo, ↷ Restore, ⇄ Give to…) after they got more meanwhile (toolset.ts
+   * settleGains). Kept (empty) for each one checked: each is checked once, as it starts counting. As droppedGains: the
+   * score event is never changed, an Undo of what caused it brings it back, and a reward that stops counting is judged
+   * afresh when it counts again.
+   */
+  cutGains?: Record<Id, Record<Id, number>>;
+  /** Legacy: what each player carried, in sessions saved before tokens (migrateSession makes them token counts). */
+  inventories?: Record<Id, InventoryEntry[]>;
+  /** Legacy: the items question rewards gave, in sessions saved before tokens (migrateSession folds them in). */
   granted?: Record<Id, { player: Id; items: { item: Id; qty: number }[] }>;
   /** RPG state per world (shared by every round that uses the world). */
   worlds?: Record<Id, WorldState>;
@@ -1554,15 +1603,14 @@ export interface StatField {
   max?: number;
   /** Numbers: how the audience sees it. */
   display?: 'counter' | 'bar' | 'hearts';
-  /** A currency: shops charge it and currency objects add to it. */
-  currency?: boolean;
   /** Shown before the number, e.g. "🪙" or "$". */
   symbol?: string;
   /**
-   * Where the audience sees it: the stats strip, only the full player sheet, or never (host only). A saved game with
-   * none, or one the app doesn't know, has it host only (repairGame).
+   * Where the audience sees it: the stats strip, only the full player sheet, only its holder (their phone) and the host,
+   * or never (host only). A saved game with none, or one the app doesn't know, has it host only (repairGame). A game or
+   * opponent token is never 'holder' (repair makes it host only).
    */
-  audience: 'hud' | 'sheet' | 'hidden';
+  audience: 'hud' | 'sheet' | 'holder' | 'hidden';
   color?: string;
   /**
    * Whose value it is: one for the whole game (a pot), or for an opponent everyone plays against (a boss's HP), kept
@@ -1573,10 +1621,30 @@ export interface StatField {
   opponent?: string;
   /** Numbers: never goes down from play (judging and rules); spending, an item's Use and the host's ± still lower it. */
   neverDown?: true;
-  /** Numbers and checkboxes: shown on the score plates (never one that's host only). */
+  /** Numbers and checkboxes: shown on the score plates (never one that's host only or holder only). */
   onPlates?: true;
+  // Tokens only (numbers). A game or opponent token has none of these but the picture, the words and the host notes
+  // (repairGame): it can't be worn, spent, sold, dropped, dragged or one of a kind. (A screen's pile of one stays: picking
+  // it up adds to its one value, as an old gold pile that added to the 🏦 Pot does.)
+  /** A picture (a media id); `symbol` stays the emoji shown before the number. */
+  icon?: Id;
+  /** Shown on its card (a shop's, and its chip's tooltip when there are no host notes). */
+  description?: string;
+  /** Only the host sees these. */
+  hostNotes?: string;
+  /** The price in any shop that sells it (counted in whatever that shop charges); left out: 0. */
+  price?: number;
+  /** It can be worn, and how it looks on the avatar. */
+  wearable?: Wearable;
+  /** "Spending one does…": what ▶ Spend runs (always confirmed by the host). */
+  onUse?: Action[];
+  /** How many one spend costs (left out: 1). 0: it's kept (worn gear's ▶ Use). */
+  spendCost?: number;
+  /** One of a kind: one in the whole game (at most 1 per holder and 1 in all). */
+  unique?: true;
 }
 
+/** Legacy: an item of the catalog of games saved before tokens (migrateGame makes each a token with its id). */
 export interface ItemDef {
   id: Id;
   name: string;
@@ -1610,6 +1678,7 @@ export interface Wearable {
   behind?: boolean;
 }
 
+/** Legacy: one thing a player carried, in sessions saved before tokens (migrateSession makes them token counts). */
 export interface InventoryEntry {
   id: Id;
   /** A catalog item, or null for one made up mid-show (then `name` says what it is). */
@@ -1623,8 +1692,12 @@ export interface InventoryEntry {
 export interface Shop {
   id: Id;
   name: string;
-  /** The currency stat it charges. */
+  /**
+   * What it charges ("Charges"): a player token's id, or 'score' for points. Always set once loaded (a game from before
+   * tokens has it pinned to what it charged then). One that names no token there charges points (the checklist says so).
+   */
   currency?: Id;
+  /** The tokens for sale (by id): never the one it charges. */
   stock: { item: Id; price?: number; qty: number | null }[];
   /** Shops with the same pool share their stock (e.g. the Village shop and the Shadow Realm shop). */
   pool?: string;
@@ -1777,7 +1850,7 @@ export interface World {
   maps: WorldMap[];
 }
 
-export type ObjectClass = 'doorway' | 'item' | 'currency' | 'npc' | 'shop' | 'hazard' | 'zone' | 'interactable' | 'spawn' | 'blocker';
+export type ObjectClass = 'doorway' | 'item' | 'npc' | 'shop' | 'hazard' | 'zone' | 'interactable' | 'spawn' | 'blocker';
 
 /** What an object on an RPG screen is. Fields apply by class (the rest are ignored). */
 export interface ObjectRole {
@@ -1788,12 +1861,17 @@ export interface ObjectRole {
   arrive?: Id;
   /** doorway: locked (the host can still open it). */
   locked?: boolean;
-  /** item: which catalog item and how many. */
+  /**
+   * item (💠 Tokens, a pile): which token and how many. No token: a made-up one named after the object, except with
+   * `nothing`.
+   */
   item?: Id;
   qty?: number;
-  /** currency: which stat and how much. */
-  field?: Id;
-  amount?: number;
+  /**
+   * item: the pile gives nothing (a pile of gold from a game saved before tokens that had no currency to give: picking
+   * it up gives nothing, as it did then).
+   */
+  nothing?: true;
   /** npc / shop: the shop it opens. */
   shop?: Id;
   /** npc: its own numbers (power, HP…), editable during the game. */
@@ -1837,7 +1915,7 @@ export interface Party {
 /** Changes to an object during the game (the authored slide never changes). */
 export interface ObjectOverride {
   taken?: boolean;
-  /** A pile of currency partly picked up (the rest didn't fit under the player's max): what's left of it. */
+  /** A pile of tokens partly picked up (the rest didn't fit under the player's max): what's left of it. */
   amount?: number;
   /** Revealed (true) or hidden (false) from the audience, overriding `secret`. */
   shown?: boolean;
@@ -2010,6 +2088,7 @@ export function newGame(): Game {
   return {
     id: newId(),
     version: GAME_VERSION,
+    tokensVersion: TOKENS_VERSION,
     title: 'Untitled Game',
     settings: {
       allowNegativeScores: true,
@@ -2181,6 +2260,12 @@ export function migrateGame(input: Game): Game {
   // "Player who gets points picks next" was a tick (pickerFollowsAward): off is the pick staying put; on, the default.
   if (old.pickerFollowsAward === false && old.picker === undefined) old.picker = 'stay';
   delete old.pickerFollowsAward;
+  // "Items held only" on the plates (before tokens): the counters were off the plates and the items on. Each token has
+  // its own tick now: the counters' go (the items become tokens on the plates: migrateTokens).
+  if ((g.settings as { plates?: unknown }).plates === 'items') {
+    for (const f of objects<StatField>(g.statFields)) delete f.onPlates;
+    delete g.settings.plates;
+  }
   // Buzzers are phones only now: buzzing from this computer's keys (and the audience window's buzz keys) is gone.
   const buzzOld = g.settings as GameSettings & { buzzKeys?: string; buzzFrom?: string };
   delete buzzOld.buzzKeys;
@@ -2210,7 +2295,207 @@ export function migrateGame(input: Game): Game {
   repairTheme(g.theme);
   g.settings.roundIntro = { ...d.settings.roundIntro, ...(data.settings?.roundIntro ?? {}) };
   repairGame(g);
+  // (Saved with tokens now: a file from a later version is saved as this one has it.)
+  g.tokensVersion = TOKENS_VERSION;
   return g;
+}
+
+// ---------- Tokens: games saved before them (items and currency ticks) ----------
+
+/** The version of tokens this app writes (Game.tokensVersion). */
+export const TOKENS_VERSION = 1;
+
+/**
+ * What converting a game saved before tokens worked out, for its show (migrateSession): what the show's items and gold
+ * piles are now. Kept with the converted game (tokenNote).
+ */
+export interface TokenNote {
+  /** The game was saved before tokens (it had items, currency ticks, gold piles or buttons that gave items). */
+  legacy: boolean;
+  /** Items that had a stat's id, by that id: their token's own one. */
+  remap: Record<Id, Id>;
+  /** The stats the game had then (a gold pile named one of these, else it gave the first currency). */
+  stats: Id[];
+  /** The first currency then: what a gold pile naming no stat (or one gone) gave. None: such a pile gives nothing. */
+  gold?: Id;
+}
+
+const tokenNotes = new WeakMap<Game, TokenNote>();
+
+/**
+ * What migrateGame worked out converting this game (the very object it returned; undefined for any other): a show saved
+ * with it reads it (migrateSession).
+ */
+export const tokenNote = (game: Game): TokenNote | undefined => tokenNotes.get(game);
+
+type OldStat = StatField & { currency?: unknown };
+
+/** Before tokens, the first currency: the first number stat each player had their own of, ticked "Spent in shops". */
+const firstCurrency = (fields: OldStat[]): OldStat | undefined => fields.find((f) => f.type === 'number' && !f.owner && !!f.currency);
+
+/**
+ * What a shop charged before tokens: 'score' points; else the number stat each player had their own of it named; else
+ * the first currency; else points (as toolset.ts shopCurrency did then).
+ */
+function oldShopCurrency(fields: OldStat[], shop: Shop): Id {
+  if (shop.currency === 'score') return 'score';
+  const f = fields.find((x) => x.id === shop.currency && x.type === 'number' && !x.owner) ?? firstCurrency(fields);
+  return f ? f.id : 'score';
+}
+
+/**
+ * A button as saved before tokens, put right in place: giving or taking an item gives or takes that many of its token
+ * (`remap`: items with a stat's id, see TokenNote). Anything else stays as it is.
+ */
+export function tokenAction(a: unknown, remap: Record<Id, Id>): boolean {
+  if (!isObj(a) || a.do !== 'item') return false;
+  const item = typeof a.item === 'string' ? a.item : '';
+  const n = Math.max(1, Math.round(Number(a.qty)) || 1);
+  const take = a.op === 'take';
+  delete a.item;
+  delete a.qty;
+  Object.assign(a, { do: 'stat', field: remap[item] ?? item, op: 'add', amount: take ? -n : n });
+  return true;
+}
+
+/** A list of buttons (anything else: none), each put right as tokenAction does. Whether any was changed. */
+export const tokenActions = (v: unknown, remap: Record<Id, Id>): boolean => Array.isArray(v) && v.map((a) => tokenAction(a, remap)).includes(true);
+
+/**
+ * A wheel or dice overlay a show saved before tokens left open (SavedPlay.overlay), put right in place for `game` (as
+ * migrateGame returned it): the buttons its slices and faces carry (copies, not the game's) give or take tokens, with the
+ * same remapped ids as the game's. Already put right: nothing changes.
+ */
+export function tokenOverlay(overlay: unknown, game: Game): void {
+  if (!isObj(overlay)) return;
+  const remap = tokenNote(game)?.remap ?? {};
+  const outcomes = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  const lists: unknown[] = [
+    ...outcomes(overlay.segments),
+    ...outcomes(overlay.base),
+    ...outcomes(overlay.pool),
+    ...outcomes(overlay.extra).flatMap((w) => (isObj(w) ? [...outcomes(w.segments), ...outcomes(w.pool), ...outcomes(w.base)] : [])),
+  ];
+  const preset = overlay.preset;
+  if (isObj(preset)) {
+    for (const d of outcomes(preset.dice)) if (isObj(d)) lists.push(...outcomes(d.customFaces));
+    for (const t of outcomes(preset.totalOutcomes)) if (isObj(t)) lists.push(t.outcome);
+  }
+  // (A roll already made keeps its own copies of what its faces and its total do: the host's card runs those.)
+  const roll = overlay.roll;
+  if (isObj(roll)) {
+    for (const d of outcomes(roll.dice)) if (isObj(d)) lists.push(d.face);
+    lists.push(roll.totalOutcome);
+  }
+  for (const o of lists) if (isObj(o)) tokenActions(o.actions, remap);
+}
+
+/**
+ * An object on an RPG screen as saved before tokens, put right in place: a pile of gold is a pile of the token it gave
+ * (the stat it named, else the first currency; none: a pile that gives nothing), an item pile names its token, and its
+ * buttons give and take tokens.
+ */
+export function tokenObject(el: unknown, note: Pick<TokenNote, 'remap' | 'stats' | 'gold'>): boolean {
+  if (!isObj(el) || !isObj(el.role)) return false;
+  const role = el.role as Record<string, unknown>;
+  const changed = tokenActions(role.actions, note.remap);
+  if (role.class === 'item' && typeof role.item === 'string' && note.remap[role.item]) role.item = note.remap[role.item];
+  if (role.class !== 'currency') return changed;
+  const token = typeof role.field === 'string' && note.stats.includes(role.field) ? role.field : note.gold;
+  const qty = typeof role.amount === 'number' && Number.isFinite(role.amount) ? role.amount : 0;
+  delete role.field;
+  delete role.amount;
+  delete role.item;
+  role.class = 'item';
+  if (token) role.item = token;
+  role.qty = qty;
+  if (!token) role.nothing = true;
+  return true;
+}
+
+/** Every button list a game has (as refs.ts allActions walks them), as saved: not checked. */
+function actionListsIn(g: Game): unknown[] {
+  const lists: unknown[] = [];
+  const objs = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObj) : []);
+  for (const f of objs(g.statFields)) lists.push(f.onUse);
+  for (const w of objs(g.wheels)) for (const sg of objs(w.segments)) lists.push(sg.actions);
+  for (const d of objs(g.dice)) {
+    for (const die of objs(d.dice)) for (const f of objs(die.customFaces)) lists.push(f.actions);
+    for (const t of objs(d.totalOutcomes)) lists.push(isObj(t.outcome) ? t.outcome.actions : undefined);
+  }
+  for (const r of objs(g.rounds)) {
+    if (r.mode === 'boardgame') for (const sp of objs(r.spaces)) lists.push(sp.onPass, sp.onLand);
+    if (r.mode === 'board') {
+      if (Array.isArray(r.rowOnRight)) lists.push(...r.rowOnRight);
+      for (const c of objs(r.categories)) {
+        lists.push(c.onRight);
+        for (const cl of objs(c.clues)) lists.push(cl.onRight);
+      }
+    }
+  }
+  return lists;
+}
+
+/** Every object on every screen (every look) of every world, as saved. */
+function worldObjectsIn(g: Game): unknown[] {
+  const out: unknown[] = [];
+  for (const w of g.worlds ?? [])
+    for (const m of w.maps) for (const sc of m.screens) for (const sl of [sc.slide, ...(sc.variants ?? []).map((v) => v.slide)]) out.push(...sl.elements);
+  return out;
+}
+
+/**
+ * A game saved before tokens, made one with tokens (tokens spec §9; each step only acts on what it finds, so a second
+ * pass changes nothing). Run by repairGame once the lists have an id each and the stats are put right:
+ * 1. shops charge what they charged then, pinned (while the currency ticks are still there);
+ * 2. each item becomes a number token with its id, after the counters (one with a stat's id gets its own);
+ * 3. buttons that gave or took items give or take tokens;
+ * 4. gold piles become token piles;
+ * 5. the currency ticks go.
+ * (Items held only on the plates went in migrateGame.)
+ */
+function migrateTokens(g: Game): TokenNote {
+  const fields = (g.statFields ?? []) as OldStat[];
+  const ticked = fields.some((f) => f.currency !== undefined);
+  const note: TokenNote = { legacy: ticked || g.items !== undefined, remap: {}, stats: fields.map((f) => f.id), gold: firstCurrency(fields)?.id };
+  if (ticked) for (const s of g.shops ?? []) s.currency = oldShopCurrency(fields, s);
+  if (g.items !== undefined) {
+    const taken = new Set(note.stats);
+    const tokens = g.items.map((it) => {
+      let id = it.id;
+      for (let n = 1; taken.has(id); n++) id = `${it.id}_item${n > 1 ? n : ''}`;
+      if (id !== it.id) note.remap[it.id] = id;
+      taken.add(id);
+      return itemToken(it, id);
+    });
+    for (const s of g.shops ?? []) for (const x of objects<{ item: Id }>(s.stock)) if (note.remap[x.item]) x.item = note.remap[x.item];
+    g.statFields = [...fields, ...tokens];
+    delete g.items;
+  }
+  for (const list of actionListsIn(g)) if (tokenActions(list, note.remap)) note.legacy = true;
+  for (const el of worldObjectsIn(g)) if (tokenObject(el, note)) note.legacy = true;
+  for (const f of fields) delete f.currency;
+  return note;
+}
+
+/**
+ * An item as a token: a count with the item's id, picture, words, price, worn look and Use, starting at 0 (never below);
+ * seen on the player sheet and the plates, as items were (a secret one: host only). Worn gear is kept when used, as it
+ * was. (Stacking goes: a count is a count.)
+ */
+function itemToken(it: ItemDef, id: Id): StatField {
+  const t: StatField = {
+    id,
+    name: typeof it.name === 'string' ? it.name : '',
+    type: 'number',
+    start: 0,
+    min: 0,
+    audience: it.secret ? 'hidden' : 'sheet',
+    ...(it.secret ? {} : { onPlates: true as const }),
+    spendCost: it.wearable ? 0 : 1,
+  };
+  for (const k of ['price', 'icon', 'description', 'hostNotes', 'wearable', 'onUse'] as const) if (it[k] !== undefined) Object.assign(t, { [k]: it[k] });
+  return t;
 }
 
 /** Most players a game can have (the stats strip and the player list stay readable). */
@@ -2602,7 +2887,7 @@ function repairGame(g: Game): void {
   for (const k of ['missesFree', 'finalClassic'] as const) if (g.settings[k] !== undefined && g.settings[k] !== true) delete g.settings[k];
   // (Whoever scores picks next is the default, left out.)
   if (g.settings.picker !== undefined && (!PICKER_POLICIES.includes(g.settings.picker) || g.settings.picker === 'award')) delete g.settings.picker;
-  if (g.settings.plates !== undefined && g.settings.plates !== 'none' && g.settings.plates !== 'items') delete g.settings.plates;
+  if (g.settings.plates !== undefined && g.settings.plates !== 'none') delete g.settings.plates;
   if (g.settings.placement !== undefined) {
     const table = savedPlacement(g.settings.placement);
     if (table) g.settings.placement = table;
@@ -2715,8 +3000,6 @@ function repairGame(g: Game): void {
   if (g.items !== undefined) g.items = ownIds<ItemDef>(g.items);
   for (const it of g.items ?? []) if (it.onUse !== undefined) it.onUse = ownIds<Action>(it.onUse);
   if (g.shops !== undefined) g.shops = ownIds<Shop>(g.shops);
-  // (A shop never charges a game's or an opponent's counter, one value for everyone: it charges as if it named none.)
-  for (const s of g.shops ?? []) if (s.currency && g.statFields?.some((f) => f.id === s.currency && f.owner)) delete s.currency;
   if (g.worlds !== undefined) g.worlds = ownIds<World>(g.worlds);
   for (const w of g.worlds ?? []) {
     w.maps = ownIds<WorldMap>(w.maps);
@@ -2729,6 +3012,14 @@ function repairGame(g: Game): void {
       }
     }
   }
+  // 💠 A game from before tokens gets them (its items, currency ticks and gold piles), then every token is put right.
+  tokenNotes.set(g, migrateTokens(g));
+  for (const f of g.statFields ?? []) {
+    repairStatField(f);
+    if (f.onUse !== undefined) f.onUse = ownIds<Action>(f.onUse);
+  }
+  repairShops(g);
+  repairUniqueStarts(g);
   if (g.tiebreaker !== undefined) {
     if (!isObj(g.tiebreaker)) delete g.tiebreaker;
     else {
@@ -2762,18 +3053,72 @@ function repairGame(g: Game): void {
   repairSoundCues(g);
 }
 
-const AUDIENCES: unknown[] = ['hud', 'sheet', 'hidden'] satisfies StatField['audience'][];
+const AUDIENCES: unknown[] = ['hud', 'sheet', 'holder', 'hidden'] satisfies StatField['audience'][];
+const SLOTS: unknown[] = ['head', 'hand', 'body', 'badge'] satisfies Wearable['slot'][];
+/** What only a token has (a number): see StatField. */
+const TOKEN_KEYS = ['icon', 'description', 'hostNotes', 'price', 'wearable', 'onUse', 'spendCost', 'unique'] as const;
+/** What a game or opponent token can't have (tokens spec §3, the owner matrix): it's never worn, spent, sold or one of a kind. */
+const PLAYER_ONLY = ['price', 'wearable', 'onUse', 'spendCost', 'unique'] as const;
 
 /**
- * A stat as saved. Where it shows is one the app knows, else host only: a hand-edited stat that doesn't say is never
- * shown by mistake. Its owner, floor and plates are ones it can have (on the plates: never a host-only stat).
+ * A stat or token as saved. Where it shows is one the app knows, else host only: a hand-edited stat that doesn't say is
+ * never shown by mistake (a game or opponent token is never only its holder's: host only). Its owner, floor and plates
+ * are ones it can have (on the plates: never a host-only or holder-only one). A token's own fields are ones it can
+ * have (a stat has none); a game or opponent token has none of what only a player's can (PLAYER_ONLY). The currency
+ * tick of games saved before tokens goes (migrateTokens pinned what it meant first).
  */
-function repairStatField(f: StatField): void {
+export function repairStatField(f: StatField): void {
   if (!AUDIENCES.includes(f.audience)) f.audience = 'hidden';
   if (f.owner !== undefined && f.owner !== 'game' && f.owner !== 'opponent') delete f.owner;
+  if (f.owner && f.audience === 'holder') f.audience = 'hidden';
   if (f.opponent !== undefined && (typeof f.opponent !== 'string' || !f.opponent.trim())) delete f.opponent;
   if (f.neverDown !== undefined && (f.neverDown !== true || f.type !== 'number')) delete f.neverDown;
-  if (f.onPlates !== undefined && (f.onPlates !== true || (f.type !== 'number' && f.type !== 'checkbox') || f.audience === 'hidden')) delete f.onPlates;
+  if (f.onPlates !== undefined && (f.onPlates !== true || (f.type !== 'number' && f.type !== 'checkbox') || f.audience === 'hidden' || f.audience === 'holder'))
+    delete f.onPlates;
+  const t = f as StatField & Record<string, unknown>;
+  if (f.type !== 'number' || f.owner) for (const k of f.type !== 'number' ? TOKEN_KEYS : PLAYER_ONLY) delete t[k];
+  for (const k of ['icon', 'description', 'hostNotes'] as const) if (t[k] !== undefined && (typeof t[k] !== 'string' || (k === 'icon' && !t[k]))) delete t[k];
+  if (t.price !== undefined && !(typeof t.price === 'number' && Number.isFinite(t.price) && t.price >= 0)) delete t.price;
+  if (t.wearable !== undefined && !(isObj(t.wearable) && SLOTS.includes(t.wearable.slot))) delete t.wearable;
+  if (t.onUse !== undefined && !Array.isArray(t.onUse)) delete t.onUse;
+  if (t.spendCost !== undefined && !(Number.isSafeInteger(t.spendCost) && (t.spendCost as number) >= 0)) delete t.spendCost;
+  if (t.unique !== undefined && t.unique !== true) delete t.unique;
+  // (One of a kind starts with nobody: a Start would give every player one.)
+  if (t.unique && f.start !== undefined && Number(f.start) !== 0) delete f.start;
+}
+
+/** A one-of-a-kind token in ± Starting values: only the first player given it starts with it (1), nobody else. */
+function repairUniqueStarts(g: Game): void {
+  for (const f of g.statFields ?? []) {
+    if (f.type !== 'number' || !f.unique || f.owner) continue;
+    let kept = false;
+    for (const p of g.players ?? []) {
+      const v = p.stats?.[f.id];
+      if (v === undefined) continue;
+      if (!kept && Number(v) >= 1) {
+        p.stats![f.id] = 1;
+        kept = true;
+      } else if (Number(v) !== 0) {
+        delete p.stats![f.id];
+        if (!Object.keys(p.stats!).length) delete p.stats;
+      }
+    }
+  }
+}
+
+/**
+ * Shops as saved: each charges a player's token or points ('score'; none, or a game or opponent token: points). One
+ * that names a token gone keeps it (the checklist says so; it charges points). The tokens for sale are objects, never
+ * a game or opponent token nor the one it charges, and at most one of a one-of-a-kind token.
+ */
+function repairShops(g: Game): void {
+  const fields = g.statFields ?? [];
+  for (const s of g.shops ?? []) {
+    if (typeof s.currency !== 'string' || !s.currency || fields.some((f) => f.id === s.currency && f.owner)) s.currency = 'score';
+    const stock = objects<Shop['stock'][number]>(s.stock).filter((x) => x.item !== s.currency && !fields.some((f) => f.id === x.item && f.owner));
+    if (stock.length !== (Array.isArray(s.stock) ? s.stock.length : -1)) s.stock = stock;
+    for (const x of stock) if (fields.some((f) => f.id === x.item && f.unique) && (x.qty === null || x.qty > 1)) x.qty = 1;
+  }
 }
 
 /** Every sound cue (sounds.ts CUES names them): a sound button's built-in cue is one of these. */
@@ -2806,7 +3151,7 @@ const actionsIn = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ?
 
 /**
  * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). Every button in the game,
- * as refs.ts allActions finds them: objects' (every look), items' Use, wheel slices', dice faces' and board spaces'.
+ * as refs.ts allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces'.
  */
 function repairSoundCues(g: Game): void {
   const lists: unknown[] = [];
@@ -2815,7 +3160,7 @@ function repairSoundCues(g: Game): void {
       for (const sc of m.screens)
         for (const sl of [sc.slide, ...(sc.variants ?? []).map((v) => v.slide)])
           for (const el of sl.elements) lists.push(isObj(el) && isObj(el.role) ? el.role.actions : undefined);
-  for (const it of g.items ?? []) lists.push(it.onUse);
+  for (const f of g.statFields ?? []) lists.push(f.onUse);
   for (const w of g.wheels) for (const sg of w.segments) lists.push(isObj(sg) ? sg.actions : undefined);
   for (const d of g.dice) {
     for (const die of d.dice)

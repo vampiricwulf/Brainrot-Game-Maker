@@ -108,7 +108,7 @@ describe('every 🤫 card in the game (allCardSlides)', () => {
     board.categories[0].clues[2].questionSlide = card('slide');
     final.cards = [{ id: 'fc', ...card('final'), to: 'playing' }];
     game.cards = [{ id: 'sc', name: 'Tip', ...card('saved') }];
-    game.items = [{ id: 'it', name: 'Map', stackable: false, onUse: [send('item')] }];
+    game.statFields = [{ id: 'it', name: 'Map', type: 'number', start: 0, audience: 'sheet', spendCost: 1, onUse: [send('token')] }];
     const wheel = newWheel('Spin');
     wheel.segments[0].actions = [send('wheel')];
     const dice = newDice('Roll');
@@ -134,10 +134,11 @@ describe('every 🤫 card in the game (allCardSlides)', () => {
     bg.spaces = [space];
     game.rounds.push(rpg, bg);
     const found = allCardSlides(game).flatMap((r) => r.slide.elements.flatMap((e) => (e.kind === 'video' ? [e.media] : [])));
-    expect(found.sort()).toEqual(['deal', 'dice', 'final', 'item', 'look', 'rpg', 'saved', 'space', 'tile', 'wheel']);
+    expect(found.sort()).toEqual(['deal', 'dice', 'final', 'look', 'rpg', 'saved', 'space', 'tile', 'token', 'wheel']);
     // (The deal's other part is a card too, with words only.)
     expect(allCardSlides(game).filter((r) => r.where.startsWith('Deal: Spies'))).toHaveLength(2);
     expect(allCardSlides(game).map((r) => r.where)).toContain('Card: Tip');
+    expect(allCardSlides(game).map((r) => r.where)).toContain('Token: Map');
   });
 
   it('says where each of a file’s videos and sounds on cards starts and stops (not on other slides)', () => {

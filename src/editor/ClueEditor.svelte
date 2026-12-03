@@ -93,7 +93,7 @@
   // Why No Pass (everyone must play) is always on for this clue, when it is: those are played by everyone in them.
   const mustWhy = $derived(clue ? noPassFixed(clue) : '');
   const sym = $derived(app.game.settings.currencySymbol);
-  /** 🎁 What a right answer also gives: the chip beside Value (once the game has a counter or an item), its window. */
+  /** 🎁 What a right answer also gives: the chip beside Value (once the game has a token each player holds), its window. */
   const rewardsOn = $derived(rewardsOffered(app.game));
   let rewarding = $state(false);
   /**
@@ -765,7 +765,7 @@
             aria-label="Also gives: {ownReward === null
               ? `as ${inheritedReward.from}${inheritedReward.words ? ` (${inheritedReward.words})` : ''}`
               : ownReward || 'none'}"
-            title="What a right answer also gives (a counter or an item), with its points or instead of them (Value 0). Blank: its category’s, else its row’s{fromCat
+            title="What a right answer also gives (tokens), with its points or instead of them (Value 0). Blank: its category’s, else its row’s{fromCat
               ? ` (now the category’s: ${inheritedReward.words || 'nothing'})`
               : ''}"
             >🎁 {fromCat

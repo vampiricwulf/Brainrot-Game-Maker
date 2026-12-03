@@ -8,6 +8,7 @@ import {
   clearSpot,
   overlaps,
   keepScreen,
+  pileElement,
   newVariant,
   adoptAdded,
   override,
@@ -42,6 +43,8 @@ import {
   waysShown,
 } from './rpg';
 import { newSession, rebaseSession } from './session';
+import { liveGame, makeUpToken } from './tokens';
+import { pileName } from './visibility';
 
 /** A 3×2 overworld (A1 B1 C1 / A2 B2 —) plus a one-screen shop map, and two players. */
 function setup(): { game: Game; session: Session; world: World; round: RpgRound } {
@@ -358,6 +361,146 @@ describe('RPG: improvising', () => {
     keepScreen(game, editor, world.id, { map: m.id, screen: d1.id }, st);
     expect(editor.worlds![0].maps[0].screens.filter((s) => s.id === d1.id)).toHaveLength(1);
   });
+
+  it('a dropped pile of a token made up for the show is kept as a pile named after the object (the game never gets the token)', () => {
+    const { game, session, world, round } = setup();
+    game.statFields = [{ id: 'gold', name: 'Gold', type: 'number', min: 0, audience: 'sheet' }];
+    const st = ensureWorld(session, game, round)!;
+    const editor = JSON.parse(JSON.stringify(game)) as Game;
+    const ruby = makeUpToken(session, 'Ruby');
+    const here = at(world, 'A1').screen;
+    const made = { ...newTextEl('pile'), role: { class: 'item' as const, item: ruby.id, qty: 2 } };
+    const gold = { ...newTextEl('pile'), role: { class: 'item' as const, item: 'gold', qty: 3 } };
+    st.added[here] = [made, gold];
+    // (Whether play passes the game or the show's live game, which has the made-up token.)
+    keepScreen(liveGame(game, session), editor, world.id, at(world, 'A1'), st);
+    const kept = editor.worlds![0].maps[0].screens.find((s) => s.id === here)!.slide.elements;
+    expect(kept.find((e) => e.id === made.id)!.role).toEqual({ class: 'item', item: undefined, qty: 2 });
+    expect(kept.find((e) => e.id === gold.id)!.role).toEqual({ class: 'item', item: 'gold', qty: 3 });
+    // (The show's own pile is as it was.)
+    expect(made.role.item).toBe(ruby.id);
+  });
+});
+
+describe('RPG: 💾 Keep in game and piles partly picked up', () => {
+  it('keeps what is left in a pile, named again when it was named for what it had', () => {
+    const { game, session, world, round } = setup();
+    game.statFields = [{ id: 'potion', name: 'Potion', symbol: '🧪', type: 'number', min: 0, audience: 'sheet' }];
+    const st = ensureWorld(session, game, round)!;
+    const editor = JSON.parse(JSON.stringify(game)) as Game;
+    const here = at(world, 'A1').screen;
+    const pile = { ...newTextEl('📦 5 🧪 Potion'), name: '5 🧪 Potion', role: { class: 'item' as const, item: 'potion', qty: 5 } };
+    const named = { ...newTextEl('Chest'), name: 'Chest', role: { class: 'item' as const, item: 'potion', qty: 4 } };
+    st.added[here] = [pile, named];
+    st.objects[pile.id] = { amount: 2 };
+    st.objects[named.id] = { amount: 1 };
+    keepScreen(game, editor, world.id, at(world, 'A1'), st);
+    const kept = editor.worlds![0].maps[0].screens.find((s) => s.id === here)!.slide.elements;
+    const k1 = kept.find((e) => e.id === pile.id)!;
+    expect([k1.role?.qty, k1.name, k1.kind === 'text' && k1.text]).toEqual([2, '2 🧪 Potion', '📦 2 🧪 Potion']);
+    const k2 = kept.find((e) => e.id === named.id)!;
+    expect([k2.role?.qty, k2.name]).toEqual([1, 'Chest']);
+  });
+});
+
+describe('RPG: 💾 Keep in game and a pile of a token the show revealed', () => {
+  const kept = (editor: Game, screen: string) => editor.worlds![0].maps[0].screens.find((s) => s.id === screen)!.slide.elements;
+
+  it('keeps it as the game has the token (🔒, never its name), named for what is left in it', () => {
+    const { game, session, world, round } = setup();
+    const potion = { id: 'potion', name: 'Potion', symbol: '🧪', type: 'number' as const, min: 0, audience: 'hidden' as const };
+    game.statFields = [potion];
+    const st = ensureWorld(session, game, round)!;
+    const editor = JSON.parse(JSON.stringify(game)) as Game;
+    const here = at(world, 'A1').screen;
+    // 👁 Shown on the plates, then 3 dropped (named by the show's token), and 2 picked up.
+    session.shown = { potion: true };
+    const live = liveGame(game, session);
+    const pile = { ...pileElement(live.statFields![0], 3), role: { class: 'item' as const, item: 'potion', qty: 3 } };
+    expect(pile.name).toBe('3 🧪 Potion');
+    st.added[here] = [pile];
+    st.objects[pile.id] = { amount: 1 };
+    keepScreen(live, editor, world.id, at(world, 'A1'), st);
+    const k = kept(editor, here).find((e) => e.id === pile.id)!;
+    expect([k.kind, k.name, k.kind === 'text' && k.text, k.role]).toEqual([
+      'text',
+      pileName(potion, 1),
+      `📦 ${pileName(potion, 1)}`,
+      { class: 'item', item: 'potion', qty: 1 },
+    ]);
+    expect(JSON.stringify(k)).not.toMatch(/Potion|🧪/);
+    // (The show's own pile is as it was.)
+    expect(pile.name).toBe('3 🧪 Potion');
+  });
+
+  it('one with a picture, revealed: kept as the 🔒 label, never the picture', () => {
+    const { game, session, world, round } = setup();
+    const potion = { id: 'potion', name: 'Potion', icon: 'm1', type: 'number' as const, min: 0, audience: 'holder' as const };
+    game.statFields = [potion];
+    const st = ensureWorld(session, game, round)!;
+    const editor = JSON.parse(JSON.stringify(game)) as Game;
+    const here = at(world, 'A1').screen;
+    session.shown = { potion: true };
+    const live = liveGame(game, session);
+    const pile = { ...pileElement(live.statFields![0], 2), x: 40, y: 50, role: { class: 'item' as const, item: 'potion', qty: 2 } };
+    expect(pile.kind).toBe('image');
+    st.added[here] = [pile];
+    keepScreen(live, editor, world.id, at(world, 'A1'), st);
+    const k = kept(editor, here).find((e) => e.id === pile.id)!;
+    expect([k.kind, k.name, k.x, k.y, k.role]).toEqual(['text', pileName(potion, 2), 40, 50, { class: 'item', item: 'potion', qty: 2 }]);
+    expect(JSON.stringify(k)).not.toMatch(/m1|Potion/);
+    // Hidden again before it's kept (relooked as the show hides it): kept as it is.
+    delete session.shown;
+    const again = { ...pileElement(potion, 2), role: { class: 'item' as const, item: 'potion', qty: 2 } };
+    st.added[here] = [again];
+    keepScreen(liveGame(game, session), editor, world.id, at(world, 'A1'), st);
+    expect(kept(editor, here).find((e) => e.id === again.id)!.name).toBe(pileName(potion, 2));
+  });
+
+  it('one dropped while revealed, its token renamed since (Resume with my edits): kept as the 🔒 label, never the old name or picture', () => {
+    const { game, session, world, round } = setup();
+    const ring = { id: 'ring', name: 'Cursed ring', symbol: '💍', type: 'number' as const, min: 0, audience: 'hidden' as const };
+    const gem = { id: 'gem', name: 'Gem', icon: 'm1', type: 'number' as const, min: 0, audience: 'holder' as const };
+    game.statFields = [ring, gem];
+    const st = ensureWorld(session, game, round)!;
+    const editor = JSON.parse(JSON.stringify(game)) as Game;
+    const here = at(world, 'A1').screen;
+    session.shown = { ring: true, gem: true };
+    const live = liveGame(game, session);
+    const pile = { ...pileElement(live.statFields![0], 3), role: { class: 'item' as const, item: 'ring', qty: 3 } };
+    const pic = { ...pileElement(live.statFields![1], 2), role: { class: 'item' as const, item: 'gem', qty: 2 } };
+    // (One whose words were changed in the show since: its name and text no longer alike.)
+    const odd = { ...pileElement(live.statFields![0], 1), name: 'Chest', role: { class: 'item' as const, item: 'ring', qty: 1 } };
+    expect([pile.name, pic.kind]).toEqual(['3 💍 Cursed ring', 'image']);
+    st.added[here] = [pile, pic, odd];
+    // The host renames them in the editor and resumes with the edits.
+    game.statFields = [
+      { ...ring, name: 'Blessed ring', symbol: '💎' },
+      { ...gem, name: 'Jewel', icon: 'm2' },
+    ];
+    const now = game.statFields;
+    keepScreen(liveGame(game, session), editor, world.id, at(world, 'A1'), st);
+    const [a, b, c] = [pile, pic, odd].map((x) => kept(editor, here).find((e) => e.id === x.id)!);
+    expect([a.kind, a.name, a.kind === 'text' && a.text]).toEqual(['text', pileName(now[0], 3), `📦 ${pileName(now[0], 3)}`]);
+    expect([b.kind, b.name, b.role]).toEqual(['text', pileName(now[1], 2), { class: 'item', item: 'gem', qty: 2 }]);
+    expect([c.name, c.kind === 'text' && c.text]).toEqual([pileName(now[0], 1), `📦 ${pileName(now[0], 1)}`]);
+    expect(JSON.stringify(kept(editor, here))).not.toMatch(/Cursed|Blessed|💍|💎|Gem|Jewel|"m1"|"m2"/);
+  });
+
+  it('a pile of a token made up for the show, partly picked up: named for what is left', () => {
+    const { game, session, world, round } = setup();
+    game.statFields = [];
+    const st = ensureWorld(session, game, round)!;
+    const editor = JSON.parse(JSON.stringify(game)) as Game;
+    const ruby = makeUpToken(session, 'Ruby');
+    const here = at(world, 'A1').screen;
+    const pile = { ...pileElement(ruby, 3), role: { class: 'item' as const, item: ruby.id, qty: 3 } };
+    st.added[here] = [pile];
+    st.objects[pile.id] = { amount: 1 };
+    keepScreen(liveGame(game, session), editor, world.id, at(world, 'A1'), st);
+    const k = kept(editor, here).find((e) => e.id === pile.id)!;
+    expect([k.name, k.kind === 'text' && k.text, k.role]).toEqual([pileName(ruby, 1), `📦 ${pileName(ruby, 1)}`, { class: 'item', item: undefined, qty: 1 }]);
+  });
 });
 
 describe('RPG: something new on a screen where players stand', () => {
@@ -455,14 +598,14 @@ describe('RPG: things pointing at deleted screens, items and shops', () => {
 
   it('lists objects whose item or buttons point nowhere', () => {
     const { game, world, round } = setup();
-    game.items = [{ id: 'potion', name: 'Potion', stackable: true }];
+    game.statFields = [{ id: 'potion', name: 'Potion', type: 'number', audience: 'sheet' }];
     const pile = newTextEl('Potion');
     pile.role = { class: 'item', item: 'potion' };
     const sign = newShapeEl('rect');
     sign.role = { class: 'interactable', actions: [{ id: 'm', do: 'move', to: at(world, 'B2') }] };
     world.maps[0].screens[0].slide.elements.push(pile, sign);
     expect(rpgProblems(game, round, 'Quest', 0)).toEqual([]);
-    game.items = [];
+    game.statFields = [];
     world.maps[0].screens = world.maps[0].screens.filter((s) => s.name !== 'B2');
     const a1 = world.maps[0].screens[0];
     expect(rpgProblems(game, round, 'Quest', 0)).toEqual([

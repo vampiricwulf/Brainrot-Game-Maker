@@ -11,14 +11,16 @@ import {
   placeFor,
   settleFiles,
   uniqueName,
+  migrationKeeps,
   type CopyIds,
 } from './roundcopy';
 import { keepScreen } from './rpg';
 import { clipboard } from './clipboard.svelte';
-import { isBoard, isRpg, newFinalRound, newGame, newImageEl, newRound, type Game } from './model';
+import { isBoard, isRpg, migrateGame, newFinalRound, newGame, newImageEl, newRound, type Game } from './model';
 import { clone } from './ops';
 import { addSampleGame, dungeonRound, miniQuestRound } from './samples';
 import { presetStat } from './rpgpresets';
+import { newStatField } from './toolset';
 import { newWheel } from './tools';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
 import { WHEEL_TEMPLATES, wheelFromTemplate } from './wheeltemplates';
@@ -70,7 +72,7 @@ describe('rounds between games', () => {
     expect(added.cards![0].elements[0].id).not.toBe('e1');
   });
 
-  it('an RPG round takes its world and the items and stats on it; pasting twice adds them once', () => {
+  it('an RPG round takes its world and the tokens and stats on it; pasting twice adds them once', () => {
     const a = newGame();
     a.rounds.push(dungeonRound(a));
     addSampleGame(a);
@@ -81,7 +83,7 @@ describe('rounds between games', () => {
     addBundledRound(b, clipboard.round!);
     expect(b.worlds).toHaveLength(1);
     expect(isRpg(first) && first.world).toBe(rpg.world);
-    expect(b.items?.map((i) => i.name)).toEqual(['Potion']);
+    expect(b.statFields?.map((f) => f.name)).toEqual(['Potion']);
     expect(b.rounds.map((r) => r.name)).toEqual(['Dungeon', 'Dungeon (copy)']);
   });
 
@@ -95,20 +97,20 @@ describe('rounds between games', () => {
     expect(bundle.worlds).toEqual([]);
   });
 
-  it('takes along what its things point at, however far: a wheel only an item’s Use button spins', () => {
+  it('takes along what its things point at, however far: a wheel only a token’s Spend button spins', () => {
     const a = newGame();
     const tile = newWheel('Tile');
     const prize = newWheel('Prize');
     a.wheels.push(tile, prize, newWheel('Unused'));
-    a.items = [{ id: 'key', name: 'Key', stackable: false, onUse: [{ id: 'u1', do: 'wheel', wheel: prize.id }] }];
-    tile.segments[0].actions = [{ id: 's1', do: 'item', item: 'key', qty: 1, op: 'give' }];
+    a.statFields = [{ ...newStatField('Key'), id: 'key', spendCost: 1, onUse: [{ id: 'u1', do: 'wheel', wheel: prize.id }] }];
+    tile.segments[0].actions = [{ id: 's1', do: 'stat', field: 'key', op: 'add', amount: 1 }];
     const r = newRound('', 1);
     r.categories[0].clues[0].type = 'wheel';
     r.categories[0].clues[0].wheelId = tile.id;
     a.rounds.push(newRound('First', 1), r);
     const b = bundleRound(a, r);
     expect(b.wheels.map((w) => w.name)).toEqual(['Tile', 'Prize']);
-    expect(b.items?.map((i) => i.name)).toEqual(['Key']);
+    expect(b.statFields.map((i) => i.name)).toEqual(['Key']);
     // Its name as its game showed it, for messages.
     expect(b.label).toBe('Round 2');
   });
@@ -120,17 +122,17 @@ describe('rounds between games', () => {
     expect(placeFor(g, newFinalRound())).toBe(2);
   });
 
-  it('a world (and item) with this game’s id but other content comes in as a copy, with references remapped', () => {
+  it('a world (and token) with this game’s id but other content comes in as a copy, with references remapped', () => {
     const a = newGame();
     a.rounds.push(dungeonRound(a));
     addSampleGame(a);
     const rpg = a.rounds.find(isRpg)!;
     const world = a.worlds!.find((w) => w.id === rpg.world)!;
-    const potion = a.items!.find((i) => i.name === 'Potion')!;
+    const potion = a.statFields!.find((f) => f.name === 'Potion')!;
     // The same game, another copy: its world was renamed and its potion changed since.
     const b = clone(a) as Game;
     b.worlds!.find((w) => w.id === world.id)!.name = 'Renamed here';
-    b.items!.find((i) => i.id === potion.id)!.price = 99;
+    b.statFields!.find((f) => f.id === potion.id)!.price = 99;
     const copied: string[] = [];
     const added = addBundledRound(b, bundleRound(a, rpg), undefined, copied);
     expect(b.worlds).toHaveLength(a.worlds!.length + 1);
@@ -140,15 +142,15 @@ describe('rounds between games', () => {
     expect(copy.name).toBe(world.name);
     expect(isRpg(added) && added.world).toBe(copy.id);
     // The potion came as a copy too, and the copied world's objects point at it.
-    expect(b.items).toHaveLength(a.items!.length + 1);
-    const potion2 = b.items![b.items!.length - 1];
+    expect(b.statFields).toHaveLength(a.statFields!.length + 1);
+    const potion2 = b.statFields![b.statFields!.length - 1];
     expect(potion2.price).toBe(potion.price);
     // (Named apart from this game's own potion.)
     expect(potion2.name).toBe('Potion (copy)');
     expect(JSON.stringify(copy)).toContain(potion2.id);
     expect(JSON.stringify(copy)).not.toContain(`"${potion.id}"`);
-    expect(copied).toEqual([`“${world.name}” world`, '“Potion” item']);
-    expect(copiesMessage(copied, 'the file')).toMatch(/^Brought the file’s “.+” world and “Potion” item as copies/);
+    expect(copied).toEqual([`“${world.name}” world`, '“Potion” token']);
+    expect(copiesMessage(copied, 'the file')).toMatch(/^Brought the file’s “.+” world and “Potion” token as copies/);
   });
 
   it('the same content is used as it is; pasting the round twice uses the same copies', () => {
@@ -168,56 +170,56 @@ describe('rounds between games', () => {
     expect(b.worlds!.map((w) => w.name)).toEqual(['Mine', a.worlds![0].name]);
   });
 
-  it('a stat of a name and type this game has is its own (one HP, one Gold), and so is an item the same but for its ids; another comes in named apart', () => {
+  it('a stat of a name and type this game has is its own (one HP, one Gold), and so is a token the same to hold; another comes in named apart', () => {
     const a = newGame();
     a.rounds.push(dungeonRound(a));
     presetStat(a, 'HP');
     presetStat(a, 'Gold');
-    const [hp, coin] = a.statFields!;
+    // (The dungeon's Potion token comes first.)
+    const [hp, coin] = a.statFields!.slice(1);
     const quest = newGame();
     quest.rounds.push(miniQuestRound(quest));
     const copied: string[] = [];
     const merged: string[] = [];
     const added = addBundledRound(a, bundleRound(quest, quest.rounds[0]), undefined, copied, undefined, merged);
-    expect(a.statFields!.map((f) => f.name)).toEqual(['HP', 'Gold', 'Power']);
-    expect(a.statFields!.slice(0, 2)).toEqual([hp, coin]);
+    expect(a.statFields!.map((f) => f.name)).toEqual(['Potion', 'HP', 'Gold', 'Power', 'Potion (copy)', 'Sword']);
+    expect(a.statFields!.slice(1, 3)).toEqual([hp, coin]);
     expect(merged).toEqual(['HP', 'Gold']);
     expect(mergedMessage(merged)).toBe('Used this game’s “HP” and “Gold”');
     expect(a.shops![0].currency).toBe(coin.id);
     // The quest's Potion heals (the dungeon's doesn't): it comes in named apart, said to be a copy, and the quest uses it.
-    expect(a.items!.map((i) => i.name)).toEqual(['Potion', 'Potion (copy)', 'Sword']);
-    const copy = a.items![1];
+    const copy = a.statFields![4];
     expect(JSON.stringify(copy.onUse)).toContain(hp.id);
-    expect(copied).toEqual(['“Potion” item']);
+    expect(copied).toEqual(['“Potion” token']);
     expect(isRpg(added) && JSON.stringify(a.worlds!.find((w) => w.id === added.world))).toContain(copy.id);
     // Brought again from the same place, it uses the same copies (one world, one shop, one copy of the Potion).
     addBundledRound(a, bundleRound(quest, quest.rounds[0]));
-    expect([a.worlds!.length, a.shops!.length, a.items!.length, a.statFields!.length]).toEqual([2, 1, 3, 3]);
+    expect([a.worlds!.length, a.shops!.length, a.statFields!.length]).toEqual([2, 1, 6]);
     // Another game's dungeon has the same Potion but for its id: this game's own is used.
     const other = newGame();
     other.rounds.push(dungeonRound(other));
     const more: string[] = [];
     addBundledRound(a, bundleRound(other, other.rounds[0]), undefined, undefined, undefined, more);
-    expect(a.items!.length).toBe(3);
+    expect(a.statFields!.length).toBe(6);
     expect(more).toEqual(['Potion']);
   });
 
-  it('Keep in game brings along the items, shops and files a kept screen uses that the editor’s game hasn’t got', () => {
+  it('Keep in game brings along the tokens, shops and files a kept screen uses that the editor’s game hasn’t got', () => {
     const editor = newGame();
     editor.rounds.push(miniQuestRound(editor));
     const play = clone(editor) as Game;
     const world = play.worlds![0];
     const village = world.maps[0].screens[0];
-    // Made during the show: an item, a shop selling it, and a character with a picture who runs that shop.
-    play.items!.push({ id: 'i3', name: 'Item 3', stackable: true });
+    // Made during the show: a token, a shop selling it, and a character with a picture who runs that shop.
+    play.statFields!.push({ id: 'i3', name: 'Token 3', type: 'number', start: 0, min: 0, audience: 'sheet', price: 2 });
     play.shops!.push({ id: 'sh2', name: 'Character’s shop', currency: play.shops![0].currency, stock: [{ item: 'i3', qty: null }] });
     play.media.push({ id: 'pic', name: 'pic.png', mime: 'image/png', size: 1, kind: 'image' });
     village.slide.elements.push({ ...newImageEl('pic'), role: { class: 'npc', shop: 'sh2' } });
     const ref = { map: world.maps[0].id, screen: village.id };
     expect(keepScreen(play, editor, world.id, ref, undefined, (kept) => bringAlong(play, editor, kept))).toBe(
-      'Kept “Village” in the game, with item “Item 3”, shop “Character’s shop” and 1 file',
+      'Kept “Village” in the game, with token “Token 3”, shop “Character’s shop” and 1 file',
     );
-    expect([editor.items!.at(-1)!.id, editor.shops!.at(-1)!.id, editor.media.at(-1)!.id]).toEqual(['i3', 'sh2', 'pic']);
+    expect([editor.statFields!.at(-1)!.id, editor.shops!.at(-1)!.id, editor.media.at(-1)!.id]).toEqual(['i3', 'sh2', 'pic']);
     // Kept again: nothing more to bring.
     expect(keepScreen(play, editor, world.id, ref, undefined, (kept) => bringAlong(play, editor, kept))).toBe('Kept “Village” in the game');
   });
@@ -366,5 +368,30 @@ describe('🎭 deals between games (Import rounds…)', () => {
     expect(addDealFrom(b, a, a.deals![0], copied, ids, merged)).toBeNull();
     expect(JSON.stringify(b)).toBe(before);
     expect([copied, merged, ids.size]).toEqual([[], [], 0]);
+  });
+});
+
+describe('an undo history goes on after an update (migrationKeeps)', () => {
+  it('a game saved before tokens with none of them: only the stamp changes, so its history is kept', () => {
+    const saved = JSON.parse(JSON.stringify(migrateGame(newGame()))) as Record<string, unknown>;
+    // (As the app before tokens saved it: no stamp.)
+    delete saved.tokensVersion;
+    const plain = JSON.stringify(saved);
+    const game = migrateGame(JSON.parse(plain));
+    expect(game.tokensVersion).toBe(1);
+    expect(migrationKeeps(game, plain)).toBe(true);
+  });
+
+  it('one with items: they become tokens, so its history starts again', () => {
+    const saved = JSON.parse(JSON.stringify(migrateGame(newGame()))) as Record<string, unknown>;
+    delete saved.tokensVersion;
+    saved.items = [{ id: 'potion', name: 'Potion', price: 5 }];
+    const plain = JSON.stringify(saved);
+    expect(migrationKeeps(migrateGame(JSON.parse(plain)), plain)).toBe(false);
+  });
+
+  it('a game saved with the stamp, and nothing to bring up to date: kept', () => {
+    const plain = JSON.stringify(migrateGame(newGame()));
+    expect(migrationKeeps(migrateGame(JSON.parse(plain)), plain)).toBe(true);
   });
 });

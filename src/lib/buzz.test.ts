@@ -68,7 +68,10 @@ import {
   practiceLine,
   practiceRows,
 } from './buzz';
-import { CARDS_MAX, phoneView, OLD_FILE_LIMITS } from './buzzproto';
+import { CARDS_MAX, cleanSheets, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES } from './buzzproto';
+import { lockSeatsHint, phoneSheet, sheetsFor } from './phonesheet';
+import { newStatField, setShown, setStat } from './toolset';
+import { giveToken, makeUpToken, wearToken } from './tokens';
 import { phoneCard } from './phonecard';
 import { sendCard, sendCardAgain, sentCardId } from './sentcards';
 
@@ -1630,5 +1633,234 @@ describe('🔔 Test the buzzers (practice rows)', () => {
   });
   it('nobody buzzed yet: every phone in the room is flagged', () => {
     expect(practiceRows(players.slice(0, 2), [], ['a', 'b']).every((r) => r.silent)).toBe(true);
+  });
+});
+
+describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostState.sheets)', () => {
+  const SECRET = 'Zorblax';
+  function setup() {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b' },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+    ];
+    game.statFields = [
+      { ...newStatField('Tickets'), id: 'tix', symbol: '🎟', audience: 'hud', start: 2 },
+      { ...newStatField('HP'), id: 'hp', audience: 'hud', display: 'bar', start: 7, max: 10 },
+      { ...newStatField('Ring'), id: 'ring', symbol: '💍', audience: 'holder', spendCost: 1 },
+      { ...newStatField(`${SECRET} meter`), id: 'doom', audience: 'hidden', start: 4, hostNotes: 'the hidden plan' },
+      { ...newStatField('Helmet'), id: 'helm', symbol: '⛑', audience: 'sheet', spendCost: 0, wearable: { slot: 'head' }, price: 30 },
+      { ...newStatField('Potion'), id: 'pot', audience: 'sheet', spendCost: 1, onUse: [{ id: 'u', do: 'score', amount: 5 }] },
+      { ...newStatField('Mario'), id: 'mario', audience: 'sheet', unique: true, max: 1 },
+      { ...newStatField('Class', 'text'), id: 'cls', audience: 'sheet' },
+      { ...newStatField('Cursed', 'checkbox'), id: 'cur', audience: 'hud' },
+      { ...newStatField(`${SECRET} plan`, 'text'), id: 'plan', audience: 'hidden' },
+      { ...newStatField('Pot'), id: 'bank', symbol: '🏦', owner: 'game', audience: 'hud', start: 100 },
+      { ...newStatField('HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', audience: 'hud', start: 50 },
+      { ...newStatField(`${SECRET} boss`), id: 'bossDoom', owner: 'game', audience: 'hidden', start: 9 },
+    ];
+    const session = newSession(game);
+    setStat(session, 'b', game.statFields[2], 1);
+    setStat(session, 'a', game.statFields[4], 2);
+    wearToken(game, session, 'a', game.statFields[4]);
+    setStat(session, 'a', game.statFields[5], 1);
+    setStat(session, 'a', game.statFields[6], 1);
+    setStat(session, 'a', game.statFields[7], 'Bard');
+    setStat(session, 'b', game.statFields[3], 6);
+    return { game, session };
+  }
+
+  it('a seat’s tokens (held ones while held, and said to be things), then its stats, then the game’s and opponents’ tokens everyone sees', () => {
+    const { game, session } = setup();
+    expect(phoneSheet(game, session, 'a')).toEqual([
+      { kind: 'token', name: 'Tickets', value: '2', symbol: '🎟', qty: 2 },
+      { kind: 'token', name: 'HP', value: '7 / 10', qty: 7 },
+      { kind: 'token', name: 'Helmet', value: '2', symbol: '⛑', qty: 2, worn: 1, thing: true },
+      { kind: 'token', name: 'Potion', value: '1', qty: 1, thing: true },
+      { kind: 'token', name: 'Mario', value: '', qty: 1 },
+      { kind: 'stat', name: 'Class', value: 'Bard' },
+      { kind: 'stat', name: 'Cursed', value: 'No' },
+      { kind: 'token', name: 'Pot', value: '100', symbol: '🏦', qty: 100, group: 'game' },
+      { kind: 'token', name: 'The Boss: HP', value: '50', qty: 50, group: 'game' },
+    ]);
+  });
+
+  it('a holder-only token goes to its holder’s phone only; a host-only one to none, nor its host notes', () => {
+    const { game, session } = setup();
+    expect(phoneSheet(game, session, 'b').map((r) => r.name)).toEqual(['Tickets', 'HP', 'Ring', 'Cursed', 'Pot', 'The Boss: HP']);
+    expect(phoneSheet(game, session, 'a').map((r) => r.name)).not.toContain('Ring');
+    const all = JSON.stringify(sheetsFor(game, session, ['a', 'b']));
+    expect(all).not.toContain(SECRET);
+    expect(all).not.toContain('hidden plan');
+    expect(all).not.toMatch(/"price"|"onUse"|"icon"|"description"|"hostNotes"/);
+  });
+
+  it('a token made up during the show shows only while held; one shown on the plates mid-show shows to everyone', () => {
+    const { game, session } = setup();
+    const made = makeUpToken(session, 'Banana');
+    expect(phoneSheet(game, session, 'a').some((r) => r.name === 'Banana')).toBe(false);
+    giveToken(game, session, 'a', made, 3);
+    expect(phoneSheet(game, session, 'a')).toContainEqual({ kind: 'token', name: 'Banana', value: '3', qty: 3 });
+    expect(phoneSheet(game, session, 'b').some((r) => r.name === 'Banana')).toBe(false);
+    // The host shows 🔒 Zorblax on the plates: now everyone’s phone sees their own; hidden again, nobody’s does.
+    expect(setShown(game, session, 'doom', true)).toBe(true);
+    expect(phoneSheet(game, session, 'b')).toContainEqual({ kind: 'token', name: `${SECRET} meter`, value: '6', qty: 6 });
+    expect(setShown(game, session, 'doom', false)).toBe(true);
+    expect(JSON.stringify(sheetsFor(game, session, ['a', 'b']))).not.toContain(SECRET);
+  });
+
+  it('the sentinel: no host-only token’s or stat’s name in the room’s state, and phone A never gets B’s sheet', () => {
+    const { game, session } = setup();
+    const sheets = sheetsFor(game, session, ['a', 'b']);
+    const st = hostState(game, session, newBuzz(), 0, { sheets });
+    expect(JSON.stringify(st)).not.toContain(SECRET);
+    expect(Object.keys(st.sheets ?? {})).toEqual(['a', 'b']);
+    const a = phoneView(st, 'a');
+    expect(a.sheet).toEqual(sheets!.a);
+    expect(JSON.stringify(a)).not.toContain('Ring');
+    expect(phoneView(st, 'b').sheet?.some((r) => r.name === 'Ring')).toBe(true);
+    expect(phoneView(st, null).sheet).toBeUndefined();
+    expect(phoneView(st, 'z').sheet).toBeUndefined();
+    // (A copy: what one phone is given can't change another's.)
+    a.sheet![0].name = 'changed';
+    expect(st.sheets!.a[0].name).toBe('Tickets');
+  });
+
+  it('a seat not in the game is never sent; a game of points alone sends no sheets at all', () => {
+    const { game, session } = setup();
+    expect(Object.keys(sheetsFor(game, session, ['a', 'ghost']) ?? {})).toEqual(['a']);
+    const st = hostState(game, session, newBuzz(), 0, { sheets: { ...sheetsFor(game, session, ['a']), ghost: [{ kind: 'stat', name: 'x', value: 'y' }] } });
+    expect(Object.keys(st.sheets ?? {})).toEqual(['a']);
+    const plain = jeopardyGame();
+    plain.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const s2 = newSession(plain);
+    expect(sheetsFor(plain, s2, ['a'])).toBeNull();
+    expect(hostState(plain, s2, newBuzz(), 0, { sheets: sheetsFor(plain, s2, ['a']) })).not.toHaveProperty('sheets');
+    expect(ROOM_FEATURES).toContain('sheets');
+  });
+
+  it('cleanSheets: known fields only, strings clipped, whole counts, rows and bytes capped', () => {
+    expect(
+      cleanSheets(
+        {
+          a: [
+            { kind: 'token', name: '  Gold  ', value: '12', symbol: '🪙', qty: 12, worn: 0, hostNotes: 'x', group: 'game' },
+            { kind: 'token', name: 'Bad', value: '1', qty: -1, worn: 1.5 },
+            { kind: 'secret', name: 'x', value: 'y' },
+            { kind: 'stat', name: '', value: 'y' },
+            'junk',
+          ],
+          b: 'junk',
+          z: [{ kind: 'stat', name: 'Foreign', value: 'y' }],
+        },
+        ['a', 'b'],
+      ),
+    ).toEqual({
+      a: [
+        { kind: 'token', name: 'Gold', value: '12', symbol: '🪙', qty: 12, group: 'game' },
+        { kind: 'token', name: 'Bad', value: '1' },
+      ],
+    });
+    const long = cleanSheets({ a: [{ kind: 'stat', name: 'n'.repeat(500), value: 'v'.repeat(500) }] }, ['a'])!.a[0];
+    expect(long.name.length).toBeLessThanOrEqual(40);
+    expect(long.value.length).toBeLessThanOrEqual(60);
+    const rows = Array.from({ length: 60 }, (_, i) => ({ kind: 'stat', name: `Stat ${i}`, value: 'v'.repeat(50) }));
+    expect(cleanSheets({ a: rows }, ['a'])!.a).toHaveLength(SHEET_ROWS_MAX);
+    // Over the limit (in UTF-8 bytes: “é” is two), every seat of 24 keeps an even share, its first rows.
+    const seats = Array.from({ length: 24 }, (_, i) => `seat${i}`);
+    const wide = rows.map((r) => ({ ...r, value: 'é'.repeat(50) }));
+    const big = cleanSheets(Object.fromEntries(seats.map((id) => [id, wide])), seats)!;
+    expect(new TextEncoder().encode(JSON.stringify(big)).length).toBeLessThanOrEqual(SHEETS_BYTES);
+    expect(Object.keys(big)).toEqual(seats);
+    for (const id of seats) expect(big[id][0].name).toBe('Stat 0');
+    expect(new Set(seats.map((id) => big[id].length)).size).toBe(1);
+    // (Under it, all of them.)
+    expect(cleanSheets({ a: rows.slice(0, 3), b: rows.slice(0, 3) }, ['a', 'b'])!.b).toHaveLength(3);
+    // What a seat keeps goes by its own rows and how many seats there are, never by the others' (private) rows: Bob's
+    // sheet growing never trims Ann's.
+    // (Ann's alone is over her share of two seats: trimmed the same whatever Bob has.)
+    const ann = (bob: unknown[]) => cleanSheets({ a: wide, b: bob }, ['a', 'b'])!.a;
+    expect(ann([]).length).toBeLessThan(wide.length);
+    expect(ann([])).toEqual(ann(wide));
+    expect(ann(wide.slice(0, 1))).toEqual(ann(wide));
+    // (Within her share, all of hers, whatever Bob has.)
+    expect(cleanSheets({ a: wide.slice(0, 20), b: wide }, ['a', 'b'])!.a).toHaveLength(20);
+    expect(cleanSheets(null, ['a'])).toBeUndefined();
+    expect(cleanSheets({ a: [] }, ['a'])).toBeUndefined();
+  });
+
+  it('the bytes go to the seats with a phone (each given a sheet, an empty one too), not every seat in the game', () => {
+    const rows = Array.from({ length: 40 }, (_, i) => ({ kind: 'stat', name: `Stat ${i}`, value: 'é'.repeat(50) }));
+    const seats = Array.from({ length: 24 }, (_, i) => `seat${i}`);
+    // A 24-seat game with one phone in: its sheet gets the whole room's share, not a 24th of it.
+    const one = cleanSheets({ seat0: rows }, seats)!.seat0;
+    const evenOf24 = cleanSheets(Object.fromEntries(seats.map((id) => [id, rows])), seats)!.seat0;
+    expect(one.length).toBeGreaterThan(evenOf24.length * 10);
+    // Two phones in, one of them holding nothing: Ann's share is half the room's whatever Bob holds (his rows are private).
+    const ann = (bob: unknown[]) => cleanSheets({ seat0: rows, seat1: bob }, seats)!.seat0;
+    expect(ann([])).toEqual(ann(rows));
+    expect(ann([]).length).toBeLessThan(one.length);
+    expect(ann([]).length).toBeGreaterThan(evenOf24.length * 5);
+    // The room's total stays within its limit, however many seats have a phone.
+    for (const n of [1, 2, 5, 24]) {
+      const got = cleanSheets(Object.fromEntries(seats.slice(0, n).map((id) => [id, rows])), seats)!;
+      expect(new TextEncoder().encode(JSON.stringify(got)).length).toBeLessThanOrEqual(SHEETS_BYTES);
+    }
+  });
+
+  it('sheetsFor shares by the seats with a phone; hostState and the room, cleaning it again, leave out nothing more', () => {
+    const { game, session } = setup();
+    // (A big game, Ann's sheet long: 22 more players, only Ann's and Bob's phones in.)
+    for (let i = 0; i < 22; i++) {
+      game.players.push({ id: `p${i}`, name: `P${i}`, color: '#4f7cff' });
+      session.players.push({ id: `p${i}`, name: `P${i}`, color: '#4f7cff', startScore: 0 });
+    }
+    for (let i = 0; i < 30; i++) {
+      const f = { ...newStatField(`Badge ${i} ${'é'.repeat(20)}`, 'text'), id: `bdg${i}`, audience: 'sheet' as const };
+      game.statFields!.push(f);
+      setStat(session, 'a', f, 'é'.repeat(50));
+    }
+    const sheets = sheetsFor(game, session, ['a', 'b'])!;
+    const fromAll = sheetsFor(
+      game,
+      session,
+      game.players.map((p) => p.id),
+    )!;
+    expect(sheets.a.length).toBeGreaterThan(fromAll.a.length);
+    expect(hostState(game, session, newBuzz(), 0, { sheets }).sheets).toEqual(sheets);
+    expect(
+      cleanSheets(
+        hostState(game, session, newBuzz(), 0, { sheets }).sheets,
+        game.players.map((p) => p.id),
+      ),
+    ).toEqual(sheets);
+    // (Ann alone with a phone: the room's whole share is hers.)
+    expect(sheetsFor(game, session, ['a'])!.a.length).toBeGreaterThan(sheets.a.length);
+  });
+
+  it('🔒 Lock seats is worth a hint: a holder-only token, phone buzzers on, a room up, its seats open', () => {
+    const { game, session } = setup();
+    session.remote = { code: 'ABCD', hostToken: 't', base: 'https://buzz.test' };
+    expect(lockSeatsHint(game, session, true)).toBe(true);
+    expect(lockSeatsHint(game, session, false)).toBe(false);
+    session.remote.locked = true;
+    expect(lockSeatsHint(game, session, true)).toBe(false);
+    session.remote.locked = undefined;
+    // (No holder-only token or stat: nothing to peek at.)
+    const ring = game.statFields!.find((f) => f.id === 'ring')!;
+    ring.audience = 'sheet';
+    expect(lockSeatsHint(game, session, true)).toBe(false);
+    // (A holder-only stat counts as much as a token.)
+    game.statFields!.find((f) => f.id === 'cls')!.audience = 'holder';
+    expect(lockSeatsHint(game, session, true)).toBe(true);
+    // (Shown on the plates for this show, it's everyone's now: nothing left to peek at.)
+    game.statFields!.find((f) => f.id === 'cls')!.audience = 'sheet';
+    ring.audience = 'holder';
+    expect(setShown(game, session, 'ring', true)).toBe(true);
+    expect(lockSeatsHint(game, session, true)).toBe(false);
+    // (No room up: no seats to lock.)
+    expect(setShown(game, session, 'ring', false)).toBe(true);
+    delete session.remote;
+    expect(lockSeatsHint(game, session, true)).toBe(false);
   });
 });

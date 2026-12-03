@@ -17,7 +17,7 @@
   import SlideView from '../../lib/slide/SlideView.svelte';
   import AvatarToken from '../../lib/rpg/AvatarToken.svelte';
   import { activeParty, DIR_VEC, findIn, focusRef, neverShown, occupiedScreens, screenElements, screenSlide, worldById } from '../../lib/rpg';
-  import { wornItems } from '../../lib/toolset';
+  import { wornTokens } from '../../lib/tokens';
   import { boxNext, dragGhost, dropHover, dropTarget } from '../dragdrop.svelte';
   import {
     avatarRange,
@@ -62,7 +62,7 @@
     onavatar?: (playerId: string, drop?: AvatarDrop) => void;
     /** Host: an object was dragged to a new spot on its screen. */
     onobjectmove?: (elId: string, at: { x: number; y: number }) => void;
-    /** Host: an item or currency object was dropped on a player (they pick it up). */
+    /** Host: a pile of tokens was dropped on a player (they pick it up). */
     onpickup?: (elId: string, playerId: string) => void;
     /** Host: selected players and objects were dragged together to new spots on their screen (by id). */
     ongroupmove?: (players: Record<string, { x: number; y: number }>, objects: Record<string, { x: number; y: number }>) => void;
@@ -177,7 +177,7 @@
   /**
    * What the host is dragging (an avatar or an object), where it is now on its screen, and what goes with it: pressed
    * while it's selected, the rest of the selection on its screen (players and objects) moves with it by as much.
-   * `pick`: an item or currency dragged on its own, which can be dropped on a player.
+   * `pick`: a pile of tokens dragged on its own, which can be dropped on a player.
    */
   type Drag = {
     kind: 'avatar' | 'object';
@@ -349,11 +349,11 @@
     if ((!movable(el) || ((e.altKey || boxNext.on) && boxOK(e))) && pressOn(e, { kind: 'object', id: el.id })) return;
     capture(e);
     const group = withGroup('object', el.id);
-    const pick = !!onpickup && (el.role?.class === 'item' || el.role?.class === 'currency') && group.players.length + group.objects.length === 1;
+    const pick = !!onpickup && el.role?.class === 'item' && group.players.length + group.objects.length === 1;
     drag = { kind: 'object', id: el.id, sx: e.clientX, sy: e.clientY, ox: el.x, oy: el.y, x: el.x, y: el.y, moved: false, pick, ...group };
   }
 
-  /** The player a dragged item or pile of currency is over (their avatar, or their card on the stats strip). */
+  /** The player a dragged pile of tokens is over (their avatar, or their card on the stats strip). */
   const pickerOver = (e: PointerEvent) =>
     drag?.pick ? dropTarget(e.clientX, e.clientY, '[data-player-id]', e.currentTarget as Element)?.dataset.playerId : undefined;
 
@@ -570,7 +570,7 @@
         aria-pressed={hostCopy ? selectedObjects.includes(el.id) : undefined}
         aria-label="Object: {objectName(el)}"
         title="{objectName(el)}: click for its card, Shift+click to select it (selected players and objects drag together), {movable(el)
-          ? `drag to move it${el.role?.class === 'item' || el.role?.class === 'currency' ? ' (onto a player: they pick it up)' : ''}`
+          ? `drag to move it${el.role?.class === 'item' ? ' (onto a player: they pick it up)' : ''}`
           : 'drag on it to draw a box'}"
       ></button>
     {/each}
@@ -595,7 +595,7 @@
       onpointercancel={dragCancel}
       role="presentation"
     >
-      <AvatarToken player={p} size={120} worn={wornItems(game, session, p.id)} />
+      <AvatarToken player={p} size={120} worn={wornTokens(game, session, p.id)} />
     </div>
   {/each}
 {/snippet}
@@ -827,7 +827,7 @@
     filter: grayscale(1) brightness(0.7);
     transform: translate(-50%, -50%) rotate(90deg);
   }
-  /* Selected (the host's copy in dual mode only), or what a dragged item would go to. */
+  /* Selected (the host’s copy in dual mode only), or what a dragged pile of tokens would go to. */
   .avatar.picked::before,
   .avatar.outlined::before,
   .avatar.drop-on::before {

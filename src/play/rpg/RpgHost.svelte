@@ -2,7 +2,7 @@
   The host's controls for an RPG round (games-maker spec §10.2), the pad first at every height: the parties, a shop and
   the map on stream; the selection line; the movement pad and the minimap; the tool on the stage (a shop, a wheel, a
   question) and the card of the object clicked on the stage (or every object here); ✎ Improvise (editing the screen,
-  new screens and looks, text, drawing), folded once the host folds it; then each player's stats and inventory.
+  new screens and looks, text, drawing), folded once the host folds it; then each player's tokens and stats.
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack, type Snippet } from 'svelte';
@@ -48,8 +48,9 @@
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { addMediaFile } from '../../lib/media.svelte';
   import { nameList } from '../../lib/session';
-  import { lastAction, logged, stepText, wornItems } from '../../lib/toolset';
+  import { lastAction, logged, stepText, wornTokens } from '../../lib/toolset';
   import { bringAlong } from '../../lib/roundcopy';
+  import { liveGame } from '../../lib/visibility';
   import MapView from './MapView.svelte';
   import ObjectCard from './ObjectCard.svelte';
   import { playerCards } from './PlayerCard.svelte';
@@ -324,9 +325,12 @@
     if (app.game.id !== game.id) return void toast('The editor has a different game open, so there’s nowhere to keep it');
     const w = world;
     const name = w.maps.find((m) => m.id === ref.map)?.screens.find((s) => s.id === ref.screen)?.name ?? 'the screen';
-    // (With the items, shops and files it uses that the editor's game hasn't got: made during the show.)
+    // (With the tokens, shops and files it uses that the editor's game hasn't got: made during the show. From the show's
+    // live game, so a pile dropped while its token was shown on the plates is known as dropped, and kept as the game has it.)
     toast(
-      step(`Kept “${name}” from the show`, () => keepScreen(game, app.game, w.id, ref, st, (kept) => bringAlong(game, app.game, kept)), { during: 'play' }),
+      step(`Kept “${name}” from the show`, () => keepScreen(liveGame(game, session), app.game, w.id, ref, st, (kept) => bringAlong(game, app.game, kept)), {
+        during: 'play',
+      }),
       4000,
     );
   }
@@ -806,7 +810,7 @@
       {/if}
     </div>
 
-    <!-- The players, one compact line: a click selects, 👥 opens 👥 Players at their stats and items (I: the selected
+    <!-- The players, one compact line: a click selects, 👥 opens 👥 Players at their tokens and stats (I: the selected
          player's). -->
     <div class="row who" data-rpg-players>
       <span class="muted small">{ctx.teams ? 'Teams' : 'Players'}:</span>
@@ -826,8 +830,8 @@
             title="Key {i + 1} · right-click for their menu · drag onto a party to join it">{pl.name}</button
           ><button
             class="ghost small card"
-            aria-label="{pl.name}’s stats & items"
-            title="{pl.name}’s stats and items, in 👥 Players (I)"
+            aria-label="{pl.name}’s tokens & stats"
+            title="{pl.name}’s tokens and stats, in 👥 Players (I)"
             onclick={() => (playerCards.ask = pl.id)}>👥</button
           >
         </span>
@@ -844,7 +848,7 @@
           {#each session.players.filter((pl) => st.positions[pl.id]?.screen === scr.id && !st.positions[pl.id]?.hidden) as pl (pl.id)}
             {@const pos = st.positions[pl.id]}
             <div class="pad-token" style:left="{pos.x}px" style:top="{pos.y}px">
-              <AvatarToken player={pl} size={120} worn={wornItems(game, session, pl.id)} />
+              <AvatarToken player={pl} size={120} worn={wornTokens(game, session, pl.id)} />
             </div>
           {/each}
         </Stage>

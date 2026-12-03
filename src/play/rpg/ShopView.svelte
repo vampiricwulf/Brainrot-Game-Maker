@@ -1,17 +1,17 @@
 <!--
   A shop for the audience: its wares, prices, what's sold out, and who's shopping. In the host's window a ware can be
   clicked to buy it for the buyer, and right-clicked for its menu (🛒 Buy for each player, 📦 Change the stock…:
-  the game screen's, through data-ware). It's the stage: a 🔒 secret ware is "🔒 Item 1" (no name, picture or
-  description), and a 🔒 host-only currency's balance is •••. On a board, with the score plates in sight under it
-  (`plates`), it says who's shopping without their balance when their plate already shows it (the score, or the counter
-  it charges on their plate).
+  the game screen's, through data-ware). It's the stage: a 🔒 ware viewers don't see is "🔒 Token 1" (no name, picture
+  or description), and a price or a balance in a 🔒 token is •••. As the show has the tokens (liveGame: one shown on the
+  plates mid-show is seen). On a board, with the score plates in sight under it (`plates`), it says who's shopping
+  without their balance when their plate already shows it (the score, or the token it charges on their plate).
 -->
 <script lang="ts">
   import { textOn } from '../../lib/colors';
   import { mediaUrls } from '../../lib/media.svelte';
   import type { Game, Session } from '../../lib/model';
-  import { balance, formatPrice, headlineField, itemDef, plateThings, shopCurrency, shopPrice, stockLeft } from '../../lib/toolset';
-  import { itemSeenBy, maskedItemLabel, MASK, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
+  import { balance, formatPrice, headlineField, plateThings, shopCurrency, shopPrice, shownStock, wareOf } from '../../lib/toolset';
+  import { liveGame, maskedTokenLabel, MASK, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
 
   let {
     game,
@@ -21,15 +21,18 @@
     onbuy,
     plates = false,
   }: { game: Game; session: Session; shopId: string; buyer?: string; onbuy?: (itemId: string) => void; plates?: boolean } = $props();
+  const live = $derived(liveGame(game, session));
   const shop = $derived(game.shops?.find((s) => s.id === shopId));
   const who = $derived(session.players.find((p) => p.id === buyer));
-  const cur = $derived(shop ? shopCurrency(game, shop) : 'score');
-  /** The buyer's plate, in sight under the shop, already shows what they pay with: the score, or that counter. */
+  const cur = $derived(shop ? shopCurrency(live, shop) : 'score');
+  /** The buyer's plate, in sight under the shop, already shows what they pay with: the score, or that token. */
   const onPlate = $derived.by(() => {
     if (!plates || !who) return false;
     if (cur === 'score') return true;
-    return headlineField(game, session)?.id === cur.id || plateThings(game, session, who.id).some((t) => t.kind === 'stat' && t.id === cur.id);
+    return headlineField(game, session)?.id === cur.id || plateThings(game, session, who.id).some((t) => t.kind === 'token' && t.id === cur.id);
   });
+  /** A ware's emoji, when its symbol is one (not a letter, a digit or a currency sign). */
+  const emojiOf = (symbol: string | undefined): string | undefined => (symbol && !/^[\p{L}\p{N}\p{Sc}]/u.test(symbol) ? symbol : undefined);
 </script>
 
 {#if shop}
@@ -39,19 +42,20 @@
       <div class="who">
         <span class="nm-chip" style:background={who.color} style:color={textOn(who.color)}>{who.name}</span>
         {#if onPlate}is shopping{:else}has {cur === 'score' || statSeenBy(cur, STAGE_VIEWER, who.id)
-            ? formatPrice(game, shop, balance(game, session, shop, who.id))
+            ? formatPrice(live, shop, balance(live, session, shop, who.id), STAGE_VIEWER, who.id)
             : MASK}{/if}
       </div>
     {/if}
     <div class="wares">
-      <!-- (An item listed twice, in a save from before the editor prevented it, shows once.) -->
+      <!-- (A token listed twice, in a save from before the editor prevented it, shows once.) -->
       {#each shop.stock as s, i (i)}
-        {@const def = itemDef(game, s.item)}
-        {@const left = stockLeft(session, shop, s.item, game)}
+        {@const def = wareOf(live, shop, s.item)}
         {#if def && shop.stock.findIndex((x) => x.item === s.item) === i}
+          {@const seen = statSeenBy(def, STAGE_VIEWER)}
+          <!-- (A 🔒 one of a kind: never SOLD OUT because someone holds it, which would say so.) -->
+          {@const left = shownStock(session, shop, s.item, game, !seen)}
           {@const out = left !== null && left <= 0}
-          {@const seen = itemSeenBy(def, STAGE_VIEWER)}
-          {@const name = maskedItemLabel(game, def, STAGE_VIEWER)}
+          {@const name = maskedTokenLabel(live, def, STAGE_VIEWER)}
           <svelte:element
             this={onbuy ? 'button' : 'div'}
             class="ware"
@@ -64,11 +68,11 @@
             role={onbuy ? undefined : 'listitem'}
           >
             {#if seen && def.icon && mediaUrls[def.icon]}<img src={mediaUrls[def.icon]} alt="" draggable="false" />{:else}<span class="ic"
-                >{seen ? '📦' : '🔒'}</span
+                >{seen ? (emojiOf(def.symbol) ?? '💠') : '🔒'}</span
               >{/if}
             <div class="nm">{name}</div>
             {#if seen && def.description}<div class="desc">{def.description}</div>{/if}
-            <div class="price">{formatPrice(game, shop, shopPrice(game, shop, s.item))}</div>
+            <div class="price">{formatPrice(live, shop, shopPrice(live, shop, s.item))}</div>
             {#if left !== null}<div class="left">{out ? 'SOLD OUT' : `${left} left`}</div>{/if}
           </svelte:element>
         {/if}

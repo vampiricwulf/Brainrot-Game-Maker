@@ -263,7 +263,7 @@ async function boardWords(
 try {
   // ---------- A board game hosted on a touch screen, and with a mouse ----------
   section('A board game: buttons on a touch screen, keys with a mouse');
-  const tail = ' · tap a token to select them, drag it to send them';
+  const tail = ' · tap a piece to select them, drag it to send them';
   for (const [what, opts] of /** @type {[string, import('playwright-core').BrowserContextOptions][]} */ ([
     ['a phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     ['a smaller phone', { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }],
@@ -303,7 +303,7 @@ try {
     assert(!w.touch, `${what} has a mouse (hover: hover)`);
     assertEq(
       w.how,
-      'D rolls or spins, then ▶ Move (Enter) · Shift+N turn back · click a token to select them, drag it to send them',
+      'D rolls or spins, then ▶ Move (Enter) · Shift+N turn back · click a piece to select them, drag it to send them',
       `${what}: the board game's status line keeps its keys`,
     );
     assertEq(w.first, 'Ann’s turn: 🎲 Roll, then ▶ Move (or click the dice).', `${what}: the turn box's first line says click`);
@@ -314,7 +314,7 @@ try {
   const mouseStep = await boardWords(mouse, 'step');
   assertEq(
     mouseStep.how,
-    'Pick the way (→ buttons, the space, or Enter when there’s one) · Shift+N turn back · click a token to select them, drag it to send them',
+    'Pick the way (→ buttons, the space, or Enter when there’s one) · Shift+N turn back · click a piece to select them, drag it to send them',
     'with a mouse, a space at a time: its keys as before',
   );
   assertEq(mouseStep.first, 'Ann’s turn: → the way on (Enter, or click the space on the stage).', 'and its turn box says Enter');

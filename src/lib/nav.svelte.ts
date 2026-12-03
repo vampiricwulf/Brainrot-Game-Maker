@@ -98,7 +98,8 @@ export function placeKey(p: Place): string | null {
     case 'cards':
       return p.card ? `card:${p.card}` : null;
     case 'stats':
-      return p.stat ? `stat:${p.stat}` : p.item ? `item:${p.item}` : p.shop ? `shop:${p.shop}` : null;
+      // (An item of a game saved before tokens is the token with its id now.)
+      return p.stat || p.item ? `stat:${p.stat ?? p.item}` : p.shop ? `shop:${p.shop}` : null;
     case 'media':
       return p.media ? `media:${p.media}` : null;
     case 'round': {
@@ -182,7 +183,8 @@ export function resolve(game: Game, place: Place): Place | null {
         ? place
         : { tab: 'tools' };
     case 'stats': {
-      const there = place.stat ? has(game.statFields, place.stat) : place.item ? has(game.items, place.item) : !place.shop || has(game.shops, place.shop);
+      const id = place.stat ?? place.item;
+      const there = id ? has(game.statFields, id) : !place.shop || has(game.shops, place.shop);
       return there ? place : { tab: 'stats' };
     }
     case 'media':

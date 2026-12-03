@@ -66,8 +66,8 @@ export function touchedBy<T extends Box>(els: T[], a: Pt, b: Pt): T[] {
  */
 export type Catchable = { rect: { x: number; y: number; w: number; h: number }; avatar?: boolean; class?: string; locked?: boolean; neverShown?: boolean };
 
-/** The objects a box on an RPG stage catches: the things that move in play (items, money, characters, things to use). */
-export const BOX_CLASSES: readonly string[] = ['item', 'currency', 'npc', 'interactable'];
+/** The objects a box on an RPG stage catches: the things that move in play (token piles, characters, things to use). */
+export const BOX_CLASSES: readonly string[] = ['item', 'npc', 'interactable'];
 
 /** Can a box catch it at all? Players, and unlocked objects of those classes that viewers can be shown. */
 export const catchable = (t: Omit<Catchable, 'rect'>): boolean => !!t.avatar || (!t.locked && !t.neverShown && BOX_CLASSES.includes(t.class ?? ''));

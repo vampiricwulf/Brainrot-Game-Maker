@@ -15,8 +15,10 @@ import { newStatField, statNumber, statValue } from './toolset';
 function setup(): RunContext {
   const game = newGame();
   game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
-  game.statFields = [{ ...newStatField('Class', 'text'), id: 'class', start: 'Bard' }];
-  game.items = [{ id: 'potion', name: 'Potion', stackable: true }];
+  game.statFields = [
+    { ...newStatField('Class', 'text'), id: 'class', start: 'Bard' },
+    { ...newStatField('Potion'), id: 'potion', start: 0, min: 0, audience: 'sheet' },
+  ];
   return { game, session: newSession(game), live: newLive(), selected: ['a'] };
 }
 
@@ -39,28 +41,41 @@ describe('a wheel button', () => {
   });
 });
 
-describe('a 🔒 secret item in one window', () => {
-  it('a Give / Take of it says “an item” in the quiet words, and its name otherwise', () => {
+describe('a 🔒 host-only token in one window', () => {
+  const ring = { ...newStatField('Cursed ring'), id: 'ring', start: 0, min: 0, audience: 'hidden' as const };
+
+  it('a + / − of it says “a token changed” in the quiet words, and its name otherwise', () => {
     const ctx = setup();
-    ctx.game.items!.push({ id: 'ring', name: 'Cursed ring', stackable: true, secret: true });
-    const give: Action = { id: '1', do: 'item', item: 'ring', qty: 1, op: 'give', who: 'selected' };
-    expect(describeAction(ctx.game, give)).toBe('Give 1 Cursed ring');
-    expect(describeAction(ctx.game, give, undefined, false, undefined, true)).toBe('Give an item');
-    expect(describeAction(ctx.game, { ...give, op: 'take', qty: 2 }, undefined, false, undefined, true)).toBe('Take 2 items');
-    // (Not a secret one: as ever.)
-    expect(describeAction(ctx.game, { ...give, item: 'potion' }, undefined, false, undefined, true)).toBe('Give 1 Potion');
+    ctx.game.statFields!.push(ring);
+    const give: Action = { id: '1', do: 'stat', field: 'ring', op: 'add', amount: 1, who: 'selected' };
+    expect(describeAction(ctx.game, give)).toBe('Cursed ring +1');
+    expect(describeAction(ctx.game, give, undefined, false, undefined, true)).toBe('a token changed');
+    expect(describeAction(ctx.game, { ...give, amount: -2 }, undefined, false, undefined, true)).toBe('a token changed');
+    // (Not a host-only one: as ever.)
+    expect(describeAction(ctx.game, { ...give, field: 'potion' }, undefined, false, undefined, true)).toBe('Potion +1');
   });
 
-  it('a Give run with no words of the caller’s keeps “an item” for its step, and says it in one window', () => {
+  it('a + run with no words of the caller’s keeps “a token changed” for its step, and says it in one window', () => {
     const ctx = setup();
-    ctx.game.items!.push({ id: 'ring', name: 'Cursed ring', stackable: true, secret: true });
-    const give: Action = { id: '1', do: 'item', item: 'ring', qty: 2, op: 'give', who: 'selected' };
-    expect(runAction(ctx, give)).toBe('Give 2 Cursed ring: Ann');
-    expect(ctx.session.actionLog?.at(-1)).toMatchObject({ text: 'Give 2 Cursed ring (Ann)', quiet: 'Give 2 items (Ann)' });
-    expect(runAction({ ...ctx, hide: true }, give)).toBe('Give 2 items: Ann');
-    // (Not a secret one: one text.)
-    runAction({ ...ctx, hide: true }, { ...give, item: 'potion' });
+    ctx.game.statFields!.push(ring);
+    const give: Action = { id: '1', do: 'stat', field: 'ring', op: 'add', amount: 2, who: 'selected' };
+    expect(runAction(ctx, give)).toBe('Cursed ring +2: Ann');
+    expect(ctx.session.actionLog?.at(-1)).toMatchObject({ text: 'Cursed ring +2 (Ann)', quiet: 'a token changed (Ann)' });
+    expect(runAction({ ...ctx, hide: true }, give)).toBe('a token changed: Ann');
+    // (Not a host-only one: one text.)
+    runAction({ ...ctx, hide: true }, { ...give, field: 'potion' });
     expect(ctx.session.actionLog?.at(-1)?.quiet).toBeUndefined();
+  });
+
+  it('a Give of an item (a game saved before tokens, not loaded yet) gives the token of that id', () => {
+    const ctx = setup();
+    const give = { id: '1', do: 'item', item: 'potion', qty: 2, op: 'give', who: 'selected' } as Action;
+    expect(describeAction(ctx.game, give)).toBe('Potion +2');
+    expect(runAction(ctx, give)).toBe('Potion +2: Ann');
+    expect(statNumber(ctx.game, ctx.session, 'a', ctx.game.statFields![1])).toBe(2);
+    // A Take: that many off.
+    expect(runAction(ctx, { ...give, op: 'take', qty: 1 } as Action)).toBe('Potion −1: Ann');
+    expect(statNumber(ctx.game, ctx.session, 'a', ctx.game.statFields![1])).toBe(1);
   });
 
   it('points it gives keep the quiet words for the 📜 Log in one window', () => {
@@ -74,17 +89,18 @@ describe('a 🔒 secret item in one window', () => {
 describe('running buttons that point nowhere', () => {
   it('won’t write a number into a stat that isn’t a number', () => {
     const ctx = setup();
-    expect(runAction(ctx, { id: '1', do: 'stat', field: 'class', op: 'add', amount: -1, who: 'selected' })).toBe('That stat isn’t a number');
+    expect(runAction(ctx, { id: '1', do: 'stat', field: 'class', op: 'add', amount: -1, who: 'selected' })).toBe('That’s a stat, not a token');
     expect(statValue(ctx.game, ctx.session, 'a', ctx.game.statFields![0])).toBe('Bard');
   });
 
-  it('won’t give an item that was deleted (no “Mystery item”)', () => {
+  it('won’t give a token that was deleted (no “Mystery token”)', () => {
     const ctx = setup();
-    const give: Action = { id: '1', do: 'item', item: 'potion', qty: 1, op: 'give', who: 'selected' };
-    expect(runAction(ctx, give)).toBe('Give 1 Potion: Ann');
-    ctx.game.items = [];
-    expect(runAction(ctx, give)).toBe('That item no longer exists');
-    expect(ctx.session.inventories?.a).toHaveLength(1);
+    const give: Action = { id: '1', do: 'stat', field: 'potion', op: 'add', amount: 1, who: 'selected' };
+    expect(runAction(ctx, give)).toBe('Potion +1: Ann');
+    const potion = ctx.game.statFields!.pop()!;
+    expect(runAction(ctx, give)).toBe('That token no longer exists');
+    expect(runAction(ctx, { id: '2', do: 'item', item: 'potion', qty: 1, op: 'give', who: 'selected' } as Action)).toBe('That token no longer exists');
+    expect(ctx.session.stats?.a?.[potion.id]).toBe(1);
   });
 
   it('won’t send players to a deleted space or zone, or move them to a deleted screen', () => {
@@ -114,6 +130,9 @@ describe('stat buttons that change nothing', () => {
     runAction(ctx, { id: '3', do: 'stat', field: 'hp', op: 'set', amount: 0, who: 'selected' });
     expect(statValue(ctx.game, ctx.session, 'a', hp)).toBe(0);
     expect(ctx.session.actionLog).toHaveLength(1);
+    // (HP = 0 from 10 went down: that hurt.)
+    expect(ctx.live.blip?.key).toBe('hurt');
+    Object.assign(ctx.live, { blip: null });
     // Poison at 0 HP takes nothing: no Damage sound, no step. With HP left, it hurts.
     runAction(ctx, { id: '4', do: 'stat', field: 'hp', op: 'add', amount: -3, who: 'selected' });
     expect(ctx.live.blip).toBeFalsy();
@@ -365,7 +384,7 @@ describe('🤫 a card button (partner-clues spec §12.2)', () => {
     const { game, card } = party();
     const pic = newImageEl('m1');
     card.slide.elements.push(pic);
-    game.items = [{ id: 'scroll', name: 'Scroll', stackable: false, onUse: [card] }];
+    game.statFields = [{ ...newStatField('Scroll'), id: 'scroll', min: 0, audience: 'sheet', onUse: [card] }];
     expect(mediaUsage(game).get('m1')).toBe(1);
     const [copy] = copyActions([card]);
     expect(copy.do === 'card' && copy.slide.elements.map((e) => e.id)).not.toContain(pic.id);
@@ -400,7 +419,7 @@ describe('a stat button on a game or opponent counter', () => {
     expect(statNumber(ctx.game, ctx.session, 'a', ctx.game.statFields![0])).toBe(0);
   });
 
-  it('never down from play: a rule’s −5 says so and takes no step; an item’s Use (spending) lowers it', () => {
+  it('never down from play: a rule’s −5 says so and takes no step; a token’s Spend (spending) lowers it', () => {
     const ctx = counters();
     const hit: Action = { id: '1', do: 'stat', field: 'doom', op: 'add', amount: -5 };
     expect(runAction(ctx, hit)).toMatch(/never goes down/);
@@ -430,7 +449,7 @@ describe('a stat button on a game or opponent counter', () => {
     const step = ctx.session.actionLog!.at(-1)!;
     for (const words of [said, stepText(step, true), describeAction(ctx.game, grudge, undefined, false, undefined, true)]) {
       expect(words).not.toMatch(/Grudge|\d/);
-      expect(words).toContain('a counter changed');
+      expect(words).toContain('a token changed');
     }
     // (The host's own window says it.)
     expect(stepText(step, false)).toBe('Grudge +7');
@@ -493,7 +512,11 @@ describe('🔊 a sound button', () => {
   it('a cue uses no file of the game: only a file button counts where files are used', () => {
     const ctx = setup();
     const a = file(ctx);
-    ctx.game.items = [{ id: 'bell', name: 'Bell', stackable: true, onUse: [a, { ...right, media: 'boing' }] }];
+    ctx.game.statFields!.push({ ...newStatField('Bell'), id: 'bell', min: 0, audience: 'sheet', onUse: [a, { ...right, media: 'boing' }] });
     expect(mediaUsage(ctx.game).get('boing')).toBe(1);
+    // (A token's picture and its worn picture count too.)
+    ctx.game.media.push({ id: 'pic', name: 'bell.png', mime: 'image/png', size: 1, kind: 'image' });
+    ctx.game.statFields!.at(-1)!.icon = 'pic';
+    expect(mediaUsage(ctx.game).get('pic')).toBe(1);
   });
 });

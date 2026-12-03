@@ -4,7 +4,7 @@
   under it, a fork's ways, then the landing box (the passed and landed spaces' buttons). Beside the stage that part
   sits at the column's foot, by the blue button. Then the card of a space clicked on the stage; the turn order in one
   line (✎ Change unfolds it: drag to reorder, click a name for their turn, 🔀 Shuffle); ✎ Edit board, the spaces' cards,
-  what's on screen and the shops; and each player's stats and inventory. Next turn ▶ is the panel's blue button (the
+  what's on screen and the shops; and each player's tokens and stats. Next turn ▶ is the panel's blue button (the
   play screen's, goon.ts), never here.
 -->
 <script lang="ts">
@@ -18,6 +18,7 @@
   import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
   import { DragOrder } from '../../lib/dragorder.svelte';
   import { type Action, type BoardSpace, type Game, type Session } from '../../lib/model';
+  import { liveGame } from '../../lib/tokens';
   import { lastAction, logged, stepText } from '../../lib/toolset';
   import { overlayDoneAt, toolOverlay } from '../../lib/live';
   import { playerCards } from '../rpg/PlayerCard.svelte';
@@ -126,7 +127,9 @@
   /** A space's name here: in one window (on stream), a secret one not revealed yet is “?”, as on the board. */
   const shown = (id: string | undefined) => (round && bs ? spaceShown(round, bs, id, !dual) : '?');
   /** A passed or landed space's button (a Send to a secret space says “? (secret)” in one window, as its toast does). */
-  const actText = (a: Action, on: 'land' | 'pass') => describeAction(game, a, on, ctx.teams, dual ? undefined : bs);
+  /** (A button's words, as the show has its tokens: one shown on the plates mid-show by name. A step's words, kept, go by the game's: `g`.) */
+  const liveNow = $derived(liveGame(game, session));
+  const actText = (a: Action, on: 'land' | 'pass', g: Game = liveNow) => describeAction(g, a, on, ctx.teams, dual ? undefined : bs);
   /** Goes up once the round's own dice (or movement wheel) land: the slot wakes. */
   let landedTick = $state(0);
   $effect(() => {
@@ -228,7 +231,7 @@
   }
 
   function move(n: number | null, choose?: string, who?: string): void {
-    // (Nor a move: the token would go unseen, and the turn be used up.)
+    // (Nor a move: the piece would go unseen, and the turn be used up.)
     if (session.intro) return void hint(START_FIRST);
     // A whole number, at most MAX_STEPS (a typo of 100000 isn't walked).
     n = n === null ? null : clampSteps(n);
@@ -251,7 +254,7 @@
     if (needsPlayers(a, game) && !who) return void hint('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and the landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
-    const go = () => runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, bs, s, a, on, !!ctx.teams) : [`${s.name}: ${actText(a, on)}`]));
+    const go = () => runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, bs, s, a, on, !!ctx.teams) : [`${s.name}: ${actText(a, on, game)}`]));
     // (The landing's own: it counts as run, for the check before Next turn ▶.)
     toast(on === 'land' ? runLanding(game, session, s, go) : go(), 3000);
   }
@@ -495,7 +498,7 @@
         {/if}
       </div>
     {/if}
-    <!-- The players, one compact line: a click selects, 👥 opens 👥 Players at their stats and items (I: the selected
+    <!-- The players, one compact line: a click selects, 👥 opens 👥 Players at their tokens and stats (I: the selected
          player's). -->
     <div class="row who" data-board-players>
       <span class="muted small">{ctx.teams ? 'Teams' : 'Players'}:</span>
@@ -513,8 +516,8 @@
             title="Key {i + 1} · right-click for their menu">{pl.name}</button
           ><button
             class="ghost small card"
-            aria-label="{pl.name}’s stats & items"
-            title="{pl.name}’s stats and items, in 👥 Players (I)"
+            aria-label="{pl.name}’s tokens & stats"
+            title="{pl.name}’s tokens and stats, in 👥 Players (I)"
             onclick={() => (playerCards.ask = pl.id)}>👥</button
           >
         </span>

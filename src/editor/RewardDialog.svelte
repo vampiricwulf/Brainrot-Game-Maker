@@ -1,7 +1,7 @@
 <!--
   🎁 What a right answer also gives (question rewards): a row's (under its value on the Round page), a category's (under
-  its header there) or a tile's (beside its Value in the clue strip). Counters each player has their own of, added to,
-  and items given, to every player judged right, with the points or instead of them (Value 0). A tile goes by its
+  its header there) or a tile's (beside its Value in the clue strip). Tokens each player holds their own of, given to
+  every player judged right, with the points or instead of them (Value 0). A tile goes by its
   category's, else its row's, unless it has its own, or none.
 -->
 <script lang="ts">
@@ -68,7 +68,7 @@
       </div>
     {/if}
     {#if mode === 'own'}
-      <ActionListEditor bind:actions={() => actions ?? [], (v) => onchange(v?.length ? v : inherited ? [] : undefined)} reward addLabel="＋ Counter or item" />
+      <ActionListEditor bind:actions={() => actions ?? [], (v) => onchange(v?.length ? v : inherited ? [] : undefined)} reward addLabel="＋ Tokens" />
     {/if}
     <div class="modal-foot">
       <button class="primary" onclick={onclose}>Done</button>

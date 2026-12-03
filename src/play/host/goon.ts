@@ -1724,7 +1724,7 @@ function tieItems(c: GoCtx): LeftItem[] {
 
 /**
  * The board game's turn now, as the check reads it: whose, where they are, their roll (on screen, rolling, or the Steps
- * box's count), whether they moved this turn and their token is still on its way. Null outside one, or under its title card.
+ * box's count), whether they moved this turn and their piece is still on its way. Null outside one, or under its title card.
  */
 function turnOf(c: GoCtx) {
   const s = c.session;
@@ -1752,7 +1752,7 @@ function turnOf(c: GoCtx) {
     rolled: result !== null && (c.board.steps ?? result) === result,
     moved: !!id && !!last && last.playerId === id && (last.turn ?? 0) === (bs.turns ?? 0),
     last,
-    /** Their token still stepping along on stream. */
+    /** Their piece still stepping along on stream. */
     moving: !!hop && hop.playerId === id && c.now - hop.at < HOP_MS * (hop.path.length - 1),
   };
 }
@@ -1902,7 +1902,7 @@ function turnItems(c: GoCtx): LeftItem[] {
 /**
  * The turn's landing, its actions not run: every one instant, they run and the turn goes on in one click; one deciding
  * (a roll, a spin or a question whose outcome the host presses next), it's started; anything that puts something up or
- * asks who, they're run and left to play out. “Moving…” while the token is still on its way.
+ * asks who, they're run and left to play out. “Moving…” while the piece is still on its way.
  */
 function landingItems(c: GoCtx, t: Turn): LeftItem[] {
   const last = t.last;
@@ -1948,7 +1948,7 @@ function landingItems(c: GoCtx, t: Turn): LeftItem[] {
             ...(why ? { why } : {}),
             aria: `Run ${whose} actions`,
           };
-  if (t.moving) return [{ ...base, text: 'Moving…', enterSay: 'Still moving: Enter once the token is there', quick: [quick('Still moving')] }];
+  if (t.moving) return [{ ...base, text: 'Moving…', enterSay: 'Still moving: Enter once the piece is there', quick: [quick('Still moving')] }];
   const gives = all ? list.filter((a) => a.do !== 'note').map((a) => actSay(c, t, a, who)) : [];
   const text = decides
     ? `${who} landed on ${shown}: its ${decideWord(decides)} ${decides.do === 'question' ? 'hasn’t been asked' : 'hasn’t happened'}.`

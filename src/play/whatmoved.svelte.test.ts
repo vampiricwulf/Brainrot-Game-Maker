@@ -31,7 +31,9 @@ describe('what moved lately', () => {
       '⏱️ Start the countdown',
       '⋯ Tools',
       '700 px tall',
-      '👥 Their stats & items (I)',
+      '👥 Their tokens & stats (I)',
+      '▶ Spend 1',
+      '👁 Show on the plates',
       'Shift+I',
       '★ chip',
       '⏭ Pass to the next seat (Shift+P',
@@ -81,7 +83,16 @@ describe('what moved lately', () => {
       '🎁 Gives…',
     ])
       expect(editor).toContain(w);
-    expect(renames()).toEqual(expect.arrayContaining(['🗂 Open their card → 👥 Their stats & items', '🏁 Who goes first → 🏁 Roll-off']));
+    // (Never a name that's gone since: they were renamed again with tokens.)
+    for (const gone of ['Stats and counters', 'Currency → Spent in shops', '→ 🔢 Change a counter']) expect(editor).not.toContain(gone);
+    expect(editor).toContain('📊 Change a stat → 💠 Give or take tokens');
+    expect(renames()).toEqual(
+      expect.arrayContaining([
+        '🗂 Open their card → 👥 Their tokens & stats',
+        '👥 Their stats & items → 👥 Their tokens & stats',
+        '🏁 Who goes first → 🏁 Roll-off',
+      ]),
+    );
     expect(movedNew('editor', null)).toBe(true);
   });
 

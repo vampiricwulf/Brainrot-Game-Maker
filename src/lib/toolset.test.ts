@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_OWNER, migrateGame, newGame, newId, newRound, newTextEl, type BoardRound, type FinalRound, type Game, type Session, type Shop } from './model';
+import {
+  GAME_OWNER,
+  migrateGame,
+  newGame,
+  newId,
+  newRound,
+  newTextEl,
+  type BoardRound,
+  type FinalRound,
+  type Game,
+  type Session,
+  type Shop,
+  type StatField,
+} from './model';
 import { HOST_VIEWER } from './visibility';
+import { tokenCount, wearToken } from './tokens';
 import {
   applyScore,
   backToBoard,
@@ -42,19 +56,19 @@ import {
   reopenClue,
   lastAction,
   startStep,
-  giveItem,
-  inventory,
   logged,
   newStatField,
   playStep,
   redoAction,
   redoFrom,
   type Undone,
-  wornItems,
+  wornTokens,
+  wornEmoji,
   wornPlace,
   SLOT_PLACE,
   SCORE_CURRENCY,
   shopCurrency,
+  hasToSell,
   sell,
   sellPrice,
   setPicker,
@@ -62,21 +76,18 @@ import {
   setStat,
   statValue,
   stockLeft,
-  takeItem,
-  transferEntry,
   undoAction,
-  itemQty,
-  MAX_UNSTACKED,
   shopCurrencyGone,
   statColor,
   statRangeProblem,
   statRoom,
   statsProblems,
+  uniqueStarter,
   shopSells,
   STAT_PRESETS,
   setStatOwner,
   setStatType,
-  currencyFields,
+  playerTokens,
   gameFields,
   playerFields,
   statNumber,
@@ -85,11 +96,25 @@ import {
   headlineField,
 } from './toolset';
 
-/** How many of catalog item `item` a player holds (all stacks). */
-const countItem = (session: Session, playerId: string, item: string) =>
-  inventory(session, playerId)
-    .filter((e) => e.item === item)
-    .reduce((n, e) => n + e.qty, 0);
+/** How many of token `id` a player holds. */
+const countItem = (game: Game, session: Session, playerId: string, id: string) =>
+  tokenCount(
+    game,
+    session,
+    playerId,
+    game.statFields!.find((f) => f.id === id)!,
+  );
+
+/** Gives a player `n` of token `id`, as the host's ＋ would. */
+const give = (game: Game, session: Session, playerId: string, id: string, n = 1) =>
+  addStat(
+    game,
+    session,
+    playerId,
+    game.statFields!.find((f) => f.id === id)!,
+    n,
+    'host',
+  );
 
 function setup(): { game: Game; session: Session } {
   const game = newGame();
@@ -98,13 +123,14 @@ function setup(): { game: Game; session: Session } {
     { id: 'b', name: 'Bob', color: '#3cb44b' },
   ];
   const hp = { ...newStatField('HP'), id: 'hp', start: 10, min: 0, max: 10, display: 'bar' as const };
-  const gold = { ...newStatField('Gold'), id: 'gold', start: 5, min: 0, currency: true, symbol: '🪙' };
+  const gold = { ...newStatField('Gold'), id: 'gold', start: 5, min: 0, symbol: '🪙' };
   game.statFields = [hp, gold];
   game.players[0].stats = { gold: 20 }; // "Ann starts rich"
-  game.items = [
-    { id: 'potion', name: 'Potion', stackable: true, price: 4 },
-    { id: 'sword', name: 'Sword', stackable: false, price: 12, wearable: { slot: 'hand' } },
-  ];
+  // Tokens held like things: a Potion and a Sword worn in hand.
+  game.statFields.push(
+    { ...newStatField('Potion'), id: 'potion', min: 0, audience: 'sheet', price: 4 },
+    { ...newStatField('Sword'), id: 'sword', min: 0, audience: 'sheet', price: 12, wearable: { slot: 'hand' } },
+  );
   return { game, session: newSession(game) };
 }
 
@@ -143,51 +169,18 @@ describe('stats', () => {
   });
 });
 
-describe('inventory', () => {
-  it('stacks stackable items, keeps others separate, and takes and transfers them', () => {
+describe('tokens held like things', () => {
+  it('are counts: given, taken and moved by the count, never below their min nor past their max', () => {
     const { game, session } = setup();
-    giveItem(game, session, 'a', 'potion', 2);
-    giveItem(game, session, 'a', 'potion', 1);
-    giveItem(game, session, 'a', 'sword', 2);
-    giveItem(game, session, 'a', null, 1, 'A very suspicious rock');
-    expect(inventory(session, 'a').map((e) => [e.item ?? e.name, e.qty])).toEqual([
-      ['potion', 3],
-      ['sword', 1],
-      ['sword', 1],
-      ['A very suspicious rock', 1],
-    ]);
-    // Taking a sword takes one not being worn.
-    inventory(session, 'a').filter((e) => e.item === 'sword')[1].equipped = true;
-    expect(takeItem(session, 'a', 'sword', 1)).toBe(1);
-    expect(
-      inventory(session, 'a')
-        .filter((e) => e.item === 'sword')
-        .map((e) => !!e.equipped),
-    ).toEqual([true]);
-    giveItem(game, session, 'a', 'sword', 1);
-    inventory(session, 'a').splice(1, 0, inventory(session, 'a').pop()!);
-    expect(takeItem(session, 'a', 'potion', 5)).toBe(3);
-    expect(countItem(session, 'a', 'potion')).toBe(0);
-    const rock = inventory(session, 'a').find((e) => !e.item)!;
-    transferEntry(session, 'a', 'b', rock.id);
-    expect(inventory(session, 'b').map((e) => e.name)).toEqual(['A very suspicious rock']);
-    expect(inventory(session, 'a').some((e) => !e.item)).toBe(false);
-    // A single stackable item joins the other player's stack of one; a non-stackable one stays its own row.
-    giveItem(game, session, 'a', 'potion', 1);
-    giveItem(game, session, 'b', 'potion', 1);
-    transferEntry(session, 'a', 'b', inventory(session, 'a').find((e) => e.item === 'potion')!.id, undefined, game);
-    expect(
-      inventory(session, 'b')
-        .filter((e) => e.item === 'potion')
-        .map((e) => e.qty),
-    ).toEqual([2]);
-    giveItem(game, session, 'b', 'sword', 1);
-    transferEntry(session, 'a', 'b', inventory(session, 'a').find((e) => e.item === 'sword')!.id, undefined, game);
-    expect(
-      inventory(session, 'b')
-        .filter((e) => e.item === 'sword')
-        .map((e) => e.qty),
-    ).toEqual([1, 1]);
+    give(game, session, 'a', 'potion', 2);
+    give(game, session, 'a', 'potion', 1);
+    give(game, session, 'a', 'sword', 2);
+    expect([countItem(game, session, 'a', 'potion'), countItem(game, session, 'a', 'sword')]).toEqual([3, 2]);
+    give(game, session, 'a', 'potion', -5);
+    expect(countItem(game, session, 'a', 'potion')).toBe(0);
+    game.statFields![3].max = 2;
+    give(game, session, 'a', 'sword', 5);
+    expect(countItem(game, session, 'a', 'sword')).toBe(2);
   });
 });
 
@@ -207,9 +200,9 @@ describe('shops', () => {
     const { game, session } = setup();
     const s = shop('village');
     const r = buy(game, session, s, 'a', 'sword');
-    expect(r).toEqual({ ok: true, text: 'Ann bought Sword for 🪙12' });
+    expect(r).toEqual({ ok: true, text: 'Ann bought 1 Sword for 🪙12' });
     expect(statValue(game, session, 'a', game.statFields![1])).toBe(8);
-    expect(countItem(session, 'a', 'sword')).toBe(1);
+    expect(countItem(game, session, 'a', 'sword')).toBe(1);
     expect(stockLeft(session, s, 'sword')).toBe(0);
     expect(buy(game, session, s, 'a', 'sword')).toEqual({ ok: false, error: 'Sold out' });
     // Unlimited stock, and the shop's own price.
@@ -251,34 +244,32 @@ describe('shops', () => {
     const { game, session } = setup();
     const s = { ...shop('village'), buysBack: { rate: 0.5 } };
     buy(game, session, s, 'a', 'sword');
-    const sword = inventory(session, 'a').find((e) => e.item === 'sword')!;
-    expect(sell(game, session, s, 'a', sword.id)).toEqual({ ok: true, text: 'Ann sold Sword for 🪙6' });
+    expect(sell(game, session, s, 'a', 'sword')).toEqual({ ok: true, text: 'Ann sold 1 Sword for 🪙6' });
     expect(statValue(game, session, 'a', game.statFields![1])).toBe(14);
-    expect(countItem(session, 'a', 'sword')).toBe(0);
+    expect(countItem(game, session, 'a', 'sword')).toBe(0);
     expect(stockLeft(session, s, 'sword')).toBe(1);
-    giveItem(game, session, 'a', 'potion', 1);
-    const potion = inventory(session, 'a')[0];
-    expect(sell(game, session, shop('other'), 'a', potion.id)).toEqual({ ok: false, error: 'other doesn’t buy things back' });
+    give(game, session, 'a', 'potion', 1);
+    expect(sell(game, session, shop('other'), 'a', 'potion')).toEqual({ ok: false, error: 'other doesn’t buy things back' });
   });
 });
 
 describe('action log', () => {
-  it('undoes and redoes stat, item and stock changes as single steps', () => {
+  it('undoes and redoes token and stock changes as single steps', () => {
     const { game, session } = setup();
     const gold = game.statFields![1];
     logged(session, 'Ann finds treasure', () => {
       addStat(game, session, 'a', gold, 100);
-      giveItem(game, session, 'a', 'potion', 2);
+      give(game, session, 'a', 'potion', 2);
     });
     expect(session.actionLog).toHaveLength(1);
     logged(session, 'Nothing happens', () => {});
     expect(session.actionLog).toHaveLength(1); // no change, no step
     expect(undoAction(session)?.text).toBe('Ann finds treasure');
     expect(statValue(game, session, 'a', gold)).toBe(20);
-    expect(countItem(session, 'a', 'potion')).toBe(0);
+    expect(countItem(game, session, 'a', 'potion')).toBe(0);
     expect(redoAction(session)?.text).toBe('Ann finds treasure');
     expect(statValue(game, session, 'a', gold)).toBe(120);
-    expect(countItem(session, 'a', 'potion')).toBe(2);
+    expect(countItem(game, session, 'a', 'potion')).toBe(2);
     logged(session, 'x', () => addStat(game, session, 'b', gold, 1));
     expect(session.actionRedo).toEqual([]); // a new step clears redo
     expect(newId()).not.toBe(newId());
@@ -343,19 +334,20 @@ describe('action log', () => {
     const { game, session } = setup();
     const hp = game.statFields![0];
     setStat(session, 'b', hp, 5);
-    giveItem(game, session, 'b', 'potion', 2);
-    // An item's "Use": its actions log themselves, then it's used up.
-    logged(session, 'Bob uses Potion', () => {
+    give(game, session, 'b', 'potion', 2);
+    // A token's Spend: its actions log themselves, then one is spent.
+    logged(session, 'Bob spends Potion', () => {
       logged(session, 'HP +3', () => addStat(game, session, 'b', hp, 3));
       applyScore(session, game, ['b'], 100, 'Potion');
-      logged(session, 'used Potion', () => takeItem(session, 'b', 'potion', 1));
+      logged(session, 'spent Potion', () => give(game, session, 'b', 'potion', -1));
     });
     expect(session.actionLog).toHaveLength(1);
-    expect([statValue(game, session, 'b', hp), countItem(session, 'b', 'potion'), score(session, 'b')]).toEqual([8, 1, 100]);
+    const now = () => [statValue(game, session, 'b', hp), countItem(game, session, 'b', 'potion'), score(session, 'b')];
+    expect(now()).toEqual([8, 1, 100]);
     undoAction(session);
-    expect([statValue(game, session, 'b', hp), countItem(session, 'b', 'potion'), score(session, 'b')]).toEqual([5, 2, 0]);
+    expect(now()).toEqual([5, 2, 0]);
     redoAction(session);
-    expect([statValue(game, session, 'b', hp), countItem(session, 'b', 'potion'), score(session, 'b')]).toEqual([8, 1, 100]);
+    expect(now()).toEqual([8, 1, 100]);
   });
 
   it('never touches score changes made after a step (undo, or redo after a new award)', () => {
@@ -588,9 +580,9 @@ describe('Undo and Redo in play (the score log and the action log together)', ()
 });
 
 describe('shops that charge points', () => {
-  it('a 🔒 secret item bought: its words for one window say “an item”, and so do the points in the 📜 log', () => {
+  it('a 🔒 host-only token bought: its words for one window say “a token”, and so do the points in the 📜 log', () => {
     const { game, session } = setup();
-    game.items!.push({ id: 'ring', name: 'Cursed ring', stackable: false, secret: true });
+    game.statFields!.push({ ...newStatField('Cursed ring'), id: 'ring', min: 0, audience: 'hidden' });
     const shop: Shop = {
       id: 's',
       name: 'Market',
@@ -601,60 +593,67 @@ describe('shops that charge points', () => {
       ],
     };
     setScore(session, 'a', 500);
-    expect(buy(game, session, shop, 'a', 'ring')).toEqual({ ok: true, text: 'Ann bought Cursed ring for $300', quiet: 'Ann bought an item for $300' });
-    expect(session.scoreLog.at(-1)).toMatchObject({ reason: 'Bought Cursed ring (Market)', quiet: 'Bought an item (Market)' });
-    // (Not a secret one: one text.)
-    expect(buy(game, session, shop, 'a', 'sword', { price: 0 })).toEqual({ ok: true, text: 'Ann bought Sword' });
+    expect(buy(game, session, shop, 'a', 'ring')).toEqual({ ok: true, text: 'Ann bought 1 Cursed ring for $300', quiet: 'Ann bought a token for $300' });
+    expect(session.scoreLog.at(-1)).toMatchObject({ reason: 'Bought Cursed ring (Market)', quiet: 'Bought a token (Market)' });
+    // (Not a host-only one: one text.)
+    expect(buy(game, session, shop, 'a', 'sword', { price: 0 })).toEqual({ ok: true, text: 'Ann bought 1 Sword' });
   });
 
-  it('charge the score when set to, or when the game has no currency stat, and undo gives both back', () => {
+  it('charge the score when set to, or when set to none, and undo gives both back', () => {
     const { game, session } = setup();
     const shop: Shop = { id: 's', name: 'Market', currency: SCORE_CURRENCY, stock: [{ item: 'sword', price: 300, qty: null }] };
     setScore(session, 'a', 500);
     logged(session, 'buy', () => buy(game, session, shop, 'a', 'sword'));
     expect(score(session, 'a')).toBe(200);
-    expect(countItem(session, 'a', 'sword')).toBe(1);
+    expect(countItem(game, session, 'a', 'sword')).toBe(1);
     expect(buy(game, session, shop, 'a', 'sword')).toEqual({ ok: false, error: 'Short by $100' });
     // An award after the purchase stays when the purchase is undone and redone.
     applyScore(session, game, ['b'], 50, 'Clue');
     undoAction(session);
-    expect([score(session, 'a'), countItem(session, 'a', 'sword'), score(session, 'b')]).toEqual([500, 0, 50]);
+    expect([score(session, 'a'), countItem(game, session, 'a', 'sword'), score(session, 'b')]).toEqual([500, 0, 50]);
     expect(session.scoreLog.some((e) => e.reason.startsWith('Bought'))).toBe(false);
     redoAction(session);
-    expect([score(session, 'a'), countItem(session, 'a', 'sword'), score(session, 'b')]).toEqual([200, 1, 50]);
-    // No currency stat in the game: points.
-    game.statFields = [];
+    expect([score(session, 'a'), countItem(game, session, 'a', 'sword'), score(session, 'b')]).toEqual([200, 1, 50]);
+    // Set to none (no fallback to the first token): points.
     expect(shopCurrency(game, { ...shop, currency: undefined })).toBe('score');
   });
 });
 
-describe('worn items', () => {
-  it('sit where their slot puts them unless placed, and only equipped ones are worn', () => {
+describe('worn tokens', () => {
+  it('sit where their slot puts them unless placed, and only worn ones are on the avatar (unworn first when one goes)', () => {
     const { game, session } = setup();
-    const sword = game.items!.find((i) => i.id === 'sword')!;
+    const sword = game.statFields!.find((f) => f.id === 'sword')!;
     expect(wornPlace(sword.wearable!)).toEqual({ ...SLOT_PLACE.hand, rotate: 0, behind: false });
     sword.wearable = { slot: 'hand', x: 0.1, w: 1.2, rotate: 45, behind: true };
     expect(wornPlace(sword.wearable)).toEqual({ x: 0.1, y: SLOT_PLACE.hand.y, w: 1.2, rotate: 45, behind: true });
-    giveItem(game, session, 'a', 'sword', 1);
-    giveItem(game, session, 'a', 'potion', 1);
-    expect(wornItems(game, session, 'a')).toEqual([]);
-    inventory(session, 'a').find((e) => e.item === 'sword')!.equipped = true;
-    expect(wornItems(game, session, 'a').map((d) => d.id)).toEqual(['sword']);
-    // A second Sword (not stackable: its own row) worn too still shows one Sword on the avatar.
-    giveItem(game, session, 'a', 'sword', 1);
-    for (const e of inventory(session, 'a').filter((e) => e.item === 'sword')) e.equipped = true;
-    expect(inventory(session, 'a').filter((e) => e.equipped)).toHaveLength(2);
-    expect(wornItems(game, session, 'a').map((d) => d.id)).toEqual(['sword']);
+    give(game, session, 'a', 'sword', 2);
+    give(game, session, 'a', 'potion', 1);
+    expect(wornTokens(game, session, 'a')).toEqual([]);
+    expect(wearToken(game, session, 'a', sword)).toBe(true);
+    expect(wornTokens(game, session, 'a').map((d) => d.id)).toEqual(['sword']);
+    // Two worn still shows one Sword on the avatar; one taken away goes from the unworn first.
+    wearToken(game, session, 'a', sword);
+    give(game, session, 'a', 'sword', -1);
+    expect(wornTokens(game, session, 'a').map((d) => d.id)).toEqual(['sword']);
+    give(game, session, 'a', 'sword', -1);
+    expect(wornTokens(game, session, 'a')).toEqual([]);
   });
 
-  it('a 🔒 secret one worn never shows on the stage (it would name it on stream), only to the host', () => {
+  it('a 🔒 host-only one worn never shows on the stage (it would name it on stream), only to the host', () => {
     const { game, session } = setup();
-    game.items!.push({ id: 'crown', name: 'Cursed crown', stackable: false, secret: true, wearable: { slot: 'head' } });
-    giveItem(game, session, 'a', 'sword', 1);
-    giveItem(game, session, 'a', 'crown', 1);
-    for (const e of inventory(session, 'a')) e.equipped = true;
-    expect(wornItems(game, session, 'a').map((d) => d.id)).toEqual(['sword']);
-    expect(wornItems(game, session, 'a', HOST_VIEWER).map((d) => d.id)).toEqual(['sword', 'crown']);
+    const crown = { ...newStatField('Cursed crown'), id: 'crown', min: 0, audience: 'hidden' as const, wearable: { slot: 'head' as const } };
+    game.statFields!.push(crown);
+    give(game, session, 'a', 'sword', 1);
+    give(game, session, 'a', 'crown', 1);
+    wearToken(
+      game,
+      session,
+      'a',
+      game.statFields!.find((f) => f.id === 'sword')!,
+    );
+    wearToken(game, session, 'a', crown);
+    expect(wornTokens(game, session, 'a').map((d) => d.id)).toEqual(['sword']);
+    expect(wornTokens(game, session, 'a', HOST_VIEWER).map((d) => d.id)).toEqual(['sword', 'crown']);
   });
 });
 
@@ -876,59 +875,69 @@ describe('a stat’s color', () => {
 });
 
 describe('selling', () => {
-  it('sells the very entry picked (not another of the same item they wear)', () => {
+  it('sells one of the token, an unworn one first', () => {
     const { game, session } = setup();
     const s: Shop = { id: 'v', name: 'Village', currency: 'gold', stock: [], buysBack: { rate: 0.5 } };
-    giveItem(game, session, 'a', 'sword', 2);
-    const [first, second] = inventory(session, 'a');
-    second.equipped = true;
-    expect(sell(game, session, s, 'a', first.id)).toEqual({ ok: true, text: 'Ann sold Sword for 🪙6' });
-    expect(inventory(session, 'a')).toEqual([second]);
-    expect(inventory(session, 'a')[0].equipped).toBe(true);
+    const sword = game.statFields!.find((f) => f.id === 'sword')!;
+    give(game, session, 'a', 'sword', 2);
+    wearToken(game, session, 'a', sword);
+    expect(sell(game, session, s, 'a', 'sword')).toEqual({ ok: true, text: 'Ann sold 1 Sword for 🪙6' });
+    expect(countItem(game, session, 'a', 'sword')).toBe(1);
+    expect(wornTokens(game, session, 'a').map((d) => d.id)).toEqual(['sword']);
+    expect(sell(game, session, s, 'a', 'sword').ok).toBe(true);
+    expect(sell(game, session, s, 'a', 'sword')).toEqual({ ok: false, error: 'They don’t have that any more' });
   });
 
-  it('pays no more than fits under the currency’s max: at the max, the item is kept', () => {
+  it('pays no more than fits under the charged token’s max: at the max, the token is kept', () => {
     const { game, session } = setup();
     const gold = game.statFields![1];
     gold.max = 50;
     const s: Shop = { id: 'v', name: 'Village', currency: 'gold', stock: [], buysBack: { rate: 0.5 } };
-    giveItem(game, session, 'a', 'potion', 1);
+    give(game, session, 'a', 'potion', 1);
     setStat(session, 'a', gold, 50);
-    const entry = inventory(session, 'a')[0].id;
-    expect(sell(game, session, s, 'a', entry)).toEqual({ ok: false, error: 'Ann can’t carry 🪙2 more Gold (at most 🪙50)' });
-    expect([countItem(session, 'a', 'potion'), statValue(game, session, 'a', gold)]).toEqual([1, 50]);
+    expect(sell(game, session, s, 'a', 'potion')).toEqual({ ok: false, error: 'Ann can’t carry 🪙2 more Gold (at most 🪙50)' });
+    expect([countItem(game, session, 'a', 'potion'), statValue(game, session, 'a', gold)]).toEqual([1, 50]);
     setStat(session, 'a', gold, 48);
-    expect(sell(game, session, s, 'a', entry).ok).toBe(true);
-    expect([countItem(session, 'a', 'potion'), statValue(game, session, 'a', gold)]).toEqual([0, 50]);
+    expect(sell(game, session, s, 'a', 'potion').ok).toBe(true);
+    expect([countItem(game, session, 'a', 'potion'), statValue(game, session, 'a', gold)]).toEqual([0, 50]);
   });
 
-  it('doesn’t buy secret items or ones with no price', () => {
+  it('doesn’t buy host-only tokens, ones with no price, or the one it charges', () => {
     const { game, session } = setup();
-    game.items!.push({ id: 'key', name: 'Secret Key', stackable: false, secret: true, price: 10 }, { id: 'rock', name: 'Rock', stackable: false });
+    game.statFields!.push(
+      { ...newStatField('Secret Key'), id: 'key', min: 0, audience: 'hidden', price: 10 },
+      { ...newStatField('Rock'), id: 'rock', min: 0, audience: 'sheet' },
+    );
     const s: Shop = { id: 'v', name: 'Village', currency: 'gold', stock: [], buysBack: { rate: 0.5 } };
     expect(sellPrice(game, s, 'key')).toBeNull();
     expect(sellPrice(game, s, 'rock')).toBeNull();
+    expect(sellPrice(game, s, 'gold')).toBeNull();
     expect(sellPrice(game, s, 'potion')).toBe(2);
-    giveItem(game, session, 'a', 'key', 1);
-    expect(sell(game, session, s, 'a', inventory(session, 'a')[0].id)).toEqual({ ok: false, error: 'Village doesn’t buy Secret Key' });
+    give(game, session, 'a', 'key', 1);
+    expect(sell(game, session, s, 'a', 'key')).toEqual({ ok: false, error: 'Village doesn’t buy Secret Key' });
+  });
+
+  it('never sells one below its min: no pay and no stock for one they keep', () => {
+    const { game, session } = setup();
+    game.statFields!.push({ ...newStatField('Gem'), id: 'gem', min: 1, start: 1, audience: 'sheet', price: 4 });
+    const gem = game.statFields!.at(-1)!;
+    const gold = game.statFields!.find((f) => f.id === 'gold')!;
+    const s: Shop = { id: 'v', name: 'Village', currency: 'gold', stock: [{ item: 'gem', qty: 0 }], buysBack: { rate: 1 } };
+    expect(hasToSell(game, session, 'a', gem)).toBe(false);
+    const gold0 = statValue(game, session, 'a', gold);
+    expect(sell(game, session, s, 'a', 'gem')).toEqual({ ok: false, error: 'They don’t have that any more' });
+    expect([statValue(game, session, 'a', gem), statValue(game, session, 'a', gold), stockLeft(session, s, 'gem', game)]).toEqual([1, gold0, 0]);
+    setStat(session, 'a', gem, 2);
+    expect(hasToSell(game, session, 'a', gem)).toBe(true);
+    expect(sell(game, session, s, 'a', 'gem').ok).toBe(true);
+    expect([statValue(game, session, 'a', gem), stockLeft(session, s, 'gem', game)]).toEqual([1, 1]);
+    // No min: any one they have.
+    delete gem.min;
+    expect(hasToSell(game, session, 'a', gem)).toBe(true);
   });
 });
 
 describe('limits the editor and the host can trip over', () => {
-  it('gives at most MAX_UNSTACKED of an item that doesn’t stack at once (each is its own entry), as many as asked of one that does', () => {
-    const { game, session } = setup();
-    giveItem(game, session, 'a', 'sword', 20000);
-    expect(countItem(session, 'a', 'sword')).toBe(MAX_UNSTACKED);
-    giveItem(game, session, 'a', 'potion', 20000);
-    expect(countItem(session, 'a', 'potion')).toBe(20000);
-    expect([itemQty(game, 'sword', 500), itemQty(game, 'sword', 2.4), itemQty(game, 'potion', 500), itemQty(game, 'potion', 0)]).toEqual([
-      MAX_UNSTACKED,
-      2,
-      500,
-      1,
-    ]);
-  });
-
   it('knows how much a stat can still go up (converting score to a currency only converts that much)', () => {
     const { game, session } = setup();
     const [hp, gold] = game.statFields!;
@@ -950,24 +959,50 @@ describe('limits the editor and the host can trip over', () => {
     gold.start = -1;
     expect(statRangeProblem(gold)).toMatch(/^Start \(-1\) is below Min \(0\)/);
     expect(statsProblems(game).map((p) => [p.text.split(':')[0], p.tab, p.level])).toEqual([
-      ['Stat “HP”', 'stats', 'warn'],
-      ['Stat “Gold”', 'stats', 'warn'],
+      ['Token “HP”', 'stats', 'warn'],
+      ['Token “Gold”', 'stats', 'warn'],
     ]);
+  });
+
+  it('a 🔒 token’s checklist lines have words for one window that never name it nor who starts with it', () => {
+    const { game } = setup();
+    const mario: StatField = { ...newStatField('Mario'), id: 'mario', min: 0, max: 1, unique: true, audience: 'hidden', start: 0 };
+    const doom: StatField = { ...newStatField('Doom'), id: 'doom', min: 5, max: 1, audience: 'holder' };
+    game.statFields!.push(mario, doom);
+    game.players[0].stats = { ...game.players[0].stats, mario: 1 };
+    game.players[1].stats = { mario: 1 };
+    game.shops = [{ id: 's', name: 'Booth', currency: 'doom', stock: [{ item: 'potion', price: 1, qty: null }] }];
+    doom.owner = 'game';
+    const lines = statsProblems(game);
+    const quiet = lines.map((p) => p.quiet?.text ?? p.text);
+    expect(lines.map((p) => p.text).join(' ')).toMatch(/Mario.*Ann/);
+    expect(quiet.join(' ')).not.toMatch(/Mario|Doom|Ann|Bob/);
+    // (Nor its numbers, nor that it's one of a kind: one line for whatever is wrong.)
+    expect(quiet.join(' ')).not.toMatch(/one of a kind|Min|Max|Start|[0-9] players/);
+    expect(quiet.filter((t) => t.startsWith('🔒 Token 1'))).toEqual(['🔒 Token 1: check its settings']);
+    expect(quiet.filter((t) => t.startsWith('🔒 Token 2'))).toEqual(['🔒 Token 2: check its settings']);
+    expect(quiet).toContain('Shop “Booth” charged a 🔒 token (it charges points now): pick what it charges');
+    // (One viewers see keeps its words.)
+    mario.audience = 'sheet';
+    expect(statsProblems(game).find((p) => p.text.includes('Mario'))?.quiet).toBeUndefined();
   });
 
   it('says when a shop sells nothing yet (in play it’s left out of 🛒 Shop…)', () => {
     const { game } = setup();
-    game.items = [{ id: 'mario', name: 'Mario', stackable: false }];
-    const shop: Shop = { id: 's', name: 'Ticket booth', stock: [] };
+    game.statFields!.push({ ...newStatField('Mario'), id: 'mario', min: 0, max: 1, unique: true, audience: 'sheet' });
+    const shop: Shop = { id: 's', name: 'Ticket booth', currency: 'gold', stock: [] };
     game.shops = [shop];
     expect(shopSells(game, shop)).toBe(false);
     expect(statsProblems(game).map((p) => p.text)).toEqual(['Shop “Ticket booth” sells nothing yet']);
     shop.stock.push({ item: 'mario', price: 1, qty: null });
     expect(shopSells(game, shop)).toBe(true);
     expect(statsProblems(game)).toEqual([]);
+    // (Never the token it charges.)
+    shop.stock = [{ item: 'gold', price: 1, qty: null }];
+    expect(shopSells(game, shop)).toBe(false);
   });
 
-  it('says when a shop charges a stat that was deleted (it charges points, or the first other currency, until one is picked)', () => {
+  it('says when a shop charges a token that was deleted (it charges points until one is picked)', () => {
     const { game } = setup();
     const shop: Shop = { id: 's', name: 'Village', currency: 'gold', stock: [] };
     game.shops = [shop];
@@ -976,7 +1011,7 @@ describe('limits the editor and the host can trip over', () => {
     expect(shopCurrencyGone(game, shop)).toBe(true);
     expect(shopCurrency(game, shop)).toBe('score');
     expect(statsProblems(game).map((p) => p.text)).toEqual([
-      'Shop “Village” charged a deleted stat (it charges points now): pick what it charges',
+      'Shop “Village” charged a deleted token (it charges points now): pick what it charges',
       'Shop “Village” sells nothing yet',
     ]);
     // A stat that's no longer a number can't be charged either.
@@ -985,7 +1020,7 @@ describe('limits the editor and the host can trip over', () => {
     game.shops![0].currency = 'coins';
     expect(shopCurrencyGone(game, game.shops![0])).toBe(true);
     expect(statsProblems(game).map((p) => p.text)).toContain(
-      "Shop “Village” charged “Coins”, which isn't a number now (it charges points now): pick what it charges",
+      "Shop “Village” charged “Coins”, which isn't a token now (it charges points now): pick what it charges",
     );
     shop.currency = SCORE_CURRENCY;
     expect(shopCurrencyGone(game, shop)).toBe(false);
@@ -1186,8 +1221,8 @@ describe('Forge Phase 1: game and opponent counters keep one value', () => {
     game.statFields = [
       { ...newStatField('Pot'), id: 'pot', owner: 'game', start: 0 },
       { ...newStatField('Boss HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', start: 20, min: 0, neverDown: true },
-      { ...newStatField('Gold'), id: 'gold', currency: true, start: 10 },
-      { ...newStatField('Chips'), id: 'chips', owner: 'game', currency: true, start: 50 },
+      { ...newStatField('Gold'), id: 'gold', start: 10 },
+      { ...newStatField('Chips'), id: 'chips', owner: 'game', start: 50 },
     ];
     const [pot, boss, gold, chips] = game.statFields;
     return { game, session: newSession(game), pot, boss, gold, chips };
@@ -1220,21 +1255,22 @@ describe('Forge Phase 1: game and opponent counters keep one value', () => {
     expect(addStat(game, session, 'a', boss, 3, 'rule')).toBe(3);
   });
 
-  it('the players’ own stats and the game’s are told apart; a shop never charges a game or opponent counter', () => {
+  it('the players’ own stats and the game’s are told apart; a shop never charges a game or opponent token', () => {
     const { game, session, gold, chips } = counters();
     expect(playerFields(game).map((f) => f.id)).toEqual(['gold']);
     expect(gameFields(game).map((f) => f.id)).toEqual(['pot', 'boss', 'chips']);
-    expect(currencyFields(game)).toEqual([gold]);
-    game.items = [{ id: 'potion', name: 'Potion', stackable: true, price: 3 }];
+    expect(playerTokens(game)).toEqual([gold]);
+    game.statFields!.push({ ...newStatField('Potion'), id: 'potion', min: 0, audience: 'sheet', price: 3 });
     const shop: Shop = { id: 's', name: 'Shop', currency: 'chips', stock: [{ item: 'potion', qty: null }] };
     game.shops = [shop];
-    expect(shopCurrency(game, shop)).toBe(gold);
+    expect(shopCurrency(game, shop)).toBe('score');
     expect(shopCurrencyGone(game, shop)).toBe(true);
-    expect(buy(game, session, shop, 'a', 'potion').ok).toBe(true);
-    expect([statNumber(game, session, 'a', gold), statNumber(game, session, 'b', chips)]).toEqual([7, 50]);
+    session.scoreLog = [];
+    expect(buy(game, session, shop, 'a', 'potion', { allowShort: true }).ok).toBe(true);
+    expect([score(session, 'a'), statNumber(game, session, 'b', chips), statNumber(game, session, 'a', gold)]).toEqual([-3, 50, 10]);
     expect(session.stats?.[GAME_OWNER]).toBeUndefined();
     expect(statsProblems(game).map((p) => p.text)).toEqual([
-      'Shop “Shop” charged “Chips”, which is the game’s now (not each player’s) (it charges Gold now): pick what it charges',
+      'Shop “Shop” charged “Chips”, which is the game’s now (not each player’s) (it charges points now): pick what it charges',
     ]);
   });
 });
@@ -1397,11 +1433,10 @@ describe('Forge Phase 1: the score plates’ thin row', () => {
       { ...newStatField('Pot'), id: 'pot', owner: 'game', start: 100, onPlates: true },
       { ...newStatField('Doom'), id: 'doom', audience: 'hidden', start: 3 },
       { ...newStatField('Secret tix'), id: 'stix', audience: 'hidden', start: 3, onPlates: true },
-    ];
-    game.items = [
-      { id: 'mario', name: 'Mario', stackable: false, icon: 'm_mario' },
-      { id: 'ring', name: 'Cursed ring', stackable: false, secret: true },
-      { id: 'coin', name: 'Coin', stackable: true },
+      { ...newStatField('Mario'), id: 'mario', min: 0, max: 1, unique: true, audience: 'sheet', icon: 'm_mario', onPlates: true },
+      { ...newStatField('Cursed ring'), id: 'ring', min: 0, audience: 'hidden', onPlates: true },
+      { ...newStatField('Coin'), id: 'coin', min: 0, audience: 'sheet', price: 1, onPlates: true },
+      { ...newStatField('Pebble'), id: 'pebble', min: 0, audience: 'sheet' },
     ];
     return { game, session: newSession(game) };
   }
@@ -1413,30 +1448,45 @@ describe('Forge Phase 1: the score plates’ thin row', () => {
     expect(gamePlates(game)).toEqual([]);
   });
 
-  it('the counters on the plates, then the items held; never a host-only one, a game counter or a secret item', () => {
+  it('the tokens on the plates in the game’s order; never a host-only one or a game token; one held like a thing only while held', () => {
     const { game, session } = plated();
-    giveItem(game, session, 'a', 'mario');
-    giveItem(game, session, 'a', 'ring');
-    giveItem(game, session, 'a', 'coin', 3);
+    const chips = () => plateThings(game, session, 'a').map((t) => t.text);
+    expect(chips()).toEqual(['🎟 2']);
+    give(game, session, 'a', 'mario');
+    give(game, session, 'a', 'ring');
+    give(game, session, 'a', 'coin', 3);
+    give(game, session, 'a', 'pebble', 3);
     const things = plateThings(game, session, 'a');
-    expect(things.map((t) => (t.kind === 'stat' ? t.text : `${t.name}×${t.qty}`))).toEqual(['🎟 2', 'Mario×1', 'Coin×3']);
-    expect(things[1]).toMatchObject({ kind: 'item', icon: 'm_mario' });
-    // A ticked checkbox shows by its name; Bob has no items.
+    expect(things.map((t) => t.text)).toEqual(['🎟 2', 'Mario', 'Coin 3']);
+    expect(things[1]).toMatchObject({ kind: 'token', id: 'mario', what: 'Mario', n: 1, icon: 'm_mario', unique: true });
+    expect(things[2]).toMatchObject({ kind: 'token', what: 'Coin', n: 3 });
+    // A ticked checkbox shows by its name; Bob holds nothing.
     setStat(session, 'b', game.statFields![2], true);
-    expect(plateThings(game, session, 'b').map((t) => t.kind === 'stat' && t.text)).toEqual(['🎟 2', 'Star']);
-    // No symbol: the counter's name.
+    expect(plateThings(game, session, 'b').map((t) => t.text)).toEqual(['🎟 2', 'Star']);
+    // No symbol: the token's name.
     delete game.statFields![0].symbol;
     expect(plateThings(game, session, 'b')[0]).toMatchObject({ text: 'Tickets 2' });
+    // A plain count shows at 0; a Coin (bought and sold) only while held.
+    setStat(session, 'b', game.statFields![0], 0);
+    expect(plateThings(game, session, 'b')[0]).toMatchObject({ text: 'Tickets 0', n: 0 });
   });
 
-  it('“Plates show”: items only, or nothing', () => {
+  it('“Plates show”: nothing but the score', () => {
     const { game, session } = plated();
-    giveItem(game, session, 'a', 'coin');
-    game.settings.plates = 'items';
-    expect(plateThings(game, session, 'a').map((t) => t.kind)).toEqual(['item']);
-    expect(gamePlates(game)).toEqual([]);
+    give(game, session, 'a', 'coin');
     game.settings.plates = 'none';
     expect(plateThings(game, session, 'a')).toEqual([]);
+    expect(gamePlates(game)).toEqual([]);
+  });
+
+  it('a token shown for the show (👁) is on the plates; hidden again, it’s gone', () => {
+    const { game, session } = plated();
+    give(game, session, 'a', 'ring');
+    give(game, session, 'a', 'pebble', 2);
+    session.shown = { ring: true, pebble: true };
+    expect(plateThings(game, session, 'a').map((t) => t.text)).toEqual(['🎟 2', 'Cursed ring 1', 'Pebble 2']);
+    session.shown = {};
+    expect(plateThings(game, session, 'a').map((t) => t.text)).toEqual(['🎟 2']);
   });
 
   it('a game or opponent counter on the plates gets a plate of its own (never a host-only one)', () => {
@@ -1496,16 +1546,33 @@ describe('Forge Phase 1: the editor’s Stats & items rows', () => {
     return { statFields: g.statFields, shops: g.shops };
   };
 
-  it('offers 🎟 Tickets, ❤ Lives, 🏦 Pot and 👹 Boss HP, each as loading keeps it; Gold stays the second', () => {
-    const names = STAT_PRESETS.map((p) => p.make().name);
-    expect(names).toEqual(expect.arrayContaining(['Tickets', 'Lives', 'Pot', 'HP']));
-    expect(STAT_PRESETS[1].make().name).toBe('Gold');
-    const make = (name: string) => STAT_PRESETS.find((p) => p.make().name === name)!.make();
-    expect(make('Tickets')).toMatchObject({ type: 'number', onPlates: true, neverDown: true, currency: true, symbol: '🎟' });
+  it('offers the ready-made tokens, then stats, each as loading keeps it; Gold stays the second', () => {
+    expect(STAT_PRESETS.map((p) => p.make().name)).toEqual([
+      'Tickets',
+      'Gold',
+      'Lives',
+      'HP',
+      'Power',
+      'Potion',
+      'Helmet',
+      'Sword',
+      'Character',
+      'Pot',
+      'HP',
+      'Status',
+      'Class',
+    ]);
+    expect(STAT_PRESETS.filter((p) => !p.token).map((p) => p.make().type)).toEqual(['tags', 'text']);
+    const make = (label: string) => STAT_PRESETS.find((p) => p.label.includes(label))!.make();
+    expect(make('Tickets')).toMatchObject({ type: 'number', onPlates: true, neverDown: true, symbol: '🎟' });
+    expect('currency' in make('Tickets')).toBe(false);
     expect(make('Lives')).toMatchObject({ type: 'number', onPlates: true, display: 'hearts' });
-    expect(make('Pot')).toMatchObject({ owner: 'game', onPlates: true });
-    expect(STAT_PRESETS.at(-1)!.make()).toMatchObject({ name: 'HP', owner: 'opponent', opponent: 'The Boss', onPlates: true });
-    expect(counterName(STAT_PRESETS.at(-1)!.make())).toBe('The Boss: HP');
+    expect(make('🧪 Potion')).toMatchObject({ min: 0, spendCost: 1, price: 5, onPlates: true, audience: 'sheet' });
+    expect(make('Helmet')).toMatchObject({ spendCost: 0, wearable: { slot: 'head' } });
+    expect(make('Character')).toMatchObject({ max: 1, unique: true });
+    expect(make('🏦 Pot')).toMatchObject({ owner: 'game', onPlates: true });
+    expect(make('Boss HP')).toMatchObject({ name: 'HP', owner: 'opponent', opponent: 'The Boss', onPlates: true });
+    expect(counterName(make('Boss HP'))).toBe('The Boss: HP');
     const game = newGame();
     game.statFields = STAT_PRESETS.map((p) => p.make());
     expect(kept(game).statFields).toEqual(game.statFields);
@@ -1527,14 +1594,21 @@ describe('Forge Phase 1: the editor’s Stats & items rows', () => {
     expect(kept(game).statFields).toEqual(game.statFields);
   });
 
-  it('a game’s or an opponent’s counter: its opponent’s name only for an opponent, and no shop charges it', () => {
+  it('a game’s or an opponent’s token: its opponent’s name only for an opponent, and no shop charges or sells it', () => {
     const game = newGame();
-    const f = { ...newStatField('Coins'), currency: true };
+    const f: StatField = { ...newStatField('Coins'), audience: 'holder', price: 2, spendCost: 1, unique: true, max: 1, wearable: { slot: 'head' } };
     game.statFields = [f];
-    game.shops = [{ id: 's', name: 'Shop', currency: f.id, stock: [] }];
+    game.shops = [
+      { id: 's', name: 'Shop', currency: f.id, stock: [] },
+      { id: 't', name: 'Other', currency: SCORE_CURRENCY, stock: [{ item: f.id, qty: 3 }] },
+    ];
     setStatOwner(game, f, 'opponent');
     f.opponent = 'The Dragon';
-    expect(game.shops[0].currency).toBeUndefined();
+    expect(game.shops[0].currency).toBe(SCORE_CURRENCY);
+    expect(game.shops[1].stock).toEqual([]);
+    // What only a player's token can have goes; holder-only (no holder now) becomes host-only.
+    for (const k of ['price', 'spendCost', 'unique', 'wearable'] as const) expect(f[k]).toBeUndefined();
+    expect(f.audience).toBe('hidden');
     expect(kept(game)).toEqual({ statFields: game.statFields, shops: game.shops });
     setStatOwner(game, f, 'game');
     expect(f).toMatchObject({ owner: 'game' });
@@ -1542,5 +1616,51 @@ describe('Forge Phase 1: the editor’s Stats & items rows', () => {
     setStatOwner(game, f, undefined);
     expect(f.owner).toBeUndefined();
     expect(kept(game).statFields).toEqual(game.statFields);
+  });
+});
+
+describe('one of a kind starts with nobody (a Start, or several players’ own starts, would give it to more than one)', () => {
+  function crown() {
+    const game = jeopardyGame();
+    game.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: name[0].toLowerCase(), name, color: '#e6194b' }));
+    const f: StatField = { ...newStatField('Crown'), id: 'crown', min: 0, max: 1, unique: true, audience: 'sheet', start: 1 };
+    game.statFields = [f];
+    return { game, f };
+  }
+
+  it('a Start of 1 gives nobody one, and the checklist says so', () => {
+    const { game, f } = crown();
+    const session = newSession(game);
+    expect(['a', 'b', 'c'].map((id) => statNumber(game, session, id, f))).toEqual([0, 0, 0]);
+    expect(statRangeProblem(f)).toMatch(/^One of a kind starts with nobody/);
+    expect(statsProblems(game).map((p) => p.text)).toContain(
+      'Token “Crown”: One of a kind starts with nobody (a Start of 1 would give every player one): give it in play or with a reward',
+    );
+    // Loading the game takes the Start off.
+    const loaded = migrateGame(JSON.parse(JSON.stringify(game)));
+    expect(loaded.statFields![0].start).toBeUndefined();
+  });
+
+  it('own starts for several players: only the first in the list starts with it (and the checklist warns); loading keeps that one', () => {
+    const { game, f } = crown();
+    delete f.start;
+    game.players[1].stats = { crown: 1 };
+    game.players[2].stats = { crown: 3 };
+    const session = newSession(game);
+    expect(uniqueStarter(game, f)).toBe('b');
+    expect(['a', 'b', 'c'].map((id) => statNumber(game, session, id, f))).toEqual([0, 1, 0]);
+    expect(statsProblems(game).map((p) => p.text)).toContain('Token “Crown”: one of a kind, but 2 players start with it (only Bob does)');
+    const loaded = migrateGame(JSON.parse(JSON.stringify(game)));
+    expect(loaded.players.map((p) => p.stats)).toEqual([undefined, { crown: 1 }, undefined]);
+    expect(statsProblems(loaded).some((p) => p.text.includes('Crown'))).toBe(false);
+  });
+});
+
+describe('worn gear with no picture on the avatar (wornEmoji)', () => {
+  it('its own emoji, else its slot’s; never a letter or a “$”', () => {
+    expect(wornEmoji({ symbol: '⛑', wearable: { slot: 'head' } })).toBe('⛑');
+    expect(wornEmoji({ wearable: { slot: 'head' } })).toBe('🎩');
+    expect(wornEmoji({ symbol: '$', wearable: { slot: 'hand' } })).toBe('🗡');
+    expect(wornEmoji({ symbol: 'G', wearable: { slot: 'body' } })).toBe('🛡');
   });
 });

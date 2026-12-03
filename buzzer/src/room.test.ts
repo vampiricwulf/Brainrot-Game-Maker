@@ -186,7 +186,7 @@ describe('host', () => {
       code: 'BCDF',
       protocol: 1,
       serverNow: 10_000,
-      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'gifs', 'choices', 'pass'],
+      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'gifs', 'choices', 'pass', 'sheets'],
     });
     // 'files' only while the server takes card files (index.ts knows its setting and budget), and with it the
     // server's limits.
@@ -194,7 +194,7 @@ describe('host', () => {
     f.room.hostOpen(true);
     expect(f.host[0]).toMatchObject({
       t: 'welcome',
-      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass'],
+      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets'],
       limits: { fileBytes: 4 << 20, roomBytes: 12 << 20, roomFiles: 32 },
     });
     g.send({ t: 'state', state: state({ title: 'New' }) });
@@ -3691,6 +3691,49 @@ describe('typed answers over several lines (cleanAnswer, foldLines)', () => {
     expect(foldLines('one line')).toBe('one line');
     expect(foldLines('a\nb\nc\nd\ne', 3)).toBe('a\nb\nc / d / e');
     expect(foldLines('a\nb', 3)).toBe('a\nb');
+  });
+});
+
+describe('each phone’s own tokens and stats (sheets)', () => {
+  it('each phone gets its own seat’s sheet only; a seat not in the game, or a row of no known kind, none', () => {
+    const g = game();
+    const sheets = {
+      a: [{ kind: 'token', name: 'Ring', value: '1', symbol: '💍', qty: 1, hostNotes: 'secret plan' }],
+      b: [{ kind: 'stat', name: 'Class', value: 'Bard' }],
+      zz: [{ kind: 'stat', name: 'Ghost', value: 'x' }],
+    };
+    g.send({ t: 'state', state: state({ sheets }) });
+    expect(g.pa.last('view')!.view.sheet).toEqual([{ kind: 'token', name: 'Ring', value: '1', symbol: '💍', qty: 1 }]);
+    expect(g.pb.last('view')!.view.sheet).toEqual([{ kind: 'stat', name: 'Class', value: 'Bard' }]);
+    expect(JSON.stringify(g.pb.last('view')!.view)).not.toContain('Ring');
+    expect(cleanState({ ...state(), sheets })?.sheets).not.toHaveProperty('zz');
+    expect(cleanState({ ...state(), sheets: { a: [{ kind: 'secret', name: 'x', value: 'y' }] } })?.sheets).toBeUndefined();
+    // Gone from the host's state: gone from the phone.
+    g.send({ t: 'state', state: state() });
+    expect(g.pa.last('view')!.view.sheet).toBeUndefined();
+  });
+
+  it('a seat freed and taken by another phone: that phone sees the seat’s sheet at once, the one put off it no more', () => {
+    const sheets = { a: [{ kind: 'token', name: 'Key', value: '', symbol: '🗝', qty: 1 }] };
+    const g = game({ sheets });
+    g.send({ t: 'kick', seatId: 'a', block: false });
+    g.pa.clear();
+    const p = g.phone('pa2');
+    p.send({ t: 'join', seatId: 'a' });
+    expect(p.last('view')!.view.sheet).toEqual(sheets.a);
+    g.send({
+      t: 'state',
+      state: state({
+        sheets: {
+          a: [
+            { kind: 'token', name: 'Key', value: '', symbol: '🗝', qty: 1 },
+            { kind: 'stat', name: 'Class', value: 'Bard' },
+          ],
+        },
+      }),
+    });
+    expect(p.last('view')!.view.sheet).toHaveLength(2);
+    expect(g.pa.msgs().filter((m) => m.t === 'view')).toEqual([]);
   });
 });
 

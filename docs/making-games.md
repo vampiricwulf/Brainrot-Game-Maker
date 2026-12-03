@@ -11,7 +11,7 @@ video, audio or YouTube, arranged freely.
 |---|---|
 | **Jeopardy board** | 1–10 categories × 1–10 clues. Custom values, Daily Doubles, partner clues, private cards, and images on categories and tiles. |
 | **Final Jeopardy** | Private wagers, think music, then a one-by-one reveal and a winner screen. With phone buzzers, players type their answers on their phones. |
-| **RPG** | Players explore a map of screens, with stats, items, shops, characters and doorways. |
+| **RPG** | Players explore a map of screens, with tokens and stats, shops, characters and doorways. |
 | **Board game** | A path of spaces with forks and zones. Players move by dice, a wheel, or one space per turn. |
 | **Slides** | A few slides in a row: a welcome, the rules, a break. `N` goes to the next one. |
 
@@ -37,7 +37,7 @@ video, audio or YouTube, arranged freely.
   questions whose turns go round in seat order and whose misses cost nothing. On the first screen, **🏫 Classroom board**
   (beside ✨ Try a sample game) makes a whole game of it: four teams (Team 1–4, rename them on ▶ Play) and no phones needed.
 - **📥 Import rounds…** brings rounds in from a `.brainrot` file or from a game exported as a web page. The worlds,
-  wheels, dice, stats, items, shops and files a round uses come along with it. If something with the same name
+  wheels, dice, tokens, stats, shops and files a round uses come along with it. If something with the same name
   already exists but differs, it comes in as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed
   too: one ticked comes with the wheel it draws from (this game's own when it has the same wheel). That game's 🤫 Cards tab,
   sounds and theme stay in it.
@@ -127,7 +127,7 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 | **🎨 Theme** | Presets, colors, fonts (including your own font file) and background images. Click something in the preview to jump to its setting. |
 | **🎡 Wheels, dice & deals** | Weighted wheels, custom dice and deals (a secret part for everyone). Outcomes can change scores or add buttons. |
 | **🤫 Cards** | Private cards made ahead of time. During the show, **🤫 Send a card…** sends one to chosen players' phones. |
-| **📊 Stats & items** | Stats and counters (HP bars, money spent in shops, tickets, lives, a game's pot or a boss's HP), items, wearable gear and shops, in every round (players' cards and score plates; RPG and board game rounds have a stats strip too). Each stat says whose it is, where it shows (the score plates, the stats strip, the player sheet or only you) and whether play can lower it; the Score plates block says what the plates show. Each player's own starting values are set on ▶ Play › 👥 Players › ± Starting values. |
+| **💠 Tokens & stats** | **Tokens** are anything someone has a count of: 🎟 Tickets, ❤ Lives, 🪙 Gold, ❤ HP, a 🧪 Potion, a ⛑ Helmet, 🍄 Mario, a game's 🏦 Pot or a boss's HP. Each says whose it is (each player, the game or an opponent), who sees it (everyone on the stats strip or the player sheet, 🔒 only its holder on their phone, or 🔒 only you) and whether it's on the score plates; its ▸ More has its min and max, how it's shown (a number, a bar or hearts), a price, whether play can lower it, one of a kind, what spending one does, and whether it's worn (and how it looks on the avatar). **Stats** are text, Yes/no or tags. Then the Score plates block (what the plates show) and **Shops**, each charging points or any token the players hold. All of it works in every round (players' cards and score plates; RPG and board game rounds have a stats strip too). Each player's own starting values are set on ▶ Play › 👥 Players › ± Starting values. |
 
 ### Themes
 
@@ -146,7 +146,7 @@ card itself.
 - **Right-click** almost anything for a menu: rounds, tiles, categories, list rows, map screens, spaces, avatars and
   items. `Shift+F10`, the menu key, or a row's **⋯** opens it too.
 - Common keys work on whatever is selected: `Delete`, `F2` (rename), `Ctrl+D` (duplicate), `Ctrl+C` / `Ctrl+V`.
-- **List** rows (stats, items, wheel slices…) have a ⋮⋮ drag handle, a **⋯** menu and a 🗑 to delete.
+- **List** rows (tokens, stats, wheel slices…) have a ⋮⋮ drag handle, a **⋯** menu and a 🗑 to delete.
 - Press `?` (or **❔ Help › ⌨ Keyboard shortcuts**) to see every shortcut, for the editor and for hosting.
 
 ## Colors

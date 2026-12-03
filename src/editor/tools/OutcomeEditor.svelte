@@ -190,7 +190,7 @@
           {/if}
         </div>
       {/if}
-      <div class="muted small">Buttons when it lands (the host presses them): move, stats, items, pop-ups…</div>
+      <div class="muted small">Buttons when it lands (the host presses them): move, tokens, pop-ups…</div>
       <ActionListEditor bind:actions={outcome.actions} world={allWorldsAsOne(app.game)} />
     </div>
   {/if}

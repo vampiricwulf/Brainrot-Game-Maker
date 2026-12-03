@@ -161,3 +161,36 @@ export function endedNotice(r: { place: { big: string; small: string } | null; o
   if (r.gameSeen) return { title: 'The room closed mid-game', text: 'If the game is still on, type the new code from the stream here.', code: true };
   return { title: 'The host closed this room', text: 'If the game is still on, ask for the new code.' };
 }
+
+/** One row of this seat's sheet as a phone gets it (PhoneView.sheet): a token or a stat, as words. */
+type SheetRow = { kind: 'token' | 'stat'; name: string; value: string; symbol?: string; qty?: number; worn?: number; thing?: true; group?: 'game' };
+
+/** A token's emoji and a space, or nothing. */
+const sign = (r: SheetRow): string => (r.symbol ? `${r.symbol} ` : '');
+
+/**
+ * One row of the "Your tokens" list: a count, "🎟 Tickets 3", "❤️ HP 7 / 10"; one of a kind, "🍄 Mario"; a thing held,
+ * "🧪 Potion", "🧪 Potion ×2"; a thing worn, "⛑ Helmet (worn)", "⛑ Helmet ×3 (1 worn)"; a stat, "Class: Bard".
+ */
+export function sheetRowText(r: SheetRow): string {
+  if (r.kind === 'stat') return `${r.name}: ${r.value}`;
+  if (!r.value) return `${sign(r)}${r.name}${r.worn ? ' (worn)' : ''}`;
+  if (!r.worn) return r.thing ? `${sign(r)}${r.name}${r.qty === 1 ? '' : ` ×${r.value}`}` : `${sign(r)}${r.name} ${r.value}`;
+  return r.qty === 1 ? `${sign(r)}${r.name} (worn)` : `${sign(r)}${r.name} ×${r.value} (${r.worn} worn)`;
+}
+
+/**
+ * The one line under the player's name: their own tokens, short, "🎟 3 · 🪙 12 · ⛑ Helmet ×2 · 🍄 Mario" (a count's
+ * emoji stands for its name; one with none is named, "Gold 12"). Not their stats, nor the game's tokens: those are in
+ * the list. Empty when they hold none.
+ */
+export function sheetSummary(rows: readonly SheetRow[]): string {
+  return rows
+    .filter((r) => r.kind === 'token' && !r.group)
+    .map((r) => {
+      if (!r.value) return `${sign(r)}${r.name}`;
+      if (r.worn || r.thing) return `${sign(r)}${r.name}${r.qty === 1 ? '' : ` ×${r.value}`}`;
+      return r.symbol ? `${r.symbol} ${r.value}` : `${r.name} ${r.value}`;
+    })
+    .join(' · ');
+}

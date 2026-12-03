@@ -11,7 +11,6 @@ import {
   type Clue,
   type DicePreset,
   type Game,
-  type ItemDef,
   type MediaRef,
   type Round,
   type Screen,
@@ -24,7 +23,7 @@ import {
 } from './model';
 
 /**
- * A round with what it needs from its game (its RPG world, the wheels, dice, stats, items and shops it uses, its
+ * A round with what it needs from its game (its RPG world, the wheels, dice, tokens, stats and shops it uses, its
  * files), so it goes into another game whole (roundcopy.ts).
  */
 export interface RoundBundle {
@@ -37,7 +36,6 @@ export interface RoundBundle {
   wheels: WheelPreset[];
   dice: DicePreset[];
   statFields: StatField[];
-  items: ItemDef[];
   shops: Shop[];
   media: MediaRef[];
 }
@@ -58,7 +56,7 @@ export const clipboard = $state<{
   category: Category | null;
   /** Board-game spaces, with their buttons and the links between them. */
   spaces: BoardSpace[];
-  /** Buttons (actions) of an object, item, space or wheel slice. */
+  /** Buttons (actions) of an object, a token's Spend, a space or a wheel slice. */
   actions: Action[];
   /** A whole round, with what it uses (its files are in `media` too, so they're kept while it's copied). */
   round: RoundBundle | null;
@@ -67,8 +65,7 @@ export const clipboard = $state<{
   /** The wheels and dice the copied clue, screen and buttons use (a wheel or dice clue, a Spin button…), for the same. */
   wheels: WheelPreset[];
   dice: DicePreset[];
-  /** And the items, shops and stats (a Give item button, a shopkeeper, a stat it changes), and those that they use. */
-  items: ItemDef[];
+  /** And the tokens, stats and shops (a token a button gives, a shopkeeper's shop), and those that they use. */
   shops: Shop[];
   statFields: StatField[];
   /** Written to the system clipboard with a copy, so a paste can tell whether something newer was copied since. */
@@ -88,7 +85,6 @@ export const clipboard = $state<{
   media: [],
   wheels: [],
   dice: [],
-  items: [],
   shops: [],
   statFields: [],
   token: '',
@@ -104,7 +100,7 @@ const OLD_CLIP_TYPE = 'application/x-jeopardy-slide-items';
 const once = <T extends { id: string }>(list: T[]): T[] => list.filter((x, i) => list.findIndex((y) => y.id === x.id) === i);
 
 /** What a copied thing can use of its game besides files: it goes along with it, so it works in another game too. */
-const USED = ['wheels', 'dice', 'items', 'shops', 'statFields'] as const;
+const USED = ['wheels', 'dice', 'shops', 'statFields'] as const;
 type Used = (typeof USED)[number];
 const listOf = (from: Partial<Record<Used, { id: string }[]>>, k: Used): { id: string }[] => from[k] ?? [];
 
@@ -142,12 +138,12 @@ export function holdMedia(game: Game): void {
 }
 
 /**
- * Copying a clue, a screen or buttons (`x`): keep the wheels, dice, items, shops and stats of this game it uses, and the
+ * Copying a clue, a screen or buttons (`x`): keep the wheels, dice, tokens, stats and shops of this game it uses, and the
  * files it and they show, so it pastes into another game with them.
  */
 export function holdUsedBy(game: Game, x: unknown): void {
-  // Until nothing more comes in: an item's buttons point at stats, shops and other items, a shop at items and its
-  // currency, a wheel's slices at items and other wheels… (as a copied round's, see bundleRound).
+  // Until nothing more comes in: a token's Spend buttons point at shops and other tokens, a shop at the tokens it sells
+  // and charges, a wheel's slices at tokens and other wheels… (as a copied round's, see bundleRound).
   const pick = (json: string) => USED.map((k) => listOf(game, k).filter((t) => json.includes(t.id)));
   let found = pick(JSON.stringify(x ?? null));
   for (let n = -1; n !== found.flat().length;) {
@@ -163,7 +159,7 @@ export const toolHere = (game: Game, id: string | undefined): boolean =>
   !!id && [...game.wheels, ...game.dice, ...clipboard.wheels, ...clipboard.dice].some((t) => t.id === id);
 
 /**
- * Pasting `x` (held with holdUsedBy) in another game: add the wheels, dice, items, shops, stats and files it uses (and
+ * Pasting `x` (held with holdUsedBy) in another game: add the wheels, dice, tokens, stats, shops and files it uses (and
  * those use) that this game doesn't have.
  */
 export function adoptUsedBy(game: Game, x: unknown): void {

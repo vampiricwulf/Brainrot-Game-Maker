@@ -553,13 +553,13 @@ async function show(how) {
   if (byKeys) {
     await key('n', 'the board', toRoll);
     await key('d', 'the dice landing', rolled);
-    await key('Enter', 'Ann’s token moving', moved);
+    await key('Enter', 'Ann’s piece moving', moved);
     await key('n', 'Bob’s turn', bobs);
   } else {
     await stageClick('the board', toRoll);
     await click(turnSlot(), 'the dice rolling', async () => (await turnSlot().isDisabled()) || (await rolled()));
     await reach('the dice landing', rolled);
-    await click(turnSlot(), 'Ann’s token moving', moved);
+    await click(turnSlot(), 'Ann’s piece moving', moved);
     await main('Next turn ▶', 'Bob’s turn', bobs);
   }
   await sleep(NEW_ROW);

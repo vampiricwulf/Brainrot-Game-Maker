@@ -71,7 +71,8 @@ import { VERBS } from './verbs';
 import { KEY_GUARD_MS } from './guard';
 import { focusMain } from './focus';
 import { playCue } from '../cues';
-import { groupPops } from '../flow';
+import { groupPops, partnerPops } from '../flow';
+import { liveGame } from '../../lib/tokens';
 import type { Game, SentCard, Session } from '../../lib/model';
 import type { Pop } from '../../lib/live';
 import { tick, untrack } from 'svelte';
@@ -562,7 +563,10 @@ export function createPartner(host: PartnerHost) {
     const s = partner;
     if (!s || s.stage === 'pick' || !info) return;
     const batch = newId();
-    const events = judgePartner(session, game, got, partnerValue(), batch, winner);
+    // (🎁 What ✔ Got it didn't give, as ✔ says it: "Bob has Mario: not given".)
+    const notes: string[] = [];
+    const events = judgePartner(session, game, got, partnerValue(), batch, winner, notes);
+    if (notes.length) toast(notes.join(' · '), 3000);
     if (!events.length && got && rivalsOn(s) && !partnerJudged) return hint(whoGotIt());
     if (!events.length) return hint(`${judgedText()} (Ctrl+Z takes it back)`);
     partnerLiveByT = false;
@@ -572,14 +576,14 @@ export function createPartner(host: PartnerHost) {
       if (t && !t.expired && timerRemaining(t) > 0) timerSteps.set(batch, { clue: info.clue.id, timer: $state.snapshot(t) as TimerState, at: Date.now() });
       stopTimer('right');
     }
-    // (A 0 is a mark in the log, not a pop on stream.)
+    // (A 0 is a mark in the log, not a pop on stream, unless it came with a 🎁 reward viewers see.)
     for (const p of groupPops(
-      events.filter((e) => e.delta),
+      partnerPops(events, liveGame(game, session), got),
       session.players,
       sym,
       game.theme?.value || '#ffcc00',
       got ? 'right' : 'wrong',
-      game,
+      liveGame(game, session),
     ))
       pop(p);
     const each = events.map(

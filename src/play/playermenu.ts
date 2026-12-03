@@ -4,20 +4,21 @@
 // order. Its heading is their name only (never a card's or a part's). Every change is one undoable step.
 // One order everywhere: this moment's verbs for them (✔ Right / ✘ Wrong, who picked it, the partner, who found it…, the
 // same list for every player, one that doesn't fit them greyed, so what follows starts at the same depth), a line, then
-// Select · ★ Make the picker · ✎ Set the score…, the round's extras and 👥 Their stats & items, their phone's seat while the
+// Select · ★ Make the picker · ✎ Set the score…, the round's extras and 👥 Their tokens & stats, their phone's seat while the
 // room is up, and last, in red, ⛔ Kick from phone and 🗑 Remove player (both ask first; 👥 Players can restore them).
 import { app, toast } from '../lib/app.svelte';
 import { teamsOn } from '../lib/buzz';
 import { menuItem, menuOf, type MenuEntry } from '../lib/menustate.svelte';
-import { newId, type Game, type Session } from '../lib/model';
+import { newId, type Game, type Session, type StatField } from '../lib/model';
 import { sideMoveLabel, sidesOn } from '../lib/partner';
 import { nextInTurn, turnOrderOf } from '../lib/picker';
 import { awardOpen, playerName, typedAnswer } from '../lib/session';
-import { inventory, itemDef, logged, playerFields, setPicker, shopSells } from '../lib/toolset';
-import { itemWords, panelViewer, statSeenBy } from '../lib/visibility';
+import { logged, setPicker, shopSells } from '../lib/toolset';
+import { chipShown, heldTokens, liveGame, maskedTokenLabel, spendLabel, tokenCount, tokenHeading } from '../lib/tokens';
+import { panelViewer, statSeenBy } from '../lib/visibility';
 import { buzzerOn } from '../lib/remote.svelte';
 import { boardNow, sendNow, setTurn } from './boardgame/bgops';
-import { counterRow, joinPartyNow, rpgNow, splitOff, useEntry } from './rpg/hostops';
+import { counterRow, joinPartyNow, rpgNow, splitOff, useToken } from './rpg/hostops';
 import { openShop } from './host/shopops';
 
 /** What the menu needs from the host's screen. */
@@ -31,11 +32,11 @@ export interface PlayerMenuHost {
   setScore: (id: string) => void;
   /** Open the full map to send these players somewhere (`label`: who they are, for its buttons). */
   sendTo: (players: string[], label: string) => void;
-  /** 👥 Players, open at their card (their stats and items, under their row). */
+  /** 👥 Players, open at their card (their tokens and stats, under their row). */
   openCard: (id: string) => void;
   /** ⏭ The next seat picks (Shift+P): offered on the picker's menu, under ☆ Clear the picker. */
   nextPicker?: () => void;
-  /** ✎ Set… one of their counters: its new value, asked in the panel's strip (left out: no ✎ Set… lines). */
+  /** ✎ Set… one of their tokens: its new value, asked in the panel's strip (left out: no ✎ Set… lines). */
   setStat?: (id: string, fieldId: string) => void;
   /**
    * This moment's verbs for them, first in the menu: the boxes' own actions (✔ Right, ★ Ann picked it, ⭐ Bob found it,
@@ -47,10 +48,15 @@ export interface PlayerMenuHost {
   /** 🗑 Remove player… (team… with phone buzzer teams): it asks first, as the 👥 Players window does. */
   remove?: (id: string) => void;
   /**
-   * One window (no audience window): the menu is on stream, so its counter lines leave out a host-only one and its Use
-   * lines call a 🔒 secret item "an item". Never a value either way.
+   * One window (no audience window): the menu is on stream, so its token lines leave out a 🔒 one and its ▶ Spend lines
+   * call it "🔒 Token 1". Never a value either way.
    */
   oneWindow?: boolean;
+  /**
+   * ▶ Spend or use 🔒 Token 1 (one window): asked first, in the panel's strip, as its chip's menu asks (the menu can't
+   * say whether it does anything, so it's never spent without a question). Left out: no such lines.
+   */
+  askSpend?: (id: string, fieldId: string) => void;
 }
 
 /** A player's seat in the buzzer room, for their menu: what their phone can have done now. */
@@ -82,10 +88,10 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
   const verbs = h.verbs?.(id) ?? [];
   // (Who picks after them: the picker's menu passes the pick on.)
   const next = session.players.find((x) => x.id === nextInTurn(turnOrderOf(session), id));
-  // The toolset, in every round: their sheet, their counters, what they hold, a shop, their stats & items in 👥 Players.
-  // (A plain game has none of it.)
+  // The toolset, in every round: their sheet, their tokens, what they can spend, a shop, their tokens & stats in 👥
+  // Players. (A plain game has none of it.)
   const own = phase === 'rpg' || phase === 'boardgame';
-  const tools = !!(h.game.statFields?.length || h.game.items?.length);
+  const tools = !!(h.game.statFields?.length || session.madeUp?.length);
   // (Shift+I puts the first selected player's sheet up, else the first player's.)
   const sheetKey = (h.selected[0] ?? session.players[0]?.id) === id ? 'Shift+I' : undefined;
   const extras: MenuEntry[] = [
@@ -99,9 +105,9 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
     ...(own || tools
       ? [
           {
-            label: '👥 Their stats & items',
+            label: THEIR_TOKENS,
             keys: 'I',
-            hint: 'In 👥 Players, under their row: give, take, pass to someone, use',
+            hint: 'In 👥 Players, under their row: give, take, pass to someone, spend, show on the plates',
             onclick: () => h.openCard(id),
           },
         ]
@@ -322,25 +328,30 @@ export function revealVerbs(
 
 // ---------- The toolset's lines (every round) ----------
 
-/** How many of the things they hold get ▶ Use lines (the rest are on their card). */
+/** The player menu's item that opens 👥 Players at their card (I does the same). */
+export const THEIR_TOKENS = '👥 Their tokens & stats';
+
+/** How many of the tokens they hold get ▶ Spend lines (the rest are on their card). */
 const USE_LINES = 3;
 
 /**
- * Each of their counters (their own numbers; in one window never a host-only one), one line each: its name, − 1 · ＋ 1
- * · ✎ Set…, the verbs a game counter's plate has (hostops.ts counterRow). One step each ("a counter changed" for a
- * host-only one in one window); the lines never give a value. (One line each, so the menu fits a laptop's window.)
+ * Each of their tokens, as the show has them (their own; in one window never a 🔒 one), one line each: its name, − 1 · ＋
+ * 1 · ✎ Set…, the verbs a game token's plate has (hostops.ts counterRow). A token held like a thing (a Potion, a
+ * Helmet, Mario) only while they hold some: ＋ Token… on their card gives one. One step each ("Ann’s tokens changed" for
+ * a 🔒 one in one window); the lines never give a value. (One line each, so the menu fits a laptop's window.)
  */
 function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   const viewer = panelViewer(!!h.oneWindow);
-  return playerFields(h.game)
-    .filter((f) => f.type === 'number' && statSeenBy(f, viewer, id))
+  return heldTokens(h.game, h.session)
+    .filter((f) => statSeenBy(f, viewer, id) && chipShown(h.game, h.session, id, f))
     .map((f) => counterRow(h.game, h.session, f, id, viewer, h.setStat && (() => h.setStat!(id, f.id))));
 }
 
 /** 🛒 Shop for Ann (a game with shops): the shop on the stage, with them buying (one line each with several shops). */
 function shopItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
   // (Not one with nothing in stock: it would open empty on stream.)
-  const shops = (h.game.shops ?? []).filter((s) => shopSells(h.game, s));
+  const live = liveGame(h.game, h.session);
+  const shops = (h.game.shops ?? []).filter((s) => shopSells(live, s));
   return shops.map((s) => ({
     label: shops.length > 1 ? `🛒 Shop for ${name}: ${s.name}` : `🛒 Shop for ${name}`,
     hint: shops.length > 1 ? undefined : s.name,
@@ -349,25 +360,59 @@ function shopItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
 }
 
 /**
- * ▶ Use for each thing they hold that can be used (one line each, the first few): as its Use on their card. In one
- * window a 🔒 secret one is "an item". Outside an RPG round a move or a reveal says it needs one.
+ * ▶ Spend 1 (▶ Use for kept gear) for each token they hold that does something when spent (one line each, the first
+ * few): as its ▶ Spend on their card. In one window every 🔒 one reads "▶ Spend or use 🔒 Token 1", held or not and
+ * whatever it does (as its chip's menu), listed after the ones viewers see, so it never pushes those out, and it asks
+ * first (askSpend), as the chip's menu does: one that does nothing is never spent without a question. Outside an RPG
+ * round a move or a reveal says it needs one.
  */
 function useItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   const { game, session } = h;
   const viewer = panelViewer(!!h.oneWindow);
+  const live = liveGame(game, session);
+  // (A 🔒 one in one window: whether they hold any, what kind it is and whether spending it does anything never show.
+  // ▶ Spending one they don't have says so in masked words. The ones seen first: sort keeps catalog order within each.)
+  const masked = (f: StatField) => !statSeenBy(f, viewer, id);
+  const ask = h.askSpend;
+  return heldTokens(game, session)
+    .filter((f) => (masked(f) ? !!ask : !!f.onUse?.length && tokenCount(game, session, id, f) > 0))
+    .sort((a, b) => Number(masked(a)) - Number(masked(b)))
+    .slice(0, USE_LINES)
+    .map((f) => ({
+      label: `${masked(f) ? '▶ Spend or use' : spendLabel(f)} ${maskedTokenLabel(live, f, viewer, tokenHeading(f), id)}`,
+      onclick: () => (masked(f) ? ask?.(id, f.id) : spendNow(h, id, f.id)),
+    }));
+}
+
+/** ▶ Spend (or use) one of player `id`'s token `fieldId`, as its card's ▶ Spend: one step, and what it says, toasted. */
+function spendNow(h: Pick<PlayerMenuHost, 'game' | 'session' | 'selected' | 'oneWindow'>, id: string, fieldId: string): void {
+  const { game, session } = h;
   const teams = buzzerOn(game.settings) && teamsOn(game.settings);
   const { world, st } = rpgNow(game, session);
   const { round: board, bs } = boardNow(game, session);
-  return inventory(session, id)
-    .filter((e) => itemDef(game, e.item)?.onUse?.length)
-    .slice(0, USE_LINES)
-    .map((e) => ({
-      label: `▶ Use ${itemWords(game, e.item, 1, viewer, e.name, id)}`,
-      onclick: () => {
-        const said = useEntry(game, session, id, e.id, { world, st, board, bs, hide: !!h.oneWindow, selected: h.selected, teams, viewer });
-        if (said) toast(said, 3000);
-      },
-    }));
+  const viewer = panelViewer(!!h.oneWindow);
+  const said = useToken(game, session, id, fieldId, { world, st, board, bs, hide: !!h.oneWindow, selected: h.selected, teams, viewer });
+  if (said) toast(said, 3000);
+}
+
+/**
+ * The panel strip's question for a player menu's "▶ Spend or use 🔒 Token 1" (askSpend), in the words its chip's menu
+ * asks with (never what it does, nor whether they hold any), and OK spending it. None once the player or token is gone.
+ */
+export function spendQuestion(
+  h: Pick<PlayerMenuHost, 'game' | 'session' | 'selected' | 'oneWindow'>,
+  id: string,
+  fieldId: string,
+): { text: string; ok: string; onok: () => void } | null {
+  const who = h.session.players.find((p) => p.id === id);
+  const f = heldTokens(h.game, h.session).find((x) => x.id === fieldId);
+  if (!who || !f) return null;
+  const nm = maskedTokenLabel(liveGame(h.game, h.session), f, panelViewer(!!h.oneWindow), tokenHeading(f), id);
+  return {
+    text: `${who.name} spends or uses ${nm} (👁 Show secrets in 👥 Players says what it does). Go ahead?`,
+    ok: 'OK',
+    onok: () => spendNow(h, id, fieldId),
+  };
 }
 
 // ---------- The round's extras ----------

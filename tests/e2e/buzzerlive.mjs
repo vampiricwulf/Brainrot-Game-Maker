@@ -233,7 +233,7 @@ try {
   await log.waitFor();
   const logSays = (await log.innerText()).replace(/\s+/g, ' ');
   assert(
-    (await log.getByText('Nothing yet. Scores, moves, items and rolls show up here').count()) === 1 && !/Player [12]|buzz/i.test(logSays),
+    (await log.getByText('Nothing yet. Scores, moves, tokens and rolls show up here').count()) === 1 && !/Player [12]|buzz/i.test(logSays),
     `…and the 📜 Log has nothing of it: no entry at all (${logSays})`,
   );
   await log.getByRole('button', { name: 'Close' }).click();

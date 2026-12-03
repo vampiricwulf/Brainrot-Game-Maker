@@ -181,7 +181,7 @@ try {
   const hintText = (await pick.locator('[data-import-hint]').innerText()).replace(/\s+/g, ' ').trim();
   assert(
     hintText ===
-      'Tick the rounds and 🎭 deals to bring in. What they use comes along: RPG worlds, wheels, dice, stats, items, shops and files. That game’s 🤫 Cards tab, sounds and theme stay in it.',
+      'Tick the rounds and 🎭 deals to bring in. What they use comes along: RPG worlds, wheels, dice, tokens, stats, shops and files. That game’s 🤫 Cards tab, sounds and theme stay in it.',
     `its hint says what comes along and what stays (“${hintText}”)`,
   );
   const dealRow = pick.locator('[data-import-deal]');

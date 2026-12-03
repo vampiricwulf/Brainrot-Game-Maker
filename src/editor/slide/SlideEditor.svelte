@@ -172,8 +172,8 @@
      */
     sidetop?: Snippet;
     /**
-     * What it calls the things on it and the page: an RPG screen's objects on a screen (its 📦 Item ▾ adds a catalog
-     * item), a board's pictures on the board; a slide's items otherwise.
+     * What it calls the things on it and the page: an RPG screen's objects on a screen (its 💠 Tokens ▾ adds a pile of
+     * tokens), a board's pictures on the board; a slide's items otherwise.
      */
     nouns?: SlideNouns;
     /**

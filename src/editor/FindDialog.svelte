@@ -1,5 +1,5 @@
 <!--
-  🔍 Find (Ctrl+F): type words, see every clue, screen, space, item, wheel… that has them, and go there (as the
+  🔍 Find (Ctrl+F): type words, see every clue, screen, space, token, wheel… that has them, and go there (as the
   History tab's Go there does). ↑/↓ move through the list, Enter goes to the one picked.
 -->
 <script lang="ts" module>
@@ -108,7 +108,7 @@
         bind:value={query}
         oninput={() => (at = 0)}
         onkeydown={onkey}
-        placeholder="Find clues, screens, spaces, items, wheels…"
+        placeholder="Find clues, screens, spaces, tokens, wheels…"
         aria-label="Find"
         aria-controls="find-hits"
         use:focus

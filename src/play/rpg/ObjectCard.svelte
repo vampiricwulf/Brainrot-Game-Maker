@@ -9,6 +9,7 @@
   import type { ObjectClass, Screen, SlideElement, World, WorldState } from '../../lib/model';
   import { audienceSees, classLabel, neverShown, OBJECT_CLASSES, override } from '../../lib/rpg';
   import { logged, statFields, statNumber } from '../../lib/toolset';
+  import { liveGame, panelViewer, statSeenBy } from '../../lib/visibility';
   import InlineAsk from '../host/InlineAsk.svelte';
   import { nameSecret, objectActs, objectName, objectSay, removeObject, setObjectShown, type ObjectAct } from './hostops';
 
@@ -61,8 +62,12 @@
   const locked = $derived(o?.locked ?? role?.locked ?? false);
   const npcStats = $derived(o?.stats ?? role?.stats ?? []);
 
-  /** Compare: a player number field against one of the NPC's stats (nothing more: no combat engine). */
-  const numberFields = $derived(statFields(game).filter((f) => f.type === 'number'));
+  /**
+   * Compare: a token against one of the NPC's stats (nothing more: no combat engine). In one window viewers see
+   * this card: only the tokens viewers see (as the show has them: liveGame), never a 🔒 one's name or count.
+   */
+  const live = $derived(liveGame(game, session));
+  const numberFields = $derived(statFields(live).filter((f) => f.type === 'number' && (dual || statSeenBy(f, panelViewer(true)))));
   let cmpField = $state('');
   /** The NPC stat picked (null: the one named like the player stat, else the first). */
   let cmpStat = $state<number | null>(null);
@@ -97,7 +102,7 @@
     logged(session, `Rename ${title} to ${name}`, () => (el.name = name || undefined), game, secretName ? 'Rename a hidden object' : undefined);
   }
 
-  /** Make it an item, a zone, a hazard…: the rest (actions, dialogue) is set up in the live editor. */
+  /** Make it a pile of tokens, a zone, a hazard…: the rest (actions, dialogue) is set up in the live editor. */
   function setClass(c: string): void {
     const [text, quiet] = objectSay(el, secretName, (n) => `${n}: ${classLabel(c as ObjectClass | '')}`);
     logged(
@@ -254,9 +259,7 @@
       <button class="small" onclick={() => setObjectShown(game, session, el.id, !seen)}>{seen ? '🙈 Hide from viewers' : '👁 Reveal to viewers'}</button>
     {/if}
     <button class="small ghost danger" onclick={take} title="Take it off the screen (Delete; Undo brings it back)">🗑 Remove</button>
-    <span class="muted small"
-      >Drag avatars on the stage to move them{role?.class === 'item' || role?.class === 'currency' ? ', or this onto one to pick it up' : ''}.</span
-    >
+    <span class="muted small">Drag avatars on the stage to move them{role?.class === 'item' ? ', or this onto one to pick it up' : ''}.</span>
   </div>
 </div>
 

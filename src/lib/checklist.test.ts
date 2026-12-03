@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { newFinalRound, newGame, newRound, PLAYER_WHEEL, setSlideText, textSlide, type BoardRound, type FinalRound } from './model';
+import { newFinalRound, newGame, newRound, PLAYER_WHEEL, setSlideText, textSlide, type BoardRound, type FinalRound, type StatField } from './model';
 import { validate } from './validate';
-import { answerCardAt, checklistLines } from './checklist';
+import { answerCardAt, checklistLines, quietTooltip, shownShrink } from './checklist';
 import { newRpgRound, newScreen } from './rpg';
 import { raceRound } from './samples';
 import { STD_DICE, tileDice, toolChosen } from './tools';
@@ -387,5 +387,92 @@ describe('🤝 partner clues in the checklist', () => {
     setSlideText(final.answerSlide, 'Shrek');
     expect(line()!.answerCard).toEqual({ tab: 'round', round: final.id, part: { kind: 'final', side: 'card', slide: card.id } });
     expect(answerCardAt(game, line()!.answerCard!)?.name).toBe(`card 1 of ${final.name || 'Final Jeopardy!'}`);
+  });
+});
+
+describe('a 🔒 token in the checklist', () => {
+  it('is one line, whatever is wrong with it, so how many lines never says what kind it is (on stream in one window)', () => {
+    const game = jeopardyGame();
+    const ring: StatField = {
+      id: 'ring',
+      name: 'Cursed ring',
+      type: 'number',
+      min: 5,
+      max: 1,
+      unique: true,
+      audience: 'hidden',
+      onUse: [{ id: 'a1', do: 'shop', shop: 'gone' }],
+    };
+    const tix: StatField = { id: 'tix', name: 'Tickets', type: 'number', min: 5, max: 1, audience: 'sheet', onUse: [{ id: 'a2', do: 'shop', shop: 'gone' }] };
+    game.statFields = [ring, tix];
+    game.players = ['Ann', 'Bob'].map((name) => ({ id: name.toLowerCase(), name, color: '#e6194b', stats: { ring: 1 } }));
+    const problems = validate(game);
+    // (The host's words and the stream's, as ▶ Play's ✅ Before you start pairs them, line for line.)
+    const plain = checklistLines(game, problems);
+    const hushed = checklistLines(
+      game,
+      problems.map((p) => ({ ...p, text: p.quiet?.text ?? p.text })),
+    );
+    expect(hushed.map((l) => l.text)).toHaveLength(plain.length);
+    const mine = (lines: typeof plain) => lines.filter((l) => l.place?.tab === 'stats' && l.place.stat === 'ring');
+    expect(mine(hushed).map((l) => [l.text, l.details])).toEqual([['🔒 Token 1: check its settings', ['🔒 Token 1: check its settings']]]);
+    expect(hushed.indexOf(mine(hushed)[0])).toBe(plain.indexOf(mine(plain)[0]));
+    // (The host still has every reason, in its tooltip.)
+    expect(mine(plain)).toHaveLength(1);
+    expect(mine(plain)[0].details.join(' ')).toMatch(/Cursed ring.*one of a kind.*Spend button points nowhere/s);
+    // (Its tooltip on stream: none, as for a 🔒 token with one thing wrong, never the host's reasons.)
+    expect(quietTooltip(mine(plain)[0], mine(hushed)[0])).toEqual([]);
+    expect(quietTooltip({ details: ['one'] }, { details: ['one'] })).toBeUndefined();
+    expect(quietTooltip({ details: ['a', 'b'] }, { details: ['A', 'B'] })).toEqual(['A', 'B']);
+    // One viewers see: a line for each thing wrong, as before.
+    expect(plain.filter((l) => l.place?.tab === 'stats' && l.place.stat === 'tix').length).toBeGreaterThan(1);
+  });
+});
+
+describe('🗜 on a 🔒 token’s line in ▶ Play’s ✅ Before you start', () => {
+  it('none in one window (on stream), even from a note about its Spend card’s file; the host has it in two windows', () => {
+    const game = jeopardyGame();
+    const ring: StatField = { id: 'ring', name: 'Cursed ring', type: 'number', min: 5, max: 1, audience: 'hidden' };
+    game.statFields = [ring];
+    const at = { tab: 'stats' as const, stat: 'ring' };
+    const hush = { text: '🔒 Token 1: check its settings' };
+    // (A note that its 🤫 card's file is slow for phones, which 🗜 can shrink, after its range warning: one line.)
+    const problems = [
+      ...validate(game),
+      { text: 'Cursed ring: its Spend card’s file is slow for phones', level: 'info' as const, tab: 'stats' as const, place: at, quiet: hush, shrink: 'm1' },
+      // (A round's line keeps its 🗜 on stream: it names no file.)
+      { text: 'Jeopardy!: a card’s file is too big', level: 'warn' as const, tab: 0, quiet: { text: 'Jeopardy!: a card’s file' }, shrink: 'm2' },
+    ];
+    const plain = checklistLines(game, problems);
+    const hushed = checklistLines(
+      game,
+      problems.map((p) => ({ ...p, text: p.quiet?.text ?? p.text })),
+    );
+    // (As ▶ Play's ✅ Before you start makes its checks of them.)
+    const checks = plain.map((l, i) => ({
+      shrink: l.shrink?.[0],
+      quiet: hushed[i].text !== l.text ? hushed[i].text : undefined,
+      fix: l.round ?? String(l.tab),
+      level: l.level,
+    }));
+    const mine = checks[plain.findIndex((l) => l.place?.tab === 'stats' && l.place.stat === 'ring')];
+    expect([mine.level, mine.quiet, mine.shrink]).toEqual(['warn', hush.text, 'm1']);
+    expect(shownShrink(mine, true)).toBeUndefined();
+    expect(shownShrink(mine, false)).toBe('m1');
+    const round = checks.find((c) => c.shrink === 'm2')!;
+    expect([shownShrink(round, true), shownShrink(round, false)]).toEqual(['m2', 'm2']);
+  });
+
+  it('a note first, then a warning: the line says the warning, and the warning’s file comes first', () => {
+    const game = jeopardyGame();
+    game.statFields = [{ id: 'ring', name: 'Cursed ring', type: 'number', min: 0, max: 1, audience: 'hidden' }];
+    const at = { tab: 'stats' as const, stat: 'ring' };
+    const quiet = { text: '🔒 Token 1: check its settings' };
+    const lines = checklistLines(game, [
+      { text: 'Cursed ring: a picture is slow for phones', level: 'info', tab: 'stats', place: at, quiet, shrink: 'slow' },
+      { text: 'Cursed ring: a video is too big', level: 'warn', tab: 'stats', place: at, quiet, shrink: 'big' },
+    ]);
+    const mine = lines.filter((l) => l.place?.tab === 'stats' && l.place.stat === 'ring');
+    expect(mine.map((l) => [l.level, l.text, l.shrink])).toEqual([['warn', 'Cursed ring: a video is too big', ['big', 'slow']]]);
   });
 });

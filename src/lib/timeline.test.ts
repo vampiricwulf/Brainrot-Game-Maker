@@ -30,8 +30,10 @@ function setup(): { game: Game; session: Session } {
     { id: 'a', name: 'Ann', color: '#e6194b' },
     { id: 'b', name: 'Bob', color: '#3cb44b' },
   ];
-  game.statFields = [{ ...newStatField('HP'), id: 'hp', start: 10 }];
-  game.items = [{ id: 'sword', name: 'Sword', stackable: false, price: 300 }];
+  game.statFields = [
+    { ...newStatField('HP'), id: 'hp', start: 10 },
+    { ...newStatField('Sword'), id: 'sword', min: 0, audience: 'sheet', price: 300, spendCost: 1 },
+  ];
   return { game, session: newSession(game) };
 }
 

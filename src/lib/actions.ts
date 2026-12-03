@@ -1,4 +1,4 @@
-// Running actions (games-maker spec §7.10): the host pressed an object's, item's or wheel slice's button. State
+// Running actions (games-maker spec §7.10): the host pressed an object's, a token's (Spend) or wheel slice's button. State
 // changes go through toolset.logged() (undoable); show-only effects (wheels, pop-ups, sounds, timers) go to Live.
 import {
   formatPoints,
@@ -25,9 +25,9 @@ import { layerLabel } from './layerlabel';
 import { actionProblem, objectsWhere } from './refs';
 import { applyScore, nameList } from './session';
 import { activeParty, moveTo, override, partyOn } from './rpg';
-import { addStat, clampStat, giveItem, itemDef, logged, setStat, statFields, statValue, takeItem } from './toolset';
-import { floored } from './rules';
-import { HOST_VIEWER, itemSeenBy, itemWords, PANEL_VIEWER, statSeenBy, statWords } from './visibility';
+import { addStat, clampStat, logged, setStat, statFields, statValue, holderName, uniqueHolder } from './toolset';
+import { floored, hurts, type ScoreSource } from './rules';
+import { authored, baseGame, HOST_VIEWER, liveGame, PANEL_VIEWER, STAGE_VIEWER, statSeenBy, statWords } from './visibility';
 
 export interface RunContext {
   game: Game;
@@ -55,10 +55,10 @@ export interface RunContext {
    */
   offerCard?: (offer: CardOffer) => void;
   /**
-   * The buttons are spending (an item's Use): a counter that never goes down from play still goes down. Left out, a
-   * button is a rule, which doesn't lower one.
+   * Where the buttons' changes come from (rules.ts): spending (a token's "Spending one does…"), where a token that never
+   * goes down from play still goes down and no hurt sound plays. Left out, a button is a rule, which doesn't lower one.
    */
-  source?: 'spend';
+  source?: ScoreSource;
 }
 
 /**
@@ -135,7 +135,7 @@ export function outcomeActions(list: readonly Action[] | undefined): Action[] {
   return (list ?? []).filter((a) => a.do !== 'goto' && a.do !== 'steps' && a.do !== 'skip' && a.do !== 'again');
 }
 
-/** Where an action's button is: a board space's landing or passing list, or an item's Use (the words for who it's for). */
+/** Where an action's button is: a board space's landing or passing list, or a token's Spend (the words for who it's for). */
 export type ActionOn = 'land' | 'pass' | 'use';
 
 /**
@@ -157,6 +157,15 @@ function cardFor(who: CardWho, on?: ActionOn): string {
 
 const names = (ctx: RunContext, ids: string[]) => nameList(ids.map((id) => ctx.session.players.find((p) => p.id === id)?.name ?? '?'));
 
+/**
+ * A "give or take an item" button of a game saved before tokens, as the token's change it is now (loading the game makes
+ * it one: this is only for one not loaded yet).
+ */
+function itemAsToken(a: Extract<Action, { do: 'item' }>): Action {
+  const n = Math.max(1, Math.round(Number(a.qty)) || 1);
+  return { id: a.id, do: 'stat', field: a.item, op: 'add', amount: a.op === 'take' ? -n : n, ...(a.who ? { who: a.who } : {}) };
+}
+
 /** Whether an action needs players to act on (so the card asks for them first). */
 /**
  * A "Move ±N spaces" action's steps after typing `typed` in its Spaces box while it goes `steps` (negative: back). A
@@ -168,7 +177,7 @@ export function typedSteps(steps: number, typed: number): number {
 }
 
 export function needsPlayers(a: Action, game?: Game): boolean {
-  // (A game's or an opponent's counter has one value: nobody to pick.)
+  // (A game's or an opponent's token has one value: nobody to pick.)
   if (a.do === 'stat' && game?.statFields?.find((f) => f.id === a.field)?.owner) return false;
   if (a.do === 'steps' || a.do === 'skip' || a.do === 'again') return !!a.who && a.who !== 'party';
   return a.do === 'stat' || a.do === 'item' || a.do === 'score' || ((a.do === 'move' || a.do === 'goto') && a.who !== 'party');
@@ -178,25 +187,21 @@ export function needsPlayers(a: Action, game?: Game): boolean {
 const cueLabel = (key: CueKey): string => CUES.find(([k]) => k === key)?.[1] ?? key;
 
 /**
- * A one-line description for buttons and the log ("HP −1", "Give 2 Potion"). `on`: where its button is (cardFor);
- * `teams`: each player is a team (the built-in wheel is "Pick a team"); `secretIn`: one window, the board's state, so a
- * Send to a secret space not revealed yet in it says “? (secret)”. `hush` (one window's words, as with `secretIn`): a
- * Give / Take of a 🔒 secret item says “an item” (itemWords).
+ * A one-line description for buttons and the log ("HP −1", "Potion +2"). `on`: where its button is (cardFor); `teams`:
+ * each player is a team (the built-in wheel is "Pick a team"); `secretIn`: one window, the board's state, so a Send to a
+ * secret space not revealed yet in it says “? (secret)”. `hush` (one window's words, as with `secretIn`): a 🔒 token's
+ * change is “a token changed” (statWords).
  */
 export function describeAction(game: Game, a: Action, on?: ActionOn, teams = false, secretIn?: BoardGameState, hush = !!secretIn): string {
   switch (a.do) {
     case 'stat': {
-      // (One window: a host-only counter is "a counter changed", no name and no number.)
+      // (One window: a host-only token is "a token changed", no name and no number.)
       const f = statFields(game).find((x) => x.id === a.field);
       const change = a.op === 'set' ? `= ${a.amount}` : `${a.amount >= 0 ? '+' : '−'}${Math.abs(a.amount)}`;
-      return f ? statWords(f, change, hush ? PANEL_VIEWER : HOST_VIEWER) : `Stat ${change}`;
+      return f ? statWords(f, change, hush ? PANEL_VIEWER : HOST_VIEWER) : `Token ${change}`;
     }
-    case 'item': {
-      // (One window: one viewers don't see is "an item" / "2 items", never its name.)
-      const def = itemDef(game, a.item);
-      const what = hush && !itemSeenBy(def, PANEL_VIEWER) ? itemWords(game, a.item, a.qty, PANEL_VIEWER) : `${a.qty} ${def?.name ?? 'item'}`;
-      return `${a.op === 'give' ? 'Give' : 'Take'} ${what}`;
-    }
+    case 'item':
+      return describeAction(game, itemAsToken(a), on, teams, secretIn, hush);
     case 'score':
       return `${a.amount >= 0 ? '+' : '−'}${formatPoints(Math.abs(a.amount), game.settings.currencySymbol)}`;
     case 'wheel': {
@@ -258,7 +263,8 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
  */
 export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: string): string {
   const { game, session, live } = ctx;
-  const text = label ?? describeAction(game, a, undefined, !!ctx.teams);
+  if (a.do === 'item') return runAction(ctx, itemAsToken(a), label, quiet);
+  const text = label ?? describeAction(liveGame(game, session), a, undefined, !!ctx.teams);
   /** What the host is told (on stream in one window). */
   const said = ctx.hide && quiet ? quiet : text;
   /** A step's two texts, with who it was for. */
@@ -268,20 +274,41 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
   if (gone) return gone;
   switch (a.do) {
     case 'stat': {
-      const f = statFields(game).find((x) => x.id === a.field);
-      if (!f) return 'That stat no longer exists';
-      // A game's or an opponent's counter has one value: written once, for nobody in particular.
+      // (As the show has it: a token made up during it, or one shown on the plates, which viewers then see.)
+      const live = liveGame(game, session);
+      const f = statFields(live).find((x) => x.id === a.field);
+      if (!f) return 'That token no longer exists';
+      // A game's or an opponent's token has one value: written once, for nobody in particular.
       const one = !!f.owner;
-      const who = one ? [GAME_OWNER] : targets(ctx, a.who);
+      let who = one ? [GAME_OWNER] : targets(ctx, a.who);
       if (!who.length) return 'Pick who it’s for first';
-      // A button is a rule (an item's Use is spending): one that never goes down from play isn't lowered by it.
+      // A one-of-a-kind token goes to one player: who holds it (who keeps it), else the first picked. The others are
+      // said, not given ("Bob has Mario: not given"): a button never takes it from anyone.
+      const skips: string[] = [];
+      if (f.unique && !one && (a.op === 'set' ? Number(a.amount) > 0 : a.amount > 0)) {
+        const viewer = ctx.hide ? PANEL_VIEWER : HOST_VIEWER;
+        const gets = uniqueHolder(live, session, f) ?? who[0];
+        const holder = holderName(session, gets);
+        for (const id of who)
+          if (id !== gets) {
+            const skip = statSeenBy(f, viewer, gets) ? `${holder} has ${f.name}: not given` : 'a token: not given';
+            if (!skips.includes(skip)) skips.push(skip);
+          }
+        who = who.filter((id) => id === gets);
+        if (!who.length) return skips.join(' · ');
+      }
+      // A button is a rule (a token's Spend is spending): one that never goes down from play isn't lowered by it.
       const source = ctx.source ?? 'rule';
-      // (One window: a host-only counter's step says "a counter changed", unless the caller said it already.)
+      // (One window: a host-only token's step says "a token changed", unless the caller said it already.)
+      // (Kept, so by the token as the game has it: one shown on the plates now may be hidden again when it's said.)
       const hushed =
-        quiet ?? (label === undefined && !statSeenBy(f, PANEL_VIEWER) ? describeAction(game, a, undefined, !!ctx.teams, undefined, true) : undefined);
+        quiet ??
+        (label === undefined && !statSeenBy(authored(f), PANEL_VIEWER)
+          ? describeAction(baseGame(live), a, undefined, !!ctx.teams, undefined, true)
+          : undefined);
       const shown = ctx.hide && hushed ? hushed : text;
       const forWho = one ? '' : ` (${names(ctx, who)})`;
-      let moved = 0;
+      let down = false;
       let changed = 0;
       let held = false;
       logged(
@@ -289,10 +316,10 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         `${text}${forWho}`,
         () => {
           for (const id of who) {
-            const now = statValue(game, session, id, f);
+            const now = statValue(live, session, id, f);
             if (a.op === 'add') {
-              const d = addStat(game, session, id, f, a.amount, source);
-              moved += Math.abs(d);
+              const d = addStat(live, session, id, f, a.amount, source);
+              down ||= d < 0;
               changed += d ? 1 : 0;
               held ||= !d && a.amount < 0 && !!f.neverDown && floored(a.amount, Number(now) || 0, f, source) === 0;
               continue;
@@ -306,38 +333,21 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
               continue;
             }
             setStat(session, id, f, a.amount);
+            down ||= by < 0;
             changed++;
           }
         },
         undefined,
         hushed ? `${hushed}${forWho}` : undefined,
       );
+      const skipped = skips.length ? ` · ${skips.join(' · ')}` : '';
       // Nothing changed because it never goes down from play: say so (no step was taken).
-      if (held && !changed) return `${ctx.hide && !statSeenBy(f, PANEL_VIEWER) ? 'That counter' : f.name} never goes down from play`;
-      // Damage (HP down…), not money spent; not when nobody lost any (all at their min).
-      if (moved && a.amount < 0 && !f.currency) blip(live, 'hurt');
-      return one ? shown : `${shown}: ${names(ctx, who)}`;
-    }
-    case 'item': {
-      const who = targets(ctx, a.who);
-      if (!who.length) return 'Pick who it’s for first';
-      // (One window: a 🔒 secret item's step says "an item", unless the caller said it already.)
-      const hushed =
-        quiet ??
-        (label === undefined && !itemSeenBy(itemDef(game, a.item), PANEL_VIEWER)
-          ? describeAction(game, a, undefined, !!ctx.teams, undefined, true)
-          : undefined);
-      const forWho = ` (${names(ctx, who)})`;
-      logged(
-        session,
-        `${text}${forWho}`,
-        () => {
-          for (const id of who) a.op === 'give' ? giveItem(game, session, id, a.item, a.qty) : takeItem(session, id, a.item, a.qty);
-        },
-        undefined,
-        hushed ? `${hushed}${forWho}` : undefined,
-      );
-      return `${ctx.hide && hushed ? hushed : text}: ${names(ctx, who)}`;
+      if (held && !changed) return `${ctx.hide && !statSeenBy(f, PANEL_VIEWER) ? 'That token' : f.name} never goes down from play`;
+      if (!changed && skips.length) return skips.join(' · ');
+      // Damage (HP down…) from a rule, not from spending; not when nobody lost any (all at their min), nor for a token viewers
+      // don't see (the sound would tell them a hidden one went down).
+      if (down && hurts(source) && statSeenBy(f, STAGE_VIEWER)) blip(ctx.live, 'hurt');
+      return one ? `${shown}${skipped}` : `${shown}: ${names(ctx, who)}${skipped}`;
     }
     case 'score': {
       const who = targets(ctx, a.who);

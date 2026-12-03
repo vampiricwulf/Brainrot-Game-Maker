@@ -1,6 +1,7 @@
 <!--
   Which shop a character, a shop object or an "Open a shop" button opens: the game's shops, and ＋ New shop… to make
-  one right here (selling every item in the catalog), with a line saying where shops are set up.
+  one right here (selling the tokens players hold like things, a potion or a sword, but the one it charges), with a
+  line saying where shops are set up.
 -->
 <script lang="ts">
   import { app, editedGame } from '../../lib/app.svelte';
@@ -61,9 +62,9 @@
 </select>
 <span class="muted small hint" data-shop-hint>
   {#if made && shop?.id === made}
-    Made “{shop.name}”, selling {shop.stock.length ? `all ${shop.stock.length} item${shop.stock.length === 1 ? '' : 's'}` : 'nothing yet (add items)'}.
+    Made “{shop.name}”, selling {shop.stock.length ? `all ${shop.stock.length} token${shop.stock.length === 1 ? '' : 's'}` : 'nothing yet (add tokens)'}.
   {:else}
-    Shops (what they sell, and the prices) are set up in 📊 Stats & items.
+    Shops (what they charge, what they sell, and the prices) are set up in 💠 Tokens & stats.
   {/if}
   {#if !app.editGame}
     <button class="link" onclick={() => void goTo(shop ? { tab: 'stats', shop: shop.id } : { tab: 'stats' })}

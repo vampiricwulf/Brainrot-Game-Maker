@@ -32,8 +32,9 @@ export const BUZZ_PROTOCOL = 1;
  * 'gifs': a card's file can be a GIF sent as a looping video (CardMedia `gif`), which phones show like the GIF.
  * 'choices': a ✍ round's multiple choices (AnswerAsk.choices); phones pick one (PhoneMsg 'answer' with `pick`).
  * 'pass': players may pass on an ordinary buzz-in clue (HostState.pass, PhoneMsg 'pass'); the host hears who passed.
+ * 'sheets': each seat's own tokens and stats (HostState.sheets), which only that seat's phones see (PhoneView.sheet).
  */
-export const ROOM_FEATURES = ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass'] as const;
+export const ROOM_FEATURES = ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets'] as const;
 export type RoomFeature = (typeof ROOM_FEATURES)[number];
 
 /**
@@ -310,6 +311,11 @@ export interface HostState {
    */
   verdicts?: Record<string, AnswerVerdict> | null;
   /**
+   * Added later ('sheets'): each seat's own tokens and stats as its phone may see them (phonesheet.ts): never a host-only
+   * one. phoneView() gives each phone its own seat's only. Left out when no seat has any (a game of points alone).
+   */
+  sheets?: Record<string, SheetRow[]> | null;
+  /**
    * Added later: the host's countdown while answers or wagers are asked for on phones (a ✍ clue, the Final), so a
    * player looking down at their phone sees the time left. It only informs: nothing locks at 0 (the host decides when
    * answers lock).
@@ -490,6 +496,101 @@ export function cleanVerdict(v: unknown): AnswerVerdict | undefined {
   };
 }
 
+/**
+ * One line of a seat's sheet on its phone (HostState.sheets, PhoneView.sheet): a token ("🎟 Tickets 3", "⛑ Helmet ×2 (1
+ * worn)", "Mario") or a stat ("Class: Bard"). `name`: the token's or stat's name ("The Boss: HP" for an opponent's).
+ * `value`: what it is now, as words ("3", "7 / 10" for a bar, "Yes", "Bard"; "" for a one-of-a-kind token, which is held
+ * or not). `symbol`: a token's emoji, if it has one. `qty`: a token's count as a whole number (when it is one, 0 to
+ * SHEET_QTY_MAX); `worn`: how many of them its holder wears (1 or more). `thing`: a token held like a thing (a Potion, a
+ * Helmet), said "×2" rather than as a plain count. `group: 'game'`: the game's or an opponent's token everyone sees
+ * (🏦 Pot, 👹 Boss HP), listed after the seat's own.
+ */
+export interface SheetRow {
+  kind: 'token' | 'stat';
+  name: string;
+  value: string;
+  symbol?: string;
+  qty?: number;
+  worn?: number;
+  thing?: true;
+  group?: 'game';
+}
+/** Rows per seat at most, and how big every seat's sheet may be together (UTF-8 bytes as JSON: see cleanSheets). */
+export const SHEET_ROWS_MAX = 40;
+export const SHEETS_BYTES = 8 * 1024;
+/** A sheet row's name, value and symbol at most (characters), and the biggest count it carries as a number. */
+export const SHEET_NAME_MAX = 40;
+export const SHEET_VALUE_MAX = 60;
+export const SHEET_SYMBOL_MAX = 4;
+export const SHEET_QTY_MAX = 999_999;
+
+/** A whole number from 0 to SHEET_QTY_MAX, else none. */
+const sheetCount = (v: unknown): number | undefined =>
+  Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= SHEET_QTY_MAX ? (v as number) : undefined;
+
+/** One sheet row rebuilt from the fields a row has (strings clipped, counts whole), or none when it isn't one. */
+export function cleanSheetRow(v: unknown): SheetRow | undefined {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const x = v as Record<string, unknown>;
+  if ((x.kind !== 'token' && x.kind !== 'stat') || typeof x.name !== 'string' || !x.name.trim() || typeof x.value !== 'string') return undefined;
+  const symbol = typeof x.symbol === 'string' && x.symbol.trim() ? clip(x.symbol.trim(), SHEET_SYMBOL_MAX) : undefined;
+  const qty = sheetCount(x.qty);
+  const worn = sheetCount(x.worn);
+  return {
+    kind: x.kind,
+    name: clip(x.name.trim(), SHEET_NAME_MAX),
+    value: clip(x.value, SHEET_VALUE_MAX),
+    ...(symbol ? { symbol } : {}),
+    ...(qty !== undefined ? { qty } : {}),
+    ...(worn ? { worn } : {}),
+    ...(x.kind === 'token' && x.thing === true ? { thing: true as const } : {}),
+    ...(x.group === 'game' ? { group: 'game' as const } : {}),
+  };
+}
+
+/** A value's size as JSON, in UTF-8 bytes (as the room measures what the host sends). */
+const jsonBytes = (v: unknown): number => new TextEncoder().encode(JSON.stringify(v)).length;
+
+/**
+ * Seats' sheets as the room takes them from the host (HostState.sheets), and as the host sends them: only the seats in
+ * `seatIds`, each row rebuilt (cleanSheetRow), at most SHEET_ROWS_MAX rows a seat and SHEETS_BYTES (UTF-8, as JSON) in
+ * all. The share goes to the seats given a sheet (an array, even an empty one: the host gives one to every seat with a
+ * connected phone, sheetsFor), not to every seat in the game, so a small room or a big game with few phones in gets
+ * useful sheets. Each of them gets an even share, its last rows left out past it (the game's and opponents' tokens go
+ * first, then its stats): no seat goes without while another has all of its own, and what a seat keeps goes by its own
+ * rows and how many seats have a phone, never by what the others' (private) sheets hold. Cleaning again (the host's
+ * hostState, then the room) has the seats with rows only, never more than before, so it leaves out nothing more. None
+ * when no seat has a row.
+ */
+export function cleanSheets(v: unknown, seatIds: readonly string[]): Record<string, SheetRow[]> | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const x = v as Record<string, unknown>;
+  const out: Record<string, SheetRow[]> = {};
+  /** The seats given a sheet (public: those with a phone), whether or not theirs has a row: the share goes by them. */
+  const given = new Set<string>();
+  for (const id of seatIds) {
+    if (!Object.hasOwn(x, id) || given.has(id) || !Array.isArray(x[id])) continue;
+    given.add(id);
+    const rows = (x[id] as unknown[])
+      .slice(0, SHEET_ROWS_MAX * 4)
+      .map(cleanSheetRow)
+      .filter((r): r is SheetRow => !!r)
+      .slice(0, SHEET_ROWS_MAX);
+    if (rows.length) out[id] = rows;
+  }
+  const ids = Object.keys(out);
+  if (!ids.length) return undefined;
+  // (Each seat's share, by the seats given a sheet (public), not those that turned out to have rows: its id, its rows
+  // and the commas between them count. Every seat that keeps rows is among them, so the total stays within SHEETS_BYTES.)
+  const share = Math.floor((SHEETS_BYTES - 2) / Math.max(1, given.size)) - 1;
+  for (const id of ids) {
+    const rows = out[id];
+    while (rows.length && jsonBytes({ [id]: rows }) - 2 > share) rows.pop();
+    if (!rows.length) delete out[id];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** An answer a phone sent, as the room keeps it (per seat: a team's newest, whoever on it sent it). */
 export interface SentAnswer {
   text: string;
@@ -619,6 +720,8 @@ export interface PhoneView {
   pass?: PhonePass;
   /** Added later: this phone's seat's latest result (HostState.verdicts): judged on the open buzz-in clue, or 🏅 placed. */
   verdict?: AnswerVerdict;
+  /** Added later ('sheets'): this phone's seat's own tokens and stats (HostState.sheets), none when it has none. */
+  sheet?: SheetRow[];
   /** Added later: the host's countdown (HostState.timer), while answers or wagers are asked for. */
   timer?: PhoneTimer;
   /** Added later: the host covered the screen (HostState.held): no buzzing, answers or wagers until it comes off. */
@@ -765,6 +868,8 @@ export function phoneView(
     ...(seat && cards && (cards.list.length || cards.late) ? { cards } : {}),
     ...(s.locked ? { locked: true as const } : {}),
     ...(seat && s.verdicts?.[seat.id] ? { verdict: { ...s.verdicts[seat.id] } } : {}),
+    // (Only this phone's seat's own sheet: another seat's never.)
+    ...(seat && s.sheets?.[seat.id]?.length ? { sheet: s.sheets[seat.id].map((r) => ({ ...r })) } : {}),
     ...(seat && s.timer && (s.answers || s.wager) ? { timer: { ...s.timer } } : {}),
     ...(s.held ? { paused: true as const } : {}),
     ...rankView(s, seat?.id),

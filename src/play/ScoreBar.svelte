@@ -1,13 +1,13 @@
 <!-- Players' name plates + scores along the bottom of the stage (name + color only, spec §14). -->
 <script module lang="ts">
   /**
-   * The game's and opponents' counters whose plates the host's own stage draws now (its copy of the bar, `host`): the
+   * The game's and opponents' tokens whose plates the host's own stage draws now (its copy of the bar, `host`): the
    * tools row's 🏦 chip leaves those to their plate's menu, and keeps the rest (no bar in an RPG round, a clue…).
    */
   export const hostPlates = $state<{ on: string[]; by: number }>({ on: [], by: 0 });
   let copies = 0;
   /**
-   * What the plates' big number was last shown as in this window (the score, or a round's headline counter's id): a
+   * What the plates' big number was last shown as in this window (the score, or a round's headline token's id): a
    * plate drawn in a round whose big number is another shows the new one as it is, never counting from the old one's.
    */
   let bigShown = $state<string | null>(null);
@@ -68,10 +68,11 @@
   const sym = $derived(game.settings.currencySymbol);
   const litId = $derived(lit === undefined ? session.currentPickerId : lit);
   /**
-   * The game's and opponents' counters on the plates (🏦 Pot, The Boss: HP): a plate each after the players', as viewers
-   * see them (never a host-only one). They count among the plates for the layout (flow.ts), so pops still sit over theirs.
+   * The game's and opponents' tokens on the plates (🏦 Pot, The Boss: HP): a plate each after the players', as viewers
+   * see them (never a host-only one) and as the show has them (one the host showed on the plates mid-show too). They
+   * count among the plates for the layout (flow.ts), so pops still sit over theirs.
    */
-  const extras = $derived(gamePlates(game));
+  const extras = $derived(gamePlates(game, session));
   $effect(() => {
     if (!host) return;
     const me = ++copies;
@@ -99,25 +100,30 @@
   const pad = $derived(game.theme?.plateShape === 'pill' ? 24 : 8);
   let barEl = $state<HTMLElement>();
   /**
-   * The round's headline counter (RoundRules.headline): the plates' big number in its place, the score going onto the row
+   * The round's headline token (RoundRules.headline): the plates' big number in its place, the score going onto the row
    * (first). Not on the Final or the end screen. The leader glow still goes by the score.
    */
   const head = $derived(headlineField(game, session));
-  /** Each plate's big number: the headline counter's, else the score. */
+  /** Each plate's big number: the headline token's, else the score. */
   const big = $derived(session.players.map((p) => (head ? statNumber(game, session, p.id, head) : score(session, p.id))));
   /**
    * Every number on the plates counts to its new value (at once with Reduce motion on stream): each player's big number
-   * (`p:<id>`, the score or the round's headline counter) and each game or opponent counter's plate (`g:<id>`).
+   * (`p:<id>`, the score or the round's headline token) and each game or opponent token's plate (`g:<id>`).
    */
   const ticker = new ScoreTicker(() => calmHere(barEl));
   /**
    * Shown as they are, not counted to: nothing scored yet in this game (a plate shown before was another game's), or a
-   * big number that's another counter than the plates last showed (a new round's headline).
+   * big number that's another token than the plates last showed (a new round's headline).
    */
   const snap = $derived(!session.scoreLog.length || bigShown !== (head?.id ?? ''));
   /** The game plates' numbers (a checkbox has none to count). */
   const gameNums = $derived(extras.flatMap((f) => (f.type === 'number' ? [[`g:${f.id}`, statNumber(game, session, GAME_OWNER, f)] as const] : [])));
+  /** The game plates the bar drew last time (null: not yet): one that comes while it's up (shown on the plates mid-show) shows its number as it is. */
+  let gameWere: Set<string> | null = null;
   $effect(() => {
+    const fresh = gameWere ? gameNums.filter(([k]) => !gameWere!.has(k)) : [];
+    gameWere = new Set(gameNums.map(([k]) => k));
+    if (fresh.length) ticker.to(Object.fromEntries(fresh), true);
     ticker.to(Object.fromEntries([...session.players.map((p, i) => [`p:${p.id}`, big[i]] as const), ...gameNums]), snap);
     bigShown = head?.id ?? '';
   });
@@ -144,8 +150,8 @@
   const NAME = 36;
   const NAME_MIN = 28;
   /**
-   * What each plate's thin row shows (counters on the plates, the items held: what viewers may see), and how much of it
-   * fits ("+N" for the rest). The row is there on every plate once any has something, so the scores line up; a plain
+   * What each plate's thin row shows (the tokens and Yes/no stats on the plates, in the game's order: what viewers may
+   * see), and how much of it fits ("+N" for the rest). The row is there on every plate once any has something, so the scores line up; a plain
    * game has none, and its plates are as they always were.
    */
   const things = $derived(
@@ -155,11 +161,21 @@
     ]),
   );
   const rowOn = $derived(things.some((t) => t.length > 0));
-  const chipText = (t: PlateThing) =>
-    t.kind === 'stat' ? t.text : `${t.icon && mediaUrls[t.icon] ? '' : [...t.name].slice(0, 10).join('')}${t.qty > 1 ? `×${t.qty}` : ''}`;
+  /** A chip's token picture, when it has one that's loaded. */
+  const picOf = (t: PlateThing): string | undefined => (t.kind === 'token' && t.icon ? mediaUrls[t.icon] : undefined);
+  /**
+   * A chip's words: a Yes/no stat's name; one of a kind, its name (no number; after its picture); any other token its
+   * count, even 1 ("🎟 2", "Gold 1"; after its picture, the count alone). A long name is cut short: the row is thin.
+   */
+  const chipText = (t: PlateThing): string => {
+    if (t.kind === 'stat') return t.text;
+    const name = [...t.what].slice(0, 10).join('');
+    if (t.unique) return name;
+    return picOf(t) ? t.n.toLocaleString() : `${name} ${t.n.toLocaleString()}`;
+  };
   /**
    * One pop per plate. A player's score pop sits over their plate; a count on its row that changed in the same step
-   * joins it ("✔ Ann +$200 · 🎟 +1"). One that changed on its own (an item dragged over, ＋ 1 on a counter) is the coin
+   * joins it ("✔ Ann +$200 · 🎟 +1"). One that changed on its own (a token dragged over, ＋ 1 on a chip) is the coin
    * blip ("🎟 +1", "Mario +1") for a moment. Neither ever resizes the plate. The changes are this window's
    * (platediff.svelte.ts), so the plates coming back after a clue don't say again what changed during it.
    */
@@ -220,7 +236,7 @@
     const room = plateRowRoom(count, reserve, 1920, pad);
     return things.map((list) => {
       const fit = plateRow(
-        list.map((t) => chipWidth(chipText(t), t.kind === 'item' && !!t.icon && !!mediaUrls[t.icon])),
+        list.map((t) => chipWidth(chipText(t), !!picOf(t))),
         room,
       );
       return { list: list.slice(0, fit.shown), more: fit.more };
@@ -250,27 +266,31 @@
         >
       </span>
       {#if rowOn}
-        <!-- The thin row: counters, then items (a picture, else its name), "+N" past what fits. -->
+        <!-- The thin row: the tokens and Yes/no stats on the plates in the game's order (a picture, then its count or
+             one of a kind's name), "+N" past what fits. The host drags one of a player's tokens onto another plate. -->
         <span class="row" role="list" data-plate-row>
           {#each rows[i]?.list ?? [] as t (t.id)}
+            {@const pic = picOf(t)}
+            {@const drag = host && t.kind === 'token'}
             <span
               class="chip"
               role="listitem"
-              draggable={host && t.kind === 'item' ? 'true' : undefined}
-              ondragstart={host && t.kind === 'item'
+              draggable={drag ? 'true' : undefined}
+              ondragstart={drag
                 ? (e) => {
                     e.stopPropagation();
-                    e.dataTransfer?.setData('text/plain', t.name);
+                    if (t.kind === 'token') e.dataTransfer?.setData('text/plain', t.what);
                     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
                     itemDrag.now = { from: p.id, entryId: t.id, n: 1 };
                   }
                 : undefined}
-              ondragend={host && t.kind === 'item' ? dragDone : undefined}
-              class:pic={t.kind === 'item' && !!t.icon && !!mediaUrls[t.icon]}
-              style:color={t.kind === 'stat' ? t.color : undefined}
+              ondragend={drag ? dragDone : undefined}
+              class:pic={!!pic}
+              style:color={t.color}
               data-plate-chip={t.kind}
-              title={t.kind === 'item' ? t.name : undefined}
-              >{#if t.kind === 'item' && t.icon && mediaUrls[t.icon]}<img src={mediaUrls[t.icon]} alt={t.name} draggable="false" />{/if}{chipText(t)}</span
+              data-token={t.kind === 'token' ? t.id : undefined}
+              title={t.kind === 'token' && (pic || t.unique) ? t.what : undefined}
+              >{#if pic && t.kind === 'token'}<img src={pic} alt={t.what} draggable="false" />{/if}{chipText(t)}</span
             >
           {/each}
           {#if rows[i]?.more}<span class="chip" role="listitem" data-plate-more>+{rows[i].more}</span>{/if}
@@ -307,7 +327,7 @@
         >
       {:else}
         {@const said = blips.shown[p.id] ? changeWords(blips.shown[p.id], head?.id) : []}
-        <!-- (Not the round's headline counter: it's the plate's big number, counting up itself.) -->
+        <!-- (Not the round's headline token: it's the plate's big number, counting up itself.) -->
         {#if said.length}{#key blips.shown[p.id].key}<span
               class="blip"
               data-plate-blip
@@ -368,7 +388,7 @@
   .plate.wide {
     max-width: 420px;
   }
-  /* A game's or opponent's counter: not a player, nothing to click (the host's right-click gives its menu). */
+  /* A game's or opponent's token: not a player, nothing to click (the host's right-click gives its menu). */
   .plate.game {
     cursor: default;
   }
@@ -485,7 +505,7 @@
     background: rgba(0, 0, 0, 0.45);
     color: var(--stage-text, #fff);
     font-family: var(--board-font);
-    /* (Heavy, and as big as a counter on each of 22 plates lets it be: read off a stream, under the score.) */
+    /* (Heavy, and as big as a chip on each of 22 plates lets it be: read off a stream, under the score.) */
     font-size: 17px;
     font-weight: 800;
     line-height: 22px;
@@ -495,7 +515,7 @@
   .chip[draggable='true'] {
     cursor: grab;
   }
-  /* An item dragged over this plate (the host's copy): it goes to them. */
+  /* A token dragged over this plate (the host's copy): it goes to them. */
   .plate.drop-on {
     box-shadow:
       0 0 0 4px #fff,

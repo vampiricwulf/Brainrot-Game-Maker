@@ -1,7 +1,7 @@
 <!--
-  One player's own starting value for one stat ("all mammals start with 4 gold"), as the pre-game 👥 Players shows it
-  under their row (± Starting values). Blank (or the stat's own choice) is the stat's Start, its grey hint: `onset`
-  gets `undefined` then, and the player's own value goes. The box is the stat's kind: a number, words, Yes/no or tags.
+  One player's own starting value for one token or stat ("all mammals start with 4 gold"), as the pre-game 👥 Players
+  shows it under their row (± Starting values). Blank (or its own choice) is its Start, its grey hint: `onset` gets
+  `undefined` then, and the player's own value goes. The box is its kind: a number, words, Yes/no or tags.
 -->
 <script lang="ts">
   import type { StatField, StatValue } from '../lib/model';
@@ -13,7 +13,7 @@
     onset,
   }: {
     field: StatField;
-    /** The player's own starting value (left out: the stat's Start). */
+    /** The player's own starting value (left out: its Start). */
     value: StatValue | undefined;
     /** What a screen reader hears: "Ann starting HP". */
     label: string;
@@ -31,7 +31,7 @@
   ];
 </script>
 
-<label class="start" title="Where this player starts {field.name} (blank: the stat’s Start, the same for everyone)">
+<label class="start" title="Where this player starts {field.name} (blank: its Start, the same for everyone)">
   <span class="name" dir="auto">{field.symbol ? `${field.symbol} ` : ''}{field.name}</span>
   {#if field.type === 'number'}
     <input
@@ -52,7 +52,7 @@
       placeholder={String(field.start ?? '')}
       value={typeof value === 'string' ? value : ''}
       oninput={(e) => {
-        // Emptied: their own value goes (they start with the stat's, the box's grey hint).
+        // Emptied: their own value goes (they start with its Start, the box's grey hint).
         const v = e.currentTarget.value;
         onset(v === '' ? undefined : v);
       }}

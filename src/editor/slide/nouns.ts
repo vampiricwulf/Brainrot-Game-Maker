@@ -1,5 +1,5 @@
 // The words the slide editor uses for what's on it and for the page itself. The same editor edits a slide (items on a
-// slide), an RPG screen (objects on a screen: an RPG's “item” is something in the catalog, and its 📦 Item ▾ button
+// slide), an RPG screen (objects on a screen: “items” would read as things players hold, and its 💠 Tokens ▾ button
 // sits right beside the canvas) and a board game's backdrop (pictures on the board), so it says what its host says.
 import { getContext, setContext } from 'svelte';
 

@@ -46,8 +46,8 @@ import { mediaPath, mediaUsage, onlineCount, slideHasContent, slideMediaIds } fr
 import { toolChosen } from './tools';
 import { placeAt, type Place } from './historylabel';
 import { categoryTooLong } from './boardfit';
-import { playerFields, statsProblems } from './toolset';
-import { itemSeenBy, STAGE_VIEWER, statSeenBy } from './visibility';
+import { playerFields, statsProblems, tokenCheckWords } from './toolset';
+import { STAGE_VIEWER, statSeenBy } from './visibility';
 import { actionProblem, allActions, objectsWhere } from './refs';
 import { dealSetupProblems, partName } from './deals';
 import type { Verdict } from './shrink/playable';
@@ -606,7 +606,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
 }
 
 /**
- * A round's headline counter (the plates' big number) that can't be: one that's gone, a host-only one (never named: the
+ * A round's headline token (the plates' big number) that can't be: one that's gone, a host-only one (never named: the
  * check shows on stream in one window), or one that isn't each player's own number. The plates show the score then.
  */
 function headlineProblems(game: Game): Problem[] {
@@ -616,9 +616,9 @@ function headlineProblems(game: Game): Problem[] {
     if (!id) return;
     const f = game.statFields?.find((x) => x.id === id);
     const why = !f
-      ? 'its headline counter is gone'
+      ? 'its headline token is gone'
       : !statSeenBy(f, STAGE_VIEWER)
-        ? 'its headline counter is host only'
+        ? 'its headline token is host only'
         : f.owner || f.type !== 'number'
           ? `its headline “${f.name}” isn’t each player’s own number`
           : null;
@@ -743,29 +743,21 @@ function boardChoiceProblems(round: BoardRound, name: string, tab: number): Prob
 }
 
 /**
- * 🎁 A board's question rewards (its rows', categories' and tiles' onRight) that point nowhere (a counter or item deleted,
- * none chosen, a counter that isn't a player's own number), or that give a 🔒 host-only counter or a secret item (only a
- * note: it's given quietly, and its tile's badge leaves it out). Each said once, at the first such place.
+ * 🎁 A board's question rewards (its rows', categories' and tiles' onRight) that point nowhere (a token deleted, none
+ * chosen, a token that isn't a player's own), or that give a 🔒 token viewers don't see (only a note: it's given quietly,
+ * and its tile's badge leaves it out). Each said once, at the first such place.
  */
 export function rewardProblems(game: Game, round: BoardRound, name: string, tab: number): Problem[] {
   const fields = playerFields(game).filter((f) => f.type === 'number');
   const why = (a: Action): string | null => {
     const p = actionProblem(game, a);
-    if (p)
-      return p
-        .replace(/^That stat/, 'that counter')
-        .replace(/^That /, 'that ')
-        .replace(/^No stat/, 'no counter')
-        .replace(/^No /, 'no ');
-    return a.do === 'stat' && !fields.some((f) => f.id === a.field) ? 'that counter isn’t each player’s own' : null;
+    if (p) return p.replace(/^That/, 'that').replace(/^No /, 'no ');
+    return a.do === 'stat' && !fields.some((f) => f.id === a.field) ? 'that token isn’t each player’s own' : null;
   };
-  const quiet = (a: Action): boolean =>
-    a.do === 'stat'
-      ? !!fields.find((f) => f.id === a.field && !statSeenBy(f, STAGE_VIEWER))
-      : a.do === 'item' && !!game.items?.some((d) => d.id === a.item && !itemSeenBy(d, STAGE_VIEWER));
+  const quiet = (a: Action): boolean => a.do === 'stat' && !!fields.find((f) => f.id === a.field && !statSeenBy(f, STAGE_VIEWER));
   const bad: { place: Place; why: string }[] = [];
   const hidden: Place[] = [];
-  // (A counter added by less than 1 gives nothing: judging skips it.)
+  // (A token added by less than 1 gives nothing: judging skips it.)
   const none: Place[] = [];
   const check = (list: readonly Action[] | null | undefined, place: Place) => {
     for (const a of list ?? []) {
@@ -791,14 +783,14 @@ export function rewardProblems(game: Game, round: BoardRound, name: string, tab:
     });
   if (none.length)
     out.push({
-      text: `${name}: ${plural(none.length, '🎁 reward')} add${none.length === 1 ? 's' : ''} less than 1 to a counter, so ${none.length === 1 ? 'it gives' : 'they give'} nothing: set 1 or more`,
+      text: `${name}: ${plural(none.length, '🎁 reward')} add${none.length === 1 ? 's' : ''} less than 1 to a token, so ${none.length === 1 ? 'it gives' : 'they give'} nothing: set 1 or more`,
       tab,
       level: 'warn',
       place: none[0],
     });
   if (hidden.length)
     out.push({
-      text: `${name}: ${plural(hidden.length, '🎁 reward')} give${hidden.length === 1 ? 's' : ''} a host-only counter or a secret item: given quietly (viewers see "a counter changed"), and never on its tile`,
+      text: `${name}: ${plural(hidden.length, '🎁 reward')} give${hidden.length === 1 ? 's' : ''} a 🔒 token viewers don’t see: given quietly (viewers see "a token changed"), and never on its tile`,
       tab,
       level: 'info',
       place: hidden[0],
@@ -981,11 +973,17 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
     }
     return null;
   };
-  for (const it of game.items ?? []) {
-    const p = why([it.onUse]);
-    const place: Place = { tab: 'stats', item: it.id };
-    if (p) out.push({ text: `Item “${it.name}”: a Use button points nowhere (${p})`, tab: 'stats', level: 'warn', place });
-    out.push(...cardLines(game, cardsIn(it.onUse), `Item “${it.name}”: a Use button’s 🤫 card`, 'stats', place, room));
+  for (const f of game.statFields ?? []) {
+    if (!f.onUse?.length) continue;
+    const p = why([f.onUse]);
+    const place: Place = { tab: 'stats', stat: f.id };
+    const lines: Problem[] = [];
+    if (p) lines.push({ text: `Token “${f.name}”: a Spend button points nowhere (${p})`, tab: 'stats', level: 'warn', place });
+    lines.push(...cardLines(game, cardsIn(f.onUse), `Token “${f.name}”: a Spend button’s 🤫 card`, 'stats', place, room));
+    // (The checklist shows on stream in one window: a 🔒 token's lines say "🔒 Token 2: check its settings" there, never
+    // its name, nor that spending it does something.)
+    const quiet = tokenCheckWords(game, f);
+    out.push(...(statSeenBy(f, STAGE_VIEWER) ? lines : lines.map((p) => ({ ...p, quiet: { text: quiet, ...(p.player ? { player: quiet } : {}) } }))));
   }
   for (const w of game.wheels) {
     const p = why(w.segments.map((s) => s.actions));

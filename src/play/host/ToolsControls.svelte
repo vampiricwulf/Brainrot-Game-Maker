@@ -41,6 +41,7 @@
   import { setPicker } from '../../lib/toolset';
   import { copyText, standingsText } from '../standings';
   import { currentClueInfo, toolOnlyClue } from '../../lib/session';
+  import { liveGame } from '../../lib/tokens';
   import { boardNow } from '../boardgame/bgops';
   import { offerMenu, step, type NextAction } from './slots.svelte';
   import { stepItem, type StageItem } from './stagemenu';
@@ -79,6 +80,9 @@
   const busy = $derived(!!o && now < overlayDoneAt(o));
   /** A score card dealt with (see overlay.ts: closing the tool asks first while one isn't). */
   const cardDone = (key: string): boolean => isCardDone(o, session, key);
+  /** The game as the show has its tokens, for the buttons' words (one shown on the plates mid-show by name). A step's kept
+   * words go by the game's own (never naming a 🔒 one after it's hidden again). */
+  const liveNow = $derived(liveGame(game, session));
   /** A wheel or dice tile's own wheel or dice: its clue id. */
   const ownTile = $derived.by(() => {
     const info = session.phase === 'clue' ? currentClueInfo(session, game) : undefined;
@@ -462,7 +466,7 @@
       <div class="row">
         <span class="muted small">{outcomeName}:</span>
         {#each outcomeActions(outcome?.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${o.name} → ${outcomeName}`)}
-            >{describeAction(game, a, undefined, teams, undefined, !dual)}</button
+            >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
           >{/each}
       </div>
     {/if}
@@ -473,7 +477,7 @@
         <div class="row">
           <span class="muted small">Die {f.i + 1} → {label}:</span>
           {#each outcomeActions(f.face.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${diceName} → ${label}`)}
-              >{describeAction(game, a, undefined, teams, undefined, !dual)}</button
+              >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
             >{/each}
           {#if f.face.timerSeconds}<button class="small" onclick={() => startTimer(app.live, f.face.timerSeconds!)}>⏱️ Start {f.face.timerSeconds} s</button
             >{/if}
@@ -489,7 +493,7 @@
           <div class="row">
             <span class="muted small">{r.w.name} → {label}:</span>
             {#each outcomeActions(r.seg.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${r.w.name} → ${label}`)}
-                >{describeAction(game, a, undefined, teams, undefined, !dual)}</button
+                >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
               >{/each}
             {#if r.seg.timerSeconds}<button class="small" onclick={() => startTimer(app.live, r.seg.timerSeconds!)}>⏱️ Start {r.seg.timerSeconds} s</button
               >{/if}

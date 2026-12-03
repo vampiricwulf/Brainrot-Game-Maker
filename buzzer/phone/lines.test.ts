@@ -11,6 +11,8 @@ import {
   passButton,
   passedLines,
   rankLine,
+  sheetRowText,
+  sheetSummary,
   verdictClass,
   verdictLine as line,
   waitingLine,
@@ -187,5 +189,41 @@ describe('endedNotice: what a phone says when its room ends', () => {
       title: 'The host closed this room',
       text: 'If the game is still on, ask for the new code.',
     });
+  });
+});
+
+describe('sheetRowText and sheetSummary: a seat’s own tokens and stats', () => {
+  const tickets = { kind: 'token', name: 'Tickets', value: '3', symbol: '🎟', qty: 3 } as const;
+  const hp = { kind: 'token', name: 'HP', value: '7 / 10', symbol: '❤️', qty: 7 } as const;
+  const gold = { kind: 'token', name: 'Gold', value: '12', qty: 12 } as const;
+  const mario = { kind: 'token', name: 'Mario', value: '', symbol: '🍄', qty: 1 } as const;
+  const helmet = { kind: 'token', name: 'Helmet', value: '3', symbol: '⛑', qty: 3, worn: 1 } as const;
+  const potion = { kind: 'token', name: 'Potion', value: '2', symbol: '🧪', qty: 2, thing: true } as const;
+  const owed = { kind: 'token', name: 'Debt', value: '−2' } as const;
+  const bard = { kind: 'stat', name: 'Class', value: 'Bard' } as const;
+  const pot = { kind: 'token', name: 'Pot', value: '500', symbol: '🏦', qty: 500, group: 'game' } as const;
+
+  it('says a row in full: a count, a bar, one of a kind, a thing worn or held, a count below 0, a stat', () => {
+    expect(sheetRowText(tickets)).toBe('🎟 Tickets 3');
+    expect(sheetRowText(hp)).toBe('❤️ HP 7 / 10');
+    expect(sheetRowText(gold)).toBe('Gold 12');
+    expect(sheetRowText(mario)).toBe('🍄 Mario');
+    expect(sheetRowText({ ...mario, worn: 1 })).toBe('🍄 Mario (worn)');
+    expect(sheetRowText(helmet)).toBe('⛑ Helmet ×3 (1 worn)');
+    expect(sheetRowText({ ...helmet, value: '1', qty: 1 })).toBe('⛑ Helmet (worn)');
+    expect(sheetRowText(potion)).toBe('🧪 Potion ×2');
+    expect(sheetRowText({ ...potion, value: '1', qty: 1 })).toBe('🧪 Potion');
+    expect(sheetRowText(owed)).toBe('Debt −2');
+    expect(sheetRowText(bard)).toBe('Class: Bard');
+    expect(sheetRowText(pot)).toBe('🏦 Pot 500');
+  });
+
+  it('sums up the seat’s own tokens in one line: an emoji for a count’s name, the game’s and the stats left out', () => {
+    expect(sheetSummary([tickets, hp, gold, mario, helmet, owed, bard, pot])).toBe('🎟 3 · ❤️ 7 / 10 · Gold 12 · 🍄 Mario · ⛑ Helmet ×3 · Debt −2');
+    expect(sheetSummary([{ ...helmet, value: '1', qty: 1 }])).toBe('⛑ Helmet');
+    expect(sheetSummary([potion, { ...potion, name: 'Key', symbol: '🗝', value: '1', qty: 1 }])).toBe('🧪 Potion ×2 · 🗝 Key');
+    // (Only stats, or only the game's: nothing to sum up, the list has them.)
+    expect(sheetSummary([bard, pot])).toBe('');
+    expect(sheetSummary([])).toBe('');
   });
 });

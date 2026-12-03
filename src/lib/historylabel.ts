@@ -362,10 +362,10 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
       break;
     // The rules, the buzzers and the players are set on the ▶ Play screen (Go there opens it).
     case 'settings': {
-      // (What the score plates show is set on 📊 Stats & items.)
+      // (What the score plates show is set on 💠 Tokens & stats.)
       if (path[1] === 'plates') {
-        at.crumbs.push('Stats & items');
-        at.icon = '📊';
+        at.crumbs.push('Tokens & stats');
+        at.icon = '💠';
         go({ tab: 'stats' });
         break;
       }
@@ -449,15 +449,21 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     case 'statFields':
     case 'items':
     case 'shops': {
-      at.crumbs.push('Stats & items');
-      const kind = ({ statFields: ['stat', '📊'], items: ['item', '📦'], shops: ['shop', '🏪'] } as const)[path[0]];
-      at.icon = kind[1];
+      at.crumbs.push('Tokens & stats');
+      const x = byId<{ id: string; name: string; type?: string; onUse?: Action[] }>(game[path[0]], path[1]);
+      // (A number is a token; an item of a game saved before tokens became one. Both open on the stat's row.)
+      const [noun, icon, key] =
+        path[0] === 'shops'
+          ? (['shop', '🏪', 'shop'] as const)
+          : path[0] === 'items' || !x || x.type === 'number'
+            ? (['token', '💠', 'stat'] as const)
+            : (['stat', '📊', 'stat'] as const);
+      at.icon = icon;
       go({ tab: 'stats' });
-      const x = byId<{ id: string; name: string; onUse?: Action[] }>(game[path[0]], path[1]);
       if (!x) break;
-      reached(2, kind[0], x.name);
-      go({ tab: 'stats', [kind[0]]: x.id });
-      if (path[2] === 'onUse') actions(x.onUse, 3, () => ({ tab: 'stats', item: x.id }));
+      reached(2, noun, x.name);
+      go({ tab: 'stats', [key]: x.id });
+      if (path[2] === 'onUse') actions(x.onUse, 3, () => ({ tab: 'stats', [key]: x.id }));
       break;
     }
     case 'media': {
@@ -570,7 +576,7 @@ export function placeWhere(place: Place): string | null {
     case 'cards':
       return 'Cards';
     case 'stats':
-      return 'Stats & items';
+      return 'Tokens & stats';
     case 'media':
       return 'Media';
     case 'tiebreaker':
@@ -647,8 +653,6 @@ const RULES: Record<string, string> = {
 /** Ticks a game keeps only while they're on (`true`), left out when off. */
 const TICKS = new Set(['partnerSteal', 'ddShowWager', 'missesFree', 'finalClassic']);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** 📊 Stats & items' "The score plates show" choices, in the words on the control (left out: the first). */
-const PLATES: Record<string, string> = { '': 'items and counters', undefined: 'items and counters', items: 'items held only', none: 'nothing but the score' };
 /** Reveal categories' choices, in the words on the control. */
 const REVEALS: Record<string, string> = { click: 'one at a time when I click', auto: 'one at a time automatically', off: 'all at once' };
 /** Settings on the pre-game screen's 📱 Phone buzzers card (the rest are in ⚖ Game rules). */
@@ -667,10 +671,14 @@ const FIELDS: Record<string, string> = {
   to: 'destination',
   next: 'links',
   onUse: 'buttons',
+  spendCost: 'cost to spend one',
+  wearable: 'worn look',
+  icon: 'picture',
   onLand: 'landing buttons',
   onPass: 'passing buttons',
   variants: 'looks',
-  statFields: 'stats',
+  statFields: 'tokens and stats',
+  currency: 'what it charges',
   owner: 'whose it is',
   opponent: 'the opponent’s name',
   audience: 'who sees it',
@@ -820,7 +828,7 @@ export function describe(all: readonly Op[], before: Game, after: Game, explicit
   const shown = all.filter((o) => opPath(o)[0] !== 'media');
   let ops = shown.length ? shown : all;
   // The same for wheels, dice, items, shops and stats added with what uses them (a screen pasted from another game, a
-  // new item put on a screen): the step shows there, not on 🎡 Wheels, dice & deals or 📊 Stats & items. What uses them can be
+  // new item put on a screen): the step shows there, not on 🎡 Wheels, dice & deals or 💠 Tokens & stats. What uses them can be
   // a kit's own buttons too (a wheel slice's, a die face's, an item's Use).
   const uses = (o: Op) => {
     const p = opPath(o);
@@ -1010,7 +1018,8 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
   const top = opPath(op)[0];
 
   if (top === 'settings') {
-    if (k === 'plates') return `The score plates show: ${PLATES[String(v)] ?? PLATES['']}`;
+    // (💠 Tokens & stats' "Nothing but the score": on, or off so each token's own "On the plates" counts again.)
+    if (k === 'plates') return v === 'none' ? 'The score plates show: nothing but the score' : 'The score plates show: the tokens on them';
     // (The whole table, whichever of its places changed; cleared, the default.)
     if (opPath(op)[1] === 'placement') return `Rule: Placement points = ${after.settings.placement?.join(', ') ?? PLACEMENT_DEFAULT}`;
     if (k === 'categoryReveal') return `Reveal categories: ${REVEALS[v as string] ?? v}`;
@@ -1097,15 +1106,17 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
     const cls = role.k === 'role' ? ((role.a as Obj | undefined)?.class ?? '') : role.a;
     const kind = (OBJECT_CLASSES.find(([c]) => c === cls)?.[1] ?? String(cls)).replace(/^\S+\s/, '').toLowerCase();
     const who = at.name.trim() ? `“${short(at.name)}”` : `the ${nounOf(at)}`;
+    // (A 💠 Tokens object is a pile of them.)
+    if (cls === 'item') return `Made ${who} a pile of tokens`;
     return cls ? `Made ${who} ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}` : `Made ${who} ${kind}`;
   }
 
-  // A stat's ticks and an item's who sees it (📊 Stats & items), each said of the stat or the item.
-  if (top === 'statFields' && at.noun === 'stat' && k === 'onPlates' && !several)
-    return v ? `Put ${what(at)} on the score plates` : `Took ${what(at)} off the score plates`;
-  if (top === 'statFields' && at.noun === 'stat' && k === 'neverDown' && !several)
-    return v ? `${cap(what(at))} never goes down from play` : `${cap(what(at))} goes down from play again`;
-  if (top === 'items' && at.noun === 'item' && k === 'secret' && !several) return v ? `Made ${what(at)} host only` : `Made ${what(at)} seen by everyone`;
+  // A token's or a stat's ticks (💠 Tokens & stats), each said of the token or the stat.
+  const row = top === 'statFields' && (at.noun === 'stat' || at.noun === 'token') && !several;
+  if (row && k === 'onPlates') return v ? `Put ${what(at)} on the score plates` : `Took ${what(at)} off the score plates`;
+  if (row && k === 'neverDown') return v ? `${cap(what(at))} never goes down from play` : `${cap(what(at))} goes down from play again`;
+  if (row && k === 'unique') return v ? `Made ${what(at)} one of a kind` : `Made ${what(at)} not one of a kind`;
+  if (top === 'items' && at.noun === 'token' && k === 'secret' && !several) return v ? `Made ${what(at)} host only` : `Made ${what(at)} seen by everyone`;
   if (typeof k === 'string' && TOGGLES[k] && (typeof v === 'boolean' || v === undefined) && !several) {
     const who = at.name.trim() ? `“${short(at.name)}”` : `the ${nounOf(at)}`;
     return TOGGLES[k](!!v, who);

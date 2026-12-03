@@ -56,12 +56,14 @@ import {
   roomHasAnswers,
   roomHasCards,
   roomHasChoices,
+  roomHasSheets,
   roomHasWagers,
   roomLink,
   sendHostState,
   startRoom,
 } from '../../lib/remote.svelte';
 import { usableChoices } from '../../lib/choices';
+import { sheetsFor } from '../../lib/phonesheet';
 import { clearRoom, saveRoom, type SavedRoom } from '../../lib/persist';
 import { chime } from '../../lib/chime';
 import type { RoomBuzz, RoomAnswer, RoomCardSeen, RoomPasses, RoomQueue, RoomWager } from '../../lib/roomlink';
@@ -234,6 +236,12 @@ export function createPhones(host: PhonesHost) {
   const phoneSeats = $derived(
     phonesOn && remote.status === 'online' ? [...new Set(remote.phones.filter((p) => p.connected && p.seatId).map((p) => p.seatId!))] : [],
   );
+  /**
+   * 📱 Each seated phone's own tokens and stats (phonesheet.ts), only to a room that takes them: none when no seat has
+   * a row, so a game of points alone sends what it always did. (Worked out apart from roomState, which runs again for
+   * anything else that changes.)
+   */
+  const sheetsNow = $derived(phonesOn && roomHasSheets() && phoneSeats.length ? sheetsFor(game, session, phoneSeats) : null);
   /** A practice race can run: the pre-game screen, the room up, a phone in a seat. */
   const canPractice = $derived(app.pregame && !!session.remote && phoneSeats.length > 0);
   const practiceNow = $derived(practice ? practiceRows(session.players, practiceQueue?.armId === practice.armId ? practiceQueue.queue : [], phoneSeats) : []);
@@ -354,8 +362,8 @@ export function createPhones(host: PhonesHost) {
 
   /**
    * What the buzzer room gets now: the game's state for the phones, their status line, 🔒, the wagers and answers they
-   * may send, and the 🤫 cards the host sent (a partner clue's, and those sent with 🤫 Send a card… or from a tile's
-   * panel), only to a room that takes them: an older one gets no card content.
+   * may send, the 🤫 cards the host sent (a partner clue's, and those sent with 🤫 Send a card… or from a tile's panel),
+   * and each seated phone's own tokens and stats, only to a room that takes them: an older one gets neither.
    */
   function roomState(): HostState {
     const cards = roomHasCards();
@@ -370,6 +378,7 @@ export function createPhones(host: PhonesHost) {
       verdicts: phonesOn ? seatResults(game, session, markSince, (id, at) => plateDiffs.near(id, at)) : null,
       timer: phoneTimer(app.live.timer, roomClockOffset()),
       held: !!app.live.cover,
+      sheets: sheetsNow,
     });
     // 🔔 Test the buzzers: the phones' buzzers, getting ready then open, on the practice race's own opening (said to be
     // one: the fastest phone says "You were first!", not "You're answering!").

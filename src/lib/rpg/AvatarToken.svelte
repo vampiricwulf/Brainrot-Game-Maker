@@ -1,12 +1,12 @@
 <!--
-  A player's avatar with what they wear (each item's picture placed on the avatar, else its icon, else a slot emoji)
-  and, optionally, their nameplate. Worn items are placed in avatar sizes, so they fit any size of token.
+  A player's avatar with what they wear (each worn token's picture placed on the avatar, else its icon, else its emoji,
+  else a slot emoji) and, optionally, their nameplate. Worn tokens are placed in avatar sizes, so they fit any size of avatar.
 -->
 <script lang="ts">
   import { textOn } from '../colors';
   import { mediaUrls } from '../media.svelte';
-  import type { ItemDef } from '../model';
-  import { wornPlace } from '../toolset';
+  import type { StatField } from '../model';
+  import { wornEmoji, wornPlace } from '../toolset';
   import Avatar from './Avatar.svelte';
 
   let {
@@ -14,15 +14,19 @@
     size = 120,
     worn = [],
     name = true,
-  }: { player: { name: string; color: string; avatar?: string }; size?: number; worn?: ItemDef[]; name?: boolean } = $props();
+  }: {
+    player: { name: string; color: string; avatar?: string };
+    size?: number;
+    worn?: Pick<StatField, 'id' | 'name' | 'icon' | 'symbol' | 'wearable'>[];
+    name?: boolean;
+  } = $props();
 
-  const GEAR = { head: '🎩', hand: '🗡', body: '🛡', badge: '⭐' } as const;
   const placed = $derived(
     worn.flatMap((d) => {
       if (!d.wearable) return [];
       const p = wornPlace(d.wearable);
       const img = (d.wearable.image && mediaUrls[d.wearable.image]) || (d.icon && mediaUrls[d.icon]) || undefined;
-      return [{ d, p, img, emoji: GEAR[d.wearable.slot] }];
+      return [{ d, p, img, emoji: wornEmoji(d) }];
     }),
   );
 </script>

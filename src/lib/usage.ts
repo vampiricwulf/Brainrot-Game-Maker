@@ -117,6 +117,7 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
   });
   for (const { name, outcome: o } of allOutcomes(game)) for (const s of actionSlides(o.actions)) out.push({ slide: s, where: `${name}: ${o.label}` });
   for (const it of game.items ?? []) for (const s of actionSlides(it.onUse)) out.push({ slide: s, where: `Item: ${it.name}` });
+  for (const f of game.statFields ?? []) for (const s of actionSlides(f.onUse)) out.push({ slide: s, where: `Token: ${f.name}` });
   // 🎭 Deals: each part's card. (Without them, 🖼️ Media's Remove unused would delete the cards' pictures.)
   for (const d of game.deals ?? []) d.parts.forEach((p, i) => out.push({ slide: p.card, where: `Deal: ${d.name} (${p.name.trim() || `part ${i + 1}`})` }));
   // 🤫 Cards. (Without them, 🖼️ Media's Delete unused would delete the cards' pictures.)
@@ -131,7 +132,7 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
 
 /**
  * Every 🤫 card in the game, what phones get (the lists validate walks): tiles' and Finals' cards, 🤫 Cards, deals'
- * parts' cards, and the cards that items', wheel slices', dice's, RPG objects' and board spaces' buttons send.
+ * parts' cards, and the cards that tokens' Spend, wheel slices', dice's, RPG objects' and board spaces' buttons send.
  */
 export function allCardSlides(game: Game): SlideRef[] {
   const out: SlideRef[] = [];
@@ -155,7 +156,7 @@ export function allCardSlides(game: Game): SlideRef[] {
           for (const el of look.slide.elements)
             sent(el.role?.actions, `${w.name} · ${m.name} · ${sc.name}${look.name ? ` (${look.name})` : ''} · ${el.name || 'object'}`);
   for (const { name, outcome: o } of allOutcomes(game)) sent(o.actions, `${name}: ${o.label}`);
-  for (const it of game.items ?? []) sent(it.onUse, `Item: ${it.name}`);
+  for (const f of game.statFields ?? []) sent(f.onUse, `Token: ${f.name}`);
   for (const d of game.deals ?? []) d.parts.forEach((p, i) => out.push({ slide: p.card, where: `Deal: ${d.name} (${p.name.trim() || `part ${i + 1}`})` }));
   (game.cards ?? []).forEach((c, i) => out.push({ slide: c, where: `Card: ${savedCardName(c, i)}` }));
   return out;
@@ -238,9 +239,9 @@ export function extraMediaRefs(game: Game): string[] {
     for (const die of d.dice) for (const f of die.customFaces ?? []) if (f.media) out.push(f.media);
     for (const t of d.totalOutcomes ?? []) if (t.outcome.media) out.push(t.outcome.media);
   }
-  // RPG: avatars, item icons, map and screen music, and sounds that actions play.
+  // RPG: avatars, token pictures and worn looks, map and screen music, and sounds that actions play.
   for (const p of game.players) if (p.avatar) out.push(p.avatar);
-  for (const it of game.items ?? []) {
+  for (const it of game.statFields ?? []) {
     if (it.icon) out.push(it.icon);
     if (it.wearable?.image) out.push(it.wearable.image);
     for (const a of it.onUse ?? []) if (a.do === 'sound' && !a.cue) out.push(a.media);

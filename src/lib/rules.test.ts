@@ -119,11 +119,11 @@ describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’
     board.headline = 's';
     expect(roundRulesGist(g, board)).toContain('Plates: Stars');
     board.headline = 'h';
-    expect(roundRulesGist(g, board)).toContain('Plates: ⚠ a counter viewers can’t see');
+    expect(roundRulesGist(g, board)).toContain('Plates: ⚠ a token viewers can’t see');
     expect(roundRulesGist(g, board)).not.toContain('Secret');
     expect(roundRulesTip(g, board)).not.toContain('Secret');
     board.headline = 'gone';
-    expect(roundRulesGist(g, board)).toContain('Plates: ⚠ a deleted counter');
+    expect(roundRulesGist(g, board)).toContain('Plates: ⚠ a deleted token');
   });
 
   it('the ⚖ tooltip and the notes beside ⚖ Game rules: what the round sets otherwise', () => {

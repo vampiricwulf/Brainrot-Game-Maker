@@ -56,6 +56,8 @@ import {
   passButton,
   passedLines,
   rankLine,
+  sheetRowText,
+  sheetSummary,
   verdictClass,
   verdictLine,
   waitingLine,
@@ -221,6 +223,9 @@ let colorsKey = '';
  * typed (null: showing the color).
  */
 let anyColor: { hsv: Hsv; hexText: string | null; hexBad: boolean } | null = null;
+/** Your tokens is open (see openSheet); the rows it was last drawn with (drawn again only when they change). */
+let sheetOpen = false;
+let sheetKey = '';
 /** A color OK sent: the buzzer keeps it until the room's view has it (or a few seconds, if the host didn't take it). */
 let colorSent: { color: string; until: number } | null = null;
 /** The player's color as the buzzer shows it: a color OK sent and the room hasn't had yet, or the room's. */
@@ -1075,6 +1080,8 @@ let wasBoxUp = false;
 function show(id: ScreenId): void {
   // (Off the buzz screen: ＋ Pick any color goes, nothing sent.)
   if (id !== 's-buzz' && anyColor) closeAny('drop');
+  // (And Your tokens.)
+  if (id !== 's-buzz' && sheetOpen) closeSheet('drop');
   // (And "Not you?"'s question: off the buzz screen, nothing is given up.)
   if (id !== 's-buzz') {
     $('leave-ask').hidden = true;
@@ -1177,7 +1184,7 @@ function clueRoom(sec: HTMLElement, kbd: boolean): number {
     $('answer-send'),
     // (Multiple choice: the last choice, in Send's place.)
     ...($('answer-choices').lastElementChild ? [$('answer-choices').lastElementChild!] : []),
-    ...(sec.classList.contains('cards-under') && !fine.matches ? [] : [$('keys'), $('me')]),
+    ...(sec.classList.contains('cards-under') && !fine.matches ? [] : [$('keys'), $('me'), $('sheet')]),
   ];
   // (A box up: the lines under it, "Sending…", "✔ Sent: B", "Not sent yet…" or why one wasn't taken, count as the room
   // kept for them (their min-height) whatever they say now, so a tap or a keystroke never fits the question again and
@@ -1708,6 +1715,8 @@ function renderBuzz(v: PhoneView): void {
   // Desktop: the key that buzzes, under the buzzer (to a screen reader too: its shortcut and description). Not with a
   // box up (Space types there); nor under what isn't a buzzer between clues (below).
   keyHint(fine.matches && !b.hidden);
+  // Your tokens shuts as a box or a new card comes up: there's something to do now, and the keys go to it (below).
+  if (sheetOpen && ((ansUp && !wasAnsUp) || (boxUp && !wasBoxUp) || fresh.length)) closeSheet('drop');
   const at = document.activeElement;
   // Desktop: keys the player left on a button under the buzzer (🎨, a colour, Not you?) or on the sound go into a box as
   // it opens too: typing a wager or an answer is what's wanted then, and Space or Enter there would press that button.
@@ -2145,6 +2154,7 @@ function renderFoot(v: PhoneView, sym: string): boolean {
   const you = v.you!;
   const team = !!v.teams;
   $('me').textContent = `${team && you.member ? `${you.member} · ` : ''}${you.name} · ${money(you.score, sym)}`;
+  drawSheet(v);
   $('leave').textContent = team ? 'Change team or name' : 'Not you? Change player';
   // (Its question, while it's asked: the lock can come or go meanwhile.)
   if (!$('leave-ask').hidden) drawLeave();
@@ -2167,6 +2177,93 @@ function renderFoot(v: PhoneView, sym: string): boolean {
 /** When this phone heard the host's connection was gone (0: it's here), and the timer that brings the note up to date. */
 let hostGoneAt = 0;
 let hostAwayTimer = 0;
+
+/**
+ * This seat's own tokens under the name (PhoneView.sheet, none in a game without them): the line, and Your tokens. While
+ * the buzzers are open only the line shows, and the list shuts: nothing over BUZZ!.
+ */
+function drawSheet(v: PhoneView): void {
+  const rows = v.sheet ?? [];
+  const armed = v.phase === 'armed';
+  const row = $('sheet');
+  row.hidden = !rows.length;
+  row.classList.toggle('armed', armed);
+  if ((!rows.length || armed) && sheetOpen) closeSheet('drop');
+  const line = sheetSummary(rows);
+  if ($('sheet-line').textContent !== line) $('sheet-line').textContent = line;
+  if (sheetOpen) drawSheetBox(v);
+}
+
+/** Your tokens' list: the seat's tokens and stats, then the game's ("The game"). Drawn again only when a row changes. */
+function drawSheetBox(v: PhoneView): void {
+  const rows = v.sheet ?? [];
+  const team = !!v.teams;
+  const key = `${team} ${JSON.stringify(rows)}`;
+  if (key === sheetKey) return;
+  sheetKey = key;
+  $('sheet-title').textContent = team ? 'Your team’s tokens' : 'Your tokens';
+  const items = (list: typeof rows) =>
+    list.map((r) => {
+      const li = document.createElement('li');
+      li.textContent = sheetRowText(r);
+      return li;
+    });
+  const mine = rows.filter((r) => !r.group);
+  const game = rows.filter((r) => r.group === 'game');
+  $('sheet-list').replaceChildren(...items(mine));
+  $('sheet-list').hidden = !mine.length;
+  $('sheet-game').replaceChildren(...items(game));
+  $('sheet-game').hidden = $('sheet-game-title').hidden = !game.length;
+}
+
+/** Opens Your tokens over the page (the keys go to it). */
+function openSheet(): void {
+  if (sheetOpen || !view?.sheet?.length || view.phase === 'armed') return;
+  sheetOpen = true;
+  sheetKey = '';
+  drawSheetBox(view);
+  $('sheet-back').hidden = false;
+  $('sheet-box').hidden = false;
+  $('sheet-btn').setAttribute('aria-expanded', 'true');
+  $('sheet-box').scrollTop = 0;
+  $('sheet-box').focus({ preventScroll: true });
+}
+
+/**
+ * Shuts Your tokens. 'back' (Close, Esc, a tap off it): the keys back on the button when it was shut with them, or on a
+ * touch screen; with a mouse they go nowhere (Space buzzes). 'drop' (the buzzers opened, the sheet went, off the buzz
+ * screen): the keys, if they were in it, go to nothing.
+ */
+function closeSheet(how: 'back' | 'drop', byKeys = false): void {
+  if (!sheetOpen) return;
+  const inside = document.activeElement instanceof Node && $('sheet-box').contains(document.activeElement);
+  sheetOpen = false;
+  $('sheet-box').hidden = true;
+  $('sheet-back').hidden = true;
+  $('sheet-btn').setAttribute('aria-expanded', 'false');
+  if (how === 'drop') {
+    if (inside) (document.activeElement as HTMLElement).blur();
+    return;
+  }
+  if (byKeys || pointerKind === 'touch') $('sheet-btn').focus({ preventScroll: true });
+  else (document.activeElement as HTMLElement | null)?.blur();
+}
+
+/** Your tokens' keys (a window over the page: no key gets past it, not Space to buzz). */
+function sheetKeys(e: KeyboardEvent): void {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (!e.repeat) closeSheet('back', true);
+    return;
+  }
+  if (e.key === 'Tab') {
+    // Only Close takes the keys (the list scrolls with the arrow keys from the window itself).
+    e.preventDefault();
+    $('sheet-close').focus();
+    return;
+  }
+  if ((e.key === ' ' || e.key === 'Enter') && e.target !== $('sheet-close')) e.preventDefault();
+}
 
 /** 🎨 Change your color (when the host allows it): the palette, with other players' colours greyed out. */
 function renderColors(v: PhoneView): void {
@@ -2895,6 +2992,10 @@ document.addEventListener('keydown', (e) => {
     anyKey(e);
     return;
   }
+  if (sheetOpen) {
+    sheetKeys(e);
+    return;
+  }
   if (e.key === 'Escape') {
     if (!e.repeat) escape(e);
     return;
@@ -3125,6 +3226,9 @@ $('any-back').addEventListener('click', () => {
   hexDone();
   closeAny('tapoff');
 });
+$('sheet-btn').addEventListener('click', openSheet);
+$('sheet-close').addEventListener('click', (e) => closeSheet('back', e.detail === 0));
+$('sheet-back').addEventListener('click', () => closeSheet('back'));
 $('wait-cancel').addEventListener('click', (e) => {
   // Not waiting for the host any more: back to the list (the keys onto ＋ I'm new, when they pressed it). Not the name
   // form, even before the room has said it's waiting (which shuts that).

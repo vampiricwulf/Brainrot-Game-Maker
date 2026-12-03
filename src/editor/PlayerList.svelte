@@ -71,7 +71,7 @@
     members?: (id: string) => string[];
     /** While the buzzer room is up: each row's phone in words ("📱 in", "📵 lost 0:12"), where the name's chip was. */
     phone?: (id: string) => PhoneWord;
-    /** In the game, under each row (lined up with its name): their stats and items (a game that has some). */
+    /** In the game, under each row (lined up with its name): their tokens and stats (a game that has some). */
     below?: Snippet<[string]>;
     /**
      * Before the game, in a game with stats of players' own: each player's own starting values, under their row while
@@ -369,7 +369,7 @@
                 class="tiny unpic"
                 onclick={() => (p.avatar = undefined)}
                 aria-label="Clear {p.name}'s picture"
-                title="Clear the picture: the colored token shows instead (it stays in 🖼️ Media)">⌫</button
+                title="Clear the picture: the colored disc shows instead (it stays in 🖼️ Media)">⌫</button
               >{/if}
             {#if picking === p.id}
               <MediaPicker kind="image" onpick={(id) => ((p.avatar = id), (picking = null))} onclose={() => (picking = null)} />

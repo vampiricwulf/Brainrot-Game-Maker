@@ -2,7 +2,8 @@
 // sells the whole catalog, an enemy to fight, and the stats a fight needs. Pure functions over Game; the editor wraps
 // them in a step.
 import { newId, newTextEl, type Action, type Game, type ObjectRole, type Shop, type SlideElement, type StatField } from './model';
-import { currencyFields, STAT_PRESETS, statFields } from './toolset';
+import { chipAtZero, defaultCharge, playerTokens, STAT_PRESETS, statFields } from './toolset';
+import { statWhere } from './visibility';
 
 /** A name no shop has yet: "Shop 2", or `base` ("Village shop", then "Village shop 2"). */
 function shopName(game: Game, base?: string): string {
@@ -13,15 +14,20 @@ function shopName(game: Game, base?: string): string {
 }
 
 /**
- * A new shop in the game, selling every item in the catalog (no stock limit), charging the first currency. Its prices
- * and what it sells are changed in 📊 Stats & items.
+ * A new shop in the game, charging the first token players hold (else points) and selling every token held like a thing
+ * (a Potion, a Sword: not a plain count like HP), no stock limit (one of a kind: 1). Never a 🔒 one (host only, or only
+ * its holder's): those are stocked one by one, as ＋ Add everything leaves them out. Its prices and what it sells are
+ * changed in 💠 Tokens & stats.
  */
 export function newShop(game: Game, name?: string): Shop {
+  const currency = defaultCharge(game);
   const s: Shop = {
     id: newId(),
     name: shopName(game, name),
-    currency: currencyFields(game)[0]?.id,
-    stock: (game.items ?? []).map((it) => ({ item: it.id, qty: null })),
+    currency,
+    stock: playerTokens(game)
+      .filter((f) => f.id !== currency && !chipAtZero(f) && statWhere(f) !== 'hidden' && statWhere(f) !== 'holder')
+      .map((f) => ({ item: f.id, qty: f.unique ? 1 : null })),
   };
   game.shops = [...(game.shops ?? []), s];
   return s;

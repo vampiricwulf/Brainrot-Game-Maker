@@ -1,5 +1,6 @@
 <!--
-  How a wearable item looks on the avatar: its picture (uploaded, or drawn right on an avatar) and where it sits.
+  How a token worn on the avatar looks (a helmet, a sword): its picture (uploaded, or drawn right on an avatar) and where
+  it sits.
   The preview shows it on a player's avatar; drag it there, or use the sliders.
 -->
 <script lang="ts">
@@ -7,7 +8,7 @@
   import { mediaUrls } from '../lib/media.svelte';
   import { addMediaFile } from '../lib/media.svelte';
   import { stepAsync } from '../lib/history.svelte';
-  import { SLIDE_H, SLIDE_W, type ItemDef, type Wearable } from '../lib/model';
+  import { SLIDE_H, SLIDE_W, type StatField, type Wearable } from '../lib/model';
   import { SLOT_PLACE, wornPlace } from '../lib/toolset';
   import AvatarToken from '../lib/rpg/AvatarToken.svelte';
   import Stage from '../lib/Stage.svelte';
@@ -15,9 +16,9 @@
   import MediaPicker from './slide/MediaPicker.svelte';
   import { mediaDrop } from '../lib/mediadrop';
 
-  let { item }: { item: ItemDef & { wearable: Wearable } } = $props();
+  let { token }: { token: StatField & { wearable: Wearable } } = $props();
   const game = $derived(editedGame());
-  const w = $derived(item.wearable);
+  const w = $derived(token.wearable);
   const place = $derived(wornPlace(w));
   /** Whose avatar the preview uses. */
   let who = $state(0);
@@ -25,7 +26,7 @@
   let picking = $state(false);
   let drawing = $state(false);
 
-  // The avatar is small in its box, so items placed well above or beside it (up to 1.2 avatars away) still show.
+  // The avatar is small in its box, so gear placed well above or beside it (up to 1.2 avatars away) still shows.
   const PREVIEW = 150;
   /** The drawpad draws on an avatar this big, in the middle of the pad. */
   const PAD_AVATAR = 480;
@@ -57,13 +58,13 @@
     drawing = false;
     // The picture's file and the look: one step.
     await stepAsync('Added drawing', async () => {
-      const ref = await addMediaFile(game, png, `${item.name || 'item'}.png`);
+      const ref = await addMediaFile(game, png, `${token.name || 'token'}.png`);
       w.image = ref.id;
       w.x = round((box.x + box.w / 2 - SLIDE_W / 2) / PAD_AVATAR);
       w.y = round((box.y + box.h / 2 - SLIDE_H / 2) / PAD_AVATAR);
       w.w = round(box.w / PAD_AVATAR);
       w.rotate = undefined;
-      item.icon ??= ref.id;
+      token.icon ??= ref.id;
     });
   }
 </script>
@@ -72,12 +73,13 @@
   <div
     class="preview"
     role="application"
-    aria-label="Preview: drag to move the item on the avatar"
+    aria-label="Preview: drag to move it on the avatar"
     onpointerdown={down}
     onpointermove={move}
     onpointerup={() => (drag = null)}
   >
-    <AvatarToken player={sample} size={PREVIEW} worn={[item]} name={false} />
+    <!-- (The avatar reads a worn token's picture, icon and slot only.) -->
+    <AvatarToken player={sample} size={PREVIEW} worn={[token]} name={false} />
   </div>
   <div class="controls">
     <div class="row">
@@ -88,7 +90,7 @@
         {#if picking}<MediaPicker kind="image" onpick={(id) => ((w.image = id), (picking = false))} onclose={() => (picking = false)} />{/if}
       </div>
       <button class="small" onclick={() => (drawing = true)} title="Draw it right on an avatar: it goes where you draw it">🖌 Draw it…</button>
-      {#if w.image}<button class="ghost small" onclick={() => (w.image = undefined)} title="Use the item's icon instead">Use the icon</button>{/if}
+      {#if w.image}<button class="ghost small" onclick={() => (w.image = undefined)} title="Use the token's picture instead">Use its picture</button>{/if}
       {#if game.players.length > 1}
         <label class="small">
           On
@@ -138,13 +140,13 @@
       <label class="check small"
         ><input type="checkbox" checked={place.behind} onchange={(e) => (w.behind = e.currentTarget.checked || undefined)} /> Behind the avatar (a cape, wings)</label
       >
-      <button class="ghost small" onclick={reset} title="Back to where {w.slot} items go">Reset position</button>
+      <button class="ghost small" onclick={reset} title="Back to where {w.slot} gear goes">Reset position</button>
     </div>
   </div>
 </div>
 
 {#if drawing}
-  <DrawPad title="Draw {item.name || 'the item'} on the avatar" oninsert={insertDrawing} oncancel={() => (drawing = false)}>
+  <DrawPad title="Draw {token.name || 'it'} on the avatar" oninsert={insertDrawing} oncancel={() => (drawing = false)}>
     {#snippet backdrop()}
       <Stage background="transparent">
         <div class="pad-avatar" style:left="{SLIDE_W / 2}px" style:top="{SLIDE_H / 2}px">
@@ -207,7 +209,7 @@
     position: absolute;
     transform: translate(-50%, -50%);
   }
-  /* Where items of this slot usually go. */
+  /* Where gear of this slot usually goes. */
   .pad-hint {
     position: absolute;
     width: 60px;

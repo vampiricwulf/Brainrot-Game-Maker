@@ -15,6 +15,7 @@ import {
   type Game,
   type SavedCard,
   type Slide,
+  type StatField,
 } from './model';
 import { newWheel } from './tools';
 import { newBoardGameRound } from './boardgame';
@@ -301,12 +302,23 @@ describe('✍ multiple choice', () => {
   });
 });
 
-describe('buttons on items, wheels and dice', () => {
+describe('buttons on tokens, wheels and dice', () => {
+  it('a 🔒 token’s Spend button lines have words for one window that never name it', () => {
+    const game = jeopardyGame();
+    const ring: StatField = { id: 'ring', name: 'Cursed ring', type: 'number', audience: 'hidden', onUse: [{ id: 'a1', do: 'shop', shop: 'gone' }] };
+    game.statFields = [ring];
+    const line = validate(game).find((p) => p.text.startsWith('Token “Cursed ring”'));
+    // (Not that spending it does something either: the same words as any other line about it.)
+    expect(line?.quiet).toEqual({ text: '🔒 Token 1: check its settings' });
+    ring.audience = 'sheet';
+    expect(validate(game).find((p) => p.text.startsWith('Token “Cursed ring”'))?.quiet).toBeUndefined();
+  });
+
   it('says which one points at something deleted, and goes there', async () => {
     const { newWheel, newDice } = await import('./tools');
     const game = jeopardyGame();
-    const potion = { id: 'potion', name: 'Potion', stackable: true, onUse: [{ id: 'a1', do: 'shop' as const, shop: 'gone' }] };
-    game.items = [potion];
+    const potion: StatField = { id: 'potion', name: 'Potion', type: 'number', audience: 'sheet', onUse: [{ id: 'a1', do: 'shop', shop: 'gone' }] };
+    game.statFields = [potion];
     const wheel = newWheel('Chaos');
     wheel.segments[1].actions = [{ id: 'a2', do: 'item', item: '', qty: 1, op: 'give' }];
     game.wheels = [wheel];
@@ -315,13 +327,13 @@ describe('buttons on items, wheels and dice', () => {
     game.dice = [dice];
     const ps = validate(game);
     expect(ps).toContainEqual({
-      text: 'Item “Potion”: a Use button points nowhere (its shop no longer exists)',
+      text: 'Token “Potion”: a Spend button points nowhere (its shop no longer exists)',
       tab: 'stats',
       level: 'warn',
-      place: { tab: 'stats', item: 'potion' },
+      place: { tab: 'stats', stat: 'potion' },
     });
     expect(ps).toContainEqual({
-      text: "Wheel “Chaos”: a slice's button points nowhere (no item chosen)",
+      text: "Wheel “Chaos”: a slice's button points nowhere (no token chosen)",
       tab: 'tools',
       level: 'warn',
       place: { tab: 'tools', wheel: wheel.id },
@@ -532,7 +544,7 @@ describe('🤝 partner clues', () => {
         ],
       },
     ];
-    game.items = [{ id: 'i1', name: 'Map', stackable: false, onUse: [send('b1')] }];
+    game.statFields = [{ id: 'i1', name: 'Map', type: 'number', audience: 'sheet', onUse: [send('b1')] }];
     game.wheels = [{ ...newWheel('Prizes'), id: 'w1' }];
     // (Two slices with the same trouble: said once.)
     game.wheels[0].segments[0].actions = [send('b2')];
@@ -569,11 +581,11 @@ describe('🤝 partner clues', () => {
         player: `Quest: a 🤫 card on “Chest” on “Start” ${shown}`,
       },
       {
-        text: `Item “Map”: a Use button’s 🤫 card ${too}`,
+        text: `Token “Map”: a Spend button’s 🤫 card ${too}`,
         tab: 'stats',
         level: 'warn',
-        place: { tab: 'stats', item: 'i1' },
-        player: `Item “Map”: a Use button’s 🤫 card ${shown}`,
+        place: { tab: 'stats', stat: 'i1' },
+        player: `Token “Map”: a Spend button’s 🤫 card ${shown}`,
       },
       {
         text: `Wheel “Prizes”: a slice’s 🤫 card ${too}`,
@@ -1150,7 +1162,7 @@ describe('Misses cost nothing, with things that can still lower a score', () => 
   });
 });
 
-describe('a round’s headline counter', () => {
+describe('a round’s headline token', () => {
   function headed(headline: string) {
     const game = jeopardyGame();
     game.statFields = [
@@ -1162,13 +1174,13 @@ describe('a round’s headline counter', () => {
     return validate(game).filter((p) => p.text.includes('headline'));
   }
 
-  it('a counter viewers see is fine', () => {
+  it('a token viewers see is fine', () => {
     expect(headed('pts')).toEqual([]);
   });
 
   it('warns when it names one that’s gone, host only (never by name: it’s on stream in one window) or the game’s', () => {
-    expect(headed('gone').map((p) => [p.text, p.level])).toEqual([['Jeopardy!: its headline counter is gone, so the plates show the score', 'warn']]);
-    expect(headed('doom')[0].text).toBe('Jeopardy!: its headline counter is host only, so the plates show the score');
+    expect(headed('gone').map((p) => [p.text, p.level])).toEqual([['Jeopardy!: its headline token is gone, so the plates show the score', 'warn']]);
+    expect(headed('doom')[0].text).toBe('Jeopardy!: its headline token is host only, so the plates show the score');
     expect(headed('pot')[0].text).toBe('Jeopardy!: its headline “Pot” isn’t each player’s own number, so the plates show the score');
   });
 });

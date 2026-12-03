@@ -44,7 +44,7 @@ const toast = () => toastsIn(page).innerText();
 // The editor's board: its spaces are buttons named after them.
 const spaces = page.locator('.canvas [data-space]');
 const space = (name) => page.locator('.canvas').getByRole('button', { name, exact: true });
-const tokenOn = async (name) =>
+const pieceOn = async (name) =>
   page.evaluate((n) => {
     const t = document.querySelector(`.stage .on-board[data-player="${n}"]`);
     return t ? { x: parseFloat(t.style.left), y: parseFloat(t.style.top) } : null;
@@ -493,7 +493,7 @@ try {
   await stageBoxIn(page).locator('.title-card').click();
   await page.locator('.bh').waitFor();
   assert((await page.locator('.stage .turn-banner').innerText()).includes('Player 1'), 'Player 1 goes first');
-  assert((await page.locator('.stage .on-board').count()) === 2, 'both tokens are on the board');
+  assert((await page.locator('.stage .on-board').count()) === 2, 'both pieces are on the board');
   // The round's box, the turn first: the turn box, then the turn order folded to one line (“Turn order: Player 1 → Player
   // 2 ✎ Change”), then ✎ Edit board, 📍 Spaces… and 📺 The board on a line of their own. Beside the stage (this window is
   // 3:2) the turn's part is at the column's foot instead, by the blue button.
@@ -544,12 +544,12 @@ try {
     `O: "${goesFirst} goes first." on the host panel, and it's their turn`,
   );
 
-  // Right-click a token: make it their turn (the player the roll-off didn't pick: the winner's item is greyed out), then
+  // Right-click a piece: make it their turn (the player the roll-off didn't pick: the winner's item is greyed out), then
   // Player 1's again.
   const other = goesFirst === 'Player 2' ? 'Player 1' : 'Player 2';
   await page.locator(`.stage .on-board[data-player="${other}"]`).click({ button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: '🎲 Make it their turn' }).click();
-  assert((await page.locator('.stage .turn-banner').innerText()).includes(other), `right-click a token: make it their turn (${other})`);
+  assert((await page.locator('.stage .turn-banner').innerText()).includes(other), `right-click a piece: make it their turn (${other})`);
   if (other !== 'Player 1') {
     await page.locator('.stage .on-board[data-player="Player 1"]').click({ button: 'right' });
     await page.getByRole('menu').getByRole('menuitem', { name: '🎲 Make it their turn' }).click();
@@ -604,9 +604,9 @@ try {
   assert((await toast()).includes('Landed on Space 3'), 'moving 2 from Start lands on Space 3');
   assert((await page.getByLabel('Steps').inputValue()) === '', 'the move uses up the count (no second move with the same roll)');
   await page.waitForTimeout(1200);
-  const s3 = await tokenOn('Player 1');
+  const s3 = await pieceOn('Player 1');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame-board.png` });
-  assert(s3 && s3.x > 900 && s3.x < 1000, `the token walked to Space 3 (${JSON.stringify(s3)})`);
+  assert(s3 && s3.x > 900 && s3.x < 1000, `the piece walked to Space 3 (${JSON.stringify(s3)})`);
 
   await page.keyboard.press('n');
   assert((await page.locator('.stage .turn-banner').innerText()).includes('Player 2'), 'N passes the turn to Player 2');
@@ -682,7 +682,7 @@ try {
   await page.locator('.stage .turn-banner', { hasText: 'Player 1' }).waitFor();
   assert(!(await goOnCheck(page).count()), 'Shift+click on Next turn ▶ goes on without asking');
   // (Player 1 off the fork, on a straight run with no buttons: Space 5 on. Whatever the roll, they land past Space 5,
-  // where their token is dragged back to below.)
+  // where their piece is dragged back to below.)
   await page.getByLabel('Send to').selectOption({ label: 'Space 5' });
   assert(
     (await stepButton(page, '🎲 Roll d6').evaluate((b) => b.classList.contains('ring'))) && (await mainLabel(page)) === 'Next turn ▶',
@@ -720,26 +720,26 @@ try {
   await page.locator('.stage .zone-players').waitFor();
   assert((await page.locator('.stage .zone-players').innerText()).includes('Player 2'), 'the zone can be put on screen, with its players');
 
-  // On the stage: a click on a token selects the player, a token dragged onto a space sends them there, and a click on
+  // On the stage: a click on a piece selects the player, a piece dragged onto a space sends them there, and a click on
   // a space opens its card (Esc closes it).
   await page.getByLabel('On screen', { exact: true }).selectOption({ label: '📺 The board' });
-  const token1 = page.locator('.stage .on-board[data-player="Player 1"]');
-  // (Their token walks the roll space by space, 380 ms a space: it's grabbed once it stands still, two looks 500 ms
+  const piece1 = page.locator('.stage .on-board[data-player="Player 1"]');
+  // (Their piece walks the roll space by space, 380 ms a space: it's grabbed once it stands still, two looks 500 ms
   // apart finding it in the same place.)
   await page.waitForFunction(
     () => {
       const r = document.querySelector('.stage .on-board[data-player="Player 1"]')?.getBoundingClientRect();
       const at = r ? `${Math.round(r.x)},${Math.round(r.y)}` : null;
-      const still = !!at && window.__token1At === at;
-      window.__token1At = at;
+      const still = !!at && window.__piece1At === at;
+      window.__piece1At = at;
       return still;
     },
     null,
     { polling: 500, timeout: 5000 },
   );
-  await token1.click();
-  assert((await page.locator('.bh [data-board-players] .chip[aria-pressed="true"]').count()) === 1, 'clicking a token selects that player');
-  // Their stats and items are in 👥 Players: I opens it at the selected player's card, 👥 by a name at theirs (Esc
+  await piece1.click();
+  assert((await page.locator('.bh [data-board-players] .chip[aria-pressed="true"]').count()) === 1, 'clicking a piece selects that player');
+  // Their tokens and stats are in 👥 Players: I opens it at the selected player's card, 👥 by a name at theirs (Esc
   // closes it); Shift+I puts the selected player's sheet on screen.
   const playersWin = page.getByRole('dialog', { name: 'Players' });
   await page.keyboard.press('i');
@@ -747,7 +747,7 @@ try {
   assert(true, 'a board game round: I opens 👥 Players at the selected player’s card');
   await page.keyboard.press('Escape');
   await playersWin.waitFor({ state: 'detached' });
-  await page.locator('.bh [data-board-players]').getByRole('button', { name: 'Player 2’s stats & items' }).click();
+  await page.locator('.bh [data-board-players]').getByRole('button', { name: 'Player 2’s tokens & stats' }).click();
   await playersWin.getByRole('group', { name: "Player 2's card" }).waitFor();
   assert(true, '…and 👥 by a name in the box opens it at theirs');
   await page.keyboard.press('Escape');
@@ -757,12 +757,15 @@ try {
   assert((await page.locator('.sheet').first().innerText()).includes('Player 1'), 'Shift+I puts the selected player’s sheet on screen');
   await page.keyboard.press('Escape');
   await page.locator('.sheet').first().waitFor({ state: 'detached' });
-  await token1.click();
-  await dragBy(page, token1, page.locator('.stage [data-space]').nth(4));
-  assert((await toast()) === 'Player 1 → Space 5', 'a token dragged onto a space sends them there');
+  await piece1.click();
+  await dragBy(page, piece1, page.locator('.stage [data-space]').nth(4));
+  assert((await toast()) === 'Player 1 → Space 5', 'a piece dragged onto a space sends them there');
   await page.locator('.stage [data-space]').nth(1).click();
   const card = page.getByRole('dialog', { name: 'Space: Space 2' });
   await card.waitFor();
+  // (A player's piece is a piece on screen: “token” is for what players hold.)
+  const cardWords = (await card.innerText()).replace(/\s+/g, ' ');
+  assert(cardWords.includes('or drag a piece onto it') && !/\btokens?\b/i.test(cardWords), `a space’s card says “drag a piece onto it” (${cardWords})`);
   await page.keyboard.press('Escape');
   assert(!(await card.count()), 'clicking a space opens its card, and Esc closes it');
   // …and from the keyboard: the host panel's 📍 Spaces… list opens it, with the focus in it.
@@ -793,7 +796,7 @@ try {
   assert(spaceMenu[0] === `# ${arrowed}` && spaceMenu.some((l) => l.startsWith('📍 Put ')), `Shift+F10 on it opens its menu (${spaceMenu.join(' | ')})`);
   await page.keyboard.press('Escape');
   await openMenu(page).waitFor({ state: 'detached' });
-  // A click on the board lets the space go: then D and Enter move the token (Enter never opens a card).
+  // A click on the board lets the space go: then D and Enter move the piece (Enter never opens a card).
   const moved = await page.locator('.last').innerText();
   await stageBoxIn(page).click({ position: { x: 12, y: 12 } });
   assert(!(await focusedSpace()), 'a click on the board takes the keys off the space');
@@ -803,10 +806,10 @@ try {
   await page.waitForFunction((was) => document.querySelector('.last')?.textContent !== was, moved);
   assert(
     (await page.getByRole('dialog', { name: /^Space: / }).count()) === 0,
-    `a click on the board, then D and Enter move the token, and open no card (${await page.locator('.last').innerText()})`,
+    `a click on the board, then D and Enter move the piece, and open no card (${await page.locator('.last').innerText()})`,
   );
   await page.keyboard.press('Control+z');
-  // A click on the landed dice moves the token too, with Enter's checks (Esc only puts them away).
+  // A click on the landed dice moves the piece too, with Enter's checks (Esc only puts them away).
   await page.waitForFunction((was) => document.querySelector('.last')?.textContent === was, moved);
   await page.getByLabel('Steps').fill('');
   await page.evaluate(() => document.activeElement?.blur?.());
@@ -822,7 +825,7 @@ try {
       () => true,
       () => false,
     );
-  assert((await toast()).includes('Landed on') && diceGone, `a click on the landed dice moves the token, and puts the dice away (${await toast()})`);
+  assert((await toast()).includes('Landed on') && diceGone, `a click on the landed dice moves the piece, and puts the dice away (${await toast()})`);
   await page.keyboard.press('Control+z');
   // The turn order: a click on a name makes it their turn; a chip dragged before another moves it there (one undo step).
   await page.locator('.bh .ord .nm', { hasText: 'Player 1' }).click();
@@ -1039,7 +1042,7 @@ try {
   assert((await plus3.innerText()).includes('Landing on it (Bob)'), 'the space’s card is for the selected player');
   await plus3.getByRole('button', { name: 'Forward 3 spaces' }).click();
   assert((await toast()).includes('Forward 3 spaces: Bob · At Fork'), `its button moves Bob, whoever’s turn it is (${await toast()})`);
-  assert((await tokenOn('Ann')).x < 400, 'and Ann stays at Start');
+  assert((await pieceOn('Ann')).x < 400, 'and Ann stays at Start');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Enter');
   assert((await toast()).includes('Bob is at a fork: pick the way first'), 'Enter at a fork says to pick the way');
@@ -1104,10 +1107,10 @@ try {
   const stripTop = (await aud.locator('.bg > .strip').boundingBox()).y;
   const lowest = await aud.locator('[data-space]').evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().bottom)));
   assert(lowest <= stripTop + 1, `no space is under the stats strip (lowest space ends at ${Math.round(lowest)}, the strip starts at ${Math.round(stripTop)})`);
-  const tokensLow = await aud.locator('.tok.on-board').evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().bottom)));
-  assert(tokensLow <= stripTop + 1, 'nor a token');
+  const piecesLow = await aud.locator('.tok.on-board').evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().bottom)));
+  assert(piecesLow <= stripTop + 1, 'nor a piece');
   if (process.env.SHOTS) await aud.screenshot({ path: `${process.env.SHOTS}/boardgame-crowd.png` });
-  // Everyone sent to the zone, and it on screen: 12 tokens are wider than the board in one row, so they wrap (none is cut
+  // Everyone sent to the zone, and it on screen: 12 pieces are wider than the board in one row, so they wrap (none is cut
   // off at its edges).
   await host.evaluate(() => document.activeElement?.blur?.());
   await host.keyboard.press('0');

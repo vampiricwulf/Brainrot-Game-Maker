@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { readItemsCsv } from './itemcsv';
+import { importTokens, readItemsCsv, readTokensCsv, tokensCsv } from './itemcsv';
+import { newGame } from './model';
+import { newStatField } from './toolset';
 
 describe('readItemsCsv', () => {
   it('reads a comma file with a header', () => {
@@ -39,5 +41,78 @@ describe('readItemsCsv', () => {
 
   it('takes a column of names with no header', () => {
     expect(readItemsCsv('Sword\nPotion\n').items).toEqual([{ name: 'Sword' }, { name: 'Potion' }]);
+  });
+});
+
+describe('a table of tokens (readTokensCsv, tokensCsv, importTokens)', () => {
+  it('writes the players’ own tokens (not a game’s, nor a stat), and reads them back as they were', () => {
+    const game = newGame();
+    game.statFields = [
+      { ...newStatField('Gold'), symbol: '🪙', start: 10, min: 0 },
+      { ...newStatField('Helmet'), min: 0, price: 12.5, spendCost: 0, wearable: { slot: 'head', image: 'm1' }, description: 'Shiny, "new"' },
+      { ...newStatField('Pot'), owner: 'game' },
+      newStatField('Class', 'text'),
+    ];
+    const text = tokensCsv(game);
+    expect(text.split('\n')[0]).toBe('name,symbol,start,min,max,price,wearable,description');
+    expect(text).not.toMatch(/Pot|Class|m1/);
+    expect(readTokensCsv(text)).toEqual({
+      tokens: [
+        { name: 'Gold', symbol: '🪙', start: 10, min: 0 },
+        { name: 'Helmet', start: 0, min: 0, price: 12.5, slot: 'head', description: 'Shiny, "new"' },
+      ],
+      items: false,
+      badNumbers: [],
+    });
+  });
+
+  it('reads a table of items from before tokens, and lists the numbers it can’t read', () => {
+    const { tokens, items, badNumbers } = readTokensCsv('name,price,stackable,wearable,description\nSword,10,no,hand,Sharp\nPotion,8 gold,yes,,Heals\n');
+    expect(items).toBe(true);
+    expect(tokens).toEqual([
+      { name: 'Sword', price: 10, slot: 'hand', description: 'Sharp' },
+      { name: 'Potion', description: 'Heals' },
+    ]);
+    expect(badNumbers).toEqual(['8 gold']);
+  });
+
+  it('adds new ones (held like a thing when the table was of items, or priced, or worn) and changes the same-named', () => {
+    const game = newGame();
+    game.statFields = [
+      { ...newStatField('Gold'), id: 'gold', symbol: '🪙', start: 10 },
+      { ...newStatField('Pot'), id: 'pot', owner: 'game' },
+    ];
+    const { tokens } = readTokensCsv('name,symbol,start,price,wearable\ngold,💰,20,,\nPot,,5,3,head\nTickets,🎟,,,\nGem,,,4,\nCap,,,,head\n');
+    expect(importTokens(game, tokens)).toEqual({ added: 3, updated: 2 });
+    const by = (name: string) => game.statFields!.find((f) => f.name === name)!;
+    expect(by('Gold')).toMatchObject({ id: 'gold', symbol: '💰', start: 20 });
+    // (The game’s Pot is never priced or worn.)
+    expect(by('Pot')).toMatchObject({ start: 5 });
+    expect(by('Pot')).not.toHaveProperty('price');
+    expect(by('Pot')).not.toHaveProperty('wearable');
+    expect(by('Tickets')).toMatchObject({ type: 'number', symbol: '🎟', min: 0, audience: 'sheet' });
+    expect(by('Tickets')).not.toHaveProperty('spendCost');
+    expect(by('Gem')).toMatchObject({ price: 4, spendCost: 1 });
+    expect(by('Cap')).toMatchObject({ wearable: { slot: 'head' }, spendCost: 0 });
+    const old = readTokensCsv('name,stackable\nRope,yes\n');
+    importTokens(game, old.tokens, old.items);
+    // (Items showed on the plates: these do too, as the same items loaded from an old game do.)
+    expect(by('Rope')).toMatchObject({ spendCost: 1, min: 0, onPlates: true });
+    expect(by('Gem')).not.toHaveProperty('onPlates');
+    game.settings.plates = 'none';
+    importTokens(game, readTokensCsv('name,stackable\nTorch,yes\n').tokens, true);
+    expect(by('Torch')).not.toHaveProperty('onPlates');
+    // (A slot given to one that had none makes it worn gear, kept when used.)
+    importTokens(game, readTokensCsv('name,wearable\nRope,body\n').tokens);
+    expect(by('Rope')).toMatchObject({ spendCost: 0, wearable: { slot: 'body' } });
+  });
+
+  it('gives no Start to a one-of-a-kind token players hold (it starts with nobody)', () => {
+    const game = newGame();
+    const { start: _s, ...mario } = newStatField('Mario');
+    game.statFields = [{ ...mario, id: 'mario', min: 0, unique: true }];
+    importTokens(game, readTokensCsv('name,start,max\nMario,1,1\n').tokens);
+    expect(game.statFields[0]).not.toHaveProperty('start');
+    expect(game.statFields[0]).toMatchObject({ max: 1 });
   });
 });

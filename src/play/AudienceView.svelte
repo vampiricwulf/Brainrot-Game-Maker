@@ -134,7 +134,7 @@
     onavatar?: (playerId: string, drop?: AvatarDrop) => void;
     /** RPG rounds, host only: an object was dragged to a new spot. */
     onobjectmove?: (elId: string, at: { x: number; y: number }) => void;
-    /** RPG rounds, host only: an item or currency object was dropped on a player. */
+    /** RPG rounds, host only: a pile of tokens was dropped on a player (they pick it up). */
     onpickup?: (elId: string, playerId: string) => void;
     /** RPG rounds, host only: selected players and objects were dragged together to new spots. */
     ongroupmove?: (players: Record<string, { x: number; y: number }>, objects: Record<string, { x: number; y: number }>) => void;
@@ -345,7 +345,7 @@
   );
   /** The pops this layer shows: all but those on the plates. */
   const stagePops = $derived(platesUp ? live.pops.filter((p) => !p.playerId || !session.players.some((x) => x.id === p.playerId)) : live.pops);
-  // The plates' changes in this window (a counter, an item held: as viewers see them), kept while the plates are gone;
+  // The plates' changes in this window (a token's count, as viewers see it), kept while the plates are gone;
   // forgotten on the pre-game screen, so a new game (a 🔁 Rematch, the same players) starts from its own.
   $effect(() => {
     if (demo) return;
@@ -378,7 +378,7 @@
   function popX(playerId: string | undefined): number | null {
     const i = playerId ? session.players.findIndex((p) => p.id === playerId) : -1;
     if (i < 0) return null;
-    return plateCenter(session.players.length + gamePlates(game).length, i, barReserve);
+    return plateCenter(session.players.length + gamePlates(game, session).length, i, barReserve);
   }
   /** Less room than this for a pop's name ("Ch…" at best): it shows just the points (its plate says whose they are). */
   const POP_NAME_MIN = 60;
@@ -703,7 +703,7 @@
   /** Room kept free at the score bar's right end on the board: the join code's (and a gap), the countdown's. */
   const barReserve = $derived((codeSpot === 'bar' ? Math.max(JOIN_ROOM, barJoinW + 16) : 0) + (timerBar ? TIMER_ROOM : 0));
   /** How wide a pop over a plate may be: its plate and a gap (9px past each edge), so it never covers the next plates' names. */
-  const popCap = $derived(plateWidth(session.players.length + gamePlates(game).length, barReserve) + 18);
+  const popCap = $derived(plateWidth(session.players.length + gamePlates(game, session).length, barReserve) + 18);
   const ties = $derived(tiedLeaders(session));
   /** A tie for first the host hasn't settled yet (roll-off, tiebreaker clue or co-winners): nobody has won so far. */
   const tieOpen = $derived(!!ties.length && !coWinnersHold(session));

@@ -1,6 +1,7 @@
 // For tests: the golden saved games. Each is a game as an older version saved it (`..._FILE`), and what it loads as
 // today (`..._LOADED`, frozen from the app as it was before Forge Phase 1). Every later change to what a saved game
-// holds must leave these loading exactly so, or say in its own test what it changes.
+// holds must leave these loading exactly so, or say in its own test what it changes. (Tokens changed the LOADED ones:
+// the Potion item is a token after the counters, Gold has no currency tick, and tokensVersion is 1.)
 
 const slide = (id: string, text: string) => ({ background: {}, elements: [{ id, kind: 'text', text, x: 120, y: 90, w: 1680, h: 900 }] });
 export const OLD_GAME_FILE = {
@@ -139,6 +140,7 @@ export const V1_GAME_FILE = {
 export const OLD_GAME_LOADED = {
   id: 'g-old',
   version: 2,
+  tokensVersion: 1,
   title: 'Old game',
   settings: {
     allowNegativeScores: true,
@@ -527,7 +529,6 @@ export const OLD_GAME_LOADED = {
       type: 'number',
       start: 10,
       min: 0,
-      currency: true,
       symbol: '🪙',
       audience: 'hud',
       display: 'counter',
@@ -548,12 +549,16 @@ export const OLD_GAME_LOADED = {
       display: 'counter',
     },
     { id: 'f4', name: 'Luck', type: 'number', start: 0, display: 'counter', audience: 'hidden' },
-  ],
-  items: [
+    // (The Potion item, a token now: seen on the player sheet and on the plates, as items were.)
     {
       id: 'i1',
       name: 'Potion',
-      stackable: true,
+      type: 'number',
+      start: 0,
+      min: 0,
+      audience: 'sheet',
+      onPlates: true,
+      spendCost: 1,
       price: 5,
       onUse: [
         {
@@ -637,6 +642,7 @@ export const OLD_GAME_LOADED = {
 export const V1_GAME_LOADED = {
   id: 'g-old',
   version: 2,
+  tokensVersion: 1,
   title: 'Old game',
   settings: {
     allowNegativeScores: true,
@@ -926,7 +932,6 @@ export const V1_GAME_LOADED = {
       type: 'number',
       start: 10,
       min: 0,
-      currency: true,
       symbol: '🪙',
       audience: 'hud',
       display: 'counter',
@@ -947,12 +952,16 @@ export const V1_GAME_LOADED = {
       display: 'counter',
     },
     { id: 'f4', name: 'Luck', type: 'number', start: 0, display: 'counter', audience: 'hidden' },
-  ],
-  items: [
+    // (The Potion item, a token now: seen on the player sheet and on the plates, as items were.)
     {
       id: 'i1',
       name: 'Potion',
-      stackable: true,
+      type: 'number',
+      start: 0,
+      min: 0,
+      audience: 'sheet',
+      onPlates: true,
+      spendCost: 1,
       price: 5,
       onUse: [
         {

@@ -1,4 +1,4 @@
-// The editor's lists: stats, items, shops and what they sell, buttons, wheel slices, the wheels & dice list, dice
+// The editor's lists: tokens, stats, shops and what they sell, buttons, wheel slices, the wheels & dice list, dice
 // faces, players, and a board game's spaces and zones. Reorder (drag, Alt+↑/↓), duplicate, delete with Undo.
 import { pathToFileURL } from 'node:url';
 import { appFile, failureShots, addClassicRounds, dragBy, macClicks, assert, launchChromium } from './helpers.mjs';
@@ -21,30 +21,36 @@ const texts = async (loc) => (await loc.allInnerTexts()).map((t) => t.trim());
 try {
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
-  // (📊 Stats & items is in the sidebar once an RPG or board game round uses it.)
+  // (💠 Tokens & stats is in the sidebar once an RPG or board game round uses it.)
   await page.getByRole('button', { name: '＋ Add round' }).click();
   await page.getByRole('menuitem', { name: /RPG/ }).click();
 
-  // ---------- Stats ----------
-  await page.getByRole('button', { name: '📊 Stats & items' }).click();
-  for (const p of [/HP \(bar/, /Gold \(spent in shops/, /Power/]) await page.getByRole('button', { name: p }).click();
-  const statNames = page.getByLabel('Stat name');
-  await statNames.first().focus();
+  // ---------- Tokens ----------
+  await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
+  for (const p of [/^＋ ❤ HP \(bar/, '＋ 🪙 Gold', '＋ 💪 Power']) await page.getByRole('button', { name: p, exact: typeof p === 'string' }).click();
+  const tokenRows = page.locator('[data-token]');
+  const tokenNames = page.getByLabel('Token name');
+  /** A token's row, by its name. @param {string} name */
+  const tokenRow = (name) => tokenRows.filter({ has: page.getByRole('button', { name: `Delete ${name}`, exact: true }) });
+  await tokenNames.first().focus();
   await page.keyboard.press('Alt+ArrowDown');
-  assert((await values(statNames)).join() === 'Gold,HP,Power', 'Alt+↓ in a stat moves it down');
-  assert(await statNames.nth(1).evaluate((e) => e === document.activeElement), 'and the field keeps the focus');
+  assert((await values(tokenNames)).join() === 'Gold,HP,Power', 'Alt+↓ in a token moves it down');
+  assert(await tokenNames.nth(1).evaluate((e) => e === document.activeElement), 'and the field keeps the focus');
   await page.keyboard.press('Alt+ArrowDown');
-  assert((await values(statNames)).join() === 'Gold,Power,HP', 'again: one place per press');
+  assert((await values(tokenNames)).join() === 'Gold,Power,HP', 'again: one place per press');
   await page.keyboard.press('Control+z');
-  assert((await values(statNames)).join() === 'Gold,HP,Power', 'each move is its own undo step');
-  await dragBy(page, page.locator('[data-place^="stat:"] .drag-grip').nth(2), page.locator('[data-place^="stat:"]').first().locator('input.name'));
-  assert((await values(statNames)).join() === 'Power,Gold,HP', 'dragging a stat’s ⋮⋮ reorders it');
-  // A row: ⋮⋮, its fields with their names in sight (Kind, Shown as, Shows), then ⋯ (its menu) and, apart, 🗑.
-  const goldRow = page.locator('[data-place^="stat:"]').nth(1);
+  assert((await values(tokenNames)).join() === 'Gold,HP,Power', 'each move is its own undo step');
+  // (Onto the first row's top half: before it.)
+  const firstRow = await tokenRows.first().boundingBox();
+  await dragBy(page, tokenRows.nth(2).locator('.drag-grip'), { x: firstRow.x + firstRow.width / 2, y: firstRow.y + 4 });
+  assert((await values(tokenNames)).join() === 'Power,Gold,HP', `dragging a token’s ⋮⋮ reorders it (${await values(tokenNames)})`);
+  // A row: ⋮⋮, its fields with their names in sight (Whose, Start, Shows, On the plates, ▸ More), then ⋯ (its menu)
+  // and, apart, 🗑.
+  const goldRow = tokenRow('Gold');
   const rowText = await goldRow.innerText();
   assert(
-    ['Kind', 'Shown as', 'Shows'].every((w) => rowText.includes(w)),
-    `a stat's dropdowns say what they are (${rowText.replace(/\s+/g, ' ')})`,
+    ['Whose', 'Start', 'Shows', 'On the plates', 'More'].every((w) => rowText.includes(w)),
+    `a token's fields say what they are (${rowText.replace(/\s+/g, ' ')})`,
   );
   const [moreAt, binAt] = [
     await goldRow.getByRole('button', { name: 'More for Gold', exact: true }).boundingBox(),
@@ -56,29 +62,45 @@ try {
     .getByRole('menu')
     .getByRole('menuitem', { name: /⧉ Duplicate/ })
     .click();
-  assert((await values(statNames)).join() === 'Power,Gold,Gold (copy),HP', '⋯ → ⧉ Duplicate puts a copy right after it');
-  await statNames.first().focus();
+  assert((await values(tokenNames)).join() === 'Power,Gold,Gold (copy),HP', '⋯ → ⧉ Duplicate puts a copy right after it');
+  await tokenNames.first().focus();
   await page.keyboard.press('Control+d');
-  assert((await values(statNames))[1] === 'Power (copy)', 'Ctrl+D in a row duplicates it');
-  await page.locator('[data-place^="stat:"] select').first().click({ button: 'right' });
-  await page
-    .locator('[data-place^="stat:"]')
-    .first()
-    .click({ button: 'right', position: { x: 4, y: 4 } });
-  await page.getByRole('menu').getByRole('menuitem', { name: '🗑 Delete stat' }).click();
+  assert((await values(tokenNames))[1] === 'Power (copy)', 'Ctrl+D in a row duplicates it');
+  await tokenRows.first().locator('select').first().click({ button: 'right' });
+  await tokenRows.first().click({ button: 'right', position: { x: 4, y: 4 } });
+  await page.getByRole('menu').getByRole('menuitem', { name: '🗑 Delete token' }).click();
   assert(
-    (await values(statNames)).join() === 'Power (copy),Gold,Gold (copy),HP' && (await notice.innerText()).startsWith('Deleted stat “Power”'),
+    (await values(tokenNames)).join() === 'Power (copy),Gold,Gold (copy),HP' && (await notice.innerText()).startsWith('Deleted token “Power”'),
     'right-click → Delete, with a note',
   );
   await notice.getByRole('button', { name: '↶ Undo' }).click();
-  assert((await values(statNames))[0] === 'Power', 'Undo brings it back in its place');
+  assert((await values(tokenNames))[0] === 'Power', 'Undo brings it back in its place');
+  // (The copies go again: a shop lists every token players hold.)
+  for (const n of ['Power (copy)', 'Gold (copy)'])
+    await tokenRow(n)
+      .getByRole('button', { name: `Delete ${n}`, exact: true })
+      .click();
+  assert((await values(tokenNames)).join() === 'Power,Gold,HP', 'each copy’s 🗑 deletes it');
 
-  // ---------- Items and shops ----------
-  await page.getByRole('button', { name: '＋ Add item', exact: true }).click();
-  await page.getByLabel('Item name').fill('Potion');
-  const items = page.locator('.item');
-  // Its Use buttons: a note and a score change.
-  const use = items.first().locator('.actions');
+  // ---------- Stats: words, in a list of their own ----------
+  await page.getByRole('button', { name: '＋ 📝 Class (text)' }).click();
+  await page.getByRole('button', { name: '＋ Add a stat' }).click();
+  const statNames = page.getByLabel('Stat name');
+  assert(
+    (await values(statNames)).join() === 'Class,Stat 2' && (await values(tokenNames)).join() === 'Power,Gold,HP',
+    `a stat preset and ＋ Add a stat go in the Stats list, not the Tokens one (${await values(statNames)})`,
+  );
+  await statNames.first().focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  assert((await values(statNames)).join() === 'Stat 2,Class', 'Alt+↓ moves a stat down past the stat after it');
+  await page.keyboard.press('Control+z');
+
+  // ---------- Tokens spent for something, and shops ----------
+  await page.getByRole('button', { name: '＋ Add a token' }).click();
+  await tokenNames.last().fill('Potion');
+  // Its buttons (Spending one does…), under its ▸ More: a note and a score change.
+  await tokenRow('Potion').locator('[data-more]').click();
+  const use = tokenRow('Potion').locator('.actions');
   await use.getByRole('button', { name: '＋ Add button' }).click();
   await page.getByRole('menuitem', { name: '📝 Host note' }).click();
   await use.getByRole('button', { name: '＋ Add button' }).click();
@@ -111,39 +133,68 @@ try {
     .getByRole('menu')
     .getByRole('menuitem', { name: /⧉ Duplicate/ })
     .click();
-  assert((await values(page.getByLabel('Item name'))).join() === 'Potion,Potion (copy)', 'an item duplicates (its ⋯), right after it');
-  await page.getByRole('button', { name: '＋ Add item', exact: true }).click();
-  await page.getByLabel('Item name').nth(2).fill('Hat');
-  const hatUse = items.nth(2).locator('.actions');
+  assert((await values(tokenNames)).join() === 'Power,Gold,HP,Potion,Potion (copy)', 'a token duplicates (its ⋯), right after it');
+  assert((await texts(tokenRow('Potion (copy)').locator('.actions .act .head b'))).length === 3, 'with its buttons (its ▸ More, open, goes with the copy)');
+  await page.getByRole('button', { name: '＋ Add a token' }).click();
+  await tokenNames.last().fill('Hat');
+  await tokenRow('Hat').locator('[data-more]').click();
+  const hatUse = tokenRow('Hat').locator('.actions');
   await hatUse.getByRole('button', { name: '📋 Paste 3 buttons' }).click();
-  assert((await texts(hatUse.locator('.act .head b'))).length === 3, 'copied buttons paste onto another item');
+  assert((await texts(hatUse.locator('.act .head b'))).length === 3, 'copied buttons paste onto another token');
   await page.keyboard.press('Control+z');
   assert((await hatUse.locator('.act').count()) === 0, 'the paste is one undo step');
   await page.keyboard.press('Control+y');
+  await tokenRow('Hat').locator('[data-more]').click();
 
   await page.getByRole('button', { name: '＋ Add shop' }).click();
   const shop = page.locator('.shop').first();
-  await shop.getByRole('button', { name: '＋ Add item to sell ▾' }).click();
+  // A new shop charges the first token players hold; it sells the others.
+  const charges = shop.getByLabel('Shop 1: what it charges');
+  const chargeList = await charges.locator('option').allInnerTexts();
   assert(
-    (await texts(page.getByRole('menu').getByRole('menuitem'))).join('|') === 'Potion|Potion (copy)|Hat|＋ Add everything',
-    'Something to sell lists the items, and Everything',
+    (await charges.evaluate((s) => s.selectedOptions[0].text)) === 'Power' &&
+      chargeList.join('|') === 'Points (the score)|Power|🪙 Gold|HP|Potion|Potion (copy)|Hat',
+    `a new shop charges the first token players hold; Charges lists points and every one of them (${chargeList.join(' | ')})`,
   );
-  await page.getByRole('menu').getByRole('menuitem', { name: '＋ Add everything' }).click();
-  const sold = async () => (await shop.getByLabel('Item for sale').evaluateAll((els) => els.map((e) => e.selectedOptions[0].text))).join();
-  assert((await sold()) === 'Potion,Potion (copy),Hat', 'Everything stocks all of them');
-  await shop.getByLabel('Item for sale').nth(2).focus();
+  await charges.selectOption({ label: '🪙 Gold' });
+  await shop.getByRole('button', { name: '＋ Add token to sell ▾' }).click();
+  const sellable = (await texts(page.getByRole('menu').getByRole('menuitem'))).map((t) => t.split('\n')[0]);
+  assert(
+    sellable.join('|') === 'Power|HP|Potion|Potion (copy)|Hat|＋ Add everything',
+    `Something to sell lists every token players hold but the one it charges (🪙 Gold), and Everything (${sellable.join(' | ')})`,
+  );
+  await page.keyboard.press('Escape');
+  await charges.selectOption({ label: 'Points (the score)' });
+  await shop.getByRole('button', { name: '＋ Add token to sell ▾' }).click();
+  for (const n of ['Potion', 'Potion (copy)', 'Hat']) {
+    if (n !== 'Potion') await shop.getByRole('button', { name: '＋ Add token to sell ▾' }).click();
+    await page.getByRole('menu').getByRole('menuitem', { name: n, exact: true }).click();
+  }
+  const sold = async () => (await shop.getByLabel('Token for sale').evaluateAll((els) => els.map((e) => e.selectedOptions[0].text))).join();
+  assert((await sold()) === 'Potion,Potion (copy),Hat', 'picked one by one, they are stocked in that order');
+  await shop.getByLabel('Token for sale').nth(2).focus();
   await page.keyboard.press('Alt+ArrowUp');
   assert((await sold()) === 'Potion,Hat,Potion (copy)', 'Alt+↑ moves what a shop sells');
-  // Ctrl+D there (a shop sells each item once): nothing, not the whole shop duplicated.
+  // Ctrl+D there (a shop sells each token once): nothing, not the whole shop duplicated.
   await page.keyboard.press('Control+d');
   assert(
     (await page.locator('.shop').count()) === 1 && (await sold()) === 'Potion,Hat,Potion (copy)',
     'Ctrl+D in a row a shop sells duplicates nothing (not the shop it is in)',
   );
-  // (Dropped on a text box: headless Chromium only drops a drag on one.)
-  await shop.scrollIntoViewIfNeeded();
-  await dragBy(page, shop.locator('tbody tr .drag-grip').nth(2), shop.locator('tbody tr').first().locator('input').first());
-  assert((await sold()) === 'Potion (copy),Potion,Hat', 'and so does a drag');
+  // (Onto its first row's top half, before it; the pointer moves a little there so the last dragover lands where the
+  // drop does.)
+  await shop.locator('tbody').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const [grip, firstWare] = [
+    await shop.locator('tbody tr .drag-grip').nth(2).boundingBox(),
+    await shop.locator('tbody tr').first().locator('input').first().boundingBox(),
+  ];
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(firstWare.x + firstWare.width / 2, firstWare.y + 3, { steps: 10 });
+  await page.mouse.move(firstWare.x + firstWare.width / 2 + 2, firstWare.y + 4, { steps: 2 });
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+  assert((await sold()) === 'Potion (copy),Potion,Hat', `and so does a drag (${await sold()})`);
   // What a shop sells has a right-click menu: move it, or take it out of the shop.
   await shop.locator('tbody tr .drag-grip').nth(1).click({ button: 'right' });
   const wareMenu = (await texts(page.getByRole('menu').getByRole('menuitem'))).map((t) => t.split('\n')[0]);
@@ -167,12 +218,12 @@ try {
   assert((await sold()) === 'Potion (copy),Potion,Hat', 'both undo');
   await shop.getByRole('button', { name: 'Remove Hat from shop' }).click();
   assert((await sold()) === 'Potion (copy),Potion' && (await notice.innerText()).startsWith('Stopped selling “Hat”'), 'its 🗑 stops selling it, with a note');
-  // An item's 📦 dropped on a shop sells it there.
+  // A token's picture dropped on a shop sells it there.
   // (Both on screen at once.)
   await page.setViewportSize({ width: 1500, height: 2400 });
-  await dragBy(page, page.getByRole('button', { name: 'Icon for Hat' }), shop.getByLabel('Shop name'));
+  await dragBy(page, page.getByRole('button', { name: 'Picture for Hat' }), shop.getByLabel('Shop name'));
   await page.setViewportSize({ width: 1500, height: 1000 });
-  assert((await sold()) === 'Potion (copy),Potion,Hat', 'dragging an item’s icon onto a shop sells it there');
+  assert((await sold()) === 'Potion (copy),Potion,Hat', 'dragging a token’s picture onto a shop sells it there');
   await page
     .locator('.shop')
     .first()
@@ -184,7 +235,7 @@ try {
     .getByRole('menuitem', { name: /⧉ Duplicate/ })
     .click();
   assert(
-    (await page.locator('.shop').count()) === 2 && (await page.locator('.shop').nth(1).getByLabel('Item for sale').count()) === 3,
+    (await page.locator('.shop').count()) === 2 && (await page.locator('.shop').nth(1).getByLabel('Token for sale').count()) === 3,
     'a shop duplicates with its stock',
   );
   await page.getByLabel('Shop name').nth(1).focus();

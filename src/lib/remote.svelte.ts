@@ -289,6 +289,8 @@ export function roomMembers(seatId: string): TeamMember[] {
 
 /** The room this window is in puts 🤫 cards on phones (an older buzzer server doesn't: the host copies them). */
 export const roomHasCards = (): boolean => remote.features.includes('cards');
+/** The room this window is in shows each phone its own tokens and stats (an older buzzer server doesn't: none are sent). */
+export const roomHasSheets = (): boolean => remote.features.includes('sheets');
 /** The room this window is in takes card files from this computer now (its server may be off them, or out of budget). */
 export const roomHasFiles = (): boolean => roomHasCards() && remote.features.includes('files');
 

@@ -40,12 +40,18 @@ export const RENAMED: [string, string][] = [
   ['🚫 No Pass (everyone must play)', 'Everyone must play (no Pass)'],
   ['⏱️ Start the countdown', '⏱️ Start the clock'],
   ['⏸️ Pause the countdown', '⏸ Pause the clock'],
-  ['👥 Their stats & items', '🗂 Open their card'],
+  ['👥 Their tokens & stats', '🗂 Open their card'],
+  ['👥 Their tokens & stats', '👥 Their stats & items'],
   ['🏁 Roll-off', '🏁 Who goes first'],
   ['Who picks next', 'Player who gets points picks next'],
   ['Who picks next', 'Scorer picks next'],
-  ['Spent in shops', 'Currency'],
-  ['🔢 Change a counter', '📊 Change a stat'],
+  // (Tokens: counters and items became one thing; a shop charges any token, with no "Spent in shops" tick.)
+  ['Charges', 'Spent in shops'],
+  ['Charges', 'Currency'],
+  ['💠 Give or take tokens', '🔢 Change a counter'],
+  ['💠 Give or take tokens', '🎒 Give / take an item'],
+  ['💠 Give or take tokens', '📊 Change a stat'],
+  ['💠 Tokens & stats', '📊 Stats & items'],
   ['🔒 Host only', 'Secret'],
 ];
 

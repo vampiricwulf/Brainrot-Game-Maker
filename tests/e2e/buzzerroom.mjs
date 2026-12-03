@@ -1,7 +1,7 @@
 // Remote buzzers, end to end: the buzzer room (buzzer/) under `wrangler dev` (local, no Cloudflare account), a fake
 // host on a plain WebSocket, and four phones in Chromium on the real phone page, their sockets passed through Playwright
-// (to slow one down, or to make two buzzes tie). Then private cards and their files through the real Worker and storage,
-// and the limit on new rooms. Needs `npm ci` in buzzer/ first.
+// (to slow one down, or to make two buzzes tie). Each phone's own tokens (only its seat's sheet). Then private cards and
+// their files through the real Worker and storage, and the limit on new rooms. Needs `npm ci` in buzzer/ first.
 import { createHash, randomBytes } from 'node:crypto';
 import { failureShots, tap, tieThem, assert, sleep, launchChromium, startBuzzer, untilWith, until } from './helpers.mjs';
 
@@ -1361,6 +1361,38 @@ try {
   assert(!fits.broken.length, `held sideways: no word is broken in the middle (${fits.broken.join(', ') || 'none'})`);
   setState({ phase: 'lobby', clue: null, answering: null });
 
+  // 💠 Each phone's own tokens and stats (tokens spec §8): Ann's phone shows only Ann's rows, rebuilt by the room from the
+  // words a phone shows (never a host note or a price), and none of Cat's; a seat the game hasn't got, and Dee's with no
+  // rows, show nothing.
+  const annSheet = [
+    { kind: 'token', name: 'Tickets', symbol: '🎟', value: '3', qty: 3 },
+    { kind: 'token', name: 'Helmet', symbol: '⛑', value: '2', qty: 2, worn: 1, thing: true, hostNotes: 'Zorblax ring', price: 10 },
+    { kind: 'stat', name: 'Class', value: 'Bard' },
+    { kind: 'token', name: 'Pot', symbol: '🏦', value: '500', qty: 500, group: 'game' },
+  ];
+  setState({ sheets: { a: annSheet, c: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }], zz: [{ kind: 'token', name: 'Ghost', value: '1' }] } });
+  await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor();
+  await cat.locator('#sheet-line').getByText('Zorblax 9', { exact: true }).waitFor();
+  assert(
+    (await dee.locator('#sheet').isHidden()) && (await ann.getByRole('button', { name: 'Your tokens' }).isVisible()),
+    'a phone’s own tokens under its name (“🎟 3 · ⛑ Helmet ×2”), with Your tokens; a seat with none shows no line',
+  );
+  await ann.getByRole('button', { name: 'Your tokens' }).click();
+  await ann.locator('#sheet-box').waitFor();
+  const annList = {
+    title: await ann.locator('#sheet-title').innerText(),
+    mine: await ann.locator('#sheet-list li').allInnerTexts(),
+    game: (await ann.locator('#sheet-game-title').isVisible()) ? await ann.locator('#sheet-game li').allInnerTexts() : [],
+  };
+  assert(
+    JSON.stringify(annList) === JSON.stringify({ title: 'Your tokens', mine: ['🎟 Tickets 3', '⛑ Helmet ×2 (1 worn)', 'Class: Bard'], game: ['🏦 Pot 500'] }),
+    `Your tokens lists her tokens (worn ones said), her stats, then The game’s (${JSON.stringify(annList)})`,
+  );
+  const annSays = await ann.locator('body').innerText();
+  assert(!/Zorblax|Ghost/.test(annSays), 'never Cat’s rows, a seat’s the game hasn’t got, or a host note');
+  await ann.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
+  await ann.locator('#sheet-box').waitFor({ state: 'hidden' });
+
   // A long name with no spaces breaks rather than push the page sideways, on small phones, upright and sideways.
   const longName = 'Bartholomew_Maximilian_Fitzgerald';
   setState({ seats: [...hs.seats, { id: 'h', name: longName, color: '#884400' }] });
@@ -1375,6 +1407,11 @@ try {
   const wide = [await sideways()];
   setState({ phase: 'armed', armId: 10, clue: { text: 'Q10' } });
   await big(hal).getByText('BUZZ!').waitFor();
+  await big(ann).getByText('BUZZ!').waitFor();
+  assert(
+    (await ann.locator('#sheet-line').isVisible()) && (await ann.getByRole('button', { name: 'Your tokens' }).isHidden()),
+    'while the buzzers are open, only the line of her tokens shows (no Your tokens over BUZZ!)',
+  );
   wide.push(await sideways());
   for (const [w, h] of [
     [375, 667],
@@ -1389,7 +1426,9 @@ try {
   setState({ phase: 'closed', clue: { text: 'Q10' }, armId: 10 });
   await big(hal).getByText('Get ready…').waitFor();
   assert((await hal.locator('#live').innerText()) === "Get ready… Don't buzz yet.", 'no "Get ready…." doubled stop');
-  setState({ phase: 'lobby', clue: null });
+  setState({ phase: 'lobby', clue: null, sheets: null });
+  await ann.locator('#sheet').waitFor({ state: 'hidden' });
+  assert(true, 'no sheets from the host: the line and Your tokens go');
 
   // Jo plays on a laptop (she joins now: after the flood below, a new phone from this address is turned away).
   setState({ seats: [...hs.seats, { id: 'j', name: 'Jo', color: '#00a2c7' }] });
@@ -1471,7 +1510,10 @@ try {
     const made = await (await fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'CF-Connecting-IP': '198.51.100.20' } })).json();
     const h = await connectHost(made.code, made.hostToken);
     const welcome = await h.wait((m) => m.t === 'welcome', 'welcome');
-    assert(welcome.features.includes('cards') && welcome.features.includes('files'), `the room takes cards and files (${welcome.features.join(', ')})`);
+    assert(
+      welcome.features.includes('cards') && welcome.features.includes('files') && welcome.features.includes('sheets'),
+      `the room takes cards, files and sheets (${welcome.features.join(', ')})`,
+    );
     assert(
       welcome.limits?.fileBytes === 16 * 1024 * 1024 && welcome.limits.roomBytes === 64 * 1024 * 1024,
       `and says how big (${JSON.stringify(welcome.limits)})`,
@@ -1515,6 +1557,24 @@ try {
     const ann = await phoneOn('a');
     const bob = await phoneOn('b');
     await sleep(50);
+    // 💠 Sheets on the wire: each phone hears only its own seat's rows, each rebuilt from the words a phone shows.
+    hostState({
+      sheets: {
+        a: [{ kind: 'token', name: 'Tickets', symbol: '🎟', value: '3', qty: 3, hostNotes: 'Zorblax ring', price: 5, onUse: [{ do: 'note', text: 'x' }] }],
+        b: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }],
+        x: [{ kind: 'token', name: 'Ghost', value: '1' }],
+      },
+    });
+    await until(() => ann.view()?.sheet && bob.view()?.sheet, 'both phones get their sheets');
+    const annHeard = JSON.stringify(ann.heard);
+    assert(
+      JSON.stringify(ann.view().sheet) === JSON.stringify([{ kind: 'token', name: 'Tickets', value: '3', symbol: '🎟', qty: 3 }]) &&
+        JSON.stringify(bob.view().sheet) === JSON.stringify([{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }]) &&
+        !/Zorblax|Ghost|hostNotes|onUse|price/.test(annHeard),
+      `phone A hears only seat A's sheet, its row's host note, price and buttons dropped; never seat B's (${JSON.stringify(ann.view().sheet)})`,
+    );
+    hostState({ sheets: null });
+    await until(() => !ann.view()?.sheet && !bob.view()?.sheet, 'the sheets go');
     // A viewer with the link while every seat is taken (and nobody new can ask): the heading says so (not “Tap your
     // name” over names that can't be tapped), one line under it what to do, each name just “Taken”, not “ask the host
     // to free it” on every one.

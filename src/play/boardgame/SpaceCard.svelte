@@ -10,6 +10,7 @@
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import type { Action, BoardGameRound, BoardGameState, BoardSpace, Game, Session } from '../../lib/model';
+  import { liveGame } from '../../lib/tokens';
   import { spaceSaid, spaceShown } from '../../lib/boardgame';
   import { nameList } from '../../lib/session';
   import { actsShown, decidingAction, playerName, revealSpace, runLanding, runSpace, sendNow, spaceActText } from './bgops';
@@ -53,7 +54,9 @@
   const land = $derived(actsShown(bs, space, space.onLand, !dual));
   const pass = $derived(actsShown(bs, space, space.onPass, !dual));
   /** A button's words (a Send to a secret space says “?” in one window, as on the landing row). */
-  const actText = (a: Action, on: 'land' | 'pass') => describeAction(game, a, on, teams, dual ? undefined : bs);
+  /** (As the show has its tokens: one shown on the plates mid-show by name.) */
+  const live = $derived(liveGame(game, session));
+  const actText = (a: Action, on: 'land' | 'pass') => describeAction(live, a, on, teams, dual ? undefined : bs);
 
   function run(a: Action, on: 'land' | 'pass'): void {
     if (needsPlayers(a, game) && !who.length) return void toast('Pick who it’s for first');
@@ -121,7 +124,7 @@
     >
       📍 Put {selected.length ? `the selected (${selected.length})` : playerName(session, turnId)} here
     </button>
-    <span class="muted small">or drag a token onto it</span>
+    <span class="muted small">or drag a piece onto it</span>
     {#if hidden}<button class="small" onclick={reveal}>👁 Reveal to viewers</button>{/if}
   </div>
 </div>

@@ -153,8 +153,8 @@ try {
   // Its Game list is in sentence case, like every other heading and button: no Title Case names.
   const gameTabs = (await page.locator('nav > button').allInnerTexts()).map((t) => t.trim());
   assert(
-    gameTabs.includes('🎡 Wheels, dice & deals') && gameTabs.some((t) => t.startsWith('📊 Stats & items')),
-    `the sidebar says 🎡 Wheels, dice & deals and 📊 Stats & items, in sentence case (${JSON.stringify(gameTabs)})`,
+    gameTabs.includes('🎡 Wheels, dice & deals') && gameTabs.some((t) => t.startsWith('💠 Tokens & stats')),
+    `the sidebar says 🎡 Wheels, dice & deals and 💠 Tokens & stats, in sentence case (${JSON.stringify(gameTabs)})`,
   );
 
   // ---------- ⚙ Settings › Undo says what it did: snapped into range, and the changes it forgot ----------

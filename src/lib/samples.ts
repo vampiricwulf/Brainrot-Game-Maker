@@ -17,7 +17,6 @@ import {
   type BoardRound,
   type BoardSpace,
   type Game,
-  type ItemDef,
   type Round,
   type RoundMode,
   type RpgRound,
@@ -26,7 +25,7 @@ import {
   type World,
 } from './model';
 import { newScreen, newWorldMap } from './rpg';
-import { STAT_PRESETS, currencyFields } from './toolset';
+import { STAT_PRESETS, playerTokens } from './toolset';
 import { enemyObject, newShop, presetStat } from './rpgpresets';
 
 // ---------- Small helpers ----------
@@ -61,22 +60,27 @@ function thing(emoji: string, name: string, x: number, y: number, role: SlideEle
 type NewAction = Action extends infer A ? (A extends Action ? Omit<A, 'id'> : never) : never;
 const act = (a: NewAction): Action => ({ id: newId(), ...a }) as Action;
 
-/** The game's Gold stat and Potion item, added once (the sample's RPG and board game use them). */
+/** The game's Gold and Potion tokens, added once (the sample's RPG and board game use them). */
 function gold(game: Game): StatField {
-  let f = game.statFields?.find((x) => x.currency && x.name === 'Gold');
+  let f = game.statFields?.find((x) => x.type === 'number' && !x.owner && x.name === 'Gold');
   if (!f) {
     f = STAT_PRESETS[1].make();
     game.statFields = [...(game.statFields ?? []), f];
   }
   return f;
 }
-function potion(game: Game): ItemDef {
-  let it = game.items?.find((x) => x.name === 'Potion');
-  if (!it) {
-    it = { id: newId(), name: 'Potion', stackable: true, price: 5, description: 'Drink it for a second chance.' };
-    game.items = [...(game.items ?? []), it];
+function potion(game: Game): StatField {
+  return heldToken(game, 'Potion', { price: 5, description: 'Drink it for a second chance.' });
+}
+
+/** The game's token held like a thing called `name` (from 0, on the player sheet and the plates), added once. */
+function heldToken(game: Game, name: string, more: Partial<StatField>): StatField {
+  let f = game.statFields?.find((x) => x.type === 'number' && !x.owner && x.name === name);
+  if (!f) {
+    f = { id: newId(), name, type: 'number', start: 0, min: 0, audience: 'sheet', display: 'counter', onPlates: true, spendCost: 1, ...more };
+    game.statFields = [...(game.statFields ?? []), f];
   }
-  return it;
+  return f;
 }
 
 // ---------- RPG ----------
@@ -140,25 +144,18 @@ export function miniQuestRound(game: Game, name = 'Mini quest'): RpgRound {
   const coin = presetStat(game, 'Gold');
   const power = presetStat(game, 'Power');
   // Its own Potion heals (one the game already had is left as it is).
-  const made = !game.items?.some((x) => x.name === 'Potion');
+  const made = !game.statFields?.some((x) => x.type === 'number' && !x.owner && x.name === 'Potion');
   const drink = potion(game);
   if (made) {
     drink.description = `Drink it: +3 ${hp.name}.`;
     drink.onUse = [act({ do: 'stat', field: hp.id, op: 'add', amount: 3, who: 'ask' })];
   }
-  let sword = game.items?.find((x) => x.name === 'Sword');
-  if (!sword) {
-    // Used before the fight, it beats the boss's Power (everyone starts at 1).
-    sword = {
-      id: newId(),
-      name: 'Sword',
-      stackable: false,
-      price: 8,
-      description: `Use it before the boss fight: +4 ${power.name}.`,
-      onUse: [act({ do: 'stat', field: power.id, op: 'add', amount: 4, who: 'ask' })],
-    };
-    game.items = [...(game.items ?? []), sword];
-  }
+  // Spent before the fight, it beats the boss's Power (everyone starts at 1).
+  const sword = heldToken(game, 'Sword', {
+    price: 8,
+    description: `Spend it before the boss fight: +4 ${power.name}.`,
+    onUse: [act({ do: 'stat', field: power.id, op: 'add', amount: 4, who: 'ask' })],
+  });
   const shop = newShop(game, 'Village shop');
   shop.currency = coin.id;
   shop.stock = [
@@ -179,7 +176,7 @@ export function miniQuestRound(game: Game, name = 'Mini quest'): RpgRound {
     thing('🧑‍🌾', 'Shopkeeper', 1250, 300, { class: 'npc', shop: shop.id, dialogue: textSlide('“Gear up! The boss is to the east.”') }),
   );
   village.hostNotes = 'Everyone starts with 10 gold: click the Shopkeeper and press 🛒 Shop. Then walk east.';
-  forest.slide.elements.push(thing('🪙', 'Gold coins', 850, 520, { class: 'currency', field: coin.id, amount: 5 }));
+  forest.slide.elements.push(thing('🪙', 'Gold coins', 850, 520, { class: 'item', item: coin.id, qty: 5 }));
   const boss = enemyObject(game, 'Boss', '👹', 8, 4);
   // A win: the treasure (a secret until revealed) and points for whoever fought.
   const chest = thing('💰', 'Treasure', 1400, 560, { class: 'item', item: drink.id, qty: 3 });
@@ -212,7 +209,7 @@ function sampleWorld(game: Game): RpgRound {
   village.slide.elements.push(words('Walk east with the arrows →', 820, 60, '#ffe119'));
   village.hostNotes = 'The arrow keys (or the pad) move the party. Click a thing on a screen for its card.';
   forest.slide.elements.push(thing('🧪', 'Potion', 600, 520, { class: 'item', item: potion(game).id, qty: 1 }));
-  forest.slide.elements.push(thing('🪙', 'Gold coins', 1100, 520, { class: 'currency', field: coin.id, amount: 5 }));
+  forest.slide.elements.push(thing('🪙', 'Gold coins', 1100, 520, { class: 'item', item: coin.id, qty: 5 }));
   const dialogue = textSlide('“Answer my riddle and the cave is yours.”');
   cave.slide.elements.push(
     thing('🐱', 'Riddle cat', 850, 480, {
@@ -267,7 +264,7 @@ export function loop20Round(name = 'Board game', game?: Game): BoardGameRound {
   r.spaces.forEach((s, i) => (s.next = [r.spaces[(i + 1) % r.spaces.length].id]));
   r.spaces[0].onPass = [act({ do: 'score', amount: 200, who: 'party' })];
   r.spaces[0].hostNotes = 'Passing Start: +200';
-  const money = game && currencyFields(game)[0];
+  const money = game && playerTokens(game).find((f) => f.name === 'Gold');
   if (money) {
     r.spaces[0].onPass.push(act({ do: 'stat', field: money.id, op: 'add', amount: 2, who: 'party' }));
     r.spaces[0].hostNotes = `Passing Start: +200 and +2 ${money.name}`;

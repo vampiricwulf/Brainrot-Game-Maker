@@ -126,7 +126,7 @@
   let catPicker = $state<number | null>(null);
   let dropTarget = $state<string | null>(null);
   const sym = $derived(app.game.settings.currencySymbol);
-  /** 🎁 The game has a counter or an item a question could give: each row value gets its "＋ also gives" chip. */
+  /** 🎁 The game has a token a question could give: each row value gets its "＋ also gives" chip. */
   const rewardsOn = $derived(rewardsOffered(app.game));
   /** The row whose 🎁 reward is being set (its chip's window), or null. */
   let rewardRow = $state<number | null>(null);
@@ -815,7 +815,7 @@
       heading: categoryLabel(cat),
       verbs: [
         { label: '🖼️ Image…', onclick: () => (catPicker = ci) },
-        // (Once the game has a counter or an item a question could give, as its header's chip.)
+        // (Once the game has a token a question could give, as its header's chip.)
         ...(rewardsOn ? [{ label: '🎁 Also gives…', onclick: () => (rewardCat = cat.id) }] : []),
       ],
       duplicate: menuItem.duplicate(
@@ -1038,7 +1038,7 @@
               data-row-reward={i}
               onclick={() => (rewardRow = i)}
               aria-label="Row {i + 1} also gives: {gives || 'nothing'}"
-              title={gives ? `A right answer on row ${i + 1} also gives ${gives}` : `Give a counter or an item for a right answer on row ${i + 1}, too`}
+              title={gives ? `A right answer on row ${i + 1} also gives ${gives}` : `Give tokens for a right answer on row ${i + 1}, too`}
               >{gives ? `🎁 ${gives}` : '＋ also gives'}</button
             >
           </span>
@@ -1272,7 +1272,7 @@
         </div>
         {#if rewardsOn}
           <!-- 🎁 What a right answer on its tiles also gives, over their rows' (a tile's own wins), as a row's chip. -->
-          <!-- (Set, but its counter or item deleted since: it still goes over the rows', giving nothing, so it says so.) -->
+          <!-- (Set, but its token deleted since: it still goes over the rows', giving nothing, so it says so.) -->
           {@const gives = rewardWords(app.game, cat.onRight, HOST_VIEWER) || (cat.onRight?.length ? 'nothing' : '')}
           {@const who = categoryLabel(cat) || `Category ${ci + 1}`}
           <button
@@ -1283,7 +1283,7 @@
             aria-label="{who} also gives: {gives || 'as each row’s'}"
             title={gives
               ? `A right answer on any tile of ${who} also gives ${gives}, over its row’s (a tile’s own wins)`
-              : `Give a counter or an item for a right answer on any tile of ${who}, over its row’s`}>{gives ? `🎁 ${gives}` : '＋ also gives'}</button
+              : `Give tokens for a right answer on any tile of ${who}, over its row’s`}>{gives ? `🎁 ${gives}` : '＋ also gives'}</button
           >
         {/if}
       </div>

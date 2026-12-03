@@ -1,16 +1,18 @@
-// What changed on the score plates' thin rows (a counter, an item held), in this window, kept across the plates coming
-// and going: the board's plates are gone during a clue, and a count that changes then still says so (at the foot of the
+// What changed on the score plates' thin rows (a token's count), in this window, kept across the plates coming and
+// going: the board's plates are gone during a clue, and a count that changes then still says so (at the foot of the
 // stage), and doesn't blip again when the board comes back. Built only from what viewers see (plateThings, the stage's
-// eyes: never a host-only counter or a 🔒 secret item), so it's safe on stream and on a player's phone.
+// eyes: never a host-only or holder-only token), so it's safe on stream and on a player's phone. A token the host shows
+// on the plates mid-show (👁 Show on the plates) simply appears with its count: no "+3", and nothing on a phone.
 import { untrack } from 'svelte';
 import type { Pop } from '../lib/live';
 import type { Game, Session } from '../lib/model';
 import { plateThings } from '../lib/toolset';
+import { revealedOnPlates } from '../lib/visibility';
 import { moveWords, plateCounts, plateMoves, type PlateMove } from './flow';
 
 /**
  * One player's plate changed: by chip (`moves`), in words ("🎟 +1", "Mario +1"), when (Date.now(), as a pop's `at`), and
- * an order. (Every chip, the round's headline counter too: the plates leave that one out themselves, as their big
+ * an order. (Every chip, the round's headline token too: the plates leave that one out themselves, as their big
  * number counts it up, but the foot of the stage and a phone say it.)
  */
 export interface PlateChange {
@@ -45,6 +47,8 @@ class PlateDiffs {
    */
   #past = new Map<string, PlateChange[]>();
   #last: Record<string, Record<string, number>> = {};
+  /** The show's choices of tokens on the plates at the last feed (Session.shown, a copy: it changes in place). */
+  #shown: Session['shown'] = undefined;
   #key = 0;
 
   /** The highest key so far: a watcher started now only says what comes after. */
@@ -54,15 +58,19 @@ class PlateDiffs {
 
   /**
    * The plates as they are now (in an effect: it reads what the plates show). A player's first look is only taken
-   * down, nothing said. Fed from more than one place in a window, the same plates say nothing new.
+   * down, nothing said. Fed from more than one place in a window, the same plates say nothing new. A token shown on the
+   * plates since the last feed (a reveal, or an Undo of a hide) is taken down as it is, nothing said.
    */
   feed(game: Game, session: Session): void {
     const lists = session.players.map((p) => [p.id, plateThings(game, session, p.id)] as const);
+    const shown = session.shown ? { ...session.shown } : undefined;
     untrack(() => {
+      const revealed = new Set(revealedOnPlates(game, { madeUp: session.madeUp, shown }, this.#shown));
+      this.#shown = shown;
       const now = Date.now();
       const said: PlateChange[] = [];
       for (const [id, list] of lists) {
-        const moves = plateMoves(this.#last[id], list);
+        const moves = plateMoves(this.#last[id], list).filter((m) => !revealed.has(m.id));
         this.#last[id] = plateCounts(list);
         const parts = moveWords(moves);
         if (!parts.length) continue;
@@ -98,6 +106,7 @@ class PlateDiffs {
       if (this.recent.length) this.recent = [];
       this.#past.clear();
       this.#last = {};
+      this.#shown = undefined;
     });
   }
 }
@@ -109,7 +118,7 @@ export const plateDiffs = new PlateDiffs();
  * What a player's score pop says after its points: the changes this window saw in the same step (popParts), as before;
  * in a window that saw none (one opened or reloaded after the award, the ▭ scores window), the 🎁 reward the host put on
  * it (Pop.moves). (What it saw wins: a change made with it that isn't the reward, or one turned off in 📜 Log while the
- * pop is up, is said as it is.) `skip`: a chip not said (on the plates, the round's headline counter).
+ * pop is up, is said as it is.) `skip`: a chip not said (on the plates, the round's headline token).
  */
 export function popWords(pop: Pick<Pop, 'playerId' | 'at' | 'moves'>, recent: PlateChange[], skip?: string): string[] {
   if (!pop.playerId) return [];
@@ -131,7 +140,7 @@ export function popParts(playerId: string, at: number | undefined, recent: Plate
 }
 
 /**
- * A change's words, less a chip not said there (`skip`: on the plates, the round's headline counter, which is their big
+ * A change's words, less a chip not said there (`skip`: on the plates, the round's headline token, which is their big
  * number, counting up itself).
  */
 export function changeWords(c: PlateChange, skip?: string): string[] {

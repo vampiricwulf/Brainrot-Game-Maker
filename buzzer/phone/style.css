@@ -469,6 +469,95 @@ textarea:focus {
   text-align: center;
   overflow-wrap: anywhere;
 }
+/* The seat's tokens in one line under the name, Your tokens beside it: one line always (a long one ends in "…"). */
+#sheet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 32px;
+  color: var(--muted);
+}
+#sheet-line {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#sheet-line:empty {
+  display: none;
+}
+#sheet-btn {
+  flex: none;
+  min-height: 32px;
+}
+/* The buzzers open: only the line (the row keeps its height, so nothing above or below it moves). */
+#sheet.armed #sheet-btn {
+  display: none;
+}
+/* Your tokens: a sheet at the bottom of the screen, as ＋ Pick any color's; a tap off it (#sheet-back) shuts it. */
+#sheet-back {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0, 0, 0, 0.4);
+}
+#sheet-box {
+  position: fixed;
+  z-index: 31;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(100%, 440px);
+  max-height: 85dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5);
+}
+/* (It takes the keys as it opens, so the arrow keys scroll it: no ring round the whole of it.) */
+#sheet-box:focus {
+  outline: none;
+}
+#sheet-title {
+  margin: 0;
+  font-size: 20px;
+}
+#sheet-game-title {
+  margin: 6px 0 0;
+  font-size: 16px;
+  color: var(--muted);
+}
+.sheet-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 17px;
+}
+.sheet-rows li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.sheet-rows li:last-child {
+  border-bottom: 0;
+}
+/* (Always in sight: a long list scrolls under it, a landscape phone's too.) */
+#sheet-close {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  min-height: 52px;
+  box-shadow: 0 -8px 12px var(--panel);
+}
 #colors {
   display: flex;
   flex-wrap: wrap;

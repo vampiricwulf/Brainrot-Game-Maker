@@ -3,11 +3,11 @@
 // characters, the world's menu, one set of ↶ ↷, and the theme's clue text and preview. Also: Enter in a category's
 // name, the last clue's Ctrl+Enter, Import clues keeping what was pasted, slice weights, ＋ buttons that put the
 // focus on what they add, and a board's six columns fitting a narrower window. Also: an RPG screen pasted into
-// another game bringing the items and stats its objects use, and undone where it was pasted. And the sample game's
+// another game bringing the tokens and stats its objects use, and undone where it was pasted. And the sample game's
 // sidebar at 1280×720, pages opening at their top, and a round's name on a tablet; its round pages at 1920 (one header
 // width; the slide of a slides round, a Final and the tiebreaker filling it, and the clue editor the window), the slide's
 // buttons all one size, and the board's two count lines level. And a reload mid-edit coming back on the page, round and
-// clue it left. And on a phone, 🔊 Sounds, 📊 Stats & items, the board game and the slide tabs not scrolling sideways;
+// clue it left. And on a phone, 🔊 Sounds, 💠 Tokens & stats, the board game and the slide tabs not scrolling sideways;
 // and on a small phone, the first screen's ✨ Try a sample game in sight, the sidebar under it.
 import { pathToFileURL } from 'node:url';
 import {
@@ -218,7 +218,7 @@ try {
     lines.filter((l) => /^⚠ Jeopardy!:/.test(l)).length === 1 && lines.some((l) => /^⚠ Jeopardy!: 30 clues to finish/.test(l)),
     `the checklist has one line a round (${lines.join(' | ')})`,
   );
-  // (👥 Players & rules ▶ and 📊 Stats & items (optional) are always listed now: the list may scroll in its own box, by
+  // (👥 Players & rules ▶ and 💠 Tokens & stats (optional) are always listed now: the list may scroll in its own box, by
   // about those two rows at most. The third board's checklist line, “⚠ Jeopardy! 3: 30 clues to finish”, takes two
   // lines as “⚠ Double Jeopardy!: …” does: 72px became 86px when the third board stopped being called “Round 3”.)
   const navOver = await page.locator('nav').evaluate((n) => n.scrollHeight - n.clientHeight);
@@ -230,7 +230,7 @@ try {
   const cut = await page.locator('nav > button').evaluateAll((bs) => bs.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent.trim()));
   assert(cut.length === 0, `no sidebar label is cut short (${cut.join(' | ')})`);
   const opt = await page.locator('nav > button.optional .opt').evaluateAll((os) => os.map((o) => getComputedStyle(o).display));
-  assert(opt.length === 2 && opt.every((d) => d === 'block'), `“(optional)” goes on a line of its own under ＋ Add tiebreaker and 📊 Stats & items (${opt})`);
+  assert(opt.length === 2 && opt.every((d) => d === 'block'), `“(optional)” goes on a line of its own under ＋ Add tiebreaker and 💠 Tokens & stats (${opt})`);
   // The checklist is pinned to the bottom of the sidebar, its heading counting what's left, in view however the
   // sidebar is scrolled; a button Tab reaches isn't hidden under it.
   const pinned = async () =>
@@ -579,12 +579,12 @@ try {
     "the board game's backdrop editor has no ↶ of its own (the header has it)",
   );
 
-  // ---------- Stat presets ----------
-  await page.getByRole('button', { name: '📊 Stats & items' }).click();
+  // ---------- Token presets ----------
+  await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
   await page.getByRole('button', { name: /HP \(bar/ }).click();
-  assert(await page.getByRole('button', { name: /HP \(bar/ }).isDisabled(), 'a stat preset can only be added once');
+  assert(await page.getByRole('button', { name: /HP \(bar/ }).isDisabled(), 'a token preset can only be added once');
   const hp = await typingIn();
-  assert(hp.label === 'Stat name' && hp.value === 'HP' && hp.all, `a stat preset puts the typing in its name (${JSON.stringify(hp)})`);
+  assert(hp.label === 'Token name' && hp.value === 'HP' && hp.all, `a token preset puts the typing in its name (${JSON.stringify(hp)})`);
 
   // ---------- RPG: doorways and characters ----------
   await addRound(/RPG/);
@@ -600,21 +600,21 @@ try {
   assert((await page.getByLabel('Object class').inputValue()) === 'doorway', 'the 🚪 Doorway button places a doorway');
   assert(await page.getByLabel('Leads to: screen').evaluate((s) => s === document.activeElement), 'and its screen list has the focus');
   await page.getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
-  // 📦 Item ▾ with no items yet: make one here, or go to 📊 Stats & items.
-  await page.getByRole('button', { name: '📦 Item ▾' }).click();
-  const itemMenu = await page.getByRole('menu').getByRole('menuitem').allInnerTexts();
+  // 💠 Tokens ▾: a pile of any token the players hold (the HP preset above is one), or a new token made here.
+  await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
+  const itemMenu = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
   assert(
-    itemMenu.some((t) => t.includes('Add new item here')) && itemMenu.some((t) => t.includes('Stats & items')),
-    `📦 Item ▾ with no items offers to make one (${itemMenu.join(', ')})`,
+    itemMenu[0] === 'HP' && itemMenu.some((t) => t.startsWith('＋ Add new token')) && !itemMenu.some((t) => /item/i.test(t)),
+    `💠 Tokens ▾ offers a pile of each token players hold, or a new one (${itemMenu.join(', ')})`,
   );
   await page
     .getByRole('menu')
-    .getByRole('menuitem', { name: /Add new item here/ })
+    .getByRole('menuitem', { name: /Add new token/ })
     .click();
   assert(
     (await page.getByLabel('Object class').inputValue()) === 'item' &&
-      (await page.getByLabel('Item', { exact: true }).evaluate((s) => s.selectedOptions[0].text)) === 'Item 1',
-    'which puts a new catalog item on the screen',
+      (await page.getByLabel('Token', { exact: true }).evaluate((s) => s.selectedOptions[0].text)) === 'Token 2',
+    'which puts a pile of a new token on the screen',
   );
   await page.getByRole('button', { name: '🧙 Character' }).click();
   assert((await page.getByLabel('Object class').inputValue()) === 'npc', 'the 🧙 Character button places a character');
@@ -657,23 +657,23 @@ try {
     'a map renamed on its tab, then the round’s name box clicked: the typing and Backspace go there',
   );
 
-  // ---------- ＋ Add item and ＋ Add shop put the typing in the new one's name ----------
-  await page.getByRole('button', { name: '📊 Stats & items' }).click();
-  await page.getByRole('button', { name: '＋ Add item' }).click();
+  // ---------- ＋ Add a token and ＋ Add shop put the typing in the new one's name ----------
+  await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
+  await page.getByRole('button', { name: '＋ Add a token' }).click();
   const item = await typingIn();
-  assert(item.label === 'Item name' && item.value === 'Item 2' && item.all, `＋ Add item puts the typing in its name (${JSON.stringify(item)})`);
+  assert(item.label === 'Token name' && item.value === 'Token 3' && item.all, `＋ Add a token puts the typing in its name (${JSON.stringify(item)})`);
   await page.getByRole('button', { name: '＋ Add shop' }).click();
   const shop = await typingIn();
   assert(shop.label === 'Shop name' && shop.value === 'Shop 1' && shop.all, `＋ Add shop too (${JSON.stringify(shop)})`);
 
-  // ---------- 📥 Import CSV…: a semicolon file (Excel in much of Europe), and a price it can't read said ----------
+  // ---------- 📥 Import CSV…: a semicolon file (Excel in much of Europe, an items table from before tokens), and a price it can't read said ----------
   const importItems = async (name, text, until) => {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '📥 Import CSV…' }).click()]);
     await chooser.setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
     await toastsIn(page, { hasText: until }).waitFor();
     return toastText();
   };
-  const itemNames = () => page.getByLabel('Item name').evaluateAll((els) => els.map((e) => e.value));
+  const itemNames = () => page.getByLabel('Token name').evaluateAll((els) => els.map((e) => e.value));
   const semi = await importItems(
     'items.csv',
     'name;price;stackable;wearable;description\r\nSword;10;no;hand;A sharp blade\r\nPotion;5;yes;;Heals 3 HP\r\n',
@@ -681,25 +681,25 @@ try {
   );
   const afterSemi = await itemNames();
   assert(
-    semi.includes('Imported 2 items: 2 new') && afterSemi.includes('Sword') && afterSemi.includes('Potion') && !afterSemi.some((n) => n.includes(';')),
-    `a semicolon CSV is read as columns, its header not an item (${semi}; ${afterSemi.join(' | ')})`,
+    semi.includes('Imported 2 tokens: 2 new') && afterSemi.includes('Sword') && afterSemi.includes('Potion') && !afterSemi.some((n) => n.includes(';')),
+    `a semicolon CSV is read as columns, its header not a token (${semi}; ${afterSemi.join(' | ')})`,
   );
-  const gold = await importItems('prices.csv', 'Name,Price\nShield,$12\nHelmet,8 gold\n', 'Imported 2 items: 2 new, 0 updated ·');
-  assert(gold.includes('Imported 2 items') && gold.includes('1 price couldn’t be read (“8 gold”)'), `a price it can’t read is said, “$12” is read (${gold})`);
+  const gold = await importItems('prices.csv', 'Name,Price\nShield,$12\nHelmet,8 gold\n', 'Imported 2 tokens: 2 new, 0 updated ·');
+  assert(gold.includes('Imported 2 tokens') && gold.includes('1 number couldn’t be read (“8 gold”)'), `a price it can’t read is said, “$12” is read (${gold})`);
   {
-    // ＋ Add item, 📥 Import CSV… and ⬇ Export CSV line up top and bottom; an item's ⋯ 🗑 end its row, as a stat's and a
+    // ＋ Add a token, 📥 Import CSV… and ⬇ Export CSV line up top and bottom; a token's ⋯ 🗑 end its row, as a stat's and a
     // shop's do (not straight after ▸ More).
     const edges = await Promise.all(
-      ['＋ Add item', '📥 Import CSV…', '⬇ Export CSV'].map(async (name) => {
+      ['＋ Add a token', '📥 Import CSV…', '⬇ Export CSV'].map(async (name) => {
         const b = await page.getByRole('button', { name, exact: true }).boundingBox();
         return `${Math.round(b.y)}-${Math.round(b.y + b.height)}`;
       }),
     );
-    assert(new Set(edges).size === 1, `the Items buttons line up (${edges.join(', ')})`);
+    assert(new Set(edges).size === 1, `the Tokens buttons line up (${edges.join(', ')})`);
     const gaps = await page
-      .locator('.item-row')
+      .locator('[data-token]')
       .evaluateAll((rows) => rows.map((r) => Math.round(r.getBoundingClientRect().right - r.querySelector('.row-tools').getBoundingClientRect().right)));
-    assert(gaps.length > 1 && gaps.every((g) => g <= 1), `each item’s ⋯ 🗑 are at its row’s right end (${gaps.join(', ')} px short)`);
+    assert(gaps.length > 1 && gaps.every((g) => g <= 1), `each token’s ⋯ 🗑 are at its row’s right end (${gaps.join(', ')} px short)`);
   }
 
   // ---------- Pre-game: 📋 Game rules ----------
@@ -778,7 +778,7 @@ try {
   await page.locator('.data-notice', { hasText: '“Only a title and a theme” was replaced.' }).waitFor();
   assert(true, 'New asks before replacing a game with only a title and theme changes, and keeps it in Recent games');
 
-  // ---------- An RPG screen pasted into another game brings the items and stats its objects use ----------
+  // ---------- An RPG screen pasted into another game brings the tokens and stats its objects use ----------
   await page.getByRole('button', { name: /Try a sample game/ }).click();
   await tabs.filter({ hasText: 'Adventure' }).click();
   await page.getByRole('button', { name: 'Screen Forest' }).click();
@@ -789,8 +789,8 @@ try {
   await page.locator('.data-notice', { hasText: '“Sample game” was replaced.' }).waitFor();
   await editorReady(page);
   await page.locator('.first-round .mode', { hasText: 'RPG' }).click();
-  // (A game with a stat already: the ones the screen brings are added to it.)
-  await page.getByRole('button', { name: '📊 Stats & items' }).click();
+  // (A game with a token already: the ones the screen brings are added to it.)
+  await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
   await page.getByRole('button', { name: /HP \(bar/ }).click();
   const adventure = tabs.filter({ hasText: 'Adventure' });
   await adventure.click();
@@ -799,11 +799,11 @@ try {
   await page.keyboard.press('Control+v');
   const forest = page.getByRole('button', { name: 'Screen Forest' });
   await forest.waitFor();
-  // Undone and redone, it shows on the map it was pasted on (not on 📊 Stats & items with what it brought).
+  // Undone and redone, it shows on the map it was pasted on (not on 💠 Tokens & stats with what it brought).
   const onMap = async (shown) => (await adventure.getAttribute('aria-current')) === 'page' && (await shown.isVisible());
   await page.keyboard.press('Control+z');
   await forest.waitFor({ state: 'detached' });
-  assert(await onMap(cell), 'Ctrl+Z of a screen pasted with its stats and items stays on the map');
+  assert(await onMap(cell), 'Ctrl+Z of a screen pasted with its tokens and stats stays on the map');
   await page.keyboard.press('Control+y');
   await forest.waitFor();
   assert(await onMap(forest), 'Ctrl+Y of it stays on the map too');
@@ -822,7 +822,7 @@ try {
     );
   }
   assert(
-    picks[0].includes('Potion') && picks[1].includes('Gold') && !picks.join().includes('Deleted'),
+    picks[0].includes('Potion') && picks[1].includes('Gold') && !picks.join().includes('Deleted') && !picks.join().includes('⚠'),
     `a screen pasted into another game keeps its Potion and Gold (${picks.join(' | ')})`,
   );
 
@@ -1121,8 +1121,9 @@ try {
   }
 
   // ---------- On a phone (390×844), the sample's pages don't scroll sideways ----------
-  // 🔊 Sounds' rows wrap, a 📊 stat's row goes on more lines (⋯ 🗑 on its first), the board game's three views wrap, and
-  // "Answer slide (hidden until revealed)" gives way (cut short with …) so both slide tabs show, in a round and a clue.
+  // 🔊 Sounds' rows wrap, a 💠 token's row goes on more lines (its boxes clear of each other), the board game's three
+  // views wrap, and "Answer slide (hidden until revealed)" gives way (cut short with …) so both slide tabs show, in a
+  // round and a clue.
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const pp = await ctx.newPage();
@@ -1181,20 +1182,20 @@ try {
     );
     assert(!outside.length, `and every sound's buttons are inside its row (${outside.join(', ')})`);
 
-    await pageButton(/Stats & items/).click();
-    const gold = pp.locator('.field-row').first();
+    await pageButton(/Tokens & stats/).click();
+    const gold = pp.locator('[data-token]').first();
     await gold.waitFor();
-    await fits('📊 Stats & items');
-    const [who, color, tools, name] = await Promise.all([
+    await fits('💠 Tokens & stats');
+    const [who, plates, tools, name] = await Promise.all([
       box(gold.locator('.who')),
-      box(gold.locator('input[type="color"]')),
+      box(gold.locator('label', { has: pp.locator('[data-on-plates]') })),
       box(gold.locator('.row-tools')),
-      box(gold.locator('.name')),
+      box(gold.locator('input.name')),
     ]);
     const over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     assert(
-      !over(who, color) && !over(who, tools) && !over(color, tools) && Math.abs(tools.top - name.top) < name.height,
-      `a stat's Who sees it, color and ⋯ 🗑 don't overlap, ⋯ 🗑 on its name's line (${JSON.stringify([who, color, tools].map((b) => [b.left, b.top, b.right, b.bottom].map(Math.round)))})`,
+      !over(who, plates) && !over(who, tools) && !over(plates, tools) && !over(name, tools),
+      `a token's Shows, On the plates and ⋯ 🗑 don't overlap (${JSON.stringify([who, plates, tools, name].map((b) => [b.left, b.top, b.right, b.bottom].map(Math.round)))})`,
     );
 
     await roundTab(/Board game/).click();
@@ -1238,14 +1239,19 @@ try {
     );
     await pp.keyboard.press('Escape');
     await clue.waitFor({ state: 'detached' });
-    // On a laptop a stat's row is still one line: name, kind, who sees it, color, ⋯ 🗑.
+    // On a laptop a token's row is still one line: name, whose, start, shows, on the plates, ▸ More, ⋯ 🗑.
     await pp.setViewportSize({ width: 1280, height: 720 });
-    await pageButton(/Stats & items/).click();
+    await pageButton(/Tokens & stats/).click();
     await gold.waitFor();
-    const wide = await Promise.all([box(gold.locator('.name')), box(gold.locator('.who')), box(gold.locator('input[type="color"]'))]);
+    const wide = await Promise.all([
+      box(gold.locator('input.name')),
+      box(gold.locator('.who')),
+      box(gold.locator('[data-more]')),
+      box(gold.locator('.row-tools')),
+    ]);
     assert(
       wide.every((b) => b.bottom > wide[1].top && b.top < wide[1].bottom),
-      `at 1280 a stat's name, who sees it and color are on one line (${wide.map((b) => Math.round(b.top)).join(', ')})`,
+      `at 1280 a token's name, Shows, ▸ More and ⋯ 🗑 are on one line (${wide.map((b) => Math.round(b.top)).join(', ')})`,
     );
     // And a sound's short file name still sits beside its volume (its box grows with the row, its name at its right).
     await pageButton(/Sounds/).click();

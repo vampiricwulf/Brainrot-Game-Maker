@@ -1,6 +1,6 @@
 <!--
   ⚖ This round's rules (Forge Phase 1): what a round can say apart from ⚖ Game rules, each left out to go by them. Whether
-  a miss costs anything, its 🏅 placement points, the counter that's the big number on the plates, (a board) who picks
+  a miss costs anything, its 🏅 placement points, the token that's the big number on the plates, (a board) who picks
   next, and (a Final) whether players at 0 or less play it. Only the ones its kind of round has (model.ts ROUND_RULES);
   folded until opened, the rules as the round plays them on the fold (rulesgist.ts), and a "⚖ Game rules…" link at its
   end. Each change is one editor step, named here.
@@ -44,9 +44,9 @@
   const rules = $derived(round as Rules);
   const name = $derived(roundName(round, game.rounds.indexOf(round)));
 
-  /** The counters that can be the big number on the plates: each player's own number viewers see (toolset headlineField). */
+  /** The tokens that can be the big number on the plates: each player's own token viewers see (toolset headlineField). */
   const counters = $derived(playerFields(game).filter((f) => f.type === 'number' && statSeenBy(f, STAGE_VIEWER)));
-  /** The headline set, when it can't be one (gone, host only, not a number): said, as a shop's deleted currency is. */
+  /** The headline set, when it can't be one (gone, host only, not a number): said, as what a shop charges is when it's gone. */
   const badHeadline = $derived(rules.headline && !counters.some((f) => f.id === rules.headline) ? rules.headline : null);
 
   /** The rules as this round plays them, on the closed fold: its own, then the rest as ⚖ Game rules have them. */

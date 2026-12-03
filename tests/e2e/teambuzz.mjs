@@ -6,7 +6,9 @@
 // off; a phone reload comes back on its team. Teams on or off with phones in the room asks first. On a ✍ clue, one
 // member's answer fills in their teammates' boxes. The room kept for another game keeps its teams, through Ctrl+Z before
 // the game and Resume with my edits (an editor Ctrl+Z of ▶ Play's step for it too, but not of the host's own Buzzer mode
-// step); with 24 phones on teams, the next one is told the game is full. Needs `npm ci` in buzzer/.
+// step); with 24 phones on teams, the next one is told the game is full. Tokens added before resuming: each member's
+// phone shows the team's own tokens (the same for both on a team), never a 🔒 host-only one, and with a holder-only one
+// the 📱 list says to 🔒 lock the seats. Needs `npm ci` in buzzer/.
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
@@ -32,6 +34,7 @@ import {
   statusLineIn,
   toastsIn,
   keepAndLeave,
+  openMenu,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -737,6 +740,20 @@ try {
   await withEdits.waitFor({ state: 'detached' });
   assert(true, 'played in the kept room, the game in the editor has Teams on and the kept teams: an edit undone leaves no "Resume with my edits"');
   await host.keyboard.press('Control+y');
+  // The edits: tokens (tokens spec §8). 🎟 Tickets for everyone (2 each), a 🔒 host-only Zorblax and a Clue only its
+  // holder sees.
+  await host.getByRole('button', { name: '💠 Tokens & stats' }).click();
+  await host.getByRole('button', { name: '＋ 🎟 Tickets (on the plates)' }).click();
+  await host.getByLabel('Tickets start').fill('2');
+  for (const [name, start, shows] of [
+    ['Zorblax', '7', '🔒 Host only'],
+    ['Clue', '1', '🔒 Only its holder'],
+  ]) {
+    await host.getByRole('button', { name: '＋ Add a token' }).click();
+    await host.getByLabel('Token name').last().fill(name);
+    await host.getByLabel(`${name} start`).fill(start);
+    await host.getByLabel(`${name}: who sees it`).selectOption({ label: shows });
+  }
   await withEdits.click();
   await host.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
   await settingUp.waitFor({ state: 'detached' });
@@ -749,6 +766,51 @@ try {
     !(await ann.locator('#seats-note').isVisible()) && (await hostPanelIn(host).isVisible()),
     'Resume with my edits: the game goes on with Teams, every phone still on its team',
   );
+  // Each team's phones show its own tokens (the holder-only Clue too), never the 🔒 host-only one. ＋ 1 🎟 for Player 1
+  // from its plate's menu: both its members' phones show 3, Player 2's still 2.
+  const sheetLine = (p) => p.locator('#sheet-line');
+  for (const p of [ann, mal, bea]) await sheetLine(p).getByText('🎟 2 · Clue 1', { exact: true }).waitFor();
+  await stageBoxIn(host).locator('button[data-player-id]').first().click({ button: 'right' });
+  await openMenu(host)
+    .getByRole('menuitem', { name: /Tickets: ＋ 1$/ })
+    .click();
+  for (const p of [ann, mal]) await sheetLine(p).getByText('🎟 3 · Clue 1', { exact: true }).waitFor();
+  assert((await sheetLine(bea).innerText()) === '🎟 2 · Clue 1', 'a team’s tokens on its phones; ＋ 1 🎟 for Player 1 reaches both its members, not Player 2');
+  /** The phone's Your tokens list, opened and shut again: its title and rows. */
+  const sheetOf = async (p) => {
+    await p.getByRole('button', { name: 'Your tokens' }).click();
+    const box = p.locator('#sheet-box');
+    await box.waitFor();
+    const got = { title: await p.locator('#sheet-title').innerText(), rows: await p.locator('#sheet-list li').allInnerTexts() };
+    await box.getByRole('button', { name: 'Close' }).click();
+    await box.waitFor({ state: 'hidden' });
+    return got;
+  };
+  const [annSheet, malSheet] = [await sheetOf(ann), await sheetOf(mal)];
+  assert(
+    JSON.stringify(annSheet) === JSON.stringify(malSheet) && annSheet.title === 'Your team’s tokens' && annSheet.rows.join('|') === '🎟 Tickets 3|Clue 1',
+    `two members of one team see the same sheet, “Your team’s tokens” (${JSON.stringify(annSheet)} · ${JSON.stringify(malSheet)})`,
+  );
+  const said = await Promise.all([ann, mal, bea].map((p) => p.locator('body').innerText()));
+  assert(!said.some((t) => t.includes('Zorblax')), 'no phone shows the 🔒 host-only token (Zorblax)');
+  // A holder-only token (Clue) with the seats open: the 📱 list says to lock them (a phone could switch teams and peek),
+  // naming no token; one click locks them and the hint goes. (Unlocked again after.)
+  await host.locator('[aria-controls="phone-pop"]').click();
+  const phonePop = host.getByRole('region', { name: 'Phone buzzers' });
+  const lockHint = phonePop.locator('[data-lock-hint]');
+  await lockHint.waitFor();
+  const hintSays = (await lockHint.innerText()).replace(/\s+/g, ' ').trim();
+  assert(
+    hintSays.startsWith("🔒 Lock seats so players can't switch seats and peek.") && !/Clue|Zorblax|Tickets/.test(hintSays),
+    `a game with a holder-only token and the seats open: the phones list says to 🔒 lock them, naming no token (${hintSays})`,
+  );
+  await lockHint.getByRole('button', { name: '🔒 Lock seats' }).click();
+  await lockHint.waitFor({ state: 'detached' });
+  assert(await phonePop.getByLabel(/Lock seats/).isChecked(), 'its 🔒 Lock seats locks the seats, and the hint goes');
+  await phonePop.getByLabel(/Lock seats/).uncheck();
+  await lockHint.waitFor();
+  await host.keyboard.press('Escape');
+  await phonePop.waitFor({ state: 'detached' });
 
   // ---------- Exit › Discard & leave ends the room (Keep & leave would keep it for Resume) ----------
   await host.getByRole('button', { name: 'Exit' }).click();

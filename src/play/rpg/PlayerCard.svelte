@@ -1,29 +1,55 @@
 <!--
-  One player's stats and items, under their row in 👥 Players (in every round): their own stats (±; a game's or an
-  opponent's counter is on 👥 Players' 🏦 The game line instead), inventory (equip, use, give, drop, remove; drag an item
-  onto another player's card to give it, ⬇ drops it on their screen: the stage behind 👥 Players is out of reach while
-  it's open), their sheet on screen, and in an RPG round knocked out and hidden. Every change is one undoable step.
+  One player's tokens and stats, under their row in 👥 Players (in every round): their stats (text, Yes/no, tags; a
+  game's or an opponent's token is on 👥 Players' 🏦 The game line instead), one row of token chips (− n ＋, a one-of-a-kind
+  one by its picture and name; right-click or ▾ for ▶ Spend, Wear, Give to…, ⬇ Drop here, Set… and 👁 Show on the plates;
+  drag a chip onto another player's card or plate to give it, or onto the stage to drop it in an RPG round), ＋ Token…,
+  their sheet on screen, and in an RPG round knocked out and hidden. Every change is one undoable step.
 -->
 <script module lang="ts">
   /**
-   * `flash`: the card to show (from I, or 👥 Their stats & items on their menu): it comes into view and flashes. `ask`: a
-   * card asked for from a round's box (an RPG's or a board game's 👥 by a name), for 👥 Players to open at (Play does).
+   * `flash`: the card to show (from I, or 👥 Their tokens & stats on their menu): it comes into view and flashes. `ask`:
+   * a card asked for from a round's box (an RPG's or a board game's 👥 by a name), for 👥 Players to open at (Play does).
    */
   export const playerCards = $state<{ flash: string | null; ask: string | null }>({ flash: null, ask: null });
 </script>
 
 <script lang="ts">
-  import { menuOf, showMenu } from '../../lib/menustate.svelte';
+  import { menuOf, showMenu, type MenuItem } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
   import { describeAction } from '../../lib/actions';
-  import { itemSeenBy, itemWords, maskedItemLabel, maskedStatLabel, PANEL_VIEWER, panelViewer, statSeenBy, statShows } from '../../lib/visibility';
+  import { maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statShows } from '../../lib/visibility';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
-  import { newId, type BoardGameRound, type BoardGameState, type Game, type Player, type Session, type World, type WorldState } from '../../lib/model';
-  import { entryName, giveItem, inventory, itemDef, logged, playerFields, statFields, statValue } from '../../lib/toolset';
+  import { mediaUrls } from '../../lib/media.svelte';
+  import {
+    newId,
+    type BoardGameRound,
+    type BoardGameState,
+    type Game,
+    type Player,
+    type Session,
+    type StatField,
+    type World,
+    type WorldState,
+  } from '../../lib/model';
+  import { addStat, chipAtZero, logged, playerFields, statValue } from '../../lib/toolset';
+  import {
+    chipFacts,
+    chipShown,
+    liveGame,
+    makeUpToken,
+    moveToken,
+    spendLabel,
+    tokenCount,
+    tokenHeading,
+    uniqueOffer,
+    unwearToken,
+    wearToken,
+    wornCount,
+  } from '../../lib/tokens';
   import InlineAsk from '../host/InlineAsk.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { bumpStat, count, dropEntry, giveEntry, setStatNow, useEntry } from './hostops';
+  import { bumpStat, dropHere, giveTo, setStatNow, showItems, useToken } from './hostops';
 
   let {
     game,
@@ -39,65 +65,75 @@
     game: Game;
     session: Session;
     player: Player;
-    /** RPG rounds: the world (avatar position, dropping items on the screen). */
+    /** RPG rounds: the world (avatar position, dropping tokens on the screen). */
     world?: World;
     st?: WorldState;
-    /** Board-game rounds: for items whose "Use" sends players somewhere. */
+    /** Board-game rounds: for tokens whose spending sends players somewhere. */
     board?: BoardGameRound;
     bs?: BoardGameState;
     /**
-     * One window (viewers see this card): its 🔒 host-only stats' values and 🔒 secret items' names wait for 👁 Show, and
-     * its steps say “an item” and “a counter changed”; in a board game a secret space not revealed yet is “? (secret)” in
-     * what a Use says.
+     * One window (viewers see this card): its 🔒 tokens' and stats' names and values wait for 👁 Show, and its steps say
+     * “a token” and “Ann’s tokens changed”; in a board game a secret space not revealed yet is “? (secret)” in what a
+     * spend says.
      */
     hide?: boolean;
-    /** The players selected in the host panel (an item's Use can be for them). */
+    /** The players selected in the host panel (what spending a token does can be for them). */
     selected: string[];
   } = $props();
 
-  const fields = $derived(playerFields(game));
-  const items = $derived(inventory(session, p.id));
+  /** The tokens and stats as the show has them (made up during it, shown or hidden on the plates). */
+  const live = $derived(liveGame(game, session));
+  /** Their stats: text, Yes/no and tags (never spent). */
+  const stats = $derived(playerFields(live).filter((f) => f.type !== 'number'));
+  /**
+   * Their tokens: a plain count always (🎟 0), a token held like a thing or made up during the show only while they hold
+   * some (＋ Token… gives one). In one window a 🔒 one always (on stream: whether it's listed never says they hold some).
+   */
+  const tokens = $derived(playerFields(live).filter((f) => f.type === 'number' && chipShown(game, session, p.id, f, hide)));
+  /** Every token a player can hold, for ＋ Token…. */
+  const catalog = $derived(playerFields(live).filter((f) => f.type === 'number'));
   const pos = $derived(st?.positions[p.id]);
   const name = $derived(p.name);
   /** Each player is a team (phone buzzers with Teams): the 🎯 wheel is "Pick a team". */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
-  /** 👁 Show pressed: the host-only stats' values and the secret items' names on this card (viewers see them too). */
+  /** 👁 Show pressed: the 🔒 tokens' and stats' names and values on this card (viewers see them too). */
   let unmasked = $state(false);
-  /** One window: host-only stats and secret items wait for 👁 Show. */
+  /** One window: 🔒 tokens and stats wait for 👁 Show. */
   const masked = $derived(hide && !unmasked);
   /** Who sees what the card shows: in one window viewers (the panel's on stream) until 👁 Show, else the host alone. */
   const viewer = $derived(panelViewer(masked));
+  /** Not for viewers' eyes in one window (host only, or only its holder's): its steps' quiet words never name it. */
+  const hostOnly = (f: StatField) => !statSeenBy(f, PANEL_VIEWER, p.id);
+  /** Masked on this card now (one window, until 👁 Show): "🔒 Token 1" and "•••". */
+  const hid = (f: StatField) => !statSeenBy(f, viewer, p.id);
   /**
-   * Not for viewers' eyes in one window (a 🔒 secret item, a 🔒 host-only stat): a step's quiet words never name it,
-   * 👁 Show or not (they're kept on the step: the 📜 log shows them in one window).
+   * A token's or stat's name as the card says it: in one window a 🔒 one is "🔒 Token 1" (a stat "🔒 Stat 1") until 👁
+   * Show secrets, numbered among the game's as the game has them (a reveal renumbers none).
    */
-  const secretItem = (item: string | null | undefined) => !itemSeenBy(itemDef(game, item), PANEL_VIEWER, p.id);
-  const hostOnly = (f: (typeof fields)[number]) => !statSeenBy(f, PANEL_VIEWER, p.id);
-  /**
-   * A stat's name as the card says it: in one window a 🔒 host-only one is "🔒 Counter 1" until 👁 Show secrets (its
-   * name, too, is kept off stream), numbered among the game's host-only stats as 👥 Players' 🏦 The game line has them.
-   */
-  const allFields = $derived(statFields(game));
-  const statLabel = (f: (typeof fields)[number]) => maskedStatLabel(allFields, f, viewer);
-  /** Where a stat shows, in the editor's Shows words. */
-  const statWhereWords = (f: (typeof fields)[number]) =>
+  const label = (f: StatField) => maskedTokenLabel(live, f, viewer, f.type === 'number' ? tokenHeading(f) : f.name, p.id);
+  /** Where a stat or token shows, in the editor's Shows words. */
+  const whereWords = (f: StatField) =>
     ({
       plates: 'on the plates and the stats strip',
       'plates-sheet': 'on the plates (the player sheet otherwise)',
       hud: 'on the stats strip',
       sheet: 'on the player sheet',
+      holder: 'only its holder (their phone) and the host',
       hidden: 'host only',
     })[statShows(f)];
-  /** `n` of an item in a step's quiet words: "an item", "2 items" for a secret one. */
-  const quietly = (item: string | null | undefined, n: number, made?: string) => itemWords(game, item, n, PANEL_VIEWER, made, p.id);
-  /** What the card calls an entry: a secret one, masked, never by its name (“🔒 an item”). */
-  const shownName = (e: (typeof items)[number]) =>
-    itemSeenBy(itemDef(game, e.item), viewer, p.id) ? entryName(game, e) : `🔒 ${itemWords(game, e.item, 1, viewer, e.name, p.id)}`;
   /**
-   * One window, with something on the card to keep off stream: the 👁 Show / 🙈 Hide button (the ＋ Item… list's secret
-   * items count, as it numbers them until then).
+   * One window, with something on the card to keep off stream: the 👁 Show / 🙈 Hide button (＋ Token…'s list counts, as
+   * it numbers them until then).
    */
-  const hasSecrets = $derived(hide && (fields.some(hostOnly) || (game.items ?? []).some((d) => !itemSeenBy(d, PANEL_VIEWER))));
+  const hasSecrets = $derived(hide && playerFields(live).some(hostOnly));
+  const count = (f: StatField) => tokenCount(game, session, p.id, f);
+  const worn = (f: StatField) => wornCount(live, session, p.id, f);
+  /** A token's chip face, before its count: its picture, else its emoji, else its name; one of a kind: its name too. */
+  const face = (f: StatField) => {
+    const pic = f.icon && mediaUrls[f.icon];
+    const emoji = !!f.symbol && !/^[\p{L}\p{N}\p{Sc}]/u.test(f.symbol);
+    return { pic: pic || undefined, emoji: !pic && emoji ? f.symbol : undefined, name: f.unique || (!pic && !emoji) ? f.name : undefined };
+  };
 
   // Their card was asked for (from their menu): it comes into view and flashes.
   let cardEl = $state<HTMLElement>();
@@ -108,111 +144,132 @@
     return () => clearTimeout(t);
   });
 
-  /** ± on a stat: one step (hostops.ts bumpStat), "a counter changed" for a host-only one in one window. */
-  function bump(fieldId: string, delta: number): void {
-    const f = fields.find((x) => x.id === fieldId);
-    const said = f && bumpStat(game, session, p.id, f, delta, viewer);
-    if (said) toast(said);
+  /**
+   * What the card is asking inline (a browser dialog would show on stream): ▶ Spend, how many to give or drop, a token's
+   * new value, a one-of-a-kind token's move from whoever holds it, or a token made up for this show.
+   */
+  type Ask =
+    | { what: 'spend'; id: string }
+    | { what: 'give'; id: string; to: string }
+    | { what: 'drop'; id: string }
+    | { what: 'set'; id: string }
+    | { what: 'move'; id: string; from: string; text: string }
+    | { what: 'new' };
+  let ask = $state<Ask | null>(null);
+  const tokenOf = (id: string) => catalog.find((f) => f.id === id);
+  const say = (text: string | null) => text && toast(text, 3000);
+
+  /** ± on a token: one step (hostops.ts bumpStat), "Ann’s tokens changed" for a 🔒 one in one window. */
+  function bump(f: StatField, delta: number): void {
+    // One of a kind someone else holds: the host's ＋ offers to move it (one step), never a second one.
+    const offer = delta > 0 ? uniqueOffer(game, session, f, p.id, viewer) : null;
+    if (offer) return void (ask = { what: 'move', id: f.id, from: offer.from, text: offer.text });
+    say(bumpStat(game, session, p.id, f, delta, viewer));
   }
 
-  /** Set a stat (a number stays within the field's min and max: the log says what it became). */
-  function set(fieldId: string, v: string | boolean | string[]): void {
-    const f = fields.find((x) => x.id === fieldId);
-    if (f) setStatNow(game, session, p.id, f, v);
+  /** Set a stat or a token (a number stays within its min and max: the log says what it became). */
+  function set(f: StatField, v: string | boolean | string[]): void {
+    say(setStatNow(game, session, p.id, f, v, viewer));
   }
 
-  // "Something else…" and Use ask inline (a browser dialog would show on stream).
-  /** "Something else…" was picked: the made-up item's name is being typed. */
-  let naming = $state(false);
-  /** The item whose Use is being asked about. */
-  let using = $state<string | null>(null);
+  /** A token picked in ＋ Token…: one more of it (or "Something new…": made up for this show). */
+  function addNew(id: string): void {
+    if (!id) return;
+    if (id === '*') return void (ask = { what: 'new' });
+    const f = tokenOf(id);
+    if (f) bump(f, 1);
+  }
 
-  function giveNew(itemId: string): void {
-    if (!itemId) return;
-    if (itemId === '*') return void (naming = true);
-    const def = itemDef(game, itemId);
-    logged(
-      session,
-      `${name} gets ${def?.name}`,
-      () => giveItem(game, session, p.id, itemId, 1),
-      undefined,
-      secretItem(itemId) ? `${name} gets ${quietly(itemId, 1)}` : undefined,
+  /** A token made up for this show (never written to the game): one for them, as one step. */
+  function giveMadeUp(typed: string): void {
+    ask = null;
+    const n = typed.trim();
+    if (!n) return;
+    logged(session, `${name} gets ${n}`, () => {
+      const f = makeUpToken(session, n);
+      addStat(liveGame(game, session), session, p.id, f, 1);
+    });
+  }
+
+  function spend(id: string): void {
+    ask = null;
+    say(useToken(game, session, p.id, id, { world, st, board, bs, hide, selected, teams, viewer }));
+  }
+
+  /** Give `n` of a token to another player (Give to…, a drag): one step, or why not. */
+  function give(id: string, to: string, n = 1): void {
+    ask = null;
+    say(giveTo(game, session, p.id, to, id, n, hide));
+  }
+
+  /** Drop `n` of a token on their screen (an RPG round): one step, a pile anyone can pick up. */
+  function drop(id: string, n = 1): void {
+    ask = null;
+    say(dropHere(game, session, p.id, id, n, undefined, hide));
+  }
+
+  /** How many a typed answer is (1 or more, whole). */
+  const howMany = (typed: string) => Math.max(1, Math.round(Number(typed)) || 1);
+
+  /** What a chip's menu and face go by: its count and how many are worn, never for one masked on stream (chipFacts). */
+  const facts = (f: StatField) => chipFacts(count(f), worn(f), hid(f), !!f.unique);
+
+  /** Give to… / ⬇ Drop here: with more than one (or a masked one: always), how many is asked first. */
+  const giveAsk = (f: StatField, to: string) => (facts(f).many ? (ask = { what: 'give', id: f.id, to }) : give(f.id, to));
+  const dropAsk = (f: StatField) => (facts(f).many ? (ask = { what: 'drop', id: f.id }) : drop(f.id));
+
+  /**
+   * A token chip's menu (right-click, or its ▾): ▶ Spend 1 (▶ Use for kept gear), Wear / Take off, Give to…, ⬇ Drop
+   * here (an RPG round), Set…, 👁 Show on the plates / Hide from the plates. Never its value (on stream in one window),
+   * nor, for a masked one, anything greyed or worded by it (chipFacts).
+   */
+  function tokenMenu(e: MouseEvent, f: StatField, from?: HTMLElement): void {
+    const k = facts(f);
+    const now: MenuItem[] = [];
+    // (Any token can be spent: one less, and what it does if anything. Kept gear with nothing to do has no ▶ Use. A masked
+    // one: the same lines whatever kind it is, so the menu doesn't say whether it's kept, worn or what one costs.)
+    if (hid(f)) now.push({ label: '▶ Spend or use', onclick: () => (ask = { what: 'spend', id: f.id }) });
+    else if (f.onUse?.length || (f.spendCost ?? 1) > 0)
+      now.push({ label: spendLabel(f), disabled: k.none, onclick: () => (ask = { what: 'spend', id: f.id }) });
+    if (f.wearable || hid(f)) {
+      now.push({
+        label: 'Wear',
+        disabled: k.allWorn,
+        onclick: () => say(wearToken(game, session, p.id, f) ? null : hid(f) ? 'Nothing changed' : `${name} has none to wear`),
+      });
+      now.push({
+        label: 'Take off',
+        disabled: k.noneWorn,
+        onclick: () => say(unwearToken(game, session, p.id, f) ? null : hid(f) ? 'Nothing changed' : `${name} wears none`),
+      });
+    }
+    const others = session.players.filter((x) => x.id !== p.id);
+    showMenu(
+      e,
+      menuOf({
+        heading: label(f),
+        now,
+        // (Where it goes: to another player, or onto their screen.)
+        move: [
+          ...others.map((o) => ({ label: `Give to ${o.name}${k.many ? '…' : ''}`, disabled: k.none, onclick: () => giveAsk(f, o.id) })),
+          ...(pos ? [{ label: '⬇ Drop here', disabled: k.none, hint: 'A pile on their screen, anyone can pick it up', onclick: () => dropAsk(f) }] : []),
+        ],
+        extras: [{ label: 'Set…', hint: 'Its new value, asked here', onclick: () => (ask = { what: 'set', id: f.id }) }, ...showItems(game, session, f.id)],
+      }),
+      from,
     );
   }
 
-  /** An item made up on the spot (not one of the game's items). */
-  function giveMadeUp(n: string): void {
-    naming = false;
-    logged(session, `${name} gets ${n}`, () => giveItem(game, session, p.id, null, 1, n));
-  }
+  /** A token from another player's card or plate dragged over this one: it would go to them. */
+  const fromElsewhere = () => !!itemDrag.now && itemDrag.now.from !== p.id;
 
-  /** A change to one of their entries, as one step (`quiet`: its words for one window, for a secret item). */
-  function change(entryId: string, text: string, fn: (list: typeof items, i: number) => void, quiet?: string): void {
-    logged(
-      session,
-      `${name}: ${text}`,
-      () => {
-        const list = session.inventories?.[p.id];
-        const i = list?.findIndex((e) => e.id === entryId) ?? -1;
-        if (list && i >= 0) fn(list, i);
-      },
-      undefined,
-      quiet && `${name}: ${quiet}`,
-    );
-  }
-  /** Equip or unequip a worn item, as one step. */
-  function wear(e: (typeof items)[number], name: string): void {
-    const verb = e.equipped ? 'unequips' : 'equips';
-    change(e.id, `${verb} ${name}`, (l, i) => (l[i].equipped = !e.equipped), secretItem(e.item) ? `${verb} ${quietly(e.item, 1)}` : undefined);
-  }
-
-  function use(entryId: string): void {
-    using = null;
-    const said = useEntry(game, session, p.id, entryId, { world, st, board, bs, hide, selected, teams, viewer });
-    if (said) toast(said, 3000);
-  }
-
-  /** How many of a stack the give / drop / remove buttons move (1 unless typed). */
-  let amounts = $state<Record<string, number>>({});
-  const howMany = (entryId: string, qty: number) => Math.max(1, Math.min(qty, Math.round(amounts[entryId] ?? 1) || 1));
-
-  function give(entryId: string, to: string): void {
-    const e = items.find((x) => x.id === entryId);
-    if (!e) return;
-    giveEntry(game, session, p.id, to, entryId, howMany(entryId, e.qty), hide);
-    delete amounts[entryId];
-  }
-
-  function remove(entryId: string): void {
-    const e = items.find((x) => x.id === entryId);
-    if (!e) return;
-    const n = howMany(entryId, e.qty);
-    change(
-      entryId,
-      `loses ${count(n, entryName(game, e))}`,
-      (l, i) => (l[i].qty > n ? (l[i].qty -= n) : l.splice(i, 1)),
-      secretItem(e.item) ? `loses ${quietly(e.item, n, e.name)}` : undefined,
-    );
-    delete amounts[entryId];
-  }
-
-  function drop(entryId: string): void {
-    const e = items.find((x) => x.id === entryId);
-    if (!e || !pos) return;
-    dropEntry(game, session, p.id, entryId, howMany(entryId, e.qty), undefined, hide);
-    delete amounts[entryId];
-  }
-
-  /** An item from another player's card dragged over this one: it would go to them. */
-  const itemFromElsewhere = () => !!itemDrag.now && itemDrag.now.from !== p.id;
-
-  /** Another player's item dropped on this card: they give it to this player (as many as their amount box says). */
-  function dropItem(e: DragEvent): void {
+  /** Another player's token dropped on this card: they give it to this player. */
+  function dropToken(e: DragEvent): void {
     const d = itemDrag.now;
     dragDone();
     if (!d || d.from === p.id) return;
     e.preventDefault();
-    giveEntry(game, session, d.from, p.id, d.entryId, d.n, hide);
+    say(giveTo(game, session, d.from, p.id, d.entryId, d.n, hide));
   }
 </script>
 
@@ -225,47 +282,27 @@
   role="group"
   aria-label="{p.name}'s card"
   ondragover={(e) => {
-    if (!itemFromElsewhere()) return;
+    if (!fromElsewhere()) return;
     e.preventDefault();
     dropHover.at = `player:${p.id}`;
   }}
   ondragleave={(e) => !cardEl?.contains(e.relatedTarget as Node) && dropHover.at === `player:${p.id}` && (dropHover.at = null)}
-  ondrop={dropItem}
+  ondrop={dropToken}
 >
   <!-- (Their row above has their name and score.) One line, wrapping as it must: their stats (a narrow box each), their
-       items (a chip each, its buttons beside it), ＋ Item…, then 💫 🫥 👁 📺 at its end. So in one window, where 👥 Players
-       has the band under the stage, a player takes a line or two and several are in sight at once. -->
+       tokens (a chip each: − n ＋), ＋ Token…, then 💫 🫥 👁 📺 at its end. So in one window, where 👥 Players has the
+       band under the stage, a player takes a line or two and several are in sight at once. -->
   <div class="line" data-player-id={p.id}>
-    {#each fields as f (f.id)}
-      {@const v = statValue(game, session, p.id, f)}
-      {@const nm = statLabel(f)}
+    {#each stats as f (f.id)}
+      {@const v = statValue(live, session, p.id, f)}
+      {@const nm = label(f)}
       <span class="st" data-stat={f.id}>
-        <span class="k" title="{nm}: {hostOnly(f) ? 'host only' : statWhereWords(f)}">{nm}{hostOnly(f) && nm === f.name ? ' 🔒' : ''}</span>
-        {#if !statSeenBy(f, viewer, p.id)}
-          <!-- One window: its value stays off stream (± still work, unseen) until 👁 Show secrets. -->
-          {#if f.type === 'number'}<button class="tiny" onclick={() => bump(f.id, -1)} aria-label="{p.name} {nm} minus 1">−</button>{/if}
-          <span class="hid" title="Host only: 👁 Show secrets shows it (viewers see it too)">•••</span>
-          {#if f.type === 'number'}<button class="tiny" onclick={() => bump(f.id, 1)} aria-label="{p.name} {nm} plus 1">＋</button>{/if}
-        {:else if f.type === 'number'}
-          <button class="tiny" onclick={() => bump(f.id, -1)} aria-label="{p.name} {nm} minus 1">−</button>
-          <!-- Its max is in the tooltip (the stats strip's bar shows it too). -->
-          <input
-            class="sn"
-            type="number"
-            value={v}
-            aria-label="{p.name} {nm}"
-            title={f.max === undefined ? undefined : `Up to ${f.max}`}
-            onchange={(e) => {
-              // Emptied (to type another): the stat stays as it was.
-              if (e.currentTarget.value.trim()) set(f.id, e.currentTarget.value);
-              // Kept within min and max: the box shows what it became (even when that's what it was).
-              e.currentTarget.value = String(statValue(game, session, p.id, f));
-            }}
-            onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          />
-          <button class="tiny" onclick={() => bump(f.id, 1)} aria-label="{p.name} {nm} plus 1">＋</button>
+        <span class="k" title="{nm}: {hid(f) ? 'kept off stream here' : whereWords(f)}">{nm}{hostOnly(f) && !hid(f) ? ' 🔒' : ''}</span>
+        {#if hid(f)}
+          <!-- One window: its value stays off stream until 👁 Show secrets. -->
+          <span class="hid" title="Kept off stream here: 👁 Show secrets shows it (viewers see it too)">•••</span>
         {:else if f.type === 'checkbox'}
-          <input type="checkbox" checked={!!v} onchange={(e) => set(f.id, e.currentTarget.checked)} aria-label="{p.name} {nm}" />
+          <input type="checkbox" checked={!!v} onchange={(e) => set(f, e.currentTarget.checked)} aria-label="{p.name} {nm}" />
         {:else if f.type === 'tags'}
           <input
             class="txt"
@@ -273,7 +310,7 @@
             placeholder="tag, tag"
             aria-label="{p.name} {nm}"
             onchange={(e) =>
-              set(f.id, [
+              set(f, [
                 ...new Set(
                   e.currentTarget.value
                     .split(',')
@@ -283,127 +320,85 @@
               ])}
           />
         {:else}
-          <input class="txt" value={String(v)} aria-label="{p.name} {nm}" onchange={(e) => set(f.id, e.currentTarget.value)} />
+          <input class="txt" value={String(v)} aria-label="{p.name} {nm}" onchange={(e) => set(f, e.currentTarget.value)} />
         {/if}
       </span>
     {/each}
-    {#each items as e (e.id)}
-      {@const def = itemDef(game, e.item)}
-      {@const hid = !itemSeenBy(def, viewer, p.id)}
-      {@const about = hid ? undefined : (def?.hostNotes ?? def?.description)}
-      {@const shown = shownName(e)}
-      <span
-        class="it"
-        role="group"
-        aria-label={shown}
-        oncontextmenu={(ev) =>
-          showMenu(
-            ev,
-            menuOf({
-              heading: `${shown}${e.qty > 1 ? ` ×${e.qty}` : ''}`,
-              verbs: [
-                ...(def?.wearable
-                  ? [
-                      {
-                        label: e.equipped ? 'Unequip' : 'Equip',
-                        onclick: () => wear(e, def.name),
-                      },
-                    ]
-                  : []),
-                ...(def?.onUse?.length ? [{ label: 'Use…', onclick: () => (using = e.id) }] : []),
-              ],
-              // (Where it goes: to another player, or onto their screen.)
-              move: [
-                ...session.players
-                  .filter((x) => x.id !== p.id)
-                  .map((o) => ({ label: `Give ${e.qty > 1 ? howMany(e.id, e.qty) + ' ' : ''}to ${o.name}`, onclick: () => give(e.id, o.id) })),
-                ...(pos ? [{ label: '⬇ Drop it here', onclick: () => drop(e.id) }] : []),
-              ],
-              // (Off this player: the item stays in the game.)
-              delete: { label: '🗑 Remove', onclick: () => remove(e.id) },
-            }),
-          )}
-      >
-        <!-- Only the name drags: a press on the buttons, the amount box or Give → that moves a little is still a press. -->
+    {#each tokens as f (f.id)}
+      {@const n = count(f)}
+      {@const w = worn(f)}
+      {@const nm = label(f)}
+      {@const masked1 = hid(f)}
+      {@const fc = face(f)}
+      {@const drags = chipFacts(n, w, masked1, !!f.unique).drags}
+      {@const about = masked1 ? undefined : (f.hostNotes ?? f.description)}
+      <!-- A chip: its face (picture, emoji or name), − n ＋, how many are worn; right-click or ▾ for the rest. Only the
+           face drags (a press on − ＋ or the box that moves a little is still a press). -->
+      <span class="tk" class:held={!chipAtZero(f)} data-stat={f.id} data-token={f.id} role="group" aria-label={nm} oncontextmenu={(ev) => tokenMenu(ev, f)}>
         <span
-          class="nm"
-          draggable="true"
+          class="k"
+          draggable={drags ? 'true' : undefined}
           ondragstart={(ev) => {
-            itemDrag.now = { from: p.id, entryId: e.id, n: howMany(e.id, e.qty) };
-            ev.dataTransfer?.setData('text/x-item', e.id);
+            itemDrag.now = { from: p.id, entryId: f.id, n: 1 };
+            ev.dataTransfer?.setData('text/x-token', f.id);
             if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
           }}
           ondragend={dragDone}
           role="presentation"
-          title="{shown}{about ? `: ${about}` : ''}{hid
-            ? ' (👁 Show secrets shows it, viewers see it too)'
-            : ''} · drag onto another player’s card to give it{pos ? ' (⬇ drops it on their screen)' : ''}"
+          title="{nm}{about ? `: ${about}` : ''} ({masked1 ? 'kept off stream here: 👁 Show secrets shows it, viewers see it too' : whereWords(f)}){drags
+            ? ` · drag onto another player’s card or plate to give one${pos ? ' (onto the stage: ⬇ drops it here)' : ''}`
+            : ''}"
         >
-          {shown}{e.qty > 1 ? ` ×${e.qty}` : ''}{secretItem(e.item) && !hid ? ' 🔒' : ''}
+          {#if masked1}{nm}{:else}{#if fc.pic}<img src={fc.pic} alt="" draggable="false" />{/if}{#if fc.emoji}<span class="em">{fc.emoji}</span
+              >{/if}{#if fc.name}{fc.name}{/if}{hostOnly(f) ? ' 🔒' : ''}{/if}
         </span>
-        <!-- The buttons stay together, beside the name. -->
-        <span class="acts">
-          {#if def?.wearable}
-            <button class="tiny" class:on={e.equipped} aria-pressed={!!e.equipped} onclick={() => wear(e, def.name)}>
-              {e.equipped ? 'Unequip' : 'Equip'}
-            </button>
-          {/if}
-          {#if def?.onUse?.length}<button class="tiny" class:on={using === e.id} aria-pressed={using === e.id} onclick={() => (using = e.id)}>Use</button>{/if}
-          {#if e.qty > 1}
-            <input
-              class="qty"
-              type="number"
-              min="1"
-              max={e.qty}
-              value={amounts[e.id] ?? 1}
-              oninput={(ev) => (amounts[e.id] = +ev.currentTarget.value)}
-              aria-label="How many of {shown}"
-              title="How many to give, drop or remove"
-            />
-          {/if}
-          <select
-            class="tiny give"
-            aria-label="Give {shown} to"
-            onchange={(ev) => {
-              const to = ev.currentTarget.value;
-              ev.currentTarget.value = '';
-              // Let go of the keys: shortcuts ignore a focused select, and arrow keys would give it to someone else.
-              ev.currentTarget.blur();
-              if (to) give(e.id, to);
+        <button class="tiny" onclick={() => bump(f, -1)} aria-label="{p.name} {nm} minus 1">−</button>
+        {#if masked1}
+          <!-- One window: its count stays off stream (± still work, unseen) until 👁 Show secrets. -->
+          <span class="hid" title="Kept off stream here: 👁 Show secrets shows it (viewers see it too)">•••</span>
+        {:else if !f.unique}
+          <!-- Its max is in the tooltip (the stats strip's bar shows it too). -->
+          <input
+            class="sn"
+            type="number"
+            value={n}
+            aria-label="{p.name} {nm}"
+            title={f.max === undefined ? undefined : `Up to ${f.max}`}
+            onchange={(e) => {
+              // Emptied (to type another): the token stays as it was.
+              if (e.currentTarget.value.trim()) set(f, e.currentTarget.value);
+              // Kept within min and max: the box shows what it became (even when that's what it was).
+              e.currentTarget.value = String(count(f));
             }}
-          >
-            <option value="">Give →</option>
-            {#each session.players.filter((x) => x.id !== p.id) as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
-          </select>
-          {#if pos}<button
-              class="tiny"
-              title="Drop it on this screen (it can be picked up again)"
-              aria-label="Drop {shown} on this screen"
-              onclick={() => drop(e.id)}>⬇</button
-            >{/if}
-          <button
-            class="tiny danger"
-            title="Remove {e.qty > 1 ? 'that many' : 'it'} (Undo brings it back)"
-            aria-label="Remove {shown}"
-            onclick={() => remove(e.id)}>🗑</button
-          >
-        </span>
+            onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+        {:else}
+          <span class="held-n" title={n ? `${p.name} holds it` : `${p.name} doesn’t hold it`}>{n ? '✔' : '—'}</span>
+        {/if}
+        <button class="tiny" onclick={() => bump(f, 1)} aria-label="{p.name} {nm} plus 1">＋</button>
+        {#if w && !masked1}<span class="worn" title="How many they wear">({w} worn)</span>{/if}
+        <button
+          class="tiny more"
+          aria-label="{nm}: more"
+          title="Spend, wear, give, drop, set, show on the plates (or right-click it)"
+          onclick={(ev) => tokenMenu(ev, f, ev.currentTarget)}>▾</button
+        >
       </span>
     {/each}
     <select
       class="tiny add"
-      aria-label="Give {p.name} an item"
+      aria-label="Give {p.name} a token"
       onchange={(ev) => {
         const v = ev.currentTarget.value;
         ev.currentTarget.value = '';
-        // Let go of the keys: shortcuts ignore a focused select, and arrow keys would give another item.
+        // Let go of the keys: shortcuts ignore a focused select, and arrow keys would give another token.
         ev.currentTarget.blur();
-        giveNew(v);
+        addNew(v);
       }}
     >
-      <option value="">＋ Item…</option>
-      {#each game.items ?? [] as it (it.id)}<option value={it.id}>{maskedItemLabel(game, it, viewer)}</option>{/each}
-      <option value="*">Something else…</option>
+      <option value="">＋ Token…</option>
+      {#each catalog as f (f.id)}<option value={f.id}>{label(f)}</option>{/each}
+      <option value="*">Something new (this show only)…</option>
     </select>
     <span class="end">
       {#if pos && st}
@@ -426,14 +421,12 @@
         >
       {/if}
       {#if hasSecrets}
-        <!-- One window: the host-only stats' names and values and the secret items' names, here only when asked for. -->
+        <!-- One window: the 🔒 tokens' and stats' names and values, here only when asked for. -->
         <button
           class="tiny"
           class:on={unmasked}
           aria-pressed={unmasked}
-          title={unmasked
-            ? 'Hide the host-only stats and secret items again'
-            : 'Shows their host-only stats and secret items here: this panel is on stream, so viewers see them too'}
+          title={unmasked ? 'Hide the 🔒 tokens and stats again' : 'Shows their 🔒 tokens and stats here: this panel is on stream, so viewers see them too'}
           onclick={() => (unmasked = !unmasked)}>{unmasked ? '🙈 Hide secrets' : '👁 Show secrets'}</button
         >
       {/if}
@@ -444,23 +437,76 @@
       >
     </span>
   </div>
-  {#each items as e (e.id)}
-    {@const def = itemDef(game, e.item)}
-    {#if using === e.id && def?.onUse?.length}
-      {@const hid = !itemSeenBy(def, viewer, p.id)}
-      {@const shown = shownName(e)}
-      <InlineAsk
-        text={hid
-          ? `${name} uses ${shown} (👁 Show secrets says what it does). ${def.wearable ? 'Use it?' : 'Use it up?'}`
-          : `${name} uses ${def.name}: ${def.onUse.map((a) => describeAction(game, a, 'use', teams, hide ? bs : undefined, masked)).join(', ')}. ${def.wearable ? 'Use it?' : 'Use it up?'}`}
-        ok="Use"
-        onok={() => use(e.id)}
-        oncancel={() => (using = null)}
-      />
-    {/if}
-  {/each}
-  {#if naming}
-    <InlineAsk field="Name of the item" ok="Give" onok={giveMadeUp} oncancel={() => (naming = false)} />
+  {#if ask}
+    {@const a = ask}
+    {@const f = 'id' in a ? tokenOf(a.id) : undefined}
+    <!-- (Each time it asks, it comes into view in 👥 Players, which scrolls: the last card's would open below its edge.) -->
+    <div class="ask" {@attach (el) => (void ask, el.scrollIntoView({ block: 'nearest' }))}>
+      {#if a.what === 'new'}
+        <InlineAsk field="Name of the token (this show only)" ok="Give" onok={giveMadeUp} oncancel={() => (ask = null)} />
+      {:else if f && a.what === 'spend'}
+        {@const verb = (f.spendCost ?? 1) === 0 ? 'uses' : `spends ${f.spendCost ?? 1}`}
+        {@const ok = (f.spendCost ?? 1) === 0 ? 'Use' : 'Spend'}
+        <InlineAsk
+          text={hid(f)
+            ? `${name} spends or uses ${label(f)} (👁 Show secrets says what it does). Go ahead?`
+            : f.onUse?.length
+              ? `${name} ${verb} ${tokenHeading(f)}: ${f.onUse.map((x) => describeAction(live, x, 'use', teams, hide ? bs : undefined, masked)).join(', ')}. ${ok} it?`
+              : `${name} ${verb} ${tokenHeading(f)}. ${ok} it?`}
+          ok={hid(f) ? 'OK' : ok}
+          onok={() => spend(f.id)}
+          oncancel={() => (ask = null)}
+        />
+      {:else if f && a.what === 'give'}
+        {@const to = session.players.find((x) => x.id === a.to)?.name ?? 'them'}
+        <InlineAsk
+          text="How many {label(f)} does {name} give {to}?"
+          field="How many"
+          number
+          value="1"
+          ok="Give"
+          onok={(v) => give(f.id, a.to, howMany(v))}
+          oncancel={() => (ask = null)}
+        />
+      {:else if f && a.what === 'drop'}
+        <InlineAsk
+          text="How many {label(f)} does {name} drop here?"
+          field="How many"
+          number
+          value="1"
+          ok="⬇ Drop"
+          onok={(v) => drop(f.id, howMany(v))}
+          oncancel={() => (ask = null)}
+        />
+      {:else if f && a.what === 'set'}
+        <!-- (Not the count it has: in one window the panel is on stream, and this box is for the new one.) -->
+        <InlineAsk
+          text="{name}’s new {label(f)}:"
+          field="{name}’s {label(f)}"
+          number
+          ok="✎ Set"
+          onok={(v) => {
+            // (Set first: `f` is worked out from the ask, which closing clears.)
+            const t = f;
+            ask = null;
+            if (v.trim() && Number.isFinite(Number(v))) set(t, v);
+          }}
+          oncancel={() => (ask = null)}
+        />
+      {:else if f && a.what === 'move'}
+        <InlineAsk
+          text={a.text}
+          ok="Move"
+          onok={() => {
+            // (Read before closing: `a` and `f` are worked out from the ask, which closing clears.)
+            const [from, t] = [a.from, f];
+            ask = null;
+            say(moveToken(game, session, from, p.id, t, 1, viewer));
+          }}
+          oncancel={() => (ask = null)}
+        />
+      {/if}
+    </div>
   {/if}
 </div>
 
@@ -525,7 +571,7 @@
   .sn::-webkit-inner-spin-button {
     display: none;
   }
-  .st .tiny {
+  .tk .tiny {
     padding: 1px 4px;
   }
   .txt {
@@ -536,41 +582,39 @@
     font-size: 12px;
     padding: 1px 6px;
   }
-  /* An item: a chip with its buttons. */
-  .it {
+  /* A token: a chip, its face then − n ＋ (and ▾ for its menu). */
+  .tk {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     max-width: 100%;
     padding: 1px 2px 1px 8px;
     border: 1px solid var(--border);
     border-radius: 999px;
   }
-  .it .nm[draggable='true'] {
+  .tk .k[draggable='true'] {
     cursor: grab;
   }
-  .qty {
-    width: 44px;
-    padding: 0 3px;
+  .tk img {
+    height: 18px;
+    width: 18px;
+    object-fit: contain;
+    vertical-align: middle;
+    margin-right: 2px;
   }
-  /* A long name is cut short (it's in full in its tooltip). */
-  .nm {
-    min-width: 30px;
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .tk .em {
+    margin-right: 2px;
   }
-  .acts {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    min-width: 0;
+  .worn {
+    opacity: 0.8;
   }
-  /* A long player name never widens the chip (the Give → list gets narrower). */
-  .give {
-    min-width: 0;
-    max-width: 90px;
+  .held-n {
+    min-width: 18px;
+    text-align: center;
+    opacity: 0.85;
+  }
+  .more {
+    padding: 1px 3px;
   }
   .add {
     max-width: 130px;

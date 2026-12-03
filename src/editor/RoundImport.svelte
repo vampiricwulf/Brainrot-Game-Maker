@@ -1,6 +1,6 @@
 <!--
   Import rounds…: the rounds and 🎭 deals of another game, to tick and bring in (the rounds with their worlds, wheels,
-  items and files; a deal with the wheel it draws from). One step.
+  tokens and files; a deal with the wheel it draws from). One step.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -93,7 +93,7 @@
       <p class="hint" data-import-hint>
         Tick the {deals.length ? (source.rounds.length ? 'rounds and 🎭 deals' : '🎭 deals') : 'rounds'} to bring in. What they use comes along: {source.rounds
           .length
-          ? 'RPG worlds, wheels, dice, stats, items, shops and files'
+          ? 'RPG worlds, wheels, dice, tokens, stats, shops and files'
           : 'the wheel each deal draws from, and files'}. That game’s 🤫 Cards tab, sounds and theme stay in it.
       </p>
       <div class="list">

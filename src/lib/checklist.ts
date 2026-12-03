@@ -123,6 +123,27 @@ function inline(name: string, details: string[]): string | null {
 }
 
 /**
+ * A grouped line's tooltip in the stream's words (▶ Play's ✅ Before you start, on stream in one window), from the host's
+ * `line` and the same line in the stream's words (`quiet`): none for a line that isn't grouped, and none for a 🔒
+ * token's (its reasons all say "check its settings", so one entry there): like one with a single thing wrong, so
+ * whether it has more never shows. ([]: no tooltip, never the host's words.)
+ */
+export function quietTooltip(line: Pick<ChecklistLine, 'details'>, quiet: Pick<ChecklistLine, 'details'> | undefined): string[] | undefined {
+  if (line.details.length < 2) return undefined;
+  return quiet && quiet.details.length < 2 ? [] : quiet?.details;
+}
+
+/**
+ * A line's 🗜 Make smaller in ▶ Play's ✅ Before you start, from its file and whether that page is on stream (one
+ * window): none on a 🔒 token's line there (`fix` its tab, `quiet` its words for viewers), whatever level the file's
+ * own note had, as it would say the token's Spend button sends a card with a file (tokens spec §2). The editor's
+ * checklist still has it.
+ */
+export function shownShrink(c: { shrink?: string; quiet?: string; fix?: string }, onStream: boolean): string | undefined {
+  return onStream && c.quiet && c.fix === 'stats' ? undefined : c.shrink;
+}
+
+/**
  * The checklist's lines: a round's problems make one line ("Jeopardy!: 30 clues to finish"), and so do the tiebreaker's,
  * the rest one each. A board's line goes to its first unfinished tile (else its first nameless category), the
  * tiebreaker's to its first empty side.
@@ -130,6 +151,10 @@ function inline(name: string, details: string[]): string | null {
 export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[] {
   const lines: ChecklistLine[] = [];
   const byRound = new Map<number, ChecklistLine>();
+  // (A 🔒 token's problems, each with the same quiet words ("🔒 Token 2: check its settings"): one line, as the spec has
+  // it, so how many there are never says what kind it is. By the token, alike whichever words the lines are in, so the
+  // host's and the stream's lists stay line for line.)
+  const byToken = new Map<string, ChecklistLine>();
   let tiebreaker: ChecklistLine | undefined;
   for (const p of problems) {
     const round = typeof p.tab === 'number' ? game.rounds[p.tab] : undefined;
@@ -145,9 +170,26 @@ export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[]
       if (p.level === 'warn') tiebreaker.level = 'warn';
       continue;
     }
+    const token = p.quiet && p.tab === 'stats' && p.place?.tab === 'stats' && p.place.stat ? p.place.stat : undefined;
+    const had = token ? byToken.get(token) : undefined;
+    if (had) {
+      // (Words said already aren't listed again: in the stream's list they're all the same.)
+      if (!had.details.includes(p.text)) had.details.push(p.text);
+      if (p.shrink && !had.shrink?.includes(p.shrink)) had.shrink = [...(had.shrink ?? []), p.shrink];
+      for (const id of p.convert ?? []) if (!had.convert?.includes(id)) had.convert = [...(had.convert ?? []), id];
+      if (p.sameAsAnswer && p.place && !had.answerCard) had.answerCard = p.place;
+      // (A warning after only notes: the line says the warning, and its file comes first.)
+      if (p.level === 'warn' && had.level !== 'warn') {
+        had.level = 'warn';
+        had.text = p.text;
+        if (p.shrink) had.shrink = [p.shrink, ...(had.shrink ?? []).filter((s) => s !== p.shrink)];
+      }
+      continue;
+    }
     if (!round) {
       lines.push({ text: p.text, level: p.level, tab: p.tab, details: [p.text], place: p.place, ...(p.starter ? { starter: true } : {}), ...shrink });
       if (p.tab === 'tiebreaker') tiebreaker = lines[lines.length - 1];
+      if (token) byToken.set(token, lines[lines.length - 1]);
       continue;
     }
     const line = byRound.get(p.tab as number);

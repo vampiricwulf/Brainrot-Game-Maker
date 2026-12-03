@@ -177,7 +177,7 @@ export function addRoundItems(
     // (Up here, under the kinds, so a short window shows them: they bring in what the author already has.)
     {
       label: '📥 Import rounds…',
-      hint: 'From another game’s .brainrot file (or its play-only web page), with their worlds, wheels, items and files; its 🎭 deals too, with their wheels',
+      hint: 'From another game’s .brainrot file (or its play-only web page), with their worlds, wheels, tokens and files; its 🎭 deals too, with their wheels',
       onclick: importRounds,
     },
     {

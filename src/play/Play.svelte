@@ -246,8 +246,10 @@
   import PlayerStarts from '../editor/PlayerStarts.svelte';
   import StartsSecretNote from '../editor/StartsSecretNote.svelte';
   import { ownStartsSet } from './roster';
-  import { playerFields, syncGains } from '../lib/toolset';
+  import { playerFields, settleGains } from '../lib/toolset';
+  import { liveGame, maskedTokenLabel, tokenHeading, tokenOf } from '../lib/tokens';
   import { panelViewer, statWhere } from '../lib/visibility';
+  import { lockSeatsHint } from '../lib/phonesheet';
   import GameRules from './GameRules.svelte';
   import RoundRulesFields from '../editor/RoundRulesFields.svelte';
   import { roundOverrides, roundRulesTip } from '../lib/rulesgist';
@@ -303,9 +305,9 @@
     bigObject,
     counterMenu,
     droppedFile,
-    dropEntry,
+    dropHere,
     everythingOn,
-    giveEntry,
+    giveTo,
     joinPartyNow,
     moveGroup,
     moveObject,
@@ -347,7 +349,7 @@
     setTurn,
   } from './boardgame/bgops';
   import { boardEdit, setEditing } from './boardgame/boardedit.svelte';
-  import { partnerUpVerbs, playerMenu, revealVerbs, type SeatPhone } from './playermenu';
+  import { partnerUpVerbs, playerMenu, revealVerbs, spendQuestion, type SeatPhone } from './playermenu';
   import PlayerCard, { playerCards } from './rpg/PlayerCard.svelte';
   import PlayersTools from './rpg/PlayersTools.svelte';
   import { editScreen } from './rpg/screenedit.svelte';
@@ -497,15 +499,16 @@
   let amountOpen = $state(false);
   let amount = $state<number | null>(ddUp ? (ddUp.wager ?? null) : untrack(() => currentClueInfo(session, game)?.value ?? null));
   let showLog = $state(false);
-  /** The game has counters or items: the toolset (stats & items, sheets) is in every round. */
-  const toolsetOn = $derived(!!(game.statFields?.length || game.items?.length));
+  /** The game has tokens or stats (or the show made some up): the toolset (tokens & stats, sheets) is in every round. */
+  const toolsetOn = $derived(!!(game.statFields?.length || session.madeUp?.length));
   /**
-   * 👥 Players shows each player's stats and items under their row (their card): in a game with counters or items, and
-   * in RPG and board game rounds (knocked out, their avatar, made-up items). The 1-9 keys and the round's box pick who.
+   * 👥 Players shows each player's tokens and stats under their row (their card): in a game with tokens or stats, and
+   * in RPG and board game rounds (knocked out, their avatar, tokens made up for the show). The 1-9 keys and the round's
+   * box pick who.
    */
   const cardsOn = $derived(toolsetOn || session.phase === 'rpg' || session.phase === 'boardgame');
   /**
-   * 👥 Players, open at a player's card (I, or 👥 Their stats & items on their menu): it scrolls to it and flashes. (In
+   * 👥 Players, open at a player's card (I, or 👥 Their tokens & stats on their menu): it scrolls to it and flashes. (In
    * a round with no cards, just 👥 Players.)
    */
   function openCards(who?: string): void {
@@ -1472,14 +1475,30 @@
     // has none.) Misses cost nothing: a wrong one takes nothing (− Deduct with no question up still does).
     const judged = awardVerdict(sign, session.phase, toolOverlay(app.live), !!bgQuestion && bgQuestion.turn === bgAmountKey);
     const free = !missCounts(sign, judged, missesFreeNow(game, session));
+    // (🎁 What a switch to ✔ didn't give, as ✔ says it: "Bob has Mario: not given".)
+    const notes: string[] = [];
     const switched =
       verdict && ids.length === 1 && session.phase === 'clue' && info
-        ? switchVerdict(session, game, ids[0], info.clue.id, partner?.at ?? markSince, sign > 0, zero ? 0 : amt!, reasonNow(), batch)
+        ? switchVerdict(
+            session,
+            game,
+            ids[0],
+            info.clue.id,
+            partner?.at ?? markSince,
+            sign > 0,
+            zero ? 0 : amt!,
+            reasonNow(),
+            batch,
+            undefined,
+            undefined,
+            notes,
+          )
         : null;
+    if (notes.length) toast(notes.join(' · '), 3000);
     const events = switched ?? scoreInto(sign, ids, zero ? 0 : amt!, batch, free);
     // 🎁 Right on a board clue: what the clue also gives (once each per opening; a switch gave it already).
     // (A partner clue's describer, either way: never theirs, even switched once it's closed.)
-    if (judged === 'right' && session.phase === 'clue' && info && !switched) attachGains(session, game, events, partner?.at ?? markSince);
+    if (judged === 'right' && session.phase === 'clue' && info && !switched) giveRewards(events, partner?.at ?? markSince);
     else if (session.phase === 'clue' && info) stampNoReward(session, events);
     if (events.length) playCue(app.live, game, sign > 0 ? 'right' : 'wrong');
     // A Daily Double's own player wrong: nobody else answers it, so its clock is done too (no TIME'S UP after).
@@ -1512,7 +1531,7 @@
     // pop it switches (two pops, ✔ then ✘, side by side at the foot read as two verdicts).
     if (switched) app.live.pops = app.live.pops.filter((x) => !x.playerId || !ids.includes(x.playerId));
     const shown = events;
-    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged, game)) pop(p);
+    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged, liveGame(game, session))) pop(p);
     // Screen readers: what changed, and where that leaves each player.
     for (const e of shown) {
       const total = formatPoints(score(session, e.playerId), sym);
@@ -1531,14 +1550,26 @@
     selected = next ? [next] : still ? [still] : [];
   }
 
-  // 🎁 The items question rewards gave follow the score log (ScoreEvent.gain): given when a right answer counts, taken back
-  // when it's undone, switched, turned off in 📜 Log or moved, whatever did it (syncGains: once each). A note for what
-  // couldn't be taken back.
+  /**
+   * 🎁 What a right answer on the clue also gives (attachGains), with a note for what wasn't given ("Bob has Mario: not
+   * given"; "a token: not given" in the panel's words).
+   */
+  function giveRewards(events: Parameters<typeof attachGains>[2], since: number): void {
+    const notes: string[] = [];
+    attachGains(session, game, events, since, notes);
+    if (notes.length) toast(notes.join(' · '), 3000);
+  }
+
+  // 🎁 The tokens question rewards gave follow the score log (ScoreEvent.gain): counted while a right answer counts, not
+  // when it's undone, switched, turned off in 📜 Log or moved, whatever did it. What the player had spent since isn't
+  // taken back (settleGains: idempotent), with a note for the host.
   $effect(() => {
-    void session.scoreLog.map((e) => (e.gain?.items ? `${e.id}${e.undone ? '-' : '+'}` : '')).join('');
-    void Object.keys(session.granted ?? {}).join();
+    void session.scoreLog.map((e) => (e.gain?.stats?.length ? `${e.id}${e.undone ? '-' : '+'}` : '')).join('');
+    void Object.keys(session.keptGains ?? {}).join();
+    void JSON.stringify(session.droppedGains ?? {});
+    void JSON.stringify(session.cutGains ?? {});
     untrack(() => {
-      const notes = syncGains(game, session, panelViewer(!dual));
+      const notes = settleGains(game, session, panelViewer(!dual));
       if (notes.length) toast(notes.join(' · '));
     });
   });
@@ -1660,7 +1691,7 @@
     const picked = session.scoreLog.some((e) => !e.undone && e.clueId === clueId && (e.right ?? e.delta > 0));
     const batch = newId();
     const right = scoreInto(1, plan.right, amt, batch);
-    attachGains(session, game, right, markSince);
+    giveRewards(right, markSince);
     const wrong = scoreInto(-1, plan.wrong, amt, batch, !missCounts(-1, 'wrong', missesFreeNow(game, session)));
     const events = [...right, ...wrong];
     if (!events.length) return;
@@ -1669,7 +1700,7 @@
       [right, 'right'],
       [wrong, 'wrong'],
     ] as const)
-      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v, game)) pop(p);
+      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v, liveGame(game, session))) pop(p);
     // (Each player's name and total, never what they picked.)
     for (const e of events)
       announce(
@@ -2106,6 +2137,8 @@
     onnextgame: () => onnextgame?.(),
   });
   const phonesOn = $derived(phones.phonesOn);
+  /** 🔒 Lock seats so players can't switch seats and peek: a game with holder-only tokens, its room's seats open (§8). */
+  const lockHint = $derived(lockSeatsHint(game, session, phonesOn));
   /**
    * A room started again mid-game (the last one lost or closed): the seats whose phone isn't in it yet. Their phones say
    * the room closed, with a box for the new code from the stream: the 📱 chip offers 📺 Show the new code.
@@ -2359,7 +2392,7 @@
   }
   /**
    * A click on the stage (the host's copy of it): what it does now is stageclick.ts's to say, from the moment: the blue
-   * button's step through the check, the stage's own job at once (a wheel spins, landed dice move the token, a partner
+   * button's step through the check, the stage's own job at once (a wheel spins, landed dice move the piece, a partner
    * clue's clock starts), or words for the status line ("Last slide: click again…").
    */
   function stageAct(a: StageAction): void {
@@ -2547,7 +2580,7 @@
   /**
    * A click on what's over the stage (or N with the controls hidden, as a click): spin or roll it if that hasn't happened
    * yet, a pop-up's answer, otherwise the blue button's step that puts it away (through the check: a score effect not
-   * given, a wheel on "Spin again"); a board game's landed dice move the token.
+   * given, a wheel on "Spin again"); a board game's landed dice move the piece.
    */
   function overlayPrimary(byKey = false): void {
     doClick('overlay', stageClick(clickNow('overlay')), byKey);
@@ -3945,8 +3978,21 @@
     return describeStep(session, events, sym, !dual, game);
   }
 
-  /** One Redo, back the way the Undos went. Returns what it brought back, or null with nothing to redo. */
-  function redoOnce(): string | null {
+  /**
+   * 🎁 Rewards settled now (settleGains, as the effect would just after), so what a Redo says of the step never names a
+   * part it leaves out: its notes, said with it (" · Bob has Mario: not given"), or '' (into `into` instead, given).
+   */
+  const settleNow = (into?: string[]): string => {
+    const notes = settleGains(game, session, panelViewer(!dual));
+    if (into) return (into.push(...notes), '');
+    return notes.length ? ` · ${notes.join(' · ')}` : '';
+  };
+
+  /**
+   * One Redo, back the way the Undos went. Returns what it brought back, or null with nothing to redo. (`notes`: what
+   * settling the rewards said goes there, not into the words: ↷ Redo to here says them once, after.)
+   */
+  function redoOnce(notes?: string[]): string | null {
     // (An item being dragged: the drag ends first, as its own step. A new step leaves nothing to redo.)
     endStageDrag();
     followPasses();
@@ -3978,7 +4024,8 @@
     stealFollow(events);
     buzzFollow(events, false);
     timerFollow(events, false);
-    return after(events.length ? describeStep(session, events, sym, !dual, game) : null);
+    const left = settleNow(notes);
+    return after(events.length ? `${describeStep(session, events, sym, !dual, game)}${left}` : null);
   }
 
   function doUndo(): void {
@@ -4049,14 +4096,16 @@
     stealFollow(events);
     buzzFollow(events, false);
     timerFollow(events, false);
-    toast(`Redid ${describeStep(session, events, sym, !dual, game)}`);
+    const left = settleNow();
+    toast(`Redid ${describeStep(session, events, sym, !dual, game)}${left}`);
   }
 
   /** 🕘 History's ↷ Redo to here: redo until that row is back. */
   function redoUpTo(row: TimelineRow): void {
     let n = 0;
-    while (stillUndone(session, row) && n < 1000 && redoOnce()) n++;
-    if (n) toast(`Redid ${n} step${n === 1 ? '' : 's'} (up to ${clock(row.ts)})`);
+    const notes: string[] = [];
+    while (stillUndone(session, row) && n < 1000 && redoOnce(notes)) n++;
+    if (n) toast(`Redid ${n} step${n === 1 ? '' : 's'} (up to ${clock(row.ts)})${notes.length ? ` · ${notes.join(' · ')}` : ''}`);
   }
 
   // ---------- RPG rounds ----------
@@ -4205,7 +4254,7 @@
     rpgSelObjects = rpgSelObjects.includes(id) ? rpgSelObjects.filter((x) => x !== id) : [...rpgSelObjects, id];
   }
 
-  /** An item or a pile of currency on the stage was dropped on a player: they pick it up. */
+  /** A pile of tokens on the stage was dropped on a player: they pick it up. */
   function objectPicked(id: string, playerId: string): void {
     const found = objectAt(game, session, id);
     if (!found) return;
@@ -4220,9 +4269,9 @@
     if (rpgObject === id) rpgObject = null;
   }
 
-  // ---------- Dragging an inventory item from a player's card onto the stage ----------
+  // ---------- Dragging a token from a player's card or score plate onto the stage ----------
 
-  /** The player an item dragged over the stage would go to (their avatar, token or card on the stats strip). */
+  /** The player a token dragged over the stage would go to (their avatar, piece, score plate or card on the stats strip). */
   const itemTo = (e: DragEvent) => (e.target as HTMLElement).closest<HTMLElement>('[data-player-id]')?.dataset.playerId;
 
   function itemOver(e: DragEvent): void {
@@ -4240,10 +4289,10 @@
     dragDone();
     if (!d) return;
     e.preventDefault();
-    // (One window: a secret item's toast says “an item”, as its step does there.)
+    // (One drag, one step Ctrl+Z takes back. One window: a 🔒 token's toast says “a token”, as its step does there.)
     const said = to
-      ? to !== d.from && giveEntry(game, session, d.from, to, d.entryId, d.n, !dual)
-      : dropEntry(game, session, d.from, d.entryId, d.n, stagePoint(e), !dual);
+      ? to !== d.from && giveTo(game, session, d.from, to, d.entryId, d.n, !dual)
+      : dropHere(game, session, d.from, d.entryId, d.n, stagePoint(e), !dual);
     if (said) toast(said, 3000);
   }
 
@@ -4281,6 +4330,7 @@
         openCard: (who) => ((hideControls = false), openCards(who)),
         nextPicker: nextPickerNow,
         setStat: (who, fieldId) => ((hideControls = false), (statAsk = { field: fieldId, player: who })),
+        askSpend: (who, fieldId) => ((hideControls = false), (statAsk = null), (spendAsk = { field: fieldId, player: who })),
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
@@ -4321,29 +4371,52 @@
       letBack: !on && roomCanFree() && Date.now() - (remote.kicked[id] ?? -Infinity) < KICK_BLOCK_MS,
       free: () => kickPhone(id, true),
       letIn: () => kickPhone(id, true),
-      kick: () => ((hideControls = false), (partners.keepAsk = null), (kickAsk = id)),
+      kick: () => ((hideControls = false), (partners.keepAsk = null), (spendAsk = null), (kickAsk = id)),
     };
   }
   /**
-   * ✎ Set… a counter (a game plate's menu, the tools row's 🏦 chip, a player's menu): its new value, asked in the panel's
-   * strip (`player`: whose, left out for a game's or opponent's; null: not asking).
+   * ✎ Set… a token (a game plate's menu, the tools row's 🏦 chip, a player's menu): its new value, asked in the panel's
+   * strip (`player`: whose, left out for a game's or opponent's; null: not asking). In one window a 🔒 one is "🔒 Token 2".
    */
   let statAsk = $state<{ field: string; player?: string } | null>(null);
   const statQuestion = $derived.by<HostAsk | null>(() => {
-    const f = statAsk ? game.statFields?.find((x) => x.id === statAsk?.field) : undefined;
+    const f = statAsk ? tokenOf(game, session, statAsk.field) : undefined;
     const who = statAsk?.player ? session.players.find((p) => p.id === statAsk?.player) : undefined;
     if (!f || (statAsk?.player && !who)) return null;
+    const nm = maskedTokenLabel(liveGame(game, session), f, panelViewer(!dual), who ? tokenHeading(f) : counterName(f), who?.id);
     return {
-      text: who ? `${who.name}’s new ${f.name}:` : `${counterName(f)}’s new value:`,
-      field: who ? `${who.name}’s ${f.name}` : counterName(f),
+      text: who ? `${who.name}’s new ${nm}:` : `${nm}’s new value:`,
+      field: who ? `${who.name}’s ${nm}` : nm,
       // (Not the value it has: in one window the panel is on stream, and this box is for the new one.)
       ok: '✎ Set',
       onok: (v) => {
         statAsk = null;
-        if (v.trim() && Number.isFinite(Number(v))) setStatNow(game, session, who?.id ?? GAME_OWNER, f, Number(v));
+        const said = v.trim() && Number.isFinite(Number(v)) ? setStatNow(game, session, who?.id ?? GAME_OWNER, f, Number(v), panelViewer(!dual)) : null;
+        if (said) toast(said);
       },
       oncancel: () => (statAsk = null),
     };
+  });
+  /**
+   * ▶ Spend or use 🔒 Token 1 from a player's menu (one window): asked first in the panel's strip, as its chip's menu
+   * asks, so one that does nothing is never spent without a question (null: not asking).
+   */
+  let spendAsk = $state<{ field: string; player: string } | null>(null);
+  // (One question at a time in the strip: a ✎ Set…, a tile's keep question or a take-back asked since puts this one away,
+  // each by its own effect, so one still waiting never puts away a spend asked after it. ⛔ Kick puts it away itself.)
+  $effect(() => {
+    if (statAsk) untrack(() => (spendAsk = null));
+  });
+  $effect(() => {
+    if (partners.keepAsk) untrack(() => (spendAsk = null));
+  });
+  $effect(() => {
+    if (takeBackAsk) untrack(() => (spendAsk = null));
+  });
+  const spendAskQuestion = $derived.by<HostAsk | null>(() => {
+    const q = spendAsk ? spendQuestion({ game, session, selected, oneWindow: !dual }, spendAsk.player, spendAsk.field) : null;
+    if (!q) return null;
+    return { text: q.text, ok: q.ok, onok: () => ((spendAsk = null), q.onok()), oncancel: () => (spendAsk = null) };
   });
   /** ⛔ Kick from phone asked from a player's menu: it asks first, in the panel's strip (null: not asking). */
   let kickAsk = $state<string | null>(null);
@@ -5233,9 +5306,9 @@
     const playerId = t.closest<HTMLElement>('[data-player-id]')?.dataset.playerId;
     const spaceId = t.closest<HTMLElement>('[data-space]')?.dataset.space;
     if (playerId && session.players.some((p) => p.id === playerId)) return playerMenuAt(e);
-    // A game's or opponent's counter on the score bar: − 1, ＋ 1, ✎ Set… (asked in the panel's strip).
+    // A game's or opponent's token on the score bar: − 1, ＋ 1, ✎ Set… (asked in the panel's strip), 👁 Hide from the plates.
     const counterId = t.closest<HTMLElement>('[data-game-plate]')?.dataset.gamePlate;
-    const counter = counterId ? game.statFields?.find((f) => f.id === counterId) : undefined;
+    const counter = counterId ? tokenOf(game, session, counterId) : undefined;
     if (counter) {
       const items = counterMenu(game, session, counter, !dual, () => ((hideControls = false), (statAsk = { field: counter.id })));
       if (items.length) return showMenu(e, items);
@@ -6438,7 +6511,7 @@
             {startsNote}
             startsSet={ownStartsSet(
               game.players,
-              playerFields(game).filter((f) => wantAudience || statWhere(f) !== 'hidden'),
+              playerFields(game).filter((f) => wantAudience || (statWhere(f) !== 'hidden' && statWhere(f) !== 'holder')),
             )}
           />
           {#if keyedOut.length && game.theme?.stageBg}
@@ -6487,6 +6560,7 @@
             onkick={kickPhone}
             onclose={closePhoneRoom}
             onlock={lockSeats}
+            {lockHint}
             onkickmember={kickTeamMember}
             onmove={moveTeamMember}
             onsetup={app.playerOnly ? undefined : () => (pregame.showSettings = true)}
@@ -6993,7 +7067,7 @@
         onslide={slideStep}
         onback={() => back()}
         oncancelclue={cancelClue}
-        askcancel={stageAsk ?? statQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
+        askcancel={stageAsk ?? statQuestion ?? spendAskQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
         onreopen={reopenTile}
         onanswerkey={(save) => void answerKey(save)}
         onundo={doUndo}
@@ -7107,6 +7181,7 @@
               onreject={rejectPhone}
               onkick={kickPhone}
               onlock={lockSeats}
+              {lockHint}
               onkickmember={kickTeamMember}
               onmove={moveTeamMember}
               notBack={notBack.map((id) => playerName(session, id))}
@@ -7158,7 +7233,7 @@
          the players' cards have the room (a few in sight at once on a laptop). -->
     {@const them = pregameTeams ? 'teams' : 'players'}
     {@const about = cardsOn
-      ? `Add, remove, rename, recolor and reorder ${them}; give and take their stats and items. Scores: click one in the host panel, or ✎ Set the score… on their menu.`
+      ? `Add, remove, rename, recolor and reorder ${them}; give and take their tokens and stats. Scores: click one in the host panel, or ✎ Set the score… on their menu.`
       : `Add, remove, rename or recolor ${them}. To change a score, click it in the host panel.`}
     <!-- Every click, change or dropped row (a player dragged to a new place) in here ends a step (see commitRoster, in host/midgame.svelte.ts). -->
     <div
@@ -7207,7 +7282,7 @@
           onraise={game.settings.maxPlayers < MAX_PLAYERS ? raiseMost : undefined}
         >
           {#snippet below(id)}
-            <!-- Their stats and items, under their row (one window: on stream, as the card hides what it must). -->
+            <!-- Their tokens and stats, under their row (one window: on stream, as the card hides what it must). -->
             {@const pl = session.players.find((x) => x.id === id)}
             <!-- (In an RPG or board game round, with its world or board: ▶ Use moves them, ⬇ drops it on the screen.) -->
             {@const rpg = rpgNow(game, session)}
@@ -7388,7 +7463,7 @@
               <!-- (Its tooltip: what a grouped line stands for, in the words viewers may see. Its words describe the
                    line's buttons, so Fix › and 🎲 Place now say which check they're for: only the words shown, never
                    the tooltip's, as in one window this screen is on stream.) -->
-              <span id="pregame-check-{i}" title={(!wantAudience && c.quietDetails ? c.quietDetails : c.details)?.join('\n')}
+              <span id="pregame-check-{i}" title={(!wantAudience && c.quietDetails ? c.quietDetails : c.details)?.join('\n') || undefined}
                 >{c.level === 'warn' ? '' : 'ℹ '}{!wantAudience && c.quiet ? c.quiet : c.text}</span
               >
               {#if c.ddRound !== undefined}

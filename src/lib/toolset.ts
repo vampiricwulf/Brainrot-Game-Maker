@@ -1,5 +1,6 @@
-// The shared toolset every game mode can use (games-maker spec §5.1): player stats, inventories, shops and the
-// action log that makes all of it undoable. Pure functions over Game + Session, like session.ts.
+// The shared toolset every game mode can use (games-maker spec §5.1): player stats and tokens, shops and the action log
+// that makes all of it undoable. Pure functions over Game + Session, like session.ts. (tokens.ts is the UI's one way in
+// to tokens: it builds on what's here.)
 import { answerShowing, applyScore, backToBoard, clueMarks, clueName, finalNext, inSteps, revealsFollowRoster, score, stepOf, toggleReveal } from './session';
 import {
   formatPoints,
@@ -10,8 +11,6 @@ import {
   type BoardSpace,
   type FinalState,
   type Game,
-  type InventoryEntry,
-  type ItemDef,
   type OpenClue,
   type PartnerState,
   type RoundRules,
@@ -26,28 +25,52 @@ import {
   type WorldMap,
 } from './model';
 import { slideHolder } from './stageitems';
+import { gainParts } from './gains';
 import type { UndoStep } from './timeline';
 import type { Problem } from './validate';
 import { floored, type ScoreSource } from './rules';
 import { nextInTurn, pickerAfterClose, turnOrderOf } from './picker';
-import { itemSeenBy, itemWords, PANEL_VIEWER, shownItems, shownStats, STAGE_VIEWER, statSeenBy, type Viewer } from './visibility';
+import {
+  authored,
+  authoredTokenLabel,
+  fitOwnerAudience,
+  HOST_VIEWER,
+  liveGame,
+  MASK,
+  PANEL_VIEWER,
+  shownChoice,
+  shownStats,
+  STAGE_VIEWER,
+  statSeenBy,
+  tokenHeading,
+  tokenWords,
+  type Viewer,
+} from './visibility';
 
 export { ownerKey };
 
-// ---------- Stats ----------
+// ---------- Stats and tokens ----------
 
 export function statFields(game: Game): StatField[] {
   return game.statFields ?? [];
 }
 
-/** The stats each player (or team) has their own of. */
+/** The stats and tokens each player (or team) has their own of. */
 export function playerFields(game: Game): StatField[] {
   return statFields(game).filter((f) => !f.owner);
 }
 
-/** The game's and opponents' counters: one value each, whoever it's changed for (kept under GAME_OWNER). */
+/** The game's and opponents' tokens: one value each, whoever it's changed for (kept under GAME_OWNER). */
 export function gameFields(game: Game): StatField[] {
   return statFields(game).filter((f) => !!f.owner);
+}
+
+/**
+ * The tokens each player (or team) holds their own of: what a shop can charge, ⇄ Convert offers and a question can
+ * give (a game's or opponent's token is no one player's).
+ */
+export function playerTokens(game: Game): StatField[] {
+  return playerFields(game).filter((f) => f.type === 'number');
 }
 
 export function newStatField(name: string, type: StatField['type'] = 'number'): StatField {
@@ -61,25 +84,49 @@ export function newStatField(name: string, type: StatField['type'] = 'number'): 
   };
 }
 
-/** Ready-made fields offered when a game has none yet. */
-export const STAT_PRESETS: { label: string; make: () => StatField }[] = [
-  { label: '❤ HP (bar, 0–10)', make: () => ({ ...newStatField('HP'), start: 10, min: 0, max: 10, display: 'bar', color: '#e6194b' }) },
-  { label: '🪙 Gold (spent in shops)', make: () => ({ ...newStatField('Gold'), start: 10, min: 0, currency: true, symbol: '🪙', color: '#ffcc00' }) },
-  { label: '💪 Power', make: () => ({ ...newStatField('Power'), start: 1 }) },
-  { label: '🏷 Status (tags)', make: () => ({ ...newStatField('Status', 'tags'), audience: 'hud' }) },
-  { label: '📝 Class (text)', make: () => ({ ...newStatField('Class', 'text'), audience: 'sheet' }) },
-  // (Forge Phase 1: counters on the score plates, for any round.)
+/** A token held like a thing (seen on the player sheet, from 0, never below). */
+const held = (name: string, symbol: string, more: Partial<StatField> = {}): StatField => ({
+  ...newStatField(name),
+  min: 0,
+  symbol,
+  audience: 'sheet',
+  ...more,
+});
+
+/**
+ * Ready-made tokens, then stats, offered in 💠 Tokens & stats (`token`: one for the Tokens list). Gold stays the second
+ * (samples.ts).
+ */
+export const STAT_PRESETS: { label: string; token: boolean; make: () => StatField }[] = [
   {
     label: '🎟 Tickets (on the plates)',
-    make: () => ({ ...newStatField('Tickets'), min: 0, currency: true, symbol: '🎟', color: '#f58231', neverDown: true, onPlates: true }),
+    token: true,
+    make: () => ({ ...newStatField('Tickets'), min: 0, symbol: '🎟', color: '#f58231', neverDown: true, onPlates: true }),
   },
+  { label: '🪙 Gold', token: true, make: () => ({ ...newStatField('Gold'), start: 10, min: 0, symbol: '🪙', color: '#ffcc00' }) },
   {
     label: '❤ Lives (hearts, on the plates)',
+    token: true,
     make: () => ({ ...newStatField('Lives'), start: 3, min: 0, max: 3, display: 'hearts', color: '#e6194b', onPlates: true }),
   },
-  { label: '🏦 Pot (the game’s)', make: () => ({ ...newStatField('Pot'), min: 0, symbol: '🏦', color: '#ffcc00', owner: 'game', onPlates: true }) },
+  { label: '❤ HP (bar, 0–10)', token: true, make: () => ({ ...newStatField('HP'), start: 10, min: 0, max: 10, display: 'bar', color: '#e6194b' }) },
+  { label: '💪 Power', token: true, make: () => ({ ...newStatField('Power'), start: 1 }) },
+  { label: '🧪 Potion', token: true, make: () => held('Potion', '🧪', { price: 5, spendCost: 1, onPlates: true }) },
+  { label: '⛑ Helmet (worn)', token: true, make: () => held('Helmet', '⛑', { price: 10, spendCost: 0, wearable: { slot: 'head' } }) },
+  { label: '⚔ Sword (worn)', token: true, make: () => held('Sword', '⚔', { price: 8, spendCost: 0, wearable: { slot: 'hand' } }) },
+  {
+    label: '🍄 Character (one of a kind, with a picture)',
+    token: true,
+    make: () => held('Character', '🍄', { max: 1, unique: true, onPlates: true }),
+  },
+  {
+    label: '🏦 Pot (the game’s)',
+    token: true,
+    make: () => ({ ...newStatField('Pot'), min: 0, symbol: '🏦', color: '#ffcc00', owner: 'game', onPlates: true }),
+  },
   {
     label: '👹 Boss HP (an opponent’s)',
+    token: true,
     make: () => ({
       ...newStatField('HP'),
       start: 20,
@@ -92,41 +139,61 @@ export const STAT_PRESETS: { label: string; make: () => StatField }[] = [
       onPlates: true,
     }),
   },
+  { label: '🏷 Status (tags)', token: false, make: () => ({ ...newStatField('Status', 'tags'), audience: 'hud' }) },
+  { label: '📝 Class (text)', token: false, make: () => ({ ...newStatField('Class', 'text'), audience: 'sheet' }) },
 ];
+
+/** What only a token has (a number): a stat of another kind has none of it. */
+const TOKEN_KEYS = ['icon', 'description', 'hostNotes', 'price', 'wearable', 'onUse', 'spendCost', 'unique'] as const;
+/** What only a player's token can have (tokens spec §3): a game's or an opponent's is never worn, spent, sold or one of a kind. */
+const PLAYER_ONLY = ['price', 'wearable', 'onUse', 'spendCost', 'unique'] as const;
 
 /**
  * A stat's kind changed (the editor's Kind): its start, and the players' own starts, were of the old kind (10 gold would
  * start every player ticked as a Yes/no), so they go back to the new kind's default; and what the new kind can't have
- * goes, as loading the game would drop it (never goes down: numbers; on the plates: numbers and Yes/no).
+ * goes, as loading the game would drop it (never goes down and a token's own fields: numbers; on the plates: numbers
+ * and Yes/no).
  */
 export function setStatType(game: Game, f: StatField, type: StatField['type']): void {
   if (type === f.type) return;
   f.type = type;
   delete f.start;
   for (const p of game.players) if (p.stats && f.id in p.stats) delete p.stats[f.id];
-  if (type !== 'number') delete f.neverDown;
+  if (type !== 'number') {
+    delete f.neverDown;
+    for (const k of TOKEN_KEYS) delete f[k];
+  }
   if (type !== 'number' && type !== 'checkbox') delete f.onPlates;
 }
 
 /**
- * Whose a stat is (the editor's Owner): each player's or team's own (`undefined`), the game's, or an opponent's. Only an
- * opponent's keeps a name; a shop that charged it charges as if it named none (one value isn't anyone's to spend).
+ * Whose a token is (the editor's Owner): each player's or team's own (`undefined`), the game's, or an opponent's. Only an
+ * opponent's keeps a name. A game's or an opponent's (one value, nobody's to spend) loses what only a player's can have
+ * (worn, spent, sold, one of a kind, only its holder seeing it); a shop that charged it charges points, and none sells it.
  */
 export function setStatOwner(game: Game, f: StatField, owner: StatField['owner']): void {
   if (owner) f.owner = owner;
   else delete f.owner;
   if (owner !== 'opponent') delete f.opponent;
-  if (owner) for (const s of game.shops ?? []) if (s.currency === f.id) delete s.currency;
+  if (!owner) return;
+  for (const k of PLAYER_ONLY) delete f[k];
+  fitOwnerAudience(f);
+  for (const s of game.shops ?? []) {
+    if (s.currency === f.id) s.currency = SCORE_CURRENCY;
+    if (s.stock.some((x) => x.item === f.id)) s.stock = s.stock.filter((x) => x.item !== f.id);
+  }
 }
 
 function defaultValue(f: StatField): StatValue {
+  // (One of a kind starts with nobody: a Start of 1 would give every player one.)
+  if (f.type === 'number' && f.unique && !f.owner) return 0;
   if (f.start !== undefined) return Array.isArray(f.start) ? [...f.start] : f.start;
   return f.type === 'number' ? 0 : f.type === 'checkbox' ? false : f.type === 'tags' ? [] : '';
 }
 
 /**
  * A player's value for a field: set during the game, else the game's value for them, else the field's start. A game or
- * opponent counter has one value, whoever it's asked for (a player's own start doesn't count).
+ * opponent token has one value, whoever it's asked for (a player's own start doesn't count).
  */
 export function statValue(game: Game, session: Session, playerId: string, field: StatField): StatValue {
   const base = baseValue(game, session, playerId, field);
@@ -139,31 +206,48 @@ export function statValue(game: Game, session: Session, playerId: string, field:
 function baseValue(game: Game, session: Session, playerId: string, field: StatField): StatValue {
   const v = session.stats?.[ownerKey(field, playerId)]?.[field.id];
   if (v !== undefined) return v;
+  if (field.type === 'number' && field.unique && !field.owner) return uniqueStarter(game, field) === playerId ? 1 : 0;
   const t = field.owner ? undefined : game.players.find((p) => p.id === playerId)?.stats?.[field.id];
   return t !== undefined ? t : defaultValue(field);
 }
 
 /**
- * 🎁 How much the questions a player got right added to counter `fieldId` (ScoreEvent.gain), over the score changes
- * still counted. 0 with none.
+ * Who starts with one-of-a-kind token `f` (± Starting values): the first player in the game's list given 1 or more of
+ * it, and nobody else (one in the whole game); none: undefined.
  */
-export function gainSum(session: Pick<Session, 'scoreLog'>, playerId: string, fieldId: string): number {
+export function uniqueStarter(game: Pick<Game, 'players'>, f: Pick<StatField, 'id'>): string | undefined {
+  return game.players.find((p) => Number(p.stats?.[f.id]) >= 1)?.id;
+}
+
+/**
+ * 🎁 How much the questions a player got right added to token `fieldId` (ScoreEvent.gain), over the score changes still
+ * counted. 0 with none.
+ */
+export function gainSum(session: Pick<Session, 'scoreLog' | 'droppedGains' | 'cutGains'>, playerId: string, fieldId: string): number {
   let n = 0;
   for (const e of session.scoreLog) {
     if (e.undone || e.playerId !== playerId || !e.gain?.stats) continue;
-    for (const g of e.gain.stats) if (g.field === fieldId) n += g.amount;
+    for (const g of gainParts(session, e)) if (g.field === fieldId) n += g.amount;
   }
   return n;
 }
+
+export { gainParts } from './gains';
 
 export function statNumber(game: Game, session: Session, playerId: string, field: StatField): number {
   const v = statValue(game, session, playerId, field);
   return typeof v === 'number' ? v : Number(v) || 0;
 }
 
+/** The most of a token anyone holds: its max; a one-of-a-kind token's, 1. */
+export function tokenMax(f: Pick<StatField, 'max' | 'unique'>): number | undefined {
+  return f.unique ? Math.min(f.max ?? 1, 1) : f.max;
+}
+
 function clampNum(field: StatField, n: number): number {
   if (field.min !== undefined) n = Math.max(field.min, n);
-  if (field.max !== undefined) n = Math.min(field.max, n);
+  const max = tokenMax(field);
+  if (max !== undefined) n = Math.min(max, n);
   return n;
 }
 
@@ -176,9 +260,13 @@ export function setStat(session: Session, playerId: string, field: StatField, va
   putStat(session, playerId, field, clampStat(field, value));
 }
 
-/** Store a value as it is (not kept within the field's min and max), where the field keeps it (ownerKey). */
-function putStat(session: Session, playerId: string, field: StatField, v: StatValue): void {
+/**
+ * Store a value as it is (not kept within the field's min and max), where the field keeps it (ownerKey). A player's
+ * token they now have fewer of than they wear: the ones they don't wear went first (Session.worn).
+ */
+export function putStat(session: Session, playerId: string, field: StatField, v: StatValue): void {
   const key = ownerKey(field, playerId);
+  if (field.type === 'number' && !field.owner) fitWorn(session, playerId, field.id, Number(v) || 0);
   // (What questions gave is kept in the score log: only the rest is stored. See statValue.)
   const g = field.type === 'number' && !field.owner ? gainSum(session, playerId, field.id) : 0;
   if (g) v = (Number(v) || 0) - g;
@@ -198,10 +286,10 @@ export function addStat(game: Game, session: Session, playerId: string, field: S
   const before = statNumber(game, session, playerId, field);
   if (field.type !== 'number') return 0;
   const lo = Math.min(field.min ?? -Infinity, before);
-  const hi = Math.max(field.max ?? Infinity, before);
+  const hi = Math.max(tokenMax(field) ?? Infinity, before);
   const after = Math.min(hi, Math.max(lo, before + floored(Number(delta) || 0, before, field, source)));
   // No change, no write: a stat still at its start value isn't stored, and storing it would count as a change
-  // (an item's Use would be used up for nothing, and + at the max would log a step).
+  // (a spend would cost for nothing, and + at the max would log a step).
   if (after === before) return 0;
   putStat(session, playerId, field, after);
   return after - before;
@@ -209,16 +297,66 @@ export function addStat(game: Game, session: Session, playerId: string, field: S
 
 /** How much a player's number stat can still go up before its max (Infinity with no max). */
 export function statRoom(game: Game, session: Session, playerId: string, field: StatField): number {
-  return field.max === undefined ? Infinity : Math.max(0, field.max - statNumber(game, session, playerId, field));
+  const max = tokenMax(field);
+  return max === undefined ? Infinity : Math.max(0, max - statNumber(game, session, playerId, field));
 }
 
-/** The currency stats (shops charge them): the players' own (a shop never charges a game or opponent counter). */
-export function currencyFields(game: Game): StatField[] {
-  return playerFields(game).filter((f) => f.type === 'number' && f.currency);
+// ---------- Worn tokens and one of a kind ----------
+
+/** How many of a token a player wears (Session.worn): never more than they have. */
+export function wornCount(game: Game, session: Session, playerId: string, f: StatField): number {
+  const w = session.worn?.[playerId]?.[f.id] ?? 0;
+  return w > 0 ? Math.max(0, Math.min(w, statNumber(game, session, playerId, f))) : 0;
 }
 
-/** A stat a shop can charge: a number each player has their own of. */
-const chargeable = (f: StatField) => f.type === 'number' && !f.owner;
+/** Store how many of token `id` a player wears (0: none, left out). */
+export function setWorn(session: Session, playerId: string, id: string, n: number): void {
+  const k = Math.max(0, Math.floor(n) || 0);
+  if (!k) {
+    const row = session.worn?.[playerId];
+    if (!row || !(id in row)) return;
+    delete row[id];
+    if (!Object.keys(row).length) delete session.worn![playerId];
+    if (!Object.keys(session.worn!).length) delete session.worn;
+    return;
+  }
+  session.worn ??= {};
+  session.worn[playerId] ??= {};
+  session.worn[playerId][id] = k;
+}
+
+/** A player has `count` of token `id` now: they wear no more than that (the ones not worn go first). */
+function fitWorn(session: Session, playerId: string, id: string, count: number): void {
+  const w = session.worn?.[playerId]?.[id];
+  if (w !== undefined && w > Math.max(0, count)) setWorn(session, playerId, id, count);
+}
+
+/**
+ * Who holds one-of-a-kind token `f` now, other than `except` (a player's id; none: undefined). A player taken out of the
+ * game (removedPlayers) still holds theirs: it stays taken until they come back, so it's never two once they do.
+ */
+export function uniqueHolder(game: Game, session: Session, f: StatField, except?: string): string | undefined {
+  if (!f.unique || f.owner) return undefined;
+  return everyone(session).find((p) => p.id !== except && statNumber(game, session, p.id, f) >= 1)?.id;
+}
+
+/** The players in the game and those taken out of it (who keep what they hold). */
+const everyone = (session: Pick<Session, 'players' | 'removedPlayers'>) => [...session.players, ...(session.removedPlayers ?? [])];
+
+/** A holder's name, in the game or taken out of it ("Someone": gone). */
+export const holderName = (session: Pick<Session, 'players' | 'removedPlayers'>, id: string): string =>
+  everyone(session).find((p) => p.id === id)?.name ?? 'Someone';
+
+/**
+ * A one-of-a-kind token someone else holds, as a reward, a shop or a button that would give it says it isn't given
+ * ("Bob has Mario: not given"; for `viewer`, one it doesn't see: "a token: not given"). Null when it can be given.
+ */
+export function uniqueSkip(game: Game, session: Session, f: StatField, to: string, viewer: Viewer = HOST_VIEWER): string | null {
+  const holder = uniqueHolder(game, session, f, to);
+  if (!holder) return null;
+  if (!statSeenBy(f, viewer, holder)) return 'a token: not given';
+  return `${holderName(session, holder)} has ${f.name}: not given`;
+}
 
 /** The color a stat shows in on the stats strip: its own, else red for a bar or hearts, else the strip's white. */
 export function statColor(f: StatField): string {
@@ -235,182 +373,276 @@ export function formatStat(field: StatField, v: StatValue): string {
 
 // ---------- On the score plates (Forge Phase 1) ----------
 
-/** What a game or opponent counter is called on its chip, its plate and its menu: "Pot", "The Boss: HP". */
+/** What a game or opponent token is called on its chip, its plate and its menu: "Pot", "The Boss: HP". */
 export const counterName = (f: StatField): string => (f.owner === 'opponent' && f.opponent ? `${f.opponent}: ${f.name}` : f.name);
 
-/** One chip on a player's score plate's thin row: a counter on the plates ("🎟 2"), or an item they hold. */
+/**
+ * One chip on a player's score plate's thin row: a token on the plates ("🎟 2", "Mario" for one of a kind), or a ticked
+ * Yes/no stat on them, by its name. `what`: the token as a change to it is said ("🎟", "Mario").
+ */
 export type PlateThing =
-  | { kind: 'stat'; id: string; text: string; color?: string; n?: number }
-  | { kind: 'item'; id: string; item: string | null; name: string; icon?: string; qty: number };
+  | { kind: 'token'; id: string; what: string; text: string; n: number; icon?: string; color?: string; unique?: true }
+  | { kind: 'stat'; id: string; text: string; color?: string };
 
-/** A counter as its chip says it: "🎟 2" (its symbol, else its name), a ticked checkbox by its name (unticked: none). */
-function plateText(game: Game, session: Session, playerId: string, f: StatField): string | null {
-  const v = statValue(game, session, playerId, f);
-  if (f.type === 'checkbox') return v ? f.name : null;
-  return `${f.symbol || f.name} ${Number(v).toLocaleString()}`;
+/**
+ * Whether a token's chip shows when its holder has none: a plain count (🎟 0, hearts or a bar at 0) does; a token held
+ * like a thing (one that's spent, worn, sold or one of a kind: a Potion, a Helmet, Mario) only while they hold some.
+ */
+export function chipAtZero(f: StatField): boolean {
+  if (f.display === 'hearts' || f.display === 'bar') return true;
+  return !f.unique && !f.wearable && f.spendCost === undefined && !f.onUse?.length && f.price === undefined;
 }
 
 /**
  * What player `playerId`'s score plate shows on its thin row, as viewers see it (the plates are on stream, so the
- * stage's eyes even in the host's own window): the counters whose Shows puts them on the plates (not `skip`, the round's
- * headline), then what they hold. Never a host-only counter, a game or opponent counter (those have plates of their own)
- * or a 🔒 secret item (not even as "an item"). The game's "Plates show" can say items only, or nothing.
+ * stage's eyes even in the host's own window), as the show has the tokens (liveGame: one revealed on the plates shows):
+ * the tokens and Yes/no stats on the plates, in the game's order (not `skip`, the round's headline). Never a host-only
+ * or holder-only one, nor a game or opponent token (those have plates of their own). "Nothing but the score": none.
  */
 export function plateThings(game: Game, session: Session, playerId: string, skip?: string): PlateThing[] {
-  const show = game.settings.plates;
-  if (show === 'none') return [];
+  if (game.settings.plates === 'none') return [];
+  const live = liveGame(game, session);
   const out: PlateThing[] = [];
-  if (show !== 'items')
-    for (const f of shownStats(game, STAGE_VIEWER, 'sheet', playerId)) {
-      if (!f.onPlates || f.id === skip || (f.type !== 'number' && f.type !== 'checkbox')) continue;
-      const text = plateText(game, session, playerId, f);
-      if (text) out.push({ kind: 'stat', id: f.id, text, color: f.color, ...(f.type === 'number' && { n: statNumber(game, session, playerId, f) }) });
+  for (const f of shownStats(live, STAGE_VIEWER, 'sheet', playerId)) {
+    if (!f.onPlates || f.id === skip) continue;
+    if (f.type === 'checkbox') {
+      if (statValue(live, session, playerId, f)) out.push({ kind: 'stat', id: f.id, text: f.name, color: f.color });
+      continue;
     }
-  for (const e of shownItems(game, inventory(session, playerId), STAGE_VIEWER, playerId)) {
-    const def = itemDef(game, e.item);
-    out.push({ kind: 'item', id: e.id, item: e.item, name: entryName(game, e), icon: def?.icon, qty: e.qty });
+    if (f.type !== 'number') continue;
+    const n = statNumber(live, session, playerId, f);
+    if (n === 0 && !chipAtZero(f)) continue;
+    const what = f.unique ? f.name : f.symbol || f.name;
+    out.push({
+      kind: 'token',
+      id: f.id,
+      what,
+      text: f.unique ? f.name : `${what} ${n.toLocaleString()}`,
+      n,
+      ...(f.icon ? { icon: f.icon } : {}),
+      ...(f.color ? { color: f.color } : {}),
+      ...(f.unique ? { unique: true as const } : {}),
+    });
   }
   return out;
 }
 
 /**
- * The round's headline counter (RoundRules.headline): the big number on the plates (and the stats strip) in place of
- * the score, which goes onto the plates' row. Only a number each player has their own of, that viewers see; never on
- * the Final, the tiebreaker or the end screen. (Who wins still goes by the score: standings() doesn't change.)
+ * The round's headline token (RoundRules.headline): the big number on the plates (and the stats strip) in place of
+ * the score, which goes onto the plates' row. Only a token each player has their own of, that viewers see (as the show
+ * has it: liveGame); never on the Final, the tiebreaker or the end screen. (Who wins still goes by the score:
+ * standings() doesn't change.)
  */
 export function headlineField(game: Game, session: Session): StatField | undefined {
   if (session.phase === 'final' || session.phase === 'tiebreaker' || session.phase === 'end') return undefined;
   const id = (game.rounds[session.currentRound] as RoundRules | undefined)?.headline;
-  const f = id ? playerFields(game).find((x) => x.id === id) : undefined;
+  const f = id ? playerFields(liveGame(game, session)).find((x) => x.id === id) : undefined;
   return f?.type === 'number' && statSeenBy(f, STAGE_VIEWER) ? f : undefined;
 }
 
 /**
- * The game's and opponents' counters marked "On the score plates": each a plate of its own after the players' (🏦 Pot,
- * 👹 The Boss), as viewers see them (never a host-only one). Not when "Plates show" says items only, or nothing.
+ * The game's and opponents' tokens marked "On the plates": each a plate of its own after the players' (🏦 Pot, 👹 The
+ * Boss), as viewers see them (never a host-only one; with the show's `session`, as it has them: liveGame). Not with
+ * "Nothing but the score".
  */
-export function gamePlates(game: Game): StatField[] {
+export function gamePlates(game: Game, session?: Pick<Session, 'shown' | 'madeUp'>): StatField[] {
   if (game.settings.plates) return [];
-  return gameFields(game).filter((f) => f.onPlates && (f.type === 'number' || f.type === 'checkbox') && statSeenBy(f, STAGE_VIEWER));
-}
-
-// ---------- Inventory ----------
-
-export function itemDef(game: Game, id: string | null | undefined): ItemDef | undefined {
-  return id ? game.items?.find((i) => i.id === id) : undefined;
-}
-
-export function entryName(game: Game, e: InventoryEntry): string {
-  return itemDef(game, e.item)?.name ?? e.name ?? 'Mystery item';
-}
-
-export function inventory(session: Session, playerId: string): InventoryEntry[] {
-  return session.inventories?.[playerId] ?? [];
-}
-
-function inv(session: Session, playerId: string): InventoryEntry[] {
-  session.inventories ??= {};
-  session.inventories[playerId] ??= [];
-  return session.inventories[playerId];
-}
-
-/** Give a player `qty` of a catalog item (or a made-up one by name). Stackable items share one entry. */
-/** The most of an item that doesn't stack given at once (each is its own entry: 20000 would take ages to show). */
-export const MAX_UNSTACKED = 99;
-
-/** A "How many" for an item as given: a whole number, at least 1, and at most MAX_UNSTACKED of one that doesn't stack. */
-export function itemQty(game: Game, item: string | null | undefined, qty: number): number {
-  const n = Math.max(1, Math.round(Number(qty) || 1));
-  const def = itemDef(game, item);
-  return def && !def.stackable ? Math.min(MAX_UNSTACKED, n) : n;
-}
-
-export function giveItem(game: Game, session: Session, playerId: string, item: string | null, qty = 1, name?: string): void {
-  if (!(qty > 0)) return;
-  qty = itemQty(game, item, qty);
-  const list = inv(session, playerId);
-  const def = itemDef(game, item);
-  if (def?.stackable || (!def && !item)) {
-    const have = list.find((e) => e.item === item && (item || e.name === name));
-    if (have) {
-      have.qty += qty;
-      return;
-    }
-    list.push({ id: newId(), item, name: item ? undefined : name, qty });
-    return;
-  }
-  for (let i = 0; i < qty; i++) list.push({ id: newId(), item, qty: 1 });
-}
-
-/** Take up to `qty` of an item from a player (one being worn last). Returns how many were taken. */
-export function takeItem(session: Session, playerId: string, item: string | null, qty = 1, name?: string): number {
-  const list = inv(session, playerId);
-  let left = qty;
-  // The copies not worn first, from the newest; the worn ones only when they're all that's left.
-  const order = [...list].reverse().sort((a, b) => Number(!!a.equipped) - Number(!!b.equipped));
-  const gone = new Set<(typeof list)[number]>();
-  for (const e of order) {
-    if (left <= 0) break;
-    if (e.item !== item || (!item && e.name !== name)) continue;
-    const n = Math.min(e.qty, left);
-    e.qty -= n;
-    left -= n;
-    if (e.qty <= 0) gone.add(e);
-  }
-  for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1);
-  return qty - left;
+  return gameFields(liveGame(game, session)).filter((f) => f.onPlates && (f.type === 'number' || f.type === 'checkbox') && statSeenBy(f, STAGE_VIEWER));
 }
 
 /**
- * 🎁 The items question rewards gave, kept as the score log says (ScoreEvent.gain): one whose score change counts and
- * wasn't given yet is given now, one given whose change no longer counts (undone, switched, turned off in 📜 Log, moved
- * by ⇄ Give to…) is taken back, once each (Session.granted). Run it after anything that changes what counts; it's
- * idempotent. Returns notes for what couldn't be taken back (traded or used since): "Ann no longer has Key: not taken
- * back", in `viewer`'s words.
+ * 👁 Show a token on the plates for this show, or hide it from them (tokens spec §6), as one step: a host-only or
+ * holder-only one is seen on the player sheet too then. For every holder, never written to the game. Its step names it
+ * ("Showed 💍 Cursed ring on the plates"); its quiet words never do for one viewers don't all see as the game has it
+ * ("Showed 🔒 Token 2 on the plates"), since a redo row or a toast says them later. `after` runs
+ * inside the step, once the token is shown or hidden (the piles of it dropped during the show). Returns whether anything
+ * changed.
  */
-export function syncGains(game: Game, session: Session, viewer: Viewer = PANEL_VIEWER): string[] {
+export function setShown(game: Game, session: Session, tokenId: string, show: boolean, after?: () => void): boolean {
+  const f = statFields(liveGame(game, session)).find((x) => x.id === tokenId && x.type === 'number');
+  if (!f || !!f.onPlates === show) return false;
+  const choice = shownChoice(f, show);
+  const say = (what: string) => (show ? `Showed ${what} on the plates` : `Hid ${what} from the plates`);
+  const label = authoredTokenLabel(game, f, PANEL_VIEWER);
+  logged(
+    session,
+    say(tokenHeading(f)),
+    () => {
+      session.shown ??= {};
+      if (choice === undefined) delete session.shown[tokenId];
+      else session.shown[tokenId] = choice;
+      if (!Object.keys(session.shown).length) delete session.shown;
+      // (What else follows it, in the same step: the piles of it dropped during the show.)
+      after?.();
+    },
+    undefined,
+    say(label === f.name ? tokenHeading(f) : label),
+  );
+  return true;
+}
+
+// ---------- 🎁 Rewards spent before they stopped counting ----------
+
+/**
+ * 🎁 Question rewards that stopped counting (undone, switched, turned off in 📜 Log, moved by ⇄ Give to…) once the player
+ * had spent some of them: what they no longer have isn't taken back. Their count stays at its min, and the shortfall
+ * goes into the stored value (Session.keptGains, by score event); once the reward counts again, exactly that comes back
+ * off. Run it after anything that changes what counts (as play's effect does); it's idempotent. Returns notes for the
+ * host ("Ann had spent 1 🗝 Key: not taken back"), in `viewer`'s words.
+ */
+export function settleGains(game: Game, session: Session, viewer: Viewer = PANEL_VIEWER): string[] {
   const notes: string[] = [];
-  const counted = new Map<string, ScoreEvent>();
-  for (const e of session.scoreLog) if (!e.undone && e.gain?.items?.length) counted.set(e.id, e);
-  for (const [id, g] of Object.entries(session.granted ?? {})) {
-    if (counted.has(id)) continue;
-    for (const it of g.items) {
-      const took = takeItem(session, g.player, it.item, it.qty);
-      if (took < it.qty) {
-        const who = session.players.find((p) => p.id === g.player)?.name ?? 'They';
-        notes.push(`${who} no longer has ${itemWords(game, it.item, it.qty - took, viewer, undefined, g.player)}: not taken back`);
-      }
+  const live = liveGame(game, session);
+  const token = (id: string) => playerTokens(live).find((f) => f.id === id);
+  // A reward that stopped counting (or is gone) is judged afresh when it counts again: the parts left out of it to keep
+  // one of a kind one (settleUnique) or a player within a max (settleMax) come back with it.
+  for (const k of ['droppedGains', 'cutGains'] as const) {
+    for (const id of Object.keys(session[k] ?? {})) {
+      const e = session.scoreLog.find((x) => x.id === id);
+      if (!e || e.undone) delete session[k]![id];
     }
-    delete session.granted![id];
+    if (session[k] && !Object.keys(session[k]).length) delete session[k];
   }
-  for (const [id, e] of counted) {
-    if (session.granted?.[id]) continue;
-    const items = e.gain!.items!.filter((it) => itemDef(game, it.item) && it.qty > 0);
-    for (const it of items) giveItem(game, session, e.playerId, it.item, it.qty);
-    session.granted ??= {};
-    session.granted[id] = { player: e.playerId, items: items.map((it) => ({ ...it })) };
+  // Counting again (or gone from the log): what was written in comes back off, and what it took off them is worn again.
+  // (Those counting again: their one-of-a-kind parts are the first left out, below.)
+  const back = new Set<string>();
+  for (const [id, k] of Object.entries(session.keptGains ?? {})) {
+    const e = session.scoreLog.find((x) => x.id === id);
+    if (e?.undone) continue;
+    if (e) {
+      back.add(id);
+      for (const s of k.stats) {
+        const f = token(s.field);
+        if (f) storeBase(session, k.player, f, (Number(baseValue(live, session, k.player, f)) || 0) - s.amount);
+      }
+      // (No more than they have: the last pass below.)
+      for (const w of k.worn ?? []) if (token(w.field)) setWorn(session, k.player, w.field, (session.worn?.[k.player]?.[w.field] ?? 0) + w.n);
+    }
+    delete session.keptGains![id];
   }
-  if (session.granted && !Object.keys(session.granted).length) delete session.granted;
+  // Stopped counting: each part they no longer have is written in (checked once: kept even when nothing was short).
+  for (const e of session.scoreLog) {
+    if (!e.undone || !e.gain?.stats?.length || session.keptGains?.[e.id]) continue;
+    const stats: { field: string; amount: number }[] = [];
+    for (const g of e.gain.stats) {
+      const f = token(g.field);
+      // (A token with no min can go below 0: taking the reward back leaves it there, as an Undo did before.)
+      if (!f || !(g.amount > 0) || f.min === undefined) continue;
+      const short = Math.min(g.amount, Math.max(0, f.min - statNumber(live, session, e.playerId, f)));
+      if (!short) continue;
+      storeBase(session, e.playerId, f, (Number(baseValue(live, session, e.playerId, f)) || 0) + short);
+      stats.push({ field: f.id, amount: short });
+      const who = session.players.find((p) => p.id === e.playerId)?.name ?? 'They';
+      notes.push(`${who} had spent ${tokenWords(f, short, viewer, e.playerId)}: not taken back`);
+    }
+    // Worn ones it leaves them without come off, and go back on if it counts again (not those of a later ＋: they
+    // arrive unworn).
+    const worn: { field: string; n: number }[] = [];
+    for (const g of e.gain.stats) {
+      const f = token(g.field);
+      if (!f || !(g.amount > 0)) continue;
+      const w = session.worn?.[e.playerId]?.[f.id] ?? 0;
+      const c = Math.max(0, statNumber(live, session, e.playerId, f));
+      if (w <= c) continue;
+      // (No more than this reward gave, so each of several stopping together keeps its own share to put back on.)
+      const n = Math.min(g.amount, w - c);
+      worn.push({ field: f.id, n });
+      setWorn(session, e.playerId, f.id, w - n);
+    }
+    session.keptGains ??= {};
+    session.keptGains[e.id] = { player: e.playerId, stats, ...(worn.length ? { worn } : {}) };
+  }
+  if (session.keptGains && !Object.keys(session.keptGains).length) delete session.keptGains;
+  notes.push(...settleUnique(live, session, viewer, back));
+  notes.push(...settleMax(live, session, viewer, back));
+  // A count that went down here, or as a reward stopped counting, wears no more than it has: whatever comes in later
+  // arrives unworn.
+  for (const [pid, row] of Object.entries(session.worn ?? {}))
+    for (const id of Object.keys(row)) {
+      const f = token(id);
+      if (f) fitWorn(session, pid, id, statNumber(live, session, pid, f));
+    }
   return notes;
 }
 
 /**
- * Move one inventory entry (or part of a stack) to another player. With the game, an item stacks with theirs as its
- * settings say (Stackable), as giveItem does; without it, as the stacks look.
+ * One of a kind stays one in the whole game when a reward counts again (Redo, ↷ Restore in 📜 Log, ⇄ Give to…) after
+ * someone else got it meanwhile, or the player already holds it: the reward's part for it is left out
+ * (Session.droppedGains: the score event itself is never changed), as if judged now ("Bob has Mario: not given"). The
+ * rewards counting again (`back`) go first, so whoever got it meanwhile keeps it; then the latest rewards, so whoever had
+ * it first keeps it. A count the host or a move stored always wins.
  */
-export function transferEntry(session: Session, from: string, to: string, entryId: string, qty?: number, game?: Game): void {
-  const src = inv(session, from);
-  const i = src.findIndex((e) => e.id === entryId);
-  if (i < 0) return;
-  const e = src[i];
-  const n = Math.min(qty ?? e.qty, e.qty);
-  const dest = inv(session, to);
-  const same = dest.find((d) => d.item === e.item && (e.item || d.name === e.name) && !d.equipped);
-  const stacks = !e.item || (game ? !!itemDef(game, e.item)?.stackable : e.qty > 1 || (same?.qty ?? 0) > 1);
-  if (same && stacks) same.qty += n;
-  else dest.push({ ...e, id: newId(), qty: n, equipped: false });
-  e.qty -= n;
-  if (e.qty <= 0) src.splice(i, 1);
+function settleUnique(live: Game, session: Session, viewer: Viewer, back: Set<string> = new Set()): string[] {
+  const notes: string[] = [];
+  for (const f of playerTokens(live)) {
+    if (!f.unique) continue;
+    const count = (pid: string) => statNumber(live, session, pid, f);
+    const over = () => {
+      const n = everyone(session).map((p) => Math.max(0, count(p.id)));
+      return n.reduce((a, b) => a + b, 0) > 1 || n.some((x) => x > 1);
+    };
+    for (const first of [true, false])
+      for (let i = session.scoreLog.length - 1; i >= 0 && over(); i--) {
+        const e = session.scoreLog[i];
+        if ((first && !back.has(e.id)) || e.undone || count(e.playerId) < 1) continue;
+        if (!gainParts(session, e).some((g) => g.field === f.id && g.amount > 0)) continue;
+        // (Assigned, then read back: Svelte state proxies.)
+        session.droppedGains ??= {};
+        session.droppedGains[e.id] = [...(session.droppedGains[e.id] ?? []), f.id];
+        const holder = uniqueHolder(live, session, f, e.playerId) ?? e.playerId;
+        const who = holderName(session, holder);
+        notes.push(statSeenBy(f, viewer, holder) ? `${who} has ${f.name}: not given` : 'a token: not given');
+      }
+  }
+  return notes;
+}
+
+/**
+ * A reward that counts again (Redo, ↷ Restore in 📜 Log, ⇄ Give to…) never puts a player past a token's max: what would
+ * is left out of it (Session.cutGains: the score event itself is never changed), as if judged now ("Bob can’t carry any
+ * more ❤ Lives: 2 ❤ Lives not given"). Each reward is checked once, when it starts counting (kept, empty, when nothing
+ * was left out), so a player who went past the max since another way (a sale) keeps what their rewards gave. The
+ * rewards counting again (`back`) go first, then the latest. A count the host stored stays as it is. (One of a kind:
+ * settleUnique.)
+ */
+function settleMax(live: Game, session: Session, viewer: Viewer, back: Set<string>): string[] {
+  const notes: string[] = [];
+  const capped = playerTokens(live).filter((f) => !f.unique && tokenMax(f) !== undefined);
+  // (Not checked yet and counting: every reward that gives something, whether its tokens have a max yet or not, so one
+  // given a max later in the editor judges only the rewards that start counting after that, never those counting all
+  // along.)
+  const fresh = session.scoreLog.filter((e) => !e.undone && !session.cutGains?.[e.id] && gainParts(session, e).some((g) => g.amount > 0));
+  if (!fresh.length) return notes;
+  const order = [...fresh.filter((e) => back.has(e.id)).reverse(), ...fresh.filter((e) => !back.has(e.id)).reverse()];
+  const cuts = new Map<string, Record<string, number>>(fresh.map((e) => [e.id, {}]));
+  for (const f of capped)
+    for (const p of everyone(session)) {
+      let over = statNumber(live, session, p.id, f) - tokenMax(f)!;
+      let cut = 0;
+      for (const e of order) {
+        if (over <= 0) break;
+        if (e.playerId !== p.id) continue;
+        const part = gainParts(session, e).find((g) => g.field === f.id && g.amount > 0);
+        if (!part) continue;
+        const n = Math.min(part.amount, over);
+        cuts.get(e.id)![f.id] = n;
+        over -= n;
+        cut += n;
+      }
+      if (!cut) continue;
+      const who = holderName(session, p.id);
+      notes.push(statSeenBy(f, viewer, p.id) ? `${who} can’t carry any more ${f.name}: ${tokenWords(f, cut, viewer, p.id)} not given` : 'a token: not given');
+    }
+  // (Assigned, then read back: Svelte state proxies.)
+  session.cutGains = { ...session.cutGains, ...Object.fromEntries(cuts) };
+  return notes;
+}
+
+/** Store a player's token's base value (before what questions gave: statValue) as it is. */
+function storeBase(session: Session, playerId: string, f: StatField, v: number): void {
+  session.stats ??= {};
+  session.stats[playerId] ??= {};
+  session.stats[playerId][f.id] = v;
 }
 
 // ---------- Shops ----------
@@ -421,10 +653,30 @@ function stockKey(shop: Shop): string {
 }
 
 /**
- * How many of an item a shop has left (null = unlimited, 0 = sold out). Shops sharing a pool (`game` given) start from
+ * How many of a token a shop has left (null = unlimited, 0 = sold out). Shops sharing a pool (`game` given) start from
  * the pool's stock: the first number any of them has for it (unlimited only when none has one), whichever is visited.
+ * A one-of-a-kind token (`game` and `session` given) is never more than 1, and 0 while someone holds it.
  */
 export function stockLeft(session: Session, shop: Shop, itemId: string, game?: Game): number | null {
+  const left = poolStock(session, shop, itemId, game);
+  const f = game && statFields(liveGame(game, session)).find((x) => x.id === itemId);
+  if (!f?.unique || left === 0) return left;
+  return uniqueHolder(game!, session, f) ? 0 : Math.min(left ?? 1, 1);
+}
+
+/**
+ * The stock left that a shop shows `masked` eyes (on the stage, or the one-window panel, for a ware they don't see): for
+ * a one-of-a-kind token, as if nobody held it (whether anyone does never shows: buying it is still refused then, in
+ * masked words). Otherwise stockLeft.
+ */
+export function shownStock(session: Session, shop: Shop, itemId: string, game: Game, masked: boolean): number | null {
+  if (!masked) return stockLeft(session, shop, itemId, game);
+  const left = poolStock(session, shop, itemId, game);
+  const f = statFields(liveGame(game, session)).find((x) => x.id === itemId);
+  return f?.unique && left !== 0 ? Math.min(left ?? 1, 1) : left;
+}
+
+function poolStock(session: Session, shop: Shop, itemId: string, game?: Game): number | null {
   const kept = session.stock?.[stockKey(shop)]?.[itemId];
   if (kept !== undefined) return kept;
   const entry = shop.stock.find((s) => s.item === itemId);
@@ -447,30 +699,33 @@ export function setStock(session: Session, shop: Shop, itemId: string, qty: numb
   session.stock[key][itemId] = qty;
 }
 
+/** A token's price in a shop: the shop's own for it, else the token's, else 0 (in whatever the shop charges). */
 export function shopPrice(game: Game, shop: Shop, itemId: string): number {
-  return shop.stock.find((s) => s.item === itemId)?.price ?? itemDef(game, itemId)?.price ?? 0;
+  return shop.stock.find((s) => s.item === itemId)?.price ?? statFields(game).find((f) => f.id === itemId)?.price ?? 0;
 }
 
-/**
- * A purchase: the currency goes down (it may go below 0 or the field's minimum only with `allowShort`), the item
- * is added and the stock goes down. Returns a line for the log, or an error message.
- */
-/** A shop that charges the players' points instead of a currency stat. */
+/** A shop that charges the players' points instead of a token. */
 export const SCORE_CURRENCY = 'score';
 
-/**
- * What a shop charges: its currency stat, or the players' points ('score'). A game with no currency stat charges
- * points.
- */
-export function shopCurrency(game: Game, shop: Shop): StatField | 'score' {
-  if (shop.currency === SCORE_CURRENCY) return 'score';
-  // (A stat that's no longer a number, or is the game's or an opponent's now, can't be charged: as if it were gone.)
-  return statFields(game).find((f) => f.id === shop.currency && chargeable(f)) ?? currencyFields(game)[0] ?? 'score';
-}
+/** A token a shop can charge: a number each player has their own of. */
+const chargeable = (f: StatField) => f.type === 'number' && !f.owner;
 
 /**
- * The shop charges a stat that was deleted since, or isn't a number any more, or is the game's or an opponent's now (it
- * then charges the first currency, or points, until one is picked).
+ * What a shop charges ("Charges"): a token each player has their own of, or the players' points ('score'). One set to
+ * none, or to a token that's gone (or isn't one players hold now), charges points (the checklist says so:
+ * shopCurrencyGone).
+ */
+export function shopCurrency(game: Game, shop: Shop): StatField | 'score' {
+  if (!shop.currency || shop.currency === SCORE_CURRENCY) return 'score';
+  return statFields(game).find((f) => f.id === shop.currency && chargeable(f)) ?? 'score';
+}
+
+/** What a new shop charges: the first token players hold, else points. */
+export const defaultCharge = (game: Game): string => playerTokens(game)[0]?.id ?? SCORE_CURRENCY;
+
+/**
+ * The shop charges a token that was deleted since, or isn't a number any more, or is the game's or an opponent's now (it
+ * then charges points until one is picked).
  */
 export function shopCurrencyGone(game: Game, shop: Shop): boolean {
   return !!shop.currency && shop.currency !== SCORE_CURRENCY && !statFields(game).some((f) => f.id === shop.currency && chargeable(f));
@@ -481,33 +736,54 @@ export function statRangeProblem(f: StatField): string | null {
   if (f.type !== 'number') return null;
   if (f.min !== undefined && f.max !== undefined && f.min > f.max) return `Min (${f.min}) is more than Max (${f.max})`;
   const start = Number(f.start ?? 0);
+  if (f.unique && !f.owner && start > 0) return 'One of a kind starts with nobody (a Start of 1 would give every player one): give it in play or with a reward';
   if (f.min !== undefined && start < f.min) return `Start (${start}) is below Min (${f.min}): players start at ${f.min}`;
   if (f.max !== undefined && start > f.max) return `Start (${start}) is above Max (${f.max}): players start at ${f.max}`;
   return null;
 }
 
-/** Checklist items for 📊 Stats & items: stats whose range doesn't add up, shops that charge a deleted stat. */
+/**
+ * A checklist line about a 🔒 token as viewers may read it (in one window the checklist is on stream): "🔒 Token 2: check
+ * its settings", the same whatever is wrong (its numbers, one of a kind, a Spend button), so nothing about it shows.
+ */
+export const tokenCheckWords = (game: Game, f: StatField): string => `${authoredTokenLabel(game, f, STAGE_VIEWER)}: check its settings`;
+
+/** Checklist items for 💠 Tokens & stats: tokens whose range doesn't add up, shops that charge a deleted token. */
 export function statsProblems(game: Game): Problem[] {
   const out: Problem[] = [];
+  // (The checklist shows on stream in one window: a 🔒 token's lines say "🔒 Token 2: check its settings" there, never
+  // its name, who starts with it, its numbers, nor that it's one of a kind.)
+  const quietFor = (f: StatField): Pick<Problem, 'quiet'> => (statSeenBy(f, STAGE_VIEWER) ? {} : { quiet: { text: tokenCheckWords(game, f) } });
   for (const f of statFields(game)) {
     const why = statRangeProblem(f);
-    if (why) out.push({ text: `Stat “${f.name}”: ${why}`, tab: 'stats', level: 'warn', place: { tab: 'stats', stat: f.id } });
+    if (why) out.push({ text: `Token “${f.name}”: ${why}`, tab: 'stats', level: 'warn', place: { tab: 'stats', stat: f.id }, ...quietFor(f) });
+    // One of a kind given to several players in ± Starting values: only the first starts with it.
+    const starters = f.type === 'number' && f.unique && !f.owner ? game.players.filter((p) => Number(p.stats?.[f.id]) >= 1) : [];
+    if (starters.length > 1)
+      out.push({
+        text: `Token “${f.name}”: one of a kind, but ${starters.length} players start with it (only ${starters[0].name} does)`,
+        tab: 'stats',
+        level: 'warn',
+        place: { tab: 'stats', stat: f.id },
+        ...quietFor(f),
+      });
   }
   for (const s of game.shops ?? [])
     if (shopCurrencyGone(game, s)) {
-      const cur = shopCurrency(game, s);
-      const now = cur === 'score' ? 'points' : cur.name;
       const was = statFields(game).find((f) => f.id === s.currency);
       const what = !was
-        ? 'a deleted stat'
+        ? 'a deleted token'
         : was.type !== 'number'
-          ? `“${was.name}”, which isn't a number now`
+          ? `“${was.name}”, which isn't a token now`
           : `“${was.name}”, which is ${was.owner === 'opponent' ? 'an opponent’s' : 'the game’s'} now (not each player’s)`;
       out.push({
-        text: `Shop “${s.name}” charged ${what} (it charges ${now} now): pick what it charges`,
+        text: `Shop “${s.name}” charged ${what} (it charges points now): pick what it charges`,
         tab: 'stats',
         level: 'warn',
         place: { tab: 'stats', shop: s.id },
+        ...(was && !statSeenBy(was, STAGE_VIEWER)
+          ? { quiet: { text: `Shop “${s.name}” charged a 🔒 token (it charges points now): pick what it charges` } }
+          : {}),
       });
     }
   // A shop with nothing in stock: in play it's left out of 🛒 Shop… (it would open empty on stream).
@@ -516,13 +792,23 @@ export function statsProblems(game: Game): Problem[] {
   return out;
 }
 
-/** Whether a shop has anything to sell: an item of the game's in its stock. */
-export const shopSells = (game: Game, shop: Shop): boolean => shop.stock.some((x) => (game.items ?? []).some((d) => d.id === x.item));
-
-/** A price or a balance in a shop's currency ("🪙12", "$300"). */
-export function formatPrice(game: Game, shop: Shop, n: number): string {
+/** A token shop `shop` can sell: one each player holds their own of, not the one it charges. */
+export function wareOf(game: Game, shop: Shop, itemId: string): StatField | undefined {
   const cur = shopCurrency(game, shop);
-  return cur === 'score' ? formatPoints(n, game.settings.currencySymbol) : formatStat(cur, n);
+  return itemId === (cur === 'score' ? undefined : cur.id) ? undefined : playerTokens(game).find((f) => f.id === itemId);
+}
+
+/** Whether a shop has anything to sell: a token of the game's in its stock (never the one it charges). */
+export const shopSells = (game: Game, shop: Shop): boolean => shop.stock.some((x) => !!wareOf(game, shop, x.item));
+
+/**
+ * A price or a balance in what a shop charges ("🪙12", "$300"), as `viewer` may read it (player `playerId`'s): a token
+ * it doesn't see is "•••" (the stage's eyes unless said: fail closed).
+ */
+export function formatPrice(game: Game, shop: Shop, n: number, viewer: Viewer = STAGE_VIEWER, playerId?: string): string {
+  const cur = shopCurrency(game, shop);
+  if (cur === 'score') return formatPoints(n, game.settings.currencySymbol);
+  return statSeenBy(cur, viewer, playerId) ? formatStat(cur, n) : MASK;
 }
 
 /** What a player has to spend in a shop. */
@@ -532,8 +818,8 @@ export function balance(game: Game, session: Session, shop: Shop, playerId: stri
 }
 
 /**
- * Pay (or, negative, get paid) in a shop's currency. Points go in the score log (`quiet`: its reason in one window, for
- * a 🔒 secret item).
+ * Pay (or, negative, get paid) in what a shop charges. Points go in the score log (`quiet`: its reason in one window,
+ * for a token viewers don't see).
  */
 function pay(game: Game, session: Session, shop: Shop, playerId: string, amount: number, reason: string, quiet?: string): void {
   if (!amount) return;
@@ -541,13 +827,20 @@ function pay(game: Game, session: Session, shop: Shop, playerId: string, amount:
   if (cur === 'score') {
     for (const e of applyScore(session, game, [playerId], -amount, reason, undefined, true)) if (quiet) e.quiet = quiet;
   }
-  // Buying anyway may go below the field's minimum: stored as it is (where the field keeps it).
+  // Buying anyway may go below the token's minimum: stored as it is (where the token keeps it).
   else putStat(session, playerId, cur, statNumber(game, session, playerId, cur) - amount);
 }
 
+type ShopResult = { ok: true; text: string; quiet?: string } | { ok: false; error: string; quiet?: string };
+
+/** `text` and its one-window words (`quiet`), the latter only where they differ. */
+const saying = (text: string, quiet: string): { text: string; quiet?: string } => ({ text, ...(quiet !== text ? { quiet } : {}) });
+
 /**
- * A purchase: the currency (or points) goes down (below 0 only with `allowShort`), the item is added and the stock
- * goes down. Returns a line for the log (`quiet`: one window's, for a 🔒 secret item: "an item"), or an error message.
+ * A purchase of one of token `itemId`: what the shop charges (or points) goes down (below 0 only with `allowShort`), the
+ * buyer gets it and the stock goes down. Never past the token's max, nor a one-of-a-kind token someone holds. Returns a
+ * line for the log (`quiet`: one window's, for a token viewers don't see: "a token", and the price "•••" in one they
+ * don't see), or an error message (the host's words; `quiet` likewise).
  */
 export function buy(
   game: Game,
@@ -556,60 +849,103 @@ export function buy(
   playerId: string,
   itemId: string,
   { price, allowShort = false }: { price?: number; allowShort?: boolean } = {},
-): { ok: true; text: string; quiet?: string } | { ok: false; error: string } {
-  const cost = price ?? shopPrice(game, shop, itemId);
-  const left = stockLeft(session, shop, itemId, game);
+): ShopResult {
+  const live = liveGame(game, session);
+  const f = wareOf(live, shop, itemId);
+  if (!f) return { ok: false, error: `${shop.name} doesn’t sell that` };
+  const cost = price ?? shopPrice(live, shop, itemId);
+  const left = stockLeft(session, shop, itemId, live);
+  const skip = uniqueSkip(live, session, f, playerId);
+  if (skip) return { ok: false, error: skip, ...saying(skip, uniqueSkip(live, session, f, playerId, PANEL_VIEWER)!) };
   if (left !== null && left <= 0) return { ok: false, error: 'Sold out' };
-  const name = itemDef(game, itemId)?.name ?? 'an item';
-  const hush = itemSeenBy(itemDef(game, itemId), PANEL_VIEWER, playerId) ? undefined : itemWords(game, itemId, 1, PANEL_VIEWER);
-  if (cost) {
-    const have = balance(game, session, shop, playerId);
-    if (have < cost && !allowShort) return { ok: false, error: `Short by ${formatPrice(game, shop, cost - have)}` };
-    pay(game, session, shop, playerId, cost, `Bought ${name} (${shop.name})`, hush && `Bought ${hush} (${shop.name})`);
-  }
-  giveItem(game, session, playerId, itemId, 1);
-  if (left !== null) setStock(session, shop, itemId, left - 1);
   const who = session.players.find((p) => p.id === playerId)?.name ?? 'Someone';
-  const said = (what: string) => `${who} bought ${what}${cost ? ` for ${formatPrice(game, shop, cost)}` : ''}`;
-  return { ok: true, text: said(name), ...(hush ? { quiet: said(hush) } : {}) };
+  if (statRoom(live, session, playerId, f) < 1) {
+    const error = `${who} can’t carry any more ${f.name} (at most ${formatStat(f, tokenMax(f) ?? 0)})`;
+    return { ok: false, error, ...(statSeenBy(f, PANEL_VIEWER, playerId) ? {} : { quiet: `${who} can’t take more of that` }) };
+  }
+  const hush = tokenWords(f, 1, PANEL_VIEWER, playerId);
+  // (The points' quiet words, kept, by the token as the game has it: see tokens.ts bump.)
+  const kept = tokenWords(authored(f), 1, PANEL_VIEWER, playerId);
+  const name = tokenWords(f, 1, HOST_VIEWER);
+  const said = (what: string, viewer: Viewer) => `${who} bought ${what}${cost ? ` for ${formatPrice(live, shop, cost, viewer, playerId)}` : ''}`;
+  if (cost) {
+    const have = balance(live, session, shop, playerId);
+    if (have < cost && !allowShort) return { ok: false, error: `Short by ${formatPrice(live, shop, cost - have, HOST_VIEWER)}` };
+    pay(live, session, shop, playerId, cost, `Bought ${f.name} (${shop.name})`, kept === name ? undefined : `Bought ${kept} (${shop.name})`);
+  }
+  addStat(live, session, playerId, f, 1, 'shop');
+  if (left !== null) setStock(session, shop, itemId, left - 1);
+  return { ok: true, ...saying(said(name, HOST_VIEWER), said(hush, PANEL_VIEWER)) };
 }
 
 /**
- * What a shop pays for an item it buys back (null = it doesn't): not things made up mid-show, secret items or ones
- * with no price. (A shop rule, not a renderer: a 🔒 secret item, one the stage doesn't see, isn't bought back.)
+ * What a shop pays for a token it buys back (null = it doesn't): not the token it charges, one viewers don't see (a 🔒
+ * one, as the show has it), or one with no price. (A shop rule, not a renderer.)
  */
 export function sellPrice(game: Game, shop: Shop, itemId: string | null): number | null {
   if (!shop.buysBack || !itemId) return null;
+  const f = wareOf(game, shop, itemId);
   const price = shopPrice(game, shop, itemId);
-  if (!price || !itemSeenBy(itemDef(game, itemId), STAGE_VIEWER)) return null;
+  if (!f || !price || !statSeenBy(f, STAGE_VIEWER)) return null;
   return Math.floor(price * shop.buysBack.rate);
 }
 
-/** A player sells one of an inventory entry back to a shop: they get paid, the shop's stock goes up. */
-export function sell(game: Game, session: Session, shop: Shop, playerId: string, entryId: string): { ok: true; text: string } | { ok: false; error: string } {
-  const e = inventory(session, playerId).find((x) => x.id === entryId);
-  if (!e) return { ok: false, error: 'They don’t have that any more' };
-  const price = sellPrice(game, shop, e.item);
-  if (price === null) return { ok: false, error: shop.buysBack ? `${shop.name} doesn’t buy ${entryName(game, e)}` : `${shop.name} doesn’t buy things back` };
+/** Whether a player has one of token `f` to sell: at least one, and one more than its min (a sale never takes it below). */
+export function hasToSell(game: Game, session: Session, playerId: string, f: StatField): boolean {
+  const n = statNumber(game, session, playerId, f);
+  return n >= 1 && (f.min === undefined || n - 1 >= f.min);
+}
+
+/** A player sells one of a token back to a shop (one they don't wear first): they get paid, the shop's stock goes up. */
+export function sell(game: Game, session: Session, shop: Shop, playerId: string, itemId: string): ShopResult {
+  const live = liveGame(game, session);
+  const f = statFields(live).find((x) => x.id === itemId && x.type === 'number' && !x.owner);
+  if (!f || !hasToSell(live, session, playerId, f)) return { ok: false, error: 'They don’t have that any more' };
+  const price = sellPrice(live, shop, itemId);
+  if (price === null) return { ok: false, error: shop.buysBack ? `${shop.name} doesn’t buy ${f.name}` : `${shop.name} doesn’t buy things back` };
   const who = session.players.find((p) => p.id === playerId)?.name ?? 'Someone';
-  // Never past the currency's max (as a pile picked up, or Score → Gold): they keep the item.
-  const cur = shopCurrency(game, shop);
-  if (price && cur !== 'score' && price > statRoom(game, session, playerId, cur))
-    return { ok: false, error: `${who} can’t carry ${formatPrice(game, shop, price)} more ${cur.name} (at most ${formatStat(cur, cur.max ?? 0)})` };
-  // That very one (not another of the same item, which may be the one they wear).
-  const list = inv(session, playerId);
-  e.qty -= 1;
-  if (e.qty <= 0) list.splice(list.indexOf(e), 1);
-  if (price) pay(game, session, shop, playerId, -price, `Sold ${entryName(game, e)} (${shop.name})`);
-  const left = stockLeft(session, shop, e.item!, game);
-  if (left !== null && shop.stock.some((x) => x.item === e.item)) setStock(session, shop, e.item!, left + 1);
-  return { ok: true, text: `${who} sold ${entryName(game, e)}${price ? ` for ${formatPrice(game, shop, price)}` : ''}` };
+  // Never past the charged token's max (as a pile picked up, or Score → Gold): they keep it.
+  const cur = shopCurrency(live, shop);
+  if (price && cur !== 'score' && price > statRoom(live, session, playerId, cur)) {
+    const error = `${who} can’t carry ${formatPrice(live, shop, price, HOST_VIEWER)} more ${cur.name} (at most ${formatStat(cur, tokenMax(cur) ?? 0)})`;
+    return { ok: false, error, ...(statSeenBy(cur, PANEL_VIEWER, playerId) ? {} : { quiet: `${who} can’t take more of that` }) };
+  }
+  addStat(live, session, playerId, f, -1, 'shop');
+  const kept = tokenWords(authored(f), 1, PANEL_VIEWER, playerId);
+  if (price)
+    pay(
+      live,
+      session,
+      shop,
+      playerId,
+      -price,
+      `Sold ${f.name} (${shop.name})`,
+      kept === tokenWords(f, 1, HOST_VIEWER) ? undefined : `Sold ${kept} (${shop.name})`,
+    );
+  const left = stockLeft(session, shop, itemId, live);
+  if (left !== null && shop.stock.some((x) => x.item === itemId)) setStock(session, shop, itemId, f.unique ? Math.min(left + 1, 1) : left + 1);
+  const said = (viewer: Viewer) => `${who} sold ${tokenWords(f, 1, viewer)}${price ? ` for ${formatPrice(live, shop, price, viewer, playerId)}` : ''}`;
+  return { ok: true, ...saying(said(HOST_VIEWER), said(PANEL_VIEWER)) };
 }
 
 // ---------- Action log (undo for everything that isn't score) ----------
 
-/** The parts of a session the action log can put back. */
-const PARTS = ['stats', 'inventories', 'granted', 'worlds', 'boardgames', 'stock', 'stageItems', 'uncovered', 'looseEls'] as const;
+/** The parts of a session the action log can put back (madeUp, a list: none is []). */
+const PARTS = [
+  'stats',
+  'keptGains',
+  'droppedGains',
+  'cutGains',
+  'worn',
+  'madeUp',
+  'shown',
+  'worlds',
+  'boardgames',
+  'stock',
+  'stageItems',
+  'uncovered',
+  'looseEls',
+] as const;
 
 /**
  * The game was edited and play goes on with the edits ("Resume with my edits"): the steps forget the boards, screens and
@@ -665,7 +1001,7 @@ function finalStates(session: Session): FinalState[] {
  */
 function capture(session: Session, game?: Game): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of PARTS) out[k] = JSON.stringify(session[k] ?? {});
+  for (const k of PARTS) out[k] = JSON.stringify(session[k] ?? (k === 'madeUp' ? [] : {}));
   for (const k of HOST) out[k] = JSON.stringify(session[k] ?? null);
   for (const id in session.used) out[`used:${id}`] = 'true';
   for (const f of finalStates(session))
@@ -731,7 +1067,7 @@ function restore(session: Session, json: string, game?: Game): void {
       // undoing a Regroup puts split view back.)
       for (const f of SHOWN[k] ?? [])
         for (const id in part) if (now?.[id] && !(f === 'split' && ((now[id].parties as unknown[] | undefined)?.length ?? 0) < 2)) part[id][f] = now[id][f];
-      Object.assign(session, { [k]: part });
+      Object.assign(session, { [k]: k === 'madeUp' ? (Array.isArray(part) && part.length ? part : undefined) : part });
     } else if ((HOST as readonly string[]).includes(k)) Object.assign(session, { [k]: v ?? undefined });
     else if (k.startsWith('used:')) putTile(session, k.slice(5), !!v);
     else if (k.startsWith('final:')) putFinal(session, k.slice(6), v as Pick<FinalState, 'players' | 'order' | 'wagers' | 'wagerFrom' | 'wagerBy'> | null);
@@ -860,6 +1196,9 @@ const LOG_LIMIT = 300;
 /** Steps under way: a step inside a step (an item's "Use" running its actions) is part of the outer one. */
 let depth = 0;
 
+/** Inside a logged step (its own steps are part of it, never steps of their own). */
+export const stepping = (): boolean => depth > 0;
+
 /**
  * Run `change` as one undoable step called `text`. Pass the game being played when the step changes its screens
  * (improvising), so the undo puts them back too.
@@ -897,8 +1236,10 @@ export function startStep(session: Session, game?: Game): (text: string, quiet?:
     open.delete(before);
     const now = capture(session, game);
     const keys = [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((k) => before[k] !== now[k]);
-    // (Items held and the 🎁 items questions gave go back together: syncGains then still knows what it gave.)
-    if (keys.includes('inventories') && !keys.includes('granted')) keys.push('granted');
+    // (Tokens and the 🎁 rewards spent before they stopped counting go back together: settleGains then still knows what
+    // it wrote in.)
+    // (What's worn too: settleGains puts back on what a reward took off when it counts again, by keptGains.)
+    if (keys.includes('stats')) for (const k of ['keptGains', 'droppedGains', 'cutGains', 'worn']) if (!keys.includes(k)) keys.push(k);
     // Steps still under way (the Players dialog's, the live screen editor's) start from this one's result for what it
     // changed: undoing one of them later never takes this one back with it (a phone wager that came in meanwhile).
     for (const b of open) for (const k of keys) b[k] = now[k];
@@ -926,10 +1267,17 @@ export function startStep(session: Session, game?: Game): (text: string, quiet?:
  * A step only play can put back, called `text`: play keeps what to put back by the step's id (the countdown stopped once
  * everyone passed, say). `part` names it; its Undo and Redo change nothing else here. Returns the step's id.
  */
-export function playStep(session: Session, text: string, part: string): string {
+export function playStep(session: Session, text: string, part: string, quiet?: string): string {
   const id = newId();
   session.actionLog ??= [];
-  session.actionLog.push({ id, ts: Date.now(), text, round: session.currentRound, before: JSON.stringify({ [part]: null }) });
+  session.actionLog.push({
+    id,
+    ts: Date.now(),
+    text,
+    ...(quiet && quiet !== text ? { quiet } : {}),
+    round: session.currentRound,
+    before: JSON.stringify({ [part]: null }),
+  });
   if (session.actionLog.length > LOG_LIMIT) session.actionLog.splice(0, session.actionLog.length - LOG_LIMIT);
   session.actionRedo = [];
   return id;
@@ -1232,6 +1580,18 @@ export const SLOT_PLACE: Record<Wearable['slot'], { x: number; y: number; w: num
   badge: { x: 0.42, y: -0.38, w: 0.3 },
 };
 
+/** A slot's emoji, for worn gear with neither a picture nor an emoji of its own. */
+const GEAR = { head: '🎩', hand: '🗡', body: '🛡', badge: '⭐' } as const;
+
+/**
+ * What worn gear with no picture shows on the avatar: its own emoji (⛑ Helmet), else its slot's (🎩 on the head). Not a
+ * letter, a digit or a currency sign ("$" goes with a number, not on a head).
+ */
+export function wornEmoji(f: Pick<StatField, 'symbol' | 'wearable'>): string {
+  const own = f.symbol?.trim();
+  return own && !/^[\p{L}\p{N}\p{Sc}]/u.test(own) ? own : f.wearable ? GEAR[f.wearable.slot] : '';
+}
+
 /** A worn item's placement, with the slot's defaults filled in. */
 export function wornPlace(w: Wearable): { x: number; y: number; w: number; rotate: number; behind: boolean } {
   const d = SLOT_PLACE[w.slot];
@@ -1239,16 +1599,11 @@ export function wornPlace(w: Wearable): { x: number; y: number; w: number; rotat
 }
 
 /**
- * The worn items a player has equipped (their catalog entries) that `viewer` sees: on the stage (by default), not a
- * 🔒 secret one, which would show on stream on the avatar.
+ * The worn tokens a player wears (their fields: the look is `wearable`) that `viewer` sees, as the show has them
+ * (liveGame): on the stage (by default), never a 🔒 one, which would show on stream on the avatar. Two of one worn show
+ * once (AvatarToken keys its gear by token id).
  */
-export function wornItems(game: Game, session: Session, playerId: string, viewer: Viewer = STAGE_VIEWER): ItemDef[] {
-  return (
-    inventory(session, playerId)
-      .filter((e) => e.equipped)
-      .map((e) => itemDef(game, e.item))
-      .filter((d): d is ItemDef => !!d?.wearable && itemSeenBy(d, viewer, playerId))
-      // Two copies of one item worn show once: AvatarToken keys its gear by item id, and a repeated key would throw and stop every update.
-      .filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i)
-  );
+export function wornTokens(game: Game, session: Session, playerId: string, viewer: Viewer = STAGE_VIEWER): StatField[] {
+  const live = liveGame(game, session);
+  return playerTokens(live).filter((f) => !!f.wearable && wornCount(live, session, playerId, f) > 0 && statSeenBy(f, viewer, playerId));
 }

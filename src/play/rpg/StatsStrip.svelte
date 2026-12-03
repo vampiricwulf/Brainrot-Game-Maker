@@ -1,10 +1,10 @@
-<!-- The stats strip: each player's avatar, name, score and the stats marked "On the stats strip" (bars, hearts, numbers, tags). -->
+<!-- The stats strip: each player's avatar, name, score and the tokens and stats marked "On the stats strip" (bars, hearts, counts, tags). -->
 <script lang="ts">
   import { textOn } from '../../lib/colors';
   import { formatPoints, type Game, type Player, type Session } from '../../lib/model';
   import { score } from '../../lib/session';
-  import { formatStat, headlineField, statColor, statValue } from '../../lib/toolset';
-  import { shownStats, STAGE_VIEWER } from '../../lib/visibility';
+  import { chipAtZero, formatStat, headlineField, statColor, statValue } from '../../lib/toolset';
+  import { liveGame, shownStats, STAGE_VIEWER } from '../../lib/visibility';
   import Avatar from '../../lib/rpg/Avatar.svelte';
   import { dropHover } from '../dragdrop.svelte';
 
@@ -20,15 +20,16 @@
     session: Session;
     players: Player[];
     showScore?: boolean;
-    /** The host's copy: right-clicking a card gives that player's menu, and a dragged item or object lights it up. */
+    /** The host's copy: right-clicking a card gives that player's menu, and a dragged token or object lights it up. */
     host?: boolean;
     /** The host's copy of an RPG round: a card can be dragged onto a party (they join it). */
     draggable?: boolean;
   } = $props();
-  // (What viewers see: the stats on the strip, never a 🔒 host-only one, nor a game's or opponent's counter.)
-  /** The round's headline counter: the big number in the score's place (the score after it, small). */
+  // (What viewers see, as the show has it (liveGame): the tokens and stats on the strip, never a 🔒 host-only or
+  // holder-only one, nor a game's or opponent's token.)
+  /** The round's headline token: the big number in the score's place (the score after it, small). */
   const head = $derived(headlineField(game, session));
-  const fields = $derived(shownStats(game, STAGE_VIEWER, 'hud').filter((f) => f.id !== head?.id));
+  const fields = $derived(shownStats(liveGame(game, session), STAGE_VIEWER, 'hud').filter((f) => f.id !== head?.id));
   // Smaller cards when there's a lot on them. Always one row (the stage is scaled into the room above it, so a second
   // row would only shrink the play): past 6 players the cards are compact and share the width; past 9 they drop the
   // avatar (the name, in the player's colour, is on the card).
@@ -79,6 +80,11 @@
               {#each Array.isArray(v) ? [...new Set(v)] : [] as tag (tag)}<span class="tag">{tag}</span>{/each}
             {:else if f.type === 'checkbox'}
               {#if v}<span class="tag">{f.name}</span>{/if}
+            {:else if f.type === 'number' && f.unique}
+              <!-- (One of a kind: its name while they hold it, no number.) -->
+              {#if Number(v) > 0}<span class="tag" style:color={f.color}>{f.symbol ? `${f.symbol} ` : ''}{f.name}</span>{/if}
+            {:else if f.type === 'number' && !chipAtZero(f) && !Number(v)}
+              <!-- (A token held like a thing, a Potion: only while they hold some.) -->
             {:else if v !== '' && v !== undefined}
               <span class="num" style:color={f.color}>{f.symbol ? '' : `${f.name} `}{formatStat(f, v)}</span>
             {/if}

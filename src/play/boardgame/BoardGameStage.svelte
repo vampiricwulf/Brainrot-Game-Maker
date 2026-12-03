@@ -1,10 +1,10 @@
 <!--
-  What a board-game round shows (games-maker spec §7.13): the board with its spaces, the players' tokens stepping
+  What a board-game round shows (games-maker spec §7.13): the board with its spaces, the players' pieces stepping
   along them, whose turn it is, who is stuck in an off-board zone, and the stats strip. Or a zone's own screen. The
-  host's copy takes clicks (a token selects its player, a space opens its card or, at a fork, is the way to go) and
-  drags (a token onto a space or a zone sends its player there), and the keys: the board is one Tab stop, the arrows go
+  host's copy takes clicks (a piece selects its player, a space opens its card or, at a fork, is the way to go) and
+  drags (a piece onto a space or a zone sends its player there), and the keys: the board is one Tab stop, the arrows go
   to the nearest space that way, and Enter (or Space) opens its card, only once the keys took it there (a click on the
-  board leaves the keys where they were: D, a click, then Enter still moves the token). Shift+F10 opens its menu.
+  board leaves the keys where they were: D, a click, then Enter still moves the piece). Shift+F10 opens its menu.
 -->
 <script lang="ts">
   import { getContext, onDestroy, onMount, tick } from 'svelte';
@@ -17,7 +17,7 @@
   import AvatarToken from '../../lib/rpg/AvatarToken.svelte';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { nameList } from '../../lib/session';
-  import { wornItems } from '../../lib/toolset';
+  import { wornTokens } from '../../lib/tokens';
   import StatsStrip from '../rpg/StatsStrip.svelte';
   import { dropHover, dropTarget } from '../dragdrop.svelte';
   import { boardNow } from './bgops';
@@ -55,7 +55,7 @@
   const zone = $derived(round?.zones.find((z) => z.id === bs?.zoneShown));
   const bar = $derived(game.theme?.scoreBar ?? 'bottom');
 
-  // Ticks while a move animates, so tokens step space by space.
+  // Ticks while a move animates, so pieces step space by space.
   let now = $state(Date.now());
   let raf = 0;
   $effect(() => {
@@ -243,7 +243,7 @@
             <SlideView slide={zone.slide} mode="play" {role} fallbackBg="#2a0845" />
             <div class="zone-players">
               {#each inZone(zone.id) as p (p.id)}
-                <div class="tok"><AvatarToken player={p} size={130} worn={wornItems(game, session, p.id)} /></div>
+                <div class="tok"><AvatarToken player={p} size={130} worn={wornTokens(game, session, p.id)} /></div>
               {/each}
             </div>
           </div>
@@ -281,7 +281,7 @@
                 onpointercancel={tokenCancel}
                 role="presentation"
               >
-                <AvatarToken player={p} size={t.r * 2} worn={wornItems(game, session, p.id)} name={false} />
+                <AvatarToken player={p} size={t.r * 2} worn={wornTokens(game, session, p.id)} name={false} />
               </div>
             {/if}
           {/each}

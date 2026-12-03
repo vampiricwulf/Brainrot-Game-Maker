@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, type World } from './model';
+import { newGame, type SlideElement, type World } from './model';
 import { actionProblem, objectPointsNowhere } from './refs';
 import { newBoardGameRound, moverDiceUnknown } from './boardgame';
 
@@ -39,14 +39,21 @@ describe('what points nowhere', () => {
     expect(objectPointsNowhere(game, { id: 'o', kind: 'shape', role: { class: 'shop' } } as never, world)).toBe(true);
   });
 
-  it('a pile of currency with no currency in the game (none chosen, none to fall back on)', () => {
+  it('a pile of tokens naming a token gone; a game’s (picking it up adds to it), none named, or one that gives nothing, is fine', () => {
     const { game, world } = withWorld();
-    const pile = { id: 'o', kind: 'shape', role: { class: 'currency', amount: 10 } } as never;
+    const pile = { id: 'o', kind: 'shape', role: { class: 'item', item: 'gold', qty: 10 } } as SlideElement;
     expect(objectPointsNowhere(game, pile, world)).toBe(true);
-    game.statFields = [{ id: 'hp', name: 'HP', type: 'number', start: 0, audience: 'hud', display: 'counter' }];
-    expect(objectPointsNowhere(game, pile, world)).toBe(true);
-    game.statFields.push({ id: 'gold', name: 'Gold', type: 'number', start: 0, audience: 'hud', display: 'counter', currency: true });
+    game.statFields = [{ id: 'gold', name: 'Gold', type: 'number', start: 0, audience: 'hud', display: 'counter', owner: 'game' }];
     expect(objectPointsNowhere(game, pile, world)).toBe(false);
+    game.statFields[0].owner = 'opponent';
+    expect(objectPointsNowhere(game, pile, world)).toBe(false);
+    game.statFields[0].type = 'text';
+    expect(objectPointsNowhere(game, pile, world)).toBe(true);
+    game.statFields[0].type = 'number';
+    delete game.statFields[0].owner;
+    expect(objectPointsNowhere(game, pile, world)).toBe(false);
+    expect(objectPointsNowhere(game, { ...pile, role: { class: 'item', qty: 1 } }, world)).toBe(false);
+    expect(objectPointsNowhere(game, { ...pile, role: { class: 'item', qty: 5, nothing: true } }, world)).toBe(false);
   });
 
   it('Move by dice the app can’t read', () => {

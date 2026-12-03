@@ -74,13 +74,12 @@ try {
   await page.locator('nav > button.round-tab').first().click();
   await shot('editor');
 
-  // An RPG world (📊 Stats & items shows once there is one): stats and an item, for it and the board game.
+  // An RPG world (💠 Tokens & stats shows once there is one): tokens, a potion among them, for it and the board game.
   await addRound(/RPG/);
-  await page.getByRole('button', { name: '📊 Stats & items' }).click();
+  await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
   await page.getByRole('button', { name: /HP \(bar/ }).click();
-  await page.getByRole('button', { name: /Gold \(currency/ }).click();
-  await page.getByRole('button', { name: '＋ Add item', exact: true }).click();
-  await page.getByLabel('Item name').fill('Potion');
+  await page.getByRole('button', { name: '🪙 Gold', exact: true }).click();
+  await page.getByRole('button', { name: '🧪 Potion', exact: true }).click();
 
   // A few screens on its map.
   await page.locator('nav > button.round-tab', { hasText: 'Adventure' }).click();

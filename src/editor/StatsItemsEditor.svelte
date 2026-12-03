@@ -1,7 +1,8 @@
 <!--
-  📊 Stats & items: the game's player stats (HP, Gold, Vibes… host-defined), the item catalog, and shops. Used by
-  every round: the players' cards and menus, the player sheet and the shop; the score plates show the counters marked for
-  them and the items held, and RPG and board game rounds their stats strip.
+  💠 Tokens & stats: the game's tokens (anything someone has a count of: tickets, lives, gold, the pot, a boss's HP, a
+  potion, a sword, Mario), its stats (text, Yes/no, tags) and its shops. Used by every round: the players' cards and
+  menus, the player sheet and the shop; the score plates show the tokens ticked for them, and RPG and board game rounds
+  their stats strip.
 -->
 <script lang="ts">
   import PageHeader from './PageHeader.svelte';
@@ -12,30 +13,31 @@
   import { flash, take } from '../lib/nav.svelte';
   import { step } from '../lib/history.svelte';
   import { DragOrder, rowKeys } from '../lib/dragorder.svelte';
-  import { copyItem, copyShop, copyStat, moveTo } from '../lib/listedit';
+  import { copyShop, copyStat, moveTo } from '../lib/listedit';
   import { dropMenu, menuItem, menuOf, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import RowTools from './RowTools.svelte';
   import { isTextField } from '../lib/undokeys';
   import { pickFile, readTextFile, safeFilename, saveFile, savedWhere } from '../lib/fileio';
-  import { readItemsCsv } from '../lib/itemcsv';
-  import { newId, ROUND_RULES, type ItemDef, type RoundRules, type Shop, type StatField, type Wearable } from '../lib/model';
+  import { importTokens, readTokensCsv, tokensCsv } from '../lib/itemcsv';
+  import { newId, ROUND_RULES, type RoundRules, type Shop, type StatField, type Wearable } from '../lib/model';
   import { allWorldsAsOne } from '../lib/rpg';
-  import { allActions, worldObjects } from '../lib/refs';
+  import { worldObjects } from '../lib/refs';
   import {
-    currencyFields,
+    counterName,
+    defaultCharge,
     newStatField,
     playerFields,
+    playerTokens,
+    SCORE_CURRENCY,
     setStatOwner,
     setStatType,
-    STAT_PRESETS,
-    counterName,
     shopCurrency,
     shopCurrencyGone,
-    SCORE_CURRENCY,
+    STAT_PRESETS,
     statColor,
     statRangeProblem,
   } from '../lib/toolset';
-  import { itemVisibility, setItemSeenBy, setStatShows, setStatWhere, statShows, statWhere, type StatShows } from '../lib/visibility';
+  import { maskedTokenLabel, setStatShows, STAGE_VIEWER, statWhere, tokenHeading, type StatShows } from '../lib/visibility';
   import { mediaUrls } from '../lib/media.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
   import ColorBox from '../lib/ColorBox.svelte';
@@ -46,27 +48,45 @@
   import { setOwnStart } from '../play/roster';
 
   const game = $derived(app.game);
+  /** The tokens (numbers) and the stats (text, Yes/no, tags): one list in the game, in this order on the plates. */
+  const tokens = $derived((game.statFields ?? []).filter((f) => f.type === 'number'));
+  const stats = $derived((game.statFields ?? []).filter((f) => f.type !== 'number'));
   let iconFor = $state<string | null>(null);
-  let openItem = $state<string | null>(null);
-  /** What an item's ▸ More holds, for its folded button ("description, 2 on use"). */
-  const inMore = (it: ItemDef): string =>
-    [
-      it.description?.trim() ? 'description' : '',
-      it.hostNotes?.trim() ? 'notes' : '',
-      it.onUse?.length ? `${it.onUse.length} on use` : '',
-      it.wearable ? 'worn look' : '',
+  /** The token whose ▸ More is open. */
+  let openMore = $state<string | null>(null);
+
+  type Where = StatField['audience'];
+  /** Seen only by its holder or by the host: never on the plates, nor on ± Starting values in one window (on stream). */
+  const locked = (f: StatField): boolean => statWhere(f) === 'hidden' || statWhere(f) === 'holder';
+
+  /** What a token's ▸ More holds, for its folded button ("0–10, price 5, 2 when spent"). */
+  function inMore(f: StatField): string {
+    const range =
+      f.min !== undefined && f.max !== undefined ? `${f.min}–${f.max}` : f.min !== undefined ? `from ${f.min}` : f.max !== undefined ? `up to ${f.max}` : '';
+    return [
+      range,
+      f.display === 'bar' || f.display === 'hearts' ? f.display : '',
+      f.price !== undefined ? `price ${f.price}` : '',
+      f.neverDown ? 'never goes down' : '',
+      f.unique ? 'one of a kind' : '',
+      f.onUse?.length ? `${f.onUse.length} when spent` : '',
+      f.spendCost === 0 ? 'kept when spent' : f.spendCost !== undefined && f.spendCost !== 1 ? `costs ${f.spendCost} to spend` : '',
+      f.wearable ? 'worn' : '',
+      f.description?.trim() ? 'description' : '',
+      f.hostNotes?.trim() ? 'notes' : '',
     ]
       .filter(Boolean)
       .join(', ');
-  // An undo or redo of an item's settings opens them.
+  }
+  // An undo or redo of a token's settings opens them.
   const handled = { seq: 0 };
   $effect(() => {
     const place = take(handled);
-    if (place?.tab === 'stats' && place.item) openItem = place.item;
+    if (place?.tab === 'stats' && place.stat && tokens.some((f) => f.id === place.stat)) openMore = place.stat;
   });
 
-  /** A stat, item or shop just added: the typing goes to its name (selected, to type over). */
-  function focusName(kind: Kind, id: string): void {
+  /** A token, stat or shop just added: the typing goes to its name (selected, to type over). */
+  function focusName(kind: 'stat' | 'shop', id: string): void {
     void tick().then(() => {
       const el = document.querySelector<HTMLInputElement>(`[data-place="${kind}:${id}"] input.name`);
       el?.focus();
@@ -74,57 +94,66 @@
     });
   }
 
-  /** A new stat's colors, in turn: the first one no stat has yet (white blends into the plates). */
+  /** A new token's colors, in turn: the first one no token or stat has yet (white blends into the plates). */
   const STAT_COLORS = ['#f58231', '#3cb44b', '#4363d8', '#911eb4', '#f032e6', '#46f0f0', '#e6194b', '#ffe119'];
   /**
-   * ＋ Add a stat: a number in the next color. In a game with no RPG or board game round (where the stats strip is),
-   * it starts on the plates too, so it shows on stream somewhere from the first.
+   * ＋ Add a token: a number in the next color. In a game with no RPG or board game round (where the stats strip is), it
+   * starts on the plates too, so it shows on stream somewhere from the first.
    */
-  function freshStat(): StatField {
-    const f = newStatField(`Stat ${(game.statFields?.length ?? 0) + 1}`);
+  function freshToken(): StatField {
+    const f = newStatField(`Token ${tokens.length + 1}`);
     const used = new Set((game.statFields ?? []).map((x) => x.color?.toLowerCase()));
     f.color = STAT_COLORS.find((c) => !used.has(c)) ?? STAT_COLORS[(game.statFields?.length ?? 0) % STAT_COLORS.length];
     if (!game.rounds.some((r) => r.mode === 'rpg' || r.mode === 'boardgame')) f.onPlates = true;
     return f;
   }
 
+  /** ＋ Add a stat: words each player has (a class, a mood), seen on the stats strip. */
+  const freshStat = (): StatField => newStatField(`Stat ${stats.length + 1}`, 'text');
+
   function addField(f: StatField): void {
     game.statFields = [...(game.statFields ?? []), f];
     focusName('stat', f.id);
   }
 
+  const noun = (f: StatField) => (f.type === 'number' ? 'token' : 'stat');
+
   // Deleting is done at once: the note at the bottom offers Undo.
   function removeField(f: StatField): void {
-    // Shops that charged it say so (and charge the first other currency, or points, until one is picked).
-    const shops = (game.shops ?? []).filter((s) => s.currency === f.id).map((s) => `“${s.name}”`);
-    const also = shops.length
-      ? ` · shop${shops.length === 1 ? '' : 's'} ${shops.join(', ')} charged it: pick what ${shops.length === 1 ? 'it charges' : 'they charge'}`
-      : '';
-    step(`Deleted stat “${f.name}”${also}`, () => (game.statFields = (game.statFields ?? []).filter((x) => x.id !== f.id)), { notify: true });
-  }
-
-  function addItem(): ItemDef {
-    const it: ItemDef = { id: newId(), name: `Item ${(game.items?.length ?? 0) + 1}`, stackable: true, price: 1 };
-    game.items = [...(game.items ?? []), it];
-    openItem = it.id;
-    focusName('item', it.id);
-    return it;
-  }
-
-  function removeItem(it: ItemDef): void {
-    const shops = (game.shops ?? []).filter((s) => s.stock.some((x) => x.item === it.id)).length;
-    const also = shops ? ` · also from ${shops} shop${shops === 1 ? '' : 's'}` : '';
+    // Shops that charged it say so (and charge points until one is picked); the ones selling it stop.
+    const charged = (game.shops ?? []).filter((s) => s.currency === f.id).map((s) => `“${s.name}”`);
+    const sold = (game.shops ?? []).filter((s) => s.stock.some((x) => x.item === f.id)).length;
+    const also = [
+      charged.length
+        ? `shop${charged.length === 1 ? '' : 's'} ${charged.join(', ')} charged it: pick what ${charged.length === 1 ? 'it charges' : 'they charge'}`
+        : '',
+      sold ? `also from ${sold} shop${sold === 1 ? '' : 's'}` : '',
+    ]
+      .filter(Boolean)
+      .map((x) => ` · ${x}`)
+      .join('');
     step(
-      `Deleted item “${it.name}”${also}`,
+      `Deleted ${noun(f)} “${f.name}”${also}`,
       () => {
-        game.items = (game.items ?? []).filter((x) => x.id !== it.id);
-        for (const s of game.shops ?? []) s.stock = s.stock.filter((x) => x.item !== it.id);
-        // Objects that were it are picked up by their own name now; buttons that gave or took it have nothing chosen.
-        for (const w of game.worlds ?? []) for (const el of worldObjects(w)) if (el.role?.class === 'item' && el.role.item === it.id) el.role.item = undefined;
-        for (const a of allActions(game)) if (a.do === 'item' && a.item === it.id) a.item = '';
+        game.statFields = (game.statFields ?? []).filter((x) => x.id !== f.id);
+        for (const s of game.shops ?? []) if (s.stock.some((x) => x.item === f.id)) s.stock = s.stock.filter((x) => x.item !== f.id);
+        // Piles of it are picked up by their own name now (a token made up then).
+        for (const w of game.worlds ?? []) for (const el of worldObjects(w)) if (el.role?.class === 'item' && el.role.item === f.id) el.role.item = undefined;
       },
       { notify: true },
     );
+  }
+
+  /**
+   * A token made a stat (its Kind in ▸ More), or a stat made a token: it moves to the other list, and what the new kind
+   * can't have goes (one step, with Undo).
+   */
+  function setKind(f: StatField, type: StatField['type']): void {
+    if (type === f.type) return;
+    const words = { number: 'a token', text: 'a text stat', checkbox: 'a Yes/no stat', tags: 'a tags stat' }[type];
+    step(`Made “${f.name}” ${words}`, () => setStatType(game, f, type), { notify: f.type === 'number' || type === 'number' });
+    if (type !== 'number' && openMore === f.id) openMore = null;
+    flash(`stat:${f.id}`);
   }
 
   /** Tags are typed as a list, "poisoned, cursed" (read when the field is left, so a comma being typed stays put). */
@@ -137,13 +166,132 @@
     ),
   ];
 
-  /** Whether a shop has items left to sell (each item once, with its own price and stock). */
-  function unstocked(s: Shop): boolean {
-    return !!game.items?.some((it) => !s.stock.some((x) => x.item === it.id));
+  // ---------- Who sees it and the plates ----------
+
+  /** A player's token's or stat's "Shows" choices, in its words (who sees it; the plates are a tick of their own). */
+  const SHOWS: [Where, string][] = [
+    ['hud', 'Everyone, on the stats strip'],
+    ['sheet', 'Everyone, on the player sheet'],
+    ['holder', '🔒 Only its holder'],
+    ['hidden', '🔒 Host only'],
+  ];
+  /** A game's or an opponent's: one value, no strip, sheet or holder of its own. */
+  const OWNED_SHOWS: [Where, string][] = [
+    ['hud', 'Everyone'],
+    ['hidden', '🔒 Host only'],
+  ];
+  const whereOf = (f: StatField): Where => (f.owner ? (statWhere(f) === 'hidden' ? 'hidden' : 'hud') : statWhere(f));
+  /** Who sees it and whether it's on the plates, as visibility.ts's one choice (it keeps a 🔒 one off the plates). */
+  function showsOf(f: StatField, where: Where, plates: boolean): StatShows {
+    if (where === 'hidden' || where === 'holder') return where;
+    if (f.owner) return plates ? 'plates' : 'hud';
+    return where === 'sheet' ? (plates ? 'plates-sheet' : 'sheet') : plates ? 'plates' : 'hud';
+  }
+  /** Its "Shows" picked (one step). */
+  function setWhere(f: StatField, v: Where): void {
+    if (v === whereOf(f)) return;
+    const words = (f.owner ? OWNED_SHOWS : SHOWS).find(([k]) => k === v)?.[1] ?? v;
+    step(`${noun(f) === 'token' ? 'Token' : 'Stat'} “${f.name}” shows: ${words.replace('🔒 ', '').toLowerCase()}`, () =>
+      setStatShows(f, showsOf(f, v, !!f.onPlates)),
+    );
+  }
+  /** Its "On the plates" tick (one step). A 🔒 one never goes there: the plates are on stream. */
+  function setPlates(f: StatField, on: boolean): void {
+    if (on === !!f.onPlates || locked(f)) return;
+    step(`${noun(f) === 'token' ? 'Token' : 'Stat'} “${f.name}” ${on ? 'on' : 'off'} the plates`, () => setStatShows(f, showsOf(f, whereOf(f), on)));
   }
 
+  /**
+   * Whose it is (its Whose). A game's or an opponent's token is no one's to spend, wear, buy or hold alone: what only a
+   * player's can have goes (said, with Undo, when it had some), and no shop sells or charges it (toolset setStatOwner).
+   */
+  function setOwner(f: StatField, owner: StatField['owner']): void {
+    const lost = owner
+      ? [
+          f.price !== undefined ? 'price' : '',
+          f.wearable ? 'worn look' : '',
+          f.onUse?.length ? 'Spend buttons' : '',
+          f.spendCost !== undefined ? 'cost to spend' : '',
+          f.unique ? 'one of a kind' : '',
+          (game.shops ?? []).some((s) => s.currency === f.id || s.stock.some((x) => x.item === f.id)) ? 'shops' : '',
+        ].filter(Boolean)
+      : [];
+    const whose = owner === 'game' ? 'the game’s' : owner === 'opponent' ? 'an opponent’s' : 'each player’s';
+    if (!lost.length) return setStatOwner(game, f, owner);
+    step(`Made “${f.name}” ${whose} (removed its ${lost.join(', ')})`, () => setStatOwner(game, f, owner), { notify: true });
+  }
+
+  /** A tick a token keeps only while it's on (left out when off, as loading the game keeps it). */
+  function setTick(f: StatField, key: 'neverDown', on: boolean): void {
+    if (on) f[key] = true;
+    else delete f[key];
+  }
+
+  /** One of a kind: one in the whole game, so no shop has more than 1 of it in stock (as loading the game makes it). */
+  function setUnique(f: StatField, on: boolean): void {
+    step(on ? `Made “${f.name}” one of a kind` : `Made “${f.name}” a pile of tokens`, () => {
+      if (!on) return void delete f.unique;
+      f.unique = true;
+      for (const s of game.shops ?? []) for (const x of s.stock) if (x.item === f.id && (x.qty === null || x.qty > 1)) x.qty = 1;
+      // (It starts with nobody, or the one player first given it in ± Starting values: a Start of 1 would give everyone one.)
+      delete f.start;
+      let kept = false;
+      for (const p of game.players) {
+        const v = p.stats?.[f.id];
+        if (v === undefined) continue;
+        if (!kept && Number(v) >= 1) {
+          p.stats![f.id] = 1;
+          kept = true;
+        } else if (Number(v) !== 0) setOwnStart(game.players, p.id, f.id, undefined);
+      }
+    });
+  }
+
+  /** Worn on a slot (or not). The slot changed keeps the picture; its position goes back to the new slot's. */
+  function setSlot(f: StatField, slot: Wearable['slot'] | ''): void {
+    // (Newly worn gear is kept when it's used, as worn gear always was: ▶ Use.)
+    if (slot && !f.wearable && f.spendCost === undefined) f.spendCost = 0;
+    if (slot) f.wearable = { slot, image: f.wearable?.image };
+    else delete f.wearable;
+    if (slot) openMore = f.id;
+  }
+
+  /** A number typed in a box that may be blank: blank leaves the field out (unset is not the same as 0 or 1 here). */
+  function setNum(f: StatField, key: 'price' | 'spendCost', v: string, min: number): void {
+    if (v === '') delete f[key];
+    else f[key] = key === 'spendCost' ? Math.max(min, Math.round(+v) || min) : Math.max(min, +v || 0);
+  }
+
+  /** The tokens and Yes/no stats on the score plates (as viewers see them: never a 🔒 one), the players' and their own plates. */
+  const onPlates = $derived((game.statFields ?? []).filter((f) => f.onPlates && (f.type === 'number' || f.type === 'checkbox') && !locked(f)));
+  /** The 🔒 ones each player has their own of: their own starting values are set here (one window leaves them off ▶ Play). */
+  const hostOnlyStarts = $derived(playerFields(game).filter(locked));
+  /** The rounds whose ⚖ This round's rules make a token the big number on the plates, and which. */
+  const headlines = $derived(
+    game.rounds.flatMap((r) => {
+      const id = ROUND_RULES[r.mode]?.includes('headline') ? (r as RoundRules).headline : undefined;
+      if (!id) return [];
+      // (As the round's option says: one it can't be, 🔒 or not a token of each player's own, isn't shown.)
+      const f = game.statFields?.find((x) => x.id === id);
+      const ok = f && !f.owner && f.type === 'number' && !locked(f);
+      return [{ round: r.name, token: !f ? '⚠ a deleted token' : ok ? f.name : `⚠ ${f.name} (can’t be shown: the score shows)` }];
+    }),
+  );
+
+  // ---------- Shops ----------
+
+  /** The token a shop charges, if it charges one (not points). */
+  const chargedId = (s: Shop): string | undefined => {
+    const cur = shopCurrency(game, s);
+    return cur === 'score' ? undefined : cur.id;
+  };
+  /** What a shop can sell: the tokens each player holds their own of, but the one it charges. */
+  const waresOf = (s: Shop): StatField[] => playerTokens(game).filter((f) => f.id !== chargedId(s));
+  /** Whether a shop has tokens left to sell (each once, with its own price and stock). */
+  const unstocked = (s: Shop): boolean => waresOf(s).some((f) => !s.stock.some((x) => x.item === f.id));
+
   function addShop(): void {
-    const s: Shop = { id: newId(), name: `Shop ${(game.shops?.length ?? 0) + 1}`, currency: currencyFields(game)[0]?.id, stock: [] };
+    const s: Shop = { id: newId(), name: `Shop ${(game.shops?.length ?? 0) + 1}`, currency: defaultCharge(game), stock: [] };
     game.shops = [...(game.shops ?? []), s];
     focusName('shop', s.id);
   }
@@ -152,66 +300,92 @@
     step(`Deleted shop “${s.name}”`, () => (game.shops = (game.shops ?? []).filter((x) => x.id !== s.id)), { notify: true });
   }
 
-  /** Sell these items here too (each item once per shop). */
-  function stock(s: Shop, items: ItemDef[]): void {
-    if (!items.length) return;
-    const what = items.length === 1 ? `“${items[0].name}”` : `${items.length} items`;
+  /** What it charges ("Charges"). A shop never sells what it charges: that row goes, said with Undo. */
+  function setCharge(s: Shop, v: string): void {
+    const apply = () => {
+      s.currency = v;
+      s.stock = s.stock.filter((x) => x.item !== v);
+    };
+    const f = game.statFields?.find((x) => x.id === v);
+    if (f && s.stock.some((x) => x.item === v)) step(`Shop “${s.name}” charges ${f.name}: it stopped selling it`, apply, { notify: true });
+    else apply();
+  }
+
+  /** Sell these tokens here too (each once per shop; one of a kind: 1 in stock). */
+  function stock(s: Shop, list: StatField[]): void {
+    if (!list.length) return;
+    const what = list.length === 1 ? `“${list[0].name}”` : `${list.length} tokens`;
     step(`Selling ${what} in shop “${s.name}”`, () => {
-      for (const it of items) if (!s.stock.some((x) => x.item === it.id)) s.stock.push({ item: it.id, qty: null });
+      for (const f of list) if (!s.stock.some((x) => x.item === f.id)) s.stock.push({ item: f.id, qty: f.unique ? 1 : null });
     });
   }
 
-  const secretItem = (it: ItemDef): boolean => itemVisibility(it).who === 'host';
-
   /** What a shop can sell yet, under its button, and all of them at once. */
   function stockMenu(e: MouseEvent, s: Shop): void {
-    const left = (game.items ?? []).filter((it) => !s.stock.some((x) => x.item === it.id));
-    const open = left.filter((it) => !secretItem(it));
+    const left = waresOf(s).filter((f) => !s.stock.some((x) => x.item === f.id));
+    const open = left.filter((f) => !locked(f));
     dropMenu(e, [
-      // (A 🔒 host-only item sells as "🔒 Item 1" on stream: picked one by one, never by ＋ Add everything.)
-      ...left.map((it) => ({ label: secretItem(it) ? `🔒 ${it.name} (sold as a mystery item)` : it.name, onclick: () => stock(s, [it]) })),
+      // (A 🔒 token sells as "🔒 Token 1" on stream: picked one by one, never by ＋ Add everything.)
+      ...left.map((f) => ({
+        label: locked(f) ? `🔒 ${f.name} (sold as “${maskedTokenLabel(game, f, STAGE_VIEWER)}”)` : tokenHeading(f),
+        onclick: () => stock(s, [f]),
+      })),
       ...(open.length > 1
-        ? [{ sep: true as const }, { label: '＋ Add everything', onclick: () => stock(s, open), hint: `${open.length} items (not the 🔒 host-only ones)` }]
+        ? [{ sep: true as const }, { label: '＋ Add everything', onclick: () => stock(s, open), hint: `${open.length} tokens (not the 🔒 ones)` }]
         : []),
     ]);
   }
 
   // ---------- Order, copies and the rows' menus ----------
 
-  type Kind = 'stat' | 'item' | 'shop';
-  type Row = StatField | ItemDef | Shop;
-  const KEY = { stat: 'statFields', item: 'items', shop: 'shops' } as const;
-  const listOf = (kind: Kind): Row[] => game[KEY[kind]] ?? [];
+  type Kind = 'token' | 'stat' | 'shop';
+  type Row = StatField | Shop;
+  const listOf = (kind: Kind): Row[] => (kind === 'token' ? tokens : kind === 'stat' ? stats : (game.shops ?? []));
 
-  /** Move a stat, item or shop from `from` to `to`: the order players see them in (▲▼ in its menu, Alt+↑/↓, a drag). */
+  /**
+   * Move a token, stat or shop from `from` to `to` in its list: the order players see them in (▲▼ in its menu, Alt+↑/↓,
+   * a drag). Tokens and stats are one list in the game: one moves past its neighbour in its own list.
+   */
   function move(kind: Kind, from: number, to: number): void {
     const list = listOf(kind);
     const x = list[from];
-    if (!x || to < 0 || to >= list.length || to === from) return;
-    step(`Moved ${kind} “${x.name}” ${to < from ? 'up' : 'down'}`, () => moveTo(list, from, to));
+    const y = list[to];
+    if (!x || !y || to === from) return;
+    step(`Moved ${kind} “${x.name}” ${to < from ? 'up' : 'down'}`, () => {
+      if (kind === 'shop') moveTo(game.shops ?? [], from, to);
+      else {
+        const all = game.statFields ?? [];
+        moveTo(all, all.indexOf(x as StatField), all.indexOf(y as StatField));
+      }
+    });
     announce(`${kind[0].toUpperCase()}${kind.slice(1)} “${x.name}” moved to ${to + 1} of ${list.length}`);
   }
 
-  /** A copy right after it, with fresh ids (an item's buttons and pop-ups too); players' values stay with the original. */
+  /** A copy right after it, with fresh ids (a token's Spend buttons too); players' values stay with the original. */
   function duplicate(kind: Kind, x: Row): void {
-    const list = listOf(kind);
-    const names = list.map((r) => r.name);
-    const copy = kind === 'stat' ? copyStat(x as StatField, names) : kind === 'item' ? copyItem(x as ItemDef, names) : copyShop(x as Shop, names);
+    const names = listOf(kind).map((r) => r.name);
+    if (kind === 'shop') {
+      const copy = copyShop(x as Shop, names);
+      step(`Duplicated shop “${x.name}”`, () => {
+        const next = [...(game.shops ?? [])];
+        next.splice(next.indexOf(x as Shop) + 1, 0, copy);
+        game.shops = next;
+      });
+      return flash(`shop:${copy.id}`);
+    }
+    const copy = copyStat(x as StatField, names);
     step(`Duplicated ${kind} “${x.name}”`, () => {
-      const next = [...list];
-      next.splice(list.indexOf(x) + 1, 0, copy);
-      if (kind === 'stat') game.statFields = next as StatField[];
-      else if (kind === 'item') game.items = next as ItemDef[];
-      else game.shops = next as Shop[];
+      const next = [...(game.statFields ?? [])];
+      next.splice(next.indexOf(x as StatField) + 1, 0, copy);
+      game.statFields = next;
     });
-    if (kind === 'item' && openItem === x.id) openItem = copy.id;
-    flash(`${kind}:${copy.id}`);
+    if (openMore === x.id) openMore = copy.id;
+    flash(`stat:${copy.id}`);
   }
 
   function remove(kind: Kind, x: Row): void {
-    if (kind === 'stat') removeField(x as StatField);
-    else if (kind === 'item') removeItem(x as ItemDef);
-    else removeShop(x as Shop);
+    if (kind === 'shop') removeShop(x as Shop);
+    else removeField(x as StatField);
   }
 
   /** A row's menu: its ⋯, a right-click on it (not in a text box, which keeps the browser's own) or Shift+F10 in it. */
@@ -228,9 +402,16 @@
     if (!isTextField(e.target)) showMenu(e, rowItems(kind, x, i));
   }
 
-  const drags = { stat: new DragOrder(), item: new DragOrder(), shop: new DragOrder() };
+  const drags = { token: new DragOrder(), stat: new DragOrder(), shop: new DragOrder() };
+  function dropRow(e: DragEvent, kind: Kind): void {
+    const m = drags[kind].drop(
+      e,
+      listOf(kind).map((x) => x.id),
+    );
+    if (m) move(kind, m.from, m.to);
+  }
 
-  /** A shop's row being dragged, and the item icon dragged onto a shop (to sell it there). */
+  /** A shop's row being dragged, and a token's picture dragged onto a shop (to sell it there). */
   const wares = new DragOrder();
   let iconDrag = $state<string | null>(null);
 
@@ -242,19 +423,19 @@
     return id;
   }
 
-  const wareName = (s: Shop, i: number) => game.items?.find((it) => it.id === s.stock[i]?.item)?.name ?? 'item';
+  const wareName = (s: Shop, i: number) => game.statFields?.find((f) => f.id === s.stock[i]?.item)?.name ?? 'token';
 
   function moveWare(s: Shop, from: number, to: number): void {
     if (to < 0 || to >= s.stock.length || to === from) return;
     step(`Moved “${wareName(s, from)}” ${to < from ? 'up' : 'down'} in shop “${s.name}”`, () => moveTo(s.stock, from, to));
   }
 
-  /** Done at once (the item stays in the game): the note at the bottom offers Undo. */
+  /** Done at once (the token stays in the game): the note at the bottom offers Undo. */
   function unstock(s: Shop, i: number): void {
     step(`Stopped selling “${wareName(s, i)}” in shop “${s.name}”`, () => s.stock.splice(i, 1), { notify: true });
   }
 
-  /** A row a shop sells: move it, or stop selling it (its ⋯, a right-click not in its boxes). Each item is sold once, so no copy. */
+  /** A row a shop sells: move it, or stop selling it (its ⋯, a right-click not in its boxes). Each token is sold once, so no copy. */
   function wareItems(s: Shop, i: number): MenuEntry[] {
     return menuOf({
       heading: wareName(s, i),
@@ -262,7 +443,7 @@
         menuItem.up(() => moveWare(s, i, i - 1), { disabled: i === 0 }),
         menuItem.down(() => moveWare(s, i, i + 1), { disabled: i === s.stock.length - 1 }),
       ],
-      // (Off this shop: the item stays in the game.)
+      // (Off this shop: the token stays in the game.)
       delete: { label: '🗑 Remove from shop', onclick: () => unstock(s, i) },
     });
   }
@@ -270,105 +451,39 @@
     if (!isTextField(e.target)) showMenu(e, wareItems(s, i));
   }
 
-  // CSV: name, price, stackable, slot, description (the columns a spreadsheet of items usually has).
-  const csvCell = (v: unknown) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
+  // ---------- CSV ----------
 
-  /** Saved like the game's own files (BrainrotSaves in the desktop app, a download in a browser). */
+  /** The tokens players hold, as a table (itemcsv.ts). Saved like the game's own files (BrainrotSaves in the desktop app, a download in a browser). */
   async function exportCsv(): Promise<void> {
-    const rows = [
-      ['name', 'price', 'stackable', 'wearable', 'description'],
-      ...(game.items ?? []).map((i) => [i.name, i.price ?? '', i.stackable ? 'yes' : 'no', i.wearable?.slot ?? '', i.description ?? '']),
-    ];
-    const name = `${safeFilename(game.title)}-items.csv`;
+    const name = `${safeFilename(game.title)}-tokens.csv`;
     try {
-      toast(savedWhere(await saveFile(name, new Blob([rows.map((r) => r.map(csvCell).join(',')).join('\n')], { type: 'text/csv' })), name));
+      toast(savedWhere(await saveFile(name, new Blob([tokensCsv(game)], { type: 'text/csv' })), name));
     } catch (e) {
       void tell('Export failed: ' + (e as Error).message);
     }
   }
 
+  /** A table of tokens, or one of items saved before tokens (each row a token held like a thing). */
   async function importCsv(): Promise<void> {
     const file = await pickFile('.csv,text/csv');
     if (!file) return;
-    const { items, badPrices } = readItemsCsv(await readTextFile(file));
-    let added = 0;
-    step(`Imported items from “${file.name}”`, () => {
-      for (const row of items) {
-        const existing = game.items?.find((i) => i.name.toLowerCase() === row.name.toLowerCase());
-        const it: ItemDef = existing ?? { id: newId(), name: row.name, stackable: true };
-        if (row.price !== undefined) it.price = row.price;
-        if (row.stackable !== undefined) it.stackable = row.stackable;
-        // (Its worn look, picture and place on the avatar, stays: only the slot is the file's.)
-        if (row.slot) it.wearable = { ...it.wearable, slot: row.slot };
-        if (row.description) it.description = row.description;
-        if (!existing) {
-          game.items = [...(game.items ?? []), it];
-          added++;
-        }
-      }
-    });
-    const read = items.length;
-    // (A price that isn't a number, "8 gold", is left out: said here, so it isn't missed.)
+    const read = readTokensCsv(await readTextFile(file));
+    const { added, updated } = step(`Imported tokens from “${file.name}”`, () => importTokens(game, read.tokens, read.items));
+    const n = read.tokens.length;
+    // (A number that isn't one, "8 gold", is left out: said here, so it isn't missed.)
+    const bad = read.badNumbers;
     const shown =
-      badPrices
+      bad
         .slice(0, 3)
         .map((p) => `“${p}”`)
-        .join(', ') + (badPrices.length > 3 ? '…' : '');
-    const bad = badPrices.length ? ` · ${badPrices.length} price${badPrices.length === 1 ? '' : 's'} couldn’t be read (${shown}): a number, like 12` : '';
+        .join(', ') + (bad.length > 3 ? '…' : '');
+    const why = bad.length ? ` · ${bad.length} number${bad.length === 1 ? '' : 's'} couldn’t be read (${shown}): a number, like 12` : '';
     toast(
-      read
-        ? `Imported ${read} item${read === 1 ? '' : 's'}: ${added} new, ${read - added} updated${bad}`
-        : `No items in “${file.name}” (a column of names, with price, stackable, wearable and description if you like)`,
+      n
+        ? `Imported ${n} token${n === 1 ? '' : 's'}: ${added} new, ${updated} updated${why}`
+        : `No tokens in “${file.name}” (a column of names, with symbol, start, min, max, price, wearable and description if you like)`,
     );
   }
-
-  /** A tick a stat keeps only while it's on (left out when off, as loading the game keeps it). */
-  function setTick(f: StatField, key: 'neverDown', on: boolean): void {
-    if (on) f[key] = true;
-    else delete f[key];
-  }
-
-  /**
-   * A number's or Yes/no stat's "Shows" choices, in its words (visibility.ts's statShows: who sees it and whether it's
-   * on the score plates, one select). A game's or an opponent's counter has one value: a plate of its own, or not.
-   */
-  const SHOWS: [StatShows, string][] = [
-    ['plates', 'On the plates and the stats strip'],
-    ['plates-sheet', 'On the plates, the player sheet otherwise'],
-    ['hud', 'On the stats strip (RPG and board game rounds)'],
-    ['sheet', 'Only on the player sheet'],
-    ['hidden', '🔒 Host only'],
-  ];
-  const COUNTER_SHOWS: [StatShows, string][] = [
-    ['plates', 'On a plate of its own'],
-    ['hud', 'Everyone sees it'],
-    ['hidden', '🔒 Host only'],
-  ];
-  const showsWords = (f: StatField, v: StatShows) => (f.owner ? COUNTER_SHOWS : SHOWS).find(([k]) => k === v)?.[1] ?? v;
-  /** Its "Shows" picked: who sees it and the plates together, one step. */
-  function setShows(f: StatField, v: StatShows): void {
-    if (v === statShows(f)) return;
-    step(`Stat “${f.name}” shows: ${showsWords(f, v).replace('🔒 ', '').toLowerCase()}`, () => setStatShows(f, v));
-  }
-
-  /** The counters on the score plates (as viewers see them: never a host-only one), the players' and the game's own plates. */
-  const onPlates = $derived((game.statFields ?? []).filter((f) => f.onPlates && (f.type === 'number' || f.type === 'checkbox') && statShows(f) !== 'hidden'));
-  /** The 🔒 host-only stats each player has their own of: their own starting values are set here (one window leaves them off ▶ Play). */
-  const hostOnlyStarts = $derived(playerFields(game).filter((f) => statWhere(f) === 'hidden'));
-  /** The rounds whose ⚖ This round's rules make a counter the big number on the plates, and which. */
-  const headlines = $derived(
-    game.rounds.flatMap((r) => {
-      const id = ROUND_RULES[r.mode]?.includes('headline') ? (r as RoundRules).headline : undefined;
-      if (!id) return [];
-      // (As the round's option says: one it can't be, host only or not a number of each player's own, isn't shown.)
-      const f = game.statFields?.find((x) => x.id === id);
-      const ok = f && !f.owner && f.type === 'number' && statWhere(f) !== 'hidden';
-      return [{ round: r.name, counter: !f ? '⚠ a deleted counter' : ok ? f.name : `⚠ ${f.name} (can’t be shown: the score shows)` }];
-    }),
-  );
 </script>
 
 {#snippet grip(kind: Kind, id: string, what: string)}
@@ -382,95 +497,142 @@
   >
 {/snippet}
 
+<!-- Whose it is: each player's (or team's) own, or one value for the whole game, or an opponent's (a boss's HP). -->
+{#snippet whose(f: StatField)}
+  <label class="field"
+    >Whose<select
+      value={f.owner ?? ''}
+      onchange={(e) => setOwner(f, (e.currentTarget.value || undefined) as StatField['owner'])}
+      aria-label="{counterName(f)}: whose it is"
+      title="Each player (or team) has their own; or the whole game has one (a pot), or an opponent everyone plays against (a boss’s HP): those two get a plate of their own, and nobody spends, wears or buys them"
+    >
+      <option value="">Each player or team</option>
+      <option value="game">The game</option>
+      <option value="opponent">An opponent</option>
+    </select></label
+  >
+  {#if f.owner === 'opponent'}
+    <label class="field"
+      >Opponent<input
+        class="opp"
+        value={f.opponent ?? ''}
+        placeholder="The Boss"
+        oninput={(e) => {
+          const v = e.currentTarget.value;
+          if (v.trim()) f.opponent = v;
+          else delete f.opponent;
+        }}
+        aria-label="{counterName(f)}: the opponent’s name"
+      /></label
+    >
+  {/if}
+{/snippet}
+
+<!-- (Set through visibility.ts. Who sees it; a 🔒 one is never on the plates, which are on stream. A game's or an
+     opponent's has no holder: everyone, or host only.) -->
+{#snippet shows(f: StatField)}
+  <label
+    class="field who"
+    title={f.owner
+      ? 'Everyone sees it (its plate, its chip, its changes), or only you'
+      : 'Everyone (on the stats strip in RPG and board game rounds, and the player sheet; or only on the player sheet), only the player holding it (on their phone), or only you'}
+    >Shows<select value={whereOf(f)} onchange={(e) => setWhere(f, e.currentTarget.value as Where)} aria-label="{counterName(f)}: who sees it" data-shows>
+      {#each f.owner ? OWNED_SHOWS : SHOWS as [v, words] (v)}<option value={v}>{words}</option>{/each}
+    </select></label
+  >
+{/snippet}
+
+{#snippet plates(f: StatField)}
+  <label
+    class="check small"
+    title={locked(f)
+      ? 'A 🔒 one never goes on the plates: they’re on stream'
+      : f.owner
+        ? 'A plate of its own after the players’ (in every round)'
+        : 'On the players’ score plates, under the score (in every round)'}
+    ><input type="checkbox" checked={!!f.onPlates && !locked(f)} disabled={locked(f)} onchange={(e) => setPlates(f, e.currentTarget.checked)} data-on-plates />
+    On the plates</label
+  >
+{/snippet}
+
 <PageHeader
-  title="Stats & items"
-  sub="Stats and counters, the item catalog and shops, for every round (players’ cards, sheets and score plates show them; RPG and board game rounds have a stats strip too). Nothing is enforced: every number can be changed in play."
+  title="Tokens & stats"
+  sub="Tokens (anything someone has a count of: tickets, lives, gold, a potion, a sword), stats and shops, for every round (players’ cards, sheets and score plates show them; RPG and board game rounds have a stats strip too). Nothing is enforced: every number can be changed in play."
 />
 
 <section>
-  <h3>Stats and counters</h3>
+  <h3>Tokens</h3>
   <p class="hint sub">
-    A number stat is a counter: it can go on the score plates, be a round’s big number on them, or be what shops charge. Each player has their own, or the whole
-    game (a pot) or an opponent (a boss’s HP) has one.
+    A token is anything someone has a count of. Each player has their own, or the whole game (a pot) or an opponent (a boss’s HP) has one. Rewards, buttons and
+    shops give and take them; one can be spent for something, worn, or be the only one in the game.
   </p>
-  {#if !game.statFields?.length}
-    <p class="hint">No stats yet. Start with a preset or make your own:</p>
+  {#if !tokens.length}
+    <p class="hint">No tokens yet. Start with a preset or make your own:</p>
   {/if}
   <div class="presets">
-    {#each STAT_PRESETS as p (p.label)}
+    {#each STAT_PRESETS.filter((p) => p.token) as p (p.label)}
       {@const name = counterName(p.make())}
       {@const added = game.statFields?.some((f) => counterName(f).trim().toLowerCase() === name.toLowerCase())}
-      <button class="small" onclick={() => addField(p.make())} disabled={added} title={added ? `This game has a stat called ${name}` : undefined}
+      <button class="small" onclick={() => addField(p.make())} disabled={added} title={added ? `This game has one called ${name}` : undefined}
         >＋ {p.label}</button
       >
     {/each}
-    <button class="small" onclick={() => addField(freshStat())}>＋ Add a stat</button>
   </div>
-  <!-- A list only with rows in it (one that's empty, or holds only "No items yet", misleads a screen reader). -->
-  <div class="list stat-list" role={game.statFields?.length ? 'list' : undefined} aria-label={game.statFields?.length ? 'Stats' : undefined}>
-    {#each game.statFields ?? [] as f, i (f.id)}
-      {@const line = drags.stat.lineAt(f.id)}
+  <div class="row actions">
+    <button onclick={() => addField(freshToken())}>＋ Add a token</button>
+    <button class="ghost" onclick={importCsv} title="Columns: name, symbol, start, min, max, price, wearable, description (a table of items still reads)"
+      >📥 Import CSV…</button
+    >
+    <button class="ghost" onclick={exportCsv} disabled={!playerTokens(game).length} title="The tokens each player holds, one row each">⬇ Export CSV</button>
+  </div>
+  <!-- A list only with rows in it (one that's empty misleads a screen reader). -->
+  <div class="list" role={tokens.length ? 'list' : undefined} aria-label={tokens.length ? 'Tokens' : undefined}>
+    {#each tokens as f, i (f.id)}
+      {@const line = drags.token.lineAt(f.id)}
+      {@const own = !f.owner}
       <div
-        class="field-row drag-row"
+        class="token drag-row"
         class:drop-before={line === 'before'}
         class:drop-after={line === 'after'}
-        class:dragging={drags.stat.dragging === f.id}
+        class:dragging={drags.token.dragging === f.id}
         data-place="stat:{f.id}"
+        data-token
         role="listitem"
-        ondragover={(e) => drags.stat.over(e, f.id)}
-        ondrop={(e) => {
-          const m = drags.stat.drop(
-            e,
-            listOf('stat').map((x) => x.id),
-          );
-          if (m) move('stat', m.from, m.to);
-        }}
-        oncontextmenu={(e) => rowMenu(e, 'stat', f, i)}
-        use:rowKeys={{ move: (d) => move('stat', i, i + d), duplicate: () => duplicate('stat', f), menu: () => rowItems('stat', f, i) }}
+        ondragover={(e) => drags.token.over(e, f.id)}
+        ondrop={(e) => dropRow(e, 'token')}
+        oncontextmenu={(e) => rowMenu(e, 'token', f, i)}
+        use:rowKeys={{ move: (d) => move('token', i, i + d), duplicate: () => duplicate('token', f), menu: () => rowItems('token', f, i) }}
       >
-        {@render grip('stat', f.id, 'stats')}
-        <input class="name" bind:value={f.name} aria-label="Stat name" />
-        <label class="field kind"
-          >Kind<select bind:value={() => f.type, (v) => setStatType(game, f, v)} aria-label="{f.name} kind">
-            <option value="number">Number (a counter)</option>
-            <option value="text">Text</option>
-            <option value="checkbox">Yes/no</option>
-            <option value="tags">Tags</option>
-          </select></label
-        >
-        <!-- What the type needs goes on a line of its own (see .field-row), so every row's audience, color and 🗑 line up. -->
-        <div class="by-type">
-          <!-- Whose it is: each player's (or team's) own, or one value for the whole game, or an opponent's (a boss's HP). -->
-          <label class="field"
-            >Owner<select
-              value={f.owner ?? ''}
-              onchange={(e) => setStatOwner(game, f, (e.currentTarget.value || undefined) as StatField['owner'])}
-              aria-label="{counterName(f)}: whose it is"
-              title="Each player (or team) has their own; or the whole game has one (a pot), or an opponent everyone plays against (a boss’s HP): those two get a plate of their own"
+        <div class="line">
+          {@render grip('token', f.id, 'tokens')}
+          <!-- Its picture (or its emoji): a player's own token's drags onto a shop to sell it there. -->
+          <div class="pop">
+            <button
+              class="icon"
+              onclick={() => (iconFor = f.id)}
+              use:mediaDrop={{ kind: 'image', onpick: (id) => (f.icon = id) }}
+              aria-label="Picture for {f.name}"
+              title={own ? 'Its picture (or drop one here) · drag it onto a shop to sell it there' : 'Its picture (or drop one here)'}
+              draggable={own}
+              ondragstart={(e) => {
+                if (!own) return;
+                iconDrag = f.id;
+                e.dataTransfer?.setData('text/x-token', f.id);
+                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
+              }}
+              ondragend={() => (iconDrag = null)}
             >
-              <option value="">Each player or team</option>
-              <option value="game">The game</option>
-              <option value="opponent">An opponent</option>
-            </select></label
-          >
-          {#if f.owner === 'opponent'}
-            <label class="field"
-              >Opponent<input
-                class="opp"
-                value={f.opponent ?? ''}
-                placeholder="The Boss"
-                oninput={(e) => {
-                  const v = e.currentTarget.value;
-                  if (v.trim()) f.opponent = v;
-                  else delete f.opponent;
-                }}
-                aria-label="{counterName(f)}: the opponent’s name"
-              /></label
-            >
-          {/if}
-          {#if f.type === 'number'}
-            <!-- A number counts as it's typed; an emptied box (or a "-" on its way to a number) keeps what it was until it's
-                 left: Start then shows its number again, Min and Max have no limit. -->
+              {#if f.icon && mediaUrls[f.icon]}<img src={mediaUrls[f.icon]} alt="" draggable="false" />{:else}{f.symbol || '💠'}{/if}
+            </button>
+            {#if iconFor === f.id}<MediaPicker kind="image" onpick={(id) => ((f.icon = id), (iconFor = null))} onclose={() => (iconFor = null)} />{/if}
+          </div>
+          <input class="sym" bind:value={f.symbol} placeholder="🎟" aria-label="{f.name} symbol" title="Shown before its number, e.g. 🪙 or $" />
+          <input class="name" bind:value={f.name} aria-label="Token name" />
+          {@render whose(f)}
+          <!-- A number counts as it's typed; an emptied box (or a "-" on its way to a number) keeps what it was until it's
+               left, then shows its number again. -->
+          <!-- (One of a kind starts with nobody: given in play or with a reward, so no Start box.) -->
+          {#if !f.unique || f.owner}
             <label class="field"
               >Start<input
                 type="number"
@@ -478,102 +640,144 @@
                 value={Number(f.start ?? 0)}
                 oninput={(e) => e.currentTarget.value !== '' && (f.start = +e.currentTarget.value)}
                 onchange={(e) => e.currentTarget.value === '' && (e.currentTarget.value = String(Number(f.start ?? 0)))}
+                aria-label="{f.name} start"
               /></label
             >
-            <label class="field"
-              >Min<input
-                type="number"
-                class="n"
-                value={f.min ?? ''}
-                oninput={(e) => e.currentTarget.value !== '' && (f.min = +e.currentTarget.value)}
-                onchange={(e) => e.currentTarget.value === '' && (f.min = undefined)}
-              /></label
-            >
-            <label class="field"
-              >Max<input
-                type="number"
-                class="n"
-                value={f.max ?? ''}
-                oninput={(e) => e.currentTarget.value !== '' && (f.max = +e.currentTarget.value)}
-                onchange={(e) => e.currentTarget.value === '' && (f.max = undefined)}
-              /></label
-            >
-            <!-- (A stat without a display shows as a number: showing the field doesn't fill it in.) -->
-            <label class="field"
-              >Shown as<select bind:value={() => f.display ?? 'counter', (v) => (f.display = v)} aria-label="{f.name} shown as">
-                <option value="counter">Number</option>
-                <option value="bar">Bar</option>
-                <option value="hearts">Hearts</option>
-              </select></label
-            >
-            <!-- (Only a number each player has their own of: one value isn't anyone's to spend.) -->
-            {#if !f.owner}<label class="check small" title="Shops can charge it, and an RPG screen's coins add to it"
-                ><input type="checkbox" bind:checked={f.currency} /> Spent in shops</label
-              >{/if}
-            <input
-              class="sym"
-              bind:value={f.symbol}
-              placeholder={f.currency && !f.owner ? '🪙' : 'Symbol'}
-              aria-label="{f.name} symbol"
-              title="Shown before the number, e.g. 🪙 or $"
-            />
-            <label class="check small" title="Judging and wheels, dice and buttons never lower it; spending, an item’s Use and your own − still do"
-              ><input type="checkbox" checked={!!f.neverDown} onchange={(e) => setTick(f, 'neverDown', e.currentTarget.checked)} data-never-down /> Never goes down
-              from play</label
-            >
-            {#if statRangeProblem(f)}<span class="warn small" data-warn="range">⚠ {statRangeProblem(f)}</span>{/if}
-          {:else if f.type === 'text'}
-            <label class="field">Start<input value={String(f.start ?? '')} oninput={(e) => (f.start = e.currentTarget.value)} /></label>
-          {:else if f.type === 'checkbox'}
-            <label class="check small"
-              ><input type="checkbox" checked={f.start === true} onchange={(e) => (f.start = e.currentTarget.checked)} /> Starts as yes</label
-            >
-          {:else}
-            <label class="field">
-              Start
-              <input
-                value={Array.isArray(f.start) ? f.start.join(', ') : ''}
-                onchange={(e) => (f.start = tagList(e.currentTarget.value))}
-                placeholder="e.g. poisoned, cursed"
-              />
-            </label>
           {/if}
+          {@render shows(f)}
+          {@render plates(f)}
+          <!-- (Folded, it says what it holds.) -->
+          <button
+            class="ghost small more-btn"
+            onclick={() => (openMore = openMore === f.id ? null : f.id)}
+            aria-expanded={openMore === f.id}
+            title={inMore(f) ? `Its ${inMore(f)}` : 'Min and max, how it’s shown, its color, and more'}
+            data-more
+            >{openMore === f.id ? '▾' : '▸'} More{#if inMore(f) && openMore !== f.id}<span class="muted">{' '}· {inMore(f)}</span>{/if}</button
+          >
+          <RowTools menu={() => rowItems('token', f, i)} name={f.name} remove={() => removeField(f)} deleteLabel="Delete {f.name}" size="tiny" />
         </div>
-        <!-- (Set through visibility.ts. A number or a Yes/no: who sees it and the score plates in one select (the plates are
-             on stream: a host-only one is never there); a game's or an opponent's counter has no strip or sheet of its own,
-             only a plate of its own. Text and tags never go on the plates.) -->
-        {#if f.type === 'number' || f.type === 'checkbox'}
-          <label
-            class="field who"
-            title={f.owner
-              ? 'A plate of its own after the players’ (in every round), or everyone sees it (its chip, its changes), or only you'
-              : 'The score plates (in every round), the stats strip (RPG and board game rounds), the player sheet, or only you'}
-            >Shows<select
-              value={statShows(f)}
-              onchange={(e) => setShows(f, e.currentTarget.value as StatShows)}
-              aria-label="{counterName(f)}: where it shows"
-              data-shows
-            >
-              {#each f.owner ? COUNTER_SHOWS : SHOWS as [v, words] (v)}<option value={v}>{words}</option>{/each}
-            </select></label
-          >
-        {:else}
-          <label class="field who"
-            >Who sees it<select bind:value={() => statWhere(f), (v) => setStatWhere(f, v)} aria-label="{f.name}: who sees it">
-              <option value="hud">{f.owner ? 'Everyone' : 'On the stats strip'}</option>
-              {#if !f.owner || statWhere(f) === 'sheet'}<option value="sheet">Only on the player sheet</option>{/if}
-              <option value="hidden">🔒 Host only</option>
-            </select></label
-          >
+        {#if statRangeProblem(f)}<span class="warn small" data-warn="range">⚠ {statRangeProblem(f)}</span>{/if}
+        {#if openMore === f.id}
+          <!-- (A game's or an opponent's token is no one's to spend, wear, buy or hold alone: those fields aren't here.) -->
+          <div class="more" data-token-more>
+            <div class="by-type">
+              <label class="field"
+                >Min<input
+                  type="number"
+                  class="n"
+                  value={f.min ?? ''}
+                  oninput={(e) => e.currentTarget.value !== '' && (f.min = +e.currentTarget.value)}
+                  onchange={(e) => e.currentTarget.value === '' && (f.min = undefined)}
+                /></label
+              >
+              <label class="field"
+                >Max<input
+                  type="number"
+                  class="n"
+                  value={f.max ?? ''}
+                  oninput={(e) => e.currentTarget.value !== '' && (f.max = +e.currentTarget.value)}
+                  onchange={(e) => e.currentTarget.value === '' && (f.max = undefined)}
+                /></label
+              >
+              <!-- (A token without a display shows as a number: showing the field doesn't fill it in.) -->
+              <label class="field"
+                >Shown as<select bind:value={() => f.display ?? 'counter', (v) => (f.display = v)} aria-label="{f.name} shown as">
+                  <option value="counter">Number</option>
+                  <option value="bar">Bar</option>
+                  <option value="hearts">Hearts</option>
+                </select></label
+              >
+              <label class="field">Color<ColorBox value={statColor(f)} oninput={(e) => (f.color = e.currentTarget.value)} aria-label="{f.name} color" /></label>
+              {#if own}
+                <label class="field" title="What it costs in any shop that sells it, in what that shop charges (a shop can set its own)"
+                  >Price<input
+                    type="number"
+                    class="n"
+                    min="0"
+                    value={f.price ?? ''}
+                    oninput={(e) => setNum(f, 'price', e.currentTarget.value, 0)}
+                    aria-label="{f.name} price"
+                  /></label
+                >
+              {/if}
+              <label class="field"
+                >Kind<select value="number" onchange={(e) => setKind(f, e.currentTarget.value as StatField['type'])} aria-label="{f.name} kind">
+                  <option value="number">A token (a number)</option>
+                  <option value="text">Text (a stat)</option>
+                  <option value="checkbox">Yes/no (a stat)</option>
+                  <option value="tags">Tags (a stat)</option>
+                </select></label
+              >
+            </div>
+            <div class="by-type">
+              <label class="check small" title="Judging, wheels, dice and buttons never lower it; spending it, shops, dragging it and your own − still do"
+                ><input type="checkbox" checked={!!f.neverDown} onchange={(e) => setTick(f, 'neverDown', e.currentTarget.checked)} data-never-down /> Never goes down
+                from play</label
+              >
+              {#if own}
+                <label class="check small" title="Only one in the whole game (a character, a crown): giving it to someone else moves it"
+                  ><input type="checkbox" checked={!!f.unique} onchange={(e) => setUnique(f, e.currentTarget.checked)} data-unique /> One of a kind</label
+                >
+                <label class="field"
+                  >Worn<select
+                    value={f.wearable?.slot ?? ''}
+                    onchange={(e) => setSlot(f, e.currentTarget.value as Wearable['slot'] | '')}
+                    aria-label="{f.name} worn on"
+                  >
+                    <option value="">Not worn</option>
+                    <option value="head">Worn on the head</option>
+                    <option value="hand">Held</option>
+                    <option value="body">Worn on the body</option>
+                    <option value="badge">Badge</option>
+                  </select></label
+                >
+              {/if}
+              {#if f.icon}<button class="ghost small" onclick={() => (f.icon = undefined)} title="Show its emoji instead (the picture stays in 🖼️ Media)"
+                  >Clear its picture</button
+                >{/if}
+            </div>
+            {#if own}
+              <div class="hint">Spending one does (▶ Spend in its menu in play):</div>
+              <ActionListEditor bind:actions={f.onUse} world={allWorldsAsOne(game)} askLabel="Whoever spent it" />
+              <div class="by-type">
+                <label class="check small" title="Spending it does what it does and they keep it (worn gear: ▶ Use)"
+                  ><input
+                    type="checkbox"
+                    checked={f.spendCost === 0}
+                    onchange={(e) => (e.currentTarget.checked ? (f.spendCost = 0) : delete f.spendCost)}
+                    data-kept
+                  /> Kept when spent</label
+                >
+                {#if f.spendCost !== 0}
+                  <label class="field" title="How many one spend uses up (blank: 1)"
+                    >Spending uses<input
+                      type="number"
+                      class="n"
+                      min="1"
+                      value={f.spendCost ?? ''}
+                      placeholder="1"
+                      oninput={(e) => setNum(f, 'spendCost', e.currentTarget.value, 1)}
+                      aria-label="{f.name}: how many one spend uses"
+                    /></label
+                  >
+                {/if}
+              </div>
+            {/if}
+            <label class="field">Description (on its card)<textarea rows="2" bind:value={f.description}></textarea></label>
+            <label class="field">Host notes (off stream, except in a single window)<textarea rows="2" bind:value={f.hostNotes}></textarea></label>
+            {#if own && f.wearable}
+              <div class="hint">Worn look (how it shows on the avatar while worn):</div>
+              <WornLookEditor token={f as StatField & { wearable: Wearable }} />
+            {/if}
+          </div>
         {/if}
-        <ColorBox value={statColor(f)} oninput={(e) => (f.color = e.currentTarget.value)} aria-label="{f.name} color" />
-        <RowTools menu={() => rowItems('stat', f, i)} name={f.name} remove={() => removeField(f)} deleteLabel="Delete {f.name}" size="tiny" />
       </div>
     {/each}
   </div>
-  <!-- (A game's or an opponent's counter has one value: no player starts with their own. Each player's own starting
-       values are set beside their row on the ▶ Play screen; a 🔒 host-only stat's here too, as that screen is on stream
-       in one window and leaves them out.) -->
+  <!-- (A game's or an opponent's token has one value: no player starts with their own. Each player's own starting
+       values are set beside their row on the ▶ Play screen; a 🔒 one's here too, as that screen is on stream in one
+       window and leaves them out.) -->
   {#if playerFields(game).length}
     <p class="hint" data-starts-pointer>
       Start is where every player starts. One who starts elsewhere (“all mammals start with 4 gold”): ▶ Play › 👥 Players › ± Starting values.
@@ -581,7 +785,7 @@
   {/if}
   {#if hostOnlyStarts.length && game.players.length}
     <details class="host-starts" data-host-starts>
-      <summary>🔒 Host-only starting values (left out of ± Starting values in one window, which is on stream)</summary>
+      <summary>🔒 Host-only starting values (the 🔒 tokens and stats, left out of ± Starting values in one window, which is on stream)</summary>
       {#each game.players as p (p.id)}
         <div class="start-row">
           <span class="who" style:color={p.color} dir="auto">● {p.name}</span>
@@ -594,157 +798,109 @@
   {/if}
 </section>
 
+<section>
+  <h3>Stats</h3>
+  <p class="hint sub">Words that describe a player (a class, a mood, “poisoned”), never counted or spent.</p>
+  <div class="presets">
+    {#each STAT_PRESETS.filter((p) => !p.token) as p (p.label)}
+      {@const name = counterName(p.make())}
+      {@const added = game.statFields?.some((f) => counterName(f).trim().toLowerCase() === name.toLowerCase())}
+      <button class="small" onclick={() => addField(p.make())} disabled={added} title={added ? `This game has one called ${name}` : undefined}
+        >＋ {p.label}</button
+      >
+    {/each}
+    <button class="small" onclick={() => addField(freshStat())}>＋ Add a stat</button>
+  </div>
+  <div class="list" role={stats.length ? 'list' : undefined} aria-label={stats.length ? 'Stats' : undefined}>
+    {#each stats as f, i (f.id)}
+      {@const line = drags.stat.lineAt(f.id)}
+      <div
+        class="stat drag-row"
+        class:drop-before={line === 'before'}
+        class:drop-after={line === 'after'}
+        class:dragging={drags.stat.dragging === f.id}
+        data-place="stat:{f.id}"
+        role="listitem"
+        ondragover={(e) => drags.stat.over(e, f.id)}
+        ondrop={(e) => dropRow(e, 'stat')}
+        oncontextmenu={(e) => rowMenu(e, 'stat', f, i)}
+        use:rowKeys={{ move: (d) => move('stat', i, i + d), duplicate: () => duplicate('stat', f), menu: () => rowItems('stat', f, i) }}
+      >
+        <div class="line">
+          {@render grip('stat', f.id, 'stats')}
+          <input class="name" bind:value={f.name} aria-label="Stat name" />
+          <label class="field kind"
+            >Kind<select value={f.type} onchange={(e) => setKind(f, e.currentTarget.value as StatField['type'])} aria-label="{f.name} kind">
+              <option value="text">Text</option>
+              <option value="checkbox">Yes/no</option>
+              <option value="tags">Tags</option>
+              <option value="number">Number (makes it a token)</option>
+            </select></label
+          >
+          {@render whose(f)}
+          {#if f.type === 'text'}
+            <label class="field"
+              >Start<input value={String(f.start ?? '')} oninput={(e) => (f.start = e.currentTarget.value)} aria-label="{f.name} start" /></label
+            >
+          {:else if f.type === 'checkbox'}
+            <label class="check small"
+              ><input type="checkbox" checked={f.start === true} onchange={(e) => (f.start = e.currentTarget.checked)} /> Starts as yes</label
+            >
+          {:else}
+            <label class="field">
+              Start
+              <input
+                value={Array.isArray(f.start) ? f.start.join(', ') : ''}
+                onchange={(e) => (f.start = tagList(e.currentTarget.value))}
+                placeholder="e.g. poisoned, cursed"
+                aria-label="{f.name} start"
+              />
+            </label>
+          {/if}
+          {@render shows(f)}
+          <!-- (A Yes/no stat can go on the plates, ticked; text and tags never do.) -->
+          {#if f.type === 'checkbox'}{@render plates(f)}{/if}
+          <ColorBox value={statColor(f)} oninput={(e) => (f.color = e.currentTarget.value)} aria-label="{f.name} color" />
+          <RowTools menu={() => rowItems('stat', f, i)} name={f.name} remove={() => removeField(f)} deleteLabel="Delete {f.name}" size="tiny" />
+        </div>
+      </div>
+    {:else}
+      <p class="hint">No stats yet.</p>
+    {/each}
+  </div>
+</section>
+
 <section class="plates-block" data-plates-block>
   <h3>Score plates</h3>
-  <!-- (Left out: items and the counters set to show on the plates. The plates are on stream: nothing host only shows there.) -->
+  <!-- (The plates are on stream: nothing 🔒 shows there.) -->
   <label class="field plates" title="What the players’ score plates show under the score, in every round (the stage keeps its size)"
     >The score plates show<select
       value={game.settings.plates ?? ''}
       onchange={(e) => {
-        const v = e.currentTarget.value;
-        if (v === 'none' || v === 'items') game.settings.plates = v;
+        if (e.currentTarget.value === 'none') game.settings.plates = 'none';
         else delete game.settings.plates;
       }}
       data-plates-show
     >
-      <option value="">Items held and the counters shown on the plates</option>
-      <option value="items">Items held only</option>
+      <option value="">The tokens and stats ticked On the plates</option>
       <option value="none">Nothing but the score</option>
     </select></label
   >
   <p class="hint" data-plates-counters>
     {#if onPlates.length}
-      On the plates{game.settings.plates ? ' (not while they show ' + (game.settings.plates === 'items' ? 'items only' : 'nothing but the score') + ')' : ''}:
-      {#each onPlates as f (f.id)}<span class="chip" style:border-color={statColor(f)}
-          >{f.symbol ? `${f.symbol} ` : ''}{f.name}{f.owner ? ' · its own plate' : ''}</span
-        >{' '}{/each}
+      On the plates{game.settings.plates === 'none' ? ' (not while they show nothing but the score)' : ''}:
+      {#each onPlates as f (f.id)}<span class="chip" style:border-color={statColor(f)}>{tokenHeading(f)}{f.owner ? ' · its own plate' : ''}</span>{' '}{/each}
     {:else}
-      No counter is on the plates: a stat’s Shows puts it there.
+      Nothing is on the plates: a token’s On the plates tick puts it there.
     {/if}
   </p>
   <p class="hint" data-plates-headlines>
     {#if headlines.length}
-      The big number instead of the score (⚖ This round’s rules): {headlines.map((h) => `${h.round}: ${h.counter}`).join(' · ')}.
+      The big number instead of the score (⚖ This round’s rules): {headlines.map((h) => `${h.round}: ${h.token}`).join(' · ')}.
     {:else}
-      The big number on the plates is the score; a round’s ⚖ This round’s rules can make it one of the players’ counters instead.
+      The big number on the plates is the score; a round’s ⚖ This round’s rules can make it one of the players’ tokens instead.
     {/if}
   </p>
-</section>
-
-<section>
-  <h3>Items</h3>
-  <div class="row actions">
-    <button onclick={addItem}>＋ Add item</button>
-    <button class="ghost" onclick={importCsv} title="Columns: name, price, stackable, wearable, description">📥 Import CSV…</button>
-    <button class="ghost" onclick={exportCsv} disabled={!game.items?.length}>⬇ Export CSV</button>
-  </div>
-  <div class="list" role={game.items?.length ? 'list' : undefined} aria-label={game.items?.length ? 'Items' : undefined}>
-    {#each game.items ?? [] as it, i (it.id)}
-      {@const line = drags.item.lineAt(it.id)}
-      <div
-        class="item drag-row"
-        class:drop-before={line === 'before'}
-        class:drop-after={line === 'after'}
-        class:dragging={drags.item.dragging === it.id}
-        data-place="item:{it.id}"
-        role="listitem"
-        ondragover={(e) => drags.item.over(e, it.id)}
-        ondrop={(e) => {
-          const m = drags.item.drop(
-            e,
-            listOf('item').map((x) => x.id),
-          );
-          if (m) move('item', m.from, m.to);
-        }}
-        oncontextmenu={(e) => rowMenu(e, 'item', it, i)}
-        use:rowKeys={{ move: (d) => move('item', i, i + d), duplicate: () => duplicate('item', it), menu: () => rowItems('item', it, i) }}
-      >
-        <div class="item-row">
-          {@render grip('item', it.id, 'items')}
-          <div class="pop">
-            <button
-              class="icon"
-              onclick={() => (iconFor = it.id)}
-              use:mediaDrop={{ kind: 'image', onpick: (id) => (it.icon = id) }}
-              aria-label="Icon for {it.name}"
-              title="Icon (or drop a picture here) · drag it onto a shop to sell it there"
-              draggable="true"
-              ondragstart={(e) => {
-                iconDrag = it.id;
-                e.dataTransfer?.setData('text/x-item', it.id);
-                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
-              }}
-              ondragend={() => (iconDrag = null)}
-            >
-              {#if it.icon && mediaUrls[it.icon]}<img src={mediaUrls[it.icon]} alt="" draggable="false" />{:else}📦{/if}
-            </button>
-            {#if iconFor === it.id}<MediaPicker kind="image" onpick={(id) => ((it.icon = id), (iconFor = null))} onclose={() => (iconFor = null)} />{/if}
-          </div>
-          <input class="name" bind:value={it.name} aria-label="Item name" />
-          <label class="field"
-            >Price<input
-              type="number"
-              class="n"
-              min="0"
-              value={it.price ?? ''}
-              oninput={(e) => (it.price = e.currentTarget.value === '' ? undefined : Math.max(0, +e.currentTarget.value || 0))}
-            /></label
-          >
-          <label class="check small"><input type="checkbox" bind:checked={it.stackable} /> Stacks</label>
-          <select
-            value={it.wearable?.slot ?? ''}
-            onchange={(e) => {
-              const slot = e.currentTarget.value as Wearable['slot'] | '';
-              // Changing the slot keeps the picture; its position goes back to the new slot's.
-              it.wearable = slot ? { slot, image: it.wearable?.image } : undefined;
-              if (slot) openItem = it.id;
-            }}
-            aria-label="{it.name} worn on"
-          >
-            <option value="">Not worn</option>
-            <option value="head">Worn on the head</option>
-            <option value="hand">Held</option>
-            <option value="body">Worn on the body</option>
-            <option value="badge">Badge</option>
-          </select>
-          <!-- (Set through visibility.ts. 🔒 Host only: viewers see "an item", never its name.) -->
-          <select
-            value={itemVisibility(it).who}
-            onchange={(e) => setItemSeenBy(it, e.currentTarget.value === 'host' ? 'host' : 'everyone')}
-            aria-label="{it.name}: who sees it"
-            title="🔒 Host only: viewers see “an item” where it’s held, never its name"
-          >
-            <option value="everyone">Everyone sees it</option>
-            <option value="host">🔒 Host only</option>
-          </select>
-          <!-- (Folded, it says what it holds.) -->
-          <button
-            class="ghost small"
-            onclick={() => (openItem = openItem === it.id ? null : it.id)}
-            aria-expanded={openItem === it.id}
-            title={inMore(it) ? `Its ${inMore(it)}` : 'Its description, host notes, what Use does and its worn look'}
-            >{openItem === it.id ? '▾' : '▸'} More{#if inMore(it) && openItem !== it.id}<span class="muted">{' '}· {inMore(it)}</span>{/if}</button
-          >
-          <RowTools menu={() => rowItems('item', it, i)} name={it.name} remove={() => removeItem(it)} deleteLabel="Delete {it.name}" />
-        </div>
-        {#if openItem === it.id}
-          <div class="more">
-            <label class="field">Description (on its card)<textarea rows="2" bind:value={it.description}></textarea></label>
-            <label class="field">Host notes (off stream, except in a single window)<textarea rows="2" bind:value={it.hostNotes}></textarea></label>
-            <div class="hint">"Use" in play runs:</div>
-            <ActionListEditor bind:actions={it.onUse} world={allWorldsAsOne(game)} askLabel="Whoever uses it" />
-            {#if it.wearable}
-              {@const worn = it as ItemDef & { wearable: Wearable }}
-              <div class="hint">Worn look (how it shows on the avatar when equipped):</div>
-              <WornLookEditor item={worn} />
-            {/if}
-          </div>
-        {/if}
-      </div>
-    {:else}
-      <p class="hint">No items yet.</p>
-    {/each}
-  </div>
 </section>
 
 <section>
@@ -752,10 +908,13 @@
   <div class="row"><button onclick={addShop}>＋ Add shop</button></div>
   <div class="list" role={game.shops?.length ? 'list' : undefined} aria-label={game.shops?.length ? 'Shops' : undefined}>
     {#each game.shops ?? [] as s, si (s.id)}
-      <!-- What the shop charges: with its currency stat deleted, that's the first currency (or points). -->
+      <!-- What the shop charges: with its token deleted (or no one player's now), points until one is picked. -->
       {@const cur = shopCurrency(game, s)}
+      {@const gone = shopCurrencyGone(game, s)}
+      {@const was = gone ? game.statFields?.find((f) => f.id === s.currency) : undefined}
+      {@const forSale = waresOf(s)}
       {@const line = drags.shop.lineAt(s.id)}
-      {@const sells = !!iconDrag && !s.stock.some((x) => x.item === iconDrag)}
+      {@const sells = !!iconDrag && !s.stock.some((x) => x.item === iconDrag) && forSale.some((f) => f.id === iconDrag)}
       <div
         class="shop drag-row"
         class:drop-before={line === 'before'}
@@ -768,16 +927,12 @@
         ondrop={(e) => {
           if (iconDrag) {
             e.preventDefault();
-            const it = sells ? game.items?.find((x) => x.id === iconDrag) : undefined;
+            const f = sells ? forSale.find((x) => x.id === iconDrag) : undefined;
             iconDrag = null;
-            if (it) stock(s, [it]);
+            if (f) stock(s, [f]);
             return;
           }
-          const m = drags.shop.drop(
-            e,
-            listOf('shop').map((x) => x.id),
-          );
-          if (m) move('shop', m.from, m.to);
+          dropRow(e, 'shop');
         }}
         oncontextmenu={(e) => rowMenu(e, 'shop', s, si)}
         use:rowKeys={{ move: (d) => move('shop', si, si + d), duplicate: () => duplicate('shop', s), menu: () => rowItems('shop', s, si) }}
@@ -785,19 +940,17 @@
         <div class="row">
           {@render grip('shop', s.id, 'shops')}
           <input class="name" bind:value={s.name} aria-label="Shop name" />
-          <label class="field">
+          <label class="field" title="Points, or any token each player holds: its prices are counted in it">
             Charges
             <select
-              value={shopCurrencyGone(game, s) ? s.currency : cur === 'score' ? SCORE_CURRENCY : cur.id}
-              onchange={(e) => (s.currency = e.currentTarget.value)}
-              aria-label="{s.name} currency"
+              value={gone ? s.currency : cur === 'score' ? SCORE_CURRENCY : cur.id}
+              onchange={(e) => setCharge(s, e.currentTarget.value)}
+              aria-label="{s.name}: what it charges"
             >
-              <!-- Its stat was deleted: say so, rather than seem to charge points (or another currency) by choice. -->
-              {#if shopCurrencyGone(game, s)}<option value={s.currency}>⚠ Deleted stat — pick another</option>{/if}
+              <!-- Its token was deleted (or isn't one players hold now): say so, rather than seem to charge points by choice. -->
+              {#if gone}<option value={s.currency}>⚠ {was ? `${was.name}: not a token players hold` : 'Deleted token'} — pick another</option>{/if}
               <option value={SCORE_CURRENCY}>Points (the score)</option>
-              <!-- A stat no longer ticked as a currency is still what it charges. -->
-              {#if cur !== 'score' && !currencyFields(game).includes(cur)}<option value={cur.id}>{cur.name}</option>{/if}
-              {#each currencyFields(game) as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
+              {#each playerTokens(game) as f (f.id)}<option value={f.id}>{tokenHeading(f)}</option>{/each}
             </select>
           </label>
           <label
@@ -805,7 +958,7 @@
             title="Shops with the same pool name share their stock: it starts from the In stock number any of them has (unlimited only if none has one)"
             >Shared stock pool<input bind:value={s.pool} placeholder="(none)" class="pool" /></label
           >
-          <label class="field" title="Players can sell items here for this share of the price (blank: it doesn't buy things back)">
+          <label class="field" title="Players can sell tokens back here for this share of the price (blank: it doesn't buy things back)">
             Buys back at (%)
             <input
               type="number"
@@ -832,13 +985,14 @@
         </div>
         <table>
           {#if s.stock.length}
-            <thead><tr><th></th><th>Item</th><th>Price</th><th>In stock</th><th></th></tr></thead>
+            <thead><tr><th></th><th>Token</th><th>Price ({cur === 'score' ? 'points' : `in ${tokenHeading(cur)}`})</th><th>In stock</th><th></th></tr></thead>
           {/if}
           <tbody>
             {#each s.stock as st, i (wareId(st))}
               {@const wid = wareId(st)}
               {@const wline = wares.lineAt(wid)}
-              {@const wname = game.items?.find((x) => x.id === st.item)?.name ?? 'item'}
+              {@const ware = game.statFields?.find((x) => x.id === st.item)}
+              {@const wname = ware?.name ?? 'token'}
               <tr
                 class="drag-row"
                 class:drop-before={wline === 'before'}
@@ -867,11 +1021,22 @@
                   >
                 </td>
                 <td>
-                  <!-- Another item: the old one's price on this row goes with it (the new item's own price shows). -->
-                  <select value={st.item} onchange={(e) => ((st.item = e.currentTarget.value), (st.price = undefined))} aria-label="Item for sale">
-                    <!-- Each item once per shop: the ones other rows sell are greyed out. -->
-                    {#each game.items ?? [] as it (it.id)}<option value={it.id} disabled={it.id !== st.item && s.stock.some((x) => x.item === it.id)}
-                        >{it.name}</option
+                  <!-- Another token: the old one's price on this row goes with it (the new one's own price shows). -->
+                  <select
+                    value={st.item}
+                    onchange={(e) => {
+                      st.item = e.currentTarget.value;
+                      st.price = undefined;
+                      if (forSale.find((x) => x.id === st.item)?.unique && (st.qty === null || st.qty > 1)) st.qty = 1;
+                    }}
+                    aria-label="Token for sale"
+                  >
+                    {#if !forSale.some((f) => f.id === st.item)}<option value={st.item}
+                        >⚠ {ware ? `${ware.name}: not for sale here` : 'Deleted token'} — pick another</option
+                      >{/if}
+                    <!-- Each token once per shop: the ones other rows sell are greyed out. -->
+                    {#each forSale as f (f.id)}<option value={f.id} disabled={f.id !== st.item && s.stock.some((x) => x.item === f.id)}
+                        >{tokenHeading(f)}</option
                       >{/each}
                   </select>
                 </td>
@@ -880,21 +1045,27 @@
                     type="number"
                     class="n"
                     value={st.price ?? ''}
-                    placeholder={String(game.items?.find((x) => x.id === st.item)?.price ?? 0)}
+                    placeholder={String(ware?.price ?? 0)}
                     min="0"
                     oninput={(e) => (st.price = e.currentTarget.value === '' ? undefined : Math.max(0, +e.currentTarget.value || 0))}
                     aria-label="Price"
                   /></td
                 >
                 <td>
+                  <!-- (One of a kind: at most 1, and never unlimited.) -->
                   <input
                     type="number"
                     class="n"
                     min="0"
+                    max={ware?.unique ? 1 : undefined}
                     value={st.qty ?? ''}
-                    placeholder="∞"
+                    placeholder={ware?.unique ? '1' : '∞'}
                     step="1"
-                    oninput={(e) => (st.qty = e.currentTarget.value === '' ? null : Math.max(0, Math.floor(+e.currentTarget.value || 0)))}
+                    oninput={(e) => {
+                      const v = e.currentTarget.value;
+                      const n = Math.max(0, Math.floor(+v || 0));
+                      st.qty = ware?.unique ? (v === '' ? 1 : Math.min(1, n)) : v === '' ? null : n;
+                    }}
                     aria-label="In stock"
                   />
                 </td>
@@ -912,10 +1083,10 @@
             onclick={(e) => stockMenu(e, s)}
             aria-haspopup="menu"
             title={unstocked(s)
-              ? 'Pick an item to sell here (or drag an item’s 📦 icon onto the shop)'
-              : game.items?.length
-                ? 'It sells every item already'
-                : 'Add items first'}>＋ Add item to sell ▾</button
+              ? 'Pick a token to sell here (or drag a token’s picture onto the shop)'
+              : forSale.length
+                ? 'It sells every token already'
+                : 'Add a token each player holds first (not the one it charges)'}>＋ Add token to sell ▾</button
           >
         </div>
       </div>
@@ -946,74 +1117,48 @@
   .row.actions {
     align-items: stretch;
   }
-  .field-row,
-  .item-row {
+  .token,
+  .stat {
+    padding: 4px 0 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  /* A row's fields on one line where they fit, wrapping on a narrow window; ⋯ 🗑 at its end. */
+  .line {
     display: flex;
     gap: 8px;
     align-items: flex-end;
     flex-wrap: wrap;
-    padding: 4px 0 8px;
-    border-bottom: 1px solid var(--border);
   }
   /* Ticks, grips and small buttons sit on the fields' line (under the labels above them). */
-  .field-row :is(.check, .drag-grip, button.small, :global(.row-tools)),
-  .item-row :is(.check, .drag-grip, button.small, :global(.row-tools)),
+  .line :is(.check, .drag-grip, button.small, :global(.row-tools), :global(input[type='color'])),
+  .by-type :is(.check, button.small),
   .shop .row :is(.drag-grip, button.small, :global(.row-tools)) {
     margin-bottom: 5px;
   }
-  /* Name, kind, who sees it, color, ⋯ 🗑 on the first line, in the same columns on every row; what the kind needs
-     (its fields labelled above) on a line of its own under them. */
-  .field-row {
-    display: grid;
-    grid-template-columns: auto auto auto minmax(0, 1fr) auto auto;
-    row-gap: 8px;
+  .line > :global(.row-tools) {
+    margin-left: auto;
   }
-  .field-row > .by-type {
-    grid-row: 2;
-    grid-column: 2 / -1;
+  /* On a narrow window a name gives way (with ▸ More's summary, below), so ⋯ and 🗑 stay on its line. */
+  .line .name {
+    flex: 1 1 110px;
+    max-width: 170px;
+    min-width: 90px;
   }
-  .field-row > .who {
-    justify-self: start;
+  .line select,
+  .who {
+    min-width: 0;
+    max-width: 100%;
   }
-  /* Where that first line doesn't fit (a phone), the name gives way and ⋯ 🗑 stay on its line, as an item's do; who sees
-     it and the color go on a line of their own under it, then what the kind needs. */
-  .stat-list {
-    container-type: inline-size;
-  }
-  @container (max-width: 640px) {
-    .field-row {
-      grid-template-columns: auto minmax(0, 170px) auto minmax(0, 1fr) auto;
-    }
-    .field-row > :global(.drag-grip) {
-      grid-area: 1 / 1;
-    }
-    .field-row > .name {
-      grid-area: 1 / 2;
-      width: auto;
-      min-width: 0;
-    }
-    .field-row > .kind {
-      grid-area: 1 / 3;
-    }
-    .field-row > :global(.row-tools) {
-      grid-area: 1 / 5;
-    }
-    .field-row > .who {
-      grid-area: 2 / 2 / 3 / 4;
-      min-width: 0;
-      max-width: 100%;
-    }
-    .field-row > .who select {
-      max-width: 100%;
-    }
-    .field-row > :global(input[type='color']) {
-      grid-area: 2 / 4 / 3 / -1;
-      justify-self: start;
-      align-self: end;
-    }
-    .field-row > .by-type {
-      grid-area: 3 / 2 / 4 / -1;
-    }
+  /* ▸ More takes what's left of its line, up to its whole summary, and cuts the summary short (all of it is in its
+     tooltip) rather than putting ⋯ and 🗑, or itself, on a line of their own. */
+  .more-btn {
+    flex: 1 1 0;
+    min-width: 5em;
+    max-width: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
   }
   .list {
     display: flex;
@@ -1029,25 +1174,12 @@
   .name {
     width: 170px;
   }
-  /* On a narrow window an item's name gives way first, so ⋯ and 🗑 stay on its line. */
-  .item-row .name {
-    flex: 1 1 110px;
-    max-width: 170px;
-    min-width: 90px;
-  }
-  .item-row select {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  /* ⋯ 🗑 at the row's end, as a stat's and a shop's are. */
-  .item-row > :global(.row-tools) {
-    margin-left: auto;
-  }
   .n {
     width: 64px;
   }
   .sym {
-    width: 72px;
+    width: 48px;
+    margin-bottom: 0;
   }
   .pool {
     width: 110px;
@@ -1099,6 +1231,7 @@
     display: grid;
     place-items: center;
     overflow: hidden;
+    font-size: 20px;
   }
   .icon img {
     width: 100%;
@@ -1122,7 +1255,7 @@
     flex-direction: column;
     gap: 6px;
   }
-  /* An item's 📦 dragged over a shop that doesn't sell it yet. */
+  /* A token's picture dragged over a shop that doesn't sell it yet. */
   .shop.drop-on {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 10%, transparent);

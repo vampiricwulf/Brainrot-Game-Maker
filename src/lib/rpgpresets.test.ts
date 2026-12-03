@@ -12,16 +12,16 @@ import { isBoardGame } from './model';
 
 function withCatalog(): Game {
   const game = newGame();
-  game.statFields = [STAT_PRESETS[1].make()];
-  game.items = [
-    { id: 'i1', name: 'Potion', stackable: true, price: 5 },
-    { id: 'i2', name: 'Sword', stackable: false, price: 8 },
+  game.statFields = [
+    STAT_PRESETS[1].make(),
+    { id: 'i1', name: 'Potion', type: 'number', min: 0, audience: 'sheet', price: 5, spendCost: 1 },
+    { id: 'i2', name: 'Sword', type: 'number', min: 0, audience: 'sheet', price: 8, spendCost: 1 },
   ];
   return game;
 }
 
 describe('shops made where they’re used', () => {
-  it('a new shop sells the whole catalog for the first currency, with a name no shop has', () => {
+  it('a new shop sells every token held like a thing for the first token players hold, with a name no shop has', () => {
     const game = withCatalog();
     const a = newShop(game);
     expect(a.name).toBe('Shop 1');
@@ -33,6 +33,20 @@ describe('shops made where they’re used', () => {
     expect(newShop(game, 'Old Man’s shop').name).toBe('Old Man’s shop');
     expect(newShop(game, 'Old Man’s shop').name).toBe('Old Man’s shop 2');
     expect(game.shops).toHaveLength(3);
+  });
+
+  it('a one-of-a-kind token is stocked 1, and a 🔒 one (host only, only its holder) not at all', () => {
+    const game = withCatalog();
+    game.statFields!.push(
+      { id: 'm', name: 'Mario', type: 'number', min: 0, max: 1, unique: true, audience: 'sheet' },
+      { id: 'k', name: 'Key', type: 'number', min: 0, audience: 'hidden', price: 3 },
+      { id: 'r', name: 'Ring', type: 'number', min: 0, audience: 'holder', price: 3 },
+    );
+    expect(newShop(game).stock).toEqual([
+      { item: 'i1', qty: null },
+      { item: 'i2', qty: null },
+      { item: 'm', qty: 1 },
+    ]);
   });
 });
 
@@ -87,7 +101,7 @@ describe('what objects are called', () => {
     el.role = { class: 'npc' };
     expect(layerIcon(el)).toBe('🧙');
     el.role = { class: 'item' };
-    expect(layerIcon(el)).toBe('📦');
+    expect(layerIcon(el)).toBe('💠');
   });
 });
 
@@ -190,6 +204,8 @@ describe('templates with shops and fights', () => {
       ['HP', 10],
       ['Gold', 10],
       ['Power', 1],
+      ['Potion', 0],
+      ['Sword', 0],
     ]);
     expect(game.shops?.[0]).toMatchObject({ name: 'Village shop', currency: game.statFields?.[1].id });
     const els = game.worlds![0].maps[0].screens.flatMap((s) => s.slide.elements);
@@ -201,7 +217,7 @@ describe('templates with shops and fights', () => {
     expect(boss.role?.actions?.map((a) => a.do)).toEqual(['dice', 'stat', 'reveal', 'score']);
     expect(boss.role?.actions?.find((a) => a.do === 'reveal')).toMatchObject({ object: chest.id });
     // Every price is one the starting gold can pay.
-    const cheapest = Math.min(...game.items!.map((i) => i.price ?? 0));
+    const cheapest = Math.min(...game.statFields!.flatMap((f) => (f.price === undefined ? [] : [f.price])));
     expect(cheapest).toBeLessThanOrEqual(10);
   });
 

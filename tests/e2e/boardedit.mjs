@@ -173,7 +173,7 @@ async function nextAnyway(page) {
   await page.keyboard.press('n');
   await goOnCheck(page).waitFor({ state: 'detached' });
 }
-/** The check's landing item, once the token is there: on its way, the item says “Moving…” (and follows it). */
+/** The check's landing item, once the piece is there: on its way, the item says “Moving…” (and follows it). */
 const landed = (page) => checkItem(page, 'landing').filter({ hasNotText: 'Moving…' }).waitFor({ timeout: 5000 });
 /** Next turn ▶ without asking, whatever's left: Shift+click on the blue button. */
 const skipTurn = (page) => mainButton(page, 'Next turn ▶').click({ modifiers: ['Shift'] });
@@ -239,7 +239,7 @@ try {
   // Space 3's Back 3 spaces not run: N asks first (it puts something on the move: ▶ Run, which leaves it to play out);
   // N again once it takes keys goes on anyway.
   await page.keyboard.press('n');
-  // (Ctrl+Shift+Z steps her token there again.)
+  // (Ctrl+Shift+Z steps her piece there again.)
   await landed(page);
   assert(
     (await checkItem(page, 'landing').innerText()).includes('Ann landed on Space 3: its actions haven’t run.'),
@@ -750,7 +750,7 @@ try {
   assert((await last(page)).includes('Deleted space “Nap time” (Ann moved to Space 3)'), 'and the undo step says so');
   await page.waitForTimeout(500);
   const ann = await page.locator('.stage .on-board[data-player="Ann"]').evaluate((e) => parseFloat(e.style.left));
-  assert(Math.abs(ann - 1000) < 160, `Ann’s token is at Space 3 (${ann})`);
+  assert(Math.abs(ann - 1000) < 160, `Ann’s piece is at Space 3 (${ann})`);
   // Space 3 leads on to Space 5 now (the gap closed): picked, its panel says so.
   await page.mouse.click(s3.x, s3.y);
   assert((await page.locator('[data-board-editing]').innerText()).includes('→ Space 5'), 'the path closes up over the deleted space (Space 3 → Space 5)');

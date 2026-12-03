@@ -68,9 +68,11 @@ export function copyShop(s: Shop, taken: readonly string[]): Shop {
   return { ...clone(s), id: newId(), name: copyName(s.name, taken) };
 }
 
-/** A copy of a stat's settings (players' own starting values are for the original). */
+/** A copy of a stat's settings, a token's Spend buttons too (players' own starting values are for the original). */
 export function copyStat(f: StatField, taken: readonly string[]): StatField {
-  return { ...clone(f), id: newId(), name: copyName(f.name, taken) };
+  const copy = { ...clone(f), id: newId(), name: copyName(f.name, taken) };
+  if (f.onUse) copy.onUse = copyActions(f.onUse);
+  return copy;
 }
 
 /** A copy of a board game's zone, its screen too (players sent to the original stay there). */

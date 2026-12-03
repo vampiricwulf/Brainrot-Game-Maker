@@ -7,6 +7,7 @@ import {
   CARD_TEXT_MAX,
   CARDS_BYTES,
   CARDS_MAX,
+  cleanSheets,
   clip,
   clipUnits,
   CLUE_TEXT_MAX,
@@ -23,6 +24,7 @@ import {
   type PassAsk,
   type PhoneTimer,
   type QueuedBuzz,
+  type SheetRow,
 } from './buzzproto';
 import {
   categoryLabel,
@@ -1142,6 +1144,8 @@ export function hostState(
     timer?: PhoneTimer | null;
     /** ⬛ Cover is on: what's going on waits (HostState.held), if anything is (a clue, answers or a wager asked for). */
     held?: boolean;
+    /** Each seat's own tokens and stats (phonesheet.ts sheetsFor), only for a room that takes them. */
+    sheets?: Record<Id, SheetRow[]> | null;
   } = {},
 ): HostState {
   // A Daily Double keeps the buzzers out, but while its wager is asked for (or locked, the question up) the phones get
@@ -1162,6 +1166,12 @@ export function hostState(
   const shown = shownSlide ? questionText(shownSlide, session.uncovered) : '';
   // Under ⬛ Cover: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.
   const held = !!extra.held && (b.phase !== 'lobby' || !!extra.answers?.open || !!extra.wager?.open);
+  const sheets = extra.sheets
+    ? cleanSheets(
+        extra.sheets,
+        seats.map((x) => x.id),
+      )
+    : undefined;
   return {
     title: clip(game.title, 200),
     seats,
@@ -1224,6 +1234,8 @@ export function hostState(
     ...(extra.verdicts && (onClue || Object.values(extra.verdicts).some((v) => v.place))
       ? { verdicts: Object.fromEntries(Object.entries(extra.verdicts).filter(([id, v]) => seats.some((x) => x.id === id) && (onClue || v.place))) }
       : {}),
+    // (Each seat's own tokens and stats, for the game's seats only; none when no seat has any.)
+    ...(sheets ? { sheets } : {}),
   };
 }
 

@@ -6,7 +6,8 @@
 //    short; the go-on card's long "Next turn anyway: …" button stays inside the card.
 // 3. Mini quest, in two windows and in one: the Shopkeeper's card scrolled into sight never leaves the top row cut in
 //    half; short of gold in the shop, the question comes into sight with the keys on Cancel, and the toast names the
-//    item; 👥 by the first name in the players' line opens 👥 Players with that player's stats and items in sight.
+//    token for sale; 👥 by the first name in the players' line opens 👥 Players with that player's tokens and stats in
+//    sight.
 // 4. 3 × 3 dungeon, one window: ⤢ Full map opens with the party's screen (the bottom row) in sight.
 // 5. Mini quest, two windows: the Boss's card, taller than the box, opens with its top under the pinned pad and map
 //    (the round's part takes the empty main-button row, so the box has that room too).
@@ -14,7 +15,7 @@
 //    its tooltip), so the parties, 🗺️ Map on stream, the pad and the minimap stay put from a screen with a note to one
 //    without.
 // 7. The slide editor in its host's words: objects on a screen in the RPG screen editor, pictures on the board in a
-//    board game's backdrop, items on a slide in a slides round.
+//    board game's backdrop, items on a slide in a slides round (a screen's 💠 Tokens ▾ puts down tokens, not items).
 // 8. Race to the finish, 🖼️ Board backdrop: the spaces and links show faint over it (clicks go through to the backdrop's
 //    pictures), and ⬤ Spaces over it hides them (remembered).
 import { mkdirSync } from 'node:fs';
@@ -167,7 +168,7 @@ try {
     await ask.waitFor();
     // (Read at once: a toast goes after 3 seconds.)
     const said = await toastsIn(page, { hasText: /^Short by/ }).innerText();
-    assert(/^Short by .+ for Sword: choose in the shop’s box$/.test(said), `the toast names the item (${said})`);
+    assert(/^Short by .+ for Sword: choose in the shop’s box$/.test(said), `the toast names the token for sale (${said})`);
     const sell = ask.getByRole('button', { name: 'Sell anyway' });
     const inSight = await until(
       page,
@@ -183,7 +184,7 @@ try {
       `short of gold, the question's answers come into sight in the round's box (Sell anyway ${JSON.stringify(await sell.boundingBox())}, box ${JSON.stringify(await boxOf(page))})`,
     );
     const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
-    assert(focused === 'Cancel', `the keys are on Cancel, not on the item clicked (${focused})`);
+    assert(focused === 'Cancel', `the keys are on Cancel, not on the ware clicked (${focused})`);
     assert((await stageAt(page)) === stage, 'the stage keeps its place and size');
     if (shots) await page.screenshot({ path: `${shots}/worldfixes-short-${two ? 2 : 1}.png` });
     // A price typed in that's still short: the question is asked again with the keys on its Cancel (not on a buyer's
@@ -203,7 +204,7 @@ try {
     await ask.waitFor({ state: 'detached' });
     await page.keyboard.press('Escape');
 
-    // The players' line in the box: 👥 by the first name opens 👥 Players with that player's stats and items in sight.
+    // The players' line in the box: 👥 by the first name opens 👥 Players with that player's tokens and stats in sight.
     await page.locator('.mode-host:not(.tools)').evaluate((e) => (e.scrollTop = 0));
     await rh.locator('[data-rpg-players] button.card').first().click();
     const dlg = page.getByRole('dialog', { name: /^(Players|Teams)$/ });
@@ -219,7 +220,7 @@ try {
       dialog: document.querySelector('[role="dialog"][aria-label="Players"], [role="dialog"][aria-label="Teams"]').getBoundingClientRect().toJSON(),
       sheet: document.querySelector('[role="dialog"][aria-label="Players"] .pc, [role="dialog"][aria-label="Teams"] .pc').getBoundingClientRect().toJSON(),
     }));
-    assert(seen, `👥 opens 👥 Players with the first player's stats and items in sight (${JSON.stringify(at)})`);
+    assert(seen, `👥 opens 👥 Players with the first player's tokens and stats in sight (${JSON.stringify(at)})`);
     assert((await stageAt(page)) === stage, 'and the stage keeps its place and size');
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached' });
@@ -358,13 +359,9 @@ try {
             ...[...se.querySelectorAll('[aria-label], [title]')].flatMap((e) => [e.getAttribute('aria-label') ?? '', e.getAttribute('title') ?? '']),
           ].join('\n'),
         );
-    // (Entrance animations “Slide from left” are a way in, 📦 Item ▾ adds a catalog item and an object's Class can be
-    // 📦 Item: not its nouns.)
-    const strays = (t) =>
-      t
-        .replace(/Slide from \w+/g, '')
-        .replace(/📦 Item( ▾)?|an item from the catalog/g, '')
-        .match(/[^\n.]*\b(items?|slides?|slide['’]s)\b[^\n.]*/gi) ?? [];
+    // (Entrance animations “Slide from left” are a way in: not its nouns. Its 💠 Tokens ▾ puts down a pile of tokens,
+    // so nothing on a screen is an “item” any more, not even a catalog one.)
+    const strays = (t) => t.replace(/Slide from \w+/g, '').match(/[^\n.]*\b(items?|slides?|slide['’]s)\b[^\n.]*/gi) ?? [];
     // An RPG screen: objects on a screen.
     await addRound(/Mini quest/);
     await page.getByRole('button', { name: 'Screen Forest' }).focus();
@@ -372,8 +369,12 @@ try {
     await page.getByRole('button', { name: '◀ Back to the map' }).waitFor();
     let t = await says();
     assert(
-      t.includes('Click an object to edit it') && t.includes('copy objects between screens') && t.includes('More for this screen'),
-      'the RPG screen editor says objects and screens',
+      t.includes('Click an object to edit it') &&
+        t.includes('copy objects between screens') &&
+        t.includes('More for this screen') &&
+        t.includes('💠 Tokens ▾') &&
+        !t.includes('📦 Item'),
+      'the RPG screen editor says objects and screens, and its 💠 Tokens ▾ puts down a pile of tokens (no 📦 Item ▾)',
     );
     await page.locator('.layers-box .row').filter({ hasText: 'Gold coins' }).locator('.name').click();
     t = await says();

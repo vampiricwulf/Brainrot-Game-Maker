@@ -1,6 +1,6 @@
 // The rules in a line: ⚖ Game rules' gist on its closed fold, a round's ⚖ This round's rules on its (what it sets, and
 // what it takes from the game), the ⚖ button's tooltip mid-game, and the notes in ⚖ Game rules beside a rule the round
-// being played sets otherwise. In one window these are on stream: a counter viewers can't see is never named.
+// being played sets otherwise. In one window these are on stream: a token viewers can't see is never named.
 import {
   formatPoints,
   ROUND_RULES,
@@ -51,11 +51,11 @@ export interface RoundRuleWords {
   words: string;
 }
 
-/** The counter a round's plates show as the big number, by name only when viewers can see it (on stream in one window). */
+/** The token a round's plates show as the big number, by name only when viewers can see it (on stream in one window). */
 function headlineName(game: Game, id: string): string {
   const f = game.statFields?.find((x) => x.id === id);
-  if (!f) return '⚠ a deleted counter';
-  return f.type === 'number' && statSeenBy(f, STAGE_VIEWER) ? f.name : '⚠ a counter viewers can’t see';
+  if (!f) return '⚠ a deleted token';
+  return f.type === 'number' && statSeenBy(f, STAGE_VIEWER) ? f.name : '⚠ a token viewers can’t see';
 }
 
 /**

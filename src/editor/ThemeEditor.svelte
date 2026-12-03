@@ -762,7 +762,7 @@
         </label>
       </div>
       <!-- (Their look is here; what they show is the game's, not the theme's.) -->
-      <p class="hint plates-what" data-plates-pointer>What the plates show under the score (items, counters) is set in 📊 Stats & items › Score plates.</p>
+      <p class="hint plates-what" data-plates-pointer>What the plates show under the score (tokens) is set in 💠 Tokens & stats › Score plates.</p>
       <button
         class="small ghost reset"
         disabled={!set2(PLATE_LOOKS)}

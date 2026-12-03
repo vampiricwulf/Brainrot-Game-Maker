@@ -1,4 +1,4 @@
-// The play history (the 📜 Log's 🕘 History tab): score changes, steps (RPG and board-game moves, items, tiles marked
+// The play history (the 📜 Log's 🕘 History tab): score changes, steps (RPG and board-game moves, tokens, tiles marked
 // played, the picker, Players and Final changes) and rolls in one list, newest first, and the order Undo goes through
 // them. Pure functions over the session, like session.ts.
 import { describeStep, findClueRef, inSteps, stepOf } from './session';
@@ -87,7 +87,7 @@ function roundOf(game: Game, e: ScoreEvent): number | undefined {
 
 /**
  * Every score step, step and roll, newest first, with the steps that were undone (and can be redone) on top: Undo
- * always takes the newest, so they are the newest there are. `sym` is the game's currency symbol. `hide`: a single
+ * always takes the newest, so they are the newest there are. `sym` is the game's points symbol. `hide`: a single
  * window, where the steps say their quiet text (a secret board-game space not revealed yet as “? (secret)”). `undone`:
  * play's Undos, newest last (see redoFrom): the undone steps are listed in the order ↷ Redo brings them back, the next
  * one at the bottom, just over "● Now".

@@ -1,7 +1,7 @@
 // @ts-check
 // 🤫 Cards from actions and the 🪟 card window, end to end (docs/PARTNER-CLUES-SPEC.md §11, §12.2, §13.6, §14, milestone
 // P3): the built app hosts an RPG round against the real buzzer room (buzzer/ under `wrangler dev`, local), with phones
-// for Ann and Bob (Cat has none). In the editor, an item's buttons offer 🤫 Send a card, with who gets it. In play, an
+// for Ann and Bob (Cat has none). In the editor, a token's Spending one does… offers 🤫 Send a card, with who gets it. In play, an
 // object's 🤫 button and a wheel slice's only offer their card in the host panel: nothing reaches the room until the
 // host presses 📤 Send there, and Skip sends nothing. The 🪟 card window shows only its player's cards (a picture from
 // this computer included), "Nothing private right now" between them, and the audience window never gets one of its
@@ -211,10 +211,10 @@ try {
   await openGameFile(host, packPath);
   await host.getByText(/^Opened “/).waitFor();
 
-  // ---------- In the editor: an item's 🤫 Send a card button ----------
-  await host.getByRole('button', { name: '📊 Stats & items' }).click();
+  // ---------- In the editor: a token's 🤫 Send a card button (Spending one does…; the old item came in as a token) ----------
+  await host.getByRole('button', { name: '💠 Tokens & stats' }).click();
   await host
-    .locator('.item-row', { has: host.getByRole('button', { name: 'Delete Secret scroll' }) })
+    .locator('[data-token]', { has: host.getByRole('button', { name: 'Delete Secret scroll' }) })
     .getByRole('button', { name: /^▸ More/ })
     .click();
   await host.getByRole('button', { name: '＋ Add button' }).last().click();
@@ -224,10 +224,10 @@ try {
   const whoGets = host.getByLabel('Who gets it').last();
   const options = await whoGets.locator('option').allInnerTexts();
   assert(
-    JSON.stringify(options) === JSON.stringify(['Whoever uses it', 'The party here', 'A player you pick then', 'Everyone else']),
-    `an item’s 🤫 Send a card: who gets it is whoever uses it, the party, a player picked then, or everyone else (${options.join(' | ')})`,
+    JSON.stringify(options) === JSON.stringify(['Whoever spent it', 'The party here', 'A player you pick then', 'Everyone else']),
+    `a token’s 🤫 Send a card: who gets it is whoever spent it, the party, a player picked then, or everyone else (${options.join(' | ')})`,
   );
-  assert((await whoGets.inputValue()) === 'trigger', 'it starts with whoever uses it');
+  assert((await whoGets.inputValue()) === 'trigger', 'it starts with whoever spent it');
   assert((await host.getByLabel('How long it lasts').last().inputValue()) === 'round', 'and lasts until the round ends');
   // 🔊 Play a sound: a file, or one of the game's sounds (🔊 Sounds' cues), which needs no file.
   await host.getByRole('button', { name: '＋ Add button' }).last().click();

@@ -14,6 +14,7 @@
   import { phoneWord } from './phonewords';
   import JoinAsk, { joinAsks } from './JoinAsk.svelte';
   import { isMenuKey } from '../lib/menustate.svelte';
+  import LockHint from './LockHint.svelte';
 
   let {
     session,
@@ -22,6 +23,7 @@
     onreject,
     onkick,
     onlock,
+    lockHint = false,
     teams = false,
     onkickmember,
     onmove,
@@ -41,6 +43,8 @@
     onkick: (seatId: string, free?: boolean) => void;
     /** 🔒 Lock seats on or off (the list's own box, at its foot; ▶ Play's 📱 card has its own, beside ⏹ Close the room…). */
     onlock?: (on: boolean) => void;
+    /** 🔒 Lock seats is worth a hint by its box (phonesheet.ts lockSeatsHint): the game has holder-only tokens. */
+    lockHint?: boolean;
     /** Teams: each player is a team that several phones join. */
     teams?: boolean;
     /** Teams: take one person (their phone) off their team. */
@@ -240,6 +244,9 @@
     <input type="checkbox" checked={locked} onchange={(e) => onlock(e.currentTarget.checked)} />
     🔒 Lock seats: no new phones ({teams ? 'people already on a team' : 'players already in'} can come back)
   </label>
+  {#if lockHint && !locked}
+    <LockHint onlock={() => onlock(true)} />
+  {/if}
 {/if}
 
 <style>

@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { newId, type Session } from '../lib/model';
+import { newId, type ScoreEvent, type Session, type StatField } from '../lib/model';
 import { applyRank, applyScore, finalChoose, finalJudge, finalNext, goToRound, hasWager, logZero, newSession, score, undo } from '../lib/session';
 import { cuesAfter, MAX_CUES, type Overlay, type SoundCue } from '../lib/live';
-import { finalNextStep, logged, revealStep, undoAction, redoAction } from '../lib/toolset';
+import { finalNextStep, logged, revealStep, setShown, undoAction, redoAction, type PlateThing } from '../lib/toolset';
+import { liveGame } from '../lib/visibility';
 import { jeopardyGame } from '../lib/testgame';
 import {
   awardVerdict,
   chipWidth,
+  gainMoves,
   groupPops,
   missCounts,
+  partnerPops,
   PLATE_ROW,
   plateCenter,
+  plateCounts,
   plateParts,
   plateRow,
   plateRowRoom,
@@ -43,6 +47,31 @@ describe('the countdown', () => {
     // An adjustment on the board isn't an answer: the host's own countdown goes on.
     expect(stopsTimer('board', 'right')).toBe(false);
     expect(stopsTimer('rpg', 'right')).toBe(false);
+  });
+});
+
+describe('a partner clue’s pops', () => {
+  it('a 0 pops only for a ✔ that gave a 🎁 reward viewers see (never one all 🔒 hidden, nor a ✘)', () => {
+    const { game, session, ids } = setup(3);
+    const tix: StatField = { id: 'tix', name: 'Tickets', symbol: '🎟', type: 'number', min: 0, audience: 'sheet', onPlates: true };
+    const ring: StatField = { id: 'ring', name: 'Ring', type: 'number', min: 0, audience: 'hidden' };
+    game.statFields = [tix, ring];
+    const ev = (i: number, delta: number, gain?: ScoreEvent['gain']): ScoreEvent => ({
+      id: newId(),
+      ts: 1,
+      playerId: ids[i],
+      delta,
+      reason: 'x',
+      ...(gain ? { gain } : {}),
+    });
+    const a = ev(0, 0, { stats: [{ field: 'tix', amount: 1 }] });
+    const b = ev(1, 0, { stats: [{ field: 'ring', amount: 1 }] });
+    const c = ev(2, 0);
+    const d = ev(0, 200);
+    expect(partnerPops([a, b, c, d], game, true)).toEqual([a, d]);
+    expect(partnerPops([a, b, c, d], game, false)).toEqual([d]);
+    const pops = groupPops(partnerPops([a], game, true), session.players, '$', '#fc0', 'right', game);
+    expect(pops.map((p) => [p.text, p.moves?.length ?? 0])).toEqual([['Ann', 1]]);
   });
 });
 
@@ -216,18 +245,50 @@ describe('the score plates’ thin row (Forge Phase 1)', () => {
     expect(rowBlips({ tix: 2, mario: 1 }, { tix: 2 })).toEqual({});
   });
 
-  it('a plate’s changes in words, for its pop and the phone: a counter by its symbol, an item by its name, two at most', () => {
-    const row = (tix: number, mario = 0, coin = 0) => [
-      { kind: 'stat' as const, id: 'tix', text: `🎟 ${tix}`, n: tix },
-      { kind: 'stat' as const, id: 'lucky', text: 'Lucky' },
-      ...(mario ? [{ kind: 'item' as const, id: 'e1', item: 'mario', name: 'Mario', qty: mario }] : []),
-      ...(coin ? [{ kind: 'item' as const, id: 'e2', item: 'coin', name: 'Gold coin', qty: coin }] : []),
+  it('a plate’s changes in words, for its pop and the phone: a token by its symbol, else its name (one of a kind too), two at most', () => {
+    const row = (tix: number, mario = 0, coin = 0): PlateThing[] => [
+      { kind: 'token', id: 'tix', what: '🎟', text: `🎟 ${tix}`, n: tix },
+      { kind: 'stat', id: 'lucky', text: 'Lucky' },
+      ...(mario ? [{ kind: 'token' as const, id: 'mario', what: 'Mario', text: 'Mario', n: mario, unique: true as const }] : []),
+      ...(coin ? [{ kind: 'token' as const, id: 'coin', what: 'Gold coin', text: `Gold coin ${coin}`, n: coin }] : []),
     ];
+    expect(plateCounts(row(3, 1))).toEqual({ tix: 3, mario: 1 });
     expect(plateParts(undefined, row(3))).toEqual([]);
     expect(plateParts({ tix: 2 }, row(3))).toEqual(['🎟 +1']);
-    expect(plateParts({ tix: 3, e1: 1 }, row(1, 1))).toEqual(['🎟 −2']);
+    expect(plateParts({ tix: 3, mario: 1 }, row(1, 1))).toEqual(['🎟 −2']);
     expect(plateParts({ tix: 3 }, row(3, 1))).toEqual(['Mario +1']);
     expect(plateParts({ tix: 3 }, row(4, 1, 2))).toEqual(['🎟 +1', 'Mario +1']);
+  });
+
+  it('a 🎁 reward on the plates, as its chips say it: only tokens on the plates viewers see, and one shown on them mid-show', () => {
+    const { game, session, ids } = setup(2);
+    const tix: StatField = { id: 'tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'hud', display: 'counter', onPlates: true };
+    const mario: StatField = {
+      id: 'mario',
+      name: 'Mario',
+      type: 'number',
+      start: 0,
+      min: 0,
+      audience: 'sheet',
+      display: 'counter',
+      onPlates: true,
+      unique: true,
+    };
+    const key: StatField = { id: 'key', name: 'Key', type: 'number', start: 0, min: 0, audience: 'sheet', display: 'counter' };
+    const ring: StatField = { id: 'ring', name: 'Cursed ring', type: 'number', start: 0, min: 0, audience: 'hidden', display: 'counter' };
+    game.statFields = [tix, mario, key, ring];
+    const gain = { stats: ['tix', 'mario', 'key', 'ring'].map((field) => ({ field, amount: field === 'tix' ? 2 : 1 })) };
+    expect(gainMoves(game, ids[0], gain)).toEqual([
+      { id: 'tix', what: '🎟', d: 2 },
+      { id: 'mario', what: 'Mario', d: 1 },
+    ]);
+    // 👁 Shown on the plates for the show: the game as the show has it says it too (the game as written never does).
+    setShown(game, session, ring.id, true);
+    expect(gainMoves(liveGame(game, session), ids[0], gain).map((m) => m.id)).toEqual(['tix', 'mario', 'ring']);
+    expect(gainMoves(game, ids[0], gain).map((m) => m.id)).toEqual(['tix', 'mario']);
+    // "Nothing but the score": none.
+    game.settings.plates = 'none';
+    expect(gainMoves(game, ids[0], gain)).toEqual([]);
   });
 
   it('game plates count among the plates: with none, the layout is today’s', () => {

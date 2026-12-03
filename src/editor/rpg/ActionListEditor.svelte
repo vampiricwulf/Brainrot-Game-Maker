@@ -1,6 +1,6 @@
 <!--
-  Edit a list of actions (an object's buttons, an item's "Use"). Each becomes a button the host presses in play. They
-  reorder by their ⋮⋮ grip (or ▲▼, Alt+↑/↓), and a whole set copies to another object, item, space or slice.
+  Edit a list of actions (an object's buttons, what spending a token does). Each becomes a button the host presses in
+  play. They reorder by their ⋮⋮ grip (or ▲▼, Alt+↑/↓), and a whole set copies to another object, token, space or slice.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -31,7 +31,8 @@
   } from '../../lib/model';
   import { mediaUrls } from '../../lib/media.svelte';
   import { CUES, type CueKey } from '../../lib/sounds';
-  import { itemDef, itemQty, MAX_UNSTACKED, playerFields, statFields } from '../../lib/toolset';
+  import { playerTokens, statFields } from '../../lib/toolset';
+  import { HOST_VIEWER, maskedTokenLabel, tokenHeading, type Viewer } from '../../lib/visibility';
   import { typedSteps } from '../../lib/actions';
   import { layerLabel } from '../../lib/layerlabel';
   import MediaPicker from '../slide/MediaPicker.svelte';
@@ -49,6 +50,7 @@
     askLabel = 'Host picks who',
     passing = false,
     reward = false,
+    viewer = HOST_VIEWER,
   }: {
     actions: Action[] | undefined;
     /** For "Go to" (moves need a world). */
@@ -59,27 +61,32 @@
     board?: BoardGameRound;
     /** The add button's words, when two lists are side by side (a space's "when passed" and "when landed on"). */
     addLabel?: string;
-    /** What "ask" means here: an item's Use buttons go to whoever used it, the host isn't asked. */
+    /** What "ask" means here: a token's Spend buttons go to whoever spent it, the host isn't asked. */
     askLabel?: string;
     /** Board games: a space's "when passed" buttons (whoever passes it, not whoever landed there). */
     passing?: boolean;
     /**
-     * 🎁 A question's reward (what a right answer also gives): only a player's own counter added to and an item given, to
+     * 🎁 A question's reward (what a right answer also gives): only tokens each player holds their own of, given to
      * whoever got it right (no Who, no take or set).
      */
     reward?: boolean;
+    /**
+     * Who reads it: the host in the editor; in play (a board space's ⚙ Buttons…) in one window, viewers too, so a 🔒
+     * token's name is "🔒 Token 2" in its picker (its value stays the token's id).
+     */
+    viewer?: Viewer;
   } = $props();
   /** The first map with a screen: where a new "Go to a screen" button points (the main map may have none). */
   const firstMap = $derived(world?.maps.find((m) => m.screens.length));
 
   const game = $derived(editedGame());
-  // (A reward goes to a player: their own counters only.)
-  const numbers = $derived((reward ? playerFields(game) : statFields(game)).filter((f) => f.type === 'number'));
+  // (A reward goes to a player: the tokens each player holds their own of only.)
+  const numbers = $derived(reward ? playerTokens(game) : statFields(game).filter((f) => f.type === 'number'));
   let editing = $state<{ action: Action; which: 'slide' | 'question' | 'answer' } | null>(null);
   /** On a board space, the player its buttons are for (or the ones picked on its card). */
   const spacePlayer = $derived(passing ? 'Whoever passes it' : 'Whoever landed there');
   /**
-   * Who a 🤫 card goes to, in this list's words (an item's is whoever uses it, a space's whoever landed there or passes
+   * Who a 🤫 card goes to, in this list's words (a token's is whoever spent it, a space's whoever landed there or passes
    * it): the same words its button says in play (actions.ts describeAction).
    */
   const cardWho = $derived<[CardWho, string][]>([
@@ -91,8 +98,7 @@
   let pickingSound = $state<string | null>(null);
 
   const KINDS: [ActionKind, string][] = [
-    ['stat', '🔢 Change a counter'],
-    ['item', '🎒 Give / take an item'],
+    ['stat', '💠 Give or take tokens'],
     ['score', '💯 Change the score'],
     ['wheel', '🎡 Spin a wheel'],
     ['dice', '🎲 Roll dice'],
@@ -111,9 +117,8 @@
     ['timer', '⏱️ Start a countdown'],
     ['note', '📝 Host note'],
   ];
-  const LABEL = Object.fromEntries(KINDS) as Record<ActionKind, string>;
-  /** 🎁 What a question can also give (its reward's kinds). */
-  const REWARD_KINDS: ActionKind[] = ['stat', 'item'];
+  /** (A button of a game saved before tokens gave or took an item: loading made it a token's, so none is left to show.) */
+  const LABEL = { ...Object.fromEntries(KINDS), item: '💠 Give or take tokens' } as Record<ActionKind, string>;
   /** Kinds only a board game's spaces have. */
   const BOARD_ONLY: ActionKind[] = ['goto', 'steps', 'skip', 'again'];
 
@@ -121,14 +126,12 @@
     const id = newId();
     switch (kind) {
       case 'stat':
-        // Only number stats can go up or down. (A reward: +1, to whoever got it right.)
+        // Tokens only (a stat isn't counted). Give 1 (a reward: to whoever got it right).
         return reward
           ? { id, do: 'stat', field: numbers[0]?.id ?? '', op: 'add', amount: 1 }
-          : { id, do: 'stat', field: numbers[0]?.id ?? '', op: 'add', amount: -1, who: 'ask' };
+          : { id, do: 'stat', field: numbers[0]?.id ?? '', op: 'add', amount: 1, who: 'ask' };
       case 'item':
-        return reward
-          ? { id, do: 'item', item: game.items?.[0]?.id ?? '', qty: 1, op: 'give' }
-          : { id, do: 'item', item: game.items?.[0]?.id ?? '', qty: 1, op: 'give', who: 'ask' };
+        return null;
       case 'score':
         return { id, do: 'score', amount: 100, who: 'ask' };
       case 'wheel':
@@ -165,6 +168,27 @@
       case 'again':
         return board ? { id, do: 'again', who: 'party' } : null;
     }
+  }
+
+  /** What a token button does, as its first select says it: give or take (add, by its sign), or set to. */
+  type Verb = 'give' | 'take' | 'set';
+  type StatAction = Extract<Action, { do: 'stat' }>;
+  const verbOf = (a: StatAction): Verb => (a.op === 'set' ? 'set' : a.amount < 0 ? 'take' : 'give');
+  /** Another verb keeps the number in the box (Take 3 is add −3; Set to keeps it as it is, 0 too). */
+  function setVerb(a: StatAction, v: Verb): void {
+    const n = Math.abs(a.amount);
+    if (v === 'set') {
+      a.op = 'set';
+      a.amount = n;
+    } else {
+      a.op = 'add';
+      a.amount = (v === 'take' ? -1 : 1) * (n || 1);
+    }
+  }
+  /** The number typed: Set to as it is; Give and Take never 0, with the button's sign. */
+  function setAmount(a: StatAction, n: number): void {
+    if (a.op === 'set') a.amount = n;
+    else if (n !== 0) a.amount = (verbOf(a) === 'take' ? -1 : 1) * Math.abs(n);
   }
 
   let listEl = $state<HTMLElement>();
@@ -205,7 +229,7 @@
       heading: LABEL[a.do],
       duplicate: menuItem.duplicate(() => duplicate(a)),
       move: [menuItem.up(() => move(i, i - 1), { disabled: i === 0 }), menuItem.down(() => move(i, i + 1), { disabled: i === n - 1 })],
-      // (The whole set, to paste on another object, item, space or slice.)
+      // (The whole set, to paste on another object, token, space or slice.)
       extras: [
         { label: '📋 Copy buttons', onclick: copyAll },
         { label: k ? `📋 Paste ${k} button${k === 1 ? '' : 's'}` : '📋 Paste buttons', onclick: paste, disabled: !k },
@@ -223,7 +247,7 @@
     if (!list.length) return;
     clipboard.actions = clone(list);
     holdUsedBy(game, clipboard.actions);
-    toast(`Copied ${list.length} button${list.length === 1 ? '' : 's'}: paste ${list.length === 1 ? 'it' : 'them'} on any object, item, space or slice`);
+    toast(`Copied ${list.length} button${list.length === 1 ? '' : 's'}: paste ${list.length === 1 ? 'it' : 'them'} on any object, token, space or slice`);
   }
 
   /** The copied set, after these ones (the ones that can't work here are left out). */
@@ -244,9 +268,10 @@
     if (!copies.length) return void toast('Those buttons can’t work here');
     for (const a of copies) {
       // (🎁 A reward: at least 1, to whoever is judged right.)
-      if (reward && a.do === 'stat') a.amount = Math.max(1, Math.round(Number(a.amount)) || 1);
-      if (reward && a.do === 'item') a.qty = Math.max(1, Math.round(Number(a.qty)) || 1);
-      if (reward && (a.do === 'stat' || a.do === 'item')) delete a.who;
+      if (reward && a.do === 'stat') {
+        a.amount = Math.max(1, Math.round(Number(a.amount)) || 1);
+        delete a.who;
+      }
       // Spaces and objects of somewhere else: pick them again here.
       if (a.do === 'goto' && !board?.spaces.some((s) => s.id === a.space) && !board?.zones.some((z) => z.id === a.zone)) a.space = a.zone = undefined;
       if ((a.do === 'reveal' || a.do === 'hide') && !objects.some((o) => o.id === a.object)) a.object = objects[0]?.id;
@@ -254,11 +279,10 @@
         const m = world.maps.find((x) => x.screens.length);
         if (m) a.to = { map: m.id, screen: m.screens[0].id };
       }
-      // (From another game: the stats, items, shops and wheels copied with them come along, see adoptUsedBy. Any other
-      // is picked again here.)
+      // (From another game: the tokens, shops and wheels copied with them come along, see adoptUsedBy. Any other is
+      // picked again here.)
       if (a.do === 'stat' && !numbers.some((f) => f.id === a.field) && !clipboard.statFields.some((f) => f.id === a.field && f.type === 'number'))
         a.field = numbers[0]?.id ?? '';
-      if (a.do === 'item' && !game.items?.some((x) => x.id === a.item) && !clipboard.items.some((x) => x.id === a.item)) a.item = game.items?.[0]?.id ?? '';
       if (a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop) && !clipboard.shops.some((x) => x.id === a.shop)) a.shop = game.shops?.[0]?.id ?? '';
       if (a.do === 'wheel' && a.wheel !== PLAYER_WHEEL && !toolHere(game, a.wheel)) a.wheel = game.wheels[0]?.id ?? PLAYER_WHEEL;
       if (a.do === 'wheel' && a.also) a.also = a.also.filter((id) => id === PLAYER_WHEEL || toolHere(game, id));
@@ -272,25 +296,19 @@
 
   /** The kinds of button, under ＋ Add button (a second click, Esc or a click elsewhere closes it). */
   function openMenu(e: MouseEvent): void {
+    // (🎁 A reward has one kind, giving tokens: ＋ Tokens adds it at once.)
+    if (reward) return add('stat');
     dropMenu(
       e,
       // Board spaces send players to a space (there are no screens); Reveal / Hide need objects on the same screen.
-      KINDS.filter(([k]) =>
-        reward
-          ? REWARD_KINDS.includes(k)
-          : BOARD_ONLY.includes(k)
-            ? !!board
-            : k === 'move'
-              ? !board
-              : k === 'reveal' || k === 'hide'
-                ? objects.length > 0
-                : true,
-      ).map(([k, l]) => ({
-        label: l,
-        onclick: () => add(k),
-        disabled: k === 'move' && !firstMap,
-        hint: k === 'move' && !firstMap ? (world ? 'Add a screen to a map first' : 'Add an RPG round (a world of screens) first') : undefined,
-      })),
+      KINDS.filter(([k]) => (BOARD_ONLY.includes(k) ? !!board : k === 'move' ? !board : k === 'reveal' || k === 'hide' ? objects.length > 0 : true)).map(
+        ([k, l]) => ({
+          label: l,
+          onclick: () => add(k),
+          disabled: k === 'move' && !firstMap,
+          hint: k === 'move' && !firstMap ? (world ? 'Add a screen to a map first' : 'Add an RPG round (a world of screens) first') : undefined,
+        }),
+      ),
     );
   }
 
@@ -359,59 +377,34 @@
       </div>
       <div class="fields">
         {#if a.do === 'stat'}
-          <select bind:value={a.field} aria-label="Stat">
+          <!-- [Give | Take | Set to] [3] [🎟 Tickets] [to whoever]: saved as add +3, add −3 or set 3 (actions.ts). -->
+          {#if !reward}
+            <select value={verbOf(a)} onchange={(e) => setVerb(a, e.currentTarget.value as Verb)} aria-label="Give, take or set">
+              <option value="give">Give</option>
+              <option value="take">Take</option>
+              <option value="set">Set to</option>
+            </select>
+          {/if}
+          <!-- (Emptied, a number box keeps its number: "HP = null" would set HP to 0. Give and Take never 0.) -->
+          <input
+            type="number"
+            min={a.op === 'set' ? undefined : 1}
+            bind:value={() => (a.op === 'set' ? a.amount : Math.abs(a.amount)), (v) => keepNum(v, (n) => setAmount(a, n))}
+            onchange={(e) => shown(e, a.op === 'set' ? a.amount : Math.abs(a.amount))}
+            aria-label="Amount"
+            class="n"
+          />
+          <select bind:value={a.field} aria-label="Token">
             {#if !numbers.some((f) => f.id === a.field)}
               <option value={a.field}
                 >{a.field && !game.statFields?.some((f) => f.id === a.field)
-                  ? '⚠ Deleted counter — pick another'
+                  ? '⚠ Deleted token — pick another'
                   : numbers.length
                     ? '— choose —'
-                    : 'Add a number (a counter) in 📊 Stats & items'}</option
+                    : 'Add a token in 💠 Tokens & stats'}</option
               >
             {/if}
-            {#each numbers as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
-          </select>
-          {#if reward}
-            <!-- (A reward adds, at least 1, to whoever got it right.) -->
-            <span class="small muted">+</span>
-            <input
-              type="number"
-              min="1"
-              bind:value={() => a.amount, (v) => keepNum(v, (n) => (a.amount = Math.max(1, Math.round(n))))}
-              onchange={(e) => shown(e, a.amount)}
-              aria-label="Amount"
-              class="n"
-            />
-          {:else}
-            <select bind:value={a.op} aria-label="Change"><option value="add">add</option><option value="set">set to</option></select>
-            <!-- (Emptied, a number box keeps its number: "HP = null" would set HP to 0.) -->
-            <input
-              type="number"
-              bind:value={() => a.amount, (v) => keepNum(v, (n) => (a.amount = n))}
-              onchange={(e) => shown(e, a.amount)}
-              aria-label="Amount"
-              class="n"
-            />
-            {@render who(a)}
-          {/if}
-        {:else if a.do === 'item'}
-          {#if !reward}
-            <select bind:value={a.op} aria-label="Give or take"><option value="give">Give</option><option value="take">Take</option></select>
-          {/if}
-          <input
-            type="number"
-            min="1"
-            max={itemDef(game, a.item)?.stackable ? undefined : MAX_UNSTACKED}
-            bind:value={a.qty}
-            onchange={() => (a.qty = itemQty(game, a.item, a.qty))}
-            aria-label="How many"
-            class="n"
-          />
-          <select bind:value={a.item} onchange={(e) => (a.qty = itemQty(game, e.currentTarget.value, a.qty))} aria-label="Item">
-            {#if !game.items?.some((it) => it.id === a.item)}
-              <option value={a.item}>{a.item ? '⚠ Deleted item — pick another' : game.items?.length ? '— choose —' : 'Add items in 📊 Stats & items'}</option>
-            {/if}
-            {#each game.items ?? [] as it (it.id)}<option value={it.id}>{it.name}</option>{/each}
+            {#each numbers as f (f.id)}<option value={f.id}>{maskedTokenLabel(game, f, viewer, tokenHeading(f))}</option>{/each}
           </select>
           {#if !reward}{@render who(a)}{/if}
         {:else if a.do === 'score'}
@@ -610,10 +603,10 @@
     </div>
   {/each}
   <div class="row">
-    <button class="small" onclick={openMenu} aria-haspopup="menu" data-add-action>{addLabel}</button>
+    <button class="small" onclick={openMenu} aria-haspopup={reward ? undefined : 'menu'} data-add-action>{addLabel}</button>
     <span class="spacer"></span>
     {#if actions?.length}
-      <button class="ghost small" onclick={copyAll} title="Copy these buttons, to paste them on another object, item, space or slice (in any game)"
+      <button class="ghost small" onclick={copyAll} title="Copy these buttons, to paste them on another object, token, space or slice (in any game)"
         >📋 Copy buttons</button
       >
     {/if}

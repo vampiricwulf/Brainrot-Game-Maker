@@ -1,6 +1,6 @@
 <!--
-  Buying from the shop on screen: pick who buys, then an item (here, or by clicking it on the stage). Short of money,
-  the host can sell it anyway (going below zero), give it free, or charge a different price. Stock can be changed on
+  Buying from the shop on screen: pick who buys, then a token (here, or by clicking it on the stage). Short of what the
+  shop charges, the host can sell it anyway (going below zero), give it free, or charge a different price. Stock can be changed on
   the spot, a shop that buys back lists what the buyer can sell, and 🚪 Leave shop closes it. Each question asks in the
   panel's way: Cancel first, the answer last; in a box Enter answers and Esc cancels.
 -->
@@ -11,20 +11,22 @@
   import { blip } from '../../lib/live';
   import {
     balance,
-    entryName,
     formatPrice,
-    inventory,
-    itemDef,
+    hasToSell,
     logged,
+    playerTokens,
     sell,
     sellPrice,
     setStock,
-    shopCurrency,
     shopPrice,
     shopSells,
-    stockLeft,
+    shownStock,
+    statFields,
+    statNumber,
+    wareOf,
   } from '../../lib/toolset';
-  import { MASK, panelViewer, statSeenBy } from '../../lib/visibility';
+  import { authored, liveGame, tokenWords, wornCount } from '../../lib/tokens';
+  import { HOST_VIEWER, MASK, PANEL_VIEWER, panelViewer, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
   import { playerName } from '../../lib/session';
   import InlineAsk from './InlineAsk.svelte';
   import { shopBuy, shopBuyer, wareName } from './shopops';
@@ -40,20 +42,24 @@
     game: Game;
     session: Session;
     selected: string[];
-    /** An audience window is open: in one window this box is on stream, so a 🔒 secret ware is “🔒 Item 1”. */
+    /** An audience window is open: in one window this box is on stream, so a 🔒 ware is “🔒 Token 1”. */
     dual?: boolean;
   } = $props();
-  /** What this box calls a ware (one window: never a 🔒 secret one's name). */
-  const label = (item: string) => wareName(game, item, !dual);
-  /** A player's balance in the shop's currency, or ••• for a 🔒 host-only one in one window. */
-  const has = (playerId: string) => {
-    const cur = shop && shopCurrency(game, shop);
-    return !shop
-      ? ''
-      : cur === 'score' || !cur || statSeenBy(cur, panelViewer(!dual), playerId)
-        ? formatPrice(game, shop, balance(game, session, shop, playerId))
-        : MASK;
+  /** The tokens as the show has them (made up during it, shown or hidden on the plates). */
+  const live = $derived(liveGame(game, session));
+  /** Who reads this box: in one window viewers too. */
+  const viewer = $derived(panelViewer(!dual));
+  /** What this box calls a ware (one window: never a 🔒 one's name). */
+  const label = (item: string) => wareName(game, session, item, !dual);
+  /** One window, a ware viewers don't see: its stock as the stage shows it (shownStock), never whether someone holds it. */
+  const hush = (item: string): boolean => {
+    const f = statFields(live).find((x) => x.id === item);
+    return !dual && !!f && !statSeenBy(f, STAGE_VIEWER);
   };
+  /** A price in what the shop charges ("🪙12"), or ••• in a 🔒 token in one window. */
+  const price = (n: number, playerId?: string) => (shop ? formatPrice(live, shop, n, viewer, playerId) : '');
+  /** A player's balance in what the shop charges, or ••• for a 🔒 token in one window. */
+  const has = (playerId: string) => (shop ? price(balance(live, session, shop, playerId), playerId) : '');
   const o = $derived(app.live.overlay?.kind === 'shop' ? app.live.overlay : undefined);
   const shop = $derived(o ? game.shops?.find((s) => s.id === o.shopId) : undefined);
   const buyer = $derived(o ? (shopBuyer(o, session, selected) ?? '') : '');
@@ -69,14 +75,17 @@
     if (o) shopBuy(game, session, o, selected, item, opts, !dual);
   }
 
-  function sellEntry(entryId: string): void {
+  function sellToken(tokenId: string): void {
     if (!shop || !buyer) return;
     const s = shop;
     const who = buyer;
-    const entry = inventory(session, who).find((e) => e.id === entryId);
+    const f = playerTokens(live).find((x) => x.id === tokenId);
     let result: ReturnType<typeof sell> | undefined;
-    logged(session, `${playerName(session, who)} sells ${entry ? entryName(game, entry) : 'an item'}`, () => (result = sell(game, session, s, who, entryId)));
-    if (result) toast(result.ok ? result.text : result.error, 3000);
+    const name = playerName(session, who);
+    // (Kept, so by the token as the game has it: see tokens.ts bump.)
+    const hush = f && !statSeenBy(authored(f), PANEL_VIEWER, who) ? `${name} sells ${tokenWords(authored(f), 1, PANEL_VIEWER, who)}` : undefined;
+    logged(session, `${name} sells ${f ? tokenWords(f, 1, HOST_VIEWER) : 'a token'}`, () => (result = sell(game, session, s, who, tokenId)), undefined, hush);
+    if (result) toast(result.ok ? (!dual && result.quiet) || result.text : (!dual && result.quiet) || result.error, 3000);
     if (result?.ok) blip(app.live, 'coin');
   }
 
@@ -86,14 +95,15 @@
    */
   let asking = $state<{ what: 'price' | 'stock'; item: string; start: string } | null>(null);
 
-  // A price typed in before (and still short) starts the box again.
+  // A price typed in before (and still short) starts the box again. (One window, a 🔒 token charged: blank, as the price
+  // in it is masked everywhere else in this box.)
   function otherPrice(item: string): void {
-    asking = { what: 'price', item, start: String(o?.short?.price ?? shopPrice(game, shop!, item)) };
+    asking = { what: 'price', item, start: buyer && has(buyer) === MASK ? '' : String(o?.short?.price ?? shopPrice(live, shop!, item)) };
   }
 
   function restock(item: string): void {
     if (!shop) return;
-    const left = stockLeft(session, shop, item, game);
+    const left = shownStock(session, shop, item, live, hush(item));
     asking = { what: 'stock', item, start: left === null ? '' : String(left) };
   }
 
@@ -119,9 +129,9 @@
     }
     if (v !== null && !Number.isFinite(v)) return void toast('That isn’t a number');
     const s = shop;
-    // (Its words for one window: a 🔒 secret ware is “🔒 Item 1”.)
-    const quiet = `Restock ${wareName(game, a.item, true)}`;
-    const text = `Restock ${itemDef(game, a.item)?.name}`;
+    // (Its words for one window: a 🔒 ware is “🔒 Token 1”, as the game has it, even shown on the plates now.)
+    const quiet = `Restock ${wareName(game, session, a.item, true, true)}`;
+    const text = `Restock ${wareName(game, session, a.item, false)}`;
     logged(session, text, () => setStock(session, s, a.item, v === null ? null : Math.max(0, Math.round(v))), undefined, quiet === text ? undefined : quiet);
   }
 </script>
@@ -150,15 +160,16 @@
     <button onclick={() => (app.live.overlay = null)} title="Close the shop (Esc)">🚪 Leave shop</button>
   </div>
   <div class="row">
-    <span class="muted small">{shopSells(game, shop) ? 'Buy (or click it on the stage):' : 'This shop sells nothing yet (stock it in 📊 Stats & items).'}</span>
-    <!-- (An item listed twice, in a save from before the editor prevented it, shows once.) -->
+    <span class="muted small">{shopSells(live, shop) ? 'Buy (or click it on the stage):' : 'This shop sells nothing yet (stock it in 💠 Tokens & stats).'}</span
+    >
+    <!-- (A token listed twice, in a save from before the editor prevented it, shows once.) -->
     {#each shop.stock as s, i (i)}
-      {@const def = itemDef(game, s.item)}
-      {@const left = stockLeft(session, shop, s.item, game)}
-      {#if def && shop.stock.findIndex((x) => x.item === s.item) === i}
+      {@const ware = wareOf(live, shop, s.item)}
+      {@const left = shownStock(session, shop, s.item, live, hush(s.item))}
+      {#if ware && shop.stock.findIndex((x) => x.item === s.item) === i}
         <span class="ware">
           <button class="small" disabled={left !== null && left <= 0} onclick={() => purchase(s.item)} title="Buy one for the buyer">
-            {label(s.item)} · {formatPrice(game, shop, shopPrice(game, shop, s.item))}{left !== null ? ` (${left})` : ''}
+            {label(s.item)} · {price(shopPrice(live, shop, s.item))}{left !== null ? ` (${left})` : ''}
           </button>
           <button class="tiny ghost" onclick={() => restock(s.item)} title="Change the stock" aria-label="Change the stock of {label(s.item)}">📦</button>
         </span>
@@ -181,13 +192,16 @@
     {/key}
   {/if}
   {#if shop.buysBack}
-    {@const sellable = inventory(session, buyer).filter((e) => sellPrice(game, shop, e.item) !== null)}
+    <!-- (What they hold that the shop buys back: sellPrice never gives a 🔒 one, which viewers don't see.) -->
+    {@const sellable = playerTokens(live).filter((f) => hasToSell(live, session, buyer, f) && sellPrice(live, shop, f.id) !== null)}
     <div class="row">
       <span class="muted small">Sell ({Math.round(shop.buysBack.rate * 100)}%):</span>
-      {#each sellable as e (e.id)}
-        {@const pr = sellPrice(game, shop, e.item) ?? 0}
-        <button class="small" onclick={() => sellEntry(e.id)} title={e.equipped ? 'The one they wear' : undefined}
-          >{entryName(game, e)}{e.qty > 1 ? ` ×${e.qty}` : ''}{e.equipped ? ' (worn)' : ''} → {formatPrice(game, shop, pr)}</button
+      {#each sellable as f (f.id)}
+        {@const pr = sellPrice(live, shop, f.id) ?? 0}
+        {@const n = statNumber(live, session, buyer, f)}
+        {@const worn = wornCount(live, session, buyer, f)}
+        <button class="small" onclick={() => sellToken(f.id)} title={worn >= n ? 'The one they wear' : undefined}
+          >{label(f.id)}{n > 1 && !f.unique ? ` ×${n}` : ''}{worn ? ` (${worn} worn)` : ''} → {price(pr, buyer)}</button
         >
       {:else}
         <span class="muted small">Nothing to sell.</span>
@@ -195,13 +209,13 @@
     </div>
   {/if}
   <!-- (Worked out from the buyer's money now: an Undo, a sale or a score change can shrink the gap or close it.) -->
-  {@const gap = o.short ? (o.short.price ?? shopPrice(game, shop, o.short.item)) - balance(game, session, shop, buyer) : 0}
+  {@const gap = o.short ? (o.short.price ?? shopPrice(live, shop, o.short.item)) - balance(live, session, shop, buyer) : 0}
   {#if o.short && gap > 0}
     {@const it = o.short.item}
     <!-- (Short at a price typed in: Sell anyway sells at that price.) -->
     {@const at = o.short.price}
-    <!-- (One window, a 🔒 host-only currency: not by how much, which would give their balance away.) -->
-    {@const short = has(buyer) === MASK ? `Not enough for ${label(it)}.` : `Short by ${formatPrice(game, shop, gap)} for ${label(it)}.`}
+    <!-- (One window, a 🔒 token charged: not by how much, which would give their balance away.) -->
+    {@const short = has(buyer) === MASK ? `Not enough for ${label(it)}.` : `Short by ${price(gap, buyer)} for ${label(it)}.`}
     <!-- (Cancel first; Give it free and Other price… between; Sell anyway, the buyer going below zero, last. Each time
          it's asked it comes into view in the round's box, which scrolls, with the keys on Cancel, not on the item.) -->
     {#key o.short}

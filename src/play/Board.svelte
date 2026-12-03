@@ -3,6 +3,7 @@
   import { categoryLabel, clueValue, formatPoints, isBoard, type Clue, type ClueRef, type Game, type Session } from '../lib/model';
   import { rewardBadge } from '../lib/rewards';
   import { tilePrize, tileReward } from '../lib/session';
+  import { liveGame } from '../lib/tokens';
   import { autofit, softHyphens } from '../lib/autofit';
   import { CAT_FLOOR, CAT_MIN, oneWord } from '../lib/boardfit';
   import { imgFallback, mediaUrls } from '../lib/media.svelte';
@@ -42,6 +43,8 @@
   });
   const sym = $derived(game.settings.currencySymbol);
   const intro = $derived(session.intro);
+  /** The game as the show has it (a token shown on the plates mid-show is named on its tiles' 🎁 too). */
+  const live = $derived(liveGame(game, session));
   const theme = $derived(game.theme);
   /** How played tiles look (the used-tile color unless the theme dims or hides them). */
   const usedLook = $derived(theme?.usedLook);
@@ -158,8 +161,8 @@
         {@const points = clueValue(round, row, clue)}
         <!-- 🎁 What a right answer also gives, as viewers may see it (never a 🔒 host-only counter or a secret item): a badge
              in the corner until the tile is played; a tile worth no points with no face of its own shows it as its face. -->
-        {@const gives = used ? '' : rewardBadge(game, tileReward(round, cat, row, clue))}
-        {@const prizeFace = !!gives && !!tilePrize(game, round, cat, row, clue)}
+        {@const gives = used ? '' : rewardBadge(live, tileReward(round, cat, row, clue))}
+        {@const prizeFace = !!gives && !!tilePrize(live, round, cat, row, clue)}
         <!-- (A prize face leads with 🎁, so viewers can tell it from a value.) -->
         {@const value = prizeFace ? `🎁 ${gives}` : formatPoints(points, sym)}
         {@const mark = hostMarks && !used ? markOf(clue) : null}

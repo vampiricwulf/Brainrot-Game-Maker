@@ -1,5 +1,5 @@
 <!--
-  The end of a list's row, one pattern in every list (stats, items, shops, buttons, zones, slices, deal parts, dice,
+  The end of a list's row, one pattern in every list (tokens, stats, shops, buttons, zones, slices, deal parts, dice,
   choices): ⋯ opens the row's menu (the same as a right-click on the row, or Shift+F10 in it), then, after a gap, 🗑 in
   red. The row's ⋮⋮ grip is at its other end, and Alt+↑/↓ and Ctrl+D work from any field in it (see rowKeys).
 -->

@@ -3,6 +3,8 @@
 import {
   isRpg,
   newId,
+  newImageEl,
+  newTextEl,
   SLIDE_H,
   SLIDE_W,
   textSlide,
@@ -19,11 +21,13 @@ import {
   type Session,
   type Slide,
   type SlideElement,
+  type StatField,
   type World,
   type WorldMap,
   type WorldState,
 } from './model';
 import { nameList, objectPointsNowhere, objectsWhere } from './refs';
+import { baseGame, pileName, STAGE_VIEWER, statSeenBy } from './visibility';
 import type { Problem } from './validate';
 import type { Place } from './historylabel';
 
@@ -560,8 +564,7 @@ export function occupiedScreens(st: WorldState): ScreenRef[] {
 export const OBJECT_CLASSES: [ObjectClass | '', string, string][] = [
   ['', 'Scenery', 'Just part of the picture'],
   ['doorway', '🚪 Doorway', 'Leads to another screen (any map)'],
-  ['item', '📦 Item', 'Can be picked up'],
-  ['currency', '🪙 Currency', 'A pile of gold (or any currency stat)'],
+  ['item', '💠 Tokens', 'A pile of tokens: Gold, a Potion, a Sword…'],
   ['npc', '🧙 Character', 'Someone to talk to: dialogue, own stats, maybe a shop'],
   ['shop', '🛒 Shop', 'Opens a shop'],
   ['hazard', '⚠ Hazard', 'A trap, a pit, a Bad Wheel space…'],
@@ -713,6 +716,22 @@ export function addScreenBeside(map: WorldMap, at: Screen, dir: Dir8, name?: str
 }
 
 /**
+ * How a pile of `n` of token `f` looks on the stage, by `f`'s own visibility: its picture (or "📦 3 🧪 Potion"), or for a
+ * 🔒 one "📦 🔒 a token", not named. A new element, named so. (The host's ⬇ Drop gives it the token as the show has
+ * it; 💾 Keep in game, as the game has it.)
+ */
+export function pileElement(f: StatField, n: number): SlideElement {
+  const size = 160;
+  const name = pileName(f, n);
+  const el: SlideElement =
+    f.icon && statSeenBy(f, STAGE_VIEWER)
+      ? newImageEl(f.icon, size, size)
+      : { ...newTextEl(`📦 ${name}`), size: 44, uppercase: false, autoFit: true, w: 340, h: 90 };
+  el.name = name;
+  return el;
+}
+
+/**
  * "Keep in game": copy a screen as it is in the game being played (its looks, and the objects added during play)
  * into another copy of the game, adding its world or map there if they're missing. `bring` adds what the kept screen
  * uses that the other copy hasn't got (an item made during the show), and says what (", with item “Item 3”"). Returns
@@ -743,17 +762,53 @@ export function keepScreen(from: Game, to: Game, worldId: string, ref: ScreenRef
   const copy = clone(found.screen);
   // Objects added during play (not ones picked up since) become part of the look showing now.
   const added = clone(st?.added[found.screen.id] ?? []).filter((e) => !st?.objects[e.id]?.taken);
+  const dropped = new Set(added.map((e) => e.id));
+  // (The tokens as the show has them, `from` being the show's live game: what a pile dropped during it was named for,
+  // a token made up for it or one shown on the plates. And as the game has them, which a kept pile is made to look as.)
+  const live = from.statFields ?? [];
+  const base = baseGame(from).statFields ?? [];
+  const tokenOf = (fields: readonly StatField[], id: string | undefined) => (id ? fields.find((x) => x.id === id && x.type === 'number') : undefined);
   const v = st?.variant?.[found.screen.id];
   const look = (v && copy.variants?.find((x) => x.id === v)?.slide) || copy.slide;
+  // (Each pile's token, as it was named for, before a made-up one is cleared below.)
+  const named = new Map([...look.elements, ...added].map((e) => [e.id, e.role?.class === 'item' && !e.role.nothing ? e.role.item : undefined]));
+  // (A pile of a token made up for this show, which the game never gets: a pile named after the object, as one made up
+  // before tokens was. Its id would point nowhere, or at whatever the next show makes up first.)
+  const tokens = new Set(base.map((f) => f.id));
+  for (const e of added) if (e.role?.class === 'item' && e.role.item && !tokens.has(e.role.item)) e.role.item = undefined;
   look.elements.push(...added.filter((e) => !look.elements.some((x) => x.id === e.id)));
   // Each object as it is now: where it was dragged to, and whether viewers see it.
-  for (const el of look.elements) {
+  look.elements.forEach((el, at) => {
     const o = st?.objects[el.id];
-    if (!o) continue;
-    if (o.x !== undefined) el.x = o.x;
-    if (o.y !== undefined) el.y = o.y;
-    if (o.shown !== undefined) el.secret = !o.shown || undefined;
-  }
+    if (o?.x !== undefined) el.x = o.x;
+    if (o?.y !== undefined) el.y = o.y;
+    if (o?.shown !== undefined) el.secret = !o.shown || undefined;
+    if (el.role?.class !== 'item') return;
+    const was = el.role.qty ?? 1;
+    const n = o?.amount ?? was;
+    if (o?.amount !== undefined) el.role.qty = o.amount;
+    // A pile still named as it was put there (⬇ Drop names it for the token as the show had it, the editor as the game
+    // has it), one partly picked up or one whose token the show revealed: named for what's left in it, and one dropped
+    // during the show looks as the game has the token (a 🔒 one "📦 🔒 a token", never its picture or name: a reveal
+    // is the show's only, tokens spec §6). One renamed since (a Chest) is left as it is, but not one dropped during the
+    // show of a token the game keeps 🔒: it may be named for the token as it was then (revealed, renamed since).
+    const id = named.get(el.id);
+    const lf = tokenOf(live, id);
+    const bf = tokenOf(base, id) ?? lf;
+    if (!lf || !bf) return;
+    // (One the editor put there, as the game has it; one dropped, as the show had it then, or the game.)
+    const drop = dropped.has(el.id);
+    const masked = drop && !statSeenBy(bf, STAGE_VIEWER);
+    if (!masked && !(drop ? [lf, bf] : [bf]).some((f) => el.name === pileName(f, was))) return;
+    const next = pileElement(bf, n);
+    if (drop && (masked || next.kind !== el.kind)) {
+      look.elements[at] = { ...next, id: el.id, x: el.x, y: el.y, role: el.role, ...(el.secret ? { secret: el.secret } : {}) };
+      return;
+    }
+    const old = el.name;
+    el.name = next.name;
+    if (el.kind === 'text' && el.text === `📦 ${old}`) el.text = `📦 ${el.name}`;
+  });
   const i = tm.screens.findIndex((s) => s.id === copy.id);
   if (i >= 0) {
     copy.col = tm.screens[i].col;

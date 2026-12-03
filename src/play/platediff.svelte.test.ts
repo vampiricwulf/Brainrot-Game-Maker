@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import type { StatField } from '../lib/model';
 import { newSession } from '../lib/session';
 import { jeopardyGame } from '../lib/testgame';
-import { giveItem, setStat } from '../lib/toolset';
+import { setShown, setStat, undoAction } from '../lib/toolset';
 import { BLIP_MS, BlipWatch, changeWords, KEEP_MS, plateDiffs, popParts, popWords, sameStep } from './platediff.svelte';
 
 function setup() {
@@ -14,13 +14,22 @@ function setup() {
   ];
   const tix: StatField = { id: 'tix', name: 'Tickets', type: 'number', start: 2, symbol: '🎟', audience: 'hud', display: 'counter', onPlates: true };
   const doom: StatField = { id: 'doom', name: 'Doom', type: 'number', start: 7, audience: 'hidden', display: 'counter', onPlates: true };
-  game.statFields = [tix, doom];
-  game.items = [
-    { id: 'mario', name: 'Mario', stackable: false },
-    { id: 'ring', name: 'Cursed ring', stackable: false, secret: true },
-  ];
+  const mario: StatField = {
+    id: 'mario',
+    name: 'Mario',
+    type: 'number',
+    start: 0,
+    min: 0,
+    audience: 'sheet',
+    display: 'counter',
+    onPlates: true,
+    unique: true,
+  };
+  // (A 🔒 host-only token held like a thing: off the plates, as repair keeps it.)
+  const ring: StatField = { id: 'ring', name: 'Cursed ring', type: 'number', start: 0, min: 0, audience: 'hidden', display: 'counter', spendCost: 1 };
+  game.statFields = [tix, doom, mario, ring];
   const session = newSession(game);
-  return { game, session, tix, doom };
+  return { game, session, tix, doom, mario, ring };
 }
 
 describe('what changes on the score plates (plateDiffs)', () => {
@@ -30,19 +39,19 @@ describe('what changes on the score plates (plateDiffs)', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('says nothing on a first look, then each change as viewers see it: never a host-only counter or a secret item', () => {
-    const { game, session, tix, doom } = setup();
+  it('says nothing on a first look, then each change as viewers see it: never a host-only token', () => {
+    const { game, session, tix, doom, mario, ring } = setup();
     plateDiffs.feed(game, session);
     expect(plateDiffs.recent).toEqual([]);
     setStat(session, 'a', tix, 3);
     setStat(session, 'a', doom, 9);
-    giveItem(game, session, 'b', 'ring');
+    setStat(session, 'b', ring, 1);
     plateDiffs.feed(game, session);
     expect(plateDiffs.recent.map((c) => [c.playerId, c.parts])).toEqual([['a', ['🎟 +1']]]);
     // Fed again from elsewhere in the window: nothing new.
     plateDiffs.feed(game, session);
     expect(plateDiffs.recent.length).toBe(1);
-    giveItem(game, session, 'b', 'mario');
+    setStat(session, 'b', mario, 1);
     plateDiffs.feed(game, session);
     expect(plateDiffs.recent.map((c) => c.parts)).toEqual([['🎟 +1'], ['Mario +1']]);
     vi.advanceTimersByTime(KEEP_MS + 10);
@@ -127,18 +136,18 @@ describe('what changes on the score plates (plateDiffs)', () => {
   });
 
   it('a pop the host put its reward on says it in a window that saw nothing change (the ▭ scores window opened after the award)', () => {
-    const { game, session, tix } = setup();
+    const { game, session, tix, mario } = setup();
     // (This window's first look is already after the award: nothing said.)
     setStat(session, 'a', tix, 4);
-    giveItem(game, session, 'a', 'mario');
+    setStat(session, 'a', mario, 1);
     plateDiffs.feed(game, session);
     expect(plateDiffs.recent).toEqual([]);
     const moves = [
       { id: 'tix', what: '🎟', d: 2 },
-      { id: 'item:mario', what: 'Mario', d: 1 },
+      { id: 'mario', what: 'Mario', d: 1 },
     ];
     expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent)).toEqual(['🎟 +2', 'Mario +1']);
-    // The plates leave out the round's headline counter.
+    // The plates leave out the round's headline token.
     expect(popWords({ playerId: 'a', at: Date.now(), moves }, plateDiffs.recent, 'tix')).toEqual(['Mario +1']);
     // A window that saw a change in the same step says what it saw (a change that isn't the reward too), not the host's
     // words; so does an older host's pop (no moves).
@@ -154,7 +163,7 @@ describe('what changes on the score plates (plateDiffs)', () => {
     expect(popWords({ at: Date.now(), moves }, plateDiffs.recent)).toEqual([]);
   });
 
-  it('a new game starts from its own plates: after reset, the same players’ counters say nothing', () => {
+  it('a new game starts from its own plates: after reset, the same players’ tokens say nothing', () => {
     const { game, session, tix } = setup();
     setStat(session, 'a', tix, 9);
     plateDiffs.feed(game, session);
@@ -183,13 +192,13 @@ describe('what changes on the score plates (plateDiffs)', () => {
     expect(popParts('a', at, plateDiffs.recent)).toEqual([]);
   });
 
-  it('the round’s headline counter: kept (the foot of the stage and a phone say it), the plates leaving it out', () => {
-    const { game, session, tix } = setup();
+  it('the round’s headline token: kept (the foot of the stage and a phone say it), the plates leaving it out', () => {
+    const { game, session, tix, mario } = setup();
     Object.assign(game.rounds[0], { headline: tix.id });
     plateDiffs.feed(game, session);
     const t = Date.now();
     setStat(session, 'a', tix, 3);
-    giveItem(game, session, 'a', 'mario');
+    setStat(session, 'a', mario, 1);
     plateDiffs.feed(game, session);
     const [c] = plateDiffs.recent;
     expect(c.parts).toEqual(['🎟 +1', 'Mario +1']);
@@ -200,5 +209,35 @@ describe('what changes on the score plates (plateDiffs)', () => {
     Object.assign(game.rounds[0], { headline: undefined });
     plateDiffs.feed(game, session);
     expect(plateDiffs.recent.length).toBe(1);
+  });
+
+  it('a token shown on the plates mid-show simply appears: no “+3” on the plates or a phone; a hide and its Undo say nothing', () => {
+    const { game, session, ring } = setup();
+    setStat(session, 'a', ring, 3);
+    plateDiffs.feed(game, session);
+    const t = Date.now();
+    expect(setShown(game, session, ring.id, true)).toBe(true);
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent).toEqual([]);
+    expect(plateDiffs.near('a', t)).toEqual([]);
+    // Fed again from elsewhere in the window: still nothing.
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent).toEqual([]);
+    // From then on, its changes are said as any other's.
+    setStat(session, 'a', ring, 4);
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent.map((c) => c.parts)).toEqual([['Cursed ring +1']]);
+    vi.advanceTimersByTime(KEEP_MS + 10);
+    // Hidden again: it goes, nothing said.
+    expect(setShown(game, session, ring.id, false)).toBe(true);
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent).toEqual([]);
+    // Its Undo shows it again: nothing said either.
+    expect(undoAction(session, game)).toBeTruthy();
+    expect(session.shown).toEqual({ ring: true });
+    const u = Date.now();
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent).toEqual([]);
+    expect(plateDiffs.near('a', u)).toEqual([]);
   });
 });

@@ -84,6 +84,11 @@ describe('opening game files', () => {
     expect(() => parseGame(JSON.stringify({ version: 1e6, rounds: [] }), 'New.json')).toThrow(
       '“New.json” was made with a newer version of Brainrot Games Maker. Get the newest from ⋯ › ℹ About (the desktop app updates itself), then open it again.',
     );
+    // (So is one whose tokens are saved a newer way, its version the same: never read as this one's and stamped back.)
+    expect(() => parseGame(JSON.stringify({ version: 2, tokensVersion: 2, rounds: [] }), 'New.json')).toThrow(
+      '“New.json” was made with a newer version of Brainrot Games Maker. Get the newest from ⋯ › ℹ About (the desktop app updates itself), then open it again.',
+    );
+    expect(parseGame(JSON.stringify({ version: 2, tokensVersion: 1, rounds: [] })).tokensVersion).toBe(1);
     const words =
       ' isn’t a game this app can open. Game files are made with 💾 Save (.brainrot, or .jbr from Jeopardy Builder), ⬇ Export as a web page (.html) or { } Export JSON (.json).';
     // (In plain words, naming the file when known; the reason goes to the console.)

@@ -14,6 +14,7 @@
   import { app } from '../lib/app.svelte';
   import { copyText } from './standings';
   import PhoneList from './PhoneList.svelte';
+  import LockHint from './LockHint.svelte';
 
   let {
     session,
@@ -26,6 +27,7 @@
     onkick,
     onclose,
     onlock,
+    lockHint = false,
     onkickmember,
     onmove,
     onsetup,
@@ -45,6 +47,8 @@
     /** ⏹ Close the room…: the phones are sent out (told the game is over, or before it, that the host closed the room). */
     onclose: () => void;
     onlock: (on: boolean) => void;
+    /** 🔒 Lock seats is worth a hint by its box (phonesheet.ts lockSeatsHint): the game has holder-only tokens. */
+    lockHint?: boolean;
     /** Teams: take one person off their team / put them on another. */
     onkickmember: (seatId: string, member: string, name: string) => void;
     onmove: (member: string, seatId: string, name: string) => void;
@@ -254,6 +258,9 @@
         >⏹ Close the room…</button
       >
     </div>
+    {#if lockHint && session.remote && !session.remote.locked}
+      <LockHint onlock={() => onlock(true)} />
+    {/if}
   {/if}
   {#if closing}
     <div class="ask" role="alertdialog" aria-label="Close the room?">

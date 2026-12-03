@@ -528,7 +528,7 @@ try {
     await page.waitForFunction(() => !document.querySelector('.bh [data-step]')?.hasAttribute('disabled'));
     await roomy(page, where, 'the board game, rolled', stage0);
     await tapIt(move, `${where}: ▶ Move`);
-    assert(await until(async () => (await move.count()) === 0, 10000), `${where}: ▶ Move took the tap: the token moved`);
+    assert(await until(async () => (await move.count()) === 0, 10000), `${where}: ▶ Move took the tap: the piece moved`);
 
     // The Final's title card: Skip intro in sight and tapped.
     await nextRound(page);

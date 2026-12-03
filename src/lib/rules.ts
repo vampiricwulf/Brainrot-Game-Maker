@@ -1,4 +1,4 @@
-// The game's scoring rules (Forge Phase 1): whether a miss costs anything in a round, and how far a counter that never
+// The game's scoring rules (Forge Phase 1): whether a miss costs anything in a round, and how far a token that never
 // goes down from play can be lowered. Pure functions over Game and Session, unit-tested in rules.test.ts.
 import type { Game, RoundRules, Session } from './model';
 
@@ -24,17 +24,18 @@ export function missLoss(stake: number, free: boolean): number {
 }
 
 /**
- * Where a change to a counter comes from: judging an answer (✔ / ✘, a Daily Double, a steal, −Deduct while a question
- * is up), a rule (a wheel slice's, a die face's, a space's or an object's button), the host's own ± or Set, or spending
- * (a purchase, a cost, an item's Use).
+ * Where a change to a token comes from: judging an answer (✔ / ✘, a Daily Double, a steal, −Deduct while a question is
+ * up), a rule (a wheel slice's, a die face's, a space's or an object's button), the host's own ± or Set, spending (a
+ * token's "Spending one does…", a cost), a move from one player to another (a drag, Give to…), a shop (buying, selling)
+ * or ⇄ Convert.
  */
-export type ScoreSource = 'judge' | 'rule' | 'host' | 'spend';
+export type ScoreSource = 'judge' | 'rule' | 'host' | 'spend' | 'transfer' | 'shop' | 'convert';
 
 /**
- * The part of change `delta` a counter at `before` takes. A counter that never goes down from play (`neverDown`) isn't
- * lowered by judging or a rule; the host's ± and spending still lower it. Nothing but spending (Buy anyway) takes it
- * below its min, and one already below it isn't lowered further. Going up is never held back here (its max is the
- * counter's own business).
+ * The part of change `delta` a token at `before` takes. A token that never goes down from play (`neverDown`) isn't
+ * lowered by judging or a rule; the host's ±, spending, moves, shops and ⇄ Convert still lower it. Nothing but spending
+ * takes it below its min, and one already below it isn't lowered further. Going up is never held back here (its max is
+ * the token's own business).
  */
 export function floored(delta: number, before: number, { min, neverDown }: { min?: number; neverDown?: boolean }, source: ScoreSource): number {
   const d = Number(delta) || 0;
@@ -43,3 +44,9 @@ export function floored(delta: number, before: number, { min, neverDown }: { min
   if (min !== undefined) return Math.max(d, Math.min(0, min - before));
   return d;
 }
+
+/**
+ * Whether a token going down from `source` plays the hurt sound: from judging, a rule or the host's own − (damage), never
+ * from spending, a move, a shop or ⇄ Convert (tokens spec §4).
+ */
+export const hurts = (source: ScoreSource): boolean => source === 'judge' || source === 'rule' || source === 'host';

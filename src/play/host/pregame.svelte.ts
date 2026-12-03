@@ -21,7 +21,7 @@ import { buzzerBase, buzzerOn, closeRoom, inRoom, remote, roomHasCards, roomHasF
 import { clearRoom, debounce, type SavedRoom } from '../../lib/persist';
 import { byHand, dailyDoublesShort, partnerTilesShort, phoneUses, phoneUsesLine, validate, type Problem } from '../../lib/validate';
 import { logged, redoAction, undoAction } from '../../lib/toolset';
-import { checklistLines } from '../../lib/checklist';
+import { checklistLines, quietTooltip, shownShrink } from '../../lib/checklist';
 import type { Place } from '../../lib/historylabel';
 import { nextFreeColor } from '../../lib/colors';
 import PlayerList from '../../editor/PlayerList.svelte';
@@ -329,7 +329,10 @@ export function createPregame(host: PregameHost) {
    */
   const shownChecks = $derived.by((): GameCheck[] => {
     const plain = !!session.plainPartners && hand.partner > 0;
-    const out = plain ? checks.filter((c) => c.ptRound === undefined) : [...checks];
+    // (In one window, on stream: no 🗜 on a 🔒 token's line.)
+    const out = (plain ? checks.filter((c) => c.ptRound === undefined) : checks).map((c) =>
+      shownShrink(c, !wantAudience) === c.shrink ? c : { ...c, shrink: undefined },
+    );
     const partner = plain ? 0 : hand.partner;
     if (!phonesOn && (partner || hand.deals)) {
       const clues = `🤝 ${partner} partner clue${partner === 1 ? '' : 's'}`;
@@ -431,7 +434,7 @@ export function createPregame(host: PregameHost) {
                 quiet: quiet && quiet.text !== line.text ? quiet.text : undefined,
                 // (Its tooltip: what it stands for, as the editor's.)
                 details: line.details.length > 1 ? line.details : undefined,
-                quietDetails: line.details.length > 1 ? quiet?.details : undefined,
+                quietDetails: quietTooltip(line, quiet),
                 level: line.level,
                 // Where ◀ Fix in editor goes (not this screen's own things).
                 fix: line.round ?? (typeof line.tab === 'number' || line.tab === 'play' ? undefined : line.tab),

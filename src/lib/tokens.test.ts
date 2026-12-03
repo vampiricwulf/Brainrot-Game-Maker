@@ -1,0 +1,507 @@
+// 💠 Tokens (tokens spec §4, §10): the host's verbs on a token, where a change comes from (judging, rules, spending, a
+// shop, a drag), one of a kind, undo after spending, and 👁 showing one on the plates for the show.
+import { describe, expect, it } from 'vitest';
+import { runAction, type RunContext } from './actions';
+import { newLive } from './live';
+import { GAME_OWNER, newGame, newId, type Action, type BoardRound, type Game, type Session, type Shop, type StatField } from './model';
+import { applyScore, attachGains, newSession, removePlayer, restorePlayer, toggleEvent } from './session';
+import { addStat, buy, logged, newStatField, redoAction, setShown, setStat, settleGains, stepText, undoAction } from './toolset';
+import {
+  chipFacts,
+  chipShown,
+  dropToken,
+  giveToken,
+  makeUpToken,
+  moveToken,
+  setToken,
+  shownLabel,
+  spendLabel,
+  spendToken,
+  takeToken,
+  tokenCount,
+  tokenOf,
+  tokenRoom,
+  uniqueOffer,
+  unwearToken,
+  wearToken,
+  wornCount,
+} from './tokens';
+import { HOST_VIEWER, liveGame as tokenGame, PANEL_VIEWER } from './visibility';
+import { jeopardyGame } from './testgame';
+
+/** Ann (a), Bob (b); 🎟 Tickets (never down from play), ❤ HP, a 🧪 Potion that heals, a ⛑ Helmet, Mario, a 🔒 Ring. */
+function setup() {
+  const game = newGame();
+  game.players = [
+    { id: 'a', name: 'Ann', color: '#e6194b' },
+    { id: 'b', name: 'Bob', color: '#3cb44b' },
+  ];
+  const tix: StatField = { ...newStatField('Tickets'), id: 'tix', symbol: '🎟', start: 5, min: 0, neverDown: true };
+  const hp: StatField = { ...newStatField('HP'), id: 'hp', start: 5, min: 0, max: 10 };
+  const potion: StatField = {
+    ...newStatField('Potion'),
+    id: 'potion',
+    symbol: '🧪',
+    min: 0,
+    audience: 'sheet',
+    spendCost: 1,
+    onUse: [{ id: 'heal', do: 'stat', field: 'hp', op: 'add', amount: 3, who: 'ask' }],
+  };
+  const helmet: StatField = { ...newStatField('Helmet'), id: 'helmet', symbol: '⛑', min: 0, audience: 'sheet', spendCost: 0, wearable: { slot: 'head' } };
+  const mario: StatField = { ...newStatField('Mario'), id: 'mario', min: 0, max: 1, unique: true, audience: 'sheet' };
+  const ring: StatField = { ...newStatField('Ring'), id: 'ring', min: 0, audience: 'hidden' };
+  game.statFields = [tix, hp, potion, helmet, mario, ring];
+  const session = newSession(game);
+  return { game, session, tix, hp, potion, helmet, mario, ring };
+}
+
+const where = (session: Session) => ({ live: newLive(), selected: [] as string[], viewer: PANEL_VIEWER });
+const n = (game: Game, session: Session, pid: string, f: StatField) => tokenCount(game, session, pid, f);
+
+describe('where a change comes from: spending, a shop and a drag get past “never goes down from play”; judging and rules don’t', () => {
+  it('judging and a rule leave it; the host’s ±, spending, a shop and a drag lower it', () => {
+    const { game, session, tix } = setup();
+    expect(addStat(game, session, 'a', tix, -1, 'judge')).toBe(0);
+    expect(addStat(game, session, 'a', tix, -1, 'rule')).toBe(0);
+    const ctx: RunContext = { game, session, live: newLive(), selected: ['a'] };
+    expect(runAction(ctx, { id: '1', do: 'stat', field: 'tix', op: 'add', amount: -1, who: 'selected' })).toBe('Tickets never goes down from play');
+    expect(n(game, session, 'a', tix)).toBe(5);
+    // ▶ Spend (a Ticket spent on nothing but itself).
+    tix.spendCost = 1;
+    expect(spendToken(game, session, 'a', tix, where(session))).toBe('Ann spends 1 🎟 Tickets');
+    expect(n(game, session, 'a', tix)).toBe(4);
+    // A shop charging Tickets.
+    game.statFields!.push({ ...newStatField('Hat'), id: 'hat', min: 0, audience: 'sheet', price: 2 });
+    const shop: Shop = { id: 's', name: 'Booth', currency: 'tix', stock: [{ item: 'hat', qty: null }] };
+    expect(buy(game, session, shop, 'a', 'hat').ok).toBe(true);
+    expect(n(game, session, 'a', tix)).toBe(2);
+    // A drag to Bob.
+    expect(moveToken(game, session, 'a', 'b', tix, 1)).toBeNull();
+    expect([n(game, session, 'a', tix), n(game, session, 'b', tix)]).toEqual([1, 6]);
+    // The host's own −.
+    expect(takeToken(game, session, 'a', tix)).toBeNull();
+    expect(n(game, session, 'a', tix)).toBe(0);
+  });
+
+  it('the hurt sound: a rule that lowers HP plays it; spending, a shop and a drag never do', () => {
+    const { game, session, hp, potion } = setup();
+    const ctx: RunContext = { game, session, live: newLive(), selected: ['a'] };
+    runAction(ctx, { id: '1', do: 'stat', field: 'hp', op: 'add', amount: -1, who: 'selected' });
+    expect(ctx.live.blip?.key).toBe('hurt');
+    // A poison potion: its Spend lowers HP, but it's a spend.
+    potion.onUse = [{ id: 'p', do: 'stat', field: 'hp', op: 'add', amount: -2, who: 'ask' }];
+    addStat(game, session, 'a', potion, 1, 'host');
+    const w = where(session);
+    spendToken(game, session, 'a', potion, w);
+    expect(n(game, session, 'a', hp)).toBe(2);
+    expect(w.live.blip ?? null).toBeNull();
+    // The host's own − does (as it did).
+    const live = newLive();
+    giveToken(game, session, 'a', hp, 1, PANEL_VIEWER, live);
+    expect(live.blip ?? null).toBeNull();
+    takeToken(game, session, 'a', hp, 1, PANEL_VIEWER, live);
+    expect(live.blip?.key).toBe('hurt');
+  });
+
+  it('the hurt sound never plays for a 🔒 token going down (the host’s − or a button): viewers would hear a hidden change', () => {
+    const { game, session, ring } = setup();
+    addStat(game, session, 'a', ring, 3, 'host');
+    const live = newLive();
+    takeToken(game, session, 'a', ring, 1, PANEL_VIEWER, live);
+    expect(n(game, session, 'a', ring)).toBe(2);
+    expect(live.blip ?? null).toBeNull();
+    const ctx: RunContext = { game, session, live: newLive(), selected: ['a'] };
+    runAction(ctx, { id: '1', do: 'stat', field: 'ring', op: 'add', amount: -1, who: 'selected' });
+    expect(n(game, session, 'a', ring)).toBe(1);
+    expect(ctx.live.blip ?? null).toBeNull();
+    // Holder only: the stage doesn't see it either.
+    ring.audience = 'holder';
+    takeToken(game, session, 'a', ring, 1, PANEL_VIEWER, live);
+    expect(live.blip ?? null).toBeNull();
+  });
+
+  it('a 🔒 token at its limit: the host isn’t told it’s at its min or max (which would give its count away)', () => {
+    const { game, session, ring, mario } = setup();
+    expect(takeToken(game, session, 'a', ring)).toBe('Nothing changed');
+    mario.audience = 'hidden';
+    expect(giveToken(game, session, 'a', mario)).toBeNull();
+    const said = giveToken(game, session, 'a', mario);
+    expect(said).toBe('Ann can’t take more of that');
+    expect(said).not.toMatch(/max|min|Mario/);
+  });
+});
+
+describe('▶ Spend', () => {
+  it('runs what spending one does and spends it, as one step; Ctrl+Z puts both back and Redo does both again', () => {
+    const { game, session, hp, potion } = setup();
+    expect(spendLabel(potion)).toBe('▶ Spend 1');
+    expect(spendToken(game, session, 'a', potion, where(session))).toBe('Ann has no 🧪 Potion to spend');
+    addStat(game, session, 'a', potion, 2, 'host');
+    expect(spendToken(game, session, 'a', potion, where(session))).toBe('Ann spends 1 🧪 Potion: HP +3: Ann');
+    expect([n(game, session, 'a', potion), n(game, session, 'a', hp)]).toEqual([1, 8]);
+    expect(session.actionLog).toHaveLength(1);
+    undoAction(session, game);
+    expect([n(game, session, 'a', potion), n(game, session, 'a', hp)]).toEqual([2, 5]);
+    redoAction(session, game);
+    expect([n(game, session, 'a', potion), n(game, session, 'a', hp)]).toEqual([1, 8]);
+  });
+
+  it('did nothing (HP already full): kept, and no step', () => {
+    const { game, session, hp, potion } = setup();
+    addStat(game, session, 'a', potion, 1, 'host');
+    addStat(game, session, 'a', hp, 5, 'host');
+    expect(spendToken(game, session, 'a', potion, where(session))).toMatch(/^🧪 Potion did nothing, so Ann keeps it/);
+    expect(n(game, session, 'a', potion)).toBe(1);
+    expect(session.actionLog ?? []).toHaveLength(0);
+  });
+
+  it('worn gear is used, not spent; a 🔒 one is never named in one window', () => {
+    const { game, session, helmet, ring } = setup();
+    expect(spendLabel(helmet)).toBe('▶ Use');
+    addStat(game, session, 'a', helmet, 1, 'host');
+    expect(spendToken(game, session, 'a', helmet, where(session))).toBe('Ann uses ⛑ Helmet');
+    expect(n(game, session, 'a', helmet)).toBe(1);
+    addStat(game, session, 'a', ring, 1, 'host');
+    expect(spendToken(game, session, 'a', ring, where(session))).toBe('Ann spends or uses a token');
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann spends or uses a token');
+    expect(stepText(session.actionLog!.at(-1)!, false)).toBe('Ann spends 1 Ring');
+  });
+
+  it('a 🔒 one’s words are the same for every kind: kept gear or used up, any cost, and when it did nothing', () => {
+    const { game, session, hp, helmet, potion, ring } = setup();
+    for (const f of [helmet, potion, ring]) f.audience = 'hidden';
+    ring.spendCost = 3;
+    for (const f of [helmet, ring]) f.onUse = [{ id: newId(), do: 'score', amount: 100, who: 'ask' }];
+    for (const f of [helmet, ring]) addStat(game, session, 'a', f, 3, 'host');
+    const said = [helmet, ring].map((f) => [spendToken(game, session, 'a', f, where(session)), stepText(session.actionLog!.at(-1)!, true)]);
+    expect(said).toEqual([
+      ['Ann spends or uses a token', 'Ann spends or uses a token'],
+      ['Ann spends or uses a token', 'Ann spends or uses a token'],
+    ]);
+    // (Its Spend did nothing, nobody picked: refunded, never "so Ann keeps it", which only a used-up kind would say.)
+    addStat(game, session, 'a', potion, 1, 'host');
+    addStat(game, session, 'a', hp, 5, 'host');
+    expect(spendToken(game, session, 'a', potion, where(session))).toBe('It did nothing');
+    expect(n(game, session, 'a', potion)).toBe(1);
+  });
+
+  it('a 🔒 one with nothing to do adds one step all the same, kept gear or used up, so 🕘 History never tells them apart', () => {
+    const { game, session, helmet, ring } = setup();
+    helmet.audience = 'hidden';
+    for (const f of [helmet, ring]) addStat(game, session, 'a', f, 1, 'host');
+    const steps = () => session.actionLog?.length ?? 0;
+    const said = [helmet, ring].map((f) => {
+      const was = steps();
+      const text = spendToken(game, session, 'a', f, where(session));
+      return [text, steps() - was, stepText(session.actionLog!.at(-1)!, true)];
+    });
+    expect(said).toEqual([
+      ['Ann spends or uses a token', 1, 'Ann spends or uses a token'],
+      ['Ann spends or uses a token', 1, 'Ann spends or uses a token'],
+    ]);
+    // (The helmet's step undoes nothing: it's still there, and still 1.)
+    undoAction(session, game);
+    undoAction(session, game);
+    expect([n(game, session, 'a', helmet), n(game, session, 'a', ring)]).toEqual([1, 1]);
+    // (One viewers see, kept gear: no step, as before.)
+    helmet.audience = 'sheet';
+    const was = steps();
+    spendToken(game, session, 'a', helmet, where(session));
+    expect(steps()).toBe(was);
+  });
+
+  it('with the undo log full (300 steps), a 🔒 spend still adds one step, and one Undo takes it back', () => {
+    const { game, session, helmet, ring } = setup();
+    helmet.audience = 'hidden';
+    addStat(game, session, 'a', ring, 3, 'host');
+    addStat(game, session, 'a', helmet, 1, 'host');
+    session.actionLog = Array.from({ length: 300 }, (_, i) => ({ id: `old${i}`, ts: i, text: `Step ${i}`, round: 0, before: '{}' }));
+    const last = () => session.actionLog!.slice(-2).map((x) => stepText(x, true));
+    expect(spendToken(game, session, 'a', ring, where(session))).toBe('Ann spends or uses a token');
+    expect(last()).toEqual(['Step 299', 'Ann spends or uses a token']);
+    expect(n(game, session, 'a', ring)).toBe(2);
+    undoAction(session, game);
+    expect(n(game, session, 'a', ring)).toBe(3);
+    // (Kept gear: one step too.)
+    spendToken(game, session, 'a', helmet, where(session));
+    expect(last()).toEqual(['Step 299', 'Ann spends or uses a token']);
+  });
+
+  it('a reward spent before its right answer stopped counting: Ctrl+Z of the spend and the answer counting again come out exact', () => {
+    const g = jeopardyGame();
+    g.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const key: StatField = { ...newStatField('Key'), id: 'key', min: 0, audience: 'sheet', spendCost: 1 };
+    g.statFields = [key];
+    const r = g.rounds[0] as BoardRound;
+    r.rowOnRight = [[{ id: newId(), do: 'stat', field: 'key', op: 'add', amount: 1 }]];
+    const session = newSession(g);
+    const clue = r.categories[0].clues[0];
+    const events = applyScore(session, g, ['a'], 200, 'x', clue.id);
+    attachGains(session, g, events);
+    const [e] = events;
+    expect(n(g, session, 'a', key)).toBe(1);
+    spendToken(g, session, 'a', key, where(session));
+    expect(n(g, session, 'a', key)).toBe(0);
+    // The answer stops counting: the Key was spent, so nothing is taken back (no −1).
+    toggleEvent(session, e.id);
+    expect(settleGains(g, session)).toEqual(['Ann had spent 1 Key: not taken back']);
+    expect(n(g, session, 'a', key)).toBe(0);
+    // Counting again: as it was before it stopped (none: the one given was spent), not one more or less.
+    toggleEvent(session, e.id);
+    settleGains(g, session);
+    expect(n(g, session, 'a', key)).toBe(0);
+    // Ctrl+Z of the spend gives the Key back once.
+    undoAction(session, g);
+    settleGains(g, session);
+    expect(n(g, session, 'a', key)).toBe(1);
+    redoAction(session, g);
+    settleGains(g, session);
+    expect(n(g, session, 'a', key)).toBe(0);
+  });
+});
+
+describe('one of a kind', () => {
+  it('a reward skips it for a second player judged right, with a note; one held is never taken', () => {
+    const g = jeopardyGame();
+    g.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b' },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+    ];
+    const mario: StatField = { ...newStatField('Mario'), id: 'mario', min: 0, max: 1, unique: true, audience: 'sheet' };
+    g.statFields = [mario];
+    const r = g.rounds[0] as BoardRound;
+    r.rowOnRight = [[{ id: newId(), do: 'stat', field: 'mario', op: 'add', amount: 1 }]];
+    const session = newSession(g);
+    const notes: string[] = [];
+    const events = applyScore(session, g, ['a', 'b'], 200, 'x', r.categories[0].clues[0].id);
+    attachGains(session, g, events, 0, notes);
+    expect(events.map((e) => !!e.gain)).toEqual([true, false]);
+    expect([n(g, session, 'a', mario), n(g, session, 'b', mario)]).toEqual([1, 0]);
+    expect(notes).toEqual(['Ann has Mario: not given']);
+    // Host-only: the note doesn't name it.
+    mario.audience = 'hidden';
+    const quiet: string[] = [];
+    attachGains(session, g, applyScore(session, g, ['b'], 200, 'x', r.categories[1].clues[0].id), 0, quiet);
+    expect(quiet).toEqual(['a token: not given']);
+  });
+
+  it('a button gives it to one player only; the host’s ＋ offers to move it, as one step', () => {
+    const { game, session, mario } = setup();
+    const ctx: RunContext = { game, session, live: newLive(), selected: ['a', 'b'] };
+    const give: Action = { id: '1', do: 'stat', field: 'mario', op: 'add', amount: 1, who: 'selected' };
+    expect(runAction(ctx, give)).toBe('Mario +1: Ann · Ann has Mario: not given');
+    expect(runAction({ ...ctx, selected: ['b'] }, give)).toBe('Ann has Mario: not given');
+    expect(tokenRoom(game, session, 'b', mario)).toBe(0);
+    expect(giveToken(game, session, 'b', mario)).toBe('Ann has Mario: not given');
+    expect(setToken(game, session, 'b', mario, 1)).toBe('Ann has Mario: not given');
+    const offer = uniqueOffer(game, session, mario, 'b')!;
+    expect(offer).toEqual({ from: 'a', text: 'Ann has Mario: move to Bob?' });
+    const steps = session.actionLog!.length;
+    expect(moveToken(game, session, offer.from, 'b', mario)).toBeNull();
+    expect([n(game, session, 'a', mario), n(game, session, 'b', mario)]).toEqual([0, 1]);
+    expect(session.actionLog).toHaveLength(steps + 1);
+    expect(uniqueOffer(game, session, mario, 'b')).toBeNull();
+    // Never more than one, even from the host.
+    expect(giveToken(game, session, 'b', mario)).toBe('Bob’s Mario is already at its max (1)');
+    // Host-only: masked in the panel's words.
+    mario.audience = 'hidden';
+    // (Never who holds it: bump's "Someone has that token" too.)
+    expect(uniqueOffer(game, session, mario, 'a')).toEqual({ from: 'b', text: 'Someone else has 🔒 Token 1: move it to Ann?' });
+    expect(uniqueOffer(game, session, mario, 'a', { kind: 'host' })!.text).toBe('Bob has Mario: move to Ann?');
+    // (Nor its step's one-window words, once the host says yes.)
+    expect(moveToken(game, session, 'b', 'a', mario)).toBeNull();
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann’s tokens changed');
+  });
+
+  it('held by a player taken out of the game: still theirs, never offered, given or set to anyone else', () => {
+    const { game, session, mario } = setup();
+    giveToken(game, session, 'a', mario);
+    removePlayer(session, 'a', game);
+    expect(uniqueOffer(game, session, mario, 'b')).toBeNull();
+    expect(giveToken(game, session, 'b', mario, 1, HOST_VIEWER)).toBe('Ann has Mario: not given');
+    expect(setToken(game, session, 'b', mario, 1, HOST_VIEWER)).toBe('Ann has Mario: not given');
+    expect(tokenRoom(game, session, 'b', mario)).toBe(0);
+    const ctx: RunContext = { game, session, live: newLive(), selected: ['b'] };
+    expect(runAction(ctx, { id: '1', do: 'stat', field: 'mario', op: 'add', amount: 1, who: 'selected' })).toBe('Ann has Mario: not given');
+    restorePlayer(session, 'a');
+    expect([n(game, session, 'a', mario), n(game, session, 'b', mario)]).toEqual([1, 0]);
+  });
+});
+
+describe('the host’s verbs', () => {
+  it('＋ / − / ✎ Set: one step each, masked in one window for a 🔒 token, and why not when at a limit', () => {
+    const { game, session, hp, ring } = setup();
+    expect(giveToken(game, session, 'a', hp, 2)).toBeNull();
+    expect(session.actionLog!.at(-1)!.text).toBe('Ann: HP +2');
+    expect(setToken(game, session, 'a', hp, 10)).toBeNull();
+    expect(giveToken(game, session, 'a', hp)).toBe('Ann’s HP is already at its max (10)');
+    expect(giveToken(game, session, 'a', ring, 3)).toBeNull();
+    const step = session.actionLog!.at(-1)!;
+    expect(stepText(step, false)).toBe('Ann: Ring +3');
+    expect(stepText(step, true)).not.toMatch(/Ring|3/);
+    expect(takeToken(game, session, 'a', ring, 5)).toBeNull();
+    // (Masked: not that it's at its min, which says it's 0, nor at its max.)
+    expect(takeToken(game, session, 'a', ring)).toBe('Nothing changed');
+    expect(takeToken(game, session, 'a', ring, 1, HOST_VIEWER)).toBe('Ann’s Ring is already at its min (0)');
+  });
+
+  it('a 🔒 opponent’s token: its steps and toasts never say whose (the panel calls it “🔒 Token N”, not “The Boss”)', () => {
+    const { game, session } = setup();
+    const weak: StatField = { ...newStatField('Weakness'), id: 'weak', owner: 'opponent', opponent: 'The Boss', min: 0, max: 1, audience: 'hidden' };
+    game.statFields!.push(weak);
+    expect(giveToken(game, session, GAME_OWNER, weak)).toBeNull();
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('a token changed');
+    expect(stepText(session.actionLog!.at(-1)!, false)).toBe('The Boss: Weakness +1');
+    expect(giveToken(game, session, GAME_OWNER, weak)).toBe('That token can’t take more');
+    expect(setToken(game, session, GAME_OWNER, weak, 0)).toBeNull();
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('a token changed');
+    // (Seen: by whose it is, as before.)
+    weak.audience = 'sheet';
+    expect(giveToken(game, session, GAME_OWNER, weak)).toBeNull();
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('The Boss: Weakness +1');
+  });
+
+  it('a drag is refused at the giver’s min or the receiver’s max, saying why (masked for a 🔒 one); a game token never moves', () => {
+    const { game, session, hp, ring } = setup();
+    expect(moveToken(game, session, 'a', 'b', hp, 6)).toBe('Ann has only 5 HP to give, not 6');
+    expect(moveToken(game, session, 'a', 'b', hp, 1, HOST_VIEWER)).toBeNull();
+    setToken(game, session, 'b', hp, 10);
+    expect(moveToken(game, session, 'a', 'b', hp, 1)).toBe('Bob can’t carry any more HP (at most 10)');
+    expect(moveToken(game, session, 'a', 'b', ring)).toBe('Ann doesn’t have that many');
+    addStat(game, session, 'a', ring, 2, 'host');
+    expect(moveToken(game, session, 'a', 'b', ring, 2)).toBeNull();
+    expect(session.actionLog!.at(-1)).toMatchObject({ text: 'Ann gives 2 Ring to Bob', quiet: 'Bob’s tokens changed' });
+    const pot: StatField = { ...newStatField('Pot'), id: 'pot', owner: 'game' };
+    expect(moveToken(game, session, 'a', 'b', pot)).toBe('Pot is the game’s: nobody can give it');
+    expect(dropToken(game, session, 'a', pot, 1, () => {})).toEqual({ ok: false, text: 'Pot can’t be dropped' });
+    // (Host-only: not named.)
+    pot.audience = 'hidden';
+    expect(moveToken(game, session, 'a', 'b', pot)).toBe('That token is the game’s: nobody can give it');
+    expect(dropToken(game, session, 'a', pot, 1, () => {})).toEqual({ ok: false, text: 'That token can’t be dropped' });
+  });
+
+  it('wear and take off: never more than held; one taken away goes from the unworn first', () => {
+    const { game, session, helmet } = setup();
+    expect(wearToken(game, session, 'a', helmet)).toBe(false);
+    addStat(game, session, 'a', helmet, 2, 'host');
+    expect(wearToken(game, session, 'a', helmet, true, 5)).toBe(true);
+    expect(wornCount(game, session, 'a', helmet)).toBe(2);
+    expect(session.actionLog!.at(-1)!.text).toBe('Ann wears ⛑ Helmet');
+    expect(unwearToken(game, session, 'a', helmet)).toBe(true);
+    expect(wornCount(game, session, 'a', helmet)).toBe(1);
+    takeToken(game, session, 'a', helmet);
+    expect([n(game, session, 'a', helmet), wornCount(game, session, 'a', helmet)]).toEqual([1, 1]);
+    takeToken(game, session, 'a', helmet);
+    expect(wornCount(game, session, 'a', helmet)).toBe(0);
+  });
+
+  it('⬇ Drop: the pile is placed in the same step; refused at the min', () => {
+    const { game, session, potion, ring } = setup();
+    let placed = 0;
+    expect(dropToken(game, session, 'a', potion, 1, () => placed++)).toEqual({ ok: false, text: 'Ann has no 🧪 Potion to drop' });
+    addStat(game, session, 'a', potion, 3, 'host');
+    expect(dropToken(game, session, 'a', potion, 2, () => placed++)).toEqual({ ok: true, text: 'Ann drops 2 🧪 Potion' });
+    expect([n(game, session, 'a', potion), placed]).toEqual([1, 1]);
+    addStat(game, session, 'a', ring, 1, 'host');
+    expect(dropToken(game, session, 'a', ring, 1, () => placed++, { hide: true })).toEqual({ ok: true, text: 'Ann drops a token' });
+    undoAction(session, game);
+    expect(n(game, session, 'a', ring)).toBe(1);
+  });
+
+  it('a token made up during the show is the show’s only, found again by its name', () => {
+    const { game, session } = setup();
+    let made: StatField | undefined;
+    logged(session, 'Ann: Lucky charm +1', () => {
+      made = makeUpToken(session, 'Lucky charm', '🍀');
+      addStat(game, session, 'a', made, 1, 'host');
+    });
+    expect(made).toMatchObject({ id: 'mu_1', name: 'Lucky charm', symbol: '🍀', audience: 'sheet' });
+    expect(makeUpToken(session, ' Lucky charm ')).toBe(session.madeUp![0]);
+    expect(tokenOf(game, session, 'mu_1')?.name).toBe('Lucky charm');
+    expect(game.statFields!.some((f) => f.id === 'mu_1')).toBe(false);
+    expect(n(game, session, 'a', made!)).toBe(1);
+    undoAction(session, game);
+    expect(session.madeUp ?? []).toEqual([]);
+  });
+});
+
+describe('👁 Show on the plates (for the show)', () => {
+  it('a step that names it, with quiet words that don’t for one viewers didn’t see; Hide puts it back', () => {
+    const { game, session, ring, potion } = setup();
+    expect(shownLabel(game, session, 'ring')).toBe('👁 Show on the plates');
+    expect(setShown(game, session, 'ring', true)).toBe(true);
+    expect(shownLabel(game, session, 'ring')).toBe('Hide from the plates');
+    expect(session.actionLog!.at(-1)).toMatchObject({ text: 'Showed Ring on the plates', quiet: 'Showed 🔒 Token 1 on the plates' });
+    expect(game.statFields!.find((f) => f.id === 'ring')!.onPlates).toBeUndefined();
+    expect(setShown(game, session, 'ring', true)).toBe(false);
+    expect(setShown(game, session, 'ring', false)).toBe(true);
+    expect(session.actionLog!.at(-1)).toMatchObject({ text: 'Hid Ring from the plates', quiet: 'Hid 🔒 Token 1 from the plates' });
+    // One everyone sees: one text.
+    setShown(game, session, potion.id, true);
+    expect(session.actionLog!.at(-1)!.quiet).toBeUndefined();
+    undoAction(session, game);
+    expect(shownLabel(game, session, potion.id)).toBe('👁 Show on the plates');
+    expect(ring.onPlates).toBeUndefined();
+  });
+
+  it('steps taken while a 🔒 one is shown keep quiet words that don’t name it (said again once it’s hidden)', () => {
+    const { game, session, ring } = setup();
+    setShown(game, session, 'ring', true);
+    const live = (id = 'ring') => tokenOf(game, session, id)!;
+    const quiet = () => stepText(session.actionLog!.at(-1)!, true);
+    giveToken(game, session, 'a', live());
+    expect(quiet()).toBe('Ann’s tokens changed');
+    setToken(game, session, 'a', live(), 3);
+    expect(quiet()).toBe('Ann’s tokens changed');
+    expect(moveToken(game, session, 'a', 'b', live(), 2)).toBeNull();
+    expect(quiet()).toBe('Bob’s tokens changed');
+    // (Said to the host now, as the show has it: shown, so by name.)
+    expect(dropToken(game, session, 'a', live(), 1, () => {}, { hide: true })).toEqual({ ok: true, text: 'Ann drops 1 Ring' });
+    expect(quiet()).toBe('Ann drops a token');
+    ring.spendCost = 1;
+    spendToken(game, session, 'b', live(), where(session));
+    expect(quiet()).toBe('Bob spends or uses a token');
+    setShown(game, session, 'ring', false);
+    // Hidden again: Undo's words still don't name it.
+    undoAction(session, game);
+    undoAction(session, game);
+    expect(stepText(session.actionRedo!.at(-1)!, true)).toBe('Bob spends or uses a token');
+  });
+});
+
+describe('a chip’s menu and face, masked on stream (chipFacts)', () => {
+  it('unmasked: greys and words go by the count and what’s worn', () => {
+    expect(chipFacts(0, 0, false)).toEqual({ none: true, allWorn: true, noneWorn: true, many: false, drags: false });
+    expect(chipFacts(1, 0, false)).toEqual({ none: false, allWorn: false, noneWorn: true, many: false, drags: true });
+    expect(chipFacts(3, 3, false)).toEqual({ none: false, allWorn: true, noneWorn: false, many: true, drags: true });
+    expect(chipFacts(3, 0, false, true).many).toBe(false);
+  });
+
+  it('masked: the same whatever the count or what’s worn, so the menu never tells 0, 1 or more', () => {
+    const seen = new Set([0, 1, 2, 5].flatMap((n) => [0, 1, 2].map((w) => JSON.stringify(chipFacts(n, Math.min(w, n), true)))));
+    expect([...seen]).toEqual([JSON.stringify({ none: false, allWorn: false, noneWorn: false, many: true, drags: true })]);
+    // (Nor what kind it is: one of a kind asks how many too.)
+    expect(chipFacts(0, 0, true, true).many).toBe(true);
+  });
+});
+
+describe('which chips a player’s card lists (chipShown)', () => {
+  it('a plain count at 0 too; one held like a thing, or made up during the show, only while held', () => {
+    const { game, session, tix, potion } = setup();
+    expect(chipShown(game, session, 'a', tix)).toBe(true);
+    expect(chipShown(game, session, 'a', potion)).toBe(false);
+    const banana = makeUpToken(session, 'Banana');
+    expect([chipShown(game, session, 'a', banana), chipShown(game, session, 'b', banana)]).toEqual([false, false]);
+    addStat(tokenGame(game, session), session, 'a', banana, 1);
+    expect([chipShown(game, session, 'a', banana), chipShown(game, session, 'b', banana)]).toEqual([true, false]);
+  });
+
+  it('one window: a 🔒 one held like a thing is listed whether they hold some or not (its count never shows)', () => {
+    const { game, session, potion } = setup();
+    potion.audience = 'hidden';
+    expect([0, 1, 0].map((n) => (setStat(session, 'a', potion, n), chipShown(game, session, 'a', potion, true)))).toEqual([true, true, true]);
+    expect(chipShown(game, session, 'a', potion)).toBe(false);
+    potion.audience = 'sheet';
+    expect(chipShown(game, session, 'a', potion, true)).toBe(false);
+  });
+});

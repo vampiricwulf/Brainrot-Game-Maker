@@ -5,8 +5,8 @@ import { compactPoints, formatPoints, wordSymbol, type Game, type Gain, type Pla
 import { rewardFields, rewardParts } from '../lib/rewards';
 import { nameList } from '../lib/session';
 import { medal, ordinal } from '../lib/rank';
-import { itemDef, type PlateThing } from '../lib/toolset';
-import { itemSeenBy, shownStats, STAGE_VIEWER } from '../lib/visibility';
+import type { PlateThing } from '../lib/toolset';
+import { shownStats, STAGE_VIEWER } from '../lib/visibility';
 
 /**
  * The countdown has done its job: a right answer during a clue (or the tiebreaker), or the answer going up. A wrong
@@ -36,6 +36,14 @@ export function awardVerdict(sign: 1 | -1, phase: string, overlay: Overlay | nul
 export function missCounts(sign: 1 | -1, verdict: 'right' | 'wrong' | undefined, free: boolean): boolean {
   return !(free && sign < 0 && verdict === 'wrong');
 }
+
+/**
+ * Which of a partner clue's judged score changes pop on stream: a 0 is a mark in the log, not a pop, unless it came with
+ * a 🎁 reward viewers see (on ✔ Got it: its words go on the pop, and on Pop.moves for a window opened after). One whose
+ * reward is all 🔒 hidden doesn't, so nothing hints at it.
+ */
+export const partnerPops = (events: ScoreEvent[], game: Game, got: boolean): ScoreEvent[] =>
+  events.filter((e) => e.delta || (got && rewardParts(game, e.gain).some((x) => !x.hidden)));
 
 /**
  * The score pops for one award: one pop per player when one player scored, else ONE pop for the group ("Everyone
@@ -92,24 +100,19 @@ export function groupPops(
 
 /**
  * What a right answer's 🎁 reward (`gain`) puts on player `playerId`'s plate row, by chip, as plateMoves says a change
- * ("🎟 +2", "Mario +1"): only what the row shows viewers (plateThings: a counter on the score plates, items unless the
- * plates show nothing; never a host-only counter or a 🔒 secret item). The host puts them on the pop (Pop.moves), so a
- * window opened or reloaded after the award (the ▭ scores window, the audience window) says them too.
+ * ("🎟 +2", "Mario +1"): only the tokens the row shows viewers (plateThings: on the score plates, never a host-only or
+ * holder-only one, nothing with "Nothing but the score"). The host puts them on the pop (Pop.moves), so a window opened
+ * or reloaded after the award (the ▭ scores window, the audience window) says them too. Give it the game as the show
+ * has it (liveGame), so a token shown on the plates mid-show counts.
  */
 export function gainMoves(game: Game, playerId: string, gain: Gain | undefined): PlateMove[] {
-  const show = game.settings.plates;
-  if (!gain || show === 'none') return [];
+  if (!gain || game.settings.plates === 'none') return [];
+  const onPlates = new Set(shownStats(game, STAGE_VIEWER, 'sheet', playerId).flatMap((f) => (f.onPlates && f.type === 'number' ? [f.id] : [])));
   const out: PlateMove[] = [];
-  if (show !== 'items') {
-    const onPlates = new Set(shownStats(game, STAGE_VIEWER, 'sheet', playerId).flatMap((f) => (f.onPlates && f.type === 'number' ? [f.id] : [])));
-    for (const s of gain.stats ?? []) {
-      const f = rewardFields(game).find((x) => x.id === s.field);
-      if (f && s.amount && onPlates.has(f.id)) out.push({ id: f.id, what: f.symbol || f.name, d: s.amount });
-    }
-  }
-  for (const it of gain.items ?? []) {
-    const def = itemDef(game, it.item);
-    if (def && it.qty && itemSeenBy(def, STAGE_VIEWER, playerId)) out.push({ id: `item:${def.id}`, what: def.name, d: it.qty });
+  for (const s of gain.stats ?? []) {
+    const f = rewardFields(game).find((x) => x.id === s.field);
+    // (Worded as its chip is: plateThings.)
+    if (f && s.amount && onPlates.has(f.id)) out.push({ id: f.id, what: f.unique ? f.name : f.symbol || f.name, d: s.amount });
   }
   return out;
 }
@@ -214,10 +217,10 @@ export function plateScores(scores: number[], sym: string, reserve = 0, width = 
   return scores.map((n) => plateScore(n, '', count, reserve, width, pad));
 }
 
-// ---------- The plates' thin row (Forge Phase 1: counters and items on the score plates) ----------
+// ---------- The plates' thin row (tokens and Yes/no stats on the score plates) ----------
 
 /**
- * How tall the thin row of counters and items on a score plate is (px): taken from the score's room, so the score bar
+ * How tall the thin row of tokens on a score plate is (px): taken from the score's room, so the score bar
  * (and the stage) keep their size. Only there when some plate has something to show.
  */
 export const PLATE_ROW = 22;
@@ -226,8 +229,8 @@ export const PLATE_ROW = 22;
 const CHIP_GAP = 4;
 
 /**
- * About how wide a chip on the row is (px, at its 16px): an item's picture (`icon`) is the row's height, with its "×3"
- * after it; text ≈ 0.6em a character, an emoji 1.25em, a space 0.3em; 3px of padding a side.
+ * About how wide a chip on the row is (px, at its 16px): a token's picture (`icon`) is the row's height, with its count
+ * or name after it; text ≈ 0.6em a character, an emoji 1.25em, a space 0.3em; 3px of padding a side.
  */
 export function chipWidth(text: string, icon = false): number {
   const w = [...text].reduce((n, c) => n + (c === ' ' ? 5.1 : (c.codePointAt(0) ?? 0) > 0x2000 ? 21.25 : 10.2), 0);
@@ -254,8 +257,8 @@ export function plateRow(widths: number[], room: number): { shown: number; more:
 }
 
 /**
- * The coin blip: what changed on a plate's row since it last showed, by chip (a counter's id, an item's entry id) and by
- * how much (+1, −2; an item come in counts all it brings). Nothing the first time the row shows (`before` undefined),
+ * The coin blip: what changed on a plate's row since it last showed, by chip (a token's id) and by how much (+1, −2; a
+ * chip come in counts all it brings). Nothing the first time the row shows (`before` undefined),
  * nor for a chip that went (its plate just loses it).
  */
 export function rowBlips(before: Record<string, number> | undefined, after: Record<string, number>): Record<string, number> {
@@ -268,9 +271,9 @@ export function rowBlips(before: Record<string, number> | undefined, after: Reco
   return out;
 }
 
-/** What a plate's row counts, by chip (a counter's id, an item's entry id): what rowBlips compares. */
+/** What a plate's row counts, by chip (a token's id; a ticked Yes/no stat counts nothing): what rowBlips compares. */
 export function plateCounts(list: PlateThing[]): Record<string, number> {
-  return Object.fromEntries(list.flatMap((t) => (t.kind === 'item' ? [[t.id, t.qty]] : t.n !== undefined ? [[t.id, t.n]] : [])));
+  return Object.fromEntries(list.flatMap((t) => (t.kind === 'token' ? [[t.id, t.n]] : [])));
 }
 
 /** At most this many changes are said at once on a plate ("🎟 +1 · Mario +1"): more would run past it. */
@@ -285,23 +288,23 @@ export interface PlateMove {
 
 /**
  * A plate row's changes, by chip, against what it counted before (`before`; undefined: the row's first showing, so
- * nothing). Built only from the row as viewers see it (plateThings: never a host-only counter or a 🔒 secret item).
- * `skip`: a chip not said (the round's headline counter: the plate's big number already counts it up).
+ * nothing). Built only from the row as viewers see it (plateThings: never a host-only or holder-only token).
+ * `skip`: a chip not said (the round's headline token: the plate's big number already counts it up).
  */
 export function plateMoves(before: Record<string, number> | undefined, list: PlateThing[], skip?: string): PlateMove[] {
   const out: PlateMove[] = [];
   for (const [id, d] of Object.entries(rowBlips(before, plateCounts(list)))) {
     if (id === skip) continue;
     const t = list.find((x) => x.id === id);
-    const what = t?.kind === 'item' ? t.name : t?.kind === 'stat' ? t.text.slice(0, t.text.lastIndexOf(' ')) : '';
+    const what = t?.kind === 'token' ? t.what : '';
     if (what) out.push({ id, what, d });
   }
   return out;
 }
 
 /**
- * Changes in words, for a pop and the phone's line: "🎟 +1" (a counter by its symbol, else its name), "Mario +1" (an item
- * by its name), "−" for a fall. The same chip changed more than once counts once, by all it moved (a ＋1 then its Ctrl+Z:
+ * Changes in words, for a pop and the phone's line: "🎟 +1" (a token by its symbol, else its name), "Mario +1" (one of a
+ * kind by its name), "−" for a fall. The same chip changed more than once counts once, by all it moved (a ＋1 then its Ctrl+Z:
  * nothing). At most PLATE_PARTS_MAX, the newest.
  */
 export function moveWords(moves: PlateMove[]): string[] {

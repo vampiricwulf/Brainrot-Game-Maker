@@ -1,7 +1,7 @@
 <!--
   Under the pre-game 👥 Players list with ± Starting values open, in one window (the page is on stream): how many 🔒
-  host-only stats each player's boxes leave out, and where their starting values are set. Said once for the list, not
-  under every player.
+  tokens and stats (host only, or only their holder's) each player's boxes leave out, and where their starting values
+  are set. Said once for the list, not under every player.
 -->
 <script lang="ts">
   import type { Game } from '../lib/model';
@@ -9,12 +9,12 @@
   import { statWhere } from '../lib/visibility';
 
   let { game }: { game: Game } = $props();
-  const secret = $derived(playerFields(game).filter((f) => statWhere(f) === 'hidden').length);
+  const secret = $derived(playerFields(game).filter((f) => statWhere(f) === 'hidden' || statWhere(f) === 'holder').length);
 </script>
 
 {#if secret}<p class="muted small" data-starts-secret>
-    ＋ {secret} 🔒 host-only stat{secret === 1 ? '' : 's'}: this page is on stream (one window), so {secret === 1 ? 'its' : 'their'} starting values are set in 📊
-    Stats & items › 🔒 Host-only starting values
+    ＋ {secret} 🔒 token{secret === 1 ? '' : 's'} or stat{secret === 1 ? '' : 's'}: this page is on stream (one window), so {secret === 1 ? 'its' : 'their'} starting
+    values are set in 💠 Tokens & stats › 🔒 Host-only starting values
   </p>{/if}
 
 <style>

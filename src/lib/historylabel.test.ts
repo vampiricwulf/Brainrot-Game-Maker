@@ -457,9 +457,11 @@ describe('step labels', () => {
   it('names the first of a kind added as an add (the game had no list of them yet)', () => {
     const stat = step((g) => (g.statFields = [newStatField('HP')]));
     const id = stat.after.statFields![0].id;
-    expect(stat).toMatchObject({ label: 'Added stat “HP”', where: 'Stats & items', place: { tab: 'stats', stat: id }, undoPlace: { tab: 'stats' } });
-    const items = step((g) => (g.items = ['Potion', 'Hat', 'Key'].map((name) => ({ id: name, name, stackable: true }))));
-    expect(items).toMatchObject({ label: 'Added 3 items', where: 'Stats & items', place: { tab: 'stats' } });
+    expect(stat).toMatchObject({ label: 'Added token “HP”', where: 'Tokens & stats', place: { tab: 'stats', stat: id }, undoPlace: { tab: 'stats' } });
+    const text = step((g) => (g.statFields = [newStatField('Class', 'text')]));
+    expect(text).toMatchObject({ label: 'Added stat “Class”', where: 'Tokens & stats', icon: '📊' });
+    const tokens = step((g) => (g.statFields = ['Potion', 'Hat', 'Key'].map((name) => ({ ...newStatField(name), id: name }))));
+    expect(tokens).toMatchObject({ label: 'Added 3 tokens', where: 'Tokens & stats', icon: '💠', place: { tab: 'stats' } });
     const look = step((g) => (screens(g)[1].variants = [newVariant(undefined, screens(g)[1], 'Night')]));
     expect(look.label).toBe('Added look “Night”');
     expect(look.place).toMatchObject({ screen: screens(look.after)[1].id, look: screens(look.after)[1].variants![0].id });
@@ -476,6 +478,7 @@ describe('step labels', () => {
   it("names an object's class", () => {
     const el = (g: Game) => screens(g)[1].slide.elements;
     expect(step((g) => (el(g)[0].role = { class: 'doorway' })).label).toBe('Made “Welcome” a doorway');
+    expect(step((g) => (el(g)[0].role = { class: 'item' })).label).toBe('Made “Welcome” a pile of tokens');
     expect(step((g) => (el(g)[1].role!.class = 'interactable')).label).toBe('Made “Old Man” an interactable');
     expect(step((g) => (el(g)[1].role = undefined)).label).toBe('Made “Old Man” scenery');
     expect(step((g) => (el(g)[1].role!.to = { map: 'm', screen: 's' })).label).toBe('Changed destination of object “Old Man”');
@@ -542,7 +545,7 @@ describe('step labels', () => {
     after.statFields!.push(newStatField('HP'));
     screens(after).push(forest);
     expect(describeStep(diff(before, after), before, after, 'Pasted screen “Forest”')).toMatchObject({ place: { tab: 'world', screen: forest.id } });
-    // On its own, a stat added still shows on Stats & items; so does an item deleted with the buttons that gave it.
+    // On its own, a stat added still shows on Tokens & stats; so does a token deleted with the buttons that gave it.
     expect(
       describeStep(
         diff(before, after).filter((o) => o.p[0] === 'statFields'),
@@ -551,29 +554,30 @@ describe('step labels', () => {
       ).place,
     ).toMatchObject({ tab: 'stats' });
     const giving = structuredClone(before);
-    giving.wheels[0].segments[0].actions = [{ id: 'b1', do: 'item', item: 'potion', qty: 1, op: 'give' }];
+    giving.statFields!.push({ ...newStatField('Potion'), id: 'potion' });
+    giving.wheels[0].segments[0].actions = [{ id: 'b1', do: 'stat', field: 'potion', op: 'add', amount: 1 }];
     const gone = structuredClone(giving);
-    gone.items = [];
-    gone.wheels[0].segments[0].actions![0] = { id: 'b1', do: 'item', item: '', qty: 1, op: 'give' };
-    expect(describeStep(diff(giving, gone), giving, gone)).toMatchObject({ label: 'Deleted item “Potion”', place: { tab: 'stats' } });
+    gone.statFields!.pop();
+    gone.wheels[0].segments[0].actions![0] = { id: 'b1', do: 'stat', field: '', op: 'add', amount: 1 };
+    expect(describeStep(diff(giving, gone), giving, gone)).toMatchObject({ label: 'Deleted token “Potion”', place: { tab: 'stats' } });
   });
 
-  it('shows buttons pasted on a wheel slice or an item, with the items they bring, where they were pasted', () => {
+  it('shows buttons pasted on a wheel slice or a token, with the tokens they bring, where they were pasted', () => {
     const before = sample();
-    before.items = [{ id: 'sword', name: 'Sword', stackable: false }];
+    before.statFields = [{ ...newStatField('Sword'), id: 'sword' }];
     const wheel = before.wheels[before.wheels.length - 1];
-    const give = { id: 'b1', do: 'item', item: 'potion', qty: 1, op: 'give' } as const;
+    const give = { id: 'b1', do: 'stat', field: 'potion', op: 'add', amount: 1 } as const;
     const slice = structuredClone(before);
-    slice.items!.push({ id: 'potion', name: 'Potion', stackable: true });
+    slice.statFields!.push({ ...newStatField('Potion'), id: 'potion' });
     slice.wheels[slice.wheels.length - 1].segments[0].actions = [{ ...give }];
     expect(describeStep(diff(before, slice), before, slice, 'Pasted 1 button')).toMatchObject({
       place: { tab: 'tools', wheel: wheel.id },
       undoPlace: { tab: 'tools', wheel: wheel.id },
     });
-    const onItem = structuredClone(before);
-    onItem.items!.push({ id: 'potion', name: 'Potion', stackable: true });
-    onItem.items![0].onUse = [{ ...give }];
-    expect(describeStep(diff(before, onItem), before, onItem, 'Pasted 1 button')).toMatchObject({ place: { tab: 'stats', item: 'sword' } });
+    const onToken = structuredClone(before);
+    onToken.statFields!.push({ ...newStatField('Potion'), id: 'potion' });
+    onToken.statFields![0].onUse = [{ ...give }];
+    expect(describeStep(diff(before, onToken), before, onToken, 'Pasted 1 button')).toMatchObject({ place: { tab: 'stats', stat: 'sword' } });
   });
 
   it('says switches turned on and off in words, not field names', () => {
@@ -887,32 +891,41 @@ describe('the editor’s 🤫 Cards in the history', () => {
   });
 });
 
-describe('Forge Phase 1: the Stats & items rows’ steps', () => {
-  /** A step on a game with stat HP and item Potion. */
+describe('Forge Phase 1: the Tokens & stats rows’ steps', () => {
+  /** A step on a game with token HP and stat Class. */
   function statStep(edit: (g: Game) => void) {
     const before = sample();
-    before.statFields = [{ ...newStatField('HP'), id: 'hp' }];
-    before.items = [{ id: 'potion', name: 'Potion', stackable: true }];
+    before.statFields = [
+      { ...newStatField('HP'), id: 'hp' },
+      { ...newStatField('Class', 'text'), id: 'cls' },
+    ];
     const after = structuredClone(before);
     edit(after);
     return describeStep(diff(before, after), before, after);
   }
 
-  it('says what each tick and choice did, on the stat or item', () => {
+  it('says what each tick and choice did, on the token or the stat', () => {
     expect(statStep((g) => (g.statFields![0].onPlates = true))).toMatchObject({
-      label: 'Put stat “HP” on the score plates',
+      label: 'Put token “HP” on the score plates',
+      icon: '💠',
       place: { tab: 'stats', stat: 'hp' },
     });
-    expect(statStep((g) => (g.statFields![0].neverDown = true)).label).toBe('Stat “HP” never goes down from play');
-    expect(statStep((g) => (g.statFields![0].owner = 'game')).label).toBe('Changed whose it is of stat “HP”');
-    expect(statStep((g) => (g.statFields![0].audience = 'hidden')).label).toBe('Changed who sees it of stat “HP”');
-    expect(statStep((g) => (g.items![0].secret = true)).label).toBe('Made item “Potion” host only');
+    expect(statStep((g) => (g.statFields![0].neverDown = true)).label).toBe('Token “HP” never goes down from play');
+    expect(statStep((g) => (g.statFields![0].unique = true)).label).toBe('Made token “HP” one of a kind');
+    expect(statStep((g) => (g.statFields![0].owner = 'game')).label).toBe('Changed whose it is of token “HP”');
+    expect(statStep((g) => (g.statFields![0].audience = 'holder')).label).toBe('Changed who sees it of token “HP”');
+    expect(statStep((g) => (g.statFields![0].spendCost = 0)).label).toBe('Changed cost to spend one of token “HP”');
+    expect(statStep((g) => (g.statFields![1].audience = 'hidden'))).toMatchObject({ label: 'Changed who sees it of stat “Class”', icon: '📊' });
   });
 
-  it('“The score plates show” is a Stats & items step, not a rule', () => {
-    expect(statStep((g) => (g.settings.plates = 'items'))).toMatchObject({
-      label: 'The score plates show: items held only',
-      where: 'Stats & items',
+  it('“The score plates show” is a Tokens & stats step, not a rule', () => {
+    const before = sample();
+    before.settings.plates = 'none';
+    const after = structuredClone(before);
+    delete after.settings.plates;
+    expect(describeStep(diff(before, after), before, after)).toMatchObject({
+      label: 'The score plates show: the tokens on them',
+      where: 'Tokens & stats',
       place: { tab: 'stats' },
     });
     expect(statStep((g) => (g.settings.plates = 'none')).label).toBe('The score plates show: nothing but the score');

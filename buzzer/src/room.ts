@@ -109,6 +109,7 @@ import {
   cleanAnswer,
   cleanName,
   cleanVerdict,
+  cleanSheets,
   CLUE_TEXT_MAX,
   KICK_BLOCK_MS,
   type AnswerAsk,
@@ -2271,6 +2272,9 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
     }
     if (Object.keys(verdicts).length) extra.verdicts = verdicts;
   }
+  // (Each seat's own tokens and stats: the game's seats only, each row rebuilt, with caps on rows and bytes.)
+  const sheets = cleanSheets(x.sheets, [...ids]);
+  if (sheets) extra.sheets = sheets;
   if (isObj(x.timer)) {
     const t = x.timer;
     if (Number.isSafeInteger(t.endsAt) && (t.endsAt as number) > 0) extra.timer = { endsAt: t.endsAt as number };

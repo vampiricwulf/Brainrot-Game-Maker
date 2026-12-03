@@ -1,10 +1,11 @@
-// Buying in the shop on screen, from the host panel or by clicking an item on the stage. One undoable step each.
+// Buying in the shop on screen, from the host panel or by clicking a ware on the stage. One undoable step each.
 import { app, toast } from '../../lib/app.svelte';
 import { newId, type Game, type Session } from '../../lib/model';
 import { blip, type Live } from '../../lib/live';
 import { playerName } from '../../lib/session';
-import { buy, formatPrice, itemDef, logged, shopCurrency, shopPrice, stockLeft } from '../../lib/toolset';
-import { itemSeenBy, itemWords, maskedItemLabel, PANEL_VIEWER, panelViewer, statSeenBy } from '../../lib/visibility';
+import { buy, formatPrice, logged, shopCurrency, shopPrice, shownStock, statFields, wareOf } from '../../lib/toolset';
+import { authored, liveGame, maskedTokenLabel, tokenHeading, tokenWords } from '../../lib/tokens';
+import { HOST_VIEWER, PANEL_VIEWER, panelViewer, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
 import type { MenuEntry } from '../../lib/menustate.svelte';
 
 type ShopOverlay = Extract<NonNullable<Live['overlay']>, { kind: 'shop' }>;
@@ -31,17 +32,20 @@ export function openShop(game: Game, session: Session, shopId: string, selected:
 }
 
 /**
- * What the shop's box and menus call a ware: its name, or in one window (`oneWindow`: on stream) “🔒 Item 1” for a 🔒
- * secret one.
+ * What the shop's box and menus call a ware (a token, as the show has it: `session`): its heading ("🧪 Potion"), or in
+ * one window (`oneWindow`: on stream) "🔒 Token 1" for a 🔒 one. `asAuthored`: by the game's own visibility, even shown
+ * on the plates now (a step's quiet words, kept for good: they may be said after it's hidden again).
  */
-export function wareName(game: Game, item: string, oneWindow: boolean): string {
-  const def = itemDef(game, item);
-  return def ? maskedItemLabel(game, def, panelViewer(oneWindow)) : 'an item';
+export function wareName(game: Game, session: Session | null | undefined, item: string, oneWindow: boolean, asAuthored = false): string {
+  const live = liveGame(game, session);
+  const f = (live.statFields ?? []).find((x) => x.id === item && x.type === 'number');
+  return f ? maskedTokenLabel(live, asAuthored ? authored(f) : f, panelViewer(oneWindow), tokenHeading(f)) : 'a token';
 }
 
 /**
- * Buy one of an item for the buyer. Short of money, the host is asked (in the shop's box) what to do. One window
- * (`oneWindow`): what it tells the host never names a 🔒 secret item (its step's quiet words say “an item”).
+ * Buy one of a token for the buyer. Short of what the shop charges, the host is asked (in the shop's box) what to do.
+ * One window (`oneWindow`): what it tells the host never names a 🔒 token (its step's quiet words say "a token"), nor
+ * how short a 🔒 charge leaves them.
  */
 export function shopBuy(
   game: Game,
@@ -55,21 +59,31 @@ export function shopBuy(
   const shop = game.shops?.find((s) => s.id === o.shopId);
   const buyer = shopBuyer(o, session, selected);
   if (!shop || !buyer) return;
+  const live = liveGame(game, session);
+  const f = wareOf(live, shop, item);
   let result: ReturnType<typeof buy> | undefined;
   const who = playerName(session, buyer);
-  const quiet = itemSeenBy(itemDef(game, item), PANEL_VIEWER, buyer) ? undefined : `${who} buys ${itemWords(game, item, 1, PANEL_VIEWER)}`;
-  logged(session, `${who} buys ${itemDef(game, item)?.name}`, () => (result = buy(game, session, shop, buyer, item, opts)), undefined, quiet);
+  // (Kept, so by the token as the game has it: see tokens.ts bump.)
+  const quiet = !f || statSeenBy(authored(f), PANEL_VIEWER, buyer) ? undefined : `${who} buys ${tokenWords(authored(f), 1, PANEL_VIEWER, buyer)}`;
+  logged(
+    session,
+    `${who} buys ${f ? tokenWords(f, 1, HOST_VIEWER) : 'a token'}`,
+    () => (result = buy(game, session, shop, buyer, item, opts)),
+    undefined,
+    quiet,
+  );
   if (!result) return;
-  const name = wareName(game, item, oneWindow);
+  const name = wareName(game, session, item, oneWindow);
   if (result.ok) {
     o.short = undefined;
     blip(app.live, 'coin');
     toast((oneWindow && result.quiet) || result.text, 3000);
   } else if (result.error === 'Sold out') toast(`${name} is sold out`);
+  else if (!/^Short by /.test(result.error)) toast((oneWindow && result.quiet) || result.error, 3000);
   else {
     o.short = { item, price: opts.price };
-    // (One window, a 🔒 host-only currency: not by how much, which would give their balance away.)
-    const cur = shopCurrency(game, shop);
+    // (One window, a 🔒 token charged: not by how much, which would give their balance away.)
+    const cur = shopCurrency(live, shop);
     const short = oneWindow && cur !== 'score' && !statSeenBy(cur, PANEL_VIEWER, buyer) ? 'Not enough' : result.error;
     toast(`${short} for ${name}: choose in the shop’s box`, 3000);
   }
@@ -78,7 +92,7 @@ export function shopBuy(
 /**
  * A ware's right-click menu in the shop on the stage (the host's window): 🛒 Buy for each player (the shop's buyer
  * changes to them, as its box's chip does), then 📦 Change the stock… (asked in the shop's box). One sold out can't be
- * bought. In one window (`oneWindow`) a 🔒 secret one is “🔒 Item 1”.
+ * bought. In one window (`oneWindow`) a 🔒 one is "🔒 Token 1", and a price in a 🔒 token "•••".
  */
 export function wareMenu(
   game: Game,
@@ -89,13 +103,16 @@ export function wareMenu(
   { stock, oneWindow = false }: { stock: () => void; oneWindow?: boolean },
 ): MenuEntry[] {
   const shop = game.shops?.find((s) => s.id === o.shopId);
-  const def = itemDef(game, item);
-  if (!shop || !def) return [];
-  const left = stockLeft(session, shop, item, game);
+  const live = liveGame(game, session);
+  if (!shop || !wareOf(live, shop, item)) return [];
+  // (One window, a ware viewers don't see: its stock as the stage shows it, never whether someone holds it.)
+  const ware = statFields(live).find((x) => x.id === item);
+  const left = shownStock(session, shop, item, live, oneWindow && !!ware && !statSeenBy(ware, STAGE_VIEWER));
   const out = left !== null && left <= 0;
+  const price = formatPrice(live, shop, shopPrice(live, shop, item), panelViewer(oneWindow));
   return [
     {
-      heading: `${wareName(game, item, oneWindow)} · ${formatPrice(game, shop, shopPrice(game, shop, item))}${left === null ? '' : out ? ' · sold out' : ` · ${left} left`}`,
+      heading: `${wareName(game, session, item, oneWindow)} · ${price}${left === null ? '' : out ? ' · sold out' : ` · ${left} left`}`,
     },
     ...session.players.map((p): MenuEntry => ({
       label: `🛒 Buy for ${p.name}`,

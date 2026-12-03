@@ -788,9 +788,9 @@ try {
   await offStream(host, 'the host page in one window', 'no phones, the end');
 
   // =====================================================================================================================
-  // F. The checklist's lines about a wheel and an item (as its 🤫 card lines): the keys go to the row, out of it
+  // F. The checklist's lines about a wheel and a token (as its 🤫 card lines): the keys go to the row, out of it
   // =====================================================================================================================
-  section('The checklist’s wheel and item lines');
+  section('The checklist’s wheel and token lines');
   const toolsGame = {
     ...game,
     id: 'g_saved_cards_tools',
@@ -807,7 +807,8 @@ try {
         removeAfterLanding: false,
       },
     ],
-    items: [{ id: 'i_potion', name: 'Potion', stackable: true, onUse: [{ do: 'shop', shop: 'gone' }] }],
+    // (A token whose Spend button opens a shop that's gone.)
+    statFields: [{ id: 'i_potion', name: 'Potion', type: 'number', start: 0, min: 0, audience: 'sheet', symbol: '🧪', onUse: [{ do: 'shop', shop: 'gone' }] }],
   };
   const toolsPath = resultsPath('saved-cards-tools.brainrot');
   writeFileSync(toolsPath, await packGame(toolsGame, files));
@@ -821,7 +822,7 @@ try {
   if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
   for (const [says, key] of [
     ['Wheel “Spinny”: a slice', 'wheel:w_spin'],
-    ['Item “Potion”: a Use button', 'item:i_potion'],
+    ['Token “Potion”: a Spend button', 'stat:i_potion'],
   ]) {
     await ed.locator('nav .problem', { hasText: says }).click();
     const there = await until(

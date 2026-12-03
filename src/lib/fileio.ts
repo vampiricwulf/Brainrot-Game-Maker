@@ -1,5 +1,5 @@
 // File download/upload helpers and plain-JSON game export (text only, no media).
-import { GAME_VERSION, type Game } from './model';
+import { GAME_VERSION, TOKENS_VERSION, type Game } from './model';
 import { inTauri } from './platform';
 import { dataFolders, listSaves, saveToSaves, type SavedFile } from './desktop.svelte';
 import { prefs } from './prefs.svelte';
@@ -220,7 +220,9 @@ export function parseGame(text: string, name?: string): Game {
   if (!Array.isArray(data.players)) data.players = [];
   data.version ??= GAME_VERSION;
   if (typeof data.version !== 'number') throw no('its "version" isn’t a number');
-  if (data.version > GAME_VERSION)
+  // (So is one whose tokens are saved a newer way, which may leave `version` as it was: tokens spec §3. Read as this
+  // version reads them, it would lose what it doesn't know, and saving would stamp it as this version's.)
+  if (data.version > GAME_VERSION || (typeof data.tokensVersion === 'number' && data.tokensVersion > TOKENS_VERSION))
     throw new Error(`${fileNamed(name, 'This game')} was made with a newer version of Brainrot Games Maker. ${GET_NEWEST}, then open it again.`);
   if (data.version < 1) throw no(`version ${data.version}`);
   return data as Game;

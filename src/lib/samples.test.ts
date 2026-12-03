@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addClassroomGame, addSampleGame, classroomRound, firstTemplates, TEMPLATES } from './samples';
-import { isBoard, isBoardGame, isRpg, newGame } from './model';
+import { isBoard, isBoardGame, isRpg, newGame, type StatField } from './model';
 import { firstPicker, pickerAfterClose, pickerPolicy } from './picker';
 import { slideHasContent } from './usage';
 import { validate } from './validate';
@@ -112,7 +112,7 @@ describe('round templates', () => {
     const session = newSession(game);
     expect(statNumber(game, session, 'a', power)).toBeLessThan(boss);
     // What Use on its owner's card (👥 Players, under their row) does: it acts on them.
-    const sword = game.items!.find((x) => x.name === 'Sword')!;
+    const sword = game.statFields!.find((x) => x.name === 'Sword')!;
     for (const a of sword.onUse!) runAction({ game, session, live: newLive(), selected: [], chosen: ['a'] }, a);
     expect(statNumber(game, session, 'a', power)).toBeGreaterThan(boss);
     expect(lair.hostNotes).toMatch(/Sword\? Use it first .*Use: Power \+4\)/);
@@ -120,10 +120,11 @@ describe('round templates', () => {
 
   it('the Mini quest keeps a Sword the game already had, and its note only promises what that Sword’s Use does', () => {
     const plain = newGame();
-    plain.items = [{ id: 'own', name: 'Sword', stackable: false, description: 'Just for show.' }];
+    const own: StatField = { id: 'own', name: 'Sword', type: 'number', start: 0, min: 0, audience: 'sheet', description: 'Just for show.' };
+    plain.statFields = [{ ...own }];
     const r = TEMPLATES.find((t) => t.label === 'Mini quest')!.make(plain);
     if (!isRpg(r)) throw new Error('not an RPG');
-    expect(plain.items.filter((x) => x.name === 'Sword')).toEqual([{ id: 'own', name: 'Sword', stackable: false, description: 'Just for show.' }]);
+    expect(plain.statFields.filter((x) => x.name === 'Sword')).toEqual([own]);
     expect(plain.shops![0].stock.some((s) => s.item === 'own')).toBe(true);
     // No Use button on its sheet: no Sword tip in the lair's note.
     expect(plain.worlds![0].maps[0].screens[2].hostNotes).not.toMatch(/Sword/);
@@ -131,7 +132,13 @@ describe('round templates', () => {
     const healing = newGame();
     presetStat(healing, 'HP');
     const hp = healing.statFields!.find((f) => f.name === 'HP')!;
-    healing.items = [{ id: 'own', name: 'Sword', stackable: false, onUse: [{ id: 'u', do: 'stat', field: hp.id, op: 'add', amount: 2, who: 'ask' }] }];
+    healing.statFields!.push({
+      id: 'own',
+      name: 'Sword',
+      type: 'number',
+      audience: 'sheet',
+      onUse: [{ id: 'u', do: 'stat', field: hp.id, op: 'add', amount: 2, who: 'ask' }],
+    });
     TEMPLATES.find((t) => t.label === 'Mini quest')!.make(healing);
     expect(healing.worlds![0].maps[0].screens[2].hostNotes).toMatch(/Use: HP \+2\)/);
   });
@@ -141,7 +148,7 @@ describe('round templates', () => {
     game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
     TEMPLATES.find((t) => t.label === 'Mini quest')!.make(game);
     const hp = game.statFields!.find((f) => f.name === 'HP')!;
-    const drink = game.items!.find((x) => x.name === 'Potion')!;
+    const drink = game.statFields!.find((x) => x.name === 'Potion')!;
     expect(drink.description).toBe('Drink it: +3 HP.');
     const session = newSession(game);
     const run = (a: Parameters<typeof runAction>[1]) => runAction({ game, session, live: newLive(), selected: [], chosen: ['a'] }, a);
@@ -150,9 +157,9 @@ describe('round templates', () => {
     for (const a of drink.onUse!) run(a);
     expect(statNumber(game, session, 'a', hp)).toBe(before + 3);
     const own = newGame();
-    own.items = [{ id: 'own', name: 'Potion', stackable: true }];
+    own.statFields = [{ id: 'own', name: 'Potion', type: 'number', audience: 'sheet' }];
     TEMPLATES.find((t) => t.label === 'Mini quest')!.make(own);
-    expect(own.items.filter((x) => x.name === 'Potion')).toEqual([{ id: 'own', name: 'Potion', stackable: true }]);
+    expect(own.statFields.filter((x) => x.name === 'Potion')).toEqual([{ id: 'own', name: 'Potion', type: 'number', audience: 'sheet' }]);
   });
 
   it('the board templates: every name shown is clear of the other spaces, and a token on a space is over that space only', () => {

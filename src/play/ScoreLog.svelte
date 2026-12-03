@@ -8,10 +8,12 @@
   import { ordinal } from '../lib/rank';
   import { clueMarks, describeStep, giveTo, nameList, reasonText, stepAmount, stepOf, switchChain, switchPast, toggleEvent, toggleStep } from '../lib/session';
   import { redoStepBlocker, timelineRows, type TimelineRow } from '../lib/timeline';
-  import type { Undone } from '../lib/toolset';
+  import { settleGains, type Undone } from '../lib/toolset';
+  import { panelViewer } from '../lib/visibility';
   import InlineAsk from './host/InlineAsk.svelte';
   import { onMount } from 'svelte';
   import { announce } from '../lib/announce';
+  import { toast } from '../lib/app.svelte';
   import { dropMenu, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
 
@@ -61,7 +63,7 @@
   const byId = $derived(Object.fromEntries([...(session.removedPlayers ?? []), ...session.players].map((p) => [p.id, p])));
   const removed = $derived(new Set((session.removedPlayers ?? []).map((p) => p.id)));
   // One row per award: the events of a multi-player award (or a swap) are grouped, newest first.
-  /** Points spent or earned inside a step (a purchase, a sale): that step undoes them, with its item and stock. */
+  /** Points spent or earned inside a step (a purchase, a sale): that step undoes them, with its tokens and stock. */
   const inStep = $derived(new Set((session.actionLog ?? []).flatMap((a) => a.score?.map((e) => e.id) ?? [])));
   const steps = $derived.by(() => {
     const out: { key: string; events: ScoreEvent[] }[] = [];
@@ -157,8 +159,12 @@
     // (Nor a 🏅 ranking's points: 🏅 Rank it again to change them.)
     if (!who || live.some((e) => e.playerId !== who || inStep.has(e.id) || e.clueId?.startsWith('final:') || e.rank) || removed.has(who) || !byId[who])
       return [];
-    const done = (made: ScoreEvent[] | null) => {
+    // (🎁 Settled first, as play's effect would just after: what it says never names a part left out, "Bob has Mario: not
+    // given" told with it.)
+    const done = (made: ScoreEvent[] | null, notes: string[] = []) => {
+      notes.push(...settleGains(game, session, panelViewer(hide)));
       if (made?.length) announce(`Now ${describeStep(session, made, sym, hide, game)}`);
+      if (notes.length) toast(notes.join(' · '), 3000);
     };
     const out: MenuEntry[] = session.players
       .filter((p) => p.id !== who)
@@ -176,7 +182,15 @@
       }));
     const e = live.length === 1 ? live[0] : null;
     const mark = e?.clueId && !e.clueId.startsWith('final:') ? clueMarks(session, e.clueId, e.ts)[who] : undefined;
-    if (e && mark) out.push({ label: `⇄ Switch to ${mark.right ? '✘' : '✔'}`, onclick: () => done(switchPast(session, game, e.id)) });
+    if (e && mark)
+      out.push({
+        label: `⇄ Switch to ${mark.right ? '✘' : '✔'}`,
+        onclick: () => {
+          // (🎁 What the switch to ✔ didn't give, as ✔ says it: "Bob has Mario: not given".)
+          const notes: string[] = [];
+          done(switchPast(session, game, e.id, notes), notes);
+        },
+      });
     return out;
   }
 
@@ -324,7 +338,7 @@
           </div>
         {/if}
       {:else}
-        <div class="muted">Nothing yet. Scores, moves, items and rolls show up here, and you can go back to any point.</div>
+        <div class="muted">Nothing yet. Scores, moves, tokens and rolls show up here, and you can go back to any point.</div>
       {/each}
     </div>
     <!-- Under the list, so the rows don't move under the pointer (a double-click's second half). -->
@@ -333,7 +347,7 @@
       {@const row = asking}
       <div class="asking">
         <InlineAsk
-          text={undone(row) ? `Redo ${n} steps, up to ${time(row.ts)}?` : `Undo ${n} steps, back to ${time(row.ts)}? Scores, moves and items go back.`}
+          text={undone(row) ? `Redo ${n} steps, up to ${time(row.ts)}?` : `Undo ${n} steps, back to ${time(row.ts)}? Scores, moves and tokens go back.`}
           ok={undone(row) ? `Redo ${n} steps` : `Undo ${n} steps`}
           onok={() => go(row)}
           oncancel={() => (asking = null)}
@@ -369,7 +383,7 @@
               <span class="delta" class:neg={first.delta < 0}>{amount(first.delta)}</span>
               <span class="why muted" class:selectable={!hide}>{reasonText(first, hide)}{judged(first)} · {time(first.ts)}</span>
               {#if inStep.has(first.id)}
-                <span class="muted small" title="Undo it in 🕘 History (the item and the stock go back with it)">in a step</span>
+                <span class="muted small" title="Undo it in 🕘 History (the token and the stock go back with it)">in a step</span>
               {:else}
                 <button class="small ghost" onclick={() => toggleEvent(session, first.id)} title={held([first])}>{first.undone ? '↷ Restore' : '↶ Undo'}</button
                 >
@@ -399,7 +413,7 @@
                 >{nameList(step.events.map((e) => name(e.playerId)))} · {reasonText(first, hide)} · {time(first.ts)}</span
               >
               {#if step.events.some((e) => inStep.has(e.id))}
-                <span class="muted small" title="Undo it in 🕘 History (the item and the stock go back with it)">in a step</span>
+                <span class="muted small" title="Undo it in 🕘 History (the token and the stock go back with it)">in a step</span>
               {:else}
                 <button class="small ghost" onclick={() => toggleStep(session, step.key)} title={allUndone ? held(step.events) : undefined}
                   >{allUndone ? '↷ Restore all' : '↶ Undo all'}</button

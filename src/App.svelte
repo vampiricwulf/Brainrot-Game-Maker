@@ -45,7 +45,7 @@
   import { checks, knownVerdict } from './lib/shrink/checks.svelte';
   import { jobAsk, jobLine, jobs, stopAll } from './lib/shrink/jobs.svelte';
   import { checklistLines, type ChecklistLine } from './lib/checklist';
-  import { blankName, isBoard, migrateGame, newId } from './lib/model';
+  import { blankName, isBoard, migrateGame, newId, tokenOverlay } from './lib/model';
   import { nextFreeColor } from './lib/colors';
   import { checkForUpdate, recheckHourly } from './lib/update.svelte';
   import { registerGameFonts } from './lib/fonts';
@@ -59,7 +59,7 @@
   import { clone, randomizePartnerTiles } from './lib/ops';
   import { slideMediaIds } from './lib/usage';
   import { sameGame } from './lib/samegame';
-  import { sameContent } from './lib/roundcopy';
+  import { migrationKeeps } from './lib/roundcopy';
   import Editor from './editor/Editor.svelte';
   import ContextMenu from './lib/ContextMenu.svelte';
   import ColorPicker from './lib/ColorPicker.svelte';
@@ -211,6 +211,8 @@
   /** A saved game in progress, converted if it was saved by an older version. */
   function resumed(play: SavedPlay): SavedPlay {
     const game = migrateGame(play.game);
+    // (A wheel or dice left open keeps copies of its buttons: they give tokens as the game's do.)
+    tokenOverlay(play.overlay, game);
     return { ...play, game, session: migrateSession(play.session, game) };
   }
 
@@ -283,7 +285,7 @@
       // migrateGame puts it back in its usual place. (Compared with a copy: migrateGame changes parts of the draft.)
       const plain = JSON.stringify(editor.draft);
       const game = migrateGame(editor.draft);
-      const saved = editor.history && (JSON.stringify(game) === plain || sameContent(game, JSON.parse(plain))) ? editor.history : undefined;
+      const saved = editor.history && migrationKeeps(game, plain) ? editor.history : undefined;
       app.game = game;
       if (editor.rescued && !saved) {
         arriving({ kind: 'rescued', label: `“${game.title}” as it was when the page closed` });

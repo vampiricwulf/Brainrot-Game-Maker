@@ -12,6 +12,21 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Added
+
+- 💠 **Tokens: counters and items are now one thing.** Tickets, Lives, Gold, the Pot, Boss HP, Potions, Swords, Mario: anything someone has a count of is a token, set up in **💠 Tokens & stats** (it was 📊 Stats & items). A token keeps everything counters and items could do: 🔒 Host only, a Spend or Use result, one of a kind (one in the whole game), never going down, gear to wear in an RPG (two of the same show as one chip, "⛑ Helmet ×2 (1 worn)"), map and space pickups, dragging between plates, shop prices, question rewards and wagers. Each token has its own **On the plates** tick, and there's **Nothing but the score**. Older games and shows open with their counters and items as tokens.
+- 💰 **Gold is a token too:** there's no currency tick any more. A shop's **Charges** picks which token it takes (or the score).
+- 👁 **Reveal a token mid-show:** in ▶ Play's 👥 Players, a token's **Show on the plates** puts a 🔒 token on the score plates for every holder (and **Hide from the plates** takes it off), for this show only, as one step `Ctrl+Z` takes back. It never changes the game you made.
+- 📱 **Phones show each player's tokens and stats** when the game has any they may see: a line on the phone and a **Your tokens** list, with the game's own tokens under "The game". A new **🔒 Only its holder** setting shows a token on its holder's phone and to you, nobody else. When a game has one and seats aren't locked, the host panel suggests **🔒 Lock seats** so players can't switch seats and peek.
+
+### Changed
+
+- In one window, where the host panel is on stream, a 🔒 token is never named there: it's "🔒 Token N" in menus, the checklist and the score log, and History and Undo leave hidden reward parts out. **▶ Spend or use** on a 🔒 token asks before acting.
+- A question's reward that comes back (Redo, ↷ Restore, ⇄ Give to…) never puts a player past a token's max or gives a second of a one-of-a-kind token: the part that doesn't fit is left out, and the toast says so.
+- A game made with this version, opened in an older version of the app, keeps its tokens' counts but loses their icons, Spend results and worn looks.
+
 ## 2026-12-02
 
 ### Added

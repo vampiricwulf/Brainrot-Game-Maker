@@ -1,17 +1,20 @@
 <!--
-  The top of 👥 Players, above the players' rows (each with their stats and items under it): 🏦 The game, one line with the
-  game's and opponents' counters (a 🏦 Pot, The Boss: HP), and ⇄ Convert, score to or from a currency for the players
-  picked here (the ones selected in the host panel to begin with). Every change is one undoable step. In one window (the
-  panel's on stream) a 🔒 host-only counter's value is •••, as on a player's card, and its steps say "a counter changed".
+  The top of 👥 Players, above the players' rows (each with their tokens and stats under it): 🏦 The game, one line with
+  the game's and opponents' tokens (a 🏦 Pot, The Boss: HP; right-click one for 👁 Show on the plates), and ⇄ Convert,
+  score to or from any token the players hold, for the players picked here (the ones selected in the host panel to
+  begin with). Every change is one undoable step. In one window (the panel's on stream) a 🔒 token is "🔒 Token 2" with
+  its value •••, as on a player's card, and its steps say "a token changed".
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { GAME_OWNER, type Game, type Session } from '../../lib/model';
-  import { counterName, currencyFields, gameFields, statFields, statValue } from '../../lib/toolset';
-  import { maskedStatLabel, panelViewer, statSeenBy } from '../../lib/visibility';
-  import { bumpStat, convertNow, counterHeading, setStatNow } from './hostops';
+  import { counterName, gameFields, statValue } from '../../lib/toolset';
+  import { heldTokens, liveGame, maskedTokenLabel } from '../../lib/tokens';
+  import { panelViewer, statSeenBy } from '../../lib/visibility';
+  import { menuOf, showMenu } from '../../lib/menustate.svelte';
+  import { bumpStat, convertNow, counterHeading, setStatNow, showItems } from './hostops';
 
   let {
     game,
@@ -28,14 +31,25 @@
   } = $props();
 
   const viewer = $derived(panelViewer(hide));
-  const counters = $derived(gameFields(game));
-  const currencies = $derived(currencyFields(game));
+  /** The tokens and stats as the show has them (made up during it, shown or hidden on the plates). */
+  const live = $derived(liveGame(game, session));
+  const counters = $derived(gameFields(live));
+  /** What ⇄ Convert offers: every token the players hold. */
+  const currencies = $derived(heldTokens(game, session));
   /**
-   * A counter's name here: in one window a 🔒 host-only one is "🔒 Counter 2" (numbered as on the players' cards), its
-   * name kept off stream as its value is.
+   * A token's name here: in one window a 🔒 one is "🔒 Token 2" (numbered as on the players' cards), its name kept off
+   * stream as its value is.
    */
-  const allFields = $derived(statFields(game));
-  const label = (f: (typeof counters)[number], name = f.name) => maskedStatLabel(allFields, f, viewer, name);
+  const label = (f: (typeof counters)[number], name = f.name) => maskedTokenLabel(live, f, viewer, name);
+
+  /**
+   * A game token's menu (right-click, or its ▾): 👁 Show on the plates / Hide from the plates, even for a 🔒 one (a reveal
+   * later). None with "Nothing but the score".
+   */
+  function gameMenu(e: MouseEvent, f: (typeof counters)[number], from?: HTMLElement): void {
+    const extras = f.type === 'number' ? showItems(game, session, f.id) : [];
+    if (extras.length) showMenu(e, menuOf({ heading: label(f, counterHeading(f)), extras }), from);
+  }
 
   function bump(f: (typeof counters)[number], d: number): void {
     const said = bumpStat(game, session, GAME_OWNER, f, d, viewer);
@@ -62,13 +76,13 @@
 {#if counters.length || currencies.length}
   <div class="pt" data-players-tools>
     {#if counters.length}
-      <div class="row game" role="group" aria-label="The game's counters" data-game-counters>
+      <div class="row game" role="group" aria-label="The game's tokens" data-game-counters>
         <span class="lead">🏦 The game</span>
         {#each counters as f (f.id)}
           {@const seen = statSeenBy(f, viewer, GAME_OWNER)}
           {@const nm = label(f, counterName(f))}
-          {@const v = statValue(game, session, GAME_OWNER, f)}
-          <span class="c" data-game-counter={f.id}>
+          {@const v = statValue(live, session, GAME_OWNER, f)}
+          <span class="c" data-game-counter={f.id} role="group" aria-label={nm} oncontextmenu={(e) => gameMenu(e, f)}>
             <span class="k" title={seen ? nm : `${nm}: host only (viewers don’t see it)`}
               >{seen ? counterHeading(f) : nm}{seen && !statSeenBy(f, panelViewer(true), GAME_OWNER) ? ' 🔒' : ''}</span
             >
@@ -82,8 +96,11 @@
                   aria-label={nm}
                   title={f.max === undefined ? undefined : `Up to ${f.max}`}
                   onchange={(e) => {
-                    if (e.currentTarget.value.trim()) setStatNow(game, session, GAME_OWNER, f, e.currentTarget.value);
-                    e.currentTarget.value = String(statValue(game, session, GAME_OWNER, f));
+                    if (e.currentTarget.value.trim()) {
+                      const said = setStatNow(game, session, GAME_OWNER, f, e.currentTarget.value, viewer);
+                      if (said) toast(said);
+                    }
+                    e.currentTarget.value = String(statValue(live, session, GAME_OWNER, f));
                   }}
                   onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 />
@@ -91,6 +108,14 @@
                 <span class="hid" title="Host only: viewers see this window">•••</span>
               {/if}
               <button class="tiny" onclick={() => bump(f, 1)} aria-label="{nm} plus 1">＋</button>
+              {#if game.settings.plates !== 'none' || session.shown?.[f.id] === true}
+                <button
+                  class="tiny more"
+                  aria-label="{nm}: more"
+                  title="Show on the plates / Hide from the plates (or right-click it)"
+                  onclick={(e) => gameMenu(e, f, e.currentTarget)}>▾</button
+                >
+              {/if}
             {:else if !seen}
               <span class="hid" title="Host only: viewers see this window">•••</span>
             {:else if f.type === 'checkbox'}
@@ -125,7 +150,7 @@
         <input class="num" type="number" min="0" placeholder="Amt" bind:value={amt} aria-label="Amount to convert" />
         {#if currencies.length > 1}
           <!-- Shows the one the buttons use (the first, until another is picked). -->
-          <select class="tiny" value={cf?.id} onchange={(e) => (currency = e.currentTarget.value)} aria-label="Currency">
+          <select class="tiny" value={cf?.id} onchange={(e) => (currency = e.currentTarget.value)} aria-label="Token to convert">
             {#each currencies as c (c.id)}<option value={c.id}>{label(c)}</option>{/each}
           </select>
         {/if}

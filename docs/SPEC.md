@@ -95,6 +95,9 @@ Game {
                                     //   expiresAt? — when that link stops working })
   fonts: FontRef[],
   tiebreaker?: Tiebreaker,
+  statFields?: StatField[],         // tokens (a number: anything someone has a count of) and stats (text, Yes/no, tags):
+                                    //   GAMES-MAKER-SPEC §7.7, docs/TOKENS-SPEC.md; shops?, worlds?… there too
+  tokensVersion?: 1,                // set once counters and items are tokens (an older file is migrated on load)
 }
 
 GameSettings {
@@ -114,7 +117,9 @@ GameSettings {
   picker?: 'stay' | 'seat' | 'alternate'  // ⚖ Who picks next on every board without its own (left out: whoever scores,
                                     //   'award'); seat and alternate are for boards, other rounds go by whoever scores.
                                     //   An older game's pickerFollowsAward: false loads as 'stay', true as left out
-  plates?: 'none' | 'items'         // what the score plates show besides the score (left out: items and counters)
+  plates?: 'none'                   // what the score plates show besides the score (left out: the tokens and Yes/no
+                                    //   stats ticked On the plates; 'none': nothing but the score). An older 'items'
+                                    //   loads as left out, with the former counters' ticks off (tokens spec §9)
   placement?: number[]              // 🏅 points for 1st, 2nd…: whole points, at most 20 (left out: N down to 1)
   stream?: { …, questionOnAnswer?: boolean }  // the question above the answer slide: on in a new game; only a
                                     //   saved true is kept, so a game saved before it (or with it off) has it off
@@ -253,7 +258,13 @@ Session {
                                     //   action log keeps each as it was, so Undo puts it back. Only ever added to.
   answerWall?: { clue, names?: true } | null,  // 📺 Show answers after the reveal: players' typed answers to that clue
                                     //   on stage (names: with who wrote each); set only by the host's press, one step
-  stats?: Record<playerId | '*', Record<fieldId, StatValue>>  // '*' (GAME_OWNER): a game or opponent counter's one value
+  stats?: Record<playerId | '*', Record<fieldId, StatValue>>  // every token's count and stat's value; '*' (GAME_OWNER):
+                                    //   a game or opponent token's one value
+  worn?: Record<playerId, Record<tokenId, number>>  // how many of a token a player wears (read as min(worn, count))
+  madeUp?: StatField[]              // tokens made up during this show (ids mu_…), never written to the game
+  shown?: Record<tokenId, boolean>  // 👁 Show on the plates / Hide from the plates for this show (§6.2, "Revealing a token")
+  keptGains?: Record<scoreEventId, { player, stats }>  // a 🎁 reward that stopped counting after the player had spent
+                                    //   some: what was written into their stored value then, so a Redo takes back exactly that
 }
 ScoreEvent { id, ts, playerId, delta, reason: string /* "Round 1 · Memes $400" */, clueId? , undone?,
              stake?: number,                  // a miss that cost nothing (delta 0): the points that were at stake
@@ -298,12 +309,12 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   typed in) or has words selected; Shift+F10 there always opens it.
 - **Lists' rows, one pattern** (RowTools.svelte, dragorder's `rowKeys`): ⋮⋮ to drag, the row's fields, ⋯ (its menu,
   the same as a right-click on the row or Shift+F10 in it), then, apart, a red 🗑 ("Delete … (Undo brings it back)").
-  Alt+↑/↓ (Alt+←/→ for a screen's looks) and Ctrl+D work from any field in the row. Stats, items, shops and what they
+  Alt+↑/↓ (Alt+←/→ for a screen's looks) and Ctrl+D work from any field in the row. Tokens, stats, shops and what they
   sell, buttons, zones, wheel slices (the label gets the room: ↻ Spin again is in the slice's ⋯, ticked when on, and in
   its ▸ More; a slice that spins again says "↻ again" after its label, a click turning it off), a deal's parts (with
   Enter in a name for the next part and Backspace in an empty one), dice and ranges of totals, choices; ▶ Play's
-  players keep ▲ ▼ in view. A stat's dropdowns are labelled Kind, Owner,
-  Shown as and Shows (Who sees it for words and tags); a die How many and Sides (with "1d6"); a deal part How many get it and Their card also shows.
+  players keep ▲ ▼ in view. A token's dropdowns are labelled Whose and Shows (Kind and Shown as in its ▸ More), a
+  stat's Kind, Whose and Shows; a die How many and Sides (with "1d6"); a deal part How many get it and Their card also shows.
   🔊 Sounds' rows, Checklist lines and the Tiebreaker's entry have menus too (off, the entry reads **＋ Add tiebreaker
   (optional)** and a click turns it on, one step, with the keys in its question; its page's ☑ Include a tiebreaker clue
   turns it off; its menu starts with what a click does, ❓ Open it or ＋ Add tiebreaker, and ends, red, with 🗑 Turn it
@@ -324,25 +335,26 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 
 ### 5.2 Board editor
 - A grid view of the round that mirrors the play board. Click a category header or tile to edit it.
-- **🎁 Question rewards** (`rewards.ts`): a right answer on a tile can also give counters (a number each player has
-  their own of, added to) and items (given), with its points or instead of them (Value 0: no `noPoints` flag). Kept as
-  `Action` lists of only those two kinds (`isRewardAction`, no Who: it's whoever is judged right): `Clue.onRight`
+- **🎁 Question rewards** (`rewards.ts`): a right answer on a tile can also give tokens (🎟 Tickets, a
+  🗝 Key: any number each player has their own of, added to), with its points or instead of them (Value 0: no
+  `noPoints` flag). Kept as `Action` lists of `do: 'stat'` adds only (`isRewardAction`; an older file's item gifts are
+  made adds on load, no Who: it's whoever is judged right): `Clue.onRight`
   (left out: as its category's, else its row's; `[]` or null: none, ignoring both), `Category.onRight` (left out: as
   each row's; never `[]`; a category moved, duplicated, copied or pasted over another carries it) and `BoardRound.rowOnRight` (parallel to `values`, by position like them: inserting, moving and deleting
   rows, and the Rows box, keep it as long as the values; a round copied or pasted carries it). One resolver,
   `clueOnRight` beside `clueValue`: the tile's own, else its category's, else its row's. The editor shows them only once
-  the game has such a counter or an item: under each **Row values** box a "＋ also gives" chip (set: "🎁 🎟 1"), the
+  the game has a token each player holds: under each **Row values** box a "＋ also gives" chip (set: "🎁 🎟 1"), the
   same chip on a line of its own under each category's header (its ⋯ menu has **🎁 Also gives…** too), and beside a
   clue's **Value** a "🎁 Gives…" chip (greyed: the row's, as Value's placeholder; the category's says so, "As the
   category's: 🎟 1", as it goes over the row's); each opens the one window (`RewardDialog`) with the button list
-  (`ActionListEditor`'s `reward` mode: + amount, at least 1, and the item, no Who or Take), a tile's with **As the
-  category's (or row's) / Its own… / None (ignore …)**. The checklist warns about one that points at a counter or item
-  deleted since (or a counter that isn't each player's own), and notes one giving a 🔒 host-only counter or a secret
-  item (given quietly, never on its tile). Deleting an item clears it there too (refs.ts `allActions` lists them).
+  (`ActionListEditor`'s `reward` mode, its button **＋ Tokens**: + amount, at least 1, and the token, no Who or Take),
+  a tile's with **As the category's (or row's) / Its own… / None (ignore …)**. The checklist warns about one that points
+  at a token deleted since (or one that isn't each player's own), and notes one giving a 🔒 token (given quietly, never
+  on its tile). A one-of-a-kind token someone holds is not given again ("Bob has Mario: not given"; tokens spec §4).
 - **⚖ This round's rules** (`RoundRulesFields.svelte`), a fold under the board's settings (and on a slides, RPG, board
   game or Final round's page, with the rules that kind has: `ROUND_RULES` in model.ts). Closed, it says the rules as the
   round plays them: what it sets, then the rest "as ⚖ Game rules" ("In seat order · as ⚖ Game rules: misses cost points
-  · 🏅 1 for last, +1 each place up"; `rulesgist.ts`, which never names a counter viewers can't see). **Misses**: as ⚖ Game rules say
+  · 🏅 1 for last, +1 each place up"; `rulesgist.ts`, which never names a token viewers can't see). **Misses**: as ⚖ Game rules say
   (left out), cost nothing, or cost points.
   **🏅 Placement points**: "5, 3, 2, 1, 0" (blank: the game's, else N down to 1, said "1 for last, +1 each place up"
   (`PLACEMENT_DEFAULT` in rank.ts) in its grey hint and the gist; a box that can't be one keeps what it had). **Big number on the plates**: the score, or a number each player has their own of that viewers see (one set
@@ -417,7 +429,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 ### 5.3 Slide editor (question / answer / category header / Final)
 - 16:9 canvas with snapping guides, grid, and alignment tools (left/center/right, distribute).
 - Its words follow its host (`nouns`, slide/nouns.ts, shared with its Inspector, ItemBar, LayerMenu and LayersPanel):
-  items on a slide; objects on a screen in the RPG screen editor (its 📦 Item ▾ adds a catalog item, so they aren't
+  items on a slide; objects on a screen in the RPG screen editor (its 💠 Tokens ▾ adds a pile of tokens, so they aren't
   “items” there); pictures on the board in a board game's 🖼 Board backdrop. The hint and Tips, Move to the screen's…,
   “2 objects selected”, 📋 Copy screen and the History's steps all say them.
 - Its `overlay`: a guide its host draws over the slide while it's edited (z-index 998, under the ribbon and the edit
@@ -724,7 +736,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   it was (kept per tab in sessionStorage, for that game only: `editorplace.ts`).
 - Import/export of plain `game.json` without media, for easy hand-editing or AI-assisted question writing. A slip with
   an obvious fill is repaired as the file opens (a repeated id gets a new one, in a board game's spaces, an RPG world's
-  screens and objects, the stats and items too; a text item with just its words gets a new text box's looks; a theme
+  screens and objects, the tokens and stats too; a text item with just its words gets a new text box's looks; a theme
   color or font that isn't one gets the preset's; a clue type the app doesn't know is a plain clue, or a Daily Double
   for one named so; a number written as text is that number; no players list is none yet, and no version this one);
   one the app can't use says where it's wrong.
@@ -753,10 +765,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 ### 6.1 Launch
 1. Open a game (`.brainrot` or the embedded game in a standalone HTML).
 2. **Pre-game screen**: confirm or edit players (names, colors, pictures, starting scores, behind ± Start scores by
-   ＋ Add player, shown whenever one isn't 0; in a game with stats of players' own it's **± Starting values**, and each
-   player's own starting values show under their row too, blank for the stat's Start, kept with the game and shown
-   whenever one is set; in one window, where this page is on stream, a 🔒 host-only stat is left out, its name too, with
-   one line under the list (said once, not under each row: StartsSecretNote) saying how many and that they're set in 📊 Stats & items › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
+   ＋ Add player, shown whenever one isn't 0; in a game with tokens or stats of players' own it's **± Starting values**, and each
+   player's own starting values show under their row too, blank for the token's or stat's Start, kept with the game and shown
+   whenever one is set; in one window, where this page is on stream, a 🔒 token or stat (host only or only its holder's) is left out, its name too, with
+   one line under the list (said once, not under each row: StartsSecretNote) saying how many and that they're set in 💠 Tokens & stats › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
    ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Game rules, 📱 Phone
    buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · cover card · captions on ·
@@ -987,7 +999,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      line says so and the keys stay in the Wager box: the click never takes them), the spotlit Final player's card
      (Show answer ▶, Show wager ▶, Next player ▶; never a verdict), the tiebreaker's answer (↩ Back to results, asking
      who won). Where it's what the stage itself shows, the click
-     does it: a title card, a wheel spins, dice roll, landed board-game dice move the token, a pop-up's answer, and a
+     does it: a title card, a wheel spins, dice roll, landed board-game dice move the piece, a pop-up's answer, and a
      partner clue's countdown while its cards are handed out with none for a phone (the status line: “Countdown started” with
      ↶ Undo a few seconds, which takes it back while nothing has happened since). Where no Next is involved it only
      says what to do: the Final's wagers (who it waits on, never the question), a card to copy by hand not 📋 copied
@@ -995,25 +1007,42 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      take a second click (“click again”, counted from 0.6 s on); a double-click is one click. The words show in the
      status line's start, over it (nothing in the line moves); with the controls hidden they head the moment's menu at
      the pointer. While the check is open a click on the stage only flashes it.
-- **Who sees stats and items** (Forge Phase 1; `src/lib/visibility.ts`, the one place that reads a stat's `audience`
-  and an item's `secret`; GAMES-MAKER-SPEC §7.7–7.9). Four viewers: the **host's own window** (only with an audience
-  window: it sees everything), the **host panel in one window** (on stream, so it sees what viewers see), the **stage**
-  (the audience window, the scores-only window and the host's stage preview: the stage's eyes even on the host's own
-  copy) and a **seat** (one player's or team's phone; Phase 1 sends phones no stats or items). A stat shown on the stats
-  strip or only on the player sheet is everyone's; 🔒 host only, or a saved value the app doesn't know, is the host's
-  alone (fail closed: repaired on load to host only). An item marked 🔒 Host only (`secret`) is the host's; one made
-  up mid-show is everyone's. Whose a value is (`owner`: each player or team, the game, an opponent) is a separate
-  setting from who sees it, and a game's or an opponent's counter belongs to no seat. What a viewer may not see is said
-  in the same words everywhere: an item is "an item" / "3 items" (on a card "🔒 an item"), a list offering the game's
-  items numbers it "🔒 Item 2" among the hidden ones, a host-only stat or counter is "🔒 Counter 2" (numbered among the
-  host-only ones, in 👥 Players and ⇄ Convert), a value is "•••" (on the host's card until its 👁 Show secrets, a peek
-  in that window only, which shows the names too), and a change to a host-only counter is "a counter changed", with no name and no number. A
-  host-only counter or a 🔒 item is never drawn on the score plates, as a game plate, a tools-row chip in one window, a
+- **Who sees tokens and stats** (Forge Phase 1, then tokens: `docs/TOKENS-SPEC.md`; `src/lib/visibility.ts`, the one
+  place that reads a token's or stat's `audience`; GAMES-MAKER-SPEC §7.7–7.9). A **token** is anything someone has a
+  count of (🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, the 🏦 Pot): counters and items are one thing now. A
+  **stat** is text, Yes/no or tags. Four viewers: the **host's own window** (only with an audience window: it sees
+  everything), the **host panel in one window** (on stream, so it sees what viewers see), the **stage** (the audience
+  window, the scores-only window and the host's stage preview: the stage's eyes even on the host's own copy) and a
+  **seat** (one player's or team's phone: each phone gets its own seat's tokens and stats, as that seat sees them,
+  under the player's name and in its "Your tokens" list; tokens spec §8: `phonesheet.ts`, sent as `HostState.sheets`
+  only to a room that lists the `'sheets'` feature, each phone getting only its seat's rows; the line is the seat's own
+  tokens, "🎟 3 · 🪙 12 · ⛑ Helmet ×2", and the list adds worn counts, its stats and "The game" (the game's and
+  opponents' tokens everyone sees), never a 🔒 Host only one; while the buzzers are open only the line shows; a game with
+  nothing to list sends nothing, so its phones look as before). Shows has four levels: on the stats strip or
+  only on the player sheet is everyone's; **🔒 Only its holder** (`'holder'`) is its holder's phone's and the host's;
+  **🔒 Host only**, or a saved value the app doesn't know, is the host's alone (fail closed: repaired on load to host
+  only). A token made up mid-show is everyone's. Whose a value is (`owner`: each player or team, the game, an
+  opponent) is a separate setting from who sees it, and a game's or an opponent's token belongs to no seat (it is never
+  holder-only: repaired to host only). What a viewer may not see is said in the same words everywhere: a token is
+  "a token" / "some tokens" (never a count; on a card "🔒 a token"), a list or chip names it "🔒 Token 2" ("🔒 Stat 1"
+  for a stat; numbered in the game's order among the tokens whose Shows, as the game has it, isn't everyone, so a
+  reveal mid-show renumbers none; in 👥 Players, ⇄ Convert and a shop's box too), a value is "•••" (on the host's card
+  until its 👁 Show secrets, a peek in that window only, which shows the names too), and a change to one is "Ann's
+  tokens changed" / "a token changed", with no name and no number. For a 🔒 token "at its max" and "can't carry any
+  more" are "Ann can't take more of that", and a pile picked up or a shop's shortfall gives no amount; a price in a 🔒
+  token is masked. A 🔒 token is never drawn on the score plates, as a game plate, a tools-row chip in one window, a
   stage right-click entry or a ✎ Set box's value; each step about one keeps a quiet text, which the Log says in one
-  window, so a step taken with the audience window open stays masked once it closes. Selling back is a shop rule that asks the same question: a 🔒 item is never
-  bought back. `src/lib/visibility.guard.test.ts` keeps the stat and item files (toolset, actions, the RPG views, the
-  shop, the tools row and 📊 Stats & items) from reading `audience` or `secret` themselves, and a sentinel checks that
-  a host-only stat's and a secret item's names never reach the stage's or the one-window panel's words.
+  window, so a step taken with the audience window open stays masked once it closes. Selling back is a shop rule that
+  asks the same question: a 🔒 token is never bought back. `src/lib/visibility.guard.test.ts` keeps the token and stat
+  files (toolset, actions, the RPG views, the shop, the tools row, the phone sheet and 💠 Tokens & stats) from reading
+  `audience` themselves, and a sentinel checks that a 🔒 token's or stat's name never reaches the stage's, the
+  one-window panel's or another seat's phone's words.
+- **Revealing a token** (tokens spec §6): **👁 Show on the plates** in a token chip's menu in 👥 Players, a game or
+  opponent plate's right-click menu, or its line in the 🏦 chip, puts that token on the plates for every holder, for
+  this show only (`Session.shown`, never written to the game): a 🔒 host-only or holder-only one is then seen on the
+  sheet and plates by everyone. **Hide from the plates** takes it off them (its Shows stays as authored). Each is one
+  undo step; the step's words name the token ("Showed 💍 Cursed ring on the plates"), its quiet words never do ("Showed
+  🔒 Token 2 on the plates"). A reveal makes no "+1" pop and no phone verdict line: the chip simply appears.
 - **A question asked in the panel** (host/InlineAsk.svelte, never a browser dialog: it would show on stream): the
   question, a box when it wants a name or a number, then **Cancel** first, the answers between, and the answer last,
   blue (red when it can't easily be taken back), each named for what it does. In a box `Enter` answers and `Esc`
@@ -1096,8 +1125,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   player not judged yet at Next player ▶ or Finish game ▶, a must whose ✔ Right `C` / ✘ Wrong `X` close the check, so
   the verdict lands on stream before `N` goes on, with no `Enter` and the likely one ringed; a board game's turn at Next
   turn ▶, where one check walks it: its roll (🎲 Roll `D`, `Enter`), “Rolling…” while the dice go, its move (▶ Move
-  `Enter`, or at a fork its ways, with no key: the numbers still pick players), “Moving…” while the token goes, then its
-  landing's actions not run: all instant (points, a stat, an item, a sound, a skip, a roll again, with nobody to choose)
+  `Enter`, or at a fork its ways, with no key: the numbers still pick players), “Moving…” while the piece goes, then its
+  landing's actions not run: all instant (points, a token or stat, a sound, a skip, a roll again, with nobody to choose)
   **▶ Run Lucky's actions ▶ next turn**; a roll, spin or question deciding the rest, **▶ Start Lucky**; anything that
   puts something up or asks who, **▶ Run Lucky's actions**, which closes the check to let it play out; each line ticked
   as it's done (“✓ Ann rolled 4”), ending on “✓ Ann's turn is played” with Next turn ▶ (`N` or `Enter`); nothing for a
@@ -1160,7 +1189,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   right-click the app has no menu for shows nothing, so the browser's menu (Back, Reload, Print) never shows on stream.
   Fields, links and selected copyable words keep it (cut, copy, paste, open link).
 - **A player's menu wherever they show** (playermenu.ts): a right-click on a player anywhere on the host screen (their
-  avatar or token, their plate or card on the stats strip, their score chip, their chip in the turn order, and their
+  avatar or piece, their plate or card on the stats strip, their score chip, their chip in the turn order, and their
   button in every box: who picked a 🤝 partner clue and the people on a team, who found a Daily Double, who gets a 🤫
   card or a 🎭 part and who's dealt in, the Final's wager and reveal rows, ✍ answers' rows, a wheel's "Who was it for?", a
   score card's players, a shop's buyer) opens the same menu (`data-player-id`), headed by the name only (never a card's
@@ -1178,14 +1207,15 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   keeps a phone's amount hidden), its reveals' 🔦 Spotlight, Show answer, Show wager, ✔ Right `C`, ✘ Wrong `X`; the same
   list for every player in a moment, one that doesn't fit them greyed with why, so the next group starts at the same
   depth; (2) a line, Select · ★ Make the picker · ✎ Set the score…; (3) in an RPG or board game round, or any round of
-  a game with stats or items (Forge Phase 1): 📺 Show their sheet (`Shift+I`: the selected player's), each of their
-  counters as a heading with − 1, ＋ 1 and ✎ Set… (hostops.ts `counterVerbs`, one step each; ✎ Set… asks in the panel's
-  strip), ▶ Use for up to three things they hold (`useEntry`: outside an RPG round a move or a reveal says it needs
-  one, and the item is kept), 🛒 Shop for them (a game with shops, `openShop` with them as buyer), the round's extras
-  (party, turn, zones), then 👥 Their stats & items (`I`: 👥 Players, with each player's card under their row, at
-  theirs; RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it there). In one window
-  these lines leave out a host-only counter, call a 🔒 secret item "an item" and never show a value; a plain game has
-  none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
+  a game with tokens or stats (Forge Phase 1, tokens): 📺 Show their sheet (`Shift+I`: the selected player's), each of
+  their tokens on one line with − 1, ＋ 1 and ✎ Set… (hostops.ts `counterVerbs`, one step each; ✎ Set… asks in the
+  panel's strip; a token held like a thing, a Potion or a Helmet, only while they hold some), ▶ Spend 1 (▶ Use for kept
+  gear) for up to three tokens they hold whose spending does something (`useToken`: outside an RPG round a move or a
+  reveal says it needs one, and the token is kept), 🛒 Shop for them (a game with shops, `openShop` with them as
+  buyer), the round's extras (party, turn, zones), then 👥 Their tokens & stats (`I`: 👥 Players, with each player's
+  card under their row, at theirs; RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it
+  there). In one window these lines leave out a 🔒 token's − 1 / ＋ 1 line, call one they can spend "🔒 Token 1" and
+  never show a value; a plain game has none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
   seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)…, asked in
   the panel's strip, and 🗑 Remove player… (🗑 Remove team… with phone buzzer teams), which asks in 👥 Players as its 🗑
   does, greyed for the last one left (a running game keeps one). Groups with nothing are left out.
@@ -1347,7 +1377,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   as in the editor), `Enter` or `Space` opens its card (the controls come back for it) and `Shift+F10` its menu. A space
   never takes the keys from a click (its mousedown keeps them where they were), and a press of the pointer anywhere lets
   a space with the keys go, so `Enter` acts on the board only after `Tab` or the arrows: `D`, a click, then `Enter` still
-  moves the token. In one window a secret space not revealed yet is named "? (secret)" there too. The host's RPG stage
+  moves the piece. In one window a secret space not revealed yet is named "? (secret)" there too. The host's RPG stage
   is a Tab stop as well: `Shift+F10` there opens the first selected player's menu, else the selected object's, else the
   round's own. `Shift+F10` on a name in the turn order or a player button in the RPG panel opens their menu.
 - **A board game's box** (BoardHost) starts with the turn: the turn box (first line, the one slot, Steps, ◀ Back,
@@ -1398,7 +1428,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   player, else the round's own (the RPG party's first, the board game's turn), else the picker, else the first (shopops `openShop`,
   `defaultBuyer`). On a board the shop stops above the score bar's band (ToolOverlay `band`, as the Final's wagers do):
   the plates stay in sight, the buyer's lit, and when their plate already shows what they pay with (the score, or that
-  counter on their plate) the shop says "Ann is shopping" in place of "Ann has 🎟 3". RPG and board game rounds keep
+  token on their plate) the shop says "Ann is shopping" in place of "Ann has 🎟 3". RPG and board game rounds keep
   the whole stage.
   A ware in the shop on the stage (`data-ware`, the host's copy) has a right-click menu (shopops `wareMenu`): 🛒 Buy
   for each player (the buyer changes to them), greyed when sold out, then 📦 Change the stock… (the shop's box asks,
@@ -1408,8 +1438,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   one as big as its screen (a click there still opens its card), anywhere with `Alt` (its keyup kept in the page, for
   Firefox's menu bar), or after the stage menu's ▭ Select in a box (`Esc` puts that away). Never on the stats strip, the
   map on stream, a tool or the title card (they're over the screens), under ⬛ Cover, nor with ✎ Edit screen or a window
-  open. It catches the drawn targets (`.avatar` tokens, `.hit` click targets) whose middle is inside it: players, and
-  objects of class item, currency, npc or interactable, unless bigger than the box all round; never doorways, shops,
+  open. It catches the drawn targets (`.avatar` pictures, `.hit` click targets) whose middle is inside it: players, and
+  objects of class item (a pile of tokens), npc or interactable, unless bigger than the box all round; never doorways, shops,
   zones, hazards, role-less scenery, anything locked or `neverShown` (in two windows too), and in one window nothing
   viewers don't see (it has no target). A box replaces the selection (`selected` and the objects), live as it's drawn;
   `Shift`, `Ctrl`, `⌘` or a touch adds to what was selected when the press began; `Esc` or `pointercancel` puts that
@@ -1452,20 +1482,22 @@ steal) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per p
 has the clue's (the reward moves without it). The host panel's ＋ Award and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
 wheel or dice tile with nothing to ask, or the host's own ± with no question up. A miss never gives or takes any (no
 cost for a wrong answer). The reward rides on the right answer's score event (`ScoreEvent.gain`, frozen at judging: a
-counter by what it could still take under its max), never as a step of its own: counters are worked out from the log
-(toolset.ts `statValue` adds `gainSum` of the events still counted; `putStat` stores the rest), and items are given and
-taken back by `syncGains` (Play runs it whenever what counts changes; `Session.granted` keeps what it gave, by event,
-so each is taken back once; one traded away since isn't, and a toast says so). So Ctrl+Z, Redo, ⇄ Switch (✔ → ✘ takes
+token by what it could still take under its max; a one-of-a-kind token someone holds is skipped, "Bob has Mario: not
+given"), never as a step of its own: tokens are worked out from the log (toolset.ts `statValue` adds `gainSum` of the
+events still counted; `putStat` stores the rest). A reward that stops counting after the player spent some of it
+isn't taken back below the token's min: `settleGains` writes the shortfall into the stored value
+(`Session.keptGains`, by event) and says "Ann had spent 1 🗝 Key: not taken back"; once it counts again exactly that
+comes back off. So Ctrl+Z, Redo, ⇄ Switch (✔ → ✘ takes
 it back, ✘ → ✔ gives it again), 📜 Log's toggles and ⇄ Switch, and ⇄ Give to… (it moves with the points) need nothing
 of their own. On the board a tile's reward (`tileReward`: none on a wheel or dice tile with nothing to ask, whose clue
 editor has no 🎁 chip either) is a corner badge under its value ("🎁 🎟 1", `rewardBadge`: only what
-viewers may see, never a 🔒 host-only counter or a secret item; the value keeps its size) until the tile is played; a
+viewers may see, never a 🔒 token; the value keeps its size) until the tile is played; a
 0-point tile with no face of its own shows the reward as its face (all of it hidden: its "$0", never a hint that there's
-more). The pop is the plate pop ("✔ Ann +$1,000 · 🎟 +1", from the plates' own diff, so only counters and items the
+more). The pop is the plate pop ("✔ Ann +$1,000 · 🎟 +1", from the plates' own diff, so only tokens the
 plates show; the host also puts the reward on the pop as the plates show it, `Pop.moves`, so a window that didn't see
 the change, the ▭ scores window or an audience window opened or reloaded while the pop is up, says it too; a 0-point one has no "$0": "✔ Ann · Mario +1", unless all it gave is hidden, which keeps its "$0"), and phones say it on their verdict line the same way. An undo step's toast, ↷ Redo and 📜 Log's rows name it too ("+$1,000 · 🎁 🎟 1 (Ann)"). The
-host panel's ＋ Award and quick ✔ name it ("＋ Award Ann +$1,000 · 🎟 1"); in one window a host-only counter is "a
-counter" and a secret item "an item" there.
+host panel's ＋ Award and quick ✔ name it ("＋ Award Ann +$1,000 · 🎟 1"); in one window a 🔒 token is "a token"
+there.
 
 0. **Round intro** (each step can be turned off in settings): the round title card ("DOUBLE JEOPARDY!") → tiles fill in
    randomly with a cascading animation → categories are revealed one at a time on each host click (or automatically).
@@ -1741,7 +1773,7 @@ counter" and a secret item "an item" there.
   stopped and the time it had left; a redo stops it again).
 - **Score log**: chronological list of every change (player, delta, reason/clue, time). Each entry can be **undone** or redone.
   Global **Undo (Ctrl+Z)** reverts the last score change.
-- **📜 Log › 🕘 History**: score changes, steps (moves, items, tiles, the picker, Players and Final changes) and rolls
+- **📜 Log › 🕘 History**: score changes, steps (moves, tokens, tiles, the picker, Players and Final changes) and rolls
   in one list, newest first, with the undone steps (↷) on top above "● Now", in the order ↷ Redo (Ctrl+Y) brings them
   back: the next one at the bottom, each with how many Redos it is away (Ctrl+Y always brings back what the last Ctrl+Z
   took, even a step restored and undone again). **↶ Undo to here** on a row undoes every
@@ -1752,7 +1784,7 @@ counter" and a secret item "an item" there.
   step it depends on, when a step Redo brings back before it must come first (one that brought its player back, a mark
   on the same clue, the same player's Final verdict, or for an award that made its player the picker or a Final
   verdict, a step that set the picker or the Final; for a picker award, another one), and for the next Redo. A score
-  turned off in 📜 Log › Scores keeps ↷ Restore. Steps (moves, items, tiles…) have no "just this". A counted score of
+  turned off in 📜 Log › Scores keeps ↷ Restore. Steps (moves, tokens, tiles…) have no "just this". A counted score of
   one player on anything but a Final (its History row's menu, or the ⇄ beside it in 📜 Log › Scores; a Final's rows
   re-judge it) has **⇄ Give to <player>** for points given
   to the wrong player: the same points, reason, clue and verdict move to them, as one step (Ctrl+Z gives them back), the
@@ -1978,9 +2010,9 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   over the moment as on the host's stage, without their frame or handles.
 - Smooth transitions: tile zoom (a clue's question the first time it shows; its next slides, its answer and its question
   again come in quietly), slide fade, score tick animations (every number on the plates: a plate's big number, the score or the round's headline
-  counter, and a game or opponent counter's plate, and the Final's spotlit total, count to the new value over about
+  token, and a game or opponent token's plate, and the Final's spotlit total, count to the new value over about
   0.7 s, on from the last one shown when the plates come back after a clue; a round whose big number is another
-  counter shows it as it is; at once with Reduce motion on stream, or on the host's own copy when the computer asks for
+  token shows it as it is; at once with Reduce motion on stream, or on the host's own copy when the computer asks for
   less), and a board-fill animation at
   round start. Each step
   arrives as one picture (the session and what's over it in one message), as on the host's own copy.
@@ -1999,32 +2031,39 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   or red still saying which). With no plates up (a clue, a slide, the shop) the pops sit at the foot of the stage.
 - The score plates' thin row (Forge Phase 1): once any player has something to show, every plate gets one row of 22px
   between its name and its score (taken from the score's room, so the band stays 230px and the stage keeps its size):
-  the counters whose Shows puts them on the plates ("🎟 2", a ticked box by its name), then the items they hold (a picture, else
-  the name, "×3" for a stack), and "+N" past what fits. Only what viewers may see (`visibility.ts`, the stage's eyes even
-  on the host's own copy): never a host-only counter or a 🔒 secret item, not even as "an item". A game with no counters
-  or items on its plates has no row. `GameSettings.plates` 'items' shows items only, 'none' nothing (`toolset.ts`
-  plateThings, `flow.ts` plateRow). A count that changes there gets the coin blip: "🎟 +1" or "Mario +1" floats up over
+  the tokens ticked On the plates, in the game's order, as one kind of chip (`data-plate-chip="token"`: "🎟 2", or its
+  picture and its count, even 1; a one-of-a-kind token its picture and name with no number; a token held like a thing,
+  a Potion or a Helmet, only while held), and the ticked Yes/no stats (a ticked box by its name, `"stat"`), and "+N"
+  past what fits. The show's 👁 Show on the plates / Hide from the plates (`Session.shown`) counts as ticked or not.
+  Only what viewers may see (`visibility.ts` through `liveGame`, the stage's eyes even on the host's own copy): never a
+  🔒 token, not even as "a token". A game with nothing on its plates has no row. `GameSettings.plates` 'none' shows
+  nothing but the score (`toolset.ts` plateThings, `flow.ts` plateRow). A count that changes there gets the coin blip: "🎟 +1" or "Mario +1" floats up over
   that plate for a moment (absolutely placed: the plate never resizes; with Reduce motion on stream it's just there for
   its moment; none when the row first shows; `flow.ts` rowBlips, plateParts), or joins its player's pop. What changed is
-  kept per window across the plates coming and going (`platediff.svelte.ts`, from plateThings: never a host-only counter
-  or a secret item): a count that changes during a clue or a slide says so at the foot of the stage ("Ann 🎟 +1", or
+  kept per window across the plates coming and going (`platediff.svelte.ts`, from plateThings: never a 🔒
+  token; a token revealed mid-show seeds its last count, so it just appears, with no "+3" and nothing on a phone): a count that changes during a clue or a slide says so at the foot of the stage ("Ann 🎟 +1", or
   with that player's pop), not in RPG and board game rounds (their stats strip shows it), and the plates coming back
-  don't say it again. On the host's copy an item drags from one plate to another: one step giving it
-  (as from a card; a 🔒 secret one never draws, so never drags). A game's or opponent's counter on the plates is a plate of its own after the
-  players' ("🏦 Pot", "The Boss: HP"), never a host-only one; it counts among the plates for their widths and where pops
-  go (`gamePlates`). Its plate's right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the value it has). The game's
-  counters without a plate on the host's stage at the moment (ScoreBar's `hostPlates`: none in an RPG or board game round,
+  don't say it again. On the host's copy any player token drags from one plate to another: one of it moves,
+  as one step (`moveToken`, as from a card: unworn ones first, arriving unworn; refused, with a toast saying why, at
+  the giver's min or the taker's max; a one-of-a-kind one held by another asks "Bob has Mario: move to Ann?"; a 🔒 one
+  never draws, so never drags). A game's or opponent's token on the plates is a plate of its own after the
+  players' ("🏦 Pot", "The Boss: HP"), never a 🔒 one; it counts among the plates for their widths and where pops
+  go (`gamePlates(game, session)`). Its plate's right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the
+  value it has) and Hide from the plates (for this show). The game's
+  tokens without a plate on the host's stage at the moment (ScoreBar's `hostPlates`: none in an RPG or board game round,
   a clue, or with the bar hidden) are one 🏦 chip on the host's tools row (hostops `chipCounters`, `data-counter-chip`: the
-  first one's symbol, name and value, "🏦 Pot 500 · 1 more ▾", 🔢 for one with no symbol; none for a host-only one in
-  one window), its menu a heading per counter with − 1 / ＋ 1 / ✎ Set…. A player's menu puts each of their counters on
-  one line instead ("🎟 Tickets − 1 ＋ 1 ✎ Set…"), so it fits a laptop's window. 👥 Players' top line, 🏦 The game (`data-game-counters`), has every game counter
-  (a host-only one's value is ••• in one window), and ⇄ Convert (hostops `convertNow`, one step for everyone picked).
-  A round's headline counter (`RoundRules.headline`, a number each player has their own of, that viewers see) is the
+  first one's symbol, name and value, "🏦 Pot 500 · 1 more ▾", 🔢 for one with no symbol; none for a 🔒 one in
+  one window), its menu a heading per token with − 1 / ＋ 1 / ✎ Set… and 👁 Show on the plates. A player's menu puts
+  each of their tokens on one line instead ("🎟 Tickets − 1 ＋ 1 ✎ Set…"), so it fits a laptop's window. 👥 Players' top
+  line, 🏦 The game (`data-game-counters`), has every game token (a 🔒 one's value is ••• in one window; a right-click
+  gives 👁 Show on the plates / Hide from the plates), and ⇄ Convert (hostops `convertNow`, any player-held token, one
+  step for everyone picked).
+  A round's headline token (`RoundRules.headline`, a number each player has their own of, that viewers see) is the
   plates' big number in that round, in its symbol, the score moving to the front of the row ("$1,200"); the stats
   strip of an RPG or board game round shows it in the score's place, and each player's chip in the host panel shows it
   beside their score ("🎟6", or "Tickets 6" with no symbol; `data-headline`). Never on the Final, the tiebreaker or the end
   screen, and who wins still goes by the score. One that's gone, host only or not a player's own number is left out
-  (the plates show the score) and the checklist warns, never naming a host-only one (`toolset.ts` headlineField).
+  (the plates show the score) and the checklist warns, never naming a 🔒 one (`toolset.ts` headlineField).
 - The countdown over a slide (a clue, the Final, the tiebreaker, a slides round) sits in its top-right corner. When
   nothing of the slide reaches that corner (a text box by its words, a picture, video or shape by its box; a backdrop
   filling the stage doesn't count), the slide stays full size and still under it; otherwise the slide moves down under
@@ -2221,6 +2260,7 @@ checked by Vitest; **manual** = not automated yet.
 | Covered items | A cover is the item's (`ElementBase.cover`); what's uncovered is the session's. Both are resolved when the item is drawn, so a slide never changes in play and a rematch starts covered. |
 | Partner clues by sides | Sides extend the existing pair: the picker and the partner lead each side and keep `pickerId` / `partnerId`, with the others in `pickerSide` / `partnerSide`, so old saves and every path that knows one player per part (who picks next, Solo, a team's describer, the steal) stay as they were. 'everyone' (the picker against everyone else) is stored, and `syncSides` keeps it in step with who's in the game. A side of several: each gets the side's share by default (`sideScore` 'each'), 'split' shares it. |
 | No answer | A clue flag (`Clue.noAnswer`), not a clue type: any tile can be its slides alone, and it keeps its type, value, cards and answer slide. |
+| Tokens | Counters and items are one thing, a token (a number `StatField`): each can be spent for something, worn, one of a kind, priced, on the plates or not. There is no currency tick: a shop charges whichever token (or points) its author picks. Tokens made up mid-show stay with that show. An older app version opening a newer file keeps the counts and loses icons, spend results and worn looks. `docs/TOKENS-SPEC.md`. |
 
 ## 15. Open Questions
 None at the moment. Risks are handled in the design: the YouTube popup fallback, and codec warnings on media import.

@@ -13,6 +13,7 @@
   import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
   import { counterName, shopSells, statValue } from '../../lib/toolset';
   import { chipCounters, counterHeading, counterMenu } from '../rpg/hostops';
+  import { liveGame } from '../../lib/tokens';
   import { hostPlates } from '../ScoreBar.svelte';
   import { openShop } from './shopops';
   import { dropMenu } from '../../lib/menustate.svelte';
@@ -52,7 +53,7 @@
     selected?: string[];
     /** Who buys in a shop opened from 🛒 Shop… with nobody selected: the RPG party's first member, the board game's turn. */
     own?: string;
-    /** ✎ Set… a game's or opponent's counter from the 🏦 chip's menu: its new value, asked in the panel's strip. */
+    /** ✎ Set… a game's or opponent's token from the 🏦 chip's menu: its new value, asked in the panel's strip. */
     onsetcounter?: (fieldId: string) => void;
     onrolloff: (ids: string[], sides: number) => void;
     /**
@@ -71,13 +72,14 @@
   } = $props();
   type Menu = 'dice' | 'wheel' | 'rolloff' | 'card' | 'deal' | 'out' | 'win';
   /**
-   * The game's and opponents' counters without a plate on the stage now (🏦 Pot, The Boss: HP): one 🏦 chip for them all,
-   * the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… (as a plate's). In one window never a host-only one.
+   * The game's and opponents' tokens without a plate on the stage now (🏦 Pot, The Boss: HP), as the show has them: one 🏦
+   * chip for them all, the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… · 👁 (as a plate's). In one
+   * window never a 🔒 one.
    */
-  const chips = $derived(chipCounters(game, !dual, hostPlates.on));
+  const chips = $derived(chipCounters(game, session, !dual, hostPlates.on));
   /** The shops with something to sell. */
-  const openShops = $derived((game.shops ?? []).filter((sh) => shopSells(game, sh)));
-  /** The chip's first counter: its own symbol and name ("🏦 Pot"), or 🔢 and its name for one with none ("🔢 Boss: HP"). */
+  const openShops = $derived((game.shops ?? []).filter((sh) => shopSells(liveGame(game, session), sh)));
+  /** The chip's first token: its own symbol and name ("🏦 Pot"), or 🔢 and its name for one with none ("🔢 Boss: HP"). */
   const chipHead = (f: (typeof chips)[number]) => (counterHeading(f) === counterName(f) ? `🔢 ${counterName(f)}` : counterHeading(f));
   function counterDrop(e: MouseEvent): void {
     dropMenu(
@@ -527,12 +529,12 @@
       class="cchip"
       data-counter-chip={f.id}
       aria-haspopup="menu"
-      title="{chips.map((c) => `${counterName(c)} ${statValue(game, session, GAME_OWNER, c)}`).join(', ')}: − 1, ＋ 1 or ✎ Set… for {chips.length > 1
-        ? 'each'
-        : 'it'} (👥 Players has them too)"
+      title="{chips
+        .map((c) => `${counterName(c)} ${statValue(liveGame(game, session), session, GAME_OWNER, c)}`)
+        .join(', ')}: − 1, ＋ 1 or ✎ Set… for {chips.length > 1 ? 'each' : 'it'} (👥 Players has them too)"
       onclick={counterDrop}
       >{chipHead(f)}
-      {statValue(game, session, GAME_OWNER, f)}{chips.length > 1 ? ` · ${chips.length - 1} more` : ''}
+      {statValue(liveGame(game, session), session, GAME_OWNER, f)}{chips.length > 1 ? ` · ${chips.length - 1} more` : ''}
       ▾</button
     >
   {/if}

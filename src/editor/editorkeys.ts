@@ -12,7 +12,7 @@ export const EDITOR_KEYS: KeyGroup[] = [
       ['Ctrl+S', 'Save the game'],
       ['Ctrl+O', 'Open a game: Recent games, your saves (desktop app) or a game file, in one window'],
       ['↑ / ↓, Enter, Delete in Open…', 'Go from game to game, open one, take a recent game off the list (it asks first). Right-click or Shift+F10: its menu'],
-      ['Ctrl+F', 'Find: clues, screens, spaces, items, wheels… anywhere in the game (↑ / ↓ and Enter go there)'],
+      ['Ctrl+F', 'Find: clues, screens, spaces, tokens, wheels… anywhere in the game (↑ / ↓ and Enter go there)'],
       ['Esc', 'Close the window, picker or menu that’s open'],
       ['Enter in ℹ About or this list', 'Close it, as Done does (not in its filter or on one of its buttons)'],
       [
@@ -236,16 +236,16 @@ export const EDITOR_KEYS: KeyGroup[] = [
     keys: [
       [
         'Alt+↑ / ↓ or drag ⋮⋮',
-        'Move the row up / down: stats, items, shops and what they sell, buttons, wheels, dice, deals and their parts, 🤫 cards, slices, choices, players, zones',
+        'Move the row up / down: tokens, stats, shops and what they sell, buttons, wheels, dice, deals and their parts, 🤫 cards, slices, choices, players, zones',
       ],
-      ['Ctrl+D', 'Duplicate the row: a stat, item, shop, button, wheel, dice, deal or one of its parts, a die or a range of totals, 🤫 card, slice or zone'],
+      ['Ctrl+D', 'Duplicate the row: a token, stat, shop, button, wheel, dice, deal or one of its parts, a die or a range of totals, 🤫 card, slice or zone'],
       [
         'Right-click a row, its ⋯, or Shift+F10 in it',
-        'Its menu (duplicate, move up or down, delete…): stats, items, shops, buttons, zones, slices (↻ Spin again too), deal parts, dice and ranges, choices (✔ Mark right), 🔊 sounds (▶ Test, 📁 Choose file…, ↺ Built-in), wheels, dice and deals, 🤫 cards, Checklist lines, the Tiebreaker',
+        'Its menu (duplicate, move up or down, delete…): tokens, stats, shops, buttons, zones, slices (↻ Spin again too), deal parts, dice and ranges, choices (✔ Mark right), 🔊 sounds (▶ Test, 📁 Choose file…, ↺ Built-in), wheels, dice and deals, 🤫 cards, Checklist lines, the Tiebreaker',
       ],
       ['Enter / Backspace in a deal part’s name', 'Add the next part / delete an empty one'],
       ['Right-click what a shop sells, or a player', 'Move it up or down, remove it from the shop / rename or delete the player (▶ Play, before the game)'],
-      ['Drag an item’s 📦 icon onto a shop', 'Sell it there (a picture file dropped on the icon is its icon instead)'],
+      ['Drag a token’s picture onto a shop', 'Sell it there (a picture file dropped on it is its picture instead)'],
       ['Enter', 'Wheels, dice & deals and 🤫 Cards: go into the wheel, dice, card or deal in focus (its name, to type over)'],
       ['F2 or double-click', 'Wheels, dice & deals and 🤫 Cards: rename the wheel, dice, card or deal in focus'],
       ['Delete', 'Wheels, dice & deals and 🤫 Cards: delete the wheel, dice, card or deal in focus'],

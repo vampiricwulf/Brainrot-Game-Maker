@@ -38,12 +38,13 @@ sounds, the audience window, the desktop app and every file format keep working.
   - The host builds a world of **screens**, like Legend of Zelda's flip-screens, arranged on **maps**. There is one
     primary map of connected screens, plus any number of maps that aren't connected to it (dungeons, shops,
     interiors, a "Shadow Realm").
-  - Screens are slides with objects that have a **class**: doorway, item, currency, NPC, shop, hazard, and so on.
+  - Screens are slides with objects that have a **class**: doorway, a pile of tokens, NPC, shop, hazard, and so on.
   - Players have **avatars** that the host moves around.
-  - The game can use host-defined **character sheets**, **inventories**, **currency** and **shops**. All of these are
-    optional, because the game is mostly roleplay.
+  - The game can use host-defined **character sheets** (stats), **tokens** (anything someone has a count of: gold,
+    HP, potions, a sword) and **shops**. All of these are optional, because the game is mostly roleplay. (Counters,
+    currency and items were separate at first; they are one thing now, tokens: `docs/TOKENS-SPEC.md`.)
 - **The rule of funny.** Nothing happens without the host, and the host can override anything at any time: teleport
-  anyone anywhere, edit any number, invent an item, add an object mid-show, rewrite a price, or undo.
+  anyone anywhere, edit any number, make up a token, add an object mid-show, rewrite a price, or undo.
 - **The host is the only operator.** Players talk over voice or chat. There are two windows, as today: host controls,
   and the audience view that OBS or Discord captures. A player-facing view is out of scope.
 
@@ -54,11 +55,11 @@ These are the answers to the questions asked while writing this spec.
 | Topic | Decision |
 |---|---|
 | Party | Players **can split up** across screens. By default the host moves the whole party together. |
-| Character sheet | **Host-defined fields** per game (e.g. HP, Gold, Mana, "Vibes", free text). Numbers can show as bars or counters. No rules are enforced. |
+| Character sheet | **Host-defined fields** per game (e.g. HP, Gold, Mana, "Vibes", free text). Numbers (tokens) can show as numbers, bars or hearts. No rules are enforced. |
 | Map for the audience | **The host chooses per map**: fully visible, or only discovered screens. The map can also **show which directions are open without revealing where they lead**. |
-| Score and currency | **Separate.** Jeopardy points stay the game score and currency is its own stat, but the host can convert between them at any time. |
-| Object triggers | Objects can trigger **wheels and dice**, **question/clue slides**, **sounds, videos and pop-up slides**, and **stat and inventory changes**. |
-| Avatars | An **image per player**, a **fallback token** (colored circle with initials), and **equipment shown on the avatar**. |
+| Score and tokens | **Separate.** Jeopardy points stay the game score and gold is a token of its own, but the host can convert between them at any time. A shop charges points or whichever token its author picks. |
+| Object triggers | Objects can trigger **wheels and dice**, **question/clue slides**, **sounds, videos and pop-up slides**, and **token and stat changes**. |
+| Avatars | An **image per player**, a **fallback disc** (colored circle with initials), and **worn gear shown on the avatar**. |
 | Operators | **Host only**, with two windows. |
 | Rename | **Keep everything working**: old `.jbr` packs and exported HTML files still open; the desktop app carries its autosave, media and settings over from the old folders. New packs use **`.brainrot`**. |
 | Mode name | The map-based mode is called **RPG** (`mode: 'rpg'`). |
@@ -205,7 +206,7 @@ The browser single-file app has no folders:
 Already mode-agnostic today:
 
 - **Players:** name, color, and now an avatar (§7.6). Add, remove and restore mid-game.
-- **Score:** `scoreLog`, batched undo/redo, manual edits, clamping, the currency symbol.
+- **Score:** `scoreLog`, batched undo/redo, manual edits, clamping, the points symbol (`currencySymbol`).
 - **Slides:** `SlideView`, `SlideEditor`, layers, the image editor, entrance animations, media playback, embeds.
 - **Media:** library, links, packs, pruning.
 - **Wheels, dice and roll-off:** presets, the player wheel, per-spin edits, the roll log.
@@ -215,8 +216,8 @@ Already mode-agnostic today:
 
 New tools that every mode can use (built for RPG mode, but not tied to it):
 
-- **Stats:** host-defined player fields (§7.7). A Jeopardy game can use them too (e.g. "lives").
-- **Items and inventory** (§7.8).
+- **Tokens and stats:** host-defined player fields (§7.7). A Jeopardy game can use them too (e.g. "lives").
+- **Tokens held like things** (§7.8): spent, worn, one of a kind, picked up and dropped.
 - **Pop-up slide:** show any slide full-screen over whatever is on air, then close it and return. This is how a sign,
   an NPC's dialogue or a surprise is shown.
 - **Action runner:** runs a list of actions (§7.10), always shown to the host first. Wheel and dice score effects
@@ -282,8 +283,11 @@ interface Session {
   introducedRounds?: number[];
   rounds: Record<Id, unknown>;                     // modeState per round id (board: used tiles, open clue, DD…)
   worlds?: Record<Id, WorldState>;                 // RPG state per world, shared by every round that uses it
-  stats?: Record<Id /*player*/, Record<Id /*field*/, StatValue>>;
-  inventories?: Record<Id /*player*/, InventoryEntry[]>;
+  stats?: Record<Id /*player*/, Record<Id /*field*/, StatValue>>;  // every token's count and stat's value
+  worn?: Record<Id /*player*/, Record<Id /*token*/, number>>;     // how many of a token they wear
+  madeUp?: StatField[];                            // tokens made up mid-show (this show only)
+  shown?: Record<Id /*token*/, boolean>;           // 👁 Show on the plates / Hide from the plates, this show
+  // (inventories and granted: before tokens; migrateSession makes them counts)
   currentPickerId?: Id;
   tiebreaker?: { revealed: boolean } | null;       // end-screen tiebreaker (§6.3)
   coWinners?: boolean;
@@ -292,7 +296,7 @@ interface Session {
 
 - A **ScoreEvent** gains an optional `source: {round: Id; ref?: string}` in place of `clueId`. The old `clueId`
   still loads.
-- **Stats and inventories live at game level,** not per round. A Jeopardy round in the middle of an adventure
+- **Tokens and stats live at game level,** not per round. A Jeopardy round in the middle of an adventure
   doesn't reset anyone's HP.
 
 ### 5.4 Round order and navigation
@@ -339,7 +343,7 @@ rules, so an old game plays as before:
 |---|---|---|---|---|---|
 | `missesFree` (a miss costs nothing: `rules.ts`) | yes | – | yes | yes | yes |
 | `placement` (🏅 Rank's points: `rank.ts`) | yes | yes | yes | yes | – |
-| `headline` (the counter that's the plates' big number) | yes | yes | yes | yes | – |
+| `headline` (the token that's the plates' big number) | yes | yes | yes | yes | – |
 | `picker` (who picks next: `picker.ts`) | yes | – | – | – | – |
 | `nonPositive` (players at 0 or less play the Final, or sit it out) | – | – | – | – | yes |
 
@@ -355,12 +359,12 @@ beside a rule the round being played sets otherwise) are `rulesgist.ts`'s. `repa
 
 | Term | Meaning |
 |---|---|
-| **World** | A self-contained adventure: maps, screens, items, shops, stat fields. Stored at game level (`game.worlds`), so several rounds can share one world. Example: an RPG round, then a Jeopardy break, then back to the adventure, with everything where it was left. |
+| **World** | A self-contained adventure: maps, screens and their objects (the tokens, stats and shops it uses are the game's). Stored at game level (`game.worlds`), so several rounds can share one world. Example: an RPG round, then a Jeopardy break, then back to the adventure, with everything where it was left. |
 | **RPG round** | A round in `rpg` mode. It points at a world and says where the party starts (or continues from). |
 | **Map** | A grid of screens. Each world has one **primary map** and any number of **other maps** (dungeons, shops, interiors, the Shadow Realm). They are usually unconnected, and doorways link them. A map can be one screen (a shop interior). |
 | **Screen** | One cell of a map: a slide (background plus elements) with classes on its objects. It is what the audience sees when the party is there. |
-| **Object** | A slide element with an optional **class** (doorway, item, NPC…) and class data. Plain elements are scenery. |
-| **Avatar** | A player's token on a screen: image or fallback token, nameplate, equipment. |
+| **Object** | A slide element with an optional **class** (doorway, a pile of tokens, NPC…) and class data. Plain elements are scenery. |
+| **Avatar** | A player's picture on a screen: image or fallback disc, nameplate, worn gear. |
 | **Party** | Players who move together. By default that is everyone. The host can split and regroup at any time. |
 | **Focus** | The screen the audience is shown. |
 
@@ -370,10 +374,8 @@ beside a rule the round being played sets otherwise) are `rulesgist.ts`'s. `repa
 interface World {
   id: Id; name: string;
   maps: WorldMap[];                  // maps[0] is the primary map
-  items: ItemDef[];                  // the world's item catalog (§7.8)
-  shops: Shop[];                     // §7.9
-  stockPools: StockPool[];           // shared stock between shops (Shadow Realm case)
-  statFields?: StatField[];          // overrides/extends the game's fields (§7.7)
+  // (Planned here as the world's own: tokens (§7.7–7.8), shops (§7.9) and stat fields are the game's, game.statFields
+  //  and game.shops, so every round shares them. Items were a catalog of their own until they became tokens.)
   settings: WorldSettings;
 }
 interface WorldMap {
@@ -428,8 +430,9 @@ interface ElementBase {
 type ObjectRole =
   | { class: 'doorway'; to: ScreenRef; arrive?: 'spawn' | Id /*object id*/ | Dir8; oneWay?: boolean;
       locked?: { note?: string; needsItem?: Id }; transition?: Transition; actions?: Action[] }
-  | { class: 'item'; item: Id; qty: number; actions?: Action[] }            // pick-up
-  | { class: 'currency'; field: Id; amount: number; actions?: Action[] }    // e.g. a pile of 10 gold
+  | { class: 'item'; item?: Id /*token*/; qty: number; nothing?: true; actions?: Action[] }  // 💠 Tokens: a pile
+      // (10 Gold, a Potion; no token: one made up, named after the object; `nothing`: an old gold pile that gave
+      //  nothing). The old class 'currency' { field, amount } loads as one of these (tokens spec §7)
   | { class: 'npc'; stats?: StatValues; dialogue?: Id /*popup slide*/; shop?: Id; actions?: Action[] }
   | { class: 'shop'; shop: Id; actions?: Action[] }                         // counter, sign or shopkeeper
   | { class: 'hazard'; actions: Action[] }                                  // trap, pit, Bad Wheel space
@@ -443,7 +446,8 @@ type ObjectRole =
 - **What a class does in play:** clicking an object in the host view opens its **action card**: a short list of
   buttons made from its class and its `actions`. Examples:
   - a doorway: "Go through (party)", "Go through (selected)", "Peek";
-  - an item: "Give to…";
+  - a pile of tokens: "Pick up" (respecting the token's max; what's left stays as the pile's remainder; a pile of a
+    game's or an opponent's token, such as an old gold pile for the Pot, adds to that one value);
   - an NPC: "Talk", "Shop", "Edit stats".
   - Nothing runs until a button is pressed (§7.10).
 - **Hotspots:** a new invisible element kind, `region`, is a rectangle or polygon with a class. It turns part of a
@@ -479,7 +483,7 @@ interface WorldState {
   knowledge: Record<Id /*screen*/, 'unknown' | 'discovered' | 'visited'>;
   objects: Record<Id /*element*/, ObjectOverride>;     // taken, hidden/revealed, moved, relabeled, stats, locked…
   added: Record<Id /*screen*/, SlideElement[]>;       // objects the host dropped in live (improvised)
-  stock: Record<Id /*shop or pool*/, Record<Id /*item*/, number | 'infinite'>>;
+  stock: Record<Id /*shop or pool*/, Record<Id /*token*/, number | 'infinite'>>;
   mapShown: boolean;                                  // map overlay on the audience view
 }
 ```
@@ -504,7 +508,7 @@ interface WorldState {
 - **Doorway:** avatars arrive at the named spawn or object, else at the screen's first spawn point, else in the
   middle.
 - Avatars are fanned out so they don't overlap, and they avoid `blocker` regions. Where there's room, they also stand
-  clear of objects with a class (characters, items, doorways…; not zones), so viewers see them and clicks reach them:
+  clear of objects with a class (characters, piles of tokens, doorways…; not zones), so viewers see them and clicks reach them:
   not of the object they arrive at, nor of one viewers can't see yet (stepping around it would give it away).
 - The screen becomes **visited**. Its open neighbors become **discovered** if the map is set to reveal adjacent
   screens.
@@ -530,18 +534,19 @@ grid snapping: the rule of funny.
 interface PlayerTemplate {                 // existing: id, name, color
   avatar?: { image?: Id; scale?: number; flip?: boolean };
 }
-interface Avatar {                         // how the token is drawn in play
-  image: Id | null;                        // null = fallback token: a colored circle with initials
+interface Avatar {                         // how the avatar is drawn in play
+  image: Id | null;                        // null = fallback disc: a colored circle with initials
   nameplate: 'always' | 'hover-host' | 'never';
-  equipment: EquipSlotView[];              // items marked wearable show on the avatar (§7.8)
+  worn: StatField[];                       // the tokens they wear show on the avatar (§7.8; tokens.ts wornTokens)
 }
 ```
 
 - Avatars are set with the players on the **▶ Play** pre-game screen: an image or GIF per player, with the player color as the nameplate and
   ring.
-- **Fallback token:** a colored circle with the player's initials in a readable text color.
-- **Equipment:** a wearable item has a slot (head, hand, body, back, or "badge") and an optional image. It shows on
-  the avatar at that slot's anchor. If the item has no image, it shows as a small badge next to the avatar.
+- **Fallback disc:** a colored circle with the player's initials in a readable text color.
+- **Worn gear:** a token that can be worn (`wearable`) has a slot (head, hand, body or "badge"), an optional image and
+  a place, size and turn set in its worn look. While worn it shows on the avatar at that slot's anchor; with no image,
+  as a small badge next to the avatar.
 - **The host can:**
   - resize or flip an avatar;
   - set its status: normal, "down" (grey, rotated) or hidden;
@@ -550,163 +555,186 @@ interface Avatar {                         // how the token is drawn in play
   - Score pops and stat changes float up from the avatar.
   - The **player wheel** and the **roll-off** also work in RPG rounds.
 
-### 7.7 Character sheets (stats)
+### 7.7 Character sheets: tokens and stats
+
+Counters, currency and items were planned as three things (a stat, a currency tick on a stat, an item catalog with
+inventories). They are **one thing now, a token**: anything someone has a count of (🎟 Tickets, ❤ Lives, 🪙 Gold, the
+🏦 Pot, 👹 Boss HP, a 🧪 Potion, a ⛑ Helmet, a ⚔ Sword, 🍄 Mario). Every number `StatField` is a token. A **stat** is
+text, Yes/no or tags: it describes a player and is never spent. `docs/TOKENS-SPEC.md` is the build spec.
 
 ```ts
 interface StatField {
-  id: Id; name: string;                    // "HP", "Gold", "Vibes", "Class"
-  type: 'number' | 'text' | 'checkbox' | 'tags';
-  // numbers:
-  min?: number; max?: number | Id /*max from another field*/; start?: number;
-  display?: 'counter' | 'bar' | 'hearts' | 'pips';
-  currency?: { symbol: string; icon?: Id };  // a currency field: used by shops and currency objects
+  id: Id; name: string;                    // "HP", "Gold", "Potion", "Vibes", "Class"
+  type: 'number' | 'text' | 'checkbox' | 'tags';   // 'number' is a token, the rest are stats
+  // tokens:
+  min?: number; max?: number; start?: number;
+  display?: 'counter' | 'bar' | 'hearts';  // Shown as: a number, a bar or hearts
+  symbol?: string;                         // the emoji or "$" before the number
   // all:
-  audience: 'hud' | 'sheet' | 'hidden';    // HUD strip, only on the full sheet, or host-only (a saved stat with none,
-                                           //   or one the app doesn't know, loads host-only: never shown by mistake)
+  audience: 'hud' | 'sheet' | 'holder' | 'hidden';  // Everyone on the stats strip, Everyone on the player sheet,
+                                           //   🔒 Only its holder (their phone and the host), 🔒 Host only (a saved
+                                           //   one with none, or one the app doesn't know, loads host only)
   color?: string;                          // none: red for a bar or hearts, white for a number (the editor's swatch too)
-  // Forge Phase 1 (optional; repaired on load):
   owner?: 'game' | 'opponent';             // one value for the whole game, or an opponent's (a boss's HP); left out:
                                            //   each player or team has their own
   opponent?: string;                       // the opponent's name
-  neverDown?: true;                        // numbers: play (judging, rules) never lowers it; spending and Use still do
-  onPlates?: true;                         // numbers and checkboxes: on the score plates (never a host-only stat)
+  neverDown?: true;                        // judging and rules never lower it; spending, shops, a drag, ⇄ Convert
+                                           //   and the host's own −/+ still do
+  onPlates?: true;                         // tokens and Yes/no: on the score plates (never a 🔒 one)
+  // tokens only, and only each player's own (a game's or an opponent's has none but the picture, words and notes):
+  icon?: Id;                               // a picture
+  description?: string; hostNotes?: string;
+  price?: number;                          // its price in any shop, counted in whatever that shop charges
+  wearable?: Wearable;                     // it can be worn, and how it looks on the avatar (§7.6)
+  onUse?: Action[];                        // "Spending one does…" (▶ Spend, always confirmed)
+  spendCost?: number;                      // how many one spend costs (left out: 1); 0: kept when spent (▶ Use)
+  unique?: true;                           // one of a kind: one in the whole game
 }
 ```
 
-- **Fields are defined per game** in a Stats tab. Worlds can add their own fields. There are no built-in stats:
-  "Gold" and "HP" are presets offered when creating the first fields, with 🎟 Tickets (a currency on the plates that
-  never goes down from play), ❤ Lives (hearts on the plates), 🏦 Pot (the game's) and 👹 Boss HP (an opponent's, The
-  Boss).
-- **The page's words** (📊 Stats & items › **Stats and counters**, ＋ Add a stat): a number stat is a counter (Kind
-  **Number (a counter)**): it can go on the score plates, be a round's big number there, or be what shops charge.
-- **Each row** says whose it is (**Owner**: each player or team, the game, or an opponent with its name), and where it
-  shows. A number or a Yes/no has one **Shows** select (visibility.ts `statShows` / `setStatShows`, writing `audience`
-  and `onPlates` together, one editor step): On the plates and the stats strip · On the plates, the player sheet
-  otherwise · On the stats strip · Only on the player sheet · 🔒 Host only (which is never on the plates). A game's or
-  an opponent's counter: On a plate of its own · Everyone sees it · 🔒 Host only. Text and tags keep **Who sees it**
-  (on the stats strip, only on the player sheet, or 🔒 host only). Numbers also have **Never goes down from play** and,
-  for each player's own, **Spent in shops** (`currency`; not offered for one value, which isn't anyone's to spend). An
-  item's **Everyone sees it / 🔒 Host only** replaces its Secret tick. These are set through `visibility.ts`'s setters
-  (setStatShows, setStatWhere, setItemSeenBy), and each change is one editor step. A new Kind drops what that kind
-  can't have, and a new Owner drops the opponent's name (unless it's an opponent) and any shop charging it, as loading
-  would. No saved game changes on loading: an old stat on the strip stays off the plates.
-- **＋ Add a stat** takes the next color, and in a game with no RPG or board game round (no stats strip to show it) it
-  starts on the plates. A shop's **＋ Add everything** stocks only the items everyone sees: a 🔒 host-only one (sold on
-  stream as "🔒 Item 1") is added by itself, marked 🔒 in the list. A shop with nothing in stock is in the checklist
-  ("Shop “X” sells nothing yet", toolset.ts `shopSells`) and left out of 🛒 Shop… and a player's 🛒 Shop for them.
-- **Score plates**, a block after the stats: **The score plates show** (`GameSettings.plates`), the counters on the
-  plates as chips (a game's or an opponent's "its own plate"), and the rounds whose ⚖ This round's rules make a counter
-  the big number instead of the score. 🎨 Theme › Score plates says that what they show is set here. There is no
-  game-wide big number: a round's rule says "The score (the game's default)".
+- **Defined per game** in **💠 Tokens & stats**, so every round (and every world) shares them. There are no built-in
+  ones: **＋ Add a token** offers presets, 🎟 Tickets (on the plates), 🪙 Gold, ❤ Lives (hearts, on the plates), ❤ HP
+  (a bar, 0–10), 💪 Power, 🧪 Potion, ⛑ Helmet and ⚔ Sword (worn), 🍄 Character (one of a kind, with a picture),
+  🏦 Pot (the game's) and 👹 Boss HP (an opponent's). **＋ Add a stat** (Text, Yes/no, Tags) comes after, then the
+  score plates and the shops. Tokens import and export as a CSV (an older item CSV still imports).
+- **A token's row**: its picture or emoji, name, whose it is (each player or team, the game, or an opponent with its
+  name), Start, **Shows** (Everyone, on the stats strip · Everyone, on the player sheet · 🔒 Only its holder ·
+  🔒 Host only; a game's or an opponent's: Everyone · 🔒 Host only) and **On the plates** (a 🔒 one never is). Its
+  **▸ More** holds Min, Max, Shown as, Color, Price, Never goes down from play, One of a kind, Spending one does… (an
+  action list), Kept when spent or Spending uses N, Worn on (a slot) and the worn look, Description and Host notes;
+  folded, it lists what it holds. Fields a game's or an opponent's token can't have (worn, spent, sold, one of a kind:
+  TOKENS-SPEC §3) are not shown, and loading strips them. Who sees it is set through `visibility.ts` (`setStatShows`),
+  each change one editor step. A new kind drops what that kind can't have, and a new owner drops the opponent's name
+  (unless it's an opponent) and any shop charging it, as loading would.
 - **Starting values** are set per field (Start: every player starts there), and per player on the ▶ Play screen's
-  👥 Players, like "all mammals start with 4 gold": ± Starting values (± Start scores in a game with no stats of
-  players' own) shows each player's start score and, under their row, their own starting values (blank: the stat's
-  Start, its grey hint). A value set there keeps them in sight. They're kept with the game (the editor's copy too, one
-  undoable step each). A sample player nobody renamed isn't kept, so it has none (its row says to rename it first). In one window that screen is on stream and leaves out a
-  🔒 host-only stat; its per-player starting values are set in 📊 Stats & items › 🔒 Host-only starting values instead.
+  👥 Players, like "all mammals start with 4 gold": ± Starting values (± Start scores in a game with no tokens or stats
+  of players' own) shows each player's start score and, under their row, their own starting values (blank: the
+  field's Start, its grey hint). They're kept with the game (the editor's copy too, one undoable step each). A sample
+  player nobody renamed isn't kept, so it has none (its row says to rename it first). In one window that screen is on
+  stream and leaves out a 🔒 one; its per-player starting values are set in 💠 Tokens & stats › 🔒 Host-only starting
+  values instead.
+- **Score plates**, a block after the stats: **The score plates show** (`GameSettings.plates`: the tokens and stats
+  ticked On the plates, or 'none', nothing but the score), the ones on the plates as chips (a game's or an opponent's
+  "its own plate"), and the rounds whose ⚖ This round's rules make a token the big number instead of the score.
+  🎨 Theme › Score plates says that what they show is set here. There is no game-wide big number.
 - **In play:**
-  - Every stat is editable inline on the player's card, with −/+ buttons (Shift for ×10) or typing.
-  - Bars and hearts animate.
-  - Changes go in the action log with a reason and can be undone.
-  - A game or opponent counter (`owner`) has one value, kept in `Session.stats['*']`: a change for any player is the
-    value everyone sees, and a stat button on one needs nobody picked. A shop never charges one (a saved shop that names
-    one charges as if it named none). `neverDown`: a button (a rule) or judging never lowers it, and the button says so
-    and takes no step; an item's Use (spending) and the host's −/+ still do (`rules.ts` floored).
-  - In one window, a host-only counter's button, step and message read "a counter changed": no name, no number
-    (`visibility.ts` statWords).
-  - **On the score plates** (`onPlates`, numbers and checkboxes, never a host-only one): in every round with a score
-    bar, each plate gets one thin row (22px, from the score's room) with these counters ("🎟 2") and the items the player
-    holds (never a 🔒 secret one), "+N" past what fits. The row is there only when some plate has something to show.
-    `GameSettings.plates`: 'items' (items only) or 'none' (nothing); left out, both. A count that changes gets a coin
-    blip over its plate; on the host's copy an item drags from plate to plate (one step, as from a card). A game or opponent counter on the
-    plates gets a plate of its own after the players', whose right-click has − 1 / ＋ 1 / ✎ Set…. The game's counters
-    without a plate on the stage at the moment (none in an RPG or board game round, or during a clue) are one 🏦 chip
-    on the host's tools row (`chipCounters`, given ScoreBar's `hostPlates`; in one window none for a host-only one),
-    its menu a heading per counter with − 1 / ＋ 1 / ✎ Set…; all of them are also in 👥 Players' 🏦 The game line.
-  - **In every round** of a game with stats or items: the players' cards under their rows in 👥 Players (`I`, at the
+  - Every token and stat is editable on the player's card in 👥 Players: a row of token chips (picture or emoji, the
+    count, or ✔ / — for a one-of-a-kind one, − and ＋), each chip's menu holding ▶ Spend 1 (▶ Use for kept gear),
+    Wear / Take off, Give to Bob (one per player), ⬇ Drop here (map rounds), Set… and 👁 Show on the plates / Hide from
+    the plates (§7.8). **＋ Token…** gives one from the game's list or makes one up for this show only (`Session.madeUp`).
+  - Bars and hearts animate. Every change is one step in the action log and can be undone.
+  - A game's or an opponent's token (`owner`) has one value, kept in `Session.stats['*']`: a change for any player is
+    the value everyone sees, and a button on one needs nobody picked. `neverDown`: judging and rules never lower it
+    (the button says so and takes no step); spending, a shop, a drag, ⇄ Convert and the host's −/+ still do.
+  - In one window, a 🔒 token's button, step and message say "a token changed" / "Ann's tokens changed": no name, no
+    number (`visibility.ts` statWords).
+  - **On the score plates** (`onPlates`, never a 🔒 one): in every round with a score bar, each plate gets one thin row
+    (22px, from the score's room) with these tokens as chips in the game's order ("🎟 2"; a one-of-a-kind one shows its
+    picture and name, no number), "+N" past what fits. The row is there only when some plate has something to show,
+    and not at all with `plates: 'none'`. A count that changes gets a coin blip over its plate; on the host's copy any
+    player token drags from plate to plate (one goes, one step). A game's or an opponent's token on the plates gets a
+    plate of its own after the players', whose right-click has − 1 / ＋ 1 / ✎ Set… / Hide from the plates. The game's
+    tokens without a plate on the stage at the moment (all of them in an RPG or board game round, or during a clue)
+    are one 🏦 chip on the host's tools row (`chipCounters`; in one window none for a 🔒 one), its menu a heading per
+    token with − 1 / ＋ 1 / ✎ Set… / 👁 Show on the plates; all of them are also in 👥 Players' 🏦 The game line.
+  - **In every round** of a game with tokens or stats: the players' cards under their rows in 👥 Players (`I`, at the
     selected player's; RPG and board game rounds too, whose boxes keep a line of names with 👥), with 🏦 The game's
-    counters and ⇄ Convert at its top, and a player's menu with 📺 Show their sheet (`Shift+I`), each of their counters
-    with − 1 / ＋ 1 / ✎ Set… (`counterVerbs`), ▶ Use for what they hold (`useEntry`: without a world, a move or a reveal
-    says it needs an RPG round), 🛒 Shop for them, and 👥 Their stats & items (`I`). In one window the menu leaves out
-    host-only counters, calls a secret item "an item" and never shows a value. A plain game's menu is as before.
-  - A round's **headline counter** (`RoundRules.headline`) is the big number on the plates (and the stats strip) in
-    that round, the score moving onto the row; not on the Final or the end screen, and standings still go by the score.
-    The checklist warns about one that's gone, host only, or not each player's own number. It is set on the round's
-    page, in ⚖ This round's rules › Big number on the plates.
-- **Score vs currency:** the score stays the score. **Convert** (on the player card or the Stats menu) moves an amount
-  between the score and a currency field at a rate chosen at conversion time. Example: "Jeopardy winnings → gold at
-  100:1". It is logged as one undoable step.
+    tokens and ⇄ Convert at its top, and a player's menu with 📺 Show their sheet (`Shift+I`), each of their tokens
+    with − 1 / ＋ 1 / ✎ Set… (`counterVerbs`), ▶ Spend 1 for what they hold whose spending does something (`useToken`:
+    without a world, a move or a reveal says it needs an RPG round, and the token is kept), 🛒 Shop for them, and
+    👥 Their tokens & stats (`I`). In one window the menu leaves out 🔒 tokens and never shows a value. A plain game's
+    menu is as before.
+  - A round's **headline token** (`RoundRules.headline`) is the big number on the plates (and the stats strip) in that
+    round, the score moving onto the row; not on the Final or the end screen, and standings still go by the score. The
+    checklist warns about one that's gone, 🔒, or not each player's own. It is set on the round's page, in ⚖ This
+    round's rules › Big number on the plates.
+- **Score vs tokens:** the score stays the score. **⇄ Convert** (at the top of 👥 Players) moves an amount between the
+  score and any player-held token at a rate chosen at conversion time, for the players picked. Example: "Jeopardy
+  winnings → gold at 100:1". It is logged as one undoable step.
 - **Tags** hold status effects ("poisoned", "is a frog"). They show as chips on the HUD and the avatar.
 
-### 7.8 Items and inventory
+### 7.8 Tokens held like things
 
-```ts
-interface ItemDef {
-  id: Id; name: string; icon?: Id;         // picture shown in inventory, on the ground and in shops
-  description?: string;                    // shown on the item's card
-  price?: number; currency?: Id;           // default price
-  stackable: boolean;                      // Bitsy-style counter, or individual entries
-  wearable?: { slot: 'head' | 'hand' | 'body' | 'back' | 'badge'; image?: Id };
-  tags?: string[];                         // "weapon", "key", "quest"
-  hostNotes?: string;                      // what it *really* does
-  onUse?: Action[];                        // optional: shown as a "Use" button on the host's inventory row
-}
-interface InventoryEntry { id: Id; item: Id | null; name?: string; qty: number; equipped?: boolean; notes?: string }
-```
+What used to be items (a catalog per world, inventories of entries, `ItemDef` and `InventoryEntry`) are tokens with a
+count per player. `Game.items`, `ItemDef` and the old `Session.inventories` / `granted` are kept as legacy types only:
+`migrateGame` and `migrateSession` turn them into tokens and counts on load (TOKENS-SPEC §9).
 
-- **Item catalog:** a list per world, with import and export as CSV (name, price, description, tags) for bulk prep.
-- **Improvised items:** an entry can have `item: null` and just a name, created mid-show in one step ("a very
-  suspicious rock"). "Save to catalog" keeps it for later.
-- **Inventory actions** (on a player card, by dragging items between cards, or on an item object's card):
-  - give, take, transfer, drop onto the current screen (it becomes an item object there), pick up;
-  - use (runs `onUse` after confirmation), equip/unequip;
-  - edit quantity or notes, rename.
-- **The audience** sees inventories on the **player sheet overlay**, which the host pops up for one player at a time
-  (key I, or the card's 📺 button): a big card with the avatar, all non-hidden stats and the inventory. Items can also
-  show as icons on the HUD. Individual items can be marked "secret" so only the host sees them. In one window (the
-  host panel on stream) a player card shows a secret item as "🔒 an item" (its ＋ Item… list as "🔒 Item 1") and a
-  host-only stat as "🔒 Counter 1" with its value as ••• until its 👁 Show secrets, and the steps and toasts about them say "an item" / "2 items" and
-  "a counter changed" (each step keeps a quiet text). Every renderer asks `src/lib/visibility.ts` (statSeenBy,
-  itemSeenBy, shownStats, shownItems, itemWords, statWords); a test keeps the stat and item files from reading
-  `audience` or `secret` themselves.
+- **Spending** (`spendToken`): ▶ Spend 1 runs the token's "Spending one does…" (`onUse`) as one undo step and costs
+  `spendCost` (1 by default). Kept gear (`spendCost: 0`) shows ▶ Use instead and isn't used up (with nothing for it to do, it has neither). If spending did
+  nothing, the player keeps it ("did nothing, so Ann keeps it").
+- **Worn gear** (`Session.worn`): a token with `wearable` can be worn (Wear / Take off). How many are worn is read as at
+  most the count. Two of the same make one chip, "⛑ Helmet ×2 (1 worn)". Taking, spending, selling and moving use
+  unworn ones first, and whatever moves arrives unworn.
+- **Moving**: a drag from one plate or card to another, or Give to Bob, moves one (or as many as the host says) as one
+  step, refused at the giver's min or the taker's max with a toast saying why. ⬇ Drop here puts them on the current
+  RPG screen as a pile; picking a pile up respects the token's max, and what's left stays as the pile's remainder.
+- **One of a kind** (`unique`): one in the whole game, at most 1 per holder. Rewards, shops and actions skip it while
+  someone holds it ("Bob has Mario: not given"); only the host's own ＋ or a drag offers "Bob has Mario: move to Ann?",
+  as one step.
+- **Made up mid-show**: ＋ Token… "something new" makes a token for this show only (`Session.madeUp`, ids `mu_…`,
+  everyone sees it, not on the plates). It is never written to the game.
+- **Revealing and hiding** (`Session.shown`): 👁 Show on the plates puts a token on the plates for every holder, for
+  this show only; a 🔒 host-only or holder-only one is then seen on the sheet and plates by everyone. Hide from the
+  plates takes it off. One undo step each; the step names the token ("Showed 💍 Cursed ring on the plates") and its
+  quiet words never do ("Showed 🔒 Token 2 on the plates"). A reveal makes no "+1" pop and no phone verdict line.
+- **The audience** sees tokens on the **player sheet overlay**, which the host pops up for one player at a time
+  (`Shift+I`, or the card's 📺 button): a big card with the avatar, "Tokens" (with "×2 (1 worn)") and "Stats".
+- **Who sees what** (every renderer asks `src/lib/visibility.ts`; `liveGame(game, session)` applies the show's made-up
+  and revealed tokens first): a 🔒 token is "🔒 Token N" in a list (numbered in the game's order among the tokens whose
+  authored Shows isn't Everyone, so a reveal renumbers none), its value "•••" (on the host's card until its 👁 Show
+  secrets), and a change "a token changed" / "Ann's tokens changed". For a 🔒 token "at its max" and "can't carry any
+  more" read "Ann can't take more of that", and a pile picked up or a shop's shortfall gives no amount.
+  `visibility.guard.test.ts` keeps the token and stat files from reading `audience` themselves.
+- **Phones** (TOKENS-SPEC §8): in a room that lists the `'sheets'` feature, each phone gets its own seat's tokens and
+  stats (`phonesheet.ts`), never a 🔒 Host only one: a line under the player's name ("🎟 3 · 🪙 12 · ⛑ Helmet ×2") and
+  a "Your tokens" list (worn counts, stats, then "The game": the game's and opponents' tokens everyone sees). A game
+  with nothing to list sends nothing.
 
 ### 7.9 Shops
 
 ```ts
 interface Shop {
   id: Id; name: string;
-  currency: Id;                            // which currency field it charges
-  stock: { item: Id; price?: number; qty: number | 'infinite' }[];
-  pool?: Id;                               // shares quantities with other shops in the pool
-  buysBack?: { rate: number };             // optional: players can sell items for rate × price
-  display?: Id;                            // optional custom slide as the shop's backdrop
+  currency?: Id;                           // Charges: a player token's id, or 'score' for points (set on load)
+  stock: { item: Id /*token*/; price?: number; qty: number | null /*unlimited*/ }[];
+  pool?: string;                           // shares quantities with other shops in the pool
+  buysBack?: { rate: number };             // optional: players can sell tokens back for rate × price
 }
 ```
 
+- **What a shop charges** (**Charges**): points or any token each player holds. There is no currency tick: gold is a
+  token like any other. A token's price is counted in whatever the shop charges. **For sale** lists tokens other than
+  the one it charges: a shop never stocks or buys back what it charges. A new shop charges the first player-held token,
+  else points. A game's or an opponent's token is never charged (a saved shop that names one, or a token that's gone,
+  charges points, and the checklist says so: `shopCurrencyGone`). A game saved before tokens has every shop's charge
+  pinned to what it charged then.
 - **Open shop:** available from a shop or NPC object, or from the Shop menu at any time, in every round (**🛒 Shop…**
-  on the host's tools row, RPG and board game rounds too, and 🛒 Shop for them on a player's menu). The buyer is the selected player, else the round's own
-  (the party's first, whose turn it is), else the picker, else the first player (`shopops.ts` defaultBuyer). The audience sees a shop
-  overlay: item icons, names, prices and "sold out", in the theme's style. The host sees the same list with buy
-  buttons. Moving the party viewers follow to another screen closes it (and an object's pop-up), as a new round does.
+  on the host's tools row, RPG and board game rounds too, and 🛒 Shop for them on a player's menu). The buyer is the
+  selected player, else the round's own (the party's first, whose turn it is), else the picker, else the first player
+  (`shopops.ts` defaultBuyer). The audience sees a shop overlay: the tokens' pictures or emoji, names, prices and "sold
+  out", in the theme's style. The host sees the same list with buy buttons. Moving the party viewers follow to another
+  screen closes it (and an object's pop-up), as a new round does.
 - **Buying:**
-  1. The host picks the player (or the player wheel picks one) and the item.
+  1. The host picks the player (or the player wheel picks one) and the token.
   2. The action card previews it: "Failboat: 15g → 3g, gets Flamingo".
-  3. **Confirm** deducts the currency, adds the item and lowers the stock.
+  3. **Confirm** takes the price, adds the token and lowers the stock.
   4. If they can't afford it, the host sees "short by 9g" with **Buy anyway (go negative)**, **Free** and **Change
      price** buttons.
 - **Haggling:** the price can be edited on the card before confirming. A one-off price doesn't change the shop.
-- **Selling back** (a shop with `buysBack`): the player gets rate × price, never past the currency's max. At the max the
-  host is told they can't carry that much more, and they keep the item (as with a pile picked up).
+- **Selling back** (a shop with `buysBack`): the player gets rate × price, never past the charged token's max. At the
+  max the host is told they can't carry that much more, and they keep the token (as with a pile picked up).
 - **Shared stock:** shops in the same pool (e.g. the Village shop and the Shadow Realm shop) draw on the same
-  quantities.
-- **Live edits:** restock, add an item, and change prices, all from the shop overlay and all undoable.
-- **Secret wares:** a 🔒 secret item is "🔒 Item 1" on the stage's overlay (no icon or description), and in one window
-  in the shop's box, a ware's menu and the toasts too; buying one steps as "Ann buys an item" (its points in the 📜 log
-  "Bought an item"). A 🔒 host-only currency's balance shows as •••. A shop never buys a secret item back.
+  quantities. A one-of-a-kind token's stock is at most 1, or 0 while someone holds it.
+- **Live edits:** restock, add a token, and change prices, all from the shop overlay and all undoable.
+- **🔒 wares:** a 🔒 token is "🔒 Token 1" on the stage's overlay (no picture or description), and in one window in
+  the shop's box, a ware's menu and the toasts too; buying one steps as "Ann buys a token". A price or balance in a
+  🔒 token shows as •••. A shop never buys a 🔒 token back. ＋ Add everything stocks only the tokens everyone sees; a
+  🔒 one is added by itself. A shop with nothing in stock is in the checklist ("Shop “X” sells nothing yet") and left
+  out of 🛒 Shop….
 
 ### 7.10 Actions (triggers)
 
-The action runner is part of the toolset (§5.1), used by object classes, item `onUse`, and pop-ups.
+The action runner is part of the toolset (§5.1), used by object classes, a token's "Spending one does…" (`onUse`), and pop-ups.
 
 ```ts
 type Action =
@@ -717,14 +745,15 @@ type Action =
   | { do: 'question'; question: Slide; answer: Slide; value?: number; timer?: number }  // a Jeopardy-style clue
   | { do: 'sound'; media: Id; cue?: CueKey }  // cue: one of 🔊 Sounds' sounds (Right, Wheel lands…) in place of a file
   | { do: 'video'; media: Id }
-  | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who: Who }
-  | { do: 'item'; item: Id; qty: number; op: 'give' | 'take'; who: Who }
+  | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who: Who }  // 💠 Give or take tokens: Give / Take /
+                                                                   //   Set to N of a token (or a stat's value)
+  // (do: 'item' { item, qty, op: 'give' | 'take' } was an item's give or take: loaded as a do: 'stat' add ±qty)
   | { do: 'score'; amount: number; who: Who }
   | { do: 'reveal' | 'hide'; target: { object: Id } | { screen: ScreenRef } | { map: Id } }
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }
   | { do: 'note'; text: string };                                   // host-only reminder, e.g. "roll for trap"
-type Who = 'party' | 'selected' | 'picker' | 'ask' | Id;           // 'ask' = the host picks when it runs
+type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = the host picks when it runs
 ```
 
 - **🔊 Play a sound** plays a file of the game's, or one of 🔊 Sounds' sounds (`cue`): its file there, else the
@@ -775,7 +804,7 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | Id;           // 'ask' = th
 ### 7.13 Board game mode
 
 This is Magic The Noah's other big format (built in milestone M9; see the README for how it plays). It reuses the
-RPG toolset: avatars, stats, items, shops, actions, wheels and the host-confirmed action card.
+RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-confirmed action card.
 
 - **Board:** a slide with **spaces** placed on it. Each space is a classed object with an index, and the spaces are
   linked in a loop or a path. Paths can fork, and forks ask the host which way to go.
@@ -796,13 +825,15 @@ RPG toolset: avatars, stats, items, shops, actions, wheels and the host-confirme
   reorder, duplicated, or have their mode changed (only while empty).
 - New nav entries appear only when they're used:
   - **🌍 Worlds:** shows once there is an RPG round or a world.
-  - **📊 Stats & items:** the stat fields; the item catalog also lives per world.
+  - **💠 Tokens & stats:** the game's tokens, stats and shops (planned as 📊 Stats & items, with an item catalog per
+    world; tokens are the game's now, shared by every world).
 - The players list (on the **▶ Play** pre-game screen) gains avatars (§7.6) and starting stats.
 - The checklist gains RPG checks:
   - a doorway with no target;
   - a screen unreachable from the start, shown as info only, because it may be intentional (e.g. the Shadow Realm);
   - shops with no stock;
-  - items used but not in the catalog;
+  - a pile, button or shop naming a token that's gone (a pile of a game's or an opponent's token is fine: picking it
+    up adds to that one value, TOKENS-SPEC §3);
   - missing avatar images;
   - an RPG round with no world or start.
 
@@ -825,9 +856,9 @@ RPG toolset: avatars, stats, items, shops, actions, wheels and the host-confirme
 **Screen editor:** the existing `SlideEditor`, opened on the screen's slide, with these additions:
 
 - **A Class section in the Inspector:** choose a class, fill in its data (pick doorway targets on a mini map, pick
-  items and shops), and add actions with a small action-list editor.
-- **Toolbar:** ⬚ Region (hotspot), ✏ Draw (path), 🚩 Spawn point, and an Items palette to drag catalog items onto
-  the screen as item objects.
+  a pile's token and amount, pick shops), and add actions with a small action-list editor.
+- **Toolbar:** ⬚ Region (hotspot), ✏ Draw (path), 🚩 Spawn point, and **💠 Tokens ▾**, which puts a pile of a token
+  on the screen (or makes a new token and a pile of it).
 - **Neighbor edges:** thumbnails of the neighboring screens are shown faintly around the canvas edges, so paths and
   scenery can line up across the screen boundary. This is the Zelda flip-screen feel.
 - **Preview avatars:** the players' avatars can be shown on the canvas to check sizes.
@@ -836,8 +867,8 @@ RPG toolset: avatars, stats, items, shops, actions, wheels and the host-confirme
 
 **Other editors:**
 
-- **Items:** a table (icon, name, price, stackable, wearable slot, tags) with CSV import/export.
-- **Shops:** stock tables, pools, and a preview of the shop overlay.
+- **Tokens:** in 💠 Tokens & stats (§7.7), with CSV import and export.
+- **Shops:** in 💠 Tokens & stats too: what each charges, stock tables and pools.
 - **World test:** "▶ Play from here" on any screen starts a quick test game at that screen.
 
 ## 9. Host controls in play
@@ -852,14 +883,15 @@ It is laid out around the stage the host already has:
   - Drag a box on an empty spot to select the players and the things that move in play inside it (`Shift` adds; `Alt`
     from anywhere; the stage menu's ▭ Select in a box), then drag any one of them to move them all (docs/SPEC.md has
     the details).
-  - Right-click the empty stage for "Drop item here", "Add object…", "Paste image", "Pop-up text".
+  - Right-click the empty stage for "Add object…", "Paste image", "Pop-up text". A token is dropped onto the screen
+    with ⬇ Drop here in its chip's menu, or by dragging it from a plate or card onto the stage.
   - Hidden objects appear ghosted.
 - **Movement:** the 8-way pad, Regroup, Split, the party chips (click to focus, drag players between them), and a
   focus switcher.
 - **Map panel:** the host map (§7.12), with click to move the selected party, click to preview (§9.2), and
   Reveal/Hide.
 - **Player cards:** a line of the players' names, each with 👥 opening 👥 Players, where each player's full sheet
-  (all stats, inventory, give/take, use) is under their row, and ⇄ Convert is at the top.
+  (every token and stat: give, take, spend, wear, drop) is under their row, and ⇄ Convert is at the top.
 - **Shared tools:** wheels, dice, roll-off, scoreboard, timer, media controls, sound, log, and a pop-up slide picker.
 
 ### 9.2 Preview vs on air
@@ -882,10 +914,10 @@ Everything the host can do without prep:
   running.
 - Rename anything, edit any number, and change any price.
 - Teleport anyone anywhere.
-- Create an improvised item or NPC.
+- Make up a token for this show (＋ Token…), or an improvised NPC.
 - **Duplicate a screen as a variant** (e.g. "the village, on fire").
 - Everything improvised belongs to the game in progress. **"Keep in game"** copies improvised objects or screens into
-  the authored world, so they are saved for next time, with the items, shops, stats and files they use that the
+  the authored world, so they are saved for next time, with the tokens, stats, shops and files they use that the
   editor's game hasn't got (made during the show). In ✎ Edit screen, what's added starts clear of the players
   standing on the screen.
 
@@ -913,7 +945,7 @@ Every action also has a button, so a Stream Deck or other hotkey device can send
 ### 9.5 One undo for everything
 
 - The score log (today) stays as is.
-- A new **action log** records everything else: moves, reveals, stat changes, inventory changes, purchases, shop
+- A new **action log** records everything else: moves, reveals, token and stat changes, purchases, shop
   edits, object overrides and improvised additions.
 - **Ctrl+Z undoes the latest step of either kind,** in time order. The log lists both kinds, with per-step undo as in
   today's score log.
@@ -923,17 +955,17 @@ Every action also has a button, so a Stream Deck or other hotkey device can send
 
 - The audience view renders only what is on air, from the same state the host has, filtered through one function:
   `audienceProjection(state)`.
-- **Hidden objects, regions, spawn points, host notes, undiscovered screens, secret items and hidden stats are never
+- **Hidden objects, regions, spawn points, host notes, undiscovered screens and 🔒 tokens and stats are never
   drawn** in the audience window or the host's mirror of it. Tests check each of these (§13).
-- **Stats and items ask one module** (Forge Phase 1): `src/lib/visibility.ts` decides who sees each one for four
-  viewers (the host's own window, the host panel in one window, the stage, a player's phone) from today's fields only,
-  a stat's `audience` and an item's `secret` (a stat with neither 'hud' nor 'sheet' is host only, so an unknown value
-  fails closed). `owner` says whose a value is, never who sees it. Hidden things are said in one set of words
-  everywhere: "an item" / "N items", "🔒 an item", "🔒 Item N", "•••", "a counter changed". Its setters
-  (setStatWhere, setItemSeenBy) are what 📊 Stats & items writes through, and a host-only stat leaves the score plates.
-  `visibility.guard.test.ts` fails if a stat or item file reads `audience` or `secret` itself, and its sentinel checks
-  the stage's and the one-window panel's words for a host-only stat's and a secret item's names (SPEC §6.2, "Who sees
-  stats and items").
+- **Tokens and stats ask one module** (Forge Phase 1, then tokens): `src/lib/visibility.ts` decides who sees each one
+  for four viewers (the host's own window, the host panel in one window, the stage, a player's phone) from its
+  `audience` alone ('hud' and 'sheet' are everyone's, 'holder' its holder's phone and the host's, anything else host
+  only, so an unknown value fails closed), after `liveGame` applies the show's reveals. `owner` says whose a value is,
+  never who sees it. Hidden things are said in one set of words everywhere: "a token" / "some tokens", "🔒 Token N",
+  "•••", "a token changed" / "Ann's tokens changed". Its setters (setStatShows, setStatWhere) are what 💠 Tokens &
+  stats writes through, and a 🔒 one leaves the score plates. `visibility.guard.test.ts` fails if a token or stat file
+  reads `audience` itself, and its sentinel checks the stage's, the one-window panel's and another seat's phone's words
+  for a 🔒 token's or stat's name (SPEC §6.2, "Who sees tokens and stats").
 - **Cover:** hold B, or toggle it, to put the theme's cover card over the audience view instantly, for fixing
   something mid-show.
 - Map thumbnails of undiscovered screens are never made for the audience, so no snapshot can leak them.
@@ -944,9 +976,9 @@ In an RPG round, from back to front:
 
 1. **The focused screen:** the slide, with no hidden objects, regions or spawn points. In split view, 2–4 screens,
    each with its party's label.
-2. **Avatars** with nameplates, equipment, status and floating pops.
+2. **Avatars** with nameplates, worn gear, status and floating pops.
 3. **The HUD:** a strip at the bottom or top, following the theme's score-bar setting. It shows each player's avatar,
-   name, score (if the game uses score) and their "HUD" stats as counters, bars or hearts. Status tags appear as
+   name, score (if the game uses score) and their tokens and stats shown on the stats strip, as numbers, bars or hearts. Status tags appear as
    chips. It scales down for many players. With more than 12 players the HUD shows only the focused party, and the
    scoreboard overlay shows everyone.
 4. **Map overlay** when shown (§7.12).
@@ -981,7 +1013,7 @@ In an RPG round, from back to front:
 - The desktop app registers no file associations. It is a portable exe with no installer, so there is nothing to register them.
 - **Exported HTML** works the same. Player-only mode supports every mode, including RPG rounds (the host still needs
   the host view, which the export includes).
-- **Media in RPG rounds** (screens, avatars, item icons, map icons, shop backdrops) is counted by each mode's
+- **Media in RPG rounds** (screens, avatars, token pictures and worn looks, map icons, shop backdrops) is counted by each mode's
   `mediaRefs` and `slides`, so it is packed, pruned and reported missing like everything else.
 
 ### 11.3 Size and performance
@@ -1007,6 +1039,9 @@ Each milestone is shippable on its own and keeps every existing test green.
 | M8 | **Improvising and polish** | Drop-to-add objects, add screen live, "Keep in game", screen variants, NPC stats and Compare, wheel outcomes with actions, map and screen music with cross-fades, performance with many screens and players. |
 | M9 | **Board game mode** | The spin-to-move mode in §7.13, reusing the RPG mode's avatars, stats, items, shops and actions. |
 
+Since the milestones, counters, currency and items (M4, M5, M7) have become one thing, tokens (`docs/TOKENS-SPEC.md`):
+the table keeps the words they were built under.
+
 ## 13. Testing
 
 - **Unit tests (vitest):**
@@ -1015,19 +1050,19 @@ Each milestone is shippable on its own and keeps every existing test green.
   - knowledge updates;
   - arrival placement (edges, spawn points, blockers);
   - party split and regroup;
-  - stat math (min, max, max-from-field, convert);
-  - inventory (stack, split, transfer, drop and pick up);
+  - token math (min, max, convert, never down from play);
+  - tokens (spend, wear, move, drop and pick up, one of a kind, made up mid-show, revealed and hidden);
   - shop purchases (stock, shared pools, afford, go negative, free, haggle);
   - the action runner, including undo of every action kind;
   - `audienceProjection` never leaks hidden things.
 - **End-to-end tests (Playwright, as today):**
   - build a small world (3×2 primary map plus a one-screen shop map) and play it:
     - move with the pad and keys;
-    - a doorway to the shop, buying an item;
+    - a doorway to the shop, buying a token;
     - split and regroup;
     - map overlay modes;
   - dual-window checks:
-    - the audience window never shows hidden objects, regions, host notes, undiscovered screens or secret items;
+    - the audience window never shows hidden objects, regions, host notes, undiscovered screens or 🔒 tokens;
     - preview never changes the audience;
   - a Jeopardy → RPG → Jeopardy → final game with state kept across rounds;
   - opening old `.jbr` packs and old exported HTML;

@@ -1,11 +1,13 @@
-<!-- One RPG screen: the slide editor with an Object section for classes, plus arrival points and catalog items. -->
+<!-- One RPG screen: the slide editor with an Object section for classes, plus arrival points and piles of tokens. -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { app, editedGame } from '../../lib/app.svelte';
   import { dropMenu } from '../../lib/menustate.svelte';
   import { step } from '../../lib/history.svelte';
   import { goTo } from '../../lib/nav.svelte';
-  import { newId, newImageEl, newShapeEl, newTextEl, type ItemDef, type Screen, type Slide, type SlideElement, type World } from '../../lib/model';
+  import { newImageEl, newShapeEl, newTextEl, type Screen, type Slide, type SlideElement, type StatField, type World } from '../../lib/model';
+  import { newStatField, playerTokens } from '../../lib/toolset';
+  import { tokenHeading } from '../../lib/visibility';
   import { enemyObject } from '../../lib/rpgpresets';
   import { clearSpot, type Box } from '../../lib/rpg';
   import SlideEditor from '../slide/SlideEditor.svelte';
@@ -30,16 +32,17 @@
     return clear(el);
   }
 
-  /** A catalog item placed on the screen: its icon (or its name as text), ready to be picked up. */
-  function itemObject(itemId: string): SlideElement {
-    const it = game.items?.find((i) => i.id === itemId);
-    const el: SlideElement = it?.icon ? newImageEl(it.icon, 200, 200) : { ...newTextEl(`📦 ${it?.name ?? 'Item'}`), x: 760, y: 480, w: 400, h: 120, size: 60 };
-    el.name = it?.name ?? 'Item';
-    el.role = { class: 'item', item: itemId, qty: 1 };
+  /** A pile of a token placed on the screen: its picture (or its emoji and name as text), ready to be picked up. */
+  function pileObject(f: StatField): SlideElement {
+    const el: SlideElement = f.icon
+      ? newImageEl(f.icon, 200, 200)
+      : { ...newTextEl(`${f.symbol || '💠'} ${f.name}`), x: 760, y: 480, w: 400, h: 120, size: 60 };
+    el.name = f.name;
+    el.role = { class: 'item', item: f.id, qty: 1 };
     return clear(el);
   }
 
-  /** A doorway or a character to place: a big emoji (swap it for a picture, or class any item with Class). */
+  /** A doorway or a character to place: a big emoji (swap it for a picture, or class any object with Class). */
   function placeholder(cls: 'doorway' | 'npc'): SlideElement {
     const door = cls === 'doorway';
     const el: SlideElement = { ...newTextEl(door ? '🚪' : '🧙', { x: door ? 1500 : 1180, y: 600, w: 260, h: 300 }), size: 200, uppercase: false };
@@ -73,20 +76,24 @@
     name?.select();
   }
 
-  /** A new item in the catalog (“Item 1”), put on this screen in one step: its name and price are set in 📊 Stats & items. */
-  function newItemHere(add: (el: SlideElement) => void): void {
-    const it: ItemDef = { id: newId(), name: `Item ${(game.items?.length ?? 0) + 1}`, stackable: true, price: 1 };
+  /**
+   * A new token (“Token 1”), held like a thing (from 0, on the player sheet, priced 1), with a pile of it on this screen,
+   * in one step: the rest is set in 💠 Tokens & stats.
+   */
+  function newTokenHere(add: (el: SlideElement) => void): void {
+    const n = (game.statFields ?? []).filter((f) => f.type === 'number').length + 1;
+    const f: StatField = { ...newStatField(`Token ${n}`), min: 0, audience: 'sheet', price: 1 };
     const make = () => {
-      game.items = [...(game.items ?? []), it];
-      add(itemObject(it.id));
+      game.statFields = [...(game.statFields ?? []), f];
+      add(pileObject(f));
     };
     // (Live in play, the game being edited isn't the editor's: no step of its history.)
     if (app.editGame) make();
-    else step(`Added item “${it.name}” to the catalog and this screen`, make);
+    else step(`Added token “${f.name}” and a pile of it on this screen`, make);
   }
 
   /**
-   * An object's own items in its right-click menu: 🤫 Secret (ticked when it is), and ＋ Add button… (the kinds, under
+   * An object's own entries in its right-click menu: 🤫 Secret (ticked when it is), and ＋ Add button… (the kinds, under
    * its panel's ＋ Add button) for one that has buttons.
    */
   function menuextras(el: SlideElement): { label: string; title?: string; onclick: () => void }[] {
@@ -115,29 +122,29 @@
   }
 
   /**
-   * The catalog's items, under the button (a second click, Esc or a click elsewhere closes it). With none yet, it
-   * makes one here, or goes to 📊 Stats & items.
+   * The tokens players hold, under the button: a pile of one to pick up (a second click, Esc or a click elsewhere closes
+   * it). With none yet, it makes one here, or goes to 💠 Tokens & stats.
    */
-  function itemMenu(e: MouseEvent, add: (el: SlideElement) => void): void {
-    const items = game.items ?? [];
+  function pileMenu(e: MouseEvent, add: (el: SlideElement) => void): void {
+    const list = playerTokens(game);
     dropMenu(
       e,
-      items.length
+      list.length
         ? [
-            ...items.map((it) => ({ label: it.name, onclick: () => add(itemObject(it.id)) })),
+            ...list.map((f) => ({ label: tokenHeading(f), onclick: () => add(pileObject(f)) })),
             { sep: true as const },
-            { label: '＋ Add new item…', hint: 'Into the catalog (📊 Stats & items) and onto this screen', onclick: () => newItemHere(add) },
+            { label: '＋ Add new token…', hint: 'Into 💠 Tokens & stats, and a pile of it onto this screen', onclick: () => newTokenHere(add) },
           ]
         : [
-            { heading: 'No items yet' },
-            { label: '＋ Add new item here', hint: 'Into the catalog (📊 Stats & items) and onto this screen', onclick: () => newItemHere(add) },
-            ...(app.editGame ? [] : [{ label: '📊 Go to Stats & items', onclick: () => void goTo({ tab: 'stats' }) }]),
+            { heading: 'No tokens yet' },
+            { label: '＋ Add new token here', hint: 'Into 💠 Tokens & stats, and a pile of it onto this screen', onclick: () => newTokenHere(add) },
+            ...(app.editGame ? [] : [{ label: '💠 Go to Tokens & stats', onclick: () => void goTo({ tab: 'stats' }) }]),
           ],
     );
   }
 </script>
 
-<!-- (Objects on a screen, as the rest of the RPG says: its 📦 Item ▾ adds a catalog item, so they aren't “items” here.) -->
+<!-- (Objects on a screen, as the rest of the RPG says: its 💠 Tokens ▾ adds a pile of tokens, so they aren't “items” here.) -->
 <SlideEditor slide={slide ?? screen.slide} placeholder="Click to type" fill fallbackBg="#2f6b3a" hotspots {menuextras} nouns={SCREEN_NOUNS}>
   {#snippet objectsection(el: SlideElement)}
     <ObjectPanel {el} {world} slide={slide ?? screen.slide} />
@@ -147,6 +154,6 @@
     <button onclick={() => addCharacter(add)} title="Someone to talk to: dialogue, own stats, maybe a shop">🧙 Character</button>
     <button onclick={() => addEnemy(add)} title="Something to fight: a character with its own HP and Power, and buttons for the fight">👹 Enemy</button>
     <button onclick={() => add(spawnPoint())} title="Where players appear when they arrive on this screen (never shown to viewers)">🚩 Arrival point</button>
-    <button onclick={(e) => itemMenu(e, add)} aria-haspopup="menu" title="Put an item from the catalog on this screen">📦 Item ▾</button>
+    <button onclick={(e) => pileMenu(e, add)} aria-haspopup="menu" title="Put a pile of a token on this screen, for players to pick up">💠 Tokens ▾</button>
   {/snippet}
 </SlideEditor>

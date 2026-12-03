@@ -76,12 +76,12 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Shift+T', '10 more seconds on the countdown (none up: start one, as T)'],
       [
         'Ctrl+Z',
-        'Undo the last change: a score, a move, a stat or item, a tile, the picker, the turn order, Players or the Final (on a clue, one from before it asks first: Ctrl+Z again)',
+        'Undo the last change: a score, a move, a token or stat, a tile, the picker, the turn order, Players or the Final (on a clue, one from before it asks first: Ctrl+Z again)',
       ],
       ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'],
       [
         'Right-click a player',
-        'Their menu: on the stage (avatar, token, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it, ⭐ found it…), then Select, ★ Make the picker (the picker’s: ⏭ Pass to the next seat, Shift+P), ✎ Set the score…; in a game with stats or items 📺 Show their sheet (Shift+I), each of their counters’ − 1, ＋ 1 and ✎ Set…, ▶ Use for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their stats & items (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 host-only counter has no line there and a 🔒 secret item reads “an item”. Shift+F10 on their button, or a long press, opens it too',
+        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it, ⭐ found it…), then Select, ★ Make the picker (the picker’s: ⏭ Pass to the next seat, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their tokens & stats (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
       ],
       [
         'Right-click the stage',
@@ -119,7 +119,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Click the stage',
-        'The blue button’s step, asking first as N does (PARTNER UP!, a Daily Double’s splash, the spotlit Final player’s card too), or what the stage shows: a title card, a wheel spins, dice roll (a board game’s landed dice move the token), a pop-up’s answer, a partner clue’s countdown with no card for a phone. Where it can’t, the status line says what to do: the Final’s wagers, a card to copy first, and the last slide or finishing the Final take a second click',
+        'The blue button’s step, asking first as N does (PARTNER UP!, a Daily Double’s splash, the spotlit Final player’s card too), or what the stage shows: a title card, a wheel spins, dice roll (a board game’s landed dice move the piece), a pop-up’s answer, a partner clue’s countdown with no card for a phone. Where it can’t, the status line says what to do: the Final’s wagers, a card to copy first, and the last slide or finishing the Final take a second click',
       ],
       [
         'Enter',
@@ -162,7 +162,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['S', '📊 Scoreboard on screen, or off it again'],
       [
         'I',
-        '👥 Players: rename, recolor and reorder them, with each one’s stats and items under their row, at the selected player’s (a game that has some, and RPG and board game rounds). A player’s menu: 👥 Their stats & items',
+        '👥 Players: rename, recolor and reorder them, with each one’s tokens and stats under their row, at the selected player’s (a game that has some, and RPG and board game rounds). A player’s menu: 👥 Their tokens & stats',
       ],
       ['Shift+I', '📺 The selected player’s sheet on screen (again: the next selected, then off). A player’s menu: 📺 Show their sheet'],
       [
@@ -170,16 +170,16 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'A game with shops: a shop on the stage, in every round, for the selected player (else the RPG party’s first, whose turn it is in a board game, or the picker). A player’s menu: 🛒 Shop for them',
       ],
       [
-        'Drag an item from a score plate',
-        'Onto another player’s plate: it goes to them, as one step (Ctrl+Z gives it back). In 👥 Players, drag it from one player’s card onto another’s',
+        'Drag a token from a score plate',
+        'Onto another player’s plate: one goes to them, as one step (Ctrl+Z gives it back; never past the giver’s min or the taker’s max). In 👥 Players, drag it from one player’s card onto another’s; in an RPG round, onto the stage to drop it there',
       ],
       [
-        'Right-click a game counter’s plate',
-        'A game’s or an opponent’s counter on a plate of its own (a 🏦 Pot, the Boss’s HP): − 1, ＋ 1 and ✎ Set… (its new value, asked in the host panel)',
+        'Right-click a game token’s plate',
+        'A game’s or an opponent’s token on a plate of its own (a 🏦 Pot, the Boss’s HP): − 1, ＋ 1, ✎ Set… (its new value, asked in the host panel) and Hide from the plates (for this show)',
       ],
       [
         '🏦 on the tools row',
-        'The game’s counters without a plate on the stage at the moment (all of them in RPG and board game rounds, or while a clue is open): each one’s − 1, ＋ 1 and ✎ Set…. 👥 Players’ 🏦 The game has them too',
+        'The game’s tokens without a plate on the stage at the moment (all of them in RPG and board game rounds, or while a clue is open): each one’s − 1, ＋ 1, ✎ Set… and 👁 Show on the plates. 👥 Players’ 🏦 The game has them too',
       ],
       ['Space', 'Play / pause the slide’s video or audio'],
       ['← / →', 'Seek the media back / forward 5 s'],

@@ -9,7 +9,6 @@ import {
   type Action,
   type Dir8,
   type Game,
-  type InventoryEntry,
   type Position,
   type Screen,
   type ScreenRef,
@@ -37,6 +36,7 @@ import {
   override,
   partyOn,
   partyScreen,
+  pileElement,
   regroup,
   screenElements,
   splitParty,
@@ -48,26 +48,39 @@ import { applyScore, nameList, score } from '../../lib/session';
 import {
   addStat,
   clampStat,
-  currencyFields,
-  entryName,
   formatStat,
-  giveItem,
-  inventory,
-  itemDef,
+  lastAction,
   logged,
   setStat,
   counterName,
   gameFields,
   gamePlates,
-  statFields,
   statNumber,
-  statRoom,
-  transferEntry,
+  stepText,
+  tokenMax,
 } from '../../lib/toolset';
+import {
+  dropToken,
+  fullWords,
+  giveToken,
+  liveGame,
+  makeUpToken,
+  moveToken,
+  setShown,
+  setToken,
+  shownLabel,
+  spendToken,
+  takeToken,
+  tokenHeading,
+  tokenOf,
+  tokenRoom,
+  tokenWords,
+  uniqueSkip,
+} from '../../lib/tokens';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
 import { describeAction, needsPlayers, runAction, type CardOffer, type RunContext } from '../../lib/actions';
-import { itemSeenBy, itemWords, PANEL_VIEWER, panelViewer, STAGE_VIEWER, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
+import { authored, HOST_VIEWER, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { offerIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
@@ -602,32 +615,31 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
         return {};
       },
     });
-  } else if (role?.class === 'item' || role?.class === 'currency') {
+  } else if (role?.class === 'item') {
     // Who picks it up: the first one picked (it goes to one player); with nobody picked, a pile goes to the first one here
-    // with room for it.
-    const f = role.class === 'currency' ? (statFields(game).find((x) => x.id === role.field) ?? currencyFields(game)[0]) : undefined;
-    const picker = !picked && f ? (who.find((id) => statRoom(game, session, id, f) > 0) ?? who[0]) : who[0];
+    // with room for it. (One window: never skipping one for a 🔒 count viewers don't see, or the name would say they're
+    // full. Full, pickUp says so in masked words.)
+    const f = pileToken(game, session, el);
+    const room = (id: string) => (oneWindow && !statSeenBy(f!, PANEL_VIEWER, id)) || tokenRoom(game, session, id, f!) > 0;
+    const picker = !picked && f ? (who.find(room) ?? who[0]) : who[0];
     const pickerName = session.players.find((p) => p.id === picker)?.name ?? 'Nobody';
     const left = pileAmount(st, el);
-    // (Only what fits under their max, "🪙15 of 🪙30"; the rest stays on the screen.)
-    const fits = f && picker ? Math.min(left, statRoom(game, session, picker, f)) : left;
-    // (One window: a 🔒 secret item is "an item", and a 🔒 host-only currency's pile is the object, not how much fits.)
-    const what =
-      role.class === 'item'
-        ? oneWindow && !itemSeenBy(itemDef(game, role.item), PANEL_VIEWER)
-          ? itemWords(game, role.item, role.qty ?? 1, PANEL_VIEWER)
-          : count(role.qty ?? 1, itemDef(game, role.item)?.name ?? title)
-        : oneWindow && f && !statSeenBy(f, PANEL_VIEWER)
-          ? title
-          : f
-            ? fits > 0 && fits < left
-              ? `${formatStat(f, fits)} of ${formatStat(f, left)}`
-              : formatStat(f, left)
-            : String(left);
+    // (Only what fits under their max, "3 of 5 🪙 Gold"; the rest stays on the screen.)
+    const fits = f && picker ? Math.min(left, tokenRoom(game, session, picker, f)) : left;
+    // (One window: a 🔒 token's pile is "a token" or "some tokens", never how much fits.)
+    const what = !f
+      ? role.nothing
+        ? title
+        : pileWords({ ...MADE_UP, name: title }, left)
+      : oneWindow && !statSeenBy(f, PANEL_VIEWER, picker)
+        ? tokenWords(f, left, PANEL_VIEWER, picker)
+        : fits > 0 && fits < left
+          ? `${fits} of ${pileWords(f, left)}`
+          : pileWords(f, left);
     acts.push({
       id: 'pick',
       label: `✋ ${pickerName} picks up ${what}`,
-      ...(role.class === 'currency' && !f ? { disabled: true, title: 'Add a stat spent in shops in 📊 Stats & items first' } : {}),
+      ...(role.nothing ? { disabled: true, title: NOTHING_TO_GIVE } : {}),
       run: () => {
         if (!picker) return { text: 'Pick who picks it up' };
         const before = session.actionLog?.at(-1)?.id;
@@ -777,104 +789,118 @@ export function objectMenu(
   });
 }
 
-/** How much is in a pile of currency now (some may have been picked up already). */
+/** How many tokens are in a pile now (some may have been picked up already). */
 export function pileAmount(st: WorldState | undefined, el: SlideElement): number {
-  return st?.objects[el.id]?.amount ?? el.role?.amount ?? 0;
+  return Math.max(0, st?.objects[el.id]?.amount ?? el.role?.qty ?? 1);
+}
+
+/** What a pile that gives nothing says (an old pile of gold from a game that had no currency to give). */
+const NOTHING_TO_GIVE = 'This pile gives nothing: pick its token with ✎ Edit';
+
+/** A token made up for a pile with none picked, as its words say it before it's made (named after the object). */
+const MADE_UP: StatField = { id: '', name: '', type: 'number', audience: 'sheet' };
+
+/** `n` of token `f` in a pile, as the host reads it: one by its name ("🧪 Potion"), more with how many ("3 🧪 Potion"). */
+const pileWords = (f: StatField, n: number): string => (n === 1 ? tokenHeading(f) : tokenWords(f, n, HOST_VIEWER));
+
+/**
+ * The token a pile on a screen gives (💠 Tokens), as the show has it: the one it names, else none (a pile that gives
+ * nothing, or one with no token picked: a token made up for this show, named after the object).
+ */
+export function pileToken(game: Game, session: Session, el: SlideElement): StatField | undefined {
+  return el.role?.class === 'item' && !el.role.nothing ? tokenOf(game, session, el.role.item) : undefined;
 }
 
 /**
- * A player picks up an item or a pile of currency lying on a screen: it's theirs, and gone from the screen. Returns the
- * log line: in one window (`oneWindow`), a 🔒 secret item's says “an item”, and a 🔒 host-only currency's “a counter
- * changed”, with no amount (its step keeps both).
+ * A player picks up a pile of tokens lying on a screen: as many as they have room for (its max; a one-of-a-kind token
+ * someone else holds, none), the rest staying on the screen; it's gone once they have it all. A pile with no token picked
+ * gives a token made up for this show, named after the object. Returns what to tell the host: in one window
+ * (`oneWindow`) a 🔒 token's is "Bob picks up a token", with no amounts (its step keeps both words).
  */
 export function pickUp(game: Game, session: Session, st: WorldState, el: SlideElement, playerId: string, oneWindow = false): string {
   const role = el.role;
-  // Currency: only what fits under the player's max; the rest stays on the screen.
-  const f = role?.class === 'currency' ? (statFields(game).find((x) => x.id === role.field) ?? currencyFields(game)[0]) : undefined;
-  // (No currency in the game: nothing to give, so the pile stays where it is.)
-  if (role?.class === 'currency' && !f) return `${objectName(el)} gives no currency: add a stat spent in shops in 📊 Stats & items`;
+  const who = names(session, [playerId]);
+  const title = objectName(el);
+  const viewer = panelViewer(oneWindow);
+  // (A pile that gives nothing stays where it is, as it did before tokens.)
+  if (role?.class !== 'item' || role.nothing) return `${title} gives nothing: pick its token with ✎ Edit`;
+  const f = pileToken(game, session, el);
   const amount = pileAmount(st, el);
-  const fits = f ? Math.min(amount, statRoom(game, session, playerId, f)) : amount;
-  // What they got ("3 × Potion", "🪙10"), and the object's name when it says something else ("(Treasure)").
-  const got = f ? formatStat(f, amount) : role?.class === 'item' ? count(role.qty ?? 1, itemDef(game, role.item)?.name ?? objectName(el)) : objectName(el);
-  let text = `${names(session, [playerId])} picks up ${got}${got === objectName(el) ? '' : ` (${objectName(el)})`}`;
-  if (f && amount > 0 && fits <= 0)
-    // (One window, a 🔒 host-only currency: neither it nor its max, which would give their amount away.)
-    return oneWindow && !statSeenBy(f, PANEL_VIEWER)
-      ? `${names(session, [playerId])} can’t carry any more`
-      : `${names(session, [playerId])} can’t carry any more ${f.name} (at most ${formatStat(f, f.max ?? 0)})`;
-  if (f && fits < amount)
-    text = `${names(session, [playerId])} picks up ${formatStat(f, fits)} of ${objectName(el)} (the most they can carry): ${formatStat(f, amount - fits)} left`;
-  const quiet =
-    role?.class === 'item' && !itemSeenBy(itemDef(game, role.item), PANEL_VIEWER)
-      ? `${names(session, [playerId])} picks up ${itemWords(game, role.item, role.qty ?? 1, PANEL_VIEWER)}`
-      : f && !statSeenBy(f, PANEL_VIEWER)
-        ? `${names(session, [playerId])} picks up ${objectName(el)}: a counter changed`
-        : undefined;
+  if (f) {
+    const skip = uniqueSkip(liveGame(game, session), session, f, playerId, viewer);
+    if (skip) return skip;
+  }
+  const fits = f ? Math.min(amount, tokenRoom(game, session, playerId, f)) : amount;
+  if (f && amount > 0 && fits <= 0) return fullWords(f, who, viewer, playerId);
+  const got = pileWords(f ?? { ...MADE_UP, name: title }, fits);
+  // What they got ("3 🧪 Potion"), and the object's name when it says something else ("(Treasure)"); only part of it:
+  // what's left.
+  const text =
+    fits < amount
+      ? `${who} picks up ${got} of ${title} (the most they can carry): ${amount - fits} left`
+      : `${who} picks up ${got}${title === (f?.name ?? title) ? '' : ` (${title})`}`;
+  // (Its quiet words, kept, by the token as the game has it: a token shown on the plates now may be hidden again by the
+  // time a redo row or a toast says them.)
+  const hidden = !!f && !statSeenBy(authored(f), PANEL_VIEWER, playerId);
+  const quiet = hidden ? `${who} picks up ${tokenWords(authored(f), fits, PANEL_VIEWER, playerId)}` : undefined;
   logged(
     session,
     text,
     () => {
-      if (role?.class === 'item') giveItem(game, session, playerId, role.item ?? null, role.qty ?? 1, role.item ? undefined : objectName(el));
-      else if (f) addStat(game, session, playerId, f, fits);
-      if (f && fits < amount) override(st, el.id).amount = amount - fits;
+      const t = f ?? makeUpToken(session, title);
+      addStat(liveGame(game, session), session, playerId, t, fits, 'transfer');
+      if (fits < amount) override(st, el.id).amount = amount - fits;
       else override(st, el.id).taken = true;
     },
     undefined,
     quiet,
   );
   blip(app.live, 'pickUp');
-  return (oneWindow && quiet) || text;
-}
-
-/** "2 × Potion", or just "Potion". */
-export const count = (n: number, what: string) => (n > 1 ? `${n} × ${what}` : what);
-
-/**
- * A player gives `n` of an inventory entry to another player, as one step. Returns the log line (`hide`: one window,
- * where a secret item's line says “an item”, as its step does there).
- */
-export function giveEntry(game: Game, session: Session, from: string, to: string, entryId: string, n: number, hide = false): string | null {
-  const e = inventory(session, from).find((x) => x.id === entryId);
-  if (!e || from === to || !session.players.some((p) => p.id === to)) return null;
-  const say = (what: string) => `${names(session, [from])} gives ${what} to ${names(session, [to])}`;
-  const text = say(count(n, entryName(game, e)));
-  const quiet = itemSeenBy(itemDef(game, e.item), PANEL_VIEWER) ? undefined : say(itemWords(game, e.item, n, PANEL_VIEWER));
-  logged(session, text, () => transferEntry(session, from, to, entryId, n, game), undefined, quiet);
-  return (hide && quiet) || text;
+  return (oneWindow && !!f && !statSeenBy(f, PANEL_VIEWER, playerId) && quiet) || text;
 }
 
 /**
- * A player drops `n` of an inventory entry on the stage, as one step (it can be picked up again): at a spot on the
- * screen under it (dragged there), else next to them. Returns the log line.
+ * Give to…: a player gives `n` of their token `tokenId` to another (a drag between cards or plates, their chip's menu),
+ * as one step (tokens.ts moveToken: refused at the giver's min or the taker's max). Returns what to tell the host: the
+ * step's words (`hide`: one window, where a 🔒 token's say "a token"), or why it wasn't given; null for nothing to do.
  */
-export function dropEntry(game: Game, session: Session, playerId: string, entryId: string, n: number, at?: StagePoint, hide = false): string | null {
+export function giveTo(game: Game, session: Session, from: string, to: string, tokenId: string, n: number, hide = false): string | null {
+  const f = tokenOf(game, session, tokenId);
+  if (!f || from === to || !session.players.some((p) => p.id === to)) return null;
+  const before = lastAction(session)?.id;
+  const why = moveToken(game, session, from, to, f, n, panelViewer(hide));
+  if (why) return why;
+  const step = lastAction(session);
+  // (A 🔒 token shown on the plates now is named, as ⬇ Drop and ✋ Pick up do: the step's kept quiet words never name it.)
+  return step && step.id !== before ? (hide && !statSeenBy(f, PANEL_VIEWER, from) ? stepText(step, true) : step.text) : null;
+}
+
+/**
+ * ⬇ Drop here: a player drops `n` of their token on the stage, as one step (a pile anyone can pick up again): at a spot on
+ * the screen under it (dragged there), else next to them. Returns what to tell the host (`hide`: one window's words), or
+ * why not; null outside an RPG round.
+ */
+export function dropHere(game: Game, session: Session, playerId: string, tokenId: string, n: number, at?: StagePoint, hide = false): string | null {
   const { st } = rpgNow(game, session);
   const by = st?.positions[playerId];
-  const e = inventory(session, playerId).find((x) => x.id === entryId);
-  if (!st || !by || !e) return null;
-  const text = `${names(session, [playerId])} drops ${count(n, entryName(game, e))}`;
-  const quiet = itemSeenBy(itemDef(game, e.item), PANEL_VIEWER) ? undefined : `${names(session, [playerId])} drops ${itemWords(game, e.item, n, PANEL_VIEWER)}`;
-  logged(
+  const f = tokenOf(game, session, tokenId);
+  if (!st || !by || !f) return null;
+  const k = Math.max(1, Math.round(n) || 1);
+  return dropToken(
+    game,
     session,
-    text,
+    playerId,
+    f,
+    k,
     () => {
-      const el = droppedObject(game, { ...e, qty: n }, st, by);
+      const el = droppedObject(game, session, f, k, st, by);
       if (at) Object.assign(el, centredOn(at, el.w, el.h));
       const screen = at?.screen?.screen ?? by.screen;
       st.added[screen] ??= [];
       st.added[screen].push(el);
-      const list = session.inventories?.[playerId];
-      const i = list?.findIndex((x) => x.id === entryId) ?? -1;
-      if (list && i >= 0) {
-        if (list[i].qty > n) list[i].qty -= n;
-        else list.splice(i, 1);
-      }
     },
-    undefined,
-    quiet,
-  );
-  return (hide && quiet) || text;
+    { viewer: panelViewer(hide), hide },
+  ).text;
 }
 
 /** Make a party the one the audience follows and the pad moves. */
@@ -892,21 +918,60 @@ function spotNear(st: WorldState, by: Position, w: number, h: number): { x: numb
 }
 
 /**
- * An item a player drops on their screen (drop-to-add): its icon, or a label, with the item class so it can be
- * picked up. It lands next to them, clear of the avatars. A 🔒 secret one is on the stage, so it's “📦 🔒 an item”,
- * with no icon and not named.
+ * A pile of `n` of token `f` a player drops on their screen: its picture, or a label, with the 💠 Tokens class so it can
+ * be picked up. It lands next to them, clear of the avatars. A 🔒 one (by the stage's eyes) is on the stage, so it's
+ * "📦 🔒 a token", with no picture and not named.
  */
-export function droppedObject(game: Game, e: InventoryEntry, st: WorldState, by: Position): SlideElement {
-  const def = itemDef(game, e.item);
-  const size = 160;
-  const seen = itemSeenBy(def, STAGE_VIEWER);
-  const name = seen ? entryName(game, e) : `🔒 ${itemWords(game, e.item, e.qty, STAGE_VIEWER)}`;
-  const el: SlideElement =
-    def?.icon && seen ? newImageEl(def.icon, size, size) : { ...newTextEl(`📦 ${name}`), size: 44, uppercase: false, autoFit: true, w: 340, h: 90 };
+export function droppedObject(game: Game, session: Session, f: StatField, n: number, st: WorldState, by: Position): SlideElement {
+  const t = tokenOf(game, session, f.id) ?? f;
+  const el = pileLook(game, session, t, n);
   Object.assign(el, spotNear(st, by, el.w, el.h));
-  el.name = name;
-  el.role = { class: 'item', item: e.item ?? undefined, qty: e.qty };
+  el.role = { class: 'item', item: t.id, qty: n };
   return el;
+}
+
+/**
+ * How a pile of `n` of token `f` dropped during the show looks on the stage, as the show has the token now: its picture
+ * (or "📦 3 🧪 Potion"), or for a 🔒 one (by the stage's eyes) "📦 🔒 a token", not named. A new element, named so.
+ */
+export function pileLook(game: Game, session: Session, f: StatField, n: number): SlideElement {
+  return pileElement(tokenOf(game, session, f.id) ?? f, n);
+}
+
+/** A pile dropped during the show, as droppedPiles finds it: where it lies. */
+type DroppedPile = { st: WorldState; screen: string; id: string };
+
+/**
+ * The piles of token `id` dropped during the show (⬇ Drop here, a drag onto the stage) that still look as dropped (not
+ * renamed since): their look follows the token's when it's shown on or hidden from the plates (relookPiles).
+ */
+export function droppedPiles(game: Game, session: Session, id: string): DroppedPile[] {
+  const f = tokenOf(game, session, id);
+  if (!f) return [];
+  const out: DroppedPile[] = [];
+  for (const st of Object.values(session.worlds ?? {}))
+    for (const [screen, els] of Object.entries(st.added ?? {}))
+      for (const el of els)
+        if (el.role?.class === 'item' && el.role.item === id && !el.role.nothing && el.name === pileLook(game, session, f, el.role.qty ?? 1).name)
+          out.push({ st, screen, id: el.id });
+  return out;
+}
+
+/**
+ * Those piles (droppedPiles) made to look as the token is now, after 👁 Show on the plates or Hide from the plates (run
+ * inside that step): a 🔒 one hidden again is "📦 🔒 a token" on the stage, not its picture or name. Each keeps its place
+ * and what it gives; it reads as many as are left in it.
+ */
+export function relookPiles(game: Game, session: Session, piles: readonly DroppedPile[]): void {
+  for (const { st, screen, id } of piles) {
+    const els = st.added[screen];
+    const i = els?.findIndex((e) => e.id === id) ?? -1;
+    const el = els?.[i];
+    const f = el?.role?.class === 'item' ? tokenOf(game, session, el.role.item) : undefined;
+    if (!el || !f) continue;
+    const look = pileLook(game, session, f, el.role!.qty ?? 1);
+    els[i] = { ...look, id: el.id, x: el.x, y: el.y, role: el.role, ...(el.secret ? { secret: el.secret } : {}) };
+  }
 }
 
 /** The screen an object is on (authored or added) in the current world. */
@@ -964,77 +1029,74 @@ export async function droppedFile(game: Game, file: File, at: { x: number; y: nu
 
 export { findIn, focusRef, partyOn };
 
-// ---------- ± on a counter (a player's card, the plates' chips, the stage's menu, a player's menu) ----------
+// ---------- ± on a token (a player's card, the plates' chips, the stage's menu, a player's menu) ----------
 
-/** Whose a counter's change is, as its step says it: the player's (or team's) name, an opponent's, or none (the game's). */
+/**
+ * Add `delta` to a token, as one step (tokens.ts giveToken / takeToken): "Ann: Tickets +1", "Pot +50", "The Boss: HP −1"
+ * (`playerId`: GAME_OWNER, or any player, for a game or opponent token). In one window a 🔒 one's step says "Ann’s tokens
+ * changed". Nothing changed (at its limit, or one of a kind someone else holds): no step, and what to tell the host (by
+ * `viewer`'s eyes: a masked one isn't told the number); else null. Going down plays the hurt sound.
+ */
+export function bumpStat(game: Game, session: Session, playerId: string, f: StatField, delta: number, viewer: Viewer = PANEL_VIEWER): string | null {
+  if (!delta) return null;
+  return delta > 0 ? giveToken(game, session, playerId, f, delta, viewer, app.live) : takeToken(game, session, playerId, f, -delta, viewer, app.live);
+}
+
+/** Whose a stat's change is, as its step says it: the player's (or team's) name, an opponent's, or none (the game's). */
 function statWho(session: Session, playerId: string, f: StatField): string | undefined {
   if (f.owner) return f.owner === 'opponent' ? f.opponent || undefined : undefined;
   return session.players.find((p) => p.id === playerId)?.name;
 }
 
 /**
- * Add `delta` to a counter, as one step: "Ann: Tickets +1", "Pot +50", "The Boss: HP −1" (`playerId`: GAME_OWNER, or
- * any player, for a game or opponent counter). In one window a host-only one's step says "a counter changed". Nothing
- * changed (at its limit): no step, and what to tell the host (by `viewer`'s eyes: a masked one isn't told the number);
- * else null. A counter going down (not a currency) blips.
+ * ✎ Set… a token to `v` (within its min and max), or a stat (text, Yes/no, tags) to its new value, as one step: "Pot =
+ * 500"; "a token changed" for a 🔒 one in one window. Returns what to tell the host when it wasn't set (one of a kind
+ * someone else holds), else null.
  */
-export function bumpStat(game: Game, session: Session, playerId: string, f: StatField, delta: number, viewer: Viewer = PANEL_VIEWER): string | null {
-  let changed = 0;
-  const by = `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`;
-  const who = statWho(session, playerId, f);
-  const text = `${who ? `${who}: ` : ''}${f.name} ${by}`;
-  const quiet = statWords(f, by, PANEL_VIEWER, who, playerId);
-  logged(session, text, () => (changed = addStat(game, session, playerId, f, delta)), undefined, quiet === text ? undefined : quiet);
-  if (changed) {
-    if (delta < 0 && !f.currency) blip(app.live, 'hurt');
-    return null;
-  }
-  // (Past its limit already, as after a Buy anyway: says where it is. A host-only one, masked: not the number.)
-  const whose = who ? `${who}’s ${f.name}` : f.name;
-  const now = statNumber(game, session, playerId, f);
-  const lim = delta > 0 ? f.max : f.min;
-  if (!statSeenBy(f, viewer, playerId)) return `${whose} is at its ${delta > 0 ? 'max' : 'min'} already`;
-  return now === lim
-    ? `${whose} is already at its ${delta > 0 ? 'max' : 'min'} (${lim})`
-    : `${whose} is at ${now}, ${delta > 0 ? 'above its max' : 'below its min'} (${lim})`;
-}
-
-/** Set a counter to `v` (a number within its min and max), as one step: "Pot = 500"; "a counter changed" for a host-only one in one window. */
-export function setStatNow(game: Game, session: Session, playerId: string, f: StatField, v: StatValue): void {
-  const value = clampStat(f, f.type === 'number' ? Number(v) : v);
+export function setStatNow(game: Game, session: Session, playerId: string, f: StatField, v: StatValue, viewer: Viewer = PANEL_VIEWER): string | null {
+  if (f.type === 'number') return setToken(game, session, playerId, f, Number(v), viewer);
+  const value = clampStat(f, v);
   const to = `= ${Array.isArray(value) ? value.join(', ') : value}`;
   const who = statWho(session, playerId, f);
   const text = `${who ? `${who}: ` : ''}${f.name} ${to}`;
   const quiet = statWords(f, to, PANEL_VIEWER, who, playerId);
   logged(session, text, () => setStat(session, playerId, f, value), undefined, quiet === text ? undefined : quiet);
+  return null;
 }
 
 /**
- * ⇄ Convert (👥 Players): `amt` of each of `ids`' score into the currency `cf` (`toCurrency`), or back into the score,
- * as one step for them all. Score → currency: a player with less score than that is left out, and only what fits under
- * the currency's max goes (the rest stays as score). Currency → score: never below its min (a player without that much
- * is left out). A 🔒 host-only currency's step and points say "a counter changed" in one window, and what it tells the
- * host (by `viewer`'s eyes) gives no amount of it. Returns what to tell the host (null: all of it done, nothing to say).
+ * ⇄ Convert (👥 Players): `amt` of each of `ids`' score into token `cf` (`toToken`: any token the players hold), or back
+ * into the score, as one step for them all. Score → token: a player with less score than that is left out, and only
+ * what fits under the token's max goes (the rest stays as score). Token → score: never below its min (a player without
+ * that much is left out). A 🔒 token's step and points say "a token changed" in one window, and what it tells the host
+ * (by `viewer`'s eyes) gives no amount of it. Returns what to tell the host (null: all of it done, nothing to say).
  */
-export function convertNow(game: Game, session: Session, ids: string[], cf: StatField, amt: number, toCurrency: boolean, viewer: Viewer): string | null {
+export function convertNow(game: Game, session: Session, ids: string[], cf: StatField, amt: number, toToken: boolean, viewer: Viewer): string | null {
   const want = Math.abs(Math.round(amt));
   if (!want || !ids.length) return null;
+  const live = liveGame(game, session);
   const sym = game.settings.currencySymbol;
   const notes: string[] = [];
   const going: { id: string; name: string; n: number }[] = [];
+  const most = formatStat(cf, tokenMax(cf) ?? 0);
   for (const id of ids) {
     const name = session.players.find((p) => p.id === id)?.name;
     if (!name) continue;
     const quiet = !statSeenBy(cf, viewer, id);
-    if (toCurrency) {
+    if (toToken) {
       const have = score(session, id);
       if (have < want) {
         notes.push(`${name} only has ${formatPoints(have, sym)}`);
         continue;
       }
-      const room = statRoom(game, session, id, cf);
+      const room = tokenRoom(game, session, id, cf);
       if (room <= 0) {
-        notes.push(quiet ? `${name} has no room for more` : `${name}’s ${cf.name} is full (${formatStat(cf, cf.max ?? 0)} at most)`);
+        notes.push(quiet ? `${name} can’t take more of that` : `${name}’s ${cf.name} is full (${most} at most)`);
+        continue;
+      }
+      // One of a kind nobody holds yet: the first one picked gets it, the others keep their score (as a reward skips it).
+      if (cf.unique && !cf.owner && going.length) {
+        notes.push(quiet || !statSeenBy(cf, viewer, going[0].id) ? `${name}: a token: not given` : `${going[0].name} has ${cf.name}: not given`);
         continue;
       }
       const n = Math.min(want, room);
@@ -1042,11 +1104,11 @@ export function convertNow(game: Game, session: Session, ids: string[], cf: Stat
         notes.push(
           quiet
             ? `Only part of it fit for ${name}: the rest stays as score`
-            : `Only ${formatStat(cf, n)} fit for ${name} (${cf.name} goes up to ${formatStat(cf, cf.max ?? 0)}): the rest stays as score`,
+            : `Only ${formatStat(cf, n)} fit for ${name} (${cf.name} goes up to ${most}): the rest stays as score`,
         );
       going.push({ id, name, n });
     } else {
-      const have = statNumber(game, session, id, cf) - Math.max(0, cf.min ?? 0);
+      const have = statNumber(live, session, id, cf) - Math.max(0, cf.min ?? 0);
       if (have < want) {
         notes.push(quiet ? `${name} doesn’t have that much to convert` : `${name} only has ${formatStat(cf, Math.max(0, have))} to convert`);
         continue;
@@ -1055,25 +1117,24 @@ export function convertNow(game: Game, session: Session, ids: string[], cf: Stat
     }
   }
   if (!going.length) return notes.join(' · ') || null;
-  const hidden = !statSeenBy(cf, PANEL_VIEWER, going[0].id);
+  // (Kept, so by the token as the game has it: see tokens.ts bump.)
+  const hidden = !statSeenBy(authored(cf), PANEL_VIEWER, going[0].id);
   const pts = (n: number) => formatPoints(n, sym);
-  const text = going
-    .map((x) => (toCurrency ? `${x.name}: ${pts(x.n)} score → ${formatStat(cf, x.n)}` : `${x.name}: ${formatStat(cf, x.n)} → score`))
-    .join(' · ');
+  const text = going.map((x) => (toToken ? `${x.name}: ${pts(x.n)} score → ${formatStat(cf, x.n)}` : `${x.name}: ${formatStat(cf, x.n)} → score`)).join(' · ');
   const quiet = going
-    .map((x) => (toCurrency ? `${x.name}: ${pts(x.n)} score converted, a counter changed` : `${x.name}: a counter changed, converted to score`))
+    .map((x) => (toToken ? `${x.name}: ${pts(x.n)} score converted, a token changed` : `${x.name}: a token changed, converted to score`))
     .join(' · ');
   logged(
     session,
     text,
     () => {
       for (const x of going) {
-        if (toCurrency) {
-          for (const e of applyScore(session, game, [x.id], -x.n, `Converted to ${cf.name}`)) if (hidden) e.quiet = 'Converted: a counter changed';
-          addStat(game, session, x.id, cf, x.n);
+        if (toToken) {
+          for (const e of applyScore(session, game, [x.id], -x.n, `Converted to ${cf.name}`)) if (hidden) e.quiet = 'Converted: a token changed';
+          addStat(live, session, x.id, cf, x.n, 'convert');
         } else {
-          addStat(game, session, x.id, cf, -x.n);
-          for (const e of applyScore(session, game, [x.id], x.n, `Converted from ${cf.name}`)) if (hidden) e.quiet = 'Converted: a counter changed';
+          addStat(live, session, x.id, cf, -x.n, 'convert');
+          for (const e of applyScore(session, game, [x.id], x.n, `Converted from ${cf.name}`)) if (hidden) e.quiet = 'Converted: a token changed';
         }
       }
     },
@@ -1084,23 +1145,25 @@ export function convertNow(game: Game, session: Session, ids: string[], cf: Stat
 }
 
 /**
- * The game's and opponents' number counters, each a chip with − / ＋ on the tools row (one value each, nobody to pick).
- * In one window (`oneWindow`: the panel's on stream) never a host-only one: no chip at all, not even masked.
+ * The game's and opponents' tokens, as the show has them (liveGame), each a chip with − / ＋ on the tools row (one value
+ * each, nobody to pick). In one window (`oneWindow`: the panel's on stream) never a 🔒 one: no chip at all, not even
+ * masked.
  */
-export function counterChips(game: Game, oneWindow: boolean): StatField[] {
-  return gameFields(game).filter((f) => f.type === 'number' && statSeenBy(f, panelViewer(oneWindow), GAME_OWNER));
+export function counterChips(game: Game, session: Session | null | undefined, oneWindow: boolean): StatField[] {
+  return gameFields(liveGame(game, session)).filter((f) => f.type === 'number' && statSeenBy(f, panelViewer(oneWindow), GAME_OWNER));
 }
 
-/** A counter as its menus and chips head it: its symbol (an emoji, not a "$"), then its name ("🎟 Tickets", "The Boss: HP"). Never its value. */
-export const counterHeading = (f: StatField): string => `${f.symbol && !/^[\p{L}\p{N}\p{Sc}]/u.test(f.symbol) ? `${f.symbol} ` : ''}${counterName(f)}`;
+/** A token as its menus and chips head it: its symbol (an emoji, not a "$"), then its name ("🎟 Tickets", "The Boss: HP"). Never its value. */
+export const counterHeading = (f: StatField): string => tokenHeading(f);
 
 /**
- * The one verb set for a counter, wherever it's changed from (a game plate's menu, the tools row's 🏦 chip, a player's
- * menu): its heading, − 1, ＋ 1 and ✎ Set… (`set`: its new value, asked in the panel's strip; left out: no ✎ Set…).
- * `who`: the player whose counter it is, or GAME_OWNER for a game's or opponent's. Each is one step (bumpStat), and the
- * words never give the value (the menu is on stream in one window).
+ * The one verb set for a token, wherever it's changed from (a game plate's menu, the tools row's 🏦 chip, a player's
+ * menu): its heading, − 1, ＋ 1 and ✎ Set… (`set`: its new value, asked in the panel's strip; left out: no ✎ Set…), and
+ * with `show`, 👁 Show on the plates / Hide from the plates (for this show: tokens.ts setShown). `who`: the player whose
+ * token it is, or GAME_OWNER for a game's or opponent's. Each is one step, and the words never give the value (the menu
+ * is on stream in one window).
  */
-export function counterVerbs(game: Game, session: Session, f: StatField, who: string, viewer: Viewer, set?: () => void): MenuEntry[] {
+export function counterVerbs(game: Game, session: Session, f: StatField, who: string, viewer: Viewer, set?: () => void, show = false): MenuEntry[] {
   const name = counterName(f);
   const bump = (d: number) => () => {
     const said = bumpStat(game, session, who, f, d, viewer);
@@ -1111,42 +1174,71 @@ export function counterVerbs(game: Game, session: Session, f: StatField, who: st
     { label: '− 1', hint: `One less (${name})`, onclick: bump(-1) },
     { label: '＋ 1', hint: `One more (${name})`, onclick: bump(1) },
     ...(set ? [{ label: '✎ Set…', hint: 'Its new value, asked in the host panel', onclick: set }] : []),
+    ...(show ? showItems(game, session, f.id) : []),
   ];
 }
 
-/** A counter's verbs on one line of a menu (a player's menu, with a counter or two each: it stays short). */
+/**
+ * 👁 Show on the plates / Hide from the plates for token `id`, as a menu offers it: none with "Nothing but the score"
+ * (the plates show no token then, so a 🔒 one would be unmasked on the sheet and phones for nothing), unless it's shown
+ * already (it can be hidden again).
+ */
+export function showItems(game: Game, session: Session, id: string): MenuItem[] {
+  return game.settings.plates === 'none' && session.shown?.[id] !== true ? [] : [showItem(game, session, id)];
+}
+
+/**
+ * 👁 Show on the plates / Hide from the plates for token `id` (for this show, every holder: one step). A 🔒 one shown is
+ * seen on the plates and the player sheet until it's hidden again.
+ */
+export function showItem(game: Game, session: Session, id: string): MenuItem {
+  const label = shownLabel(game, session, id);
+  const on = label !== '👁 Show on the plates';
+  return {
+    label,
+    hint: on ? 'Off the plates for the rest of this show (Undo puts it back)' : 'On the plates for every holder, for this show (it’s never saved to the game)',
+    // (Piles of it dropped during the show look as it does now, in the same step.)
+    onclick: () => {
+      const piles = droppedPiles(game, session, id);
+      void setShown(game, session, id, !on, () => relookPiles(game, session, piles));
+    },
+  };
+}
+
+/** A token's verbs on one line of a menu (a player's menu, with a token or two each: it stays short). */
 export function counterRow(game: Game, session: Session, f: StatField, who: string, viewer: Viewer, set?: () => void): MenuEntry {
   return { row: counterHeading(f), items: counterVerbs(game, session, f, who, viewer, set).filter((e): e is MenuItem => 'label' in e) };
 }
 
 /**
- * A game or opponent counter's menu (its plate on the stage, right-clicked; the tools row's 🏦 chip): counterVerbs. None
- * for a host-only one in one window.
+ * A game or opponent token's menu (its plate on the stage, right-clicked; the tools row's 🏦 chip): counterVerbs, with
+ * 👁 Show on the plates / Hide from the plates. None for a 🔒 one in one window.
  */
 export function counterMenu(game: Game, session: Session, f: StatField, oneWindow: boolean, set: () => void): MenuEntry[] {
-  if (f.type !== 'number' || !statSeenBy(f, panelViewer(oneWindow), GAME_OWNER)) return [];
-  return counterVerbs(game, session, f, GAME_OWNER, panelViewer(oneWindow), set);
+  const t = tokenOf(game, session, f.id) ?? f;
+  if (t.type !== 'number' || !statSeenBy(t, panelViewer(oneWindow), GAME_OWNER)) return [];
+  return counterVerbs(game, session, t, GAME_OWNER, panelViewer(oneWindow), set, true);
 }
 
 /**
- * The game's and opponents' counters the tools row's one 🏦 chip holds: counterChips without those whose plate is on
- * the host's stage now (`onStage`: ScoreBar's hostPlates; their plate's menu has the same verbs). A plated one keeps
- * its place on the chip while no plate is drawn (an RPG or board game round, a clue, the score bar hidden).
+ * The game's and opponents' tokens the tools row's one 🏦 chip holds: counterChips without those whose plate is on the
+ * host's stage now (`onStage`: ScoreBar's hostPlates; their plate's menu has the same verbs). A plated one keeps its
+ * place on the chip while no plate is drawn (an RPG or board game round, a clue, the score bar hidden).
  */
-export function chipCounters(game: Game, oneWindow: boolean, onStage: readonly string[] = []): StatField[] {
-  const plated = new Set(gamePlates(game).map((f) => f.id));
-  return counterChips(game, oneWindow).filter((f) => !(plated.has(f.id) && onStage.includes(f.id)));
+export function chipCounters(game: Game, session: Session | null | undefined, oneWindow: boolean, onStage: readonly string[] = []): StatField[] {
+  const plated = new Set(gamePlates(game, session ?? undefined).map((f) => f.id));
+  return counterChips(game, session, oneWindow).filter((f) => !(plated.has(f.id) && onStage.includes(f.id)));
 }
 
-// ---------- An item's Use (a player's card, a player's menu), in every round ----------
+// ---------- ▶ Spend a token (a player's card, a player's menu), in every round ----------
 
-/** Where an item's Use runs: an RPG round's world (moves, reveals), a board game's board (sends), else neither. */
+/** Where a token's ▶ Spend runs: an RPG round's world (moves, reveals), a board game's board (sends), else neither. */
 export interface UseWhere {
   world?: World;
   st?: WorldState;
   board?: BoardGameRound;
   bs?: BoardGameState;
-  /** One window: its steps and what it says never name a 🔒 secret item. */
+  /** One window: its steps and what it says never name a 🔒 token. */
   hide: boolean;
   selected: string[];
   /** Each player is a team (the 🎯 wheel is "Pick a team"). */
@@ -1156,25 +1248,15 @@ export interface UseWhere {
 }
 
 /**
- * Player `playerId` uses inventory entry `entryId`: its item's actions run, as one undoable step that also uses it up
- * (a worn item stays), only when it did something. Outside an RPG round there's no world: a stat, item, score, sound,
- * wheel or dice action works, a move or a reveal says it needs one (and the item is kept). Returns what to tell the host.
+ * ▶ Spend 1 (▶ Use for kept gear): player `playerId` spends token `tokenId` and what "Spending one does…" runs, as one
+ * undoable step (tokens.ts spendToken: refunded when it did nothing). Outside an RPG round there's no world: a token,
+ * score, sound, wheel or dice action works, a move or a reveal says it needs one (and it's kept). Returns what to tell
+ * the host.
  */
-export function useEntry(game: Game, session: Session, playerId: string, entryId: string, w: UseWhere): string | null {
-  const name = names(session, [playerId]);
-  const e = inventory(session, playerId).find((x) => x.id === entryId);
-  const def = itemDef(game, e?.item);
-  if (!e || !def?.onUse?.length) return null;
-  const actions = def.onUse;
-  const secret = !itemSeenBy(def, PANEL_VIEWER, playerId);
-  const quietly = itemWords(game, def.id, 1, PANEL_VIEWER, undefined, playerId);
-  // (A 🤫 card it offers counts as using it: the host sends it from the offer.)
-  let offered = false;
-  const offer = offerIn(session);
-  // "The party" is the party the player using it is in (where they are), not the one viewers follow.
-  const ctx: RunContext = {
-    game,
-    session,
+export function useToken(game: Game, session: Session, playerId: string, tokenId: string, w: UseWhere): string | null {
+  const f = tokenOf(game, session, tokenId);
+  if (!f) return null;
+  return spendToken(game, session, playerId, f, {
     live: app.live,
     world: w.world,
     st: w.st,
@@ -1182,45 +1264,8 @@ export function useEntry(game: Game, session: Session, playerId: string, entryId
     bs: w.bs,
     hide: w.hide,
     selected: w.selected,
-    chosen: [playerId],
     teams: w.teams,
-    at: w.st?.positions[playerId]?.screen,
-    offerCard: (o: CardOffer) => ((offered = true), offer(o)),
-    // (Using an item is spending: a counter that never goes down from play still goes down.)
-    source: 'spend',
-  };
-  let said: string[] = [];
-  let did = false;
-  // One undoable step: what it does, and using it up (only when it did something: "Pick who it's for first" keeps it).
-  // (A secret item's says “an item” in one window.)
-  logged(
-    session,
-    `${name} uses ${def.name}`,
-    () => {
-      const before = JSON.stringify([session, app.live]);
-      // (Its steps and points say it both ways, for one window: a secret item, a secret item it gives or takes, and in a
-      // board game a Send to a secret space, never by name.)
-      said = actions.map((a) => {
-        const text = `${name} uses ${def.name}: ${describeAction(game, a, 'use', w.teams)}`;
-        const quiet = `${name} uses ${quietly}: ${describeAction(game, a, 'use', w.teams, w.bs, true)}`;
-        return runAction(ctx, a, text, quiet === text ? undefined : quiet);
-      });
-      did = offered || JSON.stringify([session, app.live]) !== before;
-      if (did && !def.wearable) {
-        const list = session.inventories?.[playerId];
-        const i = list?.findIndex((x) => x.id === entryId) ?? -1;
-        if (list && i >= 0) {
-          if (list[i].qty > 1) list[i].qty--;
-          else list.splice(i, 1);
-        }
-      }
-    },
-    undefined,
-    secret ? `${name} uses ${quietly}` : undefined,
-  );
-  // Nothing changed (HP already full, nobody picked…): say so, as it isn't used up. (Notes only remind the host.)
-  const idle = !did && actions.some((a) => a.do !== 'note');
-  // (A secret item, masked: what it did isn't said on stream either.)
-  if (!itemSeenBy(def, w.viewer, playerId)) return idle ? `It did nothing${def.wearable ? '' : `, so ${name} keeps it`}` : `${name} used ${quietly}`;
-  return idle ? `${def.name} did nothing${def.wearable ? '' : `, so ${name} keeps it`} (${said.join(' · ')})` : said.join(' · ');
+    viewer: w.viewer,
+    offerCard: offerIn(session),
+  });
 }

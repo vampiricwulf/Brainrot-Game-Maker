@@ -24,6 +24,7 @@
     onreject,
     onkick,
     onlock,
+    lockHint = false,
     onkickmember,
     onmove,
     notBack = [],
@@ -39,6 +40,8 @@
     onreject: (conn: string) => void;
     onkick: (seatId: string, free?: boolean) => void;
     onlock: (on: boolean) => void;
+    /** 🔒 Lock seats is worth a hint by its box (phonesheet.ts lockSeatsHint): the game has holder-only tokens. */
+    lockHint?: boolean;
     /** Teams: take one person off their team / put them on another. */
     onkickmember: (seatId: string, member: string, name: string) => void;
     onmove: (member: string, seatId: string, name: string) => void;
@@ -151,7 +154,7 @@
             >
           </div>
         {/if}
-        <PhoneList {session} {max} {onadd} {onreject} {onkick} {onlock} teams={!!settings.buzzTeams} {onkickmember} {onmove} />
+        <PhoneList {session} {max} {onadd} {onreject} {onkick} {onlock} {lockHint} teams={!!settings.buzzTeams} {onkickmember} {onmove} />
       {/if}
       <BuzzerOptions {settings} {onset} compact />
     </div>

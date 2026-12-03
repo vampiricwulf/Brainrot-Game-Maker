@@ -1,0 +1,395 @@
+// 💠 Tokens (tokens spec §4): anything someone has a count of (Tickets, Lives, Gold, the Pot, Potions, a Helmet, Mario).
+// The one way in for every screen: what a show's tokens are (liveGame: made up during it, shown or hidden on the plates),
+// how many someone holds and wears, and the host's verbs on them, each one undoable step whose words never name a 🔒
+// token in one window. Every token is a number stat (StatField), kept in Session.stats like any other; the UI never asks
+// what a token used to be. Built on toolset.ts (the store) and actions.ts (what spending one runs).
+import { type Id, type Game, type Session, type StatField } from './model';
+import { blip, type Live } from './live';
+import { describeAction, runAction, type CardOffer, type RunContext } from './actions';
+import { hurts } from './rules';
+import {
+  addStat,
+  chipAtZero,
+  clampStat,
+  formatStat,
+  holderName,
+  logged,
+  playerTokens,
+  playStep,
+  setStat,
+  setWorn,
+  statFields,
+  statNumber,
+  statRoom,
+  stepping,
+  tokenMax,
+  uniqueHolder,
+  wornCount,
+} from './toolset';
+import {
+  authored,
+  baseGame,
+  liveGame,
+  maskedTokenLabel,
+  PANEL_VIEWER,
+  STAGE_VIEWER,
+  statSeenBy,
+  statWords,
+  tokenHeading,
+  tokenWords,
+  type Viewer,
+} from './visibility';
+
+export { authored, liveGame, maskedTokenLabel, revealedOnPlates, shownChoice, tokenFields, tokenHeading, tokenWords } from './visibility';
+export { chipAtZero, setShown, setWorn, tokenMax, uniqueHolder, uniqueSkip, wornCount, wornTokens } from './toolset';
+
+/** A token as the show has it (liveGame): the game's or one made up during it. */
+export function tokenOf(game: Game, session: Session | null | undefined, id: Id | null | undefined): StatField | undefined {
+  return id ? statFields(liveGame(game, session)).find((f) => f.id === id && f.type === 'number') : undefined;
+}
+
+/** How many of token `f` player `playerId` holds (a game's or an opponent's: its one value). */
+export function tokenCount(game: Game, session: Session, playerId: string, f: StatField): number {
+  return statNumber(liveGame(game, session), session, playerId, f);
+}
+
+/**
+ * Whether a player's chip for token `f` is listed (their card, their menu): a plain count always (🎟 0); one held like a
+ * thing (a Potion, a Helmet, Mario), or made up during the show, only while they hold some. `oneWindow` (the panel's on
+ * stream): a 🔒 one always, so whether it's listed never says they hold some.
+ */
+export function chipShown(game: Game, session: Session, playerId: string, f: StatField, oneWindow = false): boolean {
+  if (oneWindow && !statSeenBy(f, PANEL_VIEWER, playerId)) return true;
+  return tokenCount(game, session, playerId, f) !== 0 || (chipAtZero(f) && !session.madeUp?.some((m) => m.id === f.id));
+}
+
+/**
+ * What a token chip's menu and face go by (greyed items, "Give to Bob…" asking how many, the chip dragging), from how
+ * many they hold (`n`) and wear (`worn`). For a chip `masked` on stream (one window, a 🔒 one): never its count, so none
+ * of them tells 0, 1 or more, nor how many are worn (an action with none to move says so, in masked words).
+ */
+export function chipFacts(
+  n: number,
+  worn: number,
+  masked: boolean,
+  unique = false,
+): { none: boolean; allWorn: boolean; noneWorn: boolean; many: boolean; drags: boolean } {
+  // (Nor what kind it is: one of a kind asks how many too.)
+  if (masked) return { none: false, allWorn: false, noneWorn: false, many: true, drags: true };
+  return { none: n < 1, allWorn: worn >= n, noneWorn: worn < 1, many: n > 1 && !unique, drags: n > 0 };
+}
+
+/** How many of token `f` a player can still take: up to its max, and none of a one-of-a-kind token someone else holds. */
+export function tokenRoom(game: Game, session: Session, playerId: string, f: StatField): number {
+  const live = liveGame(game, session);
+  return uniqueHolder(live, session, f, playerId) ? 0 : statRoom(live, session, playerId, f);
+}
+
+/** Whether token `id` is on the plates now, as the show has it (the 👁 menu's word: Show on the plates or Hide from them). */
+export function onPlatesNow(game: Game, session: Session, id: Id): boolean {
+  return !!tokenOf(game, session, id)?.onPlates;
+}
+
+/** The 👁 menu item for token `id`: "👁 Show on the plates" when it isn't on them now, else "Hide from the plates". */
+export const shownLabel = (game: Game, session: Session, id: Id): string => (onPlatesNow(game, session, id) ? 'Hide from the plates' : '👁 Show on the plates');
+
+/**
+ * A token made up during the show (＋ Token…, "something new"): the one already made up with that name, else a new one
+ * (id `mu_…`, a player's token everyone sees on the player sheet, not on the plates). Only for this show: never written
+ * to the game. (Run inside the step that gives it.)
+ */
+export function makeUpToken(session: Session, name: string, symbol?: string): StatField {
+  const named = name.trim() || 'Something';
+  const had = session.madeUp?.find((f) => f.name === named);
+  if (had) return had;
+  const ids = new Set((session.madeUp ?? []).map((f) => f.id));
+  let n = 1;
+  while (ids.has(`mu_${n}`)) n++;
+  const f: StatField = { id: `mu_${n}`, name: named, type: 'number', start: 0, min: 0, audience: 'sheet', display: 'counter', ...(symbol ? { symbol } : {}) };
+  session.madeUp = [...(session.madeUp ?? []), f];
+  return session.madeUp.at(-1)!;
+}
+
+// (A holder taken out of the game too: they keep what they hold, see uniqueHolder.)
+const nameOf = (session: Session, id: string): string => holderName(session, id);
+
+/** Whose a token's change is, as its step says it: the player's (or team's) name, an opponent's, or none (the game's). */
+function whose(session: Session, playerId: string, f: StatField): string | undefined {
+  if (f.owner) return f.owner === 'opponent' ? f.opponent || undefined : undefined;
+  return session.players.find((p) => p.id === playerId)?.name;
+}
+
+/**
+ * Why `who` can't take more of token `f`: "Ann can’t carry any more Gold (at most 50)", or for one `viewer` doesn't see,
+ * "Ann can’t take more of that" (neither the token nor its max, which would give their count away).
+ */
+export function fullWords(f: StatField, who: string, viewer: Viewer, playerId?: string): string {
+  return statSeenBy(f, viewer, playerId)
+    ? `${who} can’t carry any more ${f.name} (at most ${formatStat(f, tokenMax(f) ?? 0)})`
+    : `${who} can’t take more of that`;
+}
+
+/** Why `who` can't give or spend `n` of token `f` (they have `have`, down to `lo`): masked for one `viewer` doesn't see. */
+function shortWords(f: StatField, who: string, n: number, have: number, lo: number, viewer: Viewer, playerId: string, verb: string): string {
+  if (!statSeenBy(f, viewer, playerId)) return `${who} doesn’t have that many`;
+  return have <= lo ? `${who} has no ${tokenHeading(f)} to ${verb}` : `${who} has only ${have - lo} ${tokenHeading(f)} to ${verb}, not ${n}`;
+}
+
+/**
+ * A one-of-a-kind token someone else holds, as the host's own ＋ or a drag offers it (tokens spec §4): "Bob has Mario:
+ * move to Ann?" (in `viewer`'s words: "Bob has 🔒 Token 1: move to Ann?"), with who holds it. Null when it's free (then
+ * giveToken gives it); on a yes, moveToken from `from` is the one step.
+ */
+export function uniqueOffer(game: Game, session: Session, f: StatField, to: string, viewer: Viewer = PANEL_VIEWER): { from: string; text: string } | null {
+  const live = liveGame(game, session);
+  const from = uniqueHolder(live, session, f, to);
+  // (Held by someone taken out of the game: never taken from them, so no offer; giveToken says it isn't given.)
+  if (!from || !session.players.some((p) => p.id === from)) return null;
+  // (A 🔒 one: never who holds it, as bump says "Someone has that token".)
+  if (!statSeenBy(f, viewer, from))
+    return { from, text: `Someone else has ${maskedTokenLabel(live, f, viewer, f.name, from)}: move it to ${nameOf(session, to)}?` };
+  return { from, text: `${nameOf(session, from)} has ${f.name}: move to ${nameOf(session, to)}?` };
+}
+
+/**
+ * The host's own ＋ or − on a token (a chip, a card, a plate's menu), as one step: "Ann: Tickets +1", "Pot +50" (`playerId`:
+ * GAME_OWNER, or any player, for a game or opponent token); in one window a 🔒 one's step says "Ann’s tokens changed".
+ * Past "never goes down from play", never past its min or max; one of a kind someone else holds isn't given (see
+ * uniqueOffer). Nothing changed: no step, and what to tell the host (by `viewer`'s eyes: a masked one isn't told the
+ * number); else null. Going down plays the hurt sound (`live`).
+ */
+export function giveToken(game: Game, session: Session, playerId: string, f: StatField, n = 1, viewer: Viewer = PANEL_VIEWER, live?: Live): string | null {
+  return bump(game, session, playerId, f, Math.abs(n), viewer, live);
+}
+
+/** The host's own − on a token: giveToken the other way (the ones not worn go first). */
+export function takeToken(game: Game, session: Session, playerId: string, f: StatField, n = 1, viewer: Viewer = PANEL_VIEWER, live?: Live): string | null {
+  return bump(game, session, playerId, f, -Math.abs(n), viewer, live);
+}
+
+function bump(game: Game, session: Session, playerId: string, f: StatField, delta: number, viewer: Viewer, live?: Live): string | null {
+  const g = liveGame(game, session);
+  const who = whose(session, playerId, f);
+  if (delta > 0) {
+    const holder = uniqueHolder(g, session, f, playerId);
+    if (holder) return `${statSeenBy(f, viewer, holder) ? `${nameOf(session, holder)} has ${f.name}` : 'Someone has that token'}: not given`;
+  }
+  let changed = 0;
+  const by = `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`;
+  const text = `${who ? `${who}: ` : ''}${f.name} ${by}`;
+  // (A step's quiet words by the token as the game has it: kept, they may be said after it's hidden again.)
+  const quiet = statWords(authored(f), by, PANEL_VIEWER, who, playerId);
+  logged(session, text, () => (changed = addStat(g, session, playerId, f, delta, 'host')), undefined, quiet === text ? undefined : quiet);
+  if (changed) {
+    // (Not for a token viewers don't see: the sound would tell them a hidden one just went down.)
+    if (changed < 0 && live && hurts('host') && statSeenBy(statFields(g).find((x) => x.id === f.id) ?? f, STAGE_VIEWER, playerId)) blip(live, 'hurt');
+    return null;
+  }
+  // (Past its limit already, as after a Buy anyway: says where it is. A 🔒 one, masked: not the number.)
+  const name = who ? `${who}’s ${f.name}` : f.name;
+  const now = statNumber(g, session, playerId, f);
+  const lim = delta > 0 ? tokenMax(f) : f.min;
+  // (Masked: neither its name, nor the number, nor that it's at its min or max, which would give the count away: a min is
+  // nearly always 0, and one of a kind's max says they hold it.)
+  // (An opponent's: never whose, as the panel's "🔒 Token 2" for it doesn't say.)
+  if (!statSeenBy(f, viewer, playerId))
+    return delta > 0 ? (who && !f.owner ? fullWords(f, who, viewer, playerId) : 'That token can’t take more') : 'Nothing changed';
+  return now === lim
+    ? `${name} is already at its ${delta > 0 ? 'max' : 'min'} (${lim})`
+    : `${name} is at ${now}, ${delta > 0 ? 'above its max' : 'below its min'} (${lim})`;
+}
+
+/**
+ * ✎ Set… a token to `v` (within its min and max; one of a kind: 0 or 1), as one step: "Pot = 500", "a token changed" for
+ * a 🔒 one in one window. One of a kind someone else holds isn't set to 1 (what to tell the host); else null.
+ */
+export function setToken(game: Game, session: Session, playerId: string, f: StatField, v: number, viewer: Viewer = PANEL_VIEWER): string | null {
+  const g = liveGame(game, session);
+  const value = Number(clampStat(f, Number(v) || 0));
+  const holder = value > 0 ? uniqueHolder(g, session, f, playerId) : undefined;
+  if (holder) return `${statSeenBy(f, viewer, holder) ? `${nameOf(session, holder)} has ${f.name}` : 'Someone has that token'}: not given`;
+  const to = `= ${value}`;
+  const who = whose(session, playerId, f);
+  const text = `${who ? `${who}: ` : ''}${f.name} ${to}`;
+  const quiet = statWords(authored(f), to, PANEL_VIEWER, who, playerId);
+  logged(session, text, () => setStat(session, playerId, f, value), undefined, quiet === text ? undefined : quiet);
+  return null;
+}
+
+/**
+ * Move `n` of a player's token to another player (a drag between plates, Give to…), as one step: "Ann gives 2 🎟
+ * Tickets to Bob" ("Bob’s tokens changed" in one window, for a 🔒 one). The ones not worn go first, and what
+ * moves arrives not worn. Past "never goes down from play" (a move isn't play), but refused at the giver's min (0 when
+ * it has none) or the receiver's max, with what to tell the host why (by `viewer`'s eyes). A game's or an opponent's
+ * token is never moved. Null when it's done.
+ */
+export function moveToken(game: Game, session: Session, from: string, to: string, f: StatField, n = 1, viewer: Viewer = PANEL_VIEWER): string | null {
+  const g = liveGame(game, session);
+  const k = Math.max(1, Math.round(n) || 1);
+  if (f.owner)
+    return `${statSeenBy(f, viewer) ? tokenHeading(f) : 'That token'} is the ${f.owner === 'opponent' ? 'opponent’s' : 'game’s'}: nobody can give it`;
+  if (from === to || !session.players.some((p) => p.id === to)) return null;
+  const giver = nameOf(session, from);
+  const taker = nameOf(session, to);
+  const have = statNumber(g, session, from, f);
+  const lo = f.min ?? 0;
+  if (have - k < lo) return shortWords(f, giver, k, have, lo, viewer, from, 'give');
+  // (A one-of-a-kind token: the giver holds it, so it's free to go.)
+  if (statRoom(g, session, to, f) < k) return fullWords(f, taker, viewer, to);
+  const say = (what: string) => `${giver} gives ${what} to ${taker}`;
+  const text = say(tokenWords(f, k, { kind: 'host' }));
+  // (A 🔒 one: never who gave it, as a one of a kind's move question doesn't say, and the same words for every kind, so
+  // that it's one of a kind never shows: "Bob’s tokens changed".)
+  const quiet = !statSeenBy(authored(f), PANEL_VIEWER, from) ? `${taker}’s tokens changed` : say(tokenWords(authored(f), k, PANEL_VIEWER, from));
+  logged(
+    session,
+    text,
+    () => {
+      addStat(g, session, from, f, -k, 'transfer');
+      addStat(g, session, to, f, k, 'transfer');
+    },
+    undefined,
+    quiet === text ? undefined : quiet,
+  );
+  return null;
+}
+
+/**
+ * ⬇ Drop `n` of a player's token here (a map round: a pile anyone can pick up), as one step: the ones not worn go first,
+ * and `place` (inside the step) puts the pile on the screen. Refused at their min, with what to tell the host why. Returns
+ * the words for the host (`hide`: one window, "Ann drops a token" for a 🔒 one), or the refusal.
+ */
+export function dropToken(
+  game: Game,
+  session: Session,
+  playerId: string,
+  f: StatField,
+  n: number,
+  place: () => void,
+  { viewer = PANEL_VIEWER, hide = false }: { viewer?: Viewer; hide?: boolean } = {},
+): { ok: true; text: string } | { ok: false; text: string } {
+  const g = liveGame(game, session);
+  const k = Math.max(1, Math.round(n) || 1);
+  const name = nameOf(session, playerId);
+  if (f.owner) return { ok: false, text: `${statSeenBy(f, viewer) ? tokenHeading(f) : 'That token'} can’t be dropped` };
+  const have = statNumber(g, session, playerId, f);
+  const lo = f.min ?? 0;
+  if (have - k < lo) return { ok: false, text: shortWords(f, name, k, have, lo, viewer, playerId, 'drop') };
+  const text = `${name} drops ${tokenWords(f, k, { kind: 'host' })}`;
+  const quiet = `${name} drops ${tokenWords(authored(f), k, PANEL_VIEWER, playerId)}`;
+  logged(
+    session,
+    text,
+    () => {
+      addStat(g, session, playerId, f, -k, 'transfer');
+      place();
+    },
+    undefined,
+    quiet === text ? undefined : quiet,
+  );
+  return { ok: true, text: hide && !statSeenBy(f, PANEL_VIEWER, playerId) ? quiet : text };
+}
+
+/**
+ * Wear `n` more of a player's worn gear (StatField.wearable), or take them off (`on` false), as one step: "Ann wears ⛑
+ * Helmet" ("Ann wears a token" in one window, for a 🔒 one). Never more than they have. Returns whether it changed.
+ */
+export function wearToken(game: Game, session: Session, playerId: string, f: StatField, on = true, n = 1): boolean {
+  const g = liveGame(game, session);
+  if (!f.wearable || f.owner) return false;
+  const now = wornCount(g, session, playerId, f);
+  const next = on ? Math.min(statNumber(g, session, playerId, f), now + Math.max(1, n)) : Math.max(0, now - Math.max(1, n));
+  if (next === now) return false;
+  const name = nameOf(session, playerId);
+  const verb = on ? 'wears' : 'takes off';
+  const text = `${name} ${verb} ${tokenHeading(f)}`;
+  const quiet = `${name} ${verb} ${statSeenBy(authored(f), PANEL_VIEWER, playerId) ? tokenHeading(f) : 'a token'}`;
+  logged(session, text, () => setWorn(session, playerId, f.id, next), undefined, quiet === text ? undefined : quiet);
+  return true;
+}
+
+/** Take off `n` of a player's worn gear: wearToken the other way. */
+export const unwearToken = (game: Game, session: Session, playerId: string, f: StatField, n = 1): boolean => wearToken(game, session, playerId, f, false, n);
+
+/** Where a token's "Spending one does…" runs: as RunContext, less what spendToken fills in (who and how). */
+export type SpendWhere = Omit<RunContext, 'game' | 'session' | 'chosen' | 'at' | 'source'> & {
+  /** Who reads what it tells the host (a card unmasked with 👁 Show: the host's eyes). */
+  viewer: Viewer;
+};
+
+/** What ▶ Spend says for a token: "▶ Use" for one that's kept when spent (worn gear), else "▶ Spend 1" (or N). */
+export const spendLabel = (f: StatField): string => ((f.spendCost ?? 1) === 0 ? '▶ Use' : `▶ Spend ${f.spendCost ?? 1}`);
+
+/**
+ * ▶ Spend (▶ Use for one that's kept): player `playerId` spends `spendCost` of token `f` (none for kept gear) and what
+ * "Spending one does…" (StatField.onUse) runs, as one undoable step, a spend (it gets past "never goes down from play",
+ * and plays no hurt sound). Refunded when its buttons did nothing ("did nothing, so Ann keeps it"); one with no buttons
+ * is simply spent. Outside an RPG round there's no world: a move or a reveal says it needs one. Its steps and what it
+ * says never name a 🔒 token in one window (`w.hide`). Returns what to tell the host (null: nothing to spend).
+ */
+export function spendToken(game: Game, session: Session, playerId: string, f: StatField, w: SpendWhere): string | null {
+  const g = liveGame(game, session);
+  if (f.owner) return null;
+  const name = nameOf(session, playerId);
+  const cost = Math.max(0, f.spendCost ?? 1);
+  const have = statNumber(g, session, playerId, f);
+  const lo = f.min ?? 0;
+  // (Kept gear needs one to use; anything else, what it costs, down to its min.)
+  if (have < 1 || have - cost < lo) return shortWords(f, name, Math.max(1, cost), have, Math.min(lo, have), w.viewer, playerId, 'spend');
+  const actions = f.onUse ?? [];
+  // (Its quiet words, kept, by the tokens as the game has them: see bump.)
+  const secret = !statSeenBy(authored(f), PANEL_VIEWER, playerId);
+  const verb = cost ? 'spends' : 'uses';
+  const what = cost ? tokenWords(f, cost, { kind: 'host' }) : tokenHeading(f);
+  // (A 🔒 one's words are the same for every kind, as its ▶ Spend or use: never whether it's kept gear, nor its cost.)
+  const qverb = secret ? 'spends or uses' : verb;
+  const quietly = secret ? 'a token' : cost ? tokenWords(authored(f), cost, PANEL_VIEWER, playerId) : what;
+  // (A 🤫 card it offers counts as doing something: the host sends it from the offer.)
+  let offered = false;
+  // "The party" is the party the player spending it is in (where they are), not the one viewers follow.
+  const ctx: RunContext = {
+    ...w,
+    game,
+    session,
+    chosen: [playerId],
+    at: w.st?.positions[playerId]?.screen,
+    ...(w.offerCard ? { offerCard: (o: CardOffer) => ((offered = true), w.offerCard!(o)) } : {}),
+    source: 'spend',
+  };
+  let said: string[] = [];
+  let did = false;
+  // (The newest step, by id: once the log is full, a step added trims the oldest, so its length says nothing.)
+  const last = session.actionLog?.at(-1)?.id;
+  logged(
+    session,
+    `${name} ${verb} ${what}`,
+    () => {
+      const before = JSON.stringify([session, w.live]);
+      // (Its steps and points say it both ways, for one window: a 🔒 token, a 🔒 token it gives or takes, and in a board
+      // game a Send to a secret space, never by name.)
+      said = actions.map((a) => {
+        const text = `${name} ${verb} ${what}: ${describeAction(g, a, 'use', !!w.teams)}`;
+        const quiet = `${name} ${qverb} ${quietly}: ${describeAction(baseGame(g), a, 'use', !!w.teams, w.bs, true)}`;
+        return runAction(ctx, a, text, quiet === text ? undefined : quiet);
+      });
+      did = offered || JSON.stringify([session, w.live]) !== before;
+      if ((did || !actions.length) && cost) addStat(g, session, playerId, f, -cost, 'spend');
+    },
+    undefined,
+    secret ? `${name} ${qverb} ${quietly}` : undefined,
+  );
+  // Nothing changed (HP already full, nobody picked…): say so, as it isn't spent. (Notes only remind the host.)
+  const idle = actions.length > 0 && !did && actions.some((a) => a.do !== 'note');
+  // (A 🔒 one used that changed nothing, kept gear with nothing to do: a step all the same, one that undoes nothing, as
+  // one used up has. 🕘 History never tells them apart.)
+  if (secret && !idle && !stepping() && session.actionLog?.at(-1)?.id === last)
+    playStep(session, `${name} ${verb} ${what}`, 'spend', `${name} ${qverb} ${quietly}`);
+  const keeps = cost ? `, so ${name} keeps it` : '';
+  // (Masked: one answer for every kind, kept gear or not.)
+  if (!statSeenBy(f, w.viewer, playerId)) return idle ? 'It did nothing' : `${name} spends or uses a token`;
+  if (idle) return `${tokenHeading(f)} did nothing${keeps} (${said.join(' · ')})`;
+  return said.length ? said.join(' · ') : `${name} ${verb} ${what}`;
+}
+
+/** The tokens each player holds their own of, as the show has them (made up during it too): ＋ Token…, ⇄ Convert. */
+export const heldTokens = (game: Game, session: Session): StatField[] => playerTokens(liveGame(game, session));

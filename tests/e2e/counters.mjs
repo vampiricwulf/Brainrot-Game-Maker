@@ -1,7 +1,9 @@
 // @ts-check
-// Forge Phase 1: counters and items in every round. The score plates get one thin row (counters on the plates, the
-// items held, "+N" past what fits) only when there's something to show: a plain game's plates are as they always were,
-// and the stage keeps its size. A host-only counter or a 🔒 secret item never draws there.
+// 💠 Tokens in every round (docs/TOKENS-SPEC.md): anything someone has a count of (Tickets, the Pot, Mario), counters
+// and items as they were before, in one. The score plates get one thin row (the tokens on the plates, "+N" past what
+// fits) only when there's something to show: a plain game's plates are as they always were, and the stage keeps its
+// size. A 🔒 host-only token never draws there until the host shows it on the plates for the show (👁), and in one
+// window nothing on stream names it before that or after it's hidden again.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -11,6 +13,7 @@ import {
   failureShots,
   hostPanelIn,
   boardTilesIn,
+  confirmStrip,
   launchChromium,
   menuLines,
   openGameFile,
@@ -79,7 +82,11 @@ async function play(/** @type {(game: any) => void} */ change, { dual = false } 
   await plates().first().waitFor();
 }
 
-/** A fixture's counters and items: 🎟 Tickets on the plates, a host-only Doom, a 🔒 secret item and a plain one. */
+/**
+ * A fixture's tokens: 🎟 Tickets on the plates and a host-only Doom (counters before tokens), then Mario and a 🔒 secret
+ * Cursed ring, saved as items as a game from before tokens has them: opening it makes them tokens (after the counters:
+ * Doom is “🔒 Token 1”, the ring “🔒 Token 2”), held like things (on a plate only while someone has one: “Mario 1”).
+ */
 function counters(/** @type {any} */ game) {
   game.statFields = [
     { id: 'f_tix', name: 'Tickets', type: 'number', start: 2, min: 0, symbol: '🎟', audience: 'hud', display: 'counter', onPlates: true },
@@ -133,7 +140,9 @@ try {
     for (let i = 0; i < 3 && (await dlg.count()); i++) await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached' });
   };
-  section('The players’ cards (I) and menu in a board round: give items, ± a counter; secrets stay off the stage');
+  /** A line of the open menu for 🎟 Tickets (a player's menu has a line per token they hold: Mario's too). */
+  const tixItem = (/** @type {string} */ name) => openMenu(page).locator('.mrow', { hasText: '🎟 Tickets' }).getByRole('menuitem', { name });
+  section('The players’ cards (I) and menu in a board round: give tokens, ± Tickets; secrets stay off the stage');
   await play(counters);
   const panelBox = await box(hostPanelIn(page));
   const stageBefore = await box(stageBoxIn(page));
@@ -152,39 +161,45 @@ try {
     winBox.y >= panelBox.y - 1 && winBox.y + winBox.height <= panelBox.y + panelBox.height + 1,
     `one window: I opens 👥 Players, inside the host panel (${JSON.stringify(winBox)} in ${JSON.stringify(panelBox)})`,
   );
-  assert((await win.locator('[data-place^="player:"]').getByRole('group', { name: "Ann's card" }).count()) === 1, 'Ann’s stats and items are under her row');
+  assert((await win.locator('[data-place^="player:"]').getByRole('group', { name: "Ann's card" }).count()) === 1, 'Ann’s tokens and stats are under her row');
   const stageNow = await box(stageBoxIn(page));
   assert(Math.abs(stageNow.height - stageBefore.height) < 1 && Math.abs(stageNow.y - stageBefore.y) < 1, 'the stage keeps its size and place');
-  const giveAnn = win.getByLabel('Give Ann an item');
+  const giveAnn = win.getByLabel('Give Ann a token');
+  const offered = (await giveAnn.locator('option').allInnerTexts()).map((t) => t.trim());
+  assert(
+    offered.join(' | ') === '＋ Token… | 🎟 Tickets | 🔒 Token 1 | Mario | 🔒 Token 2 | Something new (this show only)…',
+    `one window: ＋ Token… offers every token, the counters first, the 🔒 ones as “🔒 Token N” (${offered.join(' | ')})`,
+  );
   await giveAnn.selectOption({ label: 'Mario' });
-  await giveAnn.selectOption({ label: '🔒 Item 1' });
+  await giveAnn.selectOption({ label: '🔒 Token 2' });
   await until(async () => (await rows().first().locator('[data-plate-chip]').count()) === 2);
   const annChips = (await rows().first().locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
   const stageText = await stageBoxIn(page).innerText();
   assert(
-    annChips[1] === 'Mario' && !stageText.includes('Cursed') && !stageText.includes('an item'),
-    `Ann’s plate shows Mario; her 🔒 secret ring never draws, not even as “an item” (${annChips})`,
+    annChips[1] === 'Mario 1' && !stageText.includes('Cursed') && !stageText.includes('a token'),
+    `Ann’s plate shows “Mario 1” (a former item, its count even at 1); her 🔒 secret ring never draws, not even as “a token” (${annChips})`,
   );
   await closePlayers();
   await plates().first().click({ button: 'right' });
   const annMenu = await menuLines(page);
   assert(
     annMenu.includes('🎟 Tickets: − 1 · ＋ 1 · ✎ Set…') &&
-      annMenu.includes('👥 Their stats & items · I') &&
+      annMenu.includes('👥 Their tokens & stats · I') &&
       annMenu.includes('📺 Show their sheet · Shift+I') &&
-      !annMenu.join('|').includes('Doom') &&
+      !/Doom|Cursed/.test(annMenu.join('|')) &&
+      annMenu.filter((l) => l.includes('🔒')).every((l) => /^▶ Spend or use 🔒 Token \d$/.test(l)) &&
       !annMenu.some((l) => /Tickets/.test(l) && /\d/.test(l.replace(/[−＋] 1\b/g, ''))),
-    `one window: Ann’s menu has 🎟 Tickets with − 1 · ＋ 1 · ✎ Set… on one line, 👥 Their stats & items (I), never the host-only Doom nor a number (${annMenu})`,
+    `one window: Ann’s menu has 🎟 Tickets with − 1 · ＋ 1 · ✎ Set… on one line, 👥 Their tokens & stats (I), a 🔒 token only as “▶ Spend or use 🔒 Token N” (every one, whatever it does), never by name nor a number (${annMenu})`,
   );
-  await openMenu(page).getByRole('menuitem', { name: '＋ 1' }).click();
+  await tixItem('＋ 1').click();
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('3'));
   assert(true, '＋ Tickets from her menu: 🎟 3');
   await page.keyboard.press('Control+z');
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
   assert(true, 'Ctrl+Z: 🎟 2');
   await plates().first().click({ button: 'right' });
-  await openMenu(page).getByRole('menuitem', { name: '✎ Set…' }).click();
-  const tixBox = page.getByRole('textbox', { name: 'Ann’s Tickets' });
+  await tixItem('✎ Set…').click();
+  const tixBox = page.getByRole('textbox', { name: 'Ann’s 🎟 Tickets' });
   await tixBox.waitFor();
   assert((await tixBox.inputValue()) === '', 'her ✎ Set… asks in the panel’s strip, without the value it has');
   await tixBox.fill('5');
@@ -193,6 +208,40 @@ try {
   assert(true, '✎ Set… from her menu: 🎟 5');
   await page.keyboard.press('Control+z');
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
+  // ▶ Spend or use 🔒 Token N from her menu asks first in the strip, as the chip's menu does (it can't say whether the
+  // token does anything): Cancel spends nothing.
+  const undoSays = () => hostPanelIn(page).locator('button[title^="Undo"], button[title="Nothing to undo"]').first().getAttribute('title');
+  const undoBefore = await undoSays();
+  await plates().first().click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /^▶ Spend or use 🔒 Token \d$/ })
+    .first()
+    .click();
+  const spendAsk = confirmStrip(page);
+  await spendAsk.waitFor();
+  const spendSays = (await spendAsk.innerText()).replace(/\s+/g, ' ');
+  assert(
+    /Ann spends or uses 🔒 Token \d \(👁 Show secrets in 👥 Players says what it does\)\. Go ahead\?/.test(spendSays) && !/Doom|Cursed/.test(spendSays),
+    `one window: her menu’s ▶ Spend or use 🔒 Token N asks first in the strip, naming it only as “🔒 Token N” (${spendSays})`,
+  );
+  await spendAsk.getByRole('button', { name: 'Cancel' }).click();
+  await spendAsk.waitFor({ state: 'detached' });
+  assert((await undoSays()) === undoBefore, `Cancel spends nothing: no step (${await undoSays()})`);
+  // (OK spends it, one step in masked words; Ctrl+Z takes it back.)
+  await plates().first().click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /^▶ Spend or use 🔒 Token \d$/ })
+    .first()
+    .click();
+  // (Its answers count once it's ready: a click right after it shows isn't one.)
+  await spendAsk.locator('[data-ask][data-ready]').waitFor();
+  await spendAsk.getByRole('button', { name: 'OK' }).click();
+  await spendAsk.waitFor({ state: 'detached' });
+  await until(async () => (await undoSays()) !== undoBefore);
+  const undoAfter = await undoSays();
+  assert(!/Doom|Cursed/.test(undoAfter ?? ''), `OK spends it, one step that never names it (${undoAfter})`);
+  await page.keyboard.press('Control+z');
+  await until(async () => (await undoSays()) === undoBefore);
 
   section('Shift+I: the selected player’s sheet on the stage, then the next selected, then off');
   await page.locator('body').click({ position: { x: 5, y: 5 } });
@@ -218,7 +267,7 @@ try {
   const annPop = plates().first().locator('[data-plate-pop]');
   await annPop.waitFor();
   await plates().first().click({ button: 'right' });
-  await openMenu(page).getByRole('menuitem', { name: '＋ 1' }).click();
+  await tixItem('＋ 1').click();
   await annPop.locator('[data-plate-blip]').waitFor();
   const merged = (await annPop.innerText()).replace(/\s+/g, ' ').trim();
   assert(
@@ -236,7 +285,7 @@ try {
   await boardIn(stageBoxIn(page)).locator('.tile').first().click();
   await stageBoxIn(page).locator('.slide-area').first().waitFor();
   await playerRowsIn(page).first().locator('.sel').click({ button: 'right' });
-  await openMenu(page).getByRole('menuitem', { name: '＋ 1' }).click();
+  await tixItem('＋ 1').click();
   const footPop = stageBoxIn(page).locator('.pops [data-plate-blip]:not([inert])');
   await footPop.waitFor();
   const footText = (await footPop.innerText()).replace(/\s+/g, ' ').trim();
@@ -250,34 +299,39 @@ try {
   assert((await stageBoxIn(page).locator('.plate [data-plate-blip]').count()) === 0, 'back on the board, the plates don’t say it again');
   await stageBoxIn(page).locator('.tile:not(.used)').first().waitFor();
 
-  section('Drag an item from plate to plate: one step, a coin blip, the stage as it was');
-  const chipsOf = async (/** @type {number} */ i) => (await rows().nth(i).locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
-  const mario = rows().first().locator('[data-plate-chip="item"]', { hasText: 'Mario' });
-  await mario.dragTo(plates().nth(1));
-  await until(async () => (await chipsOf(1)).includes('Mario'));
-  assert(!(await chipsOf(0)).includes('Mario'), `Ann’s Mario dragged onto Bob’s plate is his (${await chipsOf(0)} | ${await chipsOf(1)})`);
+  section('Drag a 🎟 from plate to plate: one step, a coin blip, the stage as it was');
+  const chipsOf = async (/** @type {number} */ i) =>
+    (await rows().nth(i).locator('[data-plate-chip]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  const tixOn = (/** @type {number} */ i) => rows().nth(i).locator('[data-plate-chip="token"][data-token="f_tix"]');
+  const tixOf = async (/** @type {number} */ i) => (await tixOn(i).innerText()).replace(/\s+/g, ' ').trim();
+  await tixOn(0).dragTo(plates().nth(1));
+  const moved = await until(async () => (await tixOf(0)) === '🎟 1' && (await tixOf(1)) === '🎟 3', 5000);
+  assert(moved, `one of Ann’s 🎟 dragged onto Bob’s plate is his: 🎟 1 and 🎟 3 (${await chipsOf(0)} | ${await chipsOf(1)})`);
   const blip = plates().nth(1).locator('[data-plate-blip]');
   await blip.waitFor();
-  assert((await blip.innerText()).includes('Mario +1'), `a coin blip on Bob’s plate: “${await blip.innerText()}”`);
+  assert((await blip.innerText()).replace(/\s+/g, ' ').includes('🎟 +1'), `a coin blip on Bob’s plate: “${await blip.innerText()}”`);
   const plateNow = await box(plates().nth(1));
   assert(Math.abs(plateNow.height - (await box(plates().first())).height) < 1, 'the blip never resizes the plate');
   const stageAfter = await box(stageBoxIn(page));
   assert(Math.abs(stageAfter.height - stageBefore.height) < 1 && Math.abs(stageAfter.y - stageBefore.y) < 1, 'the stage keeps its size and place');
+  const dragSaid = (await toastsIn(page).allInnerTexts()).join(' | ');
+  assert(dragSaid.includes('Ann gives 1 🎟 Tickets to Bob'), `the host is told what moved (${dragSaid})`);
   await page.keyboard.press('Control+z');
-  await until(async () => (await chipsOf(0)).includes('Mario') && !(await chipsOf(1)).includes('Mario'));
-  assert(true, 'one Ctrl+Z gives it back to Ann');
+  const back = await until(async () => (await tixOf(0)) === '🎟 2' && (await tixOf(1)) === '🎟 2', 5000);
+  assert(back, `one Ctrl+Z gives it back to Ann: 🎟 2 each (${await chipsOf(0)} | ${await chipsOf(1)})`);
+  assert((await chipsOf(0)).includes('Mario 1'), 'her Mario stays where it was');
 
   await plates().nth(1).click({ button: 'right' });
-  await openMenu(page).getByRole('menuitem', { name: '👥 Their stats & items' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '👥 Their tokens & stats' }).click();
   await win.waitFor();
-  assert(true, '👥 Their stats & items opens 👥 Players');
+  assert(true, '👥 Their tokens & stats opens 👥 Players');
   await closePlayers();
   await hostPanelIn(page).locator('button', { hasText: '👥' }).first().click();
   await win.getByRole('group', { name: "Bob's card" }).waitFor();
-  assert(true, '👥 Players has each player’s stats and items');
+  assert(true, '👥 Players has each player’s tokens and stats');
   await closePlayers();
 
-  section('A game’s and an opponent’s counters: plates of their own, chips on the tools row, − 1 from the stage');
+  section('A game’s and an opponent’s tokens: plates of their own, chips on the tools row, − 1 from the stage');
   await play((game) => {
     counters(game);
     game.statFields.push(
@@ -296,8 +350,8 @@ try {
     'one window: no 🏦 chip on the tools row (Pot and Boss have plates, whose menu has their verbs; Mood is host only)',
   );
   const panelText = await page.locator('.play > .panel').innerText();
-  assert(!panelText.includes('Mood'), 'one window: nothing in the host panel names the host-only counter');
-  // 👥 Players' 🏦 The game line: every game and opponent counter, a host-only one as ••• (± still work, unseen).
+  assert(!panelText.includes('Mood'), 'one window: nothing in the host panel names the host-only token');
+  // 👥 Players' 🏦 The game line: every game and opponent token, a host-only one as ••• (± still work, unseen).
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('i');
   const playersWin = page.getByRole('dialog', { name: 'Players' });
@@ -306,17 +360,17 @@ try {
   const lineText = (await gameLine.innerText()).replace(/\s+/g, ' ');
   assert(
     lineText.startsWith('🏦 The game') &&
-      (await gameLine.getByLabel('Pot', { exact: true }).inputValue()) === '500' &&
-      (await gameLine.getByLabel('Boss: HP', { exact: true }).inputValue()) === '20' &&
+      (await gameLine.getByRole('spinbutton', { name: 'Pot', exact: true }).inputValue()) === '500' &&
+      (await gameLine.getByRole('spinbutton', { name: 'Boss: HP', exact: true }).inputValue()) === '20' &&
       !lineText.includes('9') &&
       !lineText.includes('Mood') &&
-      lineText.includes('🔒 Counter 2') &&
+      lineText.includes('🔒 Token 2') &&
       lineText.includes('•••'),
-    `one window: 👥 Players’ 🏦 The game line has Pot 500 and Boss: HP 20, the host-only Mood as “🔒 Counter 2” ••• (its name off stream too) (${lineText})`,
+    `one window: 👥 Players’ 🏦 The game line has Pot 500 and Boss: HP 20, the host-only Mood as “🔒 Token 2” ••• (its name off stream too) (${lineText})`,
   );
   assert(
     !(await playersWin.locator('[data-place^="player:"]').getByText('Pot').count()),
-    'no player’s card lists the game’s counters (they’re the game’s, not Ann’s)',
+    'no player’s card lists the game’s tokens (they’re the game’s, not Ann’s)',
   );
   await gameLine.getByRole('button', { name: 'Pot plus 1' }).click();
   await until(async () => (await gamePlates.first().innerText()).includes('501'));
@@ -324,7 +378,10 @@ try {
   await closePlayers();
   await gamePlates.nth(1).click({ button: 'right' });
   const lines = await menuLines(page);
-  assert(lines.join('|').includes('− 1') && !lines.join('|').includes('20'), `Boss’s menu: − 1, ＋ 1, ✎ Set…, never its value (${lines})`);
+  assert(
+    lines.join('|').includes('− 1') && lines.includes('Hide from the plates') && !lines.join('|').includes('20'),
+    `Boss’s menu: − 1, ＋ 1, ✎ Set…, Hide from the plates, never its value (${lines})`,
+  );
   await openMenu(page).getByRole('menuitem', { name: '− 1' }).click();
   await until(async () => (await gamePlates.nth(1).innerText()).includes('19'));
   assert(true, 'Boss − 1 from the stage: 19');
@@ -354,7 +411,7 @@ try {
   await clueChip.waitFor({ state: 'detached' });
   assert(true, 'back on the board, their plates have them and the chip is gone');
 
-  section('A game counter without a plate: one 🏦 chip on the tools row, its menu − 1 · ＋ 1 · ✎ Set…');
+  section('A game token without a plate: one 🏦 chip on the tools row, its menu − 1 · ＋ 1 · ✎ Set… · 👁 Show on the plates');
   await play((game) => {
     counters(game);
     game.statFields.push(
@@ -369,8 +426,8 @@ try {
   await chip.click();
   const chipMenu = await menuLines(page);
   assert(
-    chipMenu.join('|') === '# 🏦 Pot|− 1|＋ 1|✎ Set…|# Boss: HP|− 1|＋ 1|✎ Set…',
-    `its menu: each counter’s − 1 · ＋ 1 · ✎ Set…, never a value (${chipMenu})`,
+    chipMenu.join('|') === '# 🏦 Pot|− 1|＋ 1|✎ Set…|👁 Show on the plates|# Boss: HP|− 1|＋ 1|✎ Set…|👁 Show on the plates',
+    `its menu: each token’s − 1 · ＋ 1 · ✎ Set… · 👁 Show on the plates, never a value (${chipMenu})`,
   );
   await openMenu(page).getByRole('menuitem', { name: '＋ 1' }).first().click();
   await until(async () => (await chip.innerText()).includes('501'));
@@ -379,9 +436,10 @@ try {
   await until(async () => (await chip.innerText()).includes('500'));
   assert(true, 'Ctrl+Z: 500');
 
-  section('⇄ Convert at the top of 👥 Players: for the players picked there (the selected ones first), one step');
+  section('⇄ Convert at the top of 👥 Players: any token the players hold, for the players picked there (the selected first), one step');
   await play((game) => {
     counters(game);
+    // (Gold as a game from before tokens has it, “Spent in shops” ticked: opening it drops the tick.)
     game.statFields.push({ id: 'f_gold', name: 'Gold', type: 'number', start: 300, min: 0, currency: true, symbol: '🪙', audience: 'hud', display: 'counter' });
   });
   await page.locator('body').click({ position: { x: 5, y: 5 } });
@@ -389,6 +447,13 @@ try {
   await page.keyboard.press('i');
   const conv = page.getByRole('dialog', { name: 'Players' }).getByRole('group', { name: 'Convert score' });
   await conv.waitFor();
+  const convToken = conv.getByLabel('Token to convert');
+  const convOffers = (await convToken.locator('option').allInnerTexts()).map((t) => t.trim()).join(' | ');
+  assert(
+    convOffers === 'Tickets | 🔒 Token 1 | Gold | Mario | 🔒 Token 2',
+    `it offers every token the players hold, the 🔒 ones as “🔒 Token N” in one window (${convOffers})`,
+  );
+  await convToken.selectOption({ label: 'Gold' });
   const picked = async () => conv.locator('button[aria-pressed="true"]').evaluateAll((bs) => bs.map((b) => b.textContent?.trim()));
   assert(JSON.stringify(await picked()) === '["Ann"]', `it starts with the selected player, Ann (${await picked()})`);
   assert(await conv.getByRole('button', { name: 'Score → Gold' }).isDisabled(), 'with no amount typed, its buttons wait');
@@ -407,7 +472,7 @@ try {
   assert(undone, 'one Ctrl+Z takes back both');
   await page.keyboard.press('1');
 
-  section('🛒 Shop… on the board: buy with Tickets, the item on the plate; Ctrl+Z');
+  section('🛒 Shop… on the board: it charges Tickets, Mario bought onto the plate; Ctrl+Z');
   await play((game) => {
     counters(game);
     game.shops = [{ id: 'sh_market', name: 'Market', currency: 'f_tix', stock: [{ item: 'i_mario', price: 1, qty: null }] }];
@@ -449,7 +514,7 @@ try {
     .click();
   await until(async () => (await rows().first().locator('[data-plate-chip]').allInnerTexts()).join('|').replace(/\s+/g, ' ').includes('🎟 1'));
   const bought = (await rows().first().locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
-  assert(bought.length === 2 && bought[1] === 'Mario', `Ann (the first player) buys Mario for a ticket: “🎟 1” and Mario on her plate (${bought})`);
+  assert(bought.length === 2 && bought[1] === 'Mario 1', `Ann (the first player) buys Mario for a ticket: “🎟 1” and “Mario 1” on her plate (${bought})`);
   assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the shop on the stage keeps its size');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z');
@@ -475,7 +540,7 @@ try {
   await closePlayers();
   assert(true, 'Esc puts it away');
 
-  section('20 players with four counters each on the plates: “+N”, nothing cut off');
+  section('20 players with four tokens each on the plates: “+N”, nothing cut off');
   await play((game) => {
     game.settings.maxPlayers = 20;
     game.players = Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, color: `hsl(${i * 18}, 70%, 50%)` }));
@@ -496,7 +561,7 @@ try {
   const cut = await rows().evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).length);
   assert(cut === 0, `no row is wider than its plate (${cut} cut off)`);
 
-  section('A round’s headline counter: the big number on the plates, the score on the row');
+  section('A round’s headline token: the big number on the plates, the score on the row');
   await play((game) => {
     counters(game);
     game.rounds[0].headline = 'f_tix';
@@ -525,73 +590,105 @@ try {
     await boardIn(stageBoxIn(page)).waitFor();
   }
 
-  section('The editor: ＋ 🎟 Tickets shows on the plates; 🔒 Host only takes it off them; Ctrl+Z puts it back, one step');
+  section('The editor: ＋ 🎟 Tickets is on the plates; 🔒 Host only or 🔒 Only its holder takes it off them; Ctrl+Z puts it back, one step');
   page = await fresh();
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
-  await page.getByRole('button', { name: /📊 Stats & items/ }).click();
+  await page.getByRole('button', { name: /💠 Tokens & stats/ }).click();
   await page.getByRole('button', { name: /🎟 Tickets/ }).click();
   const tix = page.locator('[data-place^="stat:"]').first();
-  /** Tickets' one "Shows" select: who sees it and the plates together. */
-  const shows = tix.getByLabel('Tickets: where it shows');
-  await until(async () => (await shows.inputValue()) === 'plates', { timeout: 5000, every: 100 });
-  assert(await tix.locator('[data-never-down]').isChecked(), 'Tickets never goes down from play');
-  assert(await tix.getByLabel('Spent in shops').isChecked(), 'Tickets is spent in shops');
+  /** Tickets' "Shows" select (who sees it) and its "On the plates" tick. */
+  const shows = tix.getByLabel('Tickets: who sees it');
+  const onPlates = tix.locator('[data-on-plates]');
+  await until(async () => (await shows.inputValue()) === 'hud' && (await onPlates.isChecked()), { timeout: 5000, every: 100 });
   assert(
     (await shows.locator('option').allInnerTexts()).join(' | ') ===
-      'On the plates and the stats strip | On the plates, the player sheet otherwise | On the stats strip (RPG and board game rounds) | Only on the player sheet | 🔒 Host only',
-    'a player’s counter shows on the plates and the strip, the plates only, the strip, the sheet, or the host only',
+      'Everyone, on the stats strip | Everyone, on the player sheet | 🔒 Only its holder | 🔒 Host only',
+    'a player’s token shows to everyone (on the strip, or the sheet), only its holder, or the host only; the plates are a tick of their own',
   );
-  assert((await tix.getByLabel('Kind').locator('option:checked').innerText()).trim() === 'Number (a counter)', 'its kind says a number is a counter');
+  await tix.locator('[data-more]').click();
+  assert(await tix.locator('[data-never-down]').isChecked(), 'Tickets never goes down from play (in ▸ More)');
+  assert((await tix.getByLabel('Tickets kind').locator('option:checked').innerText()).trim() === 'A token (a number)', 'its kind says a token is a number');
+  assert((await page.getByText('Spent in shops').count()) === 0, 'no “Spent in shops” tick: a shop says what it charges');
+  await tix.locator('[data-more]').click();
   const platesCounters = page.locator('[data-plates-counters]');
   assert((await platesCounters.innerText()).includes('Tickets'), `the Score plates block lists Tickets on the plates (${await platesCounters.innerText()})`);
   /** The editor's saved copy of the first stat, and of the settings. */
   const saved = async () => (await stored(page, 'editorDraft')) ?? {};
+  /** Wait until the saved Tickets has this audience and On the plates. */
+  const savedTix = async (/** @type {string} */ audience, /** @type {boolean | undefined} */ plated) =>
+    until(
+      async () => {
+        const f = (await saved()).statFields?.[0];
+        return f?.audience === audience && f.onPlates === plated;
+      },
+      { timeout: 10_000, every: 100 },
+    );
+  const tokensHeading = page.getByRole('heading', { name: 'Tokens', exact: true });
   await until(async () => (await saved()).statFields?.[0]?.onPlates === true, { timeout: 10_000, every: 100 });
-  await page.getByRole('heading', { name: 'Stats and counters' }).click();
+  await tokensHeading.click();
   await shows.selectOption('hidden');
-  await until(
-    async () => {
-      const f = (await saved()).statFields?.[0];
-      return f?.audience === 'hidden' && f.onPlates === undefined;
-    },
-    { timeout: 10_000, every: 100 },
+  assert(await savedTix('hidden', undefined), '🔒 Host only: saved off the plates');
+  assert(
+    (await onPlates.isDisabled()) && !(await onPlates.isChecked()) && (await platesCounters.innerText()).includes('Nothing is on the plates'),
+    '🔒 Host only: its On the plates tick is off and greyed, and the block says nothing is on them',
   );
-  assert((await platesCounters.innerText()).includes('No counter is on the plates'), '🔒 Host only: off the plates, and the block says none is on them');
-  await page.getByRole('heading', { name: 'Stats and counters' }).click();
+  await tokensHeading.click();
   await page.keyboard.press('Control+z');
-  await until(async () => (await shows.inputValue()) === 'plates', { timeout: 5000, every: 100 });
-  await until(
-    async () => {
-      const f = (await saved()).statFields?.[0];
-      return f?.audience === 'hud' && f.onPlates === true;
-    },
-    { timeout: 10_000, every: 100 },
-  );
-  await page.getByRole('heading', { name: 'Stats and counters' }).click();
-  await shows.selectOption('sheet');
-  await until(
-    async () => {
-      const f = (await saved()).statFields?.[0];
-      return f?.audience === 'sheet' && f.onPlates === undefined;
-    },
-    { timeout: 10_000, every: 100 },
-  );
-  await page.getByRole('heading', { name: 'Stats and counters' }).click();
+  await until(async () => (await shows.inputValue()) === 'hud', { timeout: 5000, every: 100 });
+  assert(await savedTix('hud', true), 'Ctrl+Z: everyone again, on the plates again (one step)');
+  await tokensHeading.click();
+  await shows.selectOption('holder');
+  assert(await savedTix('holder', undefined), '🔒 Only its holder: off the plates too (they’re on stream)');
+  await tokensHeading.click();
   await page.keyboard.press('Control+z');
-  await until(async () => (await shows.inputValue()) === 'plates', { timeout: 5000, every: 100 });
-  await page.locator('[data-plates-show]').selectOption('items');
-  await until(async () => (await saved()).settings?.plates === 'items', { timeout: 10_000, every: 100 });
+  assert(await savedTix('hud', true), 'Ctrl+Z puts it back');
+  await onPlates.uncheck();
+  assert(await savedTix('hud', undefined), 'On the plates unticked: still everyone’s to see, off the plates');
+  await tokensHeading.click();
+  await page.keyboard.press('Control+z');
+  assert(await savedTix('hud', true), 'Ctrl+Z ticks it again');
+  const platesShow = page.locator('[data-plates-show]');
+  assert(
+    (await platesShow.locator('option').allInnerTexts()).join(' | ') === 'The tokens and stats ticked On the plates | Nothing but the score',
+    `the score plates show the ticked tokens and stats, or nothing but the score (${await platesShow.locator('option').allInnerTexts()})`,
+  );
+  await platesShow.selectOption('none');
+  await until(async () => (await saved()).settings?.plates === 'none', { timeout: 10_000, every: 100 });
+  assert((await platesCounters.innerText()).includes('not while they show nothing but the score'), 'Nothing but the score: the block says Tickets waits');
+  await platesShow.selectOption('');
+  await until(async () => (await saved()).settings?.plates === undefined, { timeout: 10_000, every: 100 });
   await page.getByRole('button', { name: /👹 Boss HP/ }).click();
   const boss = page.locator('[data-place^="stat:"]').nth(1);
   assert((await boss.getByLabel('The Boss: HP: whose it is').inputValue()) === 'opponent', 'Boss HP is an opponent’s');
   assert((await boss.getByLabel('The Boss: HP: the opponent’s name').inputValue()) === 'The Boss', 'named The Boss');
   assert(
-    (await boss.getByLabel('The Boss: HP: where it shows').locator('option').allInnerTexts()).join(' | ') ===
-      'On a plate of its own | Everyone sees it | 🔒 Host only',
-    'an opponent’s counter: a plate of its own, everyone, or the host only',
+    (await boss.getByLabel('The Boss: HP: who sees it').locator('option').allInnerTexts()).join(' | ') === 'Everyone | 🔒 Host only',
+    'an opponent’s token: everyone, or the host only (no holder to show it to)',
   );
-  assert((await boss.getByLabel('Spent in shops').count()) === 0, 'one value isn’t anyone’s to spend: no Spent in shops');
+  await boss.locator('[data-more]').click();
+  await boss.locator('[data-token-more]').waitFor();
+  assert(
+    !(await boss.locator('[data-unique], [data-kept]').count()) &&
+      !(await boss.getByLabel('HP price').count()) &&
+      !(await boss.getByLabel('HP worn on').count()),
+    'one value isn’t anyone’s to buy, wear, spend or hold alone: its ▸ More has no Price, One of a kind, Worn or Kept when spent',
+  );
+  await boss.locator('[data-more]').click();
+  // A shop charges a token players hold (no “Spent in shops” tick): a new one charges the first, Tickets.
+  await page.getByRole('button', { name: '＋ Add shop' }).click();
+  const charges = page
+    .locator('[data-place^="shop:"]')
+    .first()
+    .getByLabel(/: what it charges$/);
+  await charges.waitFor();
+  assert(
+    (await charges.locator('option').allInnerTexts()).map((t) => t.trim()).join(' | ') === 'Points (the score) | 🎟 Tickets',
+    `Charges: points or a token each player holds, never the Boss’s HP (${await charges.locator('option').allInnerTexts()})`,
+  );
+  const tixField = (await saved()).statFields?.[0]?.id;
+  await until(async () => (await saved()).shops?.[0]?.currency === tixField, { timeout: 10_000, every: 100 });
+  assert((await charges.inputValue()) === tixField, 'a new shop charges the first token players hold, Tickets');
 
   section('The editor: a board’s Big number on the plates, saved, undone and redone, kept after a reload');
   const tixId = (await saved()).statFields?.[0]?.id;
@@ -617,7 +714,7 @@ try {
       .evaluate((o) => o.textContent?.trim())) === 'The score (the game’s default)',
     'a round’s Big number left as it is: the score, the game’s default',
   );
-  await page.getByRole('button', { name: /📊 Stats & items/ }).click();
+  await page.getByRole('button', { name: /💠 Tokens & stats/ }).click();
   const headlinesNote = await page.locator('[data-plates-headlines]').innerText();
   assert(headlinesNote.includes('Tickets'), `the Score plates block names the round whose big number is Tickets (${headlinesNote})`);
 
@@ -629,8 +726,7 @@ try {
   await rowChip.click();
   const rewardDlg = page.locator('[data-reward-dialog]');
   await rewardDlg.waitFor();
-  await rewardDlg.getByRole('button', { name: '＋ Counter or item' }).click();
-  await openMenu(page).getByRole('menuitem', { name: '🔢 Change a counter' }).click();
+  await rewardDlg.getByRole('button', { name: '＋ Tokens' }).click();
   const rowReward = async () => (await saved()).rounds?.[0]?.rowOnRight?.[0];
   await until(async () => (await rowReward())?.[0]?.field === tixId, { timeout: 10_000, every: 100 });
   const given = (await rowReward())[0];
@@ -684,8 +780,7 @@ try {
     (await rewardDlg.locator('[data-reward-note]').innerText()).includes('instead of its row’s'),
     'its window (from the ⋯ menu too) says it goes over the row’s',
   );
-  await rewardDlg.getByRole('button', { name: '＋ Counter or item' }).click();
-  await openMenu(page).getByRole('menuitem', { name: '🔢 Change a counter' }).click();
+  await rewardDlg.getByRole('button', { name: '＋ Tokens' }).click();
   const catReward = async () => (await saved()).rounds?.[0]?.categories?.[1]?.onRight;
   await until(async () => (await catReward())?.[0]?.field === tixId, { timeout: 10_000, every: 100 });
   assert(true, 'category 2 gives Tickets +1, saved on the category');
@@ -710,8 +805,7 @@ try {
   await rewardDlg.waitFor();
   assert(await rewardDlg.getByLabel(/As the category’s/).isChecked(), 'its window has “As the category’s” picked');
   await rewardDlg.getByLabel('Its own…').check();
-  await rewardDlg.getByRole('button', { name: '＋ Counter or item' }).click();
-  await openMenu(page).getByRole('menuitem', { name: '🔢 Change a counter' }).click();
+  await rewardDlg.getByRole('button', { name: '＋ Tokens' }).click();
   await until(async () => (await saved()).rounds?.[0]?.categories?.[1]?.clues?.[0]?.onRight?.length === 1, { timeout: 10_000, every: 100 });
   await rewardDlg.getByRole('button', { name: 'Done' }).click();
   await rewardDlg.waitFor({ state: 'detached' });
@@ -719,18 +813,18 @@ try {
   assert(!own.includes('category') && !(await tileReward.getAttribute('class'))?.includes('inherited'), `a tile’s own wins: its chip shows its own (${own})`);
   await page.keyboard.press('Escape');
   await clueDlg.waitFor({ state: 'detached' });
-  await page.getByRole('button', { name: /📊 Stats & items/ }).click();
+  await page.getByRole('button', { name: /💠 Tokens & stats/ }).click();
 
   section('Starting values: each player’s own under their row on ▶ Play (± Starting values), kept with the game, undone in one step');
   assert(
     (await page.locator('[data-starts-pointer]').innerText()).includes('± Starting values'),
-    'Stats & items points to ▶ Play › 👥 Players › ± Starting values for each player’s own',
+    'Tokens & stats points to ▶ Play › 👥 Players › ± Starting values for each player’s own',
   );
-  // (A host-only stat: its name never shows on the pre-game screen in one window, which is on stream.)
-  await page.getByRole('button', { name: '＋ Add a stat' }).click();
+  // (A host-only token: its name never shows on the pre-game screen in one window, which is on stream.)
+  await page.getByRole('button', { name: '＋ Add a token' }).click();
   const doom = page.locator('[data-place^="stat:"]').nth(2);
   await doom.locator('input.name').fill('Doom');
-  await doom.getByLabel('Doom: where it shows').selectOption('hidden');
+  await doom.getByLabel('Doom: who sees it').selectOption('hidden');
   await until(async () => (await saved()).statFields?.[2]?.audience === 'hidden', { timeout: 10_000, every: 100 });
   await page.getByRole('button', { name: '▶ Play', exact: true }).click();
   await page.getByRole('button', { name: /Add 3 sample players/ }).click();
@@ -738,19 +832,19 @@ try {
   const startsBtn = page.locator('main.pregame [data-start-scores]');
   assert(
     (await startsBtn.innerText()).trim() === '± Starting values',
-    `with stats of players’ own the button says ± Starting values (${await startsBtn.innerText()})`,
+    `with tokens of players’ own the button says ± Starting values (${await startsBtn.innerText()})`,
   );
   await startsBtn.click();
   const annRow = page.locator('main.pregame [data-place^="player:"]').first();
   const annTix = annRow.getByLabel('Ann starting Tickets');
   await annTix.waitFor();
   assert((await annTix.getAttribute('placeholder')) === '0', 'blank: the stat’s Start, its grey hint');
-  assert((await annRow.getByLabel(/starting Boss HP/).count()) === 0, 'an opponent’s counter has one value: no player starts with their own');
+  assert((await annRow.getByLabel(/starting Boss HP/).count()) === 0, 'an opponent’s token has one value: no player starts with their own');
   assert(
     !(await page.locator('main.pregame').innerText()).includes('Doom') &&
       (await annRow.locator('[data-starts-secret]').count()) === 0 &&
       (await page.locator('main.pregame [data-starts-secret]').count()) === 1,
-    'in one window (on stream) a host-only stat is left out, by name too, and one line under the list (not under every row) says one is',
+    'in one window (on stream) a host-only token is left out, by name too, and one line under the list (not under every row) says one is',
   );
   const sampleRow = page.locator('main.pregame [data-place^="player:"]').nth(1);
   assert((await sampleRow.innerText()).includes('A sample player'), 'a sample player nobody renamed says to rename them first (the game doesn’t keep them)');
@@ -766,23 +860,23 @@ try {
   await until(async () => (await saved()).players?.[0]?.stats?.[tixId] !== 7, { timeout: 10_000, every: 100 });
   assert((await annTix.inputValue()) !== '7', `Ctrl+Z takes the starting value back, in the box too (${await annTix.inputValue()})`);
   assert(
-    (await page.locator('main.pregame [data-starts-secret]').innerText()).includes('Stats & items'),
-    'the line for the host-only stat says where its starting values are set',
+    (await page.locator('main.pregame [data-starts-secret]').innerText()).includes('💠 Tokens & stats'),
+    'the line for the host-only token says where its starting values are set',
   );
 
-  section('A 🔒 host-only stat’s own starting values: in 📊 Stats & items (the one-window pre-game screen leaves them out)');
+  section('A 🔒 host-only token’s own starting values: in 💠 Tokens & stats (the one-window pre-game screen leaves them out)');
   await page.getByRole('button', { name: '◀ Back to editor', exact: true }).click();
-  await page.getByRole('button', { name: /📊 Stats & items/ }).click();
+  await page.getByRole('button', { name: /💠 Tokens & stats/ }).click();
   const hostStarts = page.locator('[data-host-starts]');
   await hostStarts.locator('summary').click();
-  assert((await hostStarts.getByLabel(/starting Tickets/).count()) === 0, 'only the host-only stats are there (Tickets is set on ▶ Play)');
+  assert((await hostStarts.getByLabel(/starting Tickets/).count()) === 0, 'only the host-only tokens and stats are there (Tickets is set on ▶ Play)');
   const doomId = (await saved()).statFields?.[2]?.id;
   await hostStarts.getByLabel('Ann starting Doom').fill('3');
   await until(async () => (await saved()).players?.[0]?.stats?.[doomId] === 3, { timeout: 10_000, every: 100 });
   assert(true, 'Ann’s own Doom start is set there, kept with the game');
 
   section('🎁 Question rewards: a row gives 🎟 1, a tile its own, a 0-point tile the reward alone, a host-only one never drawn');
-  /** What questions gave player `id` of counter `field` so far, as the game in progress was saved. */
+  /** What questions gave player `id` of token `field` so far, as the game in progress was saved. */
   const gained = async (/** @type {string} */ id, field = 'f_tix') => {
     const s = (await stored(page))?.session;
     let n = 0;
@@ -831,7 +925,7 @@ try {
   assert((await badge(5, last)) === '🎁 🎟 4', `a category’s goes over its row’s (${await badge(5, last)})`);
   assert((await badge(5, 0)) === '🎁 🎟 2', `a tile’s own goes over its category’s (${await badge(5, 0)})`);
   const doomTile = (await tile(3, last).innerText()) + (await tile(3, last).getAttribute('aria-label'));
-  assert((await badge(3, last)) === '' && !/Doom|ring/.test(doomTile), `a host-only counter and a secret item are never drawn (${doomTile})`);
+  assert((await badge(3, last)) === '' && !/Doom|ring/.test(doomTile), `a host-only token and a 🔒 secret former item are never drawn (${doomTile})`);
   const zeroTile = (await tile(2, 0).innerText()).replace(/\s+/g, ' ').trim();
   assert(zeroTile === '🎁 Mario' && (await badge(2, 0)) === '', `a 0-point tile shows its reward as its face, led by 🎁, no “$0” (${zeroTile})`);
   const value = await tile(0, last).locator('.v').innerText();
@@ -890,7 +984,7 @@ try {
   await awardButton.click();
   await page.keyboard.press('Escape');
   await plates().first().waitFor();
-  await rows().nth(1).locator('[data-plate-chip="item"]', { hasText: 'Mario' }).waitFor();
+  await rows().nth(1).locator('[data-plate-chip="token"][data-token="i_mario"]', { hasText: 'Mario 1' }).waitFor();
   assert(true, 'the 0-point tile gives Bob a Mario, on his plate');
 
   await tile(3, last).click();
@@ -898,7 +992,7 @@ try {
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('3');
   const hushed = (await awardButton.getAttribute('aria-label')) ?? '';
-  assert(/a counter · an item$/.test(hushed) && !/Doom|ring/.test(hushed), `in one window ＋ Award says “a counter · an item”, never their names (${hushed})`);
+  assert(/a token · a token$/.test(hushed) && !/Doom|ring/.test(hushed), `in one window ＋ Award says “a token · a token”, never their names (${hushed})`);
   await awardButton.click();
   await until(async () => (await gained('p3', 'f_doom')) === 5, { timeout: 10_000, every: 100 });
   const onStream = (await stageBoxIn(page).innerText()) + (await hostPanelIn(page).innerText());
@@ -907,11 +1001,12 @@ try {
     !/Doom|Cursed ring/.test(onStream + onScores),
     'Cy gets the host-only Doom and the secret ring, and neither is named on stream (nor in the ▭ scores window)',
   );
-  // (Its undo step's toast and its Redo say them as "a counter" / "an item" too.)
+  // (Its undo step's toast and its Redo leave them out: whether a 🔒 part was given, a player at its max or not, never
+  // shows in one window.)
   await page.keyboard.press('Control+z');
   await until(async () => (await gained('p3', 'f_doom')) === 0, { timeout: 10_000, every: 100 });
   const undoWords = await toastsIn(page).last().innerText();
-  assert(/a counter · an item/.test(undoWords) && !/Doom|ring/.test(undoWords), `the undo toast keeps them quiet (${undoWords})`);
+  assert(/^Undid /.test(undoWords) && !/a token|🎁|Doom|ring/.test(undoWords), `the undo toast keeps them quiet (${undoWords})`);
   await page.keyboard.press('Control+y');
   await until(async () => (await gained('p3', 'f_doom')) === 5, { timeout: 10_000, every: 100 });
   const pageWords = await page.locator('body').innerText();
@@ -931,6 +1026,197 @@ try {
   await annGained(3, 'a Daily Double’s ✔ gives Ann its 🎟 2 with the wager');
   await page.keyboard.press('Escape');
   await plates().first().waitFor();
+
+  /** Player `i`'s plate chip for token `id`, as it reads ('' when it isn't there). */
+  const plateChip = async (/** @type {number} */ i, /** @type {string} */ id) => {
+    const c = rows().nth(i).locator(`[data-plate-chip="token"][data-token="${id}"]`);
+    return (await c.count()) ? (await c.innerText()).replace(/\s+/g, ' ').trim() : '';
+  };
+  /** 👥 Players (I), from the board. */
+  const openPlayers = async () => {
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('i');
+    const dlg = page.getByRole('dialog', { name: 'Players' });
+    await dlg.waitFor();
+    return dlg;
+  };
+  /** Answer an inline question in `where` (its answers count once it's ready: a double-click never answers it). */
+  const answerAsk = async (/** @type {import('playwright-core').Locator} */ where, /** @type {string} */ ok) => {
+    await where.locator('[data-ask][data-ready]').waitFor();
+    await where.locator('[data-ask]').getByRole('button', { name: ok, exact: true }).click();
+  };
+
+  section('A former item spent: a 🧪 Potion saved as an item is a token, ▶ Spend 1 in its chip’s menu does what it did; one Ctrl+Z');
+  await play((game) => {
+    counters(game);
+    game.items.push({ id: 'i_potion', name: 'Potion', stackable: true, onUse: [{ id: 'use1', do: 'stat', field: 'f_tix', op: 'add', amount: 2 }] });
+  });
+  {
+    const players = await openPlayers();
+    const annCard = players.getByRole('group', { name: "Ann's card" });
+    await players.getByLabel('Give Ann a token').selectOption({ label: 'Potion' });
+    await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 1', { what: 'a Potion on Ann’s plate' });
+    assert(true, 'given one from ＋ Token…: “Potion 1” on Ann’s plate (a former item on the plates, as before)');
+    await annCard.getByRole('button', { name: 'Potion: more' }).click();
+    const potMenu = await menuLines(page);
+    assert(
+      potMenu[0] === '# Potion' && potMenu.includes('▶ Spend 1') && potMenu.includes('Give to Bob') && potMenu.includes('Set…'),
+      `its chip’s menu: ▶ Spend 1, Give to…, Set… (${potMenu})`,
+    );
+    await openMenu(page).getByRole('menuitem', { name: '▶ Spend 1' }).click();
+    const asked = (await annCard.locator('[data-ask]').innerText()).replace(/\s+/g, ' ');
+    assert(asked.includes('Ann spends 1 Potion: Tickets +2. Spend it?'), `▶ Spend 1 asks first, saying what it does (${asked})`);
+    await answerAsk(annCard, 'Spend');
+    const spent = await until(async () => (await plateChip(0, 'i_potion')) === '' && (await plateChip(0, 'f_tix')) === '🎟 4', 5000);
+    assert(spent, `spent: no Potion on her plate, and its button gave her 🎟 2 more: 🎟 4 (${await chipsOf(0)})`);
+    await closePlayers();
+    await page.keyboard.press('Control+z');
+    const unspent = await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 1' && (await plateChip(0, 'f_tix')) === '🎟 2', 5000);
+    assert(unspent, `one Ctrl+Z takes the spend back whole: Potion 1 and 🎟 2 (${await chipsOf(0)})`);
+    // Set… from its chip's menu: asked on her card, then it's that many.
+    const again = await openPlayers();
+    const card = again.getByRole('group', { name: "Ann's card" });
+    await card.getByRole('button', { name: 'Potion: more' }).click();
+    await openMenu(page).getByRole('menuitem', { name: 'Set…', exact: true }).click();
+    await card.locator('[data-ask] input').fill('3');
+    await answerAsk(card, '✎ Set');
+    const setTo = await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 3', 5000);
+    assert(setTo, `Set… 3 from the chip’s menu: “Potion 3” on her plate (${await chipsOf(0)}; page errors: ${errors.join('; ') || 'none'})`);
+    await closePlayers();
+  }
+
+  section('👁 Show on the plates mid-show: a 🔒 host-only token appears (no “+1”), Hide takes it off; in one window nothing names it while it’s hidden');
+  await play(counters);
+  {
+    /** Whether anything in the window names the ring: its words, its tooltips and labels, its lists, its toasts. */
+    const named = async () =>
+      page.evaluate(() => {
+        const words = [document.body.innerText];
+        for (const el of document.querySelectorAll('[title], [aria-label]')) words.push(el.getAttribute('title') ?? '', el.getAttribute('aria-label') ?? '');
+        for (const o of document.querySelectorAll('option')) words.push(o.textContent ?? '');
+        return words.join('\n').includes('Cursed');
+      });
+    /** The ↶ Undo and ↷ Redo buttons' tooltips. */
+    const undoRedo = async () =>
+      hostPanelIn(page)
+        .locator('button[title^="Undo:"], button[title^="Redo:"]')
+        .evaluateAll((bs) => bs.map((b) => b.getAttribute('title') ?? ''));
+    /** Any pop or coin blip on the stage. */
+    const pops = () => stageBoxIn(page).locator('[data-plate-pop], [data-plate-blip]');
+    /** No pop on the stage for a moment (as long as a "+1" would take to show). */
+    const noPop = async () => {
+      for (const end = Date.now() + 1500; Date.now() < end; await page.waitForTimeout(100)) if (await pops().count()) return false;
+      return true;
+    };
+    let players = await openPlayers();
+    const annCard = players.getByRole('group', { name: "Ann's card" });
+    await players.getByLabel('Give Ann a token').selectOption({ label: '🔒 Token 2' });
+    const ringCard = annCard.locator('[data-token="i_ring"]');
+    await ringCard.waitFor();
+    assert(
+      (await ringCard.innerText()).replace(/\s+/g, ' ').includes('🔒 Token 2 − ••• ＋'),
+      `Ann’s card: “🔒 Token 2” with its count as ••• (${await ringCard.innerText()})`,
+    );
+    assert(!(await named()), 'one window: nothing names the ring (the panel, ＋ Token…, the tooltips, the toasts)');
+    await ringCard.getByRole('button', { name: '🔒 Token 2: more' }).click();
+    const ringMenu = await menuLines(page);
+    assert(ringMenu[0] === '# 🔒 Token 2' && ringMenu.includes('👁 Show on the plates'), `its chip’s menu: 👁 Show on the plates (${ringMenu})`);
+    // (Masked: nothing in it goes by her count. At 1 an unmasked one says “Give to Bob”; masked, always “Give to Bob…”.)
+    assert(ringMenu.includes('Give to Bob…'), `masked, its Give to… asks how many whatever she has: never a hint of 0, 1 or more (${ringMenu})`);
+    assert(!(await pops().count()), 'no pop on the stage before it');
+    await openMenu(page).getByRole('menuitem', { name: '👁 Show on the plates' }).click();
+    await until(async () => (await plateChip(0, 'i_ring')) !== '', { what: 'the ring on Ann’s plate' });
+    assert(/^Cursed rin.* 1$/.test(await plateChip(0, 'i_ring')), `shown: Ann’s plate has the ring and its count (${await plateChip(0, 'i_ring')})`);
+    assert(await noPop(), 'it simply appears: no “+1” pop for it');
+    assert((await plateChip(1, 'i_ring')) === '', 'Bob holds none: none on his plate');
+    const shownTips = (await undoRedo()).join(' | ');
+    assert(
+      shownTips.includes('Undo: Showed 🔒 Token 2 on the plates') && !shownTips.includes('Cursed'),
+      `↶ Undo’s tooltip says the step masked all the same (${shownTips})`,
+    );
+    await closePlayers();
+    await page.keyboard.press('Control+z');
+    await until(async () => (await plateChip(0, 'i_ring')) === '', { what: 'the ring off Ann’s plate again' });
+    const undidRing = (await toastsIn(page).allInnerTexts()).join(' | ');
+    assert(undidRing.includes('Undid Showed 🔒 Token 2 on the plates'), `Ctrl+Z hides it again: “Undid Showed 🔒 Token 2 on the plates” (${undidRing})`);
+    const undoneTips = (await undoRedo()).join(' | ');
+    assert(undoneTips.includes('Redo: Showed 🔒 Token 2 on the plates'), `↷ Redo says it masked (${undoneTips})`);
+    assert(!(await named()), 'undone: nothing names the ring again, the toast and ↶ Undo ↷ Redo’s tooltips too');
+    await page.keyboard.press('Control+y');
+    await until(async () => (await plateChip(0, 'i_ring')) !== '', { what: 'the ring back on Ann’s plate' });
+    assert(await noPop(), 'Ctrl+Y shows it again, with no pop either');
+    // (A change to it now does pop: the plates watch it, only the reveal itself was quiet.)
+    await plates().first().click({ button: 'right' });
+    await openMenu(page).locator('.mrow', { hasText: 'Cursed ring' }).getByRole('menuitem', { name: '＋ 1' }).click();
+    await plates().first().locator('[data-plate-blip]').waitFor({ timeout: 3000 });
+    assert(/ 2$/.test(await plateChip(0, 'i_ring')), `shown, ＋ 1 on it pops on her plate as any token does (${await plateChip(0, 'i_ring')})`);
+    await page.keyboard.press('Control+z');
+    await until(async () => / 1$/.test(await plateChip(0, 'i_ring')), { what: 'the ring back to 1' });
+    // Hide from the plates, in its chip's menu: off them, masked again.
+    players = await openPlayers();
+    await players
+      .getByRole('group', { name: "Ann's card" })
+      .locator('[data-token="i_ring"]')
+      .getByRole('button', { name: /: more$/ })
+      .click();
+    await openMenu(page).getByRole('menuitem', { name: 'Hide from the plates' }).click();
+    await until(async () => (await plateChip(0, 'i_ring')) === '', { what: 'the ring off Ann’s plate' });
+    assert(true, 'Hide from the plates: it’s off her plate');
+    // (The plate's pop of the ＋ 1's Undo, made while it was shown, named it: gone in a few seconds. Its toast never did:
+    // the step's quiet words go by the token as the game has it.)
+    await until(async () => !(await toastsIn(page).allInnerTexts()).join(' ').includes('Cursed'), { timeout: 10_000, what: 'the earlier toasts gone' });
+    await until(async () => !(await named()), { timeout: 10_000, what: 'the earlier pops gone' });
+    const hidTips = (await undoRedo()).join(' | ');
+    assert(hidTips.includes('Undo: Hid 🔒 Token 2 from the plates'), `↶ Undo’s tooltip: “Hid 🔒 Token 2 from the plates” (${hidTips})`);
+    assert(
+      !(await named()) && (await players.getByRole('group', { name: "Ann's card" }).locator('[data-token="i_ring"]').innerText()).includes('🔒 Token 2'),
+      'hidden: her card says “🔒 Token 2” again, and nothing names it',
+    );
+    await closePlayers();
+    await page.keyboard.press('Control+z');
+    await until(async () => (await plateChip(0, 'i_ring')) !== '', { what: 'the ring shown again' });
+    assert(await noPop(), 'Ctrl+Z of the hide shows it again, with no pop');
+  }
+
+  section('One of a kind: Bob has Mario; ＋ for Ann offers “move him to Ann?”, one step');
+  await play((game) => {
+    game.statFields = [
+      {
+        id: 't_mario',
+        name: 'Mario',
+        type: 'number',
+        start: 0,
+        min: 0,
+        max: 1,
+        symbol: '🍄',
+        unique: true,
+        audience: 'sheet',
+        display: 'counter',
+        onPlates: true,
+      },
+    ];
+  });
+  {
+    const players = await openPlayers();
+    await players.getByLabel('Give Bob a token').selectOption({ label: '🍄 Mario' });
+    await until(async () => (await plateChip(1, 't_mario')) !== '', { what: 'Mario on Bob’s plate' });
+    assert((await plateChip(1, 't_mario')) === 'Mario', `Bob’s plate: “Mario”, by name, no number (${await plateChip(1, 't_mario')})`);
+    const annCard = players.getByRole('group', { name: "Ann's card" });
+    await players.getByLabel('Give Ann a token').selectOption({ label: '🍄 Mario' });
+    const offer = annCard.locator('[data-ask]');
+    await offer.waitFor();
+    const offerText = (await offer.innerText()).replace(/\s+/g, ' ');
+    // (The spec's words: "Bob has Mario: move him to Ann?". The app can't know Mario is a him, so "move to Ann?" passes.)
+    assert(/Bob has Mario: move (him )?to Ann\?/.test(offerText), `＋ Mario for Ann, Bob has him: it offers to move him, never a second one (${offerText})`);
+    assert((await plateChip(0, 't_mario')) === '', 'not given yet');
+    await answerAsk(annCard, 'Move');
+    const movedMario = await until(async () => (await plateChip(0, 't_mario')) === 'Mario' && (await plateChip(1, 't_mario')) === '', 5000);
+    assert(movedMario, `Move: Ann has Mario, Bob hasn’t (${await chipsOf(0)} | ${await chipsOf(1)}; page errors: ${errors.join('; ') || 'none'})`);
+    await closePlayers();
+    await page.keyboard.press('Control+z');
+    const movedBack = await until(async () => (await plateChip(0, 't_mario')) === '' && (await plateChip(1, 't_mario')) === 'Mario', 5000);
+    assert(movedBack, 'one Ctrl+Z gives him back to Bob');
+  }
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {

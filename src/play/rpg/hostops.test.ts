@@ -1,9 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
-import { GAME_OWNER, newGame, newImageEl, newShapeEl, textSlide, type Game, type Session, type SlideElement, type WorldState } from '../../lib/model';
+import {
+  GAME_OWNER,
+  newGame,
+  newImageEl,
+  newShapeEl,
+  textSlide,
+  type Game,
+  type Session,
+  type SlideElement,
+  type StatField,
+  type WorldState,
+} from '../../lib/model';
 import { addScreenBeside, ensureWorld, newRpgRound, splitParty } from '../../lib/rpg';
 import { goToRound, newSession, score } from '../../lib/session';
-import { currencyFields, inventory, newStatField, statNumber, undoAction } from '../../lib/toolset';
+import { newStatField, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
 import {
   addLive,
   avatarRange,
@@ -18,10 +29,10 @@ import {
   bigObject,
   centredOn,
   droppedObject,
-  dropEntry,
+  dropHere,
   everythingOn,
   fillsScreen,
-  giveEntry,
+  giveTo,
   groupDelta,
   hiddenNames,
   joinPartyNow,
@@ -36,12 +47,14 @@ import {
   objectSay,
   partyOn,
   pickUp,
+  pileAmount,
   regroupAll,
   removeObject,
   selectionWords,
   sendPartiesOn,
   sendPlayers,
   setObjectShown,
+  showItems,
   shortList,
   splitOff,
   START_FIRST,
@@ -88,15 +101,16 @@ describe('improvising on the RPG stage', () => {
     expect(avatars(st).some((b) => covers(low, b))).toBe(false);
   });
 
-  it('drops an item next to the player, clear of everyone’s avatar', () => {
-    const { game, st } = setup();
+  it('drops a token next to the player, clear of everyone’s avatar', () => {
+    const { game, session, st } = setup();
     const bob = st.positions.p1;
-    const el = droppedObject(game, { id: 'e', item: null, name: 'Sword of a Thousand Truths', qty: 1 }, st, bob);
+    const sword = { ...newStatField('Sword of a Thousand Truths'), audience: 'sheet' as const };
+    const el = droppedObject(game, session, sword, 1, st, bob);
     expect(avatars(st).some((b) => covers(el, b))).toBe(false);
     expect(Math.abs(el.x + el.w / 2 - bob.x)).toBeLessThan(10);
     // Standing in a column (they came in from the side): not onto the player below either.
     Object.values(st.positions).forEach((p, i) => Object.assign(p, { x: 150, y: 370 + i * 170 }));
-    const side = droppedObject(game, { id: 'e', item: null, name: 'Rock', qty: 1 }, st, st.positions.p1);
+    const side = droppedObject(game, session, { ...sword, name: 'Rock' }, 1, st, st.positions.p1);
     expect(avatars(st).some((b) => covers(side, b))).toBe(false);
     expect(side.x + side.w <= 1920 && side.y + side.h <= 1080 && side.x >= 0).toBe(true);
   });
@@ -248,17 +262,21 @@ describe('dragging avatars on the RPG stage', () => {
   });
 });
 
-describe('objects and items on the RPG stage', () => {
+describe('objects and token piles on the RPG stage', () => {
   /** A Potion lying on the start screen, and a pile of 5 gold. */
   function withLoot() {
     const s = setup();
     const screen = s.game.worlds![0].maps[0].screens[0];
-    s.game.items = [{ id: 'potion', name: 'Potion', stackable: true }];
-    s.game.statFields = [{ ...newStatField('Gold'), currency: true }];
+    s.game.statFields = [
+      { ...newStatField('Gold'), id: 'gold', min: 0 },
+      { ...newStatField('Potion'), id: 'potion', min: 0, audience: 'sheet', spendCost: 1 },
+    ];
     const potion = { ...newShapeEl('rect'), name: 'Potion', role: { class: 'item' as const, item: 'potion', qty: 1 } };
-    const gold = { ...newShapeEl('rect'), name: 'Gold', role: { class: 'currency' as const, field: s.game.statFields[0].id, amount: 5 } };
+    const gold = { ...newShapeEl('rect'), name: 'Gold', role: { class: 'item' as const, item: 'gold', qty: 5 } };
     screen.slide.elements.push(potion, gold);
-    return { ...s, potion, gold };
+    const f = Object.fromEntries(s.game.statFields.map((x) => [x.id, x]));
+    const held = (p: string, id: string) => statNumber(s.game, s.session, p, f[id]);
+    return { ...s, potion, gold, f, held };
   }
 
   it('removes an object as one step (its menu, the Delete key), and says how to bring it back', () => {
@@ -304,10 +322,19 @@ describe('objects and items on the RPG stage', () => {
     expect(fromCard.at(-1)).toMatchObject({ label: '🗑 Remove', keys: 'Delete', danger: true });
     // Pressed from the menu: as from its card (she picks it up, and its card closes).
     (items[1] as { onclick: () => void }).onclick();
-    expect(inventory(session, 'p0').map((e) => e.item)).toEqual(['potion']);
+    expect(statNumber(game, session, 'p0', game.statFields![1])).toBe(1);
     expect([st.objects[potion.id]?.taken, closed]).toEqual([true, ['closed']]);
     // Bob selected: it's his.
     expect(objectActs(game, session, potion.id, { ...run, selected: ['p1'] }, ['p1'])[0].label).toBe('✋ Bob picks up Potion');
+  });
+
+  it('one window: the pile’s picker never skips someone full of a 🔒 token (the name would say so); two windows still does', () => {
+    const { game, session, potion, f } = withLoot();
+    Object.assign(f.potion, { audience: 'hidden', max: 1 });
+    setStat(session, 'p0', f.potion, 1);
+    const run = { live: newLive(), selected: [] };
+    expect(objectActs(game, session, potion.id, run, null, true)[0].label).toBe('✋ Ann picks up a token');
+    expect(objectActs(game, session, potion.id, run, null)[0].label).toBe('✋ Bob picks up Potion');
   });
 
   it('a character’s buttons: 💬 Talk, 🛒 Shop and its actions, ▶ Run all; one that needs someone with nobody here opens its card', () => {
@@ -345,23 +372,23 @@ describe('objects and items on the RPG stage', () => {
     expect(opened).toEqual(['card']);
   });
 
-  it('in one window, a character’s button that gives a 🔒 secret item says “an item”: its label, its step and what the host is told', () => {
+  it('in one window, a character’s button that gives a 🔒 token says “a token”: its label, its step and what the host is told', () => {
     const { game, session } = setup();
     const screen = game.worlds![0].maps[0].screens[0];
-    game.items = [{ id: 'ring', name: 'Cursed ring', stackable: false, secret: true }];
+    game.statFields = [{ ...newStatField('Cursed ring'), id: 'ring', min: 0, audience: 'hidden' }];
     const npc = {
       ...newShapeEl('rect'),
       name: 'Witch',
-      role: { class: 'npc' as const, actions: [{ id: 'g', do: 'item' as const, op: 'give' as const, item: 'ring', qty: 1, who: 'ask' as const }] },
+      role: { class: 'npc' as const, actions: [{ id: 'g', do: 'stat' as const, field: 'ring', op: 'add' as const, amount: 1, who: 'ask' as const }] },
     };
     screen.slide.elements.push(npc);
     const run = { live: newLive(), selected: [] };
-    expect(objectActs(game, session, npc.id, run, null).map((a) => a.label)).toEqual(['Give 1 Cursed ring']);
     const [give] = objectActs(game, session, npc.id, run, ['p0'], true);
-    expect(give.label).toBe('Give an item');
-    expect(give.run().text).toBe('Witch: Give an item: Ann');
-    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Witch: Give 1 Cursed ring (Ann)', quiet: 'Witch: Give an item (Ann)' });
-    expect(inventory(session, 'p0').map((e) => e.item)).toEqual(['ring']);
+    expect(give.label).not.toMatch(/Cursed/);
+    expect(give.run().text).not.toMatch(/Cursed/);
+    expect(session.actionLog?.at(-1)?.quiet).not.toMatch(/Cursed/);
+    expect(session.actionLog?.at(-1)?.text).toMatch(/Cursed ring/);
+    expect(statNumber(game, session, 'p0', game.statFields[0])).toBe(1);
   });
 
   it('a locked doorway’s Go through asks first (its menu opens its card); its Lock is a small button', () => {
@@ -479,107 +506,181 @@ describe('objects and items on the RPG stage', () => {
     expect(items.map((i) => ('label' in i ? i.label : 'heading' in i ? i.heading : '—'))).toEqual(['Wall', '🗂 Open its card', '—', '🗑 Remove']);
   });
 
-  it('lets a player pick up an item or a pile of currency dropped on them', () => {
-    const { game, session, st, potion, gold } = withLoot();
+  it('lets a player pick up a pile of tokens dropped on them, in one step Undo takes back', () => {
+    const { game, session, st, potion, gold, f, held } = withLoot();
     expect(pickUp(game, session, st, potion, 'p1')).toBe('Bob picks up Potion');
-    expect(inventory(session, 'p1').map((e) => [e.item, e.qty])).toEqual([['potion', 1]]);
+    expect(held('p1', 'potion')).toBe(1);
     // It says what they got, and the object's name when that's something else.
     const chest = { ...potion, id: 'chest', name: 'Treasure', role: { ...potion.role, qty: 3 } };
-    expect(pickUp(game, session, st, chest, 'p1')).toBe('Bob picks up 3 × Potion (Treasure)');
-    game.statFields![0].symbol = '🪙';
-    expect(pickUp(game, session, st, gold, 'p1')).toBe('Bob picks up 🪙5 (Gold)');
-    expect(statNumber(game, session, 'p1', currencyFields(game)[0])).toBe(5);
+    expect(pickUp(game, session, st, chest, 'p1')).toBe('Bob picks up 3 Potion (Treasure)');
+    f.gold.symbol = '🪙';
+    expect(pickUp(game, session, st, gold, 'p1')).toBe('Bob picks up 5 🪙 Gold');
+    expect(held('p1', 'gold')).toBe(5);
     expect(st.objects[gold.id].taken).toBe(true);
     undoAction(session, game);
-    expect(statNumber(game, session, 'p1', currencyFields(game)[0])).toBe(0);
+    expect(held('p1', 'gold')).toBe(0);
+    expect(Object.values(session.worlds!)[0].objects[gold.id]).toBeUndefined();
   });
 
-  it('in one window, picking up a 🔒 secret item says “an item”: its button, its step and what the host is told', () => {
-    const { game, session, st, potion } = withLoot();
-    game.items![0].secret = true;
+  it('in one window, picking up a 🔒 token says “a token” or “some tokens”: its button, its step and what the host is told', () => {
+    const { game, session, st, potion, f } = withLoot();
+    f.potion.audience = 'hidden';
     const run = { live: newLive(), selected: [] };
-    expect(objectActs(game, session, potion.id, run, null, true).map((a) => a.label)).toEqual(['✋ Ann picks up an item']);
+    expect(objectActs(game, session, potion.id, run, null, true).map((a) => a.label)).toEqual(['✋ Ann picks up a token']);
     expect(objectActs(game, session, potion.id, run, null).map((a) => a.label)).toEqual(['✋ Ann picks up Potion']);
     const chest = { ...potion, id: 'chest', name: 'Treasure', role: { ...potion.role, qty: 3 } };
-    expect(pickUp(game, session, st, chest, 'p1', true)).toBe('Bob picks up 3 items');
-    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob picks up 3 × Potion (Treasure)', quiet: 'Bob picks up 3 items' });
+    expect(pickUp(game, session, st, chest, 'p1', true)).toBe('Bob picks up some tokens');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob picks up 3 Potion (Treasure)', quiet: 'Bob picks up some tokens' });
     expect(pickUp(game, session, st, potion, 'p1')).toBe('Bob picks up Potion');
   });
 
-  it('picks up only the currency that fits under the max, and leaves the rest', () => {
-    const { game, session, st, gold } = withLoot();
-    const f = currencyFields(game)[0];
-    f.max = 3;
-    expect(pickUp(game, session, st, gold, 'p1')).toContain('the most they can carry');
-    expect(statNumber(game, session, 'p1', f)).toBe(3);
+  it('picks up only what fits under the max, of any pile, and leaves the rest; masked, no amounts', () => {
+    const { game, session, st, gold, potion, f, held } = withLoot();
+    f.gold.max = 3;
+    expect(pickUp(game, session, st, gold, 'p1')).toBe('Bob picks up 3 Gold of Gold (the most they can carry): 2 left');
+    expect(held('p1', 'gold')).toBe(3);
     expect(st.objects[gold.id]).toEqual({ amount: 2 });
-    expect(pickUp(game, session, st, gold, 'p1')).toContain('can’t carry any more');
+    expect(pileAmount(st, gold)).toBe(2);
+    expect(pickUp(game, session, st, gold, 'p1')).toBe('Bob can’t carry any more Gold (at most 3)');
     expect(st.objects[gold.id]).toEqual({ amount: 2 });
+    // The button goes to the first one here with room for it.
+    expect(objectActs(game, session, gold.id, { live: newLive(), selected: [] }, null).map((a) => a.label)).toEqual(['✋ Ann picks up 2 Gold']);
     pickUp(game, session, st, gold, 'p0');
-    expect(statNumber(game, session, 'p0', f)).toBe(2);
+    expect(held('p0', 'gold')).toBe(2);
     expect(st.objects[gold.id].taken).toBe(true);
+    // A pile of potions with a max too (not only gold). In one window, a 🔒 one says neither the token nor its max.
+    f.potion.max = 1;
+    f.potion.audience = 'hidden';
+    const chest = { ...potion, id: 'chest', name: 'Treasure', role: { ...potion.role, qty: 3 } };
+    expect(pickUp(game, session, st, chest, 'p1', true)).toBe('Bob picks up a token');
+    expect(st.objects.chest).toEqual({ amount: 2 });
+    expect(pickUp(game, session, st, chest, 'p1', true)).toBe('Bob can’t take more of that');
   });
 
-  it('leaves a pile of currency where it is when the game has no currency to give', () => {
-    const { game, session, st, gold } = withLoot();
-    game.statFields = [];
-    gold.role.field = undefined as never;
-    expect(pickUp(game, session, st, gold, 'p1')).toBe('Gold gives no currency: add a stat spent in shops in 📊 Stats & items');
-    expect(st.objects[gold.id]).toBeUndefined();
+  it('a pile that gives nothing stays where it is; one with no token picked gives a token made up for this show', () => {
+    const { game, session, st, gold, held } = withLoot();
+    const empty = { ...gold, id: 'empty', name: 'Old gold', role: { class: 'item' as const, qty: 5, nothing: true as const } };
+    expect(pickUp(game, session, st, empty, 'p1')).toBe('Old gold gives nothing: pick its token with ✎ Edit');
+    expect(st.objects.empty).toBeUndefined();
+    expect(objectActs(game, session, gold.id, { live: newLive(), selected: [] }, null)).toHaveLength(1);
+    game.worlds![0].maps[0].screens[0].slide.elements.push(empty);
+    expect(objectActs(game, session, 'empty', { live: newLive(), selected: [] }, null)[0]).toMatchObject({ disabled: true });
+    const rock = { ...gold, id: 'rock', name: 'Rock', role: { class: 'item' as const, qty: 1 } };
+    expect(pickUp(game, session, st, rock, 'p1')).toBe('Bob picks up Rock');
+    expect(session.madeUp?.map((x) => [x.id, x.name])).toEqual([['mu_1', 'Rock']]);
+    expect(statNumber(game, session, 'p1', session.madeUp![0])).toBe(1);
+    expect(held('p1', 'gold')).toBe(0);
+    undoAction(session, game);
+    expect(session.madeUp).toBeUndefined();
   });
 
-  it('gives an item to another player, or drops it where it was dragged on the stage', () => {
-    const { game, session, st, potion } = withLoot();
+  it('a one-of-a-kind token someone holds isn’t picked up (masked in one window)', () => {
+    const { game, session, st, potion, f, held } = withLoot();
+    f.potion.unique = true;
+    setStat(session, 'p0', f.potion, 1);
+    expect(pickUp(game, session, st, potion, 'p1')).toBe('Ann has Potion: not given');
+    f.potion.audience = 'hidden';
+    expect(pickUp(game, session, st, potion, 'p1', true)).toBe('a token: not given');
+    expect([held('p0', 'potion'), held('p1', 'potion'), st.objects[potion.id]]).toEqual([1, 0, undefined]);
+  });
+
+  it('gives a token to another player, or drops it where it was dragged on the stage', () => {
+    const { game, session, st, potion, held } = withLoot();
     pickUp(game, session, st, potion, 'p0');
     pickUp(game, session, st, { ...potion, id: 'potion2' }, 'p0');
-    const entry = inventory(session, 'p0')[0];
-    expect(entry.qty).toBe(2);
-    expect(giveEntry(game, session, 'p0', 'p1', entry.id, 1)).toBe('Ann gives Potion to Bob');
-    expect(giveEntry(game, session, 'p0', 'p0', entry.id, 1)).toBeNull();
-    expect(dropEntry(game, session, 'p0', entry.id, 1, { x: 200, y: 200 })).toBe('Ann drops Potion');
-    expect(inventory(session, 'p0')).toEqual([]);
+    expect(held('p0', 'potion')).toBe(2);
+    expect(giveTo(game, session, 'p0', 'p1', 'potion', 1)).toBe('Ann gives 1 Potion to Bob');
+    expect(giveTo(game, session, 'p0', 'p0', 'potion', 1)).toBeNull();
+    expect(giveTo(game, session, 'p0', 'p1', 'potion', 5)).toBe('Ann has only 1 Potion to give, not 5');
+    expect(dropHere(game, session, 'p0', 'potion', 1, { x: 200, y: 200 })).toBe('Ann drops 1 Potion');
+    expect(held('p0', 'potion')).toBe(0);
     const dropped = st.added[st.positions.p0.screen].at(-1)!;
-    // Centred where it was dropped, as an item that can be picked up again.
+    // Centred where it was dropped, as a pile that can be picked up again.
     expect([dropped.x + dropped.w / 2, dropped.y + dropped.h / 2]).toEqual([200, 200]);
     expect(dropped.role).toEqual({ class: 'item', item: 'potion', qty: 1 });
+    expect(dropHere(game, session, 'p0', 'potion', 1)).toBe('Ann has no Potion to drop');
     expect(score(session, 'p0')).toBe(0);
   });
 
-  it('never names a secret item in one window: its step’s quiet words, and what it says there, say “an item”', () => {
-    const { game, session, st, potion } = withLoot();
-    game.items![0].secret = true;
-    pickUp(game, session, st, potion, 'p0');
-    pickUp(game, session, st, { ...potion, id: 'potion2' }, 'p0');
-    const entry = inventory(session, 'p0')[0];
-    expect(giveEntry(game, session, 'p0', 'p1', entry.id, 2, true)).toBe('Ann gives 2 items to Bob');
-    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Ann gives 2 × Potion to Bob', quiet: 'Ann gives 2 items to Bob' });
-    const bobs = inventory(session, 'p1')[0];
+  it('never names a 🔒 token in one window: its step’s quiet words, and what it says there, say “a token”', () => {
+    const { game, session, st, potion, f } = withLoot();
+    f.potion.audience = 'hidden';
+    setStat(session, 'p0', f.potion, 2);
+    expect(giveTo(game, session, 'p0', 'p1', 'potion', 2, true)).toBe('Bob’s tokens changed');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Ann gives 2 Potion to Bob', quiet: 'Bob’s tokens changed' });
     // (With the audience window, the host's own words name it, the step still keeping its quiet words for one window.)
-    expect(dropEntry(game, session, 'p1', bobs.id, 1, { x: 200, y: 200 })).toBe('Bob drops Potion');
-    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob drops Potion', quiet: 'Bob drops an item' });
+    expect(dropHere(game, session, 'p1', 'potion', 1, { x: 200, y: 200 })).toBe('Bob drops 1 Potion');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob drops 1 Potion', quiet: 'Bob drops a token' });
+    expect(giveTo(game, session, 'p1', 'p0', 'potion', 3, true)).toBe('Bob doesn’t have that many');
+    void st;
+    void potion;
   });
 
-  it('drops a 🔒 secret item on the stage as “📦 🔒 an item”: no icon, no name (viewers see it)', () => {
-    const { game, session, st, potion } = withLoot();
-    game.items![0].secret = true;
-    game.items![0].icon = 'icon1';
-    pickUp(game, session, st, potion, 'p0');
-    const el = droppedObject(game, inventory(session, 'p0')[0], st, st.positions.p0);
-    expect([el.kind, el.name, el.kind === 'text' && el.text]).toEqual(['text', '🔒 an item', '📦 🔒 an item']);
+  it('one window, a 🔒 token shown on the plates now: Give to… names it, as the plates do (its step’s quiet words still don’t)', () => {
+    const { game, session, f } = withLoot();
+    f.potion.audience = 'hidden';
+    setStat(session, 'p0', f.potion, 2);
+    setShown(game, session, 'potion', true);
+    expect(giveTo(game, session, 'p0', 'p1', 'potion', 1, true)).toBe('Ann gives 1 Potion to Bob');
+    expect(session.actionLog?.at(-1)?.quiet).toBe('Bob’s tokens changed');
+    setShown(game, session, 'potion', false);
+    expect(giveTo(game, session, 'p0', 'p1', 'potion', 1, true)).toBe('Bob’s tokens changed');
+  });
+
+  it('drops a 🔒 token on the stage as “📦 🔒 a token”: no picture, no name (viewers see it)', () => {
+    const { game, session, st, f } = withLoot();
+    f.potion.audience = 'hidden';
+    f.potion.icon = 'icon1';
+    const el = droppedObject(game, session, f.potion, 1, st, st.positions.p0);
+    expect([el.kind, el.name, el.kind === 'text' && el.text]).toEqual(['text', '🔒 a token', '📦 🔒 a token']);
     expect(el.role).toEqual({ class: 'item', item: 'potion', qty: 1 });
-    game.items![0].secret = false;
-    expect(droppedObject(game, inventory(session, 'p0')[0], st, st.positions.p0).kind).toBe('image');
+    f.potion.audience = 'sheet';
+    expect(droppedObject(game, session, f.potion, 1, st, st.positions.p0).kind).toBe('image');
+    // Shown on the plates for this show: seen, so its picture.
+    f.potion.audience = 'hidden';
+    setShown(game, session, 'potion', true);
+    expect(droppedObject(game, session, f.potion, 1, st, st.positions.p0).kind).toBe('image');
   });
 
-  it('in one window, picking up a pile of a 🔒 host-only currency says neither how much nor the counter', () => {
-    const { game, session, st, gold } = withLoot();
-    game.statFields![0].audience = 'hidden';
-    const run = { live: newLive(), selected: [] };
-    expect(objectActs(game, session, gold.id, run, null, true).map((a) => a.label)).toEqual(['✋ Ann picks up Gold']);
-    expect(pickUp(game, session, st, gold, 'p1', true)).toBe('Bob picks up Gold: a counter changed');
-    expect(session.actionLog?.at(-1)?.quiet).toBe('Bob picks up Gold: a counter changed');
-    game.statFields![0].max = 5;
-    expect(pickUp(game, session, st, { ...gold, id: 'gold2' }, 'p1', true)).toBe('Bob can’t carry any more');
+  describe('a pile dropped while its 🔒 token was shown on the plates', () => {
+    it('looks as the token does when it’s hidden again (no picture, no name), in the same step; Undo brings its look back', () => {
+      const { game, session, st, f } = withLoot();
+      f.potion.audience = 'hidden';
+      f.potion.icon = 'icon1';
+      setStat(session, 'p0', f.potion, 3);
+      (showItems(game, session, 'potion')[0] as { onclick: () => void }).onclick();
+      expect(dropHere(game, session, 'p0', 'potion', 2)).toBe('Ann drops 2 Potion');
+      const screen = st.positions.p0.screen;
+      // (Read from the session each time: an Undo puts back a copy of the world's state.)
+      const pile = () => Object.values(session.worlds!)[0].added[screen].at(-1)!;
+      const at = [pile().id, pile().x, pile().y];
+      expect([pile().kind, pile().name]).toEqual(['image', '2 Potion']);
+      const steps = session.actionLog!.length;
+      (showItems(game, session, 'potion')[0] as { onclick: () => void }).onclick();
+      expect(session.actionLog).toHaveLength(steps + 1);
+      const p = pile();
+      expect([p.kind, p.name, p.kind === 'text' && p.text]).toEqual(['text', '🔒 some tokens', '📦 🔒 some tokens']);
+      expect([pile().id, pile().x, pile().y]).toEqual(at);
+      expect(pile().role).toEqual({ class: 'item', item: 'potion', qty: 2 });
+      expect(JSON.stringify(Object.values(session.worlds!)[0].added)).not.toMatch(/Potion|icon1/);
+      // Picked up now: it still gives the Potion.
+      expect(pickUp(game, session, st, pile(), 'p1')).toBe('Bob picks up 2 Potion (🔒 some tokens)');
+      undoAction(session, game);
+      undoAction(session, game);
+      expect([pile().kind, pile().name]).toEqual(['image', '2 Potion']);
+    });
+
+    it('one renamed since keeps its name', () => {
+      const { game, session, st, f } = withLoot();
+      f.potion.audience = 'hidden';
+      setStat(session, 'p0', f.potion, 1);
+      (showItems(game, session, 'potion')[0] as { onclick: () => void }).onclick();
+      dropHere(game, session, 'p0', 'potion', 1);
+      const pile = st.added[st.positions.p0.screen].at(-1)!;
+      pile.name = 'Gift';
+      (showItems(game, session, 'potion')[0] as { onclick: () => void }).onclick();
+      expect(st.added[st.positions.p0.screen].at(-1)!.name).toBe('Gift');
+    });
   });
 });
 
@@ -682,7 +783,7 @@ describe('dragging a selection together on the RPG stage', () => {
     const { game, session, st } = setup();
     const screen = game.worlds![0].maps[0].screens[0];
     const chest = { ...newShapeEl('rect'), name: 'Chest', role: { class: 'item' as const } };
-    const gold = { ...newShapeEl('rect'), name: 'Gold pile', role: { class: 'currency' as const } };
+    const gold = { ...newShapeEl('rect'), name: 'Gold pile', role: { class: 'item' as const, item: 'gold', qty: 5 } };
     const arrival = { ...newShapeEl('rect'), name: 'Arrival point', role: { class: 'spawn' as const } };
     addLive(game, session, chest, 'Chest');
     screen.slide.elements.push(gold, arrival);
@@ -721,7 +822,7 @@ describe('dragging a selection together on the RPG stage', () => {
   });
 });
 
-describe('± on a counter (the card, the plates’ chips, the stage’s menu, a player’s menu)', () => {
+describe('± on a token (the card, the plates’ chips, the stage’s menu, a player’s menu)', () => {
   function counters() {
     const game = newGame();
     game.players = ['Ann', 'Bob'].map((name, i) => ({ id: `p${i}`, name, color: '#e6194b' }));
@@ -746,10 +847,10 @@ describe('± on a counter (the card, the plates’ chips, the stage’s menu, a 
     expect([statNumber(game, session, 'p0', f.pot), statNumber(game, session, 'p0', f.boss)]).toEqual([150, 3]);
   });
 
-  it('a host-only counter’s step says “a counter changed” in one window; at its limit nothing is logged', () => {
+  it('a 🔒 token’s step says “a token changed” in one window; at its limit nothing is logged', () => {
     const { game, session, f } = counters();
     bumpStat(game, session, GAME_OWNER, f.doom, 1);
-    expect(stepText(session.actionLog![0], true)).toBe('a counter changed');
+    expect(stepText(session.actionLog![0], true)).toBe('a token changed');
     expect(stepText(session.actionLog![0], false)).toBe('Doom +1');
     setStatNow(game, session, GAME_OWNER, f.boss, 0);
     expect(stepText(session.actionLog![1], false)).toBe('The Boss: HP = 0');
@@ -757,44 +858,78 @@ describe('± on a counter (the card, the plates’ chips, the stage’s menu, a 
     expect(session.actionLog).toHaveLength(2);
   });
 
-  it('the tools row’s chips and a game plate’s menu: in one window never a host-only counter, and never its value', () => {
+  it('the tools row’s chips and a game plate’s menu: in one window never a 🔒 token, and never its value', () => {
     const { game, session, f } = counters();
-    expect(counterChips(game, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
-    expect(counterChips(game, true).map((x) => x.id)).toEqual(['pot', 'boss']);
+    expect(counterChips(game, session, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
+    expect(counterChips(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss']);
     let asked = '';
     const menu = counterMenu(game, session, f.boss, true, () => (asked = 'boss'));
-    expect(menu.map((m) => ('heading' in m ? m.heading : 'label' in m ? m.label : '—'))).toEqual(['The Boss: HP', '− 1', '＋ 1', '✎ Set…']);
+    expect(menu.map((m) => ('heading' in m ? m.heading : 'label' in m ? m.label : '—'))).toEqual([
+      'The Boss: HP',
+      '− 1',
+      '＋ 1',
+      '✎ Set…',
+      '👁 Show on the plates',
+    ]);
     (menu[1] as { onclick: () => void }).onclick();
     expect(statNumber(game, session, 'p0', f.boss)).toBe(2);
     (menu[3] as { onclick: () => void }).onclick();
     expect(asked).toBe('boss');
     expect(counterMenu(game, session, f.doom, true, () => {})).toEqual([]);
-    expect(counterMenu(game, session, f.doom, false, () => {}).length).toBe(4);
+    expect(counterMenu(game, session, f.doom, false, () => {}).length).toBe(5);
   });
 
-  it('one verb set: a counter is headed by its symbol and name, never its value; the 🏦 chip leaves out the plated ones', () => {
+  it('a game plate’s 👁 shows its token on the plates for this show, as one step Undo takes back; then Hide from the plates', () => {
+    const { game, session, f } = counters();
+    const label = () => (counterMenu(game, session, f.doom, false, () => {}).at(-1) as { label: string }).label;
+    expect(label()).toBe('👁 Show on the plates');
+    (counterMenu(game, session, f.doom, false, () => {}).at(-1) as { onclick: () => void }).onclick();
+    expect(session.shown).toEqual({ doom: true });
+    expect(f.doom.onPlates).toBeUndefined();
+    expect(label()).toBe('Hide from the plates');
+    // Revealed: one window has its chip now, and its step's quiet words never named it.
+    expect(counterChips(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Showed Doom on the plates', quiet: 'Showed 🔒 Token 1 on the plates' });
+    undoAction(session, game);
+    expect(session.shown?.doom).toBeUndefined();
+    expect(label()).toBe('👁 Show on the plates');
+    // Hide from the plates: one on them as the game has it is off them for the show.
+    f.pot.onPlates = true;
+    expect((counterMenu(game, session, f.pot, false, () => {}).at(-1) as { label: string }).label).toBe('Hide from the plates');
+  });
+
+  it('“Nothing but the score”: no 👁 Show on the plates (it would unmask a 🔒 token for nothing), but one shown already can be hidden', () => {
+    const { game, session, f } = counters();
+    game.settings.plates = 'none';
+    expect(showItems(game, session, 'doom')).toEqual([]);
+    expect(counterMenu(game, session, f.doom, false, () => {}).map((m) => ('label' in m ? m.label : ''))).not.toContain('👁 Show on the plates');
+    session.shown = { doom: true };
+    expect(showItems(game, session, 'doom').map((m) => m.label)).toEqual(['Hide from the plates']);
+  });
+
+  it('one verb set: a token is headed by its symbol and name, never its value; the 🏦 chip leaves out the plated ones', () => {
     const { game, session, f } = counters();
     expect([f.pot, f.boss, f.tix].map(counterHeading)).toEqual(['🏦 Pot', 'The Boss: HP', 'Tickets']);
     expect(counterHeading({ ...f.tix, symbol: '$' })).toBe('Tickets');
     const pot = counterMenu(game, session, f.pot, false, () => {});
-    expect(pot.map((m) => ('heading' in m ? m.heading : 'label' in m ? m.label : '—'))).toEqual(['🏦 Pot', '− 1', '＋ 1', '✎ Set…']);
-    expect(chipCounters(game, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
+    expect(pot.map((m) => ('heading' in m ? m.heading : 'label' in m ? m.label : '—'))).toEqual(['🏦 Pot', '− 1', '＋ 1', '✎ Set…', '👁 Show on the plates']);
+    expect(chipCounters(game, session, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
     f.pot.onPlates = true;
     // (Its plate on the host's stage: the plate has its verbs. No plate drawn now, as in an RPG round: still on the chip.)
-    expect(chipCounters(game, false, ['pot']).map((x) => x.id)).toEqual(['boss', 'doom']);
-    expect(chipCounters(game, true, ['pot']).map((x) => x.id)).toEqual(['boss']);
-    expect(chipCounters(game, true).map((x) => x.id)).toEqual(['pot', 'boss']);
+    expect(chipCounters(game, session, false, ['pot']).map((x) => x.id)).toEqual(['boss', 'doom']);
+    expect(chipCounters(game, session, true, ['pot']).map((x) => x.id)).toEqual(['boss']);
+    expect(chipCounters(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss']);
     // ("Plates show: nothing but the score": no game plates, so the chip has it again.)
     game.settings.plates = 'none';
-    expect(chipCounters(game, true, ['pot']).map((x) => x.id)).toEqual(['pot', 'boss']);
+    expect(chipCounters(game, session, true, ['pot']).map((x) => x.id)).toEqual(['pot', 'boss']);
   });
 });
 
-describe('⇄ Convert in 👥 Players: score to a currency and back, for the players picked, as one step', () => {
+describe('⇄ Convert in 👥 Players: score to any token the players hold and back, for the players picked, as one step', () => {
   function bank(audience: 'hud' | 'hidden' = 'hud') {
     const game = newGame();
     game.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: `p${i}`, name, color: '#e6194b' }));
-    const gold = { ...newStatField('Gold'), id: 'gold', currency: true, symbol: '🪙', start: 5, min: 0, max: 50, audience };
+    const gold = { ...newStatField('Gold'), id: 'gold', symbol: '🪙', start: 5, min: 0, max: 50, audience, neverDown: true as const };
     game.statFields = [gold];
     const session = newSession(game);
     session.players.forEach((p, i) => (p.startScore = [100, 30, 200][i]));
@@ -819,6 +954,7 @@ describe('⇄ Convert in 👥 Players: score to a currency and back, for the pla
     const { game, session, gold } = bank();
     expect(convertNow(game, session, ['p2'], gold, 100, true, PANEL_VIEWER)).toBe('Only 🪙45 fit for Cat (Gold goes up to 🪙50): the rest stays as score');
     expect([score(session, 'p2'), statNumber(game, session, 'p2', gold)]).toEqual([155, 50]);
+    // (Never going down from play doesn't hold a convert back: it isn't play.)
     expect(convertNow(game, session, ['p0', 'p2'], gold, 10, false, PANEL_VIEWER)).toBe('Ann only has 🪙5 to convert');
     expect([score(session, 'p2'), statNumber(game, session, 'p2', gold)]).toEqual([165, 40]);
     // Nobody can: no step at all.
@@ -827,13 +963,27 @@ describe('⇄ Convert in 👥 Players: score to a currency and back, for the pla
     expect(session.actionLog).toHaveLength(steps);
   });
 
-  it('a 🔒 host-only currency: in one window its step says “a counter changed”, and what it tells gives no amount of it', () => {
+  it('a 🔒 host-only token: in one window its step says “a token changed”, and what it tells gives no amount of it', () => {
     const { game, session, gold } = bank('hidden');
     expect(convertNow(game, session, ['p1'], gold, 10, false, STAGE_VIEWER)).toBe('Bob doesn’t have that much to convert');
     convertNow(game, session, ['p0'], gold, 20, true, STAGE_VIEWER);
     const step = session.actionLog!.at(-1)!;
     expect(stepText(step, false)).toBe('Ann: $20 score → 🪙20');
-    expect(stepText(step, true)).toBe('Ann: $20 score converted, a counter changed');
-    expect(session.scoreLog.at(-1)?.quiet).toBe('Converted: a counter changed');
+    expect(stepText(step, true)).toBe('Ann: $20 score converted, a token changed');
+    expect(session.scoreLog.at(-1)?.quiet).toBe('Converted: a token changed');
+  });
+
+  it('into a one-of-a-kind token nobody holds: only the first one picked gets it, the others keep their score', () => {
+    const { game, session } = bank();
+    const mario: StatField = { ...newStatField('Mario'), id: 'mario', min: 0, max: 1, unique: true, audience: 'sheet' };
+    game.statFields!.push(mario);
+    expect(convertNow(game, session, ['p0', 'p2'], mario, 1, true, PANEL_VIEWER)).toBe('Ann has Mario: not given');
+    expect(['p0', 'p2'].map((id) => statNumber(game, session, id, mario))).toEqual([1, 0]);
+    expect([score(session, 'p0'), score(session, 'p2')]).toEqual([99, 200]);
+    // Masked: neither its name nor who holds it.
+    undoAction(session, game);
+    mario.audience = 'hidden';
+    expect(convertNow(game, session, ['p0', 'p2'], mario, 1, true, PANEL_VIEWER)).toBe('Cat: a token: not given');
+    expect(['p0', 'p2'].map((id) => statNumber(game, session, id, mario))).toEqual([1, 0]);
   });
 });

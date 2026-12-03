@@ -13,10 +13,10 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 - Type a name and press `Enter` to add the next player.
 - Drag a row's ⋮⋮ handle, or press `Alt`+arrows, to reorder.
 - Right-click a row for its color, picture, start score, rename and delete. `F2` renames.
-- **± Start scores** sets the points a player has before the first clue. In a game with stats, it's **± Starting
-  values**: each player's own starting stats show under their row as well (blank: the stat's Start). In one window this
-  screen is on stream, so 🔒 host-only stats aren't listed there: set theirs in 📊 Stats & items › 🔒 Host-only starting
-  values.
+- **± Start scores** sets the points a player has before the first clue. In a game with tokens or stats, it's **± Starting
+  values**: each player's own starting tokens and stats show under their row as well (blank: the token's or stat's
+  Start). In one window this screen is on stream, so 🔒 ones aren't listed there: set theirs in 💠 Tokens & stats ›
+  🔒 Host-only starting values.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo changes on this screen.
 - Who picks first: once the board is up, the status line asks "★ Who picks first? 🏁 Roll for it · or ★ a player"
   until someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the
@@ -67,7 +67,7 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 > **Single window shows viewers everything on screen**, including the players' typed answers once the answer is up, and
 > host notes (a hidden object goes by "🙈 Hidden object", never its name). A Final wager you type shows as dots, and its
 > box is empty once it's in (hold 👁 to check them: viewers see them while you hold it). A player's card keeps a 🔒
-> host-only stat's name and value and a 🔒 secret item's name off it until its 👁 Show secrets. So **you don't see the answers before you
+> token's or stat's name and value off it until its 👁 Show secrets. So **you don't see the answers before you
 > reveal them** either ("Answer hidden"): keep the answer key at hand, or use the separate audience window, which shows
 > them only to you.
 
@@ -113,7 +113,7 @@ The panel keeps the same layout in every round:
 2. **Score chips** for each player.
 3. **The action row** for this moment, with the **blue button** at its right.
 4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Send a card…, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the
-   🏦 chip (the game's counters), with the round
+   🏦 chip (the game's tokens), with the round
    navigation (◀ Previous round, the round list, Next round ▶) on the right. Leaving a round early asks
    first. In the round list, `↓` and `↑` only move it (or type a round's first letter); `Enter` asks to go there.
 5. **A fixed bar**: ↶ Undo, ↷ Redo, 📜 Log (shown pressed while it's open; with an audience window it opens beside
@@ -142,16 +142,17 @@ Other questions (Exit, leaving a round, Rematch) appear in a strip above the fix
 
 ### Clicking the stage
 
-A click on the stage does the blue button's step, or what the stage shows: spins a wheel, rolls dice, moves a token.
+A click on the stage does the blue button's step, or what the stage shows: spins a wheel, rolls dice, moves a piece.
 
 ### Menus
 
 Right-click (or `Shift+F10`, or a long press) for a menu.
 
 - **A player**, anywhere on the host screen: this moment's actions for them, then **★ Make the picker** (the picker's
-  has **⏭ Pass to** the next seat, `Shift+P`), **✎ Set the score…**, in a game with stats or items their sheet, counters,
-  items, shop and **👥 Their stats & items** (`I`, see [Tools](#tools)) and, last, **🗑 Remove player…**.
-- **A game's or an opponent's counter** on its own score plate: **− 1**, **＋ 1** and **✎ Set…**.
+  has **⏭ Pass to** the next seat, `Shift+P`), **✎ Set the score…**, in a game with tokens or stats their sheet, tokens,
+  what they can spend, shop and **👥 Their tokens & stats** (`I`, see [Tools](#tools)) and, last, **🗑 Remove player…**.
+- **A game's or an opponent's token** on its own score plate: **− 1**, **＋ 1**, **✎ Set…** and **Hide from the
+  plates**.
 - **The stage**: the blue button's step, then the moment's own actions, each with its key, then **🔤 Text here…**,
   **🖼️ Picture here…** and **📋 Paste a picture** (see [Pictures and text on the stage](#pictures-and-text-on-the-stage)).
   A tile's menu has them too.
@@ -254,15 +255,16 @@ nothing (hidden)**).
 slides)** in its clue editor. In play, uncover them one by one as the players (or teams) pick them. There's no
 **👁 Reveal answer** on that tile: after its last slide the blue button is **▦ Done ▶ board**.
 
-### Questions that give tickets or items
+### Questions that give tokens
 
-A question can give a counter (🎟 Tickets, say) or an item to whoever gets it right, as well as its points, or instead
+A question can give tokens (🎟 Tickets, say, or a 🧪 Potion) to whoever gets it right, as well as its points, or instead
 of them when its value is 0. Set it for a whole row under the round's row values (＋ also gives), for a whole category
-under its name (the same ＋ also gives, or 🎁 Also gives… in its ⋯ menu), or for one tile with its 🎁 Gives… chip
-(its own, or none). A tile's own goes first, then its category's, then its row's: the tile's chip says which it goes by
-("As the category's: 🎟 1"). Viewers see a small badge on the tile until it's played. In play nothing
-changes: ✔ or ＋ Award gives the points and the reward together (the button says so), and Ctrl+Z or ⇄ Switch takes both
-back. A wrong answer never costs any. A host-only counter or a secret item is given quietly, and never shows on the tile.
+under its name (the same ＋ also gives, or 🎁 Also gives… in its ⋯ menu; in its window **＋ Tokens** adds one), or for
+one tile with its 🎁 Gives… chip (its own, or none). A tile's own goes first, then its category's, then its row's: the
+tile's chip says which it goes by ("As the category's: 🎟 1"). Viewers see a small badge on the tile until it's played.
+In play nothing changes: ✔ or ＋ Award gives the points and the reward together (the button says so), and Ctrl+Z or
+⇄ Switch takes both back. A wrong answer never costs any. A 🔒 token is given quietly, and never shows on the tile. A
+one-of-a-kind token someone already holds isn't given ("Bob has Mario: not given").
 
 ### Daily Doubles
 
@@ -369,29 +371,43 @@ The tools row works at any time, in any round:
   given. Points are N down to 1 for N placed. Ranking the same thing again starts from the ranking given and replaces
   it; `Ctrl+Z` brings the one before back. Not in a Final.
 - **🤫 Send a card…** and **🎭 Deal…** (see [Secret cards](#secret-cards))
-- **Players' cards** (in a game with stats or items, and in RPG and board game rounds): **👥 Players** shows each
-  player's stats and items under their row, to give, take, pass on and use, beside renaming, recoloring and reordering
-  them. `I` opens it at the selected player's; `Esc` closes it. `Shift+I` puts the selected player's sheet on screen
-  (again: the next selected, then off). An RPG or board game round's box keeps a line of the players' names, each with
-  👥 to open 👥 Players at theirs. At the top of 👥 Players, **🏦 The game** has the game's own counters, and **⇄ Convert**
-  turns score into a currency (or back) for the players you pick, as one step. A player's right-click menu has, in
-  every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their counters with **− 1**, **＋ 1** and
-  **✎ Set…**, **▶ Use** for what they hold, **🛒 Shop for them** (a game with shops), and **👥 Their stats & items**
-  (`I`). In one window a 🔒 host-only counter has no line and a 🔒 secret item reads "an item"; no line gives a value. Outside an RPG round an item's Use does what it can
-  (points, stats, items, sounds, wheels, dice) and says when a move or a reveal needs an RPG round.
-- **Items on the score plates**: drag one from a player's plate onto another's to give it to them (one step; `Ctrl+Z`
-  gives it back). A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
+- **Players' cards** (in a game with tokens or stats, and in RPG and board game rounds): **👥 Players** shows each
+  player's tokens and stats under their row, beside renaming, recoloring and reordering them. `I` opens it at the
+  selected player's; `Esc` closes it. `Shift+I` puts the selected player's sheet on screen (again: the next selected,
+  then off). An RPG or board game round's box keeps a line of the players' names, each with 👥 to open 👥 Players at
+  theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, and **⇄ Convert** turns score into any
+  token the players hold (or back) for the players you pick, as one step.
+- **Tokens** are anything a player has a count of: 🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, 🍄 Mario.
+  Each player's card has a row of token chips, each with − and ＋. A chip's menu has **▶ Spend 1** (what spending one
+  does, as the author set it: always shown to you first; worn gear that isn't used up says **▶ Use**), **Wear** /
+  **Take off**, **Give to Bob** (one for each other player), **⬇ Drop here** (in an RPG round: it becomes a pile on
+  the screen), **Set…** and **👁 Show on the plates** / **Hide from the plates**. **＋ Token…** gives one from the game's list, or makes one up
+  for this show only. Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
+  the whole game) shows ✔ or —; ＋ or a drag to someone else asks "Bob has Mario: move to Ann?". Spending one that turns
+  out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
+  (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.
+- A player's right-click menu has, in every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their
+  tokens with **− 1**, **＋ 1** and **✎ Set…**, **▶ Spend 1** for what they hold whose spending does something,
+  **🛒 Shop for them** (a game with shops), and **👥 Their tokens & stats** (`I`). In one window a 🔒 token has no line
+  there; no line gives a value.
+- **Revealing a token mid-show**: **👁 Show on the plates** (in a token chip's menu, a game plate's right-click menu or
+  the 🏦 chip) puts that token on the score plates for every player who has it, for this show only. A 🔒 one then
+  shows to everyone. **Hide from the plates** takes it off again. Each is one step (`Ctrl+Z` undoes it), and the
+  chip simply appears, with no "+1" pop.
+- **Tokens on the score plates**: drag a token from a player's plate onto another's to give one to them (one step;
+  `Ctrl+Z` gives it back; never past the giver's min or the taker's max). In 👥 Players, drag it from one card onto
+  another's; in an RPG round, drop it on the stage to leave it there. A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
   came with it ("✔ Ann +$200 · 🎟 +1": one pop per plate). One that changes during a clue says so at the foot of the
   stage.
 - **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
   selected player, else the round's own (the party's first, whose turn it is), else the picker. On a board it leaves
   the score plates in sight under it, the buyer's plate lit.
-- **A game's or an opponent's counter** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for
-  the score plates, it has a plate of its own after the players'; right-click it on the stage for **− 1**, **＋ 1** and
-  **✎ Set…** (asked in the panel's strip, the box empty). The ones without a plate on the stage at the moment (all of
-  them in an RPG or board game round, or while a clue is open) share one **🏦** chip on the tools row, with its value;
-  click it for each one's **− 1**, **＋ 1** and **✎ Set…**. All of them are also on 👥 Players'
-  **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
+- **A game's or an opponent's token** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for
+  the score plates, it has a plate of its own after the players'; right-click it on the stage for **− 1**, **＋ 1**,
+  **✎ Set…** (asked in the panel's strip, the box empty) and **Hide from the plates**. The ones without a plate on the
+  stage at the moment (all of them in an RPG or board game round, or while a clue is open) share one **🏦** chip on the
+  tools row, with its value; click it for each one's **− 1**, **＋ 1**, **✎ Set…** and **👁 Show on the plates**. All
+  of them are also on 👥 Players' **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
 
 `Esc` puts a tool away. **⬛ Cover** (`K` or `B`) shows a "Be right back" card; the countdown and any video wait under it.
 So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the
@@ -483,6 +499,16 @@ With **Players can pick their color on their phone** on, players tap their color
 and the stream get it when they press **OK** or tap off the picker. **Cancel** keeps the color they had. A color
 another player already has is taken: it shows struck through, and a tap on it says so.
 
+### Tokens on phones
+
+In a game with tokens or stats, each phone shows that player's own (a team's, on a team) under their name, in one
+line ("🎟 3 · 🪙 12 · ⛑ Helmet ×2"), and **Your tokens** opens the full list ("Your team's tokens" on a team): their tokens with how many are worn,
+their stats, then **The game** (the game's and opponents' tokens everyone sees, such as the 🏦 Pot). A token set to
+**🔒 Only its holder** shows on that player's phone and nowhere else; a **🔒 Host only** one never reaches a phone. No
+phone sees another player's list. While the buzzers are open only the line shows. A game with nothing to list looks
+as before. It needs a buzzer server with this update: an older one doesn't pass the list on (see
+[Updating the server](buzzer-server.md#updating-the-server)).
+
 ### Seats
 
 **📱 Free seat (new phone)** lets a player join from another phone. **⛔ Kick** takes a seat back for 2 minutes (or
@@ -517,7 +543,8 @@ A card is a private message: words, a link, a picture, a video or a sound. It go
 - **Any tile or Final** can have cards (＋ 🤫 Card in the editor).
 - **🤫 Send a card…** in the tools row sends a card to anyone at any time: one made in the editor, or a quick one you
   type. It lasts until the round ends or you take it back with **↩ Take back**.
-- RPG objects, items, wheel slices, die faces and board spaces can have a **🤫 Send a card** button too.
+- RPG objects, tokens (what spending one does), wheel slices, die faces and board spaces can have a **🤫 Send a card**
+  button too.
 
 Big GIFs, videos and sounds are slow on phones. **🗜 Make smaller** makes a smaller copy for phones (see
 [Pictures and videos sent to phones](buzzer-server.md#pictures-and-videos-sent-to-phones)).
@@ -556,20 +583,22 @@ names (**🛒 Shop…** is on the tools row).
   (`J`), where you can jump the party anywhere.
 - **The map on stream** (`V`) shows only what viewers know.
 - **Split and regroup** parties (`G` regroups everyone here).
-- **Player cards** (`I`, or 👥 by a name: in 👥 Players, under each row) show stats and inventory. In one window a 🔒 host-only stat's name and value and a 🔒 secret item's
-  name wait for the card's **👁 Show secrets** (viewers see them then too: until then the stat reads "🔒 Counter 1" with
-  its value as •••, the item "🔒 an item", and its
-  **＋ Item…** list numbers the secret items, "🔒 Item 1"). Its steps say "an item" ("Ann gives 2 items to Bob"), as do
-  the points it gives in the 📜 log, picking one up, dropping one (on the stage it's "📦 🔒 an item") and the buttons of
-  an object, a space or a wheel slice that give or take one. A change to a 🔒 host-only stat reads "a counter changed",
-  on the card's ± and in a button's step and what it tells you: no name, no number; so does converting score to or from
-  a host-only currency, and picking up a pile of one. The stats strip, the player sheet and the avatars never show a
-  secret item or a host-only stat.
+- **Player cards** (`I`, or 👥 by a name: in 👥 Players, under each row) show tokens and stats. In one window a 🔒
+  token's or stat's name and value wait for the card's **👁 Show secrets** (viewers see them then too: until then it
+  reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Token…** list). Its steps say
+  "a token" or "some tokens" (giving one to Bob says "Bob's tokens changed"), as do the points it gives in the 📜 log, picking one up,
+  dropping one (on the stage it's "📦 🔒 a token") and the buttons of an object, a space or a wheel slice that give or
+  take one. A change to a 🔒 one reads "a token changed" or "Ann's tokens changed", on the card's ± and in a button's
+  step and what it tells you: no name, no number; so does converting score to or from a 🔒 token, and picking up a pile
+  of one ("Ann can't take more of that" when they're at its max). The stats strip, the player sheet and the avatars
+  never show a 🔒 token or stat.
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
-  picking up, going through a door, talking or shopping.
-- **Shops**: right-click a ware on the stage to buy it for a player. A 🔒 secret item is "🔒 Item 1" on the stage
-  (no picture), and in one window in the shop's box, its menu and what buying one says ("Ann buys an item"); a 🔒
-  host-only currency's balance shows as •••.
+  picking up, going through a door, talking or shopping. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
+  up to the token's max; what's left stays on the screen. A pile of the game's own token (an old gold pile that adds
+  to the 🏦 Pot) adds to that one value.
+- **Shops**: right-click a ware on the stage to buy it for a player. A shop charges points or whichever token its
+  author picked (🪙 Gold, 🎟 Tickets…). A 🔒 token is "🔒 Token 1" on the stage (no picture), and in one window in the
+  shop's box, its menu and what buying one says ("Ann buys a token"); a price or balance in a 🔒 token shows as •••.
 - **✎ Improvise** lets you edit the screen live: add screens, text and drawn objects, and keep them in the game with
   💾 Keep in game. Drop a picture on the stage to add it.
 

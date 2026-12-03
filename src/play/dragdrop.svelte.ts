@@ -1,5 +1,5 @@
 // Host drags that end on something else in the window: an avatar onto a screen (on a map, or a split-view pane) or a
-// party, a token onto a space or a zone, an inventory item onto a player. What's under the pointer lights up while
+// party, a piece onto a space or a zone, a token onto a player (or an RPG screen). What's under the pointer lights up while
 // dragging. Only the host's window has any of this: the audience window never takes pointer input.
 
 /** What a drag is over now, as '<kind>:<id>' ('screen:…', 'party:…', 'player:…', 'space:…', 'zone:…'), or null. */
@@ -12,8 +12,8 @@ export const dropHover = $state<{ at: string | null }>({ at: null });
 export const dragGhost = $state<{ now: { x: number; y: number; player: { name: string; color: string; avatar?: string } } | null }>({ now: null });
 
 /**
- * An inventory item being dragged from a player's card (browser drag and drop, which can't read what's dragged until
- * the drop): whose it is, which entry, and how many go (the card's amount box).
+ * A token being dragged from a player's card or score plate (browser drag and drop, which can't read what's dragged
+ * until the drop): whose it is, which token (`entryId`: its id), and how many go.
  */
 export const itemDrag = $state<{ now: { from: string; entryId: string; n: number } | null }>({ now: null });
 

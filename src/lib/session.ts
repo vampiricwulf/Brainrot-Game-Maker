@@ -25,8 +25,9 @@ import {
   takeBack,
 } from './partner';
 import { missesFree, missesFreeNow } from './rules';
-import { gainFor, rewardBadge, rewardWords } from './rewards';
-import { panelViewer } from './visibility';
+import { gainFor, rewardBadge, rewardParts, rewardSaid } from './rewards';
+import { liveGame, panelViewer, type Viewer } from './visibility';
+import { gainParts, gaveReward } from './gains';
 import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { dropOverCards, repairSentCards } from './sentcards';
@@ -49,6 +50,10 @@ import {
   playableClues,
   questionSlides,
   repairElement,
+  repairStatField,
+  tokenActions,
+  tokenNote,
+  tokenObject,
   type Action,
   type BoardRound,
   type Category,
@@ -69,6 +74,8 @@ import {
   type Session,
   type Slide,
   type SlidesRound,
+  type StatField,
+  type StatValue,
   type TeamMember,
   type WagerSource,
   wagerFloor,
@@ -384,12 +391,27 @@ export function stepAmount(events: ScoreEvent[], sym: string): string {
 export const reasonText = (e: Pick<ScoreEvent, 'reason' | 'quiet'>, hide: boolean): string => (hide && e.quiet) || e.reason;
 
 /**
+ * What a reward gave in an undo step's words (🕘 History, ↶ Undo's tooltip, the Undid and Redid toasts): the parts it
+ * gave, as the panel may say them. In one window (`hide`, where they're on stream) a 🔒 part is left out for every
+ * player alike, given or not: whether it was given (the player at its max, or someone holding one of a kind) never
+ * shows (tokens spec §2). '' for none.
+ */
+function givenWords(live: Game, session: Session, e: ScoreEvent, hide: boolean): string {
+  return rewardParts(live, { stats: gainParts(session, e) }, panelViewer(hide))
+    .filter((p) => !p.hidden)
+    .map((p) => p.text)
+    .join(' · ');
+}
+
+/**
  * "+$200 × 3 (Alex, Sam & Jo) · Jeopardy! · Memes $200": what one undo step changed. `hide`: a single window, where a
- * reason says its quiet text. `game`: with it, what a question gave too (🎁, in one window a hidden one as "a counter").
+ * reason says its quiet text. `game`: with it, what a question gave too (🎁; in one window never a 🔒 token: givenWords).
  */
 export function describeStep(session: Session, events: ScoreEvent[], sym: string, hide = false, game?: Game): string {
   if (!events.length) return '';
-  const gifts = game ? [...new Set(events.flatMap((e) => (e.gain ? [rewardWords(game, e.gain, panelViewer(hide))] : [])).filter(Boolean))] : [];
+  // (Worked out each time it's shown, never kept: so as the show has the tokens now, a token shown on the plates by name.)
+  const live = game && liveGame(game, session);
+  const gifts = live ? [...new Set(events.flatMap((e) => (e.gain ? [givenWords(live, session, e, hide)] : [])).filter(Boolean))] : [];
   const gift = gifts.length === 1 ? `🎁 ${gifts[0]}` : gifts.length ? '🎁 rewards' : '';
   const names = nameList(events.map((e) => playerName(session, e.playerId)));
   const why = reasonText(events[0], hide);
@@ -815,6 +837,7 @@ export function switchVerdict(
   batchId = newId(),
   round: number | undefined = session.currentRound,
   rewardSince = since,
+  notes?: string[],
 ): ScoreEvent[] | null {
   const mark = clueMarks(session, clueId, since)[playerId];
   if (!mark || mark.right === right) return null;
@@ -830,7 +853,7 @@ export function switchVerdict(
   // 🎁 A partner clue's describer stays one (its roles may be gone by now). Switched to ✔: the clue's reward (the ✔
   // taken back by a switch to ✘ took its reward back with it), unless they still have it on this opening (`rewardSince`).
   if (was.some((e) => e.noReward)) stampNoReward(session, events, true);
-  if (right) attachGains(session, game, events, rewardSince);
+  if (right) attachGains(session, game, events, rewardSince, notes);
   else stampNoReward(session, events);
   return events;
 }
@@ -857,7 +880,7 @@ export function giveTo(session: Session, ids: Id[], to: Id): ScoreEvent[] {
   const kept = (e: ScoreEvent) =>
     !!e.clueId &&
     partnerTaker(session, e.clueId, to) &&
-    !session.scoreLog.some((x) => !x.undone && x.clueId === e.clueId && x.playerId === to && (x.gain || x.noReward));
+    !session.scoreLog.some((x) => !x.undone && x.clueId === e.clueId && x.playerId === to && (gaveReward(session, x) || x.noReward));
   const out = was.map((e): ScoreEvent => {
     const { id: _id, ts: _ts, playerId: _p, undone: _u, batchId: _b, picker: _pk, switched: _s, steal: _st, replaces: _r, gain, noReward: _n, ...rest } = e;
     const moved: ScoreEvent = { ...rest, id: newId(), ts, playerId: to, batchId, switched: [e.id], gave: true, ...(gain && kept(e) ? { gain } : {}) };
@@ -873,7 +896,7 @@ export function giveTo(session: Session, ids: Id[], to: Id): ScoreEvent[] {
  * ⇄ Switch to ✔ / ✘ on a past score change `id` on a clue (a 📜 Log row): the switch ✔ and ✘ make on the open clue
  * (switchVerdict), from that change on. Returns the new verdict's changes (null: no switch there).
  */
-export function switchPast(session: Session, game: Game, id: Id): ScoreEvent[] | null {
+export function switchPast(session: Session, game: Game, id: Id, notes?: string[]): ScoreEvent[] | null {
   const e = session.scoreLog.find((x) => x.id === id && !x.undone);
   // (Not a ranking's points: 🏅 Rank again to change them.)
   if (!e?.clueId || e.clueId.startsWith('final:') || e.rank) return null;
@@ -887,7 +910,7 @@ export function switchPast(session: Session, game: Game, id: Id): ScoreEvent[] |
   const lostRace = !mark.right && !mark.delta && !mark.stake && !!s && e.clueId === s.clue && rivalsOn(s) && rivalIds(s).includes(e.playerId);
   const amount = lostRace ? raceShare(session, game, e.playerId) : Math.abs(mark.delta) || (mark.stake ?? 0);
   // (🎁 Its reward once whatever opening it was in: a second ＋ Award switched ✘ and back is no second reward.)
-  const events = switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, amount, e.reason, undefined, round, 0);
+  const events = switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, amount, e.reason, undefined, round, 0, notes);
   if (events?.length && lostRace && rivalPart(s!) === 'guesser' && awardMovesPicker(game, session.currentRound) && session.currentPickerId !== e.playerId) {
     events[0].picker = { was: session.currentPickerId, now: e.playerId };
     session.currentPickerId = e.playerId;
@@ -966,7 +989,7 @@ export function applyRank(session: Session, game: Game, key: string, heading: st
  * marked right on it): they get the others' share in full and, guessing, the board; the rest of the others get a 0
  * marked wrong (they lost the race, they didn't miss it), and the picker their part's share. Nothing without a winner.
  */
-export function judgePartner(session: Session, game: Game, got: boolean, value: number, batchId = newId(), winner?: Id): ScoreEvent[] {
+export function judgePartner(session: Session, game: Game, got: boolean, value: number, batchId = newId(), winner?: Id, notes?: string[]): ScoreEvent[] {
   const s = session.partner;
   const ref = session.currentClue;
   const clue = ref ? getClue(game, ref)?.clue : undefined;
@@ -1010,7 +1033,7 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
   // 🎁 Got it: the clue's reward for whoever guessed it (with sides, everyone guessing; each for themselves, whoever got
   // it first, or the picker when the others describe), never for whoever described it, now or switched later.
   stampNoReward(session, events);
-  if (got) attachGains(session, game, events, s.at ?? 0);
+  if (got) attachGains(session, game, events, s.at ?? 0, notes);
   // (Each for themselves, the others guessing: whoever got it picks next.)
   const guesser = race === 'guesser' ? winners[0] : roles.guesser;
   if (
@@ -1885,12 +1908,13 @@ export function findClueRef(game: Game, clueId: string): ClueRef | null {
  * (rewardFor, frozen by gainFor) on it, once per player per opening of the clue (since `since`: a second ＋ Award gives
  * more points, not a second reward; ⇄ Switch to ✘ and back to ✔ gives it again, as the first one no longer counts).
  * Not a wheel or dice tile with nothing to ask (it's never judged), nor a partner clue's describer. A miss never gets one.
+ * `notes` gets what wasn't given and why ("Bob has Mario: not given"; "a token: not given" for one viewers don't see).
  */
-export function attachGains(session: Session, game: Game, events: readonly ScoreEvent[], since = 0): void {
+export function attachGains(session: Session, game: Game, events: readonly ScoreEvent[], since = 0, notes?: string[]): void {
   stampNoReward(session, events);
   for (const e of events) {
     if (e.undone || e.gain || e.noReward || !e.clueId || !(e.right ?? e.delta > 0)) continue;
-    const gain = rewardFor(session, game, e.clueId, e.playerId, since, e.id);
+    const gain = rewardFor(session, game, e.clueId, e.playerId, since, e.id, notes);
     if (!gain) continue;
     // (By id: the log may hold it as a state proxy of `e`, which a write to `e` itself wouldn't reach once read.)
     e.gain = gain;
@@ -1905,18 +1929,38 @@ export function attachGains(session: Session, game: Game, events: readonly Score
  * change being given it, not counted), they described the partner clue (now, or as marked: noReward), the clue gives
  * nothing (or is a wheel or dice tile with nothing to ask), or nothing it gives is left to give (a counter at its max).
  */
-export function rewardFor(session: Session, game: Game, clueId: string, playerId: string, since = 0, self?: Id): Gain | undefined {
+export function rewardFor(session: Session, game: Game, clueId: string, playerId: string, since = 0, self?: Id, notes?: string[]): Gain | undefined {
+  const reward = rewardDue(session, game, clueId, playerId, since, self);
+  return reward && gainFor(game, session, reward, playerId, notes);
+}
+
+/** 🎁 The reward clue `clueId` has as written, if a right answer from `playerId` now would get it (see rewardFor). */
+function rewardDue(session: Session, game: Game, clueId: string, playerId: string, since = 0, self?: Id): Action[] | undefined {
   // (A partner clue: whoever guessed it, never whoever described it, by ✔ Got it or a ✔ on their chip. A stealer, not
   // one of them, gets it as on any clue.)
   if (!partnerTaker(session, clueId, playerId)) return undefined;
   for (const x of session.scoreLog) {
     if (x.id === self || x.undone || x.clueId !== clueId || x.playerId !== playerId || x.ts < since) continue;
-    if (x.gain || x.noReward) return undefined;
+    if (gaveReward(session, x) || x.noReward) return undefined;
   }
   const ref = findClueRef(game, clueId);
   const at = ref && getClue(game, ref);
   if (!ref || !at) return undefined;
-  return gainFor(game, session, tileReward(at.round, at.category, ref.row, at.clue), playerId);
+  return tileReward(at.round, at.category, ref.row, at.clue);
+}
+
+/**
+ * 🎁 What a right answer from `playerId` on clue `clueId` would also give them now, in `viewer`'s words (＋ Award's label,
+ * the ✔ buttons' titles): as rewardFor, but a part `viewer` doesn't see is "a token" whenever the reward has one, so a
+ * player at its max, or one of a kind someone holds, never shows (rewards.ts rewardSaid). '' for none.
+ */
+export function rewardText(session: Session, game: Game, clueId: string, playerId: string, since: number, viewer: Viewer): string {
+  const reward = rewardDue(session, game, clueId, playerId, since);
+  if (!reward) return '';
+  // (Judged right on this opening already: a 🔒 part isn't said again, whether it gave them one or not, as for anyone it
+  // gave one; only parts viewers see that it didn't give still are.)
+  const judged = session.scoreLog.some((x) => !x.undone && x.clueId === clueId && x.playerId === playerId && x.ts >= since && (x.right ?? x.delta > 0));
+  return rewardSaid(liveGame(game, session), reward, gainFor(game, session, reward, playerId), viewer, !judged);
 }
 
 /**
@@ -2247,6 +2291,9 @@ export function migrateSession(session: Session, game: Game): Session {
   repairSentCards(session);
   repairDeal(session);
   repairStageItems(session);
+  repairTokenParts(session);
+  tokensFromItems(session, game);
+  markCheckedGains(session);
   dropOverCards(game, session);
   // (A steal is opened only by a miss marked so: anything else there isn't one.) A miss's stake is whole points, and a
   // ranking's place a place in a ranking: anything else there goes (the event stays).
@@ -2255,24 +2302,13 @@ export function migrateSession(session: Session, game: Game): Session {
     if (e.stake !== undefined && !(Number.isSafeInteger(e.stake) && e.stake >= 0 && e.stake <= MAX_POINTS)) delete e.stake;
     const r: unknown = e.rank;
     if (r !== undefined && !(isRecord(r) && typeof r.key === 'string' && !!r.key && Number.isSafeInteger(r.place) && (r.place as number) >= 1)) delete e.rank;
-    // 🎁 A question's reward as given: counters by whole numbers, items by at least 1 (anything else there goes).
+    // 🎁 A question's reward as given: tokens by whole numbers (anything else there goes).
     if (e.gain !== undefined) {
       const g = savedGain(e.gain);
       if (g) e.gain = g;
       else delete e.gain;
     }
     if (e.noReward !== undefined && e.noReward !== true) delete e.noReward;
-  }
-  // 🎁 The items questions gave, by score change (syncGains): anything this app can't read goes.
-  if (session.granted !== undefined) {
-    if (!isRecord(session.granted)) delete session.granted;
-    else
-      for (const [id, g] of Object.entries(session.granted as Record<string, unknown>)) {
-        const player = isRecord(g) && typeof g.player === 'string' ? g.player : undefined;
-        const items = player && isRecord(g) ? savedGain({ items: g.items })?.items : undefined;
-        if (player && items) session.granted[id] = { player, items };
-        else delete session.granted[id];
-      }
   }
   // The answers wall names a clue, else there's none (typed answers never go on stage by mistake).
   const wall: unknown = session.answerWall;
@@ -2291,20 +2327,336 @@ export function migrateSession(session: Session, game: Game): Session {
   return session;
 }
 
-/** A saved 🎁 reward as given (ScoreEvent.gain), put right: undefined when nothing in it can be read. */
+/**
+ * A saved 🎁 reward as given (ScoreEvent.gain), put right: undefined when nothing in it can be read. (The items one gave,
+ * before tokens, are tokens by then: tokensFromItems.)
+ */
 function savedGain(v: unknown): Gain | undefined {
   if (!isRecord(v)) return undefined;
   const stats = (Array.isArray(v.stats) ? v.stats : []).filter(
     (x): x is { field: string; amount: number } => isRecord(x) && typeof x.field === 'string' && Number.isSafeInteger(x.amount) && x.amount !== 0,
   );
-  const items = (Array.isArray(v.items) ? v.items : []).filter(
-    (x): x is { item: string; qty: number } => isRecord(x) && typeof x.item === 'string' && Number.isSafeInteger(x.qty) && (x.qty as number) > 0,
-  );
-  if (!stats.length && !items.length) return undefined;
-  return {
-    ...(stats.length ? { stats: stats.map((x) => ({ field: x.field, amount: x.amount })) } : {}),
-    ...(items.length ? { items: items.map((x) => ({ item: x.item, qty: x.qty })) } : {}),
+  return stats.length ? { stats: stats.map((x) => ({ field: x.field, amount: x.amount })) } : undefined;
+}
+
+// ---------- Tokens: shows saved before them (what players carried) ----------
+
+/** What the first step Undo can reach says, when the steps before it couldn't be read after an update. */
+export const UNDO_STARTS = 'Undo starts here: the show was updated';
+
+/** What players carried, before tokens: the stats, what each carried, and what rewards gave (Session parts, as saved). */
+interface Carried {
+  stats: unknown;
+  inventories: unknown;
+  granted: unknown;
+}
+const CARRIED = ['stats', 'inventories', 'granted'] as const;
+
+/**
+ * A show saved before tokens, with its game as migrateGame converted it, made one with tokens (tokens spec §9). Only
+ * what it finds changes, so a second pass changes nothing.
+ * - What each player carried (Session.inventories) is their token counts in Session.stats, kept as putStat keeps them:
+ *   less what the rewards gave (Session.granted; worked out from the score log now). A reward whose answer stopped
+ *   counting, not taken back yet, takes back what's still there, as it would have.
+ * - Worn gear: how many they wear (Session.worn). Made-up items: this show's own tokens (Session.madeUp), one per name.
+ * - The items rewards gave (ScoreEvent.gain) are what they gave of the token.
+ * - Every step's before and after the same way (their counts as they were then: what a step didn't keep, as it was after
+ *   it), and their gold piles and buttons; one that can't be read goes with every step before it.
+ * - With a game saved before tokens: the shops' stock left and the objects the host put on screens follow too.
+ */
+function tokensFromItems(session: Session, game: Game): void {
+  const note = tokenNote(game);
+  const remap = note?.remap ?? {};
+  const fields = game.statFields ?? [];
+  const tokens = new Set(fields.filter((f) => f.type === 'number' && !f.owner).map((f) => f.id));
+  const tokenOf = (item: unknown): Id | undefined => {
+    const id = typeof item === 'string' ? (remap[item] ?? item) : undefined;
+    return id !== undefined && tokens.has(id) ? id : undefined;
   };
+  // Made-up items: one token each name (an item since taken out of the game: "Mystery token"). Held like the items they
+  // were: spent one at a time, and on the plates as they showed then (unless the plates show nothing but the score).
+  const madeUp = session.madeUp ?? [];
+  const byName = new Map(madeUp.map((f) => [f.name, f.id]));
+  const ids = new Set([...fields.map((f) => f.id), ...madeUp.map((f) => f.id)]);
+  let next = 1;
+  const madeUpId = (name: string): Id => {
+    let id = byName.get(name);
+    if (id) return id;
+    while (ids.has(`mu_${next}`)) next++;
+    id = `mu_${next}`;
+    ids.add(id);
+    byName.set(name, id);
+    madeUp.push({
+      id,
+      name,
+      type: 'number',
+      start: 0,
+      min: 0,
+      audience: 'sheet',
+      spendCost: 1,
+      ...(game.settings?.plates !== 'none' ? { onPlates: true as const } : {}),
+    });
+    return id;
+  };
+  const entryToken = (e: Record<string, unknown>): Id =>
+    tokenOf(e.item) ?? madeUpId(e.item === null && typeof e.name === 'string' && e.name.trim() ? e.name : 'Mystery token');
+  const qtyOf = (v: unknown): number => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const entries = (inv: unknown): [Id, Record<string, unknown>[]][] =>
+    isRecord(inv) ? Object.entries(inv).map(([p, list]) => [p, Array.isArray(list) ? list.filter(isRecord) : []]) : [];
+  const grants = (granted: unknown): [Id, { player: Id; items: Record<string, unknown>[] }][] =>
+    isRecord(granted)
+      ? Object.entries(granted).flatMap(([id, g]) =>
+          isRecord(g) && typeof g.player === 'string' && Array.isArray(g.items) ? [[id, { player: g.player, items: g.items.filter(isRecord) }]] : [],
+        )
+      : [];
+  const counted = new Set((session.scoreLog ?? []).filter((e) => !e.undone).map((e) => e.id));
+  const add = (to: Record<Id, Record<Id, number>>, p: Id, t: Id, n: number) => {
+    const row = (to[p] ??= {});
+    row[t] = (row[t] ?? 0) + n;
+  };
+  /** The counts as putStat keeps them: what they carried, less what rewards gave (see above). */
+  const baseOf = (inv: unknown, granted: unknown): Record<Id, Record<Id, number>> => {
+    const base: Record<Id, Record<Id, number>> = {};
+    for (const [p, list] of entries(inv)) for (const e of list) if (qtyOf(e.qty)) add(base, p, entryToken(e), qtyOf(e.qty));
+    const left: Record<Id, Record<Id, number>> = JSON.parse(JSON.stringify(base));
+    for (const [id, g] of grants(granted))
+      for (const it of g.items) {
+        const t = tokenOf(it.item);
+        const n = qtyOf(it.qty);
+        if (!t || !n) continue;
+        const took = counted.has(id) ? n : Math.min(n, Math.max(0, left[g.player]?.[t] ?? 0));
+        if (!counted.has(id)) add(left, g.player, t, -took);
+        add(base, g.player, t, -took);
+      }
+    return base;
+  };
+  const statsOf = (stats: unknown, inv: unknown, granted: unknown): Record<Id, Record<Id, StatValue>> => {
+    const out: Record<Id, Record<Id, StatValue>> = {};
+    if (isRecord(stats)) for (const [p, row] of Object.entries(stats)) if (isRecord(row)) out[p] = { ...(row as Record<Id, StatValue>) };
+    for (const [p, row] of Object.entries(baseOf(inv, granted)))
+      for (const [t, n] of Object.entries(row)) {
+        if (!n) continue;
+        const now = out[p]?.[t];
+        (out[p] ??= {})[t] = now === undefined ? n : (Number(now) || 0) + n;
+      }
+    return out;
+  };
+  const wornOf = (inv: unknown): Record<Id, Record<Id, number>> => {
+    const worn: Record<Id, Record<Id, number>> = {};
+    for (const [p, list] of entries(inv))
+      for (const e of list) {
+        const t = tokenOf(e.item);
+        if (t && e.equipped === true) add(worn, p, t, 1);
+      }
+    return worn;
+  };
+  const foldGain = (e: ScoreEvent) => {
+    const g: unknown = e.gain;
+    if (!isRecord(g) || g.items === undefined) return;
+    const stats = Array.isArray(g.stats) ? [...g.stats] : [];
+    for (const it of Array.isArray(g.items) ? g.items : []) {
+      const t = isRecord(it) ? tokenOf(it.item) : undefined;
+      const n = isRecord(it) ? it.qty : 0;
+      if (t && Number.isSafeInteger(n) && (n as number) > 0) stats.push({ field: t, amount: n });
+    }
+    delete g.items;
+    if (stats.length) g.stats = stats;
+    else delete e.gain;
+  };
+  // The game was saved before tokens: what its show keeps of the game (stock by item, objects put down) follows.
+  const objectsIn = (worlds: unknown) => {
+    if (!note?.legacy || !isRecord(worlds)) return;
+    for (const st of Object.values(worlds))
+      if (isRecord(st) && isRecord(st.added)) for (const list of Object.values(st.added)) if (Array.isArray(list)) for (const el of list) tokenObject(el, note);
+  };
+  const stockIn = (stock: unknown) => {
+    if (!isRecord(stock)) return;
+    for (const pool of Object.values(stock))
+      if (isRecord(pool))
+        for (const [k, v] of Object.entries(pool))
+          if (remap[k]) {
+            pool[remap[k]] = v;
+            delete pool[k];
+          }
+  };
+  const steps = [...(session.actionLog ?? []), ...(session.actionRedo ?? [])];
+  const legacy =
+    note?.legacy ||
+    session.inventories !== undefined ||
+    session.granted !== undefined ||
+    steps.some((a) => [a.before, a.after].some((j) => typeof j === 'string' && /"(inventories|granted)"/.test(j)));
+  for (const e of [...(session.scoreLog ?? []), ...steps.flatMap((a) => a.score ?? [])]) foldGain(e);
+  if (!legacy) return;
+  const now: Carried = { stats: session.stats, inventories: session.inventories, granted: session.granted };
+  const parse = (json: unknown): Record<string, unknown> | null => {
+    if (typeof json !== 'string') return null;
+    try {
+      const v: unknown = JSON.parse(json);
+      return isRecord(v) ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  const at = (o: Record<string, unknown>, was: Carried): Carried => ({
+    stats: 'stats' in o ? o.stats : was.stats,
+    inventories: 'inventories' in o ? o.inventories : was.inventories,
+    granted: 'granted' in o ? o.granted : was.granted,
+  });
+  /** A step's before or after (`o`, read), as tokens: `then`, what players carried as it puts back. */
+  const convert = (o: Record<string, unknown>, then: Carried): string => {
+    if (CARRIED.some((k) => k in o)) {
+      o.stats = statsOf(then.stats, then.inventories, then.granted);
+      if ('inventories' in o) o.worn = wornOf(then.inventories);
+      delete o.inventories;
+      delete o.granted;
+    }
+    if (note?.legacy) {
+      stockIn(o.stock);
+      objectsIn(o.worlds);
+      for (const [k, v] of Object.entries(o)) {
+        if (k.startsWith('screen:') && isRecord(v))
+          for (const sl of [v.slide, ...(Array.isArray(v.variants) ? v.variants.map((x) => (isRecord(x) ? x.slide : undefined)) : [])])
+            if (isRecord(sl) && Array.isArray(sl.elements)) for (const el of sl.elements) tokenObject(el, note);
+        if (k.startsWith('board:') && isRecord(v) && Array.isArray(v.spaces))
+          for (const sp of v.spaces) if (isRecord(sp)) for (const list of [sp.onPass, sp.onLand]) tokenActions(list, remap);
+      }
+    }
+    return JSON.stringify(o);
+  };
+  // Undo: newest first. What a step didn't keep was then as it was after it (before the step after it).
+  const log = session.actionLog ?? [];
+  let then = now;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const o = parse(log[i].before);
+    if (!o) {
+      const ts = log[i].ts;
+      log.splice(0, i + 1);
+      log.unshift({ id: newId(), ts: typeof ts === 'number' ? ts : Date.now(), text: UNDO_STARTS, before: '{}' });
+      break;
+    }
+    then = at(o, then);
+    log[i].before = convert(o, then);
+  }
+  // Redo: the next first (the last undone). Each puts back its after, from where it starts.
+  const redo = session.actionRedo ?? [];
+  then = now;
+  for (let i = redo.length - 1; i >= 0; i--) {
+    const b = parse(redo[i].before);
+    const a = parse(redo[i].after);
+    if (!b || !a) {
+      redo.splice(0, i + 1);
+      break;
+    }
+    const before = at(b, then);
+    const after = at(a, before);
+    redo[i].before = convert(b, before);
+    redo[i].after = convert(a, after);
+    then = after;
+  }
+  // The show as it is now.
+  if (now.inventories !== undefined || now.granted !== undefined) {
+    const stats = statsOf(now.stats, now.inventories, now.granted);
+    if (session.stats !== undefined || Object.keys(stats).length) session.stats = stats;
+    const worn = wornOf(now.inventories);
+    if (Object.keys(worn).length) session.worn = worn;
+    delete session.inventories;
+    delete session.granted;
+  }
+  if (madeUp.length) session.madeUp = madeUp;
+  if (note?.legacy) {
+    stockIn(session.stock);
+    objectsIn(session.worlds);
+  }
+}
+
+/**
+ * What a show keeps of tokens, as saved (anything this app can't read goes): how many each player wears (whole numbers,
+ * at least 1), the tokens made up (each with an id of its own, a player's number token), and the host's reveals (true
+ * or false), and the 🎁 rewards spent before they stopped counting (settleGains: a player, and whole amounts written in).
+ */
+function repairTokenParts(session: Session): void {
+  const worn: unknown = session.worn;
+  if (worn !== undefined) {
+    if (isRecord(worn))
+      for (const [p, row] of Object.entries(worn)) {
+        if (isRecord(row)) for (const [t, n] of Object.entries(row)) if (!(Number.isSafeInteger(n) && (n as number) > 0)) delete row[t];
+        if (!isRecord(row) || !Object.keys(row).length) delete worn[p];
+      }
+    if (!isRecord(worn) || !Object.keys(worn).length) delete session.worn;
+  }
+  const made: unknown = session.madeUp;
+  if (made !== undefined) {
+    const seen = new Set<string>();
+    const list = (Array.isArray(made) ? made : []).filter(
+      (f): f is StatField => isRecord(f) && typeof f.id === 'string' && !!f.id && typeof f.name === 'string' && !seen.has(f.id) && !!seen.add(f.id),
+    );
+    for (const f of list) {
+      f.type = 'number';
+      delete f.owner;
+      delete f.opponent;
+      repairStatField(f);
+    }
+    if (list.length) session.madeUp = list;
+    else delete session.madeUp;
+  }
+  const kept: unknown = session.keptGains;
+  if (kept !== undefined) {
+    if (isRecord(kept))
+      for (const [id, k] of Object.entries(kept)) {
+        const ok = isRecord(k) && typeof k.player === 'string' && Array.isArray(k.stats);
+        if (ok) {
+          k.stats = (k.stats as unknown[]).filter(
+            (x) => isRecord(x) && typeof x.field === 'string' && Number.isSafeInteger(x.amount) && (x.amount as number) > 0,
+          );
+          const worn = Array.isArray(k.worn)
+            ? (k.worn as unknown[]).filter((x) => isRecord(x) && typeof x.field === 'string' && Number.isSafeInteger(x.n) && (x.n as number) > 0)
+            : [];
+          if (worn.length) k.worn = worn;
+          else delete k.worn;
+        } else delete kept[id];
+      }
+    if (!isRecord(kept) || !Object.keys(kept).length) delete session.keptGains;
+  }
+  const dropped: unknown = session.droppedGains;
+  if (dropped !== undefined) {
+    if (isRecord(dropped))
+      for (const [id, list] of Object.entries(dropped)) {
+        const ids = Array.isArray(list) ? [...new Set(list.filter((x): x is string => typeof x === 'string' && !!x))] : [];
+        if (ids.length) dropped[id] = ids;
+        else delete dropped[id];
+      }
+    if (!isRecord(dropped) || !Object.keys(dropped).length) delete session.droppedGains;
+  }
+  const cut: unknown = session.cutGains;
+  if (cut !== undefined) {
+    if (isRecord(cut))
+      for (const [id, row] of Object.entries(cut)) {
+        // (An empty row says it was checked: kept.)
+        if (isRecord(row)) cut[id] = Object.fromEntries(Object.entries(row).filter(([f, n]) => !!f && typeof n === 'number' && Number.isFinite(n) && n > 0));
+        else delete cut[id];
+      }
+    if (!isRecord(cut) || !Object.keys(cut).length) delete session.cutGains;
+  }
+  const shown: unknown = session.shown;
+  if (shown !== undefined) {
+    if (isRecord(shown)) for (const [k, v] of Object.entries(shown)) if (typeof v !== 'boolean') delete shown[k];
+    if (!isRecord(shown) || !Object.keys(shown).length) delete session.shown;
+  }
+}
+
+/**
+ * A show saved before rewards were checked against a max: its rewards counting now count as checked, so loading it never
+ * trims what a player has, e.g. one past the max from a sale. So do those of a show saved before every reward was
+ * checked, not only those with a max (as "Resume with my edits" after giving a token a max): only rewards counting again
+ * (keptGains) are still to check. (After tokensFromItems: a reward saved before tokens has its parts by then.)
+ */
+function markCheckedGains(session: Session): void {
+  const was = session.cutGains;
+  const checked = (session.scoreLog ?? []).filter((e) => !e.undone && e.gain?.stats?.length && !was?.[e.id] && (!was || !session.keptGains?.[e.id]));
+  if (checked.length) session.cutGains = { ...was, ...Object.fromEntries(checked.map((e) => [e.id, {}])) };
 }
 
 const ITEM_KINDS: unknown[] = ['text', 'image', 'video', 'audio', 'shape', 'embed'];

@@ -27,12 +27,14 @@ import {
   savedCardName,
   slideText,
   textSlide,
+  tokenOverlay,
   typedPoints,
   wholePoints,
   type BoardRound,
   type FinalRound,
   type Game,
   type SavedCard,
+  type Session,
 } from './model';
 import { validate } from './validate';
 import type { StatField } from './model';
@@ -42,6 +44,7 @@ import { CUES } from './sounds';
 import { presetTheme } from './theme';
 import { addSampleGame, TEMPLATES } from './samples';
 import { applyScore, finalJudge, finalTag, migrateSession, newSession, score } from './session';
+import { redoAction, statNumber, undoAction } from './toolset';
 
 /** A game as Jeopardy Builder saved it (format version 1). */
 function v1Game(finalEnabled = true) {
@@ -306,7 +309,11 @@ describe('hand-edited games', () => {
     expect(allIds(migrateGame(plain(game)))).toEqual(allIds(plain(game)));
     // (Their stats say where they show: none goes host only on a save and reload.)
     expect(game.statFields?.length).toBeTruthy();
-    expect(migrateGame(plain(game)).statFields).toEqual(plain(game).statFields);
+    // (The sample writes tokens, so loading it changes none of them, nor its shops.)
+    const once = migrateGame(plain(game));
+    expect(once.statFields).toEqual(plain(game).statFields);
+    expect(once.shops).toEqual(plain(game).shops);
+    expect(migrateGame(plain(once)).statFields).toEqual(once.statFields);
   });
 
   it('reads a clue type it doesn’t know as a plain clue (a Daily Double’s as one), and numbers written as text as numbers', () => {
@@ -356,22 +363,19 @@ describe('hand-edited games', () => {
     ];
     els.push({ ...plain(obj), name: 'Copy' });
     g.statFields.push({ ...g.statFields[0], name: 'Copy' });
+    // (An item of a file saved before tokens; the templates make tokens now.)
+    g.items = [{ id: 'lamp', name: 'Lamp', stackable: true }];
     g.items.push({ ...plain(g.items[0]), name: 'Copy' });
     const m = migrateGame(plain(g));
     const ids = (list: { id: string }[]) => list.map((x) => x.id);
     const unique = (list: { id: string }[]) => new Set(ids(list)).size === list.length;
     const [r, w] = [m.rounds[1] as unknown as typeof bg, m.worlds![0]];
     const [mapM, elsM] = [w.maps[0], w.maps[0].screens[0].slide.elements];
-    expect([r.spaces, mapM.screens, elsM, elsM.find((e) => e.role)!.role!.actions!, m.statFields!, m.items!].map(unique)).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-    ]);
+    // (The items are tokens now, among the stats.)
+    expect([r.spaces, mapM.screens, elsM, elsM.find((e) => e.role)!.role!.actions!, m.statFields!].map(unique)).toEqual([true, true, true, true, true]);
+    const itemToken = m.statFields!.find((f) => f.name === g.items[0].name)!;
     // The first of each keeps its id (a way to it, a doorway, a shop's stock still find it); the copy is the one changed.
-    expect([r.spaces[at].id, mapM.screens[0].id, elsM.find((e) => e.role)!.id, m.statFields![0].id, m.items![0].id]).toEqual([
+    expect([r.spaces[at].id, mapM.screens[0].id, elsM.find((e) => e.role)!.id, m.statFields![0].id, itemToken.id]).toEqual([
       linked,
       map.screens[0].id,
       obj.id,
@@ -1042,9 +1046,10 @@ describe('Forge Phase 1 settings and round rules in saved games', () => {
   });
 
   it('keeps the game rules it knows; anything else goes', () => {
-    const ok = withRules({ missesFree: true, finalClassic: true, plates: 'items', placement: [5, 3, 2, 1, 0] });
-    expect([ok.settings.missesFree, ok.settings.finalClassic, ok.settings.plates, ok.settings.placement]).toEqual([true, true, 'items', [5, 3, 2, 1, 0]]);
-    expect(withRules({ plates: 'none' }).settings.plates).toBe('none');
+    const ok = withRules({ missesFree: true, finalClassic: true, plates: 'none', placement: [5, 3, 2, 1, 0] });
+    expect([ok.settings.missesFree, ok.settings.finalClassic, ok.settings.plates, ok.settings.placement]).toEqual([true, true, 'none', [5, 3, 2, 1, 0]]);
+    // (Items held only is each token's own tick now: see the tokens' tests.)
+    expect('plates' in withRules({ plates: 'items' }).settings).toBe(false);
     const junk = withRules({ missesFree: false, finalClassic: 'yes', plates: 'all', placement: 'abc' });
     for (const k of ['missesFree', 'finalClassic', 'plates', 'placement']) expect(k in junk.settings).toBe(false);
   });
@@ -1168,24 +1173,523 @@ describe('Forge Phase 1 counters, items, covers and sounds in saved games', () =
     for (const [key] of CUES) {
       const g = plain(OLD_GAME_FILE);
       g.items[0].onUse[0].cue = key;
-      expect((migrateGame(g).items![0].onUse![0] as { cue?: string }).cue).toBe(key);
+      expect((migrateGame(g).statFields!.find((f) => f.id === 'i1')!.onUse![0] as { cue?: string }).cue).toBe(key);
     }
   });
 });
 
 describe('Forge Phase 1: a shop never charges a game or opponent counter', () => {
-  it('a saved shop charging one charges as if it named none (its first currency, else points)', () => {
+  it('a saved shop charging one charges what it charged then (its first currency, else points), pinned', () => {
     const g = newGame();
-    g.statFields = [
+    const stats: Record<string, unknown>[] = [
       { id: 'pot', name: 'Pot', type: 'number', audience: 'hud', currency: true, owner: 'game' },
       { id: 'gold', name: 'Gold', type: 'number', audience: 'hud', currency: true },
     ];
+    g.statFields = stats as unknown as StatField[];
     g.shops = [
       { id: 's1', name: 'Pot shop', currency: 'pot', stock: [] },
       { id: 's2', name: 'Gold shop', currency: 'gold', stock: [] },
     ];
     const loaded = migrateGame(JSON.parse(JSON.stringify(g)));
-    expect(loaded.shops!.map((s) => s.currency)).toEqual([undefined, 'gold']);
-    expect(loaded.statFields).toEqual(g.statFields);
+    expect(loaded.shops!.map((s) => s.currency)).toEqual(['gold', 'gold']);
+    // (The currency ticks go: a shop says what it charges.)
+    expect(loaded.statFields).toEqual(stats.map(({ currency: _c, ...f }) => f));
+  });
+});
+
+describe('Tokens: games and shows saved before them (items and currency ticks)', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  /**
+   * A game as the app saved it before tokens: counters (Tickets on the plates, Gold ticked "Spent in shops", a game Pot
+   * ticked too), items (a stack of potions, a helmet worn on the head, a secret ring, and a hand-made one with the
+   * Tickets counter's id), shops, gold piles and buttons that give or take items everywhere buttons go.
+   */
+  function legacyGame(settings: Record<string, unknown> = {}): any {
+    const g = plain(OLD_GAME_FILE);
+    Object.assign(g.settings, settings);
+    g.statFields = [
+      { id: 'tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'hud', onPlates: true },
+      { id: 'gold', name: 'Gold', type: 'number', start: 10, min: 0, currency: true, symbol: '🪙', audience: 'hud' },
+      { id: 'pot', name: 'Pot', type: 'number', start: 0, owner: 'game', audience: 'hud', currency: true },
+    ];
+    g.items = [
+      {
+        id: 'potion',
+        name: 'Potion',
+        stackable: true,
+        price: 5,
+        icon: 'm1',
+        description: 'Heals you',
+        hostNotes: 'Tastes odd',
+        onUse: [
+          { id: 'u1', do: 'stat', field: 'tix', op: 'add', amount: 1 },
+          { id: 'u2', do: 'item', item: 'tix', qty: 2, op: 'take' },
+        ],
+      },
+      { id: 'helmet', name: 'Helmet', stackable: false, price: 20, wearable: { slot: 'head' } },
+      { id: 'ring', name: 'Cursed ring', stackable: false, secret: true },
+      // (Hand-made: the Tickets counter's id.)
+      { id: 'tix', name: 'Ticket stub', stackable: true },
+    ];
+    g.shops = [
+      {
+        id: 's1',
+        name: 'Village',
+        stock: [
+          { item: 'potion', qty: 3 },
+          { item: 'tix', qty: null },
+        ],
+      },
+      { id: 's2', name: 'Pot shop', currency: 'pot', stock: [] },
+      { id: 's3', name: 'Points shop', currency: 'score', stock: [] },
+    ];
+    const els = g.worlds[0].maps[0].screens[0].slide.elements;
+    const obj = (id: string, role: object) => ({ ...plain(els[0]), id, role });
+    els.push(
+      obj('o_gold', { class: 'currency', field: 'gold', amount: 30 }),
+      obj('o_coins', { class: 'currency', amount: 5 }),
+      obj('o_lost', { class: 'currency', field: 'gone', amount: 2 }),
+      obj('o_stub', { class: 'item', item: 'tix', qty: 1 }),
+      obj('o_chest', {
+        class: 'interactable',
+        actions: [
+          { id: 'x1', do: 'item', item: 'helmet', qty: 1, op: 'give' },
+          { id: 'x2', do: 'item', item: 'tix', qty: 2, op: 'take', who: 'picker' },
+        ],
+      }),
+    );
+    g.wheels[0].segments[0].actions.push({ id: 'x3', do: 'item', item: 'potion', qty: 1, op: 'give', who: 'ask' });
+    g.rounds[3].spaces[0].onLand.push({ id: 'x4', do: 'item', item: 'ring', qty: 1, op: 'take' });
+    g.rounds[0].rowOnRight = [[{ id: 'x5', do: 'item', item: 'potion', qty: 2, op: 'give' }], null];
+    g.rounds[0].categories[0].clues[0].onRight = [
+      { id: 'x6', do: 'item', item: 'tix', qty: 1, op: 'give' },
+      { id: 'x7', do: 'stat', field: 'tix', op: 'add', amount: 1 },
+    ];
+    return g;
+  }
+  const field = (g: Game, id: string) => g.statFields!.find((f) => f.id === id)!;
+  const role = (g: Game, id: string) => g.worlds![0].maps[0].screens[0].slide.elements.find((e) => e.id === id)!.role;
+  const noTicks = (g: any) => {
+    for (const f of g.statFields) delete f.currency;
+    return g;
+  };
+
+  it('a wheel or dice left open in a show saved before tokens: its buttons give tokens, with the game’s new ids', () => {
+    const m = migrateGame(legacyGame());
+    const give = (item: string) => ({ id: `g_${item}`, do: 'item', item, op: 'give', qty: 2 });
+    const wheel: any = {
+      kind: 'wheel',
+      segments: [{ id: 's', label: 'Stub', actions: [give('tix')] }],
+      pool: [{ id: 's', label: 'Stub', actions: [give('tix')] }],
+      extra: [{ segments: [{ id: 'e', label: 'Potion', actions: [give('potion')] }] }],
+    };
+    tokenOverlay(wheel, m);
+    expect(wheel.segments[0].actions[0]).toMatchObject({ do: 'stat', field: 'tix_item', op: 'add', amount: 2 });
+    expect(wheel.pool[0].actions[0]).toMatchObject({ do: 'stat', field: 'tix_item' });
+    expect(wheel.extra[0].segments[0].actions[0]).toMatchObject({ do: 'stat', field: 'potion', amount: 2 });
+    const dice: any = {
+      kind: 'dice',
+      preset: { dice: [{ customFaces: [{ label: '1', actions: [give('tix')] }] }], totalOutcomes: [{ outcome: { label: 'x', actions: [give('ring')] } }] },
+      // (Rolled already: its own copies of the face and the total.)
+      roll: { dice: [{ sides: 6, value: 1, face: { label: '1', actions: [give('tix')] } }], total: 1, totalOutcome: { label: 'x', actions: [give('tix')] } },
+    };
+    tokenOverlay(dice, m);
+    expect(dice.preset.dice[0].customFaces[0].actions[0]).toMatchObject({ do: 'stat', field: 'tix_item' });
+    expect(dice.preset.totalOutcomes[0].outcome.actions[0]).toMatchObject({ do: 'stat', field: 'ring' });
+    expect(dice.roll.dice[0].face.actions[0]).toMatchObject({ do: 'stat', field: 'tix_item' });
+    expect(dice.roll.totalOutcome.actions[0]).toMatchObject({ do: 'stat', field: 'tix_item' });
+    // (Already put right: unchanged.)
+    const again = JSON.stringify(wheel);
+    tokenOverlay(wheel, m);
+    expect(JSON.stringify(wheel)).toBe(again);
+  });
+
+  it('each item is a token with its id, after the counters: on the sheet and the plates, a secret one host only', () => {
+    const m = migrateGame(legacyGame());
+    expect(m.items).toBeUndefined();
+    expect(m.tokensVersion).toBe(1);
+    // (The hand-made item with the counter's id gets one of its own.)
+    expect(m.statFields!.map((f) => f.id)).toEqual(['tix', 'gold', 'pot', 'potion', 'helmet', 'ring', 'tix_item']);
+    expect(m.statFields!.some((f) => 'currency' in f)).toBe(false);
+    expect(field(m, 'potion')).toEqual({
+      id: 'potion',
+      name: 'Potion',
+      type: 'number',
+      start: 0,
+      min: 0,
+      audience: 'sheet',
+      onPlates: true,
+      spendCost: 1,
+      price: 5,
+      icon: 'm1',
+      description: 'Heals you',
+      hostNotes: 'Tastes odd',
+      onUse: [
+        { id: 'u1', do: 'stat', field: 'tix', op: 'add', amount: 1 },
+        { id: 'u2', do: 'stat', field: 'tix_item', op: 'add', amount: -2 },
+      ],
+    });
+    // Worn gear is kept when used (spending one costs none).
+    expect(field(m, 'helmet')).toEqual({
+      id: 'helmet',
+      name: 'Helmet',
+      type: 'number',
+      start: 0,
+      min: 0,
+      audience: 'sheet',
+      onPlates: true,
+      spendCost: 0,
+      price: 20,
+      wearable: { slot: 'head' },
+    });
+    expect(field(m, 'ring')).toEqual({ id: 'ring', name: 'Cursed ring', type: 'number', start: 0, min: 0, audience: 'hidden', spendCost: 1 });
+    expect(field(m, 'tix_item').name).toBe('Ticket stub');
+  });
+
+  it('a shop charges what it charged then, pinned (its own currency, else the first ticked, else points)', () => {
+    const m = migrateGame(legacyGame());
+    expect(m.shops!.map((s) => [s.id, s.currency, s.stock.map((x) => x.item)])).toEqual([
+      ['s1', 'gold', ['potion', 'tix_item']],
+      ['s2', 'gold', []],
+      ['s3', 'score', []],
+    ]);
+    // With nothing ticked: points (a game or opponent token never), and one naming a token that's gone keeps it (the
+    // checklist says so; it charges points).
+    const g = noTicks(legacyGame());
+    g.shops.push({ id: 's4', name: 'Gone', currency: 'gone', stock: [] });
+    expect(migrateGame(g).shops!.map((s) => s.currency)).toEqual(['score', 'score', 'score', 'gone']);
+  });
+
+  it('every button that gave or took an item gives or takes the token', () => {
+    const m = migrateGame(legacyGame());
+    const acts = Object.fromEntries(allActions(m).map((a) => [a.id, a]));
+    expect(allActions(m).some((a) => (a.do as string) === 'item')).toBe(false);
+    expect([acts.x1, acts.x2, acts.x3, acts.x4, acts.x5, acts.x6, acts.x7]).toEqual([
+      { id: 'x1', do: 'stat', field: 'helmet', op: 'add', amount: 1 },
+      { id: 'x2', do: 'stat', field: 'tix_item', op: 'add', amount: -2, who: 'picker' },
+      { id: 'x3', do: 'stat', field: 'potion', op: 'add', amount: 1, who: 'ask' },
+      { id: 'x4', do: 'stat', field: 'ring', op: 'add', amount: -1 },
+      { id: 'x5', do: 'stat', field: 'potion', op: 'add', amount: 2 },
+      { id: 'x6', do: 'stat', field: 'tix_item', op: 'add', amount: 1 },
+      { id: 'x7', do: 'stat', field: 'tix', op: 'add', amount: 1 },
+    ]);
+  });
+
+  it('a gold pile is a pile of the token it gave (the first ticked when it named none or one gone); with none, it gives nothing', () => {
+    const m = migrateGame(legacyGame());
+    expect(role(m, 'o_gold')).toEqual({ class: 'item', item: 'gold', qty: 30 });
+    expect(role(m, 'o_coins')).toEqual({ class: 'item', item: 'gold', qty: 5 });
+    expect(role(m, 'o_lost')).toEqual({ class: 'item', item: 'gold', qty: 2 });
+    expect(role(m, 'o_stub')).toEqual({ class: 'item', item: 'tix_item', qty: 1 });
+    const bare = migrateGame(noTicks(legacyGame()));
+    expect(role(bare, 'o_gold')).toEqual({ class: 'item', item: 'gold', qty: 30 });
+    // (Never a pile with no token: that would make one up, named after the object.)
+    expect(role(bare, 'o_coins')).toEqual({ class: 'item', qty: 5, nothing: true });
+    expect(role(bare, 'o_lost')).toEqual({ class: 'item', qty: 2, nothing: true });
+  });
+
+  it('the plates look as they did: items held only leaves the counters off; the ticks stay put when loaded again', () => {
+    const onPlates = (g: Game) => g.statFields!.filter((f) => f.onPlates).map((f) => f.id);
+    const items = migrateGame(legacyGame({ plates: 'items' }));
+    expect('plates' in items.settings).toBe(false);
+    expect(onPlates(items)).toEqual(['potion', 'helmet', 'tix_item']);
+    const both = migrateGame(legacyGame());
+    expect(onPlates(both)).toEqual(['tix', 'potion', 'helmet', 'tix_item']);
+    const none = migrateGame(legacyGame({ plates: 'none' }));
+    expect(none.settings.plates).toBe('none');
+    expect(onPlates(none)).toEqual(['tix', 'potion', 'helmet', 'tix_item']);
+    for (const g of [items, both, none]) expect(JSON.stringify(migrateGame(plain(g)))).toBe(JSON.stringify(g));
+    // (Items held only with no items and nothing ticked: its counters stay off the plates.)
+    const bare = noTicks(plain(OLD_GAME_FILE));
+    delete bare.items;
+    bare.statFields[0].onPlates = true;
+    bare.settings.plates = 'items';
+    expect(onPlates(migrateGame(bare))).toEqual([]);
+  });
+
+  it('loading it again changes nothing', () => {
+    for (const file of [legacyGame(), noTicks(legacyGame()), legacyGame({ plates: 'items' })]) {
+      const once = migrateGame(file);
+      expect(JSON.stringify(migrateGame(plain(once)))).toBe(JSON.stringify(once));
+    }
+  });
+
+  it('a game or opponent token is never worn, spent, sold, one of a kind or only its holder’s; a stat has no token fields', () => {
+    const g = plain(newGame());
+    g.statFields = [
+      {
+        id: 'boss',
+        name: 'Boss HP',
+        type: 'number',
+        audience: 'holder',
+        owner: 'opponent',
+        opponent: 'The Boss',
+        onPlates: true,
+        wearable: { slot: 'head' },
+        onUse: [{ id: 'a', do: 'note', text: 'x' }],
+        spendCost: 0,
+        unique: true,
+        price: 3,
+        icon: 'm1',
+        description: 'Big',
+        hostNotes: 'Weak to fire',
+      },
+      { id: 'mario', name: 'Mario', type: 'number', audience: 'holder', onPlates: true, unique: true, spendCost: 2 },
+      { id: 'luck', name: 'Luck', type: 'text', audience: 'sheet', price: 2, unique: true, wearable: { slot: 'hand' }, icon: 'm1' },
+      { id: 'junk', name: 'Junk', type: 'number', audience: 'sheet', unique: 'yes', spendCost: -1, price: -5, wearable: { slot: 'tail' }, onUse: 'x', icon: 7 },
+    ];
+    g.shops = [
+      {
+        id: 's1',
+        name: 'Shop',
+        stock: [
+          { item: 'boss', qty: 2 },
+          { item: 'mario', qty: null },
+          { item: 'gone', qty: 1 },
+        ],
+      },
+      { id: 's2', name: 'Boss', currency: 'boss', stock: [] },
+    ];
+    const m = migrateGame(g);
+    expect(field(m, 'boss')).toEqual({
+      id: 'boss',
+      name: 'Boss HP',
+      type: 'number',
+      audience: 'hidden',
+      owner: 'opponent',
+      opponent: 'The Boss',
+      icon: 'm1',
+      description: 'Big',
+      hostNotes: 'Weak to fire',
+    });
+    // (Only its holder: never on the plates.)
+    expect(field(m, 'mario')).toEqual({ id: 'mario', name: 'Mario', type: 'number', audience: 'holder', unique: true, spendCost: 2 });
+    expect(field(m, 'luck')).toEqual({ id: 'luck', name: 'Luck', type: 'text', audience: 'sheet' });
+    expect(field(m, 'junk')).toEqual({ id: 'junk', name: 'Junk', type: 'number', audience: 'sheet' });
+    // A shop never sells a game or opponent token, has at most one of a kind, and never charges a game token.
+    expect(m.shops).toEqual([
+      {
+        id: 's1',
+        name: 'Shop',
+        currency: 'score',
+        stock: [
+          { item: 'mario', qty: 1 },
+          { item: 'gone', qty: 1 },
+        ],
+      },
+      { id: 's2', name: 'Boss', currency: 'score', stock: [] },
+    ]);
+  });
+
+  it('a game says it has tokens (tokensVersion 1), a new one too', () => {
+    expect(newGame().tokensVersion).toBe(1);
+    expect(migrateGame({ ...plain(newGame()), tokensVersion: 'x' }).tokensVersion).toBe(1);
+  });
+
+  /** A show saved mid-game before tokens, with what it carried, the rewards it gave and steps to undo and redo. */
+  function legacyShow(): { game: Game; session: Session; screenWas: unknown } {
+    const file = legacyGame();
+    const screenWas = plain(file.worlds[0].maps[0].screens[0]);
+    const game = migrateGame(file);
+    const s: any = plain(newSession(game));
+    s.players = [
+      { id: 'p1', name: 'Ann', color: '#e6194b', startScore: 0 },
+      { id: 'p2', name: 'Bob', color: '#3cb44b', startScore: 0 },
+    ];
+    s.scoreLog = [
+      {
+        id: 'e1',
+        ts: 1,
+        playerId: 'p1',
+        delta: 200,
+        reason: 'Cats for 200',
+        gain: { stats: [{ field: 'tix', amount: 1 }], items: [{ item: 'potion', qty: 1 }] },
+      },
+      // (Bob's helmet: he gave it to Ann since.)
+      { id: 'e2', ts: 2, playerId: 'p2', delta: 200, reason: 'Cats for 400', gain: { items: [{ item: 'helmet', qty: 1 }] } },
+      // (Undone, and not taken back yet: Ann has only one of the two stubs it gave.)
+      { id: 'e3', ts: 3, playerId: 'p1', delta: 400, reason: 'Cats for 400', undone: true, gain: { items: [{ item: 'tix', qty: 2 }] } },
+    ];
+    s.redoStack = ['e3'];
+    const ann = [
+      { id: 'n1', item: 'potion', qty: 3 },
+      { id: 'n2', item: 'helmet', qty: 1, equipped: true },
+      { id: 'n3', item: 'helmet', qty: 1 },
+      { id: 'n4', item: 'tix', qty: 1 },
+      { id: 'n5', item: 'ring', qty: 1, notes: 'from the well' },
+      { id: 'n6', item: null, name: 'Lucky sock', qty: 1 },
+    ];
+    const bob = [
+      { id: 'n7', item: null, name: 'Lucky sock', qty: 2 },
+      { id: 'n8', item: null, name: 'Banana', qty: 1 },
+    ];
+    s.inventories = { p1: ann, p2: bob };
+    s.granted = {
+      e1: { player: 'p1', items: [{ item: 'potion', qty: 1 }] },
+      e2: { player: 'p2', items: [{ item: 'helmet', qty: 1 }] },
+      e3: { player: 'p1', items: [{ item: 'tix', qty: 2 }] },
+    };
+    s.stats = { p1: { tix: 2, gold: 25 }, p2: { gold: 8 }, '*': { pot: 50 } };
+    s.stock = { s1: { potion: 2, tix: 0 } };
+    const pile = { ...plain(screenWas.slide.elements[0]), id: 'o_new', role: { class: 'currency', amount: 7 } };
+    const world = (added: object) => ({ positions: {}, parties: [], active: '', knowledge: {}, objects: { o_gold: { amount: 12 } }, added, mapShown: false });
+    // (And two things dropped: a stub, and a sock made up mid-show.)
+    const dropped = (id: string, role: object) => ({ ...plain(screenWas.slide.elements[0]), id, role });
+    s.worlds = { w1: world({ sc1: [pile, dropped('o_drop1', { class: 'item', item: 'tix', qty: 1 }), dropped('o_drop2', { class: 'item', qty: 2 })] }) };
+    const step = (id: string, text: string, before: object, after?: object) => ({
+      id,
+      ts: 10,
+      text,
+      round: 0,
+      before: JSON.stringify(before),
+      ...(after ? { after: JSON.stringify(after) } : {}),
+    });
+    s.actionLog = [
+      step('L1', 'Ann: 🎟 +1', { stats: { p1: { tix: 1, gold: 25 }, p2: { gold: 8 }, '*': { pot: 50 } } }),
+      step('L2', 'Ann used a Potion', { inventories: { p1: [{ ...ann[0], qty: 4 }, ...ann.slice(1)], p2: bob }, granted: s.granted }),
+      step('L3', 'A pile of gold put on Town', { 'screen:w1/mp1/sc1': screenWas, worlds: { w1: world({}) } }),
+    ];
+    s.actionRedo = [
+      step(
+        'R1',
+        'Ann bought a Helmet (Village)',
+        { stats: s.stats, inventories: s.inventories, granted: s.granted, stock: s.stock },
+        {
+          stats: { p1: { tix: 2, gold: 5 }, p2: { gold: 8 }, '*': { pot: 50 } },
+          inventories: { p1: [...ann, { id: 'n9', item: 'helmet', qty: 1, equipped: true }], p2: bob },
+          granted: s.granted,
+          stock: { s1: { potion: 2, tix: 0 } },
+        },
+      ),
+    ];
+    return { game, session: plain(s), screenWas };
+  }
+
+  it('a show saved mid-game with “Nothing but the score”, holding an item taken out of the game since: a “Mystery token”, off the plates', () => {
+    const { game, session } = legacyShow();
+    game.settings.plates = 'none';
+    (session as any).inventories.p2.push({ id: 'n10', item: 'deleted_item', qty: 1 });
+    migrateSession(session, game);
+    expect(session.madeUp!.map((f) => [f.name, f.onPlates])).toEqual([
+      ['Lucky sock', undefined],
+      ['Banana', undefined],
+      ['Mystery token', undefined],
+    ]);
+    expect(JSON.stringify(session.madeUp)).not.toMatch(/Mystery item/);
+  });
+
+  it('a show saved mid-game: what each player carried is their tokens, as many as the old app showed', () => {
+    const { game, session } = legacyShow();
+    migrateSession(session, game);
+    expect(session.inventories).toBeUndefined();
+    expect(session.granted).toBeUndefined();
+    // Made-up items are this show's own tokens, one per name.
+    expect(session.madeUp).toEqual([
+      // (Held like the items they were: spent one at a time, and on the plates, as they showed there.)
+      { id: 'mu_1', name: 'Lucky sock', type: 'number', start: 0, min: 0, audience: 'sheet', spendCost: 1, onPlates: true },
+      { id: 'mu_2', name: 'Banana', type: 'number', start: 0, min: 0, audience: 'sheet', spendCost: 1, onPlates: true },
+    ]);
+    const tok = (id: string) => [...game.statFields!, ...(session.madeUp ?? [])].find((f) => f.id === id)!;
+    const n = (p: string, id: string) => statNumber(game, session, p, tok(id));
+    // Ann: her potions (one a reward), two helmets (one Bob's, given to her), the ring, a sock; the stub a reward undone
+    // gave goes back (the one she has: she has none left). Her Tickets: 2 and 1 from a reward.
+    expect(['potion', 'helmet', 'ring', 'tix_item', 'mu_1', 'tix', 'gold'].map((id) => n('p1', id))).toEqual([3, 2, 1, 0, 1, 3, 25]);
+    expect(['potion', 'helmet', 'mu_1', 'mu_2', 'gold'].map((id) => n('p2', id))).toEqual([0, 0, 2, 1, 8]);
+    // (What rewards gave is worked out from the score log, as for counters: only the rest is kept.)
+    expect(session.stats).toEqual({
+      p1: { tix: 2, gold: 25, potion: 2, helmet: 2, ring: 1, mu_1: 1 },
+      p2: { gold: 8, helmet: -1, mu_1: 2, mu_2: 1 },
+      '*': { pot: 50 },
+    });
+    expect(session.worn).toEqual({ p1: { helmet: 1 } });
+    expect(session.scoreLog.map((e) => e.gain)).toEqual([
+      {
+        stats: [
+          { field: 'tix', amount: 1 },
+          { field: 'potion', amount: 1 },
+        ],
+      },
+      { stats: [{ field: 'helmet', amount: 1 }] },
+      { stats: [{ field: 'tix_item', amount: 2 }] },
+    ]);
+    expect(session.stock).toEqual({ s1: { potion: 2, tix_item: 0 } });
+    // A pile the host put down is a token pile too; one partly picked up keeps what's left.
+    expect(session.worlds!.w1.added.sc1.map((el) => el.role)).toEqual([
+      { class: 'item', item: 'gold', qty: 7 },
+      { class: 'item', item: 'tix_item', qty: 1 },
+      { class: 'item', qty: 2 },
+    ]);
+    expect(session.worlds!.w1.objects.o_gold).toEqual({ amount: 12 });
+  });
+
+  it('a show saved mid-game: its steps undo and redo as they did', () => {
+    const { game, session } = legacyShow();
+    migrateSession(session, game);
+    const steps = JSON.stringify([session.actionLog, session.actionRedo]);
+    for (const word of ['inventories', 'granted', 'currency', '"do":"item"']) expect(steps).not.toContain(word);
+    expect(JSON.parse(session.actionLog![1].before)).toEqual({
+      stats: { p1: { tix: 2, gold: 25, potion: 3, helmet: 2, ring: 1, mu_1: 1 }, p2: { gold: 8, helmet: -1, mu_1: 2, mu_2: 1 }, '*': { pot: 50 } },
+      worn: { p1: { helmet: 1 } },
+    });
+    const tok = (id: string) => [...game.statFields!, ...(session.madeUp ?? [])].find((f) => f.id === id)!;
+    const n = (p: string, id: string) => statNumber(game, session, p, tok(id));
+    // Redo the purchase (she put it on), then undo it.
+    redoAction(session, game);
+    expect([n('p1', 'helmet'), n('p1', 'gold'), session.worn]).toEqual([3, 5, { p1: { helmet: 2 } }]);
+    undoAction(session, game);
+    expect([n('p1', 'helmet'), n('p1', 'gold'), session.worn]).toEqual([2, 25, { p1: { helmet: 1 } }]);
+    // The pile put down comes off, and the screen is put back as it is now (a token pile).
+    undoAction(session, game);
+    expect(session.worlds!.w1.added).toEqual({});
+    expect(role(game, 'o_gold')).toEqual({ class: 'item', item: 'gold', qty: 30 });
+    // The potion comes back; then the ticket (its reward still counts).
+    undoAction(session, game);
+    expect(n('p1', 'potion')).toBe(4);
+    undoAction(session, game);
+    expect([n('p1', 'tix'), n('p1', 'potion'), n('p1', 'helmet')]).toEqual([2, 4, 2]);
+    redoAction(session, game);
+    redoAction(session, game);
+    expect([n('p1', 'tix'), n('p1', 'potion'), n('p1', 'helmet')]).toEqual([3, 3, 2]);
+  });
+
+  it('a step that can’t be read is dropped with everything before it, and Undo says where it starts', () => {
+    const { game, session } = legacyShow();
+    session.actionLog!.splice(1, 0, { id: 'bad', ts: 5, text: 'Broken', before: '{nope' });
+    session.actionRedo!.unshift({ id: 'far', ts: 20, text: 'Broken too', before: '{}', after: 'nope' });
+    migrateSession(session, game);
+    expect(session.actionLog!.map((a) => a.id).slice(1)).toEqual(['L2', 'L3']);
+    expect(session.actionLog![0]).toMatchObject({ text: 'Undo starts here: the show was updated', before: '{}' });
+    expect(session.actionRedo!.map((a) => a.id)).toEqual(['R1']);
+  });
+
+  it('a show loaded again changes nothing', () => {
+    const { game, session } = legacyShow();
+    migrateSession(session, game);
+    const once = JSON.stringify(session);
+    migrateSession(session, game);
+    expect(JSON.stringify(session)).toBe(once);
+    // (Saved and opened again: the game has tokens already, and so does the show.)
+    const reopened = plain(session);
+    migrateSession(reopened, migrateGame(plain(game)));
+    expect(JSON.stringify(reopened)).toBe(once);
+  });
+
+  it('a show’s worn gear, made-up tokens and reveals are put right when loaded', () => {
+    const { game, session } = legacyShow();
+    migrateSession(session, game);
+    const s = session as any;
+    s.worn = { p1: { helmet: 1, potion: 0, ring: 1.5, sword: 'x' }, p2: 'x', p3: {} };
+    s.madeUp = [{ id: 'mu_1', name: 'Lucky sock', type: 'text', audience: 'hud', owner: 'game' }, 'x', { id: 'mu_1', name: 'Again' }, { name: 'No id' }];
+    s.shown = { potion: true, ring: false, tix: 'yes' };
+    migrateSession(session, game);
+    expect(session.worn).toEqual({ p1: { helmet: 1 } });
+    expect(session.madeUp).toEqual([{ id: 'mu_1', name: 'Lucky sock', type: 'number', audience: 'hud' }]);
+    expect(session.shown).toEqual({ potion: true, ring: false });
+    s.worn = 'x';
+    s.madeUp = {};
+    s.shown = [];
+    migrateSession(session, game);
+    expect(['worn', 'madeUp', 'shown'].filter((k) => k in session)).toEqual([]);
   });
 });

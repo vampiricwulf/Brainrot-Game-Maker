@@ -30,7 +30,7 @@
     selected?: readonly string[];
     /** Play, the host's copy: the spaces the host can pick to move on to (a fork's ways), outlined. */
     marked?: string[];
-    /** Play, the host's copy: the space a dragged token is over. */
+    /** Play, the host's copy: the space a dragged piece is over. */
     lit?: string | null;
     /** Editor: a space was pressed (to select or drag it). */
     ondown?: (e: PointerEvent, space: BoardSpace) => void;
@@ -38,7 +38,7 @@
     tabStop?: string | null;
     /**
      * Play, the host's copy: the spaces take the keys (Tab, the arrows), never a click (a click on the board leaves the
-     * keys where they were, so Enter still moves the token).
+     * keys where they were, so Enter still moves the piece).
      */
     keys?: boolean;
     /** The host editing the board: every space's name shows, the ones viewers don't see dimmed. */

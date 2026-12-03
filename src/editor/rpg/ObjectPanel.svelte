@@ -5,7 +5,8 @@
   import { step } from '../../lib/history.svelte';
   import { textSlide, type ObjectClass, type Slide, type SlideElement, type World } from '../../lib/model';
   import { classLabel, findIn, OBJECT_CLASSES } from '../../lib/rpg';
-  import { currencyFields, itemDef, itemQty, MAX_UNSTACKED } from '../../lib/toolset';
+  import { playerTokens } from '../../lib/toolset';
+  import { tokenHeading } from '../../lib/visibility';
   import ActionListEditor from './ActionListEditor.svelte';
   import ScreenPicker from './ScreenPicker.svelte';
   import ShopSelect from './ShopSelect.svelte';
@@ -20,8 +21,7 @@
   /** The settings each class uses (see ObjectRole). */
   const CLASS_KEYS: Partial<Record<ObjectClass, string[]>> = {
     doorway: ['to', 'arrive', 'locked'],
-    item: ['item', 'qty'],
-    currency: ['field', 'amount'],
+    item: ['item', 'qty', 'nothing'],
     npc: ['shop', 'stats', 'statsShown', 'dialogue'],
     shop: ['shop'],
   };
@@ -47,12 +47,8 @@
         return;
       }
       el.role = { ...Object.fromEntries(Object.entries(old).filter(([k]) => keep.has(k))), class: c as ObjectClass };
-      if (c === 'item' && !el.role.item) el.role.item = game.items?.[0]?.id;
+      if (c === 'item' && !el.role.item && !el.role.nothing) el.role.item = playerTokens(game)[0]?.id;
       if (c === 'item') el.role.qty ??= 1;
-      if (c === 'currency') {
-        el.role.field ??= currencyFields(game)[0]?.id;
-        el.role.amount ??= 10;
-      }
       if (c === 'spawn' || c === 'blocker') el.name ||= c === 'spawn' ? 'Arrival point' : 'No-go area';
     };
     // Throwing away something written (a dialogue, a shop, buttons) says so, with Undo: one arrow key on the select does it.
@@ -97,6 +93,10 @@
     step(`Deleted the dialogue slide of ${who()}`, () => (r.dialogue = undefined), { notify: true });
   }
   const others = $derived(slide.elements.filter((e) => e.id !== el.id));
+  /** What a pile can be of: the tokens each player holds their own of. */
+  const tokens = $derived(playerTokens(game));
+  /** The pile's select for one that gives nothing. */
+  const NOTHING = '(nothing)';
 </script>
 
 <section class="obj">
@@ -126,36 +126,56 @@
       {/if}
       <label class="check"><input type="checkbox" bind:checked={r.locked} /> Locked (you can still open it in play)</label>
     {:else if r.class === 'item'}
+      <!-- A pile of a token each player holds (one already of a game's or an opponent's token, such as an old gold pile that
+           added to the 🏦 Pot, keeps it: picking it up adds to that one value). No token: one made up when it's picked up,
+           named after the object; or, from a game saved before tokens, nothing at all. -->
+      {@const pile = r.nothing ? NOTHING : (r.item ?? '')}
       <div class="row">
         <input
           type="number"
           min="1"
-          max={itemDef(game, r.item)?.stackable ? undefined : MAX_UNSTACKED}
-          bind:value={r.qty}
-          onchange={() => (r.qty = itemQty(game, r.item, r.qty ?? 1))}
+          value={r.qty ?? 1}
+          oninput={(e) => {
+            const n = Math.round(+e.currentTarget.value);
+            if (n >= 1) r.qty = n;
+          }}
+          onchange={(e) => (e.currentTarget.value = String(r.qty ?? 1))}
           class="n"
           aria-label="How many"
+          disabled={!!r.nothing}
         />
-        <select bind:value={r.item} onchange={(e) => (r.qty = itemQty(game, e.currentTarget.value, r.qty ?? 1))} aria-label="Item">
-          {#if !game.items?.some((it) => it.id === r.item)}
-            <option value={r.item}>{r.item ? '⚠ Deleted item — pick another' : game.items?.length ? '— choose —' : 'Add items in 📊 Stats & items'}</option>
+        <select
+          value={pile}
+          onchange={(e) => {
+            const v = e.currentTarget.value;
+            if (v === NOTHING) {
+              r.nothing = true;
+              r.item = undefined;
+            } else {
+              delete r.nothing;
+              r.item = v || undefined;
+            }
+          }}
+          aria-label="Token"
+        >
+          {#if r.item && !tokens.some((f) => f.id === r.item)}
+            <!-- (A game's or an opponent's token, as an old gold pile that added to the 🏦 Pot: it stays, and picking it up
+                 adds to that one value.) -->
+            {@const owned = game.statFields?.find((f) => f.id === r.item && f.type === 'number')}
+            <option value={r.item}
+              >{owned
+                ? `${tokenHeading(owned)} (adds to its one value)`
+                : game.statFields?.some((f) => f.id === r.item)
+                  ? '⚠ Not a token — pick another'
+                  : '⚠ Deleted token — pick another'}</option
+            >
           {/if}
-          {#each game.items ?? [] as it (it.id)}<option value={it.id}>{it.name}</option>{/each}
+          {#each tokens as f (f.id)}<option value={f.id}>{tokenHeading(f)}</option>{/each}
+          <option value="">One named after it (made up when picked up)</option>
+          {#if r.nothing}<option value={NOTHING}>Nothing (it gives nothing)</option>{/if}
         </select>
       </div>
-    {:else if r.class === 'currency'}
-      <div class="row">
-        <input type="number" bind:value={r.amount} class="n" aria-label="Amount" />
-        <select bind:value={r.field} aria-label="Currency">
-          {#if r.field && !currencyFields(game).some((f) => f.id === r.field)}
-            <!-- A stat no longer ticked as a currency is still the one it gives. -->
-            <option value={r.field}>{game.statFields?.find((f) => f.id === r.field)?.name ?? '⚠ Deleted counter — pick another'}</option>
-          {/if}
-          {#each currencyFields(game) as f (f.id)}<option value={f.id}>{f.name}</option>{:else}<option value={undefined}
-              >Add a stat spent in shops in 📊 Stats & items</option
-            >{/each}
-        </select>
-      </div>
+      {#if !tokens.length}<span class="muted small">Add a token in 💠 Tokens & stats to put a pile of it here.</span>{/if}
     {:else if r.class === 'npc'}
       <div class="stats" bind:this={statsEl}>
         {#each r.stats ?? [] as s, i (i)}
