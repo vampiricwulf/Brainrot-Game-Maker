@@ -66,7 +66,7 @@
     swapClues,
     type TilePos,
   } from '../lib/ops';
-  import { randomizeDailyDoubles } from '../lib/session';
+  import { randomizeDailyDoubles, tileReward } from '../lib/session';
   import { followClueText, textSlidesOf } from '../lib/cluetext';
   import { toast } from '../lib/app.svelte';
   import { addMediaFile, imgFallback, mediaUrls, slideImageSize } from '../lib/media.svelte';
@@ -1282,10 +1282,14 @@
         <!-- A partner clue's 🤫 cards still to fill in (none on a ready-made game's, or an empty one). -->
         {@const cardTodo = clue.empty ? null : cardsToFinish(clue)}
         {@const faceText = clue.empty ? '' : (clue.tileFace?.text ?? '')}
+        <!-- 🎁 What a right answer also gives (its own, or its row's), as the stage's badge; a tile worth no points with
+             no face of its own shows it as its face, as the stage does. -->
+        {@const gives = clue.empty ? '' : rewardWords(app.game, tileReward(round, cat, row, clue), HOST_VIEWER)}
+        {@const prizeFace = !!gives && clueValue(round, row, clue) === 0 && !faceText && !face}
         <!-- (What its badges say, for a screen reader.) -->
         {@const kind = clue.empty
           ? ''
-          : `${clue.value !== null ? ' (custom)' : ''}${TILE_KIND[clue.type] ?? ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} question slides` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
+          : `${clue.value !== null ? ' (custom)' : ''}${gives ? `, also gives ${gives}` : ''}${TILE_KIND[clue.type] ?? ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} question slides` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
         {@const what = clue.empty
           ? 'empty tile, not played'
           : tool
@@ -1320,8 +1324,9 @@
           <span class="val">
             <!-- (In the value's line, so the value and its badges go beside it or under it, never under the picture.) -->
             {#if face}<img class="face" src={face} alt="" title="Tile image (shown instead of the value)" onerror={imgFallback} draggable="false" />{/if}
-            {clue.empty ? 'EMPTY' : formatPoints(clueValue(round, row, clue), sym)}
-            {#if clue.value !== null && !clue.empty}<span class="badge" title="Custom value">✎</span>{/if}
+            {clue.empty ? 'EMPTY' : prizeFace ? `🎁 ${gives}` : formatPoints(clueValue(round, row, clue), sym)}
+            {#if clue.value !== null && !clue.empty && !prizeFace}<span class="badge" title="Custom value">✎</span>{/if}
+            {#if gives && !prizeFace}<span class="dd" title="A right answer also gives {gives}" data-tile-gives>🎁</span>{/if}
             {#if clue.type === 'dailyDouble' && !clue.empty}<span class="dd" title="Daily Double">⭐ DD</span>{/if}
             {#if clue.type === 'wheel' && !clue.empty}<span class="dd" title="Wheel tile">🎡</span>{/if}
             {#if clue.type === 'dice' && !clue.empty}<span class="dd" title="Dice tile">🎲</span>{/if}

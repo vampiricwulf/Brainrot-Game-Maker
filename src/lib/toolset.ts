@@ -510,8 +510,14 @@ export function statsProblems(game: Game): Problem[] {
         place: { tab: 'stats', shop: s.id },
       });
     }
+  // A shop with nothing in stock: in play it's left out of 🛒 Shop… (it would open empty on stream).
+  for (const s of game.shops ?? [])
+    if (!shopSells(game, s)) out.push({ text: `Shop “${s.name}” sells nothing yet`, tab: 'stats', level: 'warn', place: { tab: 'stats', shop: s.id } });
   return out;
 }
+
+/** Whether a shop has anything to sell: an item of the game's in its stock. */
+export const shopSells = (game: Game, shop: Shop): boolean => shop.stock.some((x) => (game.items ?? []).some((d) => d.id === x.item));
 
 /** A price or a balance in a shop's currency ("🪙12", "$300"). */
 export function formatPrice(game: Game, shop: Shop, n: number): string {

@@ -13,7 +13,7 @@ import { newId, type Game, type Session } from '../lib/model';
 import { sideMoveLabel, sidesOn } from '../lib/partner';
 import { nextInTurn, turnOrderOf } from '../lib/picker';
 import { awardOpen, playerName, typedAnswer } from '../lib/session';
-import { inventory, itemDef, logged, playerFields, setPicker } from '../lib/toolset';
+import { inventory, itemDef, logged, playerFields, setPicker, shopSells } from '../lib/toolset';
 import { itemWords, panelViewer, statSeenBy } from '../lib/visibility';
 import { buzzerOn } from '../lib/remote.svelte';
 import { boardNow, sendNow, setTurn } from './boardgame/bgops';
@@ -339,7 +339,8 @@ function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
 
 /** 🛒 Shop for Ann (a game with shops): the shop on the stage, with them buying (one line each with several shops). */
 function shopItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
-  const shops = h.game.shops ?? [];
+  // (Not one with nothing in stock: it would open empty on stream.)
+  const shops = (h.game.shops ?? []).filter((s) => shopSells(h.game, s));
   return shops.map((s) => ({
     label: shops.length > 1 ? `🛒 Shop for ${name}: ${s.name}` : `🛒 Shop for ${name}`,
     hint: shops.length > 1 ? undefined : s.name,

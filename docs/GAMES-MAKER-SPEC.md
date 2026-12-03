@@ -590,6 +590,10 @@ interface StatField {
   (setStatShows, setStatWhere, setItemSeenBy), and each change is one editor step. A new Kind drops what that kind
   can't have, and a new Owner drops the opponent's name (unless it's an opponent) and any shop charging it, as loading
   would. No saved game changes on loading: an old stat on the strip stays off the plates.
+- **＋ Add a stat** takes the next color, and in a game with no RPG or board game round (no stats strip to show it) it
+  starts on the plates. A shop's **＋ Add everything** stocks only the items everyone sees: a 🔒 host-only one (sold on
+  stream as "🔒 Item 1") is added by itself, marked 🔒 in the list. A shop with nothing in stock is in the checklist
+  ("Shop “X” sells nothing yet", toolset.ts `shopSells`) and left out of 🛒 Shop… and a player's 🛒 Shop for them.
 - **Score plates**, a block after the stats: **The score plates show** (`GameSettings.plates`), the counters on the
   plates as chips (a game's or an opponent's "its own plate"), and the rounds whose ⚖ This round's rules make a counter
   the big number instead of the score. 🎨 Theme › Score plates says that what they show is set here. There is no

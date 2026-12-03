@@ -72,6 +72,7 @@ import {
   statRangeProblem,
   statRoom,
   statsProblems,
+  shopSells,
   STAT_PRESETS,
   setStatOwner,
   setStatType,
@@ -954,6 +955,18 @@ describe('limits the editor and the host can trip over', () => {
     ]);
   });
 
+  it('says when a shop sells nothing yet (in play it’s left out of 🛒 Shop…)', () => {
+    const { game } = setup();
+    game.items = [{ id: 'mario', name: 'Mario', stackable: false }];
+    const shop: Shop = { id: 's', name: 'Ticket booth', stock: [] };
+    game.shops = [shop];
+    expect(shopSells(game, shop)).toBe(false);
+    expect(statsProblems(game).map((p) => p.text)).toEqual(['Shop “Ticket booth” sells nothing yet']);
+    shop.stock.push({ item: 'mario', price: 1, qty: null });
+    expect(shopSells(game, shop)).toBe(true);
+    expect(statsProblems(game)).toEqual([]);
+  });
+
   it('says when a shop charges a stat that was deleted (it charges points, or the first other currency, until one is picked)', () => {
     const { game } = setup();
     const shop: Shop = { id: 's', name: 'Village', currency: 'gold', stock: [] };
@@ -962,7 +975,10 @@ describe('limits the editor and the host can trip over', () => {
     game.statFields = game.statFields!.filter((f) => f.id !== 'gold');
     expect(shopCurrencyGone(game, shop)).toBe(true);
     expect(shopCurrency(game, shop)).toBe('score');
-    expect(statsProblems(game).map((p) => p.text)).toEqual(['Shop “Village” charged a deleted stat (it charges points now): pick what it charges']);
+    expect(statsProblems(game).map((p) => p.text)).toEqual([
+      'Shop “Village” charged a deleted stat (it charges points now): pick what it charges',
+      'Shop “Village” sells nothing yet',
+    ]);
     // A stat that's no longer a number can't be charged either.
     const gold = { ...newStatField('Coins'), id: 'coins', type: 'text' as const };
     game.statFields = [...(game.statFields ?? []), gold];

@@ -21,6 +21,7 @@
     setStock,
     shopCurrency,
     shopPrice,
+    shopSells,
     stockLeft,
   } from '../../lib/toolset';
   import { MASK, panelViewer, statSeenBy } from '../../lib/visibility';
@@ -147,7 +148,7 @@
     <button onclick={() => (app.live.overlay = null)} title="Close the shop (Esc)">🚪 Leave shop</button>
   </div>
   <div class="row">
-    <span class="muted small">Buy (or click it on the stage):</span>
+    <span class="muted small">{shopSells(game, shop) ? 'Buy (or click it on the stage):' : 'This shop sells nothing yet (stock it in 📊 Stats & items).'}</span>
     <!-- (An item listed twice, in a save from before the editor prevented it, shows once.) -->
     {#each shop.stock as s, i (i)}
       {@const def = itemDef(game, s.item)}

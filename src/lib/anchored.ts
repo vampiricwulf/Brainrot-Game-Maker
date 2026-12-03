@@ -78,24 +78,33 @@ export function placePopup(p: PlaceInput): Placement {
       bounds = b;
       break;
     }
-    if (b === inner && p.beside && b.bottom - b.top >= p.height) {
+    // (Beside it whole; else, below, scrolling there, as follows, and beside it scrolling when its box is too short for
+    // either side to have room: a picker in a short host panel stays in it.)
+    const besideFits = (tall: number) => b === inner && p.beside && b.bottom - b.top >= tall;
+    const besideAt = (tall: number): Placement | null => {
+      if (!besideFits(tall)) return null;
       const right = b.right - (p.anchor.right + gap) >= p.width;
       if (right || p.anchor.left - gap - b.left >= p.width) {
         return {
           left: Math.round(right ? p.anchor.right + gap : p.anchor.left - gap - p.width),
           // (Level with the button, moved up as far as it must be to fit.)
-          top: Math.round(clamp(p.anchor.top, b.top, b.bottom - p.height)),
+          top: Math.round(clamp(p.anchor.top, b.top, b.bottom - Math.min(p.height, b.bottom - b.top))),
           maxHeight: Math.floor(b.bottom - b.top),
           maxWidth: Math.max(0, view.right - view.left),
           side: 'beside',
         };
       }
-    }
+      return null;
+    };
+    const whole = besideAt(p.height);
+    if (whole) return whole;
     if (b === inner && room(b, best(b)) >= minHeight) {
       bounds = b;
       side = best(b);
       break;
     }
+    const scrolling = besideAt(minHeight);
+    if (scrolling) return scrolling;
   }
   if (!side) side = best(view);
 

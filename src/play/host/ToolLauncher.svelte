@@ -11,7 +11,7 @@
   import { app, toast } from '../../lib/app.svelte';
   import { popupBlocked } from '../../lib/platform';
   import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
-  import { counterName, statValue } from '../../lib/toolset';
+  import { counterName, shopSells, statValue } from '../../lib/toolset';
   import { chipCounters, counterHeading, counterMenu } from '../rpg/hostops';
   import { hostPlates } from '../ScoreBar.svelte';
   import { openShop } from './shopops';
@@ -75,6 +75,8 @@
    * the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… (as a plate's). In one window never a host-only one.
    */
   const chips = $derived(chipCounters(game, !dual, hostPlates.on));
+  /** The shops with something to sell. */
+  const openShops = $derived((game.shops ?? []).filter((sh) => shopSells(game, sh)));
   /** The chip's first counter: its own symbol and name ("🏦 Pot"), or 🔢 and its name for one with none ("🔢 Boss: HP"). */
   const chipHead = (f: (typeof chips)[number]) => (counterHeading(f) === counterName(f) ? `🔢 ${counterName(f)}` : counterHeading(f));
   function counterDrop(e: MouseEvent): void {
@@ -497,7 +499,8 @@
     >
   {/if}
   <!-- 🛒 Shop… in every round (RPG and board game rounds too): for the selected player, else the round's own. -->
-  {#if game.shops?.length}
+  <!-- (A shop with nothing in stock is left out: it would open empty on stream. The checklist says so.) -->
+  {#if openShops.length}
     <select
       class="shop-pick"
       aria-label="Open a shop"
@@ -515,7 +518,7 @@
       }}
     >
       <option value="">🛒 Shop…</option>
-      {#each game.shops as sh (sh.id)}<option value={sh.id}>{sh.name}</option>{/each}
+      {#each openShops as sh (sh.id)}<option value={sh.id}>{sh.name}</option>{/each}
     </select>
   {/if}
   {#if chips.length}

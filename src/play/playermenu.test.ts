@@ -199,11 +199,14 @@ describe('a player’s menu in every round (Forge Phase 1: counters and items)',
 
   it('🛒 Shop for them, in a game with shops: the shop on the stage with them buying', () => {
     const { host, game } = stocked();
-    game.shops = [{ id: 'mk', name: 'Market', stock: [] }];
+    const wand = [{ item: 'wand', price: 1, qty: null }];
+    game.shops = [{ id: 'mk', name: 'Market', stock: wand }];
     app.live = newLive();
     click(playerMenu(host, 'b'), '🛒 Shop for Bob');
     expect(app.live.overlay).toMatchObject({ kind: 'shop', shopId: 'mk', buyer: 'b' });
-    game.shops.push({ id: 'tv', name: 'Tavern', stock: [] });
+    game.shops.push({ id: 'tv', name: 'Tavern', stock: wand });
+    // (One with nothing in stock isn't offered: it would open empty on stream.)
+    game.shops.push({ id: 'em', name: 'Empty', stock: [] });
     expect(labels(playerMenu(host, 'b')).filter((l) => l.startsWith('🛒'))).toEqual(['🛒 Shop for Bob: Market', '🛒 Shop for Bob: Tavern']);
   });
 

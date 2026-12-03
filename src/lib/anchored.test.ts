@@ -64,6 +64,11 @@ describe('placePopup', () => {
     // Without it, or when it fits under its button: as before.
     expect(placePopup({ anchor: btn(58, 500, 28, 24), width: 252, height: 330, view: v, within }).side).not.toBe('beside');
     expect(placePopup({ anchor: btn(58, 300, 28, 24), width: 252, height: 330, view: v, within, beside: true }).side).toBe('below');
+    // A box too short for it on any side (a short host panel): beside it, scrolling in the box, not out over the stage.
+    const short = { left: 0, top: 410, right: 1200, bottom: 712 };
+    const s = placePopup({ anchor: btn(58, 563, 28, 30), width: 252, height: 346, view: v, within: short, beside: true });
+    expect(s).toMatchObject({ side: 'beside', left: 58 + 28 + 4, top: 414 });
+    expect(s.maxHeight).toBeLessThanOrEqual(712 - 410);
   });
 
   it('leaves its box when there is too little room in it', () => {

@@ -172,7 +172,7 @@ try {
       annMenu.includes('👥 Their stats & items · I') &&
       annMenu.includes('📺 Show their sheet · Shift+I') &&
       !annMenu.join('|').includes('Doom') &&
-      !annMenu.some((l) => /Tickets/.test(l) && /\d/.test(l)),
+      !annMenu.some((l) => /Tickets/.test(l) && /\d/.test(l.replace(/[−＋] 1\b/g, ''))),
     `one window: Ann’s menu has 🎟 Tickets with − 1 · ＋ 1 · ✎ Set… on one line, 👥 Their stats & items (I), never the host-only Doom nor a number (${annMenu})`,
   );
   await openMenu(page).getByRole('menuitem', { name: '＋ 1' }).click();
@@ -506,7 +506,7 @@ try {
   assert(await tix.getByLabel('Spent in shops').isChecked(), 'Tickets is spent in shops');
   assert(
     (await shows.locator('option').allInnerTexts()).join(' | ') ===
-      'On the plates and the stats strip | On the plates, the player sheet otherwise | On the stats strip | Only on the player sheet | 🔒 Host only',
+      'On the plates and the stats strip | On the plates, the player sheet otherwise | On the stats strip (RPG and board game rounds) | Only on the player sheet | 🔒 Host only',
     'a player’s counter shows on the plates and the strip, the plates only, the strip, the sheet, or the host only',
   );
   assert((await tix.getByLabel('Kind').locator('option:checked').innerText()).trim() === 'Number (a counter)', 'its kind says a number is a counter');
@@ -743,7 +743,7 @@ try {
   const doomTile = (await tile(3, last).innerText()) + (await tile(3, last).getAttribute('aria-label'));
   assert((await badge(3, last)) === '' && !/Doom|ring/.test(doomTile), `a host-only counter and a secret item are never drawn (${doomTile})`);
   const zeroTile = (await tile(2, 0).innerText()).replace(/\s+/g, ' ').trim();
-  assert(zeroTile === 'Mario' && (await badge(2, 0)) === '', `a 0-point tile shows its reward as its face, no “$0” (${zeroTile})`);
+  assert(zeroTile === '🎁 Mario' && (await badge(2, 0)) === '', `a 0-point tile shows its reward as its face, led by 🎁, no “$0” (${zeroTile})`);
   const value = await tile(0, last).locator('.v').innerText();
   assert(value === '$1,000', `the value keeps its place and its words (${value})`);
   // (The badge sits over its tile: a tile with one is the size of one without, and the board the stage's.)

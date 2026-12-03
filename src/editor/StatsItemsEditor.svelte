@@ -74,6 +74,20 @@
     });
   }
 
+  /** A new stat's colors, in turn: the first one no stat has yet (white blends into the plates). */
+  const STAT_COLORS = ['#f58231', '#3cb44b', '#4363d8', '#911eb4', '#f032e6', '#46f0f0', '#e6194b', '#ffe119'];
+  /**
+   * ＋ Add a stat: a number in the next color. In a game with no RPG or board game round (where the stats strip is),
+   * it starts on the plates too, so it shows on stream somewhere from the first.
+   */
+  function freshStat(): StatField {
+    const f = newStatField(`Stat ${(game.statFields?.length ?? 0) + 1}`);
+    const used = new Set((game.statFields ?? []).map((x) => x.color?.toLowerCase()));
+    f.color = STAT_COLORS.find((c) => !used.has(c)) ?? STAT_COLORS[(game.statFields?.length ?? 0) % STAT_COLORS.length];
+    if (!game.rounds.some((r) => r.mode === 'rpg' || r.mode === 'boardgame')) f.onPlates = true;
+    return f;
+  }
+
   function addField(f: StatField): void {
     game.statFields = [...(game.statFields ?? []), f];
     focusName('stat', f.id);
@@ -147,12 +161,18 @@
     });
   }
 
+  const secretItem = (it: ItemDef): boolean => itemVisibility(it).who === 'host';
+
   /** What a shop can sell yet, under its button, and all of them at once. */
   function stockMenu(e: MouseEvent, s: Shop): void {
     const left = (game.items ?? []).filter((it) => !s.stock.some((x) => x.item === it.id));
+    const open = left.filter((it) => !secretItem(it));
     dropMenu(e, [
-      ...left.map((it) => ({ label: it.name, onclick: () => stock(s, [it]) })),
-      ...(left.length > 1 ? [{ sep: true as const }, { label: '＋ Add everything', onclick: () => stock(s, left), hint: `${left.length} items` }] : []),
+      // (A 🔒 host-only item sells as "🔒 Item 1" on stream: picked one by one, never by ＋ Add everything.)
+      ...left.map((it) => ({ label: secretItem(it) ? `🔒 ${it.name} (sold as a mystery item)` : it.name, onclick: () => stock(s, [it]) })),
+      ...(open.length > 1
+        ? [{ sep: true as const }, { label: '＋ Add everything', onclick: () => stock(s, open), hint: `${open.length} items (not the 🔒 host-only ones)` }]
+        : []),
     ]);
   }
 
@@ -318,7 +338,7 @@
   const SHOWS: [StatShows, string][] = [
     ['plates', 'On the plates and the stats strip'],
     ['plates-sheet', 'On the plates, the player sheet otherwise'],
-    ['hud', 'On the stats strip'],
+    ['hud', 'On the stats strip (RPG and board game rounds)'],
     ['sheet', 'Only on the player sheet'],
     ['hidden', '🔒 Host only'],
   ];
@@ -384,7 +404,7 @@
         >＋ {p.label}</button
       >
     {/each}
-    <button class="small" onclick={() => addField(newStatField(`Stat ${(game.statFields?.length ?? 0) + 1}`))}>＋ Add a stat</button>
+    <button class="small" onclick={() => addField(freshStat())}>＋ Add a stat</button>
   </div>
   <!-- A list only with rows in it (one that's empty, or holds only "No items yet", misleads a screen reader). -->
   <div class="list stat-list" role={game.statFields?.length ? 'list' : undefined} aria-label={game.statFields?.length ? 'Stats' : undefined}>

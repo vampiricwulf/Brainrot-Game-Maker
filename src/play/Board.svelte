@@ -160,7 +160,8 @@
              in the corner until the tile is played; a tile worth no points with no face of its own shows it as its face. -->
         {@const gives = used ? '' : rewardBadge(game, tileReward(round, cat, row, clue))}
         {@const prizeFace = !!gives && points === 0 && !clue.tileFace?.text && !clue.tileFace?.image}
-        {@const value = prizeFace ? gives : formatPoints(points, sym)}
+        <!-- (A prize face leads with 🎁, so viewers can tell it from a value.) -->
+        {@const value = prizeFace ? `🎁 ${gives}` : formatPoints(points, sym)}
         {@const mark = hostMarks && !used ? markOf(clue) : null}
         <!-- One Tab stop for the whole board (the arrow keys reach every tile, played ones too, for their menu). -->
         <button
