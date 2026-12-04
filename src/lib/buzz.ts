@@ -1316,23 +1316,19 @@ export function seatResults(game: Game, session: Session, since = 0, extra?: (id
     }
   }
   // The tiebreaker: each tied player marked ✘ on this play (a 0 mark, tb:<tbAt>), and its winner once crowned (no score
-  // event: their 🏆), newest of all, so a winner marked wrong before reads as the winner.
+  // event: their 🏆), newest of all, so a winner marked wrong before reads as the winner. (Points given or taken during
+  // it, to anyone, are no tiebreaker result: they're in the 📜 Log under it, never "You won the tiebreaker!".)
   if (session.phase === 'tiebreaker') {
     const tag = tbTag(session);
     const since = session.tbAt ?? 0;
+    const tied = tiedForFirst(session).map((p) => p.id);
     for (const [id, v] of Object.entries(lastVerdicts(session, tag, since))) {
+      if (v.right || v.delta !== 0 || !tied.includes(id)) continue;
       const e = lastMark(session, tag, id, since);
       if (e) offer(id, { kind: 'tiebreak', ...v, key: ruling(e) }, e.ts);
     }
     const won = session.rollOffWinner;
-    if (
-      won &&
-      session.tiebreakClue &&
-      tiebreakHolds(
-        session,
-        tiedForFirst(session).map((p) => p.id),
-      )
-    )
+    if (won && session.tiebreakClue && tiebreakHolds(session, tied))
       offer(won, { kind: 'tiebreak', right: true, delta: 0, key: `${tag}:won:${won}` }, Number.MAX_SAFE_INTEGER);
   }
   // A Daily Double: its player, once judged on this play of the tile (the points are on stream then, the wager or not).

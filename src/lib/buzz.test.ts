@@ -742,6 +742,21 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(seatResults(game, session)?.a).toBeUndefined();
   });
 
+  it('the tiebreaker: points given during it are no tiebreaker result, to the untied or to a tied player not crowned', () => {
+    const { game, session } = setup();
+    game.players.push({ id: 'c', name: 'Cy', color: '#0000ff' });
+    session.players.push({ id: 'c', name: 'Cy', color: '#0000ff', startScore: 0 });
+    applyScore(session, game, ['a', 'b'], 200, 'x');
+    startTiebreaker(session);
+    // ± Points… during it (tagged tb:<tbAt>, as Play tags them): Cy +100, then Ann and Bo +100 each (still tied).
+    applyScore(session, game, ['c'], 100, 'Fix', tbTag(session));
+    applyScore(session, game, ['a', 'b'], 100, 'Fix', tbTag(session));
+    expect(seatResults(game, session)).toBeNull();
+    // A tied player's ✘ (a 0 mark) still is.
+    logZero(session, ['a'], 'Tiebreaker', tbTag(session), false);
+    expect(Object.keys(seatResults(game, session) ?? {})).toEqual(['a']);
+  });
+
   it('phoneView: each phone gets its seat’s place and gap while the game is on (scores are on stream)', () => {
     const { game, session } = setup();
     game.players.push({ id: 'c', name: 'Cy', color: '#0000ff' });
