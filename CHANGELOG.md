@@ -32,6 +32,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A game made with this version, opened in an older version of the app, keeps its tokens' counts but loses their icons, Spend results and worn looks (25a99ed3).
 - 📜 Log: a single score's **↶ Undo just this score** (and in Scores **↶ Undo** / **↷ Restore**, **↶ Undo all** / **↷ Restore all**) is **✕ Don't count** / **↩ Count again**: it never was an Undo step (`Ctrl+Z` doesn't touch it), and only ↩ Count again brings it back.
 - Every way to play a used tile afresh says **↩ Put back on the board**: a used tile's right-click (it was ↶ Reopen this tile), a 📜 Log row (↶ Reopen tile) and the status line's menu, **↩ Put back on the board… ▾** (↶ Reopen a tile… ▾). The status line's quick **↶ Reopen <tile>**, which opens the clue you closed last just as it was, keeps its name.
+- `U` lets everyone buzz again once everyone has missed (`0` still does): it's one ↺ Reset buzzers step `Ctrl+Z` takes back, and the buzzers' row says "Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again".
 
 ### Fixed
 

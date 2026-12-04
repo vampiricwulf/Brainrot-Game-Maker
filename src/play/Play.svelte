@@ -177,6 +177,7 @@
     buzzDone,
     buzzIdle,
     buzzReset,
+    uResets,
     buzzTake,
     cardsFullText,
     newBuzz,
@@ -2045,7 +2046,8 @@
     if (info && toolOnlyClue(info.clue)) return hint(`Nothing to buzz on: this tile is just its ${info.clue.type === 'dice' ? 'dice' : 'wheel'}`);
     if (toolFirst) return hint(`Close the ${info?.clue.type === 'dice' ? 'dice' : 'wheel'} first: the question isn’t on screen yet`);
     if (session.revealed) return hint('The answer is showing: the buzzers stay closed');
-    if (all || buzz.phase === 'answering') {
+    // (U resets them, as 0 does, while someone answers and once everyone has missed.)
+    if (all || uResets(buzz, playerIds())) {
       // (A partner clue's steal: open for everyone but the ones who missed it, the two who played it.)
       const steal = partnerSteal(session);
       if (selected.length || buzz.lockedOut.length)
@@ -2064,9 +2066,7 @@
       return;
     }
     if (buzz.phase === 'armed') return;
-    const next = buzzArm(buzz, playerIds());
-    if (next.phase !== 'armed') return toast('Everyone missed this one: 0 lets everyone buzz again');
-    setBuzz(next);
+    setBuzz(buzzArm(buzz, playerIds()));
   }
 
   // ---------- Phone buzzers (host/phones.svelte.ts) ----------

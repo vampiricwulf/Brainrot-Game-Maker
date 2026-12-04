@@ -457,7 +457,8 @@ server still says "You're answering!").
   says so: "🔔 Buzzers open" with each player, those who missed it struck through.
 - A phone gives a soft nudge (a short buzz and a quiet beep) when something comes for that player alone: their pick, their
   Daily Double, their turn in a board game, a wager or answer box opening, their verdict, everyone waiting on their wager.
-- **↺ Reset buzzers** (`0`) lets everyone buzz again (and forgets who passed). `Ctrl+Z` puts the buzzers back as they
+- **↺ Reset buzzers** (`0`) lets everyone buzz again (and forgets who passed). Once everyone has missed it, `U` does the
+  same (the buzzers' row says "Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again"). `Ctrl+Z` puts the buzzers back as they
   were, with the buzz order, who missed it and who passed.
 - **Pass**: on an ordinary buzz-in clue, each phone has **Pass: I won't buzz on this one** under the buzzer (`P` on a
   computer). A player who passed can't buzz until they tap **Take back my pass**, which they can until someone gets it

@@ -2218,7 +2218,7 @@
             {:else if buzzClosed && gotIt}
               <span class="muted hint">✔ Answered: reveal the answer, or 🔔 open the buzzers again</span>
             {:else if buzzClosed && allMissed}
-              <span class="muted hint">Everyone missed: reveal the answer (↺ Reset lets them all buzz again)</span>
+              <span class="muted hint">Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again</span>
             {:else if buzz?.phase === 'lobby' && !selected.length}
               <!-- A wheel or dice tile's own tool is up: its question isn't on screen yet (or it has none: the tool is all). -->
               <span class="muted hint"

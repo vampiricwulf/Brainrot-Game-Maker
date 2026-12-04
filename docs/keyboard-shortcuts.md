@@ -56,7 +56,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 
 | Key | Action |
 |---|---|
-| `U` | Open the buzzers (when they open on your key) |
+| `U` | Open the buzzers (when they open on your key); while someone answers, or once everyone has missed, reset them as `0` does |
 | `0` | During a clue: reset the buzzers |
 
 ## Windows and media

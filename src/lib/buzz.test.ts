@@ -38,6 +38,7 @@ import {
   answerRoundId,
   autoSentMark,
   buzzArm,
+  uResets,
   buzzClueOpened,
   buzzDone,
   buzzIdle,
@@ -152,6 +153,22 @@ describe('buzzer rules', () => {
     expect(done).toMatchObject({ phase: 'closed', answering: null, lockedOut: ['a'], done: true, doneBy: 'b' });
     expect(buzzArm(done, P)).toMatchObject({ phase: 'armed', armId: r.armId + 1, lockedOut: ['a'] });
     expect(buzzIdle(done)).toEqual({ phase: 'lobby', armId: done.armId, answering: null, lockedOut: [] });
+  });
+
+  it('U resets them while someone answers and once everyone has missed; otherwise it opens them (or does nothing)', () => {
+    const armed = buzzClueOpened(newBuzz(), true, 3);
+    const answering = buzzTake(armed, 'a')!;
+    expect(uResets(answering, P)).toBe(true);
+    // Everyone missed: buzzArm would leave them shut, so U resets them.
+    let all = answering;
+    for (const id of P) all = buzzMissed(buzzTake(all, id, true)!, id, P);
+    expect(all.lockedOut).toEqual(P);
+    expect(uResets(all, P)).toBe(true);
+    // Some missed, the buzzers shut (a right answer): U opens them for the rest, no reset.
+    expect(uResets(buzzDone(buzzTake(buzzMissed(answering, 'a', P), 'b')!), P)).toBe(false);
+    // Open already (everyone passed leaves them armed): U does nothing there.
+    expect(uResets(armed, P)).toBe(false);
+    expect(uResets(newBuzz(), P)).toBe(false);
   });
 });
 

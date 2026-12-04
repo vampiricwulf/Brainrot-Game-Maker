@@ -1987,7 +1987,7 @@ moves something adds its line there. The main keys:
 | `Q` | Uncover the next covered item on stage, in the order of their cards |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🎲 Roll for it, never asking) · `S` scoreboard overlay | Tools |
-| `U` | Buzzer mode: open the buzzers |
+| `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does) |
 | `P`, then `1`–`9` | Set current picker to player N |
 | `Shift+P` | Next picker: the seat after the picker (the last wraps round to the first) |
 | `Shift+Q` | 🏅 Rank (§6.6): then `1`–`9` place players best first, `=` ties, `Backspace` takes the last off, `Enter` gives the points as one step, `Esc` closes |

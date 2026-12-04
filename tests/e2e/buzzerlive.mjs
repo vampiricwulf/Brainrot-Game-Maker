@@ -550,6 +550,16 @@ try {
   await small(p1).getByText('You’ve had your go on this one').waitFor();
   await small(p2).getByText('You’ve had your go on this one').waitFor();
   assert((await big(p2).innerText()) !== 'BUZZ!', 'and who already missed it: Player 2 (wrong before the reload) is still locked out');
+  // U, once everyone has missed, resets them as 0 does (one ↺ Reset buzzers step): BUZZ! on both phones, and Ctrl+Z
+  // puts them back as they were.
+  await host.keyboard.press('u');
+  await big(p2).getByText('BUZZ!').waitFor();
+  await big(p1).getByText('BUZZ!').waitFor();
+  assert(true, 'U after everyone missed: both phones can buzz again');
+  await host.keyboard.press('Control+z');
+  await small(p1).getByText('You’ve had your go on this one').waitFor();
+  await small(p2).getByText('You’ve had your go on this one').waitFor();
+  assert(true, 'and Ctrl+Z puts them back as they were (both missed)');
   await host.getByRole('button', { name: '↺ Reset buzzers' }).click();
   await big(p2).getByText('BUZZ!').waitFor();
   await big(p1).getByText('BUZZ!').waitFor();

@@ -229,6 +229,14 @@ export function buzzArm(b: BuzzState, players: Id[]): BuzzState {
   return { phase: 'armed', armId: b.armId + 1, answering: null, lockedOut: [...b.lockedOut], ...keepPass(b) };
 }
 
+/**
+ * U resets the buzzers (as 0 does) rather than opening them: while someone is answering, and once everyone has missed
+ * (`buzzArm` would leave them shut). Everyone passed leaves them armed: U does nothing there.
+ */
+export function uResets(b: BuzzState, players: Id[]): boolean {
+  return b.phase === 'answering' || buzzArm(b, players).phase !== 'armed';
+}
+
 /** 0: everyone may buzz again (the locked-out players too, and those who passed: the passes start over at `now`). */
 export function buzzReset(b: BuzzState, now = Date.now()): BuzzState {
   return { phase: 'armed', armId: b.armId + 1, answering: null, lockedOut: [], passAt: now };
