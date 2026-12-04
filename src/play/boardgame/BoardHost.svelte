@@ -36,6 +36,7 @@
     revealSpace,
     rollMover,
     runLanding,
+    sideWaits,
     sendNow,
     setTurn,
     spaceActText,
@@ -152,7 +153,8 @@
   const rollWords = $derived(round?.mover.kind === 'wheel' ? VERBS.boardSpin.label : `${VERBS.boardRoll.label} ${round ? moverDiceName(game, round) : ''}`);
   /**
    * The turn box's one slot: 🎲 Roll (D), then ▶ Move (Enter) once there's a count, in the same place; greyed while the
-   * dice roll and at a fork (the way first). A one-space board has its ways instead.
+   * dice roll, at a fork (the way first) and, with no key, while side dice or a side wheel are up (D rolls those). A
+   * one-space board has its ways instead.
    */
   const slot = $derived.by((): NextAction | null => {
     if (!round || round.mover.kind === 'step') return null;
@@ -166,6 +168,8 @@
         title: `Enter: move ${turnName} ${n < 0 ? 'back ' : ''}${Math.abs(n)} space${Math.abs(n) === 1 ? '' : 's'}`,
       });
     }
+    const side = sideWaits(game, session, app.live);
+    if (side) return nextStep({ label: rollWords }, roll, { disabled: true, title: side });
     return nextStep({ label: rollWords, key: 'D' }, roll, { title: `D: ${what}` });
   });
   /** The turn box's first line: what to do next, in words a mouse host can follow (on a touch screen, taps, no keys). */

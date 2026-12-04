@@ -27,6 +27,7 @@ import {
   sendNow,
   setTurn,
   sideTool,
+  sideWaits,
   spaceActText,
   stepWaysHint,
   turnNow,
@@ -173,6 +174,8 @@ describe('board game: the round’s mover', () => {
     if (side?.kind === 'dice') side.startedAt -= side.duration;
     expect([moverUp(game, session, side), sideTool(game, session, live)]).toEqual([false, side]);
     expect(rollMover(game, session, live)).toBe('Put the 🎲 d6 away first (Esc or Next ▶): then the move');
+    // (The turn box's 🎲 Roll says the same, greyed with no D: D rolls the d6.)
+    expect(sideWaits(game, session, live)).toBe('Put the 🎲 d6 away first (Esc or Next ▶): then the move');
     expect([live.overlay, session.rollLog]).toEqual([side, [expect.anything()]]);
     // Under the scores too.
     toggleScoreboard(live);
@@ -183,6 +186,7 @@ describe('board game: the round’s mover', () => {
     expect(rollMover(game, session, live)).toBe('Put the 🎡 Prizes away first (Esc or Next ▶): then the move');
     // Put away: the move rolls, and it is the move's own.
     live.overlay = null;
+    expect(sideWaits(game, session, live)).toBeNull();
     expect(rollMover(game, session, live)).toBeNull();
     expect([moverUp(game, session, live.overlay), sideTool(game, session, live)]).toEqual([true, null]);
     // Dice up ready (not rolled yet) are side dice too; outside a board game nothing is either.

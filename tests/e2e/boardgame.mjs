@@ -32,6 +32,7 @@ import {
   toastsIn,
   resultsPath,
   keepAndLeave,
+  until,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -1107,13 +1108,15 @@ try {
   assert((await page.getByLabel('Steps').inputValue()) === '', 'D with a space’s d20 up rolls the d20 again, not the move');
   await page.waitForFunction(() => !document.querySelector('.stage-box .die.rolling'), null, { timeout: 8000 });
   const waits = 'Put the 🎲 d20 away first (Esc or Next ▶): then the move';
-  await page.getByRole('button', { name: '🎡 Spin to move' }).click();
-  assert((await toast()).includes(waits), `the turn box’s spin waits for the side dice (${await toast()})`);
-  await page.keyboard.press('w');
+  // (The turn box's 🎡 Spin to move is greyed with no D on it, as D rolls the d20: its tooltip says why.)
+  const spinSlot = page.locator('.bh [data-step]', { hasText: '🎡 Spin to move' });
   assert(
-    (await toast()).includes(waits) && (await page.getByLabel('Steps').inputValue()) === '' && (await stageBoxIn(page).locator('.die').count()) > 0,
-    'W waits too: the d20 stays up',
+    (await spinSlot.isDisabled()) && (await spinSlot.getAttribute('title')) === waits && (await spinSlot.locator('kbd').count()) === 0,
+    `the turn box’s spin waits for the side dice: greyed, no D, “${await spinSlot.getAttribute('title')}”`,
   );
+  await page.keyboard.press('w');
+  await until(async () => (await toast()).includes(waits), 'W says the move waits for the d20');
+  assert((await page.getByLabel('Steps').inputValue()) === '' && (await stageBoxIn(page).locator('.die').count()) > 0, 'W waits too: the d20 stays up');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.keyboard.press('w');

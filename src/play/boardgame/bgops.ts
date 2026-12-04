@@ -310,6 +310,15 @@ export function sideTool(game: Game, session: Session, live: Live): Extract<Over
 }
 
 /**
+ * With side dice or a side wheel up, what the move's roll says instead (D rolls those, W spins it): "Put the 🎲 d20 away
+ * first (Esc or Next ▶): then the move". Null with none up.
+ */
+export function sideWaits(game: Game, session: Session, live: Live): string | null {
+  const side = sideTool(game, session, live);
+  return side ? `Put the ${side.kind === 'dice' ? '🎲' : '🎡'} ${side.name} away first (Esc or Next ▶): then the move` : null;
+}
+
+/**
  * The number of spaces the round's own dice or movement wheel just gave (a slice or a die's face labeled "3", "Move 3"
  * or "Back 2"), or null. Other dice and wheels on screen (a space's "Roll d20", the Pick-a-player wheel, the 🎲 tool)
  * don't count.
@@ -357,8 +366,8 @@ export function rollMover(game: Game, session: Session, live: Live): string | nu
   if (m.kind === 'step') return 'This board moves one space at a time: pick the way in the host panel';
   // Side dice or a side wheel up (a space's roll, 🎲 Dice): the move waits until they're put away, so it can't replace
   // them unseen (D rolls them, W spins it).
-  const side = sideTool(game, session, live);
-  if (side) return `Put the ${side.kind === 'dice' ? '🎲' : '🎡'} ${side.name} away first (Esc or Next ▶): then the move`;
+  const side = sideWaits(game, session, live);
+  if (side) return side;
   // At a fork: the way first (a roll now would do nothing). This turn's move made: a roll now would be moved again by
   // Enter (an extra move: type the number of spaces). The same for a wheel as for dice.
   const { bs } = boardNow(game, session);
