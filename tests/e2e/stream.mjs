@@ -17,25 +17,30 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
+  anyway,
   appFile,
   assert,
   boardIn,
   boardTilesIn,
+  checkItem,
   confirmStrip,
   failureShots,
   finalControlsIn,
   flowButton,
   flowIs,
+  goOnCheck,
   hostPanelIn,
   launchChromium,
   leaveAnswer,
   mainButton,
   mainLabel,
   noSelection,
+  notYet,
   openGameFile,
   openOnStream,
   playerRowsIn,
   playWithPlayers,
+  quick,
   resultsPath,
   revealAnyway,
   roundNavIn,
@@ -1214,7 +1219,7 @@ async function viewers() {
 /**
  * Wheel and dice tiles with questions, in a single window with buzzer mode on (a fake room that keeps what it's sent):
  * while the tile's own wheel is up nobody can buzz, the phones get no question, and 👁 Reveal answer waits for its
- * question (R says to spin or close it first, R again shows it anyway; N with the controls hidden spins it, never shows
+ * question (R asks in the check: spin or close it first, R again there shows it anyway; N with the controls hidden spins it, never shows
  * the answer); dice rolled over a dice tile's question
  * leave it on stream and its countdown going; a wheel closed over the answer starts no countdown; once dice replace a
  * wheel tile's wheel, a wheel opened later isn't taken for it. Also: the stage keeps its size with a long host note and
@@ -1746,12 +1751,21 @@ async function tileTools() {
   await host.keyboard.press('Enter');
   await toastsIn(host, { hasText: 'Spin the wheel first: W' }).waitFor();
   assert(!(await host.locator('.tc .result').count()), 'Enter on a wheel tile not spun yet says to spin it first (W), not “Select a player first”');
-  // Before the spin there's no 👁 Reveal answer (it would skip the question), and R says to spin first.
+  // Before the spin there's no 👁 Reveal answer (it would skip the question), and R asks in the check: spin first.
   const revealBtn = flowButton(host, 'reveal', '👁 Reveal answer');
   assert((await revealBtn.count()) === 0, 'a wheel tile’s wheel not spun yet: no 👁 Reveal answer in the panel');
   await host.keyboard.press('r');
-  await toastsIn(host, { hasText: 'Spin first (W), or press R again to show the answer anyway' }).waitFor();
-  assert((await stage('[data-slide="answer"]').count()) === 0, 'and R says to spin first, the answer still hidden');
+  await checkItem(host, 'toolgate').waitFor();
+  assert(
+    (await stage('[data-slide="answer"]').count()) === 0 &&
+      (await checkItem(host, 'toolgate').innerText()).includes('Spin first (W)') &&
+      (await quick(host, '🎡 Spin!').isVisible()) &&
+      (await anyway(host).innerText()).startsWith('👁 Reveal anyway'),
+    'and R asks in the check, “Spin first (W)” with 🎡 Spin! (R again: 👁 Reveal anyway), the answer still hidden',
+  );
+  await goOnCheck(host, { ready: true }).waitFor();
+  await notYet(host).click();
+  await goOnCheck(host).waitFor({ state: 'detached' });
   const toolSizes = [await stageH()];
   // With the controls hidden, N does what a click on the wheel does: it spins it (not the answer, behind the wheel).
   await host.keyboard.press('h');
@@ -1764,13 +1778,20 @@ async function tileTools() {
   assert((await stage('[data-slide="answer"]').count()) === 0, 'controls hidden, N before the spin spins the wheel, the answer still hidden');
   await host.keyboard.press('h');
   await host.locator('.tc .result').waitFor();
-  // Landed, the wheel still up: no 👁 Reveal answer yet (its question is next), and R says to close it first.
+  // Landed, the wheel still up: no 👁 Reveal answer yet (its question is next), and R asks in the check: close it first.
   await host.keyboard.press('r');
-  await toastsIn(host, { hasText: 'Close the wheel first (Esc): the question’s next, or press R again to show the answer anyway' }).waitFor();
+  await checkItem(host, 'toolgate').waitFor();
   assert(
-    (await revealBtn.count()) === 0 && (await stage('[data-slide="answer"]').count()) === 0,
-    'landed with the wheel still up: no 👁 Reveal answer, and R says to close the wheel first, the answer still hidden',
+    (await revealBtn.count()) === 0 &&
+      (await stage('[data-slide="answer"]').count()) === 0 &&
+      (await checkItem(host, 'toolgate').innerText()).includes('Close the wheel first (Esc): the question’s next') &&
+      (await quick(host, 'Show question ▶').isVisible()),
+    'landed with the wheel still up: no 👁 Reveal answer, and R asks to close the wheel first (Show question ▶), the answer still hidden',
   );
+  await goOnCheck(host, { ready: true }).waitFor();
+  await notYet(host).click();
+  await goOnCheck(host).waitFor({ state: 'detached' });
+  await host.waitForTimeout(700); // past Not yet's bounce guard: an Esc right after it does nothing
   toolSizes.push(await stageH());
   assert(
     (await stage('.slide-area').count()) === 0 &&
@@ -1986,11 +2007,13 @@ async function tileTools() {
   await cancel.click();
   await tileOf('qy').waitFor();
   assert((await used('qy')) === false, 'undone, it puts the tile back');
-  // R twice before the spin: the second shows the answer anyway (a wheel that won't spin). Shift+Esc puts the tile back.
+  // R twice before the spin: the second, in the check, is 👁 Reveal anyway (a wheel that won't spin). Shift+Esc puts the
+  // tile back.
   await tileOf('qy').click();
   await stage('.ov .wheel').waitFor();
   await host.keyboard.press('r');
-  await toastsIn(host, { hasText: 'Spin first (W)' }).waitFor();
+  await checkItem(host, 'toolgate').waitFor();
+  await goOnCheck(host, { ready: true }).waitFor();
   await host.keyboard.press('r');
   await stage('[data-slide="answer"]').waitFor();
   assert(true, 'R again before the spin shows the answer anyway');

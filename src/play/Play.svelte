@@ -135,6 +135,7 @@
     inside,
     leftNow,
     mainStep,
+    revealStep as revealGoStep,
     everyonePassed,
     mergeItems,
     ringNow,
@@ -5815,9 +5816,6 @@
     hint(say ?? (mainNow.key ? `Press ${mainNow.key} for ${mainNow.verb.label}` : `Click ${mainNow.verb.label} to go on`));
   }
 
-  /** The wheel or dice tile's tool (its overlay, and how far it got) the first R asked about: R again shows the answer anyway. */
-  let revealAsked = '';
-
   /** A number key changed who's selected: screen readers hear who is now (before Enter awards them). */
   function saySelected(): void {
     announce(selected.length ? `Selected: ${nameList(selected.map((id) => playerName(session, id)))}` : 'No one selected');
@@ -6073,27 +6071,11 @@
         if (awardOpen(session)) press(e.shiftKey ? -1 : 1);
         break;
       case 'r':
-        if (session.phase === 'clue' && info && !session.revealed && !toolOnlyClue(info.clue) && tileToolUp(app.live, info.clue)) {
-          // A wheel or dice tile's question comes once its wheel or dice is closed: the first R says what's next, a
-          // second shows the answer anyway (a wheel that won't spin, or one only for show).
-          const o = toolOverlay(app.live);
-          const dice = info.clue.type === 'dice';
-          const step = !(o?.kind === 'wheel' ? o.spin : o?.kind === 'dice' && o.roll) ? 'first' : toolGoing() ? 'going' : 'landed';
-          if (revealAsked !== `${o?.nonce}:${step}`) {
-            revealAsked = `${o?.nonce}:${step}`;
-            const first =
-              step === 'going'
-                ? `Still ${dice ? 'rolling' : 'spinning'}: wait for it to land`
-                : step === 'landed'
-                  ? `Close the ${dice ? 'dice' : 'wheel'} first (Esc): the question’s next`
-                  : dice
-                    ? 'Roll first (D)'
-                    : 'Spin first (W)';
-            hint(`${first}, or press R again to show the answer anyway`);
-            break;
-          }
-        }
-        revealToggle();
+        // A wheel or dice tile's question comes once its wheel or dice is closed: R asks in the check (the tool first:
+        // spin, wait, or Show question ▶), and R again there is 👁 Reveal anyway (a wheel that won't spin, or one only
+        // for show). With the controls hidden in one window it holds: nothing on stream changes.
+        if (session.phase === 'clue' && info && !session.revealed && !toolOnlyClue(info.clue) && tileToolUp(app.live, info.clue)) goOn('r', revealGoStep(go));
+        else revealToggle();
         break;
       case 'escape':
         // (📺 Show the new code's cover: Esc takes it down, before anything else.)

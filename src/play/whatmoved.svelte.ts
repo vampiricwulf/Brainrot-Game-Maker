@@ -51,6 +51,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'The green and red buttons say their job: ✔ Right Ann +$400 / ✘ Wrong Ann −$400 on one player at the clue’s value (the other one switches the verdict, as their chip’s ✔ / ✘), ＋ Give / − Take on top otherwise (they were ＋ Award / − Deduct). Enter in the Amount box does what they show, and the check’s fixes say the same (✔ Right Ann $200 ▶ board).',
     'U resets the buzzers once everyone has missed, as 0 and ↺ Reset buzzers do (it said “0 lets everyone buzz again”).',
     'Esc on a wheel or dice with its score effect not given asks in the check, as N does (it said so in the status line); Esc again there goes on without it.',
+    'R on a wheel or dice tile before its question asks in the check (spin, roll or close it first), as N does; R again there shows the answer anyway.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

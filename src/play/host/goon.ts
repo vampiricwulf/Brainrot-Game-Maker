@@ -376,9 +376,10 @@ export type GoCtx = {
 
 /**
  * Where going on was asked from. `esc`: Esc (or a tool box's ✕) on a wheel or dice with its score effect not given: it
- * asks about that only, and a second Esc in it is "… without it".
+ * asks about that only, and a second Esc in it is "… without it". `r`: R on a wheel or dice tile before its question:
+ * it asks about that only (the tool first), and R again is 👁 Reveal anyway.
  */
-export type GoSource = 'main' | 'shift' | 'n' | 'enter' | 'stage' | 'menu' | 'flow' | 'esc';
+export type GoSource = 'main' | 'shift' | 'n' | 'enter' | 'stage' | 'menu' | 'flow' | 'esc' | 'r';
 
 /** The open check. */
 export type Check = {
@@ -592,6 +593,51 @@ function clueStep(c: GoCtx, done = false): Step | null {
   if (pos && !answerShowing(s) && pos.at < pos.of) return n(FLOW.nextSlide(pos.at, pos.of), 'slide', c.act.slide, { flow: 'pager' });
   if (!answerless(info.clue) && !s.revealed) return n(FLOW.reveal, 'reveal', c.act.reveal, { reveals: true, flow: 'reveal' });
   return doneStep;
+}
+
+/** 👁 Reveal answer as R takes it on a wheel or dice tile before its question (the blue button is the tool's step then). */
+export const revealStep = (c: GoCtx): Step => n(FLOW.reveal, 'reveal', c.act.reveal, { reveals: true });
+
+/**
+ * R on a wheel or dice tile with its question not up yet (its wheel or dice over the stage): the tool comes first. Not
+ * spun or rolled, 🎡 Spin! / 🎲 Roll!; still turning, nothing to press; landed, Show question ▶ (once its score effect is
+ * given or skipped: its box). Never silenced: a quieted "tool" kind must not let R put the answer up mid-spin.
+ */
+export function toolGateItems(c: GoCtx): LeftItem[] {
+  const t = toolOf(c);
+  if (!t?.own || !t.question || c.session.revealed || (t.o.kind !== 'wheel' && t.o.kind !== 'dice')) return [];
+  const { o } = t;
+  const dice = o.kind === 'dice';
+  const base = { id: 'toolgate', kind: 'first' as const, box: 'toolslot' };
+  if (o.kind === 'wheel' ? !o.spin : !o.roll)
+    return [
+      {
+        ...base,
+        text: dice ? 'Roll first (D): the question comes after.' : 'Spin first (W): the question comes after.',
+        quick: [
+          dice
+            ? { label: VERBS.roll.label, key: 'D', enter: true, then: 'close' as const, run: c.act.roll }
+            : { label: VERBS.spin.label, key: 'W', enter: true, then: 'close' as const, run: c.act.spin },
+        ],
+      },
+    ];
+  if (t.busy) return [{ ...base, text: `Still ${dice ? 'rolling' : 'spinning'}: wait for it to land.`, quick: [] }];
+  const left = scoreCards(o, c.now).some((card) => !cardDone(o, c.session, card.key));
+  return [
+    {
+      ...base,
+      text: `Close the ${dice ? 'dice' : 'wheel'} first (Esc): the question’s next.`,
+      quick: [
+        {
+          label: FLOW.showQuestion.label,
+          enter: true,
+          then: 'close',
+          run: c.act.closeTool,
+          ...(left ? { why: `Give or skip its score effect first, in the ${dice ? 'dice' : 'wheel'}’s box` } : {}),
+        },
+      ],
+    },
+  ];
 }
 
 /**
@@ -2101,7 +2147,7 @@ export function doneSay(c: GoCtx, id: string): string | undefined {
 export function leftNow(c: GoCtx, step: Step): LeftItem[] {
   const all =
     step.id === 'reveal'
-      ? [...partnerPlayItems(c), ...buzzItems(c), ...answersItems(c), ...cardItems(c)]
+      ? [...toolGateItems(c), ...partnerPlayItems(c), ...buzzItems(c), ...answersItems(c), ...cardItems(c)]
       : step.id === 'done'
         ? [...partnerJudgeItems(c), ...scoreItems(c), ...judgeItems(c), ...rankItems(c)]
         : step.id === 'slide' || step.id === 'nextround'
@@ -2193,10 +2239,17 @@ export function goOnDecision(source: GoSource, step: Step, items: LeftItem[], hi
 
 /**
  * The items the check asks about for this press: Shift+click, the must ones only; Esc, a score effect not given only (a
- * wheel not spun yet never asks on Esc).
+ * wheel not spun yet never asks on Esc); R, the tool before the question only (the reveal's own items, the buzzers or
+ * answers, never ask on R).
  */
 export const asked = (source: GoSource, items: LeftItem[]): LeftItem[] =>
-  source === 'shift' ? items.filter((i) => i.must) : source === 'esc' ? items.filter((i) => i.id.startsWith('score:')) : items;
+  source === 'shift'
+    ? items.filter((i) => i.must)
+    : source === 'esc'
+      ? items.filter((i) => i.id.startsWith('score:'))
+      : source === 'r'
+        ? items.filter((i) => i.id === 'toolgate')
+        : items;
 
 /**
  * The check's items as they are now: the shown ones keep their places (one done elsewhere stays, ticked, its buttons

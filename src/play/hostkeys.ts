@@ -229,7 +229,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Shift+N during a clue', 'A clue with several slides: the slide before'],
       [
         'R',
-        'Reveal the answer (again: hide it); the countdown stops. On a wheel or dice tile while its wheel or dice is up, the first R says to spin, roll or close it first',
+        'Reveal the answer (again: hide it); the countdown stops. On a wheel or dice tile while its wheel or dice is up, R asks in the check: spin, roll or close it first (R again: 👁 Reveal anyway)',
       ],
       ['← ↑ → ↓ on a tile', 'Move across the board (Enter or Space opens the tile); after a clue the keys go on from its tile'],
       ['1 – 9, then Enter on a tile', 'The keys go to the Amount box: type the points, then Enter gives them'],

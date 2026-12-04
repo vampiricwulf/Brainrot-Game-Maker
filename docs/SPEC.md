@@ -1892,9 +1892,11 @@ there.
   board, ↩ Put back (keep tile) or `Shift+Esc`) and is still its tile's after a reload. The points it gives (its score
   effect, a slice's points) are its tile's (`toolTile` on their score events, not `clueId`: no award on the clue), so
   ↩ Put back waits for an Undo of them, as after an award, even once the tool is closed. A wheel or dice tile with a
-  question offers 👁 Reveal answer only once its tool is closed and the question up: before that, `R` says to spin or
-  roll first (`W` / `D`), or once it has landed to close it (`Esc`), and `R` again shows the answer anyway (a wheel that
-  won't spin, one only for show). With the controls hidden, `N` there does what a click on the tool does: spin or roll
+  question offers 👁 Reveal answer only once its tool is closed and the question up: before that, `R` asks in the check about the
+  tool only (`goon.ts` `toolGateItems`, never silenced): spin or roll first (🎡 Spin! `W` / 🎲 Roll! `D`), still turning
+  (no fix), or once it has landed close it (Show question ▶, once its score effect is given or skipped; `Esc`), and `R`
+  again there is 👁 Reveal anyway (a wheel that won't spin, one only for show); with the controls hidden in one window
+  it holds. With the controls hidden, `N` there does what a click on the tool does: spin or roll
   it, then close it (through the check, as a click does).
 - **The tool's box** in the host panel keeps its places in every state: on its first row the tool's name, its spin or
   roll in one slot (**🎡 Spin!** `W`, then **↻ Spin again** in its place, greyed while it turns; **🎲 Roll!** `D`, then

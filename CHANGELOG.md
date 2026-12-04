@@ -37,6 +37,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The award row's green and red buttons say their job: **✔ Right Ann +$400** / **✘ Wrong Ann −$400** when they judge (one player at the clue's value, or a Daily Double's wager: the other one switches the verdict, as the player's ✔ / ✘ do), **＋ Give** / **− Take** when they add on top (another amount, several players, no clue open). They were ＋ Award / − Deduct. Each keeps its width when its job changes, and on a Daily Double's question with nobody picked they name its player.
 - The check's fixes say their job as the green and red buttons do: "✔ Right Ann $200 ▶ board" / "✘ Wrong Ann −$200 ▶ board" judge one player at the clue's value (or the Daily Double's wager, a steal, a board game's question), "＋ Give Ann $300 ▶ board" / "− Take" add on top with another amount, and a question pop-up's is "＋ Give … and close it".
 - `Esc` on a wheel or dice whose score effect isn't given yet asks in the check, as `N` does (about that only), and `Esc` again there goes on without it; it used to only say so in the status line.
+- `R` on a wheel or dice tile before its question asks in the check, as `N` does: spin or roll it first (🎡 Spin! / 🎲 Roll!), wait while it turns, or close it (Show question ▶); `R` again there shows the answer anyway. It used to only say so in the status line, and with the controls hidden in one window it now holds, so nothing shows on stream.
 
 ### Fixed
 

@@ -33,6 +33,7 @@ import {
   mergeItems,
   phoneAnswers,
   quietKinds,
+  revealStep,
   ringNow,
   ringOf,
   swallowSay,
@@ -1146,6 +1147,49 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
       inside({ key: 'n' }, { ...open(st, items), held: true }, after),
     ]).toEqual([{ do: 'flash' }, { do: 'flash' }, { do: 'flash' }]);
     expect(inside({ key: 'Escape' }, { ...held, items: [{ ...items[0], done: '✓' }] }, after)).toEqual({ do: 'step' });
+  });
+
+  it('R before the question asks in the check about the tool only: Spin first, still spinning, Close it first; R again is 👁 Reveal anyway', () => {
+    const { g, s, live, o, spun } = wheelTile(true, { scoreAction: { kind: 'addPoints', amount: 100 } });
+    // (Quieted “a tile’s wheel or dice” never silences R’s: it would put the answer up mid-spin.)
+    s.goonQuiet = ['tool'];
+    const r = (now?: number) => {
+      const c = ctx(g, s, { live, now });
+      const st = revealStep(c);
+      return { st, items: asked('r', leftNow(c, st)) };
+    };
+    const first = r();
+    expect([said(first.st), lines(first.items)]).toEqual([
+      '👁 Reveal answer · N · reveals',
+      [['first: Spin first (W): the question comes after.', '🎡 Spin! [W] ⏎ · close']],
+    ]);
+    const ck: Check = { ...open(first.st, first.items), openedBy: 'r' };
+    expect([anywayLabel(ck), inside({ key: 'r' }, ck, after), goOnDecision('r', first.st, first.items, true, false)]).toEqual([
+      '👁 Reveal anyway',
+      { do: 'anyway' },
+      'hold',
+    ]);
+    first.items[0].quick[0].run();
+    expect(did).toEqual(['spin']);
+    const at = spun();
+    expect(lines(r(at - 2).items)).toEqual([['first: Still spinning: wait for it to land.']]);
+    // Landed: Show question ▶, once its score effect is given or skipped (its box says).
+    const landed = r(at).items;
+    expect([lines(landed), landed[0].quick[0].why, enterQuick(landed)]).toEqual([
+      [['first: Close the wheel first (Esc): the question’s next.', 'Show question ▶ ⏎ · close']],
+      'Give or skip its score effect first, in the wheel’s box',
+      null,
+    ]);
+    o.cardsDone = { [scoreCards(o, at)[0].key]: true };
+    const free = r(at).items;
+    expect([free[0].quick[0].why, enterQuick(free)?.label]).toEqual([undefined, 'Show question ▶']);
+    free[0].quick[0].run();
+    expect(did).toEqual(['spin', 'closetool']);
+    // Its question up, or a plain clue: R never asks.
+    const plain = setup();
+    openClue(plain.s, REF, plain.g);
+    const pc = ctx(plain.g, plain.s);
+    expect(asked('r', leftNow(pc, revealStep(pc)))).toEqual([]);
   });
 
   it('a steal, a swap or nobody to give it to: Choose in the box (⏎ puts the keys on it); its tile has no question: ▶ board', () => {
