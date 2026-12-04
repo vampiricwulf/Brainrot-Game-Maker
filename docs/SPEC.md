@@ -2134,7 +2134,7 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   the strip shows only the current party, counted with the players' cards for the strip's compact sizes, still one
   row; the players' token values there carry `data-token`. A player's token on their plate (`data-plate-chip="token"`
   with `data-token`) or their card on the strip, right-clicked, opens its token menu (hostops `tokenMenu`, the one
-  👥 Players' chips have), not the player's: the host's `stageMenu` and `hostMenu` look for `[data-token]` first, and
+  👥 Players' chips have, headed by the token and whose it is, "🎟 Tickets · Ann"), not the player's: the host's `stageMenu` and `hostMenu` look for `[data-token]` first, and
   its questions (✎ Set…, how many to give or drop, a one-of-a-kind token's move) are asked in the panel's strip
   (Play's `tokenAsk`, the strip's one token question). A game token's plate's (or card's: the host's copy carries
   `data-game-plate`) right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the

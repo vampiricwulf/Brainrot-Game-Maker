@@ -186,12 +186,14 @@ A facade every UI file uses. The UI never branches on what a token used to be.
 ### Hosts (👥 Players, I, Shift+I)
 
 - Each player's row has one row of token chips: picture or emoji, name for unique ones, count, − and ＋.
-- A chip's menu is the one token menu (hostops.ts `tokenMenu`, `docs/CONSOLIDATION-SPEC.md` I.2.7): − 1, ＋ 1, ✎ Set…,
+- A chip's menu is the one token menu (hostops.ts `tokenMenu`, `docs/CONSOLIDATION-SPEC.md` I.2.7), headed by the token and
+  whose it is ("🎟 Tickets · Ann"; masked in one window: "🔒 Token 2"): − 1, ＋ 1, ✎ Set…,
   ▶ Spend 1… (▶ Use for kept gear; masked: ▶ Spend or use; it never asks), Wear / Take off, Give to Bob (Give to Bob…
   with more than one, or masked), ⬇ Drop here (map rounds), 👁 Show on the plates / Hide from the plates (§6). Its
   questions (✎ Set…, how many, moving a one-of-a-kind token) are asked under the chip (`TokenAsk.svelte`). A token on a
   player's score plate or stats-strip card, right-clicked, and a token's name in a player's menu open the same menu
-  (asking in the host panel's strip); a game's or opponent's plate and the 🏦 chip have its − 1, ＋ 1, ✎ Set… and 👁.
+  (asking in the host panel's strip); a game's or opponent's plate and the 🏦 chip have its − 1, ＋ 1, ✎ Set… and 👁, headed "🏦 Pot" and
+  asking by its name ("Pot’s new value:").
 - `＋ Token…` adds one from the catalog or makes one up for this show.
 - Drag any player token from one score plate to another; one Ctrl+Z undoes it.
 - ⇄ Convert offers every player-held token.
