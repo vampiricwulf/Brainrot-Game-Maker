@@ -994,7 +994,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     action part's rows go on under its sticky foot (the flow row, or a 🤝 partner clue's ✔ Got it row), they fade out
     just above it and a **▾ more** tab sits on its top edge at its right end (`data-more`, scrollmore.ts; the fade alone
     on a window under 500px tall or 600px wide or less); it takes no room and no click, and goes at the end. An open 🎲 / 🎡 / 🏁 menu or the 📱 chip's pop-up stays inside it too,
-    scrolling. A tools-row pop-up (🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Send a card…, 🎭 Deal…, the cards out, 🪟)
+    scrolling. A tools-row pop-up (🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Cards, 🎭 Deal…, 🪟)
     closes when Tab or Shift+Tab takes the focus out of it and its button (the focus staying where it went), as a
     click outside does; Esc closes it and gives its button the keys back. The app moving the focus by itself (a check
     or an offer coming up), a window opened from it (🗜 Make smaller, a question), a toast, another window or the 🪟 card
@@ -1055,7 +1055,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      RPG or board-game round under the stage the cell keeps one width from the title card to play, empty or not (the
      widest it takes there: Start the round ▶, or ◀ Previous turn with Next turn ▶), so the round's box beside it never
      changes width. Nothing
-     else in the panel is blue but a pop-up the host opened (🎲 Dice…, 🤫 Send a card…, 🎭 Deal…) and a question asked
+     else in the panel is blue but a pop-up the host opened (🎲 Dice…, 🤫 Cards, 🎭 Deal…) and a question asked
      in the strip.
   3. **A click on the stage does the moment's safe step** (`src/lib/stageclick.ts`, a table of unit tests). Where
      that's the blue button's step it goes through the check (`goOn('stage')`), so a click never loses anything:
@@ -1157,7 +1157,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   (three rows from 320 to 390 px wide, ⬛ Be right back as its sign up to 340 px, so the moment's box keeps its room), and on
   a phone on its side (up to 500 px tall) all signs: under the stage on one line, in the column beside it (above)
   wrapping button by button;
-  likewise the tools row's 🤫 Send a card… and 🎭 Deal… keep their words on a touch screen (as signs
+  likewise the tools row's 🤫 Cards and 🎭 Deal… keep their words on a touch screen (as signs
   only with a mouse up to 1240 and 1040 px), the row wrapping in the panel where it must, except on a phone held
   upright up to 800 px tall (360×740), a tablet on its side shorter than 768 px up to 1240 px wide (1024×700, the panel
   at its shortest; there the row stays one line) or a phone on its side, where their words would take the row a line
@@ -1299,13 +1299,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   or a part's). `Shift+F10` or the menu key on the button opens it under it, and `Esc` gives the button the keys back;
   a long press on a touch screen opens it too, and the tap that ends the press is dropped, its mouse-down too, so the
   menu stays open when the finger lifts (longpress.ts). In a box over
-  the panel (🤫 Send a card…, 🎭 Deal…) the menu opens over the box, which stays open. A box to type in keeps the
+  the panel (🤫 Cards, 🎭 Deal…) the menu opens over the box, which stays open. A box to type in keeps the
   browser's menu. Its items show their keys (Select `2`, ★ Make the picker `P, 2`, the Final's ✔ Right `C`). One order
   everywhere: (1) this moment's verbs for them, each a box's own action (slots.svelte.ts `offerPlayerVerbs`, and Play's
   own for PARTNER UP! and the Final's reveals): a clue's ✔ Right +$400 / ✘ Wrong −$400 as their chip's ✔ / ✘ give them
   (`⏎` / `⇧⏎` when they're the one selected; a 🤝 partner clue's ✔ Got it / ✘ Missed with their share, a steal's ✔ Stole
   it; in one window a phone's Daily Double wager stays "+ the wager"), PARTNER UP!'s ★ Ann picked it / 🤝 Make Ann the
-  partner, a Daily Double's ★ Ann picked it, 🤫 Send a card…'s 📤 Send to Ann only / ＋ Add Ann (opened from inside it),
+  partner, a Daily Double's ★ Ann picked it, 🤫 Cards › Send a card's 📤 Send to Ann only / ＋ Add Ann (opened from inside it),
   the Final's wagers' Plays / Sits out this Final and ✎ Set wager… (the keys in their wager box, which in one window
   keeps a phone's amount hidden), its reveals' 🔦 Spotlight, Show answer, Show wager, ✔ Right `C`, ✘ Wrong `X`; the same
   list for every player in a moment, one that doesn't fit them greyed with why, so the next group starts at the same
@@ -2041,10 +2041,14 @@ there.
   with a card neither confirmed nor skipped says so first; closing again goes on without it.
 - **Countdown** (`T`): start, pause, restart, and set a custom duration.
 - **📊 Standings** (`S`): toggle a large standings view (headed Standings) on the audience window.
-- **🤫 Send a card…** (PARTNER-CLUES-SPEC.md §12): a private card for chosen players' phones, in any round (a tile's
-  card made in the editor, a quick one, or the slide on screen), lasting until the round ends or until taken back;
-  `🤫 N cards out` lists them by number ("Card 2 → Ann"), never what's on them, with ↻ Send again and ↩ Take back. At
-  most 8 are out at once. Its box scrolls in the room over the tools row with Lasts and 📤 Send (a full-size button)
+- **🤫 Cards** (PARTNER-CLUES-SPEC.md §12): one button for the cards out, `🤫 Cards · 2 out` (orange when one isn't all
+  on the phones). Its box starts with **Out now** (folded, `▸ Out now (2)`: in one window it's on stream), which lists
+  the cards out by number ("Card 2 → Ann · ✓ seen · until you take it back"), never what's on them, with ↻ Send again,
+  ↩ Take back and 📋 copy; a 🤝 partner clue's sent cards are listed there too, under its tile ("🤝 Movies $200"), one
+  row per card by its name on the clue and who has it with their part, with its 🤝 box's ↻ Send again, ↩ Take back and
+  📋 (📤 Send changes stays in the box). Then **Send a card**: a private card for chosen players' phones, in any round
+  (a tile's card made in the editor, a quick one, or the slide on screen), lasting until the round ends or until taken
+  back. At most 8 are out at once (the room counts a partner card once per part). Its box scrolls in the room over the tools row with Lasts and 📤 Send (a full-size button)
   pinned at its foot, in sight as it opens; while more of the box is out of sight, the edge just above them fades
   (`data-more`, scrollmore.ts). What was sent shows just above them, and a box given the keys is scrolled clear of them. A 🪟 card window shows one player's cards, for a player with no phone. A player taken out
   keeps their place on the cards (a ↻ Send again meanwhile too), left out of the list while they're out; once they're back (Ctrl+Z, ↩ Restore)

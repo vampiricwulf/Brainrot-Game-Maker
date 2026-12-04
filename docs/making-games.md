@@ -128,7 +128,7 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 | **🔊 Sounds** | The sounds played on stream: preview, replace or switch off each one. |
 | **🎨 Theme** | Presets, colors, fonts (including your own font file) and background images. Click something in the preview to jump to its setting. |
 | **🎡 Wheels, dice & deals** | Weighted wheels, custom dice and deals (a secret part for everyone). Outcomes can change scores or add buttons. |
-| **🤫 Cards** | Private cards made ahead of time. During the show, **🤫 Send a card…** sends one to chosen players' phones. |
+| **🤫 Cards** | Private cards made ahead of time. During the show, **🤫 Cards** in the tools row sends one to chosen players' phones. |
 | **💠 Tokens & stats** | **Tokens** are anything someone has a count of: 🎟 Tickets, ❤ Lives, 🪙 Gold, ❤ HP, a 🧪 Potion, a ⛑ Helmet, 🍄 Mario, a game's 🏦 Pot or a boss's HP. Each says whose it is (each player, the game or an opponent), who sees it (everyone on the stats strip or the player sheet, 🔒 only its holder on their phone, or 🔒 only you) and whether it's on the score plates; its ▸ More has its min and max, how it's shown (a number, a bar or hearts), a price, whether play can lower it, one of a kind, what spending one does, and whether it's worn (and how it looks on the avatar). **Stats** are text, Yes/no or tags. Then the Score plates block (what the plates show) and **Shops**, each charging points or any token the players hold. All of it works in every round (players' cards and score plates; RPG and board game rounds have a stats strip too). Each player's own starting values are set on ▶ Play › 👥 Players › ± Starting values. |
 
 ### Themes

@@ -117,6 +117,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🤫 Send a card… and the cards out are one button, **🤫 Cards** (“🤫 Cards · 2 out”, orange when a phone missed one): its box starts with **Out now**, folded, then **Send a card**, with the 🪟 card window's picker. A card already out to the players you picked says so with an **Out now ▴** that opens its row. While the 🪟 card window is open, its button reads **🪟 Card window: Ann** (it was 🪟 Cards: Ann).
 - Saves: a partner clue's sent cards are kept with the other cards out (older saves move over when opened; an older app opening a newer save drops them from the phones until ↻ Send again).
 - 🤫 Cards › Out now lists a partner clue's sent cards too, under its tile, with ↻ Send again and ↩ Take back, and counts them on the button.
+- Help: the hosting guide says where the cards out are now.
 
 ### Fixed
 

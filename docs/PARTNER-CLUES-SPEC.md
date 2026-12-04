@@ -168,12 +168,12 @@ A partner clue is played in five beats:
 | 🤫 **card** (private card) | A slide the host makes for a partner clue, shown only on the phones the host sends it to, laid out for a phone (§12.3). Never on stream. Numbered Card 1, Card 2… in the clue. | `Clue.cards` (`ClueCard`); `HostCard` on the wire |
 | 📤 **Distribute** | The step after the question shows: the host panel lists each card and who gets it, and the host sends them. | stage `'distribute'` |
 | **recipients** | The players or teams a card goes to. They start from the card's "Goes to" in the editor; the host can change them. | `PartnerState.deal` |
-| **send** | One card going out to its recipients, by the host's press. Each send has its own id, which the room's late rule uses. | `PartnerState.sent` |
+| **send** | One card going out to its recipients, by the host's press. Each send has its own id, which the room's late rule uses. | `Session.cards` (`SentCard.partner`; `PartnerState.sent` in older saves) |
 | **game** | A ready-made set of rules, part words and starting cards: Describe it, Draw it, Act it out, Help a friend, Split clue, Custom. | `PartnerRules.game` |
 | 🎡 **partner wheel** | The 🎯 Pick a player wheel with the picker switched off. | `openPartnerWheel()` |
 | **Solo** | The wheel landed on the picker (only possible when the picker was put on it). | `partnerRoles().solo` |
 | **late** | A phone that took the seat, joined the team or was moved onto it after a card was sent there. It doesn't get that card. | the room's late rule (§14.4) |
-| 🤫 **Send a card…** (P3) | The host's tool for sending a card to anyone, any time. | `Session.cards` |
+| 🤫 **Cards** (P3; was 🤫 Send a card… and the cards out) | The host's tool for sending a card to anyone, any time (its Send a card part), and the list of cards out (its Out now part). | `Session.cards` |
 
 Why these names:
 
@@ -1229,7 +1229,7 @@ A **card** is a slide shown only on the phones the host sends it to. It has:
 
 **Sent by the host, always.** No card goes out because a tile opened, a wheel landed, a question showed or an action
 ran. Every send is a press of the host's: 📤 Send, 📤 Send and start, ↻ Send again or 📤 Send changes in the
-Distribute step; in P3, the 🤫 Send a card… dialog, and a confirm ("Send card 3 to Ann?") when an action offers a card;
+Distribute step (or ↻ Send again in 🤫 Cards › Out now); in P3, 🤫 Cards › Send a card, and a confirm ("Send card 3 to Ann?") when an action offers a card;
 in P4, 🎭 Deal. The same goes for a card's files: they go up when the card is sent, or when the host presses ⇡ Get it
 ready.
 
@@ -1237,17 +1237,20 @@ ready.
 
 | Source | What | Milestone |
 |---|---|---|
-| A partner clue | Its cards, to whoever the host sends them to in the Distribute step | P1 (by copy), P2 (on phones, every kind of media) |
-| 🤫 Send a card… (tools row) | **To:** player or team chips, people on a team, or "everyone but…". **What:** words, a 🖼 Media file, a link, the slide on screen, or one of a clue's cards. **Lasts:** until the round ends, or until the host takes it back. | P3 |
+| A partner clue | Its cards, to whoever the host sends them to in the Distribute step (kept with the cards out, listed in 🤫 Cards › Out now under its tile) | P1 (by copy), P2 (on phones, every kind of media) |
+| 🤫 Cards › Send a card (tools row) | **To:** player or team chips, people on a team, or "everyone but…". **What:** words, a 🖼 Media file, a link, the slide on screen, or one of a clue's cards. **Lasts:** until the round ends, or until the host takes it back. | P3 |
 | A card on any clue | "🤫 Card for the picker" on a standard or Daily Double tile, sent from the panel | P3 |
 | An action | `do: 'card'` on RPG objects and items, wheel slices and board-game spaces (GAMES-MAKER-SPEC §7.10). The action offers the card; the host confirms the send. | P3 |
 | 🎭 Deals | Saved sets of secret roles for everyone (§11), dealt when the host presses 🎭 Deal | P4 |
-| 🤫 Cards (the editor's tab) | Cards made before the show, each with a name only the host uses. Sent from 🤫 Send a card… › One made in the editor, by reference (changed in the editor since: off the phones until ↻ Send again) | P5 |
+| 🤫 Cards (the editor's tab) | Cards made before the show, each with a name only the host uses. Sent from 🤫 Cards › Send a card › One made in the editor, by reference (changed in the editor since: off the phones until ↻ Send again) | P5 |
 | A Final's 🤫 cards | ＋ Card in its editor; offered in its panel (TileCards, Final mode) from the wagers to the last reveal, starting with everyone playing it; until the Final ends; by reference (content {clue: <Final round id>, card}) | P5 |
 
-P3 also adds a list of the cards out now to the host panel. The host panel is on stream in one window, so its labels
+P3 also adds a list of the cards out now to the host panel: 🤫 Cards › Out now (one tools-row button, `🤫 Cards · 2
+out`, whose box starts with Out now, folded, then Send a card). The host panel is on stream in one window, so its labels
 never carry a card's words: each card is numbered in the order it was sent ("Card 2 → Ann · ✓ seen [↻ Send again]
-[✖ Take back]"), and the label is made by the app, never typed (§18.2). In P4 a deal's list in one window doesn't say
+[↩ Take back]"), and the label is made by the app, never typed (§18.2). A partner clue's sent cards are listed there
+too, under its tile ("🤝 Movies $200"), one row per card by its name on the clue and who has it with their part, as its
+🤝 box shows them on stream: ↻ Send again, ↩ Take back and 📋 are the box's own, and 📤 Send changes stays in the box. In P4 a deal's list in one window doesn't say
 who got which card, since that is the secret: it lists everyone dealt in alike, with a part or not (a deal with no
 part for "the rest", like 🧢 Team captain outside teams, leaves some with none), and counts the phones that came late
 rather than naming them. With the phones getting the cards it lists only those dealt in with no phone here (📵), to
@@ -1514,7 +1517,7 @@ the game window with viewers.
 
 | Who might see a card | Guard | Where | Checked by |
 |---|---|---|---|
-| **Anyone, before the host sends it** | Nothing is sent by itself. The room's cards are built only from the host's sends (`session.partner.sent`), which only the host's presses add to; opening the tile, the wheel and Show question add none. Files upload only on a send or ⇡ Get it ready. | partner.ts `sendCards` (the only place `sent` grows), buzz.ts `partnerCards`, cardfiles.svelte.ts | partner.test.ts and buzz.test.ts: no cards until a send. e2e with a test room: from tile open through Show question, the room's state holds no card and no file is uploaded; after 📤 Send it holds exactly the cards sent. |
+| **Anyone, before the host sends it** | Nothing is sent by itself. The room's cards are built only from the host's sends (the open partner clue's entries in `session.cards`), which only the host's presses add to; opening the tile, the wheel and Show question add none. Files upload only on a send or ⇡ Get it ready. | partner.ts `sendCards` (the only place a partner clue's sends grow), buzz.ts `partnerCards`, cardfiles.svelte.ts | partner.test.ts and buzz.test.ts: no cards until a send. e2e with a test room: from tile open through Show question, the room's state holds no card and no file is uploaded; after 📤 Send it holds exactly the cards sent. |
 | Viewers (audience window) | AudienceView never reads `cards`, and nothing that draws for viewers walks `cardSlides`. | AudienceView.svelte, model.ts | e2e: a card's words are never in the audience window's page. A unit test checks that AudienceView and ToolOverlay never mention the card fields. |
 | Viewers (scores window) | The same. | the scores window | e2e |
 | Viewers (one window) | No card preview, and no card words or item names in the panel (the Distribute list included), toasts, hints, the cards-out list or screen-reader announcements. The panel counts a card's pictures and videos and never names them (a file name is often the answer). Copy buttons don't print the words. A spinning roll's result is hidden in 📜 Log › Rolls. | HostPanel, PartnerControls, ScoreLog | e2e with one window: the host page's text and aria labels never hold a card's words or its items' names, from tile open to ▦ Done |
@@ -1593,6 +1596,9 @@ phone (the host freed their seat for it) is new for cards already out, so the pa
   after the old id went out would be late for it, though the host just chose that seat);
 - ✖ Take back removes every send of that card;
 - ⇄ Swap and a new partner don't touch a card that was sent: the panel asks first (§7.4).
+
+The sends are kept with the other cards out (`Session.cards`, each with `partner`, §18.2), and 🤫 Cards › Out now lists
+them under the clue's tile, one row per card across its sends; the ids above are unchanged by where they're kept.
 
 Every other card keeps its id, so the room keeps its `at`, and a phone that was late for it stays late. For example, in
 a team-against-team Split clue the host sends Red's card again for Red's replacement phone: Green's card keeps its id,
@@ -1684,7 +1690,7 @@ because a host can put the answer there:
 | File | Today | Becomes |
 |---|---|---|
 | src/lib/buzzproto.ts:12 | "Phones only ever see phoneView(): never answers, notes, media or other players' tokens." | "…never answers, notes, media or other players' tokens, except the private cards the host sent to that phone (HostState.cards). A card holds whatever the host put on it, the answer included if the host put it there." |
-| src/lib/buzz.ts:210-213 (`hostState`) | "Built here only, from a whitelist: never answers, host notes, media or the game's other content." | "…never answers, host notes, media or the game's other content, except the cards the host sent (partnerCards, built only from session.partner.sent). A card holds whatever the host put on it." |
+| src/lib/buzz.ts:210-213 (`hostState`) | "Built here only, from a whitelist: never answers, host notes, media or the game's other content." | "…never answers, host notes, media or the game's other content, except the cards the host sent (partnerCards, built only from the partner clue's sends in session.cards). A card holds whatever the host put on it." |
 | buzzer/README.md:28-31 | "Phones only see their own view … Never answers, notes, media or anyone's token." | "…Never answers, notes, media or anyone's token, except the private cards the host sent to that phone (`cards`): their words, links and files, which can be anything the host put on them, the answer included." |
 | buzzer/README.md:193-200 (Costs) | "each room's storage is a few KB and is wiped when it ends" | "each room keeps up to 32 KB of state, which can include the private cards the host sent (words and links) until the tile closes, and up to 16 MB of card files until 10 minutes after no card uses them; it is all wiped when the room ends", with the daily file budget and how to change it. |
 | buzzer/README.md:86-103 (Protocol changes) | | lists every new field (§19.6), and a "Private cards" section goes next to "Wagers". |
@@ -1976,12 +1982,9 @@ export interface PartnerState {
    * out from the parts at the moment (cardRecipients), so ⇄ Swap and a new partner move it.
    */
   deal?: Record<Id, CardTo[]>;
-  /**
-   * What the host sent. Each send is one card id on the wire (cardId: `pc:${clue}:${card}:${at}`). Only the host's
-   * presses add one (sendCards): 📤 Send, Send and start, ↻ Send again, Send changes. ✖ Take back removes a card's
-   * sends. hash: the card's content when sent; a card edited since is left out of the room's state (§15.4).
-   */
-  sent?: { card: Id; to: CardTo[]; at: number; hash: string }[];
+  // What the host sent lives in Session.cards, each send a SentCard with `partner` (below). Saves from before kept it
+  // here as `sent?: { card; to; at; hash }[]`; migrateSession moves it over (partner.ts partnerSendsToCards), and a
+  // closed clue's in the step log to that step's OpenClue.cards, so undoing ▦ Done puts them back under the same ids.
   /** Cards whose files the host pressed ⇡ Get it ready for; only that press adds to it. */
   ready?: Id[];
 }
@@ -1990,7 +1993,15 @@ export interface Session {
   // …
   /** The partner clue in progress for the open clue. Saved, so a reload picks it up (like dd). */
   partner?: PartnerState | null;
-  /** P3: cards sent with 🤫 Send a card… that are still out. Stripped by forViewers (§14.1). */
+  /**
+   * P3: cards sent with 🤫 Cards › Send a card (or a tile's panel, an action, 🪟 Show, a 🎭 deal) that are still out,
+   * and the open partner clue's sends: each send one SentCard with `partner` (the clue's id), label '' (no Card N),
+   * content { clue, card }, until 'tile'. Its id on the wire stays `pc:${clue}:${card}:${at}` (cardId), one card per
+   * part and the team's line (§12.3), so phones, the room's late rule and ✓ seen see what they saw before. Only the
+   * host's presses add one (sendCards): 📤 Send, Send and start, ↻ Send again, Send changes. ↩ Take back removes a
+   * card's sends. hash: the card's content when sent; a card edited since is left out of the room's state (§15.4). Out
+   * only while that clue is open as one. Stripped by forViewers (§14.1).
+   */
   cards?: SentCard[];
   remote?: {
     // …existing fields (model.ts:726-735)…
@@ -2102,7 +2113,7 @@ export function uploadFor(cards: ClueCard[]): void;
 
 // src/lib/buzz.ts
 export function cardText(slide: Slide): string;   // like questionText (108-118), but 1000 characters and keeping secret items
-/** The open partner clue's cards as the room gets them: built only from session.partner.sent, never from the clue's cards alone. */
+/** The open partner clue's cards as the room gets them: built only from its sends in session.cards, never from the clue's cards alone. */
 export function partnerCards(game: Game, session: Session, room: { files: Record<Id, string> | null }): HostCard[] | null;
 // phoneStatus (127-162) gets a partner branch and a new parameter (§19.4). It never puts card content in the status line.
 export function phoneStatus(game: Game, session: Session, pregame?: boolean, room?: { cards: boolean }): HostState['status'];
@@ -2356,7 +2367,7 @@ both ways, `forget`, and the two file routes. A new "Private cards" section sits
 | Phones, app side | src/lib/buzz.ts (`phoneStatus` partner branch: P1; its `room` parameter, `partnerCards`, `cardText`: P2); src/lib/phonecard.ts (new: `cardItems` for the host column and the counts: P1; `phoneCard`: P2); src/lib/remote.svelte.ts (`roomHasCards`, `roomHasFiles`); src/lib/roomlink.ts (`cardSeen`) | P1, P2 |
 | Buzzer room | src/lib/buzzproto.ts; buzzer/src/room.ts (`cards`, `teamAt`, `status.off`, the file index and clean-up); buzzer/phone/main.ts (the card panel: words, pictures, GIFs, video, sound, embeds), index.html (the content policy), style.css | P2 |
 | Files | buzzer/src/index.ts (the routes before the `/api/` 404 at 109, CORS `Authorization`, the alarm shared with the room's end at 307-318, `RoomCounter.takeBytes` at 347-355, `Env`); buzzer/src/limits.ts (`countBytes`, `nextAlarm`); buzzer/wrangler.jsonc (the `FILE_LIMIT` ratelimit binding, `FILES_MB_PER_DAY` from the measurement; later `FILE_MB` and `ROOM_FILES_MB`); src/lib/cardfiles.svelte.ts (new: shrinking, the upload queue, started only by a send or ⇡) | P2 |
-| Send a card, the card window | src/play/host/CardSend.svelte and CardsOut.svelte (new); a card window posted to directly, not through `post()` (sync.svelte.ts); `forViewers` drops `cards` (session.ts); src/lib/actions.ts (`do: 'card'`, confirmed by the host) | P3 |
+| 🤫 Cards (Send a card, Out now), the card window | src/play/host/ToolLauncher.svelte (the one 🤫 Cards button and its box), CardSend.svelte and CardsOut.svelte (new; Out now lists a partner clue's sends too: sentcards.ts `outRows`); a card window posted to directly, not through `post()` (sync.svelte.ts); `forViewers` drops `cards` (session.ts); src/lib/actions.ts (`do: 'card'`, confirmed by the host) | P3 |
 | Docs | docs/SPEC.md (§4 type union at line 114, §5.2, §6.3, §7); README.md (phones, 169-190); buzzer/README.md (28-31, 86-103, 193-200, a "Private cards" section); the comments at buzzproto.ts:12 and buzz.ts:210-213 (§14.9); CHANGELOG.md | every milestone |
 
 ## 21. Milestones

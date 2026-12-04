@@ -126,7 +126,7 @@ The panel keeps the same layout in every round:
    or ⏱ Start the countdown in the stage's right-click menu starts one, and its ⏱ shows while it's up.
 2. **Score chips** for each player.
 3. **The action row** for this moment, with the **blue button** at its right.
-4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Send a card…, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the
+4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Cards, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the
    🏦 chip (the game's tokens), with the round
    navigation (◀ Previous round, the round list, Next: <round> ▶) on the right. Leaving a round early asks
    first. In the round list, `↓` and `↑` only move it (or type a round's first letter); `Enter` asks to go there.
@@ -403,7 +403,7 @@ The tools row works at any time, in any round:
   `Enter` (**✔ Give points**) gives them all as one step, with a 🥇🥈🥉 pop over each plate; `Esc` closes it, nothing
   given. Points are N down to 1 for N placed. Ranking the same thing again starts from the ranking given and replaces
   it; `Ctrl+Z` brings the one before back. Not in a Final.
-- **🤫 Send a card…** and **🎭 Deal…** (see [Secret cards](#secret-cards))
+- **🤫 Cards** and **🎭 Deal…** (see [Secret cards](#secret-cards))
 - **Players' cards** (in a game with tokens or stats, and in RPG and board game rounds): **👥 Players** shows each
   player's tokens and stats under their row, beside renaming, recoloring and reordering them. `I` opens it at the
   selected player's; `Esc` closes it. `Shift+I` puts the selected player's sheet on screen (again: the next selected,
@@ -618,8 +618,11 @@ A card is a private message: words, a link, a picture, a video or a sound. It go
 
 - **Partner clues** send a card to the describer.
 - **Any tile or Final** can have cards (＋ 🤫 Card in the editor).
-- **🤫 Send a card…** in the tools row sends a card to anyone at any time: one made in the editor, or a quick one you
-  type. It lasts until the round ends or you take it back with **↩ Take back**.
+- **🤫 Cards** in the tools row sends a card to anyone at any time (its **Send a card** part): one made in the editor,
+  or a quick one you type. It lasts until the round ends or you take it back. The button counts the cards out
+  ("🤫 Cards · 2 out", orange when a phone missed one), and its **Out now** part (folded at first: in one window
+  viewers see it) lists them with **↻ Send again**, **↩ Take back** and 📋 copy. A partner clue's sent cards are listed
+  there too, under its tile ("🤝 Movies $200"); who gets them is still chosen in its 🤝 box (📤 Send changes).
 - RPG objects, tokens (what spending one does), wheel slices, die faces and board spaces can have a **🤫 Send a card**
   button too.
 
@@ -629,7 +632,7 @@ Big GIFs, videos and sounds are slow on phones. **🗜 Make smaller** makes a sm
 Give a card a **Card name** to tell cards apart in the panel. Phones never see the name, but in single-window mode
 viewers can, so name a card for what it's for, not what's on it.
 
-For a player with no phone, **🪟 Card window** (in 🤫 Send a card…) opens a window with only their cards, to share with
+For a player with no phone, **🪟 Card window** (in 🤫 Cards) opens a window with only their cards, to share with
 them alone (a Discord DM call, say).
 
 ### 🎭 Deal…
