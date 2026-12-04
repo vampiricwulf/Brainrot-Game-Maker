@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addTime,
+  clockText,
   clockWords,
   newLive,
   soonLeft,
@@ -55,6 +56,11 @@ describe('the countdown', () => {
     expect(clockWords(live.timer!, 'more')).toBe('+10 s: 39 s left');
     addTime(live, -10);
     expect(clockWords(live.timer!, 'less')).toBe('−10 s: 29 s left');
+  });
+
+  it('shows whole seconds under a minute, then m:ss (300 s is 5:00)', () => {
+    expect([0, 0.2, 9, 45, 59.1].map(clockText)).toEqual(['0', '1', '9', '45', '1:00']);
+    expect([60, 61, 90, 300, 599, 3600].map(clockText)).toEqual(['1:00', '1:01', '1:30', '5:00', '9:59', '60:00']);
   });
 
   it('runs again when time is added after it ran out', () => {

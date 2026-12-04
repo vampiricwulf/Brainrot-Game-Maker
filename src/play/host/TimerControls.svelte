@@ -4,7 +4,7 @@
   import { app } from '../../lib/app.svelte';
   import { clockNow } from '../../lib/clocknow.svelte';
   import { announce } from '../../lib/announce';
-  import { addTime, clockWords, startTimer, timerRemaining, toggleTimer } from '../../lib/live';
+  import { addTime, clockText, clockWords, startTimer, timerRemaining, toggleTimer } from '../../lib/live';
 
   /**
    * custom: the seconds typed in the box (bound, so T uses them too). onstart: a countdown was started or went on from
@@ -64,7 +64,7 @@
     <!-- A running countdown isn't read out every second by the status line; "Time's up" is, once, after a "·" as the
          status line's other parts are (not run on from the words before it). -->
     {#if t.expired}<span class="sr-only">{'· '}</span>{/if}
-    <b class="left" class:done={t.expired} data-quiet={t.expired ? undefined : ''}>{t.expired ? "Time's up" : `${left}s`}</b>
+    <b class="left" class:done={t.expired} data-quiet={t.expired ? undefined : ''}>{t.expired ? "Time's up" : left < 60 ? `${left}s` : clockText(left)}</b>
     <button
       class="small"
       onclick={toggle}

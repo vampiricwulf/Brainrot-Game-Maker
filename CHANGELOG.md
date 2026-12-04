@@ -65,6 +65,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The start score column reads **Start score (tonight)**: start scores aren't kept with the game (each player's starting tokens still are), as the tooltips and the 👥 Players line now say.
 - The join code on the stream reads **📱 Join on your phone** while new players can join and **📱 Players’ buzzers** when they can't, the Starting soon card too (it said "Buzz from your phone" even when nobody could join).
 - A tile's or a board-game space's right-click shows its own lines first, then the stage's menu, so ↶ Undo · ↷ Redo and ⬛ Be right back are there too (a space's lost them).
+- A countdown of a minute or more reads in minutes on the stage and in the host panel: **5:00**, not 300.
 
 ### Fixed
 

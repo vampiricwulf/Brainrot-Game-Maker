@@ -726,20 +726,26 @@ async function crowd() {
   await sc.locator('.clock .timer.done').waitFor();
   assert((await sc.locator('.timesup').count()) === 0, 'so does a reloaded scores window');
 
-  // Seconds typed in the ⏱️ box are for that moment only: 60 typed on one clue, the next clue's ⏱️ Start (and T) is that
-  // clue's own countdown again, not 60.
+  // Seconds typed in the ⏱️ box are for that moment only: 300 typed on one clue, the next clue's ⏱️ Start (and T) is that
+  // clue's own countdown again, not 300.
   await host.getByRole('button', { name: 'Hide countdown' }).click();
-  await secs.fill('60');
-  await host.locator('.tc button', { hasText: 'Start 60s' }).waitFor();
+  await secs.fill('300');
+  await host.locator('.tc button', { hasText: 'Start 300s' }).waitFor();
   await secs.press('Enter');
-  // (The new countdown's number, not the last one's 0 still going away: waited for, a 30 or a 0 never reads as 60.)
+  // Past a minute it reads m:ss, on the stage and in the host panel: 5:00, then 4:59… (The new countdown's, not the last
+  // one's 0 still going away.) On the stage it keeps in its box.
   const started = await aud
-    .waitForFunction(() => +(document.querySelector('.timer:not(.done) .num')?.textContent ?? 0) > 55, null, { timeout: 3000 })
+    .waitForFunction(() => /^(5:00|4:5\d)$/.test(document.querySelector('.timer:not(.done) .num')?.textContent?.trim() ?? ''), null, { timeout: 3000 })
     .then(
       () => true,
       () => false,
     );
-  assert(started, 'a countdown of 60 seconds typed on one clue starts at 60');
+  const panelSays = (await host.locator('.tc .left').innerText()).trim();
+  const fits = await aud.locator('.timer:not(.done) .num').evaluate((e) => e.scrollWidth <= e.clientWidth + 1);
+  assert(
+    started && /^(5:00|4:5\d)$/.test(panelSays) && fits,
+    `a countdown of 300 seconds typed on one clue reads 5:00 on the stage and in the host panel (${await aud.locator('.timer .num').innerText()} / ${panelSays}), whole in its box`,
+  );
   await playerRowsIn(host).nth(2).locator('.sel').click();
   await host.keyboard.press('Enter');
   await host.keyboard.press('Escape');

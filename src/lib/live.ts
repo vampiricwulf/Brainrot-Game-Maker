@@ -327,6 +327,12 @@ export function soonLeft(at: number | undefined, now = Date.now()): number | nul
   return Math.max(0, Math.ceil((at - now) / 1000));
 }
 
+/** The countdown's number, as the stage and the host panel show it: whole seconds under a minute ("45"), then m:ss ("5:00"). */
+export function clockText(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return s < 60 ? String(s) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export function timerRemaining(t: TimerState, now = Date.now()): number {
   const run = t.startedAt === null ? 0 : (now - t.startedAt) / 1000;
   return Math.max(0, t.total - t.elapsed - run);

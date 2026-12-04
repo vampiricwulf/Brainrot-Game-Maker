@@ -1,7 +1,7 @@
 <!-- Countdown clock + TIME'S UP banner, drawn in stage coordinates. -->
 <script lang="ts">
   import { clockNow } from '../lib/clocknow.svelte';
-  import { timerRemaining, type TimerState } from '../lib/live';
+  import { clockText, timerRemaining, type TimerState } from '../lib/live';
 
   let {
     timer,
@@ -15,6 +15,8 @@
   const now = $derived(clockNow());
 
   const left = $derived(timerRemaining(timer, now));
+  // (Past a minute it reads m:ss, "5:00", smaller to keep in the clock's box: the box keeps its size.)
+  const text = $derived(clockText(left));
   const frac = $derived(timer.total ? left / timer.total : 0);
   const done = $derived(timer.expired || left <= 0);
   const urgent = $derived(!done && left <= 5);
@@ -35,7 +37,7 @@
   class:on-bar={middle !== undefined}
   style:top={middle !== undefined ? `${middle}px` : undefined}
 >
-  <div class="num">{Math.ceil(left)}</div>
+  <div class="num" class:mins={text.length === 4} class:long={text.length > 4}>{text}</div>
   <div class="bar"><div class="fill" style:width="{frac * 100}%"></div></div>
 </div>
 {#if done && fresh}
@@ -67,6 +69,14 @@
     line-height: 1;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
+  }
+  .num.mins {
+    font-size: 72px;
+    line-height: 1.25;
+  }
+  .num.long {
+    font-size: 58px;
+    line-height: 1.55;
   }
   .bar {
     height: 14px;
