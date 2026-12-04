@@ -2173,6 +2173,22 @@ const strip = (p: Phone): PhoneSaved => ({
   ...(p.flooded ? { flooded: true } : {}),
 });
 
+/**
+ * A phone as its socket kept it (what strip() saved), read back when the room wakes from hibernation: every field
+ * strip() keeps, each only when it's the right kind, so a phone on a page from 2 on still gets only what it reads.
+ */
+export const unstrip = (a: PhoneSaved): PhoneSaved => ({
+  conn: a.conn,
+  seatId: a.seatId,
+  ...(typeof a.member === 'string' ? { member: a.member } : {}),
+  ...(a.pendingName !== undefined ? { pendingName: a.pendingName } : {}),
+  ...(Array.isArray(a.rtts) ? { rtts: a.rtts } : {}),
+  ...(typeof a.device === 'string' ? { device: a.device } : {}),
+  ...(pageOf(a.page) > 1 ? { page: pageOf(a.page) } : {}),
+  ...(typeof a.ip === 'string' ? { ip: a.ip } : {}),
+  ...(a.flooded === true ? { flooded: true } : {}),
+});
+
 // ---- checking untrusted messages ----
 
 type Obj = Record<string, unknown>;

@@ -50,6 +50,7 @@ import {
   pieceKey,
   Room,
   TOO_BIG,
+  unstrip,
   type PhoneSaved,
   type RoomFile,
   type RoomSaved,
@@ -1478,6 +1479,23 @@ describe('sending', () => {
       expect(g.phoneSaves.get(`bad-${String(bad)}`)?.page).toBeUndefined();
     }
     expect(g.phoneSaves.get('pa')).toMatchObject({ seatId: 'a', device: 'dev-a', page: 2 });
+    // Read back from the socket when the room wakes (unstrip): every field it kept, the page's version too.
+    const kept = g.phoneSaves.get('pa')!;
+    expect(unstrip(structuredClone(kept))).toEqual(kept);
+    const full: PhoneSaved = {
+      conn: 'pz',
+      seatId: 'a',
+      member: 'm1',
+      pendingName: 'Zed',
+      rtts: [40, 60],
+      device: 'dev-z',
+      page: 2,
+      ip: '198.51.100.9',
+      flooded: true,
+    };
+    expect(unstrip(structuredClone(full))).toEqual(full);
+    // (A page that isn't a whole number from 2 to 99 isn't kept: read as 1.)
+    for (const bad of [1, 0, 1.5, 100, '2', null]) expect(unstrip({ conn: 'pz', seatId: null, page: bad as number }).page).toBeUndefined();
   });
 });
 
@@ -3964,7 +3982,10 @@ describe('results (one per seat, every kind of ruling)', () => {
     expect(one.verdict).toEqual({ right: false, delta: -200 });
     expect(one.answer?.verdict).toEqual({ right: false, delta: -200 });
     // Woken from hibernation: each socket keeps its page, so the page-2 phone still gets no old fields.
-    const h = setup(structuredClone(g.room.saved), [...g.phoneSaves.values()]);
+    const h = setup(
+      structuredClone(g.room.saved),
+      [...g.phoneSaves.values()].map((p) => unstrip(structuredClone(p))),
+    );
     h.room.hostOpen();
     h.send({ t: 'state', state: judged });
     const after = h.phoneOf('pa').last('view')!.view;

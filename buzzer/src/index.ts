@@ -57,7 +57,7 @@ import {
   type SavedBytes,
 } from './limits';
 import { FILE_PART_BYTES, FileStore, type Hasher, type PieceSource, type Upload } from './filestore';
-import { Room, emptyRoom, type PhoneSaved, type RoomSaved } from './room';
+import { Room, emptyRoom, unstrip, type PhoneSaved, type RoomSaved } from './room';
 
 export interface Env {
   BUZZ_ROOM: DurableObjectNamespace<BuzzRoom>;
@@ -344,17 +344,8 @@ export class BuzzRoom extends DurableObject<Env> {
       let hostHere = false;
       for (const s of ctx.getWebSockets()) {
         const a = s.deserializeAttachment() as Attachment | null;
-        if (a?.role === 'phone')
-          phones.push({
-            conn: a.conn,
-            seatId: a.seatId,
-            ...(typeof a.member === 'string' ? { member: a.member } : {}),
-            ...(a.pendingName !== undefined ? { pendingName: a.pendingName } : {}),
-            ...(Array.isArray(a.rtts) ? { rtts: a.rtts } : {}),
-            ...(typeof a.device === 'string' ? { device: a.device } : {}),
-            ...(typeof a.ip === 'string' ? { ip: a.ip } : {}),
-            ...(a.flooded === true ? { flooded: true } : {}),
-          });
+        // (Every field it kept, its page's version too: a page-2 phone still gets only what it reads.)
+        if (a?.role === 'phone') phones.push(unstrip(a));
         else if (a?.role === 'host' && s.readyState === OPEN) hostHere = true;
       }
       this.room = this.makeRoom(this.meta.code, saved, phones, hostHere);
