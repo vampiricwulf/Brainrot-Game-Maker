@@ -525,6 +525,12 @@ try {
   async function restartVia(box, button) {
     await box.getByRole('button', { name: button }).click();
     await box.getByText('Restart Brainrot Games Maker now? Everything is saved').waitFor();
+    // (No text box: the keys are on its Cancel, so Enter never restarts the app by accident.)
+    await box.locator('[data-ask][data-ready]').waitFor();
+    assert(
+      await box.locator('[data-ask]').evaluate((a) => a.contains(document.activeElement) && document.activeElement?.textContent?.trim() === 'Cancel'),
+      `${button} asks with the keys on its Cancel`,
+    );
     // The ask ignores the second half of a double-click on the button.
     await box.page().waitForTimeout(450);
     await box.getByRole('button', { name: '↻ Restart', exact: true }).click();

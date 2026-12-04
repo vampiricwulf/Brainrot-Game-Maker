@@ -1874,6 +1874,11 @@ try {
   assert(gateKind === 'Doorway', `the card says what it is in words (${gateKind}), never a code like “npc”`);
   await gate.getByRole('button', { name: '🚪 Go through (party)' }).click();
   await gate.getByText('Gate is locked. Go through anyway?').waitFor();
+  await gate.locator('[data-ask][data-ready]').waitFor();
+  assert(
+    await gate.locator('[data-ask]').evaluate((a) => a.contains(document.activeElement) && document.activeElement?.textContent?.trim() === 'Cancel'),
+    'the locked door asks with the keys on its Cancel (no text box: Enter never goes through)',
+  );
   await gate.getByRole('button', { name: 'Cancel' }).click();
   assert((await where()).includes('Start') && (await gate.locator('.ask').count()) === 0, 'a locked door asks inline; Cancel stays put');
   await gate.getByRole('button', { name: '🚪 Go through (party)' }).click();
