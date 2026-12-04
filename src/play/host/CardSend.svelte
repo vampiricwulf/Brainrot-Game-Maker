@@ -57,7 +57,7 @@
   import { findIn, focusRef, screenElements, screenSlide, worldById } from '../../lib/rpg';
   import { objectSeen } from '../../lib/hidden';
   import { cleanTo, fileItem, linkItem, listedCards, memberTo, quickSlide, savedCard, sendCard, sentSlide, sentToText, tileCard } from '../../lib/sentcards';
-  import { currentClueInfo, currentFinal, finalReached, shownQuestionSlide, slidesRound } from '../../lib/session';
+  import { askedOnStream, currentClueInfo, currentFinal, finalReached, shownQuestionSlide, slidesRound } from '../../lib/session';
   import { hideFromViewers } from '../../lib/sync.svelte';
   import { cardWindow, openCardWindow } from '../../lib/cardwindow.svelte';
   import { copyText } from '../standings';
@@ -254,11 +254,15 @@
     elements: s.elements.filter((e) => seenAtOnce(e) && !(e.kind === 'shape' && e.hotspot) && !isCovered(e, session.reveals)),
   });
   /**
-   * What's on stage now, as viewers see it: the open tile's question slide (its answer once shown), a slides round's
-   * slide, the Final's, the tiebreaker's, or the RPG screen in view. Nothing over a splash, a title card or the board.
+   * What's on stage now, as viewers see it: a question pop-up up with nothing over it (its question slide, its answer
+   * once shown), the open tile's question slide (its answer once shown), a slides round's slide, the Final's, the
+   * tiebreaker's, or the RPG screen in view. Nothing over a splash, a title card or the board.
    */
   const onStage = $derived.by((): Slide | undefined => {
     if (session.intro?.stage === 'title') return undefined;
+    // (A question pop-up with nothing over it is what's on stream, as on stage: AudienceView's shownSlide.)
+    const a = askedOnStream(session, app.live.overlay);
+    if (a) return viewed(a);
     if (session.phase === 'clue') {
       const info = currentClueInfo(session, game);
       if (!info || session.dd?.stage === 'splash' || session.partner?.stage === 'pick' || (tileToolUp(app.live, info.clue) && !session.revealed))

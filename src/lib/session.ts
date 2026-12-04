@@ -683,6 +683,15 @@ export function askedSlide(a: AskedQuestion): Slide {
   return all[Math.min(Math.max(0, a.slide ?? 0), all.length - 1)];
 }
 
+/**
+ * The slide a question pop-up up now puts on stream (its question slide, its answer once shown), or undefined: none
+ * up, or a tool opened over it (`overlay`), which is what's on stream then.
+ */
+export function askedOnStream(session: Pick<Session, 'asked' | 'currentRound'>, overlay: unknown): Slide | undefined {
+  const a = askedUp(session);
+  return a && !overlay ? (a.revealed ? a.q.answerSlide : askedSlide(a)) : undefined;
+}
+
 /** Where a question pop-up with several question slides is ("2 of 3"), null with one. */
 export function askedPosition(a: AskedQuestion): { at: number; of: number } | null {
   const of = askedSlides(a).length;

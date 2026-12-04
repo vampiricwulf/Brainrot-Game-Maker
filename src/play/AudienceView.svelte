@@ -43,6 +43,7 @@
     tiedLeaders,
     askedSlide,
     askedSlides,
+    askedOnStream,
     askedUp,
   } from '../lib/session';
   import { everyoneElse, manyVerb, partnerRoles, partnerRules, partSides, raceVerb, rivalPart, rivalsOn, sideIds, sidesOn } from '../lib/partner';
@@ -657,7 +658,8 @@
   const shownSlide = $derived.by((): Slide | undefined => {
     if (introName) return undefined;
     // (A question pop-up with nothing over it is what's on stream.)
-    if (asked && !live.overlay) return asked.revealed ? asked.q.answerSlide : askedSlide(asked);
+    const a = askedOnStream(session, live.overlay);
+    if (a) return a;
     const sr = slidesRound(session, game);
     if (sr) return shownQuestionSlide(session, sr);
     if (session.phase === 'clue' && info) return session.revealed ? info.clue.answerSlide : shownQuestionSlide(session, info.clue);

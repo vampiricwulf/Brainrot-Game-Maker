@@ -10,6 +10,7 @@ import {
   askedHead,
   askedPosition,
   askedReason,
+  askedOnStream,
   askedSlide,
   askedSlides,
   askedUp,
@@ -70,6 +71,12 @@ describe('a question pop-up (Session.asked)', () => {
     expect(askedSlide(a)).toEqual(a.q.questionSlide);
     a.slide = 1;
     expect(askedSlide(a)).toEqual(a.q.extraSlides![0]);
+    // What's on stream (the stage, 🤫 Send a card…'s On stage): the slide up, its answer once shown, nothing under a tool.
+    expect(askedOnStream(ctx.session, null)).toEqual(a.q.extraSlides![0]);
+    expect(askedOnStream(ctx.session, { kind: 'wheel' })).toBeUndefined();
+    a.revealed = true;
+    expect(askedOnStream(ctx.session, null)).toEqual(a.q.answerSlide);
+    delete a.revealed;
     // (Editing the button now doesn't change the question up.)
     riddle.value = 5;
     expect(askedUp(ctx.session)!.value).toBe(100);
