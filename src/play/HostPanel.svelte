@@ -1485,7 +1485,8 @@
         gets: tied ? '🏆' : null,
         loses: tied ? '(no points)' : null,
         ...(tied ? {} : { why: `${p.name} isn’t tied for first` }),
-        marked: marks[id]?.right,
+        // (Marked wrong, then in again once U opened the buzzers for the tied: a new answer, ✘ again.)
+        marked: marks[id]?.right === false && buzzing && buzzedAgain(buzz, id) ? undefined : marks[id]?.right,
         free: false,
         enter: selected.length === 1 && selected[0] === id && !amount,
         right: () => onright(id),
