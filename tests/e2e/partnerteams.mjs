@@ -535,7 +535,7 @@ try {
       !outText[0].includes('the rest of'),
     `Out now: one row, the card to ${describerName}, never the team’s line (${outText.join(' / ')})`,
   );
-  await ct.button.click();
+  await host.keyboard.press('Escape');
   await ct.dialog.waitFor({ state: 'hidden' });
   await panel.getByRole('button', { name: /✔ Got it/ }).click();
   await panel.locator('[data-judged]').waitFor();

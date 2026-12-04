@@ -1250,7 +1250,7 @@ export const SEAT_NAME_MAX = 40;
  * What the buzzer room gets: the players, scores and the buzzers' state, and while a clue is open its question's words
  * and caption (the question slide on screen). Built here only, from a whitelist: never answers (but an answer's words
  * once it's on screen, shownAnswer), host notes, media or
- * the game's other content, except the cards the host sent (hostCards: built only from session.partner.sent and
+ * the game's other content, except the cards the host sent (hostCards: built only from
  * session.cards, which only the host's presses add to). A card holds whatever the host put on it. `extra`: the phones' status line (phoneStatus), 🔒 locked seats, the wagers
  * and answers phones may send, those cards (only for a room that takes them), whether players may pass (passAsk), each
  * player's latest result (seatResults, for a room that takes them; and the old buzz-in and 🏅 field, legacyVerdicts),

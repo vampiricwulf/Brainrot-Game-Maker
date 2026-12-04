@@ -732,7 +732,7 @@ try {
       !(await ct.dialog.getByRole('button', { name: /changes/ }).count()),
     `Out now: card 1’s row says to send the changes from the 🤝 box, and has no button for it (“${await textOf(changedState)}”)`,
   );
-  await ct.button.click();
+  await host.keyboard.press('Escape');
   await ct.dialog.waitFor({ state: 'hidden' });
   assert(!(await dan.locator('.card').count()), 'a chip alone sends nothing (the row reads “changed, not sent yet”)');
   await row(1).getByRole('button', { name: 'Send card 1’s changes' }).click();
@@ -870,7 +870,7 @@ try {
     await until(async () => (await outNow.locator('[data-partner-out]').count()) === 2 && (await cardsWords()) === '🤫 Cards · 2 out'),
     'and from Out now and the count',
   );
-  await ct.button.click();
+  await host.keyboard.press('Escape');
   await ct.dialog.waitFor({ state: 'hidden' });
   assert(
     await until(async () => (await row(2).getByRole('button', { name: 'Send card 2', exact: true }).count()) === 1),

@@ -405,7 +405,7 @@ try {
     if (folded) await toolsFold.click();
     await ct.openSend();
     await measure('partner clue, 🤫 Cards open');
-    await ct.button.click();
+    await page.keyboard.press('Escape'); // (Esc closes it: a click on 🤫 Cards would land on its backdrop.)
     await ct.dialog.waitFor({ state: 'hidden' });
     if (folded) await toolsFold.click();
     await box.getByRole('button', { name: /✔ Got it/ }).click();
