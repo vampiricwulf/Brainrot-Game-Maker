@@ -42,14 +42,14 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The **📱 chip** can put the join code on stream for a latecomer (**📺 Show the join code**, QR included) and turn the corner code on or off mid-show (4e839ec6, c3beba7a, cee18e24, b5a84538, 2d275e11).
 - The **📱 chip**'s pop-up has **Players can pick their color on their phone**, as ▸ Buzzer options does, so it can change mid-show (54ab0beb).
 - **🔔 Test the buzzers between clues:** the 📱 chip's pop-up has it on the board with no clue open, to check a phone mid-show; opening a tile ends a test that's running. No buzzer server update needed (99ef84d8, cee18e24, 8cb552e3).
-- ⚖ This round's rules › **The plates show**: a round can show nothing but the score, or pick its own tokens and stats (**Only these**), on a board's plates or an RPG or board game round's cards. The ▭ Scores window follows it. A round's **Big number** step now reads "Big number in round …: Tickets".
+- ⚖ This round's rules › **The plates show**: a round can show nothing but the score, or pick its own tokens and stats (**Only these**), on a board's plates or an RPG or board game round's cards. The ▭ Scores window follows it. A round's **Big number** step now reads "Big number in round …: Tickets" (8e112ecf).
 
 ### Changed
 
-- 💠 A token's or stat's **Shows** is **Everyone**, **🔒 Only its holder** or **🔒 Host only**, and its **On the plates** tick puts it on the plates in every round: under the score on a board, on each player's card in RPG and board game rounds (text and tags can be ticked too, for the cards). Saved games show what they showed: a round whose cards had other tokens keeps them as its own choice in ⚖ This round's rules.
-- **Nothing but the score** now covers RPG and board game rounds' cards too, except rounds that keep their own choice.
-- An older version of the app opening a game saved by this one shows names and scores only on RPG and board game rounds' cards.
-- 🎨 Theme › **Score bar** and its colour are **Plates** and **Plates background** (the Score plates looks are **Plates** too), and 💠 Tokens & stats › **Score plates** is **Plates**: one name for the players' row in every round.
+- 💠 A token's or stat's **Shows** is **Everyone**, **🔒 Only its holder** or **🔒 Host only**, and its **On the plates** tick puts it on the plates in every round: under the score on a board, on each player's card in RPG and board game rounds (text and tags can be ticked too, for the cards). Saved games show what they showed: a round whose cards had other tokens keeps them as its own choice in ⚖ This round's rules (309278db).
+- **Nothing but the score** now covers RPG and board game rounds' cards too, except rounds that keep their own choice (309278db).
+- An older version of the app opening a game saved by this one shows names and scores only on RPG and board game rounds' cards (309278db).
+- 🎨 Theme › **Score bar** and its colour are **Plates** and **Plates background** (the Score plates looks are **Plates** too), and 💠 Tokens & stats › **Score plates** is **Plates**: one name for the players' row in every round (29bf46ef).
 - The **📱 chip** and the ▶ Play **📱 Phone buzzers** card no longer list every player again: they show the room (its code and link, who's asking to join, 🔒 Lock seats…) and a short line of who needs you ("Bob 📵 lost 0:40"), or **Everyone’s in**. Click a name for their row in 👥 Players (110595ca).
 - **📺 Show the Starting soon card** (was 'Show the join screen') is in 📺 On stream beside the card's words and countdown, and the card's own host line can ✔ Add someone asking to join and start or stop the countdown, so the setup page stays off stream (e3735fe4, cee18e24).
 - **📱 Free seat** with the seats 🔒 locked: besides its toast, the 📱 chip says so while it lasts ("📱 3/4 · Ann waiting, seats 🔒"), until you untick 🔒 Lock seats (3a076d5e, c6bc921c, cbfa44b7).
