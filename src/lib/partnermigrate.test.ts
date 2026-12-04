@@ -3,7 +3,7 @@
 // puts back). The same `at`, so the same ids on the wire; nothing to move once they're there.
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { setSlideText, type ActionEvent, type BoardRound, type CardSend, type OpenClue, type Session } from './model';
+import { setSlideText, type ActionEvent, type BoardRound, type CardSend, type OpenClue, type SentCard, type Session } from './model';
 import { addCard, cardHash, cardId, partnerSendsToCards, sendCards, setPartner, setRecipients, type LegacyPartner } from './partner';
 import { migrateSession, newSession, openClue } from './session';
 import { wireId } from './sentcards';
@@ -152,6 +152,41 @@ describe('migrateSession', () => {
     expect(old.partner).not.toHaveProperty('sent');
     expect(old.cards!.map((c) => c.at)).toEqual([1000, 1000]);
     expect(partnerCards(g, old, ROOM)).toEqual(want);
+  });
+
+  it('checks a closed clue’s sends in the step log too, older and newer shape: a damaged recipient is dropped, so Undo never sends it to the whole team', () => {
+    const { g, session, s, clue, one, two } = setup();
+    sendCards(session, s, [one], 1000);
+    const old = legacy(session);
+    // (One person on a team that doesn't check: `member` a string, so on the wire it would be the whole seat.)
+    const bad = { seat: 'b', member: 'bob' as never };
+    const legacyClosed: OpenClue = {
+      ref: { round: 0, cat: 0, row: 1 },
+      clueId: clue.id,
+      revealed: false,
+      dd: null,
+      partner: { ...JSON.parse(JSON.stringify(old.partner)), sent: [{ card: two.id, to: [bad], at: 900, hash: cardHash(two) }] },
+    };
+    const sends = JSON.parse(JSON.stringify(session.cards)) as SentCard[];
+    const newClosed: OpenClue = {
+      ref: { round: 0, cat: 0, row: 1 },
+      clueId: clue.id,
+      revealed: false,
+      dd: null,
+      partner: JSON.parse(JSON.stringify(session.partner)),
+      // (A well-formed send kept beside it.)
+      cards: [...sends, { ...sends[0], id: 'x', at: 900, to: [bad] }],
+    };
+    const onlyBad: OpenClue = { ...JSON.parse(JSON.stringify(newClosed)), cards: [{ ...sends[0], id: 'y', at: 900, to: [bad] }] };
+    const step = (e: Partial<ActionEvent>): ActionEvent => ({ id: 'e', ts: 1, text: 'x', before: '{}', ...e });
+    old.actionLog = [step({ closed: legacyClosed }), step({ closed: newClosed })];
+    old.actionRedo = [step({ opened: onlyBad })];
+    migrateSession(old, g);
+    const [a, b] = old.actionLog.slice(-2);
+    expect(a.closed!.partner).not.toHaveProperty('sent');
+    expect(a.closed).not.toHaveProperty('cards');
+    expect(b.closed!.cards!.map(wireId)).toEqual([cardId(clue.id, { card: one.id, at: 1000 })]);
+    expect(old.actionRedo![0].opened).not.toHaveProperty('cards');
   });
 
   it('a send left from an earlier time the clue was open isn’t out when it opens afresh', () => {

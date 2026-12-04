@@ -31,7 +31,7 @@ import { liveGame, panelViewer, type Viewer } from './visibility';
 import { gainParts, gaveReward } from './gains';
 import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
-import { dropOverCards, dropPartnerCards, repairSentCards } from './sentcards';
+import { checkedCards, dropOverCards, dropPartnerCards, repairSentCards } from './sentcards';
 import { dealForViewers, repairDeal } from './deals';
 import {
   categoryLabel,
@@ -2296,6 +2296,14 @@ export function migrateSession(session: Session, game: Game): Session {
   // (A partner clue's sends, kept on its state before: they move to the cards out, then are checked like any other.)
   partnerSendsToCards(session);
   repairSentCards(session);
+  // (And a closed clue's in the step log, which Undo puts back on the phones: checked the same way, never widened.)
+  for (const e of [...(session.actionLog ?? []), ...(session.actionRedo ?? [])])
+    for (const c of [e?.closed, e?.opened]) {
+      if (!c || c.cards === undefined) continue;
+      const kept = checkedCards(c.cards);
+      if (kept.length) c.cards = kept;
+      else delete c.cards;
+    }
   repairDeal(session);
   repairStageItems(session);
   repairTokenParts(session);

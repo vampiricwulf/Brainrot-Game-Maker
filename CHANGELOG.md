@@ -121,6 +121,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- A damaged or hand-edited save no longer lets ↶ Undo of ▦ Done send a partner clue's card to more phones than it went to (one person on a team read as the whole team): its sends in the step log are checked when the save opens, like the cards out.
 - **The chroma-key warning follows player colours during the game:** a phone can no longer pick a colour the stage's chroma key would take out (it keeps its colour), and during the game **👥 Players** shows the same ⚠ on a row whose colour the key would remove (0ef41277).
 - **🚪 Exit on the results screen keeps the results**, as ▶ Next game… does: it asks "Leave the results? They stay in the editor", and the editor shows **🏁 Finished game › View results**. Before, Leave threw the finished game away. Only that line's **Discard** throws it away now. In a player-only file, which has no editor, it says the results stay on its start screen (**View results** / **New game**) (665d2015, 189410b2).
 - 📱 **Your tokens** no longer disappears from everyone's phone when the only player holding a token drops out or spends it, which told the room who held it. Phones now show **Your tokens** ("Nothing yet") whenever the game has tokens or stats players can see, even before anyone holds one. A buzzer server you run yourself needs deploying again for this (630792c5).
