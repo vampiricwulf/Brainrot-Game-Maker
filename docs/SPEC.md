@@ -1085,8 +1085,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   question, a box when it wants a name or a number, then **Cancel** first, the answers between, and the answer last,
   blue (red when it can't easily be taken back), each named for what it does. In a box `Enter` answers and `Esc`
   cancels; with no box and a red answer, Cancel has the keys, so `Enter` never answers by accident. Its answers take no
-  click in its first 0.4 s (the rest of the double-click that asked it). The in-play wheel edit asks so (💾 Save as new
-  wheel…'s name; **💾 Keep, replacing “Bonus wheel”…**: “Replace the slices of “Bonus wheel” with these 2?”, Cancel · Replace),
+  click in its first 0.4 s (the rest of the double-click that asked it). The in-play wheel edit asks so (💾 Keep as a new
+  wheel…'s name, Cancel · 💾 Keep; **💾 Keep, replacing “Bonus wheel”…**: “Keep these 2 slices in “Bonus wheel”, replacing
+  its slices?”, Cancel · 💾 Keep in red),
   and so does an RPG shop: short of money, “Short by 🪙1 for Potion.” Cancel · Give it free · Other price… · **Sell
   anyway** (the buyer goes below zero); Other price… asks the price (Cancel · Sell), and 📦 the stock left (Cancel ·
   Set; blank is unlimited).

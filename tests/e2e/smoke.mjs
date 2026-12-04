@@ -1701,11 +1701,11 @@ await editBox.getByRole('button', { name: '💾 Keep as a new wheel…' }).click
 // (Asked in the panel's way: Cancel first, the answer last.)
 const naming = editBox.getByRole('group', { name: 'Name for the new wheel' });
 assert(
-  (await naming.getByRole('button').allInnerTexts()).map((t) => t.trim()).join(' | ') === 'Cancel | 💾 Save',
-  '💾 Keep as a new wheel… asks Cancel first, 💾 Save last',
+  (await naming.getByRole('button').allInnerTexts()).map((t) => t.trim()).join(' | ') === 'Cancel | 💾 Keep',
+  '💾 Keep as a new wheel… asks Cancel first, 💾 Keep last (the button’s verb)',
 );
 await editBox.getByRole('textbox', { name: 'Name for the new wheel' }).fill('Punishment lite');
-await answerAsk(editBox.getByRole('button', { name: '💾 Save', exact: true }));
+await answerAsk(editBox.getByRole('button', { name: '💾 Keep', exact: true }));
 await page.getByRole('button', { name: '💾 Keep, replacing “Punishment lite”…' }).waitFor();
 assert(true, '💾 Keep as a new wheel… makes a saved wheel (and the one on screen becomes it)');
 await page.keyboard.press('Escape');
@@ -1717,22 +1717,22 @@ await (await wheelMenu()).getByRole('button', { name: 'Edit Punishment lite, the
 await editBox.getByRole('button', { name: '＋ Add slice' }).click();
 await editBox.getByLabel('Slice 2 label').fill('Dance');
 await editBox.getByLabel('Slice 2 label').press('Enter');
-const replaceAsk = editBox.getByRole('group', { name: `Replace the slices of “Punishment lite” with these ${punishment.length}?` });
+const replaceAsk = editBox.getByRole('group', { name: `Keep these ${punishment.length} slices in “Punishment lite”, replacing its slices?` });
 const overwriteMsg = await answerDialog(async () => {
   await editBox.getByRole('button', { name: '💾 Keep, replacing “Punishment lite”…' }).click();
-  // Cancel first, with the keys (Enter there never replaces); Replace last, in red.
+  // Cancel first, with the keys (Enter there never replaces); 💾 Keep last, in red.
   await replaceAsk.waitFor();
   const words = (await replaceAsk.getByRole('button').allInnerTexts()).map((t) => t.trim());
   assert(
-    words.join(' | ') === 'Cancel | Replace' && (await replaceAsk.getByRole('button', { name: 'Cancel' }).evaluate((b) => b === document.activeElement)),
-    `Replace asks Cancel first, with the keys (${words.join(' | ')})`,
+    words.join(' | ') === 'Cancel | 💾 Keep' && (await replaceAsk.getByRole('button', { name: 'Cancel' }).evaluate((b) => b === document.activeElement)),
+    `💾 Keep, replacing asks Cancel first, with the keys, and answers 💾 Keep (${words.join(' | ')})`,
   );
-  await answerAsk(replaceAsk.getByRole('button', { name: 'Replace', exact: true }));
+  await answerAsk(replaceAsk.getByRole('button', { name: '💾 Keep', exact: true }));
 }, true);
-assert(overwriteMsg === '', 'Replace asks inline (no browser dialog on stream)');
+assert(overwriteMsg === '', '💾 Keep, replacing asks inline (no browser dialog on stream)');
 await page.keyboard.press('Escape');
 await (await wheelMenu()).getByRole('button', { name: 'Punishment lite', exact: true }).click();
-assert((await sliceTexts()).join() === [...punishment.slice(1), 'Dance'].join(), 'Replace keeps the edits in that saved wheel');
+assert((await sliceTexts()).join() === [...punishment.slice(1), 'Dance'].join(), '💾 Keep, replacing keeps the edits in that saved wheel');
 await page.keyboard.press('Escape');
 // Quick wheel lines can carry a weight.
 const menuNow = await wheelMenu();

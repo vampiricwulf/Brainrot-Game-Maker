@@ -36,7 +36,7 @@
     rows = wheelPool(o, session, game);
   }
 
-  // Save as and Replace ask inline (a browser dialog would show on stream).
+  // 💾 Keep as a new wheel… and 💾 Keep, replacing “…”… ask inline (a browser dialog would show on stream).
   /** The name "💾 Keep as a new wheel…" starts with (null: not asking). */
   let saveName = $state<string | null>(null);
   let askOverwrite = $state(false);
@@ -168,16 +168,16 @@
       >
     {/if}
   </div>
-  <!-- (Cancel first, the answer last; in the name box Enter saves and Esc cancels. Replace is red, and Cancel has the
-       keys, so Enter there never replaces by accident.) -->
+  <!-- (Cancel first, the answer last, 💾 Keep as on the buttons; in the name box Enter keeps it and Esc cancels.
+       Replacing is red, and Cancel has the keys, so Enter there never replaces by accident.) -->
   {#if saveName !== null}
     {#key saveName}
-      <InlineAsk field="Name for the new wheel" value={saveName} ok="💾 Save" onok={saveAs} oncancel={() => (saveName = null)} />
+      <InlineAsk field="Name for the new wheel" value={saveName} ok="💾 Keep" onok={saveAs} oncancel={() => (saveName = null)} />
     {/key}
   {:else if askOverwrite && preset}
     <InlineAsk
-      text="Replace the slices of “{preset.name}” with these {on.length}?"
-      ok="Replace"
+      text="Keep these {on.length} slices in “{preset.name}”, replacing its slices?"
+      ok="💾 Keep"
       danger
       focusCancel
       onok={overwrite}
