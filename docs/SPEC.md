@@ -1894,7 +1894,8 @@ there.
   mixes kinds of dice.
   It is usable anytime, for anything (who goes first, how many seconds, punishment severity...).
 - **Roll-off (🏁 Roll-off: who picks on a board, who goes first elsewhere)**: one click rolls one die per player, each die in that player's color, all
-  animating together on the full-screen overlay. The result is a ranked list. If players tie for the top spot, only
+  animating together on the full-screen overlay, under a title saying what it decides (“Who picks first?” and “Ann picks
+  first!” on a board, “Who goes first?” / “… goes first!” elsewhere: `stagewords.ts` `rollOffWords`). The result is a ranked list. If players tie for the top spot, only
   the tied players re-roll automatically until there is a single winner. The die size comes from
   `settings.rollOffDie` (d20 default) and can be changed in the dialog. The host can include or exclude players
   before rolling (e.g. only the tied players at Final, or a tiebreaker between two). The roll-off is written to the roll log.

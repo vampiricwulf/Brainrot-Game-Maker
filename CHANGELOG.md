@@ -95,6 +95,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Board games: `P` and `Shift+P` no longer set a hidden picker (a board game has none, and it carried into the next board round), and the 🎯 Pick a player wheel offers **🎲 Make it their turn** (or says "🎲 It’s Ann’s turn.") instead of ★ Make Ann the picker.
 - Board games whose move is a wheel: W spins the movement wheel (it opened the first saved wheel).
 - 🎡 Wheel's 📋 Ready-made wheel ▾ (it was 📋 Spin a ready-made wheel…), 🛒 Shop… ▾ and ＋ Spin another wheel too… ▾ are menus now, so an arrow key can't put a wheel or a shop on stream by accident.
+- A roll-off on a board says "Who picks first?" and "Ann picks first!" on the stage, as the panel's 🏁 Roll-off: who picks does (it said "goes first").
 
 ## 2026-12-02
 

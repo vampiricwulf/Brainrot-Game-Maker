@@ -6,7 +6,7 @@ import { goToRound, newSession, openClue, startTiebreaker } from '../lib/session
 import { newLive } from '../lib/live';
 import { openWheel, toggleScoreboard } from '../lib/overlay';
 import { newWheel } from '../lib/tools';
-import { buzzersReopened, slideWords, stageWords } from './stagewords';
+import { buzzersReopened, rollOffWords, slideWords, stageWords } from './stagewords';
 
 const REF = { round: 0, cat: 0, row: 1 };
 
@@ -151,5 +151,16 @@ describe('the buzzers open again after a miss', () => {
     toggleScoreboard(live);
     s.dd = { stage: 'question', playerId: 'a', wager: 100 };
     expect(buzzersReopened(s, live)).toBe(null);
+  });
+});
+
+describe('a 🏁 roll-off’s words on the stage', () => {
+  it('says what it decides: who picks on a board, who goes first elsewhere, the tie’s and the win’s', () => {
+    expect(rollOffWords('first', 'board')).toEqual({ title: 'Who picks first?', result: 'picks first!' });
+    expect(rollOffWords(undefined, 'clue')).toEqual({ title: 'Who picks first?', result: 'picks first!' });
+    expect(rollOffWords('first', 'boardgame')).toEqual({ title: 'Who goes first?', result: 'goes first!' });
+    expect(rollOffWords('first', 'slides').title).toBe('Who goes first?');
+    expect(rollOffWords('buzz', 'clue')).toEqual({ title: 'Tie! Roll for it', result: 'answers first!' });
+    expect(rollOffWords('tiebreak', 'board')).toEqual({ title: 'Tiebreaker roll-off!', result: 'wins the game!' });
   });
 });

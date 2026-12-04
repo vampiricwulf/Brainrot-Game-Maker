@@ -83,3 +83,13 @@ export function buzzersReopened(session: Session, live: Live): { id: string; out
   if (!b || b.phase !== 'armed' || b.answering || !b.lockedOut.length) return null;
   return session.players.map((p) => ({ id: p.id, out: b.lockedOut.includes(p.id) }));
 }
+
+/**
+ * A 🏁 roll-off's words on the stage: its title as it starts, and after the winner's name. A board's (and a clue's) says
+ * it decides who picks, as the panel's 🏁 Roll-off: who picks does; elsewhere who goes first.
+ */
+export function rollOffWords(purpose: 'first' | 'tiebreak' | 'buzz' | undefined, phase: Session['phase']): { title: string; result: string } {
+  if (purpose === 'tiebreak') return { title: 'Tiebreaker roll-off!', result: 'wins the game!' };
+  if (purpose === 'buzz') return { title: 'Tie! Roll for it', result: 'answers first!' };
+  return phase === 'board' || phase === 'clue' ? { title: 'Who picks first?', result: 'picks first!' } : { title: 'Who goes first?', result: 'goes first!' };
+}
