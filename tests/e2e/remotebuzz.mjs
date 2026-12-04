@@ -896,6 +896,18 @@ try {
   await pop.getByRole('button', { name: 'Close Phone buzzers' }).click();
   await pop.waitFor({ state: 'detached' });
 
+  // ---------- Colors on phones, mid-show, from the 📱 pop-up (▸ Buzzer options' own tick) ----------
+  await chip.click();
+  const colorsTick = pop.getByLabel('Players can pick their color on their phone');
+  assert(await colorsTick.isChecked(), 'the 📱 pop-up has ▸ Buzzer options’ “Players can pick their color on their phone”, ticked');
+  await colorsTick.uncheck();
+  await stateIs((s) => !s.colorPick);
+  await colorsTick.check();
+  await stateIs((s) => s.colorPick === true);
+  assert(true, 'unticked and ticked mid-show, it tells the room at once');
+  await pop.getByRole('button', { name: 'Close Phone buzzers' }).click();
+  await pop.waitFor({ state: 'detached' });
+
   // Back to the board: the lobby, nobody locked out.
   await page.keyboard.press('Escape');
   await stateIs((s) => s.phase === 'lobby' && !s.clue && s.lockedOut.length === 0);

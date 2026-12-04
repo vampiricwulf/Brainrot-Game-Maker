@@ -40,6 +40,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - During the game, right-click a row in **👥 Players** for 🎨 Color…, ✎ Rename, the phone and 🗑 Remove player…; a player's menu anywhere has **✎ Rename…** and a line into their row, in every game.
 - Someone asking to join can be given the seat of a player whose phone was lost (**Give them Ann’s seat (lost)**), or of one with no phone yet (**Give them Cy’s seat**), not only added as a new player (**✔ Add as a new player**).
 - The **📱 chip** can put the join code on stream for a latecomer (**📺 Show the join code**, QR included) and turn the corner code on or off mid-show.
+- The **📱 chip**'s pop-up has **Players can pick their color on their phone**, as ▸ Buzzer options does, so it can change mid-show.
 
 ### Changed
 

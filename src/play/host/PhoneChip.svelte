@@ -1,7 +1,8 @@
 <!--
   Host panel: "📱 3/4", the phones joined. Click for the room: the code and the link, who's asking to join, a line of
   who needs you ("Bob 📵 lost 0:40", or Everyone’s in: a name opens their row in 👥 Players, where their phone's buttons
-  are), who may join (new players can ask, 🔒 Lock seats) and when the buzzers open. It lists no players. A
+  are), who may join (new players can ask, 🔒 Lock seats), whether players pick their color on their phone, and when the
+  buzzers open. It lists no players. A
   room started again mid-game, with phones not back in it ("· 2 not back"): 📺 Show the new code (`onshowcode`); else, while
   someone new can still join, 📺 Show the join code (`onshowjoin`, for a latecomer), and the join code's corner on the
   stream on or off (📺 On stream's own setting, `setStream`). It
@@ -248,6 +249,15 @@
                 onchange={(e) => onset('phoneJoin', e.currentTarget.checked || undefined, 'New players from their phone')}
               />
               New players can ask to join from their phone (you ✔ Add them)
+            </label>
+            <!-- (▸ Buzzer options' colors tick, safe mid-show: saved with the game, as there.) -->
+            <label class="check small" title="Saved with the game. From the colors no other player has (not one the stage's chroma key would take out).">
+              <input
+                type="checkbox"
+                checked={!settings.phoneColorsOff}
+                onchange={(e) => onset('phoneColorsOff', e.currentTarget.checked ? undefined : true, 'Players pick their color on their phone')}
+              />
+              Players can pick their color on their phone
             </label>
           {/if}
           {#if session.remote}

@@ -1129,7 +1129,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   anyway** (the buyer goes below zero); Other price… asks the price (Cancel · Sell), and 📦 the stock left (Cancel ·
   Set; blank is unlimited).
 - **The host panel** has one layout in every round: the status line (📱 phones and ⏱ countdown chips: the 📱 chip's pop-up is the room, its code, who's asking to join, the
-  needs-attention line, New players can ask, 🔒 Lock seats and ⚖ Rules ›, never a list of the players, whose phones are on
+  needs-attention line, New players can ask, Players can pick their color on their phone (▸ Buzzer options' own, saved
+  with the game, not with Teams), 🔒 Lock seats and ⚖ Rules ›, never a list of the players, whose phones are on
   their rows in 👥 Players; ⏱ Start and its
   seconds box only where a countdown fits, a clue, the Final's wagers and question, the tiebreaker and a board game's turns,
   and while a countdown is up: `T` and the stage menu's ⏱ Start the countdown start one anywhere), the players' score
