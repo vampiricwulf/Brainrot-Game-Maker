@@ -16,8 +16,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- 🤫 A question pop-up and the tiebreaker can hand out 🤫 cards, as a tile does: ＋ 🤫 Card in an ❓ Ask a question button's ✎ Question… dialog (to whoever set it off, or everyone) and on the tiebreaker's page (to the tied players only); in play they're sent from the question's box with 📤 Send and come off the phones when it's put away (the tiebreaker's at ↩ Back to results).
-- ✍ The tiebreaker can be typed on the tied players' phones, with multiple choice: tick ✍ Everyone answers on its page, then judge their answers under Who won? (✔ Judge all gives the 🏆 to the one right player).
+- 🤫 A question pop-up and the tiebreaker can hand out 🤫 cards, as a tile does: ＋ 🤫 Card in an ❓ Ask a question button's ✎ Question… dialog (to whoever set it off, or everyone) and on the tiebreaker's page (to the tied players only); in play they're sent from the question's box with 📤 Send and come off the phones when it's put away (the tiebreaker's at ↩ Back to results) (780d7710, df2459bc).
+- ✍ The tiebreaker can be typed on the tied players' phones, with multiple choice: tick ✍ Everyone answers on its page, then judge their answers under Who won? (✔ Judge all gives the 🏆 to the one right player) (47fd6b4d).
 - A button can show or hide one covered picture or text box on a slide: 👁 Show to viewers / 🙈 Hide from viewers lists the game's hidden slide items by where they are (“Round 2 › Debate #3 (question) › Card 2”) (e6ad2998, 37673fa4, 3063b128).
 - A button can show or hide a board space, or show the next hidden thing on stage, so a wheel slice or a dice face can show the next card: 👁 Show to viewers / 🙈 Hide from viewers (they were 👁 Reveal an object / 🙈 Hide an object) aims at an object, a space, or the next hidden thing (0031fe83, a49e16b4, 594c9d0f, 719ae6f1, d3b6f931, 3063b128).
 - A secret board space can be blurred for viewers instead of a “?”: a space's 🙈 Hidden in play (it was the Secret tick) is Not hidden, Hidden as ? or Hidden, blurred, in the editor and in ✎ Edit board (6a5a96d8).
@@ -51,15 +51,15 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - **🔔 Test the buzzers between clues:** the 📱 chip's pop-up has it on the board with no clue open, to check a phone mid-show; opening a tile ends a test that's running. No buzzer server update needed (99ef84d8, cee18e24, 8cb552e3).
 - ⚖ This round's rules › **The plates show**: a round can show nothing but the score, or pick its own tokens and stats (**Only these**), on a board's plates or an RPG or board game round's cards. The ▭ Scores window follows it. A round's **Big number** step now reads "Big number in round …: Tickets" (8e112ecf).
 - A wheel slice's or die face's **💯 Change the score** button (＋ Add button, in its ▸ More) can be a card you confirm, **Host confirms as a card** (a new one starts that way), and can steal, swap, set or multiply the score too. A slice or face can have several, each its own card in play, in the list's order. Copied to an object, a space or a token, a card is a plain button and a steal or swap is left out (it only works on a slice or face) (5e7a4fa0).
-- ❓ Ask a question can have several slides, host notes, a countdown and who answers: its ✎ Question… (it was Edit slides…) opens one dialog with all of them, and N shows its slides in order in play.
-- A question pop-up can give tokens for a right answer, like a tile: 🎁 in its ✎ Question… dialog, named on ✔ Right and the chips' ✔ while it's up.
-- Players can answer a question pop-up (an RPG riddle, a question space) on their phones, typed or multiple choice, until its answer is shown.
-- The tiebreaker can mark a wrong answer (✘), so a player who missed shows it: their chip's ✘, their menu, or their number then Shift+Enter, with no points (one step: Ctrl+Z takes it back). Its points and marks say they're the tiebreaker's in 📜 Log, which can change them to ✔ / ✘.
+- ❓ Ask a question can have several slides, host notes, a countdown and who answers: its ✎ Question… (it was Edit slides…) opens one dialog with all of them, and N shows its slides in order in play (0c7ed1ad, 32cd845f, 1441a507).
+- A question pop-up can give tokens for a right answer, like a tile: 🎁 in its ✎ Question… dialog, named on ✔ Right and the chips' ✔ while it's up (cf2bf34b).
+- Players can answer a question pop-up (an RPG riddle, a question space) on their phones, typed or multiple choice, until its answer is shown (94b3f302, 7618f9d8).
+- The tiebreaker can mark a wrong answer (✘), so a player who missed shows it: their chip's ✘, their menu, or their number then Shift+Enter, with no points (one step: Ctrl+Z takes it back). Its points and marks say they're the tiebreaker's in 📜 Log, which can change them to ✔ / ✘ (24af409d).
 
 ### Changed
 
-- A show saved with a 🤫 card out from a question pop-up or the tiebreaker, resumed in an older version of the app, takes that card off the phones (the rest stay out).
-- ⏱️ Start the countdown automatically now covers the tiebreaker and question pop-ups: in ⚖ Rules it reads **Start the countdown when a question shows**, with a line under it saying the Final always starts its own countdown and a partner clue starts it on 📤 Send and start. The tiebreaker has its own ⏱️ Countdown in the editor, and a question pop-up has the status line's ⏱️ Start (not on a slides round).
+- A show saved with a 🤫 card out from a question pop-up or the tiebreaker, resumed in an older version of the app, takes that card off the phones (the rest stay out) (780d7710).
+- ⏱️ Start the countdown automatically now covers the tiebreaker and question pop-ups: in ⚖ Rules it reads **Start the countdown when a question shows**, with a line under it saying the Final always starts its own countdown and a partner clue starts it on 📤 Send and start. The tiebreaker has its own ⏱️ Countdown in the editor, and a question pop-up has the status line's ⏱️ Start (not on a slides round) (7b1f3d9e, bfac22d5).
 - 💠 A token's or stat's **Shows** is **Everyone**, **🔒 Only its holder** or **🔒 Host only**, and its **On the plates** tick puts it on the plates in every round: under the score on a board, on each player's card in RPG and board game rounds (text and tags can be ticked too, for the cards). Saved games show what they showed: a round whose cards had other tokens keeps them as its own choice in ⚖ This round's rules; a game open in the editor across the update keeps its undo history when the update changes nothing else in it (309278db, 9afa5a0c).
 - **Nothing but the score** now covers RPG and board game rounds' cards too, except rounds that keep their own choice (309278db).
 - An older version of the app opening a game saved by this one shows names and scores only on RPG and board game rounds' cards (309278db).
@@ -144,9 +144,9 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🙈 Covered is 🙈 Hidden here (✨ Show all, 🙈 Hide them all again), and on an RPG screen it lists the hidden objects; Q (👁 Show next) shows the next one there too (cb4e4443).
 - Older versions of the app show a carded or blurred RPG object as gone and a blurred space as “?”, and forget what you showed during a show when they resume it (2ddd73c9).
 - In a board game, Next turn ▶ asks first when a 🏅 ranked card was shown and nobody was placed on it, and leaving a round says so too; the check now reads "Scenario 4 shown, no placements given" (it said "uncovered"). In an RPG round the status line notes it while it's pending (02762e47).
-- An older version of the app opening a show saved by this one while a question pop-up was up doesn't show that question.
-- With phone buzzers, the tied players buzz in on the tiebreaker (U opens their buzzers only, or they open at once as ⚖ Rules › Countdown says; 0 resets them, O rolls among them); before, it was answered out loud. A wrong answer locks that player out and the other one answers; once both have missed, U opens them again. The other phones say they're not in this one, and the winner's says “🏆 You won the tiebreaker!” (that line needs the buzzer server deployed again).
-- A question pop-up's points say where they came from in 📜 Log, and its players can be marked ✔ Right / ✘ Wrong as on a clue (one worth nothing too, for its 🎁): its box says what asked it (❓ Riddle cat: question).
+- An older version of the app opening a show saved by this one while a question pop-up was up doesn't show that question (b13caed6).
+- With phone buzzers, the tied players buzz in on the tiebreaker (U opens their buzzers only, or they open at once as ⚖ Rules › Countdown says; 0 resets them, O rolls among them); before, it was answered out loud. A wrong answer locks that player out and the other one answers; once both have missed, U opens them again. The other phones say they're not in this one, and the winner's says “🏆 You won the tiebreaker!” (that line needs the buzzer server deployed again) (9cc7ae26).
+- A question pop-up's points say where they came from in 📜 Log, and its players can be marked ✔ Right / ✘ Wrong as on a clue (one worth nothing too, for its 🎁): its box says what asked it (❓ Riddle cat: question) (25b68a95, 7618f9d8).
 
 ### Fixed
 
@@ -175,8 +175,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 A wager or answer sent just as a phone lost its connection is sent again by itself once it's back ("Sending again…"), instead of asking the player to send it again; not if someone else put a newer one in meanwhile, and if the round closed meanwhile before it got there the phone says it wasn't sent (needs the buzzer server deployed again) (8d8c8b55, d0787369, 37852a57).
 - In RPG and board game rounds, a game or opponent token on the plates (the 🏦 Pot, 👹 Boss HP) shows as a card of its own after the players' instead of vanishing; right-click it for − 1, ＋ 1, ✎ Set…, as ❔ Help's keys list says (4fbb0dcf, df56406c).
 - A token shown on the plates mid-show (👁) now shows in RPG and board game rounds too, and Hide takes it off there as well (c4483d8a).
-- 📱 A player judged on a question pop-up sees how it went on their phone (“✔ Right! +$100”), typed or out loud, as on a clue.
-- A question pop-up (❓ Ask a question on an object, a space or a wheel slice) survives a reload, the countdown no longer covers its words, and Ctrl+Z takes back Ask the question. A wheel, the dice or the scores opened over it go over it, and it's there again once they're put away; a second question waits until the first is put away.
+- 📱 A player judged on a question pop-up sees how it went on their phone (“✔ Right! +$100”), typed or out loud, as on a clue (b9e65abf).
+- A question pop-up (❓ Ask a question on an object, a space or a wheel slice) survives a reload, the countdown no longer covers its words, and Ctrl+Z takes back Ask the question. A wheel, the dice or the scores opened over it go over it, and it's there again once they're put away; a second question waits until the first is put away (b13caed6).
 
 ## 2026-12-02
 
