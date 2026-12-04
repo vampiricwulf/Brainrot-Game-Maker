@@ -2,7 +2,7 @@
 // Buzzer mode and its options on the pre-game card, starting the room (a refusal in the server's words, then the code,
 // link, QR), the phones list, a new player joining from their phone, opening the buzzers with U, a phone's buzz picking
 // the player (and the audience plate), the queue of buzzes, a wrong answer locking them out, → Next in line, ↺ Reset
-// buzzers, a tie and 🎲 Roll for it, a kick, a reconnect, the room ending mid-game (the panel says so, Start a new
+// buzzers, a tie and 🏁 Roll-off: who answers, a kick, a reconnect, the room ending mid-game (the panel says so, Start a new
 // room), the audience window closed by accident (the host is told), Exit › Keep & leave keeping the room for Resume,
 // another game keeping the room and its players, its Final with a room too old for answers (then back with them after
 // the question: no answers block), and ⏹ Close the room….
@@ -619,7 +619,7 @@ try {
   await stateIs((s) => s.phase === 'armed' && s.lockedOut.length === 0 && !s.answering);
   assert((await pressed()).length === 0 && (await queue.count()) === 0, '↺ Reset buzzers opens them for everyone again (Player 2 too) and clears the queue');
 
-  // A tie: the room picks nobody; 🎲 Roll for it sets the answering order.
+  // A tie: the room picks nobody; 🏁 Roll-off: who answers sets the answering order.
   const tieArm = (await state()).armId;
   await say({
     t: 'queue',
@@ -637,7 +637,7 @@ try {
   await shot('rb-3b-tie');
   assert(
     (await hostPanelIn(page).locator('[data-buzzrow] button.ring[data-box="rolltie"]').isVisible()) && (await flowIs(page, '👁 Reveal answer')),
-    'a tie: 🎲 Roll for it (O) is in the buzzers’ row, ringed; the blue button stays 👁 Reveal answer',
+    'a tie: 🏁 Roll-off: who answers (O) is in the buzzers’ row, ringed; the blue button stays 👁 Reveal answer',
   );
   await page.keyboard.press('o');
   await aud.getByText('Tie! Roll for it').waitFor();

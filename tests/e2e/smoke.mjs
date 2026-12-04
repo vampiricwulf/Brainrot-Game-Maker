@@ -1563,7 +1563,7 @@ assert(
 );
 assert((await page.locator('.end .rank').allInnerTexts()).join() === '1,1,3', 'the tied players share first place on stream');
 // A tiebreaker roll-off says so, and its winner wins the game (Undo puts the tie back).
-await page.getByRole('button', { name: '🎲 Tiebreaker roll-off' }).click();
+await page.getByRole('button', { name: '🏁 Roll-off for the win' }).click();
 await page.locator('.stage .wrap .title', { hasText: 'Tiebreaker roll-off!' }).waitFor();
 assert(!(await page.locator('.stage').innerText()).includes('Who goes first'), 'the tiebreaker roll-off is not "Who goes first"');
 await page.keyboard.press('Escape');

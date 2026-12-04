@@ -962,7 +962,7 @@ try {
   const tieMenu = await stageMenu();
   assert(
     JSON.stringify(tieMenu.slice(0, 4)) ===
-      JSON.stringify(['# Game over · tie for first', '❓ Tiebreaker clue (off)', '🎲 Tiebreaker roll-off · O', '🏆 Declare co-winners']) &&
+      JSON.stringify(['# Game over · tie for first', '❓ Tiebreaker clue (off)', '🏁 Roll-off for the win · O', '🏆 Declare co-winners']) &&
       tieMenu.includes('🔁 Rematch'),
     `a tie at the end: its menu has every way to settle it, then the end screen’s buttons (${tieMenu.join(' | ')})`,
   );
@@ -980,7 +980,7 @@ try {
       ),
     );
   assert(
-    JSON.stringify(tieBox) === JSON.stringify(['❓ Tiebreaker clue (off)', '🎲 Tiebreaker roll-off', '🏆 Declare co-winners']) &&
+    JSON.stringify(tieBox) === JSON.stringify(['❓ Tiebreaker clue (off)', '🏁 Roll-off for the win', '🏆 Declare co-winners']) &&
       (await mainButton(page).count()) === 0,
     `the tie box holds every way to settle it, and the end screen has no blue button (${tieBox.join(' | ')})`,
   );
@@ -1062,9 +1062,13 @@ try {
   await page.keyboard.press('o');
   await stage('.wrap .title').waitFor();
   assert((await stage('.wrap .title').innerText()).includes('Tiebreaker roll-off'), 'O on a tie for first rolls off the tied leaders (not "Who goes first?")');
-  // Its box and the stage's menu are headed as its button is, 🎲 (🏆 is the Final's).
+  // Its box and the stage's menu are headed as its button is, 🏁 (🏆 is the Final's).
   const rollHeads = [await hostPanelIn(page).locator('[data-tool-controls] b').first().innerText(), (await stageMenu())[0]];
-  assertEq(rollHeads, ['🎲 Tiebreaker roll-off', '# 🎲 Tiebreaker roll-off'], 'the roll-off’s box and menu are headed 🎲 Tiebreaker roll-off, as its button');
+  assertEq(
+    rollHeads,
+    ['🏁 Roll-off for the win', '# 🏁 Roll-off for the win'],
+    'the roll-off’s box and menu are headed 🏁 Roll-off for the win, as its button',
+  );
   await hostPanelIn(page).locator('.muted', { hasText: 'won the tiebreaker roll-off' }).waitFor({ timeout: 15000 });
   assert(
     /🏆 Player \d wins · the show is over: 📋 Copy standings for chat, or 🚪 Exit/.test(await status()),

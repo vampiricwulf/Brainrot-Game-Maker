@@ -443,16 +443,16 @@ describe('what’s left (3.4)', () => {
     expect(ringNow(all, st, items)).toBe('card:k');
   });
 
-  it('B: a buzzer tie: 🎲 Roll for it (O) or who answers, by their number', () => {
+  it('B: a buzzer tie: 🏁 Roll-off: who answers (O) or who answers, by their number', () => {
     const { g, s } = setup();
     openClue(s, REF, g);
     const c = ctx(g, s, { buzzing: true, buzz: buzzArm(newBuzz(), ['a', 'b', 'c']), tie: ['a', 'c'] });
     const items = leftNow(c, mainStep(c)!);
     expect(lines(items)).toEqual([
-      ['first: Ann & Cat buzzed at the same moment.', '🎲 Roll for it [O] ⏎ · close', 'Ann answers [1] · close', 'Cat answers [3] · close'],
+      ['first: Ann & Cat buzzed at the same moment.', '🏁 Roll-off: who answers [O] ⏎ · close', 'Ann answers [1] · close', 'Cat answers [3] · close'],
     ]);
     expect(ringOf(items)).toBe('rolltie');
-    expect(inside({ key: 'o' }, open(mainStep(c)!, items), after)).toMatchObject({ do: 'quick', quick: { label: '🎲 Roll for it' } });
+    expect(inside({ key: 'o' }, open(mainStep(c)!, items), after)).toMatchObject({ do: 'quick', quick: { label: '🏁 Roll-off: who answers' } });
     // A number presses the fix that wears it, as its cap says: Cat answers, and the check closes.
     expect(inside({ key: '3' }, open(mainStep(c)!, items), after)).toMatchObject({ do: 'quick', quick: { label: 'Cat answers', then: 'close' } });
     // (Bob's isn't there: it picks him, as outside.)

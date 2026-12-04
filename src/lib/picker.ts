@@ -110,18 +110,18 @@ export function pickerSays(game: Game, session: Pick<Session, 'players' | 'curre
 export interface PickerMenuHost {
   /** ★ Make them the picker. */
   make: (id: string) => void;
-  /** ⏭ The next seat picks (Shift+P). */
+  /** ★ The next seat picks (Shift+P). */
   next: () => void;
   /** ☆ Nobody picks (the picker's own line). Left out: that line is greyed. */
   clear?: () => void;
-  /** 🏁 Everyone rolls for it (O), where it can be used now. */
+  /** 🏁 Roll-off: who picks (O), where it can be used now. */
   roll?: () => void;
 }
 
 /**
  * The board's ★ picker chip's menu (the status line's "★ Ann picks"): ★ each player to make them the picker (P, their
- * number; the picker's own line clears it, where the host can), ⏭ Pass to the next seat (Shift+P, in every policy;
- * with nobody picking yet, ⏭ Start with the first seat), 🏁 Roll for it (O), and the round's rule as a note.
+ * number; the picker's own line clears it, where the host can), ★ Next seat picks (Bob) (Shift+P, in every policy;
+ * with nobody picking yet, ★ First seat picks (Ann)), 🏁 Roll-off: who picks (O), and the round's rule as a note.
  */
 export function pickerMenu(game: Game, session: Pick<Session, 'players' | 'currentRound' | 'currentPickerId'>, h: PickerMenuHost): MenuEntry[] {
   const next = session.players.find((p) => p.id === nextInTurn(turnOrderOf(session), session.currentPickerId));
@@ -145,13 +145,13 @@ export function pickerMenu(game: Game, session: Pick<Session, 'players' | 'curre
     { sep: true },
     {
       // (Nobody picks yet: there's nobody to pass from, so it starts with the first seat.)
-      label: !next ? '⏭ Pass to the next seat' : session.currentPickerId ? `⏭ Pass to ${next.name}` : `⏭ Start with ${next.name}`,
+      label: !next ? '★ Next seat picks' : session.currentPickerId ? `★ Next seat picks (${next.name})` : `★ First seat picks (${next.name})`,
       keys: 'Shift+P',
       disabled: !next || next.id === session.currentPickerId,
       hint: session.currentPickerId ? 'The seat after the picker picks (the last one wraps round to the first)' : 'Nobody picks yet: the first seat picks',
       onclick: h.next,
     },
-    ...(h.roll ? [{ label: '🏁 Roll for it', keys: 'O', hint: 'Everyone rolls a die: the highest picks', onclick: h.roll }] : []),
+    ...(h.roll ? [{ label: '🏁 Roll-off: who picks', keys: 'O', hint: 'Everyone rolls a die: the highest picks', onclick: h.roll }] : []),
     { sep: true },
     { heading: `Rule: ${PICKER_WORDS[policy].toLowerCase()} (${own ? 'this round' : '⚖ Game rules'})` },
   ];

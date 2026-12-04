@@ -148,7 +148,7 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
             onclick: () => setPicker(session, session.currentPickerId === id ? undefined : id),
           },
           ...(h.nextPicker && session.currentPickerId === id && next && next.id !== id
-            ? [{ label: `⏭ Pass to ${next.name}`, keys: 'Shift+P', hint: 'The seat after them picks', onclick: h.nextPicker }]
+            ? [{ label: `★ Next seat picks (${next.name})`, keys: 'Shift+P', hint: 'The seat after them picks', onclick: h.nextPicker }]
             : []),
         ]
       : []),

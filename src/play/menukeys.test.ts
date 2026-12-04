@@ -66,7 +66,7 @@ describe('menu key tags and the keys list', () => {
   const JOBS: [RegExp, RegExp][] = [
     [/^(Select|Deselect)$/, /Select/],
     [/Make the picker/, /picker/],
-    [/^⏭ Pass to/, /Pass to/],
+    [/^★ Next seat picks/, /Next seat picks/],
     [/picked it$/, /picked it/],
     [/the partner$|plays it alone|→|Leave .* out/, /partner/],
     [/^🔦 Spotlight$/, /spotlight/],

@@ -382,7 +382,7 @@
   <div class="pop" onfocusout={(e) => leave(e, 'rolloff')}>
     <button
       onclick={(e) => toggle('rolloff', e)}
-      title="Everyone you tick rolls a die: the highest goes first (O rolls for everyone)"
+      title="Everyone you tick rolls a die: the highest {session.phase === 'board' || session.phase === 'clue' ? 'picks' : 'goes first'} (O rolls for everyone)"
       aria-haspopup="dialog"
       aria-expanded={menu === 'rolloff'}>🏁 Roll-off</button
     >

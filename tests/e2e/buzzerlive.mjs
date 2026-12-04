@@ -1,7 +1,7 @@
 // @ts-check
 // Phone buzzers, both halves together: the built app hosts a game against the real buzzer room (buzzer/ under
 // `wrangler dev`, local, no Cloudflare account) and two phones play on the real phone page: the queue, a wrong answer,
-// → Next in line, ↺ Reset buzzers, and a tie settled with 🎲 Roll for it. Needs `npm ci` in buzzer/.
+// → Next in line, ↺ Reset buzzers, and a tie settled with 🏁 Roll-off: who answers. Needs `npm ci` in buzzer/.
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
@@ -591,7 +591,7 @@ try {
     'right: "Player 2 got it" on the other phone, "✔ Right! +$…" in green on theirs (not "Get ready…")',
   );
 
-  // ---------- A tie: 🎲 Roll for it sets who answers first ----------
+  // ---------- A tie: 🏁 Roll-off: who answers sets who answers first ----------
   await host.keyboard.press('Escape');
   await boardTilesIn(boardIn(stageBoxIn(host)))
     .nth(1)
@@ -612,10 +612,10 @@ try {
     (await small(p2).innerText()) === 'The host decides who goes first',
     'the same reaction time is a tie: the host panel says so, both phones say "Tie! The host decides who goes first"',
   );
-  // N (👁 Reveal answer) in a tie asks first: 🎲 Roll for it O ⏎, or who answers by their number; Enter rolls for it.
+  // N (👁 Reveal answer) in a tie asks first: 🏁 Roll-off: who answers O ⏎, or who answers by their number; Enter rolls for it.
   await host.keyboard.press('n');
   await checkItem(host, 'tie').waitFor();
-  assert((await quick(host, '🎲 Roll for it').innerText()).includes('⏎'), 'N in a tie asks first, 🎲 Roll for it (O, ⏎) its first fix');
+  assert((await quick(host, '🏁 Roll-off: who answers').innerText()).includes('⏎'), 'N in a tie asks first, 🏁 Roll-off: who answers (O, ⏎) its first fix');
   await goOnCheck(host, { ready: true }).waitFor();
   await host.keyboard.press('Enter');
   await goOnCheck(host).waitFor({ state: 'detached' });

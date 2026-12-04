@@ -350,9 +350,9 @@
     /** The Final reveals: a player marked right or wrong (with its sound). */
     onjudge: (playerId: string, right: boolean) => void;
     onrolloff?: (ids: string[]) => void;
-    /** 🏁 Roll for it (the board's "Who picks first?"): everyone rolls for who picks first. */
+    /** 🏁 Roll-off: who picks (the board's "Who picks first?"): everyone rolls for who picks first. */
     onwhofirst?: () => void;
-    /** The board's ★ picker chip, clicked: its menu (★ a player, ⏭ Pass to the next seat, 🏁 Roll for it, the rule). */
+    /** The board's ★ picker chip, clicked: its menu (★ a player, ★ Next seat picks, 🏁 Roll-off: who picks, the rule). */
     onpickermenu?: (e: MouseEvent) => void;
     /** Open or close the 📜 Log (with a tab: open it on that tab). */
     onlog: (tab?: LogTab) => void;
@@ -383,7 +383,7 @@
     onopenbuzzers?: (all?: boolean) => void;
     /** Buzzer mode: phones tied for the fastest buzz (their names), left to the host. */
     tieNames?: string;
-    /** 🎲 Roll for it: the tied players roll for who answers. */
+    /** 🏁 Roll-off: who answers: the tied players roll for who answers. */
     onrolltie?: () => void;
     /** Buzzer mode with no buzzer room to reach: why phones can't buzz (said instead of "Buzzers open"). */
     phonesDown?: string;
@@ -1536,7 +1536,7 @@
               data-picker-chip
               aria-haspopup="menu"
               onclick={onpickermenu}
-              title="{words}: ★ another {teams ? 'team' : 'player'}, ⏭ pass to the next seat (Shift+P), 🏁 roll for it">★ {words}</button
+              title="{words}: ★ another {teams ? 'team' : 'player'} (or click their plate), ★ next seat picks (Shift+P), 🏁 roll-off">★ {words}</button
             >{:else}{words}{/if}{/snippet}
         {#if picker}
           {@const words = pickerSays(game, session) ?? `${picker.name} picks`}
@@ -1544,20 +1544,22 @@
             >{@render chip(words)} · pick a tile{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
           >
         {:else if policy === 'seat' && session.players.length >= 2}
-          <span class="muted how" title="Nobody picks: ⏭ the first seat picks (Shift+P){keys ? ` · ${keys}` : ''}" use:tinyCut
+          <span class="muted how" title="Nobody picks: ★ the first seat picks (Shift+P){keys ? ` · ${keys}` : ''}" use:tinyCut
             >{@render chip('Who picks?')}{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
           >
         {:else if session.players.length >= 2 && !used.length && policy !== 'seat'}
           <span
             class="muted how"
-            title="Who picks first? 🏁 Roll for it, or ★ a {teams ? 'team' : 'player'} (right-click them, or P then their number){keys ? ` · ${keys}` : ''}"
+            title="Who picks first? 🏁 Roll-off: who picks, or ★ a {teams
+              ? 'team'
+              : 'player'} (right-click them, click their plate, or P then their number){keys ? ` · ${keys}` : ''}"
             use:tinyCut
             >{@render chip('Who picks first?')}{#if onwhofirst}{' '}<button
                 class="small ghost"
                 data-who-first
                 onclick={onwhofirst}
-                title="Everyone rolls a die: the highest picks first (O)">🏁 Roll for it</button
-              >{:else}{' '}🏁 Roll for it{/if}
+                title="Everyone rolls a die: the highest picks first (O)">🏁 Roll-off: who picks</button
+              >{:else}{' '}🏁 Roll-off: who picks{/if}
             <span class="hint"
               >· or ★ a {teams ? 'team' : 'player'}{#if keys}{' '}· {keys}{/if}</span
             ></span

@@ -176,7 +176,7 @@ describe('the ★ picker chip’s menu', () => {
     return { menu, calls, item: (label: string) => menu.find((e): e is MenuItem => 'label' in e && e.label === label)! };
   };
 
-  it('★ each player (the picker’s own line clears it), ⏭ Pass to the next seat, 🏁 Roll for it, and the rule as a note', () => {
+  it('★ each player (the picker’s own line clears it), ★ Next seat picks, 🏁 Roll-off: who picks, and the rule as a note', () => {
     const { menu, calls, item } = items(game('seat'));
     expect(
       menu.map((e) => ('label' in e ? `${e.label}${e.keys ? ` [${e.keys}]` : ''}${e.disabled ? ' (greyed)' : ''}` : 'heading' in e ? `# ${e.heading}` : '—')),
@@ -186,26 +186,26 @@ describe('the ★ picker chip’s menu', () => {
       '★ Bob [P, 2]',
       '★ Cy [P, 3]',
       '—',
-      '⏭ Pass to Bob [Shift+P]',
-      '🏁 Roll for it [O]',
+      '★ Next seat picks (Bob) [Shift+P]',
+      '🏁 Roll-off: who picks [O]',
       '—',
       '# Rule: in seat order (this round)',
     ]);
     item('★ Cy').onclick();
-    item('⏭ Pass to Bob').onclick();
-    item('🏁 Roll for it').onclick();
+    item('★ Next seat picks (Bob)').onclick();
+    item('🏁 Roll-off: who picks').onclick();
     item('★ Ann picks now · ☆ Clear').onclick();
     expect(calls).toEqual(['make c', 'next', 'roll', 'clear']);
   });
 
-  it('⏭ in every policy; nobody picks yet: ⏭ Start with the first seat; no roll where it can’t be used; the game’s rule named so', () => {
+  it('★ Next seat picks in every policy; nobody picks yet: ★ First seat picks; no roll where it can’t be used; the game’s rule named so', () => {
     const { menu, item } = items(game(undefined, 'stay'), { currentPickerId: undefined }, false);
-    expect(item('⏭ Start with Ann').disabled).toBeFalsy();
-    expect(menu.some((e) => 'label' in e && e.label.startsWith('⏭ Pass to'))).toBe(false);
+    expect(item('★ First seat picks (Ann)').disabled).toBeFalsy();
+    expect(menu.some((e) => 'label' in e && e.label.startsWith('★ Next seat picks'))).toBe(false);
     expect(menu.some((e) => 'label' in e && e.label.startsWith('🏁'))).toBe(false);
     expect(menu.at(-1)).toEqual({ heading: 'Rule: the picker keeps the pick (⚖ Game rules)' });
     // Alone: nobody to pass to.
-    expect(items(game(), { players: [PLAYERS[0]] }).item('⏭ Pass to Ann').disabled).toBe(true);
+    expect(items(game(), { players: [PLAYERS[0]] }).item('★ Next seat picks (Ann)').disabled).toBe(true);
   });
 });
 

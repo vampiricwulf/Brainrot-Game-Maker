@@ -67,7 +67,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Shift+P',
-        '⏭ Pass to the next seat: the seat after the picker picks (the last one wraps round to the first), in every round. On the board it’s in the ★ chip’s menu (“★ Maya picks” on the status line, with ★ another player, ☆ Clear on the picker’s own line, 🏁 Roll for it and the round’s Who picks next; with nobody picking yet it’s ⏭ Start with the first seat) and on the picker’s right-click menu',
+        '★ Next seat picks: the seat after the picker picks (the last one wraps round to the first), in every round but a board game (there it’s Next turn ▶). On the board it’s in the ★ chip’s menu (“★ Maya picks” on the status line, with ★ another player, ☆ Clear on the picker’s own line, 🏁 Roll-off: who picks and the round’s Who picks next; with nobody picking yet it’s ★ First seat picks) and on the picker’s right-click menu',
       ],
       [
         'Shift+Q',
@@ -90,7 +90,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'],
       [
         'Right-click a player',
-        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it on PARTNER UP! or a Daily Double…), then Select, ★ Make the picker (the picker’s: ⏭ Pass to the next seat, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their sheet (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
+        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it on PARTNER UP! or a Daily Double…), then Select, ★ Make the picker (the picker’s: ★ Next seat picks, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their sheet (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
       ],
       [
         'Right-click the stage',
@@ -172,7 +172,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'O',
-        '🏁 Roll-off: who goes first, the highest is up: on a board they pick, in a board game it’s their turn (on a tie for first at the end: the tied players roll for the win; in a buzzer tie: 🎲 Roll for it)',
+        '🏁 Roll-off: who’s up, the highest wins: 🏁 Roll-off: who picks on a board, 🏁 Roll-off: who goes first in a board game (their turn); on a tie for first at the end 🏁 Roll-off for the win; in a buzzer tie 🏁 Roll-off: who answers',
       ],
       ['S', '📊 Scoreboard on screen, or off it again'],
       [
@@ -301,7 +301,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'U',
         'Open the buzzers (🔔 in the buzzers’ row: when they open on your key, after reading the clue; after a right answer, for the rest). While someone answers, or once everyone has missed, U resets them too, as 0 does. Not once the answer is up, nor on a partner clue but for its steal',
       ],
-      ['O in a buzzer tie', '🎲 Roll for it (in the buzzers’ row): the tied players roll, and the order they roll in is the order they answer in'],
+      ['O in a buzzer tie', '🏁 Roll-off: who answers (in the buzzers’ row): the tied players roll, and the order they roll in is the order they answer in'],
       [
         'Shift+Enter on the one answering',
         'Wrong: they’re locked out of this clue and the next one who buzzed answers at once (⏭ Skip: the same, with no points taken); once nobody who buzzed is left, the buzzers open for the rest',

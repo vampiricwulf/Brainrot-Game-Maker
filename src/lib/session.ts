@@ -565,7 +565,7 @@ export function rosterChange(before: { players: Player[]; removed?: Player[] }, 
 
 /**
  * The game starts on round `index`: in seat order, the first seat picks, unless a player is ★ the picker already (the
- * host's choice before it started). Other rounds wait for who picks first (🏁 Roll for it, or ★).
+ * host's choice before it started). Other rounds wait for who picks first (🏁 Roll-off: who picks, or ★).
  */
 export function seatFirst(session: Session, game: Game, index = session.currentRound): void {
   const first = firstPicker(game, session, index);

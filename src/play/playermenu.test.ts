@@ -54,17 +54,17 @@ describe('a player’s right-click menu', () => {
     expect(labels(playerMenu(host, 'b'))).toContain('☆ Clear the picker');
   });
 
-  it('the picker’s menu passes the pick on: ⏭ Pass to the next seat (Shift+P), under ☆ Clear the picker', () => {
+  it('the picker’s menu passes the pick on: ★ Next seat picks (Shift+P), under ☆ Clear the picker', () => {
     const { host, session, asked } = playing(() => newRound('Jeopardy!'));
     const withNext: PlayerMenuHost = { ...host, nextPicker: () => asked.push('next') };
     session.currentPickerId = 'c';
     const items = playerMenu(withNext, 'c');
-    expect(labels(items)).toEqual(['Cat', 'Select', '☆ Clear the picker', '⏭ Pass to Ann', '✎ Set the score…']);
-    expect(items.find((i) => 'label' in i && i.label === '⏭ Pass to Ann')).toMatchObject({ keys: 'Shift+P' });
-    click(items, '⏭ Pass to Ann');
+    expect(labels(items)).toEqual(['Cat', 'Select', '☆ Clear the picker', '★ Next seat picks (Ann)', '✎ Set the score…']);
+    expect(items.find((i) => 'label' in i && i.label === '★ Next seat picks (Ann)')).toMatchObject({ keys: 'Shift+P' });
+    click(items, '★ Next seat picks (Ann)');
     expect(asked).toEqual(['next']);
     // (Not on anyone else's menu.)
-    expect(labels(playerMenu(withNext, 'a'))).not.toContain('⏭ Pass to Bob');
+    expect(labels(playerMenu(withNext, 'a'))).not.toContain('★ Next seat picks (Bob)');
   });
 
   it('shows the keys that do the same: their number to select them, P then it for the picker', () => {

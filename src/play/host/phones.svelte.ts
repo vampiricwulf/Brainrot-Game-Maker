@@ -335,7 +335,7 @@ export function createPhones(host: PhonesHost) {
     playCue(app.live, game, 'buzz');
   }
 
-  /** 🎲 Roll for it: the tied players roll; the order they roll in is the order they answer in. */
+  /** 🏁 Roll-off: who answers: the tied players roll; the order they roll in is the order they answer in. */
   function rollTie(): void {
     if (tie.length < 2) return;
     startRollOff(app.live, session, tie, game.settings.rollOffDie || 20, 'buzz', buzz.armId);

@@ -262,7 +262,7 @@
   import AudienceView from './AudienceView.svelte';
   import type { HostAsk, PlayerVerbs } from './host/slots.svelte';
   import { selectItems, stageMenuOf, type Moment, type StageItem, type StageRow } from './host/stagemenu';
-  import { CHECK, FLOW, VERBS } from './host/verbs';
+  import { CHECK, FLOW, rollOffHeading, VERBS } from './host/verbs';
   import { CHECK_GUARD_MS, DOUBLE_CLICK_MS, KEY_GUARD_MS } from './host/guard';
   import { focusedQuietly, focusMain, focusQuiet } from './host/focus';
   import HostPanel from './HostPanel.svelte';
@@ -3780,7 +3780,7 @@
   }
 
   /** Same players (names, colors and pictures) at 0 and a fresh board, via the pre-game screen. */
-  /** The board's ★ picker chip (the status line): ★ a player, ⏭ Pass to the next seat, 🏁 Roll for it, the rule. */
+  /** The board's ★ picker chip (the status line): ★ a player, ★ Next seat picks, 🏁 Roll-off: who picks, the rule. */
   function pickerChipMenu(e: MouseEvent): void {
     dropMenu(
       e,
@@ -3802,7 +3802,7 @@
   }
 
   /**
-   * ⏭ Pass to the next seat (Shift+P, the ★ picker chip's menu, the picker's right-click menu): the seat after the
+   * ★ Next seat picks (Shift+P, the ★ picker chip's menu, the picker's right-click menu): the seat after the
    * picker picks, as a step. Not on a tile of a round played in seat order: its close passes the pick on from whoever
    * picked it.
    */
@@ -5064,7 +5064,7 @@
     } else if (o.kind === 'popup') {
       heading = `🖼️ ${o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}`;
       if (o.answer) steps.push({ id: 'reveal', label: o.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle });
-    } else if (o.kind === 'rolloff') heading = o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Roll-off';
+    } else if (o.kind === 'rolloff') heading = rollOffHeading(o.purpose, session.phase);
     else if (o.kind === 'scoreboard') heading = '📊 Scoreboard on screen';
     else if (o.kind === 'sheet') heading = `📺 ${playerName(session, o.playerId)}’s sheet`;
     else if (o.kind === 'shop') heading = `🛒 ${game.shops?.find((s) => s.id === o.shopId)?.name ?? 'Shop'}`;
@@ -6210,7 +6210,7 @@
         break;
       case 'o': {
         if (toolBusy()) break;
-        // A buzzer tie: 🎲 Roll for it (the tied players roll for who answers).
+        // A buzzer tie: 🏁 Roll-off: who answers (the tied players roll for who answers).
         if (buzzing && tie.length >= 2) {
           rollTie();
           break;

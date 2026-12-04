@@ -992,13 +992,13 @@ function buzzItems(c: GoCtx): LeftItem[] {
         text: `${named(c, c.tie)} buzzed at the same moment.`,
         quick: [
           {
-            label: '🎲 Roll for it',
+            label: VERBS.rollForIt.label,
             key: 'O',
             enter: true,
             then: 'close',
             run: c.act.rollTie,
             after: `Rolling for it… ${then}`,
-            aria: 'Roll for it: the tied players roll for who answers',
+            aria: 'Roll-off: the tied players roll for who answers',
           },
           ...c.tie.map((id): Quick => {
             const at = c.session.players.findIndex((p) => p.id === id) + 1;
