@@ -1901,7 +1901,7 @@ describe('Undo and the record of what the host showed (Session.reveals, by slice
     const s = newSession(newGame());
     putItemShown(s, 'a', true);
     putShown(s, box, true);
-    showIt(s, trap, true, ['Reveal Trap']);
+    showIt(s, trap, true, ['Show Trap']);
     expect(Object.keys(JSON.parse(s.actionLog!.at(-1)!.before))).toEqual(['reveals:space:r']);
     // (Shown meanwhile, with no step of its own: Undo leaves it be.)
     putItemShown(s, 'b', true);
@@ -1928,7 +1928,7 @@ describe('Undo and the record of what the host showed (Session.reveals, by slice
     const s = newSession(newGame());
     const done = startStep(s);
     putItemShown(s, 'a', true);
-    showIt(s, trap, true, ['Reveal Trap']);
+    showIt(s, trap, true, ['Show Trap']);
     done('Edit the stage');
     expect(Object.keys(JSON.parse(s.actionLog!.at(-1)!.before))).toEqual(['reveals:items']);
     undoAction(s);

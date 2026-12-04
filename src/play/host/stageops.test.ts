@@ -22,17 +22,17 @@ describe('stage items said to a screen reader', () => {
     nudgeItem(session, a.id, 10, 0);
     expect(vi.mocked(announce)).toHaveBeenLastCalledWith('Moved', 'nudge');
     uncover(session, a.id, true, '1');
-    expect(said().at(-1)).toBe('Uncovered 1');
+    expect(said().at(-1)).toBe('Shown 1');
     uncover(session, a.id, false);
     // (Its number isn't known here: a cover's own label is.)
-    expect(said().at(-1)).toBe('Covered an item again');
+    expect(said().at(-1)).toBe('Hidden an item again');
     uncover(session, b.id);
-    expect(said().at(-1)).toBe('Uncovered Mystery');
+    expect(said().at(-1)).toBe('Shown Mystery');
     uncover(session, b.id, false);
     expect(uncoverAll(session, undefined, [a, b])).toBe(2);
-    expect(said().at(-1)).toBe('Uncovered all 2');
+    expect(said().at(-1)).toBe('Shown all 2');
     expect(coverAll(session, undefined, [a, b])).toBe(2);
-    expect(said().at(-1)).toBe('Covered all 2 again');
+    expect(said().at(-1)).toBe('Hidden all 2 again');
     duplicate(session, a.id, 'k');
     expect(said().at(-1)).toMatch(/copied/);
     expect(deleteItem(session, a.id)).toBe(true);

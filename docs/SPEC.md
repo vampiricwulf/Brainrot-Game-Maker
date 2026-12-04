@@ -981,7 +981,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     even a tooltip); a buzz-in clue's, the
     slides' and the tiebreaker's show at once (src/play/host/hostnotes.ts). With the audience window open they're in the host column
     instead. The editor's notes fields say so ("off stream, except in a single window"); a secret board-game space's
-    notes wait for 👁 Reveal space, as its name does (its card says “?” until then too, and so does ✎ Edit board: its
+    notes wait for 👁 Show to viewers, as its name does (its card says “?” until then too, and so does ✎ Edit board: its
     menu, hints and undo steps say “? (secret)”, a step taken with the audience window open too once it closes (each step
     keeps a quiet text for one window), its Name box behind 🫣 Peek while it stays picked, and its ⚙ Buttons… window's
     buttons and notes behind 🫣 Peek, on till the window closes or it's pressed again). In ⚙ Buttons… (any space, in one window) a ❓ Ask a question button's
@@ -1453,10 +1453,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     a text box's 🔠 Bigger text / 🔡 Smaller text (its size by 1.25, 16 to 400, its box with it round its middle, as
     its words shrink to fit the box; greyed at the end; "Resize a text box's words") · ⚙ Advanced edit…
     (style, size, layers) · 📋 Copy `Ctrl+C` · ⧉ Duplicate `Ctrl+D` (40 px down and right, picked) · ⬆ Bring to front · ⬇ Send to back ·
-    🔒 Lock where it is / 🔓 Unlock (it moves again) · 📌 On every screen / 📍 Only on this screen · its cover: 🙈 Cover
-    it with a numbered card · with a blur · with nothing (hidden) (the look it has greyed), and once it has one, 👁
-    Uncover it or 🙈 Cover it again and ✕ Take its cover off · 🗑 Delete `Delete`. A right-click on a slide's covered item
-    gives "🙈 A covered item": 👁 Uncover it, then the moment's own menu. A shape, video or sound pasted on the stage
+    🔒 Lock where it is / 🔓 Unlock (it moves again) · 📌 On every screen / 📍 Only on this screen · its cover: 🙈 Hide
+    it under a numbered card · blurred · gone (the look it has greyed), and once it has one, 👁
+    Show to viewers or 🙈 Hide from viewers and ✕ Take its cover off · 🗑 Delete `Delete`. A right-click on a slide's covered item
+    gives "🙈 A covered item": 👁 Show to viewers, then the moment's own menu. A shape, video or sound pasted on the stage
     has **⚙ Edit the shape…** (video, sound) for `Enter` in the place of Edit the picture…: the full editor, the only
     one it has.
   - *⚙ Advanced edit…* (`src/play/LiveItemsEditor.svelte`): the slide editor on the moment's items ("⚙ Items on the
@@ -1467,7 +1467,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     too. Open 📺 Audience to edit off stream." `Esc` or Done closes it.
     In one window (`SlideEditor`'s `quiet`) it's on stream, so: it doesn't open while an item kept with that moment is
     still covered, whichever way it's asked for (the menu, or `Enter` or a double-click on a shape, video or sound:
-    "Uncover them first: in one window, viewers see the editor and everything in it"); 🖼️ Picture, 🎞️ Video, 🔊 Sound,
+    "Show them to viewers first: in one window, viewers see the editor and everything in it"); 🖼️ Picture, 🎞️ Video, 🔊 Sound,
     🔁 Use another… and a font take a file from this computer in the computer's own window, never from the game's
     media list (which names files); what's added is named Picture, Video or Sound in Layers; a picture, video or
     sound with no name of its own (one added with an audience window open, or its name emptied) reads Picture, Video
@@ -1476,16 +1476,16 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   - *In one window* (on stream): 🖼️ Picture here… opens a file from this computer in the computer's own window instead
     of the picker (which would show the game's pictures and their names); a picture the game already has is used
     without a toast naming it; the steps (undo, 📜 Log) say "a picture", "a text box", "a covered picture", never a file
-    name or the words; and a covered item isn't edited until it's uncovered ("Uncover it first: in one window, viewers
-    see what you edit").
+    name or the words; and a covered item isn't edited until it's uncovered ("Show it to viewers first: in one window,
+    viewers see what you edit").
 - **Pictures placed in the editor, during the game** (a slide's pictures and the round's 🖼️ Board images;
   `stageops.ts` placedMenu, `ItemHandles.svelte`): a right-click on one (on the board, under a tile too: found by where
   it is) gives its group at the head of the moment's menu, so the moment's own steps (👁 Reveal answer, ▦ Done ▶ board)
   stay under it: **🔓 Unlock it to move it** (then it drags, resizes by its handles and turns by its knob as the stage's
   own items do, whatever its editor lock; `Session.looseEls`) or **🔒 Lock it where it is**, **🎨 Edit the picture…**
   (filters, crop, draw), **⚙ Edit the slide…** / **⚙ Edit the board's pictures…** (two windows only: in one window the
-  editor's layers name files), ⬆ Bring to front, ⬇ Send to back, its cover (a slide's: 👁 Uncover it / 🙈 Cover it again,
-  🙈 Cover it with a numbered card / a blur / nothing, and once it has one ✕ Take its cover off ("Take a picture's
+  editor's layers name files), ⬆ Bring to front, ⬇ Send to back, its cover (a slide's: 👁 Show to viewers / 🙈 Hide from viewers,
+  🙈 Hide it under a numbered card / blurred / gone, and once it has one ✕ Take its cover off ("Take a picture's
   cover off": it leaves the 🙈 Covered row); a board's pictures have no covers), and **🗑 Take it off (this
   game)**. With one picked, `Delete`, `Enter` and the arrows act on it (no `Ctrl+D` or `Ctrl+C`). The changes are the game being
   played's (`app.playGame`: the editor's game never changes), each one an undo step: the slide (or the board's pictures)
@@ -1500,8 +1500,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   nothing else); it comes out with a quick turn. One the host put on the stage is picked by a first click (to move it,
   still covered) and uncovered by a click on it picked, unless that's half of a double-click (which edits it, still
   covered). A hidden item has nothing to click in one window (a slide's, one put on the stage, an unlocked placed
-  picture: no outline on hover, no picked frame): it's uncovered from the row below or ✨ Uncover all. Uncovering is the session's (`Session.reveals`, hidden.ts), each one an undo step ("Uncover an
-  item", "Uncover 3 items", "Cover an item again"). **The host panel's 🙈 Covered row** (`host/CoverRow.svelte`, under
+  picture: no outline on hover, no picked frame): it's uncovered from the row below or ✨ Uncover all. Uncovering is the session's (`Session.reveals`, hidden.ts), each one an undo step ("Show an
+  item", "Show 3 items", "Hide an item again"; a screen reader hears "Shown 2", "Hidden 2 again"). **The host panel's 🙈 Covered row** (`host/CoverRow.svelte`, under
   the media row, only while something on stage has a cover) has a button for each, by its card's words (never what's
   under it): one press uncovers it (it then shows 👁, faded), another covers it again; then **✨ Uncover all**, or
   **🙈 Cover them all again** once none is left covered. **`Q`** (and 👁 Uncover the next in the stage's menu)
@@ -1518,7 +1518,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 - **A board game's box** (BoardHost) starts with the turn: the turn box (first line, the one slot, Steps, ⤺ Move back,
   📍 Send … to…), the round's own dice or movement wheel's box under it (HostPanel hands its ToolsControls in as the
   `mover` snippet: never at the panel's top), a fork's ways, the framed landing box (`.acts`: the spaces passed and
-  landed on, their buttons, 👁 Reveal space). Beside the stage that part is the column's foot (sticky, the box filling
+  landed on, their buttons, 👁 Show to viewers). Beside the stage that part is the column's foot (sticky, the box filling
   the column), so its slot is within 96 px of the blue button there and under the stage; its first line may wrap to
   two lines there (it's one line, cut short, under the stage). Then a space's card, the turn
   order in one line with ✎ Change (a RememberedFold, `jb.turnOrderOpen`, closed at first; the chips, their drag and
@@ -1595,7 +1595,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   a player's number key (`1–9`) opens it, as do points waiting in it (a space's or an object's question put them
   there; emptied to type others, it stays open while the keys are in its box), and its **✕ Close** folds it again (letting such points go), players picked or not. With an audience
   window it stays open, as before. In one
-  window it counts a secret object ("1 hidden object"), Objects here numbers them ("🙈 Hidden object 1": its card keeps
+  window it counts a secret object ("1 hidden object"), Objects here numbers them ("🙈 Hidden object 1", numbered among the screen's objects made hidden in their authored
+  order, so showing one never renumbers the others on stream: its card keeps
   the name and buttons behind its 🫣 Peek, a toggle on till the card closes; what the host added during the show keeps its name), and steps that move or
   remove one carry a quiet label ("Move Ann & a hidden object"). No step is recorded for a move that moves nothing;
   long labels read "Move Ann, Bob, Cy & 5 more". A big object (a quarter of its screen) dragged alone says once a game
@@ -1971,8 +1972,8 @@ there.
 - The stage's own items (§6.2) are steps too, each named without what's in it: Put a picture on the stage, Put a
   text box on the stage, Paste a picture, Move / Resize / Turn a picture (one drag, or one hold of an arrow key),
   Change a text box, Resize a text box's words, Duplicate, Bring to the front, Send to the back, Lock, Unlock, Show on
-  every screen, Keep on one screen, Cover, Take a picture's cover off, Take off the stage; Uncover an item, Uncover 3
-  items, Cover an item again; Edit the stage's items (all of ⚙ Advanced edit…), Edit a picture on the stage. One with a
+  every screen, Keep on one screen, Cover, Take a picture's cover off, Take off the stage; Show an item, Show 3
+  items, Hide an item again; Edit the stage's items (all of ⚙ Advanced edit…), Edit a picture on the stage. One with a
   cover is "a covered picture", "a covered text box" in all of them. A picture placed in the editor (§6.2) has its
   own: Unlock a picture to move it, Lock a picture where it is, Move / Resize / Turn a picture, Bring a picture to the
   front, Send a picture to the back, Cover a picture, Take a picture's cover off, Take a picture off the slide (the

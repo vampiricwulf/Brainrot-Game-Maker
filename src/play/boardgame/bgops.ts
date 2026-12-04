@@ -121,7 +121,7 @@ export function spaceActText(game: Game, seen: SpaceSeen, s: BoardSpace, a: Acti
 
 /**
  * A space's landing or passing buttons the host panel shows: in one window (`hide`: viewers see the panel), a secret
- * space not revealed yet keeps its 📝 notes back until 👁 Reveal space, as its name and its notes field (they're the
+ * space not revealed yet keeps its 📝 notes back until 👁 Show to viewers, as its name and its notes field (they're the
  * host's own words).
  */
 export function actsShown(seen: SpaceSeen, s: BoardSpace, list: Action[] | undefined, hide: boolean): Action[] {
@@ -132,7 +132,7 @@ export function actsShown(seen: SpaceSeen, s: BoardSpace, list: Action[] | undef
 export function revealSpace(session: Session, round: BoardGameRound, s: BoardSpace): void {
   const seen = spaceSeen(session, round.id);
   if (!unrevealed(seen, s)) return;
-  setShown(session, { kind: 'space', round: round.id, space: s }, true, [`Reveal ${s.name}`, `Reveal ${spaceSaid(seen, s, true)}`]);
+  setShown(session, { kind: 'space', round: round.id, space: s }, true, [`Show ${s.name}`, `Show ${spaceSaid(seen, s, true)}`]);
 }
 
 /** Make it a player's turn (a way to pick at a fork, and a pending Roll again, are dropped). */

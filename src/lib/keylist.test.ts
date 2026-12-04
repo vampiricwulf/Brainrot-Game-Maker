@@ -117,6 +117,15 @@ describe('the keys filter', () => {
     expect(n?.was).toContain('End game ▶');
   });
 
+  it('knows the old words for showing and hiding things from viewers', () => {
+    expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
+      '👁 Reveal to viewers': '👁 Show to viewers',
+      '👁 Reveal space': '👁 Show to viewers',
+      '👁 Uncover it': '👁 Show to viewers',
+      '🙈 Cover it again': '🙈 Hide from viewers',
+    });
+  });
+
   it('knows the tokens & stats’, the rules’ and the Roll-off’s old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
       '🗂 Open their card': '👥 Their sheet',

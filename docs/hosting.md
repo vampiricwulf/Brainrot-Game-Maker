@@ -253,15 +253,15 @@ picture under a tile too): its own items come first, then the moment's usual one
 - **🔓 Unlock it to move it**: then drag it, resize it by its handles and turn it by its knob, like a picture you put on
   the stage. **🔒 Lock it where it is** when it's placed.
 - **🎨 Edit the picture…** (filters, crop, draw), **⚙ Edit the slide…** (with the audience window open), ⬆ / ⬇, a cover
-  or 👁 Uncover it (and **✕ Take its cover off** if you covered it by mistake), and **🗑 Take it off**.
+  or 👁 Show to viewers (and **✕ Take its cover off** if you covered it by mistake), and **🗑 Take it off**.
 - It's for this game only: the game in the editor doesn't change. Each change is one step for `Ctrl+Z`.
 
 ### Covered pictures and reveal boards
 
 Any item can be covered: viewers see a numbered card, a heavy blur or nothing in its place until you uncover it. Set it
 in the editor (a slide item's **Covered in play**: Under a numbered card, Blurred or Hidden; a card can have its own
-words and color), or on the stage from a picture's menu (**🙈 Cover it with a numbered card**, **with a blur**, **with
-nothing (hidden)**).
+words and color), or on the stage from a picture's menu (**🙈 Hide it under a numbered card**, **blurred**,
+**gone**).
 
 - **Uncover one**: click it on your stage (one you put on the stage: click it once to pick it, then again), or press
   its button in the host panel's **🙈 Covered** row (the buttons say
@@ -684,6 +684,11 @@ names (**🛒 Shop…** is on the tools row).
 - **Shops**: right-click a ware on the stage to buy it for a player. A shop charges points or whichever token its
   author picked (🪙 Gold, 🎟 Tickets…). A 🔒 token is "🔒 Token 1" on the stage (no picture), and in one window in the
   shop's box, its menu and what buying one says ("Ann buys a token"); a price or balance in a 🔒 token shows as •••.
+- **Hidden objects**: an object made hidden in the editor isn't on viewers' stage until you show it: **👁 Show to
+  viewers** on its card or in its right-click menu (**🙈 Hide from viewers** hides it again, or hides any object: the
+  bridge collapses). Each is one step for `Ctrl+Z`. Its card says which: **👁 Viewers see it** or **🙈 Hidden from
+  viewers**. In one window a hidden object goes by "🙈 Hidden object 1", numbered as it was made, so showing one never
+  renumbers the others.
 - **✎ Improvise** lets you edit the screen live: add screens, text and drawn objects, and keep them in the game with
   💾 Keep for next time. Drop a picture on the stage to add it.
 
@@ -707,6 +712,8 @@ that player's turn, `Shift+P` is **Next turn ▶** (as `N`), and `O` (or **🏁 
 right-click menu) rolls for it. The turn banner on the stage shows 🎲 for dice, 🎡 for a movement wheel and no sign for
 one space a turn. You can also:
 
+- A secret space is a "?" for viewers until you show it: **👁 Show to viewers** in the landing box, on its card or in
+  its right-click menu (one step for `Ctrl+Z`). Its card says **👁 Viewers see it** or **🙈 Hidden from viewers**.
 - Send players to any space with **📍 Send … to…**.
 - A race: when the board has one end space (a space with no way on), the first player to stand on it has won. The
   status line says "🏁 Ann reached Finish", and **Next: … ▶** (or **🏆 Results ▶**) goes on without asking.

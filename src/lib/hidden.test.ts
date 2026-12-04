@@ -101,11 +101,11 @@ describe('hidden.ts: one record of what the host showed', () => {
     const s = session();
     const chest: Hideable = { kind: 'object', world: 'w', el: { ...newTextEl('Chest'), secret: true } };
     const trap: Hideable = { kind: 'space', round: 'r', space: space({ secret: true }) };
-    setShown(s, chest, true, ['Reveal Chest', 'Reveal a hidden object']);
-    setShown(s, trap, true, ['Reveal Trap', 'Reveal ? (secret)']);
+    setShown(s, chest, true, ['Show Chest', 'Show a hidden object']);
+    setShown(s, trap, true, ['Show Trap', 'Show ? (secret)']);
     expect(s.actionLog?.map((a) => [a.text, a.quiet])).toEqual([
-      ['Reveal Chest', 'Reveal a hidden object'],
-      ['Reveal Trap', 'Reveal ? (secret)'],
+      ['Show Chest', 'Show a hidden object'],
+      ['Show Trap', 'Show ? (secret)'],
     ]);
     expect(Object.keys(JSON.parse(s.actionLog![1].before))).toEqual(['reveals:space:r']);
     undoAction(s);

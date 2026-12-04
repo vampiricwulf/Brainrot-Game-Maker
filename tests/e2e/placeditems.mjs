@@ -2,7 +2,7 @@
 // Pictures placed in the editor (a slide's, the board's 🖼️ Board images) during the game. A right-click on one gives
 // its group at the head of the moment's menu (the clue's own Reveal and Done stay under it); 🔓 Unlock it to move it,
 // then it drags, resizes by its handles (a turned one too) and turns, each one Ctrl+Z; a board picture is found under a
-// tile too. Cover it, take its cover off (Ctrl+Z puts it back), then 👁 Uncover it. Two windows: the audience window
+// tile too. Cover it, take its cover off (Ctrl+Z puts it back), then 👁 Show to viewers. Two windows: the audience window
 // follows. The editor's game never changes.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -261,7 +261,7 @@ try {
   assertEq(await aud.locator('.slide-area [data-el="e1"] img').count(), 0, 'nothing of the picture under its card for viewers');
   await e1.click({ button: 'right' });
   await openMenu(page)
-    .getByRole('menuitem', { name: /Uncover it/ })
+    .getByRole('menuitem', { name: /Show to viewers/ })
     .click();
   await until(async () => (await aud.locator('.slide-area [data-el="e1"] img').count()) === 1, 'uncovered for viewers');
   const audX = async () => aud.locator('.slide-area [data-el="e1"]').evaluate((n) => parseFloat(/** @type {HTMLElement} */ (n).style.left));

@@ -287,18 +287,18 @@ describe('button labels', () => {
     road.slide.elements.push(chest);
     const reveal: Action = { id: '1', do: 'reveal', object: chest.id };
     expect(describeAction(game, { id: '2', do: 'move', to: { map: map.id, screen: lake.id } })).toBe('Go to Lake');
-    expect(describeAction(game, reveal)).toBe('Reveal Hidden chest (Road)');
+    expect(describeAction(game, reveal)).toBe('Show Hidden chest (Road)');
     expect(describeAction(game, { id: '3', do: 'hide', object: chest.id })).toBe('Hide Hidden chest (Road)');
     // The log says the same (the card puts the object's name first).
     const session = newSession(game);
     const st = ensureWorld(session, game, round)!;
     runAction({ game, session, live: newLive(), world: game.worlds![0], st, selected: [] }, reveal, `Elder: ${describeAction(game, reveal)}`);
-    expect(session.actionLog?.at(-1)?.text).toBe('Elder: Reveal Hidden chest (Road)');
+    expect(session.actionLog?.at(-1)?.text).toBe('Elder: Show Hidden chest (Road)');
     expect(session.reveals?.[`object:${game.worlds![0].id}/${chest.id}`]).toBe(true);
     // An unnamed one is named as the Layers list names it, not just "object".
     const ellipse = newShapeEl('ellipse');
     road.slide.elements.push(ellipse);
-    expect(describeAction(game, { id: '4', do: 'reveal', object: ellipse.id })).toBe('Reveal Ellipse (Road)');
+    expect(describeAction(game, { id: '4', do: 'reveal', object: ellipse.id })).toBe('Show Ellipse (Road)');
   });
 
   it('a wheel slice or a die face has no buttons for the board-game moves only a space can run (a game file edited by hand)', () => {

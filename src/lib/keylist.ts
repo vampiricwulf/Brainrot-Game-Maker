@@ -63,6 +63,13 @@ export const RENAMED: [string, string][] = [
   ['⛶ Stage only', '🙈 Hide'],
   // (One window: every panel-only unmask.)
   ['🫣 Peek', '👁 Show secrets'],
+  // (Hidden until you show it: one verb for slide items, RPG objects and board spaces.)
+  ['👁 Show to viewers', '👁 Reveal to viewers'],
+  ['👁 Show to viewers', '👁 Reveal space'],
+  ['👁 Show to viewers', '👁 Reveal this space'],
+  ['👁 Show to viewers', '👁 Uncover it'],
+  ['🙈 Hide from viewers', '🙈 Cover it again'],
+  ['🙈 Hide it under a numbered card', '🙈 Cover it with a numbered card'],
   // (📜 Log: a score's on / off is not an Undo step.)
   ['✕ Don’t count', '↶ Undo just this score'],
   ['↩ Count again', '↷ Restore'],

@@ -96,7 +96,7 @@ import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
 import { objectsWhere } from '../../lib/refs';
-import { nameSecret as hiddenNameSecret, objectSeen, putShown, type ObjectSeen } from '../../lib/hidden';
+import { nameSecret as hiddenNameSecret, objectHidden, objectSeen, putShown, startsHidden, type ObjectSeen } from '../../lib/hidden';
 import { formatPoints, GAME_OWNER, newAudioEl, newVideoEl, type BoardGameRound, type BoardGameState, type StatField, type StatValue } from '../../lib/model';
 
 /** The RPG round being played, its world and the world's state (all undefined outside an RPG round). */
@@ -447,13 +447,20 @@ export function everythingOn(game: Game, session: Session, ref: ScreenRef, oneWi
 /**
  * One window (viewers see the host panel): what it calls each secret object on a screen, in place of its name ("🙈
  * Hidden object 1"…). Not what viewers never see anyway (an arrival point), nor what the host put there during the show
- * (they made it in front of viewers): those keep their names.
+ * (they made it in front of viewers): those keep their names. Numbered among the screen's objects made hidden, in
+ * their authored order (then any hidden during the show), so showing one never renumbers the others on stream: a shown
+ * one drops out, and the rest keep their numbers.
  */
 export function hiddenNames(st: WorldState | undefined, screen: Screen, seen: ObjectSeen): Map<string, string> {
   const out = new Map<string, string>();
   const added = new Set((st?.added[screen.id] ?? []).map((e) => e.id));
-  for (const el of screenElements(st, screen, false, seen))
-    if (el.secret && !neverShown(el) && !added.has(el.id) && (el.role || el.name)) out.set(el.id, `🙈 Hidden object ${out.size + 1}`);
+  const named = allElements(st, screen).filter((el) => !neverShown(el) && !added.has(el.id) && (el.role || el.name));
+  const hiddenHere = (el: SlideElement) => objectHidden(seen.reveals, seen.world, el);
+  const made = named.filter((el) => startsHidden({ kind: 'object', world: seen.world, el }));
+  const later = named.filter((el) => !made.includes(el) && hiddenHere(el));
+  [...made, ...later].forEach((el, i) => {
+    if (!st?.objects[el.id]?.taken && hiddenHere(el)) out.set(el.id, `🙈 Hidden object ${i + 1}`);
+  });
   return out;
 }
 
@@ -532,7 +539,7 @@ export function setObjectShown(game: Game, session: Session, elId: string, shown
   const found = objectAt(game, session, elId);
   if (!found) return;
   const { st, screen, el, world } = found;
-  const [text, quiet] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${shown ? 'Reveal' : 'Hide'} ${n}`);
+  const [text, quiet] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${shown ? 'Show' : 'Hide'} ${n}`);
   logged(session, text, () => putShown(session, { kind: 'object', world: world.id, el }, shown), undefined, quiet);
 }
 
@@ -605,7 +612,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   const words = (a: Action, quiet: boolean, alias = false) => {
     const t = quiet && secretTarget(game, session, a);
     return t
-      ? `${a.do === 'reveal' ? 'Reveal' : 'Hide'} ${(alias && t.alias) || hiddenCount(1)} (${t.screen})`
+      ? `${a.do === 'reveal' ? 'Show' : 'Hide'} ${(alias && t.alias) || hiddenCount(1)} (${t.screen})`
       : describeAction(game, a, undefined, teams, undefined, quiet);
   };
   /** A step's two texts (ActionEvent.quiet): one window's names neither this object nor what it reveals while they're secret. */
@@ -797,9 +804,7 @@ export function objectMenu(
         : []),
     ],
     // (Not for hotspots, arrival points and no-go areas: viewers never see them, so a Reveal would do nothing.)
-    verbs: neverShown(el)
-      ? []
-      : [{ label: shown ? '🙈 Hide from viewers' : '👁 Reveal to viewers', onclick: () => setObjectShown(game, session, elId, !shown) }],
+    verbs: neverShown(el) ? [] : [{ label: shown ? '🙈 Hide from viewers' : '👁 Show to viewers', onclick: () => setObjectShown(game, session, elId, !shown) }],
     // (Off its screen, for this game: the editor's object stays. The Delete key takes off the object whose card is open.)
     delete: { label: '🗑 Remove', ...(cardOpen ? { keys: 'Delete' } : {}), onclick: () => removed(removeObject(game, session, elId, oneWindow) ?? '') },
   });

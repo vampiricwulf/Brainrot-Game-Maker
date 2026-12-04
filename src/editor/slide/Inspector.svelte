@@ -682,7 +682,7 @@
         <label class="check" title="Uncovering it in play opens 🏅 Rank, to place the players on it (a debate's scenario, a task): the points go by placement"
           ><input type="checkbox" checked={!!el.cover.ranked} onchange={(e) => setCoverRanked(e.currentTarget.checked)} data-cover-ranked /> 🏅 Ranked when uncovered</label
         >
-        <p class="muted small">Viewers see it like this until you click it in play (or 👁 Uncover it from its menu), one at a time or all at once.</p>
+        <p class="muted small">Viewers see it like this until you click it in play (or 👁 Show to viewers from its menu), one at a time or all at once.</p>
       {/if}
     </section>{/if}
 

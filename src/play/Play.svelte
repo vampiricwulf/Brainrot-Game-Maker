@@ -4905,7 +4905,7 @@
     const el = findItem(session, id)?.el;
     if (!el || !momentKey) return;
     stageSel.id = id;
-    if (!dual && isCovered(el, session.reveals)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
+    if (!dual && isCovered(el, session.reveals)) return void toast('Show it to viewers first: in one window, viewers see what you edit', 4000);
     if (el.kind === 'text') {
       hideControls = false;
       itemAsk = { what: 'words', id };
@@ -4922,7 +4922,7 @@
     const key = id ? findItem(session, id)?.key : momentKey;
     if (!key) return;
     if (!image && !dual && (session.stageItems?.[key] ?? []).some((x) => isCovered(x, session.reveals)))
-      return void toast('Uncover them first: in one window, viewers see the editor and everything in it', 4000);
+      return void toast('Show them to viewers first: in one window, viewers see the editor and everything in it', 4000);
     itemsEdit = { key, id, image };
   }
 
@@ -4998,7 +4998,7 @@
     const key = momentKey;
     const el = key ? placedAt(game, key, id)?.el : undefined;
     if (!key || !el) return;
-    if (!dual && isCovered(el, session.reveals)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
+    if (!dual && isCovered(el, session.reveals)) return void toast('Show it to viewers first: in one window, viewers see what you edit', 4000);
     itemsEdit = { key, id, image: true, placed: true };
   }
 
@@ -5605,7 +5605,7 @@
     if (coverId && momentKey)
       return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
         { heading: '🙈 A covered item' },
-        { label: '👁 Uncover it', onclick: () => uncoverOne(coverId) },
+        { label: '👁 Show to viewers', onclick: () => uncoverOne(coverId) },
       ]);
     if (session.phase === 'rpg') {
       const { st } = rpgNow(game, session);
@@ -5661,7 +5661,7 @@
             onclick: () => toast(runSpace(game, session, app.live, sp, movers, 'onLand', !dual), 3000),
           },
           {
-            label: '👁 Reveal this space',
+            label: '👁 Show to viewers',
             disabled: !unrevealed(spaceSeen(session, round.id), sp),
             onclick: () => revealSpace(session, round, sp),
           },

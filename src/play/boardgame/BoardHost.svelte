@@ -639,7 +639,7 @@
             <!-- Landing on a space counts as passing it too (landing on Start still pays), unless sent back onto it
                  (passed on the way there this turn, it's still owed). -->
             {@const passOn = last.back && !last.passed.includes(landed.id) ? [] : actsShown(seen, landed, landed.onPass, !dual)}
-            <!-- (One window: a secret space's 📝 notes wait for 👁 Reveal space, as its name does: actsShown.) -->
+            <!-- (One window: a secret space's 📝 notes wait for 👁 Show to viewers, as its name does: actsShown.) -->
             {@const landOn = actsShown(seen, landed, landed.onLand, !dual)}
             <span class="small"
               >Landed on <b>{shown(landed.id)}</b>{!dual && unrevealed(seen, landed) ? ' (secret)' : ''}{passOn.length
@@ -648,8 +648,8 @@
             >
             {#each passOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'pass')}>{actText(a, 'pass')}</button>{/each}
             {#each landOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'land')}>{actText(a, 'land')}</button>{/each}
-            {#if unrevealed(seen, landed)}<button class="small ghost" onclick={() => reveal(landed)}>👁 Reveal space</button>{/if}
-            <!-- (One window: a secret space's note waits for 👁 Reveal space, as its name does.) -->
+            {#if unrevealed(seen, landed)}<button class="small ghost" onclick={() => reveal(landed)}>👁 Show to viewers</button>{/if}
+            <!-- (One window: a secret space's note waits for 👁 Show to viewers, as its name does.) -->
             {#if landed.hostNotes && !dual && !unrevealed(seen, landed)}<span class="notes">📝 {landed.hostNotes}</span>{/if}
           {/if}
         </div>

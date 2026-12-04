@@ -163,9 +163,9 @@ export const rankHook: { open?: (cover: { id: string; label: string }) => void }
  * 🏅 Ranked when uncovered, so uncovering it opens 🏅 Rank on it (rankHook).
  */
 export function uncover(session: Session, id: string, open = true, label?: string, ranked = false): void {
-  logged(session, open ? 'Uncover an item' : 'Cover an item again', () => setUncovered(session, id, open));
+  logged(session, open ? 'Show an item' : 'Hide an item again', () => setUncovered(session, id, open));
   const what = label ?? findItem(session, id)?.el.cover?.label;
-  announce(open ? `Uncovered ${what ?? 'an item'}` : `Covered ${what ?? 'an item'} again`);
+  announce(open ? `Shown ${what ?? 'an item'}` : `Hidden ${what ?? 'an item'} again`);
   if (open && ranked) rankHook.open?.({ id, label: what ?? '?' });
 }
 
@@ -180,8 +180,8 @@ export function coverLabelNow(slide: Slide | undefined, items: SlideElement[], i
 export function uncoverAll(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
   const left = coveredNow(slide, items, session.reveals);
   if (left.length)
-    logged(session, `Uncover ${left.length === 1 ? 'an item' : `${left.length} items`}`, () => left.forEach((e) => setUncovered(session, e.id, true)));
-  if (left.length) announce(left.length === 1 ? 'Uncovered the last covered item' : `Uncovered all ${left.length}`);
+    logged(session, `Show ${left.length === 1 ? 'an item' : `${left.length} items`}`, () => left.forEach((e) => setUncovered(session, e.id, true)));
+  if (left.length) announce(left.length === 1 ? 'Shown the last hidden item' : `Shown all ${left.length}`);
   return left.length;
 }
 
@@ -200,12 +200,12 @@ export function uncoverNext(session: Session, slide: Slide | undefined, items: S
 export function coverAll(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
   const open = coverablesNow(slide, items).filter((e) => !isCovered(e, session.reveals));
   if (open.length)
-    logged(session, `Cover ${open.length === 1 ? 'an item' : `${open.length} items`} again`, () => open.forEach((e) => setUncovered(session, e.id, false)));
-  if (open.length) announce(open.length === 1 ? 'Covered 1 item again' : `Covered all ${open.length} again`);
+    logged(session, `Hide ${open.length === 1 ? 'an item' : `${open.length} items`} again`, () => open.forEach((e) => setUncovered(session, e.id, false)));
+  if (open.length) announce(open.length === 1 ? 'Hidden 1 item again' : `Hidden all ${open.length} again`);
   return open.length;
 }
 
-const LOOK_WORDS: Record<CoverLook, string> = { card: 'a numbered card', blur: 'a blur', hidden: 'nothing (hidden)' };
+const LOOK_WORDS: Record<CoverLook, string> = { card: 'under a numbered card', blur: 'blurred', hidden: 'gone' };
 
 /**
  * A covered item's entries of its menu: uncover it or cover it again (when it has a cover), then its cover's looks.
@@ -220,7 +220,7 @@ function coverEntries(
   label?: () => string,
 ): MenuEntry[] {
   const looks = (['card', 'blur', 'hidden'] as const).map((look): MenuEntry => ({
-    label: `🙈 Cover it with ${LOOK_WORDS[look]}`,
+    label: `🙈 Hide it ${LOOK_WORDS[look]}`,
     disabled: el.cover?.look === look,
     onclick: step(`Cover a ${noun}`, () => {
       setCover(el, { ...el.cover, look });
@@ -230,8 +230,8 @@ function coverEntries(
   if (!el.cover) return looks;
   return [
     isCovered(el, session.reveals)
-      ? { label: '👁 Uncover it', onclick: () => uncover(session, el.id, true, label?.(), !!el.cover?.ranked) }
-      : { label: '🙈 Cover it again', onclick: () => uncover(session, el.id, false, label?.()) },
+      ? { label: '👁 Show to viewers', onclick: () => uncover(session, el.id, true, label?.(), !!el.cover?.ranked) }
+      : { label: '🙈 Hide from viewers', onclick: () => uncover(session, el.id, false, label?.()) },
     ...looks,
   ];
 }

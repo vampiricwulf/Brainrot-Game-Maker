@@ -53,7 +53,7 @@
   const isStart = $derived((round.start ?? round.spaces[0]?.id) === space.id);
   /** Each player is a team (phone buzzers with Teams): the 🎯 wheel is "Pick a team". */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
-  /** Its buttons (one window: a secret space's 📝 notes wait for 👁 Reveal to viewers, as its notes field does). */
+  /** Its buttons (one window: a secret space's 📝 notes wait for 👁 Show to viewers, as its notes field does). */
   const land = $derived(actsShown(seen, space, space.onLand, !dual));
   const pass = $derived(actsShown(seen, space, space.onPass, !dual));
   /** A button's words (a Send to a secret space says “?” in one window, as on the landing row). */
@@ -84,11 +84,11 @@
   <div class="row head">
     <b>{spaceShown(round, seen, space.id, !dual)}</b>
     {#if isStart}<span class="tag">🏁 Start</span>{/if}
-    {#if space.secret}<span class="vis" class:off={hidden}>{hidden ? '🙈 Secret: viewers see “?”' : '👁 Revealed'}</span>{/if}
+    {#if space.secret}<span class="vis" class:off={hidden}>{hidden ? '🙈 Hidden from viewers' : '👁 Viewers see it'}</span>{/if}
     <span class="spacer"></span>
     <button class="ghost small" onclick={onclose} aria-label="Close" title="Esc">✕</button>
   </div>
-  <!-- (One window: a secret space's note waits for 👁 Reveal to viewers, as its name does.) -->
+  <!-- (One window: a secret space's note waits for 👁 Show to viewers, as its name does.) -->
   {#if space.hostNotes && (dual || !hidden)}<div class="notes">📝 {space.hostNotes}</div>{/if}
   <div class="row">
     <span class="muted small">Here:</span>
@@ -128,7 +128,7 @@
       📍 Move {selected.length ? `the selected (${selected.length})` : playerName(session, turnId)} here
     </button>
     <span class="muted small">or drag a piece onto it</span>
-    {#if hidden}<button class="small" onclick={reveal}>👁 Reveal to viewers</button>{/if}
+    {#if hidden}<button class="small" onclick={reveal}>👁 Show to viewers</button>{/if}
   </div>
 </div>
 

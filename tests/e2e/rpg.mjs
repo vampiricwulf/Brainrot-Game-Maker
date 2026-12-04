@@ -1333,7 +1333,7 @@ async function boxSelect() {
     const leverMenu = await host.getByRole('menu').innerText();
     await host.keyboard.press('Escape');
     assert(
-      leverMenu.includes('Reveal 🙈 Hidden object 1 (Start)') && !leverMenu.includes('Chest'),
+      leverMenu.includes('Show 🙈 Hidden object 1 (Start)') && !leverMenu.includes('Chest'),
       `one window: the Lever's Reveal names no secret object (${leverMenu.replace(/\s+/g, ' ')})`,
     );
     // Pressing one of a selected group outlines it all before it moves; one Ctrl+Z puts the whole move back.
@@ -1924,7 +1924,7 @@ try {
   const arrival = page.getByRole('dialog', { name: 'Object: Arrival point' });
   await arrival.getByText('Never shown to viewers').waitFor();
   assert(
-    (await arrival.getByRole('button', { name: /Reveal to viewers/ }).count()) === 0,
+    (await arrival.getByRole('button', { name: /Show to viewers/ }).count()) === 0,
     'an arrival point’s card says it’s never shown to viewers, with no Reveal button',
   );
   await page.keyboard.press('Escape');
@@ -2111,7 +2111,7 @@ try {
   await toastsIn(page, { hasText: /^Undid Lava: Zone$/ }).waitFor();
   await page.keyboard.press('Control+Shift+z');
   await lava.locator('.cls', { hasText: 'Zone' }).waitFor();
-  await lava.getByRole('button', { name: '👁 Reveal to viewers' }).click();
+  await lava.getByRole('button', { name: '👁 Show to viewers' }).click();
   assert((await lava.locator('.cls').innerText()) === 'Zone', 'it can be named and made a zone (a step named in words: “Undid Lava: Zone”)');
   // Without a name, the stage calls it what it is in words, never a code like “zone”.
   await lava.getByLabel('Object name').fill('');
@@ -2262,7 +2262,7 @@ try {
 
   // The secret Potion is in the host's list (numbered, in one window): reveal it, then pick it up.
   await page.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 1', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Object: 🙈 Hidden object 1' }).getByRole('button', { name: '👁 Reveal to viewers' }).click();
+  await page.getByRole('dialog', { name: 'Object: 🙈 Hidden object 1' }).getByRole('button', { name: '👁 Show to viewers' }).click();
   const card = page.getByRole('dialog', { name: 'Object: Potion' });
   await card.waitFor();
   await page.locator('.rpg .hit').first().waitFor();

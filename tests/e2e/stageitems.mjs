@@ -259,7 +259,7 @@ try {
     '🔡 Smaller text',
     '📋 Copy · Ctrl+C',
     '⧉ Duplicate · Ctrl+D',
-    '🙈 Cover it with a numbered card',
+    '🙈 Hide it under a numbered card',
     '🗑 Delete · Delete',
   ])
     assert(itemLines.includes(l), `the text box's menu has ${l}`);
@@ -609,7 +609,7 @@ try {
     if (!(await c.count())) break;
     await c.first().click({ button: 'right', position: { x: 3, y: 3 } });
     await openMenu(page)
-      .getByRole('menuitem', { name: /Uncover it/ })
+      .getByRole('menuitem', { name: /Show to viewers/ })
       .click();
     await page.keyboard.press('Escape');
   }
@@ -660,7 +660,7 @@ try {
   const tb = /** @type {{ x: number, y: number }} */ (await textBox.boundingBox());
   await textBox.dispatchEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: tb.x + 3, clientY: tb.y + 3 });
   await openMenu(page)
-    .getByRole('menuitem', { name: /Cover it again/ })
+    .getByRole('menuitem', { name: /Hide from viewers/ })
     .click();
   await page.keyboard.press('Escape');
   // (The shape was added last: it's the top one.)
@@ -675,8 +675,8 @@ try {
   await shape.click();
   await page.keyboard.press('Enter');
   await until(
-    async () => (await toastsIn(page).allInnerTexts()).some((t) => t.includes('Uncover them first')),
-    'Enter on the shape says to uncover them first',
+    async () => (await toastsIn(page).allInnerTexts()).some((t) => t.includes('Show them to viewers first')),
+    'Enter on the shape says to show them first',
   );
   assertEq(await ed.count(), 0, 'and the editor stays shut');
   await shape.dblclick();

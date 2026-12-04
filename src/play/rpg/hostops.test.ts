@@ -436,7 +436,7 @@ describe('objects and token piles on the RPG stage', () => {
       'A hidden object: HP −1 (Ann, Bob & Cat)',
     ]);
     setObjectShown(game, session, trap.id, true);
-    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Reveal a hidden object');
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Show a hidden object');
     expect(session.reveals?.[`object:${game.worlds![0].id}/${trap.id}`]).toBe(true);
     // Hidden again: it was seen when hidden, so that step may name it.
     setObjectShown(game, session, trap.id, false);
@@ -451,7 +451,7 @@ describe('objects and token piles on the RPG stage', () => {
       open: () => {},
       removed: () => {},
     });
-    expect(lines(menu)).toEqual(['🙈 Hidden object 1', '🗂 Open its card', '—', '👁 Reveal to viewers', '—', '🗑 Remove']);
+    expect(lines(menu)).toEqual(['🙈 Hidden object 1', '🗂 Open its card', '—', '👁 Show to viewers', '—', '🗑 Remove']);
     // (Two windows: viewers don't see the menu.)
     expect(
       lines(objectMenu(game, session, trap.id, { oneWindow: false, alias: '🙈 Hidden object 1', edit: () => {}, open: () => {}, removed: () => {} })),
@@ -480,29 +480,29 @@ describe('objects and token piles on the RPG stage', () => {
     const run = { live: newLive(), selected: [] };
     // Two windows (viewers don't see the panel): named, as before.
     expect(objectActs(game, session, lever.id, run, null).map((a) => a.label)).toEqual([
-      'Reveal Golden Idol (Start)',
-      'Reveal spoiler-final-boss.png (Start)',
+      'Show Golden Idol (Start)',
+      'Show spoiler-final-boss.png (Start)',
       '▶ Run all',
     ]);
     // One window: what the panel calls it, else "a hidden object", on its card and in its menu.
     const acts = objectActs(game, session, lever.id, run, null, true);
-    expect(acts.map((a) => a.label)).toEqual(['Reveal 🙈 Hidden object 1 (Start)', 'Reveal a hidden object (Start)', '▶ Run all']);
+    expect(acts.map((a) => a.label)).toEqual(['Show 🙈 Hidden object 1 (Start)', 'Show a hidden object (Start)', '▶ Run all']);
     const menu = objectMenu(game, session, lever.id, { run, oneWindow: true, open: () => {}, removed: () => {} });
-    expect(lines(menu).slice(0, 4)).toEqual(['Lever', 'Reveal 🙈 Hidden object 1 (Start)', 'Reveal a hidden object (Start)', '▶ Run all']);
-    expect(acts[0].run().text).toBe('Lever: Reveal a hidden object (Start)');
+    expect(lines(menu).slice(0, 4)).toEqual(['Lever', 'Show 🙈 Hidden object 1 (Start)', 'Show a hidden object (Start)', '▶ Run all']);
+    expect(acts[0].run().text).toBe('Lever: Show a hidden object (Start)');
     expect(session.reveals?.[`object:${game.worlds![0].id}/${idol.id}`]).toBe(true);
     const step = session.actionLog!.at(-1)!;
-    expect([stepText(step, false), stepText(step, true)]).toEqual(['Lever: Reveal Golden Idol (Start)', 'Lever: Reveal a hidden object (Start)']);
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Lever: Show Golden Idol (Start)', 'Lever: Show a hidden object (Start)']);
     // Hidden again with Ctrl+Z: Redo never names it in one window either.
     undoAction(session);
     expect(session.reveals?.[`object:${game.worlds![0].id}/${idol.id}`]).toBeUndefined();
-    expect(stepText(session.actionRedo!.at(-1)!, true)).toBe('Lever: Reveal a hidden object (Start)');
+    expect(stepText(session.actionRedo!.at(-1)!, true)).toBe('Lever: Show a hidden object (Start)');
     // ▶ Run all: one step, quiet for both.
     objectActs(game, session, lever.id, run, null, true)[2].run();
-    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Lever: Reveal a hidden object (Start), Reveal a hidden object (Start)');
-    expect(stepText(session.actionLog!.at(-1)!, false)).toBe('Lever: Reveal Golden Idol (Start), Reveal spoiler-final-boss.png (Start)');
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Lever: Show a hidden object (Start), Show a hidden object (Start)');
+    expect(stepText(session.actionLog!.at(-1)!, false)).toBe('Lever: Show Golden Idol (Start), Show spoiler-final-boss.png (Start)');
     // Revealed: no secret any more, so it's named.
-    expect(objectActs(game, session, lever.id, run, null, true)[0].label).toBe('Reveal Golden Idol (Start)');
+    expect(objectActs(game, session, lever.id, run, null, true)[0].label).toBe('Show Golden Idol (Start)');
   });
 
   it('offers no Reveal for what viewers never see (a no-go area, an arrival point, a hotspot)', () => {
@@ -809,6 +809,18 @@ describe('dragging a selection together on the RPG stage', () => {
     const heading = (oneWindow: boolean) =>
       objectMenu(game, session, ring.id, { open: () => {}, removed: () => {}, oneWindow, alias: '🙈 Hidden object 1' })[0];
     expect([heading(false), heading(true)]).toEqual([{ heading: 'Ring' }, { heading: '🙈 Hidden object 1' }]);
+    // Numbered as made (authored order): showing the first never renumbers the second on stream.
+    const key = { ...newShapeEl('rect'), name: 'Key', secret: true, role: { class: 'item' as const } };
+    screen.slide.elements.push(key);
+    const names = () => [...hiddenNames(st, screen, objectSeen(session, game.worlds![0].id)).entries()];
+    expect(names()).toEqual([
+      [ring.id, '🙈 Hidden object 1'],
+      [key.id, '🙈 Hidden object 2'],
+    ]);
+    setObjectShown(game, session, ring.id, true);
+    expect(names()).toEqual([[key.id, '🙈 Hidden object 2']]);
+    setObjectShown(game, session, ring.id, false);
+    expect(names().map(([, n]) => n)).toEqual(['🙈 Hidden object 1', '🙈 Hidden object 2']);
   });
 
   it('selects everything here a box would catch, and knows the objects a press draws a box on', () => {

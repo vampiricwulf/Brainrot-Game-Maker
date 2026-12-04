@@ -273,7 +273,7 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'reveal':
     case 'hide': {
       const at = a.object ? game.worlds?.flatMap(objectsWhere).find((o) => o.el.id === a.object) : undefined;
-      return `${a.do === 'reveal' ? 'Reveal' : 'Hide'} ${at ? `${layerLabel(at.el, game)} (${at.screen.name})` : 'an object'}`;
+      return `${a.do === 'reveal' ? 'Show' : 'Hide'} ${at ? `${layerLabel(at.el, game)} (${at.screen.name})` : 'an object'}`;
     }
     case 'shop':
       return `Open ${game.shops?.find((s) => s.id === a.shop)?.name ?? 'shop'}`;

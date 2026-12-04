@@ -310,7 +310,7 @@ describe('board game: the host’s moves on the stage', () => {
     expect(sendNow(game, session, ['a'], { space: trap.id })).toBe('Ann → Trap Door');
   });
 
-  it('one window: a secret space’s 📝 note waits for 👁 Reveal space, on its buttons, in the toast of ▶ Run (the check’s too) and in the log', () => {
+  it('one window: a secret space’s 📝 note waits for 👁 Show to viewers, on its buttons, in the toast of ▶ Run (the check’s too) and in the log', () => {
     const { game, session, round, bs, seen } = playing();
     const trap = Object.assign(round.spaces[2], {
       name: 'Trap Door',
@@ -371,7 +371,7 @@ describe('board game: the host’s moves on the stage', () => {
     ]);
     // Revealing it: its step says so without the name (an Undo hides it again).
     revealSpace(session, round, trap);
-    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Reveal ? (secret)');
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Show ? (secret)');
     expect(session.reveals).toEqual({ [`space:${round.id}/${trap.id}`]: true });
   });
 

@@ -84,7 +84,7 @@ const board = {
     sp('b5', 'Space 5', 1400, 700, ['b6'], {
       onLand: [{ id: 'q1', do: 'question', question: words('Capital of France?'), answer: words('Paris'), value: 100 }],
     }),
-    // (Its 📝 Host note button is the host's own words too: in one window it waits for 👁 Reveal space, as its notes do.)
+    // (Its 📝 Host note button is the host's own words too: in one window it waits for 👁 Show to viewers, as its notes do.)
     sp('b6', 'Trap Door', 650, 700, ['b1'], {
       secret: true,
       hostNotes: 'lava pit, they lose 100',
@@ -506,7 +506,7 @@ try {
   assert(menuHead === '? (secret)' && !(await spaceMenu.innerText()).includes('Trap Door'), `its menu on the stage: “${menuHead}”`);
   await page.keyboard.press('Escape');
   await spaceMenu.waitFor({ state: 'detached' });
-  await acts.getByRole('button', { name: '👁 Reveal space' }).click();
+  await acts.getByRole('button', { name: '👁 Show to viewers' }).click();
   assert(
     (await acts.innerText()).includes('Landed on Trap Door:') &&
       (await acts.innerText()).includes('📝 lava pit') &&

@@ -146,7 +146,7 @@
   <div class="row head">
     <b>{shownTitle}</b>
     {#if role && !masked}<span class="cls">{classLabel(role.class)}</span>{/if}
-    <span class="vis" class:off={!seen}>{seen ? '👁 Viewers see it' : dual ? '🙈 Hidden from viewers' : '🙈 Not on the stage (viewers can see this card)'}</span>
+    <span class="vis" class:off={!seen}>{seen ? '👁 Viewers see it' : '🙈 Hidden from viewers'}</span>
     <span class="spacer"></span>
     {#if maskable}
       <!-- (On until the card closes: its buttons are what it uncovers, so the host clicks them with it on.) -->
@@ -269,7 +269,7 @@
     {#if neverShown(el)}
       <span class="muted small">Never shown to viewers</span>
     {:else}
-      <button class="small" onclick={() => setObjectShown(game, session, el.id, !seen)}>{seen ? '🙈 Hide from viewers' : '👁 Reveal to viewers'}</button>
+      <button class="small" onclick={() => setObjectShown(game, session, el.id, !seen)}>{seen ? '🙈 Hide from viewers' : '👁 Show to viewers'}</button>
     {/if}
     <button class="small ghost danger" onclick={take} title="Take it off the screen (Delete; Undo brings it back)">🗑 Remove</button>
     <span class="muted small">Drag avatars on the stage to move them{role?.class === 'item' ? ', or this onto one to pick it up' : ''}.</span>
