@@ -685,6 +685,24 @@ async function bigWorld() {
   assert((await cues(aud)).includes('blocked'), '…with the Blocked sound');
   await host.keyboard.press('Numpad4');
   await host.waitForTimeout(400);
+  // NumLock on: the pad's digits pick players, as the row's do, and the party stays where it is. (Playwright's pad keys
+  // report NumLock off: this is the key event a keyboard sends with it on.)
+  {
+    const whereNow = await there();
+    const padDigit = () =>
+      host.evaluate(() =>
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '2', code: 'Numpad2', bubbles: true, cancelable: true, modifierNumLock: true })),
+      );
+    await padDigit();
+    await stageBoxIn(host).locator('.rpg .avatar.picked').first().waitFor({ timeout: 3000 });
+    await host.waitForTimeout(400);
+    assert(
+      (await there()) === whereNow && (await stageBoxIn(host).locator('.rpg .avatar.picked').count()) === 1,
+      `NumLock on: numpad 2 picks player 2, and the party doesn’t move (${await there()})`,
+    );
+    await padDigit();
+    await stageBoxIn(host).locator('.rpg .avatar.picked').first().waitFor({ state: 'detached', timeout: 3000 });
+  }
 
   // Four players with 10 hearts each: a count, so the gold stays on its card.
   const cards = await host.locator('.rpg .strip .card').evaluateAll((els) =>

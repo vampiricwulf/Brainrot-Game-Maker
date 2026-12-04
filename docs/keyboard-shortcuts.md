@@ -97,7 +97,7 @@ screen):
 
 | Key | Action |
 |---|---|
-| Arrows, numpad or `Alt`+arrows (RPG) | Move the party |
+| Arrows, numpad (NumLock off) or `Alt`+arrows (RPG) | Move the party (with NumLock on, the numpad's digits pick players, as the number row's do) |
 | `J` (RPG) | Full map |
 | `V` (RPG) | Map on screen |
 | `G` (RPG) | Regroup everyone here |

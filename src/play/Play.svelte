@@ -356,6 +356,7 @@
   import { boardEdit, setEditing } from './boardgame/boardedit.svelte';
   import { partnerUpVerbs, playerMenu, revealVerbs, spendQuestion, type SeatPhone } from './playermenu';
   import { makeUp, passUp, rollUp, type UpHost } from './whosup';
+  import { padMove } from './numpad';
   import PlayerCard, { playerCards } from './rpg/PlayerCard.svelte';
   import PlayersTools from './rpg/PlayersTools.svelte';
   import { editScreen } from './rpg/screenedit.svelte';
@@ -4204,7 +4205,6 @@
 
   // ---------- RPG rounds ----------
 
-  const NUMPAD: Record<string, Dir8> = { Numpad8: 'n', Numpad9: 'ne', Numpad6: 'e', Numpad3: 'se', Numpad2: 's', Numpad1: 'sw', Numpad4: 'w', Numpad7: 'nw' };
   const ALTKEY: Record<string, Dir8> = {
     q: 'nw',
     w: 'n',
@@ -5963,8 +5963,7 @@
     if (stageSel.id && itemKey(e)) return;
     // A held key is one press, as a partner clue's Enter (N would run through every slide on stream, R flash the answer):
     // only the arrows repeat (seeking, the party's moves, the numpad's too), and Tab and the page keys keep their own.
-    if (e.repeat && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Escape') && !(session.phase === 'rpg' && NUMPAD[e.code]))
-      return void e.preventDefault();
+    if (e.repeat && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Escape') && !(session.phase === 'rpg' && padMove(e))) return void e.preventDefault();
     // Players picked on the board (2, then Enter with the keys on a tile): the points next, in the Amount box. The tile
     // doesn't open, and 1, 2… still pick more first. (A played tile with points typed: Enter awards, below.)
     if (e.key === 'Enter' && session.phase === 'board' && selected.length && t?.matches('.tile[data-clue]') && (!t.matches('.used') || !amount)) {
@@ -6021,7 +6020,9 @@
       // (By the key's place, not its letter: on a Mac Option+Q types "œ".)
       // Plain arrows too, unless a video or sound is on screen (they seek it, as anywhere).
       const plainArrow = !e.altKey && !e.shiftKey && k.startsWith('arrow') && !firstMedia() ? ALTKEY[k] : undefined;
-      const d = NUMPAD[e.code] ?? plainArrow ?? (e.altKey ? (ALTKEY[k] ?? ALTKEY[e.code.replace(/^Key/, '').toLowerCase()]) : undefined);
+      // (The number pad with NumLock off: with it on, its digits pick players below.)
+      const pad = padMove(e);
+      const d = (pad === 'regroup' ? undefined : pad) ?? plainArrow ?? (e.altKey ? (ALTKEY[k] ?? ALTKEY[e.code.replace(/^Key/, '').toLowerCase()]) : undefined);
       if (d && session.intro) {
         // (Not under the round's title card: nobody would see the party move.)
         e.preventDefault();
@@ -6033,7 +6034,7 @@
         rpgStep(d);
         return;
       }
-      if (e.code === 'Numpad5') {
+      if (pad === 'regroup') {
         e.preventDefault();
         regroupKey();
         return;

@@ -620,7 +620,8 @@ out until you take the cards back, deal a new one or end it, whatever round you'
 The host panel's RPG box has the parties, **🗺 Map** on stream, a movement pad, a minimap, and a line of the players'
 names (**🛒 Shop…** is on the tools row).
 
-- **Move the party** with the pad, the arrow keys, the numpad or `Alt`+arrows. The minimap expands to the full map
+- **Move the party** with the pad, the arrow keys, the numpad (NumLock off: with it on, its digits pick players) or
+  `Alt`+arrows. The minimap expands to the full map
   (`J`), where you can jump the party anywhere.
 - **The map on stream** (`V`) shows only what viewers know.
 - **Split and regroup** parties (`G` regroups everyone here).
