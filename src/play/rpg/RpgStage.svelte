@@ -544,9 +544,9 @@
 {#snippet screenPane(ref: ScreenRef, screen: Screen)}
   {@const els = paneElements(screen)}
   <SlideView slide={{ ...screenSlide(st, screen), elements: els }} mode="play" {role} fallbackBg="#2f6b3a" />
-  <!-- (Not a hidden one's: under its card or blur viewers see no stats, nor its name.) -->
-  {@const shownIds = new Set(screenElements(st, screen, true, seen).map((e) => e.id))}
-  {#each els.filter((e) => e.role?.statsShown && shownIds.has(e.id)) as el (el.id)}
+  <!-- (Not a hidden one's: under its card or blur viewers see no stats, nor its name. The host's copy has them all.) -->
+  {@const shownIds = hostCopy ? null : new Set(screenElements(st, screen, true, seen).map((e) => e.id))}
+  {#each els.filter((e) => e.role?.statsShown && (!shownIds || shownIds.has(e.id))) as el (el.id)}
     {@const stats = st?.objects[el.id]?.stats ?? el.role?.stats ?? []}
     {#if stats.length}
       <div class="npc-stats" style:left="{el.x + el.w / 2}px" style:top="{el.y}px">
