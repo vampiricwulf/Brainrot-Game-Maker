@@ -67,6 +67,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A tile's or a board-game space's right-click shows its own lines first, then the stage's menu, so ↶ Undo · ↷ Redo and ⬛ Be right back are there too (a space's lost them).
 - A countdown of a minute or more reads in minutes on the stage and in the host panel: **5:00**, not 300.
 - A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit.
+- A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right), and the ✍ answers box marks an answer in with 📨.
 
 ### Fixed
 

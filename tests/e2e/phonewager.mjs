@@ -988,17 +988,17 @@ try {
   await al.locator('#answer-state').getByText('✔ Amy picked B for your team').waitFor();
   await shot('pw-11-final-choices-phone', al);
   const answers2 = finalControlsIn(host2).locator('[aria-label="Answers from phones"]');
-  await answers2.locator('[data-answer-in]', { hasText: 'Player 1 ✔' }).waitFor();
+  await answers2.locator('[data-answer-in]', { hasText: 'Player 1 📨' }).waitFor();
   const head2 = await answers2.getByRole('status').innerText();
   const chips2 = await answers2.locator('[data-answer-in]').allInnerTexts();
   assert(
     head2.includes('1 of 2 teams answered · viewers see this window') &&
       head2.includes('Open the 📺 audience window to read them before they go on screen') &&
-      JSON.stringify(chips2) === JSON.stringify(['Player 1 ✔', 'Player 2 …']),
+      JSON.stringify(chips2) === JSON.stringify(['Player 1 📨', 'Player 2 …']),
     `one window: Amy taps B for her team, the panel shows “Player 1 ✔” (no letter) and says to open the audience window to read them first (${JSON.stringify(chips2)}; ${head2})`,
   );
   await cy.locator('#answer-choices .choice').filter({ hasText: CHOICES[2] }).click();
-  await answers2.locator('[data-answer-in]', { hasText: 'Player 2 ✔' }).waitFor();
+  await answers2.locator('[data-answer-in]', { hasText: 'Player 2 📨' }).waitFor();
   /**
    * The host page never showed (nor said) the team's pick: not as “B · …”, nor its words anywhere but the stage's
    * choices under the question (every choice's words are there for all to see). With where, if it did.

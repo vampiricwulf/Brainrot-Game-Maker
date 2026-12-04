@@ -1143,7 +1143,7 @@ async function viewers() {
         return !t || !s || (t.bottom > s.top && t.top < s.bottom && t.right > s.left && t.left < s.right);
       }).length,
   );
-  assert(overScore === 0, 'with 12 players, every ✔ (wager in) is clear of its plate’s score');
+  assert(overScore === 0, 'with 12 players, every dot (wager in) is clear of its plate’s score');
   const overName = await aud.locator('.plate').evaluateAll(
     (els) =>
       els.filter((p) => {
@@ -1152,7 +1152,7 @@ async function viewers() {
         return !t || !n || t.bottom > n.top + 0.5;
       }).length,
   );
-  assert(overName === 0, 'and of its name: each ✔ sits wholly above the plate');
+  assert(overName === 0, 'and of its name: each dot sits wholly above the plate');
   // The question with its countdown, and the answer that stops it, each come as one picture: the slide is drawn at its
   // size from the start (its words along the top: moved down under the clock, not shrinking into it a moment later as
   // its words are measured; nor growing into the answer). Its scale ends where it should, never eased there.
@@ -2342,13 +2342,13 @@ async function finalBar() {
     for (let i = 0; i < 3; i++) await wagers.nth(i).fill('0');
     await finalControlsIn(host).click({ position: { x: 2, y: 2 } });
     if (scoreBar === 'top') {
-      // Each wager's ✔ on the stage, whole: under its plate (over it, the stage's top edge would cut it off).
+      // Each wager's dot on the stage, whole: under its plate (over it, the stage's top edge would cut it off).
       await st('.score-area .tick').nth(2).waitFor();
       const ticks = await Promise.all([0, 1, 2].map((i) => box('.score-area .tick', i)));
       const score = await box('.score-area .plate .score');
       assert(
         ticks.every((t) => t.top >= score.bottom - 0.5 && t.bottom <= 1080),
-        `the wagers in: each ✔ whole on the stage, under its plate's score (from ${ticks.map((t) => Math.round(t.top)).join(', ')}; the score to ${Math.round(score.bottom)})`,
+        `the wagers in: each dot whole on the stage, under its plate's score (from ${ticks.map((t) => Math.round(t.top)).join(', ')}; the score to ${Math.round(score.bottom)})`,
       );
     }
     await mainButton(host, 'Show question ▶').click();

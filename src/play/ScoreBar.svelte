@@ -302,7 +302,8 @@
         >
       </span>
       {#if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}
-      {#if ticks.includes(p.id)}<span class="tick" title="Wager in">✔</span>{/if}
+      <!-- (Their wager is in: a dot in their colour, as the answer dots show "in"; ✔ means right.) -->
+      {#if ticks.includes(p.id)}<span class="tick" title="Wager in" role="img" aria-label="Wager in"></span>{/if}
       {#each popOf(p.id) as pp (pp.id)}
         {@const more = popWords(pp, plateDiffs.recent, head?.id)}
         <!-- An answer judged: ✔ / ✘ first, on green or red, the name a chip in its colour inside. -->
@@ -464,7 +465,8 @@
       opacity: 0;
     }
   }
-  /* Wholly above the plate (its bottom on the plate's top edge): never over the top of the name. */
+  /* Wholly above the plate (its bottom on the plate's top edge): never over the top of the name. The dot, filled in the
+     player's colour (the plate's --c) with a white ring to show on any stage, sits in the box the ✔ had. */
   .tick {
     position: absolute;
     left: 50%;
@@ -475,13 +477,15 @@
     width: 46px;
     height: 46px;
     z-index: 1;
+  }
+  .tick::after {
+    content: '';
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    /* (AudienceView's --right: a blue on a green stage key.) */
-    background: var(--right, #1f9d55);
-    border: 3px solid #fff;
-    color: #fff;
-    font-size: 26px;
-    font-weight: 900;
+    background: var(--c);
+    border: 4px solid #fff;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
   }
   /* The thin row (PLATE_ROW: 22px), from the score's room: the plate keeps its size. */
   .row {

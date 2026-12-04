@@ -4,7 +4,7 @@
 // no clock: Player 1's typed lines go as the answers lock, the phone says "⏱️ Sent as answers locked, unfinished: “…”"
 // and the host's row has them with ⏱️ sent at lock; Player 2, who typed nothing, has "None sent".
 // A second ✍ clue with a countdown: as it runs out, Player 1's words go ("⏱️ Sent when time ran out, unfinished: “…”.
-// Finished? Tap Send answer to mark it done.", the box still open), the host panel shows ✔ ⏱️ and never the words; edited and not sent, they go again at
+// Finished? Tap Send answer to mark it done.", the box still open), the host panel shows 📨 ⏱️ and never the words; edited and not sent, they go again at
 // the lock ("as answers locked": they weren't in at 0). Player 2's went at 0 too, then Send answer sends them as
 // their own (the ⏱️ goes), and that answer stays over an edit not sent; Player 3's went at 0 and were left as they
 // were: "when time ran out" and ⏱️ sent at time's up after the lock too (with a slow network, words typed between its
@@ -318,13 +318,13 @@ try {
   await p1.setViewportSize({ width: 360, height: 640 });
   // One window: the host panel says it's in and that it went by itself, never the words.
   const chip = answersBox.locator('[data-answer-in]', { hasText: 'Player 1' });
-  await chip.filter({ hasText: '✔ ⏱️' }).waitFor();
+  await chip.filter({ hasText: '📨 ⏱️' }).waitFor();
   const chip2 = answersBox.locator('[data-answer-in]', { hasText: 'Player 2' });
-  await chip2.filter({ hasText: '✔ ⏱️' }).waitFor();
+  await chip2.filter({ hasText: '📨 ⏱️' }).waitFor();
   const panel = await hostPanelIn(host).innerText();
   assert(
     !panel.includes('Siam') && !panel.includes('Bulldog') && !panel.includes('Persian') && !((await chip.getAttribute('title')) ?? '').includes('Siam'),
-    'in one window the host panel shows ✔ ⏱️ (in, by itself), never the words',
+    'in one window the host panel shows 📨 ⏱️ (in, by itself), never the words',
   );
   assertEq(await stageH(), before, 'the stage keeps its size with the ⏱️ in the row');
   // Send answer after it went by itself: the player's own now, the ⏱️ gone (the room's view and the host's chip).

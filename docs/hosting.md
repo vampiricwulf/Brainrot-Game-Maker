@@ -336,7 +336,8 @@ too. They never show before the answer, and come off when you hide the answer or
 
 ### Final Jeopardy
 
-First the wagers: players send theirs from their phone, or you type them in. Untick a player who sits out. Players
+First the wagers: players send theirs from their phone, or you type them in (on the stage, each one in puts a dot in
+that player's colour over their plate). Untick a player who sits out. Players
 with a score of 0 or less play the Final too, unless ⚖ Game rules › **Classic Final: players at 0 or less sit it out**
 is on: then, as in classic Jeopardy, they sit out until you tick them, their row reading "sits out: classic rules". A
 Final can say otherwise in its ⚖ This round's rules › **Players at 0 or less** (Can play, or Sit it out: their row then

@@ -205,14 +205,14 @@ try {
   );
   // A single window (the default) is on stream, host panel and all: there it says who has answered, never the words.
   const answersBox = host.locator('[aria-label="Answers from phones"]');
-  await answersBox.locator('[data-answer-in]', { hasText: 'Player 1 ✔' }).waitFor();
-  await answersBox.locator('[data-answer-in]', { hasText: 'Player 2 ✔' }).waitFor();
+  await answersBox.locator('[data-answer-in]', { hasText: 'Player 1 📨' }).waitFor();
+  await answersBox.locator('[data-answer-in]', { hasText: 'Player 2 📨' }).waitFor();
   const panelText = await hostPanelIn(host).innerText();
   assert(
     !panelText.includes('Shiba') &&
       !panelText.includes('Corgi') &&
       (await statusLineIn(host).locator('[data-viewers]').textContent()).includes('Viewers can see this window: it says who has answered'),
-    'in a single window the host panel shows who has answered (✔), not the words, and its ⚠ Viewers see this chip says viewers see it',
+    'in a single window the host panel shows who has answered (📨), not the words, and its ⚠ Viewers see this chip says viewers see it',
   );
   if (process.env.SCREENSHOTS) {
     await host.screenshot({ path: `${process.env.SCREENSHOTS}/everyone-host.png` });
@@ -594,7 +594,7 @@ try {
   assert(!(await p2.content()).includes('A · Paris') && !(await p1.content()).includes('B · Stockholm'), 'no phone sees another’s pick');
   // A single window: the host panel is on stream again, and shows only who has answered.
   await aud.close();
-  await answersBox.locator('[data-answer-in]', { hasText: 'Player 1 ✔' }).waitFor();
+  await answersBox.locator('[data-answer-in]', { hasText: 'Player 1 📨' }).waitFor();
   const oneWindow = await hostPanelIn(host).innerText();
   const chips = (await answersBox.locator('[data-answer-in]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
   assert(
@@ -603,7 +603,7 @@ try {
       !oneWindow.includes('A 1 ·') &&
       !oneWindow.includes('Judge all') &&
       (await counts.count()) === 0 &&
-      JSON.stringify(chips) === JSON.stringify(['Player 1 ✔', 'Player 2 ✔']),
+      JSON.stringify(chips) === JSON.stringify(['Player 1 📨', 'Player 2 📨']),
     `in a single window, before the answer is up: names ✔ only, no picks, no letters, no counts, no ✔ Judge all (${JSON.stringify(chips)})`,
   );
   // (The stage on stream keeps its size as the answer goes up: the answers box keeps the words' room till then.)

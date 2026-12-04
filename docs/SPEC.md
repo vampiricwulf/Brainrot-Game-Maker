@@ -1673,8 +1673,8 @@ there.
      it saw the lock, never over an answer sent on purpose (a teammate's half-typed words don't replace the team's), nor
      for a seat already judged (a partner guess judged before the answer shows too). The host's row has ⏱ sent at
      time's up / ⏱ sent at lock beside the words (amber, its tooltip saying it may be unfinished); in one window, where
-     the words wait, ✔ ⏱ and the tooltip without them. A phone that typed nothing still says "None sent". Only the host sees the answers (in one window, not until the answer is up: till then each player's row says whether
-     theirs is in, in the room the words then take, long ones scrolling in it, so the stage keeps its size); the stream shows ✍ and who has answered
+     the words wait, 📨 ⏱ and the tooltip without them. A phone that typed nothing still says "None sent". Only the host sees the answers (in one window, not until the answer is up: till then each player's row says whether
+     theirs is in (📨), in the room the words then take, long ones scrolling in it, so the stage keeps its size); the stream shows ✍ and who has answered
      while answers are open; the host marks each ✔ / ✘ for the tile's value. Once the answer is up, and only at the
      host's press, **📺 Show their answers** puts them on the stage too (decision 20; never before the reveal): grouped, the
      same words however typed counted once ("Persian ×2", as the first wrote it), most written first, 8 boxes at most

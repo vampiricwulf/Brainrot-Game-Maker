@@ -139,7 +139,8 @@
         : open
           ? 'Waiting…'
           : 'No answer';
-  const inMark = (id: string) => (answers[id] ? `✔${answers[id].auto ? ' ⏱️' : ''}` : open ? '…' : '—');
+  // (In: 📨, sent; ✔ means right.)
+  const inMark = (id: string) => (answers[id] ? `📨${answers[id].auto ? ' ⏱️' : ''}` : open ? '…' : '—');
   /** 📺 Show their answers: what's on the stage now for this clue (none: null). */
   const wall = $derived(clueId && session.answerWall?.clue === clueId ? session.answerWall : null);
 </script>
@@ -205,7 +206,7 @@
     <ul class:dense={!dual} class:capped={capH > 0} style:max-height={capH ? `${capH}px` : null} bind:contentRect={rowsBox}>
       {#each listed as p (p.id)}
         {#if !words}
-          <!-- Single window, the words not to be seen yet: who has answered (✔), never the words. -->
+          <!-- Single window, the words not to be seen yet: who has answered (📨), never the words. -->
           <li data-answer-in={p.id} data-player-id={p.id} title={inTitle(p.id)}>
             <span class="who" style:background={p.color} style:color={textOn(p.color)}>{p.name}</span>
             <span class="text muted">{inMark(p.id)}</span>
@@ -243,7 +244,7 @@
       {/each}
     </ul>
   {:else}
-    <!-- The Final in a single window: on one line, who has answered (✔), never the words. -->
+    <!-- The Final in a single window: on one line, who has answered (📨), never the words. -->
     <p class="small in">
       {#each listed as p (p.id)}
         <span class="who" style:background={p.color} style:color={textOn(p.color)} data-answer-in={p.id} data-player-id={p.id} title={inTitle(p.id)}

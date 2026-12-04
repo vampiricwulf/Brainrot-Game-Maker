@@ -360,6 +360,31 @@ try {
   assert(true, 'its Back button goes to the round before it');
   // Through the Final: wagers, question, answer, then judge the one player who can play.
   await finalControlsIn(page).locator('.wagers input[data-wager]').first().fill('200');
+  // Their wager in: on the stage's plate a dot filled in their colour (as the answer dots), never a ✔ (✔ means right),
+  // titled Wager in, in the box the ✔ had (46 px).
+  await finalControlsIn(page).click({ position: { x: 2, y: 2 } });
+  const wagerDot = stageBoxIn(page).locator('.plate .tick').first();
+  await wagerDot.waitFor();
+  const dotLook = await wagerDot.evaluate((e) => {
+    const probe = document.createElement('i');
+    probe.style.color = getComputedStyle(e.closest('.plate')).getPropertyValue('--c').trim();
+    document.body.append(probe);
+    const own = getComputedStyle(probe).color;
+    probe.remove();
+    const stage = e.closest('.stage').getBoundingClientRect();
+    const scale = stage.width / 1920;
+    return {
+      text: e.textContent.trim(),
+      title: e.title,
+      fill: getComputedStyle(e, '::after').backgroundColor,
+      own,
+      size: Math.round(e.getBoundingClientRect().width / scale),
+    };
+  });
+  assert(
+    dotLook.text === '' && dotLook.title === 'Wager in' && dotLook.fill === dotLook.own && Math.abs(dotLook.size - 46) <= 1,
+    `a wager in: the plate's mark is a dot in the player's colour, no ✔, titled Wager in, in the ✔'s box (${JSON.stringify(dotLook)})`,
+  );
   await mainButton(page, 'Show question ▶').click();
   await mainButton(page, '👁 Reveal answer').click();
   // (Its think clock still running: it asks first.)

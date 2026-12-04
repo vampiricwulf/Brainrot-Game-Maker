@@ -74,6 +74,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'A tile’s or a board-game space’s right-click shows its own lines first, then the stage’s menu: ↶ Undo · ↷ Redo and ⬛ Be right back are there too.',
     'A menu line shows a key only while that key does it: a player’s number sits on one line (on PARTNER UP! who picked it or the partner, in the Final’s reveals 🔦 Spotlight, otherwise Select), ▦ Done shows Esc only once Esc would close the clue (before that, Esc puts the tile back), and an unlocked picture’s 🗑 Take it off shows Delete. ❔ Help lists the number keys on PARTNER UP!.',
     'A shop on the stage closes with ✕ Close shop (it was 🚪 Leave shop): 🚪 only means 🚪 Exit.',
+    'A Final wager in shows on the stage’s plate as a dot in the player’s colour (it was a ✔, which means right), and in the ✍ box an answer in reads 📨 beside the name (it was ✔).',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',
