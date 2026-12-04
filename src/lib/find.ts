@@ -289,6 +289,16 @@ export function findAll(game: Game, query: string, limit = 200): Hit[] {
     );
     look('💬', slideWords(tb.answerSlide), 'Tiebreaker › Answer', { tab: 'tiebreaker', side: 'a' }, 'main [data-field="a"]');
     look('📝', [tb.hostNotes], 'Tiebreaker › Notes', { tab: 'tiebreaker' }, 'main [data-field="notes"]');
+    // Its 🤫 cards, by their words or names.
+    tb.cards?.forEach((card, j) =>
+      look(
+        '🤫',
+        [card.name, ...slideWords(card)],
+        `Tiebreaker › ${clueCardName(card, j)}`,
+        { tab: 'tiebreaker', card: card.id },
+        field([[card.name, 'main [data-field="card-name"]']]) ?? 'main [data-field="card"]',
+      ),
+    );
   }
   return hits;
 }

@@ -197,6 +197,8 @@ export function resolve(game: Game, place: Place): Place | null {
     }
     case 'tiebreaker': {
       const tb = game.tiebreaker;
+      // (One of its 🤫 cards: there still, else the page.)
+      if (place.card) return tb?.cards?.some((c) => c.id === place.card) ? place : { tab: 'tiebreaker' };
       if (!place.side) return place;
       if (!tb) return { tab: 'tiebreaker' };
       const extra = place.slide ? tb.extraSlides?.find((s) => s.id === place.slide) : undefined;

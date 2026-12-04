@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- 🤫 A question pop-up and the tiebreaker can hand out 🤫 cards, as a tile does: ＋ 🤫 Card in an ❓ Ask a question button's ✎ Question… dialog (to whoever set it off, or everyone) and on the tiebreaker's page (to the tied players only); in play they're sent from the question's box with 📤 Send and come off the phones when it's put away (the tiebreaker's at ↩ Back to results).
 - ✍ The tiebreaker can be typed on the tied players' phones, with multiple choice: tick ✍ Everyone answers on its page, then judge their answers under Who won? (✔ Judge all gives the 🏆 to the one right player).
 - A button can show or hide one covered picture or text box on a slide: 👁 Show to viewers / 🙈 Hide from viewers lists the game's hidden slide items by where they are (“Round 2 › Debate #3 (question) › Card 2”) (e6ad2998, 37673fa4, 3063b128).
 - A button can show or hide a board space, or show the next hidden thing on stage, so a wheel slice or a dice face can show the next card: 👁 Show to viewers / 🙈 Hide from viewers (they were 👁 Reveal an object / 🙈 Hide an object) aims at an object, a space, or the next hidden thing (0031fe83, a49e16b4, 594c9d0f, 719ae6f1, d3b6f931, 3063b128).

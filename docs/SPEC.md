@@ -185,7 +185,7 @@ PartnerState { …, pickerId?, partnerId?,    // with sides, the picker and the 
                pickerSide?: Id[], partnerSide?: Id[] }  // the others on each side (never Solo with sides)
 
 FinalRound { category: RichText, categorySlide: Slide, questionSlide: Slide, answerSlide: Slide, timerSeconds, music?: MediaRef }
-Tiebreaker { questionSlide: Slide, answerSlide: Slide, extraSlides?, hostNotes?, timerSeconds?, everyone?, choices? }   // optional, stored as Game.tiebreaker?
+Tiebreaker { questionSlide: Slide, answerSlide: Slide, extraSlides?, hostNotes?, timerSeconds?, everyone?, choices?, cards? }   // optional, stored as Game.tiebreaker?
 
 Slide {
   background: { color?, gradient?, image?: MediaRef, fit: 'cover'|'contain' },
@@ -1959,7 +1959,12 @@ there.
      answering out and the next in the buzz order answers; crowning a winner closes the buzzers (one step with the 🏆).
      Phones get its question (`clue.caption` "Tiebreaker"), the tied seats "Tiebreaker!" / "Buzz when it lights up", the
      others "Ann & Bob are tied for first"; each ✘ and the winner are `'tiebreak'` results (the winner's phone: "🏆 You
-     won the tiebreaker!"). With the tiebreaker's ✍ Everyone answers (`Tiebreaker.everyone`, and `choices` for
+     won the tiebreaker!"). Its 🤫 cards (`Tiebreaker.cards`, Goes to the tied players or nobody) sit under Who won?
+     (`TileCards` with `tied`): the chips are the tied players only, a send is a copy of the card (`content.slide`,
+     `card`: its id) with `until: 'tb'` and `tb: tbTag(session)`, out while that play of it is on and dropped at
+     ↩ Back to results. A question pop-up's do the same in its box (`until: 'ask'`, `ask`: the firing's id; Goes to
+     whoever set it off, `AskedQuestion.setOff`, everyone or nobody), dropped as it's put away; an older app's
+     `repairSentCards` drops both kinds. With the tiebreaker's ✍ Everyone answers (`Tiebreaker.everyone`, and `choices` for
      multiple choice) and a room that takes answers, the tied players type it on their phones instead of buzzing
      (`tiebreakerAnswerAsk`, round id `answerRoundId(session, tbTag(session))`, the tied seats "Type your answer"):
      their answers sit under Who won? (`AnswersHost` in one-winner mode), the notes wait while they type

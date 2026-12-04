@@ -1751,6 +1751,13 @@ try {
     (await qDialog.getByRole('tab').count()) === 3 && (await qDialog.getByLabel('Who answers').count()) === 1,
     '✎ Question… opens the question’s dialog: ＋ Slide makes Question 1, Question 2 and Answer tabs, with Who answers',
   );
+  // ＋ 🤫 Card: a card tab after the question slides, its bar's Goes to starting with whoever set it off.
+  await qDialog.getByRole('button', { name: '＋ 🤫 Card' }).click();
+  await qDialog.getByRole('tab', { name: '🤫 Card 1' }).waitFor();
+  assert(
+    (await qDialog.getByRole('tab').count()) === 4 && (await qDialog.locator('.cardbar select').inputValue()) === 'picker',
+    '＋ 🤫 Card adds a 🤫 Card 1 tab, going to whoever set it off',
+  );
   await qDialog.getByRole('button', { name: 'Done' }).click();
   await qDialog.waitFor({ state: 'detached' });
   await potionRow.getByRole('button', { name: /^Delete button 2/ }).click();

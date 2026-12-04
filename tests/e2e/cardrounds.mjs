@@ -8,7 +8,8 @@
 // words or file names, the list of cards out included, and ↩ Take back takes a card off the phones. A standard tile's
 // card and a Daily Double's go to the picker by a press and stay until the tile closes ("The answer's on screen" after
 // Reveal). An RPG object's card action, a wheel slice's and a board space's only offer their card: nothing reaches the
-// room until 📤 Send. The 🪟 card window shows only its player's cards, and the audience window never gets one of its
+// room until 📤 Send. A riddle's question pop-up's own card goes to whoever set it off by 📤 Send in its box, and comes
+// off the phones when the pop-up is put away. The 🪟 card window shows only its player's cards, and the audience window never gets one of its
 // messages nor a typed card's words. Exit › Keep & leave keeps the cards out under their ids (a reload in the editor
 // too), so a phone seated meanwhile is late for them on Resume; discarding the kept game takes them off the phones. A
 // host reload with cards out resumes with the same card ids (nothing sent again, an offer left waiting not sent), the
@@ -60,6 +61,7 @@ const INSIDER = 'Insider-vqzjx tip'; // the Daily Double's (💡 Insider tip)
 const MISSION = 'Mission-vqzjx words'; // the RPG object's card action, with a picture
 const WHISPER = 'Whisper-vqzjx words'; // the wheel slice's
 const SECRET = 'Secret-vqzjx mission'; // the board space's
+const RIDDLE = 'Riddle-vqzjx hint'; // the RPG riddle's question pop-up's own 🤫 card (to whoever set it off)
 const QUICK = 'Quick-zqxwv rpg'; // typed in the RPG round
 const QUICK_FILE = 'zqxwv-quick.png'; // a picture put on that quick card: its name must never reach the viewers' windows
 const FOR_DAN = 'Dan-zqxwv only'; // typed in the board-game round
@@ -132,6 +134,25 @@ try {
     strokeWidth: 0,
     radius: 0,
     role: { class: 'npc', actions: [{ id: 'a_mission', do: 'card', slide: slide(text(MISSION), image('map', 400)), to: 'trigger' }] },
+  };
+  // (A riddle: its ❓ Ask a question button's Question has a 🤫 card for whoever set it off.)
+  const riddle = {
+    ...spy,
+    id: 'el_riddle',
+    name: 'Riddle cat',
+    x: 300,
+    role: {
+      class: 'npc',
+      actions: [
+        {
+          id: 'a_riddle',
+          do: 'question',
+          question: slide(text('What has keys but no locks?')),
+          answer: slide(text('A piano')),
+          cards: [{ id: 'k_riddle', to: 'picker', ...slide(text(RIDDLE)) }],
+        },
+      ],
+    },
   };
   const space = (id, name, x, y, next, more = {}) => ({ id, name, x, y, color: '#4363d8', next, ...more });
   const game = {
@@ -211,7 +232,7 @@ try {
             diagonals: true,
             wrap: false,
             transition: 'cut',
-            screens: [{ id: 's1', name: 'Village', col: 0, row: 0, slide: { background: { color: '#234' }, elements: [spy] } }],
+            screens: [{ id: 's1', name: 'Village', col: 0, row: 0, slide: { background: { color: '#234' }, elements: [spy, riddle] } }],
           },
         ],
       },
@@ -756,6 +777,35 @@ try {
   await tapOpen(ann, WHISPER);
   assert(!heardOf('bob2', 'Whisper-') && !heardOf('cat', 'Whisper-'), 'Bob and Cat get nothing of it');
   await host.keyboard.press('Escape');
+
+  // ---------- A question pop-up's own 🤫 card: to whoever set it off, by 📤 Send; off the phones once it's put away ----------
+  await host.locator('.rpg .hit[data-object="el_riddle"]').click();
+  const riddleCard = host.getByRole('dialog', { name: 'Object: Riddle cat' });
+  await riddleCard.waitFor();
+  await riddleCard.locator('.who').getByRole('button', { name: 'Bob', exact: true }).click();
+  const nAsk = cards().length;
+  await riddleCard.getByRole('button', { name: 'Ask the question' }).click();
+  const askBox = hostPanelIn(host).locator('[data-ask-cards]');
+  await askBox.waitFor();
+  // (Its chips say the card: "Card 1 to Bob".)
+  const askChip = (name) => askBox.getByRole('button', { name: new RegExp(`to ${name}( \\(no phone here\\))?$`) });
+  assert(
+    (await askChip('Bob').getAttribute('aria-pressed')) === 'true' && (await askChip('Ann').getAttribute('aria-pressed')) === 'false',
+    'the question’s card starts with whoever set it off (Bob)',
+  );
+  await sleep(600);
+  assert(cards().length === nAsk && !heardOf('bob2', 'Riddle-'), 'asking it sent nothing: the card waits for 📤 Send');
+  await askBox.getByRole('button', { name: /^Send / }).click();
+  assert(await until(() => cards().length === nAsk + 1), '📤 Send: the room holds it');
+  assert(JSON.stringify(cards()[nAsk].to) === to('Bob') && cards()[nAsk].text === RIDDLE, 'to Bob’s seat only');
+  await tapOpen(bob, RIDDLE);
+  assert(!heardOf('ann', 'Riddle-') && !heardOf('cat', 'Riddle-'), 'nobody else gets it');
+  await hostPanelIn(host)
+    .getByRole('button', { name: /✕ Close/ })
+    .first()
+    .click();
+  assert(await until(() => cards().length === nAsk), 'the question put away: its card comes off the phones');
+  assert(await until(async () => !(await askBox.count())), 'and its cards box goes with it');
   await audClean('cards from actions sent');
 
   // ---------- 🪟 The card window for Dan (no phone): his card only ----------

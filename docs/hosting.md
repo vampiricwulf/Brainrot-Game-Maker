@@ -642,7 +642,10 @@ A card is a private message: words, a link, a picture, a video or a sound. It go
 📤 Send, and the panel says ✓ seen once it's opened.
 
 - **Partner clues** send a card to the describer.
-- **Any tile or Final** can have cards (＋ 🤫 Card in the editor).
+- **Any tile or Final** can have cards (＋ 🤫 Card in the editor), and so can **a question pop-up** (＋ 🤫 Card in its
+  button's ✎ Question… dialog) and **the tiebreaker** (＋ 🤫 Card on its page). A pop-up's cards are in its box, starting
+  with whoever set it off (or everyone, as its Goes to says) and lasting until it's put away; the tiebreaker's are under
+  Who won?, for the tied players only, until ↩ Back to results.
 - **🤫 Cards** in the tools row sends a card to anyone at any time (its **Send a card** part): one made in the editor,
   or a quick one you type. It lasts until the round ends or you take it back. The button counts the cards out
   ("🤫 Cards · 2 out", orange when a phone missed one), and its **Out now** part (folded at first: in one window

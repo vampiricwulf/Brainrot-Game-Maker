@@ -49,7 +49,7 @@ export type Place =
   | { tab: 'stats'; stat?: string; item?: string; shop?: string }
   | { tab: 'media'; media?: string }
   /** `slide`: a question slide after the first (its id). */
-  | { tab: 'tiebreaker'; side?: Side; slide?: string; element?: string }
+  | { tab: 'tiebreaker'; side?: Side; slide?: string; element?: string; card?: string }
   | { tab: 'round'; round: string; part?: RoundPart }
   | { tab: 'world'; world: string; map?: string; screen?: string; look?: string; inSlide?: boolean; element?: string }
   | { tab: 'history' }
@@ -526,6 +526,16 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
         reached(3, 'slide', `question slide ${n + 2}`, undefined, false);
         go({ tab: 'tiebreaker', side: 'q', slide: sl.id });
         slide(sl, 3, (element) => ({ tab: 'tiebreaker', side: 'q', slide: sl.id, element }), 'q');
+        break;
+      }
+      if (path[1] === 'cards' && tb) {
+        // One of its 🤫 cards ("Card 2", or its name).
+        const n = tb.cards?.findIndex((c) => c.id === path[2]) ?? -1;
+        if (n < 0) break;
+        const c = tb.cards![n];
+        at.crumbs.push(clueCardName(c, n));
+        reached(3, 'card', c.name?.trim() || `card ${n + 1}`, '🤫', false);
+        go({ tab: 'tiebreaker', card: c.id });
         break;
       }
       const side = path[1] === 'questionSlide' ? 'q' : path[1] === 'answerSlide' ? 'a' : null;
