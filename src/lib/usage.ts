@@ -130,6 +130,45 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
   return out;
 }
 
+/** A slide item with a cover (🙈 Hidden in play), and where it is: “Round 2 › Debate #3 (question) › Card 2 (blurred)”. */
+export type CoveredItem = { el: SlideElement; slide: Slide; where: string };
+
+/** What a cover's look adds to its card's name in coveredItems (a numbered card says nothing more). */
+const COVER_WORDS: Record<string, string> = { card: '', blur: ' (blurred)', hidden: ' (gone)' };
+
+/**
+ * Every slide item with a cover in the game (the slides that can have them: a tile's, the Final's, a slides round's and
+ * the tiebreaker's), in order, each named by where it is and its card as viewers see it (its label, else its number on
+ * its slide): what a 👁 Show / 🙈 Hide button can aim at.
+ */
+export function coveredItems(game: Game): CoveredItem[] {
+  const out: CoveredItem[] = [];
+  const add = (slide: Slide, where: string) => {
+    const covered = slide.elements.filter((e) => e.cover);
+    covered.forEach((el, i) => out.push({ el, slide, where: `${where} › Card ${el.cover?.label || i + 1}${COVER_WORDS[el.cover?.look ?? 'card'] ?? ''}` }));
+  };
+  game.rounds.forEach((r, ri) => {
+    const name = roundName(r, ri);
+    if (isBoard(r))
+      for (const c of r.categories)
+        c.clues.forEach((cl, i) => {
+          if (cl.empty) return;
+          const where = `${name} › ${categoryLabel(c)} #${i + 1}`;
+          questionSlides(cl).forEach((slide, j) => add(slide, `${where} (question${j ? ` slide ${j + 1}` : ''})`));
+          add(cl.answerSlide, `${where} (answer)`);
+        });
+    else if (isFinal(r)) {
+      questionSlides(r).forEach((slide, j) => add(slide, `${name} › question${j ? ` slide ${j + 1}` : ''}`));
+      add(r.answerSlide, `${name} › answer`);
+    } else if (r.mode === 'slides') questionSlides(r).forEach((slide, j) => add(slide, `${name} › Slide ${j + 1}`));
+  });
+  if (game.tiebreaker) {
+    questionSlides(game.tiebreaker).forEach((slide, j) => add(slide, `Tiebreaker › question${j ? ` slide ${j + 1}` : ''}`));
+    add(game.tiebreaker.answerSlide, 'Tiebreaker › answer');
+  }
+  return out;
+}
+
 /**
  * Every 🤫 card in the game, what phones get (the lists validate walks): tiles' and Finals' cards, 🤫 Cards, deals'
  * parts' cards, and the cards that tokens' Spend, wheel slices', dice's, RPG objects' and board spaces' buttons send.

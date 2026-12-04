@@ -24,6 +24,7 @@ import { addWheel, openPlayerWheel, openWheel, playerWheelName, quickDice, rollD
 import { parseDice } from './tools';
 import { layerLabel } from './layerlabel';
 import { actionProblem, objectsWhere } from './refs';
+import { coveredItems } from './usage';
 import { applyScore, nameList } from './session';
 import { whosUp } from './picker';
 import { activeParty, moveTo, objectIn, partyOn } from './rpg';
@@ -274,6 +275,8 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'hide': {
       const verb = a.do === 'reveal' ? 'Show' : 'Hide';
       if (a.next) return `${verb} the next hidden thing`;
+      // (Its card as viewers see it, never what's under it: “Show card 3”.)
+      if (a.item) return `${verb} ${itemCard(game, a.item) ?? 'a slide item'}`;
       if (a.space) {
         const at = spaceRound(game, a.space);
         const s = at && spaceById(at, a.space);
@@ -315,6 +318,12 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
  * next on what's on stage now. It returns how many are left hidden after it, or -1 when none was.
  */
 export const stageHooks: { showNext?: () => number } = {};
+
+/** A slide item's card, as a button says it (“card 3”, “card 2 (blurred)”), from coveredItems. */
+function itemCard(game: Game, id: string): string | undefined {
+  const where = coveredItems(game).find((x) => x.el.id === id)?.where;
+  return where && `card ${where.slice(where.lastIndexOf('› Card ') + '› Card '.length)}`;
+}
 
 /** The board-game round a space is on. */
 function spaceRound(game: Game, id: string): BoardGameRound | undefined {
@@ -492,6 +501,13 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         if (!shown) return 'Only 👁 Show can aim at the next hidden thing';
         const left = stageHooks.showNext?.() ?? -1;
         return left < 0 ? 'Nothing hidden on stage' : said;
+      }
+      if (a.item) {
+        const found = coveredItems(game).find((x) => x.el.id === a.item);
+        if (!found) return 'That item no longer exists';
+        // (A Hide covers it again: an item never takes false, so it's as it was made.)
+        logged(session, text, () => putShown(session, { kind: 'item', el: found.el }, shown), undefined, quiet);
+        return said;
       }
       if (a.space) {
         const board = ctx.board?.spaces.some((x) => x.id === a.space) ? ctx.board : spaceRound(liveGame(game, session), a.space);

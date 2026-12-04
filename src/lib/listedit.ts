@@ -48,13 +48,20 @@ export function copyActions(list: readonly Action[]): Action[] {
 /** A 👁 Show to viewers / 🙈 Hide from viewers button. */
 export type ShowAction = Extract<Action, { do: 'reveal' | 'hide' }>;
 
-/** What a list's 👁 Show / 🙈 Hide buttons can aim at: the objects on its screen, the spaces on its board. */
-export type ShowHere = { objects: readonly string[]; spaces: readonly string[] };
+/**
+ * What a list's 👁 Show / 🙈 Hide buttons can aim at: the objects on its screen, the spaces on its board, and (the
+ * editor's, not ⚙ Buttons… in play) the slide items with a cover anywhere in the game.
+ */
+export type ShowHere = { objects: readonly string[]; spaces: readonly string[]; items?: readonly string[] };
 
-/** A Show / Hide button's target, as the editor's select has it: `o:<id>` an object, `s:<id>` a space, `next`, or ''. */
+/**
+ * A Show / Hide button's target, as the editor's select has it: `o:<id>` an object, `s:<id>` a space, `i:<id>` a slide
+ * item, `next`, or ''.
+ */
 export function showTarget(a: ShowAction): string {
   if (a.object) return `o:${a.object}`;
   if (a.space) return `s:${a.space}`;
+  if (a.item) return `i:${a.item}`;
   return a.next ? 'next' : '';
 }
 
@@ -63,28 +70,37 @@ export function setShowTarget(a: ShowAction, v: string): void {
   delete a.object;
   delete a.screen;
   delete a.space;
+  delete a.item;
   delete a.next;
   if (v === 'next') a.next = true;
   else if (v.startsWith('o:')) a.object = v.slice(2);
   else if (v.startsWith('s:')) a.space = v.slice(2);
+  else if (v.startsWith('i:')) a.item = v.slice(2);
+}
+
+/** Whether a target (showTarget's words) is one this list has (the next hidden thing: a Show's, everywhere). */
+export function showTargetHere(t: string, kind: 'reveal' | 'hide', here: ShowHere): boolean {
+  const id = t.slice(2);
+  if (t === 'next') return kind === 'reveal';
+  if (t.startsWith('o:')) return here.objects.includes(id);
+  if (t.startsWith('s:')) return here.spaces.includes(id);
+  return t.startsWith('i:') && !!here.items?.includes(id);
 }
 
 /**
- * What a new Show / Hide button aims at here: the first object, else the first space, else (a Show's only) the next
- * hidden thing on stage. Null: a Hide with nothing to aim at (it isn't offered).
+ * What a new Show / Hide button aims at here: the first object, else the first space, else (a Show's) the next hidden
+ * thing on stage, else (a Hide's) the first slide item. Null: a Hide with nothing to aim at (it isn't offered).
  */
 export function firstShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string | null {
   if (here.objects[0]) return `o:${here.objects[0]}`;
   if (here.spaces[0]) return `s:${here.spaces[0]}`;
-  return kind === 'reveal' ? 'next' : null;
+  if (kind === 'reveal') return 'next';
+  return here.items?.[0] ? `i:${here.items[0]}` : null;
 }
 
 /** A pasted Show / Hide button keeps a target that's here (the next hidden thing is everywhere), else aims again (firstShowTarget). */
 export function retargetShow(a: ShowAction, here: ShowHere): void {
-  const t = showTarget(a);
-  const id = t.slice(2);
-  const kept = t === 'next' ? a.do === 'reveal' : t.startsWith('o:') ? here.objects.includes(id) : t.startsWith('s:') && here.spaces.includes(id);
-  if (!kept) setShowTarget(a, firstShowTarget(a.do, here) ?? '');
+  if (!showTargetHere(showTarget(a), a.do, here)) setShowTarget(a, firstShowTarget(a.do, here) ?? '');
 }
 
 /**

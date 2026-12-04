@@ -1779,10 +1779,11 @@ export type Action = { id: Id } & (
     }
   /**
    * 👁 Show to viewers / 🙈 Hide from viewers, aimed at one thing (at most one of these is set: repair keeps the first):
-   * an RPG `object` (on `screen`), a board `space`, or `next`, the next hidden thing on stage in the 🙈 Hidden here
-   * row's order (Q's: a Show's only). An older version reads a space or next as nothing to reveal, and does nothing.
+   * an RPG `object` (on `screen`), a board `space`, a slide `item` with a cover (anywhere in the game: a Hide covers it
+   * again), or `next`, the next hidden thing on stage in the 🙈 Hidden here row's order (Q's: a Show's only). An older
+   * version reads a space, an item or next as nothing to reveal, and does nothing.
    */
-  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; next?: true }
+  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }
   | { do: 'note'; text: string }
@@ -3351,7 +3352,7 @@ const CUE_KEYS: Record<keyof GameAudio, true> = {
 const actionsIn = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObj) : []);
 
 /** What a 👁 Show / 🙈 Hide button can aim at, in the order repair keeps the first of. */
-export const SHOW_TARGETS = ['object', 'space', 'next'] as const;
+export const SHOW_TARGETS = ['object', 'space', 'item', 'next'] as const;
 
 /** A 👁 Show / 🙈 Hide button as saved aims at one thing: the first target set is kept, any other (or a broken one) goes. */
 function oneShowTarget(a: Record<string, unknown>): void {

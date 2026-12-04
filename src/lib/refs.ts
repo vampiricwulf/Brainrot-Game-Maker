@@ -1,6 +1,7 @@
 // What the parts of a game point at (a button's token, shop, wheel, screen, space or zone; an object's token pile or
 // shop) and whether it's still there. Deleting something can leave these pointing nowhere: the editor's checklist
 // lists them, and running such a button says why it can't instead of misbehaving.
+import { coveredItems } from './usage';
 import { PLAYER_WHEEL, type Action, type BoardGameRound, type Game, type Screen, type SlideElement, type World, type WorldMap } from './model';
 
 /**
@@ -40,6 +41,7 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
     case 'reveal':
     case 'hide': {
       if (a.next) return a.do === 'hide' ? 'Only 👁 Show can aim at the next hidden thing' : null;
+      if (a.item) return coveredItems(game).some((x) => x.el.id === a.item) ? null : 'That item no longer exists';
       if (a.space) {
         // (Its board as played, a space added during the show too, or any board game's.)
         const boards = [...(where.board ? [where.board] : []), ...game.rounds.filter((r): r is BoardGameRound => r.mode === 'boardgame')];

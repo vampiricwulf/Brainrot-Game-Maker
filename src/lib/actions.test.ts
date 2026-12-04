@@ -18,10 +18,23 @@ import {
 } from './actions';
 import { ensureBoard, movePlayer, newBoardGameRound, nextTurn } from './boardgame';
 import { newLive } from './live';
-import { GAME_OWNER, migrateGame, newGame, newImageEl, newShapeEl, PLAYER_WHEEL, textSlide, type Action, type CardWho } from './model';
+import {
+  GAME_OWNER,
+  migrateGame,
+  newGame,
+  newSlidesRound,
+  newTextEl,
+  newImageEl,
+  newShapeEl,
+  PLAYER_WHEEL,
+  textSlide,
+  type Action,
+  type CardWho,
+  type SlideElement,
+} from './model';
 import { copyActions, firstShowTarget, retargetShow, setShowTarget, showTarget, type ShowAction } from './listedit';
 import { cardsOut } from './sentcards';
-import { mediaUsage } from './usage';
+import { coveredItems, mediaUsage } from './usage';
 import { actionProblem } from './refs';
 import { logged, stepText, undoAction } from './toolset';
 import { addScreenBeside, ensureWorld, moveTo, newRpgRound, newWorld } from './rpg';
@@ -354,6 +367,47 @@ describe('button labels', () => {
     expect(actionProblem(game, { id: '2', do: 'hide', next: true })).toBe('Only 👁 Show can aim at the next hidden thing');
   });
 
+  it('👁 Show / 🙈 Hide one slide item with a cover: by its card, anywhere in the game; a Hide covers it again', () => {
+    const game = newGame();
+    const debate = newSlidesRound('Debate');
+    const plain = newTextEl('Plain');
+    const a = { ...newImageEl('m1'), cover: { look: 'card' as const } };
+    const b: SlideElement = { ...newImageEl('m2'), cover: { look: 'blur' } };
+    const c = { ...newTextEl('Secret'), cover: { look: 'card' as const, label: 'Mystery' } };
+    debate.questionSlide.elements.push(plain, a, b, c);
+    game.rounds = [debate];
+    expect(coveredItems(game).map((x) => x.where)).toEqual([
+      'Debate › Slide 1 › Card 1',
+      'Debate › Slide 1 › Card 2 (blurred)',
+      'Debate › Slide 1 › Card Mystery',
+    ]);
+    const show: Action = { id: '1', do: 'reveal', item: b.id };
+    expect(describeAction(game, show)).toBe('Show card 2 (blurred)');
+    expect(describeAction(game, { id: '2', do: 'hide', item: c.id })).toBe('Hide card Mystery');
+    const session = newSession(game);
+    const ctx = { game, session, live: newLive(), selected: [] };
+    expect(runAction(ctx, show)).toBe('Show card 2 (blurred)');
+    expect(session.reveals).toEqual({ [`item:${b.id}`]: true });
+    // A Hide covers it again (an item never takes false: the record forgets it).
+    runAction(ctx, { id: '3', do: 'hide', item: b.id });
+    expect(session.reveals).toBeUndefined();
+    expect(session.actionLog?.map((x) => x.text)).toEqual(['Show card 2 (blurred)', 'Hide card 2 (blurred)']);
+    undoAction(session);
+    expect(session.reveals).toEqual({ [`item:${b.id}`]: true });
+    // Its cover taken off, or deleted: it says so.
+    delete b.cover;
+    expect(actionProblem(game, show)).toBe('That item no longer exists');
+    expect(runAction(ctx, show)).toBe('That item no longer exists');
+    expect(describeAction(game, show)).toBe('Show a slide item');
+    // The editor aims a new Hide at the first item when there's no object or space, and keeps a pasted item that's here.
+    expect(firstShowTarget('hide', { objects: [], spaces: [], items: [a.id] })).toBe(`i:${a.id}`);
+    const pasted: ShowAction = { id: '4', do: 'hide', item: c.id };
+    retargetShow(pasted, { objects: [], spaces: [], items: [a.id, c.id] });
+    expect(showTarget(pasted)).toBe(`i:${c.id}`);
+    retargetShow(pasted, { objects: [], spaces: [] });
+    expect(showTarget(pasted)).toBe('');
+  });
+
   it('the editor aims a Show / Hide at one thing: an object here, else a space here, else (a Show’s) the next hidden thing', () => {
     const here = { objects: ['chest'], spaces: ['s1', 's2'] };
     expect([firstShowTarget('reveal', here), firstShowTarget('reveal', { objects: [], spaces: ['s1'] })]).toEqual(['o:chest', 's:s1']);
@@ -375,16 +429,18 @@ describe('button labels', () => {
     expect(showTarget(kept)).toBe('s:s2');
   });
 
-  it('a game file’s Show / Hide keeps its first target only (object, space, next)', () => {
+  it('a game file’s Show / Hide keeps its first target only (object, space, item, next)', () => {
     const game = newGame();
     game.statFields = [{ ...newStatField('Key'), id: 'key', onUse: [{ id: 'u1', do: 'reveal', object: 'o1', space: 's1', next: true } as Action] }];
     game.statFields.push({ ...newStatField('Map'), id: 'map', onUse: [{ id: 'u2', do: 'hide', space: 's1', next: 'yes' } as unknown as Action] });
     game.statFields.push({ ...newStatField('Bell'), id: 'bell', onUse: [{ id: 'u3', do: 'reveal', object: '', next: true } as Action] });
+    game.statFields.push({ ...newStatField('Card'), id: 'card', onUse: [{ id: 'u4', do: 'hide', item: 'i1', next: true } as Action] });
     const back = migrateGame(JSON.parse(JSON.stringify(game)));
     expect(back.statFields?.map((f) => f.onUse?.[0])).toEqual([
       { id: 'u1', do: 'reveal', object: 'o1' },
       { id: 'u2', do: 'hide', space: 's1' },
       { id: 'u3', do: 'reveal', next: true },
+      { id: 'u4', do: 'hide', item: 'i1' },
     ]);
   });
 

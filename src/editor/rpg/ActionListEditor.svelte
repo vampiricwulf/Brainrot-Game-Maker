@@ -9,7 +9,8 @@
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
   import { step } from '../../lib/history.svelte';
   import { keepNum, shown } from '../tools/numbox';
-  import { copyActions, firstShowTarget, moveTo, pasteFor, retargetShow, setShowTarget, showTarget, type ShowHere } from '../../lib/listedit';
+  import { copyActions, firstShowTarget, moveTo, pasteFor, retargetShow, setShowTarget, showTarget, showTargetHere, type ShowHere } from '../../lib/listedit';
+  import { coveredItems } from '../../lib/usage';
   import { clone } from '../../lib/ops';
   import { dropMenu, menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import RowTools from '../RowTools.svelte';
@@ -55,6 +56,7 @@
     reward = false,
     viewer = HOST_VIEWER,
     outcome,
+    inPlay = false,
   }: {
     actions: Action[] | undefined;
     /** For "Go to" (moves need a world). */
@@ -84,6 +86,8 @@
      * one starts as one), and steal, swap, set or multiply (always a card). "+ dice total × N" is a die's.
      */
     outcome?: 'wheel' | 'dice';
+    /** In play (a board space's ⚙ Buttons…): a 👁 Show / 🙈 Hide can't aim at a slide item there, only in the editor. */
+    inPlay?: boolean;
   } = $props();
   /** The first map with a screen: where a new "Go to a screen" button points (the main map may have none). */
   const firstMap = $derived(world?.maps.find((m) => m.screens.length));
@@ -140,10 +144,16 @@
   ];
   /** (A button of a game saved before tokens gave or took an item: loading made it a token's, so none is left to show.) */
   const LABEL = { ...Object.fromEntries(KINDS), item: '💠 Give or take tokens' } as Record<ActionKind, string>;
+  /** The game's slide items with a cover, by where they are (“Round 2 › Debate #3 (question) › Card 2”): the editor's only. */
+  const covered = $derived(inPlay ? [] : coveredItems(game));
   /** Kinds only a board game's spaces have. */
   const BOARD_ONLY: ActionKind[] = ['goto', 'steps', 'skip', 'again'];
   /** What a 👁 Show / 🙈 Hide can aim at here: this screen's objects, this board's spaces (and, a Show's, the next hidden thing). */
-  const showHere = $derived<ShowHere>({ objects: objects.map((o) => o.id), spaces: board?.spaces.map((sp) => sp.id) ?? [] });
+  const showHere = $derived<ShowHere>({
+    objects: objects.map((o) => o.id),
+    spaces: board?.spaces.map((sp) => sp.id) ?? [],
+    items: inPlay ? undefined : covered.map((x) => x.el.id),
+  });
   /** Whether a kind can be added (or pasted) here: a Hide needs something to aim at, a Show always has the next hidden thing. */
   const kindHere = (k: ActionKind): boolean =>
     BOARD_ONLY.includes(k) ? !!board : k === 'move' ? !board : k === 'reveal' || k === 'hide' ? firstShowTarget(k, showHere) !== null : true;
@@ -688,10 +698,16 @@
           {@render who(a, 'party')}
         {:else if a.do === 'reveal' || a.do === 'hide'}
           {@const t = showTarget(a)}
-          {@const here =
-            t === 'next' || (t.startsWith('o:') && showHere.objects.includes(t.slice(2))) || (t.startsWith('s:') && showHere.spaces.includes(t.slice(2)))}
+          {@const here = showTargetHere(t, a.do, showHere)}
           <select value={t} onchange={(e) => setShowTarget(a, e.currentTarget.value)} aria-label="What it shows or hides" data-show-target>
-            {#if !here}<option value={t}>{t.startsWith('s:') ? '⚠ Deleted space — pick another' : t ? '⚠ Deleted object — pick another' : '— choose —'}</option
+            {#if !here}<option value={t}
+                >{t.startsWith('s:')
+                  ? '⚠ Deleted space — pick another'
+                  : t.startsWith('i:')
+                    ? '⚠ Deleted item — pick another'
+                    : t
+                      ? '⚠ Deleted object — pick another'
+                      : '— choose —'}</option
               >{/if}
             {#if a.do === 'reveal'}<option value="next">The next hidden thing on stage</option>{/if}
             {#if objects.length}
@@ -702,6 +718,11 @@
             {#if board?.spaces.length}
               <optgroup label="Spaces on this board">
                 {#each board.spaces as sp (sp.id)}<option value="s:{sp.id}">{sp.name}</option>{/each}
+              </optgroup>
+            {/if}
+            {#if covered.length}
+              <optgroup label="Hidden slide items">
+                {#each covered as x (x.el.id)}<option value="i:{x.el.id}">{x.where}</option>{/each}
               </optgroup>
             {/if}
           </select>

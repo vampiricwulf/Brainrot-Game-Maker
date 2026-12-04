@@ -39,7 +39,7 @@ describe('what points nowhere', () => {
     expect(objectPointsNowhere(game, { id: 'o', kind: 'shape', role: { class: 'shop' } } as never, world)).toBe(true);
   });
 
-  it('Show / Hide a deleted space (on its own board, or any); the next hidden thing is always there', () => {
+  it('Show / Hide a deleted space (on its own board, or any) or slide item; the next hidden thing is always there', () => {
     const game = newGame();
     const round = newBoardGameRound('Board');
     game.rounds = [round];
@@ -50,6 +50,8 @@ describe('what points nowhere', () => {
     expect(actionProblem(game, { id: 'a', do: 'reveal', space: id })).toBe('That space no longer exists');
     expect(actionProblem(game, { id: 'a', do: 'hide', space: id }, { board: round })).toBe('That space no longer exists');
     expect(actionProblem(game, { id: 'a', do: 'reveal', next: true })).toBeNull();
+    // A slide item: one with a cover anywhere in the game.
+    expect(actionProblem(game, { id: 'a', do: 'reveal', item: 'gone' })).toBe('That item no longer exists');
   });
 
   it('a pile of tokens naming a token gone; a game’s (picking it up adds to it), none named, or one that gives nothing, is fine', () => {
