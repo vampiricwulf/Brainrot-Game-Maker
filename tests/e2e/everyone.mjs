@@ -253,6 +253,27 @@ try {
   await host.mouse.up();
   await until(async () => !(await hostPanelIn(host).evaluate((el) => el.outerHTML)).includes('Any breed counts'), 'the notes go once 🫣 Peek is let go');
   assert(true, '…and let go, they’re gone again');
+  // (Let go, the keys stay on the Peek, where the browser put them for the press: Space there (a video's pause) or Enter
+  // (the box's job) does its own job, never holding it. Reached with the keys, not a press, Space holds it.)
+  const notesShown = async () =>
+    (await notesPeek.getAttribute('aria-pressed')) === 'true' || (await hostPanelIn(host).evaluate((el) => el.outerHTML)).includes('Any breed counts');
+  const keysOnPeek = await notesPeek.evaluate((el) => document.activeElement === el);
+  await host.keyboard.down(' ');
+  await sleep(200);
+  const spaceAfterPress = await notesShown();
+  await host.keyboard.up(' ');
+  assert(
+    keysOnPeek && !spaceAfterPress,
+    `pressed with the mouse and let go, the keys stay on the Peek, and Space there never shows the notes (${keysOnPeek}, ${spaceAfterPress})`,
+  );
+  await notesPeek.evaluate((el) => el.blur());
+  await notesPeek.focus();
+  await host.keyboard.down(' ');
+  await sleep(200);
+  const spaceHolds = await notesShown();
+  await host.keyboard.up(' ');
+  await until(async () => !(await notesShown()), 'the notes go once Space is let go');
+  assert(spaceHolds, 'given the keys without a press, Space held holds the Peek');
   // (The stage keeps its size: the long note, waiting and held, keeps the status line to one line, cut short, and the
   // Peek stays under the pointer, so holding it doesn't flicker.)
   const oneLine = () =>
