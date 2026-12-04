@@ -12,9 +12,8 @@
   import { popupBlocked } from '../../lib/platform';
   import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
   import { counterName, shopSells, statValue } from '../../lib/toolset';
-  import { chipCounters, counterHeading, counterMenu } from '../rpg/hostops';
+  import { counterChips, counterHeading, counterMenu } from '../rpg/hostops';
   import { liveGame } from '../../lib/tokens';
-  import { hostPlates } from '../ScoreBar.svelte';
   import { openShop } from './shopops';
   import { dropMenu } from '../../lib/menustate.svelte';
   import { openCategories, openCategoryWheel, openPlayerWheel, openQuickWheel, openTemplateWheel, openWheel, quickDice, rollDice } from '../../lib/overlay';
@@ -72,11 +71,11 @@
   } = $props();
   type Menu = 'dice' | 'wheel' | 'rolloff' | 'card' | 'deal' | 'out' | 'win';
   /**
-   * The game's and opponents' tokens without a plate on the stage now (🏦 Pot, The Boss: HP), as the show has them: one 🏦
-   * chip for them all, the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… · 👁 (as a plate's). In one
-   * window never a 🔒 one.
+   * The game's and opponents' tokens (🏦 Pot, The Boss: HP), as the show has them, plated or not (so the chip never comes
+   * and goes): one 🏦 chip for them all, the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… · 👁 (as a
+   * plate's). In one window never a 🔒 one.
    */
-  const chips = $derived(chipCounters(game, session, !dual, hostPlates.on));
+  const chips = $derived(counterChips(game, session, !dual));
   /** The shops with something to sell. */
   const openShops = $derived((game.shops ?? []).filter((sh) => shopSells(liveGame(game, session), sh)));
   /** The chip's first token: its own symbol and name ("🏦 Pot"), or 🔢 and its name for one with none ("🔢 Boss: HP"). */

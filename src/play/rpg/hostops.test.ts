@@ -21,7 +21,6 @@ import {
   bumpStat,
   counterChips,
   counterMenu,
-  chipCounters,
   convertNow,
   counterHeading,
   setStatNow,
@@ -907,21 +906,19 @@ describe('± on a token (the card, the plates’ chips, the stage’s menu, a pl
     expect(showItems(game, session, 'doom').map((m) => m.label)).toEqual(['Hide from the plates']);
   });
 
-  it('one verb set: a token is headed by its symbol and name, never its value; the 🏦 chip leaves out the plated ones', () => {
+  it('one verb set: a token is headed by its symbol and name, never its value; the 🏦 chip lists every one, plated or not', () => {
     const { game, session, f } = counters();
     expect([f.pot, f.boss, f.tix].map(counterHeading)).toEqual(['🏦 Pot', 'The Boss: HP', 'Tickets']);
     expect(counterHeading({ ...f.tix, symbol: '$' })).toBe('Tickets');
     const pot = counterMenu(game, session, f.pot, false, () => {});
     expect(pot.map((m) => ('heading' in m ? m.heading : 'label' in m ? m.label : '—'))).toEqual(['🏦 Pot', '− 1', '＋ 1', '✎ Set…', '👁 Show on the plates']);
-    expect(chipCounters(game, session, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
+    expect(counterChips(game, session, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
+    // (Its plate on the stage or not, it stays on the chip: the chip never comes and goes. In one window never a 🔒 one.)
     f.pot.onPlates = true;
-    // (Its plate on the host's stage: the plate has its verbs. No plate drawn now, as in an RPG round: still on the chip.)
-    expect(chipCounters(game, session, false, ['pot']).map((x) => x.id)).toEqual(['boss', 'doom']);
-    expect(chipCounters(game, session, true, ['pot']).map((x) => x.id)).toEqual(['boss']);
-    expect(chipCounters(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss']);
-    // ("Plates show: nothing but the score": no game plates, so the chip has it again.)
+    expect(counterChips(game, session, false).map((x) => x.id)).toEqual(['pot', 'boss', 'doom']);
+    expect(counterChips(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss']);
     game.settings.plates = 'none';
-    expect(chipCounters(game, session, true, ['pot']).map((x) => x.id)).toEqual(['pot', 'boss']);
+    expect(counterChips(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss']);
   });
 });
 

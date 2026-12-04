@@ -2795,6 +2795,65 @@ try {
     }
     await ctx.close();
   }
+  // The 🏦 chip lists every game token, plated or not: on the board at 1280×720 in one window, with a plated Pot and a
+  // Boss's HP, it's on the tools row beside the tools, the row stays inside the panel, and the stage is the size it is
+  // without them.
+  section('The 🏦 chip on the board, a plated Pot');
+  const potGame = {
+    ...game,
+    id: 'g_layout_pot',
+    statFields: [
+      { id: 'f_pot', name: 'Pot', type: 'number', start: 500, symbol: '🏦', audience: 'sheet', display: 'counter', owner: 'game', onPlates: true },
+      {
+        id: 'f_boss',
+        name: 'HP',
+        type: 'number',
+        start: 20,
+        min: 0,
+        audience: 'sheet',
+        display: 'counter',
+        owner: 'opponent',
+        opponent: 'Boss',
+        onPlates: true,
+      },
+    ],
+  };
+  const stageWith = {};
+  for (const [label, g] of [
+    ['without', { ...game, id: 'g_layout_nopot' }],
+    ['with', potGame],
+  ]) {
+    const potFile = resultsPath(`hostlayout-pot-${label}.json`);
+    writeFileSync(potFile, JSON.stringify(g));
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const pp = await ctx.newPage();
+    pp.on('pageerror', (e) => errors.push(e.message));
+    await pp.goto(pathToFileURL(file).href);
+    await openGameFile(pp, potFile);
+    await pp.getByText(/^Opened “/).waitFor();
+    await pp.getByRole('button', { name: '▶ Play' }).click();
+    await pp.getByRole('button', { name: 'Start game ▶' }).click();
+    await boardIn(stageBoxIn(pp)).locator('.tile:not([disabled])').first().waitFor();
+    await pp.waitForTimeout(450);
+    stageWith[label] = JSON.stringify(await stageBoxIn(pp).boundingBox());
+    if (label === 'with') {
+      const chip = toolsRowIn(pp).locator('[data-counter-chip]');
+      await chip.waitFor();
+      const fit = await toolsRowIn(pp).evaluate((row) => {
+        const r = row.getBoundingClientRect();
+        return {
+          out: [...row.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > r.right + 0.5).length,
+          sideways: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth,
+        };
+      });
+      assert(
+        (await chip.isVisible()) && (await stageBoxIn(pp).locator('[data-counter-plate]').count()) === 2 && fit.out === 0 && fit.sideways <= 0,
+        `1280×720, one window: Pot and Boss have plates and the 🏦 chip too, on a tools row that stays inside the panel (${JSON.stringify(fit)})`,
+      );
+    }
+    await ctx.close();
+  }
+  assert(stageWith.with === stageWith.without, `1280×720: the 🏦 chip leaves the stage its size (${stageWith.without} → ${stageWith.with})`);
   assert(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log('Host layout e2e passed');
 } catch (e) {

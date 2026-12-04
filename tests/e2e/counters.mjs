@@ -346,9 +346,12 @@ try {
   const shownPlates = (await gamePlates.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
   assert(shownPlates.length === 2 && shownPlates[0] === 'Pot 🏦500' && shownPlates[1] === 'Boss: HP 20', `Pot and Boss have plates (${shownPlates})`);
   assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size');
+  const boardChip = toolsRowIn(page).locator('[data-counter-chip]');
+  await boardChip.waitFor();
+  const boardChipText = (await boardChip.innerText()).replace(/\s+/g, ' ').trim();
   assert(
-    !(await toolsRowIn(page).locator('[data-counter-chip]').count()),
-    'one window: no 🏦 chip on the tools row (Pot and Boss have plates, whose menu has their verbs; Mood is host only)',
+    boardChipText === '🏦 Pot 500 · 1 more ▾',
+    `one window: the 🏦 chip on the tools row lists Pot and Boss though their plates are up (Mood is host only: not there) (${boardChipText})`,
   );
   const panelText = await page.locator('.play > .panel').innerText();
   assert(!panelText.includes('Mood'), 'one window: nothing in the host panel names the host-only token');
@@ -398,19 +401,15 @@ try {
   await setBox.press('Enter');
   await until(async () => (await gamePlates.nth(1).innerText()).includes('7'));
   assert(true, '✎ Set… makes it 7');
-  // A clue open: no plates on the stage, so the plated ones are on the 🏦 chip again (Esc back to the board: gone).
+  // A clue open: no plates on the stage, and the 🏦 chip is the same (Esc back to the board: still there).
   await boardIn(stageBoxIn(page)).locator('.tile').first().click();
   const clueChip = toolsRowIn(page).locator('[data-counter-chip]');
-  await clueChip.waitFor();
+  await until(async () => !(await gamePlates.count()));
   const clueChipText = (await clueChip.innerText()).replace(/\s+/g, ' ').trim();
-  assert(
-    !(await gamePlates.count()) && clueChipText === '🏦 Pot 501 · 1 more ▾',
-    `a clue open (no plates drawn): Pot and Boss are on the 🏦 chip (${clueChipText})`,
-  );
+  assert(clueChipText === '🏦 Pot 501 · 1 more ▾', `a clue open (no plates drawn): the 🏦 chip still lists Pot and Boss (${clueChipText})`);
   await page.keyboard.press('Escape');
   await gamePlates.first().waitFor();
-  await clueChip.waitFor({ state: 'detached' });
-  assert(true, 'back on the board, their plates have them and the chip is gone');
+  assert((await clueChip.count()) === 1, 'back on the board, their plates have them and the 🏦 chip stays: it never comes and goes');
 
   section('A game token without a plate: one 🏦 chip on the tools row, its menu − 1 · ＋ 1 · ✎ Set… · 👁 Show on the plates');
   await play((game) => {

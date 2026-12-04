@@ -45,20 +45,7 @@ import {
 } from '../../lib/rpg';
 import { bounds, catchable, type Box } from '../../lib/layers';
 import { applyScore, nameList, score } from '../../lib/session';
-import {
-  addStat,
-  clampStat,
-  formatStat,
-  lastAction,
-  logged,
-  setStat,
-  counterName,
-  gameFields,
-  gamePlates,
-  statNumber,
-  stepText,
-  tokenMax,
-} from '../../lib/toolset';
+import { addStat, clampStat, formatStat, lastAction, logged, setStat, counterName, gameFields, statNumber, stepText, tokenMax } from '../../lib/toolset';
 import {
   dropToken,
   fullWords,
@@ -1145,9 +1132,9 @@ export function convertNow(game: Game, session: Session, ids: string[], cf: Stat
 }
 
 /**
- * The game's and opponents' tokens, as the show has them (liveGame), each a chip with − / ＋ on the tools row (one value
- * each, nobody to pick). In one window (`oneWindow`: the panel's on stream) never a 🔒 one: no chip at all, not even
- * masked.
+ * The game's and opponents' tokens, as the show has them (liveGame): what the tools row's one 🏦 chip holds, always,
+ * whether or not their plate is on the stage (a plate's right-click has the same verbs). In one window (`oneWindow`: the
+ * panel's on stream) never a 🔒 one: no chip at all, not even masked.
  */
 export function counterChips(game: Game, session: Session | null | undefined, oneWindow: boolean): StatField[] {
   return gameFields(liveGame(game, session)).filter((f) => f.type === 'number' && statSeenBy(f, panelViewer(oneWindow), GAME_OWNER));
@@ -1218,16 +1205,6 @@ export function counterMenu(game: Game, session: Session, f: StatField, oneWindo
   const t = tokenOf(game, session, f.id) ?? f;
   if (t.type !== 'number' || !statSeenBy(t, panelViewer(oneWindow), GAME_OWNER)) return [];
   return counterVerbs(game, session, t, GAME_OWNER, panelViewer(oneWindow), set, true);
-}
-
-/**
- * The game's and opponents' tokens the tools row's one 🏦 chip holds: counterChips without those whose plate is on the
- * host's stage now (`onStage`: ScoreBar's hostPlates; their plate's menu has the same verbs). A plated one keeps its
- * place on the chip while no plate is drawn (an RPG or board game round, a clue, the score bar hidden).
- */
-export function chipCounters(game: Game, session: Session | null | undefined, oneWindow: boolean, onStage: readonly string[] = []): StatField[] {
-  const plated = new Set(gamePlates(game, session ?? undefined).map((f) => f.id));
-  return counterChips(game, session, oneWindow).filter((f) => !(plated.has(f.id) && onStage.includes(f.id)));
 }
 
 // ---------- ▶ Spend a token (a player's card, a player's menu), in every round ----------

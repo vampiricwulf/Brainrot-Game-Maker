@@ -2118,8 +2118,8 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   players' ("🏦 Pot", "The Boss: HP"), never a 🔒 one; it counts among the plates for their widths and where pops
   go (`gamePlates(game, session)`). Its plate's right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the
   value it has) and Hide from the plates (for this show). The game's
-  tokens without a plate on the host's stage at the moment (ScoreBar's `hostPlates`: none in an RPG or board game round,
-  a clue, or with the bar hidden) are one 🏦 chip on the host's tools row (hostops `chipCounters`, `data-counter-chip`: the
+  tokens, plated or not (so it never comes and goes), are one 🏦 chip on the host's tools row (hostops `counterChips`,
+  `data-counter-chip`: the
   first one's symbol, name and value, "🏦 Pot 500 · 1 more ▾", 🔢 for one with no symbol; none for a 🔒 one in
   one window), its menu a heading per token with − 1 / ＋ 1 / ✎ Set… and 👁 Show on the plates. A player's menu puts
   each of their tokens on one line instead ("🎟 Tickets − 1 ＋ 1 ✎ Set…"), so it fits a laptop's window. 👥 Players' top

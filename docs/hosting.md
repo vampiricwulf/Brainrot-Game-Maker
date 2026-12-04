@@ -426,9 +426,8 @@ The tools row works at any time, in any round:
   the score plates in sight under it, the buyer's plate lit.
 - **A game's or an opponent's token** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for
   the score plates, it has a plate of its own after the players'; right-click it on the stage for **− 1**, **＋ 1**,
-  **✎ Set…** (asked in the panel's strip, the box empty) and **Hide from the plates**. The ones without a plate on the
-  stage at the moment (all of them in an RPG or board game round, or while a clue is open) share one **🏦** chip on the
-  tools row, with its value; click it for each one's **− 1**, **＋ 1**, **✎ Set…** and **👁 Show on the plates**. All
+  **✎ Set…** (asked in the panel's strip, the box empty) and **Hide from the plates**. All of them, plated or not, share
+  one **🏦** chip on the tools row, with the first one's value, so it stays put all game; click it for each one's **− 1**, **＋ 1**, **✎ Set…** and **👁 Show on the plates**. All
   of them are also on 👥 Players' **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
 
 `Esc` puts a tool away (with its score effect not given, it asks in the check first). **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
