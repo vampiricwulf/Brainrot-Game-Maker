@@ -228,6 +228,9 @@ describe('the game’s keys: the blue button and the check', () => {
     expect(row('Drag a token from a score plate')).toContain('Ctrl+Z gives it back');
     expect(row('Right-click a game token’s plate')).toContain('− 1, ＋ 1, ✎ Set…');
     expect(row('Right-click a game token’s plate')).toContain('Hide from the plates');
+    // (The 🏦 chip lists every game token, its plate on the stage or not.)
+    expect(row('🏦 on the tools row')).toContain('plated or not');
+    expect(row('🏦 on the tools row')).not.toContain('without a plate');
     expect(row('🛒 Shop… on the tools row')).toContain('🛒 Shop for them');
     expect(row('📺 Show their answers on a ✍ clue')).toContain('📺 With names');
     expect(row('1–9, then Enter, on a partner clue each for themselves')).toBeTruthy();

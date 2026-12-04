@@ -55,6 +55,9 @@ describe('what moved lately', () => {
     expect(game).not.toContain('… 📊 Scoreboard');
     // (A board game's box has no 🛒 Shop… of its own any more: it's on the tools row.)
     expect(game).not.toContain('📺 The board and 🛒 Shop…');
+    // (The 🏦 chip lists every game token, plated or not.)
+    expect(game).toContain('The game’s tokens, plated or not, are one 🏦 chip');
+    expect(game).not.toContain('without a plate');
     for (const l of WHAT_MOVED.game) expect(l.trim(), l).toBe(l);
     expect(renames()).toHaveLength(RENAMED.length);
     expect(renames()).toContain('📊 Scores → 📊 Scoreboard');

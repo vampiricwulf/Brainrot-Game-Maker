@@ -70,7 +70,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit (08846ec9).
 - A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨 (3595e060, 6c50cab3).
 - PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner"); ❔ Help's filter finds their row by the old words, a name in them (173640e5, 1a84df79).
-- The 🏦 chip on the tools row always lists every game token (the Pot, a boss's HP), whether or not its plate is on the stage, so it no longer comes and goes (3892997e).
+- The 🏦 chip on the tools row always lists every game token (the Pot, a boss's HP), whether or not its plate is on the stage, so it no longer comes and goes; ❔ Help's keys list and What moved lately say so (3892997e).
 - S puts 📊 Standings on screen (it was the Scoreboard, headed Scores); removing a player says their points leave the standings (296a9a8d).
 
 ### Fixed

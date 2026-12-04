@@ -188,7 +188,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         '🏦 on the tools row',
-        'The game’s tokens without a plate on the stage at the moment (all of them in RPG and board game rounds, or while a clue is open): each one’s − 1, ＋ 1, ✎ Set… and 👁 Show on the plates. 👥 Players’ 🏦 The game has them too',
+        'Every game and opponent token, plated or not (never a 🔒 one in one window): each one’s − 1, ＋ 1, ✎ Set… and 👁 Show on the plates. 👥 Players’ 🏦 The game has them too',
       ],
       ['Space', 'Play / pause the slide’s video or audio'],
       ['← / →', 'Seek the media back / forward 5 s'],
