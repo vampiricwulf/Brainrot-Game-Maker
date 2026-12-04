@@ -78,6 +78,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'PARTNER UP!’s choices read the same in the stage’s menu, the 🤝 box’s, the player’s own menu and the check: 🤝 Make Bob the partner, and for the one who picked it 🤝 Ann plays it alone (Solo).',
     'In the Final’s wager rows, a wager in from a phone reads 📱 📨 (it was 📱 ✔: ✔ means right).',
     'Every roll-off is 🏁 and says what it decides: on a board 🏁 Roll-off: who picks (it was 🏁 Roll for it), in a buzzer tie 🏁 Roll-off: who answers (it was 🎲 Roll for it), at the end 🏁 Roll-off for the win (it was 🎲 Tiebreaker roll-off). Passing the pick is ★ Next seat picks (Bob) (it was ⏭ Pass to Bob), and with nobody picking yet ★ First seat picks (Ann) (it was ⏭ Start with Ann).',
+    'D with no dice on screen puts the last dice up ready (it rolled them straight onto the stream): D again rolls them.',
     'In a board game, who’s up is whose turn it is: P then a number makes it their turn (it set a picker nobody saw), Shift+P is Next turn ▶, the 🎯 Pick a player wheel offers 🎲 Make it their turn, and the stage’s right-click menu has 🏁 Roll-off: who goes first.',
   ],
   editor: [

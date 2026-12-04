@@ -380,7 +380,7 @@ no editor, the start screen offers **View results** and **New game** instead.
 
 The tools row works at any time, in any round:
 
-- **🎲 Dice**
+- **🎲 Dice** (`D` puts the last dice up ready, `D` again rolls them)
 - **🎡 Wheel**, including a built-in **Pick a player** wheel (**Pick a team** with phone buzzer teams). Several wheels can
   spin at once.
 - **🏁 Roll-off**: who's up (each player rolls a die): on a board the highest picks (🏁 Roll-off: who picks), in a

@@ -266,9 +266,13 @@ try {
       (await boardIn(aud).locator('.tile.host-mark, .tile[data-mark]').count()) === 0,
     `two windows: the host's board marks its Daily Double (${await marked.getAttribute('aria-label')}), the audience window's doesn't`,
   );
+  // D with no dice up puts them up ready (nothing rolls yet); D again rolls them.
+  await page.keyboard.press('d');
+  await page.locator('[data-tool-controls] [data-step]', { hasText: 'Roll!' }).waitFor();
+  assert(!(await aud.evaluate(() => window.__plays.some((s) => s.endsWith('#dice')))), 'D with no dice up puts them up ready: no roll yet');
   await page.keyboard.press('d');
   await aud.waitForFunction(() => window.__plays.some((s) => s.endsWith('#dice')));
-  assert(true, 'rolling dice rattles in the audience window');
+  assert(true, 'D again rolls them, and rolling dice rattles in the audience window');
   // (Esc waits for them to land.)
   await page.locator('[data-tool-controls] .result').waitFor();
   await page.keyboard.press('Escape');

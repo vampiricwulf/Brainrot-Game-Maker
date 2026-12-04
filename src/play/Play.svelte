@@ -6324,7 +6324,11 @@
     e.preventDefault();
   }
 
-  /** D (and the stage's menu): a board game's own roll, else the dice again. */
+  /**
+   * D (and the stage's menu): a board game's own roll; else the dice on screen roll (again), and with none up the last
+   * dice go up ready, as W puts a wheel up: D again rolls them, so nothing rolls on stream unseen. Over a wheel or dice
+   * whose score effect isn't given yet it asks in the check first, as Esc does.
+   */
   function dKey(): void {
     // Board games: roll (or spin) the round's own mover (not under the round's title card: nobody would see it).
     if (session.phase === 'boardgame' && session.intro) return hint('Start the round first (N, or click the title card)');
@@ -6334,7 +6338,14 @@
       if (why) hint(why);
       return;
     }
-    if (!toolBusy()) rollDice(app.live, session, lastDice);
+    if (toolBusy()) return;
+    // (Under the scores too: they roll, as before.)
+    const o = toolOverlay(app.live);
+    if (o?.kind === 'dice') return rollDice(app.live, session, lastDice);
+    // (Something else up with a score card left: the check asks about it first, as Esc's does.)
+    if (scoreCardsLeft(o, session).length && mainNow?.id === 'tool') return goOn('esc', mainNow);
+    openDice(app.live, lastDice);
+    announce(`🎲 ${lastDice.name} up: D rolls them`);
   }
 
   /** W (and the stage's menu): spin the wheel on screen (a partner clue's on PARTNER UP!), else the first saved one. */

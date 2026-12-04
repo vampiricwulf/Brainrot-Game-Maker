@@ -47,7 +47,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | Key | Action |
 |---|---|
 | `T` / `Shift+T` | Start or pause the countdown / 10 more seconds |
-| `D` | 🎲 Roll! (then ↻ Roll again): the dice on screen, or the last dice again (board games: the round's own dice) |
+| `D` | 🎲 Roll! (then ↻ Roll again): the dice on screen; with none up, the first `D` puts the last dice up ready and `D` again rolls them (board games: the round's own dice) |
 | `W` | Wheel (on a partner clue: spin for a partner) |
 | `O` | 🏁 Roll-off: who picks on a board, who goes first in a board game (on a tie for first at the end: 🏁 Roll-off for the win; in a buzzer tie: 🏁 Roll-off: who answers) |
 | `S` | 📊 Scoreboard on screen, or off it again (it has no button on the tools row), with 📋 Copy standings |

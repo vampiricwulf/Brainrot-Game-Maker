@@ -164,7 +164,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
   {
     title: 'Tools and media',
     keys: [
-      ['D', '🎲 Roll! (then ↻ Roll again): the dice on screen, or the last dice again (board games: the round’s own dice)'],
+      [
+        'D',
+        '🎲 Roll! (then ↻ Roll again): the dice on screen; with none up the first D puts the last dice up ready, and D again rolls them (board games: the round’s own dice)',
+      ],
       ['W', '🎡 Spin! (then ↻ Spin again): the wheel on screen, or open the first saved wheel (none saved: 🎡 Wheel makes a quick one)'],
       [
         'N with a tool on screen',
