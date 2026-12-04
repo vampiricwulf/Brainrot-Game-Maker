@@ -14,6 +14,7 @@ import {
 } from '../../lib/model';
 import { addScreenBeside, ensureWorld, newRpgRound, splitParty } from '../../lib/rpg';
 import { goToRound, newSession, score } from '../../lib/session';
+import { panelViewer } from '../../lib/visibility';
 import { newStatField, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
 import {
   addLive,
@@ -55,6 +56,10 @@ import {
   setObjectShown,
   showItems,
   shortList,
+  tokenMenu,
+  tokenQuestion,
+  type TokenAskReq,
+  type TokenMenuCtx,
   splitOff,
   START_FIRST,
   staysWords,
@@ -919,6 +924,181 @@ describe('± on a token (the card, the plates’ chips, the stage’s menu, a pl
     expect(counterChips(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss']);
     game.settings.plates = 'none';
     expect(counterChips(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss']);
+  });
+});
+
+describe('one token menu: the same lines in the same order from every home', () => {
+  function stocked() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cy'].map((name, i) => ({ id: `p${i}`, name, color: '#e6194b' }));
+    game.statFields = [
+      { ...newStatField('Tickets'), id: 'tix', symbol: '🎟', start: 2 },
+      { ...newStatField('Helmet'), id: 'helmet', symbol: '⛑', min: 0, audience: 'sheet', spendCost: 0, wearable: { slot: 'head' } },
+      { ...newStatField('Cursed ring'), id: 'ring', min: 0, audience: 'hidden', start: 1, onUse: [{ id: 'u', do: 'note', text: 'Boo' }] },
+      { ...newStatField('Crown'), id: 'crown', min: 0, unique: true },
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', start: 100, symbol: '🏦' },
+    ];
+    const session = newSession(game);
+    const f = Object.fromEntries(game.statFields.map((x) => [x.id, x])) as Record<string, StatField>;
+    setStat(session, 'p0', f.helmet, 2);
+    setStat(session, 'p1', f.crown, 1);
+    const asked: TokenAskReq[] = [];
+    const said: string[] = [];
+    const ctx = (oneWindow = false, more: Partial<TokenMenuCtx> = {}): TokenMenuCtx => ({
+      viewer: panelViewer(oneWindow),
+      oneWindow,
+      home: 'card',
+      selected: [],
+      ask: (a) => asked.push(a),
+      say: (t) => said.push(t),
+      ...more,
+    });
+    return { game, session, f, asked, said, ctx };
+  }
+  const lines = (menu: ReturnType<typeof tokenMenu>) => menu.map((m) => ('heading' in m ? `# ${m.heading}` : 'label' in m ? m.label : '—'));
+  const press = (menu: ReturnType<typeof tokenMenu>, label: string) =>
+    (menu.find((m) => 'label' in m && m.label === label) as { onclick: () => void }).onclick();
+
+  it('a player’s token: − 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to each other player, 👁 Show on the plates', () => {
+    const { game, session, f, ctx } = stocked();
+    expect(lines(tokenMenu(game, session, f.tix, 'p0', ctx()))).toEqual([
+      '# 🎟 Tickets',
+      '− 1',
+      '＋ 1',
+      '✎ Set…',
+      '—',
+      '▶ Spend 1',
+      '—',
+      'Give to Bob…',
+      'Give to Cy…',
+      '—',
+      '👁 Show on the plates',
+    ]);
+    // (⬇ Drop here where they stand on an RPG screen.)
+    expect(lines(tokenMenu(game, session, f.tix, 'p0', ctx(false, { pos: true })))).toContain('⬇ Drop here');
+  });
+
+  it('each line is one step or asks its home: − 1 / ＋ 1 at once, ✎ Set… and Give to… (more than one) ask, ▶ Spend never asks', () => {
+    const { game, session, f, asked, ctx } = stocked();
+    press(tokenMenu(game, session, f.tix, 'p0', ctx()), '＋ 1');
+    expect(statNumber(game, session, 'p0', f.tix)).toBe(3);
+    press(tokenMenu(game, session, f.tix, 'p0', ctx()), '✎ Set…');
+    press(tokenMenu(game, session, f.tix, 'p0', ctx()), 'Give to Bob…');
+    expect(asked).toEqual([
+      { what: 'set', field: 'tix', player: 'p0' },
+      { what: 'give', field: 'tix', player: 'p0', to: 'p1' },
+    ]);
+    const steps = session.actionLog?.length ?? 0;
+    press(tokenMenu(game, session, f.tix, 'p0', ctx()), '▶ Spend 1');
+    expect(statNumber(game, session, 'p0', f.tix)).toBe(2);
+    expect(session.actionLog).toHaveLength(steps + 1);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('kept gear: ▶ Use only when spending it does something; Wear and Take off, greyed by how many are worn', () => {
+    const { game, session, f, ctx } = stocked();
+    const menu = tokenMenu(game, session, f.helmet, 'p0', ctx());
+    expect(lines(menu)).toEqual([
+      '# ⛑ Helmet',
+      '− 1',
+      '＋ 1',
+      '✎ Set…',
+      '—',
+      'Wear',
+      'Take off',
+      '—',
+      'Give to Bob…',
+      'Give to Cy…',
+      '—',
+      '👁 Show on the plates',
+    ]);
+    expect(menu.filter((m) => 'label' in m && m.disabled).map((m) => ('label' in m ? m.label : ''))).toEqual(['Take off']);
+    f.helmet.onUse = [{ id: 'u2', do: 'note', text: 'Clang' }];
+    expect(lines(tokenMenu(game, session, f.helmet, 'p0', ctx()))).toContain('▶ Use');
+  });
+
+  it('masked (one window): “🔒 Token 1”, the same lines whatever kind it is, nothing greyed, and nowhere its name', () => {
+    const { game, session, f, ctx } = stocked();
+    const menu = tokenMenu(game, session, f.ring, 'p0', ctx(true));
+    expect(lines(menu)).toEqual([
+      '# 🔒 Token 1',
+      '− 1',
+      '＋ 1',
+      '✎ Set…',
+      '—',
+      '▶ Spend or use',
+      'Wear',
+      'Take off',
+      '—',
+      'Give to Bob…',
+      'Give to Cy…',
+      '—',
+      '👁 Show on the plates',
+    ]);
+    expect(menu.some((m) => 'label' in m && m.disabled)).toBe(false);
+    expect(JSON.stringify(menu)).not.toMatch(/Cursed|ring/);
+    // (None held: the same lines, still nothing greyed.)
+    setStat(session, 'p0', f.ring, 0);
+    const none = tokenMenu(game, session, f.ring, 'p0', ctx(true));
+    expect(lines(none)).toEqual(lines(menu));
+    expect(none.some((m) => 'label' in m && m.disabled)).toBe(false);
+    // (With an audience window, the host sees its name.)
+    expect(lines(tokenMenu(game, session, f.ring, 'p0', ctx()))[0]).toBe('# Cursed ring');
+  });
+
+  it('one of a kind someone else holds: ＋ 1 asks to move it, never a second one', () => {
+    const { game, session, f, asked, ctx } = stocked();
+    press(tokenMenu(game, session, f.crown, 'p0', ctx()), '＋ 1');
+    expect(asked).toEqual([{ what: 'move', field: 'crown', player: 'p0', from: 'p1', text: expect.stringContaining('Bob') }]);
+    expect(statNumber(game, session, 'p0', f.crown)).toBe(0);
+    const q = tokenQuestion(game, session, asked[0], { viewer: panelViewer(false), oneWindow: false, home: 'card' })!;
+    expect(q.ok).toBe('Move');
+    q.onok('');
+    expect([statNumber(game, session, 'p0', f.crown), statNumber(game, session, 'p1', f.crown)]).toEqual([1, 0]);
+  });
+
+  it('a game’s token (the owner matrix): only − 1 · ＋ 1 · ✎ Set… · 👁, and none for a 🔒 one in one window', () => {
+    const { game, session, f, ctx } = stocked();
+    expect(lines(tokenMenu(game, session, f.pot, GAME_OWNER, ctx(false, { home: 'strip' })))).toEqual([
+      '# 🏦 Pot',
+      '− 1',
+      '＋ 1',
+      '✎ Set…',
+      '👁 Show on the plates',
+    ]);
+    f.pot.audience = 'hidden';
+    expect(tokenMenu(game, session, f.pot, GAME_OWNER, ctx(true, { home: 'strip' }))).toEqual([]);
+  });
+
+  it('“Nothing but the score”: no 👁 unless it’s shown already', () => {
+    const { game, session, f, ctx } = stocked();
+    game.settings.plates = 'none';
+    expect(lines(tokenMenu(game, session, f.tix, 'p0', ctx()))).not.toContain('👁 Show on the plates');
+    session.shown = { tix: true };
+    expect(lines(tokenMenu(game, session, f.tix, 'p0', ctx()))).toContain('Hide from the plates');
+  });
+
+  it('its questions: never the value it has, a 🔒 one named as the menu names it; the card asks numbers in a spin box', () => {
+    const { game, session, ctx } = stocked();
+    const { viewer, oneWindow } = ctx(true);
+    const set = tokenQuestion(game, session, { what: 'set', field: 'ring', player: 'p0' }, { viewer, oneWindow, home: 'card' })!;
+    expect([set.text, set.field, set.number, set.value]).toEqual(['Ann’s new 🔒 Token 1:', 'Ann’s 🔒 Token 1', true, undefined]);
+    expect(tokenQuestion(game, session, { what: 'set', field: 'tix', player: 'p0' }, { viewer, oneWindow, home: 'strip' })!.number).toBe(false);
+    expect(tokenQuestion(game, session, { what: 'set', field: 'pot', player: GAME_OWNER }, { viewer, oneWindow, home: 'strip' })!.text).toBe(
+      '🏦 Pot’s new value:',
+    );
+    const give = tokenQuestion(game, session, { what: 'give', field: 'ring', player: 'p0', to: 'p1' }, { viewer, oneWindow, home: 'strip' })!;
+    expect([give.text, give.number, give.value]).toEqual(['How many 🔒 Token 1 does Ann give Bob?', true, '1']);
+    set.onok('5');
+    expect(
+      statNumber(
+        game,
+        session,
+        'p0',
+        game.statFields!.find((x) => x.id === 'ring')!,
+      ),
+    ).toBe(5);
+    expect(tokenQuestion(game, session, { what: 'set', field: 'ring', player: 'zz' }, { viewer, oneWindow, home: 'card' })).toBeNull();
   });
 });
 

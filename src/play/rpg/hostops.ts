@@ -47,6 +47,7 @@ import { bounds, catchable, type Box } from '../../lib/layers';
 import { applyScore, nameList, score } from '../../lib/session';
 import { addStat, clampStat, formatStat, lastAction, logged, setStat, counterName, gameFields, statNumber, stepText, tokenMax } from '../../lib/toolset';
 import {
+  chipFacts,
   dropToken,
   fullWords,
   giveToken,
@@ -56,18 +57,27 @@ import {
   setShown,
   setToken,
   shownLabel,
+  spendLabel,
   spendToken,
   takeToken,
+  tokenCount,
   tokenHeading,
   tokenOf,
   tokenRoom,
   tokenWords,
+  uniqueOffer,
   uniqueSkip,
+  unwearToken,
+  wearToken,
+  wornCount,
 } from '../../lib/tokens';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
 import { describeAction, needsPlayers, runAction, type CardOffer, type RunContext } from '../../lib/actions';
-import { authored, HOST_VIEWER, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
+import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
+import { boardNow } from '../boardgame/bgops';
+import { teamsOn } from '../../lib/buzz';
+import { buzzerOn } from '../../lib/remote.svelte';
 import { offerIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
@@ -1205,6 +1215,202 @@ export function counterMenu(game: Game, session: Session, f: StatField, oneWindo
   const t = tokenOf(game, session, f.id) ?? f;
   if (t.type !== 'number' || !statSeenBy(t, panelViewer(oneWindow), GAME_OWNER)) return [];
   return counterVerbs(game, session, t, GAME_OWNER, panelViewer(oneWindow), set, true);
+}
+
+// ---------- One token menu (👥 Players' chip, a plate's token, a player's menu, a game plate, the 🏦 chip) ----------
+
+/**
+ * What a token's menu asks its home for (the card under the chip in 👥 Players, or the host panel's strip): its new
+ * value (✎ Set…), how many to give or drop (with more than one, or a masked one), or moving a one-of-a-kind token from
+ * whoever holds it (＋ 1). `player`: whose token (GAME_OWNER for a game's or an opponent's). ▶ Spend never asks.
+ */
+export type TokenAskReq =
+  | { what: 'set'; field: string; player: string }
+  | { what: 'give'; field: string; player: string; to: string }
+  | { what: 'drop'; field: string; player: string }
+  | { what: 'move'; field: string; player: string; from: string; text: string };
+
+/** Where a token's menu was opened, and how it asks. */
+export interface TokenMenuCtx {
+  /**
+   * Who reads what the menu says: in one window the viewers (the panel's on stream), but while the card's 🫣 Peek is
+   * held; with an audience window the host.
+   */
+  viewer: Viewer;
+  /** One window: a step's words never name a 🔒 token. */
+  oneWindow: boolean;
+  /** Its home's way of asking (the card under the chip, or the panel's strip). */
+  ask: (a: TokenAskReq) => void;
+  /** Where the asks show: under the chip ('card'), or in the host panel's strip. */
+  home: 'card' | 'strip';
+  /** They stand on an RPG screen: ⬇ Drop here. */
+  pos?: boolean;
+  /** The host panel's selection (spending one can be for them). */
+  selected: string[];
+  /** What a step says, told to the host (left out: a toast). */
+  say?: (text: string) => void;
+}
+
+/**
+ * A token's name as its menu and its questions say it: in one window a 🔒 one is "🔒 Token 2" (`viewer` doesn't see
+ * it), else its heading ("🎟 Tickets", "The Boss: HP").
+ */
+function tokenLabel(game: Game, session: Session, f: StatField, who: string, viewer: Viewer): string {
+  return maskedTokenLabel(liveGame(game, session), f, viewer, who === GAME_OWNER ? counterHeading(f) : tokenHeading(f), who === GAME_OWNER ? undefined : who);
+}
+
+/**
+ * The one token menu, the same lines in the same order from every home: its name (in one window a 🔒 one "🔒 Token
+ * 2"); − 1 · ＋ 1 · ✎ Set…; ▶ Spend 1 (▶ Use for kept gear; masked: ▶ Spend or use); Wear / Take off; Give to Bob (with
+ * more than one, or masked: Give to Bob…, asking how many); ⬇ Drop here (an RPG round); 👁 Show on the plates / Hide
+ * from the plates. A game's or an opponent's token (`who` GAME_OWNER) has only − 1 · ＋ 1 · ✎ Set… · 👁, and none at
+ * all for a 🔒 one in one window. Never its value, and for a masked one nothing greyed or worded by it (chipFacts):
+ * the same lines whatever kind it is. Each is one step; ▶ Spend never asks (Ctrl+Z takes it back).
+ */
+export function tokenMenu(game: Game, session: Session, field: StatField, who: string, ctx: TokenMenuCtx): MenuEntry[] {
+  const f = tokenOf(game, session, field.id) ?? field;
+  if (f.type !== 'number') return [];
+  const game1 = who === GAME_OWNER;
+  const { viewer } = ctx;
+  const hid = !statSeenBy(f, viewer, game1 ? GAME_OWNER : who);
+  if (game1 && hid) return [];
+  const p = game1 ? undefined : session.players.find((x) => x.id === who);
+  if (!game1 && !p) return [];
+  const label = tokenLabel(game, session, f, who, viewer);
+  const say = (text: string | null) => text && (ctx.say ? ctx.say(text) : toast(text, 3000));
+  const bump = (d: number) => () => {
+    // One of a kind someone else holds: ＋ 1 asks to move it to them (one step), never a second one.
+    const offer = d > 0 && !game1 ? uniqueOffer(game, session, f, who, viewer) : null;
+    if (offer) return ctx.ask({ what: 'move', field: f.id, player: who, from: offer.from, text: offer.text });
+    say(bumpStat(game, session, who, f, d, viewer));
+  };
+  const counts: MenuItem[] = [
+    { label: '− 1', hint: `One less (${label})`, onclick: bump(-1) },
+    { label: '＋ 1', hint: `One more (${label})`, onclick: bump(1) },
+    {
+      label: '✎ Set…',
+      hint: ctx.home === 'card' ? 'Its new value, asked here' : 'Its new value, asked in the host panel',
+      onclick: () => ctx.ask({ what: 'set', field: f.id, player: who }),
+    },
+  ];
+  if (game1) return [{ heading: label }, ...counts, ...showItems(game, session, f.id)];
+  const name = p!.name;
+  const k = chipFacts(tokenCount(game, session, who, f), wornCount(liveGame(game, session), session, who, f), hid, !!f.unique);
+  const spend = () => say(spendNow(game, session, who, f.id, ctx));
+  const now: MenuItem[] = [];
+  // (Any token can be spent: one less, and what it does if anything. Kept gear with nothing to do has no ▶ Use. A masked
+  // one: the same lines whatever kind it is, so the menu doesn't say whether it's kept, worn or what one costs.)
+  if (hid) now.push({ label: '▶ Spend or use', onclick: spend });
+  else if (f.onUse?.length || (f.spendCost ?? 1) > 0) now.push({ label: spendLabel(f), disabled: k.none, onclick: spend });
+  if (f.wearable || hid)
+    now.push(
+      {
+        label: 'Wear',
+        disabled: k.allWorn,
+        onclick: () => say(wearToken(game, session, who, f) ? null : hid ? 'Nothing changed' : `${name} has none to wear`),
+      },
+      {
+        label: 'Take off',
+        disabled: k.noneWorn,
+        onclick: () => say(unwearToken(game, session, who, f) ? null : hid ? 'Nothing changed' : `${name} wears none`),
+      },
+    );
+  const move: MenuItem[] = [
+    ...session.players
+      .filter((o) => o.id !== who)
+      .map((o) => ({
+        label: `Give to ${o.name}${k.many ? '…' : ''}`,
+        disabled: k.none,
+        onclick: () => (k.many ? ctx.ask({ what: 'give', field: f.id, player: who, to: o.id }) : say(giveTo(game, session, who, o.id, f.id, 1, ctx.oneWindow))),
+      })),
+    ...(ctx.pos
+      ? [
+          {
+            label: '⬇ Drop here',
+            disabled: k.none,
+            hint: 'A pile on their screen, anyone can pick it up',
+            onclick: () =>
+              k.many ? ctx.ask({ what: 'drop', field: f.id, player: who }) : say(dropHere(game, session, who, f.id, 1, undefined, ctx.oneWindow)),
+          },
+        ]
+      : []),
+  ];
+  return menuOf({ heading: label, now: counts, verbs: now, move, extras: showItems(game, session, f.id) });
+}
+
+/**
+ * ▶ Spend (or use) one of player `who`'s token `tokenId`, from wherever it's asked for (a token's menu, a player's
+ * menu): one step, never asked first (Ctrl+Z takes it back). Returns what to tell the host.
+ */
+export function spendNow(
+  game: Game,
+  session: Session,
+  who: string,
+  tokenId: string,
+  o: { viewer: Viewer; oneWindow: boolean; selected: string[] },
+): string | null {
+  const teams = buzzerOn(game.settings) && teamsOn(game.settings);
+  const { world, st } = rpgNow(game, session);
+  const { round: board, bs } = boardNow(game, session);
+  return useToken(game, session, who, tokenId, { world, st, board, bs, hide: o.oneWindow, selected: o.selected, teams, viewer: o.viewer });
+}
+
+/** A token question as its home shows it (InlineAsk's words): `onok` gets what was typed and returns what to say. */
+export interface TokenQuestion {
+  text: string;
+  field?: string;
+  number?: boolean;
+  value?: string;
+  ok: string;
+  onok: (typed: string) => string | null;
+}
+
+/**
+ * What a token's menu asks (TokenAskReq), in its home's words: never the value it has (in one window the panel is on
+ * stream; the ✎ Set box is for the new one), a 🔒 token named as the menu names it. Null once the player or the token
+ * is gone. The card asks for numbers in a spin box; the strip's ✎ Set… box is a text box, as it always was.
+ */
+export function tokenQuestion(game: Game, session: Session, a: TokenAskReq, ctx: Pick<TokenMenuCtx, 'viewer' | 'oneWindow' | 'home'>): TokenQuestion | null {
+  const f = tokenOf(game, session, a.field);
+  const game1 = a.player === GAME_OWNER;
+  const who = game1 ? undefined : session.players.find((p) => p.id === a.player);
+  if (!f || (!game1 && !who)) return null;
+  const nm = tokenLabel(game, session, f, a.player, ctx.viewer);
+  const howMany = (typed: string) => Math.max(1, Math.round(Number(typed)) || 1);
+  switch (a.what) {
+    case 'set':
+      return {
+        text: who ? `${who.name}’s new ${nm}:` : `${nm}’s new value:`,
+        field: who ? `${who.name}’s ${nm}` : nm,
+        number: ctx.home === 'card',
+        ok: '✎ Set',
+        onok: (v) => (v.trim() && Number.isFinite(Number(v)) ? setStatNow(game, session, a.player, f, Number(v), ctx.viewer) : null),
+      };
+    case 'give': {
+      const to = session.players.find((x) => x.id === a.to);
+      if (!to || !who) return null;
+      return {
+        text: `How many ${nm} does ${who.name} give ${to.name}?`,
+        field: 'How many',
+        number: true,
+        value: '1',
+        ok: 'Give',
+        onok: (v) => giveTo(game, session, a.player, a.to, f.id, howMany(v), ctx.oneWindow),
+      };
+    }
+    case 'drop':
+      if (!who) return null;
+      return {
+        text: `How many ${nm} does ${who.name} drop here?`,
+        field: 'How many',
+        number: true,
+        value: '1',
+        ok: '⬇ Drop',
+        onok: (v) => dropHere(game, session, a.player, f.id, howMany(v), undefined, ctx.oneWindow),
+      };
+    case 'move':
+      return { text: a.text, ok: 'Move', onok: () => moveToken(game, session, a.from, a.player, f, 1, ctx.viewer) };
+  }
 }
 
 // ---------- ▶ Spend a token (a player's card, a player's menu), in every round ----------

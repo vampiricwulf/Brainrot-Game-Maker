@@ -1089,8 +1089,8 @@ try {
     await annCard.getByRole('button', { name: 'Potion: more' }).click();
     const potMenu = await menuLines(page);
     assert(
-      potMenu[0] === '# Potion' && potMenu.includes('▶ Spend 1') && potMenu.includes('Give to Bob') && potMenu.includes('Set…'),
-      `its chip’s menu: ▶ Spend 1, Give to…, Set… (${potMenu})`,
+      potMenu.slice(0, 4).join('|') === '# Potion|− 1|＋ 1|✎ Set…' && potMenu.includes('▶ Spend 1') && potMenu.includes('Give to Bob'),
+      `its chip’s menu is the one token menu: − 1 · ＋ 1 · ✎ Set… first, then ▶ Spend 1, Give to… (${potMenu})`,
     );
     await openMenu(page).getByRole('menuitem', { name: '▶ Spend 1' }).click();
     const spent = await until(async () => (await plateChip(0, 'i_potion')) === '' && (await plateChip(0, 'f_tix')) === '🎟 4', 5000);
@@ -1102,15 +1102,19 @@ try {
     await page.keyboard.press('Control+z');
     const unspent = await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 1' && (await plateChip(0, 'f_tix')) === '🎟 2', 5000);
     assert(unspent, `one Ctrl+Z takes the spend back whole: Potion 1 and 🎟 2 (${await chipsOf(0)})`);
-    // Set… from its chip's menu: asked on her card, then it's that many.
+    // ✎ Set… from its chip's menu: asked on her card, then it's that many.
     const again = await openPlayers();
     const card = again.getByRole('group', { name: "Ann's card" });
     await card.getByRole('button', { name: 'Potion: more' }).click();
-    await openMenu(page).getByRole('menuitem', { name: 'Set…', exact: true }).click();
+    await openMenu(page).getByRole('menuitem', { name: '✎ Set…', exact: true }).click();
     await card.locator('[data-ask] input').fill('3');
     await answerAsk(card, '✎ Set');
     const setTo = await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 3', 5000);
-    assert(setTo, `Set… 3 from the chip’s menu: “Potion 3” on her plate (${await chipsOf(0)}; page errors: ${errors.join('; ') || 'none'})`);
+    assert(setTo, `✎ Set… 3 from the chip’s menu: “Potion 3” on her plate (${await chipsOf(0)}; page errors: ${errors.join('; ') || 'none'})`);
+    // (Its menu's ＋ 1 is the chip's ＋: one more, as one step.)
+    await card.getByRole('button', { name: 'Potion: more' }).click();
+    await openMenu(page).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
+    assert(await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 4', 5000), `＋ 1 from the chip’s menu: “Potion 4” (${await chipsOf(0)})`);
     await closePlayers();
   }
 

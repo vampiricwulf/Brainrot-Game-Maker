@@ -117,6 +117,8 @@ export const RENAMED: [string, string][] = [
   // (PARTNER UP!: one wording in every menu and the check (the old names are examples; the new ones as the rows say them).)
   ['🤝 Make … the partner', 'Make Bob the partner'],
   ['🤝 … plays it alone (Solo)', 'Ann plays it alone (Solo)'],
+  // (One token menu: a chip's Set… is ✎ Set…, as everywhere else.)
+  ['✎ Set…', 'Set…'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

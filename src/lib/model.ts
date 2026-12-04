@@ -1636,7 +1636,7 @@ export interface StatField {
   price?: number;
   /** It can be worn, and how it looks on the avatar. */
   wearable?: Wearable;
-  /** "Spending one does…": what ▶ Spend runs (always confirmed by the host). */
+  /** "Spending one does…": what ▶ Spend runs (never asked first: Ctrl+Z takes it back). */
   onUse?: Action[];
   /** How many one spend costs (left out: 1). 0: it's kept (worn gear's ▶ Use). */
   spendCost?: number;

@@ -18,7 +18,7 @@ import { chipShown, heldTokens, liveGame, maskedTokenLabel, spendLabel, tokenCou
 import { panelViewer, statSeenBy } from '../lib/visibility';
 import { buzzerOn } from '../lib/remote.svelte';
 import { boardNow, sendNow, setTurn } from './boardgame/bgops';
-import { counterRow, joinPartyNow, rpgNow, splitOff, useToken } from './rpg/hostops';
+import { counterRow, joinPartyNow, rpgNow, spendNow, splitOff } from './rpg/hostops';
 import { openShop } from './host/shopops';
 
 /** What the menu needs from the host's screen. */
@@ -397,19 +397,11 @@ function useItems(h: PlayerMenuHost, id: string): MenuEntry[] {
     .slice(0, USE_LINES)
     .map((f) => ({
       label: `${masked(f) ? '▶ Spend or use' : spendLabel(f)} ${maskedTokenLabel(live, f, viewer, tokenHeading(f), id)}`,
-      onclick: () => spendNow(h, id, f.id),
+      onclick: () => {
+        const said = spendNow(game, session, id, f.id, { viewer, oneWindow: !!h.oneWindow, selected: h.selected });
+        if (said) toast(said, 3000);
+      },
     }));
-}
-
-/** ▶ Spend (or use) one of player `id`'s token `fieldId`, as its card's ▶ Spend: one step, and what it says, toasted. */
-function spendNow(h: Pick<PlayerMenuHost, 'game' | 'session' | 'selected' | 'oneWindow'>, id: string, fieldId: string): void {
-  const { game, session } = h;
-  const teams = buzzerOn(game.settings) && teamsOn(game.settings);
-  const { world, st } = rpgNow(game, session);
-  const { round: board, bs } = boardNow(game, session);
-  const viewer = panelViewer(!!h.oneWindow);
-  const said = useToken(game, session, id, fieldId, { world, st, board, bs, hide: !!h.oneWindow, selected: h.selected, teams, viewer });
-  if (said) toast(said, 3000);
 }
 
 // ---------- The round's extras ----------

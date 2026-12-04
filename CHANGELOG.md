@@ -73,6 +73,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The 🏦 chip on the tools row always lists every game token (the Pot, a boss's HP), whether or not its plate is on the stage, so it no longer comes and goes; ❔ Help's keys list and What moved lately say so (3892997e, 060f07af).
 - S puts 📊 Standings on screen (it was the Scoreboard, headed Scores); removing a player says their points leave the standings (296a9a8d).
 - **▶ Spend** never asks first, from a token chip's menu or a player's menu (▶ Use, and in one window ▶ Spend or use 🔒 Token N, too): it's one step `Ctrl+Z` takes back.
+- A token chip's menu in 👥 Players is the one token menu: it starts with **− 1** · **＋ 1** · **✎ Set…** (its Set… reads ✎ Set…, as everywhere else), then ▶ Spend 1, Wear / Take off, Give to…, ⬇ Drop here and 👁 Show on the plates.
 
 ### Fixed
 

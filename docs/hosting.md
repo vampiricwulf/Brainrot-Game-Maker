@@ -400,10 +400,11 @@ The tools row works at any time, in any round:
   theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, and **Convert** turns score into any
   token the players hold (or back) for the players you pick, as one step.
 - **Tokens** are anything a player has a count of: 🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, 🍄 Mario.
-  Each player's card has a row of token chips, each with − and ＋. A chip's menu has **▶ Spend 1** (what spending one
-  does, as the author set it: always shown to you first; worn gear that isn't used up says **▶ Use**), **Wear** /
-  **Take off**, **Give to Bob** (one for each other player), **⬇ Drop here** (in an RPG round: it becomes a pile on
-  the screen), **Set…** and **👁 Show on the plates** / **Hide from the plates**. **＋ Token…** gives one from the game's list, or makes one up
+  Each player's card has a row of token chips, each with − and ＋. A chip's menu (right-click it, or its ▾) is the one
+  token menu: **− 1**, **＋ 1** and **✎ Set…** (its new value, asked under the chip), **▶ Spend 1** (what spending one
+  does, as the author set it, at once: it never asks, `Ctrl+Z` takes it back; worn gear that isn't used up says
+  **▶ Use**), **Wear** / **Take off**, **Give to Bob** (one for each other player), **⬇ Drop here** (in an RPG round: it
+  becomes a pile on the screen) and **👁 Show on the plates** / **Hide from the plates**. **＋ Token…** gives one from the game's list, or makes one up
   for this show only. Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
   the whole game) shows ✔ or —; ＋ or a drag to someone else asks "Bob has Mario: move to Ann?". Spending one that turns
   out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
