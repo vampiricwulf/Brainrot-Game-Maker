@@ -2598,10 +2598,14 @@
   }
 
   /**
-   * The score cards a close was held back for (the next close goes ahead without them). Esc's and the menu's: the blue
-   * button's step (`asked`) went through the check already.
+   * The score cards ▦ Done was held back for (the next Done goes ahead without them: partner.svelte.ts `back`).
    */
   let cardsAsked = '';
+  /**
+   * What's over the stage goes: Esc's, a tool box's ✕ and the menu's. With a score effect not given it asks in the check
+   * as the blue button does (`goOn('esc')`: only that, and Esc again there is "… without it"); `asked`: the blue
+   * button's step, which went through the check already.
+   */
   function closeOverlay(asked = false): void {
     const o = app.live.overlay;
     // The scores over a wheel, dice or a pop-up: closing them shows it again (its result and score card are still to come).
@@ -2609,15 +2613,10 @@
     // Still spinning or rolling: it lands first (on stream, then its score effect), as W, D and a click wait. (Not the
     // roll-off or the partner wheel: closed early, they apply their result below.)
     if (((o?.kind === 'wheel' && !o.partnerFor) || o?.kind === 'dice') && toolBusy()) return;
-    // A score effect that landed on stream, neither confirmed nor skipped: the first Esc says so, a second one closes
-    // without it. (The blue button and a click on the stage ask in the check.)
+    // A score effect that landed on stream, neither confirmed nor skipped: Esc asks in the check, as the blue button
+    // does. With the controls hidden in one window it holds (the pill pulses), so it's never lost unseen.
     // (Strictly true: a click handler passes its event.)
-    const left = asked === true ? '' : scoreCardsLeft(o, session).join();
-    if (left && left !== cardsAsked) {
-      cardsAsked = left;
-      return hint('Score effect not given yet: Confirm or Skip it (Esc again closes without it)');
-    }
-    cardsAsked = '';
+    if (asked !== true && mainNow?.id === 'tool' && scoreCardsLeft(o, session).length) return goOn('esc', mainNow);
     // The result was decided up front, so closing early (skipping the animation) still sets the picker.
     if (o?.kind === 'rolloff') rollOffResult(session, o);
     // (The partner wheel's too: its landing is the partner. The keys go to the blue button, Show question ▶, not to the

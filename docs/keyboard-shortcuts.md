@@ -130,7 +130,7 @@ When the blue button finds something left to do, it opens a small card (the chec
 | `Enter` | The fix marked ⏎ |
 | `Shift+Enter` | The fix marked ⇧⏎ |
 | `N` | Go on anyway (except into an answer: use `R`) |
-| `Esc` | Not yet |
+| `Esc` | Not yet (in a check `Esc` opened, on a wheel's or dice's score effect not given: go on without it) |
 | `W` `D` `U` `O` `C` `X` `T` | The fix that shows that key |
 
 `1`–`9`, `Space` and the media keys work as usual with the check open. `?`, `L`, `A`, `H` and `Ctrl+Z` close it first.

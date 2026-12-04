@@ -136,6 +136,9 @@ small card opens in the panel with a button to fix each one.
 - `Enter` does the suggested fix.
 - `N` again goes on anyway (except into an answer: press `R` for that).
 - `Esc` is **Not yet**.
+- `Esc` on a wheel or dice whose score effect isn't given yet asks in the check too, about that only: `Esc` again
+  there goes on without it. With the controls hidden in one window nothing on stream changes (the pill pulses, and
+  `Esc` or `N` again only pulse it): `H` shows the check.
 - `Shift`+click on the blue button skips the check.
 - "Don't ask about … again this game" turns one kind of check off. The keys window (`?`) lists what's off, with
   **Ask again**.
@@ -416,7 +419,7 @@ The tools row works at any time, in any round:
   tools row, with its value; click it for each one's **− 1**, **＋ 1**, **✎ Set…** and **👁 Show on the plates**. All
   of them are also on 👥 Players' **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
 
-`Esc` puts a tool away. **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
+`Esc` puts a tool away (with its score effect not given, it asks in the check first). **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
 words are yours: 📺 On stream before the game; the button's tooltip quotes them); the countdown and any video wait under it.
 So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the
 cover comes off the buzzers open afresh.

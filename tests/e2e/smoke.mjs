@@ -1321,10 +1321,19 @@ for (const name of ['Skip', 'Confirm']) {
   const why = await boxHasAction(page.locator('.ac'), name);
   assert(!why, `at 1280×720 the score effect's ${name} is in sight as it comes, not under the flow row (${why})`);
 }
-// Esc with its score effect neither confirmed nor skipped: it says so first, and the wheel stays.
+// Esc with its score effect neither confirmed nor skipped: it asks in the check, as the blue button does (Esc again is
+// "▦ Done without it"), and the wheel stays.
 await page.keyboard.press('Escape');
-await page.getByText('Score effect not given yet: Confirm or Skip it (Esc again closes without it)').waitFor();
-assert((await page.locator('.ov .wheel').count()) === 1, 'Esc with the score effect not given yet says so, and the wheel stays');
+await goOnCheck(page).waitFor();
+assert(
+  (await page.locator('.ov .wheel').count()) === 1 &&
+    (await quick(page, '✔ Give').isVisible()) &&
+    (await anyway(page).innerText()).replace(/\s+/g, ' ') === '▦ Done without it Esc again',
+  `Esc with the score effect not given yet asks in the check (✔ Give …, “▦ Done without it” on Esc again), and the wheel stays (${await anyway(page).innerText()})`,
+);
+await goOnCheck(page, { ready: true }).waitFor();
+await notYet(page).click();
+await goOnCheck(page).waitFor({ state: 'detached' });
 await page.locator('.tc .chip', { hasText: 'Player 3' }).first().click();
 await page.locator('.ac').waitFor();
 await page.locator('.ac').getByRole('button', { name: 'Skip' }).click();

@@ -1112,6 +1112,42 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     expect(leftNow(c, st)).toEqual([]);
   });
 
+  it('Esc asks in the check too, about the score effect only; Esc again there is “… without it”; held, it pulses', () => {
+    const { g, s, live, spun } = wheelTile(true, { scoreAction: { kind: 'addPoints', amount: 100 } });
+    // (Not spun yet: Esc never asks about spinning.)
+    const fresh = ctx(g, s, { live });
+    expect([leftNow(fresh, mainStep(fresh)!).map((i) => i.id), asked('esc', leftNow(fresh, mainStep(fresh)!))]).toEqual([['tool'], []]);
+    const at = spun();
+    const c = ctx(g, s, { live, now: at });
+    const st = mainStep(c)!;
+    const items = asked('esc', leftNow(c, st));
+    expect(lines(items)).toEqual([['loss: The wheel’s “+$100” for Ann isn’t given yet.', '✔ Give Ann +$100 ▶ question ⏎ · go']]);
+    // One window with the controls hidden: held (nothing on stream changes); two windows: open.
+    expect([goOnDecision('esc', st, items, true, false), goOnDecision('esc', st, items, true, true), goOnDecision('esc', st, items, false, false)]).toEqual([
+      'hold',
+      'open',
+      'open',
+    ]);
+    const ck: Check = { ...open(st, items), openedBy: 'esc' };
+    expect(teachLine(ck)).toBe('Esc again: Show question without it · Next time: Shift+click on the blue button skips this');
+    // Esc again: “Show question without it”, through the guard (a bounced Esc never takes it); Enter gives it.
+    expect(inside({ key: 'Escape' }, ck, after)).toEqual({ do: 'anyway' });
+    expect(inside({ key: 'Escape' }, ck, ck.at + 10)).toEqual({ do: 'swallow', then: { do: 'anyway' } });
+    expect(swallowSay({ key: 'Escape' }, { do: 'anyway' }, ck)).toBe('Esc again: Show question without it');
+    expect(inside({ key: 'Escape', repeat: true }, ck, after)).toEqual({ do: 'ignore' });
+    expect(inside({ key: 'Enter' }, ck, after)).toMatchObject({ do: 'quick', quick: { label: '✔ Give Ann +$100 ▶ question' } });
+    // Opened by N, Esc is still Not yet.
+    expect(inside({ key: 'Escape' }, open(st, items), after)).toEqual({ do: 'notyet' });
+    // Held: Esc again, N again only pulse the pill (the score effect is never lost unseen); with it given, they go on.
+    const held: Check = { ...ck, held: true };
+    expect([
+      inside({ key: 'Escape' }, held, after),
+      inside({ key: 'n' }, held, after),
+      inside({ key: 'n' }, { ...open(st, items), held: true }, after),
+    ]).toEqual([{ do: 'flash' }, { do: 'flash' }, { do: 'flash' }]);
+    expect(inside({ key: 'Escape' }, { ...held, items: [{ ...items[0], done: '✓' }] }, after)).toEqual({ do: 'step' });
+  });
+
   it('a steal, a swap or nobody to give it to: Choose in the box (⏎ puts the keys on it); its tile has no question: ▶ board', () => {
     const { g, s, live, o, spun } = wheelTile(false, { scoreAction: { kind: 'steal', amount: 50 } });
     const at = spun();

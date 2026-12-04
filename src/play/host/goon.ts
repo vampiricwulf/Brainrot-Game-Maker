@@ -374,8 +374,11 @@ export type GoCtx = {
   act: GoActs;
 };
 
-/** Where going on was asked from. */
-export type GoSource = 'main' | 'shift' | 'n' | 'enter' | 'stage' | 'menu' | 'flow';
+/**
+ * Where going on was asked from. `esc`: Esc (or a tool box's ✕) on a wheel or dice with its score effect not given: it
+ * asks about that only, and a second Esc in it is "… without it".
+ */
+export type GoSource = 'main' | 'shift' | 'n' | 'enter' | 'stage' | 'menu' | 'flow' | 'esc';
 
 /** The open check. */
 export type Check = {
@@ -2188,8 +2191,12 @@ export function goOnDecision(source: GoSource, step: Step, items: LeftItem[], hi
   return 'open';
 }
 
-/** The items the check asks about for this press (Shift+click: the must ones only). */
-export const asked = (source: GoSource, items: LeftItem[]): LeftItem[] => (source === 'shift' ? items.filter((i) => i.must) : items);
+/**
+ * The items the check asks about for this press: Shift+click, the must ones only; Esc, a score effect not given only (a
+ * wheel not spun yet never asks on Esc).
+ */
+export const asked = (source: GoSource, items: LeftItem[]): LeftItem[] =>
+  source === 'shift' ? items.filter((i) => i.must) : source === 'esc' ? items.filter((i) => i.id.startsWith('score:')) : items;
 
 /**
  * The check's items as they are now: the shown ones keep their places (one done elsewhere stays, ticked, its buttons
@@ -2238,18 +2245,23 @@ export function anywayLabel(check: Pick<Check, 'step' | 'items'>): string {
 /** The quiet kinds the check can be told not to ask about again, among what's left. */
 export const quietKinds = (items: LeftItem[]): QuietKind[] => [...new Set(todo(items).flatMap((i) => (i.quiet ? [i.quiet] : [])))];
 
-/** The teach line: the direct keys that skip this next time. */
-export function teachLine(check: Pick<Check, 'step' | 'items'>): string {
+/**
+ * The teach line: the direct keys that skip this next time. Opened by Esc, it says first what Esc again does ("Esc
+ * again: Show question without it").
+ */
+export function teachLine(check: Pick<Check, 'step' | 'items'> & Partial<Pick<Check, 'openedBy'>>): string {
   const parts: string[] = [];
   if (check.step.reveals) parts.push('R reveals at once');
-  // (Not with a score effect left: Esc asks once about it too.)
-  // (Esc on the clue or on what's over the stage, with no card open: on this card Esc is Not yet.)
+  // (Esc on the clue or on what's over the stage, with no card open: on this card Esc is Not yet, or opened by Esc, "…
+  // without it". Not with a score effect left: Esc asks about it too.)
   if (check.step.id === 'done') parts.push('Esc on the clue closes it without asking');
   else if (check.step.id === 'tool' && !todo(check.items).some((i) => i.hold)) parts.push(`Esc on the ${check.step.what ?? 'stage'} goes on without asking`);
   // (Only with a roll or a move left: neither key runs a landing.)
   if (check.step.id === 'turn' && todo(check.items).some((i) => i.id === 'roll' || i.id === 'move')) parts.push('D rolls and Enter moves at once');
   if (!todo(check.items).every((i) => i.must)) parts.push('Shift+click on the blue button skips this');
-  return parts.length ? `Next time: ${parts.join(' · ')}` : '';
+  const next = parts.length ? `Next time: ${parts.join(' · ')}` : '';
+  if (check.openedBy !== 'esc' || !todo(check.items).length) return next;
+  return [`Esc again: ${anywayLabel(check)}`, next].filter(Boolean).join(' · ');
 }
 
 /** A key pressed while the check is open. */
@@ -2282,13 +2294,25 @@ const byKey = (items: LeftItem[], cap: string): Quick | null =>
     .flatMap((i) => i.quick)
     .find((q) => (q.key === cap || q.also === cap) && !q.why) ?? null;
 
-/** What `k` does in `check` at `now`. */
-export function inside(k: KeyIn, check: Pick<Check, 'step' | 'items' | 'at'>, now: number): Inside {
+/** The check as `inside` reads it: who opened it (Esc: a second Esc is "… anyway"), and whether it's held. */
+export type CheckIn = Pick<Check, 'step' | 'items' | 'at'> & Partial<Pick<Check, 'openedBy' | 'held'>>;
+
+/**
+ * What `k` does in `check` at `now`. Held (the controls hidden in one window), a key that would go on "anyway" with a
+ * score effect still to do only pulses the pill: H shows the check, and only its buttons go on without it.
+ */
+export function inside(k: KeyIn, check: CheckIn, now: number): Inside {
+  const r = insideNow(k, check, now);
+  return check.held && r.do === 'anyway' && todo(check.items).some((i) => i.hold) ? { do: 'flash' } : r;
+}
+
+function insideNow(k: KeyIn, check: CheckIn, now: number): Inside {
   if (k.repeat) return { do: 'ignore' };
   const key = k.key.length === 1 ? k.key.toLowerCase() : k.key;
   if (k.ctrl) return key === 'z' || key === 'y' ? { do: 'leave' } : { do: 'ignore' };
-  // Esc is harmless: never held back.
-  if (key === 'Escape' && !k.shift) return { do: 'notyet' };
+  // Esc is harmless: never held back. (In a check Esc opened, Esc again is its "… anyway": through the guard, as N.)
+  const escAgain = key === 'Escape' && !k.shift && check.openedBy === 'esc';
+  if (key === 'Escape' && !k.shift && !escAgain) return { do: 'notyet' };
   if (key === 'Tab') return { do: 'native' };
   if (now - check.at < CHECK_GUARD_MS) {
     const then = inside(k, check, check.at + CHECK_GUARD_MS);
@@ -2317,6 +2341,8 @@ export function inside(k: KeyIn, check: Pick<Check, 'step' | 'items' | 'at'>, no
       if (!check.step.reveals || must) return { do: 'flash', say: 'R: answer the check first, or Esc' };
       return nothing ? { do: 'step' } : { do: 'anyway' };
     case 'Escape':
+      // (Opened by Esc: "… without it", or with nothing left, the step.)
+      if (escAgain) return nothing ? { do: 'step' } : must ? { do: 'flash', say: 'This must be done first: use a button in the check' } : { do: 'anyway' };
       // (Shift+Esc: ↩ Put back where the check offers it, else as outside.)
       return pressed(byKey(check.items, '⇧Esc')) ?? { do: 'leave' };
     case 't':
@@ -2364,7 +2390,7 @@ export const escBounce = (notYetAt: number, now: number, otherAt = 0): boolean =
 /** What the swallowed press would have done, in the status line's words ("N again: ▦ Done anyway: no points"). */
 export function swallowSay(k: KeyIn, then: Inside, check: Pick<Check, 'step' | 'items'>): string {
   const what = then.do === 'quick' ? then.quick.label : then.do === 'anyway' ? anywayLabel(check) : check.step.verb.label;
-  const key = k.key === 'Enter' ? (k.shift ? 'Shift+Enter' : 'Enter') : k.key.length === 1 ? k.key.toUpperCase() : k.key;
+  const key = k.key === 'Enter' ? (k.shift ? 'Shift+Enter' : 'Enter') : k.key === 'Escape' ? 'Esc' : k.key.length === 1 ? k.key.toUpperCase() : k.key;
   return `${key} again: ${what}`;
 }
 

@@ -160,6 +160,38 @@ const gameFile = resultsPath('goon.json');
 writeFileSync(gameFile, JSON.stringify(game));
 const finalFile = resultsPath('goon-final.json');
 writeFileSync(finalFile, JSON.stringify(finalGame));
+/** Ohio's first tile a wheel tile, every slice +$100 to whom it's for: a score effect to give, or lose on Esc. */
+const wheelFile = resultsPath('goon-wheel.json');
+writeFileSync(
+  wheelFile,
+  JSON.stringify({
+    ...game,
+    id: 'g_goon_wheel',
+    rounds: [
+      {
+        ...game.rounds[0],
+        categories: game.rounds[0].categories.map((c, ci) =>
+          ci === 2 ? { ...c, clues: c.clues.map((q, ri) => (ri ? q : { ...q, type: 'wheel', wheelId: 'w_esc' })) } : c,
+        ),
+      },
+    ],
+    wheels: [
+      {
+        id: 'w_esc',
+        name: 'Bonus wheel',
+        spinDurationMs: 800,
+        removeAfterLanding: false,
+        segments: ['Red', 'Blue'].map((label, i) => ({
+          id: `s${i}`,
+          label,
+          color: ['#cc0000', '#0000cc'][i],
+          weight: 1,
+          scoreAction: { kind: 'addPoints', amount: 100 },
+        })),
+      },
+    ],
+  }),
+);
 /** The same Final with a 3-second clock: it runs out (flow 3b). */
 const shortFinalFile = resultsPath('goon-final-short.json');
 writeFileSync(shortFinalFile, JSON.stringify({ ...finalGame, id: 'g_goon_final_short', rounds: [{ ...finalGame.rounds[0], timerSeconds: 3 }] }));
@@ -862,6 +894,54 @@ try {
       (await stageBoxIn(page).locator('[data-slide="answer"]').count()) === 0 && (await playerRowsIn(page).nth(0).locator('.score').innerText()) === '$0',
       'the buzzers never opened: 2 then Enter in the check gives Bob $200 and closes it, the answer still hidden',
     );
+    await ctx.close();
+  }
+  {
+    // One window, the controls hidden, a wheel tile landed with its score effect not given: Esc holds (nothing on stream
+    // changes, the pill pulses), and Esc again, N, N again only pulse it: the wheel stays, its +$100 never lost unseen.
+    // H shows the check, asking about the score effect.
+    const { ctx, page } = await host('esc on a wheel, hidden, one window', undefined, wheelFile);
+    await start(page);
+    await boardIn(stageBoxIn(page)).locator('.tile[data-cat="2"]:not([disabled])').first().click();
+    await stageBoxIn(page).locator('.ov .wheel').waitFor();
+    await page.waitForTimeout(500); // past the double-click guard
+    await page.keyboard.press('w');
+    await page.locator('.ac').waitFor({ timeout: 8000 });
+    const scores = async () => (await playerRowsIn(page).locator('.score').allInnerTexts()).join(' ');
+    const was = await scores();
+    await page.keyboard.press('h');
+    await page.locator('.play > .panel').waitFor({ state: 'detached' });
+    const pulse = page.locator('.show-controls.pulse');
+    /** A key, then the pill pulses again (it stops pulsing first). */
+    const pulsesOn = async (key) => {
+      await pulse.waitFor({ state: 'detached', timeout: 5000 });
+      await page.keyboard.press(key);
+      await pulse.waitFor({ timeout: 2000 });
+    };
+    await pulsesOn('Escape');
+    await page.locator('[data-goon-held]').waitFor();
+    await page.waitForTimeout(700); // past the check's guard: these keys are read, not swallowed
+    await pulsesOn('Escape');
+    await pulsesOn('n');
+    await pulsesOn('n');
+    assert(
+      (await stageBoxIn(page).locator('.ov .wheel').count()) === 1 &&
+        (await page.locator('.play > .panel').count()) === 0 &&
+        (await page.locator('[data-goon-held]').count()) === 1,
+      'one window, the controls hidden: Esc on a landed wheel with its score effect not given holds, and Esc again, N, N only pulse the pill: the wheel stays',
+    );
+    await page.keyboard.press('h');
+    await page.locator('.play > .panel').waitFor();
+    await goOnCheck(page).locator('[data-goon-item^="score:"]').waitFor();
+    assert(
+      (await scores()) === was && (await anyway(page).innerText()).replace(/\s+/g, ' ') === 'Show question without it Esc again',
+      `H shows the panel with the check open in it, asking about the score effect, nothing given meanwhile: Esc again is “Show question without it” (${was} → ${await scores()}; ${await anyway(page).innerText()})`,
+    );
+    await goOnCheck(page, { ready: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await goOnCheck(page).waitFor({ state: 'detached' });
+    await stageBoxIn(page).locator('.ov .wheel').waitFor({ state: 'detached' });
+    assert((await scores()) === was, 'shown, Esc again there goes on without it: the wheel goes, nothing given');
     await ctx.close();
   }
   {

@@ -277,7 +277,11 @@
   </div>
   <div class="foot">
     <div class="row">
-      <button class="ghost" data-notyet onclick={onnotyet}>{CHECK.notYet} <kbd aria-hidden="true">Esc</kbd></button>
+      <!-- (Opened by Esc: Esc again is its “… without it”, so Not yet is a click.) -->
+      <button class="ghost" data-notyet onclick={onnotyet}
+        >{CHECK.notYet}{#if check.openedBy !== 'esc'}
+          <kbd aria-hidden="true">Esc</kbd>{/if}</button
+      >
       {#if !left.length}
         <!-- Nothing left: its step, plain (a moment's wait first: this button changed its meaning in place). -->
         <button data-goon-step class:lit={lit === check.step.verb.label} onclick={(e) => !held(e, check.nothingAt ?? check.at) && onstep()}
@@ -285,7 +289,7 @@
         >
       {:else if !must}
         <button class="ghost anyway" class:bad={!!check.step.reveals} class:lit={lit === anyway} data-anyway onclick={(e) => !held(e) && onanyway()}
-          >{anyway} <kbd aria-hidden="true">{check.step.reveals ? 'R' : 'N again'}</kbd></button
+          >{anyway} <kbd aria-hidden="true">{check.step.reveals ? 'R' : check.openedBy === 'esc' ? 'Esc again' : 'N again'}</kbd></button
         >
       {/if}
     </div>

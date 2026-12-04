@@ -1179,7 +1179,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   Ann +$100 ▶ question, or Choose in the box for a steal, a swap or nobody chosen (who a score effect is for is the game
   screen's, `Live.scoreDrafts`, given by `applyScoreCard` there and in its box alike), ＋ Give Ann $200 and close it),
   then the foot's Not yet (`Esc`) and a quiet “… anyway” (▦ Done anyway: no
-  points, `N`; 👁 Reveal anyway, `R`: `N` at a reveal only says so). It takes no key or click for 600 ms (`Esc`
+  points, `N`; 👁 Reveal anyway, `R`: `N` at a reveal only says so). `Esc` on a wheel or dice with its score effect not
+  given (the tool box's ✕ too) opens it as the blue button would, asking about that only (never about a spin not
+  taken): there `Esc` again is its “… without it” (through the guard, as `N`), and Not yet is a click. It takes no key or click for 600 ms (`Esc`
   excepted), lighting up what the press would have done; an `Esc` within 600 ms of Not yet does nothing; the rest of a
   double-click on one of its buttons presses nothing more (`guard.checkPressHeld`), and once a press closes it, lands on
   nothing where it was; digits keep their meaning (an item done meanwhile stays in its place, ticked, and “✓ Nothing
@@ -1190,8 +1192,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   “Don't ask about … again this game” silences a kind (`session.goonQuiet`). With the controls hidden in one window a
   loss that can wait goes on (a tile's tool not spun, a board game's turn not rolled, too), and a reveal, a must, a score
   effect left or a fork's way to pick is held (nothing changes on stream, the stage keeps its
-  size, the Show controls pill pulses, `H` shows the panel with it open); in two windows the controls come back while
-  it's open and hide again after, and a click on the stage that opened it says “See the panel ↘ first” there. Its
+  size, the Show controls pill pulses, `H` shows the panel with it open; held, a key that would go on “anyway” with a
+  score effect still to do only pulses the pill again, so only the check's buttons can go on without it); in two
+  windows the controls come back while it's open and hide again after, and a click on the stage that opened it says “See the panel ↘ first” there. Its
   words never carry what players typed, picked or wagered, nor a 🤫 card's words. The stage (and the editor's previews)
   keeps the game's colors under a Windows contrast theme; the host's controls take the contrast colors.
   Questions for the host (Exit, leaving a round, a locked door…) appear in one strip above that bar, never over the

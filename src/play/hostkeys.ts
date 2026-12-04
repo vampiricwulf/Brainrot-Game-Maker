@@ -72,7 +72,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Esc',
-        'Close the log, a tool, Who was who or a card; on a clue: back to the board, the tile used up (with no points given and the answer not shown: put back, still to play); else clear the selection',
+        'Close the log, a tool (with its score effect not given, it asks in the check, as N does), Who was who or a card; on a clue: back to the board, the tile used up (with no points given and the answer not shown: put back, still to play); else clear the selection',
       ],
       [
         'K or B',
@@ -138,7 +138,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Shift+Enter in the check', 'The fix that shows ⇧⏎ (✘ Wrong or − Take, ✘ Missed, the Final’s ✘ Wrong)'],
       ['N in the check', '“… anyway”, except into an answer (R there); with nothing left, the step'],
       ['R in the check', 'Before an answer: 👁 Reveal anyway'],
-      ['Esc in the check', 'Not yet: back as it was (a second Esc right after does nothing, so a bounced Esc never closes the clue)'],
+      [
+        'Esc in the check',
+        'Not yet: back as it was (a second Esc right after does nothing, so a bounced Esc never closes the clue). In a check Esc opened (a wheel’s or dice’s score effect not given), Esc again is “… without it”',
+      ],
       [
         'W, D, U, O, C, X, T in the check',
         'The fix that shows that key (W spins, U opens the buzzers, O rolls for a tie, C / X judge the Final’s spotlit player as ⏎ / ⇧⏎ do, T pauses the Final’s countdown…)',
