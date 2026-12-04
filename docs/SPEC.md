@@ -1261,7 +1261,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   panel's strip; a token held like a thing, a Potion or a Helmet, only while they hold some), ▶ Spend 1 (▶ Use for kept
   gear) for up to three tokens they hold whose spending does something (`useToken`: outside an RPG round a move or a
   reveal says it needs one, and the token is kept), 🛒 Shop for them (a game with shops, `openShop` with them as
-  buyer), the round's extras (party, turn, zones), then 👥 Their tokens & stats (`I`: 👥 Players, with each player's
+  buyer), the round's extras (party, turn, zones), then 👥 Their sheet (`I`: 👥 Players, with each player's
   card under their row, at theirs; RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it
   there). In one window these lines leave out a 🔒 token's − 1 / ＋ 1 line, call one they can spend "🔒 Token 1" and
   never show a value; a plain game has none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free

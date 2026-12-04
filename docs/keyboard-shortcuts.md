@@ -36,7 +36,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `P` then `1`–`9` | Make that player the picker |
 | `Shift+P` | ⏭ Pass to the next seat: the seat after the picker picks (the last wraps round to the first). On the board it's also in the menu of the ★ chip on the status line ("★ Maya picks"), with ★ another player and 🏁 Roll for it |
 | `Shift+Q` | 🏅 Rank (on the tools row too): press the players' numbers best first (`=` ties with the one before), then `Enter` gives the placement points as one step |
-| `I` | 👥 Players, in every round; with each one's tokens and stats under their row (at the selected player's) in a game that has some, and in RPG and board-game rounds |
+| `I` | 👥 Players, in every round; with each one's sheet (their tokens and stats) under their row (at the selected player's) in a game that has some, and in RPG and board-game rounds |
 | `Shift+I` | 📺 The selected player's sheet on screen (again: the next selected, then off) |
 | Drag a token from a score plate onto another | One goes to that player (one step; `Ctrl+Z` gives it back; never past the giver's min or the taker's max). In 👥 Players, drag it from one player's card onto another's; in an RPG round, onto the stage to drop it there |
 | `Enter` / `Shift+Enter` | What the green and red buttons say: on one player at the clue's value ✔ Right / ✘ Wrong, where the other one switches a verdict already given; otherwise ＋ Give / − Take on top (in the Amount box too) |
@@ -114,7 +114,7 @@ board-game space, or the stage. Each item shows its key.
 - **A player**: this moment's actions for them first, then Select, ★ Make the picker (the picker's has ⏭ Pass to the
   next seat, `Shift+P`), ✎ Set the score…. In a game with tokens or stats: 📺 Show their sheet (`Shift+I`), each of
   their tokens' − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with
-  shops) and 👥 Their tokens & stats (`I`). In one window a 🔒 token has no line there.
+  shops) and 👥 Their sheet (`I`). In one window a 🔒 token has no line there.
 - **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP): − 1, ＋ 1, ✎ Set… and Hide from the
   plates (for this show). The ones with no plate on the stage at the moment are under the **🏦** chip on the tools
   row: − 1, ＋ 1, ✎ Set… and 👁 Show on the plates.

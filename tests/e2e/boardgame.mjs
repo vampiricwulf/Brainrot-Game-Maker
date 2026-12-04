@@ -747,7 +747,7 @@ try {
   assert(true, 'a board game round: I opens 👥 Players at the selected player’s card');
   await page.keyboard.press('Escape');
   await playersWin.waitFor({ state: 'detached' });
-  await page.locator('.bh [data-board-players]').getByRole('button', { name: 'Player 2’s tokens & stats' }).click();
+  await page.locator('.bh [data-board-players]').getByRole('button', { name: 'Player 2’s sheet' }).click();
   await playersWin.getByRole('group', { name: "Player 2's card" }).waitFor();
   assert(true, '…and 👥 by a name in the box opens it at theirs');
   await page.keyboard.press('Escape');

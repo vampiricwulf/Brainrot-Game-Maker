@@ -152,7 +152,7 @@ async function secretCard() {
     const cardsWin = p.getByRole('dialog', { name: 'Players' });
     const ann = cardsWin.getByRole('group', { name: "Ann's card" });
     const openAnn = async () => {
-      await p.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s tokens & stats' }).click();
+      await p.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
       await ann.waitFor();
     };
     const closeCards = async () => {
@@ -803,7 +803,7 @@ async function bigWorld() {
   // panel keeps up. (Her tokens and stats are in 👥 Players: 👥 by her name in the RPG box opens it at hers; Esc closes
   // it.)
   const cardsWin = host.getByRole('dialog', { name: 'Players' });
-  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s tokens & stats' }).click();
+  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
   const annCard = cardsWin.getByRole('group', { name: "Ann's card" });
   await annCard.waitFor();
   // ⇄ Convert offers every token the players hold, its list showing the one its buttons convert (not a blank).
@@ -855,7 +855,7 @@ async function bigWorld() {
   // Ann (🪙15) drops all her Gold (her chip's ⬇ Drop here, asking how many): a pile by her that anyone can pick up. Bob
   // (🪙5, at most 15) picks up only what fits, and the rest stays there; one Ctrl+Z takes back each step.
   const goldOf = async (i) => /🪙(\d+)/.exec(await host.locator('.rpg .strip .card').nth(i).innerText())?.[1];
-  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s tokens & stats' }).click();
+  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
   await annCard.getByRole('button', { name: '🪙 Gold: more' }).click();
   await host
     .getByRole('menu')
@@ -897,7 +897,7 @@ async function bigWorld() {
   assert((await potPick.innerText()).endsWith(' picks up 50 🏦 Pot'), `a pile of the game's token can be picked up (${await potPick.innerText()})`);
   await potPick.click();
   await host.locator('.rh .objs button', { hasText: 'Pot pile' }).waitFor({ state: 'detached' });
-  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s tokens & stats' }).click();
+  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
   const potNow = await cardsWin.locator('[data-game-counter="f_pot"] input').inputValue();
   assert(potNow === '50', `…and it goes into the Pot (🏦 ${potNow})`);
   for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
@@ -2148,7 +2148,7 @@ try {
   const firstCard = cardsDlg.getByRole('group', { name: "Player 1's card" });
   const secondCard = cardsDlg.getByRole('group', { name: "Player 2's card" });
   const openCards = async () => {
-    if (!(await cardsDlg.count())) await page.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Player 1’s tokens & stats' }).click();
+    if (!(await cardsDlg.count())) await page.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Player 1’s sheet' }).click();
     await firstCard.waitFor();
   };
   const closeCards = async () => {

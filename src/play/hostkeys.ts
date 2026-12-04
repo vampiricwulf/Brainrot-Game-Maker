@@ -87,7 +87,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'],
       [
         'Right-click a player',
-        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it, ⭐ found it…), then Select, ★ Make the picker (the picker’s: ⏭ Pass to the next seat, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their tokens & stats (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
+        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it, ⭐ found it…), then Select, ★ Make the picker (the picker’s: ⏭ Pass to the next seat, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their sheet (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
       ],
       [
         'Right-click the stage',
@@ -171,7 +171,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['S', '📊 Scoreboard on screen, or off it again'],
       [
         'I',
-        '👥 Players: rename, recolor and reorder them, with each one’s tokens and stats under their row, at the selected player’s (a game that has some, and RPG and board game rounds). In one window its 🔒 ones are masked: hold a card’s 🫣 Peek to see them (viewers see them too while you hold it). A player’s menu: 👥 Their tokens & stats',
+        '👥 Players: rename, recolor and reorder them, with each one’s sheet (their tokens and stats) under their row, at the selected player’s (a game that has some, and RPG and board game rounds). In one window its 🔒 ones are masked: hold a card’s 🫣 Peek to see them (viewers see them too while you hold it). A player’s menu: 👥 Their sheet',
       ],
       ['Shift+I', '📺 The selected player’s sheet on screen (again: the next selected, then off). A player’s menu: 📺 Show their sheet'],
       [

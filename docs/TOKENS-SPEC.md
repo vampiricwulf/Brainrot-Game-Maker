@@ -27,6 +27,9 @@ every builder reads; when it and those notes disagree, this file wins.
 
 ## 2. The concept and its words
 
+(Since this spec was built, a player menu's "👥 Their tokens & stats" is "👥 Their sheet": `docs/CONSOLIDATION-SPEC.md`
+J10.)
+
 - A **token** is anything someone has a count of: Tickets, Lives, Gold, the Pot, Boss HP, Power, Potions, Swords,
   Helmets, Mario. Every `StatField` with `type: 'number'` is a token.
 - A **stat** is text, Yes/no (checkbox) or Tags. Stats describe a player and are never spent. They keep working as

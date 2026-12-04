@@ -185,12 +185,12 @@ try {
   const annMenu = await menuLines(page);
   assert(
     annMenu.includes('🎟 Tickets: − 1 · ＋ 1 · ✎ Set…') &&
-      annMenu.includes('👥 Their tokens & stats · I') &&
+      annMenu.includes('👥 Their sheet · I') &&
       annMenu.includes('📺 Show their sheet · Shift+I') &&
       !/Doom|Cursed/.test(annMenu.join('|')) &&
       annMenu.filter((l) => l.includes('🔒')).every((l) => /^▶ Spend or use 🔒 Token \d$/.test(l)) &&
       !annMenu.some((l) => /Tickets/.test(l) && /\d/.test(l.replace(/[−＋] 1\b/g, ''))),
-    `one window: Ann’s menu has 🎟 Tickets with − 1 · ＋ 1 · ✎ Set… on one line, 👥 Their tokens & stats (I), a 🔒 token only as “▶ Spend or use 🔒 Token N” (every one, whatever it does), never by name nor a number (${annMenu})`,
+    `one window: Ann’s menu has 🎟 Tickets with − 1 · ＋ 1 · ✎ Set… on one line, 👥 Their sheet (I), a 🔒 token only as “▶ Spend or use 🔒 Token N” (every one, whatever it does), never by name nor a number (${annMenu})`,
   );
   await tixItem('＋ 1').click();
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('3'));
@@ -323,9 +323,9 @@ try {
   assert((await chipsOf(0)).includes('Mario 1'), 'her Mario stays where it was');
 
   await plates().nth(1).click({ button: 'right' });
-  await openMenu(page).getByRole('menuitem', { name: '👥 Their tokens & stats' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '👥 Their sheet' }).click();
   await win.waitFor();
-  assert(true, '👥 Their tokens & stats opens 👥 Players');
+  assert(true, '👥 Their sheet opens 👥 Players');
   await closePlayers();
   await hostPanelIn(page).locator('button', { hasText: '👥' }).first().click();
   await win.getByRole('group', { name: "Bob's card" }).waitFor();

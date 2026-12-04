@@ -4,7 +4,7 @@
 // order. Its heading is their name only (never a card's or a part's). Every change is one undoable step.
 // One order everywhere: this moment's verbs for them (✔ Right / ✘ Wrong, who picked it, the partner, who found it…, the
 // same list for every player, one that doesn't fit them greyed, so what follows starts at the same depth), a line, then
-// Select · ★ Make the picker · ✎ Set the score…, the round's extras and 👥 Their tokens & stats, their phone's seat while the
+// Select · ★ Make the picker · ✎ Set the score…, the round's extras and 👥 Their sheet, their phone's seat while the
 // room is up, and last, in red, ⛔ Kick from phone and 🗑 Remove player (both ask first; 👥 Players can restore them).
 import { app, toast } from '../lib/app.svelte';
 import { teamsOn } from '../lib/buzz';
@@ -88,7 +88,7 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
   const verbs = h.verbs?.(id) ?? [];
   // (Who picks after them: the picker's menu passes the pick on.)
   const next = session.players.find((x) => x.id === nextInTurn(turnOrderOf(session), id));
-  // The toolset, in every round: their sheet, their tokens, what they can spend, a shop, their tokens & stats in 👥
+  // The toolset, in every round: their sheet, their tokens, what they can spend, a shop, their sheet in 👥
   // Players. (A plain game has none of it.)
   const own = phase === 'rpg' || phase === 'boardgame';
   const tools = !!(h.game.statFields?.length || session.madeUp?.length);
@@ -329,7 +329,7 @@ export function revealVerbs(
 // ---------- The toolset's lines (every round) ----------
 
 /** The player menu's item that opens 👥 Players at their card (I does the same). */
-export const THEIR_TOKENS = '👥 Their tokens & stats';
+export const THEIR_TOKENS = '👥 Their sheet';
 
 /** How many of the tokens they hold get ▶ Spend lines (the rest are on their card). */
 const USE_LINES = 3;

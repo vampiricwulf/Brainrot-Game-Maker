@@ -60,6 +60,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'The windows are named as their buttons: ❔ Help (it was ⌨ Keyboard shortcuts; its first part is ⌨ Keys), 🔊 Sound (it was 🔊 Test the sound) and ⚖ Rules (it was ⚖ Game rules), which mid-game has This round, then Every round.',
     'When the buzzers open (Open the buzzers) is in ⚖ Rules › Countdown, before and during the game (it was under ▸ Buzzer options and in the 📱 list, which says it now, with ⚖ Rules ›).',
     '⬛ Be right back’s words: right-click it for ✎ The card’s words… (⚖ Rules › 📺 On stream, also during the game); before the game the field is ⬛ Be right back card (K) (it was Cover card (K)).',
+    'A player’s tokens and stats are their sheet: their menu’s 👥 Their tokens & stats (I) is 👥 Their sheet, and 👥 by a name in an RPG or board game box says “Ann’s sheet”. 📺 Show their sheet (Shift+I) is unchanged.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

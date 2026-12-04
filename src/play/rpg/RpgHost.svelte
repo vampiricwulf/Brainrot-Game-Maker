@@ -830,8 +830,8 @@
             title="Key {i + 1} · right-click for their menu · drag onto a party to join it">{pl.name}</button
           ><button
             class="ghost small card"
-            aria-label="{pl.name}’s tokens & stats"
-            title="{pl.name}’s tokens and stats, in 👥 Players (I)"
+            aria-label="{pl.name}’s sheet"
+            title="{pl.name}’s sheet, in 👥 Players (I)"
             onclick={() => (playerCards.ask = pl.id)}>👥</button
           >
         </span>

@@ -511,7 +511,7 @@
    */
   const cardsOn = $derived(toolsetOn || session.phase === 'rpg' || session.phase === 'boardgame');
   /**
-   * 👥 Players, open at a player's card (I, or 👥 Their tokens & stats on their menu): it scrolls to it and flashes. (In
+   * 👥 Players, open at a player's card (I, or 👥 Their sheet on their menu): it scrolls to it and flashes. (In
    * a round with no cards, just 👥 Players.)
    */
   function openCards(who?: string): void {
@@ -7264,7 +7264,7 @@
          the players' cards have the room (a few in sight at once on a laptop). -->
     {@const them = pregameTeams ? 'teams' : 'players'}
     {@const about = cardsOn
-      ? `Add, remove, rename, recolor and reorder ${them}; give and take their tokens and stats. Scores: click one in the host panel, or ✎ Set the score… on their menu.`
+      ? `Add, remove, rename, recolor and reorder ${them}; each one’s sheet (their tokens and stats) is under their row. Scores: click one in the host panel, or ✎ Set the score… on their menu.`
       : `Add, remove, rename or recolor ${them}. To change a score, click it in the host panel.`}
     <!-- Every click, change or dropped row (a player dragged to a new place) in here ends a step (see commitRoster, in host/midgame.svelte.ts). -->
     <div

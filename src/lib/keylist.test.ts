@@ -81,7 +81,17 @@ describe('the keys filter', () => {
 
   it('names renamed buttons by their new names in every row (the game screen’s, with and without a mouse)', () => {
     const rows = [false, true].flatMap((p) => hostKeys(p).flatMap((g) => g.keys.flat()));
-    const old = ['End game ▶', 'Finish game ▶', 'Next round ▶', '⬛ Cover', '🙈 Hide', '± Adjust score', '± Other points', '± Also give points'];
+    const old = [
+      'End game ▶',
+      'Finish game ▶',
+      'Next round ▶',
+      '⬛ Cover',
+      '🙈 Hide',
+      '± Adjust score',
+      '± Other points',
+      '± Also give points',
+      'tokens & stats',
+    ];
     expect(rows.filter((r) => old.some((o) => r.includes(o)))).toEqual([]);
   });
 
@@ -100,8 +110,9 @@ describe('the keys filter', () => {
 
   it('knows the tokens & stats’, the rules’ and the Roll-off’s old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
-      '🗂 Open their card': '👥 Their tokens & stats',
-      '👥 Their stats & items': '👥 Their tokens & stats',
+      '🗂 Open their card': '👥 Their sheet',
+      '👥 Their stats & items': '👥 Their sheet',
+      '👥 Their tokens & stats': '👥 Their sheet',
       '🏁 Who goes first': '🏁 Roll-off',
       'Player who gets points picks next': 'Who picks next',
       'Scorer picks next': 'Who picks next',
@@ -187,11 +198,11 @@ describe('the game’s keys: the blue button and the check', () => {
 
   it('say a player’s whole menu, the ★ chip’s ⏭, and the plates’, shop’s and answers’ rows, with no secret in them', () => {
     const menu = row('Right-click a player')!;
-    for (const w of ['📺 Show their sheet (Shift+I)', '− 1, ＋ 1 and ✎ Set…', '▶ Use', '🛒 Shop for them', '👥 Their tokens & stats (I)', '⏭ Pass to'])
+    for (const w of ['📺 Show their sheet (Shift+I)', '− 1, ＋ 1 and ✎ Set…', '▶ Use', '🛒 Shop for them', '👥 Their sheet (I)', '⏭ Pass to'])
       expect(menu, w).toContain(w);
     // (Its verbs first, the red ones last, as the menu has them.)
     expect(menu.indexOf('This moment’s verbs')).toBeLessThan(menu.indexOf('Select'));
-    expect(menu.indexOf('👥 Their tokens & stats')).toBeLessThan(menu.indexOf('⛔ Kick from phone'));
+    expect(menu.indexOf('👥 Their sheet')).toBeLessThan(menu.indexOf('⛔ Kick from phone'));
     expect(row('Shift+P')).toMatch(/^Shift\+P: ⏭ Pass to the next seat.*★ chip/);
     expect(row('O')).toMatch(/^O: 🏁 Roll-off/);
     expect(row('Drag a token from a score plate')).toContain('Ctrl+Z gives it back');

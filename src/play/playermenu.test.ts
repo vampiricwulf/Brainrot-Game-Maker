@@ -89,19 +89,14 @@ describe('a player’s right-click menu', () => {
       '✂ Split off (own party)',
       '🗺️ Send to…',
       '👥 Join Party 1',
-      '👥 Their tokens & stats',
+      '👥 Their sheet',
     ]);
     // Cat's party is just her: splitting off does nothing more.
     expect(playerMenu(host, 'c').find((i) => 'label' in i && i.label.startsWith('✂'))).toMatchObject({ disabled: true });
     const ann = playerMenu(host, 'a');
-    expect(labels(ann).slice(8)).toEqual([
-      '✂ Split off the 2 selected',
-      '🗺️ Send the 2 selected to…',
-      '👥 Join Party 2 (the 2 selected)',
-      '👥 Their tokens & stats',
-    ]);
+    expect(labels(ann).slice(8)).toEqual(['✂ Split off the 2 selected', '🗺️ Send the 2 selected to…', '👥 Join Party 2 (the 2 selected)', '👥 Their sheet']);
     click(ann, /^🗺️/);
-    click(ann, '👥 Their tokens & stats');
+    click(ann, '👥 Their sheet');
     expect(asked).toEqual(['send a,b as the 2 selected', 'card a']);
     click(ann, /^👥/);
     expect(st.parties.map((p) => p.members)).toEqual([['c', 'a', 'b']]);
@@ -124,7 +119,7 @@ describe('a player’s right-click menu', () => {
       '🎲 Make it their turn',
       '🌀 Send to Shadow Realm',
       '📍 Send to Start',
-      '👥 Their tokens & stats',
+      '👥 Their sheet',
     ]);
     click(items, '🎲 Make it their turn');
     click(items, '🌀 Send to Shadow Realm');
@@ -203,7 +198,7 @@ describe('a player’s menu in every round (💠 tokens)', () => {
       '▶ Spend 1 Wand',
       '▶ Spend 1 Map',
       '▶ Spend 1 Cursed ring',
-      '👥 Their tokens & stats',
+      '👥 Their sheet',
     ]);
     // (Never a game's token: the Pot is on its plate, the tools row's 🏦 chip and 👥 Players' 🏦 The game.)
     expect(labels(items)).not.toContain('Pot');
@@ -212,7 +207,7 @@ describe('a player’s menu in every round (💠 tokens)', () => {
       const i = list.find((x) => 'label' in x && x.label === l);
       return i && 'label' in i ? i.keys : undefined;
     };
-    expect([keyOf('👥 Their tokens & stats'), keyOf('📺 Show their sheet')]).toEqual(['I', 'Shift+I']);
+    expect([keyOf('👥 Their sheet'), keyOf('📺 Show their sheet')]).toEqual(['I', 'Shift+I']);
     expect(keyOf('📺 Show their sheet', playerMenu(host, 'b'))).toBeUndefined();
     const set = items.flatMap((i) => ('row' in i ? i.items : [])).filter((i) => i.label === '✎ Set…');
     (set[2] as { onclick: () => void }).onclick();

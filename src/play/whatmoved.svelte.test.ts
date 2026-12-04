@@ -95,8 +95,9 @@ describe('what moved lately', () => {
     expect(editor).toContain('📊 Change a stat → 💠 Give or take tokens');
     expect(renames()).toEqual(
       expect.arrayContaining([
-        '🗂 Open their card → 👥 Their tokens & stats',
-        '👥 Their stats & items → 👥 Their tokens & stats',
+        '🗂 Open their card → 👥 Their sheet',
+        '👥 Their stats & items → 👥 Their sheet',
+        '👥 Their tokens & stats → 👥 Their sheet',
         '🏁 Who goes first → 🏁 Roll-off',
       ]),
     );

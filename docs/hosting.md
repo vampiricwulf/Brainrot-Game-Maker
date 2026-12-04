@@ -163,7 +163,7 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
 
 - **A player**, anywhere on the host screen: this moment's actions for them, then **★ Make the picker** (the picker's
   has **⏭ Pass to** the next seat, `Shift+P`), **✎ Set the score…**, in a game with tokens or stats their sheet, tokens,
-  what they can spend, shop and **👥 Their tokens & stats** (`I`, see [Tools](#tools)) and, last, **🗑 Remove player…**.
+  what they can spend, shop and **👥 Their sheet** (`I`, see [Tools](#tools)) and, last, **🗑 Remove player…**.
 - **A game's or an opponent's token** on its own score plate: **− 1**, **＋ 1**, **✎ Set…** and **Hide from the
   plates**.
 - **The stage**: the blue button's step, then the moment's own actions, each with its key, then **🔤 Text here…**,
@@ -406,7 +406,7 @@ The tools row works at any time, in any round:
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.
 - A player's right-click menu has, in every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their
   tokens with **− 1**, **＋ 1** and **✎ Set…**, **▶ Spend 1** for what they hold whose spending does something,
-  **🛒 Shop for them** (a game with shops), and **👥 Their tokens & stats** (`I`). In one window a 🔒 token has no line
+  **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`). In one window a 🔒 token has no line
   there; no line gives a value.
 - **Revealing a token mid-show**: **👁 Show on the plates** (in a token chip's menu, a game plate's right-click menu or
   the 🏦 chip) puts that token on the score plates for every player who has it, for this show only. A 🔒 one then

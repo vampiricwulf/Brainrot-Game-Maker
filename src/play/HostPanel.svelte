@@ -2504,9 +2504,7 @@
         >📜 <span class="txt">Log</span></button
       >
       <!-- The game's rules go with its players (Most players). -->
-      <button
-        onclick={onplayers}
-        title={playersCards ? `${teams ? 'Teams' : 'Players'}: the list, with each one’s tokens and stats (I)` : teams ? 'Teams' : 'Players'}
+      <button onclick={onplayers} title={playersCards ? `${teams ? 'Teams' : 'Players'}: the list, with each one’s sheet (I)` : teams ? 'Teams' : 'Players'}
         >👥 <span class="txt">{teams ? 'Teams' : 'Players'}</span></button
       >
       <button
