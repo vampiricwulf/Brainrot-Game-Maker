@@ -140,7 +140,8 @@ small card opens in the panel with a button to fix each one.
 - `Esc` is **Not yet**.
 - `Esc` on a wheel or dice whose score effect isn't given yet asks in the check too, about that only: `Esc` again
   there goes on without it. With the controls hidden in one window nothing on stream changes (the pill pulses, and
-  `Esc` or `N` again only pulse it): `H` shows the check.
+  `Esc` or `N` again only pulse it): `H` shows the check. A board game's own roll or movement wheel says so in the
+  status line instead, and `Esc` again closes it without it.
 - `Shift`+click on the blue button skips the check.
 - "Don't ask about … again this game" turns one kind of check off. The keys window (`?`) lists what's off, with
   **Ask again**.

@@ -2603,7 +2603,8 @@
   }
 
   /**
-   * The score cards ▦ Done was held back for (the next Done goes ahead without them: partner.svelte.ts `back`).
+   * The score cards ▦ Done (partner.svelte.ts `back`) or Esc on a board game's own roll or movement wheel was held back
+   * for: the next one goes ahead without them.
    */
   let cardsAsked = '';
   /**
@@ -2619,9 +2620,18 @@
     // roll-off or the partner wheel: closed early, they apply their result below.)
     if (((o?.kind === 'wheel' && !o.partnerFor) || o?.kind === 'dice') && toolBusy()) return;
     // A score effect that landed on stream, neither confirmed nor skipped: Esc asks in the check, as the blue button
-    // does. With the controls hidden in one window it holds (the pill pulses), so it's never lost unseen.
+    // does. With the controls hidden in one window it holds (the pill pulses), so it's never lost unseen. (The status
+    // line's words where no tool step can ask.)
     // (Strictly true: a click handler passes its event.)
-    if (asked !== true && mainNow?.id === 'tool' && scoreCardsLeft(o, session).length) return goOn('esc', mainNow);
+    const left = asked === true ? '' : scoreCardsLeft(o, session).join();
+    if (left && mainNow?.id === 'tool') return goOn('esc', mainNow);
+    // A board game's own roll or movement wheel (no tool step to ask in the check): the first Esc says so, a second one
+    // closes without it.
+    if (left && left !== cardsAsked) {
+      cardsAsked = left;
+      return hint('Score effect not given yet: Confirm or Skip it (Esc again closes without it)');
+    }
+    cardsAsked = '';
     // The result was decided up front, so closing early (skipping the animation) still sets the picker.
     if (o?.kind === 'rolloff') rollOffResult(session, o);
     // (The partner wheel's too: its landing is the partner. The keys go to the blue button, Show question ▶, not to the

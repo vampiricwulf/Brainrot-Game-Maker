@@ -1310,6 +1310,40 @@ try {
   );
   await ctx3.close();
 
+  section('Esc on a movement wheel with its score effect not given');
+  // Its slices give +$100 each. A board game's own wheel has no tool step to ask in the check: the first Esc says so in
+  // the status line and the wheel stays, a second one closes it without them (it closed at once).
+  const paid = {
+    ...g,
+    id: 'g_board_paid',
+    title: 'Board paid',
+    wheels: g.wheels.map((w) =>
+      w.id === 'w_move' ? { ...w, segments: w.segments.map((s) => ({ ...s, scoreAction: { kind: 'addPoints', amount: 100 } })) } : w,
+    ),
+  };
+  const paidFile = resultsPath('boardgame-paid.json');
+  writeFileSync(paidFile, JSON.stringify(paid));
+  const ctx4 = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const four = await ctx4.newPage();
+  four.on('pageerror', (e) => errors.push(`[paid wheel] ${e.message}`));
+  await four.goto(pathToFileURL(file).href);
+  await openGameFile(four, paidFile);
+  await four.getByText(/^Opened “/).waitFor();
+  await four.getByRole('button', { name: '▶ Play' }).click();
+  await four.getByRole('button', { name: 'Start game ▶' }).click();
+  await four.locator('.bh').waitFor();
+  if (await stageBoxIn(four).locator('.title-card').count()) await stageBoxIn(four).locator('.title-card').click();
+  await four.getByRole('button', { name: '🎡 Spin to move' }).click();
+  await four.locator('.ac').waitFor({ timeout: 8000 });
+  const paidWheel = stageBoxIn(four).locator('.ov .wheel');
+  await four.keyboard.press('Escape');
+  await four.getByText('Score effect not given yet: Confirm or Skip it (Esc again closes without it)').waitFor();
+  assert((await paidWheel.count()) === 1, 'Esc on a movement wheel with its score effect not given says so first, and the wheel stays');
+  await four.keyboard.press('Escape');
+  await paidWheel.waitFor({ state: 'detached' });
+  assert(!(await four.locator('.ac').count()), 'Esc again closes it, its score effect with it');
+  await ctx4.close();
+
   assert(!errors.length, 'no page errors' + (errors.length ? `: ${errors.join('; ')}` : ''));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame.png` });
   console.log('boardgame: all passed');

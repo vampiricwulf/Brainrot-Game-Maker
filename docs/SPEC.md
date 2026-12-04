@@ -1182,7 +1182,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   then the foot's Not yet (`Esc`) and a quiet “… anyway” (▦ Done anyway: no
   points, `N`; 👁 Reveal anyway, `R`: `N` at a reveal only says so). `Esc` on a wheel or dice with its score effect not
   given (the tool box's ✕ too) opens it as the blue button would, asking about that only (never about a spin not
-  taken): there `Esc` again is its “… without it” (through the guard, as `N`), and Not yet is a click. It takes no key or click for 600 ms (`Esc`
+  taken): there `Esc` again is its “… without it” (through the guard, as `N`), and Not yet is a click. A board game's own
+  roll or movement wheel (no tool step to ask in the check) says it in the status line instead: “Score effect not given
+  yet: Confirm or Skip it (Esc again closes without it)”. It takes no key or click for 600 ms (`Esc`
   excepted), lighting up what the press would have done; an `Esc` within 600 ms of Not yet does nothing; the rest of a
   double-click on one of its buttons presses nothing more (`guard.checkPressHeld`), and once a press closes it, lands on
   nothing where it was; digits keep their meaning (an item done meanwhile stays in its place, ticked, and “✓ Nothing
