@@ -6,6 +6,7 @@ import {
   endedNotice,
   hadGoLine,
   hostAwayLine,
+  inLine,
   money,
   ordinal,
   passButton,
@@ -56,16 +57,23 @@ describe('verdictLine: the Final’s verdict on a phone', () => {
 
   it('a 🏅 place, its medal for the first three, and what changed on the plate in the same step', () => {
     const say = (v: Parameters<typeof line>[0], sym = '$') => line(v, sym).replace(/⁠/g, '');
-    expect(say({ place: 2, delta: 3 })).toBe('🥈 2nd · +$3');
-    expect(say({ place: 1, delta: 5 }, 'pts')).toBe('🥇 1st · +5 pts');
-    expect(say({ place: 4, delta: 0 })).toBe('4th');
+    expect(say({ place: 2, delta: 3 })).toBe('🥈 2nd place · +$3');
+    expect(say({ place: 1, delta: 5 }, 'pts')).toBe('🥇 1st place · +5 pts');
+    expect(say({ place: 4, delta: 0 })).toBe('4th place');
     expect(say({ right: true, delta: 200, extra: ['🎟 +1'] })).toBe('✔ Right! +$200 · 🎟 +1');
-    expect(say({ place: 3, delta: 1, extra: ['🎟 +1', 'Mario +1'] })).toBe('🥉 3rd · +$1 · 🎟 +1 · Mario +1');
+    expect(say({ place: 3, delta: 1, extra: ['🎟 +1', 'Mario +1'] })).toBe('🥉 3rd place · +$1 · 🎟 +1 · Mario +1');
     expect(verdictClass({ right: true, delta: 0 })).toBe('right');
     expect(verdictClass({ right: false, delta: -200 })).toBe('wrong');
     expect(verdictClass({ place: 1, delta: 5 })).toBe('won');
     expect(verdictClass({ place: 2, delta: 3 })).toBe('right');
     expect(verdictClass({ place: 5, delta: 0 })).toBe('off');
+  });
+});
+
+describe('the buzz queue', () => {
+  it('says "in line", so a place in the queue never reads as a place in the game', () => {
+    expect(inLine(2, false)).toBe('You’re 2nd in line');
+    expect(inLine(3, true)).toBe('Your team is 3rd in line');
   });
 });
 

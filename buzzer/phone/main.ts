@@ -51,6 +51,7 @@ import {
   HOST_AWAY_SAY_MS,
   hadGoLine,
   hostAwayLine,
+  inLine,
   money,
   ordinal,
   passButton,
@@ -1811,7 +1812,7 @@ function renderBuzz(v: PhoneView): void {
   const notIn = team ? 'Your team isn’t in this one' : 'You’re not in this one';
   /**
    * This seat's latest result: how the host judged it on the open buzz-in clue ("✘ Wrong −$200"), green or red, or where
-   * 🏅 Rank placed it ("🥈 2nd · +$3"): not for one who had their go on another team (it's this team's).
+   * 🏅 Rank placed it ("🥈 2nd place · +$3"): not for one who had their go on another team (it's this team's).
    */
   const judged = v.verdict && !you.out ? ([verdictClass(v.verdict), verdictLine(v.verdict, sym)] as const) : null;
   /** Passing on this clue (an ordinary buzz-in one): the room's, until a press of Pass is in. */
@@ -1899,7 +1900,7 @@ function renderBuzz(v: PhoneView): void {
     [cls, big, small] = ['off', v.status, v.statusSub ?? ''];
     greyed = true;
   } else if (v.phase === 'lobby' && judged && v.verdict?.place) {
-    // Where 🏅 Rank placed this seat ("🥈 2nd · +$3"), off a clue too, until another tile opens: what's on under it,
+    // Where 🏅 Rank placed this seat ("🥈 2nd place · +$3"), off a clue too, until another tile opens: what's on under it,
     // their own pick too ("Your pick! Tell the host which clue"), so the one who picks next still learns their place.
     [cls, big, small] = [...judged, (v.statusSub && !q ? `${v.status ?? ''} ${v.statusSub}`.trim() : v.status) || 'Wait for the next clue'];
   } else if (v.phase === 'lobby' && v.statusSub && !q) {
@@ -1957,11 +1958,7 @@ function renderBuzz(v: PhoneView): void {
           : mine.afterMs !== undefined && mine.behind
             ? `${secs(mine.afterMs)} behind ${mine.behind}`
             : who;
-      [cls, big, small] = [
-        'off',
-        team ? `Your team is ${ordinal(mine.rank)}` : `You're ${ordinal(mine.rank)}`,
-        mate ? `${mate} buzzed for your team · ${how}` : how,
-      ];
+      [cls, big, small] = ['off', inLine(mine.rank, team), mate ? `${mate} buzzed for your team · ${how}` : how];
     } else if (v.canQueue && early && left > 0) {
       // Buzzed while an early lock still ran: it says how long, then (re-drawn when it ends) that they may buzz again.
       [cls, big, small] = ['locked', 'Too early', `${who} · buzz again in ${left}s`];

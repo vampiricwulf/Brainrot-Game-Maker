@@ -392,7 +392,7 @@ try {
   // Ann buzzes too (later): no second place for Player 1. Bea's buzz is 2nd.
   await press(ann);
   await press(bea);
-  await big(bea).getByText('Your team is 2nd').waitFor();
+  await big(bea).getByText('Your team is 2nd in line').waitFor();
   const queue = host.getByRole('list', { name: 'Buzz order' });
   await queue.locator('li', { hasText: 'Bea' }).waitFor();
   await host.waitForTimeout(500);
@@ -454,8 +454,8 @@ try {
   await small(rolledSecond).getByText('Tie — your team rolled 2nd').waitFor();
   if (won === 1) await small(ann).getByText('Al buzzed for your team · Tie — your team rolled 2nd').waitFor();
   assert(
-    (await big(rolledSecond).innerText()) === 'Your team is 2nd',
-    `a tie rolled: the team that rolled 2nd reads “Your team is 2nd · Tie — your team rolled 2nd”${won === 1 ? ' (Ann too, after “Al buzzed for your team”)' : ''}`,
+    (await big(rolledSecond).innerText()) === 'Your team is 2nd in line',
+    `a tie rolled: the team that rolled 2nd reads “Your team is 2nd in line · Tie — your team rolled 2nd”${won === 1 ? ' (Ann too, after “Al buzzed for your team”)' : ''}`,
   );
   await host.keyboard.press('Escape');
   await stageBoxIn(host).getByText('Tie! Roll for it').waitFor({ state: 'detached' });

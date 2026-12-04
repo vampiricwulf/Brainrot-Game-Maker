@@ -438,8 +438,8 @@ try {
   await host.waitForFunction(() => [...document.querySelectorAll('.panel .p .sel[aria-pressed="true"]')].some((e) => e.textContent.includes('Player 2')));
   assert((await selected()).length === 1, 'the first phone in is picked in the host panel; the other phone sees who is answering');
   await press(p1);
-  await big(p1).getByText("You're 2nd").waitFor();
-  assert(/^\d\.\d\d s behind Player 2$/.test(await small(p1).innerText()), `a second buzz still counts: "You're 2nd — ${await small(p1).innerText()}"`);
+  await big(p1).getByText('You’re 2nd in line').waitFor();
+  assert(/^\d\.\d\d s behind Player 2$/.test(await small(p1).innerText()), `a second buzz still counts: "You’re 2nd in line — ${await small(p1).innerText()}"`);
   const queue = host.getByRole('list', { name: 'Buzz order' });
   await queue.locator('li', { hasText: 'Player 1' }).waitFor();
   assert(
@@ -484,7 +484,7 @@ try {
   const answering = async (p, other) => {
     await big(p).getByText("You're answering!").waitFor();
     await big(other)
-      .getByText(/You're 2nd|Wait|✘ Wrong/)
+      .getByText(/You’re 2nd in line|Wait|✘ Wrong/)
       .waitFor();
   };
   await host.keyboard.press('Control+z');
@@ -568,7 +568,7 @@ try {
   await press(p1);
   await big(p1).getByText("You're answering!").waitFor();
   await press(p2);
-  await big(p2).getByText("You're 2nd").waitFor();
+  await big(p2).getByText('You’re 2nd in line').waitFor();
   await host.getByRole('button', { name: '⏭ Skip Player 1' }).click();
   await big(p2).getByText("You're answering!").waitFor();
   await host.waitForFunction(() => [...document.querySelectorAll('.panel .p .sel[aria-pressed="true"]')].some((e) => e.textContent.includes('Player 2')));
@@ -631,8 +631,8 @@ try {
   await small(rollWin).getByText('You won the roll').waitFor();
   await small(rollSecond).getByText('Tie — you rolled 2nd').waitFor();
   assert(
-    (await big(rollSecond).innerText()) === "You're 2nd",
-    `the roll sets the order: Player ${won + 1} answers, the other "You're 2nd — Tie — you rolled 2nd"`,
+    (await big(rollSecond).innerText()) === 'You’re 2nd in line',
+    `the roll sets the order: Player ${won + 1} answers, the other "You’re 2nd in line — Tie — you rolled 2nd"`,
   );
   await queue.getByText('🎲 2nd').waitFor();
   assert(true, 'the host panel queue shows the roll order (🎲 1st, 🎲 2nd)');

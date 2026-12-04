@@ -507,7 +507,7 @@ says whom the question still waits on ("Waiting on Cat…", names only), and the
 waiting on your wager". In a Final they type their answer too, and once you judge it in the reveals their phone says
 how it went ("✔ Right! +$1,200"). The same line, in green or red, shows on a ✍ clue's phones as you judge each answer,
 and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"); an Undo takes it off the
-phone again. After 🏅 Rank each placed player's phone says where they came ("🥈 2nd · +$3"), off a clue too, until
+phone again. After 🏅 Rank each placed player's phone says where they came ("🥈 2nd place · +$3"), off a clue too, until
 another tile opens. On that line and a buzz-in clue's, whatever changed on their score plate in the same step goes
 on the line too ("✔ Right! +$200 · 🎟 +1"), as the stream's pop says it.
 

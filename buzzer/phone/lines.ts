@@ -30,7 +30,7 @@ type Result = { right?: boolean; delta: number; place?: number; extra?: string[]
 
 /**
  * This seat's latest result, once the stream shows it: "✔ Right! +$1,200", "✘ Wrong −$2,000" (no amount for 0), or where
- * 🏅 Rank placed it, "🥈 2nd · +$3" ("4th" with no points); then what changed on its plate in the same step, as the
+ * 🏅 Rank placed it, "🥈 2nd place · +$3" ("4th place" with no points); then what changed on its plate in the same step, as the
  * stream's pop says it: "✔ Right! +$200 · 🎟 +1". (A word joiner keeps the sign on the amount's line.)
  */
 export function verdictLine(v: Result, sym: string): string {
@@ -38,7 +38,7 @@ export function verdictLine(v: Result, sym: string): string {
   if (v.place) {
     const medal = ['🥇', '🥈', '🥉'][v.place - 1];
     const pts = v.delta ? ` · ${v.delta > 0 ? '+' : '−'}⁠${money(Math.abs(v.delta), sym)}` : '';
-    return `${medal ? `${medal} ` : ''}${ordinal(v.place)}${pts}${more}`;
+    return `${medal ? `${medal} ` : ''}${ordinal(v.place)} place${pts}${more}`;
   }
   return `${verdictWords(v, sym)}${more}`;
 }
@@ -118,6 +118,14 @@ export function autoSentLine(why: 'time' | 'lock', { short, by, lower }: { short
   const sent = lower ? 'sent' : 'Sent';
   const head = typeof short === 'string' ? short : short ? sent : `${sent} ${why === 'time' ? 'when time ran out' : 'as answers locked'}`;
   return `⏱️ ${head}${by ? `, from ${by}` : ''}, unfinished`;
+}
+
+/**
+ * Where a buzz that came after the first stands in the queue (the big line): "You’re 2nd in line", "Your team is 3rd in
+ * line" ("in line", so it never reads as a place in the game).
+ */
+export function inLine(rank: number, team: boolean): string {
+  return `${team ? 'Your team is' : 'You’re'} ${ordinal(rank)} in line`;
 }
 
 /** 1st, 2nd, 3rd, 4th… */

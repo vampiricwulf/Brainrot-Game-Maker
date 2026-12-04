@@ -297,10 +297,10 @@ try {
     return said >= 0 && window.alertSeen.indexOf('', said) > said;
   });
   assert(true, 'the "You\'re answering!" alert is said, then cleared');
-  await big(loser).getByText("You're 2nd").waitFor();
+  await big(loser).getByText('You’re 2nd in line').waitFor();
   assert(
     /^\d\.\d\d s behind Ann$/.test(await small(loser).innerText()),
-    `"You were first by …" for Ann, "You're 2nd — ${await small(loser).innerText()}" for Dee`,
+    `"You were first by …" for Ann, "You’re 2nd in line — ${await small(loser).innerText()}" for Dee`,
   );
   await small(bob).getByText(`${winnerName} is answering`).waitFor();
   await big(bob).getByText('You can still buzz', { exact: true }).waitFor({ timeout: 4000 });
@@ -340,8 +340,8 @@ try {
   assert(deeAt < catAt, `Dee's buzz reached the room first (${catAt - deeAt} ms before Cat's)`);
   assert(fair.seatId === 'c', 'but Cat, who pressed first on a slow network, wins');
   await big(cat).getByText("You're answering!").waitFor();
-  await big(dee).getByText("You're 2nd").waitFor();
-  assert(/behind Cat$/.test(await small(dee).innerText()), `Dee: "You're 2nd — ${await small(dee).innerText()}"`);
+  await big(dee).getByText('You’re 2nd in line').waitFor();
+  assert(/behind Cat$/.test(await small(dee).innerText()), `Dee: "You’re 2nd in line — ${await small(dee).innerText()}"`);
 
   // A tie: Ann's and Dee's buzzes say the same reaction time. Nobody answers until the host decides (here: a roll).
   setState({ phase: 'armed', armId: 4, answering: null, lockedOut: [] });
@@ -358,7 +358,7 @@ try {
   setState({ phase: 'answering', armId: 4, answering: 'd', rollOrder: ['d', 'a'] });
   await big(dee).getByText("You're answering!").waitFor();
   await small(dee).getByText('You won the roll').waitFor();
-  await big(ann).getByText("You're 2nd").waitFor();
+  await big(ann).getByText('You’re 2nd in line').waitFor();
   assert((await small(ann).innerText()) === 'Tie — you rolled 2nd', 'the roll sets the order: Dee answers, Ann "Tie — you rolled 2nd"');
   hs = { ...hs, rollOrder: undefined };
   // A tie the host settles by picking (no roll): the other one says so, not “0.00 s behind Dee”.
@@ -372,7 +372,7 @@ try {
   setState({ phase: 'answering', armId: 5, answering: 'd' });
   await big(dee).getByText("You're answering!").waitFor();
   await small(ann).getByText('Tie: the host picked Dee').waitFor();
-  assert((await big(ann).innerText()) === "You're 2nd", 'a tie the host settles by picking: Ann "You\'re 2nd — Tie: the host picked Dee"');
+  assert((await big(ann).innerText()) === 'You’re 2nd in line', 'a tie the host settles by picking: Ann "You’re 2nd in line — Tie: the host picked Dee"');
 
   // Back to the board; Ann reloads and gets her seat back without picking.
   setState({ phase: 'lobby', clue: null, answering: null, lockedOut: [], scores: { a: 200, b: 400 } });
@@ -1210,7 +1210,7 @@ try {
   setState({ verdicts: { a: { delta: 3, place: 2, extra: ['🎟 +1'] } } });
   await big(ann).getByText(/2nd/).waitFor();
   const placed = (await big(ann).innerText()).replace(/⁠/g, '');
-  assert(/^🥈 2nd · \+\D*3\D* · 🎟 \+1$/.test(placed), `a 🏅 place off a clue: “${placed}” on her phone`);
+  assert(/^🥈 2nd place · \+\D*3\D* · 🎟 \+1$/.test(placed), `a 🏅 place off a clue: “${placed}” on her phone`);
   await nudged(6, 'her place comes: a nudge');
   assert(!(await big(cat).innerText()).includes('2nd'), 'Cat’s phone says nothing of Ann’s place');
   setState({ verdicts: null });
