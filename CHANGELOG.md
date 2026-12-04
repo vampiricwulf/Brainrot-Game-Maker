@@ -26,7 +26,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The stage's right-click menu has **↷ Redo** (`Ctrl+Y`) beside ↶ Undo, on one line: "↶ Undo Ctrl+Z · ↷ Redo Ctrl+Y" (be11f8d3, 5e0f2b10).
 - **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game (c5684f00).
 - Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
-- In a round whose big number is a token, the leader's glow carries a small $ (the points symbol): the score still decides who wins.
+- In a round whose big number is a token, the leader's glow carries a small $ (the points symbol): the score still decides who wins (94c2bfa2).
 
 ### Changed
 
@@ -70,8 +70,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit (08846ec9).
 - A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨 (3595e060, 6c50cab3).
 - PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner"); ❔ Help's filter finds their row by the old words, a name in them (173640e5, 1a84df79).
-- The 🏦 chip on the tools row always lists every game token (the Pot, a boss's HP), whether or not its plate is on the stage, so it no longer comes and goes.
-- S puts 📊 Standings on screen (it was the Scoreboard, headed Scores); removing a player says their points leave the standings.
+- The 🏦 chip on the tools row always lists every game token (the Pot, a boss's HP), whether or not its plate is on the stage, so it no longer comes and goes (3892997e).
+- S puts 📊 Standings on screen (it was the Scoreboard, headed Scores); removing a player says their points leave the standings (296a9a8d).
 
 ### Fixed
 
@@ -88,8 +88,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - With the controls hidden in one window, a hint (such as N's "Round complete: click … to go on") pulses the **Show controls** pill instead of a toast nobody could see (b0086c77).
 - In a wide board font (such as Press Start 2P), the join code's corner badge on stream no longer spills over a slide's words: the corner kept for it is as wide as the badge, or it shows just the code (d84eaa7d).
 - Menu lines show a key only when that key does it right then, and the keys list matches. With a picture or a stage item picked, ▦ Done ▶ board shows no `Esc` (`Esc` puts the picture down first), and on a Daily Double's splash a player's number shows only on ★ … picked it, not on their Select too (2fcc1b01, 569ad0c7, 6423008b, e08f7332, fc14cbed, 6595d3de).
-- In RPG and board game rounds, a game or opponent token on the plates (the 🏦 Pot, 👹 Boss HP) shows as a card of its own after the players' instead of vanishing; right-click it for − 1, ＋ 1, ✎ Set….
-- A token shown on the plates mid-show (👁) now shows in RPG and board game rounds too, and Hide takes it off there as well.
+- In RPG and board game rounds, a game or opponent token on the plates (the 🏦 Pot, 👹 Boss HP) shows as a card of its own after the players' instead of vanishing; right-click it for − 1, ＋ 1, ✎ Set… (4fbb0dcf).
+- A token shown on the plates mid-show (👁) now shows in RPG and board game rounds too, and Hide takes it off there as well (c4483d8a).
 
 ## 2026-12-02
 
