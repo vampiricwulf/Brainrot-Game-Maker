@@ -2222,7 +2222,8 @@
   // The code goes with the cover (K, the stage menu). The new code: every phone back, it comes down (and the cover it
   // raised); nobody left to wait for otherwise (the room gone too, phones off, their players removed, a reload), only the
   // code goes, the cover stays. Then the wait is over: a phone gone later is 📵 offline, not "not back". The join code:
-  // once nobody new can join (the seats locked, the room full or gone), the code comes off and the cover stays.
+  // once nobody new can join (the seats locked, the room full, closed or lost), the code comes off with a toast, and the
+  // cover stays.
   $effect(() => {
     const code = codeOnCover(app.live);
     const up = !!app.live.cover;
@@ -2242,7 +2243,7 @@
       } else if (code === 'join' && (!room || room.closed)) {
         delete app.live.coverCode;
         coverForCode = false;
-        if (room) toast('Joining closed: the code is off the cover', 4000);
+        toast('Joining closed: the code is off the cover', 4000);
       }
       if (state !== 'waiting') forgetNotBack();
     });
