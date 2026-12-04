@@ -12,7 +12,7 @@ import { sidesOn } from '../../lib/partner';
 import { startStep } from '../../lib/toolset';
 import { regroupAll, rpgNow } from '../rpg/hostops';
 import { currentPlayer, waysOn } from '../../lib/boardgame';
-import { boardNow, isMover, moveNow, offBoard, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
+import { boardNow, moveNow, moverUp, offBoard, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
 import { boardEdit, editDeleteAll, editDisconnect, editIdle, editPicked, setEditing } from '../boardgame/boardedit.svelte';
 import type { Game, Player, Session } from '../../lib/model';
 import { tick, untrack } from 'svelte';
@@ -277,8 +277,7 @@ export function createMidgame(host: MidgameHost) {
 
   /** The round's own dice or movement wheel (on stream, over the board). */
   function boardMover(o: Overlay | null): boolean {
-    const { round } = boardNow(game, session);
-    return !!round && isMover(round, o);
+    return moverUp(game, session, o);
   }
 
   /** Next turn ▶ (◀ Previous turn: -1): a skip or a Roll again is said, it isn't simply the next player's turn. */

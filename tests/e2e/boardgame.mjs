@@ -1091,9 +1091,30 @@ try {
     (await stageBoxIn(page).locator('.ov').count()) === 1 && (await page.getByLabel('Steps').inputValue()) === '',
     'a space’s d20 roll doesn’t fill in the steps',
   );
-  // Esc: the dice go, then the card.
+  // Side dice up: D rolls those (not the move), and the move waits until they're put away (the turn box's 🎡 Spin to
+  // move, and W in a round whose move is a wheel, say so). Esc: the dice go, then the card; then W spins the movement
+  // wheel.
+  await page.waitForFunction(() => !document.querySelector('.stage-box .die.rolling'), null, { timeout: 8000 });
+  await page.keyboard.press('d');
+  await stageBoxIn(page).locator('.die.rolling').first().waitFor({ timeout: 3000 });
+  assert((await page.getByLabel('Steps').inputValue()) === '', 'D with a space’s d20 up rolls the d20 again, not the move');
+  await page.waitForFunction(() => !document.querySelector('.stage-box .die.rolling'), null, { timeout: 8000 });
+  const waits = 'Put the 🎲 d20 away first (Esc or Next ▶): then the move';
+  await page.getByRole('button', { name: '🎡 Spin to move' }).click();
+  assert((await toast()).includes(waits), `the turn box’s spin waits for the side dice (${await toast()})`);
+  await page.keyboard.press('w');
+  assert(
+    (await toast()).includes(waits) && (await page.getByLabel('Steps').inputValue()) === '' && (await stageBoxIn(page).locator('.die').count()) > 0,
+    'W waits too: the d20 stays up',
+  );
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
+  await page.keyboard.press('w');
+  await page.waitForFunction(() => Number(document.querySelector('.bh input[aria-label="Steps"]')?.value) > 0, null, { timeout: 5000 });
+  assert(true, 'W in a round whose move is a wheel spins it, and where it lands fills in the steps');
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Steps').fill('');
+  await page.getByLabel('Steps').blur();
   // Ann's turn; Bob selected: the Move +3 space's button moves Bob, not Ann.
   await page.keyboard.press('2');
   await page.locator('.stage [data-space="b3"]').click();

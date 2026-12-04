@@ -47,8 +47,8 @@ See [Hosting a game](hosting.md) for how the show runs.
 | Key | Action |
 |---|---|
 | `T` / `Shift+T` | Start or pause the countdown / 10 more seconds |
-| `D` | 🎲 Roll! (then ↻ Roll again): the dice on screen; with none up, the first `D` puts the last dice up ready and `D` again rolls them (board games: the round's own dice) |
-| `W` | Wheel (on a partner clue: spin for a partner) |
+| `D` | 🎲 Roll! (then ↻ Roll again): the dice on screen; with none up, the first `D` puts the last dice up ready and `D` again rolls them (board games: the round's own dice, or the side dice while they're up) |
+| `W` | Wheel (on a partner clue: spin for a partner; a board game whose move is a wheel: spins it) |
 | `O` | 🏁 Roll-off: who picks on a board, who goes first in a board game (on a tie for first at the end: 🏁 Roll-off for the win; in a buzzer tie: 🏁 Roll-off: who answers) |
 | `S` | 📊 Scoreboard on screen, or off it again (it has no button on the tools row), with 📋 Copy standings |
 
@@ -101,7 +101,7 @@ screen):
 | `J` (RPG) | Full map |
 | `V` (RPG) | Map on screen |
 | `G` (RPG) | Regroup everyone here |
-| `D`, then `Enter` (board game) | Roll, then move (▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back). With a player selected and an amount typed, `Enter` gives them the points |
+| `D`, then `Enter` (board game) | Roll, then move (with side dice up, `D` rolls those: the move waits until they're put away; ▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back). With a player selected and an amount typed, `Enter` gives them the points |
 | `P` then `1`–`9`, `Shift+P` (board game) | 🎲 Make it their turn; Next turn ▶ (as `N`) |
 | `E` (board game) | ✎ Edit board while you play |
 | Shift+click a space (✎ Edit board, and the editor) | Select several: drag one to move them all, `Delete` deletes them |

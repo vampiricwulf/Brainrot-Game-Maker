@@ -351,6 +351,7 @@
     runSpace,
     sendNow,
     setTurn,
+    sideTool,
   } from './boardgame/bgops';
   import { boardEdit, setEditing } from './boardgame/boardedit.svelte';
   import { partnerUpVerbs, playerMenu, revealVerbs, spendQuestion, type SeatPhone } from './playermenu';
@@ -2968,7 +2969,7 @@
     tbWin: (id) => tiebreakWin(1, [id]),
     nextTurn: () => boardTurn(1),
     prevTurn: () => boardTurn(-1),
-    boardRoll: () => dKey(),
+    boardRoll: () => moveRoll(),
     boardMove: (steps, way) => boardMoveBy(steps, way),
     boardLanding: () => boardLanding(),
     rank: (id) => openRank({ id, label: coverLabelNow(slideNow, itemsNow, id) ?? '?' }),
@@ -5266,7 +5267,7 @@
       heading,
       steps: [
         ...(round?.mode === 'boardgame' && round.mover.kind !== 'step'
-          ? [{ id: 'roll', label: (wheel ? VERBS.boardSpin : VERBS.boardRoll).label, keys: 'D', onclick: dKey }]
+          ? [{ id: 'roll', label: (wheel ? VERBS.boardSpin : VERBS.boardRoll).label, keys: 'D', onclick: moveRoll }]
           : []),
         {
           id: 'move',
@@ -6325,18 +6326,27 @@
   }
 
   /**
-   * D (and the stage's menu): a board game's own roll; else the dice on screen roll (again), and with none up the last
-   * dice go up ready, as W puts a wheel up: D again rolls them, so nothing rolls on stream unseen. Over a wheel or dice
-   * whose score effect isn't given yet it asks in the check first, as Esc does.
+   * A board game's move: roll (or spin) the round's own mover (D, the turn's 🎲 Roll, the check's). Not under the round's
+   * title card (nobody would see it), nor over side dice or a side wheel: it waits until they're put away.
+   */
+  function moveRoll(): void {
+    if (session.intro) return hint('Start the round first (N, or click the title card)');
+    const why = rollMover(game, session, app.live);
+    // (Each says what to do first, as Enter's do: it goes once the way is picked, N is pressed…)
+    if (why) hint(why);
+  }
+
+  /**
+   * D (and the stage's menu): a board game's own roll (side dice up: those roll); else the dice on screen roll (again),
+   * and with none up the last dice go up ready, as W puts a wheel up: D again rolls them, so nothing rolls on stream
+   * unseen. Over a wheel or dice whose score effect isn't given yet it asks in the check first, as Esc does.
    */
   function dKey(): void {
-    // Board games: roll (or spin) the round's own mover (not under the round's title card: nobody would see it).
-    if (session.phase === 'boardgame' && session.intro) return hint('Start the round first (N, or click the title card)');
     if (session.phase === 'boardgame') {
-      const why = rollMover(game, session, app.live);
-      // (Each says what to do first, as Enter's do: it goes once the way is picked, N is pressed…)
-      if (why) hint(why);
-      return;
+      // Side dice up (a space's roll, 🎲 Dice): D rolls them, as their ↻ Roll again does; the move waits for them.
+      const side = sideTool(game, session, app.live);
+      if (side?.kind === 'dice' && !session.intro) return void (toolBusy() || rollDice(app.live, session, side.preset, side.mover));
+      return moveRoll();
     }
     if (toolBusy()) return;
     // (Under the scores too: they roll, as before.)
@@ -6348,7 +6358,10 @@
     announce(`🎲 ${lastDice.name} up: D rolls them`);
   }
 
-  /** W (and the stage's menu): spin the wheel on screen (a partner clue's on PARTNER UP!), else the first saved one. */
+  /**
+   * W (and the stage's menu): spin the wheel on screen (a partner clue's on PARTNER UP!), else the first saved one; a
+   * board game whose move is a wheel: that one, as D.
+   */
   function wKey(): void {
     // A partner clue's PARTNER UP!: the partner wheel (W again: spin it again); teams, the picker's own team playing
     // it: the member wheel, for who describes.
@@ -6358,6 +6371,9 @@
       else partnerSpin();
       return;
     }
+    // A board game whose move is a wheel: W spins it, as D does (a side wheel up: that one spins).
+    const { round } = boardNow(game, session);
+    if (round?.mover.kind === 'wheel' && sideTool(game, session, app.live)?.kind !== 'wheel') return moveRoll();
     const o = app.live.overlay;
     if (toolBusy()) return;
     if (o?.kind === 'wheel') {

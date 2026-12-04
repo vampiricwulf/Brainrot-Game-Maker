@@ -75,6 +75,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - ⏭ Pass to Bob is **★ Next seat picks (Bob)** (with nobody picking yet, **★ First seat picks (Ann)**), and every roll-off is 🏁 and says what it decides: **🏁 Roll-off: who picks** on a board (it was 🏁 Roll for it), **🏁 Roll-off: who answers** in a buzzer tie (it was 🎲 Roll for it), **🏁 Roll-off for the win** on a tie for first at the end (it was 🎲 Tiebreaker roll-off). The roll-off's box says the same, and the ★ chip's tooltips say you can click a plate too. ❔ Help finds each by its old name.
 - A board game's turn banner shows 🎡 for a movement wheel and no sign for one space a turn (🎲 stays for dice).
 - `D` with no dice on screen puts the last dice up ready instead of rolling them straight onto the stream: `D` again rolls them. Over a wheel or dice whose score effect isn't given yet, it asks in the check first, as `Esc` does.
+- Board games: with a space's dice (or 🎲 Dice) on screen, D rolls those, and the move waits until they're put away instead of replacing them.
 
 ### Fixed
 
@@ -92,6 +93,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In a wide board font (such as Press Start 2P), the join code's corner badge on stream no longer spills over a slide's words: the corner kept for it is as wide as the badge, or it shows just the code (d84eaa7d).
 - Menu lines show a key only when that key does it right then, and the keys list matches. With a picture or a stage item picked, ▦ Done ▶ board shows no `Esc` (`Esc` puts the picture down first), and on a Daily Double's splash a player's number shows only on ★ … picked it, not on their Select too (2fcc1b01, 569ad0c7, 6423008b, e08f7332, fc14cbed, 6595d3de).
 - Board games: `P` and `Shift+P` no longer set a hidden picker (a board game has none, and it carried into the next board round), and the 🎯 Pick a player wheel offers **🎲 Make it their turn** (or says "🎲 It’s Ann’s turn.") instead of ★ Make Ann the picker.
+- Board games whose move is a wheel: W spins the movement wheel (it opened the first saved wheel).
 
 ## 2026-12-02
 

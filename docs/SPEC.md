@@ -1164,7 +1164,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   in its turn box: one slot, 🎲 Roll (`D`), then ▶ Move Ann: 3 (`Enter`) in the same place once there's a count (greyed
   while the dice roll and at a fork), the Steps box and ⤺ Move back beside it, under a first line saying what to do (“Ann's
   turn: 🎲 Roll, then ▶ Move (or click the dice)”: the keys are on the buttons); a click on the landed dice (or movement
-  wheel) moves the token, with `Enter`'s checks. **The check before going on** (`src/play/host/goon.ts`,
+  wheel) moves the token, with `Enter`'s checks. Side dice or a side wheel up (a space's 🎲 Roll d6, 🎲 Dice, a saved
+  wheel; not the move's: `bgops.ts` `moverUp` / `sideTool`): `D` rolls the side dice and `W` spins the side wheel, and the
+  move (`D`, 🎲 Roll, the check's) waits: “Put the 🎲 d6 away first (Esc or Next ▶): then the move”. A round whose move
+  is a wheel: `W` spins it, as `D` does. **The check before going on** (`src/play/host/goon.ts`,
   `GoOnCheck.svelte`): the blue button pressed (a click, `N`, `Enter` where it's Next, a click on the stage, the clue
   row's ▦ Done) with something left opens a card in the panel instead, anchored at its bottom right over the panel's
   buttons (never the stage, the status line or the fixed bar), up to 720px wide, or under the stage the panel's whole

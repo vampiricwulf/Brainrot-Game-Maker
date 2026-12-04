@@ -42,7 +42,7 @@
   import { copyText, standingsText } from '../standings';
   import { currentClueInfo, toolOnlyClue } from '../../lib/session';
   import { liveGame } from '../../lib/tokens';
-  import { boardNow, setTurn } from '../boardgame/bgops';
+  import { boardNow, moverUp, setTurn } from '../boardgame/bgops';
   import { offerMenu, step, type NextAction } from './slots.svelte';
   import { stepItem, type StageItem } from './stagemenu';
   import { FLOW, rollOffHeading, VERBS } from './verbs';
@@ -250,10 +250,7 @@
    * A board game's own roll (or its movement wheel): its turn box rolls again (🎲 Roll), and it's the turn player's, so
    * the box here has no ↻ Roll again nor "Who was it for?".
    */
-  const boardMover = $derived.by(() => {
-    const { round } = boardNow(game, session);
-    return !!round && ((o?.kind === 'dice' && !!o.mover) || (o?.kind === 'wheel' && round.mover.kind === 'wheel' && o.wheelId === round.mover.wheel));
-  });
+  const boardMover = $derived(moverUp(game, session, o));
   const spin = () => spinWheel(app.live, session, game);
   const roll = () => o?.kind === 'dice' && rollDice(app.live, session, o.preset, o.mover);
 

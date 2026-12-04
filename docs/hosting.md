@@ -651,7 +651,8 @@ drag is one undo step. `Esc` clears the selection.
 
 Each turn:
 
-1. **🎲 Roll** (`D`), or spin the movement wheel.
+1. **🎲 Roll** (`D`), or spin the movement wheel (`D` or `W`). With side dice up (a space's 🎲 Roll d6, or 🎲 Dice),
+   `D` rolls those, and the move waits until they're put away (`Esc` or **Next ▶**); a side wheel the same, with `W`.
 2. **▶ Move** (`Enter`, or click the landed dice). At a fork, click the way to go.
 3. Run the space's actions from the landing box.
 4. **Next turn ▶** (`N`), the blue button. It asks first if the turn isn't played yet.

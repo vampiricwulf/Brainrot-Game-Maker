@@ -291,6 +291,25 @@ export function isMover(round: BoardGameRound, o: Overlay | null | undefined): b
 }
 
 /**
+ * The round's own roll (or its movement wheel) is `o`, in a board game: its turn box rolls again (🎲 Roll), and it's the
+ * turn player's, so the tool box has no ↻ Roll again nor "Who was it for?".
+ */
+export function moverUp(game: Game, session: Session, o: Overlay | null | undefined): boolean {
+  const { round } = boardNow(game, session);
+  return !!round && isMover(round, o);
+}
+
+/**
+ * Side dice or a side wheel on screen in a board game (under the scores too): not the move's but a space's "🎲 Roll d6",
+ * 🎲 Dice or a saved wheel. D rolls side dice, W spins a side wheel, and the move waits until they're put away.
+ */
+export function sideTool(game: Game, session: Session, live: Live): Extract<Overlay, { kind: 'dice' | 'wheel' }> | null {
+  const o = toolOverlay(live);
+  if (!boardNow(game, session).round || (o?.kind !== 'dice' && o?.kind !== 'wheel') || moverUp(game, session, o)) return null;
+  return o;
+}
+
+/**
  * The number of spaces the round's own dice or movement wheel just gave (a slice or a die's face labeled "3", "Move 3"
  * or "Back 2"), or null. Other dice and wheels on screen (a space's "Roll d20", the Pick-a-player wheel, the 🎲 tool)
  * don't count.
@@ -336,6 +355,10 @@ export function rollMover(game: Game, session: Session, live: Live): string | nu
     return going === o ? null : `Still ${going.kind === 'wheel' ? 'spinning' : 'rolling'}: wait for it to land`;
   const m = round.mover;
   if (m.kind === 'step') return 'This board moves one space at a time: pick the way in the host panel';
+  // Side dice or a side wheel up (a space's roll, 🎲 Dice): the move waits until they're put away, so it can't replace
+  // them unseen (D rolls them, W spins it).
+  const side = sideTool(game, session, live);
+  if (side) return `Put the ${side.kind === 'dice' ? '🎲' : '🎡'} ${side.name} away first (Esc or Next ▶): then the move`;
   // At a fork: the way first (a roll now would do nothing). This turn's move made: a roll now would be moved again by
   // Enter (an extra move: type the number of spaces). The same for a wheel as for dice.
   const { bs } = boardNow(game, session);

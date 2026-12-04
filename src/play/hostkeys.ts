@@ -166,9 +166,12 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     keys: [
       [
         'D',
-        '🎲 Roll! (then ↻ Roll again): the dice on screen; with none up the first D puts the last dice up ready, and D again rolls them (board games: the round’s own dice)',
+        '🎲 Roll! (then ↻ Roll again): the dice on screen; with none up the first D puts the last dice up ready, and D again rolls them (board games: the round’s own dice, or the side dice while they’re up)',
       ],
-      ['W', '🎡 Spin! (then ↻ Spin again): the wheel on screen, or open the first saved wheel (none saved: 🎡 Wheel makes a quick one)'],
+      [
+        'W',
+        '🎡 Spin! (then ↻ Spin again): the wheel on screen, or open the first saved wheel (none saved: 🎡 Wheel makes a quick one; a board game whose move is a wheel: spins it)',
+      ],
       [
         'N with a tool on screen',
         'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, 👁 Reveal answer, then Next ▶; any other tool, the scores or a sheet, Next ▶ puts it away. A score effect not given asks first',
@@ -369,7 +372,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
   {
     title: 'Board game',
     keys: [
-      ['D', 'Roll the round’s dice (or spin its wheel): the result fills in the steps'],
+      [
+        'D',
+        'Roll the round’s dice (or spin its wheel; W too): the result fills in the steps. With side dice up (a space’s roll, 🎲 Dice), D rolls those: the move waits until they’re put away',
+      ],
       [
         'Enter',
         'Move the steps, ▶ Move or ⤺ Move back for a minus count (on a one-space board, the only way on); a wrong count, Ctrl+Z puts it back. With a player selected and an amount typed, it gives them the points; with a space’s question up, it judges whoever answered, as on a clue',
