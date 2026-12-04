@@ -908,7 +908,7 @@ describe('Forge Phase 1: the Tokens & stats rows’ steps', () => {
 
   it('says what each tick and choice did, on the token or the stat', () => {
     expect(statStep((g) => (g.statFields![0].onPlates = true))).toMatchObject({
-      label: 'Put token “HP” on the score plates',
+      label: 'Put token “HP” on the plates',
       icon: '💠',
       place: { tab: 'stats', stat: 'hp' },
     });

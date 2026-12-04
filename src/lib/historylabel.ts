@@ -1113,7 +1113,7 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
 
   // A token's or a stat's ticks (💠 Tokens & stats), each said of the token or the stat.
   const row = top === 'statFields' && (at.noun === 'stat' || at.noun === 'token') && !several;
-  if (row && k === 'onPlates') return v ? `Put ${what(at)} on the score plates` : `Took ${what(at)} off the score plates`;
+  if (row && k === 'onPlates') return v ? `Put ${what(at)} on the plates` : `Took ${what(at)} off the plates`;
   if (row && k === 'neverDown') return v ? `${cap(what(at))} never goes down from play` : `${cap(what(at))} goes down from play again`;
   if (row && k === 'unique') return v ? `Made ${what(at)} one of a kind` : `Made ${what(at)} not one of a kind`;
   if (top === 'items' && at.noun === 'token' && k === 'secret' && !several) return v ? `Made ${what(at)} host only` : `Made ${what(at)} seen by everyone`;

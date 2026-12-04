@@ -2548,7 +2548,7 @@
         aria-label={scoresWindow.open ? 'Close the scores window' : 'Scores window'}
         title={scoresWindow.open
           ? 'The scores window is open: click to close it (Shift+A brings it to the front)'
-          : 'A window with only the scores, for OBS: the score plates and the countdown, for a lower third (Shift+A)'}
+          : 'A window with only the scores, for OBS: the plates and the countdown, for a lower third (Shift+A)'}
         >▭ <span class="txt">Scores window</span>{scoresWindow.open ? ' ●' : ''}</button
       >
     </span>

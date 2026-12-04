@@ -49,7 +49,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Shift+F10 in a player’s row', 'Their menu, as a right-click on the row: 🎨 Color…, 🖼️ Picture…, ± Start score…, ✎ Rename, ▲ ▼ Move, 🗑 Delete'],
       ['F2 on the game’s title', 'Rename the game, as ✎ Rename or a double-click on it does (its name shows on stream)'],
       ['A', 'Open the audience window, or bring it to the front (never closes it), as in the game'],
-      ['Shift+A', 'Open ▭ Scores window (the score plates only, for a lower third in OBS), as in the game'],
+      ['Shift+A', 'Open ▭ Scores window (the plates only, for a lower third in OBS), as in the game'],
     ],
   },
   {
@@ -105,7 +105,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Move the list to another round (or type its first letter): nothing happens yet. Enter asks to go there, Esc puts it back. Alt+↓ opens the list',
       ],
       ['A', 'Open / focus the audience window (never closes it)'],
-      ['Shift+A', 'Open / focus ▭ Scores window: only the score plates and the countdown, for a lower third in OBS'],
+      ['Shift+A', 'Open / focus ▭ Scores window: only the plates and the countdown, for a lower third in OBS'],
       ['H', '⛶ Stage only: your controls go away (again: they come back)'],
       ['F', 'Full-screen'],
       [
@@ -196,11 +196,11 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Right-click a token on a player’s plate or card',
-        'A player’s token on their score plate, or on their card on the stats strip in an RPG or board game round: its token menu (not the player’s), as in 👥 Players: − 1, ＋ 1, ✎ Set…, ▶ Spend 1, Wear / Take off, Give to…, ⬇ Drop here and 👁; ✎ Set… and how many are asked in the host panel',
+        'A player’s token on their plate, or on their card in an RPG or board game round: its token menu (not the player’s), as in 👥 Players: − 1, ＋ 1, ✎ Set…, ▶ Spend 1, Wear / Take off, Give to…, ⬇ Drop here and 👁; ✎ Set… and how many are asked in the host panel',
       ],
       [
         'Right-click a game token’s plate or card',
-        'A game’s or an opponent’s token on a plate of its own (a 🏦 Pot, the Boss’s HP), or its card on the stats strip in an RPG or board game round: − 1, ＋ 1, ✎ Set… (its new value, asked in the host panel) and Hide from the plates (for this show)',
+        'A game’s or an opponent’s token on a plate of its own (a 🏦 Pot, the Boss’s HP), or its card of its own in an RPG or board game round: − 1, ＋ 1, ✎ Set… (its new value, asked in the host panel) and Hide from the plates (for this show)',
       ],
       [
         '🏦 on the tools row',

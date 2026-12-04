@@ -251,7 +251,7 @@ describe('the game’s keys: the blue button and the check', () => {
     expect(row('Right-click a token on a player’s plate or card')).toContain('its token menu (not the player’s)');
     expect(row('Right-click a game token’s plate or card')).toContain('Hide from the plates');
     // (In an RPG or board game round its card on the stats strip has the same menu.)
-    expect(row('Right-click a game token’s plate or card')).toContain('its card on the stats strip in an RPG or board game round');
+    expect(row('Right-click a game token’s plate or card')).toContain('its card of its own in an RPG or board game round');
     // (The 🏦 chip lists every game token, its plate on the stage or not.)
     expect(row('🏦 on the tools row')).toContain('plated or not');
     expect(row('🏦 on the tools row')).not.toContain('without a plate');
