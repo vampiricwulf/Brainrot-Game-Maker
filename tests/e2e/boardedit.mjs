@@ -862,13 +862,25 @@ try {
   await btns.waitFor({ state: 'detached' });
   // (One step for the window: Ctrl+Z takes the new button back, so the steps below are as they were.)
   assert((await last(page)).includes('Changed the buttons on “Nap time”'), `closing it is one step (${await last(page)})`);
+  const reopenButtons = async () => {
+    await page
+      .locator('[data-board-editing]')
+      .getByRole('button', { name: /⚙ Buttons/ })
+      .click();
+    await btns.waitFor();
+  };
+  // (What was typed while masked is the answer: opened again, the field holds it, still ••••.)
+  await reopenButtons();
+  const kept = btns.getByRole('textbox', { name: 'Answer' });
+  assert(
+    (await kept.inputValue()) === 'Quicksand pie' && (await kept.evaluate((e) => getComputedStyle(e).getPropertyValue('-webkit-text-security'))) === 'disc',
+    `the answer typed while masked is kept, and stays •••• when the window opens again (“${await kept.inputValue()}”)`,
+  );
+  await page.keyboard.press('Escape');
+  await btns.waitFor({ state: 'detached' });
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press('Control+z');
-  await page
-    .locator('[data-board-editing]')
-    .getByRole('button', { name: /⚙ Buttons/ })
-    .click();
-  await btns.waitFor();
+  await reopenButtons();
   assert(!(await btns.getByRole('textbox', { name: 'Answer' }).count()), 'Ctrl+Z takes the new ❓ button back');
   await page.keyboard.press('Escape');
   await btns.waitFor({ state: 'detached' });
