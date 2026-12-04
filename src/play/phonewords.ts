@@ -198,3 +198,31 @@ export function roomAttention(
   });
   return { down: false, problems, waiting: waiting.slice(0, most), more: Math.max(0, waiting.length - most), allIn: !problems.length && !waiting.length };
 }
+
+/** A seat a phone asking to join can be given (its JoinAsk's "Give them Ann’s seat (lost)"). */
+export interface GiveSeat {
+  id: string;
+  name: string;
+  /** Its phone dropped out (📵 lost): the button says "(lost)". */
+  lost: boolean;
+}
+
+/**
+ * The seats someone asking to join can be given instead of a new player: first each seat whose phone is 📵 lost (they're
+ * likely on a new phone), then each seat no phone has (saves a duplicate "Cy 2"), in seat order. Never a seat a phone is
+ * in, nor one kicked in the last 2 minutes (the host took it back on purpose).
+ */
+export function giveSeats(players: readonly LinePlayer[], phones: readonly LinePhone[], o: { now: number; kicked?: Record<string, number> }): GiveSeat[] {
+  const lost: GiveSeat[] = [];
+  const free: GiveSeat[] = [];
+  players.forEach((p, i) => {
+    const name = p.name.trim() || `Player ${i + 1}`;
+    const mine = phones.filter((ph) => ph.seatId === p.id);
+    if (mine.some((ph) => ph.connected)) return;
+    if (mine.length) return void lost.push({ id: p.id, name, lost: true });
+    const at = o.kicked?.[p.id];
+    if (at !== undefined && o.now - at < KICK_BLOCK_MS) return;
+    free.push({ id: p.id, name, lost: false });
+  });
+  return [...lost, ...free];
+}

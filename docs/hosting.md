@@ -464,7 +464,9 @@ Players use their phones as buzzers, Jackbox-style.
 
 Players open the link, tap their name and get a big BUZZ button (on a computer, `Space` buzzes). The bar by
 **Start game ▶** shows who's joined, and the 📱 card has a line of who needs you ("Bob 📵 lost 0:40", "📱 waiting: Cy"),
-or **Everyone’s in**: click a name for their row in 👥 Players, where their phone and its buttons are. If you allow it, new players can ask to join: **✔ Add** or **✕ No**. Pressing Start
+or **Everyone’s in**: click a name for their row in 👥 Players, where their phone and its buttons are. If you allow it, new players can ask to join: **✔ Add** or **✕ No** (on the 📱 card and the 📱 chip,
+**✔ Add as a new player**, or **Give them Ann’s seat (lost)** for a player whose phone was lost, or **Give them Cy’s seat**
+for one with no phone yet: that phone takes the seat, score and all). Pressing Start
 game ▶ before every player's phone is in asks first ("Bob and Cy haven’t joined on their phones. Start anyway?").
 
 More settings are under **▸ Buzzer options**, among them **New players can ask to join from their phone (you ✔ Add them)**, saved with the game. **🔒 Lock seats (tonight)** keeps new phones out and stops players switching seats, for tonight's room only (it isn't saved), whatever that option says. When the buzzers open is in

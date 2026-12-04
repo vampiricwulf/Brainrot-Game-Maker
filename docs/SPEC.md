@@ -817,7 +817,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    more: how many, and Show ↓ to the 📱 card's asks), else the code, who's in and who it's waiting for, plain until
    everyone is in, then green. The 📱 Phone buzzers card goes in the order it's used: ☐ Phone buzzers on (Buzzer
    mode, ☐ Teams beside it); ▶ Start the room right under it, then the QR code, the code, the link and 📋 Copy link; who's
-   asking to join (✔ Add / ✕ No), then the needs-attention line (RoomAttention.svelte, phonewords.ts roomAttention):
+   asking to join (JoinAsk.svelte: ✔ Add as a new player, then with a room that can free a seat one "Give them Ann’s seat
+   (lost)" for each seat whose phone is 📵 lost and "Give them Cy’s seat" for each no phone has, not one kicked in the
+   last 2 minutes, the third on under ▾ (phonewords.ts giveSeats; phones.svelte.ts givePhoneSeat frees the seat, then
+   accepts the phone on it; no undo step), then ✕ No; the Start bar's one line keeps ✔ Add / ✕ No), then the needs-attention line (RoomAttention.svelte, phonewords.ts roomAttention):
    who needs the host in the rows' words, three at most ("Bob 📵 lost 0:40 · Cy ⛔ kicked 1:10", then "📱 waiting: Dee,
    Eve +2 more"; with Teams, "Red nobody yet" and "Ann (Red) 📵 lost"), or "Everyone’s in", or "📱 out of reach"; each
    name is a button to their row in 👥 Players (its name box focused). The card lists no players: each player's phone,

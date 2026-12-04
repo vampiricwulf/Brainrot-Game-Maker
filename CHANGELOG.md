@@ -38,6 +38,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - With teams, **👥 Teams** lists the people on each team with **Move to…** and ⛔, during the game too.
 - **👥 Players** shows each player's score first under their row, with ✎ to set it; **✎ Set the score…** in a player's menu always asks in the host panel's strip.
 - During the game, right-click a row in **👥 Players** for 🎨 Color…, ✎ Rename, the phone and 🗑 Remove player…; a player's menu anywhere has **✎ Rename…** and a line into their row, in every game.
+- Someone asking to join can be given the seat of a player whose phone was lost (**Give them Ann’s seat (lost)**), or of one with no phone yet (**Give them Cy’s seat**), not only added as a new player (**✔ Add as a new player**).
 
 ### Changed
 

@@ -29,6 +29,7 @@
     onstart,
     onadd,
     onreject,
+    ongive,
     onlock,
     onset,
     lockHint = false,
@@ -45,6 +46,8 @@
     onstart: () => void;
     onadd: (conn: string, name: string) => void;
     onreject: (conn: string) => void;
+    /** Give the person asking to join a seat (a 📵 lost player's, or one no phone has). */
+    ongive: (conn: string, seatId: string) => void;
     onlock: (on: boolean) => void;
     /** ▸ Buzzer options' settings that are safe mid-show (new players can ask, saved with the game). */
     onset: SetBuzzSetting;
@@ -170,7 +173,7 @@
           </div>
         {/if}
         <!-- Who's asking to join, then who needs you (a name: their row in 👥 Players). -->
-        <RoomAsks {session} {max} {onadd} {onreject} teams={!!settings.buzzTeams}>
+        <RoomAsks {session} {max} {onadd} {onreject} {ongive} teams={!!settings.buzzTeams}>
           {#snippet after()}<RoomAttention
               {session}
               teams={!!settings.buzzTeams}

@@ -1,20 +1,23 @@
 <!--
-  The buzzer room's own lines (▶ Play's 📱 card and the 📱 chip's pop-up): who's asking to join first (✔ Add / ✕ No),
+  The buzzer room's own lines (▶ Play's 📱 card and the 📱 chip's pop-up): who's asking to join first (✔ Add as a new
+  player, Give them Ann’s seat (lost) for each seat they could take, ✕ No),
   how many phones are still on the join screen, ⚠ Room full, and the room's error. The players themselves, and what can
   be done to each one's phone, are on their rows in 👥 Players.
 -->
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import type { Session } from '../lib/model';
-  import { FULL_SHOWN_MS, remote } from '../lib/remote.svelte';
+  import { FULL_SHOWN_MS, remote, roomCanFree } from '../lib/remote.svelte';
   import { MAX_PHONES } from '../lib/buzzproto';
   import JoinAsk, { joinAsks } from './JoinAsk.svelte';
+  import { giveSeats } from './phonewords';
 
   let {
     session,
     max,
     onadd,
     onreject,
+    ongive,
     teams = false,
     after,
   }: {
@@ -24,6 +27,8 @@
     /** Add the person waiting on this phone as a new player. */
     onadd: (conn: string, name: string) => void;
     onreject: (conn: string) => void;
+    /** Give the person waiting on this phone a seat: a 📵 lost player's, or one no phone has. */
+    ongive?: (conn: string, seatId: string) => void;
     teams?: boolean;
     /** Right after the asks (the room's needs-attention line). */
     after?: Snippet;
@@ -37,6 +42,8 @@
   });
   const roomFull = $derived(!!remote.fullAt && now - remote.fullAt < FULL_SHOWN_MS);
   const waiting = $derived(joinAsks());
+  /** The seats they could take instead (an older buzzer server can't free a seat: none). */
+  const seats = $derived(waiting.length && ongive && !teams && roomCanFree() ? giveSeats(session.players, remote.phones, { now, kicked: remote.kicked }) : []);
   const full = $derived(session.players.length >= max);
   /** The room can't be reached right now: what the asks' buttons say wouldn't get to it (they're greyed out). */
   const down = $derived(remote.status !== 'online');
@@ -48,7 +55,7 @@
   <!-- Who's asking to join, first. (The ▶ Play bar's Show ↓ brings this into sight, with the keys on it.) -->
   <div class="asks" role="status" data-join-asks tabindex="-1" aria-label="Asking to join">
     {#each waiting as w (w.conn)}
-      <div class="ask"><JoinAsk phone={w} {full} {down} {onadd} {onreject} /></div>
+      <div class="ask"><JoinAsk phone={w} {full} {down} {onadd} {onreject} {seats} {ongive} /></div>
     {/each}
   </div>
 {/if}

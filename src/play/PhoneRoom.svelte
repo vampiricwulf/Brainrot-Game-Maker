@@ -26,6 +26,7 @@
     onstart,
     onadd,
     onreject,
+    ongive,
     onclose,
     onlock,
     lockHint = false,
@@ -41,6 +42,8 @@
     onstart: () => void;
     onadd: (conn: string, name: string) => void;
     onreject: (conn: string) => void;
+    /** Give the person asking to join a seat (a 📵 lost player's, or one no phone has). */
+    ongive: (conn: string, seatId: string) => void;
     /** ⏹ Close the room…: the phones are sent out (told the game is over, or before it, that the host closed the room). */
     onclose: () => void;
     onlock: (on: boolean) => void;
@@ -232,7 +235,7 @@
       <p class="warn small" role="alert">⚠ This buzzer server doesn't know teams yet (it needs updating): phones join as players, one each.</p>
     {/if}
     <!-- 3. Who's asking to join first, then who needs you (each name opens their 👥 row, where their phone's buttons are). -->
-    <RoomAsks {session} {max} {onadd} {onreject} teams={!!settings.buzzTeams}>
+    <RoomAsks {session} {max} {onadd} {onreject} {ongive} teams={!!settings.buzzTeams}>
       {#snippet after()}<RoomAttention {session} teams={!!settings.buzzTeams} {onpick} />{/snippet}
     </RoomAsks>
     {@render buzztest?.()}

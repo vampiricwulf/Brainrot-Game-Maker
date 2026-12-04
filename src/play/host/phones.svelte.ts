@@ -599,6 +599,42 @@ export function createPhones(host: PhonesHost) {
     toast(`${who} joined from their phone`);
   }
 
+  /**
+   * The cards out to a seat, by name, for a new phone on it: it's late for them (the room never gives a card to a new
+   * phone by itself), so the host is told to ↻ Send them again.
+   */
+  function cardsOutTo(seatId: string): string[] {
+    // A 🤫 card out to that seat (a 🤝 partner clue's).
+    const s = partner;
+    const out =
+      s && info && phoneCards ? cardSlides(info.clue).flatMap((c, i) => (sentSeats(session, s, c.id).includes(seatId) ? [clueCardWords(c, i)] : [])) : [];
+    // (And the cards out with 🤫 Send a card… or from a tile's panel, by their labels: "Card 3".)
+    if (phoneCards) out.push(...listedCards(game, session).flatMap((c) => (c.to.some((t) => t.seat === seatId) ? [c.label] : [])));
+    // (A 🎭 deal's: for everyone dealt in, a part or not, the same words, while any of its cards is held, whoever was
+    // taken out. Only those with a part have a card, so naming it only for them would say who got one.)
+    if (phoneCards && dealHeld(game, session).length && dealtIn(session.deal!).some((t) => t.seat === seatId)) out.push('🎭 the deal (in 🎭 Deal…)');
+    return out;
+  }
+
+  /**
+   * Someone asking to join takes a seat already in the game ("Give them Ann’s seat (lost)"): a lost phone still holding
+   * it is let go first (a free kick, which blocks nobody), then their phone is let in on it. Not an undo step, as with
+   * every phone verb.
+   */
+  function givePhoneSeat(conn: string, seatId: string): void {
+    if (remote.status !== 'online') return roomOffline();
+    if (!session.players.some((p) => p.id === seatId)) return;
+    const typed = remote.phones.find((p) => p.conn === conn)?.pendingName?.trim();
+    const asker = typed ? `${typed}’s phone` : 'Their phone';
+    // (Both go to the room in order on one socket: the seat is free by the time it hears the accept.)
+    if (remote.phones.some((p) => p.seatId === seatId) && !kickSeat(seatId, true)) return roomOffline();
+    acceptPhone(conn, seatId);
+    const out = cardsOutTo(seatId);
+    const who = playerName(session, seatId);
+    if (out.length) toast(`${asker} has ${who}’s seat now: ↻ Send again ${nameList(out)}`, 6000);
+    else toast(`${asker} has ${who}’s seat now`, 4000);
+  }
+
   function kickPhone(seatId: string, free = false): void {
     // ↩ Let back: the phone kicked off this seat a moment ago may take it again.
     const letBack = free && seatId in remote.kicked && !remote.phones.some((p) => p.seatId === seatId);
@@ -611,15 +647,7 @@ export function createPhones(host: PhonesHost) {
         6000,
       );
     else if (free) {
-      // A 🤫 card out to that seat: the new phone is late for it (the room never gives it to a new phone by itself).
-      const s = partner;
-      const out =
-        s && info && phoneCards ? cardSlides(info.clue).flatMap((c, i) => (sentSeats(session, s, c.id).includes(seatId) ? [clueCardWords(c, i)] : [])) : [];
-      // (And the cards out with 🤫 Send a card… or from a tile's panel, by their labels: "Card 3".)
-      if (phoneCards) out.push(...listedCards(game, session).flatMap((c) => (c.to.some((t) => t.seat === seatId) ? [c.label] : [])));
-      // (A 🎭 deal's: for everyone dealt in, a part or not, the same words, while any of its cards is held, whoever was
-      // taken out. Only those with a part have a card, so naming it only for them would say who got one.)
-      if (phoneCards && dealHeld(game, session).length && dealtIn(session.deal!).some((t) => t.seat === seatId)) out.push('🎭 the deal (in 🎭 Deal…)');
+      const out = cardsOutTo(seatId);
       if (out.length) toast(`${playerName(session, seatId)}'s seat is free: once they're on the new phone, ↻ Send again ${nameList(out)}`, 6000);
       else toast(`${playerName(session, seatId)}'s seat is free: they can tap their name on their new phone`, 4000);
     } else if (game.settings.buzzTeams) toast(`Everyone's phone is off ${playerName(session, seatId)} (they can't join it again for 2 minutes)`, 4000);
@@ -964,6 +992,7 @@ export function createPhones(host: PhonesHost) {
     roomWager,
     roomBuzz,
     addPhonePlayer,
+    givePhoneSeat,
     kickPhone,
     kickTeamMember,
     moveTeamMember,

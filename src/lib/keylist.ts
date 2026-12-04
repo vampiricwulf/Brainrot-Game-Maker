@@ -138,6 +138,8 @@ export const RENAMED: [string, string][] = [
   ['⏭ <name> passes', '⏭ Skip <name>'],
   // (One token menu: a chip's Set… is ✎ Set…, as everywhere else.)
   ['✎ Set…', 'Set…'],
+  // (A join ask in the room: a new player, or a seat already in the game. The ▶ Play bar's short line keeps ✔ Add.)
+  ['✔ Add as a new player', '✔ Add'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

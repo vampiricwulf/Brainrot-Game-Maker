@@ -2268,6 +2268,7 @@
     roomWager,
     roomBuzz,
     addPhonePlayer,
+    givePhoneSeat,
     kickPhone,
     kickTeamMember,
     moveTeamMember,
@@ -6881,6 +6882,7 @@
             onstart={startRoomHere}
             onadd={addPhonePlayer}
             onreject={rejectPhone}
+            ongive={givePhoneSeat}
             onclose={closePhoneRoom}
             onlock={lockSeats}
             {lockHint}
@@ -7405,6 +7407,7 @@
               onstart={startPhoneRoom}
               onadd={addPhonePlayer}
               onreject={rejectPhone}
+              ongive={givePhoneSeat}
               onlock={lockSeats}
               onset={setBuzzSetting}
               {lockHint}

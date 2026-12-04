@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KICK_BLOCK_MS } from '../lib/buzzproto';
-import { buzzerGist, notJoined, phoneWord, roomAttention, roomClosed, waitingFor, whoJoined } from './phonewords';
+import { buzzerGist, giveSeats, notJoined, phoneWord, roomAttention, roomClosed, waitingFor, whoJoined } from './phonewords';
 
 const players = [
   { id: 'a', name: 'Ann' },
@@ -175,5 +175,31 @@ describe('the room’s needs-attention line', () => {
   it('out of reach: nothing listed (the room’s list is stale)', () => {
     const r = roomAttention(five, [], { online: false, now });
     expect([r.down, r.problems.length, r.waiting.length, r.allIn]).toEqual([true, 0, 0, false]);
+  });
+});
+
+describe('giveSeats', () => {
+  const now = 1_000_000;
+  const four = [
+    { id: 'a', name: 'Ann' },
+    { id: 'b', name: 'Bob' },
+    { id: 'c', name: 'Cy' },
+    { id: 'd', name: ' ' },
+  ];
+  it('lost seats first, then seats no phone has; never one a phone is in', () => {
+    const phones = [
+      { seatId: 'a', connected: true },
+      { seatId: 'c', connected: false },
+    ];
+    expect(giveSeats(four, phones, { now })).toEqual([
+      { id: 'c', name: 'Cy', lost: true },
+      { id: 'b', name: 'Bob', lost: false },
+      { id: 'd', name: 'Player 4', lost: false },
+    ]);
+  });
+  it('not a seat kicked a moment ago; after 2 minutes it is free to give', () => {
+    const phones = [{ seatId: 'a', connected: true }];
+    expect(giveSeats(four, phones, { now, kicked: { b: now - 1000 } }).map((s) => s.id)).toEqual(['c', 'd']);
+    expect(giveSeats(four, phones, { now, kicked: { b: now - KICK_BLOCK_MS - 1 } }).map((s) => s.id)).toEqual(['b', 'c', 'd']);
   });
 });

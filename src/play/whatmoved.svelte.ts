@@ -92,6 +92,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '👥 Players shows each player’s score first under their row, with ✎ to set it (its own ↶ Undo step); ✎ Set the score… on a player’s menu always asks in the host panel’s strip.',
     'Each player’s phone is on their row in 👥 Players (I), with 📱 Free seat, ↩ Let back and ⛔ Kick; with teams, each team’s people are under it, with Move to… and ⛔.',
     'The 📱 chip’s pop-up and the 📱 Phone buzzers card are the room (its code, who’s asking, 🔒 Lock seats) with a line of who needs you, or Everyone’s in: each player’s phone and its buttons are on their row in 👥 Players (I), and a name in that line takes you there.',
+    'Someone asking to join reads ✔ Add as a new player in the 📱 card and pop-up (it was ✔ Add), beside Give them Ann’s seat (lost) for each seat they could take instead: a lost phone’s, or one no phone has.',
     'A row in 👥 Players has its right-click menu during the game too (🎨 Color…, ✎ Rename, its phone, 🗑 Remove player…), and a player’s menu anywhere has ✎ Rename… and a line into their row (👥 Their row in Players, I, in a game without tokens or stats).',
   ],
   editor: [

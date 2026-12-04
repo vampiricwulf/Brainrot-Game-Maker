@@ -339,9 +339,13 @@ try {
   const barLine = page.locator('.actions [data-room-line]');
   await barLine.getByText('Zed wants to join').waitFor();
   assert(
-    (await barLine.getByRole('button', { name: '✔ Add' }).count()) === 1 &&
+    (await barLine.getByRole('button', { name: '✔ Add', exact: true }).count()) === 1 &&
       (await barLine.getByRole('button', { name: 'Turn Zed away' }).innerText()) === '✕ No',
     'the Start bar says “📱 Zed wants to join [✔ Add] [✕ No]”',
+  );
+  assert(
+    (await card.getByRole('button', { name: '✔ Add as a new player', exact: true }).count()) === 1 && (await card.locator('[data-give-seat]').count()) === 0,
+    'the 📱 card’s ask says ✔ Add as a new player (a room that can’t free a seat offers no “Give them …”)',
   );
   // Two asking: the bar says how many, and Show ↓ takes the keys to the card's list of them.
   const c1 = { conn: 'c1', seatId: seats[0].id, connected: true };
@@ -854,6 +858,39 @@ try {
   await toastsIn(page, { hasText: "Player 2's phone can take the seat again" }).waitFor();
   assert((await frees()) === freed + 1 && (await letBack.count()) === 0, '↩ Let back frees the seat for the kicked phone (no block), and goes');
   await closePlayersWin();
+
+  // ---------- Give them a seat: someone asking to join takes a lost player's seat, or one no phone has ----------
+  await say({
+    t: 'phones',
+    phones: [
+      { conn: 'c2', seatId: seats[1].id, connected: false },
+      { conn: 'c3', seatId: seats[2].id, connected: true },
+      { conn: 'c7', seatId: null, pendingName: 'Dee', connected: true },
+    ],
+  });
+  await chip.click();
+  const deeAsk = pop.locator('[data-join-asks]');
+  await deeAsk.getByText('Dee wants to join').waitFor();
+  const deeSays = (await deeAsk.locator(':scope button').allInnerTexts()).map((t) => t.trim());
+  assert(
+    deeSays[0] === '✔ Add as a new player' &&
+      deeSays[1] === 'Give them Player 2’s seat (lost)' &&
+      /^Give them .*’s seat$/.test(deeSays[2]) &&
+      deeSays.at(-1) === '✕ No' &&
+      (await deeAsk.locator('details > summary', { hasText: '▾' }).count()) === 1,
+    `a join ask in the 📱 pop-up: ✔ Add as a new player, then the lost seat first, then one no phone has, the rest under ▾ (${deeSays.join(' | ')})`,
+  );
+  const sentBefore = (await sent()).length;
+  await deeAsk.getByRole('button', { name: 'Give them Player 2’s seat (lost)' }).click();
+  await page.waitForFunction(() => window.__room.sent.some((m) => m.t === 'accept' && m.conn === 'c7'));
+  const gave = (await sent()).slice(sentBefore);
+  const freeAt = gave.findIndex((m) => m.t === 'kick' && m.seatId === seats[1].id && m.block === false);
+  const acceptAt = gave.findIndex((m) => m.t === 'accept' && m.conn === 'c7' && m.seatId === seats[1].id);
+  assert(freeAt >= 0 && acceptAt > freeAt, 'Give them Player 2’s seat frees it from the lost phone (no block), then lets Dee’s phone in on it');
+  await toastsIn(page, { hasText: 'Dee’s phone has Player 2’s seat now' }).waitFor();
+  assert((await playerRowsIn(page).count()) === 5, 'and says so, with no new player');
+  await pop.getByRole('button', { name: 'Close Phone buzzers' }).click();
+  await pop.waitFor({ state: 'detached' });
 
   // Back to the board: the lobby, nobody locked out.
   await page.keyboard.press('Escape');
