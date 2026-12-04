@@ -873,6 +873,16 @@ try {
   await btns.locator('.modal-title').click();
   await until(async () => !(await unmaskedNow()), { what: 'the answer masked again' });
   assert((await answerPeek.getAttribute('aria-pressed')) === 'false', 'the keys gone from its row: 🫣 Peek is off and the answer •••• again');
+  // (A click that leaves the keys where they were, as in Firefox and Safari on a Mac: the Peek takes them itself, so a
+  // click away still turns it off.)
+  await answerPeek.evaluate((el) => /** @type {HTMLElement} */ (el).click());
+  const peekHasKeys = await answerPeek.evaluate((el) => document.activeElement === el);
+  await btns.locator('.modal-title').click();
+  const offAgain = await until(async () => !(await unmaskedNow()) && (await answerPeek.getAttribute('aria-pressed')) === 'false', 2000);
+  assert(
+    peekHasKeys && offAgain,
+    `a click on its 🫣 Peek that doesn't focus it: it takes the keys, and a click away turns it off (${peekHasKeys}, ${offAgain})`,
+  );
   await btns.getByRole('button', { name: 'Edit slides…' }).click();
   const questionSlide = page.getByRole('dialog', { name: 'Question slide', exact: true });
   await questionSlide.waitFor();

@@ -49,6 +49,14 @@
     }
     set('down');
   }
+  /**
+   * A toggle, clicked: it takes the keys, as Chrome gives them, so the box around it can turn it off when the keys
+   * leave (⚙ Buttons…' answer row), in Firefox and Safari on a Mac too, which don't focus a clicked button.
+   */
+  function toggle(e: MouseEvent & { currentTarget: HTMLButtonElement }): void {
+    e.currentTarget.focus();
+    set('click');
+  }
 </script>
 
 <span class="peekwrap {cls}">
@@ -67,7 +75,7 @@
     onblur={hold ? () => ((byPointer = false), set('blur')) : undefined}
     onkeydown={hold ? (e) => !byPointer && (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), set('keydown')) : undefined}
     onkeyup={hold ? () => set('keyup') : undefined}
-    onclick={hold ? undefined : () => set('click')}>🫣 Peek</button
+    onclick={hold ? undefined : toggle}>🫣 Peek</button
   >{#if on}<span class="warn" data-peek-warn>⚠ Viewers see this</span>{/if}
 </span>
 
