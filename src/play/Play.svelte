@@ -98,11 +98,13 @@
     seatFirst,
     applyRank,
     askedHead,
+    askedPosition,
     askedReason,
     askedUp,
     askTag,
     askedSlide,
     askedSlides,
+    stepAsked,
   } from '../lib/session';
   import {
     cardRecipients,
@@ -1403,8 +1405,9 @@
   /** Seconds for the open clue's countdown: its own setting, else the game default (0/blank = none). */
   function clueTimer(): number | null {
     // In a Final, its own think time.
-    if (session.phase === 'final') return currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30;
-    const c = currentClueInfo(session, game)?.clue;
+    if (session.phase === 'final' && !askedUp(session)) return currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30;
+    // (A question pop-up up: its own ⏱️, as a clue's.)
+    const c = askedUp(session)?.q ?? currentClueInfo(session, game)?.clue;
     const t = c?.timerSeconds ?? game.settings.defaultTimerSeconds;
     return t && t > 0 ? t : null;
   }
@@ -2481,6 +2484,9 @@
    * (Shift+N, ◀ Slide). The buzzers stay as they are (the host opens them when they like). Returns whether it moved.
    */
   function slideStep(d: 1 | -1): boolean {
+    // (A question pop-up up, nothing over it: its own question slides.)
+    const ask = askedUp(session);
+    if (ask && !app.live.overlay) return stepAsked(ask, d);
     return stepSlide(session, game, d);
   }
 
@@ -2598,7 +2604,8 @@
         return clockByClick();
       case 'popreveal': {
         const asked = askedUp(session);
-        if (asked && !o) {
+        // (Several question slides: the next one first, as on a clue.)
+        if (asked && !o && !stepAsked(asked, 1)) {
           asked.revealed = true;
           playCue(app.live, game, 'reveal');
         }
@@ -5239,7 +5246,13 @@
   function askedMoment(a: AskedQuestion): Moment {
     return {
       heading: askedHead(a, dual),
-      steps: [{ id: 'reveal', label: a.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle }],
+      steps: [
+        // (Several question slides: the one before, Shift+N.)
+        ...(askedPosition(a)
+          ? [{ id: 'slide-', label: VERBS.prevSlide.label, keys: 'Shift+N', disabled: !!a.revealed || askedPosition(a)!.at <= 1, onclick: () => slideStep(-1) }]
+          : []),
+        { id: 'reveal', label: a.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle },
+      ],
       exits: a.revealed
         ? []
         : [{ id: 'close', label: VERBS.closeToolBox.label, keys: 'Esc', hint: 'The question goes, its answer unseen', onclick: () => closeOverlay() }],
@@ -6639,6 +6652,12 @@
     if (!e.shiftKey && (mainNow?.id === 'tool' || mainNow?.id === 'popreveal')) {
       if (hideControls) overlayPrimary(true);
       else goOn('n', mainNow);
+      return;
+    }
+    // A question pop-up with several slides, in any round: N its next slide (then 👁 Reveal answer), Shift+N the one before.
+    if (askedUp(session) && !app.live.overlay) {
+      if (e.shiftKey) slideStep(-1);
+      else if (mainNow) goOn('n', mainNow);
       return;
     }
     // Shift+N goes the other way: the turn before, the player before in the reveals, or a clue's slide before.

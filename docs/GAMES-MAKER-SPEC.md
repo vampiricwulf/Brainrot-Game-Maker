@@ -757,7 +757,9 @@ type Action =
   | { do: 'wheel'; wheel: Id | typeof PLAYER_WHEEL; edit?: boolean }
   | { do: 'dice'; dice: Id | string /*"2d6"*/ }
   | { do: 'popup'; slide: Slide | Id; closeAfter?: number }          // sign, dialogue, jump-scare
-  | { do: 'question'; question: Slide; answer: Slide; value?: number; timer?: number }  // a Jeopardy-style clue
+  | ({ do: 'question'; question: Slide; answer: Slide; value?: number; answers?: 'trigger' } & QuestionParts)  // a Jeopardy-style clue
+                                                                   //   (QuestionParts: extraSlides, hostNotes, timerSeconds,
+                                                                   //   everyone, choices, cards, onRight, as a tile has them)
   | { do: 'sound'; media: Id; cue?: CueKey }  // cue: one of 🔊 Sounds' sounds (Right, Wheel lands…) in place of a file
   | { do: 'video'; media: Id }
   | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who: Who }  // 💠 Give or take tokens: Give / Take /
@@ -790,7 +792,12 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   never fires by itself because an avatar was dragged somewhere. This is a deliberate difference from Foundry's
   auto-triggers.
 - **A question action** shows the clue slide full-screen with the usual reveal (R), timer and award/deduct keys.
-  This is how a door guardian asks a trivia question. Under ⚖ Game rules › Misses cost nothing (or the round's own
+  This is how a door guardian asks a trivia question. It has a tile's parts (one `QuestionParts`): several question
+  slides (N, Shift+N), 📝 host notes, a ⏱️ countdown, ✍ Everyone answers with multiple choices, 🤫 cards and a 🎁
+  reward, and "Who answers": Everyone, or Whoever set it off (`answers: 'trigger'`: the lander, the object's clicker, the
+  spin's player), whose phone alone gets the answer box. Its row in the editor keeps Question, Answer, Worth and Who
+  answers; **✎ Question…** opens a dialog with all of it. Its players are judged as on a clue (✔ Right / ✘ Wrong at its
+  worth, their points tagged `ask:<id>`, "Riddle cat · question" in 📜 Log). Under ⚖ Game rules › Misses cost nothing (or the round's own
   rule, which beats it) a miss on it takes nothing, as on a board (SPEC §6.3); a `do: 'score'` button, a wheel's or
   dice's score effect and the host's − Deduct with no question up still lower scores.
 - **Wheel outcomes hold actions:** one When it lands list, in order, of buttons (a countdown among them) and score

@@ -5,6 +5,7 @@ import { runAction } from './actions';
 import {
   applyScore,
   askedHead,
+  askedPosition,
   askedReason,
   askedSlide,
   askedSlides,
@@ -19,10 +20,12 @@ import {
   newSession,
   offBoardTag,
   score,
+  stepAsked,
   switchPast,
   switchVerdict,
 } from './session';
 import { redoAction, undoAction } from './toolset';
+import { addClueSlide, deleteClueSlide, questionHolder } from './ops';
 
 type Q = Extract<Action, { do: 'question' }>;
 const riddle: Q = {
@@ -179,5 +182,42 @@ describe('a question pop-up is judged like a clue (D4)', () => {
     // (A Final's re-judges in its own rows: no mark here.)
     const f = logZero(session, ['a'], 'Final', 'final:r1', true)[0];
     expect(logMark(session, f)).toBeUndefined();
+  });
+});
+
+describe('a question pop-up has the Question’s parts (D5)', () => {
+  it('N steps through its question slides until its answer is up, Shift+N back; one slide has no position', () => {
+    const ctx = setup();
+    runAction(ctx, riddle);
+    const a = askedUp(ctx.session)!;
+    expect(askedPosition(a)).toEqual({ at: 1, of: 2 });
+    expect(stepAsked(a, -1)).toBe(false);
+    expect(stepAsked(a, 1)).toBe(true);
+    expect([a.slide, askedPosition(a)]).toEqual([1, { at: 2, of: 2 }]);
+    expect(stepAsked(a, 1)).toBe(false);
+    expect(stepAsked(a, -1)).toBe(true);
+    expect('slide' in a).toBe(false);
+    a.revealed = true;
+    expect(stepAsked(a, 1)).toBe(false);
+    ctx.session.asked = null;
+    runAction(ctx, { ...riddle, extraSlides: undefined });
+    expect(askedPosition(askedUp(ctx.session)!)).toBeNull();
+  });
+
+  it('its button’s slides take the clue’s slide steps (✎ Question…’s ＋ Slide, 🗑 Delete slide)', () => {
+    const q: Q = { id: 'q', do: 'question', question: textSlide('One'), answer: textSlide('A') };
+    const h = questionHolder(q);
+    expect(h.questionSlide).toBe(q.question);
+    expect(h.answerSlide).toBe(q.answer);
+    expect(addClueSlide(h, 0)).toBe(1);
+    expect(q.extraSlides).toHaveLength(1);
+    expect(typeof q.extraSlides![0].id).toBe('string');
+    expect(deleteClueSlide(h, 1)).toBe(0);
+    expect('extraSlides' in q).toBe(false);
+    // (Its choices too, as ChoicesEditor sets and deletes them.)
+    h.choices = [{ id: 'c', text: 'x' }];
+    expect(q.choices).toHaveLength(1);
+    delete h.choices;
+    expect('choices' in q).toBe(false);
   });
 });

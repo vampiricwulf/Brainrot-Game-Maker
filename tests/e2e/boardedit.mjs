@@ -879,8 +879,8 @@ try {
     bb.y >= sb.y + sb.height - 1,
     `one window: a space's ⚙ Buttons… open over the host panel, not the stage (at y ${Math.round(bb.y)}, the stage ends at ${Math.round(sb.y + sb.height)})`,
   );
-  // A ❓ Ask a question button's answer (viewers see this window): "••••" in its field, still typable, and Edit slides…
-  // stops after the question slide (the answer slide would draw it in full).
+  // A ❓ Ask a question button's answer (viewers see this window): "••••" in its field, still typable, and ✎ Question…
+  // keeps its answer slide shut (it would draw it in full).
   await btns.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
   await page.getByRole('menu').getByRole('menuitem', { name: '❓ Ask a question' }).click();
   const answerBox = btns.getByRole('textbox', { name: 'Answer' });
@@ -914,30 +914,31 @@ try {
     peekHasKeys && offAgain,
     `a click on its 🫣 Peek that doesn't focus it: it takes the keys, and a click away turns it off (${peekHasKeys}, ${offAgain})`,
   );
-  await btns.getByRole('button', { name: 'Edit slides…' }).click();
-  const questionSlide = page.getByRole('dialog', { name: 'Question slide', exact: true });
-  await questionSlide.waitFor();
-  await questionSlide.getByRole('button', { name: 'Done' }).click();
-  await questionSlide.waitFor({ state: 'detached' });
-  await page.waitForTimeout(200);
+  // ✎ Question… (it was Edit slides…) opens its dialog: in one window the Answer tab stays shut ("Answer ••••") and the
+  // answer box masked, unless its own 🫣 Peek is on.
+  await btns.getByRole('button', { name: '✎ Question…' }).click();
+  const qDialog = page.locator('[data-question-dialog]');
+  await qDialog.waitFor();
+  const answerTab = qDialog.getByRole('tab', { name: /^Answer/ });
   assert(
-    !(await page.getByRole('dialog', { name: 'Answer slide' }).count()) && (await btns.isVisible()),
-    'one window: its Edit slides… closes after the question slide, never opening the answer slide',
+    (await answerTab.isDisabled()) && (await answerTab.innerText()).includes('••••'),
+    'one window: ✎ Question… keeps its Answer tab shut, "Answer ••••", never drawing the answer slide',
   );
-  // With its row's 🫣 Peek on when Edit slides… is pressed, the answer slide follows (viewers see it, as the answer).
+  await qDialog.getByRole('button', { name: 'Done' }).click();
+  await qDialog.waitFor({ state: 'detached' });
+  // With its row's 🫣 Peek on when ✎ Question… is pressed, it opens peeking: the Answer tab opens the answer slide, ⚠
+  // Viewers see this lit while it's open.
   await answerPeek.click();
-  await btns.getByRole('button', { name: 'Edit slides…' }).click();
-  const thenAnswer = page.getByRole('dialog', { name: 'Question slide (Done, then edit the answer)', exact: true });
-  await thenAnswer.waitFor();
-  await thenAnswer.getByRole('button', { name: 'Done' }).click();
-  const answerSlide = page.getByRole('dialog', { name: 'Answer slide', exact: true });
-  await answerSlide.waitFor();
+  await btns.getByRole('button', { name: '✎ Question…' }).click();
+  await qDialog.waitFor();
+  await answerTab.click();
+  await qDialog.getByText('ANSWER', { exact: true }).first().waitFor();
   const answerChip = (await statusLineIn(page).locator('[data-viewers]').getAttribute('title')) ?? '';
-  await answerSlide.getByRole('button', { name: 'Done' }).click();
-  await answerSlide.waitFor({ state: 'detached' });
+  await qDialog.getByRole('button', { name: 'Done' }).click();
+  await qDialog.waitFor({ state: 'detached' });
   assert(
     answerChip.includes('🫣 Peeking') && (await btns.isVisible()),
-    `one window: Edit slides… with the answer’s 🫣 Peek on goes on to the answer slide, ⚠ Viewers see this lit while it’s open (${answerChip})`,
+    `one window: ✎ Question… with the answer’s 🫣 Peek on opens its answer slide, ⚠ Viewers see this lit while it’s open (${answerChip})`,
   );
   // A 🤫 Send a card button's words too: "••••", still typable, and Edit card… (it would draw the card) is off.
   await btns.getByRole('button', { name: '＋ Add button (when landed on)' }).click();

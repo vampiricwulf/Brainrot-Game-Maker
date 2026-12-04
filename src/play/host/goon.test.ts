@@ -1332,6 +1332,11 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
       revealed: false,
       value: 200,
     };
+    // (Two question slides: the next one first.)
+    s.asked.q.extraSlides = [{ id: 'x', ...textSlide('Hint') }];
+    const paged = mainStep(ctx(g, s, { live, selected: ['a'] }))!;
+    expect([said(paged), paged.id]).toEqual(['Next slide ▶ · N', 'slide']);
+    s.asked.slide = 1;
     const reveal = mainStep(ctx(g, s, { live, selected: ['a'] }))!;
     expect([said(reveal), reveal.id, leftNow(ctx(g, s, { live, selected: ['a'] }), reveal)]).toEqual(['👁 Reveal answer · N · reveals', 'popreveal', []]);
     reveal.run();

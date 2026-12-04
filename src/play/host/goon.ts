@@ -30,6 +30,7 @@ import {
   nameList,
   playerName,
   roundComplete,
+  askedPosition,
   slidePosition,
   tiebreakHolds,
   tiedForFirst,
@@ -445,6 +446,9 @@ const TOOL_WORD: Record<Overlay['kind'], string> = {
 
 /** A question pop-up (Session.asked): 👁 Reveal answer, then Next ▶, which puts it away (the check asks first). */
 function askedStep(c: GoCtx, a: AskedQuestion): Step {
+  // (Several question slides: the next one first, as a clue's.)
+  const pos = askedPosition(a);
+  if (!a.revealed && pos && pos.at < pos.of) return n(FLOW.nextSlide(pos.at, pos.of), 'slide', c.act.slide, { flow: 'pager' });
   if (!a.revealed)
     return n({ ...FLOW.reveal, title: 'Its answer goes on screen (R shows or hides it at once) · or click it' }, 'popreveal', c.act.revealPopup, {
       reveals: true,

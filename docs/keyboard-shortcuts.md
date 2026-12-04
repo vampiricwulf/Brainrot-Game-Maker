@@ -17,6 +17,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Ctrl+Enter` (pre-game screen) | Start the game |
 | `N` | The blue button: the show's next step. Leaving a round takes a click (Next: <round> ▶, 🏆 Results ▶): `N` says what to click; the Final takes `N` twice |
 | `Shift+N` | One step back |
+| `N` / `Shift+N` on a question pop-up | Its next question slide / the one before; after the last, 👁 Reveal answer, then Next ▶ puts it away |
 | `Shift`+click on the blue button | Go on without the check |
 | `R` | Reveal or hide the answer |
 | Arrow keys on the board | Move between tiles; `Enter` opens one |

@@ -165,6 +165,8 @@ export const RENAMED: [string, string][] = [
   ['⏱️ Start a countdown', '⏱️ Countdown'],
   // (A question pop-up's box head: "❓ Riddle cat: question".)
   ['❓ … question', '🖼️ Question'],
+  // (An "❓ Ask a question" button's dialog: every part of its Question.)
+  ['✎ Question…', 'Edit slides…'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

@@ -14,6 +14,7 @@ import {
   editorReady,
   exportHtml,
   flowIs,
+  mainLabel,
   menuLines,
   openGameFile,
   openMenu,
@@ -391,6 +392,8 @@ async function bigWorld() {
           do: 'question',
           value: 100,
           question: { background: { color: '#123' }, elements: [text('t_q', 'What has keys but no locks?', 700, 400)] },
+          // (A second question slide: N shows it before 👁 Reveal answer.)
+          extraSlides: [{ id: 'x_hint', background: { color: '#123' }, elements: [text('t_q2', 'Hint: it plays music', 700, 400)] }],
           answer: { background: { color: '#123' }, elements: [text('t_a', 'A piano', 700, 400)] },
         },
       ],
@@ -786,6 +789,11 @@ async function bigWorld() {
     (await host.locator('.rh .side > [data-tool-controls] + div [role="dialog"][aria-label="Object: Riddle cat"]').count()) === 1,
     'the pop-up’s box is beside the pad, over the Riddle cat’s card',
   );
+  // Its second question slide first: N shows it (the blue button Next slide ▶), then 👁 Reveal answer.
+  assert(await flowIs(host, 'Next slide ▶'), `a question pop-up with two slides: the blue button is Next slide ▶ (${await mainLabel(host)})`);
+  await host.keyboard.press('n');
+  await aud.waitForFunction(() => document.body.innerText.includes('Hint: it plays music'));
+  await until(() => flowIs(host, '👁 Reveal answer'), { what: 'the blue button on 👁 Reveal answer after the last slide' });
   assert(
     (await flowIs(host, '👁 Reveal answer')) &&
       (await popBox.getByRole('button', { name: '✕ Close', exact: true }).count()) === 1 &&
@@ -1727,6 +1735,23 @@ try {
     'a new 💠 Give or take tokens button gives 1 of the first token',
   );
   await potionButton.getByLabel('Give, take or set').selectOption('take');
+  // A ❓ Ask a question button's ✎ Question… (it was Edit slides…) opens its dialog: ＋ Slide adds a second question slide,
+  // its tab beside the first. (Taken off again: the Potion only takes HP.)
+  await potionRow.getByRole('button', { name: '＋ Add button' }).click();
+  await page.getByRole('menuitem', { name: '❓ Ask a question' }).click();
+  await potionRow.locator('[data-action]').last().getByRole('button', { name: '✎ Question…' }).click();
+  const qDialog = page.locator('[data-question-dialog]');
+  await qDialog.waitFor();
+  await qDialog.getByRole('button', { name: '＋ Slide' }).click();
+  await qDialog.getByRole('tab', { name: 'Question 2' }).waitFor();
+  assert(
+    (await qDialog.getByRole('tab').count()) === 3 && (await qDialog.getByLabel('Who answers').count()) === 1,
+    '✎ Question… opens the question’s dialog: ＋ Slide makes Question 1, Question 2 and Answer tabs, with Who answers',
+  );
+  await qDialog.getByRole('button', { name: 'Done' }).click();
+  await qDialog.waitFor({ state: 'detached' });
+  await potionRow.getByRole('button', { name: /^Delete button 2/ }).click();
+  assert((await potionRow.locator('[data-action]').count()) === 1, 'the question button taken off the Potion again');
   // (It costs 1 in a shop: a new token's price is blank, so a shop gives it away.)
   await potionRow.getByLabel('Potion price', { exact: true }).fill('1');
   // A hat, drawn right on an avatar: it goes where it was drawn, and the preview shows it.

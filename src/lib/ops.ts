@@ -16,10 +16,12 @@ import {
   newTextEl,
   questionSlides,
   textSlide,
+  type Action,
   type Category,
   type Clue,
   type ClueCard,
   type ExtraSlide,
+  type QuestionParts,
   type Game,
   type BoardRound,
   type ClueType,
@@ -135,6 +137,21 @@ export function cardFromAnswer(holder: Pick<Clue, 'answerSlide'>, card: ClueCard
 /** Put a clue's question slides back in this order (the first one is questionSlide). */
 /** A board clue or the tiebreaker: question slides (the first, then more), then the answer. */
 export type SlideHolder = Pick<Clue, 'questionSlide' | 'extraSlides'>;
+
+/**
+ * An "❓ Ask a question" button's slides as a clue's (`question` its questionSlide, `answer` its answerSlide), so the
+ * clue's slide steps (addClueSlide…) work on it: every read, write and delete goes to the button itself.
+ */
+export function questionHolder(a: Extract<Action, { do: 'question' }>): SlideHolder & QuestionParts & { answerSlide: Slide } {
+  const key = (k: string | symbol) => (k === 'questionSlide' ? 'question' : k === 'answerSlide' ? 'answer' : k);
+  const own = a as unknown as Record<string | symbol, unknown>;
+  return new Proxy({} as SlideHolder & QuestionParts & { answerSlide: Slide }, {
+    get: (_, k) => own[key(k)],
+    set: (_, k, v) => ((own[key(k)] = v), true),
+    deleteProperty: (_, k) => delete own[key(k)],
+    has: (_, k) => key(k) in own,
+  });
+}
 
 function setQuestionSlides(clue: SlideHolder, list: Slide[]): void {
   const [first, ...rest] = list;

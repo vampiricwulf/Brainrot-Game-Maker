@@ -24,6 +24,7 @@
     cardAt = 0,
     oncopy,
     dir,
+    hide = false,
     qField = $bindable(),
     aField = $bindable(),
     cardField = $bindable(),
@@ -45,6 +46,8 @@
     /** ⧉ Same as the answer, in an empty card's box. */
     oncopy?: () => void;
     dir?: 'auto';
+    /** One window mid-show (viewers see it): the answer and the notes are "••••" (still typable) until 🫣 Peek. */
+    hide?: boolean;
     qField?: HTMLTextAreaElement;
     aField?: HTMLTextAreaElement;
     cardField?: HTMLTextAreaElement;
@@ -72,6 +75,7 @@
       data-field="a"
       rows="2"
       placeholder="Type the answer…"
+      style:-webkit-text-security={hide ? 'disc' : undefined}
       value={slideText(answer)}
       oninput={(e) => setSlideText(answer, e.currentTarget.value) && followClueText(app.game, [answer])}></textarea>
   </label>
@@ -96,8 +100,12 @@
   <!-- (On the tiebreaker's page, across both columns: the rule the host judges by, say "closest without going over wins".) -->
   <label class="field notes">
     Host notes (off stream, except in a single window)
-    <textarea rows={kind === 'tb' ? 1 : 2} data-field={notesField} value={notes.hostNotes ?? ''} oninput={(e) => (notes.hostNotes = e.currentTarget.value)}
-    ></textarea>
+    <textarea
+      rows={kind === 'tb' ? 1 : 2}
+      data-field={notesField}
+      style:-webkit-text-security={hide ? 'disc' : undefined}
+      value={notes.hostNotes ?? ''}
+      oninput={(e) => (notes.hostNotes = e.currentTarget.value)}></textarea>
   </label>
 </div>
 

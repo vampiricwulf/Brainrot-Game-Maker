@@ -146,6 +146,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'One name for the players’ row in every round, Plates: 🎨 Theme › Score bar → Plates, its colour Score bar → Plates background, the Score plates looks → Plates (↺ Plain score plates → ↺ Plain plates), and 💠 Tokens & stats › Score plates → Plates (The score plates show → The plates show).',
     'One 🙈 Hidden in play for what viewers don’t see until you show it: a slide item’s Covered in play, an RPG object’s Secret tick and a board space’s Secret tick (Secret (viewers see “?” until you reveal it)) are each a 🙈 Hidden in play select. A space’s is Not hidden, Hidden as ? or Hidden, blurred, and several spaces’ ❓ Make them secret / 👁 Not secret → 🙈 Hide them in play / 👁 Not hidden.',
     'A button’s 👁 Reveal an object / 🙈 Hide an object → 👁 Show to viewers / 🙈 Hide from viewers, in every list: it aims at an object on its screen, a space on its board, or (a Show) the next hidden thing on stage.',
+    'An ❓ Ask a question button’s Edit slides… is ✎ Question…: one dialog with its slides (＋ Slide for more, shown in order with N), Worth, Who answers (Everyone, or Whoever set it off), ✍ Everyone answers with its choices, ⏱️ Countdown (s) and 📝 Host notes. Its row has Who answers too.',
   ],
 };
 

@@ -683,6 +683,22 @@ export function askedSlide(a: AskedQuestion): Slide {
   return all[Math.min(Math.max(0, a.slide ?? 0), all.length - 1)];
 }
 
+/** Where a question pop-up with several question slides is ("2 of 3"), null with one. */
+export function askedPosition(a: AskedQuestion): { at: number; of: number } | null {
+  const of = askedSlides(a).length;
+  return of > 1 ? { at: Math.min(Math.max(0, a.slide ?? 0), of - 1) + 1, of } : null;
+}
+
+/** N / Shift+N on a question pop-up: its next question slide (`d` 1) or the one before, until its answer is up. */
+export function stepAsked(a: AskedQuestion, d: 1 | -1): boolean {
+  if (a.revealed) return false;
+  const to = Math.min(Math.max(0, a.slide ?? 0), askedSlides(a).length - 1) + d;
+  if (to < 0 || to >= askedSlides(a).length) return false;
+  if (to) a.slide = to;
+  else delete a.slide;
+  return true;
+}
+
 /** Its score-log tag and answer round's key: `ask:<id>`. */
 export const askTag = (a: Pick<AskedQuestion, 'id'>): string => `ask:${a.id}`;
 

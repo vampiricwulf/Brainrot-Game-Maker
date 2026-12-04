@@ -174,7 +174,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'N with a tool on screen',
-        'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, 👁 Reveal answer, then Next ▶; any other tool, the standings or a sheet, Next ▶ puts it away. A score effect not given asks first',
+        'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, its next slide (Shift+N the one before), 👁 Reveal answer, then Next ▶; any other tool, the standings or a sheet, Next ▶ puts it away. A score effect not given asks first',
       ],
       [
         'O',

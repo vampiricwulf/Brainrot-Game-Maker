@@ -49,6 +49,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - **🔔 Test the buzzers between clues:** the 📱 chip's pop-up has it on the board with no clue open, to check a phone mid-show; opening a tile ends a test that's running. No buzzer server update needed (99ef84d8, cee18e24, 8cb552e3).
 - ⚖ This round's rules › **The plates show**: a round can show nothing but the score, or pick its own tokens and stats (**Only these**), on a board's plates or an RPG or board game round's cards. The ▭ Scores window follows it. A round's **Big number** step now reads "Big number in round …: Tickets" (8e112ecf).
 - A wheel slice's or die face's **💯 Change the score** button (＋ Add button, in its ▸ More) can be a card you confirm, **Host confirms as a card** (a new one starts that way), and can steal, swap, set or multiply the score too. A slice or face can have several, each its own card in play, in the list's order. Copied to an object, a space or a token, a card is a plain button and a steal or swap is left out (it only works on a slice or face) (5e7a4fa0).
+- ❓ Ask a question can have several slides, host notes, a countdown and who answers: its ✎ Question… (it was Edit slides…) opens one dialog with all of them, and N shows its slides in order in play.
 
 ### Changed
 
