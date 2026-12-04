@@ -185,6 +185,20 @@ try {
   assert(Math.abs(moved.x - 1250) < 8 && Math.abs(moved.y - 570) < 8, `it dragged (${JSON.stringify(moved)})`);
   await page.keyboard.press('Control+z');
   await until(async () => Math.abs((await where(decorHit)).x - 1450) < 8, 'Ctrl+Z put it back');
+  // Its 🗑 Take it off shows Delete once it's unlocked (locked, Delete does nothing, and the line shows no key): the
+  // right-click picks it, so Delete then takes it off, and Ctrl+Z brings it back.
+  assert(boardMenu.includes('🗑 Take it off (this game)'), 'locked, its 🗑 Take it off shows no key');
+  const unlockedAt = await where(decorHit);
+  await page.mouse.click(at(unlockedAt.x + 20, unlockedAt.y + 20).x, at(unlockedAt.x + 20, unlockedAt.y + 20).y, { button: 'right' });
+  const looseMenu = await menuLines(page);
+  assert(looseMenu.includes('🗑 Take it off (this game) · Delete'), `unlocked, its 🗑 Take it off shows Delete (${looseMenu.join(' | ')})`);
+  await page.keyboard.press('Escape');
+  await openMenu(page).waitFor({ state: 'detached' });
+  await page.keyboard.press('Delete');
+  await decorHit.waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+z');
+  await decorHit.waitFor();
+  assert(true, 'and Delete takes it off, as the line says (Ctrl+Z brings it back)');
 
   section('A slide’s pictures: the clue’s menu under theirs; a locked one unlocked; a turned one resized');
   await page.keyboard.press('Escape');
