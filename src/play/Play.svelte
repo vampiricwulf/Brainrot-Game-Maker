@@ -184,7 +184,6 @@
     cardsFullText,
     newBuzz,
     partnerAnswerId,
-    practiceLine,
     raceGuesses,
     roomCardsFull,
     teamsOn,
@@ -270,6 +269,7 @@
   import HostPanel from './HostPanel.svelte';
   import ModeCards from './ModeCards.svelte';
   import JoinAsk from './JoinAsk.svelte';
+  import BuzzTest from './BuzzTest.svelte';
   import { notJoined, waitingFor } from './phonewords';
   import { keptScores, savedWhen } from './keptgame';
   import { stageWords } from './stagewords';
@@ -6924,37 +6924,7 @@
             onpick={(id) => pregame.roster?.focusRow(id)}
             uses={phoneUsesNow}
           >
-            {#snippet buzztest()}
-              <!-- 🔔 Test the buzzers: a practice race (no points, nothing in the 📜 Log), its results under it. -->
-              {@const p = phones.practice}
-              <div class="buzz-test" data-buzz-test>
-                <div class="row">
-                  {#if p && p.stage !== 'done'}
-                    <span class="small" role="status"
-                      >{p.stage === 'armed' ? '🔔 Buzzers open: buzz now!' : 'Get ready… (the phones light up in a moment)'}</span
-                    >
-                    <button class="small" onclick={() => phones.stopPractice()}>■ Done</button>
-                  {:else}
-                    <button
-                      class="small"
-                      onclick={() => phones.startPractice()}
-                      disabled={!phones.canPractice}
-                      title={phones.canPractice
-                        ? 'A practice buzz: the phones light up BUZZ! after a moment (a buzz before that is too early), and you see who buzzed, how fast, and whose phone never did. No points, nothing in the log.'
-                        : 'Once a phone has joined'}>{p ? '🔔 Test again' : '🔔 Test the buzzers'}</button
-                    >
-                    {#if !p}<span class="muted small">A practice buzz: no points, nothing in the log</span>{/if}
-                  {/if}
-                </div>
-                {#if p}
-                  <ol class="small buzz-test-rows" aria-label="Buzzer test">
-                    {#each phones.practiceNow as r (r.id)}
-                      <li class:warn={r.silent} class:muted={r.noPhone}>{practiceLine(r)}</li>
-                    {/each}
-                  </ol>
-                {/if}
-              </div>
-            {/snippet}
+            {#snippet buzztest()}{@render buzzTest()}{/snippet}
           </PhoneRoom>
         </div>
         {#if !twoCols.current}{@render beforeStart()}{/if}
@@ -7447,6 +7417,7 @@
               joinCodeShown={codeOnCover(app.live) === 'join'}
               onshowjoin={showJoinCode}
               {setStream}
+              buzztest={phones.practiceMoment && !app.pregame ? buzzTest : undefined}
               lockedWaiting={phones.lockedWait && session.remote?.locked ? playerName(session, phones.lockedWait) : undefined}
               onshowcode={showNewCode}
             />
@@ -7716,6 +7687,18 @@
 {/if}
 <!-- ✅ Before you start, under 👥 Players: On stream, what viewers will see and hear (✕ folds these tips, and the line
      left offers them again), then The game, the checks, each with its own Fix › (never folded: they're warnings). -->
+<!-- 🔔 Test the buzzers: a practice race (no points, nothing in the 📜 Log), its results under it: ▶ Play's 📱 card, and
+     the 📱 chip's pop-up on the board between clues. -->
+{#snippet buzzTest()}
+  <BuzzTest
+    practice={phones.practice}
+    rows={phones.practiceNow}
+    can={phones.canPractice}
+    onstart={() => phones.startPractice()}
+    onstop={() => phones.stopPractice()}
+  />
+{/snippet}
+
 {#snippet beforeStart()}
   <section class="part before-start" aria-labelledby="pregame-before">
     <h2 id="pregame-before">✅ Before you start</h2>
@@ -7940,11 +7923,6 @@
     justify-content: center;
     padding: 8px 14px;
     background: var(--panel);
-  }
-  .buzz-test-rows {
-    list-style: none;
-    margin: 4px 0 0;
-    padding: 0;
   }
   .pregame {
     max-width: 860px;

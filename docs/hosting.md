@@ -481,7 +481,8 @@ buzzed too early and not again, or not be working: ask that player). It gives no
 points, adds nothing to the 📜 Log and can't be undone because it never happened: **■ Done** sends the phones back to
 "The game starts soon" (the results stay, with **🔔 Test again**), and **Start game ▶** ends it too. The phones say
 it's a practice: the fastest one "You were first!", the others "Ann was first" (nobody "is answering"; an older buzzer
-server still says "You're answering!").
+server still says "You're answering!"). Between clues it's in the 📱 chip's pop-up too, on the board with no clue open: a
+latecomer's phone can be checked mid-show. Opening a tile ends a test that's running.
 
 ### Buzzing
 

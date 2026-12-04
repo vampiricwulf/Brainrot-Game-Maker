@@ -41,6 +41,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Someone asking to join can be given the seat of a player whose phone was lost (**Give them Ann’s seat (lost)**), or of one with no phone yet (**Give them Cy’s seat**), not only added as a new player (**✔ Add as a new player**).
 - The **📱 chip** can put the join code on stream for a latecomer (**📺 Show the join code**, QR included) and turn the corner code on or off mid-show.
 - The **📱 chip**'s pop-up has **Players can pick their color on their phone**, as ▸ Buzzer options does, so it can change mid-show.
+- **🔔 Test the buzzers between clues:** the 📱 chip's pop-up has it on the board with no clue open, to check a phone mid-show; opening a tile ends a test that's running. No buzzer server update needed.
 
 ### Changed
 

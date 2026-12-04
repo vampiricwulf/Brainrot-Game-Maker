@@ -379,11 +379,42 @@ try {
   await stageBoxIn(host).locator('.cover-join').getByText(code).waitFor();
   await host.keyboard.press('k');
   assert(true, 'and on the cover card (K)');
+
+  // ---------- 🔔 Test the buzzers between clues: from the 📱 pop-up, on the board (a tile opening ends it) ----------
+  const chipBtn = hostPanelIn(host).locator('[aria-controls="phone-pop"]');
+  const phonePop = host.getByRole('region', { name: 'Phone buzzers' });
+  await chipBtn.click();
+  const popTest = phonePop.locator('[data-buzz-test]');
+  await popTest.getByRole('button', { name: '🔔 Test the buzzers' }).click();
+  await big(p1).getByText('Get ready…').waitFor();
+  await popTest.getByText('🔔 Buzzers open: buzz now!').waitFor();
+  await press(p1);
+  await popTest.getByText(/^1\. Player 1 · \d\.\d\d s$/).waitFor();
+  await big(p1).getByText('You were first!').waitFor();
+  const midUndo = (await hostPanelIn(host).getByRole('button', { name: /Undo/ }).getAttribute('title')) ?? '';
+  assert(
+    !/buzz|test/i.test(midUndo) && (await stageBoxIn(host).locator('.plate', { hasText: 'Player 1' }).innerText()).includes('$0'),
+    `on the board between clues, the 📱 pop-up’s 🔔 Test the buzzers runs a practice race as before the game: no points, no step (${midUndo})`,
+  );
+  await popTest.getByRole('button', { name: '■ Done' }).click();
+  // Again, then a tile opens while it runs: the race ends, and the clue's buzzers are its own.
+  await popTest.getByRole('button', { name: '🔔 Test again' }).click();
+  await popTest.getByText(/^(Get ready…|🔔 Buzzers open)/).waitFor();
+  await phonePop.getByRole('button', { name: 'Close Phone buzzers' }).click();
+  await phonePop.waitFor({ state: 'detached' });
   await boardTilesIn(boardIn(stageBoxIn(host)))
     .first()
     .click();
   await big(p1).getByText('Get ready…').waitFor();
   assert(true, 'opening a clue tells the phones to get ready (buzzers still closed)');
+  await chipBtn.click();
+  await phonePop.waitFor();
+  assert(
+    (await phonePop.locator('[data-buzz-test]').count()) === 0 && !/practice/i.test(await small(p1).innerText()),
+    'a tile opened while a test ran: it ended (the 📱 pop-up offers none with a clue open, and the phones aren’t on a practice)',
+  );
+  await phonePop.getByRole('button', { name: 'Close Phone buzzers' }).click();
+  await phonePop.waitFor({ state: 'detached' });
 
   // ---------- ⬛ Cover (K) pauses the phones: no early penalty under it, and the buzzers open afresh after it ----------
   const pausedLine = hostPanelIn(host).locator('[data-phones-paused]');

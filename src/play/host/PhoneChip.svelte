@@ -1,8 +1,8 @@
 <!--
   Host panel: "📱 3/4", the phones joined. Click for the room: the code and the link, who's asking to join, a line of
   who needs you ("Bob 📵 lost 0:40", or Everyone’s in: a name opens their row in 👥 Players, where their phone's buttons
-  are), who may join (new players can ask, 🔒 Lock seats), whether players pick their color on their phone, and when the
-  buzzers open. It lists no players. A
+  are), 🔔 Test the buzzers on the board between clues, who may join (new players can ask, 🔒 Lock seats), whether
+  players pick their color on their phone, and when the buzzers open. It lists no players. A
   room started again mid-game, with phones not back in it ("· 2 not back"): 📺 Show the new code (`onshowcode`); else, while
   someone new can still join, 📺 Show the join code (`onshowjoin`, for a latecomer), and the join code's corner on the
   stream on or off (📺 On stream's own setting, `setStream`). It
@@ -12,6 +12,7 @@
   (joincode.ts), and 📋 Copy link still copies the link.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { GameSettings, Session } from '../../lib/model';
   import { FULL_SHOWN_MS, remote, roomLink } from '../../lib/remote.svelte';
   import { anchored } from '../../lib/anchored';
@@ -46,6 +47,7 @@
     onshowjoin,
     setStream,
     lockedWaiting,
+    buzztest,
   }: {
     session: Session;
     settings: GameSettings;
@@ -78,6 +80,8 @@
     setStream?: SetStream;
     /** A freed seat waiting on 🔒 Lock seats, by name, while its toast lasts: the label says "· Ann waiting, seats 🔒". */
     lockedWaiting?: string;
+    /** 🔔 Test the buzzers, on the board between clues (no clue open, no tool up): after the needs-attention line. */
+    buzztest?: Snippet;
   } = $props();
   /** A room started again mid-game, its phones not all back: the code to show is the new one (one button, two names). */
   const newMode = $derived(!!onshowcode && (notBack.length > 0 || newCodeShown));
@@ -236,6 +240,7 @@
               }}
             />{/snippet}
         </RoomAsks>
+        {@render buzztest?.()}
         <!-- Who may join: new players asking (saved with the game), and 🔒 Lock seats (tonight's room only). -->
         <div class="joins">
           {#if !settings.buzzTeams}

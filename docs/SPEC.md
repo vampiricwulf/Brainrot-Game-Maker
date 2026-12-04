@@ -805,7 +805,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    buzzes fastest first with their reaction times (QueuedBuzz.reactMs, from the room) and flagging seated phones that
    never buzzed ("⚠ no buzz in time": the room doesn't tell the host of an early buzz). HostState.practice tells the
    phones it's one: "You were first!" and "Ann was first", never "You're answering!". Never scored, logged, an undo step or a pick; ■ Done, Start game ▶ or leaving end it, and the game's
-   openings go on from after it). A game in
+   openings go on from after it; BuzzTest.svelte. During the game the 📱 chip's pop-up has it too, after its
+   needs-attention line, on the board with no clue open and no tool up (phones.svelte.ts practiceMoment): a tile
+   opening, or a tool coming up, ends and forgets it, and a late word from the room of that race (or an older one,
+   practiceFloor) is never a clue's). A game in
    progress is picked up from the editor with **Resume game**, or here: its card says where it got to and its scores
    ("⏸ Game in progress: Meme Night · Jeopardy! (round 2 of 5) · Ann $400, Bob $200 · saved 2:41 AM"), with ▶ Resume it,
    and the bar notes "⏸ A game in progress is kept". When it has points, a tile played or open, a roll, or a round past

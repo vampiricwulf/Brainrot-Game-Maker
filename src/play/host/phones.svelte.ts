@@ -228,7 +228,7 @@ export function createPhones(host: PhonesHost) {
   });
   const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'));
 
-  // ---------- 🔔 Test the buzzers (the pre-game screen) ----------
+  // ---------- 🔔 Test the buzzers (the pre-game screen, and the board between clues) ----------
 
   /**
    * A practice race before the game: the phones show "Get ready…", then light up BUZZ! a moment later (a buzz before
@@ -251,8 +251,15 @@ export function createPhones(host: PhonesHost) {
    * runs again for anything else that changes.)
    */
   const sheetsNow = $derived(phonesOn && roomHasSheets() && phoneSeats.length ? sheetsFor(game, session, phoneSeats) : null);
-  /** A practice race can run: the pre-game screen, the room up, a phone in a seat. */
-  const canPractice = $derived(app.pregame && !!session.remote && phoneSeats.length > 0);
+  /**
+   * When a practice race fits: before the game, or on the board with no clue open and no tool up (🎲 / 🎡 / 🏁…, a shop).
+   * Anything else (a tile opening, above all) ends it, so a clue's first opening never meets a practice buzz.
+   */
+  const practiceMoment = $derived(app.pregame || (session.phase === 'board' && !app.live.overlay));
+  /** A practice race can run: its moment, the room up, a phone in a seat. */
+  const canPractice = $derived(practiceMoment && !!session.remote && phoneSeats.length > 0);
+  /** The latest practice race's opening: anything the room says of it (or of one before it) later is the race's, never a clue's. */
+  let practiceFloor = 0;
   const practiceNow = $derived(practice ? practiceRows(session.players, practiceQueue?.armId === practice.armId ? practiceQueue.queue : [], phoneSeats) : []);
   function startPractice(): void {
     const r = session.remote;
@@ -260,6 +267,7 @@ export function createPhones(host: PhonesHost) {
     clearTimeout(practiceTimer);
     const armId = Math.max(buzz.armId, r.armId ?? 0) + 1;
     r.armId = armId;
+    practiceFloor = armId;
     practice = { armId, stage: 'ready' };
     practiceQueue = null;
     // (Never at a moment players could guess: between 1.5 and 3 s.)
@@ -275,15 +283,16 @@ export function createPhones(host: PhonesHost) {
     else if (practice) practice = { ...practice, stage: 'done' };
   }
   $effect(() => () => clearTimeout(practiceTimer));
-  // Off the pre-game screen, or the room gone: it's over, and forgotten.
+  // Its moment over (the game started, a tile opened, a tool came up), or the room gone: it's over, and forgotten.
   $effect(() => {
-    if (practice && (!app.pregame || !session.remote || !phonesOn)) untrack(() => stopPractice(true));
+    if (practice && (!practiceMoment || !session.remote || !phonesOn)) untrack(() => stopPractice(true));
   });
 
   function roomQueueIn(q: RoomQueue): void {
     // (A practice race's queue: only for its rows.)
     if (practice && q.armId === practice.armId) return void (practiceQueue = q);
-    if (!phonesOn || !buzzing || q.armId <= clueArmFloor || q.armId > buzz.armId) return;
+    // (A race that's over, still heard of late: not the clue's.)
+    if (!phonesOn || !buzzing || q.armId <= clueArmFloor || q.armId <= practiceFloor || q.armId > buzz.armId) return;
     // An older opening's queue doesn't replace a newer one's.
     if (roomQueue && q.armId < roomQueue.armId) return;
     roomQueue = q;
@@ -399,7 +408,7 @@ export function createPhones(host: PhonesHost) {
     });
     // 🔔 Test the buzzers: the phones' buzzers, getting ready then open, on the practice race's own opening (said to be
     // one: the fastest phone says "You were first!", not "You're answering!").
-    const p = app.pregame && practice?.stage !== 'done' ? practice : null;
+    const p = practiceMoment && practice?.stage !== 'done' ? practice : null;
     return p ? { ...st, phase: p.stage === 'armed' ? 'armed' : 'closed', armId: p.armId, practice: true } : st;
   }
 
@@ -568,7 +577,7 @@ export function createPhones(host: PhonesHost) {
 
   /** A buzz the room let through: the first one answers (unless the host picked someone already). */
   function roomBuzz(b: RoomBuzz): void {
-    if (!phonesOn || (practice && b.armId === practice.armId)) return;
+    if (!phonesOn || (practice && b.armId === practice.armId) || b.armId <= practiceFloor) return;
     // The room moved on to "answering" by itself: if that's not what happened here, it hears the host's state again.
     if (b.rank === 1 && (b.armId !== buzz.armId || !buzzPlayer(b.seatId, b.by))) resendHostState();
   }
@@ -995,6 +1004,9 @@ export function createPhones(host: PhonesHost) {
     },
     get practiceNow() {
       return practiceNow;
+    },
+    get practiceMoment() {
+      return practiceMoment;
     },
     get canPractice() {
       return canPractice;
