@@ -39,7 +39,7 @@ import { leftoversOf, parseTargets } from './e2e-targets.mjs';
 const SHARDS = {
   1: 'phonecopies cardrounds partnerplay cardsend history playfeatures buzzerlive convert slidesround dealcaptain rpg touchsize',
   2: 'hostlayout boardgame remotebuzz partnersend boardedit partnerteams partnerrandom deal editorfixes multislide autosend hostroom',
-  3: 'smoke audio save videoedit buzzerfiles themes goon editormedia lists everyone links phonepanel stageitems',
+  3: 'smoke audio save videoedit buzzerfiles themes goon editormedia lists everyone questions links phonepanel stageitems',
   4: 'stream editorfeatures hosting partnerjudge pregame board finalcards datasafety dealwheel playcopies update boardimages placeditems',
   5: 'buzzerroom desktop fullshow layers cardlimits phonewager phonecards savedcards partnerphones channel rounds pass partnersides',
 };

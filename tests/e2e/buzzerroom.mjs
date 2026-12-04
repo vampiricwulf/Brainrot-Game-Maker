@@ -1014,7 +1014,7 @@ try {
   );
   setState({ phase: 'lobby', clue: null, done: null, results: undefined });
 
-  // The tiebreaker, three players and two tied (Ann and Dee): the host arms only the two, Bob and Cat locked out and not in it.
+  // The tiebreaker, four players and two tied (Ann and Dee): the host arms only the two, Bob and Cat locked out and not in it.
   const scoresWere = hs.scores;
   const tbStatus = {
     text: 'Tiebreaker!',
