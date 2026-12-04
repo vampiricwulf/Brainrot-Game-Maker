@@ -50,7 +50,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'The Final’s reveals: Enter / Shift+Enter judge the spotlit player right / wrong (C / X still do), in the check too, where ✔ Right shows ⏎ and ✘ Wrong ⇧⏎; right after their answer or wager goes up, Enter asks for a second press.',
     'The green and red buttons say their job: ✔ Right Ann +$400 / ✘ Wrong Ann −$400 on one player at the clue’s value (the other one switches the verdict, as their chip’s ✔ / ✘), ＋ Give / − Take on top otherwise (they were ＋ Award / − Deduct). Enter in the Amount box does what they show, and the check’s fixes say the same (✔ Right Ann $200 ▶ board).',
     'U resets the buzzers once everyone has missed, as 0 and ↺ Reset buzzers do (it said “0 lets everyone buzz again”).',
-    'Esc on a wheel or dice with its score effect not given asks in the check, as N does (it said so in the status line); Esc again there goes on without it.',
+    'Esc on a wheel or dice with its score effect not given asks in the check, as N does (it said so in the status line); Esc again there goes on without it. A board game’s own roll or movement wheel still says so in the status line first.',
     'R on a wheel or dice tile before its question asks in the check (spin, roll or close it first), as N does; R again there shows the answer anyway.',
     'A partner clue’s countdown started by a click on the stage: its note’s ↶ Undo is ⏹ Stop the countdown (Ctrl+Z never took it back).',
     'The Final’s Ignore the limits is Ignore the limit, as on a Daily Double, and its line says the max the same way: “(max: their score, or $2,000 if they have less)”, ticked “(no max now)”.',
