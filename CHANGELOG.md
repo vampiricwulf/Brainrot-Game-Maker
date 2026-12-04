@@ -147,7 +147,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - An older version of the app opening a show saved by this one while a question pop-up was up doesn't show that question (b13caed6).
 - With phone buzzers, the tied players buzz in on the tiebreaker (U opens their buzzers only, or they open at once as ⚖ Rules › Countdown says; 0 resets them, O rolls among them); before, it was answered out loud. A wrong answer locks that player out and the other one answers; once both have missed, U opens them again, and a miss then locks them out again and passes it on. A reload keeps who is answering. The other phones say they're not in this one, and the winner's says “🏆 You won the tiebreaker!” (never for points given during it) (that line needs the buzzer server deployed again) (9cc7ae26, 5aa040d9, 89757fea, 4c754ab6, 93235c7d).
 - A question pop-up's points say where they came from in 📜 Log, and its players can be marked ✔ Right / ✘ Wrong as on a clue (one worth nothing too, for its 🎁): its box says what asked it (❓ Riddle cat: question) (25b68a95, 7618f9d8).
-- In the editor, ❔ Help's and ⋯'s ⌨ Keyboard shortcuts is ⌨ Keys, as the keys window's first part is called (`?` still opens it).
+- In the editor, ❔ Help's and ⋯'s ⌨ Keyboard shortcuts is ⌨ Keys, as the keys window's first part is called (`?` still opens it) (399f20a2).
 
 ### Fixed
 
