@@ -36,7 +36,7 @@
   import { describeAction, needsPlayers, outcomeActions, runAction } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
-  import { toast } from '../../lib/app.svelte';
+  import { hint, toast } from '../../lib/app.svelte';
   import { rpgNow } from '../rpg/hostops';
   import { setPicker } from '../../lib/toolset';
   import { copyText, standingsText } from '../standings';
@@ -51,6 +51,7 @@
   import { oneShot } from '../../lib/oneshot';
   import { offerIn } from './offered.svelte';
   import { announce } from '../../lib/announce';
+  import { wheelUp } from '../whosup';
 
   let {
     game,
@@ -152,10 +153,9 @@
   const turnOf = $derived(turnBs?.order[turnBs.turn]);
   /** The wheel's player now has the go: the board's picker, or a board game's turn. */
   const pickedUp = $derived(!!picked && (turnBs ? turnOf === picked.id : session.currentPickerId === picked.id));
-  /** Give the wheel's player the go: ★ the picker on a board, 🎲 their turn in a board game. */
+  /** Give the wheel's player the go: ★ the picker on a board, 🎲 their turn in a board game (as P then their number). */
   function makePicked(id: string): void {
-    if (turnBs) setTurn(game, session, id);
-    else setPicker(session, id);
+    wheelUp({ game, session, setPicker: (pid, how) => setPicker(session, pid, how), setTurn: (pid) => setTurn(game, session, pid), hint, announce }, id);
   }
 
   /**

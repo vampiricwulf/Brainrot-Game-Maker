@@ -5,7 +5,7 @@ import { goToRound, newSession } from '../lib/session';
 import { setPicker } from '../lib/toolset';
 import { setTurn } from './boardgame/bgops';
 import { START_FIRST } from './rpg/hostops';
-import { makeUp, passUp, rollUp, upWords, type UpHost } from './whosup';
+import { makeUp, passUp, rollUp, upWords, wheelUp, type UpHost } from './whosup';
 
 /** Ann, Bob and Cat on a board (round 0) and a board game (round 1); the host's screen, faked: what it was asked. */
 function show(round: 0 | 1, over: Partial<UpHost> = {}) {
@@ -103,6 +103,20 @@ describe('who’s up: one set of verbs, routed by the round', () => {
       expect(t.did, said).toEqual([said]);
       expect(t.session.currentPickerId).toBeUndefined();
     }
+  });
+
+  it('the 🎯 wheel’s 🎲 Make it their turn is P then their number: under the title card it waits; on a board ★ the picker', () => {
+    const t = show(1);
+    const was = t.turn();
+    t.session.intro = { stage: 'title', revealed: 0 };
+    wheelUp(t.h, 'b');
+    expect([t.did, t.turn()]).toEqual([[`hint ${START_FIRST}`], was]);
+    delete t.session.intro;
+    wheelUp(t.h, 'b');
+    expect([t.did.slice(1), t.turn(), t.session.currentPickerId]).toEqual([['turn b', 'say Bob’s turn'], 'b', undefined]);
+    const board = show(0);
+    wheelUp(board.h, 'c');
+    expect([board.did, board.session.currentPickerId]).toEqual([['picker c', 'say Cat picks next'], 'c']);
   });
 
   it('O: everyone rolls (or the ones given)', () => {

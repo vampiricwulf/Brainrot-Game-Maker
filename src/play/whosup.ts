@@ -50,6 +50,14 @@ export function makeUp(h: UpHost, id: Id, rolled = false): void {
 }
 
 /**
+ * The 🎯 Pick a player wheel's ★ Make Ann the picker / 🎲 Make it their turn: P then their number's makeUp (under a
+ * board game's title card it waits, and it's said aloud), from a box with no Next or roll-off of its own.
+ */
+export function wheelUp(h: Pick<UpHost, 'game' | 'session' | 'setPicker' | 'setTurn' | 'hint' | 'announce'>, id: Id): void {
+  makeUp({ ...h, nextPicker: () => {}, nextTurn: () => {}, rolloff: () => {} }, id);
+}
+
+/**
  * Shift+P: pass who's up on. On a board, ★ the next seat picks. In a board game, Next turn ▶ through its check, but only
  * while the blue button is Next turn ▶: a wheel, dice or pop-up up, the round's title card and ✎ Edit board each say
  * where N goes instead.
