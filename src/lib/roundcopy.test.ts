@@ -437,19 +437,32 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
     };
     const step = (before: object, after: object) => [{ ops: diff(before, after) }];
 
+    /** The same game, its first slice without its old `key` (Affects score unticked, its countdown cleared). */
+    const without = (before: ReturnType<typeof withWheel>, key: string) => {
+      const after = structuredClone(before);
+      delete (after.wheels[0].segments as Record<string, unknown>[])[0][key];
+      return after;
+    };
+    /** Whether the step's ops set or remove `key` itself (not a whole wheel or slice). */
+    const setsKey = (ops: ReturnType<typeof step>, key: string) => ops[0].ops.some((o) => o.t === 'set' && o.k === key);
+
     it('a step that took a slice’s score effect off (its Undo puts it back): refused', () => {
       const before = withWheel({ scoreAction: { op: 'add', amount: 500 } });
-      const after = withWheel();
-      expect(step(before, after)[0].ops.length).toBeGreaterThan(0);
-      expect(stepsBringBackOutcomes(step(before, after))).toBe(true);
+      const off = step(before, without(before, 'scoreAction'));
+      expect(setsKey(off, 'scoreAction')).toBe(true);
+      expect(stepsBringBackOutcomes(off)).toBe(true);
       // (And one that put it on: its Redo would.)
-      expect(stepsBringBackOutcomes(step(after, before))).toBe(true);
+      expect(stepsBringBackOutcomes(step(without(before, 'scoreAction'), before))).toBe(true);
     });
 
     it('one that took a slice’s countdown off, or deleted a wheel that had one: refused', () => {
-      expect(stepsBringBackOutcomes(step(withWheel({ timerSeconds: 20 }), withWheel()))).toBe(true);
-      const gone = { ...withWheel(), wheels: [] };
-      expect(stepsBringBackOutcomes(step(withWheel({ timerSeconds: 20 }), gone))).toBe(true);
+      const before = withWheel({ timerSeconds: 20 });
+      const off = step(before, without(before, 'timerSeconds'));
+      expect(setsKey(off, 'timerSeconds')).toBe(true);
+      expect(stepsBringBackOutcomes(off)).toBe(true);
+      const gone = step(before, { ...before, wheels: [] });
+      expect(gone[0].ops.some((o) => o.t === 'del')).toBe(true);
+      expect(stepsBringBackOutcomes(gone)).toBe(true);
     });
 
     it('a clue’s countdown changed, or a slice renamed: kept', () => {

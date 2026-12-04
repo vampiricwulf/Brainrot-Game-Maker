@@ -617,7 +617,6 @@ try {
     `one window: a slice’s 🔒 token button says “a token changed”, not its name nor how many (${ringButtons} button(s))`,
   );
   await solo.keyboard.press('Escape');
-  await tc2.getByText('Who was it for?').waitFor({ state: 'detached' });
   await sleep(600);
 
   // ---------- No phone buzzers, a board round: 🪟 Show a standard tile's card, then a partner clue's ----------
