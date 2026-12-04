@@ -26,6 +26,7 @@
   import {
     counterName,
     defaultCharge,
+    hasWorldRound,
     newStatField,
     playerFields,
     playerTokens,
@@ -97,20 +98,24 @@
 
   /** A new token's colors, in turn: the first one no token or stat has yet (white blends into the plates). */
   const STAT_COLORS = ['#f58231', '#3cb44b', '#4363d8', '#911eb4', '#f032e6', '#46f0f0', '#e6194b', '#ffe119'];
-  /**
-   * ＋ Add a token: a number in the next color. In a game with no RPG or board game round (where the stats strip is), it
-   * starts on the plates too, so it shows on stream somewhere from the first.
-   */
+  /** ＋ Add a token: a number in the next color, on the plates (in every round), so it shows on stream from the first. */
   function freshToken(): StatField {
     const f = newStatField(`Token ${tokens.length + 1}`);
     const used = new Set((game.statFields ?? []).map((x) => x.color?.toLowerCase()));
     f.color = STAT_COLORS.find((c) => !used.has(c)) ?? STAT_COLORS[(game.statFields?.length ?? 0) % STAT_COLORS.length];
-    if (!game.rounds.some((r) => r.mode === 'rpg' || r.mode === 'boardgame')) f.onPlates = true;
+    f.onPlates = true;
     return f;
   }
 
-  /** ＋ Add a stat: words each player has (a class, a mood), seen on the stats strip. */
-  const freshStat = (): StatField => newStatField(`Stat ${stats.length + 1}`, 'text');
+  /**
+   * ＋ Add a stat: words each player has (a class, a mood), everyone's; on the plates (each player's card in RPG and board
+   * game rounds: the thin plates have no room for words) in a game with such a round, as a 🏷 Status preset is.
+   */
+  function freshStat(): StatField {
+    const f = newStatField(`Stat ${stats.length + 1}`, 'text');
+    if (hasWorldRound(game)) f.onPlates = true;
+    return f;
+  }
 
   function addField(f: StatField): void {
     game.statFields = [...(game.statFields ?? []), f];
@@ -174,37 +179,35 @@
 
   // ---------- Who sees it and the plates ----------
 
-  /** A player's token's or stat's "Shows" choices, in its words (who sees it; the plates are a tick of their own). */
+  /** A player's token's or stat's "Shows" choices, in its words (who sees it; where is its On the plates tick). */
   const SHOWS: [Where, string][] = [
-    ['hud', 'Everyone, on the stats strip'],
-    ['sheet', 'Everyone, on the player sheet'],
+    ['sheet', 'Everyone'],
     ['holder', '🔒 Only its holder'],
     ['hidden', '🔒 Host only'],
   ];
-  /** A game's or an opponent's: one value, no strip, sheet or holder of its own. */
+  /** A game's or an opponent's: one value, no holder of its own. */
   const OWNED_SHOWS: [Where, string][] = [
-    ['hud', 'Everyone'],
+    ['sheet', 'Everyone'],
     ['hidden', '🔒 Host only'],
   ];
-  const whereOf = (f: StatField): Where => (f.owner ? (statWhere(f) === 'hidden' ? 'hidden' : 'hud') : statWhere(f));
+  const whereOf = (f: StatField): Where => (f.owner ? (statWhere(f) === 'hidden' ? 'hidden' : 'sheet') : statWhere(f));
   /** Who sees it and whether it's on the plates, as visibility.ts's one choice (it keeps a 🔒 one off the plates). */
-  function showsOf(f: StatField, where: Where, plates: boolean): StatShows {
+  function showsOf(where: Where, plates: boolean): StatShows {
     if (where === 'hidden' || where === 'holder') return where;
-    if (f.owner) return plates ? 'plates' : 'hud';
-    return where === 'sheet' ? (plates ? 'plates-sheet' : 'sheet') : plates ? 'plates' : 'hud';
+    return plates ? 'plates' : 'sheet';
   }
   /** Its "Shows" picked (one step). */
   function setWhere(f: StatField, v: Where): void {
     if (v === whereOf(f)) return;
     const words = (f.owner ? OWNED_SHOWS : SHOWS).find(([k]) => k === v)?.[1] ?? v;
     step(`${noun(f) === 'token' ? 'Token' : 'Stat'} “${f.name}” shows: ${words.replace('🔒 ', '').toLowerCase()}`, () =>
-      setStatShows(f, showsOf(f, v, !!f.onPlates)),
+      setStatShows(f, showsOf(v, !!f.onPlates)),
     );
   }
   /** Its "On the plates" tick (one step). A 🔒 one never goes there: the plates are on stream. */
   function setPlates(f: StatField, on: boolean): void {
     if (on === !!f.onPlates || locked(f)) return;
-    step(`${noun(f) === 'token' ? 'Token' : 'Stat'} “${f.name}” ${on ? 'on' : 'off'} the plates`, () => setStatShows(f, showsOf(f, whereOf(f), on)));
+    step(`${noun(f) === 'token' ? 'Token' : 'Stat'} “${f.name}” ${on ? 'on' : 'off'} the plates`, () => setStatShows(f, showsOf(whereOf(f), on)));
   }
 
   /**
@@ -268,8 +271,10 @@
     else f[key] = key === 'spendCost' ? Math.max(min, Math.round(+v) || min) : Math.max(min, +v || 0);
   }
 
-  /** The tokens and Yes/no stats on the score plates (as viewers see them: never a 🔒 one), the players' and their own plates. */
-  const onPlates = $derived((game.statFields ?? []).filter((f) => f.onPlates && (f.type === 'number' || f.type === 'checkbox') && !locked(f)));
+  /** Whether the game has an RPG or board game round: its presets' HP, Power, Gold and Status start On the plates. */
+  const world = $derived(hasWorldRound(game));
+  /** The tokens and stats ticked On the plates (as viewers see them: never a 🔒 one), the players' and their own plates. */
+  const onPlates = $derived((game.statFields ?? []).filter((f) => f.onPlates && !locked(f)));
   /** The 🔒 ones each player has their own of: their own starting values are set here (one window leaves them off ▶ Play). */
   const hostOnlyStarts = $derived(playerFields(game).filter(locked));
   /** The rounds whose ⚖ This round's rules make a token the big number on the plates, and which. */
@@ -549,7 +554,7 @@
     class="field who"
     title={f.owner
       ? 'Everyone sees it (its plate, its chip, its changes), or only you'
-      : 'Everyone (on the stats strip in RPG and board game rounds, and the player sheet; or only on the player sheet), only the player holding it (on their phone), or only you'}
+      : 'Everyone (on the player sheet, and on the plates when it’s ticked On the plates), only the player holding it (on their phone), or only you'}
     >Shows<select value={whereOf(f)} onchange={(e) => setWhere(f, e.currentTarget.value as Where)} aria-label="{counterName(f)}: who sees it" data-shows>
       {#each f.owner ? OWNED_SHOWS : SHOWS as [v, words] (v)}<option value={v}>{words}</option>{/each}
     </select></label
@@ -562,8 +567,10 @@
     title={locked(f)
       ? 'A 🔒 one never goes on the plates: they’re on stream'
       : f.owner
-        ? 'A plate of its own after the players’ (in every round)'
-        : 'On the players’ score plates, under the score (in every round)'}
+        ? 'A plate of its own after the players’ (in every round), a card of its own in RPG and board game rounds'
+        : f.type === 'text' || f.type === 'tags'
+          ? 'On the cards in RPG and board game rounds (the thin plates have no room for words)'
+          : 'On the players’ plates in every round: under the score on a board, on their card in RPG and board game rounds. ⚖ This round’s rules can pick others'}
     ><input type="checkbox" checked={!!f.onPlates && !locked(f)} disabled={locked(f)} onchange={(e) => setPlates(f, e.currentTarget.checked)} data-on-plates />
     On the plates</label
   >
@@ -585,9 +592,9 @@
   {/if}
   <div class="presets">
     {#each STAT_PRESETS.filter((p) => p.token) as p (p.label)}
-      {@const name = counterName(p.make())}
+      {@const name = counterName(p.make(world))}
       {@const added = game.statFields?.some((f) => counterName(f).trim().toLowerCase() === name.toLowerCase())}
-      <button class="small" onclick={() => addField(p.make())} disabled={added} title={added ? `This game has one called ${name}` : undefined}
+      <button class="small" onclick={() => addField(p.make(world))} disabled={added} title={added ? `This game has one called ${name}` : undefined}
         >＋ {p.label}</button
       >
     {/each}
@@ -817,9 +824,9 @@
   <p class="hint sub">Words that describe a player (a class, a mood, “poisoned”), never counted or spent.</p>
   <div class="presets">
     {#each STAT_PRESETS.filter((p) => !p.token) as p (p.label)}
-      {@const name = counterName(p.make())}
+      {@const name = counterName(p.make(world))}
       {@const added = game.statFields?.some((f) => counterName(f).trim().toLowerCase() === name.toLowerCase())}
-      <button class="small" onclick={() => addField(p.make())} disabled={added} title={added ? `This game has one called ${name}` : undefined}
+      <button class="small" onclick={() => addField(p.make(world))} disabled={added} title={added ? `This game has one called ${name}` : undefined}
         >＋ {p.label}</button
       >
     {/each}
@@ -872,8 +879,8 @@
             </label>
           {/if}
           {@render shows(f)}
-          <!-- (A Yes/no stat can go on the plates, ticked; text and tags never do.) -->
-          {#if f.type === 'checkbox'}{@render plates(f)}{/if}
+          <!-- (Any stat can go on the plates: text and tags only on the cards, the thin plates have no room for words.) -->
+          {@render plates(f)}
           <ColorBox value={statColor(f)} oninput={(e) => (f.color = e.currentTarget.value)} aria-label="{f.name} color" />
           <RowTools menu={() => rowItems('stat', f, i)} name={f.name} remove={() => removeField(f)} deleteLabel="Delete {f.name}" size="tiny" />
         </div>

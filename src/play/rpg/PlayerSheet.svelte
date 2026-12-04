@@ -16,7 +16,7 @@
   let { game, session, playerId }: { game: Game; session: Session; playerId: string } = $props();
   const p = $derived(session.players.find((x) => x.id === playerId));
   const live = $derived(liveGame(game, session));
-  const fields = $derived(shownStats(live, STAGE_VIEWER, 'sheet', playerId));
+  const fields = $derived(shownStats(live, STAGE_VIEWER, playerId));
   const madeUp = $derived(new Set((session.madeUp ?? []).map((f) => f.id)));
   /**
    * Their tokens, in the game's order, then the ones made up during the show: a plain count (🎟 0, hearts) even at 0; one

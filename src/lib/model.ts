@@ -1033,6 +1033,12 @@ export interface Game {
    * (Only a later version of the app would write a higher number.)
    */
   tokensVersion?: number;
+  /**
+   * 1: the game is saved with one plates model (a token's On the plates tick is where it shows in every round; no stat
+   * is "on the stats strip"). Left out in games saved before: migrateGame converts them. (Only a later version of the
+   * app would write a higher number.)
+   */
+  platesVersion?: number;
   shops?: Shop[];
   /** RPG worlds (maps of screens). Rounds in RPG mode play one of them. */
   worlds?: World[];
@@ -1620,11 +1626,12 @@ export interface StatField {
   /** Shown before the number, e.g. "🪙" or "$". */
   symbol?: string;
   /**
-   * Where the audience sees it: the stats strip, only the full player sheet, only its holder (their phone) and the host,
-   * or never (host only). A saved game with none, or one the app doesn't know, has it host only (repairGame). A game or
-   * opponent token is never 'holder' (repair makes it host only).
+   * Who sees it: everyone ('sheet': on the player sheet, and on the plates when it's ticked On the plates), only its
+   * holder (their phone) and the host, or never (host only). A saved game with none, or one the app doesn't know, has it
+   * host only (repairGame). A game or opponent token is never 'holder' (repair makes it host only). (Games saved before
+   * one plates model also had 'hud', on the stats strip: migrateGame makes it 'sheet', LegacyAudience.)
    */
-  audience: 'hud' | 'sheet' | 'holder' | 'hidden';
+  audience: 'sheet' | 'holder' | 'hidden';
   color?: string;
   /**
    * Whose value it is: one for the whole game (a pot), or for an opponent everyone plays against (a boss's HP), kept
@@ -1635,7 +1642,11 @@ export interface StatField {
   opponent?: string;
   /** Numbers: never goes down from play (judging and rules); spending, an item's Use and the host's ± still lower it. */
   neverDown?: true;
-  /** Numbers and checkboxes: shown on the score plates (never one that's host only or holder only). */
+  /**
+   * On the plates in every round (never one that's host only or holder only): under the score on a board's thin plates
+   * (numbers and Yes/no stats: they have no room for words), on each player's card in RPG and board game rounds (text
+   * and tags too). A round's own choice (RoundRules.plates) and the game's "Nothing but the score" beat it.
+   */
   onPlates?: true;
   // Tokens only (numbers). A game or opponent token has none of these but the picture, the words and the host notes
   // (repairGame): it can't be worn, spent, sold, dropped, dragged or one of a kind. (A screen's pile of one stays: picking
@@ -2108,6 +2119,7 @@ export function newGame(): Game {
     id: newId(),
     version: GAME_VERSION,
     tokensVersion: TOKENS_VERSION,
+    platesVersion: PLATES_VERSION,
     title: 'Untitled Game',
     settings: {
       allowNegativeScores: true,
@@ -2319,10 +2331,54 @@ export function migrateGame(input: Game): Game {
   if (!isObj(data.theme) || !data.theme.source) delete g.theme.source;
   repairTheme(g.theme);
   g.settings.roundIntro = { ...d.settings.roundIntro, ...(data.settings?.roundIntro ?? {}) };
+  // (Saved before one plates model: repairGame converts it, once its tokens are. Told by the file's own marker: a new
+  // game's is in `g` from newGame. Left in its place, undefined, so a game loaded twice keeps its keys' order.)
+  if (typeof (data as { platesVersion?: unknown }).platesVersion !== 'number') g.platesVersion = undefined;
   repairGame(g);
-  // (Saved with tokens now: a file from a later version is saved as this one has it.)
+  // (Saved with tokens and one plates model now: a file from a later version is saved as this one has it.)
   g.tokensVersion = TOKENS_VERSION;
+  g.platesVersion = PLATES_VERSION;
   return g;
+}
+
+/** The version of the plates this app writes (Game.platesVersion). */
+export const PLATES_VERSION = 1;
+
+/** Where a stat showed in games saved before one plates model: 'hud' was on the stats strip (RPG and board game rounds). */
+export type LegacyAudience = StatField['audience'] | 'hud';
+
+/**
+ * A game saved before one plates model (no `platesVersion`; migrateGame), its tokens converted: the stats strip's own
+ * "Shows" choice ('hud') goes, and every round shows what it showed (docs/CONSOLIDATION-SPEC.md F.4.5).
+ * - A stat on the strip ('hud') is everyone's ('sheet'): a number or Yes/no keeps its On the plates tick; text and tags,
+ *   which the thin plates can't draw, are ticked (only the cards show them).
+ * - Then each RPG and board game round with no plates of its own whose cards showed other tokens and stats than its
+ *   ticks now say gets those as its own list (ThisRound's rules › The plates show: Only these), in the game's order: the
+ *   players' ones on the strip, and the game's and opponents' ticked ones (not with "Nothing but the score"). An empty
+ *   list stays a list, never 'none': a token the host shows with 👁 still comes. A quiz round's plates and the Final's
+ *   read the ticks as they did.
+ */
+function migratePlates(g: Game): void {
+  const fields = g.statFields ?? [];
+  const everyone = (f: StatField) => (f.audience as LegacyAudience) === 'hud' || f.audience === 'sheet';
+  const drawn = (f: StatField) => f.type === 'number' || f.type === 'checkbox';
+  const none = g.settings.plates === 'none';
+  // What the cards showed: the players' strip stats, then (with plates to show) the game's and opponents' ticked tokens.
+  const strip = fields.filter((f) => everyone(f) && (f.owner ? !none && !!f.onPlates && drawn(f) : (f.audience as LegacyAudience) === 'hud'));
+  for (const f of fields) {
+    if ((f.audience as LegacyAudience) !== 'hud') continue;
+    f.audience = 'sheet';
+    if (!f.owner && !drawn(f)) f.onPlates = true;
+  }
+  // What they'd show now: the ticks, or nothing.
+  const ticked = none ? [] : fields.filter((f) => everyone(f) && !!f.onPlates);
+  const same = strip.length === ticked.length && strip.every((f) => ticked.includes(f));
+  if (same) return;
+  for (const r of g.rounds) {
+    if (r.mode !== 'rpg' && r.mode !== 'boardgame') continue;
+    const own = r as RoundRules;
+    if (own.plates === undefined) own.plates = strip.map((f) => f.id);
+  }
 }
 
 // ---------- Tokens: games saved before them (items and currency ticks) ----------
@@ -3021,7 +3077,9 @@ function repairGame(g: Game): void {
   // 📊 Stats, items and shops, and RPG worlds, each world's maps, each map's screens and each screen's looks: an id of
   // its own each in its list (the editor shows each by it).
   if (g.statFields !== undefined) g.statFields = ownIds<StatField>(g.statFields);
-  for (const f of g.statFields ?? []) repairStatField(f);
+  // (A stat on the stats strip of a game saved before one plates model stays so until its plates are converted, below.)
+  const oldPlates = g.platesVersion === undefined;
+  for (const f of g.statFields ?? []) repairStatField(f, oldPlates);
   if (g.items !== undefined) g.items = ownIds<ItemDef>(g.items);
   for (const it of g.items ?? []) if (it.onUse !== undefined) it.onUse = ownIds<Action>(it.onUse);
   if (g.shops !== undefined) g.shops = ownIds<Shop>(g.shops);
@@ -3040,9 +3098,12 @@ function repairGame(g: Game): void {
   // 💠 A game from before tokens gets them (its items, currency ticks and gold piles), then every token is put right.
   tokenNotes.set(g, migrateTokens(g));
   for (const f of g.statFields ?? []) {
-    repairStatField(f);
+    repairStatField(f, oldPlates);
     if (f.onUse !== undefined) f.onUse = ownIds<Action>(f.onUse);
   }
+  // 💠 Then one plates model for a game saved before it (the stats strip's "Shows" choice goes, each round showing what
+  // it showed).
+  if (oldPlates) migratePlates(g);
   repairShops(g);
   repairUniqueStarts(g);
   if (g.tiebreaker !== undefined) {
@@ -3078,7 +3139,7 @@ function repairGame(g: Game): void {
   repairSoundCues(g);
 }
 
-const AUDIENCES: unknown[] = ['hud', 'sheet', 'holder', 'hidden'] satisfies StatField['audience'][];
+const AUDIENCES: unknown[] = ['sheet', 'holder', 'hidden'] satisfies StatField['audience'][];
 const SLOTS: unknown[] = ['head', 'hand', 'body', 'badge'] satisfies Wearable['slot'][];
 /** What only a token has (a number): see StatField. */
 const TOKEN_KEYS = ['icon', 'description', 'hostNotes', 'price', 'wearable', 'onUse', 'spendCost', 'unique'] as const;
@@ -3087,19 +3148,22 @@ const PLAYER_ONLY = ['price', 'wearable', 'onUse', 'spendCost', 'unique'] as con
 
 /**
  * A stat or token as saved. Where it shows is one the app knows, else host only: a hand-edited stat that doesn't say is
- * never shown by mistake (a game or opponent token is never only its holder's: host only). Its owner, floor and plates
- * are ones it can have (on the plates: never a host-only or holder-only one). A token's own fields are ones it can
- * have (a stat has none); a game or opponent token has none of what only a player's can (PLAYER_ONLY). The currency
- * tick of games saved before tokens goes (migrateTokens pinned what it meant first).
+ * never shown by mistake (a game or opponent token is never only its holder's: host only). The stats strip's old
+ * 'hud' is everyone's ('sheet'), unless `keepHud` (a game saved before one plates model, whose plates migratePlates
+ * converts with it). Its owner, floor and plates are ones it can have (on the plates: never a host-only or holder-only
+ * one; any kind, text and tags for the cards). A token's own fields are ones it can have (a stat has none); a game or
+ * opponent token has none of what only a player's can (PLAYER_ONLY). The currency tick of games saved before tokens
+ * goes (migrateTokens pinned what it meant first).
  */
-export function repairStatField(f: StatField): void {
-  if (!AUDIENCES.includes(f.audience)) f.audience = 'hidden';
+export function repairStatField(f: StatField, keepHud = false): void {
+  const legacy = (f.audience as LegacyAudience) === 'hud';
+  if (legacy && !keepHud) f.audience = 'sheet';
+  if (!AUDIENCES.includes(f.audience) && !(legacy && keepHud)) f.audience = 'hidden';
   if (f.owner !== undefined && f.owner !== 'game' && f.owner !== 'opponent') delete f.owner;
   if (f.owner && f.audience === 'holder') f.audience = 'hidden';
   if (f.opponent !== undefined && (typeof f.opponent !== 'string' || !f.opponent.trim())) delete f.opponent;
   if (f.neverDown !== undefined && (f.neverDown !== true || f.type !== 'number')) delete f.neverDown;
-  if (f.onPlates !== undefined && (f.onPlates !== true || (f.type !== 'number' && f.type !== 'checkbox') || f.audience === 'hidden' || f.audience === 'holder'))
-    delete f.onPlates;
+  if (f.onPlates !== undefined && (f.onPlates !== true || f.audience === 'hidden' || f.audience === 'holder')) delete f.onPlates;
   const t = f as StatField & Record<string, unknown>;
   if (f.type !== 'number' || f.owner) for (const k of f.type !== 'number' ? TOKEN_KEYS : PLAYER_ONLY) delete t[k];
   for (const k of ['icon', 'description', 'hostNotes'] as const) if (t[k] !== undefined && (typeof t[k] !== 'string' || (k === 'icon' && !t[k]))) delete t[k];

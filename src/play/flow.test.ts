@@ -281,7 +281,7 @@ describe('the score plates’ thin row (Forge Phase 1)', () => {
 
   it('a 🎁 reward on the plates, as its chips say it: only tokens on the plates viewers see, and one shown on them mid-show', () => {
     const { game, session, ids } = setup(2);
-    const tix: StatField = { id: 'tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'hud', display: 'counter', onPlates: true };
+    const tix: StatField = { id: 'tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true };
     const mario: StatField = {
       id: 'mario',
       name: 'Mario',

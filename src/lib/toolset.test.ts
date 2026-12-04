@@ -61,6 +61,7 @@ import {
   lastAction,
   startStep,
   logged,
+  hasWorldRound,
   newStatField,
   playStep,
   redoAction,
@@ -1548,12 +1549,12 @@ describe('the stats strip’s cards in RPG and board game rounds (cardFields, ga
     game.rounds.push(newBoardGameRound());
     game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
     game.statFields = [
-      { ...newStatField('HP'), id: 'hp', audience: 'hud', start: 10 },
-      { ...newStatField('Tickets'), id: 'tix', audience: 'sheet', onPlates: true },
-      { ...newStatField('Class', 'text'), id: 'cls', audience: 'hud' },
+      { ...newStatField('HP'), id: 'hp', start: 10, onPlates: true },
+      { ...newStatField('Tickets'), id: 'tix' },
+      { ...newStatField('Class', 'text'), id: 'cls', onPlates: true },
       { ...newStatField('Doom'), id: 'doom', audience: 'hidden' },
       { ...newStatField('Ring'), id: 'ring', audience: 'holder' },
-      { ...newStatField('Pot'), id: 'pot', owner: 'game', audience: 'hud', start: 100 },
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', start: 100 },
       { ...newStatField('Boss HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', audience: 'hidden', onPlates: true },
     ];
     const session = newSession(game);
@@ -1764,6 +1765,21 @@ describe('Forge Phase 1: the editor’s Stats & items rows', () => {
     expect(kept(game).statFields).toEqual(game.statFields);
   });
 
+  it('a new token or stat shows to everyone; in a game with an RPG or board game round, a card’s presets come ticked', () => {
+    expect(newStatField('Gold').audience).toBe('sheet');
+    const game = newGame();
+    expect(hasWorldRound(game)).toBe(false);
+    game.rounds = [newRound('Quiz'), newBoardGameRound()];
+    expect(hasWorldRound(game)).toBe(true);
+    // (The cards showed Gold, HP, Power and Status on the stats strip: On the plates says so now, in every round.)
+    for (const label of ['Gold', 'HP (bar', 'Power', 'Status']) {
+      const preset = STAT_PRESETS.find((p) => p.label.includes(label))!;
+      expect([label, preset.make(true).onPlates]).toEqual([label, true]);
+      expect([label, preset.make(false).onPlates]).toEqual([label, undefined]);
+      expect(preset.make(true).audience).toBe('sheet');
+    }
+  });
+
   it('a new kind drops what that kind can’t have, as loading would', () => {
     const game = newGame();
     game.players = [{ id: 'a', name: 'Ann', color: '#e6194b', stats: {} }];
@@ -1775,8 +1791,9 @@ describe('Forge Phase 1: the editor’s Stats & items rows', () => {
     expect(f.neverDown).toBeUndefined();
     expect(f.start).toBeUndefined();
     expect(game.players[0].stats).toEqual({});
+    // (On the plates stays for words too: they go on the cards in RPG and board game rounds.)
     setStatType(game, f, 'text');
-    expect(f.onPlates).toBeUndefined();
+    expect(f.onPlates).toBe(true);
     expect(kept(game).statFields).toEqual(game.statFields);
   });
 

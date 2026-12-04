@@ -21,9 +21,11 @@ import {
   MAX_ROUND_PLATES,
   MAX_POINTS,
   MAX_TILE_VALUE,
+  PLATES_VERSION,
   migrateGame,
   mostPlayers,
   newGame,
+  newRound,
   newSavedCard,
   newTextEl,
   savedCardName,
@@ -35,6 +37,7 @@ import {
   type BoardRound,
   type FinalRound,
   type Game,
+  type RoundRules,
   type SavedCard,
   type Session,
 } from './model';
@@ -45,8 +48,9 @@ import { allActions } from './refs';
 import { CUES } from './sounds';
 import { presetTheme } from './theme';
 import { addSampleGame, TEMPLATES } from './samples';
-import { applyScore, finalJudge, finalTag, migrateSession, newSession, score } from './session';
-import { redoAction, statNumber, undoAction } from './toolset';
+import { applyScore, finalJudge, finalTag, goToRound, migrateSession, newSession, score } from './session';
+import { newRpgRound } from './rpg';
+import { cardFields, gamePlates, plateThings, redoAction, setShown, statNumber, undoAction } from './toolset';
 
 /** A game as Jeopardy Builder saved it (format version 1). */
 function v1Game(finalEnabled = true) {
@@ -1024,7 +1028,8 @@ describe('Forge Phase 1 settings and round rules in saved games', () => {
   const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
   /** The golden old game with these settings and these fields on every round. */
   function withRules(settings: Record<string, unknown>, rules: Record<string, unknown> = {}): Game {
-    const g = plain(OLD_GAME_FILE);
+    // (Saved after one plates model: these are about the rules, not about the stats strip's rounds, F7's own tests.)
+    const g = { ...plain(OLD_GAME_FILE), platesVersion: PLATES_VERSION };
     Object.assign(g.settings, settings);
     for (const r of g.rounds) Object.assign(r, rules);
     return migrateGame(g);
@@ -1119,7 +1124,9 @@ describe('Forge Phase 1 counters, items, covers and sounds in saved games', () =
   const NEW = ['owner', 'opponent', 'neverDown', 'onPlates'];
 
   it('a stat’s "where it shows" is one the app knows; none, or another, is host only (never shown by mistake)', () => {
-    for (const audience of ['hud', 'sheet', 'hidden']) expect(statWith({ audience }).audience).toBe(audience);
+    for (const audience of ['sheet', 'holder', 'hidden']) expect(statWith({ audience }).audience).toBe(audience);
+    // (The stats strip's own choice is Everyone now: one plates model.)
+    expect(statWith({ audience: 'hud' }).audience).toBe('sheet');
     for (const audience of [undefined, null, 'everyone', 1, true]) expect(statWith({ audience }).audience).toBe('hidden');
   });
 
@@ -1131,21 +1138,23 @@ describe('Forge Phase 1 counters, items, covers and sounds in saved games', () =
     expect(pick(statWith({ opponent: '  ' }), NEW)).toEqual({});
   });
 
-  it('never goes down is for numbers; on the plates is for numbers and checkboxes, and never for a host-only stat', () => {
-    expect(pick(statWith({ neverDown: true, onPlates: true }, 'text'), NEW)).toEqual({});
+  it('never goes down is for numbers; on the plates is for any kind (words go on the cards), never for a host-only stat', () => {
+    expect(pick(statWith({ neverDown: true, onPlates: true }, 'text'), NEW)).toEqual({ onPlates: true });
     expect(pick(statWith({ neverDown: true, onPlates: true }, 'checkbox'), NEW)).toEqual({ onPlates: true });
-    expect(pick(statWith({ neverDown: true, onPlates: true }, 'tags'), NEW)).toEqual({});
+    expect(pick(statWith({ neverDown: true, onPlates: true }, 'tags'), NEW)).toEqual({ onPlates: true });
     expect(pick(statWith({ onPlates: true, audience: 'hidden' }), NEW)).toEqual({});
     // (A stat whose "where it shows" was broken is host only, so it isn't on the plates either.)
     expect(pick(statWith({ onPlates: true, audience: 'nowhere' }), NEW)).toEqual({});
     expect(pick(statWith({ onPlates: true, audience: 'sheet' }), NEW)).toEqual({ onPlates: true });
   });
 
-  it('a stat on the strip, saved before the one "Shows" select, stays off the plates (no plates for an old RPG game)', () => {
+  it('a number on the stats strip, saved before one plates model, shows to everyone and stays off a board’s plates', () => {
     const f = statWith({ audience: 'hud' });
     expect(f.onPlates).toBeUndefined();
-    expect(statShows(f as unknown as StatField)).toBe('hud');
+    expect(statShows(f as unknown as StatField)).toBe('sheet');
     expect(statShows(statWith({ audience: 'sheet' }) as unknown as StatField)).toBe('sheet');
+    // (Words on the strip were on the cards only: ticked now, as the thin plates have no room for them.)
+    expect(statShows(statWith({ audience: 'hud' }, 'text') as unknown as StatField)).toBe('plates');
   });
 
   it('a cover is 🏅 ranked when uncovered only when it says true', () => {
@@ -1210,7 +1219,7 @@ describe('Forge Phase 1: a shop never charges a game or opponent counter', () =>
     const loaded = migrateGame(JSON.parse(JSON.stringify(g)));
     expect(loaded.shops!.map((s) => s.currency)).toEqual(['gold', 'gold']);
     // (The currency ticks go: a shop says what it charges.)
-    expect(loaded.statFields).toEqual(stats.map(({ currency: _c, ...f }) => f));
+    expect(loaded.statFields).toEqual(stats.map(({ currency: _c, ...f }) => ({ ...f, audience: 'sheet' })));
   });
 });
 
@@ -1701,12 +1710,145 @@ describe('Tokens: games and shows saved before them (items and currency ticks)',
     s.shown = { potion: true, ring: false, tix: 'yes' };
     migrateSession(session, game);
     expect(session.worn).toEqual({ p1: { helmet: 1 } });
-    expect(session.madeUp).toEqual([{ id: 'mu_1', name: 'Lucky sock', type: 'number', audience: 'hud' }]);
+    // (A made-up token on the stats strip, saved mid-show before one plates model, is everyone's.)
+    expect(session.madeUp).toEqual([{ id: 'mu_1', name: 'Lucky sock', type: 'number', audience: 'sheet' }]);
     expect(session.shown).toEqual({ potion: true, ring: false });
     s.worn = 'x';
     s.madeUp = {};
     s.shown = [];
     migrateSession(session, game);
     expect(['worn', 'madeUp', 'shown'].filter((k) => k in session)).toEqual([]);
+  });
+});
+
+describe('One plates model: games saved before it (the stats strip’s own Shows, docs/CONSOLIDATION-SPEC.md F.4.5)', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  /**
+   * A game as the app saved it before one plates model (no platesVersion): a quiz round and an RPG round, and one token
+   * or stat for each row of the spec's table. Tickets on the strip and ticked, Gold on the strip only, Class (words) on
+   * the strip, a Potion ticked for everyone, a Ready checkbox for everyone, a host-only Doom ticked, the game's Pot on
+   * the strip and ticked, and The Boss's HP for everyone.
+   */
+  function oldFile(settings: Record<string, unknown> = {}): any {
+    const g: any = plain(newGame());
+    delete g.platesVersion;
+    Object.assign(g.settings, settings);
+    g.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b' },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+    ];
+    g.rounds = [newRound('Quiz', 1, [100]), newRpgRound(g, 'Quest')];
+    g.statFields = [
+      { id: 'tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'hud', onPlates: true },
+      { id: 'gold', name: 'Gold', type: 'number', start: 10, symbol: '🪙', audience: 'hud' },
+      { id: 'cls', name: 'Class', type: 'text', start: '', audience: 'hud' },
+      { id: 'potion', name: 'Potion', type: 'number', start: 1, min: 0, audience: 'sheet', onPlates: true },
+      { id: 'ready', name: 'Ready', type: 'checkbox', audience: 'sheet' },
+      { id: 'doom', name: 'Doom', type: 'number', start: 0, audience: 'hidden', onPlates: true },
+      { id: 'pot', name: 'Pot', type: 'number', start: 0, owner: 'game', audience: 'hud', onPlates: true },
+      { id: 'boss', name: 'HP', type: 'number', start: 9, owner: 'opponent', opponent: 'The Boss', audience: 'sheet' },
+    ];
+    return plain(g);
+  }
+  /** What round `index` draws for viewers: the thin plates' chips (Ann's), the cards' stats, and the game's own plates. */
+  function draws(game: Game, index: number) {
+    const session = newSession(game);
+    goToRound(session, game, index);
+    return {
+      plates: plateThings(game, session, 'a').map((t) => t.id),
+      cards: cardFields(game, session).map((f) => f.id),
+      own: gamePlates(game, session).map((f) => f.id),
+    };
+  }
+
+  it('every round draws what it drew: the quiz plates the ticks, the RPG cards the strip (and now the game’s Pot)', () => {
+    const g = migrateGame(oldFile());
+    expect(g.platesVersion).toBe(PLATES_VERSION);
+    // The table: the strip's Shows is Everyone; a number keeps its tick, words are ticked (the cards show them).
+    expect(g.statFields!.map((f) => [f.id, f.audience, !!f.onPlates])).toEqual([
+      ['tix', 'sheet', true],
+      ['gold', 'sheet', false],
+      ['cls', 'sheet', true],
+      ['potion', 'sheet', true],
+      ['ready', 'sheet', false],
+      ['doom', 'hidden', false],
+      ['pot', 'sheet', true],
+      ['boss', 'sheet', false],
+    ]);
+    // The quiz plates: the ticks, as before (no list of its own).
+    expect('plates' in g.rounds[0]).toBe(false);
+    expect(draws(g, 0)).toEqual({ plates: ['tix', 'potion'], cards: ['tix', 'cls', 'potion'], own: ['pot'] });
+    // The RPG round: the strip, kept as its own list (Gold isn't ticked, the Potion was never on its cards), and the
+    // game's ticked Pot on a card of its own (it never was: the fix).
+    expect((g.rounds[1] as RoundRules).plates).toEqual(['tix', 'gold', 'cls', 'pot']);
+    expect(draws(g, 1)).toEqual({ plates: ['tix', 'gold'], cards: ['tix', 'gold', 'cls'], own: ['pot'] });
+  });
+
+  it('with Nothing but the score: the quiz plates stay bare, the RPG cards keep the strip (not the Pot)', () => {
+    const g = migrateGame(oldFile({ plates: 'none' }));
+    expect(g.settings.plates).toBe('none');
+    expect(draws(g, 0)).toEqual({ plates: [], cards: [], own: [] });
+    expect((g.rounds[1] as RoundRules).plates).toEqual(['tix', 'gold', 'cls']);
+    expect(draws(g, 1)).toEqual({ plates: ['tix', 'gold'], cards: ['tix', 'gold', 'cls'], own: [] });
+  });
+
+  it('a round with plates of its own keeps them; one whose cards already match the ticks gets no list', () => {
+    const own = oldFile();
+    own.rounds[1].plates = ['potion'];
+    expect((migrateGame(own).rounds[1] as RoundRules).plates).toEqual(['potion']);
+    // (Everything on the strip ticked, and the ticks on nothing else: the cards show what they showed with no list.)
+    const same = oldFile();
+    same.statFields = same.statFields.filter((f: any) => f.audience === 'hud' && !f.owner);
+    for (const f of same.statFields) f.onPlates = true;
+    const g = migrateGame(same);
+    expect('plates' in g.rounds[1]).toBe(false);
+    expect(draws(g, 1).cards).toEqual(['tix', 'gold', 'cls']);
+  });
+
+  it('loading it again changes nothing (the marker says it was converted)', () => {
+    for (const file of [oldFile(), oldFile({ plates: 'none' })]) {
+      const once = migrateGame(file);
+      const text = JSON.stringify(once);
+      expect(JSON.stringify(migrateGame(plain(once)))).toBe(text);
+      // (A list cleared by hand stays cleared: only a game with no marker is converted.)
+      delete (once.rounds[1] as RoundRules).plates;
+      expect('plates' in migrateGame(plain(once)).rounds[1]).toBe(false);
+    }
+  });
+
+  it('a game with no stats strip still converts: an RPG round keeps its bare cards, and 👁 Show still reaches them', () => {
+    const file = oldFile();
+    file.statFields = [{ id: 'potion', name: 'Potion', type: 'number', start: 1, min: 0, audience: 'sheet', onPlates: true, spendCost: 1 }];
+    const g = migrateGame(file);
+    // (An empty list, never 'none': none picked, so a token the host shows still comes.)
+    expect((g.rounds[1] as RoundRules).plates).toEqual([]);
+    const session = newSession(g);
+    goToRound(session, g, 1);
+    expect(cardFields(g, session)).toEqual([]);
+    setShown(g, session, 'potion', true);
+    expect(cardFields(g, session).map((f) => f.id)).toEqual(['potion']);
+    // (The quiz plates read the tick, as before.)
+    expect(draws(g, 0).plates).toEqual(['potion']);
+  });
+
+  it('a game saved with one plates model is read as written (a stray strip Shows is everyone’s, nothing else moves)', () => {
+    const file = oldFile();
+    file.platesVersion = PLATES_VERSION;
+    const g = migrateGame(file);
+    expect('plates' in g.rounds[1]).toBe(false);
+    expect(g.statFields!.find((f) => f.id === 'gold')!.audience).toBe('sheet');
+    expect(g.statFields!.find((f) => f.id === 'cls')!.onPlates).toBeUndefined();
+  });
+
+  it('a show saved mid-game: its made-up tokens on the strip are everyone’s, whatever the game’s marker says', () => {
+    const g = migrateGame(oldFile());
+    const session: any = newSession(g);
+    session.madeUp = [{ id: 'mu_1', name: 'Lucky sock', type: 'number', audience: 'hud' }];
+    session.shown = { potion: false, doom: true };
+    migrateSession(session, g);
+    expect(session.madeUp).toEqual([{ id: 'mu_1', name: 'Lucky sock', type: 'number', audience: 'sheet' }]);
+    // (A reveal still means on the plates, the cards included now.)
+    expect(session.shown).toEqual({ potion: false, doom: true });
   });
 });

@@ -71,7 +71,7 @@ describe('list editing', () => {
     expect(shop).toMatchObject({ name: 'Shop (copy)', stock: [{ item: 'i1', qty: 3 }] });
     expect(shop.id).not.toBe('s1');
 
-    const stat = copyStat({ id: 'f1', name: 'HP', type: 'number', start: 10, audience: 'hud' }, ['HP']);
+    const stat = copyStat({ id: 'f1', name: 'HP', type: 'number', start: 10, audience: 'sheet' }, ['HP']);
     expect(stat).toMatchObject({ name: 'HP (copy)', start: 10 });
     expect(stat.id).not.toBe('f1');
 

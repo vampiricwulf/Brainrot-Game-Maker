@@ -718,11 +718,10 @@ try {
   /** Tickets' "Shows" select (who sees it) and its "On the plates" tick. */
   const shows = tix.getByLabel('Tickets: who sees it');
   const onPlates = tix.locator('[data-on-plates]');
-  await until(async () => (await shows.inputValue()) === 'hud' && (await onPlates.isChecked()), { timeout: 5000, every: 100 });
+  await until(async () => (await shows.inputValue()) === 'sheet' && (await onPlates.isChecked()), { timeout: 5000, every: 100 });
   assert(
-    (await shows.locator('option').allInnerTexts()).join(' | ') ===
-      'Everyone, on the stats strip | Everyone, on the player sheet | 🔒 Only its holder | 🔒 Host only',
-    'a player’s token shows to everyone (on the strip, or the sheet), only its holder, or the host only; the plates are a tick of their own',
+    (await shows.locator('option').allInnerTexts()).join(' | ') === 'Everyone | 🔒 Only its holder | 🔒 Host only',
+    'a player’s token shows to everyone, only its holder, or the host only (no stats strip of its own); the plates are a tick of their own',
   );
   await tix.locator('[data-more]').click();
   assert(await tix.locator('[data-never-down]').isChecked(), 'Tickets never goes down from play (in ▸ More)');
@@ -753,19 +752,19 @@ try {
   );
   await tokensHeading.click();
   await page.keyboard.press('Control+z');
-  await until(async () => (await shows.inputValue()) === 'hud', { timeout: 5000, every: 100 });
-  assert(await savedTix('hud', true), 'Ctrl+Z: everyone again, on the plates again (one step)');
+  await until(async () => (await shows.inputValue()) === 'sheet', { timeout: 5000, every: 100 });
+  assert(await savedTix('sheet', true), 'Ctrl+Z: everyone again, on the plates again (one step)');
   await tokensHeading.click();
   await shows.selectOption('holder');
   assert(await savedTix('holder', undefined), '🔒 Only its holder: off the plates too (they’re on stream)');
   await tokensHeading.click();
   await page.keyboard.press('Control+z');
-  assert(await savedTix('hud', true), 'Ctrl+Z puts it back');
+  assert(await savedTix('sheet', true), 'Ctrl+Z puts it back');
   await onPlates.uncheck();
-  assert(await savedTix('hud', undefined), 'On the plates unticked: still everyone’s to see, off the plates');
+  assert(await savedTix('sheet', undefined), 'On the plates unticked: still everyone’s to see, off the plates');
   await tokensHeading.click();
   await page.keyboard.press('Control+z');
-  assert(await savedTix('hud', true), 'Ctrl+Z ticks it again');
+  assert(await savedTix('sheet', true), 'Ctrl+Z ticks it again');
   const platesShow = page.locator('[data-plates-show]');
   assert(
     (await platesShow.locator('option').allInnerTexts()).join(' | ') === 'The tokens and stats ticked On the plates | Nothing but the score',

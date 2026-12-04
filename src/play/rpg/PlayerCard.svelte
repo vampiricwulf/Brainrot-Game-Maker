@@ -100,9 +100,7 @@
   /** Where a stat or token shows, in the editor's Shows words. */
   const whereWords = (f: StatField) =>
     ({
-      plates: 'on the plates and the stats strip',
-      'plates-sheet': 'on the plates (the player sheet otherwise)',
-      hud: 'on the stats strip',
+      plates: 'on the plates',
       sheet: 'on the player sheet',
       holder: 'only its holder (their phone) and the host',
       hidden: 'host only',

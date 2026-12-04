@@ -1966,18 +1966,18 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
       { id: 'b', name: 'Bob', color: '#3cb44b' },
     ];
     game.statFields = [
-      { ...newStatField('Tickets'), id: 'tix', symbol: '🎟', audience: 'hud', start: 2 },
-      { ...newStatField('HP'), id: 'hp', audience: 'hud', display: 'bar', start: 7, max: 10 },
+      { ...newStatField('Tickets'), id: 'tix', symbol: '🎟', audience: 'sheet', start: 2 },
+      { ...newStatField('HP'), id: 'hp', audience: 'sheet', display: 'bar', start: 7, max: 10 },
       { ...newStatField('Ring'), id: 'ring', symbol: '💍', audience: 'holder', spendCost: 1 },
       { ...newStatField(`${SECRET} meter`), id: 'doom', audience: 'hidden', start: 4, hostNotes: 'the hidden plan' },
       { ...newStatField('Helmet'), id: 'helm', symbol: '⛑', audience: 'sheet', spendCost: 0, wearable: { slot: 'head' }, price: 30 },
       { ...newStatField('Potion'), id: 'pot', audience: 'sheet', spendCost: 1, onUse: [{ id: 'u', do: 'score', amount: 5 }] },
       { ...newStatField('Mario'), id: 'mario', audience: 'sheet', unique: true, max: 1 },
       { ...newStatField('Class', 'text'), id: 'cls', audience: 'sheet' },
-      { ...newStatField('Cursed', 'checkbox'), id: 'cur', audience: 'hud' },
+      { ...newStatField('Cursed', 'checkbox'), id: 'cur', audience: 'sheet' },
       { ...newStatField(`${SECRET} plan`, 'text'), id: 'plan', audience: 'hidden' },
-      { ...newStatField('Pot'), id: 'bank', symbol: '🏦', owner: 'game', audience: 'hud', start: 100 },
-      { ...newStatField('HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', audience: 'hud', start: 50 },
+      { ...newStatField('Pot'), id: 'bank', symbol: '🏦', owner: 'game', audience: 'sheet', start: 100 },
+      { ...newStatField('HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', audience: 'sheet', start: 50 },
       { ...newStatField(`${SECRET} boss`), id: 'bossDoom', owner: 'game', audience: 'hidden', start: 9 },
     ];
     const session = newSession(game);
@@ -2179,7 +2179,7 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
     expect(setShown(game, session, 'pot', false)).toBe(true);
     expect(sheetsOn(game, session)).toBe(false);
     // A game's or opponent's token everyone sees counts; a token made up during the show does too.
-    game.statFields.push({ ...newStatField('Pot'), id: 'bank', owner: 'game', audience: 'hud' });
+    game.statFields.push({ ...newStatField('Pot'), id: 'bank', owner: 'game', audience: 'sheet' });
     expect(sheetsOn(game, session)).toBe(true);
     game.statFields.pop();
     makeUpToken(session, 'Banana');

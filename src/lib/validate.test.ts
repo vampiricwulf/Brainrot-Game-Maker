@@ -1166,9 +1166,9 @@ describe('a round’s headline token', () => {
   function headed(headline: string) {
     const game = jeopardyGame();
     game.statFields = [
-      { id: 'pts', name: 'Points', type: 'number', audience: 'hud' },
+      { id: 'pts', name: 'Points', type: 'number', audience: 'sheet' },
       { id: 'doom', name: 'Doom', type: 'number', audience: 'hidden' },
-      { id: 'pot', name: 'Pot', type: 'number', audience: 'hud', owner: 'game' },
+      { id: 'pot', name: 'Pot', type: 'number', audience: 'sheet', owner: 'game' },
     ];
     (game.rounds[0] as BoardRound).headline = headline;
     return validate(game).filter((p) => p.text.includes('headline'));

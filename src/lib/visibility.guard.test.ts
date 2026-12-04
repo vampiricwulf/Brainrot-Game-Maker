@@ -94,7 +94,7 @@ describe('the sentinel: a host-only token never reaches the stage or the panelâ€
       { id: 'b', name: 'Bob', color: '#3cb44b' },
     ];
     game.statFields = [
-      { ...newStatField('HP'), id: 'hp', audience: 'hud' },
+      { ...newStatField('HP'), id: 'hp', audience: 'sheet', onPlates: true },
       { ...newStatField(`${SECRET} meter`), id: 'doom', audience: 'hidden' },
       { ...newStatField('Sword'), id: 'sword', min: 0, audience: 'sheet', wearable: { slot: 'hand' }, spendCost: 0 },
       { ...newStatField(`${SECRET} ring`), id: 'ring', min: 0, audience: 'hidden', wearable: { slot: 'hand' }, price: 5, spendCost: 1 },
@@ -150,7 +150,7 @@ describe('the sentinel: a host-only token never reaches the stage or the panelâ€
     setShown(game, session, 'ring', false);
     said.push(
       ...session.actionLog!.map((a) => a.quiet ?? a.text),
-      ...shownStats(game, STAGE_VIEWER, 'sheet', 'a').map((f) => f.name),
+      ...shownStats(game, STAGE_VIEWER, 'a').map((f) => f.name),
       ...plateThings(game, session, 'a').map((t) => t.text),
       ...wornTokens(game, session, 'a').map((f) => f.name),
       ...tokenFields(game, session).map((f) => maskedTokenLabel(game, f, PANEL_VIEWER, f.name, 'a')),

@@ -43,7 +43,7 @@ describe('what points nowhere', () => {
     const { game, world } = withWorld();
     const pile = { id: 'o', kind: 'shape', role: { class: 'item', item: 'gold', qty: 10 } } as SlideElement;
     expect(objectPointsNowhere(game, pile, world)).toBe(true);
-    game.statFields = [{ id: 'gold', name: 'Gold', type: 'number', start: 0, audience: 'hud', display: 'counter', owner: 'game' }];
+    game.statFields = [{ id: 'gold', name: 'Gold', type: 'number', start: 0, audience: 'sheet', display: 'counter', owner: 'game' }];
     expect(objectPointsNowhere(game, pile, world)).toBe(false);
     game.statFields[0].owner = 'opponent';
     expect(objectPointsNowhere(game, pile, world)).toBe(false);

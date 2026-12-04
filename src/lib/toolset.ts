@@ -45,7 +45,6 @@ import {
   shownChoice,
   STAGE_VIEWER,
   statSeenBy,
-  statWhere,
   tokenHeading,
   tokenWords,
   type Viewer,
@@ -83,7 +82,7 @@ export function newStatField(name: string, type: StatField['type'] = 'number'): 
     name,
     type,
     start: type === 'number' ? 0 : type === 'checkbox' ? false : type === 'tags' ? [] : '',
-    audience: 'hud',
+    audience: 'sheet',
     display: 'counter',
   };
 }
@@ -99,22 +98,28 @@ const held = (name: string, symbol: string, more: Partial<StatField> = {}): Stat
 
 /**
  * Ready-made tokens, then stats, offered in 💠 Tokens & stats (`token`: one for the Tokens list). Gold stays the second
- * (samples.ts).
+ * (samples.ts). Each says whether it's On the plates: Tickets, Lives, a Potion, a Character, the Pot and a boss's HP
+ * always; HP, Power, Gold and Status (an RPG's, a board game's) only for a game with an RPG or board game round
+ * (`world`), so a quiz's plates stay as they were.
  */
-export const STAT_PRESETS: { label: string; token: boolean; make: () => StatField }[] = [
+export const STAT_PRESETS: { label: string; token: boolean; make: (world?: boolean) => StatField }[] = [
   {
     label: '🎟 Tickets (on the plates)',
     token: true,
     make: () => ({ ...newStatField('Tickets'), min: 0, symbol: '🎟', color: '#f58231', neverDown: true, onPlates: true }),
   },
-  { label: '🪙 Gold', token: true, make: () => ({ ...newStatField('Gold'), start: 10, min: 0, symbol: '🪙', color: '#ffcc00' }) },
+  { label: '🪙 Gold', token: true, make: (world) => worldPlates({ ...newStatField('Gold'), start: 10, min: 0, symbol: '🪙', color: '#ffcc00' }, world) },
   {
     label: '❤ Lives (hearts, on the plates)',
     token: true,
     make: () => ({ ...newStatField('Lives'), start: 3, min: 0, max: 3, display: 'hearts', color: '#e6194b', onPlates: true }),
   },
-  { label: '❤ HP (bar, 0–10)', token: true, make: () => ({ ...newStatField('HP'), start: 10, min: 0, max: 10, display: 'bar', color: '#e6194b' }) },
-  { label: '💪 Power', token: true, make: () => ({ ...newStatField('Power'), start: 1 }) },
+  {
+    label: '❤ HP (bar, 0–10)',
+    token: true,
+    make: (world) => worldPlates({ ...newStatField('HP'), start: 10, min: 0, max: 10, display: 'bar', color: '#e6194b' }, world),
+  },
+  { label: '💪 Power', token: true, make: (world) => worldPlates({ ...newStatField('Power'), start: 1 }, world) },
   { label: '🧪 Potion', token: true, make: () => held('Potion', '🧪', { price: 5, spendCost: 1, onPlates: true }) },
   { label: '⛑ Helmet (worn)', token: true, make: () => held('Helmet', '⛑', { price: 10, spendCost: 0, wearable: { slot: 'head' } }) },
   { label: '⚔ Sword (worn)', token: true, make: () => held('Sword', '⚔', { price: 8, spendCost: 0, wearable: { slot: 'hand' } }) },
@@ -143,9 +148,18 @@ export const STAT_PRESETS: { label: string; token: boolean; make: () => StatFiel
       onPlates: true,
     }),
   },
-  { label: '🏷 Status (tags)', token: false, make: () => ({ ...newStatField('Status', 'tags'), audience: 'hud' }) },
+  { label: '🏷 Status (tags)', token: false, make: (world) => worldPlates(newStatField('Status', 'tags'), world) },
   { label: '📝 Class (text)', token: false, make: () => ({ ...newStatField('Class', 'text'), audience: 'sheet' }) },
 ];
+
+/** A preset an RPG's or board game's cards show: On the plates in a game with such a round (`world`). */
+function worldPlates(f: StatField, world: boolean | undefined): StatField {
+  if (world) f.onPlates = true;
+  return f;
+}
+
+/** Whether a game has an RPG or board game round (whose cards show the plates' tokens and stats). */
+export const hasWorldRound = (game: Game): boolean => game.rounds.some((r) => r.mode === 'rpg' || r.mode === 'boardgame');
 
 /** What only a token has (a number): a stat of another kind has none of it. */
 const TOKEN_KEYS = ['icon', 'description', 'hostNotes', 'price', 'wearable', 'onUse', 'spendCost', 'unique'] as const;
@@ -155,8 +169,8 @@ const PLAYER_ONLY = ['price', 'wearable', 'onUse', 'spendCost', 'unique'] as con
 /**
  * A stat's kind changed (the editor's Kind): its start, and the players' own starts, were of the old kind (10 gold would
  * start every player ticked as a Yes/no), so they go back to the new kind's default; and what the new kind can't have
- * goes, as loading the game would drop it (never goes down and a token's own fields: numbers; on the plates: numbers
- * and Yes/no).
+ * goes, as loading the game would drop it (never goes down and a token's own fields: numbers). On the plates stays:
+ * any kind can be (text and tags on the cards).
  */
 export function setStatType(game: Game, f: StatField, type: StatField['type']): void {
   if (type === f.type) return;
@@ -167,7 +181,6 @@ export function setStatType(game: Game, f: StatField, type: StatField['type']): 
     delete f.neverDown;
     for (const k of TOKEN_KEYS) delete f[k];
   }
-  if (type !== 'number' && type !== 'checkbox') delete f.onPlates;
 }
 
 /**
@@ -397,26 +410,22 @@ export const ownPlates = (round: Round | undefined): RoundRules['plates'] =>
  * What round `round`'s plates carry, as the game has it (without the show's 👁 choices): 'none' for nothing but the
  * score (its own, or the game's when it has none), else the tokens and stats on them in the game's order, players' and
  * the game's or opponents', only those viewers see (never a 🔒 one, nor one that's gone): its own list, else each one's
- * On the plates tick. (RPG and board game rounds with no list of their own, for now: what their stats strip has always
- * shown, the players' "on the stats strip" ones whatever the game's plates say, and the game's ticked tokens.) No
- * `round` (slides, the tiebreaker, the end): the game's.
+ * On the plates tick, in every kind of round. No `round` (slides, the tiebreaker, the end): the game's.
  */
 export function roundPlates(game: Game, round: Round | undefined): 'none' | StatField[] {
   const own = ownPlates(round);
   if (own === 'none') return 'none';
   if (own) return statFields(game).filter((f) => own.includes(f.id) && statSeenBy(f, STAGE_VIEWER));
-  return defaultPlates(game, round?.mode);
+  return defaultPlates(game);
 }
 
 /**
- * What the plates carry in a round of kind `mode` with no choice of its own, as the game has it (roundPlates): 'none'
- * with the game's "Nothing but the score", else the tokens and stats ticked On the plates that viewers see.
+ * What the plates carry in a round with no choice of its own, as the game has it (roundPlates): 'none' with the game's
+ * "Nothing but the score", else the tokens and stats ticked On the plates that viewers see.
  */
-export function defaultPlates(game: Game, mode: Round['mode'] | undefined): 'none' | StatField[] {
-  const seen = statFields(game).filter((f) => statSeenBy(f, STAGE_VIEWER));
-  if (mode === 'rpg' || mode === 'boardgame') return seen.filter((f) => (f.owner ? !!f.onPlates && game.settings.plates !== 'none' : statWhere(f) === 'hud'));
+export function defaultPlates(game: Game): 'none' | StatField[] {
   if (game.settings.plates === 'none') return 'none';
-  return seen.filter((f) => f.onPlates);
+  return statFields(game).filter((f) => f.onPlates && statSeenBy(f, STAGE_VIEWER));
 }
 
 /**

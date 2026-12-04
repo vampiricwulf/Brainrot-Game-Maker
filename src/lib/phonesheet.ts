@@ -33,7 +33,7 @@ export function phoneSheet(game: Game, session: Session, seatId: Id): SheetRow[]
   const madeUp = new Set((session.madeUp ?? []).map((f) => f.id));
   const tokens: SheetRow[] = [];
   const stats: SheetRow[] = [];
-  for (const f of shownStats(live, viewer, 'sheet', seatId)) {
+  for (const f of shownStats(live, viewer, seatId)) {
     // (Only its holder sees it, as the show has it now: their phone keeps it off the line under their name.)
     const mine: Pick<SheetRow, 'holder'> = statWhere(f) === 'holder' ? { holder: true } : {};
     if (f.type === 'number') {

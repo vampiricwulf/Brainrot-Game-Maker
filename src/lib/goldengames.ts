@@ -1,7 +1,9 @@
 // For tests: the golden saved games. Each is a game as an older version saved it (`..._FILE`), and what it loads as
 // today (`..._LOADED`, frozen from the app as it was before Forge Phase 1). Every later change to what a saved game
 // holds must leave these loading exactly so, or say in its own test what it changes. (Tokens changed the LOADED ones:
-// the Potion item is a token after the counters, Gold has no currency tick, and tokensVersion is 1.)
+// the Potion item is a token after the counters, Gold has no currency tick, and tokensVersion is 1. One plates model
+// changed them again: Gold's stats-strip Shows is Everyone, platesVersion is 1, and the RPG and board game rounds keep
+// the strip's Gold as their own plates, as the Potion's tick would put it there instead.)
 
 const slide = (id: string, text: string) => ({ background: {}, elements: [{ id, kind: 'text', text, x: 120, y: 90, w: 1680, h: 900 }] });
 export const OLD_GAME_FILE = {
@@ -141,6 +143,7 @@ export const OLD_GAME_LOADED = {
   id: 'g-old',
   version: 2,
   tokensVersion: 1,
+  platesVersion: 1,
   title: 'Old game',
   settings: {
     allowNegativeScores: true,
@@ -355,11 +358,13 @@ export const OLD_GAME_LOADED = {
       name: 'Quest',
       mode: 'rpg',
       world: 'w1',
+      plates: ['f1'],
     },
     {
       id: 'r4',
       name: 'Race',
       mode: 'boardgame',
+      plates: ['f1'],
       slide: {
         background: {},
         elements: [
@@ -530,7 +535,7 @@ export const OLD_GAME_LOADED = {
       start: 10,
       min: 0,
       symbol: '🪙',
-      audience: 'hud',
+      audience: 'sheet',
       display: 'counter',
     },
     {
@@ -643,6 +648,7 @@ export const V1_GAME_LOADED = {
   id: 'g-old',
   version: 2,
   tokensVersion: 1,
+  platesVersion: 1,
   title: 'Old game',
   settings: {
     allowNegativeScores: true,
@@ -933,7 +939,7 @@ export const V1_GAME_LOADED = {
       start: 10,
       min: 0,
       symbol: '🪙',
-      audience: 'hud',
+      audience: 'sheet',
       display: 'counter',
     },
     {

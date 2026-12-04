@@ -131,7 +131,7 @@ export function gainMoves(game: Game, playerId: string, gain: Gain | undefined, 
   if (!gain) return [];
   if (!session && game.settings.plates === 'none') return [];
   const onPlates = new Set(
-    (session ? barFields(game, session).filter((f) => !f.owner) : shownStats(game, STAGE_VIEWER, 'sheet', playerId).filter((f) => f.onPlates)).flatMap((f) =>
+    (session ? barFields(game, session).filter((f) => !f.owner) : shownStats(game, STAGE_VIEWER, playerId).filter((f) => f.onPlates)).flatMap((f) =>
       f.type === 'number' ? [f.id] : [],
     ),
   );

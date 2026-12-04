@@ -43,7 +43,7 @@ export function numberStat(game: Game, name: string): StatField | undefined {
 export function presetStat(game: Game, which: 'HP' | 'Gold' | 'Power'): StatField {
   const have = numberStat(game, which);
   if (have) return have;
-  const f = STAT_PRESETS.find((p) => p.label.includes(which))!.make();
+  const f = STAT_PRESETS.find((p) => p.label.includes(which))!.make(true);
   game.statFields = [...(game.statFields ?? []), f];
   return f;
 }

@@ -64,7 +64,7 @@ const act = (a: NewAction): Action => ({ id: newId(), ...a }) as Action;
 function gold(game: Game): StatField {
   let f = game.statFields?.find((x) => x.type === 'number' && !x.owner && x.name === 'Gold');
   if (!f) {
-    f = STAT_PRESETS[1].make();
+    f = STAT_PRESETS[1].make(true);
     game.statFields = [...(game.statFields ?? []), f];
   }
   return f;

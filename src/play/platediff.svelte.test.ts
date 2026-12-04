@@ -12,7 +12,7 @@ function setup() {
     { id: 'a', name: 'Ann', color: '#ff0000' },
     { id: 'b', name: 'Bo', color: '#00ff00' },
   ];
-  const tix: StatField = { id: 'tix', name: 'Tickets', type: 'number', start: 2, symbol: '🎟', audience: 'hud', display: 'counter', onPlates: true };
+  const tix: StatField = { id: 'tix', name: 'Tickets', type: 'number', start: 2, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true };
   const doom: StatField = { id: 'doom', name: 'Doom', type: 'number', start: 7, audience: 'hidden', display: 'counter', onPlates: true };
   const mario: StatField = {
     id: 'mario',

@@ -65,7 +65,7 @@
   });
   /** What the plates show with no choice of the round's own, in a few words: up to three headings, then "+N". */
   const platesAsTokens = $derived.by(() => {
-    const d = defaultPlates(game, round.mode);
+    const d = defaultPlates(game);
     if (d === 'none') return 'nothing but the score';
     if (!d.length) return 'nothing ticked';
     const names = d.map(tokenHeading);

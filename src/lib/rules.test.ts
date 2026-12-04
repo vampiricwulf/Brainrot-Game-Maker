@@ -75,7 +75,7 @@ describe('floored: never down from play, spending allowed', () => {
 });
 
 describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’s fold, the ⚖ tooltip, the notes', () => {
-  const plate = (id: string, name: string, audience: 'hud' | 'sheet' | 'hidden') => ({ id, name, type: 'number' as const, default: 0, audience });
+  const plate = (id: string, name: string, audience: 'sheet' | 'hidden') => ({ id, name, type: 'number' as const, default: 0, audience });
 
   it('⚖ Game rules’ gist names every rule that isn’t the default', () => {
     const g = newGame();
@@ -120,7 +120,7 @@ describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’
 
   it('the big number is named only when viewers can see it (on stream in one window)', () => {
     const g = game(false);
-    g.statFields = [plate('s', 'Stars', 'hud'), plate('h', 'Secret', 'hidden')];
+    g.statFields = [plate('s', 'Stars', 'sheet'), plate('h', 'Secret', 'hidden')];
     const board = g.rounds[0] as BoardRound;
     board.headline = 's';
     expect(roundRulesGist(g, board)).toContain('Big number: Stars');

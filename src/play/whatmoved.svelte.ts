@@ -137,6 +137,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '▶ Play’s start scores say they’re for tonight: the column reads Start score (tonight), and ± Start scores’ and ± Start score…’s tooltips say they aren’t kept with the game (each player’s own starting tokens and stats are).',
     'A button’s Who: The picker (★) is Whoever’s up (★ picker, 🎲 turn): on a board the ★ picker, in a board game whose turn it is.',
     '⚖ This round’s rules › The plates show (a board, an RPG or board game round, a Final; ⚖ Rules mid-game too): As 💠 Tokens & stats says, Nothing but the score, or Only these, ticked one by one. Its Big number’s steps read “Big number in round …: Tickets” (they read Plates show Tickets).',
+    '💠 Tokens & stats: a token’s or stat’s Shows is Everyone, 🔒 Only its holder or 🔒 Host only (Everyone, on the stats strip and Everyone, on the player sheet are one Everyone), and its On the plates tick says where, in every round: under the score on a board, on each player’s card in RPG and board game rounds. Text and tags have the tick too (for the cards).',
   ],
 };
 

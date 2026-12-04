@@ -39,11 +39,11 @@ function game() {
     { id: 'b', name: 'Bob', color: '#3cb44b' },
   ];
   g.statFields = [
-    { ...newStatField('HP'), id: 'hp', audience: 'hud' },
+    { ...newStatField('HP'), id: 'hp', audience: 'sheet', onPlates: true },
     { ...newStatField('Class', 'text'), id: 'class', audience: 'sheet' },
     { ...newStatField('Doom'), id: 'doom', audience: 'hidden' },
-    { ...newStatField('Gold'), id: 'gold', audience: 'hud' },
-    { ...newStatField('Pot'), id: 'pot', audience: 'hud', owner: 'game' },
+    { ...newStatField('Gold'), id: 'gold', audience: 'sheet', onPlates: true },
+    { ...newStatField('Pot'), id: 'pot', audience: 'sheet', owner: 'game' },
     { ...newStatField('Boss HP'), id: 'boss', audience: 'hidden', owner: 'opponent', opponent: 'The Boss' },
     { ...newStatField('Potion'), id: 'potion', audience: 'sheet', symbol: '🧪', onPlates: true },
     { ...newStatField('Skeleton key'), id: 'key', audience: 'hidden' },
@@ -104,26 +104,24 @@ describe('fail closed: a stat or token that doesn’t say is the host’s', () =
   });
 });
 
-describe('shownStats: the strip’s and the sheet’s', () => {
-  it('the stats strip (hud) and the player sheet (sheet), as StatsStrip and PlayerSheet filter them today', () => {
+describe('shownStats: a player’s sheet or card', () => {
+  it('the stats everyone sees, as PlayerSheet filters them (what’s on the plates is barFields’)', () => {
     const g = game();
     const players = g.statFields!.filter((f) => !f.owner);
-    expect(shownStats(g, STAGE_VIEWER, 'hud')).toEqual(players.filter((f) => f.audience === 'hud'));
-    expect(shownStats(g, STAGE_VIEWER, 'sheet')).toEqual(players.filter((f) => f.audience === 'hud' || f.audience === 'sheet'));
-    expect(shownStats(g, PANEL_VIEWER, 'sheet')).toEqual(players.filter((f) => f.audience === 'hud' || f.audience === 'sheet'));
+    expect(shownStats(g, STAGE_VIEWER)).toEqual(players.filter((f) => f.audience === 'sheet'));
+    expect(shownStats(g, PANEL_VIEWER)).toEqual(players.filter((f) => f.audience === 'sheet'));
   });
 
   it('the host’s own card has the host-only ones too; never a game or opponent token', () => {
     const g = game();
-    expect(shownStats(g, HOST_VIEWER, 'sheet').map((f) => f.id)).toEqual(['hp', 'class', 'doom', 'gold', 'potion', 'key', 'map']);
-    expect(shownStats(g, HOST_VIEWER, 'hud').map((f) => f.id)).toEqual(['hp', 'gold']);
+    expect(shownStats(g, HOST_VIEWER).map((f) => f.id)).toEqual(['hp', 'class', 'doom', 'gold', 'potion', 'key', 'map']);
   });
 
   it('a holder-only token is on its holder’s own sheet (their phone), never another’s', () => {
     const g = game();
-    expect(shownStats(g, ANN, 'sheet', 'a').map((f) => f.id)).toContain('map');
-    expect(shownStats(g, ANN, 'sheet', 'b').map((f) => f.id)).not.toContain('map');
-    expect(shownStats(g, ANN, 'sheet', 'a').map((f) => f.id)).not.toContain('key');
+    expect(shownStats(g, ANN, 'a').map((f) => f.id)).toContain('map');
+    expect(shownStats(g, ANN, 'b').map((f) => f.id)).not.toContain('map');
+    expect(shownStats(g, ANN, 'a').map((f) => f.id)).not.toContain('key');
   });
 });
 
@@ -202,49 +200,48 @@ describe('the setters and whose value it is', () => {
 describe('a stat’s one “Shows” choice (the editor’s): its audience and onPlates together', () => {
   const stat = (x: Partial<StatField> = {}): StatField => ({ ...newStatField('Tickets'), ...x });
 
-  it('every saved state reads as one of the choices, a host-only one never on the plates', () => {
-    expect(statShows(stat({ audience: 'hud', onPlates: true }))).toBe('plates');
-    expect(statShows(stat({ audience: 'sheet', onPlates: true }))).toBe('plates-sheet');
-    expect(statShows(stat({ audience: 'hud' }))).toBe('hud');
+  it('every saved state reads as one of the four choices, a host-only one never on the plates', () => {
+    expect(statShows(stat({ audience: 'sheet', onPlates: true }))).toBe('plates');
     expect(statShows(stat({ audience: 'sheet' }))).toBe('sheet');
     expect(statShows(stat({ audience: 'hidden' }))).toBe('hidden');
     expect(statShows(stat({ audience: 'holder' }))).toBe('holder');
     // (Not known: fail closed, as statWhere does.)
     expect(statShows(stat({ audience: 'nope' as StatField['audience'], onPlates: true }))).toBe('hidden');
-    // A game's or an opponent's counter: its own plate, everyone, or host only (an older copy's 'sheet' is everyone's).
-    expect(statShows(stat({ owner: 'game', audience: 'hud', onPlates: true }))).toBe('plates');
-    expect(statShows(stat({ owner: 'game', audience: 'sheet' }))).toBe('hud');
-    expect(statShows(stat({ owner: 'opponent', audience: 'sheet', onPlates: true }))).toBe('plates');
+    // A game's or an opponent's token: its own plate, everyone, or host only.
+    expect(statShows(stat({ owner: 'game', audience: 'sheet', onPlates: true }))).toBe('plates');
+    expect(statShows(stat({ owner: 'game', audience: 'sheet' }))).toBe('sheet');
+    expect(statShows(stat({ owner: 'opponent', audience: 'holder', onPlates: true }))).toBe('hidden');
   });
 
   it('setting a choice writes both fields, and reads back as itself', () => {
-    for (const shows of ['plates', 'plates-sheet', 'hud', 'sheet', 'holder', 'hidden'] as const) {
+    for (const shows of ['plates', 'sheet', 'holder', 'hidden'] as const) {
       const f = stat({ audience: 'hidden' });
       setStatShows(f, shows);
       expect(statShows(f)).toBe(shows);
     }
-    const f = stat({ audience: 'hud', onPlates: true });
+    const f = stat({ audience: 'sheet', onPlates: true });
     setStatShows(f, 'sheet');
     expect([f.audience, f.onPlates]).toEqual(['sheet', undefined]);
+    setStatShows(f, 'plates');
     setStatShows(f, 'hidden');
     expect([f.audience, f.onPlates]).toEqual(['hidden', undefined]);
   });
 
-  it('a text or tags stat is never put on the plates', () => {
-    const f = stat({ type: 'text', audience: 'hud' });
+  it('a text or tags stat goes on the plates too (the cards show it; the thin plates leave it out)', () => {
+    const f = stat({ type: 'text', audience: 'sheet' });
     setStatShows(f, 'plates');
-    expect([f.audience, f.onPlates]).toEqual(['hud', undefined]);
+    expect([f.audience, f.onPlates]).toEqual(['sheet', true]);
   });
 
-  it('a game’s counter keeps the audience it had; host only and back makes it everyone’s', () => {
+  it('a game’s token: host only and back makes it everyone’s; never its holder’s only', () => {
     const pot = stat({ owner: 'game', audience: 'sheet' });
     setStatShows(pot, 'plates');
     expect([pot.audience, pot.onPlates]).toEqual(['sheet', true]);
     setStatShows(pot, 'hidden');
     setStatShows(pot, 'plates');
-    expect([pot.audience, pot.onPlates]).toEqual(['hud', true]);
-    setStatShows(pot, 'hud');
-    expect([pot.audience, pot.onPlates]).toEqual(['hud', undefined]);
+    expect([pot.audience, pot.onPlates]).toEqual(['sheet', true]);
+    setStatShows(pot, 'holder');
+    expect([pot.audience, pot.onPlates]).toEqual(['hidden', undefined]);
   });
 });
 

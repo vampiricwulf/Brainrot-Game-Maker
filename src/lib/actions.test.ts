@@ -417,7 +417,7 @@ describe('a stat button on a game or opponent counter', () => {
     ctx.session = newSession(ctx.game);
     ctx.selected = [];
     ctx.game.statFields = [
-      { ...newStatField('Pot'), id: 'pot', owner: 'game', audience: 'hud' },
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', audience: 'sheet' },
       { ...newStatField('Doom'), id: 'doom', owner: 'opponent', opponent: 'The Boss', audience: 'hidden', start: 30, min: 0, neverDown: true },
       { ...newStatField('Grudge'), id: 'grudge', owner: 'game', audience: 'hidden', start: 12 },
     ];

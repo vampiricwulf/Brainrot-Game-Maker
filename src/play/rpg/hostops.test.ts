@@ -1126,7 +1126,7 @@ describe('one token menu: the same lines in the same order from every home', () 
 });
 
 describe('Convert in 👥 Players: score to any token the players hold and back, for the players picked, as one step', () => {
-  function bank(audience: 'hud' | 'hidden' = 'hud') {
+  function bank(audience: 'sheet' | 'hidden' = 'sheet') {
     const game = newGame();
     game.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: `p${i}`, name, color: '#e6194b' }));
     const gold = { ...newStatField('Gold'), id: 'gold', symbol: '🪙', start: 5, min: 0, max: 50, audience, neverDown: true as const };

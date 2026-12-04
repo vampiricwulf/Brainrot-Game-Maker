@@ -1,8 +1,8 @@
 // Who sees what (Forge Phase 1, forge §3.10): the one place that reads a stat's or a token's `audience`. Every stage,
 // panel and phone renderer asks here (statSeenBy, shownStats, tokenWords, maskedTokenLabel) and says hidden things in
 // the same masked words ("a token", "some tokens", "🔒 Token N", "•••", "Ann’s tokens changed"). A token can be seen by
-// everyone (on the stats strip or the player sheet), only its holder (their phone) and the host, or the host alone; the
-// host can show one on the plates for a show (Session.shown: liveGame). Pure: visibility.test.ts.
+// everyone (on the player sheet, and on the plates when it's ticked so), only its holder (their phone) and the host, or
+// the host alone; the host can show one on the plates for a show (Session.shown: liveGame). Pure: visibility.test.ts.
 import { GAME_OWNER, type Game, type Id, type Session, type StatField } from './model';
 
 /**
@@ -36,11 +36,11 @@ export function viewFor(vis: Visibility, viewer: Viewer, owners: readonly Id[]):
 export const statOwners = (f: Pick<StatField, 'owner'>, playerId?: Id): Id[] => (f.owner || !playerId || playerId === GAME_OWNER ? [] : [playerId]);
 
 /**
- * A stat's visibility: shown on the strip or the sheet is everyone's; only its holder's ('holder') is the holder's and
- * the host's; anything else (host only, or not known) the host's.
+ * A stat's visibility: everyone's ('sheet'); only its holder's ('holder'), the holder's and the host's; anything else
+ * (host only, or not known) the host's.
  */
 export function statVisibility(f: Pick<StatField, 'audience'>): Visibility {
-  return { who: f.audience === 'hud' || f.audience === 'sheet' ? 'everyone' : f.audience === 'holder' ? 'owner' : 'host' };
+  return { who: f.audience === 'sheet' ? 'everyone' : f.audience === 'holder' ? 'owner' : 'host' };
 }
 
 /** Whether `viewer` sees stat `f` (player `playerId`'s, for a player's own). */
@@ -48,20 +48,20 @@ export const statSeenBy = (f: Pick<StatField, 'audience' | 'owner'>, viewer: Vie
   viewFor(statVisibility(f), viewer, statOwners(f, playerId));
 
 /**
- * Where a stat shows for viewers: the stats strip, only the player sheet, only its holder (their phone), or nowhere
- * (host only, or not known).
+ * Who a stat shows to: everyone ('sheet': the player sheet, and the plates where it's on them), only its holder (their
+ * phone), or nobody (host only, or not known).
  */
 export function statWhere(f: Pick<StatField, 'audience'>): StatField['audience'] {
-  return f.audience === 'hud' || f.audience === 'sheet' || f.audience === 'holder' ? f.audience : 'hidden';
+  return f.audience === 'sheet' || f.audience === 'holder' ? f.audience : 'hidden';
 }
 
 /**
- * The players' own stats `viewer` sees: on the stats strip ('hud'), or on a player's sheet or card ('sheet': the strip's
- * too, the holder-only ones for their holder, and for the host the host-only ones). Never a game or opponent token
- * (one value, not a player's).
+ * The players' own stats `viewer` sees, as a player's sheet or card has them (everyone's, the holder-only ones for their
+ * holder, and for the host the host-only ones). Never a game or opponent token (one value, not a player's). (What's on
+ * the plates: toolset barFields.)
  */
-export function shownStats(game: Game, viewer: Viewer, where: 'hud' | 'sheet', playerId?: Id): StatField[] {
-  return (game.statFields ?? []).filter((f) => !f.owner && (where === 'sheet' || statWhere(f) === 'hud') && statSeenBy(f, viewer, playerId));
+export function shownStats(game: Game, viewer: Viewer, playerId?: Id): StatField[] {
+  return (game.statFields ?? []).filter((f) => !f.owner && statSeenBy(f, viewer, playerId));
 }
 
 /** What a value nobody may see here shows instead. */
@@ -260,34 +260,23 @@ export function fitOwnerAudience(f: StatField): void {
 }
 
 /**
- * A number's or Yes/no stat's one "Shows" choice in the editor, made of its `audience` and `onPlates`: on the score
- * plates and the stats strip ('plates'), on the plates but not the strip ('plates-sheet'), on the strip ('hud'), only on
- * the player sheet ('sheet'), 🔒 only its holder ('holder'), or 🔒 host only ('hidden'). A game's or an opponent's token
- * (one value, no strip or sheet of its own) has three: a plate of its own ('plates'), everyone sees it ('hud'), host
- * only ('hidden').
+ * A token's or stat's "Shows" and its On the plates tick, as one choice: everyone sees it and it's on the plates
+ * ('plates'), everyone sees it off them ('sheet'), 🔒 only its holder ('holder'), or 🔒 host only ('hidden'). A game's
+ * or an opponent's token (one value, no holder) is never 'holder'.
  */
-export type StatShows = 'plates' | 'plates-sheet' | 'hud' | 'sheet' | 'holder' | 'hidden';
+export type StatShows = 'plates' | 'sheet' | 'holder' | 'hidden';
 
-/** The "Shows" choice a stat's fields make (every saved state is one of them: a host-only one is never on the plates). */
+/** The "Shows" choice a stat's fields make (every saved state is one of them: a 🔒 one is never on the plates). */
 export function statShows(f: Pick<StatField, 'audience' | 'onPlates' | 'owner'>): StatShows {
   const where = statWhere(f);
   if (where === 'hidden' || where === 'holder') return f.owner ? 'hidden' : where;
-  // (A game's or an opponent's token left on "Only on the player sheet" by an older copy: everyone sees it.)
-  if (f.owner) return f.onPlates ? 'plates' : 'hud';
-  if (f.onPlates) return where === 'hud' ? 'plates' : 'plates-sheet';
-  return where;
+  return f.onPlates ? 'plates' : 'sheet';
 }
 
-/**
- * Set a stat's "Shows" choice: its `audience` and `onPlates` together (one step). A game's or an opponent's token keeps
- * an audience viewers see as it was ('sheet' from an older copy stays), so only what was picked changes; it's never
- * its holder's only (host only then).
- */
+/** Set a stat's "Shows" choice: its `audience` and `onPlates` together (one step). */
 export function setStatShows(f: StatField, shows: StatShows): void {
   if (shows === 'hidden' || shows === 'holder') return setStatWhere(f, f.owner ? 'hidden' : shows);
-  const audience: StatField['audience'] =
-    f.owner && statVisibility(f).who === 'everyone' ? f.audience : shows === 'sheet' || shows === 'plates-sheet' ? 'sheet' : 'hud';
-  setStatWhere(f, audience);
-  if ((shows === 'plates' || shows === 'plates-sheet') && (f.type === 'number' || f.type === 'checkbox')) f.onPlates = true;
+  setStatWhere(f, 'sheet');
+  if (shows === 'plates') f.onPlates = true;
   else delete f.onPlates;
 }
