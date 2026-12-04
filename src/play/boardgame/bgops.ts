@@ -17,7 +17,7 @@ import {
   unrevealed,
 } from '../../lib/boardgame';
 import { isBoardGame, type Action, type BoardGameRound, type BoardGameState, type BoardSpace, type BoardZone, type Game, type Session } from '../../lib/model';
-import { nameList, stepOf } from '../../lib/session';
+import { askedUp, nameList, stepOf } from '../../lib/session';
 import { logged } from '../../lib/toolset';
 import { setShown, spaceSeen, type SpaceSeen } from '../../lib/hidden';
 import { openWheel, quickDice, rollDice, spinWheel, wheelSpentUp } from '../../lib/overlay';
@@ -34,6 +34,16 @@ export function boardNow(game: Game, session: Session) {
   if (session.phase !== 'boardgame' || !isBoardGame(round)) return {};
   // goToRound set the state up (reading only: this runs inside derived values).
   return { round, bs: session.boardgames?.[round.id], seen: spaceSeen(session, round.id) };
+}
+
+/**
+ * A question pop-up up in a board-game round, with no tool over it: whose turn it is, for the pill on its band (the
+ * pop-up covers the board, and the turn box on it).
+ */
+export function askedTurn(game: Game, session: Session, overlay: unknown): string | undefined {
+  if (overlay || !askedUp(session)) return undefined;
+  const { bs } = boardNow(game, session);
+  return bs ? currentPlayer(bs) : undefined;
 }
 
 export const playerName = (session: Session, id: string | undefined) => session.players.find((p) => p.id === id)?.name ?? '?';

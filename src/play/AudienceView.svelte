@@ -70,6 +70,7 @@
   import { dealReveal } from '../lib/deals';
   import RpgStage from './rpg/RpgStage.svelte';
   import BoardGameStage from './boardgame/BoardGameStage.svelte';
+  import { askedTurn } from './boardgame/bgops';
   import DecorLayer from './DecorLayer.svelte';
   import type { AvatarDrop, BandPick } from './rpg/hostops';
   import { boardLayout, presetTheme, rightFill, splashColors, STAGE_KEYS, themeStyle } from '../lib/theme';
@@ -467,6 +468,11 @@
    */
   /** A question pop-up up now (Session.asked). */
   const asked = $derived(askedUp(session));
+  /** A question pop-up in a board game: whose turn it is, on a pill in its band (the pop-up covers the board). */
+  const askedTurnPlayer = $derived.by(() => {
+    const id = askedTurn(game, session, live.overlay);
+    return id ? byId[id] : undefined;
+  });
   const band = $derived.by(() => {
     const onSlide =
       (session.phase === 'clue' && !own?.setup) ||
@@ -483,7 +489,8 @@
       ptBadge ||
       privateFor.length ||
       (live.answers && session.phase === 'clue' && !session.revealed) ||
-      finalAnswering.length;
+      finalAnswering.length ||
+      askedTurnPlayer;
     if (live.timer) return timerClear && !pill ? 0 : TIMER_BAND;
     return pill ? PILL_BAND : 0;
   });
@@ -1388,6 +1395,14 @@
         </div>
       {/key}
       {#if of > 1 && !asked.revealed}{@render slidePips(at, of)}{/if}
+      <!-- (A board game: whose turn it is, in its band, over the board it covers.) -->
+      {#if askedTurnPlayer}
+        <div class="everyone" data-asked-turn in:fly={{ y: -60, duration: 250 }}>
+          <span>🎲</span><span class="who" dir="auto" style:background={askedTurnPlayer.color} style:color={textOn(askedTurnPlayer.color)}
+            >{askedTurnPlayer.name}</span
+          ><span>’s turn</span>
+        </div>
+      {/if}
     </div>
   {/if}
   {#if live.overlay}

@@ -416,6 +416,11 @@ try {
   await page.locator('.acts').getByRole('button', { name: 'Ask the question' }).click();
   // (A question pop-up is a layer of its own on the stage, `asked`, not a tool's overlay.)
   await stageBoxIn(page).locator('[data-asked]').waitFor();
+  // (It covers the board and its turn banner: its band names whose turn it is.)
+  assert(
+    (await stageBoxIn(page).locator('[data-asked] [data-asked-turn]').innerText()).includes('Ann'),
+    'the question pop-up’s band names whose turn it is (Ann)',
+  );
   await page.evaluate(() => document.activeElement?.blur?.());
   assert((await amountBox.inputValue()) === '100', 'Ask the question: its 100 is in the Amount box');
   // (One window: emptied to type other points, the row stays while the keys are in its box; not folded under them.)

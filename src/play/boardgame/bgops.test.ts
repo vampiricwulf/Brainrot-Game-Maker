@@ -11,6 +11,7 @@ import { runAction, type CardOffer } from '../../lib/actions';
 import { PLAYER_WHEEL, textSlide, type Action } from '../../lib/model';
 import { prefs } from '../../lib/prefs.svelte';
 import {
+  askedTurn,
   actsShown,
   landingRan,
   moveCounts,
@@ -39,6 +40,28 @@ import { openDice, openPlayerWheel, openWheel, quickDice, rollDice, toggleScoreb
 
 // (What screen readers are told.)
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
+
+describe('board game: a question pop-up', () => {
+  it('its band names whose turn it is, while it’s up with no tool over it', () => {
+    const game = newGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b' },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+    ];
+    game.rounds.push(newBoardGameRound('Board'));
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    expect(askedTurn(game, session, null)).toBeUndefined();
+    const live = newLive();
+    const q: Action = { id: 'q', do: 'question', question: textSlide('2 + 2?'), answer: textSlide('4') };
+    runAction({ game, session, live, selected: [] }, q);
+    const turn = session.boardgames![game.rounds[0].id].order[session.boardgames![game.rounds[0].id].turn];
+    expect(askedTurn(game, session, null)).toBe(turn);
+    expect(askedTurn(game, session, { kind: 'wheel' })).toBeUndefined();
+    session.asked = null;
+    expect(askedTurn(game, session, null)).toBeUndefined();
+  });
+});
 
 describe('board game: the round’s mover', () => {
   it('a wheel move is one per turn, as a dice one is; a slice saying “Back 2” moves back', () => {
