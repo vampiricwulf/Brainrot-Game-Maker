@@ -89,6 +89,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In a wide board font (such as Press Start 2P), the join code's corner badge on stream no longer spills over a slide's words: the corner kept for it is as wide as the badge, or it shows just the code (d84eaa7d).
 - Menu lines show a key only when that key does it right then, and the keys list matches. With a picture or a stage item picked, ▦ Done ▶ board shows no `Esc` (`Esc` puts the picture down first), and on a Daily Double's splash a player's number shows only on ★ … picked it, not on their Select too (2fcc1b01, 569ad0c7, 6423008b, e08f7332, fc14cbed, 6595d3de).
 - 📱 On an iPhone a new private 🤫 card now gives the soft beep, as a pick or a verdict does (it only vibrated, which an iPhone can't). Sending a card again (↻ Send again) still doesn't nudge (needs the buzzer server deployed again).
+- 📱 A Daily Double's wager box on a phone no longer says only the host sees it (the host panel is on stream in one window, and the wager goes on stream): it says **shown on stream with the question** when ⚖ Show the Daily Double wager is on, or **shown on stream if the host shows it** (needs the buzzer server deployed again).
 
 ## 2026-12-02
 

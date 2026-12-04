@@ -2300,7 +2300,15 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
       const got = Number.isSafeInteger(w.got) && (w.got as number) > 0 ? (w.got as number) : undefined;
       wseats.push({ id: w.id, max, ...(a !== undefined ? { amount: a } : {}), ...(w.fromHost === true ? { fromHost: true } : {}), ...(got ? { got } : {}) });
     }
-    extra.wager = { id: x.wager.id, kind: x.wager.kind, open: x.wager.open === true, ...(x.wager.limit === true ? { limit: true } : {}), seats: wseats };
+    extra.wager = {
+      id: x.wager.id,
+      kind: x.wager.kind,
+      open: x.wager.open === true,
+      ...(x.wager.limit === true ? { limit: true } : {}),
+      seats: wseats,
+      // (Only a Daily Double's, and only as 'question': WagerAsk.shows.)
+      ...(x.wager.kind === 'dd' && x.wager.shows === 'question' ? { shows: 'question' as const } : {}),
+    };
   }
   return {
     title: clip(x.title, TITLE_MAX),

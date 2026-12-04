@@ -2521,9 +2521,15 @@ function hexDone(): boolean {
 function renderWager(v: PhoneView, w: PhoneWager, sym: string): void {
   const you = v.you!;
   const team = !!v.teams;
-  // (The line above already says it's a Daily Double or names the Final: one label says whose wager it is.)
-  // (The Final's reveals put each wager on stream.)
-  const seen = w.kind === 'final' ? 'shown on stream at the reveals' : team ? 'only the host and your team see it' : 'only the host sees it';
+  // (The line above already says it's a Daily Double or names the Final: one label says whose wager it is, and when
+  // viewers see it: the Final's reveals put each wager on stream; a Daily Double's goes on as its question opens with ⚖
+  // Show the Daily Double wager (WagerAsk.shows), else whenever the host shows it, which an older room's phone says too.)
+  const seen =
+    w.kind === 'final'
+      ? 'shown on stream at the reveals'
+      : w.shows === 'question'
+        ? 'shown on stream with the question'
+        : 'shown on stream if the host shows it';
   $('wager-label').textContent = `${team ? 'Your team’s wager' : 'Your wager'} (${seen})`;
   const inp = $<HTMLInputElement>('wager-in');
   // Filled with what's in when the box comes up, and again when what's in changes (a teammate, the host), unless the

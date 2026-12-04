@@ -649,6 +649,12 @@ export interface WagerAsk {
   /** The host holds wagers to each seat's max: a phone's wager over it is refused. Left out: the max is only shown. */
   limit?: boolean;
   seats: WagerSeat[];
+  /**
+   * Added later: a Daily Double's wager goes on stream as its question opens (⚖ Show the Daily Double wager,
+   * GameSettings.ddShowWager), so its phone can say so. A game rule, never a secret. Left out: it shows only if the host
+   * shows it (an older room drops it, which is still true).
+   */
+  shows?: 'question';
 }
 
 export interface WagerSeat {
@@ -808,6 +814,8 @@ export interface PhoneWager {
   waiting?: string[];
   /** Added later: the Final's wagers, open: this seat's is the only one missing (everyone's waiting on it). */
   last?: true;
+  /** Added later: a Daily Double's wager goes on stream as its question opens (WagerAsk.shows). */
+  shows?: 'question';
 }
 
 /** A team member as the room knows them: id (not a credential) and the name they joined with. */
@@ -990,6 +998,7 @@ function wagerView(s: HostState, seatId: string | null, me?: MemberRef | null, s
       ...(amount === undefined && own.amount !== undefined ? { hidden: true } : {}),
       ...(waiting.length ? { waiting } : {}),
       ...(last ? { last: true as const } : {}),
+      ...(w.kind === 'dd' && w.shows === 'question' ? { shows: 'question' as const } : {}),
     },
   };
 }

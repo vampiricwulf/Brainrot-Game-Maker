@@ -501,8 +501,10 @@ all**); each person's own ⛔ under it acts at once.
 
 ### Wagers and answers on phones
 
-On a Daily Double or Final, players type their wager on their phone; it fills your wager box (marked 📱) and only you
-see it. The phone shows their max and won't send more (unless you ticked Ignore the limit), and over the box where
+On a Daily Double or Final, players type their wager on their phone; it fills your wager box (marked 📱), and viewers
+see it only when you show it (a Daily Double's as its question opens, with ⚖ Show the Daily Double wager; the Final's at
+the reveals). The phone's box says which ("Your wager (shown on stream with the question)", "… if the host shows it").
+The phone shows their max and won't send more (unless you ticked Ignore the limit), and over the box where
 they stand ("2nd of 3 · $400 behind", from the scores on stream). In a Final, once a player's wager is in their phone
 says whom the question still waits on ("Waiting on Cat…", names only), and the last one missing is told "Everyone's
 waiting on your wager". In a Final they type their answer too, and once you judge it in the reveals their phone says

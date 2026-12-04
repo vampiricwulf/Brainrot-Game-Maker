@@ -2710,6 +2710,11 @@ describe('wagers', () => {
     const g = game();
     g.send({ t: 'state', state: state({ wager: { id: 'dd:c1:b', kind: 'dd', open: true, seats: [{ id: 'b', max: 1000 }] } }) });
     expect(g.pa.last('view')!.view.wager).toEqual({ id: 'dd:c1:b', kind: 'dd', open: true, mine: false, who: 'Bob' });
+    expect(g.pb.last('view')!.view.wager).not.toHaveProperty('shows');
+    // ⚖ Show the Daily Double wager: its player's phone hears it goes on stream with the question (nobody else's).
+    g.send({ t: 'state', state: state({ wager: { id: 'dd:c1:b', kind: 'dd', open: true, seats: [{ id: 'b', max: 1000 }], shows: 'question' } }) });
+    expect(g.pb.last('view')!.view.wager).toMatchObject({ mine: true, shows: 'question' });
+    expect(g.pa.last('view')!.view.wager).toEqual({ id: 'dd:c1:b', kind: 'dd', open: true, mine: false, who: 'Bob' });
     g.pb.send({ t: 'wager', id: 'dd:c1:b', amount: 4242 });
     expect(g.hostLast('wager')).toMatchObject({ id: 'dd:c1:b', seatId: 'b', amount: 4242 });
     expect(said(g.pa.msgs())).not.toContain('4242');
@@ -2937,6 +2942,12 @@ describe('wagers', () => {
       ],
     });
     expect(cleanState({ ...state(), wager: { id: 'x', kind: 'other', open: true, seats: [] } })?.wager).toBeUndefined();
+    // A Daily Double's "shown on stream with the question" (WagerAsk.shows): kept only as 'question', only on a DD.
+    const dd = (shows: unknown, kind = 'dd') => cleanState({ ...state(), wager: { id: 'dd:x', kind, open: true, seats: [], shows } })?.wager;
+    expect(dd('question')).toMatchObject({ kind: 'dd', shows: 'question' });
+    expect(dd('always')).not.toHaveProperty('shows');
+    expect(dd(true)).not.toHaveProperty('shows');
+    expect(dd('question', 'final')).not.toHaveProperty('shows');
     expect(cleanState({ ...state(), wager: { id: 'x'.repeat(101), kind: 'dd', open: true, seats: [] } })?.wager).toBeUndefined();
   });
 });

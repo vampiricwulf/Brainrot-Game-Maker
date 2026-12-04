@@ -188,8 +188,8 @@ try {
   await form(ann).waitFor();
   assert(await key1.isHidden(), 'picked: the number keys go from the chips (they type the wager now)');
   assert(
-    (await ann.locator('#wager-label').innerText()) === 'Your wager (only the host sees it)' && (await ann.locator('#wager-head').count()) === 0,
-    'the player who found it gets a wager box on their phone, under “Daily Double — you’re up!”: one label, “Your wager (only the host sees it)”, no heading saying it again',
+    (await ann.locator('#wager-label').innerText()) === 'Your wager (shown on stream if the host shows it)' && (await ann.locator('#wager-head').count()) === 0,
+    'the player who found it gets a wager box on their phone, under “Daily Double — you’re up!”: one label, “Your wager (shown on stream if the host shows it)”, no heading saying it again',
   );
   assert(await wagerInfoOverBox(ann), 'their score and max are over the box (in sight while they type), not under Send wager');
   assert(

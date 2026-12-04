@@ -1002,6 +1002,8 @@ export function wagerAsk(game: Game, session: Session, limitsOff: boolean, got: 
       open,
       ...limit,
       seats: [seat(dd.playerId, ddCap(session, game, dd.playerId), amount, dd.draftFrom !== 'phone')],
+      // (⚖ Show the Daily Double wager: it goes on stream as the question opens, and the phone's box says so.)
+      ...(game.settings.ddShowWager ? { shows: 'question' as const } : {}),
     };
   }
   const f = session.final;

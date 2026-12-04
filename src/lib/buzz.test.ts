@@ -802,6 +802,26 @@ describe('wagerAsk (the wagers phones may send)', () => {
     expect(phoneView(st, 'b', null, null, { amount: 900, n: 2 }).wager).toMatchObject({ open: false, mine: true, amount: 700 });
   });
 
+  it('a Daily Double says when its wager goes on stream (⚖ Show the Daily Double wager), for its phone only; the Final never', () => {
+    const { game, session } = setup();
+    applyScore(session, game, ['b'], 500, 'x');
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    session.dd!.playerId = 'b';
+    expect(wagerAsk(game, session, true)).not.toHaveProperty('shows');
+    const box = () => phoneView(hostState(game, session, newBuzz(), 0, { wager: wagerAsk(game, session, true) }), 'b').wager;
+    expect(box()).not.toHaveProperty('shows');
+    game.settings.ddShowWager = true;
+    expect(wagerAsk(game, session, true)?.shows).toBe('question');
+    expect(box()).toMatchObject({ kind: 'dd', mine: true, shows: 'question' });
+    // (Another phone sees only who is wagering.)
+    expect(phoneView(hostState(game, session, newBuzz(), 0, { wager: wagerAsk(game, session, true) }), 'a').wager).not.toHaveProperty('shows');
+    const fi = game.rounds.findIndex((r) => r.mode === 'final');
+    goToRound(session, game, fi);
+    session.intro = null;
+    expect(wagerAsk(game, session, true)).toMatchObject({ kind: 'final' });
+    expect(wagerAsk(game, session, true)).not.toHaveProperty('shows');
+  });
+
   it('none on the board or during an ordinary clue', () => {
     const { game, session } = setup();
     expect(wagerAsk(game, session, true)).toBeNull();
