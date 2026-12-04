@@ -2398,8 +2398,22 @@ export function migrateSession(session: Session, game: Game): Session {
       else delete c.cards;
     }
   repairDeal(session);
-  // (A question pop-up as saved: one that isn't one goes. Older shows never had one.)
-  if (session.asked !== undefined && session.asked !== null && !(isRecord(session.asked) && isRecord(session.asked.q) && typeof session.asked.id === 'string'))
+  // (A question pop-up as saved: one that isn't one goes, as does one whose slides can't be drawn. Older shows never had one.)
+  const okSlide = (s: unknown) => isRecord(s) && Array.isArray(s.elements);
+  const a: unknown = session.asked;
+  if (
+    a !== undefined &&
+    a !== null &&
+    !(
+      isRecord(a) &&
+      typeof a.id === 'string' &&
+      typeof a.round === 'number' &&
+      isRecord(a.q) &&
+      okSlide(a.q.questionSlide) &&
+      okSlide(a.q.answerSlide) &&
+      (a.q.extraSlides === undefined || (Array.isArray(a.q.extraSlides) && a.q.extraSlides.every(okSlide)))
+    )
+  )
     delete session.asked;
   if (session.tbAt !== undefined && !Number.isFinite(session.tbAt)) delete session.tbAt;
   if (session.askRewards !== undefined) {

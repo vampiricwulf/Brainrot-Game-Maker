@@ -152,6 +152,13 @@ describe('a question pop-up (Session.asked)', () => {
     (ctx.session as unknown as { asked: unknown }).asked = { id: 3 };
     migrateSession(ctx.session, ctx.game);
     expect('asked' in ctx.session).toBe(false);
+    // Nor one whose slides can't be drawn (the stage would fail on it): none, or more slides that aren't a list.
+    (ctx.session as unknown as { asked: unknown }).asked = { id: 'x', round: 0, q: {} };
+    migrateSession(ctx.session, ctx.game);
+    expect('asked' in ctx.session).toBe(false);
+    (ctx.session as unknown as { asked: unknown }).asked = { ...JSON.parse(kept), q: { ...JSON.parse(kept).q, extraSlides: 'oops' } };
+    migrateSession(ctx.session, ctx.game);
+    expect('asked' in ctx.session).toBe(false);
   });
 });
 
