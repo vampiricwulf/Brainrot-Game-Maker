@@ -934,8 +934,8 @@ async function bigWorld() {
   await host.locator('.rpg .strip .card').first().locator('[data-token="f_gold"]').click({ button: 'right' });
   const goldMenu = await menuLines(host);
   assert(
-    /Gold$/.test(goldMenu[0]) && goldMenu.slice(1, 4).join('|') === '− 1|＋ 1|✎ Set…' && goldMenu.includes('⬇ Drop here') && !goldMenu.includes('Select'),
-    `a player's 🪙 on the strip opens its token menu, not the player's (${goldMenu})`,
+    /Gold · Ann$/.test(goldMenu[0]) && goldMenu.slice(1, 4).join('|') === '− 1|＋ 1|✎ Set…' && goldMenu.includes('⬇ Drop here') && !goldMenu.includes('Select'),
+    `a player's 🪙 on the strip opens its token menu, headed by it and whose it is, not the player's (${goldMenu})`,
   );
   await host.keyboard.press('Escape');
   await openMenu(host).waitFor({ state: 'detached' });
