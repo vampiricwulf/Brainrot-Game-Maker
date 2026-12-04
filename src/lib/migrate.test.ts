@@ -2015,5 +2015,9 @@ describe('When it lands: games and shows saved before a slice’s score effect a
     const again = JSON.stringify(wheel);
     migrateOverlay(wheel, m);
     expect(JSON.stringify(wheel)).toBe(again);
+    // The standings over a wheel: the wheel under them moves too.
+    const under = { kind: 'scoreboard', nonce: 'n2', under: { kind: 'wheel', segments: plainGame(old) } };
+    migrateOverlay(under, m);
+    expect(shapes(under.under.segments[0].actions)).toEqual(shapes(m.wheels[0].segments[0].actions));
   });
 });

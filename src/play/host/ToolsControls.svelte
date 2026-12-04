@@ -477,14 +477,13 @@
       {#each otherFaces as f (f.i)}
         {@const label = f.face.label.trim() || (o.kind === 'dice' && o.roll?.dice[f.i] ? faceText(o.roll.dice[f.i]) : `Die ${f.i + 1}`)}
         {@const diceName = o.kind === 'dice' ? o.name : ''}
-        {#if outcomeButtons(f.face.actions).length}
-          <div class="row">
-            <span class="muted small">Die {f.i + 1} → {label}:</span>
-            {#each outcomeButtons(f.face.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${diceName} → ${label}`)}
-                >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
-              >{/each}
-          </div>
-        {/if}
+        <!-- (Its name heads its row, its buttons after it: a die with only cards still says which they're for.) -->
+        <div class="row">
+          <span class="muted small">Die {f.i + 1} → {label}:</span>
+          {#each outcomeButtons(f.face.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${diceName} → ${label}`)}
+              >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
+            >{/each}
+        </div>
         {#each cardsOf(cards, `${actionKey}-die${f.i}`) as card (card.key)}
           {#if !cardDone(card.key)}<ActionCard {card} {game} {session} tile={ownTile} />{/if}
         {/each}
@@ -492,14 +491,12 @@
       {#each extraResults as r (r.w.key)}
         {@const label = sliceLabel(r.seg, r.w.result ?? 0)}
         {#if outcomeActions(r.seg.actions).length}
-          {#if outcomeButtons(r.seg.actions).length}
-            <div class="row">
-              <span class="muted small">{r.w.name} → {label}:</span>
-              {#each outcomeButtons(r.seg.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${r.w.name} → ${label}`)}
-                  >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
-                >{/each}
-            </div>
-          {/if}
+          <div class="row">
+            <span class="muted small">{r.w.name} → {label}:</span>
+            {#each outcomeButtons(r.seg.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${r.w.name} → ${label}`)}
+                >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
+              >{/each}
+          </div>
           {#each cardsOf(cards, `${actionKey}-${r.w.key}`) as card (card.key)}
             {#if !cardDone(card.key)}<ActionCard {card} {game} {session} tile={ownTile} />{/if}
           {/each}

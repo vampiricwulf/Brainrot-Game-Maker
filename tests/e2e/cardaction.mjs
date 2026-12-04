@@ -388,7 +388,8 @@ try {
   const scoreCard = tc.locator('[data-score-card]');
   assert((await scoreCard.count()) === 1, 'the +$100 is one card the host confirms, not a button');
   await tc.locator('.row', { hasText: 'Who was it for?' }).getByRole('button', { name: 'Bob', exact: true }).click();
-  const bobScore = host.locator('.plate', { hasText: 'Bob' }).first().locator('.score');
+  // (Bob's score on the RPG stage's player cards, in the audience window.)
+  const bobScore = aud.locator('.strip .card', { hasText: 'Bob' }).first().locator('.score');
   await scoreCard.getByRole('button', { name: 'Confirm' }).click();
   await scoreCard.waitFor({ state: 'detached' });
   assert(await until(async () => /\b100\b/.test(await bobScore.innerText())), 'Confirm gives the card’s +$100 to whoever the spin was for (Bob), once');

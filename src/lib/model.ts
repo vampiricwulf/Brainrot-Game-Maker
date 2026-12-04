@@ -2521,6 +2521,8 @@ function migrateOutcomes(g: Game): void {
  */
 export function migrateOverlay(overlay: unknown, game: Game): void {
   if (!isObj(overlay)) return;
+  // (The standings over a wheel or dice: the tool under them comes back with N or S.)
+  if (isObj(overlay.under)) migrateOverlay(overlay.under, game);
   const remap = tokenNote(game)?.remap ?? {};
   const outcomes = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
   const lists: unknown[] = [
