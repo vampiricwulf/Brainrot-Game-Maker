@@ -247,7 +247,10 @@ try {
   await bob.locator('#buzz').tap({ force: true });
   await sleep(600);
   assert(
-    (await statusLineIn(host).innerText()).includes('hand out the cards') && (await stageBoxIn(host).locator('.bell').count()) === 0,
+    (await statusLineIn(host).innerText()).includes('hand out the cards') &&
+      (await stageBoxIn(host)
+        .getByText(/is answering/)
+        .count()) === 0,
     'a tap on a phone does nothing (nobody is answering)',
   );
   // The guesser types their guess (from the question on): their phone only.
