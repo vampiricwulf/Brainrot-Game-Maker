@@ -30,6 +30,7 @@ import { joinAsks } from '../JoinAsk.svelte';
 import { phoneWord, whoJoined, type PhoneWord } from '../phonewords';
 import { keptProgress, keptRound } from '../keptgame';
 import { streamGist } from '../streamgist';
+import { setStreamIn, type SetStream } from '../streamset';
 import { RememberedFold } from '../../lib/fold.svelte';
 import { clone, randomizePartnerTiles } from '../../lib/ops';
 import type { Game, GameSettings, MediaRef, Session, StatValue } from '../../lib/model';
@@ -656,18 +657,10 @@ export function createPregame(host: PregameHost) {
 
   // ---------- On stream (pre-game) ----------
 
-  type StreamSettings = NonNullable<GameSettings['stream']>;
   const stream = $derived(game.settings.stream ?? {});
 
   /** A stream card's words or a caption, here and in the editor's copy of this game (kept, undoable there). */
-  function setStream<K extends keyof StreamSettings>(key: K, value: StreamSettings[K], label: string): void {
-    const apply = (g: Game) => (g.settings.stream = { ...g.settings.stream, [key]: value });
-    apply(game);
-    if (app.game.id === game.id) step(label, () => apply(app.game), { during: 'play' });
-  }
-
-  /** A stream card's words changed, as the 🕘 History says it ("Cover card text “Snack break”"). */
-  const cardLabel = (card: string, text: string) => (text.trim() ? `${card} card text “${text.trim().slice(0, 40)}”` : `${card} card text back to the default`);
+  const setStream: SetStream = (key, value, label) => setStreamIn(game, key, value, label);
 
   /** Phone buzzer teams are on: the pre-game list is of teams (people join them from their phone). */
   const pregameTeams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
@@ -1058,7 +1051,6 @@ export function createPregame(host: PregameHost) {
       roster = v;
     },
     addSamplePlayers,
-    cardLabel,
     editorHasIt,
     fields,
     lineAnswer,

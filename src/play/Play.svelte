@@ -5,8 +5,7 @@
   import { keyNote, touchScreen } from '../lib/touch.svelte';
   import { app, clearToast, hint, sceneFrom, toast, toastMs } from '../lib/app.svelte';
   import { clockNow } from '../lib/clocknow.svelte';
-  import { prefs, savePrefs } from '../lib/prefs.svelte';
-  import { STREAM_MOVES_HINT, streamMovesThoughAsked } from '../lib/motion.svelte';
+  import { prefs } from '../lib/prefs.svelte';
   import { isTextField } from '../lib/undokeys';
   import { oneShot, restOfPress } from '../lib/oneshot';
   import {
@@ -218,6 +217,7 @@
   import type { RoomQueue } from '../lib/roomlink';
   import PhoneRoom from './PhoneRoom.svelte';
   import PhoneChip from './host/PhoneChip.svelte';
+  import OnStream from './OnStream.svelte';
   import { forgetNotBack, phonesBackState, phonesNotBack } from './host/phoneaway.svelte';
   import {
     applyScoreCard,
@@ -5712,7 +5712,6 @@
   const warnings = $derived(pregame.warnings);
   const {
     addSamplePlayers,
-    cardLabel,
     editorHasIt,
     fields,
     lineAnswer,
@@ -6781,109 +6780,7 @@
                itself while the countdown runs). -->
           <details class="fold" bind:open={() => streamFold.open, (v) => streamFold.set(v)} data-stream-fold>
             <summary><h2 id="pregame-stream">📺 On stream</h2> <span class="muted small">· {streamGistNow}</span></summary>
-            <div class="stream-opts">
-              <label class="field">
-                “Starting soon” card
-                <input
-                  value={stream.soonText ?? ''}
-                  placeholder="Starting soon…"
-                  onchange={(e) => setStream('soonText', e.currentTarget.value.trim() || undefined, cardLabel('Starting soon', e.currentTarget.value))}
-                />
-              </label>
-              <div class="field" role="group" aria-labelledby="pregame-soon">
-                <span id="pregame-soon">Countdown on the “Starting soon” card</span>
-                <div class="row">
-                  {#if app.live.soonAt}
-                    <span class="small soon-left" role="timer"
-                      >{soonLeft ? `Starting in ${Math.floor(soonLeft / 60)}:${String(soonLeft % 60).padStart(2, '0')}` : 'Starting now!'}</span
-                    >
-                    <button onclick={() => (app.live.soonAt = undefined)} aria-label="Stop countdown">■ Stop</button>
-                  {:else}
-                    <label class="check small">
-                      <input type="number" min="1" max="120" class="mins" bind:value={pregame.soonMinutes} aria-label="Countdown minutes" /> min
-                    </label>
-                    <button
-                      disabled={!pregame.soonMinutes || pregame.soonMinutes < 0}
-                      onclick={() => (app.live.soonAt = Date.now() + pregame.soonMinutes * 60_000)}
-                    >
-                      ▶ Start countdown
-                    </button>
-                  {/if}
-                </div>
-                {#if !dual}<span class="hint small"
-                    >The card and its countdown show in the 📺 audience window (in one window: 🖥 Display › 📺 Show the join screen).</span
-                  >{/if}
-              </div>
-              <label class="field">
-                Cover card (K)
-                <input
-                  value={stream.coverText ?? ''}
-                  placeholder="Be right back"
-                  onchange={(e) => setStream('coverText', e.currentTarget.value.trim() || undefined, cardLabel('Cover', e.currentTarget.value))}
-                />
-              </label>
-              <span class="hint">The theme's banner picture shows on both cards, when there is one.</span>
-              <label class="check">
-                <input
-                  type="checkbox"
-                  checked={!!stream.clueCaption}
-                  onchange={(e) =>
-                    setStream(
-                      'clueCaption',
-                      e.currentTarget.checked || undefined,
-                      `Category and value caption on clues ${e.currentTarget.checked ? 'on' : 'off'}`,
-                    )}
-                />
-                Show the category and value on clue screens (“MEMES · $400”)
-              </label>
-              <label class="check">
-                <input
-                  type="checkbox"
-                  checked={!!stream.questionOnAnswer}
-                  onchange={(e) =>
-                    setStream('questionOnAnswer', e.currentTarget.checked || undefined, `Question above the answer ${e.currentTarget.checked ? 'on' : 'off'}`)}
-                />
-                Show the question above the answer (in a band over the answer slide, which is drawn a little smaller)
-              </label>
-              {#if game.rounds.some(isRpg)}
-                <label class="check">
-                  <input
-                    type="checkbox"
-                    checked={!!stream.placeCaption}
-                    onchange={(e) =>
-                      setStream(
-                        'placeCaption',
-                        e.currentTarget.checked || undefined,
-                        `Screen name caption in RPG rounds ${e.currentTarget.checked ? 'on' : 'off'}`,
-                      )}
-                  />
-                  Show the screen's name in RPG rounds
-                </label>
-              {/if}
-              {#if phonesOn}
-                <label class="check">
-                  <input
-                    type="checkbox"
-                    checked={!stream.hideJoinCode}
-                    onchange={(e) =>
-                      setStream(
-                        'hideJoinCode',
-                        e.currentTarget.checked ? undefined : true,
-                        `Join code in a corner of the stream ${e.currentTarget.checked ? 'on' : 'off'}`,
-                      )}
-                  />
-                  Show the phone buzzers' join code in a corner during the game (and on the cover card), while the room is open
-                </label>
-              {/if}
-              <label
-                class="check"
-                title={app.playerOnly ? 'Kept on this computer' : 'The same as ⚙ Settings › Reduce motion on stream (kept on this computer)'}
-              >
-                <input type="checkbox" bind:checked={prefs.reduceMotion} onchange={savePrefs} />
-                Reduce motion on stream (no pop-ins, fly-ins or confetti)
-              </label>
-              {#if streamMovesThoughAsked()}<p class="muted small" data-os-motion>{STREAM_MOVES_HINT}</p>{/if}
-            </div>
+            <OnStream {stream} {setStream} rpg={game.rounds.some(isRpg)} phones={phonesOn} {dual} bind:soonMinutes={pregame.soonMinutes} {soonLeft} />
           </details>
         </section>
         <!-- Two columns: the checks at the foot of this one, in view next to Start (the 📱 card makes the left one long). -->
@@ -7937,11 +7834,6 @@
   .small {
     font-size: 12px;
   }
-  .stream-opts {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
   /* 📺 On stream, folded: its heading and what's set on one line. */
   .fold summary {
     cursor: pointer;
@@ -7950,23 +7842,8 @@
     display: inline;
     margin: 0;
   }
-  .fold .stream-opts {
+  .fold :global(.stream-opts) {
     margin-top: 8px;
-  }
-  .stream-opts > .field > input {
-    max-width: 360px;
-  }
-  .stream-opts > div.field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .stream-opts > div.field > span {
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .mins {
-    width: 70px;
   }
   .checks:focus {
     outline: none;
