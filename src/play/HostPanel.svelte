@@ -2511,7 +2511,7 @@
       >
       <button
         onclick={onrules}
-        title="⚖ Rules: this round’s and every round’s (scoring, who picks next, the Final…){rulesTip ? ` · ${rulesTip}` : ''}"
+        title="⚖ Rules: this round’s, every round’s, and 📺 On stream (the card’s words, captions)…{rulesTip ? ` · ${rulesTip}` : ''}"
         data-rules-button>⚖ <span class="txt">Rules</span></button
       >
     </span>

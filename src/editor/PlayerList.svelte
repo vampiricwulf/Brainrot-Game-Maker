@@ -63,7 +63,7 @@
     record?: (label: string, fn: () => void) => void;
     /** Right-click a row for its menu (the pre-game screen). */
     rowMenu?: boolean;
-    /** At the most players: raise ⚖ Game rules › Most players by one (left out when it can't go higher). */
+    /** At the most players: raise ⚖ Rules › Most players by one (left out when it can't go higher). */
     onraise?: () => void;
     /** Phone buzzer teams are on: each row is a team (the words say "team"). */
     teams?: boolean;
@@ -449,11 +449,11 @@
     {/if}
     <span class="muted">
       {players.length}/{max}
-      <!-- (The keys' range as ⚖ Game rules › Most players says it: 1 to the most, 1–9 for the first 9 past nine.) -->
+      <!-- (The keys' range as ⚖ Rules › Most players says it: 1 to the most, 1–9 for the first 9 past nine.) -->
       {lower}s · each color must be unique{inGame ? ` · reordering changes the number keys (${max > 9 ? '1–9, the first 9 only' : `1–${max}`})` : ''}
     </span>
     {#if players.length >= max && onraise}
-      <button class="small" onclick={onraise} title="⚖ Game rules › Most {lower}s">Raise Most {lower}s to {max + 1}</button>
+      <button class="small" onclick={onraise} title="⚖ Rules › Most {lower}s">Raise Most {lower}s to {max + 1}</button>
     {/if}
   </div>
   {#if sameNames.length}

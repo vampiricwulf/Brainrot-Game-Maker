@@ -316,12 +316,12 @@ describe('step labels', () => {
   it('names rules, sounds, the theme, files, wheels and the tiebreaker', () => {
     expect(step((g) => (g.settings.allowNegativeScores = false))).toMatchObject({
       label: 'Rule: Negative scores off',
-      where: 'Play › Game rules',
+      where: 'Play › Rules',
       icon: '⚖',
       place: { tab: 'play', part: 'rules' },
     });
-    // When the buzzers open is in ⚖ Game rules › Countdown (no longer on the 📱 card): Go there opens the rules.
-    expect(step((g) => (g.settings.buzzArm = 'host'))).toMatchObject({ where: 'Play › Game rules', icon: '⚖', place: { tab: 'play', part: 'rules' } });
+    // When the buzzers open is in ⚖ Rules › Countdown (no longer on the 📱 card): Go there opens the rules.
+    expect(step((g) => (g.settings.buzzArm = 'host'))).toMatchObject({ where: 'Play › Rules', icon: '⚖', place: { tab: 'play', part: 'rules' } });
     // The ▶ Play screen's other parts: Go there opens it there.
     expect(step((g) => (g.settings.earlyBuzzLock = 500))).toMatchObject({ where: 'Play › Phone buzzers', icon: '📱', place: { tab: 'play', part: 'buzzers' } });
     expect(step((g) => (g.settings.stream = { soonText: 'Soon!' }))).toMatchObject({
@@ -331,7 +331,7 @@ describe('step labels', () => {
     });
     expect(step((g) => (g.settings.currencySymbol = 'pts')).label).toBe('Rule: Points symbol = pts');
     // A tick kept only while it's on (left out when off) reads on and off.
-    expect(step((g) => (g.settings.missesFree = true))).toMatchObject({ label: 'Rule: Misses cost nothing on', where: 'Play › Game rules' });
+    expect(step((g) => (g.settings.missesFree = true))).toMatchObject({ label: 'Rule: Misses cost nothing on', where: 'Play › Rules' });
     const free = sample();
     free.settings.missesFree = true;
     const costly = structuredClone(free);
@@ -339,7 +339,7 @@ describe('step labels', () => {
     expect(describeStep(diff(free, costly), free, costly).label).toBe('Rule: Misses cost nothing off');
     expect(step((g) => (g.settings.finalClassic = true)).label).toBe('Rule: Classic Final (players at 0 or less sit out) on');
     // ⚖ Who picks next: left out, whoever scores.
-    expect(step((g) => (g.settings.picker = 'seat'))).toMatchObject({ label: 'Rule: Who picks next: in seat order', where: 'Play › Game rules' });
+    expect(step((g) => (g.settings.picker = 'seat'))).toMatchObject({ label: 'Rule: Who picks next: in seat order', where: 'Play › Rules' });
     const seated = sample();
     seated.settings.picker = 'stay';
     const scored = structuredClone(seated);
@@ -347,7 +347,7 @@ describe('step labels', () => {
     expect(describeStep(diff(seated, scored), seated, scored).label).toBe('Rule: Who picks next: whoever scores picks next');
     expect(step((g) => (g.settings.roundIntro.titleCard = false)).label).toBe('Rule: Round title card off');
     // The wager floor: left out (back at the default), it reads as the default amount, not off.
-    expect(step((g) => (g.settings.wagerFloor = 500))).toMatchObject({ label: 'Rule: Wagers go up to at least = 500', where: 'Play › Game rules' });
+    expect(step((g) => (g.settings.wagerFloor = 500))).toMatchObject({ label: 'Rule: Wagers go up to at least = 500', where: 'Play › Rules' });
     const floored = sample();
     floored.settings.wagerFloor = 500;
     const unfloored = structuredClone(floored);
@@ -938,7 +938,7 @@ describe('Forge Phase 1: ⚖ Game rules’ placement points', () => {
   it('says the table, or the default once it’s cleared, whatever changed in it', () => {
     expect(step((g) => (g.settings.placement = [5, 3, 2, 1, 0]))).toMatchObject({
       label: 'Rule: Placement points = 5, 3, 2, 1, 0',
-      where: 'Play › Game rules',
+      where: 'Play › Rules',
       place: { tab: 'play', part: 'rules' },
     });
     const set = sample();

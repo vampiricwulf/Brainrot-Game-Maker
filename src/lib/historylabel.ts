@@ -59,7 +59,7 @@ export type PlayPart = 'players' | 'rules' | 'buzzers' | 'stream';
 /** Each part of the pre-game screen: its name and icon. */
 const PLAY_PARTS: Record<PlayPart, [string, string]> = {
   players: ['Players', '👤'],
-  rules: ['Game rules', '⚖'],
+  rules: ['Rules', '⚖'],
   buzzers: ['Phone buzzers', '📱'],
   stream: ['On stream', '📺'],
 };
@@ -655,7 +655,7 @@ const TICKS = new Set(['partnerSteal', 'ddShowWager', 'missesFree', 'finalClassi
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Reveal categories' choices, in the words on the control. */
 const REVEALS: Record<string, string> = { click: 'one at a time when I click', auto: 'one at a time automatically', off: 'all at once' };
-/** Settings on the pre-game screen's 📱 Phone buzzers card (the rest are in ⚖ Game rules; when the buzzers open, buzzArm, too). */
+/** Settings on the pre-game screen's 📱 Phone buzzers card (the rest are in ⚖ Rules; when the buzzers open, buzzArm, too). */
 const BUZZ_SETTINGS = new Set<unknown>(['buzzer', 'phoneJoin', 'earlyBuzzLock', 'buzzTeams']);
 const FIELDS: Record<string, string> = {
   hostNotes: 'host notes',

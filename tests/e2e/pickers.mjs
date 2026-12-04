@@ -149,9 +149,11 @@ try {
     (await rules.locator('[data-round-note="picker"]').innerText()).includes('this round: whoever scores picks next'),
     'the game’s Who picks next says the round sets it otherwise',
   );
+  const rulesTitle = (await cls.locator('[data-rules-button]').getAttribute('title')) ?? '';
   assert(
-    ((await cls.locator('[data-rules-button]').getAttribute('title')) ?? '').includes('This round: whoever scores picks next'),
-    'the ⚖ button’s tooltip says what this round sets',
+    rulesTitle.startsWith('⚖ Rules: this round’s, every round’s, and 📺 On stream (the card’s words, captions)…') &&
+      rulesTitle.includes('This round: whoever scores picks next'),
+    `the ⚖ button’s tooltip names its parts, 📺 On stream too, and says what this round sets (${rulesTitle})`,
   );
   await until(async () => (await line()).includes('Team 3 picks · pick a tile'), { what: 'the status line goes by the round’s rule at once' });
   await thisRound.locator('select[data-round-picker]').selectOption('');

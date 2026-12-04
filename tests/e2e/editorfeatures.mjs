@@ -840,7 +840,7 @@ try {
   );
   assert((await page.getByRole('button', { name: 'Pastel', exact: true }).getAttribute('aria-pressed')) === 'false', 'and Pastel is no longer chosen');
 
-  // ---------- Pre-game: ⚖ Game rules › Most players ----------
+  // ---------- Pre-game: ⚖ Rules › Most players ----------
   await page.getByRole('button', { name: '▶ Play' }).click();
   await openRules(page);
   await page.getByLabel('Most players').fill('12');

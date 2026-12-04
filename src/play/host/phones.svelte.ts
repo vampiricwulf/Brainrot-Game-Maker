@@ -565,7 +565,7 @@ export function createPhones(host: PhonesHost) {
     if (remote.status !== 'online') return roomOffline();
     if (session.players.length >= game.settings.maxPlayers)
       return toast(
-        `The game is full: ${game.settings.maxPlayers} ${pregameTeams ? 'teams' : 'players'} at most (⚖ Game rules › Most ${pregameTeams ? 'teams' : 'players'})`,
+        `The game is full: ${game.settings.maxPlayers} ${pregameTeams ? 'teams' : 'players'} at most (⚖ Rules › Most ${pregameTeams ? 'teams' : 'players'})`,
       );
     let who = clip(name.trim(), SEAT_NAME_MAX) || `Player ${session.players.length + 1}`;
     // Never a second "Ann": the new one is "Ann 2".

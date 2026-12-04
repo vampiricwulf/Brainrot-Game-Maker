@@ -22,7 +22,7 @@
     onreject,
   }: {
     phone: PhoneInfo;
-    /** The game has its most players (⚖ Game rules). */
+    /** The game has its most players (⚖ Rules). */
     full?: boolean;
     /** The room is out of reach: nothing said would get there. */
     down?: boolean;
@@ -40,7 +40,7 @@
     class="good small"
     use:oneShot
     disabled={full || down}
-    title={down ? downTitle : full ? 'The game is full (⚖ Game rules › Most players)' : 'Add them as a new player'}
+    title={down ? downTitle : full ? 'The game is full (⚖ Rules › Most players)' : 'Add them as a new player'}
     onclick={() => onadd(phone.conn, phone.pendingName ?? '')}>✔ Add</button
   >
   <button
