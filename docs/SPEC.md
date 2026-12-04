@@ -1206,7 +1206,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   (“Type their wagers in the boxes below, or untick them to sit out”, “Type a whole number, 0 or more”, “Type less, or
   tick Ignore the limit”); with the controls hidden it's a toast that names them (“Waiting on Bob's phone & Cat: type
   their wagers, or untick them to sit out”; with an audience window: in one window no toast shows on air). Each item has its quick buttons, saying their job as the green and red buttons do (✔ Right Ann $200 ▶ board `Enter`, ✘ Wrong Ann −$200 ▶ board
-  `Shift+Enter` for one player at the clue's value or the Double's wager, a first verdict; ＋ Give Ann $300 ▶ board / − Take with another amount typed, and ＋ Give $200 / − Take on each line with several picked; 🔔 Open the buzzers `U`, 🎲 Roll for it `O`, ⏱ Start the countdown `T`, ✔ Judge all ▶ board, ✍ Judge
+  `Shift+Enter` for one player at the clue's value or the Double's wager, a first verdict; ＋ Give Ann $300 ▶ board / − Take with another amount typed, and ＋ Give $200 / − Take on each line with several picked; 🔔 Open the buzzers `U`, 🏁 Roll-off: who answers `O`, ⏱ Start the countdown `T`, ✔ Judge all ▶ board, ✍ Judge
   them, ✘ The rest are wrong, 📤 Send it; a partner clue's 🎡 Spin for a partner `W`, the players by number, Solo, ↩ Put
   back `Shift+Esc`, 📤 Send and start `Enter` (never within a second of the question), ⏱ Start the countdown (`Enter`, or
   `T` as outside), 📋 Copy, ✔ Got
