@@ -562,13 +562,18 @@ try {
   // never a picker (no plate lights one); Shift+P is Next turn ▶, asking first as N does while the turn isn't played;
   // Ctrl+Z gives the turn back.
   {
-    const lit = () => hostPanelIn(page).locator('[data-player-row].picker').count();
-    const litBefore = await lit();
     await page.keyboard.press('p');
     await hostPanelIn(page).locator('.pending', { hasText: 'Whose turn: press 1–2' }).waitFor();
     await page.keyboard.press('2');
     await page.locator('.stage .turn-banner', { hasText: 'Player 2' }).waitFor();
-    assert((await lit()) === litBefore, 'P then 2: Player 2’s turn (the banner says so), and no picker is set');
+    // (The ★ on a host-panel row is the board's picker, never whose turn it is.)
+    assert((await hostPanelIn(page).locator('[data-player-row].picker').count()) === 0, 'P then 2: Player 2’s turn (the banner says so), and no picker is set');
+    // ▭ Scores window: its plates light who's up, here whose turn it is.
+    const [sc] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Shift+A')]);
+    sc.on('pageerror', (e) => errors.push(`scores window: ${e.message}`));
+    await sc.locator('.plate.picker', { hasText: 'Player 2' }).waitFor({ timeout: 5000 });
+    assert((await sc.locator('.plate.picker').count()) === 1, '▭ Scores window: Player 2’s plate is lit, whose turn it is (nobody else’s)');
+    await sc.close();
     await page.keyboard.press('Shift+P');
     await checkItem(page, 'roll').waitFor();
     assert(
@@ -610,6 +615,14 @@ try {
       await page.getByRole('menu').getByRole('menuitem', { name: '🎲 Make it their turn' }).click();
     }
   }
+  // P then 2, then P then 1, kept (not undone): the Jeopardy board visited below (◀ Previous round) still asks who picks
+  // first, as nothing in the board game set a picker.
+  await page.keyboard.press('p');
+  await page.keyboard.press('2');
+  await page.locator('.stage .turn-banner', { hasText: 'Player 2' }).waitFor();
+  await page.keyboard.press('p');
+  await page.keyboard.press('1');
+  await page.locator('.stage .turn-banner', { hasText: 'Player 1' }).waitFor();
 
   // Roll with D: the result fills in the steps.
   await page.keyboard.press('d');
@@ -636,6 +649,13 @@ try {
   await page.getByRole('button', { name: '◀ Previous round' }).click();
   await page.waitForTimeout(450);
   assert((await stageBoxIn(page).locator('.ov').count()) === 0, 'and gone once the round changes');
+  // The board round there starts with nobody picking: the board game's O, P, its pieces' menus and the 🎯 wheel only
+  // ever moved the turn.
+  await until(async () => (await statusLineIn(page).innerText()).includes('Who picks first?'), 'the Jeopardy board asks who picks first');
+  assert(
+    (await hostPanelIn(page).locator('[data-player-row].picker').count()) === 0 && (await stageBoxIn(page).locator('.plate.picker').count()) === 0,
+    'the board round after the board game’s turns starts without a picker: “Who picks first?”, no plate lit',
+  );
   await page.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await page.waitForTimeout(450);
   if (await yes.isVisible()) await yes.click();

@@ -5,6 +5,7 @@ import { goToRound, newSession } from '../lib/session';
 import { setPicker } from '../lib/toolset';
 import { setTurn } from './boardgame/bgops';
 import { START_FIRST } from './rpg/hostops';
+import { whosUp } from '../lib/picker';
 import { makeUp, passUp, rollUp, upWords, wheelUp, type UpHost } from './whosup';
 
 /** Ann, Bob and Cat on a board (round 0) and a board game (round 1); the host's screen, faked: what it was asked. */
@@ -103,6 +104,16 @@ describe('who’s up: one set of verbs, routed by the round', () => {
       expect(t.did, said).toEqual([said]);
       expect(t.session.currentPickerId).toBeUndefined();
     }
+  });
+
+  it('the board round after a board game starts with nobody picking: P, O and the wheel there only ever moved the turn', () => {
+    const t = show(1);
+    makeUp(t.h, 'b');
+    makeUp(t.h, 'c', true);
+    wheelUp(t.h, 'a');
+    expect([t.turn(), t.session.currentPickerId]).toEqual(['a', undefined]);
+    goToRound(t.session, t.game, 0);
+    expect([t.session.phase, t.session.currentPickerId, whosUp(t.game, t.session)]).toEqual(['board', undefined, undefined]);
   });
 
   it('the 🎯 wheel’s 🎲 Make it their turn is P then their number: under the title card it waits; on a board ★ the picker', () => {
