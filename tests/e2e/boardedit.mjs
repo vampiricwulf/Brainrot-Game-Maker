@@ -28,6 +28,7 @@ import {
   until,
   roundTabsIn,
   stageBoxIn,
+  statusLineIn,
   toastsIn,
   resultsPath,
   keepAndLeave,
@@ -892,6 +893,21 @@ try {
   assert(
     !(await page.getByRole('dialog', { name: 'Answer slide' }).count()) && (await btns.isVisible()),
     'one window: its Edit slides… closes after the question slide, never opening the answer slide',
+  );
+  // With its row's 🫣 Peek on when Edit slides… is pressed, the answer slide follows (viewers see it, as the answer).
+  await answerPeek.click();
+  await btns.getByRole('button', { name: 'Edit slides…' }).click();
+  const thenAnswer = page.getByRole('dialog', { name: 'Question slide (Done, then edit the answer)', exact: true });
+  await thenAnswer.waitFor();
+  await thenAnswer.getByRole('button', { name: 'Done' }).click();
+  const answerSlide = page.getByRole('dialog', { name: 'Answer slide', exact: true });
+  await answerSlide.waitFor();
+  const answerChip = (await statusLineIn(page).locator('[data-viewers]').getAttribute('title')) ?? '';
+  await answerSlide.getByRole('button', { name: 'Done' }).click();
+  await answerSlide.waitFor({ state: 'detached' });
+  assert(
+    answerChip.includes('🫣 Peeking') && (await btns.isVisible()),
+    `one window: Edit slides… with the answer’s 🫣 Peek on goes on to the answer slide, ⚠ Viewers see this lit while it’s open (${answerChip})`,
   );
   // A 🤫 Send a card button's words too: "••••", still typable, and Edit card… (it would draw the card) is off.
   await btns.getByRole('button', { name: '＋ Add button (when landed on)' }).click();

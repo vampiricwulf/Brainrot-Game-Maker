@@ -41,6 +41,7 @@
   import ShopSelect from './ShopSelect.svelte';
   import SlideModal from './SlideModal.svelte';
   import Peek from '../../play/host/Peek.svelte';
+  import { countPeek } from '../../play/host/peeks.svelte';
 
   let {
     actions = $bindable(),
@@ -83,13 +84,17 @@
   const game = $derived(editedGame());
   // (A reward goes to a player: the tokens each player holds their own of only.)
   const numbers = $derived(reward ? playerTokens(game) : statFields(game).filter((f) => f.type === 'number'));
-  let editing = $state<{ action: Action; which: 'slide' | 'question' | 'answer' } | null>(null);
+  /** The slide being edited; a question's `thenAnswer`: its Done goes on to the answer slide. */
+  let editing = $state<{ action: Action; which: 'slide' | 'question' | 'answer'; thenAnswer?: boolean } | null>(null);
   /**
    * The host panel in one window (viewers see it): a ❓ question's answer and a 🤫 card's words are "••••" in their
-   * fields (still typable), a question's Edit slides… stops after the question slide, never drawing the answer slide,
-   * and a card's Edit card… stays shut (it would draw the card in full). A question's 🫣 Peek shows its answer.
+   * fields (still typable), a question's Edit slides… stops after the question slide unless its row's 🫣 Peek was on when
+   * it was pressed (the answer slide is drawn in full), and a card's Edit card… stays shut (it would draw the card in
+   * full). A question's 🫣 Peek shows its answer.
    */
   const masked = $derived(viewer.kind === 'panel');
+  // (One window, the answer slide open: on stream as a peek is, so the status line's ⚠ Viewers see this lights.)
+  countPeek(() => masked && editing?.which === 'answer');
   /** The ❓ question whose answer 🫣 Peek shows (one at a time): off once its row loses the keys, or the box closes. */
   let peekAt = $state<string | null>(null);
   /** On a board space, the player its buttons are for (or the ones picked on its card). */
@@ -521,7 +526,8 @@
               class="n"
             /></label
           >
-          <button class="small" onclick={() => (editing = { action: a, which: 'question' })}>Edit slides…</button>
+          <!-- (Whether it goes on to the answer slide is read now: the modal taking the keys turns the row's Peek off.) -->
+          <button class="small" onclick={() => (editing = { action: a, which: 'question', thenAnswer: !masked || peekAt === a.id })}>Edit slides…</button>
         {:else if a.do === 'sound'}
           <!-- A file of the game's, or one of 🔊 Sounds' cues (its file there, else the built-in sound, at its volume). -->
           <select
@@ -666,8 +672,8 @@
     {#key e.which}
       <SlideModal
         slide={e.which === 'answer' ? e.action.answer : e.action.question}
-        title={e.which === 'answer' ? 'Answer slide' : masked ? 'Question slide' : 'Question slide (Done, then edit the answer)'}
-        onclose={() => (editing = e.which === 'question' && !masked ? { ...e, which: 'answer' } : null)}
+        title={e.which === 'answer' ? 'Answer slide' : e.thenAnswer ? 'Question slide (Done, then edit the answer)' : 'Question slide'}
+        onclose={() => (editing = e.which === 'question' && e.thenAnswer ? { ...e, which: 'answer' } : null)}
       />
     {/key}
   {/if}
