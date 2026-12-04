@@ -7,7 +7,7 @@ import { uniqueMediaName } from './medianame';
 import { uploadedFamily } from './fonts';
 import type { Json, Op } from './historyops';
 import { isRpg, newId, roundName, type DealPreset, type Game, type MediaRef, type Round } from './model';
-import { clone, reidRound } from './ops';
+import { clone, reidRound, retargetShows } from './ops';
 import { withCopies } from './phonecopies';
 
 export type { RoundBundle };
@@ -309,8 +309,18 @@ function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied
 export function addBundledRound(game: Game, bundle: RoundBundle, at = game.rounds.length, copied?: string[], ids?: CopyIds, merged?: string[]): Round {
   const key = `${bundle.from}\n${bundle.round.id}`;
   if (!ids) pasted.set(key, (ids = pasted.get(key) ?? new Map()));
+  // (What the game had before: the wheels, dice, tokens and shops the round brings in are the copy's own.)
+  const had = new Set((['wheels', 'dice', 'statFields', 'shops'] as const).flatMap((k) => (game[k] ?? []).map((x) => x.id)));
   const b = addThings(game, bundle, ids, copied, merged);
-  const round = reidRound(clone(b.round));
+  const reid = new Map<string, string>();
+  const round = reidRound(clone(b.round), reid);
+  // Their 👁 Show / 🙈 Hide buttons aimed at the round's slide items or spaces aim at the copy's. (The game's own ones,
+  // on a paste into the same game, keep the original's.)
+  for (const k of ['wheels', 'dice', 'statFields', 'shops'] as const)
+    retargetShows(
+      (game[k] ?? []).filter((x) => !had.has(x.id)),
+      reid,
+    );
   // A round of the same name (pasted twice, or into its own game) is told apart.
   const name = uniqueName(
     game.rounds.map((r, i) => roundName(r, i)),

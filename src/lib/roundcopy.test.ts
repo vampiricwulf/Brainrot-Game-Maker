@@ -25,9 +25,47 @@ import { presetStat } from './rpgpresets';
 import { newStatField } from './toolset';
 import { newWheel } from './tools';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
+import { actionProblem } from './refs';
+import { newBoardGameRound } from './boardgame';
+import { newTextEl, type Action, type WheelSegment } from './model';
 import { WHEEL_TEMPLATES, wheelFromTemplate } from './wheeltemplates';
 
 describe('rounds between games', () => {
+  it('a wheel a round brings along aims its 👁 Show / 🙈 Hide at the copy’s slide items and spaces', () => {
+    const a = newGame();
+    const w = newWheel('Show it');
+    const r = newRound('Board', 1);
+    const clue = r.categories[0].clues[0];
+    const covered = { ...newTextEl('Secret'), cover: { look: 'card' as const } };
+    clue.questionSlide.elements.push(covered);
+    clue.type = 'wheel';
+    clue.wheelId = w.id;
+    const bg = newBoardGameRound('Race');
+    const trap = bg.spaces[2];
+    // (The board game's spaces' own buttons point at the wheel, so it comes along.)
+    bg.spaces[1].onLand = [{ id: 'sp', do: 'wheel', wheel: w.id } as Action];
+    const seg = (actions: Action[]): WheelSegment => ({ ...w.segments[0], actions });
+    w.segments = [seg([{ id: 'i', do: 'reveal', item: covered.id }]), seg([{ id: 's', do: 'hide', space: trap.id }])];
+    a.wheels.push(w);
+    a.rounds.push(r, bg);
+    const b = newGame();
+    const r2 = addBundledRound(b, bundleRound(a, r));
+    const bg2 = addBundledRound(b, bundleRound(a, bg));
+    const copyItem = isBoard(r2) ? r2.categories[0].clues[0].questionSlide.elements.find((e) => e.cover)!.id : '';
+    const copySpace = bg2.mode === 'boardgame' ? bg2.spaces[2].id : '';
+    expect([copyItem, copySpace]).not.toContain(covered.id);
+    // (One wheel each time: the second paste brings a copy of its own, aimed at that round.)
+    const targets = b.wheels.flatMap((x) => x.segments.flatMap((sg) => sg.actions ?? []));
+    expect(targets.some((x) => x.do === 'reveal' && x.item === copyItem)).toBe(true);
+    expect(targets.some((x) => x.do === 'hide' && x.space === copySpace)).toBe(true);
+    for (const x of targets.filter((t) => (t.do === 'reveal' && t.item === copyItem) || (t.do === 'hide' && t.space === copySpace)))
+      expect(actionProblem(b, x)).toBeNull();
+    // Pasted into its own game: the game's wheel keeps the original's.
+    addBundledRound(a, bundleRound(a, r));
+    expect(a.wheels).toHaveLength(1);
+    expect(a.wheels[0].segments[0].actions).toEqual([{ id: 'i', do: 'reveal', item: covered.id }]);
+  });
+
   it('a board round takes its wheel (and the wheel’s picture) and its tile images along', () => {
     const a = newGame();
     const w = newWheel('Spin');

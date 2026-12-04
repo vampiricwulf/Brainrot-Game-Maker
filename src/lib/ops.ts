@@ -654,8 +654,13 @@ export function restyle(from: TextEl, targets: TextEl[]): () => void {
 }
 
 /** Fresh ids for a copied round and everything in it (categories, clues, slide elements, decor). */
-export function reidRound<R extends Round>(round: R): R {
-  const reSlide = (s: Slide) => s.elements.forEach((e) => (e.id = newId()));
+export function reidRound<R extends Round>(round: R, ids = new Map<string, string>()): R {
+  const reSlide = (s: Slide) =>
+    s.elements.forEach((e) => {
+      const n = newId();
+      ids.set(e.id, n);
+      e.id = n;
+    });
   round.id = newId();
   if (isBoard(round)) {
     for (const c of round.categories) {
@@ -688,21 +693,38 @@ export function reidRound<R extends Round>(round: R): R {
   } else if (isBoardGame(round)) {
     // A copy gets its own spaces and zones (and its own board state in play); links and Send to buttons follow the new
     // ids (a zone renamed in the copy is named so there, not by the original's name).
-    const ids = new Map(round.spaces.map((sp) => [sp.id, newId()]));
+    const spaces = new Map(round.spaces.map((sp) => [sp.id, newId()]));
+    for (const [from, to] of spaces) ids.set(from, to);
     const zones = new Map(round.zones.map((z) => [z.id, newId()]));
     for (const z of round.zones) z.id = zones.get(z.id)!;
     for (const sp of round.spaces) {
-      sp.id = ids.get(sp.id)!;
-      sp.next = sp.next.map((n) => ids.get(n) ?? n);
+      sp.id = spaces.get(sp.id)!;
+      sp.next = sp.next.map((n) => spaces.get(n) ?? n);
       for (const a of [...(sp.onPass ?? []), ...(sp.onLand ?? [])]) {
         a.id = newId();
-        if ((a.do === 'goto' || a.do === 'reveal' || a.do === 'hide') && a.space) a.space = ids.get(a.space) ?? a.space;
+        if (a.do === 'goto' && a.space) a.space = spaces.get(a.space) ?? a.space;
         if (a.do === 'goto' && a.zone) a.zone = zones.get(a.zone) ?? a.zone;
       }
     }
-    if (round.start) round.start = ids.get(round.start) ?? round.start;
+    if (round.start) round.start = spaces.get(round.start) ?? round.start;
     reSlide(round.slide);
     for (const z of round.zones) reSlide(z.slide);
   }
+  // 👁 Show / 🙈 Hide buttons anywhere in it (a space's, a tile's reward, a slide's button) aim at the copy's own items
+  // and spaces. (`ids` keeps every new id by its old one: a round copied into a game retargets the wheels it brings too.)
+  retargetShows(round, ids);
   return round;
+}
+
+/** 👁 Show / 🙈 Hide buttons anywhere in `what` aimed at a slide item or a space of `ids` (old id → new) aim at the new one. */
+export function retargetShows(what: unknown, ids: ReadonlyMap<string, string>): void {
+  if (!ids.size || !what || typeof what !== 'object') return;
+  if (Array.isArray(what)) return what.forEach((x) => retargetShows(x, ids));
+  const o = what as Record<string, unknown>;
+  if (o.do === 'reveal' || o.do === 'hide')
+    for (const k of ['item', 'space'] as const) {
+      const id = o[k];
+      if (typeof id === 'string' && ids.has(id)) o[k] = ids.get(id);
+    }
+  for (const v of Object.values(o)) retargetShows(v, ids);
 }
