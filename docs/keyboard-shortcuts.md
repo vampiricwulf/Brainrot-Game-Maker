@@ -109,7 +109,8 @@ screen):
 ## Menus
 
 Right-click, `Shift+F10` or the menu key opens the menu of what you point at, or what has the keys: a player, a tile, a
-board-game space, or the stage. Each item shows its key.
+board-game space, or the stage. Each item shows its key. A tile's or a space's own lines come first, then the stage's
+(↶ Undo · ↷ Redo, ⬛ Be right back).
 
 - **A player**: this moment's actions for them first, then Select, ★ Make the picker (the picker's has ⏭ Pass to the
   next seat, `Shift+P`), ✎ Set the score…. In a game with tokens or stats: 📺 Show their sheet (`Shift+I`), each of

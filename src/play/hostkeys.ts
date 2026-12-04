@@ -266,7 +266,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Once the answer is up: the typed answers on the stage, grouped (“Doge ×2”), or on multiple choices how many picked each, never who; 📺 With names adds who. Again takes them off',
       ],
       ['1–9, then Enter, in a partner clue’s steal', 'After ✘ Missed with steals on: who steals it, then right (Shift+Enter: wrong), as on any clue'],
-      ['Right-click a tile', `${VERBS.tileOpen.label}, ${VERBS.tileSkip.label} without opening it, or ${VERBS.tileReopen.label} once it’s used`],
+      [
+        'Right-click a tile',
+        `${VERBS.tileOpen.label}, ${VERBS.tileSkip.label} without opening it, or ${VERBS.tileReopen.label} once it’s used; then the stage’s menu (↶ Undo, ⬛ Be right back)`,
+      ],
     ],
   },
   {

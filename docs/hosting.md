@@ -170,6 +170,8 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
 - **The stage**: the blue button's step, then the moment's own actions, each with its key, then **🔤 Text here…**,
   **🖼️ Picture here…** and **📋 Paste a picture** (see [Pictures and text on the stage](#pictures-and-text-on-the-stage)).
   A tile's menu has them too.
+- **A tile or a board-game space**: its own lines first (▶ Open, ✓ Mark as played, ↩ Put back on the board; a space's
+  🗂 Open its card, 📍 Put … here), then the stage's menu, with ↶ Undo · ↷ Redo and ⬛ Be right back.
 - **A picture or text box you put on the stage**: edit, duplicate, lock, cover, delete.
 
 ## Playing a clue

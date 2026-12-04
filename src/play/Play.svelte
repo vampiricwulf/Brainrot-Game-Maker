@@ -3632,29 +3632,27 @@
     if (!quiet) toast(session.used[clueId] ? `${name} marked as played` : `${name} is back on the board`);
   }
 
-  /** Right-click on a tile of the host's board: open it or skip it, or put a used one back (it says who scored it). */
+  /**
+   * Right-click on a tile of the host's board: open it or skip it, or put a used one back (it says who scored it). Its own
+   * lines come first, then the moment's menu (↶ Undo · ↷ Redo, ⬛ Be right back, and a picture or text put where it was
+   * clicked: the board fills the stage).
+   */
   function tileMenu(e: MouseEvent, ref: ClueRef): void {
     const clue = getClue(game, ref)?.clue;
     if (!clue) return;
-    const cover = { label: app.live.cover ? '▶ Back on' : '⬛ Be right back', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) };
-    // (The board fills the stage: a picture or text goes on it from a tile's menu too, where it was clicked.)
-    const adds = stageAddItems(boardPoint(e));
-    const also = adds.length ? [{ sep: true } as const, ...adds] : [];
     // A board picture over (or under) the tile: its group first.
     const pic = momentKey ? placedUnder(e) : undefined;
     const lead: MenuEntry[] = pic ? [...placedEntries(pic), { sep: true }] : [];
+    const at = boardPoint(e);
     if (!session.used[clue.id])
-      return showMenu(e, [
+      return momentMenuAt(e, at, [
         ...lead,
         { heading: clueName(game, ref) },
         { label: VERBS.tileOpen.label, keys: 'Enter', onclick: () => pick(ref) },
         { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
-        ...also,
-        { sep: true },
-        cover,
       ]);
     const scored = session.scoreLog.filter((x) => !x.undone && x.clueId === clue.id);
-    showMenu(e, [
+    momentMenuAt(e, at, [
       ...lead,
       { heading: clueName(game, ref) },
       {
@@ -3663,9 +3661,6 @@
           : 'No points given',
       },
       { label: VERBS.tileReopen.label, onclick: () => reopenTile(clue.id) },
-      ...also,
-      { sep: true },
-      cover,
     ]);
   }
 
@@ -5459,7 +5454,8 @@
         if (!sp) return;
         const movers = selected.length ? selected : turnId ? [turnId] : [];
         const them = selected.length ? `the selected (${selected.length})` : playerName(session, turnId);
-        return showMenu(e, [
+        // Its own lines first, then the moment's menu (↶ Undo · ↷ Redo, ⬛ Be right back), as a placed picture's do.
+        return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
           // (One window: on stream, so a secret space not revealed yet is “? (secret)”, as in its toasts.)
           { heading: spaceSaid(bs, sp, !dual) },
           { label: '🗂 Open its card', onclick: () => ((hideControls = false), (bgSpace = sp.id)) },

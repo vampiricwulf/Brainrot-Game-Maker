@@ -502,7 +502,7 @@ try {
   await stageSpaces(page).and(page.locator('[data-space="b6"]')).click({ button: 'right' });
   const spaceMenu = page.getByRole('menu');
   await spaceMenu.waitFor();
-  const menuHead = await spaceMenu.locator('.heading').innerText();
+  const menuHead = await spaceMenu.locator('.heading').first().innerText();
   assert(menuHead === '? (secret)' && !(await spaceMenu.innerText()).includes('Trap Door'), `its menu on the stage: “${menuHead}”`);
   await page.keyboard.press('Escape');
   await spaceMenu.waitFor({ state: 'detached' });

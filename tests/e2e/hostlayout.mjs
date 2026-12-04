@@ -338,6 +338,40 @@ try {
     }
   });
   assert(gap && (await rightClick(gap.x, gap.y)) === true, 'a right-click on a gap in the host panel gets no browser menu');
+  /**
+   * On a laptop (1280×720) a right-click on `target` opens its own lines first, then the moment's (↶ Undo, ⬛ Be right
+   * back), and the whole menu is in the window without scrolling. The window goes back to 1280×900 after.
+   */
+  const menuFitsAt720 = async (target, own, what) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(300);
+    await target.click({ button: 'right' });
+    const menu = page.locator('.cm[role="menu"]');
+    await menu.waitFor();
+    await page.waitForTimeout(100);
+    const said = await menu.evaluate((m) => ({
+      lines: [...m.querySelectorAll('.heading, [role="menuitem"]')].map((n) => n.textContent.trim()),
+      scrolls: m.scrollHeight > m.clientHeight + 1,
+      box: m.getBoundingClientRect().toJSON(),
+    }));
+    const b = said.box;
+    assert(
+      said.lines[1]?.startsWith(own) &&
+        said.lines.some((l) => l.startsWith('↶ Undo')) &&
+        said.lines.some((l) => l.startsWith('⬛ Be right back')) &&
+        !said.scrolls &&
+        b.y >= 0 &&
+        b.bottom <= 720 &&
+        b.x >= 0 &&
+        b.right <= 1280,
+      `1280×720: ${what}’s right-click leads with its own lines, then the moment’s (↶ Undo, ⬛ Be right back), all in the window without scrolling (${said.lines.length} lines, ${[b.x, b.y, b.width, b.height].map(Math.round).join()}${said.scrolls ? ', scrolls' : ''}; its first two “${said.lines.slice(0, 2).join(' | ')}”)`,
+    );
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.waitForTimeout(300);
+  };
+  await menuFitsAt720(boardTilesIn(page).first(), '▶ Open', 'a tile');
   // ⏱️ Start and its seconds box only where a clock fits: not on the board (T and the stage's menu still start one, and
   // the status line keeps its height).
   const statusH = async () => Math.round((await statusLineIn(page).boundingBox()).height);
@@ -614,6 +648,7 @@ try {
   await nextRound();
   await statusLineIn(page, { hasText: 'Board game' }).waitFor();
   states.boardgame = await look();
+  await menuFitsAt720(stageBoxIn(page).locator('[data-space="b2"]'), '🗂 Open its card', 'a board-game space');
   const turnSlot = page.locator('.bh [data-step]');
   const slotSays = () =>
     turnSlot.evaluate((b) =>

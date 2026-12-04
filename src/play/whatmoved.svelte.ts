@@ -71,6 +71,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'With teams, ⛔ Kick all (the 📱 list’s team row) asks before taking everyone off a team: Keep them, or ⛔ Kick all. A person’s own ⛔ still acts at once.',
     'The phone switches say what each does: ▸ Buzzer options’ Let new players join from their phone is New players can ask to join from their phone (you ✔ Add them), saved with the game; 🔒 Lock seats is 🔒 Lock seats (tonight), for tonight’s room only.',
     'The join code on the stream reads 📱 Join on your phone while new players can join (it was 📱 Buzz in, and 📱 Buzz from your phone on the cover and the Starting soon card) and 📱 Players’ buzzers when they can’t, the Starting soon card too.',
+    'A tile’s or a board-game space’s right-click shows its own lines first, then the stage’s menu: ↶ Undo · ↷ Redo and ⬛ Be right back are there too.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',
