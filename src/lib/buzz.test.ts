@@ -1381,6 +1381,10 @@ describe('a seat’s result as its phone gets it (phoneView `result`, `closed`, 
     expect(phoneView(base({ answers }), 'b').answer).toMatchObject({ open: true });
     expect(phoneView(base({ answers }), 'b').answer?.closed).toBeUndefined();
     expect(phoneView(base({ over: true }), 'b').final).toEqual({ place: 2, of: 2 });
+    // (One seat alone: where it came, not among how many: never "You came 1st of 1".)
+    const solo = base({ over: true, seats: [{ id: 'a', name: 'Ann', color: '#ff0000' }] });
+    expect(phoneView(solo, 'a').final).toEqual({ place: 1 });
+    expect(phoneView({ ...solo, winner: 'a' }, 'a').final).toEqual({ place: 1 });
   });
 });
 

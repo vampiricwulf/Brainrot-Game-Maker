@@ -785,7 +785,7 @@ export interface PhoneView {
   wager?: PhoneWager;
   /**
    * The game is over (HostState.over): where this phone's seat came, by score (tied: others have the same score). of
-   * (added later, 'results'): among how many seats (teams: teams).
+   * (added later, 'results'): among how many seats (teams: teams), only with two or more.
    */
   final?: { place: number; tied?: boolean; of?: number };
   /** This phone may pick its player's colour (HostState.colorPick): `taken`, the other players' colours. */
@@ -1071,16 +1071,16 @@ function finalView(s: HostState, seatId: string | undefined): Pick<PhoneView, 'f
   const mine = s.scores[seatId] ?? 0;
   const others = s.seats.filter((x) => x.id !== seatId).map((x) => s.scores[x.id] ?? 0);
   const top = Math.max(...s.seats.map((x) => s.scores[x.id] ?? 0));
-  // (Among how many: "You came 2nd of 6".)
-  const of = s.seats.length;
+  // (Among how many: "You came 2nd of 6"; none alone, never "You came 1st of 1".)
+  const of = s.seats.length > 1 ? { of: s.seats.length } : {};
   if (s.winner && s.scores[s.winner] === top && mine === top) {
-    if (seatId === s.winner) return { final: { place: 1, of } };
+    if (seatId === s.winner) return { final: { place: 1, ...of } };
     // Tied with the tiebreaker's winner: 2nd, shared with the others they tied with.
     const rest = others.filter((x) => x === mine).length - 1;
-    return { final: { place: 2, ...(rest > 0 ? { tied: true } : {}), of } };
+    return { final: { place: 2, ...(rest > 0 ? { tied: true } : {}), ...of } };
   }
   const tied = others.includes(mine);
-  return { final: { place: 1 + others.filter((x) => x > mine).length, ...(tied ? { tied: true } : {}), of } };
+  return { final: { place: 1 + others.filter((x) => x > mine).length, ...(tied ? { tied: true } : {}), ...of } };
 }
 
 /**
