@@ -568,7 +568,7 @@ describe('objects and token piles on the RPG stage', () => {
     game.worlds![0].maps[0].screens[0].slide.elements.push(hoard);
     expect(pickUp(game, session, st, hoard, 'p0', true)).toBe('Ann picks up a hidden object');
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann picks up a hidden object');
-    const empty = { ...hoard, id: 'none', role: { class: 'item' as const, nothing: true } };
+    const empty = { ...hoard, id: 'none', role: { class: 'item' as const, nothing: true as const } };
     game.worlds![0].maps[0].screens[0].slide.elements.push(empty);
     expect(pickUp(game, session, st, empty, 'p0', true)).toMatch(/^A hidden object gives nothing/);
   });
