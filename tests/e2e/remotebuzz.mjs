@@ -29,6 +29,7 @@ import {
   leaveAnswer,
   mainButton,
   openBuzzerOptions,
+  openOnStream,
   openRules,
   playerRowsIn,
   playWithPlayers,
@@ -938,6 +939,10 @@ try {
     popAt.y >= stageAt.y + stageAt.height - 1 && popAt.y + popAt.height <= vp.height + 1,
     `single window: the 📱 phones list shows in the host panel, all of it in sight (${Math.round(popAt.y)}–${Math.round(popAt.y + popAt.height)}, the stage ends at ${Math.round(stageAt.y + stageAt.height)})`,
   );
+  assert(
+    /^[A-Z]{4}$/.test(await pop.locator('.code').innerText()) && (await pop.locator('[data-code-masked]').count()) === 0,
+    'with the join code on stream (the default), the pop-up shows it',
+  );
   await page.keyboard.press('Escape');
   await pop.waitFor({ state: 'detached' });
 
@@ -992,6 +997,9 @@ try {
   assert(await card.getByLabel(/Buzzer mode/).isChecked(), 'Buzzer mode stays on');
   await stateIs((s) => s.seats.length === 5);
   assert((await page.evaluate(() => window.__room.posts)) === 3 && (await closes()) === 0, 'same room, same seats: nobody joins again');
+  // This game keeps the join code off the stream (📺 On stream): in one window the 📱 pop-up, on stream there, doesn't
+  // print it either.
+  await (await openOnStream(page)).getByLabel(/Show the phone buzzers' join code/).uncheck();
 
   // ---------- ▶ Next game… from the results: the phones wait for the next game (not the last one's places) ----------
   // (Buzz Night is still kept to resume, with Player 1's $200: Start asks before replacing it.)
@@ -1005,6 +1013,19 @@ try {
   await page.waitForTimeout(450);
   await replaceAsk.getByRole('button', { name: 'Start new game' }).click();
   await page.getByRole('button', { name: 'Skip intro' }).click();
+  {
+    await chip.click();
+    await pop.waitFor();
+    const said = await pop.innerText();
+    assert(
+      (await pop.locator('[data-code-masked]').innerText()) === '••••' &&
+        !said.includes('BCDF') &&
+        (await pop.getByRole('button', { name: '📋 Copy link' }).isVisible()),
+      `single window, the join code hidden from the stream: the 📱 pop-up (on stream) says •••• in place of BCDF, and keeps 📋 Copy link (${said.split('\n')[0]})`,
+    );
+    await page.keyboard.press('Escape');
+    await pop.waitFor({ state: 'detached' });
+  }
   await page.waitForTimeout(450);
   await page.locator('.rn > button').last().click();
   await page.waitForTimeout(450);

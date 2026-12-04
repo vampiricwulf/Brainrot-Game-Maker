@@ -527,6 +527,9 @@ their name. The 📱 chip says how many aren't back yet ("· 2 not back"); its *
 with the new code on it (even if you hid the join code from the stream), and the cover comes down with `Esc`, or by
 itself once they're all back (a cover you put up yourself with `K` stays: only the code comes off). Once the game's end is on screen, they say where they came instead.
 
+In one window (no audience window), where the host panel is on stream, the 📱 chip's list shows **••••** in place of
+the code if you hid the join code from the stream; its **📋 Copy link** still copies the link.
+
 ### The buzzer server
 
 Release builds come with a buzzer server. A copy built without one says "Phone buzzers aren't set up in this copy",

@@ -30,6 +30,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - **🚪 Exit on the results screen keeps the results**, as ▶ Next game… does: it asks "Leave the results? They stay in the editor", and the editor shows **🏁 Finished game › View results**. Before, Leave threw the finished game away. Only that line's **Discard** throws it away now.
+- In one window, where the host panel is on stream, the **📱 chip's list no longer shows the join code** when you hid it from the stream: it says **••••**, and **📋 Copy link** still copies the link.
 
 ## 2026-12-02
 

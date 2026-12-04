@@ -3,7 +3,8 @@
   room started again mid-game, with phones not back in it ("· 2 not back"): 📺 Show the new code (`onshowcode`). It
   drops from the chip, always whole in the window and over everything else (see anchored.ts). In a single window it
   stays in the host panel (which grows for it), scrolling if it must, so it doesn't cover the stage viewers see; with an
-  audience window it may go over the stage's preview.
+  audience window it may go over the stage's preview. There, on stream, a join code hidden from the stream is "••••"
+  (joincode.ts), and 📋 Copy link still copies the link.
 -->
 <script lang="ts">
   import type { GameSettings, Session } from '../../lib/model';
@@ -13,6 +14,7 @@
   import BuzzerOptions, { type SetBuzzSetting } from '../BuzzerOptions.svelte';
   import { copyText } from '../standings';
   import PhoneList from '../PhoneList.svelte';
+  import { joinCodeMasked, MASKED_CODE } from './joincode';
 
   let {
     session,
@@ -76,6 +78,8 @@
     return () => clearInterval(id);
   });
   const full = $derived(!!remote.fullAt && now - remote.fullAt < FULL_SHOWN_MS);
+  /** One window, the join code hidden from the stream: "••••" in place of the code (joincode.ts). */
+  const masked = $derived(joinCodeMasked(settings, audience.open));
   // Out of reach: the room's last list of phones is stale, so no count (it would say they're all there).
   const label = $derived(
     remote.status === 'off'
@@ -125,7 +129,13 @@
         <div class="row">
           <!-- (Not the code or link of a room that turned this window away: it has ended, or is another window's.) -->
           {#if remote.status !== 'error'}
-            <b class="code selectable whole">{remote.code}</b>
+            <!-- (In one window, with the join code hidden from the stream, the pop-up is on stream too: no code, and no
+                 peek, which would put it there. 📋 Copy link is the way to get it.) -->
+            {#if masked}
+              <b class="code masked" data-code-masked title="The join code is hidden from the stream: 📋 Copy link copies the link">{MASKED_CODE}</b>
+            {:else}
+              <b class="code selectable whole">{remote.code}</b>
+            {/if}
             <button class="small" onclick={() => copyText(roomLink(), 'Join link copied')}>📋 Copy link</button>
           {/if}
           <span class="spacer"></span>
