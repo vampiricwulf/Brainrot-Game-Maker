@@ -83,11 +83,6 @@ async function play(/** @type {(game: any) => void} */ change, { dual = false } 
   await plates().first().waitFor();
 }
 
-/**
- * A fixture's tokens: 🎟 Tickets on the plates and a host-only Doom (counters before tokens), then Mario and a 🔒 secret
- * Cursed ring, saved as items as a game from before tokens has them: opening it makes them tokens (after the counters:
- * Doom is “🔒 Token 1”, the ring “🔒 Token 2”), held like things (on a plate only while someone has one: “Mario 1”).
- */
 /** Player `name`'s score set to `n`, with ✎ Set the score… on their plate's menu. */
 async function setScore(/** @type {string} */ name, /** @type {number} */ n) {
   await plates().filter({ hasText: name }).first().click({ button: 'right', force: true });
@@ -98,6 +93,11 @@ async function setScore(/** @type {string} */ name, /** @type {number} */ n) {
   await ask.waitFor({ state: 'detached' });
 }
 
+/**
+ * A fixture's tokens: 🎟 Tickets on the plates and a host-only Doom (counters before tokens), then Mario and a 🔒 secret
+ * Cursed ring, saved as items as a game from before tokens has them: opening it makes them tokens (after the counters:
+ * Doom is “🔒 Token 1”, the ring “🔒 Token 2”), held like things (on a plate only while someone has one: “Mario 1”).
+ */
 function counters(/** @type {any} */ game) {
   game.statFields = [
     { id: 'f_tix', name: 'Tickets', type: 'number', start: 2, min: 0, symbol: '🎟', audience: 'hud', display: 'counter', onPlates: true },
