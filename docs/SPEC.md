@@ -1783,7 +1783,9 @@ there.
    themselves as the countdown runs out and as the answer shows, marked unfinished, as a ✍ clue's do (the reveal rows put
    ⏱ before the answer, or before ✍ hidden in one window, never the words before they're revealed). The host's ✍ box and the check at
    👁 Reveal answer count them one way (phoneAnswers, as a ✍ clue's do): those with a phone here, the rest answering out
-   loud, “1 of 2 phones answered · Player 3 answers out loud” (teams: “teams”). With multiple choice (under the
+   loud, “1 of 2 phones answered · Player 3 answers out loud” (teams: “teams”). With its seat's answer in, a phone
+   names whom the answers still wait on, as for the wagers (“Waiting on Bob & Cat…”, names only, by what the host has
+   had: PhoneAnswer.waiting), a ✍ clue's too; not with multiple choice. With multiple choice (under the
    switch in its editor, as a ✍ clue's) they tap one instead, the choices show on stream under the question (the right
    one lit with the answer), and each reveal says whether a pick is the one marked ✔ Right. Unticked, the choices are
    kept but unused: the editor shows them dimmed and out of reach, with a line saying to tick ✍ to use them.
