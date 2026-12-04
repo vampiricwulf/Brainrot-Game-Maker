@@ -60,7 +60,7 @@ every builder reads; when it and those notes disagree, this file wins.
     check its settings", counted once in ⚠ N, its reasons in the host's tooltip only): never its numbers, that it's one
     of a kind, nor its Spend button.
     The player menu's "▶ Spend or use 🔒 Token N" always asks first in the host panel's strip, as the chip's menu does
-    ("Ann spends or uses 🔒 Token 1 (👁 Show secrets in 👥 Players says what it does). Go ahead?"), so a token that does
+    ("Ann spends or uses 🔒 Token 1 (🫣 Peek in 👥 Players says what it does). Go ahead?"), so a token that does
     nothing when spent is never spent without a question.
 
 ## 3. Model (`src/lib/model.ts`)

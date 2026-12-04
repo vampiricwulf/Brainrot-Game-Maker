@@ -261,7 +261,7 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     expect(session.actionLog?.length ?? 0).toBe(steps);
     // (The strip's question names it as the menu does, never what it does; OK spends it: one less, in masked words.)
     const q = spendQuestion(host, 'a', 'doom')!;
-    expect(q.text).toBe('Ann spends or uses 🔒 Token 1 (👁 Show secrets in 👥 Players says what it does). Go ahead?');
+    expect(q.text).toBe('Ann spends or uses 🔒 Token 1 (🫣 Peek in 👥 Players says what it does). Go ahead?');
     q.onok();
     expect(statNumber(game, session, 'a', doom)).toBe(6);
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann spends or uses a token');

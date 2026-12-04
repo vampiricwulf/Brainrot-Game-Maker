@@ -1,7 +1,7 @@
 // Board games in play: the main button goes 🎲 Roll → ▶ Move → Next turn ▶, with ◀ Previous turn right beside it (under
 // the stage and in the side column), and ✎ Edit board changes the board while the game runs: add, move, connect,
 // disconnect and delete spaces (players on a deleted space move to the one before it), each an undo step (in one window
-// a secret space is “? (secret)” in all of it, its name nowhere on the page, its ⚙ Buttons… behind 👁 Show its buttons,
+// a secret space is “? (secret)” in all of it, its name nowhere on the page, its ⚙ Buttons… behind 🫣 Peek,
 // and a step taken on it with the audience window open says “? (secret)” once that window closes); the audience window
 // follows; 💾 Keep in game writes the board back into the game in the editor, and without it the editor's game
 // stays as it was.
@@ -673,7 +673,7 @@ try {
   );
   const nameBox = page.getByLabel('Space name');
   assert((await nameBox.evaluate((e) => getComputedStyle(e).webkitTextSecurity)) === 'disc', 'its name box hides its name');
-  // ⚙ Buttons… over the panel: its buttons and host notes wait for 👁 Show its buttons (they'd be on stream).
+  // ⚙ Buttons… over the panel: its buttons and host notes wait for its 🫣 Peek (they'd be on stream).
   const buttonsWin = page.getByRole('dialog', { name: 'Buttons on ? (secret)' });
   const openButtons = async () => {
     await editPanel.getByRole('button', { name: /⚙ Buttons/ }).click();
@@ -682,17 +682,27 @@ try {
   await openButtons();
   assert(
     (await buttonsWin.locator('textarea').count()) === 0 && (await buttonsWin.locator('[data-buttons-hidden]').count()) === 1,
-    '⚙ Buttons… on it: its buttons and notes wait behind 👁 Show its buttons',
+    '⚙ Buttons… on it: its buttons and notes wait behind 🫣 Peek',
   );
   await noSpace7('⚙ Buttons… open');
-  await buttonsWin.getByRole('button', { name: '👁 Show its buttons' }).click();
+  // Its 🫣 Peek is a toggle: on, the buttons and notes show, with ⚠ Viewers see this beside it (the window covers the
+  // status line's chip); pressed again, they're hidden again.
+  const buttonsPeek = buttonsWin.getByRole('button', { name: '🫣 Peek', exact: true });
+  await buttonsPeek.click();
+  assert(
+    (await buttonsWin.locator('textarea').count()) === 1 && (await buttonsWin.locator('[data-peek-warn]').isVisible()),
+    '⚙ Buttons…’ 🫣 Peek shows its buttons and notes, ⚠ Viewers see this beside it',
+  );
+  await buttonsPeek.click();
+  assert(
+    (await buttonsWin.locator('textarea').count()) === 0 && (await buttonsWin.locator('[data-peek-warn]').count()) === 0,
+    'pressed again, they’re hidden again',
+  );
+  await buttonsPeek.click();
   await buttonsWin.locator('textarea').fill('quicksand');
   await buttonsWin.getByRole('button', { name: 'Done' }).click();
   await buttonsWin.waitFor({ state: 'detached' });
-  assert(
-    (await last(page)).includes('Changed the buttons on “? (secret)”'),
-    `👁 Show its buttons, a note typed: a step that doesn’t name it (${await last(page)})`,
-  );
+  assert((await last(page)).includes('Changed the buttons on “? (secret)”'), `🫣 Peek, a note typed: a step that doesn’t name it (${await last(page)})`);
   await openButtons();
   await nowhere('⚙ Buttons… opened again', 'quicksand');
   await page.keyboard.press('Escape');
@@ -723,12 +733,13 @@ try {
   await page.keyboard.press('Control+z');
   await page.mouse.click(s7At.x, s7At.y);
   const masked = () => nameBox.evaluate((e) => getComputedStyle(e).webkitTextSecurity === 'disc');
-  await editPanel.getByRole('button', { name: '👁 Show' }).click();
-  assert(!(await masked()) && (await nameBox.inputValue()) === 'Space 7', '👁 Show shows its name in the box');
-  await editPanel.getByRole('button', { name: '🙈 Hide' }).click();
-  assert(await masked(), 'and 🙈 Hide hides it again');
-  // 👁 Show lasts while it stays picked: another space picked and it again, its name is hidden again.
-  await editPanel.getByRole('button', { name: '👁 Show' }).click();
+  const namePeek = editPanel.getByRole('button', { name: '🫣 Peek', exact: true });
+  await namePeek.click();
+  assert(!(await masked()) && (await nameBox.inputValue()) === 'Space 7', '🫣 Peek shows its name in the box');
+  await namePeek.click();
+  assert(await masked(), 'and pressed again hides it again');
+  // 🫣 Peek lasts while it stays picked: another space picked and it again, its name is hidden again.
+  await namePeek.click();
   await page.mouse.click(s3c.x, s3c.y);
   await page.getByLabel('Connect Space 3 to').waitFor();
   await page.mouse.click(s7At.x, s7At.y);
@@ -848,6 +859,20 @@ try {
     masking === 'disc' && (await answerBox.inputValue()) === 'Quicksand pie',
     `one window: a ❓ question's Answer in ⚙ Buttons… shows as •••• and can still be typed (${masking}, “${await answerBox.inputValue()}”)`,
   );
+  // Its 🫣 Peek shows the answer, lighting ⚠ Viewers see this beside it, while the row has the keys; a click away
+  // masks it again.
+  const answerPeek = btns.getByRole('button', { name: '🫣 Peek', exact: true });
+  await answerPeek.click();
+  const unmaskedNow = async () => (await answerBox.evaluate((e) => getComputedStyle(e).getPropertyValue('-webkit-text-security'))) !== 'disc';
+  assert(
+    (await unmaskedNow()) && (await answerPeek.getAttribute('aria-pressed')) === 'true' && (await btns.locator('[data-peek-warn]').isVisible()),
+    'one window: the answer’s 🫣 Peek shows it, pressed, with ⚠ Viewers see this beside it',
+  );
+  await answerBox.click();
+  assert(await unmaskedNow(), 'typing in its row keeps it shown');
+  await btns.locator('.modal-title').click();
+  await until(async () => !(await unmaskedNow()), { what: 'the answer masked again' });
+  assert((await answerPeek.getAttribute('aria-pressed')) === 'false', 'the keys gone from its row: 🫣 Peek is off and the answer •••• again');
   await btns.getByRole('button', { name: 'Edit slides…' }).click();
   const questionSlide = page.getByRole('dialog', { name: 'Question slide', exact: true });
   await questionSlide.waitFor();

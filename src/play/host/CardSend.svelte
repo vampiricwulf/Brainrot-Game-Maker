@@ -10,7 +10,7 @@
   In one window viewers see this: the 🤫 Cards are listed by name and counted, never said; a tile's are listed by tile
   and name ("Card 2" when it has none) and counted, and only for tiles played or open (the others would say where a
   Daily Double is), and a Final's by the Final's name and theirs only once its category has been on screen (never from
-  its title card); what's typed for a quick card is hidden unless the host asks (👁 Show); the 🖼️ Media list (file
+  its title card); what's typed for a quick card is hidden unless 🫣 Peek is on; the 🖼️ Media list (file
   names) and what's on the card picked from the editor are only shown with the audience window open.
   With `preset`, the card an action offered (an RPG object's, an item's, a wheel slice's or a board space's 🤫 button):
   who it starts with and how long it lasts come from the action, the card is fixed (counted, never shown), and it goes
@@ -63,6 +63,7 @@
   import { canCopyPicture, copyCardPicture, hasPicture } from './cardcopy';
   import { leftLine, slowKinds, slowLine } from './cardrow';
   import ShrinkButton from './ShrinkButton.svelte';
+  import Peek from './Peek.svelte';
   import { offerPlayerVerbs } from './slots.svelte';
   import { libraryMedia } from '../../lib/phonecopies';
 
@@ -303,7 +304,7 @@
   let items = $state<SlideElement[]>([]);
   let link = $state('');
   let fileInput = $state<HTMLInputElement>();
-  /** In one window what's typed is hidden (viewers see this window), unless the host asks to see it (👁 Show). */
+  /** In one window what's typed is hidden (viewers see this window), unless 🫣 Peek is on (off once it's sent or the box closes). */
   let reveal = $state(false);
   let box = $state<HTMLElement>();
   let saidRow = $state<HTMLElement>();
@@ -680,12 +681,7 @@
           aria-label="The card’s words"
           style:-webkit-text-security={masked ? 'disc' : undefined}></textarea>
         {#if !dual}
-          <button
-            class="ghost tiny"
-            aria-pressed={reveal}
-            onclick={() => (reveal = !reveal)}
-            title={reveal ? 'Hide what you type again' : 'Shows what you type here (viewers see it too)'}>{reveal ? '🙈 Hide' : '👁 Show'}</button
-          >
+          <Peek mode="toggle" bind:on={reveal} title={reveal ? 'Hide what you type again' : 'Shows what you type here (viewers see it too)'} />
         {/if}
       </div>
       <div class="row wrap">
@@ -776,7 +772,7 @@
     <span class="exposed"
       >{preset
         ? '⚠ Viewers can see this window: it says who gets the card, never what’s on it.'
-        : `⚠ Viewers can see this window: what you type is hidden (👁 Show shows it to them too); of a card made ${app.playerOnly ? 'for this game' : 'in the editor'} they see its name or its tile, never what’s on it.`}</span
+        : `⚠ Viewers can see this window: what you type is hidden (🫣 Peek shows it to them too); of a card made ${app.playerOnly ? 'for this game' : 'in the editor'} they see its name or its tile, never what’s on it.`}</span
     >
   {/if}
   {@render more?.()}

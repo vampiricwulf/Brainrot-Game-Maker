@@ -44,6 +44,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '🚪 Exit: Discard & leave is red and set apart from Keep & leave. ✖ is gone: a 🤫 card’s ✖ Take back reads ↩ Take back, and the card window’s ✖ Close the card window reads ✕ Close the card window. In the 🎡 box, a wheel spun along with another comes off it with 🗑 (it was ✕), as a slice does in ✎ Edit wheel (it was −).',
     'The bar’s ⬛ Cover is ⬛ Be right back (▶ Back on while it’s up), its tooltip quoting your card’s words; K and B still work.',
     'The bar’s 🙈 Hide (H) is ⛶ Stage only: your controls go away (H brings them back), so 🙈 means only “viewers stop seeing this”.',
+    'One window: 👁 Show secrets in 👥 Players, a hidden object’s 👁 Show, 🤫 Send a card’s 👁 Show, ✎ Edit board’s 👁 Show and 👁 Show its buttons, and the Final’s 👁 are one 🫣 Peek: held to see (👥 Players, the Final’s wagers), or on until its box closes where you type or click behind it (a question button’s Answer has one too). While one is on, the status line’s ⚠ Viewers see this says so.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

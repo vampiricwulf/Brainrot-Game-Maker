@@ -66,6 +66,7 @@
   } from '../lib/session';
   import MediaControls from './MediaControls.svelte';
   import CoverRow from './host/CoverRow.svelte';
+  import { peeks } from './host/peeks.svelte';
   import { localMedia } from '../lib/mediactl.svelte';
   import SoundWarnings from './host/SoundWarnings.svelte';
   import TimerControls from './host/TimerControls.svelte';
@@ -951,8 +952,11 @@
   const scoreFor = $derived(session.players.find((p) => p.id === editingScore));
   // The NEXT cell and the confirmation strip, filled by the parts in here too (see slots).
   const slots = hostSlots();
-  /** One window: what the boxes open say viewers can read of them (the status line's ⚠ Viewers see this chip). */
-  const viewersSee = $derived(dual ? [] : slots.viewersSee());
+  /**
+   * One window: what the boxes open say viewers can read of them (the status line's ⚠ Viewers see this chip), and a 🫣
+   * Peek on anywhere (peeks.svelte.ts).
+   */
+  const viewersSee = $derived(dual ? [] : [...slots.viewersSee(), ...(peeks.open > 0 ? ['🫣 Peeking: viewers see what it uncovers.'] : [])]);
   /**
    * The main button stays one button while its job changes: the second click of a double-click on "Show question ▶"
    * must not land on the 👁 Reveal answer it just became, and put the answer on stream. (The panel's one click guard: a

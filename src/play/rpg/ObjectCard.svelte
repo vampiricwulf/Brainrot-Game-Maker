@@ -11,6 +11,7 @@
   import { logged, statFields, statNumber } from '../../lib/toolset';
   import { liveGame, panelViewer, statSeenBy } from '../../lib/visibility';
   import InlineAsk from '../host/InlineAsk.svelte';
+  import Peek from '../host/Peek.svelte';
   import { nameSecret, objectActs, objectName, objectSay, removeObject, setObjectShown, type ObjectAct } from './hostops';
 
   let {
@@ -32,7 +33,7 @@
     ctx: RunContext;
     /** An audience window is open: viewers don't see this card. */
     dual?: boolean;
-    /** One window, a secret object (see hiddenNames): what this card calls it ("🙈 Hidden object 1") until 👁 Show. */
+    /** One window, a secret object (see hiddenNames): what this card calls it ("🙈 Hidden object 1") but while 🫣 Peek is on. */
     alias?: string;
     onclose: () => void;
     /** Open its screen in the live editor (to move, resize, restyle or fully set it up). */
@@ -54,10 +55,11 @@
   const picked = $derived(chosen ?? (ctx.selected.length ? ctx.selected : null));
   const who = $derived(picked ?? here);
   const title = $derived(objectName(el));
-  /** 👁 Show pressed: its name and buttons here (in one window viewers see them too). */
+  /** 🫣 Peek on: its name and buttons here (in one window viewers see them too); off when the card closes. */
   let unmasked = $state(false);
-  /** One window (viewers see this card), a secret not revealed yet: its name and buttons wait for 👁 Show. */
-  const masked = $derived(!dual && !!alias && !seen && !unmasked);
+  /** One window (viewers see this card), a secret not revealed yet: its name and buttons wait for 🫣 Peek. */
+  const maskable = $derived(!dual && !!alias && !seen);
+  const masked = $derived(maskable && !unmasked);
   const shownTitle = $derived(masked ? alias : title);
   const locked = $derived(o?.locked ?? role?.locked ?? false);
   const npcStats = $derived(o?.stats ?? role?.stats ?? []);
@@ -143,12 +145,19 @@
     {#if role && !masked}<span class="cls">{classLabel(role.class)}</span>{/if}
     <span class="vis" class:off={!seen}>{seen ? '👁 Viewers see it' : dual ? '🙈 Hidden from viewers' : '🙈 Not on the stage (viewers can see this card)'}</span>
     <span class="spacer"></span>
+    {#if maskable}
+      <!-- (On until the card closes: its buttons are what it uncovers, so the host clicks them with it on.) -->
+      <Peek
+        mode="toggle"
+        bind:on={unmasked}
+        title={unmasked ? 'Its name and buttons go back behind the mask' : 'Shows its name and buttons here, till the card closes (viewers see them too)'}
+      />
+    {/if}
     <button class="ghost small" onclick={onclose} aria-label="Close">✕</button>
   </div>
   {#if masked}
     <div class="row">
-      <span class="muted small">Its name and buttons wait here: viewers see this panel.</span>
-      <button class="small" onclick={() => (unmasked = true)} title="Shows them here (viewers see them too)">👁 Show</button>
+      <span class="muted small">Its name and buttons wait here: viewers see this panel (🫣 Peek shows them).</span>
     </div>
   {:else}
     {#if el.hostNotes}<div class="notes">📝 {el.hostNotes}</div>{/if}

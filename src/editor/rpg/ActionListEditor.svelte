@@ -40,6 +40,7 @@
   import ScreenPicker from './ScreenPicker.svelte';
   import ShopSelect from './ShopSelect.svelte';
   import SlideModal from './SlideModal.svelte';
+  import Peek from '../../play/host/Peek.svelte';
 
   let {
     actions = $bindable(),
@@ -86,9 +87,11 @@
   /**
    * The host panel in one window (viewers see it): a ❓ question's answer and a 🤫 card's words are "••••" in their
    * fields (still typable), a question's Edit slides… stops after the question slide, never drawing the answer slide,
-   * and a card's Edit card… stays shut (it would draw the card in full).
+   * and a card's Edit card… stays shut (it would draw the card in full). A question's 🫣 Peek shows its answer.
    */
   const masked = $derived(viewer.kind === 'panel');
+  /** The ❓ question whose answer 🫣 Peek shows (one at a time): off once its row loses the keys, or the box closes. */
+  let peekAt = $state<string | null>(null);
   /** On a board space, the player its buttons are for (or the ones picked on its card). */
   const spacePlayer = $derived(passing ? 'Whoever passes it' : 'Whoever landed there');
   /**
@@ -354,6 +357,10 @@
       class:drop-after={line === 'after'}
       class:dragging={rows.dragging === a.id}
       role="listitem"
+      onfocusout={(e) => {
+        // (🫣 Peek on its answer goes off once the keys leave this row.)
+        if (peekAt === a.id && !e.currentTarget.contains(e.relatedTarget as Node | null)) peekAt = null;
+      }}
       ondragover={(e) => rows.over(e, a.id)}
       ondrop={(e) => {
         const m = rows.drop(
@@ -496,9 +503,16 @@
             oninput={(e) => setSlideText(a.answer, e.currentTarget.value)}
             placeholder="Answer"
             aria-label="Answer"
-            title={masked ? 'Viewers see this window, so the answer stays hidden here: you can still type it' : undefined}
-            style:-webkit-text-security={masked ? 'disc' : undefined}
+            title={masked && peekAt !== a.id ? 'Viewers see this window, so the answer stays hidden here: you can still type it (🫣 Peek shows it)' : undefined}
+            style:-webkit-text-security={masked && peekAt !== a.id ? 'disc' : undefined}
           />
+          {#if masked}
+            <Peek
+              mode="toggle"
+              bind:on={() => peekAt === a.id, (v) => (peekAt = v ? a.id : null)}
+              title={peekAt === a.id ? 'Hide the answer again' : 'Shows the answer here, while this row has the keys (viewers see it too)'}
+            />
+          {/if}
           <label class="small"
             >Worth<input
               type="number"

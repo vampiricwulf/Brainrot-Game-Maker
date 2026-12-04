@@ -41,6 +41,7 @@ import {
   toastsIn,
   toolsRowIn,
   resultsPath,
+  statusLineIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -300,7 +301,7 @@ try {
     (await dialog.getByRole('combobox', { name: 'A file from the game’s 🖼️ Media' }).count()) === 1,
     'two windows: a file from the game’s 🖼️ Media can go on it (by name: viewers don’t see this window)',
   );
-  assert(!(await dialog.getByRole('button', { name: '👁 Show' }).count()), 'and what’s typed isn’t hidden (no 👁 Show)');
+  assert(!(await dialog.getByRole('button', { name: '🫣 Peek' }).count()), 'and what’s typed isn’t hidden (no 🫣 Peek)');
   await dialog.getByRole('textbox', { name: 'The card’s words' }).fill(SPY);
   assert(!JSON.stringify(states).includes('"cards"') && !JSON.stringify(heard).includes('qkzvx'), 'typing the card sends nothing');
   await dialog.getByRole('button', { name: 'Bob', exact: true }).click();
@@ -726,19 +727,25 @@ try {
   await dialog.getByRole('textbox', { name: 'The card’s words' }).fill(LAST);
   const noPhoneLine = dialog.getByText('📵 Cat has no phone here: copy it to them (📋), or');
   assert(await until(() => noPhoneLine.isVisible()), 'Cat’s phone gone: the dialog says to copy it to her');
-  // 👁 Show to check the words: it reads 🙈 Hide while on, and the next card starts hidden again.
+  // 🫣 Peek to check the words: pressed while on, with ⚠ Viewers see this beside it and on the status line; the next card
+  // starts hidden again.
   const wordsBox = dialog.getByRole('textbox', { name: 'The card’s words' });
   const hidden = () => wordsBox.evaluate((el) => /** @type {any} */ (getComputedStyle(el)).webkitTextSecurity === 'disc');
-  await dialog.getByRole('button', { name: '👁 Show', exact: true }).click();
-  const hideBtn = dialog.getByRole('button', { name: '🙈 Hide', exact: true });
-  assert((await hideBtn.getAttribute('aria-pressed')) === 'true' && !(await hidden()), '👁 Show: the words show, and the button reads 🙈 Hide');
+  const peekBtn = dialog.getByRole('button', { name: '🫣 Peek', exact: true });
+  await peekBtn.click();
+  assert(
+    (await peekBtn.getAttribute('aria-pressed')) === 'true' && !(await hidden()) && (await dialog.locator('[data-peek-warn]').isVisible()),
+    '🫣 Peek: the words show, it reads pressed, and ⚠ Viewers see this is beside it',
+  );
+  assert(
+    ((await statusLineIn(host).locator('[data-viewers]').getAttribute('title')) ?? '').includes('🫣 Peeking'),
+    'the status line’s ⚠ Viewers see this says a peek is on',
+  );
   await dialog.getByRole('button', { name: '📤 Send' }).click();
   const saidLine = dialog.locator('[data-card-said]');
   await saidLine.getByText('sent to Ann, Bob, Cat').waitFor();
   assert(
-    (await hidden()) &&
-      (await dialog.getByRole('button', { name: '👁 Show', exact: true }).getAttribute('aria-pressed')) === 'false' &&
-      !(await hideBtn.count()),
+    (await hidden()) && (await peekBtn.getAttribute('aria-pressed')) === 'false' && !(await dialog.locator('[data-peek-warn]').count()),
     'sent: the next card’s words are hidden again (viewers see this window)',
   );
   /** Where it is, and what its scrolling menu (or the window) shows. */

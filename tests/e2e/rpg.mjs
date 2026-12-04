@@ -49,7 +49,7 @@ const toast = () => toastsIn(page).innerText();
 
 /**
  * One window (viewers see the host panel): a player's card keeps 🔒 host-only tokens' names and counts off it (they are
- * "🔒 Token N", numbered in the game's order, and "•••"), and off the steps' words, until 👁 Show; with the audience
+ * "🔒 Token N", numbered in the game's order, and "•••"), and off the steps' words, until 🫣 Peek; with the audience
  * window, the card shows them as before.
  */
 async function secretCard() {
@@ -226,15 +226,17 @@ async function secretCard() {
     await p.keyboard.press('Control+Shift+z');
     await p.waitForTimeout(200);
     await openAnn();
-    // 👁 Show: the card shows them (viewers see them then too); 🙈 Hide hides them again.
-    await ann.getByRole('button', { name: /👁 Show/ }).click();
+    // 🫣 Peek held: the card shows them (viewers see them then too); let go, they're hidden again.
+    const peek = ann.getByRole('button', { name: /🫣 Peek/ });
+    await peek.hover();
+    await p.mouse.down();
     const open = await shown();
     assert(
       open.includes('Cursed ring') && (await ann.getByLabel('Ann Doom', { exact: true }).inputValue()) === '8' && (await choices()).includes('Dragon gem'),
-      `👁 Show shows them on the card and in its ＋ Token… list (${open.replace(/\s+/g, ' ')})`,
+      `🫣 Peek held shows them on the card and in its ＋ Token… list (${open.replace(/\s+/g, ' ')})`,
     );
-    await ann.getByRole('button', { name: /🙈 Hide/ }).click();
-    assert(!(await shown()).includes('Cursed ring'), '🙈 Hide hides them again');
+    await p.mouse.up();
+    assert(!(await shown()).includes('Cursed ring'), 'let go, they’re hidden again');
     await closeCards();
     // A shop (🛒 Shop… on the tools row, in an RPG round too): the stage and the panel's shop box show the 🔒 ware as "🔒
     // Token 3" (numbered as on the cards), never by name, and buying it steps as "Ann buys a token".
@@ -1241,7 +1243,7 @@ async function boxSelect() {
       !(await line(host).innerText()).includes('Selected:') && !objs.includes('Chest') && objs.includes('🙈 Hidden object 1'),
       `one window: a box over the secret Chest catches nothing, and Objects here doesn’t name it (${objs.replace(/\s+/g, ' ')})`,
     );
-    // Its menu there offers no ✎ Edit (the live editor would list the Chest by name, on stream), as its card keeps it behind 👁 Show.
+    // Its menu there offers no ✎ Edit (the live editor would list the Chest by name, on stream), as its card keeps it behind 🫣 Peek.
     await host.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 1', exact: true }).click({ button: 'right' });
     const hiddenMenu = (await host.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0]);
     await host.keyboard.press('Escape');
@@ -1855,7 +1857,7 @@ try {
   await arrival.waitFor({ state: 'detached' });
 
   // One window (viewers see the panel): the secret Potion and Gate aren't named in Objects here, only numbered; a card
-  // keeps the name and buttons behind 👁 Show.
+  // keeps the name and buttons behind 🫣 Peek.
   const listed = await page.locator('.rh .objs').innerText();
   assert(
     !/Potion|Gate/.test(listed) && (await page.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 2', exact: true }).count()) === 1,
@@ -1865,7 +1867,8 @@ try {
   const masked = page.getByRole('dialog', { name: 'Object: 🙈 Hidden object 2' });
   await masked.waitFor();
   assert(!(await masked.innerText()).includes('Gate') && !(await masked.innerText()).includes('Doorway'), 'its card doesn’t say what it is either');
-  await masked.getByRole('button', { name: '👁 Show', exact: true }).click();
+  // Its 🫣 Peek (a toggle: its buttons are what's behind it) shows the name and buttons till the card closes.
+  await masked.getByRole('button', { name: '🫣 Peek', exact: true }).click();
   // The locked gate asks first (in its card), and only goes through on the answer.
   const gate = page.getByRole('dialog', { name: 'Object: Gate' });
   const gateKind = await gate.locator('.cls').innerText();

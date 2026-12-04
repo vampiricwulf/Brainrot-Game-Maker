@@ -1,0 +1,71 @@
+<!--
+  🫣 Peek (peeks.svelte.ts; not peek.svelte.ts, which a case-blind disk would take for this file): in one window, shows here what the panel keeps masked, the words always the same. Held (the
+  pointer down, or Space / Enter held) or a toggle where the host types or clicks behind it. On, it's pressed, the
+  status line's ⚠ Viewers see this chip lights, and a small ⚠ Viewers see this beside it says so where that chip is
+  covered (👥 Players and ⚙ Buttons… lie over the whole panel). Gone (its box closed), it's off.
+-->
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { countPeek, peekAfter, type PeekEvent, type PeekMode } from './peeks.svelte';
+
+  let {
+    mode,
+    on = $bindable(false),
+    title,
+    what,
+    class: cls = '',
+  }: {
+    mode: PeekMode;
+    /** Whether it's on: what it uncovers shows while it is. */
+    on?: boolean;
+    title: string;
+    /** Its name for screen readers, when "🫣 Peek" alone wouldn't say what it uncovers. */
+    what?: string;
+    class?: string;
+  } = $props();
+
+  countPeek(() => on);
+  onDestroy(() => {
+    if (on) on = false;
+  });
+  const set = (ev: PeekEvent) => (on = peekAfter(mode, on, ev));
+  const hold = $derived(mode === 'hold');
+</script>
+
+<span class="peekwrap {cls}">
+  <button
+    type="button"
+    class="ghost tiny peek"
+    class:on
+    aria-pressed={on}
+    aria-label={what}
+    {title}
+    data-peek={mode}
+    onpointerdown={hold ? () => set('down') : undefined}
+    onpointerup={hold ? () => set('up') : undefined}
+    onpointerleave={hold ? () => set('leave') : undefined}
+    onpointercancel={hold ? () => set('cancel') : undefined}
+    onblur={hold ? () => set('blur') : undefined}
+    onkeydown={hold ? (e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), set('keydown')) : undefined}
+    onkeyup={hold ? () => set('keyup') : undefined}
+    onclick={hold ? undefined : () => set('click')}>🫣 Peek</button
+  >{#if on}<span class="warn" data-peek-warn>⚠ Viewers see this</span>{/if}
+</span>
+
+<style>
+  .peekwrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .peek.on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  .warn {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--warn);
+    white-space: nowrap;
+  }
+</style>

@@ -57,6 +57,8 @@ export const RENAMED: [string, string][] = [
   ['⬛ Be right back', '⬛ Cover'],
   ['▶ Back on', '▶ Uncover'],
   ['⛶ Stage only', '🙈 Hide'],
+  // (One window: every panel-only unmask.)
+  ['🫣 Peek', '👁 Show secrets'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

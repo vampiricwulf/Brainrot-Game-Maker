@@ -2,7 +2,7 @@
   ✎ Edit board, in the host panel: what's picked on the stage (a space: its name, color, secret, buttons, Start,
   connections; a link: its direction) and the edits that need no click on the board (＋ Space, 💾 Keep in game).
   The changes are made to the game being played: they last for this game only, unless the host keeps them. In one
-  window (viewers see this panel) a secret space not revealed yet is “? (secret)” here, its name box behind 👁 Show.
+  window (viewers see this panel) a secret space not revealed yet is “? (secret)” here, its name box behind 🫣 Peek.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -30,6 +30,7 @@
     setEditing,
   } from './boardedit.svelte';
   import { VERBS } from '../host/verbs';
+  import Peek from '../host/Peek.svelte';
 
   let { game, session, round, bs, dual }: { game: Game; session: Session; round: BoardGameRound; bs: BoardGameState; dual: boolean } = $props();
 
@@ -52,7 +53,7 @@
   const name = (id: string) => said(spaceById(round, id));
   /** A secret space not revealed yet whose name would be on stream (one window). */
   const quiet = (s: BoardSpace) => hide && unrevealed(bs, s);
-  /** The secret space whose name box shows its name (👁 Show): only that one, while it stays picked. */
+  /** The secret space whose name box shows its name (🫣 Peek on): only that one, while it stays picked. */
   let shownFor = $state<string | null>(null);
   $effect(() => {
     const id = boardEdit.sel;
@@ -203,12 +204,11 @@
         />
       </label>
       {#if quiet(s)}
-        <button
-          class="ghost tiny"
-          aria-pressed={!masked}
-          onclick={() => (shownFor = masked ? s.id : null)}
-          title={masked ? 'Shows its name here (viewers see it too)' : 'Hide its name again'}>{masked ? '👁 Show' : '🙈 Hide'}</button
-        >
+        <Peek
+          mode="toggle"
+          bind:on={() => shownFor === s.id, (v) => (shownFor = v ? s.id : null)}
+          title={masked ? 'Shows its name here, while it stays picked (viewers see it too)' : 'Hide its name again'}
+        />
       {/if}
       <label class="small">
         Color

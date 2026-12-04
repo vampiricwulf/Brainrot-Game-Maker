@@ -45,6 +45,7 @@
   import { FLOW } from './verbs';
   import AnswersHost from './AnswersHost.svelte';
   import TileCards from './TileCards.svelte';
+  import Peek from './Peek.svelte';
 
   let {
     game,
@@ -142,10 +143,10 @@
   // says what it waits on).
   offerExposed(() =>
     session.finalStep === 'wagers'
-      ? '⚠ Viewers can see this window: a wager you type shows as dots, and its box is empty once it’s in (hold 👁 to check them: viewers see them then too). The 📺 audience window shows them only to you.'
+      ? '⚠ Viewers can see this window: a wager you type shows as dots, and its box is empty once it’s in (hold 🫣 Peek to check them: viewers see them then too). The 📺 audience window shows them only to you.'
       : null,
   );
-  /** One window: 👁 held, the wagers the host typed show in their boxes (viewers see them too, only while it's held). */
+  /** One window: 🫣 Peek held, the wagers the host typed show in their boxes (viewers see them too, only while it's held). */
   let peek = $state(false);
 
   /** Who plays, in the rows' order (the players' order: the reveal order, lowest score first, isn't the screen's). */
@@ -544,19 +545,13 @@
         {/if}
         {#if !dual && f.players.length}
           <!-- One window: the wagers typed here are dots, then empty boxes; this shows them only while it's held. -->
-          <button
-            class="small ghost peek"
-            class:on={peek}
-            aria-label="Hold to see the wagers you typed"
+          <Peek
+            mode="hold"
+            bind:on={peek}
+            class="atend"
+            what="Hold to see the wagers you typed (🫣 Peek)"
             title="Hold to see the wagers you typed (viewers see them too while you hold it)"
-            onpointerdown={() => (peek = true)}
-            onpointerup={() => (peek = false)}
-            onpointerleave={() => (peek = false)}
-            onpointercancel={() => (peek = false)}
-            onblur={() => (peek = false)}
-            onkeydown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), (peek = true))}
-            onkeyup={() => (peek = false)}>👁</button
-          >
+          />
         {/if}
       </div>
       <!-- One row per player: plays or sits out (players at 0 or less sit out unless the round lets them play), and their wager. -->
@@ -569,7 +564,7 @@
           {@const hide = !dual && (phone || !peek)}
           <!-- One window: viewers see this panel, so a phone's amount stays hidden here (as ✍ answers and 🤫 card words
                do) until it's shown in the reveals. Typing a wager over it makes it the host's. One the host types shows as
-               dots, and the box is empty again once it's left (👁 held shows those). -->
+               dots, and the box is empty again once it's left (🫣 Peek held shows those). -->
           <div class="wrow chip" class:out={!plays} style:border-color={p.color} role="listitem" data-player={p.id} data-player-id={p.id}>
             <label class="check" title={plays ? 'Untick: sits out this Final' : 'Tick: plays this Final'}>
               <input type="checkbox" checked={plays} onchange={() => toggleIn(p.id)} data-plays={p.id} />
@@ -1061,12 +1056,9 @@
   .wagers:focus {
     outline: none;
   }
-  /* One window: 👁, held to see the wagers typed, at the end of the line over them. */
-  .peek {
+  /* One window: 🫣 Peek, held to see the wagers typed, at the end of the line over them. */
+  .lead :global(.atend) {
     margin-left: auto;
-  }
-  .peek.on {
-    border-color: var(--accent);
   }
   .wrow {
     display: flex;

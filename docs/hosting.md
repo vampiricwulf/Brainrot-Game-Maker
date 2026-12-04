@@ -67,8 +67,9 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 > **Single window shows viewers everything on screen**, including the players' typed answers once the answer is up, and
 > host notes (a hidden object goes by "🙈 Hidden object", never its name; a ✍ clue's and the Final's notes wait until
 > the answer is up). A Final wager you type shows as dots, and its
-> box is empty once it's in (hold 👁 to check them: viewers see them while you hold it). A player's card keeps a 🔒
-> token's or stat's name and value off it until its 👁 Show secrets. So **you don't see the answers before you
+> box is empty once it's in (hold 🫣 Peek to check them: viewers see them while you hold it). A player's card keeps a 🔒
+> token's or stat's name and value off it but while you hold its 🫣 Peek. Every 🫣 Peek is like that: what it uncovers
+> is on stream while it's on, and the ⚠ Viewers see this chip lights. So **you don't see the answers before you
 > reveal them** either ("Answer hidden"): keep the answer key at hand, or use the separate audience window, which shows
 > them only to you.
 
@@ -596,7 +597,7 @@ names (**🛒 Shop…** is on the tools row).
 - **The map on stream** (`V`) shows only what viewers know.
 - **Split and regroup** parties (`G` regroups everyone here).
 - **Player cards** (`I`, or 👥 by a name: in 👥 Players, under each row) show tokens and stats. In one window a 🔒
-  token's or stat's name and value wait for the card's **👁 Show secrets** (viewers see them then too: until then it
+  token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it
   reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Token…** list). Its steps say
   "a token" or "some tokens" (giving one to Bob says "Bob's tokens changed"), as do the points it gives in the 📜 log, picking one up,
   dropping one (on the stage it's "📦 🔒 a token") and the buttons of an object, a space or a wheel slice that give or

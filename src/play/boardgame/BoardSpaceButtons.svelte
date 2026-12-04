@@ -2,7 +2,7 @@
   ✎ Edit board › ⚙ Buttons…: a space's buttons (when passed, when landed on) and its host notes, with the editor's own
   fields, on the game being played. Everything done here is one undoable step (Ctrl+Z once it's closed), and it lasts for
   this game only unless the host presses 💾 Keep in game. In a single window (viewers see it) a secret space not revealed
-  yet keeps its buttons and notes behind 👁 Show its buttons.
+  yet keeps its buttons and notes behind 🫣 Peek (on till it closes, or pressed again).
 -->
 <script lang="ts">
   import { getContext, onDestroy, untrack } from 'svelte';
@@ -12,6 +12,7 @@
   import { startStep } from '../../lib/toolset';
   import ActionListEditor from '../../editor/rpg/ActionListEditor.svelte';
   import { PANEL_AREA, type PanelPlace } from '../host/panelarea';
+  import Peek from '../host/Peek.svelte';
   import { panelViewer } from '../../lib/visibility';
 
   let {
@@ -28,7 +29,7 @@
     name?: string;
     /** Its name as a single window's step says it (a secret space not revealed yet: “? (secret)”). */
     quietName?: string;
-    /** One window, a secret space not revealed yet: its buttons and notes wait for 👁 Show its buttons. */
+    /** One window, a secret space not revealed yet: its buttons and notes wait for 🫣 Peek. */
     hidden?: boolean;
     onclose: () => void;
   } = $props();
@@ -41,7 +42,7 @@
     app.editGame = null;
     done?.(`Changed the buttons on “${title}”`, `Changed the buttons on “${quietTitle}”`);
   });
-  /** 👁 Show its buttons pressed (a secret space's, in one window). */
+  /** 🫣 Peek on (a secret space's, in one window): its buttons and notes show, till the box closes or it's pressed again. */
   let shown = $state(false);
 
   // One window: over the host panel only (it waits for the panel's box), never the stage viewers see.
@@ -77,13 +78,19 @@
         <b class="modal-title">⚙ {name ?? space.name}</b>
         <span class="muted small">For this game only{app.playerOnly ? '' : ', unless you press 💾 Keep in game'}.</span>
         <span class="spacer"></span>
+        {#if hidden}
+          <Peek
+            mode="toggle"
+            bind:on={shown}
+            title={shown ? 'Its buttons and notes go back behind the mask' : 'Shows its buttons and host notes here (viewers see them too)'}
+          />
+        {/if}
         <button class="primary" onclick={onclose} title="Esc">Done</button>
         <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
       </div>
       {#if hidden && !shown}
         <p class="small" data-buttons-hidden>
-          Viewers see this window, and this space is still a secret: its buttons and host notes stay hidden here.
-          <button class="small" onclick={() => (shown = true)} title="Shows them here (viewers see them too)">👁 Show its buttons</button>
+          Viewers see this window, and this space is still a secret: its buttons and host notes stay hidden here (🫣 Peek shows them).
         </p>
       {:else}
         <div class="body">

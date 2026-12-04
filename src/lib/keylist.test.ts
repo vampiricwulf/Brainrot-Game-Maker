@@ -106,7 +106,7 @@ describe('the keys filter', () => {
     expect(by('scorer picks next', 'Shift+P')?.was).toBe('Scorer picks next');
   });
 
-  it('knows the bar’s ⬛ Cover and 🙈 Hide by their old names', () => {
+  it('knows the bar’s ⬛ Cover and 🙈 Hide, and 👁 Show secrets, by their old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({ '⬛ Cover': '⬛ Be right back', '▶ Uncover': '▶ Back on' });
     const k = filterKeys(hostKeys(false), 'cover')
       .flatMap((g) => g.rows)
@@ -117,6 +117,11 @@ describe('the keys filter', () => {
       .flatMap((g) => g.rows)
       .find((r) => r.keys === 'H');
     expect(h).toMatchObject({ words: '⛶ Stage only: your controls go away (again: they come back)', was: '🙈 Hide' });
+    // "show secrets" finds I, whose words name 🫣 Peek.
+    const i = filterKeys(hostKeys(false), 'show secrets')
+      .flatMap((g) => g.rows)
+      .find((r) => r.keys === 'I');
+    expect(i?.was).toBe('👁 Show secrets');
   });
 });
 

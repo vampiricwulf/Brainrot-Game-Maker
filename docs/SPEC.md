@@ -901,9 +901,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     instead. The editor's notes fields say so ("off stream, except in a single window"); a secret board-game space's
     notes wait for 👁 Reveal space, as its name does (its card says “?” until then too, and so does ✎ Edit board: its
     menu, hints and undo steps say “? (secret)”, a step taken with the audience window open too once it closes (each step
-    keeps a quiet text for one window), its Name box behind 👁 Show while it stays picked, and its ⚙ Buttons… window's
-    buttons and notes behind 👁 Show its buttons). In ⚙ Buttons… (any space, in one window) a ❓ Ask a question button's
-    Answer shows as "••••", still typable, with no way to unmask it there, and its Edit slides… stops after the question
+    keeps a quiet text for one window), its Name box behind 🫣 Peek while it stays picked, and its ⚙ Buttons… window's
+    buttons and notes behind 🫣 Peek, on till the window closes or it's pressed again). In ⚙ Buttons… (any space, in one window) a ❓ Ask a question button's
+    Answer shows as "••••", still typable, its 🫣 Peek showing it while the keys stay in its row, and its Edit slides… stops after the question
     slide (the answer slide would draw it in full: edit its pictures in the editor or with an audience window); a 🤫 Send
     a card button's Card words show as "••••" the same way, and its Edit card… is off (it would draw the card in full). While a box viewers can read is up (a 🤝 partner clue's, a tile's or
     the Final's 🤫 cards, a Daily Double's wager, a ✍ clue's answers: on the stage too only once the answer is up, at
@@ -1039,7 +1039,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   "a token" / "some tokens" (never a count; on a card "🔒 a token"), a list or chip names it "🔒 Token 2" ("🔒 Stat 1"
   for a stat; numbered in the game's order among the tokens whose Shows, as the game has it, isn't everyone, so a
   reveal mid-show renumbers none; in 👥 Players, ⇄ Convert and a shop's box too), a value is "•••" (on the host's card
-  until its 👁 Show secrets, a peek in that window only, which shows the names too), and a change to one is "Ann's
+  but while its 🫣 Peek is held, which shows the names too), and a change to one is "Ann's
   tokens changed" / "a token changed", with no name and no number. For a 🔒 token "at its max" and "can't carry any
   more" are "Ann can't take more of that", and a pile picked up or a shop's shortfall gives no amount; a price in a 🔒
   token is masked. A 🔒 token is never drawn on the score plates, as a game plate, a tools-row chip in one window, a
@@ -1049,6 +1049,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   files (toolset, actions, the RPG views, the shop, the tools row, the phone sheet and 💠 Tokens & stats) from reading
   `audience` themselves, and a sentinel checks that a 🔒 token's or stat's name never reaches the stage's, the
   one-window panel's or another seat's phone's words.
+- **🫣 Peek** (`src/play/host/Peek.svelte`, `peeks.svelte.ts`) is the one way to see in the panel what one window keeps
+  masked there, always the same words. It's held (on while pressed: a 👥 card's 🔒 tokens and stats, the Final's typed
+  wagers, the waiting 📝 notes) or a toggle where the host types or clicks behind it (a hidden object's card, 🤫 Send a
+  card's words, ✎ Edit board's secret Name box and ⚙ Buttons…, a ❓ question button's Answer), off when its box closes or
+  its selection moves. It's never there with an audience window (nothing is masked then). Every peek on lights the status
+  line's ⚠ Viewers see this ("🫣 Peeking: viewers see what it uncovers.", a count of the peeks on), and shows a small ⚠
+  Viewers see this beside itself (`data-peek-warn`), as 👥 Players and ⚙ Buttons… cover the status line. 👁 means only
+  "viewers see this now", never a panel-only unmask.
 - **Revealing a token** (tokens spec §6): **👁 Show on the plates** in a token chip's menu in 👥 Players, a game or
   opponent plate's right-click menu, or its line in the 🏦 chip, puts that token on the plates for every holder, for
   this show only (`Session.shown`, never written to the game): a 🔒 host-only or holder-only one is then seen on the
@@ -1470,7 +1478,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   there; emptied to type others, it stays open while the keys are in its box), and its **✕ Close** folds it again (letting such points go), players picked or not. With an audience
   window it stays open, as before. In one
   window it counts a secret object ("1 hidden object"), Objects here numbers them ("🙈 Hidden object 1": its card keeps
-  the name and buttons behind 👁 Show; what the host added during the show keeps its name), and steps that move or
+  the name and buttons behind its 🫣 Peek, a toggle on till the card closes; what the host added during the show keeps its name), and steps that move or
   remove one carry a quiet label ("Move Ann & a hidden object"). No step is recorded for a move that moves nothing;
   long labels read "Move Ann, Bob, Cy & 5 more". A big object (a quarter of its screen) dragged alone says once a game
   how to lock it or box over it. To another screen only players go (an avatar dropped on a pane, an edge or a party,

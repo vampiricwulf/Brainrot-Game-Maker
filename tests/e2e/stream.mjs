@@ -2614,9 +2614,14 @@ try {
   await peek.hover();
   await page.mouse.down();
   const held = await boxes.evaluateAll((els) => els.map((el) => el.value).join());
+  const heldChip = (await statusLineIn(page).locator('[data-viewers]').getAttribute('title')) ?? '';
   await page.mouse.up();
   const after = await boxes.evaluateAll((els) => els.map((el) => el.value).join());
-  assert(held === '0,0,0' && after === ',,', `holding 👁 shows the typed wagers, letting go hides them (${held} / ${after})`);
+  assert(
+    (await peek.innerText()) === '🫣 Peek' && held === '0,0,0' && after === ',,',
+    `holding 🫣 Peek shows the typed wagers, letting go hides them (${held} / ${after})`,
+  );
+  assert(heldChip.includes('🫣 Peeking'), `while it's held the status line's ⚠ Viewers see this says so (${heldChip})`);
   assert((await page.locator('.stage .score-area .tick').count()) === 3 && ticks < 3, 'a ✔ shows on each plate once that wager is in');
   // The ▭ scores window shows them too; its 3 plates stay put when the question's countdown comes beside them.
   const [sc] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Shift+A')]);

@@ -48,6 +48,7 @@
     wornCount,
   } from '../../lib/tokens';
   import InlineAsk from '../host/InlineAsk.svelte';
+  import Peek from '../host/Peek.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
   import { bumpStat, dropHere, giveTo, setStatNow, showItems, useToken } from './hostops';
 
@@ -72,7 +73,7 @@
     board?: BoardGameRound;
     bs?: BoardGameState;
     /**
-     * One window (viewers see this card): its 🔒 tokens' and stats' names and values wait for 👁 Show, and its steps say
+     * One window (viewers see this card): its 🔒 tokens' and stats' names and values wait for 🫣 Peek, and its steps say
      * “a token” and “Ann’s tokens changed”; in a board game a secret space not revealed yet is “? (secret)” in what a
      * spend says.
      */
@@ -96,19 +97,19 @@
   const name = $derived(p.name);
   /** Each player is a team (phone buzzers with Teams): the 🎯 wheel is "Pick a team". */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
-  /** 👁 Show pressed: the 🔒 tokens' and stats' names and values on this card (viewers see them too). */
+  /** 🫣 Peek held: the 🔒 tokens' and stats' names and values on this card (viewers see them too, while it's held). */
   let unmasked = $state(false);
-  /** One window: 🔒 tokens and stats wait for 👁 Show. */
+  /** One window: 🔒 tokens and stats wait for 🫣 Peek. */
   const masked = $derived(hide && !unmasked);
-  /** Who sees what the card shows: in one window viewers (the panel's on stream) until 👁 Show, else the host alone. */
+  /** Who sees what the card shows: in one window viewers (the panel's on stream) but while 🫣 Peek is held, else the host alone. */
   const viewer = $derived(panelViewer(masked));
   /** Not for viewers' eyes in one window (host only, or only its holder's): its steps' quiet words never name it. */
   const hostOnly = (f: StatField) => !statSeenBy(f, PANEL_VIEWER, p.id);
-  /** Masked on this card now (one window, until 👁 Show): "🔒 Token 1" and "•••". */
+  /** Masked on this card now (one window, 🫣 Peek not held): "🔒 Token 1" and "•••". */
   const hid = (f: StatField) => !statSeenBy(f, viewer, p.id);
   /**
-   * A token's or stat's name as the card says it: in one window a 🔒 one is "🔒 Token 1" (a stat "🔒 Stat 1") until 👁
-   * Show secrets, numbered among the game's as the game has them (a reveal renumbers none).
+   * A token's or stat's name as the card says it: in one window a 🔒 one is "🔒 Token 1" (a stat "🔒 Stat 1") but while
+   * 🫣 Peek is held, numbered among the game's as the game has them (a reveal renumbers none).
    */
   const label = (f: StatField) => maskedTokenLabel(live, f, viewer, f.type === 'number' ? tokenHeading(f) : f.name, p.id);
   /** Where a stat or token shows, in the editor's Shows words. */
@@ -122,8 +123,8 @@
       hidden: 'host only',
     })[statShows(f)];
   /**
-   * One window, with something on the card to keep off stream: the 👁 Show / 🙈 Hide button (＋ Token…'s list counts, as
-   * it numbers them until then).
+   * One window, with something on the card to keep off stream: its 🫣 Peek, held (＋ Token…'s list counts, as it
+   * numbers them).
    */
   const hasSecrets = $derived(hide && playerFields(live).some(hostOnly));
   const count = (f: StatField) => tokenCount(game, session, p.id, f);
@@ -299,8 +300,8 @@
       <span class="st" data-stat={f.id}>
         <span class="k" title="{nm}: {hid(f) ? 'kept off stream here' : whereWords(f)}">{nm}{hostOnly(f) && !hid(f) ? ' 🔒' : ''}</span>
         {#if hid(f)}
-          <!-- One window: its value stays off stream until 👁 Show secrets. -->
-          <span class="hid" title="Kept off stream here: 👁 Show secrets shows it (viewers see it too)">•••</span>
+          <!-- One window: its value stays off stream but while 🫣 Peek is held. -->
+          <span class="hid" title="Kept off stream here: 🫣 Peek shows it (viewers see it too)">•••</span>
         {:else if f.type === 'checkbox'}
           <input type="checkbox" checked={!!v} onchange={(e) => set(f, e.currentTarget.checked)} aria-label="{p.name} {nm}" />
         {:else if f.type === 'tags'}
@@ -345,7 +346,7 @@
           }}
           ondragend={dragDone}
           role="presentation"
-          title="{nm}{about ? `: ${about}` : ''} ({masked1 ? 'kept off stream here: 👁 Show secrets shows it, viewers see it too' : whereWords(f)}){drags
+          title="{nm}{about ? `: ${about}` : ''} ({masked1 ? 'kept off stream here: 🫣 Peek shows it, viewers see it too' : whereWords(f)}){drags
             ? ` · drag onto another player’s card or plate to give one${pos ? ' (onto the stage: ⬇ drops it here)' : ''}`
             : ''}"
         >
@@ -354,8 +355,8 @@
         </span>
         <button class="tiny" onclick={() => bump(f, -1)} aria-label="{p.name} {nm} minus 1">−</button>
         {#if masked1}
-          <!-- One window: its count stays off stream (± still work, unseen) until 👁 Show secrets. -->
-          <span class="hid" title="Kept off stream here: 👁 Show secrets shows it (viewers see it too)">•••</span>
+          <!-- One window: its count stays off stream (± still work, unseen) but while 🫣 Peek is held. -->
+          <span class="hid" title="Kept off stream here: 🫣 Peek shows it (viewers see it too)">•••</span>
         {:else if !f.unique}
           <!-- Its max is in the tooltip (the stats strip's bar shows it too). -->
           <input
@@ -421,14 +422,13 @@
         >
       {/if}
       {#if hasSecrets}
-        <!-- One window: the 🔒 tokens' and stats' names and values, here only when asked for. -->
-        <button
-          class="tiny"
-          class:on={unmasked}
-          aria-pressed={unmasked}
-          title={unmasked ? 'Hide the 🔒 tokens and stats again' : 'Shows their 🔒 tokens and stats here: this panel is on stream, so viewers see them too'}
-          onclick={() => (unmasked = !unmasked)}>{unmasked ? '🙈 Hide secrets' : '👁 Show secrets'}</button
-        >
+        <!-- One window: the 🔒 tokens' and stats' names and values, here only while it's held. -->
+        <Peek
+          mode="hold"
+          bind:on={unmasked}
+          what="🫣 Peek at {name}'s 🔒 tokens and stats"
+          title="Hold to see their 🔒 tokens and stats here: this panel is on stream, so viewers see them too while you hold it"
+        />
       {/if}
       <button
         class="tiny"
@@ -449,7 +449,7 @@
         {@const ok = (f.spendCost ?? 1) === 0 ? 'Use' : 'Spend'}
         <InlineAsk
           text={hid(f)
-            ? `${name} spends or uses ${label(f)} (👁 Show secrets says what it does). Go ahead?`
+            ? `${name} spends or uses ${label(f)} (🫣 Peek in 👥 Players says what it does). Go ahead?`
             : f.onUse?.length
               ? `${name} ${verb} ${tokenHeading(f)}: ${f.onUse.map((x) => describeAction(live, x, 'use', teams, hide ? bs : undefined, masked)).join(', ')}. ${ok} it?`
               : `${name} ${verb} ${tokenHeading(f)}. ${ok} it?`}
@@ -556,7 +556,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* A host-only stat's value, in one window until 👁 Show secrets: where its box would be. */
+  /* A host-only stat's value, in one window but while 🫣 Peek is held: where its box would be. */
   .hid {
     min-width: 44px;
     text-align: center;

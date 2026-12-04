@@ -221,7 +221,7 @@ try {
   await spendAsk.waitFor();
   const spendSays = (await spendAsk.innerText()).replace(/\s+/g, ' ');
   assert(
-    /Ann spends or uses 🔒 Token \d \(👁 Show secrets in 👥 Players says what it does\)\. Go ahead\?/.test(spendSays) && !/Doom|Cursed/.test(spendSays),
+    /Ann spends or uses 🔒 Token \d \(🫣 Peek in 👥 Players says what it does\)\. Go ahead\?/.test(spendSays) && !/Doom|Cursed/.test(spendSays),
     `one window: her menu’s ▶ Spend or use 🔒 Token N asks first in the strip, naming it only as “🔒 Token N” (${spendSays})`,
   );
   await spendAsk.getByRole('button', { name: 'Cancel' }).click();
@@ -1118,6 +1118,22 @@ try {
       `Ann’s card: “🔒 Token 2” with its count as ••• (${await ringCard.innerText()})`,
     );
     assert(!(await named()), 'one window: nothing names the ring (the panel, ＋ Token…, the tooltips, the toasts)');
+    // 🫣 Peek, held on her card: the ring's name and count show, and its own ⚠ Viewers see this beside it (👥 Players
+    // covers the status line's chip); let go, masked again.
+    const annPeek = annCard.getByRole('button', { name: /🫣 Peek/ });
+    const peekWarn = annCard.locator('[data-peek-warn]');
+    await annPeek.hover();
+    await page.mouse.down();
+    const peeked = (await ringCard.innerText()).replace(/\s+/g, ' ');
+    assert(
+      /Cursed ring/.test(peeked) && !peeked.includes('•••') && (await peekWarn.isVisible()),
+      `🫣 Peek held: the ring and its count show on Ann’s card, ⚠ Viewers see this beside it in sight (${peeked})`,
+    );
+    await page.mouse.up();
+    assert(
+      (await ringCard.innerText()).replace(/\s+/g, ' ').includes('🔒 Token 2 − ••• ＋') && !(await peekWarn.count()),
+      'let go: “🔒 Token 2” and ••• again, and no ⚠ beside it',
+    );
     await ringCard.getByRole('button', { name: '🔒 Token 2: more' }).click();
     const ringMenu = await menuLines(page);
     assert(ringMenu[0] === '# 🔒 Token 2' && ringMenu.includes('👁 Show on the plates'), `its chip’s menu: 👁 Show on the plates (${ringMenu})`);

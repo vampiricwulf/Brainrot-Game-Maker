@@ -409,7 +409,7 @@ export function spendQuestion(
   if (!who || !f) return null;
   const nm = maskedTokenLabel(liveGame(h.game, h.session), f, panelViewer(!!h.oneWindow), tokenHeading(f), id);
   return {
-    text: `${who.name} spends or uses ${nm} (👁 Show secrets in 👥 Players says what it does). Go ahead?`,
+    text: `${who.name} spends or uses ${nm} (🫣 Peek in 👥 Players says what it does). Go ahead?`,
     ok: 'OK',
     onok: () => spendNow(h, id, fieldId),
   };
