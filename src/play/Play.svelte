@@ -2522,9 +2522,9 @@
 
   /**
    * A click on the stage during a partner clue's hand-out with nothing to send (or a clue with no cards, its clock not
-   * started): the clock starts, as ⏱️ Start the countdown does, and the status line says so with ↶ Undo a few seconds, since a
-   * host who drives from the stage may not see it happen. That ↶ Undo takes the clock back while nothing has happened
-   * since (it isn't a step of the game's Undo).
+   * started): the clock starts, as ⏱️ Start the countdown does, and the status line says so with ⏹ Stop the countdown a
+   * few seconds, since a host who drives from the stage may not see it happen. That button takes the clock back while
+   * nothing has happened since (it isn't a step of the game's Undo: Ctrl+Z doesn't, so it isn't called ↶ Undo).
    */
   function clockByClick(): void {
     const s = partner;
@@ -2535,31 +2535,35 @@
     else partnerClock();
     const at = app.live.timer?.startedAt;
     if (s.stage !== 'live' || !at) return;
-    clickSay(CLICK.clockOn, () => {
-      if (partner !== s || s.stage !== 'live' || partnerJudged || app.live.timer?.startedAt !== at) return;
-      app.live.timer = was;
-      s.stage = stage;
-      partners.partnerClockAt = 0;
-      partners.partnerLiveByT = false;
-      announce('Countdown taken back: the cards are handed out again');
-    });
+    clickSay(
+      CLICK.clockOn,
+      () => {
+        if (partner !== s || s.stage !== 'live' || partnerJudged || app.live.timer?.startedAt !== at) return;
+        app.live.timer = was;
+        s.stage = stage;
+        partners.partnerClockAt = 0;
+        partners.partnerLiveByT = false;
+        announce('Countdown stopped: the cards are handed out again');
+      },
+      { label: '⏹ Stop the countdown', title: 'Stops it, as it was before the click: the cards are handed out again' },
+    );
   }
 
   /**
-   * The status line's note for a click on the stage: what to do ("Copy the card to Bob first…"), or what it did with
-   * ↶ Undo. It goes after a few seconds, or once the moment changes. With the controls hidden there's no status line:
+   * The status line's note for a click on the stage: what to do ("Copy the card to Bob first…"), or what it did with a
+   * button that takes it back (`undo`, named by `undoSay`). It goes after a few seconds, or once the moment changes. With the controls hidden there's no status line:
    * a click that did nothing opens the moment's menu at the pointer, the note at its top.
    */
-  let clickNote = $state<{ text: string; undo?: () => void; key: string; n: number } | null>(null);
+  let clickNote = $state<{ text: string; undo?: () => void; undoSay?: { label: string; title: string }; key: string; n: number } | null>(null);
   let clickNotes = 0;
   const noteKey = (): string => `${momentNow}|${partner?.stage ?? ''}`;
-  function clickSay(text: string, undo?: () => void): void {
+  function clickSay(text: string, undo?: () => void, undoSay?: { label: string; title: string }): void {
     if (hideControls) {
       if (!undo) clickMenu(text);
       return;
     }
     const n = ++clickNotes;
-    clickNote = { text, ...(undo ? { undo } : {}), key: noteKey(), n };
+    clickNote = { text, ...(undo ? { undo, ...(undoSay ? { undoSay } : {}) } : {}), key: noteKey(), n };
     announce(text);
     setTimeout(() => clickNote?.n === n && (clickNote = null), undo ? 6000 : toastMs(text));
   }

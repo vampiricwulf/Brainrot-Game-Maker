@@ -524,9 +524,12 @@ try {
     (await stage('[data-slide="answer"]').count()) === 0 && (await flowIs(page, '👁 Reveal answer')),
     'each card copied: a click on the stage starts the clock (“Countdown started” in the status line), the answer still hidden',
   );
-  await note.getByRole('button', { name: '↶ Undo' }).click();
+  await note.getByRole('button', { name: '⏹ Stop the countdown' }).click();
   await stage('.timer').waitFor({ state: 'detached' });
-  assert((await stepButton(panel, '⏱️ Start the countdown (45 s)').count()) === 1, 'its ↶ Undo takes the clock back: the cards are handed out again');
+  assert(
+    (await stepButton(panel, '⏱️ Start the countdown (45 s)').count()) === 1,
+    'its ⏹ Stop the countdown (not ↶ Undo: Ctrl+Z doesn’t take it back) stops the clock: the cards are handed out again',
+  );
 
   // ---------- ⏱️ Start the countdown ----------
   await page.keyboard.press('u');

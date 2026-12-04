@@ -412,7 +412,7 @@
      * What a click on the stage says (what to do, or what it did, with ↶ Undo): the status line shows it a few seconds,
      * over where it says where you are (Play's: see stageclick.ts).
      */
-    clicknote?: { text: string; undo?: () => void } | null;
+    clicknote?: { text: string; undo?: () => void; undoSay?: { label: string; title: string } } | null;
     /** The note didn't fit the status line (cut off with …): Play says it in full at the foot. */
     onclipped?: (text: string) => void;
   } = $props();
@@ -1472,7 +1472,7 @@
         ><span class="nt" bind:this={noteEl}>{clicknote.text}</span>{#if clicknote.undo}<button
             class="small ghost"
             onclick={clicknote.undo}
-            title="Takes it back">↶ Undo</button
+            title={clicknote.undoSay?.title ?? 'Takes it back'}>{clicknote.undoSay?.label ?? '↶ Undo'}</button
           >{/if}</span
       >
     {/if}

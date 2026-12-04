@@ -684,7 +684,7 @@ place, is dropped. The blue button, 👁 Reveal answer, asks first while the car
   played yet" with 📤 Send and start ⏎): only 📤 or Enter sends a card. With a card to copy by hand not 📋 copied yet
   (for who gets it now) the status line says "Copy the card to Bob first (📋 in the 🤝 box), then click again to start
   the clock", and the box's 📋 flash; the next click (or once each is copied, the first) starts the clock, as ⏱ Start
-  the clock does, and the status line says "Countdown started" with ↶ Undo for a few seconds (it takes the clock back
+  the clock does, and the status line says "Countdown started" with ⏹ Stop the countdown for a few seconds (it takes the clock back
   while nothing has happened since). A click within a second of the question says to click again. A clue with no
   cards, its clock not started, starts it the same way. Once the cards are out, until the clock runs out or the clue
   is judged: the check, ✔ Got it / ✘ Missed ▶ reveal. While a steal is on (§8.3), until it's

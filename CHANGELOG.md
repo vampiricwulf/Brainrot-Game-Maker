@@ -40,6 +40,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - `Esc` on a wheel or dice whose score effect isn't given yet asks in the check, as `N` does (about that only), and `Esc` again there goes on without it; it used to only say so in the status line.
 - `R` on a wheel or dice tile before its question asks in the check, as `N` does: spin or roll it first (🎡 Spin! / 🎲 Roll!), wait while it turns, or close it (Show question ▶); `R` again there shows the answer anyway. It used to only say so in the status line, and with the controls hidden in one window it now holds, so nothing shows on stream.
 - Putting a used tile back on the board with points still given for it no longer shows a toast as well: the panel's strip alone says who keeps the points, with ↶ Take them back · Keep them.
+- A click on the stage that starts a 🤝 partner clue's countdown says "Countdown started" with **⏹ Stop the countdown** (it said ↶ Undo, but `Ctrl+Z` never took it back).
 
 ### Fixed
 

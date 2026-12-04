@@ -1012,7 +1012,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      who won). Where it's what the stage itself shows, the click
      does it: a title card, a wheel spins, dice roll, landed board-game dice move the piece, a pop-up's answer, and a
      partner clue's countdown while its cards are handed out with none for a phone (the status line: “Countdown started” with
-     ↶ Undo a few seconds, which takes it back while nothing has happened since). Where no Next is involved it only
+     ⏹ Stop the countdown a few seconds, which takes it back while nothing has happened since: not ↶ Undo, as `Ctrl+Z`
+     doesn't). Where no Next is involved it only
      says what to do: the Final's wagers (who it waits on, never the question), a card to copy by hand not 📋 copied
      yet, a click within a second of a partner clue's question. A slides round's last slide and finishing the Final
      take a second click (“click again”, counted from 0.6 s on); a double-click is one click. The words show in the
