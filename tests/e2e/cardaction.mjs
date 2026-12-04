@@ -7,7 +7,8 @@
 // this computer included), "Nothing private right now" between them, and the audience window never gets one of its
 // messages, nor a card's words. With no phone buzzers, 🪟 Show puts an offered card in the card window, and so it does a
 // standard tile's card (the stream then says "Cat has a private question") and a partner clue's, until the tile closes,
-// with more cards out than the phones' 8 (that limit is the buzzer room's).
+// with more cards out than the phones' 8 (that limit is the buzzer room's). In one window, a slice's button for a 🔒 token
+// says "a token changed".
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -503,6 +504,21 @@ try {
     rounds: [...game.rounds, board],
     worlds: offlineWorlds,
     media: [...media, { id: 'part', name: 'part.wav', mime: 'audio/wav', size: part.length, kind: 'audio' }],
+    // (A 🔒 host-only token, and a wheel whose slice gives one to whoever the spin was for: in one window its button
+    // never says which token, nor how many.)
+    statFields: [{ id: 't_ring', name: 'Cursed ring', type: 'number', start: 0, audience: 'hidden', display: 'counter' }],
+    wheels: [
+      ...game.wheels,
+      {
+        id: 'w_ring',
+        name: 'Ring wheel',
+        spinDurationMs: 300,
+        removeAfterLanding: false,
+        segments: [
+          { id: 'sr', label: 'Ring', color: '#911eb4', weight: 1, actions: [{ id: 'a_ring', do: 'stat', field: 't_ring', op: 'add', amount: 1, who: 'ask' }] },
+        ],
+      },
+    ],
   };
   const offlinePath = resultsPath('card-action-offline.brainrot');
   writeFileSync(offlinePath, await packGame(offline, { ...files, part }));
@@ -585,9 +601,26 @@ try {
     'it is in 🤫 Cards’ Out now (to take back), and nothing went anywhere else',
   );
 
-  // ---------- No phone buzzers, a board round: 🪟 Show a standard tile's card, then a partner clue's ----------
   await solo.keyboard.press('Escape');
   await sleep(600);
+
+  // ---------- One window: a slice's 🔒 token button says "a token changed" ----------
+  await tools2.getByRole('button', { name: '🎡 Wheel' }).click();
+  await solo.getByRole('button', { name: 'Ring wheel', exact: true }).click();
+  const tc2 = solo.locator('[data-tool-controls]');
+  await stepButton(tc2, '🎡 Spin!').click();
+  await tc2.getByText('Who was it for?').waitFor({ timeout: 10000 });
+  const ringButtons = await tc2.getByRole('button', { name: 'a token changed', exact: true }).count();
+  const ringText = await tc2.innerText();
+  assert(
+    ringButtons === 1 && !ringText.includes('Cursed ring'),
+    `one window: a slice’s 🔒 token button says “a token changed”, not its name nor how many (${ringButtons} button(s))`,
+  );
+  await solo.keyboard.press('Escape');
+  await tc2.getByText('Who was it for?').waitFor({ state: 'detached' });
+  await sleep(600);
+
+  // ---------- No phone buzzers, a board round: 🪟 Show a standard tile's card, then a partner clue's ----------
   await tools2.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await leaveAnswer(solo).waitFor();
   await sleep(600);
