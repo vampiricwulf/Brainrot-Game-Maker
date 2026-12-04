@@ -2093,6 +2093,15 @@ describe('One record of what the host showed: shows saved before it (docs/CONSOL
     expect(session.reveals).toEqual(all);
   });
 
+  it('the first item uncovered (its step held no uncovered at all): its Undo covers it again', () => {
+    const { game, session } = oldShow();
+    session.actionLog!.unshift({ id: 'L0', ts: 0, text: 'Uncover a', before: json({ uncovered: null }) });
+    migrateSession(session, game);
+    expect(JSON.parse(session.actionLog![0].before)).toEqual({ 'reveals:items': {} });
+    for (let i = 0; i < 4; i++) undoAction(session, game);
+    expect(session.reveals).toEqual({ 'object:w/rock': false });
+  });
+
   it('a show loaded again changes nothing, and one saved with the record keeps its steps as they are', () => {
     const { game, session } = oldShow();
     migrateSession(session, game);
