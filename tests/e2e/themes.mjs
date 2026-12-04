@@ -644,7 +644,7 @@ try {
   await page.keyboard.press('Shift+F10');
   await menu.waitFor();
   assert(
-    (await menu.innerText()).includes('Plate corners') && (await menu.innerText()).includes('Reset Score plates to Checkers'),
+    (await menu.innerText()).includes('Plate corners') && (await menu.innerText()).includes('Reset Plates to Checkers'),
     'Shift+F10 on a setting opens its menu',
   );
   await page.keyboard.press('Escape');
