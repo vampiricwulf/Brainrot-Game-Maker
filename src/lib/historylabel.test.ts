@@ -320,8 +320,10 @@ describe('step labels', () => {
       icon: '⚖',
       place: { tab: 'play', part: 'rules' },
     });
+    // When the buzzers open is in ⚖ Game rules › Countdown (no longer on the 📱 card): Go there opens the rules.
+    expect(step((g) => (g.settings.buzzArm = 'host'))).toMatchObject({ where: 'Play › Game rules', icon: '⚖', place: { tab: 'play', part: 'rules' } });
     // The ▶ Play screen's other parts: Go there opens it there.
-    expect(step((g) => (g.settings.buzzArm = 'host'))).toMatchObject({ where: 'Play › Phone buzzers', icon: '📱', place: { tab: 'play', part: 'buzzers' } });
+    expect(step((g) => (g.settings.earlyBuzzLock = 500))).toMatchObject({ where: 'Play › Phone buzzers', icon: '📱', place: { tab: 'play', part: 'buzzers' } });
     expect(step((g) => (g.settings.stream = { soonText: 'Soon!' }))).toMatchObject({
       where: 'Play › On stream',
       icon: '📺',
