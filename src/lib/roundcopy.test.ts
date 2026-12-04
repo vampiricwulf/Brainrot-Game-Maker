@@ -408,6 +408,17 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
     expect(migrationKeeps(migrateGame(JSON.parse(plain)), plain)).toBe(false);
   });
 
+  it('a game saved before one plates model too, with nothing it changes: only the stamps change, so it is kept', () => {
+    const saved = JSON.parse(JSON.stringify(migrateGame(newGame()))) as Record<string, unknown>;
+    // (As the app before tokens and one plates model saved it: neither stamp.)
+    delete saved.tokensVersion;
+    delete saved.platesVersion;
+    const plain = JSON.stringify(saved);
+    const game = migrateGame(JSON.parse(plain));
+    expect([game.tokensVersion, game.platesVersion]).toEqual([1, 1]);
+    expect(migrationKeeps(game, plain)).toBe(true);
+  });
+
   it('a game saved with the stamp, and nothing to bring up to date: kept', () => {
     const plain = JSON.stringify(migrateGame(newGame()));
     expect(migrationKeeps(migrateGame(JSON.parse(plain)), plain)).toBe(true);

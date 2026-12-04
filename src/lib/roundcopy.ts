@@ -111,14 +111,17 @@ export function sameContent(a: unknown, b: unknown): boolean {
 
 /**
  * Whether bringing a saved game up to date (migrateGame, given its JSON `plain`, giving `game`) changed nothing its undo
- * history would notice: the same content, key order aside. A game saved before tokens gets only the stamp that says it
- * has them (tokensVersion), which is no change; one with items or currency ticks changes in other ways, so its history
- * starts again.
+ * history would notice: the same content, key order aside. A game saved before tokens, or before one plates model, gets
+ * only the stamps that say it has them (tokensVersion, platesVersion), which is no change; one with items or currency
+ * ticks, or with stats or round lists the plates model changes, changes in other ways, so its history starts again.
  */
 export function migrationKeeps(game: Game, plain: string): boolean {
   if (JSON.stringify(game) === plain) return true;
   const before = JSON.parse(plain) as Record<string, unknown> | null;
-  if (before && typeof before === 'object' && before.tokensVersion === undefined) before.tokensVersion = game.tokensVersion;
+  if (before && typeof before === 'object') {
+    if (before.tokensVersion === undefined) before.tokensVersion = game.tokensVersion;
+    if (before.platesVersion === undefined) before.platesVersion = game.platesVersion;
+  }
   return sameContent(game, before);
 }
 
