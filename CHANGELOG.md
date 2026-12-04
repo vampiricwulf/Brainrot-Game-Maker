@@ -28,6 +28,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
 - 📱 A phone's line under the name says where the player stands all game, from the scores on stream: **Ann · $400 · 2nd of 6** ("tied for 1st of 3"); before the game starts it shows only the name and score (needs the buzzer server deployed again) (8b707db6).
 - 📱 Once a player's ✍ or Final answer is in, their phone says whom it still waits on ("Waiting on Bob & Cat…"), as the Final's wagers do: only players with a phone, not one who answers out loud, on a line of its own so nothing moves as it comes and goes (needs the buzzer server deployed again) (0e0cfc12, 0af07c2b).
+- 📱 The buzzer room can carry each player's result in one place, for older apps too (needs the buzzer server deployed again).
 
 ### Changed
 
@@ -77,6 +78,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 A phone says a wager or answer is in with **📨 Sent** (and "📨 Al sent $300 for your team", "📨 Sent: B"), not ✔, which means right; after a dropped connection it reads "Sending again…" then 📨 Sent (needs the buzzer server deployed again) (767a7ba9, 8d8c8b55).
 - 📱 A phone opened on a link to a game that's gone offers "Join another game", the same button every other end screen has (was "Enter another code") (needs the buzzer server deployed again) (f086e31c).
 - 📱 The buzzer room now knows which phone page each phone runs, so older ones keep working through updates (needs the buzzer server deployed again).
+- A player's right-click menu: a token's name (on its − 1 · ＋ 1 · ✎ Set… line) opens that token's menu in the same place, with ▶ Spend 1, Wear, Give to… and 👁, so the ▶ Spend 1 lines for what they hold are gone from it (in one window the ▶ Spend or use 🔒 Token N lines stay). A game token's plate and the 🏦 chip use the same menu, with the same lines as before.
 
 ### Fixed
 

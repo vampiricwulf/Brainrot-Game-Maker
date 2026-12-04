@@ -43,8 +43,12 @@ export const PHONE_PAGE_MAX = 99;
  * 'choices': a ✍ round's multiple choices (AnswerAsk.choices); phones pick one (PhoneMsg 'answer' with `pick`).
  * 'pass': players may pass on an ordinary buzz-in clue (HostState.pass, PhoneMsg 'pass'); the host hears who passed.
  * 'sheets': each seat's own tokens and stats (HostState.sheets), which only that seat's phones see (PhoneView.sheet).
+ * 'results': each seat's latest result in one field for every kind of ruling (HostState.results, PhoneView.result), with
+ * the fields that came with it: an answer seat's `closed` on its phone (PhoneAnswer.closed), how many seats placed
+ * (PhoneView.final.of) and the seats not in the question (HostState.notIn). The app sends none of them to a room that
+ * doesn't list it (an older room would drop them).
  */
-export const ROOM_FEATURES = ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets'] as const;
+export const ROOM_FEATURES = ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets', 'results'] as const;
 export type RoomFeature = (typeof ROOM_FEATURES)[number];
 
 /**
@@ -348,6 +352,18 @@ export interface HostState {
    * say it's a test ("You were first!", "Ann was first"), not that someone is answering.
    */
   practice?: boolean;
+  /**
+   * Added later ('results'): each seat's latest result, for every kind of ruling (SeatResult: buzz-in, ✍, a Daily
+   * Double, the Final, a partner clue, a 🏅 place…), once the stream shows it; an Undo takes it away. phoneView() gives
+   * each phone its own seat's only. The old fields (`verdicts`, an answer seat's `verdict`, a Daily Double's
+   * `status.seatsText`) still go along, for phone pages from before.
+   */
+  results?: Record<string, SeatResult> | null;
+  /**
+   * Added later ('results'): the seats not in the question on now (a tiebreaker's untied players): their phones say
+   * they're not in this one (PhoneView you.notIn) rather than that they had their go.
+   */
+  notIn?: string[];
 }
 
 /**
@@ -482,6 +498,23 @@ export const VERDICT_EXTRA_MAX = 3;
 export const VERDICT_EXTRA_LEN = 60;
 
 /**
+ * What was ruled on, for a seat's result (SeatResult). Load-bearing: the big line's words go by it (`partner`: "✔ Got it!"
+ * / "✘ Missed"; `place`: the medal) and so does the phone's Daily Double branch, so cleanResult keeps it. The small
+ * line goes by what's on (an answer, a wager, the status), not by the kind. ('question' and 'tiebreak' are taken from
+ * the start, so a pop-up question and the tiebreaker add no protocol.)
+ */
+export const RESULT_KINDS = ['buzz', 'typed', 'dd', 'final', 'partner', 'place', 'question', 'tiebreak'] as const;
+export type ResultKind = (typeof RESULT_KINDS)[number];
+
+/** A seat's latest result (AnswerVerdict widened): what was ruled on, and `key`, which ruling (a new key is new to the phone: one nudge). */
+export interface SeatResult extends AnswerVerdict {
+  kind: ResultKind;
+  key: string;
+}
+/** A result's key at most (characters). */
+export const RESULT_KEY_MAX = 100;
+
+/**
  * A seat's result as the room takes it from the host (HostState.verdicts): whole points, and right or wrong, or a place
  * (1st to 999th) with no right; its `extra` only as short strings, its `key` as a short one. Anything else: none.
  */
@@ -504,6 +537,19 @@ export function cleanVerdict(v: unknown): AnswerVerdict | undefined {
     ...(extra.length ? { extra } : {}),
     ...(typeof x.key === 'string' && x.key && x.key.length <= 100 ? { key: x.key } : {}),
   };
+}
+
+/**
+ * A seat's result as the room takes it from the host (HostState.results): a verdict as cleanVerdict takes it, its kind
+ * one of RESULT_KINDS and its key 1 to RESULT_KEY_MAX characters. Anything else: none.
+ */
+export function cleanResult(v: unknown): SeatResult | undefined {
+  const base = cleanVerdict(v);
+  if (!base) return undefined;
+  const x = v as Record<string, unknown>;
+  const kind = RESULT_KINDS.find((k) => k === x.kind);
+  if (!kind || typeof x.key !== 'string' || !x.key || x.key.length > RESULT_KEY_MAX) return undefined;
+  return { ...base, kind, key: x.key };
 }
 
 /**
@@ -643,6 +689,8 @@ export interface PhoneAnswer {
   pick?: string;
   /** Added later: this seat's verdict, once the stream shows it (AnswerAsk's seats). */
   verdict?: AnswerVerdict;
+  /** Added later ('results'): the host judged this seat's answer (AnswerAsk's seats): it's locked, as if the round were. */
+  closed?: true;
   /** Added later: the host takes words typed and not sent (AnswerAsk.autoSend): send them when time runs out, and at the lock. */
   autoSend?: true;
   /** Added later: what this seat has was sent by a phone by itself, unfinished (SentAnswer.auto), and why. */
@@ -711,9 +759,10 @@ export interface PhoneView {
   /**
    * This phone's player (teams: its team, with member: the name this phone joined it as); null until it has a seat.
    * Teams: out (added later, by the room) with lockedOut: this member had their go on this clue on another team (the
-   * host moved them, or they left it), though this team hasn't answered.
+   * host moved them, or they left it), though this team hasn't answered. notIn (added later, 'results'): this seat isn't
+   * in the question on now (HostState.notIn: a tiebreaker's untied player).
    */
-  you: (Seat & { score: number; lockedOut: boolean; member?: string; out?: boolean }) | null;
+  you: (Seat & { score: number; lockedOut: boolean; member?: string; out?: boolean; notIn?: true }) | null;
   // ---- Added later (optional: an older room leaves them out) ----
   /** The clue is over: who got it (null: not said). */
   done?: { by: { name: string; color: string; you: boolean } | null };
@@ -726,8 +775,11 @@ export interface PhoneView {
   teams?: boolean;
   /** The host is taking wagers (HostState.wager), as this phone should see it. */
   wager?: PhoneWager;
-  /** The game is over (HostState.over): where this phone's seat came, by score (tied: others have the same score). */
-  final?: { place: number; tied?: boolean };
+  /**
+   * The game is over (HostState.over): where this phone's seat came, by score (tied: others have the same score). of
+   * (added later, 'results'): among how many seats (teams: teams).
+   */
+  final?: { place: number; tied?: boolean; of?: number };
   /** This phone may pick its player's colour (HostState.colorPick): `taken`, the other players' colours. */
   colorPick?: { taken: string[] };
   /** Someone else is answering and a buzz from this phone would still get in line behind them (the room adds it). */
@@ -769,6 +821,11 @@ export interface PhoneView {
   statusMine?: true;
   /** Added later: the race is 🔔 Test the buzzers' practice one (HostState.practice). */
   practice?: true;
+  /**
+   * Added later ('results'): this phone's seat's latest result (HostState.results), whatever was ruled on. From a host
+   * from before (no `results`), worked out from its `verdicts` and its answer seat's `verdict`.
+   */
+  result?: SeatResult;
 }
 
 /** PhoneView.rank: "2nd of 6 · $400 behind". */
@@ -888,6 +945,7 @@ export function phoneView(
           score: s.scores[seat.id] ?? 0,
           lockedOut: s.lockedOut.includes(seat.id),
           ...(s.teams && me ? { member: me.name } : {}),
+          ...(s.notIn?.includes(seat.id) ? { notIn: true as const } : {}),
         }
       : null,
     ...doneView(s, seatId),
@@ -912,7 +970,24 @@ export function phoneView(
     ...rankView(s, seat?.id),
     ...(s.shownAnswer ? { shownAnswer: s.shownAnswer } : {}),
     ...(s.practice ? { practice: true as const } : {}),
+    ...resultView(s, seat?.id),
   };
+}
+
+/**
+ * This seat's latest result (PhoneView.result): the host's (HostState.results), or from a host from before (no
+ * `results`), worked out from the old fields: its `verdicts` (a 🏅 place, else a buzz-in verdict), else its answer
+ * seat's `verdict` (a ✍ clue's or the Final's, kind 'typed'). Its key is the one the host gave, else what the phone's
+ * nudge went by before: the clue's caption and words, or the answer round's id. (A Daily Double from a host from before
+ * has none: the status line says how it went.)
+ */
+function resultView(s: HostState, seatId: string | undefined): Pick<PhoneView, 'result'> {
+  if (!seatId) return {};
+  if (s.results) return s.results[seatId] ? { result: { ...s.results[seatId] } } : {};
+  const v = s.verdicts?.[seatId];
+  if (v) return { result: { ...v, kind: v.place ? 'place' : 'buzz', key: v.key ?? `${s.clue?.caption ?? ''} ${s.clue?.text ?? ''}` } };
+  const a = s.answers?.seats.find((x) => x.id === seatId)?.verdict;
+  return a && s.answers ? { result: { ...a, kind: 'typed', key: a.key ?? s.answers.id } } : {};
 }
 
 /** Where a seat stands by score while the game is on (PhoneView.rank): only with two seats or more. */
@@ -966,6 +1041,7 @@ function answerView(
       ...(mine && a.autoSend ? { autoSend: true as const } : {}),
       ...(mine && a.choices?.length ? { choices: a.choices } : {}),
       ...(seat?.verdict ? { verdict: seat.verdict } : {}),
+      ...(seat?.closed ? { closed: true as const } : {}),
       ...(waiting.length ? { waiting } : {}),
     },
   };
@@ -980,14 +1056,16 @@ function finalView(s: HostState, seatId: string | undefined): Pick<PhoneView, 'f
   const mine = s.scores[seatId] ?? 0;
   const others = s.seats.filter((x) => x.id !== seatId).map((x) => s.scores[x.id] ?? 0);
   const top = Math.max(...s.seats.map((x) => s.scores[x.id] ?? 0));
+  // (Among how many: "You came 2nd of 6".)
+  const of = s.seats.length;
   if (s.winner && s.scores[s.winner] === top && mine === top) {
-    if (seatId === s.winner) return { final: { place: 1 } };
+    if (seatId === s.winner) return { final: { place: 1, of } };
     // Tied with the tiebreaker's winner: 2nd, shared with the others they tied with.
     const rest = others.filter((x) => x === mine).length - 1;
-    return { final: { place: 2, ...(rest > 0 ? { tied: true } : {}) } };
+    return { final: { place: 2, ...(rest > 0 ? { tied: true } : {}), of } };
   }
   const tied = others.includes(mine);
-  return { final: { place: 1 + others.filter((x) => x > mine).length, ...(tied ? { tied: true } : {}) } };
+  return { final: { place: 1 + others.filter((x) => x > mine).length, ...(tied ? { tied: true } : {}), of } };
 }
 
 /**

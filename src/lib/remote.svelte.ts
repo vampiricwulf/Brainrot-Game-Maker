@@ -291,6 +291,12 @@ export function roomMembers(seatId: string): TeamMember[] {
 export const roomHasCards = (): boolean => remote.features.includes('cards');
 /** The room this window is in shows each phone its own tokens and stats (an older buzzer server doesn't: none are sent). */
 export const roomHasSheets = (): boolean => remote.features.includes('sheets');
+/**
+ * The room this window is in takes each seat's result for every kind of ruling (HostState.results), and with it an answer
+ * seat's `closed` on its phone, how many seats placed and the seats not in a question (`notIn`): an older buzzer server
+ * would drop them, so none are sent to it (its phones go by the old verdict fields).
+ */
+export const roomHasResults = (): boolean => remote.features.includes('results');
 /** The room this window is in takes card files from this computer now (its server may be off them, or out of budget). */
 export const roomHasFiles = (): boolean => roomHasCards() && remote.features.includes('files');
 

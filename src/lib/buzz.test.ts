@@ -70,7 +70,7 @@ import {
   practiceLine,
   practiceRows,
 } from './buzz';
-import { CARDS_MAX, cleanSheets, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES } from './buzzproto';
+import { CARDS_MAX, cleanSheets, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES, type HostState } from './buzzproto';
 import { lockSeatsHint, phoneSheet, sheetsFor, sheetsOn } from './phonesheet';
 import { newStatField, setShown, setStat } from './toolset';
 import { giveToken, makeUpToken, wearToken } from './tokens';
@@ -699,8 +699,8 @@ describe('hostState (what the buzzer room is told)', () => {
       ['b', 1],
       ['a', 2],
     ]);
-    expect(phoneView(s, 'b').final).toEqual({ place: 1 });
-    expect(phoneView(s, 'a').final).toEqual({ place: 2 });
+    expect(phoneView(s, 'b').final).toEqual({ place: 1, of: 2 });
+    expect(phoneView(s, 'a').final).toEqual({ place: 2, of: 2 });
     // No tie any more (a score fixed later): nothing to settle.
     applyScore(session, game, ['a'], 100, 'x');
     expect('winner' in hostState(game, session, newBuzz(), 0)).toBe(false);
@@ -1174,6 +1174,55 @@ describe('each seat’s latest result on its phone: judged, or 🏅 placed (seat
       a: { delta: 3, place: 1, key: String(at + 1) },
       b: { right: true, delta: 200, extra: ['🎟 +1'] },
     });
+  });
+});
+
+describe('a seat’s result as its phone gets it (phoneView `result`, `closed`, `final.of`)', () => {
+  const base = (over: Partial<HostState> = {}): HostState => ({
+    title: 'T',
+    seats: [
+      { id: 'a', name: 'Ann', color: '#ff0000' },
+      { id: 'b', name: 'Bo', color: '#00ff00' },
+    ],
+    allowNew: false,
+    phase: 'lobby',
+    armId: 1,
+    clue: null,
+    answering: null,
+    lockedOut: [],
+    earlyLockMs: 0,
+    scores: { a: 300, b: 100 },
+    ...over,
+  });
+
+  it('its own seat’s result only, the host’s as it is', () => {
+    const s = base({ results: { a: { kind: 'dd', key: 'b1', right: true, delta: 1000 } } });
+    expect(phoneView(s, 'a').result).toEqual({ kind: 'dd', key: 'b1', right: true, delta: 1000 });
+    expect(phoneView(s, 'b').result).toBeUndefined();
+    expect(phoneView(s, null).result).toBeUndefined();
+  });
+
+  it('from a host from before (no results): its verdicts, then its answer seat’s verdict, with the old nudge keys', () => {
+    const clue = { text: 'Q?', caption: 'Cats · $200' };
+    expect(phoneView(base({ phase: 'closed', clue, verdicts: { a: { right: true, delta: 200 } } }), 'a').result).toEqual({
+      kind: 'buzz',
+      key: 'Cats · $200 Q?',
+      right: true,
+      delta: 200,
+    });
+    expect(phoneView(base({ verdicts: { a: { delta: 3, place: 2, key: 'r1' } } }), 'a').result).toEqual({ kind: 'place', key: 'r1', delta: 3, place: 2 });
+    const answers = { id: 'q1', open: false, seats: [{ id: 'a', closed: true as const, verdict: { right: false, delta: -200 } }] };
+    expect(phoneView(base({ answers }), 'a').result).toEqual({ kind: 'typed', key: 'q1', right: false, delta: -200 });
+    // (A host that sends results: none of its own for this seat is none, whatever the old fields say.)
+    expect(phoneView(base({ answers, results: {} }), 'a').result).toBeUndefined();
+  });
+
+  it('an answer seat judged is closed on its phone; the game’s end says among how many', () => {
+    const answers = { id: 'q1', open: true, seats: [{ id: 'a', closed: true as const }, { id: 'b' }] };
+    expect(phoneView(base({ answers }), 'a').answer).toMatchObject({ open: false, closed: true });
+    expect(phoneView(base({ answers }), 'b').answer).toMatchObject({ open: true });
+    expect(phoneView(base({ answers }), 'b').answer?.closed).toBeUndefined();
+    expect(phoneView(base({ over: true }), 'b').final).toEqual({ place: 2, of: 2 });
   });
 });
 

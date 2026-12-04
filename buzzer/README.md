@@ -208,7 +208,14 @@ its answer until the round closes). Since players can pass: `'pass'` in `welcome
 phone → room `pass`, room → host `passes` and `PhoneView.pass` (a room from before drops the host's `pass` and ignores
 a phone's: its phones show no Pass; a phone page from before shows none either). Since phones say which page they run: `page`
 on a phone's `join` and `new` (its `PHONE_PAGE`, a whole number from 1 to 99; none, or anything else: 1), kept on its
-socket through hibernation, so the room can keep giving a phone page from before the fields it reads after a redeploy.
+socket through hibernation, so the room can keep giving a phone page from before the fields it reads after a redeploy. Since each seat's result is one field for every kind of ruling: `'results'` in
+`welcome.features`, `HostState.results` (per seat: `kind`, one of `buzz`, `typed`, `dd`, `final`, `partner`, `place`,
+`question`, `tiebreak`; `key`, which ruling, up to 100 characters; and a verdict's `right`, `delta`, `place` and
+`extra`), `PhoneView.result` (its own seat's; from a host that sends no `results`, worked out from `verdicts` and its
+answer seat's `verdict`), `closed` on `PhoneView.answer`, `of` on `PhoneView.final` (among how many seats), and
+`HostState.notIn` (seats not in the question on now), passed on as `you.notIn`. An app that doesn't see `'results'`
+sends none of them, and keeps sending the old fields (`verdicts`, an answer seat's `verdict`, the Daily Double's
+`seatsText`) to every room.
 
 ## Fair timing
 

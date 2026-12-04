@@ -186,7 +186,7 @@ describe('host', () => {
       code: 'BCDF',
       protocol: 1,
       serverNow: 10_000,
-      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'gifs', 'choices', 'pass', 'sheets'],
+      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'gifs', 'choices', 'pass', 'sheets', 'results'],
     });
     // 'files' only while the server takes card files (index.ts knows its setting and budget), and with it the
     // server's limits.
@@ -194,7 +194,7 @@ describe('host', () => {
     f.room.hostOpen(true);
     expect(f.host[0]).toMatchObject({
       t: 'welcome',
-      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets'],
+      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets', 'results'],
       limits: { fileBytes: 4 << 20, roomBytes: 12 << 20, roomFiles: 32 },
     });
     g.send({ t: 'state', state: state({ title: 'New' }) });
@@ -605,9 +605,9 @@ describe('seats', () => {
   it('game over: each phone hears where its seat came', () => {
     const g = game({ scores: { a: 300, b: 700, c: 300 }, over: true });
     expect(g.room.saved.state?.over).toBe(true);
-    expect(g.pb.last('view')?.view.final).toEqual({ place: 1 });
-    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, tied: true });
-    expect(g.pc.last('view')?.view.final).toEqual({ place: 2, tied: true });
+    expect(g.pb.last('view')?.view.final).toEqual({ place: 1, of: 3 });
+    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
+    expect(g.pc.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
     g.send({ t: 'state', state: state({ scores: { a: 300, b: 700, c: 300 } }) });
     expect(g.pb.last('view')?.view.final).toBeUndefined();
   });
@@ -615,17 +615,17 @@ describe('seats', () => {
   it('game over after a tiebreaker settled a tie for first: its winner came 1st, the ones it beat share 2nd', () => {
     const g = game({ scores: { a: 700, b: 700, c: 700 }, over: true, winner: 'b' });
     expect(g.room.saved.state?.winner).toBe('b');
-    expect(g.pb.last('view')?.view.final).toEqual({ place: 1 });
-    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, tied: true });
-    expect(g.pc.last('view')?.view.final).toEqual({ place: 2, tied: true });
+    expect(g.pb.last('view')?.view.final).toEqual({ place: 1, of: 3 });
+    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
+    expect(g.pc.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
     // Two tied: the other came 2nd on their own.
     g.send({ t: 'state', state: state({ scores: { a: 700, b: 700, c: 100 }, over: true, winner: 'b' }) });
-    expect(g.pa.last('view')?.view.final).toEqual({ place: 2 });
-    expect(g.pc.last('view')?.view.final).toEqual({ place: 3 });
+    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, of: 3 });
+    expect(g.pc.last('view')?.view.final).toEqual({ place: 3, of: 3 });
     // A winner no longer on top (a score fixed later) counts for nothing: scores rank them.
     g.send({ t: 'state', state: state({ scores: { a: 900, b: 700, c: 700 }, over: true, winner: 'b' }) });
-    expect(g.pa.last('view')?.view.final).toEqual({ place: 1 });
-    expect(g.pb.last('view')?.view.final).toEqual({ place: 2, tied: true });
+    expect(g.pa.last('view')?.view.final).toEqual({ place: 1, of: 3 });
+    expect(g.pb.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
     // Only with `over`, and only a seat in the game.
     expect(cleanState({ ...state(), winner: 'b' })?.winner).toBeUndefined();
     expect(cleanState({ ...state(), over: true, winner: 'zz' })?.winner).toBeUndefined();
@@ -3882,6 +3882,79 @@ describe('verdicts on a buzz-in clue', () => {
       extra: ['🎟 +1'],
     });
     expect(cleanState({ ...state(), answers: answers({ delta: 3, place: 1 }) } as never)?.answers?.seats[0].verdict).toBeUndefined();
+  });
+});
+
+describe('results (one per seat, every kind of ruling)', () => {
+  it('cleanState keeps a result by its kind and key, the game’s seats only, with what changed on the plate as short words', () => {
+    const st = cleanState({
+      ...state(),
+      results: {
+        a: { kind: 'dd', key: 'b7', right: true, delta: 1000, extra: ['🎟 +1', 7, '', 'x'.repeat(200), 'Mario +1', 'more'] },
+        b: { kind: 'party', key: 'b8', right: true, delta: 5 },
+        c: { kind: 'place', key: 'k'.repeat(101), delta: 3, place: 2 },
+        zz: { kind: 'buzz', key: 'b9', right: true, delta: 1 },
+      },
+    });
+    expect(Object.keys(st?.results ?? {})).toEqual(['a']);
+    expect(st?.results?.a).toMatchObject({ kind: 'dd', key: 'b7', right: true, delta: 1000 });
+    expect(st?.results?.a.extra?.length).toBe(3);
+    expect([...st!.results!.a.extra![1]].length).toBeLessThanOrEqual(60);
+    // Every kind there is, 'question' and 'tiebreak' too; one with no key, or not a verdict, is none.
+    for (const kind of ['buzz', 'typed', 'dd', 'final', 'partner', 'question', 'tiebreak'])
+      expect(cleanState({ ...state(), results: { a: { kind, key: 'k', right: false, delta: -200 } } })?.results?.a?.kind).toBe(kind);
+    expect(cleanState({ ...state(), results: { a: { kind: 'place', key: 'k', delta: 3, place: 1 } } })?.results?.a?.place).toBe(1);
+    expect(cleanState({ ...state(), results: { a: { kind: 'buzz', right: true, delta: 1 } } })?.results?.a).toBeUndefined();
+    expect(cleanState({ ...state(), results: { a: { kind: 'buzz', key: 'k', right: true, delta: 1.5 } } })?.results?.a).toBeUndefined();
+    // (None to say is still a host that sends results: kept, so the phones don't go by the old fields.)
+    expect(cleanState({ ...state(), results: {} })?.results).toEqual({});
+    expect(cleanState(state())?.results).toBeUndefined();
+  });
+
+  it('each phone gets its own seat’s result only; taken away when the host’s state no longer has it', () => {
+    const g = game();
+    g.send({ t: 'state', state: state({ results: { a: { kind: 'dd', key: 'b7', right: true, delta: 1000 } } }) });
+    expect(g.pa.last('view')!.view.result).toEqual({ kind: 'dd', key: 'b7', right: true, delta: 1000 });
+    expect(g.pb.last('view')!.view.result).toBeUndefined();
+    g.send({ t: 'state', state: state({ results: {} }) });
+    expect(g.pa.last('view')!.view.result).toBeUndefined();
+  });
+
+  it('with results, the old fields still go to every phone page', () => {
+    const g = game();
+    const answers = { id: 'q1', open: false, seats: [{ id: 'a', closed: true, verdict: { right: true, delta: 200 } }] };
+    g.send({
+      t: 'state',
+      state: state({ answers, verdicts: { b: { right: false, delta: -200 } }, results: { a: { kind: 'typed', key: 'b1', right: true, delta: 200 } } }),
+    });
+    expect(g.pa.last('view')!.view).toMatchObject({ result: { kind: 'typed', key: 'b1' }, answer: { verdict: { right: true, delta: 200 }, closed: true } });
+    // (A host that sends results: Bob's old verdict is still passed on, his result is the host's: none.)
+    expect(g.pb.last('view')!.view.verdict).toEqual({ right: false, delta: -200 });
+    expect(g.pb.last('view')!.view.result).toBeUndefined();
+  });
+
+  it('a host from before (no results): the result comes from its old verdict fields, keyed as the phone’s nudge was', () => {
+    const g = game();
+    g.arm(1, { clue: { text: 'Q?', caption: 'Cats · $200' }, verdicts: { a: { right: false, delta: -200 } } });
+    expect(g.pa.last('view')!.view.result).toEqual({ kind: 'buzz', key: 'Cats · $200 Q?', right: false, delta: -200 });
+    g.send({ t: 'state', state: state({ verdicts: { a: { delta: 3, place: 2, key: 'r1' } } }) });
+    expect(g.pa.last('view')!.view.result).toEqual({ kind: 'place', key: 'r1', delta: 3, place: 2 });
+    const answers = { id: 'q1', open: false, seats: [{ id: 'a', closed: true, verdict: { right: true, delta: 200 } }] };
+    g.send({ t: 'state', state: state({ answers }) });
+    expect(g.pa.last('view')!.view.result).toEqual({ kind: 'typed', key: 'q1', right: true, delta: 200 });
+    expect(g.pb.last('view')!.view.result).toBeUndefined();
+    // (A Daily Double from a host from before: none, its status line says how it went.)
+    g.send({ t: 'state', state: state({ status: { text: 'Ann got the Daily Double', seats: ['a'], seatsText: 'You got it!' } }) });
+    expect(g.pa.last('view')!.view.result).toBeUndefined();
+  });
+
+  it('the seats not in the question: their phones are told; not a seat in the game, none', () => {
+    const g = game();
+    g.send({ t: 'state', state: state({ notIn: ['c', 'zz', 'c'] }) });
+    expect(g.pc.last('view')!.view.you?.notIn).toBe(true);
+    expect(g.pa.last('view')!.view.you?.notIn).toBeUndefined();
+    expect(cleanState({ ...state(), notIn: ['c', 'zz', 'c', 5] })?.notIn).toEqual(['c']);
+    expect(cleanState({ ...state(), notIn: ['zz'] })?.notIn).toBeUndefined();
   });
 });
 

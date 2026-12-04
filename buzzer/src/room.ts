@@ -110,6 +110,7 @@ import {
   cleanAnswer,
   cleanName,
   cleanVerdict,
+  cleanResult,
   cleanSheets,
   CLUE_TEXT_MAX,
   KICK_BLOCK_MS,
@@ -134,6 +135,7 @@ import {
   type RoomToHost,
   type RoomToPhone,
   type Seat,
+  type SeatResult,
   type SentAnswer,
   type SentWager,
   type WagerRefusal,
@@ -2294,6 +2296,19 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
       if (clean) verdicts[k] = clean;
     }
     if (Object.keys(verdicts).length) extra.verdicts = verdicts;
+  }
+  if (isObj(x.results)) {
+    const results: Record<string, SeatResult> = {};
+    for (const [k, v] of Object.entries(x.results)) {
+      // (Any kind of ruling, by its kind and key: the game's seats only.)
+      const clean = ids.has(k) ? cleanResult(v) : undefined;
+      if (clean) results[k] = clean;
+    }
+    extra.results = results;
+  }
+  if (Array.isArray(x.notIn)) {
+    const notIn = [...new Set(x.notIn.filter((id): id is string => typeof id === 'string' && ids.has(id)))];
+    if (notIn.length) extra.notIn = notIn;
   }
   // (Each seat's own tokens and stats: the game's seats only, each row rebuilt, with caps on rows and bytes.)
   const sheets = cleanSheets(x.sheets, [...ids]);
