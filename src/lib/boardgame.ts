@@ -801,7 +801,8 @@ export const SPACE_KINDS: {
     name: 'Question',
     mark: '❓',
     color: '#4363d8',
-    onLand: () => [{ do: 'question', question: textSlide('Write the question here'), answer: textSlide('The answer'), value: 100 }],
+    // (The lander answers it: Who answers is Whoever set it off.)
+    onLand: () => [{ do: 'question', question: textSlide('Write the question here'), answer: textSlide('The answer'), value: 100, answers: 'trigger' }],
   },
   {
     kind: 'skip',

@@ -154,6 +154,12 @@ describe('kinds of board space', () => {
     expect(spaceKindOf(s)).toBeNull();
   });
 
+  it('a Question space asks whoever landed on it (Who answers: Whoever set it off)', () => {
+    const s = newBoardGameRound().spaces[1];
+    applySpaceKind(s, 'question', {});
+    expect(s.onLand).toEqual([expect.objectContaining({ do: 'question', value: 100, answers: 'trigger' })]);
+  });
+
   it('every kind makes a round with nothing to fix', () => {
     const game = withCatalog();
     const shop = newShop(game);
