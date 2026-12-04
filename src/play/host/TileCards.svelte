@@ -38,7 +38,7 @@
   import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
   import { askRecipients, cardsOut, finalRecipients, sendCard, sendCardAgain, sentToText, tbRecipients, tileRecipients, wireId } from '../../lib/sentcards';
-  import { clueName, tbTag } from '../../lib/session';
+  import { askedSaid, clueName, tbTag } from '../../lib/session';
   import { copyText } from '../standings';
   import { canCopyPicture, copyCardPicture, hasPicture } from './cardcopy';
   import { leftLine, sentLine, slowKinds, slowLine } from './cardrow';
@@ -101,7 +101,7 @@
   const older = $derived(room && remote.status === 'online' && !roomHasCards());
   const phones = $derived(new Set(app.live.phones ?? []));
   const where = $derived(
-    final ? finalName(final) : asked ? asked.from : tied ? 'the tiebreaker' : session.currentClue ? clueName(game, session.currentClue) : '',
+    final ? finalName(final) : asked ? askedSaid(asked) : tied ? 'the tiebreaker' : session.currentClue ? clueName(game, session.currentClue) : '',
   );
   const can = $derived(phoneCan(session));
 

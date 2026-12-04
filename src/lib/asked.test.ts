@@ -8,6 +8,7 @@ import {
   applyScore,
   attachGains,
   askedHead,
+  askedSaid,
   askedPosition,
   askedReason,
   askedOnStream,
@@ -166,6 +167,9 @@ describe('a question pop-up is judged like a clue (D4)', () => {
   it('its box head and its points’ words say what asked it, a secret quietly in one window', () => {
     expect(askedHead({ from: 'Riddle cat' }, false)).toBe('❓ Riddle cat: question');
     expect(askedHead({ from: 'Space 5', quiet: '? (secret)' }, false)).toBe('❓ ? (secret): question');
+    // To the players (a phone's caption, a 🤫 card's 📋 copied words): the secret's quiet words, whatever the window.
+    expect(askedSaid({ from: 'Trap of Doom', quiet: '? (secret)' })).toBe('? (secret)');
+    expect(askedSaid({ from: 'Riddle cat' })).toBe('Riddle cat');
     expect(askedHead({ from: 'Space 5', quiet: '? (secret)' }, true)).toBe('❓ Space 5: question');
     expect(askedReason({ from: 'Riddle cat' })).toEqual({ reason: 'Riddle cat · question' });
     expect(askedReason({ from: 'Space 5', quiet: '? (secret)' })).toEqual({ reason: 'Space 5 · question', quiet: '? (secret) · question' });

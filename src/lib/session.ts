@@ -728,6 +728,12 @@ export function logMark(session: Session, e: ScoreEvent): { right: boolean; delt
   return e.clueId && !e.clueId.startsWith('final:') ? clueMarks(session, e.clueId, e.ts)[e.playerId] : undefined;
 }
 
+/**
+ * What asked a question pop-up, as said to the players (their phones' caption, a 🤫 card's 📋 copied words): its quiet
+ * words when that's a secret (a space not shown yet, a 🔒 token: "? (secret)"), in either window.
+ */
+export const askedSaid = (a: Pick<AskedQuestion, 'from' | 'quiet'>): string => a.quiet ?? a.from;
+
 /** A question pop-up's box head, "❓ Riddle cat: question" (in one window, a secret's words: "❓ ? (secret): question"). */
 export const askedHead = (a: Pick<AskedQuestion, 'from' | 'quiet'>, dual: boolean): string => `❓ ${dual ? a.from : (a.quiet ?? a.from)}: question`;
 

@@ -96,6 +96,7 @@ import {
   tiebreakHolds,
   tiedForFirst,
   wagerFromPhone,
+  askedSaid,
   askedSlide,
   askedUp,
   askTag,
@@ -1504,7 +1505,7 @@ export function hostState(
         : asked
           ? {
               text: questionText(askedSlide(asked), session.reveals),
-              caption: [asked.quiet ?? asked.from, asked.value ? formatPoints(asked.value, game.settings.currencySymbol) : ''].filter(Boolean).join(' · '),
+              caption: [askedSaid(asked), asked.value ? formatPoints(asked.value, game.settings.currencySymbol) : ''].filter(Boolean).join(' · '),
             }
           : tb
             ? { text: questionText(shownQuestionSlide(session, tb), session.reveals), caption: 'Tiebreaker' }
