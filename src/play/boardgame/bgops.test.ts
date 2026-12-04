@@ -377,6 +377,12 @@ describe('board game: the host’s moves on the stage', () => {
     const hid = session.actionLog!.at(-1)!;
     expect([stepText(hid, false), stepText(hid, true)]).toEqual(['Space 5: Hide Treasure', 'Space 5: Hide ? (secret)']);
     undoAction(session);
+    // Its landing run too (one step for the space's buttons), in either window.
+    s5.onLand = [hideIt];
+    expect(runSpace(game, session, newLive(), s5, ['c'], 'onLand', true)).toBe('Space 5: Hide ? (secret)');
+    const ranHide = session.actionLog!.at(-1)!;
+    expect([stepText(ranHide, false), stepText(ranHide, true)]).toEqual(['Space 5: Hide Treasure', 'Space 5: Hide ? (secret)']);
+    undoAction(session);
     // Revealing it: its step says so without the name (an Undo hides it again).
     revealSpace(session, round, trap);
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Show ? (secret)');

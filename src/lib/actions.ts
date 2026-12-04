@@ -325,6 +325,15 @@ function itemCard(game: Game, id: string): string | undefined {
   return where && `card ${where.slice(where.lastIndexOf('› Card ') + '› Card '.length)}`;
 }
 
+/**
+ * A button's words for one window's step (its quiet text): describeAction's with `seen`, but a 🙈 Hide of a space is
+ * “Hide ? (secret)”, as setSpaceShown says it: the space is hidden after the step. (Its button's label, before it, may
+ * name a space viewers see.)
+ */
+export function stepWords(game: Game, a: Action, on: ActionOn | undefined, teams: boolean, seen: SpaceSeen): string {
+  return a.do === 'hide' && a.space && spaceRound(game, a.space) ? 'Hide ? (secret)' : describeAction(game, a, on, teams, seen);
+}
+
 /** The board-game round a space is on. */
 function spaceRound(game: Game, id: string): BoardGameRound | undefined {
   return game.rounds.find((r): r is BoardGameRound => r.mode === 'boardgame' && r.spaces.some((x) => x.id === id));

@@ -1,6 +1,6 @@
 // The board-game host's moves, shared by the host panel, the stage and the keyboard shortcuts. Every change is one
 // undoable step.
-import { describeAction, runAction } from '../../lib/actions';
+import { describeAction, runAction, stepWords } from '../../lib/actions';
 import {
   clampSteps,
   currentPlayer,
@@ -116,7 +116,7 @@ export function sendNow(game: Game, session: Session, who: string[], to: { space
 export function spaceActText(game: Game, seen: SpaceSeen, s: BoardSpace, a: Action, on: 'land' | 'pass', teams: boolean): [text: string, quiet: string] {
   // A space named for what it does says it once: “Roll again”, not “Roll again: Roll again”.
   const said = (name: string, what: string) => (name === what ? what : `${name}: ${what}`);
-  return [said(s.name, describeAction(game, a, on, teams)), said(spaceSaid(seen, s, true), describeAction(game, a, on, teams, seen))];
+  return [said(s.name, describeAction(game, a, on, teams)), said(spaceSaid(seen, s, true), stepWords(game, a, on, teams, seen))];
 }
 
 /**
@@ -211,7 +211,7 @@ export function runSpace(
   const [text, quiet] = [false, true].map(
     (h) =>
       `${spaceSaid(seen, space, h)}: ${actsShown(seen, space, run, h)
-        .map((a) => describeAction(game, a, on, ctx.teams, h ? seen : undefined))
+        .map((a) => (h ? stepWords(game, a, on, ctx.teams, seen) : describeAction(game, a, on, ctx.teams)))
         .join(', ')}`,
   );
   const go = () =>
