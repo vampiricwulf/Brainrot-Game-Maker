@@ -62,8 +62,17 @@ The address is saved on this computer. A game exported as a web page keeps the s
 When a new version of the app comes out, get the new files and run `npx wrangler deploy` in the `buzzer` folder again
 (and `npm ci` first if it's a fresh download). Avoid doing it in the middle of a game: phones reconnect by themselves,
 but a buzz could be lost. Some fixes are in the server itself, so they reach phones only once it's deployed again (the
-changelog says so on their line): for example, an older server drops empty token lists, so a phone's **Your tokens**
+changelog says so on their line): for example, an older server drops empty token lists, so a phone's **Your sheet**
 can vanish from everyone's phone when the only player holding a token drops out or spends it.
+
+### Phone pages and versions
+
+Phones and the app keep working across a deploy in either order. Each phone page tells the room which version it is
+(`PHONE_PAGE` in `src/lib/buzzproto.ts`), so a phone still showing the page from before keeps getting what it reads
+until it reloads; and an app newer than the server sends the older fields too, so phones on an older server still show
+each result. A phone shows a newer feature (for example one result line for every ruling, the Daily Double's "✔ Right!
++$1,000") only once the server is deployed again. So after you update the app, deploy the server again too: until
+then, the phones keep today's page and its lines.
 
 ## Let GitHub publish it for you
 

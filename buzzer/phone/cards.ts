@@ -111,10 +111,10 @@ export function cardsLine(fresh: Pick<PhoneCard, 'team' | 'shared'>[]): string {
   return n === 1 ? `A card only ${who} can see` : `${n} cards only ${who} can see`;
 }
 
-/** Cards sent to this seat before this phone took it (or joined the team, or was moved onto it): it isn't shown them. */
+/** Cards sent to this player before this phone took them (or joined the team, or was moved onto it): it isn't shown them. */
 export function lateLine(n: number, team: boolean): string {
   if (!n) return '';
-  const where = team ? 'your team' : 'your seat';
+  const where = team ? 'your team' : 'you';
   return n === 1
     ? `A card went to ${where} before this phone joined. Ask the host to send it again.`
     : `${n} cards went to ${where} before this phone joined. Ask the host to send them again.`;

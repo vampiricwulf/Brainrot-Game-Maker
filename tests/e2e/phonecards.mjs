@@ -871,13 +871,13 @@ try {
 
   // ---------- A phone seated after the card went out ----------
   h.send({ t: 'kick', seatId: 'b', block: false });
-  await bob.getByRole('heading', { name: 'The host freed your seat' }).waitFor();
+  await bob.getByRole('heading', { name: 'The host freed your name' }).waitFor();
   assert(!(await bob.locator('.card').count()), 'a phone that loses its seat drops its cards');
   const dee = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }).then((c) => c.newPage());
   dee.on('pageerror', (e) => errors.push(`[dee] ${e.message}`));
   await dee.goto(`${base}/${room.code}`);
   await dee.getByRole('button', { name: 'Bob', exact: true }).click();
-  await dee.locator('#cards-late').getByText('A card went to your seat before this phone joined. Ask the host to send it again.').waitFor();
+  await dee.locator('#cards-late').getByText('A card went to you before this phone joined. Ask the host to send it again.').waitFor();
   assert(
     !(await dee.locator('.card').count()) && (await dee.locator('#buzz').isVisible()),
     'a phone that took the seat after the card went out is told it missed one, and gets nothing of it',
@@ -1027,14 +1027,14 @@ try {
     };
   });
   await ann.locator('#answer-send').tap();
-  await ann.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await ann.locator('#answer-state').getByText('📨 Sent').waitFor();
   assert(
     grown.lines === 3 && grown.whole && grown.send,
     `three lines typed (Enter on a phone starts a line): the box shows them all and Send answer stays in sight (${JSON.stringify(grown)})`,
   );
   assert(
     send.y >= 0 && send.y + send.height <= 640 && spot > 0 && (await clueAt(ann)) === spot && !(await more.isHidden()),
-    `with the answer box: Send answer in sight, and “✔ Sent” leaves the place in the question (${spot} → ${await clueAt(ann)})`,
+    `with the answer box: Send answer in sight, and “📨 Sent” leaves the place in the question (${spot} → ${await clueAt(ann)})`,
   );
   if (process.env.SCREENSHOTS) {
     await ann.setViewportSize({ width: 390, height: 844 });
@@ -1042,7 +1042,7 @@ try {
     await ann.screenshot({ path: `${process.env.SCREENSHOTS}/phone-answer-3-lines.png` });
     await ann.setViewportSize({ width: 390, height: 760 });
   }
-  // Multiple choice under it: the line a tap brings (“✔ Sent: B…”) never fits the question again, so the buttons stay
+  // Multiple choice under it: the line a tap brings (“📨 Sent: B…”) never fits the question again, so the buttons stay
   // under the finger for the next tap.
   hostState({
     answers: {
@@ -1067,9 +1067,9 @@ try {
     );
   const untapped = await pickTops();
   await picks.nth(1).tap();
-  await ann.locator('#answer-state').getByText('✔ Sent: B').waitFor();
+  await ann.locator('#answer-state').getByText('📨 Sent: B').waitFor();
   const tapped = await pickTops();
-  assert(tapped === untapped, `a long question over multiple choice: “✔ Sent: B” leaves the buttons where they were (${untapped} → ${tapped})`);
+  assert(tapped === untapped, `a long question over multiple choice: “📨 Sent: B” leaves the buttons where they were (${untapped} → ${tapped})`);
   // A question of three lines over four choices on a small phone: smaller, and whole (no ▼ More over its last line).
   await ann.setViewportSize({ width: 320, height: 568 });
   const threeLines = 'Which of these cities\nis the capital\nof Australia?';
@@ -1311,12 +1311,12 @@ try {
     `an answer typed but not sent: “Not sent yet…”, in amber (${typedAnswer.join(', ')})`,
   );
   await cat.keyboard.press('Enter');
-  await cat.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await cat.locator('#answer-state').getByText('📨 Sent').waitFor();
   assert(
     h.got.some((m) => m.t === 'answer' && m.seatId === 'c' && m.text === 'Poodle') && !(await cat.getByText('SECRET-zq').isVisible()),
     'a ✍ box opening on a laptop takes the keys from a covered card: “Poodle” and Enter send it, and the card stays covered',
   );
-  // An edit not sent yet says so in amber, not in the green of “✔ Sent”.
+  // An edit not sent yet says so in amber, not in the green of “📨 Sent”.
   await cat.keyboard.type(', Beagle');
   const unsentAnswer = await colour(cat, 'answer-state');
   assert(
@@ -1325,7 +1325,7 @@ try {
   );
   await cat.keyboard.press('Enter');
   // (The box holds the words: the line says it's in without saying them again.)
-  await cat.locator('#answer-state').getByText('✔ Sent. You can change it until the host shows the answer.', { exact: true }).waitFor();
+  await cat.locator('#answer-state').getByText('📨 Sent. You can change it until the host shows the answer.', { exact: true }).waitFor();
   // (A phone reloaded mid-clue: nothing tapped since, so the browser would ring what the page gives the keys to.)
   await ann.reload();
   await ann.locator('#answer-form').waitFor();
@@ -1389,8 +1389,8 @@ try {
   assert(
     sentAgain[0] === 'You can change it until the question shows. Waiting on Ann…' &&
       sentAgain[1] !== 'rgb(255, 210, 122)' &&
-      (await cat.locator('#wager-send').innerText()) === '✔ Sent',
-    `the amount sent typed back: the quiet “✔ Sent” again, and the line under it quiet too (${sentAgain.join(', ')})`,
+      (await cat.locator('#wager-send').innerText()) === '📨 Sent',
+    `the amount sent typed back: the quiet “📨 Sent” again, and the line under it quiet too (${sentAgain.join(', ')})`,
   );
   // The question: the answer box takes the keys from the wager box; Ann (on paper) sees her wager locked over her card.
   hostState({
@@ -1415,7 +1415,7 @@ try {
   );
   await cat.keyboard.type('Neil Armstrong');
   await cat.keyboard.press('Enter');
-  await cat.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await cat.locator('#answer-state').getByText('📨 Sent').waitFor();
   hostState({ answers: { id: 'fin1a', open: false, seats: [{ id: 'c' }] } });
   await cat.locator('#card-status-big').getByText('Answers locked').waitFor();
   const finalLocked = await overCard(cat);
@@ -1423,6 +1423,16 @@ try {
     finalLocked.small === 'Your wager: 300 · Yours: “Neil Armstrong”' && finalLocked.keys === 'cover',
     `the Final’s answer up: over the card “Answers locked” with the wager and the answer, the keys on its Click to see (${JSON.stringify(finalLocked)})`,
   );
+  // The reveals: Ann has no answer to show (she answers out loud), and how it went shows over her card, green, over her
+  // wager (not “Wager locked” while her phone buzzes); with the result gone, “Wager locked” again.
+  hostState({ results: { a: { kind: 'final', key: 'final:fin1:1', right: true, delta: 500 } } });
+  await ann.locator('#card-status.right #card-status-big').getByText('✔ Right! +⁠500', { exact: true }).waitFor();
+  assert(
+    (await ann.locator('#card-status-small').innerText()) === 'Your wager: 500',
+    'the Final’s reveal with no answer of hers: “✔ Right! +500” (green) over her card, her wager under it',
+  );
+  hostState({ results: undefined });
+  await ann.locator('#card-status-big').getByText('Wager locked', { exact: true }).waitFor();
   // A Daily Double's question up (the buzzers stay out): over Ann's “You're answering!” and over the card in Cat's
   // buzzer's place, as on any clue; a long one fits on a small phone, a big one and one on its side, nothing sideways.
   const ddQuestion = 'This meme dog, a Shiba Inu with a sideways look, became a coin, a hundred stickers and a word. '.repeat(3) + 'Name it.';
@@ -1475,11 +1485,11 @@ try {
   await cat.setViewportSize({ width: 1280, height: 800 });
   // The end: where you came is said as one sentence.
   hostState({ over: true, wager: null, answers: null, clue: null, cards: null, status: undefined });
-  await big(ann).getByText('You came 1st').waitFor();
+  await big(ann).getByText('You came 1st of 3', { exact: true }).waitFor();
   const came = { live: await ann.locator('#live').textContent(), name: await ann.locator('#buzz').getAttribute('aria-label') };
   assert(
-    came.live === 'You came 1st with 4,321 🎉.' && came.name === came.live,
-    `the end: “You came 1st with 4,321 🎉.”, one sentence (${JSON.stringify(came)})`,
+    came.live === 'You came 1st of 3 with 4,321 🎉.' && came.name === came.live,
+    `the end: “You came 1st of 3 with 4,321 🎉.”, one sentence (${JSON.stringify(came)})`,
   );
 
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

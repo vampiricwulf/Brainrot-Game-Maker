@@ -243,7 +243,7 @@ try {
     p
       .waitForFunction(
         (t) =>
-          ['buzz-big', 'card-status-big'].some(
+          ['buzz-big', 'buzz-small', 'card-status-big', 'card-status-small'].some(
             (id) => document.getElementById(id)?.textContent === t && !!document.getElementById(id)?.getClientRects().length,
           ),
         t,
@@ -398,7 +398,10 @@ try {
   // ---------- Judged, the answer, back to the board ----------
   await panel.getByRole('button', { name: /✔ Got it/ }).click();
   await panel.locator('[data-judged]').waitFor();
-  assert(await says(al, '✔ Got it! Green +$200 · Red +$100'), 'judged: “✔ Got it! Green +$200 · Red +$100”');
+  assert(
+    (await says(al, '✔ Got it! +⁠$100')) && (await says(al, '✔ Got it! Green +$200 · Red +$100')) && (await says(gus, '✔ Got it! +⁠$200')),
+    'judged: each team’s own share over “✔ Got it! Green +$200 · Red +$100”, in green: “✔ Got it! +$100” on Al’s (Red), “✔ Got it! +$200” on Gus’s (Green, over its card)',
+  );
   await host.keyboard.press('r');
   await host.keyboard.press('Escape');
   assert(await until(() => !last()?.cards), 'back on the board: no card in the room’s state');

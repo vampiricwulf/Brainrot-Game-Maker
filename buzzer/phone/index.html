@@ -49,7 +49,7 @@
         <p id="seats-note" class="note"></p>
         <div id="seat-list"></div>
         <button id="new-btn" class="seat new" hidden>＋ I'm new</button>
-        <p id="host-away" class="note" hidden>The host isn't connected right now.</p>
+        <p id="host-away" class="note" hidden>The host’s connection dropped: waiting for them…</p>
       </section>
 
       <section id="s-new" hidden>
@@ -111,7 +111,7 @@
           <!-- (What it's for is over it already: "Daily Double — you're up!", or the Final's name.) Score and max over the box. -->
           <!-- The host's countdown, while it runs ("⏱️ 12 s left"; main.ts drawClock). -->
           <p id="wager-clock" class="clock" hidden></p>
-          <label for="wager-in" id="wager-label">Your wager (only the host sees it)</label>
+          <label for="wager-in" id="wager-label">Your wager (shown on stream if the host shows it)</label>
           <p id="wager-info" class="note"></p>
           <input id="wager-in" type="number" inputmode="numeric" min="0" step="1" autocomplete="off" enterkeyhint="send" aria-describedby="wager-info" />
           <p id="wager-err" class="err" role="alert"></p>
@@ -139,6 +139,9 @@
           <!-- Desktop only (the hints with the "desk" class): the keys. -->
           <p id="answer-keys" class="note desk">Enter sends · Shift+Enter for a new line</p>
           <p id="answer-state" class="note"></p>
+          <!-- This seat's answer in: whom the answer still waits on ("Waiting on Bob & Cat…", names only). -->
+          <!-- (Its line is kept while the box is up, empty or not: hidden only with choices.) -->
+          <p id="answer-wait" class="note"></p>
         </form>
         <button id="buzz" type="button"><span id="buzz-big"></span><span id="buzz-small"></span></button>
         <!-- An ordinary buzz-in clue: pass on it ("I won't buzz on this one"), or take the pass back (main.ts renderPass). -->
@@ -148,12 +151,12 @@
           <p id="me" dir="auto"></p>
           <!--
             This seat's own tokens, when the game has any (PhoneView.sheet, on every seated phone, empty too): one line
-            ("🎟 3 · ⛑ Helmet"), and Your tokens, the whole list (#sheet-box). While the buzzers are open only the line
+            ("🎟 3 · ⛑ Helmet", or what's in it, "Stats · The game’s tokens"), and Your sheet, the whole list (#sheet-box). While the buzzers are open only the line
             shows (main.ts drawSheet).
           -->
           <div id="sheet" hidden>
             <span id="sheet-line" dir="auto"></span>
-            <button id="sheet-btn" type="button" class="link" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-box">Your tokens</button>
+            <button id="sheet-btn" type="button" class="link" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-box">Your sheet</button>
           </div>
           <button id="color-btn" type="button" class="link" aria-expanded="false" aria-controls="colors" hidden>🎨 Change your color</button>
           <div id="colors" role="group" aria-label="Pick your color" hidden></div>
@@ -174,12 +177,12 @@
           The buzzer shows the color as it moves; OK, or a tap off it (on #any-back), sends it; Cancel or Esc doesn't.
         -->
         <!--
-          Your tokens: the seat's tokens (and how many are worn), its stats, then the game's tokens everyone sees. Close,
+          Your sheet: the seat's tokens (and how many are worn), its stats, then the game's tokens everyone sees. Close,
           Esc or a tap off it shuts it; so do the buzzers opening.
         -->
         <div id="sheet-back" hidden></div>
         <div id="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" hidden>
-          <h2 id="sheet-title">Your tokens</h2>
+          <h2 id="sheet-title">Your sheet</h2>
           <ul id="sheet-list" class="sheet-rows" dir="auto"></ul>
           <h3 id="sheet-game-title" hidden>The game</h3>
           <ul id="sheet-game" class="sheet-rows" dir="auto" aria-labelledby="sheet-game-title" hidden></ul>

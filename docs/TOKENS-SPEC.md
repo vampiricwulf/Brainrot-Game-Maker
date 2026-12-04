@@ -274,7 +274,9 @@ A facade every UI file uses. The UI never branches on what a token used to be.
   ("Nothing yet") from the start. An older room drops all-empty sheets, so this needs the buzzer server redeployed.
 - Add `phonesheet.ts` to `FILES` in `visibility.guard.test.ts`, and a sentinel test: no host-only token's or stat's name
   ever appears in `hostState().sheets`, and phone A never receives B's sheet (`room.test.ts`).
-- **Phone page**: a one-line summary under `#me` ("🎟 3 · 🪙 12 · ⛑ Helmet ×2") and a "Your tokens" button that opens a
+- **Phone page** (renamed since: the phone's "Your tokens" is now **"Your sheet"**, "Your team’s sheet" on a team, and
+  with no token to sum up the line names what's inside, "Stats · The game’s tokens", or hides: CONSOLIDATION-SPEC E4):
+  a one-line summary under `#me` ("🎟 3 · 🪙 12 · ⛑ Helmet ×2") and a "Your tokens" button that opens a
   modal like `#any` with the full list (tokens, worn counts, stats, then "The game"). Built with `textContent`
   only; helpers `sheetSummary` and `sheetRowText` in `buzzer/phone/lines.ts`, tested in `lines.test.ts`. Hidden when
   `v.sheet` is absent: the room sends every seated phone a sheet, an empty one too, whenever the host sends sheets

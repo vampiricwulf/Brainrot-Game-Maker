@@ -192,10 +192,10 @@ try {
     (await answersBox.locator('[data-answer-in]', { hasText: 'Player 1 …' }).count()) === 1 && !(await hostPanelIn(host).innerText()).includes('line one'),
     'typed and not sent: nothing reaches the host while the answers are open',
   );
-  // ⬛ Cover (K): the answers wait. The box goes (its words kept, none sent), the phone says "Paused", and the host hears
+  // ⬛ Cover (K): the answers wait. The box goes (its words kept, none sent), the phone says the card's words ("Be right back"), and the host hears
   // the phones wait; taken off, the box comes back with the words.
   await host.keyboard.press('k');
-  await p1.locator('#buzz-big').getByText('Paused').waitFor();
+  await p1.locator('#buzz-big').getByText('Be right back').waitFor();
   await toastsIn(host).filter({ hasText: '⏸ Phones paused under the cover' }).waitFor();
   await sleep(500);
   assert(
@@ -329,7 +329,7 @@ try {
   assertEq(await stageH(), before, 'the stage keeps its size with the ⏱️ in the row');
   // Send answer after it went by itself: the player's own now, the ⏱️ gone (the room's view and the host's chip).
   await p2.getByRole('button', { name: 'Send answer' }).click();
-  await p2.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await p2.locator('#answer-state').getByText('📨 Sent').waitFor();
   await until(async () => !(await chip2.innerText()).includes('⏱') && (await chip2.innerText()).includes('✔'), { timeout: 5_000 });
   assert(!/⏱|sent by itself|unfinished/.test((await chip2.getAttribute('title')) ?? ''), 'sent as their own: no ⏱️ on the host’s chip or its title');
   // (Edited and not sent: the answer sent on purpose stays.)
@@ -448,7 +448,7 @@ try {
   await p1.getByLabel(/Your answer/).fill('Tralaler');
   await p2.getByLabel(/Your answer/).fill('Bombardiro');
   await p2.getByRole('button', { name: 'Send answer' }).click();
-  await p2.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await p2.locator('#answer-state').getByText('📨 Sent').waitFor();
   await mainButton(host, '👁 Reveal answer').click();
   // (Its think clock still running, an answer not in: the check asks first.)
   await goOnCheck(host, { ready: true }).waitFor();

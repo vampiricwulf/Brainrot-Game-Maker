@@ -93,6 +93,7 @@ import {
   EMBED_SITES,
   isFileId,
   MAX_PHONES,
+  PHONE_PAGE_MAX,
   MEMBER_NAME_MAX,
   ROOM_FILES_MAX,
   WAGER_MAX,
@@ -109,8 +110,10 @@ import {
   cleanAnswer,
   cleanName,
   cleanVerdict,
+  cleanResult,
   cleanSheets,
   CLUE_TEXT_MAX,
+  COVER_TEXT_MAX,
   KICK_BLOCK_MS,
   type AnswerAsk,
   type AutoSent,
@@ -133,6 +136,7 @@ import {
   type RoomToHost,
   type RoomToPhone,
   type Seat,
+  type SeatResult,
   type SentAnswer,
   type SentWager,
   type WagerRefusal,
@@ -359,6 +363,11 @@ export interface PhoneSaved {
   rtts?: number[];
   /** The id its browser sent with a join or a request to join (kept for kicks). */
   device?: string;
+  /**
+   * Added later: the phone page's version it sent with a join or a request to join (PHONE_PAGE, a whole number from 1
+   * to PHONE_PAGE_MAX; none: a page from before, read as 1), so the room gives it only what it reads.
+   */
+  page?: number;
   /** Its address (CF-Connecting-IP; kept for kicks and floods). */
   ip?: string;
   /** It connected from an address that flooded a moment ago: it may only take back a seat it holds (see floods). */
@@ -1325,6 +1334,15 @@ export class Room {
       p.device = m.device;
       this.deps.savePhone(strip(p));
     }
+    // (The page's version, as it says it: a page from before says none, read as 1.)
+    if (m.t === 'join' || m.t === 'new') {
+      const page = pageOf(m.page);
+      if ((p.page ?? 1) !== page) {
+        if (page > 1) p.page = page;
+        else delete p.page;
+        this.deps.savePhone(strip(p));
+      }
+    }
     switch (m.t) {
       case 'join':
         if (typeof m.seatId !== 'string' || (m.token !== undefined && typeof m.token !== 'string') || (m.name !== undefined && typeof m.name !== 'string'))
@@ -2019,6 +2037,11 @@ export class Room {
       ...(teams ? { teams: true } : {}),
     } satisfies RoomToPhone);
     const by = teams ? this.answeringBy() : null;
+    /**
+     * Seats with a phone (taken: also while their phone is away for a moment; teams: with a member; or whose answer is
+     * in): the only ones a phone's answer box says it still waits on (a player answering out loud never sends).
+     */
+    const phoned = new Set([...Object.keys(this.s.tokens), ...members.map(([, m]) => m.seatId), ...Object.keys(this.s.answers?.seats ?? {})]);
     /** The phones here now that a current card was sent to but that are late for it (a new phone for the seat…). */
     const cardsLate: CardLate[] = [];
     for (const p of this.phones.values()) {
@@ -2064,7 +2087,7 @@ export class Room {
             cardsLate.push({ id, seatId: p.seatId, ...(me ? { member: me.id, by: me.name } : {}) });
         const pass = this.passView(p);
         const view = {
-          ...phoneView(st, p.seatId, me, by, sent, late, typed, ansHidden, cards),
+          ...phoneView(st, p.seatId, me, by, sent, late, typed, ansHidden, cards, phoned, p.page ?? 1),
           hostHere: this.hostHere,
           ...(canQueue ? { canQueue: true } : {}),
           ...(pass ? { pass } : {}),
@@ -2134,6 +2157,8 @@ export class Room {
 
 /** How a phone lost its seat to the host: taken back (kick, with a block) or freed for its player's other phone. */
 type Kicked = 'kicked' | 'freed';
+/** The phone page's version a phone said (PhoneMsg `page`): a whole number from 1 to PHONE_PAGE_MAX, else 1. */
+export const pageOf = (v: unknown): number => (Number.isSafeInteger(v) && (v as number) >= 1 && (v as number) <= PHONE_PAGE_MAX ? (v as number) : 1);
 const kickedMsg = (k: Kicked): RoomToPhone => (k === 'freed' ? { t: 'kicked', freed: true } : { t: 'kicked' });
 
 const strip = (p: Phone): PhoneSaved => ({
@@ -2143,8 +2168,25 @@ const strip = (p: Phone): PhoneSaved => ({
   ...(p.pendingName !== undefined ? { pendingName: p.pendingName } : {}),
   ...(p.rtts?.length ? { rtts: p.rtts } : {}),
   ...(p.device ? { device: p.device } : {}),
+  ...(p.page && p.page > 1 ? { page: p.page } : {}),
   ...(p.ip ? { ip: p.ip } : {}),
   ...(p.flooded ? { flooded: true } : {}),
+});
+
+/**
+ * A phone as its socket kept it (what strip() saved), read back when the room wakes from hibernation: every field
+ * strip() keeps, each only when it's the right kind, so a phone on a page from 2 on still gets only what it reads.
+ */
+export const unstrip = (a: PhoneSaved): PhoneSaved => ({
+  conn: a.conn,
+  seatId: a.seatId,
+  ...(typeof a.member === 'string' ? { member: a.member } : {}),
+  ...(a.pendingName !== undefined ? { pendingName: a.pendingName } : {}),
+  ...(Array.isArray(a.rtts) ? { rtts: a.rtts } : {}),
+  ...(typeof a.device === 'string' ? { device: a.device } : {}),
+  ...(pageOf(a.page) > 1 ? { page: pageOf(a.page) } : {}),
+  ...(typeof a.ip === 'string' ? { ip: a.ip } : {}),
+  ...(a.flooded === true ? { flooded: true } : {}),
 });
 
 // ---- checking untrusted messages ----
@@ -2237,6 +2279,7 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
   if (x.colorPick === true) extra.colorPick = true;
   if (x.answerShown === true) extra.answerShown = true;
   if (x.held === true) extra.held = true;
+  if (typeof x.cover === 'string' && x.cover.trim()) extra.cover = clip(x.cover.trim(), COVER_TEXT_MAX);
   if (x.practice === true) extra.practice = true;
   if (typeof x.shownAnswer === 'string' && x.shownAnswer.trim()) extra.shownAnswer = clipUnits(x.shownAnswer.trim(), CLUE_TEXT_MAX);
   if (isObj(x.answers) && typeof x.answers.id === 'string' && x.answers.id && x.answers.id.length <= 100 && Array.isArray(x.answers.seats)) {
@@ -2272,6 +2315,19 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
     }
     if (Object.keys(verdicts).length) extra.verdicts = verdicts;
   }
+  if (isObj(x.results)) {
+    const results: Record<string, SeatResult> = {};
+    for (const [k, v] of Object.entries(x.results)) {
+      // (Any kind of ruling, by its kind and key: the game's seats only.)
+      const clean = ids.has(k) ? cleanResult(v) : undefined;
+      if (clean) results[k] = clean;
+    }
+    extra.results = results;
+  }
+  if (Array.isArray(x.notIn)) {
+    const notIn = [...new Set(x.notIn.filter((id): id is string => typeof id === 'string' && ids.has(id)))];
+    if (notIn.length) extra.notIn = notIn;
+  }
   // (Each seat's own tokens and stats: the game's seats only, each row rebuilt, with caps on rows and bytes.)
   const sheets = cleanSheets(x.sheets, [...ids]);
   if (sheets) extra.sheets = sheets;
@@ -2300,7 +2356,15 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
       const got = Number.isSafeInteger(w.got) && (w.got as number) > 0 ? (w.got as number) : undefined;
       wseats.push({ id: w.id, max, ...(a !== undefined ? { amount: a } : {}), ...(w.fromHost === true ? { fromHost: true } : {}), ...(got ? { got } : {}) });
     }
-    extra.wager = { id: x.wager.id, kind: x.wager.kind, open: x.wager.open === true, ...(x.wager.limit === true ? { limit: true } : {}), seats: wseats };
+    extra.wager = {
+      id: x.wager.id,
+      kind: x.wager.kind,
+      open: x.wager.open === true,
+      ...(x.wager.limit === true ? { limit: true } : {}),
+      seats: wseats,
+      // (Only a Daily Double's, and only as 'question': WagerAsk.shows.)
+      ...(x.wager.kind === 'dd' && x.wager.shows === 'question' ? { shows: 'question' as const } : {}),
+    };
   }
   return {
     title: clip(x.title, TITLE_MAX),

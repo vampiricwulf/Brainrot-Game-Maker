@@ -8,7 +8,9 @@
  * Dead sockets: a phone back from the background (or a buzz the room doesn't answer) checks the connection with a ping
  * ("Checking connection…") and starts again if no pong comes back in a couple of seconds. A press the room hasn't
  * answered is kept and sent again once back in the seat, if the buzzers are still open for that arm; otherwise the
- * phone says it didn't get through. One socket at a time: a new one replaces the old, whose events are ignored.
+ * phone says it didn't get through. A wager or an answer the room hasn't answered goes once more too ("Sending
+ * again…"), if its round is still open and nobody has put in a newer one meanwhile. One socket at a time: a new one
+ * replaces the old, whose events are ignored.
  *
  * Wagers: while the host takes them (a Daily Double, a Final), the player's own box replaces the buzzer; what they send
  * goes to the host only. Their view says what's in (and once locked, what was locked in). The same for a ✍ clue's
@@ -29,6 +31,7 @@ import {
   foldLines,
   isRoomCode,
   MAX_PHONES,
+  PHONE_PAGE,
   ROOM_ALPHABET,
   SETTING_UP,
   STARTS_SOON,
@@ -51,17 +54,24 @@ import {
   HOST_AWAY_SAY_MS,
   hadGoLine,
   hostAwayLine,
+  inLine,
   money,
   ordinal,
   passButton,
   passedLines,
   rankLine,
+  sheetGist,
   sheetRowText,
   sheetSummary,
+  standing,
   holderMark,
   verdictClass,
   verdictLine,
   waitingLine,
+  resultKey,
+  ddResultLine,
+  notInLine,
+  placeLines,
 } from './lines';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -178,6 +188,18 @@ let wagerErr = '';
 let wagerFor = '';
 /** A wager sent that the room hasn't answered yet. */
 let wagerSending = false;
+/**
+ * The last wager and answer this phone sent (its seat, round and what went) that the room hasn't answered yet, the
+ * socket they went on, and what this seat's round showed when they went (`seen`): if that connection drops, each goes
+ * once more on the new one (resendPending), unless it got there, or someone else has put in a newer one since.
+ */
+let pendingWager: { seat: string; id: string; amount: number; seen: string; on: WebSocket | null } | null = null;
+let pendingAnswer: { seat: string; id: string; text?: string; pick?: string; seen: string; on: WebSocket | null } | null = null;
+/** A wager or answer going again after a dropped connection: its line says "Sending again…" until the room answers. */
+let wagerAgain = false;
+let answerAgain = false;
+/** A wager or answer that couldn't go again: its round closed while the phone was reconnecting (said on the buzzer). */
+let lostSend: { id: string; text: string } | null = null;
 /** A ✍ clue's answer: on its way, the last refusal, what's in the box for (so a new view doesn't wipe what's typed). */
 let answerSending = false;
 let answerErr = '';
@@ -200,7 +222,7 @@ let answerSends: ('own' | 'auto')[] = [];
  */
 let autoTimeFor = '';
 /**
- * A choice tapped here whose "✔ Sent" line hasn't been shown yet: once it says so (or why not), it's scrolled into
+ * A choice tapped here whose "📨 Sent" line hasn't been shown yet: once it says so (or why not), it's scrolled into
  * sight (with 5 or 6 choices it can be under the bottom of a short phone, and the tap would look unanswered).
  */
 let pickToShow = '';
@@ -224,7 +246,7 @@ let colorsKey = '';
  * typed (null: showing the color).
  */
 let anyColor: { hsv: Hsv; hexText: string | null; hexBad: boolean } | null = null;
-/** Your tokens is open (see openSheet); the rows it was last drawn with (drawn again only when they change). */
+/** Your sheet is open (see openSheet); the rows it was last drawn with (drawn again only when they change). */
 let sheetOpen = false;
 let sheetKey = '';
 /** A color OK sent: the buzzer keeps it until the room's view has it (or a few seconds, if the host didn't take it). */
@@ -372,7 +394,7 @@ function noRoom(): void {
     title: `No game ${code}`,
     text: 'Check the code on the stream (it may have ended).',
     final: true,
-    button: { label: 'Enter another code', run: () => location.assign('/') },
+    button: { label: 'Join another game', run: () => location.assign('/') },
   };
   render();
 }
@@ -403,9 +425,9 @@ function connect(): void {
     retryCardFiles();
     const saved = seatMoved ? null : loadSeat();
     rejoining = !!saved;
-    if (saved) send({ t: 'join', seatId: saved.seatId, token: saved.token, device });
+    if (saved) send({ t: 'join', seatId: saved.seatId, token: saved.token, device, page: PHONE_PAGE });
     // Still waiting for the host to let us in: the room forgot the request when the connection dropped, so ask again.
-    else if (pendingName) send({ t: 'new', name: pendingName, device });
+    else if (pendingName) send({ t: 'new', name: pendingName, device, page: PHONE_PAGE });
     // A few quick pings first, so the room has this phone's round trip before the first buzz.
     ping();
     for (const ms of [300, 600]) setTimeout(() => ws === s && ping(), ms);
@@ -465,14 +487,17 @@ function dropped(s: WebSocket, wait?: number, closeCode?: number): void {
   probeTimer = 0;
   clearTimeout(replyTimer);
   stopSending();
-  // A wager on its way may not have got there: say so, rather than "Sending…" for good.
+  // A wager or answer on its way may not have got there: it goes again by itself once back ("Sending again…",
+  // resendPending), rather than "Sending…" for good. (One the phone sent by itself as time ran out isn't kept.)
   if (wagerSending) {
-    wagerSending = false;
-    wagerErr = 'The connection dropped. If it doesn’t say ✔ Sent once it’s back, send it again.';
+    wagerAgain = !!pendingWager;
+    wagerSending = wagerAgain;
+    if (!wagerAgain) wagerErr = 'The connection dropped. If it doesn’t say 📨 Sent once it’s back, send it again.';
   }
   if (answerSending) {
-    answerSending = false;
-    answerErr = 'The connection dropped. If it doesn’t say ✔ Sent once it’s back, send it again.';
+    answerAgain = !!pendingAnswer;
+    answerSending = answerAgain;
+    if (!answerAgain) answerErr = 'The connection dropped. If it doesn’t say 📨 Sent once it’s back, send it again.';
   }
   render();
   if (notice?.final) return;
@@ -546,7 +571,8 @@ function submitCode(box: HTMLInputElement, err: HTMLElement): void {
     clearInterval(pingTimer);
     connected = everConnected = gameSeen = rejoining = seatMoved = teamAsked = fullJoin = newForm = false;
     attempts = fullTries = 0;
-    seats = view = teamPick = outOf = pendingName = seatId = null;
+    seats = view = teamPick = outOf = pendingName = seatId = pendingWager = pendingAnswer = lostSend = null;
+    wagerSending = wagerAgain = answerSending = answerAgain = false;
     seatsNote = '';
     void start(c, true);
   } else {
@@ -562,7 +588,7 @@ function submitCode(box: HTMLInputElement, err: HTMLElement): void {
 /** The host took this phone's player (its team) out of the game, or put them back (with the seats locked: no way in yet). */
 function outNote(teams: boolean, back: boolean, locked = false): string {
   if (back && locked)
-    return `${teams ? 'Your team is back in the game' : 'The host put you back in the game'}, but the seats are locked: ask the host to unlock them.`;
+    return `${teams ? 'Your team is back in the game' : 'The host put you back in the game'}, but the player list is locked: ask the host to unlock it.`;
   if (back) return teams ? 'Your team is back in the game. Tap it to rejoin.' : 'The host put you back in the game. Tap your name.';
   return teams ? 'Your team left the game. Pick another one.' : 'The host took you out of the game.';
 }
@@ -587,7 +613,7 @@ function onMessage(m: RoomToPhone): void {
                 : 'The host turned teams off. Tap your name.'
               : m.teams
                 ? 'Your place on the team moved to another tab or phone. Tap your team to take it back here.'
-                : 'Your seat moved to another tab or phone. Tap your name to take it back here.',
+                : 'You’re playing on another tab or phone now. Tap your name to play here instead.',
         );
         const kept = m.seats.some((x) => x.id === seatId) && !!m.teams === wasTeams;
         if (!kept) saveSeat(null);
@@ -610,7 +636,7 @@ function onMessage(m: RoomToPhone): void {
       // The host stopped taking new players while this phone was typing a name.
       if (newForm && (!m.allowNew || m.locked)) {
         newForm = false;
-        seatsNote = m.locked ? 'The host has locked the seats.' : "The host isn't taking new players right now.";
+        seatsNote = m.locked ? 'The host has locked the player list.' : "The host isn't taking new players right now.";
       }
       seats = m;
       break;
@@ -641,12 +667,14 @@ function onMessage(m: RoomToPhone): void {
       if (sendingArm >= 0 && (view.armId !== sendingArm || view.phase === 'lobby')) stopSending();
       if (lostArm >= 0 && view.armId !== lostArm) lostArm = -1;
       resendHeld(view);
+      resendPending(view);
       // The answers just locked over words typed and not sent: they go now, marked (the room takes them a moment after
-      // the lock). Not once the host has judged this seat: it keeps what it was judged on. Marked 'lock' even after the
+      // the lock). Not once the host has judged this seat (`closed`; `verdict` from a room or host from before): it keeps
+      // what it was judged on. Marked 'lock' even after the
       // clock ran out: what went at time's up is 'time', and these are the words as they are now (typed on since, or
       // never sent then), so "when time ran out" would say they were in at 0 when they weren't.
       const now = view.answer;
-      if (was?.open && was.mine && now && now.id === was.id && !now.open && !now.verdict) sendUnsent(now, 'lock');
+      if (was?.open && was.mine && now && now.id === was.id && !now.open && !(now.closed || now.verdict)) sendUnsent(now, 'lock');
       break;
     }
     case 'waiting':
@@ -664,7 +692,8 @@ function onMessage(m: RoomToPhone): void {
       else if (m.outcome === 'early') vibrate(250);
       break;
     case 'wagered': {
-      wagerSending = false;
+      wagerSending = wagerAgain = false;
+      pendingWager = null;
       const sym = view?.currency ?? '';
       wagerErr = m.ok
         ? ''
@@ -683,7 +712,8 @@ function onMessage(m: RoomToPhone): void {
     case 'answered': {
       // (Words this phone sent by itself: quiet either way. The view says if they went.)
       if (answerSends.shift() === 'auto') break;
-      answerSending = false;
+      answerSending = answerAgain = false;
+      pendingAnswer = null;
       const picked = !!answerTap;
       if (m.ok) answerTapTaken = picked;
       else answerTap = '';
@@ -702,6 +732,8 @@ function onMessage(m: RoomToPhone): void {
     }
     case 'kicked': {
       seatMoved = false;
+      pendingWager = pendingAnswer = null;
+      wagerSending = wagerAgain = answerSending = answerAgain = false;
       const team = !!view?.teams;
       seatId = null;
       view = null;
@@ -709,13 +741,16 @@ function onMessage(m: RoomToPhone): void {
       // Freed: the host gave the seat to the player's other phone (no block: this one can still take it back).
       const [title, text] = m.freed
         ? [
-            'The host freed your seat',
+            'The host freed your name',
             team
               ? 'So you can join from another phone. If that’s this one, pick your team again.'
               : tap('So you can take it on another phone. If that’s this one, tap your name again.'),
           ]
-        : [team ? 'The host took you off the team' : 'The host took your seat back', team ? 'You can pick a team again.' : 'You can pick a seat again.'];
-      notice = { title, text, button: { label: team ? 'Pick a team' : 'Pick a seat', run: () => ((notice = null), render()) } };
+        : [
+            team ? 'The host took you off the team' : 'The host signed this phone out',
+            team ? 'You can pick a team again.' : tap('You can tap your name again.'),
+          ];
+      notice = { title, text, button: { label: team ? 'Pick a team' : 'Pick your name', run: () => ((notice = null), render()) } };
       break;
     }
     case 'closed':
@@ -792,16 +827,16 @@ function denied(reason: DenyReason): void {
   seatsNote = tap(
     {
       taken: wasRejoin
-        ? 'Your seat was given to someone else. Tap your name again.'
-        : 'Someone already has that seat. If it’s you on a new phone, ask the host to free it.',
+        ? 'Someone else has your name now. Tap your name again.'
+        : 'Someone is already playing as that name. If it’s you on a new phone, ask the host to free it.',
       'unknown-seat': "That player isn't in the game any more.",
       rejected: "The host didn't let you in.",
       'no-new': "The host isn't taking new players.",
-      'bad-token': seats?.teams ? 'You’re not on a team any more. Pick your team again.' : 'Your seat was given back. Tap your name again.',
-      locked: 'The host has locked the seats.',
+      'bad-token': seats?.teams ? 'You’re not on a team any more. Pick your team again.' : 'This phone was signed out. Tap your name again.',
+      locked: 'The host has locked the player list.',
       blocked: seats?.teams
         ? 'The host took you off that team. Pick another one, or ask the host.'
-        : 'The host took you off that seat. Pick another one, or ask the host.',
+        : 'The host took you off that name. Pick another, or ask the host.',
       'name-taken': 'A player already has that name. If it’s you, tap it; if not, pick another name.',
       'need-name': seats?.teams ? 'Pick your team, then type your name.' : 'Type a name with letters in it.',
     }[reason] ?? "That didn't work. Try again.",
@@ -828,7 +863,7 @@ function askLeave(e: MouseEvent): void {
 function drawLeave(): void {
   // (A seated phone hears it in its view: the seat list it last saw may be from before the lock, or before an unlock.)
   const locked = view ? !!view.locked : !!seats?.locked;
-  const lock = "The host has locked the seats: you can't get back in until they unlock them.";
+  const lock = 'The host has locked the player list: you can’t get back in until they unlock it.';
   // Teams: this person leaves; the team goes on without them.
   const teams = !!(view?.teams || seats?.teams);
   const name = view?.you?.name ?? '';
@@ -855,6 +890,8 @@ function keepSeat(): void {
 /** Lets go of this seat to pick again. */
 function leaveSeat(): void {
   send({ t: 'leave' });
+  pendingWager = pendingAnswer = null;
+  wagerSending = wagerAgain = answerSending = answerAgain = false;
   saveSeat(null);
   seatId = null;
   view = null;
@@ -871,7 +908,7 @@ const serverNow = () => Date.now() + offset;
 function buzz(at = performance.now()): void {
   if (!view || view.phase === 'lobby') return;
   // Passed: the buzzer does nothing until the pass is taken back. Paused (the host covered the screen): nothing either.
-  if (view.pass?.passed || view.paused) return;
+  if (view.pass?.passed || view.paused || view.cover) return;
   lastPress = performance.now();
   lostArm = -1;
   const reactMs = litArm === view.armId && view.phase === 'armed' ? Math.max(0, Math.round(at - litAt)) : undefined;
@@ -955,6 +992,63 @@ function resendHeld(v: PhoneView): void {
     held = null;
     // Pressing again counts while the buzzers are open (or joins the queue while someone answers); not once closed.
     if (v.phase === 'armed' || v.phase === 'answering') lostArm = v.armId;
+  }
+}
+
+/** What this seat's wager round shows now, to tell whether someone else put in a newer one (pendingWager.seen). */
+const wagerSeen = (w: PhoneWager | undefined): string => (w ? `${w.amount ?? ''} ${w.host ? 'host' : ''} ${w.by ?? ''} ${w.hidden ? 'hidden' : ''}` : '');
+/** The same for its answer round. */
+const answerSeen = (a: PhoneView['answer']): string => (a ? JSON.stringify([a.text ?? '', a.pick ?? '', a.by ?? '', !!a.hidden, a.auto ?? '']) : '');
+
+/**
+ * Back in the seat on a new connection with a wager or an answer the room never answered: it goes again once, if its
+ * round is still open and nothing newer is in. Already there (the view shows it as this phone's, its round open or
+ * closed since): "📨 Sent". Someone else's newer one in (a teammate's, the host's): not sent, and the line says what's
+ * in. Not there and its round closed meanwhile: "Not sent: the wagers closed while you were reconnecting" on the buzzer.
+ */
+function resendPending(v: PhoneView): void {
+  if (!connected) return;
+  const pw = pendingWager;
+  if (pw && pw.on !== ws) {
+    const w = v.wager;
+    pendingWager = null;
+    wagerSending = wagerAgain = false;
+    if (pw.seat !== seatId) {
+      // (Another seat now: nothing of the old one's goes.)
+    } else if (w?.mine && w.id === pw.id && w.amount === pw.amount && !w.host && (!w.by || !!w.byYou)) {
+      // It got there (also when its round closed meanwhile: the room had it before).
+    } else if (!w?.mine || w.id !== pw.id || !w.open) lostSend = { id: pw.id, text: 'Not sent: the wagers closed while you were reconnecting' };
+    else if (wagerSeen(w) === pw.seen) {
+      send({ t: 'wager', id: pw.id, amount: pw.amount });
+      pendingWager = { ...pw, on: ws };
+      wagerSending = wagerAgain = true;
+      awaitReply();
+    }
+  }
+  const pa = pendingAnswer;
+  if (pa && pa.on !== ws) {
+    const a = v.answer;
+    pendingAnswer = null;
+    answerSending = answerAgain = false;
+    if (pa.pick) answerTap = '';
+    if (pa.seat !== seatId) {
+      // (Another seat now.)
+    } else if (
+      a?.mine &&
+      a.id === pa.id &&
+      (pa.pick ? a.pick === pa.pick : a.text !== undefined && sameAnswer(pa.text ?? '', a.text)) &&
+      !a.auto &&
+      (!a.by || !!a.byYou)
+    ) {
+      // It got there (also when its round closed meanwhile).
+    } else if (!a?.mine || a.id !== pa.id || !a.open) lostSend = { id: pa.id, text: 'Not sent: the answers closed while you were reconnecting' };
+    else if (answerSeen(a) === pa.seen) {
+      if (pa.pick) answerTap = pa.pick;
+      sendAnswer({ t: 'answer', id: pa.id, ...(pa.pick ? { pick: pa.pick } : { text: pa.text }) }, 'own');
+      pendingAnswer = { ...pa, on: ws };
+      answerSending = answerAgain = true;
+      awaitReply();
+    }
   }
 }
 
@@ -1081,7 +1175,7 @@ let wasBoxUp = false;
 function show(id: ScreenId): void {
   // (Off the buzz screen: ＋ Pick any color goes, nothing sent.)
   if (id !== 's-buzz' && anyColor) closeAny('drop');
-  // (And Your tokens.)
+  // (And Your sheet.)
   if (id !== 's-buzz' && sheetOpen) closeSheet('drop');
   // (And "Not you?"'s question: off the buzz screen, nothing is given up.)
   if (id !== 's-buzz') {
@@ -1137,9 +1231,9 @@ function keyboardUp(): boolean {
 /** Where an element is on screen; null when it isn't drawn. */
 const rectOf = (el: Element): DOMRect | null => (el.getClientRects().length ? el.getBoundingClientRect() : null);
 
-/** The answer box's last line: Send, or "✔ Sent: …" under it ("Type an answer first." is over Send). */
+/** The answer box's last line: Send, or "📨 Sent: …" under it ("Type an answer first." is over Send). */
 const answerLast = (): HTMLElement =>
-  ['answer-state', 'answer-err']
+  ['answer-state', 'answer-err', 'answer-wait']
     .map((id) => $(id))
     .filter((el) => el.textContent?.trim())
     .reduce((last, el) => ((rectOf(el)?.bottom ?? 0) > (rectOf(last)?.bottom ?? 0) ? el : last), $('answer-send'));
@@ -1187,16 +1281,17 @@ function clueRoom(sec: HTMLElement, kbd: boolean): number {
     ...($('answer-choices').lastElementChild ? [$('answer-choices').lastElementChild!] : []),
     ...(sec.classList.contains('cards-under') && !fine.matches ? [] : [$('keys'), $('me'), $('sheet')]),
   ];
-  // (A box up: the lines under it, "Sending…", "✔ Sent: B", "Not sent yet…" or why one wasn't taken, count as the room
+  // (A box up: the lines under it, "Sending…", "📨 Sent: B", "Not sent yet…" or why one wasn't taken, count as the room
   // kept for them (their min-height) whatever they say now, so a tap or a keystroke never fits the question again and
   // moves the box. What they take is their height and margins: a squeezed question's red line is drawn in the gaps
   // between the box and Send answer, taking none.)
-  const notes = !$('answer-form').hidden ? ['answer-state', 'answer-err'] : !$('wager-form').hidden ? ['wager-state', 'wager-err'] : [];
+  const notes = !$('answer-form').hidden ? ['answer-state', 'answer-err', 'answer-wait'] : !$('wager-form').hidden ? ['wager-state', 'wager-err'] : [];
   const takes = (el: HTMLElement): number => {
     const s = getComputedStyle(el);
     return el.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom) - parseFloat(s.minHeight);
   };
-  const extra = keep.includes($('me')) ? notes.reduce((n, id) => n + Math.max(0, takes($(id))), 0) : 0;
+  // (One not drawn, the waiting line with choices up, takes nothing: not its margins either.)
+  const extra = keep.includes($('me')) ? notes.reduce((n, id) => n + Math.max(0, rectOf($(id)) ? takes($(id)) : 0), 0) : 0;
   const below = Math.max(c.bottom, ...keep.map((el) => rectOf(el)?.bottom ?? c.bottom)) - c.bottom - extra;
   return free - (c.top - side.top) - below;
 }
@@ -1520,7 +1615,13 @@ function renderSeats(s: SeatsMsg): void {
   const saved = loadSeat();
   // (Every seat taken, nobody new let in, or the seats locked with none of them this phone's: no name here can be
   // tapped, so the heading says why.)
-  $('seats-title').textContent = lockedOut(s) ? 'Seats are locked' : teams ? 'Pick your team' : allTaken ? 'Every seat is taken' : tap('Tap your name');
+  $('seats-title').textContent = lockedOut(s)
+    ? 'The player list is locked'
+    : teams
+      ? 'Pick your team'
+      : allTaken
+        ? 'Every name is taken'
+        : tap('Tap your name');
   const list = $('seat-list');
   // Redrawn only when what it shows changed (a tap on a name mid-redraw would be lost, and the keys' place too); the
   // name the keys were on keeps them.
@@ -1595,7 +1696,7 @@ function renderSeats(s: SeatsMsg): void {
         // Its own seat (or team place) back, with the token it holds: no name to give again.
         if (mine && saved) {
           rejoining = true;
-          send({ t: 'join', seatId: saved.seatId, token: saved.token, device });
+          send({ t: 'join', seatId: saved.seatId, token: saved.token, device, page: PHONE_PAGE });
           return render();
         }
         // Teams: then your name (the room needs it to put you on the team).
@@ -1604,7 +1705,7 @@ function renderSeats(s: SeatsMsg): void {
           teamAsked = fullJoin = false;
           return render();
         }
-        send({ t: 'join', seatId: x.id, device });
+        send({ t: 'join', seatId: x.id, device, page: PHONE_PAGE });
         // Something at once: the room's answer can take a moment on a slow network.
         seatsNote = `Joining as ${x.name}…`;
         renderSeatsRest(s);
@@ -1622,24 +1723,16 @@ function renderSeatsRest(s: SeatsMsg): void {
   const teams = !!s.teams;
   $('new-btn').hidden = !s.allowNew || !!s.locked;
   $('host-away').hidden = s.hostHere;
+  const away = hostAwayNote(!s.hostHere, false);
+  if (away) $('host-away').textContent = away;
   // (Every seat taken: what to do, on a line of its own under the heading, then what's on screen.)
   const allTaken = everyTaken(s);
   const free = allTaken ? 'If one is yours on a new phone, ask the host to free it.' : '';
-  $('seats-status').textContent = s.locked ? '🔒 The host has locked the seats.' : [free, s.note ?? ''].filter(Boolean).join('\n');
+  $('seats-status').textContent = s.locked ? '🔒 The host has locked the player list.' : [free, s.note ?? ''].filter(Boolean).join('\n');
   $('seats-note').textContent = seatsNote;
   // (Locked with nothing to tap: the line under the heading says it, said once.)
-  const head = lockedOut(s) ? '' : teams ? 'Pick your team.' : allTaken ? 'Every seat is taken.' : tap('Tap your name.');
-  say(
-    [
-      head,
-      seatsNote,
-      s.locked ? 'The host has locked the seats.' : free,
-      s.locked ? '' : sentences([s.note ?? '']),
-      s.hostHere ? '' : "The host isn't connected right now.",
-    ]
-      .filter(Boolean)
-      .join(' '),
-  );
+  const head = lockedOut(s) ? '' : teams ? 'Pick your team.' : allTaken ? 'Every name is taken.' : tap('Tap your name.');
+  say([head, seatsNote, s.locked ? 'The host has locked the player list.' : free, s.locked ? '' : sentences([s.note ?? '']), away].filter(Boolean).join(' '));
   show('s-seats');
 }
 
@@ -1664,7 +1757,8 @@ function renderBuzz(v: PhoneView): void {
   // Wagers: the player's own box instead of the buzzer (or what's locked in; someone else wagering; sitting out).
   const wager = v.phase === 'lobby' && v.wager ? v.wager : null;
   /** The host covered the screen: everything waits (no buzzing; a box goes, its words kept, till it comes off). */
-  const paused = !!v.paused;
+  // (⬛ Be right back: `paused` while something waits; `cover`, its words, in any phase from a room that sends them.)
+  const paused = !!v.paused || !!v.cover;
   const boxUp = !!wager?.mine && wager.open && !paused;
   // The question while its clue is on (or answers are asked for it), what's on over it ("Science · $800"); above the
   // wager box, what's on screen ("Final Jeopardy! · US Presidents", "Daily Double — you're up!"; a Daily Double's
@@ -1692,17 +1786,20 @@ function renderBuzz(v: PhoneView): void {
   $('answer-form').hidden = !ansUp;
   // Teams: you is your team; member is the name this phone joined it as.
   const team = !!v.teams;
+  /**
+   * This seat's latest result (PhoneView.result), whatever was ruled on: a buzz-in clue, a ✍ one, a Daily Double, the
+   * Final, a partner clue's part, a 🏅 place. Not for one who had their go on another team (it's this team's).
+   */
+  const r = v.result && !you.out ? v.result : null;
   // Private cards: in the buzzer's place while nobody buzzes, the status line above them; above a box when one is up.
   const cards = v.cards?.list ?? [];
   const late = v.cards?.late ?? 0;
   const cardsUp = !!cards.length && v.phase === 'lobby' && !boxUp && !ansUp;
   b.hidden = boxUp || ansUp || cardsUp;
   const fresh = drawCards($('card-list'), cards);
-  // A card new to this page: a short buzz, and said once ("A card only you can see"; Tap to see is where the keys go).
-  if (fresh.length) {
-    vibrate([70, 50, 70]);
-    news(cardsLine(cards.filter((c) => fresh.includes(c.id))));
-  }
+  // A card new to this page: said once ("A card only you can see"; Tap to see is where the keys go), and the soft nudge
+  // below (a short buzz and a quiet beep: an iPhone has no vibration, so a buzz alone came silently there).
+  if (fresh.length) news(cardsLine(cards.filter((c) => fresh.includes(c.id))));
   $('cards').hidden = !cards.length && !late;
   $('cards-late').hidden = !late;
   $('cards-late').textContent = lateLine(late, team);
@@ -1716,7 +1813,7 @@ function renderBuzz(v: PhoneView): void {
   // Desktop: the key that buzzes, under the buzzer (to a screen reader too: its shortcut and description). Not with a
   // box up (Space types there); nor under what isn't a buzzer between clues (below).
   keyHint(fine.matches && !b.hidden);
-  // Your tokens shuts as a box or a new card comes up: there's something to do now, and the keys go to it (below).
+  // Your sheet shuts as a box or a new card comes up: there's something to do now, and the keys go to it (below).
   if (sheetOpen && ((ansUp && !wasAnsUp) || (boxUp && !wasBoxUp) || fresh.length)) closeSheet('drop');
   const at = document.activeElement;
   // Desktop: keys the player left on a button under the buzzer (🎨, a colour, Not you?) or on the sound go into a box as
@@ -1764,23 +1861,24 @@ function renderBuzz(v: PhoneView): void {
   // (A box in the buzzer's place: no Pass under it.)
   if (boxUp || ansUp) $('pass').hidden = true;
   // A soft nudge (a short buzz and a quiet beep, no flash) as something comes for this seat: its own line ("Your pick!",
-  // "Daily Double — you're up!", "Your turn!"), a box to fill, a verdict, everyone waiting on its wager. Each once.
-  const nudge = softCues(
-    {
-      own: v.statusMine && v.status ? v.status : '',
-      wager: boxUp ? wager!.id : '',
-      answer: ansUp ? ans!.id : '',
-      last: wager?.last ? wager.id : '',
-      // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict. Nor by what changed
-      // on the plate with it, which may come a moment after the verdict: the same verdict, its line just longer.)
-      verdict:
-        v.verdict && !you.out
-          ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta} ${v.verdict.place ?? ''} ${v.verdict.key ?? ''}`
-          : '',
-      judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta}` : '',
-    },
-    paused,
-  );
+  // "Daily Double — you're up!", "Your turn!"), a box to fill, a verdict, everyone waiting on its wager, a new card (by
+  // drawCards' fresh, so ↻ Send again of a card it has doesn't nudge). Each once, one nudge for them all. (A card nudges
+  // under ⬛ Cover too: the host sent it on purpose, and it isn't new after the cover.)
+  const nudge =
+    softCues(
+      {
+        own: v.statusMine && v.status ? v.status : '',
+        wager: boxUp ? wager!.id : '',
+        answer: ansUp ? ans!.id : '',
+        last: wager?.last ? wager.id : '',
+        // (This seat's result, whatever was ruled on: by which ruling and how it went. Not by the arm: the buzzers opening
+        // again for the others after a miss is the same result. Nor by what changed on the plate with it, which may come
+        // a moment after it: the same result, its line just longer. A judged Daily Double's own line turns new with it:
+        // still one nudge.)
+        result: resultKey(r),
+      },
+      paused,
+    ) || fresh.length > 0;
   drawClock();
   // (With a box up, now: it takes BUZZ!'s place, so no louder cue comes with it.)
   if (nudge && (boxUp || ansUp)) softCue();
@@ -1807,13 +1905,13 @@ function renderBuzz(v: PhoneView): void {
   let whole = false;
   /** Teams: a teammate's buzz holds your team's place (not yours). */
   const mate = team && !!mine?.by && !mine.byYou ? mine.by : null;
-  /** Not answering this round (a Final this seat sits out): what's on is over the question already. */
-  const notIn = team ? 'Your team isn’t in this one' : 'You’re not in this one';
+  /** Not answering this round (a Final this seat sits out, the tiebreaker it isn't tied in). */
+  const notIn = notInLine(team);
   /**
-   * This seat's latest result: how the host judged it on the open buzz-in clue ("✘ Wrong −$200"), green or red, or where
-   * 🏅 Rank placed it ("🥈 2nd · +$3"): not for one who had their go on another team (it's this team's).
+   * This seat's latest result as its two parts: green or red ("✘ Wrong −$200", "✔ Got it! +$200"), or where 🏅 Rank
+   * placed it ("🥈 2nd place · +$3"), gold for 1st.
    */
-  const judged = v.verdict && !you.out ? ([verdictClass(v.verdict), verdictLine(v.verdict, sym)] as const) : null;
+  const judged = r ? ([verdictClass(r), verdictLine(r, sym)] as const) : null;
   /** Passing on this clue (an ordinary buzz-in one): the room's, until a press of Pass is in. */
   const pass = v.pass;
   if (passSent && (!pass || pass.id !== passSent.id || !!pass.passed === passSent.on)) {
@@ -1821,14 +1919,15 @@ function renderBuzz(v: PhoneView): void {
     clearTimeout(passTimer);
   }
   if (paused) {
-    // The host covered the screen ("Be right back"): no buzzing, answers or wagers till it comes off.
-    [cls, big, small] = ['off', 'Paused', 'The host paused the game: wait a moment'];
+    // The host covered the screen ("Be right back"): no buzzing, answers or wagers till it comes off. In the card's own
+    // words when the room sends them (between clues too, and over the end of the game: the stream shows the card).
+    [cls, big, small] = ['off', v.cover || 'Paused', 'The host paused the game: wait a moment'];
     greyed = true;
   } else if (ans && !ans.open && v.statusOff && v.status) {
     // A partner clue's guess, locked (judged, or the answer is up): how it went, over what this seat sent. Each for
     // themselves, this seat's own verdict ("✔ Right! +$400"), green or red, over it.
     greyed = v.phase === 'lobby';
-    const own = judged && !v.verdict?.place ? judged : null;
+    const own = judged && !r?.place ? judged : null;
     // (A guess typed and not sent that went by itself says so, short: under the status, the words still show.)
     [cls, big, small] = [
       own ? own[0] : 'off',
@@ -1852,10 +1951,10 @@ function renderBuzz(v: PhoneView): void {
     const whose = team ? 'Your team’s' : 'Yours';
     const owner = !ans.auto ? whose : staked ? autoSentLine(ans.auto, { short: whose }) : autoSentLine(ans.auto);
     // Judged (a ✍ clue once the host judges it, the Final in its reveals): how it went over it ("✔ Right! +$1,200"),
-    // green or red.
+    // green or red; a 🏅 place given after it is the newer, so it's that.
     [cls, big, small] = [
-      ans.verdict ? (ans.verdict.right ? 'right' : 'wrong') : 'off',
-      ans.verdict ? verdictLine(ans.verdict, sym) : 'Answers locked',
+      judged ? judged[0] : 'off',
+      judged ? judged[1] : 'Answers locked',
       staked + (ans.text ? `${owner}: ${picked ?? `“${foldLines(ans.text)}”`}` : ans.hidden ? 'The host has it (not shown on this phone)' : 'None sent'),
     ];
   } else if (wager?.kind === 'dd' && wager.mine && !wager.open) {
@@ -1867,11 +1966,13 @@ function renderBuzz(v: PhoneView): void {
       wager.amount !== undefined ? `${yours}: ${money(wager.amount, sym)} · say your answer` : 'Say your answer',
     ];
   } else if (wager?.mine) {
-    // Locked: the question is up (the Final).
+    // Locked: the question is up (the Final). In its reveals, with no answer of this seat's (phones' answers off, or a
+    // room opened after the question), how it went over the wager ("✔ Right! +$1,000"), green or red.
     const yours = team ? 'Your team’s wager' : 'Your wager';
+    const fin = judged && r?.kind === 'final' ? judged : null;
     [cls, big, small] = [
-      'off',
-      'Wager locked',
+      fin ? fin[0] : 'off',
+      fin ? fin[1] : 'Wager locked',
       wager.amount !== undefined
         ? `${yours}: ${money(wager.amount, sym)}`
         : wager.hidden
@@ -1889,17 +1990,21 @@ function renderBuzz(v: PhoneView): void {
     // (Gold for 1st, a shared 1st too.)
     cls = v.final.place === 1 ? 'won' : 'off';
     whole = true;
-  } else if (v.phase === 'lobby' && judged && !v.verdict?.place && v.status) {
-    // A partner clue played each for themselves: this seat judged ("✔ Right! +$400"), green or red, over how it went
-    // (or what's on while the others race on). Greyed: nobody buzzes on it.
+  } else if (judged && r?.kind === 'dd') {
+    // This seat's Daily Double, judged: how it went ("✔ Right! +$1,000"), green or red, over whose it was.
+    [cls, big, small] = [...judged, ddResultLine(team)];
+  } else if (v.phase === 'lobby' && judged && !r?.place && v.status) {
+    // A partner clue: this seat judged, green or red, over how it went: each for themselves a racer's own ("✔ Right!
+    // +$400"), or what's on while the others race on; a fixed part's own share of the pair's ("✔ Got it! +$200").
+    // Greyed: nobody buzzes on it.
     [cls, big, small] = [...judged, v.status];
     greyed = !!v.statusOff;
   } else if (v.phase === 'lobby' && v.statusOff && v.status) {
     // Nobody buzzes (a partner clue): greyed, with who plays which part as the big line and what's going on under it.
     [cls, big, small] = ['off', v.status, v.statusSub ?? ''];
     greyed = true;
-  } else if (v.phase === 'lobby' && judged && v.verdict?.place) {
-    // Where 🏅 Rank placed this seat ("🥈 2nd · +$3"), off a clue too, until another tile opens: what's on under it,
+  } else if (v.phase === 'lobby' && judged && r?.place) {
+    // Where 🏅 Rank placed this seat ("🥈 2nd place · +$3"), off a clue too, until another tile opens: what's on under it,
     // their own pick too ("Your pick! Tell the host which clue"), so the one who picks next still learns their place.
     [cls, big, small] = [...judged, (v.statusSub && !q ? `${v.status ?? ''} ${v.statusSub}`.trim() : v.status) || 'Wait for the next clue'];
   } else if (v.phase === 'lobby' && v.statusSub && !q) {
@@ -1957,11 +2062,7 @@ function renderBuzz(v: PhoneView): void {
           : mine.afterMs !== undefined && mine.behind
             ? `${secs(mine.afterMs)} behind ${mine.behind}`
             : who;
-      [cls, big, small] = [
-        'off',
-        team ? `Your team is ${ordinal(mine.rank)}` : `You're ${ordinal(mine.rank)}`,
-        mate ? `${mate} buzzed for your team · ${how}` : how,
-      ];
+      [cls, big, small] = ['off', inLine(mine.rank, team), mate ? `${mate} buzzed for your team · ${how}` : how];
     } else if (v.canQueue && early && left > 0) {
       // Buzzed while an early lock still ran: it says how long, then (re-drawn when it ends) that they may buzz again.
       [cls, big, small] = ['locked', 'Too early', `${who} · buzz again in ${left}s`];
@@ -1982,8 +2083,9 @@ function renderBuzz(v: PhoneView): void {
   } else if (mine?.outcome === 'pending' && v.phase === 'armed') {
     [cls, big, small] = ['off', '…', 'Buzzed! Checking who was first'];
   } else if (you.lockedOut) {
-    // (Out: on another team for this clue; the one they're on now hasn't answered.)
-    [cls, big, small] = [...(judged ?? (['off', 'Wait'] as const)), hadGoLine(team, !!you.out, !!pass?.all)];
+    // (Out: on another team for this clue; the one they're on now hasn't answered. Not in this question at all, a
+    // tiebreaker's untied player: says so, rather than that they had their go.)
+    [cls, big, small] = [...(judged ?? (['off', 'Wait'] as const)), you.notIn ? notIn : hadGoLine(team, !!you.out, !!pass?.all)];
   } else if (left > 0) {
     [cls, big, small] = ['locked', 'Too early', `You buzzed before it lit up · wait ${left}s`];
     spoken = 'Wait a moment before buzzing again';
@@ -2000,10 +2102,13 @@ function renderBuzz(v: PhoneView): void {
   // host's status line between clues (none: no line).
   const [cardBig, cardSmall] = !cardsUp ? ['', ''] : plain ? [v.status ?? '', v.statusSub ?? ''] : [big, small];
   $('card-status').hidden = !cardBig;
-  // (The Final's verdict in its colour there too.)
-  $('card-status').className = cardsUp && (cls === 'right' || cls === 'wrong') ? cls : '';
+  // (A result in its colour there too: green or red, gold for a 1st place.)
+  $('card-status').className = cardsUp && (cls === 'right' || cls === 'wrong' || cls === 'won') ? cls : '';
   $('card-status-big').textContent = cardBig;
   $('card-status-small').textContent = cardSmall;
+  // A wager or answer that couldn't go again after a dropped connection: said, while its round is on.
+  if (lostSend && lostSend.id !== v.wager?.id && lostSend.id !== v.answer?.id) lostSend = null;
+  if (lostSend && !paused) small = [lostSend.text, small].filter(Boolean).join(' · ');
   if (sendingArm === v.armId && !mine && v.phase !== 'lobby') small = 'Sending…';
   if (lostArm === v.armId && !mine && cls !== 'first' && cls !== 'locked') small = 'Your buzz didn’t get through — press again';
   // Back from the background: until the room answers the ping, a press may be on a dead connection (it's kept).
@@ -2042,6 +2147,8 @@ function renderBuzz(v: PhoneView): void {
       names.some((n) => text.includes(n)),
     );
   }
+  // (⬛ Be right back's words are the host's own, up to 80 characters: a long one gets smaller type to stay in the button.)
+  $('buzz-big').classList.toggle('long', paused && !!v.cover && [...v.cover].length > 14);
   const heard = whole ? [`${big} ${small}`] : [big, spoken ?? small];
   b.setAttribute('aria-label', sentences(heard));
   if (greyed) b.setAttribute('aria-disabled', 'true');
@@ -2150,11 +2257,13 @@ function keyHint(on: boolean): void {
     else b.removeAttribute(attr);
 }
 
-/** The name and score line under the buzzer (and the wager box), and whether the host is gone. */
+/** The name, score and standing line under the buzzer (and the wager box), and whether the host is gone. */
 function renderFoot(v: PhoneView, sym: string): boolean {
   const you = v.you!;
   const team = !!v.teams;
-  $('me').textContent = `${team && you.member ? `${you.member} · ` : ''}${you.name} · ${money(you.score, sym)}`;
+  // (And where they stand while the game is on, "2nd of 6": scores are on stream. Not before it starts, all at 0.)
+  const where = v.rank && v.status !== STARTS_SOON && v.status !== SETTING_UP ? ` · ${standing(v.rank)}` : '';
+  $('me').textContent = `${team && you.member ? `${you.member} · ` : ''}${you.name} · ${money(you.score, sym)}${where}`;
   drawSheet(v);
   $('leave').textContent = team ? 'Change team or name' : 'Not you? Change player';
   // (Its question, while it's asked: the lock can come or go meanwhile.)
@@ -2162,16 +2271,8 @@ function renderFoot(v: PhoneView, sym: string): boolean {
   renderColors(v);
   const hostGone = v.hostHere === false;
   $('host-note').hidden = !hostGone;
-  // How long it's been (a show that has ended looks like one that's paused): the note changes after a minute, then
-  // every minute.
-  clearTimeout(hostAwayTimer);
-  if (!hostGone) hostGoneAt = 0;
-  else {
-    hostGoneAt ||= Date.now();
-    const away = Date.now() - hostGoneAt;
-    $('host-note').textContent = hostAwayLine(away);
-    hostAwayTimer = window.setTimeout(render, away < HOST_AWAY_SAY_MS ? HOST_AWAY_SAY_MS - away : 60_000 - ((away - HOST_AWAY_SAY_MS) % 60_000));
-  }
+  if (hostGone) $('host-note').textContent = hostAwayNote(true);
+  else hostAwayNote(false);
   return hostGone;
 }
 
@@ -2180,7 +2281,24 @@ let hostGoneAt = 0;
 let hostAwayTimer = 0;
 
 /**
- * This seat's own tokens under the name (PhoneView.sheet, none in a game without them): the line, and Your tokens. On
+ * The note while the host's connection is gone (`gone`; '' and the count forgotten once they're here), the same words on
+ * the names screen and the buzzer (lines.ts hostAwayLine; "You're still in" only for a seated phone). How long it's been
+ * (a show that has ended looks like one that's paused): the note changes after a minute, then every minute.
+ */
+function hostAwayNote(gone: boolean, seated = true): string {
+  clearTimeout(hostAwayTimer);
+  if (!gone) {
+    hostGoneAt = 0;
+    return '';
+  }
+  hostGoneAt ||= Date.now();
+  const away = Date.now() - hostGoneAt;
+  hostAwayTimer = window.setTimeout(render, away < HOST_AWAY_SAY_MS ? HOST_AWAY_SAY_MS - away : 60_000 - ((away - HOST_AWAY_SAY_MS) % 60_000));
+  return hostAwayLine(away, seated);
+}
+
+/**
+ * This seat's own tokens under the name (PhoneView.sheet, none in a game without them): the line, and Your sheet. On
  * every seated phone while the game has them, an empty sheet too, so a neighbour can't tell which seat holds a 🔒 one.
  * While the buzzers are open only the line shows, and the list shuts: nothing over BUZZ!.
  */
@@ -2191,19 +2309,21 @@ function drawSheet(v: PhoneView): void {
   row.hidden = v.sheet === undefined;
   row.classList.toggle('armed', armed);
   if ((v.sheet === undefined || armed) && sheetOpen) closeSheet('drop');
-  const line = sheetSummary(rows);
+  // (No token of their own to sum up: what's in it, from rows everyone may see; nothing: the link stands alone.)
+  const line = sheetSummary(rows) || sheetGist(rows);
   if ($('sheet-line').textContent !== line) $('sheet-line').textContent = line;
+  $('sheet-line').hidden = !line;
   if (sheetOpen) drawSheetBox(v);
 }
 
-/** Your tokens' list: the seat's tokens and stats, then the game's ("The game"). Drawn again only when a row changes. */
+/** Your sheet's list: the seat's tokens and stats, then the game's ("The game"). Drawn again only when a row changes. */
 function drawSheetBox(v: PhoneView): void {
   const rows = v.sheet ?? [];
   const team = !!v.teams;
   const key = `${team} ${JSON.stringify(rows)}`;
   if (key === sheetKey) return;
   sheetKey = key;
-  $('sheet-title').textContent = team ? 'Your team’s tokens' : 'Your tokens';
+  $('sheet-title').textContent = team ? 'Your team’s sheet' : 'Your sheet';
   const items = (list: typeof rows) =>
     list.map((r) => {
       const li = document.createElement('li');
@@ -2228,7 +2348,7 @@ function drawSheetBox(v: PhoneView): void {
   $('sheet-game').hidden = $('sheet-game-title').hidden = !game.length;
 }
 
-/** Opens Your tokens over the page (the keys go to it). */
+/** Opens Your sheet over the page (the keys go to it). */
 function openSheet(): void {
   if (sheetOpen || view?.sheet === undefined || view.phase === 'armed') return;
   sheetOpen = true;
@@ -2242,7 +2362,7 @@ function openSheet(): void {
 }
 
 /**
- * Shuts Your tokens. 'back' (Close, Esc, a tap off it): the keys back on the button when it was shut with them, or on a
+ * Shuts Your sheet. 'back' (Close, Esc, a tap off it): the keys back on the button when it was shut with them, or on a
  * touch screen; with a mouse they go nowhere (Space buzzes). 'drop' (the buzzers opened, the sheet went, off the buzz
  * screen): the keys, if they were in it, go to nothing.
  */
@@ -2261,7 +2381,7 @@ function closeSheet(how: 'back' | 'drop', byKeys = false): void {
   else (document.activeElement as HTMLElement | null)?.blur();
 }
 
-/** Your tokens' keys (a window over the page: no key gets past it, not Space to buzz). */
+/** Your sheet's keys (a window over the page: no key gets past it, not Space to buzz). */
 function sheetKeys(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.preventDefault();
@@ -2510,9 +2630,15 @@ function hexDone(): boolean {
 function renderWager(v: PhoneView, w: PhoneWager, sym: string): void {
   const you = v.you!;
   const team = !!v.teams;
-  // (The line above already says it's a Daily Double or names the Final: one label says whose wager it is.)
-  // (The Final's reveals put each wager on stream.)
-  const seen = w.kind === 'final' ? 'shown on stream at the reveals' : team ? 'only the host and your team see it' : 'only the host sees it';
+  // (The line above already says it's a Daily Double or names the Final: one label says whose wager it is, and when
+  // viewers see it: the Final's reveals put each wager on stream; a Daily Double's goes on as its question opens with ⚖
+  // Show the Daily Double wager (WagerAsk.shows), else whenever the host shows it, which an older room's phone says too.)
+  const seen =
+    w.kind === 'final'
+      ? 'shown on stream at the reveals'
+      : w.shows === 'question'
+        ? 'shown on stream with the question'
+        : 'shown on stream if the host shows it';
   $('wager-label').textContent = `${team ? 'Your team’s wager' : 'Your wager'} (${seen})`;
   const inp = $<HTMLInputElement>('wager-in');
   // Filled with what's in when the box comes up, and again when what's in changes (a teammate, the host), unless the
@@ -2553,10 +2679,10 @@ function renderWager(v: PhoneView, w: PhoneWager, sym: string): void {
   show('s-buzz');
 }
 
-/** The line under the wager box: green for what's in and shown; plain for "not shown here", and under the quiet "✔ Sent". */
+/** The line under the wager box: green for what's in and shown; plain for "not shown here", and under the quiet "📨 Sent". */
 function drawWagerState(w: PhoneWager, team: boolean, sym: string): string {
   const state = wagerState(w, team, sym);
-  drawState('wager-state', state, wagerSending);
+  drawState('wager-state', state, wagerSending, wagerAgain);
   $('wager-state').classList.toggle('plain-note', (!!w.hidden && w.amount === undefined) || quietSent(w, team));
   return state;
 }
@@ -2587,27 +2713,27 @@ function wagerState(w: PhoneWager, team: boolean, sym: string): string {
     return typedErr(wagerErr)
       ? `What the host has: ${amt}`
       : `${tap(`Not sent yet: tap ${w.host ? 'Send' : 'Change'} wager to send it.`)} What the host has: ${amt}`;
-  // The box holds what this phone sent: its quiet "✔ Sent" button says so, and the box shows the amount.
+  // The box holds what this phone sent: its quiet "📨 Sent" button says so, and the box shows the amount.
   // (Then whom the Final still waits on, names only.)
   const waits = waitingLine(w, team);
   if (quietSent(w, team)) return ['You can change it until the question shows.', waits].filter(Boolean).join(' ');
   const what = w.host
     ? `The host has ${team ? 'your team’s' : 'your'} wager as ${amt}`
     : team && w.by
-      ? `✔ ${w.byYou ? 'You' : w.by} sent ${amt} for your team`
+      ? `📨 ${w.byYou ? 'You' : w.by} sent ${amt} for your team`
       : w.sent
-        ? `✔ Sent: ${amt}`
+        ? `📨 Sent: ${amt}`
         : '';
   return [`${what}. You can change it until the question shows.`, waits].filter(Boolean).join(' ');
 }
 
 /**
  * A box's button: blue while there's something to send (Send…, or Change… once the box differs from what's in), quiet
- * "✔ Sent" while the box holds what was sent (pressing it then sends nothing).
+ * "📨 Sent" while the box holds what was sent (pressing it then sends nothing).
  */
 function drawSend(id: 'answer-send' | 'wager-send', label: string, sent: boolean): void {
   const b = $<HTMLButtonElement>(id);
-  b.textContent = sent ? '✔ Sent' : label;
+  b.textContent = sent ? '📨 Sent' : label;
   b.classList.toggle('primary', !sent);
   b.classList.toggle('sent', sent);
 }
@@ -2656,8 +2782,8 @@ function sendUnsent(a: NonNullable<PhoneView['answer']>, why: AutoSent): void {
 const overMax = (w: PhoneWager, amount: number): boolean => !!w.limit && w.max !== undefined && amount > w.max;
 
 /** A box's state line: "Sending…" (grey: not in yet), what's in (green), or an edit not sent yet (amber: it isn't in). */
-function drawState(id: 'answer-state' | 'wager-state', state: string, sending: boolean): void {
-  $(id).textContent = sending ? 'Sending…' : state;
+function drawState(id: 'answer-state' | 'wager-state', state: string, sending: boolean, again = false): void {
+  $(id).textContent = sending ? (again ? 'Sending again…' : 'Sending…') : state;
   $(id).classList.toggle('sending', sending);
   $(id).classList.toggle('unsent', !sending && /^(Not sent yet|Type .* or less|⏱️ Sent)/.test(state));
 }
@@ -2722,14 +2848,14 @@ function answerState(a: NonNullable<PhoneView['answer']>, team: boolean): string
       : `${tap('Not sent yet: tap Change answer to send it.')} What the host has: ${quoted(a.text)}`;
   // (A partner clue's guess, nobody buzzing, is locked once the host judges it too.)
   const until = view?.statusOff ? 'judges it or shows the answer' : 'shows the answer';
-  // Multiple choice: by its letter alone ("✔ Sent: B", "✔ Ann picked B for your team"): the lit button has its words,
+  // Multiple choice: by its letter alone ("📨 Sent: B", "📨 Ann picked B for your team"): the lit button has its words,
   // and two lines keep to the room the buttons leave them (a longer one would move them as it comes).
   const at = a.pick ? (a.choices ?? []).findIndex((c) => c.id === a.pick) : -1;
-  if (at >= 0 && team && a.by) return `✔ ${a.byYou ? 'You' : a.by} picked ${letter(at)} for your team. You can change it until the host ${until}.`;
-  if (at >= 0) return `✔ Sent: ${letter(at)}. You can change it until the host ${until}.`;
+  if (at >= 0 && team && a.by) return `📨 ${a.byYou ? 'You' : a.by} picked ${letter(at)} for your team. You can change it until the host ${until}.`;
+  if (at >= 0) return `📨 Sent: ${letter(at)}. You can change it until the host ${until}.`;
   // (Words: quoted only when the box doesn't hold them already, a teammate's, or one emptied out of the box.)
   const what = (team && a.by && !a.byYou) || !sameAnswer(box, a.text) ? `: ${quoted(a.text)}` : '';
-  return `${team && a.by ? `✔ ${a.byYou ? 'You' : a.by} sent it for your team` : '✔ Sent'}${what}. You can change it until the host ${until}.`;
+  return `${team && a.by ? `📨 ${a.byYou ? 'You' : a.by} sent it for your team` : '📨 Sent'}${what}. You can change it until the host ${until}.`;
 }
 
 /** The letter of the choice at place `i`: A, B, C… */
@@ -2834,7 +2960,14 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
   // (The box holds this round's words now: time may be up already, a box first drawn after a reconnect.)
   sendAtTimeUp();
   const state = answerState(a, team);
-  drawState('answer-state', state, answerSending);
+  drawState('answer-state', state, answerSending, answerAgain);
+  // Whom the answer still waits on, once this seat's is in (as the Final's wagers say it): on a line of its own under
+  // what's in, kept (its min-height) while the box is up, empty or not, so it coming and going moves nothing and the
+  // question's fit already counts it. (Not with choices: the buttons keep their place, with the two lines under them.
+  // Choices are part of the fit's key, so the question fits again as the line goes or comes back.)
+  const waits = choices ? '' : waitingLine({ waiting: a.waiting }, team);
+  if ($('answer-wait').textContent !== waits) $('answer-wait').textContent = waits;
+  $('answer-wait').hidden = choices;
   // Green for what's in and shown; plain for "not shown here".
   $('answer-state').classList.toggle('plain-note', !!a.hidden && !a.text);
   $('answer-err').textContent = answerErr;
@@ -2842,7 +2975,7 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
   answerErrShown = answerErr;
   drawAnswerSend(a);
   const hostGone = renderFoot(v, sym);
-  // The question (and what's on), said once as it comes: not again before each "Sending…" or "✔ Sent" (it can be 1,000
+  // The question (and what's on), said once as it comes: not again before each "Sending…" or "📨 Sent" (it can be 1,000
   // characters long). It stays on the page to read again.
   const asked = sentences([$('clue-cap').hidden ? '' : ($('clue-cap').textContent ?? ''), $('clue').textContent ?? '']);
   if (asked !== saidAsked) {
@@ -2858,7 +2991,7 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
       : w?.kind === 'final'
         ? ['Type your answer', staked]
         : ['Everyone answers'];
-  say(sentences([connected ? '' : awayText(), ...what, state, cardsSaid, hostGone ? ($('host-note').textContent ?? '') : '']));
+  say(sentences([connected ? '' : awayText(), ...what, state, waits, cardsSaid, hostGone ? ($('host-note').textContent ?? '') : '']));
   show('s-buzz');
   // (Once laid out: a red line just come, side by side. Multiple choice has no Send: the line itself.)
   if (errCome && getComputedStyle($('s-buzz')).display === 'grid')
@@ -2870,12 +3003,9 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
   }
 }
 
-/** The game is over: "You came 1st" / "with $700 🎉" (teams: your team; a tie says so). */
+/** The game is over: "You came 1st of 6" / "with $700 🎉" (teams: your team; a tie says so). */
 function placeLine(v: PhoneView): { big: string; small: string } {
-  const f = v.final!;
-  const who = v.teams ? 'Your team' : 'You';
-  const big = f.tied ? `${who} tied for ${ordinal(f.place)}` : `${who} came ${ordinal(f.place)}`;
-  return { big, small: `with ${money(v.you!.score, v.currency ?? '')}${f.place === 1 ? ' 🎉' : ''}` };
+  return placeLines(v.final!, !!v.teams, money(v.you!.score, v.currency ?? ''));
 }
 
 /** 0.04 s */
@@ -3012,7 +3142,7 @@ document.addEventListener('keydown', (e) => {
     if (!e.repeat) escape(e);
     return;
   }
-  // A notice: Enter takes its button (Pick a seat, Join another game) from anywhere on it; Space doesn't. (A button Tab
+  // A notice: Enter takes its button (Pick your name, Join another game) from anywhere on it; Space doesn't. (A button Tab
   // took the keys to takes Enter itself.)
   if (e.key === 'Enter' && !$('s-msg').hidden && !$('msg-btn').hidden && $('overlay').hidden && !(e.target instanceof HTMLButtonElement)) {
     e.preventDefault();
@@ -3293,7 +3423,9 @@ $('wager-form').addEventListener('submit', (e) => {
   }
   wagerErr = '';
   wagerSending = connected;
+  wagerAgain = false;
   if (!connected) wagerErr = 'Not connected: try again in a moment.';
+  else if (seatId) pendingWager = { seat: seatId, id: w.id, amount, seen: wagerSeen(w), on: ws };
   send({ t: 'wager', id: w.id, amount });
   if (connected) awaitReply();
   render();
@@ -3309,7 +3441,9 @@ $('answer-form').addEventListener('submit', (e) => {
   }
   answerErr = '';
   answerSending = connected;
+  answerAgain = false;
   if (!connected) answerErr = 'Not connected: try again in a moment.';
+  else if (seatId) pendingAnswer = { seat: seatId, id: a.id, text, seen: answerSeen(a), on: ws };
   sendAnswer({ t: 'answer', id: a.id, text }, 'own');
   if (connected) awaitReply();
   render();
@@ -3326,7 +3460,9 @@ $('answer-choices').addEventListener('click', (e) => {
   answerTap = pickToShow = pick;
   answerTapTaken = false;
   answerSending = connected;
+  answerAgain = false;
   if (!connected) ((answerErr = 'Not connected: try again in a moment.'), (answerTap = ''));
+  else if (seatId) pendingAnswer = { seat: seatId, id: a.id, pick, seen: answerSeen(a), on: ws };
   sendAnswer({ t: 'answer', id: a.id, pick }, 'own');
   if (connected) awaitReply();
   render();
@@ -3402,7 +3538,7 @@ $('new-form').addEventListener('submit', (e) => {
   // (Enter in the box: given with the keys.)
   seatByKeys = document.activeElement === $('new-in');
   pendingName = name;
-  send({ t: 'new', name, device });
+  send({ t: 'new', name, device, page: PHONE_PAGE });
   render();
 });
 $('team-form').addEventListener('submit', (e) => {
@@ -3417,7 +3553,7 @@ $('team-form').addEventListener('submit', (e) => {
   $('team-err').textContent = '';
   seatByKeys = document.activeElement === $('team-in');
   teamAsked = true;
-  send({ t: 'join', seatId: teamPick.id, name, device });
+  send({ t: 'join', seatId: teamPick.id, name, device, page: PHONE_PAGE });
   render();
 });
 $('team-back').addEventListener('click', (e) => {

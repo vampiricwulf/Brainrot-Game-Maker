@@ -9,6 +9,7 @@ import {
   cleanAnswer,
   clip,
   cleanName,
+  COVER_TEXT_MAX,
   foldLines,
   MAX_PHONES,
   OLD_FILE_LIMITS,
@@ -49,6 +50,7 @@ import {
   pieceKey,
   Room,
   TOO_BIG,
+  unstrip,
   type PhoneSaved,
   type RoomFile,
   type RoomSaved,
@@ -186,7 +188,7 @@ describe('host', () => {
       code: 'BCDF',
       protocol: 1,
       serverNow: 10_000,
-      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'gifs', 'choices', 'pass', 'sheets'],
+      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'gifs', 'choices', 'pass', 'sheets', 'results'],
     });
     // 'files' only while the server takes card files (index.ts knows its setting and budget), and with it the
     // server's limits.
@@ -194,7 +196,7 @@ describe('host', () => {
     f.room.hostOpen(true);
     expect(f.host[0]).toMatchObject({
       t: 'welcome',
-      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets'],
+      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets', 'results'],
       limits: { fileBytes: 4 << 20, roomBytes: 12 << 20, roomFiles: 32 },
     });
     g.send({ t: 'state', state: state({ title: 'New' }) });
@@ -605,9 +607,9 @@ describe('seats', () => {
   it('game over: each phone hears where its seat came', () => {
     const g = game({ scores: { a: 300, b: 700, c: 300 }, over: true });
     expect(g.room.saved.state?.over).toBe(true);
-    expect(g.pb.last('view')?.view.final).toEqual({ place: 1 });
-    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, tied: true });
-    expect(g.pc.last('view')?.view.final).toEqual({ place: 2, tied: true });
+    expect(g.pb.last('view')?.view.final).toEqual({ place: 1, of: 3 });
+    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
+    expect(g.pc.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
     g.send({ t: 'state', state: state({ scores: { a: 300, b: 700, c: 300 } }) });
     expect(g.pb.last('view')?.view.final).toBeUndefined();
   });
@@ -615,17 +617,17 @@ describe('seats', () => {
   it('game over after a tiebreaker settled a tie for first: its winner came 1st, the ones it beat share 2nd', () => {
     const g = game({ scores: { a: 700, b: 700, c: 700 }, over: true, winner: 'b' });
     expect(g.room.saved.state?.winner).toBe('b');
-    expect(g.pb.last('view')?.view.final).toEqual({ place: 1 });
-    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, tied: true });
-    expect(g.pc.last('view')?.view.final).toEqual({ place: 2, tied: true });
+    expect(g.pb.last('view')?.view.final).toEqual({ place: 1, of: 3 });
+    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
+    expect(g.pc.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
     // Two tied: the other came 2nd on their own.
     g.send({ t: 'state', state: state({ scores: { a: 700, b: 700, c: 100 }, over: true, winner: 'b' }) });
-    expect(g.pa.last('view')?.view.final).toEqual({ place: 2 });
-    expect(g.pc.last('view')?.view.final).toEqual({ place: 3 });
+    expect(g.pa.last('view')?.view.final).toEqual({ place: 2, of: 3 });
+    expect(g.pc.last('view')?.view.final).toEqual({ place: 3, of: 3 });
     // A winner no longer on top (a score fixed later) counts for nothing: scores rank them.
     g.send({ t: 'state', state: state({ scores: { a: 900, b: 700, c: 700 }, over: true, winner: 'b' }) });
-    expect(g.pa.last('view')?.view.final).toEqual({ place: 1 });
-    expect(g.pb.last('view')?.view.final).toEqual({ place: 2, tied: true });
+    expect(g.pa.last('view')?.view.final).toEqual({ place: 1, of: 3 });
+    expect(g.pb.last('view')?.view.final).toEqual({ place: 2, tied: true, of: 3 });
     // Only with `over`, and only a seat in the game.
     expect(cleanState({ ...state(), winner: 'b' })?.winner).toBeUndefined();
     expect(cleanState({ ...state(), over: true, winner: 'zz' })?.winner).toBeUndefined();
@@ -1458,6 +1460,43 @@ describe('sending', () => {
     expect(h.hostLast('buzz')).toMatchObject({ seatId: 'c', rank: 1 });
     expect(h.phoneOf('pa').last('view')?.view.answering?.name).toBe('Cat');
   });
+
+  it('a phone page says its version with a join, kept on its socket (it survives hibernation)', () => {
+    const g = setup();
+    g.room.hostOpen();
+    g.send({ t: 'state', state: state() });
+    const pa = g.phone('pa');
+    pa.send({ t: 'join', seatId: 'a', device: 'dev-a', page: 2 });
+    expect(g.phoneSaves.get('pa')?.page).toBe(2);
+    // (A page from before says none: read as 1, and nothing kept.)
+    const pb = g.phone('pb');
+    pb.send({ t: 'join', seatId: 'b' });
+    expect(g.phoneSaves.get('pb')?.page).toBeUndefined();
+    // (Not a whole number from 1 to 99: read as 1.)
+    for (const bad of [0, -1, 1.5, 100, '2', null]) {
+      const p = g.phone(`bad-${String(bad)}`);
+      p.send({ t: 'new', name: 'Zed', page: bad });
+      expect(g.phoneSaves.get(`bad-${String(bad)}`)?.page).toBeUndefined();
+    }
+    expect(g.phoneSaves.get('pa')).toMatchObject({ seatId: 'a', device: 'dev-a', page: 2 });
+    // Read back from the socket when the room wakes (unstrip): every field it kept, the page's version too.
+    const kept = g.phoneSaves.get('pa')!;
+    expect(unstrip(structuredClone(kept))).toEqual(kept);
+    const full: PhoneSaved = {
+      conn: 'pz',
+      seatId: 'a',
+      member: 'm1',
+      pendingName: 'Zed',
+      rtts: [40, 60],
+      device: 'dev-z',
+      page: 2,
+      ip: '198.51.100.9',
+      flooded: true,
+    };
+    expect(unstrip(structuredClone(full))).toEqual(full);
+    // (A page that isn't a whole number from 2 to 99 isn't kept: read as 1.)
+    for (const bad of [1, 0, 1.5, 100, '2', null]) expect(unstrip({ conn: 'pz', seatId: null, page: bad as number }).page).toBeUndefined();
+  });
 });
 
 describe('untrusted input', () => {
@@ -2226,6 +2265,8 @@ describe('answers (everyone answers on their phone)', () => {
     };
     const ann = join('ann', 'a', 'Ann');
     const al = join('al', 'a', 'Al');
+    // (Blue has a phone too: their answer is what Red's wait on.)
+    join('bo', 'b', 'Bo');
     g.send({ t: 'state', state: st({ answers: ask() }) });
     g.t.now += 1000;
     ann.send({ t: 'answer', id: 'clue1', text: 'George Washington' });
@@ -2233,7 +2274,7 @@ describe('answers (everyone answers on their phone)', () => {
     g.t.now += 1000;
     // Bea from Blue changes her name and joins Red to read their answer: she sees one is in, never the words.
     const spy = join('spy', 'a', 'Bea');
-    expect(spy.last('view')!.view.answer).toEqual({ id: 'clue1', open: true, mine: true, hidden: true });
+    expect(spy.last('view')!.view.answer).toEqual({ id: 'clue1', open: true, mine: true, hidden: true, waiting: ['Blue'] });
     expect(said(spy.msgs())).not.toContain('Washington');
     // Nor what Ann sends after Bea joined (it's still a teammate's, not hers).
     g.t.now += 1000;
@@ -2515,6 +2556,30 @@ describe('answers (everyone answers on their phone)', () => {
     });
   });
 
+  it('a phone’s answer box waits only on seats with a phone (one answering out loud never sends)', () => {
+    const g = setup();
+    g.room.hostOpen();
+    g.send({ t: 'state', state: state({ answers: ask({ seats: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }) }) });
+    const [pa, pb] = ['pa', 'pb'].map((c, i) => {
+      const p = g.phone(c);
+      p.send({ t: 'join', seatId: seats[i].id });
+      return p;
+    });
+    // Cat has no phone: Ann's in, she waits on Bob alone.
+    pa.send({ t: 'answer', id: 'clue1', text: 'Saturn' });
+    expect(pa.last('view')!.view.answer).toMatchObject({ waiting: ['Bob'] });
+    // Bob's phone drops for a moment: his seat is still taken, still waited on.
+    g.room.phoneClose('pb');
+    expect(pa.last('view')!.view.answer).toMatchObject({ waiting: ['Bob'] });
+    // Back, and his answer in (the host has both): nobody left to wait on, though Cat's isn't in.
+    const back = g.phone('pb2');
+    back.send({ t: 'join', seatId: 'b', token: pb.last('joined')!.token });
+    back.send({ t: 'answer', id: 'clue1', text: 'Jupiter' });
+    g.send({ t: 'state', state: state({ answers: ask({ seats: [{ id: 'a', got: 1 }, { id: 'b', got: 1 }, { id: 'c' }] }) }) });
+    expect(pa.last('view')!.view.answer).not.toHaveProperty('waiting');
+    expect(back.last('view')!.view.answer).not.toHaveProperty('waiting');
+  });
+
   it("a seat taken after its answer was sent doesn't show it", () => {
     const g = game();
     g.send({ t: 'state', state: state({ answers: ask() }) });
@@ -2523,7 +2588,7 @@ describe('answers (everyone answers on their phone)', () => {
     g.t.now += 1000;
     const other = g.phone('other');
     other.send({ t: 'join', seatId: 'a' });
-    expect(other.last('view')!.view.answer).toEqual({ id: 'clue1', open: true, mine: true, hidden: true });
+    expect(other.last('view')!.view.answer).toEqual({ id: 'clue1', open: true, mine: true, hidden: true, waiting: ['Bob'] });
     expect(said(other.msgs())).not.toContain('Shiba');
     // Coming back with the seat's token (a reload) is the same claim: nothing changes.
     const token = other.last('joined')!.token;
@@ -2709,6 +2774,11 @@ describe('wagers', () => {
   it('a Daily Double: its player wagers; the other phones see who is wagering, not the amount', () => {
     const g = game();
     g.send({ t: 'state', state: state({ wager: { id: 'dd:c1:b', kind: 'dd', open: true, seats: [{ id: 'b', max: 1000 }] } }) });
+    expect(g.pa.last('view')!.view.wager).toEqual({ id: 'dd:c1:b', kind: 'dd', open: true, mine: false, who: 'Bob' });
+    expect(g.pb.last('view')!.view.wager).not.toHaveProperty('shows');
+    // ⚖ Show the Daily Double wager: its player's phone hears it goes on stream with the question (nobody else's).
+    g.send({ t: 'state', state: state({ wager: { id: 'dd:c1:b', kind: 'dd', open: true, seats: [{ id: 'b', max: 1000 }], shows: 'question' } }) });
+    expect(g.pb.last('view')!.view.wager).toMatchObject({ mine: true, shows: 'question' });
     expect(g.pa.last('view')!.view.wager).toEqual({ id: 'dd:c1:b', kind: 'dd', open: true, mine: false, who: 'Bob' });
     g.pb.send({ t: 'wager', id: 'dd:c1:b', amount: 4242 });
     expect(g.hostLast('wager')).toMatchObject({ id: 'dd:c1:b', seatId: 'b', amount: 4242 });
@@ -2937,6 +3007,12 @@ describe('wagers', () => {
       ],
     });
     expect(cleanState({ ...state(), wager: { id: 'x', kind: 'other', open: true, seats: [] } })?.wager).toBeUndefined();
+    // A Daily Double's "shown on stream with the question" (WagerAsk.shows): kept only as 'question', only on a DD.
+    const dd = (shows: unknown, kind = 'dd') => cleanState({ ...state(), wager: { id: 'dd:x', kind, open: true, seats: [], shows } })?.wager;
+    expect(dd('question')).toMatchObject({ kind: 'dd', shows: 'question' });
+    expect(dd('always')).not.toHaveProperty('shows');
+    expect(dd(true)).not.toHaveProperty('shows');
+    expect(dd('question', 'final')).not.toHaveProperty('shows');
     expect(cleanState({ ...state(), wager: { id: 'x'.repeat(101), kind: 'dd', open: true, seats: [] } })?.wager).toBeUndefined();
   });
 });
@@ -3720,7 +3796,7 @@ describe('each phone’s own tokens and stats (sheets)', () => {
     expect(g.pb.last('view')!.view.sheet).toEqual([]);
     expect(JSON.stringify(g.pb.last('view')!.view)).not.toContain('Traitor');
     // The only holder spends it (or their phone drops): every seat's sheet is empty, and every seated phone keeps one, so
-    // Your tokens doesn't vanish and tell the room who held it.
+    // Your sheet doesn't vanish and tell the room who held it.
     g.send({ t: 'state', state: state({ sheets: { a: [], b: [] } }) });
     expect(g.pa.last('view')!.view.sheet).toEqual([]);
     expect(g.pb.last('view')!.view.sheet).toEqual([]);
@@ -3825,6 +3901,122 @@ describe('verdicts on a buzz-in clue', () => {
       extra: ['🎟 +1'],
     });
     expect(cleanState({ ...state(), answers: answers({ delta: 3, place: 1 }) } as never)?.answers?.seats[0].verdict).toBeUndefined();
+  });
+});
+
+describe('results (one per seat, every kind of ruling)', () => {
+  it('cleanState keeps a result by its kind and key, the game’s seats only, with what changed on the plate as short words', () => {
+    const st = cleanState({
+      ...state(),
+      results: {
+        a: { kind: 'dd', key: 'b7', right: true, delta: 1000, extra: ['🎟 +1', 7, '', 'x'.repeat(200), 'Mario +1', 'more'] },
+        b: { kind: 'party', key: 'b8', right: true, delta: 5 },
+        c: { kind: 'place', key: 'k'.repeat(101), delta: 3, place: 2 },
+        zz: { kind: 'buzz', key: 'b9', right: true, delta: 1 },
+      },
+    });
+    expect(Object.keys(st?.results ?? {})).toEqual(['a']);
+    expect(st?.results?.a).toMatchObject({ kind: 'dd', key: 'b7', right: true, delta: 1000 });
+    expect(st?.results?.a.extra?.length).toBe(3);
+    expect([...st!.results!.a.extra![1]].length).toBeLessThanOrEqual(60);
+    // Every kind there is, 'question' and 'tiebreak' too; one with no key, or not a verdict, is none.
+    for (const kind of ['buzz', 'typed', 'dd', 'final', 'partner', 'question', 'tiebreak'])
+      expect(cleanState({ ...state(), results: { a: { kind, key: 'k', right: false, delta: -200 } } })?.results?.a?.kind).toBe(kind);
+    expect(cleanState({ ...state(), results: { a: { kind: 'place', key: 'k', delta: 3, place: 1 } } })?.results?.a?.place).toBe(1);
+    expect(cleanState({ ...state(), results: { a: { kind: 'buzz', right: true, delta: 1 } } })?.results?.a).toBeUndefined();
+    expect(cleanState({ ...state(), results: { a: { kind: 'buzz', key: 'k', right: true, delta: 1.5 } } })?.results?.a).toBeUndefined();
+    // (None to say is still a host that sends results: kept, so the phones don't go by the old fields.)
+    expect(cleanState({ ...state(), results: {} })?.results).toEqual({});
+    expect(cleanState(state())?.results).toBeUndefined();
+  });
+
+  it('each phone gets its own seat’s result only; taken away when the host’s state no longer has it', () => {
+    const g = game();
+    g.send({ t: 'state', state: state({ results: { a: { kind: 'dd', key: 'b7', right: true, delta: 1000 } } }) });
+    expect(g.pa.last('view')!.view.result).toEqual({ kind: 'dd', key: 'b7', right: true, delta: 1000 });
+    expect(g.pb.last('view')!.view.result).toBeUndefined();
+    g.send({ t: 'state', state: state({ results: {} }) });
+    expect(g.pa.last('view')!.view.result).toBeUndefined();
+  });
+
+  it('with results, the old fields still go to every phone page', () => {
+    const g = game();
+    const answers = { id: 'q1', open: false, seats: [{ id: 'a', closed: true, verdict: { right: true, delta: 200 } }] };
+    g.send({
+      t: 'state',
+      state: state({ answers, verdicts: { b: { right: false, delta: -200 } }, results: { a: { kind: 'typed', key: 'b1', right: true, delta: 200 } } }),
+    });
+    expect(g.pa.last('view')!.view).toMatchObject({ result: { kind: 'typed', key: 'b1' }, answer: { verdict: { right: true, delta: 200 }, closed: true } });
+    // (A host that sends results: Bob's old verdict is still passed on, his result is the host's: none.)
+    expect(g.pb.last('view')!.view.verdict).toEqual({ right: false, delta: -200 });
+    expect(g.pb.last('view')!.view.result).toBeUndefined();
+  });
+
+  it('a page from 2 on gets only the result, a page from before the old fields too (after hibernation as well)', () => {
+    const g = setup();
+    g.room.hostOpen();
+    const answers = {
+      id: 'q1',
+      open: false,
+      seats: [
+        { id: 'a', closed: true, verdict: { right: true, delta: 200 } },
+        { id: 'b', closed: true, verdict: { right: false, delta: -200 } },
+      ],
+    };
+    const results = { a: { kind: 'typed', key: 'q1', right: true, delta: 200 }, b: { kind: 'typed', key: 'q1', right: false, delta: -200 } } as const;
+    const judged = state({ answers, verdicts: { a: { right: true, delta: 200 }, b: { right: false, delta: -200 } }, results });
+    g.send({ t: 'state', state: judged });
+    const pa = g.phone('pa');
+    pa.send({ t: 'join', seatId: 'a', page: 2 });
+    const pb = g.phone('pb');
+    pb.send({ t: 'join', seatId: 'b' });
+    // Page 2: the result, a closed answer, none of the old verdict fields.
+    const two = pa.last('view')!.view;
+    expect(two.result).toEqual({ kind: 'typed', key: 'q1', right: true, delta: 200 });
+    expect(two.verdict).toBeUndefined();
+    expect(two.answer).toMatchObject({ id: 'q1', closed: true });
+    expect(two.answer?.verdict).toBeUndefined();
+    // Page 1 (sent none): the result and the old fields both.
+    const one = pb.last('view')!.view;
+    expect(one.result).toEqual({ kind: 'typed', key: 'q1', right: false, delta: -200 });
+    expect(one.verdict).toEqual({ right: false, delta: -200 });
+    expect(one.answer?.verdict).toEqual({ right: false, delta: -200 });
+    // Woken from hibernation: each socket keeps its page, so the page-2 phone still gets no old fields.
+    const h = setup(
+      structuredClone(g.room.saved),
+      [...g.phoneSaves.values()].map((p) => unstrip(structuredClone(p))),
+    );
+    h.room.hostOpen();
+    h.send({ t: 'state', state: judged });
+    const after = h.phoneOf('pa').last('view')!.view;
+    expect(after.result).toMatchObject({ kind: 'typed', right: true });
+    expect(after.verdict).toBeUndefined();
+    expect(after.answer?.verdict).toBeUndefined();
+    expect(h.phoneOf('pb').last('view')!.view.verdict).toEqual({ right: false, delta: -200 });
+  });
+
+  it('a host from before (no results): the result comes from its old verdict fields, keyed as the phone’s nudge was', () => {
+    const g = game();
+    g.arm(1, { clue: { text: 'Q?', caption: 'Cats · $200' }, verdicts: { a: { right: false, delta: -200 } } });
+    expect(g.pa.last('view')!.view.result).toEqual({ kind: 'buzz', key: 'Cats · $200 Q?', right: false, delta: -200 });
+    g.send({ t: 'state', state: state({ verdicts: { a: { delta: 3, place: 2, key: 'r1' } } }) });
+    expect(g.pa.last('view')!.view.result).toEqual({ kind: 'place', key: 'r1', delta: 3, place: 2 });
+    const answers = { id: 'q1', open: false, seats: [{ id: 'a', closed: true, verdict: { right: true, delta: 200 } }] };
+    g.send({ t: 'state', state: state({ answers }) });
+    expect(g.pa.last('view')!.view.result).toEqual({ kind: 'typed', key: 'q1', right: true, delta: 200 });
+    expect(g.pb.last('view')!.view.result).toBeUndefined();
+    // (A Daily Double from a host from before: none, its status line says how it went.)
+    g.send({ t: 'state', state: state({ status: { text: 'Ann got the Daily Double', seats: ['a'], seatsText: 'You got it!' } }) });
+    expect(g.pa.last('view')!.view.result).toBeUndefined();
+  });
+
+  it('the seats not in the question: their phones are told; not a seat in the game, none', () => {
+    const g = game();
+    g.send({ t: 'state', state: state({ notIn: ['c', 'zz', 'c'] }) });
+    expect(g.pc.last('view')!.view.you?.notIn).toBe(true);
+    expect(g.pa.last('view')!.view.you?.notIn).toBeUndefined();
+    expect(cleanState({ ...state(), notIn: ['c', 'zz', 'c', 5] })?.notIn).toEqual(['c']);
+    expect(cleanState({ ...state(), notIn: ['zz'] })?.notIn).toBeUndefined();
   });
 });
 
@@ -4033,6 +4225,19 @@ describe('passes', () => {
 });
 
 describe('held (⬛ Cover: the host covered the screen)', () => {
+  it('the cover card’s words reach every phone, between clues too; a state without them takes them off', () => {
+    const g = game();
+    g.send({ t: 'state', state: state({ cover: '  Back in 5  ' }) });
+    for (const p of [g.pa, g.pb, g.pc]) expect(p.last('view')!.view.cover).toBe('Back in 5');
+    // (Nothing waits between clues: no `held`, so a buzz or an answer is refused as ever, not as paused.)
+    expect(g.pa.last('view')!.view.paused).toBeUndefined();
+    g.send({ t: 'state', state: state() });
+    expect(g.pa.last('view')!.view.cover).toBeUndefined();
+    expect(cleanState({ ...state(), cover: 7 })?.cover).toBeUndefined();
+    expect(cleanState({ ...state(), cover: '   ' })?.cover).toBeUndefined();
+    expect([...(cleanState({ ...state(), cover: 'x'.repeat(500) })?.cover ?? '')].length).toBeLessThanOrEqual(COVER_TEXT_MAX);
+  });
+
   const answers = { id: 'clue1', open: true, seats: [{ id: 'a' }, { id: 'b' }] };
   const wager = { id: 'final:r9', kind: 'final' as const, open: true, seats: [{ id: 'a', max: 100 }] };
 

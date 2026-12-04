@@ -28,6 +28,7 @@ import {
   places,
   rebaseSession,
   removePlayer,
+  redo,
   reveal,
   unreveal,
   setScore,
@@ -49,6 +50,7 @@ import {
   buzzTake,
   buzzVerdicts,
   cardsLeftOff,
+  legacyVerdicts,
   seatResults,
   phoneTimer,
   everyoneAnswerAsk,
@@ -70,7 +72,7 @@ import {
   practiceLine,
   practiceRows,
 } from './buzz';
-import { CARDS_MAX, cleanSheets, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES } from './buzzproto';
+import { CARDS_MAX, cleanSheets, COVER_TEXT_MAX, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES, type HostState } from './buzzproto';
 import { lockSeatsHint, phoneSheet, sheetsFor, sheetsOn } from './phonesheet';
 import { newStatField, setShown, setStat } from './toolset';
 import { giveToken, makeUpToken, wearToken } from './tokens';
@@ -648,6 +650,46 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(phoneView(ask([{ id: 'c', max: 2000 }]), 'c').wager).not.toHaveProperty('last');
   });
 
+  it('phoneView: a ✍ answer in, the phone says whom the answers still wait on (names only, by what the host has had)', () => {
+    const { game, session } = setup();
+    game.players.push({ id: 'c', name: 'Cy', color: '#0000ff' });
+    session.players.push({ id: 'c', name: 'Cy', color: '#0000ff', startScore: 0 });
+    const base = hostState(game, session, newBuzz(), 0);
+    const ask = (seats: { id: string; got?: number; closed?: true }[], open = true) => ({ ...base, answers: { id: 'q', open, seats } });
+    const sent = { text: 'Paris', n: 1 };
+    // Nobody's in: nobody is told who it waits on.
+    const none = ask([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    for (const id of ['a', 'b', 'c']) expect(phoneView(none, id).answer).not.toHaveProperty('waiting');
+    // Ann's in (the host has it, or her phone just sent it): Bo and Cy, never their words.
+    const one = ask([{ id: 'a', got: 1 }, { id: 'b' }, { id: 'c' }]);
+    expect(phoneView(one, 'a').answer).toMatchObject({ waiting: ['Bo', 'Cy'] });
+    expect(phoneView(none, 'a', null, null, null, false, sent).answer).toMatchObject({ waiting: ['Bo', 'Cy'] });
+    expect(phoneView(one, 'b').answer).not.toHaveProperty('waiting');
+    // Bo's in too, Cy judged already (closed): nobody left to wait on.
+    expect(
+      phoneView(
+        ask([
+          { id: 'a', got: 1 },
+          { id: 'b', got: 2 },
+          { id: 'c', closed: true },
+        ]),
+        'a',
+      ).answer,
+    ).not.toHaveProperty('waiting');
+    expect(phoneView(ask([{ id: 'a', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }]), 'a').answer).toMatchObject({ waiting: ['Cy'] });
+    // Not with choices (the buttons keep their place), nor once the answers lock, nor for a seat not in them.
+    const four = ['A', 'B', 'C', 'D'].map((text, i) => ({ id: String(i), text }));
+    expect(phoneView({ ...one, answers: { ...one.answers, choices: four } }, 'a').answer).not.toHaveProperty('waiting');
+    expect(phoneView(ask([{ id: 'a', got: 1 }, { id: 'b' }], false), 'a').answer).not.toHaveProperty('waiting');
+    expect(phoneView(ask([{ id: 'a', got: 1 }, { id: 'b' }]), 'c').answer).not.toHaveProperty('waiting');
+    // Cy has no phone (she answers out loud, never sends): only the seats with one are waited on (the room passes them).
+    const phoned = new Set(['a', 'b']);
+    const by = (x: typeof one, id: string) => phoneView(x, id, null, null, null, false, null, false, null, phoned).answer;
+    expect(by(one, 'a')).toMatchObject({ waiting: ['Bo'] });
+    expect(by(ask([{ id: 'a', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }]), 'a')).not.toHaveProperty('waiting');
+    expect(by(ask([{ id: 'a', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }]), 'b')).not.toHaveProperty('waiting');
+  });
+
   it('game over after a tiebreaker: the room is told who won it, so the phones rank as the end screen does', () => {
     const { game, session } = setup();
     session.phase = 'end';
@@ -659,8 +701,8 @@ describe('hostState (what the buzzer room is told)', () => {
       ['b', 1],
       ['a', 2],
     ]);
-    expect(phoneView(s, 'b').final).toEqual({ place: 1 });
-    expect(phoneView(s, 'a').final).toEqual({ place: 2 });
+    expect(phoneView(s, 'b').final).toEqual({ place: 1, of: 2 });
+    expect(phoneView(s, 'a').final).toEqual({ place: 2, of: 2 });
     // No tie any more (a score fixed later): nothing to settle.
     applyScore(session, game, ['a'], 100, 'x');
     expect('winner' in hostState(game, session, newBuzz(), 0)).toBe(false);
@@ -800,6 +842,26 @@ describe('wagerAsk (the wagers phones may send)', () => {
     ddShowQuestion(dd.session, dd.game, 'b', 700);
     const st = hostState(dd.game, dd.session, newBuzz(), 0, { wager: wagerAsk(dd.game, dd.session, true, { b: 1 }, { b: 700 }) });
     expect(phoneView(st, 'b', null, null, { amount: 900, n: 2 }).wager).toMatchObject({ open: false, mine: true, amount: 700 });
+  });
+
+  it('a Daily Double says when its wager goes on stream (⚖ Show the Daily Double wager), for its phone only; the Final never', () => {
+    const { game, session } = setup();
+    applyScore(session, game, ['b'], 500, 'x');
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    session.dd!.playerId = 'b';
+    expect(wagerAsk(game, session, true)).not.toHaveProperty('shows');
+    const box = () => phoneView(hostState(game, session, newBuzz(), 0, { wager: wagerAsk(game, session, true) }), 'b').wager;
+    expect(box()).not.toHaveProperty('shows');
+    game.settings.ddShowWager = true;
+    expect(wagerAsk(game, session, true)?.shows).toBe('question');
+    expect(box()).toMatchObject({ kind: 'dd', mine: true, shows: 'question' });
+    // (Another phone sees only who is wagering.)
+    expect(phoneView(hostState(game, session, newBuzz(), 0, { wager: wagerAsk(game, session, true) }), 'a').wager).not.toHaveProperty('shows');
+    const fi = game.rounds.findIndex((r) => r.mode === 'final');
+    goToRound(session, game, fi);
+    session.intro = null;
+    expect(wagerAsk(game, session, true)).toMatchObject({ kind: 'final' });
+    expect(wagerAsk(game, session, true)).not.toHaveProperty('shows');
   });
 
   it('none on the board or during an ordinary clue', () => {
@@ -1066,7 +1128,7 @@ describe('how each player was judged on a buzz-in clue (buzzVerdicts, phoneView)
   });
 });
 
-describe('each seat’s latest result on its phone: judged, or 🏅 placed (seatResults)', () => {
+describe('the old verdict field, for phone pages and rooms from before: judged, or 🏅 placed (legacyVerdicts)', () => {
   function setup() {
     const game = jeopardyGame();
     game.players = [
@@ -1083,9 +1145,9 @@ describe('each seat’s latest result on its phone: judged, or 🏅 placed (seat
 
   it('a ranking off a clue reaches each phone (its own place only), until another tile opens', () => {
     const { game, session } = setup();
-    expect(seatResults(game, session)).toBeNull();
+    expect(legacyVerdicts(game, session)).toBeNull();
     session.scoreLog.push(ranked('c', 1, 3, 100), ranked('a', 2, 2, 100));
-    const r = seatResults(game, session)!;
+    const r = legacyVerdicts(game, session)!;
     expect(r).toEqual({ c: { delta: 3, place: 1, key: '100' }, a: { delta: 2, place: 2, key: '100' } });
     // On the board, no clue up: the phones get it all the same, each its own.
     const st = hostState(game, session, newBuzz(), 0, { verdicts: r });
@@ -1097,10 +1159,10 @@ describe('each seat’s latest result on its phone: judged, or 🏅 placed (seat
     for (const e of session.scoreLog) e.undone = true;
     session.scoreLog.push(ranked('a', 1, 3, 200, 'k1'));
     // (Its own key: a ranking that places her the same as before is still news to her phone.)
-    expect(seatResults(game, session)).toEqual({ a: { delta: 3, place: 1, key: '200' } });
+    expect(legacyVerdicts(game, session)).toEqual({ a: { delta: 3, place: 1, key: '200' } });
     // Another tile opened since: it's over.
     openClue(session, { round: 0, cat: 0, row: 0 }, game);
-    expect(seatResults(game, session, session.clueAt)).toBeNull();
+    expect(legacyVerdicts(game, session, session.clueAt)).toBeNull();
   });
 
   it('a buzz-in verdict after a ranking is the newer; what changed on the plate in the same step goes with it', () => {
@@ -1110,10 +1172,219 @@ describe('each seat’s latest result on its phone: judged, or 🏅 placed (seat
     session.scoreLog.push(ranked('a', 1, 3, at + 1), ranked('b', 2, 2, at + 1));
     session.scoreLog.push({ id: 'e1', ts: at + 5, playerId: 'b', delta: 200, reason: 'x', clueId: clue.id, right: true });
     const extra = (id: string, when: number) => (id === 'b' && when === at + 5 ? ['🎟 +1'] : []);
-    expect(seatResults(game, session, at, extra)).toEqual({
+    expect(legacyVerdicts(game, session, at, extra)).toEqual({
       a: { delta: 3, place: 1, key: String(at + 1) },
       b: { right: true, delta: 200, extra: ['🎟 +1'] },
     });
+  });
+
+  it('a ✍ verdict newer than a place: the place stays (✍ verdicts go with their answers, as before)', () => {
+    const { game, clue, session } = setup();
+    clue.everyone = true;
+    session.scoreLog.push(ranked('a', 1, 3, 100));
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    // (The ranking given since this tile opened, then her ✍ verdict.)
+    const at = session.clueAt!;
+    session.scoreLog.push(ranked('a', 2, 2, at + 1, 'k2'));
+    session.scoreLog.push({ id: 'e1', ts: at + 5, playerId: 'a', delta: 200, reason: 'x', clueId: clue.id, right: true });
+    expect(legacyVerdicts(game, session, at)).toEqual({ a: { delta: 2, place: 2, key: String(at + 1) } });
+  });
+});
+
+describe('each seat’s latest result, every kind of ruling (seatResults)', () => {
+  function setup() {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#ff0000' },
+      { id: 'b', name: 'Bo', color: '#00ff00' },
+      { id: 'c', name: 'Cy', color: '#0000ff' },
+    ];
+    const clue = (game.rounds[0] as BoardRound).categories[0].clues[0];
+    const session = newSession(game);
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    return { game, clue, session, at: session.clueAt! };
+  }
+  const ranked = (playerId: string, place: number, delta: number, ts: number, key = 'k1') =>
+    ({ id: `r${playerId}${ts}`, ts, playerId, delta, reason: '🏅 Debate', round: 0, rank: { key, place } }) as const;
+  /** A result without its kind and key: as the old field has it. */
+  const bare = (r: Record<string, { kind: string; key: string }> | null) =>
+    r && Object.fromEntries(Object.entries(r).map(([id, { kind: _k, key: _y, ...v }]) => [id, v]));
+
+  it('buzz-in and 🏅: the same results as the old field, with their kind and the ruling’s key', () => {
+    const { game, clue, session, at } = setup();
+    session.scoreLog.push(ranked('a', 1, 3, at + 1), ranked('b', 2, 2, at + 1));
+    applyScore(session, game, ['b'], 200, 'x', clue.id);
+    applyScore(session, game, ['c'], -200, 'x', clue.id);
+    // (Judged after the ranking: Bo's verdict is his latest.)
+    for (const e of session.scoreLog.slice(-2)) e.ts = at + 5;
+    const extra = (id: string) => (id === 'b' ? ['🎟 +1'] : []);
+    const r = seatResults(game, session, at, extra)!;
+    expect(r.a).toMatchObject({ kind: 'place', place: 1, key: String(at + 1) });
+    expect(r.b).toMatchObject({ kind: 'buzz', right: true, delta: 200, extra: ['🎟 +1'] });
+    expect(r.c).toMatchObject({ kind: 'buzz', right: false, delta: -200 });
+    // (Without the key the old field never had for a buzz-in verdict, the very same.)
+    const legacy = legacyVerdicts(game, session, at, extra)!;
+    expect(bare(r)).toEqual({ ...legacy, a: { delta: 3, place: 1 } });
+    expect(legacy.a.key).toBe(String(at + 1));
+  });
+
+  it('the last mark, not a sum; an Undo takes it away and Redo brings it back with the same key', () => {
+    const { game, clue, session, at } = setup();
+    applyScore(session, game, ['a'], -200, 'x', clue.id);
+    const wrong = seatResults(game, session, at)!.a;
+    expect(wrong).toMatchObject({ kind: 'buzz', right: false, delta: -200 });
+    // ↺ Reset buzzers, then right: "✔ Right! +$200".
+    applyScore(session, game, ['a'], 200, 'x', clue.id);
+    const right = seatResults(game, session, at)!.a;
+    expect(right).toMatchObject({ kind: 'buzz', right: true, delta: 200 });
+    expect(right.key).not.toBe(wrong.key);
+    undo(session);
+    expect(seatResults(game, session, at)!.a).toEqual(wrong);
+    redo(session);
+    expect(seatResults(game, session, at)!.a).toEqual(right);
+  });
+
+  it('a ✍ clue: each seat as it’s judged, with what changed on the plate; the latest of it and a 🏅 place wins', () => {
+    const { game, clue, session, at } = setup();
+    clue.everyone = true;
+    applyScore(session, game, ['a'], 200, 'x', clue.id);
+    const r = seatResults(game, session, at, (id) => (id === 'a' ? ['🎟 +1'] : []))!;
+    expect(r).toEqual({ a: { kind: 'typed', right: true, delta: 200, extra: ['🎟 +1'], key: expect.any(String) } });
+    // A ranking after it: the place is her latest (and the old field keeps the place too).
+    const t = Math.max(...session.scoreLog.map((e) => e.ts)) + 5;
+    session.scoreLog.push(ranked('a', 2, 3, t));
+    expect(seatResults(game, session, at)!.a).toMatchObject({ kind: 'place', place: 2 });
+    // Judged again after it: the ✍ verdict is.
+    applyScore(session, game, ['a'], -200, 'x', clue.id);
+    session.scoreLog.at(-1)!.ts = t + 5;
+    expect(seatResults(game, session, at)!.a).toMatchObject({ kind: 'typed', right: false });
+    expect(legacyVerdicts(game, session, at)!.a).toMatchObject({ place: 2 });
+  });
+
+  it('a Daily Double: its player once judged, right or wrong with the points; none before, none for anyone else', () => {
+    const { game, clue, session, at } = setup();
+    session.dd = { stage: 'question', playerId: 'b', wager: 300 };
+    expect(seatResults(game, session, at)).toBeNull();
+    applyScore(session, game, ['b'], 300, 'Right', clue.id);
+    expect(seatResults(game, session, at)).toEqual({ b: { kind: 'dd', right: true, delta: 300, key: expect.any(String) } });
+    undo(session);
+    expect(seatResults(game, session, at)).toBeNull();
+    applyScore(session, game, ['b'], -300, 'Wrong', clue.id);
+    expect(seatResults(game, session, at, () => ['🎟 −1'])).toEqual({ b: { kind: 'dd', right: false, delta: -300, extra: ['🎟 −1'], key: expect.any(String) } });
+    // (Not in the old field: a phone page from before has the status line's "Not this time".)
+    expect(legacyVerdicts(game, session, at)).toBeNull();
+  });
+
+  it('the Final: each player only as the reveals show them; one sitting it out has none', () => {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#ff0000' },
+      { id: 'b', name: 'Bo', color: '#00ff00' },
+      { id: 'c', name: 'Cy', color: '#0000ff' },
+    ];
+    const fi = game.rounds.findIndex((r) => r.mode === 'final');
+    const session = newSession(game);
+    applyScore(session, game, ['a', 'b', 'c'], 500, 'x');
+    goToRound(session, game, fi);
+    session.intro = null;
+    finalChoose(session, game, 'c', false);
+    finalSetWager(session, 'a', 100);
+    finalSetWager(session, 'b', 50);
+    finalNext(session, game);
+    finalNext(session, game);
+    // (Judged before the reveals: nothing yet.)
+    expect(session.finalStep).toBe('answer');
+    finalNext(session, game);
+    expect(session.finalStep).toBe('reveal');
+    expect(seatResults(game, session)).toBeNull();
+    finalJudge(session, game, 'a', true);
+    const tag = `final:${game.rounds[fi].id}`;
+    expect(seatResults(game, session)).toEqual({ a: { kind: 'final', right: true, delta: 100, key: expect.stringMatching(new RegExp(`^${tag}:\\d+$`)) } });
+    finalJudge(session, game, 'b', false);
+    expect(seatResults(game, session)?.b).toMatchObject({ kind: 'final', right: false, delta: -50 });
+    expect(seatResults(game, session)?.c).toBeUndefined();
+    // Back to the answer (an Undo of the reveals): none again.
+    session.finalStep = 'answer';
+    expect(seatResults(game, session)).toBeNull();
+  });
+
+  it('hostState passes the results as they are, the game’s seats only (an empty one too)', () => {
+    const { game, session } = setup();
+    const results = { a: { kind: 'typed' as const, key: 'k', right: true, delta: 200 }, zz: { kind: 'buzz' as const, key: 'k', right: true, delta: 1 } };
+    // (On the board, no clue up: no filter as the old field has, its release is seatResults' own.)
+    session.phase = 'board';
+    expect(hostState(game, session, newBuzz(), 0, { results }).results).toEqual({ a: results.a });
+    expect(hostState(game, session, newBuzz(), 0, { results: {} }).results).toEqual({});
+    expect('results' in hostState(game, session, newBuzz(), 0, { results: null })).toBe(false);
+  });
+});
+
+describe('a seat’s result as its phone gets it (phoneView `result`, `closed`, `final.of`)', () => {
+  const base = (over: Partial<HostState> = {}): HostState => ({
+    title: 'T',
+    seats: [
+      { id: 'a', name: 'Ann', color: '#ff0000' },
+      { id: 'b', name: 'Bo', color: '#00ff00' },
+    ],
+    allowNew: false,
+    phase: 'lobby',
+    armId: 1,
+    clue: null,
+    answering: null,
+    lockedOut: [],
+    earlyLockMs: 0,
+    scores: { a: 300, b: 100 },
+    ...over,
+  });
+
+  it('its own seat’s result only, the host’s as it is', () => {
+    const s = base({ results: { a: { kind: 'dd', key: 'b1', right: true, delta: 1000 } } });
+    expect(phoneView(s, 'a').result).toEqual({ kind: 'dd', key: 'b1', right: true, delta: 1000 });
+    expect(phoneView(s, 'b').result).toBeUndefined();
+    expect(phoneView(s, null).result).toBeUndefined();
+  });
+
+  it('from a host from before (no results): its verdicts, then its answer seat’s verdict, with the old nudge keys', () => {
+    const clue = { text: 'Q?', caption: 'Cats · $200' };
+    expect(phoneView(base({ phase: 'closed', clue, verdicts: { a: { right: true, delta: 200 } } }), 'a').result).toEqual({
+      kind: 'buzz',
+      key: 'Cats · $200 Q?',
+      right: true,
+      delta: 200,
+    });
+    expect(phoneView(base({ verdicts: { a: { delta: 3, place: 2, key: 'r1' } } }), 'a').result).toEqual({ kind: 'place', key: 'r1', delta: 3, place: 2 });
+    const answers = { id: 'q1', open: false, seats: [{ id: 'a', closed: true as const, verdict: { right: false, delta: -200 } }] };
+    expect(phoneView(base({ answers }), 'a').result).toEqual({ kind: 'typed', key: 'q1', right: false, delta: -200 });
+    // (A host that sends results: none of its own for this seat is none, whatever the old fields say.)
+    expect(phoneView(base({ answers, results: {} }), 'a').result).toBeUndefined();
+  });
+
+  it('a page from 2 on gets the result without the old verdict fields; a page from before gets both', () => {
+    const answers = { id: 'q1', open: false, seats: [{ id: 'a', closed: true as const, verdict: { right: true, delta: 200 } }] };
+    const s = base({ answers, verdicts: { a: { right: true, delta: 200 } }, results: { a: { kind: 'typed', key: 'q1', right: true, delta: 200 } } });
+    const view = (page?: number) => phoneView(s, 'a', null, null, null, false, null, false, null, null, page);
+    for (const v of [view(), view(1)]) {
+      expect(v.verdict).toEqual({ right: true, delta: 200 });
+      expect(v.answer?.verdict).toEqual({ right: true, delta: 200 });
+    }
+    for (const v of [view(2), view(3)]) {
+      expect(v.result).toEqual({ kind: 'typed', key: 'q1', right: true, delta: 200 });
+      expect(v.verdict).toBeUndefined();
+      expect(v.answer).toMatchObject({ id: 'q1', closed: true });
+      expect(v.answer?.verdict).toBeUndefined();
+    }
+  });
+
+  it('an answer seat judged is closed on its phone; the game’s end says among how many', () => {
+    const answers = { id: 'q1', open: true, seats: [{ id: 'a', closed: true as const }, { id: 'b' }] };
+    expect(phoneView(base({ answers }), 'a').answer).toMatchObject({ open: false, closed: true });
+    expect(phoneView(base({ answers }), 'b').answer).toMatchObject({ open: true });
+    expect(phoneView(base({ answers }), 'b').answer?.closed).toBeUndefined();
+    expect(phoneView(base({ over: true }), 'b').final).toEqual({ place: 2, of: 2 });
+    // (One seat alone: where it came, not among how many: never "You came 1st of 1".)
+    const solo = base({ over: true, seats: [{ id: 'a', name: 'Ann', color: '#ff0000' }] });
+    expect(phoneView(solo, 'a').final).toEqual({ place: 1 });
+    expect(phoneView({ ...solo, winner: 'a' }, 'a').final).toEqual({ place: 1 });
   });
 });
 
@@ -1616,6 +1887,21 @@ describe('⬛ Be right back holds the phones (hostState `held`)', () => {
     expect(hostState(game, session, newBuzz(), 0, { held: true, answers: { ...answers, open: false } }).held).toBeUndefined();
     expect(hostState(game, session, newBuzz(), 0, { held: true }).held).toBeUndefined();
   });
+
+  it('the card’s words go along in every phase, between clues too (`cover`), trimmed and clipped; the phones show them', () => {
+    const session = newSession(game);
+    // Between clues: nothing waits (no `held`), but the phones still get the card's words.
+    const st = hostState(game, session, newBuzz(), 0, { held: true, cover: '  Back in 5  ' });
+    expect(st.held).toBeUndefined();
+    expect(st.cover).toBe('Back in 5');
+    expect(phoneView(st, 'a').cover).toBe('Back in 5');
+    expect(phoneView(st, null).cover).toBe('Back in 5');
+    expect(phoneView(st, 'a').paused).toBeUndefined();
+    expect([...(hostState(game, session, newBuzz(), 0, { cover: 'x'.repeat(200) }).cover ?? '')].length).toBeLessThanOrEqual(COVER_TEXT_MAX);
+    // None (a room from before, or the cover off): nothing.
+    for (const cover of [null, undefined, '   ']) expect(hostState(game, session, newBuzz(), 0, { held: true, cover }).cover).toBeUndefined();
+    expect(phoneView(hostState(game, session, newBuzz(), 0), 'a').cover).toBeUndefined();
+  });
 });
 
 describe('🔔 Test the buzzers (practice rows)', () => {
@@ -1838,7 +2124,7 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
     expect(trimmed.s0).toEqual([]);
   });
 
-  it('a seat’s Your tokens never goes when the only holder drops out or spends it (sheetsOn: the game, not who holds what)', () => {
+  it('a seat’s Your sheet never goes when the only holder drops out or spends it (sheetsOn: the game, not who holds what)', () => {
     const game = jeopardyGame();
     game.players = [
       { id: 'a', name: 'Ann', color: '#e6194b' },
@@ -1847,7 +2133,7 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
     const potion: StatField = { ...newStatField('Potion'), id: 'pot', symbol: '🧪', audience: 'sheet', spendCost: 1 };
     game.statFields = [potion];
     const session = newSession(game);
-    // Before anyone holds one: every seated phone gets an empty sheet (Your tokens, "Nothing yet").
+    // Before anyone holds one: every seated phone gets an empty sheet (Your sheet, "Nothing yet").
     expect(sheetsOn(game, session)).toBe(true);
     expect(sheetsFor(game, session, ['a', 'b'])).toEqual({ a: [], b: [] });
     setStat(session, 'a', potion, 1);

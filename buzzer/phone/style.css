@@ -469,7 +469,7 @@ textarea:focus {
   text-align: center;
   overflow-wrap: anywhere;
 }
-/* The seat's tokens in one line under the name, Your tokens beside it: one line always (a long one ends in "…"). */
+/* The seat's tokens in one line under the name, Your sheet beside it: one line always (a long one ends in "…"). */
 #sheet {
   display: flex;
   align-items: center;
@@ -496,7 +496,7 @@ textarea:focus {
 #sheet.armed #sheet-btn {
   display: none;
 }
-/* Your tokens: a sheet at the bottom of the screen, as ＋ Pick any color's; a tap off it (#sheet-back) shuts it. */
+/* Your sheet: a sheet at the bottom of the screen, as ＋ Pick any color's; a tap off it (#sheet-back) shuts it. */
 #sheet-back {
   position: fixed;
   inset: 0;
@@ -912,6 +912,16 @@ html:has(#s-buzz:not([hidden])) {
 #buzz-small.name {
   overflow-wrap: anywhere;
 }
+/* ⬛ Be right back in the host's own words (up to 80 characters): smaller, at most four lines, a long word broken. */
+#buzz-big.long {
+  font-size: clamp(18px, 5.5vmin, 34px);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
 
 /*
  * Short portrait screens (a small phone with the browser's bars): a long clue scrolls in less room, so the buzzer stays
@@ -1240,11 +1250,16 @@ html:has(#s-buzz:not([hidden])) {
   color: var(--muted);
   font-weight: 400;
 }
-/* Room for two lines from the start, so "Sending…", "✔ Sent: B…" and "Not sent yet…" never move what's under them. */
+/* Room for two lines from the start, so "Sending…", "📨 Sent: B…" and "Not sent yet…" never move what's under them. */
 #answer-state,
 #wager-state {
   line-height: 1.25;
   min-height: 2.5em;
+}
+/* And one for "Waiting on Bob & Cat…" under them, kept while the box is up, so it coming and going moves nothing. */
+#answer-wait {
+  line-height: 1.25;
+  min-height: 1.25em;
 }
 /*
  * A short screen, a question too long to fit even at its smallest size (main.ts refitClue: `squeezed`): no room kept
@@ -1359,6 +1374,7 @@ html:has(#s-buzz:not([hidden])) {
   #answer-label,
   #answer-sub,
   #answer-state,
+  #answer-wait,
   #wager-info {
     font-size: 13px;
     line-height: 1.25;
@@ -1413,6 +1429,9 @@ html:has(#s-buzz:not([hidden])) {
 }
 #card-status.wrong #card-status-big {
   color: var(--bad);
+}
+#card-status.won #card-status-big {
+  color: var(--gold);
 }
 #card-list {
   display: flex;

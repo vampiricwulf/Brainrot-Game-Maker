@@ -435,8 +435,9 @@ The tools row works at any time, in any round:
 
 `Esc` puts a tool away (with its score effect not given, it asks in the check first). **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
 words are yours: **⬛ Be right back card (K)** in 📺 On stream before the game, at the foot of ⚖ Rules during it, where a right-click on ⬛ › **✎ The card’s words…** takes you; the button's tooltip quotes them); the countdown and any video wait under it.
-So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the
-cover comes off the buzzers open afresh.
+So do phone buzzers: the phones show the card's words ("Be right back") whenever it's up, between clues too, no buzz
+counts (and none is too early), answers and wagers wait, and once the cover comes off the buzzers open afresh. (On a
+buzzer server not deployed again since, the phones say "Paused" instead, and only mid-clue or with a box open.)
 
 ![Two wheels spinning together](screenshots/wheels.png)
 
@@ -480,7 +481,10 @@ server still says "You're answering!").
   **⏭ Ann passes** passes them on with no points taken. When nobody is next and the buzzers open again for the rest, the stage
   says so: "🔔 Buzzers open" with each player, those who missed it struck through.
 - A phone gives a soft nudge (a short buzz and a quiet beep) when something comes for that player alone: their pick, their
-  Daily Double, their turn in a board game, a wager or answer box opening, their verdict, everyone waiting on their wager.
+  Daily Double, their turn in a board game, a wager or answer box opening, their result (once for each ruling: a late
+  change on the same ruling, such as a 🎟 added after the marking, changes the line without a second nudge), everyone
+  waiting on their wager,
+  a private 🤫 card sent to them (an iPhone has no vibration, so the beep is what they notice).
 - **↺ Reset buzzers** (`0`) lets everyone buzz again (and forgets who passed). Once everyone has missed it, `U` does the
   same (the buzzers' row says "Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again"). `Ctrl+Z` puts the buzzers back as they
   were, with the buzz order, who missed it and who passed.
@@ -502,16 +506,23 @@ all**); each person's own ⛔ under it acts at once.
 
 ### Wagers and answers on phones
 
-On a Daily Double or Final, players type their wager on their phone; it fills your wager box (marked 📱) and only you
-see it. The phone shows their max and won't send more (unless you ticked Ignore the limit), and over the box where
-they stand ("2nd of 3 · $400 behind", from the scores on stream). In a Final, once a player's wager is in their phone
+On a Daily Double or Final, players type their wager on their phone; it fills your wager box (marked 📱), and viewers
+see it only when you show it (a Daily Double's as its question opens, with ⚖ Show the Daily Double wager; the Final's at
+the reveals). The phone's box says which ("Your wager (shown on stream with the question)", "… if the host shows it").
+The phone shows their max and won't send more (unless you ticked Ignore the limit), and over the box where
+they stand ("2nd of 3 · $400 behind", from the scores on stream; all game, the line under their name says it short,
+"Ann · $400 · 2nd of 3"). In a Final, once a player's wager is in their phone
 says whom the question still waits on ("Waiting on Cat…", names only), and the last one missing is told "Everyone's
-waiting on your wager". In a Final they type their answer too, and once you judge it in the reveals their phone says
+waiting on your wager". In a Final they type their answer too, and once their answer is in (there or on a ✍ clue, not
+multiple choice) their phone says whom the answers still wait on, the same way (only players with a phone: not one who answers out loud). Once you judge it in the reveals their phone says
 how it went ("✔ Right! +$1,200"). The same line, in green or red, shows on a ✍ clue's phones as you judge each answer,
-and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"); an Undo takes it off the
-phone again. After 🏅 Rank each placed player's phone says where they came ("🥈 2nd · +$3"), off a clue too, until
-another tile opens. On that line and a buzz-in clue's, whatever changed on their score plate in the same step goes
-on the line too ("✔ Right! +$200 · 🎟 +1"), as the stream's pop says it.
+and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"), on a Daily Double's
+phone once you mark it ("✔ Right! +$1,000" over "Your Daily Double"), and on a partner clue's phones, each with their
+own share ("✔ Got it! +$200"); an Undo takes it off the phone again. Every ruling shows the same way: the newest one
+for that player wins. After 🏅 Rank each placed player's phone says where they came ("🥈 2nd place · +$3"), off a clue
+too, until another tile opens. On every one of those lines, whatever changed on their score plate in the same step
+goes on the line too ("✔ Right! +$200 · 🎟 +1"), as the stream's pop says it. Once the game is over, a phone says
+where its player came out of everyone ("You came 2nd of 6").
 
 Once the answer is on screen (👁 Reveal answer, or the Final's answer and its reveals), every phone shows it under the
 question too ("Answer: What is the Nile?"), never before.
@@ -535,11 +546,11 @@ another player already has is taken: it shows struck through, and a tap on it sa
 ### Tokens on phones
 
 In a game with tokens or stats, each phone shows that player's own (a team's, on a team) under their name, in one
-line ("🎟 3 · 🪙 12 · ⛑ Helmet ×2"), and **Your tokens** opens the full list ("Your team's tokens" on a team): their tokens with how many are worn,
+line ("🎟 3 · 🪙 12 · ⛑ Helmet ×2"; with none of their own, what's in the list, "Stats · The game’s tokens"), and **Your sheet** opens the full list ("Your team's sheet" on a team): their tokens with how many are worn,
 their stats, then **The game** (the game's and opponents' tokens everyone sees, such as the 🏦 Pot). A token set to
-**🔒 Only its holder** shows on that player's phone and nowhere else, and there only in **Your tokens**, marked
+**🔒 Only its holder** shows on that player's phone and nowhere else, and there only in **Your sheet**, marked
 "🔒 only you": the line under their name, which a neighbour can read, leaves it out, not even counted. While the
-game has tokens or stats players can see, every seated phone shows the line and **Your tokens** ("Nothing yet" when
+game has tokens or stats players can see, every seated phone shows **Your sheet** ("Nothing yet" when
 it's empty), even before anyone holds one, and it stays when the only player holding a token drops out or spends it,
 so a phone doesn't give away who holds what. A
 **🔒 Host only** one never reaches a phone. No

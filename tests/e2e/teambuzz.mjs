@@ -392,7 +392,7 @@ try {
   // Ann buzzes too (later): no second place for Player 1. Bea's buzz is 2nd.
   await press(ann);
   await press(bea);
-  await big(bea).getByText('Your team is 2nd').waitFor();
+  await big(bea).getByText('Your team is 2nd in line').waitFor();
   const queue = host.getByRole('list', { name: 'Buzz order' });
   await queue.locator('li', { hasText: 'Bea' }).waitFor();
   await host.waitForTimeout(500);
@@ -454,8 +454,8 @@ try {
   await small(rolledSecond).getByText('Tie — your team rolled 2nd').waitFor();
   if (won === 1) await small(ann).getByText('Al buzzed for your team · Tie — your team rolled 2nd').waitFor();
   assert(
-    (await big(rolledSecond).innerText()) === 'Your team is 2nd',
-    `a tie rolled: the team that rolled 2nd reads “Your team is 2nd · Tie — your team rolled 2nd”${won === 1 ? ' (Ann too, after “Al buzzed for your team”)' : ''}`,
+    (await big(rolledSecond).innerText()) === 'Your team is 2nd in line',
+    `a tie rolled: the team that rolled 2nd reads “Your team is 2nd in line · Tie — your team rolled 2nd”${won === 1 ? ' (Ann too, after “Al buzzed for your team”)' : ''}`,
   );
   await host.keyboard.press('Escape');
   await stageBoxIn(host).getByText('Tie! Roll for it').waitFor({ state: 'detached' });
@@ -492,7 +492,7 @@ try {
   await ann.locator('#answer-in').focus();
   await al.locator('#answer-in').fill('Poodle');
   await al.getByRole('button', { name: 'Send answer' }).click();
-  await ann.locator('#answer-state').getByText('✔ Al sent it for your team: “Poodle”').waitFor();
+  await ann.locator('#answer-state').getByText('📨 Al sent it for your team: “Poodle”').waitFor();
   assert(
     (await ann.locator('#answer-in').inputValue()) === 'Poodle' && (await ann.evaluate(() => document.activeElement?.id)) === 'answer-in',
     'Al sends the team’s answer: it fills in Ann’s box too (it had the focus, but she typed nothing)',
@@ -609,7 +609,10 @@ try {
   await host.reload();
   await roomBar.getByText('▶ Play asks to keep it for this game').waitFor();
   // (Its setting-up state starts the scores at 0: Bea's team had −$200.)
-  await bea.locator('#me').getByText('Bea · Player 2 · $0', { exact: true }).waitFor();
+  await bea
+    .locator('#me')
+    .getByText(/^Bea · Player 2 · \$0( · .+ of \d+)?$/)
+    .waitFor();
   assert(
     !(await ann.getByRole('heading', { name: 'Tap your name' }).isVisible()),
     'a reload with another game in the editor: the phones stay on their teams (not sent back to "Tap your name")',
@@ -633,7 +636,10 @@ try {
     [bea, 'Bea', 'Player 2'],
     [mal, 'Mal', 'Player 1'],
   ])
-    await p.locator('#me').getByText(`${name} · ${team} · $0`, { exact: true }).waitFor();
+    await p
+      .locator('#me')
+      .getByText(new RegExp(`^${name} · ${team} · \\$0( · .+ of \\d+)?$`))
+      .waitFor();
   assert(!(await ann.locator('#seats-note').isVisible()), 'and nobody’s phone is sent back to pick again');
   // Ctrl+Z before the game takes back only what it undoes: Teams and the kept teams stay.
   const keptRules = await openRules(host);
@@ -648,9 +654,15 @@ try {
   const firstTeam = roster.locator('input.name').first();
   await firstTeam.fill('Sharks');
   await firstTeam.press('Tab');
-  await ann.locator('#me').getByText('Ann · Sharks · $0', { exact: true }).waitFor();
+  await ann
+    .locator('#me')
+    .getByText(/^Ann · Sharks · \$0( · .+ of \d+)?$/)
+    .waitFor();
   await host.keyboard.press('Control+z');
-  await ann.locator('#me').getByText('Ann · Player 1 · $0', { exact: true }).waitFor();
+  await ann
+    .locator('#me')
+    .getByText(/^Ann · Player 1 · \$0( · .+ of \d+)?$/)
+    .waitFor();
   const keptNames = await roster.locator('input.name').evaluateAll((els) => els.map((e) => e.value));
   assert(
     (await teamsBox.isChecked()) &&
@@ -677,7 +689,10 @@ try {
     [bea, 'Bea', 'Player 2'],
     [mal, 'Mal', 'Player 1'],
   ])
-    await p.locator('#me').getByText(`${name} · ${team} · $0`, { exact: true }).waitFor();
+    await p
+      .locator('#me')
+      .getByText(new RegExp(`^${name} · ${team} · \\$0( · .+ of \\d+)?$`))
+      .waitFor();
   assert(
     (await teamsBox.isChecked()) && !(await ann.locator('main').getByText('The game is over').isVisible()),
     'Ctrl+Z in the editor of the step ▶ Play made for the room leaves it open (Ctrl+Y puts the step back): ▶ Play goes back into it with Teams on, every phone still on its team',
@@ -721,7 +736,10 @@ try {
   fans[0].w.close();
   await card.getByText('23 people on 2 of 2 teams').waitFor();
   await zoe.getByRole('button', { name: 'Join the team' }).click();
-  await zoe.locator('#me').getByText('Zoe · Player 1 · $0', { exact: true }).waitFor();
+  await zoe
+    .locator('#me')
+    .getByText(/^Zoe · Player 1 · \$0( · .+ of \d+)?$/)
+    .waitFor();
   assert(true, 'someone leaves: Join the team gets Zoe on it');
   for (const x of fans) x.w.close();
   await zoe.close();
@@ -774,7 +792,10 @@ try {
     [ann, 'Ann', 'Player 1'],
     [bea, 'Bea', 'Player 2'],
   ])
-    await p.locator('#me').getByText(`${name} · ${team} · $0`, { exact: true }).waitFor();
+    await p
+      .locator('#me')
+      .getByText(new RegExp(`^${name} · ${team} · \\$0( · .+ of \\d+)?$`))
+      .waitFor();
   assert(
     !(await ann.locator('#seats-note').isVisible()) && (await hostPanelIn(host).isVisible()),
     'Resume with my edits: the game goes on with Teams, every phone still on its team',
@@ -790,9 +811,9 @@ try {
     .click();
   for (const p of [ann, mal]) await sheetLine(p).getByText('🎟 3', { exact: true }).waitFor();
   assert((await sheetLine(bea).innerText()) === '🎟 2', 'a team’s tokens on its phones; ＋ 1 🎟 for Player 1 reaches both its members, not Player 2');
-  /** The phone's Your tokens list, opened and shut again: its title and rows. */
+  /** The phone's Your sheet list, opened and shut again: its title and rows. */
   const sheetOf = async (p) => {
-    await p.getByRole('button', { name: 'Your tokens' }).click();
+    await p.getByRole('button', { name: 'Your sheet' }).click();
     const box = p.locator('#sheet-box');
     await box.waitFor();
     const got = { title: await p.locator('#sheet-title').innerText(), rows: await p.locator('#sheet-list li').allInnerTexts() };
@@ -803,9 +824,9 @@ try {
   const [annSheet, malSheet] = [await sheetOf(ann), await sheetOf(mal)];
   assert(
     JSON.stringify(annSheet) === JSON.stringify(malSheet) &&
-      annSheet.title === 'Your team’s tokens' &&
+      annSheet.title === 'Your team’s sheet' &&
       annSheet.rows.join('|') === '🎟 Tickets 3|Clue 1 🔒 only your team',
-    `two members of one team see the same sheet, “Your team’s tokens”, the holder-only Clue marked “🔒 only your team” (${JSON.stringify(annSheet)} · ${JSON.stringify(malSheet)})`,
+    `two members of one team see the same sheet, “Your team’s sheet”, the holder-only Clue marked “🔒 only your team” (${JSON.stringify(annSheet)} · ${JSON.stringify(malSheet)})`,
   );
   const said = await Promise.all([ann, mal, bea].map((p) => p.locator('body').innerText()));
   assert(!said.some((t) => t.includes('Zorblax')), 'no phone shows the 🔒 host-only token (Zorblax)');

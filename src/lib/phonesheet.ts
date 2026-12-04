@@ -72,7 +72,7 @@ export function phoneSheet(game: Game, session: Session, seatId: Id): SheetRow[]
  * Whether the game has sheets at all (spec §8): something a seat could see on one, as the show has it (liveGame): a
  * player's token or stat seen by anyone (on the strip, the sheet, its holder's phone, or shown on the plates mid-show),
  * a game's or opponent's token everyone sees, or a token made up during the show. It goes by the game alone, never by
- * who holds what or whose phone is in, so phones showing Your tokens never says who holds a token.
+ * who holds what or whose phone is in, so phones showing Your sheet never says who holds a token.
  */
 export function sheetsOn(game: Game, session: Session): boolean {
   if (session.madeUp?.length) return true;
@@ -82,7 +82,7 @@ export function sheetsOn(game: Game, session: Session): boolean {
 /**
  * The sheets for the seats `seatIds` (those with a connected phone in the room), within the room's limits (cleanSheets:
  * rows and bytes). Every one of them is given a sheet, an empty one too, so the room's bytes are shared out by the seats
- * with a phone (public), never by which of them hold anything, and a seat's Your tokens stays when the only holder's
+ * with a phone (public), never by which of them hold anything, and a seat's Your sheet stays when the only holder's
  * phone drops or they spend their last. None when the game has nothing a seat could see (sheetsOn): a game of points
  * alone sends phones nothing new.
  */

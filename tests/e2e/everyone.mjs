@@ -7,7 +7,8 @@
 // how many picked each (in one window only once the answer is up), the stream shows the choices under the question (the
 // right one lit with the answer), and ✔ Judge all marks everyone in one step (the first right one picks next), its
 // score pops above the choices. Last, a 🔁 Rematch in the same room keeps the phones' 📱 on stream. (In the editor
-// first: a ✍ tile with an empty choice says so on the board, and Take the choices off leaves the keys on ＋ Multiple choice.)
+// first: a ✍ tile with an empty choice says so on the board, and Take the choices off leaves the keys on ＋ Multiple choice;
+// the first ✍ clue has a 🎁 reward, 🎟 +1, which its right answer's phone says with the result.)
 // Needs `npm ci` in buzzer/.
 import { pathToFileURL } from 'node:url';
 import {
@@ -33,6 +34,8 @@ import {
   statusLineIn,
   toastsIn,
   giveButtonIn,
+  openGameFile,
+  stored,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -120,6 +123,28 @@ try {
     `＋ Multiple choice gives a ✍ clue A to D, and ✔ Right on B is a step of its own (${choiceUndo})`,
   );
   await editor.getByRole('button', { name: /Done/ }).click();
+  // (The dog-breed clue gives a 🎁 reward, 🎟 +1 on the plates: the game as the editor saved it, with Tickets and the
+  // reward on that clue, opened from a file.)
+  /** @type {any} */
+  let draft = null;
+  await until(
+    async () => {
+      draft = await stored(host, 'editorDraft');
+      // (Saved up to the last change: B marked right on the third clue.)
+      return !!draft?.rounds?.[0]?.categories?.some((/** @type {any} */ c) =>
+        c.clues.some((/** @type {any} */ cl) => cl.choices?.some((/** @type {any} */ x) => x.text === 'Stockholm' && x.right)),
+      );
+    },
+    { timeout: 10_000, every: 100, what: 'the editor’s draft with all three ✍ clues' },
+  );
+  draft.statFields = [{ id: 'f_tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true }];
+  const dogClue = draft.rounds[0].categories
+    .flatMap((/** @type {any} */ c) => c.clues)
+    .find((/** @type {any} */ cl) => JSON.stringify(cl).includes('Name a dog breed'));
+  dogClue.onRight = [{ id: 'rw1', do: 'stat', field: 'f_tix', op: 'add', amount: 1 }];
+  await openGameFile(host, { name: 'Everyone.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(draft)) });
+  await host.getByRole('button', { name: 'Open anyway' }).click();
+  await host.getByText(/^Opened “/).waitFor();
 
   await playWithPlayers(host, 2);
   const card = host.getByRole('region', { name: 'Phone buzzers' });
@@ -159,7 +184,7 @@ try {
   assert((await p1.getByLabel(/Your answer/).inputValue()) === 'Shiba Inu\n', 'on a phone, Enter in the answer box starts a new line (it sends nothing)');
   await p1.getByRole('button', { name: 'Send answer' }).click();
   // (The box holds the words: the line under it doesn't say them again.)
-  const sentLine = '✔ Sent. You can change it until the host shows the answer.';
+  const sentLine = '📨 Sent. You can change it until the host shows the answer.';
   await p1.locator('#answer-state').getByText(sentLine, { exact: true }).waitFor();
   // (Player 2 types a long one over three lines: in a single window the words go up in the room the box kept for them,
   // scrolling.)
@@ -171,18 +196,18 @@ try {
     await p2.keyboard.insertText(line);
   }
   await p2.getByRole('button', { name: 'Send answer' }).click();
-  await p2.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await p2.locator('#answer-state').getByText('📨 Sent').waitFor();
   const sendBtn = (p) => p.locator('#answer-send');
   const sendLook = async (p) => [await sendBtn(p).innerText(), await sendBtn(p).evaluate((e) => e.className)].join(' | ');
   assert(
-    (await sendLook(p1)) === '✔ Sent | sent' && (await sendLook(p2)) === '✔ Sent | sent' && (await p2.locator('#answer-state').innerText()) === sentLine,
-    `a phone sends its answer (the button): with the box holding what's in, the button is a quiet “✔ Sent” (not blue), and the line under it says “✔ Sent.” without the words again, long ones too (${await sendLook(p1)} / ${await p2.locator('#answer-state').innerText()})`,
+    (await sendLook(p1)) === '📨 Sent | sent' && (await sendLook(p2)) === '📨 Sent | sent' && (await p2.locator('#answer-state').innerText()) === sentLine,
+    `a phone sends its answer (the button): with the box holding what's in, the button is a quiet “📨 Sent” (not blue), and the line under it says “📨 Sent.” without the words again, long ones too (${await sendLook(p1)} / ${await p2.locator('#answer-state').innerText()})`,
   );
   // Pressed again, twice, with nothing changed: nothing is sent (no "Sending…").
   await sendBtn(p1).dblclick();
   await p1.waitForTimeout(150);
-  assert((await p1.locator('#answer-state').innerText()) === sentLine, 'pressing the quiet “✔ Sent” (a double-click too) sends nothing again');
-  // Edited and not sent: it says so (not "✔ Sent"), the button is the blue Change answer, and back as it was, it's sent again.
+  assert((await p1.locator('#answer-state').innerText()) === sentLine, 'pressing the quiet “📨 Sent” (a double-click too) sends nothing again');
+  // Edited and not sent: it says so (not "📨 Sent"), the button is the blue Change answer, and back as it was, it's sent again.
   await p1.getByLabel(/Your answer/).fill('Shiba Inu dog');
   await p1.locator('#answer-state').getByText('Not sent yet').waitFor();
   assert((await sendLook(p1)) === 'Change answer | primary', `edited: the blue Change answer again (${await sendLook(p1)})`);
@@ -200,8 +225,8 @@ try {
   await p1.getByLabel(/Your answer/).fill('Shiba Inu');
   await p1.locator('#answer-state').getByText(sentLine, { exact: true }).waitFor();
   assert(
-    (await sendLook(p1)) === '✔ Sent | sent',
-    'an answer edited on the phone and not sent says “Not sent yet”; back as sent, “✔ Sent.” and the quiet button',
+    (await sendLook(p1)) === '📨 Sent | sent',
+    'an answer edited on the phone and not sent says “Not sent yet”; back as sent, “📨 Sent.” and the quiet button',
   );
   // A single window (the default) is on stream, host panel and all: there it says who has answered, never the words.
   const answersBox = host.locator('[aria-label="Answers from phones"]');
@@ -372,6 +397,15 @@ try {
   assert(
     (await p1.locator('#buzz-small').innerText()) === 'Yours: “Shiba Inu”',
     'judged: Player 1’s phone says ✔ Right! (green), Player 2’s ✘ Wrong (red), each over its own answer',
+  );
+  // The clue's 🎁 reward is in the result too: "✔ Right! +$200 · 🎟 +1"; nothing of it on Player 2's.
+  await p1
+    .locator('#buzz.right #buzz-big')
+    .getByText(/^✔ Right! \+.* · 🎟 \+1$/)
+    .waitFor();
+  assert(
+    !(await p2.locator('#buzz-big').innerText()).includes('🎟'),
+    'a ✍ clue with a 🎁 reward: Player 1’s result says “· 🎟 +1”, Player 2’s (✘) nothing of it',
   );
   // 📺 Show their answers, after the reveal: the stage shows them grouped with the marks, and keeps its size.
   const stageRect = () => stageBoxIn(host).evaluate((e) => JSON.stringify(e.getBoundingClientRect()));
@@ -555,11 +589,11 @@ try {
   // (Player 2 taps the right one and Player 1 another: ✔ Judge all then gives Player 2 the next pick.)
   const choice = (p, words) => p.locator('#answer-choices .choice', { hasText: words });
   await choice(p2, 'Stockholm').click();
-  await p2.locator('#answer-state').getByText('✔ Sent: B').waitFor();
+  await p2.locator('#answer-state').getByText('📨 Sent: B').waitFor();
   await choice(p1, 'Oslo').click();
-  await p1.locator('#answer-state').getByText('✔ Sent: C').waitFor();
+  await p1.locator('#answer-state').getByText('📨 Sent: C').waitFor();
   await choice(p1, 'Paris').click();
-  await p1.locator('#answer-state').getByText('✔ Sent: A').waitFor();
+  await p1.locator('#answer-state').getByText('📨 Sent: A').waitFor();
   assert(
     (await choice(p1, 'Paris').getAttribute('aria-pressed')) === 'true' && (await choice(p1, 'Oslo').getAttribute('aria-pressed')) === 'false',
     'a tap sends a choice at once, and another tap changes it',

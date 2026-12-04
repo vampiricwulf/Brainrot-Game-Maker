@@ -6,17 +6,24 @@ import {
   endedNotice,
   hadGoLine,
   hostAwayLine,
+  inLine,
   money,
   ordinal,
   passButton,
   passedLines,
   rankLine,
   sheetRowText,
+  sheetGist,
+  standing,
   sheetSummary,
   holderMark,
   verdictClass,
   verdictLine as line,
   waitingLine,
+  resultKey,
+  ddResultLine,
+  notInLine,
+  placeLines,
 } from './lines';
 
 describe('money', () => {
@@ -34,11 +41,16 @@ describe('hostAwayLine: the note while the host is gone', () => {
     for (const ms of [0, 5_000, 59_999]) expect(hostAwayLine(ms)).toBe('The host’s connection dropped: waiting for them…');
   });
 
-  it('then how long, in whole minutes (hours past one), and that the seat is kept', () => {
-    expect(hostAwayLine(60_000)).toBe('The host has been away 1 min. Your seat is kept: this page picks up by itself when they’re back.');
+  it('then how long, in whole minutes (hours past one), and that the player is still in', () => {
+    expect(hostAwayLine(60_000)).toBe('The host has been away 1 min. You’re still in: this page picks up by itself when they’re back.');
     expect(hostAwayLine(2 * 60_000 + 59_000)).toContain('away 2 min.');
     expect(hostAwayLine(60 * 60_000)).toContain('away 1 h.');
     expect(hostAwayLine(125 * 60_000)).toContain('away 2 h 5 min.');
+  });
+
+  it('on the names screen the same, without "still in" (the phone plays as nobody yet)', () => {
+    expect(hostAwayLine(5_000, false)).toBe('The host’s connection dropped: waiting for them…');
+    expect(hostAwayLine(3 * 60_000, false)).toBe('The host has been away 3 min. This page picks up by itself when they’re back.');
   });
 });
 
@@ -56,16 +68,68 @@ describe('verdictLine: the Final’s verdict on a phone', () => {
 
   it('a 🏅 place, its medal for the first three, and what changed on the plate in the same step', () => {
     const say = (v: Parameters<typeof line>[0], sym = '$') => line(v, sym).replace(/⁠/g, '');
-    expect(say({ place: 2, delta: 3 })).toBe('🥈 2nd · +$3');
-    expect(say({ place: 1, delta: 5 }, 'pts')).toBe('🥇 1st · +5 pts');
-    expect(say({ place: 4, delta: 0 })).toBe('4th');
+    expect(say({ place: 2, delta: 3 })).toBe('🥈 2nd place · +$3');
+    expect(say({ place: 1, delta: 5 }, 'pts')).toBe('🥇 1st place · +5 pts');
+    expect(say({ place: 4, delta: 0 })).toBe('4th place');
     expect(say({ right: true, delta: 200, extra: ['🎟 +1'] })).toBe('✔ Right! +$200 · 🎟 +1');
-    expect(say({ place: 3, delta: 1, extra: ['🎟 +1', 'Mario +1'] })).toBe('🥉 3rd · +$1 · 🎟 +1 · Mario +1');
+    expect(say({ place: 3, delta: 1, extra: ['🎟 +1', 'Mario +1'] })).toBe('🥉 3rd place · +$1 · 🎟 +1 · Mario +1');
     expect(verdictClass({ right: true, delta: 0 })).toBe('right');
     expect(verdictClass({ right: false, delta: -200 })).toBe('wrong');
     expect(verdictClass({ place: 1, delta: 5 })).toBe('won');
     expect(verdictClass({ place: 2, delta: 3 })).toBe('right');
     expect(verdictClass({ place: 5, delta: 0 })).toBe('off');
+  });
+});
+
+describe('a seat’s result on its phone (PhoneView.result), every kind of ruling', () => {
+  const say = (v: Parameters<typeof line>[0], sym = '$') => line(v, sym).replace(/⁠/g, '');
+
+  it('a partner clue’s part: how the pair did, with its own share', () => {
+    expect(say({ kind: 'partner', right: true, delta: 200 })).toBe('✔ Got it! +$200');
+    expect(say({ kind: 'partner', right: false, delta: -200 })).toBe('✘ Missed −$200');
+    expect(say({ kind: 'partner', right: true, delta: 0, extra: ['🎟 +1'] })).toBe('✔ Got it! · 🎟 +1');
+    expect(verdictClass({ kind: 'partner', right: false, delta: 0 })).toBe('wrong');
+    // (Every other kind as a verdict: a Daily Double, ✍, the Final, buzz-in.)
+    for (const kind of ['dd', 'typed', 'final', 'buzz']) expect(say({ kind, right: true, delta: 1000, extra: ['🎟 +1'] })).toBe('✔ Right! +$1,000 · 🎟 +1');
+    expect(say({ kind: 'place', place: 2, delta: 3 })).toBe('🥈 2nd place · +$3');
+  });
+
+  it('the nudge goes by which ruling and how it went, never by what changed on the plate', () => {
+    const r = { kind: 'dd', key: 'b1', right: true, delta: 1000 };
+    expect(resultKey(r)).toBe(resultKey({ ...r, extra: ['🎟 +1'] }));
+    expect(resultKey(r)).not.toBe(resultKey({ ...r, key: 'b2' }));
+    expect(resultKey(r)).not.toBe(resultKey({ ...r, right: false, delta: -1000 }));
+    expect(resultKey({ kind: 'place', key: 'r1', delta: 3, place: 2 })).not.toBe(resultKey({ kind: 'place', key: 'r1', delta: 3, place: 1 }));
+    expect(resultKey(null)).toBe('');
+  });
+
+  it('the small lines: a judged Daily Double, a seat not in this one', () => {
+    expect(ddResultLine(false)).toBe('Your Daily Double');
+    expect(ddResultLine(true)).toBe('Your team’s Daily Double');
+    expect(notInLine(false)).toBe('You’re not in this one');
+    expect(notInLine(true)).toBe('Your team isn’t in this one');
+  });
+
+  it('where a seat came at the end, among how many', () => {
+    expect(placeLines({ place: 2, of: 6 }, false, '$700')).toEqual({ big: 'You came 2nd of 6', small: 'with $700' });
+    expect(placeLines({ place: 1, of: 3 }, true, '$900')).toEqual({ big: 'Your team came 1st of 3', small: 'with $900 🎉' });
+    expect(placeLines({ place: 1, tied: true, of: 3 }, false, '$900').big).toBe('You tied for 1st of 3');
+    // (A room from before says no `of`.)
+    expect(placeLines({ place: 2 }, false, '$700').big).toBe('You came 2nd');
+  });
+});
+
+describe('standing: where a seat stands, on the line under its name', () => {
+  it('its place among how many, a tie said', () => {
+    expect(standing({ place: 2, of: 6 })).toBe('2nd of 6');
+    expect(standing({ place: 1, of: 3, tied: true })).toBe('tied for 1st of 3');
+  });
+});
+
+describe('the buzz queue', () => {
+  it('says "in line", so a place in the queue never reads as a place in the game', () => {
+    expect(inLine(2, false)).toBe('You’re 2nd in line');
+    expect(inLine(3, true)).toBe('Your team is 3rd in line');
   });
 });
 
@@ -243,5 +307,17 @@ describe('sheetRowText and sheetSummary: a seat’s own tokens and stats', () =>
     expect(sheetRowText(wolf)).toBe('🐺 Werewolf');
     expect(holderMark(false)).toBe('🔒 only you');
     expect(holderMark(true)).toBe('🔒 only your team');
+  });
+
+  it('with no token of their own to sum up, the line says what Your sheet holds, from rows everyone may see', () => {
+    expect(sheetGist([bard])).toBe('Stats');
+    expect(sheetGist([pot])).toBe('The game’s tokens');
+    expect(sheetGist([bard, pot])).toBe('Stats · The game’s tokens');
+    expect(sheetGist([])).toBe('');
+    // A seat whose only rows are 🔒 ones reads as one with none: the line hides, never beside the link empty.
+    const wolf = { kind: 'token', name: 'Werewolf', value: '', symbol: '🐺', qty: 1, holder: true } as const;
+    const role = { kind: 'stat', name: 'Role', value: 'Seer', holder: true } as const;
+    expect(sheetGist([wolf, role])).toBe(sheetGist([]));
+    expect(sheetGist([role, pot])).toBe(sheetGist([pot]));
   });
 });

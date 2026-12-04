@@ -222,7 +222,7 @@ try {
   section('A guess comes in: its dot fills, its words show nowhere');
   await bob.getByLabel(/Your answer/).fill(GUESS);
   await bob.getByRole('button', { name: 'Send answer' }).click();
-  await bob.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await bob.locator('#answer-state').getByText('📨 Sent').waitFor();
   assert(await until(async () => (await stage.locator('[data-race-guesses] .dot.in').count()) === 1), 'Bob’s dot fills on the stage');
   assert((await stage.locator('[data-race-guesses] .dot.in').getAttribute('title')) === 'Bob', 'the filled dot is Bob’s (his name, never his words)');
   assert(
@@ -248,12 +248,12 @@ try {
     'Cat is out of the race’s line now (his phone says how it went)',
   );
 
-  section('✔ Got it: the rest get ✘ on their phones, the picker how it went');
+  section('✔ Got it: the rest get ✘ on their phones, the picker their own share and how it went');
   await sleep(1100);
   await host.keyboard.press('Enter');
   await panel.locator('[data-judged]').waitFor();
   assert(await says(bob, '✘ Wrong', `Your guess: “${GUESS}”`), 'Bob’s phone: “✘ Wrong”, his own guess under it');
-  assert(await says(ann, '✔ Cat got it! Cat +$400 · Ann +$200'), 'the picker’s phone: how it went');
+  assert(await says(ann, '✔ Got it! +$200', '✔ Cat got it! Cat +$400 · Ann +$200'), 'the picker’s phone: their own share, “✔ Got it! +$200”, over how it went');
   assert(await says(cat, '✔ Right! +$400'), 'Cat’s phone still says his own');
   assert(await until(async () => (await stage.locator('[data-race-guesses]').count()) === 0), 'judged: the dots go');
   await bob.screenshot({ path: resultsPath('partner-race-phone.png') });

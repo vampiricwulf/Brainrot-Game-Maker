@@ -24,9 +24,9 @@ room, plus the phone page it serves. It is not part of the app's single-file bui
 - **The room owns the race**: while armed, the seat that reacted fastest wins (see Fair timing). It moves to
   "answering" itself (so a second buzz can never also win), tells the host (rank 1), and keeps every later buzz of
   that opening in a queue, fastest first, which it sends the host whenever it changes (for "→ Next in line"). Each
-  phone is told its place ("You're 2nd — 0.12 s behind Ann"). Buzzes within `TIE_MS` (10 ms) of the fastest are a tie:
-  the room picks nobody and the host decides, by hand or by a roll (`rollOrder` in its state sets the tied players'
-  order). Settled by hand, the other tied phones' `result` has `tied` (added later): no time behind to say. To open
+  phone is told its place ("You’re 2nd in line", with "0.12 s behind Ann" under it). Buzzes within `TIE_MS` (10 ms)
+  of the fastest are a tie: the room picks nobody and the host decides, by hand or by a roll (`rollOrder` in its state
+  sets the tied players' order). Settled by hand, the other tied phones' `result` has `tied` (added later): no time behind to say. To open
   the buzzers again (after a wrong answer too) the host sends a new `armId`; the host's own pick (`answering`) always
   wins over the room's.
 - **Phones only see their own view**: phase, clue text (up to 1,000 characters, cut with “…”), who is answering, their
@@ -138,12 +138,15 @@ room, plus the phone page it serves. It is not part of the app's single-file bui
   on teams it stays full until someone leaves: a phone turned away while joining a team says so on its name form.
 - **The host comes back**: a buzz the room decided while the host was away is sent again when it reconnects, so the
   host picks the winner. Phones see `hostHere: false` meanwhile ("The host's connection dropped: waiting for them…", and after a
-  minute how long they've been away, and that the seat is kept). The app saves the
+  minute how long they've been away, and that the player is still in; the names screen says the same). The app saves the
   buzzers' state with the game, so a host reload mid-clue keeps who is answering and who already missed it.
 - **Phones come back**: a phone that gets its seat back (a reload, a new connection) is told where its buzz of the
-  current opening stands ("You're 2nd…"). A press the room hasn't answered is kept by the phone page and sent again
-  once it is back in its seat, if that opening is still on (the room counts one buzz per seat per opening and answers
-  a repeat with where it stands); otherwise the phone says "Your buzz didn't get through — press again". While it
+  current opening stands ("You’re 2nd in line…"). A press the room hasn't answered is kept by the phone page and sent
+  again once it is back in its seat, if that opening is still on (the room counts one buzz per seat per opening and
+  answers a repeat with where it stands); otherwise the phone says "Your buzz didn't get through — press again". A
+  wager or answer the room hasn't answered goes again once too ("Sending again…"), unless the view shows it got there,
+  someone newer (a teammate, the host) put one in meanwhile, or its round closed (the room takes the latest per seat,
+  and the host skips one it has, so twice is harmless). While it
   can't reach the room, "Reconnecting…" covers its buzzer; after a few tries, a phone the browser says is online says
   the game's buzzer server can't be reached right now, that the host has been told (the host panel says the phones
   aren't connected) and to keep the page open, and only an offline one says to check its Wi-Fi or mobile data.
@@ -203,7 +206,16 @@ doesn't see `'choices'` sends no choices: phones type, and a typed letter or the
 judged answer is final: `closed` on an `AnswerAsk` seat (a room from before drops it, and that seat can still change
 its answer until the round closes). Since players can pass: `'pass'` in `welcome.features`, `HostState.pass`, the
 phone → room `pass`, room → host `passes` and `PhoneView.pass` (a room from before drops the host's `pass` and ignores
-a phone's: its phones show no Pass; a phone page from before shows none either).
+a phone's: its phones show no Pass; a phone page from before shows none either). Since phones say which page they run: `page`
+on a phone's `join` and `new` (its `PHONE_PAGE`, a whole number from 1 to 99; none, or anything else: 1), kept on its
+socket through hibernation, so the room can keep giving a phone page from before the fields it reads after a redeploy (page 2 reads `PhoneView.result`, and the room gives it none of the old `verdict` fields, `PhoneView.verdict` and an answer's `verdict`; page 1 gets both). Since each seat's result is one field for every kind of ruling: `'results'` in
+`welcome.features`, `HostState.results` (per seat: `kind`, one of `buzz`, `typed`, `dd`, `final`, `partner`, `place`,
+`question`, `tiebreak`; `key`, which ruling, up to 100 characters; and a verdict's `right`, `delta`, `place` and
+`extra`), `PhoneView.result` (its own seat's; from a host that sends no `results`, worked out from `verdicts` and its
+answer seat's `verdict`), `closed` on `PhoneView.answer`, `of` on `PhoneView.final` (among how many seats), and
+`HostState.notIn` (seats not in the question on now), passed on as `you.notIn`. An app that doesn't see `'results'`
+sends none of them, and keeps sending the old fields (`verdicts`, an answer seat's `verdict`, the Daily Double's
+`seatsText`) to every room. With the same flag: `HostState.cover`, ⬛ Be right back's words while it's up, in any phase, passed on as `PhoneView.cover` (the page shows them paused; a room from before drops it, and its phones say "Paused" only while `held`).
 
 ## Fair timing
 

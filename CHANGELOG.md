@@ -28,6 +28,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
 - Board games: a space's right-click menu on the stage has ✎ Edit this space, which opens ✎ Edit board with that space picked (in one window a hidden space's name stays behind 🫣 Peek) (f128b2e0).
 - Board games: a race to the finish. When the board has one end space and a player stands on it, the status line says "🏁 Ann reached Finish" and ▶ to the next round (or the results) goes on without asking (7abf6d18).
+- 📱 A phone's line under the name says where the player stands all game, from the scores on stream: **Ann · $400 · 2nd of 6** ("tied for 1st of 3"); before the game starts it shows only the name and score (needs the buzzer server deployed again) (8b707db6).
+- 📱 Once a player's ✍ or Final answer is in, their phone says whom it still waits on ("Waiting on Bob & Cat…"), as the Final's wagers do: only players with a phone, not one who answers out loud, on a line of its own so nothing moves as it comes and goes (needs the buzzer server deployed again) (0e0cfc12, 0af07c2b).
+- 📱 The buzzer room can carry each player's result in one place, for older apps too (needs the buzzer server deployed again) (fa7b17f9).
+- 📱 The app now sends each phone one result for every kind of ruling: buzz-in, ✍, Daily Double, partner, the Final and 🏅 (fa7b17f9, b08f4553).
 
 ### Changed
 
@@ -80,6 +84,15 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Board games: with a space's dice (or 🎲 Dice) on screen, D rolls those, and the move waits until they're put away instead of replacing them: the turn box's 🎲 Roll (or 🎡 Spin to move) is greyed meanwhile, without its `D`, its tooltip saying why (7f493cf3, ef507204).
 - RPG and board game rounds: moving a player reads one way, 📍 Send Ann to… from a player's or party's menu (it was 🗺️ Send to… and 🗺️ Move this party…) and 📍 Move Ann here from a place (it was 📍 Put Ann here and ▶ Move Party here). The party's sign is 🚩: 🤝 Regroup is 🚩 Regroup (G), so 🤝 means only partner clues (157b7a1b).
 - Phone buzzers: ⏭ Skip Ann is ⏭ Ann passes (pass is the player's word) (0a3293bf).
+- 📱 A phone's place in the buzz queue now reads **You’re 2nd in line** (it said "You're 2nd", which read like a place in the game), and a 🏅 place **🥈 2nd place · +$3** (needs the buzzer server deployed again) (150ba241).
+- 📱 Phones say **your name** where they said "seat": **Pick your name**, **Every name is taken**, "The host freed your name", "Someone is already playing as that name", "A card went to you before this phone joined"; a lock reads **The host has locked the player list**. The note while the host is away is the same on the names screen and the buzzer, and a player's says "You’re still in" (needs the buzzer server deployed again) (06a1aa83).
+- 📱 On phones, **Your tokens** is now **Your sheet** ("Your team’s sheet" on a team), as the host's 👥 Their sheet. With no token of their own to sum up, the line under the name says what's in it ("Stats", "The game’s tokens"), never a 🔒 one; with nothing to name, the link stands alone instead of beside an empty line (needs the buzzer server deployed again) (2a6aa065).
+- 📱 A phone says a wager or answer is in with **📨 Sent** (and "📨 Al sent $300 for your team", "📨 Sent: B"), not ✔, which means right; after a dropped connection it reads "Sending again…" then 📨 Sent (needs the buzzer server deployed again) (767a7ba9, 8d8c8b55).
+- 📱 A phone opened on a link to a game that's gone offers "Join another game", the same button every other end screen has (was "Enter another code") (needs the buzzer server deployed again) (f086e31c).
+- 📱 The buzzer room now knows which phone page each phone runs, so older ones keep working through updates (needs the buzzer server deployed again) (77c45edf).
+- A player's phone shows every ruling the same way, in green or red with the points and tokens won: the Daily Double now shows "✔ Right! +$1,000" over "Your Daily Double", a partner clue each player's own share ("✔ Got it! +$200"), and the end of the game "You came 2nd of 6" (needs the buzzer server deployed again) (15403605, 7a2a1c65, 53c85fea, 785a18ea, ccf5f372, f031535e).
+- 📱 Phones on the new page no longer get the old verdict fields; a phone still showing the page from before keeps getting them until it reloads (needs the buzzer server deployed again) (ea9c5d75, 63a836fd).
+- 📱 ⬛ Be right back reaches the phones in the card's own words ("Be right back", or yours), between clues too, not only mid-clue as "Paused" (needs the buzzer server deployed again) (0d8442b7).
 
 ### Fixed
 
@@ -101,6 +114,9 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🎡 Wheel's 📋 Ready-made wheel ▾ (it was 📋 Spin a ready-made wheel…), 🛒 Shop… ▾ and ＋ Spin another wheel too… ▾ are menus now, so an arrow key can't put a wheel or a shop on stream by accident (3673eea1).
 - A roll-off on a board says "Who picks first?" and "Ann picks first!" on the stage, as the panel's 🏁 Roll-off: who picks does (it said "goes first") (fb683263, 0eb4a99f).
 - RPG rounds: with NumLock on, the number pad's digits pick players, as the number row's do; the pad moves the party only with NumLock off (it moved the party either way) (fe410b3e, e6a5a711).
+- 📱 On an iPhone a new private 🤫 card now gives the soft beep, as a pick or a verdict does (it only vibrated, which an iPhone can't). Sending a card again (↻ Send again) still doesn't nudge (needs the buzzer server deployed again) (006db0b8).
+- 📱 A Daily Double's wager box on a phone no longer says only the host sees it (the host panel is on stream in one window, and the wager goes on stream): it says **shown on stream with the question** when ⚖ Show the Daily Double wager is on, or **shown on stream if the host shows it** (needs the buzzer server deployed again) (13a13e50).
+- 📱 A wager or answer sent just as a phone lost its connection is sent again by itself once it's back ("Sending again…"), instead of asking the player to send it again; not if someone else put a newer one in meanwhile, and if the round closed meanwhile before it got there the phone says it wasn't sent (needs the buzzer server deployed again) (8d8c8b55, d0787369, 37852a57).
 
 ## 2026-12-02
 

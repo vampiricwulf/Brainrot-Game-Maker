@@ -1052,13 +1052,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   everything), the **host panel in one window** (on stream, so it sees what viewers see), the **stage** (the audience
   window, the scores-only window and the host's stage preview: the stage's eyes even on the host's own copy) and a
   **seat** (one player's or team's phone: each phone gets its own seat's tokens and stats, as that seat sees them,
-  under the player's name and in its "Your tokens" list; tokens spec §8: `phonesheet.ts`, sent as `HostState.sheets`
+  under the player's name and in its "Your sheet" list; tokens spec §8: `phonesheet.ts`, sent as `HostState.sheets`
   only to a room that lists the `'sheets'` feature, each phone getting only its seat's rows; the line is the seat's own
-  tokens, "🎟 3 · 🪙 12 · ⛑ Helmet ×2", and the list adds worn counts, its stats and "The game" (the game's and
+  tokens, "🎟 3 · 🪙 12 · ⛑ Helmet ×2" (with none to sum up, what the list holds from rows everyone may see,
+  "Stats · The game’s tokens", or no line at all: `sheetGist`), and the list adds worn counts, its stats and "The game" (the game's and
   opponents' tokens everyone sees), never a 🔒 Host only one, and never names or counts a 🔒 Only its holder one on the
   line; while the game has anything a seat could see (`sheetsOn`: a player token or stat anyone sees, a game or
   opponent token everyone sees, a token made up mid-show) every seated phone gets a sheet, an empty one too, even when
-  nobody holds anything, so they all look alike and Your tokens never vanishes when the only holder drops or spends
+  nobody holds anything, so they all look alike and Your sheet never vanishes when the only holder drops or spends
   it; while the buzzers are open only the line shows; a game with nothing a seat could see sends nothing, so its phones
   look as before). Shows has four levels: on the stats strip or
   only on the player sheet is everyone's; **🔒 Only its holder** (`'holder'`) is its holder's phone's and the host's;
@@ -1602,14 +1603,27 @@ there.
      (and forgets the passes a Reset ended, even after its Undo). The room works out everyone passed from its list too
      (`PhonePass.all`) and every phone says "Everyone passed" (a passed one "· take the pass back to buzz", one out of the
      clue "· everyone else passed"), never what comes next: the host may reset the buzzers and give a hint.
-     On any ordinary buzz-in clue a judged player's phone says how it went from the moment the host judges it, in green
-     or red (`HostState.verdicts`, each phone its own seat's only: "✔ Right! +$400" where it said "You got it!",
-     "✘ Wrong −$200" over "You've had your go on this one"), with the points that mark gave or took; an Undo takes it
-     away. `HostState.verdicts` is each seat's latest result (buzz.ts `seatResults`): that verdict, or where the round's
-     latest 🏅 Rank placed it (`place`, no `right`), given since the last tile opened, so a ranking off a clue reaches
-     the phones too and stays until another tile opens: "🥈 2nd · +$3" between clues, gold for 1st. Either one carries
-     what changed on that seat's plate in the same step (not yet a ✍ clue's or the Final's verdict) (`extra`, the stream pop's words, from what viewers see:
-     "✔ Right! +$200 · 🎟 +1"). Optional fields: an older room drops a place (it wants `right`) and the extra.
+     **Your result**: every ruling on a seat reaches its phone the same way, as the big line in green or red (gold for a
+     1st place), each phone its own seat's only, with the points and what changed on its plate in the same step, as the
+     stream's pop says it (`extra`: "✔ Right! +$200 · 🎟 +1", from what viewers see), and one soft nudge. The host builds
+     it in one place (buzz.ts `seatResults`, `HostState.results`, a room listing `'results'`), and it reaches the phone
+     no earlier than the stream shows it: an ordinary buzz-in clue's verdict as it's judged ("✔ Right! +$400" where it
+     said "You got it!", "✘ Wrong −$200" over "You've had your go on this one"); a ✍ clue's as each seat is judged (its
+     answer closes then); a Daily Double's player's once judged, over "Your Daily Double"; a partner clue's fixed parts
+     (the giver and the guesser, the sides, a race's picker) once it's judged, how the pair did with their own share
+     ("✔ Got it! +$200" / "✘ Missed −$200"), each-for-themselves racers as on a buzz-in clue; the Final's player as the
+     reveals show each; and where the round's latest 🏅 Rank placed it (`place`), given since the last tile opened, so a
+     ranking off a clue reaches the phones too and stays until another tile opens ("🥈 2nd place · +$3" between clues,
+     gold for 1st). The latest of them wins (by the time of its deciding score event: the last mark, never a sum), an
+     Undo takes it away and Redo brings it back with the same key, so it nudges once per ruling (never again for a plate
+     change arriving a moment later). Nothing for a seat not playing (a Final it sits out, one out of the game, a team
+     member who had their go on another team), nor for manual ± points, a reveal of a token or the tiebreaker. The public
+     news stays the status line's ("Ann got the Daily Double", "Ann got it", "✔ Got it! Bob +$400 · Ann +$200").
+     Older parts keep working for a release: the host still sends the old fields too (`HostState.verdicts`, buzz-in and
+     🏅 only, buzz.ts `legacyVerdicts`; an answer seat's `verdict`; the Daily Double's "You got it!" / "Not this time"),
+     and a room without `'results'` gets only those (its phones as before). A room given no `results` (an app from
+     before) works the result out from those old fields; a phone page from before (`page` 1, PHONE_PAGE) still gets them
+     and reads them as before. When the game is over each phone says where it came among how many ("You came 2nd of 6").
    - *Daily Double*: DD splash, then a wager input for the chosen player (up to max(score, the game's wager floor, $2,000 by default); Ignore the limit, unticked on each Daily Double, takes any wager), then the question.
      On the question, the stage's top-left badge says "Ann · Daily Double" (the name a chip filled with their color,
      its text in textOn()), and the wager once the host presses the status line's Show wager, or as the question opens
@@ -1624,7 +1638,9 @@ there.
      panel keeps the board's height. With phone buzzers, once a player is picked every phone shows the category over
      its line (“Science · Daily Double”, never the tile's value: the wager is what's at stake), over the player's wager
      box on theirs, and the question too once it shows, as on an ordinary clue (none of it before the pick, nor once the
-     player is judged).
+     player is judged). The box says when viewers see the wager: "Your wager (shown on stream with the question)" with
+     the rule on (`WagerAsk.shows: 'question'`, kept by the room only on a Daily Double), else "(shown on stream if the
+     host shows it)", which a room from before says too.
    - *Partner clue* (🤝, PARTNER-CLUES-SPEC.md §6): a PARTNER UP! splash with the picker, a wheel of the other players
      (`W`) or the host's choice (`1–9`) for their partner, then the question with who describes and who guesses, the
      📤 list of who gets each 🤫 card (copied to them with 📋), ⏱ Start the countdown, and ✔ Got it / ✘ Missed, which
@@ -1804,8 +1820,10 @@ there.
    themselves as the countdown runs out and as the answer shows, marked unfinished, as a ✍ clue's do (the reveal rows put
    ⏱ before the answer, or before ✍ hidden in one window, never the words before they're revealed). The host's ✍ box and the check at
    👁 Reveal answer count them one way (phoneAnswers, as a ✍ clue's do): those with a phone here, the rest answering out
-   loud, “1 of 2 phones answered · Player 3 answers out loud” (teams: “teams”). With multiple choice (under the
-   switch in its editor, as a ✍ clue's) they tap one instead, the choices show on stream under the question (the right
+   loud, “1 of 2 phones answered · Player 3 answers out loud” (teams: “teams”). With its seat's answer in, a phone
+   names whom the answers still wait on, as for the wagers (“Waiting on Bob & Cat…”, names only, by what the host has
+   had: PhoneAnswer.waiting; only those with a phone, not one answering out loud), a ✍ clue's too; not with multiple
+   choice. With multiple choice (under the switch in its editor, as a ✍ clue's) they tap one instead, the choices show on stream under the question (the right
    one lit with the answer), and each reveal says whether a pick is the one marked ✔ Right. Unticked, the choices are
    kept but unused: the editor shows them dimmed and out of reach, with a line saying to tick ✍ to use them.
 3. Answer reveal. With phone buzzers, from here on (through the reveals) every phone shows the answer's words under
@@ -2046,7 +2064,7 @@ moves something adds its line there. The main keys:
 | `N` / `Shift+N` | The blue button, Next or Reveal: the round intro, a clue's next slide, 👁 Reveal answer, ▦ Done ▶ board, the Final's steps, Next turn ▶; with something left it asks first (the check), `N` again goes on anyway, except into an answer (`R`) / one step back, never asking |
 | `Shift`+click on the blue button | Its step without asking (must items still ask) |
 | `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
-| `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: phones say "Paused", no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId) |
+| `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId. `HostState.cover`, to a room that lists `'results'`: the card's words, in every phase, which phones show paused; a room from before gets `held` alone and its phones say "Paused") |
 | `Q` | Uncover the next covered item on stage, in the order of their cards |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` scoreboard overlay | Tools |

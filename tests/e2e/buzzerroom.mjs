@@ -146,6 +146,13 @@ try {
       new URL(bob.url()).pathname === '/',
     'a typed code with no game stays in the box (selected) with the reason under it; no code in the header or address',
   );
+  // The same code in a link: no box to fix it in, so the notice, and "Join another game" (the label every end screen
+  // has) takes the phone back to the code box.
+  await bob.goto(`${base}/${wrong}`);
+  await bob.locator('#msg-title').getByText(`No game ${wrong}`).waitFor();
+  await bob.locator('#msg-btn').getByText('Join another game').click();
+  await bob.waitForURL((u) => u.pathname === '/');
+  await bob.getByLabel('Room code').waitFor();
   await bob.getByLabel('Room code').fill(room.code.toLowerCase());
   await bob.getByRole('button', { name: 'Join' }).click();
   await bob.getByRole('heading', { name: 'Tap your name' }).waitFor();
@@ -297,10 +304,10 @@ try {
     return said >= 0 && window.alertSeen.indexOf('', said) > said;
   });
   assert(true, 'the "You\'re answering!" alert is said, then cleared');
-  await big(loser).getByText("You're 2nd").waitFor();
+  await big(loser).getByText('You’re 2nd in line').waitFor();
   assert(
     /^\d\.\d\d s behind Ann$/.test(await small(loser).innerText()),
-    `"You were first by …" for Ann, "You're 2nd — ${await small(loser).innerText()}" for Dee`,
+    `"You were first by …" for Ann, "You’re 2nd in line — ${await small(loser).innerText()}" for Dee`,
   );
   await small(bob).getByText(`${winnerName} is answering`).waitFor();
   await big(bob).getByText('You can still buzz', { exact: true }).waitFor({ timeout: 4000 });
@@ -340,8 +347,8 @@ try {
   assert(deeAt < catAt, `Dee's buzz reached the room first (${catAt - deeAt} ms before Cat's)`);
   assert(fair.seatId === 'c', 'but Cat, who pressed first on a slow network, wins');
   await big(cat).getByText("You're answering!").waitFor();
-  await big(dee).getByText("You're 2nd").waitFor();
-  assert(/behind Cat$/.test(await small(dee).innerText()), `Dee: "You're 2nd — ${await small(dee).innerText()}"`);
+  await big(dee).getByText('You’re 2nd in line').waitFor();
+  assert(/behind Cat$/.test(await small(dee).innerText()), `Dee: "You’re 2nd in line — ${await small(dee).innerText()}"`);
 
   // A tie: Ann's and Dee's buzzes say the same reaction time. Nobody answers until the host decides (here: a roll).
   setState({ phase: 'armed', armId: 4, answering: null, lockedOut: [] });
@@ -358,7 +365,7 @@ try {
   setState({ phase: 'answering', armId: 4, answering: 'd', rollOrder: ['d', 'a'] });
   await big(dee).getByText("You're answering!").waitFor();
   await small(dee).getByText('You won the roll').waitFor();
-  await big(ann).getByText("You're 2nd").waitFor();
+  await big(ann).getByText('You’re 2nd in line').waitFor();
   assert((await small(ann).innerText()) === 'Tie — you rolled 2nd', 'the roll sets the order: Dee answers, Ann "Tie — you rolled 2nd"');
   hs = { ...hs, rollOrder: undefined };
   // A tie the host settles by picking (no roll): the other one says so, not “0.00 s behind Dee”.
@@ -372,7 +379,7 @@ try {
   setState({ phase: 'answering', armId: 5, answering: 'd' });
   await big(dee).getByText("You're answering!").waitFor();
   await small(ann).getByText('Tie: the host picked Dee').waitFor();
-  assert((await big(ann).innerText()) === "You're 2nd", 'a tie the host settles by picking: Ann "You\'re 2nd — Tie: the host picked Dee"');
+  assert((await big(ann).innerText()) === 'You’re 2nd in line', 'a tie the host settles by picking: Ann "You’re 2nd in line — Tie: the host picked Dee"');
 
   // Back to the board; Ann reloads and gets her seat back without picking.
   setState({ phase: 'lobby', clue: null, answering: null, lockedOut: [], scores: { a: 200, b: 400 } });
@@ -386,7 +393,7 @@ try {
   ann2.on('pageerror', (e) => errors.push(`[ann2] ${e.message}`));
   await ann2.goto(`${base}/${room.code}`);
   await big(ann2).getByText('Ann').waitFor();
-  await ann.locator('main').getByText('Your seat moved to another tab or phone. Tap your name to take it back here.').waitFor();
+  await ann.locator('main').getByText('You’re playing on another tab or phone now. Tap your name to play here instead.').waitFor();
   const annSeat = ann.getByRole('button', { name: /^Ann/ });
   assert(await annSeat.isEnabled(), 'the seat moved to another tab: Ann’s own seat is still tappable here');
   // The first tab's connection blips: back, it doesn't take the seat by itself (only a tap does), so the tab in use
@@ -404,13 +411,13 @@ try {
   );
   // 🔒 Locked, her own seat can still be taken back here: the heading still says to tap it.
   setState({ locked: true });
-  await ann.locator('#seats-status').getByText('The host has locked the seats').waitFor();
+  await ann.locator('#seats-status').getByText('The host has locked the player list').waitFor();
   assert(
     (await ann.getByRole('heading', { name: 'Tap your name', exact: true }).isVisible()) && (await annSeat.isEnabled()),
     '🔒 seats locked: a tab whose seat moved still says “Tap your name” over its own seat (it can take it back)',
   );
   setState({ locked: false, scores: { a: 200, b: 400 } });
-  await ann.locator('#seats-status').getByText('The host has locked the seats').waitFor({ state: 'hidden' });
+  await ann.locator('#seats-status').getByText('The host has locked the player list').waitFor({ state: 'hidden' });
   await annSeat.click();
   await big(ann).getByText('Ann').waitFor();
   assert(true, 'and tapping it takes it back here (with the token: no "taken")');
@@ -421,23 +428,23 @@ try {
   const bobSaved = await bob.evaluate((k) => localStorage.getItem(k), key);
   assert(!!bobSaved && JSON.parse(bobSaved).seatId === 'b', "Bob's phone keeps its seat token");
   host.send({ t: 'kick', seatId: 'b' });
-  await bob.locator('main').getByText('The host took your seat back').waitFor();
-  await bob.getByRole('button', { name: 'Pick a seat' }).click();
+  await bob.locator('main').getByText('The host signed this phone out').waitFor();
+  await bob.getByRole('button', { name: 'Pick your name' }).click();
   await bob.getByRole('heading', { name: 'Tap your name' }).waitFor();
   assert(await bob.getByRole('button', { name: 'Bob' }).isEnabled(), "kicked: Bob's seat is free again");
   // Even a phone that missed the kick (offline) can't come back with the old token: it's told the host took it off the
   // seat straight away (not "Tap your name again", which would be refused too).
   await bob.evaluate(([k, v]) => localStorage.setItem(k, v), [key, bobSaved]);
   await bob.reload();
-  await bob.locator('#seats-note').getByText('The host took you off that seat').waitFor();
+  await bob.locator('#seats-note').getByText('The host took you off that name').waitFor();
   assert(
     (await bob.evaluate((k) => localStorage.getItem(k), key)) === null,
     'the revoked token is refused, saying the host took Bob off that seat (and forgotten)',
   );
   // A kicked phone can't just tap the same name again (a troll with the code from the stream), even after a reload.
   await bob.getByRole('button', { name: 'Bob' }).click();
-  await bob.locator('#seats-note').getByText('The host took you off that seat').waitFor();
-  assert(true, 'kicked: tapping the same name again is refused for a while ("The host took you off that seat…")');
+  await bob.locator('#seats-note').getByText('The host took you off that name').waitFor();
+  assert(true, 'kicked: tapping the same name again is refused for a while ("The host took you off that name…")');
 
   // Mo moves to a new phone (same Wi-Fi: the same address): his seat is taken by his old one, which is gone. The
   // seat says what to do; the host frees it (no block), and the new phone takes it.
@@ -723,6 +730,18 @@ try {
   await kim.keyboard.press('Enter');
   const answer = await host.wait((m) => m.t === 'answer' && m.id === 'ka' && m.seatId === 'k', 'Kim’s answer');
   assert(answer.text === 'Blue Nile' && (await kimBuzzes()) === n, 'typed and sent with Enter ("Blue Nile": its space typed, no buzz)');
+  // Kim's in, Ann and Cat aren't yet: her phone says whom the answers still wait on (names only); none once they lock.
+  // Not Bob: no phone holds his seat (the host took his off), so he answers out loud and never sends one. The line's
+  // room is kept, empty or not, so it coming and going moves nothing.
+  const waitBox = async () => JSON.stringify(Object.values((await kim.locator('#answer-wait').boundingBox()) ?? {}).map(Math.round));
+  const waitRoom = await waitBox();
+  setState({ answers: { id: 'ka', open: true, seats: [{ id: 'k', got: 1 }, { id: 'a' }, { id: 'b' }, { id: 'c' }] } });
+  await kim.locator('#answer-wait').getByText('Waiting on Ann & Cat…', { exact: true }).waitFor();
+  assert((await waitBox()) === waitRoom, 'the waiting line takes the room kept for it: nothing moves as it comes');
+  setState({ answers: { id: 'ka', open: true, seats: [{ id: 'k', got: 1 }, { id: 'a', got: 2 }, { id: 'b' }, { id: 'c' }] } });
+  await kim.locator('#answer-wait').getByText('Waiting on Cat…', { exact: true }).waitFor();
+  setState({ answers: { id: 'ka', open: false, seats: [{ id: 'k', got: 1 }, { id: 'a', got: 2 }, { id: 'b' }, { id: 'c' }] } });
+  await until(async () => (await kim.locator('#answer-wait').textContent()) === '', { what: 'no waiting line once the answers lock' });
   setState({ answers: null, clue: null });
   await big(kim).getByText('Kim').waitFor();
 
@@ -821,7 +840,7 @@ try {
   // The host frees Kim's seat: the notice takes the keys (Space, pressed to buzz, doesn't shut it), and Enter takes its
   // button. Then Esc goes back from the name form and from waiting to be let in, and the arrow keys walk the list.
   host.send({ t: 'kick', seatId: 'k', block: false });
-  await kim.locator('main').getByText('The host freed your seat').waitFor();
+  await kim.locator('main').getByText('The host freed your name').waitFor();
   assert((await kim.locator('#msg-text').innerText()).includes('click your name again'), 'the notice says "click", not "tap"');
   await kim.waitForFunction(() => document.activeElement?.id === 'msg-title');
   await kim.keyboard.press('Space');
@@ -860,13 +879,13 @@ try {
 
   // 🔒 Lock seats: nobody new gets a seat.
   setState({ locked: true });
-  await bob.locator('#seats-status').getByText('The host has locked the seats').waitFor();
+  await bob.locator('#seats-status').getByText('The host has locked the player list').waitFor();
   assert(await bob.getByRole('button', { name: 'Bob' }).isDisabled(), '🔒 seats locked: free seats are greyed out');
   assert(await bob.getByRole('button', { name: "＋ I'm new" }).isHidden(), '🔒 and nobody can ask to join');
   assert(
-    (await bob.getByRole('heading', { name: 'Seats are locked', exact: true }).isVisible()) &&
+    (await bob.getByRole('heading', { name: 'The player list is locked', exact: true }).isVisible()) &&
       !(await bob.locator('#live').innerText()).includes('Tap your name'),
-    '🔒 with no name Bob can tap, the heading says the seats are locked (not “Tap your name”)',
+    '🔒 with no name Bob can tap, the heading says the player list is locked (not “Tap your name”)',
   );
   await shot(bob, 'seats-locked');
   /** What "Not you? Change player" asks Dee now, seated since before the lock (she says no). */
@@ -879,11 +898,11 @@ try {
   };
   /** Waits (up to 10 s) until Dee's "Not you?" asks with (or without) the lock's warning. */
   const deeWarned = async (on) => {
-    return until(async () => (await deeAsks()).includes('locked the seats') === on, { timeout: 10_000, every: 200 });
+    return until(async () => (await deeAsks()).includes('locked the player list') === on, { timeout: 10_000, every: 200 });
   };
-  assert(await deeWarned(true), '🔒 a seated phone’s “Not you?” warns that the seats are locked (she couldn’t get back in)');
+  assert(await deeWarned(true), '🔒 a seated phone’s “Not you?” warns that the player list is locked (she couldn’t get back in)');
   setState({ locked: false });
-  await bob.locator('#seats-status').getByText('The host has locked the seats').waitFor({ state: 'hidden' });
+  await bob.locator('#seats-status').getByText('The host has locked the player list').waitFor({ state: 'hidden' });
   assert(await bob.getByRole('heading', { name: 'Tap your name', exact: true }).isVisible(), 'unlocked: Bob’s heading says to tap his name again');
   assert(await deeWarned(false), 'unlocked: it asks plainly again');
   // Locked, a player taken out and put back (the host's Ctrl+Z, ↩ Restore) can't tap their name: their phone says why.
@@ -892,8 +911,8 @@ try {
   setState({ seats: withDee.filter((x) => x.id !== 'd') });
   await dee.locator('#seats-note').getByText('The host took you out of the game.').waitFor();
   setState({ seats: withDee });
-  await dee.locator('#seats-note').getByText('The host put you back in the game, but the seats are locked: ask the host to unlock them.').waitFor();
-  assert(true, 'put back while the seats are locked: Dee’s phone says to ask the host to unlock them (not “Tap your name” over a greyed name)');
+  await dee.locator('#seats-note').getByText('The host put you back in the game, but the player list is locked: ask the host to unlock it.').waitFor();
+  assert(true, 'put back while the player list is locked: Dee’s phone says to ask the host to unlock it (not “Tap your name” over a greyed name)');
   setState({ locked: false });
   await dee.locator('#seats-note').getByText('The host put you back in the game. Tap your name.').waitFor();
   await dee.getByRole('button', { name: 'Dee', exact: true }).click();
@@ -908,7 +927,7 @@ try {
   setState({ status: null });
 
   // Multiple choice on a short phone, 6 choices (one of 3 lines) under a caption, a question of 2 lines and the timer:
-  // after a tap, “✔ Sent: B…” under them is scrolled into sight (it was under the bottom of the screen).
+  // after a tap, “📨 Sent: B…” under them is scrolled into sight (it was under the bottom of the screen).
   await dee.setViewportSize({ width: 360, height: 640 });
   const six = ['Penicillin', 'Aspirin', 'Insulin', 'The smallpox vaccine, first given to a boy in 1796 by a country doctor', 'Morphine', 'Quinine'].map(
     (text, i) => ({ id: `c${i}`, text }),
@@ -922,7 +941,7 @@ try {
   await dee.locator('#answer-choices .choice', { hasText: 'Aspirin' }).click();
   await dee
     .locator('#answer-state')
-    .getByText(/^✔ Sent: B\./)
+    .getByText(/^📨 Sent: B\./)
     .waitFor();
   await dee.waitForFunction(
     () => {
@@ -932,7 +951,7 @@ try {
     null,
     { timeout: 5000 },
   );
-  assert(true, 'a choice tapped on a short phone: its “✔ Sent: B” line is scrolled into sight');
+  assert(true, 'a choice tapped on a short phone: its “📨 Sent: B” line is scrolled into sight');
   await shot(dee, 'choice-sent-360x640');
   setState({ clue: null, timer: null, answers: null });
   await big(dee).getByText('Dee').waitFor();
@@ -953,9 +972,9 @@ try {
   await ida.getByRole('heading', { name: 'Tap your name' }).waitFor();
   const away = await ida.locator('#host-away').evaluate((e) => {
     const r = e.getBoundingClientRect();
-    return !e.hidden && r.top >= 0 && r.bottom <= innerHeight + 0.5;
+    return !e.hidden && r.top >= 0 && r.bottom <= innerHeight + 0.5 && e.textContent === 'The host’s connection dropped: waiting for them…';
   });
-  assert(away, "a phone opening the link sees “The host isn't connected right now” on screen");
+  assert(away, 'a phone opening the link sees the same “The host’s connection dropped: waiting for them…” on screen');
   pages.splice(
     pages.findIndex(([, p]) => p === ida),
     1,
@@ -982,7 +1001,18 @@ try {
   await press(ann);
   await sleep(400);
   assert((await big(ann).innerText()) === 'Dee got it', 'a right answer: "Dee got it" / "You got it!", and a press then is no early buzz');
-  setState({ phase: 'lobby', clue: null, done: null });
+  // A host that sends results: hers, in green, in place of "You got it!" (which stays only for a host from before).
+  setState({ results: { d: { kind: 'buzz', key: 'r-dee', right: true, delta: 400 } } });
+  await big(dee)
+    .getByText(/^✔ Right! \+\u2060?\$400$/)
+    .waitFor();
+  assert(
+    (await dee.locator('#buzz.right').count()) === 1 &&
+      (await small(dee).innerText()) === 'Wait for the next clue' &&
+      (await big(ann).innerText()) === 'Dee got it',
+    'with results: "✔ Right! +$400" in green on hers, over "Wait for the next clue"; "Dee got it" on the others',
+  );
+  setState({ phase: 'lobby', clue: null, done: null, results: undefined });
 
   // On a short phone with a long clue up, "Not you?" opens its question below the screen: the page goes down to it.
   await dee.setViewportSize({ width: 360, height: 640 });
@@ -1078,13 +1108,23 @@ try {
   const kept = await host.wait((m) => m.t === 'buzz' && m.armId === 8 && m.rank === 1, 'the press made while checking', 15_000);
   assert(kept.seatId === 'c' && catTap2.routes.length > routes, 'a press while "Checking connection…" on a dead socket still counts, sent once reconnected');
   setState({ phase: 'lobby', clue: null });
-  // An answer, a choice tapped, then a wager, sent into a dead socket: "Sending…" (not the green of "✔ Sent"), and within
-  // seconds, not the half a minute the pings take, "The connection dropped…": the phone checks, and starts again.
-  const deadSend = async (form, fill, value) => {
+  // An answer, a choice tapped, then a wager, sent into a dead socket: "Sending…" (not the green of "📨 Sent"); within
+  // seconds, not the half a minute the pings take, the phone checks and starts again, and sends it once more by itself
+  // ("Sending again…"), so the host gets it once and the phone says it's in, with nothing for the player to do.
+  const deadSend = async (form, fill, value, got) => {
     const state = cat.locator(`#${form}-state`);
     // (A multiple-choice answer: `value` is the choice tapped, which sends it.)
     const choice = fill === 'a choice' ? cat.locator('#answer-choices .choice', { hasText: value }) : null;
     await (choice ?? cat.locator(`#${form}-in`)).waitFor();
+    // (Every line the state shows, however briefly: "Sending again…" may last a moment only.)
+    await cat.evaluate((id) => {
+      window.stateObs?.disconnect();
+      window.stateSeen = [];
+      const el = document.getElementById(id);
+      window.stateObs = new MutationObserver(() => window.stateSeen.push(el.textContent));
+      window.stateObs.observe(el, { childList: true, characterData: true, subtree: true });
+    }, `${form}-state`);
+    const heard = host.got.length;
     routes = catTap2.routes.length;
     catTap2.stall();
     if (choice) await choice.click();
@@ -1095,27 +1135,77 @@ try {
     await state.getByText('Sending…').waitFor();
     const colour = await state.evaluate((e) => getComputedStyle(e).color);
     const at = Date.now();
-    await cat.locator(`#${form}-err`).getByText('The connection dropped.').waitFor({ timeout: 12_000 });
-    const took = Date.now() - at;
     await until(() => catTap2.routes.length !== routes, { timeout: 10_000, every: 250 });
-    await big(cat)
-      .getByText('Cat')
-      .or(choice ?? cat.locator(`#${form}-in`))
+    const took = Date.now() - at;
+    await host.wait((m) => host.got.indexOf(m) >= heard && got(m), `${fill} sent again`, 10_000);
+    await cat
+      .locator(`#${form}-send.sent`)
+      .or(state.getByText(/^📨 Sent/))
       .first()
       .waitFor();
+    await sleep(300);
+    const seen = await cat.evaluate(() => window.stateSeen);
+    const times = host.got.slice(heard).filter(got).length;
     assert(
-      colour !== 'rgb(111, 220, 140)' && took < 10_000 && (await cat.locator(`#${form}-err`).innerText()).startsWith('The connection dropped.'),
-      `${fill} sent into a dead socket: “Sending…” in grey, not the green of “✔ Sent”, then “The connection dropped…” in seconds, kept once back (${colour}, ${took} ms)`,
+      colour !== 'rgb(111, 220, 140)' &&
+        took < 10_000 &&
+        seen.includes('Sending again…') &&
+        times === 1 &&
+        !(await cat.locator(`#${form}-err`).innerText()) &&
+        !(await state.innerText()).startsWith('Sending'),
+      `${fill} sent into a dead socket: “Sending…” in grey, not the green of “📨 Sent”; in seconds the phone starts again and sends it once more (“Sending again…”), the host gets it once, and it says it's in (${colour}, ${took} ms, ${times}×, ${JSON.stringify(seen)})`,
     );
   };
   setState({ clue: { text: 'Q9' }, answers: { id: 'c9', open: true, seats: [{ id: 'c' }] } });
-  await deadSend('answer', 'an answer', 'Saturn');
+  await deadSend('answer', 'an answer', 'Saturn', (m) => m.t === 'answer' && m.id === 'c9' && m.seatId === 'c' && m.text === 'Saturn');
   const moons = ['Saturn', 'Jupiter', 'Uranus'].map((text, i) => ({ id: `m${i}`, text }));
   setState({ answers: { id: 'c9c', open: true, seats: [{ id: 'c' }], choices: moons } });
-  await deadSend('answer', 'a choice', 'Jupiter');
+  await deadSend('answer', 'a choice', 'Jupiter', (m) => m.t === 'answer' && m.id === 'c9c' && m.seatId === 'c' && m.pick === 'm1');
   setState({ clue: null, answers: null, wager: { id: 'c9w', kind: 'final', open: true, seats: [{ id: 'c', max: 1000 }] } });
-  await deadSend('wager', 'a wager', '300');
+  await deadSend('wager', 'a wager', '300', (m) => m.t === 'wager' && m.id === 'c9w' && m.seatId === 'c' && m.amount === 300);
+  // Someone newer put one in meanwhile (here the host typed $500 for Cat): the phone doesn't send its own again over
+  // it, and says what's in.
+  setState({ wager: { id: 'c9x', kind: 'final', open: true, seats: [{ id: 'c', max: 1000 }] } });
+  await cat.locator('#wager-in').waitFor();
+  const heardBefore = host.got.length;
+  routes = catTap2.routes.length;
+  catTap2.stall();
+  await cat.locator('#wager-in').fill('300');
+  await cat.locator('#wager-send').click();
+  await cat.locator('#wager-state').getByText('Sending…').waitFor();
+  setState({ wager: { id: 'c9x', kind: 'final', open: true, seats: [{ id: 'c', max: 1000, amount: 500, fromHost: true }] } });
+  await until(() => catTap2.routes.length !== routes, { timeout: 10_000, every: 250 });
+  await cat
+    .locator('#wager-state')
+    .getByText(/^The host has your wager as \D*500/)
+    .waitFor();
+  await sleep(500);
+  assert(
+    !host.got.slice(heardBefore).some((m) => m.t === 'wager' && m.id === 'c9x') && !(await cat.locator('#wager-err').innerText()),
+    'a wager lost with the connection while the host put in a newer one: not sent again, and the phone says what the host has',
+  );
   setState({ wager: null });
+  await big(cat).getByText('Cat').waitFor();
+  // An answer that got there, its reply lost with the connection, and the answers locked while the phone reconnects:
+  // the phone says it's in, never "Not sent: the answers closed…", and doesn't send it again.
+  setState({ clue: { text: 'Q10' }, answers: { id: 'c10', open: true, seats: [{ id: 'c' }] } });
+  await cat.locator('#answer-in').waitFor();
+  const heardC10 = host.got.length;
+  routes = catTap2.routes.length;
+  catTap2.deafen();
+  await cat.locator('#answer-in').fill('Saturn');
+  await cat.locator('#answer-send').click();
+  await host.wait((m) => host.got.indexOf(m) >= heardC10 && m.t === 'answer' && m.id === 'c10' && m.text === 'Saturn', 'Cat’s answer, its reply lost');
+  setState({ answers: { id: 'c10', open: false, seats: [{ id: 'c', got: 1 }] } });
+  await until(() => catTap2.routes.length !== routes, { timeout: 10_000, every: 250 });
+  await big(cat).getByText('Answers locked').waitFor();
+  await small(cat).getByText('Yours: “Saturn”').waitFor();
+  await sleep(500);
+  assert(
+    (await small(cat).innerText()) === 'Yours: “Saturn”' && host.got.slice(heardC10).filter((m) => m.t === 'answer' && m.id === 'c10').length === 1,
+    `an answer that got there, the answers locked while the phone reconnected: “Yours: “Saturn””, not “Not sent…”, and sent once (${await small(cat).innerText()})`,
+  );
+  setState({ clue: null, answers: null });
   await big(cat).getByText('Cat').waitFor();
 
   // The Final's wagers: once Ann's is in, her phone says whom the question waits on (names only, never amounts); the
@@ -1181,6 +1271,12 @@ try {
   await nudged(1, 'Ann’s pick: her phone nudges once');
   setState({ scores: { ...hs.scores, a: 250 } });
   await ann.locator('#me').getByText('250').waitFor();
+  // Where she stands, on the line under her name all game (scores are on stream): "Ann · $250 · 1st of 4".
+  const standingLine = await ann.locator('#me').innerText();
+  assert(
+    /^Ann · \$250 · (tied for )?\d+(st|nd|rd|th) of \d+$/.test(standingLine) && / of \d+$/.test(await cat.locator('#me').innerText()),
+    `her name line says where she stands (“${standingLine}”), Cat’s hers`,
+  );
   await nudged(1, 'and not again as the view changes (a new score)');
   assert((await nudges(cat)) === 0, 'Cat’s phone, not hers to pick, doesn’t nudge');
   setState({ status: null, phase: 'closed', clue: { text: 'Q11', caption: 'Rivers · $200' } });
@@ -1193,6 +1289,26 @@ try {
   setState({ phase: 'lobby', clue: null, done: null, verdicts: null, status: pick, scores: { ...hs.scores, a: 200 } });
   await big(ann).getByText('Your pick!').waitFor();
   await nudged(3, 'her pick again after the clue: a nudge again');
+  // ⬛ Be right back between clues (K10): every phone shows the card's words, paused (nothing waits, so no `held`);
+  // taken off, her pick is back with no second nudge.
+  setState({ cover: 'Back in 5' });
+  await big(ann).getByText('Back in 5').waitFor();
+  await big(cat).getByText('Back in 5').waitFor();
+  assert((await small(ann).innerText()) === 'The host paused the game: wait a moment', 'the cover between clues: every phone shows the card’s words');
+  // (Long words, the host's own: smaller type, inside the round button.)
+  setState({ cover: 'We’ll be right back after a short break: grab a snack and stretch your legs' });
+  await big(ann)
+    .getByText(/grab a snack/)
+    .waitFor();
+  const inButton = await ann.evaluate(() => {
+    const b = /** @type {Element} */ (document.querySelector('#buzz')).getBoundingClientRect();
+    const t = /** @type {Element} */ (document.querySelector('#buzz-big')).getBoundingClientRect();
+    return t.top >= b.top && t.bottom <= b.bottom && t.left >= b.left && t.right <= b.right;
+  });
+  assert((await big(ann).getAttribute('class'))?.includes('long') && inButton, 'a long card: smaller words, inside the button');
+  setState({ cover: undefined });
+  await big(ann).getByText('Your pick!').waitFor();
+  await nudged(3, 'her pick back after the cover: no second nudge');
   setState({ status: { text: 'Final Jeopardy! · Rivers' }, wager: finalAsk({}) });
   await ann.locator('#wager-in').waitFor();
   await nudged(4, 'the Final’s wager box opens: a nudge');
@@ -1210,11 +1326,43 @@ try {
   setState({ verdicts: { a: { delta: 3, place: 2, extra: ['🎟 +1'] } } });
   await big(ann).getByText(/2nd/).waitFor();
   const placed = (await big(ann).innerText()).replace(/⁠/g, '');
-  assert(/^🥈 2nd · \+\D*3\D* · 🎟 \+1$/.test(placed), `a 🏅 place off a clue: “${placed}” on her phone`);
+  assert(/^🥈 2nd place · \+\D*3\D* · 🎟 \+1$/.test(placed), `a 🏅 place off a clue: “${placed}” on her phone`);
   await nudged(6, 'her place comes: a nudge');
   assert(!(await big(cat).innerText()).includes('2nd'), 'Cat’s phone says nothing of Ann’s place');
   setState({ verdicts: null });
   await big(ann).getByText('Ann').waitFor();
+  // A private card for her: the soft nudge too (a buzz alone came silently on an iPhone), once; none on Cat's phone.
+  setState({ cards: [{ id: 'nudge-card:1', to: [{ seat: 'a' }], open: true, text: 'Psst' }] });
+  await ann.locator('.card[data-card="nudge-card:1"]').waitFor();
+  await nudged(7, 'a private card comes for her: one nudge');
+  assert((await nudges(cat)) === 0, 'Cat’s phone, with no card, doesn’t nudge');
+  setState({ cards: null });
+  await ann.locator('.card[data-card="nudge-card:1"]').waitFor({ state: 'detached' });
+  // Her Daily Double judged: her result and her own line come together, one nudge; what changed on her plate a moment
+  // later lengthens the line with none.
+  const ddWon = { kind: 'dd', key: 'dd-ann', right: true, delta: 1000 };
+  setState({ status: { text: 'Ann got the Daily Double', seats: ['a'], seatsText: 'You got it!' }, results: { a: ddWon } });
+  await big(ann)
+    .getByText(/^✔ Right! \+\u2060?\$1,000$/)
+    .waitFor();
+  assert(
+    (await small(ann).innerText()) === 'Your Daily Double' &&
+      (await ann.locator('#buzz.right').count()) === 1 &&
+      (await big(cat).innerText()) !== '✔ Right! +$1,000',
+    'her Daily Double judged: "✔ Right! +$1,000" in green over "Your Daily Double" (not "You got it!" small under her name)',
+  );
+  assert(
+    await until(async () => (await big(cat).innerText()) === 'Cat' && (await small(cat).innerText()) === 'Ann got the Daily Double'),
+    'Cat’s phone has only the public line: “Ann got the Daily Double” under her name',
+  );
+  await nudged(8, 'her Daily Double’s result: one nudge, not two with her own line');
+  setState({ results: { a: { ...ddWon, extra: ['🎟 +1'] } } });
+  await big(ann)
+    .getByText(/🎟 \+1$/)
+    .waitFor();
+  await nudged(8, 'what changed on her plate, a moment later: the line longer, no second nudge');
+  setState({ status: null, results: undefined });
+  await big(ann).getByText('Ann', { exact: true }).waitFor();
 
   // The browser says the phone went offline (out of Wi-Fi range): "Reconnecting…" covers the buzzer at once, not after
   // half a minute of unanswered pings; online again, it's back in its seat.
@@ -1363,8 +1511,8 @@ try {
 
   // 💠 Each phone's own tokens and stats (tokens spec §8): Ann's phone shows only Ann's rows, rebuilt by the room from the
   // words a phone shows (never a host note or a price), and none of Cat's; a seat the game hasn't got shows nothing, and
-  // Dee's with no rows looks like any seat's (an empty line and Your tokens, "Nothing yet"), so no phone gives away
-  // that its seat holds a 🔒 token.
+  // Dee's with no rows looks like any seat's (no line, only Your sheet, "Nothing yet"), so no phone gives away that its
+  // seat holds a 🔒 token.
   const annSheet = [
     { kind: 'token', name: 'Tickets', symbol: '🎟', value: '3', qty: 3 },
     { kind: 'token', name: 'Helmet', symbol: '⛑', value: '2', qty: 2, worn: 1, thing: true, hostNotes: 'Zorblax ring', price: 10 },
@@ -1375,18 +1523,18 @@ try {
   setState({ sheets: { a: annSheet, c: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }], zz: [{ kind: 'token', name: 'Ghost', value: '1' }] } });
   await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor();
   await cat.locator('#sheet-line').getByText('Zorblax 9', { exact: true }).waitFor();
-  await dee.getByRole('button', { name: 'Your tokens' }).waitFor();
+  await dee.getByRole('button', { name: 'Your sheet' }).waitFor();
   assert(
-    (await dee.locator('#sheet-line').innerText()) === '' && (await ann.getByRole('button', { name: 'Your tokens' }).isVisible()),
-    'a phone’s own tokens under its name (“🎟 3 · ⛑ Helmet ×2”: a 🔒 one only she sees stays off it, not even counted, as a neighbour can read it), with Your tokens; a seat with none shows Your tokens too, its line empty',
+    (await dee.locator('#sheet-line').isHidden()) && (await ann.getByRole('button', { name: 'Your sheet' }).isVisible()),
+    'a phone’s own tokens under its name (“🎟 3 · ⛑ Helmet ×2”: a 🔒 one only she sees stays off it, not even counted, as a neighbour can read it), with Your sheet; a seat with none shows Your sheet too, its line hidden',
   );
-  await dee.getByRole('button', { name: 'Your tokens' }).click();
+  await dee.getByRole('button', { name: 'Your sheet' }).click();
   await dee.locator('#sheet-box').waitFor();
   const deeList = await dee.locator('#sheet-list li').allInnerTexts();
-  assert(deeList.join('|') === 'Nothing yet', `a seat with no rows: Your tokens says “Nothing yet” (${deeList.join('|')})`);
+  assert(deeList.join('|') === 'Nothing yet', `a seat with no rows: Your sheet says “Nothing yet” (${deeList.join('|')})`);
   await dee.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
   await dee.locator('#sheet-box').waitFor({ state: 'hidden' });
-  await ann.getByRole('button', { name: 'Your tokens' }).click();
+  await ann.getByRole('button', { name: 'Your sheet' }).click();
   await ann.locator('#sheet-box').waitFor();
   const annList = {
     title: await ann.locator('#sheet-title').innerText(),
@@ -1396,34 +1544,46 @@ try {
   assert(
     JSON.stringify(annList) ===
       JSON.stringify({
-        title: 'Your tokens',
+        title: 'Your sheet',
         mine: ['🎟 Tickets 3', '⛑ Helmet ×2 (1 worn)', '🐺 Werewolf 🔒 only you', 'Class: Bard'],
         game: ['🏦 Pot 500'],
       }),
-    `Your tokens lists her tokens (worn ones said, a 🔒 one marked “only you”), her stats, then The game’s (${JSON.stringify(annList)})`,
+    `Your sheet lists her tokens (worn ones said, a 🔒 one marked “only you”), her stats, then The game’s (${JSON.stringify(annList)})`,
   );
   const annSays = await ann.locator('body').innerText();
   assert(!/Zorblax|Ghost/.test(annSays), 'never Cat’s rows, a seat’s the game hasn’t got, or a host note');
   await ann.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
   await ann.locator('#sheet-box').waitFor({ state: 'hidden' });
   // The leak: say only Cat held a token, and she spends it or her phone drops. The host still gives every seated phone
-  // a sheet (an empty one: sheetsFor), and the room passes them on, so nobody's Your tokens vanishes and tells the room
-  // who held it. (Before, an all-empty set of sheets was dropped: Your tokens went from every phone.)
+  // a sheet (an empty one: sheetsFor), and the room passes them on, so nobody's Your sheet vanishes and tells the room
+  // who held it. (Before, an all-empty set of sheets was dropped: Your sheet went from every phone.)
   setState({ sheets: { a: [], d: [] } });
   await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor({ state: 'detached' });
   await sleep(300);
   const keeps = [];
-  for (const p of [ann, cat, dee]) keeps.push(await p.getByRole('button', { name: 'Your tokens' }).isVisible());
+  for (const p of [ann, cat, dee]) keeps.push(await p.getByRole('button', { name: 'Your sheet' }).isVisible());
   assert(
     keeps.every(Boolean),
-    `with no seat holding anything (the only holder spent it, or her phone dropped), every phone keeps Your tokens (${keeps.join()})`,
+    `with no seat holding anything (the only holder spent it, or her phone dropped), every phone keeps Your sheet (${keeps.join()})`,
   );
-  await cat.getByRole('button', { name: 'Your tokens' }).click();
+  await cat.getByRole('button', { name: 'Your sheet' }).click();
   await cat.locator('#sheet-box').waitFor();
   const catList = await cat.locator('#sheet-list li').allInnerTexts();
   assert(catList.join('|') === 'Nothing yet', `and hers says “Nothing yet” (${catList.join('|')})`);
   await cat.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
   await cat.locator('#sheet-box').waitFor({ state: 'hidden' });
+  // No token of her own to sum up: the line says what's in Your sheet, from what everyone may see ("Stats · The game’s
+  // tokens"). A seat whose only row is a 🔒 one reads as one with none: no line, never an empty one beside the link.
+  const pot = annSheet.find((r) => r.name === 'Pot');
+  setState({
+    sheets: { a: [], c: [{ kind: 'token', name: 'Wolf', value: '', qty: 1, holder: true }], d: [{ kind: 'stat', name: 'Class', value: 'Elf' }, pot] },
+  });
+  await dee.locator('#sheet-line').getByText('Stats · The game’s tokens', { exact: true }).waitFor();
+  await cat.locator('#sheet-line').waitFor({ state: 'hidden' });
+  assert(
+    (await ann.locator('#sheet-line').isHidden()) && (await cat.getByRole('button', { name: 'Your sheet' }).isVisible()),
+    'with no token of her own, Dee’s line says what her sheet holds (“Stats · The game’s tokens”); Cat’s only row is a 🔒 one: no line, as Ann with none',
+  );
   setState({ sheets: { a: annSheet, c: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }] } });
   await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor();
 
@@ -1443,8 +1603,8 @@ try {
   await big(hal).getByText('BUZZ!').waitFor();
   await big(ann).getByText('BUZZ!').waitFor();
   assert(
-    (await ann.locator('#sheet-line').isVisible()) && (await ann.getByRole('button', { name: 'Your tokens' }).isHidden()),
-    'while the buzzers are open, only the line of her tokens shows (no Your tokens over BUZZ!)',
+    (await ann.locator('#sheet-line').isVisible()) && (await ann.getByRole('button', { name: 'Your sheet' }).isHidden()),
+    'while the buzzers are open, only the line of her tokens shows (no Your sheet over BUZZ!)',
   );
   wide.push(await sideways());
   for (const [w, h] of [
@@ -1462,7 +1622,7 @@ try {
   assert((await hal.locator('#live').innerText()) === "Get ready… Don't buzz yet.", 'no "Get ready…." doubled stop');
   setState({ phase: 'lobby', clue: null, sheets: null });
   await ann.locator('#sheet').waitFor({ state: 'hidden' });
-  assert(true, 'no sheets from the host: the line and Your tokens go');
+  assert(true, 'no sheets from the host: the line and Your sheet go');
 
   // Jo plays on a laptop (she joins now: after the flood below, a new phone from this address is turned away).
   setState({ seats: [...hs.seats, { id: 'j', name: 'Jo', color: '#00a2c7' }] });
@@ -1496,17 +1656,18 @@ try {
   await small(ann).getByText('Wait for the next clue').waitFor();
   assert(true, 'the room carries on for everyone else');
 
-  // Game over: each phone says where it came.
+  // Game over: each phone says where it came, among how many.
   setState({ over: true, currency: '$', scores: { a: 700, b: 400, c: 0, d: 100, j: 50 }, status: { text: 'Game over: thanks for playing!' } });
-  await big(ann).getByText('You came 1st').waitFor();
-  assert((await small(ann).innerText()) === 'with $700 🎉', `game over: "You came 1st / with $700 🎉" (${await small(ann).innerText()})`);
-  await big(dee).getByText('You came 3rd').waitFor();
-  assert(true, 'and the others their own place ("You came 3rd")');
+  const of = hs.seats.length;
+  await big(ann).getByText(`You came 1st of ${of}`, { exact: true }).waitFor();
+  assert((await small(ann).innerText()) === 'with $700 🎉', `game over: "You came 1st of ${of} / with $700 🎉" (${await small(ann).innerText()})`);
+  await big(dee).getByText(`You came 3rd of ${of}`, { exact: true }).waitFor();
+  assert(true, `and the others their own place ("You came 3rd of ${of}")`);
   // A tie for first the tiebreaker settled: its winner came 1st, the one it beat 2nd (not "You tied for 1st" on both).
   setState({ scores: { a: 700, b: 400, c: 0, d: 700, j: 50 }, winner: 'd' });
-  await big(dee).getByText('You came 1st').waitFor();
-  await big(ann).getByText('You came 2nd').waitFor();
-  assert(true, 'a tie for first settled by a tiebreaker: "You came 1st" for its winner, "You came 2nd" for the other');
+  await big(dee).getByText(`You came 1st of ${of}`, { exact: true }).waitFor();
+  await big(ann).getByText(`You came 2nd of ${of}`, { exact: true }).waitFor();
+  assert(true, `a tie for first settled by a tiebreaker: "You came 1st of ${of}" for its winner, "You came 2nd of ${of}" for the other`);
   setState({ scores: { a: 700, b: 400, c: 0, d: 100, j: 50 }, winner: undefined });
   await big(ann).getByText('You came 1st').waitFor();
   await big(dee).getByText('You came 3rd').waitFor();
@@ -1520,18 +1681,18 @@ try {
 
   // The host closes the room.
   host.send({ t: 'close' });
-  await ann.locator('main').getByText('You came 1st with $700 🎉').waitFor();
-  await dee.locator('main').getByText('You came 3rd with $100').waitFor();
-  assert(true, 'closed at the end, the place stays up ("You came 1st with $700 🎉")');
+  await ann.locator('main').getByText(`You came 1st of ${of} with $700 🎉`).waitFor();
+  await dee.locator('main').getByText(`You came 3rd of ${of} with $100`).waitFor();
+  assert(true, `closed at the end, the place stays up ("You came 1st of ${of} with $700 🎉")`);
   // On the laptop, the notice takes the keys: Space (pressed to buzz a moment ago) leaves the place up; Enter takes
   // "Join another game".
-  await jo.locator('main').getByText('You came 4th with $50').waitFor();
+  await jo.locator('main').getByText(`You came 4th of ${of} with $50`).waitFor();
   await jo.waitForFunction(() => document.activeElement?.id === 'msg-title');
   await jo.keyboard.press('Space');
   await sleep(300);
   assert(
     (await jo.locator('#msg-title').isVisible()) && new URL(jo.url()).pathname === `/${room.code}`,
-    'on a laptop, Space leaves "You came 4th with $50" up (not "Join another game")',
+    `on a laptop, Space leaves "You came 4th of ${of} with $50" up (not "Join another game")`,
   );
   await jo.keyboard.press('Enter');
   await jo.getByLabel('Room code').waitFor();
@@ -1621,7 +1782,7 @@ try {
     // to free it” on every one.
     const viewer = await phone('viewer');
     await viewer.goto(`${base}/${made.code}`);
-    await viewer.getByRole('heading', { name: 'Every seat is taken', exact: true }).waitFor();
+    await viewer.getByRole('heading', { name: 'Every name is taken', exact: true }).waitFor();
     assert(
       (await viewer.locator('#seats-status').innerText()).split('\n')[0] === 'If one is yours on a new phone, ask the host to free it.' &&
         (await viewer.getByRole('button', { name: 'Ann: Taken', exact: true }).count()) === 1,
