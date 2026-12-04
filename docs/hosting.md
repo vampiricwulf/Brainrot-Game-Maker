@@ -171,7 +171,7 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
   **🖼️ Picture here…** and **📋 Paste a picture** (see [Pictures and text on the stage](#pictures-and-text-on-the-stage)).
   A tile's menu has them too.
 - **A tile or a board-game space**: its own lines first (▶ Open, ✓ Mark as played, ↩ Put back on the board; a space's
-  🗂 Open its card, 📍 Put … here), then the stage's menu, with ↶ Undo · ↷ Redo and ⬛ Be right back.
+  🗂 Open its card, ✎ Edit this space, 📍 Put … here), then the stage's menu, with ↶ Undo · ↷ Redo and ⬛ Be right back.
 - **A picture or text box you put on the stage**: edit, duplicate, lock, cover, delete.
 
 ## Playing a clue
@@ -666,7 +666,8 @@ one space a turn. You can also:
 
 - Send players to any space with **📍 Send … to…**.
 - Change the turn order with **✎ Change** on the turn order line.
-- Edit the board while you play with **✎ Edit board** (`E`), and go back with **✓ Done editing** or `Esc`. Its gestures
+- Edit the board while you play with **✎ Edit board** (`E`; a space's right-click menu has **✎ Edit this space**, which
+  opens it with that space picked), and go back with **✓ Done editing** or `Esc`. Its gestures
   are the editor's: drag a space to move it, Shift+click to select several (drag one to move them all), Alt+drag from
   a space to another (or **🔗 Connect to…**) to connect them, and Ctrl+click or double-click the board to add a space.
   On a touch screen its box says it in taps: tap to pick, drag to move, **＋ Space** then a tap to add one, a long press

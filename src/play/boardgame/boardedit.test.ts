@@ -8,6 +8,7 @@ import {
   boardEdit,
   editAdd,
   editAllNames,
+  editAt,
   editConnect,
   editDelete,
   editDeleteAll,
@@ -171,6 +172,18 @@ describe('editing a board during play: the operations', () => {
     expect(savedRound.spaces[0].name).toBe('Start');
     saved.rounds = [];
     expect(keepBoard(game, saved, round.id)).toBe('“Board” isn’t in the game in the editor any more');
+  });
+});
+
+describe('✎ Edit this space (the stage’s space menu)', () => {
+  it('opens ✎ Edit board with that space picked, nothing else selected or waiting', () => {
+    const { id } = setup();
+    setEditing(false);
+    boardEdit.also = [id('Space 2')];
+    boardEdit.adding = true;
+    editAt(id('Space 5'));
+    expect([boardEdit.on, boardEdit.sel, boardEdit.also, boardEdit.adding]).toEqual([true, id('Space 5'), [], false]);
+    setEditing(false);
   });
 });
 

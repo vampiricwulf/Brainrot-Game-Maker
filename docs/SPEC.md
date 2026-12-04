@@ -1458,7 +1458,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   order in one line with ✎ Change (a RememberedFold, `jb.turnOrderOpen`, closed at first; the chips, their drag and
   `Alt+←/→`, and 🔀 Shuffle inside), and a line with ✎ Edit board (`E`), 📍 Spaces…, 📺 The board, the Last:
   step, and a line of the players' names (`data-board-players`, each with 👥 opening 👥 Players at their card; 🛒
-  Shop… is on the tools row). ✎ Edit board (BoardEditLayer on the stage, BoardEditPanel in the box) has the editor's gestures,
+  Shop… is on the tools row). ✎ Edit board (BoardEditLayer on the stage, BoardEditPanel in the box; a space's stage menu › ✎ Edit this space opens it
+  with that space picked, `editAt`, its name behind 🫣 Peek in one window when it's a secret not revealed yet) has the editor's gestures,
   one meaning per modifier: Shift+click selects several (`boardEdit.also` beside the picked `sel`: dragged together as
   one step, `Delete` deletes them as one, “Deleted 3 spaces”), Alt+drag from a space or 🔗 Connect to… connects,
   Ctrl+click or a double-click on the board adds. On a touch screen (`hover: none`) the box's hint says it in taps

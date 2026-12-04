@@ -848,7 +848,13 @@ try {
   await page.keyboard.press('Shift+F10');
   const spaceMenu = await menuLines(page);
   assert(spaceMenu[0] === `# ${arrowed}` && spaceMenu.some((l) => l.startsWith('📍 Put ')), `Shift+F10 on it opens its menu (${spaceMenu.join(' | ')})`);
-  await page.keyboard.press('Escape');
+  // Its ✎ Edit this space opens ✎ Edit board with that space picked (✓ Done editing goes back to play).
+  await openMenu(page).getByRole('menuitem', { name: '✎ Edit this space' }).click();
+  const doneEditing = page.locator('[data-board-editing]').getByRole('button', { name: '✓ Done editing' });
+  await doneEditing.waitFor();
+  assert((await page.getByLabel('Space name').inputValue()) === arrowed, `✎ Edit this space opens ✎ Edit board at that space (${arrowed})`);
+  await doneEditing.click();
+  await doneEditing.waitFor({ state: 'detached' });
   await openMenu(page).waitFor({ state: 'detached' });
   // A click on the board lets the space go: then D and Enter move the piece (Enter never opens a card).
   const moved = await page.locator('.last').innerText();

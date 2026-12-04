@@ -353,7 +353,7 @@
     setTurn,
     sideTool,
   } from './boardgame/bgops';
-  import { boardEdit, setEditing } from './boardgame/boardedit.svelte';
+  import { boardEdit, editAt, setEditing } from './boardgame/boardedit.svelte';
   import { partnerUpVerbs, playerMenu, revealVerbs, spendQuestion, type SeatPhone } from './playermenu';
   import { makeUp, passUp, rollUp, type UpHost } from './whosup';
   import { padMove } from './numpad';
@@ -5504,6 +5504,12 @@
           // (One window: on stream, so a secret space not revealed yet is “? (secret)”, as in its toasts.)
           { heading: spaceSaid(bs, sp, !dual) },
           { label: '🗂 Open its card', onclick: () => ((hideControls = false), (bgSpace = sp.id)) },
+          // (✎ Edit board at it. In one window a secret one not revealed yet keeps its name behind 🫣 Peek in the panel.)
+          {
+            label: '✎ Edit this space',
+            hint: 'Open ✎ Edit board with this space picked',
+            onclick: () => ((hideControls = false), (bgSpace = null), editAt(sp.id)),
+          },
           {
             label: `📍 Put ${them} here`,
             disabled: !movers.length || movers.every((m) => bs.positions[m]?.space === sp.id),
