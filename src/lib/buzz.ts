@@ -35,7 +35,7 @@ import {
   isBoard,
   PARTNER_GAMES,
   roundName,
-  type CardSend,
+  type SentCard,
   type CardTo,
   type FinalRound,
   type Game,
@@ -48,7 +48,6 @@ import {
 } from './model';
 import {
   cardHash,
-  cardId,
   cardLines,
   cardSlides,
   describer,
@@ -590,7 +589,7 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
 
 /**
  * The open 🤝 partner clue's cards as the buzzer room gets them (partner-clues spec §14.9, §19.1): built only from what
- * the host sent (session.partner.sent), to exactly its recipients still in the game. Never the clue's cards by
+ * the host sent (its sends in Session.cards, partner.ts cardSends), to exactly its recipients still in the game. Never the clue's cards by
  * themselves. A send whose card was edited since (its hash) is left out, so a phone never shows what the host didn't
  * send. One card per send, or, for a send to more than one part (the describer and someone else, say), one per part
  * with its own lines (its id `<send>~g`, `~q`, `~o` or `~p`: sendOf), each marked shared; which a phone has stays as it
@@ -601,7 +600,8 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
 export function partnerCards(game: Game, session: Session, room: PhoneCan): HostCard[] | null {
   const s = session.partner;
   const clue = session.phase === 'clue' ? currentClueInfo(session, game)?.clue : undefined;
-  if (!s?.sent?.length || !clue || clue.id !== s.clue) return null;
+  const sends = s ? (session.cards ?? []).filter((c) => c.partner === s.clue) : [];
+  if (!s || !sends.length || !clue || clue.id !== s.clue) return null;
   const rules = partnerRules(clue);
   const nameOf = (id: Id) => session.players.find((p) => p.id === id)?.name ?? '?';
   const wire = (t: CardTo): HostCard['to'][number] => ({
@@ -610,15 +610,16 @@ export function partnerCards(game: Game, session: Session, room: PhoneCan): Host
   });
   const out: HostCard[] = [];
   /** The describer's card went out, and the rest of their team has had no card of this clue: their line goes with it. */
-  let roleFor: { send: CardSend; to: CardTo } | null = null;
+  let roleFor: { send: SentCard; to: CardTo } | null = null;
   let restHas = false;
-  for (const send of s.sent) {
-    const card = cardSlides(clue).find((c) => c.id === send.card);
+  for (const send of sends) {
+    const k = send.content;
+    const card = 'card' in k ? cardSlides(clue).find((c) => c.id === k.card) : undefined;
     if (!card || cardHash(card) !== send.hash) continue;
     const to = send.to.filter((t) => session.players.some((p) => p.id === t.seat));
     if (!to.length) continue;
     const pc = phoneCard(game, card, room);
-    const id = cardId(clue.id, send);
+    const id = wireId(send);
     const groups: { part: CardPart; to: CardTo[] }[] = [];
     for (const t of to) {
       const part = t.part ?? partOfTo(s, t);
@@ -644,7 +645,7 @@ export function partnerCards(game: Game, session: Session, room: PhoneCan): Host
   if (roleFor && !restHas && roleFor.to.member) {
     const m = roleFor.to.member;
     out.push({
-      id: `${cardId(clue.id, roleFor.send)}~t`,
+      id: `${wireId(roleFor.send)}~t`,
       to: [{ seat: roleFor.to.seat, except: [m.id] }],
       open: !session.revealed,
       role: partWords(rules).guesser,
@@ -660,11 +661,12 @@ export function partnerCards(game: Game, session: Session, room: PhoneCan): Host
  * buzzer room gets them: those still out, to exactly their recipients still in the game. A card made in the editor (a
  * tile's or a 🤫 Card) edited since it went is left out (its hash), so a phone never shows what the host didn't send.
  * One on a tile says "The answer's on screen" once the answer shows. `room`: the files the room holds (null: it takes
- * none). Null when none are out.
+ * none). Null when none are out. (A 🤝 partner clue's sends are kept there too: partnerCards builds those, per part.)
  */
 export function sessionCards(game: Game, session: Session, room: PhoneCan): HostCard[] | null {
   const out: HostCard[] = [];
   for (const c of cardsOut(game, session)) {
+    if (c.partner) continue;
     const slide = sentSlide(game, c);
     if (!slide || cardHash(slide) !== c.hash) continue;
     const to = c.to.filter((t) => session.players.some((p) => p.id === t.seat));
@@ -729,11 +731,11 @@ export const cardsLeftOffSends = (game: Game, session: Session): Set<string> => 
  * How many 🤫 cards the buzzer room is told now: the open partner clue's (one per part of a send) and the cards out. A
  * card made in the editor and changed there since it went (sessionCards leaves it off the phones until ↻ Send again)
  * keeps its place: ↻, or a ▶ Resume that undoes the change, puts it back on the phones without a press of 📤 Send, so
- * the room must have room for it then.
+ * the room must have room for it then. (A partner clue's send edited since holds no place: ↻ Send again is a press.)
  */
 export function roomCardCount(game: Game, session: Session): number {
   const edited = cardsOut(game, session).filter(
-    (c) => sentState(game, c) === 'edited' && c.to.some((t) => session.players.some((p) => p.id === t.seat)),
+    (c) => !c.partner && sentState(game, c) === 'edited' && c.to.some((t) => session.players.some((p) => p.id === t.seat)),
   ).length;
   return (partnerCards(game, session, ANY_SERVER)?.length ?? 0) + (sessionCards(game, session, ANY_SERVER)?.length ?? 0) + edited;
 }
@@ -743,7 +745,8 @@ export function roomCardsAfter(game: Game, session: Session, go: (trial: Session
   const trial: Session = {
     ...session,
     partner: session.partner ? JSON.parse(JSON.stringify(session.partner)) : session.partner,
-    cards: session.cards ? [...session.cards] : session.cards,
+    // (A deep copy: a partner clue's sends are rewritten by its verbs.)
+    cards: session.cards ? JSON.parse(JSON.stringify(session.cards)) : session.cards,
   };
   go(trial);
   return roomCardCount(game, trial);

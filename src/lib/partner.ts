@@ -28,6 +28,7 @@ import {
   type PartnerRules,
   type PartnerState,
   type Player,
+  type SentCard,
   type Session,
   type Slide,
   type TeamMember,
@@ -362,9 +363,10 @@ export function cardsToFinish(clue: Clue): 'none' | number | null {
 }
 
 // ---------- Playing it (partner-clues spec §6, §7) ----------
-// The state of a partner clue being played (PartnerState) holds who plays which part, who the host gives each card to,
-// and what the host sent to phones. Only the host's presses send (sendCards and the others below); opening the tile,
-// the wheel and Show question send nothing.
+// The state of a partner clue being played (PartnerState) holds who plays which part and who the host gives each card
+// to; what the host sent to phones is in Session.cards with the other cards out (each with `partner`: the clue's id).
+// Only the host's presses send (sendCards and the others below); opening the tile, the wheel and Show question send
+// nothing.
 
 /** The players a partner clue is played among (the session's, or a test's). */
 type Seats = Pick<Session, 'players'>;
@@ -1064,8 +1066,9 @@ export function copyWordsText(game: Pick<Game, 'media'>, card: Slide, what: stri
 
 // ---------- Sending the cards to phones (partner-clues spec §6.5, §14.4) ----------
 // Each send is one card on the wire, with its own id (cardId), so the room's late rule counts from it: a phone that
-// took the seat or joined the team after it went out doesn't get it. Only these functions change `sent`, and only the
-// host's presses call them.
+// took the seat or joined the team after it went out doesn't get it. The sends live in Session.cards (SentCard.partner:
+// the clue's id, label '', until the tile closes), with the other cards out; only these functions add, change or take
+// back a partner clue's, and only the host's presses call them.
 
 /** A send's id on the wire: `pc:<clue>:<card>:<when>`. */
 export const cardId = (clue: Id, send: Pick<CardSend, 'card' | 'at'>): string => `pc:${clue}:${send.card}:${send.at}`;
@@ -1104,18 +1107,22 @@ export function cardHash(card: Pick<ClueCard, 'elements' | 'hint'>): string {
   return h.toString(36);
 }
 
-/** A card's sends now. */
-export const cardSends = (s: Pick<PartnerState, 'sent'>, card: Id): CardSend[] => (s.sent ?? []).filter((x) => x.card === card);
+/** What the sends need of the session: its players, and the cards out (Session.cards, where the sends are kept). */
+type Sends = Pick<Session, 'players' | 'cards' | 'lastCard'>;
+
+/** A card's sends now (this partner clue's entries for it in Session.cards), in the order they're kept. */
+export const cardSends = (session: Pick<Session, 'cards'>, s: Pick<PartnerState, 'clue'>, card: Id): SentCard[] =>
+  (session.cards ?? []).filter((x) => x.partner === s.clue && 'card' in x.content && x.content.card === card);
 
 /** Every seat a card was sent to (and not taken back), in the order of the players. */
-export function sentSeats(session: Seats, s: Pick<PartnerState, 'sent'>, card: Id): Id[] {
-  const seats = new Set(cardSends(s, card).flatMap((x) => x.to.map((t) => t.seat)));
+export function sentSeats(session: Pick<Session, 'players' | 'cards'>, s: Pick<PartnerState, 'clue'>, card: Id): Id[] {
+  const seats = new Set(cardSends(session, s, card).flatMap((x) => x.to.map((t) => t.seat)));
   return session.players.map((p) => p.id).filter((id) => seats.has(id));
 }
 
 /** Everyone a card was sent to (and not taken back), as they were sent to (one person on a team, say), each once. */
-export function sentTo(session: Seats, s: Pick<PartnerState, 'sent'>, card: Id): CardTo[] {
-  const all = cardSends(s, card).flatMap((x) => x.to);
+export function sentTo(session: Pick<Session, 'players' | 'cards'>, s: Pick<PartnerState, 'clue'>, card: Id): CardTo[] {
+  const all = cardSends(session, s, card).flatMap((x) => x.to);
   const out: CardTo[] = [];
   for (const p of session.players) for (const t of all) if (t.seat === p.id && !out.some((x) => toKey(x) === toKey(t))) out.push(t);
   return out;
@@ -1134,44 +1141,71 @@ const sendTo = (s: PartnerState, to: CardTo[]): CardTo[] =>
   }));
 
 /** The new send's time: `now`, after any earlier send of the card (each send of it has its own id). */
-function sendAt(s: Pick<PartnerState, 'sent'>, card: Id, now: number): number {
-  return Math.max(now, ...cardSends(s, card).map((x) => x.at + 1));
+function sendAt(session: Pick<Session, 'cards'>, s: Pick<PartnerState, 'clue'>, card: Id, now: number): number {
+  return Math.max(now, ...cardSends(session, s, card).map((x) => x.at + 1));
+}
+
+/** A send as Session.cards keeps it: the clue's card, until its tile closes, no "Card N" (Out now lists it by its name). */
+const newSend = (s: PartnerState, card: ClueCard, to: CardTo[], at: number): SentCard => ({
+  id: newId(),
+  at,
+  label: '',
+  to: sendTo(s, to),
+  content: { clue: s.clue, card: card.id },
+  hash: cardHash(card),
+  until: 'tile',
+  tile: s.clue,
+  partner: s.clue,
+});
+
+/** Whether an entry of Session.cards is one of this clue's sends of `card`. */
+const isSendOf = (x: SentCard, s: Pick<PartnerState, 'clue'>, card: Id): boolean => x.partner === s.clue && 'card' in x.content && x.content.card === card;
+
+/** Session.cards as it is after a change (a new list, never a push: `session` may be the app's live state). */
+function putCards(session: Pick<Session, 'cards' | 'lastCard'>, cards: SentCard[]): void {
+  if (cards.length) session.cards = cards;
+  else {
+    // (No card out any more: the list goes, and the numbering starts again, as sentcards.ts tidy does.)
+    delete session.cards;
+    delete session.lastCard;
+  }
 }
 
 /**
  * 📤 Send, 📤 Send and start: each card not sent yet goes to its recipients now (cardRecipients), as one send. A card
  * with nobody to go to stays where it is. Returns the cards sent.
  */
-export function sendCards(session: Seats, s: PartnerState, cards: ClueCard[], now = Date.now()): ClueCard[] {
+export function sendCards(session: Sends, s: PartnerState, cards: ClueCard[], now = Date.now()): ClueCard[] {
   const out: ClueCard[] = [];
   for (const card of cards) {
-    if (cardSends(s, card.id).length) continue;
+    if (cardSends(session, s, card.id).length) continue;
     const to = cardRecipients(session, s, card);
     if (!to.length) continue;
-    // (A new list, not a push: `s` may be the app's live state, which sees an assignment.)
-    s.sent = [...(s.sent ?? []), { card: card.id, to: sendTo(s, to), at: sendAt(s, card.id, now), hash: cardHash(card) }];
+    putCards(session, [...(session.cards ?? []), newSend(s, card, to, sendAt(session, s, card.id, now))]);
     out.push(card);
   }
   return out;
 }
 
 /** ↩ Take back: the card goes from every phone it was sent to (all its sends). */
-export function takeBack(s: PartnerState, card: Id): void {
-  if (!s.sent) return;
-  s.sent = s.sent.filter((x) => x.card !== card);
-  if (!s.sent.length) delete s.sent;
+export function takeBack(session: Sends, s: Pick<PartnerState, 'clue'>, card: Id): void {
+  if (!session.cards?.some((x) => isSendOf(x, s, card))) return;
+  putCards(
+    session,
+    session.cards.filter((x) => !isSendOf(x, s, card)),
+  );
 }
 
 /**
  * ↻ Send again: the card goes again, under a new id, to everyone it's out to now (a phone late for the old one gets
  * it), with what's on it now. Returns whether it went.
  */
-export function sendAgain(session: Seats, s: PartnerState, card: ClueCard, now = Date.now()): boolean {
+export function sendAgain(session: Sends, s: PartnerState, card: ClueCard, now = Date.now()): boolean {
   const to = sentTo(session, s, card.id);
   if (!to.length) return false;
-  const at = sendAt(s, card.id, now);
-  takeBack(s, card.id);
-  s.sent = [...(s.sent ?? []), { card: card.id, to: sendTo(s, to), at, hash: cardHash(card) }];
+  const at = sendAt(session, s, card.id, now);
+  takeBack(session, s, card.id);
+  putCards(session, [...(session.cards ?? []), newSend(s, card, to, at)]);
   return true;
 }
 
@@ -1179,25 +1213,26 @@ export function sendAgain(session: Seats, s: PartnerState, card: ClueCard, now =
  * 📤 Send changes: the card goes to whoever was added (under a new id) and is taken back from whoever was taken off
  * (dropped from its earlier sends, which keep their ids: a recipient is only ever dropped from an old id, never added).
  */
-export function sendChanges(session: Seats, s: PartnerState, card: ClueCard, now = Date.now()): void {
+export function sendChanges(session: Sends, s: PartnerState, card: ClueCard, now = Date.now()): void {
   const want = cardRecipients(session, s, card);
   const wanted = (t: CardTo) => want.some((x) => toKey(x) === toKey(t));
   const had = sentTo(session, s, card.id);
-  const at = sendAt(s, card.id, now);
-  if (s.sent) {
-    s.sent = s.sent.flatMap((x) => (x.card !== card.id ? [x] : x.to.some(wanted) ? [{ ...x, to: x.to.filter(wanted) }] : []));
-    if (!s.sent.length) delete s.sent;
-  }
+  const at = sendAt(session, s, card.id, now);
+  if (session.cards)
+    putCards(
+      session,
+      session.cards.flatMap((x) => (!isSendOf(x, s, card.id) ? [x] : x.to.some(wanted) ? [{ ...x, to: x.to.filter(wanted) }] : [])),
+    );
   const added = want.filter((t) => !had.some((x) => toKey(x) === toKey(t)));
-  if (added.length) s.sent = [...(s.sent ?? []), { card: card.id, to: sendTo(s, added), at, hash: cardHash(card) }];
+  if (added.length) putCards(session, [...(session.cards ?? []), newSend(s, card, added, at)]);
 }
 
 /**
  * How a card's row stands: not sent; sent; sent but its chips now say other players ('changed': 📤 Send changes); or
  * edited in the editor since (Resume with my edits: it's off the phones until ↻ Send again).
  */
-export function sendState(session: Seats, s: PartnerState, card: ClueCard): 'unsent' | 'sent' | 'changed' | 'edited' {
-  const sends = cardSends(s, card.id);
+export function sendState(session: Pick<Session, 'players' | 'cards'>, s: PartnerState, card: ClueCard): 'unsent' | 'sent' | 'changed' | 'edited' {
+  const sends = cardSends(session, s, card.id);
   if (!sends.length) return 'unsent';
   if (sends.some((x) => x.hash !== cardHash(card))) return 'edited';
   return sameTo(sentTo(session, s, card.id), cardRecipients(session, s, card)) ? 'sent' : 'changed';
@@ -1220,11 +1255,68 @@ export function wasCopied(s: Pick<PartnerState, 'copied'>, card: Id, to: Id[]): 
   return !!c && to.every((id) => c.to.includes(id));
 }
 
-/** A player taken out: they're dropped from every send (one sent only to them is taken back). */
-export function dropFromSends(s: PartnerState, seat: Id): void {
-  if (!s.sent) return;
-  s.sent = s.sent.flatMap((x) => (x.to.some((t) => t.seat === seat) ? (x.to.length > 1 ? [{ ...x, to: x.to.filter((t) => t.seat !== seat) }] : []) : [x]));
-  if (!s.sent.length) delete s.sent;
+/**
+ * A player taken out: they're dropped from every send of this partner clue (one sent only to them is taken back), for
+ * good. The other cards out keep their place on them (sentcards.ts cardsOut).
+ */
+export function dropFromSends(session: Sends, s: Pick<PartnerState, 'clue'>, seat: Id): void {
+  if (!session.cards?.some((x) => x.partner === s.clue && x.to.some((t) => t.seat === seat))) return;
+  putCards(
+    session,
+    session.cards.flatMap((x) =>
+      x.partner !== s.clue || !x.to.some((t) => t.seat === seat) ? [x] : x.to.length > 1 ? [{ ...x, to: x.to.filter((t) => t.seat !== seat) }] : [],
+    ),
+  );
+}
+
+/** An older save's partner clue in progress: its sends were kept on it (`sent`), before they moved to Session.cards. */
+export type LegacyPartner = PartnerState & { sent?: CardSend[] };
+
+/** An older save's sends as Session.cards keeps them (each its `at`, `hash` and recipients, parts and all). */
+const movedSends = (p: LegacyPartner): SentCard[] =>
+  (Array.isArray(p.sent) ? p.sent : [])
+    .filter(
+      (x) =>
+        typeof x === 'object' &&
+        !!x &&
+        typeof x.card === 'string' &&
+        Array.isArray(x.to) &&
+        x.to.length > 0 &&
+        Number.isFinite(x.at) &&
+        typeof x.hash === 'string',
+    )
+    .map((x) => ({
+      id: newId(),
+      at: x.at,
+      label: '',
+      to: x.to,
+      content: { clue: p.clue, card: x.card },
+      hash: x.hash,
+      until: 'tile',
+      tile: p.clue,
+      partner: p.clue,
+    }));
+
+/**
+ * An older save (or its steps) with a partner clue's sends on its partner state (`sent`): they move to the cards out
+ * (Session.cards), and a closed clue's in the step log to that step's own (OpenClue.cards, which Undo puts back), as
+ * they went: the same `at`, so the same ids on the wire. Nothing to move once they're there.
+ */
+export function partnerSendsToCards(session: Session): void {
+  const p = session.partner as LegacyPartner | null | undefined;
+  if (p && typeof p === 'object' && 'sent' in p) {
+    const moved = typeof p.clue === 'string' ? movedSends(p) : [];
+    delete p.sent;
+    if (moved.length) session.cards = [...(Array.isArray(session.cards) ? session.cards : []), ...moved];
+  }
+  for (const e of [...(session.actionLog ?? []), ...(session.actionRedo ?? [])])
+    for (const c of [e?.closed, e?.opened]) {
+      const q = c?.partner as LegacyPartner | null | undefined;
+      if (!c || !q || typeof q !== 'object' || !('sent' in q)) continue;
+      const moved = typeof q.clue === 'string' ? movedSends(q) : [];
+      delete q.sent;
+      if (moved.length) c.cards = [...(c.cards ?? []), ...moved];
+    }
 }
 
 /** The line on a card sent to anyone but the two (everyone else describing too, a hint for the audience…). */
@@ -1298,7 +1390,8 @@ export function cardLines(
 export function filesWanted(
   game: Pick<Game, 'media'>,
   clue: Pick<Clue, 'cards'>,
-  s: Pick<PartnerState, 'sent' | 'ready'>,
+  session: Pick<Session, 'cards'>,
+  s: Pick<PartnerState, 'clue' | 'ready'>,
   held: Record<Id, string>,
   put: Record<Id, string>,
   can: Pick<PhoneCan, 'fileBytes' | 'stored' | 'gifs'>,
@@ -1306,7 +1399,7 @@ export function filesWanted(
 ): Id[] {
   const out = new Set<Id>();
   for (const card of cardSlides(clue)) {
-    const sends = cardSends(s, card.id);
+    const sends = cardSends(session, s, card.id);
     const sent = sends.length > 0 && sends.every((x) => x.hash === cardHash(card));
     if (sent) for (const id of filesToSend(phoneCard(game, card, { ...can, files: held, failed }))) out.add(id);
     else if (s.ready?.includes(card.id)) for (const id of filesToSend(phoneCard(game, card, { ...can, files: put, failed }))) out.add(id);

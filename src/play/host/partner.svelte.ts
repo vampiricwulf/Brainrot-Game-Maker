@@ -22,7 +22,6 @@ import {
 } from '../../lib/session';
 import {
   cardCopyText,
-  cardId,
   cardRecipients,
   cardSends,
   cardSlides,
@@ -57,7 +56,7 @@ import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
 import { copyCardPicture } from './cardcopy';
 import { copyText } from '../standings';
 import { phoneCan } from '../../lib/cardfiles.svelte';
-import { cardsOut, sentSlide, takeBackCard } from '../../lib/sentcards';
+import { cardsOut, sentSlide, takeBackCard, wireId } from '../../lib/sentcards';
 import { closeClue } from '../../lib/toolset';
 import { type GoSource, type Step } from './goon';
 import { overlayDoneAt, startTimer, tileToolUp, timerRemaining, toggleTimer, toolOverlay, type TimerState } from '../../lib/live';
@@ -146,7 +145,7 @@ export function createPartner(host: PartnerHost) {
   /** The open partner clue's cards that 📤 Send and start would send: not sent yet, with someone to go to. */
   const unsentCards = (): ReturnType<typeof cardSlides> =>
     partner && info && phoneCards
-      ? cardSlides(info.clue).filter((c) => !cardSends(partner, c.id).length && cardRecipients(session, partner, c).length > 0)
+      ? cardSlides(info.clue).filter((c) => !cardSends(session, partner, c.id).length && cardRecipients(session, partner, c).length > 0)
       : [];
 
   /** The partner wheel is up on stage (not the member wheel): the picker's phone says it's spinning for their partner. */
@@ -425,7 +424,7 @@ export function createPartner(host: PartnerHost) {
     if (!s || !c || !info) return;
     const n = cardSlides(info.clue).indexOf(c) + 1;
     const files = phoneCard(game, c, phoneCan(session)).items.flatMap((i) => ('file' in i.goes ? [i.goes.file] : []));
-    takeBack(s, card);
+    takeBack(session, s, card);
     if (phonesOn && remote.status === 'online') {
       sendHostState(roomState(), true);
       forgetCardFiles(files);
@@ -754,10 +753,10 @@ export function createPartner(host: PartnerHost) {
     // A 🤫 card sent to a phone can't be unsent: putting the tile back is the host's call. Said per player, as it is:
     // who saw it (their phone showed it), who got it and hasn't opened it; a player with no phone here got nothing.
     const s = partner;
-    const out = s && info && phoneCards ? cardSlides(info.clue).flatMap((c, i) => (cardSends(s, c.id).length ? [{ c, n: i + 1 }] : [])) : [];
+    const out = s && info && phoneCards ? cardSlides(info.clue).flatMap((c, i) => (cardSends(session, s, c.id).length ? [{ c, n: i + 1 }] : [])) : [];
     if (s && info && out.length) {
       const seenIds = new Set(
-        out.flatMap(({ c }) => cardSends(s, c.id).flatMap((x) => (session.remote?.cardsSeen?.[cardId(s.clue, x)] ?? []).map((w) => w.split('/')[0]))),
+        out.flatMap(({ c }) => cardSends(session, s, c.id).flatMap((x) => (session.remote?.cardsSeen?.[wireId(x)] ?? []).map((w) => w.split('/')[0]))),
       );
       const phones = new Set(app.live.phones ?? []);
       const sentIds = [...new Set(out.flatMap(({ c }) => sentSeats(session, s, c.id)))];
@@ -778,8 +777,8 @@ export function createPartner(host: PartnerHost) {
       if (said.length) return void (keepAsk = { clue: info.clue.id, text: `${said.join('; ')}. Put the tile back anyway?` });
     }
     // The same for a card sent from the tile's own panel, or shown in the 🪟 card window (a partner card's too, with no
-    // phones): it goes when the tile closes, but it was seen.
-    const mine = info ? cardsOut(game, session).filter((c) => c.until === 'tile') : [];
+    // phones): it goes when the tile closes, but it was seen. (Not its 🤝 sends: asked about just above.)
+    const mine = info ? cardsOut(game, session).filter((c) => c.until === 'tile' && !c.partner) : [];
     if (info && mine.length) {
       const to = nameList([...new Set(mine.flatMap((c) => c.to.map((t) => playerName(session, t.seat))))]);
       return void (keepAsk = { clue: info.clue.id, text: `${nameList(mine.map((c) => c.label))} went to ${to}. Put the tile back anyway?` });

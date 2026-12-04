@@ -25,6 +25,7 @@ import {
   type WorldMap,
 } from './model';
 import { slideHolder } from './stageitems';
+import { wireId } from './sentcards';
 import { gainParts } from './gains';
 import type { UndoStep } from './timeline';
 import type { Problem } from './validate';
@@ -1315,6 +1316,9 @@ export function clueState(session: Session, game: Game): OpenClue | null {
   if (!ref || !clue) return null;
   const key = `${ref.round}.${ref.cat}.${ref.row}`;
   const buzz = session.remote?.buzz?.clue === key ? session.remote.buzz : undefined;
+  // (🤝 Its partner sends, kept with the other cards out: closing it takes them off the phones, and undoing that puts
+  // them back under the same ids. A plain tile's own cards aren't kept: an Undo doesn't send those again.)
+  const cards = session.partner?.clue === clue.id ? (session.cards ?? []).filter((c) => c.partner === clue.id) : [];
   return copy({
     ref: { ...ref },
     clueId: clue.id,
@@ -1325,6 +1329,7 @@ export function clueState(session: Session, game: Game): OpenClue | null {
     ...(session.tilePicker !== undefined ? { tilePicker: session.tilePicker } : {}),
     ...(session.clueAt !== undefined ? { clueAt: session.clueAt } : {}),
     ...(buzz ? { buzz } : {}),
+    ...(cards.length ? { cards } : {}),
   });
 }
 
@@ -1350,6 +1355,14 @@ function openAgain(session: Session, c: OpenClue): void {
   else delete session.clueAt;
   // (Play's buzzers pick these up as after a reload: who's answering, who already missed it.)
   if (session.remote && v.buzz) session.remote.buzz = v.buzz;
+  // 🤝 Its partner sends, as they were (the same `at`, so the same ids on the wire), never doubled by a redo (one with
+  // the same id there already is put back as it was).
+  if (v.cards?.length) {
+    const back = v.cards;
+    const ids = new Set(back.map(wireId));
+    const kept = (session.cards ?? []).filter((c) => !(c.partner && ids.has(wireId(c))));
+    session.cards = [...kept, ...back];
+  }
 }
 
 /** Close clue `c` again if it's the one open (its tile follows the step's own parts). Returns it as it is now. */

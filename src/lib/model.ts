@@ -1223,6 +1223,8 @@ export interface TeamMember {
  * (cardId: `pc:<clue>:<card>:<at>`): a phone that took the seat (or joined the team) after the room first saw it doesn't
  * get it. `hash`: the card's content when it was sent (cardHash); a card edited since is taken off the phones until the
  * host sends it again.
+ *
+ * Old saves only: a partner clue's sends live in Session.cards now (SentCard.partner); migrateSession moves these over.
  */
 export interface CardSend {
   card: Id;
@@ -1265,6 +1267,15 @@ export interface SentCard {
   deal?: Id;
   /** A deal's part ("You're the Spy"): the card's top line, under Tap to see on a phone (buzz.ts sessionCards). */
   role?: string;
+  /**
+   * 🤝 A partner clue's send (its clue's id): made only by the 🤝 box's presses (📤 Send, 📤 Send and start, ↻ Send
+   * again, 📤 Send changes). Its content is that clue's card ({ clue, card }), until 'tile' (tile: the clue). Its label is
+   * '' (no "Card N"): Out now lists it under its clue by the card's own name. On the wire it stays
+   * `pc:<clue>:<card>:<at>` (partner.ts cardId), one card per part (`~g/~q/~o/~p`) and the team's line (`~t`), so a
+   * phone, the room, `cardsSeen` and the late rule see exactly what they saw before. Out only while
+   * `session.partner?.clue` is this clue. A player taken out is dropped from it for good (partner.ts dropFromSends).
+   */
+  partner?: Id;
 }
 
 /** One player's part in a 🎭 deal (a seat, or one person on a team). */
@@ -1365,12 +1376,8 @@ export interface PartnerState {
    * at the moment (cardRecipients), so ⇄ Swap and a new partner move it.
    */
   deal?: Record<Id, CardTo[]>;
-  /**
-   * What the host sent to phones: only the host's presses add to it (📤 Send, Send and start, ↻ Send again, Send
-   * changes: sendCards and the like in partner.ts); ↩ Take back removes a card's sends. Never the clue's cards by
-   * themselves: opening the tile, the wheel and Show question send nothing.
-   */
-  sent?: CardSend[];
+  // (What the host sent to phones lives in Session.cards, each with `partner`: this clue's id. Older saves kept it here
+  // as `sent`: migrateSession moves it over, partner.ts partnerSendsToCards.)
   /** The cards whose files the host pressed ⇡ Get it ready for (uploaded early, given to no phone): only that press adds to it. */
   ready?: Id[];
   /** The cards the host pressed 📋 Copy for, and who they were for then: only that press adds to it. */
@@ -1789,6 +1796,11 @@ export interface OpenClue {
   clueAt?: number;
   /** The phone buzzers on it (Session.remote.buzz), with a room. */
   buzz?: NonNullable<Session['remote']>['buzz'];
+  /**
+   * 🤝 Its partner sends as it closed (Session.cards' entries with `partner`: this clue): undoing ▦ Done puts them back
+   * under the same ids, as the phones had them.
+   */
+  cards?: SentCard[];
 }
 
 // ---------- RPG mode: worlds, maps, screens, objects (games-maker spec §7) ----------

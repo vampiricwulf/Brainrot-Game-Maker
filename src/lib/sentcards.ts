@@ -4,8 +4,8 @@
 // Session.cards, and only the host's presses add to it (sendCard, sendCardAgain); ↩ Take back, a round ending, a tile
 // closing or a card deleted in the editor take them away. A player taken out keeps their place on them, left out of
 // every list while they're out (cardsOut), so a restore or an Undo gives them back. What the buzzer room gets is built
-// from Session.cards alone (buzz.ts sessionCards), as a partner clue's is from its sends. No Svelte state: tested in
-// sentcards.test.ts.
+// from Session.cards alone (buzz.ts sessionCards; a 🤝 partner clue's sends live here too, each with `partner`, and
+// go to the room as partnerCards builds them). No Svelte state: tested in sentcards.test.ts.
 import { isLinkProblem, parseMediaLink, youtubeStart } from './links';
 import {
   cardSlides,
@@ -100,20 +100,34 @@ export function sentState(game: CardGame, c: Pick<SentCard, 'content' | 'hash'>)
 /** A label's number ("Card 3": 3). */
 const labelNo = (label: string): number => Number(/^Card (\d+)$/.exec(label)?.[1] ?? 0);
 
+/** The cards that take a "Card N": all but a 🤝 partner clue's sends (Out now lists those by the card's own name). */
+const numbered = (session: Pick<Session, 'cards'>): SentCard[] => (session.cards ?? []).filter((c) => !c.partner);
+
 /**
  * The next card's label: "Card 4", one more than the last one sent while any is out (one taken back meanwhile keeps its
- * number: the next isn't another "Card 3"). Card 1 again once none is out. Made here, never typed.
+ * number: the next isn't another "Card 3"). Card 1 again once none is out. Made here, never typed. (A 🤝 partner
+ * clue's sends neither take a number nor hold one.)
  */
 export function nextLabel(session: Pick<Session, 'cards' | 'lastCard'>): string {
-  const n = Math.max(session.cards?.length ? (session.lastCard ?? 0) : 0, ...(session.cards ?? []).map((c) => labelNo(c.label)));
+  const cards = numbered(session);
+  const n = Math.max(cards.length ? (session.lastCard ?? 0) : 0, ...cards.map((c) => labelNo(c.label)));
   return `Card ${n + 1}`;
 }
 
-/** No card out any more: the list goes, and the numbering starts again. */
+/** No card out any more: the list goes; none with a number, and the numbering starts again. */
 function tidy(session: Session): void {
-  if (session.cards?.length) return;
-  delete session.cards;
-  delete session.lastCard;
+  if (!numbered(session).length) delete session.lastCard;
+  if (!session.cards?.length) delete session.cards;
+}
+
+/**
+ * A 🤝 partner clue's sends all go (a clue opened afresh has sent nothing: session.ts openClue). Only Undo and ↶ Reopen
+ * put a closed clue's back (toolset.ts openAgain).
+ */
+export function dropPartnerCards(session: Session): void {
+  if (!session.cards?.some((c) => c.partner)) return;
+  session.cards = session.cards.filter((c) => !c.partner);
+  tidy(session);
 }
 
 /**
@@ -150,8 +164,12 @@ function tileNow(game: Pick<Game, 'rounds'>, session: Pick<Session, 'currentClue
   return r && r.mode === 'board' ? r.categories[ref!.cat]?.clues[ref!.row]?.id : undefined;
 }
 
-/** Whether a card is still out: its round is on, its tile is open, or it lasts until taken back; and it still exists. */
-function stillOut(game: CardGame, session: Pick<Session, 'currentRound' | 'phase' | 'currentClue'>, c: SentCard): boolean {
+/**
+ * Whether a card is still out: its round is on, its tile is open, or it lasts until taken back; and it still exists. A
+ * 🤝 partner clue's send is out only while that clue is open as one (its partner state there).
+ */
+function stillOut(game: CardGame, session: Pick<Session, 'currentRound' | 'phase' | 'currentClue' | 'partner'>, c: SentCard): boolean {
+  if (c.partner !== undefined && !(session.phase === 'clue' && session.partner?.clue === c.partner && tileNow(game, session) === c.partner)) return false;
   if (!sentSlide(game, c)) return false;
   if (c.until === 'round') return !!c.round && c.round === roundNow(game, session);
   if (c.until === 'tile') return !!c.tile && c.tile === tileNow(game, session);
@@ -159,7 +177,7 @@ function stillOut(game: CardGame, session: Pick<Session, 'currentRound' | 'phase
 }
 
 /** What reading the cards out needs of the session. */
-type OutSession = Pick<Session, 'cards' | 'currentRound' | 'phase' | 'currentClue' | 'players'>;
+type OutSession = Pick<Session, 'cards' | 'currentRound' | 'phase' | 'currentClue' | 'players' | 'partner'>;
 
 /**
  * The cards out now, in the order sent (what the buzzer room gets, a 🎭 deal's cards included), each to its players
@@ -179,16 +197,17 @@ export function cardsOut(game: CardGame, session: OutSession): SentCard[] {
  * The cards still out, whoever they're for: one held for players taken out too (they keep their place on it while
  * they're gone, and ↩ Take back takes it as well).
  */
-export function cardsHeld(game: CardGame, session: Pick<Session, 'cards' | 'currentRound' | 'phase' | 'currentClue'>): SentCard[] {
+export function cardsHeld(game: CardGame, session: Pick<Session, 'cards' | 'currentRound' | 'phase' | 'currentClue' | 'partner'>): SentCard[] {
   return (session.cards ?? []).filter((c) => stillOut(game, session, c));
 }
 
 /**
  * The list of cards out: those sent with 🤫 Send a card… or from a tile's or a Final's panel. A 🎭 deal's cards are listed by the
- * deal (its row only counts them: one per player would say who got which by what's on each).
+ * deal (its row only counts them: one per player would say who got which by what's on each), and a 🤝 partner clue's
+ * sends by its 🤝 box.
  */
 export function listedCards(game: CardGame, session: OutSession): SentCard[] {
-  return cardsOut(game, session).filter((c) => !c.deal);
+  return cardsOut(game, session).filter((c) => !c.deal && !c.partner);
 }
 
 /**
@@ -258,6 +277,8 @@ export function sendCard(game: CardGame, session: Session, card: CardToSend, now
  */
 export function sendCardAgain(game: CardGame, session: Session, id: Id, now = Date.now()): boolean {
   const c = session.cards?.find((x) => x.id === id);
+  // (A 🤝 partner clue's send goes again with its clue's ↻, card by card across its sends: partner.ts sendAgain.)
+  if (c?.partner !== undefined) return false;
   const slide = c && sentSlide(game, c);
   if (!c || !slide || !cleanTo(session, c.to).length) return false;
   const again: SentCard = { ...c, at: Math.max(now, c.at + 1), hash: cardHash(slide) };
@@ -265,9 +286,9 @@ export function sendCardAgain(game: CardGame, session: Session, id: Id, now = Da
   return true;
 }
 
-/** ↩ Take back: the card goes from every phone it was sent to. */
+/** ↩ Take back: the card goes from every phone it was sent to. (A 🤝 partner clue's send: partner.ts takeBack.) */
 export function takeBackCard(session: Session, id: Id): void {
-  if (!session.cards) return;
+  if (!session.cards || session.cards.some((c) => c.id === id && c.partner !== undefined)) return;
   session.cards = session.cards.filter((c) => c.id !== id);
   tidy(session);
 }
@@ -358,6 +379,11 @@ export function repairSentCards(session: Session): void {
         (t.member === undefined || isMember(t.member)) &&
         (t.except === undefined || (Array.isArray(t.except) && t.except.every((x: unknown) => typeof x === 'string'))),
     );
+  // (The part each played as a send went, a known one or none: one that isn't read is left off, never guessed.)
+  const PARTS: unknown[] = ['giver', 'guesser', 'other', 'solo'];
+  const fixParts = (x: SentCard) => {
+    for (const t of x.to) if (t.part !== undefined && !PARTS.includes(t.part)) delete t.part;
+  };
   // (Each shape tested in the order sentSlide reads them: `{ saved, slide: 5 }` is a damaged slide, not a 🤫 Card.)
   const okContent = (x: unknown) => {
     if (typeof x !== 'object' || !x) return false;
@@ -367,6 +393,16 @@ export function repairSentCards(session: Session): void {
     return typeof k.clue === 'string' && typeof k.card === 'string';
   };
   const until = ['round', 'tile', 'host'];
+  // (A 🤝 partner clue's send: its clue's card, until that tile closes, no label, and not a deal's.)
+  const okPartner = (x: SentCard) =>
+    typeof x.partner === 'string' &&
+    x.label === '' &&
+    x.deal === undefined &&
+    x.role === undefined &&
+    'clue' in x.content &&
+    x.content.clue === x.partner &&
+    x.until === 'tile' &&
+    x.tile === x.partner;
   const kept = (Array.isArray(c) ? c : []).filter(
     (x): x is SentCard =>
       typeof x === 'object' &&
@@ -374,8 +410,8 @@ export function repairSentCards(session: Session): void {
       typeof x.id === 'string' &&
       Number.isFinite(x.at) &&
       typeof x.label === 'string' &&
-      // (A 🎭 deal's cards are labelled by the deal.)
-      (x.deal === undefined ? /^Card \d+$/.test(x.label) : typeof x.deal === 'string') &&
+      // (A 🎭 deal's cards are labelled by the deal; a partner clue's sends have none.)
+      (x.partner !== undefined ? okContent(x.content) && okPartner(x) : x.deal === undefined ? /^Card \d+$/.test(x.label) : typeof x.deal === 'string') &&
       (x.role === undefined || typeof x.role === 'string') &&
       typeof x.hash === 'string' &&
       until.includes(x.until) &&
@@ -384,6 +420,7 @@ export function repairSentCards(session: Session): void {
       okTo(x.to) &&
       okContent(x.content),
   );
+  kept.forEach(fixParts);
   if (kept.length) session.cards = kept;
   else delete session.cards;
   if (session.lastCard !== undefined && !(Number.isSafeInteger(session.lastCard) && session.lastCard > 0)) delete session.lastCard;

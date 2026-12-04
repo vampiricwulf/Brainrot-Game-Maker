@@ -83,7 +83,7 @@ let wantedNow = new Set<Id>();
 function cardsWanting(game: Game, session: Session, clue: Clue, s: PartnerState): Id[] {
   return cardSlides(clue)
     .filter((c) => {
-      const sends = cardSends(s, c.id);
+      const sends = cardSends(session, s, c.id);
       return (sends.length > 0 && sends.every((x) => x.hash === cardHash(c))) || !!s.ready?.includes(c.id);
     })
     .flatMap((c) => phoneCard(game, c, { ...phoneCan(session), files: {} }).items.flatMap((i) => (i.file && sendsOf(i) ? [sendsOf(i)!] : [])));
@@ -91,7 +91,9 @@ function cardsWanting(game: Game, session: Session, clue: Clue, s: PartnerState)
 
 /** The cards out with 🤫 Send a card… or from a tile's panel, as they went (not edited since): what's on each. */
 function sentSlides(game: Game, session: Session): Slide[] {
+  // (Not a 🤝 partner clue's sends: cardsWanting has those, and the cards got ready with them.)
   return cardsOut(game, session).flatMap((c) => {
+    if (c.partner) return [];
     const slide = sentSlide(game, c);
     return slide && cardHash(slide) === c.hash ? [slide] : [];
   });
@@ -118,7 +120,7 @@ export function syncUploads(game: Game, session: Session, clue: Clue | undefined
   if ((!live && !sent.length) || !code || !held || remote.status !== 'online') return;
   const failed = failedFiles(session);
   const wanted = new Set([
-    ...(live ? filesWanted(game, clue!, s!, held, putFiles(session), can, failed) : []),
+    ...(live ? filesWanted(game, clue!, session, s!, held, putFiles(session), can, failed) : []),
     ...sent.flatMap((slide) => filesToSend(phoneCard(game, slide, { ...can, files: held, failed }))),
   ]);
   let added = false;

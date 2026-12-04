@@ -279,9 +279,10 @@ describe('a tile’s own cards (🤫 Just you, 💡 Insider tip)', () => {
     expect(sendCard(g, session, { to: [{ seat: 'c' }], content: { slide: quickSlide('Q9') }, until: 'round' }, 2000, roomCardsFull(g, session))).toBeNull();
     // ↻ Send again adds nothing: never refused.
     expect(roomCardsFull(g, session, (t) => sendCardAgain(g, t, t.cards![0].id, 3000))).toBe(false);
-    // Taken back one by one: none of those left comes back.
-    while (session.cards?.length) {
-      takeBackCard(session, session.cards[session.cards.length - 1].id);
+    // Taken back one by one: none of those left comes back. (The partner clue's send is its 🤝 box's to take back.)
+    const plain = () => (session.cards ?? []).filter((c) => !c.partner);
+    while (plain().length) {
+      takeBackCard(session, plain().at(-1)!.id);
       look();
     }
     expect(hostCards(g, session, { fileBytes: FILE_BYTES, files: {} })!.map((c) => c.text)).toEqual(['PARTNER-card']);
@@ -587,5 +588,106 @@ describe('a quick card’s items', () => {
     expect(s.elements.map((e) => (e.kind === 'text' ? e.text : e.kind === 'image' ? e.media : ''))).toEqual(['Hi', 'm1', 'm2']);
     expect(s.elements[1].y).toBeLessThan(s.elements[2].y);
     expect(quickSlide('   ').elements).toEqual([]);
+  });
+});
+
+describe('🤝 a partner clue’s sends, kept with the cards out', () => {
+  /** Movies $400 (the setup's tile) as a partner clue, Ann picking it, Bob her partner. */
+  function partner() {
+    const { g, session, clue, card } = setup();
+    clue.type = 'partner';
+    setPartnerGame(clue, 'describe');
+    openClue(session, REF, g);
+    const s = session.partner!;
+    setPartner(session, s, 'b', 'host');
+    return { g, session, s, clue, card };
+  }
+
+  it('take no "Card N" and hold none: the numbering goes on as if they weren’t there', () => {
+    const { g, session, s, card } = partner();
+    sendCards(session, s, [card], 1000);
+    expect(session.cards!.map((c) => c.label)).toEqual(['']);
+    expect(nextLabel(session)).toBe('Card 1');
+    const c1 = sendCard(g, session, { to: [{ seat: 'c' }], content: { slide: quickSlide('X') }, until: 'host' }, 2000)!;
+    expect(c1.label).toBe('Card 1');
+    expect(nextLabel(session)).toBe('Card 2');
+    // The plain card taken back: none with a number out, so Card 1 again (the partner send stays out).
+    takeBackCard(session, c1.id);
+    expect(session.cards!.map((c) => c.label)).toEqual(['']);
+    expect(session.lastCard).toBeUndefined();
+    expect(nextLabel(session)).toBe('Card 1');
+  });
+
+  it('are out only while their clue is open as one: not on the board, on another tile, or once the card is deleted', () => {
+    const { g, session, s, clue, card } = partner();
+    sendCards(session, s, [card], 1000);
+    expect(cardsOut(g, session).map((c) => c.partner)).toEqual([clue.id]);
+    // (The list of cards out leaves them to the 🤝 box.)
+    expect(listedCards(g, session)).toEqual([]);
+    const off = (change: (x: Session) => void, game: Game = g) => {
+      const x: Session = JSON.parse(JSON.stringify(session));
+      change(x);
+      return cardsOut(game, x);
+    };
+    expect(off((x) => (x.partner = null))).toEqual([]);
+    expect(off((x) => (x.partner = { ...x.partner!, clue: 'other' }))).toEqual([]);
+    expect(off((x) => (x.phase = 'board'))).toEqual([]);
+    expect(off((x) => (x.currentClue = { round: 0, cat: 0, row: 2 }))).toEqual([]);
+    const edited: Game = JSON.parse(JSON.stringify(g));
+    (edited.rounds[0] as BoardRound).categories[0].clues[1].cards = [];
+    expect(off(() => {}, edited)).toEqual([]);
+    // ▦ Done ▶ board takes them away.
+    backToBoard(session, g, { markUsed: false });
+    expect(session.cards).toBeUndefined();
+  });
+
+  it('edited in the editor since, one holds no place in the room (↻ Send again is a press), as a plain card does', () => {
+    const { g, session, s, clue, card } = partner();
+    g.cards = [saved('k', 'Kept', 'KEPT-words')];
+    sendCards(session, s, [card], 1000);
+    sendCard(g, session, { to: [{ seat: 'c' }], content: { saved: 'k' }, until: 'host' }, 2000);
+    expect(roomCardCount(g, session)).toBe(2);
+    const edited: Game = JSON.parse(JSON.stringify(g));
+    setSlideText(edited.cards![0], 'KEPT-changed');
+    setSlideText((edited.rounds[0] as BoardRound).categories[0].clues.find((c) => c.id === clue.id)!.cards![0], 'TIP-changed');
+    expect(hostCards(edited, session, { fileBytes: FILE_BYTES, files: {} })).toBeNull();
+    expect(roomCardCount(edited, session)).toBe(1);
+  });
+
+  it('↻ Send again and ↩ Take back of a card out leave them to the 🤝 box (its verbs act on a card across its sends)', () => {
+    const { g, session, s, card } = partner();
+    sendCards(session, s, [card], 1000);
+    const id = session.cards![0].id;
+    expect(sendCardAgain(g, session, id, 5000)).toBe(false);
+    takeBackCard(session, id);
+    expect(session.cards!.map((c) => c.at)).toEqual([1000]);
+  });
+
+  it('a reload keeps a well-formed one and drops one that isn’t: never a label, another tile, a wider recipient or a part it doesn’t know', () => {
+    const { g, session, s, card } = partner();
+    sendCards(session, s, [card], 1000);
+    const good = session.cards![0];
+    const bad = JSON.parse(JSON.stringify(session)) as Session;
+    bad.cards = [
+      good,
+      { ...good, id: 'x1', label: 'Card 1' },
+      { ...good, id: 'x2', until: 'host' },
+      { ...good, id: 'x3', tile: 'other' },
+      { ...good, id: 'x4', content: { clue: 'other', card: card.id } },
+      { ...good, id: 'x5', content: { saved: 'k' } },
+      { ...good, id: 'x6', partner: 5 },
+      { ...good, id: 'x7', to: [{ seat: 'b', member: 'mZoe' }] },
+      { ...good, id: 'x8', deal: 'd' },
+      { ...good, id: 'x9', at: 1001, to: [{ seat: 'b', part: 'boss' }] },
+    ] as unknown as SentCard[];
+    repairSentCards(bad);
+    expect(bad.cards!.map((x) => x.id)).toEqual([good.id, 'x9']);
+    // (A part it doesn't know is left off, never guessed.)
+    expect(bad.cards![1].to).toEqual([{ seat: 'b' }]);
+    // (And a plain card may never have an empty label.)
+    const plain = JSON.parse(JSON.stringify(session)) as Session;
+    plain.cards = [{ ...good, partner: undefined }];
+    repairSentCards(plain);
+    expect(plain.cards).toBeUndefined();
   });
 });

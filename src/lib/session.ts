@@ -6,6 +6,8 @@ import {
   cardSlides,
   describer,
   dropFromSends,
+  partnerSendsToCards,
+  type LegacyPartner,
   pairOnly,
   sidesOn,
   rivalIds,
@@ -22,7 +24,6 @@ import {
   resetRecipients,
   startPartner,
   stealOn,
-  takeBack,
 } from './partner';
 import { missesFree, missesFreeNow } from './rules';
 import { gainFor, rewardBadge, rewardParts, rewardSaid } from './rewards';
@@ -30,7 +31,7 @@ import { liveGame, panelViewer, type Viewer } from './visibility';
 import { gainParts, gaveReward } from './gains';
 import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
-import { dropOverCards, repairSentCards } from './sentcards';
+import { dropOverCards, dropPartnerCards, repairSentCards } from './sentcards';
 import { dealForViewers, repairDeal } from './deals';
 import {
   categoryLabel,
@@ -504,7 +505,7 @@ export function removePlayer(session: Session, playerId: string, game?: Game): v
     }
     for (const [card, to] of Object.entries(pt.deal ?? {})) pt.deal![card] = to.filter((t) => t.seat !== playerId);
     // A card sent to them is taken back from them (one sent to others too stays with the others).
-    dropFromSends(pt, playerId);
+    dropFromSends(session, pt, playerId);
   }
   // The cards sent with 🤫 Send a card… or from a tile's panel, and a 🎭 deal's, keep their place (the deal their part):
   // left out while they're out (sentcards.ts cardsOut), back with a restore or an Undo, and the deal's counts never
@@ -585,6 +586,9 @@ export function openClue(session: Session, ref: ClueRef, game?: Game): void {
   session.clueAt = Date.now();
   session.openedAt = session.clueAt;
   session.partner = clue && partnerTonight(session, clue) ? startPartner(session, clue) : null;
+  // (A clue opened afresh has sent nothing: a 🤝 send kept from an earlier time it was open isn't out again. ↶ Reopen
+  // and Undo put a closed clue's back, toolset.ts openAgain.)
+  dropPartnerCards(session);
 }
 
 /** A 🤝 partner clue that plays as one tonight (not while 🤝 Make them normal clues is on: then it's a normal clue). */
@@ -2210,14 +2214,14 @@ function rebase(session: Session, from: Game, to: Game): void {
     if (session.phase === 'clue') session.phase = 'board';
   }
   // A partner clue that isn't one any more is played as a plain clue; a card deleted goes from who it was given to, and
-  // from the phones it was sent to. (A card edited since it was sent is taken off them by its hash: partnerCards.)
+  // from the phones it was sent to (its sends aren't out any more: rebaseSession's dropOverCards takes them away). (A
+  // card edited since it was sent is taken off them by its hash: partnerCards.)
   const nowClue = ref ? getClue(to, ref)?.clue : undefined;
   const pt = session.partner;
   if (pt && (!partnerTonight(session, nowClue) || nowClue?.id !== pt.clue)) session.partner = null;
   else if (pt && nowClue) {
     const gone = (id: string) => !cardSlides(nowClue).some((c) => c.id === id);
     for (const id of Object.keys(pt.deal ?? {})) if (gone(id)) resetRecipients(pt, id);
-    for (const id of new Set((pt.sent ?? []).map((x) => x.card))) if (gone(id)) takeBack(pt, id);
     if (pt.ready?.some(gone)) {
       pt.ready = pt.ready.filter((id) => !gone(id));
       if (!pt.ready.length) delete pt.ready;
@@ -2289,6 +2293,8 @@ function rebase(session: Session, from: Game, to: Game): void {
 export function migrateSession(session: Session, game: Game): Session {
   finalStepFix(session, game);
   repairPartnerState(session);
+  // (A partner clue's sends, kept on its state before: they move to the cards out, then are checked like any other.)
+  partnerSendsToCards(session);
   repairSentCards(session);
   repairDeal(session);
   repairStageItems(session);
@@ -2700,7 +2706,7 @@ function repairStageItems(session: Session): void {
 
 /** A saved partner clue in progress that isn't one this app can read is dropped (the tile plays on as a plain clue). */
 function repairPartnerState(session: Session): void {
-  const p = session.partner as Partial<PartnerState> | null | undefined;
+  const p = session.partner as Partial<LegacyPartner> | null | undefined;
   if (p === undefined || p === null) return;
   const stages: unknown[] = ['pick', 'distribute', 'live'];
   if (typeof p !== 'object' || typeof p.clue !== 'string' || !stages.includes(p.stage)) return void (session.partner = null);
@@ -2742,7 +2748,8 @@ function repairPartnerState(session: Session): void {
     const ok = typeof p.deal === 'object' && !!p.deal && Object.values(p.deal).every(seats);
     if (!ok) delete p.deal;
   }
-  // Sends that aren't well-formed are dropped (never widened): a damaged save sends nothing it didn't send.
+  // Sends that aren't well-formed are dropped (never widened): a damaged save sends nothing it didn't send. (An older
+  // save's: partnerSendsToCards moves them to the cards out next.)
   if (p.sent !== undefined) {
     const sent = Array.isArray(p.sent)
       ? p.sent.filter(

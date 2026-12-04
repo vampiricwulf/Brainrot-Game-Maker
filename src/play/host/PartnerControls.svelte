@@ -37,7 +37,6 @@
   } from '../../lib/model';
   import {
     cardCopyText,
-    cardId,
     cardRecipients,
     cardSends,
     cardSummary,
@@ -98,7 +97,7 @@
   import { cardFileCounts, filesCounted, phoneCan, retryFiles, unputGone } from '../../lib/cardfiles.svelte';
   import { autoSentMark, cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
   import { cardWindow } from '../../lib/cardwindow.svelte';
-  import { cardsOut, sendCard } from '../../lib/sentcards';
+  import { cardsOut, sendCard, wireId } from '../../lib/sentcards';
   import { missesFreeNow } from '../../lib/rules';
   import { dropMenu } from '../../lib/menustate.svelte';
   import { announce } from '../../lib/announce';
@@ -444,14 +443,14 @@
   const phones = $derived(new Set(app.live.phones ?? []));
   const hasPhone = (id: Id) => phones.has(id);
   /** The cards with what's out of them, numbered. */
-  const sentCards = (): { card: ClueCard; n: number }[] => cards.flatMap((card, i) => (cardSends(s, card.id).length ? [{ card, n: i + 1 }] : []));
+  const sentCards = (): { card: ClueCard; n: number }[] => cards.flatMap((card, i) => (cardSends(session, s, card.id).length ? [{ card, n: i + 1 }] : []));
   /** What a phone gets for each card, and how far its files are. */
   const can = $derived(phoneCan(session));
   const phoneOf = (card: ClueCard) => phoneCard(game, card, filesOn ? can : { ...can, files: null });
   const lefts = (card: ClueCard) => (cardsOn ? phoneOf(card).left : []);
   /** The phones here now that a card was sent to but that are late for it (a new phone for the seat), by seat. */
   function lateFor(card: ClueCard): { seat: Id; by?: string }[] {
-    const ids = new Set(cardSends(s, card.id).map((x) => cardId(s.clue, x)));
+    const ids = new Set(cardSends(session, s, card.id).map((x) => wireId(x)));
     const out: { seat: Id; by?: string }[] = [];
     for (const l of remote.cardsLate)
       if (ids.has(sendOf(l.id)) && !l.id.endsWith('~t') && !out.some((x) => x.seat === l.seatId && x.by === l.by)) out.push({ seat: l.seatId, by: l.by });
@@ -461,9 +460,7 @@
   function seenBy(card: ClueCard): Id[] {
     const seen = session.remote?.cardsSeen ?? {};
     const late = new Set(lateFor(card).map((l) => l.seat));
-    const seats = new Set(
-      cardSends(s, card.id).flatMap((x) => (Array.isArray(seen[cardId(s.clue, x)]) ? seen[cardId(s.clue, x)] : []).map((w) => w.split('/')[0])),
-    );
+    const seats = new Set(cardSends(session, s, card.id).flatMap((x) => (Array.isArray(seen[wireId(x)]) ? seen[wireId(x)] : []).map((w) => w.split('/')[0])));
     return session.players.map((p) => p.id).filter((id) => seats.has(id) && !late.has(id));
   }
   /** Who a card shown in the card window went to (names only). */
@@ -486,7 +483,9 @@
    * No phone gets cards, and the 🪟 card window is open for one of a card's players (their whole seat): what of the
    * card is in it (a card out, until the tile closes), or the seat 🪟 Show would put it there for.
    */
-  const inWindow = (card: ClueCard) => cardsOut(game, session).find((c) => 'clue' in c.content && c.content.clue === clue.id && c.content.card === card.id);
+  const inWindow = (card: ClueCard) =>
+    // (Not its 🤝 sends, which are kept with the cards out too: only the one 🪟 Show put there, which ↩ takes back alone.)
+    cardsOut(game, session).find((c) => !c.partner && 'clue' in c.content && c.content.clue === clue.id && c.content.card === card.id);
   const windowSeat = (to: CardTo[]): Id | null =>
     !cardsOn && cardWindow.open && cardWindow.seat && to.some((t) => t.seat === cardWindow.seat) ? cardWindow.seat : null;
   /**
@@ -516,10 +515,10 @@
   function changes(card: ClueCard, n: number): void {
     if (changesFull(card)) return toast(cardsFullText(game, session, changesGo(card)), 4000);
     sendChanges(session, s, card);
-    announce(cardSends(s, card.id).length ? sentText(card, n) : `${clueCardWords(card, n - 1, true)} taken back`);
+    announce(cardSends(session, s, card.id).length ? sentText(card, n) : `${clueCardWords(card, n - 1, true)} taken back`);
   }
   /** The cards not sent yet: their files are what ⇡ Get it ready puts in the room. */
-  const unsent = $derived(cards.filter((c) => !cardSends(s, c.id).length));
+  const unsent = $derived(cards.filter((c) => !cardSends(session, s, c.id).length));
   /** Those with someone to go to, when phones get cards: what 📤 Send and start sends. */
   const unsentToGo = $derived(cardsOn ? unsent.filter((c) => cardRecipients(session, s, c).length) : []);
   /** 📤 Send and start's send, made on a copy of the session. */
@@ -1205,7 +1204,7 @@
     {#if verdict.judged}
       <!-- Judged: the list closes to one line a card (who it went to, and seen). An Undo opens it again. -->
       {#each cards as card, i (card.id)}
-        {@const out = cardSends(s, card.id).length > 0}
+        {@const out = cardSends(session, s, card.id).length > 0}
         <div class="row small" data-card={i + 1}>
           {clueCardName(card, i)} → {out
             ? sentTo(session, s, card.id)

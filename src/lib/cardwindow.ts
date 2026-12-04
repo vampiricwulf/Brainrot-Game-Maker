@@ -7,7 +7,7 @@
 // never get them. No Svelte state: tested in cardwindow.test.ts.
 import type { CardMedia } from './buzzproto';
 import { cardSlides, type CardTo, type Game, type Id, type Session, type Slide } from './model';
-import { cardHash, cardId, cardLines, partnerRules } from './partner';
+import { cardLines, partnerRules } from './partner';
 import { ANY_SERVER, phoneCard } from './phonecard';
 import { cardsOut, sentSlide, sentState, wireId } from './sentcards';
 import { currentClueInfo } from './session';
@@ -85,7 +85,7 @@ const wholeSeat = (to: CardTo[], seat: Id): CardTo[] => to.filter((t) => t.seat 
 
 /**
  * The cards the card window shows for one player, newest first (by when each went, whichever kind, as on a phone): the
- * open partner clue's sends to their seat and the cards out to it (🤫 Send a card…, a tile's panel, an action's), as
+ * cards out to their seat (the open partner clue's sends among them) (🤫 Send a card…, a tile's panel, an action's), as
  * they went (a card edited in the editor since is left out until ↻ Send again, as on the phones). Never anything the
  * host didn't send to that player.
  */
@@ -97,24 +97,12 @@ export function windowCards(game: Game, session: Session, seat: Id): WindowCard[
   const nameOf = (id: Id) => session.players.find((p) => p.id === id)?.name ?? '?';
   /** The open partner clue (its rules), or null. */
   const partner = s && clue && clue.id === s.clue ? { s, clue, rules: partnerRules(clue) } : null;
-  if (partner) {
-    const { s, clue, rules } = partner;
-    for (const send of s.sent ?? []) {
-      const card = cardSlides(clue).find((c) => c.id === send.card);
-      const to = wholeSeat(send.to, seat);
-      if (!card || cardHash(card) !== send.hash || !to.length) continue;
-      out.push({
-        at: send.at,
-        card: { id: cardId(clue.id, send), ...cardLines(rules, s, card, to, nameOf), ...windowContent(game, card), open: !session.revealed },
-      });
-    }
-  }
   for (const c of cardsOut(game, session)) {
     const slide = sentSlide(game, c);
     const to = wholeSeat(c.to, seat);
     if (!slide || sentState(game, c) !== 'sent' || !to.length) continue;
-    // (The open partner clue's card shown here with 🪟 Show: its part and line, as on a phone. A plain tile's own cards
-    // go the same way: no partner clue, no lines.)
+    // (The open partner clue's cards, its 🤝 sends and one shown here with 🪟 Show: its part and line, as on a phone. A
+    // plain tile's own cards go the same way: no partner clue, no lines.)
     const k = c.content;
     const card = partner && 'clue' in k && k.clue === partner.clue.id ? cardSlides(partner.clue).find((x) => x.id === k.card) : undefined;
     const lines = partner && card ? cardLines(partner.rules, partner.s, card, to, nameOf) : {};

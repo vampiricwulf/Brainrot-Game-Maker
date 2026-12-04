@@ -652,7 +652,7 @@
   /** A partner clue's cards still to send to phones (not sent, someone to go to), when the room takes cards. */
   const partnerUnsent = $derived.by(() => {
     if (!partner || !info || !buzzerOn(game.settings) || !remote.code || remote.status === 'off' || remote.status === 'error' || !roomHasCards()) return 0;
-    return cardSlides(info.clue).filter((c) => !cardSends(partner, c.id).length && cardRecipients(session, partner, c).length > 0).length;
+    return cardSlides(info.clue).filter((c) => !cardSends(session, partner, c.id).length && cardRecipients(session, partner, c).length > 0).length;
   });
   const used = $derived(session.phase === 'board' ? usedTiles(session, game) : []);
   /**
@@ -1228,8 +1228,8 @@
    * sent" (who, never what).
    */
   const sentNote = $derived.by(() => {
-    if (!partner?.sent?.length || !info) return '';
-    const out = cardSlides(info.clue).flatMap((c, i) => (partner.sent!.some((x) => x.card === c.id) ? [{ c, n: i + 1 }] : []));
+    if (!partner || !info) return '';
+    const out = cardSlides(info.clue).flatMap((c, i) => (cardSends(session, partner, c.id).length ? [{ c, n: i + 1 }] : []));
     if (out.length !== 1) return out.length ? `🤫 ${out.length} cards sent` : '';
     const who = sentTo(session, partner, out[0].c.id).map((t) => toName(session, t));
     return `🤫 ${clueCardWords(out[0].c, out[0].n - 1)} sent to ${who.join(', ')}`;

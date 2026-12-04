@@ -101,7 +101,7 @@
   const toggle = (card: ClueCard, id: Id): void => toggleRecipient(holder.id, card, recipients(card), id);
   /** The card's latest send that's out now (from here, or 🤫 Send a card…). */
   const sentOf = (card: ClueCard): SentCard | undefined =>
-    [...cardsOut(game, session)].reverse().find((c) => 'clue' in c.content && c.content.clue === holder.id && c.content.card === card.id);
+    [...cardsOut(game, session)].reverse().find((c) => !c.partner && 'clue' in c.content && c.content.clue === holder.id && c.content.card === card.id);
 
   /** Phones get cards, and the buzzer room has all it takes: ↩ Take one back first (the 🪟 card window has no limit). */
   const full = $derived(cardsOn && roomCardsFull(game, session));

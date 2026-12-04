@@ -439,8 +439,10 @@
     const ch = chosen;
     if (preset || kind !== 'saved' || !ch || !sendTo.length) return undefined;
     const want = cleanTo(session, sendTo).map(toKey).sort().join();
+    // (Never a 🤝 partner clue's send: that isn't this card from the tools row, and has no label to name.)
     return listedCards(game, session).find(
       (c) =>
+        !c.partner &&
         ('saved' in c.content ? c.content.saved === ch.saved : 'clue' in c.content && c.content.clue === ch.clue && c.content.card === ch.card) &&
         c.to.map(toKey).sort().join() === want &&
         LASTS_RANK[c.until] >= LASTS_RANK[until],

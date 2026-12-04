@@ -31,6 +31,7 @@ import {
   setRecipients,
   swapParts,
   takeBack,
+  type LegacyPartner,
   wasCopied,
 } from './partner';
 import { buzzIdle, fitCards, hostCards, hostState, newBuzz, partnerAnswerAsk, partnerAnswerId, partnerCards, phoneStatus, sendOf } from './buzz';
@@ -82,9 +83,9 @@ describe('nothing goes to the room until the host sends it', () => {
     const { g, session, s, clue, two } = setup();
     const quiet = () => {
       expect(partnerCards(g, session, { fileBytes: FILE_BYTES, files: {} })).toBeNull();
-      expect(s.sent).toBeUndefined();
+      expect(session.cards).toBeUndefined();
       expect(s.ready).toBeUndefined();
-      expect(filesWanted(g, clue, s, {}, {}, { fileBytes: FILE_BYTES })).toEqual([]);
+      expect(filesWanted(g, clue, session, s, {}, {}, { fileBytes: FILE_BYTES })).toEqual([]);
       expect(told(g, session)).not.toMatch(/xyzzy|plugh|secret-pic|"cards"/);
     };
     quiet();
@@ -118,7 +119,7 @@ describe('nothing goes to the room until the host sends it', () => {
     expect(told(g, session)).not.toMatch(/plugh|secret-pic/);
     // Sending it again by mistake sends nothing new.
     expect(sendCards(session, s, [one], 2000)).toEqual([]);
-    expect(cardSends(s, one.id)).toHaveLength(1);
+    expect(cardSends(session, s, one.id)).toHaveLength(1);
   });
 
   it('a card’s name (the host’s) never goes to the room; renamed once sent, it stays on the phones', () => {
@@ -193,7 +194,7 @@ describe('one send at a time (spec §14.4)', () => {
     setPartner(session, s, 'b', 'wheel');
     sendCards(session, s, [one], 1000);
     sendAgain(session, s, one, 1000);
-    expect(cardSends(s, one.id).map((x) => x.at)).toEqual([1001]);
+    expect(cardSends(session, s, one.id).map((x) => x.at)).toEqual([1001]);
   });
 
   it('📤 Send changes: a new id for whoever was added, the old id kept (smaller) for the rest, never widened', () => {
@@ -217,10 +218,10 @@ describe('one send at a time (spec §14.4)', () => {
     setPartner(session, s, 'b', 'wheel');
     sendCards(session, s, [one, two], 1000);
     sendAgain(session, s, two, 2000);
-    takeBack(s, two.id);
+    takeBack(session, s, two.id);
     expect(partnerCards(g, session, { fileBytes: FILE_BYTES, files: {} })!.map((c) => c.text)).toEqual(['CARD-ONE-xyzzy']);
-    takeBack(s, one.id);
-    expect(s.sent).toBeUndefined();
+    takeBack(session, s, one.id);
+    expect(session.cards).toBeUndefined();
     expect(partnerCards(g, session, { fileBytes: FILE_BYTES, files: {} })).toBeNull();
   });
 
@@ -380,9 +381,15 @@ describe('one person describes to their own team (spec §10.2)', () => {
     s.stage = 'distribute';
     sendCards(session, s, [one], 1000);
     const bad: Session = JSON.parse(JSON.stringify(session));
-    bad.partner!.sent![0].to = [{ seat: 'a', member: 'mZoe' as never }];
+    bad.cards![0].to = [{ seat: 'a', member: 'mZoe' as never }];
     migrateSession(bad, g);
-    expect(bad.partner!.sent).toBeUndefined();
+    expect(bad.cards).toBeUndefined();
+    // (And as an older save kept it, on the partner state.)
+    const old: Session = JSON.parse(JSON.stringify(session));
+    (old.partner as LegacyPartner).sent = [{ card: one.id, to: [{ seat: 'a', member: 'mZoe' as never }], at: 1000, hash: cardHash(one) }];
+    delete old.cards;
+    migrateSession(old, g);
+    expect(old.cards).toBeUndefined();
     const ok: Session = JSON.parse(JSON.stringify(session));
     migrateSession(ok, g);
     expect(partnerCards(g, ok, { fileBytes: FILE_BYTES, files: {} })).toEqual(partnerCards(g, session, { fileBytes: FILE_BYTES, files: {} }));
@@ -429,18 +436,18 @@ describe('a reload uploads only what a press started (spec §15.2)', () => {
     const { g, session, s, clue, two } = setup();
     setPartner(session, s, 'b', 'wheel');
     s.stage = 'distribute';
-    expect(filesWanted(g, clue, s, {}, {}, { fileBytes: FILE_BYTES })).toEqual([]);
+    expect(filesWanted(g, clue, session, s, {}, {}, { fileBytes: FILE_BYTES })).toEqual([]);
     markReady(s, [two.id]);
     expect(s.ready).toEqual([two.id]);
-    expect(s.sent).toBeUndefined();
-    expect(filesWanted(g, clue, s, {}, {}, { fileBytes: FILE_BYTES })).toEqual(['m1']);
+    expect(session.cards).toBeUndefined();
+    expect(filesWanted(g, clue, session, s, {}, {}, { fileBytes: FILE_BYTES })).toEqual(['m1']);
     // Got ready once already (the room cleaned it up since): not again until it's sent.
-    expect(filesWanted(g, clue, s, {}, { m1: HASH }, { fileBytes: FILE_BYTES })).toEqual([]);
+    expect(filesWanted(g, clue, session, s, {}, { m1: HASH }, { fileBytes: FILE_BYTES })).toEqual([]);
     sendCards(session, s, [two], 1000);
-    expect(filesWanted(g, clue, s, {}, { m1: HASH }, { fileBytes: FILE_BYTES })).toEqual(['m1']);
-    expect(filesWanted(g, clue, s, { m1: HASH }, { m1: HASH }, { fileBytes: FILE_BYTES })).toEqual([]);
+    expect(filesWanted(g, clue, session, s, {}, { m1: HASH }, { fileBytes: FILE_BYTES })).toEqual(['m1']);
+    expect(filesWanted(g, clue, session, s, { m1: HASH }, { m1: HASH }, { fileBytes: FILE_BYTES })).toEqual([]);
     // One that was turned down isn't tried again by itself.
-    expect(filesWanted(g, clue, s, {}, {}, { fileBytes: FILE_BYTES }, { m1: 'failed' })).toEqual([]);
+    expect(filesWanted(g, clue, session, s, {}, {}, { fileBytes: FILE_BYTES }, { m1: 'failed' })).toEqual([]);
   });
 
   it('a send saved with the game comes back the same after a reload: the same ids, nothing sent again', () => {
@@ -451,21 +458,22 @@ describe('a reload uploads only what a press started (spec §15.2)', () => {
     const saved: Session = JSON.parse(JSON.stringify(session));
     migrateSession(saved, g);
     expect(partnerCards(g, saved, { fileBytes: FILE_BYTES, files: {} })).toEqual(before);
-    expect(saved.partner!.sent).toHaveLength(1);
+    expect(saved.cards).toHaveLength(1);
   });
 
   it('sends that aren’t well-formed are dropped on load, never widened', () => {
     const { g, session, s, one } = setup();
     setPartner(session, s, 'b', 'wheel');
     const bad: Session = JSON.parse(JSON.stringify(session));
-    bad.partner!.sent = [
+    (bad.partner as LegacyPartner).sent = [
       { card: one.id, to: [], at: 1, hash: cardHash(one) },
       { card: one.id, to: [{ seat: 7 }], at: 2, hash: 'x' } as never,
       { card: one.id, to: [{ seat: 'b' }], at: 3 } as never,
     ];
     bad.partner!.ready = 'all' as never;
     migrateSession(bad, g);
-    expect(bad.partner!.sent).toBeUndefined();
+    expect((bad.partner as LegacyPartner).sent).toBeUndefined();
+    expect(bad.cards).toBeUndefined();
     expect(bad.partner!.ready).toBeUndefined();
     expect(partnerCards(g, bad, { fileBytes: FILE_BYTES, files: {} })).toBeNull();
   });
@@ -479,7 +487,7 @@ describe('a reload uploads only what a press started (spec §15.2)', () => {
     const clue = (edited.rounds[0] as BoardRound).categories[0].clues[1];
     clue.cards = clue.cards!.filter((c) => c.id !== two.id);
     rebaseSession(session, g, edited);
-    expect(session.partner!.sent!.map((x) => x.card)).toEqual([one.id]);
+    expect(session.cards!.map((x) => 'card' in x.content && x.content.card)).toEqual([one.id]);
     expect(session.partner!.ready).toBeUndefined();
   });
 });

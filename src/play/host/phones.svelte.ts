@@ -7,7 +7,7 @@ import { app, toast } from '../../lib/app.svelte';
 import { step } from '../../lib/history.svelte';
 import { clueCardWords, newId, type Id } from '../../lib/model';
 import { currentFinal, currentClueInfo, nameList, playerName, forgetRedo, finalWagerProblems, finalSetWager, wagerFromPhone } from '../../lib/session';
-import { cardId, cardSlides, sentSeats } from '../../lib/partner';
+import { cardSlides, sentSeats } from '../../lib/partner';
 import { phoneCan, syncUploads } from '../../lib/cardfiles.svelte';
 import { cardsOut, listedCards, wireId } from '../../lib/sentcards';
 import { dealHeld, dealtIn } from '../../lib/deals';
@@ -461,9 +461,8 @@ export function createPhones(host: PhonesHost) {
    */
   function roomCardSeen(c: RoomCardSeen): void {
     const r = session.remote;
-    const s = session.partner;
-    // (The partner clue's sends, and the cards out with 🤫 Send a card… or from a tile's panel.)
-    const live = new Set([...(s?.sent ?? []).map((x) => cardId(s!.clue, x)), ...cardsOut(game, session).map(wireId)]);
+    // (The cards out: the partner clue's sends among them, and those sent with 🤫 Send a card… or from a tile's panel.)
+    const live = new Set(cardsOut(game, session).map(wireId));
     if (!phonesOn || !r || !live.size) return;
     // (One card per part of a send counts as the send; the team's line with the describer's card isn't the card.)
     const id = sendOf(c.id);
@@ -734,7 +733,7 @@ export function createPhones(host: PhonesHost) {
   });
   // Who saw which card is forgotten with the cards (the tile closed, or they were all taken back).
   $effect(() => {
-    if (session.remote?.cardsSeen && !session.partner?.sent?.length && !session.cards?.length) untrack(() => session.remote && delete session.remote.cardsSeen);
+    if (session.remote?.cardsSeen && !session.cards?.length) untrack(() => session.remote && delete session.remote.cardsSeen);
   });
   // 🪟 The card window shows its player's cards as they are now (to it alone: never through the viewers' windows).
   $effect(() => {

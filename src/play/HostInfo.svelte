@@ -27,7 +27,6 @@
     toolOnlyClue,
   } from '../lib/session';
   import {
-    cardId,
     cardSends,
     cardSlides,
     finalGoesToLabel,
@@ -121,7 +120,7 @@
     if (st === 'unsent') return '';
     if (st === 'edited') return ' · changed in the editor since it was sent (off the phones)';
     const seen = session.remote?.cardsSeen ?? {};
-    const any = cardSends(pt, card.id).some((x) => (seen[cardId(pt.clue, x)] ?? []).length);
+    const any = cardSends(session, pt, card.id).some((x) => (seen[wireId(x)] ?? []).length);
     return ` · sent to ${sentTo(session, pt, card.id)
       .map((t) => toName(session, t))
       .join(', ')}${st === 'changed' ? ' (changed since)' : ''}${any ? ' · ✓ seen' : ''}`;
@@ -131,7 +130,7 @@
    * it went to from the panel (or 🤫 Send a card…), else who it starts with there (`starts`).
    */
   function heldOut(holder: Id, card: ClueCard, starts: string): string {
-    const c = [...cardsOut(game, session)].reverse().find((x) => 'clue' in x.content && x.content.clue === holder && x.content.card === card.id);
+    const c = [...cardsOut(game, session)].reverse().find((x) => !x.partner && 'clue' in x.content && x.content.clue === holder && x.content.card === card.id);
     if (!c) return `${starts} (when you send it)`;
     // (No phone gets cards: it went to the 🪟 card window.)
     if (!phones) return `${sentToText(session, c.to)} · shown in the 🪟 card window as ${c.label}`;

@@ -46,6 +46,8 @@ import {
 } from './session';
 import { jeopardyGame } from './testgame';
 import { addScreenBeside, newWorld } from './rpg';
+import { addCard, cardSends, sendCards, setPartner } from './partner';
+import { wireId } from './sentcards';
 import {
   addStat,
   counterName,
@@ -1089,6 +1091,43 @@ describe('closing a clue (▦ Done ▶ board) is a step', () => {
     undoAction(session, game);
     expect(session.partner).toEqual(pair);
     expect(session.remote.buzz).toEqual(buzz);
+  });
+
+  it('🤝 a partner clue’s sends: Ctrl+Z of ▦ Done brings them back under the same ids, Ctrl+Y takes them off; ↶ Reopen too', () => {
+    const { game, session, board } = show();
+    const clue = board.categories[0].clues[1];
+    clue.type = 'partner';
+    if (!clue.cards?.length) addCard(clue);
+    const card = clue.cards![0];
+    session.currentPickerId = 'a';
+    openClue(session, { round: 0, cat: 0, row: 1 }, game);
+    setPartner(session, session.partner!, 'b', 'host');
+    // A card out with 🤫 Send a card… stays as it is through all this (it lasts until taken back).
+    session.cards = [{ id: 'q', at: 1, label: 'Card 1', to: [{ seat: 'b' }], content: { slide: { background: {}, elements: [] } }, hash: 'h', until: 'host' }];
+    session.lastCard = 1;
+    sendCards(session, session.partner!, [card], 1000);
+    const ids = () => (session.cards ?? []).map(wireId);
+    const sent = ids();
+    expect(sent).toEqual(['sc:q:1', `pc:${clue.id}:${card.id}:1000`]);
+    closeClue(session, game);
+    expect(ids()).toEqual(['sc:q:1']);
+    undoAction(session, game);
+    expect(ids()).toEqual(sent);
+    expect(cardSends(session, session.partner!, card.id)).toHaveLength(1);
+    redoAction(session, game);
+    expect(ids()).toEqual(['sc:q:1']);
+    // Undo, then Undo's Redo's Undo again: never doubled.
+    undoAction(session, game);
+    redoAction(session, game);
+    undoAction(session, game);
+    expect(ids()).toEqual(sent);
+    closeClue(session, game);
+    expect(reopenClue(session, game, clue.id)).toBe(true);
+    expect(ids()).toEqual(sent);
+    // Opened afresh (put back on the board and picked again), it has sent nothing.
+    backToBoard(session, game, { markUsed: false });
+    openClue(session, { round: 0, cat: 0, row: 1 }, game);
+    expect(ids()).toEqual(['sc:q:1']);
   });
 
   it('an Undo over another clue opened since only puts the tile back; Put back (keep tile) is no step', () => {
