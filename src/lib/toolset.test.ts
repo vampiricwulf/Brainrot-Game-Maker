@@ -1671,9 +1671,14 @@ describe('the plates now (barFields): the round’s own choice, the ticks, and �
     session.madeUp = [{ ...newStatField('Mystery token'), id: 'mu_1', audience: 'sheet', onPlates: true }];
     expect(ids(barFields(game, session))).toEqual(['tix', 'pot', 'mu_1']);
     expect(onPlatesNow(game, session, 'mu_1')).toBe(true);
-    session.shown = { mu_1: false };
+    expect(plateThings(game, session, 'a').map((t) => t.id)).toEqual(['tix', 'mu_1']);
+    // 👁 Hide takes it off, Show puts it back.
+    expect(setShown(game, session, 'mu_1', false)).toBe(true);
+    expect(session.shown).toEqual({ mu_1: false });
     expect(ids(barFields(game, session))).toEqual(['tix', 'pot']);
-    delete session.shown;
+    expect(setShown(game, session, 'mu_1', true)).toBe(true);
+    expect(session.shown).toBeUndefined();
+    expect(ids(barFields(game, session))).toEqual(['tix', 'pot', 'mu_1']);
     board.plates = [];
     expect(barFields(game, session)).toEqual([]);
     expect(onPlatesNow(game, session, 'mu_1')).toBe(false);
