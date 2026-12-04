@@ -30,6 +30,18 @@
   });
   const set = (ev: PeekEvent) => (on = peekAfter(mode, on, ev));
   const hold = $derived(mode === 'hold');
+  /**
+   * Held, pressed: the pointer is captured, so the button moving from under it (its ⚠ Viewers see this coming beside
+   * it, the words it uncovers widening what's before it) doesn't let go of it; letting go of the button does.
+   */
+  function press(e: PointerEvent & { currentTarget: HTMLButtonElement }): void {
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // (No such pointer, as in a synthetic event: it holds as it did.)
+    }
+    set('down');
+  }
 </script>
 
 <span class="peekwrap {cls}">
@@ -41,7 +53,7 @@
     aria-label={what}
     {title}
     data-peek={mode}
-    onpointerdown={hold ? () => set('down') : undefined}
+    onpointerdown={hold ? press : undefined}
     onpointerup={hold ? () => set('up') : undefined}
     onpointerleave={hold ? () => set('leave') : undefined}
     onpointercancel={hold ? () => set('cancel') : undefined}

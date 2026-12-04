@@ -1124,10 +1124,12 @@ try {
     const peekWarn = annCard.locator('[data-peek-warn]');
     await annPeek.hover();
     await page.mouse.down();
+    // (Held a while with the pointer still: the ⚠ and the names coming in move the Peek, and it stays held.)
+    await page.waitForTimeout(400);
     const peeked = (await ringCard.innerText()).replace(/\s+/g, ' ');
     assert(
-      /Cursed ring/.test(peeked) && !peeked.includes('•••') && (await peekWarn.isVisible()),
-      `🫣 Peek held: the ring and its count show on Ann’s card, ⚠ Viewers see this beside it in sight (${peeked})`,
+      /Cursed ring/.test(peeked) && !peeked.includes('•••') && (await peekWarn.isVisible()) && (await annPeek.getAttribute('aria-pressed')) === 'true',
+      `🫣 Peek held: the ring and its count show on Ann’s card, ⚠ Viewers see this beside it in sight, still held after a while (${peeked})`,
     );
     await page.mouse.up();
     assert(

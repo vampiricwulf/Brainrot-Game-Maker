@@ -2613,13 +2613,16 @@ try {
   const peek = finalControlsIn(page).getByRole('button', { name: /Hold to see the wagers/ });
   await peek.hover();
   await page.mouse.down();
+  // (Held a while with the pointer still: the ⚠ coming beside it moves the Peek, and it stays held.)
+  await page.waitForTimeout(400);
   const held = await boxes.evaluateAll((els) => els.map((el) => el.value).join());
+  const stillHeld = await peek.getAttribute('aria-pressed');
   const heldChip = (await statusLineIn(page).locator('[data-viewers]').getAttribute('title')) ?? '';
   await page.mouse.up();
   const after = await boxes.evaluateAll((els) => els.map((el) => el.value).join());
   assert(
-    (await peek.innerText()) === '🫣 Peek' && held === '0,0,0' && after === ',,',
-    `holding 🫣 Peek shows the typed wagers, letting go hides them (${held} / ${after})`,
+    (await peek.innerText()) === '🫣 Peek' && stillHeld === 'true' && held === '0,0,0' && after === ',,',
+    `holding 🫣 Peek shows the typed wagers, still after a while, letting go hides them (${stillHeld}: ${held} / ${after})`,
   );
   assert(heldChip.includes('🫣 Peeking'), `while it's held the status line's ⚠ Viewers see this says so (${heldChip})`);
   assert((await page.locator('.stage .score-area .tick').count()) === 3 && ticks < 3, 'a ✔ shows on each plate once that wager is in');
