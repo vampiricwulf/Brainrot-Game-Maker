@@ -1175,6 +1175,27 @@ try {
   );
   setState({ wager: null });
   await big(cat).getByText('Cat').waitFor();
+  // An answer that got there, its reply lost with the connection, and the answers locked while the phone reconnects:
+  // the phone says it's in, never "Not sent: the answers closed…", and doesn't send it again.
+  setState({ clue: { text: 'Q10' }, answers: { id: 'c10', open: true, seats: [{ id: 'c' }] } });
+  await cat.locator('#answer-in').waitFor();
+  const heardC10 = host.got.length;
+  routes = catTap2.routes.length;
+  catTap2.deafen();
+  await cat.locator('#answer-in').fill('Saturn');
+  await cat.locator('#answer-send').click();
+  await host.wait((m) => host.got.indexOf(m) >= heardC10 && m.t === 'answer' && m.id === 'c10' && m.text === 'Saturn', 'Cat’s answer, its reply lost');
+  setState({ answers: { id: 'c10', open: false, seats: [{ id: 'c', got: 1 }] } });
+  await until(() => catTap2.routes.length !== routes, { timeout: 10_000, every: 250 });
+  await big(cat).getByText('Answers locked').waitFor();
+  await small(cat).getByText('Yours: “Saturn”').waitFor();
+  await sleep(500);
+  assert(
+    (await small(cat).innerText()) === 'Yours: “Saturn”' && host.got.slice(heardC10).filter((m) => m.t === 'answer' && m.id === 'c10').length === 1,
+    `an answer that got there, the answers locked while the phone reconnected: “Yours: “Saturn””, not “Not sent…”, and sent once (${await small(cat).innerText()})`,
+  );
+  setState({ clue: null, answers: null });
+  await big(cat).getByText('Cat').waitFor();
 
   // The Final's wagers: once Ann's is in, her phone says whom the question waits on (names only, never amounts); the
   // last one missing is told everyone's waiting on theirs.

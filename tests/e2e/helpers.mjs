@@ -821,8 +821,9 @@ export const leaveAnswer = (page) => confirmStrip(page).getByRole('button', { na
  * A page's WebSocket (a phone's, or the host's), passed through Playwright: `delay` ms each way (a slow network), when
  * each buzz reached the server (`sent`), when each armed view reached the page (`armedAt`), and `rewrite` to change a
  * buzz on its way. `drop()` cuts the connection (both ends see it close), `stall()` makes it go silent without closing
- * (a phone asleep in the background), and `blocked` turns new connections away (the network is down). Each of `routes`
- * notes the code the server closed it with (`closed`).
+ * (a phone asleep in the background), `deafen()` lets what the page sends through but nothing back (the replies lost
+ * with a dying connection), and `blocked` turns new connections away (the network is down). Each of `routes` notes the
+ * code the server closed it with (`closed`).
  * @param {Page} page
  */
 export async function tap(page) {
@@ -834,10 +835,11 @@ export async function tap(page) {
     r.server.close().catch(() => {});
   };
   t.stall = () => (t.routes.at(-1).dead = true);
+  t.deafen = () => (t.routes.at(-1).deaf = true);
   await page.routeWebSocket(/\/ws\//, (ws) => {
     if (t.blocked) return void ws.close({ code: 1011, reason: 'offline' }).catch(() => {});
     const server = ws.connectToServer();
-    const route = { ws, server, dead: false, closed: 0 };
+    const route = { ws, server, dead: false, deaf: false, closed: 0 };
     t.routes.push(route);
     server.onClose((code, reason) => {
       route.closed = code;
@@ -858,7 +860,7 @@ export async function tap(page) {
     });
     server.onMessage((m) =>
       later(() => {
-        if (route.dead) return;
+        if (route.dead || route.deaf) return;
         const j = JSON.parse(String(m));
         if (j.t === 'view' && j.view.phase === 'armed') t.armedAt[j.view.armId] ??= Date.now();
         ws.send(m);

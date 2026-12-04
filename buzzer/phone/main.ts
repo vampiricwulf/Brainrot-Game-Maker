@@ -993,9 +993,9 @@ const answerSeen = (a: PhoneView['answer']): string => (a ? JSON.stringify([a.te
 
 /**
  * Back in the seat on a new connection with a wager or an answer the room never answered: it goes again once, if its
- * round is still open and nothing newer is in. Already there (the view shows it as this phone's): "📨 Sent". Someone
- * else's newer one in (a teammate's, the host's): not sent, and the line says what's in. Its round closed meanwhile:
- * "Not sent: the wagers closed while you were reconnecting" on the buzzer.
+ * round is still open and nothing newer is in. Already there (the view shows it as this phone's, its round open or
+ * closed since): "📨 Sent". Someone else's newer one in (a teammate's, the host's): not sent, and the line says what's
+ * in. Not there and its round closed meanwhile: "Not sent: the wagers closed while you were reconnecting" on the buzzer.
  */
 function resendPending(v: PhoneView): void {
   if (!connected) return;
@@ -1006,10 +1006,10 @@ function resendPending(v: PhoneView): void {
     wagerSending = wagerAgain = false;
     if (pw.seat !== seatId) {
       // (Another seat now: nothing of the old one's goes.)
+    } else if (w?.mine && w.id === pw.id && w.amount === pw.amount && !w.host && (!w.by || !!w.byYou)) {
+      // It got there (also when its round closed meanwhile: the room had it before).
     } else if (!w?.mine || w.id !== pw.id || !w.open) lostSend = { id: pw.id, text: 'Not sent: the wagers closed while you were reconnecting' };
-    else if (w.amount === pw.amount && !w.host && (!w.by || !!w.byYou)) {
-      // It got there.
-    } else if (wagerSeen(w) === pw.seen) {
+    else if (wagerSeen(w) === pw.seen) {
       send({ t: 'wager', id: pw.id, amount: pw.amount });
       pendingWager = { ...pw, on: ws };
       wagerSending = wagerAgain = true;
@@ -1024,10 +1024,16 @@ function resendPending(v: PhoneView): void {
     if (pa.pick) answerTap = '';
     if (pa.seat !== seatId) {
       // (Another seat now.)
+    } else if (
+      a?.mine &&
+      a.id === pa.id &&
+      (pa.pick ? a.pick === pa.pick : a.text !== undefined && sameAnswer(pa.text ?? '', a.text)) &&
+      !a.auto &&
+      (!a.by || !!a.byYou)
+    ) {
+      // It got there (also when its round closed meanwhile).
     } else if (!a?.mine || a.id !== pa.id || !a.open) lostSend = { id: pa.id, text: 'Not sent: the answers closed while you were reconnecting' };
-    else if ((pa.pick ? a.pick === pa.pick : a.text !== undefined && sameAnswer(pa.text ?? '', a.text)) && !a.auto && (!a.by || !!a.byYou)) {
-      // It got there.
-    } else if (answerSeen(a) === pa.seen) {
+    else if (answerSeen(a) === pa.seen) {
       if (pa.pick) answerTap = pa.pick;
       sendAnswer({ t: 'answer', id: pa.id, ...(pa.pick ? { pick: pa.pick } : { text: pa.text }) }, 'own');
       pendingAnswer = { ...pa, on: ws };
