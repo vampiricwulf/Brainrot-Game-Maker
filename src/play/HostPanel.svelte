@@ -1182,12 +1182,13 @@
     if (partnerFold && (selected.length || handGiven)) untrack(() => (otherFor = partnerPlay));
   });
   /**
-   * The Amount row is open: on the board once a player is picked (or ± Adjust score), in one window in an RPG or
-   * board-game round once opened or with points waiting (roundFold), in a partner clue as above.
+   * The Amount row is open: on the board or in a slides round once a player is picked (or ± Adjust score), so a rules or
+   * break slide stays clean; in one window in an RPG or board-game round once opened or with points waiting (roundFold),
+   * in a partner clue as above.
    */
   const showAward = $derived(
     scoring &&
-      (session.phase === 'board'
+      (session.phase === 'board' || session.phase === 'slides'
         ? !!selected.length || adjust
         : roundFold
           ? adjust || amount != null || amountKeys

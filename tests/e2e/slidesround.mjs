@@ -26,6 +26,7 @@ import {
   launchChromium,
   section,
   awardRowIn,
+  playerRowsIn,
   confirmStrip,
   finalControlsIn,
   hostPanelIn,
@@ -191,8 +192,8 @@ try {
   );
   await page.keyboard.press('Shift+N');
   await stage.locator('[data-slide="1"]').waitFor();
-  // H, H: the keys come back to a button the app picked (the main button: a slides round's status line has no ⏱️ Start).
-  // Space and Enter there press nothing (no slide goes on, no countdown starts).
+  // H, H: the keys come back to a button the app picked (a slides round's status line has no ⏱️ Start; with its players'
+  // row, a player's chip). Space and Enter there start nothing: no slide goes on, no countdown starts.
   await page.keyboard.press('h');
   await hostPanelIn(page).waitFor({ state: 'detached' });
   await page.keyboard.press('h');
@@ -214,6 +215,35 @@ try {
   await stage.locator('[data-slide="1"]').click();
   await stage.locator('[data-slide="2"]').waitFor();
   assert(true, 'and with the mouse: ◀ Slide, and a click on the stage for the next');
+  // A slides round gives points (a debate, a drawing contest): the players' row is there and the Amount row stays folded
+  // until a number is pressed; then the points typed and Enter give them, with a pop on stream as on the board, and the
+  // stage keeps its size (one window, 1280×720).
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const stageH = () => stage.locator('.stage').evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  await page.waitForTimeout(300);
+  const slideH = await stageH();
+  assert(
+    (await playerRowsIn(page).count()) === 2 && (await awardRowIn(page).count()) === 0,
+    'a slides round: the players’ row shows, the Amount row folded (a rules slide stays clean)',
+  );
+  await statusLineIn(page).click({ position: { x: 4, y: 4 } });
+  await page.keyboard.press('1');
+  await awardRowIn(page).waitFor();
+  await awardRowIn(page).locator('input').fill('300');
+  await awardRowIn(page).locator('input').press('Enter');
+  await playerRowsIn(page).nth(0).locator('.score', { hasText: '$300' }).waitFor();
+  await stage.locator('.pop', { hasText: '$300' }).first().waitFor();
+  assert(
+    (await stageH()) === slideH && (await stage.locator('[data-slide="2"]').count()) === 1,
+    `1, then 300 and Enter, gives player 1 $300 with a pop on stream, the slide and the stage’s size as they were (${slideH} → ${await stageH()} px)`,
+  );
+  // (Taken back, and nobody picked: the rest goes on as before.)
+  await statusLineIn(page).click({ position: { x: 4, y: 4 } });
+  await page.keyboard.press('Control+z');
+  await playerRowsIn(page).nth(0).locator('.score', { hasText: '$0' }).waitFor();
+  if (await awardRowIn(page).count()) await page.keyboard.press('1');
+  await awardRowIn(page).waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 1400, height: 900 });
   if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/slides-host.png` });
   await page.getByRole('button', { name: 'Next round ▶' }).first().waitFor();
   assert(true, 'on the last slide the main button is Next round ▶');

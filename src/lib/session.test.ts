@@ -726,9 +726,12 @@ describe('the Players dialog in the history', () => {
 });
 
 describe('host panel rules', () => {
-  it('opens the award row everywhere but the Daily Double splash, a Final and the end screen', () => {
+  it('opens the award row everywhere but the Daily Double splash, a Final and the end screen (a slides round too)', () => {
     const { game, session } = setup();
     expect(awardOpen(session)).toBe(true);
+    session.phase = 'slides';
+    expect(awardOpen(session)).toBe(true);
+    session.phase = 'board';
     const ref = { round: 0, cat: 0, row: 0 };
     board(game, 0).categories[0].clues[0].type = 'dailyDouble';
     openClue(session, ref, game);

@@ -6065,6 +6065,8 @@
             break;
           }
         }
+        // A slides round with nobody picked: Enter gives nothing and says nothing (a rules slide never asks about points).
+        if (session.phase === 'slides' && !selected.length) break;
         // Only where the award row is up (not on the Daily Double splash, the final reveals or the end screen). A Daily
         // Double's question with nobody selected (its player's number pressed again lets them go): Enter judges its player,
         // the only one who can answer it, so "1, Enter" works as on any clue.

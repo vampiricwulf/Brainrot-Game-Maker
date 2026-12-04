@@ -736,11 +736,12 @@ export function toggleReveal(session: Session): void {
 
 /**
  * The host panel's award row is up: not on a Daily Double splash or a partner clue's PARTNER UP!, in a Final (its wagers
- * and reveals score it) or on the end screen.
+ * and reveals score it) or on the end screen. A slides round gives points too (a debate, a drawing contest), its row
+ * folded until a player is picked.
  */
 export function awardOpen(session: Session): boolean {
   if (session.phase === 'clue') return !ownPlayers(session)?.setup;
-  return session.phase === 'board' || session.phase === 'rpg' || session.phase === 'boardgame' || session.phase === 'tiebreaker';
+  return session.phase === 'board' || session.phase === 'slides' || session.phase === 'rpg' || session.phase === 'boardgame' || session.phase === 'tiebreaker';
 }
 
 /**

@@ -22,6 +22,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 **Phones show each player's tokens and stats** when the game has any they may see: a line on the phone and a **Your tokens** list, with the game's own tokens under "The game". A new **🔒 Only its holder** setting shows a token on its holder's phone and to you, nobody else. When a game has one and seats aren't locked, the host panel suggests **🔒 Lock seats** so players can't switch seats and peek (25a99ed3).
 - 📝 **In one window, a ✍ clue's or the Final's waiting host notes have a 🫣 Peek:** hold it to read them before the answer is up (viewers see them too while you hold it) (e437388f).
 - In the Final's reveals, `Enter` judges the spotlit player right and `Shift+Enter` wrong (`C` / `X` still work), in the check too; right after their answer or wager goes up (or you spotlight them) it asks for a second press, naming only the player.
+- A slides round can give points: pick a player and type an amount, as on a board (debates, drawing contests). The points row stays folded until you press a player's number, so intro and break slides stay clean, and nothing asks about points on a slide.
 
 ### Changed
 

@@ -207,6 +207,9 @@ describe('the blue button in every moment (1.3)', () => {
     s.slide = 1;
     expect(said(mainStep(ctx(g, s)))).toBe('Next round ▶ · N · enterIsNext');
     expect(leftNow(ctx(g, s), mainStep(ctx(g, s))!)).toEqual([]);
+    // (A slides round gives points too: a player picked with none given never asks, on a slide or at its last.)
+    const picked = ctx(g, s, { selected: ['a'], amount: 200 });
+    expect([leftNow(picked, mainStep(picked)!), leftNow(picked, st)]).toEqual([[], []]);
   });
 
   it('a clue: its slides, 👁 Reveal answer, then ▦ Done ▶ board, with N as its key', () => {
