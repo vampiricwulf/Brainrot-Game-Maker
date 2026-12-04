@@ -1966,11 +1966,13 @@ function renderBuzz(v: PhoneView): void {
       wager.amount !== undefined ? `${yours}: ${money(wager.amount, sym)} · say your answer` : 'Say your answer',
     ];
   } else if (wager?.mine) {
-    // Locked: the question is up (the Final).
+    // Locked: the question is up (the Final). In its reveals, with no answer of this seat's (phones' answers off, or a
+    // room opened after the question), how it went over the wager ("✔ Right! +$1,000"), green or red.
     const yours = team ? 'Your team’s wager' : 'Your wager';
+    const fin = judged && r?.kind === 'final' ? judged : null;
     [cls, big, small] = [
-      'off',
-      'Wager locked',
+      fin ? fin[0] : 'off',
+      fin ? fin[1] : 'Wager locked',
       wager.amount !== undefined
         ? `${yours}: ${money(wager.amount, sym)}`
         : wager.hidden

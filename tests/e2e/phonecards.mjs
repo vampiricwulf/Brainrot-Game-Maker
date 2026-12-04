@@ -1423,6 +1423,16 @@ try {
     finalLocked.small === 'Your wager: 300 · Yours: “Neil Armstrong”' && finalLocked.keys === 'cover',
     `the Final’s answer up: over the card “Answers locked” with the wager and the answer, the keys on its Click to see (${JSON.stringify(finalLocked)})`,
   );
+  // The reveals: Ann has no answer to show (she answers out loud), and how it went shows over her card, green, over her
+  // wager (not “Wager locked” while her phone buzzes); with the result gone, “Wager locked” again.
+  hostState({ results: { a: { kind: 'final', key: 'final:fin1:1', right: true, delta: 500 } } });
+  await ann.locator('#card-status.right #card-status-big').getByText('✔ Right! +⁠500', { exact: true }).waitFor();
+  assert(
+    (await ann.locator('#card-status-small').innerText()) === 'Your wager: 500',
+    'the Final’s reveal with no answer of hers: “✔ Right! +500” (green) over her card, her wager under it',
+  );
+  hostState({ results: undefined });
+  await ann.locator('#card-status-big').getByText('Wager locked', { exact: true }).waitFor();
   // A Daily Double's question up (the buzzers stay out): over Ann's “You're answering!” and over the card in Cat's
   // buzzer's place, as on any clue; a long one fits on a small phone, a big one and one on its side, nothing sideways.
   const ddQuestion = 'This meme dog, a Shiba Inu with a sideways look, became a coin, a hundred stickers and a word. '.repeat(3) + 'Name it.';
@@ -1475,11 +1485,11 @@ try {
   await cat.setViewportSize({ width: 1280, height: 800 });
   // The end: where you came is said as one sentence.
   hostState({ over: true, wager: null, answers: null, clue: null, cards: null, status: undefined });
-  await big(ann).getByText('You came 1st').waitFor();
+  await big(ann).getByText('You came 1st of 3', { exact: true }).waitFor();
   const came = { live: await ann.locator('#live').textContent(), name: await ann.locator('#buzz').getAttribute('aria-label') };
   assert(
-    came.live === 'You came 1st with 4,321 🎉.' && came.name === came.live,
-    `the end: “You came 1st with 4,321 🎉.”, one sentence (${JSON.stringify(came)})`,
+    came.live === 'You came 1st of 3 with 4,321 🎉.' && came.name === came.live,
+    `the end: “You came 1st of 3 with 4,321 🎉.”, one sentence (${JSON.stringify(came)})`,
   );
 
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
