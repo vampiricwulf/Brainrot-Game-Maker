@@ -16,7 +16,7 @@
   import type { StageItem } from './host/stagemenu';
   import { VERBS } from './host/verbs';
   import { leaveResultsAsk } from './host/nextgame';
-  import { notesShowNow } from './host/hostnotes';
+  import { askedNotes, clueNotes, finalNotes, notesShowNow } from './host/hostnotes';
   import { justShown } from './host/guard';
   import { focusMain } from './host/focus';
   import GoOnCheck from './host/GoOnCheck.svelte';
@@ -38,6 +38,7 @@
     isBoardGame,
     typedPoints,
     wholePoints,
+    type AskedQuestion,
     type Game,
     type Session,
   } from '../lib/model';
@@ -167,6 +168,9 @@
     ongotoround,
     onbackfromfinal,
     everyone = false,
+    askTyped = null,
+    onaskjudge = () => {},
+    onaskjudgeall,
     choicesNote = '',
     answerPhones = [],
     onanswerjudge = () => {},
@@ -325,6 +329,11 @@
     onbackfromfinal: () => void;
     /** A ✍ clue: everyone answers on their phone (AnswersHost). */
     everyone?: boolean;
+    /** A ✍ question pop-up up whose players type their answer on their phones: its answers go under its box. */
+    askTyped?: AskedQuestion | null;
+    /** ✔ / ✘ on one of its typed answers, and ✔ Judge all of its multiple choice (none: no Judge all). */
+    onaskjudge?: (playerId: string, sign: 1 | -1) => void;
+    onaskjudgeall?: () => void;
     /** The players with a phone connected now. */
     answerPhones?: string[];
     /** A ✍ clue's (or a typed Final's) multiple choices that the buzzer server can't show on phones (an older one): why they type. */
@@ -1689,7 +1698,7 @@
       >
       <!-- (A ✍ clue's once its answer is up, as the Final's: the notes may give it away while the players write theirs.
            Till then a held 🫣 Peek reads them, and they're nowhere in the page while it isn't held.) -->
-      {#if info.clue.hostNotes && !dual}{#if notesShowNow(session, everyone)}<span
+      {#if info.clue.hostNotes && !dual}{#if notesShowNow(clueNotes(session, everyone))}<span
             class="notes"
             title="Host notes (viewers can see them in this window): {info.clue.hostNotes}">📝 {info.clue.hostNotes}</span
           >{:else}{@render notesPeek(info.clue.hostNotes)}{/if}{/if}
@@ -1704,7 +1713,7 @@
         <span class="muted say" title={step} use:tinyCut={step}>{step}</span>
       {/if}
       <!-- (Once its answer is up: the notes may give it away while the players are still writing theirs.) -->
-      {#if finalRound?.hostNotes?.trim() && !dual && !session.intro}{#if notesShowNow(session, false)}<span
+      {#if finalRound?.hostNotes?.trim() && !dual && !session.intro}{#if notesShowNow(finalNotes(session))}<span
             class="notes"
             title="Host notes (viewers can see them in this window): {finalRound.hostNotes}">📝 {finalRound.hostNotes}</span
           >{:else}{@render notesPeek(finalRound.hostNotes)}{/if}{/if}
@@ -1749,6 +1758,12 @@
       <span class="muted say" title={said} use:tinyCut={said}>{said}</span>
       <span class="muted hint" title={touchScreen.on ? 'Tap a score to fix it' : 'Click a score to fix it'} use:tinyCut>· {clickWord()} a score to fix it</span>
     {/if}
+    <!-- A question pop-up's notes, by the one rule: at once, or (typed on the phones) once its answer is up. -->
+    {#if popQ?.q.hostNotes?.trim() && !dual}{#if notesShowNow(askedNotes(popQ, !!askTyped))}<span
+          class="notes"
+          data-asked-notes
+          title="Host notes (viewers can see them in this window): {popQ.q.hostNotes}">📝 {popQ.q.hostNotes}</span
+        >{:else}{@render notesPeek(popQ.q.hostNotes)}{/if}{/if}
     {#if viewersSee.length}
       <!-- One window: the boxes open say viewers can read them (a card's name, never what's on it; the wager as it's
            typed): one chip, always in view, its whole sentence in its tooltip and for screen readers. -->
@@ -2043,7 +2058,28 @@
   <!-- What this moment needs (it changes) on the left; the one main button in the NEXT cell on the right. -->
   <!-- The tool on the stage's box (its spin or roll, what it came to, its score cards): on top, but a board game's own
        dice or wheel under its turn box, and in an RPG round beside the pad, with the object's card. -->
-  {#snippet toolBox()}<ToolsControls {game} {session} {selected} {dual} onclose={oncloseoverlay} ring={goon?.ring === 'toolslot'} />{/snippet}
+  {#snippet toolBox()}<ToolsControls {game} {session} {selected} {dual} onclose={oncloseoverlay} ring={goon?.ring === 'toolslot'} />
+    <!-- A ✍ question pop-up's typed answers, under its box (nothing over it). -->
+    {#if askTyped && !app.live.overlay}
+      {@const a = askTyped}
+      {@const ans = session.remote?.answers?.id === answerRoundId(session, askTag(a)) ? session.remote.answers : undefined}
+      <AnswersHost
+        {session}
+        {dual}
+        players={session.players.filter((p) => !a.who?.length || a.who.includes(p.id)).map((p) => p.id)}
+        answers={ans?.seats ?? {}}
+        clueId={askTag(a)}
+        phones={answerPhones}
+        {teams}
+        open={!a.revealed && !ans?.locked}
+        onjudge={onaskjudge}
+        choices={usableChoices(a.q.choices)}
+        note={choicesNote}
+        onjudgeall={onaskjudgeall}
+        worth={formatPoints(Math.abs(amount ?? a.value ?? 0), sym)}
+        loses={missFree ? formatPoints(0, sym) : ''}
+      />
+    {/if}{/snippet}
 
   <div class="act">
     <!-- (data-more while its rows scroll on below its foot: see .action's cue.) -->

@@ -183,6 +183,7 @@
   import { WALL_MOST } from './stagefit';
   import {
     answerRoundId,
+    askedTyped,
     buzzArm,
     buzzClueOpened,
     buzzDone,
@@ -1761,6 +1762,48 @@
     if (quiet) for (const e of events) e.quiet = quiet;
   }
 
+  /**
+   * A ✍ question pop-up's ✔ Judge all: who it would mark now, by the choice marked ✔ Right, once its answer is up or its
+   * answers are locked, someone left to judge (else null).
+   */
+  function askJudgeAllNow(): { right: string[]; wrong: string[] } | null {
+    const a = askTyped;
+    const ans = a ? session.remote?.answers : undefined;
+    if (!a || !ans || ans.id !== answerRoundId(session, askTag(a)) || !(a.revealed || ans.locked)) return null;
+    const tag = askTag(a);
+    const judged = Object.fromEntries(session.scoreLog.filter((e) => !e.undone && e.clueId === tag && e.ts >= a.at).map((e) => [e.playerId, true]));
+    const who = session.players.filter((p) => !a.who?.length || a.who.includes(p.id)).map((p) => p.id);
+    const plan = judgeAllPlan(who, ans.seats, usableChoices(a.q.choices), judged);
+    return plan.right.length || plan.wrong.length ? plan : null;
+  }
+
+  /** ✔ Judge all on a ✍ question pop-up: each right one ✔ at its worth (and its 🎁), each wrong one ✘, in one step. */
+  function askJudgeAll(): void {
+    const a = askTyped;
+    const plan = askJudgeAllNow();
+    if (!a || !plan) return;
+    const amt = amount ?? a.value ?? 0;
+    if (!amt) return hint('Enter an amount first');
+    const batch = newId();
+    const right = scoreInto(1, plan.right, amt, batch);
+    giveRewards(right, a.at);
+    const wrong = scoreInto(-1, plan.wrong, amt, batch, !missCounts(-1, 'wrong', missesFreeNow(game, session)));
+    const events = [...right, ...wrong];
+    quietAsked(a, events);
+    if (!events.length) return;
+    playCue(app.live, game, right.length ? 'right' : 'wrong');
+    for (const [list, v] of [
+      [right, 'right'],
+      [wrong, 'wrong'],
+    ] as const)
+      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v, liveGame(game, session), session)) pop(p);
+    for (const e of events)
+      announce(
+        `${playerName(session, e.playerId)} ${e.delta > 0 ? '+' : ''}${formatPoints(e.delta, sym)}, now ${formatPoints(score(session, e.playerId), sym)}`,
+      );
+    selected = [];
+  }
+
   /** Who ✔ Judge all would mark now: a ✍ multiple-choice clue's answers locked, someone left to judge (else null). */
   function judgeAllNow(): { right: string[]; wrong: string[] } | null {
     const ans = everyone && info ? session.remote?.answers : undefined;
@@ -1886,6 +1929,17 @@
       info.clue.type === 'standard' &&
       ((!!remote.code && roomHasAnswers()) || session.remote?.answers?.id === answerRoundId(session, info.clue.id)),
   );
+  /**
+   * A ✍ question pop-up with phone buzzers: who answers it types theirs on their phone (in a board, RPG, board game or
+   * slides round: over a clue, the Final or the tiebreaker it plays out loud). With a room that takes answers; once taken
+   * for it, through a reload too.
+   */
+  const askTyped = $derived.by(() => {
+    const a = askedTyped(session);
+    return a && buzzerOn(game.settings) && ((!!remote.code && roomHasAnswers()) || session.remote?.answers?.id === answerRoundId(session, askTag(a)))
+      ? a
+      : null;
+  });
   const finalRound = $derived(currentFinal(session, game));
   /** The Final: players type their answer on their phone (with a room that takes answers; once begun, through a reload too). */
   const finalTyped = $derived(
@@ -2191,6 +2245,9 @@
     },
     get everyone() {
       return everyone;
+    },
+    get askTyped() {
+      return askTyped;
     },
     get finalRound() {
       return finalRound;
@@ -7412,6 +7469,13 @@
         onundo={doUndo}
         onredo={doRedo}
         {everyone}
+        {askTyped}
+        onaskjudge={(id, sign) => {
+          const a = askedUp(session);
+          // (At its worth: a verdict, as ✔ / ✘ on a clue's typed answer.)
+          if (a) award(sign, [id], amount ?? a.value ?? 0, true, amount == null || amount === a.value);
+        }}
+        onaskjudgeall={askJudgeAllNow() ? askJudgeAll : undefined}
         {choicesNote}
         onanswerjudgeall={() => (judgeAll(), answersJudged())}
         onanswerwall={answerWallSet}

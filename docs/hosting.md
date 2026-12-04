@@ -76,8 +76,8 @@ or parts to the players yourself. That works, but it's only a note, with two fix
 In two-window mode, **📺 Open it now** (or **Start game**) opens the audience window. Click it once so it can play sound.
 
 > **Single window shows viewers everything on screen**, including the players' typed answers once the answer is up, and
-> host notes (a hidden object goes by "🙈 Hidden object", never its name; a ✍ clue's and the Final's notes wait until
-> the answer is up: hold their 📝 🫣 Peek to read them before then). A Final wager you type shows as dots, and its
+> host notes (a hidden object goes by "🙈 Hidden object", never its name; a ✍ clue's, a ✍ question pop-up's and the Final's notes
+> wait until the answer is up: hold their 📝 🫣 Peek to read them before then). A Final wager you type shows as dots, and its
 > box is empty once it's in (hold 🫣 Peek to check them: viewers see them while you hold it). A player's card keeps a 🔒
 > token's or stat's name and value off it but while you hold its 🫣 Peek. Every 🫣 Peek is like that: what it uncovers
 > is on stream while it's on, and the ⚠ Viewers see this chip lights. So **you don't see the answers before you
@@ -539,7 +539,12 @@ they stand ("2nd of 3 · $400 behind", from the scores on stream; all game, the 
 says whom the question still waits on ("Waiting on Cat…", names only), and the last one missing is told "Everyone's
 waiting on your wager". In a Final they type their answer too, and once their answer is in (there or on a ✍ clue, not
 multiple choice) their phone says whom the answers still wait on, the same way (only players with a phone: not one who answers out loud). Once you judge it in the reveals their phone says
-how it went ("✔ Right! +$1,200"). The same line, in green or red, shows on a ✍ clue's phones as you judge each answer,
+how it went ("✔ Right! +$1,200"). A question pop-up (❓ Ask a question on an object, a space or a wheel slice) whose button
+has ✍ Everyone answers is typed on the phones the same way, in a board, RPG, board game or slides round: its question
+and what asked it ("? (secret)" for a secret space) and its worth on each phone, the answer box only on Whoever set it
+off's phone when its Who answers says so, its answers under its box in the panel (✔ / ✘ on each, ✔ Judge all for multiple
+choice), and each landing its own empty box; over an open clue, the Final or the tiebreaker it's answered out loud.
+The same line, in green or red, shows on a ✍ clue's phones as you judge each answer,
 and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"), on a Daily Double's
 phone once you mark it ("✔ Right! +$1,000" over "Your Daily Double"), and on a partner clue's phones, each with their
 own share ("✔ Got it! +$200"); an Undo takes it off the phone again. Every ruling shows the same way: the newest one

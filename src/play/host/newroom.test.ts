@@ -12,6 +12,14 @@ describe('📱 Start a new room: what the session keeps of the last one', () => 
     expect(now).toEqual({ ...room, armId: 4, answers });
   });
 
+  it('a question pop-up’s and the tiebreaker’s typed answers come along too (their own rounds)', () => {
+    for (const id of ['ask:q1@k', 'tb@1700000000000@k']) {
+      const answers = { id, seats: { p1: { text: 'A piano', n: 1 } } };
+      const was: Session['remote'] = { code: 'OLDR', hostToken: 'tok1', base: room.base, armId: 1, answers };
+      expect(newRoomRemote(was, room, 2)).toEqual({ ...room, armId: 2, answers });
+    }
+  });
+
   it('nothing else of the last room: the new room’s code and token, no 🔒, files or buzzers', () => {
     const was: Session['remote'] = {
       code: 'OLDR',

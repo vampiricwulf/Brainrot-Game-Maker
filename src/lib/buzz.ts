@@ -46,6 +46,7 @@ import {
   type SlideElement,
   type TextEl,
   type Reveals,
+  type AskedQuestion,
 } from './model';
 import {
   cardHash,
@@ -95,6 +96,9 @@ import {
   tiebreakHolds,
   tiedForFirst,
   wagerFromPhone,
+  askedSlide,
+  askedUp,
+  askTag,
 } from './session';
 
 export interface BuzzState {
@@ -884,6 +888,48 @@ export function everyoneAnswerAsk(game: Game, session: Session, opts: { choices?
   };
 }
 
+/** The phases a question pop-up is typed on phones in: over a clue, the Final or the tiebreaker it plays out loud. */
+const ASK_TYPED_IN = new Set(['board', 'rpg', 'boardgame', 'slides']);
+
+/**
+ * The question pop-up up now, when its players type their answer on their phones (✍ Everyone answers on its button),
+ * else null: in a board, RPG, board game or slides round only. Over an open clue, the Final or the tiebreaker it plays
+ * out loud (only one answer round is open at a time).
+ */
+export function askedTyped(session: Session): AskedQuestion | null {
+  const a = askedUp(session);
+  return a?.q.everyone && ASK_TYPED_IN.has(session.phase) ? a : null;
+}
+
+/**
+ * A ✍ question pop-up's answers phones may send now (HostState.answers), or null without one: as a ✍ clue's
+ * (everyoneAnswerAsk), its own round per firing (`ask:<id>`, so a second landing on the same space starts empty), the
+ * seats Who answers says (whoever set it off, else every player), open until its answer is up, each judged one closed
+ * with its verdict. `choices`: its usable multiple choices, their words only.
+ */
+export function askedAnswerAsk(game: Game, session: Session, opts: { choices?: boolean } = {}): AnswerAsk | null {
+  const asked = askedTyped(session);
+  if (!asked) return null;
+  const tag = askTag(asked);
+  const id = answerRoundId(session, tag);
+  const mine = session.remote?.answers?.id === id ? session.remote.answers : undefined;
+  const got = mine?.seats ?? {};
+  const choices = opts.choices ? usableChoices(asked.q.choices).map(({ id, text }) => ({ id, text })) : [];
+  const marks = lastVerdicts(session, tag, asked.at);
+  const who = asked.who?.length ? session.players.filter((p) => asked.who!.includes(p.id)) : session.players;
+  return {
+    id,
+    open: !asked.revealed && !mine?.locked,
+    seats: who.map((p) => ({
+      id: p.id,
+      ...(got[p.id] ? { got: got[p.id].n } : {}),
+      ...(marks[p.id] ? { closed: true as const, verdict: marks[p.id] } : {}),
+    })),
+    ...(choices.length ? { choices } : {}),
+    autoSend: true,
+  };
+}
+
 /**
  * The Final's answers phones may send (HostState.answers), or null: with typing on (FinalRound.phoneAnswersOff not set),
  * every player in it, open from the question until the answer shows (FinalState.answersLocked), then closed through the
@@ -1297,13 +1343,18 @@ export function hostState(
   const onClue = !!info || (session.phase === 'clue' && !!session.partner);
   // The Final's question goes along with its answers (never on the wager screen: there are none asked then).
   const fin = session.phase === 'final' && extra.answers ? currentFinal(session, game) : undefined;
+  // A ✍ question pop-up's question goes along with its answers: who asked it (a secret space quietly) and its worth.
+  const typedAsk = extra.answers ? askedTyped(session) : null;
+  const asked = typedAsk && extra.answers?.id === answerRoundId(session, askTag(typedAsk)) ? typedAsk : null;
   const seats = session.players.map((p) => ({ id: p.id, name: clip(p.name.trim(), SEAT_NAME_MAX), color: p.color }));
   const shownSlide =
     session.phase === 'clue' && session.revealed
       ? currentClueInfo(session, game)?.clue.answerSlide
       : session.phase === 'final' && (session.finalStep === 'answer' || session.finalStep === 'reveal') && session.intro?.stage !== 'title'
         ? shownFinal(session, game)?.answerSlide
-        : undefined;
+        : asked?.revealed
+          ? asked.q.answerSlide
+          : undefined;
   const shown = shownSlide ? questionText(shownSlide, session.reveals) : '';
   // Under ⬛ Be right back: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.
   const held = !!extra.held && (b.phase !== 'lobby' || !!extra.answers?.open || !!extra.wager?.open);
@@ -1333,7 +1384,12 @@ export function hostState(
             text: questionText(shownQuestionSlide(session, fin), session.reveals),
             caption: [finalName(fin), fin.category.trim()].filter(Boolean).join(' · '),
           }
-        : null,
+        : asked
+          ? {
+              text: questionText(askedSlide(asked), session.reveals),
+              caption: [asked.quiet ?? asked.from, asked.value ? formatPoints(asked.value, game.settings.currencySymbol) : ''].filter(Boolean).join(' · '),
+            }
+          : null,
     answering: b.phase === 'answering' ? b.answering : null,
     ...(b.phase === 'answering' && b.rollOrder?.length ? { rollOrder: b.rollOrder.filter((id) => seats.some((s) => s.id === id)) } : {}),
     lockedOut: b.phase === 'lobby' ? [] : b.lockedOut.filter((id) => seats.some((s) => s.id === id)),

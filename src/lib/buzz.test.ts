@@ -37,6 +37,8 @@ import {
 import { addCard, setPartner, setPartnerGame, swapParts } from './partner';
 import {
   answerRoundId,
+  askedAnswerAsk,
+  askedTyped,
   autoSentMark,
   buzzArm,
   uResets,
@@ -1021,6 +1023,89 @@ describe('wagerAsk (the wagers phones may send)', () => {
     expect(phoneStatus(game, session)?.text).toBe('Final Jeopardy! · US Presidents');
     f.category = '';
     expect(phoneStatus(game, session)?.text).toBe('Final Jeopardy!');
+  });
+});
+
+describe('a ✍ question pop-up on the phones (askedAnswerAsk)', () => {
+  const setup = () => {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#ff0000' },
+      { id: 'b', name: 'Bo', color: '#00ff00' },
+    ];
+    const session = newSession(game);
+    session.answerKey = 'k1234567';
+    session.intro = null;
+    session.phase = 'rpg';
+    session.asked = {
+      id: 'q1',
+      at: 0,
+      round: session.currentRound,
+      from: 'Space 5',
+      quiet: '? (secret)',
+      value: 100,
+      q: {
+        questionSlide: textSlide('What has keys?'),
+        answerSlide: textSlide('A piano'),
+        everyone: true,
+        choices: [
+          { id: 'c1', text: 'A piano', right: true },
+          { id: 'c2', text: 'A map' },
+        ],
+      },
+    };
+    return { game, session, a: session.asked };
+  };
+
+  it('its own round per firing, every player or Who answers’, open until its answer is up; choices’ words only', () => {
+    const { game, session, a } = setup();
+    expect(askedAnswerAsk(game, session)).toEqual({ id: 'ask:q1@k1234567', open: true, seats: [{ id: 'a' }, { id: 'b' }], autoSend: true });
+    a.who = ['b'];
+    expect(askedAnswerAsk(game, session, { choices: true })).toEqual({
+      id: 'ask:q1@k1234567',
+      open: true,
+      seats: [{ id: 'b' }],
+      choices: [
+        { id: 'c1', text: 'A piano' },
+        { id: 'c2', text: 'A map' },
+      ],
+      autoSend: true,
+    });
+    session.remote = { code: 'ABCD', hostToken: 't', base: 'https://x', answers: { id: 'ask:q1@k1234567', seats: { b: { text: 'Piano', n: 2 } } } };
+    expect(askedAnswerAsk(game, session)?.seats).toEqual([{ id: 'b', got: 2 }]);
+    // Judged: closed, with its verdict.
+    applyScore(session, game, ['b'], 100, 'Space 5 · question', 'ask:q1');
+    expect(askedAnswerAsk(game, session)?.seats).toEqual([{ id: 'b', got: 2, closed: true, verdict: { right: true, delta: 100 } }]);
+    a.revealed = true;
+    expect(askedAnswerAsk(game, session)?.open).toBe(false);
+    // A second firing (a new id) starts empty.
+    session.asked = { ...a, id: 'q2', revealed: false };
+    expect(askedAnswerAsk(game, session)?.seats).toEqual([{ id: 'b' }]);
+  });
+
+  it('out loud over an open clue, the Final or the tiebreaker, and when not ✍', () => {
+    const { game, session, a } = setup();
+    for (const phase of ['clue', 'final', 'tiebreaker'] as const) {
+      session.phase = phase;
+      expect(askedTyped(session), phase).toBeNull();
+    }
+    session.phase = 'boardgame';
+    expect(askedTyped(session)).toBe(a);
+    delete a.q.everyone;
+    expect(askedAnswerAsk(game, session)).toBeNull();
+  });
+
+  it('the phones get its question’s words and what asked it, quietly (a secret space), with its worth; its answer once up', () => {
+    const { game, session, a } = setup();
+    const answers = askedAnswerAsk(game, session);
+    const st = hostState(game, session, newBuzz(), 0, { answers });
+    expect(st.clue).toEqual({ text: 'What has keys?', caption: '? (secret) · $100' });
+    expect(JSON.stringify(st)).not.toContain('Space 5');
+    expect(JSON.stringify(st)).not.toContain('A piano');
+    a.revealed = true;
+    expect(JSON.stringify(hostState(game, session, newBuzz(), 0, { answers: askedAnswerAsk(game, session) }))).toContain('A piano');
+    // (No answers asked: no question.)
+    expect(hostState(game, session, newBuzz(), 0).clue).toBeNull();
   });
 });
 
