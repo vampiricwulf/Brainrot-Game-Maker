@@ -380,8 +380,8 @@ try {
   await ddChip.click({ button: 'right' });
   const chipMenu = await menuLines(page);
   assert(
-    chipMenu[0] === `# ${ddName}` && chipMenu.includes('✎ Set the score…') && chipMenu.some((l) => /^(Select|Deselect) · 2/.test(l)),
-    `a right-click on a Daily Double chip opens ${ddName}’s menu, keys shown (${chipMenu.join(' | ')})`,
+    chipMenu[0] === `# ${ddName}` && chipMenu.includes('✎ Set the score…') && chipMenu.some((l) => /^(Select|Deselect)( \(off\))?$/.test(l)),
+    `a right-click on a Daily Double chip opens ${ddName}’s menu; its Select shows no number, which types the wager now (${chipMenu.join(' | ')})`,
   );
   // It starts with the moment's verb (who picked it: greyed for the one picked), then a line, then Select.
   assert(
