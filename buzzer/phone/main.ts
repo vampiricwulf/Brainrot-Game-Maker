@@ -567,6 +567,7 @@ function submitCode(box: HTMLInputElement, err: HTMLElement): void {
     connected = everConnected = gameSeen = rejoining = seatMoved = teamAsked = fullJoin = newForm = false;
     attempts = fullTries = 0;
     seats = view = teamPick = outOf = pendingName = seatId = pendingWager = pendingAnswer = lostSend = null;
+    wagerSending = wagerAgain = answerSending = answerAgain = false;
     seatsNote = '';
     void start(c, true);
   } else {
@@ -726,6 +727,7 @@ function onMessage(m: RoomToPhone): void {
     case 'kicked': {
       seatMoved = false;
       pendingWager = pendingAnswer = null;
+      wagerSending = wagerAgain = answerSending = answerAgain = false;
       const team = !!view?.teams;
       seatId = null;
       view = null;
@@ -883,6 +885,7 @@ function keepSeat(): void {
 function leaveSeat(): void {
   send({ t: 'leave' });
   pendingWager = pendingAnswer = null;
+  wagerSending = wagerAgain = answerSending = answerAgain = false;
   saveSeat(null);
   seatId = null;
   view = null;
