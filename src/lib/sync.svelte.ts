@@ -47,9 +47,10 @@ export type AudienceEvent =
 
 /**
  * A key pressed in the audience window, for the host's shortcuts (the host clicked it to allow sound, and kept typing).
- * With `repeat`: a key held down there repeats as it does here, and the steps that ignore a repeat ignore it too.
+ * With `repeat`: a key held down there repeats as it does here, and the steps that ignore a repeat ignore it too. As
+ * KeyboardEventInit, with `modifierNumLock` (NumLock was on: the number pad's digits pick players, numpad.ts).
  */
-export type AudienceKey = Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey' | 'repeat'>;
+export type AudienceKey = Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey' | 'repeat'> & { modifierNumLock?: boolean };
 
 /**
  * hello `scores`: from the scores-only window (one a reloaded host page doesn't know yet says so until it's found), with
