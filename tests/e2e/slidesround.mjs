@@ -493,10 +493,21 @@ try {
     (await s2.locator('[data-slide="22"]').count()) === 1 && (await statusLineIn(p2, { hasText: 'Game over' }).count()) === 0,
     'Enter on the focused blue button on the last slide doesn’t leave the round',
   );
-  // Space on it is the keyboard's click: on to the results.
+  // Space on it with the keys there but not Tabbed to (a mouse click left them there) is the slide's media, as anywhere:
+  // never a press of a button nobody chose.
+  await p2.keyboard.press(' ');
+  await p2.waitForTimeout(300);
+  assert(
+    (await s2.locator('[data-slide="22"]').count()) === 1 && (await statusLineIn(p2, { hasText: 'Game over' }).count()) === 0,
+    'Space on the blue button the keys were left on (not Tabbed to) doesn’t leave the round',
+  );
+  // Tabbed to, Space on it is the keyboard's click: on to the results.
+  await p2.keyboard.press('Tab');
+  await p2.keyboard.press('Shift+Tab');
+  assert(await p2.evaluate(() => !!document.activeElement?.matches('[data-next]')), 'Tab, Shift+Tab: the keys back on the blue button');
   await p2.keyboard.press(' ');
   await statusLineIn(p2, { hasText: 'Game over' }).waitFor();
-  assert(true, 'Space on the focused blue button (a click) goes on to the results');
+  assert(true, 'Space on the blue button Tabbed to (a click) goes on to the results');
   // A tie for first: no blue button, every way to settle it in the tie box, ❓ Tiebreaker clue first.
   const tbClue = hostPanelIn(p2).locator('[data-tie]').getByRole('button', { name: '❓ Tiebreaker clue' });
   assert((await mainButton(p2).count()) === 0 && (await tbClue.isEnabled()), 'a tie for first: no blue button; ❓ Tiebreaker clue is in the tie box');

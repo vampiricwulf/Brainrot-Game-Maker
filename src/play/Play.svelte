@@ -5936,13 +5936,14 @@
       }
     }
     // The blue button leaving a round (a played-out board, a slides round's last slide) goes only from a click: Space on it
-    // is the keyboard's click (the browser's own), Enter on it only says to click it, never a press.
+    // is the keyboard's click (the browser's own) only once Tabbed to, Enter on it only says to click it, never a press.
+    // (Space on it with the keys there otherwise, after a mouse click or the rescue's guess: the slide's media, below.)
     if (!e.shiftKey && t?.matches('[data-next]') && mainNow?.clickOnly && (e.key === 'Enter' || e.key === ' ')) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        hint(clickToGoOn(mainNow.verb.label));
+        return hint(clickToGoOn(mainNow.verb.label));
       }
-      return;
+      if (t === tabbedTo) return;
     }
     // Enter or Space on a button reached with the keyboard (see tabbedTo) presses it (a tile opens), and on a fold's line
     // opens or closes it (PARTNER UP!'s cards). On a button clicked with the mouse, Enter still awards. (Not Shift+Enter:
