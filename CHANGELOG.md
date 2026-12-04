@@ -17,7 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Added
 
 - A button can show or hide one covered picture or text box on a slide: 👁 Show to viewers / 🙈 Hide from viewers lists the game's hidden slide items by where they are (“Round 2 › Debate #3 (question) › Card 2”) (e6ad2998, 37673fa4, 3063b128).
-- A button can show or hide a board space, or show the next hidden thing on stage, so a wheel slice or a dice face can show the next card: 👁 Show to viewers / 🙈 Hide from viewers (they were 👁 Reveal an object / 🙈 Hide an object) aims at an object, a space, or the next hidden thing (0031fe83, a49e16b4, 594c9d0f, d3b6f931, 3063b128).
+- A button can show or hide a board space, or show the next hidden thing on stage, so a wheel slice or a dice face can show the next card: 👁 Show to viewers / 🙈 Hide from viewers (they were 👁 Reveal an object / 🙈 Hide an object) aims at an object, a space, or the next hidden thing (0031fe83, a49e16b4, 594c9d0f, 719ae6f1, d3b6f931, 3063b128).
 - A secret board space can be blurred for viewers instead of a “?”: a space's 🙈 Hidden in play (it was the Secret tick) is Not hidden, Hidden as ? or Hidden, blurred, in the editor and in ✎ Edit board (6a5a96d8).
 - RPG objects can be hidden under a numbered card or blurred, as slide pictures can: an object's 🙈 Hidden in play (Not hidden, Under a numbered card, Blurred, Gone) is in its panel and its right-click menu (it was the Secret tick), and the slide editor's Covered in play reads 🙈 Hidden in play too (2ddd73c9, a36eb0af, 4a7ff710, 86c94de9, a56c7742).
 - A board space can be hidden again, or hidden mid-show, from its menu or its card (🙈 Hide from viewers): viewers see a “?” in its place until you show it (b7401682).
