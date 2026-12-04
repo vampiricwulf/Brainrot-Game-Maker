@@ -65,7 +65,8 @@ or parts to the players yourself. That works, but it's only a note, with two fix
 In two-window mode, **📺 Open it now** (or **Start game**) opens the audience window. Click it once so it can play sound.
 
 > **Single window shows viewers everything on screen**, including the players' typed answers once the answer is up, and
-> host notes (a hidden object goes by "🙈 Hidden object", never its name). A Final wager you type shows as dots, and its
+> host notes (a hidden object goes by "🙈 Hidden object", never its name; a ✍ clue's and the Final's notes wait until
+> the answer is up). A Final wager you type shows as dots, and its
 > box is empty once it's in (hold 👁 to check them: viewers see them while you hold it). A player's card keeps a 🔒
 > token's or stat's name and value off it until its 👁 Show secrets. So **you don't see the answers before you
 > reveal them** either ("Answer hidden"): keep the answer key at hand, or use the separate audience window, which shows
@@ -505,7 +506,9 @@ another player already has is taken: it shows struck through, and a tap on it sa
 In a game with tokens or stats, each phone shows that player's own (a team's, on a team) under their name, in one
 line ("🎟 3 · 🪙 12 · ⛑ Helmet ×2"), and **Your tokens** opens the full list ("Your team's tokens" on a team): their tokens with how many are worn,
 their stats, then **The game** (the game's and opponents' tokens everyone sees, such as the 🏦 Pot). A token set to
-**🔒 Only its holder** shows on that player's phone and nowhere else; a **🔒 Host only** one never reaches a phone. No
+**🔒 Only its holder** shows on that player's phone and nowhere else, and there only in **Your tokens**, marked
+"🔒 only you": the line under their name, which a neighbour can read, just counts it ("🎟 3 · 🔒 1 secret"). A
+**🔒 Host only** one never reaches a phone. No
 phone sees another player's list. While the buzzers are open only the line shows. A game with nothing to list looks
 as before. It needs a buzzer server with this update: an older one doesn't pass the list on (see
 [Updating the server](buzzer-server.md#updating-the-server)).
