@@ -83,6 +83,11 @@
   // (A reward goes to a player: the tokens each player holds their own of only.)
   const numbers = $derived(reward ? playerTokens(game) : statFields(game).filter((f) => f.type === 'number'));
   let editing = $state<{ action: Action; which: 'slide' | 'question' | 'answer' } | null>(null);
+  /**
+   * The host panel in one window (viewers see it): a ❓ question's answer is "••••" in its field (still typable, as 🤫
+   * Send a card's words are) and its Edit slides… stops after the question slide, never drawing the answer slide.
+   */
+  const masked = $derived(viewer.kind === 'panel');
   /** On a board space, the player its buttons are for (or the ones picked on its card). */
   const spacePlayer = $derived(passing ? 'Whoever passes it' : 'Whoever landed there');
   /**
@@ -477,7 +482,14 @@
           </select>
         {:else if a.do === 'question'}
           <input value={slideText(a.question)} oninput={(e) => setSlideText(a.question, e.currentTarget.value)} placeholder="Question" aria-label="Question" />
-          <input value={slideText(a.answer)} oninput={(e) => setSlideText(a.answer, e.currentTarget.value)} placeholder="Answer" aria-label="Answer" />
+          <input
+            value={slideText(a.answer)}
+            oninput={(e) => setSlideText(a.answer, e.currentTarget.value)}
+            placeholder="Answer"
+            aria-label="Answer"
+            title={masked ? 'Viewers see this window, so the answer stays hidden here: you can still type it' : undefined}
+            style:-webkit-text-security={masked ? 'disc' : undefined}
+          />
           <label class="small"
             >Worth<input
               type="number"
@@ -631,8 +643,8 @@
     {#key e.which}
       <SlideModal
         slide={e.which === 'answer' ? e.action.answer : e.action.question}
-        title={e.which === 'answer' ? 'Answer slide' : 'Question slide (Done, then edit the answer)'}
-        onclose={() => (editing = e.which === 'question' ? { ...e, which: 'answer' } : null)}
+        title={e.which === 'answer' ? 'Answer slide' : masked ? 'Question slide' : 'Question slide (Done, then edit the answer)'}
+        onclose={() => (editing = e.which === 'question' && !masked ? { ...e, which: 'answer' } : null)}
       />
     {/key}
   {/if}

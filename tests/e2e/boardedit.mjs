@@ -837,6 +837,39 @@ try {
     bb.y >= sb.y + sb.height - 1,
     `one window: a space's ⚙ Buttons… open over the host panel, not the stage (at y ${Math.round(bb.y)}, the stage ends at ${Math.round(sb.y + sb.height)})`,
   );
+  // A ❓ Ask a question button's answer (viewers see this window): "••••" in its field, still typable, and Edit slides…
+  // stops after the question slide (the answer slide would draw it in full).
+  await btns.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: '❓ Ask a question' }).click();
+  const answerBox = btns.getByRole('textbox', { name: 'Answer' });
+  await answerBox.fill('Quicksand pie');
+  const masking = await answerBox.evaluate((e) => getComputedStyle(e).getPropertyValue('-webkit-text-security'));
+  assert(
+    masking === 'disc' && (await answerBox.inputValue()) === 'Quicksand pie',
+    `one window: a ❓ question's Answer in ⚙ Buttons… shows as •••• and can still be typed (${masking}, “${await answerBox.inputValue()}”)`,
+  );
+  await btns.getByRole('button', { name: 'Edit slides…' }).click();
+  const questionSlide = page.getByRole('dialog', { name: 'Question slide', exact: true });
+  await questionSlide.waitFor();
+  await questionSlide.getByRole('button', { name: 'Done' }).click();
+  await questionSlide.waitFor({ state: 'detached' });
+  await page.waitForTimeout(200);
+  assert(
+    !(await page.getByRole('dialog', { name: 'Answer slide' }).count()) && (await btns.isVisible()),
+    'one window: its Edit slides… closes after the question slide, never opening the answer slide',
+  );
+  await page.keyboard.press('Escape');
+  await btns.waitFor({ state: 'detached' });
+  // (One step for the window: Ctrl+Z takes the new button back, so the steps below are as they were.)
+  assert((await last(page)).includes('Changed the buttons on “Nap time”'), `closing it is one step (${await last(page)})`);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('Control+z');
+  await page
+    .locator('[data-board-editing]')
+    .getByRole('button', { name: /⚙ Buttons/ })
+    .click();
+  await btns.waitFor();
+  assert(!(await btns.getByRole('textbox', { name: 'Answer' }).count()), 'Ctrl+Z takes the new ❓ button back');
   await page.keyboard.press('Escape');
   await btns.waitFor({ state: 'detached' });
   await page.locator('[data-board-editing] [data-show-name]').blur();
