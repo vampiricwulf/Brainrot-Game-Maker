@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- A board space can be hidden again, or hidden mid-show, from its menu or its card (🙈 Hide from viewers): viewers see a “?” in its place until you show it.
 - 💠 **Tokens: counters and items are now one thing.** Tickets, Lives, Gold, the Pot, Boss HP, Potions, Swords, Mario: anything someone has a count of is a token, set up in **💠 Tokens & stats** (it was 📊 Stats & items). A token keeps everything counters and items could do: 🔒 Host only, a Spend or Use result, one of a kind (one in the whole game), never going down, gear to wear in an RPG (two of the same show as one chip, "⛑ Helmet ×2 (1 worn)"), map and space pickups, dragging between plates, shop prices, question rewards and wagers. Each token has its own **On the plates** tick, and there's **Nothing but the score**. Older games and shows open with their counters and items as tokens (25a99ed3, 5e6143c2).
 - 💰 **Gold is a token too:** there's no currency tick any more. A shop's **Charges** picks which token it takes (or the score) (25a99ed3).
 - 👁 **Reveal a token mid-show:** in ▶ Play's 👥 Players, a token's **Show on the plates** puts a 🔒 token on the score plates for every holder (and **Hide from the plates** takes it off), for this show only, as one step `Ctrl+Z` takes back. It never changes the game you made (25a99ed3).

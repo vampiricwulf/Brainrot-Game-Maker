@@ -1518,7 +1518,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 - **A board game's box** (BoardHost) starts with the turn: the turn box (first line, the one slot, Steps, ⤺ Move back,
   📍 Send … to…), the round's own dice or movement wheel's box under it (HostPanel hands its ToolsControls in as the
   `mover` snippet: never at the panel's top), a fork's ways, the framed landing box (`.acts`: the spaces passed and
-  landed on, their buttons, 👁 Show to viewers). Beside the stage that part is the column's foot (sticky, the box filling
+  landed on, their buttons, 👁 Show to viewers; a space's card and its stage menu have 🙈 Hide from viewers too, on any
+  space: one never secret hides as a "?" tile, `reveals` `false`, and takes a secret space's masks, "? (secret)", from
+  then on; the steps "Show X" / "Hide X", quiet "Show ? (secret)" / "Hide ? (secret)"). Beside the stage that part is the column's foot (sticky, the box filling
   the column), so its slot is within 96 px of the blue button there and under the stage; its first line may wrap to
   two lines there (it's one line, cut short, under the stage). Then a space's card, the turn
   order in one line with ✎ Change (a RememberedFold, `jb.turnOrderOpen`, closed at first; the chips, their drag and

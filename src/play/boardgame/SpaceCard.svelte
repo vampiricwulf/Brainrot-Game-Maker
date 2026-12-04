@@ -14,7 +14,7 @@
   import { spaceSaid, spaceShown, unrevealed } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { nameList } from '../../lib/session';
-  import { actsShown, decidingAction, playerName, revealSpace, runLanding, runSpace, sendNow, spaceActText } from './bgops';
+  import { actsShown, decidingAction, playerName, runLanding, runSpace, sendNow, setSpaceShown, spaceActText } from './bgops';
   import { offerIn } from '../host/offered.svelte';
 
   let {
@@ -75,8 +75,9 @@
     toast(on === 'land' ? runLanding(game, session, space, go) : go(), 3000);
   }
 
-  function reveal(): void {
-    revealSpace(session, round, space);
+  /** 👁 Show to viewers, or 🙈 Hide from viewers (any space: a plain one hides as a “?” tile). */
+  function showIt(shown: boolean): void {
+    setSpaceShown(session, round, space, shown);
   }
 </script>
 
@@ -84,7 +85,7 @@
   <div class="row head">
     <b>{spaceShown(round, seen, space.id, !dual)}</b>
     {#if isStart}<span class="tag">🏁 Start</span>{/if}
-    {#if space.secret}<span class="vis" class:off={hidden}>{hidden ? '🙈 Hidden from viewers' : '👁 Viewers see it'}</span>{/if}
+    {#if space.secret || hidden}<span class="vis" class:off={hidden}>{hidden ? '🙈 Hidden from viewers' : '👁 Viewers see it'}</span>{/if}
     <span class="spacer"></span>
     <button class="ghost small" onclick={onclose} aria-label="Close" title="Esc">✕</button>
   </div>
@@ -128,7 +129,10 @@
       📍 Move {selected.length ? `the selected (${selected.length})` : playerName(session, turnId)} here
     </button>
     <span class="muted small">or drag a piece onto it</span>
-    {#if hidden}<button class="small" onclick={reveal}>👁 Show to viewers</button>{/if}
+    {#if hidden}<button class="small" onclick={() => showIt(true)}>👁 Show to viewers</button>
+    {:else}<button class="small ghost" onclick={() => showIt(false)} title="Viewers see a “?” in its place until you show it again (Ctrl+Z puts it back)"
+        >🙈 Hide from viewers</button
+      >{/if}
   </div>
 </div>
 

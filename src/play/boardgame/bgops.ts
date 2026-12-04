@@ -128,12 +128,19 @@ export function actsShown(seen: SpaceSeen, s: BoardSpace, list: Action[] | undef
   return hide && unrevealed(seen, s) ? (list ?? []).filter((a) => a.do !== 'note') : (list ?? []);
 }
 
-/** Reveal a secret space to viewers, as one step (its quiet text doesn't name it: an Undo hides it again). */
-export function revealSpace(session: Session, round: BoardGameRound, s: BoardSpace): void {
-  const seen = spaceSeen(session, round.id);
-  if (!unrevealed(seen, s)) return;
-  setShown(session, { kind: 'space', round: round.id, space: s }, true, [`Show ${s.name}`, `Show ${spaceSaid(seen, s, true)}`]);
+/**
+ * Show a space to viewers (`shown`), or hide it (a space that was never secret hides as a “?” tile too, and takes a
+ * secret space's masks from then on), as one step. Its quiet text never names it: it's hidden on one side of the step
+ * (an Undo of a Show hides it again).
+ */
+export function setSpaceShown(session: Session, round: BoardGameRound, s: BoardSpace, shown = true): void {
+  if (unrevealed(spaceSeen(session, round.id), s) !== shown) return;
+  const verb = shown ? 'Show' : 'Hide';
+  setShown(session, { kind: 'space', round: round.id, space: s }, shown, [`${verb} ${s.name}`, `${verb} ? (secret)`]);
 }
+
+/** Show a hidden space to viewers, as one step (see setSpaceShown). */
+export const revealSpace = (session: Session, round: BoardGameRound, s: BoardSpace): void => setSpaceShown(session, round, s, true);
 
 /** Make it a player's turn (a way to pick at a fork, and a pending Roll again, are dropped). */
 export function setTurn(game: Game, session: Session, playerId: string): void {

@@ -515,6 +515,25 @@ try {
   );
   await acts.getByRole('button', { name: '+$100' }).click();
   assert((await toast()) === 'Trap Door: +$100: Ann', `and its button says whose it is: “${await toast()}”`);
+  // 🙈 Hide from viewers on a plain space (the bridge collapses): a “?” tile on the stage, “? (secret)” in its menu and
+  // the Log's step; Ctrl+Z shows it again.
+  await stageSpaces(page).and(page.locator('[data-space="b2"]')).click({ button: 'right' });
+  await page.getByRole('menu').waitFor();
+  await page.getByRole('menuitem', { name: '🙈 Hide from viewers' }).click();
+  await until(async () => (await stageBoxIn(page).locator('[data-space="b2"] .q').count()) === 1, 'a plain space hidden: a “?” tile on the stage');
+  await stageSpaces(page).and(page.locator('[data-space="b2"]')).click({ button: 'right' });
+  const hidMenu = page.getByRole('menu');
+  await hidMenu.waitFor();
+  assert(
+    (await hidMenu.locator('.heading').first().innerText()) === '? (secret)' &&
+      (await hidMenu.getByRole('menuitem', { name: '👁 Show to viewers' }).isEnabled()) &&
+      (await hidMenu.getByRole('menuitem', { name: '🙈 Hide from viewers' }).isDisabled()),
+    `hidden mid-show, its menu says “? (secret)” and offers 👁 Show to viewers (${(await hidMenu.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await page.keyboard.press('Escape');
+  await hidMenu.waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+z');
+  await until(async () => (await stageBoxIn(page).locator('[data-space="b2"] .q').count()) === 0, 'Ctrl+Z: viewers see the space again');
   // Its landing run (its button): N goes on, asking nothing. Bob's turn not played: Shift+click, back to Ann.
   await page.keyboard.press('n');
   await page.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();

@@ -121,7 +121,7 @@
     class:marked={marked.includes(s.id)}
     class:lit={lit === s.id}
     class:start={(round.start ?? round.spaces[0]?.id) === s.id}
-    class:secret={!audience && s.secret}
+    class:secret={!audience && spaceHidden({ reveals, round: round.id }, s)}
     class:grab={!!ondown}
     style:left="{s.x}px"
     style:top="{s.y}px"

@@ -3,7 +3,7 @@ import { announce } from '../../lib/announce';
 import { spaceSeen } from '../../lib/hidden';
 import { newGame } from '../../lib/model';
 import { newLive } from '../../lib/live';
-import { ensureBoard, movePlayer, newBoardGameRound } from '../../lib/boardgame';
+import { ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
 import { goToRound, newSession } from '../../lib/session';
 import { newWheel } from '../../lib/tools';
 import { forgetGameParts, redoAction, stepText, undoAction } from '../../lib/toolset';
@@ -22,6 +22,7 @@ import {
   offBoard,
   reorderTurns,
   revealSpace,
+  setSpaceShown,
   rollMover,
   runLanding,
   runSpace,
@@ -373,6 +374,31 @@ describe('board game: the host’s moves on the stage', () => {
     revealSpace(session, round, trap);
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Show ? (secret)');
     expect(session.reveals).toEqual({ [`space:${round.id}/${trap.id}`]: true });
+  });
+
+  it('🙈 Hide from viewers on any space: a plain one hides as a “?” tile, takes the secret masks, and Ctrl+Z shows it again', () => {
+    const { game, session, round, seen } = playing();
+    const road = round.spaces[3];
+    setSpaceShown(session, round, road, true);
+    expect(session.actionLog ?? []).toEqual([]);
+    setSpaceShown(session, round, road, false);
+    expect(session.reveals).toEqual({ [`space:${round.id}/${road.id}`]: false });
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual([`Hide ${road.name}`, 'Hide ? (secret)']);
+    // One window: its name is “?” from then on, as a secret space's.
+    expect([spaceShown(round, seen(), road.id, true), spaceSaid(seen(), road, true), spaceSaid(seen(), road, false)]).toEqual(['?', '? (secret)', road.name]);
+    // Hidden already: a second Hide is no step.
+    setSpaceShown(session, round, road, false);
+    expect(session.actionLog!.length).toBe(1);
+    undoAction(session, game);
+    expect(session.reveals).toBeUndefined();
+    expect(spaceShown(round, seen(), road.id, true)).toBe(road.name);
+    // A secret one shown, then hidden again: back as it was made, so the record forgets it.
+    const trap = Object.assign(round.spaces[5], { secret: true });
+    setSpaceShown(session, round, trap, true);
+    setSpaceShown(session, round, trap, false);
+    expect(session.reveals).toBeUndefined();
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Hide ? (secret)');
   });
 
   it('says whose turn it is in the history, going on or back', () => {

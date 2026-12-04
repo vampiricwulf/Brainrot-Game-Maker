@@ -351,7 +351,7 @@
     moverSliceNoNumber,
     moverSliceWords,
     rollMover,
-    revealSpace,
+    setSpaceShown,
     runSpace,
     sendNow,
     setTurn,
@@ -5663,7 +5663,13 @@
           {
             label: '👁 Show to viewers',
             disabled: !unrevealed(spaceSeen(session, round.id), sp),
-            onclick: () => revealSpace(session, round, sp),
+            onclick: () => setSpaceShown(session, round, sp, true),
+          },
+          {
+            label: '🙈 Hide from viewers',
+            hint: 'Viewers see a “?” in its place until you show it again',
+            disabled: unrevealed(spaceSeen(session, round.id), sp),
+            onclick: () => setSpaceShown(session, round, sp, false),
           },
         ]);
       }

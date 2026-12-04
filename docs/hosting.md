@@ -713,7 +713,9 @@ right-click menu) rolls for it. The turn banner on the stage shows 🎲 for dice
 one space a turn. You can also:
 
 - A secret space is a "?" for viewers until you show it: **👁 Show to viewers** in the landing box, on its card or in
-  its right-click menu (one step for `Ctrl+Z`). Its card says **👁 Viewers see it** or **🙈 Hidden from viewers**.
+  its right-click menu (one step for `Ctrl+Z`). **🙈 Hide from viewers** (its card, its right-click menu) hides any
+  space again, or one that was never secret: viewers see a "?" in its place, and in one window your panel calls it
+  "?" too. Its card says **👁 Viewers see it** or **🙈 Hidden from viewers**.
 - Send players to any space with **📍 Send … to…**.
 - A race: when the board has one end space (a space with no way on), the first player to stand on it has won. The
   status line says "🏁 Ann reached Finish", and **Next: … ▶** (or **🏆 Results ▶**) goes on without asking.
