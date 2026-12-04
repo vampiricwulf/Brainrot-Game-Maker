@@ -2116,7 +2116,11 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   the giver's min or the taker's max; a one-of-a-kind one held by another asks "Bob has Mario: move to Ann?"; a 🔒 one
   never draws, so never drags). A game's or opponent's token on the plates is a plate of its own after the
   players' ("🏦 Pot", "The Boss: HP"), never a 🔒 one; it counts among the plates for their widths and where pops
-  go (`gamePlates(game, session)`). Its plate's right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the
+  go (`gamePlates(game, session)`). In RPG and board game rounds the stats strip gives it a card of its own after the
+  players' (no avatar, its name in its colour, its value drawn as a player's stat is; `data-counter-card`), even when
+  the strip shows only the current party, counted with the players' cards for the strip's compact sizes, still one
+  row; the players' token values there carry `data-token`. Its plate's (or card's: the host's copy carries
+  `data-game-plate`) right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the
   value it has) and Hide from the plates (for this show). The game's
   tokens, plated or not (so it never comes and goes), are one 🏦 chip on the host's tools row (hostops `counterChips`,
   `data-counter-chip`: the

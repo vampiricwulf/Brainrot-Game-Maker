@@ -900,6 +900,41 @@ async function bigWorld() {
   await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
   const potNow = await cardsWin.locator('[data-game-counter="f_pot"] input').inputValue();
   assert(potNow === '50', `…and it goes into the Pot (🏦 ${potNow})`);
+  // A game token on the plates gets a card of its own on the stats strip, after the players' (none while it's off
+  // them): 👁 Show on the plates from 👥 Players' 🏦 The game puts the Pot there, its right-click has its verbs, and
+  // Hide from the plates takes it off again.
+  const potCard = (p) => p.locator('.rpg .strip [data-counter-card="f_pot"]');
+  assert((await potCard(host).count()) === 0 && (await potCard(aud).count()) === 0, 'the Pot isn’t on the plates: no card for it on the strip');
+  await cardsWin.locator('[data-game-counter="f_pot"]').click({ button: 'right' });
+  await openMenu(host).getByRole('menuitem', { name: '👁 Show on the plates' }).click();
+  for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
+  await cardsWin.waitFor({ state: 'detached' });
+  await potCard(aud).waitFor();
+  const potCardText = (await potCard(aud).innerText()).replace(/\s+/g, ' ').trim();
+  const stripOrder = await aud
+    .locator('.rpg .strip[role="list"] > *')
+    .evaluateAll((els) => els.map((e) => (e.matches('[data-counter-card]') ? 'pot' : 'player')).join());
+  assert(
+    potCardText === 'Pot 🏦50' && stripOrder === 'player,player,player,player,pot' && (await aud.locator('.rpg .strip .card').count()) === 4,
+    `shown on the plates, the Pot has a card on the strip after the players’ (not one of theirs), named and counted (${potCardText}; ${stripOrder})`,
+  );
+  await potCard(host).click({ button: 'right' });
+  const potCardMenu = await menuLines(host);
+  assert(
+    potCardMenu.includes('− 1') && potCardMenu.includes('＋ 1') && potCardMenu.includes('✎ Set…') && potCardMenu.includes('Hide from the plates'),
+    `its card's right-click: − 1, ＋ 1, ✎ Set…, Hide from the plates (${potCardMenu})`,
+  );
+  await openMenu(host).getByRole('menuitem', { name: '＋ 1' }).click();
+  await until(async () => (await potCard(aud).innerText()).includes('51'));
+  assert(true, '＋ 1 from its card: 🏦51');
+  await host.keyboard.press('Control+z');
+  await until(async () => (await potCard(aud).innerText()).includes('50'));
+  await potCard(host).click({ button: 'right' });
+  await openMenu(host).getByRole('menuitem', { name: 'Hide from the plates' }).click();
+  await potCard(aud).waitFor({ state: 'detached' });
+  assert((await potCard(host).count()) === 0, 'Hide from the plates takes its card off the strip');
+  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
+  await cardsWin.waitFor();
   for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
   await cardsWin.waitFor({ state: 'detached' });
 

@@ -1065,7 +1065,8 @@ try {
   assert((await toast()).includes('Bob: At Fork: which way?'), `after moving back onto the fork, the next move asks the way again (${await toast()})`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame-file.png` });
 
-  // Twelve players: the stats strip is one row of compact cards, and it never covers a space (Finish is low down).
+  // Twelve players: the stats strip is one row of compact cards, and it never covers a space (Finish is low down). A
+  // plated Pot gets a card of its own after theirs, in the same row.
   section('Twelve players on the board');
   const crowd = { ...g, id: 'g_board_crowd', title: 'Board crowd', settings: { ...g.settings, maxPlayers: 12 } };
   crowd.players = ['Ann', 'Bob', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jay', 'Kim', 'Lou'].map((name, i) => ({
@@ -1075,6 +1076,9 @@ try {
   }));
   // (With a zone to send them all to.)
   crowd.rounds = [{ ...board, zones: [{ id: 'z_shadow', name: 'Shadow Realm', slide: { background: { color: '#2a0845' }, elements: [] } }] }];
+  crowd.statFields = [
+    { id: 'f_pot', name: 'Pot', type: 'number', start: 500, symbol: '🏦', audience: 'sheet', display: 'counter', owner: 'game', onPlates: true },
+  ];
   const crowdFile = resultsPath('boardgame-crowd.json');
   writeFileSync(crowdFile, JSON.stringify(crowd));
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -1102,8 +1106,17 @@ try {
     'a game saved before names could be hidden: no names in the audience window, nor in the host’s copy',
   );
   const cards = aud.locator('.strip .card');
-  const tops = await cards.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))]);
-  assert((await cards.count()) === 12 && tops.length === 1, `the stats strip is one row of 12 cards (rows at ${tops.join(', ')})`);
+  const all = aud.locator('.strip :is(.card, [data-counter-card])');
+  const tops = await all.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))]);
+  const potCardText = (await aud.locator('.strip [data-counter-card="f_pot"]').innerText()).replace(/\s+/g, ' ').trim();
+  assert(
+    (await cards.count()) === 12 && (await all.count()) === 13 && tops.length === 1 && potCardText === 'Pot 🏦500',
+    `the stats strip is one row of 13 cards: 12 players’ and the Pot’s (rows at ${tops.join(', ')}; ${potCardText})`,
+  );
+  const cut = await all.evaluateAll(
+    (els) => els.filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5 || e.getBoundingClientRect().left < -0.5).length,
+  );
+  assert(cut === 0, `none of the 13 cards goes past the window's edge (${cut})`);
   const stripTop = (await aud.locator('.bg > .strip').boundingBox()).y;
   const lowest = await aud.locator('[data-space]').evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().bottom)));
   assert(lowest <= stripTop + 1, `no space is under the stats strip (lowest space ends at ${Math.round(lowest)}, the strip starts at ${Math.round(stripTop)})`);
@@ -1130,7 +1143,7 @@ try {
   // Six players, long names beside short ones: each card gets an even share, no wider than it needs, so the short names
   // stay whole and only the long ones are cut (each card used to shrink in proportion to its width: "Ann" down to "A").
   section('Six long and short names on the stats strip');
-  const six = { ...crowd, id: 'g_board_six', title: 'Board six' };
+  const six = { ...crowd, id: 'g_board_six', title: 'Board six', statFields: [] };
   six.players = ['Ann', 'Bartholomew Fitzgerald-Worthington III', 'Xx_NoScope_Gamer_xX', 'Zoë', 'Christopher', 'Siobhán Ní Bhriain'].map((name, i) => ({
     id: `p${i + 1}`,
     name,
