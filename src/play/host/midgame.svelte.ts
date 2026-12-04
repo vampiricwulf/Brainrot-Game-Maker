@@ -146,8 +146,11 @@ export function createMidgame(host: MidgameHost) {
     rosterStep = startStep(session);
   }
 
-  /** `clicked`: what was clicked, when a click ends the step (see fillNames). */
-  function commitRoster(clicked?: EventTarget | null): void {
+  /**
+   * `clicked`: what was clicked, when a click ends the step (see fillNames). `reopen: false` ends the step and opens none
+   * (beginRoster opens the next): a score set in 👥 Players is then a step of its own, not "Changed the players".
+   */
+  function commitRoster(clicked?: EventTarget | null, o: { reopen?: boolean } = {}): void {
     if (!rosterStep) return;
     // (A click in a name box cleared to retype it: the step goes on until the box is left.)
     if (!fillNames(clicked)) return;
@@ -156,7 +159,8 @@ export function createMidgame(host: MidgameHost) {
     const had = new Set(rosterBefore.players.map((p) => p.id));
     catchUp(session.players.filter((p) => !had.has(p.id)).map((p) => p.id));
     rosterStep(rosterChange(rosterBefore, { players: session.players, removed: session.removedPlayers }));
-    beginRoster();
+    if (o.reopen === false) rosterStep = null;
+    else beginRoster();
   }
 
   /**
@@ -365,6 +369,7 @@ export function createMidgame(host: MidgameHost) {
     removeFromGame,
     keepPlayer,
     commitRoster,
+    beginRoster,
     openPlayers,
     closePlayers,
     playersEsc,

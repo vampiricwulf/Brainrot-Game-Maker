@@ -144,9 +144,29 @@ try {
     (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Player 2 name',
     '✎ Rename… on a player’s menu opens 👥 Players with their name ready to type over',
   );
-  await page.keyboard.press('Escape');
+  // Their score is the first chip under each row, in a plain game too; its ✎ asks right there, and the set is a step of
+  // its own (not "Changed the players").
+  const about = await plainPlayers.evaluate((d) => d.querySelector('.about')?.getAttribute('title') ?? d.querySelector('p.muted')?.textContent ?? '');
+  assert(
+    about.includes('their score is under each row (✎ to set)') && about.includes('↩ Let back undoes a kick for 2 minutes'),
+    `👥 Players’ ⓘ says the score is under each row and what the phone buttons do (${about})`,
+  );
+  const scoreSet = plainPlayers.getByRole('button', { name: /^Ann’s score: .+\. ✎ Set$/ });
+  await scoreSet.click();
+  const rowAsk = plainPlayers.getByRole('group', { name: 'Ann’s score:' });
+  await rowAsk.getByRole('textbox').fill('500');
+  await rowAsk.getByRole('textbox').press('Enter');
+  await rowAsk.waitFor({ state: 'detached' });
+  assert(
+    (await plainPlayers.locator('[data-score-chip]').first().innerText()).includes('$500'),
+    '👥 Players: ✎ on Ann’s score asks under the row, and sets it ($500)',
+  );
   await page.keyboard.press('Escape');
   await plainPlayers.waitFor({ state: 'detached' });
+  const setTip = (await hostPanelIn(page).locator('button[title^="Undo:"]').getAttribute('title')) ?? '';
+  assert(setTip.includes('500') && !setTip.includes('players'), `the score set is its own ↶ Undo step, not “Changed the players” (${setTip})`);
+  await page.keyboard.press('Control+z');
+  await until(async () => (await plates().first().locator('.score').innerText()) === '$0', 'one ↶ Undo puts Ann’s score back');
 
   section('Tickets on the plates: the row, in the same plates and the same stage');
   await play(counters);

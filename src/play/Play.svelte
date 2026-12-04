@@ -262,6 +262,7 @@
   import InlineAsk from './host/InlineAsk.svelte';
   import AudienceView from './AudienceView.svelte';
   import type { HostAsk, PlayerVerbs } from './host/slots.svelte';
+  import { setTypedScore } from './host/scoreset';
   import { selectItems, stageMenuOf, type Moment, type StageItem, type StageRow } from './host/stagemenu';
   import { CHECK, FLOW, rollOffHeading, VERBS } from './host/verbs';
   import { CHECK_GUARD_MS, DOUBLE_CLICK_MS, KEY_GUARD_MS } from './host/guard';
@@ -525,6 +526,21 @@
     // (Their card flashes where there are cards; in a plain game, their row.)
     if (cardsOn) playerCards.flash = who;
     else void tick().then(() => midRoster?.flashRow(who));
+  }
+  /** 👥 Players' score chip asking for a player's new score, under their row (null: not asking). */
+  let rosterScoreAsk = $state<string | null>(null);
+  $effect(() => {
+    if (!showPlayers) untrack(() => (rosterScoreAsk = null));
+  });
+  /**
+   * ✎ Set on a score in 👥 Players: its own ↶ Undo step, the same as a set on the host panel's chip. The players' step
+   * under way ends first (else the set would fold into it, "Changed the players"), and the next one begins after.
+   */
+  function setRosterScore(id: string, typed: string): void {
+    commitRoster(null, { reopen: false });
+    const ok = setTypedScore(session, id, typed, sym);
+    beginRoster();
+    if (ok) rosterScoreAsk = null;
   }
   /** 👥 Players in the game (✎ Rename… and I open it at a player's row). */
   let midRoster = $state<ReturnType<typeof PlayerList>>();
@@ -4431,7 +4447,7 @@
         session,
         selected,
         toggle: toggleSelect,
-        setScore: (who) => ((hideControls = false), (editingScore = who)),
+        setScore: askScore,
         sendTo: (players, label) => ((hideControls = false), (rpgMapSend = { players, label }), (rpgMap = true)),
         openCard: (who) => ((hideControls = false), openCards(who)),
         nextPicker: nextPickerNow,
@@ -4507,7 +4523,7 @@
     return {
       on: remote.phones.some((p) => p.seatId === id && p.member),
       down: remote.status !== 'online',
-      kickAll: () => ((hideControls = false), (partners.keepAsk = null), (tokenAsk = null), (kickAsk = id)),
+      kickAll: () => ((hideControls = false), (partners.keepAsk = null), (tokenAsk = null), (scoreAsk = null), (kickAsk = id)),
     };
   }
   /** A player's seat in the buzzer room, for their menu (none with no room up, or with Teams: their 📱 rows are people). */
@@ -4521,7 +4537,7 @@
       letBack: !on && roomCanFree() && Date.now() - (remote.kicked[id] ?? -Infinity) < KICK_BLOCK_MS,
       free: () => kickPhone(id, true),
       letIn: () => kickPhone(id, true),
-      kick: () => ((hideControls = false), (partners.keepAsk = null), (tokenAsk = null), (kickAsk = id)),
+      kick: () => ((hideControls = false), (partners.keepAsk = null), (tokenAsk = null), (scoreAsk = null), (kickAsk = id)),
     };
   }
   /**
@@ -4535,6 +4551,7 @@
   function askToken(req: TokenAskReq): void {
     hideControls = false;
     kickAsk = null;
+    scoreAsk = null;
     tokenAsk = req;
   }
   $effect(() => {
@@ -4582,6 +4599,35 @@
     const items = tokenMenuFor(f, who);
     return items.length ? items : null;
   }
+  /**
+   * ✎ Set the score… on a player's menu: "Ann’s score:" asked in the panel's strip, in every round (null: not asking).
+   * One question at a time there: asking puts a token's or a kick's question away, and one asked since puts this away.
+   */
+  let scoreAsk = $state<string | null>(null);
+  function askScore(who: string): void {
+    hideControls = false;
+    kickAsk = null;
+    tokenAsk = null;
+    scoreAsk = who;
+  }
+  $effect(() => {
+    if (partners.keepAsk || takeBackAsk) untrack(() => (scoreAsk = null));
+  });
+  const scoreQuestion = $derived.by<HostAsk | null>(() => {
+    const id = scoreAsk;
+    const p = id ? session.players.find((x) => x.id === id) : undefined;
+    if (!p) return null;
+    return {
+      text: `${p.name}’s score:`,
+      field: 'Score',
+      value: String(score(session, p.id)),
+      ok: '✎ Set',
+      onok: (v) => {
+        if (setTypedScore(session, p.id, v, sym)) scoreAsk = null;
+      },
+      oncancel: () => (scoreAsk = null),
+    };
+  });
   /** ⛔ Kick from phone asked from a player's menu: it asks first, in the panel's strip (null: not asking). */
   let kickAsk = $state<string | null>(null);
   // (One question at a time in the strip: putting a tile back asked since puts this one away.)
@@ -5955,6 +6001,7 @@
     removeFromGame,
     keepPlayer,
     commitRoster,
+    beginRoster,
     openPlayers,
     closePlayers,
     playersEsc,
@@ -7254,7 +7301,7 @@
         onslide={slideStep}
         onback={() => back()}
         oncancelclue={cancelClue}
-        askcancel={stageAsk ?? tokenQuestionAsked ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
+        askcancel={stageAsk ?? tokenQuestionAsked ?? scoreQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
         onreopen={reopenTile}
         onanswerkey={(save) => void answerKey(save)}
         onundo={doUndo}
@@ -7415,9 +7462,10 @@
     <!-- One window: over the band under the stage, as wide as it is, its words in the title's ⓘ and Done beside ✕, so
          the players' cards have the room (a few in sight at once on a laptop). -->
     {@const them = pregameTeams ? 'teams' : 'players'}
+    {@const phoneWords = ` 📱 Free seat and ⛔ Kick act on their phone (↩ Let back undoes a kick for 2 minutes; Ctrl+Z doesn’t).`}
     {@const about = cardsOn
-      ? `Add, remove, rename, recolor and reorder ${them}; each one’s sheet (their tokens and stats) is under their row. Scores: click one in the host panel, or ✎ Set the score… on their menu.`
-      : `Add, remove, rename or recolor ${them}. To change a score, click it in the host panel.`}
+      ? `Add, remove, rename, recolor and reorder ${them}; their score and tokens are under each row (✎ to set).${phoneWords}`
+      : `Add, remove, rename, recolor and reorder ${them}; their score is under each row (✎ to set).${phoneWords}`}
     <!-- Every click, change or dropped row (a player dragged to a new place) in here ends a step (see commitRoster, in host/midgame.svelte.ts). -->
     <div
       class="backdrop"
@@ -7481,17 +7529,44 @@
             <!-- (In an RPG or board game round, with its world or board: ▶ Use moves them, ⬇ drops it on the screen.) -->
             {@const rpg = rpgNow(game, session)}
             {@const bg = boardNow(game, session)}
-            {#if cardsOn && pl}<PlayerCard
-                {game}
-                {session}
-                player={pl}
-                hide={!dual}
-                {selected}
-                world={rpg.world}
-                st={rpg.st}
-                board={bg.round}
-                bs={bg.bs}
-              />{/if}
+            <!-- Their score first, in every game (scores are public: in one window too), ✎ setting it right here. -->
+            <div class="row-below">
+              {#if pl}
+                {@const pts = formatPoints(score(session, pl.id), sym)}
+                {#if rosterScoreAsk === pl.id}
+                  <div class="score-ask" data-score-chip={pl.id}>
+                    <InlineAsk
+                      text="{pl.name}’s score:"
+                      field="Score"
+                      value={String(score(session, pl.id))}
+                      ok="✎ Set"
+                      onok={(v) => setRosterScore(pl.id, v)}
+                      oncancel={() => (rosterScoreAsk = null)}
+                    />
+                  </div>
+                {:else}
+                  <span class="score-chip" data-score-chip={pl.id}
+                    ><b>{pts}</b><button
+                      class="ghost small"
+                      onclick={() => (rosterScoreAsk = pl.id)}
+                      aria-label="{pl.name}’s score: {pts}. ✎ Set"
+                      title="Set {pl.name}’s score (its own ↶ Undo step)">✎</button
+                    ></span
+                  >
+                {/if}
+              {/if}
+              {#if cardsOn && pl}<PlayerCard
+                  {game}
+                  {session}
+                  player={pl}
+                  hide={!dual}
+                  {selected}
+                  world={rpg.world}
+                  st={rpg.st}
+                  board={bg.round}
+                  bs={bg.bs}
+                />{/if}
+            </div>
           {/snippet}
         </PlayerList>
         {#if removingPlayer}
@@ -8299,6 +8374,25 @@
   /* One window: ⚖ Game rules takes the panel's width (its fields' grids flow into more columns), so more of it shows in
      the band under the stage without scrolling. */
   .backdrop.in-panel .rules-modal,
+  /* Under a 👥 row: their score first, then their card (tokens and stats), wrapping. */
+  .row-below {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: flex-start;
+  }
+  .score-chip {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 0 0 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .score-chip button {
+    border-radius: 999px;
+  }
   .backdrop.in-panel .players-modal {
     width: min(1180px, 100%);
   }

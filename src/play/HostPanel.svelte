@@ -98,6 +98,7 @@
   import RoundNav from './host/RoundNav.svelte';
   import AnswersHost from './host/AnswersHost.svelte';
   import InlineAsk from './host/InlineAsk.svelte';
+  import { setTypedScore } from './host/scoreset';
   import RpgHost from './rpg/RpgHost.svelte';
   import type { RpgAsk } from './rpg/hostops';
   import BoardHost from './boardgame/BoardHost.svelte';
@@ -984,7 +985,6 @@
   const missLoses = (id: string): string =>
     quickShare(id, false) ?? (missFree ? formatPoints(0, sym) : ddHidden ? '− the wager' : `−${formatPoints(quickValue, sym)}`);
 
-  const scoreFor = $derived(session.players.find((p) => p.id === editingScore));
   // The NEXT cell and the confirmation strip, filled by the parts in here too (see slots).
   const slots = hostSlots();
   /**
@@ -1143,15 +1143,8 @@
   }
 
   function commitScore(id: string, value: string): void {
-    if (value.trim() !== '') {
-      // (Whole points, within what reads on screen: "1,000", "$500" or "500 pts" read too.)
-      const n = typedPoints(value);
-      // Not a number: the box stays open, saying why (not closed as if the score was set).
-      if (n === null) return void toast(`“${value.trim()}” isn’t a number: type one, like 1500`);
-      setScore(session, id, n);
-      announce(`${session.players.find((p) => p.id === id)?.name ?? 'Player'} now ${formatPoints(n, sym)}`);
-    }
-    editingScore = null;
+    // Not a number: the box stays open, saying why (not closed as if the score was set).
+    if (setTypedScore(session, id, value, sym)) editingScore = null;
   }
 
   /** The open clue (round.cat.row), null for none. */
@@ -1752,20 +1745,6 @@
       <span class="clockroom" aria-hidden="true"><input tabindex="-1" disabled /></span>
     {/if}
   </div>
-
-  <!-- A score asked for from the player's menu, where there are no score chips to type it into (RPG and board games). -->
-  {#if scoreFor && !showPlayers}
-    {#key scoreFor.id}
-      <InlineAsk
-        text="{scoreFor.name}’s score:"
-        field="Score"
-        value={String(score(session, scoreFor.id))}
-        ok="✎ Set"
-        onok={(v) => commitScore(scoreFor.id, v)}
-        oncancel={() => (editingScore = null)}
-      />
-    {/key}
-  {/if}
 
   <SoundWarnings {dual} onhelp={onsound} />
   <MediaControls {dual} />

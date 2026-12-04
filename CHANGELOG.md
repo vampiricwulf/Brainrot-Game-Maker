@@ -36,6 +36,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Right-click a token on a player's score plate, or on their card on the stats strip in an RPG or board game round, for that token's menu (− 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to…, 👁…), as in 👥 Players; ✎ Set… and how many to give are asked in the host panel's strip (b8ffc98c).
 - In **👥 Players**, each player's row shows their phone (📱 in, 📵 lost 0:12…) with **📱 Free seat**, **↩ Let back** and **⛔ Kick**, during the game too.
 - With teams, **👥 Teams** lists the people on each team with **Move to…** and ⛔, during the game too.
+- **👥 Players** shows each player's score first under their row, with ✎ to set it; **✎ Set the score…** in a player's menu always asks in the host panel's strip.
 - During the game, right-click a row in **👥 Players** for 🎨 Color…, ✎ Rename, the phone and 🗑 Remove player…; a player's menu anywhere has **✎ Rename…** and a line into their row, in every game.
 
 ### Changed
