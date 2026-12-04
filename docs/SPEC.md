@@ -1509,7 +1509,7 @@ a partner clue's guesser on ✔ Got it — with sides everyone guessing, each fo
 others describing: the picker, who guessed), never whoever described it, by ✔ Got it or a ✔ on their chip, nor by a
 ⇄ Switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — and the stealer on a
 steal) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
-＋ Award gives points, not a second reward, and a ⇄ Switch from 📜 Log or ⇄ Give to… gives none to a player who still
+＋ Give gives points, not a second reward, and a ⇄ Switch from 📜 Log or ⇄ Give to… gives none to a player who still
 has the clue's (the reward moves without it). The host panel's ✔ Right and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
 wheel or dice tile with nothing to ask, or the host's own ± with no question up. A miss never gives or takes any (no
 cost for a wrong answer). The reward rides on the right answer's score event (`ScoreEvent.gain`, frozen at judging: a
@@ -1688,7 +1688,7 @@ there.
 4. **Scoring panel** (always available while a clue is open):
    - One toggle per player (colored chip). **Select zero, one, or many.**
    - Amount field, prefilled with the clue value (or the DD wager). Editable to any number.
-   - Buttons: **Award +**, **Deduct −**, and quick "Wrong (−value)" per player when deduct-on-wrong is on.
+   - Buttons: **✔ Right / ＋ Give**, **✘ Wrong / − Take** (see below), and quick ✔ / ✘ per player on their chip.
    - Awarding does not auto-close the clue, so multiple awards/deductions per clue are possible.
    - A player's quick ✔ / ✘ (on their chip, each at least 36×32 px and 6 px apart: the show's most-clicked pair, where a
      slip costs points) marks them on the clue (on their chip: "✘ −$200"); the same one again is off. The other one
@@ -1873,7 +1873,7 @@ there.
   reason "🏅 heading", and the 📜 Log tells it as one line ("🏅 Scenario 3: Cat 1st +4, Ann 2nd +3"). Ranking the same
   `key` (rank.ts rankKey: a cover, a clue, or the round) again replaces the ranking before: it's taken back, the new
   one's first event lists it in `switched`, and an Undo brings it back. A ranking always counts whole, and only one per
-  key: 📜 Log's ↷ Restore of one of its events brings back all of it and takes back any other; ⇄ Give to… and ⇄ Switch
+  key: 📜 Log's ↩ Count again of one of its events brings back all of it and takes back any other; ⇄ Give to… and ⇄ Switch
   leave its events alone. Each ranked plate gets a pop with its medal ("🥇 Cy +4"; a place worth nothing: "Di 4th").
   A cover marked 🏅 Ranked when uncovered (`Cover.ranked`, the editor's tick under Covered in play, one history step)
   opens the Rank row on it when it's uncovered on its own (a click, its 🙈 Covered button, its menu, `Q`; never ✨

@@ -694,7 +694,7 @@ place, is dropped. The blue button, 👁 Reveal answer, asks first while the car
 - **The quick ✔/✘ on a score chip** follows ⚖ Deduct on wrong, as today (`quickFor`, HostPanel.svelte:459-460). With it
   on, the chips show only for Ann and Bob, and each is worth that player's share. With it off there are no chips;
   ✔ Got it, ✘ Missed and the award row do the job.
-- Selecting players by hand (1–9) and using ＋ Award / − Deduct works as for any clue, for odd cases ("Bob said the
+- Selecting players by hand (1–9) and using ＋ Give / − Take works as for any clue, for odd cases ("Bob said the
   word: −$200").
 - **After a score by hand.** ✔ Got it and ✘ Missed score each of the two (with sides, each on either side: §25.6) who has no mark on this clue yet (`clueMarks`
   since the tile opened, session.ts:396-409; Solo: the one player). So if the host scored Bob by hand first, the buttons
@@ -1132,7 +1132,7 @@ A $0 tile logs ✔ or ✘ 0 events for both, as a Daily Double wagered at 0 does
 
 - **Quick chips** (only with ⚖ Deduct on wrong on, as today): a chip's ✔/✘ judges that one player with their part's
   share. A chip's ✘ gives their missed share (0 for the partner by default).
-- **The award row:** selecting players (1–9) and ＋ Award / − Deduct uses the Amount, as today, for anything else, such
+- **The award row:** selecting players (1–9) and ＋ Give / − Take uses the Amount, as today, for anything else, such
   as a player the host also gave the card to.
 - **After a score by hand** (the same rule as §6.6): ✔ Got it and ✘ Missed score only whoever of the two (with sides, of everyone on them) has no mark on
   this clue yet (`clueMarks` since the tile opened, session.ts:396-409). If the host scored Bob by hand, ✔ Got it gives

@@ -134,7 +134,7 @@ A facade every UI file uses. The UI never branches on what a token used to be.
     masked as "a token: not given"). Only the host's own ＋ or a drag offers "Bob has Mario: move him to Ann?", as one
     step. A unique token's count is at most 1 per holder and 1 in total; its stock at most 1, or 0 while held.
     It starts with nobody: it has no Start (repair drops one), and in ± Starting values only the first player given it
-    starts with it (the checklist warns about more). A reward that counts again (Redo, ↷ Restore, ⇄ Give to…) after
+    starts with it (the checklist warns about more). A reward that counts again (Redo, ↩ Count again, ⇄ Give to…) after
     someone else got it, or ⇄ Convert for several players, never makes a second: the part of the reward counting again
     is left out first, then the later rewards' ("Bob has Mario: not given"), so whoever got it meanwhile keeps it, and
     only the first player picked converts. A part left out is kept in `Session.droppedGains` (undone with the step that
@@ -144,7 +144,7 @@ A facade every UI file uses. The UI never branches on what a token used to be.
     counts again (`keptGains[…].worn`, each reward's own share). A player taken out of the game (👥 Players' Remove)
     still holds theirs: it isn't given, offered or sold to anyone else until they're back ("Ann has Mario: not
     given"), so restoring them never makes a second.
-  - **A max**: a reward that counts again (Redo, ↷ Restore, ⇄ Give to…) never puts a player past a token's max. What
+  - **A max**: a reward that counts again (Redo, ↩ Count again, ⇄ Give to…) never puts a player past a token's max. What
     would is left out ("Bob can't carry any more Lives: 2 ❤ Lives not given"; masked as "a token: not given"): the
     rewards counting again first, then the latest, only as much as doesn't fit. It's kept in `Session.cutGains`, by
     score event and token, with the same rules as `droppedGains`. Every reward is checked once, as it starts counting,
