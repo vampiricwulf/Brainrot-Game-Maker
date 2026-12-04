@@ -207,6 +207,15 @@ export function buzzIdle(b: BuzzState): BuzzState {
 }
 
 /**
+ * The buzzers as they are, numbered from the room's latest opening (`roomArmId`) when that's further on: a 🔔 Test the
+ * buzzers between clues used an opening the board's buzzers never had, and the next clue's has to come after it (the
+ * room keeps a decided race's winner for an 'armed' with its armId; the host drops the practice's buzzes).
+ */
+export function buzzFromRoom(b: BuzzState, roomArmId: number): BuzzState {
+  return roomArmId > b.armId ? { ...b, armId: roomArmId } : b;
+}
+
+/**
  * A tile opened: nobody is locked out; the buzzers open now, or (`armNow` false) once the host opens them (`armAt`
  * notes the opening it started on). Its passes start now (`now`: the time).
  */

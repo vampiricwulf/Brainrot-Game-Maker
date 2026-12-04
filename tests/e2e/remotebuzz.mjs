@@ -970,10 +970,39 @@ try {
     await win.getByRole('button', { name: 'Done' }).click();
     await win.waitFor({ state: 'detached' });
   }
+  // A 🔔 Test the buzzers on the board first (Player 3's phone in its seat), its race decided by the room: the next clue
+  // opens on an opening after the test's, so the room doesn't keep the test's winner and the host takes its buzzes.
+  await say({
+    t: 'phones',
+    phones: [
+      { conn: 'c2', seatId: seats[1].id, connected: false },
+      { conn: 'c3', seatId: seats[2].id, connected: true },
+    ],
+  });
+  await chip.click();
+  await pop.locator('[data-buzz-test]').getByRole('button', { name: '🔔 Test the buzzers' }).click();
+  await stateIs((s) => s.practice === true && s.phase === 'armed');
+  const testArm = (await state()).armId;
+  await say({ t: 'buzz', armId: testArm, seatId: seats[2].id, rank: 1, afterMs: 0 });
+  await say({ t: 'queue', armId: testArm, queue: [{ seatId: seats[2].id, afterMs: 180 }] });
+  await pop.locator('[data-buzz-test]').getByRole('button', { name: '■ Done' }).click();
+  await stateIs((s) => !s.practice && s.phase === 'lobby');
+  await pop.getByRole('button', { name: 'Close Phone buzzers' }).click();
+  await pop.waitFor({ state: 'detached' });
   // Set mid-game, it counts from the next clue: that one opens with the buzzers open.
   await boardIn(stageBoxIn(page)).locator('.tile:not(.used)').first().click();
   await stateIs((s) => s.phase === 'armed' && !!s.clue);
   assert(true, 'set to “When the clue opens” mid-game, the next clue opens with the buzzers open');
+  const clueArm = await state();
+  assert(
+    clueArm.armId > testArm && !clueArm.practice && !clueArm.answering,
+    `after a 🔔 Test the buzzers on the board, the clue opens on a new opening (${clueArm.armId}, the test's ${testArm}): nobody answering yet`,
+  );
+  await say({ t: 'buzz', armId: clueArm.armId, seatId: seats[2].id, rank: 1, afterMs: 0 });
+  await stateIs((s, id) => s.phase === 'answering' && s.answering === id, seats[2].id);
+  assert(true, 'and a phone’s buzz on it picks that player');
+  await page.getByRole('button', { name: '↺ Reset buzzers' }).click();
+  await stateIs((s) => s.phase === 'armed' && !s.answering && s.lockedOut.length === 0);
   {
     // Set back while a clue is open: that clue keeps how it opened.
     const { said, win, sel } = await armRules();

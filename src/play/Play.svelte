@@ -177,6 +177,7 @@
     buzzArm,
     buzzClueOpened,
     buzzDone,
+    buzzFromRoom,
     buzzIdle,
     buzzReset,
     uResets,
@@ -2036,7 +2037,9 @@
       }
       // A partner clue's miss let the others steal it: the buzzers open for them at once, the two locked out.
       const steal = key ? partnerSteal(session) : null;
-      const next = steal ? stealArm(buzz, steal.out) : key ? buzzClueOpened(buzz, game.settings.buzzArm !== 'host') : buzzIdle(buzz);
+      // (From the room's latest opening: a 🔔 Test the buzzers on the board took one the buzzers here never had.)
+      const from = buzzFromRoom(buzz, session.remote?.armId ?? 0);
+      const next = steal ? stealArm(from, steal.out) : key ? buzzClueOpened(from, game.settings.buzzArm !== 'host') : buzzIdle(from);
       phones.clueArmFloor = next.phase === 'armed' ? next.armId - 1 : next.armId;
       setBuzz(next);
     });

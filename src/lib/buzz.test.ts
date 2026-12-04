@@ -42,6 +42,7 @@ import {
   uResets,
   buzzClueOpened,
   buzzDone,
+  buzzFromRoom,
   buzzIdle,
   buzzMissed,
   buzzNeverOpened,
@@ -89,6 +90,22 @@ describe('buzzer rules', () => {
     const b = { ...newBuzz(4), lockedOut: ['a'] };
     expect(buzzClueOpened(b, true, 77)).toEqual({ phase: 'armed', armId: 5, answering: null, lockedOut: [], passAt: 77 });
     expect(buzzClueOpened(b, false, 77)).toEqual({ phase: 'closed', armId: 4, answering: null, lockedOut: [], armAt: 4, passAt: 77 });
+  });
+
+  it('a clue after a 🔔 Test the buzzers between clues opens after the test’s opening, not on it', () => {
+    // The board's buzzers at opening 4; the test took 5 (the room's latest).
+    const board = buzzIdle(newBuzz(4));
+    expect(buzzFromRoom(board, 5)).toEqual({ ...board, armId: 5 });
+    // Open with the clue: a new opening past the test's (the room would keep the test's winner on 5; the host drops its buzzes).
+    expect(buzzClueOpened(buzzFromRoom(board, 5), true, 1)).toMatchObject({ phase: 'armed', armId: 6 });
+    // When the host says (U): closed on the test's number, still never opened (U then opens 6).
+    const closed = buzzClueOpened(buzzFromRoom(board, 5), false, 1);
+    expect(closed).toMatchObject({ phase: 'closed', armId: 5, armAt: 5 });
+    expect(buzzNeverOpened(closed)).toBe(true);
+    expect(buzzArm(closed, P).armId).toBe(6);
+    // No test since: as it was (the same object).
+    expect(buzzFromRoom(board, 4)).toBe(board);
+    expect(buzzFromRoom(board, 0)).toBe(board);
   });
 
   it('tells buzzers never opened on this clue from ones opened and closed again (armAt)', () => {
