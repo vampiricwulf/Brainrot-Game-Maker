@@ -1262,14 +1262,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   list for every player in a moment, one that doesn't fit them greyed with why, so the next group starts at the same
   depth; (2) a line, Select · ★ Make the picker · ✎ Set the score…; (3) in an RPG or board game round, or any round of
   a game with tokens or stats (Forge Phase 1, tokens): 📺 Show their sheet (`Shift+I`: the selected player's), each of
-  their tokens on one line with − 1, ＋ 1 and ✎ Set… (hostops.ts `counterVerbs`, one step each; ✎ Set… asks in the
-  panel's strip; a token held like a thing, a Potion or a Helmet, only while they hold some), ▶ Spend 1 (▶ Use for kept
-  gear) for up to three tokens they hold whose spending does something (`useToken`: outside an RPG round a move or a
-  reveal says it needs one, and the token is kept), 🛒 Shop for them (a game with shops, `openShop` with them as
+  their tokens on one line with − 1, ＋ 1 and ✎ Set… (the first lines of hostops.ts `tokenMenu`, one step each; ✎ Set…
+  asks in the panel's strip; a token held like a thing, a Potion or a Helmet, only while they hold some), its name an
+  item that opens the whole token menu in the menu's place (the `row` entry's `onrow`: ▶ Spend 1 or ▶ Use, Wear, Give
+  to…, 👁; `useToken`: outside an RPG round a move or a reveal says it needs one, and the token is kept), 🛒 Shop for them (a game with shops, `openShop` with them as
   buyer), the round's extras (party, turn, zones), then 👥 Their sheet (`I`: 👥 Players, with each player's
   card under their row, at theirs; RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it
-  there). In one window these lines leave out a 🔒 token's − 1 / ＋ 1 line, call one they can spend "🔒 Token 1" and
-  never show a value (▶ Spend never asks, masked or not: `Ctrl+Z` takes it back); a plain game has none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
+  there). In one window these lines leave out a 🔒 token's − 1 / ＋ 1 line, give the first three 🔒 ones a "▶ Spend or use
+  🔒 Token 1" line each instead, and never show a value (▶ Spend never asks, masked or not: `Ctrl+Z` takes it back); a plain game has none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
   seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)…, asked in
   the panel's strip, and 🗑 Remove player… (🗑 Remove team… with phone buzzer teams), which asks in 👥 Players as its 🗑
   does, greyed for the last one left (a running game keeps one). Groups with nothing are left out.

@@ -21,7 +21,6 @@ import {
   avatarRange,
   bumpStat,
   counterChips,
-  counterMenu,
   convertNow,
   counterHeading,
   setStatNow,
@@ -838,6 +837,9 @@ describe('± on a token (the card, the plates’ chips, the stage’s menu, a pl
     ];
     return { game, session: newSession(game), f: Object.fromEntries(game.statFields.map((x) => [x.id, x])) };
   }
+  /** A game or opponent token's menu (its plate, the 🏦 chip): the one token menu, for GAME_OWNER, asking in the strip. */
+  const counterMenu = (game: Game, session: Session, f: StatField, oneWindow: boolean, set: () => void) =>
+    tokenMenu(game, session, f, GAME_OWNER, { viewer: panelViewer(oneWindow), oneWindow, home: 'strip', selected: [], ask: (a) => a.what === 'set' && set() });
 
   it('is one step, worded by whose it is, and Ctrl+Z puts it back', () => {
     const { game, session, f } = counters();

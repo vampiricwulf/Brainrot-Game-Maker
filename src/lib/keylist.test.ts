@@ -220,6 +220,8 @@ describe('the game’s keys: the blue button and the check', () => {
     const menu = row('Right-click a player')!;
     for (const w of ['📺 Show their sheet (Shift+I)', '− 1, ＋ 1 and ✎ Set…', '▶ Use', '🛒 Shop for them', '👥 Their sheet (I)', '⏭ Pass to'])
       expect(menu, w).toContain(w);
+    // (A token's name opens its token menu, where its ▶ Spend is.)
+    expect(menu).toContain('opens its token menu');
     // (Its verbs first, the red ones last, as the menu has them.)
     expect(menu.indexOf('This moment’s verbs')).toBeLessThan(menu.indexOf('Select'));
     expect(menu.indexOf('👥 Their sheet')).toBeLessThan(menu.indexOf('⛔ Kick from phone'));

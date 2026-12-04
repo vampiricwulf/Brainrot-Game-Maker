@@ -79,6 +79,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'In the Final’s wager rows, a wager in from a phone reads 📱 📨 (it was 📱 ✔: ✔ means right).',
     '📊 Scoreboard is 📊 Standings: S puts the standings on screen, headed Standings (it was Scores), and takes them off again.',
     'One token menu: a token chip’s menu in 👥 Players starts with − 1 · ＋ 1 · ✎ Set… (its Set… is ✎ Set…), then ▶ Spend 1, Wear / Take off, Give to…, ⬇ Drop here and 👁, the same lines in the same order as everywhere else; ▶ Spend never asks (Ctrl+Z takes it back).',
+    'A player’s menu: a token’s name opens its token menu in the same place (▶ Spend 1, Wear, Give to…, 👁), so the ▶ Spend 1 lines for what they hold are gone from the player’s menu; in one window the “▶ Spend or use 🔒 Token 1” lines stay.',
     'A right-click on a token on a player’s score plate (or their card on the stats strip) opens that token’s menu, not the player’s; its ✎ Set… and Give to… ask in the host panel’s strip.',
   ],
   editor: [

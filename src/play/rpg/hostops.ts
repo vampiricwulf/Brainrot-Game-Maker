@@ -1154,28 +1154,6 @@ export function counterChips(game: Game, session: Session | null | undefined, on
 export const counterHeading = (f: StatField): string => tokenHeading(f);
 
 /**
- * The one verb set for a token, wherever it's changed from (a game plate's menu, the tools row's 🏦 chip, a player's
- * menu): its heading, − 1, ＋ 1 and ✎ Set… (`set`: its new value, asked in the panel's strip; left out: no ✎ Set…), and
- * with `show`, 👁 Show on the plates / Hide from the plates (for this show: tokens.ts setShown). `who`: the player whose
- * token it is, or GAME_OWNER for a game's or opponent's. Each is one step, and the words never give the value (the menu
- * is on stream in one window).
- */
-export function counterVerbs(game: Game, session: Session, f: StatField, who: string, viewer: Viewer, set?: () => void, show = false): MenuEntry[] {
-  const name = counterName(f);
-  const bump = (d: number) => () => {
-    const said = bumpStat(game, session, who, f, d, viewer);
-    if (said) toast(said);
-  };
-  return [
-    { heading: counterHeading(f) },
-    { label: '− 1', hint: `One less (${name})`, onclick: bump(-1) },
-    { label: '＋ 1', hint: `One more (${name})`, onclick: bump(1) },
-    ...(set ? [{ label: '✎ Set…', hint: 'Its new value, asked in the host panel', onclick: set }] : []),
-    ...(show ? showItems(game, session, f.id) : []),
-  ];
-}
-
-/**
  * 👁 Show on the plates / Hide from the plates for token `id`, as a menu offers it: none with "Nothing but the score"
  * (the plates show no token then, so a 🔒 one would be unmasked on the sheet and phones for nothing), unless it's shown
  * already (it can be hidden again).
@@ -1200,21 +1178,6 @@ export function showItem(game: Game, session: Session, id: string): MenuItem {
       void setShown(game, session, id, !on, () => relookPiles(game, session, piles));
     },
   };
-}
-
-/** A token's verbs on one line of a menu (a player's menu, with a token or two each: it stays short). */
-export function counterRow(game: Game, session: Session, f: StatField, who: string, viewer: Viewer, set?: () => void): MenuEntry {
-  return { row: counterHeading(f), items: counterVerbs(game, session, f, who, viewer, set).filter((e): e is MenuItem => 'label' in e) };
-}
-
-/**
- * A game or opponent token's menu (its plate on the stage, right-clicked; the tools row's 🏦 chip): counterVerbs, with
- * 👁 Show on the plates / Hide from the plates. None for a 🔒 one in one window.
- */
-export function counterMenu(game: Game, session: Session, f: StatField, oneWindow: boolean, set: () => void): MenuEntry[] {
-  const t = tokenOf(game, session, f.id) ?? f;
-  if (t.type !== 'number' || !statSeenBy(t, panelViewer(oneWindow), GAME_OWNER)) return [];
-  return counterVerbs(game, session, t, GAME_OWNER, panelViewer(oneWindow), set, true);
 }
 
 // ---------- One token menu (👥 Players' chip, a plate's token, a player's menu, a game plate, the 🏦 chip) ----------

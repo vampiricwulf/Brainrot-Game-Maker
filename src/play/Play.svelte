@@ -306,7 +306,6 @@
   import {
     addLive,
     bigObject,
-    counterMenu,
     droppedFile,
     dropHere,
     everythingOn,
@@ -4406,7 +4405,7 @@
         sendTo: (players, label) => ((hideControls = false), (rpgMapSend = { players, label }), (rpgMap = true)),
         openCard: (who) => ((hideControls = false), openCards(who)),
         nextPicker: nextPickerNow,
-        setStat: (who, fieldId) => askToken({ what: 'set', field: fieldId, player: who }),
+        askToken,
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
@@ -5449,7 +5448,7 @@
     const counterId = t.closest<HTMLElement>('[data-game-plate]')?.dataset.gamePlate;
     const counter = counterId ? tokenOf(game, session, counterId) : undefined;
     if (counter) {
-      const items = counterMenu(game, session, counter, !dual, () => askToken({ what: 'set', field: counter.id, player: GAME_OWNER }));
+      const items = tokenMenuFor(counter, GAME_OWNER);
       if (items.length) return showMenu(e, items);
     }
     // A ware in the shop on the stage: buy it for someone, or change its stock (asked in the shop's box).
@@ -7275,7 +7274,7 @@
             {dual}
             {selected}
             own={shopOwn}
-            onsetcounter={(id) => askToken({ what: 'set', field: id, player: GAME_OWNER })}
+            onasktoken={askToken}
             onrolloff={rolloff}
             onstopsounds={introNonce && app.live.sound ? stopSounds : undefined}
             oncardtakeback={cardTakeBack}

@@ -1,5 +1,5 @@
-// The one right-click menu for a player, wherever they show up in the host's window: their avatar or token, their card
-// on the stats strip, their score plate, their chip or card in the host panel, their button in any box there (who picked
+// The one right-click menu for a player, wherever they show up in the host's window: their avatar or piece, their card
+// on the stats strip, their score plate (a token on these two opens its own menu: hostops.ts tokenMenu), their chip or card in the host panel, their button in any box there (who picked
 // a partner clue, who found a Daily Double, who gets a 🤫 card or a 🎭 part, the Final's rows…), their chip in the turn
 // order. Its heading is their name only (never a card's or a part's). Every change is one undoable step.
 // One order everywhere: this moment's verbs for them (✔ Right / ✘ Wrong, who picked it, the partner…, the
@@ -8,7 +8,7 @@
 // room is up, and last, in red, ⛔ Kick from phone and 🗑 Remove player (both ask first; 👥 Players can restore them).
 import { app, toast } from '../lib/app.svelte';
 import { teamsOn } from '../lib/buzz';
-import { menuItem, menuOf, type MenuEntry } from '../lib/menustate.svelte';
+import { menuItem, menuOf, type MenuEntry, type MenuItem } from '../lib/menustate.svelte';
 import { newId, type Game, type Session, type StatField } from '../lib/model';
 import { partnerChoiceLabel, sideMoveLabel, sidesOn } from '../lib/partner';
 import { nextInTurn, turnOrderOf } from '../lib/picker';
@@ -18,7 +18,7 @@ import { chipShown, heldTokens, liveGame, maskedTokenLabel, spendLabel, tokenCou
 import { panelViewer, statSeenBy } from '../lib/visibility';
 import { buzzerOn } from '../lib/remote.svelte';
 import { boardNow, sendNow, setTurn } from './boardgame/bgops';
-import { counterRow, joinPartyNow, rpgNow, spendNow, splitOff } from './rpg/hostops';
+import { joinPartyNow, rpgNow, spendNow, splitOff, tokenMenu, type TokenAskReq } from './rpg/hostops';
 import { openShop } from './host/shopops';
 
 /** What the menu needs from the host's screen. */
@@ -36,8 +36,11 @@ export interface PlayerMenuHost {
   openCard: (id: string) => void;
   /** ⏭ The next seat picks (Shift+P): offered on the picker's menu, under ☆ Clear the picker. */
   nextPicker?: () => void;
-  /** ✎ Set… one of their tokens: its new value, asked in the panel's strip (left out: no ✎ Set… lines). */
-  setStat?: (id: string, fieldId: string) => void;
+  /**
+   * A token menu's question (✎ Set… its new value, how many to give, moving a one-of-a-kind token), asked in the panel's
+   * strip (left out: no ✎ Set… lines, and no token's name opens its menu).
+   */
+  askToken?: (a: TokenAskReq) => void;
   /**
    * This moment's verbs for them, first in the menu: the boxes' own actions (✔ Right, ★ Ann picked it (PARTNER UP!, a Daily Double),
    * 📤 Send to Bob only…), the same list for every player in a moment (one that doesn't fit them greyed).
@@ -349,20 +352,42 @@ export function revealVerbs(
 /** The player menu's item that opens 👥 Players at their card (I does the same). */
 export const THEIR_TOKENS = '👥 Their sheet';
 
-/** How many of the tokens they hold get ▶ Spend lines (the rest are on their card). */
+/** How many masked ▶ Spend or use lines a player's menu has in one window (the rest are on their card). */
 const USE_LINES = 3;
 
 /**
- * Each of their tokens, as the show has them (their own; in one window never a 🔒 one), one line each: its name, − 1 · ＋
- * 1 · ✎ Set…, the verbs a game token's plate has (hostops.ts counterRow). A token held like a thing (a Potion, a
- * Helmet, Mario) only while they hold some: ＋ Token… on their card gives one. One step each ("Ann’s tokens changed" for
- * a 🔒 one in one window); the lines never give a value. (One line each, so the menu fits a laptop's window.)
+ * Each of their tokens, as the show has them (their own; in one window never a 🔒 one), one line each: its name, then
+ * − 1 · ＋ 1 · ✎ Set…, the first lines of its token menu (hostops.ts tokenMenu, whose questions are asked in the panel's
+ * strip). The name opens the whole token menu in this one's place: ▶ Spend 1, Wear, Give to…, 👁. A token held like a
+ * thing (a Potion, a Helmet, Mario) only while they hold some: ＋ Token… on their card gives one. One step each ("Ann’s
+ * tokens changed" for a 🔒 one in one window); the lines never give a value. (One line each, so the menu fits a
+ * laptop's window.)
  */
 function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
+  const { game, session } = h;
   const viewer = panelViewer(!!h.oneWindow);
-  return heldTokens(h.game, h.session)
-    .filter((f) => statSeenBy(f, viewer, id) && chipShown(h.game, h.session, id, f))
-    .map((f) => counterRow(h.game, h.session, f, id, viewer, h.setStat && (() => h.setStat!(id, f.id))));
+  const ask = h.askToken;
+  const menu = (f: StatField) =>
+    tokenMenu(game, session, f, id, {
+      viewer,
+      oneWindow: !!h.oneWindow,
+      home: 'strip',
+      pos: !!rpgNow(game, session).st?.positions[id],
+      selected: h.selected,
+      ask: (a) => ask?.(a),
+    });
+  return heldTokens(game, session)
+    .filter((f) => statSeenBy(f, viewer, id) && chipShown(game, session, id, f))
+    .map((f): MenuEntry => {
+      const all = menu(f);
+      const items = all.filter((e): e is MenuItem => 'label' in e && ['− 1', '＋ 1', ...(ask ? ['✎ Set…'] : [])].includes(e.label));
+      const heading = all.find((e) => 'heading' in e);
+      return {
+        row: heading && 'heading' in heading ? heading.heading : tokenHeading(f),
+        items,
+        ...(ask ? { onrow: () => menu(f), rowHint: 'Its token menu: ▶ Spend, Wear, Give to…, 👁 Show on the plates' } : {}),
+      };
+    });
 }
 
 /** 🛒 Shop for Ann (a game with shops): the shop on the stage, with them buying (one line each with several shops). */
@@ -378,11 +403,11 @@ function shopItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
 }
 
 /**
- * ▶ Spend 1 (▶ Use for kept gear) for each token they hold that does something when spent (one line each, the first
- * few): as its ▶ Spend on their card. In one window every 🔒 one reads "▶ Spend or use 🔒 Token 1", held or not and
- * whatever it does (as its chip's menu), listed after the ones viewers see, so it never pushes those out. None asks
- * first: each is one step Ctrl+Z takes back (spending one they don't have, or one that does nothing, says so in masked
- * words and changes nothing). Outside an RPG round a move or a reveal says it needs one.
+ * One window: a 🔒 token has no line of its own in their menu (its name would be on stream), so each reads "▶ Spend or
+ * use 🔒 Token 1" (the first few), held or not and whatever it does, as its chip's menu says it. (A token viewers see
+ * has its ▶ Spend in the menu its name opens.) None asks first: each is one step Ctrl+Z takes back (spending one they
+ * don't have, or one that does nothing, says so in masked words). Outside an RPG round a move or a reveal says it
+ * needs one.
  */
 function useItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   const { game, session } = h;
@@ -392,11 +417,10 @@ function useItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   // ▶ Spending one they don't have says so in masked words. The ones seen first: sort keeps catalog order within each.)
   const masked = (f: StatField) => !statSeenBy(f, viewer, id);
   return heldTokens(game, session)
-    .filter((f) => masked(f) || (!!f.onUse?.length && tokenCount(game, session, id, f) > 0))
-    .sort((a, b) => Number(masked(a)) - Number(masked(b)))
+    .filter(masked)
     .slice(0, USE_LINES)
     .map((f) => ({
-      label: `${masked(f) ? '▶ Spend or use' : spendLabel(f)} ${maskedTokenLabel(live, f, viewer, tokenHeading(f), id)}`,
+      label: `▶ Spend or use ${maskedTokenLabel(live, f, viewer, tokenHeading(f), id)}`,
       onclick: () => {
         const said = spendNow(game, session, id, f.id, { viewer, oneWindow: !!h.oneWindow, selected: h.selected });
         if (said) toast(said, 3000);

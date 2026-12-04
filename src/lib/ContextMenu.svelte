@@ -2,7 +2,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { placePopup } from './anchored';
-  import { closeMenu, contextMenu, gaveBack, menuKeys } from './menustate.svelte';
+  import { closeMenu, contextMenu, gaveBack, menuKeys, type MenuEntry } from './menustate.svelte';
   import { audience } from './sync.svelte';
 
   let box = $state<HTMLDivElement>();
@@ -58,6 +58,12 @@
     void tick().then(() => {
       if (back?.isConnected && (!document.activeElement || document.activeElement === document.body)) giveBack(back);
     });
+  }
+
+  /** A row's name pressed (`onrow`): the menu it gives, in this one's place, at the same spot (and the same way back). */
+  function swap(items: MenuEntry[]): void {
+    const m = contextMenu.open;
+    if (m && items.some((i) => 'label' in i)) contextMenu.open = { ...m, items };
   }
 
   function key(e: KeyboardEvent): void {
@@ -120,7 +126,11 @@
         <!-- (A counter's verbs on one line: its name, then each, read out with the name. With no name, a pair sharing the
           line, each with its key: ↶ Undo · ↷ Redo.) -->
         <div class="mrow" class:bare={!item.row} role="group" aria-label={item.row || undefined}>
-          {#if item.row}<span class="rname">{item.row}</span>{/if}
+          {#if item.row && item.onrow}
+            {@const more = item.onrow}
+            <!-- (Its name opens its own menu here, in this one's place.) -->
+            <button role="menuitem" class="rname named" aria-haspopup="menu" title={item.rowHint} onclick={() => swap(more())}>{item.row}</button>
+          {:else if item.row}<span class="rname">{item.row}</span>{/if}
           {#each item.items as it, j (j)}
             <button
               role="menuitem"
@@ -249,6 +259,13 @@
   }
   .rbtn {
     padding: 4px 8px;
+  }
+  /* A name that opens its own menu: a button that reads as the name, ringed and tinted like any item. */
+  .rname.named {
+    display: block;
+    margin-left: -6px;
+    padding: 4px 6px;
+    text-align: left;
   }
   /* A pair with no name: each takes half the line, its key after its words. */
   .mrow.bare {

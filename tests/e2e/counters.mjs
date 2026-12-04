@@ -253,6 +253,14 @@ try {
   );
   await confirmStrip(page).getByRole('button', { name: 'Cancel' }).click();
   await confirmStrip(page).waitFor({ state: 'detached' });
+  // Her menu's 🎟 Tickets (the name on its line) opens the same token menu in its place.
+  await plates().first().click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: '🎟 Tickets', exact: true }).click();
+  await until(async () => (await menuLines(page))[0] === '# 🎟 Tickets', { what: 'the 🎟 Tickets token menu in place of hers' });
+  const nameLines = await menuLines(page);
+  assert(nameLines.join('|') === chipLines.join('|'), `her menu’s 🎟 Tickets opens the token menu her plate’s chip has, the same lines (${nameLines})`);
+  await page.keyboard.press('Escape');
+  await openMenu(page).waitFor({ state: 'detached' });
   // ▶ Spend or use 🔒 Token N from her menu never asks (Part 6 Q8: Ctrl+Z is the way back): one step in masked words.
   const undoSays = () => hostPanelIn(page).locator('button[title^="Undo"], button[title="Nothing to undo"]').first().getAttribute('title');
   const undoBefore = await undoSays();

@@ -12,7 +12,8 @@
   import { popupBlocked } from '../../lib/platform';
   import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
   import { counterName, shopSells, statValue } from '../../lib/toolset';
-  import { counterChips, counterHeading, counterMenu } from '../rpg/hostops';
+  import { counterChips, counterHeading, tokenMenu, type TokenAskReq } from '../rpg/hostops';
+  import { panelViewer } from '../../lib/visibility';
   import { liveGame } from '../../lib/tokens';
   import { openShop } from './shopops';
   import { dropMenu } from '../../lib/menustate.svelte';
@@ -36,7 +37,7 @@
     dual = false,
     selected = [],
     own,
-    onsetcounter,
+    onasktoken,
     onrolloff,
     onstopsounds,
     oncardtakeback,
@@ -52,8 +53,8 @@
     selected?: string[];
     /** Who buys in a shop opened from 🛒 Shop… with nobody selected: the RPG party's first member, the board game's turn. */
     own?: string;
-    /** ✎ Set… a game's or opponent's token from the 🏦 chip's menu: its new value, asked in the panel's strip. */
-    onsetcounter?: (fieldId: string) => void;
+    /** A game's or opponent's token's menu (the 🏦 chip's) asks: ✎ Set… its new value, in the panel's strip. */
+    onasktoken?: (a: TokenAskReq) => void;
     onrolloff: (ids: string[], sides: number) => void;
     /**
      * 🔇 Stop sounds: shown while the round intro's music may still be playing (it goes on until a tile opens), or the
@@ -83,7 +84,15 @@
   function counterDrop(e: MouseEvent): void {
     dropMenu(
       e,
-      chips.flatMap((f) => counterMenu(game, session, f, !dual, () => onsetcounter?.(f.id))),
+      chips.flatMap((f) =>
+        tokenMenu(game, session, f, GAME_OWNER, {
+          viewer: panelViewer(!dual),
+          oneWindow: !dual,
+          home: 'strip',
+          selected,
+          ask: (a) => onasktoken?.(a),
+        }),
+      ),
     );
   }
   let menu = $state<Menu | null>(null);

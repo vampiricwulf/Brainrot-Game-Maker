@@ -410,9 +410,9 @@ The tools row works at any time, in any round:
   out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.
 - A player's right-click menu has, in every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their
-  tokens with **− 1**, **＋ 1** and **✎ Set…**, **▶ Spend 1** for what they hold whose spending does something,
-  **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`). In one window a 🔒 token has no line
-  there; no line gives a value.
+  tokens with **− 1**, **＋ 1** and **✎ Set…** (click the token's name for its whole token menu, as its chip's: ▶ Spend
+  1, Wear, Give to…, 👁), **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`). In one window a 🔒
+  token has no line there, only "▶ Spend or use 🔒 Token 1"; no line gives a value.
 - **Revealing a token mid-show**: **👁 Show on the plates** (in a token chip's menu, a game plate's right-click menu or
   the 🏦 chip) puts that token on the score plates for every player who has it, for this show only, and in RPG and
   board game rounds on the stats strip's cards. A 🔒 one then shows to everyone. **Hide from the plates** takes it off
