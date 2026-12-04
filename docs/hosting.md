@@ -12,7 +12,10 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 
 - Type a name and press `Enter` to add the next player.
 - Drag a row's ⋮⋮ handle, or press `Alt`+arrows, to reorder.
-- Right-click a row for its color, picture, start score, rename and delete. `F2` renames.
+- Right-click a row for its color, picture, start score, rename and delete. `F2` renames. During the game (`I`, 👥
+  Players) a row's menu has the same lines, without the start score, its phone's lines while the room is up, and 🗑
+  Remove player…, which asks. A player's menu anywhere (their plate, their chip) has **✎ Rename…**, which opens their row
+  with their name ready to type over.
 - **± Start scores** sets the points a player has before the first clue, for tonight only (the column reads **Start
   score (tonight)**: start scores aren't kept with the game). In a game with tokens or stats, it's **± Starting
   values**: each player's own starting tokens and stats show under their row as well (blank: the token's or stat's

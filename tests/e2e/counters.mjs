@@ -121,6 +121,30 @@ try {
   const plainPlayers = page.getByRole('dialog', { name: 'Players' });
   await plainPlayers.waitFor();
   assert((await plainPlayers.getByRole('group', { name: /'s card$/ }).count()) === 0, 'I opens 👥 Players in a plain game too, with no cards in it');
+  // A row's right-click menu works in the game too: no ± Start score…, and 🗑 Remove player… (it asks) last.
+  await plainPlayers.locator('[data-place^="player:"] .num').first().click({ button: 'right' });
+  const midRow = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+  assert(
+    midRow[0] === '🎨 Color…' &&
+      midRow.includes('✎ Rename') &&
+      !!midRow.at(-1)?.startsWith('🗑 Remove player…') &&
+      !midRow.some((t) => t.startsWith('± Start score')),
+    `a 👥 row’s right-click in the game: its menu, without ± Start score…, 🗑 Remove player… last (${midRow.join(', ')})`,
+  );
+  await page.keyboard.press('Escape');
+  await page.getByRole('menu').waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await plainPlayers.waitFor({ state: 'detached' });
+  // ✎ Rename… on a player's menu (a plate, right-clicked): 👥 Players at their row, their name ready to type over.
+  await plates().nth(1).click({ button: 'right' });
+  await page.getByRole('menu').getByRole('menuitem', { name: '✎ Rename…' }).click();
+  await plainPlayers.waitFor();
+  await page.waitForFunction(() => document.activeElement?.matches('[role="dialog"] [data-place^="player:"] input.name'));
+  assert(
+    (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Player 2 name',
+    '✎ Rename… on a player’s menu opens 👥 Players with their name ready to type over',
+  );
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await plainPlayers.waitFor({ state: 'detached' });
 

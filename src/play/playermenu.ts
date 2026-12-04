@@ -4,8 +4,10 @@
 // order. Its heading is their name only (never a card's or a part's). Every change is one undoable step.
 // One order everywhere: this moment's verbs for them (✔ Right / ✘ Wrong, who picked it, the partner…, the
 // same list for every player, one that doesn't fit them greyed, so what follows starts at the same depth), a line, then
-// Select · ★ Make the picker · ✎ Set the score…, the round's extras and 👥 Their sheet, their phone's seat while the
-// room is up, and last, in red, ⛔ Kick from phone and 🗑 Remove player (both ask first; 👥 Players can restore them).
+// Select · ★ Make the picker · ✎ Set the score… · ✎ Rename…, the round's extras and the line into their row (👥 Their
+// sheet, or 👥 Their row in Players in a game with no tokens or stats), their phone's seat while the room is up, and
+// last, in red, ⛔ Kick from phone (a team's ⛔ Kick all) and 🗑 Remove player (both ask first; 👥 Players can restore
+// them). A 👥 row's own menu is rosterMenu, below.
 import { app, toast } from '../lib/app.svelte';
 import { teamsOn } from '../lib/buzz';
 import { menuItem, menuOf, type MenuEntry, type MenuItem } from '../lib/menustate.svelte';
@@ -32,8 +34,12 @@ export interface PlayerMenuHost {
   setScore: (id: string) => void;
   /** Open the full map to send these players somewhere (`label`: who they are, for its buttons). */
   sendTo: (players: string[], label: string) => void;
-  /** 👥 Players, open at their card (their tokens and stats, under their row). */
+  /** 👥 Players, open at their row (their tokens and stats under it, in a game that has some). */
   openCard: (id: string) => void;
+  /** ✎ Rename…: 👥 Players, open at their row with their name selected to type over. */
+  rename?: (id: string) => void;
+  /** Teams, while the buzzer room is up: the team's ⛔ Kick all (2 min)… (it asks first). Null: no room. */
+  team?: (id: string) => { on: boolean; down: boolean; kickAll: () => void } | null;
   /** ⏭ The next seat picks (Shift+P): offered on the picker's menu, under ☆ Clear the picker. */
   nextPicker?: () => void;
   /**
@@ -100,18 +106,23 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
     ...useItems(h, id),
     ...shopItems(h, id, p.name),
     ...(phase === 'rpg' ? rpgItems(h, id, p.name) : phase === 'boardgame' ? boardItems(h, id, key) : []),
-    ...(own || tools
-      ? [
-          {
-            label: THEIR_TOKENS,
-            keys: 'I',
-            hint: 'In 👥 Players, under their row: give, take, pass to someone, spend, show on the plates',
-            onclick: () => h.openCard(id),
-          },
-        ]
-      : []),
+    // The line into their row in 👥 Players, in every game: their sheet under it where there is one.
+    own || tools
+      ? {
+          label: THEIR_TOKENS,
+          keys: 'I',
+          hint: 'In 👥 Players, under their row: give, take, pass to someone, spend, show on the plates',
+          onclick: () => h.openCard(id),
+        }
+      : {
+          label: THEIR_ROW,
+          keys: 'I',
+          hint: 'In 👥 Players: their name, color, phone and score',
+          onclick: () => h.openCard(id),
+        },
   ];
   const phone = h.phone?.(id) ?? null;
+  const team = h.team?.(id) ?? null;
   const noPhone = phone?.down ? 'The buzzer room isn’t reachable right now' : 'No phone has their seat';
   const danger: MenuEntry[] = [
     ...(phone
@@ -122,6 +133,21 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
             disabled: !phone.on || !!phone.down,
             hint: phone.on && !phone.down ? 'Takes their seat back from their phone, which can’t take it again for 2 minutes (it asks first)' : noPhone,
             onclick: phone.kick,
+          },
+        ]
+      : []),
+    ...(team
+      ? [
+          {
+            label: '⛔ Kick all (2 min)…',
+            danger: true,
+            disabled: !team.on || team.down,
+            hint: team.down
+              ? 'The buzzer room isn’t reachable right now'
+              : team.on
+                ? 'Takes everyone off the team: those phones can’t join it again for 2 minutes (it asks first)'
+                : 'Nobody is on it',
+            onclick: team.kickAll,
           },
         ]
       : []),
@@ -151,6 +177,7 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
         ]
       : []),
     { label: '✎ Set the score…', onclick: () => h.setScore(id) },
+    ...(h.rename ? [{ label: '✎ Rename…', hint: 'In 👥 Players, their name ready to type over', onclick: () => h.rename!(id) }] : []),
     ...(extras.length ? [{ sep: true as const }, ...extras] : []),
     ...(phone
       ? [
@@ -351,6 +378,8 @@ export function revealVerbs(
 
 /** The player menu's item that opens 👥 Players at their card (I does the same). */
 export const THEIR_TOKENS = '👥 Their sheet';
+/** A player's menu's line into their row in 👥 Players, in a game with no tokens or stats (their sheet's line, else). */
+export const THEIR_ROW = '👥 Their row in Players';
 
 /** How many masked ▶ Spend or use lines a player's menu has in one window (the rest are on their card). */
 const USE_LINES = 3;
@@ -472,22 +501,86 @@ function boardItems(h: PlayerMenuHost, id: string, key: string | undefined): Men
   ];
 }
 
-/** What a ▶ Play row's menu can do (the pre-game list of players, or teams). Left out: not on this list. */
+/** What a 👥 row's menu can do (▶ Play's list of players or teams, and 👥 Players in the game). Left out: not on this list. */
 export interface RosterActs {
   rename: () => void;
   color: () => void;
   picture?: () => void;
+  /** ± Start score… (before the game only: start scores are tonight's, set before the first clue). */
   startScore?: () => void;
   move: (d: -1 | 1) => void;
   remove: () => void;
+  /**
+   * While the buzzer room is up: their phone's lines, after the moves, as a player's menu has them. ⛔ Kick from phone
+   * (2 min)… and a team's ⛔ Kick all (2 min)… ask first, under the row.
+   */
+  phone?: RosterPhone;
+  /** 🗑 Delete player (before the game: at once, with the note's ↶ Undo), or 🗑 Remove player… (in the game: it asks). */
+  removeLabel?: 'delete' | 'remove';
+}
+
+/** A 👥 row's phone, for its menu: what can be done to it now (a team's: ⛔ Kick all only). */
+export interface RosterPhone {
+  /** The room can't be reached: every line greyed. */
+  down: boolean;
+  /** A phone holds the seat (a team: someone is on it). */
+  on: boolean;
+  /** The room can free a seat. */
+  canFree: boolean;
+  /** The phone kicked off the seat in the last 2 minutes can be let back. */
+  letBack: boolean;
+  free: () => void;
+  letIn: () => void;
+  /** ⛔ Kick from phone (2 min)…: it asks first. */
+  kick: () => void;
+  /** Teams: ⛔ Kick all (2 min)… in place of the player's three lines (it asks first). */
+  kickAll?: () => void;
+}
+
+/** A 👥 row's phone lines: 📱 Free seat (new phone) · ↩ Let back · ⛔ Kick from phone (2 min)…, or a team's ⛔ Kick all. */
+function rosterPhone(ph: RosterPhone, noun: 'player' | 'team'): MenuItem[] {
+  const noPhone = ph.down ? 'The buzzer room isn’t reachable right now' : noun === 'team' ? 'Nobody is on it' : 'No phone has their seat';
+  if (ph.kickAll)
+    return [
+      {
+        label: '⛔ Kick all (2 min)…',
+        danger: true,
+        disabled: !ph.on || ph.down,
+        hint: ph.on && !ph.down ? 'Takes everyone off the team: those phones can’t join it again for 2 minutes (it asks first)' : noPhone,
+        onclick: ph.kickAll,
+      },
+    ];
+  return [
+    {
+      label: '📱 Free seat (new phone)',
+      disabled: !ph.on || !ph.canFree || ph.down,
+      hint: ph.on && !ph.down ? 'They’re on a new phone or browser: free the seat so they can tap their name there. Blocks nobody.' : noPhone,
+      onclick: ph.free,
+    },
+    {
+      label: '↩ Let back',
+      disabled: !ph.letBack || ph.down,
+      hint: ph.down ? noPhone : ph.letBack ? 'Let the phone you kicked take this seat again now' : 'For a phone kicked off their seat in the last 2 minutes',
+      onclick: ph.letIn,
+    },
+    {
+      label: '⛔ Kick from phone (2 min)…',
+      danger: true,
+      disabled: !ph.on || ph.down,
+      hint: ph.on && !ph.down ? 'Takes their seat back from their phone, which can’t take it again for 2 minutes (it asks first)' : noPhone,
+      onclick: ph.kick,
+    },
+  ];
 }
 
 /**
- * A ▶ Play row's menu (its 👥 row or its 📱 row), in the editors' one order: what it's set to (its color, picture and
- * start score), ✎ Rename, the moves, then 🗑 Delete. `at`: the row's place in `count`; `noun`: "player", or "team"
+ * A 👥 row's menu (▶ Play's, and 👥 Players' in the game), in the editors' one order: what it's set to (its color,
+ * picture and, before the game, start score), ✎ Rename, the moves, its phone while the room is up, then 🗑 Delete (before
+ * the game) or 🗑 Remove player… (in it: it asks first). `at`: the row's place in `count`; `noun`: "player", or "team"
  * with Teams on.
  */
 export function rosterMenu(name: string, at: number, count: number, noun: 'player' | 'team', acts: RosterActs): MenuEntry[] {
+  const last = count <= 1;
   return menuOf({
     heading: name,
     verbs: [
@@ -497,6 +590,17 @@ export function rosterMenu(name: string, at: number, count: number, noun: 'playe
     ],
     rename: menuItem.rename(acts.rename),
     move: [menuItem.up(() => acts.move(-1), { disabled: at === 0 }), menuItem.down(() => acts.move(1), { disabled: at === count - 1 })],
-    delete: menuItem.delete(noun, acts.remove, { keys: false }),
+    extras: acts.phone ? rosterPhone(acts.phone, noun) : undefined,
+    delete:
+      acts.removeLabel === 'remove'
+        ? {
+            label: `🗑 Remove ${noun}…`,
+            disabled: last,
+            hint: last
+              ? `The game needs at least one ${noun}: add another first`
+              : `${noun === 'team' ? 'Its' : 'Their'} points leave the standings (it asks first; 👥 ${noun === 'team' ? 'Teams' : 'Players'} can restore ${noun === 'team' ? 'it' : 'them'})`,
+            onclick: acts.remove,
+          }
+        : menuItem.delete(noun, acts.remove, { keys: false }),
   });
 }

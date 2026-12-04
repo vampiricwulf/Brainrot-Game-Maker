@@ -46,7 +46,7 @@ describe('a player’s right-click menu', () => {
   it('on a Jeopardy board: select, make the picker, set the score', () => {
     const { host, session, asked } = playing(() => newRound('Jeopardy!'));
     const items = playerMenu(host, 'b');
-    expect(labels(items)).toEqual(['Bob', 'Select', '★ Make the picker', '✎ Set the score…']);
+    expect(labels(items)).toEqual(['Bob', 'Select', '★ Make the picker', '✎ Set the score…', '—', '👥 Their row in Players']);
     click(items, '★ Make the picker');
     click(items, '✎ Set the score…');
     expect(session.currentPickerId).toBe('b');
@@ -59,7 +59,7 @@ describe('a player’s right-click menu', () => {
     const withNext: PlayerMenuHost = { ...host, nextPicker: () => asked.push('next') };
     session.currentPickerId = 'c';
     const items = playerMenu(withNext, 'c');
-    expect(labels(items)).toEqual(['Cat', 'Select', '☆ Clear the picker', '★ Next seat picks (Ann)', '✎ Set the score…']);
+    expect(labels(items)).toEqual(['Cat', 'Select', '☆ Clear the picker', '★ Next seat picks (Ann)', '✎ Set the score…', '—', '👥 Their row in Players']);
     expect(items.find((i) => 'label' in i && i.label === '★ Next seat picks (Ann)')).toMatchObject({ keys: 'Shift+P' });
     click(items, '★ Next seat picks (Ann)');
     expect(asked).toEqual(['next']);
@@ -70,7 +70,7 @@ describe('a player’s right-click menu', () => {
   it('shows the keys that do the same: their number to select them, P then it for the picker', () => {
     const { host } = playing(() => newRound('Jeopardy!'));
     const keys = (items: MenuEntry[]) => items.map((i) => ('label' in i ? (i.keys ?? '') : ''));
-    expect(keys(playerMenu(host, 'c'))).toEqual(['', '3', 'P, 3', '']);
+    expect(keys(playerMenu(host, 'c'))).toEqual(['', '3', 'P, 3', '', '', 'I']);
   });
 
   it('in an RPG round: their avatar, their party, sending them, their card; several selected move together', () => {
@@ -176,9 +176,15 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     return p;
   }
 
-  it('a plain game’s menu is as it was (no sheet, no card, no counters)', () => {
-    const { host } = playing(() => newRound('Jeopardy!'));
-    expect(labels(playerMenu(host, 'a'))).toEqual(['Ann', 'Select', '★ Make the picker', '✎ Set the score…']);
+  it('a plain game’s menu: no sheet, no counters; ✎ Rename… and the line into their row (I)', () => {
+    const { host, asked } = playing(() => newRound('Jeopardy!'));
+    const h = { ...host, rename: (id: string) => asked.push(`rename ${id}`) };
+    const items = playerMenu(h, 'a');
+    expect(labels(items)).toEqual(['Ann', 'Select', '★ Make the picker', '✎ Set the score…', '✎ Rename…', '—', '👥 Their row in Players']);
+    expect(items.find((i) => 'label' in i && i.label === '👥 Their row in Players')).toMatchObject({ keys: 'I' });
+    click(items, '✎ Rename…');
+    click(items, '👥 Their row in Players');
+    expect(asked).toEqual(['rename a', 'card a']);
   });
 
   it('their sheet, each of their tokens’ − 1 · ＋ 1 · ✎ Set… on one line after its name (a thing only while held), and their card', () => {
@@ -351,7 +357,17 @@ describe('a player’s menu starts with this moment’s verbs', () => {
   it('the verbs first, a line, then Select · ★ Make the picker · ✎ Set the score… at the same depth for everyone', () => {
     const { host, asked } = playing(() => newRound('Jeopardy!'));
     const h = { ...host, verbs: verdicts(asked) };
-    expect(labels(playerMenu(h, 'a'))).toEqual(['Ann', '✔ Right +$400', '✘ Wrong −$400', '—', 'Select', '★ Make the picker', '✎ Set the score…']);
+    expect(labels(playerMenu(h, 'a'))).toEqual([
+      'Ann',
+      '✔ Right +$400',
+      '✘ Wrong −$400',
+      '—',
+      'Select',
+      '★ Make the picker',
+      '✎ Set the score…',
+      '—',
+      '👥 Their row in Players',
+    ]);
     // (The keys: Enter and Shift+Enter for the one selected; their number to select them.)
     expect(
       playerMenu(h, 'a')
@@ -405,6 +421,8 @@ describe('a player’s menu starts with this moment’s verbs', () => {
       '★ Make the picker',
       '✎ Set the score…',
       '—',
+      '👥 Their row in Players',
+      '—',
       '📱 Free seat (new phone)',
       '↩ Let back',
       '—',
@@ -427,7 +445,7 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     const down = playerMenu({ ...h, phone: (id: string) => ({ ...seat(id === 'a'), down: true }) }, 'a').filter((i) => 'label' in i && /📱|↩|⛔/.test(i.label));
     expect(down.every((i) => 'disabled' in i && i.disabled && i.hint === 'The buzzer room isn’t reachable right now')).toBe(true);
     // No room: no phone group, the delete still last.
-    expect(labels(playerMenu({ ...h, phone: () => null }, 'a')).slice(-3)).toEqual(['✎ Set the score…', '—', '🗑 Remove player…']);
+    expect(labels(playerMenu({ ...h, phone: () => null }, 'a')).slice(-3)).toEqual(['👥 Their row in Players', '—', '🗑 Remove player…']);
   });
 
   it('🗑 Remove player… says team with phone buzzer teams, and the last one left can’t be removed', () => {
@@ -573,5 +591,47 @@ describe('a ▶ Play row’s menu (before the game)', () => {
     expect(top.find((i) => 'label' in i && i.label === '▲ Move up')).toMatchObject({ disabled: true });
     expect(top.find((i) => 'label' in i && i.label === '▼ Move down')).toMatchObject({ disabled: false });
     expect(rosterMenu('Cat', 1, 2, 'player', acts).find((i) => 'label' in i && i.label === '▼ Move down')).toMatchObject({ disabled: true });
+  });
+
+  it('in the game: no ± Start score…, its phone after the moves (⛔ Kick asks), then 🗑 Remove player… (it asks)', () => {
+    asked.length = 0;
+    const phone = (on: boolean, letBack = false) => ({
+      down: false,
+      on,
+      canFree: true,
+      letBack,
+      free: () => asked.push('free'),
+      letIn: () => asked.push('let back'),
+      kick: () => asked.push('kick'),
+    });
+    const mid = { ...acts, startScore: undefined, picture: undefined, removeLabel: 'remove' as const };
+    const items = rosterMenu('Bob', 1, 3, 'player', { ...mid, phone: phone(true) });
+    expect(labels(items)).toEqual([
+      'Bob',
+      '🎨 Color…',
+      '—',
+      '✎ Rename',
+      '—',
+      '▲ Move up',
+      '▼ Move down',
+      '—',
+      '📱 Free seat (new phone)',
+      '↩ Let back',
+      '⛔ Kick from phone (2 min)…',
+      '—',
+      '🗑 Remove player…',
+    ]);
+    expect(items.at(-1)).toMatchObject({ danger: true, disabled: false });
+    expect(items.find((i) => 'label' in i && i.label === '↩ Let back')).toMatchObject({ disabled: true });
+    for (const l of ['📱 Free seat (new phone)', '⛔ Kick from phone (2 min)…', '🗑 Remove player…']) click(items, l);
+    click(rosterMenu('Bob', 1, 3, 'player', { ...mid, phone: phone(false, true) }), '↩ Let back');
+    expect(asked).toEqual(['free', 'kick', 'remove', 'let back']);
+    // A team: ⛔ Kick all (2 min)… alone, greyed with nobody on it; 🗑 Remove team…; the last one left can't go.
+    const team = rosterMenu('Red', 0, 1, 'team', { ...mid, phone: { ...phone(false), kickAll: () => asked.push('all') } });
+    expect(labels(team).slice(-3)).toEqual(['⛔ Kick all (2 min)…', '—', '🗑 Remove team…']);
+    expect(team.at(-3)).toMatchObject({ disabled: true, hint: 'Nobody is on it' });
+    expect(team.at(-1)).toMatchObject({ disabled: true, hint: 'The game needs at least one team: add another first' });
+    // Before the game, no room: as it was.
+    expect(labels(rosterMenu('Bob', 1, 3, 'player', acts)).at(-1)).toBe('🗑 Delete player');
   });
 });

@@ -114,9 +114,13 @@ board-game space, or the stage. Each item shows its key. A tile's or a space's o
 (↶ Undo · ↷ Redo, ⬛ Be right back).
 
 - **A player**: this moment's actions for them first, then Select, ★ Make the picker (the picker's has ★ Next seat
-  picks, `Shift+P`; in a board game 🎲 Make it their turn, `P` then their number), ✎ Set the score…. In a game with tokens or stats: 📺 Show their sheet (`Shift+I`), each of
+  picks, `Shift+P`; in a board game 🎲 Make it their turn, `P` then their number), ✎ Set the score…, ✎ Rename…, and
+  👥 Their row in Players (`I`) in a game without tokens or stats. In a game with tokens or stats: 📺 Show their sheet (`Shift+I`), each of
   their tokens' − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with
   shops) and 👥 Their sheet (`I`). In one window a 🔒 token has no line there.
+- **A row in 👥 Players** (before the game and during it; `F2` renames it): 🎨 Color…, 🖼️ Picture…, ± Start score…
+  (before the game), ✎ Rename, ▲ ▼, its phone's 📱 Free seat, ↩ Let back and ⛔ Kick from phone… (it asks under the
+  row) while the room is up, then 🗑 Delete player (before the game) or 🗑 Remove player… (during it, asking first).
 - **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP), or its card on the stats strip in an
   RPG or board game round: − 1, ＋ 1, ✎ Set… and Hide from the plates (for this show). All of them, plated or not, are under the **🏦** chip on the tools row too: − 1, ＋ 1, ✎
   Set… and 👁 Show on the plates.

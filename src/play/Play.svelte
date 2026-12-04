@@ -521,7 +521,18 @@
    */
   function openCards(who?: string): void {
     if (!showPlayers) openPlayers();
-    if (who && cardsOn) playerCards.flash = who;
+    if (!who) return;
+    // (Their card flashes where there are cards; in a plain game, their row.)
+    if (cardsOn) playerCards.flash = who;
+    else void tick().then(() => midRoster?.flashRow(who));
+  }
+  /** 👥 Players in the game (✎ Rename… and I open it at a player's row). */
+  let midRoster = $state<ReturnType<typeof PlayerList>>();
+  /** ✎ Rename… on a player's menu: 👥 Players, open at their row, their name ready to type over. */
+  function renamePlayer(who: string): void {
+    hideControls = false;
+    if (!showPlayers) openPlayers();
+    void tick().then(() => midRoster?.rename(who));
   }
   // A round's box asked for a player's card (its 👥 by their name): 👥 Players, open at it.
   $effect(() => {
@@ -4428,6 +4439,8 @@
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
+        team: teamPhone,
+        rename: renamePlayer,
         remove: (who) => ((hideControls = false), openPlayers(), (midgame.removing = who)),
       },
       id,
@@ -4488,6 +4501,15 @@
     const now = rowsNow;
     return (id: string) => rowPhoneActs(id, now);
   });
+  /** Teams, with the room up: a team's ⛔ Kick all (2 min)… on its menu, asking in the panel's strip. */
+  function teamPhone(id: string): { on: boolean; down: boolean; kickAll: () => void } | null {
+    if (!roomUp || !teamsOn(game.settings)) return null;
+    return {
+      on: remote.phones.some((p) => p.seatId === id && p.member),
+      down: remote.status !== 'online',
+      kickAll: () => ((hideControls = false), (partners.keepAsk = null), (tokenAsk = null), (kickAsk = id)),
+    };
+  }
   /** A player's seat in the buzzer room, for their menu (none with no room up, or with Teams: their 📱 rows are people). */
   function seatPhone(id: string): SeatPhone | null {
     if (!roomUp || teamsOn(game.settings)) return null;
@@ -4570,6 +4592,17 @@
     const id = kickAsk;
     if (!id || !session.players.some((p) => p.id === id)) return null;
     const name = playerName(session, id);
+    // (A team: everyone on it, with ⛔ Kick all's words.)
+    const n = teamsOn(game.settings) ? remote.phones.filter((p) => p.seatId === id && p.member).length : 0;
+    if (teamsOn(game.settings))
+      return {
+        text: `Take everyone off ${name}? ${n === 1 ? 'The phone on it can’t' : `The ${n} phones on it can’t`} join it again for 2 minutes.`,
+        ok: '⛔ Kick all',
+        cancel: 'Keep them',
+        danger: true,
+        onok: () => ((kickAsk = null), kickPhone(id)),
+        oncancel: () => (kickAsk = null),
+      };
     return {
       text: `Kick ${name} from their phone? That phone (and any on the same Wi-Fi) can’t take ${name}’s seat for 2 minutes.`,
       ok: '⛔ Kick',
@@ -7423,9 +7456,11 @@
           <PlayersTools {game} {session} {selected} hide={!dual} />
         {/if}
         <PlayerList
+          bind:this={midRoster}
           bind:players={session.players}
           max={game.settings.maxPlayers}
           inGame
+          rowMenu
           phone={midPhone}
           phoneActs={midActs}
           onfree={(id) => kickPhone(id, true)}

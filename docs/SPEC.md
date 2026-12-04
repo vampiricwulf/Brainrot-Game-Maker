@@ -1280,7 +1280,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   keeps a phone's amount hidden), its reveals' 🔦 Spotlight, Show answer, Show wager, ✔ Right `C`, ✘ Wrong `X`; the same
   list for every player in a moment, one that doesn't fit them greyed with why, so the next group starts at the same
   depth; (2) a line, Select · ★ Make the picker (the picker's: ★ Next seat picks (<next>), `Shift+P`) · ✎ Set the
-  score… (a board game's: 🎲 Make it their turn, `P` then their number, with the round's extras); (3) in an RPG or board game round, or any round of
+  score… · ✎ Rename… (👥 Players, at their row, their name selected) (a board game's: 🎲 Make it their turn, `P` then
+  their number, with the round's extras); (3) in every game the line into their row: 👥 Their row in Players (`I`) in a
+  game with no tokens or stats, else, in an RPG or board game round, or any round of
   a game with tokens or stats (Forge Phase 1, tokens): 📺 Show their sheet (`Shift+I`: the selected player's), each of
   their tokens on one line with − 1, ＋ 1 and ✎ Set… (the first lines of hostops.ts `tokenMenu`, one step each; ✎ Set…
   asks in the panel's strip; a token held like a thing, a Potion or a Helmet, only while they hold some), its name an
@@ -1289,9 +1291,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   buyer), the round's extras (party, turn, zones), then 👥 Their sheet (`I`: 👥 Players, with each player's
   card under their row, at theirs; RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it
   there). In one window these lines leave out a 🔒 token's − 1 / ＋ 1 line, give the first three 🔒 ones a "▶ Spend or use
-  🔒 Token 1" line each instead, and never show a value (▶ Spend never asks, masked or not: `Ctrl+Z` takes it back); a plain game has none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
-  seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)…, asked in
-  the panel's strip, and 🗑 Remove player… (🗑 Remove team… with phone buzzer teams), which asks in 👥 Players as its 🗑
+  🔒 Token 1" line each instead, and never show a value (▶ Spend never asks, masked or not: `Ctrl+Z` takes it back); a plain game has none of them but the row's line; (4) while the buzzer room is up (not with Teams, whose people are under their team's 👥 row), 📱 Free
+  seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)… (a team's:
+  ⛔ Kick all (2 min)…), asked in the panel's strip, and 🗑 Remove player… (🗑 Remove team… with phone buzzer teams), which asks in 👥 Players as its 🗑
   does, greyed for the last one left (a running game keeps one). Groups with nothing are left out.
 - **The stage's menu** (host/stagemenu.ts): a right-click on the host's stage (not on a player, a tile or a board-game
   space, which have their own), `Shift+F10` or the menu key on the main button (or a box's step button, or with nothing

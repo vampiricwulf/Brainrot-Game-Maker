@@ -2,9 +2,11 @@
   Editable player roster with enforced unique colors. Used on the pre-game screen (the game's players) and in the in-game Players
   dialog. Rows reorder by dragging their ⋮⋮ grip, with ▲▼ or Alt+↑/↓; ＋ Add player and (before the game) Enter in a
   name add the next player, typing in their name (in the game, Enter keeps the name and goes to the window's Done: each
-  player added shows on stream at once); F2 in a row renames it. Before the game a row has a right-click menu (Shift+F10 too; in
-  play, the host's own player menu is the one), and the 📱 card's rows open the same one (openMenu). Before the game the
-  start scores are behind ± Start scores, by ＋ Add player (remembered on this computer; shown whenever one isn't 0).
+  player added shows on stream at once); F2 in a row renames it. A row has a right-click menu (Shift+F10 too), before
+  the game and in it (rosterMenu: its phone's lines while the room is up; 🗑 Remove player… in the game). While the
+  buzzer room is up each row shows its phone and its 📱 Free seat, ↩ Let back and ⛔ Kick; with Teams, each team's people
+  under it. Before the game the start scores are behind ± Start scores, by ＋ Add player (remembered on this computer;
+  shown whenever one isn't 0).
 -->
 <script lang="ts">
   import { isColorTaken, nextFreeColor, textOn } from '../lib/colors';
@@ -18,6 +20,7 @@
   import { rosterMenu } from '../play/playermenu';
   import type { PhoneWord } from '../play/phonewords';
   import type { RowPhone, TeamRow } from '../play/host/rowphone';
+  import type { RosterPhone } from '../play/playermenu';
   import InlineAsk from '../play/host/InlineAsk.svelte';
   import { isTextField } from '../lib/undokeys';
   import { commit, joinTyping } from '../lib/history.svelte';
@@ -252,7 +255,32 @@
   /** The row's own box (its color, its start score), to open or type in from its menu. */
   const rowBox = <T extends HTMLElement>(p: P, sel: string) => list?.querySelector<T>(`[data-place="player:${p.id}"] ${sel}`) ?? undefined;
 
-  /** A row's menu: rename, color, picture, start score, move, delete. */
+  /** Its phone, for its menu while the room is up (a team's: ⛔ Kick all), or none. */
+  function rowPhoneMenu(p: P): RosterPhone | undefined {
+    if (team) {
+      const t = team(p.id);
+      return {
+        down: t.down,
+        on: t.people.length > 0,
+        canFree: false,
+        letBack: false,
+        free: () => {},
+        letIn: () => {},
+        kick: () => {},
+        kickAll: () => askKick(p.id, true),
+      };
+    }
+    if (!phoneActs) return undefined;
+    const a = phoneActs(p.id);
+    return {
+      ...a,
+      free: () => onfree?.(p.id),
+      letIn: () => onletback?.(p.id),
+      kick: () => askKick(p.id, false),
+    };
+  }
+
+  /** A row's menu: color, picture, start score (before the game), rename, move, its phone, delete (or remove, in the game). */
   function items(p: P, i: number): MenuEntry[] {
     return rosterMenu(p.name || `${noun} ${i + 1}`, i, players.length, teams ? 'team' : 'player', {
       rename: () => void editName(p),
@@ -272,12 +300,39 @@
         : undefined,
       move: (d) => move(i, d),
       remove: () => remove(p),
+      phone: rowPhoneMenu(p),
+      removeLabel: inGame ? 'remove' : 'delete',
     });
   }
 
-  /** A row's right-click menu (not in its name box, which keeps the browser's own). */
+  /**
+   * ⛔ Kick from phone… (or a team's ⛔ Kick all…) from a row's menu: it asks right under the row (before the game there's
+   * no panel strip, and in the game this list covers it), Keep them with the keys.
+   */
+  let askKickOne = $state<string | null>(null);
+  function askKick(id: string, all: boolean): void {
+    if (all) {
+      askKickOne = null;
+      askAll = id;
+    } else {
+      askAll = null;
+      askKickOne = id;
+    }
+  }
+  // (Their phone left meanwhile, or the room went: the question goes, never coming back by itself.)
+  $effect(() => {
+    if (!askKickOne) return;
+    const a = phoneActs?.(askKickOne);
+    if (!a || a.down || !a.on) askKickOne = null;
+  });
+
+  /**
+   * A row's right-click menu (not in its name box, which keeps the browser's own, nor on what's under the row: a token
+   * chip's or the score's own menu, a team's people, a question asked there).
+   */
   function menu(e: MouseEvent, p: P, i: number): void {
-    if (!rowMenu || isTextField(e.target)) return;
+    if (!rowMenu || e.defaultPrevented || isTextField(e.target)) return;
+    if (e.target instanceof Element && e.target.closest('.below')) return;
     showMenu(e, items(p, i));
   }
 
@@ -296,10 +351,24 @@
     if (rowMenu && i >= 0) showMenu(e, items(players[i], i));
   }
 
-  /** F2 from elsewhere (their 📱 row): their name, ready to type over. */
+  /** ✎ Rename… from elsewhere (a player's menu): their name, ready to type over, their row in sight and flashing. */
   export function rename(id: string): void {
     const p = players.find((x) => x.id === id);
     if (p) void editName(p).then((box) => box?.scrollIntoView({ block: 'nearest' }));
+    flashRow(id);
+  }
+
+  /** The row asked for from elsewhere (I, a name in the room's needs-attention line): in sight, flashing a moment. */
+  let flashing = $state<string | null>(null);
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
+  export function flashRow(id: string): void {
+    flashing = null;
+    clearTimeout(flashTimer);
+    void tick().then(() => {
+      flashing = id;
+      list?.querySelector(`[data-place="player:${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+      flashTimer = setTimeout(() => (flashing = null), 1200);
+    });
   }
 
   function setColor(p: P, color: string, input: HTMLInputElement): void {
@@ -378,6 +447,8 @@
         class:drop-before={line === 'before'}
         class:drop-after={line === 'after'}
         class:dragging={rows.dragging === p.id}
+        class:flash={flashing === p.id}
+        style:--c={p.color}
         role="listitem"
         ondragover={(e) => rows.over(e, p.id)}
         ondrop={(e) => {
@@ -538,6 +609,23 @@
             title={lastOne ? `The game needs at least one ${lower}: add another first` : `${removeWord} ${p.name} (Undo brings it back)`}>🗑</button
           >
         </span>
+        {#if askKickOne === p.id}
+          {@const who = p.name || `${noun} ${i + 1}`}
+          <!-- (Asked right here, as ⛔ Kick all is: Keep them has the keys.) -->
+          <div class="below askrow">
+            <InlineAsk
+              text="Kick {who} from their phone? That phone (and any on the same Wi-Fi) can’t take {who}’s seat for 2 minutes."
+              cancel="Keep them"
+              ok="⛔ Kick"
+              danger
+              onok={() => {
+                askKickOne = null;
+                onkick?.(p.id);
+              }}
+              oncancel={() => (askKickOne = null)}
+            />
+          </div>
+        {/if}
         {#if team}
           {@const t = team(p.id)}
           {#if askAll === p.id && t.people.length}
@@ -739,6 +827,16 @@
   }
   .player.dragging {
     opacity: 0.5;
+  }
+  /* Asked for from elsewhere (✎ Rename…, I, a name in the room's line): it flashes a moment. */
+  .player.flash {
+    animation: rowflash 0.6s ease-in-out 2;
+    border-radius: 6px;
+  }
+  @keyframes rowflash {
+    50% {
+      box-shadow: 0 0 0 3px var(--c);
+    }
   }
   /* Where a dragged row goes. */
   .player.drop-before::before,
