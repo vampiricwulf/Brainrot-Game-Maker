@@ -264,7 +264,7 @@ async function secretCard() {
       ![boughtStep, boughtToast].some((t) => t.includes('Dragon gem')) && boughtStep.includes('Ann buys a token'),
       `one window: buying the 🔒 ware says "a token" (${boughtStep}; ${boughtToast})`,
     );
-    await shopTc.getByRole('button', { name: /Leave shop/ }).click();
+    await shopTc.getByRole('button', { name: /Close shop/ }).click();
     await stageBoxIn(p).locator('.shop').waitFor({ state: 'detached' });
     // Converting the host-only Doom to score (Convert, at the top of 👥 Players, for Ann; it offers every token the
     // players hold, Doom as "🔒 Token 1"): its step says "a token changed", no amount of it (the 📜 Log's points are
@@ -2344,9 +2344,9 @@ try {
   await answerAsk(shopTc.getByRole('button', { name: 'Give it free' }));
   assert((await potions()) === 2, 'clicking a ware on the stage buys it');
   assert(await page.locator('.stage .shop').isVisible(), 'clicking the shop keeps it open');
-  await shopTc.getByRole('button', { name: '🚪 Leave shop' }).click();
+  await shopTc.getByRole('button', { name: '✕ Close shop' }).click();
   await page.locator('.stage .shop').waitFor({ state: 'detached' });
-  assert(true, '🚪 Leave shop closes it');
+  assert(true, '✕ Close shop closes it');
   // Moving the party on closes a shop left up on stream (Ctrl+Z takes the step back).
   await page.getByLabel('Open a shop').selectOption({ index: 1 });
   await page.locator('.stage .shop').waitFor();

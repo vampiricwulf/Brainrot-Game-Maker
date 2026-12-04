@@ -42,7 +42,7 @@ export type PartnerClick = {
 export type OverClick = {
   /** Still spinning or rolling (or a roll-off): the click waits. */
   busy: boolean;
-  /** A shop: it stays until 🚪 Leave shop (its wares are clicked). */
+  /** A shop: it stays until ✕ Close shop (its wares are clicked). */
   shop: boolean;
   /** A question pop-up with its answer not up yet. */
   popupHidden: boolean;

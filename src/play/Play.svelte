@@ -5010,7 +5010,7 @@
   /**
    * A wheel, dice, a pop-up or the scores on screen (not a partner clue's wheel: its box has it). Putting it away is the
    * blue button's step (Show question ▶, ▦ Done ▶ board, Next ▶): only a question pop-up keeps ✕ Close until its
-   * answer is up (it goes unseen), and a shop its 🚪 Leave shop.
+   * answer is up (it goes unseen), and a shop its ✕ Close shop.
    */
   function toolMoment(o: NonNullable<Live['overlay']>): Moment {
     const busy = toolGoing();
@@ -5046,7 +5046,7 @@
     else if (o.kind === 'shop') heading = `🛒 ${game.shops?.find((s) => s.id === o.shopId)?.name ?? 'Shop'}`;
     const close: StageItem[] =
       o.kind === 'shop'
-        ? [{ id: 'close', label: '🚪 Leave shop', keys: 'Esc', onclick: () => (app.live.overlay = null) }]
+        ? [{ id: 'close', label: '✕ Close shop', keys: 'Esc', onclick: () => (app.live.overlay = null) }]
         : o.kind === 'popup' && o.answer && !o.revealed
           ? [{ id: 'close', label: VERBS.closeToolBox.label, keys: 'Esc', hint: 'The question goes, its answer unseen', onclick: () => closeOverlay() }]
           : [];

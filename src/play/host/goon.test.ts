@@ -1284,7 +1284,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     expect([said(mainStep(ctx(g, s, { live, now: at }))), leftNow(ctx(g, s, { live, now: at }), st)]).toEqual(['Next ▶ · N', []]);
     live.overlay = { kind: 'sheet', nonce: 'x', playerId: 'a' };
     expect(said(mainStep(ctx(g, s, { live })))).toBe('Next ▶ · N');
-    // Dice from the tools row, not rolled: nothing to ask. A shop has its 🚪 Leave shop: no blue button.
+    // Dice from the tools row, not rolled: nothing to ask. A shop has its ✕ Close shop: no blue button.
     openDice(live, quickDice(6, 1, 'd6'));
     expect([said(mainStep(ctx(g, s, { live }))), leftNow(ctx(g, s, { live }), st)]).toEqual(['Next ▶ · N', []]);
     // (The teach line's Esc names what's up: the dice, not "the wheel".)

@@ -1275,7 +1275,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   blue button's step on its own (goon.ts `mainStep`, key `N`, through `goOn('menu')`: it asks first when something's
   left, as the blue button does; none where there's no blue button), the moment's own actions with their keys, the
   box's own items, the ways out (▦ Done ▶ board before the answer, a skip that asks first as the clue row's does; ↩ Put
-  back (keep tile); a question pop-up's ✕ Close before its answer; a shop's 🚪 Leave shop), then one line "↶ Undo `Ctrl+Z` · ↷ Redo
+  back (keep tile); a question pop-up's ✕ Close before its answer; a shop's ✕ Close shop), then one line "↶ Undo `Ctrl+Z` · ↷ Redo
   `Ctrl+Y`" (each greyed when there's nothing to take back or bring back), and ⬛ Be right back `K` (▶ Back on while it's up). Each step shows once: an item with the blue button's words is that step, and is left out
   (stagemenu.ts `stageMenuOf`), so 👁 Reveal answer `R` shows only while the blue button is still on a slide, and no
   box offers the blue button's step (Show question ▶, Next ▶, a tool's Close). The play screen builds it from the steps
@@ -1929,7 +1929,7 @@ there.
   in ✎ Edit wheel a slice's 🗑 takes it off, ↺ Reset slices brings them back), and the result. It has no Close: putting it away is the blue button's step (a wheel or
   dice tile's own: Show question ▶, or ▦ Done ▶ board with no question; anything else: Next ▶), or `Esc`. A question
   pop-up keeps **✕ Close** `Esc` until its answer is up (it puts the question away unseen; the blue button reveals
-  it); a shop keeps 🚪 Leave shop. A click on the box's slot gives the keys back to the blue button. The partner wheel
+  it); a shop keeps ✕ Close shop. A click on the box's slot gives the keys back to the blue button. The partner wheel
   and a board game's own roll leave spinning again to their own box (the 🤝 box's ↻ Spin again, the turn's 🎲 Roll), and
   a board game's own roll goes in the roll log as the turn player's (no "Who was it for?" to tick). `Esc` with a score
   effect not given says so first (`Esc` again closes without it); the blue button and a click on the stage ask in the

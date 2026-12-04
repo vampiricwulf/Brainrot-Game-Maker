@@ -110,6 +110,8 @@ export const RENAMED: [string, string][] = [
   // (Who can join: what each switch does, and for how long.)
   ['New players can ask to join from their phone (you ✔ Add them)', 'Let new players join from their phone (you add them)'],
   ['🔒 Lock seats (tonight)', '🔒 Lock seats: no new phones'],
+  // (A shop on the stage: 🚪 only means Exit.)
+  ['✕ Close shop', '🚪 Leave shop'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

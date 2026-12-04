@@ -94,6 +94,7 @@ describe('the keys filter', () => {
       'Show answer ▶',
       'Show wager ▶',
       '📺 Show answers',
+      'Leave shop',
     ];
     expect(rows.filter((r) => old.some((o) => r.includes(o)))).toEqual([]);
   });

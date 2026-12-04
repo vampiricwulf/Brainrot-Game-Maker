@@ -1,7 +1,7 @@
 <!--
   Buying from the shop on screen: pick who buys, then a token (here, or by clicking it on the stage). Short of what the
   shop charges, the host can sell it anyway (going below zero), give it free, or charge a different price. Stock can be changed on
-  the spot, a shop that buys back lists what the buyer can sell, and 🚪 Leave shop closes it. Each question asks in the
+  the spot, a shop that buys back lists what the buyer can sell, and ✕ Close shop closes it. Each question asks in the
   panel's way: Cancel first, the answer last; in a box Enter answers and Esc cancels.
 -->
 <script lang="ts">
@@ -157,7 +157,7 @@
       </button>
     {/each}
     <span class="spacer"></span>
-    <button onclick={() => (app.live.overlay = null)} title="Close the shop (Esc)">🚪 Leave shop</button>
+    <button onclick={() => (app.live.overlay = null)} title="Close the shop (Esc)">✕ Close shop</button>
   </div>
   <div class="row">
     <span class="muted small">{shopSells(live, shop) ? 'Buy (or click it on the stage):' : 'This shop sells nothing yet (stock it in 💠 Tokens & stats).'}</span

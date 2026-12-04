@@ -410,7 +410,7 @@ export function onVerb(game: Game, at: number): FlowVerb {
 
 /**
  * What's over the stage as the blue button sees it: the overlay up (the scores, if they're over a wheel), and whether
- * it's the open tile's own wheel or dice. None for a shop (its 🚪 Leave shop), the open 🤝 partner clue's wheel (its
+ * it's the open tile's own wheel or dice. None for a shop (its ✕ Close shop), the open 🤝 partner clue's wheel (its
  * own Next ▶) or a board game's own roll (part of the turn: Next turn ▶).
  */
 export function toolOf(c: GoCtx): { o: Overlay; own: boolean; question: boolean; busy: boolean } | null {
