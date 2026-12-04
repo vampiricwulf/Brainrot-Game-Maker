@@ -50,7 +50,7 @@
   const anyway = $derived(anywayLabel(check));
   const teach = $derived(teachLine(check));
   const ticks = $derived(quietKinds(check.items));
-  /** The fixes of an item, by player where there are several ("Ann [＋ Award $200] [− Deduct]"). */
+  /** The fixes of an item, by player where there are several ("Ann [＋ Give $200] [− Take]"). */
   const linesOf = (item: LeftItem): { who?: string; quick: Quick[] }[] => {
     const out: { who?: string; quick: Quick[] }[] = [];
     for (const q of item.quick) {

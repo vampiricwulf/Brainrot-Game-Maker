@@ -1,7 +1,7 @@
 // The blue button and the check before going on (src/play/host/goon.ts, docs/SPEC.md §6.2), in the built app:
 // 1. a clue at ▦ Done ▶ board with points not given, one window at 1280×720: the check opens by N, by a click on the
 //    blue button and by a click on the stage; N, N at once does nothing, a slow N goes on anyway; the keys go back to
-//    what opened it; ＋ Award … ▶ board then Ctrl+Z takes the points back and the board stays; Not yet then a quick Esc
+//    what opened it; ✔ Right … ▶ board then Ctrl+Z takes the points back and the board stays; Not yet then a quick Esc
 //    keeps the clue; Shift+click goes on at once;
 // 2. a 🤝 partner clue's hand-out, one window, with phone buzzers and Bob's phone: N opens “First:” (the card not sent,
 //    the clock not started), N, N, N there never shows the answer, a click on the stage with the card waiting opens it
@@ -313,7 +313,7 @@ try {
     const stubs = await toolStubs(page);
     assert(!stubs.length, `it covers the tools row whole, no tool cut off beside it (${stubs.join(', ') || 'none'})`);
     // (Its fixes in sight as it opens, not under its pinned foot while “▦ Done anyway: no points” shows.)
-    for (const fix of ['＋ Award Ann $200 ▶ board', '− Deduct Ann $200 ▶ board']) {
+    for (const fix of ['✔ Right Ann $200 ▶ board', '✘ Wrong Ann −$200 ▶ board']) {
       const hid = await quickInSight(page, fix);
       assert(!hid, `its ${fix} is in sight as it opens, nothing scrolled (${hid})`);
     }
@@ -354,14 +354,14 @@ try {
       'Shift+click on the blue button goes on at once, the check never opening',
     );
 
-    // ＋ Award Ann $200 ▶ board, then Ctrl+Z: the points go, the board stays.
+    // ✔ Right Ann $200 ▶ board (one player at the clue's value: a verdict, as the green button says), then Ctrl+Z: the points go, the board stays.
     await atDone(page, 2);
     await page.keyboard.press('n');
     await goOnCheck(page, { ready: true }).waitFor();
-    await quick(page, '＋ Award Ann $200 ▶ board').click();
+    await quick(page, '✔ Right Ann $200 ▶ board').click();
     await goOnCheck(page).waitFor({ state: 'detached' });
     await boardIn(stageBoxIn(page)).waitFor();
-    assert((await boardUp(page)) && (await annScore()) === '$200', 'the check’s ＋ Award Ann $200 ▶ board gives the points and goes back to the board');
+    assert((await boardUp(page)) && (await annScore()) === '$200', 'the check’s ✔ Right Ann $200 ▶ board gives the points and goes back to the board');
     // (The first Ctrl+Z opens the clue again as it was, its award still Ann's; the next takes the award back.)
     await page.keyboard.press('Control+z');
     await toastsIn(page, { hasText: 'closed' }).waitFor();
@@ -380,8 +380,8 @@ try {
     await boardIn(stageBoxIn(page)).waitFor();
     assert((await annScore()) === '$0' && (await boardUp(page)), 'the award taken back, the clue closes with no points');
 
-    // A double-click on a fix does one thing. Ann and Bob both picked (a line each): Ann's ＋ Award keeps the check open,
-    // Bob's ＋ Award Bob $400 ▶ board then where hers was, and the double-click's second click gives him nothing. On his
+    // A double-click on a fix does one thing. Ann and Bob both picked (a line each): Ann's ＋ Give keeps the check open,
+    // Bob's ✔ Right Bob $400 ▶ board then where hers was, and the double-click's second click gives him nothing. On his
     // (it goes on), the second click lands on nothing where the check was.
     const bobScore = () => playerRowsIn(page).nth(1).locator('.score').innerText();
     const dblclickMiddle = async (loc) => {
@@ -399,11 +399,11 @@ try {
     assert((await goOnCheck(page).locator('[data-quick]').count()) === 4, 'two picked: the check has a line each (＋ / −)');
     // (A host who reads it first: past the 1.2 s in which the rest of the press that opened it is held anyway.)
     await page.waitForTimeout(700);
-    await dblclickMiddle(quick(page, '＋ Award'));
+    await dblclickMiddle(quick(page, '＋ Give'));
     await playerRowsIn(page).nth(0).locator('.score', { hasText: '$400' }).waitFor();
     assert(
-      (await bobScore()) === '$0' && (await quick(page, '＋ Award Bob $400 ▶ board').count()) === 1,
-      `a double-click on Ann's ＋ Award gives her $400 only: Bob's ＋ Award Bob $400 ▶ board, come in its place, isn't pressed, the check still open (Ann ${await annScore()}, Bob ${await bobScore()})`,
+      (await bobScore()) === '$0' && (await quick(page, '✔ Right Bob $400 ▶ board').count()) === 1,
+      `a double-click on Ann's ＋ Give gives her $400 only: Bob's ✔ Right Bob $400 ▶ board, come in its place, isn't pressed, the check still open (Ann ${await annScore()}, Bob ${await bobScore()})`,
     );
     // (A fresh double-click: past the second the spot waits after a fix redrew it there.)
     await page.waitForTimeout(1000);
@@ -411,7 +411,7 @@ try {
       window.__restClicks = 0;
       document.addEventListener('click', (e) => e.detail >= 2 && window.__restClicks++);
     });
-    await dblclickMiddle(quick(page, '＋ Award Bob $400 ▶ board'));
+    await dblclickMiddle(quick(page, '✔ Right Bob $400 ▶ board'));
     await goOnCheck(page).waitFor({ state: 'detached' });
     await boardIn(stageBoxIn(page)).waitFor();
     assert(
@@ -419,7 +419,7 @@ try {
         (await annScore()) === '$400' &&
         (await page.evaluate(() => window.__restClicks)) === 0 &&
         (await hostPanelIn(page).locator('.score-edit').count()) === 0,
-      'a double-click on ＋ Award Bob $400 ▶ board gives him $400 and goes back to the board; its second click reaches nothing where the check was',
+      'a double-click on ✔ Right Bob $400 ▶ board gives him $400 and goes back to the board; its second click reaches nothing where the check was',
     );
     await ctx.close();
   }

@@ -48,7 +48,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '📜 Log: a score’s ↶ Undo just this score (and in Scores ↶ Undo / ↷ Restore) is ✕ Don’t count / ↩ Count again: Ctrl+Z never touched it, only ↩ Count again brings it back. In Scores its buttons sit side by side.',
     'Every way to play a used tile afresh is ↩ Put back on the board: a tile’s right-click (it was ↶ Reopen this tile), a 📜 Log row’s (↶ Reopen tile) and the status line’s menu, ↩ Put back on the board… ▾ (↶ Reopen a tile… ▾). The status line’s quick ↶ Reopen <tile>, which opens the clue closed last as it was, keeps its name.',
     'The Final’s reveals: Enter / Shift+Enter judge the spotlit player right / wrong (C / X still do), in the check too, where ✔ Right shows ⏎ and ✘ Wrong ⇧⏎; right after their answer or wager goes up, Enter asks for a second press.',
-    'The green and red buttons say their job: ✔ Right Ann +$400 / ✘ Wrong Ann −$400 on one player at the clue’s value (the other one switches the verdict, as their chip’s ✔ / ✘), ＋ Give / − Take on top otherwise (they were ＋ Award / − Deduct). Enter in the Amount box does what they show.',
+    'The green and red buttons say their job: ✔ Right Ann +$400 / ✘ Wrong Ann −$400 on one player at the clue’s value (the other one switches the verdict, as their chip’s ✔ / ✘), ＋ Give / − Take on top otherwise (they were ＋ Award / − Deduct). Enter in the Amount box does what they show, and the check’s fixes say the same (✔ Right Ann $200 ▶ board).',
     'U resets the buzzers once everyone has missed, as 0 and ↺ Reset buzzers do (it said “0 lets everyone buzz again”).',
   ],
   editor: [

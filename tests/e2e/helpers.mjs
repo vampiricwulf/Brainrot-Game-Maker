@@ -675,7 +675,7 @@ export const goOnCheck = (page, { ready = false } = {}) => hostPanelIn(page).loc
  */
 export const checkItem = (page, id) => goOnCheck(page).locator(`[data-goon-item="${id}"]`);
 /**
- * A fix in it, by the words it starts with ("＋ Award Ann $200 ▶ board", "🔔 Open the buzzers").
+ * A fix in it, by the words it starts with ("✔ Right Ann $200 ▶ board", "🔔 Open the buzzers").
  * @param {Page} page
  * @param {string | RegExp} words
  */

@@ -1742,8 +1742,8 @@ try {
       );
       if (count === 8) assert(c.lines === 4, `${at}: two picked, a line each (＋ / − for each: ${c.lines} buttons)`);
       // (The first fix, its main one, is in sight as it opens, not scrolled under its pinned foot.)
-      const hid = await quickInSight(pb, '＋ Award');
-      assert(!hid, `${at}: its first ＋ Award is in sight as it opens, nothing scrolled (${hid})`);
+      const hid = await quickInSight(pb, count === 8 ? '＋ Give' : '✔ Right');
+      assert(!hid, `${at}: its first fix (✔ Right, or ＋ Give with two picked) is in sight as it opens, nothing scrolled (${hid})`);
       await notYet(pb).click();
       await goOnCheck(pb).waitFor({ state: 'detached' });
       // (Esc closes at once, as before: the expert's way.)

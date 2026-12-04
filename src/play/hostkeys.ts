@@ -133,7 +133,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Enter in the check',
-        'The fix that shows ⏎ (never “… anyway”, nor Not yet); with nothing left, the step, or with players selected where Enter awards, ✔ Right or ＋ Give as outside (2 then Enter gives Bob the points)',
+        'The fix that shows ⏎, in the green button’s words (✔ Right Ann $200 ▶ board at the clue’s value, ＋ Give Ann $300 ▶ board with another amount; never “… anyway”, nor Not yet); with nothing left, the step, or with players selected where Enter awards, ✔ Right or ＋ Give as outside (2 then Enter gives Bob the points)',
       ],
       ['Shift+Enter in the check', 'The fix that shows ⇧⏎ (✘ Wrong or − Take, ✘ Missed, the Final’s ✘ Wrong)'],
       ['N in the check', '“… anyway”, except into an answer (R there); with nothing left, the step'],

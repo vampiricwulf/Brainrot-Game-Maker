@@ -61,7 +61,7 @@ const act: GoActs = {
   nextRound: () => did.push('nextround'),
   reveal: () => did.push('reveal'),
   back: () => did.push('back'),
-  award: (sign, ids, amount, keep) => did.push(`${sign > 0 ? '+' : '-'}${amount} ${ids.join()}${keep ? ' keep' : ''}`),
+  award: (sign, ids, amount, keep, verdict) => did.push(`${sign > 0 ? '+' : '-'}${amount} ${ids.join()}${keep ? ' keep' : ''}${verdict ? ' verdict' : ''}`),
   openBuzzers: () => did.push('open'),
   rollTie: () => did.push('rolltie'),
   pick: (id) => did.push(`pick ${id}`),
@@ -294,10 +294,18 @@ describe('what’s left (3.4)', () => {
     const c = ctx(g, s, { selected: ['a'], amount: 400 });
     const items = leftNow(c, mainStep(c)!);
     expect(lines(items)).toEqual([
-      ['loss: Ann is answering and has no points for this clue yet.', '＋ Award Ann $400 ▶ board ⏎ · go', '− Deduct Ann $400 ▶ board [⇧⏎] · go'],
+      ['loss: Ann is answering and has no points for this clue yet.', '✔ Right Ann $400 ▶ board ⏎ · go', '✘ Wrong Ann −$400 ▶ board [⇧⏎] · go'],
     ]);
     items[0].quick[0].run();
-    expect(did).toEqual(['+400 a']);
+    expect(did).toEqual(['+400 a verdict']);
+    // Another amount typed: on top, as the green and red buttons say.
+    const more = ctx(g, s, { selected: ['a'], amount: 300 });
+    const other = leftNow(more, mainStep(more)!);
+    expect(lines(other)).toEqual([
+      ['loss: Ann is answering and has no points for this clue yet.', '＋ Give Ann $300 ▶ board ⏎ · go', '− Take Ann $300 ▶ board [⇧⏎] · go'],
+    ]);
+    other[0].quick[1].run();
+    expect(did).toEqual(['+400 a verdict', '-300 a']);
     // Points given: nothing left. Revealing with someone picked never asks (judging can follow).
     expect(leftNow(ctx(g, s, { selected: ['a'], marks: { a: { right: true, delta: 400 } } }), mainStep(c)!)).toEqual([]);
     s.revealed = false;
@@ -314,13 +322,7 @@ describe('what’s left (3.4)', () => {
     const c = ctx(g, s, { selected: ['a', 'b'], marks: {} });
     const [item] = leftNow(c, mainStep(c)!);
     expect(lines([item])).toEqual([
-      [
-        'loss: Ann & Bob are picked, with no points yet.',
-        'Ann: ＋ Award $400 · keep',
-        'Ann: − Deduct · keep',
-        'Bob: ＋ Award $400 · keep',
-        'Bob: − Deduct · keep',
-      ],
+      ['loss: Ann & Bob are picked, with no points yet.', 'Ann: ＋ Give $400 · keep', 'Ann: − Take · keep', 'Bob: ＋ Give $400 · keep', 'Bob: − Take · keep'],
     ]);
     expect(enterQuick([item])).toBeNull();
     expect(inside({ key: 'Enter' }, open(mainStep(c)!, [item]), after)).toEqual({
@@ -337,17 +339,17 @@ describe('what’s left (3.4)', () => {
     s.revealed = true;
     const one = ctx(g, s, { selected: ['a'], amount: 400, missFree: true });
     expect(lines(leftNow(one, mainStep(one)!))).toEqual([
-      ['loss: Ann is answering and has no points for this clue yet.', '＋ Award Ann $400 ▶ board ⏎ · go', '✘ Wrong Ann $0 ▶ board [⇧⏎] · go'],
+      ['loss: Ann is answering and has no points for this clue yet.', '✔ Right Ann $400 ▶ board ⏎ · go', '✘ Wrong Ann $0 ▶ board [⇧⏎] · go'],
     ]);
     const [item] = leftNow(one, mainStep(one)!);
     expect(item.quick[1].aria).toBe('Mark Ann wrong (it costs nothing), then back to the board');
     item.quick[1].run();
-    expect(did).toEqual(['-400 a']);
+    expect(did).toEqual(['-400 a verdict']);
     const two = ctx(g, s, { selected: ['a', 'b'], marks: {}, missFree: true });
     expect(leftNow(two, mainStep(two)!)[0].quick.map((q) => `${q.line}: ${q.label}`)).toEqual([
-      'Ann: ＋ Award $400',
+      'Ann: ＋ Give $400',
       'Ann: ✘ Wrong',
-      'Bob: ＋ Award $400',
+      'Bob: ＋ Give $400',
       'Bob: ✘ Wrong',
     ]);
   });
@@ -359,10 +361,10 @@ describe('what’s left (3.4)', () => {
     s.revealed = true;
     const c = ctx(g, s, { selected: ['b'], amount: 300 });
     expect(lines(leftNow(c, mainStep(c)!))).toEqual([
-      ['loss: Bob hasn’t been judged on this Daily Double.', '＋ Award Bob $300 ▶ board ⏎ · go', '− Deduct Bob $300 ▶ board [⇧⏎] · go'],
+      ['loss: Bob hasn’t been judged on this Daily Double.', '✔ Right Bob $300 ▶ board ⏎ · go', '✘ Wrong Bob −$300 ▶ board [⇧⏎] · go'],
     ]);
     const hid = leftNow(ctx(g, s, { selected: ['b'], ddHidden: true }), mainStep(c)!);
-    expect(hid[0].quick.map((q) => q.label)).toEqual(['＋ Award Bob (wager hidden) ▶ board', '− Deduct Bob (wager hidden) ▶ board']);
+    expect(hid[0].quick.map((q) => q.label)).toEqual(['✔ Right Bob (wager hidden) ▶ board', '✘ Wrong Bob (wager hidden) ▶ board']);
     expect(JSON.stringify(hid)).not.toContain('300');
   });
 
@@ -600,8 +602,8 @@ describe('the check (3.1–3.10)', () => {
   it('keys in it: Enter the ⏎ fix (never anyway or Not yet), N anyway (never into an answer: R), Esc Not yet', () => {
     const { step, items } = picked();
     const ck = open(step, items);
-    expect(inside({ key: 'Enter' }, ck, after)).toMatchObject({ do: 'quick', quick: { label: '＋ Award Ann $200 ▶ board' } });
-    expect(inside({ key: 'Enter', shift: true }, ck, after)).toMatchObject({ do: 'quick', quick: { label: '− Deduct Ann $200 ▶ board' } });
+    expect(inside({ key: 'Enter' }, ck, after)).toMatchObject({ do: 'quick', quick: { label: '＋ Give Ann $200 ▶ board' } });
+    expect(inside({ key: 'Enter', shift: true }, ck, after)).toMatchObject({ do: 'quick', quick: { label: '− Take Ann $200 ▶ board' } });
     expect(inside({ key: 'n' }, ck, after)).toEqual({ do: 'anyway' });
     expect(inside({ key: 'Escape' }, ck, after)).toEqual({ do: 'notyet' });
     expect(inside({ key: 'r' }, ck, after)).toMatchObject({ do: 'flash' });
@@ -910,7 +912,7 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     // (3 presses it, as its cap says.)
     expect(inside({ key: '3' }, open(st, steal), after)).toMatchObject({ do: 'quick', quick: { label: 'Cat steals it' } });
     const on = leftNow(ctx(g, s, { partner: pnow({ judged: true, stealers: ['c'] }), selected: ['c'], amount: 400 }), st);
-    expect(lines(on)).toEqual([['first: Cat is stealing it: right or wrong?', '＋ Award Cat $400 ▶ reveal ⏎ · go', '− Deduct Cat $400 [⇧⏎] · keep']]);
+    expect(lines(on)).toEqual([['first: Cat is stealing it: right or wrong?', '✔ Right Cat $400 ▶ reveal ⏎ · go', '✘ Wrong Cat −$400 [⇧⏎] · keep']]);
     expect(leftNow(ctx(g, s, { partner: pnow({ judged: true }) }), st)).toEqual([]);
   });
 
@@ -1190,7 +1192,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     const items = leftNow(c, next);
     expect([said(next), lines(items)]).toEqual([
       'Next ▶ · N',
-      [['loss: Ann is picked and has no points for this question.', '＋ Award Ann $200 and close it ⏎ · go', '− Deduct Ann $200 and close it [⇧⏎] · go']],
+      [['loss: Ann is picked and has no points for this question.', '＋ Give Ann $200 and close it ⏎ · go', '− Take Ann $200 and close it [⇧⏎] · go']],
     ]);
     expect([anywayLabel(open(next, items)), teachLine(open(next, items))]).toEqual([
       'Next anyway: no points',
@@ -1202,10 +1204,10 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     s.scoreLog.push({ id: 'e', playerId: 'a', delta: 200, reason: 'x', ts: 2000 });
     expect(leftNow(c, next)).toEqual([]);
     expect(leftNow(ctx(g, s, { live, selected: ['b', 'c'], amount: 200 }), next)[0].quick.map((q) => `${q.line}: ${q.label}`)).toEqual([
-      'Bob: ＋ Award $200',
-      'Bob: − Deduct',
-      'Cat: ＋ Award $200',
-      'Cat: − Deduct',
+      'Bob: ＋ Give $200',
+      'Bob: − Take',
+      'Cat: ＋ Give $200',
+      'Cat: − Take',
     ]);
     live.overlay = { kind: 'popup', nonce: 'q', slide: board(g).categories[0].clues[1].questionSlide };
     expect([said(mainStep(ctx(g, s, { live, selected: ['b'] }))), leftNow(ctx(g, s, { live, selected: ['b'] }), next)]).toEqual(['Next ▶ · N', []]);
@@ -1815,7 +1817,7 @@ describe('a board game’s turn (3.4 L)', () => {
     expect([bs().last?.landed, turn(at()).items]).toEqual([round.spaces[1].id, []]);
   });
 
-  it('a question worth points that came up this turn, nobody given any: ＋ Award Ann $200 ▶ next turn (several picked: a line each)', () => {
+  it('a question worth points that came up this turn, nobody given any: ✔ Right Ann $200 ▶ next turn (several picked: a line each)', () => {
     const { g, s, round, at, setQuestion } = playing();
     const sp = Object.assign(round.spaces[2], { name: 'Quiz' });
     sp.onLand = [{ id: 'q', do: 'question', question: textSlide('Q'), answer: textSlide('A'), value: 200 }];
@@ -1825,13 +1827,13 @@ describe('a board game’s turn (3.4 L)', () => {
     setQuestion({ value: 200, at: t0 });
     let { st, items } = turn(at());
     expect(lines(items)).toEqual([
-      ['loss: The question on Quiz is worth $200, and nobody got points.', '＋ Award Ann $200 ▶ next turn ⏎ · go', '− Deduct Ann $200 ▶ next turn [⇧⏎] · go'],
+      ['loss: The question on Quiz is worth $200, and nobody got points.', '✔ Right Ann $200 ▶ next turn ⏎ · go', '✘ Wrong Ann −$200 ▶ next turn [⇧⏎] · go'],
     ]);
     expect([headingOf(items), anywayLabel(open(st, items))]).toEqual(['loss', 'Next turn anyway: no points']);
     items[0].quick[0].run();
     expect(did).toEqual(['+200 a']);
     items = turn(at({ selected: ['b', 'c'] })).items;
-    expect(lines(items)[0].slice(1)).toEqual(['Bob: ＋ Award $200 · keep', 'Bob: − Deduct · keep', 'Cat: ＋ Award $200 · keep', 'Cat: − Deduct · keep']);
+    expect(lines(items)[0].slice(1)).toEqual(['Bob: ＋ Give $200 · keep', 'Bob: − Take · keep', 'Cat: ＋ Give $200 · keep', 'Cat: − Take · keep']);
     // Points given since: nothing left. (Not while the question's still up: its own Next ▶ asks then.)
     applyScore(s, g, ['b'], 200, 'Quiz');
     expect(turn(at()).items).toEqual([]);

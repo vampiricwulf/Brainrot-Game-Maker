@@ -863,8 +863,8 @@ try {
   await host2.keyboard.press('n');
   await checkItem(host2, 'dd').waitFor();
   assert(
-    (await quick(host2, '＋ Award').innerText()).includes('(wager hidden)') && (await panelHides([345])) && (await named345()) === 0,
-    'one window: ▦ Done ▶ board with the Daily Double not judged asks first, “＋ Award … (wager hidden) ▶ board”, never the amount',
+    (await quick(host2, '✔ Right').innerText()).includes('(wager hidden)') && (await panelHides([345])) && (await named345()) === 0,
+    'one window: ▦ Done ▶ board with the Daily Double not judged asks first, “✔ Right … (wager hidden) ▶ board”, never the amount',
   );
   await host2.keyboard.press('Escape');
   await goOnCheck(host2).waitFor({ state: 'detached' });

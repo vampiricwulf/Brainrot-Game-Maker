@@ -1096,9 +1096,9 @@ await mainButton(page, '▦ Done ▶ board').click();
 await checkItem(page, 'picked').waitFor();
 assert(
   (await goOnCheck(page).getAttribute('data-goon')) === 'loss' &&
-    (await quick(page, '＋ Award Player 3 $200 ▶ board').isVisible()) &&
-    (await quick(page, '＋ Award').evaluate((b) => !b.classList.contains('primary'))),
-  '▦ Done ▶ board with Player 3 picked and no points asks first: “Before you go on”, with ＋ Award Player 3 $200 ▶ board (green, not blue)',
+    (await quick(page, '✔ Right Player 3 $200 ▶ board').isVisible()) &&
+    (await quick(page, '✔ Right').evaluate((b) => !b.classList.contains('primary'))),
+  '▦ Done ▶ board with Player 3 picked and no points asks first: “Before you go on”, with ✔ Right Player 3 $200 ▶ board (green, not blue)',
 );
 await goOnCheck(page, { ready: true }).waitFor();
 await notYet(page).click();

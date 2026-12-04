@@ -84,7 +84,7 @@
       <!-- (Left out until ticked: a game saved without it takes points for a miss, as ever. A round can say otherwise.) -->
       <label
         class="check"
-        title="A wrong answer (✘, a Daily Double's, a partner clue's miss, the Final's) takes nothing: the player is still marked wrong and locked out. Under this rule the Final is risk-free. Wheels, dice and buttons can still lower scores, and so can − Deduct with no question up and ✎ Set the score…"
+        title="A wrong answer (✘, a Daily Double's, a partner clue's miss, the Final's) takes nothing: the player is still marked wrong and locked out. Under this rule the Final is risk-free. Wheels, dice and buttons can still lower scores, and so can − Take with no question up and ✎ Set the score…"
       >
         <input
           type="checkbox"

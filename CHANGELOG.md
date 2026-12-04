@@ -35,6 +35,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Every way to play a used tile afresh says **↩ Put back on the board**: a used tile's right-click (it was ↶ Reopen this tile), a 📜 Log row (↶ Reopen tile) and the status line's menu, **↩ Put back on the board… ▾** (↶ Reopen a tile… ▾). The status line's quick **↶ Reopen <tile>**, which opens the clue you closed last just as it was, keeps its name.
 - `U` lets everyone buzz again once everyone has missed (`0` still does): it's one ↺ Reset buzzers step `Ctrl+Z` takes back, and the buzzers' row says "Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again".
 - The award row's green and red buttons say their job: **✔ Right Ann +$400** / **✘ Wrong Ann −$400** when they judge (one player at the clue's value, or a Daily Double's wager: the other one switches the verdict, as the player's ✔ / ✘ do), **＋ Give** / **− Take** when they add on top (another amount, several players, no clue open). They were ＋ Award / − Deduct. Each keeps its width when its job changes, and on a Daily Double's question with nobody picked they name its player.
+- The check's fixes say their job as the green and red buttons do: "✔ Right Ann $200 ▶ board" / "✘ Wrong Ann −$200 ▶ board" judge one player at the clue's value (or the Daily Double's wager, a steal, a board game's question), "＋ Give Ann $300 ▶ board" / "− Take" add on top with another amount, and a question pop-up's is "＋ Give … and close it".
 
 ### Fixed
 

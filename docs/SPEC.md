@@ -1111,7 +1111,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   unseen copy, no `data-flow` mark), the end place is as wide as the wider of its two, and the main button keeps one
   width while the row has its places (unseen copies of its steps there: Next slide ▶, 👁 Reveal answer, ▦ Done ▶ board
   or ↩ Back to results), so the row beside it never shifts as it goes from one to the next; Put back takes the room
-  left after ＋ Award and − Deduct, and its words and the places' go by that room (container queries on `.pbslot` and `.slots`:
+  left after ✔ Right / ＋ Give and ✘ Wrong / − Take, and its words and the places' go by that room (container queries on `.pbslot` and `.slots`:
   "(keep tile)", then "Put back", then the places' words; signs stay, the names whole), so the row never wraps. The row
   is sticky at the action part's foot, except in a one-window 🤝 partner clue once its box has a foot (✔ Got it,
   📤 Send and start), which holds that place. The main button is blue only for the
@@ -1162,7 +1162,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   Done; a wheel's or dice's score effect not given, before it goes; a question pop-up's player picked with no points, at
   its Next ▶; the tiebreaker clue with nobody its winner while they're still tied, at ↩ Back to results or its row's
   skip: 🏆 Ann won ▶ results for each tied player, `Enter` on the one picked; a board game's question worth points that
-  came up this turn with nobody given any, at Next turn ▶: ＋ Award Ann $200 ▶ next turn). A tool from the tools row never asks
+  came up this turn with nobody given any, at Next turn ▶: ✔ Right Ann $200 ▶ next turn). A tool from the tools row never asks
   whether it spun. A Daily Double's who found it and wager, and the Final's wagers, are typed, so they never open it:
   `N`, `Enter` in the wager box or a click on Show question ▶ with one missing (or over the max) keeps the keys in the
   box (the Final's: the first to fill; in its reveals, Show wager ▶ with none in goes to that player's row), flashes the
@@ -1170,14 +1170,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   box's first line already names whose (“Waiting on Bob's phone & Cat”), so there the status line says only what to do
   (“Type their wagers in the boxes below, or untick them to sit out”, “Type a whole number, 0 or more”, “Type less, or
   tick Ignore the limits”); with the controls hidden it's a toast that names them (“Waiting on Bob's phone & Cat: type
-  their wagers, or untick them to sit out”; with an audience window: in one window no toast shows on air). Each item has its quick buttons (＋ Award Ann $200 ▶ board `Enter`, − Deduct
-  `Shift+Enter`, 🔔 Open the buzzers `U`, 🎲 Roll for it `O`, ⏱ Start the countdown `T`, ✔ Judge all ▶ board, ✍ Judge
+  their wagers, or untick them to sit out”; with an audience window: in one window no toast shows on air). Each item has its quick buttons, saying their job as the green and red buttons do (✔ Right Ann $200 ▶ board `Enter`, ✘ Wrong Ann −$200 ▶ board
+  `Shift+Enter` for one player at the clue's value or the Double's wager, a first verdict; ＋ Give Ann $300 ▶ board / − Take with another amount typed, and ＋ Give $200 / − Take on each line with several picked; 🔔 Open the buzzers `U`, 🎲 Roll for it `O`, ⏱ Start the countdown `T`, ✔ Judge all ▶ board, ✍ Judge
   them, ✘ The rest are wrong, 📤 Send it; a partner clue's 🎡 Spin for a partner `W`, the players by number, Solo, ↩ Put
   back `Shift+Esc`, 📤 Send and start `Enter` (never within a second of the question), ⏱ Start the countdown (`Enter`, or
   `T` as outside), 📋 Copy, ✔ Got
   it ▶ reveal `Enter` / ✘ Missed `Shift+Enter`, who steals it; a tile's 🎡 Spin! `W` / 🎲 Roll! `D` / ↻ Spin again `W`, ✔ Give
   Ann +$100 ▶ question, or Choose in the box for a steal, a swap or nobody chosen (who a score effect is for is the game
-  screen's, `Live.scoreDrafts`, given by `applyScoreCard` there and in its box alike), ＋ Award Ann $200 and close it),
+  screen's, `Live.scoreDrafts`, given by `applyScoreCard` there and in its box alike), ＋ Give Ann $200 and close it),
   then the foot's Not yet (`Esc`) and a quiet “… anyway” (▦ Done anyway: no
   points, `N`; 👁 Reveal anyway, `R`: `N` at a reveal only says so). It takes no key or click for 600 ms (`Esc`
   excepted), lighting up what the press would have done; an `Esc` within 600 ms of Not yet does nothing; the rest of a
@@ -1722,7 +1722,7 @@ there.
    a used tile's right-click menu or the 📜 Log) the tile goes back on the board to be played afresh: the toast says who keeps points from it ("Jordan keeps +$200") and the panel's strip
    offers ↶ Take them back (📜 Log: ↩ Count again gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
    is a step too, and the status line's quick ↶ Reopen names the tile changed last, played or skipped. By the blue
-   button, `N` or a click, with points not given it asks first (＋ Award … ▶ board, or ▦ Done anyway); `Esc` goes at once,
+   button, `N` or a click, with points not given it asks first (✔ Right … ▶ board, or ▦ Done anyway); `Esc` goes at once,
    once points were given or the answer shown (a toast says Ctrl+Z or ↶ Reopen opens it again). Before that, `Esc` is ↩ Put
    back (keep tile): a reflex Esc never uses a tile up.
 7. When all tiles in a round are used (or the host clicks "Next round"), move to the next round, then Final.
@@ -2022,8 +2022,8 @@ the fixes' own keys; the keys that pass through or close it first; the 600 ms gu
 A held key counts once: only the arrows (and the numpad in an RPG round) repeat. A button the app put the keys on
 (the one that had them went away, or at the start) doesn't take `Enter` or `Space` for itself until it's chosen (with
 `Tab`, or as the next row of the list the keys were in): the keys keep their shortcuts. Even then only a plain `Enter`
-or `Space` presses it: `Shift+Enter` is always ✘ Missed or − Deduct, never a press of the button or tile the keys are on
-(✔ Got it, ＋ Award, ▦ Done ▶ board; a tile opens with `Enter` or `Space`, not `Shift+Enter`). `Enter` on the main button in
+or `Space` presses it: `Shift+Enter` is always ✘ Missed, ✘ Wrong or − Take, never a press of the button or tile the keys are on
+(✔ Got it, ✔ Right / ＋ Give, ▦ Done ▶ board; a tile opens with `Enter` or `Space`, not `Shift+Enter`). `Enter` on the main button in
 a slides round, on a round's title card or its category reveals, does what the button says, as `N`; on a 🤝 partner
 clue's PARTNER UP! `Enter` is the blue button wherever the keys are, then the 🤝 box's 📤 Send and start (or ⏱ Start the
 countdown), then ✔ Got it; in the Final's

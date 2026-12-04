@@ -2892,10 +2892,10 @@
     nextRound: () => nextRound(1),
     reveal: () => revealToggle(),
     back: () => back(),
-    award: (sign, ids, amt, keep) => {
+    award: (sign, ids, amt, keep, verdict) => {
       // (One of several picked: the others stay picked, for their own line.)
       const rest = keep ? selected.filter((id) => !ids.includes(id)) : null;
-      award(sign, ids, amt);
+      award(sign, ids, amt, true, verdict);
       if (rest) selected = rest.filter((id) => session.players.some((p) => p.id === id));
     },
     openBuzzers: () => openBuzzers(),

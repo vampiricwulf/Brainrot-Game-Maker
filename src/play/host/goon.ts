@@ -38,6 +38,7 @@ import {
 } from '../../lib/session';
 import { describeAction, isRespin, needsSource, sliceLabel } from '../../lib/tools';
 import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult } from '../boardgame/bgops';
+import { awardJob } from '../flow';
 import { CHECK_GUARD_MS } from './guard';
 import type { FlowPlace } from './slots.svelte';
 import { CHECK, FLOW, VERBS, type FlowVerb, type Verb } from './verbs';
@@ -51,7 +52,7 @@ export type QuietKind = NonNullable<Session['goonQuiet']>[number];
 
 /** A fix in the check: it does a box's action, then goes on (`go`), closes the check (`close`), or stays (`keep`). */
 export type Quick = {
-  /** "＋ Award Ann $200 ▶ board". */
+  /** "✔ Right Ann $200 ▶ board", "＋ Give Ann $300 ▶ board". */
   label: string;
   /** Its key cap, and the key that presses it in the check: '⇧⏎', 'U', 'O', 'T', '⇧T', '1'…'9'. */
   key?: string;
@@ -167,8 +168,11 @@ export type GoActs = {
   nextRound: () => void;
   reveal: () => void;
   back: () => void;
-  /** Points to `ids` (`keep`: the others picked stay picked). */
-  award: (sign: 1 | -1, ids: Id[], amount: number, keep?: boolean) => void;
+  /**
+   * Points to `ids` (`keep`: the others picked stay picked). `verdict`: a fix that says ✔ Right / ✘ Wrong, as the green
+   * and red buttons do (the other one on a player already marked switches their verdict).
+   */
+  award: (sign: 1 | -1, ids: Id[], amount: number, keep?: boolean, verdict?: boolean) => void;
   openBuzzers: () => void;
   rollTie: () => void;
   /** This player answers (picked, as their number does). */
@@ -231,7 +235,7 @@ export type GoActs = {
   judge: (id: Id, right: boolean) => void;
   /** ↩ Back to results, from the tiebreaker. */
   tbBack: () => void;
-  /** 🏆 This player won the tiebreaker (no points: as ＋ Award with 0). */
+  /** 🏆 This player won the tiebreaker (no points: as ＋ Give with 0). */
   tbWin: (id: Id) => void;
   // A board game's turn.
   /** Next turn ▶, ◀ Previous turn. */
@@ -629,14 +633,27 @@ export function judgedOn(session: Pick<Session, 'scoreLog'>, clueId: string): Re
 export const answerRow = (id: Id): string => `.play .panel [data-answer-row="${id}"] button.good`;
 
 /**
- * The − of a quick pair while a question is up: "− Deduct Ann $200", or under Misses cost nothing (GoCtx.missFree) what
- * pressing it does, "✘ Wrong Ann $0" (wrong, and it takes nothing).
+ * A fix's job, as the green and red buttons say theirs (flow.ts awardJob): a verdict for one player at the clue's value
+ * (or the Double's wager), ✔ Right / ✘ Wrong; else ＋ Give / − Take, on top.
  */
-const minus = (c: GoCtx, who: string, pts: string) => (c.missFree ? `✘ Wrong ${who} ${formatPoints(0, sym(c))}` : `− Deduct ${who} ${pts}`);
-/** Its word alone, on a line already naming who. */
-const minusWord = (c: GoCtx) => (c.missFree ? '✘ Wrong' : '− Deduct');
+const jobOf = (c: GoCtx, id: Id): boolean =>
+  awardJob(c.session, c.game, [id], c.amount != null && Number.isFinite(c.amount) ? Math.abs(c.amount) : null) === 'verdict';
+/** The + of a quick pair: "✔ Right Ann $200", or "＋ Give Ann $300" on top. */
+const plus = (who: string, pts: string, verdict: boolean) => `${verdict ? '✔ Right' : '＋ Give'} ${who} ${pts}`;
 /** Its words for a screen reader. */
-const minusAria = (c: GoCtx, who: string, pts: string) => (c.missFree ? `Mark ${who} wrong (it costs nothing)` : `Deduct ${pts} from ${who}`);
+const plusAria = (who: string, pts: string, verdict: boolean) => (verdict ? `${who} is right, ${pts}` : `Give ${who} ${pts}`);
+/**
+ * The − of a quick pair while a question is up: "✘ Wrong Ann −$200" (a hidden wager: "✘ Wrong Ann (wager hidden)") or
+ * "− Take Ann $300", or under Misses cost nothing (GoCtx.missFree) what pressing it does, "✘ Wrong Ann $0" (wrong, and it
+ * takes nothing).
+ */
+const minus = (c: GoCtx, who: string, pts: string, verdict = false) =>
+  c.missFree ? `✘ Wrong ${who} ${formatPoints(0, sym(c))}` : verdict ? `✘ Wrong ${who} ${pts.startsWith('(') ? pts : `−${pts}`}` : `− Take ${who} ${pts}`;
+/** Its word alone, on a line already naming who. */
+const minusWord = (c: GoCtx) => (c.missFree ? '✘ Wrong' : '− Take');
+/** Its words for a screen reader. */
+const minusAria = (c: GoCtx, who: string, pts: string, verdict = false) =>
+  c.missFree ? `Mark ${who} wrong (it costs nothing)` : verdict ? `${who} is wrong, minus ${pts}` : `Take ${pts} from ${who}`;
 
 /** Points not given before the tile closes: a Daily Double's player, the players picked (3.4 A). */
 function scoreItems(c: GoCtx): LeftItem[] {
@@ -658,20 +675,20 @@ function scoreItems(c: GoCtx): LeftItem[] {
       lost: 'no points',
       quick: [
         {
-          label: `＋ Award ${who} ${pts} ▶ board`,
+          label: `${plus(who, pts, true)} ▶ board`,
           enter: true,
           then: 'go',
           tone: 'good',
-          run: () => c.act.award(1, [ddId], w),
-          aria: `Award ${who} ${said}, then back to the board`,
+          run: () => c.act.award(1, [ddId], w, false, true),
+          aria: `${plusAria(who, said, true)}, then back to the board`,
         },
         {
-          label: `${minus(c, who, pts)} ▶ board`,
+          label: `${minus(c, who, pts, true)} ▶ board`,
           key: '⇧⏎',
           then: 'go',
           tone: 'bad',
-          run: () => c.act.award(-1, [ddId], w),
-          aria: `${minusAria(c, who, said)}, then back to the board`,
+          run: () => c.act.award(-1, [ddId], w, false, true),
+          aria: `${minusAria(c, who, said, true)}, then back to the board`,
         },
       ],
     });
@@ -683,6 +700,7 @@ function scoreItems(c: GoCtx): LeftItem[] {
   if (picked.length === 1) {
     const id = picked[0];
     const who = name(c, id);
+    const v = jobOf(c, id);
     out.push({
       id: 'picked',
       kind: 'loss',
@@ -690,25 +708,25 @@ function scoreItems(c: GoCtx): LeftItem[] {
       lost: 'no points',
       quick: [
         {
-          label: `＋ Award ${who} ${pts} ▶ board`,
+          label: `${plus(who, pts, v)} ▶ board`,
           enter: true,
           then: 'go',
           tone: 'good',
-          run: () => c.act.award(1, [id], a),
-          aria: `Award ${who} ${pts}, then back to the board`,
+          run: () => c.act.award(1, [id], a, false, v),
+          aria: `${plusAria(who, pts, v)}, then back to the board`,
         },
         {
-          label: `${minus(c, who, pts)} ▶ board`,
+          label: `${minus(c, who, pts, v)} ▶ board`,
           key: '⇧⏎',
           then: 'go',
           tone: 'bad',
-          run: () => c.act.award(-1, [id], a),
-          aria: `${minusAria(c, who, pts)}, then back to the board`,
+          run: () => c.act.award(-1, [id], a, false, v),
+          aria: `${minusAria(c, who, pts, v)}, then back to the board`,
         },
       ],
     });
   } else
-    // (Several: one line each, no ⏎. Usually only one of them was right, so there's no ＋ for the group.)
+    // (Several: one line each, no ⏎. Usually only one of them was right, so there's no ＋ Give for the group.)
     out.push({
       id: 'picked',
       kind: 'loss',
@@ -718,7 +736,7 @@ function scoreItems(c: GoCtx): LeftItem[] {
       quick: picked.flatMap((id): Quick[] => {
         const who = name(c, id);
         return [
-          { line: who, label: `＋ Award ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Award ${who} ${pts}` },
+          { line: who, label: `＋ Give ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Give ${who} ${pts}` },
           { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, pts) },
         ];
       }),
@@ -1162,6 +1180,8 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
     if (on) {
       const who = name(c, on);
       const pts = formatPoints(a, sym(c));
+      // (A steal open: right or wrong at the clue's value, as the green and red buttons say; another amount on top.)
+      const v = a === (info?.value ?? 0);
       return [
         {
           id: 'steal',
@@ -1170,14 +1190,21 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
           lost: 'nobody steals it',
           quick: [
             {
-              label: `＋ Award ${who} ${pts} ▶ reveal`,
+              label: `${plus(who, pts, v)} ▶ reveal`,
               enter: true,
               then: 'go',
               tone: 'good',
-              run: () => c.act.award(1, [on], a),
-              aria: `Award ${who} ${pts}, then the answer`,
+              run: () => c.act.award(1, [on], a, false, v),
+              aria: `${plusAria(who, pts, v)}, then the answer`,
             },
-            { label: minus(c, who, pts), key: '⇧⏎', then: 'keep', tone: 'bad', run: () => c.act.award(-1, [on], a), aria: minusAria(c, who, pts) },
+            {
+              label: minus(c, who, pts, v),
+              key: '⇧⏎',
+              then: 'keep',
+              tone: 'bad',
+              run: () => c.act.award(-1, [on], a, false, v),
+              aria: minusAria(c, who, pts, v),
+            },
           ],
         },
       ];
@@ -1493,12 +1520,12 @@ function popupItems(c: GoCtx, o: Extract<Overlay, { kind: 'popup' }>): LeftItem[
         lost: 'no points',
         quick: [
           {
-            label: `＋ Award ${who} ${pts} and close it`,
+            label: `${plus(who, pts, false)} and close it`,
             enter: true,
             then: 'go',
             tone: 'good',
             run: () => c.act.award(1, [id], a),
-            aria: `Award ${who} ${pts}, then the question goes`,
+            aria: `${plusAria(who, pts, false)}, then the question goes`,
           },
           {
             label: `${minus(c, who, pts)} and close it`,
@@ -1522,7 +1549,7 @@ function popupItems(c: GoCtx, o: Extract<Overlay, { kind: 'popup' }>): LeftItem[
       quick: picked.flatMap((id): Quick[] => {
         const who = name(c, id);
         return [
-          { line: who, label: `＋ Award ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Award ${who} ${pts}` },
+          { line: who, label: `＋ Give ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Give ${who} ${pts}` },
           { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, pts) },
         ];
       }),
@@ -1976,25 +2003,27 @@ function questionItems(c: GoCtx, t: Turn): LeftItem[] {
   if (ids.length === 1) {
     const id = ids[0];
     const who = name(c, id);
+    // (At its value, right or wrong, as on a clue; another amount goes on top.)
+    const v = a === q.value;
     return [
       {
         ...base,
         quick: [
           {
-            label: `＋ Award ${who} ${pts} ▶ next turn`,
+            label: `${plus(who, pts, v)} ▶ next turn`,
             enter: true,
             then: 'go',
             tone: 'good',
             run: () => c.act.award(1, [id], a),
-            aria: `Award ${who} ${pts}, then the next turn`,
+            aria: `${plusAria(who, pts, v)}, then the next turn`,
           },
           {
-            label: `${minus(c, who, pts)} ▶ next turn`,
+            label: `${minus(c, who, pts, v)} ▶ next turn`,
             key: '⇧⏎',
             then: 'go',
             tone: 'bad',
             run: () => c.act.award(-1, [id], a),
-            aria: `${minusAria(c, who, pts)}, then the next turn`,
+            aria: `${minusAria(c, who, pts, v)}, then the next turn`,
           },
         ],
       },
@@ -2007,7 +2036,7 @@ function questionItems(c: GoCtx, t: Turn): LeftItem[] {
       quick: ids.flatMap((id): Quick[] => {
         const who = name(c, id);
         return [
-          { line: who, label: `＋ Award ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Award ${who} ${pts}` },
+          { line: who, label: `＋ Give ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Give ${who} ${pts}` },
           { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, pts) },
         ];
       }),
@@ -2225,7 +2254,7 @@ export function teachLine(check: Pick<Check, 'step' | 'items'>): string {
 
 /** A key pressed while the check is open. */
 /**
- * A key pressed in the check. `awards`: Enter outside it would ＋ Award the players selected now (someone selected, the
+ * A key pressed in the check. `awards`: Enter outside it would give points to the players selected now (someone selected, the
  * award row up), as "1–9 then Enter" does.
  */
 export type KeyIn = { key: string; shift?: boolean; ctrl?: boolean; repeat?: boolean; awards?: boolean };
