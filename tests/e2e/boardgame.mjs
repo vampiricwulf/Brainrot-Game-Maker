@@ -28,6 +28,7 @@ import {
   hostPanelIn,
   roundTabsIn,
   stageBoxIn,
+  statusLineIn,
   toastsIn,
   resultsPath,
   keepAndLeave,
@@ -1150,6 +1151,17 @@ try {
   await page.keyboard.press('Enter');
   assert((await toast()).includes('Bob: At Fork: which way?'), `after moving back onto the fork, the next move asks the way again (${await toast()})`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame-file.png` });
+
+  // A race to the finish: this board has one end space (Finish). Someone sent there has won the race: the status line
+  // says so, and ▶ (🏆 Results ▶, its only round) goes on without asking.
+  assert(!(await page.locator('[data-race-finish]').count()), 'nobody on Finish yet: no race line');
+  await page.getByLabel('Send to').selectOption({ label: 'Finish' });
+  await page.locator('[data-race-finish]').waitFor();
+  const raceSaid = await page.locator('[data-race-finish]').innerText();
+  assert(/^🏁 (Ann|Bob) reached Finish$/.test(raceSaid), `the status line says who reached the finish (${raceSaid})`);
+  await page.locator('[data-round-nav] .next').click();
+  await statusLineIn(page, { hasText: 'Game over' }).waitFor();
+  assert(!(await confirmStrip(page).count()), 'the race won, ▶ goes on without asking');
 
   // Twelve players: the stats strip is one row of compact cards, and it never covers a space (Finish is low down).
   section('Twelve players on the board');

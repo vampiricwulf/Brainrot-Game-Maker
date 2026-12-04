@@ -102,6 +102,7 @@
   import type { RpgAsk } from './rpg/hostops';
   import BoardHost from './boardgame/BoardHost.svelte';
   import { isMover } from './boardgame/bgops';
+  import { raceLine, raceWonNow } from '../lib/boardgame';
   import type { LogTab } from './ScoreLog.svelte';
   import { app, hint, toast } from '../lib/app.svelte';
   import { dropMenu } from '../lib/menustate.svelte';
@@ -547,6 +548,15 @@
       return `${step ? 'Pick the way (→ buttons, the space, or Enter when there’s one)' : 'D rolls or spins, then ▶ Move (Enter)'} · Shift+N turn back · click a piece to select them, drag it to send them`;
     const roll = round?.mode === 'boardgame' && round.mover.kind === 'wheel' ? VERBS.boardSpin.label : VERBS.boardRoll.label;
     return `${step ? 'Pick the way (→ buttons, or tap the space)' : `${roll}, then ▶ Move`} · ${VERBS.prevTurn.label} to go back · tap a piece to select them, drag it to send them`;
+  });
+  /**
+   * A board game's race won (its one end space reached): “🏁 Ann reached Finish” on the status line, and ▶ to the next
+   * round goes without asking (RoundNav). In one window a secret finish not revealed yet is “? (secret)”.
+   */
+  const raceSay = $derived.by(() => {
+    const won = raceWonNow(game, session);
+    const bs = won && round ? session.boardgames?.[round.id] : undefined;
+    return won && bs ? raceLine(session, bs, won, !dual) : '';
   });
   /** A slides round's how-to on the status line: N and Shift+N, or on a touch screen the buttons beside the stage. */
   const slidesHow = $derived.by((): string => {
@@ -1681,6 +1691,7 @@
       <span class="muted hint" title={rpgHow} use:tinyCut={rpgHow}>{rpgHow}</span>
     {:else if session.phase === 'boardgame'}
       <b>{round?.name}</b>
+      {#if raceSay}<span class="say" data-race-finish title={raceSay} use:tinyCut={raceSay}>{raceSay}</span>{/if}
       <span class="muted hint" title={boardHow} use:tinyCut={boardHow}>{boardHow}</span>
     {:else if session.phase === 'slides'}
       <b>{round?.name}</b>

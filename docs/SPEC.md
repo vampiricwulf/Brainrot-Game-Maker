@@ -1239,7 +1239,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   Questions for the host (Exit, leaving a round, a locked door…) appear in one strip above that bar, never over the
   stage; in one window it lies over the tools row, so the panel and the stage keep their size, and the tools under it are inert until it is answered. Its answers are the panel's own button size (beside the stage, the column's small ones); one too long for the strip (on a phone, “Next: <a long round name> ▶”) is cut short (…), its ▶ kept, in full in its tooltip and read out in full, so nothing runs past the window's edge. Leaving a round says what it does and its answers name it (“7 clues are left in Jeopardy! Go on to Double
   Jeopardy!?” Keep playing / Next: Double Jeopardy! ▶; a round picked in Go to round that isn't the next one: Go to <round> ▶; “Go to the results now? 7 clues are left in Final Round.” Keep playing / 🏆 Results ▶;
-  an RPG or board-game round: “Leave Adventure for Board game?”), and what goes with the round: the 🎭 deal's cards
+  an RPG or board-game round: “Leave Adventure for Board game?”; a board game whose race is won, a player on its one end
+  space, goes on without asking, the status line saying “🏁 Ann reached Finish”: `boardgame.ts` `endSpace`, `raceWinner`, derived, nothing
+  stored), and what goes with the round: the 🎭 deal's cards
   and the 🤫 cards out that last until it ends, by the deal's name and a count only (“… The 🎭 Odd one out cards and
   2 🤫 cards go with Round 1.”, naming the round left: after “Go to Round 2?” an “it” would read as Round 2); it goes after a few seconds, but not while the
   pointer is on it or the keys are in it.

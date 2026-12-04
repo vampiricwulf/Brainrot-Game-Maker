@@ -665,6 +665,8 @@ right-click menu) rolls for it. The turn banner on the stage shows 🎲 for dice
 one space a turn. You can also:
 
 - Send players to any space with **📍 Send … to…**.
+- A race: when the board has one end space (a space with no way on), the first player to stand on it has won. The
+  status line says "🏁 Ann reached Finish", and **Next: … ▶** (or **🏆 Results ▶**) goes on without asking.
 - Change the turn order with **✎ Change** on the turn order line.
 - Edit the board while you play with **✎ Edit board** (`E`; a space's right-click menu has **✎ Edit this space**, which
   opens it with that space picked), and go back with **✓ Done editing** or `Esc`. Its gestures

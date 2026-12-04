@@ -113,6 +113,39 @@ export function startSpace(round: BoardGameRound): BoardSpace | undefined {
 }
 
 /**
+ * The board's finish: its one end space (no way on from it, and not Start), or undefined when it has none (a loop) or
+ * several (no single finish to race to).
+ */
+export function endSpace(round: BoardGameRound): BoardSpace | undefined {
+  const ends = round.spaces.filter((s) => !s.next?.length);
+  return ends.length === 1 && ends[0].id !== startSpace(round)?.id ? ends[0] : undefined;
+}
+
+/**
+ * A race won: the board has one end space and a player stands on it (the first in the turn order, if several do). Then
+ * ▶ to the next round counts the round as done (it doesn't ask), and the status line says “🏁 Ann reached Finish”.
+ * Derived from where everyone stands: nothing is stored, so Ctrl+Z on the move takes it back too.
+ */
+export function raceWinner(round: BoardGameRound, bs: BoardGameState | undefined): { playerId: Id; space: BoardSpace } | undefined {
+  const end = endSpace(round);
+  const playerId = end && bs?.order.find((id) => bs.positions[id]?.space === end.id);
+  return end && playerId ? { playerId, space: end } : undefined;
+}
+
+/** The round being played is a board game whose race is won (not under its title card): raceWinner. */
+export function raceWonNow(game: Game, session: Session): { playerId: Id; space: BoardSpace } | undefined {
+  const round = game.rounds[session.currentRound];
+  if (session.phase !== 'boardgame' || session.intro || !isBoardGame(round)) return undefined;
+  return raceWinner(round, session.boardgames?.[round.id]);
+}
+
+/** What the status line says once the race is won: “🏁 Ann reached Finish” (a secret space unrevealed, in one window: “? (secret)”). */
+export function raceLine(session: Session, bs: BoardGameState, won: { playerId: Id; space: BoardSpace }, hide: boolean): string {
+  const name = session.players.find((p) => p.id === won.playerId)?.name ?? '?';
+  return `🏁 ${name} reached ${spaceSaid(bs, won.space, hide)}`;
+}
+
+/**
  * A link as menus and undo steps say it, as ✎ Edit board in play does: "Space 3 → Space 4", or "Space 3 ↔ Space 4"
  * when it goes both ways.
  */

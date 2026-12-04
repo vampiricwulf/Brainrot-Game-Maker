@@ -37,6 +37,10 @@ import {
   tokenRadius,
   spaceListShown,
   newSpaceSpot,
+  endSpace,
+  raceLine,
+  raceWinner,
+  raceWonNow,
 } from './boardgame';
 
 /** A loop of 12 plus a fork: space 3 can also go to a shortcut that rejoins at space 6. */
@@ -732,5 +736,63 @@ describe('board game editor: where ＋ Add space puts one', () => {
     const edge = newBoardSpace(1860, 1020, 'Edge');
     round.spaces = [edge];
     expect(newSpaceSpot(round, edge)).toEqual({ x: 1700, y: 1020 });
+  });
+});
+
+describe('a race to the finish', () => {
+  /** Start → A → Finish, with Ann, Bob and Cat on Start, playing it. */
+  function race() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: 'abc'[i], name, color: '#e6194b' }));
+    const round = newBoardGameRound('Race');
+    const [start, a, fin] = [newBoardSpace(0, 0, 'Start'), newBoardSpace(100, 0, 'A'), newBoardSpace(200, 0, 'Finish')];
+    start.next = [a.id];
+    a.next = [fin.id];
+    fin.next = [];
+    round.spaces = [start, a, fin];
+    round.start = start.id;
+    game.rounds = [round];
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    delete session.intro;
+    const bs = session.boardgames![round.id];
+    return { game, session, round, bs, fin };
+  }
+
+  it('a board’s finish is its one end space; a loop, or two ends, has none', () => {
+    const { round, fin } = race();
+    expect(endSpace(round)?.id).toBe(fin.id);
+    expect(endSpace(newBoardGameRound('Loop'))).toBeUndefined();
+    const two = race().round;
+    two.spaces[1].next = [...two.spaces[1].next, 'x'];
+    two.spaces.push({ ...newBoardSpace(300, 0, 'Other end'), id: 'x', next: [] });
+    expect(endSpace(two)).toBeUndefined();
+    // (A one-space board: Start is no finish.)
+    const one = race().round;
+    one.spaces = [one.spaces[0]];
+    one.spaces[0].next = [];
+    expect(endSpace(one)).toBeUndefined();
+  });
+
+  it('is won once a player stands on it: the first in the turn order, said with the space’s name', () => {
+    const { game, session, round, bs, fin } = race();
+    expect(raceWinner(round, bs)).toBeUndefined();
+    expect(raceWonNow(game, session)).toBeUndefined();
+    sendTo(bs, ['c', 'b'], { space: fin.id });
+    bs.order = ['a', 'b', 'c'];
+    expect(raceWinner(round, bs)).toEqual({ playerId: 'b', space: fin });
+    const won = raceWonNow(game, session)!;
+    expect(raceLine(session, bs, won, false)).toBe('🏁 Bob reached Finish');
+    // A secret finish not revealed yet: one window says “? (secret)”.
+    fin.secret = true;
+    expect(raceLine(session, bs, won, true)).toBe('🏁 Bob reached ? (secret)');
+    expect(raceLine(session, bs, won, false)).toBe('🏁 Bob reached Finish');
+    // Under the round's title card, or in another round: nothing.
+    session.intro = { stage: 'title', revealed: 0 };
+    expect(raceWonNow(game, session)).toBeUndefined();
+    // Back off it (Ctrl+Z on the move): not won any more.
+    delete session.intro;
+    sendTo(bs, ['b', 'c'], { space: round.spaces[1].id });
+    expect(raceWonNow(game, session)).toBeUndefined();
   });
 });
