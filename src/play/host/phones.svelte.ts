@@ -238,9 +238,10 @@ export function createPhones(host: PhonesHost) {
     phonesOn && remote.status === 'online' ? [...new Set(remote.phones.filter((p) => p.connected && p.seatId).map((p) => p.seatId!))] : [],
   );
   /**
-   * 📱 Each seated phone's own tokens and stats (phonesheet.ts), only to a room that takes them: none when no seat has
-   * a row, so a game of points alone sends what it always did. (Worked out apart from roomState, which runs again for
-   * anything else that changes.)
+   * 📱 Each seated phone's own tokens and stats (phonesheet.ts), only to a room that takes them: every seat with a phone
+   * gets a sheet, an empty one too (so what's sent never shows who holds anything); none when the game has nothing a seat
+   * could see (sheetsOn), so a game of points alone sends what it always did. (Worked out apart from roomState, which
+   * runs again for anything else that changes.)
    */
   const sheetsNow = $derived(phonesOn && roomHasSheets() && phoneSeats.length ? sheetsFor(game, session, phoneSeats) : null);
   /** A practice race can run: the pre-game screen, the room up, a phone in a seat. */
