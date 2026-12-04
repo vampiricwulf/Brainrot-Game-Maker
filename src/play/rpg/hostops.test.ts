@@ -553,6 +553,26 @@ describe('objects and token piles on the RPG stage', () => {
     expect(pickUp(game, session, st, potion, 'p1')).toBe('Bob picks up Potion');
   });
 
+  it('in one window, picking up a hidden pile (under its card or blur, dragged on stream) never names it', () => {
+    const { game, session, st, gold, f } = withLoot();
+    f.gold.symbol = '🪙';
+    Object.assign(gold, { name: 'Dragon Hoard', secret: true, cover: { look: 'card' } });
+    expect(pickUp(game, session, st, gold, 'p0', true)).toBe('Ann picks up 5 🪙 Gold (a hidden object)');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Ann picks up 5 🪙 Gold (Dragon Hoard)', quiet: 'Ann picks up 5 🪙 Gold (a hidden object)' });
+    undoAction(session, game);
+    // Two windows: the host is told its name (the step's quiet words still never name it).
+    expect(pickUp(game, session, st, gold, 'p0')).toBe('Ann picks up 5 🪙 Gold (Dragon Hoard)');
+    undoAction(session, game);
+    // A pile of no token: all of it is the hidden object.
+    const hoard = { ...gold, id: 'hoard', role: { class: 'item' as const, qty: 2 } };
+    game.worlds![0].maps[0].screens[0].slide.elements.push(hoard);
+    expect(pickUp(game, session, st, hoard, 'p0', true)).toBe('Ann picks up a hidden object');
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann picks up a hidden object');
+    const empty = { ...hoard, id: 'none', role: { class: 'item' as const, nothing: true } };
+    game.worlds![0].maps[0].screens[0].slide.elements.push(empty);
+    expect(pickUp(game, session, st, empty, 'p0', true)).toMatch(/^A hidden object gives nothing/);
+  });
+
   it('picks up only what fits under the max, of any pile, and leaves the rest; masked, no amounts', () => {
     const { game, session, st, gold, potion, f, held } = withLoot();
     f.gold.max = 3;

@@ -878,8 +878,11 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
   const who = names(session, [playerId]);
   const title = objectName(el);
   const viewer = panelViewer(oneWindow);
+  // (One window never names a hidden one: a pile under its card or blur is dragged on stream. See objectSay.)
+  const at = objectAt(game, session, el.id);
+  const secret = !!at && nameSecret(at.seen, st, at.screen, el);
   // (A pile that gives nothing stays where it is, as it did before tokens.)
-  if (role?.class !== 'item' || role.nothing) return `${title} gives nothing: pick its token with ✎ Edit`;
+  if (role?.class !== 'item' || role.nothing) return `${oneWindow && secret ? 'A hidden object' : title} gives nothing: pick its token with ✎ Edit`;
   const f = pileToken(game, session, el);
   const amount = pileAmount(st, el);
   if (f) {
@@ -888,17 +891,20 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
   }
   const fits = f ? Math.min(amount, tokenRoom(game, session, playerId, f)) : amount;
   if (f && amount > 0 && fits <= 0) return fullWords(f, who, viewer, playerId);
-  const got = pileWords(f ?? { ...MADE_UP, name: title }, fits);
   // What they got ("3 🧪 Potion"), and the object's name when it says something else ("(Treasure)"); only part of it:
-  // what's left.
-  const text =
-    fits < amount
-      ? `${who} picks up ${got} of ${title} (the most they can carry): ${amount - fits} left`
-      : `${who} picks up ${got}${title === (f?.name ?? title) ? '' : ` (${title})`}`;
+  // what's left. (`name`: the object's, or for one window "a hidden object", which a pile of no token is all of.)
+  const words = (name: string): string => {
+    if (!f && name !== title) return `${who} picks up ${name}`;
+    const got = pileWords(f ?? { ...MADE_UP, name }, fits);
+    return fits < amount
+      ? `${who} picks up ${got} of ${name} (the most they can carry): ${amount - fits} left`
+      : `${who} picks up ${got}${name === (f?.name ?? name) ? '' : ` (${name})`}`;
+  };
+  const text = words(title);
   // (Its quiet words, kept, by the token as the game has it: a token shown on the plates now may be hidden again by the
-  // time a redo row or a toast says them.)
+  // time a redo row or a toast says them. A hidden pile's never name it.)
   const hidden = !!f && !statSeenBy(authored(f), PANEL_VIEWER, playerId);
-  const quiet = hidden ? `${who} picks up ${tokenWords(authored(f), fits, PANEL_VIEWER, playerId)}` : undefined;
+  const quiet = hidden ? `${who} picks up ${tokenWords(authored(f), fits, PANEL_VIEWER, playerId)}` : secret ? words(hiddenCount(1)) : undefined;
   logged(
     session,
     text,
@@ -912,7 +918,8 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
     quiet,
   );
   blip(app.live, 'pickUp');
-  return (oneWindow && !!f && !statSeenBy(f, PANEL_VIEWER, playerId) && quiet) || text;
+  if (oneWindow && !!f && !statSeenBy(f, PANEL_VIEWER, playerId) && quiet) return quiet;
+  return oneWindow && secret ? words(hiddenCount(1)) : text;
 }
 
 /**
