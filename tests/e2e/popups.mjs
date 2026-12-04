@@ -4,7 +4,7 @@
 // the window shrinks and with the panel scrolled), its 🎲 Dice menu (its Roll as tall as its field, under the stage and
 // beside it) and its Go to round list; the editor's ⋯ More menu; a slide editor's Background ▾, ◼ Shape ▾, 🌐 Link and
 // 🖼️ Picture pop-ups by the window's right edge; and the pre-game screen's player picture picker. In a single window the
-// phones list stays off the stage viewers see.
+// 📱 chip’s pop-up stays off the stage viewers see.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -253,10 +253,10 @@ async function playWithPhones(page, dual) {
 const chip = (page) => hostPanelIn(page).locator('button.chip', { hasText: '📱' });
 const phones = (page) => page.locator('#phone-pop');
 
-/** Open the 📱 phones list, check it, close it. In a single window it's off the stage. */
+/** Open the 📱 chip’s pop-up, check it, close it. In a single window it's off the stage. */
 async function checkPhones(page, what, dual) {
   await chip(page).click();
-  const r = await wholeAndOnTop(page, phones(page), `the 📱 phones list (${what})`);
+  const r = await wholeAndOnTop(page, phones(page), `the 📱 pop-up (${what})`);
   if (!dual) {
     const stage = await stageBoxIn(page).boundingBox();
     const side = await page.locator('.play.side').count();
@@ -268,7 +268,7 @@ async function checkPhones(page, what, dual) {
   return r;
 }
 const closePhones = async (page) => {
-  await page.getByRole('button', { name: 'Close the phones list' }).click();
+  await page.getByRole('button', { name: 'Close Phone buzzers' }).click();
   await phones(page).waitFor({ state: 'detached' });
 };
 
@@ -344,8 +344,8 @@ try {
     }
   }
 
-  // ---------- The phones list follows the window and the panel ----------
-  section('The phones list as the window shrinks and the panel scrolls');
+  // ---------- The 📱 pop-up follows the window and the panel ----------
+  section('The 📱 pop-up as the window shrinks and the panel scrolls');
   {
     const page = await newPage(1920, 1080);
     await playWithPhones(page, false);

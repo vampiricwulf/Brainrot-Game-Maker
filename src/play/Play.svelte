@@ -611,7 +611,7 @@
   }
   /** ⚖ Rules mid-game (the host panel's ⚖ Rules): this round's, then the same rules as before the game, in a window. */
   let showRules = $state(false);
-  /** ⚖ Rules opened from the 📱 list's "⚖ Rules ›": "Open the buzzers" is ringed (and has the keys), until it closes. */
+  /** ⚖ Rules opened from the 📱 pop-up's "⚖ Rules ›": "Open the buzzers" is ringed (and has the keys), until it closes. */
   let rulesRing = $state(false);
   /** ⚖ Rules opened from ⬛'s right-click › ✎ The card’s words…: the keys go to the card's words, at 📺 On stream. */
   let rulesWords = $state(false);
@@ -6881,15 +6881,11 @@
             onstart={startRoomHere}
             onadd={addPhonePlayer}
             onreject={rejectPhone}
-            onkick={kickPhone}
             onclose={closePhoneRoom}
             onlock={lockSeats}
             {lockHint}
-            onkickmember={kickTeamMember}
-            onmove={moveTeamMember}
             onsetup={app.playerOnly ? undefined : () => (pregame.showSettings = true)}
-            onmenu={(e, id) => pregame.roster?.openMenu(e, id)}
-            onrename={(id) => pregame.roster?.rename(id)}
+            onpick={(id) => pregame.roster?.focusRow(id)}
             uses={phoneUsesNow}
           >
             {#snippet buzztest()}
@@ -7409,12 +7405,11 @@
               onstart={startPhoneRoom}
               onadd={addPhonePlayer}
               onreject={rejectPhone}
-              onkick={kickPhone}
               onlock={lockSeats}
+              onset={setBuzzSetting}
               {lockHint}
-              onkickmember={kickTeamMember}
-              onmove={moveTeamMember}
-              notBack={notBack.map((id) => playerName(session, id))}
+              onpick={(id) => ((hideControls = false), openCards(id))}
+              {notBack}
               newCodeShown={!!app.live.coverCode}
               onshowcode={showNewCode}
             />

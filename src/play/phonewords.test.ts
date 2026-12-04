@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KICK_BLOCK_MS } from '../lib/buzzproto';
-import { buzzerGist, notJoined, phoneWord, roomClosed, waitingFor, whoJoined } from './phonewords';
+import { buzzerGist, notJoined, phoneWord, roomAttention, roomClosed, waitingFor, whoJoined } from './phonewords';
 
 const players = [
   { id: 'a', name: 'Ann' },
@@ -116,5 +116,64 @@ describe('whether anyone new can join tonight’s room (the stage’s join headi
   });
   it('teams: people join a team any time, so it stays open while not locked', () => {
     expect(roomClosed({ ...base, teams: true, phones: [{ seatId: 'a' }, { seatId: 'b' }] })).toBe(false);
+  });
+});
+
+describe('the room’s needs-attention line', () => {
+  const five = [
+    { id: 'a', name: 'Ann' },
+    { id: 'b', name: 'Bob' },
+    { id: 'c', name: 'Cy' },
+    { id: 'd', name: 'Dee' },
+    { id: 'e', name: 'Eve' },
+  ];
+  const now = 100_000;
+  const words = (r: ReturnType<typeof roomAttention>) => r.problems.map((x) => `${x.name} ${x.word}`);
+
+  it('names the seats with a problem in the rows’ words, then who no phone is in yet', () => {
+    const r = roomAttention(
+      five,
+      [
+        { seatId: 'a', connected: true },
+        { seatId: 'b', connected: false },
+      ],
+      { online: true, now, kicked: { c: now - 70_000 }, awaySince: (id) => (id === 'b' ? now - 40_000 : null) },
+    );
+    expect(words(r)).toEqual(['Bob 📵 lost 0:40', 'Cy ⛔ kicked 1:10']);
+    expect(r.waiting.map((x) => x.name)).toEqual(['Dee', 'Eve']);
+    expect([r.more, r.allIn, r.down]).toEqual([0, false, false]);
+    // (Each item names whose row it opens.)
+    expect(r.problems.map((x) => x.id)).toEqual(['b', 'c']);
+  });
+
+  it('shortens the waiting line past three (+2 more), says 🔒 locked out and not back, and Everyone’s in', () => {
+    const r = roomAttention(five, [], { online: true, now, most: 3 });
+    expect(r.waiting.map((x) => x.name)).toEqual(['Ann', 'Bob', 'Cy']);
+    expect(r.more).toBe(2);
+    expect(words(roomAttention(five.slice(0, 2), [], { online: true, now, locked: true }))).toEqual(['Ann 🔒 locked out', 'Bob 🔒 locked out']);
+    expect(words(roomAttention(five.slice(0, 2), [{ seatId: 'a', connected: true }], { online: true, now, notBack: ['b'] }))).toEqual(['Bob not back']);
+    const all = roomAttention(five.slice(0, 1), [{ seatId: 'a', connected: true }], { online: true, now });
+    expect([all.allIn, all.problems.length, all.waiting.length]).toEqual([true, 0, 0]);
+  });
+
+  it('with Teams: teams nobody is on, and each person whose phone is lost', () => {
+    const r = roomAttention(
+      [
+        { id: 'r', name: 'Red' },
+        { id: 'g', name: 'Green' },
+      ],
+      [
+        { seatId: 'r', connected: true, member: 'm1', name: 'Al' },
+        { seatId: 'r', connected: false, member: 'm2', name: 'Zed' },
+      ],
+      { online: true, now, teams: true },
+    );
+    expect(words(r)).toEqual(['Zed (Red) 📵 lost', 'Green nobody yet']);
+    expect(r.waiting).toEqual([]);
+  });
+
+  it('out of reach: nothing listed (the room’s list is stale)', () => {
+    const r = roomAttention(five, [], { online: false, now });
+    expect([r.down, r.problems.length, r.waiting.length, r.allIn]).toEqual([true, 0, 0, false]);
   });
 });

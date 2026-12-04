@@ -1,8 +1,9 @@
 <!--
   Pre-game: 📱 Phone buzzers, in the order it's used. Turn phone buzzers on (Buzzer mode, Teams beside it), start the
-  room (its code, link and QR code then), see who's in (who's asking to join first, then each player's phone), the
-  options folded under ▸ Buzzer options (saved with the game), and at the foot 🔒 Lock seats and ⏹ Close the room….
-  Players open the link (or scan the code) and tap their name.
+  room (its code, link and QR code then), who's asking to join, then a line of who needs you ("Bob 📵 lost 0:40", or
+  Everyone’s in: each name opens their 👥 row, where their phone's buttons are), the options folded under ▸ Buzzer
+  options (saved with the game), and at the foot 🔒 Lock seats and ⏹ Close the room…. It lists no players: they're in
+  👥 Players. Players open the link (or scan the code) and tap their name.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -13,7 +14,8 @@
   import { MAX_PHONES } from '../lib/buzzproto';
   import { app } from '../lib/app.svelte';
   import { copyText } from './standings';
-  import PhoneList from './PhoneList.svelte';
+  import RoomAsks from './RoomAsks.svelte';
+  import RoomAttention from './RoomAttention.svelte';
   import LockHint from './LockHint.svelte';
 
   let {
@@ -24,15 +26,11 @@
     onstart,
     onadd,
     onreject,
-    onkick,
     onclose,
     onlock,
     lockHint = false,
-    onkickmember,
-    onmove,
     onsetup,
-    onmenu,
-    onrename,
+    onpick,
     uses = '',
     buzztest,
   }: {
@@ -43,23 +41,18 @@
     onstart: () => void;
     onadd: (conn: string, name: string) => void;
     onreject: (conn: string) => void;
-    onkick: (seatId: string, free?: boolean) => void;
     /** ⏹ Close the room…: the phones are sent out (told the game is over, or before it, that the host closed the room). */
     onclose: () => void;
     onlock: (on: boolean) => void;
     /** 🔒 Lock seats is worth a hint by its box (phonesheet.ts lockSeatsHint): the game has holder-only tokens. */
     lockHint?: boolean;
-    /** Teams: take one person off their team / put them on another. */
-    onkickmember: (seatId: string, member: string, name: string) => void;
-    onmove: (member: string, seatId: string, name: string) => void;
     /** ⚙ Set up phone buzzers… (no buzzer server yet): ⚙ Settings, at the phone buzzers. None in a player-only file. */
     onsetup?: () => void;
-    /** A player's row: the 👥 list's menu for them, and F2 renaming them there. */
-    onmenu?: (e: MouseEvent, id: string) => void;
-    onrename?: (id: string) => void;
+    /** A name in the needs-attention line: their row in 👥 Players, in sight with the keys on it. */
+    onpick: (id: string) => void;
     /** What this game uses phones for, and what the host does without them (said while phone buzzers are off). */
     uses?: string;
-    /** 🔔 Test the buzzers (the pre-game screen's), under the phones list while the room is up. */
+    /** 🔔 Test the buzzers (the pre-game screen's), under the needs-attention line while the room is up. */
     buzztest?: Snippet;
   } = $props();
   /** Phones in the room with a seat: turning Teams on or off asks first (every phone picks again). */
@@ -238,8 +231,10 @@
     {#if settings.buzzTeams && remote.status === 'online' && !roomHasTeams()}
       <p class="warn small" role="alert">⚠ This buzzer server doesn't know teams yet (it needs updating): phones join as players, one each.</p>
     {/if}
-    <!-- 3. Who's in: who's asking to join first, then each player's phone. -->
-    <PhoneList {session} {max} {onadd} {onreject} {onkick} teams={!!settings.buzzTeams} {onkickmember} {onmove} {onmenu} {onrename} />
+    <!-- 3. Who's asking to join first, then who needs you (each name opens their 👥 row, where their phone's buttons are). -->
+    <RoomAsks {session} {max} {onadd} {onreject} teams={!!settings.buzzTeams}>
+      {#snippet after()}<RoomAttention {session} teams={!!settings.buzzTeams} {onpick} />{/snippet}
+    </RoomAsks>
     {@render buzztest?.()}
     <!-- 4. The options, folded. -->
     <BuzzerOptions {settings} onset={setOption} problem={optionsProblem} />

@@ -1,6 +1,6 @@
 /**
  * Phone buzzers: whose phone dropped (it held their seat, and none is connected for it now), and since when. The host
- * panel's chips show 📵 on them, the phones list "📵 lost 0:12". Only while the room itself is reachable (the
+ * panel's chips show 📵 on them, their 👥 rows and the 📱 needs-attention line "📵 lost 0:12". Only while the room itself is reachable (the
  * room's list of phones is stale otherwise, and would say they all dropped).
  *
  * And a room made again (the last one lost or closed): the seats that had a phone in the last room

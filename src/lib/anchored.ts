@@ -1,4 +1,4 @@
-// Pop-ups that drop from a button (the 📱 phones list, 🎲 Dice, Background ▾, a slide editor's Image picker…): fixed
+// Pop-ups that drop from a button (the 📱 chip’s pop-up, 🎲 Dice, Background ▾, a slide editor's Image picker…): fixed
 // to the window, so no scrolling panel or window edge cuts them off, and drawn over everything around them (the stage,
 // the host panel, the editor's panes). Under the button, or over it when there's more room above; moved in from the
 // window's sides; and scrolling inside when even that is too short. Kept in place while open: as the window resizes,

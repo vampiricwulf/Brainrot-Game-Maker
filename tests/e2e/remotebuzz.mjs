@@ -1,6 +1,6 @@
 // Phone buzzers, the host's side, against a fake buzzer room (a WebSocket and fetch put in the page before it loads):
 // Buzzer mode and its options on the pre-game card, starting the room (a refusal in the server's words, then the code,
-// link, QR), the phones list, a new player joining from their phone, opening the buzzers with U, a phone's buzz picking
+// link, QR), the room’s needs-attention line and the 👥 rows’ phones, a new player joining from their phone, opening the buzzers with U, a phone's buzz picking
 // the player (and the audience plate), the queue of buzzes, a wrong answer locking them out, → Next in line, ↺ Reset
 // buzzers, a tie and 🏁 Roll-off: who answers, a kick, a reconnect, the room ending mid-game (the panel says so, Start a new
 // room), the audience window closed by accident (the host is told), Exit › Keep & leave keeping the room for Resume,
@@ -357,8 +357,13 @@ try {
     (await page.locator('.live-check li.done', { hasText: 'Room BCDF open: 1 of 3 joined' }).count()) === 1,
     '✅ Before you start ticks the room off once a phone has joined',
   );
-  assert((await card.locator('li', { hasText: 'Player 1' }).innerText()).includes('📱 in'), 'a joined player shows 📱 in (the 👥 rows’ word)');
-  assert((await page.locator('.pregame [data-phone-word]').allInnerTexts()).join('|') === '📱 in|📱 waiting|📱 waiting', 'and their 👥 row says 📱 in');
+  assert((await page.locator('.pregame [data-phone-word]').allInnerTexts()).join('|') === '📱 in|📱 waiting|📱 waiting', 'a joined player’s 👥 row says 📱 in');
+  // The 📱 card lists no players: a line of who needs you, in the rows' words.
+  const attention = card.locator('[data-room-attention]');
+  assert(
+    (await card.locator('[data-phone-word]').count()) === 0 && (await attention.innerText()).replace(/\s+/g, ' ').trim() === '📱 waiting: Player 2, Player 3',
+    `the 📱 card lists no players, only who it’s waiting for (${(await attention.innerText()).replace(/\s+/g, ' ')})`,
+  );
   // The 👥 row has the phone's buttons too, right after its word: ⛔ Kick where a phone holds the seat.
   const rowsPlace = page.locator('[data-place="play:players"]');
   assert(
@@ -366,18 +371,32 @@ try {
       (await rowsPlace.getByRole('button', { name: /^Kick Player 2/ }).count()) === 0,
     'Player 1’s 👥 row has ⛔ Kick by its 📱 in (the others have no phone to kick)',
   );
-  // A 📱 row opens the 👥 row's menu (the same one), and F2 there renames them.
-  await card.locator('li', { hasText: 'Player 2' }).click({ button: 'right' });
+  // A 👥 row's menu has its phone's lines after the moves, then 🗑 Delete.
+  await rowsPlace.locator('[data-place^="player:"] .num').nth(1).click({ button: 'right' });
   const rowMenu = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
-  // (The 👥 row's menu, in the editors' one order: what they're set to, ✎ Rename, the moves, then 🗑 Delete.)
-  const rowOrder = ['🎨 Color…', '🖼️ Picture…', '± Start score…', '✎ Rename', '▲ Move up', '▼ Move down', '🗑 Delete player'];
+  // (The 👥 row's menu, in the editors' one order: what they're set to, ✎ Rename, the moves, the phone, then 🗑 Delete.)
+  const rowOrder = [
+    '🎨 Color…',
+    '🖼️ Picture…',
+    '± Start score…',
+    '✎ Rename',
+    '▲ Move up',
+    '▼ Move down',
+    '📱 Free seat (new phone)',
+    '↩ Let back',
+    '⛔ Kick from phone (2 min)…',
+    '🗑 Delete player',
+  ];
   assert(
     rowMenu.length === rowOrder.length && rowOrder.every((x, i) => rowMenu[i].startsWith(x)),
-    `right-click a player's 📱 row: their menu (${rowMenu.join(', ')})`,
+    `right-click a player's 👥 row: their menu, with their phone's lines (${rowMenu.join(', ')})`,
   );
   await page.keyboard.press('Escape');
   await page.getByRole('menu').waitFor({ state: 'detached' });
-  assert((await card.locator('li', { hasText: 'Player 2' }).innerText()).includes('📱 waiting'), 'the others are 📱 waiting');
+  // A name in the needs-attention line: their 👥 row, the keys on their name.
+  await attention.getByRole('button', { name: 'Player 2' }).click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Player 2 name');
+  assert(true, 'a name in the 📱 card’s line (“📱 waiting: Player 2…”) takes the keys to their 👥 row');
   // The room out of reach for a moment: its last list of phones is stale (no count, no 📱 in), and what would tell it
   // something is greyed out (it wouldn't get there: Zed would wait to be let in for good).
   await page.evaluate(() => {
@@ -390,19 +409,19 @@ try {
     'reconnecting: the Start bar says so instead of “1 of 3 joined”',
   );
   assert((await page.locator('.live-check li.done', { hasText: 'Room BCDF' }).count()) === 0, '✅ Before you start no longer ticks the room off');
-  assert(!(await card.locator('li', { hasText: 'Player 1' }).innerText()).includes('📱 in'), 'and Player 1 isn’t shown as 📱 in from the stale list');
   assert(
     (await page.locator('.pregame [data-phone-word]').allInnerTexts()).every((w) => w === '📱 out of reach'),
-    'and the 👥 rows say 📱 out of reach',
+    'and the 👥 rows say 📱 out of reach (Player 1 isn’t shown as 📱 in from the stale list)',
   );
-  const p2Row = await card.locator('li', { hasText: 'Player 2' }).innerText();
-  assert(p2Row.includes('📱 out of reach') && !p2Row.includes('waiting'), 'nor Player 2 as waiting for a phone: the room is out of reach');
+  assert(
+    (await attention.innerText()).trim() === '📱 out of reach',
+    'and the 📱 card’s line says 📱 out of reach, nobody as waiting for a phone: the room is out of reach',
+  );
   assert(
     (await card.getByRole('button', { name: '✔ Add' }).isDisabled()) &&
       (await card.getByRole('button', { name: 'Turn Zed away' }).isDisabled()) &&
-      (await card.getByRole('button', { name: 'Kick Player 1: take their seat back from their phone' }).isDisabled()) &&
       (await rowsPlace.getByRole('button', { name: 'Kick Player 1: take their seat back from their phone' }).isDisabled()),
-    '✔ Add, ✕ (turn away) and ✕ Kick (the 📱 card’s and the 👥 row’s) are greyed out while the room can’t be reached',
+    '✔ Add, ✕ (turn away) and the 👥 row’s ⛔ Kick are greyed out while the room can’t be reached',
   );
   await page.evaluate(() => (window.__room.offline = false));
   await card.getByText('1 of 3 players joined').waitFor({ timeout: 20_000 });
@@ -673,10 +692,29 @@ try {
   assert((await chip.innerText()).startsWith('📱 1/4'), `the host panel shows how many phones joined (${await chip.innerText()})`);
   await chip.click();
   const pop = page.getByRole('region', { name: 'Phone buzzers' });
-  assert((await pop.getByRole('button', { name: /^Free seat/ }).count()) === 0, 'a room from before Free seat offers only ✕ Kick');
-  await pop.getByRole('button', { name: 'Kick Player 1: take their seat back from their phone' }).click();
+  assert(
+    (await pop.locator('[data-room-attention]').count()) === 1 && (await pop.locator('[data-phone-word], [data-phone-group]').count()) === 0,
+    'the 📱 pop-up is the room: a line of who needs you, no list of players',
+  );
+  await page.keyboard.press('Escape');
+  await pop.waitFor({ state: 'detached' });
+  // Each player's phone is on their row in 👥 Players (I), with its buttons.
+  const playersWin = page.getByRole('dialog', { name: 'Players' });
+  const openPlayersWin = async () => {
+    await page.keyboard.press('i');
+    await playersWin.waitFor();
+  };
+  const closePlayersWin = async () => {
+    await page.keyboard.press('Escape');
+    await playersWin.waitFor({ state: 'detached' });
+  };
+  await openPlayersWin();
+  assert((await playersWin.getByRole('button', { name: /^Free seat/ }).count()) === 0, 'a room from before Free seat offers only ⛔ Kick');
+  await playersWin.getByRole('button', { name: 'Kick Player 1: take their seat back from their phone' }).click();
   await page.waitForFunction((id) => window.__room.sent.some((m) => m.t === 'kick' && m.seatId === id && m.block === undefined), seats[0].id);
-  assert(true, 'kick ✕ takes Player 1’s seat back');
+  assert(true, '⛔ Kick on Player 1’s 👥 row takes their seat back, at once');
+  await closePlayersWin();
+  await chip.click();
   await say({ t: 'phones', phones: [{ conn: 'c5', seatId: null, pendingName: 'Amy', connected: true }] });
   await pop.getByText('Amy wants to join').waitFor();
   assert((await chip.innerText()).includes('1 asking'), 'the chip says someone is asking to join');
@@ -684,7 +722,7 @@ try {
   await page.waitForFunction(() => window.__room.sent.some((m) => m.t === 'accept' && m.conn === 'c5'));
   assert((await playerRowsIn(page).count()) === 5, 'Amy joins mid-game');
   assert((await page.getByRole('button', { name: '↶ Undo' }).getAttribute('title')).includes('Added Amy'), 'as one undoable step');
-  // A phone drops: its player's chip shows 📵, and the phones list how long it's been gone.
+  // A phone drops: its player's chip shows 📵, and the 📱 pop-up’s line says how long it’s been gone.
   await say({
     t: 'phones',
     phones: [
@@ -694,11 +732,21 @@ try {
   });
   await playerRowsIn(page).locator(`[data-phone-away="${seats[1].id}"]`).waitFor();
   assert((await playerRowsIn(page).locator('[data-phone-away]').count()) === 1, 'a dropped phone: 📵 on that player’s chip (only theirs)');
-  await pop.locator(`[data-phone-offline="${seats[1].id}"]`).waitFor();
+  const lostLine = pop.locator('[data-room-attention]');
+  await lostLine.getByRole('button', { name: 'Player 2' }).waitFor();
   assert(
-    /^📵 lost \d+:\d\d$/.test(await pop.locator(`[data-phone-offline="${seats[1].id}"]`).innerText()),
-    `and the phones list says “📵 lost 0:01”, the 👥 rows’ word (${await pop.locator(`[data-phone-offline="${seats[1].id}"]`).innerText()})`,
+    /Player 2 📵 lost \d+:\d\d/.test((await lostLine.innerText()).replace(/\s+/g, ' ')),
+    `and the 📱 pop-up’s line says “Player 2 📵 lost 0:01”, the 👥 rows’ word (${(await lostLine.innerText()).replace(/\s+/g, ' ')})`,
   );
+  // Its name opens their row in 👥 Players, which says it too.
+  await lostLine.getByRole('button', { name: 'Player 2' }).click();
+  await playersWin.waitFor();
+  assert(
+    /^📵 lost \d+:\d\d$/.test(await playersWin.locator(`[data-phone-offline="${seats[1].id}"]`).innerText()),
+    'a name in the line closes the pop-up and opens 👥 Players, where their row says 📵 lost',
+  );
+  await closePlayersWin();
+  await chip.click();
   await say({
     t: 'phones',
     phones: [
@@ -719,7 +767,7 @@ try {
   await pop.getByLabel(/Lock seats/).uncheck();
   await aud.locator('.join-badge', { hasText: '📱 Join on your phone' }).waitFor();
   await page.keyboard.press('Escape');
-  assert((await pop.count()) === 0, 'Esc closes the phones list (and nothing else)');
+  assert((await pop.count()) === 0, 'Esc closes the 📱 pop-up (and nothing else)');
   assert((await boardIn(stageBoxIn(page)).count()) === 0, 'the clue is still open');
 
   // Wrong (the first in the roll, above), then right: the main button is 👁 Reveal answer (not the buzzers again), and
@@ -762,39 +810,50 @@ try {
 
   // ---------- Free seat: a player back on a new phone (no block, unlike ✕ Kick) ----------
   await say({ t: 'phones', phones: [{ conn: 'c9', seatId: seats[1].id, connected: false }] });
-  await chip.click();
-  const free = pop.getByRole('button', { name: 'Free seat: Player 2’s (moved phone)' });
+  /** 🔒 Lock seats from the 📱 pop-up (the room's own), which closes again. */
+  const lockSeatsTo = async (/** @type {boolean} */ on) => {
+    await chip.click();
+    await pop.getByLabel(/Lock seats/).setChecked(on);
+    await page.keyboard.press('Escape');
+    await pop.waitFor({ state: 'detached' });
+  };
+  await openPlayersWin();
+  const free = playersWin.getByRole('button', { name: 'Free seat: Player 2’s (moved phone)' });
   await free.waitFor();
   assert(
-    (await pop.getByRole('button', { name: 'Kick Player 2: take their seat back from their phone' }).innerText()) === '⛔ Kick' &&
-      (await free.innerText()) === '📱 Free seat',
-    'a seat whose phone is gone offers 📱 Free seat (its “new phone” left out in the narrow list) before ⛔ Kick',
+    (await playersWin.getByRole('button', { name: 'Kick Player 2: take their seat back from their phone' }).innerText()).trim() === '⛔ Kick' &&
+      (await free.innerText()).trim().startsWith('📱 Free seat'),
+    'a seat whose phone is gone offers 📱 Free seat (solid: it was lost) before ⛔ Kick, on their 👥 row',
   );
   await free.click();
   await page.waitForFunction((id) => window.__room.sent.some((m) => m.t === 'kick' && m.seatId === id && m.block === false), seats[1].id);
   await toastsIn(page, { hasText: 'seat is free' }).waitFor();
   assert(true, 'Free seat tells the room to free it without a block, and says they can tap their name on the new phone');
+  await closePlayersWin();
   // With 🔒 seats locked a freed seat takes no tap either: the toast says to untick the lock (not that they can tap now).
-  await pop.getByLabel(/Lock seats/).check();
+  await lockSeatsTo(true);
+  await openPlayersWin();
   // (A player with no phone can't get one in while locked: the row says so, not “waiting”.)
-  await pop.locator('li', { hasText: 'Player 3' }).getByText('🔒 locked out').waitFor();
-  assert(true, 'with the seats locked, a player with no phone reads “🔒 locked out”');
+  await playersWin.locator(`[data-phone-word="${seats[2].id}"]`, { hasText: '🔒 locked out' }).waitFor();
+  assert(true, 'with the seats locked, a player with no phone reads “🔒 locked out” on their 👥 row');
   await free.click();
   await toastsIn(page, { hasText: 'untick Lock seats' }).waitFor();
   assert(true, 'Free seat with the seats locked says to untick Lock seats so they can tap their name');
-  await pop.getByLabel(/Lock seats/).uncheck();
-  // ✕ Kick by mistake: for its 2 minutes the row offers ↩ Let back, which lets that phone take the seat again.
-  await pop.getByRole('button', { name: 'Kick Player 2: take their seat back from their phone' }).click();
+  await closePlayersWin();
+  await lockSeatsTo(false);
+  await openPlayersWin();
+  // ⛔ Kick by mistake: for its 2 minutes the row offers ↩ Let back, which lets that phone take the seat again.
+  await playersWin.getByRole('button', { name: 'Kick Player 2: take their seat back from their phone' }).click();
   await page.waitForFunction((id) => window.__room.sent.some((m) => m.t === 'kick' && m.seatId === id && m.block === undefined), seats[1].id);
   await toastsIn(page, { hasText: "Took Player 2's seat back from their phone (it can't take it again for 2 minutes)" }).waitFor();
   await say({ t: 'phones', phones: [] });
-  const letBack = pop.getByRole('button', { name: 'Let back: Player 2’s phone' });
+  const letBack = playersWin.getByRole('button', { name: 'Let back: Player 2’s phone' });
   const frees = () => page.evaluate((id) => window.__room.sent.filter((m) => m.t === 'kick' && m.seatId === id && m.block === false).length, seats[1].id);
   const freed = await frees();
   await letBack.click();
   await toastsIn(page, { hasText: "Player 2's phone can take the seat again" }).waitFor();
   assert((await frees()) === freed + 1 && (await letBack.count()) === 0, '↩ Let back frees the seat for the kicked phone (no block), and goes');
-  await page.keyboard.press('Escape');
+  await closePlayersWin();
 
   // Back to the board: the lobby, nobody locked out.
   await page.keyboard.press('Escape');
@@ -833,7 +892,7 @@ try {
   await stateIs((s) => s.phase === 'lobby' && !s.clue);
   await shot('rb-4-host');
 
-  // ---------- When the buzzers open, mid-game: the 📱 list says it, and its ⚖ Rules › opens ⚖ Rules with it ringed ----------
+  // ---------- When the buzzers open, mid-game: the 📱 pop-up says it, and its ⚖ Rules › opens ⚖ Rules with it ringed ----------
   const armRules = async () => {
     await chip.click();
     const line = pop.locator('[data-buzz-arm-gist]');
@@ -852,7 +911,7 @@ try {
         (await pop.count()) === 0 &&
         (await sel.inputValue()) === 'host' &&
         (await sel.evaluate((e) => e.classList.contains('ring'))),
-      `the 📱 list says when the buzzers open (${said}); its ⚖ Rules › closes the list and opens ⚖ Rules, “Open the buzzers” ringed with the keys in it`,
+      `the 📱 pop-up says when the buzzers open (${said}); its ⚖ Rules › closes the pop-up and opens ⚖ Rules, “Open the buzzers” ringed with the keys in it`,
     );
     await sel.selectOption('open');
     await win.getByRole('button', { name: 'Done' }).click();
@@ -865,7 +924,7 @@ try {
   {
     // Set back while a clue is open: that clue keeps how it opened.
     const { said, win, sel } = await armRules();
-    assert(said === 'Buzzers open with the clue · ⚖ Rules ›', `the 📱 list follows it (${said})`);
+    assert(said === 'Buzzers open with the clue · ⚖ Rules ›', `the 📱 pop-up follows it (${said})`);
     await sel.selectOption('host');
     await win.getByRole('button', { name: 'Done' }).click();
     await win.waitFor({ state: 'detached' });
@@ -1027,7 +1086,7 @@ try {
     );
   } else console.log('  - (this window may already play sound: no chip to check)');
 
-  // ---------- One window: the phones list opens over the host panel, never the stage viewers see ----------
+  // ---------- One window: the 📱 pop-up opens over the host panel, never the stage viewers see ----------
   await page.waitForTimeout(450);
   await page.getByRole('button', { name: '📺 Audience ●' }).click();
   await page.waitForTimeout(450);
@@ -1043,7 +1102,7 @@ try {
   const vp = page.viewportSize();
   assert(
     popAt.y >= stageAt.y + stageAt.height - 1 && popAt.y + popAt.height <= vp.height + 1,
-    `single window: the 📱 phones list shows in the host panel, all of it in sight (${Math.round(popAt.y)}–${Math.round(popAt.y + popAt.height)}, the stage ends at ${Math.round(stageAt.y + stageAt.height)})`,
+    `single window: the 📱 pop-up shows in the host panel, all of it in sight (${Math.round(popAt.y)}–${Math.round(popAt.y + popAt.height)}, the stage ends at ${Math.round(stageAt.y + stageAt.height)})`,
   );
   assert(
     /^[A-Z]{4}$/.test(await pop.locator('.code').innerText()) && (await pop.locator('[data-code-masked]').count()) === 0,

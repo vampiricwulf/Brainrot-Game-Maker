@@ -271,11 +271,14 @@ try {
       .at(-1)?.view ?? {};
   const panel = hostPanelIn(host).locator('[data-partner-panel]');
   const row = (n) => panel.locator(`[data-card="${n}"]`).first();
-  /** 📱 › the phones list › “Move <name> to another team” › `team`. */
+  /** 👥 Teams (I) › the person under their team › “Move <name> to another team” › `team`. */
   const move = async (name, team) => {
-    await host.getByRole('button', { name: /^📱 \d/ }).click();
-    await host.getByLabel(`Move ${name} to another team`).selectOption({ label: team });
-    await host.getByRole('button', { name: 'Close the phones list' }).click();
+    await host.keyboard.press('i');
+    const teamsWin = host.getByRole('dialog', { name: 'Teams' });
+    await teamsWin.getByLabel(`Move ${name} to another team`).selectOption({ label: team });
+    await host.keyboard.press('Escape');
+    await host.keyboard.press('Escape');
+    await teamsWin.waitFor({ state: 'detached' });
   };
 
   // ---------- PARTNER UP!: Red picked it, Green is the partner (Green describes, Red guesses) ----------

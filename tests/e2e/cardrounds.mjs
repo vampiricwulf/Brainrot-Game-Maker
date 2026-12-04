@@ -422,30 +422,28 @@ try {
   await closeMenu(sendMenu);
 
   // ---------- A new phone on Bob's seat (freed for it) came late: nothing, until ↻ Send again ----------
-  await host.getByRole('button', { name: /^📱 \d/ }).click();
-  // (The phones list: one line per player, status, Free seat and ✕ Kick all inside it, with either font.)
-  const fit = await host.getByRole('region', { name: 'Phone buzzers' }).evaluate((box) => {
-    const ul = box.querySelector('ul.phones');
+  await host.keyboard.press('i');
+  const playersWin = host.getByRole('dialog', { name: 'Players' });
+  await playersWin.waitFor();
+  // (👥 Players: each player's phone group, its words and 📱 Free seat and ⛔ Kick, on one line, nothing sideways.)
+  const fit = await playersWin.evaluate((box) => {
     const right = box.getBoundingClientRect().right;
-    const rows = [...ul.children].map((li) => {
-      const status = li.querySelector('.ok, .away, .muted');
-      const lh = parseFloat(getComputedStyle(li).lineHeight) || 18;
-      return {
-        h: Math.round(status?.getBoundingClientRect().height ?? 0),
-        lh,
-        out: [...li.querySelectorAll('button')].some((b) => b.getBoundingClientRect().right > right + 0.5),
-      };
+    const rows = [...box.querySelectorAll('[data-phone-group]')].map((g) => {
+      const btns = [...g.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+      const tops = btns.map((r) => Math.round(r.top));
+      return { one: new Set(tops).size <= 1, out: btns.some((r) => r.right > right + 0.5) };
     });
-    return { rows, ul: ul.scrollWidth - ul.clientWidth, pop: box.scrollWidth - box.clientWidth };
+    return { rows, sideways: box.scrollWidth - box.clientWidth };
   });
   assert(
-    fit.rows.length >= 3 && fit.rows.every((r) => r.h && r.h < r.lh * 1.5 && !r.out) && fit.ul <= 0 && fit.pop <= 0,
-    `the phones list: each player on one line, Free seat and ✕ Kick inside it, nothing scrolling sideways (${JSON.stringify(fit)})`,
+    fit.rows.length >= 3 && fit.rows.every((r) => r.one && !r.out) && fit.sideways <= 0,
+    `👥 Players: each player's phone group on one line, Free seat and ⛔ Kick inside it, nothing scrolling sideways (${JSON.stringify(fit)})`,
   );
-  await host.getByRole('region', { name: 'Phone buzzers' }).getByRole('button', { name: 'Free seat: Bob’s (moved phone)' }).click();
+  await playersWin.getByRole('button', { name: 'Free seat: Bob’s (moved phone)' }).click();
   await bob.getByRole('heading', { name: 'The host freed your name' }).waitFor();
   assert(!(await cardsOn(bob)), 'Bob’s seat freed: his old phone drops the card');
-  await host.getByRole('button', { name: 'Close the phones list' }).click();
+  await host.keyboard.press('Escape');
+  await playersWin.waitFor({ state: 'detached' });
   bob = await join('bob2', 'Bob');
   await bob.locator('#cards-late').getByText(LATE).waitFor();
   assert(

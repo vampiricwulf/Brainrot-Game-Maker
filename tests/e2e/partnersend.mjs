@@ -560,11 +560,14 @@ try {
   // ---------- A phone that takes a freed seat after the send (before the host reloads) ----------
   const catToken = await tokenOf(cat);
   const phonesChip = host.getByRole('button', { name: /^📱 \d/ });
-  await phonesChip.click();
-  await host.getByRole('region', { name: 'Phone buzzers' }).getByRole('button', { name: 'Free seat: Cat’s (moved phone)' }).click();
+  // (Her phone is on her row in 👥 Players, I.)
+  await host.keyboard.press('i');
+  const playersWin = host.getByRole('dialog', { name: 'Players' });
+  await playersWin.getByRole('button', { name: 'Free seat: Cat’s (moved phone)' }).click();
   await cat.getByRole('heading', { name: 'The host freed your name' }).waitFor();
   assert(!(await cat.locator('.card').count()), 'Cat’s seat freed: her old phone drops her card');
-  await host.getByRole('button', { name: 'Close the phones list' }).click();
+  await host.keyboard.press('Escape');
+  await playersWin.waitFor({ state: 'detached' });
   const cat2 = await join('cat2', 'Cat');
   const lateLine = 'A card went to you before this phone joined. Ask the host to send it again.';
   await cat2.locator('#cards-late').getByText(lateLine).waitFor();

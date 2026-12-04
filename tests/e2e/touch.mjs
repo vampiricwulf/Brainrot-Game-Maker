@@ -466,7 +466,9 @@ try {
     const card = page.getByRole('region', { name: 'Phone buzzers' });
     await card.getByLabel(/Buzzer mode/).check();
     const code = await startRoomOn(card);
-    const seats = await card.locator('ul.phones > li .name').allInnerTexts();
+    // (Each player's phone is on their row in 👥 Players: the 📱 card is the room.)
+    const roster = page.locator('[data-place="play:players"]');
+    const seats = await roster.locator('input.name').evaluateAll((es) => es.map((e) => /** @type {HTMLInputElement} */ (e).value));
     for (const seat of seats.slice(0, 2)) {
       const pc = await browser.newContext(opts);
       const p = await pc.newPage();
@@ -476,51 +478,53 @@ try {
       await p.getByRole('button', { name: seat, exact: true }).tap();
       await p.locator('#me').getByText(seat).waitFor();
     }
-    await page.waitForFunction(() => document.querySelectorAll('ul.phones button.kick').length === 2);
-    const fit = await page.evaluate(() => {
-      // (A phone widens the page to fit what sticks out, so innerWidth would grow with it: the screen's 390 it is.)
-      const wide = [...document.querySelectorAll('body *')]
-        .filter((e) => e.getBoundingClientRect().right > 390.5)
-        .map((e) => e.getAttribute('aria-label') || e.textContent.trim().slice(0, 30));
-      const rows = [...document.querySelectorAll('ul.phones > li')].map((li) => Math.round(li.getBoundingClientRect().height));
-      return {
-        sw: document.documentElement.scrollWidth,
-        iw: innerWidth,
-        wide,
-        rows,
-        list: Math.round(document.querySelector('ul.phones').getBoundingClientRect().width),
-      };
-    });
+    await page.waitForFunction(() => document.querySelectorAll('[data-place="play:players"] [data-phone-group] button.kick').length === 2);
+    const measure = () =>
+      page.evaluate(() => {
+        // (A phone widens the page to fit what sticks out, so innerWidth would grow with it: the screen's width it is.)
+        const sw = screen.width;
+        const wide = [...document.querySelectorAll('body *')]
+          .filter((e) => e.getBoundingClientRect().right > sw + 0.5)
+          .map((e) => e.getAttribute('aria-label') || e.textContent.trim().slice(0, 30));
+        const groups = [...document.querySelectorAll('[data-place="play:players"] [data-phone-group]')].map((g) =>
+          Math.round(g.getBoundingClientRect().height),
+        );
+        const list = document.querySelector('[data-place="play:players"] .players');
+        return { sw: document.documentElement.scrollWidth, iw: innerWidth, wide, groups, list: Math.round(list?.getBoundingClientRect().width ?? 0) };
+      });
+    const fit = await measure();
     assert(
-      fit.sw === 390 && fit.iw === 390 && fit.wide.length === 0 && fit.rows.every((h) => h < 40),
-      `a phone hosting, two phones in: the 📱 card's rows fit the screen, one line each, nothing scrolls sideways (${JSON.stringify(fit)})`,
+      fit.sw === 390 && fit.iw === 390 && fit.wide.length === 0 && fit.groups.length >= 3 && fit.groups.every((h) => h < 40),
+      `a phone hosting, two phones in: each 👥 row's phone (its word, 📱, ⛔) fits on one line, nothing scrolls sideways (${JSON.stringify(fit)})`,
     );
     const roomT = await pregameTargets(page);
     assert(
       !roomT.small.length && roomT.sw === 390,
-      `and with the room up, its buttons (⛔, 📱) are at least 32px to tap too, nothing sideways (${JSON.stringify(roomT)})`,
+      `and with the room up, the rows' phone buttons (⛔, 📱) are at least 32px to tap too, nothing sideways (${JSON.stringify(roomT)})`,
     );
-    const kick = card.getByRole('button', { name: /^Kick .*: take their seat back from their phone$/ }).first();
-    const free = card.getByRole('button', { name: /^Free seat: .*’s \(moved phone\)$/ }).first();
+    const kick = roster.getByRole('button', { name: /^Kick .*: take their seat back from their phone$/ }).first();
+    const free = roster.getByRole('button', { name: /^Free seat: .*’s \(moved phone\)$/ }).first();
+    // (The buttons say as much as the list has room for: icons only under 320px, “(new phone)” from 380px.)
+    const words = (/** @type {number} */ w) => (w <= 320 ? ['⛔', '📱'] : w <= 380 ? ['⛔ Kick', '📱 Free seat'] : ['⛔ Kick', '📱 Free seat (new phone)']);
+    const said = async () => [(await kick.innerText()).trim(), (await free.innerText()).trim()];
+    const at390 = await said();
     assert(
-      (await kick.innerText()).trim() === '⛔' &&
-        (await free.innerText()).trim() === '📱' &&
+      JSON.stringify(at390) === JSON.stringify(words(fit.list)) &&
         (await kick.getAttribute('title')).startsWith('Kick') &&
         (await free.getAttribute('title')).includes('free the seat'),
-      `there, ⛔ Kick and 📱 Free seat show only their icons, their words in their names and tooltips (“${(await kick.innerText()).trim()}”, “${(await free.innerText()).trim()}”)`,
+      `there, ⛔ Kick and 📱 Free seat show what the list (${fit.list}px) has room for, their words in their names and tooltips (“${at390.join('”, “')}”)`,
     );
-    // (A wider phone, 412: room for their words, still one line each, without the “(new phone)”.)
+    // (A wider phone, 412: room for their words, still one line each.)
     await page.setViewportSize({ width: 412, height: 915 });
-    const fit412 = await page.evaluate(() => ({
-      sw: document.documentElement.scrollWidth,
-      rows: [...document.querySelectorAll('ul.phones > li')].map((li) => Math.round(li.getBoundingClientRect().height)),
-    }));
+    const fit412 = await measure();
+    const at412 = await said();
     assert(
       fit412.sw === 412 &&
-        fit412.rows.every((h) => h < 40) &&
-        (await kick.innerText()).trim() === '⛔ Kick' &&
-        (await free.innerText()).trim() === '📱 Free seat',
-      `a 412-wide phone: ⛔ Kick and 📱 Free seat with their words, rows still one line, nothing sideways (${JSON.stringify(fit412)})`,
+        fit412.wide.length === 0 &&
+        fit412.groups.every((h) => h < 40) &&
+        JSON.stringify(at412) === JSON.stringify(words(fit412.list)) &&
+        at412[0] === '⛔ Kick',
+      `a 412-wide phone: ⛔ Kick and 📱 Free seat with their words (“${at412.join('”, “')}”), each phone still one line, nothing sideways (${JSON.stringify(fit412)})`,
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: /Start game ▶/ }).tap({ timeout: 5000 });

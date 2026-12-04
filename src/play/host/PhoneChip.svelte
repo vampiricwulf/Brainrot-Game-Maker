@@ -1,5 +1,7 @@
 <!--
-  Host panel: "📱 3/4", the phones joined. Click for the list (kick, people asking to join), the code and the link. A
+  Host panel: "📱 3/4", the phones joined. Click for the room: the code and the link, who's asking to join, a line of
+  who needs you ("Bob 📵 lost 0:40", or Everyone’s in: a name opens their row in 👥 Players, where their phone's buttons
+  are), who may join (new players can ask, 🔒 Lock seats) and when the buzzers open. It lists no players. A
   room started again mid-game, with phones not back in it ("· 2 not back"): 📺 Show the new code (`onshowcode`). It
   drops from the chip, always whole in the window and over everything else (see anchored.ts). In a single window it
   stays in the host panel (which grows for it), scrolling if it must, so it doesn't cover the stage viewers see; with an
@@ -12,7 +14,11 @@
   import { anchored } from '../../lib/anchored';
   import { audience } from '../../lib/sync.svelte';
   import { copyText } from '../standings';
-  import PhoneList from '../PhoneList.svelte';
+  import RoomAsks from '../RoomAsks.svelte';
+  import RoomAttention from '../RoomAttention.svelte';
+  import LockHint from '../LockHint.svelte';
+  import { playerName } from '../../lib/session';
+  import type { SetBuzzSetting } from '../BuzzerOptions.svelte';
   import { joinCodeMasked, MASKED_CODE } from './joincode';
 
   let {
@@ -23,11 +29,10 @@
     onstart,
     onadd,
     onreject,
-    onkick,
     onlock,
+    onset,
     lockHint = false,
-    onkickmember,
-    onmove,
+    onpick,
     notBack = [],
     newCodeShown = false,
     onshowcode,
@@ -40,14 +45,14 @@
     onstart: () => void;
     onadd: (conn: string, name: string) => void;
     onreject: (conn: string) => void;
-    onkick: (seatId: string, free?: boolean) => void;
     onlock: (on: boolean) => void;
+    /** ▸ Buzzer options' settings that are safe mid-show (new players can ask, saved with the game). */
+    onset: SetBuzzSetting;
     /** 🔒 Lock seats is worth a hint by its box (phonesheet.ts lockSeatsHint): the game has holder-only tokens. */
     lockHint?: boolean;
-    /** Teams: take one person off their team / put them on another. */
-    onkickmember: (seatId: string, member: string, name: string) => void;
-    onmove: (member: string, seatId: string, name: string) => void;
-    /** A room started again mid-game: the players (teams) whose phone isn't in it yet, by name. */
+    /** A name in the needs-attention line: the pop-up closes, and 👥 Players opens at their row. */
+    onpick: (id: string) => void;
+    /** A room started again mid-game: the players (teams) whose phone isn't in it yet, by id. */
     notBack?: string[];
     /** 📺 Show the new code is up (the cover, with the new code on it). */
     newCodeShown?: boolean;
@@ -139,7 +144,7 @@
             <button class="small" onclick={() => copyText(roomLink(), 'Join link copied')}>📋 Copy link</button>
           {/if}
           <span class="spacer"></span>
-          <button class="ghost small" onclick={close} aria-label="Close the phones list">✕</button>
+          <button class="ghost small" onclick={close} aria-label="Close Phone buzzers">✕</button>
         </div>
         {#if remote.status === 'reconnecting'}
           <p class="warn small" role="status">⚠ Reconnecting to the buzzer room… phones can’t buzz until it’s back.</p>
@@ -152,7 +157,7 @@
           <div class="newcode" data-not-back>
             <p class="small">
               {notBack.length
-                ? `New room: ${notBack.join(', ')} ${notBack.length === 1 ? 'isn’t' : 'aren’t'} back yet. Their phones ask for the new code.`
+                ? `New room: ${notBack.map((id) => playerName(session, id)).join(', ')} ${notBack.length === 1 ? 'isn’t' : 'aren’t'} back yet. Their phones ask for the new code.`
                 : 'Every phone is back in the new room.'}
             </p>
             <button
@@ -164,7 +169,43 @@
             >
           </div>
         {/if}
-        <PhoneList {session} {max} {onadd} {onreject} {onkick} {onlock} {lockHint} teams={!!settings.buzzTeams} {onkickmember} {onmove} />
+        <!-- Who's asking to join, then who needs you (a name: their row in 👥 Players). -->
+        <RoomAsks {session} {max} {onadd} {onreject} teams={!!settings.buzzTeams}>
+          {#snippet after()}<RoomAttention
+              {session}
+              teams={!!settings.buzzTeams}
+              {notBack}
+              onpick={(id) => {
+                open = false;
+                onpick(id);
+              }}
+            />{/snippet}
+        </RoomAsks>
+        <!-- Who may join: new players asking (saved with the game), and 🔒 Lock seats (tonight's room only). -->
+        <div class="joins">
+          {#if !settings.buzzTeams}
+            <label
+              class="check small"
+              title="Saved with the game. Someone with the link who isn’t on the list types a name and asks; you ✔ Add or ✕ No. 🔒 Lock seats stops the asks for tonight without changing this."
+            >
+              <input
+                type="checkbox"
+                checked={!!settings.phoneJoin}
+                onchange={(e) => onset('phoneJoin', e.currentTarget.checked || undefined, 'New players from their phone')}
+              />
+              New players can ask to join from their phone (you ✔ Add them)
+            </label>
+          {/if}
+          {#if session.remote}
+            <label class="check small" title="For tonight’s room only, not saved. While on, nobody new can ask to join, whatever ▸ Buzzer options says.">
+              <input type="checkbox" checked={!!session.remote.locked} onchange={(e) => onlock(e.currentTarget.checked)} />
+              🔒 Lock seats (tonight): no new phones, no switching seats; {settings.buzzTeams ? 'people already on a team' : 'players already in'} can come back
+            </label>
+            {#if lockHint && !session.remote.locked}
+              <LockHint onlock={() => onlock(true)} />
+            {/if}
+          {/if}
+        </div>
       {/if}
       <p class="small muted arm" data-buzz-arm-gist>
         {settings.buzzArm === 'host' ? 'Buzzers open on U' : 'Buzzers open with the clue'} ·
@@ -235,6 +276,16 @@
     color: var(--accent);
     font-size: inherit;
     text-decoration: underline;
+  }
+  .joins {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .newcode {
     display: flex;

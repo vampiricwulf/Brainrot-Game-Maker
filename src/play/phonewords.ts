@@ -87,14 +87,14 @@ export function phoneWord(s: SeatSeen, now: number): PhoneWord {
     return {
       text: `📵 lost${t ? ` ${t}` : ''}`,
       tone: 'warn',
-      title: `Their phone dropped out${t ? ` ${t} ago` : ''}: it comes back by itself (on a new phone: Free seat in 📱 Phone buzzers)`,
+      title: `Their phone dropped out${t ? ` ${t} ago` : ''}: it comes back by itself (on a new phone: 📱 Free seat, on their row)`,
     };
   }
   if (s.kickedAt !== undefined && now - s.kickedAt < KICK_BLOCK_MS) {
     return {
       text: `⛔ kicked ${clock(now - s.kickedAt)}`,
       tone: 'warn',
-      title: `Kicked: that phone can't take this seat for another ${clock(KICK_BLOCK_MS - (now - s.kickedAt))} (↩ Let back in 📱 Phone buzzers lets it now)`,
+      title: `Kicked: that phone can't take this seat for another ${clock(KICK_BLOCK_MS - (now - s.kickedAt))} (↩ Let back, on their row, lets it now)`,
     };
   }
   if (s.locked) return { text: '🔒 locked out', tone: 'plain', title: 'Lock seats keeps new phones out: untick 🔒 Lock seats to let their phone in' };
@@ -133,4 +133,68 @@ export function roomClosed(o: {
   if (o.teams) return false;
   const seated = o.players.every((p) => o.phones.some((ph) => ph.seatId === p.id));
   return seated && (!o.phoneJoin || o.players.length >= o.max);
+}
+
+/** One name in the room's needs-attention line: whose row it opens, and how their phone is (in the rows' words). */
+export interface AttentionItem {
+  id: string;
+  name: string;
+  /** "📵 lost 0:40", "⛔ kicked 1:10", "🔒 locked out", "not back", "nobody yet" (a team), "📵 lost" (a team's person). */
+  word: string;
+}
+/** The room's needs-attention line: the seats with a problem, then the ones no phone is in yet. */
+export interface Attention {
+  /** The room can't be reached: "📱 out of reach", nothing listed (its list is stale). */
+  down: boolean;
+  /** The seats with a problem, in seat order. */
+  problems: AttentionItem[];
+  /** The seats with no phone yet ("📱 waiting: Dee, Eve"), shown up to `most`. */
+  waiting: AttentionItem[];
+  /** How many more are waiting than `waiting` shows ("+2 more"). */
+  more: number;
+  /** Nothing at all: "Everyone’s in". */
+  allIn: boolean;
+}
+
+/**
+ * Who in the buzzer room needs the host (the 📱 chip's pop-up and ▶ Play's 📱 card), in the 👥 rows' own words
+ * (phoneWord's, so the room and the rows never say one state two ways): the seats with a problem (📵 lost 0:40, ⛔ kicked
+ * 1:10, 🔒 locked out, not back after a new room), then the seats no phone is in yet, up to `most` ("+2 more"). With
+ * Teams: the teams nobody is on, and each person whose phone is lost ("Zed (Red)"). Nothing: "Everyone’s in".
+ */
+export function roomAttention(
+  players: readonly LinePlayer[],
+  phones: readonly (LinePhone & { name?: string })[],
+  o: {
+    online: boolean;
+    now: number;
+    kicked?: Record<string, number>;
+    awaySince?: (id: string) => number | null;
+    locked?: boolean;
+    notBack?: readonly string[];
+    teams?: boolean;
+    most?: number;
+  },
+): Attention {
+  const most = o.most ?? 3;
+  if (!o.online) return { down: true, problems: [], waiting: [], more: 0, allIn: false };
+  const problems: AttentionItem[] = [];
+  const waiting: AttentionItem[] = [];
+  players.forEach((p, i) => {
+    const name = p.name.trim() || `${o.teams ? 'Team' : 'Player'} ${i + 1}`;
+    if (o.notBack?.includes(p.id)) return void problems.push({ id: p.id, name, word: 'not back' });
+    if (o.teams) {
+      const on = phones.filter((ph) => ph.seatId === p.id && ph.member);
+      if (!on.length) problems.push({ id: p.id, name, word: o.locked ? '🔒 locked out' : 'nobody yet' });
+      for (const m of on) if (!m.connected) problems.push({ id: p.id, name: `${m.name?.trim() || 'Someone'} (${name})`, word: '📵 lost' });
+      return;
+    }
+    const mine = phones.filter((ph) => ph.seatId === p.id);
+    const phone = mine.some((ph) => ph.connected) ? 'in' : mine.length ? 'away' : null;
+    const w = phoneWord({ online: true, phone, awaySince: o.awaySince?.(p.id), kickedAt: o.kicked?.[p.id], locked: o.locked }, o.now);
+    if (phone === 'in') return;
+    if (w.text === '📱 waiting') waiting.push({ id: p.id, name, word: w.text });
+    else problems.push({ id: p.id, name, word: w.text });
+  });
+  return { down: false, problems, waiting: waiting.slice(0, most), more: Math.max(0, waiting.length - most), allIn: !problems.length && !waiting.length };
 }

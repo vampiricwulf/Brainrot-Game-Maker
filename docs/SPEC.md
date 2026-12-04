@@ -374,7 +374,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   only ("Double Jeopardy! sets its own", "Round 1 & Round 2 set their own": rulesgist.ts roundsOwning). With phone buzzers on, Countdown has **Open the buzzers** (When the clue opens / When I press U
   (after reading it)), before and during the game, after the auto-start tick: set mid-game, it counts from the next
   clue (a clue already open keeps how it opened); its closed line says "Buzzers open on U" when that's set. With phone
-  buzzers off it isn't shown (the value is kept). The 📱 chip's list says it in one line ("Buzzers open with the clue ·
+  buzzers off it isn't shown (the value is kept). The 📱 chip's pop-up says it in one line ("Buzzers open with the clue ·
   ⚖ Rules ›"), whose ⚖ Rules › opens this window with the select ringed and the keys in it. At the window's foot, after
   Every round, **📺 On stream** (OnStream.svelte, the pre-game fold's body, `during`): the cover card's words, the
   captions, the join code's corner (phones on), Reduce motion on stream; not the “Starting soon” card or its countdown
@@ -797,7 +797,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    forward] … [Close it], which asks first; `A` / `Shift+A` open the audience and scores windows here too; with Single
    window, **📺 Show the join screen**: the audience window's Starting soon card, QR code and lineup included, drawn on
    the stage in the game's stage box over a host line of the room's state, ◀ Back to setup (`Esc`) and Start game ▶;
-   with a buzzer room and a phone in it, **🔔 Test the buzzers** under the 📱 card's phones list: a practice race on
+   with a buzzer room and a phone in it, **🔔 Test the buzzers** on the 📱 card, after the room's lines: a practice race on
    an opening of its own, closed ("Get ready…") then armed 1.5–3 s later with the game's early-buzz wait, listing the
    buzzes fastest first with their reaction times (QueuedBuzz.reactMs, from the room) and flagging seated phones that
    never buzzed ("⚠ no buzz in time": the room doesn't tell the host of an early buzz). HostState.practice tells the
@@ -814,11 +814,16 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    (Not yet · Start anyway; the question goes once they're all in). While the buzzer room is
    up, each 👥 row says how its phone is in words where the name's chip was (📱 in, 📱 waiting, 📵 lost 0:12, ⛔ kicked
    1:40, 🔒 locked out), and the sticky Start bar has the room's live line, one line high: who's asking to join with ✔ Add / ✕ No (two or
-   more: how many, and Show ↓ to the 📱 card's list), else the code, who's in and who it's waiting for, plain until
+   more: how many, and Show ↓ to the 📱 card's asks), else the code, who's in and who it's waiting for, plain until
    everyone is in, then green. The 📱 Phone buzzers card goes in the order it's used: ☐ Phone buzzers on (Buzzer
    mode, ☐ Teams beside it); ▶ Start the room right under it, then the QR code, the code, the link and 📋 Copy link; who's
-   asking to join (✔ Add / ✕ No), then each player's phone (📱 Free seat (new phone) first, ⛔ Kick apart at the end, red; with Teams, a team's ⛔ Kick all asks first, right under its row, Keep them with the keys; one line each, so on a narrow list
-   such as a phone's, just 📱 and ⛔, their words in their tooltips);
+   asking to join (✔ Add / ✕ No), then the needs-attention line (RoomAttention.svelte, phonewords.ts roomAttention):
+   who needs the host in the rows' words, three at most ("Bob 📵 lost 0:40 · Cy ⛔ kicked 1:10", then "📱 waiting: Dee,
+   Eve +2 more"; with Teams, "Red nobody yet" and "Ann (Red) 📵 lost"), or "Everyone’s in", or "📱 out of reach"; each
+   name is a button to their row in 👥 Players (its name box focused). The card lists no players: each player's phone,
+   with 📱 Free seat (new phone) first and ⛔ Kick apart at the end, red, is on their 👥 row (PlayerList.svelte's phone
+   group, one line, so on a narrow list such as a phone's just 📱 and ⛔, their words in their tooltips); with Teams,
+   each team's people are under its row with Move to… and ⛔, and the team's ⛔ Kick all asks first, right under it;
    "▸ Buzzer options · new players can ask: no · colors on phones · 1 s early wait" folded (the line says each as set;
    remembered on this computer; it opens by itself only for an option this buzzer server can't do; inside, "When the
    buzzers open: ⚖ Rules › Countdown" says where that one is); and a foot row, 🔒 Lock seats left and ⏹ Close the room… right, which asks while any phone is in. A room that
@@ -827,12 +832,12 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    labelled "The new code"; the code typed there joins afresh: the name the browser saved is kept), "The host closed
    this room" before that (phone/lines.ts endedNotice). A room made again mid-game (Start a new room, after one was
    lost or closed): the host panel's 📱 chip says how many phones of the last room aren't in it yet ("📱 0/3 · 2 not
-   back"), and its list names them, with **📺 Show the new code**: ⬛ Be right back goes up with the new room's code and link
+   back"), and its pop-up's needs-attention line names them ("not back"), with **📺 Show the new code**: ⬛ Be right back goes up with the new room's code and link
    on it ("📱 The new code: BCDF", even with the join code hidden from the stream; Live.coverCode), the game waiting
    under it as under any cover. It comes down with `Esc`, `K`, or by itself once every one of those phones is back
    (src/play/host/phoneaway.svelte.ts); over a cover the host put up first (`K`), only the code comes off. In one
-   window (no audience window: the 📱 list is in the host panel, on stream), with the join code hidden from the stream,
-   the list's top line says "••••" in place of the code (no peek: it would be on stream) and keeps 📋 Copy link
+   window (no audience window: the 📱 pop-up is in the host panel, on stream), with the join code hidden from the stream,
+   the pop-up's top line says "••••" in place of the code (no peek: it would be on stream) and keeps 📋 Copy link
    (src/play/host/joincode.ts); with an audience window it shows the code. Nobody left to
    wait for otherwise (that room gone too, phones off, their players removed): the code comes off, the cover stays. With phone
    buzzers off it says what the game uses phones for (🤝 partner cards, 🤫 cards, 🎭 deals, ✍ multiple choice) and what
@@ -966,7 +971,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     where that button was). While the
     action part's rows go on under its sticky foot (the flow row, or a 🤝 partner clue's ✔ Got it row), they fade out
     just above it and a **▾ more** tab sits on its top edge at its right end (`data-more`, scrollmore.ts; the fade alone
-    on a window under 500px tall or 600px wide or less); it takes no room and no click, and goes at the end. An open 🎲 / 🎡 / 🏁 menu or the 📱 phones list stays inside it too,
+    on a window under 500px tall or 600px wide or less); it takes no room and no click, and goes at the end. An open 🎲 / 🎡 / 🏁 menu or the 📱 chip's pop-up stays inside it too,
     scrolling. A tools-row pop-up (🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Send a card…, 🎭 Deal…, the cards out, 🪟)
     closes when Tab or Shift+Tab takes the focus out of it and its button (the focus staying where it went), as a
     click outside does; Esc closes it and gives its button the keys back. The app moving the focus by itself (a check
@@ -1108,7 +1113,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   and so does an RPG shop: short of money, “Short by 🪙1 for Potion.” Cancel · Give it free · Other price… · **Sell
   anyway** (the buyer goes below zero); Other price… asks the price (Cancel · Sell), and 📦 the stock left (Cancel ·
   Set; blank is unlimited).
-- **The host panel** has one layout in every round: the status line (📱 phones and ⏱ countdown chips; ⏱ Start and its
+- **The host panel** has one layout in every round: the status line (📱 phones and ⏱ countdown chips: the 📱 chip's pop-up is the room, its code, who's asking to join, the
+  needs-attention line, New players can ask, 🔒 Lock seats and ⚖ Rules ›, never a list of the players, whose phones are on
+  their rows in 👥 Players; ⏱ Start and its
   seconds box only where a countdown fits, a clue, the Final's wagers and question, the tiebreaker and a board game's turns,
   and while a countdown is up: `T` and the stage menu's ⏱ Start the countdown start one anywhere), the players' score
   chips, the row of what this moment needs with the one main button (and its key) at its right, the tools with the

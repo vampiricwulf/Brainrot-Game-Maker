@@ -2589,7 +2589,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    /* Its pop-ups (🎲 / 🎡 / 🏁, the 📱 phones list) are fixed to the window (see anchored.ts): nothing here cuts them
+    /* Its pop-ups (🎲 / 🎡 / 🏁, the 📱 chip’s pop-up) are fixed to the window (see anchored.ts): nothing here cuts them
        off, and they show over the stage only with an audience window. The stage above shrinks instead, down to its
        floor, and the panel's tall parts scroll. */
     min-height: 0;
@@ -2598,7 +2598,7 @@
      a Daily Double, a 🤝 partner clue, the RPG and board-game rounds, the Final, the tiebreaker and the results: the
      stage viewers see keeps one size and place all show long. Each moment's rows scroll in it (the action part, the
      players' chips); the status line stays at its top, the action part (the main button), the tools row and the fixed
-     bar at its foot. An open 🎲 / 🎡 / 🏁 menu, the 📱 phones list or a color box's picker stays inside it too,
+     bar at its foot. An open 🎲 / 🎡 / 🏁 menu, the 📱 chip’s pop-up or a color box's picker stays inside it too,
      scrolling if it must (or, on a window too short for even that, goes where there's room). (At most 62% of the
      window: the stage keeps its floor.) */
   .panel:not(.dual) {

@@ -566,7 +566,7 @@ export function createPhones(host: PhonesHost) {
     if (b.rank === 1 && (b.armId !== buzz.armId || !buzzPlayer(b.seatId, b.by))) resendHostState();
   }
 
-  /** What the phones list's buttons say when the room can't be told (its connection is down): nothing was done. */
+  /** What a row's phone buttons (👥 Players) say when the room can't be told (its connection is down): nothing was done. */
   const roomOffline = () => toast('The buzzer room isn’t reachable right now: try again once it’s back', 4000);
 
   /** Someone asked to join from their phone: a new player (an undoable step mid-game), then their phone gets the seat. */
@@ -864,7 +864,7 @@ export function createPhones(host: PhonesHost) {
     onexit(keep);
   }
 
-  // Whose phone dropped, and since when: kept up to date on the pre-game screen too (its phones list shows it).
+  // Whose phone dropped, and since when: kept up to date on the pre-game screen too (its 👥 rows and 📱 card show it).
   watchPhonesAway();
 
   /** Game over › ▶ Next game…: the room (and its players) stays open for the stream's next game. */

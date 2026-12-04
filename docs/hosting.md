@@ -463,14 +463,15 @@ Players use their phones as buzzers, Jackbox-style.
    instead.
 
 Players open the link, tap their name and get a big BUZZ button (on a computer, `Space` buzzes). The bar by
-**Start game ▶** shows who's joined. If you allow it, new players can ask to join: **✔ Add** or **✕ No**. Pressing Start
+**Start game ▶** shows who's joined, and the 📱 card has a line of who needs you ("Bob 📵 lost 0:40", "📱 waiting: Cy"),
+or **Everyone’s in**: click a name for their row in 👥 Players, where their phone and its buttons are. If you allow it, new players can ask to join: **✔ Add** or **✕ No**. Pressing Start
 game ▶ before every player's phone is in asks first ("Bob and Cy haven’t joined on their phones. Start anyway?").
 
 More settings are under **▸ Buzzer options**, among them **New players can ask to join from their phone (you ✔ Add them)**, saved with the game. **🔒 Lock seats (tonight)** keeps new phones out and stops players switching seats, for tonight's room only (it isn't saved), whatever that option says. When the buzzers open is in
-**⚖ Rules › Countdown** (**Open the buzzers**), before and during the game; the 📱 list in the host panel says it, with a
+**⚖ Rules › Countdown** (**Open the buzzers**), before and during the game; the 📱 chip’s pop-up in the host panel says it, with a
 **⚖ Rules ›** link there.
 
-**🔔 Test the buzzers** (under the phones list, once a phone is in) is a practice race before the game: the phones say
+**🔔 Test the buzzers** (on the 📱 card, once a phone is in) is a practice race before the game: the phones say
 "Get ready…", then light up BUZZ! a moment later (a buzz before that is too early and waits, as in the game). You see who
 buzzed in what order with their reaction time, and **⚠ no buzz in time** for a phone that never did (it may have
 buzzed too early and not again, or not be working: ask that player). It gives no
@@ -583,11 +584,11 @@ way than ▶ Next game…, or turning Buzzer mode off.
 
 If it closes mid-game (you closed it, or it was lost), the phones say "The room closed mid-game" with a box for the new
 code: start the room again (📱 chip › Start a new room) and put its code on screen, and players type it there and tap
-their name. The 📱 chip says how many aren't back yet ("· 2 not back"); its **📺 Show the new code** covers the stage
+their name. The 📱 chip says how many aren't back yet ("· 2 not back"), and its pop-up names them; its **📺 Show the new code** covers the stage
 with the new code on it (even if you hid the join code from the stream), and the cover comes down with `Esc`, or by
 itself once they're all back (a cover you put up yourself with `K` stays: only the code comes off). Once the game's end is on screen, they say where they came instead.
 
-In one window (no audience window), where the host panel is on stream, the 📱 chip's list shows **••••** in place of
+In one window (no audience window), where the host panel is on stream, the 📱 chip's pop-up shows **••••** in place of
 the code if you hid the join code from the stream; its **📋 Copy link** still copies the link.
 
 ### The buzzer server

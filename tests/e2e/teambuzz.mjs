@@ -8,7 +8,7 @@
 // the game and Resume with my edits (an editor Ctrl+Z of ▶ Play's step for it too, but not of the host's own Buzzer mode
 // step); with 24 phones on teams, the next one is told the game is full. Tokens added before resuming: each member's
 // phone shows the team's own tokens (the same for both on a team), never a 🔒 host-only one, and with a holder-only one
-// the 📱 list says to 🔒 lock the seats. Needs `npm ci` in buzzer/.
+// the 📱 pop-up says to 🔒 lock the seats. Needs `npm ci` in buzzer/.
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
@@ -152,12 +152,13 @@ try {
   await card.getByText('3 people on 2 of 2 teams').waitFor();
   const bar = (await host.locator('.actions .room-note').innerText()).replace(/\s+/g, ' ');
   assert(bar.includes(`Room ${code} · 3 people on 2 of 2 teams`), `the bar by Start game counts them as the card does (${bar})`);
-  const list = card.locator('ul.phones');
+  const list = host.locator('[data-place="play:players"] .rows');
   const listed = (await list.innerText()).replace(/\s+/g, ' ');
   assert(
-    /Player 1 2 on it.*Ann 📱 in.*Al 📱 in.*Player 2 1 on it.*Bea 📱 in/.test(listed),
-    `two phones on one team, one on the other: the host sees who is on which team (${listed})`,
+    /2 on it.*Ann 📱 in.*Al 📱 in.*1 on it.*Bea 📱 in/.test(listed),
+    `two phones on one team, one on the other: 👥 Teams shows who is on which team (${listed})`,
   );
+  assert((await card.locator('[data-room-attention]').innerText()).trim() === 'Everyone’s in', 'the 📱 card lists no players: everyone is in, it says');
   // The pre-game list is of teams now: its words say so, and who joined shows under each team.
   const roster = host.locator('[data-place="play:players"]');
   assert(
@@ -836,7 +837,7 @@ try {
   );
   const said = await Promise.all([ann, mal, bea].map((p) => p.locator('body').innerText()));
   assert(!said.some((t) => t.includes('Zorblax')), 'no phone shows the 🔒 host-only token (Zorblax)');
-  // A holder-only token (Clue) with the seats open: the 📱 list says to lock them (a phone could switch teams and peek),
+  // A holder-only token (Clue) with the seats open: the 📱 pop-up says to lock them (a phone could switch teams and peek),
   // naming no token; one click locks them and the hint goes. (Unlocked again after.)
   await host.locator('[aria-controls="phone-pop"]').click();
   const phonePop = host.getByRole('region', { name: 'Phone buzzers' });
@@ -845,7 +846,7 @@ try {
   const hintSays = (await lockHint.innerText()).replace(/\s+/g, ' ').trim();
   assert(
     hintSays.startsWith("🔒 Lock seats so players can't switch seats and peek.") && !/Clue|Zorblax|Tickets/.test(hintSays),
-    `a game with a holder-only token and the seats open: the phones list says to 🔒 lock them, naming no token (${hintSays})`,
+    `a game with a holder-only token and the seats open: the 📱 pop-up says to 🔒 lock them, naming no token (${hintSays})`,
   );
   await lockHint.getByRole('button', { name: '🔒 Lock seats' }).click();
   await lockHint.waitFor({ state: 'detached' });

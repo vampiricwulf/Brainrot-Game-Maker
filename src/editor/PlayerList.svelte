@@ -345,17 +345,17 @@
     void editName(p);
   }
 
-  /** A player's menu from elsewhere on the screen (their 📱 row), as a right-click on their row opens it. */
-  export function openMenu(e: MouseEvent, id: string): void {
-    const i = players.findIndex((x) => x.id === id);
-    if (rowMenu && i >= 0) showMenu(e, items(players[i], i));
-  }
-
   /** ✎ Rename… from elsewhere (a player's menu): their name, ready to type over, their row in sight and flashing. */
   export function rename(id: string): void {
     const p = players.find((x) => x.id === id);
     if (p) void editName(p).then((box) => box?.scrollIntoView({ block: 'nearest' }));
     flashRow(id);
+  }
+
+  /** A name in the room's needs-attention line (▶ Play): their row in sight, flashing, the keys on their name. */
+  export function focusRow(id: string): void {
+    flashRow(id);
+    void tick().then(() => list?.querySelector<HTMLInputElement>(`[data-place="player:${CSS.escape(id)}"] input.name`)?.focus({ preventScroll: true }));
   }
 
   /** The row asked for from elsewhere (I, a name in the room's needs-attention line): in sight, flashing a moment. */
