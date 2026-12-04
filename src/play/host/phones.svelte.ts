@@ -74,7 +74,8 @@ import type { SetBuzzSetting } from '../BuzzerOptions.svelte';
 import { roomClosed } from '../phonewords';
 import { startRollOff } from '../../lib/overlay';
 import type { Place } from '../../lib/historylabel';
-import { isColorTaken, nextFreeColor } from '../../lib/colors';
+import { isColorTaken, nextFreeColor, obsKeyed } from '../../lib/colors';
+import { STAGE_KEYS } from '../../lib/theme';
 import { announce } from '../../lib/announce';
 import { playCue } from '../cues';
 import { logged } from '../../lib/toolset';
@@ -485,6 +486,9 @@ export function createPhones(host: PhonesHost) {
       )
     )
       return;
+    // (Nor one the stage's chroma key would take out: that player would vanish on stream. The phone keeps its color.)
+    const key = game.theme?.stageBg ? STAGE_KEYS[game.theme.stageBg] : undefined;
+    if (key && obsKeyed(color, key)) return;
     // (Not an undo step: Ctrl+Z is the host's, for what they did.)
     p.color = color;
   }

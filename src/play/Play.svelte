@@ -7585,6 +7585,12 @@
                     ></span
                   >
                 {/if}
+                {#if stageKey && obsKeyed(pl.color, stageKey)}
+                  <!-- (The pre-game screen's chroma-key warning, during the game too: a color picked live, on a phone too.) -->
+                  <span class="warn small keyed" data-warn="chroma" data-keyed={pl.id}
+                    >⚠ Close to the chroma key ({keyWhere}): OBS would key {pl.name || 'them'} out on stream. Pick another color.</span
+                  >
+                {/if}
               {/if}
               {#if cardsOn && pl}<PlayerCard
                   {game}
@@ -8412,6 +8418,10 @@
     flex-wrap: wrap;
     gap: 6px 10px;
     align-items: flex-start;
+  }
+  .row-below .keyed {
+    color: var(--warn);
+    align-self: center;
   }
   .score-chip {
     display: inline-flex;

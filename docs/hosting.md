@@ -731,7 +731,8 @@ Ctrl+Z never touches it). A score for several players opens with **▸ 3 players
   "▶ Playing · My game" on the ▶ Play screens (and "My game · Brainrot Games Maker" in the editor), so the two are
   easy to tell apart. In a single window, pick it while it's on the ▶ Play screen.
 - **Green screen:** set Theme › Stage background to chroma green or magenta to key it out. The pre-game screen warns when
-  a player's color or part of the theme is close to the key.
+  a player's color or part of the theme is close to the key, and during the game 👥 Players says so on that player's row; a
+  phone can't pick a color the key would take out (it keeps its own).
 - **Scores only:** **▭ Scores window** (`Shift+A`) opens a scores-only window for a lower third.
 - **The screen stays awake** while the ▶ Play screen is open (from the pre-game screen to the results) and while the
   audience window shows the game, where the browser allows it (a wake lock; on battery saver it may still sleep). In the

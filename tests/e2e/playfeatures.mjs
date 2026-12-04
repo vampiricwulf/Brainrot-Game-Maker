@@ -187,6 +187,27 @@ try {
   await stageBoxIn(page).locator('.title-card').waitFor();
   assert((await played(page, 'roundIntro')) === 1, 'the round intro plays its built-in sound with the title card');
   await page.getByRole('button', { name: 'Skip intro' }).click();
+  // During the game too: a color the chroma key would take out (picked live, or on a phone, which the host refuses) gets
+  // the same ⚠, on that player's 👥 row.
+  await page.keyboard.press('i');
+  const playersWin = page.getByRole('dialog', { name: 'Players' });
+  await playersWin.waitFor();
+  const midColor = playersWin.getByLabel('Color for Player 1');
+  const midWas = await midColor.inputValue();
+  await midColor.fill('#00c000');
+  const midKeyed = playersWin.locator('[data-warn="chroma"]');
+  await midKeyed.waitFor();
+  assert(
+    (await midKeyed.count()) === 1 &&
+      (await midKeyed.innerText()).startsWith('⚠ Close to the chroma key') &&
+      (await midKeyed.getAttribute('data-keyed')) !== null,
+    `during the game, a green player’s 👥 row says the chroma key would take them out (${await midKeyed.innerText()})`,
+  );
+  await midColor.fill(midWas);
+  await midKeyed.waitFor({ state: 'detached' });
+  await midColor.evaluate((e) => /** @type {HTMLElement} */ (e).blur());
+  await page.keyboard.press('Escape');
+  await playersWin.waitFor({ state: 'detached' });
   // A double-click on a tile opens it, and nothing more (its second click doesn't reveal the answer).
   const status = () => statusLineIn(page).innerText();
   // (Where a tile is on the stage, as a part of its width and height: a double-click there later lands on it.)
