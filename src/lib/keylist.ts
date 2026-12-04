@@ -148,6 +148,10 @@ export const RENAMED: [string, string][] = [
   ['🪟 Card window: Ann', '🪟 Cards: Ann'],
   // (A countdown button says what it does, as a wheel slice's.)
   ['⏱️ Start 30 s', 'Countdown 30 s'],
+  // (A wheel slice's or die face's countdown and score effect are in its one list.)
+  ['When it lands', 'Buttons when it lands'],
+  ['Host confirms as a card', 'Affects score'],
+  ['⏱️ Start a countdown', '⏱️ Countdown'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

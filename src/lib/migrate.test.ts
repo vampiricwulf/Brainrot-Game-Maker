@@ -31,7 +31,7 @@ import {
   savedCardName,
   slideText,
   textSlide,
-  tokenOverlay,
+  migrateOverlay,
   typedPoints,
   wholePoints,
   type BoardRound,
@@ -51,6 +51,9 @@ import { addSampleGame, TEMPLATES } from './samples';
 import { applyScore, finalJudge, finalTag, goToRound, migrateSession, newSession, score } from './session';
 import { newRpgRound } from './rpg';
 import { cardFields, gamePlates, plateThings, redoAction, setShown, statNumber, undoAction } from './toolset';
+import { newLive, type Live } from './live';
+import { cardDone, cardsKey, scoreCards } from './overlay';
+import { templateSegments, WHEEL_TEMPLATES } from './wheeltemplates';
 
 /** A game as Jeopardy Builder saved it (format version 1). */
 function v1Game(finalEnabled = true) {
@@ -1310,7 +1313,7 @@ describe('Tokens: games and shows saved before them (items and currency ticks)',
       pool: [{ id: 's', label: 'Stub', actions: [give('tix')] }],
       extra: [{ segments: [{ id: 'e', label: 'Potion', actions: [give('potion')] }] }],
     };
-    tokenOverlay(wheel, m);
+    migrateOverlay(wheel, m);
     expect(wheel.segments[0].actions[0]).toMatchObject({ do: 'stat', field: 'tix_item', op: 'add', amount: 2 });
     expect(wheel.pool[0].actions[0]).toMatchObject({ do: 'stat', field: 'tix_item' });
     expect(wheel.extra[0].segments[0].actions[0]).toMatchObject({ do: 'stat', field: 'potion', amount: 2 });
@@ -1320,14 +1323,14 @@ describe('Tokens: games and shows saved before them (items and currency ticks)',
       // (Rolled already: its own copies of the face and the total.)
       roll: { dice: [{ sides: 6, value: 1, face: { label: '1', actions: [give('tix')] } }], total: 1, totalOutcome: { label: 'x', actions: [give('tix')] } },
     };
-    tokenOverlay(dice, m);
+    migrateOverlay(dice, m);
     expect(dice.preset.dice[0].customFaces[0].actions[0]).toMatchObject({ do: 'stat', field: 'tix_item' });
     expect(dice.preset.totalOutcomes[0].outcome.actions[0]).toMatchObject({ do: 'stat', field: 'ring' });
     expect(dice.roll.dice[0].face.actions[0]).toMatchObject({ do: 'stat', field: 'tix_item' });
     expect(dice.roll.totalOutcome.actions[0]).toMatchObject({ do: 'stat', field: 'tix_item' });
     // (Already put right: unchanged.)
     const again = JSON.stringify(wheel);
-    tokenOverlay(wheel, m);
+    migrateOverlay(wheel, m);
     expect(JSON.stringify(wheel)).toBe(again);
   });
 
@@ -1850,5 +1853,167 @@ describe('One plates model: games saved before it (the stats strip’s own Shows
     expect(session.madeUp).toEqual([{ id: 'mu_1', name: 'Lucky sock', type: 'number', audience: 'sheet' }]);
     // (A reveal still means on the plates, the cards included now.)
     expect(session.shown).toEqual({ potion: false, doom: true });
+  });
+});
+
+describe('When it lands: games and shows saved before a slice’s score effect and countdown were in its list (B3)', () => {
+  /**
+   * A game as an older version saved it (c8b1f147's shapes): wheel slices, die faces and a dice total with a score
+   * effect (each kind), a countdown and buttons; one with a score effect the app doesn't know, one with a countdown of 0.
+   */
+  function oldGame(): Game {
+    const g = plainGame(newGame());
+    g.wheels = [
+      {
+        id: 'w1',
+        name: 'Chaos',
+        spinDurationMs: 1000,
+        removeAfterLanding: false,
+        segments: [
+          {
+            id: 's1',
+            label: '+$500',
+            color: '#f00',
+            weight: 1,
+            scoreAction: { kind: 'addPoints', amount: 500 },
+            timerSeconds: 20,
+            actions: [{ id: 'n1', do: 'note', text: 'Cheer' }],
+          },
+          { id: 's2', label: 'Steal', color: '#0f0', weight: 1, respin: true, scoreAction: { kind: 'steal', amount: 'all' } },
+          { id: 's3', label: 'Swap', color: '#00f', weight: 1, scoreAction: { kind: 'swapScores' } },
+          { id: 's4', label: 'Halve', color: '#ff0', weight: 1, scoreAction: { kind: 'multiplyScore', factor: 0.5 }, timerSeconds: 0 },
+          { id: 's5', label: 'Typo', color: '#0ff', weight: 1, scoreAction: { kind: 'add', amount: -200 }, timerSeconds: 9.6 },
+          { id: 's6', label: 'Plain', color: '#f0f', weight: 1 },
+        ],
+      },
+    ] as unknown as Game['wheels'];
+    g.dice = [
+      {
+        id: 'd1',
+        name: 'Fate',
+        showTotal: true,
+        dice: [{ id: 'q', sides: 2, count: 1, customFaces: [{ label: 'Zero', scoreAction: { kind: 'setScore', amount: 0 } }, 'junk', { label: 'Two' }] }],
+        totalOutcomes: [{ id: 't1', min: 1, max: 2, outcome: { label: 'Roll', scoreAction: { kind: 'addRollTimes', multiplier: 100 }, timerSeconds: 30 } }],
+      },
+    ] as unknown as Game['dice'];
+    return g;
+  }
+  const plainGame = (g: unknown) => JSON.parse(JSON.stringify(g));
+  /** A list without its ids (new ones each run). */
+  const shapes = (list: readonly object[] | undefined) => (list ?? []).map(({ id: _id, ...a }: { id?: string }) => a);
+
+  it('the score effect comes first (a card), the countdown next, then the buttons; the old fields go', () => {
+    const m = migrateGame(oldGame());
+    const [s1, s2, s3, s4, s5, s6] = m.wheels[0].segments;
+    expect(shapes(s1.actions)).toEqual([
+      { do: 'score', amount: 500, card: true },
+      { do: 'timer', seconds: 20 },
+      { do: 'note', text: 'Cheer' },
+    ]);
+    expect(shapes(s2.actions)).toEqual([{ do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 'all' } }]);
+    expect(s2.respin).toBe(true);
+    expect(shapes(s3.actions)).toEqual([{ do: 'score', amount: 0, card: true, effect: { kind: 'swapScores' } }]);
+    // (A countdown of 0 was none.)
+    expect(shapes(s4.actions)).toEqual([{ do: 'score', amount: 0, card: true, effect: { kind: 'multiplyScore', factor: 0.5 } }]);
+    // (A score effect the app doesn't know is dropped; whole seconds.)
+    expect(shapes(s5.actions)).toEqual([{ do: 'timer', seconds: 10 }]);
+    expect(s6.actions).toBeUndefined();
+    const d = m.dice[0];
+    expect(shapes(d.dice[0].customFaces?.[0].actions)).toEqual([{ do: 'score', amount: 0, card: true, effect: { kind: 'setScore', amount: 0 } }]);
+    expect(shapes(d.totalOutcomes?.[0].outcome.actions)).toEqual([
+      { do: 'score', amount: 0, card: true, effect: { kind: 'addRollTimes', multiplier: 100 } },
+      { do: 'timer', seconds: 30 },
+    ]);
+    const json = JSON.stringify(m);
+    expect([json.includes('scoreAction'), json.includes('timerSeconds"')]).toEqual([false, false]);
+    expect(new Set(allActions(m).map((a) => a.id)).size).toBe(allActions(m).length);
+  });
+
+  it('a second run changes nothing', () => {
+    const once = migrateGame(oldGame());
+    const twice = migrateGame(plainGame(once));
+    expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
+  });
+
+  it('a ready-made wheel saved by an older version (Points, Time limit) plays as the new ones are made', () => {
+    const g = plainGame(newGame());
+    g.wheels = [
+      {
+        id: 'pts',
+        name: 'Points',
+        spinDurationMs: 5000,
+        removeAfterLanding: false,
+        segments: [
+          { id: 'a', label: '+$100', color: '#e6194b', weight: 1, scoreAction: { kind: 'addPoints', amount: 100 } },
+          { id: 'b', label: 'Bankrupt', color: '#222222', weight: 0.5, scoreAction: { kind: 'setScore', amount: 0 } },
+        ],
+      },
+      {
+        id: 'tl',
+        name: 'Time limit',
+        spinDurationMs: 5000,
+        removeAfterLanding: false,
+        segments: [{ id: 'c', label: '30 seconds', color: '#3cb44b', weight: 1, timerSeconds: 30 }],
+      },
+    ];
+    const m = migrateGame(g);
+    const made = templateSegments(
+      WHEEL_TEMPLATES.find((t) => t.key === 'points')!,
+      '$',
+    );
+    expect(shapes(m.wheels[0].segments[0].actions)).toEqual(shapes(made[0].actions));
+    expect(shapes(m.wheels[0].segments[1].actions)).toEqual(shapes(made.find((s) => s.label === 'Bankrupt')!.actions));
+    expect(shapes(m.wheels[1].segments[0].actions)).toEqual([{ do: 'timer', seconds: 30 }]);
+  });
+
+  it('a show saved mid-spin: its slices’ copies move too, and a score card dealt with then stays dealt with', () => {
+    const m = migrateGame(oldGame());
+    const old = oldGame().wheels[0].segments;
+    const wheel = {
+      kind: 'wheel',
+      nonce: 'n1',
+      name: 'Chaos',
+      segments: plainGame(old),
+      base: plainGame(old),
+      pool: [plainGame(old[1])],
+      extra: [{ key: 'x1', name: 'Chaos', segments: plainGame(old), spin: { from: 0, to: 0, startedAt: 1, duration: 1 }, result: 0, rotation: 0 }],
+      rotation: 0,
+      spin: { from: 0, to: 0, startedAt: 1, duration: 1 },
+      result: 0,
+      cardsDone: {} as Record<string, string | true>,
+    };
+    const live = newLive();
+    live.overlay = wheel as unknown as Live['overlay'];
+    const base = cardsKey(live.overlay!);
+    wheel.cardsDone = { [base]: true, [`${base}-x1`]: true };
+    migrateOverlay(wheel, m);
+    expect(shapes(wheel.segments[0].actions)).toEqual(shapes(m.wheels[0].segments[0].actions));
+    expect(shapes(wheel.base[0].actions)).toEqual(shapes(m.wheels[0].segments[0].actions));
+    expect(shapes(wheel.pool[0].actions)).toEqual(shapes(m.wheels[0].segments[1].actions));
+    expect(shapes(wheel.extra[0].segments[0].actions)).toEqual(shapes(m.wheels[0].segments[0].actions));
+    // The first card keeps the key it had: the old card, skipped then, is still dealt with (the main wheel's and the extra's).
+    expect(scoreCards(live.overlay, 10).map((c) => [c.key, cardDone(live.overlay, newSession(m), c.key)])).toEqual([
+      [base, true],
+      [`${base}-x1`, true],
+    ]);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dice: any = {
+      kind: 'dice',
+      preset: plainGame(oldGame().dice[0]),
+      roll: {
+        dice: [{ sides: 2, value: 1, face: { label: 'Zero', scoreAction: { kind: 'setScore', amount: 0 } } }],
+        total: 1,
+        totalOutcome: { label: 'Roll', timerSeconds: 30 },
+      },
+    };
+    migrateOverlay(dice, m);
+    expect(shapes(dice.preset.dice[0].customFaces?.[0].actions)).toEqual([{ do: 'score', amount: 0, card: true, effect: { kind: 'setScore', amount: 0 } }]);
+    expect(shapes(dice.preset.totalOutcomes?.[0].outcome.actions)[1]).toEqual({ do: 'timer', seconds: 30 });
+    expect(shapes(dice.roll.dice[0].face.actions)).toEqual([{ do: 'score', amount: 0, card: true, effect: { kind: 'setScore', amount: 0 } }]);
+    expect(shapes(dice.roll.totalOutcome.actions)).toEqual([{ do: 'timer', seconds: 30 }]);
+    // (Already put right: unchanged.)
+    const again = JSON.stringify(wheel);
+    migrateOverlay(wheel, m);
+    expect(JSON.stringify(wheel)).toBe(again);
   });
 });

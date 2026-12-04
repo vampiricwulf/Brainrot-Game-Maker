@@ -7,6 +7,7 @@ import {
   newTextEl,
   newVideoEl,
   questionSlides,
+  scoreCardAction,
   setSlideText,
   textSlide,
   type Action,
@@ -14,6 +15,7 @@ import {
   type FinalRound,
   type Game,
   type SavedCard,
+  type ScoreAction,
   type Slide,
   type StatField,
 } from './model';
@@ -1117,10 +1119,10 @@ describe('cards and deals copied by hand (▶ Play’s ✅ Before you start says
 
 describe('Misses cost nothing, with things that can still lower a score', () => {
   const line = (game: ReturnType<typeof jeopardyGame>) => validate(game).find((p) => p.text.startsWith('Misses cost nothing'));
-  function withWheel(...actions: NonNullable<ReturnType<typeof newWheel>['segments'][number]['scoreAction']>[]) {
+  function withWheel(...effects: ScoreAction[]) {
     const game = jeopardyGame();
     const wheel = newWheel('Chaos');
-    actions.forEach((a, i) => (wheel.segments[i].scoreAction = a));
+    effects.forEach((e, i) => (wheel.segments[i].actions = [scoreCardAction(e)]));
     game.wheels = [wheel];
     return game;
   }

@@ -162,8 +162,29 @@ try {
             label: 'Whisper',
             color: '#e6194b',
             weight: 1,
+            // (As an older version saved it: opening it puts the countdown first in its When it lands list.)
             timerSeconds: 20,
             actions: [{ id: 'a_whisper', do: 'card', slide: slide(text(WHISPER)), to: 'others' }],
+          },
+        ],
+      },
+      {
+        id: 'w_list',
+        name: 'List wheel',
+        spinDurationMs: 300,
+        removeAfterLanding: false,
+        segments: [
+          {
+            id: 'sl',
+            label: 'Prize',
+            color: '#3cb44b',
+            weight: 1,
+            // When it lands: a +$100 card the host confirms, a plain +$50 button, a countdown.
+            actions: [
+              { id: 'a_card', do: 'score', amount: 100, card: true },
+              { id: 'a_plain', do: 'score', amount: 50, who: 'ask' },
+              { id: 'a_timer', do: 'timer', seconds: 10 },
+            ],
           },
         ],
       },
@@ -320,6 +341,13 @@ try {
   await tc.getByText('Who was it for?').waitFor({ timeout: 10000 });
   // Its slice's countdown: ⏱️ Start 20 s, seconds written as everywhere but the status line's own compact Start.
   assert((await tc.getByRole('button', { name: '⏱️ Start 20 s', exact: true }).count()) === 1, 'the slice’s countdown button says ⏱️ Start 20 s');
+  // (Saved before When it lands: its countdown moved into the list first, so it comes before the card's button, in one row.)
+  const whisperRow = tc.locator('.row', { has: host.getByRole('button', { name: '⏱️ Start 20 s', exact: true }) });
+  const whisperButtons = (await whisperRow.getByRole('button').allInnerTexts()).map((t) => t.trim());
+  assert(
+    JSON.stringify(whisperButtons) === JSON.stringify(['⏱️ Start 20 s', '🤫 Card for everyone else']),
+    `the old countdown is in the slice’s row of buttons, first (${whisperButtons.join(' · ')})`,
+  );
   await tc.getByRole('button', { name: 'Bob', exact: true }).click();
   const slice = tc.getByRole('button', { name: '🤫 Card for everyone else' });
   await slice.click();
@@ -345,6 +373,29 @@ try {
   assert(!heard.bob.join('').includes('Whisper-'), 'Bob’s phone gets nothing of it');
   await host.keyboard.press('Escape');
   await offStream('cards from actions sent');
+
+  // ---------- A slice's When it lands list: its buttons in its order, its score card apart ----------
+  await tools.getByRole('button', { name: '🎡 Wheel' }).click();
+  await host.getByRole('button', { name: 'List wheel', exact: true }).click();
+  await stepButton(tc, '🎡 Spin!').click();
+  await tc.getByText('Who was it for?').waitFor({ timeout: 10000 });
+  const listRow = tc.locator('.row', { has: host.getByRole('button', { name: '⏱️ Start 10 s', exact: true }) });
+  const listButtons = (await listRow.getByRole('button').allInnerTexts()).map((t) => t.trim());
+  assert(
+    JSON.stringify(listButtons) === JSON.stringify(['+$50', '⏱️ Start 10 s']),
+    `the plain +$50 and the countdown are buttons, in the list’s order (${listButtons.join(' · ')})`,
+  );
+  const scoreCard = tc.locator('[data-score-card]');
+  assert((await scoreCard.count()) === 1, 'the +$100 is one card the host confirms, not a button');
+  await tc.locator('.row', { hasText: 'Who was it for?' }).getByRole('button', { name: 'Bob', exact: true }).click();
+  const bobScore = host.locator('.plate', { hasText: 'Bob' }).first().locator('.score');
+  await scoreCard.getByRole('button', { name: 'Confirm' }).click();
+  await scoreCard.waitFor({ state: 'detached' });
+  assert(await until(async () => /\b100\b/.test(await bobScore.innerText())), 'Confirm gives the card’s +$100 to whoever the spin was for (Bob), once');
+  await listRow.getByRole('button', { name: '+$50', exact: true }).click();
+  await listRow.getByRole('button', { name: '+$50', exact: true }).click();
+  assert(await until(async () => /\b200\b/.test(await bobScore.innerText())), 'the plain +$50 is a button, pressed twice: twice');
+  await host.keyboard.press('Escape');
 
   // ---------- 🪟 The card window: Cat's cards (she has no phone) ----------
   assert(!(await tools.getByRole('button', { name: /🪟/ }).count()), 'the tools row has no 🪟 button while no card window is open');

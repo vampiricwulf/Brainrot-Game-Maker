@@ -16,11 +16,15 @@ describe('ready-made wheels', () => {
     }
   });
 
-  it("point labels use the game's currency, and points come with their score action", () => {
+  it("point labels use the game's currency, and points come with their score card, first in When it lands", () => {
     const t = WHEEL_TEMPLATES.find((x) => x.key === 'points')!;
     const segs = templateSegments(t, '🪙');
-    expect(segs[0]).toMatchObject({ label: '+🪙100', scoreAction: { kind: 'addPoints', amount: 100 } });
-    expect(segs.find((s) => s.label === 'Bankrupt')?.scoreAction).toEqual({ kind: 'setScore', amount: 0 });
+    expect(segs[0]).toMatchObject({ label: '+🪙100', actions: [{ do: 'score', amount: 100, card: true }] });
+    expect(segs[0].actions).toHaveLength(1);
+    expect(segs.find((s) => s.label === 'Bankrupt')?.actions).toMatchObject([{ do: 'score', amount: 0, card: true, effect: { kind: 'setScore', amount: 0 } }]);
+    // (Fresh ids for each slice's action.)
+    const ids = segs.flatMap((s) => (s.actions ?? []).map((a) => a.id));
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('a time limit slice starts its countdown', () => {
@@ -28,7 +32,7 @@ describe('ready-made wheels', () => {
       WHEEL_TEMPLATES.find((x) => x.key === 'time')!,
       '$',
     );
-    expect(segs.every((s) => s.timerSeconds && s.label === `${s.timerSeconds} seconds`)).toBe(true);
+    expect(segs.every((s) => s.actions?.length === 1 && s.actions[0].do === 'timer' && s.label === `${s.actions[0].seconds} seconds`)).toBe(true);
   });
 
   it('makes a saved wheel with fresh ids each time', () => {

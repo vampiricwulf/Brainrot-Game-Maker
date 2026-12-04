@@ -754,10 +754,11 @@ export interface Outcome {
   details?: string;
   /** Image/GIF/video/audio shown or played on reveal. */
   media?: Id;
-  /** Countdown started on reveal (e.g. a 30-second punishment). */
-  timerSeconds?: number;
-  scoreAction?: ScoreAction;
-  /** Buttons shown when it lands (move, give an item, change a stat…), run only when the host presses them. */
+  /**
+   * When it lands: run in this order in the host panel (buttons pressed, score cards confirmed; a ⏱️ countdown is a
+   * button). A game saved before it had a score effect (`scoreAction`) and a countdown (`timerSeconds`) of their own:
+   * migrateGame moves them in, first (outcomeToList).
+   */
   actions?: Action[];
 }
 
@@ -2344,6 +2345,7 @@ export function migrateGame(input: Game): Game {
   // game's is in `g` from newGame. Left in its place, undefined, so a game loaded twice keeps its keys' order.)
   if (typeof (data as { platesVersion?: unknown }).platesVersion !== 'number') g.platesVersion = undefined;
   repairGame(g);
+  migrateOutcomes(g);
   // (Saved with tokens and one plates model now: a file from a later version is saved as this one has it.)
   g.tokensVersion = TOKENS_VERSION;
   g.platesVersion = PLATES_VERSION;
@@ -2451,12 +2453,73 @@ export function tokenAction(a: unknown, remap: Record<Id, Id>): boolean {
 /** A list of buttons (anything else: none), each put right as tokenAction does. Whether any was changed. */
 export const tokenActions = (v: unknown, remap: Record<Id, Id>): boolean => Array.isArray(v) && v.map((a) => tokenAction(a, remap)).includes(true);
 
+// ---------- When it lands: games saved before a slice's score effect and countdown were in its list ----------
+
+/** An old score effect as saved, if it's one the app knows with numbers it can use (else none: it's dropped). */
+function savedScoreAction(v: unknown): ScoreAction | undefined {
+  if (!isObj(v)) return undefined;
+  const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+  switch (v.kind) {
+    case 'addPoints':
+    case 'setScore':
+      return num(v.amount) ? { kind: v.kind, amount: v.amount } : undefined;
+    case 'addRollTimes':
+      return num(v.multiplier) ? { kind: 'addRollTimes', multiplier: v.multiplier } : undefined;
+    case 'multiplyScore':
+      return num(v.factor) ? { kind: 'multiplyScore', factor: v.factor } : undefined;
+    case 'steal':
+      return v.amount === 'all' ? { kind: 'steal', amount: 'all' } : num(v.amount) ? { kind: 'steal', amount: Math.abs(v.amount) } : undefined;
+    case 'swapScores':
+      return { kind: 'swapScores' };
+  }
+  return undefined;
+}
+
 /**
- * A wheel or dice overlay a show saved before tokens left open (SavedPlay.overlay), put right in place for `game` (as
- * migrateGame returned it): the buttons its slices and faces carry (copies, not the game's) give or take tokens, with the
- * same remapped ids as the game's. Already put right: nothing changes.
+ * A score card that does `e` (a slice's or face's Score action, Host confirms as a card): plain points as its points,
+ * anything else as its effect, with 0 points (an older app reads a harmless "+$0"). No Who: it's for whoever the spin
+ * or roll was for.
  */
-export function tokenOverlay(overlay: unknown, game: Game): void {
+export function scoreCardAction(e: ScoreAction, id: Id = newId()): Extract<Action, { do: 'score' }> {
+  return e.kind === 'addPoints' ? { id, do: 'score', amount: e.amount, card: true } : { id, do: 'score', amount: 0, card: true, effect: e };
+}
+
+/**
+ * A wheel slice, die face or dice total's outcome saved before When it lands, put right in place: its score effect
+ * becomes the first action (a card the host confirms: plain points as points, anything else as its effect, for whoever
+ * the spin was for), its countdown the next (⏱️ Start N s), then its buttons as they were. Both old fields go, so a
+ * second run finds nothing to do. Whether it changed.
+ */
+export function outcomeToList(o: unknown): boolean {
+  if (!isObj(o) || (!('scoreAction' in o) && !('timerSeconds' in o))) return false;
+  const first: Action[] = [];
+  const effect = savedScoreAction(o.scoreAction);
+  if (effect) first.push(scoreCardAction(effect));
+  const secs = o.timerSeconds;
+  if (typeof secs === 'number' && Number.isFinite(secs) && secs > 0) first.push({ id: newId(), do: 'timer', seconds: Math.max(1, Math.round(secs)) });
+  delete o.scoreAction;
+  delete o.timerSeconds;
+  if (first.length) o.actions = [...first, ...(Array.isArray(o.actions) ? o.actions : [])];
+  return true;
+}
+
+/** Every wheel slice's, die face's and dice total's outcome in a game, each moved as outcomeToList does. */
+function migrateOutcomes(g: Game): void {
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  for (const w of g.wheels) for (const sg of list(w.segments)) outcomeToList(sg);
+  for (const d of g.dice) {
+    for (const die of list(d.dice)) if (isObj(die)) for (const f of list(die.customFaces)) outcomeToList(f);
+    for (const t of list(d.totalOutcomes)) if (isObj(t)) outcomeToList(t.outcome);
+  }
+}
+
+/**
+ * A wheel or dice overlay a show saved by an older version left open (SavedPlay.overlay), put right in place for `game`
+ * (as migrateGame returned it): its slices' and faces' copies (not the game's) get their score effect and countdown in
+ * their lists (outcomeToList: its old score card keeps its key, so one dealt with stays dealt with), and the buttons
+ * they carry give or take tokens, with the same remapped ids as the game's. Already put right: nothing changes.
+ */
+export function migrateOverlay(overlay: unknown, game: Game): void {
   if (!isObj(overlay)) return;
   const remap = tokenNote(game)?.remap ?? {};
   const outcomes = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -2477,7 +2540,11 @@ export function tokenOverlay(overlay: unknown, game: Game): void {
     for (const d of outcomes(roll.dice)) if (isObj(d)) lists.push(d.face);
     lists.push(roll.totalOutcome);
   }
-  for (const o of lists) if (isObj(o)) tokenActions(o.actions, remap);
+  for (const o of lists)
+    if (isObj(o)) {
+      outcomeToList(o);
+      tokenActions(o.actions, remap);
+    }
 }
 
 /**

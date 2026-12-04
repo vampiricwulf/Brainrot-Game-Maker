@@ -915,11 +915,11 @@ await segs
   .nth(0)
   .getByRole('button', { name: /^▸ More/ })
   .click();
-await segs
-  .nth(0)
-  .getByLabel(/Affects score/)
-  .check();
-await segs.nth(0).locator('.more select').selectOption('setScore');
+// (When it lands: ＋ points puts a score card first, and Set score is always a card.)
+await segs.nth(0).getByRole('button', { name: '＋ points' }).click();
+await segs.nth(0).getByLabel('What it does to the score').selectOption('setScore');
+const cardTick = segs.nth(0).getByLabel('Host confirms as a card');
+assert((await cardTick.isChecked()) && (await cardTick.isDisabled()), 'a Set score is always a card: its Host confirms as a card tick is ticked and greyed');
 await segs.nth(1).locator('input.label').fill('Sing a song');
 assert((await segs.count()) === 2, 'wheel editor: slices added/removed, weights and score effect set');
 await page.getByRole('button', { name: 'Jeopardy!', exact: true }).first().click();

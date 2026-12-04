@@ -216,15 +216,17 @@ ShapeEl { shape: 'rect'|'ellipse'|'line'|'arrow', fill, stroke }
 
 // Wheels and dice are general-purpose randomizers. Most results are NOT points-related
 // (punishments, dares, "pick the next category", "who goes first", drink counts...).
-// A result is a label plus an optional reveal card. A score action is a rare, optional extra.
+// A result is a label plus an optional reveal card, and what happens when it lands (a list, in order).
 Outcome {
   label: string,                    // short text on the slice / die face: "Sing a song", "3", "Skip"
   details?: RichText,               // optional longer text shown big on reveal ("Do your best
                                     //   impression of the player to your left for 30s")
   media?: MediaRef,                 // optional image/GIF/video/audio played on reveal
   revealSlide?: Slide,              // optional fully custom reveal slide (overrides details/media)
-  timerSeconds?: number,            // optional countdown on reveal (e.g. a 30s punishment)
-  scoreAction?: ScoreAction         // optional; most outcomes have none
+  actions?: Action[]                // When it lands, in order: buttons the host presses (⏱️ Start 30 s, a move,
+                                    //   tokens, a pop-up…) and score cards the host confirms; most outcomes have none.
+                                    //   (Games saved before it had `timerSeconds` and `scoreAction` here: loading
+                                    //   moves them into the list, the score card first, the countdown next.)
 }
 
 WheelPreset { id, name, segments: (Outcome & { color, weight /* proportion */ })[],
@@ -235,8 +237,11 @@ DicePreset  { id, name, dice: { sides: number /* 2..1000 */, count: number,
               totalOutcomes?: { min: number, max: number, outcome: Outcome }[] } // optional: map a
                                     // total range to an outcome ("2–4: take a sip", "12: pick a victim")
 
-// Optional score effect on an Outcome. Never applied automatically:
-// the host sees a proposed change and clicks Confirm (or Skip).
+// The Score action (Action { do: 'score', amount, who?, card?, effect? }): a plain button gives `amount` to `who`.
+// In a slice's or face's list, `card: true` (Host confirms as a card) makes it a score card, never applied
+// automatically: the host sees the proposed change and clicks Confirm (or Skip), for whoever the spin or roll was for.
+// `effect` (any kind but addPoints, with amount 0) is always a card, and only means something on a slice or face.
+// What a score card does:
 ScoreAction =
   | { kind: 'addPoints',   amount: number }            // + / − to selected player(s)
   | { kind: 'addRollTimes', multiplier: number }       // dice total × multiplier
@@ -672,11 +677,15 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   or custom face labels (e.g. `["Truth","Dare","Drink","Skip","Pick someone","Roll again"]`).
   Optional mapping of total ranges to outcomes. Default quick presets: d4, d6, d8, d10, d12, d20, d100, 2d6.
 - **Outcomes are free-form, not points.** Each segment/face is an `Outcome` (§4): a label, plus optional
-  details text, media, custom reveal slide, and countdown timer. Examples: punishments ("Talk in an accent until
+  details text, media, custom reveal slide, and a When it lands list (below). Examples: punishments ("Talk in an accent until
   your next correct answer"), dares, "Host picks the next category", "Everyone else votes", or plain numbers.
-- **Optional score action**: a small subset of outcomes may also carry a `ScoreAction` ("+500", "Bankrupt",
-  "Steal 300", "Swap scores"). This is off by default and is hidden under an "Affects score" toggle so it doesn't clutter
-  the common case.
+- **When it lands** (in ▸ More): one list, in order, of what the host gets when it lands: buttons the host presses
+  (⏱️ Start a countdown, a move, tokens, a pop-up, a 🤫 card…; not the board-game moves) and score cards the host
+  confirms. **＋ points** at its head puts a +500 score card first. A **💯 Change the score** there has a kind ("+/−
+  points", "+ dice total × N" on dice, "Multiply score", "Set score (0 = bankrupt)", "Steal points from someone", "Swap
+  scores with someone") and **Host confirms as a card** (a new one starts ticked; any kind but plain points is always a
+  card, for whoever the spin or roll was for). In play the buttons are one row, in the list's order, and each card is
+  its own (two cards: two, never combined).
 - Presets are saved with the game. Clue types `wheel` and `dice` link to a preset.
 
 ### 5.7 Theme
@@ -1241,7 +1250,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   is marked (`BoardGameState.last.ran`) by one helper whichever way it runs (its landing row, its space's card and ▶ Run
   all / ▶ Start, the stage's menu, the check: bgops `runLanding`), and an Undo of what ran it takes the mark back) or “Before you go on” (a
   loss: a player picked or a Daily Double's player with no points, ✍ answers not judged, a partner clue not judged, at ▦
-  Done; a wheel's or dice's score effect not given, before it goes; a question pop-up's player picked with no points, at
+  Done; a wheel's or dice's score card not given, before it goes (one item per card); a question pop-up's player picked with no points, at
   its Next ▶; the tiebreaker clue with nobody its winner while they're still tied, at ↩ Back to results or its row's
   skip: 🏆 Ann won ▶ results for each tied player, `Enter` on the one picked; a board game's question worth points that
   came up this turn with nobody given any, at Next turn ▶: ✔ Right Ann $200 ▶ next turn). A tool from the tools row never asks
@@ -1258,10 +1267,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   back `Shift+Esc`, 📤 Send and start `Enter` (never within a second of the question), ⏱ Start the countdown (`Enter`, or
   `T` as outside), 📋 Copy, ✔ Got
   it ▶ reveal `Enter` / ✘ Missed `Shift+Enter`, who steals it; a tile's 🎡 Spin! `W` / 🎲 Roll! `D` / ↻ Spin again `W`, ✔ Give
-  Ann +$100 ▶ question, or Choose in the box for a steal, a swap or nobody chosen (who a score effect is for is the game
+  Ann +$100 ▶ question, or Choose in the box for a steal, a swap or nobody chosen (who a score card is for is the game
   screen's, `Live.scoreDrafts`, given by `applyScoreCard` there and in its box alike), ＋ Give Ann $200 and close it),
   then the foot's Not yet (`Esc`) and a quiet “… anyway” (▦ Done anyway: no
-  points, `N`; 👁 Reveal anyway, `R`: `N` at a reveal only says so). `Esc` on a wheel or dice with its score effect not
+  points, `N`; 👁 Reveal anyway, `R`: `N` at a reveal only says so). `Esc` on a wheel or dice with a score card not
   given (the tool box's ✕ too) opens it as the blue button would, asking about that only (never about a spin not
   taken): there `Esc` again is its “… without it” (through the guard, as `N`), and Not yet is a click. A board game's own
   roll or movement wheel (no tool step to ask in the check) says it in the status line instead: “Score effect not given
@@ -2021,7 +2030,7 @@ there.
   ↩ Put back waits for an Undo of them, as after an award, even once the tool is closed. A wheel or dice tile with a
   question offers 👁 Reveal answer only once its tool is closed and the question up: before that, `R` asks in the check about the
   tool only (`goon.ts` `toolGateItems`, never silenced): spin or roll first (🎡 Spin! `W` / 🎲 Roll! `D`), still turning
-  (no fix), or once it has landed close it (Show question ▶, once its score effect is given or skipped; `Esc`), and `R`
+  (no fix), or once it has landed close it (Show question ▶, once its score cards are given or skipped; `Esc`), and `R`
   again there is 👁 Reveal anyway (a wheel that won't spin, one only for show); with the controls hidden in one window
   it holds. With the scores (`S`) over the tool it asks the same, and each fix puts the scores away first. With the controls hidden, `N` there does what a click on the tool does: spin or roll
   it, then close it (through the check, as a click does).

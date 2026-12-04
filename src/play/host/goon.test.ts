@@ -2,7 +2,17 @@
 // the check.
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from '../../lib/testgame';
-import { newSlidesRound, setSlideText, textSlide, type BoardRound, type FinalRound, type Game, type Session, type WheelSegment } from '../../lib/model';
+import {
+  newSlidesRound,
+  scoreCardAction,
+  setSlideText,
+  textSlide,
+  type BoardRound,
+  type FinalRound,
+  type Game,
+  type Session,
+  type WheelSegment,
+} from '../../lib/model';
 import { applyScore, goToRound, newSession, openClue, startTiebreaker, undo } from '../../lib/session';
 import { buzzArm, buzzClueOpened, buzzDone, buzzMissed, buzzReset, buzzTake, newBuzz } from '../../lib/buzz';
 import { newLive } from '../../lib/live';
@@ -1111,7 +1121,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
   });
 
   it('a score effect not given: ✔ Give Ann +$100 ▶ question (⏎, then the question), lost for good: it holds with the controls hidden', () => {
-    const { g, s, live, o, spun } = wheelTile(true, { scoreAction: { kind: 'addPoints', amount: 100 } });
+    const { g, s, live, o, spun } = wheelTile(true, { actions: [scoreCardAction({ kind: 'addPoints', amount: 100 })] });
     const at = spun();
     const c = ctx(g, s, { live, now: at });
     const st = mainStep(c)!;
@@ -1152,7 +1162,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
   });
 
   it('Esc asks in the check too, about the score effect only; Esc again there is “… without it”; held, it pulses', () => {
-    const { g, s, live, spun } = wheelTile(true, { scoreAction: { kind: 'addPoints', amount: 100 } });
+    const { g, s, live, spun } = wheelTile(true, { actions: [scoreCardAction({ kind: 'addPoints', amount: 100 })] });
     // (Not spun yet: Esc never asks about spinning.)
     const fresh = ctx(g, s, { live });
     expect([leftNow(fresh, mainStep(fresh)!).map((i) => i.id), asked('esc', leftNow(fresh, mainStep(fresh)!))]).toEqual([['tool'], []]);
@@ -1188,7 +1198,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
   });
 
   it('R before the question asks in the check about the tool only: Spin first, still spinning, Close it first; R again is 👁 Reveal anyway', () => {
-    const { g, s, live, o, spun } = wheelTile(true, { scoreAction: { kind: 'addPoints', amount: 100 } });
+    const { g, s, live, o, spun } = wheelTile(true, { actions: [scoreCardAction({ kind: 'addPoints', amount: 100 })] });
     // (Quieted “a tile’s wheel or dice” never silences R’s: it would put the answer up mid-spin.)
     s.goonQuiet = ['tool'];
     const r = (now?: number) => {
@@ -1231,7 +1241,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
   });
 
   it('R with the scores (S) over the tile’s wheel asks too: each fix puts the scores away first', () => {
-    const { g, s, live, o, spun } = wheelTile(true, { scoreAction: { kind: 'addPoints', amount: 100 } });
+    const { g, s, live, o, spun } = wheelTile(true, { actions: [scoreCardAction({ kind: 'addPoints', amount: 100 })] });
     toggleScoreboard(live);
     const r = (now?: number) => asked('r', leftNow(ctx(g, s, { live, now }), revealStep(ctx(g, s, { live, now }))));
     const first = r();
@@ -1253,7 +1263,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
   });
 
   it('a steal, a swap or nobody to give it to: Choose in the box (⏎ puts the keys on it); its tile has no question: ▶ board', () => {
-    const { g, s, live, o, spun } = wheelTile(false, { scoreAction: { kind: 'steal', amount: 50 } });
+    const { g, s, live, o, spun } = wheelTile(false, { actions: [scoreCardAction({ kind: 'steal', amount: 50 })] });
     const at = spun();
     const c = ctx(g, s, { live, now: at });
     const st = mainStep(c)!;
@@ -1264,7 +1274,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     items[0].quick[0].run();
     expect(did).toEqual([`focus ${items[0].focus}`]);
     // A plain one with nobody chosen (no picker): the same.
-    const plain = wheelTile(true, { scoreAction: { kind: 'addPoints', amount: 100 } });
+    const plain = wheelTile(true, { actions: [scoreCardAction({ kind: 'addPoints', amount: 100 })] });
     delete plain.s.currentPickerId;
     const pc = ctx(plain.g, plain.s, { live: plain.live, now: plain.spun() });
     expect(lines(leftNow(pc, mainStep(pc)!))[0]).toEqual([
@@ -1280,7 +1290,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     const { g, s } = setup();
     const live = newLive();
     const w = newWheel('Bonus', ['A', 'B']);
-    for (const seg of w.segments) seg.scoreAction = { kind: 'addPoints', amount: -50 };
+    for (const seg of w.segments) seg.actions = [scoreCardAction({ kind: 'addPoints', amount: -50 })];
     g.wheels = [w];
     openWheel(live, s, w);
     const c = ctx(g, s, { live });

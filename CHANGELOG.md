@@ -125,6 +125,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🤫 Cards › Out now lists a partner clue's sent cards too, under its tile, with ↻ Send again and ↩ Take back, and counts them on the button (cf6e440f).
 - Help: the hosting guide says where the cards out are now (7386c8c5).
 - A countdown button on an object, a space or a token says ⏱️ Start 30 s, as a wheel slice's does (it said Countdown 30 s). A slice's or die face's ⏱️ Start sits in its row of buttons now (it was beside Who was it for?).
+- 🎡 A wheel slice's or die face's countdown and score effect are in its **When it lands** list (in ▸ More), in the order you get them in play: the ⏱️ Countdown box is a **⏱️ Start a countdown** button, and Affects score is a **💯 Change the score** with **Host confirms as a card** ticked; **＋ points** at the list's head adds a +500 card first. Saved games, and a show left open mid-spin, move over when opened, with nothing given twice. Older versions of the app open such a game with plain buttons instead: a card as a plain points button, a steal, swap, set, multiply or dice total as a "+$0" button that does nothing, a countdown as "Countdown 30 s"; no points go wrong.
 
 ### Fixed
 

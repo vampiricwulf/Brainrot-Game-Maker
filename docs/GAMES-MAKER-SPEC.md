@@ -221,7 +221,7 @@ New tools that every mode can use (built for RPG mode, but not tied to it):
 - **Pop-up slide:** show any slide full-screen over whatever is on air, then close it and return. This is how a sign,
   an NPC's dialogue or a surprise is shown.
 - **Action runner:** runs a list of actions (§7.10), always shown to the host first. Wheel and dice score effects
-  become actions too.
+  are actions too: a slice's or face's When it lands list holds its Score actions as cards the host confirms.
 - **Global action log:** one undo/redo history for everything the host does in play (§9.5).
 - **Cover:** a panic key that puts a cover card over the audience view (§9.6).
 
@@ -778,8 +778,10 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   This is how a door guardian asks a trivia question. Under ⚖ Game rules › Misses cost nothing (or the round's own
   rule, which beats it) a miss on it takes nothing, as on a board (SPEC §6.3); a `do: 'score'` button, a wheel's or
   dice's score effect and the host's − Deduct with no question up still lower scores.
-- **Wheel outcomes can hold actions** (not just `scoreAction`). For example, a Bad Wheel slice "Go to the Shadow
-  Realm" carries a move action, shown as a button when it lands.
+- **Wheel outcomes hold actions:** one When it lands list, in order, of buttons (a countdown among them) and score
+  cards (a Score action with Host confirms as a card, or a steal, swap, set, multiply or dice-total effect, which only a
+  slice or face can have). For example, a Bad Wheel slice "Go to the Shadow Realm" carries a move action, shown as a
+  button when it lands.
 - **Every run is logged** in the action log and can be undone (§9.5).
 
 ### 7.11 Monsters and NPC stats

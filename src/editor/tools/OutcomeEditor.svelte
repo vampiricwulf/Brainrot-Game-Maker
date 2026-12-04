@@ -1,9 +1,12 @@
-<!-- Edit what a wheel slice / die face means: label, and optionally details, media, a timer and a score effect. -->
+<!--
+  Edit what a wheel slice / die face means: its label, and in ▸ More its details, media and When it lands list (buttons
+  the host presses, a ⏱️ countdown among them, and score cards the host confirms), in that order in play.
+-->
 <script lang="ts">
-  import { keepNum, shown } from './numbox';
+  import { tick } from 'svelte';
   import { app } from '../../lib/app.svelte';
   import { imgFallback, mediaUrls } from '../../lib/media.svelte';
-  import type { MediaKind, Outcome, ScoreAction } from '../../lib/model';
+  import { newId, type MediaKind, type Outcome } from '../../lib/model';
   import { allWorldsAsOne } from '../../lib/rpg';
   import MediaPicker from '../slide/MediaPicker.svelte';
   import { mediaDrop } from '../../lib/mediadrop';
@@ -37,29 +40,14 @@
   let open = $state(false);
   let picking = $state<MediaKind | null>(null);
   const media = $derived(outcome.media ? app.game.media.find((m) => m.id === outcome.media) : undefined);
-  const extras = $derived(!!(outcome.details || outcome.media || outcome.timerSeconds || outcome.scoreAction || outcome.actions?.length));
+  const extras = $derived(!!(outcome.details || outcome.media || outcome.actions?.length));
+  let listEl = $state<HTMLElement>();
 
-  const ACTIONS: [ScoreAction['kind'], string][] = [
-    ['addPoints', '+/− points'],
-    ['addRollTimes', '+ dice total × N'],
-    ['multiplyScore', 'Multiply score'],
-    ['setScore', 'Set score (0 = bankrupt)'],
-    ['steal', 'Steal points from someone'],
-    ['swapScores', 'Swap scores with someone'],
-  ];
-  // (A wheel slice already saved with it keeps it listed, with a warning: the menu would show some other effect.)
-  const actions = $derived(ACTIONS.filter(([k]) => k !== 'addRollTimes' || dice || outcome.scoreAction?.kind === 'addRollTimes'));
-
-  function setAction(kind: string): void {
-    const defaults: Record<string, ScoreAction> = {
-      addPoints: { kind: 'addPoints', amount: 500 },
-      addRollTimes: { kind: 'addRollTimes', multiplier: 100 },
-      multiplyScore: { kind: 'multiplyScore', factor: 2 },
-      setScore: { kind: 'setScore', amount: 0 },
-      steal: { kind: 'steal', amount: 300 },
-      swapScores: { kind: 'swapScores' },
-    };
-    outcome.scoreAction = defaults[kind];
+  /** ＋ points: a +500 score card the host confirms, first in the list, the keys in its number. */
+  function addPoints(): void {
+    const id = newId();
+    outcome.actions = [{ id, do: 'score', amount: 500, card: true }, ...(outcome.actions ?? [])];
+    void tick().then(() => listEl?.querySelector<HTMLElement>(`[data-action="${id}"] input[type=number]`)?.focus());
   }
 </script>
 
@@ -75,7 +63,7 @@
       >
     {/if}
     <!-- (Every row has one: its name for screen readers says whose it is, after the words in sight.) -->
-    <button class="ghost small" class:has={extras} onclick={() => (open = !open)} aria-expanded={open} title="Details, media, countdown, score effect">
+    <button class="ghost small" class:has={extras} onclick={() => (open = !open)} aria-expanded={open} title="Details, media, and what happens when it lands">
       {open ? '▾' : '▸'} More{#if name}<span class="sr-only">{` details for ${name}`}</span>{/if}{extras ? ' •' : ''}
     </button>
   </div>
@@ -118,80 +106,17 @@
             {/if}
           </div>
         {/each}
-        <label class="check small">
-          ⏱️ Countdown
-          <input
-            type="number"
-            min="0"
-            class="n"
-            value={outcome.timerSeconds ?? ''}
-            oninput={(e) => {
-              // Blank or 0: no countdown. (Not below 0: "Start -5 s" would mean nothing.)
-              const v = Math.round(+e.currentTarget.value);
-              outcome.timerSeconds = v > 0 ? v : undefined;
-            }}
-          />s
-        </label>
       </div>
-      <label class="check small">
-        <input
-          type="checkbox"
-          checked={!!outcome.scoreAction}
-          onchange={(e) => (e.currentTarget.checked ? setAction('addPoints') : (outcome.scoreAction = undefined))}
-        />
-        Affects score (the host confirms before it applies)
-      </label>
-      {#if outcome.scoreAction}
-        {@const a = outcome.scoreAction}
-        <div class="row sub">
-          <select value={a.kind} onchange={(e) => setAction(e.currentTarget.value)} aria-label="What it does to the score">
-            {#each actions as [k, l]}<option value={k}>{l}</option>{/each}
-          </select>
-          {#if a.kind === 'addPoints' || a.kind === 'setScore'}
-            <input
-              type="number"
-              class="n2"
-              aria-label="Points"
-              bind:value={() => a.amount, (v) => keepNum(v, (n) => (a.amount = n))}
-              onchange={(e) => shown(e, a.amount)}
-            />
-          {:else if a.kind === 'addRollTimes'}
-            × <input
-              type="number"
-              class="n2"
-              aria-label="Times the roll"
-              bind:value={() => a.multiplier, (v) => keepNum(v, (n) => (a.multiplier = n))}
-              onchange={(e) => shown(e, a.multiplier)}
-            />
-            {#if !dice}<span class="warn small" role="status">A wheel has no dice roll: this never gives points. Pick another effect.</span>{/if}
-          {:else if a.kind === 'multiplyScore'}
-            × <input
-              type="number"
-              step="0.5"
-              class="n2"
-              aria-label="Times the score"
-              bind:value={() => a.factor, (v) => keepNum(v, (n) => (a.factor = n))}
-              onchange={(e) => shown(e, a.factor)}
-            />
-          {:else if a.kind === 'steal'}
-            <input
-              type="number"
-              class="n2"
-              min="0"
-              aria-label="Points to steal"
-              value={a.amount === 'all' ? '' : a.amount}
-              disabled={a.amount === 'all'}
-              oninput={(e) => keepNum(e.currentTarget.valueAsNumber, (n) => (a.amount = Math.abs(n)))}
-              onchange={(e) => a.amount !== 'all' && shown(e, a.amount)}
-            />
-            <label class="check small"
-              ><input type="checkbox" checked={a.amount === 'all'} onchange={(e) => (a.amount = e.currentTarget.checked ? 'all' : 300)} /> all</label
-            >
-          {/if}
-        </div>
-      {/if}
-      <div class="muted small">Buttons when it lands (the host presses them): move, tokens, pop-ups…</div>
-      <ActionListEditor bind:actions={outcome.actions} world={allWorldsAsOne(app.game)} outcome={dice ? 'dice' : 'wheel'} />
+      <div class="row">
+        <b class="small">When it lands</b>
+        <button class="small" onclick={addPoints} title="A score card first in the list: +500, for whoever it was for, given when you confirm it"
+          >＋ points</button
+        >
+        <span class="muted small">In this order: buttons you press, and score cards you confirm</span>
+      </div>
+      <div bind:this={listEl}>
+        <ActionListEditor bind:actions={outcome.actions} world={allWorldsAsOne(app.game)} outcome={dice ? 'dice' : 'wheel'} />
+      </div>
     </div>
   {/if}
 </div>
@@ -234,14 +159,5 @@
   img {
     height: 26px;
     border-radius: 3px;
-  }
-  .n {
-    width: 60px;
-  }
-  .n2 {
-    width: 90px;
-  }
-  .sub {
-    padding-left: 24px;
   }
 </style>

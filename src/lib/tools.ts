@@ -225,8 +225,8 @@ export function rollPreset(p: DicePreset, rand = random): DiceRoll {
   return { dice, total, totalOutcome };
 }
 
-/** A custom face with something to show or do: details, a picture or sound, a score effect, a countdown or buttons. */
-const faceHasMore = (f: Outcome | undefined): f is Outcome => !!f && !!(f.details || f.media || f.scoreAction || f.timerSeconds || f.actions?.length);
+/** A custom face with something to show or do: details, a picture or sound, or anything in its When it lands list. */
+const faceHasMore = (f: Outcome | undefined): f is Outcome => !!f && !!(f.details || f.media || f.actions?.length);
 
 /**
  * What a roll comes to: its total's outcome, else the first die whose custom face has more than a label. Viewers see
@@ -236,7 +236,7 @@ export function rollOutcome(r: DiceRoll): { main?: Outcome; others: { i: number;
   const faces = r.dice.map((d, i) => ({ i, face: d.face })).filter((x): x is { i: number; face: Outcome } => faceHasMore(x.face));
   if (r.totalOutcome) return { main: r.totalOutcome, others: [] };
   const [first, ...rest] = faces;
-  return { main: first?.face, others: rest.filter((x) => x.face.scoreAction || x.face.timerSeconds || x.face.actions?.length) };
+  return { main: first?.face, others: rest.filter((x) => x.face.actions?.length) };
 }
 
 /** A rolled die as shown and logged: its face's label, else its number (a face left blank, a picture face). */

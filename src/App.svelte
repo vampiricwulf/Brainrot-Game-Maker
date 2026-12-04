@@ -45,7 +45,7 @@
   import { checks, knownVerdict } from './lib/shrink/checks.svelte';
   import { jobAsk, jobLine, jobs, stopAll } from './lib/shrink/jobs.svelte';
   import { checklistLines, type ChecklistLine } from './lib/checklist';
-  import { blankName, isBoard, migrateGame, newId, tokenOverlay } from './lib/model';
+  import { blankName, isBoard, migrateGame, migrateOverlay, newId } from './lib/model';
   import { nextFreeColor } from './lib/colors';
   import { checkForUpdate, recheckHourly } from './lib/update.svelte';
   import { registerGameFonts } from './lib/fonts';
@@ -213,7 +213,7 @@
   function resumed(play: SavedPlay): SavedPlay {
     const game = migrateGame(play.game);
     // (A wheel or dice left open keeps copies of its buttons: they give tokens as the game's do.)
-    tokenOverlay(play.overlay, game);
+    migrateOverlay(play.overlay, game);
     return { ...play, game, session: migrateSession(play.session, game) };
   }
 

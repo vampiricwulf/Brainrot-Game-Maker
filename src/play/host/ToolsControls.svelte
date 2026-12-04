@@ -10,7 +10,7 @@
   import { app } from '../../lib/app.svelte';
   import { keyNote } from '../../lib/touch.svelte';
   import { textOn } from '../../lib/colors';
-  import { overlayDoneAt, startTimer, tileToolUp } from '../../lib/live';
+  import { overlayDoneAt, tileToolUp } from '../../lib/live';
   import type { Game, Outcome, ScoreEvent, Session } from '../../lib/model';
   import {
     addWheel,
@@ -464,12 +464,10 @@
       </div>
     {/if}
     <!-- An outcome's When it lands list, in its order: its buttons (a ⏱️ countdown among them) in one row, then its score
-         cards. (A slice saved before the list: its countdown first.) -->
-    {#if (outcomeButtons(outcome?.actions).length || outcome?.timerSeconds) && !busy && (o.kind === 'wheel' || o.kind === 'dice')}
+         cards. -->
+    {#if outcomeButtons(outcome?.actions).length && !busy && (o.kind === 'wheel' || o.kind === 'dice')}
       <div class="row">
         <span class="muted small">{outcomeName}:</span>
-        {#if outcome?.timerSeconds}<button class="small" onclick={() => startTimer(app.live, outcome!.timerSeconds!)}>⏱️ Start {outcome.timerSeconds} s</button
-          >{/if}
         {#each outcomeButtons(outcome?.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${o.name} → ${outcomeName}`)}
             >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
           >{/each}
@@ -479,11 +477,9 @@
       {#each otherFaces as f (f.i)}
         {@const label = f.face.label.trim() || (o.kind === 'dice' && o.roll?.dice[f.i] ? faceText(o.roll.dice[f.i]) : `Die ${f.i + 1}`)}
         {@const diceName = o.kind === 'dice' ? o.name : ''}
-        {#if outcomeButtons(f.face.actions).length || f.face.timerSeconds}
+        {#if outcomeButtons(f.face.actions).length}
           <div class="row">
             <span class="muted small">Die {f.i + 1} → {label}:</span>
-            {#if f.face.timerSeconds}<button class="small" onclick={() => startTimer(app.live, f.face.timerSeconds!)}>⏱️ Start {f.face.timerSeconds} s</button
-              >{/if}
             {#each outcomeButtons(f.face.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${diceName} → ${label}`)}
                 >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
               >{/each}
@@ -495,12 +491,10 @@
       {/each}
       {#each extraResults as r (r.w.key)}
         {@const label = sliceLabel(r.seg, r.w.result ?? 0)}
-        {#if outcomeActions(r.seg.actions).length || r.seg.scoreAction || r.seg.timerSeconds}
-          {#if outcomeButtons(r.seg.actions).length || r.seg.timerSeconds}
+        {#if outcomeActions(r.seg.actions).length}
+          {#if outcomeButtons(r.seg.actions).length}
             <div class="row">
               <span class="muted small">{r.w.name} → {label}:</span>
-              {#if r.seg.timerSeconds}<button class="small" onclick={() => startTimer(app.live, r.seg.timerSeconds!)}>⏱️ Start {r.seg.timerSeconds} s</button
-                >{/if}
               {#each outcomeButtons(r.seg.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${r.w.name} → ${label}`)}
                   >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
                 >{/each}

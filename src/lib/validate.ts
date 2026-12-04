@@ -681,9 +681,9 @@ function scoreLowerers(game: Game): Problem | null {
     ...game.wheels.flatMap((w) => w.segments),
     ...game.dice.flatMap((d) => [...d.dice.flatMap((die) => die.customFaces ?? []), ...(d.totalOutcomes ?? []).map((t) => t.outcome)]),
   ];
-  // An outcome counts once, however many of its Score actions (its old score effect too) lower one.
+  // An outcome counts once, however many of its Score actions lower one.
   const lowers = (a: Action) => a.do === 'score' && lowersScore(scoreEffect(a));
-  const outcomes = list.filter((o) => (o?.scoreAction && lowersScore(o.scoreAction)) || o?.actions?.some(lowers)).length;
+  const outcomes = list.filter((o) => o?.actions?.some(lowers)).length;
   // (Buttons elsewhere: a slice's or face's own are counted with it.)
   const inOutcomes = new Set(list.flatMap((o) => o?.actions ?? []));
   const buttons = allActions(game).filter((a) => !inOutcomes.has(a) && lowers(a)).length;

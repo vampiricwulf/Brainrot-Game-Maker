@@ -159,7 +159,9 @@
       >
     </div>
     <label class="check"><input type="checkbox" bind:checked={wheel.removeAfterLanding} /> Each slice can only land once (removed after it lands)</label>
-    <p class="muted small">Slice size = landing chance. Outcomes can be anything: punishments, dares, prompts, numbers. Score effects are optional.</p>
+    <p class="muted small"
+      >Slice size = landing chance. Outcomes can be anything: punishments, dares, prompts, numbers. ▸ More: what happens when it lands (optional).</p
+    >
 
     <div class="segs" role="list" aria-label="Slices" bind:this={segsEl}>
       {#each wheel.segments as seg, i (seg.id)}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { newLive, overlayDoneAt } from './live';
-import { PLAYER_WHEEL, type BoardRound, type Game, type ScoreAction } from './model';
+import { PLAYER_WHEEL, scoreCardAction, type BoardRound, type Game, type ScoreAction } from './model';
 
 const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
 import {
@@ -502,7 +502,7 @@ describe('a score card: who it’s for is the game screen’s, and one function 
   function landed(kind: ScoreAction = { kind: 'addPoints', amount: 100 }) {
     const { game, session, live } = withPlayers();
     const w = newWheel('Bonus', ['A', 'B']);
-    for (const s of w.segments) s.scoreAction = kind;
+    for (const s of w.segments) s.actions = [scoreCardAction(kind)];
     game.wheels = [w];
     session.currentPickerId = 'a';
     openWheel(live, session, w);
@@ -592,22 +592,6 @@ describe('a score card: who it’s for is the game screen’s, and one function 
     const xk = o.extra![0].key;
     const keys = scoreCards(o, overlayDoneAt(o) + 10_000).map((c) => c.key);
     expect(keys.filter((k) => k.includes(`-${xk}`)).map((k) => k.slice(k.indexOf(`-${xk}`)))).toEqual([`-${xk}`, `-${xk}#d2`]);
-  });
-
-  it('a slice saved with an old score effect: that card first, with the spin’s key (so a show saved then still has it dealt with)', () => {
-    const { game, session, live } = withPlayers();
-    const w = newWheel('Bonus', ['A']);
-    w.segments[0].scoreAction = { kind: 'setScore', amount: 0 };
-    w.segments[0].actions = [{ id: 'c1', do: 'score', amount: 100, card: true }];
-    game.wheels = [w];
-    openWheel(live, session, w);
-    spinWheel(live, session, game);
-    const o = live.overlay!;
-    const cards = scoreCards(o, overlayDoneAt(o));
-    expect(cards.map((c) => [c.key.split('#')[1] ?? '', c.id, c.action.kind])).toEqual([
-      ['', '', 'setScore'],
-      ['c1', 'c1', 'addPoints'],
-    ]);
   });
 
   it('dice: each die’s face has its cards, keyed by the die', () => {

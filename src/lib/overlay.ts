@@ -181,23 +181,15 @@ export function cardDone(o: Overlay | null | undefined, session: Session, key: s
   return d === true || (!!d && session.scoreLog.some((e) => e.batchId === d && !e.undone));
 }
 
-/**
- * A score card of the wheel or dice on screen: its effect, what the score log calls it, the dice total it counts, and
- * the Score action it is (`id`; an old score effect read from a slice saved before When it lands has none).
- */
+/** A score card of the wheel or dice on screen: its effect, what the score log calls it, the dice total it counts, and the Score action it is. */
 export type ScoreCard = { key: string; id: Id; action: ScoreAction; reason: string; rollTotal: number; kind: 'wheel' | 'dice' };
 
 /**
- * An outcome's score cards, in its list's order (a slice's old score effect first), keyed from `key`: the first card
- * keeps it (as a show saved before an outcome could have several has it), the others add their action's id.
+ * An outcome's score cards, in its list's order, keyed from `key`: the first card keeps it (as a show saved before an
+ * outcome could have several has it, its old score effect moved in first), the others add their action's id.
  */
 function outcomeScoreCards(out: Outcome | undefined, key: string, reason: string, rollTotal: number, kind: ScoreCard['kind']): ScoreCard[] {
-  if (!out) return [];
-  const list: { id: Id; action: ScoreAction }[] = [
-    ...(out.scoreAction ? [{ id: '', action: out.scoreAction }] : []),
-    ...outcomeCards(out.actions).map((a) => ({ id: a.id, action: scoreEffect(a) })),
-  ];
-  return list.map((c, i) => ({ key: i ? `${key}#${c.id}` : key, id: c.id, action: c.action, reason, rollTotal, kind }));
+  return outcomeCards(out?.actions).map((a, i) => ({ key: i ? `${key}#${a.id}` : key, id: a.id, action: scoreEffect(a), reason, rollTotal, kind }));
 }
 
 /** The cards of one outcome of the tool on screen (`key`: its first card's, see outcomeScoreCards). */

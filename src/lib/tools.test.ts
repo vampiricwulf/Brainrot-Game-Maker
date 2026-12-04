@@ -265,7 +265,7 @@ describe('what a result is called', () => {
   });
 
   it('names a die face left blank (a picture face) by its number, and leaves out a blank total outcome', () => {
-    const pic = { label: ' ', media: 'm1', scoreAction: { kind: 'addPoints' as const, amount: 500 } };
+    const pic = { label: ' ', media: 'm1', actions: [{ id: 'p', do: 'score' as const, amount: 500, card: true as const }] };
     const one = { dice: [{ sides: 2, value: 2, face: pic }], total: 2 };
     expect(describeRoll(one)).toBe('2');
     expect(rollResult(one)).toBe('2');
@@ -292,7 +292,7 @@ describe('what a roll comes to', () => {
   it('the total’s outcome, else the first die whose face has more than a label; the other dice with effects too', async () => {
     const { rollOutcome } = await import('./tools');
     const truth = { label: 'Truth', details: 'Tell us a secret' };
-    const minus = { label: '-200', scoreAction: { kind: 'add' as const, amount: -200 } };
+    const minus = { label: '-200', actions: [{ id: 'm', do: 'score' as const, amount: -200, card: true as const }] };
     const plain = { label: 'Blank' };
     const r = {
       dice: [
