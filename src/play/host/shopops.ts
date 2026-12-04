@@ -3,6 +3,7 @@ import { app, toast } from '../../lib/app.svelte';
 import { newId, type Game, type Session } from '../../lib/model';
 import { blip, type Live } from '../../lib/live';
 import { playerName } from '../../lib/session';
+import { whosUp } from '../../lib/picker';
 import { buy, formatPrice, logged, shopCurrency, shopPrice, shownStock, statFields, wareOf } from '../../lib/toolset';
 import { authored, liveGame, maskedTokenLabel, tokenHeading, tokenWords } from '../../lib/tokens';
 import { HOST_VIEWER, PANEL_VIEWER, panelViewer, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
@@ -18,17 +19,17 @@ export function shopBuyer(o: ShopOverlay, session: Session, selected: string[]):
 
 /**
  * Who buys in a shop just opened: the first selected player, else the round's own (`own`: the RPG party's first member,
- * the board game's player whose turn it is), else the picker, else the first player.
+ * the board game's player whose turn it is), else whoever's up (the picker), else the first player.
  */
-export function defaultBuyer(session: Session, selected: string[], own?: string): string | undefined {
+export function defaultBuyer(game: Game, session: Session, selected: string[], own?: string): string | undefined {
   const here = (id?: string) => (id && session.players.some((p) => p.id === id) ? id : undefined);
-  return here(selected[0]) ?? here(own) ?? here(session.currentPickerId) ?? session.players[0]?.id;
+  return here(selected[0]) ?? here(own) ?? whosUp(game, session) ?? session.players[0]?.id;
 }
 
 /** 🛒 Shop…: shop `shopId` on the stage, in any round, for defaultBuyer's buyer (a shop that's gone: nothing). */
 export function openShop(game: Game, session: Session, shopId: string, selected: string[], own?: string): void {
   if (!game.shops?.some((s) => s.id === shopId)) return;
-  app.live.overlay = { kind: 'shop', nonce: newId(), shopId, buyer: defaultBuyer(session, selected, own) };
+  app.live.overlay = { kind: 'shop', nonce: newId(), shopId, buyer: defaultBuyer(game, session, selected, own) };
 }
 
 /**

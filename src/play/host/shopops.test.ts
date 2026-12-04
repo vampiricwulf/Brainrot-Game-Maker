@@ -125,14 +125,14 @@ describe('a 🔒 ware in one window', () => {
 
 describe('🛒 Shop… in every round', () => {
   it('the buyer: the selected player, else the round’s own (the party’s, whose turn), else the picker, else the first', () => {
-    const { session } = setup();
-    expect(defaultBuyer(session, ['b'], 'a')).toBe('b');
-    expect(defaultBuyer(session, [], 'b')).toBe('b');
+    const { game, session } = setup();
+    expect(defaultBuyer(game, session, ['b'], 'a')).toBe('b');
+    expect(defaultBuyer(game, session, [], 'b')).toBe('b');
     session.currentPickerId = 'b';
-    expect(defaultBuyer(session, [])).toBe('b');
-    expect(defaultBuyer(session, ['gone'], 'gone')).toBe('b');
+    expect(defaultBuyer(game, session, [])).toBe('b');
+    expect(defaultBuyer(game, session, ['gone'], 'gone')).toBe('b');
     session.currentPickerId = undefined;
-    expect(defaultBuyer(session, [])).toBe('a');
+    expect(defaultBuyer(game, session, [])).toBe('a');
   });
 
   it('opens the shop on the stage for that buyer (a shop that’s gone: nothing)', () => {

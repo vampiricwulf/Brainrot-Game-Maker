@@ -180,6 +180,24 @@ describe('who “the party” is', () => {
     expect(targets(ctx, 'party')).toEqual(['a']);
   });
 
+  it('“Whoever’s up” (stored as picker) is whose turn it is in a board game, with or without the board’s state', () => {
+    const { session, bs, ctx } = board();
+    session.phase = 'boardgame';
+    session.currentRound = 0;
+    // (A hidden picker left over from a board doesn't count here.)
+    session.currentPickerId = 'a';
+    bs.turn = bs.order.indexOf('b');
+    expect(targets(ctx, 'picker')).toEqual(['b']);
+    expect(targets({ ...ctx, bs: undefined, board: undefined }, 'picker')).toEqual(['b']);
+    // (The party is unchanged: the button's player, else the turn.)
+    expect(targets({ ...ctx, chosen: ['a'] }, 'party')).toEqual(['a']);
+    // On a board it's the picker; nobody up: nobody.
+    session.phase = 'board';
+    expect(targets(ctx, 'picker')).toEqual(['a']);
+    session.currentPickerId = undefined;
+    expect(targets(ctx, 'picker')).toEqual([]);
+  });
+
   it('moving everyone keeps the mover’s last move (their landing buttons) and the board otherwise as it was', () => {
     const { round, bs, ctx } = board();
     // Ann moved and landed; then one of her landing buttons moves everyone 2 spaces.

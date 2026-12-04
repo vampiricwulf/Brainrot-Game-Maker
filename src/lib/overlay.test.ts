@@ -521,15 +521,15 @@ describe('a score card: who it’s for is the game screen’s, and one function 
   });
 
   it('is for the picker until the spin is tagged for someone, then for them, until the host picks', () => {
-    const { session, live, card } = landed();
-    expect(scoreDraft(live, session, card)).toEqual({ targets: ['a'] });
+    const { game, session, live, card } = landed();
+    expect(scoreDraft(live, game, session, card)).toEqual({ targets: ['a'] });
     session.rollLog!.at(-1)!.playerIds = ['b', 'c'];
-    expect(scoreDraft(live, session, card).targets).toEqual(['b', 'c']);
-    draftPick(live, session, card, 'c');
-    expect(scoreDraft(live, session, card).targets).toEqual(['b']);
+    expect(scoreDraft(live, game, session, card).targets).toEqual(['b', 'c']);
+    draftPick(live, game, session, card, 'c');
+    expect(scoreDraft(live, game, session, card).targets).toEqual(['b']);
     // (Tagged again: it stays as the host picked.)
     session.rollLog!.at(-1)!.playerIds = ['a'];
-    expect([scoreDraft(live, session, card).targets, draftDeltas(live, session, card)]).toEqual([['b'], { deltas: { b: 100 }, ready: true }]);
+    expect([scoreDraft(live, game, session, card).targets, draftDeltas(live, game, session, card)]).toEqual([['b'], { deltas: { b: 100 }, ready: true }]);
   });
 
   it('gives it in one step, for the tile its tool is, and an Undo of it brings the card back; Skip sets it aside', () => {
@@ -547,15 +547,15 @@ describe('a score card: who it’s for is the game screen’s, and one function 
   it('a steal waits for who it’s from (that player is never one it’s for); a swap is with one player', () => {
     const { game, session, live, card } = landed({ kind: 'steal', amount: 50 });
     for (const p of session.players) session.scoreLog.push({ id: `s${p.id}`, playerId: p.id, delta: 200, reason: 'x', ts: 1 });
-    expect(draftDeltas(live, session, card).ready).toBe(false);
+    expect(draftDeltas(live, game, session, card).ready).toBe(false);
     expect(applyScoreCard(game, session, live, card.key)).toBeNull();
-    draftPick(live, session, card, 'a', true);
-    expect(scoreDraft(live, session, card)).toEqual({ targets: [], source: 'a' });
-    draftPick(live, session, card, 'b');
-    expect(draftDeltas(live, session, card)).toEqual({ deltas: { a: -50, b: 50 }, ready: true });
+    draftPick(live, game, session, card, 'a', true);
+    expect(scoreDraft(live, game, session, card)).toEqual({ targets: [], source: 'a' });
+    draftPick(live, game, session, card, 'b');
+    expect(draftDeltas(live, game, session, card)).toEqual({ deltas: { a: -50, b: 50 }, ready: true });
     const swap = landed({ kind: 'swapScores' });
-    draftPick(swap.live, swap.session, swap.card, 'b');
-    expect(scoreDraft(swap.live, swap.session, swap.card).targets).toEqual(['b']);
+    draftPick(swap.live, swap.game, swap.session, swap.card, 'b');
+    expect(scoreDraft(swap.live, swap.game, swap.session, swap.card).targets).toEqual(['b']);
   });
 
   it('a 🎯 Pick a player wheel spun with it says who it’s for', () => {

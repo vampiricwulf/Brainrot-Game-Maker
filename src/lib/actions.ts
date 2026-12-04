@@ -24,6 +24,7 @@ import { parseDice } from './tools';
 import { layerLabel } from './layerlabel';
 import { actionProblem, objectsWhere } from './refs';
 import { applyScore, nameList } from './session';
+import { whosUp } from './picker';
 import { activeParty, moveTo, override, partyOn } from './rpg';
 import { addStat, clampStat, logged, setStat, statFields, statValue, holderName, uniqueHolder } from './toolset';
 import { floored, hurts, type ScoreSource } from './rules';
@@ -99,8 +100,12 @@ export function targets(ctx: RunContext, who: Who | undefined): string[] {
       return ctx.st ? (partyOf(ctx)?.members ?? []) : ctx.selected.length ? ctx.selected : all;
     case 'selected':
       return ctx.selected;
-    case 'picker':
-      return ctx.session.currentPickerId ? [ctx.session.currentPickerId] : [];
+    case 'picker': {
+      // Whoever's up (stored as 'picker'): the board's picker, a board game's turn (read from the session, so a wheel
+      // slice's button, which runs without the board's state, aims at the turn too).
+      const up = whosUp(ctx.game, ctx.session);
+      return up ? [up] : [];
+    }
     case 'ask':
       return ctx.chosen?.length ? ctx.chosen : ctx.selected;
   }

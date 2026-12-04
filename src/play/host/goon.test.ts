@@ -1256,7 +1256,7 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
       'Choose in the box ⏎ · close',
     ]);
     // Chosen in the box: one click gives it.
-    draftPick(plain.live, plain.s, scoreCards(plain.o, pc.now)[0], 'c');
+    draftPick(plain.live, plain.g, plain.s, scoreCards(plain.o, pc.now)[0], 'c');
     expect(leftNow(pc, mainStep(pc)!)[0].quick[0].label).toBe('✔ Give Cat +$100 ▶ question');
   });
 

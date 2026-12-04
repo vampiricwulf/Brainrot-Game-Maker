@@ -347,7 +347,7 @@
     <option value="ask">{board ? spacePlayer : askLabel}</option>
     <option value="party">{board ? 'Whoever’s turn it is' : 'The party here'}</option>
     <option value="selected">Selected players</option>
-    <option value="picker">The picker (★)</option>
+    <option value="picker" title="On a board, the ★ picker; in a board game, whose turn it is">Whoever’s up (★ picker, 🎲 turn)</option>
     <option value="all">Everyone</option>
   </select>
 {/snippet}

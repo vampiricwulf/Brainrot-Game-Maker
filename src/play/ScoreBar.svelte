@@ -14,6 +14,7 @@
 </script>
 
 <script lang="ts">
+  import { whosUp } from '../lib/picker';
   import { textOn } from '../lib/colors';
   import { autofit } from '../lib/autofit';
   import { formatPoints, type Game, type Session } from '../lib/model';
@@ -49,7 +50,7 @@
     hint?: string;
     /** The host's copy: right-clicking a plate gives that player's menu. */
     host?: boolean;
-    /** The player lit up instead of the picker (the Final's spotlight; null: nobody). */
+    /** The player lit up instead of whoever's up (the picker, a board game's turn): the Final's spotlight; null: nobody. */
     lit?: string | null;
     /** Players with a ✔ on their plate (their Final wager is in). */
     ticks?: string[];
@@ -66,7 +67,8 @@
     top?: boolean;
   } = $props();
   const sym = $derived(game.settings.currencySymbol);
-  const litId = $derived(lit === undefined ? session.currentPickerId : lit);
+  // (Whoever's up by default: the board's picker, a board game's turn.)
+  const litId = $derived(lit === undefined ? whosUp(game, session) : lit);
   /**
    * The game's and opponents' tokens on the plates (🏦 Pot, The Boss: HP): a plate each after the players', as viewers
    * see them (never a host-only one) and as the show has them (one the host showed on the plates mid-show too). They

@@ -1,7 +1,30 @@
 // Who picks the next tile (Forge Phase 1): a board round's picker policy, the seat order, and who picks once a clue
 // closes. Pure functions over Game and Session, unit-tested in picker.test.ts; play asks here (nothing else decides).
 import type { MenuEntry } from './menustate.svelte';
-import type { Game, Id, PickerPolicy, Session } from './model';
+import { isBoardGame, type Game, type Id, type PickerPolicy, type Session } from './model';
+
+/** What "up" means in the round being played: the board's pick (the picker), or a board game's turn. */
+export type UpKind = 'pick' | 'turn';
+
+/** A board game's turn while one is played (phase `boardgame`), else the pick: every other round has the game's picker. */
+export function upKind(game: Game, session: Pick<Session, 'phase' | 'currentRound'>): UpKind {
+  return session.phase === 'boardgame' && isBoardGame(game.rounds[session.currentRound]) ? 'turn' : 'pick';
+}
+
+/**
+ * Who's up: the one player whose go it is now. In a board game, whose turn it is (its round's turn order); in every
+ * other round, the picker. Undefined when nobody is (no picker yet), or they left. One read over the two stores, which
+ * stay apart: buttons for "the picker", a wheel's score card, a shop's buyer, the lit plate and the phones' "Your turn!"
+ * all go by it.
+ */
+export function whosUp(game: Game, session: Pick<Session, 'phase' | 'currentRound' | 'players' | 'currentPickerId' | 'boardgames'>): Id | undefined {
+  let id: Id | undefined;
+  if (upKind(game, session) === 'turn') {
+    const bs = session.boardgames?.[game.rounds[session.currentRound]!.id];
+    id = bs?.order[bs.turn];
+  } else id = session.currentPickerId;
+  return id && session.players.some((p) => p.id === id) ? id : undefined;
+}
 
 /**
  * Round `roundIdx`'s picker policy: its own (a board's `picker`), else ⚖ Game rules' Who picks next (`settings.picker`),

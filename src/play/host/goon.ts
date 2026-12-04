@@ -1519,8 +1519,8 @@ function toolItems(c: GoCtx): LeftItem[] {
 function scoreItem(c: GoCtx, card: ScoreCard, to: string, without: string): LeftItem {
   const noun = card.kind === 'dice' ? 'roll' : 'wheel';
   const what = `“${describeAction(card.action, sym(c))}”`;
-  const d = scoreDraft(c.live, c.session, card);
-  const { deltas, ready } = draftDeltas(c.live, c.session, card);
+  const d = scoreDraft(c.live, c.game, c.session, card);
+  const { deltas, ready } = draftDeltas(c.live, c.game, c.session, card);
   const sel = `.play .panel [data-score-card="${card.key}"] button:not(:disabled)`;
   const base = { id: `score:${card.key}`, kind: 'loss' as const, hold: true, anyway: without, focus: sel };
   const box = `the ${card.kind === 'dice' ? 'dice' : 'wheel'}’s box`;

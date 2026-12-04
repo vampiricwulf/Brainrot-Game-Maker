@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { MenuItem } from './menustate.svelte';
 import { migrateGame, newGame, newRound, newSlidesRound, type Game, type PickerPolicy, type Player, type Session } from './model';
-import { awardMovesPicker, firstPicker, nextInTurn, pickerAfterClose, pickerMenu, pickerPolicy, pickerSays, turnOrderOf } from './picker';
+import { ensureBoard, newBoardGameRound } from './boardgame';
+import { newSession } from './session';
+import { awardMovesPicker, firstPicker, nextInTurn, pickerAfterClose, pickerMenu, pickerPolicy, pickerSays, turnOrderOf, upKind, whosUp } from './picker';
 
 const PLAYERS: Player[] = [
   { id: 'a', name: 'Ann', color: '#e6194b', startScore: 0 },
@@ -194,5 +196,52 @@ describe('the ★ picker chip’s menu', () => {
     expect(menu.at(-1)).toEqual({ heading: 'Rule: the picker keeps the pick (⚖ Game rules)' });
     // Alone: nobody to pass to.
     expect(items(game(), { players: [PLAYERS[0]] }).item('⏭ Pass to Ann').disabled).toBe(true);
+  });
+});
+
+describe('who’s up: the board’s picker, a board game’s turn', () => {
+  /** A board, a board game, a slides round and a Final; Ann picks, Bob has the board game's turn. */
+  function show() {
+    const g = game();
+    const bg = newBoardGameRound();
+    g.rounds = [g.rounds[0], bg, newSlidesRound()];
+    g.players = PLAYERS.map(({ id, name, color }) => ({ id, name, color }));
+    const s = newSession(g);
+    s.players = PLAYERS.map((p) => ({ ...p }));
+    const bs = ensureBoard(s, g, bg);
+    bs.order = ['a', 'b', 'c'];
+    bs.turn = 1;
+    s.currentPickerId = 'a';
+    return { g, s, bs };
+  }
+
+  it('on a board (and on a clue) it’s the picker; nobody picking: nobody', () => {
+    const { g, s } = show();
+    for (const phase of ['board', 'clue'] as const) {
+      s.phase = phase;
+      expect([upKind(g, s), whosUp(g, s)]).toEqual(['pick', 'a']);
+    }
+    s.currentPickerId = undefined;
+    expect(whosUp(g, s)).toBeUndefined();
+  });
+
+  it('in a board game it’s whose turn it is, never a picker left over; a player who left is nobody', () => {
+    const { g, s, bs } = show();
+    s.phase = 'boardgame';
+    s.currentRound = 1;
+    expect([upKind(g, s), whosUp(g, s)]).toEqual(['turn', 'b']);
+    s.players = s.players.filter((p) => p.id !== 'b');
+    expect(whosUp(g, s)).toBeUndefined();
+    bs.turn = 2;
+    expect(whosUp(g, s)).toBe('c');
+  });
+
+  it('every other round (slides, an RPG, the Final) keeps the game’s picker', () => {
+    const { g, s } = show();
+    s.currentRound = 2;
+    for (const phase of ['slides', 'rpg', 'final'] as const) {
+      s.phase = phase;
+      expect([upKind(g, s), whosUp(g, s)]).toEqual(['pick', 'a']);
+    }
   });
 });
