@@ -563,7 +563,7 @@ function submitCode(box: HTMLInputElement, err: HTMLElement): void {
 /** The host took this phone's player (its team) out of the game, or put them back (with the seats locked: no way in yet). */
 function outNote(teams: boolean, back: boolean, locked = false): string {
   if (back && locked)
-    return `${teams ? 'Your team is back in the game' : 'The host put you back in the game'}, but the seats are locked: ask the host to unlock them.`;
+    return `${teams ? 'Your team is back in the game' : 'The host put you back in the game'}, but the player list is locked: ask the host to unlock it.`;
   if (back) return teams ? 'Your team is back in the game. Tap it to rejoin.' : 'The host put you back in the game. Tap your name.';
   return teams ? 'Your team left the game. Pick another one.' : 'The host took you out of the game.';
 }
@@ -588,7 +588,7 @@ function onMessage(m: RoomToPhone): void {
                 : 'The host turned teams off. Tap your name.'
               : m.teams
                 ? 'Your place on the team moved to another tab or phone. Tap your team to take it back here.'
-                : 'Your seat moved to another tab or phone. Tap your name to take it back here.',
+                : 'You’re playing on another tab or phone now. Tap your name to play here instead.',
         );
         const kept = m.seats.some((x) => x.id === seatId) && !!m.teams === wasTeams;
         if (!kept) saveSeat(null);
@@ -611,7 +611,7 @@ function onMessage(m: RoomToPhone): void {
       // The host stopped taking new players while this phone was typing a name.
       if (newForm && (!m.allowNew || m.locked)) {
         newForm = false;
-        seatsNote = m.locked ? 'The host has locked the seats.' : "The host isn't taking new players right now.";
+        seatsNote = m.locked ? 'The host has locked the player list.' : "The host isn't taking new players right now.";
       }
       seats = m;
       break;
@@ -710,13 +710,16 @@ function onMessage(m: RoomToPhone): void {
       // Freed: the host gave the seat to the player's other phone (no block: this one can still take it back).
       const [title, text] = m.freed
         ? [
-            'The host freed your seat',
+            'The host freed your name',
             team
               ? 'So you can join from another phone. If that’s this one, pick your team again.'
               : tap('So you can take it on another phone. If that’s this one, tap your name again.'),
           ]
-        : [team ? 'The host took you off the team' : 'The host took your seat back', team ? 'You can pick a team again.' : 'You can pick a seat again.'];
-      notice = { title, text, button: { label: team ? 'Pick a team' : 'Pick a seat', run: () => ((notice = null), render()) } };
+        : [
+            team ? 'The host took you off the team' : 'The host signed this phone out',
+            team ? 'You can pick a team again.' : tap('You can tap your name again.'),
+          ];
+      notice = { title, text, button: { label: team ? 'Pick a team' : 'Pick your name', run: () => ((notice = null), render()) } };
       break;
     }
     case 'closed':
@@ -793,16 +796,16 @@ function denied(reason: DenyReason): void {
   seatsNote = tap(
     {
       taken: wasRejoin
-        ? 'Your seat was given to someone else. Tap your name again.'
-        : 'Someone already has that seat. If it’s you on a new phone, ask the host to free it.',
+        ? 'Someone else has your name now. Tap your name again.'
+        : 'Someone is already playing as that name. If it’s you on a new phone, ask the host to free it.',
       'unknown-seat': "That player isn't in the game any more.",
       rejected: "The host didn't let you in.",
       'no-new': "The host isn't taking new players.",
-      'bad-token': seats?.teams ? 'You’re not on a team any more. Pick your team again.' : 'Your seat was given back. Tap your name again.',
-      locked: 'The host has locked the seats.',
+      'bad-token': seats?.teams ? 'You’re not on a team any more. Pick your team again.' : 'This phone was signed out. Tap your name again.',
+      locked: 'The host has locked the player list.',
       blocked: seats?.teams
         ? 'The host took you off that team. Pick another one, or ask the host.'
-        : 'The host took you off that seat. Pick another one, or ask the host.',
+        : 'The host took you off that name. Pick another, or ask the host.',
       'name-taken': 'A player already has that name. If it’s you, tap it; if not, pick another name.',
       'need-name': seats?.teams ? 'Pick your team, then type your name.' : 'Type a name with letters in it.',
     }[reason] ?? "That didn't work. Try again.",
@@ -829,7 +832,7 @@ function askLeave(e: MouseEvent): void {
 function drawLeave(): void {
   // (A seated phone hears it in its view: the seat list it last saw may be from before the lock, or before an unlock.)
   const locked = view ? !!view.locked : !!seats?.locked;
-  const lock = "The host has locked the seats: you can't get back in until they unlock them.";
+  const lock = 'The host has locked the player list: you can’t get back in until they unlock it.';
   // Teams: this person leaves; the team goes on without them.
   const teams = !!(view?.teams || seats?.teams);
   const name = view?.you?.name ?? '';
@@ -1521,7 +1524,13 @@ function renderSeats(s: SeatsMsg): void {
   const saved = loadSeat();
   // (Every seat taken, nobody new let in, or the seats locked with none of them this phone's: no name here can be
   // tapped, so the heading says why.)
-  $('seats-title').textContent = lockedOut(s) ? 'Seats are locked' : teams ? 'Pick your team' : allTaken ? 'Every seat is taken' : tap('Tap your name');
+  $('seats-title').textContent = lockedOut(s)
+    ? 'The player list is locked'
+    : teams
+      ? 'Pick your team'
+      : allTaken
+        ? 'Every name is taken'
+        : tap('Tap your name');
   const list = $('seat-list');
   // Redrawn only when what it shows changed (a tap on a name mid-redraw would be lost, and the keys' place too); the
   // name the keys were on keeps them.
@@ -1623,24 +1632,16 @@ function renderSeatsRest(s: SeatsMsg): void {
   const teams = !!s.teams;
   $('new-btn').hidden = !s.allowNew || !!s.locked;
   $('host-away').hidden = s.hostHere;
+  const away = hostAwayNote(!s.hostHere, false);
+  if (away) $('host-away').textContent = away;
   // (Every seat taken: what to do, on a line of its own under the heading, then what's on screen.)
   const allTaken = everyTaken(s);
   const free = allTaken ? 'If one is yours on a new phone, ask the host to free it.' : '';
-  $('seats-status').textContent = s.locked ? '🔒 The host has locked the seats.' : [free, s.note ?? ''].filter(Boolean).join('\n');
+  $('seats-status').textContent = s.locked ? '🔒 The host has locked the player list.' : [free, s.note ?? ''].filter(Boolean).join('\n');
   $('seats-note').textContent = seatsNote;
   // (Locked with nothing to tap: the line under the heading says it, said once.)
-  const head = lockedOut(s) ? '' : teams ? 'Pick your team.' : allTaken ? 'Every seat is taken.' : tap('Tap your name.');
-  say(
-    [
-      head,
-      seatsNote,
-      s.locked ? 'The host has locked the seats.' : free,
-      s.locked ? '' : sentences([s.note ?? '']),
-      s.hostHere ? '' : "The host isn't connected right now.",
-    ]
-      .filter(Boolean)
-      .join(' '),
-  );
+  const head = lockedOut(s) ? '' : teams ? 'Pick your team.' : allTaken ? 'Every name is taken.' : tap('Tap your name.');
+  say([head, seatsNote, s.locked ? 'The host has locked the player list.' : free, s.locked ? '' : sentences([s.note ?? '']), away].filter(Boolean).join(' '));
   show('s-seats');
 }
 
@@ -2160,22 +2161,31 @@ function renderFoot(v: PhoneView, sym: string): boolean {
   renderColors(v);
   const hostGone = v.hostHere === false;
   $('host-note').hidden = !hostGone;
-  // How long it's been (a show that has ended looks like one that's paused): the note changes after a minute, then
-  // every minute.
-  clearTimeout(hostAwayTimer);
-  if (!hostGone) hostGoneAt = 0;
-  else {
-    hostGoneAt ||= Date.now();
-    const away = Date.now() - hostGoneAt;
-    $('host-note').textContent = hostAwayLine(away);
-    hostAwayTimer = window.setTimeout(render, away < HOST_AWAY_SAY_MS ? HOST_AWAY_SAY_MS - away : 60_000 - ((away - HOST_AWAY_SAY_MS) % 60_000));
-  }
+  if (hostGone) $('host-note').textContent = hostAwayNote(true);
+  else hostAwayNote(false);
   return hostGone;
 }
 
 /** When this phone heard the host's connection was gone (0: it's here), and the timer that brings the note up to date. */
 let hostGoneAt = 0;
 let hostAwayTimer = 0;
+
+/**
+ * The note while the host's connection is gone (`gone`; '' and the count forgotten once they're here), the same words on
+ * the names screen and the buzzer (lines.ts hostAwayLine; "You're still in" only for a seated phone). How long it's been
+ * (a show that has ended looks like one that's paused): the note changes after a minute, then every minute.
+ */
+function hostAwayNote(gone: boolean, seated = true): string {
+  clearTimeout(hostAwayTimer);
+  if (!gone) {
+    hostGoneAt = 0;
+    return '';
+  }
+  hostGoneAt ||= Date.now();
+  const away = Date.now() - hostGoneAt;
+  hostAwayTimer = window.setTimeout(render, away < HOST_AWAY_SAY_MS ? HOST_AWAY_SAY_MS - away : 60_000 - ((away - HOST_AWAY_SAY_MS) % 60_000));
+  return hostAwayLine(away, seated);
+}
 
 /**
  * This seat's own tokens under the name (PhoneView.sheet, none in a game without them): the line, and Your tokens. On
@@ -3010,7 +3020,7 @@ document.addEventListener('keydown', (e) => {
     if (!e.repeat) escape(e);
     return;
   }
-  // A notice: Enter takes its button (Pick a seat, Join another game) from anywhere on it; Space doesn't. (A button Tab
+  // A notice: Enter takes its button (Pick your name, Join another game) from anywhere on it; Space doesn't. (A button Tab
   // took the keys to takes Enter itself.)
   if (e.key === 'Enter' && !$('s-msg').hidden && !$('msg-btn').hidden && $('overlay').hidden && !(e.target instanceof HTMLButtonElement)) {
     e.preventDefault();

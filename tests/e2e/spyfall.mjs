@@ -483,7 +483,7 @@ try {
   // ---------- Eve's phone joins after the send: no card, only a note; the panel counts her phone ----------
   section('A late phone');
   const eve = await join('Eve');
-  const lateLine = 'A card went to your seat before this phone joined. Ask the host to send it again.';
+  const lateLine = 'A card went to you before this phone joined. Ask the host to send it again.';
   await eve.locator('#cards-late').getByText(lateLine).waitFor();
   assert(
     !(await cardsOn(eve)) && !hadWords('Eve', place) && !hadWords('Eve', SPY_WORDS),

@@ -63,7 +63,7 @@ const QUICK = 'Quick-zqxwv rpg'; // typed in the RPG round
 const QUICK_FILE = 'zqxwv-quick.png'; // a picture put on that quick card: its name must never reach the viewers' windows
 const FOR_DAN = 'Dan-zqxwv only'; // typed in the board-game round
 const SECRETS = ['vqzjx', 'mwkpf', 'zqxwv', 'xqvzk'];
-const LATE = 'A card went to your seat before this phone joined. Ask the host to send it again.';
+const LATE = 'A card went to you before this phone joined. Ask the host to send it again.';
 
 let ids = 0;
 const box = (y) => ({ id: `e${ids++}`, x: 100, y, w: 800, h: 160, rotation: 0, opacity: 1, zIndex: 1 });
@@ -443,7 +443,7 @@ try {
     `the phones list: each player on one line, Free seat and ✕ Kick inside it, nothing scrolling sideways (${JSON.stringify(fit)})`,
   );
   await host.getByRole('button', { name: 'Free seat: Bob’s (moved phone)' }).click();
-  await bob.getByRole('heading', { name: 'The host freed your seat' }).waitFor();
+  await bob.getByRole('heading', { name: 'The host freed your name' }).waitFor();
   assert(!(await cardsOn(bob)), 'Bob’s seat freed: his old phone drops the card');
   await host.getByRole('button', { name: 'Close the phones list' }).click();
   bob = await join('bob2', 'Bob');

@@ -386,7 +386,7 @@ try {
   ann2.on('pageerror', (e) => errors.push(`[ann2] ${e.message}`));
   await ann2.goto(`${base}/${room.code}`);
   await big(ann2).getByText('Ann').waitFor();
-  await ann.locator('main').getByText('Your seat moved to another tab or phone. Tap your name to take it back here.').waitFor();
+  await ann.locator('main').getByText('You’re playing on another tab or phone now. Tap your name to play here instead.').waitFor();
   const annSeat = ann.getByRole('button', { name: /^Ann/ });
   assert(await annSeat.isEnabled(), 'the seat moved to another tab: Ann’s own seat is still tappable here');
   // The first tab's connection blips: back, it doesn't take the seat by itself (only a tap does), so the tab in use
@@ -404,13 +404,13 @@ try {
   );
   // 🔒 Locked, her own seat can still be taken back here: the heading still says to tap it.
   setState({ locked: true });
-  await ann.locator('#seats-status').getByText('The host has locked the seats').waitFor();
+  await ann.locator('#seats-status').getByText('The host has locked the player list').waitFor();
   assert(
     (await ann.getByRole('heading', { name: 'Tap your name', exact: true }).isVisible()) && (await annSeat.isEnabled()),
     '🔒 seats locked: a tab whose seat moved still says “Tap your name” over its own seat (it can take it back)',
   );
   setState({ locked: false, scores: { a: 200, b: 400 } });
-  await ann.locator('#seats-status').getByText('The host has locked the seats').waitFor({ state: 'hidden' });
+  await ann.locator('#seats-status').getByText('The host has locked the player list').waitFor({ state: 'hidden' });
   await annSeat.click();
   await big(ann).getByText('Ann').waitFor();
   assert(true, 'and tapping it takes it back here (with the token: no "taken")');
@@ -421,23 +421,23 @@ try {
   const bobSaved = await bob.evaluate((k) => localStorage.getItem(k), key);
   assert(!!bobSaved && JSON.parse(bobSaved).seatId === 'b', "Bob's phone keeps its seat token");
   host.send({ t: 'kick', seatId: 'b' });
-  await bob.locator('main').getByText('The host took your seat back').waitFor();
-  await bob.getByRole('button', { name: 'Pick a seat' }).click();
+  await bob.locator('main').getByText('The host signed this phone out').waitFor();
+  await bob.getByRole('button', { name: 'Pick your name' }).click();
   await bob.getByRole('heading', { name: 'Tap your name' }).waitFor();
   assert(await bob.getByRole('button', { name: 'Bob' }).isEnabled(), "kicked: Bob's seat is free again");
   // Even a phone that missed the kick (offline) can't come back with the old token: it's told the host took it off the
   // seat straight away (not "Tap your name again", which would be refused too).
   await bob.evaluate(([k, v]) => localStorage.setItem(k, v), [key, bobSaved]);
   await bob.reload();
-  await bob.locator('#seats-note').getByText('The host took you off that seat').waitFor();
+  await bob.locator('#seats-note').getByText('The host took you off that name').waitFor();
   assert(
     (await bob.evaluate((k) => localStorage.getItem(k), key)) === null,
     'the revoked token is refused, saying the host took Bob off that seat (and forgotten)',
   );
   // A kicked phone can't just tap the same name again (a troll with the code from the stream), even after a reload.
   await bob.getByRole('button', { name: 'Bob' }).click();
-  await bob.locator('#seats-note').getByText('The host took you off that seat').waitFor();
-  assert(true, 'kicked: tapping the same name again is refused for a while ("The host took you off that seat…")');
+  await bob.locator('#seats-note').getByText('The host took you off that name').waitFor();
+  assert(true, 'kicked: tapping the same name again is refused for a while ("The host took you off that name…")');
 
   // Mo moves to a new phone (same Wi-Fi: the same address): his seat is taken by his old one, which is gone. The
   // seat says what to do; the host frees it (no block), and the new phone takes it.
@@ -821,7 +821,7 @@ try {
   // The host frees Kim's seat: the notice takes the keys (Space, pressed to buzz, doesn't shut it), and Enter takes its
   // button. Then Esc goes back from the name form and from waiting to be let in, and the arrow keys walk the list.
   host.send({ t: 'kick', seatId: 'k', block: false });
-  await kim.locator('main').getByText('The host freed your seat').waitFor();
+  await kim.locator('main').getByText('The host freed your name').waitFor();
   assert((await kim.locator('#msg-text').innerText()).includes('click your name again'), 'the notice says "click", not "tap"');
   await kim.waitForFunction(() => document.activeElement?.id === 'msg-title');
   await kim.keyboard.press('Space');
@@ -860,13 +860,13 @@ try {
 
   // 🔒 Lock seats: nobody new gets a seat.
   setState({ locked: true });
-  await bob.locator('#seats-status').getByText('The host has locked the seats').waitFor();
+  await bob.locator('#seats-status').getByText('The host has locked the player list').waitFor();
   assert(await bob.getByRole('button', { name: 'Bob' }).isDisabled(), '🔒 seats locked: free seats are greyed out');
   assert(await bob.getByRole('button', { name: "＋ I'm new" }).isHidden(), '🔒 and nobody can ask to join');
   assert(
-    (await bob.getByRole('heading', { name: 'Seats are locked', exact: true }).isVisible()) &&
+    (await bob.getByRole('heading', { name: 'The player list is locked', exact: true }).isVisible()) &&
       !(await bob.locator('#live').innerText()).includes('Tap your name'),
-    '🔒 with no name Bob can tap, the heading says the seats are locked (not “Tap your name”)',
+    '🔒 with no name Bob can tap, the heading says the player list is locked (not “Tap your name”)',
   );
   await shot(bob, 'seats-locked');
   /** What "Not you? Change player" asks Dee now, seated since before the lock (she says no). */
@@ -879,11 +879,11 @@ try {
   };
   /** Waits (up to 10 s) until Dee's "Not you?" asks with (or without) the lock's warning. */
   const deeWarned = async (on) => {
-    return until(async () => (await deeAsks()).includes('locked the seats') === on, { timeout: 10_000, every: 200 });
+    return until(async () => (await deeAsks()).includes('locked the player list') === on, { timeout: 10_000, every: 200 });
   };
-  assert(await deeWarned(true), '🔒 a seated phone’s “Not you?” warns that the seats are locked (she couldn’t get back in)');
+  assert(await deeWarned(true), '🔒 a seated phone’s “Not you?” warns that the player list is locked (she couldn’t get back in)');
   setState({ locked: false });
-  await bob.locator('#seats-status').getByText('The host has locked the seats').waitFor({ state: 'hidden' });
+  await bob.locator('#seats-status').getByText('The host has locked the player list').waitFor({ state: 'hidden' });
   assert(await bob.getByRole('heading', { name: 'Tap your name', exact: true }).isVisible(), 'unlocked: Bob’s heading says to tap his name again');
   assert(await deeWarned(false), 'unlocked: it asks plainly again');
   // Locked, a player taken out and put back (the host's Ctrl+Z, ↩ Restore) can't tap their name: their phone says why.
@@ -892,8 +892,8 @@ try {
   setState({ seats: withDee.filter((x) => x.id !== 'd') });
   await dee.locator('#seats-note').getByText('The host took you out of the game.').waitFor();
   setState({ seats: withDee });
-  await dee.locator('#seats-note').getByText('The host put you back in the game, but the seats are locked: ask the host to unlock them.').waitFor();
-  assert(true, 'put back while the seats are locked: Dee’s phone says to ask the host to unlock them (not “Tap your name” over a greyed name)');
+  await dee.locator('#seats-note').getByText('The host put you back in the game, but the player list is locked: ask the host to unlock it.').waitFor();
+  assert(true, 'put back while the player list is locked: Dee’s phone says to ask the host to unlock it (not “Tap your name” over a greyed name)');
   setState({ locked: false });
   await dee.locator('#seats-note').getByText('The host put you back in the game. Tap your name.').waitFor();
   await dee.getByRole('button', { name: 'Dee', exact: true }).click();
@@ -953,9 +953,9 @@ try {
   await ida.getByRole('heading', { name: 'Tap your name' }).waitFor();
   const away = await ida.locator('#host-away').evaluate((e) => {
     const r = e.getBoundingClientRect();
-    return !e.hidden && r.top >= 0 && r.bottom <= innerHeight + 0.5;
+    return !e.hidden && r.top >= 0 && r.bottom <= innerHeight + 0.5 && e.textContent === 'The host’s connection dropped: waiting for them…';
   });
-  assert(away, "a phone opening the link sees “The host isn't connected right now” on screen");
+  assert(away, 'a phone opening the link sees the same “The host’s connection dropped: waiting for them…” on screen');
   pages.splice(
     pages.findIndex(([, p]) => p === ida),
     1,
@@ -1628,7 +1628,7 @@ try {
     // to free it” on every one.
     const viewer = await phone('viewer');
     await viewer.goto(`${base}/${made.code}`);
-    await viewer.getByRole('heading', { name: 'Every seat is taken', exact: true }).waitFor();
+    await viewer.getByRole('heading', { name: 'Every name is taken', exact: true }).waitFor();
     assert(
       (await viewer.locator('#seats-status').innerText()).split('\n')[0] === 'If one is yours on a new phone, ask the host to free it.' &&
         (await viewer.getByRole('button', { name: 'Ann: Taken', exact: true }).count()) === 1,

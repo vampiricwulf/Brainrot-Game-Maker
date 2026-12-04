@@ -35,11 +35,16 @@ describe('hostAwayLine: the note while the host is gone', () => {
     for (const ms of [0, 5_000, 59_999]) expect(hostAwayLine(ms)).toBe('The host’s connection dropped: waiting for them…');
   });
 
-  it('then how long, in whole minutes (hours past one), and that the seat is kept', () => {
-    expect(hostAwayLine(60_000)).toBe('The host has been away 1 min. Your seat is kept: this page picks up by itself when they’re back.');
+  it('then how long, in whole minutes (hours past one), and that the player is still in', () => {
+    expect(hostAwayLine(60_000)).toBe('The host has been away 1 min. You’re still in: this page picks up by itself when they’re back.');
     expect(hostAwayLine(2 * 60_000 + 59_000)).toContain('away 2 min.');
     expect(hostAwayLine(60 * 60_000)).toContain('away 1 h.');
     expect(hostAwayLine(125 * 60_000)).toContain('away 2 h 5 min.');
+  });
+
+  it('on the names screen the same, without "still in" (the phone plays as nobody yet)', () => {
+    expect(hostAwayLine(5_000, false)).toBe('The host’s connection dropped: waiting for them…');
+    expect(hostAwayLine(3 * 60_000, false)).toBe('The host has been away 3 min. This page picks up by itself when they’re back.');
   });
 });
 

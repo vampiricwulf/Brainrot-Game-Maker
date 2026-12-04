@@ -871,13 +871,13 @@ try {
 
   // ---------- A phone seated after the card went out ----------
   h.send({ t: 'kick', seatId: 'b', block: false });
-  await bob.getByRole('heading', { name: 'The host freed your seat' }).waitFor();
+  await bob.getByRole('heading', { name: 'The host freed your name' }).waitFor();
   assert(!(await bob.locator('.card').count()), 'a phone that loses its seat drops its cards');
   const dee = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }).then((c) => c.newPage());
   dee.on('pageerror', (e) => errors.push(`[dee] ${e.message}`));
   await dee.goto(`${base}/${room.code}`);
   await dee.getByRole('button', { name: 'Bob', exact: true }).click();
-  await dee.locator('#cards-late').getByText('A card went to your seat before this phone joined. Ask the host to send it again.').waitFor();
+  await dee.locator('#cards-late').getByText('A card went to you before this phone joined. Ask the host to send it again.').waitFor();
   assert(
     !(await dee.locator('.card').count()) && (await dee.locator('#buzz').isVisible()),
     'a phone that took the seat after the card went out is told it missed one, and gets nothing of it',

@@ -11,18 +11,19 @@ export function money(n: number, sym: string): string {
   return `${n < 0 ? '−\u2060' : ''}${/^\p{L}+\.?$/u.test(sym.trim()) ? `${pts} ${sym.trim()}` : sym + pts}`;
 }
 
-/** How long the host can be away before the note says how long (and that the seat is kept). */
+/** How long the host can be away before the note says how long (and that the player is still in). */
 export const HOST_AWAY_SAY_MS = 60_000;
 
 /**
- * The note while the host's connection is gone, `ms` after it went: at first that it dropped, then (it may not come
- * back: a closed tab, a show that's over) how long, in whole minutes, and that nothing needs doing.
+ * The note while the host's connection is gone, `ms` after it went, the same on the names screen and the buzzer: at
+ * first that it dropped, then (it may not come back: a closed tab, a show that's over) how long, in whole minutes, and
+ * that nothing needs doing. `seated`: this phone plays as someone (only then does it say they're still in).
  */
-export function hostAwayLine(ms: number): string {
+export function hostAwayLine(ms: number, seated = true): string {
   if (ms < HOST_AWAY_SAY_MS) return 'The host’s connection dropped: waiting for them…';
   const min = Math.floor(ms / 60_000);
   const away = min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`;
-  return `The host has been away ${away}. Your seat is kept: this page picks up by itself when they’re back.`;
+  return `The host has been away ${away}. ${seated ? 'You’re still in: this' : 'This'} page picks up by itself when they’re back.`;
 }
 
 /** A seat's latest result as a phone gets it (PhoneView.verdict): judged right or wrong, or 🏅 placed. */

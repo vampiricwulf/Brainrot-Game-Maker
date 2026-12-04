@@ -188,7 +188,8 @@ describe('a card’s lines', () => {
     expect(cardsLine([{ shared: true }])).toBe('A card the host sent to you and others');
     expect(cardsLine([{ team: true, shared: true }, { team: true }])).toBe('2 cards the host sent to your team and others');
     expect(lateLine(0, false)).toBe('');
-    expect(lateLine(1, false)).toBe('A card went to your seat before this phone joined. Ask the host to send it again.');
+    expect(lateLine(1, false)).toBe('A card went to you before this phone joined. Ask the host to send it again.');
+    expect(lateLine(3, false)).toBe('3 cards went to you before this phone joined. Ask the host to send them again.');
     expect(lateLine(2, true)).toBe('2 cards went to your team before this phone joined. Ask the host to send them again.');
   });
 });
