@@ -170,7 +170,9 @@ describe('the game’s keys: the blue button and the check', () => {
   });
 
   it('name the tile menu’s items as the menu does (▶ Open, not "Open it")', () => {
-    expect(row('Right-click a tile')).toBe('Right-click a tile: ▶ Open, ✓ Mark as played (skip it) without opening it, or ↶ Reopen this tile once it’s used');
+    expect(row('Right-click a tile')).toBe(
+      'Right-click a tile: ▶ Open, ✓ Mark as played (skip it) without opening it, or ↩ Put back on the board once it’s used',
+    );
   });
 
   it('name the windows Enter closes by the buttons that open them', () => {

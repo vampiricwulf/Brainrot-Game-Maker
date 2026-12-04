@@ -31,6 +31,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A question's reward that comes back (Redo, ↷ Restore, ⇄ Give to…) never puts a player past a token's max or gives a second of a one-of-a-kind token: the part that doesn't fit is left out, and the toast says so (25a99ed3).
 - A game made with this version, opened in an older version of the app, keeps its tokens' counts but loses their icons, Spend results and worn looks (25a99ed3).
 - 📜 Log: a single score's **↶ Undo just this score** (and in Scores **↶ Undo** / **↷ Restore**, **↶ Undo all** / **↷ Restore all**) is **✕ Don't count** / **↩ Count again**: it never was an Undo step (`Ctrl+Z` doesn't touch it), and only ↩ Count again brings it back.
+- Every way to play a used tile afresh says **↩ Put back on the board**: a used tile's right-click (it was ↶ Reopen this tile), a 📜 Log row (↶ Reopen tile) and the status line's menu, **↩ Put back on the board… ▾** (↶ Reopen a tile… ▾). The status line's quick **↶ Reopen <tile>**, which opens the clue you closed last just as it was, keeps its name.
 
 ### Fixed
 

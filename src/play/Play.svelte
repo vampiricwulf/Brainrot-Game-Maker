@@ -3499,9 +3499,10 @@
   }
 
   /**
-   * ↶ Reopen a used tile. The status line's quick one (`last`) opens the clue closed last again just as it was, while no
-   * other tile opened since, as a step (Ctrl+Z closes it again): its marks stay its own, so judging it again switches
-   * them, never stacks points. Otherwise (↶ Reopen a tile…, its menu, the 📜 Log) the tile goes back on the board to be
+   * ↶ Reopen or ↩ Put back on the board, a used tile. The status line's quick ↶ Reopen <tile> (`last`) opens the clue
+   * closed last again just as it was, while no other tile opened since, as a step (Ctrl+Z closes it again): its marks
+   * stay its own, so judging it again switches them, never stacks points. Otherwise (↩ Put back on the board… ▾, the
+   * tile's menu, the 📜 Log) the tile goes back on the board to be
    * played afresh: the toast says who keeps points from it, and the panel's strip offers ↶ Take them back.
    */
   function reopenTile(clueId: string, last = false): void {

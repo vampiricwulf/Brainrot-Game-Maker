@@ -46,6 +46,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'The bar’s 🙈 Hide (H) is ⛶ Stage only: your controls go away (H brings them back), so 🙈 means only “viewers stop seeing this”.',
     'One window: 👁 Show secrets in 👥 Players, a hidden object’s 👁 Show, 🤫 Send a card’s 👁 Show, ✎ Edit board’s 👁 Show and 👁 Show its buttons, and the Final’s 👁 are one 🫣 Peek: held to see (👥 Players, the Final’s wagers), or on until its box closes where you type or click behind it (a question button’s Answer has one too). While one is on, the status line’s ⚠ Viewers see this says so.',
     '📜 Log: a score’s ↶ Undo just this score (and in Scores ↶ Undo / ↷ Restore) is ✕ Don’t count / ↩ Count again: Ctrl+Z never touched it, only ↩ Count again brings it back. In Scores its buttons sit side by side.',
+    'Every way to play a used tile afresh is ↩ Put back on the board: a tile’s right-click (it was ↶ Reopen this tile), a 📜 Log row’s (↶ Reopen tile) and the status line’s menu, ↩ Put back on the board… ▾ (↶ Reopen a tile… ▾). The status line’s quick ↶ Reopen <tile>, which opens the clue closed last as it was, keeps its name.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

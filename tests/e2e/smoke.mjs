@@ -1078,7 +1078,7 @@ assert(await isUsed(0), 'tile marked used after returning to board');
 // A used tile can be put back: right-click it on the host's board (its own menu, which says who scored it), then play it again.
 await tile(0).click({ button: 'right', force: true });
 assert((await page.getByRole('menu').innerText()).includes('Player 1 +$350, Player 2 +$350, Player 3 −$200'), 'right-clicking a used tile says who scored it');
-await page.getByRole('menuitem', { name: '↶ Reopen this tile' }).click();
+await page.getByRole('menuitem', { name: '↩ Put back on the board' }).click();
 assert(!(await isUsed(0)), 'its menu puts a used tile back on the board');
 assert((await toastsIn(page).innerText()).includes('Memes $200 is back on the board'), 'reopening says which tile came back');
 await tile(0).click();
@@ -1129,10 +1129,10 @@ await boardIn(page).waitFor();
 assert(!(await isUsed(2)), 'Shift+Esc cancels a clue and keeps its tile playable');
 await page.getByRole('button', { name: /↶ Reopen Category 2/ }).waitFor();
 assert(true, 'the host panel offers to reopen the last tile closed');
-// "↶ Reopen a tile…" is a menu: the arrow keys look through it (nothing is put back until one is picked with Enter), and
+// "↩ Put back on the board… ▾" is a menu: the arrow keys look through it (nothing is put back until one is picked with Enter), and
 // the keys go to the tile put back after, where the arrows, Enter and the shortcuts work. (Focused after a key, as the
 // keyboard would: Enter opens it.)
-const reopenBtn = page.getByRole('button', { name: /Reopen a tile/ });
+const reopenBtn = page.getByRole('button', { name: /Put back on the board…/ });
 await reopenBtn.focus();
 await page.keyboard.press('Enter');
 await page.getByRole('menuitem', { name: 'Memes $200' }).waitFor();
@@ -1144,7 +1144,7 @@ await page.keyboard.press('Enter');
 await page.waitForFunction(() => !document.querySelectorAll('.stage-box .board .tile')[0].classList.contains('used'));
 assert(
   (await isUsed(1)) && (await tile(0).evaluate((b) => b === document.activeElement)),
-  'Enter puts the tile picked back, and only that one; the keys go to that tile (not ↶ Reopen a tile…)',
+  'Enter puts the tile picked back, and only that one; the keys go to that tile (not ↩ Put back on the board…)',
 );
 await page.keyboard.press('1');
 assert((await playerRowsIn(page).nth(0).locator('.sel').getAttribute('aria-pressed')) === 'true', 'number keys work right after reopening from the menu');
@@ -1955,7 +1955,7 @@ await page.getByRole('button', { name: '◀ Back to editor' }).click();
 await page.getByRole('button', { name: 'Resume game' }).click();
 await page.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
 await tile(0).click({ button: 'right', force: true });
-await page.getByRole('menuitem', { name: '↶ Reopen this tile' }).click();
+await page.getByRole('menuitem', { name: '↩ Put back on the board' }).click();
 await tile(0).click();
 await page.locator('.full img').waitFor();
 assert((await page.locator('.full .missing').count()) === 0, 'New keeps the media of the game waiting to be resumed');

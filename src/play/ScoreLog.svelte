@@ -222,7 +222,7 @@
       const fixes = row.state === 'done' ? fixItems(row.events) : [];
       if (fixes.length) items.push({ sep: true }, ...fixes, { sep: true });
       if (row.clueId && onreopen)
-        items.push({ label: '↶ Reopen tile', onclick: () => onreopen(row.clueId!), disabled: !reopen, hint: 'Put this tile back on the board' });
+        items.push({ label: '↩ Put back on the board', onclick: () => onreopen(row.clueId!), disabled: !reopen, hint: 'Put this tile back on the board' });
       if (row.state === 'done')
         items.push({
           label: '✕ Don’t count',
@@ -326,7 +326,7 @@
             {#if reopen || undone(row) || back}
               <span class="acts">
                 {#if reopen}
-                  <button class="small ghost" onclick={() => onreopen?.(reopen)} title="Put this tile back on the board">↶ Reopen tile</button>
+                  <button class="small ghost" onclick={() => onreopen?.(reopen)} title="Put this tile back on the board">↩ Put back on the board</button>
                 {/if}
                 {#if undone(row)}
                   <button class="small" onclick={() => jump(row)} title="Redo {row.steps} step{row.steps === 1 ? '' : 's'}, up to this one"
@@ -450,7 +450,7 @@
             {/if}
           {/if}
           {#if clueId && onreopen && session.used[clueId]}
-            <button class="small ghost reopen" onclick={() => onreopen(clueId)} title="Put this tile back on the board">↶ Reopen tile</button>
+            <button class="small ghost reopen" onclick={() => onreopen(clueId)} title="Put this tile back on the board">↩ Put back on the board</button>
           {/if}
         </div>
       {:else}

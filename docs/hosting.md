@@ -179,8 +179,9 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
    you start says how many there are). Under this rule the Final is risk-free: a wrong one shows **✘ WRONG · $0**.
 4. Press `R` (or the blue **👁 Reveal answer**) to show the answer.
 5. Press **▦ Done ▶ board** to go back. Closed too soon, or a player disputes it? `Ctrl+Z` (or the status line's
-   **↶ Reopen**) opens the clue again just as it was, with its points still its own: judging it again switches a
-   verdict, it never gives points twice.
+   **↶ Reopen <tile>**) opens the clue again just as it was, with its points still its own: judging it again switches a
+   verdict, it never gives points twice. To play a used tile afresh instead, **↩ Put back on the board** (its
+   right-click menu, the status line's **↩ Put back on the board… ▾**, or a 📜 Log row) puts it back on the board.
 
 A video or sound on the slide gets a row in the panel: play and pause (`Space`), seek, mute (`M`) and volume. A YouTube
 video set to Sound only works the same, but viewers never see the video; if they see a speaker or time bar in its

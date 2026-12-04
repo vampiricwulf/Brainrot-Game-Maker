@@ -59,7 +59,7 @@ try {
   await page.keyboard.press('Escape');
   await boardIn(stageBoxIn(page)).waitFor();
   await tile(0).click({ button: 'right', force: true });
-  await page.getByRole('menuitem', { name: /Reopen this tile/ }).click();
+  await page.getByRole('menuitem', { name: /Put back on the board/ }).click();
   await tile(0).click();
   await opened();
   assert((await chip().locator('.mark.wrong').count()) === 0, 'the tile reopened: the earlier ✘ isn’t on the chip');

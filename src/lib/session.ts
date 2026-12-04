@@ -2014,7 +2014,7 @@ function partnerTakers(s: PartnerState): Id[] | null {
   return roles.guesser ? [roles.guesser] : null;
 }
 
-/** Used tiles of a round, in board order (for the host's "Reopen a tile" list). */
+/** Used tiles of a round, in board order (for the host's "↩ Put back on the board… ▾" menu). */
 export function usedTiles(session: Session, game: Game, round = session.currentRound): { id: string; ref: ClueRef }[] {
   const out: { id: string; ref: ClueRef }[] = [];
   const r = game.rounds[round];

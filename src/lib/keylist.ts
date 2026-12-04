@@ -23,7 +23,6 @@ export const RENAMED: [string, string][] = [
   ['↺ Reset slices', '↺ Undo edits'],
   ['✎ Edit deal', '✎ Change it'],
   ['Who was it for?', 'This was for'],
-  ['↶ Reopen this tile', '↶ Put it back on the board'],
   ['👁 Reveal answer', 'Reveal answer ▶'],
   ['💾 Replace “…”…', 'Overwrite “…”'],
   ['🎭 Show who was who', '🎭 Who was who'],
@@ -62,6 +61,10 @@ export const RENAMED: [string, string][] = [
   // (📜 Log: a score's on / off is not an Undo step.)
   ['✕ Don’t count', '↶ Undo just this score'],
   ['↩ Count again', '↷ Restore'],
+  // (Every reopen but the quick ↶ Reopen <tile> puts the tile back on the board to play fresh.)
+  ['↩ Put back on the board', '↶ Reopen this tile'],
+  ['↩ Put back on the board', '↶ Reopen tile'],
+  ['↩ Put back on the board… ▾', '↶ Reopen a tile… ▾'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

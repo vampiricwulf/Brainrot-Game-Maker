@@ -92,7 +92,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'L',
-        'Log: the history (go back to any point), scores and rolls; right-click a row of its 🕘 History: ↶ Undo to here, ↶ Reopen tile, ✕ Don’t count for just that score or redo just that undone score (↩ Count again one turned off)',
+        'Log: the history (go back to any point), scores and rolls; right-click a row of its 🕘 History: ↶ Undo to here, ↩ Put back on the board, ✕ Don’t count for just that score or redo just that undone score (↩ Count again one turned off)',
       ],
       [
         '↓ / ↑ on Go to round',

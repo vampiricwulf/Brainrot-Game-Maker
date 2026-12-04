@@ -636,7 +636,7 @@
   });
   const used = $derived(session.phase === 'board' ? usedTiles(session, game) : []);
   /**
-   * ↶ Reopen (the status line's button, `last`, or a tile picked from ↶ Reopen a tile…): back on the board, and the keys
+   * ↶ Reopen (the status line's button, `last`, or a tile picked from ↩ Put back on the board… ▾): back on the board, and the keys
    * go to that tile, as after ▦ Done ▶ board, so the arrows and Enter go on from it (not the panel's first button). (The
    * status line's opens the clue closed last again as it was, when it can: no tile to go to then.)
    */
@@ -1546,12 +1546,9 @@
           aria-haspopup="menu"
           title="Put a used tile back on the board (or right-click it on the board)"
           onclick={(e) =>
-            dropMenu(e, [
-              { heading: 'Reopen a tile (back on the board)' },
-              ...used.map((t) => ({ label: clueName(game, t.ref), onclick: () => reopenPicked(t.id) })),
-            ])}
+            dropMenu(e, [{ heading: 'Put back on the board' }, ...used.map((t) => ({ label: clueName(game, t.ref), onclick: () => reopenPicked(t.id) }))])}
         >
-          ↶ Reopen a tile… ▾
+          ↩ Put back on the board… ▾
         </button>
       {/if}
     {:else if session.phase === 'clue' && info}

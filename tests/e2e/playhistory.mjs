@@ -146,7 +146,7 @@ try {
   assert(!boardMenu.some((l) => l.endsWith(' · N')), `a board with tiles left: no blue button's step in its menu (${boardMenu.join(' | ')})`);
   await undoItem.click();
   await page.waitForFunction((was) => document.querySelector('.panel .fixed button[title^="Undo"]')?.getAttribute('title') !== was, undoTitle);
-  // At the line's start (the round's name): its middle can be ↶ Reopen a tile…, whose menu would take the keys.
+  // At the line's start (the round's name): its middle can be ↩ Put back on the board… ▾, whose menu would take the keys.
   await statusLineIn(page).click({ position: { x: 4, y: 4 } });
   await page.keyboard.press('Control+Shift+z');
   await page.waitForFunction((was) => document.querySelector('.panel .fixed button[title^="Undo"]')?.getAttribute('title') === was, undoTitle);

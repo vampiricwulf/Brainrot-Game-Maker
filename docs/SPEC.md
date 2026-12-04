@@ -1715,8 +1715,8 @@ there.
    Double's wager, the partner clue, who was answering and who already missed it), so judging it again switches a
    verdict, never stacks points. The status line's quick **↶ Reopen <tile>** does the same for the tile closed last while
    no other tile has opened since and it wasn't put back on the board or marked as played since, as a step `Ctrl+Z`
-   takes back. Otherwise (and from ↶ Reopen a tile…, a used tile's
-   right-click menu or the 📜 Log) the tile goes back on the board to be played afresh: the toast says who keeps points from it ("Jordan keeps +$200") and the panel's strip
+   takes back. Otherwise (**↩ Put back on the board**: from the status line's ↩ Put back on the board… ▾,
+   a used tile's right-click menu or the 📜 Log) the tile goes back on the board to be played afresh: the toast says who keeps points from it ("Jordan keeps +$200") and the panel's strip
    offers ↶ Take them back (📜 Log: ↩ Count again gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
    is a step too, and the status line's quick ↶ Reopen names the tile changed last, played or skipped. By the blue
    button, `N` or a click, with points not given it asks first (＋ Award … ▶ board, or ▦ Done anyway); `Esc` goes at once,

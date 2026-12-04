@@ -165,7 +165,7 @@ export const VERBS = {
   // ---------- A board tile's right-click menu (the keys list names them too) ----------
   tileOpen: { label: '▶ Open' },
   tileSkip: { label: '✓ Mark as played (skip it)' },
-  tileReopen: { label: '↶ Reopen this tile' },
+  tileReopen: { label: '↩ Put back on the board' },
 
   // ---------- A tie at the end (its box; ↩ Back to results from the tiebreaker is FLOW's) ----------
   tiebreakerClue: { label: '❓ Tiebreaker clue' },
