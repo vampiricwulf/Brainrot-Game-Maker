@@ -346,7 +346,7 @@ try {
   await noCards(page, 'paired');
   await page.screenshot({ path: resultsPath('partner-play-paired.png') });
   // A right-click on the stage: the moment's menu, the blue button's Show question ▶ first (N, once only), then the 🤝
-  // box's actions, each with its key (the partner there greyed, not left out), then the box's own, the way out, ↶ Undo
+  // box's actions, each with its key (the partner there greyed, not left out, and without one: 2 does nothing more), then the box's own, the way out, ↶ Undo
   // and ⬛ Be right back. Names only: no card's words.
   await stage('[data-partner-up]').click({ button: 'right' });
   const pairedMenu = await menuLines(page);
@@ -357,7 +357,7 @@ try {
         'Show question ▶ · N',
         '—',
         '↻ Spin again · W',
-        'Make Bob the partner · 2 (off)',
+        'Make Bob the partner (off)',
         'Make Cat the partner · 3',
         'Make Dan the partner · 4',
       ]) &&

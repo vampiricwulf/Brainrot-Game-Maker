@@ -31,7 +31,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 
 | Key | Action |
 |---|---|
-| `1`–`9` | Select player 1–9 |
+| `1`–`9` | Select player 1–9 (on PARTNER UP!: who picked it, then the partner; in the Final's reveals: the spotlight) |
 | `0` | Select everyone or no one |
 | `P` then `1`–`9` | Make that player the picker |
 | `Shift+P` | ⏭ Pass to the next seat: the seat after the picker picks (the last wraps round to the first). On the board it's also in the menu of the ★ chip on the status line ("★ Maya picks"), with ★ another player and 🏁 Roll for it |
@@ -47,7 +47,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | Key | Action |
 |---|---|
 | `T` / `Shift+T` | Start or pause the countdown / 10 more seconds |
-| `D` | Roll the dice again |
+| `D` | 🎲 Roll! (then ↻ Roll again): the dice on screen, or the last dice again (board games: the round's own dice) |
 | `W` | Wheel (on a partner clue: spin for a partner) |
 | `O` | 🏁 Roll-off (on a tie for first, or a buzzer tie) |
 | `S` | 📊 Scoreboard on screen, or off it again (it has no button on the tools row), with 📋 Copy standings |
@@ -56,7 +56,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 
 | Key | Action |
 |---|---|
-| `U` | Open the buzzers (when they open on your key); while someone answers, or once everyone has missed, reset them as `0` does |
+| `U` | Open the buzzers (when they open on your key); while someone answers, or once everyone has missed, reset them as `0` does. Not once the answer is up, nor on a partner clue but for its steal |
 | `0` | During a clue: reset the buzzers |
 
 ## Windows and media
@@ -101,7 +101,7 @@ screen):
 | `J` (RPG) | Full map |
 | `V` (RPG) | Map on screen |
 | `G` (RPG) | Regroup everyone here |
-| `D`, then `Enter` (board game) | Roll, then move (▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back) |
+| `D`, then `Enter` (board game) | Roll, then move (▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back). With a player selected and an amount typed, `Enter` gives them the points |
 | `E` (board game) | ✎ Edit board while you play |
 | Shift+click a space (✎ Edit board, and the editor) | Select several: drag one to move them all, `Delete` deletes them |
 | `Alt`+drag from a space (✎ Edit board, and the editor) | Connect it to the space you let go on (or 🔗 Connect to…) |

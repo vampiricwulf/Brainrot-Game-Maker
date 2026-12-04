@@ -356,7 +356,13 @@ export function nudgePlaced(session: Session, game: Game, key: string, id: strin
  * unlock it to move it (or lock it again), edit it, its place in the stack, its cover, take it off. `edit`: the picture
  * editor; `advanced`: the full editor on its slide (left out in one window: its layers name the files).
  */
-export function placedMenu(session: Session, game: Game, key: string, id: string, run: { edit: () => void; advanced?: () => void }): MenuEntry[] {
+export function placedMenu(
+  session: Session,
+  game: Game,
+  key: string,
+  id: string,
+  run: { edit: () => void; advanced?: () => void; picked?: boolean },
+): MenuEntry[] {
   const f = placedAt(game, key, id);
   if (!f) return [];
   const { el, list } = f;
@@ -390,6 +396,12 @@ export function placedMenu(session: Session, game: Game, key: string, id: string
             ? [{ label: '✕ Take its cover off', onclick: step('Take a picture’s cover off', () => (setCover(el, null), setUncovered(session, id, false))) }]
             : []),
         ]),
-    { label: '🗑 Take it off (this game)', danger: true, onclick: () => deletePlaced(session, game, key, id) },
+    // (Delete does it while it's unlocked and picked, as the stage's own items.)
+    {
+      label: '🗑 Take it off (this game)',
+      ...(loose && run.picked ? { keys: 'Delete' } : {}),
+      danger: true,
+      onclick: () => deletePlaced(session, game, key, id),
+    },
   ];
 }

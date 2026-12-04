@@ -489,7 +489,9 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     session.final = { players: ['a', 'b'], order: ['a', 'b'], wagers: {}, shown: {}, current: 'a' } as unknown as NonNullable<Session['final']>;
     const ann = revealVerbs(session, 'a', act);
     expect(labels(ann)).toEqual(['🔦 Spotlight', 'Show wager', '✔ Right', '✘ Wrong']);
-    expect(ann.map((i) => ('keys' in i ? (i.keys ?? '') : ''))).toEqual(['1', '', '⏎ / C', '⇧⏎ / X']);
+    // (Ann is spotlit already: her number does nothing more, so 🔦 Spotlight shows no key; Bob's shows his.)
+    expect(ann.map((i) => ('keys' in i ? (i.keys ?? '') : ''))).toEqual(['', '', '⏎ / C', '⇧⏎ / X']);
+    expect(revealVerbs(session, 'b', act)[0]).toMatchObject({ label: '🔦 Spotlight', keys: '2' });
     // Each key tag says a key the keys list gives that job (Enter and C right, Shift+Enter and X wrong).
     const final = Object.fromEntries(hostKeys(false).find((g) => g.title === 'Final')!.keys);
     for (const [tag, right] of [

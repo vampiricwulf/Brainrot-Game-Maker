@@ -147,6 +147,7 @@ try {
   // A right-click on the stage: the moment's menu, the blue button's step first, on its own (N: it asks first when
   // something's left, as the blue button does), then the clue's own actions with their keys (no second 👁 Reveal
   // answer), the ways out, then ↶ Undo · ↷ Redo on one line and ⬛ Be right back. Its ⏱️ Start the countdown does what T does.
+  // (▦ Done shows no Esc: before the answer, with no points given, Esc puts the tile back.)
   const clueMenu = await stageMenu({ close: false });
   assert(
     JSON.stringify(clueMenu) ===
@@ -156,7 +157,7 @@ try {
         '—',
         '⏱️ Start the countdown · T',
         '—',
-        '▦ Done ▶ board · Esc',
+        '▦ Done ▶ board',
         '↩ Put back (keep tile) · Shift+Esc',
         '—',
         '🔤 Text here…',

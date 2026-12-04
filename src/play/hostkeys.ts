@@ -91,7 +91,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Right-click the stage',
-        'The moment’s menu: first the blue button’s step (N, asking first as N does), then the moment’s own actions with their keys, what its box adds, the way out, ↶ Undo and ⬛ Be right back. Shift+F10 on the blue button (or a long press) opens it too',
+        'The moment’s menu: first the blue button’s step (N, asking first as N does), then the moment’s own actions with their keys, what its box adds, the way out, ⏱️ Start the countdown (T), ↶ Undo · ↷ Redo and ⬛ Be right back. A key shows on a line only while that key does it. Shift+F10 on the blue button (or a long press) opens it too',
       ],
       [
         'L',
@@ -249,6 +249,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         '🎡 Spin for a partner (1–9: choose one yourself). With nobody marked as its picker yet, the status line asks who picked it: their number first',
       ],
       [
+        '1 – 9 on PARTNER UP!',
+        '★ Who picked it, while nobody is marked yet; then 🤝 the partner, over the wheel (the picker’s own number: they play it alone, when they can be on the wheel; with sides, onto a side, moved on or left out). Not while the wheel turns',
+      ],
+      [
         'Enter on a partner clue',
         'Show the question, send the cards to their phones and start the countdown (📤 Send and start; copy them to anyone without a phone), then ✔ Got it (Shift+Enter: ✘ Missed)',
       ],
@@ -289,7 +293,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['0', 'During a clue: reset the buzzers (↺): nobody is locked out any more, and they open for everyone (Ctrl+Z puts them back as they were, passes too)'],
       [
         'U',
-        'Open the buzzers (🔔 in the buzzers’ row: when they open on your key, after reading the clue; after a right answer, for the rest). While someone answers, or once everyone has missed, U resets them too, as 0 does',
+        'Open the buzzers (🔔 in the buzzers’ row: when they open on your key, after reading the clue; after a right answer, for the rest). While someone answers, or once everyone has missed, U resets them too, as 0 does. Not once the answer is up, nor on a partner clue but for its steal',
       ],
       ['O in a buzzer tie', '🎲 Roll for it (in the buzzers’ row): the tied players roll, and the order they roll in is the order they answer in'],
       [
@@ -359,7 +363,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['D', 'Roll the round’s dice (or spin its wheel): the result fills in the steps'],
       [
         'Enter',
-        'With nobody selected: move the steps, ▶ Move or ⤺ Move back for a minus count (on a one-space board, the only way on); a wrong count, Ctrl+Z puts it back',
+        'Move the steps, ▶ Move or ⤺ Move back for a minus count (on a one-space board, the only way on); a wrong count, Ctrl+Z puts it back. With a player selected and an amount typed, it gives them the points; with a space’s question up, it judges whoever answered, as on a clue',
       ],
       [
         'N / Shift+N',

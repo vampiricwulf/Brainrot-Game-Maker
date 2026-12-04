@@ -193,7 +193,7 @@ try {
   await stage.locator('.slide-area [data-el="e1"]').click({ button: 'right' });
   const slideMenu = await menuLines(page);
   assert(
-    slideMenu[0] === '# 🖼️ A picture on the slide' && slideMenu.includes('👁 Reveal answer · N') && slideMenu.includes('▦ Done ▶ board · Esc'),
+    slideMenu[0] === '# 🖼️ A picture on the slide' && slideMenu.includes('👁 Reveal answer · N') && slideMenu.includes('▦ Done ▶ board'),
     'the picture’s group, then the clue’s own (Reveal answer, Done)',
   );
   assert(

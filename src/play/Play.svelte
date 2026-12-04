@@ -4830,7 +4830,11 @@
   function placedEntries(id: string): MenuEntry[] {
     const key = momentKey;
     if (!key) return [];
+    // (Unlocked, the right-click picks it, as a stage item's does: Delete takes it off, as its line says.)
+    const loose = looseNow.some((x) => x.id === id);
+    if (loose) stageSel.id = id;
     return placedMenu(session, game, key, id, {
+      picked: loose,
       edit: () => editPlaced(id),
       // (In one window the full editor's layers would name the slide's files, on stream: the picture editor only.)
       advanced: dual ? () => (itemsEdit = { key, placed: true }) : undefined,
@@ -5085,7 +5089,8 @@
             return {
               id: `side:${p.id}`,
               label: sideMoveLabel(s, p.id, p.name, pickerName),
-              keys: n && n <= 9 ? String(n) : undefined,
+              // (Their number while it does this: not while the wheel turns.)
+              keys: n && n <= 9 && !going ? String(n) : undefined,
               disabled: going,
               onclick: () => partnerNumber(n),
             };
@@ -5118,7 +5123,8 @@
         return {
           id: `partner:${p.id}`,
           label: p.id === s.pickerId ? `${p.name} plays it alone (Solo)` : `Make ${p.name} the partner`,
-          keys: n && n <= 9 ? String(n) : undefined,
+          // (Their number while it does this: not while the wheel turns, nor for the partner already.)
+          keys: n && n <= 9 && !going && s.partnerId !== p.id ? String(n) : undefined,
           disabled: going || s.partnerId === p.id,
           onclick: () => partnerNumber(n),
         };
@@ -5164,15 +5170,27 @@
     return { heading, steps, exits: [doneItem(), putBackItem('Shift+Esc')] };
   }
 
-  /** ▦ Done ▶ board as a way out (while the blue button is still 👁 Reveal answer or a slide): it asks as the blue one would. */
+  /**
+   * ▦ Done ▶ board as a way out (while the blue button is still 👁 Reveal answer or a slide): it asks as the blue one would.
+   * Esc's tag only while Esc does this (escClue): before the answer, with no points given, Esc puts the tile back.
+   */
   function doneItem(): StageItem {
+    const esc = escIsDone();
     return {
       id: 'done',
       label: VERBS.done.label,
-      keys: 'Esc',
-      hint: 'Back to the board, the tile used (asking first when something’s left: Esc closes at once)',
+      ...(esc ? { keys: 'Esc' } : {}),
+      hint: `Back to the board, the tile used (asking first when something’s left${esc ? ': Esc closes at once' : ''})`,
       onclick: () => doneSkip('menu'),
     };
+  }
+
+  /** Esc now closes the clue, its tile used (escClue's back()), and not something before it or ↩ Put back's job. */
+  function escIsDone(): boolean {
+    const id = info?.clue.id;
+    if (session.phase !== 'clue' || !id || !session.currentClue) return false;
+    if (app.live.coverCode || showLog || app.live.overlay || session.deal?.shown || boxNext.on || rpgObject || bgSpace) return false;
+    return !ownPlayers(session)?.setup && (session.revealed || clueScored(session, id));
   }
 
   /**

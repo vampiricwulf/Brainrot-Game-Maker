@@ -132,7 +132,14 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
   return [
     { heading: p.name },
     ...(verbs.length ? [...verbs, { sep: true as const }] : []),
-    { label: h.selected.includes(id) ? 'Deselect' : 'Select', disabled: !awardOpen(session), keys: key, onclick: () => h.toggle(id) },
+    // (Their number only where it selects: on PARTNER UP! it says who picked it or the partner, in the Final's reveals it
+    // spotlights, and those lines show it.)
+    {
+      label: h.selected.includes(id) ? 'Deselect' : 'Select',
+      disabled: !awardOpen(session),
+      keys: numberSelects(session) ? key : undefined,
+      onclick: () => h.toggle(id),
+    },
     ...(phase === 'board' || phase === 'clue'
       ? [
           {
@@ -193,6 +200,15 @@ function removeItem(h: PlayerMenuHost, id: string): MenuEntry {
 }
 
 // ---------- This moment's verbs (each box's own actions, for one player) ----------
+
+/**
+ * A player's number selects them now (as the keys do): not on PARTNER UP!, where it marks who picked it, then the
+ * partner, nor in the Final's reveals, where it spotlights them.
+ */
+export function numberSelects(session: Pick<Session, 'phase' | 'partner' | 'finalStep' | 'final'>): boolean {
+  if (session.phase === 'clue' && session.partner?.stage === 'pick') return false;
+  return !(session.phase === 'final' && session.finalStep === 'reveal' && session.final);
+}
 
 /** Their number key (the first nine), as on their chip. */
 const numberOf = (session: Pick<Session, 'players'>, id: string): string | undefined => {
@@ -318,7 +334,8 @@ export function revealVerbs(
   const out = plays ? {} : { hint: `${playerName(session, id)} sits out this Final` };
   const now = f.current === id;
   return [
-    { label: '🔦 Spotlight', disabled: !plays || now, ...out, ...(plays ? { keys: numberOf(session, id) } : {}), onclick: () => a.spotlight(id) },
+    // (Their number while it would move the spotlight to them: not once it's on them.)
+    { label: '🔦 Spotlight', disabled: !plays || now, ...out, ...(plays && !now ? { keys: numberOf(session, id) } : {}), onclick: () => a.spotlight(id) },
     ...(f.answers ? [{ label: 'Show answer', disabled: !plays || !typedAnswer(f, id) || !!f.answerShown?.[id], ...out, onclick: () => a.showAnswer(id) }] : []),
     { label: 'Show wager', disabled: !plays || !!f.shown[id], ...out, onclick: () => a.showWager(id) },
     { label: '✔ Right', disabled: !plays, ...out, ...(now ? { keys: '⏎ / C' } : {}), onclick: () => a.judge(id, true) },
