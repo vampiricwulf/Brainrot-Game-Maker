@@ -60,6 +60,11 @@ describe('rounds between games', () => {
     expect(targets.some((x) => x.do === 'hide' && x.space === copySpace)).toBe(true);
     for (const x of targets.filter((t) => (t.do === 'reveal' && t.item === copyItem) || (t.do === 'hide' && t.space === copySpace)))
       expect(actionProblem(b, x)).toBeNull();
+    // Pasted again: that copy's wheel aims at its own item too.
+    const r3 = addBundledRound(b, bundleRound(a, r));
+    const item3 = isBoard(r3) ? r3.categories[0].clues[0].questionSlide.elements.find((e) => e.cover)!.id : '';
+    const wheel3 = b.wheels.find((x) => isBoard(r3) && x.id === r3.categories[0].clues[0].wheelId)!;
+    expect(wheel3.segments[0].actions).toEqual([{ id: 'i', do: 'reveal', item: item3 }]);
     // Pasted into its own game: the game's wheel keeps the original's.
     addBundledRound(a, bundleRound(a, r));
     expect(a.wheels).toHaveLength(1);

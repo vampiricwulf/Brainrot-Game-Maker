@@ -1559,6 +1559,8 @@ async function hiddenLooks() {
                       { secret: true, cover: { look: 'card' } },
                     ),
                     shape('el_mist', 'Mist chest', 1300, 200, { class: 'interactable' }, { secret: true, cover: { look: 'blur' } }),
+                    // (Ann and Bob arrive well clear of both, so neither is under a click on them.)
+                    shape('el_spawn', 'Arrival point', 860, 760, { class: 'spawn' }),
                   ],
                 },
               },
@@ -1649,6 +1651,8 @@ async function hiddenLooks() {
     const showNext = diceBox.getByRole('button', { name: 'Show the next hidden thing', exact: true });
     await showNext.waitFor({ timeout: 10000 });
     await showNext.click();
+    await p.keyboard.press('Escape');
+    await diceBox.waitFor({ state: 'detached' });
     await until(async () => (await hereSays()).includes('👁 Secret Assassin'), 'a dice face’s Show the next hidden thing showed card 1');
     assert((await hereSays()).includes('🙈 Hidden object 2'), `and only card 1 (${await hereSays()})`);
     await until(async () => (await rpg.locator('.cover-card').count()) === 0, 'viewers see it, not its card');
