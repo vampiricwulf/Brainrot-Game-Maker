@@ -99,6 +99,7 @@ import {
   askedSlide,
   askedUp,
   askTag,
+  tbTag,
 } from './session';
 
 export interface BuzzState {
@@ -224,11 +225,26 @@ export function buzzFromRoom(b: BuzzState, roomArmId: number): BuzzState {
  * A tile opened: nobody is locked out; the buzzers open now, or (`armNow` false) once the host opens them (`armAt`
  * notes the opening it started on). Its passes start now (`now`: the time).
  */
-export function buzzClueOpened(b: BuzzState, armNow: boolean, now = Date.now()): BuzzState {
+export function buzzClueOpened(b: BuzzState, armNow: boolean, now = Date.now(), out: Id[] = []): BuzzState {
+  // (`out`: who isn't in this question at all, locked out from the start: the tiebreaker's untied players.)
   return armNow
-    ? { phase: 'armed', armId: b.armId + 1, answering: null, lockedOut: [], passAt: now }
-    : { phase: 'closed', armId: b.armId, answering: null, lockedOut: [], armAt: b.armId, passAt: now };
+    ? { phase: 'armed', armId: b.armId + 1, answering: null, lockedOut: [...out], passAt: now }
+    : { phase: 'closed', armId: b.armId, answering: null, lockedOut: [...out], armAt: b.armId, passAt: now };
 }
+
+/**
+ * The players who can't buzz on the tiebreaker at all: everyone not tied for first (their phones are locked out from
+ * the start, through U, 0 and every miss). Empty off the tiebreaker.
+ */
+export function tiebreakOut(session: Session): Id[] {
+  if (session.phase !== 'tiebreaker') return [];
+  const tied = tiedForFirst(session).map((p) => p.id);
+  return session.players.filter((p) => !tied.includes(p.id)).map((p) => p.id);
+}
+
+/** The question the buzzers are for has its answer on screen: an open clue's, or the tiebreaker's. */
+export const buzzAnswerUp = (session: Pick<Session, 'phase' | 'revealed' | 'tiebreakerRevealed'>): boolean =>
+  session.phase === 'tiebreaker' ? !!session.tiebreakerRevealed : session.phase === 'clue' && session.revealed;
 
 /**
  * The host opens the buzzers (U) and hasn't on this clue: closed since it opened, never armed, nobody answered (a pick by
@@ -388,14 +404,16 @@ export function phoneStatus(
     case 'slides':
       return round ? { text: roundName(round, session.currentRound) } : null;
     case 'tiebreaker': {
-      // Nobody buzzes on it (the host picks the winner): the phones grey their button and say so.
-      if (!room.cards) return { text: 'Tiebreaker!' };
-      const tied = tiedForFirst(session).map((p) => p.id);
+      // The tied players buzz in (their buzzers open as on any clue); everyone else's phone says who is tied. (A room
+      // from before takes one line.)
+      const tied = tiedForFirst(session);
+      if (!room.cards || tied.length < 2) return { text: 'Tiebreaker!' };
       return {
         text: 'Tiebreaker!',
-        off: true,
-        sub: `The tied ${teamsOn(game.settings) ? 'teams' : 'players'} answer out loud`,
-        ...(tied.length ? { seats: tied, seatsText: 'Tiebreaker!', seatsSub: 'Answer out loud: the host picks the winner' } : {}),
+        sub: clip(`${nameList(tied.map((p) => p.name))} are tied for first`, 120),
+        seats: tied.map((p) => p.id),
+        seatsText: 'Tiebreaker!',
+        seatsSub: 'Buzz when it lights up',
       };
     }
     case 'end':
@@ -1235,6 +1253,26 @@ export function seatResults(game: Game, session: Session, since = 0, extra?: (id
       if (e) offer(id, { kind: 'question', ...v, key: ruling(e) }, e.ts);
     }
   }
+  // The tiebreaker: each tied player marked ✘ on this play (a 0 mark, tb:<tbAt>), and its winner once crowned (no score
+  // event: their 🏆), newest of all, so a winner marked wrong before reads as the winner.
+  if (session.phase === 'tiebreaker') {
+    const tag = tbTag(session);
+    const since = session.tbAt ?? 0;
+    for (const [id, v] of Object.entries(lastVerdicts(session, tag, since))) {
+      const e = lastMark(session, tag, id, since);
+      if (e) offer(id, { kind: 'tiebreak', ...v, key: ruling(e) }, e.ts);
+    }
+    const won = session.rollOffWinner;
+    if (
+      won &&
+      session.tiebreakClue &&
+      tiebreakHolds(
+        session,
+        tiedForFirst(session).map((p) => p.id),
+      )
+    )
+      offer(won, { kind: 'tiebreak', right: true, delta: 0, key: `${tag}:won:${won}` }, Number.MAX_SAFE_INTEGER);
+  }
   // A Daily Double: its player, once judged on this play of the tile (the points are on stream then, the wager or not).
   const dd = session.dd;
   if (clue && dd?.stage === 'question' && dd.playerId) {
@@ -1277,7 +1315,8 @@ export function seatResults(game: Game, session: Session, since = 0, extra?: (id
   }
   if (extra)
     for (const id of Object.keys(out)) {
-      const more = extra(id, at[id]);
+      // (The tiebreaker's winner: crowned with no score event, so nothing changed on their plate with it.)
+      const more = at[id] < Number.MAX_SAFE_INTEGER ? extra(id, at[id]) : [];
       if (more.length) out[id] = { ...out[id], extra: more };
     }
   return Object.keys(out).length ? out : null;
@@ -1343,6 +1382,11 @@ export function hostState(
     cover?: string | null;
     /** Each seat's own tokens and stats (phonesheet.ts sheetsFor), only for a room that takes them. */
     sheets?: Record<Id, SheetRow[]> | null;
+    /**
+     * The seats not in the question on now (HostState.notIn: the tiebreaker's untied players), only for a room that
+     * takes results: their phones say "You’re not in this one", not that they had their go.
+     */
+    notIn?: Id[] | null;
   } = {},
 ): HostState {
   // A Daily Double keeps the buzzers out, but while its wager is asked for (or locked, the question up) the phones get
@@ -1356,6 +1400,8 @@ export function hostState(
   // A ✍ question pop-up's question goes along with its answers: who asked it (a secret space quietly) and its worth.
   const typedAsk = extra.answers ? askedTyped(session) : null;
   const asked = typedAsk && extra.answers?.id === answerRoundId(session, askTag(typedAsk)) ? typedAsk : null;
+  // The tiebreaker's question goes along while its buzzers are out (the tied buzz in on it).
+  const tb = session.phase === 'tiebreaker' && b.phase !== 'lobby' ? game.tiebreaker : null;
   const seats = session.players.map((p) => ({ id: p.id, name: clip(p.name.trim(), SEAT_NAME_MAX), color: p.color }));
   const shownSlide =
     session.phase === 'clue' && session.revealed
@@ -1364,7 +1410,9 @@ export function hostState(
         ? shownFinal(session, game)?.answerSlide
         : asked?.revealed
           ? asked.q.answerSlide
-          : undefined;
+          : tb && session.tiebreakerRevealed
+            ? tb.answerSlide
+            : undefined;
   const shown = shownSlide ? questionText(shownSlide, session.reveals) : '';
   // Under ⬛ Be right back: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.
   const held = !!extra.held && (b.phase !== 'lobby' || !!extra.answers?.open || !!extra.wager?.open);
@@ -1399,7 +1447,9 @@ export function hostState(
               text: questionText(askedSlide(asked), session.reveals),
               caption: [asked.quiet ?? asked.from, asked.value ? formatPoints(asked.value, game.settings.currencySymbol) : ''].filter(Boolean).join(' · '),
             }
-          : null,
+          : tb
+            ? { text: questionText(shownQuestionSlide(session, tb), session.reveals), caption: 'Tiebreaker' }
+            : null,
     answering: b.phase === 'answering' ? b.answering : null,
     ...(b.phase === 'answering' && b.rollOrder?.length ? { rollOrder: b.rollOrder.filter((id) => seats.some((s) => s.id === id)) } : {}),
     lockedOut: b.phase === 'lobby' ? [] : b.lockedOut.filter((id) => seats.some((s) => s.id === id)),
@@ -1428,7 +1478,7 @@ export function hostState(
         }
       : {}),
     ...(!game.settings.phoneColorsOff && !teamsOn(game.settings) ? { colorPick: true } : {}),
-    ...(info && session.revealed ? { answerShown: true } : {}),
+    ...((info && session.revealed) || (tb && session.tiebreakerRevealed) ? { answerShown: true } : {}),
     // (The answer's words once they're on screen: a clue's revealed, the Final's from its answer on. Never before.)
     ...(shown ? { shownAnswer: shown } : {}),
     // (Players may pass on it: only while its buzzers are out.)
@@ -1446,6 +1496,8 @@ export function hostState(
     ...(extra.results ? { results: Object.fromEntries(Object.entries(extra.results).filter(([id]) => seats.some((x) => x.id === id))) } : {}),
     // (Each seat's own tokens and stats, for the game's seats only; none when no seat has any.)
     ...(sheets ? { sheets } : {}),
+    // (The seats not in this question: the game's seats only.)
+    ...(extra.notIn?.some((id) => seats.some((x) => x.id === id)) ? { notIn: extra.notIn.filter((id) => seats.some((x) => x.id === id)) } : {}),
   };
 }
 

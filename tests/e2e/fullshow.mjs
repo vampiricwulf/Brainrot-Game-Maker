@@ -655,7 +655,18 @@ async function show(how) {
   // (No blue button on the end screen: every way to settle the tie is in its box.)
   await reach('the end screen, no blue button', noMain);
   await click(hostPanelIn(host).locator('[data-tie]').getByRole('button', { name: '❓ Tiebreaker clue' }), 'the tiebreaker clue', mainIs('👁 Reveal answer'));
-  assert((await stageBoxIn(host).locator('.join-badge').count()) === 0, 'no join code on the tiebreaker clue (answered out loud: nobody buzzes)');
+  assert((await stageBoxIn(host).locator('.join-badge').count()) === 0, 'no join code on the tiebreaker clue (its tied players have seats already)');
+  // Phone buzzers: the tied players' phones light up (the buzzers open as the game says: at once here); the third's is
+  // not in it, and can't buzz.
+  const notTied = NAMES.find((x) => !tied.includes(x)) ?? '';
+  for (const name of tied) await phones[name].locator('#buzz-big', { hasText: 'BUZZ!' }).waitFor();
+  await phones[notTied].locator('#buzz-small', { hasText: 'You’re not in this one' }).waitFor();
+  await phones[notTied].locator('#buzz').dispatchEvent('pointerdown');
+  await sleep(500);
+  assert(
+    (await playerRowsIn(host).locator('.sel[aria-pressed="true"]').count()) === 0,
+    `the tied phones read BUZZ!, and ${notTied}’s, not in it, can’t buzz on the tiebreaker`,
+  );
   if (byKeys) {
     await key('r', 'its answer', mainIs('↩ Back to results'));
     await key(String(NAMES.indexOf(winner) + 1), `${winner} picked`, async () => (await playerRowsIn(host).locator('.sel[aria-pressed="true"]').count()) === 1);

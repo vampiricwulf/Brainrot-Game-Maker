@@ -185,6 +185,7 @@
   import {
     answerRoundId,
     askedTyped,
+    buzzAnswerUp,
     buzzArm,
     buzzClueOpened,
     buzzDone,
@@ -199,6 +200,7 @@
     raceGuesses,
     roomCardsFull,
     teamsOn,
+    tiebreakOut,
     whoBuzzed,
     type BuzzState,
   } from '../lib/buzz';
@@ -1637,7 +1639,7 @@
     }
     // The buzzers as they were, for an Undo of this award (and as they are now, for a Redo).
     if (buzzBefore && app.live.buzz && app.live.buzz !== b)
-      buzzSteps.set(batch, { clue: info?.clue.id, before: buzzBefore, after: $state.snapshot(app.live.buzz) as BuzzState });
+      buzzSteps.set(batch, { clue: buzzWhat, before: buzzBefore, after: $state.snapshot(app.live.buzz) as BuzzState });
     // One pop per player, or one for a group ("Everyone +$200"). A switched verdict says what it is now, as their chip
     // in the panel does (✘ −$200 then ✔: "✔ Ann +$200", not the +$400 net that reads as a bigger win), in place of the
     // pop it switches (two pops, ✔ then ✘, side by side at the foot read as two verdicts).
@@ -1919,11 +1921,22 @@
     const tied = tiedForFirst(session).map((p) => p.id);
     if (session.rollOffWinner === id && session.tiebreakClue && tiebreakHolds(session, tied))
       return hint(`${playerName(session, id)} already won the tiebreaker: ↩ Back to results`);
+    // (Phone buzzers: the tied players' buzzers close on the winner, as on a right answer; Ctrl+Z opens them as they were.)
+    const b = buzzing ? app.live.buzz : null;
+    const before = b ? ($state.snapshot(b) as BuzzState) : null;
+    const queue = $state.snapshot(phones.roomQueue) as RoomQueue | null;
+    const last = session.actionLog?.at(-1)?.id;
     logged(session, `${playerName(session, id)} won the tiebreaker clue`, () => {
       session.rollOffWinner = id;
       session.tieAmong = tied;
       session.tiebreakClue = true;
+      if (b) {
+        dropBuzzRoll(b.armId);
+        setBuzz(buzzDone({ ...b, answering: id }));
+      }
     });
+    const step = session.actionLog?.at(-1)?.id;
+    if (before && step && step !== last) resetSteps.set(step, { clue: buzzWhat, before, after: $state.snapshot(app.live.buzz) as BuzzState, queue });
     playCue(app.live, game, 'right');
     stopTimer('right');
     const p = session.players.find((x) => x.id === id);
@@ -2002,9 +2015,11 @@
   );
   /**
    * Buzzer mode, while a clue is open (a Daily Double has its one player, a partner clue its two; a ✍ clue has everyone
-   * answer): players buzz in.
+   * answer): players buzz in. On the tiebreaker too: the tied players only (the others locked out, tiebreakOut).
    */
-  const buzzing = $derived(buzzerOn(game.settings) && session.phase === 'clue' && !ownPlayers(session) && !everyone);
+  const buzzing = $derived(buzzerOn(game.settings) && ((session.phase === 'clue' && !ownPlayers(session) && !everyone) || session.phase === 'tiebreaker'));
+  /** What the buzzers are on, for their Undo steps: the open clue, or this play of the tiebreaker (tb:<tbAt>). */
+  const buzzWhat = $derived(session.phase === 'tiebreaker' ? tbTag(session) : info?.clue.id);
   /** A wheel or dice tile's own tool is still up: its question isn't on screen yet, so nobody buzzes and phones get no text. */
   const toolFirst = $derived(!!info && tileToolUp(app.live, info.clue) && !session.revealed);
   /** The buzzers' state (see buzz.ts). */
@@ -2034,6 +2049,11 @@
   });
   /** A partner clue's steal: the buzzers open for everyone but `out` (the two who missed it), nobody answering. */
   const stealArm = (b: BuzzState, out: string[]): BuzzState => buzzArm({ ...b, answering: null, lockedOut: out }, playerIds());
+  /**
+   * Who stays locked out when the buzzers open afresh (U once everyone missed, 0): a partner clue's steal's two who
+   * played it, the tiebreaker's untied players. Null: nobody.
+   */
+  const fixedOut = (): string[] | null => partnerSteal(session)?.out ?? (session.phase === 'tiebreaker' ? tiebreakOut(session) : null);
   const playerIds = () => session.players.map((p) => p.id);
 
   /**
@@ -2043,15 +2063,18 @@
   const resetSteps = new Map<string, { clue: string | undefined; before: BuzzState; after: BuzzState; queue: RoomQueue | null }>();
   function resetFollow(a: ActionEvent, undone: boolean): void {
     // (A clue closed or opened again by the step: its buzzers come back by themselves, from the clue's saved state.)
-    if (!buzzing || a.closed || a.opened || !(`pass:${openClueKey}` in JSON.parse(a.before))) return;
+    // (The tiebreaker has no passes: its steps are only the reset and the 🏆, kept here as they were.)
+    const tb = session.phase === 'tiebreaker';
+    if (!buzzing || a.closed || a.opened || (!tb && !(`pass:${openClueKey}` in JSON.parse(a.before)))) return;
     const s = resetSteps.get(a.id);
-    if (s && s.clue === info?.clue.id) {
+    if (s && s.clue === buzzWhat) {
       const to = undone ? s.before : s.after;
       setBuzz(to);
       phones.roomQueue = undone ? s.queue : null;
       selected = to.phase === 'answering' && to.answering ? [to.answering] : [];
       return;
     }
+    if (tb) return;
     // (After a reload: the round of passes the step put back, at least.)
     const passAt = session.remote?.buzz?.passAt;
     const { passAt: _was, ...rest } = $state.snapshot(buzz) as BuzzState;
@@ -2063,7 +2086,7 @@
   /** A score step undone or redone: the buzzers follow it, while its clue is still open. */
   function buzzFollow(events: { batchId?: string; id: string }[], undone: boolean): void {
     const s = events.length ? buzzSteps.get(events[0].batchId ?? events[0].id) : undefined;
-    if (!s || !buzzing || s.clue !== info?.clue.id) return;
+    if (!s || !buzzing || s.clue !== buzzWhat) return;
     const to = undone ? s.before : s.after;
     // The phones' queue stays for the same opening (a miss undone and made again passes to the same next in line); one
     // from another opening isn't this one's.
@@ -2143,7 +2166,7 @@
     // would take its decided buzz for this one. Open, it's a new opening; otherwise the latest one.
     const floor = session.remote?.armId ?? 0;
     // The answer is on screen: nobody buzzes any more (a wrong answer then doesn't open them for the rest).
-    if (b.phase === 'armed' && session.phase === 'clue' && session.revealed)
+    if (b.phase === 'armed' && buzzAnswerUp(session))
       b = {
         phase: 'closed',
         armId: Math.max(floor, b.armId - 1),
@@ -2172,7 +2195,8 @@
   // On a wheel or dice tile they start once its own tool closes (its question comes up then).
   let buzzClue: string | null = null;
   $effect(() => {
-    const key = buzzing && !toolFirst ? clueKey(session.currentClue) : null;
+    // (The tiebreaker's: 'tb', so a reload during it keeps who is answering and who missed.)
+    const key = buzzing && !toolFirst ? (session.phase === 'tiebreaker' ? 'tb' : clueKey(session.currentClue)) : null;
     untrack(() => {
       if (key === buzzClue && app.live.buzz) return;
       buzzClue = key;
@@ -2189,19 +2213,24 @@
       const steal = key ? partnerSteal(session) : null;
       // (From the room's latest opening: a 🔔 Test the buzzers on the board took one the buzzers here never had.)
       const from = buzzFromRoom(buzz, session.remote?.armId ?? 0);
-      const next = steal ? stealArm(from, steal.out) : key ? buzzClueOpened(from, game.settings.buzzArm !== 'host') : buzzIdle(from);
+      // (The tiebreaker: by the game's Buzzers open setting, as a clue; everyone not tied locked out from the start.)
+      const next = steal
+        ? stealArm(from, steal.out)
+        : key
+          ? buzzClueOpened(from, game.settings.buzzArm !== 'host', undefined, tiebreakOut(session))
+          : buzzIdle(from);
       phones.clueArmFloor = next.phase === 'armed' ? next.armId - 1 : next.armId;
       setBuzz(next);
     });
   });
   // The answer revealed while the buzzers are open: they close (setBuzz keeps them so).
   $effect(() => {
-    if (buzzing && session.revealed && buzz.phase === 'armed') untrack(() => setBuzz(buzz));
+    if (buzzing && buzzAnswerUp(session) && buzz.phase === 'armed') untrack(() => setBuzz(buzz));
   });
   // The answer hidden again after it closed them with nobody answering: they're just closed, not "answered" (the host
   // panel offers 🔔 Open the buzzers, the phones say Get ready, not Clue over). (A right answer's close names who.)
   $effect(() => {
-    if (buzzing && session.phase === 'clue' && !session.revealed && buzz.phase === 'closed' && buzz.done && !buzz.doneBy)
+    if (buzzing && !buzzAnswerUp(session) && buzz.phase === 'closed' && buzz.done && !buzz.doneBy)
       untrack(() => {
         const { done: _done, doneBy: _by, ...rest } = $state.snapshot(buzz) as BuzzState;
         setBuzz(rest);
@@ -2210,7 +2239,12 @@
   // Outside buzzer mode viewers see who's answering too: the one player selected during a clue. In buzzer mode a player
   // picked (or let go) by hand, a number key or a click in the host panel, answers (or the buzzers open again for the rest).
   $effect(() => {
-    const one = session.phase === 'clue' && !ownPlayers(session) && selected.length === 1 ? selected[0] : null;
+    // (The tiebreaker with phone buzzers: only a tied player picked answers; anyone else's pick is no buzz.)
+    const one =
+      selected.length === 1 &&
+      ((session.phase === 'clue' && !ownPlayers(session)) || (buzzing && session.phase === 'tiebreaker' && !tiebreakOut(session).includes(selected[0])))
+        ? selected[0]
+        : null;
     const none = !selected.length;
     // (A player picked while a wheel or dice tile's tool is up answers once it closes.)
     const on = buzzing && !toolFirst;
@@ -2251,24 +2285,33 @@
     // (A wheel or dice tile with nothing to ask: no question comes once its tool closes. The buzzers' row says the same.)
     if (info && toolOnlyClue(info.clue)) return hint(`Nothing to buzz on: this tile is just its ${info.clue.type === 'dice' ? 'dice' : 'wheel'}`);
     if (toolFirst) return hint(`Close the ${info?.clue.type === 'dice' ? 'dice' : 'wheel'} first: the question isn’t on screen yet`);
-    if (session.revealed) return hint('The answer is showing: the buzzers stay closed');
+    if (buzzAnswerUp(session)) return hint('The answer is showing: the buzzers stay closed');
     // (U resets them, as 0 does, while someone answers and once everyone has missed.)
     if (all || uResets(buzz, playerIds())) {
-      // (A partner clue's steal: open for everyone but the ones who missed it, the two who played it.)
+      // (A partner clue's steal: open for everyone but the ones who missed it, the two who played it. The tiebreaker:
+      // for the tied only.)
       const steal = partnerSteal(session);
-      if (selected.length || buzz.lockedOut.length)
-        toast(steal ? `Buzzers open for everyone but ${nameList(steal.out.map((id) => playerName(session, id)))}` : 'Buzzers open for everyone');
+      const out = fixedOut();
+      const tied = session.phase === 'tiebreaker' ? session.players.filter((p) => !out?.includes(p.id)) : [];
+      if (selected.length || buzz.lockedOut.some((id) => !out?.includes(id)))
+        toast(
+          steal
+            ? `Buzzers open for everyone but ${nameList(steal.out.map((id) => playerName(session, id)))}`
+            : session.phase === 'tiebreaker'
+              ? `Buzzers open for ${nameList(tied.map((p) => p.name))}`
+              : 'Buzzers open for everyone',
+        );
       // One step: Ctrl+Z puts the buzzers back as they were, with the buzz order and the round of passes it ended.
       const before = $state.snapshot(buzz) as BuzzState;
       const queue = $state.snapshot(phones.roomQueue) as RoomQueue | null;
       const last = session.actionLog?.at(-1)?.id;
       logged(session, VERBS.resetBuzzers.label, () => {
         selected = [];
-        setBuzz(steal ? stealArm(buzz, steal.out) : buzzReset(buzz));
+        setBuzz(out ? stealArm(buzz, out) : buzzReset(buzz));
         phones.roomQueue = null;
       });
       const step = session.actionLog?.at(-1)?.id;
-      if (step && step !== last) resetSteps.set(step, { clue: info?.clue.id, before, after: $state.snapshot(app.live.buzz) as BuzzState, queue });
+      if (step && step !== last) resetSteps.set(step, { clue: buzzWhat, before, after: $state.snapshot(app.live.buzz) as BuzzState, queue });
       return;
     }
     if (buzz.phase === 'armed') return;
@@ -6653,6 +6696,11 @@
       case 'u':
         if (partner && !partnerSteal(session)) {
           hint('Nobody buzzes on a partner clue');
+          break;
+        }
+        // (A question pop-up is answered out loud, or typed: the host picks who.)
+        if (!buzzing && askedUp(session)) {
+          hint(`Nobody buzzes on a question pop-up: ${touchScreen.on ? 'tap a player, then ✔ Right' : '1–9 then Enter'}`);
           break;
         }
         // Buzzer mode: open the buzzers (after reading the clue, when the 📱 Phone buzzers card says the host opens them).

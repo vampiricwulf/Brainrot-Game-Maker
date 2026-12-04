@@ -1911,7 +1911,7 @@ function renderBuzz(v: PhoneView): void {
    * This seat's latest result as its two parts: green or red ("✘ Wrong −$200", "✔ Got it! +$200"), or where 🏅 Rank
    * placed it ("🥈 2nd place · +$3"), gold for 1st.
    */
-  const judged = r ? ([verdictClass(r), verdictLine(r, sym)] as const) : null;
+  const judged = r ? ([verdictClass(r), verdictLine(r, sym, team)] as const) : null;
   /** Passing on this clue (an ordinary buzz-in one): the room's, until a press of Pass is in. */
   const pass = v.pass;
   if (passSent && (!pass || pass.id !== passSent.id || !!pass.passed === passSent.on)) {

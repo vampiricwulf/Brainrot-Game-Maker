@@ -38,8 +38,10 @@ type Result = { right?: boolean; delta: number; place?: number; extra?: string[]
  * placed it, "🥈 2nd place · +$3" ("4th place" with no points); then what changed on its plate in the same step, as
  * the stream's pop says it: "✔ Right! +$200 · 🎟 +1". (A word joiner keeps the sign on the amount's line.)
  */
-export function verdictLine(v: Result, sym: string): string {
+export function verdictLine(v: Result, sym: string, team = false): string {
   const more = v.extra?.length ? ` · ${v.extra.join(' · ')}` : '';
+  // (The tiebreaker's winner: crowned, no points.)
+  if (v.kind === 'tiebreak' && v.right) return `🏆 ${team ? 'Your team' : 'You'} won the tiebreaker!${more}`;
   if (v.place) {
     const medal = ['🥇', '🥈', '🥉'][v.place - 1];
     const pts = v.delta ? ` · ${v.delta > 0 ? '+' : '−'}⁠${money(Math.abs(v.delta), sym)}` : '';
@@ -51,6 +53,7 @@ export function verdictLine(v: Result, sym: string): string {
 /** The button's colour for a result: green right, red wrong; a place gold for 1st, green with points, else grey. */
 export function verdictClass(v: Result): 'right' | 'wrong' | 'won' | 'off' {
   if (v.place) return v.place === 1 ? 'won' : v.delta > 0 ? 'right' : 'off';
+  if (v.kind === 'tiebreak' && v.right) return 'won';
   return v.right ? 'right' : 'wrong';
 }
 

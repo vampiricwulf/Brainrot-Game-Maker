@@ -43,6 +43,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Enter` / `Shift+Enter` | What the green and red buttons say: on one player at the clue's value ✔ Right / ✘ Wrong, where the other one switches a verdict already given; otherwise ＋ Give / − Take on top (in the Amount box too) |
 | `C` / `X` | Final reveal: right / wrong (or `Enter` / `Shift+Enter`) |
 | `1`–`9`, then `Enter` / `Shift+Enter` | Tiebreaker: that tied player won (their 🏆) / answered wrong (✘, no points) |
+| `U` / `0` / `O` | Tiebreaker with phone buzzers: open the tied players' buzzers (again once both missed) / reset them / 🏁 Roll-off: who answers among them |
 
 ## Tools and the countdown
 

@@ -111,7 +111,7 @@
   import { app, hint, toast } from '../lib/app.svelte';
   import { dropMenu } from '../lib/menustate.svelte';
   import { buzzerOn, remote, roomHasCards, roomMembers } from '../lib/remote.svelte';
-  import { answerRoundId, teamsOn } from '../lib/buzz';
+  import { answerRoundId, buzzAnswerUp, teamsOn, tiebreakOut } from '../lib/buzz';
   import { usableChoices } from '../lib/choices';
   import { scoresWindow } from '../lib/sync.svelte';
   import { tileToolUp, timerRemaining, toolOverlay } from '../lib/live';
@@ -512,7 +512,10 @@
   const steal = $derived(partner ? partnerSteal(session) : null);
   const scoring = $derived(awardOpen(session));
   // (Off in a copy with no buzzer server, see buzzerOn.)
-  const buzzing = $derived(buzzerOn(game.settings) && session.phase === 'clue' && !own && !everyone);
+  // (The tiebreaker too: the tied players buzz in, the others locked out.)
+  const buzzing = $derived(buzzerOn(game.settings) && ((session.phase === 'clue' && !own && !everyone) || session.phase === 'tiebreaker'));
+  /** Who can't buzz on this question at all (the tiebreaker's untied players): left out of Missed and Everyone missed. */
+  const notInIds = $derived(tiebreakOut(session));
   /**
    * Moments whose rows scroll in the panel's one height (single window, under the stage) in their own way: the results,
    * a roll-off and the tiebreaker clue (the players' chips kept whole first: .keepchips), a board-game round's turns, and
@@ -627,7 +630,7 @@
   // (Who missed and isn't struck out in the buzz order: named once in the row.)
   const lockedNames = $derived(
     (buzz?.lockedOut ?? [])
-      .filter((id) => !inQueue.includes(id))
+      .filter((id) => !inQueue.includes(id) && !notInIds.includes(id))
       .map((id) => session.players.find((p) => p.id === id)?.name)
       .filter(Boolean)
       .join(', '),
@@ -1366,11 +1369,13 @@
    * Someone got the open clue right (the buzzers closed on it, or a ✔ / ＋ Award on it, after a reload too): the answer
    * comes next (🔔 Open the buzzers in the buzzers' row opens them again for the rest).
    */
-  const gotIt = $derived(session.phase === 'clue' && (!!buzz?.done || Object.values(marks).some((m) => m.right)));
+  const gotIt = $derived(
+    (session.phase === 'clue' && (!!buzz?.done || Object.values(marks).some((m) => m.right))) || (session.phase === 'tiebreaker' && !!buzz?.doneBy),
+  );
   /** Buzzer mode: every player has missed this clue (only ↺ Reset lets them buzz again): the answer comes next. */
   const allMissed = $derived(buzzing && session.players.length > 0 && session.players.every((p) => buzz?.lockedOut.includes(p.id)));
   /** The answer is on screen: the buzzers stay closed (🙈 Hide answer lets them open again). */
-  const answerUp = $derived(session.phase === 'clue' && session.revealed);
+  const answerUp = $derived(buzzAnswerUp(session));
   /**
    * The blue button's step (goon.ts), as the main button: its words and key, its tooltip (what it puts on screen, its
    * keys, how to go on without asking, and what's left first). A click goes through the check.
@@ -2300,6 +2305,69 @@
           <button class="ghost" aria-expanded="false" onclick={openAmount} title={amountTip}>{amountFold}</button>
         {/if}
       {/snippet}
+      {#snippet buzzRow()}
+        <!-- Buzzer mode: the first one in answers, the others are locked out until the buzzers open again. The buzzers'
+             own things go together on a row of their own above the Amount row, one height whatever it says (the stage
+             doesn't resize as people buzz or the slides change): how they stand, who buzzed, ⏭ Ann passes, → Next in line,
+             the order, then ↺ Reset at the end. -->
+        <div class="row buzzrow" data-buzzrow>
+          {#if phonesDown && !selected.length && buzz?.phase !== 'answering'}
+            <span class="phones-down" role="status">{phonesDown}</span>
+          {:else if phonesPaused && !selected.length && buzz?.phase !== 'answering'}
+            <span class="phones-down" role="status" data-phones-paused>⏸ Buzzers paused under the cover: phones can’t buzz till it comes off (K)</span>
+          {/if}
+          {#if tieNames}
+            <span class="tie" role="status">Tie: {tieNames}</span>
+            {#if onrolltie}
+              <button class:ring={goon?.ring === 'rolltie'} data-box="rolltie" onclick={onrolltie} title="{VERBS.rollForIt.key}: {VERBS.rollForIt.title}"
+                >{VERBS.rollForIt.label} <kbd aria-hidden="true">{VERBS.rollForIt.key}</kbd></button
+              >
+            {/if}
+            <span class="muted hint">{touchScreen.on ? 'or tap one' : `or pick one (1–${pickN})`}</span>
+          {:else if answerUp && !selected.length}
+            <span class="muted hint">Answer on screen: the buzzers stay closed (🙈 Hide answer to open them again)</span>
+          {:else if allPassed}
+            <span class="passed-all" role="status">Everyone passed: reveal the answer, or ↺ Reset to let them all buzz again</span>
+          {:else if buzz?.phase === 'armed' && !selected.length}
+            <!-- (Once anyone has passed, their names get this hint's room.) -->
+            {#if !phonesDown && !phonesPaused && !passNames}
+              <span class="muted hint">🔔 Buzzers open: the fastest phone answers ({touchScreen.on ? 'or tap a player' : `1–${pickN} picks by hand`})</span>
+            {/if}
+          {:else if buzzClosed && gotIt}
+            <span class="muted hint"
+              >{session.phase === 'tiebreaker'
+                ? '🏆 Won: the buzzers are closed (another 🏆 changes it)'
+                : '✔ Answered: reveal the answer, or 🔔 open the buzzers again'}</span
+            >
+          {:else if buzzClosed && allMissed}
+            <span class="muted hint">Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again</span>
+          {:else if buzz?.phase === 'lobby' && !selected.length}
+            <!-- A wheel or dice tile's own tool is up: its question isn't on screen yet (or it has none: the tool is all). -->
+            <span class="muted hint"
+              >{toolOnly ? `Nothing to buzz on: this tile is just its ${toolName}` : `The buzzers wait for the question (after the ${toolName})`}</span
+            >
+          {:else if buzzClosed}
+            <span class="muted hint">{touchScreen.on ? 'Buzzers closed (tap a player to pick them)' : 'Buzzers closed (number keys still pick)'}</span>
+          {/if}
+          {#if lockedNames}<span class="muted hint">Missed: {lockedNames}</span>{/if}
+          {#if passNames && !allPassed}
+            {@const passText = `Passed ${passedIds.length} of ${session.players.length}: ${passNames}`}
+            <span class="muted hint passed" title={passText}>{passText}</span>
+          {/if}
+          {@render buzzExtra?.()}
+          <span class="spacer"></span>
+          <!-- Closed: they open on U, here (after a right answer, for the rest). -->
+          {#if buzzClosed && !answerUp && !tieNames && !allMissed && !(session.phase === 'tiebreaker' && gotIt)}
+            <button class:ring={goon?.ring === 'buzzers'} data-box="buzzers" onclick={openBuzzers} title={VERBS.openBuzzers.title}
+              >{VERBS.openBuzzers.label} <kbd aria-hidden="true">U</kbd></button
+            >
+          {/if}
+          <!-- (Not while they're put away for the tile's own tool: nobody can buzz yet. Nor with the answer on screen.) -->
+          {#if buzz?.phase !== 'lobby' && !answerUp}
+            <button class="ghost small" onclick={() => onopenbuzzers?.(true)} title={VERBS.resetBuzzers.title}>{VERBS.resetBuzzers.label}</button>
+          {/if}
+        </div>
+      {/snippet}
       <!-- The tiebreaker clue: who won it, the tied players only. One click settles the tie with no points, as ＋ Award
            with 0 does (another 🏆 changes it; Ctrl+Z takes it back). With one of them selected (their number), theirs takes
            Enter while the Amount row is folded. -->
@@ -2322,6 +2390,8 @@
           {/each}
         </div>
       {/if}
+      <!-- (Phone buzzers on the tiebreaker: the tied players' buzzers, under Who won?, whether or not ± Points… is open.) -->
+      {#if buzzing && session.phase === 'tiebreaker' && !showAward}{@render buzzRow()}{/if}
       <!-- The flow row, level with the blue button: in a clue ↩ Put back (keep tile) at its far left, the clue's other flow
            steps at its right end (see flowEnd); the Amount row is it while that's open (below). On PARTNER UP! ↩ Put back
            alone (a Daily Double's splash has its own row for it: the ⭐ box's Wager row, its whole room). -->
@@ -2343,65 +2413,7 @@
         </div>
       {/if}
       {#if showAward}
-        {#if buzzing}
-          <!-- Buzzer mode: the first one in answers, the others are locked out until the buzzers open again. The buzzers'
-               own things go together on a row of their own above the Amount row, one height whatever it says (the stage
-               doesn't resize as people buzz or the slides change): how they stand, who buzzed, ⏭ Ann passes, → Next in line,
-               the order, then ↺ Reset at the end. -->
-          <div class="row buzzrow" data-buzzrow>
-            {#if phonesDown && !selected.length && buzz?.phase !== 'answering'}
-              <span class="phones-down" role="status">{phonesDown}</span>
-            {:else if phonesPaused && !selected.length && buzz?.phase !== 'answering'}
-              <span class="phones-down" role="status" data-phones-paused>⏸ Buzzers paused under the cover: phones can’t buzz till it comes off (K)</span>
-            {/if}
-            {#if tieNames}
-              <span class="tie" role="status">Tie: {tieNames}</span>
-              {#if onrolltie}
-                <button class:ring={goon?.ring === 'rolltie'} data-box="rolltie" onclick={onrolltie} title="{VERBS.rollForIt.key}: {VERBS.rollForIt.title}"
-                  >{VERBS.rollForIt.label} <kbd aria-hidden="true">{VERBS.rollForIt.key}</kbd></button
-                >
-              {/if}
-              <span class="muted hint">{touchScreen.on ? 'or tap one' : `or pick one (1–${pickN})`}</span>
-            {:else if answerUp && !selected.length}
-              <span class="muted hint">Answer on screen: the buzzers stay closed (🙈 Hide answer to open them again)</span>
-            {:else if allPassed}
-              <span class="passed-all" role="status">Everyone passed: reveal the answer, or ↺ Reset to let them all buzz again</span>
-            {:else if buzz?.phase === 'armed' && !selected.length}
-              <!-- (Once anyone has passed, their names get this hint's room.) -->
-              {#if !phonesDown && !phonesPaused && !passNames}
-                <span class="muted hint">🔔 Buzzers open: the fastest phone answers ({touchScreen.on ? 'or tap a player' : `1–${pickN} picks by hand`})</span>
-              {/if}
-            {:else if buzzClosed && gotIt}
-              <span class="muted hint">✔ Answered: reveal the answer, or 🔔 open the buzzers again</span>
-            {:else if buzzClosed && allMissed}
-              <span class="muted hint">Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again</span>
-            {:else if buzz?.phase === 'lobby' && !selected.length}
-              <!-- A wheel or dice tile's own tool is up: its question isn't on screen yet (or it has none: the tool is all). -->
-              <span class="muted hint"
-                >{toolOnly ? `Nothing to buzz on: this tile is just its ${toolName}` : `The buzzers wait for the question (after the ${toolName})`}</span
-              >
-            {:else if buzzClosed}
-              <span class="muted hint">{touchScreen.on ? 'Buzzers closed (tap a player to pick them)' : 'Buzzers closed (number keys still pick)'}</span>
-            {/if}
-            {#if lockedNames}<span class="muted hint">Missed: {lockedNames}</span>{/if}
-            {#if passNames && !allPassed}
-              {@const passText = `Passed ${passedIds.length} of ${session.players.length}: ${passNames}`}
-              <span class="muted hint passed" title={passText}>{passText}</span>
-            {/if}
-            {@render buzzExtra?.()}
-            <span class="spacer"></span>
-            <!-- Closed: they open on U, here (after a right answer, for the rest). -->
-            {#if buzzClosed && !answerUp && !tieNames && !allMissed}
-              <button class:ring={goon?.ring === 'buzzers'} data-box="buzzers" onclick={openBuzzers} title={VERBS.openBuzzers.title}
-                >{VERBS.openBuzzers.label} <kbd aria-hidden="true">U</kbd></button
-              >
-            {/if}
-            <!-- (Not while they're put away for the tile's own tool: nobody can buzz yet. Nor with the answer on screen.) -->
-            {#if buzz?.phase !== 'lobby' && !answerUp}
-              <button class="ghost small" onclick={() => onopenbuzzers?.(true)} title={VERBS.resetBuzzers.title}>{VERBS.resetBuzzers.label}</button>
-            {/if}
-          </div>
-        {/if}
+        {#if buzzing}{@render buzzRow()}{/if}
         {#if rankRow}
           {@render rankSlot()}
         {:else}

@@ -16,6 +16,7 @@ import { overlayDoneAt } from '../../lib/live';
 import { newRoomRemote } from './newroom';
 import { plateDiffs } from '../platediff.svelte';
 import {
+  buzzAnswerUp,
   buzzArm,
   buzzIdle,
   buzzMissed,
@@ -37,6 +38,7 @@ import {
   sendOf,
   SETTING_UP,
   teamsOn,
+  tiebreakOut,
   wagerAsk,
   whoBuzzed,
   type BuzzState,
@@ -310,7 +312,7 @@ export function createPhones(host: PhonesHost) {
    */
   function passOn(b: BuzzState, id: string): string | null {
     // (With the answer on screen nobody else gets a turn: it's no question any more.)
-    const queue = !session.revealed && roomQueue && roomQueue.armId > clueArmFloor ? roomQueue.queue.map((q) => ({ id: q.seatId, by: q.by })) : [];
+    const queue = !buzzAnswerUp(session) && roomQueue && roomQueue.armId > clueArmFloor ? roomQueue.queue.map((q) => ({ id: q.seatId, by: q.by })) : [];
     const after = buzzMissed(
       b,
       id,
@@ -408,6 +410,8 @@ export function createPhones(host: PhonesHost) {
       // results. A room from before gets `held` alone, so its phones say "Paused" only while something waits.)
       cover: app.live.cover && !app.pregame && phonesOn && roomHasResults() ? game.settings.stream?.coverText?.trim() || 'Be right back' : null,
       sheets: sheetsNow,
+      // (The tiebreaker's untied players: "You’re not in this one" on their phones, for a room that passes it on.)
+      notIn: phonesOn && roomHasResults() ? tiebreakOut(session) : null,
     });
     // 🔔 Test the buzzers: the phones' buzzers, getting ready then open, on the practice race's own opening (said to be
     // one: the fastest phone says "You were first!", not "You're answering!").

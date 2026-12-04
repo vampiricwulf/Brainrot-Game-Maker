@@ -345,6 +345,12 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['R', 'Reveal the answer (again: hide it)'],
       ['1 – 9, then Enter', 'The winner, as their 🏆 in the Who won? row does (no points; ± Points… gives some too)'],
       ['1 – 9, then Shift+Enter', 'That tied player answered wrong: ✘ on their chip, no points (their chip’s ✘ and their menu too)'],
+      [
+        'U',
+        'Phone buzzers: open the tied players’ buzzers only (as the game’s Buzzers open setting says: at once, or on U); once both have missed, U opens them again',
+      ],
+      ['0', 'Phone buzzers: reset the tied players’ buzzers (nobody tied locked out); the others never buzz on it'],
+      ['O in a buzzer tie', '🏁 Roll-off: who answers, among the tied players who buzzed at the same moment'],
     ],
   },
   {

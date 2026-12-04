@@ -33,6 +33,9 @@ import {
   unreveal,
   setScore,
   undo,
+  logZero,
+  startTiebreaker,
+  tbTag,
 } from './session';
 import { addCard, setPartner, setPartnerGame, swapParts } from './partner';
 import {
@@ -74,6 +77,7 @@ import {
   whoBuzzed,
   practiceLine,
   practiceRows,
+  tiebreakOut,
 } from './buzz';
 import { CARDS_MAX, cleanSheets, COVER_TEXT_MAX, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES, type HostState } from './buzzproto';
 import { lockSeatsHint, phoneSheet, sheetsFor, sheetsOn } from './phonesheet';
@@ -578,22 +582,70 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(phoneStatus(game, session)).toEqual({ text: 'Race' });
   });
 
-  it('phoneStatus: the tiebreaker clue greys the buttons (the tied players answer out loud)', () => {
+  it('phoneStatus: the tiebreaker: the tied players buzz in, everyone else is told who is tied', () => {
     const { game, session } = setup();
-    // Ann and Bo tied for first (0 each). Nobody buzzes: a room that takes cards greys the phones' button.
+    game.players.push({ id: 'c', name: 'Cy', color: '#0000ff' });
+    session.players.push({ id: 'c', name: 'Cy', color: '#0000ff', startScore: 0 });
+    applyScore(session, game, ['a', 'b'], 200, 'x');
+    // Ann and Bo tied for first ($200 each), Cy not. Nothing greyed: the tied buzz in as on any clue.
     session.phase = 'tiebreaker';
     expect(phoneStatus(game, session, false, { cards: true })).toEqual({
       text: 'Tiebreaker!',
-      off: true,
-      sub: 'The tied players answer out loud',
+      sub: 'Ann & Bo are tied for first',
       seats: ['a', 'b'],
       seatsText: 'Tiebreaker!',
-      seatsSub: 'Answer out loud: the host picks the winner',
+      seatsSub: 'Buzz when it lights up',
     });
-    game.settings.buzzTeams = true;
-    expect(phoneStatus(game, session, false, { cards: true })?.sub).toBe('The tied teams answer out loud');
     // (A room that takes no cards drops those lines: just the words.)
     expect(phoneStatus(game, session)).toEqual({ text: 'Tiebreaker!' });
+  });
+
+  it('the tiebreaker: its question goes to the phones while its buzzers are out, with the seats not in it', () => {
+    const { game, session } = setup();
+    game.tiebreaker = { questionSlide: textSlide('Closest to 100?'), answerSlide: textSlide('97') };
+    session.players.push({ id: 'c', name: 'Cy', color: '#0000ff', startScore: 0 });
+    applyScore(session, game, ['a', 'b'], 200, 'x');
+    session.phase = 'tiebreaker';
+    expect(tiebreakOut(session)).toEqual(['c']);
+    // Opened (by the game's Buzzers open setting): everyone not tied is locked out from the start.
+    const armed = buzzClueOpened(newBuzz(), true, 1, tiebreakOut(session));
+    expect(armed).toMatchObject({ phase: 'armed', lockedOut: ['c'] });
+    expect(buzzClueOpened(newBuzz(), false, 1, ['c'])).toMatchObject({ phase: 'closed', lockedOut: ['c'] });
+    // U arms only the tied (Cy stays out); once both missed, the buzzers close (U resets them for the tied again).
+    expect(buzzArm(buzzClueOpened(newBuzz(), false, 1, ['c']), ['a', 'b', 'c'])).toMatchObject({ phase: 'armed', lockedOut: ['c'] });
+    const missed = buzzMissed(buzzMissed(buzzTake(armed, 'a')!, 'a', ['a', 'b', 'c']), 'b', ['a', 'b', 'c']);
+    expect(missed.phase).toBe('closed');
+    expect(uResets(missed, ['a', 'b', 'c'])).toBe(true);
+    expect(buzzTake(armed, 'c')).toBeNull();
+    const st = hostState(game, session, armed, 0, { notIn: tiebreakOut(session) });
+    expect(st.clue).toEqual({ text: 'Closest to 100?', caption: 'Tiebreaker' });
+    expect(st.lockedOut).toEqual(['c']);
+    expect(st.notIn).toEqual(['c']);
+    expect(JSON.stringify(st)).not.toContain('97');
+    // Its answer once it's on screen; nothing of it with the buzzers put away.
+    session.tiebreakerRevealed = true;
+    expect(hostState(game, session, armed, 0)).toMatchObject({ answerShown: true, shownAnswer: '97' });
+    expect(hostState(game, session, newBuzz(), 0).clue).toBeNull();
+    // (Not in the tiebreaker: nobody is out.)
+    session.phase = 'end';
+    expect(tiebreakOut(session)).toEqual([]);
+    expect(hostState(game, session, newBuzz(), 0, { notIn: [] }).notIn).toBeUndefined();
+  });
+
+  it('the tiebreaker: a tied player marked ✘ has a result of its kind, and its winner “won” it', () => {
+    const { game, session } = setup();
+    applyScore(session, game, ['a', 'b'], 200, 'x');
+    startTiebreaker(session);
+    expect(seatResults(game, session)).toBeNull();
+    logZero(session, ['a'], 'Tiebreaker', tbTag(session), false);
+    expect(seatResults(game, session)).toEqual({ a: { kind: 'tiebreak', right: false, delta: 0, key: expect.any(String) } });
+    session.rollOffWinner = 'b';
+    session.tieAmong = ['a', 'b'];
+    session.tiebreakClue = true;
+    expect(seatResults(game, session, 0, () => ['x'])?.b).toEqual({ kind: 'tiebreak', right: true, delta: 0, key: `${tbTag(session)}:won:b` });
+    // (A play before this one's marks aren't this one's.)
+    session.tbAt = Date.now() + 10_000;
+    expect(seatResults(game, session)?.a).toBeUndefined();
   });
 
   it('phoneView: each phone gets its seat’s place and gap while the game is on (scores are on stream)', () => {

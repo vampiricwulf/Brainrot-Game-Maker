@@ -379,7 +379,10 @@ they're already judged, their points change with it. `Ctrl+Z` undoes it.
 A tie for first isn't called a win on stream until you settle it in the tie box on the results screen:
 
 - **❓ Tiebreaker clue**: play a clue, then click the winner's 🏆 under **Who won?** A tied player who answers wrong gets
-  ✘ on their chip (its ✘, their menu, or their number then `Shift+Enter`), with no points.
+  ✘ on their chip (its ✘, their menu, or their number then `Shift+Enter`), with no points. With phone buzzers the tied
+  players buzz in on their phones: their buzzers open as the game's **Buzzers open** setting says (at once, or on `U`),
+  nobody else's; a wrong answer locks that player out and the other one answers, and once both have missed, `U` opens
+  them again. The other phones say "You’re not in this one", and the winner's "🏆 You won the tiebreaker!".
 - **🏁 Roll-off for the win** (`O`): the roll-off's winner wins.
 - **🏆 Declare co-winners**.
 
@@ -520,6 +523,8 @@ latecomer's phone can be checked mid-show. Opening a tile ends a test that's run
   all buzz again, after a hint, say), and a running countdown stops (`Ctrl+Z` brings it back). Every phone says **Everyone passed** too (a player can still take their pass back; ↺ Reset buzzers puts the phones back to BUZZ!). There's no Pass on ✍ clues, multiple choice, the Final, partner clues (unless 🤝 Make them normal clues is on tonight) or Daily Doubles, nor on a clue
   ticked **🚫 No Pass** in the editor.
 - Buzzes within 0.01 seconds are a tie: **🏁 Roll-off: who answers** (`O`), or pick a player yourself.
+- On the **tiebreaker** only the tied players buzz (`U` and `0` open theirs); everyone else's phone says they're not in
+  this one.
 
 ### Teams
 

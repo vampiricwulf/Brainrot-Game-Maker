@@ -64,6 +64,11 @@ describe('verdictLine: the Final’s verdict on a phone', () => {
     expect(verdictLine({ right: true, delta: 0 }, '$')).toBe('✔ Right!');
     expect(verdictLine({ right: false, delta: 0 }, 'pts')).toBe('✘ Wrong');
     expect(verdictLine({ right: true, delta: 50 }, 'pts')).toBe('✔ Right! +50 pts');
+    // The tiebreaker's winner, in gold; a tied player marked wrong there reads as any miss.
+    expect(line({ kind: 'tiebreak', right: true, delta: 0 }, '$')).toBe('🏆 You won the tiebreaker!');
+    expect(line({ kind: 'tiebreak', right: true, delta: 0 }, '$', true)).toBe('🏆 Your team won the tiebreaker!');
+    expect(verdictClass({ kind: 'tiebreak', right: true, delta: 0 })).toBe('won');
+    expect(line({ kind: 'tiebreak', right: false, delta: 0 }, '$')).toBe('✘ Wrong');
   });
 
   it('a 🏅 place, its medal for the first three, and what changed on the plate in the same step', () => {

@@ -453,7 +453,12 @@
     return r?.flatMap((x) => (byId[x.id] ? [{ p: byId[x.id], out: x.out }] : [])) ?? null;
   });
   // (Not once the answer is on screen: the host picking who gets the points isn't someone answering.)
-  const answering = $derived(session.phase === 'clue' && !own && !session.revealed && live.buzz?.answering ? byId[live.buzz.answering] : undefined);
+  // (The tiebreaker's too: a tied player who buzzed in on their phone, or was picked.)
+  const answering = $derived(
+    ((session.phase === 'clue' && !own && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) && live.buzz?.answering
+      ? byId[live.buzz.answering]
+      : undefined,
+  );
   /**
    * While the countdown, "Ann is answering" or the Daily Double badge is up over a question, the slide moves down into
    * the room under them (a top band), so they never cover its first line. The countdown alone, over a slide with nothing
@@ -591,7 +596,7 @@
    * Phone buzzers: the join code in a corner while the room is open (unless the host turned it off), kept off the board's
    * tiles: on the board it sits at the end of the score bar (none without one); on clue slides and title cards in the
    * bottom-right corner (the caption is bottom-left); not over a Final, RPG or board game round, a Daily Double (only
-   * the player who found it plays it: nobody buzzes), the tiebreaker (answered out loud: nobody buzzes either), a
+   * the player who found it plays it: nobody buzzes), the tiebreaker (its tied players have seats already: the code is for joining), a
    * wheel, dice or roll-off on screen (it showed through their backdrop), or the results.
    */
   const codeSpot = $derived.by((): 'bar' | 'corner' | null => {
@@ -604,7 +609,11 @@
   });
   /** The host just opened the buzzers ("When I press U"): a cue on the clue's slide while they're open. */
   const buzzNow = $derived(
-    !!live.room && game.settings.buzzArm === 'host' && session.phase === 'clue' && !own && !session.revealed && live.buzz?.phase === 'armed' && !live.overlay,
+    !!live.room &&
+      game.settings.buzzArm === 'host' &&
+      ((session.phase === 'clue' && !own && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) &&
+      live.buzz?.phase === 'armed' &&
+      !live.overlay,
   );
   /** Where each text box's words are on the slide shown (a text box's empty frame isn't something the join code would cover). */
   let ink = $state<Ink>({});

@@ -141,6 +141,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Older versions of the app show a carded or blurred RPG object as gone and a blurred space as “?”, and forget what you showed during a show when they resume it (2ddd73c9).
 - In a board game, Next turn ▶ asks first when a 🏅 ranked card was shown and nobody was placed on it, and leaving a round says so too; the check now reads "Scenario 4 shown, no placements given" (it said "uncovered"). In an RPG round the status line notes it while it's pending (02762e47).
 - An older version of the app opening a show saved by this one while a question pop-up was up doesn't show that question.
+- With phone buzzers, the tied players buzz in on the tiebreaker (U opens their buzzers only, or they open at once as ⚖ Rules › Countdown says; 0 resets them, O rolls among them); before, it was answered out loud. A wrong answer locks that player out and the other one answers; once both have missed, U opens them again. The other phones say they're not in this one, and the winner's says “🏆 You won the tiebreaker!” (that line needs the buzzer server deployed again).
 - A question pop-up's points say where they came from in 📜 Log, and its players can be marked ✔ Right / ✘ Wrong as on a clue (one worth nothing too, for its 🎁): its box says what asked it (❓ Riddle cat: question).
 
 ### Fixed

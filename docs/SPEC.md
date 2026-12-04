@@ -1946,7 +1946,15 @@ there.
      then `Enter`, and ＋ Give with 0 do; another 🏆 changes it), and the Amount row folds behind ± Points…
      for points as on any clue. A wrong answer is ✘ Wrong (their number then `Shift+Enter`, their chip's ✘, their
      menu): a 0 mark on their chip, tagged `tb:<tbAt>` in the score log (this play's; an older save's `tb`), which 📜 Log
-     can change to ✔ but never puts back on the board; its ↩ Back to results asks with the same 🏆 while nobody has won it, or
+     can change to ✔ but never puts back on the board; its ↩ Back to results asks with the same 🏆 while nobody has won it.
+     With phone buzzers the tied players buzz in (`buzzing` covers the tiebreaker; its buzzers are `remote.buzz.clue =
+     'tb'` for a reload): they open by the game's "Buzzers open" setting, everyone not tied locked out from the start
+     (`tiebreakOut`) and, with a room that takes results, sent as `notIn` ("You’re not in this one"); `U` arms the tied
+     only, and again once both have missed; `0` resets theirs; `O` rolls among a buzz tie; ✘ Wrong locks the one
+     answering out and the next in the buzz order answers; crowning a winner closes the buzzers (one step with the 🏆).
+     Phones get its question (`clue.caption` "Tiebreaker"), the tied seats "Tiebreaker!" / "Buzz when it lights up", the
+     others "Ann & Bob are tied for first"; each ✘ and the winner are `'tiebreak'` results (the winner's phone: "🏆 You
+     won the tiebreaker!"), or
    - **Tiebreaker roll-off** between only the tied players (§6.6, `O`), or
    - **Declare co-winners**.
    The same tie check runs at the end of the game when Final Jeopardy is off.

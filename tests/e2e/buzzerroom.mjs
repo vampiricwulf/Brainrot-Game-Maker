@@ -1014,6 +1014,76 @@ try {
   );
   setState({ phase: 'lobby', clue: null, done: null, results: undefined });
 
+  // The tiebreaker, three players and two tied (Ann and Dee): the host arms only the two, Bob and Cat locked out and not in it.
+  const scoresWere = hs.scores;
+  const tbStatus = {
+    text: 'Tiebreaker!',
+    sub: 'Ann & Dee are tied for first',
+    seats: ['a', 'd'],
+    seatsText: 'Tiebreaker!',
+    seatsSub: 'Buzz when it lights up',
+  };
+  setState({
+    phase: 'armed',
+    armId: 62,
+    clue: { text: 'Closest to 100?', caption: 'Tiebreaker' },
+    answering: null,
+    lockedOut: ['b', 'c'],
+    notIn: ['b', 'c'],
+    status: tbStatus,
+    scores: { a: 500, d: 500, b: 100, c: 100 },
+  });
+  await big(ann).getByText('BUZZ!').waitFor();
+  await big(dee).getByText('BUZZ!').waitFor();
+  await small(cat).getByText('You’re not in this one').waitFor();
+  assert((await big(cat).innerText()) === 'Wait', 'the tiebreaker: U arms only the tied phones; the third says “You’re not in this one”');
+  const tbBefore = host.got.length;
+  await press(cat);
+  await sleep(400);
+  assert(!host.got.slice(tbBefore).some((m) => m.t === 'buzz' && m.armId === 62), 'the third phone can’t buzz on the tiebreaker');
+  await press(ann);
+  const tbFirst = await host.wait((m) => m.t === 'buzz' && m.armId === 62 && m.rank === 1, 'Ann’s buzz on the tiebreaker');
+  assert(tbFirst.seatId === 'a', 'a tied player buzzes in');
+  setState({ phase: 'answering', answering: 'a' });
+  await big(ann).getByText("You're answering!").waitFor();
+  // Ann wrong (a 0 mark): she's locked out, and the buzzers open again for Dee alone.
+  setState({
+    phase: 'armed',
+    armId: 63,
+    answering: null,
+    lockedOut: ['b', 'c', 'a'],
+    results: { a: { kind: 'tiebreak', key: 'tb-a', right: false, delta: 0 } },
+  });
+  await big(dee).getByText('BUZZ!').waitFor();
+  await big(ann).getByText('✘ Wrong').waitFor();
+  await press(dee);
+  const tbSecond = await host.wait((m) => m.t === 'buzz' && m.armId === 63 && m.rank === 1, 'Dee’s buzz on the tiebreaker');
+  assert(tbSecond.seatId === 'd', 'a miss locks the one answering out, and the other answers');
+  // Both missed: closed. U opens them again for both (Cat still out).
+  setState({
+    phase: 'closed',
+    answering: null,
+    lockedOut: ['b', 'c', 'a', 'd'],
+    results: { a: { kind: 'tiebreak', key: 'tb-a', right: false, delta: 0 }, d: { kind: 'tiebreak', key: 'tb-d', right: false, delta: 0 } },
+  });
+  await big(dee).getByText('✘ Wrong').waitFor();
+  setState({ phase: 'armed', armId: 64, lockedOut: ['b', 'c'], results: {} });
+  await big(ann).getByText('BUZZ!').waitFor();
+  await big(dee).getByText('BUZZ!').waitFor();
+  assert((await big(cat).innerText()) === 'Wait', 'after both missed, U opens the buzzers again for the tied only');
+  await press(dee);
+  await host.wait((m) => m.t === 'buzz' && m.armId === 64 && m.rank === 1, 'Dee’s second buzz');
+  // Dee crowned: her phone says she won it, then at the end that she came 1st (the tie settled by the tiebreaker).
+  setState({ phase: 'closed', answering: null, done: { by: 'd' }, results: { d: { kind: 'tiebreak', key: 'tb-won-d', right: true, delta: 0 } } });
+  await big(dee).getByText('🏆 You won the tiebreaker!').waitFor();
+  setState({ phase: 'lobby', clue: null, done: null, lockedOut: [], notIn: undefined, results: undefined, status: null, over: true, winner: 'd' });
+  await big(dee)
+    .getByText(/^You came 1st/)
+    .waitFor();
+  assert(true, 'the tiebreaker’s winner’s phone says “🏆 You won the tiebreaker!”, then 1st');
+  setState({ over: undefined, winner: undefined, scores: scoresWere });
+  await big(dee).getByText('Dee').waitFor();
+
   // On a short phone with a long clue up, "Not you?" opens its question below the screen: the page goes down to it.
   await dee.setViewportSize({ width: 360, height: 640 });
   setState({
