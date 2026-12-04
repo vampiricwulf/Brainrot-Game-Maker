@@ -1,7 +1,8 @@
 // RPG rounds: build a tiny world (two screens, a pile of a token, stats), then play it: move with the pad and the keys,
 // pick the token up, change a stat, undo and redo, show the map, and check viewers never see secret objects. The editor
 // shows a screen with its background reset in the color viewers see. A box drawn on the stage selects players and
-// the things that move in play, in two windows, one, and on a touch screen.
+// the things that move in play, in two windows, one, and on a touch screen. Objects under a numbered card or blurred show
+// viewers neither their names nor their stats, and a dice face can show the next one.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -32,6 +33,7 @@ import {
   giveButtonIn,
   takeButtonIn,
   logIn,
+  toolsRowIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -1470,6 +1472,209 @@ async function boxSelect() {
   }
 }
 
+/**
+ * Objects hidden under a numbered card or blurred (🙈 Hidden in play): viewers see the card or the blur, never the name
+ * or an NPC's stats bubble; in one window a click on the card opens its card and a right-click its menu, both by its
+ * number; a dice face's 👁 Show the next hidden thing shows the first. Two windows: the host's copy keeps the stats.
+ */
+async function hiddenLooks() {
+  section('Objects under a numbered card or blurred, and a dice face that shows the next one');
+  const shape = (id, name, x, y, role, more = {}) => ({
+    id,
+    name,
+    kind: 'shape',
+    shape: 'rect',
+    x,
+    y,
+    w: 200,
+    h: 200,
+    rotation: 0,
+    opacity: 1,
+    zIndex: 1,
+    fill: '#887755',
+    stroke: '#000',
+    strokeWidth: 0,
+    radius: 0,
+    role,
+    ...more,
+  });
+  const face = (label, id) => ({ label, actions: [{ id, do: 'reveal', next: true }] });
+  const game = {
+    id: 'g_hidden_looks',
+    version: 2,
+    title: 'Hidden looks',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: true,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i] })),
+    rounds: [{ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' }],
+    media: [],
+    audio: {},
+    wheels: [],
+    // (Either face shows the next hidden thing.)
+    dice: [
+      {
+        id: 'dp_show',
+        name: 'Show die',
+        dice: [{ id: 'd1', sides: 2, count: 1, customFaces: [face('Heads', 'a1'), face('Tails', 'a2')] }],
+        showTotal: false,
+      },
+    ],
+    theme: {},
+    statFields: [{ id: 'f_hp', name: 'HP', type: 'number', start: 10, min: 0, max: 10, display: 'hearts', audience: 'hud' }],
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm1',
+            name: 'Overworld',
+            cols: 1,
+            rows: 1,
+            screens: [
+              {
+                id: 's_start',
+                name: 'Start',
+                col: 0,
+                row: 0,
+                slide: {
+                  background: { color: '#2f6b3a' },
+                  elements: [
+                    shape(
+                      'el_assassin',
+                      'Secret Assassin',
+                      300,
+                      200,
+                      { class: 'npc', stats: [{ name: 'Poison', value: 7 }], statsShown: true },
+                      { secret: true, cover: { look: 'card' } },
+                    ),
+                    shape('el_mist', 'Mist chest', 1300, 200, { class: 'interactable' }, { secret: true, cover: { look: 'blur' } }),
+                  ],
+                },
+              },
+            ],
+            visibility: 'discovered',
+            showExits: true,
+            revealNeighbors: true,
+            diagonals: false,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ],
+  };
+  const gameFile = resultsPath('rpg-hidden-looks.json');
+  writeFileSync(gameFile, JSON.stringify(game));
+  /** The game on its round (`two`: with the audience window open). */
+  async function playIt(ctx, two) {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`[hidden looks] ${e.message}`));
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, gameFile);
+    await p.getByText(/^Opened “/).waitFor();
+    await editorReady(p);
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).waitFor();
+    let aud = null;
+    if (two) {
+      [aud] = await Promise.all([p.waitForEvent('popup'), p.locator('.mode', { hasText: 'Separate audience window' }).click()]);
+      aud.on('pageerror', (e) => errors.push(`[hidden looks audience] ${e.message}`));
+      await aud.waitForLoadState('domcontentloaded');
+    } else await p.locator('.mode', { hasText: 'Single window' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await stageBoxIn(p).locator('.rpg .avatar[data-player-id="p2"]').waitFor();
+    return { p, aud };
+  }
+  /** What viewers can read on a stage (not its stats strip, where the players' cards are). */
+  const viewersRead = (/** @type {import('playwright-core').Locator} */ rpg) =>
+    rpg.evaluate((el) => {
+      const copy = /** @type {HTMLElement} */ (el.cloneNode(true));
+      for (const s of copy.querySelectorAll('.strip')) s.remove();
+      return (copy.textContent ?? '').toLowerCase();
+    });
+
+  // ---- One window: the stage is what viewers see ----
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  try {
+    const { p } = await playIt(ctx, false);
+    const rpg = stageBoxIn(p).locator('.rpg').first();
+    await rpg.locator('.cover-card').first().waitFor();
+    const read = await viewersRead(rpg);
+    assert(
+      (await rpg.locator('.cover-card').count()) === 1 &&
+        (await rpg.locator('.cover-card').innerText()).trim() === '1' &&
+        (await rpg.locator('.blurred').count()) === 1 &&
+        (await rpg.locator('.npc-stats').count()) === 0 &&
+        !/assassin|poison|mist/.test(read),
+      `one window: viewers see card 1 and a blur, no name and no stats bubble (${read.trim().slice(0, 120)})`,
+    );
+    // A click on the card opens its card, by its number.
+    await rpg.locator('.hit[data-object="el_assassin"]').click();
+    const card = p.getByRole('dialog', { name: 'Object: 🙈 Hidden object 1' });
+    await card.waitFor();
+    assert(!(await card.innerText()).includes('Assassin'), 'a click on the card opens its card, “🙈 Hidden object 1”, never its name');
+    for (let i = 0; i < 2 && (await card.count()); i++) await p.keyboard.press('Escape');
+    await card.waitFor({ state: 'detached' });
+    // Its right-click menu: by its number, with no ✎ Edit (the live editor lists it by name).
+    await rpg.locator('.hit[data-object="el_assassin"]').click({ button: 'right' });
+    const lines = await menuLines(p);
+    assert(
+      lines[0] === '# 🙈 Hidden object 1' && !lines.some((l) => l.includes('Assassin') || l.startsWith('✎ Edit')),
+      `one window: its right-click menu on the stage says “🙈 Hidden object 1”, with no ✎ Edit (${lines.join(' | ')})`,
+    );
+    await p.keyboard.press('Escape');
+    await openMenu(p).waitFor({ state: 'detached' });
+    // 🙈 Hidden here lists both by number; a dice face's 👁 Show the next hidden thing shows the first, as Q does.
+    const hereRow = hostPanelIn(p).locator('[data-cover-row]');
+    const hereSays = async () => (await hereRow.innerText()).replace(/\s+/g, ' ');
+    await hereRow.waitFor();
+    assert(
+      (await hereSays()).includes('🙈 Hidden object 1') && (await hereSays()).includes('🙈 Hidden object 2') && !/assassin|mist/i.test(await hereSays()),
+      `the row lists both by number (${await hereSays()})`,
+    );
+    await toolsRowIn(p).getByRole('button', { name: '🎲 Dice', exact: true }).click();
+    await p.getByRole('dialog', { name: 'Dice' }).getByRole('button', { name: 'Show die', exact: true }).click();
+    const diceBox = p.locator('[data-tool-controls]');
+    const showNext = diceBox.getByRole('button', { name: 'Show the next hidden thing', exact: true });
+    await showNext.waitFor({ timeout: 10000 });
+    await showNext.click();
+    await until(async () => (await hereSays()).includes('👁 Secret Assassin'), 'a dice face’s Show the next hidden thing showed card 1');
+    assert((await hereSays()).includes('🙈 Hidden object 2'), `and only card 1 (${await hereSays()})`);
+    await until(async () => (await rpg.locator('.cover-card').count()) === 0, 'viewers see it, not its card');
+  } finally {
+    await ctx.close();
+  }
+
+  // ---- Two windows: viewers see the card and no stats; the host's copy shows the hidden one faded, with its stats ----
+  const ctx2 = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  try {
+    const { p, aud } = await playIt(ctx2, true);
+    const audRpg = aud.locator('.rpg').first();
+    await audRpg.locator('.cover-card').first().waitFor();
+    const read = await viewersRead(audRpg);
+    assert(
+      (await audRpg.locator('.npc-stats').count()) === 0 && !/assassin|poison|mist/.test(read),
+      `two windows: the audience window has no name and no stats bubble (${read.trim().slice(0, 120)})`,
+    );
+    const hostStats = stageBoxIn(p).locator('.rpg .npc-stats');
+    await hostStats.first().waitFor();
+    assert((await hostStats.innerText()).includes('Poison'), 'two windows: the host’s copy shows the hidden character’s stats bubble');
+  } finally {
+    await ctx2.close();
+  }
+}
+
 try {
   // (First: in its own window, before the layout checks, which measure fonts that differ from machine to machine.)
   await secretCard();
@@ -2598,6 +2803,8 @@ try {
 
   await bigWorld();
   await boxSelect();
+  await hiddenLooks();
+  assert(!errors.length, 'no page errors with hidden objects' + (errors.length ? `: ${errors.join('; ')}` : ''));
   assert(!/Pot pile|points nowhere/.test(bigWorldChecklist), `the big world's checklist doesn't flag the pile of the game's own token (${bigWorldChecklist})`);
   console.log('rpg: all passed');
 } catch (e) {
