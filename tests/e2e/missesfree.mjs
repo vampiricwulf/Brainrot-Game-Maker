@@ -1,6 +1,6 @@
 // @ts-check
 // ⚖ Misses cost nothing: a ✘ leaves the score as it was and pops "✘ $0" (the player still marked wrong), as one Ctrl+Z
-// step; a Daily Double's miss costs nothing either, and 📜 Log's ⇄ Switch to ✔ gives its wager; − Deduct on the board
+// step; a Daily Double's miss costs nothing either, and 📜 Log's Change to ✔ gives its wager; − Deduct on the board
 // (no question up) still takes points; a round whose own rule says "as usual" deducts.
 // A Final's "Players at 0 or less" is in its ⚖ This round's rules: "As ⚖ Game rules say" names what the Classic Final
 // makes it, and its own Can play / Sit it out is one step, the fold saying it.
@@ -34,6 +34,9 @@ import {
   stored,
   until,
   takeButtonIn,
+  logIn,
+  logRowsIn,
+  openMenu,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -123,7 +126,7 @@ try {
   await until(async () => (await scoreOf()) === -200);
   assert(true, '− Deduct with no question up takes $200');
 
-  section('A Daily Double’s miss costs nothing; 📜 Log’s ⇄ Switch to ✔ gives the wager');
+  section('A Daily Double’s miss costs nothing; 📜 Log’s Change to ✔ gives the wager');
   await tile(1).click();
   const dd = hostPanelIn(page).locator('[data-dd]');
   await dd.waitFor();
@@ -144,16 +147,16 @@ try {
   assert(true, 'and its clock stops');
   await toBoard();
   await page.keyboard.press('l');
-  const log = page.locator('aside[aria-label="Log"]');
+  const log = logIn(page);
   await log.waitFor();
-  await log.getByRole('button', { name: /^Scores/ }).click();
-  const row = log.locator('.ev', { hasText: 'cost nothing' }).first();
+  const row = logRowsIn(log, { hasText: 'cost nothing' }).first();
   await row.waitFor();
   assert((await row.innerText()).includes('was −$400'), `the Log says what the miss would have cost (${(await row.innerText()).replace(/\s+/g, ' ')})`);
-  await row.getByRole('button', { name: '⇄ Give to… or switch' }).click();
-  await page.getByRole('menuitem', { name: '⇄ Switch to ✔' }).click();
+  await row.hover();
+  await row.getByRole('button', { name: '⋯ More' }).click();
+  await openMenu(page).getByRole('menuitem', { name: 'Change to ✔' }).click();
   await until(async () => (await scoreOf(1)) === 400);
-  assert(true, '⇄ Switch to ✔ gives Bob the $400 wager');
+  assert(true, 'its ⋯’s Change to ✔ gives Bob the $400 wager');
   await page.keyboard.press('l');
   await log.waitFor({ state: 'detached' });
 

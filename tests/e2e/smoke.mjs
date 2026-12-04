@@ -129,6 +129,8 @@ import {
   toolsRowIn,
   resultsPath,
   keepAndLeave,
+  logIn,
+  logRowsIn,
 } from './helpers.mjs';
 /** Solid-ish RGB PNG of the given size (a horizontal gradient). */
 function bigPng(w, h) {
@@ -1747,13 +1749,14 @@ await page.getByText(/goes first!/).waitFor({ timeout: 20000 });
 const winnerName = (await page.locator('.win span').innerText()).trim();
 await page.keyboard.press('Escape');
 await page.getByRole('button', { name: '📜 Log' }).click();
-await page.getByRole('button', { name: /Rolls \(/ }).click();
-const rollsText = await page.locator('aside .list').innerText();
+// (The one list: the rolls are its rows with the rest.)
+await logRowsIn(logIn(page)).first().waitFor();
+const rollsText = (await logRowsIn(logIn(page)).allInnerTexts()).join(' | ');
 assert(
   rollsText.includes('goes first') && rollsText.includes('Punishment Wheel') && rollsText.includes('2d6') && rollsText.includes('Pick a player'),
-  'roll log lists the wheels, dice and roll-off',
+  'the 📜 Log lists the wheels, dice and roll-off',
 );
-assert(rollsText.includes('For: Player 3'), 'roll log keeps the "who it was for" tag');
+assert(rollsText.includes(' · For: Player 3'), 'a roll’s row says who it was for (" · For: Player 3")');
 await page.keyboard.press('Escape');
 assert(
   !(await toolsRowIn(page)

@@ -316,7 +316,7 @@ export function redo(session: Session): ScoreEvent[] {
 }
 
 /**
- * ↷ Redo just this (📜 Log › 🕘 History): the score step `step` counts again, its changes still waiting for Redo (a
+ * ↷ Redo just this (📜 Log): the score step `step` counts again, its changes still waiting for Redo (a
  * part turned off with 📜 Log's ✕ Don't count stays off), and nothing else: the steps undone before it stay undone, still on the
  * redo list in their order. Returns its changes (empty: none were waiting). Check redoStepBlocker (timeline.ts) first.
  */
@@ -810,7 +810,7 @@ export function clueMarks(session: Session, clueId: string, since = 0): Record<s
     if (e.undone || e.clueId !== clueId || e.ts < since) continue;
     const right = e.right ?? e.delta > 0;
     const was = marks[e.playerId];
-    // (A miss that cost nothing: what was at stake, for ⇄ Switch to ✔ to give.)
+    // (A miss that cost nothing: what was at stake, for the 📜 Log's Change to ✔ to give.)
     const stake = (was?.stake ?? 0) + (e.stake ?? 0);
     marks[e.playerId] = { right, delta: (was?.delta ?? 0) + e.delta, ...(stake ? { stake } : {}) };
   }
@@ -860,7 +860,7 @@ export function switchVerdict(
 }
 
 /**
- * ⇄ Give to…: one player's score changes `ids` (a 📜 Log row) given to the wrong player move to player `to`, as one step
+ * Give to…: one player's score changes `ids` (a 📜 Log row) given to the wrong player move to player `to`, as one step
  * (an Undo gives them back): the same points, reason, clue and verdict, so a clue's mark moves with them, and the picker
  * stays as it is. Returns the new changes (none: nothing counted to move, or `to` isn't playing).
  */
@@ -894,7 +894,7 @@ export function giveTo(session: Session, ids: Id[], to: Id): ScoreEvent[] {
 }
 
 /**
- * ⇄ Switch to ✔ / ✘ on a past score change `id` on a clue (a 📜 Log row): the switch ✔ and ✘ make on the open clue
+ * Change to ✔ / ✘ on a past score change `id` on a clue (a 📜 Log row): the switch ✔ and ✘ make on the open clue
  * (switchVerdict), from that change on. Returns the new verdict's changes (null: no switch there).
  */
 export function switchPast(session: Session, game: Game, id: Id, notes?: string[]): ScoreEvent[] | null {

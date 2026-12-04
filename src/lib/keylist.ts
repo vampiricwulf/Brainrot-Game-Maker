@@ -91,6 +91,9 @@ export const RENAMED: [string, string][] = [
   ['↔ Both ways', '⇄ Both ways'],
   ['★ Make it the main look', '⇄ Make it the main look'],
   ['📍 Move <name> here', '⇄ Move <name> here'],
+  // (The 📜 Log's: a score's ⋯ says what it does.)
+  ['Give to Bob', '⇄ Give to'],
+  ['Change to ✔ / ✘', '⇄ Switch to ✔ / ✘'],
   // (The Final’s reveals and a ✍ clue’s answers say whose.)
   ['Show their answer ▶', 'Show answer ▶'],
   ['Show their wager ▶', 'Show wager ▶'],

@@ -31,6 +31,7 @@ import {
   until,
   giveButtonIn,
   takeButtonIn,
+  logIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -297,14 +298,15 @@ async function secretCard() {
     const said = await toastsIn(p).innerText();
     await closeCards();
     await p.keyboard.press('l');
-    const log = p.locator('aside[aria-label="Log"]');
-    await log.locator('.tab', { hasText: 'Scores' }).click();
+    // (Only scores: the step's row stays, its points after its words.)
+    const log = logIn(p);
+    await log.getByRole('checkbox', { name: 'Only scores' }).check();
     const logText = await log.innerText();
     assert(
       ![used, said, logText].some((t) => t.includes('Cursed ring') || t.includes('Dragon gem') || t.includes('Doom')) &&
         used.includes('spends or uses a token') &&
         /spends or uses a token: \+\$100/.test(logText),
-      `one window: spending a 🔒 token names neither it nor what it gives (${used}; ${said}; ${logText.replace(/\s+/g, ' ')})`,
+      `one window: spending a 🔒 token names neither it nor what it gives, Only scores keeping its points (${used}; ${said}; ${logText.replace(/\s+/g, ' ')})`,
     );
     await p.close();
   } finally {

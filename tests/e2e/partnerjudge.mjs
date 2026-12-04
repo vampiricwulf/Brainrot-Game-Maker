@@ -28,6 +28,8 @@ import {
   toastsIn,
   stageBoxIn,
   resultsPath,
+  logIn,
+  logRowsIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -430,8 +432,8 @@ try {
   await resume();
   await stage('.wheel').waitFor();
   await page.keyboard.press('l');
-  await page.locator('aside .tab', { hasText: 'Rolls' }).click();
-  const rollNow = await page.locator('aside .roll').first().innerText();
+  // (The newest wheel's row in the 📜 Log's one list.)
+  const rollNow = await logRowsIn(logIn(page), { hasText: '🎡' }).first().innerText();
   await page.keyboard.press('Escape');
   await panel.locator('button.chip[aria-pressed="true"]').waitFor({ timeout: 8000 });
   const landed = (await panel.locator('button.chip[aria-pressed="true"]').getAttribute('aria-label')).replace(' is the partner', '');

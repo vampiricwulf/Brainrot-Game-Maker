@@ -2194,7 +2194,7 @@ describe('a verdict switched on a clue (✘ then ✔, or ✔ then ✘)', () => {
   });
 });
 
-describe('⇄ Give to… and ⇄ Switch to ✔ / ✘ on a past score change', () => {
+describe('Give to… and Change to ✔ / ✘ on a past score change', () => {
   it('moves the points to another player as one step that keeps the clue, its verdict and the picker', () => {
     const { game, session, a, b } = setup();
     const id = board(game, 0).categories[0].clues[0].id;
@@ -2384,7 +2384,7 @@ describe('Misses cost nothing: a forgiven miss keeps its stake', () => {
     expect(describeStep(session, events, '$')).toBe('✘ cost nothing × 2 (P1 & P2, was −$200) · Memes $200');
   });
 
-  it('⇄ Switch to ✔ in 📜 Log on a forgiven miss gives the stake, and the rule is the round’s it was given in', () => {
+  it('Change to ✔ in 📜 Log on a forgiven miss gives the stake, and the rule is the round’s it was given in', () => {
     const { game, session, a, b } = setup();
     const id = board(game, 0).categories[0].clues[0].id;
     const [e] = logZero(session, [a], 'Memes $200', id, false, undefined, 200);
@@ -2581,7 +2581,7 @@ describe('🏅 Rank: placement points as one step, ranking again replaces', () =
     expect(counted(session, 'k')).toEqual([stepOf(first[0])]);
   });
 
-  it('⇄ Give to… and ⇄ Switch refuse a ranking’s points', () => {
+  it('Give to… and Change to ✔ / ✘ refuse a ranking’s points', () => {
     const { game, session, a, b } = setup();
     const [e] = applyRank(session, game, 'k', 'S', [{ id: a }]);
     expect(giveTo(session, [e.id], b)).toEqual([]);

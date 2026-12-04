@@ -1,4 +1,4 @@
-// The play history (the 📜 Log's 🕘 History tab): score changes, steps (RPG and board-game moves, tokens, tiles marked
+// The play history (the 📜 Log's one list): score changes, steps (RPG and board-game moves, tokens, tiles marked
 // played, the picker, Players and Final changes) and rolls in one list, newest first, and the order Undo goes through
 // them. Pure functions over the session, like session.ts.
 import { describeStep, findClueRef, inSteps, stepOf } from './session';
@@ -10,7 +10,8 @@ export type TimelineState = 'done' | 'redo' | 'off';
 
 type Row = { id: string; ts: number; text: string; round?: number } & (
   | { kind: 'score'; events: ScoreEvent[]; state: TimelineState; clueId?: string }
-  | { kind: 'action'; state: 'done' | 'redo' }
+  /** `score`: points the step spent or earned inside it (a purchase, a sale: its Undo takes them back with it). */
+  | { kind: 'action'; state: 'done' | 'redo'; score?: ScoreEvent[] }
   | { kind: 'roll'; source: 'wheel' | 'dice' | 'rolloff' }
 );
 
@@ -69,7 +70,7 @@ export function undoOrder(session: Session): UndoStep[] {
 }
 
 /**
- * A Final judgment says which it was, as the Scores tab does ("$0 (Ann) · Final Jeopardy! ✔"). (A miss that cost nothing
+ * A Final judgment says which it was ("$0 (Ann) · Final Jeopardy! ✔"). (A miss that cost nothing
  * says ✘ already: "✘ cost nothing (Ann, was −$200)".)
  */
 const judged = (e: ScoreEvent) => (e.right === undefined || e.stake ? '' : e.right ? ' ✔' : ' ✘');
@@ -117,8 +118,11 @@ export function timelineRows(session: Session, game: Game, sym: string, hide = f
       round: roundOf(game, events[0]),
     });
   }
-  for (const a of session.actionLog ?? []) rows.push({ kind: 'action', id: a.id, ts: a.ts, text: stepText(a, hide), round: a.round, state: 'done' });
-  for (const a of session.actionRedo ?? []) rows.push({ kind: 'action', id: a.id, ts: a.ts, text: stepText(a, hide), round: a.round, state: 'redo' });
+  const points = (a: { score?: ScoreEvent[] }) => (a.score?.length ? { score: a.score } : {});
+  for (const a of session.actionLog ?? [])
+    rows.push({ kind: 'action', id: a.id, ts: a.ts, text: stepText(a, hide), round: a.round, state: 'done', ...points(a) });
+  for (const a of session.actionRedo ?? [])
+    rows.push({ kind: 'action', id: a.id, ts: a.ts, text: stepText(a, hide), round: a.round, state: 'redo', ...points(a) });
   for (const r of session.rollLog ?? []) rows.push({ kind: 'roll', id: r.id, ts: r.ts, text: `${r.name}: ${r.result}`, source: r.source });
   // (One Redo can't reach (none should be): on top, by time.)
   const redoAt = new Map(redoOrder(session, undone).map((u, i) => [`${u.log}:${u.id}`, i]));
@@ -131,6 +135,12 @@ export function timelineRows(session: Session, game: Game, sym: string, hide = f
   const back = (r: Row) => at.get(r.id) ?? order.filter((u) => u.ts > r.ts).length;
   return [...redo.map((r, i): TimelineRow => ({ ...r, steps: redo.length - i })), ...rest.map((r): TimelineRow => ({ ...r, steps: back(r) }))];
 }
+
+/**
+ * The 📜 Log's "Only scores" tick: the score rows, and the steps with points inside them (a purchase, a sale), in the
+ * same order with the same `steps` (↶ Undo to here still counts every step). Rolls and steps without points go.
+ */
+export const scoreRows = (rows: readonly TimelineRow[]): TimelineRow[] => rows.filter((r) => r.kind === 'score' || (r.kind === 'action' && !!r.score?.length));
 
 /**
  * Why ↷ Redo just this can't bring back the undone score step `step` on its own (null: it can), named as the list

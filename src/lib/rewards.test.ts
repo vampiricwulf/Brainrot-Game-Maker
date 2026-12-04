@@ -1,6 +1,6 @@
 // 🎁 Question rewards: a board question gives tokens to each player judged right, as the tile, its
 // category or its row says (in that order), riding on the right answer's score event so Undo, ⇄ Switch, 📜 Log toggles
-// and ⇄ Give to… take it back or move it with the points.
+// and Give to… take it back or move it with the points.
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { clueOnRight, migrateGame, newId, setSlideText, type Action, type BoardRound, type Game, type StatField } from './model';
@@ -246,7 +246,7 @@ describe('judging (the reward on the right answer’s score event)', () => {
     expect(statNumber(g, session, 'a', tickets)).toBe(0);
   });
 
-  it('⇄ Give to… moves it with the points', () => {
+  it('Give to… moves it with the points', () => {
     const { g, r, session, tickets } = setup();
     r.rowOnRight = [[stat('tix')]];
     const id = open(g, session);
@@ -409,7 +409,7 @@ describe('judging (the reward on the right answer’s score event)', () => {
     expect(statNumber(g, session, 'a', tickets)).toBe(1);
   });
 
-  it('⇄ Give to… someone who has the clue’s reward already moves the points, not a second reward', () => {
+  it('Give to… someone who has the clue’s reward already moves the points, not a second reward', () => {
     const { g, r, session, tickets } = setup();
     r.rowOnRight = [[stat('tix')]];
     const id = open(g, session);
@@ -587,7 +587,7 @@ describe('a reward counting again never breaks one of a kind, a token with no mi
     expect(settleGains(g, session, PANEL_VIEWER)).toEqual(['a token: not given']);
   });
 
-  it('⇄ Give to… after the host dragged it over: the one moved isn’t a second (Ann 0, Bob 1)', () => {
+  it('Give to… after the host dragged it over: the one moved isn’t a second (Ann 0, Bob 1)', () => {
     const { g, r, session } = setup();
     const m = mario();
     g.statFields!.push(m);
@@ -725,7 +725,7 @@ describe('a reward counting again never breaks one of a kind, a token with no mi
       const [e2] = right(g, session, ['a'], open(g, session, 0, 1));
       wearToken(g, session, 'a', helmet, true, 2);
       expect(wornCount(g, session, 'a', helmet)).toBe(2);
-      // (Both stop counting in one pass, as ⇄ Give to… does.)
+      // (Both stop counting in one pass, as Give to… does.)
       toggleEvent(session, e1.id);
       toggleEvent(session, e2.id);
       settleGains(g, session);
@@ -767,7 +767,7 @@ describe('a reward whose one-of-a-kind part was left out (Session.droppedGains)'
     expect(describeStep(session, [e], '$', false, g)).not.toMatch(/Mario/);
   });
 
-  it('Undo then Redo of it: said only once settled, as Redo’s toast and ⇄ Give to…’s words are (settled first)', () => {
+  it('Undo then Redo of it: said only once settled, as Redo’s toast and Give to…’s words are (settled first)', () => {
     const { g, session, e } = leftOut();
     undo(session);
     settleGains(g, session);
@@ -781,7 +781,7 @@ describe('a reward whose one-of-a-kind part was left out (Session.droppedGains)'
     expect(settleGains(g, session, HOST_VIEWER)).toEqual([]);
   });
 
-  it('all of it left out: not “rewarded already” on this opening (a second ✔, ⇄ Give to… bringing one with it)', () => {
+  it('all of it left out: not “rewarded already” on this opening (a second ✔, Give to… bringing one with it)', () => {
     const { g, session, m, clueId } = leftOut();
     // Bob loses Mario: Ann's ✔ again on the same opening gets him, as she holds nothing from it.
     addStat(g, session, 'b', m, -1, 'host');
@@ -800,7 +800,7 @@ describe('a reward whose one-of-a-kind part was left out (Session.droppedGains)'
 describe('a reward counting again never puts a player past a token’s max (Session.cutGains)', () => {
   const lives = (): StatField => ({ ...newStatField('Lives'), id: 'lives', symbol: '❤', start: 0, min: 0, max: 3, audience: 'sheet' });
 
-  it('⇄ Give to… a player at the max: none of it given; one with room for some: just that', () => {
+  it('Give to… a player at the max: none of it given; one with room for some: just that', () => {
     const { g, r, session } = setup();
     const f = lives();
     g.statFields!.push(f);
@@ -860,7 +860,7 @@ describe('a reward counting again never puts a player past a token’s max (Sess
     settleGains(g, session);
     expect(session.cutGains).toBeDefined();
     expect(statNumber(g, session, 'b', f)).toBe(3);
-    // (As 🕘 History's or Ctrl+Z's Undo of ⇄ Give to… does.)
+    // (As 🕘 History's or Ctrl+Z's Undo of Give to… does.)
     undo(session);
     settleGains(g, session);
     // (Ann's own counts again: checked, nothing left out.)

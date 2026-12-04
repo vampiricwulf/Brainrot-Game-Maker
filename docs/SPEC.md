@@ -758,7 +758,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   "● Now". A click on a step, or its right-click menu's **↶ Undo to here**, makes the game what it was just after it;
   on an undone step, **↷ Redo to here** redoes every step up to it. Over 20 steps asks first, under the step ("Undo 22
   steps, back to 3:04 PM?" / "Redo 22 steps, up to …?"). The origin row undoes everything back to where the history
-  starts. ↶ Undo / ↷ Redo (Ctrl+Z / Ctrl+Y) go one step at a time. 📜 Log › 🕘 History in play uses the same words
+  starts. ↶ Undo / ↷ Redo (Ctrl+Z / Ctrl+Y) go one step at a time. The 📜 Log in play uses the same words
   (§6.5).
 - One step on its own (its right-click menu, or a key on the focused step): **↷ Redo just this** (R) on an undone step
   brings back only it: it moves to just under "● Now" (Ctrl+Z takes it back first) and the steps undone before it stay
@@ -1532,7 +1532,7 @@ a partner clue's guesser on ✔ Got it — with sides everyone guessing, each fo
 others describing: the picker, who guessed), never whoever described it, by ✔ Got it or a ✔ on their chip, nor by a
 ⇄ Switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — and the stealer on a
 steal) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
-＋ Give gives points, not a second reward, and a ⇄ Switch from 📜 Log or ⇄ Give to… gives none to a player who still
+＋ Give gives points, not a second reward, and a Change to ✔ from 📜 Log or Give to… gives none to a player who still
 has the clue's (the reward moves without it). The host panel's ✔ Right and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
 wheel or dice tile with nothing to ask, or the host's own ± with no question up. A miss never gives or takes any (no
 cost for a wrong answer). The reward rides on the right answer's score event (`ScoreEvent.gain`, frozen at judging: a
@@ -1542,7 +1542,7 @@ events still counted; `putStat` stores the rest). A reward that stops counting a
 isn't taken back below the token's min: `settleGains` writes the shortfall into the stored value
 (`Session.keptGains`, by event) and says "Ann had spent 1 🗝 Key: not taken back"; once it counts again exactly that
 comes back off. So Ctrl+Z, Redo, ⇄ Switch (✔ → ✘ takes
-it back, ✘ → ✔ gives it again), 📜 Log's toggles and ⇄ Switch, and ⇄ Give to… (it moves with the points) need nothing
+it back, ✘ → ✔ gives it again), 📜 Log's toggles and Change to ✔ / ✘, and Give to… (it moves with the points) need nothing
 of their own. On the board a tile's reward (`tileReward`: none on a wheel or dice tile with nothing to ask, whose clue
 editor has no 🎁 chip either) is a corner badge under its value ("🎁 🎟 1", `rewardBadge`: only what
 viewers may see, never a 🔒 token; the value keeps its size) until the tile is played; a
@@ -1729,15 +1729,15 @@ there.
      rules.ts): a miss judged (✘, Shift+Enter, the red button while a question is up, a Daily Double's miss, ✔ Judge all's
      and ✘ The rest are wrong's misses, a partner clue's ✘ Missed, a wrong Final) takes nothing. It is logged as a $0
      score event with what was at stake (`ScoreEvent.stake`), the player still marked wrong (and locked out of the
-     buzzers), its pop "✘ Ann $0"; the undo and 📜 Log say "✘ cost nothing (Ann, was −$200)", and ⇄ Switch to ✔ gives
+     buzzers), its pop "✘ Ann $0"; the undo and 📜 Log say "✘ cost nothing (Ann, was −$200)", and the Log row's Change to ✔ gives
      the stake (the rule read from the round the change was given in). The ✘ buttons, the red one ("✘ Wrong Ann $0") and the check's quick
      buttons say $0 ("✘ Wrong Ann $0 ▶ board"), its tooltip naming ✎ Set the score… as the way to take points.
      − Take with no question up, ✎ Set, the shop, spending, and wheel, dice and button score effects still lower
      scores; the checklist warns (in counts only) about slices, faces and buttons that can. A partner clue's miss scores
      as its Points choice "No penalty" does (partner.ts `noLoss`). A wrong Final shows "✘ WRONG · $0" on the stage (on
      one line: the card keeps its size), by the judgment itself; phones get delta 0 ("✘ Wrong").
-   - In 📜 Log › Scores the mark a switch took back reads
-     undone; its ↩ Count again (or its step's ↩ Count again) takes the switch back, as an Undo of it would, so it never
+   - In the 📜 Log the mark a switch took back reads
+     "not counted"; its ↩ Count again (or a part's ↩ Count again under ▸ n players) takes the switch back, as an Undo of it would, so it never
      counts twice, and an Undo of the switch leaves that mark off when the host turned the rest of its step off (by
      the step's ✕ Don't count, or each of the other players' lines one by one: the Log doesn't tell those apart). Another
      player's verdict (a second buzzer, a steal) is never a switch. The Final's ✔ / ✘ re-judge the same way already.
@@ -1837,24 +1837,34 @@ there.
   stopped and the time it had left; a redo stops it again).
 - **Score log**: chronological list of every change (player, delta, reason/clue, time). Each entry can be **undone** or redone.
   Global **Undo (Ctrl+Z)** reverts the last score change.
-- **📜 Log › 🕘 History**: score changes, steps (moves, tokens, tiles, the picker, Players and Final changes) and rolls
-  in one list, newest first, with the undone steps (↷) on top above "● Now", in the order ↷ Redo (Ctrl+Y) brings them
+- **📜 Log**: one list (`ScoreLog.svelte`, `data-log`, each row `data-log-row`): score changes, steps (moves, tokens,
+  tiles, the picker, Players and Final changes) and rolls (a landed one says who it was for: " · For: Ann & Bob"),
+  newest first, with the undone steps (↷) on top above "● Now", in the order ↷ Redo (Ctrl+Y) brings them
   back: the next one at the bottom, each with how many Redos it is away (Ctrl+Y always brings back what the last Ctrl+Z
-  took, even a step restored and undone again). **↶ Undo to here** on a row undoes every
-  step after it; **↷ Redo to here** on an undone row redoes up to it (asking first for more than one step), the same
-  words as the editor's 🕘 History (§5.9). A score row's menu has **✕ Don't count** for just that score (the steps after it stay; it isn't an Undo step, so Ctrl+Z
-  never touches it, and only **↩ Count again** brings it back) and,
+  took, even a step restored and undone again). Its header is "📜 Log", an **Only scores** tick, then ✕; opened, the
+  keys go to the first row's first button (✕ when it's empty), never the tick. **Only scores** keeps the score rows
+  and the steps with points inside (a purchase, a sale: `timeline.ts` `scoreRows`), each followed by its points
+  (`describeStep`); "● Now" and the round headings stay, and each row's step count is the whole list's. Ticked with no
+  score: "No score changes yet.". The tick is for the show (Play's `logScoresOnly`), not saved; right-clicking ↶ Undo or
+  ↷ Redo on the bar (or a box's "Last:") opens the whole list, unticked (`onlog({ all: true })`). **↶ Undo to here** on
+  a row undoes every step after it; **↷ Redo to here** on an undone row redoes up to it (asking first for more than one
+  step), the same words as the editor's 🕘 History (§5.9). Each row's **⋯** opens its menu, as its right-click does,
+  headed by its words, in one order: ↶ Undo to here or ↷ Redo to here; for a score, **Give to <player>** (one line per
+  other player), **Change to ✔ / ✘**, **↩ Put back on the board**, then **✕ Don't count** for just that score (the
+  steps after it stay; it isn't an Undo step, so Ctrl+Z never touches it, and only **↩ Count again** brings it back;
+  the row reads struck through with a muted "not counted") or,
   on an undone score, **↷ Redo just this**: only it counts again, the steps undone before it stay undone and Ctrl+Y goes
   on with them; a Ctrl+Z then takes it back and the next Ctrl+Y brings back that same score. It's greyed, saying which
   step it depends on, when a step Redo brings back before it must come first (one that brought its player back, a mark
   on the same clue, the same player's Final verdict, or for an award that made its player the picker or a Final
-  verdict, a step that set the picker or the Final; for a picker award, another one), and for the next Redo. A score
-  turned off keeps ↩ Count again (in 📜 Log › Scores each player's line and each step has ✕ Don't count / ↩ Count
-  again, side by side with its ⇄). Steps (moves, tokens, tiles…) have no "just this". A counted score of
-  one player on anything but a Final (its History row's menu, or the ⇄ beside it in 📜 Log › Scores; a Final's rows
-  re-judge it) has **⇄ Give to <player>** for points given
+  verdict, a step that set the picker or the Final; for a picker award, another one), and for the next Redo. A step
+  with points inside has only ↶ Undo to here ("Points inside a step: ↶ Undo to here takes them back with its tokens and
+  stock"); other steps (moves, tokens, tiles…) have no "just this". A score for several players opens with **▸ n
+  players** (`aria-expanded`): each player's part (dot, name, amount, 🏅 place) has its own ✕ Don't count / ↩ Count
+  again (`toggleEvent`), none while the row waits for ↷ Redo. A counted score of one player on anything but a Final (a
+  Final's rows re-judge it) or a 🏅 ranking has **Give to <player>** for points given
   to the wrong player: the same points, reason, clue and verdict move to them, as one step (Ctrl+Z gives them back), the
-  picker left as it is ("+$200 (Sam → Alex)"); and on a clue **⇄ Switch to ✔ / ✘**,
+  picker left as it is ("+$200 (Sam → Alex)"); and on a clue **Change to ✔ / ✘**,
   as ✔ / ✘ on the open clue switch a verdict.
 - The stage's own items (§6.2) are steps too, each named without what's in it: Put a picture on the stage, Put a
   text box on the stage, Paste a picture, Move / Resize / Turn a picture (one drag, or one hold of an arrow key),
@@ -1897,8 +1907,8 @@ there.
   reason "🏅 heading", and the 📜 Log tells it as one line ("🏅 Scenario 3: Cat 1st +4, Ann 2nd +3"). Ranking the same
   `key` (rank.ts rankKey: a cover, a clue, or the round) again replaces the ranking before: it's taken back, the new
   one's first event lists it in `switched`, and an Undo brings it back. A ranking always counts whole, and only one per
-  key: 📜 Log's ↩ Count again of one of its events brings back all of it and takes back any other; ⇄ Give to… and ⇄ Switch
-  leave its events alone. Each ranked plate gets a pop with its medal ("🥇 Cy +4"; a place worth nothing: "Di 4th").
+  key: 📜 Log's ↩ Count again of one of its events brings back all of it and takes back any other; Give to… and Change to
+  ✔ / ✘ leave its events alone. Each ranked plate gets a pop with its medal ("🥇 Cy +4"; a place worth nothing: "Di 4th").
   A cover marked 🏅 Ranked when uncovered (`Cover.ranked`, the editor's tick under Covered in play, one history step)
   opens the Rank row on it when it's uncovered on its own (a click, its 🙈 Covered button, its menu, `Q`; never ✨
   Uncover all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, else `cover#id` (an item put on the stage always, so one still there after

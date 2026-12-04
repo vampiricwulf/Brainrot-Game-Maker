@@ -102,7 +102,6 @@
   import type { RpgAsk } from './rpg/hostops';
   import BoardHost from './boardgame/BoardHost.svelte';
   import { isMover } from './boardgame/bgops';
-  import type { LogTab } from './ScoreLog.svelte';
   import { app, hint, toast } from '../lib/app.svelte';
   import { dropMenu } from '../lib/menustate.svelte';
   import { buzzerOn, remote, roomHasCards, roomMembers } from '../lib/remote.svelte';
@@ -354,8 +353,8 @@
     onwhofirst?: () => void;
     /** The board's ★ picker chip, clicked: its menu (★ a player, ⏭ Pass to the next seat, 🏁 Roll for it, the rule). */
     onpickermenu?: (e: MouseEvent) => void;
-    /** Open or close the 📜 Log (with a tab: open it on that tab). */
-    onlog: (tab?: LogTab) => void;
+    /** Open or close the 📜 Log (with `all`: open it, the whole list, "Only scores" unticked). */
+    onlog: (open?: { all: true }) => void;
     /** The 📜 Log is open (its button shows it pressed). */
     logOpen?: boolean;
     onplayers: () => void;
@@ -2135,7 +2134,7 @@
             {side}
             ring={goon?.ring}
             mover={moverUp ? toolBox : undefined}
-            onhistory={() => onlog('history')}
+            onhistory={() => onlog({ all: true })}
           />
         </div>
       {/if}
@@ -2155,7 +2154,7 @@
             bind:ask={rpgAsk}
             {dual}
             tools={app.live.overlay ? toolBox : undefined}
-            onhistory={() => onlog('history')}
+            onhistory={() => onlog({ all: true })}
           />
         </div>
       {/if}
@@ -2488,20 +2487,20 @@
       <!-- Right-click either one for the whole history. Their words stay, in the column beside the stage too. -->
       <button
         onclick={onundo}
-        oncontextmenu={(e) => (e.preventDefault(), onlog('history'))}
+        oncontextmenu={(e) => (e.preventDefault(), onlog({ all: true }))}
         disabled={!undoText}
         title={undoText ? `Undo: ${undoText} (Ctrl+Z · right-click: history)` : 'Nothing to undo'}>↶ <span class="word">Undo</span></button
       >
       <button
         onclick={onredo}
-        oncontextmenu={(e) => (e.preventDefault(), onlog('history'))}
+        oncontextmenu={(e) => (e.preventDefault(), onlog({ all: true }))}
         disabled={!redoText}
         title={redoText ? `Redo: ${redoText} (Ctrl+Y or Ctrl+Shift+Z · right-click: history)` : 'Nothing to redo'}>↷ <span class="word">Redo</span></button
       >
     </span>
     <span class="divider" aria-hidden="true"></span>
     <span class="group g-lists">
-      <button onclick={() => onlog()} class:on={logOpen} aria-pressed={logOpen} title={logOpen ? 'L: close the log' : 'L: the history, scores and rolls'}
+      <button onclick={() => onlog()} class:on={logOpen} aria-pressed={logOpen} title={logOpen ? 'L: close the log' : 'L: the log (scores, steps and rolls)'}
         >📜 <span class="txt">Log</span></button
       >
       <!-- The game's rules go with its players (Most players). -->

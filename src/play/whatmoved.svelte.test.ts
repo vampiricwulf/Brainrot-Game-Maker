@@ -49,6 +49,8 @@ describe('what moved lately', () => {
       '± Points… everywhere',
       'named as their buttons: ❔ Help',
       '📊 Scoreboard is 📊 Standings',
+      '📜 Log is one list',
+      'Only scores tick',
     ])
       expect(game).toContain(w);
     // (The tools row's last button is no longer 📊 Scoreboard.)

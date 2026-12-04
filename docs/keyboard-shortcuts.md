@@ -24,7 +24,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Shift+Esc` | ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | ⬛ Be right back: viewers see only your "Be right back" card (its words: 📺 On stream, the ⬛ Be right back card (K); right-click ⬛ › ✎ The card’s words…) (again: ▶ Back on) |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo (on a clue, a step from before it asks first: `Ctrl+Z` again does it) |
-| `L` | Log: the history, scores and rolls |
+| `L` | Log: one list of the scores, steps and rolls (Only scores keeps the score changes) |
 | `↓` / `↑` on Go to round | Move the list to another round (or type its first letter); `Enter` asks to go there, `Esc` puts it back. `Alt+↓` opens the list |
 
 ## Players and scores

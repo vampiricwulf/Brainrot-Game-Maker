@@ -676,10 +676,14 @@ Each turn:
 after a crash. Resume asks again how the game is shown (single window or separate audience window). A game left with the
 screen covered comes back covered.
 
-Every change can be undone with `Ctrl+Z`, including RPG and board-game moves. **📜 Log** (`L`) shows the game's history,
-and you can go back to any point in it. Points given to the wrong player? Right-click their row in the history (or
-press ⇄ beside it in Scores) for **⇄ Give to <player>**: the same points, for the same clue, in one step. **⇄ Switch to
-✔ / ✘** there changes a verdict given on a clue.
+Every change can be undone with `Ctrl+Z`, including RPG and board-game moves. **📜 Log** (`L`) shows the game's history
+as one list, newest first (scores, moves, tokens and rolls, a roll saying who it was for), and you can go back to any
+point in it with **↶ Undo to here**. Its **Only scores** tick keeps just the score changes (and the steps with points
+inside, like a purchase); it's unticked again when you right-click ↶ Undo or ↷ Redo for the whole history. Points given
+to the wrong player? A score row's **⋯** (or its right-click) has **Give to <player>**: the same points, for the same
+clue, in one step. **Change to ✔ / ✘** there changes a verdict given on a clue, **↩ Put back on the board** puts its
+tile back, and **✕ Don't count** turns just that score off (it reads "not counted"; **↩ Count again** brings it back:
+Ctrl+Z never touches it). A score for several players opens with **▸ 3 players**, to turn one player's part off or on.
 
 ## Streaming tips
 

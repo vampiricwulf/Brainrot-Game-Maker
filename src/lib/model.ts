@@ -1132,7 +1132,7 @@ export interface ScoreEvent {
    */
   switched?: Id[];
   /**
-   * ⇄ Give to…: points given to the wrong player, moved to this one (giveTo in session.ts). `switched` lists the events
+   * Give to…: points given to the wrong player, moved to this one (giveTo in session.ts). `switched` lists the events
    * it took back (the other player's); the picker doesn't follow it either way.
    */
   gave?: true;
@@ -1149,7 +1149,7 @@ export interface ScoreEvent {
   steal?: true;
   /**
    * What was at stake on a miss that cost nothing (Misses cost nothing: `delta` is 0): the points it would have taken,
-   * so ⇄ Switch to ✔ gives them, and the 📜 Log says "cost nothing (was −$200)". Whole points, 0 or more.
+   * so the 📜 Log's Change to ✔ gives them, and it says "cost nothing (was −$200)". Whole points, 0 or more.
    */
   stake?: number;
   /**
@@ -1160,7 +1160,7 @@ export interface ScoreEvent {
   /**
    * 🎁 What the question also gave this player for a right answer (its `onRight`, frozen at judging: amounts as given).
    * Counters are worked out from the log (toolset.ts statValue), items given and taken back by syncGains: so an Undo,
-   * ⇄ Switch or a 📜 Log toggle of this event takes the reward back with the points, and ⇄ Give to… moves it.
+   * ⇄ Switch or a 📜 Log toggle of this event takes the reward back with the points, and Give to… moves it.
    */
   gain?: Gain;
   /**
@@ -1507,7 +1507,7 @@ export interface Session {
   droppedGains?: Record<Id, Id[]>;
   /**
    * 🎁 How much of question rewards' parts (by score event, then token) is left out to keep a player within the token's
-   * max, when the reward counted again (Redo, ↩ Count again, ⇄ Give to…) after they got more meanwhile (toolset.ts
+   * max, when the reward counted again (Redo, ↩ Count again, Give to…) after they got more meanwhile (toolset.ts
    * settleGains). Kept (empty) for each one checked: each is checked once, as it starts counting. As droppedGains: the
    * score event is never changed, an Undo of what caused it brings it back, and a reward that stops counting is judged
    * afresh when it counts again.

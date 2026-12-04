@@ -21,7 +21,7 @@ import {
   applyRank,
 } from './session';
 import { addStat, buy, logged, newStatField, redoAction, redoFrom, redoOrder, SCORE_CURRENCY, startStep, undoAction, type Undone } from './toolset';
-import { nextUndo, redoStepBlocker, stillUndone, timelineRows, undoOrder } from './timeline';
+import { nextUndo, redoStepBlocker, scoreRows, stillUndone, timelineRows, undoOrder } from './timeline';
 
 function setup(): { game: Game; session: Session } {
   const game = jeopardyGame();
@@ -95,6 +95,25 @@ describe('the play history', () => {
     ]);
     // Undo to here: how many Undos each row is behind (the roll marks a moment).
     expect(rows.map((r) => r.steps)).toEqual([0, 1, 2, 2, 3, 4]);
+  });
+
+  it('“Only scores”: the score rows and a step with points inside (the purchase), the same Undo counts; undone too', () => {
+    const { game, session } = play();
+    const rows = timelineRows(session, game, '$');
+    const only = scoreRows(rows);
+    expect(only.map((r) => [r.kind, r.text, r.steps])).toEqual([
+      ['score', '−$200 (Ann) · Double Jeopardy! · Memes $200', 0],
+      ['action', 'Ann buys a Sword', 2],
+      ['score', '+$500 (Bob) · Adjustment', 3],
+      ['score', '+$400 × 2 (Ann & Bob) · Jeopardy! · Memes $400', 4],
+    ]);
+    // (The purchase's points ride on its row: they're what its ↶ Undo to here takes back with the Sword.)
+    const buy = only[1];
+    expect(buy.kind === 'action' ? buy.score?.map((e) => [e.playerId, e.delta]) : null).toEqual([['a', -300]]);
+    // Undone (waiting for Redo), it keeps them.
+    for (let i = 0; i < 3; i++) undoOnce(session, game);
+    const undoneBuy = scoreRows(timelineRows(session, game, '$')).find((r) => r.kind === 'action');
+    expect(undoneBuy && undoneBuy.kind === 'action' ? [undoneBuy.state, undoneBuy.score?.length] : null).toEqual(['redo', 1]);
   });
 
   it('puts undone steps on top, and a change turned off with ✕ Don’t count stays where it was', () => {

@@ -26,6 +26,8 @@ import {
   toolsRowIn,
   keepAndLeave,
   giveButtonIn,
+  logIn,
+  logRowsIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -616,13 +618,18 @@ try {
     cats > 1 && named.join('|') === onStage.join('|'),
     `each category is named as it's revealed, the last one too (${named.join(', ')}; on stage: ${onStage.join(', ')})`,
   );
-  // 📜 Log with nothing in it yet: its note, and no empty list (a screen reader's "list, 0 items" with words in it).
+  // 📜 Log with nothing in it yet: its note, and no empty list (a screen reader's "list, 0 items" with words in it). The
+  // keys go to its ✕, never the Only scores tick.
   await page.keyboard.press('l');
-  const emptyLog = page.locator('aside[aria-label="Log"]');
+  const emptyLog = logIn(page);
   await emptyLog.getByText('Nothing yet. Scores, moves, tokens and rolls show up here').waitFor();
   assert(
     (await emptyLog.locator('[role="list"]').count()) === 0 && (await page.locator('[role="list"]:not(:has([role="listitem"]))').count()) === 0,
     '📜 Log with nothing yet says so, and has no empty list',
+  );
+  assert(
+    await emptyLog.getByRole('button', { name: 'Close' }).evaluate((b) => b === document.activeElement),
+    'opened with nothing in it, the 📜 Log’s keys are on its ✕ (not the Only scores tick)',
   );
   await page.keyboard.press('l');
   await emptyLog.waitFor({ state: 'detached' });
@@ -845,7 +852,7 @@ try {
   const keysRange = {};
   for (const [what, open, box] of [
     ['?', () => page.keyboard.press('?'), page.getByRole('dialog', { name: 'Keyboard shortcuts' })],
-    ['📜 Log', () => page.keyboard.press('l'), page.locator('aside[aria-label="Log"]')],
+    ['📜 Log', () => page.keyboard.press('l'), logIn(page)],
     ['⚖ Rules', () => rulesBtn.click(), rulesDlg],
     ['🔊 Sound', () => hostPanelIn(page).getByRole('button', { name: '🔊 Sound' }).click(), page.getByRole('dialog', { name: 'Sound', exact: true })],
     ['👥 Players', () => page.getByRole('button', { name: '👥 Players' }).click(), page.getByRole('dialog', { name: 'Players' })],
@@ -1258,8 +1265,11 @@ try {
     await hc.keyboard.press(who);
   }
   await hc.keyboard.press('l');
-  const backHere = hc.locator('aside .item .acts').first();
-  assert((await backHere.evaluate((a) => getComputedStyle(a).opacity)) === '1', 'and 📜 Log’s ↶ Undo to here shows on its rows');
+  const backHere = logRowsIn(logIn(hc)).getByRole('button', { name: '↶ Undo to here' }).first();
+  assert(
+    (await backHere.evaluate((b) => getComputedStyle(/** @type {Element} */ (b.parentElement)).opacity)) === '1',
+    'and 📜 Log’s ↶ Undo to here shows on its rows',
+  );
   await fc.close();
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);

@@ -271,7 +271,7 @@
   import { notJoined, waitingFor } from './phonewords';
   import { keptScores, savedWhen } from './keptgame';
   import { stageWords } from './stagewords';
-  import ScoreLog, { type LogTab } from './ScoreLog.svelte';
+  import ScoreLog from './ScoreLog.svelte';
   import HostInfo from './HostInfo.svelte';
   import AudioHelp from './AudioHelp.svelte';
   import SoundWarnings from './host/SoundWarnings.svelte';
@@ -554,8 +554,8 @@
     app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: id };
     announce(`${playerName(session, id)}’s sheet on screen`);
   }
-  /** The 📜 Log's tab (L opens the one used last, 🕘 History to begin with). */
-  let logTab = $state<LogTab>('history');
+  /** The 📜 Log's "Only scores" tick (L opens it as it was left; right-clicking ↶ Undo or ↷ Redo, the whole list). */
+  let logScoresOnly = $state(false);
   let showPlayers = $state(false);
   /**
    * The round being played, for ⚖ Rules mid-game: its own rules at the top of the window, and the game's it sets
@@ -7176,9 +7176,9 @@
         oncowinners={winnerCue}
         onjudge={judge}
         logOpen={showLog}
-        onlog={(tab) => {
-          if (tab) logTab = tab;
-          showLog = !!tab || !showLog;
+        onlog={(o) => {
+          if (o?.all) logScoresOnly = false;
+          showLog = !!o || !showLog;
         }}
         onplayers={openPlayers}
         playersCards={cardsOn}
@@ -7291,7 +7291,7 @@
       {session}
       {sym}
       hide={!dual}
-      bind:tab={logTab}
+      bind:scoresOnly={logScoresOnly}
       area={panelBox}
       beside={dual ? logBeside : null}
       spinning={spinningIds}
