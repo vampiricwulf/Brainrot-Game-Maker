@@ -1,6 +1,5 @@
 // Dice, wheel and roll-off logic (spec §5.6, §6.6). Pure functions; the UI animates the precomputed results.
 import {
-  formatPoints,
   newId,
   PLAYER_WHEEL,
   type Clue,
@@ -326,23 +325,6 @@ export function planRollOff(players: Id[], sides: number, rand = random, full = 
 }
 
 // ---------- Score actions ----------
-
-export function describeAction(a: ScoreAction, sym: string): string {
-  switch (a.kind) {
-    case 'addPoints':
-      return `${a.amount >= 0 ? '+' : '−'}${formatPoints(Math.abs(a.amount), sym)}`;
-    case 'addRollTimes':
-      return `+ dice total × ${a.multiplier}`;
-    case 'multiplyScore':
-      return a.factor === 2 ? 'Double score' : a.factor === 0.5 ? 'Halve score' : `Score × ${a.factor}`;
-    case 'setScore':
-      return a.amount === 0 ? 'Bankrupt (score → 0)' : `Set score to ${formatPoints(a.amount, sym)}`;
-    case 'steal':
-      return a.amount === 'all' ? 'Steal all points' : `Steal ${formatPoints(a.amount, sym)}`;
-    case 'swapScores':
-      return 'Swap scores';
-  }
-}
 
 /** Does this action need a second player (the one stolen from / swapped with)? */
 export function needsSource(a: ScoreAction): boolean {

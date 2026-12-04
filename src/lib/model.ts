@@ -738,7 +738,7 @@ export interface Choice {
 
 // ---------- Wheels & dice (spec §4, §5.6) ----------
 
-/** Optional score effect of a wheel slice / die face. Always confirmed by the host before it applies. */
+/** What a score card does (a wheel slice's or die face's Score action on a card): given only from its card's Confirm. */
 export type ScoreAction =
   | { kind: 'addPoints'; amount: number }
   | { kind: 'addRollTimes'; multiplier: number }
@@ -1752,7 +1752,16 @@ export type Action = { id: Id } & (
   | { do: 'sound'; media: Id; cue?: keyof GameAudio }
   | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who?: Who }
   | { do: 'item'; item: Id; qty: number; op: 'give' | 'take'; who?: Who }
-  | { do: 'score'; amount: number; who?: Who }
+  | {
+      do: 'score';
+      /** Points to add (negative: take). 0 when `effect` says what it does: an older app reads a harmless "+$0". */
+      amount: number;
+      who?: Who;
+      /** Host confirms as a card (a wheel slice's or die face's only): given once, from its card's Confirm. */
+      card?: true;
+      /** Not plain points: always a card. Only on a slice or face (refs.ts actionProblem says so anywhere else). */
+      effect?: Exclude<ScoreAction, { kind: 'addPoints' }>;
+    }
   | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef }
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }

@@ -558,6 +558,70 @@ describe('a score card: who it’s for is the game screen’s, and one function 
     expect(scoreDraft(swap.live, swap.game, swap.session, swap.card).targets).toEqual(['b']);
   });
 
+  it('a slice’s card Score actions are its cards, in its list’s order: the first keeps the spin’s key, the next adds its id', () => {
+    const { game, session, live } = withPlayers();
+    const w = newWheel('Bonus', ['A']);
+    w.segments[0].actions = [
+      { id: 'c1', do: 'score', amount: 100, card: true },
+      { id: 'p1', do: 'score', amount: 50, who: 'ask' },
+      { id: 's1', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 30 } },
+    ];
+    game.wheels = [w];
+    openWheel(live, session, w);
+    spinWheel(live, session, game);
+    const o = live.overlay!;
+    if (o.kind !== 'wheel') throw new Error('no wheel');
+    const at = overlayDoneAt(o);
+    const cards = scoreCards(o, at);
+    const key = cards[0].key;
+    // (A plain Score action is a button, never a card.)
+    expect(cards.map((c) => [c.key, c.id, c.action])).toEqual([
+      [key, 'c1', { kind: 'addPoints', amount: 100 }],
+      [`${key}#s1`, 's1', { kind: 'steal', amount: 30 }],
+    ]);
+    expect(scoreCardsLeft(o, session, at)).toEqual([key, `${key}#s1`]);
+    // An extra wheel's first card keeps its own key, the next adds the id.
+    const x = newWheel('More', ['B']);
+    x.segments[0].actions = [
+      { id: 'd1', do: 'score', amount: 5, card: true },
+      { id: 'd2', do: 'score', amount: 6, card: true },
+    ];
+    game.wheels.push(x);
+    addWheel(live, session, game, x.id);
+    spinWheel(live, session, game);
+    const xk = o.extra![0].key;
+    const keys = scoreCards(o, overlayDoneAt(o) + 10_000).map((c) => c.key);
+    expect(keys.filter((k) => k.includes(`-${xk}`)).map((k) => k.slice(k.indexOf(`-${xk}`)))).toEqual([`-${xk}`, `-${xk}#d2`]);
+  });
+
+  it('a slice saved with an old score effect: that card first, with the spin’s key (so a show saved then still has it dealt with)', () => {
+    const { game, session, live } = withPlayers();
+    const w = newWheel('Bonus', ['A']);
+    w.segments[0].scoreAction = { kind: 'setScore', amount: 0 };
+    w.segments[0].actions = [{ id: 'c1', do: 'score', amount: 100, card: true }];
+    game.wheels = [w];
+    openWheel(live, session, w);
+    spinWheel(live, session, game);
+    const o = live.overlay!;
+    const cards = scoreCards(o, overlayDoneAt(o));
+    expect(cards.map((c) => [c.key.split('#')[1] ?? '', c.id, c.action.kind])).toEqual([
+      ['', '', 'setScore'],
+      ['c1', 'c1', 'addPoints'],
+    ]);
+  });
+
+  it('dice: each die’s face has its cards, keyed by the die', () => {
+    const { session, live } = withPlayers();
+    const face = { label: 'Hit', actions: [{ id: 'f1', do: 'score' as const, amount: 10, card: true as const }] };
+    rollDice(live, session, { id: 'd', name: 'Two', showTotal: false, dice: [{ id: 'q', sides: 1, count: 2, customFaces: [face] }] });
+    const o = live.overlay!;
+    const cards = scoreCards(o, overlayDoneAt(o));
+    expect(cards.map((c) => [c.key.replace(/^.*?(-die\d+)?$/, '$1'), c.reason, c.kind])).toEqual([
+      ['', 'Dice: Two → Hit', 'dice'],
+      ['-die1', 'Dice: Two → Hit', 'dice'],
+    ]);
+  });
+
   it('a 🎯 Pick a player wheel spun with it says who it’s for', () => {
     const { game, session, live, o } = landed();
     addWheel(live, session, game, PLAYER_WHEEL);

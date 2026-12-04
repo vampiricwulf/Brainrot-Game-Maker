@@ -9,7 +9,7 @@
  * No blue button (null): a board with tiles left, an RPG round, ✎ Edit board, and the end screen (a tie is settled in its
  * box). A board game's turn is Next turn ▶, and one check walks it: the roll, the move, the landing.
  */
-import { describeAction as actionWords } from '../../lib/actions';
+import { describeAction as actionWords, scoreWords } from '../../lib/actions';
 import { currentPlayer, HOP_MS, spaceById, spaceShown, waysOn } from '../../lib/boardgame';
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { leftText, overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
@@ -36,7 +36,7 @@ import {
   answerless,
   typedAnswer,
 } from '../../lib/session';
-import { describeAction, isRespin, needsSource, sliceLabel } from '../../lib/tools';
+import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
 import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult } from '../boardgame/bgops';
 import { awardJob } from '../flow';
 import { CHECK_GUARD_MS } from './guard';
@@ -1518,7 +1518,7 @@ function toolItems(c: GoCtx): LeftItem[] {
 /** A score effect not given: give it to whom its box says (a steal, a swap or nobody chosen yet: choose in the box). */
 function scoreItem(c: GoCtx, card: ScoreCard, to: string, without: string): LeftItem {
   const noun = card.kind === 'dice' ? 'roll' : 'wheel';
-  const what = `“${describeAction(card.action, sym(c))}”`;
+  const what = `“${scoreWords(card.action, sym(c))}”`;
   const d = scoreDraft(c.live, c.game, c.session, card);
   const { deltas, ready } = draftDeltas(c.live, c.game, c.session, card);
   const sel = `.play .panel [data-score-card="${card.key}"] button:not(:disabled)`;

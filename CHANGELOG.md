@@ -123,6 +123,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Saves: a partner clue's sent cards are kept with the other cards out (older saves move over when opened; an older app opening a newer save drops them from the phones until ↻ Send again) (d15dfaae, fa9cda3a).
 - 🤫 Cards › Out now lists a partner clue's sent cards too, under its tile, with ↻ Send again and ↩ Take back, and counts them on the button (cf6e440f).
 - Help: the hosting guide says where the cards out are now (7386c8c5).
+- A countdown button on an object, a space or a token says ⏱️ Start 30 s, as a wheel slice's does (it said Countdown 30 s). A slice's or die face's ⏱️ Start sits in its row of buttons now (it was beside Who was it for?).
 
 ### Fixed
 

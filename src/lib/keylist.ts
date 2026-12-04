@@ -146,6 +146,8 @@ export const RENAMED: [string, string][] = [
   ['🤫 Cards', '🤫 Send a card…'],
   ['🤫 Cards › Out now', '🤫 N cards out'],
   ['🪟 Card window: Ann', '🪟 Cards: Ann'],
+  // (A countdown button says what it does, as a wheel slice's.)
+  ['⏱️ Start 30 s', 'Countdown 30 s'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

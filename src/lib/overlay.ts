@@ -7,6 +7,7 @@ import {
   type DicePreset,
   type Game,
   type Id,
+  type Outcome,
   type PartnerState,
   type ScoreAction,
   type Session,
@@ -40,6 +41,8 @@ import {
 import { templateSegments, type WheelTemplate } from './wheeltemplates';
 import { sideIds, sidesOn } from './partner';
 import { whosUp } from './picker';
+// (Only called, never read as the module loads: actions.ts imports this one.)
+import { outcomeCards, scoreEffect } from './actions';
 
 type WheelOverlay = Extract<NonNullable<Live['overlay']>, { kind: 'wheel' }>;
 /** The main wheel on screen, or one spun together with it: both can be edited for the spin. */
@@ -178,12 +181,31 @@ export function cardDone(o: Overlay | null | undefined, session: Session, key: s
   return d === true || (!!d && session.scoreLog.some((e) => e.batchId === d && !e.undone));
 }
 
-/** A score card of the wheel or dice on screen: its effect, what the score log calls it, and the dice total it counts. */
-export type ScoreCard = { key: string; action: ScoreAction; reason: string; rollTotal: number; kind: 'wheel' | 'dice' };
+/**
+ * A score card of the wheel or dice on screen: its effect, what the score log calls it, the dice total it counts, and
+ * the Score action it is (`id`; an old score effect read from a slice saved before When it lands has none).
+ */
+export type ScoreCard = { key: string; id: Id; action: ScoreAction; reason: string; rollTotal: number; kind: 'wheel' | 'dice' };
+
+/**
+ * An outcome's score cards, in its list's order (a slice's old score effect first), keyed from `key`: the first card
+ * keeps it (as a show saved before an outcome could have several has it), the others add their action's id.
+ */
+function outcomeScoreCards(out: Outcome | undefined, key: string, reason: string, rollTotal: number, kind: ScoreCard['kind']): ScoreCard[] {
+  if (!out) return [];
+  const list: { id: Id; action: ScoreAction }[] = [
+    ...(out.scoreAction ? [{ id: '', action: out.scoreAction }] : []),
+    ...outcomeCards(out.actions).map((a) => ({ id: a.id, action: scoreEffect(a) })),
+  ];
+  return list.map((c, i) => ({ key: i ? `${key}#${c.id}` : key, id: c.id, action: c.action, reason, rollTotal, kind }));
+}
+
+/** The cards of one outcome of the tool on screen (`key`: its first card's, see outcomeScoreCards). */
+export const cardsOf = (cards: readonly ScoreCard[], key: string): ScoreCard[] => cards.filter((c) => c.key === key || c.key.startsWith(`${key}#`));
 
 /**
  * The score cards of the wheel or dice on screen once it has landed, dealt with or not: its result's (not a 🎯 player
- * wheel's), the other dice's faces' and the other wheels'.
+ * wheel's), the other dice's faces' and the other wheels'. Each outcome can have several (never combined).
  */
 export function scoreCards(o: Overlay | null | undefined, now = Date.now()): ScoreCard[] {
   if ((o?.kind !== 'wheel' && o?.kind !== 'dice') || now < overlayDoneAt(o)) return [];
@@ -192,24 +214,22 @@ export function scoreCards(o: Overlay | null | undefined, now = Date.now()): Sco
     if (!o.roll) return [];
     const r = o.roll;
     const { main, others } = rollOutcome(r);
-    const card = (k: string, action: ScoreAction, reason: string): ScoreCard => ({ key: k, action, reason, rollTotal: r.total ?? 0, kind: 'dice' });
+    const total = r.total ?? 0;
     return [
-      ...(main?.scoreAction ? [card(key, main.scoreAction, `Dice: ${o.name} → ${outcomeText(r)}`)] : []),
+      ...outcomeScoreCards(main, key, `Dice: ${o.name} → ${outcomeText(r)}`, total, 'dice'),
       ...others.flatMap((f) => {
         const label = f.face.label.trim() || (r.dice[f.i] ? faceText(r.dice[f.i]) : `Die ${f.i + 1}`);
-        return f.face.scoreAction ? [card(`${key}-die${f.i}`, f.face.scoreAction, `Dice: ${o.name} → ${label}`)] : [];
+        return outcomeScoreCards(f.face, `${key}-die${f.i}`, `Dice: ${o.name} → ${label}`, total, 'dice');
       }),
     ];
   }
   if (!o.spin) return [];
   const out: ScoreCard[] = [];
   const main = o.result !== null ? o.segments[o.result] : undefined;
-  if (!o.players && !o.members && main?.scoreAction)
-    out.push({ key, action: main.scoreAction, reason: `Wheel: ${o.name} → ${sliceLabel(main, o.result!)}`, rollTotal: 0, kind: 'wheel' });
+  if (!o.players && !o.members && main) out.push(...outcomeScoreCards(main, key, `Wheel: ${o.name} → ${sliceLabel(main, o.result!)}`, 0, 'wheel'));
   for (const w of o.extra ?? []) {
     const seg = w.spin && w.result !== null ? w.segments[w.result] : undefined;
-    if (seg?.scoreAction)
-      out.push({ key: `${key}-${w.key}`, action: seg.scoreAction, reason: `Wheel: ${w.name} → ${sliceLabel(seg, w.result!)}`, rollTotal: 0, kind: 'wheel' });
+    if (seg) out.push(...outcomeScoreCards(seg, `${key}-${w.key}`, `Wheel: ${w.name} → ${sliceLabel(seg, w.result!)}`, 0, 'wheel'));
   }
   return out;
 }

@@ -1138,7 +1138,20 @@ describe('Misses cost nothing, with things that can still lower a score', () => 
     const dice = newDice('Fate');
     dice.totalOutcomes = [{ id: 't1', min: 1, max: 6, outcome: { label: 'Ouch', actions: [{ id: 'a1', do: 'score', amount: -100 }] } }];
     game.dice = [dice];
-    expect(line(game)?.text).toBe('Misses cost nothing, but some things can still lower a score: 2 wheel slices or dice faces, 1 button');
+    // (A face's own Score button counts with its face, once.)
+    expect(line(game)?.text).toBe('Misses cost nothing, but some things can still lower a score: 3 wheel slices or dice faces');
+    game.statFields = [{ id: 'tk', name: 'Ticket', type: 'number', audience: 'sheet', onUse: [{ id: 'u1', do: 'score', amount: -50, who: 'ask' }] }];
+    expect(line(game)?.text).toBe('Misses cost nothing, but some things can still lower a score: 3 wheel slices or dice faces, 1 button');
+  });
+
+  it('a slice with two lowering score cards counts once, and nothing as a button', () => {
+    const game = withWheel();
+    game.wheels[0].segments[0].actions = [
+      { id: 'c1', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 100 } },
+      { id: 'c2', do: 'score', amount: -100, card: true },
+    ];
+    game.settings.missesFree = true;
+    expect(line(game)?.text).toBe('Misses cost nothing, but some things can still lower a score: 1 wheel slice or die face');
   });
 
   it('no warning for points that only go up (Double!, +$200); halving, Bankrupt, a swap and a minus warn', () => {

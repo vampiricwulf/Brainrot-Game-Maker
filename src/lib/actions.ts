@@ -10,6 +10,7 @@ import {
   type BoardGameState,
   type CardWho,
   type Game,
+  type ScoreAction,
   type Session,
   type Slide,
   type Who,
@@ -140,6 +141,43 @@ export function outcomeActions(list: readonly Action[] | undefined): Action[] {
   return (list ?? []).filter((a) => a.do !== 'goto' && a.do !== 'steps' && a.do !== 'skip' && a.do !== 'again');
 }
 
+/** What a Score action does: its effect (steal, swap, set, multiply, dice total), else its plain points. */
+export function scoreEffect(a: Extract<Action, { do: 'score' }>): ScoreAction {
+  return a.effect ?? { kind: 'addPoints', amount: a.amount };
+}
+
+/**
+ * Whether an action is a score card on a wheel slice or die face (Host confirms as a card, or an effect, which is always
+ * one): the host confirms it in the tool's box, it's never a button.
+ */
+export function onCard(a: Action): a is Extract<Action, { do: 'score' }> {
+  return a.do === 'score' && (!!a.card || !!a.effect);
+}
+
+/** A slice's or face's When it lands list, its buttons (in order; a ⏱️ countdown among them): not its score cards. */
+export const outcomeButtons = (list: readonly Action[] | undefined): Action[] => outcomeActions(list).filter((a) => !onCard(a));
+
+/** A slice's or face's When it lands list, its score cards (in order). */
+export const outcomeCards = (list: readonly Action[] | undefined): Extract<Action, { do: 'score' }>[] => outcomeActions(list).filter(onCard);
+
+/** What a score change says ("+$500", "Steal $300", "Bankrupt (score → 0)"): a card's and a Score button's words. */
+export function scoreWords(e: ScoreAction, sym: string): string {
+  switch (e.kind) {
+    case 'addPoints':
+      return `${e.amount >= 0 ? '+' : '−'}${formatPoints(Math.abs(e.amount), sym)}`;
+    case 'addRollTimes':
+      return `+ dice total × ${e.multiplier}`;
+    case 'multiplyScore':
+      return e.factor === 2 ? 'Double score' : e.factor === 0.5 ? 'Halve score' : `Score × ${e.factor}`;
+    case 'setScore':
+      return e.amount === 0 ? 'Bankrupt (score → 0)' : `Set score to ${formatPoints(e.amount, sym)}`;
+    case 'steal':
+      return e.amount === 'all' ? 'Steal all points' : `Steal ${formatPoints(e.amount, sym)}`;
+    case 'swapScores':
+      return 'Swap scores';
+  }
+}
+
 /** Where an action's button is: a board space's landing or passing list, or a token's Spend (the words for who it's for). */
 export type ActionOn = 'land' | 'pass' | 'use';
 
@@ -208,7 +246,7 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'item':
       return describeAction(game, itemAsToken(a), on, teams, secretIn, hush);
     case 'score':
-      return `${a.amount >= 0 ? '+' : '−'}${formatPoints(Math.abs(a.amount), game.settings.currencySymbol)}`;
+      return scoreWords(scoreEffect(a), game.settings.currencySymbol);
     case 'wheel': {
       const name = (id: string) => (id === PLAYER_WHEEL ? playerWheelName(teams) : (game.wheels.find((w) => w.id === id)?.name ?? 'wheel'));
       return `Spin ${[a.wheel, ...(a.also ?? [])].map(name).join(' + ')}`;
@@ -239,7 +277,7 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'shop':
       return `Open ${game.shops?.find((s) => s.id === a.shop)?.name ?? 'shop'}`;
     case 'timer':
-      return `Countdown ${a.seconds} s`;
+      return `⏱️ Start ${a.seconds} s`;
     case 'note':
       return `📝 ${a.text}`;
     case 'goto': {

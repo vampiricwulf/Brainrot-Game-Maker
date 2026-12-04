@@ -3,9 +3,15 @@
 // lists them, and running such a button says why it can't instead of misbehaving.
 import { PLAYER_WHEEL, type Action, type BoardGameRound, type Game, type Screen, type SlideElement, type World, type WorldMap } from './model';
 
-/** Why an action can't run as set up (what it points at was deleted, or nothing is chosen), or null. */
-export function actionProblem(game: Game, a: Action, where: { world?: World; board?: BoardGameRound } = {}): string | null {
+/**
+ * Why an action can't run as set up (what it points at was deleted, or nothing is chosen), or null. `outcome`: it's in a
+ * wheel slice's or die face's When it lands list, the only place a score effect (steal, swap, set, multiply, dice
+ * total) means something yet.
+ */
+export function actionProblem(game: Game, a: Action, where: { world?: World; board?: BoardGameRound; outcome?: boolean } = {}): string | null {
   switch (a.do) {
+    case 'score':
+      return a.effect && !where.outcome ? 'Only a wheel slice or die face can do that' : null;
     case 'stat': {
       const f = game.statFields?.find((x) => x.id === a.field);
       if (!f) return a.field ? 'That token no longer exists' : 'No token chosen';

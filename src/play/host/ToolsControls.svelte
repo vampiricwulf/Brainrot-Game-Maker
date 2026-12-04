@@ -16,6 +16,7 @@
     addWheel,
     cardDone as isCardDone,
     cardsKey,
+    cardsOf,
     removeWheel,
     rollDice,
     scoreCards,
@@ -33,7 +34,7 @@
   import ShopControls from './ShopControls.svelte';
   import CardOffers from './CardOffers.svelte';
   import { newId, PLAYER_WHEEL, type Action } from '../../lib/model';
-  import { describeAction, needsPlayers, outcomeActions, runAction } from '../../lib/actions';
+  import { describeAction, needsPlayers, outcomeActions, outcomeButtons, runAction } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { hint, toast } from '../../lib/app.svelte';
@@ -94,8 +95,8 @@
   function tileGave(tile: string | undefined, given: (e: ScoreEvent) => boolean): void {
     if (tile) for (const e of session.scoreLog) if (!e.clueId && given(e)) e.toolTile = tile;
   }
-  /** Its score cards, by card (the game screen keeps who each is for: see overlay.ts scoreDraft). */
-  const cards = $derived(new Map(scoreCards(o, now).map((c) => [c.key, c])));
+  /** Its score cards (the game screen keeps who each is for: see overlay.ts scoreDraft). */
+  const cards = $derived(scoreCards(o, now));
   /** The added wheel whose edit box is open (by its key). */
   let editExtra = $state<string | null>(null);
   const editedExtra = $derived(o?.kind === 'wheel' ? o.extra?.find((w) => w.key === editExtra) : undefined);
@@ -462,10 +463,14 @@
         {/if}
       </div>
     {/if}
-    {#if outcomeActions(outcome?.actions).length && !busy && (o.kind === 'wheel' || o.kind === 'dice')}
+    <!-- An outcome's When it lands list, in its order: its buttons (a ⏱️ countdown among them) in one row, then its score
+         cards. (A slice saved before the list: its countdown first.) -->
+    {#if (outcomeButtons(outcome?.actions).length || outcome?.timerSeconds) && !busy && (o.kind === 'wheel' || o.kind === 'dice')}
       <div class="row">
         <span class="muted small">{outcomeName}:</span>
-        {#each outcomeActions(outcome?.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${o.name} → ${outcomeName}`)}
+        {#if outcome?.timerSeconds}<button class="small" onclick={() => startTimer(app.live, outcome!.timerSeconds!)}>⏱️ Start {outcome.timerSeconds} s</button
+          >{/if}
+        {#each outcomeButtons(outcome?.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${o.name} → ${outcomeName}`)}
             >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
           >{/each}
       </div>
@@ -474,34 +479,36 @@
       {#each otherFaces as f (f.i)}
         {@const label = f.face.label.trim() || (o.kind === 'dice' && o.roll?.dice[f.i] ? faceText(o.roll.dice[f.i]) : `Die ${f.i + 1}`)}
         {@const diceName = o.kind === 'dice' ? o.name : ''}
-        <div class="row">
-          <span class="muted small">Die {f.i + 1} → {label}:</span>
-          {#each outcomeActions(f.face.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${diceName} → ${label}`)}
-              >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
-            >{/each}
-          {#if f.face.timerSeconds}<button class="small" onclick={() => startTimer(app.live, f.face.timerSeconds!)}>⏱️ Start {f.face.timerSeconds} s</button
-            >{/if}
-        </div>
-        {@const card = cards.get(`${actionKey}-die${f.i}`)}
-        {#if card && !cardDone(card.key)}
-          {#key card.key}<ActionCard {card} {game} {session} tile={ownTile} />{/key}
+        {#if outcomeButtons(f.face.actions).length || f.face.timerSeconds}
+          <div class="row">
+            <span class="muted small">Die {f.i + 1} → {label}:</span>
+            {#if f.face.timerSeconds}<button class="small" onclick={() => startTimer(app.live, f.face.timerSeconds!)}>⏱️ Start {f.face.timerSeconds} s</button
+              >{/if}
+            {#each outcomeButtons(f.face.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${diceName} → ${label}`)}
+                >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
+              >{/each}
+          </div>
         {/if}
+        {#each cardsOf(cards, `${actionKey}-die${f.i}`) as card (card.key)}
+          {#if !cardDone(card.key)}<ActionCard {card} {game} {session} tile={ownTile} />{/if}
+        {/each}
       {/each}
       {#each extraResults as r (r.w.key)}
         {@const label = sliceLabel(r.seg, r.w.result ?? 0)}
         {#if outcomeActions(r.seg.actions).length || r.seg.scoreAction || r.seg.timerSeconds}
-          <div class="row">
-            <span class="muted small">{r.w.name} → {label}:</span>
-            {#each outcomeActions(r.seg.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${r.w.name} → ${label}`)}
-                >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
-              >{/each}
-            {#if r.seg.timerSeconds}<button class="small" onclick={() => startTimer(app.live, r.seg.timerSeconds!)}>⏱️ Start {r.seg.timerSeconds} s</button
-              >{/if}
-          </div>
-          {@const card = cards.get(`${actionKey}-${r.w.key}`)}
-          {#if card && !cardDone(card.key)}
-            {#key card.key}<ActionCard {card} {game} {session} tile={ownTile} />{/key}
+          {#if outcomeButtons(r.seg.actions).length || r.seg.timerSeconds}
+            <div class="row">
+              <span class="muted small">{r.w.name} → {label}:</span>
+              {#if r.seg.timerSeconds}<button class="small" onclick={() => startTimer(app.live, r.seg.timerSeconds!)}>⏱️ Start {r.seg.timerSeconds} s</button
+                >{/if}
+              {#each outcomeButtons(r.seg.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${r.w.name} → ${label}`)}
+                  >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
+                >{/each}
+            </div>
           {/if}
+          {#each cardsOf(cards, `${actionKey}-${r.w.key}`) as card (card.key)}
+            {#if !cardDone(card.key)}<ActionCard {card} {game} {session} tile={ownTile} />{/if}
+          {/each}
         {/if}
       {/each}
     {/if}
@@ -535,32 +542,26 @@
       </div>
     {:else if (o.kind === 'wheel' || o.kind === 'dice') && resultText && !busy && !(o.kind === 'wheel' && (o.players || o.members))}
       <!-- (A board game's own roll is the turn player's: the log says so already.) -->
-      {#if !boardMover || outcome?.timerSeconds}
+      {#if !boardMover}
         <div class="row">
-          {#if !boardMover}
-            <span class="muted small">Who was it for? (optional, kept in 📜 Log)</span>
-            {#each session.players as p (p.id)}
-              {@const on = tagRoll?.playerIds?.includes(p.id)}
-              <button
-                class="chip"
-                style:border-color={p.color}
-                style:background={on ? p.color : undefined}
-                style:color={on ? textOn(p.color) : undefined}
-                aria-pressed={!!on}
-                data-player-id={p.id}
-                onclick={() => tag(p.id)}>{p.name}</button
-              >
-            {/each}
-          {/if}
-          {#if outcome?.timerSeconds}
-            <button class="small" onclick={() => startTimer(app.live, outcome!.timerSeconds!)}>⏱️ Start {outcome.timerSeconds} s</button>
-          {/if}
+          <span class="muted small">Who was it for? (optional, kept in 📜 Log)</span>
+          {#each session.players as p (p.id)}
+            {@const on = tagRoll?.playerIds?.includes(p.id)}
+            <button
+              class="chip"
+              style:border-color={p.color}
+              style:background={on ? p.color : undefined}
+              style:color={on ? textOn(p.color) : undefined}
+              aria-pressed={!!on}
+              data-player-id={p.id}
+              onclick={() => tag(p.id)}>{p.name}</button
+            >
+          {/each}
         </div>
       {/if}
-      {@const card = cards.get(actionKey)}
-      {#if card && !cardDone(card.key)}
-        {#key card.key}<ActionCard {card} {game} {session} tile={ownTile} />{/key}
-      {/if}
+      {#each cardsOf(cards, actionKey) as card (card.key)}
+        {#if !cardDone(card.key)}<ActionCard {card} {game} {session} tile={ownTile} />{/if}
+      {/each}
     {/if}
   </div>
 {/if}

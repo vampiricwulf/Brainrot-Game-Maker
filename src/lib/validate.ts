@@ -50,6 +50,7 @@ import { categoryTooLong } from './boardfit';
 import { playerFields, statsProblems, tokenCheckWords } from './toolset';
 import { STAGE_VIEWER, statSeenBy } from './visibility';
 import { actionProblem, allActions, objectsWhere } from './refs';
+import { scoreEffect } from './actions';
 import { dealSetupProblems, partName } from './deals';
 import type { Verdict } from './shrink/playable';
 import { aOrAn, fixBoxName } from './shrink/words';
@@ -676,11 +677,16 @@ export function lowersScore(a: ScoreAction): boolean {
  */
 function scoreLowerers(game: Game): Problem | null {
   if (!game.settings.missesFree && !game.rounds.some((r) => (r as RoundRules).missesFree === true)) return null;
-  const outcomes = [
+  const list = [
     ...game.wheels.flatMap((w) => w.segments),
     ...game.dice.flatMap((d) => [...d.dice.flatMap((die) => die.customFaces ?? []), ...(d.totalOutcomes ?? []).map((t) => t.outcome)]),
-  ].filter((o) => o?.scoreAction && lowersScore(o.scoreAction)).length;
-  const buttons = allActions(game).filter((a) => a.do === 'score' && a.amount < 0).length;
+  ];
+  // An outcome counts once, however many of its Score actions (its old score effect too) lower one.
+  const lowers = (a: Action) => a.do === 'score' && lowersScore(scoreEffect(a));
+  const outcomes = list.filter((o) => (o?.scoreAction && lowersScore(o.scoreAction)) || o?.actions?.some(lowers)).length;
+  // (Buttons elsewhere: a slice's or face's own are counted with it.)
+  const inOutcomes = new Set(list.flatMap((o) => o?.actions ?? []));
+  const buttons = allActions(game).filter((a) => !inOutcomes.has(a) && lowers(a)).length;
   if (!outcomes && !buttons) return null;
   const said = [
     ...(outcomes ? [`${outcomes} ${outcomes === 1 ? 'wheel slice or die face' : 'wheel slices or dice faces'}`] : []),
@@ -992,9 +998,9 @@ function cardLines(game: Game, cards: Slide[], says: string, tab: Problem['tab']
  */
 export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
   const out: Problem[] = [];
-  const why = (list: (Action[] | undefined)[]): string | null => {
+  const why = (list: (Action[] | undefined)[], outcome = false): string | null => {
     for (const a of list.flatMap((l) => l ?? [])) {
-      const p = actionProblem(game, a);
+      const p = actionProblem(game, a, { outcome });
       if (p) return p.replace(/^That /, 'its ').replace(/^No /, 'no ');
     }
     return null;
@@ -1012,14 +1018,17 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
     out.push(...(statSeenBy(f, STAGE_VIEWER) ? lines : lines.map((p) => ({ ...p, quiet: { text: quiet, ...(p.player ? { player: quiet } : {}) } }))));
   }
   for (const w of game.wheels) {
-    const p = why(w.segments.map((s) => s.actions));
+    const p = why(
+      w.segments.map((s) => s.actions),
+      true,
+    );
     const place: Place = { tab: 'tools', wheel: w.id };
     if (p) out.push({ text: `Wheel “${w.name}”: a slice's button points nowhere (${p})`, tab: 'tools', level: 'warn', place });
     out.push(...cardLines(game, cardsIn(...w.segments.map((s) => s.actions)), `Wheel “${w.name}”: a slice’s 🤫 card`, 'tools', place, room));
   }
   for (const d of game.dice) {
     const lists = [...d.dice.flatMap((x) => (x.customFaces ?? []).map((f) => f.actions)), ...(d.totalOutcomes ?? []).map((t) => t.outcome.actions)];
-    const p = why(lists);
+    const p = why(lists, true);
     const place: Place = { tab: 'tools', dice: d.id };
     if (p) out.push({ text: `Dice “${d.name}”: a button points nowhere (${p})`, tab: 'tools', level: 'warn', place });
     out.push(...cardLines(game, cardsIn(...lists), `Dice “${d.name}”: a 🤫 card`, 'tools', place, room));

@@ -97,6 +97,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '📺 Show the join screen is 📺 Show the Starting soon card, the first line of ▶ Play’s 📺 On stream (it was under 🖥 Display); on the card, its own line can ✔ Add someone asking to join and start or stop the countdown.',
     'A row in 👥 Players has its right-click menu during the game too (🎨 Color…, ✎ Rename, its phone, 🗑 Remove player…), and a player’s menu anywhere has ✎ Rename… and a line into their row (👥 Their row in Players, I, in a game without tokens or stats).',
     '🤫 Send a card… and 🤫 N cards out are one button, 🤫 Cards (· 2 out, orange when a phone missed one). Its box starts with ▸ Out now (2), folded, then Send a card; the 🪟 card window’s picker is in it, and while that window is open its button reads 🪟 Card window: Ann (it was 🪟 Cards: Ann). A 🤝 partner clue’s sent cards are in Out now too, under their tile. 🎭 Deal… stays its own button.',
+    'A countdown button on an object, a board space or a token’s Spend reads ⏱️ Start 30 s (it was Countdown 30 s), as a wheel slice’s does; a slice’s or face’s ⏱️ Start is in its row of buttons, in its list’s order (it was beside Who was it for?).',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

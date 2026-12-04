@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { cardTargets, describeAction, needsPlayers, outcomeActions, runAction, targets, typedSteps, type CardOffer, type RunContext } from './actions';
+import {
+  cardTargets,
+  describeAction,
+  needsPlayers,
+  onCard,
+  outcomeActions,
+  outcomeButtons,
+  outcomeCards,
+  runAction,
+  scoreEffect,
+  scoreWords,
+  targets,
+  typedSteps,
+  type CardOffer,
+  type RunContext,
+} from './actions';
 import { ensureBoard, movePlayer, newBoardGameRound, nextTurn } from './boardgame';
 import { newLive } from './live';
 import { GAME_OWNER, newGame, newImageEl, newShapeEl, PLAYER_WHEEL, textSlide, type Action, type CardWho } from './model';
@@ -297,6 +312,72 @@ describe('button labels', () => {
     ];
     expect(outcomeActions(list).map((a) => a.id)).toEqual(['1', '6']);
     expect(outcomeActions(undefined)).toEqual([]);
+  });
+});
+
+describe('a slice’s When it lands list: buttons and score cards', () => {
+  const list: Action[] = [
+    { id: 'c1', do: 'score', amount: 100, card: true },
+    { id: 'p1', do: 'score', amount: 50, who: 'ask' },
+    { id: 't1', do: 'timer', seconds: 10 },
+    { id: 's1', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 300 } },
+    { id: 'g1', do: 'goto', space: 'x' },
+  ];
+
+  it('splits into its buttons (a ⏱️ countdown among them) and its cards, in order; an effect is always a card', () => {
+    expect(outcomeButtons(list).map((a) => a.id)).toEqual(['p1', 't1']);
+    expect(outcomeCards(list).map((a) => a.id)).toEqual(['c1', 's1']);
+    expect([onCard(list[0]), onCard(list[1]), onCard({ id: 'e', do: 'score', amount: 0, effect: { kind: 'swapScores' } })]).toEqual([true, false, true]);
+    expect(outcomeButtons(undefined)).toEqual([]);
+  });
+
+  it('a Score action does its effect, else its points; its words are a card’s', () => {
+    const plain = list[0] as Extract<Action, { do: 'score' }>;
+    const steal = list[3] as Extract<Action, { do: 'score' }>;
+    expect([scoreEffect(plain), scoreEffect(steal)]).toEqual([
+      { kind: 'addPoints', amount: 100 },
+      { kind: 'steal', amount: 300 },
+    ]);
+    const game = newGame();
+    const say = (effect: Extract<Action, { do: 'score' }>['effect']) => describeAction(game, { id: 'x', do: 'score', amount: 0, effect });
+    expect([
+      say({ kind: 'addRollTimes', multiplier: 100 }),
+      say({ kind: 'multiplyScore', factor: 2 }),
+      say({ kind: 'multiplyScore', factor: 0.5 }),
+      say({ kind: 'multiplyScore', factor: 3 }),
+      say({ kind: 'setScore', amount: 0 }),
+      say({ kind: 'setScore', amount: 500 }),
+      say({ kind: 'steal', amount: 300 }),
+      say({ kind: 'steal', amount: 'all' }),
+      say({ kind: 'swapScores' }),
+    ]).toEqual([
+      '+ dice total × 100',
+      'Double score',
+      'Halve score',
+      'Score × 3',
+      'Bankrupt (score → 0)',
+      'Set score to $500',
+      'Steal $300',
+      'Steal all points',
+      'Swap scores',
+    ]);
+    expect([describeAction(game, plain), describeAction(game, { id: 'm', do: 'score', amount: -200 })]).toEqual(['+$100', '−$200']);
+    expect(scoreWords({ kind: 'addPoints', amount: -5 }, '🪙')).toBe('−🪙5');
+  });
+
+  it('a countdown button says ⏱️ Start 30 s, wherever it is', () => {
+    expect(describeAction(newGame(), { id: 't', do: 'timer', seconds: 30 })).toBe('⏱️ Start 30 s');
+  });
+
+  it('a score effect outside a slice or face does nothing and says why; a plain card there is a plain button', () => {
+    const ctx = setup();
+    const steal: Action = { id: 'x', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 300 } };
+    expect(actionProblem(ctx.game, steal)).toBe('Only a wheel slice or die face can do that');
+    expect(actionProblem(ctx.game, steal, { outcome: true })).toBeNull();
+    expect(runAction(ctx, steal)).toBe('Only a wheel slice or die face can do that');
+    expect(ctx.session.scoreLog).toEqual([]);
+    expect(runAction(ctx, { id: 'y', do: 'score', amount: 100, card: true, who: 'selected' })).toBe('+$100: Ann');
+    expect(ctx.session.scoreLog.map((e) => e.delta)).toEqual([100]);
   });
 });
 

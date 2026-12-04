@@ -1135,6 +1135,22 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     expect(leftNow(c, st)).toEqual([]);
   });
 
+  it('a slice with two score cards: one check item each, in the list’s order', () => {
+    const { g, s, live, o, spun } = wheelTile(true, {
+      actions: [
+        { id: 'c1', do: 'score', amount: 100, card: true },
+        { id: 'p1', do: 'score', amount: 50, who: 'ask' },
+        { id: 'c2', do: 'score', amount: 0, card: true, effect: { kind: 'setScore', amount: 500 } },
+      ],
+    });
+    const at = spun();
+    const c = ctx(g, s, { live, now: at });
+    const items = leftNow(c, mainStep(c)!);
+    expect(items.map((i) => i.text)).toEqual(['The wheel’s “+$100” for Ann isn’t given yet.', 'The wheel’s “Set score to $500” for Ann isn’t given yet.']);
+    o.cardsDone = { [scoreCards(o, at)[0].key]: true };
+    expect(leftNow(c, mainStep(c)!).map((i) => i.id)).toEqual([`score:${scoreCards(o, at)[1].key}`]);
+  });
+
   it('Esc asks in the check too, about the score effect only; Esc again there is “… without it”; held, it pulses', () => {
     const { g, s, live, spun } = wheelTile(true, { scoreAction: { kind: 'addPoints', amount: 100 } });
     // (Not spun yet: Esc never asks about spinning.)
