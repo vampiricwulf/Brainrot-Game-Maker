@@ -57,6 +57,8 @@ import {
   buzzVerdicts,
   cardsLeftOff,
   legacyVerdicts,
+  OLD_VERDICTS_TO_RESULTS_ROOMS,
+  sendsOldVerdicts,
   seatResults,
   phoneTimer,
   everyoneAnswerAsk,
@@ -1469,6 +1471,65 @@ describe('the old verdict field, for phone pages and rooms from before: judged, 
     session.scoreLog.push(ranked('a', 2, 2, at + 1, 'k2'));
     session.scoreLog.push({ id: 'e1', ts: at + 5, playerId: 'a', delta: 200, reason: 'x', clueId: clue.id, right: true });
     expect(legacyVerdicts(game, session, at)).toEqual({ a: { delta: 2, place: 2, key: String(at + 1) } });
+  });
+});
+
+describe('the old verdict fields stop going to a room that takes results, once older pages are gone (E12, sendsOldVerdicts)', () => {
+  it('a room from before always gets them; one that takes results only while older pages may still be open on it', () => {
+    // (Kept for now: CONSOLIDATION-SPEC Part 4.4 waits a week after a release with the rooms' page-2 trim.)
+    expect(OLD_VERDICTS_TO_RESULTS_ROOMS).toBe(true);
+    expect(sendsOldVerdicts(false)).toBe(true);
+    expect(sendsOldVerdicts(true)).toBe(true);
+    // Once that's flipped: a room that takes results gets none, one from before still does.
+    expect(sendsOldVerdicts(true, false)).toBe(false);
+    expect(sendsOldVerdicts(false, false)).toBe(true);
+  });
+
+  it('without them: no verdicts and no answer seat’s verdict (still closed), while the results go as they are', () => {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#ff0000' },
+      { id: 'b', name: 'Bo', color: '#00ff00' },
+    ];
+    const session = newSession(game);
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const verdicts = { a: { right: true, delta: 200 } };
+    const answers = { id: 'q1', open: false, seats: [{ id: 'a', closed: true as const, verdict: { right: true, delta: 200 } }, { id: 'b' }] };
+    const results = { a: { kind: 'typed' as const, key: 'q1', right: true, delta: 200 } };
+    const b = { ...newBuzz(), phase: 'closed' as const };
+    const kept = hostState(game, session, b, 0, { verdicts, answers, results });
+    expect(kept.verdicts).toEqual(verdicts);
+    expect(kept.answers?.seats[0].verdict).toEqual({ right: true, delta: 200 });
+    const st = hostState(game, session, b, 0, { verdicts, answers, results, oldVerdicts: false });
+    expect(st.verdicts).toBeUndefined();
+    expect(st.answers?.seats).toEqual([{ id: 'a', closed: true }, { id: 'b' }]);
+    expect(st.results).toEqual(results);
+    // (The host's own ask is left as it was.)
+    expect(answers.seats[0].verdict).toEqual({ right: true, delta: 200 });
+    // A phone, any page, still reads its result; an older page on that room would get no verdict.
+    expect(phoneView(st, 'a', null, null, null, false, null, false, null, null, 2).result).toEqual(results.a);
+    expect(phoneView(st, 'a').verdict).toBeUndefined();
+    expect(phoneView(st, 'a').answer).toMatchObject({ closed: true });
+    expect(phoneView(st, 'a').answer?.verdict).toBeUndefined();
+  });
+
+  it('a judged Daily Double’s player gets no line of their own (“You got it!”); “you’re up!” stays', () => {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#ff0000' },
+      { id: 'b', name: 'Bo', color: '#00ff00' },
+    ];
+    const session = newSession(game);
+    const board = game.rounds[0] as BoardRound;
+    session.phase = 'clue';
+    session.dd = { stage: 'splash', playerId: 'b' };
+    const room = { cards: true, oldVerdicts: false };
+    expect(phoneStatus(game, session, false, room)).toEqual({ text: 'Daily Double: Bo', seats: ['b'], seatsText: 'Daily Double — you’re up!' });
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    session.dd = { stage: 'question', playerId: 'b', wager: 300 };
+    applyScore(session, game, ['b'], 300, 'Right', board.categories[0].clues[0].id);
+    expect(phoneStatus(game, session, false, room)).toEqual({ text: 'Bo got the Daily Double' });
+    expect(phoneStatus(game, session, false, { cards: true })).toEqual({ text: 'Bo got the Daily Double', seats: ['b'], seatsText: 'You got it!' });
   });
 });
 

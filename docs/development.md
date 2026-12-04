@@ -188,7 +188,10 @@ lists it, while it keeps sending the old field to every room until the old one i
 works the new field out from the old ones when a host doesn't send it; and a phone page says its `PHONE_PAGE` with
 each `join`, so the room can keep giving an older page the fields it reads (bump `PHONE_PAGE` when the page starts
 reading a new field). Add a unit test in `buzzer/src/room.test.ts` for each pair: an old host with a new room, and an
-old page with a new room.
+old page with a new room. Retiring an old field to a room that lists the new one waits until a release with the room's
+side has been out a week and the server deployed with it, so pages from before have reloaded: the old verdict fields
+wait on `OLD_VERDICTS_TO_RESULTS_ROOMS` in `src/lib/buzz.ts` (true until then; false stops them going to a room that
+lists `'results'`, while rooms without it keep getting them).
 
 Code is formatted with [Prettier](https://prettier.io/) (and prettier-plugin-svelte for the components): run
 `npm run format` before you commit, and `npm run format:check` says whether anything is left (`npm run gate` runs it;

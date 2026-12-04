@@ -33,6 +33,7 @@ import {
   buzzMissed,
   buzzTake,
   legacyVerdicts,
+  sendsOldVerdicts,
   seatResults,
   phoneTimer,
   askedAnswerAsk,
@@ -407,8 +408,11 @@ export function createPhones(host: PhonesHost) {
   function roomState(): HostState {
     const cards = roomHasCards();
     const near = (id: Id, at: number) => plateDiffs.near(id, at);
+    // (The old verdict fields: to a room from before always; to one that takes results only while older pages may still
+    // be open on it, sendsOldVerdicts.)
+    const oldVerdicts = sendsOldVerdicts(roomHasResults());
     const st = hostState(game, session, buzz, earlyMs, {
-      status: phoneStatus(game, session, app.pregame, { cards, partnerWheel: partnerWheelUp(), tbTyped }),
+      status: phoneStatus(game, session, app.pregame, { cards, partnerWheel: partnerWheelUp(), tbTyped, oldVerdicts }),
       locked: !!session.remote?.locked,
       wager: phoneWagerAsk(),
       answers: phoneAnswerAsk(),
@@ -418,7 +422,8 @@ export function createPhones(host: PhonesHost) {
       // pop says it: only to a room that takes them, an empty one too, so its phones never go by the old fields. The old
       // field goes along for phone pages and rooms from before: buzz-in and 🏅 only, as it always was.)
       results: phonesOn && roomHasResults() ? (seatResults(game, session, markSince, near) ?? {}) : null,
-      verdicts: phonesOn ? legacyVerdicts(game, session, markSince, near) : null,
+      verdicts: phonesOn && oldVerdicts ? legacyVerdicts(game, session, markSince, near) : null,
+      oldVerdicts,
       timer: phoneTimer(app.live.timer, roomClockOffset()),
       held: !!app.live.cover,
       // (⬛ Be right back's own words in every phase, between clues too, once the game is on: only to a room that takes

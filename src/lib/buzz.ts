@@ -344,13 +344,14 @@ export { SETTING_UP };
  * round (that player sees "Your turn!"), the end.
  * Null during an ordinary clue. `room.cards`: the buzzer room takes cards, so its phones also grey their button and
  * show a small line under the big one (status.off, sub, seatsSub) on a partner clue. `room.partnerWheel`: the partner
- * wheel is up on stage (the picker's phone says it's spinning for their partner only then).
+ * wheel is up on stage (the picker's phone says it's spinning for their partner only then). `room.oldVerdicts` false
+ * (sendsOldVerdicts): a judged Daily Double's player gets no line of their own ("You got it!"): their phone's result says it.
  */
 export function phoneStatus(
   game: Game,
   session: Session,
   pregame = false,
-  room: { cards: boolean; partnerWheel?: boolean; tbTyped?: boolean } = { cards: false },
+  room: { cards: boolean; partnerWheel?: boolean; tbTyped?: boolean; oldVerdicts?: boolean } = { cards: false },
 ): HostState['status'] {
   if (pregame) return { text: STARTS_SOON };
   const nameOf = (id?: Id | null) => (id ? session.players.find((p) => p.id === id)?.name : undefined);
@@ -362,11 +363,13 @@ export function phoneStatus(
     // Judged: how it went, as an ordinary clue's phones say who got it.
     const right = ddMark(game, session);
     if (right !== undefined)
-      return {
-        text: `${who} ${right ? 'got' : 'missed'} the Daily Double`,
-        seats: [id],
-        seatsText: right ? (teamsOn(game.settings) ? 'Your team got it!' : 'You got it!') : 'Not this time',
-      };
+      return room.oldVerdicts === false
+        ? { text: `${who} ${right ? 'got' : 'missed'} the Daily Double` }
+        : {
+            text: `${who} ${right ? 'got' : 'missed'} the Daily Double`,
+            seats: [id],
+            seatsText: right ? (teamsOn(game.settings) ? 'Your team got it!' : 'You got it!') : 'Not this time',
+          };
     return { text: `Daily Double: ${who}`, seats: [id], seatsText: teamsOn(game.settings) ? 'Daily Double — your team’s up!' : 'Daily Double — you’re up!' };
   }
   // A partner clue's miss let the others steal it: they buzz in as on any clue (nothing greyed), the two locked out.
@@ -1220,7 +1223,22 @@ export function buzzVerdicts(game: Game, session: Session, since = 0): Record<Id
 const markFrom = (session: Session, since: number): number => (session.phase === 'clue' && session.partner ? (session.partner.at ?? since) : since);
 
 /**
- * The old verdict field (HostState.verdicts), still sent for phone pages and rooms from before: each player's latest
+ * E12 (docs/CONSOLIDATION-SPEC.md Part 4.4): whether the app still sends the old verdict fields (HostState.verdicts, an
+ * answer seat's `verdict`, a judged Daily Double's own status line) to a room that takes results (`'results'`), for a
+ * phone page from before that room's deploy, still open (page 1: the room passes the old fields on to it, and it reads
+ * nothing else). Stays true until a release with the rooms' page-2 trim (E11) has been out a week and the buzzer server
+ * has been deployed with it; then it becomes false, and only rooms from before get them (they always will).
+ */
+export const OLD_VERDICTS_TO_RESULTS_ROOMS = true;
+
+/**
+ * Whether a room gets the old verdict fields: a room from before (no `'results'`) always, its phones read nothing else;
+ * one that takes results only while `keep` (OLD_VERDICTS_TO_RESULTS_ROOMS) says older pages may still be open on it.
+ */
+export const sendsOldVerdicts = (roomTakesResults: boolean, keep: boolean = OLD_VERDICTS_TO_RESULTS_ROOMS): boolean => keep || !roomTakesResults;
+
+/**
+ * The old verdict field (HostState.verdicts), still sent for phone pages and rooms from before (sendsOldVerdicts): each player's latest
  * result as their phone said it before results, from buzz-in and 🏅 only: how the host judged them on the open buzz-in
  * clue (buzzVerdicts, since `since`), else where the round's latest 🏅 Rank placed them, given since the last tile
  * opened: so a ranking off a clue (a debate's, a slide's) reaches the phones too, and stays until another tile opens or
@@ -1426,6 +1444,11 @@ export function hostState(
     pass?: PassAsk | null;
     verdicts?: Record<Id, AnswerVerdict> | null;
     /**
+     * False (sendsOldVerdicts): the room gets none of the old verdict fields: no `verdicts`, and the answers' seats go
+     * without their `verdict` (`closed` stays: it locks the seat). Default true.
+     */
+    oldVerdicts?: boolean;
+    /**
      * Each seat's latest result, every kind of ruling (seatResults), only for a room that takes them ('results'): sent
      * as it is (an empty one too: a host that sends results), the game's seats only. Its release and lifetime are
      * seatResults' own, so nothing here filters it as `verdicts` is.
@@ -1476,6 +1499,8 @@ export function hostState(
   const shown = shownSlide ? questionText(shownSlide, session.reveals) : '';
   // Under ⬛ Be right back: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.
   const held = !!extra.held && (b.phase !== 'lobby' || !!extra.answers?.open || !!extra.wager?.open);
+  // (The old verdict fields, for phone pages and rooms from before: sendsOldVerdicts.)
+  const old = extra.oldVerdicts !== false;
   const sheets = extra.sheets
     ? cleanSheets(
         extra.sheets,
@@ -1522,7 +1547,7 @@ export function hostState(
     ...(extra.locked ? { locked: true } : {}),
     ...(teamsOn(game.settings) ? { teams: true } : {}),
     ...(extra.wager ? { wager: extra.wager } : {}),
-    ...(extra.answers ? { answers: extra.answers } : {}),
+    ...(extra.answers ? { answers: old ? extra.answers : { ...extra.answers, seats: extra.answers.seats.map(({ verdict: _, ...x }) => x) } } : {}),
     ...(extra.cards?.length ? { cards: extra.cards } : {}),
     // (With a tie for first the tiebreaker settled, its winner: the phones rank the players as the end screen does.)
     ...(session.phase === 'end'
@@ -1549,7 +1574,7 @@ export function hostState(
     ...(held ? { held: true } : {}),
     ...(extra.cover?.trim() ? { cover: clip(extra.cover.trim(), COVER_TEXT_MAX) } : {}),
     // (A 🏅 place off a clue too: it outlives the clue it may have been given in. A partner clue's, its buzzers closed.)
-    ...(extra.verdicts && (onClue || Object.values(extra.verdicts).some((v) => v.place))
+    ...(old && extra.verdicts && (onClue || Object.values(extra.verdicts).some((v) => v.place))
       ? { verdicts: Object.fromEntries(Object.entries(extra.verdicts).filter(([id, v]) => seats.some((x) => x.id === id) && (onClue || v.place))) }
       : {}),
     // (Each seat's own result, every kind: the game's seats only.)
