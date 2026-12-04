@@ -36,18 +36,18 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Right-click a token on a player's score plate, or on their card on the stats strip in an RPG or board game round, for that token's menu (− 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to…, 👁…), as in 👥 Players; ✎ Set… and how many to give are asked in the host panel's strip (b8ffc98c).
 - In **👥 Players**, each player's row shows their phone (📱 in, 📵 lost 0:12…) with **📱 Free seat**, **↩ Let back** and **⛔ Kick**, during the game too (d69cdd77).
 - With teams, **👥 Teams** lists the people on each team with **Move to…** and ⛔, during the game too (b594709f).
-- **👥 Players** shows each player's score first under their row, with ✎ to set it; **✎ Set the score…** in a player's menu always asks in the host panel's strip (2f1df2e9).
+- **👥 Players** shows each player's score first under their row, with ✎ to set it; **✎ Set the score…** in a player's menu always asks in the host panel's strip (2f1df2e9, 71dfc651, 63603609).
 - During the game, right-click a row in **👥 Players** for 🎨 Color…, ✎ Rename, the phone and 🗑 Remove player…; a player's menu anywhere has **✎ Rename…** and a line into their row, in every game (07093a04).
 - Someone asking to join can be given the seat of a player whose phone was lost (**Give them Ann’s seat (lost)**), or of one with no phone yet (**Give them Cy’s seat**), not only added as a new player (**✔ Add as a new player**) (7b759c0f).
-- The **📱 chip** can put the join code on stream for a latecomer (**📺 Show the join code**, QR included) and turn the corner code on or off mid-show (4e839ec6, c3beba7a, cee18e24).
+- The **📱 chip** can put the join code on stream for a latecomer (**📺 Show the join code**, QR included) and turn the corner code on or off mid-show (4e839ec6, c3beba7a, cee18e24, b5a84538).
 - The **📱 chip**'s pop-up has **Players can pick their color on their phone**, as ▸ Buzzer options does, so it can change mid-show (54ab0beb).
-- **🔔 Test the buzzers between clues:** the 📱 chip's pop-up has it on the board with no clue open, to check a phone mid-show; opening a tile ends a test that's running. No buzzer server update needed (99ef84d8, cee18e24).
+- **🔔 Test the buzzers between clues:** the 📱 chip's pop-up has it on the board with no clue open, to check a phone mid-show; opening a tile ends a test that's running. No buzzer server update needed (99ef84d8, cee18e24, 8cb552e3).
 
 ### Changed
 
 - The **📱 chip** and the ▶ Play **📱 Phone buzzers** card no longer list every player again: they show the room (its code and link, who's asking to join, 🔒 Lock seats…) and a short line of who needs you ("Bob 📵 lost 0:40"), or **Everyone’s in**. Click a name for their row in 👥 Players (110595ca).
 - **📺 Show the Starting soon card** (was 'Show the join screen') is in 📺 On stream beside the card's words and countdown, and the card's own host line can ✔ Add someone asking to join and start or stop the countdown, so the setup page stays off stream (e3735fe4, cee18e24).
-- **📱 Free seat** with the seats 🔒 locked: besides its toast, the 📱 chip says so while it lasts ("📱 3/4 · Ann waiting, seats 🔒"), until you untick 🔒 Lock seats (3a076d5e).
+- **📱 Free seat** with the seats 🔒 locked: besides its toast, the 📱 chip says so while it lasts ("📱 3/4 · Ann waiting, seats 🔒"), until you untick 🔒 Lock seats (3a076d5e, c6bc921c).
 - **Player fixes made during the show are kept:** a name, colour or picture fixed in 👥 Players mid-show is kept with the game (one step the editor can undo), so next week's show has it right. Players added or removed mid-show stay tonight's: at the end, **Keep tonight's players for next time? (＋ Dee, − Cy)** offers **💾 Keep them** (14479bd8, 22a9cc8f).
 - The bar's **⬛ Cover** button is **⬛ Be right back** (**▶ Back on** while it's up), and its tooltip quotes your card's words; `K` and `B` still work. On a tablet held upright the bar can take a second line (the stage keeps its size), and on the smallest phones it shows as ⬛. With a mouse, the bar's buttons show as their signs under about 990 px wide (it was 940), so the longer words never take it to a second line (4c048d05, 5edb0f05).
 - The bar's **🙈 Hide** button (`H`) is **⛶ Stage only**: your controls go away, and in one window viewers see only the stage. 🙈 now only ever means "viewers stop seeing this" (895dea01).
