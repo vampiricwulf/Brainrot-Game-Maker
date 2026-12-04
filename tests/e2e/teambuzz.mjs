@@ -112,7 +112,7 @@ try {
     dimmed
       .filter(([, o]) => o !== '1')
       .map(([t]) => t)
-      .join() === 'Let new play,Players can ',
+      .join() === 'New players ,Players can ',
     `and it and the color choice look greyed, as disabled buttons do (${JSON.stringify(dimmed)})`,
   );
   // (A regex is tried on the text as written, line breaks and all: any space between the words.)
