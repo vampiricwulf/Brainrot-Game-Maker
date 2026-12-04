@@ -29,7 +29,7 @@ import {
 } from './model';
 import { nameList, objectPointsNowhere, objectsWhere } from './refs';
 import { hiddenLook, neverShown, objectHidden, type ObjectSeen } from './hidden';
-import { baseGame, pileName, STAGE_VIEWER, statSeenBy } from './visibility';
+import { baseGame, liveGame, pileName, STAGE_VIEWER, statSeenBy } from './visibility';
 import type { Problem } from './validate';
 import type { Place } from './historylabel';
 
@@ -810,6 +810,22 @@ export function pileElement(f: StatField, n: number): SlideElement {
       : { ...newTextEl(`📦 ${name}`), size: 44, uppercase: false, autoFit: true, w: 340, h: 90 };
   el.name = name;
   return el;
+}
+
+/**
+ * 💾 Keep for next time from the show being played: keepScreen from the show's live game, with what the host has shown
+ * or hidden tonight (Session.reveals) written into the kept objects.
+ */
+export function keepFromShow(
+  game: Game,
+  session: Session,
+  to: Game,
+  worldId: string,
+  ref: ScreenRef,
+  st: WorldState | undefined,
+  bring?: (kept: Screen) => string,
+): string {
+  return keepScreen(liveGame(game, session), to, worldId, ref, st, bring, session.reveals);
 }
 
 /**

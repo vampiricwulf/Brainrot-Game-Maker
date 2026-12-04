@@ -31,7 +31,7 @@
     exitOf,
     findIn,
     focusRef,
-    keepScreen,
+    keepFromShow,
     moveTo,
     nameParty,
     carryObjects,
@@ -50,7 +50,6 @@
   import { nameList } from '../../lib/session';
   import { lastAction, logged, stepText, wornTokens } from '../../lib/toolset';
   import { bringAlong } from '../../lib/roundcopy';
-  import { liveGame } from '../../lib/visibility';
   import MapView from './MapView.svelte';
   import ObjectCard from './ObjectCard.svelte';
   import { playerCards } from './PlayerCard.svelte';
@@ -331,7 +330,7 @@
     // (With the tokens, shops and files it uses that the editor's game hasn't got: made during the show. From the show's
     // live game, so a pile dropped while its token was shown on the plates is known as dropped, and kept as the game has it.)
     toast(
-      step(`Kept “${name}” from the show`, () => keepScreen(liveGame(game, session), app.game, w.id, ref, st, (kept) => bringAlong(game, app.game, kept)), {
+      step(`Kept “${name}” from the show`, () => keepFromShow(game, session, app.game, w.id, ref, st, (kept) => bringAlong(game, app.game, kept)), {
         during: 'play',
       }),
       4000,

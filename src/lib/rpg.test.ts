@@ -8,6 +8,7 @@ import {
   avatarBoxes,
   clearSpot,
   overlaps,
+  keepFromShow,
   keepScreen,
   pileElement,
   newVariant,
@@ -366,6 +367,24 @@ describe('RPG: improvising', () => {
     // Kept again: replaced, not duplicated.
     keepScreen(game, editor, world.id, { map: m.id, screen: d1.id }, st);
     expect(editor.worlds![0].maps[0].screens.filter((s) => s.id === d1.id)).toHaveLength(1);
+  });
+
+  it('💾 Keep from the show writes what the host showed or hid tonight into the kept objects', () => {
+    const { game, session, world, round } = setup();
+    const st = ensureWorld(session, game, round)!;
+    const editor = JSON.parse(JSON.stringify(game)) as Game;
+    const m = world.maps[0];
+    const d1 = addScreenBeside(m, screenAt(m, 2, 0)!, 'e', 'D1')!;
+    const chest = { ...newTextEl('Chest'), secret: true };
+    const map = newTextEl('Treasure map');
+    d1.slide.elements.push(chest, map);
+    // A secret Chest shown, a plain map hidden, both in the show only.
+    putShown(session, { kind: 'object', world: world.id, el: chest }, true);
+    putShown(session, { kind: 'object', world: world.id, el: map }, false);
+    keepFromShow(game, session, editor, world.id, { map: m.id, screen: d1.id }, st);
+    const kept = editor.worlds![0].maps[0].screens.find((s) => s.id === d1.id)!.slide.elements;
+    expect(kept.find((e) => e.id === chest.id)!.secret).toBeUndefined();
+    expect(kept.find((e) => e.id === map.id)!.secret).toBe(true);
   });
 
   it('a dropped pile of a token made up for the show is kept as a pile named after the object (the game never gets the token)', () => {
