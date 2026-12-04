@@ -2819,11 +2819,22 @@ function ownIds<T extends { id: Id }>(v: unknown): T[] {
 function repairScreenSlide(s: unknown): Slide {
   const slide = repairSlide(s);
   for (const el of slide.elements) {
+    repairScreenCover(el);
     if (!isObj(el.role)) continue;
     if (el.role.dialogue !== undefined) el.role.dialogue = repairSlide(el.role.dialogue);
     if (el.role.actions !== undefined) el.role.actions = ownIds<Action>(el.role.actions);
   }
   return slide;
+}
+
+/**
+ * A screen object's look while it's hidden (🙈 Hidden in play): a numbered card or a blur, kept only on one made hidden
+ * (`secret`, which an older version reads as gone). Gone is no cover at all, and a screen's cover is never 🏅 ranked.
+ */
+export function repairScreenCover(el: SlideElement): void {
+  if (!el.cover) return;
+  if (!el.secret || (el.cover.look !== 'card' && el.cover.look !== 'blur')) return void delete el.cover;
+  delete el.cover.ranked;
 }
 
 /** More question slides (left out: just the one). Each needs an id of its own, and its parts what any slide needs. */

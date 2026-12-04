@@ -28,7 +28,7 @@ import {
   type WorldState,
 } from './model';
 import { nameList, objectPointsNowhere, objectsWhere } from './refs';
-import { neverShown, objectHidden, type ObjectSeen } from './hidden';
+import { hiddenLook, neverShown, objectHidden, type ObjectSeen } from './hidden';
 import { baseGame, pileName, STAGE_VIEWER, statSeenBy } from './visibility';
 import type { Problem } from './validate';
 import type { Place } from './historylabel';
@@ -608,6 +608,31 @@ export function classIcon(c: ObjectClass | '' | undefined): string | undefined {
 /** Objects viewers never see, whatever the host does: hotspots, arrival points and no-go areas (hidden.ts). */
 export { neverShown };
 
+/** A screen object's 🙈 Hidden in play, as the editor offers it: not hidden, under a numbered card, blurred, or gone. */
+export type PlayLook = '' | 'card' | 'blur' | 'gone';
+
+/** What its 🙈 Hidden in play says now (made hidden with no card or blur: gone). */
+export function hiddenInPlay(el: Pick<SlideElement, 'secret' | 'cover'>): PlayLook {
+  if (!el.secret) return '';
+  return el.cover?.look === 'card' || el.cover?.look === 'blur' ? el.cover.look : 'gone';
+}
+
+/**
+ * Set a screen object's 🙈 Hidden in play. Every hidden look writes `secret` (an older version hides it outright); a card
+ * keeps its words and colour; gone is no cover at all.
+ */
+export function setHiddenInPlay(el: SlideElement, look: PlayLook): void {
+  if (!look) {
+    delete el.secret;
+    delete el.cover;
+    return;
+  }
+  el.secret = true;
+  if (look === 'gone') return void delete el.cover;
+  const was = el.cover;
+  el.cover = { look, ...(was?.label ? { label: was.label } : {}), ...(was?.color ? { color: was.color } : {}) };
+}
+
 /**
  * Visible to viewers? Secret objects are host-only unless shown (Session.reveals, hidden.ts: `seen`, the world's);
  * hotspots, spawn points and blockers never are, nor what was picked up.
@@ -619,8 +644,9 @@ export function audienceSees(seen: ObjectSeen, el: SlideElement, o: ObjectOverri
 
 /**
  * A screen's elements as they are now: authored ones with the game's changes (moved, taken, revealed) plus objects
- * the host added. `audience`: only what viewers may see. Otherwise hidden things come back marked `secret` so the
- * host view can show them faded.
+ * the host added. `audience`: only what viewers may see (every hidden object left out, whatever its look: a card
+ * picture or what's near the anchor is made of these). Otherwise hidden things come back marked `secret` so the host
+ * view can show them faded. Never with a `cover`: how a hidden one looks to viewers is screenStage's.
  */
 export function screenElements(st: WorldState | undefined, screen: Screen, audience: boolean, from: ObjectSeen): SlideElement[] {
   const out: SlideElement[] = [];
@@ -629,7 +655,33 @@ export function screenElements(st: WorldState | undefined, screen: Screen, audie
     if (o?.taken) continue;
     const seen = audienceSees(from, el, o);
     if (audience && !seen) continue;
-    out.push({ ...el, x: o?.x ?? el.x, y: o?.y ?? el.y, secret: !seen || undefined } as SlideElement);
+    out.push({ ...el, x: o?.x ?? el.x, y: o?.y ?? el.y, secret: !seen || undefined, cover: undefined } as SlideElement);
+  }
+  return out;
+}
+
+/**
+ * The viewers' stage of a screen (one window: the host's stage too): what they see, plus each hidden object whose look
+ * is a numbered card or a blur (🙈 Hidden in play), drawn as that look: no `secret`, its `cover` for SlideView, the card
+ * numbered among the screen's carded objects as made (so showing one never renumbers the rest). Gone ones, and what
+ * viewers never see, are left out.
+ */
+export function screenStage(st: WorldState | undefined, screen: Screen, from: ObjectSeen): SlideElement[] {
+  const all = allElements(st, screen);
+  const carded = all.filter((e) => e.secret && e.cover?.look === 'card' && !neverShown(e));
+  const out: SlideElement[] = [];
+  for (const el of all) {
+    const o = st?.objects[el.id];
+    if (o?.taken) continue;
+    const at = { x: o?.x ?? el.x, y: o?.y ?? el.y };
+    if (audienceSees(from, el, o)) {
+      out.push({ ...el, ...at, secret: undefined, cover: undefined } as SlideElement);
+      continue;
+    }
+    const look = neverShown(el) ? 'gone' : hiddenLook({ kind: 'object', world: from.world, el });
+    if (look !== 'card' && look !== 'blur') continue;
+    const label = look === 'card' ? (el.cover?.label ?? String(carded.findIndex((e) => e.id === el.id) + 1)) : undefined;
+    out.push({ ...el, ...at, secret: undefined, cover: { look, label, color: el.cover?.color } } as SlideElement);
   }
   return out;
 }

@@ -63,7 +63,7 @@
     onuploadfont: (from: HTMLElement) => void;
     /** Extra settings for the item (RPG screens: its class, secret, host notes). */
     objectsection?: Snippet<[SlideElement]>;
-    /** Covered in play is offered: a clue's, a Final's, a slides round's or the tiebreaker's slide, or the stage's items. */
+    /** 🙈 Hidden in play is offered: a clue's, a Final's, a slides round's or the tiebreaker's slide, or the stage's items. */
     coverable?: boolean;
     /** Move it to the slide's edges or middle: shown with X and Y. */
     aligns?: Snippet;
@@ -180,7 +180,7 @@
     ['spin', 'Spin in'],
   ]);
 
-  /** Covered in play (viewers see a card, a blur or nothing until the host uncovers it), or not. */
+  /** 🙈 Hidden in play (viewers see a card, a blur or nothing until the host shows it), or not. */
   function setCoverLook(look: string): void {
     if (!look) delete el.cover;
     else el.cover = { ...el.cover, look: look as CoverLook };
@@ -651,12 +651,12 @@
   {/if}
 
   {#if coverable}<section data-cover-settings>
-      <h4>Covered in play</h4>
-      <select value={el.cover?.look ?? ''} onchange={(e) => setCoverLook(e.currentTarget.value)} aria-label="Covered in play">
-        <option value="">Not covered</option>
+      <h4>🙈 Hidden in play</h4>
+      <select value={el.cover?.look ?? ''} onchange={(e) => setCoverLook(e.currentTarget.value)} aria-label="🙈 Hidden in play">
+        <option value="">Not hidden</option>
         <option value="card">Under a numbered card</option>
         <option value="blur">Blurred</option>
-        <option value="hidden">Hidden</option>
+        <option value="hidden">Gone</option>
       </select>
       {#if el.cover}
         {#if el.cover.look === 'card'}

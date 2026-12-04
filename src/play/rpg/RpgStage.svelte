@@ -16,7 +16,7 @@
   import { isRpg, SLIDE_H, SLIDE_W, type Game, type Position, type Screen, type ScreenRef, type Session, type SlideElement } from '../../lib/model';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import AvatarToken from '../../lib/rpg/AvatarToken.svelte';
-  import { activeParty, DIR_VEC, findIn, focusRef, neverShown, occupiedScreens, screenElements, screenSlide, worldById } from '../../lib/rpg';
+  import { activeParty, DIR_VEC, findIn, focusRef, neverShown, occupiedScreens, screenElements, screenSlide, screenStage, worldById } from '../../lib/rpg';
   import { objectSeen } from '../../lib/hidden';
   import { wornTokens } from '../../lib/tokens';
   import { boxNext, dragGhost, dropHover, dropTarget } from '../dragdrop.svelte';
@@ -305,11 +305,17 @@
     return avatarSpot(x, y, b.top, b.bottom);
   }
 
+  /**
+   * A screen's objects on this stage: the host's copy has every one (the hidden faded); viewers' (one window: the host's
+   * stage too) has what they see, and a hidden one under its numbered card or blur (screenStage).
+   */
+  const paneElements = (screen: Screen): SlideElement[] => (hostCopy ? screenElements(st, screen, false, seen) : screenStage(st, screen, seen));
+
   /** The objects on the stage now (where they stand, and their size), by id, and the screen each is on. */
   function stageObject(id: string): { el: SlideElement; screen: string } | undefined {
     for (const ref of panes) {
       const found = world && findIn(world, ref);
-      const el = found ? screenElements(st, found.screen, !hostCopy, seen).find((x) => x.id === id) : undefined;
+      const el = found ? paneElements(found.screen).find((x) => x.id === id) : undefined;
       if (el) return { el, screen: ref.screen };
     }
     return undefined;
@@ -536,9 +542,11 @@
 <svelte:window onkeydowncapture={onband ? bandKey : undefined} />
 
 {#snippet screenPane(ref: ScreenRef, screen: Screen)}
-  {@const els = screenElements(st, screen, !hostCopy, seen)}
+  {@const els = paneElements(screen)}
   <SlideView slide={{ ...screenSlide(st, screen), elements: els }} mode="play" {role} fallbackBg="#2f6b3a" />
-  {#each els.filter((e) => e.role?.statsShown) as el (el.id)}
+  <!-- (Not a hidden one's: under its card or blur viewers see no stats, nor its name.) -->
+  {@const shownIds = new Set(screenElements(st, screen, true, seen).map((e) => e.id))}
+  {#each els.filter((e) => e.role?.statsShown && shownIds.has(e.id)) as el (el.id)}
     {@const stats = st?.objects[el.id]?.stats ?? el.role?.stats ?? []}
     {#if stats.length}
       <div class="npc-stats" style:left="{el.x + el.w / 2}px" style:top="{el.y}px">
@@ -571,8 +579,10 @@
           if (e.detail === 0) onobject(el.id);
         }}
         aria-pressed={hostCopy ? selectedObjects.includes(el.id) : undefined}
-        aria-label="Object: {objectName(el)}"
-        title="{objectName(el)}: click for its card, Shift+click to select it (selected players and objects drag together), {movable(el)
+        aria-label="Object: {el.cover ? 'a hidden object' : objectName(el)}"
+        title="{el.cover
+          ? 'A hidden object'
+          : objectName(el)}: click for its card, Shift+click to select it (selected players and objects drag together), {movable(el)
           ? `drag to move it${el.role?.class === 'item' ? ' (onto a player: they pick it up)' : ''}`
           : 'drag on it to draw a box'}"
       ></button>

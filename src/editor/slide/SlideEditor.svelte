@@ -68,6 +68,7 @@
     newShapeEl,
     newTextEl,
     newVideoEl,
+    repairScreenCover,
     SLIDE_H,
     SLIDE_W,
     type EmbedKind,
@@ -97,7 +98,7 @@
   import LayersPanel from './LayersPanel.svelte';
   import LayerMenu from './LayerMenu.svelte';
   import ItemBar from './ItemBar.svelte';
-  import { itemsNamed, layerLabel, lockedNote, type Align, type LayerAction } from '../../lib/layerlabel';
+  import { itemsNamed, layerLabel, lockedNote, type Align, type LayerAction, type MenuExtra } from '../../lib/layerlabel';
   import { themeStyle } from '../../lib/theme';
   import { itemsFor, placeElement, take } from '../../lib/nav.svelte';
   import { gameUndo, slideHistory } from '../../lib/slideundo.svelte';
@@ -161,7 +162,7 @@
     /** ⬚ Hotspot in Shape ▾ (RPG screens, where a hotspot's class makes it a doorway, a shop…; it does nothing elsewhere). */
     hotspots?: boolean;
     /** The selected item's own extras in its right-click menu (an RPG object's 🤫 Secret and ＋ Add button…). */
-    menuextras?: (el: SlideElement) => { label: string; title?: string; onclick: () => void }[];
+    menuextras?: (el: SlideElement) => MenuExtra[];
     /** What shows with no background set: the theme's tile color, or the color a board game or RPG screen has on stage. */
     fallbackBg?: string;
     /** It has slide tabs (a clue's, a Final's, the tiebreaker's, a slides round's), with their 📋 Paste slide. */
@@ -181,8 +182,12 @@
      * drags go through (a board game's spaces and links over its backdrop). Never on stream: it's the editor's only.
      */
     overlay?: Snippet;
-    /** Its items can be covered in play (Inspector's Covered in play): a clue's slides, a Final's, a slides round's, the tiebreaker's. Never a 🤫 card's. */
-    coverable?: boolean;
+    /**
+     * Its items can be covered in play (Inspector's 🙈 Hidden in play): a clue's slides, a Final's, a slides round's, the
+     * tiebreaker's. Never a 🤫 card's. 'screen': an RPG screen's, whose objects keep the look their own panel sets
+     * (ObjectPanel's 🙈 Hidden in play, never the Inspector's, and never 🏅 ranked).
+     */
+    coverable?: boolean | 'screen';
     /**
      * On stream (the stage's items edited in play, in one window): nothing here names a file. A picture, video, sound
      * or font is taken from this computer, in the computer's own window, not from the game's files (the picker lists
@@ -871,6 +876,7 @@
       const s = takeCopiedSlide(game)!;
       // (Its covers stay behind where nothing can take them off, as for pasted items.)
       if (!coverable || onCard) for (const e of s.elements) delete e.cover;
+      if (coverable === 'screen') for (const e of s.elements) repairScreenCover(e);
       slide.background = s.background;
       slide.elements = s.elements;
       selected = [];
@@ -1140,6 +1146,7 @@
     for (const c of copies) for (const key of ['behind', 'clickThrough'] as const) delete (c as Record<string, unknown>)[key];
     // (A cover stays behind where nothing can take it off: a card, an RPG screen, a slice's slide. It would stay a card all game.)
     if (!coverable || onCard) for (const c of copies) delete c.cover;
+    if (coverable === 'screen') for (const c of copies) repairScreenCover(c);
     if (at) centreOn(copies, at, SLIDE_W, SLIDE_H);
     else {
       // Copies that would land exactly on an existing item (pasting onto the same slide) shift down-right.
@@ -1658,7 +1665,7 @@
       <Inspector
         el={single}
         {game}
-        coverable={coverable && !onCard}
+        coverable={coverable === true && !onCard}
         card={onCard}
         onTile={themedBg && !slide.background.color && !slide.background.gradient && !slide.background.image}
         fit={fits[single.id]}

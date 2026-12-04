@@ -196,7 +196,7 @@ SlideElement = TextEl | ImageEl | VideoEl | AudioEl | ShapeEl | EmbedEl
   common: { id, x, y, w, h, rotation, opacity, zIndex, entrance?: Animation, locked?, cover?: Cover }
   // coordinates are in a fixed 1920x1080 logical space, scaled to fit
 
-// Covered in play: viewers see a card, a blur or nothing in the item's place until the host uncovers it
+// 🙈 Hidden in play: viewers see a card, a blur or nothing ("Gone") in the item's place until the host shows it
 // (Session.uncovered). Resolved when it's drawn: the slide itself never changes.
 Cover { look: CoverLook, label?: string /* the card's words, ≤ 40; left out: its number, 1, 2, 3… */,
         color?: string /* the card's color; left out: the theme's tile color */,
@@ -531,9 +531,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   box, and inline rich text (per-word color and bold).
 - **Effects / animations** (entrance, per element): none, fade, pop/zoom, slide from edge, typewriter
   (text), shake, and spin. Optional delay. Plays when the slide is shown.
-- **Covered in play** (the Inspector's section on a clue's, a Final's, a slides round's and the tiebreaker's slides, and
-  on the stage's items in play; never a 🤫 card's, nor an RPG screen's or a board's pictures, `ElementBase.cover`): Not covered · Under a numbered card ·
-  Blurred · Hidden. A card has **Card's words** (up to 40 letters; left empty, its number among the slide's items with
+- **🙈 Hidden in play** (the Inspector's section on a clue's, a Final's, a slides round's and the tiebreaker's slides, and
+  on the stage's items in play; never a 🤫 card's, nor a board's pictures, `ElementBase.cover`; an RPG screen's objects
+  have the same select in their own panel, ObjectPanel, and the screen menu's 🙈 Hidden in play ▸, `coverable="screen"`:
+  it writes `secret` with every hidden look, never 🏅 ranked): Not hidden · Under a numbered card ·
+  Blurred · Gone (`'hidden'`). A card has **Card's words** (up to 40 letters; left empty, its number among the slide's items with
   a cover, 1, 2, 3…, in their order, which doesn't change as they're uncovered) and **Card's color** (the theme's tile
   color until set). In the editor a covered item shows as it is, with a 🙈 badge of its card's words. In play
   viewers see the card, the item blurred, or nothing, until the host clicks it or uncovers it from its menu or the host
@@ -2026,7 +2028,7 @@ there.
   one's first event lists it in `switched`, and an Undo brings it back. A ranking always counts whole, and only one per
   key: 📜 Log's ↩ Count again of one of its events brings back all of it and takes back any other; Give to… and Change to
   ✔ / ✘ leave its events alone. Each ranked plate gets a pop with its medal ("🥇 Cy +4"; a place worth nothing: "Di 4th").
-  A cover marked 🏅 Ranked when uncovered (`Cover.ranked`, the editor's tick under Covered in play, one history step)
+  A cover marked 🏅 Ranked when uncovered (`Cover.ranked`, the editor's tick under 🙈 Hidden in play, one history step)
   opens the Rank row on it when it's uncovered on its own (a click, its 🙈 Hidden here button, its menu, `Q`; never ✨
   Show all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, else `cover#id` (an item put on the stage always, so one still there after
   its clue closes is the same ranking), and headed with its card's

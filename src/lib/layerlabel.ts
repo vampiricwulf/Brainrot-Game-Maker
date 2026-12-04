@@ -11,6 +11,17 @@ export type Align = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom' 
  * What the right-click menu (and its shortcuts) can do: to the selection, or on an empty spot (paste there, select
  * all, and in the slide editor a text box there, the whole slide copied or pasted over, and the background).
  */
+/**
+ * One of a selected item's own entries in the slide editor's right-click menu (an RPG object's): a line to click, or
+ * one whose `sub` choices open under it (`on`: the one it is now).
+ */
+export type MenuExtra = {
+  label: string;
+  title?: string;
+  onclick?: () => void;
+  sub?: { label: string; on?: boolean; onclick: () => void }[];
+};
+
 export type LayerAction =
   | 'front'
   | 'forward'

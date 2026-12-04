@@ -1758,7 +1758,7 @@ try {
   assert((await page.getByRole('menu').count()) === 0, '💠 Tokens ▾ closes on a second click');
   await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
   await page.getByRole('menu').getByRole('menuitem', { name: 'Potion' }).click();
-  await page.getByText('Secret (hidden until revealed)').click();
+  await page.locator('[data-hidden-in-play]').selectOption('gone');
   // And a locked gate to Screen B1 (secret too: viewers see nothing on this screen).
   await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
   await page.getByRole('menu').getByRole('menuitem', { name: 'Potion' }).click();
@@ -1767,7 +1767,7 @@ try {
   await page.getByLabel('Object class').selectOption('doorway');
   await page.getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
   await page.getByText('Locked (you can still open it in play)').click();
-  await page.getByText('Secret (hidden until revealed)').click();
+  await page.locator('[data-hidden-in-play]').selectOption('gone');
   await page.getByRole('button', { name: '🚩 Arrival' }).click();
   // A character selling from Shop 2: once that shop is deleted, its Shop box says so (not a blank box).
   await page.getByRole('button', { name: '◼ Shape ▾' }).click();

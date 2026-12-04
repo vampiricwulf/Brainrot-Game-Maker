@@ -8,7 +8,7 @@
 <script lang="ts">
   import { mediaUrls } from '../../lib/media.svelte';
   import type { Game, SlideElement } from '../../lib/model';
-  import { kindIcon, editWords, layerLabel, type Align, type LayerAction } from '../../lib/layerlabel';
+  import { kindIcon, editWords, layerLabel, type Align, type LayerAction, type MenuExtra } from '../../lib/layerlabel';
   import { itemFileDeleted } from '../../lib/usage';
   import { dropdown, menuKeys } from '../../lib/menustate.svelte';
   import { editOffer } from '../../lib/shrink/apply';
@@ -49,8 +49,11 @@
      * whose ✎ Edit and Align ▸ lead the slide's menu.
      */
     slideExtras?: { canPasteSlide: boolean; only?: SlideElement };
-    /** The selected item's own extras (an RPG object's 🤫 Secret and ＋ Add button…), before 🗑 Delete. */
-    extras?: { label: string; title?: string; onclick: () => void }[];
+    /**
+     * The selected item's own extras (an RPG object's 🙈 Hidden in play ▸ and ＋ Add button…), before 🗑 Delete. One with
+     * `sub` opens its choices under it, as Align ▸ does (`on`: the one it is now).
+     */
+    extras?: MenuExtra[];
     /** The empty spot's menu heading. */
     where?: string;
     onpick: (id: string) => void;
@@ -103,6 +106,8 @@
   ];
   /** Align ▸ is open. */
   let aligning = $state(false);
+  /** The extra whose choices are open under it (its label). */
+  let extraOpen = $state<string | null>(null);
 
   function act(a: LayerAction): void {
     onaction(a);
@@ -214,7 +219,26 @@
     {#if anyUnlocked}<button role="menuitem" onclick={() => act('lock')}>🔒 Lock</button>{/if}
     {#if anyLocked}<button role="menuitem" onclick={() => act('unlock')}>🔓 Unlock</button>{/if}
     <button role="menuitem" onclick={() => act('hide')} title="Only here, while you edit: it still shows in the game">👁 Hide while editing</button>
-    {#each extras as x (x.label)}<button role="menuitem" onclick={() => (x.onclick(), onclose())} title={x.title}>{x.label}</button>{/each}
+    {#each extras as x (x.label)}
+      {#if x.sub}
+        <button
+          role="menuitem"
+          aria-haspopup="true"
+          aria-expanded={extraOpen === x.label}
+          onclick={() => (extraOpen = extraOpen === x.label ? null : x.label)}
+          title={x.title}>{x.label}<span class="sub" aria-hidden="true">{extraOpen === x.label ? '▾' : '▸'}</span></button
+        >
+        {#if extraOpen === x.label}
+          <div class="choices" role="group" aria-label={x.label}>
+            {#each x.sub as c (c.label)}<button role="menuitemradio" aria-checked={!!c.on} class:on={c.on} onclick={() => (c.onclick(), onclose())}
+                >{c.on ? '✓ ' : ''}{c.label}</button
+              >{/each}
+          </div>
+        {/if}
+      {:else}
+        <button role="menuitem" onclick={() => (x.onclick?.(), onclose())} title={x.title}>{x.label}</button>
+      {/if}
+    {/each}
     <hr />
     <button role="menuitem" class="danger" onclick={() => act('delete')} disabled={!anyUnlocked} title={anyUnlocked ? undefined : 'Locked: unlock it first'}
       >🗑 Delete<kbd>Delete</kbd></button
@@ -321,6 +345,11 @@
     font-family: inherit;
     font-size: 12px;
     color: var(--muted);
+  }
+  .choices {
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 2px 16px;
   }
   .aligns {
     display: grid;

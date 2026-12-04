@@ -1,6 +1,7 @@
 // Where the phone buzzers' join code goes on a slide (1920×1080 stage coordinates): a corner with nothing of the slide
 // under it, so it never covers a word or a picture. Full size first, then just the code; nowhere free, not at all.
-import type { Slide, SlideElement } from './model';
+import type { Reveals, Slide, SlideElement } from './model';
+import { hiddenLook, itemHidden } from './hidden';
 import { textBleed } from './textfx';
 
 export type Corner = 'br' | 'tr' | 'tl' | 'bl';
@@ -22,9 +23,13 @@ export const BADGE_SMALL = { w: 300, h: 76 };
 /** The order corners are tried in: the usual one first. */
 const CORNERS: Corner[] = ['br', 'tr', 'tl', 'bl'];
 
-/** What viewers see of an item, as a box around it (turned items: the box around the turned one). */
-function seen(e: SlideElement): Rect | null {
+/**
+ * What viewers see of an item, as a box around it (turned items: the box around the turned one). A hidden one whose look
+ * is gone (hidden.ts, by `reveals`: what the host showed) is no obstacle; under a numbered card or a blur it is.
+ */
+function seen(e: SlideElement, reveals?: Reveals): Rect | null {
   if (e.secret || e.opacity <= 0) return null;
+  if (e.cover && itemHidden(reveals, e) && hiddenLook({ kind: 'item', el: e }) === 'gone') return null;
   if (e.kind === 'text' && !e.text.trim()) return null;
   if (e.kind === 'audio' && !e.visible) return null;
   const r = ((e.rotation % 360) * Math.PI) / 180;
@@ -42,9 +47,9 @@ export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w
  * says what one not measured yet counts as: its whole frame, or nothing), drawn smaller by `scale` toward the middle of
  * the line `originY` px down. An item filling (nearly) the whole stage is a backdrop and isn't one.
  */
-export function slideBoxes(slide: Slide | undefined, ink: Ink = {}, scale = 1, originY = H, unmeasured: 'frame' | 'none' = 'frame'): Rect[] {
+export function slideBoxes(slide: Slide | undefined, ink: Ink = {}, scale = 1, originY = H, unmeasured: 'frame' | 'none' = 'frame', reveals?: Reveals): Rect[] {
   return (slide?.elements ?? []).flatMap((e) => {
-    let b = seen(e);
+    let b = seen(e, reveals);
     if (!b) return [];
     // A text box with no fill shows only its words: the empty rest of its frame (a new box's is nearly the whole slide) is free.
     const w = ink[e.id];
@@ -72,8 +77,8 @@ export function slideBoxes(slide: Slide | undefined, ink: Ink = {}, scale = 1, o
  * full size. A text box not measured yet counts as clear (its words are most often in the middle; once measured, a
  * slide whose words do reach the corner moves down under it).
  */
-export function clearOf(slide: Slide | undefined, rect: Rect, ink: Ink = {}, scale = 1, originY = H): boolean {
-  return !slideBoxes(slide, ink, scale, originY, 'none').some((b) => overlaps(b, rect));
+export function clearOf(slide: Slide | undefined, rect: Rect, ink: Ink = {}, scale = 1, originY = H, reveals?: Reveals): boolean {
+  return !slideBoxes(slide, ink, scale, originY, 'none', reveals).some((b) => overlaps(b, rect));
 }
 
 export function cornerRect(corner: Corner, size: { w: number; h: number }): Rect {
@@ -98,8 +103,9 @@ export function joinSpot(
   ink: Ink = {},
   originY = H,
   full: { w: number; h: number } = BADGE_FULL,
+  reveals?: Reveals,
 ): { corner: Corner; small: boolean } | null {
-  const boxes = slideBoxes(slide, ink, scale, originY);
+  const boxes = slideBoxes(slide, ink, scale, originY, 'frame', reveals);
   const all = [...boxes, ...taken];
   for (const small of [false, true]) {
     for (const corner of CORNERS) {

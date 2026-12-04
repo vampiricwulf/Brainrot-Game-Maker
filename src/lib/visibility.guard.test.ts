@@ -45,7 +45,7 @@ const ALLOWED: { file: RegExp; line: RegExp; why: string }[] = [
   {
     file: /^src\/play\/rpg\//,
     line: /\bel\??\.secret\b/,
-    why: 'a screen object’s own 🤫 Secret (hidden until revealed), not an item’s: RPG objects have their own rules',
+    why: 'a screen object’s own 🙈 Hidden in play, not a token’s: RPG objects have their own rules (hidden.ts)',
   },
 ];
 

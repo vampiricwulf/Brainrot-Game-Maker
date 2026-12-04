@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { objectSeen } from './hidden';
-import { newGame, newShapeEl, newTextEl, type Game, type RpgRound, type Session, type World } from './model';
+import { objectSeen, putShown } from './hidden';
+import { migrateGame, newGame, newShapeEl, newTextEl, type Game, type RpgRound, type Session, type World } from './model';
 import {
   addScreenBeside,
   allWorldsAsOne,
@@ -37,6 +37,9 @@ import {
   screenAt,
   screenElements,
   screenGrid,
+  screenStage,
+  hiddenInPlay,
+  setHiddenInPlay,
   splitParty,
   step,
   hasWayRule,
@@ -829,5 +832,63 @@ describe('RPG: the viewers’ map of a big world', () => {
     expect(mapCrop(st, over)).toEqual({ col: 0, row: 0, cols: 20, rows: 20 });
     over.visibility = 'hidden';
     expect(mapCrop(st, over)).toBeNull();
+  });
+});
+
+describe('🙈 Hidden in play on a screen: a numbered card, a blur, or gone', () => {
+  it('the editor’s select writes secret for every hidden look (an older version hides it outright), a card keeps its words', () => {
+    const el = { ...newShapeEl('rect'), name: 'Chest' };
+    expect(hiddenInPlay(el)).toBe('');
+    setHiddenInPlay(el, 'card');
+    expect([el.secret, el.cover]).toEqual([true, { look: 'card' }]);
+    el.cover!.label = 'Door 1';
+    setHiddenInPlay(el, 'blur');
+    expect([hiddenInPlay(el), el.cover]).toEqual(['blur', { look: 'blur', label: 'Door 1' }]);
+    setHiddenInPlay(el, 'gone');
+    expect([hiddenInPlay(el), el.secret, el.cover]).toEqual(['gone', true, undefined]);
+    setHiddenInPlay(el, '');
+    expect([el.secret, el.cover]).toEqual([undefined, undefined]);
+  });
+
+  it('viewers see a carded or blurred one as its look (numbered as made), never a gone one; shown, it’s itself', () => {
+    const { game, session, world } = setup();
+    const screen = world.maps[0].screens[0];
+    const a = { ...newShapeEl('rect'), id: 'a', name: 'Chest', secret: true, cover: { look: 'card' as const } };
+    const b = { ...newShapeEl('rect'), id: 'b', name: 'Idol', secret: true, cover: { look: 'card' as const } };
+    const c = { ...newShapeEl('rect'), id: 'c', name: 'Fog', secret: true, cover: { look: 'blur' as const } };
+    const d = { ...newShapeEl('rect'), id: 'd', name: 'Pit', secret: true };
+    const npc = { ...newShapeEl('rect'), id: 'n', name: 'Ogre', secret: true, cover: { look: 'card' as const }, role: { class: 'spawn' as const } };
+    screen.slide.elements.push(a, b, c, d, npc);
+    const st = ensureWorld(session, game, game.rounds.find((r) => r.mode === 'rpg') as RpgRound)!;
+    const seen = () => objectSeen(session, world.id);
+    const looks = () => screenStage(st, screen, seen()).map((e) => [e.id, e.cover?.look ?? '', e.cover?.label ?? '', !!e.secret]);
+    expect(looks()).toEqual([
+      ['a', 'card', '1', false],
+      ['b', 'card', '2', false],
+      ['c', 'blur', '', false],
+    ]);
+    // Shown: itself, no cover; the other card keeps its number.
+    putShown(session, { kind: 'object', world: world.id, el: a }, true);
+    expect(looks()).toEqual([
+      ['a', '', '', false],
+      ['b', 'card', '2', false],
+      ['c', 'blur', '', false],
+    ]);
+    // The host's copy: every one, faded, never with a cover; a card picture: only what viewers see as itself.
+    expect(screenElements(st, screen, false, seen()).every((e) => !e.cover)).toBe(true);
+    expect(screenElements(st, screen, true, seen()).map((e) => e.id)).toEqual(['a']);
+  });
+
+  it('a screen keeps a card or blur only on a hidden object, never 🏅 ranked, and gone is no cover', () => {
+    const game = newGame();
+    const world = newWorld('Land');
+    world.maps[0].screens[0].slide.elements = [
+      { ...newTextEl('a'), id: 'a', cover: { look: 'card' } },
+      { ...newTextEl('b'), id: 'b', secret: true, cover: { look: 'blur', ranked: true } },
+      { ...newTextEl('c'), id: 'c', secret: true, cover: { look: 'hidden' } },
+    ];
+    game.worlds = [world];
+    const m = migrateGame(JSON.parse(JSON.stringify(game)));
+    expect(m.worlds![0].maps[0].screens[0].slide.elements.map((e) => e.cover)).toEqual([undefined, { look: 'blur' }, undefined]);
   });
 });

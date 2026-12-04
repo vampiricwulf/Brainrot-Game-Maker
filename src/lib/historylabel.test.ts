@@ -597,7 +597,7 @@ describe('step labels', () => {
     };
     expect(lock(true)).toBe('Locked “Doorway”');
     expect(lock(false)).toBe('Unlocked “Doorway”');
-    expect(step((g) => (el(g)[1].secret = true)).label).toBe('Made “Old Man” secret');
+    expect(step((g) => (el(g)[1].secret = true)).label).toBe('Hid “Old Man” in play');
     expect(step((g) => (el(g)[1].role!.statsShown = true)).label).toBe('Showed the stats of “Old Man” to viewers');
     const withBoard = () => {
       const g = sample();
@@ -610,7 +610,7 @@ describe('step labels', () => {
     expect(describeStep(diff(before, after), before, after).label).toBe('Showed how to win on the board of “Race”');
     const space = structuredClone(before);
     (space.rounds.at(-1) as BoardGameRound).spaces[2].secret = true;
-    expect(describeStep(diff(before, space), before, space).label).toBe('Made “Space 3” secret');
+    expect(describeStep(diff(before, space), before, space).label).toBe('Hid “Space 3” in play');
     const named = structuredClone(before);
     (named.rounds.at(-1) as BoardGameRound).spaces[2].showName = true;
     expect(describeStep(diff(before, named), before, named).label).toBe('Showed the name of “Space 3”');
@@ -953,14 +953,14 @@ describe('Forge Phase 1: ⚖ Game rules’ placement points', () => {
 });
 
 describe('Forge Phase 1: a slide thing’s secret is not an item’s', () => {
-  it('a shape (an “item” on a slide) made secret reads as before, not “host only”', () => {
+  it('a shape (an “item” on a slide) made secret reads as hidden in play, not “host only”', () => {
     const before = sample();
     const shape = newShapeEl('rect');
     board(before).categories[0].clues[0].questionSlide.elements.push(shape);
     const after = structuredClone(before);
     board(after).categories[0].clues[0].questionSlide.elements.at(-1)!.secret = true;
     const label = describeStep(diff(before, after), before, after).label;
-    expect(label).toMatch(/secret/);
+    expect(label).toMatch(/^Hid .* in play$/);
     expect(label).not.toContain('host only');
   });
 });

@@ -259,7 +259,7 @@ picture under a tile too): its own items come first, then the moment's usual one
 ### Covered pictures and reveal boards
 
 Any item can be covered: viewers see a numbered card, a heavy blur or nothing in its place until you uncover it. Set it
-in the editor (a slide item's **Covered in play**: Under a numbered card, Blurred or Hidden; a card can have its own
+in the editor (a slide item's **🙈 Hidden in play**: Under a numbered card, Blurred or Gone; a card can have its own
 words and color), or on the stage from a picture's menu (**🙈 Hide it under a numbered card**, **blurred**,
 **gone**).
 

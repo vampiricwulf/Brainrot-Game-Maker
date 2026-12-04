@@ -424,7 +424,12 @@ interface ElementBase {
   // ...existing fields...
   name?: string;              // "Old Man", "Locked door" (also improves the Layers panel)
   role?: ObjectRole;          // class + class data; absent = scenery
-  hidden?: boolean;           // hidden from the audience until revealed (host sees it ghosted)
+  hidden?: boolean;           // hidden from the audience until revealed (host sees it ghosted); stored as `secret`
+  cover?: { look: 'card' | 'blur'; label?; color? };  // 🙈 Hidden in play's look on a screen (no cover: gone); kept only
+                              // with `secret`, which an older version reads as gone. The editor's select (ObjectPanel,
+                              // and the screen menu's 🙈 Hidden in play ▸): Not hidden · Under a numbered card · Blurred
+                              // · Gone. Viewers see a card (its words, else its number among the screen's carded
+                              // objects as made) or a blur in its place (rpg.ts screenStage), no name, no stats bubble.
   hostNotes?: string;         // never shown on air
 }
 type ObjectRole =
@@ -897,7 +902,8 @@ It is laid out around the stage the host already has:
     the details).
   - Right-click the empty stage for "Add object…", "Paste image", "Pop-up text". A token is dropped onto the screen
     with ⬇ Drop here in its chip's menu, or by dragging it from a plate or card onto the stage.
-  - Hidden objects appear ghosted.
+  - Hidden objects appear ghosted (the host's copy); in one window the host's stage is what viewers see: a carded or
+    blurred one as its card or blur, a gone one not at all.
 - **Movement:** the 8-way pad, Regroup, Split, the party chips (click to focus, drag players between them), and a
   focus switcher.
 - **Map panel:** the host map (§7.12), with click to move the selected party, click to preview (§9.2), and
@@ -986,7 +992,8 @@ Every action also has a button, so a Stream Deck or other hotkey device can send
 
 In an RPG round, from back to front:
 
-1. **The focused screen:** the slide, with no hidden objects, regions or spawn points. In split view, 2–4 screens,
+1. **The focused screen:** the slide, with no hidden objects (but one hidden under a numbered card or a blur, drawn as
+   that look), regions or spawn points. In split view, 2–4 screens,
    each with its party's label.
 2. **Avatars** with nameplates, worn gear, status and floating pops.
 3. **The HUD:** a strip at the bottom or top, following the theme's Plates setting: the plates drawn as cards. It shows each player's avatar,

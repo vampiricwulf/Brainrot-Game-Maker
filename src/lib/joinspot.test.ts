@@ -105,4 +105,16 @@ describe('clearOf (the countdown over a slide, which then stays full size)', () 
     expect(clearOf(s, corner)).toBe(true);
     expect(clearOf(s, corner, {}, 0.8, 0)).toBe(false);
   });
+
+  it('a covered item hidden outright (gone) is no obstacle until it’s shown; under a card or a blur it is one', () => {
+    const pic = Object.assign(newImageEl('pic'), { x: 1400, y: 860, w: 480, h: 200 });
+    const s = textSlide();
+    s.elements = [{ ...pic, cover: { look: 'hidden' as const } }];
+    expect(joinSpot(s)).toEqual({ corner: 'br', small: false });
+    expect(joinSpot(s, [], 1, {}, 1080, undefined, { [`item:${pic.id}`]: true })).toEqual({ corner: 'tr', small: false });
+    s.elements = [{ ...pic, cover: { look: 'card' as const } }];
+    expect(joinSpot(s)).toEqual({ corner: 'tr', small: false });
+    s.elements = [{ ...pic, cover: { look: 'blur' as const } }];
+    expect(joinSpot(s)).toEqual({ corner: 'tr', small: false });
+  });
 });

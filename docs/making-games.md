@@ -80,6 +80,10 @@ video, audio or YouTube, arranged freely.
 - The buttons after the slide tabs add, duplicate, copy, paste and delete slides.
 - **Background ▾** sets the slide's color and picture.
 - **Shape ▾** adds shapes and drawings.
+- **🙈 Hidden in play** (a clue's, a Final's, a slides round's or the tiebreaker's items): viewers see the item **Under
+  a numbered card** (its own words and color if you like), **Blurred** or **Gone** until you show it in play. On an RPG
+  screen each object has the same select in its panel (and **🙈 Hidden in play ▸** in its right-click menu), and a
+  hidden object under a card or a blur shows as that to viewers, with no name.
 
 ### Pictures, video and sound
 

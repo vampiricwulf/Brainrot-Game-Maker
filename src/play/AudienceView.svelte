@@ -659,7 +659,7 @@
   const timerClear = $derived.by(() => {
     if (!shownSlide) return false;
     const f = slideFit(0, bottom);
-    return clearOf(shownSlide, TIMER_CORNER, ink, f?.scale ?? 1, f?.originY ?? 1080);
+    return clearOf(shownSlide, TIMER_CORNER, ink, f?.scale ?? 1, f?.originY ?? 1080, session.reveals);
   });
   /**
    * In a corner over a slide: one with nothing of the slide (nor the caption, slide dots or countdown) under it, smaller
@@ -682,7 +682,7 @@
     }
     const of = session.phase === 'clue' && info ? questionSlides(info.clue).length : tb ? questionSlides(tb).length : sr ? questionSlides(sr).length : 1;
     if (of > 1) taken.push({ x: 960 - pipsW(of) / 2, y: 1080 - (foot || 31) - 40, w: pipsW(of), h: 40 });
-    return joinSpot(slide, taken, fit?.scale ?? 1, ink, fit?.originY, { w: keptW, h: BADGE_FULL.h });
+    return joinSpot(slide, taken, fit?.scale ?? 1, ink, fit?.originY, { w: keptW, h: BADGE_FULL.h }, session.reveals);
   });
   /** Under a wheel, dice or roll-off the code goes (its room on the score bar stays: the plates don't move). */
   const codeShown = $derived(!!codeSpot && !live.overlay && (codeSpot !== 'corner' || !!spot));

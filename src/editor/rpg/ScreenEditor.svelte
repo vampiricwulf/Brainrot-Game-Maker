@@ -9,7 +9,8 @@
   import { newStatField, playerTokens } from '../../lib/toolset';
   import { tokenHeading } from '../../lib/visibility';
   import { enemyObject } from '../../lib/rpgpresets';
-  import { clearSpot, type Box } from '../../lib/rpg';
+  import { clearSpot, hiddenInPlay, setHiddenInPlay, type Box, type PlayLook } from '../../lib/rpg';
+  import type { MenuExtra } from '../../lib/layerlabel';
   import SlideEditor from '../slide/SlideEditor.svelte';
   import ObjectPanel from './ObjectPanel.svelte';
   import { SCREEN_NOUNS } from '../slide/nouns';
@@ -93,16 +94,25 @@
   }
 
   /**
-   * An object's own entries in its right-click menu: 🤫 Secret (ticked when it is), and ＋ Add button… (the kinds, under
-   * its panel's ＋ Add button) for one that has buttons.
+   * An object's own entries in its right-click menu: 🙈 Hidden in play ▸ (Not hidden, Under a numbered card, Blurred,
+   * Gone: its panel's select), and ＋ Add button… (the kinds, under its panel's ＋ Add button) for one that has buttons.
    */
-  function menuextras(el: SlideElement): { label: string; title?: string; onclick: () => void }[] {
+  /** 🙈 Hidden in play's looks, as its panel's select says them. */
+  const PLAY_LOOKS: [PlayLook, string][] = [
+    ['', 'Not hidden'],
+    ['card', 'Under a numbered card'],
+    ['blur', 'Blurred'],
+    ['gone', 'Gone'],
+  ];
+
+  function menuextras(el: SlideElement): MenuExtra[] {
     const buttons = !!el.role && el.role.class !== 'spawn' && el.role.class !== 'blocker';
+    const now = hiddenInPlay(el);
     return [
       {
-        label: `${el.secret ? '✓ ' : ''}🤫 Secret`,
-        title: 'Viewers don’t see it until you reveal it in play',
-        onclick: () => (el.secret = el.secret ? undefined : true),
+        label: '🙈 Hidden in play',
+        title: 'Viewers don’t see it until you show it in play (👁 Show to viewers, or Q)',
+        sub: PLAY_LOOKS.map(([look, label]) => ({ label, on: now === look, onclick: () => setHiddenInPlay(el, look) })),
       },
       ...(buttons
         ? [
@@ -145,7 +155,7 @@
 </script>
 
 <!-- (Objects on a screen, as the rest of the RPG says: its 💠 Tokens ▾ adds a pile of tokens, so they aren't “items” here.) -->
-<SlideEditor slide={slide ?? screen.slide} placeholder="Click to type" fill fallbackBg="#2f6b3a" hotspots {menuextras} nouns={SCREEN_NOUNS}>
+<SlideEditor slide={slide ?? screen.slide} placeholder="Click to type" fill fallbackBg="#2f6b3a" hotspots coverable="screen" {menuextras} nouns={SCREEN_NOUNS}>
   {#snippet objectsection(el: SlideElement)}
     <ObjectPanel {el} {world} slide={slide ?? screen.slide} />
   {/snippet}

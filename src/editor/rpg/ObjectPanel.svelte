@@ -3,8 +3,9 @@
   import { tick } from 'svelte';
   import { editedGame } from '../../lib/app.svelte';
   import { step } from '../../lib/history.svelte';
-  import { textSlide, type ObjectClass, type Slide, type SlideElement, type World } from '../../lib/model';
-  import { classLabel, findIn, OBJECT_CLASSES } from '../../lib/rpg';
+  import { COVER_LABEL_MAX, textSlide, type ObjectClass, type Slide, type SlideElement, type World } from '../../lib/model';
+  import { classLabel, findIn, hiddenInPlay, OBJECT_CLASSES, setHiddenInPlay, type PlayLook } from '../../lib/rpg';
+  import ColorBox from '../../lib/ColorBox.svelte';
   import { playerTokens } from '../../lib/toolset';
   import { tokenHeading } from '../../lib/visibility';
   import ActionListEditor from './ActionListEditor.svelte';
@@ -35,6 +36,14 @@
     stats: 'stats',
     actions: 'buttons',
   };
+
+  /** A card's words (left empty: its number among the screen's carded objects). */
+  function setCardWords(text: string): void {
+    if (!el.cover) return;
+    const t = text.slice(0, COVER_LABEL_MAX);
+    if (t.trim()) el.cover.label = t;
+    else delete el.cover.label;
+  }
 
   function setClass(c: string): void {
     // Only what the new class uses carries over: a character turned into a doorway mustn't keep its 💬 Talk and 🛒 Shop
@@ -208,9 +217,34 @@
       <ActionListEditor bind:actions={r.actions} {world} objects={others} />
     {/if}
   {/if}
-  <label class="check" title="Viewers don't see it until you reveal it in play">
-    <input type="checkbox" checked={!!el.secret} onchange={(e) => (el.secret = e.currentTarget.checked || undefined)} /> Secret (hidden until revealed)
-  </label>
+  <label class="field" title="Viewers don't see it until you show it in play (👁 Show to viewers, or Q)"
+    >🙈 Hidden in play<select value={hiddenInPlay(el)} onchange={(e) => setHiddenInPlay(el, e.currentTarget.value as PlayLook)} data-hidden-in-play>
+      <option value="">Not hidden</option>
+      <option value="card">Under a numbered card</option>
+      <option value="blur">Blurred</option>
+      <option value="gone">Gone</option>
+    </select></label
+  >
+  {#if el.secret && el.cover?.look === 'card'}
+    <div class="grid2">
+      <label class="field"
+        >Card's words<input
+          type="text"
+          maxlength={COVER_LABEL_MAX}
+          placeholder="Its number"
+          value={el.cover.label ?? ''}
+          oninput={(e) => setCardWords(e.currentTarget.value)}
+        /></label
+      >
+      <label class="field"
+        >Card's color<ColorBox
+          value={el.cover.color ?? '#060ce9'}
+          oninput={(e) => el.cover && (el.cover.color = e.currentTarget.value)}
+          aria-label="Card's color"
+        /></label
+      >
+    </div>
+  {/if}
   <label class="field">
     Host notes (off stream, except in a single window)
     <textarea rows="2" value={el.hostNotes ?? ''} oninput={(e) => (el.hostNotes = e.currentTarget.value || undefined)} placeholder="What it really does…"
@@ -223,6 +257,11 @@
 {/if}
 
 <style>
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
   .obj {
     display: flex;
     flex-direction: column;

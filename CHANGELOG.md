@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- RPG objects can be hidden under a numbered card or blurred, as slide pictures can: an object's 🙈 Hidden in play (Not hidden, Under a numbered card, Blurred, Gone) is in its panel and its right-click menu (it was the Secret tick), and the slide editor's Covered in play reads 🙈 Hidden in play too.
 - A board space can be hidden again, or hidden mid-show, from its menu or its card (🙈 Hide from viewers): viewers see a “?” in its place until you show it.
 - 💠 **Tokens: counters and items are now one thing.** Tickets, Lives, Gold, the Pot, Boss HP, Potions, Swords, Mario: anything someone has a count of is a token, set up in **💠 Tokens & stats** (it was 📊 Stats & items). A token keeps everything counters and items could do: 🔒 Host only, a Spend or Use result, one of a kind (one in the whole game), never going down, gear to wear in an RPG (two of the same show as one chip, "⛑ Helmet ×2 (1 worn)"), map and space pickups, dragging between plates, shop prices, question rewards and wagers. Each token has its own **On the plates** tick, and there's **Nothing but the score**. Older games and shows open with their counters and items as tokens (25a99ed3, 5e6143c2).
 - 💰 **Gold is a token too:** there's no currency tick any more. A shop's **Charges** picks which token it takes (or the score) (25a99ed3).
@@ -130,6 +131,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A show saved by an older version keeps what you'd shown, and Undo still works through it, when it's resumed.
 - Revealing and hiding is 👁 Show to viewers / 🙈 Hide from viewers everywhere (objects, spaces, pictures), and a hidden object's number no longer changes when another is shown. A hidden object's and a secret space's card says 👁 Viewers see it or 🙈 Hidden from viewers.
 - 🙈 Covered is 🙈 Hidden here (✨ Show all, 🙈 Hide them all again), and on an RPG screen it lists the hidden objects; Q (👁 Show next) shows the next one there too.
+- Older versions of the app show a carded or blurred RPG object as gone and a blurred space as “?”, and forget what you showed during a show when they resume it.
 
 ### Fixed
 
