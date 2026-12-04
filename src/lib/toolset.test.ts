@@ -93,6 +93,7 @@ import {
   statNumber,
   plateThings,
   gamePlates,
+  cardFields,
   headlineField,
 } from './toolset';
 
@@ -1494,6 +1495,51 @@ describe('Forge Phase 1: the score plates’ thin row', () => {
     expect(gamePlates(game).map((f) => f.id)).toEqual(['pot']);
     game.statFields!.push({ ...newStatField('Boss HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', start: 20, onPlates: true, audience: 'hidden' });
     expect(gamePlates(game).map((f) => f.id)).toEqual(['pot']);
+  });
+});
+
+describe('the stats strip’s cards in RPG and board game rounds (cardFields, gamePlates)', () => {
+  function carded() {
+    const game = jeopardyGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    game.statFields = [
+      { ...newStatField('HP'), id: 'hp', audience: 'hud', start: 10 },
+      { ...newStatField('Tickets'), id: 'tix', audience: 'sheet', onPlates: true },
+      { ...newStatField('Class', 'text'), id: 'cls', audience: 'hud' },
+      { ...newStatField('Doom'), id: 'doom', audience: 'hidden' },
+      { ...newStatField('Ring'), id: 'ring', audience: 'holder' },
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', audience: 'hud', start: 100 },
+      { ...newStatField('Boss HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', audience: 'hidden', onPlates: true },
+    ];
+    return { game, session: newSession(game) };
+  }
+  const ids = (fs: { id: string }[]) => fs.map((f) => f.id);
+
+  it('the strip’s own tokens and stats, text too; never a 🔒 one or a game’s token', () => {
+    const { game, session } = carded();
+    expect(ids(cardFields(game, session))).toEqual(['hp', 'cls']);
+  });
+
+  it('👁 Show on the plates puts a token on the cards for the show (a 🔒 one too); Hide takes one off, the strip’s own too', () => {
+    const { game, session } = carded();
+    session.shown = { tix: true, doom: true, ring: true };
+    expect(ids(cardFields(game, session))).toEqual(['hp', 'tix', 'cls', 'doom', 'ring']);
+    session.shown = { hp: false };
+    expect(ids(cardFields(game, session))).toEqual(['cls']);
+    // (A game's or opponent's token gets a card of its own the same way, and leaves it the same way.)
+    expect(ids(gamePlates(game, session))).toEqual([]);
+    session.shown = { pot: true, boss: true };
+    expect(ids(gamePlates(game, session))).toEqual(['pot', 'boss']);
+    expect(ids(cardFields(game, session))).toEqual(['hp', 'cls']);
+    session.shown = { pot: true, boss: false };
+    expect(ids(gamePlates(game, session))).toEqual(['pot']);
+  });
+
+  it('leaves the round’s headline to the cards’ big number', () => {
+    const { game, session } = carded();
+    (game.rounds[0] as BoardRound).headline = 'hp';
+    goToRound(session, game, 0);
+    expect(ids(cardFields(game, session))).toEqual(['cls']);
   });
 });
 

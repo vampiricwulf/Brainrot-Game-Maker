@@ -3,8 +3,7 @@
   import { textOn } from '../../lib/colors';
   import { formatPoints, GAME_OWNER, type Game, type Player, type Session, type StatField } from '../../lib/model';
   import { score } from '../../lib/session';
-  import { chipAtZero, counterName, formatStat, gamePlates, headlineField, statColor, statValue } from '../../lib/toolset';
-  import { liveGame, shownStats, STAGE_VIEWER } from '../../lib/visibility';
+  import { cardFields, chipAtZero, counterName, formatStat, gamePlates, headlineField, statColor, statValue } from '../../lib/toolset';
   import Avatar from '../../lib/rpg/Avatar.svelte';
   import { dropHover } from '../dragdrop.svelte';
 
@@ -25,11 +24,11 @@
     /** The host's copy of an RPG round: a card can be dragged onto a party (they join it). */
     draggable?: boolean;
   } = $props();
-  // (What viewers see, as the show has it (liveGame): the tokens and stats on the strip, never a 🔒 host-only or
-  // holder-only one, nor a game's or opponent's token.)
+  // (What viewers see, as the show has it (liveGame): the tokens and stats on the strip and those the host showed on the
+  // plates (👁), never one hidden from them, never a 🔒 host-only or holder-only one, nor a game's or opponent's token.)
   /** The round's headline token: the big number in the score's place (the score after it, small). */
   const head = $derived(headlineField(game, session));
-  const fields = $derived(shownStats(liveGame(game, session), STAGE_VIEWER, 'hud').filter((f) => f.id !== head?.id));
+  const fields = $derived(cardFields(game, session));
   /**
    * The game's and opponents' tokens on the plates (🏦 Pot, The Boss: HP), as viewers see them (never a 🔒 one) and as
    * the show has them: a card each after the players' (no avatar, the token's name in its colour, its value as a

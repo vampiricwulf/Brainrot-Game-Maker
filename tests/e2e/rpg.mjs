@@ -935,6 +935,18 @@ async function bigWorld() {
   assert((await potCard(host).count()) === 0, 'Hide from the plates takes its card off the strip');
   await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
   await cardsWin.waitFor();
+  // A player's 🔒 token shown on the plates mid-show (👁) is on every player's card on the strip too; Ctrl+Z takes it
+  // off again.
+  const gemsOnCards = async () => (await aud.locator('.rpg .strip .card').allInnerTexts()).filter((t) => t.includes('💎')).length;
+  assert((await gemsOnCards()) === 0, 'the host-only Gems aren’t on the cards');
+  await annCard.locator('[data-token="f_gems"]').click({ button: 'right' });
+  await openMenu(host).getByRole('menuitem', { name: '👁 Show on the plates' }).click();
+  assert(
+    await until(async () => (await gemsOnCards()) === 4),
+    `👁 Show on the plates puts the Gems on every player’s card on the strip (${await gemsOnCards()})`,
+  );
+  await host.keyboard.press('Control+z');
+  assert(await until(async () => (await gemsOnCards()) === 0), `Ctrl+Z takes them off the cards again (${await gemsOnCards()})`);
   for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
   await cardsWin.waitFor({ state: 'detached' });
 

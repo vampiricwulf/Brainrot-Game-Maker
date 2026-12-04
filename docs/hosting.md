@@ -413,8 +413,9 @@ The tools row works at any time, in any round:
   **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`). In one window a 🔒 token has no line
   there; no line gives a value.
 - **Revealing a token mid-show**: **👁 Show on the plates** (in a token chip's menu, a game plate's right-click menu or
-  the 🏦 chip) puts that token on the score plates for every player who has it, for this show only. A 🔒 one then
-  shows to everyone. **Hide from the plates** takes it off again. Each is one step (`Ctrl+Z` undoes it), and the
+  the 🏦 chip) puts that token on the score plates for every player who has it, for this show only, and in RPG and
+  board game rounds on the stats strip's cards. A 🔒 one then shows to everyone. **Hide from the plates** takes it off
+  again, there too. Each is one step (`Ctrl+Z` undoes it), and the
   chip simply appears, with no "+1" pop.
 - **Tokens on the score plates**: drag a token from a player's plate onto another's to give one to them (one step;
   `Ctrl+Z` gives it back; never past the giver's min or the taker's max). In 👥 Players, drag it from one card onto

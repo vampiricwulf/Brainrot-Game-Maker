@@ -42,6 +42,7 @@ import {
   shownStats,
   STAGE_VIEWER,
   statSeenBy,
+  statWhere,
   tokenHeading,
   tokenWords,
   type Viewer,
@@ -438,6 +439,20 @@ export function headlineField(game: Game, session: Session): StatField | undefin
   const id = (game.rounds[session.currentRound] as RoundRules | undefined)?.headline;
   const f = id ? playerFields(liveGame(game, session)).find((x) => x.id === id) : undefined;
   return f?.type === 'number' && statSeenBy(f, STAGE_VIEWER) ? f : undefined;
+}
+
+/**
+ * The players' tokens and stats on an RPG or board game round's cards (the stats strip), as viewers see them (never a 🔒
+ * one) and as the show has them, in the game's order: those it puts on the strip, then (👁 Show on the plates, for this
+ * show) every one the host showed on the plates, never one hidden from them; not the round's headline (the cards' big
+ * number). The game's and opponents' tokens have cards of their own (gamePlates).
+ */
+export function cardFields(game: Game, session: Session): StatField[] {
+  const head = headlineField(game, session)?.id;
+  const shown = session.shown ?? {};
+  return shownStats(liveGame(game, session), STAGE_VIEWER, 'sheet').filter(
+    (f) => f.id !== head && shown[f.id] !== false && (shown[f.id] === true || statWhere(f) === 'hud'),
+  );
 }
 
 /**

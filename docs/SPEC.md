@@ -1078,7 +1078,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 - **Revealing a token** (tokens spec §6): **👁 Show on the plates** in a token chip's menu in 👥 Players, a game or
   opponent plate's right-click menu, or its line in the 🏦 chip, puts that token on the plates for every holder, for
   this show only (`Session.shown`, never written to the game): a 🔒 host-only or holder-only one is then seen on the
-  sheet and plates by everyone. **Hide from the plates** takes it off them (its Shows stays as authored). Each is one
+  sheet and plates by everyone. In RPG and board game rounds the plates include the stats strip's cards (a player's
+  token on each player's card, a game's or opponent's on a card of its own: `toolset.ts` cardFields, gamePlates).
+  **Hide from the plates** takes it off them, the cards too, even one the strip shows anyway (its Shows stays as
+  authored). Each is one
   undo step; the step's words name the token ("Showed 💍 Cursed ring on the plates"), its quiet words never do ("Showed
   🔒 Token 2 on the plates"). A reveal makes no "+1" pop and no phone verdict line: the chip simply appears.
 - **A question asked in the panel** (host/InlineAsk.svelte, never a browser dialog: it would show on stream): the
