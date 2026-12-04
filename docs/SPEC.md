@@ -1039,13 +1039,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   everything), the **host panel in one window** (on stream, so it sees what viewers see), the **stage** (the audience
   window, the scores-only window and the host's stage preview: the stage's eyes even on the host's own copy) and a
   **seat** (one player's or team's phone: each phone gets its own seat's tokens and stats, as that seat sees them,
-  under the player's name and in its "Your tokens" list; tokens spec §8: `phonesheet.ts`, sent as `HostState.sheets`
+  under the player's name and in its "Your sheet" list; tokens spec §8: `phonesheet.ts`, sent as `HostState.sheets`
   only to a room that lists the `'sheets'` feature, each phone getting only its seat's rows; the line is the seat's own
-  tokens, "🎟 3 · 🪙 12 · ⛑ Helmet ×2", and the list adds worn counts, its stats and "The game" (the game's and
+  tokens, "🎟 3 · 🪙 12 · ⛑ Helmet ×2" (with none to sum up, what the list holds from rows everyone may see,
+  "Stats · The game’s tokens", or no line at all: `sheetGist`), and the list adds worn counts, its stats and "The game" (the game's and
   opponents' tokens everyone sees), never a 🔒 Host only one, and never names or counts a 🔒 Only its holder one on the
   line; while the game has anything a seat could see (`sheetsOn`: a player token or stat anyone sees, a game or
   opponent token everyone sees, a token made up mid-show) every seated phone gets a sheet, an empty one too, even when
-  nobody holds anything, so they all look alike and Your tokens never vanishes when the only holder drops or spends
+  nobody holds anything, so they all look alike and Your sheet never vanishes when the only holder drops or spends
   it; while the buzzers are open only the line shows; a game with nothing a seat could see sends nothing, so its phones
   look as before). Shows has four levels: on the stats strip or
   only on the player sheet is everyone's; **🔒 Only its holder** (`'holder'`) is its holder's phone's and the host's;

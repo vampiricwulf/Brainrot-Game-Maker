@@ -534,11 +534,11 @@ another player already has is taken: it shows struck through, and a tap on it sa
 ### Tokens on phones
 
 In a game with tokens or stats, each phone shows that player's own (a team's, on a team) under their name, in one
-line ("🎟 3 · 🪙 12 · ⛑ Helmet ×2"), and **Your tokens** opens the full list ("Your team's tokens" on a team): their tokens with how many are worn,
+line ("🎟 3 · 🪙 12 · ⛑ Helmet ×2"; with none of their own, what's in the list, "Stats · The game’s tokens"), and **Your sheet** opens the full list ("Your team's sheet" on a team): their tokens with how many are worn,
 their stats, then **The game** (the game's and opponents' tokens everyone sees, such as the 🏦 Pot). A token set to
-**🔒 Only its holder** shows on that player's phone and nowhere else, and there only in **Your tokens**, marked
+**🔒 Only its holder** shows on that player's phone and nowhere else, and there only in **Your sheet**, marked
 "🔒 only you": the line under their name, which a neighbour can read, leaves it out, not even counted. While the
-game has tokens or stats players can see, every seated phone shows the line and **Your tokens** ("Nothing yet" when
+game has tokens or stats players can see, every seated phone shows **Your sheet** ("Nothing yet" when
 it's empty), even before anyone holds one, and it stays when the only player holding a token drops out or spends it,
 so a phone doesn't give away who holds what. A
 **🔒 Host only** one never reaches a phone. No

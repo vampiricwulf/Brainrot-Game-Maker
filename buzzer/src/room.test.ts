@@ -3720,7 +3720,7 @@ describe('each phone’s own tokens and stats (sheets)', () => {
     expect(g.pb.last('view')!.view.sheet).toEqual([]);
     expect(JSON.stringify(g.pb.last('view')!.view)).not.toContain('Traitor');
     // The only holder spends it (or their phone drops): every seat's sheet is empty, and every seated phone keeps one, so
-    // Your tokens doesn't vanish and tell the room who held it.
+    // Your sheet doesn't vanish and tell the room who held it.
     g.send({ t: 'state', state: state({ sheets: { a: [], b: [] } }) });
     expect(g.pa.last('view')!.view.sheet).toEqual([]);
     expect(g.pb.last('view')!.view.sheet).toEqual([]);

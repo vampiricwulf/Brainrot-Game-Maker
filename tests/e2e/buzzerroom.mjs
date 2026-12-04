@@ -1370,8 +1370,8 @@ try {
 
   // 💠 Each phone's own tokens and stats (tokens spec §8): Ann's phone shows only Ann's rows, rebuilt by the room from the
   // words a phone shows (never a host note or a price), and none of Cat's; a seat the game hasn't got shows nothing, and
-  // Dee's with no rows looks like any seat's (an empty line and Your tokens, "Nothing yet"), so no phone gives away
-  // that its seat holds a 🔒 token.
+  // Dee's with no rows looks like any seat's (no line, only Your sheet, "Nothing yet"), so no phone gives away that its
+  // seat holds a 🔒 token.
   const annSheet = [
     { kind: 'token', name: 'Tickets', symbol: '🎟', value: '3', qty: 3 },
     { kind: 'token', name: 'Helmet', symbol: '⛑', value: '2', qty: 2, worn: 1, thing: true, hostNotes: 'Zorblax ring', price: 10 },
@@ -1382,18 +1382,18 @@ try {
   setState({ sheets: { a: annSheet, c: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }], zz: [{ kind: 'token', name: 'Ghost', value: '1' }] } });
   await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor();
   await cat.locator('#sheet-line').getByText('Zorblax 9', { exact: true }).waitFor();
-  await dee.getByRole('button', { name: 'Your tokens' }).waitFor();
+  await dee.getByRole('button', { name: 'Your sheet' }).waitFor();
   assert(
-    (await dee.locator('#sheet-line').innerText()) === '' && (await ann.getByRole('button', { name: 'Your tokens' }).isVisible()),
-    'a phone’s own tokens under its name (“🎟 3 · ⛑ Helmet ×2”: a 🔒 one only she sees stays off it, not even counted, as a neighbour can read it), with Your tokens; a seat with none shows Your tokens too, its line empty',
+    (await dee.locator('#sheet-line').isHidden()) && (await ann.getByRole('button', { name: 'Your sheet' }).isVisible()),
+    'a phone’s own tokens under its name (“🎟 3 · ⛑ Helmet ×2”: a 🔒 one only she sees stays off it, not even counted, as a neighbour can read it), with Your sheet; a seat with none shows Your sheet too, its line hidden',
   );
-  await dee.getByRole('button', { name: 'Your tokens' }).click();
+  await dee.getByRole('button', { name: 'Your sheet' }).click();
   await dee.locator('#sheet-box').waitFor();
   const deeList = await dee.locator('#sheet-list li').allInnerTexts();
-  assert(deeList.join('|') === 'Nothing yet', `a seat with no rows: Your tokens says “Nothing yet” (${deeList.join('|')})`);
+  assert(deeList.join('|') === 'Nothing yet', `a seat with no rows: Your sheet says “Nothing yet” (${deeList.join('|')})`);
   await dee.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
   await dee.locator('#sheet-box').waitFor({ state: 'hidden' });
-  await ann.getByRole('button', { name: 'Your tokens' }).click();
+  await ann.getByRole('button', { name: 'Your sheet' }).click();
   await ann.locator('#sheet-box').waitFor();
   const annList = {
     title: await ann.locator('#sheet-title').innerText(),
@@ -1403,34 +1403,46 @@ try {
   assert(
     JSON.stringify(annList) ===
       JSON.stringify({
-        title: 'Your tokens',
+        title: 'Your sheet',
         mine: ['🎟 Tickets 3', '⛑ Helmet ×2 (1 worn)', '🐺 Werewolf 🔒 only you', 'Class: Bard'],
         game: ['🏦 Pot 500'],
       }),
-    `Your tokens lists her tokens (worn ones said, a 🔒 one marked “only you”), her stats, then The game’s (${JSON.stringify(annList)})`,
+    `Your sheet lists her tokens (worn ones said, a 🔒 one marked “only you”), her stats, then The game’s (${JSON.stringify(annList)})`,
   );
   const annSays = await ann.locator('body').innerText();
   assert(!/Zorblax|Ghost/.test(annSays), 'never Cat’s rows, a seat’s the game hasn’t got, or a host note');
   await ann.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
   await ann.locator('#sheet-box').waitFor({ state: 'hidden' });
   // The leak: say only Cat held a token, and she spends it or her phone drops. The host still gives every seated phone
-  // a sheet (an empty one: sheetsFor), and the room passes them on, so nobody's Your tokens vanishes and tells the room
-  // who held it. (Before, an all-empty set of sheets was dropped: Your tokens went from every phone.)
+  // a sheet (an empty one: sheetsFor), and the room passes them on, so nobody's Your sheet vanishes and tells the room
+  // who held it. (Before, an all-empty set of sheets was dropped: Your sheet went from every phone.)
   setState({ sheets: { a: [], d: [] } });
   await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor({ state: 'detached' });
   await sleep(300);
   const keeps = [];
-  for (const p of [ann, cat, dee]) keeps.push(await p.getByRole('button', { name: 'Your tokens' }).isVisible());
+  for (const p of [ann, cat, dee]) keeps.push(await p.getByRole('button', { name: 'Your sheet' }).isVisible());
   assert(
     keeps.every(Boolean),
-    `with no seat holding anything (the only holder spent it, or her phone dropped), every phone keeps Your tokens (${keeps.join()})`,
+    `with no seat holding anything (the only holder spent it, or her phone dropped), every phone keeps Your sheet (${keeps.join()})`,
   );
-  await cat.getByRole('button', { name: 'Your tokens' }).click();
+  await cat.getByRole('button', { name: 'Your sheet' }).click();
   await cat.locator('#sheet-box').waitFor();
   const catList = await cat.locator('#sheet-list li').allInnerTexts();
   assert(catList.join('|') === 'Nothing yet', `and hers says “Nothing yet” (${catList.join('|')})`);
   await cat.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
   await cat.locator('#sheet-box').waitFor({ state: 'hidden' });
+  // No token of her own to sum up: the line says what's in Your sheet, from what everyone may see ("Stats · The game’s
+  // tokens"). A seat whose only row is a 🔒 one reads as one with none: no line, never an empty one beside the link.
+  const pot = annSheet.find((r) => r.name === 'Pot');
+  setState({
+    sheets: { a: [], c: [{ kind: 'token', name: 'Wolf', value: '', qty: 1, holder: true }], d: [{ kind: 'stat', name: 'Class', value: 'Elf' }, pot] },
+  });
+  await dee.locator('#sheet-line').getByText('Stats · The game’s tokens', { exact: true }).waitFor();
+  await cat.locator('#sheet-line').waitFor({ state: 'hidden' });
+  assert(
+    (await ann.locator('#sheet-line').isHidden()) && (await cat.getByRole('button', { name: 'Your sheet' }).isVisible()),
+    'with no token of her own, Dee’s line says what her sheet holds (“Stats · The game’s tokens”); Cat’s only row is a 🔒 one: no line, as Ann with none',
+  );
   setState({ sheets: { a: annSheet, c: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }] } });
   await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor();
 
@@ -1450,8 +1462,8 @@ try {
   await big(hal).getByText('BUZZ!').waitFor();
   await big(ann).getByText('BUZZ!').waitFor();
   assert(
-    (await ann.locator('#sheet-line').isVisible()) && (await ann.getByRole('button', { name: 'Your tokens' }).isHidden()),
-    'while the buzzers are open, only the line of her tokens shows (no Your tokens over BUZZ!)',
+    (await ann.locator('#sheet-line').isVisible()) && (await ann.getByRole('button', { name: 'Your sheet' }).isHidden()),
+    'while the buzzers are open, only the line of her tokens shows (no Your sheet over BUZZ!)',
   );
   wide.push(await sideways());
   for (const [w, h] of [
@@ -1469,7 +1481,7 @@ try {
   assert((await hal.locator('#live').innerText()) === "Get ready… Don't buzz yet.", 'no "Get ready…." doubled stop');
   setState({ phase: 'lobby', clue: null, sheets: null });
   await ann.locator('#sheet').waitFor({ state: 'hidden' });
-  assert(true, 'no sheets from the host: the line and Your tokens go');
+  assert(true, 'no sheets from the host: the line and Your sheet go');
 
   // Jo plays on a laptop (she joins now: after the flood below, a new phone from this address is turned away).
   setState({ seats: [...hs.seats, { id: 'j', name: 'Jo', color: '#00a2c7' }] });

@@ -13,6 +13,7 @@ import {
   passedLines,
   rankLine,
   sheetRowText,
+  sheetGist,
   sheetSummary,
   holderMark,
   verdictClass,
@@ -256,5 +257,17 @@ describe('sheetRowText and sheetSummary: a seat’s own tokens and stats', () =>
     expect(sheetRowText(wolf)).toBe('🐺 Werewolf');
     expect(holderMark(false)).toBe('🔒 only you');
     expect(holderMark(true)).toBe('🔒 only your team');
+  });
+
+  it('with no token of their own to sum up, the line says what Your sheet holds, from rows everyone may see', () => {
+    expect(sheetGist([bard])).toBe('Stats');
+    expect(sheetGist([pot])).toBe('The game’s tokens');
+    expect(sheetGist([bard, pot])).toBe('Stats · The game’s tokens');
+    expect(sheetGist([])).toBe('');
+    // A seat whose only rows are 🔒 ones reads as one with none: the line hides, never beside the link empty.
+    const wolf = { kind: 'token', name: 'Werewolf', value: '', symbol: '🐺', qty: 1, holder: true } as const;
+    const role = { kind: 'stat', name: 'Role', value: 'Seer', holder: true } as const;
+    expect(sheetGist([wolf, role])).toBe(sheetGist([]));
+    expect(sheetGist([role, pot])).toBe(sheetGist([pot]));
   });
 });

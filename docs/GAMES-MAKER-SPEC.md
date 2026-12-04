@@ -688,7 +688,7 @@ count per player. `Game.items`, `ItemDef` and the old `Session.inventories` / `g
   `visibility.guard.test.ts` keeps the token and stat files from reading `audience` themselves.
 - **Phones** (TOKENS-SPEC §8): in a room that lists the `'sheets'` feature, each phone gets its own seat's tokens and
   stats (`phonesheet.ts`), never a 🔒 Host only one: a line under the player's name ("🎟 3 · 🪙 12 · ⛑ Helmet ×2") and
-  a "Your tokens" list (worn counts, stats, then "The game": the game's and opponents' tokens everyone sees). A game
+  a "Your sheet" list (worn counts, stats, then "The game": the game's and opponents' tokens everyone sees). A game
   with nothing to list sends nothing.
 
 ### 7.9 Shops

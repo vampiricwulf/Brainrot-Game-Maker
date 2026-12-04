@@ -191,7 +191,7 @@ type SheetRow = {
 const sign = (r: SheetRow): string => (r.symbol ? `${r.symbol} ` : '');
 
 /**
- * One row of the "Your tokens" list: a count, "🎟 Tickets 3", "❤️ HP 7 / 10"; one of a kind, "🍄 Mario"; a thing held,
+ * One row of the "Your sheet" list: a count, "🎟 Tickets 3", "❤️ HP 7 / 10"; one of a kind, "🍄 Mario"; a thing held,
  * "🧪 Potion", "🧪 Potion ×2"; a thing worn, "⛑ Helmet (worn)", "⛑ Helmet ×3 (1 worn)"; a stat, "Class: Bard".
  */
 export function sheetRowText(r: SheetRow): string {
@@ -204,8 +204,8 @@ export function sheetRowText(r: SheetRow): string {
 /**
  * The one line under the player's name: their own tokens, short, "🎟 3 · 🪙 12 · ⛑ Helmet ×2 · 🍄 Mario" (a count's
  * emoji stands for its name; one with none is named, "Gold 12"). Not their stats, nor the game's tokens: those are in
- * the list. A 🔒 one only they see stays off this line, uncounted, as a neighbour can read it (it's in Your tokens).
- * Empty when they hold none.
+ * the list. A 🔒 one only they see stays off this line, uncounted, as a neighbour can read it (it's in Your sheet).
+ * Empty when they hold none (sheetGist says what's in the list then).
  */
 export function sheetSummary(rows: readonly SheetRow[]): string {
   return rows
@@ -218,7 +218,17 @@ export function sheetSummary(rows: readonly SheetRow[]): string {
     .join(' · ');
 }
 
-/** The mark on a row of Your tokens that only its holder sees (`holder`): the seat's phone, or its team's. */
+/**
+ * The line under the name when there's no token of their own to sum up (sheetSummary is empty): what Your sheet holds,
+ * "Stats", "The game’s tokens" or "Stats · The game’s tokens", from rows everyone may see only. A 🔒 row only its holder
+ * sees is never counted or named, so a seat whose only rows are 🔒 ones reads as one with none: empty (the line hides).
+ */
+export function sheetGist(rows: readonly SheetRow[]): string {
+  const seen = rows.filter((r) => !r.holder);
+  return [seen.some((r) => r.kind === 'stat') ? 'Stats' : '', seen.some((r) => r.group === 'game') ? 'The game’s tokens' : ''].filter(Boolean).join(' · ');
+}
+
+/** The mark on a row of Your sheet that only its holder sees (`holder`): the seat's phone, or its team's. */
 export function holderMark(team: boolean): string {
   return team ? '🔒 only your team' : '🔒 only you';
 }

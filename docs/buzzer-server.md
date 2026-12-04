@@ -62,7 +62,7 @@ The address is saved on this computer. A game exported as a web page keeps the s
 When a new version of the app comes out, get the new files and run `npx wrangler deploy` in the `buzzer` folder again
 (and `npm ci` first if it's a fresh download). Avoid doing it in the middle of a game: phones reconnect by themselves,
 but a buzz could be lost. Some fixes are in the server itself, so they reach phones only once it's deployed again (the
-changelog says so on their line): for example, an older server drops empty token lists, so a phone's **Your tokens**
+changelog says so on their line): for example, an older server drops empty token lists, so a phone's **Your sheet**
 can vanish from everyone's phone when the only player holding a token drops out or spends it.
 
 ## Let GitHub publish it for you

@@ -878,7 +878,7 @@ export function phoneView(
     ...(s.locked ? { locked: true as const } : {}),
     ...(seat && s.verdicts?.[seat.id] ? { verdict: { ...s.verdicts[seat.id] } } : {}),
     // (Only this phone's seat's own sheet: another seat's never. While the game has sheets at all, every seated phone
-    // gets one, an empty one too, so whether a phone shows Your tokens never says whether its seat holds anything.)
+    // gets one, an empty one too, so whether a phone shows Your sheet never says whether its seat holds anything.)
     ...(seat && s.sheets ? { sheet: (s.sheets[seat.id] ?? []).map((r) => ({ ...r })) } : {}),
     ...(seat && s.timer && (s.answers || s.wager) ? { timer: { ...s.timer } } : {}),
     ...(s.held ? { paused: true as const } : {}),

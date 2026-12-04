@@ -57,6 +57,7 @@ import {
   passButton,
   passedLines,
   rankLine,
+  sheetGist,
   sheetRowText,
   sheetSummary,
   holderMark,
@@ -225,7 +226,7 @@ let colorsKey = '';
  * typed (null: showing the color).
  */
 let anyColor: { hsv: Hsv; hexText: string | null; hexBad: boolean } | null = null;
-/** Your tokens is open (see openSheet); the rows it was last drawn with (drawn again only when they change). */
+/** Your sheet is open (see openSheet); the rows it was last drawn with (drawn again only when they change). */
 let sheetOpen = false;
 let sheetKey = '';
 /** A color OK sent: the buzzer keeps it until the room's view has it (or a few seconds, if the host didn't take it). */
@@ -1085,7 +1086,7 @@ let wasBoxUp = false;
 function show(id: ScreenId): void {
   // (Off the buzz screen: ＋ Pick any color goes, nothing sent.)
   if (id !== 's-buzz' && anyColor) closeAny('drop');
-  // (And Your tokens.)
+  // (And Your sheet.)
   if (id !== 's-buzz' && sheetOpen) closeSheet('drop');
   // (And "Not you?"'s question: off the buzz screen, nothing is given up.)
   if (id !== 's-buzz') {
@@ -1716,7 +1717,7 @@ function renderBuzz(v: PhoneView): void {
   // Desktop: the key that buzzes, under the buzzer (to a screen reader too: its shortcut and description). Not with a
   // box up (Space types there); nor under what isn't a buzzer between clues (below).
   keyHint(fine.matches && !b.hidden);
-  // Your tokens shuts as a box or a new card comes up: there's something to do now, and the keys go to it (below).
+  // Your sheet shuts as a box or a new card comes up: there's something to do now, and the keys go to it (below).
   if (sheetOpen && ((ansUp && !wasAnsUp) || (boxUp && !wasBoxUp) || fresh.length)) closeSheet('drop');
   const at = document.activeElement;
   // Desktop: keys the player left on a button under the buzzer (🎨, a colour, Not you?) or on the sound go into a box as
@@ -2188,7 +2189,7 @@ function hostAwayNote(gone: boolean, seated = true): string {
 }
 
 /**
- * This seat's own tokens under the name (PhoneView.sheet, none in a game without them): the line, and Your tokens. On
+ * This seat's own tokens under the name (PhoneView.sheet, none in a game without them): the line, and Your sheet. On
  * every seated phone while the game has them, an empty sheet too, so a neighbour can't tell which seat holds a 🔒 one.
  * While the buzzers are open only the line shows, and the list shuts: nothing over BUZZ!.
  */
@@ -2199,19 +2200,21 @@ function drawSheet(v: PhoneView): void {
   row.hidden = v.sheet === undefined;
   row.classList.toggle('armed', armed);
   if ((v.sheet === undefined || armed) && sheetOpen) closeSheet('drop');
-  const line = sheetSummary(rows);
+  // (No token of their own to sum up: what's in it, from rows everyone may see; nothing: the link stands alone.)
+  const line = sheetSummary(rows) || sheetGist(rows);
   if ($('sheet-line').textContent !== line) $('sheet-line').textContent = line;
+  $('sheet-line').hidden = !line;
   if (sheetOpen) drawSheetBox(v);
 }
 
-/** Your tokens' list: the seat's tokens and stats, then the game's ("The game"). Drawn again only when a row changes. */
+/** Your sheet's list: the seat's tokens and stats, then the game's ("The game"). Drawn again only when a row changes. */
 function drawSheetBox(v: PhoneView): void {
   const rows = v.sheet ?? [];
   const team = !!v.teams;
   const key = `${team} ${JSON.stringify(rows)}`;
   if (key === sheetKey) return;
   sheetKey = key;
-  $('sheet-title').textContent = team ? 'Your team’s tokens' : 'Your tokens';
+  $('sheet-title').textContent = team ? 'Your team’s sheet' : 'Your sheet';
   const items = (list: typeof rows) =>
     list.map((r) => {
       const li = document.createElement('li');
@@ -2236,7 +2239,7 @@ function drawSheetBox(v: PhoneView): void {
   $('sheet-game').hidden = $('sheet-game-title').hidden = !game.length;
 }
 
-/** Opens Your tokens over the page (the keys go to it). */
+/** Opens Your sheet over the page (the keys go to it). */
 function openSheet(): void {
   if (sheetOpen || view?.sheet === undefined || view.phase === 'armed') return;
   sheetOpen = true;
@@ -2250,7 +2253,7 @@ function openSheet(): void {
 }
 
 /**
- * Shuts Your tokens. 'back' (Close, Esc, a tap off it): the keys back on the button when it was shut with them, or on a
+ * Shuts Your sheet. 'back' (Close, Esc, a tap off it): the keys back on the button when it was shut with them, or on a
  * touch screen; with a mouse they go nowhere (Space buzzes). 'drop' (the buzzers opened, the sheet went, off the buzz
  * screen): the keys, if they were in it, go to nothing.
  */
@@ -2269,7 +2272,7 @@ function closeSheet(how: 'back' | 'drop', byKeys = false): void {
   else (document.activeElement as HTMLElement | null)?.blur();
 }
 
-/** Your tokens' keys (a window over the page: no key gets past it, not Space to buzz). */
+/** Your sheet's keys (a window over the page: no key gets past it, not Space to buzz). */
 function sheetKeys(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.preventDefault();

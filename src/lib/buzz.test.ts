@@ -1838,7 +1838,7 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
     expect(trimmed.s0).toEqual([]);
   });
 
-  it('a seat’s Your tokens never goes when the only holder drops out or spends it (sheetsOn: the game, not who holds what)', () => {
+  it('a seat’s Your sheet never goes when the only holder drops out or spends it (sheetsOn: the game, not who holds what)', () => {
     const game = jeopardyGame();
     game.players = [
       { id: 'a', name: 'Ann', color: '#e6194b' },
@@ -1847,7 +1847,7 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
     const potion: StatField = { ...newStatField('Potion'), id: 'pot', symbol: '🧪', audience: 'sheet', spendCost: 1 };
     game.statFields = [potion];
     const session = newSession(game);
-    // Before anyone holds one: every seated phone gets an empty sheet (Your tokens, "Nothing yet").
+    // Before anyone holds one: every seated phone gets an empty sheet (Your sheet, "Nothing yet").
     expect(sheetsOn(game, session)).toBe(true);
     expect(sheetsFor(game, session, ['a', 'b'])).toEqual({ a: [], b: [] });
     setStat(session, 'a', potion, 1);

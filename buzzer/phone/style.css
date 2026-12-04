@@ -469,7 +469,7 @@ textarea:focus {
   text-align: center;
   overflow-wrap: anywhere;
 }
-/* The seat's tokens in one line under the name, Your tokens beside it: one line always (a long one ends in "…"). */
+/* The seat's tokens in one line under the name, Your sheet beside it: one line always (a long one ends in "…"). */
 #sheet {
   display: flex;
   align-items: center;
@@ -496,7 +496,7 @@ textarea:focus {
 #sheet.armed #sheet-btn {
   display: none;
 }
-/* Your tokens: a sheet at the bottom of the screen, as ＋ Pick any color's; a tap off it (#sheet-back) shuts it. */
+/* Your sheet: a sheet at the bottom of the screen, as ＋ Pick any color's; a tap off it (#sheet-back) shuts it. */
 #sheet-back {
   position: fixed;
   inset: 0;

@@ -790,9 +790,9 @@ try {
     .click();
   for (const p of [ann, mal]) await sheetLine(p).getByText('🎟 3', { exact: true }).waitFor();
   assert((await sheetLine(bea).innerText()) === '🎟 2', 'a team’s tokens on its phones; ＋ 1 🎟 for Player 1 reaches both its members, not Player 2');
-  /** The phone's Your tokens list, opened and shut again: its title and rows. */
+  /** The phone's Your sheet list, opened and shut again: its title and rows. */
   const sheetOf = async (p) => {
-    await p.getByRole('button', { name: 'Your tokens' }).click();
+    await p.getByRole('button', { name: 'Your sheet' }).click();
     const box = p.locator('#sheet-box');
     await box.waitFor();
     const got = { title: await p.locator('#sheet-title').innerText(), rows: await p.locator('#sheet-list li').allInnerTexts() };
@@ -803,9 +803,9 @@ try {
   const [annSheet, malSheet] = [await sheetOf(ann), await sheetOf(mal)];
   assert(
     JSON.stringify(annSheet) === JSON.stringify(malSheet) &&
-      annSheet.title === 'Your team’s tokens' &&
+      annSheet.title === 'Your team’s sheet' &&
       annSheet.rows.join('|') === '🎟 Tickets 3|Clue 1 🔒 only your team',
-    `two members of one team see the same sheet, “Your team’s tokens”, the holder-only Clue marked “🔒 only your team” (${JSON.stringify(annSheet)} · ${JSON.stringify(malSheet)})`,
+    `two members of one team see the same sheet, “Your team’s sheet”, the holder-only Clue marked “🔒 only your team” (${JSON.stringify(annSheet)} · ${JSON.stringify(malSheet)})`,
   );
   const said = await Promise.all([ann, mal, bea].map((p) => p.locator('body').innerText()));
   assert(!said.some((t) => t.includes('Zorblax')), 'no phone shows the 🔒 host-only token (Zorblax)');

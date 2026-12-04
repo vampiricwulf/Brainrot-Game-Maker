@@ -148,12 +148,12 @@
           <p id="me" dir="auto"></p>
           <!--
             This seat's own tokens, when the game has any (PhoneView.sheet, on every seated phone, empty too): one line
-            ("🎟 3 · ⛑ Helmet"), and Your tokens, the whole list (#sheet-box). While the buzzers are open only the line
+            ("🎟 3 · ⛑ Helmet", or what's in it, "Stats · The game’s tokens"), and Your sheet, the whole list (#sheet-box). While the buzzers are open only the line
             shows (main.ts drawSheet).
           -->
           <div id="sheet" hidden>
             <span id="sheet-line" dir="auto"></span>
-            <button id="sheet-btn" type="button" class="link" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-box">Your tokens</button>
+            <button id="sheet-btn" type="button" class="link" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-box">Your sheet</button>
           </div>
           <button id="color-btn" type="button" class="link" aria-expanded="false" aria-controls="colors" hidden>🎨 Change your color</button>
           <div id="colors" role="group" aria-label="Pick your color" hidden></div>
@@ -174,12 +174,12 @@
           The buzzer shows the color as it moves; OK, or a tap off it (on #any-back), sends it; Cancel or Esc doesn't.
         -->
         <!--
-          Your tokens: the seat's tokens (and how many are worn), its stats, then the game's tokens everyone sees. Close,
+          Your sheet: the seat's tokens (and how many are worn), its stats, then the game's tokens everyone sees. Close,
           Esc or a tap off it shuts it; so do the buzzers opening.
         -->
         <div id="sheet-back" hidden></div>
         <div id="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" hidden>
-          <h2 id="sheet-title">Your tokens</h2>
+          <h2 id="sheet-title">Your sheet</h2>
           <ul id="sheet-list" class="sheet-rows" dir="auto"></ul>
           <h3 id="sheet-game-title" hidden>The game</h3>
           <ul id="sheet-game" class="sheet-rows" dir="auto" aria-labelledby="sheet-game-title" hidden></ul>
