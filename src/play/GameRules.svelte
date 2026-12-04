@@ -22,6 +22,7 @@
   import { PICKER_WORDS } from '../lib/picker';
   import { PLACEMENT_DEFAULT, placementWords, readPlacement } from '../lib/rank';
   import { gameRulesGist, type RuleNotes } from '../lib/rulesgist';
+  import type { SetBuzzSetting } from './BuzzerOptions.svelte';
 
   let {
     s,
@@ -31,6 +32,9 @@
     hasFinal = false,
     notes = {},
     level = 3,
+    phones = false,
+    onset,
+    ringArm = false,
   }: {
     s: GameSettings;
     /** Players in the game now ("Most players" never goes below it). */
@@ -45,7 +49,24 @@
     notes?: RuleNotes;
     /** Its parts' heading level (mid-game, under the window's "Every round": 4). */
     level?: 3 | 4;
+    /** Phone buzzers are on (and this copy has a buzzer server): Countdown has "Open the buzzers". */
+    phones?: boolean;
+    /** Changes a buzzer setting (when the buzzers open), as the 📱 card's options do. */
+    onset?: SetBuzzSetting;
+    /** Opened from the 📱 pop-up's "⚖ Rules ›": "Open the buzzers" is ringed and has the keys. */
+    ringArm?: boolean;
   } = $props();
+
+  /** "Open the buzzers", ringed and with the keys when it was asked for (ringArm). */
+  function armRing(el: HTMLSelectElement): void {
+    if (!ringArm) return;
+    // (After the window is placed: the keys go to it, before the window's own focus.)
+    queueMicrotask(() => {
+      if (!el.isConnected) return;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: 'center' });
+    });
+  }
   const part = $derived(`h${level}`);
 
   const OPEN_KEY = 'jb.rulesOpen';
@@ -73,7 +94,7 @@
   const nouns = $derived(teams ? 'teams' : 'players');
 
   /** The rules at a glance, on the closed fold: every one that isn't the default. */
-  const gist = $derived(gameRulesGist(s, { teams, hasFinal }));
+  const gist = $derived(gameRulesGist(s, { teams, hasFinal, phones }));
 </script>
 
 {#snippet note(key: keyof RuleNotes)}
@@ -261,6 +282,21 @@
         />
       </label>
       <label class="check"><input type="checkbox" bind:checked={s.timerAutoStart} /> Start the countdown automatically when a clue opens</label>
+      {#if phones && onset}
+        <!-- When the phones' buzzers open (only with phone buzzers on; the value is kept while they're off). -->
+        <label class="field" title="From the next clue: a clue already open keeps how it opened" data-buzz-arm>
+          Open the buzzers
+          <select
+            class:ring={ringArm}
+            value={s.buzzArm ?? 'open'}
+            use:armRing
+            onchange={(e) => onset('buzzArm', e.currentTarget.value === 'host' ? 'host' : undefined, 'When the buzzers open')}
+          >
+            <option value="open">When the clue opens</option>
+            <option value="host">When I press U (after reading it)</option>
+          </select>
+        </label>
+      {/if}
     </div>
     <!-- (A play-only page has no clue editor.) -->
     <p class="muted small">You can also start a countdown any time with <b>T</b>{app.playerOnly ? '' : ", and set any clue's own time in the clue editor"}.</p>
@@ -317,6 +353,11 @@
     flex-direction: column;
     gap: 8px;
     padding-top: 4px;
+  }
+  /* Asked for from the 📱 pop-up: ringed as a box's next action is. */
+  select.ring {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .part {
     margin: 8px 0 0;

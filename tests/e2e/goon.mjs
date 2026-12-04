@@ -37,7 +37,6 @@ import {
   launchChromium,
   mainButton,
   notYet,
-  openBuzzerOptions,
   openGameFile,
   playerRowsIn,
   quick,
@@ -51,6 +50,7 @@ import {
   statusLineIn,
   stepButton,
   toastsIn,
+  openRules,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -835,9 +835,8 @@ try {
     const { ctx, page } = await host('hidden, one window', buzzer.base);
     const card = page.getByRole('region', { name: 'Phone buzzers' });
     await card.getByLabel(/Buzzer mode/).check();
-    // (The options are folded under ▸ Buzzer options.)
-    await openBuzzerOptions(card);
-    await card.getByLabel('Open the buzzers').selectOption('host');
+    // (When the buzzers open is in ⚖ Rules › Countdown, with phone buzzers on.)
+    await (await openRules(page)).getByLabel('Open the buzzers').selectOption('host');
     await startRoomOn(card);
     await start(page);
     await openTile(page, 0);

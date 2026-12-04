@@ -24,7 +24,7 @@ const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
  * (misses, placement points, who picks next, the Classic Final, steals, the Daily Double's wager, the wager floor, the
  * points symbol, a countdown started by hand, the round intro, the quick ✔/✘).
  */
-export function gameRulesGist(s: GameSettings, o: { teams?: boolean; hasFinal?: boolean } = {}): string {
+export function gameRulesGist(s: GameSettings, o: { teams?: boolean; hasFinal?: boolean; phones?: boolean } = {}): string {
   const nouns = o.teams ? 'teams' : 'players';
   return [
     s.defaultTimerSeconds ? `${s.defaultTimerSeconds} s countdown` : 'No countdown',
@@ -39,6 +39,8 @@ export function gameRulesGist(s: GameSettings, o: { teams?: boolean; hasFinal?: 
     ...(s.wagerFloor !== undefined && s.wagerFloor !== WAGER_FLOOR ? [`Wagers up to at least ${formatPoints(wagerFloor(s), s.currencySymbol)}`] : []),
     ...(s.currencySymbol !== '$' ? [s.currencySymbol.trim() ? `Points: ${formatPoints(100, s.currencySymbol)}` : 'Points: no symbol'] : []),
     ...(s.defaultTimerSeconds && !s.timerAutoStart ? ['Countdown started by hand'] : []),
+    // (Phone buzzers on: when they open, if not with the clue.)
+    ...(o.phones && s.buzzArm === 'host' ? ['Buzzers open on U'] : []),
     ...(s.roundIntro.titleCard && s.roundIntro.tileFill && s.roundIntro.categoryReveal === 'click' ? [] : ['Round intro changed']),
     ...(s.deductOnWrong ? [] : ['No quick ✔/✘']),
   ].join(' · ');

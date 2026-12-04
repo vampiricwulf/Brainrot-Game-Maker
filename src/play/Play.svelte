@@ -579,6 +579,11 @@
   }
   /** ⚖ Rules mid-game (the host panel's ⚖ Rules): this round's, then the same rules as before the game, in a window. */
   let showRules = $state(false);
+  /** ⚖ Rules opened from the 📱 list's "⚖ Rules ›": "Open the buzzers" is ringed (and has the keys), until it closes. */
+  let rulesRing = $state(false);
+  $effect(() => {
+    if (!showRules) rulesRing = false;
+  });
   let hideControls = $state(false);
   let showKeys = $state(false);
   /**
@@ -6699,7 +6704,14 @@
         {#if !twoCols.current}{@render beforeStart()}{/if}
       </div>
       <div class="col">
-        <GameRules s={game.settings} players={session.players.length} teams={pregameTeams} hasFinal={game.rounds.some(isFinal)} />
+        <GameRules
+          s={game.settings}
+          players={session.players.length}
+          teams={pregameTeams}
+          hasFinal={game.rounds.some(isFinal)}
+          phones={phonesOn}
+          onset={setBuzzSetting}
+        />
 
         <section class="part" aria-labelledby="pregame-display">
           <h2 id="pregame-display">🖥 Display</h2>
@@ -7272,7 +7284,7 @@
             <PhoneChip
               {session}
               settings={game.settings}
-              onset={setBuzzSetting}
+              onrules={() => ((rulesRing = true), (showRules = true))}
               max={game.settings.maxPlayers}
               onstart={startPhoneRoom}
               onadd={addPhonePlayer}
@@ -7490,6 +7502,9 @@
           level={4}
           hasFinal={game.rounds.some(isFinal)}
           notes={roundOverrides(game, rulesRound)}
+          phones={phonesOn}
+          onset={setBuzzSetting}
+          ringArm={rulesRing}
         />
       </div>
       <div class="modal-foot"><button class="primary" onclick={() => (showRules = false)}>Done</button></div>

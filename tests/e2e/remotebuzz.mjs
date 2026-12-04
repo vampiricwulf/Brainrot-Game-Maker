@@ -235,12 +235,13 @@ try {
     await other.close();
   }
 
-  // ---------- Pre-game: players; 📋 Game rules has no buzzer options (they're on the 📱 Phone buzzers card) ----------
+  // ---------- Pre-game: players; ⚖ Rules has no buzzer options (they're on the 📱 Phone buzzers card), and with phone
+  // buzzers off not when they open either ----------
   await playWithPlayers(page, 3);
   const rules = await openRules(page);
   assert(
     (await rules.getByLabel(/Buzzer mode/).count()) === 0 && (await rules.getByLabel('Open the buzzers').count()) === 0,
-    '📋 Game rules has no buzzer options',
+    '⚖ Rules has no buzzer options, and with phone buzzers off no “Open the buzzers”',
   );
 
   // ---------- Pre-game: Buzzer mode, its options, start the room ----------
@@ -256,15 +257,30 @@ try {
   await optionsFold.waitFor();
   assert(
     (await optionsFold.evaluate((d) => !d.open)) &&
-      (await optionsFold.locator('summary').innerText()).includes('Buzzers open with the clue · new players: no · colors on phones · 1 s early wait') &&
+      (await optionsFold.locator('summary').innerText()).includes('· new players: no · colors on phones · 1 s early wait') &&
+      !(await optionsFold.locator('summary').innerText()).includes('Buzzers open') &&
       (await card.getByRole('button', { name: '▶ Start the room' }).boundingBox()).y < (await optionsFold.boundingBox()).y,
-    'the 📱 card in the order it’s used: ▶ Start the room under the tick box, then ▸ Buzzer options folded, each option as set on its line',
+    'the 📱 card in the order it’s used: ▶ Start the room under the tick box, then ▸ Buzzer options folded, each option as set on its line (not when the buzzers open: ⚖ Rules has it)',
   );
   await openBuzzerOptions(card);
-  await card.getByLabel('Open the buzzers').selectOption('host');
+  assert(
+    (await card.getByLabel('Open the buzzers').count()) === 0 &&
+      (await optionsFold.locator('[data-buzz-arm-where]').innerText()) === 'When the buzzers open: ⚖ Rules › Countdown',
+    'the options say where when the buzzers open is set: “When the buzzers open: ⚖ Rules › Countdown”',
+  );
+  // With phone buzzers on, ⚖ Rules › Countdown has it, after the auto-start tick; its gist says "Buzzers open on U".
+  const arm = rules.getByLabel('Open the buzzers');
+  await arm.waitFor();
+  assert(
+    (await arm.inputValue()) === 'open' &&
+      (await arm.evaluate((e) => /** @type {HTMLElement} */ (e.closest('label')).title)) === 'From the next clue: a clue already open keeps how it opened',
+    'with phone buzzers on, ⚖ Rules › Countdown has “Open the buzzers” (When the clue opens), its tooltip saying it counts from the next clue',
+  );
+  await arm.selectOption('host');
   await card.getByLabel(/Let new players join/).check();
-  await optionsFold.locator('summary', { hasText: 'Buzzers open on U · new players: yes' }).waitFor();
-  assert(true, 'the fold’s line follows what’s set');
+  await optionsFold.locator('summary', { hasText: 'new players: yes' }).waitFor();
+  await rules.locator('summary', { hasText: 'Buzzers open on U' }).waitFor();
+  assert(true, 'the fold’s line follows what’s set, and ⚖ Rules’ line says “Buzzers open on U”');
   await shot('rb-0-setup');
   // A laptop's window: what the room shows once it's started must be in sight, not under the Start bar.
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -767,6 +783,47 @@ try {
   await page.keyboard.press('Escape');
   await stateIs((s) => s.phase === 'lobby' && !s.clue);
   await shot('rb-4-host');
+
+  // ---------- When the buzzers open, mid-game: the 📱 list says it, and its ⚖ Rules › opens ⚖ Rules with it ringed ----------
+  const armRules = async () => {
+    await chip.click();
+    const line = pop.locator('[data-buzz-arm-gist]');
+    const said = (await line.innerText()).replace(/\s+/g, ' ').trim();
+    await line.getByRole('button', { name: '⚖ Rules ›' }).click();
+    const win = page.getByRole('dialog', { name: 'Rules', exact: true });
+    const sel = win.getByLabel('Open the buzzers');
+    await sel.waitFor();
+    await page.waitForFunction(() => !!document.activeElement?.closest('[data-buzz-arm]'));
+    return { said, win, sel };
+  };
+  {
+    const { said, win, sel } = await armRules();
+    assert(
+      said === 'Buzzers open on U · ⚖ Rules ›' &&
+        (await pop.count()) === 0 &&
+        (await sel.inputValue()) === 'host' &&
+        (await sel.evaluate((e) => e.classList.contains('ring'))),
+      `the 📱 list says when the buzzers open (${said}); its ⚖ Rules › closes the list and opens ⚖ Rules, “Open the buzzers” ringed with the keys in it`,
+    );
+    await sel.selectOption('open');
+    await win.getByRole('button', { name: 'Done' }).click();
+    await win.waitFor({ state: 'detached' });
+  }
+  // Set mid-game, it counts from the next clue: that one opens with the buzzers open.
+  await boardIn(stageBoxIn(page)).locator('.tile:not(.used)').first().click();
+  await stateIs((s) => s.phase === 'armed' && !!s.clue);
+  assert(true, 'set to “When the clue opens” mid-game, the next clue opens with the buzzers open');
+  {
+    // Set back while a clue is open: that clue keeps how it opened.
+    const { said, win, sel } = await armRules();
+    assert(said === 'Buzzers open with the clue · ⚖ Rules ›', `the 📱 list follows it (${said})`);
+    await sel.selectOption('host');
+    await win.getByRole('button', { name: 'Done' }).click();
+    await win.waitFor({ state: 'detached' });
+    assert((await state()).phase === 'armed', 'set back to “When I press U” with a clue open: that clue keeps its buzzers open (from the next clue)');
+  }
+  await page.keyboard.press('Escape');
+  await stateIs((s) => s.phase === 'lobby' && !s.clue);
 
   // ---------- The room ends mid-game (4004): the panel says so, with no code or link of the dead room ----------
   // (Two phones in it as it ends: Player 1's and Player 2's.)

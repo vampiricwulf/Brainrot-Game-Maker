@@ -48,6 +48,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - On a slides round's last slide, `N` no longer jumps to the next round: click **Next: … ▶** (`N` and `Enter` say so; `Space` on the button is a click), as on a played-out board, so only a click leaves a round. In an RPG round `N` says where its ▶ is, and a Final nobody plays takes `N` twice, as its reveals do.
 - The folded points row is **± Points…** everywhere (it was ± Adjust score, a partner clue's ± Other points… or the tiebreaker's ± Also give points…); its tooltip says what the points are for there.
 - The windows are named as their buttons: **❔ Help** (it was ⌨ Keyboard shortcuts; its keys are under **⌨ Keys**), **🔊 Sound** (it was 🔊 Test the sound) and **⚖ Rules** (it was ⚖ Game rules), which during the game has **This round**, then **Every round**. The pre-game card is ⚖ Rules too.
+- When the buzzers open (**Open the buzzers**) is in **⚖ Rules › Countdown**, before and during the game, shown while phone buzzers are on (the 📱 list says it and links there; it was under ▸ Buzzer options). Changed during the game, it counts from the next clue.
 
 ### Fixed
 

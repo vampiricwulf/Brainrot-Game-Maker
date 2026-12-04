@@ -370,7 +370,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   the round sets ("This round: misses cost nothing"); then "Every round", the game's rules. ⚖ Rules (the pre-game
   card's heading too) is in parts: Scoring, Turns (Who picks next, Most
   players), Final & specials, Countdown, Round intro, Host panel (the quick ✔/✘); its closed line names every rule
-  that isn't the default.
+  that isn't the default. With phone buzzers on, Countdown has **Open the buzzers** (When the clue opens / When I press U
+  (after reading it)), before and during the game, after the auto-start tick: set mid-game, it counts from the next
+  clue (a clue already open keeps how it opened); its closed line says "Buzzers open on U" when that's set. With phone
+  buzzers off it isn't shown (the value is kept). The 📱 chip's list says it in one line ("Buzzers open with the clue ·
+  ⚖ Rules ›"), whose ⚖ Rules › opens this window with the select ringed and the keys in it.
 - Add/remove/reorder categories and rows (drag and drop, or `Alt`+`←`/`→` on a tile or a category's name for its
   category and `Alt`+`↑`/`↓` on a tile for its row, the keys going with it). Duplicate a category. Make a tile a
   **⬚ Empty tile** (its one name: the clue editor's "⬚ Empty tile (not played)", the tile menu's ⬚ Empty tile).
@@ -807,9 +811,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    mode, ☐ Teams beside it); ▶ Start the room right under it, then the QR code, the code, the link and 📋 Copy link; who's
    asking to join (✔ Add / ✕ No), then each player's phone (📱 Free seat (new phone) first, ⛔ Kick apart at the end, red; one line each, so on a narrow list
    such as a phone's, just 📱 and ⛔, their words in their tooltips);
-   "▸ Buzzer options · Buzzers open with the clue · new players: no · colors on phones · 1 s early wait" folded (the
-   line says each as set; remembered on this computer; it opens by itself only for an option this buzzer server can't
-   do); and a foot row, 🔒 Lock seats left and ⏹ Close the room… right, which asks while any phone is in. A room that
+   "▸ Buzzer options · new players: no · colors on phones · 1 s early wait" folded (the line says each as set;
+   remembered on this computer; it opens by itself only for an option this buzzer server can't do; inside, "When the
+   buzzers open: ⚖ Rules › Countdown" says where that one is); and a foot row, 🔒 Lock seats left and ⏹ Close the room… right, which asks while any phone is in. A room that
    ends (closed, or lost) tells each phone: where it came once the game's end was on screen, "The room closed mid-game"
    with a box for the new code once it saw the game going (the first screen's code box, moved under the notice and
    labelled "The new code"; the code typed there joins afresh: the name the browser saved is kept), "The host closed

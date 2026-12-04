@@ -448,7 +448,9 @@ Players open the link, tap their name and get a big BUZZ button (on a computer, 
 **Start game ▶** shows who's joined. If you allow it, new players can ask to join: **✔ Add** or **✕ No**. Pressing Start
 game ▶ before every player's phone is in asks first ("Bob and Cy haven’t joined on their phones. Start anyway?").
 
-More settings are under **▸ Buzzer options**. **🔒 Lock seats** keeps new phones out.
+More settings are under **▸ Buzzer options**. **🔒 Lock seats** keeps new phones out. When the buzzers open is in
+**⚖ Rules › Countdown** (**Open the buzzers**), before and during the game; the 📱 list in the host panel says it, with a
+**⚖ Rules ›** link there.
 
 **🔔 Test the buzzers** (under the phones list, once a phone is in) is a practice race before the game: the phones say
 "Get ready…", then light up BUZZ! a moment later (a buzz before that is too early and waits, as in the game). You see who
@@ -461,7 +463,8 @@ server still says "You're answering!").
 
 ### Buzzing
 
-- The buzzers open when the clue does, or when you press `U` (**🔔 Open the buzzers**), depending on your options.
+- The buzzers open when the clue does, or when you press `U` (**🔔 Open the buzzers**), as **⚖ Rules › Countdown** says.
+  Changed during the game, it counts from the next clue.
 - The fastest reaction wins, timed on each phone, so the usual delay of a phone's connection doesn't cost the buzz. A very
   slow one (more than about 0.4 s there and back) can still lose a close race.
 - Every buzz is listed in the panel, fastest first. A wrong answer locks that player out and the next one answers.

@@ -11,7 +11,6 @@
   import { FULL_SHOWN_MS, remote, roomLink } from '../../lib/remote.svelte';
   import { anchored } from '../../lib/anchored';
   import { audience } from '../../lib/sync.svelte';
-  import BuzzerOptions, { type SetBuzzSetting } from '../BuzzerOptions.svelte';
   import { copyText } from '../standings';
   import PhoneList from '../PhoneList.svelte';
   import { joinCodeMasked, MASKED_CODE } from './joincode';
@@ -19,7 +18,7 @@
   let {
     session,
     settings,
-    onset,
+    onrules,
     max,
     onstart,
     onadd,
@@ -35,7 +34,8 @@
   }: {
     session: Session;
     settings: GameSettings;
-    onset: SetBuzzSetting;
+    /** ⚖ Rules ›: the ⚖ Rules window, with "Open the buzzers" ringed (the list closes). */
+    onrules: () => void;
     max: number;
     onstart: () => void;
     onadd: (conn: string, name: string) => void;
@@ -166,7 +166,17 @@
         {/if}
         <PhoneList {session} {max} {onadd} {onreject} {onkick} {onlock} {lockHint} teams={!!settings.buzzTeams} {onkickmember} {onmove} />
       {/if}
-      <BuzzerOptions {settings} {onset} compact />
+      <p class="small muted arm" data-buzz-arm-gist>
+        {settings.buzzArm === 'host' ? 'Buzzers open on U' : 'Buzzers open with the clue'} ·
+        <button
+          class="link"
+          title="When the buzzers open is set in ⚖ Rules › Countdown"
+          onclick={() => {
+            open = false;
+            onrules();
+          }}>⚖ Rules ›</button
+        >
+      </p>
     </div>
   {/if}
 </span>
@@ -217,6 +227,14 @@
   }
   .warn {
     color: var(--warn);
+  }
+  .link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: inherit;
+    text-decoration: underline;
   }
   .newcode {
     display: flex;

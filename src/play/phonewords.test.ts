@@ -86,13 +86,14 @@ describe('a 👥 row’s phone, in words', () => {
 
 describe('the 📱 card’s folded buzzer options', () => {
   it('says each option as it’s set', () => {
-    expect(buzzerGist({})).toBe('Buzzers open with the clue · new players: no · colors on phones · 1 s early wait');
-    expect(buzzerGist({ buzzArm: 'host', phoneJoin: true, phoneColorsOff: true, earlyBuzzLock: 0 })).toBe(
-      'Buzzers open on U · new players: yes · no colors on phones · no early wait',
-    );
+    expect(buzzerGist({})).toBe('new players: no · colors on phones · 1 s early wait');
+    expect(buzzerGist({ phoneJoin: true, phoneColorsOff: true, earlyBuzzLock: 0 })).toBe('new players: yes · no colors on phones · no early wait');
     expect(buzzerGist({ earlyBuzzLock: 0.5 })).toContain('0.5 s early wait');
   });
   it('with Teams on, leaves out the two options teams don’t use', () => {
-    expect(buzzerGist({ buzzTeams: true, phoneJoin: true })).toBe('Buzzers open with the clue · 1 s early wait');
+    expect(buzzerGist({ buzzTeams: true, phoneJoin: true })).toBe('1 s early wait');
+  });
+  it('leaves when the buzzers open to ⚖ Rules (its gist says it)', () => {
+    expect(buzzerGist({ buzzArm: 'host' } as Parameters<typeof buzzerGist>[0])).not.toContain('Buzzers open');
   });
 });

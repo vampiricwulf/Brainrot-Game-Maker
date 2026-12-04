@@ -102,13 +102,13 @@ export function phoneWord(s: SeatSeen, now: number): PhoneWord {
 }
 
 /**
- * The 📱 card's ▸ Buzzer options fold, closed: each option as it's set ("Buzzers open with the clue · new players: no ·
- * colors on phones · 1 s early wait"). With Teams on, the two options teams leave out aren't named.
+ * The 📱 card's ▸ Buzzer options fold, closed: each option as it's set ("new players: no · colors on phones · 1 s early
+ * wait"). With Teams on, the two options teams leave out aren't named. (When the buzzers open is ⚖ Rules'.)
  */
-export function buzzerGist(s: Pick<GameSettings, 'buzzArm' | 'phoneJoin' | 'phoneColorsOff' | 'earlyBuzzLock' | 'buzzTeams'>): string {
+export function buzzerGist(s: Pick<GameSettings, 'phoneJoin' | 'phoneColorsOff' | 'earlyBuzzLock' | 'buzzTeams'>): string {
   const wait = s.earlyBuzzLock ?? 1;
+  // (When the buzzers open is in ⚖ Rules › Countdown: its gist says it.)
   return [
-    s.buzzArm === 'host' ? 'Buzzers open on U' : 'Buzzers open with the clue',
     ...(s.buzzTeams ? [] : [s.phoneJoin ? 'new players: yes' : 'new players: no', s.phoneColorsOff ? 'no colors on phones' : 'colors on phones']),
     wait ? `${wait} s early wait` : 'no early wait',
   ].join(' · ');

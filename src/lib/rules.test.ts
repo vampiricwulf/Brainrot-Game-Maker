@@ -92,6 +92,12 @@ describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’
     expect(gameRulesGist(more.settings)).toBe(
       '20 s countdown · 8 players at most · Negative scores · Points: 100 pts · Countdown started by hand · Round intro changed',
     );
+    // Phone buzzers on: "Buzzers open on U" when that's set (with the clue, the default, says nothing; phones off, nothing).
+    more.settings.buzzArm = 'host';
+    expect(gameRulesGist(more.settings, { phones: true })).toContain('Countdown started by hand · Buzzers open on U · Round intro changed');
+    expect(gameRulesGist(more.settings)).not.toContain('Buzzers open');
+    more.settings.buzzArm = undefined;
+    expect(gameRulesGist(more.settings, { phones: true })).not.toContain('Buzzers open');
   });
 
   it('a round’s fold: its own rules, then the rest as ⚖ Game rules have them', () => {

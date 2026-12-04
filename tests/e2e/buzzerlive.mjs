@@ -9,7 +9,6 @@ import {
   anyway,
   checkItem,
   goOnCheck,
-  openBuzzerOptions,
   openOnStream,
   openRules,
   playWithPlayers,
@@ -61,9 +60,8 @@ try {
   await playWithPlayers(host, 2);
   const card = host.getByRole('region', { name: 'Phone buzzers' });
   await card.getByLabel(/Buzzer mode/).check();
-  // (The options are folded under ▸ Buzzer options.)
-  await openBuzzerOptions(card);
-  await card.getByLabel('Open the buzzers').selectOption('host');
+  // (When the buzzers open is in ⚖ Rules › Countdown, with phone buzzers on.)
+  await (await openRules(host)).getByLabel('Open the buzzers').selectOption('host');
   // No negative scores: a wrong answer from a player on $0 takes nothing, but still locks them out (below).
   const neg = (await openRules(host)).getByLabel('Allow negative scores');
   await neg.uncheck();
@@ -115,7 +113,8 @@ try {
   await card.getByText('2 of 2 players joined').waitFor();
   assert(true, 'a reload on the pre-game screen comes back to it, in the same room, the phones still joined');
   assert(
-    (await card.getByLabel('Open the buzzers').inputValue()) === 'host' && !(await (await openRules(host)).getByLabel('Allow negative scores').isChecked()),
+    (await (await openRules(host)).getByLabel('Open the buzzers').inputValue()) === 'host' &&
+      !(await (await openRules(host)).getByLabel('Allow negative scores').isChecked()),
     'with the settings changed just before it (the buzzers open when the host says, no negative scores)',
   );
   await host.getByRole('button', { name: '◀ Back to editor' }).click();

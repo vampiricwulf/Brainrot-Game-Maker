@@ -15,7 +15,6 @@ import {
   addClassicRounds,
   addPlayers,
   answerReplace,
-  openBuzzerOptions,
   openRules,
   startRoomOn,
   stored,
@@ -100,9 +99,8 @@ try {
   await card.getByLabel(/Teams: people join a team/).uncheck();
   await addPlayers(host, 2);
   await card.getByLabel(/Buzzer mode/).check();
-  // (The options are folded under ▸ Buzzer options.)
-  await openBuzzerOptions(card);
-  await card.getByLabel('Open the buzzers').selectOption('host');
+  // (When the buzzers open is in ⚖ Rules › Countdown, with phone buzzers on.)
+  await (await openRules(host)).getByLabel('Open the buzzers').selectOption('host');
   const teamsBox = card.getByLabel(/Teams: people join a team/);
   await teamsBox.check();
   assert(

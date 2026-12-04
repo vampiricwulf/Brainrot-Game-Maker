@@ -31,7 +31,6 @@ import {
   leaveAnswer,
   mainButton,
   noSelection,
-  openBuzzerOptions,
   playWithPlayers,
   quick,
   recordSeen,
@@ -47,6 +46,7 @@ import {
   startRoomOn,
   statusLineIn,
   toastsIn,
+  openRules,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -87,9 +87,8 @@ async function newHost(viewport = { width: 1400, height: 900 }, seen = false) {
 async function startRoom(host, teams = false) {
   const card = host.getByRole('region', { name: 'Phone buzzers' });
   await card.getByLabel(/Buzzer mode/).check();
-  // (The options are folded under ▸ Buzzer options.)
-  await openBuzzerOptions(card);
-  await card.getByLabel('Open the buzzers').selectOption('host');
+  // (When the buzzers open is in ⚖ Rules › Countdown, with phone buzzers on.)
+  await (await openRules(host)).getByLabel('Open the buzzers').selectOption('host');
   if (teams) await card.getByLabel(/Teams: people join a team/).check();
   return await startRoomOn(card);
 }
