@@ -101,6 +101,10 @@ describe('a question pop-up (Session.asked)', () => {
       return ctx.live.timer?.total ?? null;
     };
     expect(ask({ timerSeconds: 20 }, { timerAutoStart: true, defaultTimerSeconds: 30 })).toBe(20);
+    // (Marked as the pop-up's own: it goes with it.)
+    const ctx = setup();
+    runAction(ctx, { ...riddle, timerSeconds: 20 }, 'Riddle cat: Ask the question');
+    expect(ctx.live.timer?.ask).toBe(askedUp(ctx.session)!.id);
     expect(ask({}, { timerAutoStart: true, defaultTimerSeconds: 30 })).toBe(30);
     expect(ask({ timerSeconds: 0 }, { timerAutoStart: true, defaultTimerSeconds: 30 })).toBeNull();
     expect(ask({}, { timerAutoStart: true, defaultTimerSeconds: null })).toBeNull();

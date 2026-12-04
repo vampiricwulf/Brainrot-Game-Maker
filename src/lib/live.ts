@@ -51,6 +51,11 @@ export interface TimerState {
   expiredAt?: number;
   /** The seconds it was started with (↺ Restart goes back to them, whatever +10/−10 did since). */
   start?: number;
+  /**
+   * A question pop-up's own countdown (Session.asked's id: ⚖ Rules' "Start the countdown when a question shows"): it
+   * goes once that pop-up's answer is up or the pop-up is put away.
+   */
+  ask?: string;
 }
 
 /** A game sound to play on the audience side (DD sting, time's up, think music…). */

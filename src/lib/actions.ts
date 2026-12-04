@@ -501,7 +501,10 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       // countdown already running under it keeps going.
       const secs = parts.timerSeconds ?? game.settings.defaultTimerSeconds;
       const running = live.timer && live.timer.startedAt !== null && !live.timer.expired;
-      if (game.settings.timerAutoStart && secs && secs > 0 && !running) startTimer(live, secs);
+      if (game.settings.timerAutoStart && secs && secs > 0 && !running && session.asked?.id === askId) {
+        startTimer(live, secs);
+        live.timer!.ask = askId;
+      }
       return said;
     }
     case 'sound': {

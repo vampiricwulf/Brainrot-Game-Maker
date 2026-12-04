@@ -1431,6 +1431,14 @@
     return t && t > 0 ? t : null;
   }
 
+  // A question pop-up's own countdown (started as it showed) ends with it: its answer up, or the pop-up put away (no
+  // TIME'S UP over the board after).
+  $effect(() => {
+    const t = app.live.timer;
+    const a = askedUp(session);
+    if (t?.ask && (!a || a.id !== t.ask || a.revealed)) untrack(() => (app.live.timer = null));
+  });
+
   function autoTimer(): void {
     const t = clueTimer();
     if (t && game.settings.timerAutoStart) startTimer(app.live, t);
