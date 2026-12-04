@@ -1777,7 +1777,12 @@ export type Action = { id: Id } & (
       /** Not plain points: always a card. Only on a slice or face (refs.ts actionProblem says so anywhere else). */
       effect?: Exclude<ScoreAction, { kind: 'addPoints' }>;
     }
-  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef }
+  /**
+   * 👁 Show to viewers / 🙈 Hide from viewers, aimed at one thing (at most one of these is set: repair keeps the first):
+   * an RPG `object` (on `screen`), a board `space`, or `next`, the next hidden thing on stage in the 🙈 Hidden here
+   * row's order (Q's: a Show's only). An older version reads a space or next as nothing to reveal, and does nothing.
+   */
+  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; next?: true }
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }
   | { do: 'note'; text: string }
@@ -3345,9 +3350,24 @@ const CUE_KEYS: Record<keyof GameAudio, true> = {
 /** The actions in a list as saved (anything there that isn't an object is skipped). */
 const actionsIn = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObj) : []);
 
+/** What a 👁 Show / 🙈 Hide button can aim at, in the order repair keeps the first of. */
+export const SHOW_TARGETS = ['object', 'space', 'next'] as const;
+
+/** A 👁 Show / 🙈 Hide button as saved aims at one thing: the first target set is kept, any other (or a broken one) goes. */
+function oneShowTarget(a: Record<string, unknown>): void {
+  let kept = false;
+  for (const k of SHOW_TARGETS) {
+    if (a[k] === undefined) continue;
+    const ok = k === 'next' ? a[k] === true : typeof a[k] === 'string' && a[k] !== '';
+    if (ok && !kept) kept = true;
+    else delete a[k];
+  }
+}
+
 /**
- * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). Every button in the game,
- * as refs.ts allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces'.
+ * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). A 👁 Show / 🙈 Hide button
+ * aims at one thing (oneShowTarget). Every button in the game, as refs.ts allActions finds them: objects' (every look),
+ * tokens' Spend, wheel slices', dice faces' and board spaces'.
  */
 function repairSoundCues(g: Game): void {
   const lists: unknown[] = [];
@@ -3365,8 +3385,10 @@ function repairSoundCues(g: Game): void {
       lists.push(isObj(t) && isObj(t.outcome) ? t.outcome.actions : undefined);
   }
   for (const r of g.rounds) if (isBoardGame(r)) for (const sp of r.spaces) lists.push(sp.onPass, sp.onLand);
-  for (const a of lists.flatMap(actionsIn))
+  for (const a of lists.flatMap(actionsIn)) {
     if (a.cue !== undefined && (a.do !== 'sound' || typeof a.cue !== 'string' || !Object.hasOwn(CUE_KEYS, a.cue))) delete a.cue;
+    if (a.do === 'reveal' || a.do === 'hide') oneShowTarget(a);
+  }
 }
 
 /** A round rule: one of RoundRules, or a board's picker. */

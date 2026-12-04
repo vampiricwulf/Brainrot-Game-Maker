@@ -27,7 +27,7 @@ import { actionProblem, objectsWhere } from './refs';
 import { applyScore, nameList } from './session';
 import { whosUp } from './picker';
 import { activeParty, moveTo, objectIn, partyOn } from './rpg';
-import { putShown, spaceSeen, type SpaceSeen } from './hidden';
+import { putShown, spaceSeen, startsHidden, type SpaceSeen } from './hidden';
 import { addStat, clampStat, logged, setStat, statFields, statValue, holderName, uniqueHolder } from './toolset';
 import { floored, hurts, type ScoreSource } from './rules';
 import { authored, baseGame, HOST_VIEWER, liveGame, PANEL_VIEWER, STAGE_VIEWER, statSeenBy, statWords } from './visibility';
@@ -272,8 +272,18 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     }
     case 'reveal':
     case 'hide': {
+      const verb = a.do === 'reveal' ? 'Show' : 'Hide';
+      if (a.next) return `${verb} the next hidden thing`;
+      if (a.space) {
+        const at = spaceRound(game, a.space);
+        const s = at && spaceById(at, a.space);
+        // (One window: a secret space is “? (secret)”: hidden now, by the board's state, else as it was made.)
+        if (!s) return `${verb} a space`;
+        const masked = secretIn ? spaceSaid(secretIn, s, true) : hush && startsHidden({ kind: 'space', round: at.id, space: s }) ? '? (secret)' : s.name;
+        return `${verb} ${masked}`;
+      }
       const at = a.object ? game.worlds?.flatMap(objectsWhere).find((o) => o.el.id === a.object) : undefined;
-      return `${a.do === 'reveal' ? 'Show' : 'Hide'} ${at ? `${layerLabel(at.el, game)} (${at.screen.name})` : 'an object'}`;
+      return `${verb} ${at ? `${layerLabel(at.el, game)} (${at.screen.name})` : 'an object'}`;
     }
     case 'shop':
       return `Open ${game.shops?.find((s) => s.id === a.shop)?.name ?? 'shop'}`;
@@ -298,6 +308,17 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'card':
       return `🤫 Card for ${cardFor(a.to ?? 'trigger', on)}`;
   }
+}
+
+/**
+ * What runs a 👁 Show the next hidden thing button: the host's screen (Play) sets `showNext` while it's up, Q's 👁 Show
+ * next on what's on stage now. It returns how many are left hidden after it, or -1 when none was.
+ */
+export const stageHooks: { showNext?: () => number } = {};
+
+/** The board-game round a space is on. */
+function spaceRound(game: Game, id: string): BoardGameRound | undefined {
+  return game.rounds.find((r): r is BoardGameRound => r.mode === 'boardgame' && r.spaces.some((x) => x.id === id));
 }
 
 /**
@@ -465,6 +486,23 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
     }
     case 'reveal':
     case 'hide': {
+      const shown = a.do === 'reveal';
+      if (a.next) {
+        // (As Q does: the host's screen says what's on stage. Its own step, in its own words.)
+        if (!shown) return 'Only 👁 Show can aim at the next hidden thing';
+        const left = stageHooks.showNext?.() ?? -1;
+        return left < 0 ? 'Nothing hidden on stage' : said;
+      }
+      if (a.space) {
+        const board = ctx.board?.spaces.some((x) => x.id === a.space) ? ctx.board : spaceRound(liveGame(game, session), a.space);
+        const s = board && spaceById(board, a.space);
+        if (!board || !s) return 'That space no longer exists';
+        const it = { kind: 'space' as const, round: board.id, space: s };
+        // (One window: “? (secret)” while it's hidden now, whatever words the button's caller had.)
+        const q = quiet ?? `${shown ? 'Show' : 'Hide'} ${spaceSaid(spaceSeen(session, board.id), s, true)}`;
+        logged(session, text, () => putShown(session, it, shown), undefined, q === text ? undefined : q);
+        return ctx.hide ? q : text;
+      }
       const found = ctx.world && a.object ? objectIn(ctx.world, ctx.st, a.object) : null;
       if (!ctx.world || !found) return 'Nothing to reveal';
       const it = { kind: 'object' as const, world: ctx.world.id, el: found.el };

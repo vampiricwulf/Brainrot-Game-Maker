@@ -45,6 +45,48 @@ export function copyActions(list: readonly Action[]): Action[] {
   });
 }
 
+/** A 👁 Show to viewers / 🙈 Hide from viewers button. */
+export type ShowAction = Extract<Action, { do: 'reveal' | 'hide' }>;
+
+/** What a list's 👁 Show / 🙈 Hide buttons can aim at: the objects on its screen, the spaces on its board. */
+export type ShowHere = { objects: readonly string[]; spaces: readonly string[] };
+
+/** A Show / Hide button's target, as the editor's select has it: `o:<id>` an object, `s:<id>` a space, `next`, or ''. */
+export function showTarget(a: ShowAction): string {
+  if (a.object) return `o:${a.object}`;
+  if (a.space) return `s:${a.space}`;
+  return a.next ? 'next' : '';
+}
+
+/** Aim it at `v` (showTarget's words): one target, the others go. */
+export function setShowTarget(a: ShowAction, v: string): void {
+  delete a.object;
+  delete a.screen;
+  delete a.space;
+  delete a.next;
+  if (v === 'next') a.next = true;
+  else if (v.startsWith('o:')) a.object = v.slice(2);
+  else if (v.startsWith('s:')) a.space = v.slice(2);
+}
+
+/**
+ * What a new Show / Hide button aims at here: the first object, else the first space, else (a Show's only) the next
+ * hidden thing on stage. Null: a Hide with nothing to aim at (it isn't offered).
+ */
+export function firstShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string | null {
+  if (here.objects[0]) return `o:${here.objects[0]}`;
+  if (here.spaces[0]) return `s:${here.spaces[0]}`;
+  return kind === 'reveal' ? 'next' : null;
+}
+
+/** A pasted Show / Hide button keeps a target that's here (the next hidden thing is everywhere), else aims again (firstShowTarget). */
+export function retargetShow(a: ShowAction, here: ShowHere): void {
+  const t = showTarget(a);
+  const id = t.slice(2);
+  const kept = t === 'next' ? a.do === 'reveal' : t.startsWith('o:') ? here.objects.includes(id) : t.startsWith('s:') && here.spaces.includes(id);
+  if (!kept) setShowTarget(a, firstShowTarget(a.do, here) ?? '');
+}
+
 /**
  * Copied buttons as a list takes them on paste. A wheel slice's or die face's (`outcome`) keeps them as they are: score
  * cards and effects mean something there. Any other list leaves out a score effect (steal, swap, set, multiply, dice
@@ -151,6 +193,11 @@ export function copySpaces(round: BoardGameRound, src: readonly BoardSpace[], dx
       const list = s[k];
       if (!list) continue;
       c[k] = copyActions(list).map((a) => {
+        // (A 👁 Show / 🙈 Hide of a copied space shows its copy; of one not on this board, nothing: it's picked again.)
+        if ((a.do === 'reveal' || a.do === 'hide') && a.space) {
+          if (ids.has(a.space)) a.space = ids.get(a.space);
+          else if (!round.spaces.some((x) => x.id === a.space)) a.space = undefined;
+        }
         if (a.do !== 'goto') return a;
         if (a.space && ids.has(a.space)) a.space = ids.get(a.space);
         else if (a.space && !round.spaces.some((x) => x.id === a.space)) a.space = undefined;

@@ -39,6 +39,12 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
     }
     case 'reveal':
     case 'hide': {
+      if (a.next) return a.do === 'hide' ? 'Only 👁 Show can aim at the next hidden thing' : null;
+      if (a.space) {
+        // (Its board as played, a space added during the show too, or any board game's.)
+        const boards = [...(where.board ? [where.board] : []), ...game.rounds.filter((r): r is BoardGameRound => r.mode === 'boardgame')];
+        return boards.some((r) => r.spaces.some((x) => x.id === a.space)) ? null : 'That space no longer exists';
+      }
       if (!a.object) return null;
       const worlds = where.world ? [where.world] : (game.worlds ?? []);
       return !worlds.length || worlds.some((w) => worldObjects(w).some((el) => el.id === a.object)) ? null : 'That object no longer exists';

@@ -34,7 +34,9 @@ import {
   resultsPath,
   section,
   stageBoxIn,
+  stepButton,
   toastsIn,
+  toolsRowIn,
   until,
 } from './helpers.mjs';
 
@@ -147,7 +149,16 @@ const game = {
   ],
   media: Object.entries(files).map(([id, b]) => ({ id, name: `${id}-zqxw.png`, mime: 'image/png', size: b.length, kind: 'image' })),
   audio: {},
-  wheels: [],
+  // (A slice whose button shows the next hidden thing on stage, as Q does.)
+  wheels: [
+    {
+      id: 'w_next',
+      name: 'Next card wheel',
+      spinDurationMs: 300,
+      removeAfterLanding: false,
+      segments: [{ id: 'sn', label: 'Show one', color: '#3cb44b', weight: 1, actions: [{ id: 'a_next', do: 'reveal', next: true }] }],
+    },
+  ],
   dice: [],
   theme: {},
 };
@@ -369,6 +380,20 @@ try {
   await noNames('with covered pictures');
   await page.keyboard.press('Control+z');
   await until(async () => (await slideEl('e3').count()) === 0, 'Ctrl+Z covered it again');
+  // A wheel slice's 👁 Show the next hidden thing does what Q does: card 1 is shown, so it's the blurred one (2).
+  await toolsRowIn(page).getByRole('button', { name: '🎡 Wheel' }).click();
+  await page.getByRole('button', { name: 'Next card wheel', exact: true }).click();
+  const wheelBox = page.locator('[data-tool-controls]');
+  await stepButton(wheelBox, '🎡 Spin!').click();
+  const nextButton = wheelBox.getByRole('button', { name: 'Show the next hidden thing', exact: true });
+  await nextButton.waitFor({ timeout: 10000 });
+  await nextButton.click();
+  await page.keyboard.press('Escape');
+  await wheelBox.waitFor({ state: 'detached' });
+  await until(async () => (await slideEl('e2').locator('.blurred img').count()) === 0, 'a slice’s Show the next hidden thing showed card 2');
+  assertEq(await slideEl('e3').count(), 0, 'and only card 2');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await slideEl('e2').locator('.blurred img').count()) === 1, 'Ctrl+Z blurred it again');
 
   section('Two windows: the audience draws the covers; the host’s copy shows them faded');
   const [aud] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: '📺 Audience', exact: true }).click()]);

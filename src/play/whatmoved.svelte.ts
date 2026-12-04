@@ -144,6 +144,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'A wheel slice’s or die face’s ▸ More: what happens when it lands is one list, When it lands (it was Buttons when it lands), in the order the host gets it: buttons to press and score cards to confirm. Its ⏱️ Countdown box is a ⏱️ Start a countdown button in the list, and Affects score is a 💯 Change the score with Host confirms as a card ticked (＋ points at the list’s head adds a +500 one first; steal, swap, set, multiply and dice total are its kinds).',
     'One name for the players’ row in every round, Plates: 🎨 Theme › Score bar → Plates, its colour Score bar → Plates background, the Score plates looks → Plates (↺ Plain score plates → ↺ Plain plates), and 💠 Tokens & stats › Score plates → Plates (The score plates show → The plates show).',
     'One 🙈 Hidden in play for what viewers don’t see until you show it: a slide item’s Covered in play, an RPG object’s Secret tick and a board space’s Secret tick (Secret (viewers see “?” until you reveal it)) are each a 🙈 Hidden in play select. A space’s is Not hidden, Hidden as ? or Hidden, blurred, and several spaces’ ❓ Make them secret / 👁 Not secret → 🙈 Hide them in play / 👁 Not hidden.',
+    'A button’s 👁 Reveal an object / 🙈 Hide an object → 👁 Show to viewers / 🙈 Hide from viewers, in every list: it aims at an object on its screen, a space on its board, or (a Show) the next hidden thing on stage.',
   ],
 };
 

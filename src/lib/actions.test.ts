@@ -10,6 +10,7 @@ import {
   runAction,
   scoreEffect,
   scoreWords,
+  stageHooks,
   targets,
   typedSteps,
   type CardOffer,
@@ -17,8 +18,8 @@ import {
 } from './actions';
 import { ensureBoard, movePlayer, newBoardGameRound, nextTurn } from './boardgame';
 import { newLive } from './live';
-import { GAME_OWNER, newGame, newImageEl, newShapeEl, PLAYER_WHEEL, textSlide, type Action, type CardWho } from './model';
-import { copyActions } from './listedit';
+import { GAME_OWNER, migrateGame, newGame, newImageEl, newShapeEl, PLAYER_WHEEL, textSlide, type Action, type CardWho } from './model';
+import { copyActions, firstShowTarget, retargetShow, setShowTarget, showTarget, type ShowAction } from './listedit';
 import { cardsOut } from './sentcards';
 import { mediaUsage } from './usage';
 import { actionProblem } from './refs';
@@ -299,6 +300,92 @@ describe('button labels', () => {
     const ellipse = newShapeEl('ellipse');
     road.slide.elements.push(ellipse);
     expect(describeAction(game, { id: '4', do: 'reveal', object: ellipse.id })).toBe('Show Ellipse (Road)');
+  });
+
+  it('👁 Show / 🙈 Hide a board space: by its name, “? (secret)” in one window while it’s hidden; one undoable step', () => {
+    const game = newGame();
+    const round = newBoardGameRound('Board');
+    game.rounds = [round];
+    const trap = round.spaces[4];
+    trap.name = 'Trap Door';
+    trap.secret = true;
+    const show: Action = { id: '1', do: 'reveal', space: trap.id };
+    const hide: Action = { id: '2', do: 'hide', space: round.spaces[2].id };
+    expect(describeAction(game, show)).toBe('Show Trap Door');
+    expect(describeAction(game, show, undefined, false, undefined, true)).toBe('Show ? (secret)');
+    expect(describeAction(game, hide)).toBe('Hide Space 3');
+    const session = newSession(game);
+    expect(describeAction(game, show, undefined, false, { reveals: session.reveals, round: round.id })).toBe('Show ? (secret)');
+    // A wheel slice's (no board of its own): the round is found by the space.
+    const live = newLive();
+    expect(runAction({ game, session, live, selected: [], hide: true }, show)).toBe('Show ? (secret)');
+    expect(session.reveals).toEqual({ [`space:${round.id}/${trap.id}`]: true });
+    expect(session.actionLog?.map((a) => [a.text, a.quiet])).toEqual([['Show Trap Door', 'Show ? (secret)']]);
+    // Shown now: one window names it.
+    expect(describeAction(game, show, undefined, false, { reveals: session.reveals, round: round.id })).toBe('Show Trap Door');
+    runAction({ game, session, live, selected: [] }, hide);
+    expect(session.reveals?.[`space:${round.id}/${round.spaces[2].id}`]).toBe(false);
+    undoAction(session);
+    undoAction(session);
+    expect(session.reveals).toBeUndefined();
+    // Deleted: it says so, and nothing changes.
+    const gone: Action = { id: '3', do: 'reveal', space: 'nope' };
+    expect(actionProblem(game, gone)).toBe('That space no longer exists');
+    expect(runAction({ game, session, live, selected: [] }, gone)).toBe('That space no longer exists');
+    expect(describeAction(game, gone)).toBe('Show a space');
+  });
+
+  it('👁 Show the next hidden thing: what Q does, on the host’s screen; nothing there, it says so', () => {
+    const { game, session, live } = setup();
+    const next: Action = { id: '1', do: 'reveal', next: true };
+    expect(describeAction(game, next)).toBe('Show the next hidden thing');
+    expect(runAction({ game, session, live, selected: [] }, next)).toBe('Nothing hidden on stage');
+    let left = 2;
+    stageHooks.showNext = () => left--;
+    try {
+      expect(runAction({ game, session, live, selected: [] }, next, 'Wheel: Show the next hidden thing')).toBe('Wheel: Show the next hidden thing');
+      expect(left).toBe(1);
+      left = -1;
+      expect(runAction({ game, session, live, selected: [] }, next)).toBe('Nothing hidden on stage');
+    } finally {
+      stageHooks.showNext = undefined;
+    }
+    // (A Hide can't aim at it: a game file edited by hand.)
+    expect(actionProblem(game, { id: '2', do: 'hide', next: true })).toBe('Only 👁 Show can aim at the next hidden thing');
+  });
+
+  it('the editor aims a Show / Hide at one thing: an object here, else a space here, else (a Show’s) the next hidden thing', () => {
+    const here = { objects: ['chest'], spaces: ['s1', 's2'] };
+    expect([firstShowTarget('reveal', here), firstShowTarget('reveal', { objects: [], spaces: ['s1'] })]).toEqual(['o:chest', 's:s1']);
+    expect([firstShowTarget('reveal', { objects: [], spaces: [] }), firstShowTarget('hide', { objects: [], spaces: [] })]).toEqual(['next', null]);
+    const a: ShowAction = { id: '1', do: 'reveal', object: 'chest', screen: { map: 'm', screen: 'x' } };
+    setShowTarget(a, 's:s2');
+    expect(a).toEqual({ id: '1', do: 'reveal', space: 's2' });
+    expect(showTarget(a)).toBe('s:s2');
+    setShowTarget(a, 'next');
+    expect(a).toEqual({ id: '1', do: 'reveal', next: true });
+    // Pasted: a target that's here stays; the next hidden thing is everywhere; any other aims again.
+    retargetShow(a, { objects: [], spaces: [] });
+    expect(showTarget(a)).toBe('next');
+    const elsewhere: ShowAction = { id: '2', do: 'hide', space: 'far' };
+    retargetShow(elsewhere, here);
+    expect(showTarget(elsewhere)).toBe('o:chest');
+    const kept: ShowAction = { id: '3', do: 'hide', space: 's2' };
+    retargetShow(kept, here);
+    expect(showTarget(kept)).toBe('s:s2');
+  });
+
+  it('a game file’s Show / Hide keeps its first target only (object, space, next)', () => {
+    const game = newGame();
+    game.statFields = [{ ...newStatField('Key'), id: 'key', onUse: [{ id: 'u1', do: 'reveal', object: 'o1', space: 's1', next: true } as Action] }];
+    game.statFields.push({ ...newStatField('Map'), id: 'map', onUse: [{ id: 'u2', do: 'hide', space: 's1', next: 'yes' } as unknown as Action] });
+    game.statFields.push({ ...newStatField('Bell'), id: 'bell', onUse: [{ id: 'u3', do: 'reveal', object: '', next: true } as Action] });
+    const back = migrateGame(JSON.parse(JSON.stringify(game)));
+    expect(back.statFields?.map((f) => f.onUse?.[0])).toEqual([
+      { id: 'u1', do: 'reveal', object: 'o1' },
+      { id: 'u2', do: 'hide', space: 's1' },
+      { id: 'u3', do: 'reveal', next: true },
+    ]);
   });
 
   it('a wheel slice or a die face has no buttons for the board-game moves only a space can run (a game file edited by hand)', () => {

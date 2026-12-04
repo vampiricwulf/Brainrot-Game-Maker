@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { stageHooks } from '../lib/actions';
   import { focusRescue, rescuing } from '../lib/focusrescue';
   import { modal, takeFocus } from '../lib/modal';
   import { scrollMore } from '../lib/scrollmore';
@@ -4718,6 +4719,13 @@
   const momentKey = $derived(app.live.pregame ? null : stageMoment(session, game));
   const itemsNow = $derived(itemsOnStage(session, momentKey));
   const slideNow = $derived(slideOnStage(session, game));
+  // A button's 👁 Show the next hidden thing does what Q does, on what's on stage when it's pressed.
+  $effect(() => {
+    stageHooks.showNext = () => showNext(game, session, slideNow, itemsNow);
+    return () => {
+      stageHooks.showNext = undefined;
+    };
+  });
   // Another moment on stage: what was picked on the last one is put down (one on every screen too).
   $effect(() => {
     void momentKey;

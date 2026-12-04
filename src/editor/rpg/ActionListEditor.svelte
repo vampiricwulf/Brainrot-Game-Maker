@@ -9,7 +9,7 @@
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
   import { step } from '../../lib/history.svelte';
   import { keepNum, shown } from '../tools/numbox';
-  import { copyActions, moveTo, pasteFor } from '../../lib/listedit';
+  import { copyActions, firstShowTarget, moveTo, pasteFor, retargetShow, setShowTarget, showTarget, type ShowHere } from '../../lib/listedit';
   import { clone } from '../../lib/ops';
   import { dropMenu, menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import RowTools from '../RowTools.svelte';
@@ -132,8 +132,8 @@
     ['steps', '↔ Move ±N spaces'],
     ['skip', '⏭ Skip next turn'],
     ['again', '🔁 Roll again'],
-    ['reveal', '👁 Reveal an object'],
-    ['hide', '🙈 Hide an object'],
+    ['reveal', '👁 Show to viewers'],
+    ['hide', '🙈 Hide from viewers'],
     ['shop', '🛒 Open a shop'],
     ['timer', '⏱️ Start a countdown'],
     ['note', '📝 Host note'],
@@ -142,6 +142,11 @@
   const LABEL = { ...Object.fromEntries(KINDS), item: '💠 Give or take tokens' } as Record<ActionKind, string>;
   /** Kinds only a board game's spaces have. */
   const BOARD_ONLY: ActionKind[] = ['goto', 'steps', 'skip', 'again'];
+  /** What a 👁 Show / 🙈 Hide can aim at here: this screen's objects, this board's spaces (and, a Show's, the next hidden thing). */
+  const showHere = $derived<ShowHere>({ objects: objects.map((o) => o.id), spaces: board?.spaces.map((sp) => sp.id) ?? [] });
+  /** Whether a kind can be added (or pasted) here: a Hide needs something to aim at, a Show always has the next hidden thing. */
+  const kindHere = (k: ActionKind): boolean =>
+    BOARD_ONLY.includes(k) ? !!board : k === 'move' ? !board : k === 'reveal' || k === 'hide' ? firstShowTarget(k, showHere) !== null : true;
 
   function make(kind: ActionKind): Action | null {
     const id = newId();
@@ -173,8 +178,11 @@
         return m?.screens[0] ? { id, do: 'move', to: { map: m.id, screen: m.screens[0].id }, who: 'party' } : null;
       }
       case 'reveal':
-      case 'hide':
-        return { id, do: kind, object: objects[0]?.id };
+      case 'hide': {
+        const a: Action = { id, do: kind };
+        setShowTarget(a, firstShowTarget(kind, showHere) ?? '');
+        return a;
+      }
       case 'shop':
         return { id, do: 'shop', shop: game.shops?.[0]?.id ?? '' };
       case 'timer':
@@ -321,16 +329,7 @@
   /** The copied set, after these ones (the ones that can't work here are left out). */
   function paste(): void {
     // (The same kinds ＋ Add button offers here.)
-    const fits = (a: Action) =>
-      reward
-        ? isRewardAction(a)
-        : BOARD_ONLY.includes(a.do)
-          ? !!board
-          : a.do === 'move'
-            ? !board && !!firstMap
-            : a.do === 'reveal' || a.do === 'hide'
-              ? objects.length > 0
-              : true;
+    const fits = (a: Action) => (reward ? isRewardAction(a) : a.do === 'move' ? !board && !!firstMap : kindHere(a.do));
     // (A slice's or face's keeps its score cards and effects; any other list leaves out an effect and plays a card as a button.)
     const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), !!outcome);
     const left = clipboard.actions.length - copies.length;
@@ -343,7 +342,7 @@
       }
       // Spaces and objects of somewhere else: pick them again here.
       if (a.do === 'goto' && !board?.spaces.some((s) => s.id === a.space) && !board?.zones.some((z) => z.id === a.zone)) a.space = a.zone = undefined;
-      if ((a.do === 'reveal' || a.do === 'hide') && !objects.some((o) => o.id === a.object)) a.object = objects[0]?.id;
+      if (a.do === 'reveal' || a.do === 'hide') retargetShow(a, showHere);
       if (a.do === 'move' && world && !world.maps.some((m) => m.id === a.to.map && m.screens.some((s) => s.id === a.to.screen))) {
         const m = world.maps.find((x) => x.screens.length);
         if (m) a.to = { map: m.id, screen: m.screens[0].id };
@@ -369,15 +368,13 @@
     if (reward) return add('stat');
     dropMenu(
       e,
-      // Board spaces send players to a space (there are no screens); Reveal / Hide need objects on the same screen.
-      KINDS.filter(([k]) => (BOARD_ONLY.includes(k) ? !!board : k === 'move' ? !board : k === 'reveal' || k === 'hide' ? objects.length > 0 : true)).map(
-        ([k, l]) => ({
-          label: l,
-          onclick: () => add(k),
-          disabled: k === 'move' && !firstMap,
-          hint: k === 'move' && !firstMap ? (world ? 'Add a screen to a map first' : 'Add an RPG round (a world of screens) first') : undefined,
-        }),
-      ),
+      // Board spaces send players to a space (there are no screens); 🙈 Hide needs an object or a space here to aim at.
+      KINDS.filter(([k]) => kindHere(k)).map(([k, l]) => ({
+        label: l,
+        onclick: () => add(k),
+        disabled: k === 'move' && !firstMap,
+        hint: k === 'move' && !firstMap ? (world ? 'Add a screen to a map first' : 'Add an RPG round (a world of screens) first') : undefined,
+      })),
     );
   }
 
@@ -690,9 +687,23 @@
           {#if world}<ScreenPicker {world} value={a.to} onchange={(r) => r && (a.to = r)} />{/if}
           {@render who(a, 'party')}
         {:else if a.do === 'reveal' || a.do === 'hide'}
-          <select bind:value={a.object} aria-label="Object">
-            {#if !objects.some((o) => o.id === a.object)}<option value={a.object}>{a.object ? '⚠ Deleted object — pick another' : '— choose —'}</option>{/if}
-            {#each objects as o (o.id)}<option value={o.id}>{layerLabel(o, game)}</option>{/each}
+          {@const t = showTarget(a)}
+          {@const here =
+            t === 'next' || (t.startsWith('o:') && showHere.objects.includes(t.slice(2))) || (t.startsWith('s:') && showHere.spaces.includes(t.slice(2)))}
+          <select value={t} onchange={(e) => setShowTarget(a, e.currentTarget.value)} aria-label="What it shows or hides" data-show-target>
+            {#if !here}<option value={t}>{t.startsWith('s:') ? '⚠ Deleted space — pick another' : t ? '⚠ Deleted object — pick another' : '— choose —'}</option
+              >{/if}
+            {#if a.do === 'reveal'}<option value="next">The next hidden thing on stage</option>{/if}
+            {#if objects.length}
+              <optgroup label="Objects on this screen">
+                {#each objects as o (o.id)}<option value="o:{o.id}">{layerLabel(o, game)}</option>{/each}
+              </optgroup>
+            {/if}
+            {#if board?.spaces.length}
+              <optgroup label="Spaces on this board">
+                {#each board.spaces as sp (sp.id)}<option value="s:{sp.id}">{sp.name}</option>{/each}
+              </optgroup>
+            {/if}
           </select>
         {:else if a.do === 'shop'}
           <span class="shop"><ShopSelect bind:value={() => a.shop || undefined, (v) => (a.shop = v ?? '')} /></span>

@@ -764,7 +764,7 @@ type Action =
                                                                    //   Set to N of a token (or a stat's value)
   // (do: 'item' { item, qty, op: 'give' | 'take' } was an item's give or take: loaded as a do: 'stat' add ±qty)
   | { do: 'score'; amount: number; who: Who }
-  | { do: 'reveal' | 'hide'; target: { object: Id } | { screen: ScreenRef } | { map: Id } }
+  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; next?: true }  // one target (repair keeps the first)
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }
   | { do: 'note'; text: string };                                   // host-only reminder, e.g. "roll for trap"
@@ -775,6 +775,13 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   built-in sound, at its volume ("Play the Right sound"); one switched off in 🔊 Sounds plays nothing and says so. A
   file that's gone, or none chosen, is flagged in the checklist. In one window the button and its step say "Play a
   sound", never the file's name.
+- **👁 Show to viewers / 🙈 Hide from viewers** aims at one thing: an object on its screen (an object's buttons), a
+  space on its board (a space's buttons; any board game's, as saved), or, a Show's only, **The next hidden thing on
+  stage** (`next`), which does what Q does: the first still hidden in the 🙈 Hidden here row, so a wheel slice or a die
+  face can show the next card. Every list offers a Show; a Hide where there's an object or a space to aim at. Its button
+  says "Show Trap Door", "Show Treasure (Start)" or "Show the next hidden thing"; one window's words never name a secret
+  ("Show ? (secret)", "a hidden object"). A space deleted since is flagged ("That space no longer exists"); a pasted one
+  keeps a target that's here, else aims at the first one here. An older version does nothing for a space or next.
 - **The host always confirms.** An object's card lists its actions as buttons: each one runs on its own, or "Run all"
   runs them in order. The host can edit a step's numbers right there before it runs ("take 3 HP" → 5). An action
   never fires by itself because an avatar was dragged somewhere. This is a deliberate difference from Foundry's

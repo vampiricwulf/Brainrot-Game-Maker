@@ -696,7 +696,7 @@ export function reidRound<R extends Round>(round: R): R {
       sp.next = sp.next.map((n) => ids.get(n) ?? n);
       for (const a of [...(sp.onPass ?? []), ...(sp.onLand ?? [])]) {
         a.id = newId();
-        if (a.do === 'goto' && a.space) a.space = ids.get(a.space) ?? a.space;
+        if ((a.do === 'goto' || a.do === 'reveal' || a.do === 'hide') && a.space) a.space = ids.get(a.space) ?? a.space;
         if (a.do === 'goto' && a.zone) a.zone = zones.get(a.zone) ?? a.zone;
       }
     }

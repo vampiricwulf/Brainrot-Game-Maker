@@ -143,6 +143,8 @@ describe('copying board spaces', () => {
       { id: 'g1', do: 'goto', space: a.id, who: 'ask' },
       { id: 'g2', do: 'goto', space: c.id, who: 'ask' },
       { id: 'g3', do: 'goto', zone: 'z', who: 'ask' },
+      { id: 'r1', do: 'reveal', space: a.id },
+      { id: 'r2', do: 'hide', space: 'elsewhere' },
     ];
     const copies = copySpaces(round, [a, b], 40, 40);
     expect(copies.map((x) => x.name)).toEqual(['Space 13', 'Space 14']);
@@ -158,6 +160,9 @@ describe('copying board spaces', () => {
     expect(g1.id).not.toBe('g1');
     // A Send to a copied space goes to its copy; to one left behind on this board it stays; a zone here stays.
     expect([g1.do === 'goto' && g1.space, g2.do === 'goto' && g2.space, g3.do === 'goto' && g3.zone]).toEqual([copies[0].id, c.id, 'z']);
+    // A Show of a copied space shows its copy; a Hide of one not on this board aims at nothing (it's picked again).
+    const [, , , r1, r2] = copies[1].onLand!;
+    expect([r1.do === 'reveal' && r1.space, r2.do === 'hide' && r2.space]).toEqual([copies[0].id, undefined]);
   });
 
   it('leaves Send to buttons for spaces and zones another board hasn’t got with nothing chosen, and keeps unique names', () => {
