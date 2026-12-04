@@ -99,13 +99,16 @@ export function countsLine(c: { counts: number[]; other: number }): string {
  * Who ✔ Judge all marks, of `players` not judged yet (`judged`): right, those whose answer picked the choice marked
  * ✔ Right; wrong, those who picked another. Nobody without an answer, or with words that name no choice. With no
  * choice marked right: nobody.
+ * `oneWinner` (the tiebreaker: exactly one winner, never several): with one right it's them; with several right none of
+ * them is (`several` lists them: the host picks the winner with 🏆), only the wrong ones are marked.
  */
 export function judgeAllPlan(
   players: readonly Id[],
   answers: Readonly<Record<Id, { text: string; pick?: Id }>>,
   usable: readonly UsableChoice[],
   judged: Readonly<Record<Id, unknown>> = {},
-): { right: Id[]; wrong: Id[] } {
+  oneWinner = false,
+): { right: Id[]; wrong: Id[]; several?: Id[] } {
   const ok = rightChoice(usable);
   const out = { right: [] as Id[], wrong: [] as Id[] };
   if (!ok) return out;
@@ -116,5 +119,6 @@ export function judgeAllPlan(
     if (pick === ok.id) out.right.push(id);
     else if (pick) out.wrong.push(id);
   }
+  if (oneWinner && out.right.length > 1) return { right: [], wrong: out.wrong, several: out.right };
   return out;
 }

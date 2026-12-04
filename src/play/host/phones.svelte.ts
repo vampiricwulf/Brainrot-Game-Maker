@@ -6,7 +6,18 @@
 import { app, toast } from '../../lib/app.svelte';
 import { step } from '../../lib/history.svelte';
 import { clueCardWords, newId, type Id } from '../../lib/model';
-import { askTag, currentFinal, currentClueInfo, nameList, playerName, forgetRedo, finalWagerProblems, finalSetWager, wagerFromPhone } from '../../lib/session';
+import {
+  askTag,
+  tbTag,
+  currentFinal,
+  currentClueInfo,
+  nameList,
+  playerName,
+  forgetRedo,
+  finalWagerProblems,
+  finalSetWager,
+  wagerFromPhone,
+} from '../../lib/session';
 import { phoneCan, syncUploads } from '../../lib/cardfiles.svelte';
 import { cardsOut, outRows, wireId } from '../../lib/sentcards';
 import { dealHeld, dealtIn } from '../../lib/deals';
@@ -25,6 +36,7 @@ import {
   seatResults,
   phoneTimer,
   askedAnswerAsk,
+  tiebreakerAnswerAsk,
   everyoneAnswerAsk,
   finalAnswerAsk,
   hostState,
@@ -95,6 +107,8 @@ export interface PhonesHost {
   readonly everyone: boolean;
   /** A ✍ question pop-up up whose players type their answer on their phones (Play's askTyped), else null. */
   readonly askTyped: AskedQuestion | null;
+  /** The ✍ tiebreaker: the tied players type their answer on their phones (Play's tbTyped). */
+  readonly tbTyped: boolean;
   readonly finalRound: ReturnType<typeof currentFinal>;
   readonly finalTyped: boolean;
   readonly toolFirst: boolean;
@@ -132,6 +146,7 @@ export function createPhones(host: PhonesHost) {
   const info = $derived(host.info);
   const everyone = $derived(host.everyone);
   const askTyped = $derived(host.askTyped);
+  const tbTyped = $derived(host.tbTyped);
   const finalRound = $derived(host.finalRound);
   const finalTyped = $derived(host.finalTyped);
   const toolFirst = $derived(host.toolFirst);
@@ -393,7 +408,7 @@ export function createPhones(host: PhonesHost) {
     const cards = roomHasCards();
     const near = (id: Id, at: number) => plateDiffs.near(id, at);
     const st = hostState(game, session, buzz, earlyMs, {
-      status: phoneStatus(game, session, app.pregame, { cards, partnerWheel: partnerWheelUp() }),
+      status: phoneStatus(game, session, app.pregame, { cards, partnerWheel: partnerWheelUp(), tbTyped }),
       locked: !!session.remote?.locked,
       wager: phoneWagerAsk(),
       answers: phoneAnswerAsk(),
@@ -432,6 +447,8 @@ export function createPhones(host: PhonesHost) {
     if (everyone) return everyoneAnswerAsk(game, session, { choices: roomHasChoices() });
     // (A ✍ question pop-up: Who answers' phones, its own round per firing.)
     if (askTyped) return askedAnswerAsk(game, session, { choices: roomHasChoices() });
+    // (The ✍ tiebreaker: the tied players', this play's own round.)
+    if (tbTyped) return tiebreakerAnswerAsk(game, session, { choices: roomHasChoices() });
     return finalTyped ? finalAnswerAsk(game, session, { choices: roomHasChoices() }) : null;
   }
 
@@ -445,7 +462,7 @@ export function createPhones(host: PhonesHost) {
     const by = a.by && game.settings.buzzTeams ? { by: a.by } : {};
     // (A multiple choice's pick, while it's still one of the choices.)
     const f = session.final;
-    const list = finalTyped && f ? finalRound?.choices : askTyped && !everyone ? askTyped.q.choices : info?.clue.choices;
+    const list = finalTyped && f ? finalRound?.choices : askTyped && !everyone ? askTyped.q.choices : tbTyped ? game.tiebreaker?.choices : info?.clue.choices;
     const pick = a.pick && usableChoices(list).some((c) => c.id === a.pick) ? { pick: a.pick } : {};
     // (Typed and not sent: the phone sent it by itself as time ran out or the answers locked, marked so for the host.)
     const auto = a.auto ? { auto: a.auto } : {};
@@ -463,6 +480,7 @@ export function createPhones(host: PhonesHost) {
     // (A ✔ / ✘ on their answer that Ctrl+Z took back isn't brought back by ↷ Redo beside this one.)
     if (everyone && info) forgetRedo(session, info.clue.id, a.seatId);
     else if (askTyped) forgetRedo(session, askTag(askTyped), a.seatId);
+    else if (tbTyped) forgetRedo(session, tbTag(session), a.seatId);
   }
 
   /**

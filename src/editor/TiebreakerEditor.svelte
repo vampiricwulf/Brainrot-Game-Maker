@@ -14,7 +14,15 @@
     const game = app.game;
     const tb = game.tiebreaker;
     if (on === !!tb) return;
-    const lost = !on && !!tb && ([...questionSlides(tb), tb.answerSlide].some(slideHasContent) || !!tb.hostNotes?.trim());
+    // (Something in it: a slide's words or pictures, notes, ✍ and its choices, a countdown of its own.)
+    const lost =
+      !on &&
+      !!tb &&
+      ([...questionSlides(tb), tb.answerSlide].some(slideHasContent) ||
+        !!tb.hostNotes?.trim() ||
+        !!tb.everyone ||
+        !!tb.choices?.length ||
+        (tb.timerSeconds !== undefined && tb.timerSeconds !== null));
     step(
       on ? 'Tiebreaker on' : 'Tiebreaker off',
       () => {
@@ -37,6 +45,8 @@
   import SlideTabs, { slideKeyOf } from './SlideTabs.svelte';
   import PageHeader from './PageHeader.svelte';
   import QuestionQuick from './question/QuestionQuick.svelte';
+  import QuestionOptions from './question/QuestionOptions.svelte';
+  import ChoicesEditor from './ChoicesEditor.svelte';
 
   let tbSide = $state<'q' | 'a'>('q');
   // Like a board clue, it can have several question slides, shown in order before the answer.
@@ -96,6 +106,19 @@
   {:else}
     {@render toggle()}
     {@const tb = app.game.tiebreaker}
+    <!-- Its options: ✍ the tied players type their answer on their phones (with multiple choice). -->
+    <div class="opts">
+      <QuestionOptions
+        q={tb}
+        only={['everyone']}
+        what="tiebreaker"
+        everyoneWords="(the tied players type their answer on their phones)"
+        everyoneTitle="✍ Everyone answers: the tied players type their answer on their phones (only you see them) instead of buzzing; ✔ crowns one, ✘ marks one wrong. Without phones it's answered out loud."
+      />
+    </div>
+    {#if tb.everyone}
+      <ChoicesEditor owner={tb} where={() => 'the tiebreaker'} place={{ tab: 'tiebreaker' }} />
+    {/if}
     <!-- Quick text: the main text of each slide, so a plain tiebreaker never needs the canvas. -->
     <QuestionQuick kind="tb" {qslide} {at} count={qslides.length} qplaceholder="Type the tiebreaker question…" answer={tb.answerSlide} notes={tb} bind:qField />
     <SlideTabs
@@ -130,6 +153,23 @@
   }
   .tb {
     --fit-floor: var(--page-slide-width);
+  }
+  .opts {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    max-width: var(--page-width);
+  }
+  .opts :global(.check) {
+    min-height: 31px;
+  }
+  .opts :global(input[type='number']) {
+    width: 9ch;
+  }
+  .opts :global(.more-words) {
+    font-size: 12px;
+    opacity: 0.75;
   }
   .empty {
     max-width: 640px;

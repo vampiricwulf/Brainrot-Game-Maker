@@ -185,7 +185,7 @@ PartnerState { …, pickerId?, partnerId?,    // with sides, the picker and the 
                pickerSide?: Id[], partnerSide?: Id[] }  // the others on each side (never Solo with sides)
 
 FinalRound { category: RichText, categorySlide: Slide, questionSlide: Slide, answerSlide: Slide, timerSeconds, music?: MediaRef }
-Tiebreaker { questionSlide: Slide, answerSlide: Slide, hostNotes? }   // optional, stored as Game.tiebreaker?
+Tiebreaker { questionSlide: Slide, answerSlide: Slide, extraSlides?, hostNotes?, timerSeconds?, everyone?, choices? }   // optional, stored as Game.tiebreaker?
 
 Slide {
   background: { color?, gradient?, image?: MediaRef, fit: 'cover'|'contain' },
@@ -1954,7 +1954,12 @@ there.
      answering out and the next in the buzz order answers; crowning a winner closes the buzzers (one step with the 🏆).
      Phones get its question (`clue.caption` "Tiebreaker"), the tied seats "Tiebreaker!" / "Buzz when it lights up", the
      others "Ann & Bob are tied for first"; each ✘ and the winner are `'tiebreak'` results (the winner's phone: "🏆 You
-     won the tiebreaker!"), or
+     won the tiebreaker!"). With the tiebreaker's ✍ Everyone answers (`Tiebreaker.everyone`, and `choices` for
+     multiple choice) and a room that takes answers, the tied players type it on their phones instead of buzzing
+     (`tiebreakerAnswerAsk`, round id `answerRoundId(session, tbTag(session))`, the tied seats "Type your answer"):
+     their answers sit under Who won? (`AnswersHost` in one-winner mode), the notes wait while they type
+     (`tiebreakerNotes`), ✘ marks a wrong one, ✔ is the 🏆, and ✔ Judge all marks the wrong ones ✘ and crowns the one
+     right player (several right: it says so and leaves the 🏆 to you), or
    - **Tiebreaker roll-off** between only the tied players (§6.6, `O`), or
    - **Declare co-winners**.
    The same tie check runs at the end of the game when Final Jeopardy is off.

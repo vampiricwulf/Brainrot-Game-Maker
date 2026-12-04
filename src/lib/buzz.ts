@@ -340,7 +340,7 @@ export function phoneStatus(
   game: Game,
   session: Session,
   pregame = false,
-  room: { cards: boolean; partnerWheel?: boolean } = { cards: false },
+  room: { cards: boolean; partnerWheel?: boolean; tbTyped?: boolean } = { cards: false },
 ): HostState['status'] {
   if (pregame) return { text: STARTS_SOON };
   const nameOf = (id?: Id | null) => (id ? session.players.find((p) => p.id === id)?.name : undefined);
@@ -413,7 +413,7 @@ export function phoneStatus(
         sub: clip(`${nameList(tied.map((p) => p.name))} are tied for first`, 120),
         seats: tied.map((p) => p.id),
         seatsText: 'Tiebreaker!',
-        seatsSub: 'Buzz when it lights up',
+        seatsSub: room.tbTyped ? 'Type your answer' : 'Buzz when it lights up',
       };
     }
     case 'end':
@@ -948,6 +948,39 @@ export function askedAnswerAsk(game: Game, session: Session, opts: { choices?: b
   };
 }
 
+/** The tiebreaker's answer round this play (its tag, `tb:<tbAt>`, with the game's key): its typed answers' id. */
+export const tiebreakerRoundId = (session: Session): string => answerRoundId(session, tbTag(session));
+
+/**
+ * The ✍ tiebreaker's answers phones may send (HostState.answers), or null: with ✍ Everyone answers ticked on it (and
+ * phone buzzers, a room that takes answers: Play's `tbTyped`), the tied players only, open until its answer is up (or
+ * locked), `got` the last answer the host took from each, `closed` with its verdict for each marked ✘ on this play and
+ * for its winner once crowned (no points: their 🏆). `choices`: its usable multiple choices, their words only.
+ */
+export function tiebreakerAnswerAsk(game: Game, session: Session, opts: { choices?: boolean } = {}): AnswerAsk | null {
+  const tb = game.tiebreaker;
+  if (session.phase !== 'tiebreaker' || !tb?.everyone) return null;
+  const id = tiebreakerRoundId(session);
+  const mine = session.remote?.answers?.id === id ? session.remote.answers : undefined;
+  const got = mine?.seats ?? {};
+  const choices = opts.choices ? usableChoices(tb.choices).map(({ id, text }) => ({ id, text })) : [];
+  const tied = tiedForFirst(session).map((p) => p.id);
+  const marks = lastVerdicts(session, tbTag(session), session.tbAt ?? 0);
+  const won = session.rollOffWinner && session.tiebreakClue && tiebreakHolds(session, tied) ? session.rollOffWinner : null;
+  if (won) marks[won] = { right: true, delta: 0 };
+  return {
+    id,
+    open: !session.tiebreakerRevealed && !mine?.locked,
+    seats: tied.map((p) => ({
+      id: p,
+      ...(got[p] ? { got: got[p].n } : {}),
+      ...(marks[p] ? { closed: true as const, verdict: marks[p] } : {}),
+    })),
+    ...(choices.length ? { choices } : {}),
+    autoSend: true,
+  };
+}
+
 /**
  * The Final's answers phones may send (HostState.answers), or null: with typing on (FinalRound.phoneAnswersOff not set),
  * every player in it, open from the question until the answer shows (FinalState.answersLocked), then closed through the
@@ -1400,8 +1433,9 @@ export function hostState(
   // A ✍ question pop-up's question goes along with its answers: who asked it (a secret space quietly) and its worth.
   const typedAsk = extra.answers ? askedTyped(session) : null;
   const asked = typedAsk && extra.answers?.id === answerRoundId(session, askTag(typedAsk)) ? typedAsk : null;
-  // The tiebreaker's question goes along while its buzzers are out (the tied buzz in on it).
-  const tb = session.phase === 'tiebreaker' && b.phase !== 'lobby' ? game.tiebreaker : null;
+  // The tiebreaker's question goes along while its buzzers are out (the tied buzz in on it), or with its typed answers.
+  const tb =
+    session.phase === 'tiebreaker' && (b.phase !== 'lobby' || (!!extra.answers && extra.answers.id === tiebreakerRoundId(session))) ? game.tiebreaker : null;
   const seats = session.players.map((p) => ({ id: p.id, name: clip(p.name.trim(), SEAT_NAME_MAX), color: p.color }));
   const shownSlide =
     session.phase === 'clue' && session.revealed

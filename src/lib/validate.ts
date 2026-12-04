@@ -459,6 +459,17 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
       out.push({ text: 'The tiebreaker has no question', tab: 'tiebreaker', level: 'warn', place: { tab: 'tiebreaker', side: 'q' } });
     if (!slideHasContent(tb.answerSlide))
       out.push({ text: 'The tiebreaker has no answer', tab: 'tiebreaker', level: 'warn', place: { tab: 'tiebreaker', side: 'a' } });
+    // Its ✍ multiple choices, as a tile's (unticked, they're kept, unused).
+    if (tb.everyone && tb.choices?.length) {
+      const f = choiceFaults(tb.choices);
+      const lines: [keyof typeof f, string, Problem['level']][] = [
+        ['empty', 'The tiebreaker has an empty choice', 'warn'],
+        ['one', 'The tiebreaker has only one choice (add another, or take it off)', 'warn'],
+        ['same', 'The tiebreaker has two choices the same', 'warn'],
+        ['noRight', 'The tiebreaker has multiple choice with no right answer (you pick the winner with 🏆)', 'info'],
+      ];
+      for (const [k, text, level] of lines) if (f[k]) out.push({ text, tab: 'tiebreaker', level, place: { tab: 'tiebreaker' } });
+    }
   }
 
   out.push(...statsProblems(game), ...toolButtonProblems(game, room), ...savedCardProblems(game, room));

@@ -276,6 +276,33 @@ describe('✍ multiple choice', () => {
     expect(mine()).toEqual([]);
   });
 
+  it('the tiebreaker’s too, while the tied players type theirs (✍ ticked on it)', () => {
+    const game = jeopardyGame();
+    game.settings.buzzer = true;
+    game.tiebreaker = { questionSlide: textSlide('Closest to 100?'), answerSlide: textSlide('97'), everyone: true };
+    game.tiebreaker.choices = [
+      { id: '1', text: '97' },
+      { id: '2', text: '' },
+    ];
+    const mine = () => validate(game).filter((p) => p.tab === 'tiebreaker');
+    expect(mine()).toEqual([{ text: 'The tiebreaker has an empty choice', tab: 'tiebreaker', level: 'warn', place: { tab: 'tiebreaker' } }]);
+    game.tiebreaker.choices[1].text = '100';
+    expect(mine()).toEqual([
+      {
+        text: 'The tiebreaker has multiple choice with no right answer (you pick the winner with 🏆)',
+        tab: 'tiebreaker',
+        level: 'info',
+        place: { tab: 'tiebreaker' },
+      },
+    ]);
+    game.tiebreaker.choices[0].right = true;
+    expect(mine()).toEqual([]);
+    // ✍ unticked: kept, unused.
+    game.tiebreaker.choices = [{ id: '1', text: '97' }];
+    delete game.tiebreaker.everyone;
+    expect(mine()).toEqual([]);
+  });
+
   it('notes that without phone buzzers the choices show on stream and players say the letter', () => {
     const game = jeopardyGame();
     const line = () => validate(game).find((p) => p.text.startsWith('Multiple choice:'));

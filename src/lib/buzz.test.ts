@@ -78,6 +78,8 @@ import {
   practiceLine,
   practiceRows,
   tiebreakOut,
+  tiebreakerAnswerAsk,
+  tiebreakerRoundId,
 } from './buzz';
 import { CARDS_MAX, cleanSheets, COVER_TEXT_MAX, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES, type HostState } from './buzzproto';
 import { lockSeatsHint, phoneSheet, sheetsFor, sheetsOn } from './phonesheet';
@@ -630,6 +632,57 @@ describe('hostState (what the buzzer room is told)', () => {
     session.phase = 'end';
     expect(tiebreakOut(session)).toEqual([]);
     expect(hostState(game, session, newBuzz(), 0, { notIn: [] }).notIn).toBeUndefined();
+  });
+
+  it('the ✍ tiebreaker: the tied players’ answers only, its own round per play, open until its answer is up', () => {
+    const { game, session } = setup();
+    game.tiebreaker = {
+      questionSlide: textSlide('Closest to 100?'),
+      answerSlide: textSlide('97'),
+      everyone: true,
+      choices: [
+        { id: 'c1', text: '97', right: true },
+        { id: 'c2', text: '50' },
+      ],
+    };
+    session.players.push({ id: 'c', name: 'Cy', color: '#0000ff', startScore: 0 });
+    session.answerKey = 'k1234567';
+    applyScore(session, game, ['a', 'b'], 200, 'x');
+    expect(tiebreakerAnswerAsk(game, session)).toBeNull();
+    startTiebreaker(session);
+    const id = `tb:${session.tbAt}@k1234567`;
+    expect(tiebreakerRoundId(session)).toBe(id);
+    expect(tiebreakerAnswerAsk(game, session, { choices: true })).toEqual({
+      id,
+      open: true,
+      seats: [{ id: 'a' }, { id: 'b' }],
+      choices: [
+        { id: 'c1', text: '97' },
+        { id: 'c2', text: '50' },
+      ],
+      autoSend: true,
+    });
+    session.remote = { code: 'ABCD', hostToken: 't', base: 'https://x', answers: { id, seats: { b: { text: '50', n: 1, pick: 'c2' } } } };
+    // Bo marked ✘ (a 0 mark), Ann crowned: each closed with their verdict.
+    logZero(session, ['b'], 'Tiebreaker', tbTag(session), false);
+    session.rollOffWinner = 'a';
+    session.tieAmong = ['a', 'b'];
+    session.tiebreakClue = true;
+    expect(tiebreakerAnswerAsk(game, session)?.seats).toEqual([
+      { id: 'a', closed: true, verdict: { right: true, delta: 0 } },
+      { id: 'b', got: 1, closed: true, verdict: { right: false, delta: 0 } },
+    ]);
+    // The question goes along with them (the buzzers put away), never its answer before it's up.
+    const st = hostState(game, session, newBuzz(), 0, { answers: tiebreakerAnswerAsk(game, session) });
+    expect(st.clue).toEqual({ text: 'Closest to 100?', caption: 'Tiebreaker' });
+    expect(JSON.stringify(st)).not.toContain('"97"');
+    session.tiebreakerRevealed = true;
+    expect(tiebreakerAnswerAsk(game, session)?.open).toBe(false);
+    // The tied seats' line says to type (a room that takes small lines).
+    expect(phoneStatus(game, session, false, { cards: true, tbTyped: true })?.seatsSub).toBe('Type your answer');
+    // ✍ unticked: none.
+    delete game.tiebreaker.everyone;
+    expect(tiebreakerAnswerAsk(game, session)).toBeNull();
   });
 
   it('the tiebreaker: a tied player marked ✘ has a result of its kind, and its winner “won” it', () => {

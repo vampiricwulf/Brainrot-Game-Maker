@@ -382,7 +382,11 @@ A tie for first isn't called a win on stream until you settle it in the tie box 
   ✘ on their chip (its ✘, their menu, or their number then `Shift+Enter`), with no points. With phone buzzers the tied
   players buzz in on their phones: their buzzers open as the game's **Buzzers open** setting says (at once, or on `U`),
   nobody else's; a wrong answer locks that player out and the other one answers, and once both have missed, `U` opens
-  them again. The other phones say "You’re not in this one", and the winner's "🏆 You won the tiebreaker!".
+  them again. The other phones say "You’re not in this one", and the winner's "🏆 You won the tiebreaker!". A
+  tiebreaker with **✍ Everyone answers** (on its page in the editor) is typed on the tied players' phones instead, or
+  picked from its multiple choice: their answers show under **Who won?** with ✔ / ✘ on each, the host notes wait until
+  the answer is up, and **✔ Judge all** marks the wrong ones ✘ and gives the 🏆 to the one right player (when several
+  pick the right one, it says so and you pick the winner with 🏆).
 - **🏁 Roll-off for the win** (`O`): the roll-off's winner wins.
 - **🏆 Declare co-winners**.
 

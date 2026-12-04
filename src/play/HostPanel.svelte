@@ -16,7 +16,7 @@
   import type { StageItem } from './host/stagemenu';
   import { VERBS } from './host/verbs';
   import { leaveResultsAsk } from './host/nextgame';
-  import { askedNotes, clueNotes, finalNotes, notesShowNow } from './host/hostnotes';
+  import { askedNotes, clueNotes, finalNotes, notesShowNow, tiebreakerNotes } from './host/hostnotes';
   import { justShown } from './host/guard';
   import { focusMain } from './host/focus';
   import GoOnCheck from './host/GoOnCheck.svelte';
@@ -111,7 +111,7 @@
   import { app, hint, toast } from '../lib/app.svelte';
   import { dropMenu } from '../lib/menustate.svelte';
   import { buzzerOn, remote, roomHasCards, roomMembers } from '../lib/remote.svelte';
-  import { answerRoundId, buzzAnswerUp, teamsOn, tiebreakOut } from '../lib/buzz';
+  import { answerRoundId, buzzAnswerUp, teamsOn, tiebreakerRoundId, tiebreakOut } from '../lib/buzz';
   import { usableChoices } from '../lib/choices';
   import { scoresWindow } from '../lib/sync.svelte';
   import { tileToolUp, timerRemaining, toolOverlay } from '../lib/live';
@@ -172,6 +172,9 @@
     askTyped = null,
     onaskjudge = () => {},
     onaskjudgeall,
+    tbTyped = false,
+    ontbjudge = () => {},
+    ontbjudgeall,
     choicesNote = '',
     answerPhones = [],
     onanswerjudge = () => {},
@@ -335,6 +338,11 @@
     /** ✔ / ✘ on one of its typed answers, and ✔ Judge all of its multiple choice (none: no Judge all). */
     onaskjudge?: (playerId: string, sign: 1 | -1) => void;
     onaskjudgeall?: () => void;
+    /** The ✍ tiebreaker: the tied players type their answer on their phones (their answers go under Who won?). */
+    tbTyped?: boolean;
+    /** ✔ (crowns them, as their 🏆) / ✘ (a 0 mark) on one of its typed answers, and its ✔ Judge all (none: no Judge all). */
+    ontbjudge?: (playerId: string, sign: 1 | -1) => void;
+    ontbjudgeall?: () => void;
     /** The players with a phone connected now. */
     answerPhones?: string[];
     /** A ✍ clue's (or a typed Final's) multiple choices that the buzzer server can't show on phones (an older one): why they type. */
@@ -513,7 +521,7 @@
   const scoring = $derived(awardOpen(session));
   // (Off in a copy with no buzzer server, see buzzerOn.)
   // (The tiebreaker too: the tied players buzz in, the others locked out.)
-  const buzzing = $derived(buzzerOn(game.settings) && ((session.phase === 'clue' && !own && !everyone) || session.phase === 'tiebreaker'));
+  const buzzing = $derived(buzzerOn(game.settings) && ((session.phase === 'clue' && !own && !everyone) || (session.phase === 'tiebreaker' && !tbTyped)));
   /** Who can't buzz on this question at all (the tiebreaker's untied players): left out of Missed and Everyone missed. */
   const notInIds = $derived(tiebreakOut(session));
   /**
@@ -1794,9 +1802,11 @@
       <!-- (Who won, by the 🏆 row, then back to the results; points given there may settle it too.) -->
       {@const tbSay = tiebreakLine(session, touchScreen.on)}
       <span class="muted say" title={tbSay} use:tinyCut={tbSay}>{tbSay}</span>
-      {#if game.tiebreaker?.hostNotes?.trim() && !dual}<span class="notes" title="Host notes (viewers can see them in this window): {game.tiebreaker.hostNotes}"
-          >📝 {game.tiebreaker.hostNotes}</span
-        >{/if}
+      <!-- (Once its answer is up while the tied type theirs on their phones, as a ✍ clue's; else at once.) -->
+      {#if game.tiebreaker?.hostNotes?.trim() && !dual}{#if notesShowNow(tiebreakerNotes(session, tbTyped))}<span
+            class="notes"
+            title="Host notes (viewers can see them in this window): {game.tiebreaker.hostNotes}">📝 {game.tiebreaker.hostNotes}</span
+          >{:else}{@render notesPeek(game.tiebreaker.hostNotes)}{/if}{/if}
     {:else}
       <!-- (Who won and that the show is over, or the tie to settle; cut short on a narrow window, whole in its tooltip.) -->
       {@const said = endLine(session)}
@@ -2133,6 +2143,7 @@
         {teams}
         open={!a.revealed && !ans?.locked}
         onjudge={onaskjudge}
+        answerUp={!!a.revealed}
         choices={usableChoices(a.q.choices)}
         note={choicesNote}
         onjudgeall={onaskjudgeall}
@@ -2388,6 +2399,30 @@
               >🏆 {p.name}{#if enter}{' '}<kbd aria-hidden="true">⏎</kbd>{/if}</button
             >
           {/each}
+        </div>
+      {/if}
+      <!-- (The ✍ tiebreaker: the tied players' typed answers, under Who won?: ✔ crowns, as their 🏆; ✘ is a 0 mark.) -->
+      {#if tbTyped && tbTied.length >= 2}
+        {@const ans = session.remote?.answers?.id === tiebreakerRoundId(session) ? session.remote.answers : undefined}
+        <div class="mode-host">
+          <AnswersHost
+            {session}
+            {dual}
+            players={tbTied.map((p) => p.id)}
+            answers={ans?.seats ?? {}}
+            clueId={tbTag(session)}
+            phones={answerPhones}
+            {teams}
+            open={!session.tiebreakerRevealed && !ans?.locked}
+            answerUp={!!session.tiebreakerRevealed}
+            won={tbWinner?.id ?? null}
+            oneWinner
+            onjudge={ontbjudge}
+            choices={usableChoices(game.tiebreaker?.choices)}
+            note={choicesNote}
+            onjudgeall={ontbjudgeall}
+            worth={formatPoints(0, sym)}
+          />
         </div>
       {/if}
       <!-- (Phone buzzers on the tiebreaker: the tied players' buzzers, under Who won?, whether or not ± Points… is open.) -->

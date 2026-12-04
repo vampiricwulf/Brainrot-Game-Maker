@@ -37,6 +37,9 @@
     worth = '',
     loses = '',
     teams = false,
+    answerUp,
+    won = null,
+    oneWinner = false,
   }: {
     session: Session;
     /** Who answers (ids), in the players' order. */
@@ -80,6 +83,12 @@
     ring?: boolean;
     /** Phone buzzer teams: each player is a team (“1 of 2 teams answered”). */
     teams?: boolean;
+    /** Its answer is on screen now (left out: the open clue's, session.revealed): a question pop-up's, the tiebreaker's. */
+    answerUp?: boolean;
+    /** The tiebreaker's winner, crowned with no score event: judged right. */
+    won?: string | null;
+    /** The tiebreaker: ✔ Judge all never crowns several (judgeAllPlan's oneWinner). */
+    oneWinner?: boolean;
   } = $props();
 
   const listed = $derived(session.players.filter((p) => players.includes(p.id)));
@@ -97,7 +106,7 @@
    * How each player was judged on this clue (from the score log): 1 right, -1 wrong. The check before going on reads
    * the same (judgedOn), and puts the keys on the first row not judged (its ✔).
    */
-  const judged = $derived(clueId ? judgedOn(session, clueId) : {});
+  const judged = $derived({ ...(clueId ? judgedOn(session, clueId) : {}), ...(won ? { [won]: 1 as const } : {}) });
   /**
    * One window: what viewers see here. The Final's says it on its own line (each answer shows as it's revealed); a ✍
    * clue's is the status line's ⚠ Viewers see this chip.
@@ -111,12 +120,12 @@
   );
   offerExposed(() => (hideUntilShown ? null : '⚠ Viewers can see this window: it says who has answered, and the answers show here once the answer is up.'));
   /** The answer is on screen now (the Final: its answer step; a ✍ clue: revealed), not hidden again. */
-  const showing = $derived(hideUntilShown ? session.finalStep === 'answer' : session.revealed);
+  const showing = $derived(hideUntilShown ? session.finalStep === 'answer' : (answerUp ?? session.revealed));
   const locked = $derived(showing ? ' · locked (the answer is showing)' : ' · locked (the answer was on screen)');
   const ids = $derived(listed.map((p) => p.id));
   const right = $derived(rightChoice(choices));
   /** Who ✔ Judge all would mark (nobody while answers can still change). */
-  const plan = $derived(onjudgeall && right && !open ? judgeAllPlan(ids, answers, choices, judged) : { right: [], wrong: [] });
+  const plan = $derived(onjudgeall && right && !open ? judgeAllPlan(ids, answers, choices, judged, oneWinner) : { right: [], wrong: [] });
   const rightLetter = $derived(right ? letter(choices.indexOf(right)) : '');
   /** A single window's ✍ clue: the words' rows, counts and ✔ Judge all keep their room while those aren't there. */
   const keepRoom = $derived(!dual && !hideUntilShown);
@@ -186,7 +195,7 @@
   {:else if keepRoom && choices.length}
     <p class="small counts" aria-hidden="true">&nbsp;</p>
   {/if}
-  {#if plan.right.length || plan.wrong.length}
+  {#if plan.right.length || plan.wrong.length || plan.several?.length}
     <p class="judge-all">
       <button
         class="good small"

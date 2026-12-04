@@ -148,6 +148,7 @@
     onVerb,
     revealStep as revealGoStep,
     everyonePassed,
+    judgedOn,
     mergeItems,
     ringNow,
     swallowSay,
@@ -201,6 +202,7 @@
     roomCardsFull,
     teamsOn,
     tiebreakOut,
+    tiebreakerRoundId,
     whoBuzzed,
     type BuzzState,
   } from '../lib/buzz';
@@ -226,7 +228,7 @@
     roomHasAnswers,
     roomMembers,
   } from '../lib/remote.svelte';
-  import { judgeAllPlan, usableChoices } from '../lib/choices';
+  import { judgeAllPlan, letter, rightChoice, usableChoices } from '../lib/choices';
   import { clearRoom, type SavedRoom } from '../lib/persist';
   import type { RoomQueue } from '../lib/roomlink';
   import PhoneRoom from './PhoneRoom.svelte';
@@ -1840,6 +1842,39 @@
     selected = [];
   }
 
+  /**
+   * The ✍ tiebreaker's ✔ Judge all: who it would mark now, by the choice marked ✔ Right, once its answer is up or its
+   * answers are locked (one winner only: several right are left to the 🏆), someone left to judge (else null).
+   */
+  function tbJudgeAllNow(): { right: string[]; wrong: string[]; several?: string[] } | null {
+    const ans = tbTyped ? session.remote?.answers : undefined;
+    if (!ans || ans.id !== tiebreakerRoundId(session) || !(session.tiebreakerRevealed || ans.locked)) return null;
+    const tied = tiedForFirst(session).map((p) => p.id);
+    const judged: Record<string, true> = Object.fromEntries(Object.keys(judgedOn(session, tbTag(session))).map((id) => [id, true]));
+    // (Its winner, crowned: judged, with no score event.)
+    if (session.rollOffWinner && session.tiebreakClue && tiebreakHolds(session, tied)) judged[session.rollOffWinner] = true;
+    const plan = judgeAllPlan(tied, ans.seats, usableChoices(game.tiebreaker?.choices), judged, true);
+    return plan.right.length || plan.wrong.length || plan.several?.length ? plan : null;
+  }
+
+  /**
+   * ✔ Judge all on the ✍ tiebreaker: never several winners. One tied player picked the right one: the others who picked
+   * another are ✘ (0 marks), then they're crowned. Several did: only the wrong ones are marked, and the host picks the
+   * winner with 🏆. Nobody did: everyone who picked is ✘.
+   */
+  function tbJudgeAll(): void {
+    const plan = tbJudgeAllNow();
+    if (!plan) return;
+    if (plan.wrong.length) award(-1, plan.wrong, 0, true, true);
+    if (plan.right.length === 1) tiebreakWin(1, plan.right);
+    else if (plan.several?.length) {
+      const usable = usableChoices(game.tiebreaker?.choices);
+      const right = rightChoice(usable);
+      hint(`${plan.several.length} picked ${right ? letter(usable.indexOf(right)) : 'it'}: pick the winner with 🏆`);
+    }
+    selected = [];
+  }
+
   /** Who ✔ Judge all would mark now: a ✍ multiple-choice clue's answers locked, someone left to judge (else null). */
   function judgeAllNow(): { right: string[]; wrong: string[] } | null {
     const ans = everyone && info ? session.remote?.answers : undefined;
@@ -2003,6 +2038,16 @@
       ? a
       : null;
   });
+  /**
+   * The ✍ tiebreaker with phone buzzers: the tied players type their answer on their phones instead of buzzing (with a
+   * room that takes answers; once taken for this play, through a reload too).
+   */
+  const tbTyped = $derived(
+    buzzerOn(game.settings) &&
+      session.phase === 'tiebreaker' &&
+      !!game.tiebreaker?.everyone &&
+      ((!!remote.code && roomHasAnswers()) || session.remote?.answers?.id === tiebreakerRoundId(session)),
+  );
   const finalRound = $derived(currentFinal(session, game));
   /** The Final: players type their answer on their phone (with a room that takes answers; once begun, through a reload too). */
   const finalTyped = $derived(
@@ -2017,7 +2062,9 @@
    * Buzzer mode, while a clue is open (a Daily Double has its one player, a partner clue its two; a ✍ clue has everyone
    * answer): players buzz in. On the tiebreaker too: the tied players only (the others locked out, tiebreakOut).
    */
-  const buzzing = $derived(buzzerOn(game.settings) && ((session.phase === 'clue' && !ownPlayers(session) && !everyone) || session.phase === 'tiebreaker'));
+  const buzzing = $derived(
+    buzzerOn(game.settings) && ((session.phase === 'clue' && !ownPlayers(session) && !everyone) || (session.phase === 'tiebreaker' && !tbTyped)),
+  );
   /** What the buzzers are on, for their Undo steps: the open clue, or this play of the tiebreaker (tb:<tbAt>). */
   const buzzWhat = $derived(session.phase === 'tiebreaker' ? tbTag(session) : info?.clue.id);
   /** A wheel or dice tile's own tool is still up: its question isn't on screen yet, so nobody buzzes and phones get no text. */
@@ -2338,6 +2385,9 @@
     },
     get everyone() {
       return everyone;
+    },
+    get tbTyped() {
+      return tbTyped;
     },
     get askTyped() {
       return askTyped;
@@ -7574,6 +7624,9 @@
           if (a) award(sign, [id], amount ?? a.value ?? 0, true, amount == null || amount === a.value);
         }}
         onaskjudgeall={askJudgeAllNow() ? askJudgeAll : undefined}
+        {tbTyped}
+        ontbjudge={(id, sign) => (sign > 0 ? tiebreakWin(1, [id]) : award(-1, [id], 0, true, true))}
+        ontbjudgeall={tbJudgeAllNow() ? tbJudgeAll : undefined}
         {choicesNote}
         onanswerjudgeall={() => (judgeAll(), answersJudged())}
         onanswerwall={answerWallSet}
