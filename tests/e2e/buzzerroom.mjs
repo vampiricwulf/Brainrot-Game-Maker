@@ -730,13 +730,18 @@ try {
   await kim.keyboard.press('Enter');
   const answer = await host.wait((m) => m.t === 'answer' && m.id === 'ka' && m.seatId === 'k', 'Kim’s answer');
   assert(answer.text === 'Blue Nile' && (await kimBuzzes()) === n, 'typed and sent with Enter ("Blue Nile": its space typed, no buzz)');
-  // Kim's in, Bob and Cat aren't yet: her phone says whom the answers still wait on (names only); none once they lock.
-  setState({ answers: { id: 'ka', open: true, seats: [{ id: 'k', got: 1 }, { id: 'b' }, { id: 'c' }] } });
-  await kim.locator('#answer-wait').getByText('Waiting on Bob & Cat…').waitFor();
-  setState({ answers: { id: 'ka', open: true, seats: [{ id: 'k', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }] } });
-  await kim.locator('#answer-wait').getByText('Waiting on Cat…').waitFor();
-  setState({ answers: { id: 'ka', open: false, seats: [{ id: 'k', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }] } });
-  await kim.locator('#answer-wait').waitFor({ state: 'hidden' });
+  // Kim's in, Ann and Cat aren't yet: her phone says whom the answers still wait on (names only); none once they lock.
+  // Not Bob: no phone holds his seat (the host took his off), so he answers out loud and never sends one. The line's
+  // room is kept, empty or not, so it coming and going moves nothing.
+  const waitBox = async () => JSON.stringify(Object.values((await kim.locator('#answer-wait').boundingBox()) ?? {}).map(Math.round));
+  const waitRoom = await waitBox();
+  setState({ answers: { id: 'ka', open: true, seats: [{ id: 'k', got: 1 }, { id: 'a' }, { id: 'b' }, { id: 'c' }] } });
+  await kim.locator('#answer-wait').getByText('Waiting on Ann & Cat…', { exact: true }).waitFor();
+  assert((await waitBox()) === waitRoom, 'the waiting line takes the room kept for it: nothing moves as it comes');
+  setState({ answers: { id: 'ka', open: true, seats: [{ id: 'k', got: 1 }, { id: 'a', got: 2 }, { id: 'b' }, { id: 'c' }] } });
+  await kim.locator('#answer-wait').getByText('Waiting on Cat…', { exact: true }).waitFor();
+  setState({ answers: { id: 'ka', open: false, seats: [{ id: 'k', got: 1 }, { id: 'a', got: 2 }, { id: 'b' }, { id: 'c' }] } });
+  await until(async () => (await kim.locator('#answer-wait').textContent()) === '', { what: 'no waiting line once the answers lock' });
   setState({ answers: null, clue: null });
   await big(kim).getByText('Kim').waitFor();
 

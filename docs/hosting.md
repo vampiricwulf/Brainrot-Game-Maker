@@ -509,7 +509,7 @@ they stand ("2nd of 3 · $400 behind", from the scores on stream; all game, the 
 "Ann · $400 · 2nd of 3"). In a Final, once a player's wager is in their phone
 says whom the question still waits on ("Waiting on Cat…", names only), and the last one missing is told "Everyone's
 waiting on your wager". In a Final they type their answer too, and once their answer is in (there or on a ✍ clue, not
-multiple choice) their phone says whom the answers still wait on, the same way. Once you judge it in the reveals their phone says
+multiple choice) their phone says whom the answers still wait on, the same way (only players with a phone: not one who answers out loud). Once you judge it in the reveals their phone says
 how it went ("✔ Right! +$1,200"). The same line, in green or red, shows on a ✍ clue's phones as you judge each answer,
 and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"); an Undo takes it off the
 phone again. After 🏅 Rank each placed player's phone says where they came ("🥈 2nd place · +$3"), off a clue too, until

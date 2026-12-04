@@ -1785,8 +1785,8 @@ there.
    👁 Reveal answer count them one way (phoneAnswers, as a ✍ clue's do): those with a phone here, the rest answering out
    loud, “1 of 2 phones answered · Player 3 answers out loud” (teams: “teams”). With its seat's answer in, a phone
    names whom the answers still wait on, as for the wagers (“Waiting on Bob & Cat…”, names only, by what the host has
-   had: PhoneAnswer.waiting), a ✍ clue's too; not with multiple choice. With multiple choice (under the
-   switch in its editor, as a ✍ clue's) they tap one instead, the choices show on stream under the question (the right
+   had: PhoneAnswer.waiting; only those with a phone, not one answering out loud), a ✍ clue's too; not with multiple
+   choice. With multiple choice (under the switch in its editor, as a ✍ clue's) they tap one instead, the choices show on stream under the question (the right
    one lit with the answer), and each reveal says whether a pick is the one marked ✔ Right. Unticked, the choices are
    kept but unused: the editor shows them dimmed and out of reach, with a line saying to tick ✍ to use them.
 3. Answer reveal. With phone buzzers, from here on (through the reveals) every phone shows the answer's words under

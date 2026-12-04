@@ -1246,6 +1246,11 @@ html:has(#s-buzz:not([hidden])) {
   line-height: 1.25;
   min-height: 2.5em;
 }
+/* And one for "Waiting on Bob & Cat…" under them, kept while the box is up, so it coming and going moves nothing. */
+#answer-wait {
+  line-height: 1.25;
+  min-height: 1.25em;
+}
 /*
  * A short screen, a question too long to fit even at its smallest size (main.ts refitClue: `squeezed`): no room kept
  * for why an answer wasn't taken (the line between the box and Send answer), so the question shows more of itself
@@ -1359,6 +1364,7 @@ html:has(#s-buzz:not([hidden])) {
   #answer-label,
   #answer-sub,
   #answer-state,
+  #answer-wait,
   #wager-info {
     font-size: 13px;
     line-height: 1.25;

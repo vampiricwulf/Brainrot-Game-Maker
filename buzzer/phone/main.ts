@@ -1218,7 +1218,7 @@ const rectOf = (el: Element): DOMRect | null => (el.getClientRects().length ? el
 
 /** The answer box's last line: Send, or "📨 Sent: …" under it ("Type an answer first." is over Send). */
 const answerLast = (): HTMLElement =>
-  ['answer-state', 'answer-err']
+  ['answer-state', 'answer-err', 'answer-wait']
     .map((id) => $(id))
     .filter((el) => el.textContent?.trim())
     .reduce((last, el) => ((rectOf(el)?.bottom ?? 0) > (rectOf(last)?.bottom ?? 0) ? el : last), $('answer-send'));
@@ -1270,12 +1270,13 @@ function clueRoom(sec: HTMLElement, kbd: boolean): number {
   // kept for them (their min-height) whatever they say now, so a tap or a keystroke never fits the question again and
   // moves the box. What they take is their height and margins: a squeezed question's red line is drawn in the gaps
   // between the box and Send answer, taking none.)
-  const notes = !$('answer-form').hidden ? ['answer-state', 'answer-err'] : !$('wager-form').hidden ? ['wager-state', 'wager-err'] : [];
+  const notes = !$('answer-form').hidden ? ['answer-state', 'answer-err', 'answer-wait'] : !$('wager-form').hidden ? ['wager-state', 'wager-err'] : [];
   const takes = (el: HTMLElement): number => {
     const s = getComputedStyle(el);
     return el.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom) - parseFloat(s.minHeight);
   };
-  const extra = keep.includes($('me')) ? notes.reduce((n, id) => n + Math.max(0, takes($(id))), 0) : 0;
+  // (One not drawn, the waiting line with choices up, takes nothing: not its margins either.)
+  const extra = keep.includes($('me')) ? notes.reduce((n, id) => n + Math.max(0, rectOf($(id)) ? takes($(id)) : 0), 0) : 0;
   const below = Math.max(c.bottom, ...keep.map((el) => rectOf(el)?.bottom ?? c.bottom)) - c.bottom - extra;
   return free - (c.top - side.top) - below;
 }
@@ -2932,10 +2933,12 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
   const state = answerState(a, team);
   drawState('answer-state', state, answerSending, answerAgain);
   // Whom the answer still waits on, once this seat's is in (as the Final's wagers say it): on a line of its own under
-  // what's in, so nothing over it moves. (Not with choices: the buttons keep their place, with the two lines under them.)
+  // what's in, kept (its min-height) while the box is up, empty or not, so it coming and going moves nothing and the
+  // question's fit already counts it. (Not with choices: the buttons keep their place, with the two lines under them.
+  // Choices are part of the fit's key, so the question fits again as the line goes or comes back.)
   const waits = choices ? '' : waitingLine({ waiting: a.waiting }, team);
   if ($('answer-wait').textContent !== waits) $('answer-wait').textContent = waits;
-  $('answer-wait').hidden = !waits;
+  $('answer-wait').hidden = choices;
   // Green for what's in and shown; plain for "not shown here".
   $('answer-state').classList.toggle('plain-note', !!a.hidden && !a.text);
   $('answer-err').textContent = answerErr;

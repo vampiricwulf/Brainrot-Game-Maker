@@ -27,7 +27,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game (c5684f00).
 - Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
 - 📱 A phone's line under the name says where the player stands all game, from the scores on stream: **Ann · $400 · 2nd of 6** ("tied for 1st of 3"); before the game starts it shows only the name and score (needs the buzzer server deployed again) (8b707db6).
-- 📱 Once a player's ✍ or Final answer is in, their phone says whom it still waits on ("Waiting on Bob & Cat…"), as the Final's wagers do (needs the buzzer server deployed again) (0e0cfc12).
+- 📱 Once a player's ✍ or Final answer is in, their phone says whom it still waits on ("Waiting on Bob & Cat…"), as the Final's wagers do: only players with a phone, not one who answers out loud, on a line of its own so nothing moves as it comes and goes (needs the buzzer server deployed again) (0e0cfc12).
 
 ### Changed
 

@@ -2226,6 +2226,8 @@ describe('answers (everyone answers on their phone)', () => {
     };
     const ann = join('ann', 'a', 'Ann');
     const al = join('al', 'a', 'Al');
+    // (Blue has a phone too: their answer is what Red's wait on.)
+    join('bo', 'b', 'Bo');
     g.send({ t: 'state', state: st({ answers: ask() }) });
     g.t.now += 1000;
     ann.send({ t: 'answer', id: 'clue1', text: 'George Washington' });
@@ -2513,6 +2515,30 @@ describe('answers (everyone answers on their phone)', () => {
       expect(other.last('view')!.view.answer).toEqual({ id: 'clue1', open: true, mine: true, hidden: true, choices: four });
       expect(said(other.msgs())).not.toContain('"pick"');
     });
+  });
+
+  it('a phone’s answer box waits only on seats with a phone (one answering out loud never sends)', () => {
+    const g = setup();
+    g.room.hostOpen();
+    g.send({ t: 'state', state: state({ answers: ask({ seats: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }) }) });
+    const [pa, pb] = ['pa', 'pb'].map((c, i) => {
+      const p = g.phone(c);
+      p.send({ t: 'join', seatId: seats[i].id });
+      return p;
+    });
+    // Cat has no phone: Ann's in, she waits on Bob alone.
+    pa.send({ t: 'answer', id: 'clue1', text: 'Saturn' });
+    expect(pa.last('view')!.view.answer).toMatchObject({ waiting: ['Bob'] });
+    // Bob's phone drops for a moment: his seat is still taken, still waited on.
+    g.room.phoneClose('pb');
+    expect(pa.last('view')!.view.answer).toMatchObject({ waiting: ['Bob'] });
+    // Back, and his answer in (the host has both): nobody left to wait on, though Cat's isn't in.
+    const back = g.phone('pb2');
+    back.send({ t: 'join', seatId: 'b', token: pb.last('joined')!.token });
+    back.send({ t: 'answer', id: 'clue1', text: 'Jupiter' });
+    g.send({ t: 'state', state: state({ answers: ask({ seats: [{ id: 'a', got: 1 }, { id: 'b', got: 1 }, { id: 'c' }] }) }) });
+    expect(pa.last('view')!.view.answer).not.toHaveProperty('waiting');
+    expect(back.last('view')!.view.answer).not.toHaveProperty('waiting');
   });
 
   it("a seat taken after its answer was sent doesn't show it", () => {

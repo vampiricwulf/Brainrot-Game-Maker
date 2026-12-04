@@ -639,8 +639,8 @@ export interface PhoneAnswer {
   auto?: AutoSent;
   /**
    * Added later (the room adds it): the answers open, this seat's in: the others in the round whose answer the host
-   * hasn't had yet (names only, in the round's order, from AnswerAsk's `got`), whom the answer waits on. Not with
-   * choices.
+   * hasn't had yet (names only, in the round's order, from AnswerAsk's `got`), whom the answer waits on. Only seats
+   * with a phone (a player who answers out loud never sends one). Not with choices.
    */
   waiting?: string[];
 }
@@ -836,6 +836,8 @@ export interface MemberRef {
  * began, so it isn't told the wager the host has (the room passes only what it sent itself as `sent`). `answerHidden`:
  * the same for answers: the seat has one this phone isn't shown (the room leaves it out of `answer`). `cards`: the cards
  * this phone gets and how many it is late for (the room picks them: only those sent to it, see room.ts cardsFor).
+ * `phoned`: the seats with a phone (taken, or with an answer in): only they can be waited on for an answer (left out:
+ * every seat in the round).
  */
 export function phoneView(
   s: HostState,
@@ -847,6 +849,7 @@ export function phoneView(
   answer?: SentAnswer | null,
   answerHidden = false,
   cards?: PhoneView['cards'] | null,
+  phoned?: ReadonlySet<string> | null,
 ): PhoneView {
   const seat = seatId ? s.seats.find((x) => x.id === seatId) : undefined;
   const a = s.phase === 'answering' && s.answering ? s.seats.find((x) => x.id === s.answering) : undefined;
@@ -887,7 +890,7 @@ export function phoneView(
     ...wagerView(s, seatId, me, sent, late),
     ...finalView(s, seat?.id),
     ...(s.colorPick && seat && !s.teams ? { colorPick: { taken: s.seats.filter((x) => x.id !== seat.id).map((x) => x.color.toLowerCase()) } } : {}),
-    ...answerView(s, seat?.id, me, answer, answerHidden),
+    ...answerView(s, seat?.id, me, answer, answerHidden, phoned),
     ...(seat && cards && (cards.list.length || cards.late) ? { cards } : {}),
     ...(s.locked ? { locked: true as const } : {}),
     ...(seat && s.verdicts?.[seat.id] ? { verdict: { ...s.verdicts[seat.id] } } : {}),
@@ -913,17 +916,25 @@ function rankView(s: HostState, seatId: string | undefined): Pick<PhoneView, 'ra
 }
 
 /** The answers part of a phone's view: its own seat's words only. */
-function answerView(s: HostState, seatId: string | undefined, me?: MemberRef | null, sent?: SentAnswer | null, hidden = false): Pick<PhoneView, 'answer'> {
+function answerView(
+  s: HostState,
+  seatId: string | undefined,
+  me?: MemberRef | null,
+  sent?: SentAnswer | null,
+  hidden = false,
+  phoned?: ReadonlySet<string> | null,
+): Pick<PhoneView, 'answer'> {
   const a = s.answers;
   if (!a || !seatId) return {};
   const seat = a.seats.find((x) => x.id === seatId);
   const mine = !!seat;
   // (This seat's answer in, the answers open: whom they still wait on, names only, as the Final's wagers say. Not by
-  // the words: by whether the host has had each seat's, or judged it. Not with choices: the phone keeps its buttons.)
+  // the words: by whether the host has had each seat's, or judged it. Not with choices: the phone keeps its buttons.
+  // Only seats with a phone: one that answers out loud never sends, so it would never clear.)
   const waiting =
     a.open && seat && !seat.closed && !a.choices?.length && (!!sent || hidden || !!seat.got)
       ? a.seats
-          .filter((x) => x.id !== seatId && !x.got && !x.closed)
+          .filter((x) => x.id !== seatId && !x.got && !x.closed && (!phoned || phoned.has(x.id)))
           .map((x) => s.seats.find((y) => y.id === x.id)?.name ?? '')
           .filter(Boolean)
       : [];

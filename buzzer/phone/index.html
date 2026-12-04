@@ -140,7 +140,8 @@
           <p id="answer-keys" class="note desk">Enter sends · Shift+Enter for a new line</p>
           <p id="answer-state" class="note"></p>
           <!-- This seat's answer in: whom the answer still waits on ("Waiting on Bob & Cat…", names only). -->
-          <p id="answer-wait" class="note" hidden></p>
+          <!-- (Its line is kept while the box is up, empty or not: hidden only with choices.) -->
+          <p id="answer-wait" class="note"></p>
         </form>
         <button id="buzz" type="button"><span id="buzz-big"></span><span id="buzz-small"></span></button>
         <!-- An ordinary buzz-in clue: pass on it ("I won't buzz on this one"), or take the pass back (main.ts renderPass). -->

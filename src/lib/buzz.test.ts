@@ -680,6 +680,12 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(phoneView({ ...one, answers: { ...one.answers, choices: four } }, 'a').answer).not.toHaveProperty('waiting');
     expect(phoneView(ask([{ id: 'a', got: 1 }, { id: 'b' }], false), 'a').answer).not.toHaveProperty('waiting');
     expect(phoneView(ask([{ id: 'a', got: 1 }, { id: 'b' }]), 'c').answer).not.toHaveProperty('waiting');
+    // Cy has no phone (she answers out loud, never sends): only the seats with one are waited on (the room passes them).
+    const phoned = new Set(['a', 'b']);
+    const by = (x: typeof one, id: string) => phoneView(x, id, null, null, null, false, null, false, null, phoned).answer;
+    expect(by(one, 'a')).toMatchObject({ waiting: ['Bo'] });
+    expect(by(ask([{ id: 'a', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }]), 'a')).not.toHaveProperty('waiting');
+    expect(by(ask([{ id: 'a', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }]), 'b')).not.toHaveProperty('waiting');
   });
 
   it('game over after a tiebreaker: the room is told who won it, so the phones rank as the end screen does', () => {

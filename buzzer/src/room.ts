@@ -2019,6 +2019,11 @@ export class Room {
       ...(teams ? { teams: true } : {}),
     } satisfies RoomToPhone);
     const by = teams ? this.answeringBy() : null;
+    /**
+     * Seats with a phone (taken: also while their phone is away for a moment; teams: with a member; or whose answer is
+     * in): the only ones a phone's answer box says it still waits on (a player answering out loud never sends).
+     */
+    const phoned = new Set([...Object.keys(this.s.tokens), ...members.map(([, m]) => m.seatId), ...Object.keys(this.s.answers?.seats ?? {})]);
     /** The phones here now that a current card was sent to but that are late for it (a new phone for the seat…). */
     const cardsLate: CardLate[] = [];
     for (const p of this.phones.values()) {
@@ -2064,7 +2069,7 @@ export class Room {
             cardsLate.push({ id, seatId: p.seatId, ...(me ? { member: me.id, by: me.name } : {}) });
         const pass = this.passView(p);
         const view = {
-          ...phoneView(st, p.seatId, me, by, sent, late, typed, ansHidden, cards),
+          ...phoneView(st, p.seatId, me, by, sent, late, typed, ansHidden, cards, phoned),
           hostHere: this.hostHere,
           ...(canQueue ? { canQueue: true } : {}),
           ...(pass ? { pass } : {}),
