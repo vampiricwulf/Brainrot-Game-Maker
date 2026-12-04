@@ -1058,7 +1058,7 @@ try {
   await page.locator('.bh .ord .nm', { hasText: 'Bob' }).click();
   await page.keyboard.press('Escape');
   await page.getByLabel('Steps').fill('1');
-  await page.getByRole('button', { name: /^◀ Back/ }).click();
+  await page.getByRole('button', { name: /^⤺ Move back/ }).click();
   assert((await toast()) === 'Bob: Landed on Fork', `moving back retraces the way (${await toast()})`);
   await page.getByLabel('Steps').fill('2');
   await page.keyboard.press('Enter');
