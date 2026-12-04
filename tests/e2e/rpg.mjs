@@ -792,6 +792,9 @@ async function bigWorld() {
       (await popBox.getByRole('button', { name: '👁 Reveal answer' }).count()) === 0,
     'a question pop-up: the blue button is 👁 Reveal answer, and its box has ✕ Close but no copy of the reveal',
   );
+  // Its box says what asked it (it said 🖼️ Question), and what it's worth.
+  const popHead = await popBox.locator('b').first().innerText();
+  assert(popHead === '❓ Riddle cat: question', `the pop-up's box head says what asked it (${popHead})`);
   await host.keyboard.press('r');
   await aud.waitForFunction(() => document.body.innerText.includes('A piano'));
   assert(/answer \(on screen\)/i.test(await hostInfo.innerText()), 'revealed, the host’s column says the answer is on screen');
@@ -804,6 +807,12 @@ async function bigWorld() {
   // after: the rest goes on from the scores as they were.)
   await host.keyboard.press('2');
   await hostPanelIn(host).locator('[data-award-row] input').fill('100');
+  // (One player at its worth: judged as on a clue, ✘ Wrong.)
+  const takeWords = (await takeButtonIn(hostPanelIn(host)).innerText()).replace(/\s+/g, ' ').trim();
+  assert(
+    takeWords.startsWith('✘ Wrong') && takeWords.includes('Bob') && takeWords.includes('100'),
+    `at its worth the red button judges: ✘ Wrong Bob −$100 (${takeWords})`,
+  );
   await takeButtonIn(hostPanelIn(host)).click();
   const qPop = aud.locator('.pop', { hasText: 'Bob' }).last();
   await qPop.waitFor();

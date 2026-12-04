@@ -686,6 +686,32 @@ export function askedSlide(a: AskedQuestion): Slide {
 /** Its score-log tag and answer round's key: `ask:<id>`. */
 export const askTag = (a: Pick<AskedQuestion, 'id'>): string => `ask:${a.id}`;
 
+/**
+ * A score tag for a question that is no board tile: a question pop-up's (`ask:<id>`) or the tiebreaker's (`tb:<tbAt>`,
+ * an older save's `tb`). The 📜 Log changes its ✔ / ✘ (logMark) but never offers ↩ Put back on the board for it.
+ */
+export const offBoardTag = (clueId: string | undefined): boolean => !!clueId && (clueId === 'tb' || clueId.startsWith('ask:') || clueId.startsWith('tb:'));
+
+/**
+ * The mark the 📜 Log's Change to ✔ / ✘ switches on score event `e` (switchPast): a tile's, a question pop-up's or the
+ * tiebreaker's, as clueMarks has it since then; none for points given with no question (no tag) or a Final's.
+ */
+export function logMark(session: Session, e: ScoreEvent): { right: boolean; delta: number; stake?: number } | undefined {
+  return e.clueId && !e.clueId.startsWith('final:') ? clueMarks(session, e.clueId, e.ts)[e.playerId] : undefined;
+}
+
+/** A question pop-up's box head, "❓ Riddle cat: question" (in one window, a secret's words: "❓ ? (secret): question"). */
+export const askedHead = (a: Pick<AskedQuestion, 'from' | 'quiet'>, dual: boolean): string => `❓ ${dual ? a.from : (a.quiet ?? a.from)}: question`;
+
+/**
+ * A question pop-up's points in the 📜 Log: "Riddle cat · question", and, when what asked it is a secret in one window
+ * (`quiet`), the words said there ("? (secret) · question", ScoreEvent.quiet).
+ */
+export function askedReason(a: Pick<AskedQuestion, 'from' | 'quiet'>): { reason: string; quiet?: string } {
+  const reason = `${a.from} · question`;
+  return a.quiet && a.quiet !== a.from ? { reason, quiet: `${a.quiet} · question` } : { reason };
+}
+
 /** The clue whose question slides are being stepped through: the open clue, the Final's question, or the tiebreaker. */
 function slidesOnShow(session: Session, game: Game): Pick<Clue, 'questionSlide' | 'extraSlides'> | undefined {
   if (session.phase === 'tiebreaker') return game.tiebreaker;
@@ -766,6 +792,8 @@ export function toggleReveal(session: Session): void {
  * folded until a player is picked.
  */
 export function awardOpen(session: Session): boolean {
+  // (A question pop-up is judged wherever it's up.)
+  if (askedUp(session)) return true;
   if (session.phase === 'clue') return !ownPlayers(session)?.setup;
   return session.phase === 'board' || session.phase === 'slides' || session.phase === 'rpg' || session.phase === 'boardgame' || session.phase === 'tiebreaker';
 }
@@ -938,6 +966,8 @@ export function switchPast(session: Session, game: Game, id: Id, notes?: string[
   const amount = lostRace ? raceShare(session, game, e.playerId) : Math.abs(mark.delta) || (mark.stake ?? 0);
   // (🎁 Its reward once whatever opening it was in: a second ＋ Award switched ✘ and back is no second reward.)
   const events = switchVerdict(session, game, e.playerId, e.clueId, e.ts, !mark.right, amount, e.reason, undefined, round, 0, notes);
+  // (Its words in one window too: a question pop-up's from a secret space.)
+  if (e.quiet) for (const x of events ?? []) x.quiet = e.quiet;
   if (events?.length && lostRace && rivalPart(s!) === 'guesser' && awardMovesPicker(game, session.currentRound) && session.currentPickerId !== e.playerId) {
     events[0].picker = { was: session.currentPickerId, now: e.playerId };
     session.currentPickerId = e.playerId;

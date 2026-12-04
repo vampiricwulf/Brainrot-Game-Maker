@@ -1,11 +1,12 @@
 <!--
-  The question pop-up's box (Session.asked, an "❓ Ask a question" button's question): what it's worth, 🙈 Hide answer
+  The question pop-up's box (Session.asked, an "❓ Ask a question" button's question), "❓ Riddle cat: question": what it's worth, 🙈 Hide answer
   once it's up, and ✕ Close before it (the question goes, its answer unseen). Its 👁 Reveal answer, then Next ▶, is the
   blue button's. A tool opened over it has its own box (ToolsControls); this one shows again once that's put away.
 -->
 <script lang="ts">
   import type { AskedQuestion, Game, Session } from '../../lib/model';
   import { oneShot } from '../../lib/oneshot';
+  import { askedHead } from '../../lib/session';
   import { VERBS } from './verbs';
   import CardOffers from './CardOffers.svelte';
 
@@ -14,7 +15,7 @@
 
 <div class="tc" data-tool-controls data-asked>
   <div class="row">
-    <b>🖼️ Question</b>
+    <b>{askedHead(asked, dual)}</b>
     {#if asked.value}<span class="muted small">worth {asked.value}</span>{/if}
     <!-- (Its 👁 Reveal answer is the blue button's.) -->
     {#if asked.revealed}<button onclick={() => (asked.revealed = false)} title="R">🙈 Hide answer</button>{/if}

@@ -3,7 +3,7 @@
 import type { Pop } from '../lib/live';
 import { compactPoints, formatPoints, wordSymbol, type Game, type Gain, type Id, type Player, type ScoreEvent, type Session } from '../lib/model';
 import { rewardFields, rewardParts } from '../lib/rewards';
-import { currentClueInfo, nameList, partnerSteal } from '../lib/session';
+import { askedUp, currentClueInfo, nameList, partnerSteal } from '../lib/session';
 import { medal, ordinal } from '../lib/rank';
 import { barFields, type PlateThing } from '../lib/toolset';
 import { shownStats, STAGE_VIEWER } from '../lib/visibility';
@@ -18,10 +18,14 @@ export function pressIds(session: Session, selected: Id[]): Id[] {
  * What Enter / Shift+Enter and the green and red buttons do. 'verdict' (✔ Right / ✘ Wrong): one player on an open clue
  * at its value (or a Daily Double's question at the wager), not a partner clue unless it's a steal: the ✔ / ✘ their chip
  * gives, so the other one switches their verdict. 'add' (＋ Give / − Take): everything else (another amount, several
- * players, no clue open), on top.
+ * players, no clue open), on top. A question pop-up up (Session.asked) is judged as a clue is, at its worth.
  */
 export function awardJob(session: Session, game: Game, ids: Id[], amount: number | null): 'verdict' | 'add' {
-  if (session.phase !== 'clue' || ids.length !== 1) return 'add';
+  if (ids.length !== 1) return 'add';
+  // A question pop-up, wherever it's up: one player at its worth (one with no worth takes an amount: ＋ Give).
+  const asked = askedUp(session);
+  if (asked) return asked.value && (amount ?? asked.value) === asked.value ? 'verdict' : 'add';
+  if (session.phase !== 'clue') return 'add';
   const info = currentClueInfo(session, game);
   const partner = info && session.partner?.clue === info.clue.id ? session.partner : null;
   const quick = session.dd?.stage === 'question' ? (session.dd.wager ?? 0) : (info?.value ?? 0);

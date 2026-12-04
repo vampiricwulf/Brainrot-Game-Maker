@@ -2,7 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { newGame, textSlide, type Action } from './model';
 import { newLive } from './live';
 import { runAction } from './actions';
-import { askedSlide, askedSlides, askedUp, forViewers, migrateSession, newSession } from './session';
+import {
+  applyScore,
+  askedHead,
+  askedReason,
+  askedSlide,
+  askedSlides,
+  askedUp,
+  askTag,
+  awardOpen,
+  clueMarks,
+  forViewers,
+  logMark,
+  logZero,
+  migrateSession,
+  newSession,
+  offBoardTag,
+  score,
+  switchPast,
+  switchVerdict,
+} from './session';
 import { redoAction, undoAction } from './toolset';
 
 type Q = Extract<Action, { do: 'question' }>;
@@ -95,5 +114,70 @@ describe('a question pop-up (Session.asked)', () => {
     (ctx.session as unknown as { asked: unknown }).asked = { id: 3 };
     migrateSession(ctx.session, ctx.game);
     expect('asked' in ctx.session).toBe(false);
+  });
+});
+
+describe('a question pop-up is judged like a clue (D4)', () => {
+  it('its box head and its points’ words say what asked it, a secret quietly in one window', () => {
+    expect(askedHead({ from: 'Riddle cat' }, false)).toBe('❓ Riddle cat: question');
+    expect(askedHead({ from: 'Space 5', quiet: '? (secret)' }, false)).toBe('❓ ? (secret): question');
+    expect(askedHead({ from: 'Space 5', quiet: '? (secret)' }, true)).toBe('❓ Space 5: question');
+    expect(askedReason({ from: 'Riddle cat' })).toEqual({ reason: 'Riddle cat · question' });
+    expect(askedReason({ from: 'Space 5', quiet: '? (secret)' })).toEqual({ reason: 'Space 5 · question', quiet: '? (secret) · question' });
+  });
+
+  it('the award row is up while it is, in any phase', () => {
+    const ctx = setup();
+    ctx.session.phase = 'final';
+    expect(awardOpen(ctx.session)).toBe(false);
+    runAction(ctx, riddle, 'Riddle cat: Ask the question');
+    expect(awardOpen(ctx.session)).toBe(true);
+  });
+
+  it('its points carry its tag: marks on it, a second ✔ switches, and the 📜 Log changes ✔ / ✘ (never puts a tile back)', () => {
+    const ctx = setup();
+    const { game, session } = ctx;
+    runAction(ctx, riddle, 'Riddle cat: Ask the question');
+    const a = askedUp(session)!;
+    const tag = askTag(a);
+    const { reason } = askedReason(a);
+    // Ann ✘ at its worth, then ✔: a switch (+100, not 0).
+    const wrong = applyScore(session, game, ['a'], -100, reason, tag);
+    expect(clueMarks(session, tag, a.at)).toEqual({ a: { right: false, delta: -100 } });
+    const right = switchVerdict(session, game, 'a', tag, a.at, true, 100, reason)!;
+    expect(right[0]).toMatchObject({ delta: 100, clueId: tag, reason: 'Riddle cat · question', switched: [wrong[0].id] });
+    expect(score(session, 'a')).toBe(100);
+    // (The same way again: no switch.)
+    expect(switchVerdict(session, game, 'a', tag, a.at, true, 100, reason)).toBeNull();
+    // Put away, the 📜 Log's Change to ✘ switches it back.
+    session.asked = null;
+    expect(logMark(session, right[0])).toEqual({ right: true, delta: 100 });
+    expect(switchPast(session, game, right[0].id)![0]).toMatchObject({ delta: -100, clueId: tag });
+    expect(score(session, 'a')).toBe(-100);
+    expect(offBoardTag(tag)).toBe(true);
+    expect(offBoardTag('some-tile')).toBe(false);
+    expect(offBoardTag(undefined)).toBe(false);
+  });
+
+  it('a secret’s quiet words stay on its points through a change in the 📜 Log', () => {
+    const ctx = setup();
+    const { game, session } = ctx;
+    const e = logZero(session, ['b'], 'Space 5 · question', 'ask:x', true)[0];
+    e.quiet = '? (secret) · question';
+    expect(switchPast(session, game, e.id)![0]).toMatchObject({ right: false, reason: 'Space 5 · question', quiet: '? (secret) · question' });
+  });
+
+  it('the tiebreaker’s tags (tb:<when>, an older save’s tb) are marks the 📜 Log changes, with no tile to put back', () => {
+    const ctx = setup();
+    const { game, session } = ctx;
+    for (const tag of ['tb:123', 'tb']) {
+      const e = logZero(session, ['a'], 'Tiebreaker', tag, true)[0];
+      expect(logMark(session, e)).toEqual({ right: true, delta: 0 });
+      expect(offBoardTag(tag)).toBe(true);
+      expect(switchPast(session, game, e.id)![0]).toMatchObject({ clueId: tag, right: false });
+    }
+    // (A Final's re-judges in its own rows: no mark here.)
+    const f = logZero(session, ['a'], 'Final', 'final:r1', true)[0];
+    expect(logMark(session, f)).toBeUndefined();
   });
 });

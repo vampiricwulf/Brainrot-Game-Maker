@@ -9,7 +9,7 @@
   import { formatPoints, roundName, type Game, type RollEvent, type ScoreEvent, type Session } from '../lib/model';
   import { ROUND_MODES } from '../lib/modes';
   import { ordinal } from '../lib/rank';
-  import { clueMarks, describeStep, giveTo, nameList, stepOf, switchChain, switchPast, toggleEvent, toggleStep } from '../lib/session';
+  import { describeStep, giveTo, logMark, nameList, offBoardTag, stepOf, switchChain, switchPast, toggleEvent, toggleStep } from '../lib/session';
   import { redoStepBlocker, scoreRows, timelineRows, type TimelineRow } from '../lib/timeline';
   import { settleGains, type Undone } from '../lib/toolset';
   import { panelViewer } from '../lib/visibility';
@@ -166,7 +166,8 @@
         hint: 'The same points, for the same clue',
       }));
     const e = live.length === 1 ? live[0] : null;
-    const mark = e?.clueId && !e.clueId.startsWith('final:') ? clueMarks(session, e.clueId, e.ts)[who] : undefined;
+    // (A tile's, a question pop-up's, the tiebreaker's.)
+    const mark = e ? logMark(session, e) : undefined;
     if (e && mark)
       out.push({
         label: `Change to ${mark.right ? '✘' : '✔'}`,
@@ -214,7 +215,8 @@
     if (row.kind === 'score') {
       groups.push(row.state === 'done' ? fixItems(row.events) : []);
       const last: MenuEntry[] = [];
-      if (row.clueId && onreopen)
+      // (A board tile's only: a question pop-up's or the tiebreaker's points have no tile to put back.)
+      if (row.clueId && onreopen && !offBoardTag(row.clueId))
         last.push({
           label: '↩ Put back on the board',
           onclick: () => onreopen(row.clueId!),

@@ -1579,6 +1579,8 @@ function popupItems(c: GoCtx, o: AskedQuestion): LeftItem[] {
   if (picked.length === 1) {
     const id = picked[0];
     const who = name(c, id);
+    // (At its worth: ✔ Right / ✘ Wrong, a verdict, as Enter's; another amount: ＋ Give / − Take.)
+    const verdict = !!o.value && a === o.value;
     return [
       {
         id: 'popup',
@@ -1587,20 +1589,20 @@ function popupItems(c: GoCtx, o: AskedQuestion): LeftItem[] {
         lost: 'no points',
         quick: [
           {
-            label: `${plus(who, pts, false)} and close it`,
+            label: `${plus(who, pts, verdict)} and close it`,
             enter: true,
             then: 'go',
             tone: 'good',
-            run: () => c.act.award(1, [id], a),
-            aria: `${plusAria(who, pts, false)}, then the question goes`,
+            run: () => c.act.award(1, [id], a, false, verdict),
+            aria: `${plusAria(who, pts, verdict)}, then the question goes`,
           },
           {
-            label: `${minus(c, who, pts)} and close it`,
+            label: `${minus(c, who, pts, verdict)} and close it`,
             key: '⇧⏎',
             then: 'go',
             tone: 'bad',
-            run: () => c.act.award(-1, [id], a),
-            aria: `${minusAria(c, who, pts)}, then the question goes`,
+            run: () => c.act.award(-1, [id], a, false, verdict),
+            aria: `${minusAria(c, who, pts, verdict)}, then the question goes`,
           },
         ],
       },

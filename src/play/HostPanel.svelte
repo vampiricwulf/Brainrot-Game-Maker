@@ -64,6 +64,7 @@
     answerless,
     usedTiles,
     askedUp,
+    askTag,
   } from '../lib/session';
   import { awardJob, pressIds } from './flow';
   import MediaControls from './MediaControls.svelte';
@@ -910,7 +911,9 @@
    * UP! after it was scored.)
    */
   const cancelBlocked = $derived.by(() => (!setup || (!!partner && Object.keys(marks).length > 0)) && !!info && clueScored(session, info.clue.id));
-  const quickValue = $derived(session.dd?.stage === 'question' ? (session.dd.wager ?? 0) : (info?.value ?? 0));
+  /** A question pop-up up now (Session.asked): judged as a clue is, at its worth, wherever it's up. */
+  const popQ = $derived(askedUp(session));
+  const quickValue = $derived(popQ ? (popQ.value ?? 0) : session.dd?.stage === 'question' ? (session.dd.wager ?? 0) : (info?.value ?? 0));
   /**
    * One window: a Daily Double wager its player sent from their phone stays hidden in this panel (viewers see it) until
    * Show wager, as it was in the wager box. Typing an amount over it makes it the host's, and shows it.
@@ -979,7 +982,7 @@
   /** The green one's tooltip: its key and what it does. */
   const awardTitle = $derived(
     job === 'verdict'
-      ? `Enter: ${pickedName} is right on this clue; the other one switches it`
+      ? `Enter: ${pickedName} is right on this ${popQ ? 'question' : 'clue'}; the other one switches it`
       : 'Enter: adds on top (to judge, the clue’s value and one player)',
   );
   /** The red one's: under Misses cost nothing, what it does now, and how to take points anyway. */
@@ -987,7 +990,7 @@
     missFree
       ? `Shift+Enter · Misses cost nothing: marks them wrong, ${formatPoints(0, sym)} (✎ Set the score… in their menu takes points)`
       : job === 'verdict'
-        ? `Shift+Enter: ${pickedName} is wrong on this clue; the other one switches it`
+        ? `Shift+Enter: ${pickedName} is wrong on this ${popQ ? 'question' : 'clue'}; the other one switches it`
         : 'Shift+Enter: takes it away',
   );
   /** What a quick ✘ takes from one player: their partner share, $0 when misses cost nothing, else the clue's value. */
@@ -1174,7 +1177,10 @@
   // How each player was marked on the open clue (✔ / ✘, or Award / Deduct): on their chip, and the same quick button
   // again isn't taken twice. Only since the clue opened (Play's markSince). (A partner clue knows when it opened, a
   // reload too.)
-  const marks = $derived(session.phase === 'clue' && info ? clueMarks(session, info.clue.id, partner?.at ?? markSince) : {});
+  // (A question pop-up's: its own, since it came up.)
+  const marks = $derived(
+    popQ ? clueMarks(session, askTag(popQ), popQ.at) : session.phase === 'clue' && info ? clueMarks(session, info.clue.id, partner?.at ?? markSince) : {},
+  );
   /** The open partner clue is judged: each of the two has a mark on it (an Undo takes that away again). */
   const partnerJudged = $derived(!!partner && partnerVerdict(partner, marks).judged);
   /**
@@ -1247,7 +1253,7 @@
    * anyone else (and on any other clue).
    */
   function quickShare(id: string, got: boolean): string | null {
-    if (!partner || !info) return null;
+    if (!partner || !info || popQ) return null;
     // (Misses cost nothing: a missed share takes nothing.)
     const rules = noLoss(partnerRules(info.clue), !got && missFree);
     // (Each for themselves: a ✔ on one of the others is them getting it, the others' share in full.)
@@ -1274,6 +1280,8 @@
   const quickFor = (id: string) =>
     game.settings.deductOnWrong &&
     session.phase === 'clue' &&
+    // (A question pop-up over the clue: judged from its menu and Enter, not the clue's buttons.)
+    !popQ &&
     !!info &&
     !toolOnly &&
     (session.dd?.stage !== 'question' || session.dd.playerId === id) &&
@@ -1434,6 +1442,23 @@
    * isn't theirs to judge, or the verdict they already have.
    */
   function verdictsFor(id: string): PlayerVerb[] {
+    // A question pop-up with a worth: ✔ Right / ✘ Wrong at it, first in each player's menu.
+    if (popQ) {
+      const p = session.players.find((x) => x.id === id);
+      if (!p || !popQ.value) return [];
+      const enter = selected.length === 1 && selected[0] === id && (amount ?? quickValue) === quickValue;
+      return verdictVerbs(p.name, {
+        kind: 'clue',
+        what: 'question',
+        gets: `+${formatPoints(popQ.value, sym)}`,
+        loses: missLoses(id),
+        marked: marks[id]?.right,
+        free: missFree,
+        enter,
+        right: () => onright(id),
+        wrong: () => onwrong(id),
+      }) as PlayerVerb[];
+    }
     if (session.phase !== 'clue' || !info || toolOnly || session.dd?.stage === 'splash' || partner?.stage === 'pick') return [];
     const p = session.players.find((x) => x.id === id);
     if (!p) return [];
@@ -1852,10 +1877,11 @@
                opening a clue never wraps the row and shrinks the stage, and ✔ / ✘ never move under the host's cursor. The
                mark and ✔ / ✘ are one group: on a window too narrow for the whole chip (a 320px phone) they fold under the
                name and score together, inside the panel, never split or past its edge. -->
-          {#if chipSlots || quickFor(p.id)}<span class="judge">
-              {#if chipSlots}
+          {#if chipSlots || quickFor(p.id) || (popQ && marks[p.id])}<span class="judge">
+              <!-- (A question pop-up's ✔ / ✘ too, once marked, in any round.) -->
+              {#if chipSlots || popQ}
                 {@const m = marks[p.id]}
-                {@const gone = !m && passedIds.includes(p.id)}
+                {@const gone = !m && !popQ && passedIds.includes(p.id)}
                 <!-- (Passed from their phone: "passed" in the mark's own place, so the chip keeps its width.) -->
                 <span class="mark" class:right={m?.right} class:wrong={m && !m.right} class:gone class:empty={!m && !gone} style:min-width="{markCh}ch">
                   {#if m}{m.right ? '✔' : '✘'}{m.delta ? ` ${m.delta > 0 ? '+' : ''}${formatPoints(m.delta, sym)}` : ''}{:else if gone}passed{/if}

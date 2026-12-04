@@ -163,6 +163,8 @@ export const RENAMED: [string, string][] = [
   ['When it lands', 'Buttons when it lands'],
   ['Host confirms as a card', 'Affects score'],
   ['⏱️ Start a countdown', '⏱️ Countdown'],
+  // (A question pop-up's box head: "❓ Riddle cat: question".)
+  ['❓ … question', '🖼️ Question'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

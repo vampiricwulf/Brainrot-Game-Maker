@@ -97,7 +97,10 @@
     stampNoReward,
     seatFirst,
     applyRank,
+    askedHead,
+    askedReason,
     askedUp,
+    askTag,
     askedSlide,
     askedSlides,
   } from '../lib/session';
@@ -1485,6 +1488,9 @@
   }
 
   function reasonNow(): string {
+    // (A question pop-up's points say what asked it: "Riddle cat · question".)
+    const ask = askedUp(session);
+    if (ask) return askedReason(ask).reason;
     if (session.phase === 'clue' && session.currentClue)
       return (
         clueReason(game, session.currentClue) +
@@ -1542,29 +1548,34 @@
     const free = !missCounts(sign, judged, missesFreeNow(game, session));
     // (🎁 What a switch to ✔ didn't give, as ✔ says it: "Bob has Mario: not given".)
     const notes: string[] = [];
+    // (A question pop-up: its marks are its own, since it came up, as a clue's are; a second ✔ / ✘ switches.)
+    const ask = askedUp(session);
     const switched =
-      verdict && ids.length === 1 && session.phase === 'clue' && info
-        ? switchVerdict(
-            session,
-            game,
-            ids[0],
-            info.clue.id,
-            partner?.at ?? markSince,
-            sign > 0,
-            zero ? 0 : amt!,
-            reasonNow(),
-            batch,
-            undefined,
-            undefined,
-            notes,
-          )
-        : null;
+      verdict && ids.length === 1 && ask
+        ? switchVerdict(session, game, ids[0], askTag(ask), ask.at, sign > 0, amt!, reasonNow(), batch, undefined, undefined, notes)
+        : verdict && ids.length === 1 && session.phase === 'clue' && info
+          ? switchVerdict(
+              session,
+              game,
+              ids[0],
+              info.clue.id,
+              partner?.at ?? markSince,
+              sign > 0,
+              zero ? 0 : amt!,
+              reasonNow(),
+              batch,
+              undefined,
+              undefined,
+              notes,
+            )
+          : null;
     if (notes.length) toast(notes.join(' · '), 3000);
     const events = switched ?? scoreInto(sign, ids, zero ? 0 : amt!, batch, free);
+    if (ask) quietAsked(ask, events);
     // 🎁 Right on a board clue: what the clue also gives (once each per opening; a switch gave it already).
     // (A partner clue's describer, either way: never theirs, even switched once it's closed.)
-    if (judged === 'right' && session.phase === 'clue' && info && !switched) giveRewards(events, partner?.at ?? markSince);
-    else if (session.phase === 'clue' && info) stampNoReward(session, events);
+    if (judged === 'right' && session.phase === 'clue' && info && !switched && !ask) giveRewards(events, partner?.at ?? markSince);
+    else if (session.phase === 'clue' && info && !ask) stampNoReward(session, events);
     if (events.length) playCue(app.live, game, sign > 0 ? 'right' : 'wrong');
     // A Daily Double's own player wrong: nobody else answers it, so its clock is done too (no TIME'S UP after).
     const ownMiss = sign < 0 && session.phase === 'clue' && session.dd?.stage === 'question' && ids.length === 1 && ids[0] === session.dd.playerId;
@@ -1613,6 +1624,17 @@
     // A quick ✔/✘ on someone else (a blurted answer) leaves whoever is answering with the turn.
     const still = buzzing && b?.answering && !ids.includes(b.answering) && app.live.buzz === b ? b.answering : null;
     selected = next ? [next] : still ? [still] : [];
+  }
+
+  /**
+   * A chip's or a player menu's ✔ / ✘: a question pop-up up (Session.asked) at its worth; a partner clue's share; else
+   * the clue's value (or the wager).
+   */
+  function quickVerdict(id: string, right: boolean): void {
+    const ask = askedUp(session);
+    if (ask) return award(right ? 1 : -1, [id], ask.value ?? 0, true, true);
+    if (partner) return partnerQuick(id, right);
+    award(right ? 1 : -1, [id], session.dd?.wager ?? info?.value ?? 0, true, true);
   }
 
   /**
@@ -1716,13 +1738,22 @@
    * Misses cost nothing (missCounts), logged as $0 with `amt` at stake, the player still wrong (and locked out).
    */
   function scoreInto(sign: 1 | -1, ids: string[], amt: number, batch: string, free = false): ScoreEvent[] {
-    if (!amt || (free && sign < 0)) return logZero(session, ids, reasonNow(), info?.clue.id, sign > 0, batch, free ? amt : undefined);
-    const events = applyScore(session, game, ids, sign * Math.abs(amt), reasonNow(), info?.clue.id, false, batch);
+    // (What it's for in the 📜 Log: the question pop-up up (`ask:<id>`), else the open clue.)
+    const ask = askedUp(session);
+    const tag = ask ? askTag(ask) : info?.clue.id;
+    if (!amt || (free && sign < 0)) return logZero(session, ids, reasonNow(), tag, sign > 0, batch, free ? amt : undefined);
+    const events = applyScore(session, game, ids, sign * Math.abs(amt), reasonNow(), tag, false, batch);
     if (sign < 0) {
       const missed = ids.filter((id) => !events.some((e) => e.playerId === id));
-      if (missed.length) events.push(...logZero(session, missed, reasonNow(), info?.clue.id, false, batch));
+      if (missed.length) events.push(...logZero(session, missed, reasonNow(), tag, false, batch));
     }
     return events;
+  }
+
+  /** A question pop-up's points from a secret in one window: the words said there (askedReason's `quiet`). */
+  function quietAsked(ask: AskedQuestion, events: ScoreEvent[]): void {
+    const quiet = askedReason(ask).quiet;
+    if (quiet) for (const e of events) e.quiet = quiet;
   }
 
   /** Who ✔ Judge all would mark now: a ✍ multiple-choice clue's answers locked, someone left to judge (else null). */
@@ -5207,7 +5238,7 @@
   /** A question pop-up (Session.asked): 👁 Reveal answer (R), and ✕ Close before it (Esc). Next ▶ is the blue button's. */
   function askedMoment(a: AskedQuestion): Moment {
     return {
-      heading: '🖼️ Question',
+      heading: askedHead(a, dual),
       steps: [{ id: 'reveal', label: a.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle }],
       exits: a.revealed
         ? []
@@ -7348,8 +7379,8 @@
         {pickerPending}
         {finishArmed}
         onaward={press}
-        onright={(id) => (partner ? partnerQuick(id, true) : award(1, [id], session.dd?.wager ?? info?.value ?? 0, true, true))}
-        onwrong={(id) => (partner ? partnerQuick(id, false) : award(-1, [id], session.dd?.wager ?? info?.value ?? 0, true, true))}
+        onright={(id) => quickVerdict(id, true)}
+        onwrong={(id) => quickVerdict(id, false)}
         onreveal={revealToggle}
         onslide={slideStep}
         onback={() => back()}

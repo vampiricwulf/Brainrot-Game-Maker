@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newId, type ScoreEvent, type Session, type StatField } from '../lib/model';
+import { newId, textSlide, type ScoreEvent, type Session, type StatField } from '../lib/model';
 import {
   applyRank,
   applyScore,
@@ -497,5 +497,23 @@ describe('what the green and red buttons do (awardJob, pressIds)', () => {
       s.phase = phase;
       expect(awardJob(s, g, ['c'], value), phase).toBe('add');
     }
+  });
+  it('a question pop-up up judges one player at its worth, in any round; one with no worth adds', () => {
+    const { g, s } = setup();
+    const q = { questionSlide: textSlide('Q'), answerSlide: textSlide('A') };
+    for (const phase of ['rpg', 'boardgame', 'board', 'slides'] as const) {
+      s.phase = phase;
+      s.asked = { id: 'p', at: 1, round: s.currentRound, from: 'Riddle cat', q, value: 300 };
+      expect(awardJob(s, g, ['a'], 300), phase).toBe('verdict');
+      expect(awardJob(s, g, ['a'], null), phase).toBe('verdict');
+      expect(awardJob(s, g, ['a'], 200), phase).toBe('add');
+      expect(awardJob(s, g, ['a', 'b'], 300), phase).toBe('add');
+      delete s.asked.value;
+      expect(awardJob(s, g, ['a'], null), phase).toBe('add');
+    }
+    // (Another round's is put away: nothing to judge.)
+    s.phase = 'rpg';
+    s.asked = { id: 'p', at: 1, round: s.currentRound + 1, from: 'Riddle cat', q, value: 300 };
+    expect(awardJob(s, g, ['a'], 300)).toBe('add');
   });
 });

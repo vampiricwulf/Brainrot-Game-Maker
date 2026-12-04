@@ -1342,14 +1342,19 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     const items = leftNow(c, next);
     expect([said(next), lines(items)]).toEqual([
       'Next ▶ · N',
-      [['loss: Ann is picked and has no points for this question.', '＋ Give Ann $200 and close it ⏎ · go', '− Take Ann $200 and close it [⇧⏎] · go']],
+      [['loss: Ann is picked and has no points for this question.', '✔ Right Ann $200 and close it ⏎ · go', '✘ Wrong Ann −$200 and close it [⇧⏎] · go']],
+    ]);
+    // (Another amount than its worth: ＋ Give / − Take, on top.)
+    const other = ctx(g, s, { live, selected: ['a'], amount: 300 });
+    expect(lines(leftNow(other, mainStep(other)!))).toEqual([
+      ['loss: Ann is picked and has no points for this question.', '＋ Give Ann $300 and close it ⏎ · go', '− Take Ann $300 and close it [⇧⏎] · go'],
     ]);
     expect([anywayLabel(open(next, items)), teachLine(open(next, items))]).toEqual([
       'Next anyway: no points',
       'Next time: Esc on the question goes on without asking · Shift+click on the blue button skips this',
     ]);
     items[0].quick[1].run();
-    expect(did).toEqual(['revealpopup', '-200 a']);
+    expect(did).toEqual(['revealpopup', '-200 a verdict']);
     // Points given since it came up: nothing left. Nobody picked, or a sign with no answer: nothing either.
     s.scoreLog.push({ id: 'e', playerId: 'a', delta: 200, reason: 'x', ts: 2000 });
     expect(leftNow(c, next)).toEqual([]);

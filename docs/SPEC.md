@@ -1214,7 +1214,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   `asked`, saved, so a reload keeps it: a layer of its own on the stage, drawn as a clue's slide is, moved down under the
   countdown's band; a tool opened over it goes over it and putting the tool away shows it again; one at a time, a second
   "Ask the question" says "A question is up: judge it, then Next ▶ or ✕ Close"; asking is one step, so `Ctrl+Z` takes it
-  away; leaving its round puts it away), over any other tool, the scores, a sheet
+  away; leaving its round puts it away; its box head is "❓ Riddle cat: question", in one window a secret space's "?
+  (secret)"; its players are judged as on a clue: its points are tagged `ask:<id>` with the reason "Riddle cat ·
+  question" in 📜 Log, so their chips show the ✔ / ✘ mark, a second ✔ or ✘ switches it, the green and red buttons, Enter
+  and each player's menu say ✔ Right / ✘ Wrong at its worth (＋ Give / − Take for another amount), and the 📜 Log's
+  Change to ✔ / ✘ works on them, with no ↩ Put back on the board), over any other tool, the scores, a sheet
   or a roll-off Next ▶, which only puts it away; the Final's Show question ▶, 👁 Reveal answer, Start player reveals ▶,
   Show their answer ▶ / Show their wager ▶ / Next player ▶ and 🏆 Results ▶ (or Next: <round> ▶), never greyed; the
   tiebreaker clue's slides, 👁 Reveal answer and ↩ Back to results; a board game's Next turn ▶, ◀ Previous turn quiet
@@ -1263,7 +1267,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   all / ▶ Start, the stage's menu, the check: bgops `runLanding`), and an Undo of what ran it takes the mark back) or “Before you go on” (a
   loss: a player picked or a Daily Double's player with no points, ✍ answers not judged, a partner clue not judged, at ▦
   Done; a wheel's or dice's score card not given, before it goes (one item per card); a question pop-up's player picked with no points, at
-  its Next ▶; the tiebreaker clue with nobody its winner while they're still tied, at ↩ Back to results or its row's
+  its Next ▶ (✔ Right Ann $100 and close it at its worth); the tiebreaker clue with nobody its winner while they're still tied, at ↩ Back to results or its row's
   skip: 🏆 Ann won ▶ results for each tied player, `Enter` on the one picked; a board game's question worth points that
   came up this turn with nobody given any, at Next turn ▶: ✔ Right Ann $200 ▶ next turn). A tool from the tools row never asks
   whether it spun. A Daily Double's who picked it and wager, and the Final's wagers, are typed, so they never open it:

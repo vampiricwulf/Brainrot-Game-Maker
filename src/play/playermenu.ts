@@ -246,6 +246,8 @@ const numberOf = (session: Pick<Session, 'players'>, id: string): string | undef
 export interface Verdict {
   /** The pair's words: a clue's ✔ Right / ✘ Wrong, a 🤝 partner clue's ✔ Got it / ✘ Missed, a steal's ✔ Stole it / ✘ Wrong. */
   kind: 'clue' | 'partner' | 'steal';
+  /** What's judged, in the hints: a clue (left out) or a question pop-up. */
+  what?: 'clue' | 'question';
   /** What each gives them ("+$400", "−$200", "$0", "+ the wager"); null when this clue isn't theirs to judge. */
   gets: string | null;
   loses: string | null;
@@ -265,7 +267,7 @@ export interface Verdict {
 export function verdictVerbs(name: string, v: Verdict): MenuEntry[] {
   const [yes, no] = v.kind === 'partner' ? ['✔ Got it', '✘ Missed'] : v.kind === 'steal' ? ['✔ Stole it', '✘ Wrong'] : ['✔ Right', '✘ Wrong'];
   if (v.gets === null || v.loses === null) {
-    const hint = v.why ?? `${name} isn’t answering this clue`;
+    const hint = v.why ?? `${name} isn’t answering this ${v.what ?? 'clue'}`;
     return [
       { label: yes, disabled: true, hint, onclick: v.right },
       { label: no, disabled: true, hint, onclick: v.wrong },
@@ -276,7 +278,7 @@ export function verdictVerbs(name: string, v: Verdict): MenuEntry[] {
       label: `${yes} ${v.gets}`,
       disabled: v.marked === true,
       ...(v.marked === true
-        ? { hint: `${name} is marked right on this clue (＋ Give adds more)` }
+        ? { hint: `${name} is marked right on this ${v.what ?? 'clue'} (＋ Give adds more)` }
         : v.marked === false
           ? { hint: `Changes ${name}’s ✘ to ✔ (the ✘ taken back)` }
           : {}),
@@ -287,7 +289,7 @@ export function verdictVerbs(name: string, v: Verdict): MenuEntry[] {
       label: `${no} ${v.loses}`,
       disabled: v.marked === false,
       ...(v.marked === false
-        ? { hint: `${name} is marked wrong on this clue (${v.free ? '✎ Set the score… takes points' : '− Take takes more'})` }
+        ? { hint: `${name} is marked wrong on this ${v.what ?? 'clue'} (${v.free ? '✎ Set the score… takes points' : '− Take takes more'})` }
         : v.marked === true
           ? { hint: `Changes ${name}’s ✔ to ✘ (the ✔ taken back)` }
           : {}),
