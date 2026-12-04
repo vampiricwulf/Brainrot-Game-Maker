@@ -57,6 +57,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
+- ⏱️ Start the countdown automatically now covers the tiebreaker and question pop-ups: in ⚖ Rules it reads **Start the countdown when a question shows**, with a line under it saying the Final always starts its own countdown and a partner clue starts it on 📤 Send and start. The tiebreaker has its own ⏱️ Countdown in the editor, and a question pop-up has the status line's ⏱️ Start (not on a slides round).
 - 💠 A token's or stat's **Shows** is **Everyone**, **🔒 Only its holder** or **🔒 Host only**, and its **On the plates** tick puts it on the plates in every round: under the score on a board, on each player's card in RPG and board game rounds (text and tags can be ticked too, for the cards). Saved games show what they showed: a round whose cards had other tokens keeps them as its own choice in ⚖ This round's rules; a game open in the editor across the update keeps its undo history when the update changes nothing else in it (309278db, 9afa5a0c).
 - **Nothing but the score** now covers RPG and board game rounds' cards too, except rounds that keep their own choice (309278db).
 - An older version of the app opening a game saved by this one shows names and scores only on RPG and board game rounds' cards (309278db).

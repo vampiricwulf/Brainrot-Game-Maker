@@ -43,7 +43,7 @@ video, audio or YouTube, arranged freely.
   sounds and theme stay in it.
 - **＋ Add tiebreaker (optional)**, at the end of the round list, adds a tiebreaker clue. Its page's **✍ Everyone
   answers** has the tied players type their answer on their phones, and can give it multiple choice (with no right
-  answer ticked, you pick the winner with 🏆).
+  answer ticked, you pick the winner with 🏆), and its **⏱️ Countdown** gives it seconds of its own.
 - The **Checklist** at the foot of the list on the left says what's left to do before ▶ Play (⚠, counted in its
   heading) and notes worth a look (ℹ). It stays in view however many rounds there are; click a line to go and fix it.
   Each round (and the tiebreaker) gets one line, naming two or three things ("Final Jeopardy!: no question, no

@@ -1170,7 +1170,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   needs-attention line, New players can ask, Players can pick their color on their phone (▸ Buzzer options' own, saved
   with the game, not with Teams), 🔒 Lock seats and ⚖ Rules ›, never a list of the players, whose phones are on
   their rows in 👥 Players; ⏱ Start and its
-  seconds box only where a countdown fits, a clue, the Final's wagers and question, the tiebreaker and a board game's turns,
+  seconds box only where a countdown fits (host/clock.ts `clockFits`), a clue, the Final's wagers and question, the
+  tiebreaker, a board game's turns and a question pop-up (never on a slides round, decision 11),
   and while a countdown is up: `T` and the stage menu's ⏱ Start the countdown start one anywhere), the players' score
   chips, the row of what this moment needs with the one main button (and its key) at its right, the tools with the
   round navigation (a played-out board keeps Next: <round> ▶'s room there, unseen: the blue button is it; while a
@@ -1829,7 +1830,11 @@ there.
      say). There's no 👁 Reveal answer anywhere (the flow row, the stage's menu, the check): after its last slide the
      blue button is ▦ Done ▶ board, and `R` only says "Nothing to reveal: this tile has no answer (▦ Done ▶ board when
      it's over)". Scoring works as on any clue.
-3. Optional timer starts automatically or manually. At 0: flash/shake + "TIME'S UP" banner, plus the optional user
+3. Optional timer starts automatically or manually: ⚖ Rules › Countdown's **Start the countdown when a question shows**
+   starts it as a clue opens, the tiebreaker opens or a question pop-up shows (`autoTimer`; actions.ts for the pop-up,
+   leaving a clue's countdown already running alone), at the question's own seconds, else `defaultTimerSeconds` (0:
+   none). A muted line under the tick says the two that start their own: "The Final always starts its own countdown; a
+   partner clue starts it on 📤 Send and start." At 0: flash/shake + "TIME'S UP" banner, plus the optional user
    audio `timesUpAudio`. Nothing else happens automatically: no auto-reveal and no auto-scoring (phones send words
    typed in a ✍ box and not sent, marked unfinished, which then count as in: see ✍ Everyone answers). A right answer or the
    answer going up stops it; a wrong one doesn't (someone else may answer), except from a Daily Double's player.

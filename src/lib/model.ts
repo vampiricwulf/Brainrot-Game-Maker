@@ -321,7 +321,7 @@ export interface GameSettings {
    */
   picker?: PickerPolicy;
   maxPlayers: number;
-  /** Start a clue's countdown automatically when it opens (if it has a timer). */
+  /** Start a question's countdown when it shows (a clue, the tiebreaker, a question pop-up; if it has a timer). */
   timerAutoStart: boolean;
   roundIntro: { titleCard: boolean; tileFill: boolean; categoryReveal: 'click' | 'auto' | 'off' };
   /**

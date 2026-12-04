@@ -92,6 +92,23 @@ describe('a question pop-up (Session.asked)', () => {
     expect(askedUp(ctx.session)).toMatchObject({ from: 'Space 5', quiet: '? (secret)', who: ['b'] });
   });
 
+  it('starts its countdown as it shows, under ⚖ Rules’ tick: its own seconds, else the game’s; 0 or the tick off: none', () => {
+    const ask = (q: Partial<Q>, settings: Partial<ReturnType<typeof newGame>['settings']>, running = false) => {
+      const ctx = setup();
+      Object.assign(ctx.game.settings, settings);
+      if (running) ctx.live.timer = { total: 45, startedAt: Date.now(), elapsed: 0, expired: false, start: 45 };
+      runAction(ctx, { ...riddle, ...q }, 'Riddle cat: Ask the question');
+      return ctx.live.timer?.total ?? null;
+    };
+    expect(ask({ timerSeconds: 20 }, { timerAutoStart: true, defaultTimerSeconds: 30 })).toBe(20);
+    expect(ask({}, { timerAutoStart: true, defaultTimerSeconds: 30 })).toBe(30);
+    expect(ask({ timerSeconds: 0 }, { timerAutoStart: true, defaultTimerSeconds: 30 })).toBeNull();
+    expect(ask({}, { timerAutoStart: true, defaultTimerSeconds: null })).toBeNull();
+    expect(ask({ timerSeconds: 20 }, { timerAutoStart: false, defaultTimerSeconds: 30 })).toBeNull();
+    // (A clue's countdown already running under it keeps going.)
+    expect(ask({ timerSeconds: 20 }, { timerAutoStart: true }, true)).toBe(45);
+  });
+
   it('asking is one step: Ctrl+Z takes it away, Ctrl+Y puts it back', () => {
     const ctx = setup();
     runAction(ctx, riddle, 'Riddle cat: Ask the question');

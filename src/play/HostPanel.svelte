@@ -113,6 +113,7 @@
   import { buzzerOn, remote, roomHasCards, roomMembers } from '../lib/remote.svelte';
   import { answerRoundId, buzzAnswerUp, teamsOn, tiebreakerRoundId, tiebreakOut } from '../lib/buzz';
   import { usableChoices } from '../lib/choices';
+  import { clockFits as fitsClock } from './host/clock';
   import { scoresWindow } from '../lib/sync.svelte';
   import { tileToolUp, timerRemaining, toolOverlay } from '../lib/live';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
@@ -646,26 +647,15 @@
   // At the end the chips stay (scores can still be fixed) but there's nothing to award.
   const showPlayers = $derived((scoring || session.phase === 'end') && session.phase !== 'rpg' && session.phase !== 'boardgame');
   // (A clue's own time from an older game can be anything typed: only whole seconds of at least 1 count.)
-  const clueSecs = $derived(Math.round(info?.clue.timerSeconds ?? 0));
+  // (A question pop-up's or the tiebreaker's own, when one is up.)
+  const clueSecs = $derived(Math.round((askedUp(session)?.q ?? (session.phase === 'tiebreaker' ? game.tiebreaker : info?.clue))?.timerSeconds ?? 0));
   const timerDefault = $derived(
-    session.phase === 'final'
+    session.phase === 'final' && !askedUp(session)
       ? currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30
       : (clueSecs >= 1 ? clueSecs : 0) || game.settings.defaultTimerSeconds || 30,
   );
-  /**
-   * Where a countdown fits, the status line has ⏱️ (Start, its seconds box): a clue (a Daily Double's, a partner clue's
-   * too), the Final's wagers (phones show the time over the wager box) and question, the tiebreaker and a board game's
-   * turns. Elsewhere (a round's title card, the board, a slides round, an RPG round, Game over) the line is for what to do
-   * next: T and the stage menu still start one, and while one is up its ⏱️ is there to pause or put it away.
-   */
-  const clockFits = $derived(
-    !!app.live.timer ||
-      (!session.intro &&
-        (session.phase === 'clue' ||
-          session.phase === 'tiebreaker' ||
-          session.phase === 'boardgame' ||
-          (session.phase === 'final' && (session.finalStep === 'wagers' || session.finalStep === 'question')))),
-  );
+  // (Where a countdown fits: host/clock.ts.)
+  const clockFits = $derived(fitsClock(session, !!app.live.timer));
   /** The countdown is running. */
   const clockRuns = $derived(!!app.live.timer && app.live.timer.startedAt !== null && !app.live.timer.expired);
   /**

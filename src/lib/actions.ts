@@ -497,6 +497,11 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       );
       // (It goes over whatever was on air: a wheel or dice it came from goes, as before.)
       if (live.overlay && live.overlay.kind !== 'scoreboard') live.overlay = null;
+      // ⚖ Rules' "Start the countdown when a question shows": its own seconds, else the game's (0: none). A clue's
+      // countdown already running under it keeps going.
+      const secs = parts.timerSeconds ?? game.settings.defaultTimerSeconds;
+      const running = live.timer && live.timer.startedAt !== null && !live.timer.expired;
+      if (game.settings.timerAutoStart && secs && secs > 0 && !running) startTimer(live, secs);
       return said;
     }
     case 'sound': {

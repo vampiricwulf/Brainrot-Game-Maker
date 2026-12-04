@@ -101,6 +101,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '🤫 Send a card… and 🤫 N cards out are one button, 🤫 Cards (· 2 out, orange when a phone missed one). Its box starts with ▸ Out now (2), folded, then Send a card; the 🪟 card window’s picker is in it, and while that window is open its button reads 🪟 Card window: Ann (it was 🪟 Cards: Ann). A 🤝 partner clue’s sent cards are in Out now too, under their tile. 🎭 Deal… stays its own button.',
     'A countdown button on an object, a board space or a token’s Spend reads ⏱️ Start 30 s (it was Countdown 30 s), as a wheel slice’s does; a slice’s or face’s ⏱️ Start is in its row of buttons, in its list’s order (it was beside Who was it for?).',
     'U on the tiebreaker: the tied players buzz on their phones (U, or the Buzzers open setting, opens only theirs; 0 resets them, O rolls among them, Shift+Enter marks one wrong). It was answered out loud.',
+    '⚖ Rules › Countdown: Start the countdown when a question shows (it was Start the countdown automatically when a clue opens) starts the tiebreaker’s and a question pop-up’s countdown too, with their own seconds or the game’s.',
     'A question pop-up’s box is ❓ Riddle cat: question (it was 🖼️ Question). Its players are judged as on a clue: ✔ Right / ✘ Wrong at its worth from Enter, their menu and the check (＋ Give / − Take for another amount), their chips show the mark, a second ✔ or ✘ switches it, and 📜 Log says “Riddle cat · question” (it said Adjustment) with Change to ✔ / ✘.',
   ],
   editor: [

@@ -106,11 +106,11 @@
   {:else}
     {@render toggle()}
     {@const tb = app.game.tiebreaker}
-    <!-- Its options: ✍ the tied players type their answer on their phones (with multiple choice). -->
+    <!-- Its options: ✍ the tied players type their answer on their phones (with multiple choice), and its ⏱️ Countdown. -->
     <div class="opts">
       <QuestionOptions
         q={tb}
-        only={['everyone']}
+        only={['everyone', 'countdown']}
         what="tiebreaker"
         everyoneWords="(the tied players type their answer on their phones)"
         everyoneTitle="✍ Everyone answers: the tied players type their answer on their phones (only you see them) instead of buzzing; ✔ crowns one, ✘ marks one wrong. Without phones it's answered out loud."

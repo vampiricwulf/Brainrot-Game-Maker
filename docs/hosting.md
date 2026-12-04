@@ -122,8 +122,11 @@ A countdown that was running comes back with the time it had left, paused: press
 The panel keeps the same layout in every round:
 
 1. **The status line**: what's happening and what to do next. Where a countdown fits (a clue, the Final's wagers and
-   question, the tiebreaker, a board game's turns) it has **⏱ Start** and a box for other seconds; anywhere else `T`
-   or ⏱ Start the countdown in the stage's right-click menu starts one, and its ⏱ shows while it's up.
+   question, the tiebreaker, a board game's turns, a question pop-up) it has **⏱ Start** and a box for other seconds;
+   anywhere else `T` or ⏱ Start the countdown in the stage's right-click menu starts one, and its ⏱ shows while it's
+   up. With ⚖ Rules › Countdown's **Start the countdown when a question shows** ticked, a clue, the tiebreaker and a
+   question pop-up start theirs as they show (their own seconds, else the game's); the Final always starts its own,
+   and a partner clue starts it on 📤 Send and start.
 2. **Score chips** for each player.
 3. **The action row** for this moment, with the **blue button** at its right.
 4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Cards, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the

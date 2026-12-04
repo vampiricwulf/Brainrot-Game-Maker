@@ -285,7 +285,11 @@
           }}
         />
       </label>
-      <label class="check"><input type="checkbox" bind:checked={s.timerAutoStart} /> Start the countdown automatically when a clue opens</label>
+      <label class="check" data-auto-clock
+        ><input type="checkbox" bind:checked={s.timerAutoStart} /> Start the countdown when a question shows
+        <span class="muted small round-own" data-auto-clock-note>The Final always starts its own countdown; a partner clue starts it on 📤 Send and start.</span
+        ></label
+      >
       {#if phones && onset}
         <!-- When the phones' buzzers open (only with phone buzzers on; the value is kept while they're off). -->
         <label class="field" title="From the next clue: a clue already open keeps how it opened" data-buzz-arm>

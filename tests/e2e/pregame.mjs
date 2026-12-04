@@ -189,6 +189,15 @@ try {
       (await ownLine.boundingBox()).y > (await rules.getByText('🏅 Placement points').boundingBox()).y,
     `before the game, ⚖ Rules says under 🏅 Placement points which round sets its own (${await ownLine.innerText()})`,
   );
+  // The countdown's auto-start tick covers every question, and says, under it, which two start their own.
+  const autoClock = rules.locator('[data-auto-clock]');
+  const autoNote = autoClock.locator('[data-auto-clock-note]');
+  assert(
+    (await autoClock.innerText()).startsWith('Start the countdown when a question shows') &&
+      (await autoNote.innerText()) === 'The Final always starts its own countdown; a partner clue starts it on 📤 Send and start.' &&
+      (await autoNote.boundingBox()).y > (await autoClock.locator('input').boundingBox()).y,
+    `⚖ Rules: "Start the countdown when a question shows", the Final's and a partner clue's line under it (${await autoClock.innerText()})`,
+  );
   await page.evaluate(() => window.scrollTo(0, 0));
   const startBox = await start.boundingBox();
   const onTop = await start.evaluate((b) => {

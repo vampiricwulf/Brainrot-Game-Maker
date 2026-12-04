@@ -1425,8 +1425,8 @@
   function clueTimer(): number | null {
     // In a Final, its own think time.
     if (session.phase === 'final' && !askedUp(session)) return currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30;
-    // (A question pop-up up: its own ⏱️, as a clue's.)
-    const c = askedUp(session)?.q ?? currentClueInfo(session, game)?.clue;
+    // (A question pop-up up: its own ⏱️, as a clue's; the tiebreaker's, its own.)
+    const c = askedUp(session)?.q ?? (session.phase === 'tiebreaker' ? game.tiebreaker : currentClueInfo(session, game)?.clue);
     const t = c?.timerSeconds ?? game.settings.defaultTimerSeconds;
     return t && t > 0 ? t : null;
   }
@@ -4071,6 +4071,8 @@
     selected = [];
     amount = 0;
     app.live.timer = null;
+    // (⚖ Rules' "Start the countdown when a question shows": its own seconds, else the game's.)
+    autoTimer();
   }
 
   /** ↩ Back to results from the tiebreaker clue: the fanfare if it settled the tie. */
