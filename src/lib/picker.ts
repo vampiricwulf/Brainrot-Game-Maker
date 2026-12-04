@@ -56,8 +56,12 @@ export function nextInTurn(order: readonly Id[], current: Id | null | undefined)
   return order[(i + 1) % order.length];
 }
 
-/** A right answer takes the pick in round `roundIdx` ('award', and 'alternate', where the scorer picks). */
+/**
+ * A right answer takes the pick in round `roundIdx` ('award', and 'alternate', where the scorer picks). Never in a board
+ * game: its turn is whose go it is, and a hidden pick there would carry into the next board round.
+ */
 export function awardMovesPicker(game: Game, roundIdx: number): boolean {
+  if (isBoardGame(game.rounds[roundIdx])) return false;
   const p = pickerPolicy(game, roundIdx);
   return p === 'award' || p === 'alternate';
 }

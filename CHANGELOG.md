@@ -70,6 +70,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨 (3595e060, 6c50cab3).
 - PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner"); ❔ Help's filter finds their row by the old words, a name in them (173640e5, 1a84df79).
 - A button for “the picker” now means whoever's up: in a board game, whose turn it is (its Who reads **Whoever’s up (★ picker, 🎲 turn)**; it was The picker (★)). So does a wheel's score card with nobody tagged, and a shop's buyer. The ▭ Scores window lights whose turn it is in a board game.
+- Points given in a board game (a question space, a pop-up) no longer decide who picks in the next board round.
 
 ### Fixed
 

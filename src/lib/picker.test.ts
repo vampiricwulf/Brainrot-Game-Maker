@@ -76,6 +76,16 @@ describe('the picker policy: the round’s, else ⚖ Game rules’ Who picks nex
     expect(awardMovesPicker(game(p), 0)).toBe(moves);
   });
 
+  it('a right answer never takes the pick in a board game, whatever the rule; other rounds still go by the game’s', () => {
+    for (const p of ['award', 'alternate', 'stay', 'seat'] as const) {
+      const g = game(undefined, p);
+      g.rounds.push(newBoardGameRound());
+      expect(awardMovesPicker(g, 2), p).toBe(false);
+      // (A slides round goes by the game's: whoever scores, unless it keeps the pick.)
+      expect(awardMovesPicker(g, 1), p).toBe(p !== 'stay');
+    }
+  });
+
   it('an old game picks as it did: the award moves the pick with "Player who gets points picks next" on, not with it off', () => {
     expect(awardMovesPicker(older(true), 0)).toBe(true);
     expect(awardMovesPicker(older(false), 0)).toBe(false);
