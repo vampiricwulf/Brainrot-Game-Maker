@@ -374,7 +374,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (after reading it)), before and during the game, after the auto-start tick: set mid-game, it counts from the next
   clue (a clue already open keeps how it opened); its closed line says "Buzzers open on U" when that's set. With phone
   buzzers off it isn't shown (the value is kept). The 📱 chip's list says it in one line ("Buzzers open with the clue ·
-  ⚖ Rules ›"), whose ⚖ Rules › opens this window with the select ringed and the keys in it.
+  ⚖ Rules ›"), whose ⚖ Rules › opens this window with the select ringed and the keys in it. At the window's foot, after
+  Every round, **📺 On stream** (OnStream.svelte, the pre-game fold's body, `during`): the cover card's words, the
+  captions, the join code's corner (phones on), Reduce motion on stream; not the “Starting soon” card or its countdown
+  (a pre-game screen). Each change is `setStream` (streamset.ts), as before the game: in the game played at once (the
+  cover's words change on stream while it's up) and one step in the editor's copy.
 - Add/remove/reorder categories and rows (drag and drop, or `Alt`+`←`/`→` on a tile or a category's name for its
   category and `Alt`+`↑`/`↓` on a tile for its row, the keys going with it). Duplicate a category. Make a tile a
   **⬚ Empty tile** (its one name: the clue editor's "⬚ Empty tile (not played)", the tile menu's ⬚ Empty tile).

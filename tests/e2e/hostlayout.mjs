@@ -1448,6 +1448,24 @@ try {
       await p4.keyboard.press('Enter');
       await help.waitFor({ state: 'detached' });
     } else if (w === 1200) {
+      // ⚖ Rules mid-game (This round, Every round, 📺 On stream at its foot) opens in the host panel: the stage keeps its
+      // size and place, the window off it, its foot reached by scrolling in it.
+      const stageWas = JSON.stringify(await stageBoxIn(p4).boundingBox());
+      await hostPanelIn(p4).getByRole('button', { name: '⚖ Rules', exact: true }).click();
+      const rulesWin = p4.getByRole('dialog', { name: 'Rules', exact: true });
+      await rulesWin.waitFor();
+      await p4.locator('.in-panel [aria-modal="true"]').first().waitFor();
+      const rulesFoot = rulesWin.locator('[data-rules-stream]');
+      await rulesFoot.scrollIntoViewIfNeeded();
+      const rb = await rulesWin.boundingBox();
+      const rsb = await stageBoxIn(p4).boundingBox();
+      const fb = await rulesFoot.boundingBox();
+      assert(
+        JSON.stringify(rsb) === stageWas && rb.y >= rsb.y + rsb.height - 1 && fb.y >= rb.y - 1 && fb.y < rb.y + rb.height,
+        `${w}×${h}: ⚖ Rules mid-game opens in the host panel, off the stage, which keeps its size and place, 📺 On stream at its foot in reach (the window starts at ${Math.round(rb.y)}, the stage ends at ${Math.round(rsb.y + rsb.height)})`,
+      );
+      await p4.keyboard.press('Escape');
+      await rulesWin.waitFor({ state: 'detached' });
       // 👥 Players opens in the host panel: a toast said meanwhile stays off the stage too (at the panel's foot).
       await hostPanelIn(p4).getByRole('button', { name: '👥 Players' }).click();
       const roster = p4.getByRole('dialog', { name: 'Players' });

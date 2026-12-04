@@ -13,6 +13,8 @@
 // reveal card one width from a short name to a long one.
 // On Pastel, one window: a clue zooming in over the board's background, white tool titles, a long cover text, and no
 // lit tile under a still, hidden cursor.
+// ⚖ Rules during the game: 📺 On stream at its foot (the cover's words change on stream at once, an editor step), and in
+// one window no join code in it.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -1696,6 +1698,16 @@ async function tileTools() {
     return Math.round((await stage('.stage').boundingBox()).height);
   };
   await tileOf('qn').waitFor();
+  // One window, ⚖ Rules is on stream: its 📺 On stream has the join code's corner tick, never the code.
+  await hostPanelIn(host).getByRole('button', { name: '⚖ Rules', exact: true }).click();
+  const rulesWin = host.getByRole('dialog', { name: 'Rules', exact: true });
+  await rulesWin
+    .locator('[data-rules-stream]')
+    .getByLabel(/Show the phone buzzers' join code in a corner/)
+    .waitFor();
+  assert(!(await rulesWin.innerText()).includes('BCDF'), 'one window: ⚖ Rules (its 📺 On stream with the join code’s corner tick) shows no join code');
+  await host.keyboard.press('Escape');
+  await rulesWin.waitFor({ state: 'detached' });
 
   // A long host note, and the buzzers' row: the stage keeps its size when the clue opens.
   const onBoard = await stageH();
@@ -2361,6 +2373,67 @@ async function finalBar() {
   }
 }
 
+/** ⚖ Rules during the game: 📺 On stream at its foot, each change counting at once, an editor step. */
+async function onStreamDuring() {
+  section('📺 On stream in ⚖ Rules during the game (one window)');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(pathToFileURL(file).href);
+  await addClassicRounds(p);
+  await playWithPlayers(p, 3);
+  await openOnStream(p);
+  await p.getByPlaceholder('Be right back').fill('Snack break');
+  await p.getByPlaceholder('Be right back').press('Tab');
+  await p.getByRole('button', { name: 'Start game ▶' }).click();
+  await p.getByRole('button', { name: 'Skip intro' }).click();
+  await boardIn(stageBoxIn(p)).waitFor();
+  const cover = stageBoxIn(p).locator('.cover-text');
+  await p.keyboard.press('k');
+  await cover.filter({ hasText: 'Snack break' }).waitFor();
+  await hostPanelIn(p).getByRole('button', { name: '⚖ Rules', exact: true }).click();
+  const win = p.getByRole('dialog', { name: 'Rules', exact: true });
+  const onStream = win.locator('[data-rules-stream]');
+  await onStream.waitFor();
+  const words = onStream.getByPlaceholder('Be right back');
+  assert(
+    (await onStream.locator('h3').innerText()) === '📺 On stream' &&
+      (await win.locator('[data-every-round-rules]').boundingBox()).y < (await onStream.boundingBox()).y &&
+      (await onStream.getByPlaceholder('Starting soon…').count()) === 0 &&
+      (await onStream.getByRole('button', { name: '▶ Start countdown' }).count()) === 0 &&
+      (await words.inputValue()) === 'Snack break' &&
+      (await onStream.getByLabel(/Show the category and value on clue screens/).count()) === 1 &&
+      (await onStream.getByLabel(/Reduce motion on stream/).count()) === 1,
+    '⚖ Rules during the game has 📺 On stream at its foot, after Every round: the cover card’s words as typed before the game, the captions, Reduce motion (no “Starting soon” card, a pre-game screen)',
+  );
+  await words.fill('Pizza is here');
+  await words.press('Tab');
+  await cover.filter({ hasText: 'Pizza is here' }).waitFor();
+  assert(true, 'the cover card’s words changed there while it’s up change the card on stream at once');
+  await win.getByRole('button', { name: 'Done' }).click();
+  await win.waitFor({ state: 'detached' });
+  await p.keyboard.press('k');
+  await stageBoxIn(p).locator('.cover').waitFor({ state: 'detached' });
+  const brb = hostPanelIn(p).locator('.fixed .cover-toggle');
+  assert(
+    (await brb.getAttribute('title')) === 'K: viewers see only your “Pizza is here” card',
+    `and ⬛ Be right back's tooltip quotes the new words (${await brb.getAttribute('title')})`,
+  );
+  // An editor step: in the editor, Ctrl+Z puts the old words back.
+  await hostPanelIn(p).getByRole('button', { name: '🚪 Exit' }).click();
+  await p.waitForTimeout(450);
+  await p.getByRole('button', { name: 'Keep & leave', exact: true }).click();
+  // (One window: the game's cover card first, then the editor.)
+  await p.getByRole('button', { name: 'Go to the editor' }).click();
+  await p.getByRole('button', { name: '▶ Play' }).waitFor();
+  await p.keyboard.press('Control+z');
+  await p.getByRole('button', { name: '▶ Play' }).click();
+  await openOnStream(p);
+  const back = await p.getByPlaceholder('Be right back').inputValue();
+  assert(back === 'Snack break', `the change is a step in the editor: Ctrl+Z there puts the old words back (${back})`);
+  await ctx.close();
+}
+
 /** The next round, from a host page. */
 async function nextRoundOf(p) {
   await p.waitForTimeout(450);
@@ -2690,6 +2763,7 @@ try {
   await viewers();
   await tileTools();
   await reloadMidGame();
+  await onStreamDuring();
 
   assert(!dialogs.length, 'no browser dialogs' + (dialogs.length ? ': ' + dialogs.join(' | ') : ''));
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

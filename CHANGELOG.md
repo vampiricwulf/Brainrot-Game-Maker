@@ -24,6 +24,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In the Final's reveals, `Enter` judges the spotlit player right and `Shift+Enter` wrong (`C` / `X` still work), in the check too; right after their answer or wager goes up, or the spotlight moves to them (the reveals starting, `N`, `Shift+N`, a number key, a click on their name or plate), it asks for a second press, naming only the player (f32d9742, d8ba5964).
 - A slides round can give points: pick a player and type an amount, as on a board (debates, drawing contests). The points row stays folded until you press a player's number, so intro and break slides stay clean, and nothing asks about points on a slide (1f03cc6f).
 - The stage's right-click menu has **↷ Redo** (`Ctrl+Y`) beside ↶ Undo, on one line: "↶ Undo Ctrl+Z · ↷ Redo Ctrl+Y" (be11f8d3, 5e0f2b10).
+- **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game.
 
 ### Changed
 

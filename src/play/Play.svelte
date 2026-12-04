@@ -7404,6 +7404,12 @@
           ringArm={rulesRing}
         />
       </div>
+      <!-- What viewers see beyond the game (the cover's words, the captions, the join code's corner), as before the game,
+           counting at once. -->
+      <div class="on-stream" data-rules-stream>
+        <h3>📺 On stream</h3>
+        <OnStream {stream} {setStream} rpg={game.rounds.some(isRpg)} phones={phonesOn} {dual} during />
+      </div>
       <div class="modal-foot"><button class="primary" onclick={() => (showRules = false)}>Done</button></div>
     </div>
   </div>
@@ -8133,11 +8139,13 @@
   }
   /* ⚖ Rules mid-game: the round being played's own rules, above the game's. */
   .rules-modal .this-round h3,
-  .rules-modal .every-round h3 {
+  .rules-modal .every-round h3,
+  .rules-modal .on-stream h3 {
     margin: 0 0 6px;
     font-size: 15px;
   }
-  .rules-modal .every-round {
+  .rules-modal .every-round,
+  .rules-modal .on-stream {
     margin-top: 6px;
   }
   .modal {

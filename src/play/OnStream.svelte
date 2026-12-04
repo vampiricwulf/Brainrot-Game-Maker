@@ -1,8 +1,9 @@
 <!--
   📺 On stream's settings, what viewers see beyond the game: the “Starting soon” card's words and countdown, the cover
   card's words, the captions on clue screens, the join code's corner, reduce motion. Each change is kept with the game
-  (setStream: in the game played and, as one step, in the editor's copy), as GameRules' are. Before the game it's the
-  pre-game page's 📺 On stream fold.
+  (setStream: in the game played and, as one step, in the editor's copy), as GameRules' are, and counts at once (the
+  cover's words change on stream while it's up). Before the game it's the pre-game page's 📺 On stream fold; during it
+  (`during`), the foot of the ⚖ Rules window, without the “Starting soon” card (a pre-game screen).
 -->
 <script lang="ts">
   import { app } from '../lib/app.svelte';
@@ -18,6 +19,7 @@
     dual = false,
     soonMinutes = $bindable(5),
     soonLeft = 0,
+    during = false,
   }: {
     /** The game's 📺 On stream settings (`settings.stream`, or {}). */
     stream: StreamSettings;
@@ -32,36 +34,40 @@
     soonMinutes?: number;
     /** Seconds left on the “Starting soon” countdown (while there's one). */
     soonLeft?: number;
+    /** During the game (⚖ Rules' foot): no “Starting soon” card, its countdown or its words. */
+    during?: boolean;
   } = $props();
 </script>
 
 <div class="stream-opts">
-  <label class="field">
-    “Starting soon” card
-    <input
-      value={stream.soonText ?? ''}
-      placeholder="Starting soon…"
-      onchange={(e) => setStream('soonText', e.currentTarget.value.trim() || undefined, cardLabel('Starting soon', e.currentTarget.value))}
-    />
-  </label>
-  <div class="field" role="group" aria-labelledby="pregame-soon">
-    <span id="pregame-soon">Countdown on the “Starting soon” card</span>
-    <div class="row">
-      {#if app.live.soonAt}
-        <span class="small soon-left" role="timer"
-          >{soonLeft ? `Starting in ${Math.floor(soonLeft / 60)}:${String(soonLeft % 60).padStart(2, '0')}` : 'Starting now!'}</span
-        >
-        <button onclick={() => (app.live.soonAt = undefined)} aria-label="Stop countdown">■ Stop</button>
-      {:else}
-        <label class="check small">
-          <input type="number" min="1" max="120" class="mins" bind:value={soonMinutes} aria-label="Countdown minutes" /> min
-        </label>
-        <button disabled={!soonMinutes || soonMinutes < 0} onclick={() => (app.live.soonAt = Date.now() + soonMinutes * 60_000)}>▶ Start countdown</button>
-      {/if}
+  {#if !during}
+    <label class="field">
+      “Starting soon” card
+      <input
+        value={stream.soonText ?? ''}
+        placeholder="Starting soon…"
+        onchange={(e) => setStream('soonText', e.currentTarget.value.trim() || undefined, cardLabel('Starting soon', e.currentTarget.value))}
+      />
+    </label>
+    <div class="field" role="group" aria-labelledby="pregame-soon">
+      <span id="pregame-soon">Countdown on the “Starting soon” card</span>
+      <div class="row">
+        {#if app.live.soonAt}
+          <span class="small soon-left" role="timer"
+            >{soonLeft ? `Starting in ${Math.floor(soonLeft / 60)}:${String(soonLeft % 60).padStart(2, '0')}` : 'Starting now!'}</span
+          >
+          <button onclick={() => (app.live.soonAt = undefined)} aria-label="Stop countdown">■ Stop</button>
+        {:else}
+          <label class="check small">
+            <input type="number" min="1" max="120" class="mins" bind:value={soonMinutes} aria-label="Countdown minutes" /> min
+          </label>
+          <button disabled={!soonMinutes || soonMinutes < 0} onclick={() => (app.live.soonAt = Date.now() + soonMinutes * 60_000)}>▶ Start countdown</button>
+        {/if}
+      </div>
+      {#if !dual}<span class="hint small">The card and its countdown show in the 📺 audience window (in one window: 🖥 Display › 📺 Show the join screen).</span
+        >{/if}
     </div>
-    {#if !dual}<span class="hint small">The card and its countdown show in the 📺 audience window (in one window: 🖥 Display › 📺 Show the join screen).</span
-      >{/if}
-  </div>
+  {/if}
   <label class="field">
     Cover card (K)
     <input
@@ -70,7 +76,7 @@
       onchange={(e) => setStream('coverText', e.currentTarget.value.trim() || undefined, cardLabel('Cover', e.currentTarget.value))}
     />
   </label>
-  <span class="hint">The theme's banner picture shows on both cards, when there is one.</span>
+  <span class="hint">The theme's banner picture shows on {during ? 'the card' : 'both cards'}, when there is one.</span>
   <label class="check">
     <input
       type="checkbox"

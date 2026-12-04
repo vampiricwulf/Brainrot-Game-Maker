@@ -427,7 +427,7 @@ The tools row works at any time, in any round:
   of them are also on 👥 Players' **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
 
 `Esc` puts a tool away (with its score effect not given, it asks in the check first). **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
-words are yours: 📺 On stream before the game; the button's tooltip quotes them); the countdown and any video wait under it.
+words are yours: 📺 On stream before the game, at the foot of ⚖ Rules during it; the button's tooltip quotes them); the countdown and any video wait under it.
 So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the
 cover comes off the buzzers open afresh.
 
@@ -689,6 +689,9 @@ press ⇄ beside it in Scores) for **⇄ Give to <player>**: the same points, fo
   motion on stream**. **Show the question above the answer** puts the question's words in a band across the top of each
   clue's and Final's answer, the answer slide drawn a little smaller under it, so viewers who missed it know what was
   asked. It's on in a new game; a game made before it has it off until you tick it.
+  During the game they're at the foot of **⚖ Rules**, under **📺 On stream** (all but the "Starting soon" card, a
+  pre-game screen): a change counts at once (the cover's words change on stream while it's up) and is kept with the game,
+  one step you can undo in the editor.
 - **Sounds** are built in and on by default. Preview, replace or turn each off in the editor's 🔊 Sounds tab. See also
   [Streaming the sound to Discord or OBS](streaming-sound.md).
 - **Low resolution:** the stage reads on a 720p or 480p stream, and new players get colors color-blind viewers can tell
