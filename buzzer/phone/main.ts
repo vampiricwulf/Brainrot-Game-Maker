@@ -389,7 +389,7 @@ function noRoom(): void {
     title: `No game ${code}`,
     text: 'Check the code on the stream (it may have ended).',
     final: true,
-    button: { label: 'Enter another code', run: () => location.assign('/') },
+    button: { label: 'Join another game', run: () => location.assign('/') },
   };
   render();
 }

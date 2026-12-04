@@ -146,6 +146,13 @@ try {
       new URL(bob.url()).pathname === '/',
     'a typed code with no game stays in the box (selected) with the reason under it; no code in the header or address',
   );
+  // The same code in a link: no box to fix it in, so the notice, and "Join another game" (the label every end screen
+  // has) takes the phone back to the code box.
+  await bob.goto(`${base}/${wrong}`);
+  await bob.locator('#msg-title').getByText(`No game ${wrong}`).waitFor();
+  await bob.locator('#msg-btn').getByText('Join another game').click();
+  await bob.waitForURL((u) => u.pathname === '/');
+  await bob.getByLabel('Room code').waitFor();
   await bob.getByLabel('Room code').fill(room.code.toLowerCase());
   await bob.getByRole('button', { name: 'Join' }).click();
   await bob.getByRole('heading', { name: 'Tap your name' }).waitFor();
