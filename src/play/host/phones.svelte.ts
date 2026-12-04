@@ -760,7 +760,7 @@ export function createPhones(host: PhonesHost) {
   function lockSeats(on: boolean): void {
     if (!session.remote) return;
     session.remote.locked = on || undefined;
-    toast(on ? `🔒 Seats locked: only ${pregameTeams ? 'people already on a team' : 'players already in'} can come back` : 'Seats open again');
+    toast(on ? `🔒 Seats locked for tonight: only ${pregameTeams ? 'people already on a team' : 'players already in'} can come back` : 'Seats open again');
   }
 
   /** Buzzer mode with the room out of reach: the host panel says the phones can't buzz (not "Buzzers open"). */

@@ -246,9 +246,9 @@
     <!-- 5. Lock seats, and closing the room apart at the other end (it asks while any phone is in). -->
     <div class="row foot">
       {#if session.remote}
-        <label class="check small lock">
+        <label class="check small lock" title="For tonight’s room only, not saved. While on, nobody new can ask to join, whatever ▸ Buzzer options says.">
           <input type="checkbox" checked={!!session.remote.locked} onchange={(e) => onlock(e.currentTarget.checked)} />
-          🔒 Lock seats: no new phones ({settings.buzzTeams ? 'people already on a team' : 'players already in'} can come back)
+          🔒 Lock seats (tonight): no new phones, no switching seats; {settings.buzzTeams ? 'people already on a team' : 'players already in'} can come back
         </label>
       {/if}
       <button

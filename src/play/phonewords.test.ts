@@ -86,8 +86,8 @@ describe('a 👥 row’s phone, in words', () => {
 
 describe('the 📱 card’s folded buzzer options', () => {
   it('says each option as it’s set', () => {
-    expect(buzzerGist({})).toBe('new players: no · colors on phones · 1 s early wait');
-    expect(buzzerGist({ phoneJoin: true, phoneColorsOff: true, earlyBuzzLock: 0 })).toBe('new players: yes · no colors on phones · no early wait');
+    expect(buzzerGist({})).toBe('new players can ask: no · colors on phones · 1 s early wait');
+    expect(buzzerGist({ phoneJoin: true, phoneColorsOff: true, earlyBuzzLock: 0 })).toBe('new players can ask: yes · no colors on phones · no early wait');
     expect(buzzerGist({ earlyBuzzLock: 0.5 })).toContain('0.5 s early wait');
   });
   it('with Teams on, leaves out the two options teams don’t use', () => {

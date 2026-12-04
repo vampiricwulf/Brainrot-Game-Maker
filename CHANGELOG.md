@@ -61,6 +61,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The stage's plate for who is answering reads **🎤 Ann is answering** (it was 🔔, which is for buzzing in).
 - A Daily Double's player is **who picked it**, as on PARTNER UP!: the menus' ⭐ Ann found it is **★ Ann picked it**, and the box asks **Who picked it?**. The stage's splash is unchanged.
 - With teams, **⛔ Kick all** asks before taking everyone off a team ("Take everyone off Red? The 3 phones on it can’t join it again for 2 minutes."). A single ⛔ Kick still acts at once.
+- The two phone switches say what each does: **New players can ask to join from their phone** is saved with the game, **🔒 Lock seats (tonight)** is for tonight's room only (no new phones, no switching seats).
 
 ### Fixed
 

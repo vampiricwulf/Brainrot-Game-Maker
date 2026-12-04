@@ -449,7 +449,7 @@ Players open the link, tap their name and get a big BUZZ button (on a computer, 
 **Start game ▶** shows who's joined. If you allow it, new players can ask to join: **✔ Add** or **✕ No**. Pressing Start
 game ▶ before every player's phone is in asks first ("Bob and Cy haven’t joined on their phones. Start anyway?").
 
-More settings are under **▸ Buzzer options**. **🔒 Lock seats** keeps new phones out. When the buzzers open is in
+More settings are under **▸ Buzzer options**, among them **New players can ask to join from their phone (you ✔ Add them)**, saved with the game. **🔒 Lock seats (tonight)** keeps new phones out and stops players switching seats, for tonight's room only (it isn't saved), whatever that option says. When the buzzers open is in
 **⚖ Rules › Countdown** (**Open the buzzers**), before and during the game; the 📱 list in the host panel says it, with a
 **⚖ Rules ›** link there.
 

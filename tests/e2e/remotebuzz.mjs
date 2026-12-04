@@ -257,7 +257,7 @@ try {
   await optionsFold.waitFor();
   assert(
     (await optionsFold.evaluate((d) => !d.open)) &&
-      (await optionsFold.locator('summary').innerText()).includes('· new players: no · colors on phones · 1 s early wait') &&
+      (await optionsFold.locator('summary').innerText()).includes('· new players can ask: no · colors on phones · 1 s early wait') &&
       !(await optionsFold.locator('summary').innerText()).includes('Buzzers open') &&
       (await card.getByRole('button', { name: '▶ Start the room' }).boundingBox()).y < (await optionsFold.boundingBox()).y,
     'the 📱 card in the order it’s used: ▶ Start the room under the tick box, then ▸ Buzzer options folded, each option as set on its line (not when the buzzers open: ⚖ Rules has it)',
@@ -277,8 +277,8 @@ try {
     'with phone buzzers on, ⚖ Rules › Countdown has “Open the buzzers” (When the clue opens), its tooltip saying it counts from the next clue',
   );
   await arm.selectOption('host');
-  await card.getByLabel(/Let new players join/).check();
-  await optionsFold.locator('summary', { hasText: 'new players: yes' }).waitFor();
+  await card.getByLabel(/New players can ask to join/).check();
+  await optionsFold.locator('summary', { hasText: 'new players can ask: yes' }).waitFor();
   await rules.locator('summary', { hasText: 'Buzzers open on U' }).waitFor();
   assert(true, 'the fold’s line follows what’s set, and ⚖ Rules’ line says “Buzzers open on U”');
   await shot('rb-0-setup');

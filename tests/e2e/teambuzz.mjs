@@ -104,7 +104,7 @@ try {
   const teamsBox = card.getByLabel(/Teams: people join a team/);
   await teamsBox.check();
   assert(
-    await card.getByLabel(/Let new players join from their phone/).isDisabled(),
+    await card.getByLabel(/New players can ask to join from their phone/).isDisabled(),
     'Teams is a checkbox on the 📱 card (new players from phones are off with it: people join a team)',
   );
   const dimmed = await card.locator('label.check').evaluateAll((els) => els.map((e) => [e.textContent.trim().slice(0, 12), getComputedStyle(e).opacity]));
@@ -123,7 +123,7 @@ try {
   await card.getByText('0 people on 0 of 2 teams').waitFor();
   assert(true, `a real room (${code}); the card counts people on teams`);
   assert(
-    await card.getByText('🔒 Lock seats: no new phones (people already on a team can come back)', { exact: true }).isVisible(),
+    await card.getByText('🔒 Lock seats (tonight): no new phones, no switching seats; people already on a team can come back', { exact: true }).isVisible(),
     'its 🔒 Lock seats says people already on a team can come back',
   );
 

@@ -1,7 +1,7 @@
 <!--
   Phone buzzers' options, saved with the game: new players from phones, colors on phones, the early-buzz wait (when the
   buzzers open is in ⚖ Rules › Countdown, and a line here says so). On ▶ Play's 📱 card they're folded, "▸ Buzzer
-  options · new players: no…" (this computer remembers whether it was left open), opening by itself only for a problem
+  options · new players can ask: no…" (this computer remembers whether it was left open), opening by itself only for a problem
   (an option this buzzer server can't do).
 -->
 <script lang="ts" module>
@@ -60,14 +60,19 @@
   <summary><b>Buzzer options</b> <span class="muted small" class:warn={!!problem}>· {buzzerGist(settings)}</span></summary>
   <div class="opts">
     <p class="muted small" data-buzz-arm-where>When the buzzers open: ⚖ Rules › Countdown</p>
-    <label class="check" title={settings.buzzTeams ? 'With teams, people join a team you made (＋ Add team in 👥 Teams)' : undefined}>
+    <label
+      class="check"
+      title={settings.buzzTeams
+        ? 'With teams, people join a team you made (＋ Add team in 👥 Teams)'
+        : 'Saved with the game. Someone with the link who isn’t on the list types a name and asks; you ✔ Add or ✕ No. 🔒 Lock seats stops the asks for tonight without changing this.'}
+    >
       <input
         type="checkbox"
         checked={!!settings.phoneJoin && !settings.buzzTeams}
         disabled={!!settings.buzzTeams}
         onchange={(e) => onset('phoneJoin', e.currentTarget.checked || undefined, 'New players from their phone')}
       />
-      Let new players join from their phone (you add them)
+      New players can ask to join from their phone (you ✔ Add them)
     </label>
     <label class="check" title={settings.buzzTeams ? 'A team’s color is yours to pick (👥 Teams)' : 'From the colors no other player has'}>
       <input

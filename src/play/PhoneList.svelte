@@ -269,9 +269,9 @@
   <p class="warn small selectable" role="alert">⚠ {remote.error}</p>
 {/if}
 {#if onlock && session.remote}
-  <label class="check small lock">
+  <label class="check small lock" title="For tonight’s room only, not saved. While on, nobody new can ask to join, whatever ▸ Buzzer options says.">
     <input type="checkbox" checked={locked} onchange={(e) => onlock(e.currentTarget.checked)} />
-    🔒 Lock seats: no new phones ({teams ? 'people already on a team' : 'players already in'} can come back)
+    🔒 Lock seats (tonight): no new phones, no switching seats; {teams ? 'people already on a team' : 'players already in'} can come back
   </label>
   {#if lockHint && !locked}
     <LockHint onlock={() => onlock(true)} />
