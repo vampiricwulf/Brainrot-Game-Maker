@@ -253,23 +253,30 @@ A facade every UI file uses. The UI never branches on what a token used to be.
   whole numbers, at most 40 rows per seat and about 8 KiB in all. The 8 KiB is shared evenly among the seats given a
   sheet: the host gives one (an empty one too) to every seat with a connected phone, so a seat's share goes by how many
   seats have a phone (public, at least 1), never by every seat in the game nor by what the others' private rows hold.
-  A small room, or a big game with few phones in, gets useful sheets; cleaning again (hostState, then the room) has
-  only the seats with rows, so it leaves out nothing more, and the room's total stays within its limit.
+  A small room, or a big game with few phones in, gets useful sheets; every seat given a sheet keeps one, an empty one
+  too (none of its rows, or all left out past its share), so cleaning again (hostState, then the room) has the same
+  seats and leaves out nothing more, and the room's total stays within its limit. None only when no seat was given one.
 - **Builder**: `phoneSheet(game, session, seatId)` in a new `src/lib/phonesheet.ts`, reading only through
   `visibility.ts` with `viewer = { kind: 'seat', id: seatId }` and `liveGame`. It ignores the plates setting. Rows:
   the seat's tokens (Everyone, holder-only, and any revealed mid-show; never 🔒 Host only), then its stats, then the
   Everyone-visible game and opponent tokens (`group: 'game'`, e.g. 🏦 Pot, 👹 Boss HP). Whitelisted fields only:
   never `hostNotes`, `onUse`, prices, media ids or descriptions. Emoji and text only for now (no pictures).
 - `roomState()` (`phones.svelte.ts:360`): `sheets: phonesOn && roomHasSheets() ? sheetsFor(game, session, phoneSeats) :
-  null`. "Relevant to the game": when no seat has a row, `sheets` is left out, so a plain game looks as today.
+  null`. "Relevant to the game" (fixed 2026-12-03, `sheetsOn(game, session)`): when the game has nothing a seat could
+  see (no player token or stat anyone sees, as the show has it, no game or opponent token everyone sees, no token made
+  up during the show), `sheetsFor` is `null` and `sheets` is left out, so a plain game looks as today. Otherwise every
+  seat with a phone is given a sheet, an empty one too, even when no seat holds anything: it goes by the game, never by
+  who holds what, so Your tokens doesn't vanish from every phone when the only holder's phone drops or they spend their
+  last (that told the room who held it). A game whose tokens nobody holds yet (a shop's 🧪 Potion) shows Your tokens
+  ("Nothing yet") from the start. An older room drops all-empty sheets, so this needs the buzzer server redeployed.
 - Add `phonesheet.ts` to `FILES` in `visibility.guard.test.ts`, and a sentinel test: no host-only token's or stat's name
   ever appears in `hostState().sheets`, and phone A never receives B's sheet (`room.test.ts`).
 - **Phone page**: a one-line summary under `#me` ("🎟 3 · 🪙 12 · ⛑ Helmet ×2") and a "Your tokens" button that opens a
   modal like `#any` with the full list (tokens, worn counts, stats, then "The game"). Built with `textContent`
   only; helpers `sheetSummary` and `sheetRowText` in `buzzer/phone/lines.ts`, tested in `lines.test.ts`. Hidden when
-  `v.sheet` is absent: the room sends every seated phone a sheet, an empty one too, whenever any seat has a row
-  (`phoneView`), so all of them show the line and the button alike ("Nothing yet" in an empty list), and none when no
-  seat has one. Nothing on the seat pickers; while buzzers are armed only the summary line shows.
+  `v.sheet` is absent: the room sends every seated phone a sheet, an empty one too, whenever the host sends sheets
+  (`phoneView`), so all of them show the line and the button alike ("Nothing yet" in an empty list), and none when the
+  game has nothing a seat could see (`sheetsOn`). Nothing on the seat pickers; while buzzers are armed only the summary line shows.
 - **Holder-only rows on the phone's face** (fixed 2026-12-03): the summary line is always in sight, so a neighbour can
   read it. A row only its holder sees carries `holder: true` (`SheetRow`; set by `phoneSheet` from the field's
   visibility as the show has it now, so a token shown on the plates mid-show loses it; `cleanSheetRow` lets it through

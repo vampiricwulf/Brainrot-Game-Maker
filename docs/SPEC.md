@@ -1025,8 +1025,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   only to a room that lists the `'sheets'` feature, each phone getting only its seat's rows; the line is the seat's own
   tokens, "🎟 3 · 🪙 12 · ⛑ Helmet ×2", and the list adds worn counts, its stats and "The game" (the game's and
   opponents' tokens everyone sees), never a 🔒 Host only one, and never names or counts a 🔒 Only its holder one on the
-  line; while any seat has a row every seated phone gets a sheet, an empty one too, so they all look alike; while the
-  buzzers are open only the line shows; a game with nothing to list sends nothing, so its phones look as before). Shows has four levels: on the stats strip or
+  line; while the game has anything a seat could see (`sheetsOn`: a player token or stat anyone sees, a game or
+  opponent token everyone sees, a token made up mid-show) every seated phone gets a sheet, an empty one too, even when
+  nobody holds anything, so they all look alike and Your tokens never vanishes when the only holder drops or spends
+  it; while the buzzers are open only the line shows; a game with nothing a seat could see sends nothing, so its phones
+  look as before). Shows has four levels: on the stats strip or
   only on the player sheet is everyone's; **🔒 Only its holder** (`'holder'`) is its holder's phone's and the host's;
   **🔒 Host only**, or a saved value the app doesn't know, is the host's alone (fail closed: repaired on load to host
   only). A token made up mid-show is everyone's. Whose a value is (`owner`: each player or team, the game, an

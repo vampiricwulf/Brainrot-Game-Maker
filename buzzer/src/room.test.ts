@@ -3707,20 +3707,28 @@ describe('each phone’s own tokens and stats (sheets)', () => {
     expect(g.pb.last('view')!.view.sheet).toEqual([{ kind: 'stat', name: 'Class', value: 'Bard' }]);
     expect(JSON.stringify(g.pb.last('view')!.view)).not.toContain('Ring');
     expect(cleanState({ ...state(), sheets })?.sheets).not.toHaveProperty('zz');
-    expect(cleanState({ ...state(), sheets: { a: [{ kind: 'secret', name: 'x', value: 'y' }] } })?.sheets).toBeUndefined();
+    expect(cleanState({ ...state(), sheets: { a: [{ kind: 'secret', name: 'x', value: 'y' }] } })?.sheets).toEqual({ a: [] });
     // Gone from the host's state: gone from the phone.
     g.send({ t: 'state', state: state() });
     expect(g.pa.last('view')!.view.sheet).toBeUndefined();
   });
 
-  it('while any seat has a sheet, every seated phone gets one, an empty one too (none holding nothing looks different)', () => {
+  it('while the host sends sheets, every seated phone gets one, an empty one too (none holding nothing looks different), even when no seat has a row', () => {
     const g = game();
     g.send({ t: 'state', state: state({ sheets: { a: [{ kind: 'token', name: 'Traitor', value: '', qty: 1, holder: true }] } }) });
     expect(g.pa.last('view')!.view.sheet).toEqual([{ kind: 'token', name: 'Traitor', value: '', qty: 1, holder: true }]);
     expect(g.pb.last('view')!.view.sheet).toEqual([]);
     expect(JSON.stringify(g.pb.last('view')!.view)).not.toContain('Traitor');
-    // No seat with a row: no sheet on any phone (a game of points alone looks as before).
-    g.send({ t: 'state', state: state({ sheets: { a: [] } }) });
+    // The only holder spends it (or their phone drops): every seat's sheet is empty, and every seated phone keeps one, so
+    // Your tokens doesn't vanish and tell the room who held it.
+    g.send({ t: 'state', state: state({ sheets: { a: [], b: [] } }) });
+    expect(g.pa.last('view')!.view.sheet).toEqual([]);
+    expect(g.pb.last('view')!.view.sheet).toEqual([]);
+    g.send({ t: 'state', state: state({ sheets: { b: [] } }) });
+    expect(g.pa.last('view')!.view.sheet).toEqual([]);
+    expect(g.pb.last('view')!.view.sheet).toEqual([]);
+    // No sheets from the host (a game of points alone): no sheet on any phone, as before.
+    g.send({ t: 'state', state: state() });
     expect(g.pa.last('view')!.view.sheet).toBeUndefined();
     expect(g.pb.last('view')!.view.sheet).toBeUndefined();
   });

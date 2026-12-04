@@ -12,6 +12,7 @@ import {
   type FinalRound,
   type PartnerGame,
   type SavedCard,
+  type StatField,
 } from './model';
 import {
   applyScore,
@@ -69,7 +70,7 @@ import {
   practiceRows,
 } from './buzz';
 import { CARDS_MAX, cleanSheets, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES } from './buzzproto';
-import { lockSeatsHint, phoneSheet, sheetsFor } from './phonesheet';
+import { lockSeatsHint, phoneSheet, sheetsFor, sheetsOn } from './phonesheet';
 import { newStatField, setShown, setStat } from './toolset';
 import { giveToken, makeUpToken, wearToken } from './tokens';
 import { phoneCard } from './phonecard';
@@ -1806,7 +1807,64 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
     // (Within her share, all of hers, whatever Bob has.)
     expect(cleanSheets({ a: wide.slice(0, 20), b: wide }, ['a', 'b'])!.a).toHaveLength(20);
     expect(cleanSheets(null, ['a'])).toBeUndefined();
-    expect(cleanSheets({ a: [] }, ['a'])).toBeUndefined();
+    // An empty sheet is kept (a seat holding nothing looks like the rest), one of only bad rows too; no seat given one: none.
+    expect(cleanSheets({ a: [] }, ['a'])).toEqual({ a: [] });
+    expect(cleanSheets({ a: [{ kind: 'secret', name: 'x', value: 'y' }, 'junk'] }, ['a'])).toEqual({ a: [] });
+    expect(cleanSheets({ a: [], z: [] }, ['a', 'b'])).toEqual({ a: [] });
+    expect(cleanSheets({ z: [] }, ['a'])).toBeUndefined();
+    expect(cleanSheets({}, ['a'])).toBeUndefined();
+    // (Trimmed to nothing, past its share: it keeps an empty sheet.)
+    const huge = [{ kind: 'stat', name: 'n'.repeat(40), value: 'é'.repeat(60) }];
+    const many = Array.from({ length: 400 }, (_, i) => `s${i}`);
+    const trimmed = cleanSheets(Object.fromEntries(many.map((id) => [id, huge])), many)!;
+    expect(Object.keys(trimmed)).toEqual(many);
+    expect(trimmed.s0).toEqual([]);
+  });
+
+  it('a seat’s Your tokens never goes when the only holder drops out or spends it (sheetsOn: the game, not who holds what)', () => {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b' },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+    ];
+    const potion: StatField = { ...newStatField('Potion'), id: 'pot', symbol: '🧪', audience: 'sheet', spendCost: 1 };
+    game.statFields = [potion];
+    const session = newSession(game);
+    // Before anyone holds one: every seated phone gets an empty sheet (Your tokens, "Nothing yet").
+    expect(sheetsOn(game, session)).toBe(true);
+    expect(sheetsFor(game, session, ['a', 'b'])).toEqual({ a: [], b: [] });
+    setStat(session, 'a', potion, 1);
+    expect(sheetsFor(game, session, ['a', 'b'])).toEqual({ a: [{ kind: 'token', name: 'Potion', value: '1', symbol: '🧪', qty: 1, thing: true }], b: [] });
+    // Ann's phone drops: Bob's sheet stays (empty), so nobody learns she was the only holder.
+    const bobOnly = sheetsFor(game, session, ['b']);
+    expect(bobOnly).toEqual({ b: [] });
+    const st = hostState(game, session, newBuzz(), 0, { sheets: bobOnly });
+    expect(st.sheets).toEqual({ b: [] });
+    expect(phoneView(st, 'b').sheet).toEqual([]);
+    // Back in, she spends her last one: both keep their (empty) sheets.
+    setStat(session, 'a', potion, 0);
+    expect(sheetsFor(game, session, ['a', 'b'])).toEqual({ a: [], b: [] });
+    expect(phoneView(hostState(game, session, newBuzz(), 0, { sheets: sheetsFor(game, session, ['a', 'b']) }), 'a').sheet).toEqual([]);
+    // No phone in yet: nothing to send, but not "no sheets".
+    expect(sheetsFor(game, session, [])).toEqual({});
+    // Only 🔒 host-only tokens and stats: nothing a seat could see, so no sheets at all.
+    potion.audience = 'hidden';
+    game.statFields.push({ ...newStatField('Plan', 'text'), id: 'plan', audience: 'hidden' });
+    game.statFields.push({ ...newStatField('Doom'), id: 'doom', owner: 'game', audience: 'hidden' });
+    expect(sheetsOn(game, session)).toBe(false);
+    expect(sheetsFor(game, session, ['a', 'b'])).toBeNull();
+    // Shown on the plates mid-show, it's seen: sheets again.
+    expect(setShown(game, session, 'pot', true)).toBe(true);
+    expect(sheetsOn(game, session)).toBe(true);
+    expect(setShown(game, session, 'pot', false)).toBe(true);
+    expect(sheetsOn(game, session)).toBe(false);
+    // A game's or opponent's token everyone sees counts; a token made up during the show does too.
+    game.statFields.push({ ...newStatField('Pot'), id: 'bank', owner: 'game', audience: 'hud' });
+    expect(sheetsOn(game, session)).toBe(true);
+    game.statFields.pop();
+    makeUpToken(session, 'Banana');
+    expect(sheetsOn(game, session)).toBe(true);
+    expect(sheetsFor(game, session, ['a'])).toEqual({ a: [] });
   });
 
   it('the bytes go to the seats with a phone (each given a sheet, an empty one too), not every seat in the game', () => {

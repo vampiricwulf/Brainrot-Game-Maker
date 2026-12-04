@@ -1406,6 +1406,26 @@ try {
   assert(!/Zorblax|Ghost/.test(annSays), 'never Cat’s rows, a seat’s the game hasn’t got, or a host note');
   await ann.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
   await ann.locator('#sheet-box').waitFor({ state: 'hidden' });
+  // The leak: say only Cat held a token, and she spends it or her phone drops. The host still gives every seated phone
+  // a sheet (an empty one: sheetsFor), and the room passes them on, so nobody's Your tokens vanishes and tells the room
+  // who held it. (Before, an all-empty set of sheets was dropped: Your tokens went from every phone.)
+  setState({ sheets: { a: [], d: [] } });
+  await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor({ state: 'detached' });
+  await sleep(300);
+  const keeps = [];
+  for (const p of [ann, cat, dee]) keeps.push(await p.getByRole('button', { name: 'Your tokens' }).isVisible());
+  assert(
+    keeps.every(Boolean),
+    `with no seat holding anything (the only holder spent it, or her phone dropped), every phone keeps Your tokens (${keeps.join()})`,
+  );
+  await cat.getByRole('button', { name: 'Your tokens' }).click();
+  await cat.locator('#sheet-box').waitFor();
+  const catList = await cat.locator('#sheet-list li').allInnerTexts();
+  assert(catList.join('|') === 'Nothing yet', `and hers says “Nothing yet” (${catList.join('|')})`);
+  await cat.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
+  await cat.locator('#sheet-box').waitFor({ state: 'hidden' });
+  setState({ sheets: { a: annSheet, c: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }] } });
+  await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor();
 
   // A long name with no spaces breaks rather than push the page sideways, on small phones, upright and sideways.
   const longName = 'Bartholomew_Maximilian_Fitzgerald';

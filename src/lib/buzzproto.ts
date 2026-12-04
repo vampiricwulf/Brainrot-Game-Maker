@@ -562,9 +562,11 @@ const jsonBytes = (v: unknown): number => new TextEncoder().encode(JSON.stringif
  * connected phone, sheetsFor), not to every seat in the game, so a small room or a big game with few phones in gets
  * useful sheets. Each of them gets an even share, its last rows left out past it (the game's and opponents' tokens go
  * first, then its stats): no seat goes without while another has all of its own, and what a seat keeps goes by its own
- * rows and how many seats have a phone, never by what the others' (private) sheets hold. Cleaning again (the host's
- * hostState, then the room) has the seats with rows only, never more than before, so it leaves out nothing more. None
- * when no seat has a row.
+ * rows and how many seats have a phone, never by what the others' (private) sheets hold. Every seat given a sheet keeps
+ * one, an empty one too (none of its rows, or all of them left out past its share), so the seats that hold nothing
+ * look like the rest and a seat's sheet never goes when another's holder drops or spends their last: cleaning again
+ * (the host's hostState, then the room) has the same seats, so it leaves out nothing more. None when no seat was given
+ * a sheet.
  */
 export function cleanSheets(v: unknown, seatIds: readonly string[]): Record<string, SheetRow[]> | undefined {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
@@ -580,19 +582,19 @@ export function cleanSheets(v: unknown, seatIds: readonly string[]): Record<stri
       .map(cleanSheetRow)
       .filter((r): r is SheetRow => !!r)
       .slice(0, SHEET_ROWS_MAX);
-    if (rows.length) out[id] = rows;
+    out[id] = rows;
   }
   const ids = Object.keys(out);
   if (!ids.length) return undefined;
   // (Each seat's share, by the seats given a sheet (public), not those that turned out to have rows: its id, its rows
-  // and the commas between them count. Every seat that keeps rows is among them, so the total stays within SHEETS_BYTES.)
+  // and the commas between them count. Every seat that keeps rows is among them, so the total stays within SHEETS_BYTES.
+  // A seat trimmed to nothing keeps its empty sheet.)
   const share = Math.floor((SHEETS_BYTES - 2) / Math.max(1, given.size)) - 1;
   for (const id of ids) {
     const rows = out[id];
     while (rows.length && jsonBytes({ [id]: rows }) - 2 > share) rows.pop();
-    if (!rows.length) delete out[id];
   }
-  return Object.keys(out).length ? out : undefined;
+  return out;
 }
 
 /** An answer a phone sent, as the room keeps it (per seat: a team's newest, whoever on it sent it). */

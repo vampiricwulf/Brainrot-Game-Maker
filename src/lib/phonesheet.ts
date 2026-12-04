@@ -7,7 +7,7 @@
 import { cleanSheets, type SheetRow } from './buzzproto';
 import { GAME_OWNER, type Game, type Id, type Session, type StatField } from './model';
 import { chipAtZero, counterName, formatStat, gameFields, playerFields, statNumber, statValue, wornCount } from './toolset';
-import { liveGame, shownStats, statSeenBy, statWhere, type Viewer } from './visibility';
+import { liveGame, shownStats, STAGE_VIEWER, statSeenBy, statWhere, type Viewer } from './visibility';
 
 export type { SheetRow };
 
@@ -69,15 +69,28 @@ export function phoneSheet(game: Game, session: Session, seatId: Id): SheetRow[]
 }
 
 /**
+ * Whether the game has sheets at all (spec §8): something a seat could see on one, as the show has it (liveGame): a
+ * player's token or stat seen by anyone (on the strip, the sheet, its holder's phone, or shown on the plates mid-show),
+ * a game's or opponent's token everyone sees, or a token made up during the show. It goes by the game alone, never by
+ * who holds what or whose phone is in, so phones showing Your tokens never says who holds a token.
+ */
+export function sheetsOn(game: Game, session: Session): boolean {
+  if (session.madeUp?.length) return true;
+  return (liveGame(game, session).statFields ?? []).some((f) => (f.owner ? f.type === 'number' && statSeenBy(f, STAGE_VIEWER) : statWhere(f) !== 'hidden'));
+}
+
+/**
  * The sheets for the seats `seatIds` (those with a connected phone in the room), within the room's limits (cleanSheets:
  * rows and bytes). Every one of them is given a sheet, an empty one too, so the room's bytes are shared out by the seats
- * with a phone (public), never by which of them hold anything. None when no seat has a row: a game of points alone
- * sends phones nothing new.
+ * with a phone (public), never by which of them hold anything, and a seat's Your tokens stays when the only holder's
+ * phone drops or they spend their last. None when the game has nothing a seat could see (sheetsOn): a game of points
+ * alone sends phones nothing new.
  */
 export function sheetsFor(game: Game, session: Session, seatIds: readonly Id[]): Record<Id, SheetRow[]> | null {
+  if (!sheetsOn(game, session)) return null;
   const ids = seatIds.filter((id) => session.players.some((p) => p.id === id));
   const all = Object.fromEntries(ids.map((id) => [id, phoneSheet(game, session, id)]));
-  return cleanSheets(all, ids) ?? null;
+  return cleanSheets(all, ids) ?? {};
 }
 
 /**

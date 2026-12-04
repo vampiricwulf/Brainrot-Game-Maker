@@ -509,11 +509,12 @@ line ("🎟 3 · 🪙 12 · ⛑ Helmet ×2"), and **Your tokens** opens the full
 their stats, then **The game** (the game's and opponents' tokens everyone sees, such as the 🏦 Pot). A token set to
 **🔒 Only its holder** shows on that player's phone and nowhere else, and there only in **Your tokens**, marked
 "🔒 only you": the line under their name, which a neighbour can read, leaves it out, not even counted. While any
-player has something to list, every seated phone shows the line and **Your tokens** ("Nothing yet" when it's empty), so
-a phone doesn't give away that its player holds a 🔒 token. A
+game has tokens or stats players can see, every seated phone shows the line and **Your tokens** ("Nothing yet" when
+it's empty), even before anyone holds one, and it stays when the only player holding a token drops out or spends it,
+so a phone doesn't give away who holds what. A
 **🔒 Host only** one never reaches a phone. No
-phone sees another player's list. While the buzzers are open only the line shows. A game with nothing to list looks
-as before. It needs a buzzer server with this update: an older one doesn't pass the list on (see
+phone sees another player's list. While the buzzers are open only the line shows. A game with nothing players can
+see (points alone, or only 🔒 Host only tokens) looks as before. It needs a buzzer server with this update: an older one doesn't pass the list on (see
 [Updating the server](buzzer-server.md#updating-the-server)).
 
 ### Seats
