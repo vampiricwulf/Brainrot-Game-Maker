@@ -136,7 +136,7 @@ small card opens in the panel with a button to fix each one.
 - `Enter` does the suggested fix.
 - `N` again goes on anyway (except into an answer: press `R` for that).
 - `R` on a wheel or dice tile before its question asks too, about the tool only: spin or roll it, wait for it to
-  land, or close it (Show question ▶). `R` again there shows the answer anyway.
+  land, or close it (Show question ▶), with the scores (`S`) over it too. `R` again there shows the answer anyway.
 - `Esc` is **Not yet**.
 - `Esc` on a wheel or dice whose score effect isn't given yet asks in the check too, about that only: `Esc` again
   there goes on without it. With the controls hidden in one window nothing on stream changes (the pill pulses, and

@@ -1195,6 +1195,28 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     expect(asked('r', leftNow(pc, revealStep(pc)))).toEqual([]);
   });
 
+  it('R with the scores (S) over the tile’s wheel asks too: each fix puts the scores away first', () => {
+    const { g, s, live, o, spun } = wheelTile(true, { scoreAction: { kind: 'addPoints', amount: 100 } });
+    toggleScoreboard(live);
+    const r = (now?: number) => asked('r', leftNow(ctx(g, s, { live, now }), revealStep(ctx(g, s, { live, now }))));
+    const first = r();
+    expect(lines(first)).toEqual([['first: Spin first (W): the question comes after.', '🎡 Spin! [W] ⏎ · close']]);
+    expect(goOnDecision('r', revealStep(ctx(g, s, { live })), first, true, false)).toBe('hold');
+    first[0].quick[0].run();
+    expect(did).toEqual(['closetool', 'spin']);
+    // (Spun, then the scores over it again.)
+    toggleScoreboard(live);
+    const at = spun();
+    toggleScoreboard(live);
+    expect(lines(r(at - 2))).toEqual([['first: Still spinning: wait for it to land.']]);
+    o.cardsDone = { [scoreCards(o, at)[0].key]: true };
+    did = [];
+    const landed = r(at);
+    expect(enterQuick(landed)?.label).toBe('Show question ▶');
+    landed[0].quick[0].run();
+    expect(did).toEqual(['closetool', 'closetool']);
+  });
+
   it('a steal, a swap or nobody to give it to: Choose in the box (⏎ puts the keys on it); its tile has no question: ▶ board', () => {
     const { g, s, live, o, spun } = wheelTile(false, { scoreAction: { kind: 'steal', amount: 50 } });
     const at = spun();

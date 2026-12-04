@@ -1766,6 +1766,20 @@ async function tileTools() {
   await goOnCheck(host, { ready: true }).waitFor();
   await notYet(host).click();
   await goOnCheck(host).waitFor({ state: 'detached' });
+  // With the scores (S) over the wheel, R asks the same (it showed the answer at once, the wheel still under them).
+  await host.keyboard.press('s');
+  await stage('.ov .sb').waitFor();
+  await host.keyboard.press('r');
+  await checkItem(host, 'toolgate').waitFor();
+  assert(
+    (await stage('[data-slide="answer"]').count()) === 0 && (await quick(host, '🎡 Spin!').isVisible()),
+    'with the scores over the wheel, R asks in the check too (🎡 Spin!), the answer still hidden',
+  );
+  await goOnCheck(host, { ready: true }).waitFor();
+  await notYet(host).click();
+  await goOnCheck(host).waitFor({ state: 'detached' });
+  await host.keyboard.press('s');
+  await stage('.ov .sb').waitFor({ state: 'detached' });
   const toolSizes = [await stageH()];
   // With the controls hidden, N does what a click on the wheel does: it spins it (not the answer, behind the wheel).
   await host.keyboard.press('h');

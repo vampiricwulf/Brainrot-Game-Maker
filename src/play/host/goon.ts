@@ -601,12 +601,16 @@ export const revealStep = (c: GoCtx): Step => n(FLOW.reveal, 'reveal', c.act.rev
 /**
  * R on a wheel or dice tile with its question not up yet (its wheel or dice over the stage): the tool comes first. Not
  * spun or rolled, 🎡 Spin! / 🎲 Roll!; still turning, nothing to press; landed, Show question ▶ (once its score effect is
- * given or skipped: its box). Never silenced: a quieted "tool" kind must not let R put the answer up mid-spin.
+ * given or skipped: its box). Never silenced: a quieted "tool" kind must not let R put the answer up mid-spin. With
+ * the scores (S) over it too: each fix puts them away first.
  */
 export function toolGateItems(c: GoCtx): LeftItem[] {
-  const t = toolOf(c);
-  if (!t?.own || !t.question || c.session.revealed || (t.o.kind !== 'wheel' && t.o.kind !== 'dice')) return [];
-  const { o } = t;
+  const s = c.session;
+  const info = s.phase === 'clue' ? currentClueInfo(s, c.game) : undefined;
+  const o = toolOverlay(c.live);
+  if (!info || s.revealed || toolOnlyClue(info.clue) || !tileToolUp(c.live, info.clue) || (o?.kind !== 'wheel' && o?.kind !== 'dice')) return [];
+  // (closeTool on the scores only puts them away, showing the tool again.)
+  const off = (run: () => void) => (c.live.overlay?.kind === 'scoreboard' ? () => (c.act.closeTool(), run()) : run);
   const dice = o.kind === 'dice';
   const base = { id: 'toolgate', kind: 'first' as const, box: 'toolslot' };
   if (o.kind === 'wheel' ? !o.spin : !o.roll)
@@ -616,12 +620,12 @@ export function toolGateItems(c: GoCtx): LeftItem[] {
         text: dice ? 'Roll first (D): the question comes after.' : 'Spin first (W): the question comes after.',
         quick: [
           dice
-            ? { label: VERBS.roll.label, key: 'D', enter: true, then: 'close' as const, run: c.act.roll }
-            : { label: VERBS.spin.label, key: 'W', enter: true, then: 'close' as const, run: c.act.spin },
+            ? { label: VERBS.roll.label, key: 'D', enter: true, then: 'close' as const, run: off(c.act.roll) }
+            : { label: VERBS.spin.label, key: 'W', enter: true, then: 'close' as const, run: off(c.act.spin) },
         ],
       },
     ];
-  if (t.busy) return [{ ...base, text: `Still ${dice ? 'rolling' : 'spinning'}: wait for it to land.`, quick: [] }];
+  if (c.now < overlayDoneAt(o)) return [{ ...base, text: `Still ${dice ? 'rolling' : 'spinning'}: wait for it to land.`, quick: [] }];
   const left = scoreCards(o, c.now).some((card) => !cardDone(o, c.session, card.key));
   return [
     {
@@ -632,7 +636,7 @@ export function toolGateItems(c: GoCtx): LeftItem[] {
           label: FLOW.showQuestion.label,
           enter: true,
           then: 'close',
-          run: c.act.closeTool,
+          run: off(c.act.closeTool),
           ...(left ? { why: `Give or skip its score effect first, in the ${dice ? 'dice' : 'wheel'}’s box` } : {}),
         },
       ],

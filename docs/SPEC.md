@@ -1899,7 +1899,7 @@ there.
   tool only (`goon.ts` `toolGateItems`, never silenced): spin or roll first (🎡 Spin! `W` / 🎲 Roll! `D`), still turning
   (no fix), or once it has landed close it (Show question ▶, once its score effect is given or skipped; `Esc`), and `R`
   again there is 👁 Reveal anyway (a wheel that won't spin, one only for show); with the controls hidden in one window
-  it holds. With the controls hidden, `N` there does what a click on the tool does: spin or roll
+  it holds. With the scores (`S`) over the tool it asks the same, and each fix puts the scores away first. With the controls hidden, `N` there does what a click on the tool does: spin or roll
   it, then close it (through the check, as a click does).
 - **The tool's box** in the host panel keeps its places in every state: on its first row the tool's name, its spin or
   roll in one slot (**🎡 Spin!** `W`, then **↻ Spin again** in its place, greyed while it turns; **🎲 Roll!** `D`, then
