@@ -251,7 +251,7 @@
   import StartsSecretNote from '../editor/StartsSecretNote.svelte';
   import { ownStartsSet } from './roster';
   import { playerFields, settleGains } from '../lib/toolset';
-  import { liveGame, maskedTokenLabel, tokenHeading, tokenOf } from '../lib/tokens';
+  import { liveGame, tokenOf } from '../lib/tokens';
   import { panelViewer, statWhere } from '../lib/visibility';
   import { lockSeatsHint } from '../lib/phonesheet';
   import GameRules from './GameRules.svelte';
@@ -280,7 +280,6 @@
   import { watchSinks } from '../lib/audioout.svelte';
   import {
     closedClue,
-    counterName,
     finalNextStep,
     logged,
     reopenClue,
@@ -324,14 +323,16 @@
     selectionWords,
     sendPlayers,
     START_FIRST,
-    setStatNow,
     staysWords,
     stepParty,
     toggleMap,
+    tokenMenu,
+    tokenQuestion,
     type AvatarDrop,
     type BandPick,
     type RpgAsk,
     type StagePoint,
+    type TokenAskReq,
   } from './rpg/hostops';
   import { dropMenu, isMenuKey, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
@@ -363,7 +364,7 @@
   import { stockAsk } from './host/shopask.svelte';
   import { SLIDE_H, SLIDE_W } from '../lib/model';
   import { clone } from '../lib/ops';
-  import type { ActionEvent, Clue, ClueCard, Dir8, FinalRound, Game, ScoreEvent, Session } from '../lib/model';
+  import type { ActionEvent, Clue, ClueCard, Dir8, FinalRound, Game, ScoreEvent, Session, StatField } from '../lib/model';
   import type { Pop } from '../lib/live';
   import { CLICK, CLICK_AGAIN_MS, stageClick, type Click, type ClickAct, type ClickNow } from '../lib/stageclick';
   import {
@@ -4405,7 +4406,7 @@
         sendTo: (players, label) => ((hideControls = false), (rpgMapSend = { players, label }), (rpgMap = true)),
         openCard: (who) => ((hideControls = false), openCards(who)),
         nextPicker: nextPickerNow,
-        setStat: (who, fieldId) => ((hideControls = false), (statAsk = { field: fieldId, player: who })),
+        setStat: (who, fieldId) => askToken({ what: 'set', field: fieldId, player: who }),
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
@@ -4454,32 +4455,67 @@
       letBack: !on && roomCanFree() && Date.now() - (remote.kicked[id] ?? -Infinity) < KICK_BLOCK_MS,
       free: () => kickPhone(id, true),
       letIn: () => kickPhone(id, true),
-      kick: () => ((hideControls = false), (partners.keepAsk = null), (kickAsk = id)),
+      kick: () => ((hideControls = false), (partners.keepAsk = null), (tokenAsk = null), (kickAsk = id)),
     };
   }
   /**
-   * ✎ Set… a token (a game plate's menu, the tools row's 🏦 chip, a player's menu): its new value, asked in the panel's
-   * strip (`player`: whose, left out for a game's or opponent's; null: not asking). In one window a 🔒 one is "🔒 Token 2".
+   * A token menu's question, asked in the panel's strip (hostops.ts tokenQuestion): ✎ Set… a token (a plate's token chip
+   * or card stat, a game plate, the tools row's 🏦 chip, a player's menu; `player` GAME_OWNER for a game's or an
+   * opponent's), how many to give or drop, or moving a one-of-a-kind token from whoever holds it (null: not asking). In
+   * one window a 🔒 one is "🔒 Token 2". One question at a time in the strip: asking puts a ⛔ Kick question away, and a
+   * tile's keep question or a take-back asked since puts this one away.
    */
-  let statAsk = $state<{ field: string; player?: string } | null>(null);
-  const statQuestion = $derived.by<HostAsk | null>(() => {
-    const f = statAsk ? tokenOf(game, session, statAsk.field) : undefined;
-    const who = statAsk?.player ? session.players.find((p) => p.id === statAsk?.player) : undefined;
-    if (!f || (statAsk?.player && !who)) return null;
-    const nm = maskedTokenLabel(liveGame(game, session), f, panelViewer(!dual), who ? tokenHeading(f) : counterName(f), who?.id);
+  let tokenAsk = $state<TokenAskReq | null>(null);
+  function askToken(req: TokenAskReq): void {
+    hideControls = false;
+    kickAsk = null;
+    tokenAsk = req;
+  }
+  $effect(() => {
+    if (partners.keepAsk) untrack(() => (tokenAsk = null));
+  });
+  $effect(() => {
+    if (takeBackAsk) untrack(() => (tokenAsk = null));
+  });
+  const tokenQuestionAsked = $derived.by<HostAsk | null>(() => {
+    const q = tokenAsk ? tokenQuestion(game, session, tokenAsk, { viewer: panelViewer(!dual), oneWindow: !dual, home: 'strip' }) : null;
+    if (!q) return null;
     return {
-      text: who ? `${who.name}’s new ${nm}:` : `${nm}’s new value:`,
-      field: who ? `${who.name}’s ${nm}` : nm,
-      // (Not the value it has: in one window the panel is on stream, and this box is for the new one.)
-      ok: '✎ Set',
+      text: q.text,
+      field: q.field,
+      number: q.number,
+      value: q.value,
+      ok: q.ok,
       onok: (v) => {
-        statAsk = null;
-        const said = v.trim() && Number.isFinite(Number(v)) ? setStatNow(game, session, who?.id ?? GAME_OWNER, f, Number(v), panelViewer(!dual)) : null;
-        if (said) toast(said);
+        tokenAsk = null;
+        const said = q.onok(v);
+        if (said) toast(said, 3000);
       },
-      oncancel: () => (statAsk = null),
+      oncancel: () => (tokenAsk = null),
     };
   });
+  /** The one token menu (hostops.ts tokenMenu) for player `who`'s token (GAME_OWNER: a game's), asking in the strip. */
+  const tokenMenuFor = (f: StatField, who: string): MenuEntry[] =>
+    tokenMenu(game, session, f, who, {
+      viewer: panelViewer(!dual),
+      oneWindow: !dual,
+      home: 'strip',
+      pos: who !== GAME_OWNER && !!rpgNow(game, session).st?.positions[who],
+      selected,
+      ask: askToken,
+    });
+  /**
+   * A token on a player's score plate, or on their card on the stats strip, right-clicked: its token menu (not the
+   * player's), asking in the strip. Null when it's no token of a player there.
+   */
+  function tokenMenuAt(t: Element | null): MenuEntry[] | null {
+    const el = t?.closest<HTMLElement>('[data-token]');
+    const who = el?.closest<HTMLElement>('[data-player-id]')?.dataset.playerId;
+    const f = el?.dataset.token ? tokenOf(game, session, el.dataset.token) : undefined;
+    if (!f || !who || !session.players.some((p) => p.id === who)) return null;
+    const items = tokenMenuFor(f, who);
+    return items.length ? items : null;
+  }
   /** ⛔ Kick from phone asked from a player's menu: it asks first, in the panel's strip (null: not asking). */
   let kickAsk = $state<string | null>(null);
   // (One question at a time in the strip: putting a tile back asked since puts this one away.)
@@ -5391,6 +5427,9 @@
   function hostMenu(e: MouseEvent): void {
     if (e.defaultPrevented || browserMenuFits(e.target, getSelection())) return;
     const t = e.target instanceof Element ? e.target : null;
+    // (A player's token on a plate or the stats strip: its own menu before theirs.)
+    const tokenItems = tokenMenuAt(t);
+    if (tokenItems) return showMenu(e, tokenItems);
     if (t?.closest('[data-player-id]')) return playerMenuAt(e);
     if (t?.closest('.panel :is([data-next], [data-next-also], [data-step], [data-flow])')) momentMenuAt(e);
   }
@@ -5401,12 +5440,16 @@
     const objId = t.closest<HTMLElement>('[data-object]')?.dataset.object;
     const playerId = t.closest<HTMLElement>('[data-player-id]')?.dataset.playerId;
     const spaceId = t.closest<HTMLElement>('[data-space]')?.dataset.space;
+    // A player's token on their score plate or their card on the stats strip: its token menu (− 1 · ＋ 1 · ✎ Set…, ▶
+    // Spend…), asking in the panel's strip, before their own menu.
+    const tokenItems = tokenMenuAt(t);
+    if (tokenItems) return showMenu(e, tokenItems);
     if (playerId && session.players.some((p) => p.id === playerId)) return playerMenuAt(e);
     // A game's or opponent's token on the score bar: − 1, ＋ 1, ✎ Set… (asked in the panel's strip), 👁 Hide from the plates.
     const counterId = t.closest<HTMLElement>('[data-game-plate]')?.dataset.gamePlate;
     const counter = counterId ? tokenOf(game, session, counterId) : undefined;
     if (counter) {
-      const items = counterMenu(game, session, counter, !dual, () => ((hideControls = false), (statAsk = { field: counter.id })));
+      const items = counterMenu(game, session, counter, !dual, () => askToken({ what: 'set', field: counter.id, player: GAME_OWNER }));
       if (items.length) return showMenu(e, items);
     }
     // A ware in the shop on the stage: buy it for someone, or change its stock (asked in the shop's box).
@@ -7099,7 +7142,7 @@
         onslide={slideStep}
         onback={() => back()}
         oncancelclue={cancelClue}
-        askcancel={stageAsk ?? statQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
+        askcancel={stageAsk ?? tokenQuestionAsked ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
         onreopen={reopenTile}
         onanswerkey={(save) => void answerKey(save)}
         onundo={doUndo}
@@ -7232,7 +7275,7 @@
             {dual}
             {selected}
             own={shopOwn}
-            onsetcounter={(id) => ((hideControls = false), (statAsk = { field: id }))}
+            onsetcounter={(id) => askToken({ what: 'set', field: id, player: GAME_OWNER })}
             onrolloff={rolloff}
             onstopsounds={introNonce && app.live.sound ? stopSounds : undefined}
             oncardtakeback={cardTakeBack}

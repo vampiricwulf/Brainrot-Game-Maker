@@ -55,6 +55,8 @@ export type HostAsk = {
   /** It wants some text (the box's placeholder and name), starting as `value`: onok gets what was typed. */
   field?: string;
   value?: string;
+  /** Its box takes a number (how many to give or drop): a spin box. */
+  number?: boolean;
   onok: (text: string) => void;
   oncancel: () => void;
 };

@@ -420,7 +420,9 @@ The tools row works at any time, in any round:
   chip simply appears, with no "+1" pop.
 - **Tokens on the score plates**: drag a token from a player's plate onto another's to give one to them (one step;
   `Ctrl+Z` gives it back; never past the giver's min or the taker's max). In 👥 Players, drag it from one card onto
-  another's; in an RPG round, drop it on the stage to leave it there. A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
+  another's; in an RPG round, drop it on the stage to leave it there. Right-click a token on a player's plate (or on
+  their card on the stats strip, in an RPG or board game round) for its token menu, the same as in 👥 Players; its
+  questions (✎ Set…, how many to give) are asked in the host panel. A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
   came with it ("✔ Ann +$200 · 🎟 +1": one pop per plate). One that changes during a clue says so at the foot of the
   stage.
 - **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, RPG and board game rounds too, for the

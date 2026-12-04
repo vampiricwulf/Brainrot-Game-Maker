@@ -2470,6 +2470,7 @@
             altDanger={ask.altDanger}
             field={ask.field}
             value={ask.value}
+            number={ask.number}
             focusCancel={!ask.field}
             fit
             onok={ask.onok}

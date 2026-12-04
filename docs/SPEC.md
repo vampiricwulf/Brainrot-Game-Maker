@@ -2122,7 +2122,11 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   go (`gamePlates(game, session)`). In RPG and board game rounds the stats strip gives it a card of its own after the
   players' (no avatar, its name in its colour, its value drawn as a player's stat is; `data-counter-card`), even when
   the strip shows only the current party, counted with the players' cards for the strip's compact sizes, still one
-  row; the players' token values there carry `data-token`. Its plate's (or card's: the host's copy carries
+  row; the players' token values there carry `data-token`. A player's token on their plate (`data-plate-chip="token"`
+  with `data-token`) or their card on the strip, right-clicked, opens its token menu (hostops `tokenMenu`, the one
+  👥 Players' chips have), not the player's: the host's `stageMenu` and `hostMenu` look for `[data-token]` first, and
+  its questions (✎ Set…, how many to give or drop, a one-of-a-kind token's move) are asked in the panel's strip
+  (Play's `tokenAsk`, the strip's one token question). A game token's plate's (or card's: the host's copy carries
   `data-game-plate`) right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the
   value it has) and Hide from the plates (for this show). The game's
   tokens, plated or not (so it never comes and goes), are one 🏦 chip on the host's tools row (hostops `counterChips`,

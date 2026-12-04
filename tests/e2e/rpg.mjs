@@ -928,6 +928,15 @@ async function bigWorld() {
   await openMenu(host).getByRole('menuitem', { name: 'Hide from the plates' }).click();
   await potCard(aud).waitFor({ state: 'detached' });
   assert((await potCard(host).count()) === 0, 'Hide from the plates takes its card off the strip');
+  // A player's token on their card on the strip, right-clicked: its token menu (not the player's), as in 👥 Players.
+  await host.locator('.rpg .strip .card').first().locator('[data-token="f_gold"]').click({ button: 'right' });
+  const goldMenu = await menuLines(host);
+  assert(
+    /Gold$/.test(goldMenu[0]) && goldMenu.slice(1, 4).join('|') === '− 1|＋ 1|✎ Set…' && goldMenu.includes('⬇ Drop here') && !goldMenu.includes('Select'),
+    `a player's 🪙 on the strip opens its token menu, not the player's (${goldMenu})`,
+  );
+  await host.keyboard.press('Escape');
+  await openMenu(host).waitFor({ state: 'detached' });
   await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
   await cardsWin.waitFor();
   // A player's 🔒 token shown on the plates mid-show (👁) is on every player's card on the strip too; Ctrl+Z takes it

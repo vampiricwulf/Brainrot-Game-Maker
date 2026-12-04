@@ -27,6 +27,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game (c5684f00).
 - Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
 - In a round whose big number is a token, the leader's glow carries a small $ (the points symbol): the score still decides who wins. A screen reader reads it as "Leads on points" (94c2bfa2, 5bd6f0e6).
+- Right-click a token on a player's score plate, or on their card on the stats strip in an RPG or board game round, for that token's menu (− 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to…, 👁…), as in 👥 Players; ✎ Set… and how many to give are asked in the host panel's strip.
 
 ### Changed
 

@@ -219,6 +219,40 @@ try {
   assert(true, '✎ Set… from her menu: 🎟 5');
   await page.keyboard.press('Control+z');
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
+  // Her plate's 🎟 chip, right-clicked: its token menu, not hers, the same lines as in 👥 Players; its questions in the strip.
+  const tixChip = rows().first().locator('[data-plate-chip="token"][data-token="f_tix"]');
+  await tixChip.click({ button: 'right' });
+  const chipLines = await menuLines(page);
+  assert(
+    chipLines.slice(0, 4).join('|') === '# 🎟 Tickets|− 1|＋ 1|✎ Set…' &&
+      chipLines.includes('▶ Spend 1') &&
+      chipLines.includes('Give to Bob…') &&
+      !chipLines.some((l) => /^(Select|★ Make the picker|👥 Their sheet)/.test(l)) &&
+      !chipLines.some((l) => /\b2\b/.test(l)),
+    `one window: her plate's 🎟 chip opens the token menu (− 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to Bob…), not her player menu, never its value (${chipLines})`,
+  );
+  await openMenu(page).getByRole('menuitem', { name: '✎ Set…', exact: true }).click();
+  const chipSet = page.getByRole('textbox', { name: 'Ann’s 🎟 Tickets' });
+  await chipSet.waitFor();
+  assert((await chipSet.inputValue()) === '' && (await confirmStrip(page).count()) === 1, 'its ✎ Set… asks in the panel’s strip, without the value it has');
+  await chipSet.fill('4');
+  await chipSet.press('Enter');
+  await until(async () => (await tixChip.innerText()).includes('4'), { what: 'Ann’s 🎟 4 from the plate chip’s ✎ Set…' });
+  assert(true, '✎ Set… from her plate’s chip: 🎟 4');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await tixChip.innerText()).includes('2'));
+  // (Give to Bob… asks how many in the strip, in a spin box starting at 1.)
+  await tixChip.click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: 'Give to Bob…', exact: true }).click();
+  const howMany = confirmStrip(page).getByRole('spinbutton', { name: 'How many' });
+  await howMany.waitFor();
+  const giveSays = (await confirmStrip(page).innerText()).replace(/\s+/g, ' ');
+  assert(
+    (await howMany.inputValue()) === '1' && giveSays.includes('How many 🎟 Tickets does Ann give Bob?'),
+    `Give to Bob… asks how many in the strip, from 1 (${giveSays})`,
+  );
+  await confirmStrip(page).getByRole('button', { name: 'Cancel' }).click();
+  await confirmStrip(page).waitFor({ state: 'detached' });
   // ▶ Spend or use 🔒 Token N from her menu never asks (Part 6 Q8: Ctrl+Z is the way back): one step in masked words.
   const undoSays = () => hostPanelIn(page).locator('button[title^="Undo"], button[title="Nothing to undo"]').first().getAttribute('title');
   const undoBefore = await undoSays();
