@@ -15,6 +15,7 @@ import {
   copyZone,
   faceLines,
   moveTo,
+  pasteFor,
 } from './listedit';
 import { newBoardGameRound } from './boardgame';
 import { CARD_NAME_MAX, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
@@ -222,5 +223,28 @@ describe('copying a deal’s part and a die', () => {
     expect(total).toMatchObject({ min: 2, max: 4, outcome: { label: 'Take a sip' } });
     expect(total.id).not.toBe('t1');
     expect(total.outcome.actions?.[0].id).not.toBe('a1');
+  });
+});
+
+describe('pasting buttons: score cards and effects are a slice’s or face’s', () => {
+  const copied: Action[] = [
+    { id: 'c1', do: 'score', amount: 100, card: true },
+    { id: 's1', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 300 } },
+    { id: 'p1', do: 'score', amount: -50, who: 'all' },
+    { id: 't1', do: 'timer', seconds: 10 },
+  ];
+
+  it('a slice or face keeps them as they are', () => {
+    expect(pasteFor(copied, true)).toEqual(copied);
+  });
+
+  it('any other list leaves out an effect and makes a card a plain button for the host to pick who, never changing the copy', () => {
+    const before = JSON.stringify(copied);
+    expect(pasteFor(copied, false)).toEqual([
+      { id: 'c1', do: 'score', amount: 100, who: 'ask' },
+      { id: 'p1', do: 'score', amount: -50, who: 'all' },
+      { id: 't1', do: 'timer', seconds: 10 },
+    ]);
+    expect(JSON.stringify(copied)).toBe(before);
   });
 });

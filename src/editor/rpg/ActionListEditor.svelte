@@ -9,7 +9,7 @@
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
   import { step } from '../../lib/history.svelte';
   import { keepNum, shown } from '../tools/numbox';
-  import { copyActions, moveTo } from '../../lib/listedit';
+  import { copyActions, moveTo, pasteFor } from '../../lib/listedit';
   import { clone } from '../../lib/ops';
   import { dropMenu, menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import RowTools from '../RowTools.svelte';
@@ -26,6 +26,7 @@
     type ActionKind,
     type BoardGameRound,
     type CardWho,
+    type ScoreAction,
     type SlideElement,
     type World,
   } from '../../lib/model';
@@ -53,6 +54,7 @@
     passing = false,
     reward = false,
     viewer = HOST_VIEWER,
+    outcome,
   }: {
     actions: Action[] | undefined;
     /** For "Go to" (moves need a world). */
@@ -77,6 +79,11 @@
      * token's name is "🔒 Token 2" in its picker (its value stays the token's id).
      */
     viewer?: Viewer;
+    /**
+     * A wheel slice's or die face's When it lands list: its 💯 Change the score can be a card the host confirms (a new
+     * one starts as one), and steal, swap, set or multiply (always a card). "+ dice total × N" is a die's.
+     */
+    outcome?: 'wheel' | 'dice';
   } = $props();
   /** The first map with a screen: where a new "Go to a screen" button points (the main map may have none). */
   const firstMap = $derived(world?.maps.find((m) => m.screens.length));
@@ -147,7 +154,8 @@
       case 'item':
         return null;
       case 'score':
-        return { id, do: 'score', amount: 100, who: 'ask' };
+        // (A slice's or face's starts as a card the host confirms, the safe default, as the old Affects score was.)
+        return outcome ? { id, do: 'score', amount: 100, card: true } : { id, do: 'score', amount: 100, who: 'ask' };
       case 'wheel':
         return { id, do: 'wheel', wheel: game.wheels[0]?.id ?? PLAYER_WHEEL };
       case 'dice':
@@ -203,6 +211,52 @@
   function setAmount(a: StatAction, n: number): void {
     if (a.op === 'set') a.amount = n;
     else if (n !== 0) a.amount = (verbOf(a) === 'take' ? -1 : 1) * Math.abs(n);
+  }
+
+  type ScoreRow = Extract<Action, { do: 'score' }>;
+  /** What a slice's or face's 💯 Change the score can do, as its kind select says it. */
+  const SCORE_KINDS: [ScoreAction['kind'], string][] = [
+    ['addPoints', '+/− points'],
+    ['addRollTimes', '+ dice total × N'],
+    ['multiplyScore', 'Multiply score'],
+    ['setScore', 'Set score (0 = bankrupt)'],
+    ['steal', 'Steal points from someone'],
+    ['swapScores', 'Swap scores with someone'],
+  ];
+  /** Each kind's start when switched to (as the old Affects score's). */
+  const SCORE_DEFAULTS: Record<Exclude<ScoreAction['kind'], 'addPoints'>, NonNullable<ScoreRow['effect']>> = {
+    addRollTimes: { kind: 'addRollTimes', multiplier: 100 },
+    multiplyScore: { kind: 'multiplyScore', factor: 2 },
+    setScore: { kind: 'setScore', amount: 0 },
+    steal: { kind: 'steal', amount: 300 },
+    swapScores: { kind: 'swapScores' },
+  };
+  /** The kinds a row offers: "+ dice total × N" on a die's (and on a slice already saved with it, with its warning). */
+  const scoreKinds = (a: ScoreRow) => SCORE_KINDS.filter(([k]) => k !== 'addRollTimes' || outcome === 'dice' || a.effect?.kind === 'addRollTimes');
+  /**
+   * Another kind: plain points start at +500 and keep the card tick; anything else is always a card, for whoever the
+   * spin was for (no Who), its points 0 (an older app reads a harmless "+$0").
+   */
+  function setScoreKind(a: ScoreRow, kind: ScoreAction['kind']): void {
+    if (kind === 'addPoints') {
+      delete a.effect;
+      a.amount = 500;
+    } else {
+      a.effect = { ...SCORE_DEFAULTS[kind] };
+      a.amount = 0;
+      a.card = true;
+      delete a.who;
+    }
+  }
+  /** Host confirms as a card, on or off (plain points only): a card is for whoever it was for, so it has no Who. */
+  function setCard(a: ScoreRow, on: boolean): void {
+    if (on) {
+      a.card = true;
+      delete a.who;
+    } else {
+      delete a.card;
+      a.who = 'ask';
+    }
   }
 
   let listEl = $state<HTMLElement>();
@@ -277,7 +331,8 @@
             : a.do === 'reveal' || a.do === 'hide'
               ? objects.length > 0
               : true;
-    const copies = copyActions(clipboard.actions.filter(fits));
+    // (A slice's or face's keeps its score cards and effects; any other list leaves out an effect and plays a card as a button.)
+    const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), !!outcome);
     const left = clipboard.actions.length - copies.length;
     if (!copies.length) return void toast('Those buttons can’t work here');
     for (const a of copies) {
@@ -425,6 +480,79 @@
             {#each numbers as f (f.id)}<option value={f.id}>{maskedTokenLabel(game, f, viewer, tokenHeading(f))}</option>{/each}
           </select>
           {#if !reward}{@render who(a)}{/if}
+        {:else if a.do === 'score' && outcome}
+          <!-- [kind ▾] [number] [☐ Host confirms as a card] [Who ▾]: a card is for whoever it was for (changed on the card). -->
+          {@const e = a.effect}
+          <select
+            value={e?.kind ?? 'addPoints'}
+            onchange={(ev) => setScoreKind(a, ev.currentTarget.value as ScoreAction['kind'])}
+            aria-label="What it does to the score"
+          >
+            {#each scoreKinds(a) as [k, l] (k)}<option value={k}>{l}</option>{/each}
+          </select>
+          {#if !e}
+            <input
+              type="number"
+              bind:value={() => a.amount, (v) => keepNum(v, (n) => (a.amount = n))}
+              onchange={(ev) => shown(ev, a.amount)}
+              aria-label="Points"
+              class="n"
+            />
+          {:else if e.kind === 'setScore'}
+            <input
+              type="number"
+              bind:value={() => e.amount, (v) => keepNum(v, (n) => (e.amount = n))}
+              onchange={(ev) => shown(ev, e.amount)}
+              aria-label="Points"
+              class="n"
+            />
+          {:else if e.kind === 'addRollTimes'}
+            <span class="small">×</span>
+            <input
+              type="number"
+              bind:value={() => e.multiplier, (v) => keepNum(v, (n) => (e.multiplier = n))}
+              onchange={(ev) => shown(ev, e.multiplier)}
+              aria-label="Times the roll"
+              class="n"
+            />
+          {:else if e.kind === 'multiplyScore'}
+            <span class="small">×</span>
+            <input
+              type="number"
+              step="0.5"
+              bind:value={() => e.factor, (v) => keepNum(v, (n) => (e.factor = n))}
+              onchange={(ev) => shown(ev, e.factor)}
+              aria-label="Times the score"
+              class="n"
+            />
+          {:else if e.kind === 'steal'}
+            <input
+              type="number"
+              min="0"
+              value={e.amount === 'all' ? '' : e.amount}
+              disabled={e.amount === 'all'}
+              oninput={(ev) => keepNum(ev.currentTarget.valueAsNumber, (n) => (e.amount = Math.abs(n)))}
+              onchange={(ev) => e.amount !== 'all' && shown(ev, e.amount)}
+              aria-label="Points to steal"
+              class="n"
+            />
+            <label class="small"
+              ><input type="checkbox" checked={e.amount === 'all'} onchange={(ev) => (e.amount = ev.currentTarget.checked ? 'all' : 300)} /> all</label
+            >
+          {/if}
+          <label
+            class="small"
+            title={e ? 'Steal, swap, multiply, set and dice total always use the card: it shows who and the change before it’s given' : undefined}
+            ><input type="checkbox" checked={!!e || !!a.card} disabled={!!e} onchange={(ev) => setCard(a, ev.currentTarget.checked)} /> Host confirms as a card</label
+          >
+          {#if e || a.card}
+            <span class="small muted">For whoever the {outcome === 'dice' ? 'roll' : 'spin'} was for (change it on the card)</span>
+          {:else}
+            {@render who(a)}
+          {/if}
+          {#if e?.kind === 'addRollTimes' && outcome === 'wheel'}
+            <span class="warn small" role="status">A wheel has no dice roll: this never gives points. Pick another effect.</span>
+          {/if}
         {:else if a.do === 'score'}
           <input
             type="number"
@@ -704,7 +832,7 @@
   .shop {
     flex: 1 1 100%;
   }
-  .fields input:not(.n) {
+  .fields input:not(.n, [type='checkbox']) {
     flex: 1;
     min-width: 120px;
   }

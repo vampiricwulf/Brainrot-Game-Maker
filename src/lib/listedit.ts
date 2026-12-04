@@ -45,6 +45,22 @@ export function copyActions(list: readonly Action[]): Action[] {
   });
 }
 
+/**
+ * Copied buttons as a list takes them on paste. A wheel slice's or die face's (`outcome`) keeps them as they are: score
+ * cards and effects mean something there. Any other list leaves out a score effect (steal, swap, set, multiply, dice
+ * total: it can't work there) and makes a score card a plain button (for the host to pick who, as a new one is).
+ */
+export function pasteFor(list: readonly Action[], outcome: boolean): Action[] {
+  if (outcome) return [...list];
+  return list.flatMap((a): Action[] => {
+    if (a.do !== 'score') return [a];
+    if (a.effect) return [];
+    if (!a.card) return [a];
+    const { card: _card, ...plain } = a;
+    return [{ ...plain, who: plain.who ?? 'ask' }];
+  });
+}
+
 /** 'Potion (copy)', or 'Potion (copy 2)' when that's taken (a copy of 'Potion (copy)' too, never '(copy) (copy)'). */
 export function copyName(name: string, taken: readonly string[]): string {
   const base = `${name.replace(/ \(copy(?: \d+)?\)$/, '')} (copy`;
