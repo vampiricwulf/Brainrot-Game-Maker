@@ -388,6 +388,7 @@ try {
   await popTest.getByRole('button', { name: '🔔 Test the buzzers' }).click();
   await big(p1).getByText('Get ready…').waitFor();
   await popTest.getByText('🔔 Buzzers open: buzz now!').waitFor();
+  await big(p1).getByText('BUZZ!').waitFor();
   await press(p1);
   await popTest.getByText(/^1\. Player 1 · \d\.\d\d s$/).waitFor();
   await big(p1).getByText('You were first!').waitFor();

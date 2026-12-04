@@ -208,8 +208,8 @@ try {
   const streamFold = page.locator('[data-stream-fold]');
   assert(
     (await streamFold.evaluate((d) => !d.open)) &&
-      (await streamFold.locator('summary').innerText()).includes('📺 On stream · “Starting soon” card · Be right back card'),
-    `📺 On stream starts folded, saying what's set (${await streamFold.locator('summary').innerText()})`,
+      (await streamFold.locator('summary').innerText()).includes('📺 On stream · “Starting soon” card · 📺 Show it · Be right back card'),
+    `📺 On stream starts folded, saying what's set (one window: its 📺 Show the Starting soon card too) (${await streamFold.locator('summary').innerText()})`,
   );
   await openOnStream(page);
   const textSize = (box) => box.evaluate((el) => getComputedStyle(el.closest('label')).fontSize);
