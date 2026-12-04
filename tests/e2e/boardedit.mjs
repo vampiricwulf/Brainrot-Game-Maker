@@ -858,6 +858,20 @@ try {
     !(await page.getByRole('dialog', { name: 'Answer slide' }).count()) && (await btns.isVisible()),
     'one window: its Edit slides… closes after the question slide, never opening the answer slide',
   );
+  // A 🤫 Send a card button's words too: "••••", still typable, and Edit card… (it would draw the card) is off.
+  await btns.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: '🤫 Send a card' }).click();
+  const cardBox = btns.getByRole('textbox', { name: 'Card words' });
+  await cardBox.fill('You are the traitor');
+  const cardMasking = await cardBox.evaluate((e) => getComputedStyle(e).getPropertyValue('-webkit-text-security'));
+  assert(
+    cardMasking === 'disc' && (await cardBox.inputValue()) === 'You are the traitor',
+    `one window: a 🤫 card's words in ⚙ Buttons… show as •••• and can still be typed (${cardMasking}, “${await cardBox.inputValue()}”)`,
+  );
+  assert(await btns.getByRole('button', { name: 'Edit card…' }).isDisabled(), 'one window: its Edit card… is off (it would draw the card)');
+  await nowhere('⚙ Buttons… with a 🤫 card button', 'traitor');
+  // (Esc in a field stays in the field.)
+  await cardBox.blur();
   await page.keyboard.press('Escape');
   await btns.waitFor({ state: 'detached' });
   // (One step for the window: Ctrl+Z takes the new button back, so the steps below are as they were.)
@@ -876,12 +890,21 @@ try {
     (await kept.inputValue()) === 'Quicksand pie' && (await kept.evaluate((e) => getComputedStyle(e).getPropertyValue('-webkit-text-security'))) === 'disc',
     `the answer typed while masked is kept, and stays •••• when the window opens again (“${await kept.inputValue()}”)`,
   );
+  const keptCard = btns.getByRole('textbox', { name: 'Card words' });
+  assert(
+    (await keptCard.inputValue()) === 'You are the traitor' &&
+      (await keptCard.evaluate((e) => getComputedStyle(e).getPropertyValue('-webkit-text-security'))) === 'disc',
+    `the card's words typed while masked are kept, and stay •••• when the window opens again (“${await keptCard.inputValue()}”)`,
+  );
   await page.keyboard.press('Escape');
   await btns.waitFor({ state: 'detached' });
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press('Control+z');
   await reopenButtons();
-  assert(!(await btns.getByRole('textbox', { name: 'Answer' }).count()), 'Ctrl+Z takes the new ❓ button back');
+  assert(
+    !(await btns.getByRole('textbox', { name: 'Answer' }).count()) && !(await btns.getByRole('textbox', { name: 'Card words' }).count()),
+    'Ctrl+Z takes the new ❓ and 🤫 buttons back',
+  );
   await page.keyboard.press('Escape');
   await btns.waitFor({ state: 'detached' });
   await page.locator('[data-board-editing] [data-show-name]').blur();

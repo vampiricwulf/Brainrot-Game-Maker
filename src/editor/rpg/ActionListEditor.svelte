@@ -84,8 +84,9 @@
   const numbers = $derived(reward ? playerTokens(game) : statFields(game).filter((f) => f.type === 'number'));
   let editing = $state<{ action: Action; which: 'slide' | 'question' | 'answer' } | null>(null);
   /**
-   * The host panel in one window (viewers see it): a ❓ question's answer is "••••" in its field (still typable, as 🤫
-   * Send a card's words are) and its Edit slides… stops after the question slide, never drawing the answer slide.
+   * The host panel in one window (viewers see it): a ❓ question's answer and a 🤫 card's words are "••••" in their
+   * fields (still typable), a question's Edit slides… stops after the question slide, never drawing the answer slide,
+   * and a card's Edit card… stays shut (it would draw the card in full).
    */
   const masked = $derived(viewer.kind === 'panel');
   /** On a board space, the player its buttons are for (or the ones picked on its card). */
@@ -461,17 +462,25 @@
           />
           <button class="small" onclick={() => (editing = { action: a, which: 'slide' })}>Edit slide…</button>
         {:else if a.do === 'card'}
-          <!-- (Only offered when it runs: the host checks who gets it and presses 📤 Send. The editor isn't on stream.) -->
+          <!-- (Only offered when it runs: the host checks who gets it and presses 📤 Send. Mid-show in one window, ⚙ Buttons…
+            is on stream: its words are masked and Edit card… stays shut.) -->
           <input
             value={slideText(a.slide)}
             oninput={(e) => setSlideText(a.slide, e.currentTarget.value)}
             placeholder="What’s on the card (only who gets it sees it)"
             aria-label="Card words"
+            title={masked ? 'Viewers see this window, so the card stays hidden here: you can still type it' : undefined}
+            style:-webkit-text-security={masked ? 'disc' : undefined}
           />
           <button
             class="small"
-            onclick={() => (editing = { action: a, which: 'slide' })}
-            title="Pictures, videos, sounds, links: on their phones under the words">Edit card…</button
+            disabled={masked}
+            onclick={() => {
+              if (!masked) editing = { action: a, which: 'slide' };
+            }}
+            title={masked
+              ? 'Viewers see this window: edit the card’s pictures in the editor or with an audience window'
+              : 'Pictures, videos, sounds, links: on their phones under the words'}>Edit card…</button
           >
           <select bind:value={() => a.to ?? 'trigger', (v) => (a.to = v)} aria-label="Who gets it" title="Who it starts with: you can change it before 📤 Send">
             {#each cardWho as [v, label] (v)}<option value={v}>{label}</option>{/each}
@@ -632,7 +641,7 @@
 
 {#if editing}
   {@const e = editing}
-  {#if e.action.do === 'popup' || e.action.do === 'card'}
+  {#if e.action.do === 'popup' || (e.action.do === 'card' && !masked)}
     <SlideModal
       slide={e.action.slide}
       title={e.action.do === 'card' ? '🤫 Card (on the phones of whoever gets it)' : 'Pop-up slide'}

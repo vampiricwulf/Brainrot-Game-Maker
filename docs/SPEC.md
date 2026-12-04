@@ -904,7 +904,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     keeps a quiet text for one window), its Name box behind 👁 Show while it stays picked, and its ⚙ Buttons… window's
     buttons and notes behind 👁 Show its buttons). In ⚙ Buttons… (any space, in one window) a ❓ Ask a question button's
     Answer shows as "••••", still typable, with no way to unmask it there, and its Edit slides… stops after the question
-    slide (the answer slide would draw it in full: edit its pictures in the editor or with an audience window). While a box viewers can read is up (a 🤝 partner clue's, a tile's or
+    slide (the answer slide would draw it in full: edit its pictures in the editor or with an audience window); a 🤫 Send
+    a card button's Card words show as "••••" the same way, and its Edit card… is off (it would draw the card in full). While a box viewers can read is up (a 🤝 partner clue's, a tile's or
     the Final's 🤫 cards, a Daily Double's wager, a ✍ clue's answers: on the stage too only once the answer is up, at
     the host's 📺 Show answers), the status line carries one ⚠ Viewers see this
     chip, always in view, saying in its tooltip (and to screen readers) what they can read there; the line keeps one
