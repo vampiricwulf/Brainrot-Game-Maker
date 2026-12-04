@@ -949,6 +949,16 @@ export function askedAnswerAsk(game: Game, session: Session, opts: { choices?: b
 }
 
 /**
+ * What the buzzers' saved state (`remote.buzz.clue`) names as the question they're for: the tiebreaker's 'tb', else
+ * the open clue's `round.cat.row` (null: none), so a reload on it keeps who is answering and who missed.
+ */
+export function buzzKey(session: Session): string | null {
+  if (session.phase === 'tiebreaker') return 'tb';
+  const c = session.currentClue;
+  return c ? `${c.round}.${c.cat}.${c.row}` : null;
+}
+
+/**
  * A typed answer round's answers lock for good (its answer was shown): what's in stays, nobody can change theirs, even
  * once the answer is hidden again. Starts the round, locked, if nobody had answered yet.
  */

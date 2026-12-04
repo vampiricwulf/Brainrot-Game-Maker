@@ -77,6 +77,7 @@ import {
   whoBuzzed,
   practiceLine,
   practiceRows,
+  buzzKey,
   lockAnswers,
   tiebreakOut,
   tiebreakerAnswerAsk,
@@ -690,6 +691,17 @@ describe('hostState (what the buzzer room is told)', () => {
     // ✍ unticked: none.
     delete game.tiebreaker.everyone;
     expect(tiebreakerAnswerAsk(game, session)).toBeNull();
+  });
+
+  it('the buzzers’ saved state names the tiebreaker as “tb”, so a reload during it keeps who is answering', () => {
+    const { game, session } = setup();
+    expect(buzzKey(session)).toBeNull();
+    session.currentClue = { round: 0, cat: 1, row: 2 };
+    expect(buzzKey(session)).toBe('0.1.2');
+    session.currentClue = null;
+    applyScore(session, game, ['a', 'b'], 200, 'x');
+    startTiebreaker(session);
+    expect(buzzKey(session)).toBe('tb');
   });
 
   it('the tiebreaker: a tied player marked ✘ has a result of its kind, and its winner “won” it', () => {

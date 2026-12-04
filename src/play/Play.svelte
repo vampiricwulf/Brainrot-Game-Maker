@@ -201,6 +201,7 @@
     raceGuesses,
     roomCardsFull,
     teamsOn,
+    buzzKey,
     lockAnswers,
     tiebreakOut,
     tiebreakerRoundId,
@@ -515,8 +516,8 @@
   const ddUp = untrack(() => (session.dd?.stage === 'question' ? session.dd : null));
   /** The open clue, as the buzzers' saved state names it. */
   const clueKey = (c: ClueRef | null | undefined) => (c ? `${c.round}.${c.cat}.${c.row}` : null);
-  // Phone buzzers: resuming mid-clue, whoever was answering still is (see the buzzers below).
-  const buzzUp = untrack(() => (session.remote?.buzz && session.remote.buzz.clue === clueKey(session.currentClue) ? session.remote.buzz : null));
+  // Phone buzzers: resuming mid-clue (or mid-tiebreaker), whoever was answering still is (see the buzzers below).
+  const buzzUp = untrack(() => (session.remote?.buzz && session.remote.buzz.clue === buzzKey(session) ? session.remote.buzz : null));
   // A partner clue: nobody picked (Enter judges it, or presses its main button), and the Amount is the tile's value.
   // (Its steal is answered as any clue: whoever was answering it still is.)
   const partnerUp = untrack(() => session.phase === 'clue' && !!session.partner && !partnerSteal(session));
@@ -2264,7 +2265,7 @@
   let buzzClue: string | null = null;
   $effect(() => {
     // (The tiebreaker's: 'tb', so a reload during it keeps who is answering and who missed.)
-    const key = buzzing && !toolFirst ? (session.phase === 'tiebreaker' ? 'tb' : clueKey(session.currentClue)) : null;
+    const key = buzzing && !toolFirst ? buzzKey(session) : null;
     untrack(() => {
       if (key === buzzClue && app.live.buzz) return;
       buzzClue = key;
