@@ -171,6 +171,7 @@
     onanswerwall = () => {},
     onbackfromend,
     onrematch,
+    sample,
     onskipintro,
     onpartnerspin = () => {},
     onpartnerclock = () => {},
@@ -328,6 +329,8 @@
     onanswerwall?: (names: boolean | null) => void;
     onbackfromend: () => void;
     onrematch: () => void;
+    /** A sample player nobody renamed (＋ Add 3 sample players): never offered to keep at the end. */
+    sample?: (id: string, name: string) => boolean;
     onskipintro: () => void;
     /** A 🤝 partner clue: 🎡 Spin for a partner, 📤 Send and start or ⏱️ Start the countdown (Show question ▶ is the blue button's). */
     onpartnerspin?: () => void;
@@ -2154,7 +2157,7 @@
       {/if}
 
       {#if session.phase === 'end'}
-        <div class="mode-host"><EndControls {game} {session} {onrolloff} {ontiebreaker} {oncowinners} onback={onbackfromend} {onrematch} /></div>
+        <div class="mode-host"><EndControls {game} {session} {onrolloff} {ontiebreaker} {oncowinners} onback={onbackfromend} {onrematch} {sample} /></div>
       {/if}
 
       <!-- The row's own quiet buttons (the intro's skip, the folded Amount row), after the Amount row's or as a row's start. -->

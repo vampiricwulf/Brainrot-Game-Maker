@@ -3,7 +3,9 @@
   settled in its box (❓ Tiebreaker clue, 🏁 Roll-off for the win, 🏆 Declare co-winners), and N says so.
 -->
 <script lang="ts">
-  import { app } from '../../lib/app.svelte';
+  import { app, toast } from '../../lib/app.svelte';
+  import { step as editorStep } from '../../lib/history.svelte';
+  import { keptRoster, rosterDiff, type RosterRow } from '../roster';
   import { getContext, onDestroy } from 'svelte';
   import { NEXT_GAME } from './nextgame';
   import { isFinal, questionSlides, roundName, type Game, type Session } from '../../lib/model';
@@ -24,6 +26,7 @@
     oncowinners,
     onback,
     onrematch,
+    sample,
   }: {
     game: Game;
     session: Session;
@@ -36,6 +39,8 @@
     onback: () => void;
     /** New game with the same players, via the pre-game screen. */
     onrematch: () => void;
+    /** A sample player nobody renamed: tonight's only, never offered to keep. */
+    sample?: (id: string, name: string) => boolean;
   } = $props();
   const ties = $derived(coWinnersHold(session) ? [] : tiedLeaders(session));
   /** Level on the top score, settled or not (a settled tie says how, while there still is one). */
@@ -66,6 +71,23 @@
   $effect(() => {
     if (outcome) announce(outcome, 'end-outcome');
   });
+
+  /**
+   * Players added or taken out during the show stay tonight's (fixes to the game's own are kept as they're made: see
+   * midgame's keepFixes). The end asks once whether to keep tonight's list for next time ("＋ Dee, − Cy"): names only,
+   * which are public. Not in a player-only file, nor ▶ Test this round.
+   */
+  const keepsPlayers = $derived(!app.playerOnly && !app.test && app.game.id === game.id);
+  /** Tonight's players, as the game would keep them (not sample players nobody renamed: the pre-game list didn't either). */
+  const tonight = $derived(session.players.filter((p) => !sample?.(p.id, p.name)));
+  const diff = $derived(keepsPlayers ? rosterDiff(app.game.players, tonight) : { added: [], removed: [] });
+  const diffSaid = $derived([...diff.added.map((n) => `＋ ${n}`), ...diff.removed.map((n) => `− ${n}`)].join(', '));
+  function keepPlayers(): void {
+    const rows: RosterRow[] = $state.snapshot(tonight).map(({ id, name, color, avatar }) => ({ id, name, color, ...(avatar ? { avatar } : {}) }));
+    if (app.game !== game) game.players = keptRoster($state.snapshot(game.players), rows);
+    editorStep('Kept tonight’s players for next time', () => (app.game.players = keptRoster($state.snapshot(app.game.players), rows)), { during: 'play' });
+    toast('Tonight’s players are kept with the game for next time');
+  }
 
   const copyStandings = () => copyText(standingsText(game, session), 'Standings copied: paste them in chat');
   const rollOff = () => onrolloff?.(ties.map((p) => p.id));
@@ -148,6 +170,15 @@
     </div>
   {:else if coWinnersHold(session) && level.length}
     <div class="muted">🤝 Co-winners declared.</div>
+  {/if}
+  {#if diffSaid}
+    <!-- (Tonight's players against the game's: who keeping them would add and leave out.) -->
+    <div class="row keep-players" data-keep-players>
+      <span>Keep tonight’s players for next time? ({diffSaid})</span>
+      <button class="small" onclick={keepPlayers} title="The game's players become tonight's list, in the editor too (its own ↶ Undo there)"
+        >💾 Keep them</button
+      >
+    </div>
   {/if}
   <!-- After the show, all on the left (the main cell stays empty: nothing slides into its place): the way back quiet,
        📋 Copy standings, ▶ Next game…, then 🔁 Rematch last and set apart (it clears the results, and asks first). -->

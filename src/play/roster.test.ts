@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerTemplate } from '../lib/model';
-import { keptRoster, ownStartsSet, setOwnStart } from './roster';
+import { fixedPlayers, keptRoster, ownStartsSet, rosterDiff, setOwnStart } from './roster';
 
 const t = (id: string, extra: object = {}) => ({ id, name: id.toUpperCase(), color: '#111', ...extra });
 
@@ -68,5 +68,45 @@ describe('a player’s own starting values (± Starting values)', () => {
     expect(ownStartsSet(players, [{ id: 'gold' }])).toBe(false);
     // (A Yes/no at "no" is a value of its own too.)
     expect(ownStartsSet([t('c', { stats: { brave: false } })], [{ id: 'brave' }])).toBe(true);
+  });
+});
+
+describe('player fixes made during the show', () => {
+  it('takes the names, colors and pictures of the game’s own players, in the game’s order, their stats kept', () => {
+    const old: PlayerTemplate[] = [t('a', { stats: { hp: 5 } }), t('b', { avatar: 'm1' }), t('c')];
+    const next = fixedPlayers(old, [
+      { id: 'b', name: 'Bob', color: '#222' },
+      { id: 'a', name: 'Ann', color: '#111', avatar: 'm2' },
+      { id: 'd', name: 'Dee', color: '#444' },
+    ]);
+    expect(next).toEqual([
+      { id: 'a', name: 'Ann', color: '#111', avatar: 'm2', stats: { hp: 5 } },
+      { id: 'b', name: 'Bob', color: '#222' },
+      { id: 'c', name: 'C', color: '#111' },
+    ]);
+    expect(old[0]).toEqual(t('a', { stats: { hp: 5 } }));
+  });
+  it('nothing fixed: null (no step)', () => {
+    expect(
+      fixedPlayers(
+        [t('a')],
+        [
+          { id: 'a', name: 'A', color: '#111' },
+          { id: 'z', name: 'Zed', color: '#999' },
+        ],
+      ),
+    ).toBeNull();
+  });
+  it('says who keeping tonight’s list adds and leaves out', () => {
+    expect(
+      rosterDiff(
+        [t('a'), t('c')],
+        [
+          { id: 'a', name: 'Ann' },
+          { id: 'd', name: 'Dee' },
+        ],
+      ),
+    ).toEqual({ added: ['Dee'], removed: ['C'] });
+    expect(rosterDiff([t('a')], [{ id: 'a', name: 'Ann' }])).toEqual({ added: [], removed: [] });
   });
 });

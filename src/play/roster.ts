@@ -1,5 +1,6 @@
 // The game's players as the pre-game screen keeps them (keepRoster, in host/pregame.svelte.ts): the list there, with what only the
-// game's own copy has (stats) kept. Pure: unit-tested in roster.test.ts.
+// game's own copy has (stats) kept; and during the show, the fixes to the game's own players (fixedPlayers) and who
+// tonight's list adds or leaves out (rosterDiff). Pure: unit-tested in roster.test.ts.
 import type { PlayerTemplate, StatValue } from '../lib/model';
 
 /** A player as the pre-game list has them. */
@@ -39,3 +40,33 @@ export function setOwnStart(players: PlayerTemplate[], id: string, field: string
 /** Whether any player starts a stat in `fields` somewhere of their own (± Starting values then stays in sight). */
 export const ownStartsSet = (players: readonly PlayerTemplate[], fields: readonly { id: string }[]): boolean =>
   players.some((p) => fields.some((f) => p.stats?.[f.id] !== undefined));
+
+/**
+ * Fixes made during the show to the players the game already has (by id): their names, colors and pictures from
+ * tonight's rows, in the game's order, everything else theirs kept. Players added or removed tonight don't come into it
+ * (rosterDiff says who they are). Null: nothing to change.
+ */
+export function fixedPlayers(old: readonly PlayerTemplate[], rows: readonly RosterRow[]): PlayerTemplate[] | null {
+  const now = new Map(rows.map((p) => [p.id, p]));
+  let changed = false;
+  const next = old.map((p) => {
+    const r = now.get(p.id);
+    if (!r || (r.name === p.name && r.color === p.color && (r.avatar ?? '') === (p.avatar ?? ''))) return p;
+    changed = true;
+    const t: PlayerTemplate = { ...structuredClone(p), name: r.name, color: r.color };
+    if (r.avatar) t.avatar = r.avatar;
+    else delete t.avatar;
+    return t;
+  });
+  return changed ? next : null;
+}
+
+/** Keeping tonight's list for next time: who it adds (＋, tonight's new players) and leaves out (−, those taken out), by name. */
+export function rosterDiff(
+  old: readonly { id: string; name: string }[],
+  rows: readonly { id: string; name: string }[],
+): { added: string[]; removed: string[] } {
+  const had = new Set(old.map((p) => p.id));
+  const has = new Set(rows.map((p) => p.id));
+  return { added: rows.filter((p) => !had.has(p.id)).map((p) => p.name), removed: old.filter((p) => !has.has(p.id)).map((p) => p.name) };
+}

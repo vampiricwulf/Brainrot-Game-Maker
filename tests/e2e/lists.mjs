@@ -1,7 +1,7 @@
 // The editor's lists: tokens, stats, shops and what they sell, buttons, wheel slices, the wheels & dice list, dice
 // faces, players, and a board game's spaces and zones. Reorder (drag, Alt+↑/↓), duplicate, delete with Undo.
 import { pathToFileURL } from 'node:url';
-import { appFile, failureShots, addClassicRounds, dragBy, macClicks, assert, launchChromium } from './helpers.mjs';
+import { appFile, failureShots, addClassicRounds, answerAsk, dragBy, macClicks, assert, launchChromium, startNewGame } from './helpers.mjs';
 
 const file = appFile();
 const browser = await launchChromium();
@@ -508,6 +508,24 @@ try {
   await page.getByRole('button', { name: '▶ Play' }).click();
   await page.getByLabel('Player 2 name').waitFor();
   assert((await playerNames()).join() === 'Player 1,Zed', 'the players set before the game are kept with it');
+  // A name fixed during the show is kept with the game too, as it's made (next week's show has it right), even when the
+  // game itself is thrown away: ▶ Start, 👥 Players (I), Zed → Zedd, 🚪 Exit › Discard & leave, then ▶ Play.
+  await startNewGame(page);
+  const skipIntro = page.getByRole('button', { name: 'Skip intro' });
+  if (await skipIntro.count()) await skipIntro.click();
+  await page.keyboard.press('i');
+  const playersDlg = page.getByRole('dialog', { name: 'Players' });
+  await playersDlg.waitFor();
+  await playersDlg.getByLabel('Player 2 name').fill('Zedd');
+  await playersDlg.getByLabel('Player 2 name').press('Tab');
+  await playersDlg.getByRole('button', { name: 'Close' }).click();
+  await playersDlg.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: /Exit/ }).click();
+  await answerAsk(page.getByRole('button', { name: 'Discard & leave', exact: true }));
+  await page.locator('.editor').waitFor();
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  await page.getByLabel('Player 2 name').waitFor();
+  assert((await playerNames()).join() === 'Player 1,Zedd', `a name fixed during the show is kept with the game (${(await playerNames()).join()})`);
   await page.getByRole('button', { name: '◀ Back to editor' }).click();
 
   // ---------- Board game ----------

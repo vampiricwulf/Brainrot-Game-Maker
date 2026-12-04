@@ -7320,6 +7320,7 @@
         onbackfromfinal={backFromFinal}
         onbackfromend={backFromEnd}
         onrematch={rematch}
+        sample={(id, name) => samples.get(id) === name}
         onskipintro={() => skipIntro(session)}
         onpartnerspin={partnerSpin}
         onpartnerclock={partnerClock}

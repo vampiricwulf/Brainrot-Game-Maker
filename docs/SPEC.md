@@ -285,7 +285,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   opens it at the players), kept with the game: add/remove (1–20 players; 8 at most by
   default, ⚖ Rules › Most players), name, unique color, a picture (an RPG round's avatar and player sheet). The
   color picker prevents duplicates and suggests a distinct palette. The score bar shows name plates in each player's
-  color.
+  color. During the show, a name, color or picture fixed in 👥 Players for a player the game already has is kept with it
+  too, as each 👥 step ends (midgame.svelte.ts keepFixes, roster.ts fixedPlayers: one editor step, `during: 'play'`; the
+  show's ↶ Undo takes back the show's step only), not in a player-only file or ▶ Test this round; players added or
+  removed mid-show stay tonight's, and the results ask "Keep tonight's players for next time? (＋ Dee, − Cy)" with 💾 Keep
+  them (EndControls.svelte, roster.ts rosterDiff; names only, which are public).
 - Toggles: Final Jeopardy on/off, negative scores, deduct-on-wrong, misses cost nothing, default countdown.
 - **A round's menu** is the same from a right-click (or Shift+F10) on its tab, ⋯ at the end of its page's top bar, and a
   right-click on that bar: ▶ Test this round · ✎ Rename (F2) · ⧉ Duplicate (Ctrl+D) · 📋 Copy round (Ctrl+C) · 📋 Paste

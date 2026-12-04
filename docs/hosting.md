@@ -18,6 +18,9 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
   with their name ready to type over.
 - During the game each row in 👥 Players has the player's score first under it, with ✎ to set it (asked right there;
   its own `Ctrl+Z` step). **✎ Set the score…** on a player's menu asks in the host panel's strip, in every round.
+- A name, color or picture fixed in 👥 Players during the show is kept with the game as you make it (next week's show
+  has it right; the editor can undo it). Players added or removed during the show are tonight's only: at the end the
+  results ask **Keep tonight's players for next time? (＋ Dee, − Cy)**, with **💾 Keep them**.
 - **± Start scores** sets the points a player has before the first clue, for tonight only (the column reads **Start
   score (tonight)**: start scores aren't kept with the game). In a game with tokens or stats, it's **± Starting
   values**: each player's own starting tokens and stats show under their row as well (blank: the token's or stat's
