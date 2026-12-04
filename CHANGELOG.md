@@ -26,7 +26,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The stage's right-click menu has **↷ Redo** (`Ctrl+Y`) beside ↶ Undo, on one line: "↶ Undo Ctrl+Z · ↷ Redo Ctrl+Y" (be11f8d3, 5e0f2b10).
 - **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game (c5684f00).
 - Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
-- Board games: a space's right-click menu on the stage has ✎ Edit this space, which opens ✎ Edit board with that space picked (in one window a hidden space's name stays behind 🫣 Peek).
+- Board games: a space's right-click menu on the stage has ✎ Edit this space, which opens ✎ Edit board with that space picked (in one window a hidden space's name stays behind 🫣 Peek) (f128b2e0).
+- Board games: a race to the finish. When the board has one end space and a player stands on it, the status line says "🏁 Ann reached Finish" and ▶ to the next round (or the results) goes on without asking (7abf6d18).
 
 ### Changed
 
@@ -70,14 +71,15 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit (08846ec9).
 - A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨 (3595e060, 6c50cab3).
 - PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner"); ❔ Help's filter finds their row by the old words, a name in them (173640e5, 1a84df79).
-- A button for “the picker” now means whoever's up: in a board game, whose turn it is (its Who reads **Whoever’s up (★ picker, 🎲 turn)**; it was The picker (★)). So does a wheel's score card with nobody tagged, and a shop's buyer. The ▭ Scores window lights whose turn it is in a board game.
-- Points given in a board game (a question space, a pop-up) no longer decide who picks in the next board round.
-- Board games: `P` then a number makes it that player's turn (the status line says "Whose turn: press 1–N", and their menu's 🎲 Make it their turn shows `P, 2`), and `Shift+P` is Next turn ▶, asking first as `N` does while the turn isn't played. The stage's right-click menu has **🏁 Roll-off: who goes first** (`O`) beside 🔀 Shuffle the turn order.
-- ⏭ Pass to Bob is **★ Next seat picks (Bob)** (with nobody picking yet, **★ First seat picks (Ann)**), and every roll-off is 🏁 and says what it decides: **🏁 Roll-off: who picks** on a board (it was 🏁 Roll for it), **🏁 Roll-off: who answers** in a buzzer tie (it was 🎲 Roll for it), **🏁 Roll-off for the win** on a tie for first at the end (it was 🎲 Tiebreaker roll-off). The roll-off's box says the same, and the ★ chip's tooltips say you can click a plate too. ❔ Help finds each by its old name.
-- A board game's turn banner shows 🎡 for a movement wheel and no sign for one space a turn (🎲 stays for dice).
-- `D` with no dice on screen puts the last dice up ready instead of rolling them straight onto the stream: `D` again rolls them. Over a wheel or dice whose score effect isn't given yet, it asks in the check first, as `Esc` does.
-- Board games: with a space's dice (or 🎲 Dice) on screen, D rolls those, and the move waits until they're put away instead of replacing them.
-- RPG and board game rounds: moving a player reads one way, 📍 Send Ann to… from a player's or party's menu (it was 🗺️ Send to… and 🗺️ Move this party…) and 📍 Move Ann here from a place (it was 📍 Put Ann here and ▶ Move Party here). The party's sign is 🚩: 🤝 Regroup is 🚩 Regroup (G), so 🤝 means only partner clues.
+- A button for “the picker” now means whoever's up: in a board game, whose turn it is (its Who reads **Whoever’s up (★ picker, 🎲 turn)**; it was The picker (★)). So does a wheel's score card with nobody tagged, and a shop's buyer. The ▭ Scores window lights whose turn it is in a board game (c8499173).
+- Points given in a board game (a question space, a pop-up) no longer decide who picks in the next board round (47939b8e).
+- Board games: `P` then a number makes it that player's turn (the status line says "Whose turn: press 1–N", and their menu's 🎲 Make it their turn shows `P, 2`), and `Shift+P` is Next turn ▶, asking first as `N` does while the turn isn't played. The stage's right-click menu has **🏁 Roll-off: who goes first** (`O`) beside 🔀 Shuffle the turn order (1826f6b6).
+- ⏭ Pass to Bob is **★ Next seat picks (Bob)** (with nobody picking yet, **★ First seat picks (Ann)**), and every roll-off is 🏁 and says what it decides: **🏁 Roll-off: who picks** on a board (it was 🏁 Roll for it), **🏁 Roll-off: who answers** in a buzzer tie (it was 🎲 Roll for it), **🏁 Roll-off for the win** on a tie for first at the end (it was 🎲 Tiebreaker roll-off). The roll-off's box says the same, and the ★ chip's tooltips say you can click a plate too. ❔ Help finds each by its old name (4e884211).
+- A board game's turn banner shows 🎡 for a movement wheel and no sign for one space a turn (🎲 stays for dice) (62e97d5d).
+- `D` with no dice on screen puts the last dice up ready instead of rolling them straight onto the stream: `D` again rolls them. Over a wheel or dice whose score effect isn't given yet, it asks in the check first, as `Esc` does (3a6e7d9a).
+- Board games: with a space's dice (or 🎲 Dice) on screen, D rolls those, and the move waits until they're put away instead of replacing them (7f493cf3).
+- RPG and board game rounds: moving a player reads one way, 📍 Send Ann to… from a player's or party's menu (it was 🗺️ Send to… and 🗺️ Move this party…) and 📍 Move Ann here from a place (it was 📍 Put Ann here and ▶ Move Party here). The party's sign is 🚩: 🤝 Regroup is 🚩 Regroup (G), so 🤝 means only partner clues (157b7a1b).
+- Phone buzzers: ⏭ Skip Ann is ⏭ Ann passes (pass is the player's word) (0a3293bf).
 
 ### Fixed
 
@@ -94,11 +96,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - With the controls hidden in one window, a hint (such as N's "Round complete: click … to go on") pulses the **Show controls** pill instead of a toast nobody could see (b0086c77).
 - In a wide board font (such as Press Start 2P), the join code's corner badge on stream no longer spills over a slide's words: the corner kept for it is as wide as the badge, or it shows just the code (d84eaa7d).
 - Menu lines show a key only when that key does it right then, and the keys list matches. With a picture or a stage item picked, ▦ Done ▶ board shows no `Esc` (`Esc` puts the picture down first), and on a Daily Double's splash a player's number shows only on ★ … picked it, not on their Select too (2fcc1b01, 569ad0c7, 6423008b, e08f7332, fc14cbed, 6595d3de).
-- Board games: `P` and `Shift+P` no longer set a hidden picker (a board game has none, and it carried into the next board round), and the 🎯 Pick a player wheel offers **🎲 Make it their turn** (or says "🎲 It’s Ann’s turn.") instead of ★ Make Ann the picker.
-- Board games whose move is a wheel: W spins the movement wheel (it opened the first saved wheel).
-- 🎡 Wheel's 📋 Ready-made wheel ▾ (it was 📋 Spin a ready-made wheel…), 🛒 Shop… ▾ and ＋ Spin another wheel too… ▾ are menus now, so an arrow key can't put a wheel or a shop on stream by accident.
-- A roll-off on a board says "Who picks first?" and "Ann picks first!" on the stage, as the panel's 🏁 Roll-off: who picks does (it said "goes first").
-- RPG rounds: with NumLock on, the number pad's digits pick players, as the number row's do; the pad moves the party only with NumLock off (it moved the party either way).
+- Board games: `P` and `Shift+P` no longer set a hidden picker (a board game has none, and it carried into the next board round), and the 🎯 Pick a player wheel offers **🎲 Make it their turn** (or says "🎲 It’s Ann’s turn.") instead of ★ Make Ann the picker (a2b6df36, 1826f6b6).
+- Board games whose move is a wheel: W spins the movement wheel (it opened the first saved wheel) (7f493cf3).
+- 🎡 Wheel's 📋 Ready-made wheel ▾ (it was 📋 Spin a ready-made wheel…), 🛒 Shop… ▾ and ＋ Spin another wheel too… ▾ are menus now, so an arrow key can't put a wheel or a shop on stream by accident (3673eea1).
+- A roll-off on a board says "Who picks first?" and "Ann picks first!" on the stage, as the panel's 🏁 Roll-off: who picks does (it said "goes first") (fb683263).
+- RPG rounds: with NumLock on, the number pad's digits pick players, as the number row's do; the pad moves the party only with NumLock off (it moved the party either way) (fe410b3e).
 
 ## 2026-12-02
 
