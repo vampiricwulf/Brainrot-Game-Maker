@@ -142,5 +142,8 @@ describe('hidden.ts: one record of what the host showed', () => {
     expect(row.map((h) => (h.kind === 'item' ? h.el.id : ''))).toEqual([a.id, c.id, own.id]);
     putShown(s, row[0], true);
     expect(hiddenLeft(s, row).map((h) => (h.kind === 'item' ? h.el.id : ''))).toEqual([c.id, own.id]);
+    // An RPG screen's hidden objects go between the slide's and the stage's own.
+    const chest: Hideable = { kind: 'object', world: 'w', el: { ...newTextEl('Chest'), secret: true } };
+    expect(hiddenRow({ background: {}, elements: [a] }, [own], [chest]).map((h) => h.kind)).toEqual(['item', 'object', 'item']);
   });
 });

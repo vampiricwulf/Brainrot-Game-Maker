@@ -10,8 +10,6 @@ import type { MenuEntry } from '../../lib/menustate.svelte';
 import { newId, type CoverLook, type Game, type Session, type Slide, type SlideElement } from '../../lib/model';
 import {
   addItem,
-  coverablesNow,
-  coveredNow,
   coverLabel,
   duplicateItem,
   findItem,
@@ -34,6 +32,8 @@ import {
   clampOnStage,
 } from '../../lib/stageitems';
 import { logged } from '../../lib/toolset';
+import { hiddenLeft, hiddenNow, hiddenRow, putShown, type Hideable } from '../../lib/hidden';
+import { hiddenObjectsHere, objectRowLabel, setObjectShown } from '../rpg/hostops';
 
 type At = { x: number; y: number };
 
@@ -176,32 +176,63 @@ export function coverLabelNow(slide: Slide | undefined, items: SlideElement[], i
   return el ? coverLabel(el, own) : undefined;
 }
 
-/** Uncover every covered item on stage now. Returns how many. */
-export function uncoverAll(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
-  const left = coveredNow(slide, items, session.reveals);
-  if (left.length)
-    logged(session, `Show ${left.length === 1 ? 'an item' : `${left.length} items`}`, () => left.forEach((e) => setUncovered(session, e.id, true)));
-  if (left.length) announce(left.length === 1 ? 'Shown the last hidden item' : `Shown all ${left.length}`);
+/**
+ * The 🙈 Hidden here row now: the slide's covered items, the hidden objects of the RPG screen(s) viewers follow, then the
+ * stage's own covered items (hidden.ts hiddenRow), hidden or not.
+ */
+export function hereRow(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[]): Hideable[] {
+  return hiddenRow(slide, items, hiddenObjectsHere(game, session));
+}
+
+/**
+ * What a row button says: an item's card (its label, else its number among what it's on: what viewers see, never what's
+ * under it); an object's name, or in one window a hidden one's “🙈 Hidden object 1”.
+ */
+export function hereLabel(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[], h: Hideable, oneWindow: boolean): string {
+  if (h.kind === 'object') return objectRowLabel(game, session, h.el.id, oneWindow);
+  return h.kind === 'item' ? (coverLabelNow(slide, items, h.el.id) ?? '?') : '?';
+}
+
+/** Show one thing of the row (true), or hide it again (false), as one step: an item as a click on it does, an object as its card does. */
+export function showHere(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[], h: Hideable, shown: boolean): void {
+  if (h.kind === 'object') return setObjectShown(game, session, h.el.id, shown);
+  if (h.kind !== 'item') return;
+  const el = h.el as SlideElement;
+  uncover(session, el.id, shown, coverLabelNow(slide, items, el.id), shown && !!el.cover?.ranked);
+}
+
+/** What a step over several of the row calls them: items, objects, or things when it's both. */
+function hereNoun(things: Hideable[]): string {
+  const kind = things.every((h) => h.kind === 'item') ? 'item' : things.every((h) => h.kind === 'object') ? 'object' : 'thing';
+  return things.length === 1 ? `an ${kind === 'thing' ? 'item' : kind}` : `${things.length} ${kind}s`;
+}
+
+/** ✨ Show all: every hidden thing of the row, as one step (never 🏅 Rank). Returns how many. */
+export function showAll(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[]): number {
+  const left = hiddenLeft(session, hereRow(game, session, slide, items));
+  if (!left.length) return 0;
+  logged(session, `Show ${hereNoun(left)}`, () => left.forEach((h) => putShown(session, h, true)));
+  announce(left.length === 1 ? 'Shown the last hidden one' : `Shown all ${left.length}`);
   return left.length;
 }
 
 /**
- * Uncover the next covered item on stage now (Q): the first still covered, in the order their cards are numbered (the
- * slide's, then the stage's own). Returns how many are left covered after it, or -1 when none was.
+ * 👁 Show next (Q): the first thing of the row still hidden, in its order (the slide's cards 1, 2, 3…, then the RPG
+ * screen's objects, then the stage's own). Returns how many are left hidden after it, or -1 when none was.
  */
-export function uncoverNext(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
-  const left = coveredNow(slide, items, session.reveals);
+export function showNext(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[]): number {
+  const left = hiddenLeft(session, hereRow(game, session, slide, items));
   if (!left.length) return -1;
-  uncover(session, left[0].id, true, coverLabelNow(slide, items, left[0].id), !!left[0].cover?.ranked);
+  showHere(game, session, slide, items, left[0], true);
   return left.length - 1;
 }
 
-/** Cover them all again (the ones on stage now with a cover). Returns how many. */
-export function coverAll(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
-  const open = coverablesNow(slide, items).filter((e) => !isCovered(e, session.reveals));
-  if (open.length)
-    logged(session, `Hide ${open.length === 1 ? 'an item' : `${open.length} items`} again`, () => open.forEach((e) => setUncovered(session, e.id, false)));
-  if (open.length) announce(open.length === 1 ? 'Hidden 1 item again' : `Hidden all ${open.length} again`);
+/** 🙈 Hide them all again: what of the row viewers see now, as one step. Returns how many. */
+export function hideAllAgain(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[]): number {
+  const open = hereRow(game, session, slide, items).filter((h) => !hiddenNow(session, h));
+  if (!open.length) return 0;
+  logged(session, `Hide ${hereNoun(open)} again`, () => open.forEach((h) => putShown(session, h, false)));
+  announce(open.length === 1 ? 'Hidden 1 again' : `Hidden all ${open.length} again`);
   return open.length;
 }
 

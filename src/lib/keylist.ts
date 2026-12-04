@@ -70,6 +70,10 @@ export const RENAMED: [string, string][] = [
   ['👁 Show to viewers', '👁 Uncover it'],
   ['🙈 Hide from viewers', '🙈 Cover it again'],
   ['🙈 Hide it under a numbered card', '🙈 Cover it with a numbered card'],
+  ['🙈 Hidden here', '🙈 Covered'],
+  ['✨ Show all', '✨ Uncover all'],
+  ['👁 Show next', '👁 Uncover the next'],
+  ['🙈 Hide them all again', '🙈 Cover them all again'],
   // (📜 Log: a score's on / off is not an Undo step.)
   ['✕ Don’t count', '↶ Undo just this score'],
   ['↩ Count again', '↷ Restore'],

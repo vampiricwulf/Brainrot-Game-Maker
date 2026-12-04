@@ -246,13 +246,13 @@ try {
     .getByRole('menuitem', { name: /numbered card/ })
     .click();
   await until(async () => (await stage.locator('.slide-area [data-el="e1"] .cover-card').count()) === 1, 'covered with a card');
-  // ✕ Take its cover off: it shows as it is, and leaves the Covered row; Ctrl+Z puts the cover back.
+  // ✕ Take its cover off: it shows as it is, and leaves the 🙈 Hidden here row; Ctrl+Z puts the cover back.
   await e1.click({ button: 'right' });
   await openMenu(page)
     .getByRole('menuitem', { name: /Take its cover off/ })
     .click();
   await until(async () => (await stage.locator('.slide-area [data-el="e1"] .cover-card').count()) === 0, 'its cover taken off');
-  assertEq(await page.locator('[data-cover-row]').count(), 0, 'nothing in the Covered row');
+  assertEq(await page.locator('[data-cover-row]').count(), 0, 'nothing in the 🙈 Hidden here row');
   await page.keyboard.press('Control+z');
   await until(async () => (await stage.locator('.slide-area [data-el="e1"] .cover-card').count()) === 1, 'Ctrl+Z put its cover back');
   const [aud] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: '📺 Audience', exact: true }).click()]);

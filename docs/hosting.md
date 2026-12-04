@@ -263,19 +263,21 @@ in the editor (a slide item's **Covered in play**: Under a numbered card, Blurre
 words and color), or on the stage from a picture's menu (**🙈 Hide it under a numbered card**, **blurred**,
 **gone**).
 
-- **Uncover one**: click it on your stage (one you put on the stage: click it once to pick it, then again), or press
-  its button in the host panel's **🙈 Covered** row (the buttons say
-  what the cards say, never what's under them). Press it again to cover it again.
-- **`Q`** uncovers the next one still covered, in the order of their cards (1, then 2, then 3…): one key a reveal (it's
-  **👁 Uncover the next** in the stage's menu too).
-- **✨ Uncover all**, in that row or the stage's menu, shows the rest at once; **🙈 Cover them all again** puts them back.
+- **Show one**: click it on your stage (one you put on the stage: click it once to pick it, then again), or press
+  its button in the host panel's **🙈 Hidden here** row (the buttons say
+  what the cards say, never what's under them). Press it again to hide it again.
+- **`Q`** (**👁 Show next** in the stage's menu) shows the next one still hidden, in the order of their cards (1, then
+  2, then 3…): one key a reveal.
+- **✨ Show all**, in that row or the stage's menu, shows the rest at once; **🙈 Hide them all again** puts them back.
+- In an RPG round the row lists the hidden objects on the screen viewers follow (every party's in split view), by
+  name, or "🙈 Hidden object 1" in one window: `Q` and ✨ Show all work on them too.
 - **🏅 Ranked when uncovered** (a covered item's tick in the editor, for a debate's scenarios or a task's entries):
   uncovering one opens **🏅 Rank** headed with its card's words ("Scenario 3", or "Card 2" for a numbered card), never
   what's under it. Going on (the next slide, the next round, ▦ Done ▶ board) with one uncovered and no placements given
-  asks first: "Scenario 3 uncovered, no placements given", with **🏅 Rank Scenario 3**. ✨ Uncover all doesn't open it:
+  asks first: "Scenario 3 uncovered, no placements given", with **🏅 Rank Scenario 3**. ✨ Show all doesn't open it:
   the check asks about each instead. Covering it again closes its Rank row.
 - With the audience window open, your copy of the stage shows the covered ones faded, with a 🙈 label. In a single
-  window you see what viewers see (a hidden one isn't there to click: use the 🙈 Covered row), and you can't edit a
+  window you see what viewers see (a hidden one isn't there to click: use the 🙈 Hidden here row), and you can't edit a
   covered one until you uncover it.
 
 **A reveal board**: make a tile whose slide holds covered pictures (cards 1, 2, 3…), and tick **No answer (just its

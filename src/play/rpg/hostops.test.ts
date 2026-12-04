@@ -1,4 +1,5 @@
 import { objectSeen } from '../../lib/hidden';
+import { hideAllAgain, hereRow, showAll, showNext } from '../host/stageops';
 import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
 import {
@@ -20,6 +21,8 @@ import { panelViewer } from '../../lib/visibility';
 import { newStatField, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
 import {
   addLive,
+  hiddenObjectsHere,
+  objectRowLabel,
   avatarRange,
   bumpStat,
   counterChips,
@@ -1200,5 +1203,49 @@ describe('Convert in 👥 Players: score to any token the players hold and back,
     mario.audience = 'hidden';
     expect(convertNow(game, session, ['p0', 'p2'], mario, 1, true, PANEL_VIEWER)).toBe('Cat: a token: not given');
     expect(['p0', 'p2'].map((id) => statNumber(game, session, id, mario))).toEqual([1, 0]);
+  });
+});
+
+describe('🙈 Hidden here on an RPG screen (the row, ✨ Show all and Q)', () => {
+  it('lists the followed screen’s hidden objects (every party’s in split view), shows the next in order, all, and hides them again', () => {
+    const { game, session, st, beach } = withBeach();
+    const screen = game.worlds![0].maps[0].screens[0];
+    const chest = { ...newShapeEl('rect'), id: 'chest', name: 'Chest', secret: true };
+    const bridge = { ...newShapeEl('rect'), id: 'bridge', name: 'Bridge' };
+    const arrival = { ...newShapeEl('rect'), id: 'arr', name: 'Arrival', secret: true, role: { class: 'spawn' as const } };
+    screen.slide.elements.push(chest, bridge, arrival);
+    const gem = { ...newShapeEl('rect'), id: 'gem', name: 'Gem', secret: true };
+    game.worlds![0].maps[0].screens.find((x) => x.id === beach.screen)!.slide.elements.push(gem);
+    const ids = () => hiddenObjectsHere(game, session).map((h) => h.el.id);
+    // Made hidden, on the screen viewers follow (not an arrival point: viewers never see it anyway).
+    expect(ids()).toEqual(['chest']);
+    // The bridge collapses: hidden now, so it's in the row too, after what was made hidden ahead of it in its order.
+    setObjectShown(game, session, 'bridge', false);
+    expect(ids()).toEqual(['chest', 'bridge']);
+    // One window names neither (numbered as made: the bridge after the chest); two windows do.
+    expect(['chest', 'bridge'].map((id) => objectRowLabel(game, session, id, true))).toEqual(['🙈 Hidden object 1', '🙈 Hidden object 2']);
+    expect(objectRowLabel(game, session, 'chest', false)).toBe('Chest');
+    // Q: the next in the row, as its card's button does (its step quiet in one window).
+    expect(showNext(game, session, undefined, [])).toBe(1);
+    expect([stepText(session.actionLog!.at(-1)!, false), stepText(session.actionLog!.at(-1)!, true)]).toEqual(['Show Chest', 'Show a hidden object']);
+    expect(objectRowLabel(game, session, 'chest', true)).toBe('Chest');
+    // Split view: the other party's screen joins the row (the followed party's first, as the stage shows them).
+    st.positions.p2 = { ...beach, x: 900, y: 500 };
+    splitParty(st, ['p2']);
+    st.split = true;
+    expect(ids()).toEqual(['gem', 'chest', 'bridge']);
+    expect(hereRow(game, session, undefined, []).map((h) => h.kind)).toEqual(['object', 'object', 'object']);
+    // ✨ Show all: one step. Shown, the bridge (never secret) is as it was made: it leaves the row, so 🙈 Hide them all
+    // again puts back only what was made hidden, and the record is empty again.
+    expect(showAll(game, session, undefined, [])).toBe(2);
+    expect(session.actionLog!.at(-1)!.text).toBe('Show 2 objects');
+    expect(showNext(game, session, undefined, [])).toBe(-1);
+    expect(ids()).toEqual(['gem', 'chest']);
+    expect(hideAllAgain(game, session, undefined, [])).toBe(2);
+    expect(session.actionLog!.at(-1)!.text).toBe('Hide 2 objects again');
+    expect(session.reveals).toBeUndefined();
+    // Undone: all shown again (the bridge, never secret, leaves the row once it's shown).
+    undoAction(session);
+    expect(ids()).toEqual(['gem', 'chest']);
   });
 });

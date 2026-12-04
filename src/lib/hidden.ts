@@ -127,21 +127,16 @@ export function setShown(session: Session, h: Hideable, shown: boolean, [text, q
 
 /**
  * The 🙈 Hidden here row, in its order (Q shows the next in it): the items with a cover on the slide on stage, then the
- * stage's own items, hidden or not (the row shows both).
+ * hidden objects of the RPG screen(s) viewers follow (`objects`: made hidden, or hidden now), then the stage's own items
+ * with a cover. Hidden or not: the row shows both.
  */
-export function hiddenRow(slide: Slide | undefined, items: SlideElement[]): Hideable[] {
-  return [...(slide?.elements ?? []), ...items].filter((e) => e.cover).map((el) => ({ kind: 'item', el }));
+export function hiddenRow(slide: Slide | undefined, items: SlideElement[], objects: Hideable[] = []): Hideable[] {
+  const covered = (els: SlideElement[]): Hideable[] => els.filter((e) => e.cover).map((el) => ({ kind: 'item', el }));
+  return [...covered(slide?.elements ?? []), ...objects, ...covered(items)];
 }
 
 /** What's in the row that's hidden now. */
 export const hiddenLeft = (session: Pick<Session, 'reveals'>, row: Hideable[]): Hideable[] => row.filter((h) => hiddenNow(session, h));
-
-/** What a hidden thing's row button says: an item's cover label (its own, else its number among what it's on). */
-export function hiddenLabel(h: Hideable, all: Pick<SlideElement, 'id' | 'cover'>[]): string {
-  if (h.kind !== 'item') return '?';
-  if (h.el.cover?.label) return h.el.cover.label;
-  return String(all.filter((e) => e.cover).findIndex((e) => e.id === h.el.id) + 1);
-}
 
 /** The record's own part for one slice of it (toolset's undo): the slide and stage items, a world's objects, a round's spaces. */
 export function revealSlice(key: RevealKey): string {

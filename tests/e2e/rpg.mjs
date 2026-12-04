@@ -2260,6 +2260,19 @@ try {
   );
   await closeCards();
 
+  // 🙈 Hidden here lists it too, by its number in one window (never its name); Q (👁 Show next) shows it, Ctrl+Z hides
+  // it again.
+  const hereRow = hostPanelIn(page).locator('[data-cover-row]');
+  await hereRow.waitFor();
+  const hereSays = async () => (await hereRow.innerText()).replace(/\s+/g, ' ');
+  assert(
+    (await hereSays()).includes('🙈 Hidden here') && (await hereSays()).includes('🙈 Hidden object 1') && !/potion/i.test(await hereSays()),
+    `the row lists the screen's hidden object by its number (${await hereSays()})`,
+  );
+  await page.locator('body').press('q');
+  await until(async () => (await hereSays()).includes('👁 Potion'), 'Q showed it: the row names it now, faded with 👁');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await hereSays()).includes('🙈 Hidden object 1'), 'Ctrl+Z hid it again');
   // The secret Potion is in the host's list (numbered, in one window): reveal it, then pick it up.
   await page.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 1', exact: true }).click();
   await page.getByRole('dialog', { name: 'Object: 🙈 Hidden object 1' }).getByRole('button', { name: '👁 Show to viewers' }).click();

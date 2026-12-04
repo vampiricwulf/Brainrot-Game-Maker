@@ -221,7 +221,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         '🔤 Text here…, 🖼️ Picture here…, 📋 Paste a picture; a picture or text box put there: its menu (cover, duplicate, delete…)',
       ],
       ['Ctrl+V', 'Put a copied picture on the stage (a picture file dropped on it goes on too), or a copy of an item copied with Ctrl+C'],
-      ['Q', 'Uncover the next covered item, in the order of their cards (1, 2, 3…)'],
+      ['Q', '👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; on an RPG screen, its hidden objects)'],
       ['Tab to one', 'Picks it, as a click does (Tab on past it puts it down)'],
       ['Shift+F10 with one picked', 'Its menu (cover, duplicate, delete…)'],
       ['Esc with one picked', 'Put it down (a click beside it does too, and opens nothing)'],

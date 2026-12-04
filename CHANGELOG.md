@@ -129,6 +129,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🎡 A wheel slice's or die face's countdown and score effect are in its **When it lands** list (in ▸ More), in the order you get them in play: the ⏱️ Countdown box is a **⏱️ Start a countdown** button, and Affects score is a **💯 Change the score** with **Host confirms as a card** ticked; **＋ points** at the list's head adds a +500 card first. Saved games, and a show left open mid-spin, move over when opened, with nothing given twice (if their undo history could bring the old score effect or countdown back, it starts again). Older versions of the app open such a game with plain buttons instead: a card as a plain points button, a steal, swap, set, multiply or dice total as a "+$0" button that does nothing, a countdown as "Countdown 30 s"; no points go wrong (315c8651, 3c6ac035, 3d30ed6d).
 - A show saved by an older version keeps what you'd shown, and Undo still works through it, when it's resumed.
 - Revealing and hiding is 👁 Show to viewers / 🙈 Hide from viewers everywhere (objects, spaces, pictures), and a hidden object's number no longer changes when another is shown. A hidden object's and a secret space's card says 👁 Viewers see it or 🙈 Hidden from viewers.
+- 🙈 Covered is 🙈 Hidden here (✨ Show all, 🙈 Hide them all again), and on an RPG screen it lists the hidden objects; Q (👁 Show next) shows the next one there too.
 
 ### Fixed
 

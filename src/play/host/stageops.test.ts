@@ -4,7 +4,7 @@ import { clipboard } from '../../lib/clipboard.svelte';
 import { newSession } from '../../lib/session';
 import { livePictureItem, liveTextItem, setCover } from '../../lib/stageitems';
 import { jeopardyGame } from '../../lib/testgame';
-import { addText, coverAll, deleteItem, duplicate, nudgeItem, pasteItems, rankHook, uncover, uncoverAll, uncoverNext } from './stageops';
+import { addText, deleteItem, duplicate, hideAllAgain, nudgeItem, pasteItems, rankHook, showAll, showNext, uncover } from './stageops';
 
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
 
@@ -12,7 +12,8 @@ const said = () => vi.mocked(announce).mock.calls.map((c) => c[0]);
 
 describe('stage items said to a screen reader', () => {
   it('says what was added, taken off, copied, moved and uncovered, by what it is and its cover, never its words', () => {
-    const session = newSession(jeopardyGame());
+    const game = jeopardyGame();
+    const session = newSession(game);
     vi.mocked(announce).mockClear();
     const a = addText(session, 'k', 'The secret answer');
     const b = addText(session, 'k', 'Another secret');
@@ -29,9 +30,9 @@ describe('stage items said to a screen reader', () => {
     uncover(session, b.id);
     expect(said().at(-1)).toBe('Shown Mystery');
     uncover(session, b.id, false);
-    expect(uncoverAll(session, undefined, [a, b])).toBe(2);
+    expect(showAll(game, session, undefined, [a, b])).toBe(2);
     expect(said().at(-1)).toBe('Shown all 2');
-    expect(coverAll(session, undefined, [a, b])).toBe(2);
+    expect(hideAllAgain(game, session, undefined, [a, b])).toBe(2);
     expect(said().at(-1)).toBe('Hidden all 2 again');
     duplicate(session, a.id, 'k');
     expect(said().at(-1)).toMatch(/copied/);
@@ -66,7 +67,8 @@ describe('items pasted on the stage', () => {
 
 describe('🏅 a ranked cover uncovered', () => {
   it('opens 🏅 Rank on it by its label: one uncovered (Q, its button, a click), not all at once, nor one covered again', () => {
-    const session = newSession(jeopardyGame());
+    const game = jeopardyGame();
+    const session = newSession(game);
     const a = addText(session, 'k', 'Under it');
     const b = addText(session, 'k', 'Another');
     const c = addText(session, 'k', 'Plain');
@@ -76,7 +78,7 @@ describe('🏅 a ranked cover uncovered', () => {
     const asked: string[] = [];
     rankHook.open = (r) => asked.push(`${r.id} ${r.label}`);
     try {
-      uncoverNext(session, undefined, [a, b, c]);
+      showNext(game, session, undefined, [a, b, c]);
       expect(asked).toEqual([`${a.id} Scenario 1`]);
       uncover(session, a.id, false, 'Scenario 1', true);
       expect(asked).toHaveLength(1);
@@ -85,7 +87,7 @@ describe('🏅 a ranked cover uncovered', () => {
       uncover(session, b.id, true, '2', true);
       expect(asked.at(-1)).toBe(`${b.id} 2`);
       uncover(session, b.id, false);
-      expect(uncoverAll(session, undefined, [a, b, c])).toBe(2);
+      expect(showAll(game, session, undefined, [a, b, c])).toBe(2);
       expect(asked).toHaveLength(2);
     } finally {
       rankHook.open = undefined;

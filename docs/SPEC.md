@@ -537,7 +537,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   a cover, 1, 2, 3…, in their order, which doesn't change as they're uncovered) and **Card's color** (the theme's tile
   color until set). In the editor a covered item shows as it is, with a 🙈 badge of its card's words. In play
   viewers see the card, the item blurred, or nothing, until the host clicks it or uncovers it from its menu or the host
-  panel's 🙈 Covered row (§6.2), one at a time or all at once.
+  panel's 🙈 Hidden here row (§6.2), one at a time or all at once.
 - "Apply style to all clues in round/game" and "Save as slide template."
 - Default template: centered, auto-fit clue text in the classic style.
 
@@ -1382,8 +1382,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   tile's menu shows its keys too (▶ Open `Enter`, ⬛ Be right back `K`). After the ways out, a group of the stage's
   own items (below): **🔤 Text here…**, **🖼️ Picture here…** and **📋 Paste a picture** `Ctrl+V` (**📋 Paste** once an
   item was copied with 📋 Copy) (from `Shift+F10`, with no spot pointed at, **🔤 Add text…** and **🖼️ Add a picture…**,
-  put in the middle), then, while anything on stage has a cover, **👁 Uncover the next (2 left)** `Q` and **✨ Uncover
-  all (2)** (how many are still covered) or, all uncovered, **🙈 Cover them all again**. A
+  put in the middle), then, while anything on stage has a cover, **👁 Show next (2 left)** `Q` and **✨ Show
+  all (2)** (how many are still hidden) or, all shown, **🙈 Hide them all again** (an RPG screen's hidden objects
+  count too, and there the menu has these three alone). A
   tile's menu has them too, after a line, before ⬛ Be right back (the board fills the stage, so the spot is where
   the tile was clicked). The three adds are greyed under ⬛ Be right back ("⬛ Be right back is up: ▶ Back on first (K)") and
   while a tool or anything else is over the stage ("Close what's over the stage first").
@@ -1486,11 +1487,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   (filters, crop, draw), **⚙ Edit the slide…** / **⚙ Edit the board's pictures…** (two windows only: in one window the
   editor's layers name files), ⬆ Bring to front, ⬇ Send to back, its cover (a slide's: 👁 Show to viewers / 🙈 Hide from viewers,
   🙈 Hide it under a numbered card / blurred / gone, and once it has one ✕ Take its cover off ("Take a picture's
-  cover off": it leaves the 🙈 Covered row); a board's pictures have no covers), and **🗑 Take it off (this
+  cover off": it leaves the 🙈 Hidden here row); a board's pictures have no covers), and **🗑 Take it off (this
   game)**. With one picked, `Delete`, `Enter` and the arrows act on it (no `Ctrl+D` or `Ctrl+C`). The changes are the game being
   played's (`app.playGame`: the editor's game never changes), each one an undo step: the slide (or the board's pictures)
   is kept by the action log once changed (`Session.liveSlides`, the `slide:` key). Other items on a slide (a text box)
-  only uncover from their menu (they're covered again from the 🙈 Covered row, or 🙈 Cover them all again): a
+  only uncover from their menu (they're covered again from the 🙈 Hidden here row, or 🙈 Hide them all again): a
   full-slide text box would take every click. In one window a covered
   picture isn't edited until it's uncovered.
 - **Covered items** (`ElementBase.cover`, set in the editor's Inspector, §5.3, or from a stage item's menu): until the
@@ -1500,13 +1501,19 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   nothing else); it comes out with a quick turn. One the host put on the stage is picked by a first click (to move it,
   still covered) and uncovered by a click on it picked, unless that's half of a double-click (which edits it, still
   covered). A hidden item has nothing to click in one window (a slide's, one put on the stage, an unlocked placed
-  picture: no outline on hover, no picked frame): it's uncovered from the row below or ✨ Uncover all. Uncovering is the session's (`Session.reveals`, hidden.ts), each one an undo step ("Show an
-  item", "Show 3 items", "Hide an item again"; a screen reader hears "Shown 2", "Hidden 2 again"). **The host panel's 🙈 Covered row** (`host/CoverRow.svelte`, under
-  the media row, only while something on stage has a cover) has a button for each, by its card's words (never what's
-  under it): one press uncovers it (it then shows 👁, faded), another covers it again; then **✨ Uncover all**, or
-  **🙈 Cover them all again** once none is left covered. **`Q`** (and 👁 Uncover the next in the stage's menu)
-  uncovers the next one still covered, in the row's order (the slide's, then the stage's own: the cards' 1, 2, 3…),
-  one undo step each, for a reveal board one key at a time; with none covered it says "Nothing covered on stage".
+  picture: no outline on hover, no picked frame): it's uncovered from the row below or ✨ Show all. Uncovering is the session's (`Session.reveals`, hidden.ts), each one an undo step ("Show an
+  item", "Show 3 items", "Hide an item again"; a screen reader hears "Shown 2", "Hidden 2 again"). **The host panel's 🙈 Hidden here row** (`host/CoverRow.svelte`,
+  `data-cover-row`, under the media row, only while something on stage has a cover or an RPG screen viewers follow has
+  a hidden object; hidden.ts `hiddenRow`, stageops.ts `hereRow`) has a button for each, by its card's words (never
+  what's under it; an RPG object by its name, in one window a hidden one's "🙈 Hidden object 1"): one press shows it (it
+  then shows 👁, faded), another hides it again; then **✨ Show all** (one step: "Show 3 items", "Show 2 objects"), or
+  **🙈 Hide them all again** once none is left hidden. **`Q`** (and 👁 Show next in the stage's menu) shows the next
+  one still hidden, in the row's order (the slide's covered items, the cards' 1, 2, 3…; then the hidden objects of the
+  RPG screen viewers follow, every party's in split view, the followed party's first; then the stage's own), one undo
+  step each, for a reveal board one key at a time; with none hidden it says "Nothing hidden on stage". An RPG object's
+  are its card's steps ("Show Chest", quiet "Show a hidden object"); one never secret is in the row only while it's
+  hidden (the bridge collapses), and 🙈 Hide them all again puts back only what was made hidden. Board spaces aren't
+  in the row (nor `Q`).
 - **The board-game and RPG stage by keyboard**: the host's board-game board is one Tab stop (a roving tabindex: the space
   the keys were last on, else the turn player's, else Start), the arrows go to the nearest space that way (spaceToward,
   as in the editor), `Enter` or `Space` opens its card (the controls come back for it) and `Shift+F10` its menu. A space
@@ -2020,8 +2027,8 @@ there.
   key: 📜 Log's ↩ Count again of one of its events brings back all of it and takes back any other; Give to… and Change to
   ✔ / ✘ leave its events alone. Each ranked plate gets a pop with its medal ("🥇 Cy +4"; a place worth nothing: "Di 4th").
   A cover marked 🏅 Ranked when uncovered (`Cover.ranked`, the editor's tick under Covered in play, one history step)
-  opens the Rank row on it when it's uncovered on its own (a click, its 🙈 Covered button, its menu, `Q`; never ✨
-  Uncover all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, else `cover#id` (an item put on the stage always, so one still there after
+  opens the Rank row on it when it's uncovered on its own (a click, its 🙈 Hidden here button, its menu, `Q`; never ✨
+  Show all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, else `cover#id` (an item put on the stage always, so one still there after
   its clue closes is the same ranking), and headed with its card's
   label ("Card 2" for a numbered one); covered again, its row closes. The check before going on (`slide`, `nextround`,
   `done`) asks about each uncovered ranked cover on stage with no ranking counted: "Scenario 4 uncovered, no placements
@@ -2147,7 +2154,7 @@ moves something adds its line there. The main keys:
 | `Shift`+click on the blue button | Its step without asking (must items still ask) |
 | `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId. `HostState.cover`, to a room that lists `'results'`: the card's words, in every phase, which phones show paused; a room from before gets `held` alone and its phones say "Paused") |
-| `Q` | Uncover the next covered item on stage, in the order of their cards |
+| `Q` | 👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; an RPG screen's hidden objects) |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` 📊 Standings on screen | Tools |
 | `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does) |

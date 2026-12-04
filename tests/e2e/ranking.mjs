@@ -173,7 +173,7 @@ try {
   await page.keyboard.press('Enter');
   await scoresAre([5, 3, 0, 0], 'the round’s table: Ann 5, Bob 3, Cy 0 (a place all the same), Di sat out');
 
-  section('Its button in the 🙈 Covered row opens it too; covered again, the row closes');
+  section('Its button in the 🙈 Hidden here row opens it too; hidden again, the row closes');
   const card2 = hostPanelIn(page).locator('[data-cover="s2"]');
   await card2.click();
   await rankRow().waitFor();

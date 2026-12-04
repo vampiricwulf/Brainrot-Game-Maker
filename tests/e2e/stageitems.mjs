@@ -344,7 +344,7 @@ try {
   assertEq(await slideEl('e2').locator('.blurred img').count(), 1, 'the blurred one is blurred');
   assertEq(await slideEl('e3').count(), 0, 'nothing of a hidden one');
   const row = panel.locator('[data-cover-row]');
-  // Q uncovers the next covered one, in order of their cards: 1, then 2. Ctrl+Z covers each again.
+  // Q (👁 Show next) shows the next hidden one, in order of their cards: 1, then 2. Ctrl+Z hides each again.
   await page.keyboard.press('q');
   await until(async () => (await slideEl('e1').locator('img').count()) === 1, 'Q uncovered card 1');
   assertEq(await slideEl('e2').locator('.blurred img').count(), 1, 'and only card 1');
@@ -356,9 +356,10 @@ try {
   assertEq(await slideEl('e2').locator('.blurred img').count(), 1, 'the blurred one blurred again');
   assertEq(
     (await row.locator('button').allInnerTexts()).map((t) => t.trim()),
-    ['1', '2', '3', '✨ Uncover all'],
-    "the panel's Covered row, by the cards' words",
+    ['1', '2', '3', '✨ Show all'],
+    "the panel's 🙈 Hidden here row, by the cards' words",
   );
+  assert((await row.innerText()).trim().startsWith('🙈 Hidden here'), `the row is 🙈 Hidden here (${(await row.innerText()).replace(/\s+/g, ' ')})`);
   assert((await panel.locator('[data-next]').first().innerText()).includes('Done ▶ board'), 'the blue button is Done ▶ board (no Reveal)');
   await slideEl('e1').locator('[data-uncover]').click();
   await until(async () => (await slideEl('e1').locator('img').count()) === 1, 'a click uncovered the card');
@@ -481,11 +482,13 @@ try {
   const nudged = await placeOf(nudgedItem);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(1500);
+  const coversBefore = await stage.locator('[data-stage-items] .cover-card').count();
   await page.reload();
   await page.getByRole('button', { name: 'Resume game' }).click();
   await page.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
   await boardTilesIn(page).first().waitFor();
   await until(async () => (await items.count()) === 3, 'the items after a reload');
+  assertEq(await stage.locator('[data-stage-items] .cover-card').count(), coversBefore, 'a reload mid-show keeps what was shown: nothing comes back hidden');
   const after = await placeOf();
   assert(
     Math.abs(after.x - dragged.x) < 0.005 && Math.abs(after.y - dragged.y) < 0.005,
@@ -497,23 +500,23 @@ try {
     `a move made after a drag was cut short by Undo is saved too (${JSON.stringify({ unmoved, nudged, kept })})`,
   );
 
-  section('One window: a hidden covered item has nothing to press, and comes back from the Covered row');
+  section('One window: a hidden covered item has nothing to press, and comes back from the 🙈 Hidden here row');
   const hiddenId = await items.last().getAttribute('data-stage-item');
   await items.last().click({ button: 'right' });
   await openMenu(page)
-    .getByRole('menuitem', { name: /with nothing \(hidden\)/ })
+    .getByRole('menuitem', { name: /Hide it gone/ })
     .click();
   await until(async () => (await items.count()) === 2, 'covered with nothing, it has no box to press on stream');
   assertEq(await stage.locator(`[data-stage-item="${hiddenId}"]`).count(), 0, 'the hidden one is the one with no box');
   assertEq(await stage.locator('.hit.picked').count(), 0, 'and no picked frame shows where it is');
   await row.locator(`[data-cover="${hiddenId}"]`).click();
-  await until(async () => (await items.count()) === 3, 'its button in the Covered row uncovers it: its box is back');
+  await until(async () => (await items.count()) === 3, 'its button in the 🙈 Hidden here row shows it: its box is back');
   // (As it was: uncovered, then its cover, taken back.)
   await page.keyboard.press('Control+z');
   await until(async () => (await items.count()) === 2, 'Ctrl+Z hid it again');
   await page.keyboard.press('Control+z');
   await until(async () => (await items.count()) === 3, 'and Ctrl+Z again took its cover off');
-  assertEq(await row.locator(`[data-cover="${hiddenId}"]`).count(), 0, 'it left the Covered row');
+  assertEq(await row.locator(`[data-cover="${hiddenId}"]`).count(), 0, 'it left the 🙈 Hidden here row');
 
   section('A touch screen: a finger takes the handles, a long press opens a menu and uncovers nothing');
   const last = items.last();

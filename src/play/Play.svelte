@@ -341,7 +341,7 @@
   import { longPress } from '../lib/longpress';
   import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, unrevealed, waysNow } from '../lib/boardgame';
   import { activeParty, ensureWorld, focusRef, refindPositions } from '../lib/rpg';
-  import { itemShown, spaceSeen } from '../lib/hidden';
+  import { hiddenNow, itemShown, spaceSeen } from '../lib/hidden';
   import {
     boardNow,
     isMover,
@@ -407,8 +407,6 @@
   import { openShrinkDialog, shrinkDialog } from '../lib/shrink/dialog.svelte';
   import { jobFor, progressText, stopAll } from '../lib/shrink/jobs.svelte';
   import {
-    coverablesNow,
-    coveredNow,
     findItem,
     isBoardMoment,
     isCovered,
@@ -425,7 +423,8 @@
     addPicture,
     addPictureFile,
     addText,
-    coverAll,
+    hereRow,
+    hideAllAgain,
     copyItem,
     coverLabelNow,
     deleteItem,
@@ -440,8 +439,8 @@
     setItemText,
     touchSlide,
     uncover,
-    uncoverAll,
-    uncoverNext,
+    showAll,
+    showNext,
     rankHook,
   } from './host/stageops';
   import { clipboard, copyFromMenu, pastingOurs } from '../lib/clipboard.svelte';
@@ -4774,12 +4773,15 @@
   /** Adding is greyed under the cover and a tool (it would go on unseen, under the wheel or the dice). */
   const addingOff = $derived(app.live.cover ? '⬛ Be right back is up: ▶ Back on first (K)' : app.live.overlay ? 'Close what’s over the stage first' : null);
 
-  /** The stage's own items in the moment's menu: add text or a picture there, uncover what's covered. */
+  /** The stage's own items in the moment's menu: add text or a picture there; show what's hidden (an RPG screen's too). */
   function stageAddItems(at?: StagePoint): StageItem[] {
-    if (!momentKey) return [];
+    if (!momentKey) return hiddenHereItems();
+    return [...stageAdding(at), ...hiddenHereItems()];
+  }
+
+  /** The stage's own items in the moment's menu: add text or a picture there, or paste. */
+  function stageAdding(at?: StagePoint): StageItem[] {
     const off = addingOff ? { disabled: true, hint: addingOff } : {};
-    const left = coveredNow(slideNow, itemsNow, session.reveals).length;
-    const any = coverablesNow(slideNow, itemsNow).length;
     return [
       { id: 'addtext', label: at ? '🔤 Text here…' : '🔤 Add text…', ...off, onclick: () => askText(at) },
       { id: 'addpic', label: at ? '🖼️ Picture here…' : '🖼️ Add a picture…', ...off, onclick: () => pickPicture(at) },
@@ -4791,15 +4793,20 @@
         ...off,
         onclick: () => void pasteFromMenu(at),
       },
-      ...(any
-        ? left
-          ? [
-              { id: 'uncovernext', label: `👁 Uncover the next (${left} left)`, keys: 'Q', onclick: () => uncoverNext(session, slideNow, itemsNow) },
-              { id: 'uncoverall', label: `✨ Uncover all (${left})`, onclick: () => uncoverAll(session, slideNow, itemsNow) },
-            ]
-          : [{ id: 'coverall', label: '🙈 Cover them all again', onclick: () => coverAll(session, slideNow, itemsNow) }]
-        : []),
     ];
+  }
+
+  /** 🙈 Hidden here in the stage's menu (the row's): 👁 Show next (Q) and ✨ Show all, or 🙈 Hide them all again. */
+  function hiddenHereItems(): StageItem[] {
+    const row = hereRow(game, session, slideNow, itemsNow);
+    if (!row.length) return [];
+    const left = row.filter((h) => hiddenNow(session, h)).length;
+    return left
+      ? [
+          { id: 'uncovernext', label: `👁 Show next (${left} left)`, keys: 'Q', onclick: () => showNext(game, session, slideNow, itemsNow) },
+          { id: 'uncoverall', label: `✨ Show all (${left})`, onclick: () => showAll(game, session, slideNow, itemsNow) },
+        ]
+      : [{ id: 'coverall', label: '🙈 Hide them all again', onclick: () => hideAllAgain(game, session, slideNow, itemsNow) }];
   }
 
   function askText(at?: StagePoint): void {
@@ -6400,7 +6407,8 @@
       case 'b':
         app.live.cover = !app.live.cover;
         break;
-      // Q: uncover the next covered item, in the order of their cards (a reveal board, one key a reveal).
+      // Q: 👁 Show next: the next hidden thing of 🙈 Hidden here, in its order (a reveal board's cards, one key a reveal;
+      // an RPG screen's hidden objects).
       // Shift+Q: 🏅 Rank (again: closed, nothing given).
       case 'q':
         if (e.shiftKey) {
@@ -6408,7 +6416,7 @@
             ranking = null;
             hint('🏅 Rank closed: nothing given');
           } else openRank();
-        } else if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
+        } else if (showNext(game, session, slideNow, itemsNow) < 0) hint('Nothing hidden on stage');
         break;
       case 'p':
         // Who's up (whosup.ts). Shift+P passes it on: ⏭ the next seat picks (as the ★ picker chip's), or a board game's

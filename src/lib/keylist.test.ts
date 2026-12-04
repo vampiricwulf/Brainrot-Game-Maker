@@ -123,6 +123,8 @@ describe('the keys filter', () => {
       '👁 Reveal space': '👁 Show to viewers',
       '👁 Uncover it': '👁 Show to viewers',
       '🙈 Cover it again': '🙈 Hide from viewers',
+      '🙈 Covered': '🙈 Hidden here',
+      '✨ Uncover all': '✨ Show all',
     });
   });
 

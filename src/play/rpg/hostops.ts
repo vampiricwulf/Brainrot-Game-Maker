@@ -32,6 +32,7 @@ import {
   joinParty,
   moveTo,
   neverShown,
+  occupiedScreens,
   overlaps,
   override,
   partyOn,
@@ -96,7 +97,7 @@ import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
 import { objectsWhere } from '../../lib/refs';
-import { nameSecret as hiddenNameSecret, objectHidden, objectSeen, putShown, startsHidden, type ObjectSeen } from '../../lib/hidden';
+import { nameSecret as hiddenNameSecret, objectHidden, objectSeen, putShown, startsHidden, type Hideable, type ObjectSeen } from '../../lib/hidden';
 import { formatPoints, GAME_OWNER, newAudioEl, newVideoEl, type BoardGameRound, type BoardGameState, type StatField, type StatValue } from '../../lib/model';
 
 /** The RPG round being played, its world and the world's state (all undefined outside an RPG round). */
@@ -541,6 +542,38 @@ export function setObjectShown(game: Game, session: Session, elId: string, shown
   const { st, screen, el, world } = found;
   const [text, quiet] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${shown ? 'Show' : 'Hide'} ${n}`);
   logged(session, text, () => putShown(session, { kind: 'object', world: world.id, el }, shown), undefined, quiet);
+}
+
+/**
+ * The RPG part of the 🙈 Hidden here row: the objects on the screen viewers follow (every party's in split view, as the
+ * stage shows them) that were made hidden or are hidden now, in each screen's order. Not what viewers never see anyway.
+ */
+export function hiddenObjectsHere(game: Game, session: Session): ObjectHideable[] {
+  const { world, st, seen } = rpgNow(game, session);
+  if (!world || !st || !seen) return [];
+  const focus = focusRef(st);
+  const refs = st.split ? occupiedScreens(st).slice(0, 4) : focus ? [focus] : [];
+  const out: ObjectHideable[] = [];
+  for (const ref of refs) {
+    const screen = findIn(world, ref)?.screen;
+    for (const el of screen ? allElements(st, screen) : []) {
+      if (neverShown(el) || st.objects[el.id]?.taken || out.some((h) => h.el.id === el.id)) continue;
+      const h: ObjectHideable = { kind: 'object', world: world.id, el };
+      if (startsHidden(h) || objectHidden(seen.reveals, world.id, el)) out.push(h);
+    }
+  }
+  return out;
+}
+
+/** An RPG object as the hidden record knows it (hidden.ts). */
+export type ObjectHideable = Extract<Hideable, { kind: 'object' }>;
+
+/** What the 🙈 Hidden here row calls an object: its name, or in one window a hidden one's “🙈 Hidden object 1” (hiddenNames). */
+export function objectRowLabel(game: Game, session: Session, elId: string, oneWindow: boolean): string {
+  const found = objectAt(game, session, elId);
+  if (!found) return '?';
+  if (!oneWindow || !nameSecret(found.seen, found.st, found.screen, found.el)) return objectName(found.el);
+  return hiddenNames(found.st, found.screen, found.seen).get(elId) ?? hiddenCount(1);
 }
 
 /** What an object's card's buttons run with (the round's run context, without who they're for). */
