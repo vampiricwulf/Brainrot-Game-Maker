@@ -692,6 +692,7 @@ export function createPregame(host: PregameHost) {
       rpg: game.rounds.some(isRpg),
       reduceMotion: prefs.reduceMotion,
       osMotion: streamMovesThoughAsked(),
+      showIt: !wantAudience,
     }),
   );
   $effect(() => {

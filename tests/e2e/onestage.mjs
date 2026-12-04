@@ -11,6 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  openOnStream,
   confirmStrip,
   leaveAnswer,
   mainButton,
@@ -239,21 +240,34 @@ try {
     await openGameFile(page, gameFile);
     await page.getByText(/^Opened “/).waitFor();
     await page.getByRole('button', { name: '▶ Play' }).click();
-    // 📺 Show the join screen (one window, before Start): the Starting soon card on the stage, in the stage's size and
-    // place in the game (measured once the game is on the board); Esc goes back to the set-up page, on its button.
-    const joinToggle = page.getByRole('button', { name: '📺 Show the join screen' });
+    // 📺 Show the Starting soon card (one window, before Start; 📺 On stream's first line): the card on the stage, in the
+    // stage's size and place in the game (measured once the game is on the board); its host line starts and stops the
+    // countdown; Esc goes back to the set-up page, on its button.
+    const fold = await openOnStream(page);
+    assert(
+      (await fold.locator('summary').innerText()).includes('“Starting soon” card · 📺 Show it'),
+      `${w}×${h}: in one window 📺 On stream’s line names its 📺 Show it (${(await fold.locator('summary').innerText()).replace(/\s+/g, ' ')})`,
+    );
+    const joinToggle = fold.getByRole('button', { name: '📺 Show the Starting soon card' });
     await joinToggle.click();
     const join = page.locator('[data-join-screen]');
     await join.locator('.soon-text').waitFor();
     await page.waitForTimeout(250);
     const joinStage = await stageBox(page);
     const joinSaid = await join.locator('.soon-text').innerText();
+    const soonHere = join.locator('[data-join-soon]');
+    await soonHere.getByRole('button', { name: /^▶ Start \d+ min$/ }).click();
+    await soonHere.getByText(/^Starting in \d+:\d\d$/).waitFor();
+    await join.locator('.soon-count').waitFor();
+    await soonHere.getByRole('button', { name: 'Stop countdown' }).click();
+    await soonHere.getByRole('button', { name: /^▶ Start \d+ min$/ }).waitFor();
+    assert(true, `${w}×${h}: the card's host line starts its countdown (on the card too) and ■ Stop stops it`);
     await page.keyboard.press('Escape');
     await join.waitFor({ state: 'detached' });
     await page.waitForTimeout(100);
     assert(
       joinSaid === 'Starting soon…' && (await joinToggle.evaluate((b) => b === document.activeElement)),
-      `${w}×${h}: 📺 Show the join screen puts the Starting soon card on the stage, and Esc goes back to the set-up page (${joinSaid})`,
+      `${w}×${h}: 📺 Show the Starting soon card puts the card on the stage, and Esc goes back to the set-up page (${joinSaid})`,
     );
     // A double-click on Start game ▶ in one window: its second click lands on the host panel (❔ Help, 📺 Audience
     // nearby) and does nothing there: no audience window, no question asked.

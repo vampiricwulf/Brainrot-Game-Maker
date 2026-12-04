@@ -2,7 +2,8 @@
   📺 On stream's settings, what viewers see beyond the game: the “Starting soon” card's words and countdown, the cover
   card's words, the captions on clue screens, the join code's corner, reduce motion. Each change is kept with the game
   (setStream: in the game played and, as one step, in the editor's copy), as GameRules' are, and counts at once (the
-  cover's words change on stream while it's up). Before the game it's the pre-game page's 📺 On stream fold; during it
+  cover's words change on stream while it's up). Before the game it's the pre-game page's 📺 On stream fold, whose first
+  line in one window (`pregame`) is 📺 Show the Starting soon card (the card on the stage, for viewers); during it
   (`during`), the foot of the ⚖ Rules window, without the “Starting soon” card (a pre-game screen).
 -->
 <script lang="ts">
@@ -21,6 +22,8 @@
     soonLeft = 0,
     during = false,
     focusWords = false,
+    pregame,
+    showBtn = $bindable(null),
   }: {
     /** The game's 📺 On stream settings (`settings.stream`, or {}). */
     stream: StreamSettings;
@@ -39,6 +42,10 @@
     during?: boolean;
     /** Opened from ⬛'s right-click › ✎ The card's words…: the keys go to the card's words. */
     focusWords?: boolean;
+    /** Before the game, in one window: 📺 Show the Starting soon card (`show`: the card on the stage, for viewers). */
+    pregame?: { show: () => void };
+    /** Its button (the keys come back to it from the card). */
+    showBtn?: HTMLButtonElement | null;
   } = $props();
 
   /** The ⬛ Be right back card's words, with the keys when they were asked for (focusWords). */
@@ -55,6 +62,18 @@
 </script>
 
 <div class="stream-opts">
+  {#if !during && pregame}
+    <!-- 📺 The Starting soon card on the stage, for viewers (one window: they see this page). -->
+    <div class="row show-soon small" data-join-line>
+      <button
+        class="small"
+        bind:this={showBtn}
+        onclick={pregame.show}
+        title="Viewers see the Starting soon card in the stage's place, as with an audience window (Esc comes back)">📺 Show the Starting soon card</button
+      >
+      <span class="muted">{phones ? 'The QR code and room code to join, the countdown, who’s playing' : 'The countdown, who’s playing'}</span>
+    </div>
+  {/if}
   {#if !during}
     <label class="field">
       “Starting soon” card
@@ -79,7 +98,8 @@
           <button disabled={!soonMinutes || soonMinutes < 0} onclick={() => (app.live.soonAt = Date.now() + soonMinutes * 60_000)}>▶ Start countdown</button>
         {/if}
       </div>
-      {#if !dual}<span class="hint small">The card and its countdown show in the 📺 audience window (in one window: 🖥 Display › 📺 Show the join screen).</span
+      {#if !dual}<span class="hint small"
+          >The card and its countdown show in the 📺 audience window (in one window: 📺 Show the Starting soon card, just above).</span
         >{/if}
     </div>
   {/if}

@@ -71,7 +71,8 @@ try {
   assert(true, '▶ Start the room pressed with the keys: they go on to 📋 Copy link beside the code (not the page)');
   assert((await card.getByRole('link').innerText()) === `${base}/${code}`, 'the join link points at the room server');
   // Ctrl+Enter on the join screen, no phone in yet: Start's question shows on the set-up page, never unseen under it.
-  await host.getByRole('button', { name: '📺 Show the join screen' }).click();
+  await openOnStream(host);
+  await host.getByRole('button', { name: '📺 Show the Starting soon card' }).click();
   await host.locator('[data-join-screen]').waitFor();
   await host.keyboard.press('Control+Enter');
   const notInAsk = host.locator('.actions [data-start-ask]');
@@ -129,11 +130,11 @@ try {
   await small(p2).getByText('The game starts soon').waitFor();
   assert(true, '▶ Play goes back into the same room: same code, both phones still joined');
 
-  // ---------- 📺 Show the join screen (one window): the room's QR code, code and lineup on the stage ----------
+  // ---------- 📺 Show the Starting soon card (one window): the room's QR code, code and lineup on the stage ----------
   // (With a countdown running: it's on the card too.)
   await openOnStream(host);
   await host.getByRole('button', { name: '▶ Start countdown' }).click();
-  await host.getByRole('button', { name: '📺 Show the join screen' }).click();
+  await host.getByRole('button', { name: '📺 Show the Starting soon card' }).click();
   const joinScreen = host.locator('[data-join-screen]');
   await joinScreen
     .locator('.soon-count')
@@ -145,8 +146,9 @@ try {
     (await joinScreen.getByRole('img', { name: 'QR code to join on your phone' }).count()) === 1 &&
       /📱\s*Player 1/.test(lineupSaid) &&
       /📱\s*Player 2/.test(lineupSaid) &&
-      (await joinScreen.getByRole('status').innerText()).includes(code),
-    `📺 Show the join screen puts the Starting soon card on the stage: the QR code, the room code, who's in (📱) (${lineupSaid.replace(/\s+/g, ' ')})`,
+      (await joinScreen.getByRole('status').innerText()).includes(code) &&
+      /^Starting in \d+:\d\d/.test(await joinScreen.locator('[data-join-soon]').innerText()),
+    `📺 Show the Starting soon card puts the card on the stage: the QR code, the room code, who's in (📱), its countdown in the host line too (${lineupSaid.replace(/\s+/g, ' ')})`,
   );
   await host.keyboard.press('Escape');
   await joinScreen.waitFor({ state: 'detached' });

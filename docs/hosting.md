@@ -94,9 +94,10 @@ scroll inside it. **👥 Players**, **⚖ Rules** and the keys (**?**) open in t
 stay in sight while the middle scrolls, with a fade at the bottom while there's more below.
 
 With the audience window, viewers see a "Starting soon…" card until you press **Start game**. A single window shows
-the pre-game screen until you start: keep it off stream, or press **📺 Show the join screen** (under the mode cards) to
+the pre-game screen until you start: keep it off stream, or press **📺 Show the Starting soon card** (the first line of **📺 On stream**) to
 put the same card on the stage (the game's title, your words, the countdown, who's playing and, with phone buzzers, the
-room's QR code and code), in the size and place the stage has in the game. Under it you see the room line, **◀ Back to
+room's QR code and code), in the size and place the stage has in the game. Under it you see the room line (someone
+asking to join, with **✔ Add** and **✕ No**, right there), the countdown (**▶ Start 5 min** or **■ Stop**), **◀ Back to
 setup** (`Esc`) and **Start game ▶**.
 
 ### Resuming a game
@@ -458,7 +459,7 @@ Players use their phones as buzzers, Jackbox-style.
 1. On the pre-game screen's **📱 Phone buzzers** card, tick **Phone buzzers on** (and **Teams** if you want).
 2. Press **▶ Start the room**.
 3. Share the code, link or QR code. It's also on the "Starting soon" card in the audience window (in one window: 📺 Show
-   the join screen), and in a corner of the stream during the game, under **📱 Join on your phone**; once nobody new can
+   the Starting soon card), and in a corner of the stream during the game, under **📱 Join on your phone**; once nobody new can
    join (🔒 Lock seats, or every seat has its phone and new players can't ask), these say **📱 Players’ buzzers**
    instead.
 

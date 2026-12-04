@@ -4,6 +4,7 @@ import { streamGist } from './streamgist';
 describe('▶ Play’s 📺 On stream fold, closed', () => {
   it('names the two cards, then only what isn’t the default', () => {
     expect(streamGist({})).toBe('“Starting soon” card · Be right back card');
+    expect(streamGist({}, { showIt: true })).toBe('“Starting soon” card · 📺 Show it · Be right back card');
     expect(streamGist({ soonText: 'Back in a sec, chat', coverText: 'Snack break', clueCaption: true }, { reduceMotion: true })).toBe(
       '“Back in a sec, chat” · cover “Snack break” · captions on · reduce motion',
     );

@@ -621,7 +621,7 @@
   let hideControls = $state(false);
   let showKeys = $state(false);
   /**
-   * 📺 Show the join screen (one window, before Start): viewers see the audience window's Starting soon card (the QR
+   * 📺 Show the Starting soon card (📺 On stream's first line, one window, before Start): viewers see the audience window's Starting soon card (the QR
    * code and room code, the countdown, who's playing) on the stage, where the stage is in the game, instead of the
    * set-up page. Esc, or ◀ Back to setup, comes back.
    */
@@ -5752,7 +5752,7 @@
 
   /** What the join screen's stage shows: the audience window's "Starting soon" card, as viewers there get it. */
   const soonLive = $derived<Live>({ ...app.live, pregame: true, lineup: lineup() });
-  /** Back from the join screen to the set-up page, the keys on its 📺 Show the join screen. */
+  /** Back from the join screen to the set-up page, the keys on its 📺 Show the Starting soon card (📺 On stream). */
   function leaveJoinScreen(): void {
     joinScreen = false;
     void tick().then(() => joinBtn?.focus());
@@ -6714,9 +6714,35 @@
       </div>
     </div>
     <div class="join-host">
-      <span class="small" role="status">
-        {#if roomUp}📱 Room <b>{remote.code}</b> · {joinedText}{#if asksNow.length}{` · ${asksNow.length} want${asksNow.length === 1 ? 's' : ''} to join (◀ Back to setup to let them in)`}{/if}
+      <!-- The room's line, as the Start bar's: someone asking to join is answered right here (the first one, "+1 more"
+           after it, one by one), so the set-up page stays off stream. -->
+      <span class="small join-line" role="status" data-join-host-line>
+        {#if roomUp && asksNow.length}
+          <JoinAsk
+            phone={asksNow[0]}
+            full={session.players.length >= game.settings.maxPlayers}
+            down={remote.status !== 'online'}
+            line
+            onadd={addPhonePlayer}
+            onreject={rejectPhone}
+          />
+          {#if asksNow.length > 1}<span class="muted">(+{asksNow.length - 1} more)</span>{/if}
+        {:else if roomUp}📱 Room <b>{remote.code}</b> · {joinedText}
         {:else}Viewers see the Starting soon card{/if}
+      </span>
+      <!-- The card's countdown, the same as 📺 On stream's. -->
+      <span class="small join-soon" data-join-soon>
+        {#if app.live.soonAt}
+          <span role="timer">{soonLeft ? `Starting in ${Math.floor(soonLeft / 60)}:${String(soonLeft % 60).padStart(2, '0')}` : 'Starting now!'}</span>
+          <button class="small" onclick={() => (app.live.soonAt = undefined)} aria-label="Stop countdown">■ Stop</button>
+        {:else}
+          <button
+            class="small"
+            disabled={!pregame.soonMinutes || pregame.soonMinutes < 0}
+            onclick={() => (app.live.soonAt = Date.now() + pregame.soonMinutes * 60_000)}
+            title="The Starting soon card counts down from it (📺 On stream sets the minutes)">▶ Start {pregame.soonMinutes || 5} min</button
+          >
+        {/if}
       </span>
       <button use:takeFocus onclick={leaveJoinScreen} title="Back to the set-up page (Esc)">◀ Back to setup <kbd aria-hidden="true">Esc</kbd></button>
       <button class="primary" use:oneShot onclick={() => ((joinScreen = false), void startClicked())} disabled={!session.players.length}>Start game ▶</button>
@@ -6976,20 +7002,6 @@
               <button class="small" onclick={() => void openAudience()} title="Open it now, to set up its capture in OBS or Discord (A)">📺 Open it now</button>
             </div>
           {/if}
-          {#if !wantAudience}
-            <!-- 📺 The join screen: the Starting soon card on the stage, for viewers (one window: they see this page). -->
-            <div class="row aud-line small" data-join-line>
-              <button
-                class="small"
-                bind:this={joinBtn}
-                onclick={() => (joinScreen = true)}
-                title="Viewers see the Starting soon card in the stage's place, as with an audience window (Esc comes back)">📺 Show the join screen</button
-              >
-              <span class="muted"
-                >{phonesOn ? 'The QR code and room code to join, the countdown, who’s playing' : 'The Starting soon card: the countdown, who’s playing'}</span
-              >
-            </div>
-          {/if}
           <!-- 🖨 The answer key: the game's clues and answers on a sheet of their own (a window, or a file), never on this page. -->
           <div class="row aud-line small" data-answer-key>
             <button
@@ -7012,7 +7024,17 @@
                itself while the countdown runs). -->
           <details class="fold" bind:open={() => streamFold.open, (v) => streamFold.set(v)} data-stream-fold>
             <summary><h2 id="pregame-stream">📺 On stream</h2> <span class="muted small">· {streamGistNow}</span></summary>
-            <OnStream {stream} {setStream} rpg={game.rounds.some(isRpg)} phones={phonesOn} {dual} bind:soonMinutes={pregame.soonMinutes} {soonLeft} />
+            <OnStream
+              {stream}
+              {setStream}
+              rpg={game.rounds.some(isRpg)}
+              phones={phonesOn}
+              {dual}
+              bind:soonMinutes={pregame.soonMinutes}
+              {soonLeft}
+              pregame={wantAudience ? undefined : { show: () => (joinScreen = true) }}
+              bind:showBtn={joinBtn}
+            />
           </details>
         </section>
         <!-- Two columns: the checks at the foot of this one, in view next to Start (the 📱 card makes the left one long). -->
@@ -7709,7 +7731,8 @@
             <li class="lead exposed">
               🖥 Viewers see this page now (one window): everything on it is on stream. In the game they see the players' typed answers once the answer is up,
               and host notes (a wager you type shows as dots). You won’t see the answers before you reveal them: keep the 🖨 Answer key at hand. H hides the
-              controls; the 📺 audience window keeps them secret and shows you the answers.
+              controls; the 📺 audience window keeps them secret and shows you the answers. 📺 On stream › 📺 Show the Starting soon card puts the Starting soon
+              card up instead.
             </li>
           {:else}
             <li class:done={dual}>

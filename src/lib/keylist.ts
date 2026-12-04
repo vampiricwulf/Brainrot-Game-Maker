@@ -140,6 +140,8 @@ export const RENAMED: [string, string][] = [
   ['✎ Set…', 'Set…'],
   // (A join ask in the room: a new player, or a seat already in the game. The ▶ Play bar's short line keeps ✔ Add.)
   ['✔ Add as a new player', '✔ Add'],
+  // (One name for the card viewers see before the game; it's in 📺 On stream now.)
+  ['📺 Show the Starting soon card', '📺 Show the join screen'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

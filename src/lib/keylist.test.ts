@@ -281,7 +281,8 @@ describe('the game’s keys: the blue button and the check', () => {
     // (The keys window says the tick lists them there.)
     expect(row('Don’t ask about … again this game')).toMatch(/The check’s tick, for landings, rolling, opening the buzzers.*with Ask again$/);
   });
-  it('knows a join ask’s ✔ Add as a new player by its old name', () => {
+  it('knows a join ask’s ✔ Add as a new player and 📺 Show the Starting soon card by their old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))['✔ Add']).toBe('✔ Add as a new player');
+    expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))['📺 Show the join screen']).toBe('📺 Show the Starting soon card');
   });
 });

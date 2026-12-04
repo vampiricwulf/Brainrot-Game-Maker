@@ -795,8 +795,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    again, and the host's line is ▶ Start countdown again), all saved with the game, and choose **Single window** or **📺 Separate
    audience window** (with 📺 picked, a line under the cards: "not open yet" [📺 Open it now], or "open ✓" [Bring it
    forward] … [Close it], which asks first; `A` / `Shift+A` open the audience and scores windows here too; with Single
-   window, **📺 Show the join screen**: the audience window's Starting soon card, QR code and lineup included, drawn on
-   the stage in the game's stage box over a host line of the room's state, ◀ Back to setup (`Esc`) and Start game ▶;
+   window, **📺 Show the Starting soon card** (the first line of the 📺 On stream fold, whose closed line then says "📺 Show
+   it"): the audience window's Starting soon card, QR code and lineup included, drawn on the stage in the game's stage
+   box over a host line: the room's state, or someone asking to join as the Start bar's one line (✔ Add / ✕ No, "(+1
+   more)" after the first), the card's countdown (▶ Start 5 min, or "Starting in 4:12" ■ Stop, the same `soonAt` as the
+   fold's), ◀ Back to setup (`Esc`) and Start game ▶;
    with a buzzer room and a phone in it, **🔔 Test the buzzers** on the 📱 card, after the room's lines: a practice race on
    an opening of its own, closed ("Get ready…") then armed 1.5–3 s later with the game's early-buzz wait, listing the
    buzzes fastest first with their reaction times (QueuedBuzz.reactMs, from the room) and flagging seated phones that
