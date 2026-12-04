@@ -23,6 +23,7 @@ const qtyOf = (n: number): Pick<SheetRow, 'qty'> => (Number.isSafeInteger(n) && 
 /**
  * Seat `seatId`'s sheet, as its phones may see it: its own tokens (seen by everyone, only by their holder, or shown on
  * the plates for this show), then its stats, then the game's and opponents' tokens everyone sees (`group: 'game'`).
+ * A row only its holder sees (as the show has it now) says so (`holder`).
  * A token held like a thing (a Potion, a Helmet, Mario) or made up during the show is listed only while held; a plain
  * count (🎟 0, hearts) even at 0. A text or Tags stat with nothing in it is left out.
  */
@@ -33,6 +34,8 @@ export function phoneSheet(game: Game, session: Session, seatId: Id): SheetRow[]
   const tokens: SheetRow[] = [];
   const stats: SheetRow[] = [];
   for (const f of shownStats(live, viewer, 'sheet', seatId)) {
+    // (Only its holder sees it, as the show has it now: their phone keeps it off the line under their name.)
+    const mine: Pick<SheetRow, 'holder'> = statWhere(f) === 'holder' ? { holder: true } : {};
     if (f.type === 'number') {
       const n = statNumber(live, session, seatId, f);
       if (n === 0 && (!chipAtZero(f) || madeUp.has(f.id))) continue;
@@ -45,14 +48,15 @@ export function phoneSheet(game: Game, session: Session, seatId: Id): SheetRow[]
         ...qtyOf(n),
         ...(worn > 0 ? { worn } : {}),
         ...(!f.unique && !chipAtZero(f) ? { thing: true as const } : {}),
+        ...mine,
       });
       continue;
     }
     const v = statValue(live, session, seatId, f);
-    if (f.type === 'checkbox') stats.push({ kind: 'stat', name: f.name, value: v ? 'Yes' : 'No' });
+    if (f.type === 'checkbox') stats.push({ kind: 'stat', name: f.name, value: v ? 'Yes' : 'No', ...mine });
     else {
       const text = formatStat(f, v).trim();
-      if (text) stats.push({ kind: 'stat', name: f.name, value: text });
+      if (text) stats.push({ kind: 'stat', name: f.name, value: text, ...mine });
     }
   }
   const shared: SheetRow[] = [];

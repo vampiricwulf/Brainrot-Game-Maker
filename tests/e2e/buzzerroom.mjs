@@ -1367,15 +1367,16 @@ try {
   const annSheet = [
     { kind: 'token', name: 'Tickets', symbol: '🎟', value: '3', qty: 3 },
     { kind: 'token', name: 'Helmet', symbol: '⛑', value: '2', qty: 2, worn: 1, thing: true, hostNotes: 'Zorblax ring', price: 10 },
+    { kind: 'token', name: 'Werewolf', symbol: '🐺', value: '', qty: 1, holder: true },
     { kind: 'stat', name: 'Class', value: 'Bard' },
     { kind: 'token', name: 'Pot', symbol: '🏦', value: '500', qty: 500, group: 'game' },
   ];
   setState({ sheets: { a: annSheet, c: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }], zz: [{ kind: 'token', name: 'Ghost', value: '1' }] } });
-  await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor();
+  await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2 · 🔒 1 secret', { exact: true }).waitFor();
   await cat.locator('#sheet-line').getByText('Zorblax 9', { exact: true }).waitFor();
   assert(
     (await dee.locator('#sheet').isHidden()) && (await ann.getByRole('button', { name: 'Your tokens' }).isVisible()),
-    'a phone’s own tokens under its name (“🎟 3 · ⛑ Helmet ×2”), with Your tokens; a seat with none shows no line',
+    'a phone’s own tokens under its name (“🎟 3 · ⛑ Helmet ×2 · 🔒 1 secret”: a 🔒 one only she sees is only counted there, as a neighbour can read it), with Your tokens; a seat with none shows no line',
   );
   await ann.getByRole('button', { name: 'Your tokens' }).click();
   await ann.locator('#sheet-box').waitFor();
@@ -1385,8 +1386,13 @@ try {
     game: (await ann.locator('#sheet-game-title').isVisible()) ? await ann.locator('#sheet-game li').allInnerTexts() : [],
   };
   assert(
-    JSON.stringify(annList) === JSON.stringify({ title: 'Your tokens', mine: ['🎟 Tickets 3', '⛑ Helmet ×2 (1 worn)', 'Class: Bard'], game: ['🏦 Pot 500'] }),
-    `Your tokens lists her tokens (worn ones said), her stats, then The game’s (${JSON.stringify(annList)})`,
+    JSON.stringify(annList) ===
+      JSON.stringify({
+        title: 'Your tokens',
+        mine: ['🎟 Tickets 3', '⛑ Helmet ×2 (1 worn)', '🐺 Werewolf 🔒 only you', 'Class: Bard'],
+        game: ['🏦 Pot 500'],
+      }),
+    `Your tokens lists her tokens (worn ones said, a 🔒 one marked “only you”), her stats, then The game’s (${JSON.stringify(annList)})`,
   );
   const annSays = await ann.locator('body').innerText();
   assert(!/Zorblax|Ghost/.test(annSays), 'never Cat’s rows, a seat’s the game hasn’t got, or a host note');
@@ -1560,7 +1566,10 @@ try {
     // 💠 Sheets on the wire: each phone hears only its own seat's rows, each rebuilt from the words a phone shows.
     hostState({
       sheets: {
-        a: [{ kind: 'token', name: 'Tickets', symbol: '🎟', value: '3', qty: 3, hostNotes: 'Zorblax ring', price: 5, onUse: [{ do: 'note', text: 'x' }] }],
+        a: [
+          { kind: 'token', name: 'Tickets', symbol: '🎟', value: '3', qty: 3, hostNotes: 'Zorblax ring', price: 5, onUse: [{ do: 'note', text: 'x' }] },
+          { kind: 'token', name: 'Wolf', value: '', qty: 1, holder: true },
+        ],
         b: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }],
         x: [{ kind: 'token', name: 'Ghost', value: '1' }],
       },
@@ -1568,10 +1577,14 @@ try {
     await until(() => ann.view()?.sheet && bob.view()?.sheet, 'both phones get their sheets');
     const annHeard = JSON.stringify(ann.heard);
     assert(
-      JSON.stringify(ann.view().sheet) === JSON.stringify([{ kind: 'token', name: 'Tickets', value: '3', symbol: '🎟', qty: 3 }]) &&
+      JSON.stringify(ann.view().sheet) ===
+        JSON.stringify([
+          { kind: 'token', name: 'Tickets', value: '3', symbol: '🎟', qty: 3 },
+          { kind: 'token', name: 'Wolf', value: '', qty: 1, holder: true },
+        ]) &&
         JSON.stringify(bob.view().sheet) === JSON.stringify([{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }]) &&
         !/Zorblax|Ghost|hostNotes|onUse|price/.test(annHeard),
-      `phone A hears only seat A's sheet, its row's host note, price and buttons dropped; never seat B's (${JSON.stringify(ann.view().sheet)})`,
+      `phone A hears only seat A's sheet, its row's host note, price and buttons dropped (a 🔒 row's mark kept); never seat B's (${JSON.stringify(ann.view().sheet)})`,
     );
     hostState({ sheets: null });
     await until(() => !ann.view()?.sheet && !bob.view()?.sheet, 'the sheets go');

@@ -3713,6 +3713,22 @@ describe('each phone’s own tokens and stats (sheets)', () => {
     expect(g.pa.last('view')!.view.sheet).toBeUndefined();
   });
 
+  it('a 🔒 holder-only row keeps its mark through the room (the phone keeps it off its face line); a mark that isn’t true is dropped', () => {
+    const g = game();
+    const sheets = {
+      a: [
+        { kind: 'token', name: 'Werewolf', value: '', symbol: '🐺', qty: 1, holder: true },
+        { kind: 'token', name: 'Tickets', value: '3', qty: 3, holder: 'yes' },
+      ],
+    };
+    g.send({ t: 'state', state: state({ sheets }) });
+    expect(g.pa.last('view')!.view.sheet).toEqual([
+      { kind: 'token', name: 'Werewolf', value: '', symbol: '🐺', qty: 1, holder: true },
+      { kind: 'token', name: 'Tickets', value: '3', qty: 3 },
+    ]);
+    expect(JSON.stringify(g.pb.last('view')!.view)).not.toContain('Werewolf');
+  });
+
   it('a seat freed and taken by another phone: that phone sees the seat’s sheet at once, the one put off it no more', () => {
     const sheets = { a: [{ kind: 'token', name: 'Key', value: '', symbol: '🗝', qty: 1 }] };
     const g = game({ sheets });

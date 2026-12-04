@@ -503,7 +503,9 @@ export function cleanVerdict(v: unknown): AnswerVerdict | undefined {
  * or not). `symbol`: a token's emoji, if it has one. `qty`: a token's count as a whole number (when it is one, 0 to
  * SHEET_QTY_MAX); `worn`: how many of them its holder wears (1 or more). `thing`: a token held like a thing (a Potion, a
  * Helmet), said "×2" rather than as a plain count. `group: 'game'`: the game's or an opponent's token everyone sees
- * (🏦 Pot, 👹 Boss HP), listed after the seat's own.
+ * (🏦 Pot, 👹 Boss HP), listed after the seat's own. `holder`: a 🔒 holder-only token or stat, as the show has it now
+ * (one shown on the plates mid-show is everyone's, and loses it): the phone marks it "🔒 only you" and keeps it off the
+ * line under the name, which a neighbour can read (tokens spec §8). Older phones ignore it.
  */
 export interface SheetRow {
   kind: 'token' | 'stat';
@@ -514,6 +516,7 @@ export interface SheetRow {
   worn?: number;
   thing?: true;
   group?: 'game';
+  holder?: true;
 }
 /** Rows per seat at most, and how big every seat's sheet may be together (UTF-8 bytes as JSON: see cleanSheets). */
 export const SHEET_ROWS_MAX = 40;
@@ -545,6 +548,7 @@ export function cleanSheetRow(v: unknown): SheetRow | undefined {
     ...(worn ? { worn } : {}),
     ...(x.kind === 'token' && x.thing === true ? { thing: true as const } : {}),
     ...(x.group === 'game' ? { group: 'game' as const } : {}),
+    ...(x.holder === true ? { holder: true as const } : {}),
   };
 }
 

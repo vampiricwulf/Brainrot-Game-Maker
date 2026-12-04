@@ -58,6 +58,7 @@ import {
   rankLine,
   sheetRowText,
   sheetSummary,
+  holderMark,
   verdictClass,
   verdictLine,
   waitingLine,
@@ -2206,6 +2207,13 @@ function drawSheetBox(v: PhoneView): void {
     list.map((r) => {
       const li = document.createElement('li');
       li.textContent = sheetRowText(r);
+      // (Only this seat sees it: said so, as a 🤫 card is. It's left off the line under the name.)
+      if (r.holder) {
+        const mark = document.createElement('span');
+        mark.className = 'only-you';
+        mark.textContent = holderMark(team);
+        li.append(' ', mark);
+      }
       return li;
     });
   const mine = rows.filter((r) => !r.group);

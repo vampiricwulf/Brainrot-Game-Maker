@@ -1695,6 +1695,24 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
     expect(all).not.toMatch(/"price"|"onUse"|"icon"|"description"|"hostNotes"/);
   });
 
+  it('a 🔒 holder-only row says so (its phone keeps it off the face line), as the show has it now: shown on the plates, it doesn’t', () => {
+    const { game, session } = setup();
+    // (A holder-only stat too: a role.)
+    game.statFields!.push({ ...newStatField('Role', 'text'), id: 'role', audience: 'holder' });
+    setStat(session, 'b', game.statFields!.at(-1)!, 'Seer');
+    const bRows = phoneSheet(game, session, 'b');
+    expect(bRows.filter((r) => r.holder).map((r) => r.name)).toEqual(['Ring', 'Role']);
+    expect(bRows.find((r) => r.name === 'Tickets')).not.toHaveProperty('holder');
+    expect(phoneSheet(game, session, 'a').some((r) => r.holder)).toBe(false);
+    // Through the room's cleaning too.
+    expect(sheetsFor(game, session, ['a', 'b'])!.b.find((r) => r.name === 'Ring')?.holder).toBe(true);
+    // Shown on the plates mid-show: everyone's now, so no longer marked.
+    expect(setShown(game, session, 'ring', true)).toBe(true);
+    expect(phoneSheet(game, session, 'b').find((r) => r.name === 'Ring')).not.toHaveProperty('holder');
+    expect(setShown(game, session, 'ring', false)).toBe(true);
+    expect(phoneSheet(game, session, 'b').find((r) => r.name === 'Ring')?.holder).toBe(true);
+  });
+
   it('a token made up during the show shows only while held; one shown on the plates mid-show shows to everyone', () => {
     const { game, session } = setup();
     const made = makeUpToken(session, 'Banana');
@@ -1745,7 +1763,8 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
         {
           a: [
             { kind: 'token', name: '  Gold  ', value: '12', symbol: '🪙', qty: 12, worn: 0, hostNotes: 'x', group: 'game' },
-            { kind: 'token', name: 'Bad', value: '1', qty: -1, worn: 1.5 },
+            { kind: 'token', name: 'Bad', value: '1', qty: -1, worn: 1.5, holder: 'yes' },
+            { kind: 'token', name: 'Wolf', value: '', qty: 1, holder: true },
             { kind: 'secret', name: 'x', value: 'y' },
             { kind: 'stat', name: '', value: 'y' },
             'junk',
@@ -1759,6 +1778,7 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
       a: [
         { kind: 'token', name: 'Gold', value: '12', symbol: '🪙', qty: 12, group: 'game' },
         { kind: 'token', name: 'Bad', value: '1' },
+        { kind: 'token', name: 'Wolf', value: '', qty: 1, holder: true },
       ],
     });
     const long = cleanSheets({ a: [{ kind: 'stat', name: 'n'.repeat(500), value: 'v'.repeat(500) }] }, ['a'])!.a[0];

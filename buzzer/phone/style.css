@@ -550,6 +550,12 @@ textarea:focus {
 .sheet-rows li:last-child {
   border-bottom: 0;
 }
+/* A row only this seat sees: "🔒 only you", quieter than the row. */
+.sheet-rows .only-you {
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
 /* (Always in sight: a long list scrolls under it, a landscape phone's too.) */
 #sheet-close {
   position: sticky;
