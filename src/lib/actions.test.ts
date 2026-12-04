@@ -37,7 +37,7 @@ import { cardsOut } from './sentcards';
 import { coveredItems, mediaUsage } from './usage';
 import { actionProblem } from './refs';
 import { logged, stepText, undoAction } from './toolset';
-import { addScreenBeside, ensureWorld, moveTo, newRpgRound, newWorld } from './rpg';
+import { addScreenBeside, ensureWorld, moveTo, newRpgRound, newVariant, newWorld } from './rpg';
 import { newSession } from './session';
 import { newStatField, statNumber, statValue } from './toolset';
 
@@ -313,6 +313,23 @@ describe('button labels', () => {
     const ellipse = newShapeEl('ellipse');
     road.slide.elements.push(ellipse);
     expect(describeAction(game, { id: '4', do: 'reveal', object: ellipse.id })).toBe('Show Ellipse (Road)');
+  });
+
+  it('👁 Show an object only on a look of its screen that isn’t up now: recorded, so it counts when that look comes up', () => {
+    const game = newGame();
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    const world = game.worlds![0];
+    const start = world.maps[0].screens[0];
+    const night = newVariant(undefined, start, 'Night');
+    start.variants = [night];
+    const chest = { ...newShapeEl('rect'), name: 'Chest', secret: true };
+    night.slide.elements.push(chest);
+    const session = newSession(game);
+    const st = ensureWorld(session, game, round)!;
+    const show: Action = { id: '1', do: 'reveal', object: chest.id };
+    expect(runAction({ game, session, live: newLive(), world, st, selected: [] }, show)).toBe('Show Chest (Start)');
+    expect(session.reveals?.[`object:${world.id}/${chest.id}`]).toBe(true);
   });
 
   it('👁 Show / 🙈 Hide a board space: by its name, “? (secret)” in one window while it’s hidden; one undoable step', () => {

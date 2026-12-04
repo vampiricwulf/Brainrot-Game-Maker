@@ -519,7 +519,8 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         logged(session, text, () => putShown(session, it, shown), undefined, q === text ? undefined : q);
         return ctx.hide ? q : text;
       }
-      const found = ctx.world && a.object ? objectIn(ctx.world, ctx.st, a.object) : null;
+      // (On a look of its screen that isn't up now too: it counts when that look comes up.)
+      const found = ctx.world && a.object ? (objectIn(ctx.world, ctx.st, a.object) ?? objectsWhere(ctx.world).find((x) => x.el.id === a.object) ?? null) : null;
       if (!ctx.world || !found) return 'Nothing to reveal';
       const it = { kind: 'object' as const, world: ctx.world.id, el: found.el };
       logged(session, text, () => putShown(session, it, a.do === 'reveal'), undefined, quiet);
