@@ -9,7 +9,7 @@ import type { CardMedia } from './buzzproto';
 import { cardSlides, type CardTo, type Game, type Id, type Session, type Slide } from './model';
 import { cardHash, cardId, cardLines, partnerRules } from './partner';
 import { ANY_SERVER, phoneCard } from './phonecard';
-import { cardsOut, sentCardId, sentSlide, sentState } from './sentcards';
+import { cardsOut, sentSlide, sentState, wireId } from './sentcards';
 import { currentClueInfo } from './session';
 
 type Kind = 'image' | 'video' | 'audio';
@@ -120,7 +120,7 @@ export function windowCards(game: Game, session: Session, seat: Id): WindowCard[
     const lines = partner && card ? cardLines(partner.rules, partner.s, card, to, nameOf) : {};
     out.push({
       at: c.at,
-      card: { id: sentCardId(c), ...(c.role ? { role: c.role } : {}), ...lines, ...windowContent(game, slide), open: c.until !== 'tile' || !session.revealed },
+      card: { id: wireId(c), ...(c.role ? { role: c.role } : {}), ...lines, ...windowContent(game, slide), open: c.until !== 'tile' || !session.revealed },
     });
   }
   return out

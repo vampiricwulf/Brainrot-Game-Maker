@@ -9,7 +9,7 @@ import { clueCardWords, newId, type Id } from '../../lib/model';
 import { currentFinal, currentClueInfo, nameList, playerName, forgetRedo, finalWagerProblems, finalSetWager, wagerFromPhone } from '../../lib/session';
 import { cardId, cardSlides, sentSeats } from '../../lib/partner';
 import { phoneCan, syncUploads } from '../../lib/cardfiles.svelte';
-import { cardsOut, listedCards, sentCardId } from '../../lib/sentcards';
+import { cardsOut, listedCards, wireId } from '../../lib/sentcards';
 import { dealHeld, dealtIn } from '../../lib/deals';
 import { windowCards } from '../../lib/cardwindow';
 import { cardWindow, feedCardWindow } from '../../lib/cardwindow.svelte';
@@ -463,7 +463,7 @@ export function createPhones(host: PhonesHost) {
     const r = session.remote;
     const s = session.partner;
     // (The partner clue's sends, and the cards out with 🤫 Send a card… or from a tile's panel.)
-    const live = new Set([...(s?.sent ?? []).map((x) => cardId(s!.clue, x)), ...cardsOut(game, session).map(sentCardId)]);
+    const live = new Set([...(s?.sent ?? []).map((x) => cardId(s!.clue, x)), ...cardsOut(game, session).map(wireId)]);
     if (!phonesOn || !r || !live.size) return;
     // (One card per part of a send counts as the send; the team's line with the describer's card isn't the card.)
     const id = sendOf(c.id);

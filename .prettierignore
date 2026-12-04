@@ -22,3 +22,6 @@ src-tauri/Cargo.lock
 # phone page, a template buzzer/build.mjs fills in at /*STYLE*/ and /*SCRIPT*/.
 /index.html
 buzzer/phone/index.html
+
+# Test fixtures kept as the app wrote them (one saved session per line, with what the buzzer room was told).
+src/lib/fixtures/

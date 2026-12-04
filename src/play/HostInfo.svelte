@@ -39,7 +39,7 @@
     tileGoesToLabel,
     toName,
   } from '../lib/partner';
-  import { cardsOut, sentCardId, sentState, sentToText } from '../lib/sentcards';
+  import { cardsOut, sentState, sentToText, wireId } from '../lib/sentcards';
   import { touchScreen } from '../lib/touch.svelte';
   import { cardWords, phoneCard, sendsOf, type CardItem, type PhoneItem } from '../lib/phonecard';
   import { buzzerOn, remote, roomHasCards } from '../lib/remote.svelte';
@@ -136,7 +136,7 @@
     // (No phone gets cards: it went to the 🪟 card window.)
     if (!phones) return `${sentToText(session, c.to)} · shown in the 🪟 card window as ${c.label}`;
     if (sentState(game, c) === 'edited') return `${sentToText(session, c.to)} · changed in the editor since it was sent (off the phones)`;
-    return `${sentToText(session, c.to)} · sent as ${c.label}${(session.remote?.cardsSeen?.[sentCardId(c)] ?? []).length ? ' · ✓ seen' : ''}`;
+    return `${sentToText(session, c.to)} · sent as ${c.label}${(session.remote?.cardsSeen?.[wireId(c)] ?? []).length ? ' · ✓ seen' : ''}`;
   }
   /**
    * 🎭 The deal on the table: who got which part (and the slice they drew). Only here, in the host's own column with the
@@ -157,7 +157,7 @@
     dealCards.some(
       (c) =>
         c.to.some((t) => t.seat === to.seat && t.member?.id === to.member?.id) &&
-        (session.remote?.cardsSeen?.[sentCardId(c)] ?? []).includes(to.member ? `${to.seat}/${to.member.id}` : to.seat),
+        (session.remote?.cardsSeen?.[wireId(c)] ?? []).includes(to.member ? `${to.seat}/${to.member.id}` : to.seat),
     );
   const ask = $derived.by(() => {
     const o = app.live.overlay;

@@ -74,7 +74,7 @@ import {
   rivalsOn,
 } from './partner';
 import { ANY_SERVER, cardWords, phoneCard, type PhoneCan } from './phonecard';
-import { cardsOut, sentCardId, sentSlide, sentState } from './sentcards';
+import { cardsOut, sentSlide, sentState, wireId } from './sentcards';
 import { whosUp } from './picker';
 import { usableChoices } from './choices';
 import type { TimerState } from './live';
@@ -671,7 +671,7 @@ export function sessionCards(game: Game, session: Session, room: PhoneCan): Host
     if (!to.length) continue;
     const pc = phoneCard(game, slide, room);
     out.push({
-      id: sentCardId(c),
+      id: wireId(c),
       to: to.map((t) => ({ seat: t.seat, ...(t.member ? { member: t.member.id } : t.except?.length ? { except: [...t.except] } : {}) })),
       open: c.until !== 'tile' || !session.revealed,
       ...(c.role ? dealLines(c.role, slide) : { ...(pc.title ? { title: pc.title } : {}), ...(pc.text ? { text: pc.text } : {}) }),
@@ -721,6 +721,9 @@ export function cardsLeftOff(game: Game, session: Session): string[] {
   const all = roomCards(game, session, ANY_SERVER);
   return all.slice(0, Math.max(0, all.length - CARDS_MAX)).map((c) => c.id);
 }
+
+/** The cards out the room isn't told (cardsLeftOff), by send: a card out's wireId is one of these, a send's parts as one. */
+export const cardsLeftOffSends = (game: Game, session: Session): Set<string> => new Set(cardsLeftOff(game, session).map(sendOf));
 
 /**
  * How many 🤫 cards the buzzer room is told now: the open partner clue's (one per part of a send) and the cards out. A

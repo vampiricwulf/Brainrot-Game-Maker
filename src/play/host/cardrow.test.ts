@@ -6,9 +6,9 @@ import { newImageEl, newVideoEl, setSlideText, type SavedCard, type Slide } from
 import { phoneCard } from '../../lib/phonecard';
 import { newSession } from '../../lib/session';
 import { remote } from '../../lib/remote.svelte';
-import { sendCard, sentCardId } from '../../lib/sentcards';
+import { sendCard, sentCardId, wireId } from '../../lib/sentcards';
 import { clearUploads, uploads } from '../../lib/cardfiles.svelte';
-import { leftLine, sentLine, shrinkIds, slowLine } from './cardrow';
+import { leftLine, seenSeats, sentLine, shrinkIds, slowLine } from './cardrow';
 
 /** Ann (a) and Bob (b); the editor's 🤫 Cards have the Wild card, out to Bob. */
 function setup() {
@@ -40,6 +40,23 @@ describe('an edited card’s row', () => {
     try {
       expect(sentLine(g, session, c, false)).toEqual({ text: 'sent · Bob’s new phone hasn’t got it: ↻ Send again', warn: true });
       expect(sentLine(g, session, c, false, false, false)).toEqual({ text: 'sent', warn: false });
+    } finally {
+      remote.cardsLate = [];
+    }
+  });
+
+  it('is read by the card’s id on the wire (wireId): ✓ seen and a late phone, a partner send’s parts as the send', () => {
+    const { g, session, c } = setup();
+    expect(wireId(c)).toBe(sentCardId(c));
+    // (A 🤝 partner clue's send keeps its pc: id; a phone that saw one part of it saw the send.)
+    const partnerSend = { id: 'x1', at: 2000, content: { clue: 'q1', card: 'k1' }, partner: 'q1' };
+    expect(wireId(partnerSend)).toBe('pc:q1:k1:2000');
+    session.remote = { ...session.remote, cardsSeen: { [sentCardId(c)]: ['b'], 'pc:q1:k1:2000': ['a'] } } as typeof session.remote;
+    expect(seenSeats(session, c)).toEqual(['b']);
+    expect(seenSeats(session, partnerSend)).toEqual(['a']);
+    remote.cardsLate = [{ id: sentCardId(c), seatId: 'a' }];
+    try {
+      expect(sentLine(g, session, c, false).text).toBe('✓ seen · Ann’s new phone hasn’t got it: ↻ Send again');
     } finally {
       remote.cardsLate = [];
     }

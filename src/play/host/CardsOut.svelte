@@ -7,13 +7,13 @@
 -->
 <script lang="ts">
   import { announce } from '../../lib/announce';
-  import { cardsLeftOff, teamsOn } from '../../lib/buzz';
+  import { cardsLeftOffSends, teamsOn } from '../../lib/buzz';
   import { phoneCan, retryFiles } from '../../lib/cardfiles.svelte';
   import { clueCardName, finalName, isFinal, savedCardName, type Game, type Id, type SentCard, type Session, type Slide } from '../../lib/model';
   import { copyWordsText } from '../../lib/partner';
   import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
-  import { listedCards, sendCardAgain, sentCardId, sentSlide, sentToText, tileCard, type CardHolder } from '../../lib/sentcards';
+  import { listedCards, sendCardAgain, sentSlide, sentToText, tileCard, wireId, type CardHolder } from '../../lib/sentcards';
   import { clueName, findClueRef } from '../../lib/session';
   import { copyText } from '../standings';
   import { canCopyPicture, copyCardPicture, hasPicture } from './cardcopy';
@@ -34,7 +34,7 @@
    * The cards out that never reach a phone (their ids on the wire): more than the room takes, as a 🎭 deal handed out
    * before it took cards took them past that.
    */
-  const leftOff = $derived(new Set(cardsOn ? cardsLeftOff(game, session) : []));
+  const leftOff = $derived(cardsOn ? cardsLeftOffSends(game, session) : new Set<string>());
   const LASTS: Record<SentCard['until'], string> = { round: 'until the round ends', tile: 'until the tile closes', host: 'until you take it back' };
   /** How long a card lasts, in words: one that lasts a Final's round lasts "until the Final ends" (it names no card). */
   const lastsOf = (c: SentCard): string =>
@@ -72,7 +72,7 @@
 <div class="out" data-cards-out>
   {#each list as c (c.id)}
     {@const slide = sentSlide(game, c)}
-    {@const off = leftOff.has(sentCardId(c))}
+    {@const off = leftOff.has(wireId(c))}
     {@const state = sentLine(game, session, c, filesOn, off, cardsOn)}
     {@const items = cardsOn && slide && !off ? phoneCard(game, slide, can).items : []}
     {@const left = cardsOn && slide && !off ? leftOf(slide) : ''}

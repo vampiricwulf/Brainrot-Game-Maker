@@ -21,9 +21,9 @@
   import { WHEEL_TEMPLATES } from '../../lib/wheeltemplates';
   import { parseDice, parseQuickWheel, QUICK_DICE } from '../../lib/tools';
   import { audience } from '../../lib/sync.svelte';
-  import { cardsLeftOff, teamsOn } from '../../lib/buzz';
+  import { cardsLeftOffSends, sendOf, teamsOn } from '../../lib/buzz';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
-  import { listedCards, sentCardId } from '../../lib/sentcards';
+  import { listedCards, wireId } from '../../lib/sentcards';
   import { dealHeld, dealOut, dealPhonesLate, dealState, dealtHere } from '../../lib/deals';
   import { cardWindow, closeCardWindow, openCardWindow } from '../../lib/cardwindow.svelte';
   import CardSend from './CardSend.svelte';
@@ -114,8 +114,8 @@
    */
   const outWarn = $derived.by(() => {
     if (!out) return false;
-    const off = new Set(cardsOn ? cardsLeftOff(game, session) : []);
-    return listed.some((c) => sentLine(game, session, c, cardsOn && roomHasFiles(), off.has(sentCardId(c)), cardsOn).warn);
+    const off = cardsOn ? cardsLeftOffSends(game, session) : new Set<string>();
+    return listed.some((c) => sentLine(game, session, c, cardsOn && roomHasFiles(), off.has(wireId(c)), cardsOn).warn);
   });
   const deal = $derived(session.deal ?? null);
   /** What 🎭's tooltip says to do next, by how the deal stands. */
@@ -136,13 +136,13 @@
   const dealWarn = $derived.by(() => {
     const d = deal;
     if (!d || d.stage !== 'sent' || !cardsOn) return false;
-    const mine = dealOut(game, session).map(sentCardId);
+    const mine = dealOut(game, session).map(wireId);
     if (!mine.length) return false;
-    const off = new Set(cardsLeftOff(game, session));
+    const off = cardsLeftOffSends(game, session);
     const phones = new Set(app.live.phones ?? []);
     return (
       mine.some((id) => off.has(id)) ||
-      (dual ? remote.cardsLate.some((l) => mine.includes(l.id)) : dealPhonesLate(d, remote.phones) > 0) ||
+      (dual ? remote.cardsLate.some((l) => mine.includes(sendOf(l.id))) : dealPhonesLate(d, remote.phones) > 0) ||
       dealtHere(d, session).some((t) => !t.member && !phones.has(t.seat))
     );
   });

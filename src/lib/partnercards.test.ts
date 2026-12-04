@@ -2,6 +2,7 @@
 // the host sends it (one id per send), exactly to who it was sent to; Send again, Send changes and Take back touch only
 // that card; an edited card comes off the phones; a reload uploads files only for cards sent or got ready; and the
 // phones' status lines with a room that takes cards.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { newImageEl, newTextEl, newVideoEl, setSlideText, type BoardRound, type Game, type PartnerGame, type Session } from './model';
@@ -32,7 +33,7 @@ import {
   takeBack,
   wasCopied,
 } from './partner';
-import { buzzIdle, fitCards, hostState, newBuzz, partnerAnswerAsk, partnerAnswerId, partnerCards, phoneStatus, sendOf } from './buzz';
+import { buzzIdle, fitCards, hostCards, hostState, newBuzz, partnerAnswerAsk, partnerAnswerId, partnerCards, phoneStatus, sendOf } from './buzz';
 import { CARDS_BYTES, type HostCard, OLD_FILE_LIMITS } from './buzzproto';
 import { ANY_SERVER, phoneCard } from './phonecard';
 
@@ -612,5 +613,21 @@ describe('a card’s words and fitting the room', () => {
     expect(out[0].media).toEqual(cards[0].media);
     expect(out[2].media!.every((m) => 'missing' in m)).toBe(true);
     expect(out.map((c) => c.id)).toEqual(['c0', 'c1', 'c2']);
+  });
+});
+
+describe('what the buzzer room is told stays byte for byte as it was', () => {
+  /**
+   * Sessions saved by the app before a partner clue's sends moved into the cards out (partner.sent), each with what the
+   * room was told then (hostCards, captured before the move): one send; one card per part, 📤 Send changes and a
+   * card out between; an edited card left out; a player taken out; a team describing, with its ~t line.
+   */
+  const fixtures: { name: string; game: Game; session: Session; golden: HostCard[] | null }[] = JSON.parse(
+    readFileSync(new URL('./fixtures/partnersent.json', import.meta.url), 'utf8'),
+  );
+  it.each(fixtures.map((f) => [f.name, f] as const))('%s: opened, the same cards under the same ids', (_, f) => {
+    const game = structuredClone(f.game);
+    const session = migrateSession(structuredClone(f.session), game);
+    expect(JSON.stringify(hostCards(game, session, { fileBytes: FILE_BYTES, files: {} }))).toBe(JSON.stringify(f.golden));
   });
 });

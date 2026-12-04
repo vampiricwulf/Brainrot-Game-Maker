@@ -13,7 +13,7 @@
 <script lang="ts">
   import { app, toast } from '../../lib/app.svelte';
   import { announce } from '../../lib/announce';
-  import { cardsFullText, cardsLeftOff, roomCardsFull, teamsOn } from '../../lib/buzz';
+  import { cardsFullText, cardsLeftOffSends, roomCardsFull, teamsOn } from '../../lib/buzz';
   import { cardWindow } from '../../lib/cardwindow.svelte';
   import { phoneCan, retryFiles } from '../../lib/cardfiles.svelte';
   import { textOn } from '../../lib/colors';
@@ -35,7 +35,7 @@
   import { cardCopyText, cardSummary, finalGoesToLabel, tileGoesToLabel } from '../../lib/partner';
   import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
-  import { cardsOut, finalRecipients, sendCard, sendCardAgain, sentCardId, sentToText, tileRecipients, type CardHolder } from '../../lib/sentcards';
+  import { cardsOut, finalRecipients, sendCard, sendCardAgain, sentToText, tileRecipients, wireId, type CardHolder } from '../../lib/sentcards';
   import { clueName } from '../../lib/session';
   import { copyText } from '../standings';
   import { canCopyPicture, copyCardPicture, hasPicture } from './cardcopy';
@@ -106,7 +106,7 @@
   /** Phones get cards, and the buzzer room has all it takes: ↩ Take one back first (the 🪟 card window has no limit). */
   const full = $derived(cardsOn && roomCardsFull(game, session));
   /** The cards out that never reach a phone (their ids on the wire): more than the room takes (see CardsOut). */
-  const leftOff = $derived(new Set(cardsOn ? cardsLeftOff(game, session) : []));
+  const leftOff = $derived(cardsOn ? cardsLeftOffSends(game, session) : new Set<string>());
   /**
    * 📤 Send: this card to its players' phones now, until the tile closes (a Final's: until the Final ends). `to`: 🪟 Show,
    * to the card window's player alone (no phones get cards).
@@ -179,7 +179,7 @@
     {@const nm = clueCardName(card, i)}
     {@const out = sentOf(card)}
     {@const to = out ? out.to : recipients(card)}
-    {@const off = !!out && leftOff.has(sentCardId(out))}
+    {@const off = !!out && leftOff.has(wireId(out))}
     {@const copying = !cardsOn || off || to.some((t) => !phones.has(t.seat))}
     {@const copyable = !!cardWords(card) || cardLinks(game, card).length > 0}
     {@const pc = cardsOn ? phoneCard(game, card, filesOn ? can : { ...can, files: null }) : null}

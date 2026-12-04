@@ -32,10 +32,19 @@ import {
   type SlideElement,
   type TeamMember,
 } from './model';
-import { cardHash, toKey } from './partner';
+import { cardHash, cardId, toKey } from './partner';
 
 /** A card's id on the wire: `sc:<id>:<when>`. ↻ Send again gives it a new when: a new card for the room's late rule. */
 export const sentCardId = (c: Pick<SentCard, 'id' | 'at'>): string => `sc:${c.id}:${c.at}`;
+
+/**
+ * A card out's id on the wire, whichever kind it is: a 🤝 partner clue's send (`partner`, its clue's id) keeps the
+ * partner clue's `pc:<clue>:<card>:<when>` (partner.ts cardId), any other is `sc:<id>:<when>` (sentCardId). Its parts on
+ * the wire (one card per part, `~g`…, and the team's line, `~t`) are its own: buzz.ts sendOf gives this back from them,
+ * so what the room says of a card (seen, late, left off) is read by `sendOf(id) === wireId(c)`.
+ */
+export const wireId = (c: Pick<SentCard, 'id' | 'at' | 'content'> & { partner?: Id }): string =>
+  c.partner && 'card' in c.content ? cardId(c.partner, { card: c.content.card, at: c.at }) : sentCardId(c);
 
 /** What holds 🤫 cards made in the editor: a board clue, or a Final round. */
 export type CardHolder = Clue | FinalRound;

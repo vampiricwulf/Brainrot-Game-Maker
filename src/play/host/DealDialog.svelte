@@ -17,7 +17,7 @@
   import { app, hint, toast } from '../../lib/app.svelte';
   import { popupBlocked } from '../../lib/platform';
   import { announce } from '../../lib/announce';
-  import { cardsLeftOff, dealFullText, roomCardsAfter, roomCardsFull, teamsOn } from '../../lib/buzz';
+  import { cardsLeftOffSends, dealFullText, roomCardsAfter, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
   import { CARDS_MAX } from '../../lib/buzzproto';
   import { filesCounted, phoneCan, retryFiles } from '../../lib/cardfiles.svelte';
   import { cardWindow, openCardWindow } from '../../lib/cardwindow.svelte';
@@ -63,7 +63,7 @@
   import { phoneCard } from '../../lib/phonecard';
   import { buzzerOn, remote, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { nameList } from '../../lib/session';
-  import { sentCardId, sentSlide } from '../../lib/sentcards';
+  import { sentSlide, wireId } from '../../lib/sentcards';
   import { whoWasWhoStep } from '../../lib/toolset';
   import { WHEEL_TEMPLATES, wheelFromTemplate } from '../../lib/wheeltemplates';
   import { copyText } from '../standings';
@@ -269,8 +269,8 @@
    */
   const leftOff = $derived.by(() => {
     if (!cardsOn || !out.length) return new Set<string>();
-    const off = new Set(cardsLeftOff(game, session));
-    return new Set(out.map(sentCardId).filter((id) => off.has(id)));
+    const off = cardsLeftOffSends(game, session);
+    return new Set(out.map(wireId).filter((id) => off.has(id)));
   });
   const over = $derived(leftOff.size > 0);
 
@@ -370,7 +370,7 @@
     const uploading = f?.going ? `uploading ${Math.min(f.files, f.up + 1)} of ${f.files - f.failed}` : '';
     if (uploading) parts.push(`${uploading}…`);
     if (dual) {
-      const lateHere = remote.cardsLate.filter((l) => out.some((c) => sentCardId(c) === l.id));
+      const lateHere = remote.cardsLate.filter((l) => out.some((c) => wireId(c) === sendOf(l.id)));
       const late = [...new Set(lateHere.map((l) => (l.by ? `${l.by}’s phone (${nameOf(l.seatId)})` : `${nameOf(l.seatId)}’s new phone`)))];
       if (late.length) parts.push(`${nameList(late)} ${late.length > 1 ? 'haven’t' : 'hasn’t'} got theirs: ↻ Send again`);
     } else {
@@ -393,10 +393,10 @@
     out.some(
       (c) =>
         c.to.some((t) => t.seat === seat && t.member?.id === member) &&
-        (session.remote?.cardsSeen?.[sentCardId(c)] ?? []).some((w) => w === (member ? `${seat}/${member}` : seat)),
+        (session.remote?.cardsSeen?.[wireId(c)] ?? []).some((w) => w === (member ? `${seat}/${member}` : seat)),
     );
   /** Their card is one the phones never get (said only with the audience window open: only those with a part have one). */
-  const leftOffFor = (to: CardTo) => out.some((c) => c.to.some((t) => toKey(t) === toKey(to)) && leftOff.has(sentCardId(c)));
+  const leftOffFor = (to: CardTo) => out.some((c) => c.to.some((t) => toKey(t) === toKey(to)) && leftOff.has(wireId(c)));
 
   /**
    * Everyone dealt in still in the game, a part or not: the list to copy from names them all (only those with a part

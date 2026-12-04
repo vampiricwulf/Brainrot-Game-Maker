@@ -10,7 +10,8 @@ import type { Game, Id, SentCard, Session } from '../../lib/model';
 import { countItems } from '../../lib/partner';
 import type { CardItem, LeftOut, PhoneItem } from '../../lib/phonecard';
 import { remote } from '../../lib/remote.svelte';
-import { sentCardId, sentSlide, sentState } from '../../lib/sentcards';
+import { sendOf } from '../../lib/buzz';
+import { sentSlide, sentState, wireId } from '../../lib/sentcards';
 
 const WHY: Record<LeftOut, string> = {
   big: 'too big for the buzzer server',
@@ -65,8 +66,8 @@ export function shrinkIds(items: PhoneItem[], which: 'slow' | 'big', can: (id: I
 export const pctText = (progress: number | undefined): string => (progress === undefined ? '' : ` (${Math.floor(progress * 100)}%)`);
 
 /** The players whose phone showed a card (its send now), by seat. */
-export function seenSeats(session: Pick<Session, 'players' | 'remote'>, c: Pick<SentCard, 'id' | 'at'>): Id[] {
-  const seen = session.remote?.cardsSeen?.[sentCardId(c)];
+export function seenSeats(session: Pick<Session, 'players' | 'remote'>, c: Parameters<typeof wireId>[0]): Id[] {
+  const seen = session.remote?.cardsSeen?.[wireId(c)];
   const seats = new Set((Array.isArray(seen) ? seen : []).map((w) => w.split('/')[0]));
   return session.players.map((p) => p.id).filter((id) => seats.has(id));
 }
@@ -96,7 +97,7 @@ export function sentLine(game: Game, session: Session, c: SentCard, filesOn: boo
   const late: { seat: Id; by?: string }[] = [];
   if (phones)
     for (const l of remote.cardsLate)
-      if (l.id === sentCardId(c) && !late.some((x) => x.seat === l.seatId && x.by === l.by)) late.push({ seat: l.seatId, by: l.by });
+      if (sendOf(l.id) === wireId(c) && !late.some((x) => x.seat === l.seatId && x.by === l.by)) late.push({ seat: l.seatId, by: l.by });
   const out = [seen.length ? `✓ seen${seen.length < seats.length ? ` by ${nameList(seen.map(name))}` : ''}` : 'sent'];
   const slide = sentSlide(game, c);
   const f = slide && filesOn ? cardFileCounts(game, session, slide) : null;
