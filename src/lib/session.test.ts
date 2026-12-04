@@ -1923,7 +1923,7 @@ describe('an award that made its player the picker', () => {
     expect(session.currentPickerId).toBe(c);
   });
 
-  it('📜 Log › Scores › Undo all on a step for several players gives the picker back, and Restore all takes it again', () => {
+  it('📜 Log’s ✕ Don’t count on a step for several players gives the picker back, and ↩ Count again takes it again', () => {
     const { game, session, a, b, c } = setup();
     session.currentPickerId = a;
     // (✔ Judge all: one step for two players, the first right one picks next.)
@@ -2056,7 +2056,7 @@ describe('a verdict switched on a clue (✘ then ✔, or ✔ then ✘)', () => {
     expect(switchNet(s0.session, zero[0])).toBe(0);
   });
 
-  it('📜 Log’s Undo and Restore on the switch bring the old mark back and take it again', () => {
+  it('📜 Log’s ✕ Don’t count and ↩ Count again on the switch bring the old mark back and take it again', () => {
     const s = setup();
     const { session, a } = s;
     quick(s, a, false);
@@ -2097,7 +2097,7 @@ describe('a verdict switched on a clue (✘ then ✔, or ✔ then ✘)', () => {
     return { ...s, g, sw };
   }
 
-  it('📜 Log’s Restore on a mark a switch took back takes the switch back too (never counted twice)', () => {
+  it('📜 Log’s ↩ Count again on a mark a switch took back takes the switch back too (never counted twice)', () => {
     const s = deductThenSwitch();
     const { session, a, b, g, sw } = s;
     toggleStep(session, stepOf(g[0]));
@@ -2109,7 +2109,7 @@ describe('a verdict switched on a clue (✘ then ✔, or ✔ then ✘)', () => {
     // The switch counted again takes Ann's part back again.
     toggleEvent(session, sw.id);
     expect([score(session, a), score(session, b)]).toEqual([200, -200]);
-    // ↷ Restore on Ann's own row: the same.
+    // ↩ Count again on Ann's own row: the same.
     toggleEvent(session, g[0].id);
     expect([score(session, a), score(session, b), sw.undone]).toEqual([-200, -200, true]);
   });

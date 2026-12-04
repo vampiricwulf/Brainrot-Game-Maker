@@ -196,7 +196,7 @@ function follow(session: Session, events: ScoreEvent[]): void {
   // A 🏅 ranking counts whole and alone (its own rules, before the verdicts': followRank).
   followRank(session, events);
   events = events.filter((e) => !e.rank);
-  // A mark a switch took back, counted again (📜 Log's ↷ Restore): the switch is taken back, as an Undo of it would,
+  // A mark a switch took back, counted again (📜 Log's ↩ Count again): the switch is taken back, as an Undo of it would,
   // so the mark never counts twice. (A switch switched in turn: the later one first, then the one it took back.)
   for (const e of events) {
     if (e.undone) continue;
@@ -220,7 +220,7 @@ function follow(session: Session, events: ScoreEvent[]): void {
 
 /**
  * 🏅 Rank (applyRank): a ranking counts whole, and only one per key at a time. One of its events counted again (Redo,
- * 📜 Log's ↷ Restore) brings back the rest of it and takes back any other ranking of the same thing; one undone takes
+ * 📜 Log's ↩ Count again) brings back the rest of it and takes back any other ranking of the same thing; one undone takes
  * all of it back, and the ranking it replaced (its `switched`) counts again while no other one of the same thing does.
  */
 function followRank(session: Session, events: ScoreEvent[]): void {
@@ -286,7 +286,7 @@ function stepOff(session: Session, x: ScoreEvent, skip: Id[]): boolean {
 
 /**
  * An award that made its player the picker: undone, the picker goes back; redone, again. Either way only while it's
- * still as the award left it (an old award put back in 📜 Log › Scores doesn't take the board from whoever has it now).
+ * still as the award left it (an old award counted again with 📜 Log's ↩ Count again doesn't take the board from whoever has it now).
  */
 function followPicker(session: Session, events: ScoreEvent[]): void {
   for (const e of events) {
@@ -317,7 +317,7 @@ export function redo(session: Session): ScoreEvent[] {
 
 /**
  * ↷ Redo just this (📜 Log › 🕘 History): the score step `step` counts again, its changes still waiting for Redo (a
- * part turned off in 📜 Log › Scores stays off), and nothing else: the steps undone before it stay undone, still on the
+ * part turned off with 📜 Log's ✕ Don't count stays off), and nothing else: the steps undone before it stay undone, still on the
  * redo list in their order. Returns its changes (empty: none were waiting). Check redoStepBlocker (timeline.ts) first.
  */
 export function redoStep(session: Session, step: string): ScoreEvent[] {

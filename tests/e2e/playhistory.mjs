@@ -248,17 +248,14 @@ try {
   );
   const logItems = (await logMenu.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0]);
   assert(
-    ['↶ Undo to here', '↶ Undo just this score'].every((x) => logItems.includes(x)),
-    `a score row's menu: ↶ Undo to here, ↶ Undo just this score (${logItems.join(' | ')})`,
+    ['↶ Undo to here', '✕ Don’t count'].every((x) => logItems.includes(x)),
+    `a score row's menu: ↶ Undo to here, ✕ Don’t count (${logItems.join(' | ')})`,
   );
-  await logMenu.getByRole('menuitem', { name: '↶ Undo just this score' }).click();
-  assert(
-    (await scores()) === '$300 $300 $300' && (await names()).startsWith('Alice'),
-    'Undo just this score takes back that award only, the steps after it stay',
-  );
+  await logMenu.getByRole('menuitem', { name: '✕ Don’t count' }).click();
+  assert((await scores()) === '$300 $300 $300' && (await names()).startsWith('Alice'), '✕ Don’t count takes back that award only, the steps after it stay');
   await award.click({ button: 'right' });
-  await page.getByRole('menu').getByRole('menuitem', { name: '↷ Restore' }).click();
-  assert((await scores()) === '$300 $400 $400', 'and ↷ Restore brings it back');
+  await page.getByRole('menu').getByRole('menuitem', { name: '↩ Count again' }).click();
+  assert((await scores()) === '$300 $400 $400', 'and ↩ Count again brings it back');
   await page.keyboard.press('Escape');
 
   // ↷ Redo just this on an undone score: only it counts again, the ones undone before it stay undone. The undone rows
@@ -312,8 +309,8 @@ try {
   const nextItem = page.getByRole('menu').getByRole('menuitem', { name: '↷ Redo just this' });
   const nextWhy = await nextItem.evaluate((b) => document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? '');
   assert(
-    (await nextItem.isDisabled()) && nextWhy === 'It’s next: ↷ Redo brings it back' && !(await page.getByRole('menu').innerText()).includes('↷ Restore'),
-    `the next undone score's ↷ Redo just this is greyed, saying why, and it has no ↷ Restore (${nextWhy})`,
+    (await nextItem.isDisabled()) && nextWhy === 'It’s next: ↷ Redo brings it back' && !(await page.getByRole('menu').innerText()).includes('↩ Count again'),
+    `the next undone score's ↷ Redo just this is greyed, saying why, and it has no ↩ Count again (${nextWhy})`,
   );
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+Shift+z');

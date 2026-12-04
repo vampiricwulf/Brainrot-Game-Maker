@@ -566,7 +566,7 @@ export function settleGains(game: Game, session: Session, viewer: Viewer = PANEL
 }
 
 /**
- * One of a kind stays one in the whole game when a reward counts again (Redo, ↷ Restore in 📜 Log, ⇄ Give to…) after
+ * One of a kind stays one in the whole game when a reward counts again (Redo, ↩ Count again in 📜 Log, ⇄ Give to…) after
  * someone else got it meanwhile, or the player already holds it: the reward's part for it is left out
  * (Session.droppedGains: the score event itself is never changed), as if judged now ("Bob has Mario: not given"). The
  * rewards counting again (`back`) go first, so whoever got it meanwhile keeps it; then the latest rewards, so whoever had
@@ -598,7 +598,7 @@ function settleUnique(live: Game, session: Session, viewer: Viewer, back: Set<st
 }
 
 /**
- * A reward that counts again (Redo, ↷ Restore in 📜 Log, ⇄ Give to…) never puts a player past a token's max: what would
+ * A reward that counts again (Redo, ↩ Count again in 📜 Log, ⇄ Give to…) never puts a player past a token's max: what would
  * is left out of it (Session.cutGains: the score event itself is never changed), as if judged now ("Bob can’t carry any
  * more ❤ Lives: 2 ❤ Lives not given"). Each reward is checked once, when it starts counting (kept, empty, when nothing
  * was left out), so a player who went past the max since another way (a sale) keeps what their rewards gave. The

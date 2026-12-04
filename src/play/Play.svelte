@@ -3536,7 +3536,7 @@
         const counted = () =>
           [...session.scoreLog].reverse().find((e) => !e.undone && (e.clueId === id || e.toolTile === id) && session.players.some((p) => p.id === e.playerId));
         for (let e = counted(), n = 0; e && n < 1000; e = counted(), n++) toggleEvent(session, e.id);
-        toast(`Took back the points for ${ref ? clueName(game, ref) : 'that tile'} (📜 Log › Scores gives them back)`);
+        toast(`Took back the points for ${ref ? clueName(game, ref) : 'that tile'} (📜 Log: ↩ Count again gives them back)`);
       },
       oncancel: () => (takeBackAsk = null),
     };

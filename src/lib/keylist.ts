@@ -59,6 +59,9 @@ export const RENAMED: [string, string][] = [
   ['⛶ Stage only', '🙈 Hide'],
   // (One window: every panel-only unmask.)
   ['🫣 Peek', '👁 Show secrets'],
+  // (📜 Log: a score's on / off is not an Undo step.)
+  ['✕ Don’t count', '↶ Undo just this score'],
+  ['↩ Count again', '↷ Restore'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

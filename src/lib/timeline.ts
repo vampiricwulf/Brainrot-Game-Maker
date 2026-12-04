@@ -5,7 +5,7 @@ import { describeStep, findClueRef, inSteps, stepOf } from './session';
 import { redoOrder, stepText, type Undone } from './toolset';
 import type { Game, ScoreEvent, Session } from './model';
 
-/** done: counts now · redo: undone, Redo brings it back · off: undone in the Scores tab (only its Restore brings it back). */
+/** done: counts now · redo: undone, Redo brings it back · off: turned off with ✕ Don't count (only ↩ Count again brings it back). */
 export type TimelineState = 'done' | 'redo' | 'off';
 
 type Row = { id: string; ts: number; text: string; round?: number } & (
@@ -125,7 +125,7 @@ export function timelineRows(session: Session, game: Game, sym: string, hide = f
   const pos = (r: Row) => redoAt.get(`${r.kind}:${r.id}`) ?? Infinity;
   const redo = rows.filter((r) => r.kind !== 'roll' && r.state === 'redo').sort((a, b) => pos(b) - pos(a) || b.ts - a.ts);
   const rest = rows.filter((r) => !redo.includes(r)).sort((a, b) => b.ts - a.ts);
-  // Undo to here: every Undo newer than the row (a roll, or a change undone in the Scores tab, marks a moment).
+  // Undo to here: every Undo newer than the row (a roll, or a change turned off with ✕ Don't count, marks a moment).
   const order = undoOrder(session);
   const at = new Map(order.map((u, i) => [u.id, i]));
   const back = (r: Row) => at.get(r.id) ?? order.filter((u) => u.ts > r.ts).length;

@@ -97,7 +97,7 @@ describe('the play history', () => {
     expect(rows.map((r) => r.steps)).toEqual([0, 1, 2, 2, 3, 4]);
   });
 
-  it('puts undone steps on top, and a change undone in the Scores tab stays where it was', () => {
+  it('puts undone steps on top, and a change turned off with ✕ Don’t count stays where it was', () => {
     const { game, session } = play();
     undoOnce(session, game);
     undoOnce(session, game);
@@ -362,7 +362,7 @@ describe('↷ Redo just this (an undone score)', () => {
     expect([score(session, 'a'), score(session, 'b')]).toEqual([400, 200]);
   });
 
-  it('leaves a part turned off in 📜 Log › Scores off', () => {
+  it('leaves a part turned off with 📜 Log’s ✕ Don’t count off', () => {
     const { game, session } = setup();
     later();
     const both = applyScore(session, game, ['a', 'b'], 100, 'Both');

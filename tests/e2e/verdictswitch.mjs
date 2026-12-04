@@ -1,6 +1,6 @@
 // @ts-check
 // A verdict switched on a clue (✔ after ✘): a tile reopened and the page reloaded mid-clue switches only marks from
-// this opening, and 📜 Log › Scores' ↷ Restore on the mark a switch took back takes the switch back (never counted twice).
+// this opening, and 📜 Log › Scores' ↩ Count again on the mark a switch took back takes the switch back (never counted twice).
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -82,7 +82,7 @@ try {
   await page.keyboard.press('Escape');
   await boardIn(stageBoxIn(page)).waitFor();
 
-  // ---------- 📜 Log › Scores: ↷ Restore on the ✘ a switch took back takes the switch back ----------
+  // ---------- 📜 Log › Scores: ↩ Count again on the ✘ a switch took back takes the switch back ----------
   await tile(1).click();
   await opened();
   const before = await scoreOf();
@@ -97,11 +97,25 @@ try {
   assert((await scoreOf()) === before + 200, '✘ then ✔ (a switch): +$200');
   await page.keyboard.press('l');
   await page.locator('aside .tab', { hasText: 'Scores' }).click();
-  const restore = page.locator('aside .ev.undone').getByRole('button', { name: '↷ Restore' });
+  const restore = page.locator('aside .ev.undone').getByRole('button', { name: '↩ Count again' });
   assert(
     (await restore.count()) === 1 && (await restore.getAttribute('title')) === 'Takes back the switched verdict that replaced it',
-    'the ✘ the switch took back reads undone, its ↷ Restore saying it takes the switch back',
+    'the ✘ the switch took back reads undone, its ↩ Count again saying it takes the switch back',
   );
+  // At 1280×720 a row's buttons sit side by side (✕ Don’t count and ⇄ were once in one cell, on top of each other).
+  const overlaps = await page.locator('aside .ev').evaluateAll((evs) =>
+    evs.flatMap((ev) => {
+      const boxes = [...ev.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+      return boxes.flatMap((a, i) =>
+        boxes
+          .slice(i + 1)
+          .filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+          .map(() => ev.textContent?.trim() ?? ''),
+      );
+    }),
+  );
+  const pairs = await page.locator('aside .ev').evaluateAll((evs) => evs.filter((ev) => ev.querySelectorAll('button').length > 1).length);
+  assert(pairs > 0 && !overlaps.length, `no two buttons in a Scores row overlap at 1280×720 (${pairs} rows with two; ${overlaps.join(' | ')})`);
   await restore.click();
   await until(async () => (await scoreOf()) === before - 200, {
     timeout: 2_000,
@@ -111,7 +125,7 @@ try {
     (await scoreOf()) === before - 200 &&
       (await page.locator('aside .ev.undone').count()) === 1 &&
       (await page.locator('aside .ev.undone .delta').innerText()).trim().startsWith('+'),
-    `↷ Restore on it: the ✘ counts and the switch is taken back (−$200, not counted twice): ${await scoreOf()}`,
+    `↩ Count again on it: the ✘ counts and the switch is taken back (−$200, not counted twice): ${await scoreOf()}`,
   );
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);

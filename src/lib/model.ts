@@ -1507,7 +1507,7 @@ export interface Session {
   droppedGains?: Record<Id, Id[]>;
   /**
    * 🎁 How much of question rewards' parts (by score event, then token) is left out to keep a player within the token's
-   * max, when the reward counted again (Redo, ↷ Restore, ⇄ Give to…) after they got more meanwhile (toolset.ts
+   * max, when the reward counted again (Redo, ↩ Count again, ⇄ Give to…) after they got more meanwhile (toolset.ts
    * settleGains). Kept (empty) for each one checked: each is checked once, as it starts counting. As droppedGains: the
    * score event is never changed, an Undo of what caused it brings it back, and a reward that stops counting is judged
    * afresh when it counts again.

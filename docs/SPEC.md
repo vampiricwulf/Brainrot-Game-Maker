@@ -1705,9 +1705,9 @@ there.
      as its Points choice "No penalty" does (partner.ts `noLoss`). A wrong Final shows "✘ WRONG · $0" on the stage (on
      one line: the card keeps its size), by the judgment itself; phones get delta 0 ("✘ Wrong").
    - In 📜 Log › Scores the mark a switch took back reads
-     undone; its ↷ Restore (or its step's ↷ Restore all) takes the switch back, as an Undo of it would, so it never
+     undone; its ↩ Count again (or its step's ↩ Count again) takes the switch back, as an Undo of it would, so it never
      counts twice, and an Undo of the switch leaves that mark off when the host turned the rest of its step off (by
-     Undo all, or each of the other players' lines one by one: the Log doesn't tell those apart). Another
+     the step's ✕ Don't count, or each of the other players' lines one by one: the Log doesn't tell those apart). Another
      player's verdict (a second buzzer, a steal) is never a switch. The Final's ✔ / ✘ re-judge the same way already.
 5. **Reveal answer**: shows the answer slide in the audience view (by the blue button, `N` or a click: with the buzzers
    never opened, ✍ answers still coming in or a 🤫 card not sent, it asks first; `R` shows it at once).
@@ -1717,7 +1717,7 @@ there.
    no other tile has opened since and it wasn't put back on the board or marked as played since, as a step `Ctrl+Z`
    takes back. Otherwise (and from ↶ Reopen a tile…, a used tile's
    right-click menu or the 📜 Log) the tile goes back on the board to be played afresh: the toast says who keeps points from it ("Jordan keeps +$200") and the panel's strip
-   offers ↶ Take them back (📜 Log › Scores gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
+   offers ↶ Take them back (📜 Log: ↩ Count again gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
    is a step too, and the status line's quick ↶ Reopen names the tile changed last, played or skipped. By the blue
    button, `N` or a click, with points not given it asks first (＋ Award … ▶ board, or ▦ Done anyway); `Esc` goes at once,
    once points were given or the answer shown (a toast says Ctrl+Z or ↶ Reopen opens it again). Before that, `Esc` is ↩ Put
@@ -1806,13 +1806,15 @@ there.
   back: the next one at the bottom, each with how many Redos it is away (Ctrl+Y always brings back what the last Ctrl+Z
   took, even a step restored and undone again). **↶ Undo to here** on a row undoes every
   step after it; **↷ Redo to here** on an undone row redoes up to it (asking first for more than one step), the same
-  words as the editor's 🕘 History (§5.9). A score row's menu has ↶ Undo just this score (the steps after it stay) and,
+  words as the editor's 🕘 History (§5.9). A score row's menu has **✕ Don't count** for just that score (the steps after it stay; it isn't an Undo step, so Ctrl+Z
+  never touches it, and only **↩ Count again** brings it back) and,
   on an undone score, **↷ Redo just this**: only it counts again, the steps undone before it stay undone and Ctrl+Y goes
   on with them; a Ctrl+Z then takes it back and the next Ctrl+Y brings back that same score. It's greyed, saying which
   step it depends on, when a step Redo brings back before it must come first (one that brought its player back, a mark
   on the same clue, the same player's Final verdict, or for an award that made its player the picker or a Final
   verdict, a step that set the picker or the Final; for a picker award, another one), and for the next Redo. A score
-  turned off in 📜 Log › Scores keeps ↷ Restore. Steps (moves, tokens, tiles…) have no "just this". A counted score of
+  turned off keeps ↩ Count again (in 📜 Log › Scores each player's line and each step has ✕ Don't count / ↩ Count
+  again, side by side with its ⇄). Steps (moves, tokens, tiles…) have no "just this". A counted score of
   one player on anything but a Final (its History row's menu, or the ⇄ beside it in 📜 Log › Scores; a Final's rows
   re-judge it) has **⇄ Give to <player>** for points given
   to the wrong player: the same points, reason, clue and verdict move to them, as one step (Ctrl+Z gives them back), the

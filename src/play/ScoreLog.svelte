@@ -224,7 +224,11 @@
       if (row.clueId && onreopen)
         items.push({ label: '↶ Reopen tile', onclick: () => onreopen(row.clueId!), disabled: !reopen, hint: 'Put this tile back on the board' });
       if (row.state === 'done')
-        items.push({ label: '↶ Undo just this score', onclick: () => toggleStep(session, row.id), hint: 'Only this one: the steps after it stay' });
+        items.push({
+          label: '✕ Don’t count',
+          onclick: () => toggleStep(session, row.id),
+          hint: 'Only this one: the steps after it stay (↩ Count again brings it back)',
+        });
       else if (row.state === 'redo' && onredoone) {
         // Waiting for Redo: brought back on its own, when it doesn't depend on a step Redo brings back before it.
         const blocker = redoStepBlocker(session, row.id, undos, sym, hide);
@@ -236,7 +240,7 @@
         });
       } else
         items.push({
-          label: '↷ Restore',
+          label: '↩ Count again',
           onclick: () => toggleStep(session, row.id),
           hint: held(session.scoreLog.filter((e) => stepOf(e) === row.id)) ?? 'Only this one',
         });
@@ -385,18 +389,22 @@
               {#if inStep.has(first.id)}
                 <span class="muted small" title="Undo it in 🕘 History (the token and the stock go back with it)">in a step</span>
               {:else}
-                <button class="small ghost" onclick={() => toggleEvent(session, first.id)} title={held([first])}>{first.undone ? '↷ Restore' : '↶ Undo'}</button
-                >
                 {@const fixes = fixItems([first])}
-                {#if fixes.length}
-                  <button
-                    class="small ghost"
-                    aria-haspopup="menu"
-                    aria-label="⇄ Give to… or switch"
-                    title="Give it to another player, or switch the verdict"
-                    onclick={(ev) => dropMenu(ev, fixes)}>⇄</button
+                <!-- (Its buttons share one cell, side by side: they never sit on top of each other.) -->
+                <span class="btns">
+                  <button class="small ghost" onclick={() => toggleEvent(session, first.id)} title={held([first])}
+                    >{first.undone ? '↩ Count again' : '✕ Don’t count'}</button
                   >
-                {/if}
+                  {#if fixes.length}
+                    <button
+                      class="small ghost"
+                      aria-haspopup="menu"
+                      aria-label="⇄ Give to… or switch"
+                      title="Give it to another player, or switch the verdict"
+                      onclick={(ev) => dropMenu(ev, fixes)}>⇄</button
+                    >
+                  {/if}
+                </span>
               {/if}
             </div>
           {:else}
@@ -415,9 +423,11 @@
               {#if step.events.some((e) => inStep.has(e.id))}
                 <span class="muted small" title="Undo it in 🕘 History (the token and the stock go back with it)">in a step</span>
               {:else}
-                <button class="small ghost" onclick={() => toggleStep(session, step.key)} title={allUndone ? held(step.events) : undefined}
-                  >{allUndone ? '↷ Restore all' : '↶ Undo all'}</button
-                >
+                <span class="btns">
+                  <button class="small ghost" onclick={() => toggleStep(session, step.key)} title={allUndone ? held(step.events) : undefined}
+                    >{allUndone ? '↩ Count again' : '✕ Don’t count'}</button
+                  >
+                </span>
               {/if}
             </div>
             {#if expanded[step.key]}
@@ -428,10 +438,12 @@
                   <span class="who">{name(e.playerId)}</span>
                   <span class="delta" class:neg={e.delta < 0}>{amount(e.delta)}</span>
                   {#if e.rank}<span class="muted small">{ordinal(e.rank.place)}</span>{/if}
-                  {#if !inStep.has(e.id)}<button
-                      class="small ghost"
-                      onclick={() => toggleEvent(session, e.id)}
-                      title={e.rank && !e.undone ? 'Takes back the whole ranking' : held([e])}>{e.undone ? '↷ Restore' : '↶ Undo'}</button
+                  {#if !inStep.has(e.id)}<span class="btns"
+                      ><button
+                        class="small ghost"
+                        onclick={() => toggleEvent(session, e.id)}
+                        title={e.rank && !e.undone ? 'Takes back the whole ranking' : held([e])}>{e.undone ? '↩ Count again' : '✕ Don’t count'}</button
+                      ></span
                     >{/if}
                 </div>
               {/each}
@@ -558,8 +570,12 @@
     grid-area: why;
     font-size: 12px;
   }
-  .ev button:not(.link) {
+  /* The row's buttons, side by side in one cell (each in a cell of its own, they'd sit on top of each other). */
+  .btns {
     grid-area: btn;
+    display: flex;
+    gap: 4px;
+    justify-content: flex-end;
   }
   .reopen {
     align-self: flex-start;

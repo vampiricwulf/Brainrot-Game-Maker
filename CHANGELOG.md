@@ -30,6 +30,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window, where the host panel is on stream, a 🔒 token is never named there: it's "🔒 Token N" in menus, the checklist and the score log, and History and Undo leave hidden reward parts out. **▶ Spend or use** on a 🔒 token asks before acting (25a99ed3).
 - A question's reward that comes back (Redo, ↷ Restore, ⇄ Give to…) never puts a player past a token's max or gives a second of a one-of-a-kind token: the part that doesn't fit is left out, and the toast says so (25a99ed3).
 - A game made with this version, opened in an older version of the app, keeps its tokens' counts but loses their icons, Spend results and worn looks (25a99ed3).
+- 📜 Log: a single score's **↶ Undo just this score** (and in Scores **↶ Undo** / **↷ Restore**, **↶ Undo all** / **↷ Restore all**) is **✕ Don't count** / **↩ Count again**: it never was an Undo step (`Ctrl+Z` doesn't touch it), and only ↩ Count again brings it back.
 
 ### Fixed
 
@@ -40,6 +41,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window, where the host panel is on stream, the **📱 chip's list no longer shows the join code** when you hid it from the stream: it says **••••**, and **📋 Copy link** still copies the link (b486c818).
 - In one window, a **✍ clue's 📝 host notes wait until the answer is shown**, as the Final's do: while players type their answers, the notes (which viewers can read there) might give the answer away. Buzz-in clues, slides and the tiebreaker still show them at once. They stay hidden while a new buzzer room is being started mid-clue too, and the answers already sent are kept (3fdeda53, fdc1c97e).
 - 📱 On a player's phone, the **line under their name no longer shows 🔒 tokens only they can see** (a secret role a neighbour could read), not even as a count: it shows only the others. **Your tokens** lists them with "🔒 only you". While any player has tokens, every seated phone shows the line and **Your tokens** ("Nothing yet" when there's nothing), so a phone that holds a 🔒 token doesn't stand out. A token you show on the plates mid-show is no longer secret there either. A buzzer server you run yourself needs deploying again for this (6856ca17, 7a60fd40).
+- 📜 Log › Scores: a score's **✕ Don't count** and **⇄** no longer sit on top of each other at 1280×720 ("U⇄do"): they're side by side.
 
 ## 2026-12-02
 
