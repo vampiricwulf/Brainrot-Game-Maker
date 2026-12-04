@@ -27,7 +27,8 @@ import { nextFreeColor } from '../../lib/colors';
 import PlayerList from '../../editor/PlayerList.svelte';
 import { keptRoster, setOwnStart, type RosterRow } from '../roster';
 import { joinAsks } from '../JoinAsk.svelte';
-import { phoneWord, whoJoined, type PhoneWord } from '../phonewords';
+import { whoJoined, type PhoneWord } from '../phonewords';
+import { rowPhoneActs, rowPhoneWord, type RowPhone } from './rowphone';
 import { keptProgress, keptRound } from '../keptgame';
 import { streamGist } from '../streamgist';
 import { setStreamIn, type SetStream } from '../streamset';
@@ -37,7 +38,6 @@ import type { Game, GameSettings, MediaRef, Session, StatValue } from '../../lib
 import { closeAudienceWindow } from '../../lib/sync.svelte';
 import { mediaUrls } from '../../lib/media.svelte';
 import { onMount, tick, untrack } from 'svelte';
-import { phoneAwaySince } from './phoneaway.svelte';
 import type { Phones } from './phones.svelte';
 import { knownVerdict } from '../../lib/shrink/checks.svelte';
 import { shrinkDialog } from '../../lib/shrink/dialog.svelte';
@@ -144,13 +144,14 @@ export function createPregame(host: PregameHost) {
   const rowPhone = $derived.by(() => {
     if (!roomUp || pregameTeams) return undefined;
     const now = phoneNow;
-    const online = remote.status === 'online';
     const locked = !!session.remote?.locked;
-    return (id: string): PhoneWord => {
-      const mine = remote.phones.filter((ph) => ph.seatId === id);
-      const phone = mine.some((ph) => ph.connected) ? 'in' : mine.length ? 'away' : null;
-      return phoneWord({ online, phone, awaySince: phoneAwaySince(id), kickedAt: remote.kicked[id], locked }, now);
-    };
+    return (id: string): PhoneWord => rowPhoneWord(id, now, locked);
+  });
+  /** Each 👥 row's 📱 Free seat, ↩ Let back and ⛔ Kick while the room is up (not with Teams). */
+  const rowActs = $derived.by(() => {
+    if (!roomUp || pregameTeams) return undefined;
+    const now = phoneNow;
+    return (id: string): RowPhone => rowPhoneActs(id, now);
   });
   /** The bar's Show ↓: the 📱 card's list of who's asking, in sight with the keys on it. */
   function showAsks(): void {
@@ -985,6 +986,9 @@ export function createPregame(host: PregameHost) {
     },
     get rowPhone() {
       return rowPhone;
+    },
+    get rowActs() {
+      return rowActs;
     },
     get soonLeft() {
       return soonLeft;

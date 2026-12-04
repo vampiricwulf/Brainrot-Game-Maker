@@ -359,6 +359,13 @@ try {
   );
   assert((await card.locator('li', { hasText: 'Player 1' }).innerText()).includes('📱 in'), 'a joined player shows 📱 in (the 👥 rows’ word)');
   assert((await page.locator('.pregame [data-phone-word]').allInnerTexts()).join('|') === '📱 in|📱 waiting|📱 waiting', 'and their 👥 row says 📱 in');
+  // The 👥 row has the phone's buttons too, right after its word: ⛔ Kick where a phone holds the seat.
+  const rowsPlace = page.locator('[data-place="play:players"]');
+  assert(
+    (await rowsPlace.getByRole('button', { name: 'Kick Player 1: take their seat back from their phone' }).count()) === 1 &&
+      (await rowsPlace.getByRole('button', { name: /^Kick Player 2/ }).count()) === 0,
+    'Player 1’s 👥 row has ⛔ Kick by its 📱 in (the others have no phone to kick)',
+  );
   // A 📱 row opens the 👥 row's menu (the same one), and F2 there renames them.
   await card.locator('li', { hasText: 'Player 2' }).click({ button: 'right' });
   const rowMenu = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
@@ -393,8 +400,9 @@ try {
   assert(
     (await card.getByRole('button', { name: '✔ Add' }).isDisabled()) &&
       (await card.getByRole('button', { name: 'Turn Zed away' }).isDisabled()) &&
-      (await card.getByRole('button', { name: 'Kick Player 1: take their seat back from their phone' }).isDisabled()),
-    '✔ Add, ✕ (turn away) and ✕ Kick are greyed out while the room can’t be reached',
+      (await card.getByRole('button', { name: 'Kick Player 1: take their seat back from their phone' }).isDisabled()) &&
+      (await rowsPlace.getByRole('button', { name: 'Kick Player 1: take their seat back from their phone' }).isDisabled()),
+    '✔ Add, ✕ (turn away) and ✕ Kick (the 📱 card’s and the 👥 row’s) are greyed out while the room can’t be reached',
   );
   await page.evaluate(() => (window.__room.offline = false));
   await card.getByText('1 of 3 players joined').waitFor({ timeout: 20_000 });

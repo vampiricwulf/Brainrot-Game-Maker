@@ -34,6 +34,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 The app now sends each phone one result for every kind of ruling: buzz-in, ✍, Daily Double, partner, the Final and 🏅 (fa7b17f9, b08f4553).
 - In a round whose big number is a token, the leader's glow carries a small $ (the points symbol): the score still decides who wins. A screen reader reads it as "Leads on points" (94c2bfa2, 5bd6f0e6).
 - Right-click a token on a player's score plate, or on their card on the stats strip in an RPG or board game round, for that token's menu (− 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to…, 👁…), as in 👥 Players; ✎ Set… and how many to give are asked in the host panel's strip (b8ffc98c).
+- In **👥 Players**, each player's row shows their phone (📱 in, 📵 lost 0:12…) with **📱 Free seat**, **↩ Let back** and **⛔ Kick**, during the game too.
 
 ### Changed
 

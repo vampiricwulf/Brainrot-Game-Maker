@@ -17,6 +17,7 @@
   import { isMenuKey, keyMenu, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { rosterMenu } from '../play/playermenu';
   import type { PhoneWord } from '../play/phonewords';
+  import type { RowPhone } from '../play/host/rowphone';
   import { isTextField } from '../lib/undokeys';
   import { commit, joinTyping } from '../lib/history.svelte';
   import Avatar from '../lib/rpg/Avatar.svelte';
@@ -45,6 +46,10 @@
     teams = false,
     members,
     phone,
+    phoneActs,
+    onfree,
+    onletback,
+    onkick,
     below,
     starts,
     startsNote,
@@ -71,6 +76,17 @@
     members?: (id: string) => string[];
     /** While the buzzer room is up: each row's phone in words ("📱 in", "📵 lost 0:12"), where the name's chip was. */
     phone?: (id: string) => PhoneWord;
+    /**
+     * While the buzzer room is up (not with Teams): what each row's phone buttons can do, drawn right after its phone
+     * word: 📱 Free seat (a phone holds the seat), ↩ Let back (kicked in the last 2 minutes, in Kick's place) and ⛔ Kick.
+     */
+    phoneActs?: (id: string) => RowPhone;
+    /** 📱 Free seat (new phone): they tap their name on another phone. Blocks nobody. */
+    onfree?: (id: string) => void;
+    /** ↩ Let back: the phone kicked off the seat may take it again now. */
+    onletback?: (id: string) => void;
+    /** ⛔ Kick: the seat back from their phone, which can't take it for 2 minutes (at once: it doesn't ask). */
+    onkick?: (id: string) => void;
     /** In the game, under each row (lined up with its name): their tokens and stats (a game that has some). */
     below?: Snippet<[string]>;
     /**
@@ -83,6 +99,8 @@
     /** A player has a starting value of their own: they stay in sight, as a start score that isn't 0 does. */
     startsSet?: boolean;
   } = $props();
+  /** Why a row's phone buttons are greyed. */
+  const DOWN = 'The buzzer room isn’t reachable right now';
   /** "Player" or "Team" (each row is a team when phone buzzer teams are on). */
   const noun = $derived(teams ? 'Team' : 'Player');
   const lower = $derived(noun.toLowerCase());
@@ -313,7 +331,9 @@
       <ColorBox tabindex={-1} />
       {#if avatars}<span class="av-btn"><Avatar player={players[0]} size={30} /></span>{/if}
       <span class="name"></span>
-      <span class="chip"></span>
+      {#if phone}<span class="phone-group"
+          ><span class="chip"></span>{#if phoneActs}<span class="acts"></span>{/if}</span
+        >{:else}<span class="chip"></span>{/if}
       <span class="score">Start score (tonight)</span>
       <span class="moves"><span class="btn">▲</span><span class="btn">▼</span><span class="btn">🗑</span></span>
     </div>
@@ -387,9 +407,55 @@
           onkeydown={nameKey}
         />
         {#if phone}
-          <!-- (In the chip's place, at its width: the row keeps its one line.) -->
+          <!-- Their phone, in the chip's place: its words, then what can be done to it (one group, never split by a wrap). -->
           {@const w = phone(p.id)}
-          <span class="chip phone {w.tone}" title={w.title} data-phone-word={p.id}>{w.text}</span>
+          <span class="phone-group" data-phone-group={p.id}>
+            <span
+              class="chip phone {w.tone}"
+              title={w.title}
+              data-phone-word={p.id}
+              data-phone-offline={w.tone === 'warn' && phoneActs?.(p.id).away ? p.id : undefined}>{w.text}</span
+            >
+            {#if phoneActs}
+              {@const a = phoneActs(p.id)}
+              {@const who = p.name || `${noun} ${i + 1}`}
+              <span class="acts">
+                {#if a.on && a.canFree && onfree}
+                  <!-- The harmless one first, solid while their phone is lost (they're likely on a new one). -->
+                  <button
+                    class="small free"
+                    class:ghost={!a.away}
+                    onclick={() => onfree(p.id)}
+                    disabled={a.down}
+                    aria-label="Free seat: {who}’s (moved phone)"
+                    title={a.down ? DOWN : "They're on a new phone or browser: free the seat so they can tap their name there. Blocks nobody."}
+                    >📱<span class="word">{' '}Free seat</span><span class="why">{' '}(new phone)</span></button
+                  >
+                {/if}
+                {#if a.letBack && onletback}
+                  <!-- Kicked a moment ago (by mistake, the wrong row): that phone can be let back before its 2 minutes are up. -->
+                  <button
+                    class="small ghost letback"
+                    onclick={() => onletback(p.id)}
+                    disabled={a.down}
+                    aria-label="Let back: {who}’s phone"
+                    title={a.down ? DOWN : 'Let the phone you kicked take this seat again now'}>↩<span class="word">{' '}Let back</span></button
+                  >
+                {:else if a.on && onkick}
+                  <button
+                    class="ghost small kick danger"
+                    onclick={() => onkick(p.id)}
+                    disabled={a.down}
+                    aria-label="Kick {who}: take their seat back from their phone"
+                    title={a.down
+                      ? DOWN
+                      : `Kick: take the seat back. That phone, and any on the same Wi-Fi, can't take it again for 2 minutes (they can pick another free name). ${who} stays in the game: 🗑 Remove takes them out.`}
+                    >⛔<span class="word">{' '}Kick</span></button
+                  >
+                {/if}
+              </span>
+            {/if}
+          </span>
         {:else}
           <span class="chip" dir="auto" style:background={p.color} style:color={textOn(p.color)}>{p.name || '—'}</span>
         {/if}
@@ -487,6 +553,10 @@
     border-radius: 8px;
     background: var(--panel-2);
   }
+  .players {
+    /* (A row's phone buttons read their room from the list's width: see the queries below.) */
+    container-type: inline-size;
+  }
   .players,
   .rows {
     display: flex;
@@ -582,6 +652,46 @@
   }
   .chip.phone.warn {
     color: var(--warn);
+  }
+  /* A row's phone, its words and its buttons: one group that wraps as one (like ▲ ▼ 🗑), never split. Its buttons keep
+     one room on every row, so the start scores still line up. */
+  .phone-group {
+    display: inline-flex;
+    flex: none;
+    gap: 8px;
+    align-items: center;
+  }
+  .acts {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 13.5em;
+    font-size: 12px;
+  }
+  .acts .kick,
+  .acts .letback {
+    margin-left: 6px;
+  }
+  .cols .acts {
+    height: 0;
+  }
+  /* A narrow list (a phone hosting): 📱 Free seat without its "(new phone)"; narrower still, 📱, ↩ and ⛔ only, their
+     words in their names and tooltips. */
+  @container (max-width: 380px) {
+    .acts .why {
+      display: none;
+    }
+    .acts {
+      min-width: 9em;
+    }
+  }
+  @container (max-width: 320px) {
+    .acts .word {
+      display: none;
+    }
+    .acts {
+      min-width: 0;
+    }
   }
   .unpic {
     position: absolute;

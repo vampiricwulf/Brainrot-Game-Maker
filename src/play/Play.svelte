@@ -247,6 +247,7 @@
   import { BEFORE, KEYS_FIRST } from './hostkeys';
   import Stage from '../lib/Stage.svelte';
   import PlayerList from '../editor/PlayerList.svelte';
+  import { rowPhoneActs, rowPhoneWord } from './host/rowphone';
   import PlayerStarts from '../editor/PlayerStarts.svelte';
   import StartsSecretNote from '../editor/StartsSecretNote.svelte';
   import { ownStartsSet } from './roster';
@@ -4461,6 +4462,26 @@
     ];
   }
 
+  /** Each second while 👥 Players is open with the room up, for its rows' "📵 lost 0:12" and "⛔ kicked 1:40". */
+  let rowsNow = $state(Date.now());
+  $effect(() => {
+    if (!showPlayers || !roomUp) return;
+    rowsNow = Date.now();
+    const t = setInterval(() => (rowsNow = Date.now()), 1000);
+    return () => clearInterval(t);
+  });
+  /** 👥 Players in the game: each row's phone in words, and its buttons (not with Teams: a team's row lists its people). */
+  const midPhone = $derived.by(() => {
+    if (!roomUp || pregameTeams) return undefined;
+    const now = rowsNow;
+    const locked = !!session.remote?.locked;
+    return (id: string) => rowPhoneWord(id, now, locked);
+  });
+  const midActs = $derived.by(() => {
+    if (!roomUp || pregameTeams) return undefined;
+    const now = rowsNow;
+    return (id: string) => rowPhoneActs(id, now);
+  });
   /** A player's seat in the buzzer room, for their menu (none with no room up, or with Teams: their 📱 rows are people). */
   function seatPhone(id: string): SeatPhone | null {
     if (!roomUp || teamsOn(game.settings)) return null;
@@ -6713,6 +6734,10 @@
             avatars={!app.playerOnly}
             rowMenu
             phone={rowPhone}
+            phoneActs={pregame.rowActs}
+            onfree={(id) => kickPhone(id, true)}
+            onletback={(id) => kickPhone(id, true)}
+            onkick={(id) => kickPhone(id)}
             teams={pregameTeams}
             members={pregameTeams && session.remote ? teamMembers : undefined}
             onraise={game.settings.maxPlayers < MAX_PLAYERS ? raiseMost : undefined}
@@ -7391,6 +7416,11 @@
           bind:players={session.players}
           max={game.settings.maxPlayers}
           inGame
+          phone={midPhone}
+          phoneActs={midActs}
+          onfree={(id) => kickPhone(id, true)}
+          onletback={(id) => kickPhone(id, true)}
+          onkick={(id) => kickPhone(id)}
           teams={pregameTeams}
           members={pregameTeams && session.remote ? teamMembers : undefined}
           onremove={(id) => (midgame.removing = id)}

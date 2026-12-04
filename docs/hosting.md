@@ -563,8 +563,11 @@ see (points alone, or only 🔒 Host only tokens) looks as before. It needs a bu
 
 ### Seats
 
-**📱 Free seat (new phone)** lets a player join from another phone. **⛔ Kick** takes a seat back for 2 minutes (or
-until **↩ Let back**). Hosting from a phone, they show as just 📱 and ⛔, so each player stays on one line.
+Each player's row in **👥 Players** (on ▶ Play, and with `I` during the game) shows their phone in words (📱 in, 📵 lost
+0:12, ⛔ kicked 1:40…) and, right after it, what you can do to it. **📱 Free seat (new phone)** lets a player join from
+another phone. **⛔ Kick** takes a seat back for 2 minutes (or until **↩ Let back**, in its place); the player stays in
+the game (🗑 Remove takes them out). These aren't undo steps: ↩ Let back undoes a kick for its 2 minutes, `Ctrl+Z`
+doesn't. Hosting from a phone, they show as just 📱 and ⛔, and the row's phone group wraps as one, never split.
 
 ### How long the room lasts
 
