@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, textSlide, type Action } from './model';
+import { newGame, textSlide, type Action, type StatField } from './model';
+import { newStatField } from './toolset';
+import { HOST_VIEWER } from './visibility';
 import { newLive } from './live';
 import { runAction } from './actions';
 import {
   applyScore,
+  attachGains,
   askedHead,
   askedPosition,
   askedReason,
@@ -19,6 +22,8 @@ import {
   migrateSession,
   newSession,
   offBoardTag,
+  rewardFor,
+  rewardText,
   score,
   stepAsked,
   switchPast,
@@ -219,5 +224,49 @@ describe('a question pop-up has the Question’s parts (D5)', () => {
     expect(q.choices).toHaveLength(1);
     delete h.choices;
     expect('choices' in q).toBe(false);
+  });
+});
+
+describe('🎁 a question pop-up’s reward (D6)', () => {
+  const gives = (): Q => ({ ...riddle, onRight: [{ id: 'r', do: 'stat', field: 'tix', op: 'add', amount: 2 }] });
+  const withTickets = () => {
+    const ctx = setup();
+    const tix: StatField = { ...newStatField('Tickets'), id: 'tix', symbol: '🎟' };
+    ctx.game.statFields = [tix];
+    return ctx;
+  };
+
+  it('asking keeps its list for the show; a ✔ gives it once, also once it’s put away; viewers never get it', () => {
+    const ctx = withTickets();
+    const { game, session } = ctx;
+    runAction(ctx, gives());
+    const a = askedUp(session)!;
+    expect(session.askRewards).toEqual({ [a.id]: gives().onRight });
+    const tag = askTag(a);
+    expect(rewardText(session, game, tag, 'a', a.at, HOST_VIEWER)).toContain('2');
+    const e = applyScore(session, game, ['a'], 100, askedReason(a).reason, tag);
+    attachGains(session, game, e, a.at);
+    expect(e[0].gain).toBeTruthy();
+    // (Once each: Ann has it on this firing.)
+    expect(rewardFor(session, game, tag, 'a', a.at)).toBeUndefined();
+    session.asked = null;
+    expect(rewardFor(session, game, tag, 'b', a.at)).toBeTruthy();
+    expect('askRewards' in forViewers(session)).toBe(false);
+    // (A question with none keeps nothing.)
+    runAction(ctx, riddle);
+    expect(Object.keys(session.askRewards!)).toEqual([a.id]);
+  });
+
+  it('Ctrl+Z of asking takes its list back; a bad saved one goes on load', () => {
+    const ctx = withTickets();
+    runAction(ctx, gives());
+    undoAction(ctx.session);
+    expect(ctx.session.askRewards ?? {}).toEqual({});
+    (ctx.session as unknown as { askRewards: unknown }).askRewards = { x: 3, y: [] };
+    migrateSession(ctx.session, ctx.game);
+    expect(ctx.session.askRewards).toEqual({ y: [] });
+    (ctx.session as unknown as { askRewards: unknown }).askRewards = 'no';
+    migrateSession(ctx.session, ctx.game);
+    expect('askRewards' in ctx.session).toBe(false);
   });
 });

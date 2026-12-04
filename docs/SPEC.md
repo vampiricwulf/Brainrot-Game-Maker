@@ -1219,7 +1219,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   (secret)"; its players are judged as on a clue: its points are tagged `ask:<id>` with the reason "Riddle cat ·
   question" in 📜 Log, so their chips show the ✔ / ✘ mark, a second ✔ or ✘ switches it, the green and red buttons, Enter
   and each player's menu say ✔ Right / ✘ Wrong at its worth (＋ Give / − Take for another amount), and the 📜 Log's
-  Change to ✔ / ✘ works on them, with no ↩ Put back on the board), over any other tool, the scores, a sheet
+  Change to ✔ / ✘ works on them, with no ↩ Put back on the board; its 🎁 reward goes to each player marked right, once
+  each, kept for the show (`askRewards`, never sent to viewers) so a later Change to ✔ gives it too; N and Shift+N step
+  through its question slides first, with pips on the stage), over any other tool, the scores, a sheet
   or a roll-off Next ▶, which only puts it away; the Final's Show question ▶, 👁 Reveal answer, Start player reveals ▶,
   Show their answer ▶ / Show their wager ▶ / Next player ▶ and 🏆 Results ▶ (or Next: <round> ▶), never greyed; the
   tiebreaker clue's slides, 👁 Reveal answer and ↩ Back to results; a board game's Next turn ▶, ◀ Previous turn quiet

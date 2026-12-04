@@ -16,6 +16,9 @@
   import { addClueSlide, deleteClueSlide, questionHolder } from '../../lib/ops';
   import Peek from '../../play/host/Peek.svelte';
   import ChoicesEditor from '../ChoicesEditor.svelte';
+  import RewardDialog from '../RewardDialog.svelte';
+  import { rewardsOffered, rewardWords } from '../../lib/rewards';
+  import { HOST_VIEWER } from '../../lib/visibility';
   import SlideEditor from '../slide/SlideEditor.svelte';
   import { slideKeyOf } from '../SlideTabs.svelte';
   import QuestionOptions from './QuestionOptions.svelte';
@@ -51,6 +54,9 @@
   let box = $state<HTMLDivElement>();
   const first = $derived(clip(slideText(a.question).replace(/\s+/g, ' ').trim(), 40));
   const title = $derived(`❓ Question${first ? `: ${first}` : ''}`);
+  /** 🎁 What a right answer also gives (tokens each player holds): its own window, as a tile's. Not in one window mid-show. */
+  let rewarding = $state(false);
+  const gives = $derived(a.onRight?.length ? rewardWords(app.game, a.onRight, HOST_VIEWER) : '');
 
   function addSlide(): void {
     const from = side === 'q' ? at : qslides.length - 1;
@@ -117,6 +123,15 @@
         </select></label
       >
       <QuestionOptions q={a} only={['everyone', 'countdown']} what="question" />
+      {#if !masked && rewardsOffered(app.game)}
+        <button
+          class="small"
+          data-question-reward
+          onclick={() => (rewarding = true)}
+          aria-label="Also gives: {gives || 'none'}"
+          title="What a right answer also gives (tokens), with its points or instead of them (Worth blank or 0)">🎁 {gives || 'Gives…'}</button
+        >
+      {/if}
     </div>
     {#if a.everyone}
       {#if hide}
@@ -172,6 +187,15 @@
     </div>
   </div>
 </div>
+
+{#if rewarding}
+  <RewardDialog
+    title="The question also gives"
+    actions={a.onRight}
+    onchange={(list) => (list?.length ? (a.onRight = list) : delete a.onRight)}
+    onclose={() => (rewarding = false)}
+  />
+{/if}
 
 <style>
   .question-modal {

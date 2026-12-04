@@ -1630,7 +1630,7 @@ export function wagerSentBy(f: FinalState | null | undefined, playerId: string):
  * read 0 (so a ✔ for "wager in" still shows), and where they came from goes; a Daily Double's wager goes until it's
  * shown, and the one in the host's box before the question with it. (The host's undo log is left out by the caller.)
  */
-export function forViewers<S extends Pick<Session, 'final' | 'finals' | 'dd' | 'cards' | 'lastCard' | 'deal' | 'asked'>>(s: S): S {
+export function forViewers<S extends Pick<Session, 'final' | 'finals' | 'dd' | 'cards' | 'lastCard' | 'deal' | 'asked' | 'askRewards'>>(s: S): S {
   const hide = (f: FinalState): FinalState => {
     const { wagerFrom: _f, wagerBy: _b, answers: typed, ...rest } = f;
     const wagers = Object.fromEntries(Object.entries(f.wagers).map(([id, v]) => [id, f.shown[id] || f.results[id] ? v : 0]));
@@ -1647,6 +1647,8 @@ export function forViewers<S extends Pick<Session, 'final' | 'finals' | 'dd' | '
   // 🤫 Cards the host sent: one made in Send a card… holds the words the host typed (partner-clues spec §14.1).
   delete out.cards;
   delete out.lastCard;
+  // 🎁 What questions asked give: the host's (a 🔒 token's name).
+  delete out.askRewards;
   // 🎭 Who got which part: nothing until the host shows Who was who, then only names and parts.
   const deal = dealForViewers(s.deal);
   if (deal) out.deal = deal;
@@ -2023,6 +2025,8 @@ function rewardDue(session: Session, game: Game, clueId: string, playerId: strin
     if (x.id === self || x.undone || x.clueId !== clueId || x.playerId !== playerId || x.ts < since) continue;
     if (gaveReward(session, x) || x.noReward) return undefined;
   }
+  // (A question pop-up's: its button's list as it was asked, kept for the show.)
+  if (clueId.startsWith('ask:')) return session.askRewards?.[clueId.slice(4)];
   const ref = findClueRef(game, clueId);
   const at = ref && getClue(game, ref);
   if (!ref || !at) return undefined;
@@ -2384,6 +2388,11 @@ export function migrateSession(session: Session, game: Game): Session {
   if (session.asked !== undefined && session.asked !== null && !(isRecord(session.asked) && isRecord(session.asked.q) && typeof session.asked.id === 'string'))
     delete session.asked;
   if (session.tbAt !== undefined && !Number.isFinite(session.tbAt)) delete session.tbAt;
+  if (session.askRewards !== undefined) {
+    const kept = isRecord(session.askRewards) ? Object.entries(session.askRewards).filter(([, v]) => Array.isArray(v)) : [];
+    if (kept.length) session.askRewards = Object.fromEntries(kept) as Record<string, Action[]>;
+    else delete session.askRewards;
+  }
   repairStageItems(session);
   revealsFromParts(session);
   repairTokenParts(session);

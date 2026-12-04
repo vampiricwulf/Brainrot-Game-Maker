@@ -1506,6 +1506,12 @@ export interface Session {
    * Drawn over the stage as a layer of its own (a tool goes over it); one at a time. Leaving its round puts it away.
    */
   asked?: AskedQuestion | null;
+  /**
+   * 🎁 The reward lists of questions asked this show, by firing id (AskedQuestion.id): what a later ✔, Change to ✔, Redo
+   * or Give to… reads once the pop-up is put away. Only for those with a reward; never pruned during the show, never
+   * sent to viewers.
+   */
+  askRewards?: Record<Id, Action[]>;
   /** The host declared the tied leaders co-winners: who they were (true, from older saves: whoever is tied). */
   coWinners?: boolean | Id[];
   /** Won the tiebreaker roll-off (or the tiebreaker clue) for first place: ranked above the players tied with them. */

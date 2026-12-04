@@ -960,6 +960,8 @@
    * "a token" for every player, so the label never tells who's at its max: rewardText).
    */
   const rewardNow = (id: string): string => {
+    // (A question pop-up up: its own, since it came up.)
+    if (popQ) return rewardText(session, game, askTag(popQ), id, popQ.at, panelViewer(!dual));
     const c = session.phase === 'clue' && info && !own?.setup && session.currentClue ? info : null;
     if (!c || toolOnly) return '';
     return rewardText(session, game, c.clue.id, id, partner?.at ?? markSince, panelViewer(!dual));

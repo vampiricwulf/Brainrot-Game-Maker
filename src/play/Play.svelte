@@ -1579,6 +1579,8 @@
     // (A partner clue's describer, either way: never theirs, even switched once it's closed.)
     if (judged === 'right' && session.phase === 'clue' && info && !switched && !ask) giveRewards(events, partner?.at ?? markSince);
     else if (session.phase === 'clue' && info && !ask) stampNoReward(session, events);
+    // (🎁 A question pop-up's, once each since it came up.)
+    else if (judged === 'right' && ask && !switched) giveRewards(events, ask.at);
     if (events.length) playCue(app.live, game, sign > 0 ? 'right' : 'wrong');
     // A Daily Double's own player wrong: nobody else answers it, so its clock is done too (no TIME'S UP after).
     const ownMiss = sign < 0 && session.phase === 'clue' && session.dd?.stage === 'question' && ids.length === 1 && ids[0] === session.dd.playerId;

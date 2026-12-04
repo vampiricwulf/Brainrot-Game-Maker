@@ -473,12 +473,15 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       const bs = ctx.bs ?? (r?.mode === 'boardgame' ? session.boardgames?.[r.id] : undefined);
       const who = a.answers === 'trigger' ? cardTargets(ctx, 'trigger') : [];
       const { id: _id, do: _do, question, answer, value, answers: _who, ...parts } = JSON.parse(JSON.stringify(a)) as typeof a;
+      const askId = newId();
       logged(
         session,
         text,
         () => {
+          // 🎁 Its reward, kept for the show by this firing (a ✔ after it's put away gives it too).
+          if (parts.onRight?.length) session.askRewards = { ...(session.askRewards ?? {}), [askId]: parts.onRight };
           session.asked = {
-            id: newId(),
+            id: askId,
             at: Date.now(),
             round: session.currentRound,
             from,

@@ -1070,6 +1070,7 @@ const HOST = [
   'answerWall',
   'plainPartners',
   'asked',
+  'askRewards',
 ] as const;
 
 /** Every Final round's state (the one being played, and the ones put away), one per round. */
