@@ -29,6 +29,7 @@ import {
   toastsIn,
   toolsRowIn,
   until,
+  giveButtonIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -263,7 +264,7 @@ try {
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('1');
   await awardRowIn(page).locator('input').fill('100');
-  await awardRowIn(page).getByRole('button', { name: /Award/ }).click();
+  await giveButtonIn(page).click();
   const annPop = plates().first().locator('[data-plate-pop]');
   await annPop.waitFor();
   await plates().first().click({ button: 'right' });
@@ -944,9 +945,9 @@ try {
   await stageBoxIn(page).locator('.slide-area').first().waitFor();
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('1');
-  const awardButton = awardRowIn(page).getByRole('button', { name: /Award/ });
+  const awardButton = giveButtonIn(page);
   await until(async () => /· 🎟 1$/.test((await awardButton.getAttribute('aria-label')) ?? ''));
-  assert(true, `＋ Award names the reward: “${await awardButton.getAttribute('aria-label')}”`);
+  assert(true, `✔ Right names the reward: “${await awardButton.getAttribute('aria-label')}”`);
   await awardButton.click();
   const verdictPop = stageBoxIn(page).locator('.pops .pop', { hasText: 'Ann' }).last();
   await verdictPop.locator('[data-plate-blip]').waitFor();
@@ -967,7 +968,7 @@ try {
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('1');
   await awardButton.click();
-  await annGained(1, '＋ Award again gives it again');
+  await annGained(1, '✔ Right again gives it again');
   await page.getByRole('button', { name: /^Wrong: Ann( |$)/ }).click();
   await annGained(0, '⇄ Switch to ✘ takes it back');
   await page.keyboard.press('Control+z');
@@ -992,7 +993,7 @@ try {
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('3');
   const hushed = (await awardButton.getAttribute('aria-label')) ?? '';
-  assert(/a token · a token$/.test(hushed) && !/Doom|ring/.test(hushed), `in one window ＋ Award says “a token · a token”, never their names (${hushed})`);
+  assert(/a token · a token$/.test(hushed) && !/Doom|ring/.test(hushed), `in one window ✔ Right says “a token · a token”, never their names (${hushed})`);
   await awardButton.click();
   await until(async () => (await gained('p3', 'f_doom')) === 5, { timeout: 10_000, every: 100 });
   const onStream = (await stageBoxIn(page).innerText()) + (await hostPanelIn(page).innerText());

@@ -1,12 +1,32 @@
 // Small rules of hosting a board game (Jeopardy-style), kept apart from Play.svelte so they can be tested: when the
 // countdown stops, how score pops are worded and where they go.
 import type { Overlay, Pop } from '../lib/live';
-import { compactPoints, formatPoints, wordSymbol, type Game, type Gain, type Player, type ScoreEvent, type Session } from '../lib/model';
+import { compactPoints, formatPoints, wordSymbol, type Game, type Gain, type Id, type Player, type ScoreEvent, type Session } from '../lib/model';
 import { rewardFields, rewardParts } from '../lib/rewards';
-import { nameList } from '../lib/session';
+import { currentClueInfo, nameList, partnerSteal } from '../lib/session';
 import { medal, ordinal } from '../lib/rank';
 import type { PlateThing } from '../lib/toolset';
 import { shownStats, STAGE_VIEWER } from '../lib/visibility';
+
+/** Who Enter / the green and red buttons act on: the picked players, or a Daily Double's player with nobody picked. */
+export function pressIds(session: Session, selected: Id[]): Id[] {
+  const dd = session.phase === 'clue' && session.dd?.stage === 'question' ? session.dd.playerId : undefined;
+  return !selected.length && dd && session.players.some((p) => p.id === dd) ? [dd] : selected;
+}
+
+/**
+ * What Enter / Shift+Enter and the green and red buttons do. 'verdict' (✔ Right / ✘ Wrong): one player on an open clue
+ * at its value (or a Daily Double's question at the wager), not a partner clue unless it's a steal: the ✔ / ✘ their chip
+ * gives, so the other one switches their verdict. 'add' (＋ Give / − Take): everything else (another amount, several
+ * players, no clue open), on top.
+ */
+export function awardJob(session: Session, game: Game, ids: Id[], amount: number | null): 'verdict' | 'add' {
+  if (session.phase !== 'clue' || ids.length !== 1) return 'add';
+  const info = currentClueInfo(session, game);
+  const partner = info && session.partner?.clue === info.clue.id ? session.partner : null;
+  const quick = session.dd?.stage === 'question' ? (session.dd.wager ?? 0) : (info?.value ?? 0);
+  return (!partner || !!partnerSteal(session)) && (amount ?? quick) === quick ? 'verdict' : 'add';
+}
 
 /**
  * The countdown has done its job: a right answer during a clue (or the tiebreaker), or the answer going up. A wrong

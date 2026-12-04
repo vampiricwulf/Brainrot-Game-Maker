@@ -28,6 +28,7 @@ import {
   statusLineIn,
   toastsIn,
   until,
+  takeButtonIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -271,10 +272,7 @@ try {
   ])) {
     await page.keyboard.press(who);
     await awardRowIn(page).locator('input').fill(amount);
-    if (deduct)
-      await awardRowIn(page)
-        .getByRole('button', { name: /Deduct/ })
-        .click();
+    if (deduct) await takeButtonIn(page).click();
     else await awardRowIn(page).locator('input').press('Enter');
     // (On the line's round name, at its start: its middle can be a button, as the line's words change.)
     await statusLineIn(page).click({ position: { x: 4, y: 4 } });
@@ -439,9 +437,7 @@ try {
   // (Player 3 back at $400: a new change, so nothing is left to redo.)
   await page.keyboard.press('3');
   await awardRowIn(page).locator('input').fill('50');
-  await awardRowIn(page)
-    .getByRole('button', { name: /Deduct/ })
-    .click();
+  await takeButtonIn(page).click();
   await statusLineIn(page).click({ position: { x: 4, y: 4 } });
   assert((await scores()) === '$300 $400 $400', `Player 3 back at $400 (${await scores()})`);
 

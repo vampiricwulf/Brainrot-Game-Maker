@@ -33,6 +33,7 @@ import {
   stageBoxIn,
   stored,
   until,
+  takeButtonIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -261,11 +262,11 @@ try {
     const title = (await wrong.getAttribute('title')) ?? '';
     assert(!title.includes('−$') && title.includes('$0'), `the ✘ says it takes nothing (“${title}”)`);
     await p2.keyboard.press('1');
-    const deduct = awardRowIn(p2).getByRole('button', { name: /^− Deduct/ });
+    const deduct = takeButtonIn(p2);
     const deductTitle = (await deduct.getAttribute('title')) ?? '';
     assert(
       (await deduct.getAttribute('aria-label'))?.endsWith('$0') && deductTitle.includes('✎ Set the score'),
-      `− Deduct with the question up says $0, and how to take points (“${await deduct.getAttribute('aria-label')}”, “${deductTitle}”)`,
+      `✘ Wrong with the question up says $0, and how to take points (“${await deduct.getAttribute('aria-label')}”, “${deductTitle}”)`,
     );
     await wrong.click();
     await playerRowsIn(p2).first().locator('.mark.wrong').waitFor();

@@ -65,6 +65,9 @@ export const RENAMED: [string, string][] = [
   ['↩ Put back on the board', '↶ Reopen this tile'],
   ['↩ Put back on the board', '↶ Reopen tile'],
   ['↩ Put back on the board… ▾', '↶ Reopen a tile… ▾'],
+  // (The green and red buttons say their job.)
+  ['✔ Right / ＋ Give', '＋ Award'],
+  ['✘ Wrong / − Take', '− Deduct'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

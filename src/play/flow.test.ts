@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { newId, type ScoreEvent, type Session, type StatField } from '../lib/model';
-import { applyRank, applyScore, finalChoose, finalJudge, finalNext, goToRound, hasWager, logZero, newSession, score, undo } from '../lib/session';
+import {
+  applyRank,
+  applyScore,
+  currentClueInfo,
+  finalChoose,
+  finalJudge,
+  finalNext,
+  goToRound,
+  hasWager,
+  judgePartner,
+  logZero,
+  newSession,
+  openClue,
+  score,
+  undo,
+} from '../lib/session';
+import { setPartner, setPartnerGame } from '../lib/partner';
+import type { BoardRound } from '../lib/model';
 import { cuesAfter, MAX_CUES, type Overlay, type SoundCue } from '../lib/live';
 import { finalNextStep, logged, revealStep, setShown, undoAction, redoAction, type PlateThing } from '../lib/toolset';
 import { liveGame } from '../lib/visibility';
 import { jeopardyGame } from '../lib/testgame';
 import {
+  awardJob,
   awardVerdict,
   chipWidth,
   gainMoves,
@@ -23,6 +41,7 @@ import {
   plateScores,
   platesClear,
   plateWidth,
+  pressIds,
   rankPops,
   stopsTimer,
   wagersIn,
@@ -421,5 +440,64 @@ describe('🏅 Rank pops', () => {
     ]);
     const more = applyRank(session, game, 'k2', 'S', [{ id: ids[0] }, { id: ids[1] }, { id: ids[2] }, { id: ids[3] }]);
     expect(rankPops(more, session.players, '$').at(-1)).toEqual({ text: 'Di 4th', who: 'Di', amount: '4th', color: '#000003', playerId: ids[3] });
+  });
+});
+
+describe('what the green and red buttons do (awardJob, pressIds)', () => {
+  const setup = () => {
+    const g = jeopardyGame();
+    g.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: name[0].toLowerCase(), name, color: ['#e6194b', '#3cb44b', '#4363d8'][i] }));
+    const s = newSession(g);
+    return { g, s };
+  };
+
+  it('one player on an open clue at its value judges (a verdict); anything else adds on top', () => {
+    const { g, s } = setup();
+    // No clue open (the board): adding, whoever and however much.
+    expect(awardJob(s, g, ['a'], 200)).toBe('add');
+    openClue(s, { round: 0, cat: 0, row: 0 }, g);
+    const value = currentClueInfo(s, g)!.value;
+    expect(awardJob(s, g, ['a'], value)).toBe('verdict');
+    // (No amount typed: the clue's value.)
+    expect(awardJob(s, g, ['a'], null)).toBe('verdict');
+    // Another amount, or several players, or nobody: on top.
+    expect(awardJob(s, g, ['a'], value + 100)).toBe('add');
+    expect(awardJob(s, g, ['a', 'b'], value)).toBe('add');
+    expect(awardJob(s, g, [], value)).toBe('add');
+  });
+
+  it('a Daily Double’s question: at the wager it judges, and with nobody picked its player is the one', () => {
+    const { g, s } = setup();
+    openClue(s, { round: 0, cat: 0, row: 0 }, g);
+    s.dd = { stage: 'question', playerId: 'b', wager: 500 } as NonNullable<typeof s.dd>;
+    expect(pressIds(s, [])).toEqual(['b']);
+    expect(pressIds(s, ['c'])).toEqual(['c']);
+    expect(awardJob(s, g, ['b'], 500)).toBe('verdict');
+    expect(awardJob(s, g, ['b'], null)).toBe('verdict');
+    expect(awardJob(s, g, ['b'], 200)).toBe('add');
+    // (Not on its splash, nor on another clue: nobody picked is nobody.)
+    s.dd.stage = 'splash';
+    expect(pressIds(s, [])).toEqual([]);
+  });
+
+  it('a partner clue adds, unless it’s a steal; the tiebreaker, RPG and board-game rounds add', () => {
+    const { g, s } = setup();
+    const clue = (g.rounds[0] as BoardRound).categories[0].clues[1];
+    clue.type = 'partner';
+    setPartnerGame(clue, 'describe');
+    clue.partner!.steal = true;
+    s.currentPickerId = 'a';
+    openClue(s, { round: 0, cat: 0, row: 1 }, g);
+    const value = currentClueInfo(s, g)!.value;
+    const p = s.partner!;
+    setPartner(s, p, 'b', 'wheel');
+    p.stage = 'live';
+    expect(awardJob(s, g, ['c'], value)).toBe('add');
+    judgePartner(s, g, false, value);
+    expect(awardJob(s, g, ['c'], value)).toBe('verdict');
+    for (const phase of ['tiebreaker', 'rpg', 'boardgame', 'board'] as const) {
+      s.phase = phase;
+      expect(awardJob(s, g, ['c'], value), phase).toBe('add');
+    }
   });
 });

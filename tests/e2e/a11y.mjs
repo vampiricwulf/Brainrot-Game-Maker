@@ -25,6 +25,7 @@ import {
   resultsPath,
   toolsRowIn,
   keepAndLeave,
+  giveButtonIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -682,9 +683,9 @@ try {
   await page.keyboard.press('Enter');
   await scoreNot(0, was);
   assert((await rulesDlg.count()) === 0, 'and 1, Enter award Player 1 there (Enter doesn’t open ⚖ Game rules again)');
-  // ＋ Award reached with the keys: it turns off once pressed, and the keys go to a button near it, but 2, Enter still
-  // award (not ▦ Done ▶ board, which would close the clue).
-  const awardBtn = hostPanelIn(page).getByRole('button', { name: /^＋ Award/ });
+  // ✔ Right (the green button) reached with the keys: it turns off once pressed, and the keys go to a button near it,
+  // but 2, Enter still award (not ▦ Done ▶ board, which would close the clue).
+  const awardBtn = giveButtonIn(hostPanelIn(page));
   await page.keyboard.press('1');
   await awardBtn.focus();
   was = await scoreOf(0);
@@ -692,7 +693,7 @@ try {
   await scoreNot(0, was);
   await page.waitForFunction(() => {
     const a = document.activeElement;
-    return !!a?.matches('.panel button:not(:disabled)') && !a.getAttribute('aria-label')?.startsWith('＋ Award');
+    return !!a?.matches('.panel button:not(:disabled)') && !a.matches('[data-award-give]');
   });
   was = await scoreOf(1);
   await page.keyboard.press('2');
@@ -700,7 +701,7 @@ try {
   await scoreNot(1, was);
   assert(
     (await boardIn(page).count()) === 0,
-    `＋ Award pressed with Enter: then 2, Enter award Player 2, and the clue stays open (the keys were on ${await focused()})`,
+    `✔ Right pressed with Enter: then 2, Enter award Player 2, and the clue stays open (the keys were on ${await focused()})`,
   );
   await page.keyboard.press('Escape');
   await boardIn(page).waitFor();

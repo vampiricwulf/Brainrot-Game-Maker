@@ -293,7 +293,7 @@
     whoWasWhoStep,
     type Undone,
   } from '../lib/toolset';
-  import { awardVerdict, groupPops, missCounts, rankPops, stopsTimer } from './flow';
+  import { awardJob, awardVerdict, groupPops, missCounts, pressIds, rankPops, stopsTimer } from './flow';
   import { plateDiffs } from './platediff.svelte';
   import RankRow from './host/RankRow.svelte';
   import { rankBack, rankFor, rankPick, rankTie, rankWhyNot, unrankedCovers, type RankNow } from './host/rankops';
@@ -1452,9 +1452,20 @@
   }
 
   /**
-   * `verdict`: a quick ✔ / ✘ (a chip's, a player's menu, or Enter / Shift+Enter on the one selected at the clue's value),
-   * where the other one on a player already marked switches their verdict (switchVerdict) rather than adding to it.
-   * ＋ Award / − Deduct always give or take more.
+   * Enter / Shift+Enter, the green and red buttons and the Amount box's Enter: what the buttons say. One player at the
+   * clue's value (or the wager): ✔ Right / ✘ Wrong, the ✔ / ✘ their chip gives (⏎ / ⇧⏎ in their menu), so the other one
+   * switches their verdict. Another amount, several players or no clue: ＋ Give / − Take, on top. Nobody picked on a
+   * Daily Double's question: its player, the only one who can answer it.
+   */
+  function press(sign: 1 | -1): void {
+    const ids = pressIds(session, selected);
+    award(sign, ids, amount, true, awardJob(session, game, ids, amount) === 'verdict');
+  }
+
+  /**
+   * `verdict`: a quick ✔ / ✘ (a chip's, a player's menu, or press's ✔ Right / ✘ Wrong on one player at the clue's
+   * value), where the other one on a player already marked switches their verdict (switchVerdict) rather than adding.
+   * ＋ Give / − Take (`verdict` false) always give or take more.
    */
   function award(sign: 1 | -1, ids = selected, amt = amount, picker = true, verdict = false): void {
     // (The tiebreaker: its Who won? row says who to pick.)
@@ -6060,15 +6071,7 @@
         // Only where the award row is up (not on the Daily Double splash, the final reveals or the end screen). A Daily
         // Double's question with nobody selected (its player's number pressed again lets them go): Enter judges its player,
         // the only one who can answer it, so "1, Enter" works as on any clue.
-        if (awardOpen(session)) {
-          const dd = session.phase === 'clue' && session.dd?.stage === 'question' ? session.dd.playerId : undefined;
-          const ids = !selected.length && dd && session.players.some((p) => p.id === dd) ? [dd] : selected;
-          // One player at the clue's value (or the wager): the ✔ / ✘ their chip gives (⏎ / ⇧⏎ in their menu), so the
-          // other one switches their verdict. Another amount typed is an award or a deduction on top.
-          const quick = session.phase === 'clue' && session.dd?.stage === 'question' ? (session.dd.wager ?? 0) : (info?.value ?? 0);
-          const verdict = session.phase === 'clue' && ids.length === 1 && (!partner || !!partnerSteal(session)) && (amount ?? quick) === quick;
-          award(e.shiftKey ? -1 : 1, ids, amount, true, verdict);
-        }
+        if (awardOpen(session)) press(e.shiftKey ? -1 : 1);
         break;
       case 'r':
         if (session.phase === 'clue' && info && !session.revealed && !toolOnlyClue(info.clue) && tileToolUp(app.live, info.clue)) {
@@ -7104,7 +7107,7 @@
         {redoText}
         {pickerPending}
         {finishArmed}
-        onaward={(s) => award(s)}
+        onaward={press}
         onright={(id) => (partner ? partnerQuick(id, true) : award(1, [id], session.dd?.wager ?? info?.value ?? 0, true, true))}
         onwrong={(id) => (partner ? partnerQuick(id, false) : award(-1, [id], session.dd?.wager ?? info?.value ?? 0, true, true))}
         onreveal={revealToggle}

@@ -32,6 +32,7 @@ import {
   stageBoxIn,
   statusLineIn,
   toastsIn,
+  giveButtonIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -339,7 +340,7 @@ try {
   const sightLines = [
     row('Player 1').getByRole('button', { name: /^Right: Player 1( |$)/ }),
     row('Player 2').getByRole('button', { name: /^Right: Player 2( |$)/ }),
-    awardRowIn(host).locator('button', { hasText: 'Award' }),
+    giveButtonIn(host),
   ];
   let seen = [];
   await until(async () => !(seen = await Promise.all(sightLines.map(inSight))).includes(false), { timeout: 2_000, every: 100 });

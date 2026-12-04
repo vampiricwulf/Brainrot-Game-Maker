@@ -166,16 +166,17 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
 
 1. Click a tile, or move to it with the arrow keys and press `Enter`.
 2. If the clue has several slides, the blue button goes **Next slide ▶** through them first.
-3. Pick a player with `1`–`9` or a click, then **＋ Award** (`Enter`) or **− Deduct** (`Shift+Enter`). A player's chip
-   also has a quick ✔ / ✘. Clicked the wrong one? Press the other: it changes their verdict rather than adding to it
-   (✘ −$200, then ✔, ends at +$200), and one `Ctrl+Z` puts the ✘ back. `Enter` / `Shift+Enter` on one player at the
-   clue's value work as their ✔ / ✘ (with another amount, they award or deduct on top). The **＋ Award** and
-   **− Deduct** buttons always give or take more.
+3. Pick a player with `1`–`9` or a click, then the green or red button (`Enter` / `Shift+Enter`). They say their job:
+   on one player at the clue's value they judge, **✔ Right Ann +$400** / **✘ Wrong Ann −$400**, as the player's chip's
+   quick ✔ / ✘ do; with another amount, several players or no clue open they add on top, **＋ Give** / **− Take**
+   ("＋ Give (3) +$200"). `Enter` / `Shift+Enter`, in the Amount box too, always do what the buttons show. Clicked the
+   wrong verdict? Press the other: it changes their verdict rather than adding to it (✘ −$200, then ✔, ends at +$200),
+   and one `Ctrl+Z` puts the ✘ back. On a Daily Double's question with nobody picked, they name its player.
 
-   With ⚖ Game rules › **Misses cost nothing** ticked, a wrong answer takes nothing: ✘ (and − Deduct while a question is
+   With ⚖ Game rules › **Misses cost nothing** ticked, a wrong answer takes nothing: ✘ (and the red button while a question is
    up, a Daily Double's miss, a partner clue's ✘ Missed, a wrong Final) marks the player wrong and locks them out as
-   usual, but their score stays, and the pop says "✘ Ann $0". The buttons say $0. To take points anyway, use **✎ Set the
-   score…** in their menu, or − Deduct with no question up. Wheels, dice and buttons that take points still do (✅ Before
+   usual, but their score stays, and the pop says "✘ Ann $0". The buttons say $0 (the red one "✘ Wrong Ann $0"). To take
+   points anyway, use **✎ Set the score…** in their menu, or − Take with no question up. Wheels, dice and buttons that take points still do (✅ Before
    you start says how many there are). Under this rule the Final is risk-free: a wrong one shows **✘ WRONG · $0**.
 4. Press `R` (or the blue **👁 Reveal answer**) to show the answer.
 5. Press **▦ Done ▶ board** to go back. Closed too soon, or a player disputes it? `Ctrl+Z` (or the status line's
@@ -265,7 +266,7 @@ of them when its value is 0. Set it for a whole row under the round's row values
 under its name (the same ＋ also gives, or 🎁 Also gives… in its ⋯ menu; in its window **＋ Tokens** adds one), or for
 one tile with its 🎁 Gives… chip (its own, or none). A tile's own goes first, then its category's, then its row's: the
 tile's chip says which it goes by ("As the category's: 🎟 1"). Viewers see a small badge on the tile until it's played.
-In play nothing changes: ✔ or ＋ Award gives the points and the reward together (the button says so), and Ctrl+Z or
+In play nothing changes: ✔ or ✔ Right gives the points and the reward together (the button says so), and Ctrl+Z or
 ⇄ Switch takes both back. A wrong answer never costs any. A 🔒 token is given quietly, and never shows on the tile. A
 one-of-a-kind token someone already holds isn't given ("Bob has Mario: not given").
 

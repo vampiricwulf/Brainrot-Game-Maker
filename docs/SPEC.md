@@ -1126,7 +1126,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   its key in every round (`Enter` too where it's Next: an intro, a slides round, PARTNER UP!, a Daily Double's Wager box,
   the Final's wager boxes); a played-out board's Next round ▶ goes on only from a click. The end screen has none: a tie
   for first is settled in its tie box (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🤝 Declare co-winners), and `N`
-  there says so and flashes it. ＋ Award is green, never blue; 🔔 Open the buzzers (`U`) and a tie's
+  there says so and flashes it. ✔ Right / ＋ Give is green, never blue; 🔔 Open the buzzers (`U`) and a tie's
   🎲 Roll for it (`O`) are in the buzzers' row, a partner clue's 🎡 Spin for a partner (`W`) and 📤 Send and start
   (`Enter`) in its 🤝 box, a wheel's 🎡 Spin! (`W`) or dice's 🎲 Roll! (`D`) in the tool's box, and a board game's roll and move
   in its turn box: one slot, 🎲 Roll (`D`), then ▶ Move Ann: 3 (`Enter`) in the same place once there's a count (greyed
@@ -1498,13 +1498,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 
 ### 6.3 Game flow
 **🎁 Question rewards in play** (`rewards.ts`, `attachGains` in session.ts): each player judged right on a board clue
-(✔ / ＋ Award while it's up, a Daily Double's right answer whatever the wager, ✍ Everyone answers' rows and ✔ Judge all,
+(✔ / ✔ Right while it's up, a Daily Double's right answer whatever the wager, ✍ Everyone answers' rows and ✔ Judge all,
 a partner clue's guesser on ✔ Got it — with sides everyone guessing, each for themselves whoever got it first (the
 others describing: the picker, who guessed), never whoever described it, by ✔ Got it or a ✔ on their chip, nor by a
 ⇄ Switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — and the stealer on a
 steal) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
 ＋ Award gives points, not a second reward, and a ⇄ Switch from 📜 Log or ⇄ Give to… gives none to a player who still
-has the clue's (the reward moves without it). The host panel's ＋ Award and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
+has the clue's (the reward moves without it). The host panel's ✔ Right and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
 wheel or dice tile with nothing to ask, or the host's own ± with no question up. A miss never gives or takes any (no
 cost for a wrong answer). The reward rides on the right answer's score event (`ScoreEvent.gain`, frozen at judging: a
 token by what it could still take under its max; a one-of-a-kind token someone holds is skipped, "Bob has Mario: not
@@ -1521,7 +1521,7 @@ viewers may see, never a 🔒 token; the value keeps its size) until the tile is
 more). The pop is the plate pop ("✔ Ann +$1,000 · 🎟 +1", from the plates' own diff, so only tokens the
 plates show; the host also puts the reward on the pop as the plates show it, `Pop.moves`, so a window that didn't see
 the change, the ▭ scores window or an audience window opened or reloaded while the pop is up, says it too; a 0-point one has no "$0": "✔ Ann · Mario +1", unless all it gave is hidden, which keeps its "$0"), and phones say it on their verdict line the same way. An undo step's toast, ↷ Redo and 📜 Log's rows name it too ("+$1,000 · 🎁 🎟 1 (Ann)"). The
-host panel's ＋ Award and quick ✔ name it ("＋ Award Ann +$1,000 · 🎟 1"); in one window a 🔒 token is "a token"
+host panel's ✔ Right and quick ✔ name it ("✔ Right Ann +$1,000 · 🎟 1"); in one window a 🔒 token is "a token"
 there.
 
 0. **Round intro** (each step can be turned off in settings): the round title card ("DOUBLE JEOPARDY!") → tiles fill in
@@ -1689,18 +1689,21 @@ there.
      on the same player switches the verdict (session.ts `switchVerdict`): every score change of their mark on the clue
      is taken back and the new verdict gives or takes the clue's value (a Daily Double's wager, a partner clue's share)
      on the score without it, so ✘ −$200 then ✔ ends at +$200. One undo step (Ctrl+Z puts the old mark back), one pop
-     with the change to the score ("Ann +$400"), and the undo says "+$400 (Ann, ✘ → ✔)". Enter / Shift+Enter on the
-     one selected at the clue's value are the same verdicts (with another amount, an award on top); the ＋ Award /
-     − Deduct buttons always add on top. Marks count since the tile opened (the session's `clueAt`, kept over a
+     with the change to the score ("Ann +$400"), and the undo says "+$400 (Ann, ✘ → ✔)". The green and red buttons
+     say their job: on one player at the clue's value (a Daily Double's wager; with nobody picked on its question, its
+     player) they're these verdicts, **✔ Right Ann +$400** / **✘ Wrong Ann −$400** (flow.ts `awardJob`, `pressIds`);
+     with another amount, several players or no clue open they add on top, **＋ Give** / **− Take** ("＋ Give (3)
+     +$200"). Each holds both its words in one cell, the other unseen, so its width never changes when the job flips.
+     Enter / Shift+Enter, in the Amount box too, do what they show. Marks count since the tile opened (the session's `clueAt`, kept over a
      reload: a tile put back and opened again starts afresh).
    - **Misses cost nothing** (⚖ Game rules' `missesFree`, or a round's own `RoundRules.missesFree`, which beats it;
-     rules.ts): a miss judged (✘, Shift+Enter, − Deduct while a question is up, a Daily Double's miss, ✔ Judge all's
+     rules.ts): a miss judged (✘, Shift+Enter, the red button while a question is up, a Daily Double's miss, ✔ Judge all's
      and ✘ The rest are wrong's misses, a partner clue's ✘ Missed, a wrong Final) takes nothing. It is logged as a $0
      score event with what was at stake (`ScoreEvent.stake`), the player still marked wrong (and locked out of the
      buzzers), its pop "✘ Ann $0"; the undo and 📜 Log say "✘ cost nothing (Ann, was −$200)", and ⇄ Switch to ✔ gives
-     the stake (the rule read from the round the change was given in). The ✘ buttons, − Deduct and the check's quick
-     buttons say $0 ("✘ Wrong Ann $0 ▶ board"), − Deduct's tooltip naming ✎ Set the score… as the way to take points.
-     − Deduct with no question up, ✎ Set, the shop, spending, and wheel, dice and button score effects still lower
+     the stake (the rule read from the round the change was given in). The ✘ buttons, the red one ("✘ Wrong Ann $0") and the check's quick
+     buttons say $0 ("✘ Wrong Ann $0 ▶ board"), its tooltip naming ✎ Set the score… as the way to take points.
+     − Take with no question up, ✎ Set, the shop, spending, and wheel, dice and button score effects still lower
      scores; the checklist warns (in counts only) about slices, faces and buttons that can. A partner clue's miss scores
      as its Points choice "No penalty" does (partner.ts `noLoss`). A wrong Final shows "✘ WRONG · $0" on the stage (on
      one line: the card keeps its size), by the judgment itself; phones get delta 0 ("✘ Wrong").
@@ -1783,7 +1786,7 @@ there.
    (it has no blue button; `N` says to settle the tie there):
    - **Tiebreaker clue** (the pre-written `Game.tiebreaker`, if authored; greyed with why otherwise). Its box asks
      "Who won? 🏆 Ann 🏆 Bob", the tied players only: one click settles the tie with no points (as the winner, a number
-     then `Enter`, and ＋ Award with 0 do; another 🏆 changes it), and the Amount row folds behind ± Also give points…
+     then `Enter`, and ＋ Give with 0 do; another 🏆 changes it), and the Amount row folds behind ± Also give points…
      for points as on any clue; its ↩ Back to results asks with the same 🏆 while nobody has won it, or
    - **Tiebreaker roll-off** between only the tied players (§6.6, `O`), or
    - **Declare co-winners**.
@@ -1981,7 +1984,7 @@ moves something adds its line there. The main keys:
 |---|---|
 | `1`–`9` | Toggle player N in the scoring panel (buzzer mode, during a clue: player N answers) |
 | `0` | Everyone or no one (buzzer mode, during a clue: reset the buzzers) |
-| `Enter` / `Shift+Enter` | Award / deduct the current amount to the selected players (a ✍ multiple-choice clue, its answers locked, nobody selected: `Enter` is ✔ Judge all, one undo step) |
+| `Enter` / `Shift+Enter` | What the green and red buttons say: ✔ Right / ✘ Wrong on one player at the clue's value, else ＋ Give / − Take the current amount to the selected players (a ✍ multiple-choice clue, its answers locked, nobody selected: `Enter` is ✔ Judge all, one undo step) |
 | `R` | Reveal (or hide) the answer |
 | `N` / `Shift+N` | The blue button, Next or Reveal: the round intro, a clue's next slide, 👁 Reveal answer, ▦ Done ▶ board, the Final's steps, Next turn ▶; with something left it asks first (the check), `N` again goes on anyway, except into an answer (`R`) / one step back, never asking |
 | `Shift`+click on the blue button | Its step without asking (must items still ask) |
@@ -2051,10 +2054,10 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   arrives as one picture (the session and what's over it in one message), as on the host's own copy.
 - Score bar position is configurable: bottom (default), top, or hidden. The Final follows it too: at the top, its
   wagers and reveals sit under the plates; hidden, they're left out (the reveal card says each player's total, and the
-  host spotlights from the panel or with the number keys). A score pop for an answer judged (✔ / ✘ or ＋ Award / − Deduct on a clue or the
+  host spotlights from the panel or with the number keys). A score pop for an answer judged (✔ / ✘ or the green and red buttons on a clue or the
   tiebreaker, or while a question pop-up is up, or for a board game turn's question once it's put away) leads with its
   verdict, as the Final's CORRECT / WRONG stamp: ✔ on green or ✘ on red, the player's name a chip in their colour inside
-  ("✘ Bob −$200"); the host's own ＋ Award / − Deduct with no question up (on the board, in an RPG round) pops in the
+  ("✘ Bob −$200"); the host's own ＋ Give / − Take with no question up (on the board, in an RPG round) pops in the
   player's colour. One pop per plate: wherever the plates are up (the board, the Final's wagers and reveals, the ▭
   scores window) a player's own pop is drawn by the plate itself (ScoreBar, a pill over its name strip, never over a
   row of tiles), a newer one taking its place, and a count on their plate's row that changed in the same step joins

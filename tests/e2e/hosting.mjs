@@ -30,6 +30,7 @@ import {
   statusLineIn,
   until,
   toastsIn,
+  giveButtonIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -281,9 +282,9 @@ try {
     .evaluate((e) => e.blur());
   await page.keyboard.press('1');
   await awardRowIn(page)
-    .getByRole('button', { name: /Deduct .*−\$100/ })
+    .getByRole('button', { name: /^− Take .*−\$100/ })
     .waitFor();
-  assert((await awardRowIn(page).locator('input').inputValue()) === '100', 'a typed −100 in the Amount box reads 100, and Deduct takes $100');
+  assert((await awardRowIn(page).locator('input').inputValue()) === '100', 'a typed −100 in the Amount box reads 100, and − Take takes $100');
   await awardRowIn(page).locator('input').fill('');
   await awardRowIn(page).getByRole('button', { name: 'Clear selection' }).click();
   await awardRowIn(page).getByRole('button', { name: '✕ Close' }).click();
@@ -306,7 +307,7 @@ try {
     'Enter in the Amount box with nobody picked says to pick who gets the points, and gives the keys back',
   );
   await page.keyboard.press('2');
-  await awardRowIn(page).getByRole('button', { name: /Award/ }).click();
+  await giveButtonIn(page).click();
   const pop = stage('.pop.anchored');
   await pop.waitFor();
   // (Once it has flown in.)
@@ -916,10 +917,10 @@ try {
   const revealsMenu = await stageMenu();
   assert(
     /^(Show wager|Next player) ▶ · N$/.test(revealsMenu[1]) &&
-      revealsMenu.some((l) => l.startsWith('✔ Right · C')) &&
-      revealsMenu.some((l) => l.startsWith('✘ Wrong · X')) &&
+      revealsMenu.some((l) => l.startsWith('✔ Right · Enter / C')) &&
+      revealsMenu.some((l) => l.startsWith('✘ Wrong · Shift+Enter / X')) &&
       revealsMenu.includes('Finish now…'),
-    `the reveals: its menu’s first item is N’s step, then ✔ Right C and ✘ Wrong X, and finishing early (${revealsMenu.join(' | ')})`,
+    `the reveals: its menu’s first item is N’s step, then ✔ Right (Enter / C) and ✘ Wrong (Shift+Enter / X), and finishing early (${revealsMenu.join(' | ')})`,
   );
   // Not chosen yet: outlined at full strength (dimmed, they read too faintly).
   const unchosen = await finalControlsIn(page)

@@ -9,7 +9,7 @@ export type MovedPart = 'game' | 'editor';
 /** What moved, by the keys window's part, one line each. */
 export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
   game: [
-    'The blue button is only Next or Reveal now (Show question ▶, 👁 Reveal answer, ▦ Done ▶ board, Next turn ▶…): it never spins, rolls, sends cards, opens the buzzers, gives points or judges. ＋ Award is green, never blue.',
+    'The blue button is only Next or Reveal now (Show question ▶, 👁 Reveal answer, ▦ Done ▶ board, Next turn ▶…): it never spins, rolls, sends cards, opens the buzzers, gives points or judges. ✔ Right / ＋ Give is green, never blue.',
     'Those are in their boxes, once each, ringed when they’re due: 🎡 Spin for a partner (W) in front of the players, 📤 Send and start or ⏱️ Start the countdown (Enter) at the 🤝 box’s foot, 🎡 Spin! or 🎲 Roll! (W, D) in the tool’s box, 🎲 Roll then ▶ Move (D, Enter) in one place in a board game’s turn box, 🔔 Open the buzzers (U) and 🎲 Roll for it (O) in the buzzers’ row, ✔ Right and ✘ Wrong (C, X) in the Final’s rows, ❓ Tiebreaker clue in the tie box.',
     'The check: the blue button with something left asks first, “First:” (a box’s step not done) or “Before you go on” (points, answers or a tie would be lost), with a button for each fix, Not yet (Esc) and a quiet “… anyway” (N again; R at an answer).',
     'Shift+click on the blue button goes on without asking. “Don’t ask about … again this game” turns one kind off: this window lists them, with Ask again.',
@@ -48,6 +48,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '📜 Log: a score’s ↶ Undo just this score (and in Scores ↶ Undo / ↷ Restore) is ✕ Don’t count / ↩ Count again: Ctrl+Z never touched it, only ↩ Count again brings it back. In Scores its buttons sit side by side.',
     'Every way to play a used tile afresh is ↩ Put back on the board: a tile’s right-click (it was ↶ Reopen this tile), a 📜 Log row’s (↶ Reopen tile) and the status line’s menu, ↩ Put back on the board… ▾ (↶ Reopen a tile… ▾). The status line’s quick ↶ Reopen <tile>, which opens the clue closed last as it was, keeps its name.',
     'The Final’s reveals: Enter / Shift+Enter judge the spotlit player right / wrong (C / X still do), in the check too, where ✔ Right shows ⏎ and ✘ Wrong ⇧⏎; right after their answer or wager goes up, Enter asks for a second press.',
+    'The green and red buttons say their job: ✔ Right Ann +$400 / ✘ Wrong Ann −$400 on one player at the clue’s value (the other one switches the verdict, as their chip’s ✔ / ✘), ＋ Give / − Take on top otherwise (they were ＋ Award / − Deduct). Enter in the Amount box does what they show.',
     'U resets the buzzers once everyone has missed, as 0 and ↺ Reset buzzers do (it said “0 lets everyone buzz again”).',
   ],
   editor: [

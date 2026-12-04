@@ -638,6 +638,10 @@ export const statusLineIn = hook('data-host-status');
 export const playerRowsIn = hook('data-player-row');
 /** The host panel's award row: the verdict buttons and their options (`.panel .award`). */
 export const awardRowIn = hook('data-award-row');
+/** The award row's green button: ✔ Right Ann +$400 when it judges, ＋ Give … when it adds on top (`.award .good.named`). */
+export const giveButtonIn = hook('data-award-give');
+/** The award row's red button: ✘ Wrong Ann −$400 when it judges, − Take … when it takes on top (`.award .bad.named`). */
+export const takeButtonIn = hook('data-award-take');
 /** The host panel's tools row (`.panel .toolsrow`). */
 export const toolsRowIn = hook('data-tools-row');
 /** The Jeopardy board (`.board`), on the host's stage or the stream window. */

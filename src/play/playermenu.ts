@@ -234,7 +234,7 @@ export function verdictVerbs(name: string, v: Verdict): MenuEntry[] {
       label: `${yes} ${v.gets}`,
       disabled: v.marked === true,
       ...(v.marked === true
-        ? { hint: `${name} is marked right on this clue (＋ Award gives more)` }
+        ? { hint: `${name} is marked right on this clue (＋ Give adds more)` }
         : v.marked === false
           ? { hint: `Changes ${name}’s ✘ to ✔ (the ✘ taken back)` }
           : {}),
@@ -245,7 +245,7 @@ export function verdictVerbs(name: string, v: Verdict): MenuEntry[] {
       label: `${no} ${v.loses}`,
       disabled: v.marked === false,
       ...(v.marked === false
-        ? { hint: `${name} is marked wrong on this clue (${v.free ? '✎ Set the score… takes points' : '− Deduct takes more'})` }
+        ? { hint: `${name} is marked wrong on this clue (${v.free ? '✎ Set the score… takes points' : '− Take takes more'})` }
         : v.marked === true
           ? { hint: `Changes ${name}’s ✔ to ✘ (the ✔ taken back)` }
           : {}),

@@ -446,7 +446,7 @@ try {
     /Next slide/.test(await mainLabel(page)) && (await statusLineIn(page).innerText()).includes('Answer hidden'),
     `a double-click on Show question ▶ only shows the question: no slide skipped, no answer shown (main button: ${await mainLabel(page)})`,
   );
-  assert((await page.getByRole('button', { name: /^− Deduct Bob/ }).count()) === 1, '− Deduct names the player, like ＋ Award (− Deduct Bob)');
+  assert((await page.getByRole('button', { name: /^✘ Wrong Bob/ }).count()) === 1, '✘ Wrong names the player, like ✔ Right (✘ Wrong Bob)');
   states.ddQuestion = await look();
   // Its player is picked (＋ Award Bob is ready), but there are slides still to show: Next slide ▶ is the main button.
   assert(

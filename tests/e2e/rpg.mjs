@@ -29,6 +29,8 @@ import {
   resultsPath,
   keepAndLeave,
   until,
+  giveButtonIn,
+  takeButtonIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -505,7 +507,7 @@ async function bigWorld() {
   // points, not who answered.
   const award = hostPanelIn(host).locator('[data-award-row]');
   const pickHint = await award.locator('.pick-hint').innerText();
-  const awardWhy = await award.getByRole('button', { name: /Award/ }).getAttribute('title');
+  const awardWhy = await giveButtonIn(award).getAttribute('title');
   assert(
     /^Pick who gets them \(1–\d, 0 for everyone\)$/.test(pickHint) && /^Pick who gets them first/.test(awardWhy ?? ''),
     `an RPG round's Amount row says “Pick who gets them”, not “who answered” (${pickHint} | ${awardWhy})`,
@@ -784,10 +786,7 @@ async function bigWorld() {
   // after: the rest goes on from the scores as they were.)
   await host.keyboard.press('2');
   await hostPanelIn(host).locator('[data-award-row] input').fill('100');
-  await hostPanelIn(host)
-    .locator('[data-award-row]')
-    .getByRole('button', { name: /Deduct/ })
-    .click();
+  await takeButtonIn(hostPanelIn(host)).click();
   const qPop = aud.locator('.pop', { hasText: 'Bob' }).last();
   await qPop.waitFor();
   const qPopIs = await qPop.evaluate((p) => ({ text: p.innerText, bg: getComputedStyle(p).backgroundColor }));

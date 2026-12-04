@@ -34,6 +34,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📜 Log: a single score's **↶ Undo just this score** (and in Scores **↶ Undo** / **↷ Restore**, **↶ Undo all** / **↷ Restore all**) is **✕ Don't count** / **↩ Count again**: it never was an Undo step (`Ctrl+Z` doesn't touch it), and only ↩ Count again brings it back.
 - Every way to play a used tile afresh says **↩ Put back on the board**: a used tile's right-click (it was ↶ Reopen this tile), a 📜 Log row (↶ Reopen tile) and the status line's menu, **↩ Put back on the board… ▾** (↶ Reopen a tile… ▾). The status line's quick **↶ Reopen <tile>**, which opens the clue you closed last just as it was, keeps its name.
 - `U` lets everyone buzz again once everyone has missed (`0` still does): it's one ↺ Reset buzzers step `Ctrl+Z` takes back, and the buzzers' row says "Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again".
+- The award row's green and red buttons say their job: **✔ Right Ann +$400** / **✘ Wrong Ann −$400** when they judge (one player at the clue's value, or a Daily Double's wager: the other one switches the verdict, as the player's ✔ / ✘ do), **＋ Give** / **− Take** when they add on top (another amount, several players, no clue open). They were ＋ Award / − Deduct. Each keeps its width when its job changes, and on a Daily Double's question with nobody picked they name its player.
 
 ### Fixed
 
@@ -45,6 +46,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window, a **✍ clue's 📝 host notes wait until the answer is shown**, as the Final's do: while players type their answers, the notes (which viewers can read there) might give the answer away. Buzz-in clues, slides and the tiebreaker still show them at once. They stay hidden while a new buzzer room is being started mid-clue too, and the answers already sent are kept (3fdeda53, fdc1c97e).
 - 📱 On a player's phone, the **line under their name no longer shows 🔒 tokens only they can see** (a secret role a neighbour could read), not even as a count: it shows only the others. **Your tokens** lists them with "🔒 only you". While any player has tokens, every seated phone shows the line and **Your tokens** ("Nothing yet" when there's nothing), so a phone that holds a 🔒 token doesn't stand out. A token you show on the plates mid-show is no longer secret there either. A buzzer server you run yourself needs deploying again for this (6856ca17, 7a60fd40).
 - 📜 Log › Scores: a score's **✕ Don't count** and **⇄** no longer sit on top of each other at 1280×720 ("U⇄do"): they're side by side.
+- `Enter` in the Amount box at the clue's value switches a verdict, as the buttons and `Enter` elsewhere do, instead of giving the points twice.
 
 ## 2026-12-02
 

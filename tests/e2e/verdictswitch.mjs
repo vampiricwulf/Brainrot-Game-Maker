@@ -15,6 +15,9 @@ import {
   boardTilesIn,
   playerRowsIn,
   stageBoxIn,
+  awardRowIn,
+  giveButtonIn,
+  takeButtonIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -127,6 +130,47 @@ try {
       (await page.locator('aside .ev.undone .delta').innerText()).trim().startsWith('+'),
     `↩ Count again on it: the ✘ counts and the switch is taken back (−$200, not counted twice): ${await scoreOf()}`,
   );
+
+  // ---------- The green and red buttons say their job; Enter in the Amount box does what they show ----------
+  await page.keyboard.press('l');
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Escape');
+  await boardIn(stageBoxIn(page)).waitFor();
+  await tile(2).click();
+  await opened();
+  const start = await scoreOf();
+  const box = awardRowIn(page).locator('input');
+  await page.keyboard.press('1');
+  const green = giveButtonIn(page);
+  const red = takeButtonIn(page);
+  const said = async () => [await green.getAttribute('aria-label'), await red.getAttribute('aria-label')];
+  const [g1, r1] = await said();
+  const value = money(/\+(\$[\d,]+)/.exec(g1 ?? '')?.[1] ?? '0');
+  assert(
+    value > 0 && g1 === `✔ Right Player 1 +$${value}` && r1 === `✘ Wrong Player 1 −$${value}`,
+    `one player at the clue's value: the buttons judge (“${g1}” / “${r1}”)`,
+  );
+  const verdictWidth = (await green.boundingBox())?.width ?? 0;
+  await green.click();
+  await until(async () => (await scoreOf()) === start + value, { timeout: 2_000, every: 100 });
+  // Shift+Enter in the Amount box at the clue's value: ✘ Wrong, a switch (−value from where they started, not 0).
+  await page.keyboard.press('1');
+  await box.fill(String(value));
+  await box.press('Shift+Enter');
+  await until(async () => (await scoreOf()) === start - value, { timeout: 2_000, every: 100 });
+  assert(true, `the Amount box's Shift+Enter at the clue's value switches ✔ to ✘ (${start} → ${start - value}), never stacking`);
+  // Another amount: ＋ Give / − Take, on top. The green one keeps its width when its job flips.
+  await page.keyboard.press('1');
+  await box.fill(String(value + 100));
+  const [g2, r2] = await said();
+  const addWidth = (await green.boundingBox())?.width ?? 0;
+  assert(
+    g2 === `＋ Give Player 1 +$${value + 100}` && r2 === `− Take Player 1 −$${value + 100}` && Math.abs(addWidth - verdictWidth) <= 1,
+    `another amount: ＋ Give / − Take (“${g2}” / “${r2}”), the button as wide as before (${verdictWidth} → ${addWidth})`,
+  );
+  await green.click();
+  await until(async () => (await scoreOf()) === start + 100, { timeout: 2_000, every: 100 });
+  assert(true, '＋ Give adds on top of the verdict');
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);
   console.log('verdictswitch: all passed');

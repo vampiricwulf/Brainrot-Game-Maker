@@ -108,6 +108,11 @@ describe('the keys filter', () => {
 
   it('knows the bar’s ⬛ Cover and 🙈 Hide, and 👁 Show secrets, by their old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({ '⬛ Cover': '⬛ Be right back', '▶ Uncover': '▶ Back on' });
+    // (＋ Award / − Deduct say their job now: “award” finds Enter, saying it was ＋ Award.)
+    const enter = filterKeys(hostKeys(false), 'award')
+      .flatMap((g) => g.rows)
+      .find((r) => r.keys === 'Enter / Shift+Enter');
+    expect(enter).toMatchObject({ was: '＋ Award' });
     const k = filterKeys(hostKeys(false), 'cover')
       .flatMap((g) => g.rows)
       .find((r) => r.keys === 'K or B');

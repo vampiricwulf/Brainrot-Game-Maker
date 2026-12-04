@@ -57,7 +57,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     keys: [
       ['1 – 9', 'Select / deselect player N (for scoring)'],
       ['0', 'Select everyone, or no one (buzzer mode, during a clue: reset the buzzers)'],
-      ['Enter / Shift+Enter', 'Award / deduct the amount to the selected players'],
+      [
+        'Enter / Shift+Enter',
+        'What the green and red buttons (✔ Right / ＋ Give, ✘ Wrong / − Take) say: on one player at the clue’s value ✔ Right / ✘ Wrong, where the other one switches a verdict; otherwise ＋ Give / − Take on top',
+      ],
       ['P then 1 – 9', 'Make player N the current picker (on the board, the ★ chip’s menu on the status line ★s one too)'],
       [
         'Shift+P',
@@ -126,13 +129,13 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Enter',
-        'Next only on a round’s title card and categories, in a slides round (with the keys on the blue button), on PARTNER UP! before the question, and in a Daily Double’s or the Final’s wager box. Elsewhere it does its box’s job: ＋ Award, ✔ Got it, 📤 Send and start, ✔ Judge all, ▶ Move',
+        'Next only on a round’s title card and categories, in a slides round (with the keys on the blue button), on PARTNER UP! before the question, and in a Daily Double’s or the Final’s wager box. Elsewhere it does its box’s job: ✔ Right or ＋ Give, ✔ Got it, 📤 Send and start, ✔ Judge all, ▶ Move',
       ],
       [
         'Enter in the check',
-        'The fix that shows ⏎ (never “… anyway”, nor Not yet); with nothing left, the step, or with players selected where Enter awards, ＋ Award as outside (2 then Enter gives Bob the points)',
+        'The fix that shows ⏎ (never “… anyway”, nor Not yet); with nothing left, the step, or with players selected where Enter awards, ✔ Right or ＋ Give as outside (2 then Enter gives Bob the points)',
       ],
-      ['Shift+Enter in the check', 'The fix that shows ⇧⏎ (− Deduct, ✘ Missed, the Final’s ✘ Wrong)'],
+      ['Shift+Enter in the check', 'The fix that shows ⇧⏎ (✘ Wrong or − Take, ✘ Missed, the Final’s ✘ Wrong)'],
       ['N in the check', '“… anyway”, except into an answer (R there); with nothing left, the step'],
       ['R in the check', 'Before an answer: 👁 Reveal anyway'],
       ['Esc in the check', 'Not yet: back as it was (a second Esc right after does nothing, so a bounced Esc never closes the clue)'],

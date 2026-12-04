@@ -16,6 +16,7 @@ import {
   boardTilesIn,
   hostPanelIn,
   statusBarIn,
+  giveButtonIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -219,7 +220,7 @@ try {
   await host2.locator('body').click({ position: { x: 5, y: 5 } });
   await host2.keyboard.press('1');
   await awardRowIn(host2).locator('input').fill('100');
-  await awardRowIn(host2).getByRole('button', { name: /Award/ }).click();
+  await giveButtonIn(host2).click();
   const scPop = sc.locator('.strip .plate .pop');
   await scPop.waitFor();
   await sc.waitForTimeout(400);

@@ -51,7 +51,7 @@ every builder reads; when it and those notes disagree, this file wins.
     🔒 Token 1: move it to Ann?"). A shop on the stage shows a masked one-of-a-kind ware's stock as if nobody held it.
     A masked move's step says only who has it now ("Bob's tokens changed"), whatever the kind, and a masked spend or
     use that changed nothing still adds its step ("Ann spends or uses a token"), so 🕘 History never tells kept gear or
-    one of a kind from the rest. A game's or an opponent's masked token never says whose ("a token changed"). ＋ Award
+    one of a kind from the rest. A game's or an opponent's masked token never says whose ("a token changed"). ✔ Right / ＋ Give
     and the ✔ buttons say "a token" for a 🔒 part of the reward whoever is picked, never only for those with room.
     What a reward gave, in a step's words (🕘 History and 📜 Log rows, ↶ Undo's tooltip, the Undid and Redid toasts,
     ⇄ Give to…'s "Now …"), leaves a 🔒 part out in one window for every player, given or not, so a player at its max

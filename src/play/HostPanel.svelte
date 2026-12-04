@@ -64,6 +64,7 @@
     answerless,
     usedTiles,
   } from '../lib/session';
+  import { awardJob, pressIds } from './flow';
   import MediaControls from './MediaControls.svelte';
   import CoverRow from './host/CoverRow.svelte';
   import { peeks } from './host/peeks.svelte';
@@ -894,8 +895,12 @@
   const zeroOk = $derived(
     amount === 0 && ((session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnly)) || session.phase === 'tiebreaker'),
   );
-  const canAward = $derived(!!selected.length && (!!amount || zeroOk));
-  /** Why ＋ Award and − Deduct are off (their tooltip). */
+  /** Who the green and red buttons act on: the picked players, or a Daily Double's player with nobody picked (as Enter). */
+  const pressed = $derived(pressIds(session, selected));
+  /** Their job: ✔ Right / ✘ Wrong (one player at the clue's value: a verdict) or ＋ Give / − Take (on top). */
+  const job = $derived(awardJob(session, game, pressed, amount));
+  const canAward = $derived(!!pressed.length && (!!amount || zeroOk));
+  /** Why the green and red buttons are off (their tooltip). */
   /** How many number keys pick a player (1–N). */
   const pickN = $derived(Math.min(9, session.players.length) || 9);
   /** Who the Amount row's points are for: in a clue, who answered; elsewhere (an RPG or board-game round, the
@@ -905,16 +910,20 @@
   const awardWhyNot = $derived(
     selected.length ? 'Type an amount first' : touchScreen.on ? `Tap who ${pickWho} first` : `Pick who ${pickWho} first (1–${pickN})`,
   );
-  /** The one player picked, if one is (＋ Award and − Deduct name them). */
-  const pickedName = $derived(selected.length === 1 ? (session.players.find((x) => x.id === selected[0])?.name ?? '') : '');
+  /** The one player they act on, if one (the green and red buttons name them). */
+  const pickedName = $derived(pressed.length === 1 ? (session.players.find((x) => x.id === pressed[0])?.name ?? '') : '');
   /**
-   * ＋ Award / − Deduct name who and how much, alike ("＋ Award Bob +$200", "− Deduct Bob −$200"). On the button the name
-   * is apart from `head` and `tail`, so a crowded row cuts it short (…), never the amount; `text` is the whole label.
+   * The green and red buttons say their job, who and how much, alike: "✔ Right Ann +$400" / "✘ Wrong Ann −$400" when
+   * they judge, "＋ Give Bob +$300" / "− Take Bob −$300" (several: "＋ Give (3) +$200") when they add on top. On the
+   * button the name is apart from `head` and `tail`, so a crowded row cuts it short (…), never the amount; `other` is the
+   * job's other word, held in the same cell but unseen, so the button keeps its width when the job flips; `text` is the
+   * whole label.
    */
-  const scoreLabel = (word: string, sign: string) => {
-    const head = selected.length > 1 ? `${word} (${selected.length})` : word;
-    const tail = selected.length === 1 && amount && !ddHidden ? `${sign}${formatPoints(Math.abs(amount), sym)}` : '';
-    return { head, tail, text: [head, pickedName, tail].filter(Boolean).join(' ') };
+  const scoreLabel = (verdictWord: string, addWord: string, sign: string) => {
+    const add = pressed.length > 1 ? `${addWord} (${pressed.length})` : addWord;
+    const [head, other] = job === 'verdict' ? [verdictWord, add] : [add, verdictWord];
+    const tail = pressed.length && amount && !ddHidden ? `${sign}${formatPoints(Math.abs(amount), sym)}` : '';
+    return { head, other, tail, text: [head, pickedName, tail].filter(Boolean).join(' ') };
   };
   /**
    * 🎁 What the open clue also gives `id` for a right answer now, in this panel's words (in one window it's on stream: a
@@ -927,24 +936,34 @@
     if (!c || toolOnly) return '';
     return rewardText(session, game, c.clue.id, id, partner?.at ?? markSince, panelViewer(!dual));
   };
-  /** ＋ Award with the reward it gives too ("＋ Award Ann +$1,000 · 🎟 1"): only one player picked. */
+  /** The green one with the reward it gives too ("✔ Right Ann +$1,000 · 🎟 1"): only for one player. */
   const awardLabel = $derived.by(() => {
-    const l = scoreLabel('＋ Award', '+');
-    const r = selected.length === 1 ? rewardNow(selected[0]) : '';
+    const l = scoreLabel('✔ Right', '＋ Give', '+');
+    const r = pressed.length === 1 ? rewardNow(pressed[0]) : '';
     if (!r) return l;
     const tail = l.tail ? `${l.tail} · ${r}` : ` ${r}`;
     return { ...l, tail, text: [l.head, pickedName, l.tail ? `${l.tail} · ${r}` : r].filter(Boolean).join(' ') };
   });
   const deductLabel = $derived.by(() => {
-    const l = scoreLabel('− Deduct', '−');
-    // (Misses cost nothing: it marks them wrong and takes nothing.)
+    // (Misses cost nothing, a question up: it marks them wrong and takes nothing, "✘ Wrong Ann $0", in either job.)
+    const l = missFree ? scoreLabel('✘ Wrong', '✘ Wrong', '−') : scoreLabel('✘ Wrong', '− Take', '−');
     if (!missFree || !l.tail) return l;
     const tail = formatPoints(0, sym);
     return { ...l, tail, text: [l.head, pickedName, tail].filter(Boolean).join(' ') };
   });
-  /** − Deduct's tooltip: under Misses cost nothing, what it does now, and how to take points anyway. */
+  /** The green one's tooltip: its key and what it does. */
+  const awardTitle = $derived(
+    job === 'verdict'
+      ? `Enter: ${pickedName} is right on this clue; the other one switches it`
+      : 'Enter: adds on top (to judge, the clue’s value and one player)',
+  );
+  /** The red one's: under Misses cost nothing, what it does now, and how to take points anyway. */
   const deductTitle = $derived(
-    missFree ? `Shift+Enter · Misses cost nothing: marks them wrong, ${formatPoints(0, sym)} (✎ Set the score… in their menu takes points)` : 'Shift+Enter',
+    missFree
+      ? `Shift+Enter · Misses cost nothing: marks them wrong, ${formatPoints(0, sym)} (✎ Set the score… in their menu takes points)`
+      : job === 'verdict'
+        ? `Shift+Enter: ${pickedName} is wrong on this clue; the other one switches it`
+        : 'Shift+Enter: takes it away',
   );
   /** What a quick ✘ takes from one player: their partner share, $0 when misses cost nothing, else the clue's value. */
   const missLoses = (id: string): string =>
@@ -1831,7 +1850,7 @@
                   disabled={was === true}
                   aria-label="Right: {p.name} {gets}"
                   title={was === true
-                    ? `${p.name} is marked right on this clue (＋ Award gives more)`
+                    ? `${p.name} is marked right on this clue (＋ Give adds more)`
                     : was === false
                       ? `Change to right: ${p.name} ${gets} (the ✘ taken back)`
                       : partner && !steal
@@ -1846,7 +1865,7 @@
                   disabled={was === false}
                   aria-label="Wrong: {p.name} {loses}"
                   title={was === false
-                    ? `${p.name} is marked wrong on this clue (${missFree ? '✎ Set the score… takes points' : '− Deduct takes more'})`
+                    ? `${p.name} is marked wrong on this clue (${missFree ? '✎ Set the score… takes points' : '− Take takes more'})`
                     : was === true
                       ? `Change to wrong: ${p.name} ${loses} (the ✔ taken back)`
                       : partner && !steal
@@ -2271,10 +2290,10 @@
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     // The points typed first (± Adjust score): who gets them next.
-                    if (!selected.length && amount && !ddHidden)
+                    if (!pressed.length && amount && !ddHidden)
                       hint(
                         touchScreen.on
-                          ? `Now tap who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`}, then ${e.shiftKey ? '− Deduct' : '＋ Award'}`
+                          ? `Now tap who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`}, then ${e.shiftKey ? '− Take' : '＋ Give'}`
                           : `Now pick who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`} (1–${pickN}), then ${e.shiftKey ? 'Shift+Enter' : 'Enter'}`,
                       );
                     else onaward(e.shiftKey ? -1 : 1);
@@ -2283,18 +2302,33 @@
                 }}
               />
             </label>
-            <!-- ＋ Award / − Deduct's text: the name apart (in full in its tooltip, and in the button's name for screen
-               readers), so a crowded row cuts it short instead of wrapping: see .named. -->
-            {#snippet scoreText(l: { head: string; tail: string }, key: string)}
-              {l.head}{#if pickedName}<span class="who" dir="auto" title={pickedName}>{pickedName}</span>{/if}{l.tail}
+            <!-- The green and red buttons' text: the name apart (in full in its tooltip, and in the button's name for screen
+               readers), so a crowded row cuts it short instead of wrapping: see .named. The head holds both jobs' words in
+               one cell, the other one unseen, so the button keeps its width when the job flips: see .job. -->
+            {#snippet scoreText(l: { head: string; other: string; tail: string }, key: string)}
+              <span class="job"><span>{l.head}</span><span class="other" aria-hidden="true">{l.other}</span></span>{#if pickedName}<span
+                  class="who"
+                  dir="auto"
+                  title={pickedName}>{pickedName}</span
+                >{/if}{l.tail}
               <kbd aria-hidden="true">{key}</kbd>
             {/snippet}
             <!-- (Green, never blue: the main button is the panel's one blue.) -->
-            <button class="good named" disabled={!canAward} onclick={() => onaward(1)} title={canAward ? 'Enter' : awardWhyNot} aria-label={awardLabel.text}>
+            <button
+              class="good named"
+              data-award-give
+              data-job={job}
+              disabled={!canAward}
+              onclick={() => onaward(1)}
+              title={canAward ? awardTitle : awardWhyNot}
+              aria-label={awardLabel.text}
+            >
               {@render scoreText(awardLabel, '⏎')}
             </button>
             <button
               class="bad named"
+              data-award-take
+              data-job={job}
               disabled={!canAward || (session.phase === 'tiebreaker' && !amount)}
               onclick={() => onaward(-1)}
               title={canAward ? deductTitle : awardWhyNot}
@@ -3914,6 +3948,18 @@
      window) the name is cut short (…) instead of the row wrapping, which would shrink the stage when a player is picked.
      The amount never is. (Only when not even 12em each is left do they wrap.) They have the room first: ↩ Put back's
      and the flow places' words come after. */
+  /* The head: both jobs' words in one cell ("✔ Right" over "＋ Give"), the other one unseen, so the width holds. */
+  .award .named .job {
+    display: inline-grid;
+    flex: none;
+  }
+  .award .named .job > span {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+  }
+  .award .named .job > .other {
+    visibility: hidden;
+  }
   .award .named {
     display: flex;
     align-items: center;
