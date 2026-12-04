@@ -201,6 +201,7 @@
     raceGuesses,
     roomCardsFull,
     teamsOn,
+    lockAnswers,
     tiebreakOut,
     tiebreakerRoundId,
     whoBuzzed,
@@ -895,11 +896,14 @@
   $effect(() => {
     if (!everyone || !info || !session.revealed) return;
     const id = answerRoundId(session, info.clue.id);
-    untrack(() => {
-      const r = session.remote;
-      if (!r || (r.answers?.id === id && r.answers.locked)) return;
-      r.answers = { id, seats: r.answers?.id === id ? r.answers.seats : {}, locked: true };
-    });
+    untrack(() => lockAnswers(session, id));
+  });
+  // The ✍ tiebreaker's answers lock once its answer is shown, for good (🙈 Hide answer doesn't let the tied change
+  // theirs), as a ✍ clue's.
+  $effect(() => {
+    if (!tbTyped || !session.tiebreakerRevealed) return;
+    const id = tiebreakerRoundId(session);
+    untrack(() => lockAnswers(session, id));
   });
   // A ✍ question pop-up: its answers start when it comes up, and lock once its answer is shown, for good (🙈 Hide answer
   // doesn't let anyone change theirs), as a ✍ clue's.

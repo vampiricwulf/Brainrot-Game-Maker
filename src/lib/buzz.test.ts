@@ -77,6 +77,7 @@ import {
   whoBuzzed,
   practiceLine,
   practiceRows,
+  lockAnswers,
   tiebreakOut,
   tiebreakerAnswerAsk,
   tiebreakerRoundId,
@@ -678,6 +679,12 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(JSON.stringify(st)).not.toContain('"97"');
     session.tiebreakerRevealed = true;
     expect(tiebreakerAnswerAsk(game, session)?.open).toBe(false);
+    // Its answer shown, they lock for good (Play does so then): 🙈 Hide answer doesn't let the tied change theirs.
+    lockAnswers(session, id);
+    expect(session.remote.answers).toEqual({ id, seats: { b: { text: '50', n: 1, pick: 'c2' } }, locked: true });
+    unreveal(session);
+    expect(tiebreakerAnswerAsk(game, session)?.open).toBe(false);
+    session.tiebreakerRevealed = true;
     // The tied seats' line says to type (a room that takes small lines).
     expect(phoneStatus(game, session, false, { cards: true, tbTyped: true })?.seatsSub).toBe('Type your answer');
     // ✍ unticked: none.

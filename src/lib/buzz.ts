@@ -948,6 +948,16 @@ export function askedAnswerAsk(game: Game, session: Session, opts: { choices?: b
   };
 }
 
+/**
+ * A typed answer round's answers lock for good (its answer was shown): what's in stays, nobody can change theirs, even
+ * once the answer is hidden again. Starts the round, locked, if nobody had answered yet.
+ */
+export function lockAnswers(session: Session, id: string): void {
+  const r = session.remote;
+  if (!r || (r.answers?.id === id && r.answers.locked)) return;
+  r.answers = { id, seats: r.answers?.id === id ? r.answers.seats : {}, locked: true };
+}
+
 /** The tiebreaker's answer round this play (its tag, `tb:<tbAt>`, with the game's key): its typed answers' id. */
 export const tiebreakerRoundId = (session: Session): string => answerRoundId(session, tbTag(session));
 
