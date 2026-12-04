@@ -359,9 +359,16 @@ try {
   assert(true, 'the ✍ tiebreaker: both tied phones get an answer box');
   const tbWho = hostPanelIn(host).locator('[data-tb-who]');
   await tbWho.waitFor();
-  await ann.getByLabel(/Your answer/).fill('95');
-  await ann.getByRole('button', { name: 'Send answer' }).click();
+  // (Both answer, so nothing is left to ask about before its answer shows.)
+  for (const [p, said] of /** @type {const} */ ([
+    [ann, '95'],
+    [bob, '90'],
+  ])) {
+    await p.getByLabel(/Your answer/).fill(said);
+    await p.getByRole('button', { name: 'Send answer' }).click();
+  }
   await answersBox.locator('[data-answer-in]', { hasText: 'Ann 📨' }).waitFor();
+  await answersBox.locator('[data-answer-in]', { hasText: 'Bob 📨' }).waitFor();
   const under = await host.evaluate(() => {
     const who = document.querySelector('.panel [data-tb-who]').getBoundingClientRect();
     const box = document.querySelector('.panel [aria-label="Answers from phones"]').getBoundingClientRect();
