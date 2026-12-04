@@ -458,7 +458,7 @@ export async function startNewGame(page) {
 }
 
 /**
- * The 📱 Phone buzzers card's ▸ Buzzer options fold (when the buzzers open, new players, colors, the early wait), opened
+ * The 📱 Phone buzzers card's ▸ Buzzer options fold (new players, colors, the early wait; when the buzzers open is ⚖ Rules'), opened
  * (this computer remembers it). `where`: the card, or the page.
  * @param {Page | Locator} where
  */

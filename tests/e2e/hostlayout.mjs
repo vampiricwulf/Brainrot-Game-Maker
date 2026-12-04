@@ -1448,6 +1448,22 @@ try {
       await p4.keyboard.press('Enter');
       await help.waitFor({ state: 'detached' });
     } else if (w === 1200) {
+      // At 1280×720, RoundNav's Next: <round> ▶ (the round's name cut short if it must be) stays on one line.
+      await p4.setViewportSize({ width: 1280, height: 720 });
+      await p4.waitForTimeout(200);
+      const navNext = await roundNavIn(p4)
+        .locator('button')
+        .last()
+        .evaluate((b) => {
+          const r = document.createRange();
+          r.selectNodeContents(b);
+          const mids = [...r.getClientRects()].filter((x) => x.width > 0).map((x) => x.top + x.height / 2);
+          // (One line: every piece's middle within a few pixels of the others'.)
+          return { text: (b.textContent ?? '').replace(/\s+/g, ' ').trim(), lines: Math.max(...mids) - Math.min(...mids) < 6 ? 1 : 2 };
+        });
+      assert(/^Next: .+ ▶$/.test(navNext.text) && navNext.lines === 1, `1280×720: RoundNav's ${navNext.text} stays on one line (${navNext.lines})`);
+      await p4.setViewportSize({ width: w, height: h });
+      await p4.waitForTimeout(200);
       // ⚖ Rules mid-game (This round, Every round, 📺 On stream at its foot) opens in the host panel: the stage keeps its
       // size and place, the window off it, its foot reached by scrolling in it.
       const stageWas = JSON.stringify(await stageBoxIn(p4).boundingBox());

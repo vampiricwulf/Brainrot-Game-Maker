@@ -1419,7 +1419,7 @@
     </div>
   {/if}
 
-  <!-- Buzzers opened by the host (📱 Phone buzzers: "When I press U"): viewers see it, a light around the stage and a
+  <!-- Buzzers opened by the host (⚖ Rules › Countdown: "When I press U"): viewers see it, a light around the stage and a
      moment's "🔔 Buzz now!". -->
   {#if buzzNow}
     <div class="buzz-now" data-buzz-now aria-hidden="true">
