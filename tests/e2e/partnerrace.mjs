@@ -222,7 +222,7 @@ try {
   section('A guess comes in: its dot fills, its words show nowhere');
   await bob.getByLabel(/Your answer/).fill(GUESS);
   await bob.getByRole('button', { name: 'Send answer' }).click();
-  await bob.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await bob.locator('#answer-state').getByText('📨 Sent').waitFor();
   assert(await until(async () => (await stage.locator('[data-race-guesses] .dot.in').count()) === 1), 'Bob’s dot fills on the stage');
   assert((await stage.locator('[data-race-guesses] .dot.in').getAttribute('title')) === 'Bob', 'the filled dot is Bob’s (his name, never his words)');
   assert(

@@ -492,7 +492,7 @@ try {
   await ann.locator('#answer-in').focus();
   await al.locator('#answer-in').fill('Poodle');
   await al.getByRole('button', { name: 'Send answer' }).click();
-  await ann.locator('#answer-state').getByText('✔ Al sent it for your team: “Poodle”').waitFor();
+  await ann.locator('#answer-state').getByText('📨 Al sent it for your team: “Poodle”').waitFor();
   assert(
     (await ann.locator('#answer-in').inputValue()) === 'Poodle' && (await ann.evaluate(() => document.activeElement?.id)) === 'answer-in',
     'Al sends the team’s answer: it fills in Ann’s box too (it had the focus, but she typed nothing)',

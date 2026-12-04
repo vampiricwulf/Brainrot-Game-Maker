@@ -908,7 +908,7 @@ try {
   setState({ status: null });
 
   // Multiple choice on a short phone, 6 choices (one of 3 lines) under a caption, a question of 2 lines and the timer:
-  // after a tap, “✔ Sent: B…” under them is scrolled into sight (it was under the bottom of the screen).
+  // after a tap, “📨 Sent: B…” under them is scrolled into sight (it was under the bottom of the screen).
   await dee.setViewportSize({ width: 360, height: 640 });
   const six = ['Penicillin', 'Aspirin', 'Insulin', 'The smallpox vaccine, first given to a boy in 1796 by a country doctor', 'Morphine', 'Quinine'].map(
     (text, i) => ({ id: `c${i}`, text }),
@@ -922,7 +922,7 @@ try {
   await dee.locator('#answer-choices .choice', { hasText: 'Aspirin' }).click();
   await dee
     .locator('#answer-state')
-    .getByText(/^✔ Sent: B\./)
+    .getByText(/^📨 Sent: B\./)
     .waitFor();
   await dee.waitForFunction(
     () => {
@@ -932,7 +932,7 @@ try {
     null,
     { timeout: 5000 },
   );
-  assert(true, 'a choice tapped on a short phone: its “✔ Sent: B” line is scrolled into sight');
+  assert(true, 'a choice tapped on a short phone: its “📨 Sent: B” line is scrolled into sight');
   await shot(dee, 'choice-sent-360x640');
   setState({ clue: null, timer: null, answers: null });
   await big(dee).getByText('Dee').waitFor();
@@ -1078,7 +1078,7 @@ try {
   const kept = await host.wait((m) => m.t === 'buzz' && m.armId === 8 && m.rank === 1, 'the press made while checking', 15_000);
   assert(kept.seatId === 'c' && catTap2.routes.length > routes, 'a press while "Checking connection…" on a dead socket still counts, sent once reconnected');
   setState({ phase: 'lobby', clue: null });
-  // An answer, a choice tapped, then a wager, sent into a dead socket: "Sending…" (not the green of "✔ Sent"); within
+  // An answer, a choice tapped, then a wager, sent into a dead socket: "Sending…" (not the green of "📨 Sent"); within
   // seconds, not the half a minute the pings take, the phone checks and starts again, and sends it once more by itself
   // ("Sending again…"), so the host gets it once and the phone says it's in, with nothing for the player to do.
   const deadSend = async (form, fill, value, got) => {
@@ -1110,7 +1110,7 @@ try {
     await host.wait((m) => host.got.indexOf(m) >= heard && got(m), `${fill} sent again`, 10_000);
     await cat
       .locator(`#${form}-send.sent`)
-      .or(state.getByText(/^✔ Sent/))
+      .or(state.getByText(/^📨 Sent/))
       .first()
       .waitFor();
     await sleep(300);
@@ -1123,7 +1123,7 @@ try {
         times === 1 &&
         !(await cat.locator(`#${form}-err`).innerText()) &&
         !(await state.innerText()).startsWith('Sending'),
-      `${fill} sent into a dead socket: “Sending…” in grey, not the green of “✔ Sent”; in seconds the phone starts again and sends it once more (“Sending again…”), the host gets it once, and it says it's in (${colour}, ${took} ms, ${times}×, ${JSON.stringify(seen)})`,
+      `${fill} sent into a dead socket: “Sending…” in grey, not the green of “📨 Sent”; in seconds the phone starts again and sends it once more (“Sending again…”), the host gets it once, and it says it's in (${colour}, ${took} ms, ${times}×, ${JSON.stringify(seen)})`,
     );
   };
   setState({ clue: { text: 'Q9' }, answers: { id: 'c9', open: true, seats: [{ id: 'c' }] } });

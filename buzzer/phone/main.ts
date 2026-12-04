@@ -216,7 +216,7 @@ let answerSends: ('own' | 'auto')[] = [];
  */
 let autoTimeFor = '';
 /**
- * A choice tapped here whose "✔ Sent" line hasn't been shown yet: once it says so (or why not), it's scrolled into
+ * A choice tapped here whose "📨 Sent" line hasn't been shown yet: once it says so (or why not), it's scrolled into
  * sight (with 5 or 6 choices it can be under the bottom of a short phone, and the tap would look unanswered).
  */
 let pickToShow = '';
@@ -486,12 +486,12 @@ function dropped(s: WebSocket, wait?: number, closeCode?: number): void {
   if (wagerSending) {
     wagerAgain = !!pendingWager;
     wagerSending = wagerAgain;
-    if (!wagerAgain) wagerErr = 'The connection dropped. If it doesn’t say ✔ Sent once it’s back, send it again.';
+    if (!wagerAgain) wagerErr = 'The connection dropped. If it doesn’t say 📨 Sent once it’s back, send it again.';
   }
   if (answerSending) {
     answerAgain = !!pendingAnswer;
     answerSending = answerAgain;
-    if (!answerAgain) answerErr = 'The connection dropped. If it doesn’t say ✔ Sent once it’s back, send it again.';
+    if (!answerAgain) answerErr = 'The connection dropped. If it doesn’t say 📨 Sent once it’s back, send it again.';
   }
   render();
   if (notice?.final) return;
@@ -992,7 +992,7 @@ const answerSeen = (a: PhoneView['answer']): string => (a ? JSON.stringify([a.te
 
 /**
  * Back in the seat on a new connection with a wager or an answer the room never answered: it goes again once, if its
- * round is still open and nothing newer is in. Already there (the view shows it as this phone's): "✔ Sent". Someone
+ * round is still open and nothing newer is in. Already there (the view shows it as this phone's): "📨 Sent". Someone
  * else's newer one in (a teammate's, the host's): not sent, and the line says what's in. Its round closed meanwhile:
  * "Not sent: the wagers closed while you were reconnecting" on the buzzer.
  */
@@ -1215,7 +1215,7 @@ function keyboardUp(): boolean {
 /** Where an element is on screen; null when it isn't drawn. */
 const rectOf = (el: Element): DOMRect | null => (el.getClientRects().length ? el.getBoundingClientRect() : null);
 
-/** The answer box's last line: Send, or "✔ Sent: …" under it ("Type an answer first." is over Send). */
+/** The answer box's last line: Send, or "📨 Sent: …" under it ("Type an answer first." is over Send). */
 const answerLast = (): HTMLElement =>
   ['answer-state', 'answer-err']
     .map((id) => $(id))
@@ -1265,7 +1265,7 @@ function clueRoom(sec: HTMLElement, kbd: boolean): number {
     ...($('answer-choices').lastElementChild ? [$('answer-choices').lastElementChild!] : []),
     ...(sec.classList.contains('cards-under') && !fine.matches ? [] : [$('keys'), $('me'), $('sheet')]),
   ];
-  // (A box up: the lines under it, "Sending…", "✔ Sent: B", "Not sent yet…" or why one wasn't taken, count as the room
+  // (A box up: the lines under it, "Sending…", "📨 Sent: B", "Not sent yet…" or why one wasn't taken, count as the room
   // kept for them (their min-height) whatever they say now, so a tap or a keystroke never fits the question again and
   // moves the box. What they take is their height and margins: a squeezed question's red line is drawn in the gaps
   // between the box and Send answer, taking none.)
@@ -2646,7 +2646,7 @@ function renderWager(v: PhoneView, w: PhoneWager, sym: string): void {
   show('s-buzz');
 }
 
-/** The line under the wager box: green for what's in and shown; plain for "not shown here", and under the quiet "✔ Sent". */
+/** The line under the wager box: green for what's in and shown; plain for "not shown here", and under the quiet "📨 Sent". */
 function drawWagerState(w: PhoneWager, team: boolean, sym: string): string {
   const state = wagerState(w, team, sym);
   drawState('wager-state', state, wagerSending, wagerAgain);
@@ -2680,27 +2680,27 @@ function wagerState(w: PhoneWager, team: boolean, sym: string): string {
     return typedErr(wagerErr)
       ? `What the host has: ${amt}`
       : `${tap(`Not sent yet: tap ${w.host ? 'Send' : 'Change'} wager to send it.`)} What the host has: ${amt}`;
-  // The box holds what this phone sent: its quiet "✔ Sent" button says so, and the box shows the amount.
+  // The box holds what this phone sent: its quiet "📨 Sent" button says so, and the box shows the amount.
   // (Then whom the Final still waits on, names only.)
   const waits = waitingLine(w, team);
   if (quietSent(w, team)) return ['You can change it until the question shows.', waits].filter(Boolean).join(' ');
   const what = w.host
     ? `The host has ${team ? 'your team’s' : 'your'} wager as ${amt}`
     : team && w.by
-      ? `✔ ${w.byYou ? 'You' : w.by} sent ${amt} for your team`
+      ? `📨 ${w.byYou ? 'You' : w.by} sent ${amt} for your team`
       : w.sent
-        ? `✔ Sent: ${amt}`
+        ? `📨 Sent: ${amt}`
         : '';
   return [`${what}. You can change it until the question shows.`, waits].filter(Boolean).join(' ');
 }
 
 /**
  * A box's button: blue while there's something to send (Send…, or Change… once the box differs from what's in), quiet
- * "✔ Sent" while the box holds what was sent (pressing it then sends nothing).
+ * "📨 Sent" while the box holds what was sent (pressing it then sends nothing).
  */
 function drawSend(id: 'answer-send' | 'wager-send', label: string, sent: boolean): void {
   const b = $<HTMLButtonElement>(id);
-  b.textContent = sent ? '✔ Sent' : label;
+  b.textContent = sent ? '📨 Sent' : label;
   b.classList.toggle('primary', !sent);
   b.classList.toggle('sent', sent);
 }
@@ -2815,14 +2815,14 @@ function answerState(a: NonNullable<PhoneView['answer']>, team: boolean): string
       : `${tap('Not sent yet: tap Change answer to send it.')} What the host has: ${quoted(a.text)}`;
   // (A partner clue's guess, nobody buzzing, is locked once the host judges it too.)
   const until = view?.statusOff ? 'judges it or shows the answer' : 'shows the answer';
-  // Multiple choice: by its letter alone ("✔ Sent: B", "✔ Ann picked B for your team"): the lit button has its words,
+  // Multiple choice: by its letter alone ("📨 Sent: B", "📨 Ann picked B for your team"): the lit button has its words,
   // and two lines keep to the room the buttons leave them (a longer one would move them as it comes).
   const at = a.pick ? (a.choices ?? []).findIndex((c) => c.id === a.pick) : -1;
-  if (at >= 0 && team && a.by) return `✔ ${a.byYou ? 'You' : a.by} picked ${letter(at)} for your team. You can change it until the host ${until}.`;
-  if (at >= 0) return `✔ Sent: ${letter(at)}. You can change it until the host ${until}.`;
+  if (at >= 0 && team && a.by) return `📨 ${a.byYou ? 'You' : a.by} picked ${letter(at)} for your team. You can change it until the host ${until}.`;
+  if (at >= 0) return `📨 Sent: ${letter(at)}. You can change it until the host ${until}.`;
   // (Words: quoted only when the box doesn't hold them already, a teammate's, or one emptied out of the box.)
   const what = (team && a.by && !a.byYou) || !sameAnswer(box, a.text) ? `: ${quoted(a.text)}` : '';
-  return `${team && a.by ? `✔ ${a.byYou ? 'You' : a.by} sent it for your team` : '✔ Sent'}${what}. You can change it until the host ${until}.`;
+  return `${team && a.by ? `📨 ${a.byYou ? 'You' : a.by} sent it for your team` : '📨 Sent'}${what}. You can change it until the host ${until}.`;
 }
 
 /** The letter of the choice at place `i`: A, B, C… */
@@ -2935,7 +2935,7 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
   answerErrShown = answerErr;
   drawAnswerSend(a);
   const hostGone = renderFoot(v, sym);
-  // The question (and what's on), said once as it comes: not again before each "Sending…" or "✔ Sent" (it can be 1,000
+  // The question (and what's on), said once as it comes: not again before each "Sending…" or "📨 Sent" (it can be 1,000
   // characters long). It stays on the page to read again.
   const asked = sentences([$('clue-cap').hidden ? '' : ($('clue-cap').textContent ?? ''), $('clue').textContent ?? '']);
   if (asked !== saidAsked) {

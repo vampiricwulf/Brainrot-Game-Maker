@@ -72,6 +72,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 A phone's place in the buzz queue now reads **You’re 2nd in line** (it said "You're 2nd", which read like a place in the game), and a 🏅 place **🥈 2nd place · +$3** (needs the buzzer server deployed again).
 - 📱 Phones say **your name** where they said "seat": **Pick your name**, **Every name is taken**, "The host freed your name", "Someone is already playing as that name", "A card went to you before this phone joined"; a lock reads **The host has locked the player list**. The note while the host is away is the same on the names screen and the buzzer, and a player's says "You’re still in" (needs the buzzer server deployed again).
 - 📱 On phones, **Your tokens** is now **Your sheet** ("Your team’s sheet" on a team), as the host's 👥 Their sheet. With no token of their own to sum up, the line under the name says what's in it ("Stats", "The game’s tokens"), never a 🔒 one; with nothing to name, the link stands alone instead of beside an empty line (needs the buzzer server deployed again).
+- 📱 A phone says a wager or answer is in with **📨 Sent** (and "📨 Al sent $300 for your team", "📨 Sent: B"), not ✔, which means right; after a dropped connection it reads "Sending again…" then 📨 Sent (needs the buzzer server deployed again).
 
 ### Fixed
 

@@ -268,21 +268,21 @@ try {
   assert(/^Not sent yet/.test(await ann.locator('#wager-state').innerText()), 'once the box changes, “Not sent yet” is back');
   await sendWager(ann, 777);
   await ann.locator('#wager-state').getByText('You can change it until the question shows.', { exact: true }).waitFor();
-  // (The quiet “✔ Sent” button says it's in, and the box shows the amount: the line under it doesn't say either again.)
+  // (The quiet “📨 Sent” button says it's in, and the box shows the amount: the line under it doesn't say either again.)
   assert(
     (await ann.locator('#wager-state').innerText()) === 'You can change it until the question shows.' &&
       (await ann.locator('#wager-state').evaluate((e) => e.classList.contains('plain-note'))),
-    'sent: the line under the box says only until when it can change, quietly (no second “✔ Sent”, no amount)',
+    'sent: the line under the box says only until when it can change, quietly (no second “📨 Sent”, no amount)',
   );
-  // The box holds what was sent: the button is a quiet “✔ Sent” (pressing it sends nothing), the blue Change wager as
+  // The box holds what was sent: the button is a quiet “📨 Sent” (pressing it sends nothing), the blue Change wager as
   // soon as the box differs.
   const wagerBtn = async (p) => [await p.locator('#wager-send').innerText(), await p.locator('#wager-send').evaluate((e) => e.className)].join(' | ');
-  assert((await wagerBtn(ann)) === '✔ Sent | sent', `sent: the button is a quiet “✔ Sent”, not blue (${await wagerBtn(ann)})`);
+  assert((await wagerBtn(ann)) === '📨 Sent | sent', `sent: the button is a quiet “📨 Sent”, not blue (${await wagerBtn(ann)})`);
   await ann.locator('#wager-send').dblclick();
   await sleep(150);
   assert(
     (await ann.locator('#wager-state').innerText()) === 'You can change it until the question shows.',
-    'a double press of “✔ Sent” sends nothing (no “Sending…”)',
+    'a double press of “📨 Sent” sends nothing (no “Sending…”)',
   );
   await ann.locator('#wager-in').fill('778');
   assert((await wagerBtn(ann)) === 'Change wager | primary', `the box changed: the blue Change wager (${await wagerBtn(ann)})`);
@@ -293,10 +293,10 @@ try {
     `a change the phone can't send (12.5): the red reason, and what the host has, without “Not sent yet” (${await ann.locator('#wager-state').innerText()})`,
   );
   await ann.locator('#wager-in').fill('777');
-  assert((await wagerBtn(ann)) === '✔ Sent | sent', 'back to what was sent: “✔ Sent” again');
+  assert((await wagerBtn(ann)) === '📨 Sent | sent', 'back to what was sent: “📨 Sent” again');
   await host.waitForFunction(() => /** @type {HTMLInputElement | null} */ (document.querySelector('.dd input[type=number]'))?.value === '777');
   await dd.getByText('📱 from phone').waitFor();
-  assert(true, 'sent from the phone: the host’s wager box fills in (777) marked “📱 from phone”, and the phone’s button says “✔ Sent”');
+  assert(true, 'sent from the phone: the host’s wager box fills in (777) marked “📱 from phone”, and the phone’s button says “📨 Sent”');
   await host.locator('.info .dd', { hasText: '⭐ Daily Double · Player 1’s wager is in ($777)' }).waitFor();
   assert(true, 'the host’s right column says the wager is in ($777), no longer “waiting for the wager”');
   const said = (who) =>
@@ -548,18 +548,18 @@ try {
   const ansBox = ann.locator('#answer-in');
   const boxH = () => ansBox.evaluate((e) => Math.round(e.getBoundingClientRect().height));
   // As many lines as the host gets (8) and no more: Enter there makes none. Nine pasted in send as the room keeps
-  // them (the last two on one line), and the phone says ✔ Sent, not “Not sent yet”, though the box still has nine.
+  // them (the last two on one line), and the phone says 📨 Sent, not “Not sent yet”, though the box still has nine.
   await ansBox.fill('1\n2\n3\n4\n5\n6\n7\n8');
   await ansBox.press('End');
   await ansBox.press('Enter');
   assert((await ansBox.inputValue()) === '1\n2\n3\n4\n5\n6\n7\n8', `at 8 lines a phone's Enter makes no 9th (${JSON.stringify(await ansBox.inputValue())})`);
   await ansBox.fill('1\n2\n3\n4\n5\n6\n7\n8\n9');
   await ansBox.press('Control+Enter');
-  const sentLine = '✔ Sent. You can change it until the host shows the answer.';
+  const sentLine = '📨 Sent. You can change it until the host shows the answer.';
   await ann.locator('#answer-state').getByText(sentLine, { exact: true }).waitFor();
   assert(
-    (await ansBox.evaluate((e) => document.activeElement === e)) && (await ann.locator('#answer-send').innerText()) === '✔ Sent',
-    `nine lines sent from the box (still in it): ✔ Sent, not “Not sent yet” (${await ann.locator('#answer-state').innerText()})`,
+    (await ansBox.evaluate((e) => document.activeElement === e)) && (await ann.locator('#answer-send').innerText()) === '📨 Sent',
+    `nine lines sent from the box (still in it): 📨 Sent, not “Not sent yet” (${await ann.locator('#answer-state').innerText()})`,
   );
   await ansBox.fill('Alexander');
   const oneLineH = await boxH();
@@ -579,7 +579,7 @@ try {
   await ann.locator('#answer-state').getByText(sentLine, { exact: true }).waitFor();
   assert(
     !(await ann.locator('#answer-state').innerText()).includes('Fleming'),
-    `the phone's ✔ Sent line doesn't say the lines again: the box has them (${await ann.locator('#answer-state').innerText()})`,
+    `the phone's 📨 Sent line doesn't say the lines again: the box has them (${await ann.locator('#answer-state').innerText()})`,
   );
   // Edited: what the host has, on one line.
   await ansBox.fill('Fleming');
@@ -632,7 +632,7 @@ try {
   await ann.locator('#answer-state').getByText(sentLine, { exact: true }).waitFor();
   assert((await ansBox.inputValue()) === 'Alexander\nFleming\n(penicillin)', 'her answer is back in her box');
   await answers.locator('[data-answer-row]', { hasText: 'Fleming' }).waitFor();
-  assert(true, 'Show question again: Player 1’s phone still says “✔ Sent.”, and the host still has it');
+  assert(true, 'Show question again: Player 1’s phone still says “📨 Sent.”, and the host still has it');
   // The answer on screen: answers lock, each phone keeping its own (after the wager it was locked with). Player 2's
   // phone sent none: 👁 Reveal answer asks first (⏱️ 10 more seconds, Enter). Once the clock has run out, N shows the
   // answer: it doesn't ask again (its ⏱️ would only start the countdown over, and the answer would never go up but by R).
@@ -916,7 +916,7 @@ try {
   );
   const undo2 = await host2.getByRole('button', { name: '↶ Undo' }).getAttribute('title');
   assert(undo2.startsWith('Undo: Player 1’s wager (from Al’s phone)') && !undo2.includes('$'), `and ↶ Undo names the step without the amount (${undo2})`);
-  await amy.locator('#wager-state').getByText('✔ Al sent $300 for your team').waitFor();
+  await amy.locator('#wager-state').getByText('📨 Al sent $300 for your team').waitFor();
   assert((await amy.locator('#wager-in').inputValue()) === '300', 'his teammate’s box fills in with it (it had the focus as it opened, but she typed nothing)');
   assert(
     (await amy.locator('#wager-label').innerText()) === 'Your team’s wager (shown on stream at the reveals)',
@@ -926,7 +926,7 @@ try {
   await sendWager(amy, 450);
   await team1.locator('[data-phone-wager]', { hasText: '📱 📨 from phone, sent by Amy' }).waitFor();
   assert(await panelHides([300, 450]), 'a teammate changes it: still hidden in the host’s panel');
-  await al.locator('#wager-state').getByText('✔ Amy sent $450 for your team').waitFor();
+  await al.locator('#wager-state').getByText('📨 Amy sent $450 for your team').waitFor();
   assert((await al.locator('#wager-in').inputValue()) === '450', 'a teammate changes it: still one wager for the team, and every member sees the new one');
   await shot('pw-7-team-phone', al);
   await shot('pw-8-team-host', host2);
@@ -944,7 +944,7 @@ try {
   );
   await host2.getByRole('button', { name: '↶ Undo' }).click();
   await team1.locator('[data-phone-wager]', { hasText: '📱 📨 from phone, sent by Amy' }).waitFor();
-  await al.locator('#wager-state').getByText('✔ Amy sent $450 for your team').waitFor();
+  await al.locator('#wager-state').getByText('📨 Amy sent $450 for your team').waitFor();
   assert((await box1.inputValue()) === '' && (await panelHides([300, 450])), '↶ Undo puts the phone’s wager back, hidden again');
 
   // Cy (Player 2) changes name and joins Player 1 to read their wager: his phone is told one is in, not how much.
@@ -985,7 +985,7 @@ try {
     'the Final’s multiple choice: every member’s phone has its 4 choices (no box to type in), under the team’s locked wager',
   );
   await amyChoices.filter({ hasText: CHOICES[1] }).click();
-  await al.locator('#answer-state').getByText('✔ Amy picked B for your team').waitFor();
+  await al.locator('#answer-state').getByText('📨 Amy picked B for your team').waitFor();
   await shot('pw-11-final-choices-phone', al);
   const answers2 = finalControlsIn(host2).locator('[aria-label="Answers from phones"]');
   await answers2.locator('[data-answer-in]', { hasText: 'Player 1 📨' }).waitFor();

@@ -1240,7 +1240,7 @@ html:has(#s-buzz:not([hidden])) {
   color: var(--muted);
   font-weight: 400;
 }
-/* Room for two lines from the start, so "Sending…", "✔ Sent: B…" and "Not sent yet…" never move what's under them. */
+/* Room for two lines from the start, so "Sending…", "📨 Sent: B…" and "Not sent yet…" never move what's under them. */
 #answer-state,
 #wager-state {
   line-height: 1.25;

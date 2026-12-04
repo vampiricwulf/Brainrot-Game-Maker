@@ -329,7 +329,7 @@ try {
   assertEq(await stageH(), before, 'the stage keeps its size with the ⏱️ in the row');
   // Send answer after it went by itself: the player's own now, the ⏱️ gone (the room's view and the host's chip).
   await p2.getByRole('button', { name: 'Send answer' }).click();
-  await p2.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await p2.locator('#answer-state').getByText('📨 Sent').waitFor();
   await until(async () => !(await chip2.innerText()).includes('⏱') && (await chip2.innerText()).includes('✔'), { timeout: 5_000 });
   assert(!/⏱|sent by itself|unfinished/.test((await chip2.getAttribute('title')) ?? ''), 'sent as their own: no ⏱️ on the host’s chip or its title');
   // (Edited and not sent: the answer sent on purpose stays.)
@@ -448,7 +448,7 @@ try {
   await p1.getByLabel(/Your answer/).fill('Tralaler');
   await p2.getByLabel(/Your answer/).fill('Bombardiro');
   await p2.getByRole('button', { name: 'Send answer' }).click();
-  await p2.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await p2.locator('#answer-state').getByText('📨 Sent').waitFor();
   await mainButton(host, '👁 Reveal answer').click();
   // (Its think clock still running, an answer not in: the check asks first.)
   await goOnCheck(host, { ready: true }).waitFor();

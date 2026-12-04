@@ -159,7 +159,7 @@ try {
   assert((await p1.getByLabel(/Your answer/).inputValue()) === 'Shiba Inu\n', 'on a phone, Enter in the answer box starts a new line (it sends nothing)');
   await p1.getByRole('button', { name: 'Send answer' }).click();
   // (The box holds the words: the line under it doesn't say them again.)
-  const sentLine = '✔ Sent. You can change it until the host shows the answer.';
+  const sentLine = '📨 Sent. You can change it until the host shows the answer.';
   await p1.locator('#answer-state').getByText(sentLine, { exact: true }).waitFor();
   // (Player 2 types a long one over three lines: in a single window the words go up in the room the box kept for them,
   // scrolling.)
@@ -171,18 +171,18 @@ try {
     await p2.keyboard.insertText(line);
   }
   await p2.getByRole('button', { name: 'Send answer' }).click();
-  await p2.locator('#answer-state').getByText('✔ Sent').waitFor();
+  await p2.locator('#answer-state').getByText('📨 Sent').waitFor();
   const sendBtn = (p) => p.locator('#answer-send');
   const sendLook = async (p) => [await sendBtn(p).innerText(), await sendBtn(p).evaluate((e) => e.className)].join(' | ');
   assert(
-    (await sendLook(p1)) === '✔ Sent | sent' && (await sendLook(p2)) === '✔ Sent | sent' && (await p2.locator('#answer-state').innerText()) === sentLine,
-    `a phone sends its answer (the button): with the box holding what's in, the button is a quiet “✔ Sent” (not blue), and the line under it says “✔ Sent.” without the words again, long ones too (${await sendLook(p1)} / ${await p2.locator('#answer-state').innerText()})`,
+    (await sendLook(p1)) === '📨 Sent | sent' && (await sendLook(p2)) === '📨 Sent | sent' && (await p2.locator('#answer-state').innerText()) === sentLine,
+    `a phone sends its answer (the button): with the box holding what's in, the button is a quiet “📨 Sent” (not blue), and the line under it says “📨 Sent.” without the words again, long ones too (${await sendLook(p1)} / ${await p2.locator('#answer-state').innerText()})`,
   );
   // Pressed again, twice, with nothing changed: nothing is sent (no "Sending…").
   await sendBtn(p1).dblclick();
   await p1.waitForTimeout(150);
-  assert((await p1.locator('#answer-state').innerText()) === sentLine, 'pressing the quiet “✔ Sent” (a double-click too) sends nothing again');
-  // Edited and not sent: it says so (not "✔ Sent"), the button is the blue Change answer, and back as it was, it's sent again.
+  assert((await p1.locator('#answer-state').innerText()) === sentLine, 'pressing the quiet “📨 Sent” (a double-click too) sends nothing again');
+  // Edited and not sent: it says so (not "📨 Sent"), the button is the blue Change answer, and back as it was, it's sent again.
   await p1.getByLabel(/Your answer/).fill('Shiba Inu dog');
   await p1.locator('#answer-state').getByText('Not sent yet').waitFor();
   assert((await sendLook(p1)) === 'Change answer | primary', `edited: the blue Change answer again (${await sendLook(p1)})`);
@@ -200,8 +200,8 @@ try {
   await p1.getByLabel(/Your answer/).fill('Shiba Inu');
   await p1.locator('#answer-state').getByText(sentLine, { exact: true }).waitFor();
   assert(
-    (await sendLook(p1)) === '✔ Sent | sent',
-    'an answer edited on the phone and not sent says “Not sent yet”; back as sent, “✔ Sent.” and the quiet button',
+    (await sendLook(p1)) === '📨 Sent | sent',
+    'an answer edited on the phone and not sent says “Not sent yet”; back as sent, “📨 Sent.” and the quiet button',
   );
   // A single window (the default) is on stream, host panel and all: there it says who has answered, never the words.
   const answersBox = host.locator('[aria-label="Answers from phones"]');
@@ -555,11 +555,11 @@ try {
   // (Player 2 taps the right one and Player 1 another: ✔ Judge all then gives Player 2 the next pick.)
   const choice = (p, words) => p.locator('#answer-choices .choice', { hasText: words });
   await choice(p2, 'Stockholm').click();
-  await p2.locator('#answer-state').getByText('✔ Sent: B').waitFor();
+  await p2.locator('#answer-state').getByText('📨 Sent: B').waitFor();
   await choice(p1, 'Oslo').click();
-  await p1.locator('#answer-state').getByText('✔ Sent: C').waitFor();
+  await p1.locator('#answer-state').getByText('📨 Sent: C').waitFor();
   await choice(p1, 'Paris').click();
-  await p1.locator('#answer-state').getByText('✔ Sent: A').waitFor();
+  await p1.locator('#answer-state').getByText('📨 Sent: A').waitFor();
   assert(
     (await choice(p1, 'Paris').getAttribute('aria-pressed')) === 'true' && (await choice(p1, 'Oslo').getAttribute('aria-pressed')) === 'false',
     'a tap sends a choice at once, and another tap changes it',
