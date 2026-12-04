@@ -995,8 +995,12 @@ goes through `migrateGame` as now.
 `scoreAction`/`timerSeconds` (the Point wheel's "+🪙100" a card, "Bankrupt" a card with `setScore 0`, the timer wheel's
 "30 seconds" a ⏱️ action).
 
-**Editor undo history:** nothing to do. `App.svelte:283-290` drops the stored history when `migrateGame` changed the
-draft (`migrationKeeps`), so an Undo never brings back a `scoreAction`.
+**Editor undo history:** `App.svelte:283-290` drops the stored history when `migrateGame` changed the draft
+(`migrationKeeps`). That alone isn't enough: a draft with no `scoreAction` or `timerSeconds` left can have steps that
+put one back (Affects score unticked on the last slice that had it; Ctrl+Z after the update). So the history is also
+dropped when its steps would (`stepsBringBackOutcomes` in `roundcopy.ts`, at both places a kept history is restored),
+looking only under the game's wheels and dice (a clue's and a Final's `timerSeconds` are their own). The tokens
+migration has the same gap (a step putting back `items`), left as it is.
 
 **Older app versions** opening a game saved by this one (precedent: the tokens decision "accept old-build loss"): a
 plain-points card reads as a plain "+$500" button, a steal/swap/set/multiply/dice-total as a "+$0" button that does

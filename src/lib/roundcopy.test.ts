@@ -12,11 +12,13 @@ import {
   settleFiles,
   uniqueName,
   migrationKeeps,
+  stepsBringBackOutcomes,
   type CopyIds,
 } from './roundcopy';
 import { keepScreen } from './rpg';
 import { clipboard } from './clipboard.svelte';
-import { isBoard, isRpg, migrateGame, newFinalRound, newGame, newImageEl, newRound, type Game } from './model';
+import { isBoard, isRpg, migrateGame, newFinalRound, newGame, newImageEl, newRound, type BoardRound, type Game } from './model';
+import { diff } from './historyops';
 import { clone } from './ops';
 import { addSampleGame, dungeonRound, miniQuestRound } from './samples';
 import { presetStat } from './rpgpresets';
@@ -422,5 +424,44 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
   it('a game saved with the stamp, and nothing to bring up to date: kept', () => {
     const plain = JSON.stringify(migrateGame(newGame()));
     expect(migrationKeeps(migrateGame(JSON.parse(plain)), plain)).toBe(true);
+  });
+
+  describe('…unless its steps could bring back a wheel’s old score effect or countdown (stepsBringBackOutcomes)', () => {
+    /** A game with one wheel, as plain JSON, its first slice with `old` (as the previous version saved it) when given. */
+    const withWheel = (old?: Record<string, unknown>) => {
+      const g = migrateGame(newGame());
+      g.wheels = [newWheel('Prize')];
+      const plain = JSON.parse(JSON.stringify(g)) as Record<string, unknown> & { wheels: Record<string, unknown>[] };
+      if (old) Object.assign((plain.wheels[0].segments as Record<string, unknown>[])[0], old);
+      return plain;
+    };
+    const step = (before: object, after: object) => [{ ops: diff(before, after) }];
+
+    it('a step that took a slice’s score effect off (its Undo puts it back): refused', () => {
+      const before = withWheel({ scoreAction: { op: 'add', amount: 500 } });
+      const after = withWheel();
+      expect(step(before, after)[0].ops.length).toBeGreaterThan(0);
+      expect(stepsBringBackOutcomes(step(before, after))).toBe(true);
+      // (And one that put it on: its Redo would.)
+      expect(stepsBringBackOutcomes(step(after, before))).toBe(true);
+    });
+
+    it('one that took a slice’s countdown off, or deleted a wheel that had one: refused', () => {
+      expect(stepsBringBackOutcomes(step(withWheel({ timerSeconds: 20 }), withWheel()))).toBe(true);
+      const gone = { ...withWheel(), wheels: [] };
+      expect(stepsBringBackOutcomes(step(withWheel({ timerSeconds: 20 }), gone))).toBe(true);
+    });
+
+    it('a clue’s countdown changed, or a slice renamed: kept', () => {
+      const before = withWheel();
+      before.rounds = JSON.parse(JSON.stringify([newRound('Round 1')]));
+      const after = structuredClone(before);
+      ((after.rounds as BoardRound[])[0].categories[0].clues[0] as { timerSeconds?: number }).timerSeconds = 12;
+      (after.wheels[0].segments as Record<string, unknown>[])[0].label = 'Jackpot';
+      const ops = step(before, after);
+      expect(JSON.stringify(ops)).toContain('timerSeconds');
+      expect(stepsBringBackOutcomes(ops)).toBe(false);
+      expect(stepsBringBackOutcomes([])).toBe(false);
+    });
   });
 });

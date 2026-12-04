@@ -5,6 +5,7 @@
 import { clipboard, mediaShownBy, type RoundBundle } from './clipboard.svelte';
 import { uniqueMediaName } from './medianame';
 import { uploadedFamily } from './fonts';
+import type { Json, Op } from './historyops';
 import { isRpg, newId, roundName, type DealPreset, type Game, type MediaRef, type Round } from './model';
 import { clone, reidRound } from './ops';
 import { withCopies } from './phonecopies';
@@ -123,6 +124,31 @@ export function migrationKeeps(game: Game, plain: string): boolean {
     if (before.platesVersion === undefined) before.platesVersion = game.platesVersion;
   }
   return sameContent(game, before);
+}
+
+/** Keys a wheel slice's, die face's or dice total's outcome had before When it lands (moved into its list since). */
+const OLD_OUTCOME_KEYS = new Set(['scoreAction', 'timerSeconds']);
+const holdsOldOutcome = (v: Json | undefined): boolean =>
+  Array.isArray(v)
+    ? v.some(holdsOldOutcome)
+    : !!v && typeof v === 'object' && Object.entries(v).some(([k, x]) => OLD_OUTCOME_KEYS.has(k) || holdsOldOutcome(x));
+
+/**
+ * Whether stored undo steps could bring back a wheel's or dice's outcome as it was before When it lands: a score effect
+ * (`scoreAction`) or countdown (`timerSeconds`) of its own, which migrateGame has moved into its list since. An Undo or
+ * Redo would put one back that the editor has no control for and play ignores, until the next load moves it again.
+ * migrationKeeps only sees the draft, so a history whose steps took one off (Affects score unticked on the last slice
+ * that had it) would go on. Only under the game's wheels and dice: a clue's and a Final's timerSeconds are their own.
+ */
+export function stepsBringBackOutcomes(steps: readonly { ops: readonly Op[] }[]): boolean {
+  return steps.some((s) =>
+    s.ops.some((o) => {
+      const top = o.p.length ? o.p[0] : o.t === 'set' ? o.k : undefined;
+      if (top !== 'wheels' && top !== 'dice') return false;
+      if (o.t === 'set') return (typeof o.k === 'string' && OLD_OUTCOME_KEYS.has(o.k)) || holdsOldOutcome(o.b) || holdsOldOutcome(o.a);
+      return o.t !== 'ord' && holdsOldOutcome(o.v);
+    }),
+  );
 }
 
 /** A name not in `names`: `base`, else "base (copy)", "base (copy 2)"… (or "base (2)"… with `copy` false). */
