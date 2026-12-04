@@ -1127,8 +1127,7 @@ try {
   await host.locator('[data-board-editing]').waitFor();
   const b2 = await box(hl);
   await host.mouse.click(b2.x + (650 * b2.width) / 1920, b2.y + (700 * b2.height) / 1080);
-  await host.getByLabel('Connect Trap Door to').selectOption({ label: 'Space 3' });
-  assert((await last(host)).includes('Connected Trap Door → Space 3'), 'with an audience window, a step on the secret space names it');
+  await host.getByLabel('Connect Trap Door to').waitFor();
   // 🙈 Hidden in play ▸ Hidden, blurred: viewers see the space's colour blurred, no “?” and never its name; Undo, a “?” again.
   await host.locator('[data-board-editing] [data-space-hidden]').selectOption('blur');
   const audTrap = aud.locator('[data-space="b6"]');
@@ -1142,6 +1141,8 @@ try {
   await hostPanelIn(host).locator('button[title^="Undo:"]').click();
   await audTrap.locator('.q').waitFor();
   assert(!(await audTrap.evaluate((e) => e.classList.contains('blurred'))), 'Undo: a “?” tile again');
+  await host.getByLabel('Connect Trap Door to').selectOption({ label: 'Space 3' });
+  assert((await last(host)).includes('Connected Trap Door → Space 3'), 'with an audience window, a step on the secret space names it');
   await aud.close();
   await host.locator('[data-board-editing]', { hasText: 'Viewers see this' }).waitFor();
   const tip = await hostPanelIn(host).locator('button[title^="Undo:"]').getAttribute('title');
