@@ -142,6 +142,14 @@ export function rankLine(r: { place: number; of: number; gap: number; tied?: boo
   return `${where} · ${money(r.gap, sym)} ${r.place === 1 ? 'ahead' : 'behind'}`;
 }
 
+/**
+ * Where this seat stands, short, for the line under the name all game (PhoneView.rank): "2nd of 6", "tied for 1st of
+ * 3". (The wager box's rankLine adds how far ahead or behind.)
+ */
+export function standing(r: { place: number; of: number; tied?: boolean }): string {
+  return `${r.tied ? 'tied for ' : ''}${ordinal(r.place)} of ${r.of}`;
+}
+
 /** Names as a list: "Cat", "Bob & Cat", "Ann, Bob & Cat". */
 const nameList = (names: string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`);
 

@@ -14,6 +14,7 @@ import {
   rankLine,
   sheetRowText,
   sheetGist,
+  standing,
   sheetSummary,
   holderMark,
   verdictClass,
@@ -73,6 +74,13 @@ describe('verdictLine: the Final’s verdict on a phone', () => {
     expect(verdictClass({ place: 1, delta: 5 })).toBe('won');
     expect(verdictClass({ place: 2, delta: 3 })).toBe('right');
     expect(verdictClass({ place: 5, delta: 0 })).toBe('off');
+  });
+});
+
+describe('standing: where a seat stands, on the line under its name', () => {
+  it('its place among how many, a tie said', () => {
+    expect(standing({ place: 2, of: 6 })).toBe('2nd of 6');
+    expect(standing({ place: 1, of: 3, tied: true })).toBe('tied for 1st of 3');
   });
 });
 

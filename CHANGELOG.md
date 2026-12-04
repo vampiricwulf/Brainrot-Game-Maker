@@ -26,6 +26,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The stage's right-click menu has **↷ Redo** (`Ctrl+Y`) beside ↶ Undo, on one line: "↶ Undo Ctrl+Z · ↷ Redo Ctrl+Y" (be11f8d3, 5e0f2b10).
 - **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game (c5684f00).
 - Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
+- 📱 A phone's line under the name says where the player stands all game, from the scores on stream: **Ann · $400 · 2nd of 6** ("tied for 1st of 3"); before the game starts it shows only the name and score (needs the buzzer server deployed again).
 
 ### Changed
 

@@ -1220,6 +1220,12 @@ try {
   await nudged(1, 'Ann’s pick: her phone nudges once');
   setState({ scores: { ...hs.scores, a: 250 } });
   await ann.locator('#me').getByText('250').waitFor();
+  // Where she stands, on the line under her name all game (scores are on stream): "Ann · $250 · 1st of 4".
+  const standingLine = await ann.locator('#me').innerText();
+  assert(
+    /^Ann · \$250 · (tied for )?\d+(st|nd|rd|th) of \d+$/.test(standingLine) && / of \d+$/.test(await cat.locator('#me').innerText()),
+    `her name line says where she stands (“${standingLine}”), Cat’s hers`,
+  );
   await nudged(1, 'and not again as the view changes (a new score)');
   assert((await nudges(cat)) === 0, 'Cat’s phone, not hers to pick, doesn’t nudge');
   setState({ status: null, phase: 'closed', clue: { text: 'Q11', caption: 'Rivers · $200' } });

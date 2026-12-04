@@ -609,7 +609,10 @@ try {
   await host.reload();
   await roomBar.getByText('▶ Play asks to keep it for this game').waitFor();
   // (Its setting-up state starts the scores at 0: Bea's team had −$200.)
-  await bea.locator('#me').getByText('Bea · Player 2 · $0', { exact: true }).waitFor();
+  await bea
+    .locator('#me')
+    .getByText(/^Bea · Player 2 · \$0( · .+ of \d+)?$/)
+    .waitFor();
   assert(
     !(await ann.getByRole('heading', { name: 'Tap your name' }).isVisible()),
     'a reload with another game in the editor: the phones stay on their teams (not sent back to "Tap your name")',
@@ -633,7 +636,10 @@ try {
     [bea, 'Bea', 'Player 2'],
     [mal, 'Mal', 'Player 1'],
   ])
-    await p.locator('#me').getByText(`${name} · ${team} · $0`, { exact: true }).waitFor();
+    await p
+      .locator('#me')
+      .getByText(new RegExp(`^${name} · ${team} · \\$0( · .+ of \\d+)?$`))
+      .waitFor();
   assert(!(await ann.locator('#seats-note').isVisible()), 'and nobody’s phone is sent back to pick again');
   // Ctrl+Z before the game takes back only what it undoes: Teams and the kept teams stay.
   const keptRules = await openRules(host);
@@ -648,9 +654,15 @@ try {
   const firstTeam = roster.locator('input.name').first();
   await firstTeam.fill('Sharks');
   await firstTeam.press('Tab');
-  await ann.locator('#me').getByText('Ann · Sharks · $0', { exact: true }).waitFor();
+  await ann
+    .locator('#me')
+    .getByText(/^Ann · Sharks · \$0( · .+ of \d+)?$/)
+    .waitFor();
   await host.keyboard.press('Control+z');
-  await ann.locator('#me').getByText('Ann · Player 1 · $0', { exact: true }).waitFor();
+  await ann
+    .locator('#me')
+    .getByText(/^Ann · Player 1 · \$0( · .+ of \d+)?$/)
+    .waitFor();
   const keptNames = await roster.locator('input.name').evaluateAll((els) => els.map((e) => e.value));
   assert(
     (await teamsBox.isChecked()) &&
@@ -677,7 +689,10 @@ try {
     [bea, 'Bea', 'Player 2'],
     [mal, 'Mal', 'Player 1'],
   ])
-    await p.locator('#me').getByText(`${name} · ${team} · $0`, { exact: true }).waitFor();
+    await p
+      .locator('#me')
+      .getByText(new RegExp(`^${name} · ${team} · \\$0( · .+ of \\d+)?$`))
+      .waitFor();
   assert(
     (await teamsBox.isChecked()) && !(await ann.locator('main').getByText('The game is over').isVisible()),
     'Ctrl+Z in the editor of the step ▶ Play made for the room leaves it open (Ctrl+Y puts the step back): ▶ Play goes back into it with Teams on, every phone still on its team',
@@ -721,7 +736,10 @@ try {
   fans[0].w.close();
   await card.getByText('23 people on 2 of 2 teams').waitFor();
   await zoe.getByRole('button', { name: 'Join the team' }).click();
-  await zoe.locator('#me').getByText('Zoe · Player 1 · $0', { exact: true }).waitFor();
+  await zoe
+    .locator('#me')
+    .getByText(/^Zoe · Player 1 · \$0( · .+ of \d+)?$/)
+    .waitFor();
   assert(true, 'someone leaves: Join the team gets Zoe on it');
   for (const x of fans) x.w.close();
   await zoe.close();
@@ -774,7 +792,10 @@ try {
     [ann, 'Ann', 'Player 1'],
     [bea, 'Bea', 'Player 2'],
   ])
-    await p.locator('#me').getByText(`${name} · ${team} · $0`, { exact: true }).waitFor();
+    await p
+      .locator('#me')
+      .getByText(new RegExp(`^${name} · ${team} · \\$0( · .+ of \\d+)?$`))
+      .waitFor();
   assert(
     !(await ann.locator('#seats-note').isVisible()) && (await hostPanelIn(host).isVisible()),
     'Resume with my edits: the game goes on with Teams, every phone still on its team',

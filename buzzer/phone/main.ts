@@ -62,6 +62,7 @@ import {
   sheetGist,
   sheetRowText,
   sheetSummary,
+  standing,
   holderMark,
   verdictClass,
   verdictLine,
@@ -2226,11 +2227,13 @@ function keyHint(on: boolean): void {
     else b.removeAttribute(attr);
 }
 
-/** The name and score line under the buzzer (and the wager box), and whether the host is gone. */
+/** The name, score and standing line under the buzzer (and the wager box), and whether the host is gone. */
 function renderFoot(v: PhoneView, sym: string): boolean {
   const you = v.you!;
   const team = !!v.teams;
-  $('me').textContent = `${team && you.member ? `${you.member} · ` : ''}${you.name} · ${money(you.score, sym)}`;
+  // (And where they stand while the game is on, "2nd of 6": scores are on stream. Not before it starts, all at 0.)
+  const where = v.rank && v.status !== STARTS_SOON && v.status !== SETTING_UP ? ` · ${standing(v.rank)}` : '';
+  $('me').textContent = `${team && you.member ? `${you.member} · ` : ''}${you.name} · ${money(you.score, sym)}${where}`;
   drawSheet(v);
   $('leave').textContent = team ? 'Change team or name' : 'Not you? Change player';
   // (Its question, while it's asked: the lock can come or go meanwhile.)
