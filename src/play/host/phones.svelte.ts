@@ -69,6 +69,7 @@ import { clearRoom, saveRoom, type SavedRoom } from '../../lib/persist';
 import { chime } from '../../lib/chime';
 import type { RoomBuzz, RoomAnswer, RoomCardSeen, RoomPasses, RoomQueue, RoomWager } from '../../lib/roomlink';
 import type { SetBuzzSetting } from '../BuzzerOptions.svelte';
+import { roomClosed } from '../phonewords';
 import { startRollOff } from '../../lib/overlay';
 import type { Place } from '../../lib/historylabel';
 import { isColorTaken, nextFreeColor } from '../../lib/colors';
@@ -822,11 +823,17 @@ export function createPhones(host: PhonesHost) {
     const live = app.live;
     const room = phonesOn && remote.code && remote.status !== 'off' && remote.status !== 'error' ? { code: remote.code, link: roomLink(remote.code) } : null;
     // Nobody new can join (seats locked, or every seat has its phone and phones can't add players): the stage's join
-    // badge stops inviting everyone.
-    const seated = session.players.every((p) => remote.phones.some((ph) => ph.seatId === p.id));
+    // headings stop inviting everyone (phonewords.ts roomClosed).
     const closed =
       !!room &&
-      (!!session.remote?.locked || (!teamsOn(game.settings) && seated && (!game.settings.phoneJoin || session.players.length >= game.settings.maxPlayers)));
+      roomClosed({
+        locked: !!session.remote?.locked,
+        teams: teamsOn(game.settings),
+        players: session.players,
+        phones: remote.phones,
+        phoneJoin: !!game.settings.phoneJoin,
+        max: game.settings.maxPlayers,
+      });
     untrack(() => {
       if (live.room?.code !== room?.code || live.room?.link !== room?.link || !!live.room?.closed !== closed)
         live.room = room && (closed ? { ...room, closed } : room);

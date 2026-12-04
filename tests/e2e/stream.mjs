@@ -325,7 +325,7 @@ async function pastelStage() {
     e.prepend(img);
     const join = document.createElement('div');
     join.className = e.querySelector('.cover-card').className.replace('cover-card', 'cover-join');
-    join.textContent = '📱 Buzz from your phone: ABCD · buzz.example/ABCD';
+    join.textContent = '📱 Join on your phone: ABCD · buzz.example/ABCD';
     e.append(join);
     const stage = document.querySelector('.stage-box .stage').getBoundingClientRect();
     const k = stage.width / 1920;

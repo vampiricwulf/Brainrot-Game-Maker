@@ -63,6 +63,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - With teams, **⛔ Kick all** asks before taking everyone off a team ("Take everyone off Red? The 3 phones on it can’t join it again for 2 minutes."). A single ⛔ Kick still acts at once.
 - The two phone switches say what each does: **New players can ask to join from their phone** is saved with the game, **🔒 Lock seats (tonight)** is for tonight's room only (no new phones, no switching seats).
 - The start score column reads **Start score (tonight)**: start scores aren't kept with the game (each player's starting tokens still are), as the tooltips and the 👥 Players line now say.
+- The join code on the stream reads **📱 Join on your phone** while new players can join and **📱 Players’ buzzers** when they can't, the Starting soon card too (it said "Buzz from your phone" even when nobody could join).
 
 ### Fixed
 

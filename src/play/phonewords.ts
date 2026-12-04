@@ -115,3 +115,22 @@ export function buzzerGist(s: Pick<GameSettings, 'phoneJoin' | 'phoneColorsOff' 
     wait ? `${wait} s early wait` : 'no early wait',
   ].join(' · ');
 }
+
+/**
+ * Nobody new can join tonight's room: the seats are locked, or (without teams, where people join a team any time) every
+ * seat has its phone and a phone can't add a player (new players can't ask, or the game has its most players). The
+ * stage's join headings say "📱 Players’ buzzers" then, not "📱 Join on your phone", and the badge leaves out the link.
+ */
+export function roomClosed(o: {
+  locked: boolean;
+  teams: boolean;
+  players: readonly { id: string }[];
+  phones: readonly { seatId: string | null }[];
+  phoneJoin: boolean;
+  max: number;
+}): boolean {
+  if (o.locked) return true;
+  if (o.teams) return false;
+  const seated = o.players.every((p) => o.phones.some((ph) => ph.seatId === p.id));
+  return seated && (!o.phoneJoin || o.players.length >= o.max);
+}

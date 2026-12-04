@@ -820,7 +820,8 @@
           <div class="join">
             <QrCode text={live.room.link} size={240} label="QR code to join on your phone" />
             <div class="join-text">
-              <div class="join-how">📱 Buzz from your phone</div>
+              <!-- (Nobody new can join, seats locked or all taken: the players' code, not an invitation.) -->
+              <div class="join-how">{live.room.closed ? '📱 Players’ buzzers' : '📱 Join on your phone'}</div>
               <div class="join-code">{live.room.code}</div>
               <div class="join-link">{live.room.link.replace(/^https?:\/\//, '')}</div>
             </div>
@@ -1410,7 +1411,7 @@
     >
       <!-- Nobody new can join (seats locked, or all taken): it doesn't invite everyone watching, it's the players' code. -->
       {#if spot?.small}<span class="jb-code">📱 {live.room.code}</span>
-      {:else}<span class="jb-how">{live.room.closed ? '📱 Players’ buzzers' : '📱 Buzz in'}</span>
+      {:else}<span class="jb-how">{live.room.closed ? '📱 Players’ buzzers' : '📱 Join on your phone'}</span>
         <span class="jb-code">{live.room.code}</span>{/if}
       <!-- In the corner there's room for where to go, too. -->
       {#if codeSpot === 'corner' && !spot?.small && !live.room.closed}<span class="jb-link"
@@ -1451,7 +1452,7 @@
           </div>
         {:else if live.room && !stream?.hideJoinCode}
           <div class="cover-join" data-cover-join
-            >{live.room.closed ? '📱 Players’ buzzers' : '📱 Buzz from your phone'}: <b>{live.room.code}</b> · {live.room.link.replace(/^https?:\/\//, '')}</div
+            >{live.room.closed ? '📱 Players’ buzzers' : '📱 Join on your phone'}: <b>{live.room.code}</b> · {live.room.link.replace(/^https?:\/\//, '')}</div
           >
         {/if}
       </div>

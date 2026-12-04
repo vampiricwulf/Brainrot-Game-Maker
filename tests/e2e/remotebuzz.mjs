@@ -473,6 +473,17 @@ try {
   await aud.locator('[data-buzz-now]').getByText('🔔 Buzz now!').waitFor();
   assert(true, 'viewers see the buzzers open: “🔔 Buzz now!” and a light around the stage');
   assert((await aud.locator('.join-badge .jb-link').innerText()) === 'buzz.test', 'the corner’s join badge says where to go too (buzz.test), with the code');
+  // Its heading invites everyone watching, and the badge keeps inside the corner joinspot.ts keeps free for it (440×140).
+  const corner = await aud.evaluate(() => {
+    const s = document.querySelector('.stage')?.getBoundingClientRect();
+    const b = document.querySelector('.join-badge')?.getBoundingClientRect();
+    const k = s ? s.width / 1920 : 1;
+    return { how: document.querySelector('.join-badge .jb-how')?.textContent, w: b ? Math.round(b.width / k) : 0, h: b ? Math.round(b.height / k) : 0 };
+  });
+  assert(
+    corner.how === '📱 Join on your phone' && corner.w > 0 && corner.w <= 440 && corner.h <= 140,
+    `the corner’s badge reads “📱 Join on your phone” and fits the 440×140 its corner is kept for (${JSON.stringify(corner)})`,
+  );
   await say({ t: 'buzz', armId: armed.armId, seatId: seats[1].id, rank: 1, afterMs: 0 });
   await say({ t: 'queue', armId: armed.armId, queue: [{ seatId: seats[1].id, afterMs: 0 }] });
   await aud.locator('.plate').waitFor();
@@ -660,15 +671,15 @@ try {
   await playerRowsIn(page).locator('[data-phone-away]').waitFor({ state: 'detached' });
   assert(true, 'back online, the 📵 goes');
   // Seats locked (nobody new can join): the stage stops inviting everyone to buzz in.
-  await aud.locator('.join-badge', { hasText: '📱 Buzz in' }).waitFor();
+  await aud.locator('.join-badge', { hasText: '📱 Join on your phone' }).waitFor();
   await pop.getByLabel(/Lock seats/).check();
   await aud.locator('.join-badge', { hasText: '📱 Players’ buzzers' }).waitFor();
   assert(
     (await aud.locator('.join-badge .jb-link').count()) === 0,
-    'with the seats locked, the stage’s badge says “📱 Players’ buzzers” (no “Buzz in” for everyone watching)',
+    'with the seats locked, the stage’s badge says “📱 Players’ buzzers” (no “Join on your phone” for everyone watching)',
   );
   await pop.getByLabel(/Lock seats/).uncheck();
-  await aud.locator('.join-badge', { hasText: '📱 Buzz in' }).waitFor();
+  await aud.locator('.join-badge', { hasText: '📱 Join on your phone' }).waitFor();
   await page.keyboard.press('Escape');
   assert((await pop.count()) === 0, 'Esc closes the phones list (and nothing else)');
   assert((await boardIn(stageBoxIn(page)).count()) === 0, 'the clue is still open');
@@ -751,8 +762,8 @@ try {
   await page.keyboard.press('Escape');
   await stateIs((s) => s.phase === 'lobby' && !s.clue && s.lockedOut.length === 0);
   assert(true, 'back to the board: the phones go back to the lobby');
-  // Seats locked on the board: the code at the end of the score bar says “📱 Players’ buzzers” (wider than “📱 Buzz in”
-  // in most fonts), and the plates still keep clear of it.
+  // Seats locked on the board: the code at the end of the score bar says “📱 Players’ buzzers” (narrower than “📱 Join on your
+  // phone”), and the plates still keep clear of it.
   await chip.click();
   await pop.getByLabel(/Lock seats/).check();
   await aud.locator('.join-badge.on-bar', { hasText: '📱 Players’ buzzers' }).waitFor();
@@ -768,7 +779,7 @@ try {
     );
   assert(barClear, 'with the seats locked, the code on the board’s score bar reads “📱 Players’ buzzers”, and no score plate runs under it');
   await pop.getByLabel(/Lock seats/).uncheck();
-  await aud.locator('.join-badge', { hasText: '📱 Buzz in' }).waitFor();
+  await aud.locator('.join-badge', { hasText: '📱 Join on your phone' }).waitFor();
   await page.keyboard.press('Escape');
   // The answer shown before anyone opened the buzzers: ▦ Done ▶ board is next, not a 🔔 Open the buzzers that refuses.
   await boardIn(stageBoxIn(page)).locator('.tile:not(.used)').first().click();

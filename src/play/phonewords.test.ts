@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KICK_BLOCK_MS } from '../lib/buzzproto';
-import { buzzerGist, notJoined, phoneWord, waitingFor, whoJoined } from './phonewords';
+import { buzzerGist, notJoined, phoneWord, roomClosed, waitingFor, whoJoined } from './phonewords';
 
 const players = [
   { id: 'a', name: 'Ann' },
@@ -95,5 +95,26 @@ describe('the 📱 card’s folded buzzer options', () => {
   });
   it('leaves when the buzzers open to ⚖ Rules (its gist says it)', () => {
     expect(buzzerGist({ buzzArm: 'host' } as Parameters<typeof buzzerGist>[0])).not.toContain('Buzzers open');
+  });
+});
+
+describe('whether anyone new can join tonight’s room (the stage’s join headings)', () => {
+  const players = [{ id: 'a' }, { id: 'b' }];
+  const base = { locked: false, teams: false, players, phones: [{ seatId: 'a' }], phoneJoin: false, max: 6 };
+  it('a free seat: open (📱 Join on your phone), whatever the rest says', () => {
+    expect(roomClosed(base)).toBe(false);
+  });
+  it('every seat taken: closed unless new players can ask and the game has room', () => {
+    const seated = { ...base, phones: [{ seatId: 'a' }, { seatId: 'b' }, { seatId: null }] };
+    expect(roomClosed(seated)).toBe(true);
+    expect(roomClosed({ ...seated, phoneJoin: true })).toBe(false);
+    expect(roomClosed({ ...seated, phoneJoin: true, max: 2 })).toBe(true);
+  });
+  it('seats locked: closed (📱 Players’ buzzers), even with a seat free or teams', () => {
+    expect(roomClosed({ ...base, locked: true })).toBe(true);
+    expect(roomClosed({ ...base, locked: true, teams: true })).toBe(true);
+  });
+  it('teams: people join a team any time, so it stays open while not locked', () => {
+    expect(roomClosed({ ...base, teams: true, phones: [{ seatId: 'a' }, { seatId: 'b' }] })).toBe(false);
   });
 });

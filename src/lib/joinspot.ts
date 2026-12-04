@@ -16,7 +16,7 @@ export type Ink = Record<string, { y: number; h: number }>;
 const W = 1920;
 const H = 1080;
 const EDGE = 24;
-/** The badge's size: with "📱 Buzz in", the code and the link; and just "📱 CODE". */
+/** The badge's size: with "📱 Join on your phone" (or "📱 Players’ buzzers"), the code and the link; and just "📱 CODE". */
 export const BADGE_FULL = { w: 440, h: 140 };
 export const BADGE_SMALL = { w: 300, h: 76 };
 /** The order corners are tried in: the usual one first. */

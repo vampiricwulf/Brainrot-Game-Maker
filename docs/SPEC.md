@@ -2139,6 +2139,9 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   answering, the answer not shown; not a Daily Double, partner clue or ✍ clue): each player as a chip in their color,
   those who missed it (BuzzState.lockedOut) dimmed and struck through; with "When I press U" it stands in for the
   "🔔 Buzz now!" pill (the light around the stage stays). The join code keeps clear of the countdown either way.
+  Its heading, on the badge, the cover card and the Starting soon card alike, is "📱 Join on your phone" while new
+  players can join, "📱 Players’ buzzers" once they can't (seats locked, or every seat has its phone and phones can't add
+  players: phonewords.ts roomClosed); "📱 New buzzer code" stays for a room made again.
 - The Final's reveal card keeps one width for the whole Final (its longest player name's, within the stage), so its
   frame stays put from one player to the next.
 - Can be opened, closed, and reopened without losing sync. On reopen, the full state is resent.

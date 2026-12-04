@@ -444,7 +444,9 @@ Players use their phones as buzzers, Jackbox-style.
 1. On the pre-game screen's **📱 Phone buzzers** card, tick **Phone buzzers on** (and **Teams** if you want).
 2. Press **▶ Start the room**.
 3. Share the code, link or QR code. It's also on the "Starting soon" card in the audience window (in one window: 📺 Show
-   the join screen).
+   the join screen), and in a corner of the stream during the game, under **📱 Join on your phone**; once nobody new can
+   join (🔒 Lock seats, or every seat has its phone and new players can't ask), these say **📱 Players’ buzzers**
+   instead.
 
 Players open the link, tap their name and get a big BUZZ button (on a computer, `Space` buzzes). The bar by
 **Start game ▶** shows who's joined. If you allow it, new players can ask to join: **✔ Add** or **✕ No**. Pressing Start
