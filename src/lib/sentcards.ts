@@ -393,11 +393,15 @@ export function quickSlide(words: string, items: SlideElement[] = []): Slide {
 
 // ---------- Loading a save ----------
 
-/** Saved cards that aren't well-formed are dropped (never widened): a damaged save sends nothing it didn't send. */
-export function repairSentCards(session: Session): void {
-  const c = session.cards as unknown;
-  if (c === undefined) return;
+/**
+ * Saved cards out (Session.cards, or a step's OpenClue.cards) that are well-formed: one that isn't is dropped (never
+ * widened), so a damaged save sends nothing it didn't send.
+ */
+export function checkedCards(list: unknown): SentCard[] {
   const isMember = (m: unknown) => typeof m === 'object' && !!m && typeof (m as TeamMember).id === 'string' && typeof (m as TeamMember).name === 'string';
+  // (The part each played as a send went, a known one or none: a send with one this app doesn't read is dropped, never
+  // guessed from who plays what now.)
+  const PARTS: unknown[] = ['giver', 'guesser', 'other', 'solo'];
   const okTo = (to: unknown) =>
     Array.isArray(to) &&
     to.length > 0 &&
@@ -405,13 +409,9 @@ export function repairSentCards(session: Session): void {
       (t) =>
         typeof t?.seat === 'string' &&
         (t.member === undefined || isMember(t.member)) &&
-        (t.except === undefined || (Array.isArray(t.except) && t.except.every((x: unknown) => typeof x === 'string'))),
+        (t.except === undefined || (Array.isArray(t.except) && t.except.every((x: unknown) => typeof x === 'string'))) &&
+        (t.part === undefined || PARTS.includes(t.part)),
     );
-  // (The part each played as a send went, a known one or none: one that isn't read is left off, never guessed.)
-  const PARTS: unknown[] = ['giver', 'guesser', 'other', 'solo'];
-  const fixParts = (x: SentCard) => {
-    for (const t of x.to) if (t.part !== undefined && !PARTS.includes(t.part)) delete t.part;
-  };
   // (Each shape tested in the order sentSlide reads them: `{ saved, slide: 5 }` is a damaged slide, not a 🤫 Card.)
   const okContent = (x: unknown) => {
     if (typeof x !== 'object' || !x) return false;
@@ -421,17 +421,20 @@ export function repairSentCards(session: Session): void {
     return typeof k.clue === 'string' && typeof k.card === 'string';
   };
   const until = ['round', 'tile', 'host'];
-  // (A 🤝 partner clue's send: its clue's card, until that tile closes, no label, and not a deal's.)
+  // (A 🤝 partner clue's send: its clue's card and nothing else (a slide beside it would be what sentSlide shows), until
+  // that tile closes, no label, and not a deal's.)
   const okPartner = (x: SentCard) =>
     typeof x.partner === 'string' &&
     x.label === '' &&
     x.deal === undefined &&
     x.role === undefined &&
     'clue' in x.content &&
+    !('slide' in x.content) &&
+    !('saved' in x.content) &&
     x.content.clue === x.partner &&
     x.until === 'tile' &&
     x.tile === x.partner;
-  const kept = (Array.isArray(c) ? c : []).filter(
+  return (Array.isArray(list) ? list : []).filter(
     (x): x is SentCard =>
       typeof x === 'object' &&
       !!x &&
@@ -448,7 +451,13 @@ export function repairSentCards(session: Session): void {
       okTo(x.to) &&
       okContent(x.content),
   );
-  kept.forEach(fixParts);
+}
+
+/** Saved cards that aren't well-formed are dropped (never widened): a damaged save sends nothing it didn't send. */
+export function repairSentCards(session: Session): void {
+  const c = session.cards as unknown;
+  if (c === undefined) return;
+  const kept = checkedCards(c);
   if (kept.length) session.cards = kept;
   else delete session.cards;
   if (session.lastCard !== undefined && !(Number.isSafeInteger(session.lastCard) && session.lastCard > 0)) delete session.lastCard;

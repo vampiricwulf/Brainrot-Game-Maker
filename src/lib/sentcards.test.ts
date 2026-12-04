@@ -690,7 +690,7 @@ describe('🤝 a partner clue’s sends, kept with the cards out', () => {
     expect(session.cards!.map((c) => c.at)).toEqual([1000]);
   });
 
-  it('a reload keeps a well-formed one and drops one that isn’t: never a label, another tile, a wider recipient or a part it doesn’t know', () => {
+  it('a reload keeps a well-formed one and drops one that isn’t: never a label, another tile, a wider recipient, a part it doesn’t know or a slide beside its card', () => {
     const { g, session, s, card } = partner();
     sendCards(session, s, [card], 1000);
     const good = session.cards![0];
@@ -706,11 +706,13 @@ describe('🤝 a partner clue’s sends, kept with the cards out', () => {
       { ...good, id: 'x7', to: [{ seat: 'b', member: 'mZoe' }] },
       { ...good, id: 'x8', deal: 'd' },
       { ...good, id: 'x9', at: 1001, to: [{ seat: 'b', part: 'boss' }] },
+      // (Its clue's card and a slide beside it: the 🪟 card window would show the slide, which the host never sent.)
+      { ...good, id: 'x10', content: { ...good.content, slide: { background: {}, elements: [] } } },
+      { ...good, id: 'x11', content: { ...good.content, saved: 'k' } },
     ] as unknown as SentCard[];
     repairSentCards(bad);
-    expect(bad.cards!.map((x) => x.id)).toEqual([good.id, 'x9']);
-    // (A part it doesn't know is left off, never guessed.)
-    expect(bad.cards![1].to).toEqual([{ seat: 'b' }]);
+    // (A part it doesn't know drops the send, never guessed from who plays what now.)
+    expect(bad.cards!.map((x) => x.id)).toEqual([good.id]);
     // (And a plain card may never have an empty label.)
     const plain = JSON.parse(JSON.stringify(session)) as Session;
     plain.cards = [{ ...good, partner: undefined }];
