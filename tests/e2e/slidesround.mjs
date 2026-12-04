@@ -237,10 +237,28 @@ try {
     (await stageH()) === slideH && (await stage.locator('[data-slide="2"]').count()) === 1,
     `1, then 300 and Enter, gives player 1 $300 with a pop on stream, the slide and the stage’s size as they were (${slideH} → ${await stageH()} px)`,
   );
+  // On the round's last slide, with the keys on the blue button (Next: … ▶, left there or Tabbed to), a player picked
+  // and the points waiting: Enter gives them, as anywhere, never the "click to go on" hint nor a press of the button.
+  const blue = mainButton(page);
+  assert((await blue.innerText()).startsWith('Next: '), 'the round’s last slide: the blue button is Next: … ▶');
+  await blue.focus();
+  await page.keyboard.press('1');
+  await page.keyboard.press('Enter');
+  await playerRowsIn(page).nth(0).locator('.score', { hasText: '$600' }).waitFor();
+  assert((await stage.locator('[data-slide="2"]').count()) === 1, '1, Enter with the keys left on the blue button gives the points again; the slide stays');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  assert(await page.evaluate(() => !!document.activeElement?.matches('[data-next]')), 'Tab, Shift+Tab: the keys on the blue button');
+  await page.keyboard.press('1');
+  await page.keyboard.press('Enter');
+  await playerRowsIn(page).nth(0).locator('.score', { hasText: '$900' }).waitFor();
+  assert((await stage.locator('[data-slide="2"]').count()) === 1, '…and with the blue button Tabbed to, the round not left');
   // (Taken back, and nobody picked: the rest goes on as before.)
   await statusLineIn(page).click({ position: { x: 4, y: 4 } });
-  await page.keyboard.press('Control+z');
-  await playerRowsIn(page).nth(0).locator('.score', { hasText: '$0' }).waitFor();
+  for (const was of ['$600', '$300', '$0']) {
+    await page.keyboard.press('Control+z');
+    await playerRowsIn(page).nth(0).locator('.score', { hasText: was }).waitFor();
+  }
   if (await awardRowIn(page).count()) await page.keyboard.press('1');
   await awardRowIn(page).waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 1400, height: 900 });

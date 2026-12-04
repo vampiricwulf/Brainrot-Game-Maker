@@ -5938,9 +5938,11 @@
     // The blue button leaving a round (a played-out board, a slides round's last slide) goes only from a click: Space on it
     // is the keyboard's click (the browser's own) only once Tabbed to, Enter on it only says to click it, never a press.
     // (Space on it with the keys there otherwise, after a mouse click or the rescue's guess: the slide's media, below.)
+    // With players picked, Enter there gives them the points, as anywhere ("2, Enter" on a debate's last slide).
     if (!e.shiftKey && t?.matches('[data-next]') && mainNow?.clickOnly && (e.key === 'Enter' || e.key === ' ')) {
       if (e.key === 'Enter') {
         e.preventDefault();
+        if (selected.length && awardOpen(session)) return press(1);
         return hint(clickToGoOn(mainNow.verb.label));
       }
       if (t === tabbedTo) return;
