@@ -131,6 +131,7 @@ export const RENAMED: [string, string][] = [
   ['📍 Move <name> here', '📍 Put <name> here'],
   ['📍 Move <party> here', '▶ Move <party> here'],
   ['🚩 Regroup', '🤝 Regroup'],
+  ['⏭ <name> passes', '⏭ Skip <name>'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

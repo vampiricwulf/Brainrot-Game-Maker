@@ -563,18 +563,18 @@ try {
   await big(p2).getByText('BUZZ!').waitFor();
   await big(p1).getByText('BUZZ!').waitFor();
   assert(true, '↺ Reset buzzers: the locked-out phones can buzz again');
-  // ⏭ Skip: Player 1 (first in) passes with no points taken, and Player 2, next in the order, answers.
+  // ⏭ Player 1 passes: Player 1 (first in) passes with no points taken, and Player 2, next in the order, answers.
   const p1Score = await p1.locator('#me').innerText();
   await press(p1);
   await big(p1).getByText("You're answering!").waitFor();
   await press(p2);
   await big(p2).getByText("You're 2nd").waitFor();
-  await host.getByRole('button', { name: '⏭ Skip Player 1' }).click();
+  await host.getByRole('button', { name: '⏭ Player 1 passes' }).click();
   await big(p2).getByText("You're answering!").waitFor();
   await host.waitForFunction(() => [...document.querySelectorAll('.panel .p .sel[aria-pressed="true"]')].some((e) => e.textContent.includes('Player 2')));
   assert(
     (await p1.locator('#me').innerText()) === p1Score && (await small(p1).innerText()) === 'Player 2 is answering',
-    '⏭ Skip: the one answering passes with no points taken, and the next in the buzz order answers',
+    '⏭ Player 1 passes: the one answering passes with no points taken, and the next in the buzz order answers',
   );
   await host.keyboard.press('Enter');
   await p2

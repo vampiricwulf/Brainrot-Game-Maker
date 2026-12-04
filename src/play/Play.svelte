@@ -7245,7 +7245,7 @@
           {/if}
           {#if buzzing && buzz.phase === 'answering' && buzz.answering}
             <button onclick={skipAnswering} title="No points taken: they can't buzz again on this clue, and the next in the buzz order answers">
-              ⏭ Skip {playerName(session, buzz.answering)}
+              ⏭ {playerName(session, buzz.answering)} passes
             </button>
           {/if}
           {#if nextInLine}

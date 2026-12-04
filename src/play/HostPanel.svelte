@@ -2225,7 +2225,7 @@
         {#if buzzing}
           <!-- Buzzer mode: the first one in answers, the others are locked out until the buzzers open again. The buzzers'
                own things go together on a row of their own above the Amount row, one height whatever it says (the stage
-               doesn't resize as people buzz or the slides change): how they stand, who buzzed, ⏭ Skip, → Next in line,
+               doesn't resize as people buzz or the slides change): how they stand, who buzzed, ⏭ Ann passes, → Next in line,
                the order, then ↺ Reset at the end. -->
           <div class="row buzzrow" data-buzzrow>
             {#if phonesDown && !selected.length && buzz?.phase !== 'answering'}

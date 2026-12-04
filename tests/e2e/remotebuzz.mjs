@@ -545,7 +545,7 @@ try {
         const award = document.querySelector('.panel .award');
         return !!row.querySelector('[aria-label="Buzz order"]') && !!award && row.getBoundingClientRect().bottom <= award.getBoundingClientRect().top;
       }),
-    'the buzz order, who buzzed and ⏭ Skip are on the buzzers’ row, above the Amount row',
+    'the buzz order, who buzzed and ⏭ … passes are on the buzzers’ row, above the Amount row',
   );
 
   // Wrong: Player 2 is locked out, and Player 3, next in the buzz order, answers at once (the same opening: there's no
@@ -577,7 +577,7 @@ try {
   assert((await pressed())[0].includes('Player 3') && (await pressed()).length === 1, 'a phone buzzing meanwhile doesn’t take Player 3’s turn');
   // ⏭ Skip: Player 3 passes with no points taken; nobody's left in the order, so the buzzers open for the rest.
   const p3Before = (await playerRowsIn(page).locator('.score').allInnerTexts())[2];
-  await page.getByRole('button', { name: '⏭ Skip Player 3' }).click();
+  await page.getByRole('button', { name: '⏭ Player 3 passes' }).click();
   await stateIs((s, a) => s.phase === 'armed' && s.armId === a.armId + 1 && [...s.lockedOut].sort().join() === a.out, {
     armId: armed.armId,
     out: [seats[1].id, seats[2].id].sort().join(),

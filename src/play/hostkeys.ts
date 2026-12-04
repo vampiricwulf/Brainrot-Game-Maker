@@ -310,7 +310,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['O in a buzzer tie', '🏁 Roll-off: who answers (in the buzzers’ row): the tied players roll, and the order they roll in is the order they answer in'],
       [
         'Shift+Enter on the one answering',
-        'Wrong: they’re locked out of this clue and the next one who buzzed answers at once (⏭ Skip: the same, with no points taken); once nobody who buzzed is left, the buzzers open for the rest',
+        'Wrong: they’re locked out of this clue and the next one who buzzed answers at once (⏭ Ann passes: the same, with no points taken); once nobody who buzzed is left, the buzzers open for the rest',
       ],
     ],
   },
