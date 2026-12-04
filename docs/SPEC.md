@@ -859,8 +859,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    window (no audience window: the 📱 pop-up is in the host panel, on stream), with the join code hidden from the stream,
    the pop-up's top line says "••••" in place of the code (no peek: it would be on stream) and keeps 📋 Copy link
    (src/play/host/joincode.ts); with an audience window it shows the code. 📱 Free seat with the seats 🔒 locked toasts
-   for 6 s that the lock has to come off, and the chip's label says it as long ("📱 3/4 · Ann waiting, seats 🔒", phones.svelte.ts
-   lockedWait), or until the seats open. Nobody left to
+   for 6 s that the lock has to come off, and the chip's label keeps saying it ("📱 3/4 · Ann waiting, seats 🔒", phones.svelte.ts
+   lockedWait) until the seats open, a phone takes the seat or the room closes. Nobody left to
    wait for otherwise (that room gone too, phones off, their players removed): the code comes off, the cover stays. With phone
    buzzers off it says what the game uses phones for (🤝 partner cards, 🤫 cards, 🎭 deals, ✍ multiple choice) and what
    the host does without them. **✅ Before you start** (at the foot of the right column on a wide window, after the

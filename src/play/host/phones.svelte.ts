@@ -655,9 +655,10 @@ export function createPhones(host: PhonesHost) {
    * 📱 Free seat with the seats 🔒 locked: the player whose phone waits on the lock (the 📱 chip's label says so: "· Ann
    * waiting, seats 🔒"), past the toast, until the seats open, a phone takes the seat or the room closes.
    */
-  let lockedWait = $state<string | null>(null);
+  let lockedWait = $state<{ seat: string; room: string } | null>(null);
   function waitOnLock(seatId: string | null): void {
-    lockedWait = seatId;
+    // (With its room's code: another room, a new one or after leaving, never says it.)
+    lockedWait = seatId && session.remote ? { seat: seatId, room: session.remote.code } : null;
   }
 
   function kickPhone(seatId: string, free = false): void {
@@ -953,8 +954,9 @@ export function createPhones(host: PhonesHost) {
     },
     /** The player whose freed seat waits on 🔒 Lock seats, or null (once a phone is in the seat, or they're gone, nobody). */
     get lockedWait() {
-      const id = lockedWait;
-      return id && session.players.some((p) => p.id === id) && !remote.phones.some((p) => p.connected && p.seatId === id) ? id : null;
+      const w = lockedWait;
+      if (!w || session.remote?.code !== w.room) return null;
+      return session.players.some((p) => p.id === w.seat) && !remote.phones.some((p) => p.connected && p.seatId === w.seat) ? w.seat : null;
     },
     get keepRoomOpen() {
       return keepRoomOpen;
