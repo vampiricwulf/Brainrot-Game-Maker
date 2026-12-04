@@ -99,7 +99,7 @@ describe('menu key tags and the keys list', () => {
     }
   }
 
-  it('on the board, in a clue, on PARTNER UP! and in the Final’s reveals', () => {
+  it('on the board, in a clue, on PARTNER UP!, on a Daily Double’s splash and in the Final’s reveals', () => {
     const { session, host } = playing();
     for (const id of ['a', 'b', 'c']) checkMenu(playerMenu(host, id), `the board, ${id}`);
     session.currentPickerId = 'a';
@@ -126,6 +126,16 @@ describe('menu key tags and the keys list', () => {
     const spinning = { ...host, verbs: (id: string) => partnerUpVerbs(session, id, { ...act, spinning: true }) };
     expect(tagged(playerMenu(spinning, 'c')).some((l) => /^\d$/.test(l.keys))).toBe(false);
     delete session.partner;
+    // A Daily Double's splash, nobody picked yet: the number on ★ Ann picked it (DDControls'), never on Select.
+    session.dd = { stage: 'splash' };
+    expect(numberSelects(session)).toBe(false);
+    const ddVerbs = (id: string) => {
+      const i = session.players.findIndex((p) => p.id === id);
+      return [{ label: `★ ${session.players[i].name} picked it`, keys: String(i + 1), onclick: () => {} }];
+    };
+    for (const id of ['a', 'b', 'c']) checkMenu(playerMenu({ ...host, verbs: ddVerbs }, id), `a Daily Double's splash, ${id}`);
+    expect(tagged(playerMenu({ ...host, verbs: ddVerbs }, 'a')).filter((l) => l.keys === '1')).toEqual([{ label: '★ Ann picked it', keys: '1' }]);
+    session.dd = null;
     // The Final's reveals: the number on 🔦 Spotlight (not once it's on them), Enter / C and Shift+Enter / X on the spotlit.
     session.phase = 'final';
     session.finalStep = 'reveal';

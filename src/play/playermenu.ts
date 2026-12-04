@@ -203,10 +203,11 @@ function removeItem(h: PlayerMenuHost, id: string): MenuEntry {
 
 /**
  * A player's number selects them now (as the keys do): not on PARTNER UP!, where it marks who picked it, then the
- * partner, nor in the Final's reveals, where it spotlights them.
+ * partner, nor on a Daily Double's splash, where it marks who picked it (then types the wager), nor in the Final's
+ * reveals, where it spotlights them.
  */
-export function numberSelects(session: Pick<Session, 'phase' | 'partner' | 'finalStep' | 'final'>): boolean {
-  if (session.phase === 'clue' && session.partner?.stage === 'pick') return false;
+export function numberSelects(session: Pick<Session, 'phase' | 'partner' | 'dd' | 'finalStep' | 'final'>): boolean {
+  if (session.phase === 'clue' && (session.partner?.stage === 'pick' || session.dd?.stage === 'splash')) return false;
   return !(session.phase === 'final' && session.finalStep === 'reveal' && session.final);
 }
 
