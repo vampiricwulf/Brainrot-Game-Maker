@@ -42,7 +42,7 @@
   import { copyText, standingsText } from '../standings';
   import { currentClueInfo, toolOnlyClue } from '../../lib/session';
   import { liveGame } from '../../lib/tokens';
-  import { boardNow } from '../boardgame/bgops';
+  import { boardNow, setTurn } from '../boardgame/bgops';
   import { offerMenu, step, type NextAction } from './slots.svelte';
   import { stepItem, type StageItem } from './stagemenu';
   import { FLOW, VERBS } from './verbs';
@@ -146,6 +146,16 @@
   const picked = $derived(
     o?.kind === 'wheel' && o.players && o.result !== null && o.spin ? session.players.find((p) => p.id === o.segments[o.result!]?.id) : undefined,
   );
+  /** A board game's turn, where the wheel offers it (there's no picker there): whose turn it is now. */
+  const turnBs = $derived(boardNow(game, session).bs);
+  const turnOf = $derived(turnBs?.order[turnBs.turn]);
+  /** The wheel's player now has the go: the board's picker, or a board game's turn. */
+  const pickedUp = $derived(!!picked && (turnBs ? turnOf === picked.id : session.currentPickerId === picked.id));
+  /** Give the wheel's player the go: ★ the picker on a board, 🎲 their turn in a board game. */
+  function makePicked(id: string): void {
+    if (turnBs) setTurn(game, session, id);
+    else setPicker(session, id);
+  }
 
   /**
    * Who this spin was for: the player the player wheel picked, else the players tagged, else the player a 🎯 wheel
@@ -310,9 +320,13 @@
         });
       }
     }
-    if (picked && !busy && !(o.kind === 'wheel' && o.partnerFor) && session.currentPickerId !== picked.id) {
+    if (picked && !busy && !(o.kind === 'wheel' && o.partnerFor) && !pickedUp) {
       const who = picked;
-      out.push({ label: `★ Make ${who.name} the picker`, onclick: () => setPicker(session, who.id) });
+      out.push(
+        turnBs
+          ? { label: '🎲 Make it their turn', hint: `Make it ${who.name}’s turn`, onclick: () => makePicked(who.id) }
+          : { label: `★ Make ${who.name} the picker`, onclick: () => makePicked(who.id) },
+      );
     }
     if (o.kind === 'scoreboard')
       out.push({ label: '📋 Copy standings', onclick: () => copyText(standingsText(game, session), 'Standings copied: paste them in chat') });
@@ -517,18 +531,18 @@
       <div class="muted small">Editing <b>{editedExtra.name}</b>:</div>
       {#key editedExtra.key}<WheelEdit o={editedExtra} {game} {session} disabled={busy} />{/key}
     {/if}
-    <!-- (Not the partner wheel's: who it landed on is the partner clue's partner, not the board's picker.) -->
+    <!-- (Not the partner wheel's: who it landed on is the partner clue's partner, not the board's picker. In a board game
+         there's no picker: it gives them the turn.) -->
     {#if picked && !busy && !(o.kind === 'wheel' && o.partnerFor)}
       <div class="row">
-        {#if session.currentPickerId === picked.id}
-          <span class="muted small">★ {picked.name} picks the next clue.</span>
+        {#if pickedUp}
+          <span class="muted small">{turnBs ? `🎲 It’s ${picked.name}’s turn.` : `★ ${picked.name} picks the next clue.`}</span>
+        {:else if turnBs}
+          <button class="small" onclick={() => makePicked(picked.id)} title="Make it {picked.name}’s turn" data-player-id={picked.id}>
+            🎲 Make it their turn
+          </button>
         {:else}
-          <button
-            class="small"
-            onclick={() => setPicker(session, picked.id)}
-            title="Mark them as the player who picks the next clue"
-            data-player-id={picked.id}
-          >
+          <button class="small" onclick={() => makePicked(picked.id)} title="Mark them as the player who picks the next clue" data-player-id={picked.id}>
             ★ Make {picked.name} the picker
           </button>
         {/if}

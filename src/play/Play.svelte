@@ -6246,8 +6246,10 @@
         } else if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
         break;
       case 'p':
+        // A board game has no picker (its turn is whose go it is): P and Shift+P say so and set nothing.
+        if (session.phase === 'boardgame') hint('No picker in a board game: N is Next turn ▶');
         // Shift+P: ⏭ the next seat picks (as the ★ picker chip's ⏭ Pass to), as a step; P then a number: that player.
-        if (e.shiftKey) nextPickerNow();
+        else if (e.shiftKey) nextPickerNow();
         else pickerPending = true;
         break;
       case 'l':

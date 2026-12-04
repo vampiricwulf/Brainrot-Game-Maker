@@ -555,6 +555,44 @@ try {
     await page.getByRole('menu').getByRole('menuitem', { name: '🎲 Make it their turn' }).click();
   }
 
+  // A board game has no picker: P and Shift+P say N is Next turn ▶, and set nothing.
+  for (const key of ['p', 'Shift+P']) {
+    await page.keyboard.press(key);
+    assert(
+      (await toast()) === 'No picker in a board game: N is Next turn ▶' && (await page.locator('.stage .turn-banner').innerText()).includes('Player 1'),
+      `${key}: “No picker in a board game: N is Next turn ▶”, the turn stays Player 1’s (${await toast()})`,
+    );
+  }
+
+  // The 🎯 Pick a player wheel gives the turn, not a picker: 🎲 Make it their turn, or 🎲 It’s …’s turn. when it is.
+  {
+    const tools = page.locator('[data-tool-controls]');
+    await hostPanelIn(page).getByRole('button', { name: '🎡 Wheel' }).click();
+    await page.getByRole('button', { name: '🎯 Pick a player', exact: true }).click();
+    await stepButton(tools, '🎡 Spin!').click();
+    const give = tools.getByRole('button', { name: '🎲 Make it their turn' });
+    const already = tools.getByText(/^🎲 It’s Player \d’s turn\.$/);
+    await give.or(already).waitFor({ timeout: 15000 });
+    let landedOn = (await already.count()) ? (await already.innerText()).match(/Player \d/)?.[0] : undefined;
+    if (!landedOn) {
+      landedOn = (await give.getAttribute('title'))?.match(/Player \d/)?.[0];
+      await give.click();
+      await already.waitFor();
+    }
+    assert(
+      !!landedOn &&
+        (await page.locator('.stage .turn-banner').innerText()).includes(landedOn) &&
+        !(await tools.getByRole('button', { name: /★ Make .+ the picker/ }).count()),
+      `the Pick a player wheel: 🎲 Make it their turn, then “🎲 It’s ${landedOn}’s turn.” (no ★ picker)`,
+    );
+    await page.keyboard.press('Escape');
+    await stageBoxIn(page).locator('.ov').waitFor({ state: 'detached' });
+    if (landedOn !== 'Player 1') {
+      await page.locator('.stage .on-board[data-player="Player 1"]').click({ button: 'right' });
+      await page.getByRole('menu').getByRole('menuitem', { name: '🎲 Make it their turn' }).click();
+    }
+  }
+
   // Roll with D: the result fills in the steps.
   await page.keyboard.press('d');
   await page.waitForFunction(() => Number(document.querySelector('.bh input[aria-label="Steps"]')?.value) > 0, null, { timeout: 8000 });
