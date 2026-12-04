@@ -304,9 +304,12 @@ try {
   assert((await statusLineIn(page).locator('[data-next-picker]').count()) === 0, 'a round where the scorer picks next has no ⏭ in the status line');
   await page.keyboard.press('Control+z');
   await until(async () => (await statusLineIn(page).innerText()).includes('Who picks first?'), 'Ctrl+Z takes Shift+P’s picker back');
-  // 🏁 Roll-off: who picks: everyone rolls, and the winner picks.
+  // 🏁 Roll-off: who picks: everyone rolls, and the winner picks (on a board the stage says "… picks first!").
   await statusLineIn(page).getByRole('button', { name: '🏁 Roll-off: who picks' }).click();
   await stageBoxIn(page).locator('.ov').waitFor();
+  await stageBoxIn(page)
+    .getByText(/picks first!/)
+    .waitFor({ timeout: 20_000 });
   await until(async () => / picks · pick a tile/.test(await statusLineIn(page).innerText()), { timeout: 20_000, what: 'the roll’s winner picks' });
   assert(true, '🏁 Roll-off: who picks rolls for everyone, and the status line then says who picks');
   await page.keyboard.press('Escape');

@@ -1741,9 +1741,10 @@ await menuNow.getByRole('button', { name: '✎ Open & edit' }).click();
 assert((await editBox.locator('.pct').allInnerTexts()).join() === '25%,75%', '"x3" on a quick wheel line makes it three times as likely');
 await page.keyboard.press('Escape');
 
-// Roll-off: everyone rolls; the winner becomes the current picker (on a board the stage says "… picks first!").
+// Roll-off: everyone rolls; the winner becomes the current picker. (This one is at Game over, so the stage says
+// "… goes first!"; on a board it says "… picks first!": rounds.mjs.)
 await page.keyboard.press('o');
-await page.getByText(/picks first!/).waitFor({ timeout: 20000 });
+await page.getByText(/goes first!/).waitFor({ timeout: 20000 });
 const winnerName = (await page.locator('.win span').innerText()).trim();
 await page.keyboard.press('Escape');
 await page.getByRole('button', { name: '📜 Log' }).click();
