@@ -530,7 +530,8 @@ export interface PartnerRules {
  * Who a 🤫 card starts with when the host hands the cards out: a part, both, every player but the two, or nobody. On any
  * other tile (partner-clues spec §11, §12.2): 'picker' (whoever picked it; a Daily Double's player), 'others' (everyone
  * but them) or 'nobody'. On a Final (FinalRound.cards): 'playing' (everyone playing it: its wager screen's ticks) or
- * 'nobody'.
+ * 'nobody'. On a question pop-up: 'picker' (whoever set it off), 'playing' (everyone) or 'nobody'; on the tiebreaker,
+ * 'playing' (the tied players) or 'nobody'.
  */
 export type CardGoesTo = PartnerRole | 'both' | 'others' | 'nobody' | 'picker' | 'playing';
 
@@ -710,7 +711,7 @@ export interface QuestionParts {
  * The tiebreaker clue: like a board clue's slides (more question slides after the first, then the answer), with a
  * question's ⏱️, ✍ and choices. No 🎁: it gives no points.
  */
-export interface Tiebreaker extends Pick<QuestionParts, 'extraSlides' | 'hostNotes' | 'timerSeconds' | 'everyone' | 'choices'> {
+export interface Tiebreaker extends Pick<QuestionParts, 'extraSlides' | 'hostNotes' | 'timerSeconds' | 'everyone' | 'choices' | 'cards'> {
   questionSlide: Slide;
   answerSlide: Slide;
 }
@@ -1289,12 +1290,18 @@ export interface SentCard {
   /** What was on it when it went (cardHash): a card made in the editor and changed since is off the phones until ↻ Send again. */
   hash: string;
   /**
-   * How long it lasts: until the round ends (`round`: that round's id), until its tile closes (`tile`: the clue's id), or
-   * until the host takes it back.
+   * How long it lasts: until the round ends (`round`: that round's id), until its tile closes (`tile`: the clue's id),
+   * until its question pop-up is put away (`ask`: Session.asked's id, that firing), until ↩ Back to results from the
+   * tiebreaker (`tb`: that play's tag, tbTag), or until the host takes it back. A pop-up's and the tiebreaker's cards go
+   * as a copy (`content.slide`), with `card`: the Question's card it is.
    */
-  until: 'round' | 'tile' | 'host';
+  until: 'round' | 'tile' | 'host' | 'ask' | 'tb';
   round?: Id;
   tile?: Id;
+  ask?: Id;
+  tb?: string;
+  /** A question pop-up's or the tiebreaker's card it copies (its id on the Question): its panel finds its send by it. */
+  card?: Id;
   /** A 🎭 deal's card for one player (the deal's id): the deal's own row lists it, never the list of cards out. */
   deal?: Id;
   /** A deal's part ("You're the Spy"): the card's top line, under Tap to see on a phone (buzz.ts sessionCards). */
@@ -1433,6 +1440,11 @@ export interface AskedQuestion {
   value?: number;
   /** Who answers: whoever set it off (left out: everyone). */
   who?: Id[];
+  /**
+   * Whoever set it off (the lander, the clicker, the spin's tagged player), kept when its Question has 🤫 cards: a card
+   * whose Goes to is 'picker' starts with them.
+   */
+  setOff?: Id[];
   /** The board-game turn it came up on (Enter judges it on that turn only). */
   turn?: string;
   /** Its question slide on screen (0 or left out: the first). */
@@ -3295,6 +3307,7 @@ function repairGame(g: Game): void {
       g.tiebreaker.questionSlide = repairSlide(g.tiebreaker.questionSlide);
       g.tiebreaker.answerSlide = repairSlide(g.tiebreaker.answerSlide);
       repairQuestionParts(g.tiebreaker, ids);
+      repairCards(g.tiebreaker, TB_CARD_TO, ids);
     }
   }
   // A 🗜 phone copy is a stored file of another file in the game that isn't a copy itself, one per file: any other
@@ -3465,6 +3478,8 @@ function repairSoundCues(g: Game, ids: Set<Id>): void {
 
 /** Who a pop-up question's 🤫 card can go to: whoever set it off ('picker'), everyone answering ('playing'), nobody. */
 export const ASK_CARD_TO = new Set<unknown>(['picker', 'playing', 'nobody'] satisfies CardGoesTo[]);
+/** Who the tiebreaker's 🤫 card can go to: the tied players ('playing') or nobody yet. */
+export const TB_CARD_TO = new Set<unknown>(['playing', 'nobody'] satisfies CardGoesTo[]);
 
 /**
  * A Question's parts as saved, on the tiebreaker and an "❓ Ask a question" button, with a tile's own rules: its slides

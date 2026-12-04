@@ -126,6 +126,8 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
     const qs = questionSlides(game.tiebreaker);
     qs.forEach((slide, i) => out.push({ slide, where: qs.length > 1 ? `Tiebreaker (question ${i + 1})` : 'Tiebreaker (question)' }));
     out.push({ slide: game.tiebreaker.answerSlide, where: 'Tiebreaker (answer)' });
+    // Its 🤫 cards. (Without them, 🖼️ Media's Delete unused would delete the cards' pictures.)
+    cardSlides(game.tiebreaker).forEach((slide, j) => out.push({ slide, where: `Tiebreaker (${clueCardWords(slide, j)})` }));
   }
   return out;
 }
@@ -176,7 +178,11 @@ export function coveredItems(game: Game): CoveredItem[] {
 export function allCardSlides(game: Game): SlideRef[] {
   const out: SlideRef[] = [];
   const sent = (actions: Action[] | undefined, where: string) => {
-    for (const a of actions ?? []) if (a.do === 'card') out.push({ slide: a.slide, where });
+    for (const a of actions ?? []) {
+      if (a.do === 'card') out.push({ slide: a.slide, where });
+      // (An "❓ Ask a question" button's Question's own cards.)
+      if (a.do === 'question') (a.cards ?? []).forEach((slide, j) => out.push({ slide, where: `${where} (question, ${clueCardWords(slide, j)})` }));
+    }
   };
   game.rounds.forEach((r, ri) => {
     if (isBoard(r))
@@ -198,6 +204,7 @@ export function allCardSlides(game: Game): SlideRef[] {
   for (const f of game.statFields ?? []) sent(f.onUse, `Token: ${f.name}`);
   for (const d of game.deals ?? []) d.parts.forEach((p, i) => out.push({ slide: p.card, where: `Deal: ${d.name} (${p.name.trim() || `part ${i + 1}`})` }));
   (game.cards ?? []).forEach((c, i) => out.push({ slide: c, where: `Card: ${savedCardName(c, i)}` }));
+  if (game.tiebreaker) cardSlides(game.tiebreaker).forEach((slide, j) => out.push({ slide, where: `Tiebreaker (${clueCardWords(slide, j)})` }));
   return out;
 }
 

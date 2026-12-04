@@ -472,6 +472,8 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       const r = game.rounds[session.currentRound];
       const bs = ctx.bs ?? (r?.mode === 'boardgame' ? session.boardgames?.[r.id] : undefined);
       const who = a.answers === 'trigger' ? cardTargets(ctx, 'trigger') : [];
+      // (Whoever set it off, for its 🤫 cards' Goes to: kept only when it has some.)
+      const setOff = a.cards?.length ? cardTargets(ctx, 'trigger') : [];
       const { id: _id, do: _do, question, answer, value, answers: _who, ...parts } = JSON.parse(JSON.stringify(a)) as typeof a;
       const askId = newId();
       logged(
@@ -489,6 +491,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
             q: { questionSlide: question, answerSlide: answer, ...parts },
             ...(typeof value === 'number' ? { value } : {}),
             ...(who.length ? { who } : {}),
+            ...(setOff.length ? { setOff } : {}),
             ...(bs ? { turn: turnKey(session.currentRound, bs) } : {}),
           };
         },

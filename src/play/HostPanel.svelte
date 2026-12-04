@@ -2140,6 +2140,10 @@
         worth={formatPoints(Math.abs(amount ?? a.value ?? 0), sym)}
         loses={missFree ? formatPoints(0, sym) : ''}
       />
+    {/if}
+    <!-- A question pop-up's own 🤫 cards (its Question's): sent only by a press, until it's put away. -->
+    {#if popQ?.q.cards?.length && !app.live.overlay}
+      {#key popQ.id}<TileCards {game} {session} asked={popQ} ontakeback={oncardtakeback} />{/key}
     {/if}{/snippet}
 
   <div class="act">
@@ -2414,6 +2418,10 @@
             worth={formatPoints(0, sym)}
           />
         </div>
+      {/if}
+      <!-- The tiebreaker's own 🤫 cards: to the tied players only, sent only by a press, until ↩ Back to results. -->
+      {#if session.phase === 'tiebreaker' && tbTied.length >= 2 && game.tiebreaker?.cards?.length}
+        {#key tbTag(session)}<TileCards {game} {session} tied={tbTied.map((p) => p.id)} ontakeback={oncardtakeback} />{/key}
       {/if}
       <!-- (Phone buzzers on the tiebreaker: the tied players' buzzers, under Who won?, whether or not ± Points… is open.) -->
       {#if buzzing && session.phase === 'tiebreaker' && !showAward}{@render buzzRow()}{/if}

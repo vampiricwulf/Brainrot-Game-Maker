@@ -290,6 +290,25 @@ export const TILE_GOES_TO: CardGoesTo[] = ['picker', 'others', 'nobody'];
 /** A Final's card (FinalRound.cards): who it can start with. */
 export const FINAL_GOES_TO: CardGoesTo[] = ['playing', 'nobody'];
 
+/** A question pop-up's card (an "❓ Ask a question" button's Question): who it can start with. */
+export const ASK_GOES_TO: CardGoesTo[] = ['picker', 'playing', 'nobody'];
+
+/** The tiebreaker's card: who it can start with (the tied players only, either way). */
+export const TB_GOES_TO: CardGoesTo[] = ['playing', 'nobody'];
+
+/** Who a question pop-up's card starts with, in words; `long` false: just who. */
+export function askGoesToLabel(to: CardGoesTo, long = true): string {
+  if (to === 'picker') return long ? 'whoever set it off (the lander, the clicker, the spin’s player)' : 'whoever set it off';
+  if (to === 'playing') return long ? 'everyone playing' : 'everyone';
+  return long ? 'nobody (I’ll choose when playing)' : 'nobody';
+}
+
+/** Who the tiebreaker's card starts with, in words; `long` false: just who. */
+export function tbGoesToLabel(to: CardGoesTo, long = true): string {
+  if (to === 'playing') return long ? 'the tied players (only they can get it)' : 'the tied players';
+  return long ? 'nobody (I’ll choose one of the tied players when playing)' : 'nobody';
+}
+
 /**
  * Who a Final's card starts with, in words: "everyone playing it (ticked on the wager screen)", "nobody (I’ll choose when
  * playing)"; `long` false: just who ("everyone playing", "nobody").

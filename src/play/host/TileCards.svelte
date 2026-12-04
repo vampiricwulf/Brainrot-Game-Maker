@@ -7,7 +7,8 @@
   window open for one of them.
   Nothing goes until the host presses, and the tile or the Final plays as it always does. A tile's card sent here lasts
   until the tile closes; a Final's until the Final ends, and starts with everyone playing it (it follows the ticks until
-  its chips are touched). In one window this panel is on stream: it names and counts a card (its name is the host's,
+  its chips are touched). A question pop-up's cards (`asked`: its Goes to, whoever set it off or everyone) go as a copy
+  and last until it's put away; the tiebreaker's (`tied`) go to the tied players only, until ↩ Back to results. In one window this panel is on stream: it names and counts a card (its name is the host's,
   "Card 2" when it has none), never says what's on it, nor names its pictures.
 -->
 <script lang="ts">
@@ -26,17 +27,18 @@
     type CardTo,
     type Clue,
     type ClueCard,
+    type AskedQuestion,
     type FinalRound,
     type Game,
     type Id,
     type SentCard,
     type Session,
   } from '../../lib/model';
-  import { cardCopyText, cardSummary, finalGoesToLabel, tileGoesToLabel } from '../../lib/partner';
+  import { askGoesToLabel, cardCopyText, cardSummary, finalGoesToLabel, tbGoesToLabel, tileGoesToLabel } from '../../lib/partner';
   import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
-  import { cardsOut, finalRecipients, sendCard, sendCardAgain, sentToText, tileRecipients, wireId, type CardHolder } from '../../lib/sentcards';
-  import { clueName } from '../../lib/session';
+  import { askRecipients, cardsOut, finalRecipients, sendCard, sendCardAgain, sentToText, tbRecipients, tileRecipients, wireId } from '../../lib/sentcards';
+  import { clueName, tbTag } from '../../lib/session';
   import { copyText } from '../standings';
   import { canCopyPicture, copyCardPicture, hasPicture } from './cardcopy';
   import { leftLine, sentLine, slowKinds, slowLine } from './cardrow';
@@ -49,6 +51,8 @@
     session,
     clue,
     final,
+    asked,
+    tied,
     ontakeback,
     ring = null,
   }: {
@@ -58,17 +62,27 @@
     clue?: Clue;
     /** The Final being played: its cards (FinalControls, from the wagers to the last reveal). */
     final?: FinalRound;
+    /** A question pop-up up: its Question's cards (as it was asked). */
+    asked?: AskedQuestion;
+    /** The tiebreaker: the tied players (its cards go to them only). */
+    tied?: Id[];
     /** ↩ Take back: the card goes from every phone it was sent to. */
     ontakeback: (id: Id) => void;
     /** The box button that wears the ring ('card:<id>': that card's 📤 Send is due before 👁 Reveal answer). */
     ring?: string | null;
   } = $props();
 
-  /** Whose cards: the tile's or the Final's (exactly one is given). */
-  const holder = $derived<CardHolder>((final ?? clue)!);
-  const cards = $derived(cardSlides(holder));
-  const until = $derived<'tile' | 'round'>(final ? 'round' : 'tile');
-  const lasts = $derived(final ? 'until the Final ends' : 'until the tile closes');
+  /** Whose cards: the tile's, the Final's, a pop-up's or the tiebreaker's (exactly one is given): its id here. */
+  const holderId = $derived(final ? final.id : asked ? `ask:${asked.id}` : tied ? tbTag(session) : clue!.id);
+  const cards = $derived(final ? cardSlides(final) : asked ? (asked.q.cards ?? []) : tied ? (game.tiebreaker?.cards ?? []) : cardSlides(clue!));
+  /** A pop-up's or the tiebreaker's: each card goes as a copy (`card`: its id on the Question). */
+  const copied = $derived(!!asked || !!tied);
+  const until = $derived<SentCard['until']>(final ? 'round' : asked ? 'ask' : tied ? 'tb' : 'tile');
+  const lasts = $derived(
+    final ? 'until the Final ends' : asked ? 'until the question is put away' : tied ? 'until ↩ Back to results' : 'until the tile closes',
+  );
+  /** Who can get one: on the tiebreaker the tied players only. */
+  const chipPlayers = $derived(tied ? session.players.filter((p) => tied.includes(p.id)) : session.players);
   /**
    * During a Final's wagers, and its question while phones take answers, a card sits above the wager or answer box on
    * the phone: more than one or two push the box down, past the bottom of the screen.
@@ -86,22 +100,30 @@
   /** An older buzzer server: no cards on phones, the host copies them. */
   const older = $derived(room && remote.status === 'online' && !roomHasCards());
   const phones = $derived(new Set(app.live.phones ?? []));
-  const where = $derived(final ? finalName(final) : session.currentClue ? clueName(game, session.currentClue) : '');
+  const where = $derived(
+    final ? finalName(final) : asked ? asked.from : tied ? 'the tiebreaker' : session.currentClue ? clueName(game, session.currentClue) : '',
+  );
   const can = $derived(phoneCan(session));
 
   /** Who a card starts with: its Goes to on the tile, or on a Final everyone playing it (the wager screen's ticks, now). */
-  const starts = (card: ClueCard): CardTo[] => (final ? finalRecipients(session, card) : tileRecipients(session, card));
+  const starts = (card: ClueCard): CardTo[] =>
+    final ? finalRecipients(session, card) : asked ? askRecipients(session, card) : tied ? tbRecipients(session, tied, card) : tileRecipients(session, card);
   /** Its Goes to in words. */
-  const startsWith = (to: CardGoesTo): string => (final ? finalGoesToLabel(to) : tileGoesToLabel(clue!.type, to));
+  const startsWith = (to: CardGoesTo): string =>
+    final ? finalGoesToLabel(to) : asked ? askGoesToLabel(to) : tied ? tbGoesToLabel(to) : tileGoesToLabel(clue!.type, to);
   /**
    * Who a card goes to: who the host chose (the chips), else its Goes to. Kept in tilecardpicks.svelte.ts, so the
    * check before going on knows it with the controls hidden too.
    */
-  const recipients = (card: ClueCard): CardTo[] => recipientsOf(session, holder.id, card, () => starts(card));
-  const toggle = (card: ClueCard, id: Id): void => toggleRecipient(holder.id, card, recipients(card), id);
+  const recipients = (card: ClueCard): CardTo[] => recipientsOf(session, holderId, card, () => starts(card)).filter((t) => !tied || tied.includes(t.seat));
+  const toggle = (card: ClueCard, id: Id): void => toggleRecipient(holderId, card, recipients(card), id);
   /** The card's latest send that's out now (from here, or 🤫 Send a card…). */
   const sentOf = (card: ClueCard): SentCard | undefined =>
-    [...cardsOut(game, session)].reverse().find((c) => !c.partner && 'clue' in c.content && c.content.clue === holder.id && c.content.card === card.id);
+    [...cardsOut(game, session)]
+      .reverse()
+      .find((c) =>
+        copied ? c.until === until && c.card === card.id : !c.partner && 'clue' in c.content && c.content.clue === holderId && c.content.card === card.id,
+      );
 
   /** Phones get cards, and the buzzer room has all it takes: ↩ Take one back first (the 🪟 card window has no limit). */
   const full = $derived(cardsOn && roomCardsFull(game, session));
@@ -114,7 +136,9 @@
   function send(card: ClueCard, i: number, to = recipients(card)): void {
     const over = cardsOn && roomCardsFull(game, session);
     if (over) return toast(cardsFullText(game, session), 4000);
-    const c = sendCard(game, session, { to, content: { clue: holder.id, card: card.id }, until }, Date.now(), over);
+    // (A copy of what's on it: never its name, Goes to or line, which phones never get.)
+    const content: SentCard['content'] = copied ? { slide: { background: card.background, elements: card.elements } } : { clue: holderId, card: card.id };
+    const c = sendCard(game, session, { to, content, until, ...(copied ? { card: card.id } : {}) }, Date.now(), over);
     if (!c) return toast(`Choose who gets ${clueCardWords(card, i)} first`);
     announce(`${clueCardWords(card, i, true)} ${cardsOn ? 'sent to' : 'shown in the 🪟 card window to'} ${sentToText(session, c.to, teams)}`);
   }
@@ -163,11 +187,23 @@
   </button>
 {/snippet}
 
-<div class="tilecards" data-tile-cards={final ? undefined : true} data-final-cards={final ? true : undefined}>
+<div
+  class="tilecards"
+  data-tile-cards={final || copied ? undefined : true}
+  data-final-cards={final ? true : undefined}
+  data-ask-cards={asked ? true : undefined}
+  data-tb-cards={tied ? true : undefined}
+>
   <div class="row">
     {#if final}
       <b>🤫 This Final’s cards</b>
       <span class="muted small">only who you send one to sees it, until the Final ends</span>
+    {:else if asked}
+      <b>🤫 This question’s cards</b>
+      <span class="muted small">only who you send one to sees it, until the question is put away</span>
+    {:else if tied}
+      <b>🤫 The tiebreaker’s cards</b>
+      <span class="muted small">only the tied players can get one, until ↩ Back to results</span>
     {:else}
       <b>🤫 This tile’s cards</b>
       <span class="muted small">only who you send one to sees it; the tile plays as usual</span>
@@ -202,7 +238,7 @@
           >· {cardsOn || state.warn ? state.text : 'in the 🪟 card window'} · listed as {out.label}</span
         >
       {:else}
-        {#each session.players as p (p.id)}
+        {#each chipPlayers as p (p.id)}
           {@render chip(
             card,
             i,

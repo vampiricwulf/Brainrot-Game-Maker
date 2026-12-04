@@ -23,6 +23,7 @@ import {
 import { addCard, cardHash, sendCards, sendChanges, setCardName, setPartner, setPartnerGame, setRecipients } from './partner';
 import { hostCards, hostState, buzzIdle, newBuzz, phoneStatus, roomCardCount, roomCardsFull, sessionCards } from './buzz';
 import {
+  askRecipients,
   cardsOut,
   cleanTo,
   dropOverCards,
@@ -39,6 +40,7 @@ import {
   sentState,
   sentToText,
   takeBackCard,
+  tbRecipients,
   tileCard,
   tileRecipients,
 } from './sentcards';
@@ -459,6 +461,83 @@ describe('how long a card lasts', () => {
     const junk = { cards: 'junk' } as unknown as Session;
     repairSentCards(junk);
     expect(junk.cards).toBeUndefined();
+  });
+});
+
+describe('a question pop-up’s and the tiebreaker’s own cards', () => {
+  /** A pop-up up in the round being played: Ann set it off; its Question has one card. */
+  const ask = (session: Session, id = 'p1'): void => {
+    session.asked = {
+      id,
+      at: 1,
+      round: session.currentRound,
+      from: 'Riddle cat',
+      q: { questionSlide: quickSlide('Q'), answerSlide: quickSlide('A'), cards: [{ id: 'k1', to: 'picker', ...quickSlide('HINT') }] },
+      setOff: ['a'],
+    };
+  };
+
+  it('a pop-up’s: start with whoever set it off, everyone, or nobody; only players still in', () => {
+    const { session } = setup();
+    ask(session);
+    expect(askRecipients(session, { to: 'picker' })).toEqual([{ seat: 'a' }]);
+    expect(askRecipients(session, { to: 'playing' })).toEqual([{ seat: 'a' }, { seat: 'b' }, { seat: 'c' }]);
+    expect(askRecipients(session, { to: 'nobody' })).toEqual([]);
+    // (Put away: nobody set it off.)
+    session.asked = null;
+    expect(askRecipients(session, { to: 'picker' })).toEqual([]);
+  });
+
+  it('a pop-up’s card lasts until it’s put away, and never reaches another firing of it', () => {
+    const { g, session } = setup();
+    expect(sendCard(g, session, { to: [{ seat: 'a' }], content: { slide: quickSlide('HINT') }, until: 'ask', card: 'k1' })).toBeNull();
+    ask(session);
+    const c = sendCard(g, session, { to: [{ seat: 'a' }], content: { slide: quickSlide('HINT') }, until: 'ask', card: 'k1' }, 1000)!;
+    expect(c).toMatchObject({ until: 'ask', ask: 'p1', card: 'k1', label: 'Card 1' });
+    expect(cardsOut(g, session).map((x) => x.id)).toEqual([c.id]);
+    expect(told(g, session)).toContain('HINT');
+    // (Fired again: a new firing, its own cards.)
+    ask(session, 'p2');
+    expect(cardsOut(g, session)).toEqual([]);
+    // (Put away: off the phones, and gone from the list.)
+    ask(session);
+    expect(cardsOut(g, session)).toHaveLength(1);
+    session.asked = null;
+    expect(cardsOut(g, session)).toEqual([]);
+    dropOverCards(g, session);
+    expect(session.cards).toBeUndefined();
+    expect(told(g, session)).not.toContain('HINT');
+  });
+
+  it('the tiebreaker’s: the tied players only; lasts until ↩ Back to results, and a new play of it starts afresh', () => {
+    const { g, session } = setup();
+    expect(tbRecipients(session, ['a', 'c'], { to: 'playing' })).toEqual([{ seat: 'a' }, { seat: 'c' }]);
+    expect(tbRecipients(session, ['a', 'c'], { to: 'nobody' })).toEqual([]);
+    const send = () => sendCard(g, session, { to: [{ seat: 'a' }, { seat: 'c' }], content: { slide: quickSlide('TB-HINT') }, until: 'tb', card: 'k1' }, 1000);
+    expect(send()).toBeNull();
+    session.phase = 'tiebreaker';
+    session.tbAt = 5;
+    const c = send()!;
+    expect(c).toMatchObject({ until: 'tb', tb: 'tb:5', card: 'k1' });
+    expect(cardsOut(g, session).map((x) => x.id)).toEqual([c.id]);
+    session.tbAt = 6;
+    expect(cardsOut(g, session)).toEqual([]);
+    session.tbAt = 5;
+    session.phase = 'end';
+    expect(cardsOut(g, session)).toEqual([]);
+  });
+
+  it('a reload keeps them by their firing’s id or the tiebreaker’s tag; one without it is dropped', () => {
+    const { g, session } = setup();
+    ask(session);
+    sendCard(g, session, { to: [{ seat: 'a' }], content: { slide: quickSlide('HINT') }, until: 'ask', card: 'k1' }, 1000);
+    const saved: Session = JSON.parse(JSON.stringify(session));
+    migrateSession(saved, g);
+    expect(saved.cards).toHaveLength(1);
+    const good = saved.cards![0];
+    saved.cards = [good, { ...good, id: 'x1', ask: undefined }, { ...good, id: 'x2', until: 'tb' }, { ...good, id: 'x3', card: 5 }] as unknown as SentCard[];
+    repairSentCards(saved);
+    expect(saved.cards!.map((x) => x.id)).toEqual([good.id]);
   });
 });
 

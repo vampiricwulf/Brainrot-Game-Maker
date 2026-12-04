@@ -29,7 +29,7 @@
   import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
   import { outRows, sendCardAgain, sentSlide, sentToText, tileCard, wireId, type CardHolder, type OutRow } from '../../lib/sentcards';
-  import { clueName, findClueRef } from '../../lib/session';
+  import { askedUp, clueName, findClueRef } from '../../lib/session';
   import { copyText } from '../standings';
   import { canCopyPicture, copyCardPicture, hasPicture } from './cardcopy';
   import { leftLine, outRowLine, slowKinds, slowLine } from './cardrow';
@@ -93,7 +93,21 @@
    * before it took cards took them past that.
    */
   const leftOff = $derived(cardsOn ? cardsLeftOffSends(game, session) : new Set<string>());
-  const LASTS: Record<SentCard['until'], string> = { round: 'until the round ends', tile: 'until the tile closes', host: 'until you take it back' };
+  const LASTS: Record<SentCard['until'], string> = {
+    round: 'until the round ends',
+    tile: 'until the tile closes',
+    host: 'until you take it back',
+    ask: 'until the question is put away',
+    tb: 'until ↩ Back to results',
+  };
+  /** A question pop-up's or the tiebreaker's card out: the question's name and the card's ("Riddle cat · Card 1"). */
+  const questionFrom = (c: SentCard): string => {
+    const a = c.until === 'ask' ? askedUp(session) : null;
+    const list = c.until === 'tb' ? (game.tiebreaker?.cards ?? []) : a && a.id === c.ask ? (a.q.cards ?? []) : [];
+    const i = list.findIndex((x) => x.id === c.card);
+    const where = c.until === 'tb' ? 'Tiebreaker' : (a?.from ?? '');
+    return i < 0 ? where : `${where} · ${clueCardName(list[i], i)}`;
+  };
   /** How long a card lasts, in words: one that lasts a Final's round lasts "until the Final ends" (it names no card). */
   const lastsOf = (c: SentCard): string =>
     c.until === 'round' && isFinal(game.rounds.find((r) => r.id === c.round)) ? 'until the Final ends' : LASTS[c.until];
@@ -198,6 +212,10 @@
       {@const id = c.content.saved}
       {@const i = game.cards?.findIndex((x) => x.id === id) ?? -1}
       {#if i >= 0}<span class="muted small" data-card-from>· 🤫 {savedCardName(game.cards![i], i)}</span>{/if}
+    {:else if dual && (c.until === 'ask' || c.until === 'tb')}
+      <!-- (Two windows only, as a tile's: its question's name and the card's.) -->
+      {@const from = questionFrom(c)}
+      {#if from}<span class="muted small" data-card-from>· {from}</span>{/if}
     {:else if dual && 'clue' in c.content}
       <!-- (Two windows only: in one, a card's name next to who got it would be on stream.) -->
       {@const t = tileCard(game, c.content.clue, c.content.card)}

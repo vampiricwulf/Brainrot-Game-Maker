@@ -430,7 +430,7 @@
   /** Phones get cards, and the buzzer room has all it takes: ↩ Take one back first (the 🪟 card window has no limit). */
   const full = $derived(cardsOn && roomCardsFull(game, session));
   /** How long a card lasts, the shortest first (a tile closes before its round ends). */
-  const LASTS_RANK: Record<SentCard['until'], number> = { tile: 0, round: 1, host: 2 };
+  const LASTS_RANK: Record<SentCard['until'], number> = { ask: 0, tb: 0, tile: 0, round: 1, host: 2 };
   /**
    * The card picked, made in the editor, already out to exactly these players for as long or longer: a second 📤 Send
    * would put it on their phones twice. (One out for less long, a tile's card sent from its panel until the tile closes,

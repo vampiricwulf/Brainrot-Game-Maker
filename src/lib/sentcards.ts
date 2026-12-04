@@ -33,6 +33,7 @@ import {
   type TeamMember,
 } from './model';
 import { cardHash, cardId, toKey } from './partner';
+import { askedUp, tbTag } from './session';
 
 /** A card's id on the wire: `sc:<id>:<when>`. ↻ Send again gives it a new when: a new card for the room's late rule. */
 export const sentCardId = (c: Pick<SentCard, 'id' | 'at'>): string => `sc:${c.id}:${c.at}`;
@@ -164,20 +165,32 @@ function tileNow(game: Pick<Game, 'rounds'>, session: Pick<Session, 'currentClue
   return r && r.mode === 'board' ? r.categories[ref!.cat]?.clues[ref!.row]?.id : undefined;
 }
 
+/** What says how long a card lasts, of the session: the round, the open tile, a pop-up question up, the tiebreaker. */
+type LastSession = Pick<Session, 'currentRound' | 'phase' | 'currentClue' | 'partner'> & Partial<Pick<Session, 'asked' | 'tbAt'>>;
+
+/** The question pop-up up now (its firing's id), if any. */
+export const askNow = (session: LastSession): Id | undefined => askedUp({ asked: session.asked, currentRound: session.currentRound })?.id;
+
+/** The tiebreaker being played now (its tag, tbTag), if any. */
+export const tbNow = (session: LastSession): string | undefined => (session.phase === 'tiebreaker' ? tbTag(session) : undefined);
+
 /**
- * Whether a card is still out: its round is on, its tile is open, or it lasts until taken back; and it still exists. A
- * 🤝 partner clue's send is out only while that clue is open as one (its partner state there).
+ * Whether a card is still out: its round is on, its tile is open, its question pop-up is up, its tiebreaker is on, or
+ * it lasts until taken back; and it still exists. A 🤝 partner clue's send is out only while that clue is open as one
+ * (its partner state there).
  */
-function stillOut(game: CardGame, session: Pick<Session, 'currentRound' | 'phase' | 'currentClue' | 'partner'>, c: SentCard): boolean {
+function stillOut(game: CardGame, session: LastSession, c: SentCard): boolean {
   if (c.partner !== undefined && !(session.phase === 'clue' && session.partner?.clue === c.partner && tileNow(game, session) === c.partner)) return false;
   if (!sentSlide(game, c)) return false;
   if (c.until === 'round') return !!c.round && c.round === roundNow(game, session);
   if (c.until === 'tile') return !!c.tile && c.tile === tileNow(game, session);
+  if (c.until === 'ask') return !!c.ask && c.ask === askNow(session);
+  if (c.until === 'tb') return !!c.tb && c.tb === tbNow(session);
   return true;
 }
 
 /** What reading the cards out needs of the session. */
-type OutSession = Pick<Session, 'cards' | 'currentRound' | 'phase' | 'currentClue' | 'players' | 'partner'>;
+type OutSession = LastSession & Pick<Session, 'cards' | 'players'>;
 
 /**
  * The cards out now, in the order sent (what the buzzer room gets, a 🎭 deal's cards included), each to its players
@@ -197,7 +210,7 @@ export function cardsOut(game: CardGame, session: OutSession): SentCard[] {
  * The cards still out, whoever they're for: one held for players taken out too (they keep their place on it while
  * they're gone, and ↩ Take back takes it as well).
  */
-export function cardsHeld(game: CardGame, session: Pick<Session, 'cards' | 'currentRound' | 'phase' | 'currentClue' | 'partner'>): SentCard[] {
+export function cardsHeld(game: CardGame, session: LastSession & Pick<Session, 'cards'>): SentCard[] {
   return (session.cards ?? []).filter((c) => stillOut(game, session, c));
 }
 
@@ -258,8 +271,13 @@ export interface CardToSend {
    * (its slide: a copy is kept).
    */
   content: SentCard['content'];
-  /** How long it lasts: until this round ends, until the open tile closes, or until taken back. */
+  /**
+   * How long it lasts: until this round ends, until the open tile closes, until the question pop-up up is put away,
+   * until ↩ Back to results from the tiebreaker, or until taken back.
+   */
   until: SentCard['until'];
+  /** A question pop-up's or the tiebreaker's card (its content a copy): its id on the Question. */
+  card?: Id;
 }
 
 /**
@@ -280,7 +298,9 @@ export function sendCard(game: CardGame, session: Session, card: CardToSend, now
   if (!to.length || !slide) return null;
   const round = card.until === 'round' ? roundNow(game, session) : undefined;
   const tile = card.until === 'tile' ? tileNow(game, session) : undefined;
-  if ((card.until === 'round' && !round) || (card.until === 'tile' && !tile)) return null;
+  const ask = card.until === 'ask' ? askNow(session) : undefined;
+  const tb = card.until === 'tb' ? tbNow(session) : undefined;
+  if ((card.until === 'round' && !round) || (card.until === 'tile' && !tile) || (card.until === 'ask' && !ask) || (card.until === 'tb' && !tb)) return null;
   const sent: SentCard = {
     id: newId(),
     at: now,
@@ -291,6 +311,9 @@ export function sendCard(game: CardGame, session: Session, card: CardToSend, now
     until: card.until,
     ...(round ? { round } : {}),
     ...(tile ? { tile } : {}),
+    ...(ask ? { ask } : {}),
+    ...(tb ? { tb } : {}),
+    ...(card.card !== undefined ? { card: card.card } : {}),
   };
   // (A new list, not a push: `session` may be the app's live state, which sees an assignment.)
   session.cards = [...(session.cards ?? []), sent];
@@ -339,6 +362,25 @@ export function tileRecipients(session: Pick<Session, 'players' | 'dd' | 'curren
 export function finalRecipients(session: Pick<Session, 'players' | 'final'>, card: Pick<ClueCard, 'to'>): CardTo[] {
   const playing = session.final?.players ?? [];
   return card.to === 'playing' ? session.players.filter((p) => playing.includes(p.id)).map((p) => ({ seat: p.id })) : [];
+}
+
+/**
+ * Who a question pop-up's card goes to by default: whoever set it off ('picker'), everyone playing ('playing'), or
+ * nobody yet. Only players still in the game.
+ */
+export function askRecipients(session: Pick<Session, 'players' | 'asked' | 'currentRound'>, card: Pick<ClueCard, 'to'>): CardTo[] {
+  const by = askedUp(session)?.setOff ?? [];
+  if (card.to === 'picker') return session.players.filter((p) => by.includes(p.id)).map((p) => ({ seat: p.id }));
+  if (card.to === 'playing') return session.players.map((p) => ({ seat: p.id }));
+  return [];
+}
+
+/**
+ * Who the tiebreaker's card can go to: the tied players only (`tied`), and by default ('playing') all of them, else
+ * nobody yet.
+ */
+export function tbRecipients(session: Pick<Session, 'players'>, tied: readonly Id[], card: Pick<ClueCard, 'to'>): CardTo[] {
+  return card.to === 'playing' ? session.players.filter((p) => tied.includes(p.id)).map((p) => ({ seat: p.id })) : [];
 }
 
 /** Who a card went to, in words ("Ann, Bob", "Mia (Red Team)"): names only, never what's on it. */
@@ -420,7 +462,7 @@ export function checkedCards(list: unknown): SentCard[] {
     if ('saved' in k) return typeof k.saved === 'string';
     return typeof k.clue === 'string' && typeof k.card === 'string';
   };
-  const until = ['round', 'tile', 'host'];
+  const until = ['round', 'tile', 'host', 'ask', 'tb'];
   // (A 🤝 partner clue's send: its clue's card and nothing else (a slide beside it would be what sentSlide shows), until
   // that tile closes, no label, and not a deal's.)
   const okPartner = (x: SentCard) =>
@@ -448,6 +490,9 @@ export function checkedCards(list: unknown): SentCard[] {
       until.includes(x.until) &&
       (x.until !== 'round' || typeof x.round === 'string') &&
       (x.until !== 'tile' || typeof x.tile === 'string') &&
+      (x.until !== 'ask' || typeof x.ask === 'string') &&
+      (x.until !== 'tb' || typeof x.tb === 'string') &&
+      (x.card === undefined || typeof x.card === 'string') &&
       okTo(x.to) &&
       okContent(x.content),
   );

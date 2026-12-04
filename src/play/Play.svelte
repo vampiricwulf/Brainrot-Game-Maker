@@ -127,7 +127,7 @@
   } from '../lib/partner';
   import { cardLinks, cardWords } from '../lib/phonecard';
   import { canCopyPicture, hasPicture } from './host/cardcopy';
-  import { cardsOut, finalRecipients, sendCard, sentToText, tileRecipients } from '../lib/sentcards';
+  import { cardsOut, dropOverCards, finalRecipients, sendCard, sentToText, tileRecipients } from '../lib/sentcards';
   import { dropGonePhones } from '../lib/deals';
   import { closeCardWindow } from '../lib/cardwindow.svelte';
   import { dropOffersBut } from './host/offered.svelte';
@@ -1290,7 +1290,7 @@
       const gone = (k?: string) => k === 'shop' || k === 'sheet' || k === 'popup' || k === 'dice' || k === 'wheel';
       if (gone(o?.kind)) app.live.overlay = null;
       // (A question pop-up asked in another round is put away too: askedUp no longer sees it.)
-      if (session.asked && session.asked.round !== session.currentRound) session.asked = null;
+      if (session.asked && session.asked.round !== session.currentRound) askAway();
       // The scores over one of them stay up, but closing them doesn't bring it back in the new round.
       else if (o?.kind === 'scoreboard' && gone(o.under?.kind)) o.under = undefined;
     });
@@ -1316,7 +1316,7 @@
       if (left(o?.kind)) app.live.overlay = null;
       else if (o?.kind === 'scoreboard' && left(o.under?.kind)) o.under = undefined;
       // (A question pop-up left up goes too, as it did when it was a pop-up: not one the same step asked.)
-      if (session.asked && sameAsk) session.asked = null;
+      if (session.asked && sameAsk) askAway();
     });
   });
   /**
@@ -1438,6 +1438,12 @@
     const a = askedUp(session);
     if (t?.ask && (!a || a.id !== t.ask || a.revealed)) untrack(() => (app.live.timer = null));
   });
+
+  /** A question pop-up is put away: it goes, and its 🤫 cards come off the phones. */
+  function askAway(): void {
+    session.asked = null;
+    dropOverCards(game, session);
+  }
 
   function autoTimer(): void {
     const t = clueTimer();
@@ -2932,7 +2938,7 @@
     const o = app.live.overlay;
     // A question pop-up with nothing over it: it goes (what was under it is on air again). Ctrl+Z takes back the step
     // that asked it, not this.
-    if (!o && askedUp(session)) return void (session.asked = null);
+    if (!o && askedUp(session)) return askAway();
     // The scores over a wheel, dice or a pop-up: closing them shows it again (its result and score card are still to come).
     if (o?.kind === 'scoreboard' && o.under) return void (app.live.overlay = o.under);
     // Still spinning or rolling: it lands first (on stream, then its score effect), as W, D and a click wait. (Not the
@@ -4087,6 +4093,8 @@
   function tiebreakerDone(): void {
     session.phase = 'end';
     app.live.timer = null;
+    // (The tiebreaker's 🤫 cards come off the phones.)
+    dropOverCards(game, session);
     winnerCue();
   }
 
