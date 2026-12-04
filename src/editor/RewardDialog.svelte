@@ -48,8 +48,8 @@
       <button type="button" class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
     </div>
     <p class="hint">
-      Each player you mark right gets it, with the points (set the value to 0 to give it instead of points). Undo and ⇄ Switch take it back with them; a wrong
-      answer never costs any.
+      Each player you mark right gets it, with the points (set the value to 0 to give it instead of points). Undo and switching the verdict (✘ after ✔) take it
+      back with them; a wrong answer never costs any.
     </p>
     {#if note}<p class="hint" data-reward-note>{note}</p>{/if}
     {#if inherited}

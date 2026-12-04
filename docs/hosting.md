@@ -281,7 +281,7 @@ under its name (the same ＋ also gives, or 🎁 Also gives… in its ⋯ menu; 
 one tile with its 🎁 Gives… chip (its own, or none). A tile's own goes first, then its category's, then its row's: the
 tile's chip says which it goes by ("As the category's: 🎟 1"). Viewers see a small badge on the tile until it's played.
 In play nothing changes: ✔ or ✔ Right gives the points and the reward together (the button says so), and Ctrl+Z or
-⇄ Switch takes both back. A wrong answer never costs any. A 🔒 token is given quietly, and never shows on the tile. A
+switching the verdict (✘ after ✔) takes both back. A wrong answer never costs any. A 🔒 token is given quietly, and never shows on the tile. A
 one-of-a-kind token someone already holds isn't given ("Bob has Mario: not given").
 
 ### Daily Doubles

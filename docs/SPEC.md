@@ -1530,7 +1530,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 (✔ / ✔ Right while it's up, a Daily Double's right answer whatever the wager, ✍ Everyone answers' rows and ✔ Judge all,
 a partner clue's guesser on ✔ Got it — with sides everyone guessing, each for themselves whoever got it first (the
 others describing: the picker, who guessed), never whoever described it, by ✔ Got it or a ✔ on their chip, nor by a
-⇄ Switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — and the stealer on a
+switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — and the stealer on a
 steal) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
 ＋ Give gives points, not a second reward, and a Change to ✔ from 📜 Log or Give to… gives none to a player who still
 has the clue's (the reward moves without it). The host panel's ✔ Right and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
@@ -1541,7 +1541,7 @@ given"), never as a step of its own: tokens are worked out from the log (toolset
 events still counted; `putStat` stores the rest). A reward that stops counting after the player spent some of it
 isn't taken back below the token's min: `settleGains` writes the shortfall into the stored value
 (`Session.keptGains`, by event) and says "Ann had spent 1 🗝 Key: not taken back"; once it counts again exactly that
-comes back off. So Ctrl+Z, Redo, ⇄ Switch (✔ → ✘ takes
+comes back off. So Ctrl+Z, Redo, a switched verdict (✔ → ✘ takes
 it back, ✘ → ✔ gives it again), 📜 Log's toggles and Change to ✔ / ✘, and Give to… (it moves with the points) need nothing
 of their own. On the board a tile's reward (`tileReward`: none on a wheel or dice tile with nothing to ask, whose clue
 editor has no 🎁 chip either) is a corner badge under its value ("🎁 🎟 1", `rewardBadge`: only what

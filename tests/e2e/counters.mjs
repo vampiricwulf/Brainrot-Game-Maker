@@ -1033,7 +1033,7 @@ try {
   await awardButton.click();
   await annGained(1, '✔ Right again gives it again');
   await page.getByRole('button', { name: /^Wrong: Ann( |$)/ }).click();
-  await annGained(0, '⇄ Switch to ✘ takes it back');
+  await annGained(0, 'switching to ✘ takes it back');
   await page.keyboard.press('Control+z');
   await annGained(1, 'Ctrl+Z of the switch gives it back');
   await page.keyboard.press('Escape');
