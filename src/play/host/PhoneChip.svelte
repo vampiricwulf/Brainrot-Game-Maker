@@ -78,7 +78,7 @@
     onshowjoin?: (on: boolean) => void;
     /** 📺 On stream's settings (the join code's corner), as ⚖ Rules' 📺 On stream sets them. */
     setStream?: SetStream;
-    /** A freed seat waiting on 🔒 Lock seats, by name, while its toast lasts: the label says "· Ann waiting, seats 🔒". */
+    /** A freed seat waiting on 🔒 Lock seats, by name, until the seats open or a phone takes it: the label says "· Ann waiting, seats 🔒". */
     lockedWaiting?: string;
     /** 🔔 Test the buzzers, on the board between clues (no clue open, no tool up): after the needs-attention line. */
     buzztest?: Snippet;

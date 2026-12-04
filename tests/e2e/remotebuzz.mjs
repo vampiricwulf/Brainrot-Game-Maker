@@ -841,10 +841,17 @@ try {
   await playersWin.locator(`[data-phone-word="${seats[2].id}"]`, { hasText: '🔒 locked out' }).waitFor();
   assert(true, 'with the seats locked, a player with no phone reads “🔒 locked out” on their 👥 row');
   await free.click();
-  await toastsIn(page, { hasText: 'untick Lock seats' }).waitFor();
+  const untickToast = toastsIn(page, { hasText: 'untick Lock seats' });
+  await untickToast.waitFor();
   assert(
     (await chip.innerText()).endsWith(' · Player 2 waiting, seats 🔒'),
-    `Free seat with the seats locked says to untick Lock seats so they can tap their name, and the 📱 chip says so while the toast lasts (${await chip.innerText()})`,
+    `Free seat with the seats locked says to untick Lock seats so they can tap their name, and the 📱 chip says so (${await chip.innerText()})`,
+  );
+  // (The toast goes after its 6 s; the chip keeps saying it until the seats open.)
+  await untickToast.waitFor({ state: 'detached', timeout: 15_000 });
+  assert(
+    (await chip.innerText()).endsWith(' · Player 2 waiting, seats 🔒'),
+    `the toast gone, the 📱 chip still says whose freed seat waits on the lock (${await chip.innerText()})`,
   );
   await closePlayersWin();
   await lockSeatsTo(false);

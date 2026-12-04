@@ -117,7 +117,7 @@ export interface PhonesHost {
 export type Phones = ReturnType<typeof createPhones>;
 
 /** Call once, from Play's script (its effects belong to Play). */
-/** How long a freed seat waiting on 🔒 Lock seats is said: its toast's while, and the 📱 chip's "· Ann waiting, seats 🔒". */
+/** How long the toast for a freed seat waiting on 🔒 Lock seats lasts (the 📱 chip's "· Ann waiting, seats 🔒" stays on). */
 const LOCKED_WAIT_MS = 6000;
 
 export function createPhones(host: PhonesHost) {
@@ -652,15 +652,12 @@ export function createPhones(host: PhonesHost) {
   }
 
   /**
-   * 📱 Free seat with the seats 🔒 locked: the player whose phone waits on the lock, for as long as the toast saying so
-   * lasts (the 📱 chip's label says it too: "· Ann waiting, seats 🔒"), or until the seats open.
+   * 📱 Free seat with the seats 🔒 locked: the player whose phone waits on the lock (the 📱 chip's label says so: "· Ann
+   * waiting, seats 🔒"), past the toast, until the seats open, a phone takes the seat or the room closes.
    */
   let lockedWait = $state<string | null>(null);
-  let lockedWaitTimer: ReturnType<typeof setTimeout> | undefined;
-  function waitOnLock(seatId: string | null, ms = LOCKED_WAIT_MS): void {
-    clearTimeout(lockedWaitTimer);
+  function waitOnLock(seatId: string | null): void {
     lockedWait = seatId;
-    if (seatId) lockedWaitTimer = setTimeout(() => (lockedWait = null), ms);
   }
 
   function kickPhone(seatId: string, free = false): void {
@@ -817,6 +814,7 @@ export function createPhones(host: PhonesHost) {
   function closePhoneRoom(): void {
     const told = closeRoom();
     session.remote = null;
+    waitOnLock(null);
     void clearRoom();
     toast(
       told ? 'Buzzer room closed: the phones were told' : 'Buzzer room closed: it’s out of reach right now; the phones are told if it answers within a minute',
@@ -953,9 +951,10 @@ export function createPhones(host: PhonesHost) {
     set roomPasses(p: RoomPasses | null) {
       roomPasses = p;
     },
-    /** The player whose freed seat waits on 🔒 Lock seats (for the toast's while), or null. */
+    /** The player whose freed seat waits on 🔒 Lock seats, or null (once a phone is in the seat, or they're gone, nobody). */
     get lockedWait() {
-      return lockedWait;
+      const id = lockedWait;
+      return id && session.players.some((p) => p.id === id) && !remote.phones.some((p) => p.connected && p.seatId === id) ? id : null;
     },
     get keepRoomOpen() {
       return keepRoomOpen;
