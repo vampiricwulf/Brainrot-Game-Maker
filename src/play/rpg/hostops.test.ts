@@ -1063,6 +1063,12 @@ describe('one token menu: the same lines in the same order from every home', () 
     const { game, session, f, ctx } = stocked();
     const menu = tokenMenu(game, session, f.pot, GAME_OWNER, ctx(false, { home: 'strip' }));
     expect(lines(menu)).toEqual(['# 🏦 Pot', '− 1', '＋ 1', '✎ Set…', '👁 Show on the plates']);
+    // (Its hints name it as before, without its symbol; a player's hints by the token alone.)
+    expect(menu.flatMap((m) => ('hint' in m && m.hint?.startsWith('One') ? [m.hint] : []))).toEqual(['One less (Pot)', 'One more (Pot)']);
+    expect(tokenMenu(game, session, f.tix, 'p0', ctx()).flatMap((m) => ('hint' in m && m.hint?.startsWith('One') ? [m.hint] : []))).toEqual([
+      'One less (🎟 Tickets)',
+      'One more (🎟 Tickets)',
+    ]);
     f.pot.audience = 'hidden';
     expect(tokenMenu(game, session, f.pot, GAME_OWNER, ctx(true, { home: 'strip' }))).toEqual([]);
   });
@@ -1082,7 +1088,7 @@ describe('one token menu: the same lines in the same order from every home', () 
     expect([set.text, set.field, set.number, set.value]).toEqual(['Ann’s new 🔒 Token 1:', 'Ann’s 🔒 Token 1', true, undefined]);
     expect(tokenQuestion(game, session, { what: 'set', field: 'tix', player: 'p0' }, { viewer, oneWindow, home: 'strip' })!.number).toBe(false);
     expect(tokenQuestion(game, session, { what: 'set', field: 'pot', player: GAME_OWNER }, { viewer, oneWindow, home: 'strip' })!.text).toBe(
-      '🏦 Pot’s new value:',
+      'Pot’s new value:',
     );
     const give = tokenQuestion(game, session, { what: 'give', field: 'ring', player: 'p0', to: 'p1' }, { viewer, oneWindow, home: 'strip' })!;
     expect([give.text, give.number, give.value]).toEqual(['How many 🔒 Token 1 does Ann give Bob?', true, '1']);

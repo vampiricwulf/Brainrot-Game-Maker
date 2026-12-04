@@ -1215,11 +1215,12 @@ export interface TokenMenuCtx {
 }
 
 /**
- * A token's name as its menu and its questions say it: in one window a 🔒 one is "🔒 Token 2" (`viewer` doesn't see
- * it), else its heading ("🎟 Tickets", "The Boss: HP").
+ * A token's name as its questions and its − 1 / ＋ 1 hints say it: in one window a 🔒 one is "🔒 Token 2" (`viewer`
+ * doesn't see it), else a player's by its heading ("🎟 Tickets"), a game's or an opponent's by its name ("Boss: HP"), as
+ * before.
  */
 function tokenLabel(game: Game, session: Session, f: StatField, who: string, viewer: Viewer): string {
-  return maskedTokenLabel(liveGame(game, session), f, viewer, who === GAME_OWNER ? counterHeading(f) : tokenHeading(f), who === GAME_OWNER ? undefined : who);
+  return maskedTokenLabel(liveGame(game, session), f, viewer, who === GAME_OWNER ? counterName(f) : tokenHeading(f), who === GAME_OWNER ? undefined : who);
 }
 
 /**
@@ -1256,7 +1257,8 @@ export function tokenMenu(game: Game, session: Session, field: StatField, who: s
       onclick: () => ctx.ask({ what: 'set', field: f.id, player: who }),
     },
   ];
-  if (game1) return [{ heading: label }, ...counts, ...showItems(game, session, f.id)];
+  // (A 🔒 one in one window has none, above: its heading needs no masking.)
+  if (game1) return [{ heading: counterHeading(f) }, ...counts, ...showItems(game, session, f.id)];
   const name = p!.name;
   const k = chipFacts(tokenCount(game, session, who, f), wornCount(liveGame(game, session), session, who, f), hid, !!f.unique);
   const spend = () => say(spendNow(game, session, who, f.id, ctx));

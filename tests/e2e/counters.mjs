@@ -426,13 +426,22 @@ try {
   assert(true, 'Ctrl+Z puts Boss back to 20');
   await gamePlates.nth(1).click({ button: 'right' });
   await openMenu(page).getByRole('menuitem', { name: '✎ Set…' }).click();
-  const setBox = page.getByRole('textbox', { name: 'Boss: HP' });
+  const setBox = page.getByRole('textbox', { name: 'Boss: HP', exact: true });
   await setBox.waitFor();
   assert((await setBox.inputValue()) === '', 'the ✎ Set box doesn’t show the value it has');
   await setBox.fill('7');
   await setBox.press('Enter');
   await until(async () => (await gamePlates.nth(1).innerText()).includes('7'));
   assert(true, '✎ Set… makes it 7');
+  // (The Pot's ✎ Set… names it as before, without its 🏦; its menu's heading keeps it.)
+  await gamePlates.nth(0).click({ button: 'right' });
+  assert((await menuLines(page))[0] === '# 🏦 Pot', 'the Pot’s menu is headed 🏦 Pot');
+  await openMenu(page).getByRole('menuitem', { name: '✎ Set…' }).click();
+  await page.getByRole('textbox', { name: 'Pot', exact: true }).waitFor();
+  const potAsks = (await confirmStrip(page).innerText()).replace(/\s+/g, ' ');
+  assert(potAsks.includes('Pot’s new value:') && !potAsks.includes('🏦 Pot’s'), `the Pot’s ✎ Set… asks “Pot’s new value:” (${potAsks})`);
+  await confirmStrip(page).getByRole('button', { name: 'Cancel' }).click();
+  await confirmStrip(page).waitFor({ state: 'detached' });
   // A clue open: no plates on the stage, and the 🏦 chip is the same (Esc back to the board: still there).
   await boardIn(stageBoxIn(page)).locator('.tile').first().click();
   const clueChip = toolsRowIn(page).locator('[data-counter-chip]');
