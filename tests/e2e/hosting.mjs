@@ -1146,7 +1146,7 @@ try {
   // ---------- Resume asks how the game is shown, and comes back covered ----------
   await page.keyboard.press('k');
   await stage('.cover').waitFor();
-  // (The results screen is cleared on Exit: go back to the reveals first.)
+  // (Exit from the results keeps them as results to view, not a game to resume: go back to the reveals first.)
   await page.getByRole('button', { name: '◀ Back to final reveals' }).click();
   await page.getByRole('button', { name: '🚪 Exit' }).click();
   await page.waitForTimeout(450);

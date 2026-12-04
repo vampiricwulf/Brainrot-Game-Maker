@@ -382,6 +382,24 @@ try {
     await page.getByRole('button', { name: 'View results' }).click();
     await page.locator('.end h1').waitFor();
     assert(true, 'and the results stay viewable from the editor (View results)');
+    // 🚪 Exit on the results keeps them too (as ▶ Next game… does): its question says so, not in red.
+    await page.getByRole('button', { name: '🚪 Exit' }).click();
+    const leave = confirmStrip(page).getByRole('button', { name: 'Leave', exact: true });
+    await leave.waitFor();
+    const asked = await confirmStrip(page).innerText();
+    assert(
+      asked.includes('Leave the results? They stay in the editor (🏁 Finished game › View results)') &&
+        (await confirmStrip(page).locator('.danger').count()) === 0,
+      `🚪 Exit on the results asks “Leave the results? They stay in the editor…”, nothing in red (${asked})`,
+    );
+    await answerAsk(leave);
+    await statusBarIn(page).locator('.kept').getByText('Finished game').waitFor();
+    // (Kept in storage too: after a reload as well.)
+    await page.reload();
+    await statusBarIn(page).locator('.kept').getByText('Finished game').waitFor();
+    await page.getByRole('button', { name: 'View results' }).click();
+    await page.locator('.end h1').waitFor();
+    assert(true, '…and Leave goes to the editor with the results kept, a reload too (🏁 Finished game › View results brings them back)');
   }
   // Rematch asks first (the results go).
   await page.getByRole('button', { name: '🔁 Rematch' }).click();

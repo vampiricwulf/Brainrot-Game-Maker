@@ -15,6 +15,7 @@
   import { verdictVerbs } from './playermenu';
   import type { StageItem } from './host/stagemenu';
   import { VERBS } from './host/verbs';
+  import { LEAVE_RESULTS } from './host/nextgame';
   import { justShown } from './host/guard';
   import { focusMain } from './host/focus';
   import GoOnCheck from './host/GoOnCheck.svelte';
@@ -982,13 +983,13 @@
         onok: () => onexit(false),
         oncancel: () => (askExit = false),
       };
+    // (The results stay viewable from the editor, as ▶ Next game… leaves them: nothing is lost, so not in red.)
     if (askExit && session.phase === 'end')
       return {
-        text: 'Leave the results screen? (Copy the standings first if you want to keep them.)',
+        text: LEAVE_RESULTS,
         ok: 'Leave',
         cancel: 'Stay',
-        danger: true,
-        onok: () => onexit(false),
+        onok: () => onexit(true),
         oncancel: () => (askExit = false),
       };
     // Asked once here: kept, the game waits to be resumed (from ▶ Play, or the line over the editor); discarded, it's gone.

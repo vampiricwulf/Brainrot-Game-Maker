@@ -86,6 +86,7 @@
     toSave,
   } from './lib/history.svelte';
   import { keptRoster } from './play/roster';
+  import { exitKeeps } from './play/host/nextgame';
   import type { Game, MediaRef, Session } from './lib/model';
   import Play from './play/Play.svelte';
   import { oneShot } from './lib/oneshot';
@@ -1151,27 +1152,33 @@
   }
 
   /**
-   * Leave a game: kept (Exit › Keep & leave), it stays saved and can be resumed (▶ Play offers it); discarded, or
-   * finished, it's cleared. A ▶ Test this round leaves nothing: back to the editor, on that round.
+   * Leave a game: kept (Exit › Keep & leave), it stays saved and can be resumed (▶ Play offers it); discarded, it's
+   * cleared. Finished (Exit on the results screen), its results stay viewable from the editor, as ▶ Next game… leaves
+   * them (🏁 Finished game › View results; that line's Discard throws them away). A ▶ Test this round leaves nothing:
+   * back to the editor, on that round.
    */
   function exitPlay(keep = true): void {
     if (app.test) {
       backTo = app.test;
       return leavePlay();
     }
-    // Written now, so a finished game's clearPlay below comes after it.
-    savePlaySoon.flush();
     const { playGame, session } = app;
+    const what = session ? exitKeeps(session.phase, keep) : 'gone';
+    // Written now, so a discarded game's clearPlay below comes after it. (The results as they are now: leaving them
+    // closed the game's buzzer room a moment ago, which the saved results mustn't try to join again.)
+    if (what === 'results' && session && !app.pregame) savePlaySoon($state.snapshot(session));
+    savePlaySoon.flush();
     resumeHidden = false;
     // Kept mid-game in one window (the window on stream): the game's cover card, not the editor with every clue still to
     // play, until the host picks Resume game or Go to the editor.
-    const covered = !playerOnly && keep && !!playGame && !!session && !app.pregame && session.phase !== 'end' && !audience.open;
+    const covered = !playerOnly && what === 'kept' && !!playGame && !!session && !app.pregame && !audience.open;
     if (playGame && session && !app.pregame) {
-      if (session.phase === 'end' || !keep) {
+      if (what === 'results') app.resumable = { game: $state.snapshot(playGame), session: $state.snapshot(session), savedAt: Date.now() };
+      else if (what === 'gone') {
         app.resumable = null;
         clearPlay();
         app.playUnstored = false;
-        if (!keep && session.phase !== 'end') toast('Game discarded');
+        toast('Game discarded');
       } else
         app.resumable = {
           game: $state.snapshot(playGame),

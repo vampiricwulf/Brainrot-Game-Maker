@@ -1764,7 +1764,9 @@ there.
    box, after the show, all on the left whether or not there was a tie, ◀ Back to final reveals (or the last round),
    📋 Copy standings, ▶ Next game…, then 🔁 Rematch last and set apart (it asks first); the status line says the tie to
    settle, or who won and that the show is over ("🏆 Bob wins · the show is over: 📋 Copy standings for chat, or 🚪
-   Exit").
+   Exit"). 🚪 Exit there keeps the results as ▶ Next game… does: it asks "Leave the results? They stay in the editor
+   (🏁 Finished game › View results)" (Leave / Stay, not in red), and the editor's line offers View results; only that
+   line's Discard throws them away.
 
 ### 6.5 Scores & players
 - Edit any player's score directly at any time (click the score, then type).

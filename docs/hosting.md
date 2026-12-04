@@ -352,7 +352,8 @@ A tie for first isn't called a win on stream until you settle it in the tie box 
 
 If a score changes later into a new tie, the tie box opens again.
 
-Below it are **📋 Copy standings**, **▶ Next game…** and **🔁 Rematch**.
+Below it are **📋 Copy standings**, **▶ Next game…** and **🔁 Rematch**. Leaving with **🚪 Exit** keeps the results too:
+the editor shows **🏁 Finished game: … View results** until you press its **Discard**.
 
 ## Tools
 

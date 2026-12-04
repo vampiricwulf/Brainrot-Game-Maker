@@ -27,6 +27,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A question's reward that comes back (Redo, ↷ Restore, ⇄ Give to…) never puts a player past a token's max or gives a second of a one-of-a-kind token: the part that doesn't fit is left out, and the toast says so (25a99ed3).
 - A game made with this version, opened in an older version of the app, keeps its tokens' counts but loses their icons, Spend results and worn looks (25a99ed3).
 
+### Fixed
+
+- **🚪 Exit on the results screen keeps the results**, as ▶ Next game… does: it asks "Leave the results? They stay in the editor", and the editor shows **🏁 Finished game › View results**. Before, Leave threw the finished game away. Only that line's **Discard** throws it away now.
+
 ## 2026-12-02
 
 ### Added
