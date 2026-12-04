@@ -73,6 +73,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Points given in a board game (a question space, a pop-up) no longer decide who picks in the next board round.
 - Board games: `P` then a number makes it that player's turn (the status line says "Whose turn: press 1–N", and their menu's 🎲 Make it their turn shows `P, 2`), and `Shift+P` is Next turn ▶, asking first as `N` does while the turn isn't played. The stage's right-click menu has **🏁 Roll-off: who goes first** (`O`) beside 🔀 Shuffle the turn order.
 - ⏭ Pass to Bob is **★ Next seat picks (Bob)** (with nobody picking yet, **★ First seat picks (Ann)**), and every roll-off is 🏁 and says what it decides: **🏁 Roll-off: who picks** on a board (it was 🏁 Roll for it), **🏁 Roll-off: who answers** in a buzzer tie (it was 🎲 Roll for it), **🏁 Roll-off for the win** on a tie for first at the end (it was 🎲 Tiebreaker roll-off). The roll-off's box says the same, and the ★ chip's tooltips say you can click a plate too. ❔ Help finds each by its old name.
+- A board game's turn banner shows 🎡 for a movement wheel and no sign for one space a turn (🎲 stays for dice).
 
 ### Fixed
 

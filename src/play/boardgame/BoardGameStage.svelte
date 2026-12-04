@@ -292,7 +292,10 @@
     <!-- Whose turn, how to win, who's in a zone: one thin row along the top (the bottom when the stats strip is at the top). -->
     <div class="labels" class:low={bar === 'top'} bind:clientHeight={labelsH}>
       {#if turn}
-        <div class="turn-banner" style:background={turn.color} style:color={textOn(turn.color)}>🎲 {turn.name}’s turn</div>
+        <!-- (Its sign is how the round moves: 🎲 dice, 🎡 a wheel, none for one space a turn.) -->
+        <div class="turn-banner" style:background={turn.color} style:color={textOn(turn.color)}>
+          {round.mover.kind === 'dice' ? '🎲 ' : round.mover.kind === 'wheel' ? '🎡 ' : ''}{turn.name}’s turn
+        </div>
       {/if}
       {#if round.winPublic && round.winNotes}<div class="win">🏆 {round.winNotes}</div>{/if}
       <span class="spacer"></span>

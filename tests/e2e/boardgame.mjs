@@ -493,6 +493,7 @@ try {
   await stageBoxIn(page).locator('.title-card').click();
   await page.locator('.bh').waitFor();
   assert((await page.locator('.stage .turn-banner').innerText()).includes('Player 1'), 'Player 1 goes first');
+  assert((await page.locator('.stage .turn-banner').innerText()).trim() === '🎲 Player 1’s turn', 'the turn banner’s sign is the round’s mover: 🎲 for dice');
   assert((await page.locator('.stage .on-board').count()) === 2, 'both pieces are on the board');
   // The round's box, the turn first: the turn box, then the turn order folded to one line (“Turn order: Player 1 → Player
   // 2 ✎ Change”), then ✎ Edit board, 📍 Spaces… and 📺 The board on a line of their own. Beside the stage (this window is
@@ -911,6 +912,10 @@ try {
   // Its title card has a Skip intro too.
   await page.getByRole('button', { name: 'Skip intro' }).click();
   assert(!(await page.getByRole('button', { name: /Roll(?!-off)/ }).count()), 'one-space boards have no dice');
+  assert(
+    /^Player \d’s turn$/.test((await page.locator('.stage .turn-banner').innerText()).trim()),
+    `one space a turn: the turn banner has no sign (${await page.locator('.stage .turn-banner').innerText()})`,
+  );
   const way2 = page.locator('.bh .move').getByRole('button', { name: '→ Space 2' });
   assert(
     (await mainLabel(page)) === 'Next turn ▶' && (await way2.evaluate((b) => b.classList.contains('ring') && b.textContent.includes('⏎'))),
@@ -1071,6 +1076,7 @@ try {
   if (await stageBoxIn(page).locator('.title-card').count()) await stageBoxIn(page).locator('.title-card').click();
   assert((await page.locator('.stage [data-space] .n').count()) === 0, 'no space draws a number in its circle');
   assert((await page.getByRole('button', { name: 'Ann later in the turn order' }).count()) === 1, 'the turn order’s arrows say whose they are');
+  assert((await page.locator('.stage .turn-banner').innerText()).trim() === '🎡 Ann’s turn', 'a movement wheel: the turn banner says 🎡');
   // One press spins the movement wheel, and its slice fills in the steps.
   await page.getByRole('button', { name: '🎡 Spin to move' }).click();
   await page.waitForFunction(() => Number(document.querySelector('.bh input[aria-label="Steps"]')?.value) > 0, null, { timeout: 5000 });
