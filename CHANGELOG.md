@@ -170,6 +170,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 A wager or answer sent just as a phone lost its connection is sent again by itself once it's back ("Sending again…"), instead of asking the player to send it again; not if someone else put a newer one in meanwhile, and if the round closed meanwhile before it got there the phone says it wasn't sent (needs the buzzer server deployed again) (8d8c8b55, d0787369, 37852a57).
 - In RPG and board game rounds, a game or opponent token on the plates (the 🏦 Pot, 👹 Boss HP) shows as a card of its own after the players' instead of vanishing; right-click it for − 1, ＋ 1, ✎ Set…, as ❔ Help's keys list says (4fbb0dcf, df56406c).
 - A token shown on the plates mid-show (👁) now shows in RPG and board game rounds too, and Hide takes it off there as well (c4483d8a).
+- 📱 A player judged on a question pop-up sees how it went on their phone (“✔ Right! +$100”), typed or out loud, as on a clue.
 - A question pop-up (❓ Ask a question on an object, a space or a wheel slice) survives a reload, the countdown no longer covers its words, and Ctrl+Z takes back Ask the question. A wheel, the dice or the scores opened over it go over it, and it's there again once they're put away; a second question waits until the first is put away.
 
 ## 2026-12-02

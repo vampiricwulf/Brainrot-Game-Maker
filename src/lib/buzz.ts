@@ -1225,6 +1225,16 @@ export function seatResults(game: Game, session: Session, since = 0, extra?: (id
       const e = lastMark(session, clue.id, id);
       if (e) offer(id, { kind: 'typed', ...v, key: ruling(e) }, e.ts);
     }
+  // A question pop-up (Session.asked), out loud or typed: each player as they're judged on it since it came up (its
+  // own tag, ask:<id>), until it's put away, as a clue's last until it closes.
+  const ask = askedUp(session);
+  if (ask) {
+    const tag = askTag(ask);
+    for (const [id, v] of Object.entries(lastVerdicts(session, tag, ask.at))) {
+      const e = lastMark(session, tag, id, ask.at);
+      if (e) offer(id, { kind: 'question', ...v, key: ruling(e) }, e.ts);
+    }
+  }
   // A Daily Double: its player, once judged on this play of the tile (the points are on stream then, the wager or not).
   const dd = session.dd;
   if (clue && dd?.stage === 'question' && dd.playerId) {

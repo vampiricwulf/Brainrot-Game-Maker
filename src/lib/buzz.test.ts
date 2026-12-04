@@ -1099,6 +1099,20 @@ describe('a ✍ question pop-up on the phones (askedAnswerAsk)', () => {
     expect(askedAnswerAsk(game, session)).toBeNull();
   });
 
+  it('each player judged on it has a result of its own kind, out loud or typed, until it’s put away', () => {
+    const { game, session, a } = setup();
+    expect(seatResults(game, session)).toBeNull();
+    applyScore(session, game, ['b'], 100, 'Space 5 · question', 'ask:q1');
+    expect(seatResults(game, session)).toEqual({ b: { kind: 'question', right: true, delta: 100, key: expect.any(String) } });
+    delete a.q.everyone;
+    expect(seatResults(game, session)?.b).toMatchObject({ kind: 'question', right: true });
+    // (Another firing's marks aren't this one's; once it's put away, none.)
+    session.asked = { ...a, id: 'q2' };
+    expect(seatResults(game, session)).toBeNull();
+    session.asked = null;
+    expect(seatResults(game, session)).toBeNull();
+  });
+
   it('the phones get its question’s words and what asked it, quietly (a secret space), with its worth; its answer once up', () => {
     const { game, session, a } = setup();
     const answers = askedAnswerAsk(game, session);
