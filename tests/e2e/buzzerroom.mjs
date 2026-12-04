@@ -1215,6 +1215,13 @@ try {
   assert(!(await big(cat).innerText()).includes('2nd'), 'Cat’s phone says nothing of Ann’s place');
   setState({ verdicts: null });
   await big(ann).getByText('Ann').waitFor();
+  // A private card for her: the soft nudge too (a buzz alone came silently on an iPhone), once; none on Cat's phone.
+  setState({ cards: [{ id: 'nudge-card:1', to: [{ seat: 'a' }], open: true, text: 'Psst' }] });
+  await ann.locator('.card[data-card="nudge-card:1"]').waitFor();
+  await nudged(7, 'a private card comes for her: one nudge');
+  assert((await nudges(cat)) === 0, 'Cat’s phone, with no card, doesn’t nudge');
+  setState({ cards: null });
+  await ann.locator('.card[data-card="nudge-card:1"]').waitFor({ state: 'detached' });
 
   // The browser says the phone went offline (out of Wi-Fi range): "Reconnecting…" covers the buzzer at once, not after
   // half a minute of unanswered pings; online again, it's back in its seat.

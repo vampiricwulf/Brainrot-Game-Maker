@@ -478,7 +478,8 @@ server still says "You're answering!").
   **⏭ Skip** passes them on with no points taken. When nobody is next and the buzzers open again for the rest, the stage
   says so: "🔔 Buzzers open" with each player, those who missed it struck through.
 - A phone gives a soft nudge (a short buzz and a quiet beep) when something comes for that player alone: their pick, their
-  Daily Double, their turn in a board game, a wager or answer box opening, their verdict, everyone waiting on their wager.
+  Daily Double, their turn in a board game, a wager or answer box opening, their verdict, everyone waiting on their wager,
+  a private 🤫 card sent to them (an iPhone has no vibration, so the beep is what they notice).
 - **↺ Reset buzzers** (`0`) lets everyone buzz again (and forgets who passed). Once everyone has missed it, `U` does the
   same (the buzzers' row says "Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again"). `Ctrl+Z` puts the buzzers back as they
   were, with the buzz order, who missed it and who passed.

@@ -1699,11 +1699,9 @@ function renderBuzz(v: PhoneView): void {
   const cardsUp = !!cards.length && v.phase === 'lobby' && !boxUp && !ansUp;
   b.hidden = boxUp || ansUp || cardsUp;
   const fresh = drawCards($('card-list'), cards);
-  // A card new to this page: a short buzz, and said once ("A card only you can see"; Tap to see is where the keys go).
-  if (fresh.length) {
-    vibrate([70, 50, 70]);
-    news(cardsLine(cards.filter((c) => fresh.includes(c.id))));
-  }
+  // A card new to this page: said once ("A card only you can see"; Tap to see is where the keys go), and the soft nudge
+  // below (a short buzz and a quiet beep: an iPhone has no vibration, so a buzz alone came silently there).
+  if (fresh.length) news(cardsLine(cards.filter((c) => fresh.includes(c.id))));
   $('cards').hidden = !cards.length && !late;
   $('cards-late').hidden = !late;
   $('cards-late').textContent = lateLine(late, team);
@@ -1765,23 +1763,26 @@ function renderBuzz(v: PhoneView): void {
   // (A box in the buzzer's place: no Pass under it.)
   if (boxUp || ansUp) $('pass').hidden = true;
   // A soft nudge (a short buzz and a quiet beep, no flash) as something comes for this seat: its own line ("Your pick!",
-  // "Daily Double — you're up!", "Your turn!"), a box to fill, a verdict, everyone waiting on its wager. Each once.
-  const nudge = softCues(
-    {
-      own: v.statusMine && v.status ? v.status : '',
-      wager: boxUp ? wager!.id : '',
-      answer: ansUp ? ans!.id : '',
-      last: wager?.last ? wager.id : '',
-      // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict. Nor by what changed
-      // on the plate with it, which may come a moment after the verdict: the same verdict, its line just longer.)
-      verdict:
-        v.verdict && !you.out
-          ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta} ${v.verdict.place ?? ''} ${v.verdict.key ?? ''}`
-          : '',
-      judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta}` : '',
-    },
-    paused,
-  );
+  // "Daily Double — you're up!", "Your turn!"), a box to fill, a verdict, everyone waiting on its wager, a new card (by
+  // drawCards' fresh, so ↻ Send again of a card it has doesn't nudge). Each once, one nudge for them all. (A card nudges
+  // under ⬛ Cover too: the host sent it on purpose, and it isn't new after the cover.)
+  const nudge =
+    softCues(
+      {
+        own: v.statusMine && v.status ? v.status : '',
+        wager: boxUp ? wager!.id : '',
+        answer: ansUp ? ans!.id : '',
+        last: wager?.last ? wager.id : '',
+        // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict. Nor by what changed
+        // on the plate with it, which may come a moment after the verdict: the same verdict, its line just longer.)
+        verdict:
+          v.verdict && !you.out
+            ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta} ${v.verdict.place ?? ''} ${v.verdict.key ?? ''}`
+            : '',
+        judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta}` : '',
+      },
+      paused,
+    ) || fresh.length > 0;
   drawClock();
   // (With a box up, now: it takes BUZZ!'s place, so no louder cue comes with it.)
   if (nudge && (boxUp || ansUp)) softCue();
