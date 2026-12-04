@@ -66,7 +66,7 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 
 > **Single window shows viewers everything on screen**, including the players' typed answers once the answer is up, and
 > host notes (a hidden object goes by "🙈 Hidden object", never its name; a ✍ clue's and the Final's notes wait until
-> the answer is up). A Final wager you type shows as dots, and its
+> the answer is up: hold their 📝 🫣 Peek to read them before then). A Final wager you type shows as dots, and its
 > box is empty once it's in (hold 🫣 Peek to check them: viewers see them while you hold it). A player's card keeps a 🔒
 > token's or stat's name and value off it but while you hold its 🫣 Peek. Every 🫣 Peek is like that: what it uncovers
 > is on stream while it's on, and the ⚠ Viewers see this chip lights. So **you don't see the answers before you

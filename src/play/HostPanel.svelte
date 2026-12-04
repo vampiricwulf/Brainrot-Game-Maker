@@ -67,6 +67,7 @@
   import MediaControls from './MediaControls.svelte';
   import CoverRow from './host/CoverRow.svelte';
   import { peeks } from './host/peeks.svelte';
+  import Peek from './host/Peek.svelte';
   import { localMedia } from '../lib/mediactl.svelte';
   import SoundWarnings from './host/SoundWarnings.svelte';
   import TimerControls from './host/TimerControls.svelte';
@@ -956,6 +957,8 @@
    * One window: what the boxes open say viewers can read of them (the status line's ⚠ Viewers see this chip), and a 🫣
    * Peek on anywhere (peeks.svelte.ts).
    */
+  /** A waiting 📝 notes' 🫣 Peek held (the status line's; off as it goes, when the notes show or the moment moves on). */
+  let notesHeld = $state(false);
   const viewersSee = $derived(dual ? [] : [...slots.viewersSee(), ...(peeks.open > 0 ? ['🫣 Peeking: viewers see what it uncovers.'] : [])]);
   /**
    * The main button stays one button while its job changes: the second click of a double-click on "Show question ▶"
@@ -1608,11 +1611,12 @@
             title="Save the answer key as a page to open on your phone or print">📄 Save</button
           >{after.replace(/^\)/, '')}{:else}{clueSay}{/if}</span
       >
-      <!-- (A ✍ clue's once its answer is up, as the Final's: the notes may give it away while the players write theirs.) -->
-      {#if info.clue.hostNotes && !dual && notesShowNow(session, everyone)}<span
-          class="notes"
-          title="Host notes (viewers can see them in this window): {info.clue.hostNotes}">📝 {info.clue.hostNotes}</span
-        >{/if}
+      <!-- (A ✍ clue's once its answer is up, as the Final's: the notes may give it away while the players write theirs.
+           Till then a held 🫣 Peek reads them, and they're nowhere in the page while it isn't held.) -->
+      {#if info.clue.hostNotes && !dual}{#if notesShowNow(session, everyone)}<span
+            class="notes"
+            title="Host notes (viewers can see them in this window): {info.clue.hostNotes}">📝 {info.clue.hostNotes}</span
+          >{:else}{@render notesPeek(info.clue.hostNotes)}{/if}{/if}
     {:else if session.phase === 'final'}
       <b>{finalRound ? finalName(finalRound) : 'Final'}</b>
       {#if session.intro?.stage === 'title'}
@@ -1624,10 +1628,10 @@
         <span class="muted say" title={step} use:tinyCut={step}>{step}</span>
       {/if}
       <!-- (Once its answer is up: the notes may give it away while the players are still writing theirs.) -->
-      {#if finalRound?.hostNotes?.trim() && !dual && notesShowNow(session, false)}<span
-          class="notes"
-          title="Host notes (viewers can see them in this window): {finalRound.hostNotes}">📝 {finalRound.hostNotes}</span
-        >{/if}
+      {#if finalRound?.hostNotes?.trim() && !dual && !session.intro}{#if notesShowNow(session, false)}<span
+            class="notes"
+            title="Host notes (viewers can see them in this window): {finalRound.hostNotes}">📝 {finalRound.hostNotes}</span
+          >{:else}{@render notesPeek(finalRound.hostNotes)}{/if}{/if}
     {:else if (session.phase === 'rpg' || session.phase === 'boardgame') && session.intro?.stage === 'title'}
       <b>{round?.name}</b>
       <span class="muted" title="Title card · {goOnSay}" use:tinyCut={goOnSay}>Title card <span class="hint">· {goOnSay}</span></span>
@@ -1947,6 +1951,16 @@
     >{/snippet}
 
   <!-- A button's sign, then its words (the words go on a narrow window: see .word). -->
+  <!-- One window: a question's 📝 notes while they wait (hostnotes.ts), read by holding 🫣 Peek; not in the page till then
+       (no tooltip, nothing for screen readers), as they may give the answer away. -->
+  {#snippet notesPeek(notes: string)}<span class="notes" class:waiting={!notesHeld} data-notes-peek
+      >📝 <Peek
+        mode="hold"
+        bind:on={notesHeld}
+        what="Hold to read your 📝 host notes (🫣 Peek)"
+        title="Hold to read your 📝 host notes: they wait till the answer is up, and viewers see them too while you hold it"
+      />{#if notesHeld}{' '}{notes}{/if}</span
+    >{/snippet}
   {#snippet iconWord(label: string)}{label.slice(0, label.indexOf(' '))} <span class="word">{label.slice(label.indexOf(' ') + 1)}</span>{/snippet}
 
   {#snippet away(id: string, name: string)}
@@ -3594,6 +3608,11 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* (Waiting, it's only as wide as its 🫣 Peek; held, it takes the row's room as the notes do, cut short, so the row
+     keeps one line and the Peek stays under the pointer.) */
+  .notes.waiting {
+    flex: 0 1 auto;
   }
   /* What a click on the stage says: over the status line's start, up to its chips (measured as it shows), the line's own
      words under it, so nothing in the line moves and the one-window stage keeps its size. */

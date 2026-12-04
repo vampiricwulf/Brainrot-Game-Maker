@@ -391,7 +391,15 @@ try {
   // One window: the Final's notes (they may give its answer away) stay off the panel on stream while the players write.
   await press('Show question ▶');
   await statusLineIn(p2, { hasText: 'Question on screen' }).waitFor();
-  assert((await statusLineIn(p2).locator('.notes').count()) === 0, 'one window: the Final’s host notes stay off the panel while its question is up');
+  {
+    const notes = statusLineIn(p2).locator('.notes');
+    assert(
+      (await notes.count()) === 1 &&
+        (await notes.getAttribute('data-notes-peek')) !== null &&
+        !(await hostPanelIn(p2).evaluate((el) => el.outerHTML)).includes('Abe Lincoln'),
+      'one window: the Final’s host notes stay off the panel while its question is up (a 📝 🫣 Peek instead)',
+    );
+  }
   await press('👁 Reveal answer');
   // (Its think clock still running: it asks first.)
   await revealAnyway(p2);

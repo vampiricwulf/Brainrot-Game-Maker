@@ -20,6 +20,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 💰 **Gold is a token too:** there's no currency tick any more. A shop's **Charges** picks which token it takes (or the score) (25a99ed3).
 - 👁 **Reveal a token mid-show:** in ▶ Play's 👥 Players, a token's **Show on the plates** puts a 🔒 token on the score plates for every holder (and **Hide from the plates** takes it off), for this show only, as one step `Ctrl+Z` takes back. It never changes the game you made (25a99ed3).
 - 📱 **Phones show each player's tokens and stats** when the game has any they may see: a line on the phone and a **Your tokens** list, with the game's own tokens under "The game". A new **🔒 Only its holder** setting shows a token on its holder's phone and to you, nobody else. When a game has one and seats aren't locked, the host panel suggests **🔒 Lock seats** so players can't switch seats and peek (25a99ed3).
+- 📝 **In one window, a ✍ clue's or the Final's waiting host notes have a 🫣 Peek:** hold it to read them before the answer is up (viewers see them too while you hold it).
 
 ### Changed
 

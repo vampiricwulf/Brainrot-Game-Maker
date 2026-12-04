@@ -23,6 +23,7 @@ import {
   assert,
   launchChromium,
   startBuzzer,
+  sleep,
   until,
   awardRowIn,
   boardIn,
@@ -63,7 +64,12 @@ try {
   const editor = host.getByRole('dialog', { name: 'Edit clue' });
   await editor.locator('[data-field="q"]').fill('Name a dog breed');
   // (Its host notes: in one window they wait for the answer, as the Final's do.)
-  await editor.locator('[data-field="notes"]').fill('Any breed counts');
+  // (A long one: held, its 🫣 Peek mustn't push the status line onto a second line.)
+  await editor
+    .locator('[data-field="notes"]')
+    .fill(
+      'Any breed counts, mixed breeds too, and a breed’s nickname (a Frenchie, a Doxie, a Lab), but not a made-up one: if they name a cross like a Labradoodle or a Cockapoo, take it, and if two players name the same breed, both are right.',
+    );
   await editor.getByLabel(/Everyone answers/).check();
   await editor.getByRole('button', { name: /Done/ }).click();
   // (And the next one along, for the audience window's part.)
@@ -227,10 +233,59 @@ try {
     'before the reveal there’s no 📺 Show answers to press, and no answers on the stage',
   );
   const notes = statusLineIn(host).locator('.notes');
+  const waiting = notes.and(host.locator('[data-notes-peek]'));
   assert(
-    (await notes.count()) === 0 && !(await hostPanelIn(host).innerText()).includes('Any breed counts'),
-    'in a single window a ✍ clue’s 📝 host notes stay off the status line while the players write (they may give the answer away)',
+    (await notes.count()) === 1 &&
+      (await waiting.innerText()).replace(/\s+/g, ' ').trim() === '📝 🫣 Peek' &&
+      !(await hostPanelIn(host).evaluate((el) => el.outerHTML)).includes('Any breed counts'),
+    'in a single window a ✍ clue’s 📝 host notes stay off the status line while the players write (they may give the answer away): “📝 🫣 Peek” instead, the words nowhere in the panel, not even a tooltip',
   );
+  // (Held, 🫣 Peek reads them, ⚠ Viewers see this beside it and on the status line's chip; let go, they're gone again.)
+  const notesPeek = waiting.getByRole('button', { name: /Peek/ });
+  await notesPeek.hover();
+  await host.mouse.down();
+  await waiting.getByText('Any breed counts').waitFor();
+  assert(
+    (await waiting.locator('[data-peek-warn]').isVisible()) &&
+      (await statusLineIn(host).locator('[data-viewers]').getAttribute('title'))?.includes('🫣 Peeking'),
+    'holding the notes’ 🫣 Peek shows them, with ⚠ Viewers see this beside it and 🫣 Peeking on the status line’s chip',
+  );
+  await host.mouse.up();
+  await until(async () => !(await hostPanelIn(host).evaluate((el) => el.outerHTML)).includes('Any breed counts'), 'the notes go once 🫣 Peek is let go');
+  assert(true, '…and let go, they’re gone again');
+  // (The stage keeps its size: the long note, waiting and held, keeps the status line to one line, cut short, and the
+  // Peek stays under the pointer, so holding it doesn't flicker.)
+  const oneLine = () =>
+    statusLineIn(host).evaluate((line) => {
+      // (Each part's middle, those with a size: the spacer has none.)
+      const mids = [...line.children]
+        .map((c) => c.getBoundingClientRect())
+        .filter((r) => r.height > 0)
+        .map((r) => r.top + r.height / 2);
+      return Math.max(...mids) - Math.min(...mids) < 12;
+    });
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 800, height: 700 },
+  ]) {
+    await host.setViewportSize(size);
+    await sleep(200);
+    const stageBefore = JSON.stringify(await stageBoxIn(host).boundingBox());
+    const idle = await oneLine();
+    await notesPeek.hover();
+    await host.mouse.down();
+    await waiting.getByText('Any breed counts').waitFor();
+    await sleep(300);
+    const held = (await notesPeek.getAttribute('aria-pressed')) === 'true' && (await waiting.getByText('Any breed counts').isVisible());
+    const heldLine = await oneLine();
+    const stageHeld = JSON.stringify(await stageBoxIn(host).boundingBox());
+    await host.mouse.up();
+    assert(
+      idle && held && heldLine && stageHeld === stageBefore,
+      `${size.width}×${size.height}: a long waiting note keeps the status line to one line, and held it stays shown (cut short) with the stage its size (${stageBefore} / ${stageHeld})`,
+    );
+  }
+  await host.setViewportSize({ width: 1400, height: 900 });
   await host.keyboard.press('r');
   await notes.getByText('📝 Any breed counts').waitFor();
   assert(true, '…and show there once the answer is up, as the Final’s do');
