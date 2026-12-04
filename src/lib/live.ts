@@ -266,7 +266,7 @@ export interface Live {
   tileCardFor?: string[];
   /**
    * Buzzer mode during a clue: open or not, who is answering, who already missed it. Outside buzzer mode `answering` is
-   * the one player selected during a clue. Viewers see "🔔 Ann is answering".
+   * the one player selected during a clue. Viewers see "🎤 Ann is answering".
    */
   buzz?: BuzzState;
   /**

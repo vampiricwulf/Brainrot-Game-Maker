@@ -1,6 +1,6 @@
 <!--
-  "🔔 Ann is answering": who the host picked to answer the clue on screen, in stage coordinates. Teams: "🔔 Red team is
-  answering · Ann", with who on the team buzzed.
+  "🎤 Ann is answering": who the host picked to answer the clue on screen, in stage coordinates. Teams: "🎤 Red team is
+  answering · Ann", with who on the team buzzed. (🎤, not 🔔: the bell is for buzzing in.)
 -->
 <script lang="ts">
   import { fly } from '../lib/motion.svelte';
@@ -12,7 +12,7 @@
 
 {#key player.id}
   <div class="plate" style:--c={player.color} in:fly={{ y: -60, duration: 250 }} out:fly={{ y: -60, duration: 200 }}>
-    <span class="bell" aria-hidden="true">🔔</span>
+    <span class="mic" aria-hidden="true">🎤</span>
     <span class="name" dir="auto" style:background={player.color} style:color={textOn(player.color)}>{player.name}</span>
     <span>is answering</span>
     {#if by}<span class="by" dir="auto">· {by}</span>{/if}
@@ -42,7 +42,7 @@
     z-index: 16;
     pointer-events: none;
   }
-  .bell {
+  .mic {
     animation: ring 0.6s ease-in-out 2;
   }
   .name {

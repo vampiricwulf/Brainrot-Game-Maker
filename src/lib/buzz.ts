@@ -1,6 +1,6 @@
 // Buzzer mode's state during a clue: whether the buzzers are open, who is answering, who already missed it. The host
 // decides all of it (keys, the host panel, a phone's buzz that the buzzer room let through); it lives in Live, so the
-// audience window shows "🔔 Ann is answering", and the phones get it through hostState().
+// audience window shows "🎤 Ann is answering", and the phones get it through hostState().
 import {
   CARD_HINT_MAX,
   CARD_ROLE_MAX,

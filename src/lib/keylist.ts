@@ -102,6 +102,8 @@ export const RENAMED: [string, string][] = [
   ['💾 Keep as a new wheel…', '💾 Save as new wheel…'],
   // (A board game’s move back says it moves.)
   ['⤺ Move back', '◀ Back'],
+  // (🔔 is for buzzing in.)
+  ['🎤 Ann is answering', '🔔 Ann is answering'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */
