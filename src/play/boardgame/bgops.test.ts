@@ -370,6 +370,13 @@ describe('board game: the host’s moves on the stage', () => {
       'Roll again',
       '? (secret): Roll again',
     ]);
+    // A space's 🙈 Hide of a plain one viewers see now: hidden after the step, so one window's words never name it.
+    const treasure = Object.assign(round.spaces[5], { name: 'Treasure' });
+    const hideIt: Action = { id: 'h', do: 'hide', space: treasure.id };
+    runAction(ctx, hideIt, ...spaceActText(game, seen(), s5, hideIt, 'land', false));
+    const hid = session.actionLog!.at(-1)!;
+    expect([stepText(hid, false), stepText(hid, true)]).toEqual(['Space 5: Hide Treasure', 'Space 5: Hide ? (secret)']);
+    undoAction(session);
     // Revealing it: its step says so without the name (an Undo hides it again).
     revealSpace(session, round, trap);
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Show ? (secret)');

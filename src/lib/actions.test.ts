@@ -355,6 +355,8 @@ describe('button labels', () => {
     expect(describeAction(game, show, undefined, false, { reveals: session.reveals, round: round.id })).toBe('Show Trap Door');
     runAction({ game, session, live, selected: [] }, hide);
     expect(session.reveals?.[`space:${round.id}/${round.spaces[2].id}`]).toBe(false);
+    // (Hidden after the step: one window's words never name it, as a menu's 🙈 Hide.)
+    expect([stepText(session.actionLog!.at(-1)!, false), stepText(session.actionLog!.at(-1)!, true)]).toEqual(['Hide Space 3', 'Hide ? (secret)']);
     undoAction(session);
     undoAction(session);
     expect(session.reveals).toBeUndefined();

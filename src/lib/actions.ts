@@ -514,8 +514,11 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         const s = board && spaceById(board, a.space);
         if (!board || !s) return 'That space no longer exists';
         const it = { kind: 'space' as const, round: board.id, space: s };
-        // (One window: “? (secret)” while it's hidden now, whatever words the button's caller had.)
-        const q = quiet ?? `${shown ? 'Show' : 'Hide'} ${spaceSaid(spaceSeen(session, board.id), s, true)}`;
+        // (One window: “? (secret)” while it's hidden on either side of the step, as setSpaceShown says it: a Show of one
+        // hidden now, any Hide. The caller's words keep what comes before, the calling space's name.)
+        const q = shown
+          ? (quiet ?? `Show ${spaceSaid(spaceSeen(session, board.id), s, true)}`)
+          : (quiet?.replace(`Hide ${s.name}`, 'Hide ? (secret)') ?? 'Hide ? (secret)');
         logged(session, text, () => putShown(session, it, shown), undefined, q === text ? undefined : q);
         return ctx.hide ? q : text;
       }
