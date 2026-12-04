@@ -462,7 +462,7 @@ function rpgItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
     },
     { sep: true },
     { label: group.length > 1 ? `✂ Split off ${them}` : '✂ Split off (own party)', disabled: ownAlready, onclick: () => say(splitOff(game, session, group)) },
-    { label: group.length > 1 ? `🗺️ Send ${them} to…` : '🗺️ Send to…', onclick: () => h.sendTo(group, them) },
+    { label: `📍 Send ${them} to…`, onclick: () => h.sendTo(group, them) },
     ...st.parties
       .filter((pt) => !group.every((m) => pt.members.includes(m)))
       .map((pt) => ({ label: `👥 Join ${pt.name}${group.length > 1 ? ` (${them})` : ''}`, onclick: () => say(joinPartyNow(game, session, group, pt.id)) })),

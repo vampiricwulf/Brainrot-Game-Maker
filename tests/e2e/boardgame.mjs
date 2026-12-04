@@ -847,7 +847,7 @@ try {
   await page.locator(`.stage [data-space][aria-label="${arrowed}"]`).focus();
   await page.keyboard.press('Shift+F10');
   const spaceMenu = await menuLines(page);
-  assert(spaceMenu[0] === `# ${arrowed}` && spaceMenu.some((l) => l.startsWith('📍 Put ')), `Shift+F10 on it opens its menu (${spaceMenu.join(' | ')})`);
+  assert(spaceMenu[0] === `# ${arrowed}` && spaceMenu.some((l) => l.startsWith('📍 Move ')), `Shift+F10 on it opens its menu (${spaceMenu.join(' | ')})`);
   // Its ✎ Edit this space opens ✎ Edit board with that space picked (✓ Done editing goes back to play).
   await openMenu(page).getByRole('menuitem', { name: '✎ Edit this space' }).click();
   const doneEditing = page.locator('[data-board-editing]').getByRole('button', { name: '✓ Done editing' });

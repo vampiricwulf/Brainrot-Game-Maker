@@ -87,15 +87,15 @@ describe('a player’s right-click menu', () => {
       '🫥 Hide their avatar',
       '—',
       '✂ Split off (own party)',
-      '🗺️ Send to…',
+      '📍 Send Cat to…',
       '👥 Join Party 1',
       '👥 Their sheet',
     ]);
     // Cat's party is just her: splitting off does nothing more.
     expect(playerMenu(host, 'c').find((i) => 'label' in i && i.label.startsWith('✂'))).toMatchObject({ disabled: true });
     const ann = playerMenu(host, 'a');
-    expect(labels(ann).slice(8)).toEqual(['✂ Split off the 2 selected', '🗺️ Send the 2 selected to…', '👥 Join Party 2 (the 2 selected)', '👥 Their sheet']);
-    click(ann, /^🗺️/);
+    expect(labels(ann).slice(8)).toEqual(['✂ Split off the 2 selected', '📍 Send the 2 selected to…', '👥 Join Party 2 (the 2 selected)', '👥 Their sheet']);
+    click(ann, /^📍 Send/);
     click(ann, '👥 Their sheet');
     expect(asked).toEqual(['send a,b as the 2 selected', 'card a']);
     click(ann, /^👥/);

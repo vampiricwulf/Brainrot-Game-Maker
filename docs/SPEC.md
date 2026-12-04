@@ -1310,7 +1310,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   a tie at the end (❓ Tiebreaker clue, 🏁 Roll-off for the win `O`, 🏆 Declare co-winners, then the end screen's
   buttons); a board game's turn (🎲 Roll `D`, ▶ Move `Enter`, ◀ Previous turn, ✎ Edit board `E`, 🔀 Shuffle the turn order,
   🏁 Roll-off: who goes first `O`); an RPG round (▭ Select
-  in a box `Alt+drag`, Select everything here, 🔤 Text here…, 🗺 Full map `J`, the map for viewers `V`, 🤝 Regroup `G`). While the check is open, a right-click on the stage
+  in a box `Alt+drag`, Select everything here, 🔤 Text here…, 🗺 Full map `J`, the map for viewers `V`, 🚩 Regroup `G`). While the check is open, a right-click on the stage
   doesn't open it: the check flashes, as a click does. In one window (on stream) it shows only words the panel shows:
   names and steps, never a card's words, a part, a wager or a typed answer, and ↶ Undo / ↷ Redo without their steps' names. A
   tile's menu shows its keys too (▶ Open `Enter`, ⬛ Be right back `K`). After the ways out, a group of the stage's
@@ -1471,7 +1471,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   place (its own CardOffers with `at`) while the place is on screen, else at the panel's top with the rest; only a
   new offer takes the keys.
 - **An RPG round's box** (RpgHost), the pad first at every height: the top row (where, notes, the parties, ✂ Split off,
-  🤝 Regroup, ▦ Split view, 🗺 Map on stream (🛒 Shop… is on the tools row); in one window the screen's and round's 📝 notes have a slot of
+  🚩 Regroup, ▦ Split view, 🗺 Map on stream (🛒 Shop… is on the tools row); in one window the screen's and round's 📝 notes have a slot of
   their own there on every screen, note or none, one line cut short with the whole of it in its tooltip, so the
   buttons, the pad and the minimap keep their places from screen to screen), the selection line (in one window wider than 600px on the
   top row, in the room between the notes' slot and the party buttons, with twice the notes' share, cut short as it
@@ -1486,7 +1486,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   comes into sight: the pad and the minimap pinned under the sticky selection line, the box scrolled to a row's edge
   (a short way scrolls the whole top row out, never half of it) and never so far that the card's top goes under what's
   pinned over it. Beside the stage, with no NEXT button, the action part takes the NEXT row's room as well. It has no
-  `.primary` button: an object's card, the minimap's Move … here and the full map's are plain. An object's card and its menu (hostops
+  `.primary` button: an object's card, the minimap's 📍 Move … here and the full map's are plain. Moving a player reads one way in both
+  world rounds: **📍 Send … to…** from a player (their menu) or a party (its chip's menu), **📍 Move … here** from a place
+  (a space's menu and card, a screen on the map); the party's sign is 🚩 (🚩 Regroup `G`), so 🤝 means only partner clues. An object's card and its menu (hostops
   `objectMenu`, in the list and on the stage) draw one list, `objectActs` (✋ … picks up, 🚪 Go through / Only …, 🔒 Lock,
   💬 Talk, 🛒 Shop, each action, ▶ Run all), in the card's words and order; in the menu, one that asks first (`asks`:
   nobody to run it for, a locked door) opens the card, and after them come 🗂 Open its card, ✎ Edit (the live editor,

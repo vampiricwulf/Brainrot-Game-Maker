@@ -73,7 +73,7 @@
     picked = ref;
     showMenu(e, [
       { heading: screen.name },
-      ...(send ? [{ label: `▶ Move ${send.label} here`, onclick: () => go(send.players, send.label) }, { sep: true as const }] : []),
+      ...(send ? [{ label: `📍 Move ${send.label} here`, onclick: () => go(send.players, send.label) }, { sep: true as const }] : []),
       ...moveChoices(session, st, selected, go),
     ]);
   }
@@ -190,14 +190,14 @@
             </span>
             {#if found.screen.hostNotes}<span class="notes">📝 {found.screen.hostNotes}</span>{/if}
             {#if send}
-              <button onclick={() => go(send.players, send.label)}>▶ Move {send.label} here</button>
+              <button onclick={() => go(send.players, send.label)}>📍 Move {send.label} here</button>
             {:else}
-              <button onclick={() => go()}>▶ Move {party?.name ?? 'party'} here</button>
+              <button onclick={() => go()}>📍 Move {party?.name ?? 'party'} here</button>
               {#if selected.length}
                 <button onclick={() => go(selected, `${selected.length} selected`)}>Only the selected ({selected.length})</button>
               {/if}
               {#each st.parties.filter((pt) => pt.id !== party?.id) as pt (pt.id)}
-                <button onclick={() => go(pt.members, pt.name)}>Move {pt.name} here</button>
+                <button onclick={() => go(pt.members, pt.name)}>📍 Move {pt.name} here</button>
               {/each}
               {#if st.parties.length > 1}
                 <button

@@ -1846,7 +1846,7 @@ try {
   await page.keyboard.press('Shift+F10');
   const rpgMenu = await menuLines(page);
   assert(
-    rpgMenu.includes('🗺️ Full map (jump anywhere) · J') && rpgMenu.includes('🤝 Regroup · G'),
+    rpgMenu.includes('🗺️ Full map (jump anywhere) · J') && rpgMenu.includes('🚩 Regroup · G'),
     `Shift+F10 on the stage: the round’s menu (${rpgMenu.join(' | ')})`,
   );
   await page.keyboard.press('Escape');
@@ -1944,7 +1944,7 @@ try {
     `its ✕ stays at the top right, on the title's line (✕ at ${Math.round(xb.x)},${Math.round(xb.y)}; title at y ${Math.round(tb.y)})`,
   );
   await full.getByRole('button', { name: 'Overworld · Screen B1' }).click();
-  await full.getByRole('button', { name: /^▶ Move Party here$/ }).click();
+  await full.getByRole('button', { name: /^📍 Move Party here$/ }).click();
   await page.waitForTimeout(200);
   assert((await where()).includes('Screen B1'), 'the full map jumps the party to the picked screen');
   await page.getByRole('button', { name: '⤢ Full map' }).click();
@@ -1960,13 +1960,13 @@ try {
   await page.keyboard.press('j');
   await full.waitFor();
   await full.getByRole('button', { name: 'Overworld · Screen B1' }).click();
-  const moveHere = full.getByRole('button', { name: /^▶ Move Party here$/ });
+  const moveHere = full.getByRole('button', { name: /^📍 Move Party here$/ });
   await moveHere.waitFor();
   const moveInSight = await moveHere.evaluate((b) => {
     const r = b.getBoundingClientRect();
     return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
   });
-  assert(moveInSight, 'one window at 1024×768 (the map over the panel under the stage): a picked screen’s ▶ Move Party here is in sight');
+  assert(moveInSight, 'one window at 1024×768 (the map over the panel under the stage): a picked screen’s 📍 Move Party here is in sight');
   await page.keyboard.press('Escape');
   await full.waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 1500, height: 1000 });

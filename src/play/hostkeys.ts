@@ -350,7 +350,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Numpad 1–9 (not 5)', 'With NumLock off: move the party one screen that way (numpad 5 regroups); with it on, its digits pick players'],
       ['Alt+Q W E A D Z X C / Alt+arrows', 'Move the party (laptop keys)'],
       ['J', 'The full map: jump the party (or some players) to any screen'],
-      ['G', 'Regroup everyone here'],
+      ['G', '🚩 Regroup everyone here'],
       ['V', 'Show / hide the map on screen'],
       [
         'Drag on an empty spot',

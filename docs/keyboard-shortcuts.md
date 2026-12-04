@@ -100,7 +100,7 @@ screen):
 | Arrows, numpad (NumLock off) or `Alt`+arrows (RPG) | Move the party (with NumLock on, the numpad's digits pick players, as the number row's do) |
 | `J` (RPG) | Full map |
 | `V` (RPG) | Map on screen |
-| `G` (RPG) | Regroup everyone here |
+| `G` (RPG) | 🚩 Regroup everyone here |
 | `D`, then `Enter` (board game) | Roll, then move (with side dice up, `D` rolls those: the move waits until they're put away; ▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back). With a player selected and an amount typed, `Enter` gives them the points |
 | `P` then `1`–`9`, `Shift+P` (board game) | 🎲 Make it their turn; Next turn ▶ (as `N`) |
 | `E` (board game) | ✎ Edit board while you play |

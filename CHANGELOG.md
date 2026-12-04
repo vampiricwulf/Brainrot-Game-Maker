@@ -77,6 +77,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A board game's turn banner shows 🎡 for a movement wheel and no sign for one space a turn (🎲 stays for dice).
 - `D` with no dice on screen puts the last dice up ready instead of rolling them straight onto the stream: `D` again rolls them. Over a wheel or dice whose score effect isn't given yet, it asks in the check first, as `Esc` does.
 - Board games: with a space's dice (or 🎲 Dice) on screen, D rolls those, and the move waits until they're put away instead of replacing them.
+- RPG and board game rounds: moving a player reads one way, 📍 Send Ann to… from a player's or party's menu (it was 🗺️ Send to… and 🗺️ Move this party…) and 📍 Move Ann here from a place (it was 📍 Put Ann here and ▶ Move Party here). The party's sign is 🚩: 🤝 Regroup is 🚩 Regroup (G), so 🤝 means only partner clues.
 
 ### Fixed
 

@@ -5297,7 +5297,7 @@
       ...(at ? [{ label: '🔤 Text here…', onclick: () => ((hideControls = false), (rpgAsk = { what: 'text', at })) }] : []),
       { label: '🗺️ Full map (jump anywhere)', keys: 'J', onclick: () => (rpgMap = true) },
       { label: st.mapShown ? '🗺️ Hide the map from viewers' : '🗺️ Show the map to viewers', keys: 'V', onclick: () => toggleMap(game, session) },
-      { label: '🤝 Regroup', keys: 'G', onclick: regroupKey },
+      { label: '🚩 Regroup', keys: 'G', onclick: regroupKey },
     ];
   }
 
@@ -5511,7 +5511,7 @@
             onclick: () => ((hideControls = false), (bgSpace = null), editAt(sp.id)),
           },
           {
-            label: `📍 Put ${them} here`,
+            label: `📍 Move ${them} here`,
             disabled: !movers.length || movers.every((m) => bs.positions[m]?.space === sp.id),
             onclick: () => sendNow(game, session, movers, { space: sp.id }, !dual),
           },

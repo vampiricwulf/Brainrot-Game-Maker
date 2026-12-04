@@ -125,6 +125,12 @@ export const RENAMED: [string, string][] = [
   // (Who's up: a button's "the picker" is a board game's turn too.)
   ['Whoever’s up (★ picker, 🎲 turn)', 'The picker (★)'],
   ['📋 Ready-made wheel ▾', '📋 Spin a ready-made wheel…'],
+  // (Moving a player: 📍 Send … to… from a player or party, 📍 Move … here from a place; the party's sign is 🚩.)
+  ['📍 Send <name> to…', '🗺️ Send to…'],
+  ['📍 Send <party> to…', '🗺️ Move this party…'],
+  ['📍 Move <name> here', '📍 Put <name> here'],
+  ['📍 Move <party> here', '▶ Move <party> here'],
+  ['🚩 Regroup', '🤝 Regroup'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */
