@@ -2145,6 +2145,8 @@ function renderBuzz(v: PhoneView): void {
       names.some((n) => text.includes(n)),
     );
   }
+  // (⬛ Be right back's words are the host's own, up to 80 characters: a long one gets smaller type to stay in the button.)
+  $('buzz-big').classList.toggle('long', paused && !!v.cover && [...v.cover].length > 14);
   const heard = whole ? [`${big} ${small}`] : [big, spoken ?? small];
   b.setAttribute('aria-label', sentences(heard));
   if (greyed) b.setAttribute('aria-disabled', 'true');

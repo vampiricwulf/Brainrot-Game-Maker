@@ -1295,6 +1295,17 @@ try {
   await big(ann).getByText('Back in 5').waitFor();
   await big(cat).getByText('Back in 5').waitFor();
   assert((await small(ann).innerText()) === 'The host paused the game: wait a moment', 'the cover between clues: every phone shows the card’s words');
+  // (Long words, the host's own: smaller type, inside the round button.)
+  setState({ cover: 'We’ll be right back after a short break: grab a snack and stretch your legs' });
+  await big(ann)
+    .getByText(/grab a snack/)
+    .waitFor();
+  const inButton = await ann.evaluate(() => {
+    const b = /** @type {Element} */ (document.querySelector('#buzz')).getBoundingClientRect();
+    const t = /** @type {Element} */ (document.querySelector('#buzz-big')).getBoundingClientRect();
+    return t.top >= b.top && t.bottom <= b.bottom && t.left >= b.left && t.right <= b.right;
+  });
+  assert((await big(ann).getAttribute('class'))?.includes('long') && inButton, 'a long card: smaller words, inside the button');
   setState({ cover: undefined });
   await big(ann).getByText('Your pick!').waitFor();
   await nudged(3, 'her pick back after the cover: no second nudge');

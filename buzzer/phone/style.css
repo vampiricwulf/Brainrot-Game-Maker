@@ -912,6 +912,16 @@ html:has(#s-buzz:not([hidden])) {
 #buzz-small.name {
   overflow-wrap: anywhere;
 }
+/* ⬛ Be right back in the host's own words (up to 80 characters): smaller, at most four lines, a long word broken. */
+#buzz-big.long {
+  font-size: clamp(18px, 5.5vmin, 34px);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
 
 /*
  * Short portrait screens (a small phone with the browser's bars): a long clue scrolls in less room, so the buzzer stays
