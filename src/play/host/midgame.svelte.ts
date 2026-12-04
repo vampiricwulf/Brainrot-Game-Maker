@@ -11,7 +11,7 @@ import { overlayDoneAt, toolOverlay, type Overlay } from '../../lib/live';
 import { sidesOn } from '../../lib/partner';
 import { startStep } from '../../lib/toolset';
 import { step } from '../../lib/history.svelte';
-import { fixedPlayers, type RosterRow } from '../roster';
+import { fixedPlayers, playerFixes, type RosterRow } from '../roster';
 import { regroupAll, rpgNow } from '../rpg/hostops';
 import { currentPlayer, waysOn } from '../../lib/boardgame';
 import { boardNow, moveNow, moverUp, offBoard, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
@@ -169,21 +169,23 @@ export function createMidgame(host: MidgameHost) {
   /**
    * A name, color or picture fixed in 👥 Players during the show, for a player the game already has, is kept with the
    * game as well, in the editor's copy as one step of its own (as a rule changed mid-show is): next week's show has it
-   * right. ↶ Undo in the show takes back the show's step only. Players added or removed tonight stay tonight's (the
-   * results screen asks about them). Not in a player-only file, nor ▶ Test this round.
+   * right. Only what changed in this 👥 step (rosterBefore to now): a show-side ↶ Undo later (outside the dialog) takes
+   * back the show's step only, and a click after it writes nothing back. Players added or removed tonight stay tonight's
+   * (the results screen asks about them). Not in a player-only file, nor ▶ Test this round.
    */
   function keepFixes(): void {
     if (app.playerOnly || app.test) return;
-    const rows: RosterRow[] = $state.snapshot(session.players).map(({ id, name, color, avatar }) => ({ id, name, color, ...(avatar ? { avatar } : {}) }));
+    const row = ({ id, name, color, avatar }: Player): RosterRow => ({ id, name, color, ...(avatar ? { avatar } : {}) });
+    const fixes = playerFixes(rosterBefore.players.map(row), $state.snapshot(session.players).map(row));
+    if (!fixes.length) return;
     const fix = (g: Game) => {
-      const next = fixedPlayers($state.snapshot(g.players), rows);
+      const next = fixedPlayers($state.snapshot(g.players), fixes);
       if (next) g.players = next;
-      return !!next;
     };
-    if (app.game.id !== game.id) return void fix(game);
+    if (app.game.id !== game.id) return fix(game);
     // (The game played may be the editor's own copy: then the step makes the change.)
     if (app.game !== game) fix(game);
-    if (fixedPlayers($state.snapshot(app.game.players), rows)) step('Players fixed during the show', () => fix(app.game), { during: 'play' });
+    if (fixedPlayers($state.snapshot(app.game.players), fixes)) step('Players fixed during the show', () => fix(app.game), { during: 'play' });
   }
 
   /**

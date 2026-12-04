@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerTemplate } from '../lib/model';
-import { fixedPlayers, keptRoster, ownStartsSet, rosterDiff, setOwnStart } from './roster';
+import { fixedPlayers, keptRoster, ownStartsSet, playerFixes, rosterDiff, setOwnStart } from './roster';
 
 const t = (id: string, extra: object = {}) => ({ id, name: id.toUpperCase(), color: '#111', ...extra });
 
@@ -72,30 +72,40 @@ describe('a player’s own starting values (± Starting values)', () => {
 });
 
 describe('player fixes made during the show', () => {
-  it('takes the names, colors and pictures of the game’s own players, in the game’s order, their stats kept', () => {
-    const old: PlayerTemplate[] = [t('a', { stats: { hp: 5 } }), t('b', { avatar: 'm1' }), t('c')];
-    const next = fixedPlayers(old, [
-      { id: 'b', name: 'Bob', color: '#222' },
-      { id: 'a', name: 'Ann', color: '#111', avatar: 'm2' },
+  it('finds only what changed during the step, for players in both looks', () => {
+    const before = [
+      { id: 'a', name: 'A', color: '#111' },
+      { id: 'b', name: 'B', color: '#111', avatar: 'm1' },
+      { id: 'c', name: 'C', color: '#111' },
+    ];
+    const now = [
+      { id: 'b', name: 'B', color: '#111' },
+      { id: 'a', name: 'Ann', color: '#111' },
+      { id: 'c', name: 'C', color: '#111' },
       { id: 'd', name: 'Dee', color: '#444' },
+    ];
+    expect(playerFixes(before, now)).toEqual([
+      { id: 'b', avatar: null },
+      { id: 'a', name: 'Ann' },
+    ]);
+  });
+  it('writes only what was fixed to the game’s own players, in the game’s order, the rest of theirs kept', () => {
+    const old: PlayerTemplate[] = [t('a', { stats: { hp: 5 } }), t('b', { avatar: 'm1' }), t('c', { color: '#999' })];
+    const next = fixedPlayers(old, [
+      { id: 'b', avatar: null, color: '#222' },
+      { id: 'a', name: 'Ann', avatar: 'm2' },
+      { id: 'd', name: 'Dee' },
     ]);
     expect(next).toEqual([
       { id: 'a', name: 'Ann', color: '#111', avatar: 'm2', stats: { hp: 5 } },
-      { id: 'b', name: 'Bob', color: '#222' },
-      { id: 'c', name: 'C', color: '#111' },
+      { id: 'b', name: 'B', color: '#222' },
+      { id: 'c', name: 'C', color: '#999' },
     ]);
     expect(old[0]).toEqual(t('a', { stats: { hp: 5 } }));
   });
-  it('nothing fixed: null (no step)', () => {
-    expect(
-      fixedPlayers(
-        [t('a')],
-        [
-          { id: 'a', name: 'A', color: '#111' },
-          { id: 'z', name: 'Zed', color: '#999' },
-        ],
-      ),
-    ).toBeNull();
+  it('nothing fixed (or the game has it so already): null, no step', () => {
+    expect(fixedPlayers([t('a')], [{ id: 'z', name: 'Zed' }])).toBeNull();
+    expect(fixedPlayers([t('a')], [{ id: 'a', name: 'A' }])).toBeNull();
   });
   it('says who keeping tonight’s list adds and leaves out', () => {
     expect(

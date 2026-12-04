@@ -41,21 +41,46 @@ export function setOwnStart(players: PlayerTemplate[], id: string, field: string
 export const ownStartsSet = (players: readonly PlayerTemplate[], fields: readonly { id: string }[]): boolean =>
   players.some((p) => fields.some((f) => p.stats?.[f.id] !== undefined));
 
+/** One player's fix during the show: only what changed (`avatar: null`, the picture taken off). */
+export interface PlayerFix {
+  id: string;
+  name?: string;
+  color?: string;
+  avatar?: string | null;
+}
+
+/** What changed for each player between two looks at the rows (the 👥 step's start and end): a player in both only. */
+export function playerFixes(before: readonly RosterRow[], now: readonly RosterRow[]): PlayerFix[] {
+  const was = new Map(before.map((p) => [p.id, p]));
+  return now.flatMap((p) => {
+    const b = was.get(p.id);
+    if (!b) return [];
+    const f: PlayerFix = { id: p.id };
+    if (b.name !== p.name) f.name = p.name;
+    if (b.color !== p.color) f.color = p.color;
+    if ((b.avatar ?? '') !== (p.avatar ?? '')) f.avatar = p.avatar ?? null;
+    return Object.keys(f).length > 1 ? [f] : [];
+  });
+}
+
 /**
- * Fixes made during the show to the players the game already has (by id): their names, colors and pictures from
- * tonight's rows, in the game's order, everything else theirs kept. Players added or removed tonight don't come into it
- * (rosterDiff says who they are). Null: nothing to change.
+ * Fixes made during the show (playerFixes) to the players the game already has (by id): only what was changed, in the
+ * game's order, everything else theirs kept. Players added or removed tonight don't come into it (rosterDiff says who
+ * they are). Null: nothing to change.
  */
-export function fixedPlayers(old: readonly PlayerTemplate[], rows: readonly RosterRow[]): PlayerTemplate[] | null {
-  const now = new Map(rows.map((p) => [p.id, p]));
+export function fixedPlayers(old: readonly PlayerTemplate[], fixes: readonly PlayerFix[]): PlayerTemplate[] | null {
+  const by = new Map(fixes.map((f) => [f.id, f]));
   let changed = false;
   const next = old.map((p) => {
-    const r = now.get(p.id);
-    if (!r || (r.name === p.name && r.color === p.color && (r.avatar ?? '') === (p.avatar ?? ''))) return p;
+    const f = by.get(p.id);
+    if (!f) return p;
+    const t: PlayerTemplate = structuredClone(p);
+    if (f.name !== undefined) t.name = f.name;
+    if (f.color !== undefined) t.color = f.color;
+    if (f.avatar) t.avatar = f.avatar;
+    else if (f.avatar === null) delete t.avatar;
+    if (JSON.stringify(t) === JSON.stringify(p)) return p;
     changed = true;
-    const t: PlayerTemplate = { ...structuredClone(p), name: r.name, color: r.color };
-    if (r.avatar) t.avatar = r.avatar;
-    else delete t.avatar;
     return t;
   });
   return changed ? next : null;
