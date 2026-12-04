@@ -168,8 +168,14 @@ try {
     (await roster.locator('.hint').innerText()).startsWith('Each row is a team; people join it from their phone'),
     'and says each row is a team that people join from their phone',
   );
-  const onTeams = await roster.locator('.on-team').allInnerTexts();
-  assert(onTeams.join('|') === 'On it: Ann, Al|On it: Bea', `who is on each team shows under its row (${onTeams.join(' | ')})`);
+  const onTeams = await roster
+    .locator('ul.people')
+    .evaluateAll((uls) => uls.map((u) => [...u.querySelectorAll('.who')].map((w) => w.textContent?.trim()).join(', ')));
+  assert(onTeams.join('|') === 'Ann, Al|Bea', `who is on each team shows under its row, one person a line (${onTeams.join(' | ')})`);
+  assert(
+    (await roster.locator('[data-phone-group] > .chip').allInnerTexts()).map((t) => t.trim()).join('|') === '2 on it|1 on it',
+    'a team’s row says how many are on it, in the chip’s place',
+  );
 
   // A name someone has is taken; the seat list shows who is on each team.
   const zed = watch(await (await browser.newContext({ viewport: { width: 390, height: 760 } })).newPage(), 'zed');
@@ -220,15 +226,15 @@ try {
   await zed.getByRole('button', { name: 'Join the team' }).click();
   await zed.locator('#me').getByText('Zed · Player 2').waitFor();
 
-  // The ⛔ that takes a whole team off reads differently from each person's ⛔ under it.
+  // The ⛔ that takes a whole team off reads differently from each person's ⛔ under it (in 👥 Teams, under its row).
   assert(
-    (await card.getByRole('button', { name: 'Take everyone off Player 2' }).innerText()).trim() === '⛔ Kick all' &&
-      (await card.getByRole('button', { name: 'Take Zed off Player 2' }).innerText()).trim() === '⛔',
+    (await roster.getByRole('button', { name: 'Take everyone off Player 2' }).innerText()).trim() === '⛔ Kick all' &&
+      (await roster.getByRole('button', { name: 'Take Zed off Player 2' }).innerText()).trim() === '⛔',
     'a team’s row: “⛔ Kick all” takes everyone off; each person’s ⛔ under it, only them',
   );
   // ⛔ Kick all asks first, right under the team's row, the keys on Keep them; Esc keeps them (nobody is taken off).
-  await card.getByRole('button', { name: 'Take everyone off Player 2' }).click();
-  const kickAllAsk = card.getByRole('group', { name: /^Take everyone off Player 2\? The (phone|\d phones) on it can’t join it again for 2 minutes\.$/ });
+  await roster.getByRole('button', { name: 'Take everyone off Player 2' }).click();
+  const kickAllAsk = roster.getByRole('group', { name: /^Take everyone off Player 2\? The (phone|\d phones) on it can’t join it again for 2 minutes\.$/ });
   await kickAllAsk.waitFor();
   assert(
     (await kickAllAsk.getByRole('button').allInnerTexts()).map((t) => t.trim()).join(' | ') === 'Keep them | ⛔ Kick all' &&
@@ -238,16 +244,16 @@ try {
   await host.keyboard.press('Escape');
   await kickAllAsk.waitFor({ state: 'detached' });
   assert(
-    (await zed.locator('#me').innerText()).includes('Zed · Player 2') && (await card.getByRole('button', { name: 'Take Zed off Player 2' }).count()) === 1,
+    (await zed.locator('#me').innerText()).includes('Zed · Player 2') && (await roster.getByRole('button', { name: 'Take Zed off Player 2' }).count()) === 1,
     'Esc on the question keeps them: Zed is still on Player 2',
   );
   // The host moves Al to Player 2 and back, and takes Zed off.
-  await card.getByLabel('Move Al to another team').selectOption({ label: 'Player 2' });
+  await roster.getByLabel('Move Al to another team').selectOption({ label: 'Player 2' });
   await al.locator('#me').getByText('Al · Player 2').waitFor();
-  await card.getByLabel('Move Al to another team').selectOption({ label: 'Player 1' });
+  await roster.getByLabel('Move Al to another team').selectOption({ label: 'Player 1' });
   await al.locator('#me').getByText('Al · Player 1').waitFor();
   assert(true, 'the host moves a phone to another team (and back)');
-  await card.getByRole('button', { name: 'Take Zed off Player 2' }).click();
+  await roster.getByRole('button', { name: 'Take Zed off Player 2' }).click();
   await zed.locator('main').getByText('The host took you off the team').waitFor();
   await card.getByText('3 people on 2 of 2 teams').waitFor();
   assert(true, 'the host takes one person off a team (their phone is told)');

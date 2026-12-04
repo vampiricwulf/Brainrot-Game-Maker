@@ -247,7 +247,7 @@
   import { BEFORE, KEYS_FIRST } from './hostkeys';
   import Stage from '../lib/Stage.svelte';
   import PlayerList from '../editor/PlayerList.svelte';
-  import { rowPhoneActs, rowPhoneWord } from './host/rowphone';
+  import { rowPhoneActs, rowPhoneWord, teamRow } from './host/rowphone';
   import PlayerStarts from '../editor/PlayerStarts.svelte';
   import StartsSecretNote from '../editor/StartsSecretNote.svelte';
   import { ownStartsSet } from './roster';
@@ -4477,6 +4477,12 @@
     const locked = !!session.remote?.locked;
     return (id: string) => rowPhoneWord(id, now, locked);
   });
+  const midTeam = $derived.by(() => {
+    if (!roomUp || !pregameTeams) return undefined;
+    const now = rowsNow;
+    const locked = !!session.remote?.locked;
+    return (id: string) => teamRow(id, now, locked);
+  });
   const midActs = $derived.by(() => {
     if (!roomUp || pregameTeams) return undefined;
     const now = rowsNow;
@@ -6740,6 +6746,10 @@
             onkick={(id) => kickPhone(id)}
             teams={pregameTeams}
             members={pregameTeams && session.remote ? teamMembers : undefined}
+            team={pregame.rowTeam}
+            onkickall={(id) => kickPhone(id)}
+            onkickmember={kickTeamMember}
+            onmove={moveTeamMember}
             onraise={game.settings.maxPlayers < MAX_PLAYERS ? raiseMost : undefined}
             starts={playerFields(game).length ? ownStarts : undefined}
             {startsNote}
@@ -7423,6 +7433,10 @@
           onkick={(id) => kickPhone(id)}
           teams={pregameTeams}
           members={pregameTeams && session.remote ? teamMembers : undefined}
+          team={midTeam}
+          onkickall={(id) => kickPhone(id)}
+          onkickmember={kickTeamMember}
+          onmove={moveTeamMember}
           onremove={(id) => (midgame.removing = id)}
           onraise={game.settings.maxPlayers < MAX_PLAYERS ? raiseMost : undefined}
         >

@@ -17,7 +17,8 @@
   import { isMenuKey, keyMenu, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { rosterMenu } from '../play/playermenu';
   import type { PhoneWord } from '../play/phonewords';
-  import type { RowPhone } from '../play/host/rowphone';
+  import type { RowPhone, TeamRow } from '../play/host/rowphone';
+  import InlineAsk from '../play/host/InlineAsk.svelte';
   import { isTextField } from '../lib/undokeys';
   import { commit, joinTyping } from '../lib/history.svelte';
   import Avatar from '../lib/rpg/Avatar.svelte';
@@ -45,6 +46,10 @@
     onraise,
     teams = false,
     members,
+    team,
+    onkickall,
+    onkickmember,
+    onmove,
     phone,
     phoneActs,
     onfree,
@@ -74,6 +79,18 @@
     teams?: boolean;
     /** Teams: the people on a team (joined from their phones), shown under its row. */
     members?: (id: string) => string[];
+    /**
+     * Teams, while the buzzer room is up: each team's people and phones. Its row says how many are on it (or nobody
+     * yet, 🔒 locked out, 📵 lost 0:40) with ⛔ Kick all (it asks first, right under the row), and under it each person
+     * with Move to… and ⛔ (in place of the "On it:" line).
+     */
+    team?: (id: string) => TeamRow;
+    /** Teams: ⛔ Kick all, once asked: everyone off the team, those phones kept off it for 2 minutes. */
+    onkickall?: (id: string) => void;
+    /** Teams: take one person (their phone) off their team. */
+    onkickmember?: (seatId: string, member: string, name: string) => void;
+    /** Teams: put one person on another team. */
+    onmove?: (member: string, seatId: string, name: string) => void;
     /** While the buzzer room is up: each row's phone in words ("📱 in", "📵 lost 0:12"), where the name's chip was. */
     phone?: (id: string) => PhoneWord;
     /**
@@ -101,6 +118,18 @@
   } = $props();
   /** Why a row's phone buttons are greyed. */
   const DOWN = 'The buzzer room isn’t reachable right now';
+  const LOCKED_OUT = 'Lock seats keeps new phones out: untick 🔒 Lock seats to let their phone in';
+  /** Teams: the team whose ⛔ Kick all is asking first (right under its row), or null. */
+  let askAll = $state<string | null>(null);
+  /** ⛔ Kick all's question: how many phones it takes off, and for how long they're kept out. */
+  const kickAllText = (name: string, n: number) =>
+    `Take everyone off ${name}? ${n === 1 ? 'The phone on it can’t' : `The ${n} phones on it can’t`} join it again for 2 minutes.`;
+  // (Everyone left the team meanwhile, or the room went: the question goes with them, never coming back by itself.)
+  $effect(() => {
+    if (!askAll) return;
+    const t = team?.(askAll);
+    if (!t || t.down || !t.people.length) askAll = null;
+  });
   /** "Player" or "Team" (each row is a team when phone buzzer teams are on). */
   const noun = $derived(teams ? 'Team' : 'Player');
   const lower = $derived(noun.toLowerCase());
@@ -456,6 +485,31 @@
               </span>
             {/if}
           </span>
+        {:else if team}
+          <!-- Teams: how many are on it, in the chip's place, then ⛔ Kick all (it asks first). -->
+          {@const t = team(p.id)}
+          {@const n = t.people.length}
+          <span class="phone-group" data-phone-group={p.id}>
+            {#if !t.down && !n && t.locked}
+              <span class="chip phone" title={LOCKED_OUT}>🔒 locked out</span>
+            {:else}
+              <span class="chip phone" class:good={!t.down && n > 0} title={t.down ? DOWN : undefined}
+                >{t.down ? '📱 out of reach' : n ? `${n} on it` : 'nobody yet'}</span
+              >
+            {/if}
+            {#if t.lost}<span class="lost small" data-phone-offline={p.id}>{t.lost}</span>{/if}
+            {#if n && onkickall}
+              <!-- (Its words set it apart from each person's ⛔ right under it.) -->
+              <button
+                class="ghost small danger kickall"
+                onclick={() => (askAll = p.id)}
+                disabled={t.down}
+                aria-label="Take everyone off {p.name}"
+                aria-expanded={askAll === p.id}
+                title={t.down ? DOWN : "Take everyone off this team: those phones can't join it again for 2 minutes (it asks first)"}>⛔ Kick all</button
+              >
+            {/if}
+          </span>
         {:else}
           <span class="chip" dir="auto" style:background={p.color} style:color={textOn(p.color)}>{p.name || '—'}</span>
         {/if}
@@ -484,7 +538,69 @@
             title={lastOne ? `The game needs at least one ${lower}: add another first` : `${removeWord} ${p.name} (Undo brings it back)`}>🗑</button
           >
         </span>
-        {#if members}
+        {#if team}
+          {@const t = team(p.id)}
+          {#if askAll === p.id && t.people.length}
+            <!-- (Asked right here, not in the panel's strip: before the game there's none, and in the game this list is
+                 over it. Keep them has the keys, so Enter or Esc never takes a whole team off by accident.) -->
+            <div class="below askrow">
+              <InlineAsk
+                text={kickAllText(p.name, t.people.length)}
+                cancel="Keep them"
+                ok="⛔ Kick all"
+                danger
+                onok={() => {
+                  askAll = null;
+                  onkickall?.(p.id);
+                }}
+                oncancel={() => (askAll = null)}
+              />
+            </div>
+          {/if}
+          {#if t.people.length}
+            <!-- Each person on it, by the name they joined with, lined up with the team's name. -->
+            <ul class="below people" aria-label="On {p.name}">
+              {#each t.people as m (m.member)}
+                <li class="person" data-member={m.member}>
+                  <span class="who" dir="auto">{m.name}</span>
+                  {#if t.down}<span class="muted">📱 out of reach</span>{:else if m.connected}<span class="good">📱 in</span>{:else}<span
+                      class="lost"
+                      title="Their phone dropped out: it comes back by itself">📵 lost</span
+                    >{/if}
+                  {#if onmove && players.length > 1}
+                    <select
+                      class="small move"
+                      aria-label="Move {m.name} to another team"
+                      value=""
+                      disabled={t.down}
+                      onchange={(e) => {
+                        const to = e.currentTarget.value;
+                        e.currentTarget.value = '';
+                        if (to) onmove(m.member, to, m.name);
+                      }}
+                    >
+                      <option value="">Move to…</option>
+                      {#each players.filter((x) => x.id !== p.id) as o (o.id)}
+                        <option value={o.id}>{o.name}</option>
+                      {/each}
+                    </select>
+                  {/if}
+                  {#if onkickmember}
+                    <button
+                      class="ghost small"
+                      onclick={() => onkickmember(p.id, m.member, m.name)}
+                      disabled={t.down}
+                      aria-label="Take {m.name} off {p.name}"
+                      title={t.down ? DOWN : "Take them off the team: that phone can't join it again for 2 minutes"}>⛔</button
+                    >
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {:else if !t.down && !t.locked}
+            <span class="on-team muted small">Nobody on it yet</span>
+          {/if}
+        {:else if members}
           {@const on = members(p.id)}
           <span class="on-team muted small" dir="auto">{on.length ? `On it: ${on.join(', ')}` : 'Nobody on it yet'}</span>
         {/if}
@@ -576,6 +692,38 @@
     flex-basis: 100%;
     padding-left: 30px;
     margin-top: -4px;
+  }
+  /* Teams: each person on it, under the team's row. */
+  .people {
+    list-style: none;
+    margin: -4px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .person {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 24px;
+    font-size: 13px;
+  }
+  .person .who {
+    min-width: 5em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .person .move {
+    max-width: 9em;
+  }
+  .person .good,
+  .chip.phone.good {
+    color: var(--good);
+  }
+  .lost {
+    color: var(--warn);
+    white-space: nowrap;
   }
   .below {
     flex-basis: 100%;

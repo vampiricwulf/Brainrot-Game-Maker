@@ -28,7 +28,7 @@ import PlayerList from '../../editor/PlayerList.svelte';
 import { keptRoster, setOwnStart, type RosterRow } from '../roster';
 import { joinAsks } from '../JoinAsk.svelte';
 import { whoJoined, type PhoneWord } from '../phonewords';
-import { rowPhoneActs, rowPhoneWord, type RowPhone } from './rowphone';
+import { rowPhoneActs, rowPhoneWord, teamRow, type RowPhone, type TeamRow } from './rowphone';
 import { keptProgress, keptRound } from '../keptgame';
 import { streamGist } from '../streamgist';
 import { setStreamIn, type SetStream } from '../streamset';
@@ -146,6 +146,13 @@ export function createPregame(host: PregameHost) {
     const now = phoneNow;
     const locked = !!session.remote?.locked;
     return (id: string): PhoneWord => rowPhoneWord(id, now, locked);
+  });
+  /** Teams, while the room is up: each 👥 Teams row's people and phones. */
+  const rowTeam = $derived.by(() => {
+    if (!roomUp || !pregameTeams) return undefined;
+    const now = phoneNow;
+    const locked = !!session.remote?.locked;
+    return (id: string): TeamRow => teamRow(id, now, locked);
   });
   /** Each 👥 row's 📱 Free seat, ↩ Let back and ⛔ Kick while the room is up (not with Teams). */
   const rowActs = $derived.by(() => {
@@ -989,6 +996,9 @@ export function createPregame(host: PregameHost) {
     },
     get rowActs() {
       return rowActs;
+    },
+    get rowTeam() {
+      return rowTeam;
     },
     get soonLeft() {
       return soonLeft;

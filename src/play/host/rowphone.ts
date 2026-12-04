@@ -4,7 +4,7 @@
 import { KICK_BLOCK_MS } from '../../lib/buzzproto';
 import { remote, roomCanFree } from '../../lib/remote.svelte';
 import { phoneWord, type PhoneWord } from '../phonewords';
-import { phoneAwaySince } from './phoneaway.svelte';
+import { awayFor, phoneAwaySince } from './phoneaway.svelte';
 
 /** What a 👥 row's phone buttons can do now. */
 export interface RowPhone {
@@ -39,4 +39,33 @@ export function rowPhoneActs(id: string, now: number): RowPhone {
     letBack: !on && canFree && now - (remote.kicked[id] ?? -Infinity) < KICK_BLOCK_MS,
     down: remote.status !== 'online',
   };
+}
+
+/** Teams: one person on a team, on their phone (by the name they joined with). */
+export interface TeamPhone {
+  member: string;
+  name: string;
+  connected: boolean;
+}
+/** Teams: a 👥 Teams row's people and how its phones stand. */
+export interface TeamRow {
+  /** The people on it, connected ones first. */
+  people: TeamPhone[];
+  /** The room can't be reached: its list is stale (each person 📱 out of reach), every button greyed. */
+  down: boolean;
+  /** 🔒 Lock seats is on. */
+  locked: boolean;
+  /** "📵 lost 0:40": the team's last phone went quiet that long ago (null: it hasn't). */
+  lost: string | null;
+}
+
+/** Teams: team `id`'s row at `now`. */
+export function teamRow(id: string, now: number, locked: boolean): TeamRow {
+  const down = remote.status !== 'online';
+  const people = remote.phones
+    .filter((p) => p.seatId === id && p.member)
+    .sort((a, b) => Number(b.connected) - Number(a.connected))
+    .map((p) => ({ member: p.member ?? '', name: p.name ?? '', connected: p.connected }));
+  const away = phoneAwaySince(id);
+  return { people, down, locked, lost: away === null ? null : `📵 lost ${awayFor(away, now)}` };
 }
