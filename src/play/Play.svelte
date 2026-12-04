@@ -3514,7 +3514,8 @@
    * closed last again just as it was, while no other tile opened since, as a step (Ctrl+Z closes it again): its marks
    * stay its own, so judging it again switches them, never stacks points. Otherwise (↩ Put back on the board… ▾, the
    * tile's menu, the 📜 Log) the tile goes back on the board to be
-   * played afresh: the toast says who keeps points from it, and the panel's strip offers ↶ Take them back.
+   * played afresh: with points still given for it, the panel's strip says who keeps them and offers ↶ Take them back
+   * (no toast besides: it said the same).
    */
   function reopenTile(clueId: string, last = false): void {
     if (!session.used[clueId]) return toggleTile(clueId);
@@ -3525,10 +3526,8 @@
       clueFollow(session.actionLog!.at(-1)!);
       return toast(`${name} is open again, as it was${keeps ? `: ${keeps}` : ''}`);
     }
-    toggleTile(clueId);
-    if (!keeps) return;
-    toast(`${name} is back on the board: ${keeps}`);
-    takeBackAsk = clueId;
+    toggleTile(clueId, !!keeps);
+    if (keeps) takeBackAsk = clueId;
   }
   /** A tile put back on the board with points still given for it: the panel's strip offers to take them back. */
   let takeBackAsk = $state<string | null>(null);
@@ -3582,13 +3581,16 @@
       });
   });
 
-  /** Put a used tile back on the board, or mark one as played (an undoable step, as closing a clue is). */
-  function toggleTile(clueId: string): void {
+  /**
+   * Put a used tile back on the board, or mark one as played (an undoable step, as closing a clue is). `quiet`: no toast
+   * (the strip says it).
+   */
+  function toggleTile(clueId: string, quiet = false): void {
     const ref = findClueRef(game, clueId);
     const name = ref ? clueName(game, ref) : 'That tile';
     const text = session.used[clueId] ? `${name} back on the board` : `${name} marked as played`;
     logged(session, text, () => toggleUsed(session, clueId));
-    toast(session.used[clueId] ? `${name} marked as played` : `${name} is back on the board`);
+    if (!quiet) toast(session.used[clueId] ? `${name} marked as played` : `${name} is back on the board`);
   }
 
   /** Right-click on a tile of the host's board: open it or skip it, or put a used one back (it says who scored it). */

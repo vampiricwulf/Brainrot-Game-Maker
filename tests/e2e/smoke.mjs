@@ -1080,7 +1080,15 @@ await tile(0).click({ button: 'right', force: true });
 assert((await page.getByRole('menu').innerText()).includes('Player 1 +$350, Player 2 +$350, Player 3 −$200'), 'right-clicking a used tile says who scored it');
 await page.getByRole('menuitem', { name: '↩ Put back on the board' }).click();
 assert(!(await isUsed(0)), 'its menu puts a used tile back on the board');
-assert((await toastsIn(page).innerText()).includes('Memes $200 is back on the board'), 'reopening says which tile came back');
+await confirmStrip(page)
+  .getByText(/^Memes \$200 is back on the board: /)
+  .waitFor();
+assert(
+  !(await toastsIn(page).allInnerTexts()).some((t) => t.includes('is back on the board')) &&
+    (await confirmStrip(page).getByRole('button', { name: '↶ Take them back' }).isVisible()),
+  'putting it back, the strip says which tile came back and who keeps points (↶ Take them back), with no toast besides',
+);
+await confirmStrip(page).getByRole('button', { name: 'Keep them' }).click();
 await tile(0).click();
 await page.locator('.full').waitFor();
 // Player 3 picked with no points (on this play of it): ＋ Award is green, never blue, and ▦ Done ▶ board (the blue button

@@ -401,8 +401,8 @@ try {
   await page.waitForFunction(() => /pick a tile|Who picks first/i.test(document.querySelector('.panel .status')?.textContent ?? ''));
   assert(await isUsed(0), 'and its Redo marks that tile played again');
 
-  // Another tile opened since (and put back): ↶ Reopen only puts it back on the board, saying who keeps points, and
-  // the panel's strip offers to take them back.
+  // Another tile opened since (and put back): ↶ Reopen only puts it back on the board, and the panel's strip says who
+  // keeps points and offers to take them back (no toast saying the same).
   await page.waitForTimeout(1100);
   await tile(2).click();
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
@@ -410,9 +410,10 @@ try {
   await page.waitForFunction(() => /pick a tile|Who picks first/i.test(document.querySelector('.panel .status')?.textContent ?? ''));
   // (Clicked with the keys on a tile still to play: the status line names it until the click, so the button stays put.)
   await statusLineIn(page).getByRole('button', { name: '↶ Reopen Category 1 $200' }).click();
+  await confirmStrip(page).getByText('Category 1 $200 is back on the board: Alice keeps +$200.').waitFor();
   assert(
-    !(await isUsed(0)) && (await toast()) === 'Category 1 $200 is back on the board: Alice keeps +$200',
-    `with another tile opened since, ↶ Reopen puts the tile back on the board, saying who keeps points (${await toast()})`,
+    !(await isUsed(0)) && !(await toastsIn(page).allInnerTexts()).some((t) => t.includes('is back on the board')),
+    `with another tile opened since, ↶ Reopen puts the tile back on the board, the strip saying who keeps points, no toast besides (${await toastsIn(page).allInnerTexts()})`,
   );
   await page.waitForTimeout(450);
   await confirmStrip(page).getByRole('button', { name: '↶ Take them back' }).click();

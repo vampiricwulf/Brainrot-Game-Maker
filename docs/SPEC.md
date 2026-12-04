@@ -1722,8 +1722,8 @@ there.
    verdict, never stacks points. The status line's quick **↶ Reopen <tile>** does the same for the tile closed last while
    no other tile has opened since and it wasn't put back on the board or marked as played since, as a step `Ctrl+Z`
    takes back. Otherwise (**↩ Put back on the board**: from the status line's ↩ Put back on the board… ▾,
-   a used tile's right-click menu or the 📜 Log) the tile goes back on the board to be played afresh: the toast says who keeps points from it ("Jordan keeps +$200") and the panel's strip
-   offers ↶ Take them back (📜 Log: ↩ Count again gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
+   a used tile's right-click menu or the 📜 Log) the tile goes back on the board to be played afresh: the panel's strip says who keeps points from it ("Jordan keeps +$200", no toast
+   besides) and offers ↶ Take them back (📜 Log: ↩ Count again gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
    is a step too, and the status line's quick ↶ Reopen names the tile changed last, played or skipped. By the blue
    button, `N` or a click, with points not given it asks first (✔ Right … ▶ board, or ▦ Done anyway); `Esc` goes at once,
    once points were given or the answer shown (a toast says Ctrl+Z or ↶ Reopen opens it again). Before that, `Esc` is ↩ Put
