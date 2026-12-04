@@ -1,5 +1,5 @@
 <!--
-  ⌨ Keyboard shortcuts: one window for the editor's keys and the host's during the game (spec §6.8), a switch at its
+  ❔ Help: its first part, ⌨ Keys, is one window for the editor's keys and the host's during the game (spec §6.8), a switch at its
   top between the two, and a filter for both (it also finds a renamed button by its old name). The editor's ? opens it
   on Editor; ? and ❔ Help on the game screen open it on During the game, the round's keys first (in a single window,
   over the host panel: viewers see that window, so the stage stays clear). Each part starts with what moved lately
@@ -105,13 +105,14 @@
   onclick={(e) => e.target === e.currentTarget && onclose()}
   role="presentation"
 >
-  <div class="modal lg" role="dialog" aria-modal="true" aria-label={NAMES[part]} use:modal={{ enter: onclose }} use:scrollMore data-undo="off">
+  <div class="modal lg" role="dialog" aria-modal="true" aria-label={`Help: ${NAMES[part]}`} use:modal={{ enter: onclose }} use:scrollMore data-undo="off">
     <!-- (In the host panel its title, ✕, the switch and the filter stay at the top as the keys scroll.) -->
     <div class="keys-head" data-head>
       <div class="modal-head">
-        <h2 class="modal-title">⌨ Keyboard shortcuts</h2>
+        <h2 class="modal-title">❔ Help</h2>
         <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
       </div>
+      <h3 class="keys-h">⌨ Keys</h3>
       <div class="row bar">
         <!-- Both parts always showing, the one shown filled in (the color picker's Hex | RGB). -->
         <div class="parts" role="group" aria-label="Keys for">
@@ -200,6 +201,11 @@
 </div>
 
 <style>
+  /* ⌨ Keys, the first part's heading over the switch and the filter. */
+  .keys-h {
+    margin: 4px 0 2px;
+    font-size: 14px;
+  }
   /* What moved lately: a quiet fold above the keys. */
   .moved {
     margin: 4px 0 8px;

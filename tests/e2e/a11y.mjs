@@ -153,11 +153,11 @@ try {
   );
   // Its name says which keys it shows, as its switch does.
   assert(
-    (await gameKeys.getAttribute('aria-label')) === 'Keyboard shortcuts during the game',
+    (await gameKeys.getAttribute('aria-label')) === 'Help: Keyboard shortcuts during the game',
     `the keys window on During the game is named for it (${await gameKeys.getAttribute('aria-label')})`,
   );
   await gameKeys.getByRole('button', { name: 'Editor', exact: true }).click();
-  assert((await gameKeys.getAttribute('aria-label')) === 'Editor keyboard shortcuts', 'switched to Editor, it’s named Editor keyboard shortcuts');
+  assert((await gameKeys.getAttribute('aria-label')) === 'Help: Editor keyboard shortcuts', 'switched to Editor, it’s named Help: Editor keyboard shortcuts');
   await page.keyboard.press('Escape');
   await gameKeys.waitFor({ state: 'detached' });
   assert(await help.evaluate((b) => b === document.activeElement), 'closing it gives the focus back to ❔ Help');
@@ -199,7 +199,7 @@ try {
   const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   assert(
     (await sheet.getByRole('button', { name: 'Close' }).count()) === 1 && (await sheet.getByRole('button', { name: 'Done' }).count()) === 1,
-    '⌨ Keyboard shortcuts: a ✕ named Close and a Done',
+    '❔ Help: a ✕ named Close and a Done',
   );
   // Enter in its filter is the filter's; Enter on the window closes it.
   await sheet.getByLabel('Filter shortcuts').press('Enter');
@@ -220,7 +220,8 @@ try {
       blueRows.includes('W, D, U, O, C, X, T in the check'),
     `the game's keys: the blue button's and the check's group, under its heading after Everywhere (${blueRows.join(' | ')})`,
   );
-  await sheet.getByRole('heading', { name: '⌨ Keyboard shortcuts' }).click();
+  assert((await sheet.getByRole('heading', { name: '⌨ Keys', level: 3 }).count()) === 1, 'the window is ❔ Help, its first part’s heading ⌨ Keys');
+  await sheet.getByRole('heading', { name: '❔ Help', level: 2 }).click();
   await page.keyboard.press('Enter');
   await sheet.waitFor({ state: 'detached' });
   assert(true, 'Enter on the keys window closes it');
@@ -656,13 +657,13 @@ try {
   // A button the keys come back to (a window closed with Esc) is pressed by Enter, as one reached with Tab is (Enter
   // isn't an award there, as it is after a click).
   const rulesBtn = hostPanelIn(page).getByRole('button', { name: '⚖ Rules', exact: true });
-  const rulesDlg = page.getByRole('dialog', { name: 'Game rules' });
+  const rulesDlg = page.getByRole('dialog', { name: 'Rules', exact: true });
   await rulesBtn.focus();
   await page.keyboard.press('Enter');
   await rulesDlg.waitFor();
   await page.keyboard.press('Escape');
   await rulesDlg.waitFor({ state: 'detached' });
-  assert(await rulesBtn.evaluate((b) => b === document.activeElement), 'Esc on ⚖ Game rules gives the keys back to ⚖ Rules');
+  assert(await rulesBtn.evaluate((b) => b === document.activeElement), 'Esc on the ⚖ Rules window gives the keys back to ⚖ Rules');
   await page.keyboard.press('Enter');
   await rulesDlg.waitFor();
   assert(true, 'and Enter there opens it again (not “Select a player first”)');
@@ -682,7 +683,7 @@ try {
   await page.keyboard.press('1');
   await page.keyboard.press('Enter');
   await scoreNot(0, was);
-  assert((await rulesDlg.count()) === 0, 'and 1, Enter award Player 1 there (Enter doesn’t open ⚖ Game rules again)');
+  assert((await rulesDlg.count()) === 0, 'and 1, Enter award Player 1 there (Enter doesn’t open ⚖ Rules again)');
   // ✔ Right (the green button) reached with the keys: it turns off once pressed, and the keys go to a button near it,
   // but 2, Enter still award (not ▦ Done ▶ board, which would close the clue).
   const awardBtn = giveButtonIn(hostPanelIn(page));
@@ -846,7 +847,7 @@ try {
     ['?', () => page.keyboard.press('?'), page.getByRole('dialog', { name: 'Keyboard shortcuts' })],
     ['📜 Log', () => page.keyboard.press('l'), page.locator('aside[aria-label="Log"]')],
     ['⚖ Rules', () => rulesBtn.click(), rulesDlg],
-    ['🔊 Sound', () => hostPanelIn(page).getByRole('button', { name: '🔊 Sound' }).click(), page.getByRole('dialog', { name: 'Test the sound' })],
+    ['🔊 Sound', () => hostPanelIn(page).getByRole('button', { name: '🔊 Sound' }).click(), page.getByRole('dialog', { name: 'Sound', exact: true })],
     ['👥 Players', () => page.getByRole('button', { name: '👥 Players' }).click(), page.getByRole('dialog', { name: 'Players' })],
   ]) {
     await open();

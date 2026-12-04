@@ -47,6 +47,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Leaving a round says where it goes: **Next: <round> ▶** ("Next: Double Jeopardy! ▶"), or **🏆 Results ▶** after the last (it was Next round ▶, the Final's name ▶, End game ▶ or Finish game ▶), on the blue button, the round's ▶, the stage menu, the Final and the question that asks first ("12 clues are left in Jeopardy! Go on to Double Jeopardy!?"). A long round name is cut short (…) on the buttons, in full in their tooltips. Go to <round> ▶ is only for a jump to a round picked in Go to round that isn't the next one.
 - On a slides round's last slide, `N` no longer jumps to the next round: click **Next: … ▶** (`N` and `Enter` say so; `Space` on the button is a click), as on a played-out board, so only a click leaves a round. In an RPG round `N` says where its ▶ is, and a Final nobody plays takes `N` twice, as its reveals do.
 - The folded points row is **± Points…** everywhere (it was ± Adjust score, a partner clue's ± Other points… or the tiebreaker's ± Also give points…); its tooltip says what the points are for there.
+- The windows are named as their buttons: **❔ Help** (it was ⌨ Keyboard shortcuts; its keys are under **⌨ Keys**), **🔊 Sound** (it was 🔊 Test the sound) and **⚖ Rules** (it was ⚖ Game rules), which during the game has **This round**, then **Every round**. The pre-game card is ⚖ Rules too.
 
 ### Fixed
 

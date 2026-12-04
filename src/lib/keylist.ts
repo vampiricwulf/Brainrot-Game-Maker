@@ -77,6 +77,10 @@ export const RENAMED: [string, string][] = [
   ['± Points…', '± Adjust score'],
   ['± Points…', '± Other points…'],
   ['± Points…', '± Also give points…'],
+  // (The windows are named as their buttons.)
+  ['❔ Help', '⌨ Keyboard shortcuts'],
+  ['🔊 Sound', '🔊 Test the sound'],
+  ['⚖ Rules', '⚖ Game rules'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

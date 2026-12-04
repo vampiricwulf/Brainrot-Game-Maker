@@ -141,9 +141,9 @@
   role="presentation"
   onclick={(e) => e.target === e.currentTarget && onclose()}
 >
-  <div class="modal" role="dialog" aria-modal="true" aria-label="Test the sound" use:modal={{ enter: onclose }}>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Sound" use:modal={{ enter: onclose }}>
     <div class="row">
-      <h2 class="modal-title">🔊 Test the sound</h2>
+      <h2 class="modal-title">🔊 Sound</h2>
       <span class="spacer"></span>
       <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
     </div>
@@ -248,7 +248,7 @@
         {/if}
       </div>
       <div class="col">
-        <!-- The window is 🔊 Test the sound, as its buttons say; the steps to stream it follow under their own line. -->
+        <!-- The window is 🔊 Sound, as its button says; the steps to stream it follow under their own line. -->
         <p><b>Streaming it (Discord, OBS)</b></p>
         <details open>
           <summary>Discord on Windows</summary>

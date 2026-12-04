@@ -577,7 +577,7 @@
     const ed = app.game.id === game.id ? app.game.rounds.find((x) => x.id === r.id) : undefined;
     if (ed && ed !== r) step(label, () => set(ed as RoundRules), { during: 'play' });
   }
-  /** ⚖ Game rules mid-game (the host panel's ⚖ Rules): the same rules as before the game, in a window. */
+  /** ⚖ Rules mid-game (the host panel's ⚖ Rules): this round's, then the same rules as before the game, in a window. */
   let showRules = $state(false);
   let hideControls = $state(false);
   let showKeys = $state(false);
@@ -590,7 +590,7 @@
   let joinBtn = $state<HTMLButtonElement | null>(null);
   /** The keys window opens on the keys of what's being played (the pre-game screen's own there). */
   const keysFirst = $derived(app.pregame ? BEFORE : KEYS_FIRST[session.phase]);
-  /** 🔊 Test the sound: Test sound, output device, Discord/OBS steps. */
+  /** 🔊 Sound: Test sound, output device, Discord/OBS steps. */
   let showSound = $state(false);
   /** P was pressed: the next 1–9 sets the picker. */
   let pickerPending = $state(false);
@@ -7448,7 +7448,8 @@
   />
 {/if}
 {#if showRules && !app.pregame}
-  <!-- ⚖ Game rules mid-game: changes count at once, and are kept with the game in the editor (undoable there). -->
+  <!-- ⚖ Rules mid-game: This round's own, then Every round's; changes count at once, and are kept with the game in the
+       editor (undoable there). -->
   <div
     class="backdrop"
     class:in-panel={!!panelBox}
@@ -7462,12 +7463,12 @@
     <div
       class="modal rules-modal"
       role="dialog"
-      aria-label="Game rules"
+      aria-label="Rules"
       use:modal={{ esc: () => (showRules = false), enter: () => (showRules = false) }}
       use:scrollMore
     >
       <div class="row" data-head>
-        <h2 class="modal-title">⚖ Game rules</h2>
+        <h2 class="modal-title">⚖ Rules</h2>
         <span class="spacer"></span>
         <button class="ghost modal-x" onclick={() => (showRules = false)} aria-label="Close" title="Close (Esc)">✕</button>
       </div>
@@ -7479,14 +7480,18 @@
           <RoundRulesFields round={rulesRound} {game} apply={applyRoundRule} open />
         </div>
       {/if}
-      <GameRules
-        s={game.settings}
-        players={session.players.length}
-        teams={pregameTeams}
-        folded={false}
-        hasFinal={game.rounds.some(isFinal)}
-        notes={roundOverrides(game, rulesRound)}
-      />
+      <div class="every-round" data-every-round-rules>
+        <h3>Every round</h3>
+        <GameRules
+          s={game.settings}
+          players={session.players.length}
+          teams={pregameTeams}
+          folded={false}
+          level={4}
+          hasFinal={game.rounds.some(isFinal)}
+          notes={roundOverrides(game, rulesRound)}
+        />
+      </div>
       <div class="modal-foot"><button class="primary" onclick={() => (showRules = false)}>Done</button></div>
     </div>
   </div>
@@ -8235,9 +8240,13 @@
     cursor: help;
   }
   /* ⚖ Rules mid-game: the round being played's own rules, above the game's. */
-  .rules-modal .this-round h3 {
+  .rules-modal .this-round h3,
+  .rules-modal .every-round h3 {
     margin: 0 0 6px;
-    font-size: 14px;
+    font-size: 15px;
+  }
+  .rules-modal .every-round {
+    margin-top: 6px;
   }
   .modal {
     background: var(--panel);

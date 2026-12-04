@@ -406,7 +406,7 @@ try {
   assert((await finalControlsIn(page).count()) === 0, 'the Final’s title card has ◀ Previous round: back to Double Jeopardy! without starting the Final');
   // ⚖ Game rules › Classic Final (decision 18): the player at $0 sits it out, though this Final lets them play.
   await page.getByRole('button', { name: '⚖ Rules' }).click();
-  const rulesWindow = page.getByRole('dialog', { name: 'Game rules' });
+  const rulesWindow = page.getByRole('dialog', { name: 'Rules', exact: true });
   await rulesWindow.locator('[data-final-classic]').check();
   await rulesWindow.getByRole('button', { name: 'Done' }).click();
   await page.waitForTimeout(450);

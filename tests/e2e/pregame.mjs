@@ -176,7 +176,7 @@ try {
 
   // ---------- The sticky Start bar, with ⚖ Game rules open, at 1280×720 ----------
   const rules = await openRules(page);
-  assert((await rules.locator('summary h2').innerText()).includes('⚖ Game rules'), 'the rules’ fold is a heading of its own: ⚖ Game rules');
+  assert((await rules.locator('summary h2').innerText()).includes('⚖ Rules'), 'the rules’ fold is a heading of its own: ⚖ Rules');
   await page.evaluate(() => window.scrollTo(0, 0));
   const startBox = await start.boundingBox();
   const onTop = await start.evaluate((b) => {
@@ -342,10 +342,20 @@ try {
   assert((await page.locator('main.play').innerText()).includes('Cyz'), 'with the name just typed in (Cyz)');
   assert((await stageBoxIn(page).locator('.plate', { hasText: 'Bo' }).locator('.score').innerText()) === '$251', 'Bo starts on the whole start score ($251)');
 
-  // ---------- ⚖ Game rules mid-game, and raising Most players from 👥 Players ----------
+  // ---------- ⚖ Rules mid-game, and raising Most players from 👥 Players ----------
   await page.getByRole('button', { name: '⚖ Rules' }).click();
-  const rulesDialog = page.getByRole('dialog', { name: 'Game rules' });
+  const rulesDialog = page.getByRole('dialog', { name: 'Rules', exact: true });
   const most = rulesDialog.getByLabel('Most players');
+  // Named as its button: ⚖ Rules, This round's then Every round's, each part of the game's a level under it.
+  const heads = await rulesDialog.locator('h2, h3, h4').evaluateAll((hs) => hs.map((h) => `${h.tagName} ${h.textContent?.trim()}`));
+  assert(
+    heads[0] === 'H2 ⚖ Rules' &&
+      heads.some((h) => h.startsWith('H3 This round: ')) &&
+      heads.indexOf('H3 Every round') > heads.findIndex((h) => h.startsWith('H3 This round: ')) &&
+      heads.indexOf('H4 Scoring') > heads.indexOf('H3 Every round') &&
+      heads.includes('H4 Countdown'),
+    `mid-game the window is ⚖ Rules: This round, then Every round with its parts under it (${heads.join(' | ')})`,
+  );
   await most.fill('1');
   await most.press('Tab');
   assert((await most.inputValue()) === '2', 'mid-game, Most players never goes below the players in the game');

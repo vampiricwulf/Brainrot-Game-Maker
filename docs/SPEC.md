@@ -364,10 +364,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   with its Classic Final on "sit it out: the Classic Final", the gist's words), can play, or sit it out. Each change is one step, named for the round ("Who picks
   next: in seat order in round “Jeopardy!”"). At the fold's end, **⚖ Game rules…** opens the game's rules in a window
   (also beside a partner clue's "After a miss"), each change an editor step; not while the game is being played (the
-  host panel's ⚖ Rules is for that). Mid-game, the host panel's ⚖ Rules opens with "This round: <name>", this fold
+  host panel's ⚖ Rules is for that). Mid-game, the host panel's ⚖ Rules opens a window titled ⚖ Rules: "This round: <name>", this fold
   (open) for the round being played: each change goes to the game played and, as one step, to the editor's copy; the
   game's rules under it say beside one the round sets otherwise "(this round: …)", and the ⚖ button's tooltip says what
-  the round sets ("This round: misses cost nothing"). ⚖ Game rules is in parts: Scoring, Turns (Who picks next, Most
+  the round sets ("This round: misses cost nothing"); then "Every round", the game's rules. ⚖ Rules (the pre-game
+  card's heading too) is in parts: Scoring, Turns (Who picks next, Most
   players), Final & specials, Countdown, Round intro, Host panel (the quick ✔/✘); its closed line names every rule
   that isn't the default.
 - Add/remove/reorder categories and rows (drag and drop, or `Alt`+`←`/`→` on a tile or a category's name for its
@@ -1216,7 +1217,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   the audience window open, the host column, typed answers (✍, the Final's, a partner's guess) and the 📜 Log's rows
   too, to copy into chat, let go of when the window closes. `Ctrl+A` on the host screen selects nothing outside a field (the live screen editor keeps its
   select-all). Pictures and videos don't drag off as files: a drag on one moves what it's in.
-- **Windows only for reading** (ℹ About, the keys window, 🔊 Test the sound, ⚖ Rules in play) close on `Enter` too, as their
+- **Windows only for reading** (ℹ About, ❔ Help, 🔊 Sound, ⚖ Rules in play: each window named as its button) close on `Enter` too, as their
   Done does (modal.ts `enter`): `Enter` on the window or its words, never from a field, a list, a link or a button in it,
   which keep their own `Enter`; a held `Enter` doesn't close one. Settings and 👥 Players, with fields, don't.
 - **No browser menu**: in every window (the editor and host screen, the audience and scores windows, a 🪟 card window) a
@@ -1976,8 +1977,9 @@ there.
   instead of revealing the answer. The host sees ⏸ on a playing sound's icon; the audience sees the plain icon.
 
 ### 6.8 Host keyboard shortcuts
-The full list, by round, is the keys window (`src/play/KeysHelp.svelte`; the lists are `src/play/hostkeys.ts` and
-`src/editor/editorkeys.ts`): one window for the editor's keys and the host's, a switch at its top, **[ Editor | During
+The full list, by round, is the keys window, **❔ Help** (`src/play/KeysHelp.svelte`; the lists are `src/play/hostkeys.ts`
+and `src/editor/editorkeys.ts`; named "Help: Keyboard shortcuts during the game" or "Help: Editor keyboard shortcuts"
+for screen readers): its first part, **⌨ Keys**, is one window for the editor's keys and the host's, a switch at its top, **[ Editor | During
 the game ]**, and a filter for both (a key looked up in the other part is a click away; a renamed button is found by its
 old name too, for a release or two: `RENAMED` in `src/lib/keylist.ts`). `?` in the editor opens it on Editor (so does ❔ Help ›
 ⌨ Keyboard shortcuts in the editor's header; its 🎮 Keys during the game opens it on During the game); `?` and

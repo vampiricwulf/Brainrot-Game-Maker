@@ -200,8 +200,8 @@ describe('the game’s keys: the blue button and the check', () => {
   });
 
   it('name the windows Enter closes by the buttons that open them', () => {
-    // (The window is titled 🔊 Test the sound; nothing on screen says "Sound help".)
-    expect(row('?')).toContain('Enter closes 🔊 Test the sound and ⚖ Rules too');
+    // (The window is titled 🔊 Sound, as its button; nothing on screen says "Sound help".)
+    expect(row('?')).toContain('Enter closes 🔊 Sound and ⚖ Rules too');
     expect(row('?')).not.toContain('Sound help');
   });
 

@@ -1,5 +1,5 @@
 <!--
-  ⚖ Game rules, in parts: Scoring, Turns, Final & specials, the countdown, the round intro, and the host panel's quick
+  ⚖ Rules (every round's), in parts: Scoring, Turns, Final & specials, the countdown, the round intro, and the host panel's quick
   ✔/✘ (the buzzers are on the 📱 Phone buzzers card). On the pre-game screen, folded away until opened (this computer
   remembers whether it was open); mid-game, the same rules open in a window from the host panel, and in the editor from
   a round's ⚖ This round's rules (`folded={false}`). Saved with the game: the play screen keeps the editor's copy of it
@@ -30,6 +30,7 @@
     folded = true,
     hasFinal = false,
     notes = {},
+    level = 3,
   }: {
     s: GameSettings;
     /** Players in the game now ("Most players" never goes below it). */
@@ -42,7 +43,10 @@
     hasFinal?: boolean;
     /** Mid-game: the rules the round being played sets otherwise, a note beside each ("this round: misses cost points"). */
     notes?: RuleNotes;
+    /** Its parts' heading level (mid-game, under the window's "Every round": 4). */
+    level?: 3 | 4;
   } = $props();
+  const part = $derived(`h${level}`);
 
   const OPEN_KEY = 'jb.rulesOpen';
 
@@ -78,7 +82,7 @@
 
 {#snippet body()}
   <div class="body">
-    <h3>Scoring</h3>
+    <svelte:element this={part} class="part">Scoring</svelte:element>
     <div class="grid">
       <label class="check"><input type="checkbox" bind:checked={s.allowNegativeScores} /> Allow negative scores</label>
       <!-- (Left out until ticked: a game saved without it takes points for a miss, as ever. A round can say otherwise.) -->
@@ -128,7 +132,7 @@
       </label>
     </div>
 
-    <h3>Turns</h3>
+    <svelte:element this={part} class="part">Turns</svelte:element>
     <div class="grid">
       <!-- (Left out: whoever scores picks next. Seat order and turns are for boards; a round can say otherwise.) -->
       <label
@@ -173,7 +177,7 @@
       <p class="muted small">While hosting, the number keys 1–{s.maxPlayers} pick {nouns}.</p>
     {/if}
 
-    <h3>Final & specials</h3>
+    <svelte:element this={part} class="part">Final & specials</svelte:element>
     <div class="grid">
       {#if hasFinal}
         <!-- (Left out until ticked: players at 0 or less play. A Final's own rules can say otherwise either way.) -->
@@ -239,7 +243,7 @@
       </label>
     </div>
 
-    <h3>Countdown</h3>
+    <svelte:element this={part} class="part">Countdown</svelte:element>
     <div class="grid">
       <label class="field">
         Default clue countdown (seconds, blank = none)
@@ -261,7 +265,7 @@
     <!-- (A play-only page has no clue editor.) -->
     <p class="muted small">You can also start a countdown any time with <b>T</b>{app.playerOnly ? '' : ", and set any clue's own time in the clue editor"}.</p>
 
-    <h3>Round intro</h3>
+    <svelte:element this={part} class="part">Round intro</svelte:element>
     <div class="grid">
       <label class="check"><input type="checkbox" bind:checked={s.roundIntro.titleCard} /> Show each round's title card</label>
       <label class="check"><input type="checkbox" bind:checked={s.roundIntro.tileFill} /> Tiles fill in with an animation</label>
@@ -275,7 +279,7 @@
       </label>
     </div>
 
-    <h3>Host panel</h3>
+    <svelte:element this={part} class="part">Host panel</svelte:element>
     <div class="grid">
       <label class="check">
         <input type="checkbox" bind:checked={s.deductOnWrong} /> Show quick ✔/✘ buttons (one click for right or wrong)
@@ -287,7 +291,7 @@
 {#if folded}
   <details class="rules" bind:open data-place="play:rules">
     <!-- A heading of its own, so the rules' sections aren't read as part of the card above. -->
-    <summary><h2>⚖ Game rules</h2> <span class="muted small">{gist}</span></summary>
+    <summary><h2>⚖ Rules</h2> <span class="muted small">{gist}</span></summary>
     {@render body()}
   </details>
 {:else}
@@ -314,7 +318,7 @@
     gap: 8px;
     padding-top: 4px;
   }
-  h3 {
+  .part {
     margin: 8px 0 0;
     font-size: 14px;
   }

@@ -360,7 +360,7 @@
     onplayers: () => void;
     /** 👥 Players shows each player's tokens and stats too (a game with some: its title says so). */
     playersCards?: boolean;
-    /** ⚖ Game rules, mid-game (a window). */
+    /** ⚖ Rules, mid-game (a window: this round's, then every round's). */
     onrules: () => void;
     /** What the round being played sets apart from ⚖ Game rules, for the ⚖ button's tooltip ("This round: misses cost nothing"). */
     rulesTip?: string;
@@ -371,7 +371,7 @@
     onaudience: () => void;
     /** Open or close the scores-only window (a lower third for OBS). */
     onscores: () => void;
-    /** Open 🔊 Test the sound (Test sound, output device, how to stream it). */
+    /** Open 🔊 Sound (Test sound, output device, how to stream it). */
     onsound: () => void;
     /** ❔ Help: the keys window, on the game's keys. */
     onkeys?: () => void;
@@ -2508,7 +2508,7 @@
       >
       <button
         onclick={onrules}
-        title="⚖ Game rules and this round's own: scoring, who picks next, the Final…{rulesTip ? ` · ${rulesTip}` : ''}"
+        title="⚖ Rules: this round’s and every round’s (scoring, who picks next, the Final…){rulesTip ? ` · ${rulesTip}` : ''}"
         data-rules-button>⚖ <span class="txt">Rules</span></button
       >
     </span>

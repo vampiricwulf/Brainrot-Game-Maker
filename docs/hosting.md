@@ -30,7 +30,8 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 
 ### Rules
 
-**⚖ Game rules** comes in parts: **Scoring** (negative scores, misses, 🏅 Placement points: what 🏅 Rank gives 1st,
+**⚖ Rules** (the pre-game card; during the game the host panel's ⚖ Rules opens it in a window, **This round**'s own
+rules first, then **Every round**) comes in parts: **Scoring** (negative scores, misses, 🏅 Placement points: what 🏅 Rank gives 1st,
 2nd, 3rd…, type "5, 3, 2, 1, 0", or leave it blank for 1 point for last place and one more for each place up; the points symbol), **Turns** (who picks next, the
 most players), **Final & specials** (the Classic Final, partner steals, the Daily Double's wager, the wager limit), the
 countdown, the round intro, and **Host panel** (the quick ✔/✘ buttons). Closed, its line names every rule that isn't

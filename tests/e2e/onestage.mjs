@@ -290,11 +290,11 @@ try {
     assert(sizes.board === joinStage, `${w}×${h}: the join screen's stage is the game's, the same size and place (${joinStage} / ${sizes.board})`);
     // The windows in the panel (on the board, the panel as it is all game).
     await panelWindow(page, w, h, 'Players', () => hostPanelIn(page).locator('.fixed').getByRole('button', { name: '👥 Players' }).click());
-    await panelWindow(page, w, h, 'Game rules', () => hostPanelIn(page).locator('.fixed').getByRole('button', { name: '⚖ Rules' }).click(), true);
+    await panelWindow(page, w, h, 'Rules', () => hostPanelIn(page).locator('.fixed').getByRole('button', { name: '⚖ Rules' }).click(), true);
     await measure('⚖ Rules open');
     // 🔊 Test the sound: as wide as the panel, its parts side by side (testing it | streaming it), in the panel.
     await hostPanelIn(page).getByRole('button', { name: '🔊 Sound' }).click();
-    const sound = page.getByRole('dialog', { name: 'Test the sound' });
+    const sound = page.getByRole('dialog', { name: 'Sound', exact: true });
     await sound.waitFor();
     await page.waitForTimeout(200);
     await measure('🔊 Test the sound open');
