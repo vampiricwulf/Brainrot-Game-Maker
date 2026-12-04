@@ -28,6 +28,7 @@ import {
   places,
   rebaseSession,
   removePlayer,
+  redo,
   reveal,
   unreveal,
   setScore,
@@ -49,6 +50,7 @@ import {
   buzzTake,
   buzzVerdicts,
   cardsLeftOff,
+  legacyVerdicts,
   seatResults,
   phoneTimer,
   everyoneAnswerAsk,
@@ -1126,7 +1128,7 @@ describe('how each player was judged on a buzz-in clue (buzzVerdicts, phoneView)
   });
 });
 
-describe('each seat’s latest result on its phone: judged, or 🏅 placed (seatResults)', () => {
+describe('the old verdict field, for phone pages and rooms from before: judged, or 🏅 placed (legacyVerdicts)', () => {
   function setup() {
     const game = jeopardyGame();
     game.players = [
@@ -1143,9 +1145,9 @@ describe('each seat’s latest result on its phone: judged, or 🏅 placed (seat
 
   it('a ranking off a clue reaches each phone (its own place only), until another tile opens', () => {
     const { game, session } = setup();
-    expect(seatResults(game, session)).toBeNull();
+    expect(legacyVerdicts(game, session)).toBeNull();
     session.scoreLog.push(ranked('c', 1, 3, 100), ranked('a', 2, 2, 100));
-    const r = seatResults(game, session)!;
+    const r = legacyVerdicts(game, session)!;
     expect(r).toEqual({ c: { delta: 3, place: 1, key: '100' }, a: { delta: 2, place: 2, key: '100' } });
     // On the board, no clue up: the phones get it all the same, each its own.
     const st = hostState(game, session, newBuzz(), 0, { verdicts: r });
@@ -1157,10 +1159,10 @@ describe('each seat’s latest result on its phone: judged, or 🏅 placed (seat
     for (const e of session.scoreLog) e.undone = true;
     session.scoreLog.push(ranked('a', 1, 3, 200, 'k1'));
     // (Its own key: a ranking that places her the same as before is still news to her phone.)
-    expect(seatResults(game, session)).toEqual({ a: { delta: 3, place: 1, key: '200' } });
+    expect(legacyVerdicts(game, session)).toEqual({ a: { delta: 3, place: 1, key: '200' } });
     // Another tile opened since: it's over.
     openClue(session, { round: 0, cat: 0, row: 0 }, game);
-    expect(seatResults(game, session, session.clueAt)).toBeNull();
+    expect(legacyVerdicts(game, session, session.clueAt)).toBeNull();
   });
 
   it('a buzz-in verdict after a ranking is the newer; what changed on the plate in the same step goes with it', () => {
@@ -1170,10 +1172,150 @@ describe('each seat’s latest result on its phone: judged, or 🏅 placed (seat
     session.scoreLog.push(ranked('a', 1, 3, at + 1), ranked('b', 2, 2, at + 1));
     session.scoreLog.push({ id: 'e1', ts: at + 5, playerId: 'b', delta: 200, reason: 'x', clueId: clue.id, right: true });
     const extra = (id: string, when: number) => (id === 'b' && when === at + 5 ? ['🎟 +1'] : []);
-    expect(seatResults(game, session, at, extra)).toEqual({
+    expect(legacyVerdicts(game, session, at, extra)).toEqual({
       a: { delta: 3, place: 1, key: String(at + 1) },
       b: { right: true, delta: 200, extra: ['🎟 +1'] },
     });
+  });
+
+  it('a ✍ verdict newer than a place: the place stays (✍ verdicts go with their answers, as before)', () => {
+    const { game, clue, session } = setup();
+    clue.everyone = true;
+    session.scoreLog.push(ranked('a', 1, 3, 100));
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    // (The ranking given since this tile opened, then her ✍ verdict.)
+    const at = session.clueAt!;
+    session.scoreLog.push(ranked('a', 2, 2, at + 1, 'k2'));
+    session.scoreLog.push({ id: 'e1', ts: at + 5, playerId: 'a', delta: 200, reason: 'x', clueId: clue.id, right: true });
+    expect(legacyVerdicts(game, session, at)).toEqual({ a: { delta: 2, place: 2, key: String(at + 1) } });
+  });
+});
+
+describe('each seat’s latest result, every kind of ruling (seatResults)', () => {
+  function setup() {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#ff0000' },
+      { id: 'b', name: 'Bo', color: '#00ff00' },
+      { id: 'c', name: 'Cy', color: '#0000ff' },
+    ];
+    const clue = (game.rounds[0] as BoardRound).categories[0].clues[0];
+    const session = newSession(game);
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    return { game, clue, session, at: session.clueAt! };
+  }
+  const ranked = (playerId: string, place: number, delta: number, ts: number, key = 'k1') =>
+    ({ id: `r${playerId}${ts}`, ts, playerId, delta, reason: '🏅 Debate', round: 0, rank: { key, place } }) as const;
+  /** A result without its kind and key: as the old field has it. */
+  const bare = (r: Record<string, { kind: string; key: string }> | null) =>
+    r && Object.fromEntries(Object.entries(r).map(([id, { kind: _k, key: _y, ...v }]) => [id, v]));
+
+  it('buzz-in and 🏅: the same results as the old field, with their kind and the ruling’s key', () => {
+    const { game, clue, session, at } = setup();
+    session.scoreLog.push(ranked('a', 1, 3, at + 1), ranked('b', 2, 2, at + 1));
+    applyScore(session, game, ['b'], 200, 'x', clue.id);
+    applyScore(session, game, ['c'], -200, 'x', clue.id);
+    // (Judged after the ranking: Bo's verdict is his latest.)
+    for (const e of session.scoreLog.slice(-2)) e.ts = at + 5;
+    const extra = (id: string) => (id === 'b' ? ['🎟 +1'] : []);
+    const r = seatResults(game, session, at, extra)!;
+    expect(r.a).toMatchObject({ kind: 'place', place: 1, key: String(at + 1) });
+    expect(r.b).toMatchObject({ kind: 'buzz', right: true, delta: 200, extra: ['🎟 +1'] });
+    expect(r.c).toMatchObject({ kind: 'buzz', right: false, delta: -200 });
+    // (Without the key the old field never had for a buzz-in verdict, the very same.)
+    const legacy = legacyVerdicts(game, session, at, extra)!;
+    expect(bare(r)).toEqual({ ...legacy, a: { delta: 3, place: 1 } });
+    expect(legacy.a.key).toBe(String(at + 1));
+  });
+
+  it('the last mark, not a sum; an Undo takes it away and Redo brings it back with the same key', () => {
+    const { game, clue, session, at } = setup();
+    applyScore(session, game, ['a'], -200, 'x', clue.id);
+    const wrong = seatResults(game, session, at)!.a;
+    expect(wrong).toMatchObject({ kind: 'buzz', right: false, delta: -200 });
+    // ↺ Reset buzzers, then right: "✔ Right! +$200".
+    applyScore(session, game, ['a'], 200, 'x', clue.id);
+    const right = seatResults(game, session, at)!.a;
+    expect(right).toMatchObject({ kind: 'buzz', right: true, delta: 200 });
+    expect(right.key).not.toBe(wrong.key);
+    undo(session);
+    expect(seatResults(game, session, at)!.a).toEqual(wrong);
+    redo(session);
+    expect(seatResults(game, session, at)!.a).toEqual(right);
+  });
+
+  it('a ✍ clue: each seat as it’s judged, with what changed on the plate; the latest of it and a 🏅 place wins', () => {
+    const { game, clue, session, at } = setup();
+    clue.everyone = true;
+    applyScore(session, game, ['a'], 200, 'x', clue.id);
+    const r = seatResults(game, session, at, (id) => (id === 'a' ? ['🎟 +1'] : []))!;
+    expect(r).toEqual({ a: { kind: 'typed', right: true, delta: 200, extra: ['🎟 +1'], key: expect.any(String) } });
+    // A ranking after it: the place is her latest (and the old field keeps the place too).
+    const t = Math.max(...session.scoreLog.map((e) => e.ts)) + 5;
+    session.scoreLog.push(ranked('a', 2, 3, t));
+    expect(seatResults(game, session, at)!.a).toMatchObject({ kind: 'place', place: 2 });
+    // Judged again after it: the ✍ verdict is.
+    applyScore(session, game, ['a'], -200, 'x', clue.id);
+    session.scoreLog.at(-1)!.ts = t + 5;
+    expect(seatResults(game, session, at)!.a).toMatchObject({ kind: 'typed', right: false });
+    expect(legacyVerdicts(game, session, at)!.a).toMatchObject({ place: 2 });
+  });
+
+  it('a Daily Double: its player once judged, right or wrong with the points; none before, none for anyone else', () => {
+    const { game, clue, session, at } = setup();
+    session.dd = { stage: 'question', playerId: 'b', wager: 300 };
+    expect(seatResults(game, session, at)).toBeNull();
+    applyScore(session, game, ['b'], 300, 'Right', clue.id);
+    expect(seatResults(game, session, at)).toEqual({ b: { kind: 'dd', right: true, delta: 300, key: expect.any(String) } });
+    undo(session);
+    expect(seatResults(game, session, at)).toBeNull();
+    applyScore(session, game, ['b'], -300, 'Wrong', clue.id);
+    expect(seatResults(game, session, at, () => ['🎟 −1'])).toEqual({ b: { kind: 'dd', right: false, delta: -300, extra: ['🎟 −1'], key: expect.any(String) } });
+    // (Not in the old field: a phone page from before has the status line's "Not this time".)
+    expect(legacyVerdicts(game, session, at)).toBeNull();
+  });
+
+  it('the Final: each player only as the reveals show them; one sitting it out has none', () => {
+    const game = jeopardyGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#ff0000' },
+      { id: 'b', name: 'Bo', color: '#00ff00' },
+      { id: 'c', name: 'Cy', color: '#0000ff' },
+    ];
+    const fi = game.rounds.findIndex((r) => r.mode === 'final');
+    const session = newSession(game);
+    applyScore(session, game, ['a', 'b', 'c'], 500, 'x');
+    goToRound(session, game, fi);
+    session.intro = null;
+    finalChoose(session, game, 'c', false);
+    finalSetWager(session, 'a', 100);
+    finalSetWager(session, 'b', 50);
+    finalNext(session, game);
+    finalNext(session, game);
+    // (Judged before the reveals: nothing yet.)
+    expect(session.finalStep).toBe('answer');
+    finalNext(session, game);
+    expect(session.finalStep).toBe('reveal');
+    expect(seatResults(game, session)).toBeNull();
+    finalJudge(session, game, 'a', true);
+    const tag = `final:${game.rounds[fi].id}`;
+    expect(seatResults(game, session)).toEqual({ a: { kind: 'final', right: true, delta: 100, key: expect.stringMatching(new RegExp(`^${tag}:\\d+$`)) } });
+    finalJudge(session, game, 'b', false);
+    expect(seatResults(game, session)?.b).toMatchObject({ kind: 'final', right: false, delta: -50 });
+    expect(seatResults(game, session)?.c).toBeUndefined();
+    // Back to the answer (an Undo of the reveals): none again.
+    session.finalStep = 'answer';
+    expect(seatResults(game, session)).toBeNull();
+  });
+
+  it('hostState passes the results as they are, the game’s seats only (an empty one too)', () => {
+    const { game, session } = setup();
+    const results = { a: { kind: 'typed' as const, key: 'k', right: true, delta: 200 }, zz: { kind: 'buzz' as const, key: 'k', right: true, delta: 1 } };
+    // (On the board, no clue up: no filter as the old field has, its release is seatResults' own.)
+    session.phase = 'board';
+    expect(hostState(game, session, newBuzz(), 0, { results }).results).toEqual({ a: results.a });
+    expect(hostState(game, session, newBuzz(), 0, { results: {} }).results).toEqual({});
+    expect('results' in hostState(game, session, newBuzz(), 0, { results: null })).toBe(false);
   });
 });
 

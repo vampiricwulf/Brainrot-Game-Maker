@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { migrateGame, newTextEl, setSlideText, type BoardRound, type PartnerRules } from './model';
-import { buzzVerdicts, hostState, newBuzz, partnerAnswerAsk, phoneStatus, questionText, raceGuesses, seatResults } from './buzz';
+import { buzzVerdicts, hostState, legacyVerdicts, newBuzz, partnerAnswerAsk, phoneStatus, questionText, raceGuesses, seatResults } from './buzz';
 import { phoneView } from './buzzproto';
 import { slideWords } from '../play/stagewords';
 import {
@@ -550,12 +550,19 @@ describe('the picker against everyone, each for themselves', () => {
       d: { right: false, delta: 0 },
       e: { right: false, delta: 0 },
     });
-    expect(seatResults(t.g, t.session)).toMatchObject({ c: { right: true, delta: 400 } });
+    expect(legacyVerdicts(t.g, t.session)).toMatchObject({ c: { right: true, delta: 400 } });
     // (With what changed on the plate in the same step, as the stream's pop says it.)
-    expect(seatResults(t.g, t.session, 0, (id) => (id === 'c' ? ['🎟 +1'] : []))?.c).toEqual({ right: true, delta: 400, extra: ['🎟 +1'] });
+    expect(legacyVerdicts(t.g, t.session, 0, (id) => (id === 'c' ? ['🎟 +1'] : []))?.c).toEqual({ right: true, delta: 400, extra: ['🎟 +1'] });
+    // Results: each racer's as buzz-in, and the picker's own share of the pair's ✔ Got it.
+    expect(seatResults(t.g, t.session)).toMatchObject({
+      a: { kind: 'partner', right: true, delta: 200 },
+      b: { kind: 'buzz', right: false, delta: 0 },
+      c: { kind: 'buzz', right: true, delta: 400 },
+    });
+    expect(seatResults(t.g, t.session, 0, (id) => (id === 'c' ? ['🎟 +1'] : []))?.c).toMatchObject({ right: true, delta: 400, extra: ['🎟 +1'] });
     // The room gets them though nobody buzzes (the buzzers stay closed), and each phone its own.
     const st = phoneStatus(t.g, t.session, false, cards);
-    const room = hostState(t.g, t.session, newBuzz(), 0, { status: st, verdicts: seatResults(t.g, t.session) });
+    const room = hostState(t.g, t.session, newBuzz(), 0, { status: st, verdicts: legacyVerdicts(t.g, t.session) });
     expect(room.phase).toBe('lobby');
     expect(phoneView(room, 'c').verdict).toEqual({ right: true, delta: 400 });
     expect(phoneView(room, 'b').verdict).toEqual({ right: false, delta: 0 });
@@ -566,6 +573,24 @@ describe('the picker against everyone, each for themselves', () => {
     plain.s.stage = 'live';
     judgePartner(plain.session, plain.g, true, 400);
     expect(buzzVerdicts(plain.g, plain.session)).toBeNull();
+  });
+
+  it('results: each fixed part has its own share of how the pair did, once it’s judged; none before', () => {
+    const t = setup({ sides: 'everyone' });
+    t.s.stage = 'live';
+    expect(seatResults(t.g, t.session)).toBeNull();
+    judgePartner(t.session, t.g, true, 400);
+    const marks = clueMarks(t.session, t.s.clue, t.s.at ?? 0);
+    const got = seatResults(t.g, t.session)!;
+    // (Everyone's on a side: each "✔ Got it!" with their own points, one ruling, one key for all.)
+    for (const id of ['a', 'b', 'c', 'd', 'e']) expect(got[id]).toMatchObject({ kind: 'partner', right: true, delta: marks[id].delta });
+    expect(new Set(Object.values(got).map((r) => r.key)).size).toBe(1);
+    undo(t.session);
+    expect(seatResults(t.g, t.session)).toBeNull();
+    judgePartner(t.session, t.g, false, 400);
+    expect(seatResults(t.g, t.session)!.a).toMatchObject({ kind: 'partner', right: false });
+    // (Never in the old field: a phone page from before has the status line.)
+    expect(legacyVerdicts(t.g, t.session)).toBeNull();
   });
 
   it('phones: the picker sees their own line through the room, the racers the race, anyone left out the clue', () => {

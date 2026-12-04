@@ -24,6 +24,7 @@ import {
   type PassAsk,
   type PhoneTimer,
   type QueuedBuzz,
+  type SeatResult,
   type SheetRow,
 } from './buzzproto';
 import {
@@ -51,6 +52,7 @@ import {
   cardSlides,
   describer,
   giverLine,
+  partnerPlayers,
   partnerRoles,
   partnerRules,
   partnerVerdict,
@@ -1073,13 +1075,14 @@ export function buzzVerdicts(game: Game, session: Session, since = 0): Record<Id
 const markFrom = (session: Session, since: number): number => (session.phase === 'clue' && session.partner ? (session.partner.at ?? since) : since);
 
 /**
- * Each player's latest result as their phone says it (HostState.verdicts): how the host judged them on the open buzz-in
+ * The old verdict field (HostState.verdicts), still sent for phone pages and rooms from before: each player's latest
+ * result as their phone said it before results, from buzz-in and 🏅 only: how the host judged them on the open buzz-in
  * clue (buzzVerdicts, since `since`), else where the round's latest 🏅 Rank placed them, given since the last tile
  * opened: so a ranking off a clue (a debate's, a slide's) reaches the phones too, and stays until another tile opens or
  * another ranking takes its place. `extra(id, at)`: what changed on that player's plate in the same step (at: when it was
  * given), as the stream's pop says it. Null when there's nothing to say.
  */
-export function seatResults(game: Game, session: Session, since = 0, extra?: (id: Id, at: number) => string[]): Record<Id, AnswerVerdict> | null {
+export function legacyVerdicts(game: Game, session: Session, since = 0, extra?: (id: Id, at: number) => string[]): Record<Id, AnswerVerdict> | null {
   const out: Record<Id, AnswerVerdict> = {};
   const at: Record<Id, number> = {};
   const opened = session.openedAt ?? 0;
@@ -1102,6 +1105,105 @@ export function seatResults(game: Game, session: Session, since = 0, extra?: (id
   if (extra)
     for (const id of Object.keys(out)) {
       const more = at[id] !== undefined ? extra(id, at[id]) : [];
+      if (more.length) out[id] = { ...out[id], extra: more };
+    }
+  return Object.keys(out).length ? out : null;
+}
+
+/** Which ruling a score event was: its step's id (one ✔ Got it, one judging), else when it was given. */
+const ruling = (e: { batchId?: string; ts: number }): string => e.batchId ?? String(e.ts);
+
+/** A player's last score event on clue `clueId` since `since` that isn't undone (the deciding one). */
+function lastMark(session: Session, clueId: string, playerId: Id, since = 0) {
+  return [...session.scoreLog].reverse().find((e) => !e.undone && e.playerId === playerId && e.clueId === clueId && e.ts >= since);
+}
+
+/**
+ * Each player's latest result as their phone says it (HostState.results), for every kind of ruling, once the stream shows
+ * it: `buzz`, how the host judged them on the open buzz-in clue (buzzVerdicts: an each-for-themselves partner racer
+ * too); `typed`, a ✍ clue's verdict (as everyoneAnswerAsk has it); `dd`, the Daily Double's player, by their mark on
+ * this play of the tile; `final`, the Final's player as the reveals show each (the points the judgment counted);
+ * `partner`, a partner clue's fixed parts once it's judged (right: whether the pair got it; the points: their own
+ * share); `place`, where the round's latest 🏅 Rank placed them (until another tile opens). Each kind gives a candidate
+ * with the time of its deciding score event, and the latest wins per player (the last mark, never a sum: wrong, then
+ * right after ↺ Reset reads "✔ Right! +$200"). An undone event is no candidate (Redo brings it back with the same key).
+ * Only the game's players, and only those playing: a Final player sitting it out has none. `key`: the deciding event's
+ * step (batchId) or time (a Final's `finalTag:time`; a place's, its ranking's), never what changed on the plate, so a
+ * plate change arriving late lengthens the line without a second nudge. `extra(id, at)`: what changed on that player's
+ * plate in the same step, as the stream's pop says it, for every kind. Null when there's nothing to say.
+ */
+export function seatResults(game: Game, session: Session, since = 0, extra?: (id: Id, at: number) => string[]): Record<Id, SeatResult> | null {
+  const here = (id: Id) => session.players.some((p) => p.id === id);
+  const out: Record<Id, SeatResult> = {};
+  const at: Record<Id, number> = {};
+  /** A candidate: kept when it's the player's newest (a later one, or the first). */
+  const offer = (id: Id, r: SeatResult, when: number) => {
+    if (!here(id) || (at[id] !== undefined && when < at[id])) return;
+    out[id] = r;
+    at[id] = when;
+  };
+  // 🏅 placed: the round's latest ranking given since the last tile opened.
+  const opened = session.openedAt ?? 0;
+  const last = [...session.scoreLog].reverse().find((e) => !e.undone && e.rank && e.ts >= opened);
+  if (last?.rank && (last.round ?? session.currentRound) === session.currentRound)
+    for (const e of session.scoreLog)
+      if (!e.undone && e.rank?.key === last.rank.key) offer(e.playerId, { kind: 'place', delta: e.delta, place: e.rank.place, key: ruling(e) }, e.ts);
+  const info = session.phase === 'clue' ? currentClueInfo(session, game) : undefined;
+  const clue = info?.clue;
+  // Buzz-in: as it's judged (each for themselves on a partner clue, each racer too).
+  for (const [id, v] of Object.entries(buzzVerdicts(game, session, since) ?? {})) {
+    const e = clue ? lastMark(session, clue.id, id, markFrom(session, since)) : undefined;
+    if (e) offer(id, { kind: 'buzz', ...v, key: ruling(e) }, e.ts);
+  }
+  // ✍ everyone types theirs: each seat as it's judged (its answer closes then).
+  if (clue && !session.dd && clue.everyone && clue.type === 'standard')
+    for (const [id, v] of Object.entries(lastVerdicts(session, clue.id))) {
+      const e = lastMark(session, clue.id, id);
+      if (e) offer(id, { kind: 'typed', ...v, key: ruling(e) }, e.ts);
+    }
+  // A Daily Double: its player, once judged on this play of the tile (the points are on stream then, the wager or not).
+  const dd = session.dd;
+  if (clue && dd?.stage === 'question' && dd.playerId) {
+    const m = clueMarks(session, clue.id, session.openedAt ?? 0)[dd.playerId];
+    const e = m ? lastMark(session, clue.id, dd.playerId, session.openedAt ?? 0) : undefined;
+    if (m && e) offer(dd.playerId, { kind: 'dd', right: m.right, delta: m.delta, key: ruling(e) }, e.ts);
+  }
+  // A partner clue's fixed parts (the giver and the guesser, the sides, a race's picker), once it's judged: whether the
+  // pair got it, with their own share. (Each for themselves, the racers are buzz-in's.)
+  const s = session.partner;
+  if (clue && s && s.clue === clue.id && s.stage !== 'pick') {
+    const from = s.at ?? 0;
+    const marks = clueMarks(session, s.clue, from);
+    const verdict = partnerVerdict(s, marks);
+    if (verdict.judged) {
+      const racers = rivalIds(s);
+      const fixed = partnerPlayers(s).filter((p) => !racers.includes(p.id) && marks[p.id]);
+      // (Which ruling: the pair's newest mark, so a verdict switched on either one is news to both.)
+      const newest = fixed
+        .map((p) => lastMark(session, s.clue, p.id, from))
+        .filter((e) => !!e)
+        .sort((x, y) => y.ts - x.ts)[0];
+      for (const p of fixed) {
+        const e = lastMark(session, s.clue, p.id, from);
+        if (e && newest) offer(p.id, { kind: 'partner', right: verdict.got, delta: marks[p.id].delta, key: ruling(newest) }, e.ts);
+      }
+    }
+  }
+  // The Final: each player only as the reveals show them, with the points the judgment counted.
+  const f = session.final;
+  const r = session.phase === 'final' ? shownFinal(session, game) : undefined;
+  if (f && r && session.finalStep === 'reveal') {
+    const tag = finalTag(r.id);
+    for (const id of f.players) {
+      const res = f.shown[id] ? f.results[id] : undefined;
+      if (!res) continue;
+      const counted = [...session.scoreLog].reverse().find((e) => e.playerId === id && e.clueId === tag && !e.undone);
+      offer(id, { kind: 'final', right: res === 'right', delta: counted?.delta ?? 0, key: `${tag}:${counted?.ts ?? 0}` }, counted?.ts ?? 0);
+    }
+  }
+  if (extra)
+    for (const id of Object.keys(out)) {
+      const more = extra(id, at[id]);
       if (more.length) out[id] = { ...out[id], extra: more };
     }
   return Object.keys(out).length ? out : null;
@@ -1134,9 +1236,9 @@ export const SEAT_NAME_MAX = 40;
  * once it's on screen, shownAnswer), host notes, media or
  * the game's other content, except the cards the host sent (hostCards: built only from session.partner.sent and
  * session.cards, which only the host's presses add to). A card holds whatever the host put on it. `extra`: the phones' status line (phoneStatus), 🔒 locked seats, the wagers
- * and answers phones may send, those cards (only for a room that takes them), whether players may pass (passAsk), and
- * how each player was judged on the open buzz-in clue (buzzVerdicts), and the countdown (phoneTimer) while answers or
- * wagers are asked for.
+ * and answers phones may send, those cards (only for a room that takes them), whether players may pass (passAsk), each
+ * player's latest result (seatResults, for a room that takes them; and the old buzz-in and 🏅 field, legacyVerdicts),
+ * and the countdown (phoneTimer) while answers or wagers are asked for.
  */
 export function hostState(
   game: Game,
@@ -1151,6 +1253,12 @@ export function hostState(
     cards?: HostCard[] | null;
     pass?: PassAsk | null;
     verdicts?: Record<Id, AnswerVerdict> | null;
+    /**
+     * Each seat's latest result, every kind of ruling (seatResults), only for a room that takes them ('results'): sent
+     * as it is (an empty one too: a host that sends results), the game's seats only. Its release and lifetime are
+     * seatResults' own, so nothing here filters it as `verdicts` is.
+     */
+    results?: Record<Id, SeatResult> | null;
     timer?: PhoneTimer | null;
     /** ⬛ Be right back is on: what's going on waits (HostState.held), if anything is (a clue, answers or a wager asked for). */
     held?: boolean;
@@ -1244,6 +1352,8 @@ export function hostState(
     ...(extra.verdicts && (onClue || Object.values(extra.verdicts).some((v) => v.place))
       ? { verdicts: Object.fromEntries(Object.entries(extra.verdicts).filter(([id, v]) => seats.some((x) => x.id === id) && (onClue || v.place))) }
       : {}),
+    // (Each seat's own result, every kind: the game's seats only.)
+    ...(extra.results ? { results: Object.fromEntries(Object.entries(extra.results).filter(([id]) => seats.some((x) => x.id === id))) } : {}),
     // (Each seat's own tokens and stats, for the game's seats only; none when no seat has any.)
     ...(sheets ? { sheets } : {}),
   };

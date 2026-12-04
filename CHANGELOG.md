@@ -29,6 +29,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 A phone's line under the name says where the player stands all game, from the scores on stream: **Ann · $400 · 2nd of 6** ("tied for 1st of 3"); before the game starts it shows only the name and score (needs the buzzer server deployed again) (8b707db6).
 - 📱 Once a player's ✍ or Final answer is in, their phone says whom it still waits on ("Waiting on Bob & Cat…"), as the Final's wagers do: only players with a phone, not one who answers out loud, on a line of its own so nothing moves as it comes and goes (needs the buzzer server deployed again) (0e0cfc12, 0af07c2b).
 - 📱 The buzzer room can carry each player's result in one place, for older apps too (needs the buzzer server deployed again).
+- 📱 The app now sends each phone one result for every kind of ruling: buzz-in, ✍, Daily Double, partner, the Final and 🏅.
 
 ### Changed
 

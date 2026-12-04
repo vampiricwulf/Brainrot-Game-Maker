@@ -5,7 +5,7 @@
  */
 import { app, toast } from '../../lib/app.svelte';
 import { step } from '../../lib/history.svelte';
-import { clueCardWords, newId } from '../../lib/model';
+import { clueCardWords, newId, type Id } from '../../lib/model';
 import { currentFinal, currentClueInfo, nameList, playerName, forgetRedo, finalWagerProblems, finalSetWager, wagerFromPhone } from '../../lib/session';
 import { cardId, cardSlides, sentSeats } from '../../lib/partner';
 import { phoneCan, syncUploads } from '../../lib/cardfiles.svelte';
@@ -21,6 +21,7 @@ import {
   buzzIdle,
   buzzMissed,
   buzzTake,
+  legacyVerdicts,
   seatResults,
   phoneTimer,
   everyoneAnswerAsk,
@@ -57,6 +58,7 @@ import {
   roomHasAnswers,
   roomHasCards,
   roomHasChoices,
+  roomHasResults,
   roomHasSheets,
   roomHasWagers,
   roomLink,
@@ -371,6 +373,7 @@ export function createPhones(host: PhonesHost) {
    */
   function roomState(): HostState {
     const cards = roomHasCards();
+    const near = (id: Id, at: number) => plateDiffs.near(id, at);
     const st = hostState(game, session, buzz, earlyMs, {
       status: phoneStatus(game, session, app.pregame, { cards, partnerWheel: partnerWheelUp() }),
       locked: !!session.remote?.locked,
@@ -378,8 +381,11 @@ export function createPhones(host: PhonesHost) {
       answers: phoneAnswerAsk(),
       cards: cards ? hostCards(game, session, phoneCan(session)) : null,
       pass: passNow,
-      // (Each seat's latest result, with what changed on its plate in the same step, as the stage's pop says it.)
-      verdicts: phonesOn ? seatResults(game, session, markSince, (id, at) => plateDiffs.near(id, at)) : null,
+      // (Each seat's latest result, every kind of ruling, with what changed on its plate in the same step, as the stage's
+      // pop says it: only to a room that takes them, an empty one too, so its phones never go by the old fields. The old
+      // field goes along for phone pages and rooms from before: buzz-in and 🏅 only, as it always was.)
+      results: phonesOn && roomHasResults() ? (seatResults(game, session, markSince, near) ?? {}) : null,
+      verdicts: phonesOn ? legacyVerdicts(game, session, markSince, near) : null,
       timer: phoneTimer(app.live.timer, roomClockOffset()),
       held: !!app.live.cover,
       sheets: sheetsNow,
