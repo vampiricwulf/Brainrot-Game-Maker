@@ -194,7 +194,7 @@ function removeItem(h: PlayerMenuHost, id: string): MenuEntry {
     disabled: last,
     hint: last
       ? `The game needs at least one ${noun}: add another first`
-      : `${team ? 'Its' : 'Their'} points leave the scoreboard (it asks first; 👥 ${team ? 'Teams' : 'Players'} can restore ${team ? 'it' : 'them'})`,
+      : `${team ? 'Its' : 'Their'} points leave the standings (it asks first; 👥 ${team ? 'Teams' : 'Players'} can restore ${team ? 'it' : 'them'})`,
     onclick: () => h.remove!(id),
   };
 }

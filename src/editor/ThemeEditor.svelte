@@ -505,7 +505,7 @@
           <select bind:value={t.scoreBar}>
             <option value="bottom">Bottom</option>
             <option value="top">Top</option>
-            <option value="hidden">Hidden (show them with S, the scoreboard)</option>
+            <option value="hidden">Hidden (show them with S, the standings)</option>
           </select>
         </label>
         <label

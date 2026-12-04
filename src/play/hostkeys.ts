@@ -165,10 +165,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['W', '🎡 Spin! (then ↻ Spin again): the wheel on screen, or open the first saved wheel (none saved: 🎡 Wheel makes a quick one)'],
       [
         'N with a tool on screen',
-        'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, 👁 Reveal answer, then Next ▶; any other tool, the scores or a sheet, Next ▶ puts it away. A score effect not given asks first',
+        'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, 👁 Reveal answer, then Next ▶; any other tool, the standings or a sheet, Next ▶ puts it away. A score effect not given asks first',
       ],
       ['O', '🏁 Roll-off: who goes first (on a tie for first at the end: the tied players roll for the win; in a buzzer tie: 🎲 Roll for it)'],
-      ['S', '📊 Scoreboard on screen, or off it again'],
+      ['S', '📊 Standings on screen, or off it again'],
       [
         'I',
         '👥 Players: rename, recolor and reorder them, with each one’s sheet (their tokens and stats) under their row, at the selected player’s (a game that has some, and RPG and board game rounds). In one window its 🔒 ones are masked: hold a card’s 🫣 Peek to see them (viewers see them too while you hold it). A player’s menu: 👥 Their sheet',

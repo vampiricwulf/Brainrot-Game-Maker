@@ -15,6 +15,7 @@ export const RENAMED: [string, string][] = [
   ['↻ Spin again', 'Spin again'],
   ['↻ Roll again', 'Roll again'],
   ['📊 Scoreboard', '📊 Scores'],
+  ['📊 Standings', '📊 Scoreboard'],
   ['▭ Scores window', '▭'],
   ['📤 Hand out the cards', '📤 Distribute'],
   ['Someone else picked it ▾', 'change ▾'],
@@ -155,14 +156,30 @@ export function filterKeys(
         rows.push(row);
         continue;
       }
-      // Found by an old name: the renames whose new name this row says.
-      const olds = renamed.filter(([now]) => plain(now) && text.includes(plain(now))).map(([, was]) => was);
+      // Found by an old name: the renames whose new name this row says, and the names those had before them (📊 Scores
+      // was 📊 Scoreboard, which is 📊 Standings now).
+      const olds = oldNames(renamed, text);
       if (!olds.length || !has(`${text} ${olds.join(' ').toLowerCase()}`)) continue;
       // (Said by the old names a typed word was found in.)
       const by = olds.filter((was) => words.some((w) => !text.includes(w) && was.toLowerCase().includes(w)));
       rows.push({ ...row, was: by.join(', ') });
     }
     if (rows.length) out.push({ title: g.title, rows });
+  }
+  return out;
+}
+
+/**
+ * The old names of what a row's `text` says now: each rename whose new name it says, then, along a chain of renames,
+ * each name that one had before (["📊 Standings", "📊 Scoreboard"] then ["📊 Scoreboard", "📊 Scores"]).
+ */
+function oldNames(renamed: readonly [string, string][], text: string): string[] {
+  const out: string[] = [];
+  let found = renamed.filter(([now]) => plain(now) && text.includes(plain(now))).map(([, was]) => was);
+  while (found.length) {
+    const fresh = found.filter((w) => !out.includes(w));
+    out.push(...fresh);
+    found = renamed.filter(([now]) => fresh.includes(now)).map(([, was]) => was);
   }
   return out;
 }

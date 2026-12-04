@@ -884,9 +884,9 @@ assert((await page.getByRole('button', { name: 'Add tiebreaker (optional)' }).co
 await page.getByRole('button', { name: '🎨 Theme' }).click();
 await page.getByRole('button', { name: 'Brainrot Neon', exact: true }).click();
 await page.getByRole('combobox', { name: 'Score bar' }).selectOption('top');
-// (Hidden names the scoreboard's key, S.)
+// (Hidden names the standings' key, S.)
 const barHidden = await page.getByRole('combobox', { name: 'Score bar' }).locator('option[value=hidden]').innerText();
-assert(barHidden === 'Hidden (show them with S, the scoreboard)', `the score bar's Hidden points to S (${barHidden})`);
+assert(barHidden === 'Hidden (show them with S, the standings)', `the score bar's Hidden points to S (${barHidden})`);
 // The preview starts on the round last open (the Final), and shows any round.
 const previewing = await page.getByLabel('Preview', { exact: true }).evaluate((e) => e.selectedOptions[0].text);
 assert(previewing.includes('Final'), `the theme preview starts on the round last open (${previewing})`);
@@ -1757,13 +1757,13 @@ assert(rollsText.includes('For: Player 3'), 'roll log keeps the "who it was for"
 await page.keyboard.press('Escape');
 assert(
   !(await toolsRowIn(page)
-    .getByRole('button', { name: /Scoreboard/ })
+    .getByRole('button', { name: /Scoreboard|Standings/ })
     .count()),
-  'no 📊 Scoreboard button on the tools row',
+  'no 📊 Scoreboard or 📊 Standings button on the tools row',
 );
 await page.keyboard.press('s');
 await page.locator('.ov .sb').waitFor();
-assert(true, 'S puts the scoreboard overlay on');
+assert((await page.locator('.ov .sb h1').innerText()).trim() === 'Standings', 'S puts the standings overlay on, headed Standings');
 await page.keyboard.press('s');
 await page.waitForTimeout(300);
 const pickerName = await page.evaluate(

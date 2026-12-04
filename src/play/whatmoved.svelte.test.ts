@@ -48,6 +48,7 @@ describe('what moved lately', () => {
       'Only a click leaves a round',
       '± Points… everywhere',
       'named as their buttons: ❔ Help',
+      '📊 Scoreboard is 📊 Standings',
     ])
       expect(game).toContain(w);
     // (The tools row's last button is no longer 📊 Scoreboard.)
@@ -57,6 +58,7 @@ describe('what moved lately', () => {
     for (const l of WHAT_MOVED.game) expect(l.trim(), l).toBe(l);
     expect(renames()).toHaveLength(RENAMED.length);
     expect(renames()).toContain('📊 Scores → 📊 Scoreboard');
+    expect(renames()).toContain('📊 Scoreboard → 📊 Standings');
     expect(renames([['↻ Spin again', 'Spin again']])).toEqual(['Spin again → ↻ Spin again']);
     // The editor's part: its menus' one order, the lists' ⋯, and its new names.
     const editor = WHAT_MOVED.editor.join('\n');

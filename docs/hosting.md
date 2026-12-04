@@ -384,7 +384,7 @@ The tools row works at any time, in any round:
 - **🎡 Wheel**, including a built-in **Pick a player** wheel (**Pick a team** with phone buzzer teams). Several wheels can
   spin at once.
 - **🏁 Roll-off**: who goes first (each player rolls a die; the highest picks)
-- **📊 Scoreboard** (`S`, no button): on screen, or off it again, with **📋 Copy standings** for chat
+- **📊 Standings** (`S`, no button): on screen, or off it again, with **📋 Copy standings** for chat
 - **🏅 Rank** (`Shift+Q`): placement points, for a debate, a drawing or any task judged by ranking. The Rank row takes
   the Amount row's place (the stage keeps its size), headed with what you're ranking: the open clue, else the round.
   Press the players' numbers best first (or click their chips; again takes one out), `=` to tie the last one with the
@@ -711,4 +711,4 @@ Screen readers hear the status line, scores, who's answering and results as the 
 question as it goes on screen and its answer once you reveal it (the Final's and the tiebreaker's too): only the words
 viewers can see, when they see them, so a text box with an entrance delay is read when it comes in. A slide's secret
 text boxes are never read, nor a question still behind a Daily Double's splash, PARTNER UP!, a wheel, dice or the
-scoreboard over the screen, or the cover (it's read once they go).
+standings over the screen, or the cover (it's read once they go).

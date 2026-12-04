@@ -5048,7 +5048,7 @@
       heading = `🖼️ ${o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}`;
       if (o.answer) steps.push({ id: 'reveal', label: o.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle });
     } else if (o.kind === 'rolloff') heading = o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Roll-off';
-    else if (o.kind === 'scoreboard') heading = '📊 Scoreboard on screen';
+    else if (o.kind === 'scoreboard') heading = '📊 Standings on screen';
     else if (o.kind === 'sheet') heading = `📺 ${playerName(session, o.playerId)}’s sheet`;
     else if (o.kind === 'shop') heading = `🛒 ${game.shops?.find((s) => s.id === o.shopId)?.name ?? 'Shop'}`;
     const close: StageItem[] =
@@ -6218,7 +6218,7 @@
       }
       case 's':
         toggleScoreboard(app.live);
-        announce(app.live.overlay?.kind === 'scoreboard' ? 'Scores on screen' : 'Scores off screen');
+        announce(app.live.overlay?.kind === 'scoreboard' ? 'Standings on screen' : 'Standings off screen');
         break;
       case 'n':
         nKey(e.shiftKey, e.repeat);
@@ -7360,7 +7360,7 @@
           {@const n = pregameTeams && session.remote ? teamMembers(p.id).length : 0}
           <div class="ask" role="alert">
             <span>
-              Remove <b>{p.name}</b> ({formatPoints(score(session, p.id), sym)})? {pregameTeams ? 'Its' : 'Their'} points leave the scoreboard. You can restore {pregameTeams
+              Remove <b>{p.name}</b> ({formatPoints(score(session, p.id), sym)})? {pregameTeams ? 'Its' : 'Their'} points leave the standings. You can restore {pregameTeams
                 ? 'it'
                 : 'them'} here.
               <!-- (Its phones lose their place on it: a restored team is picked again from the phones.) -->

@@ -631,10 +631,10 @@ try {
   await page.keyboard.press('1');
   await saidHas(/Player 1 picks next/);
   await page.keyboard.press('s');
-  await saidHas(/Scores on screen/);
+  await saidHas(/Standings on screen/);
   await page.keyboard.press('s');
-  await saidHas(/Scores off screen/);
-  assert(true, 'P, 1 says who picks next, and S whether the scores are on screen');
+  await saidHas(/Standings off screen/);
+  assert(true, 'P, 1 says who picks next, and S whether the standings are on screen');
   assert(
     (await page.getByRole('main').getByRole('heading', { level: 1, name: 'Untitled Game' }).count()) === 1,
     'the stage and host panel are the main part, under a heading with the game’s title',

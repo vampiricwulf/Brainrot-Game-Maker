@@ -435,7 +435,7 @@ const TOOL_WORD: Record<Overlay['kind'], string> = {
   wheel: 'wheel',
   dice: 'dice',
   rolloff: 'roll-off',
-  scoreboard: 'scores',
+  scoreboard: 'standings',
   popup: 'question',
   sheet: 'sheet',
   shop: 'shop',

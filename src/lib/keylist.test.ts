@@ -64,14 +64,19 @@ describe('the keys filter', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
       '↩ Cancel (keep tile)': '↩ Put back (keep tile)',
       '📊 Scores': '📊 Scoreboard',
+      '📊 Scoreboard': '📊 Standings',
       '📤 Distribute': '📤 Hand out the cards',
       '◀ Prev round': '◀ Previous round',
     });
-    // The game's keys: S is found by "scores", and says it was 📊 Scores.
-    const s = filterKeys(hostKeys(false), 'scores')
-      .flatMap((g) => g.rows)
-      .find((r) => r.keys === 'S');
-    expect(s).toMatchObject({ words: '📊 Scoreboard on screen, or off it again', was: '📊 Scores' });
+    // The game's keys: S is found by "scores" and by "scoreboard", its names before 📊 Standings (one rename after
+    // another), and says which.
+    const sBy = (filter: string) =>
+      filterKeys(hostKeys(false), filter)
+        .flatMap((g) => g.rows)
+        .find((r) => r.keys === 'S');
+    expect(sBy('scores')).toMatchObject({ words: '📊 Standings on screen, or off it again', was: '📊 Scores' });
+    expect(sBy('scoreboard')).toMatchObject({ words: '📊 Standings on screen, or off it again', was: '📊 Scoreboard' });
+    expect(sBy('standings')?.was).toBeUndefined();
     // The countdown was "the clock" in places: "clock" finds T, saying it was ⏸ Pause the clock.
     const t = filterKeys(hostKeys(false), 'clock')
       .flatMap((g) => g.rows)

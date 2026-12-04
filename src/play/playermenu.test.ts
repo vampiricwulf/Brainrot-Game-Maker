@@ -417,13 +417,13 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     expect(item()).toMatchObject({
       label: '🗑 Remove player…',
       disabled: false,
-      hint: 'Their points leave the scoreboard (it asks first; 👥 Players can restore them)',
+      hint: 'Their points leave the standings (it asks first; 👥 Players can restore them)',
     });
     game.settings.buzzer = true;
     game.settings.buzzTeams = true;
     const was = prefs.buzzerServer;
     prefs.buzzerServer = 'https://buzz.example.workers.dev';
-    expect(item()).toMatchObject({ label: '🗑 Remove team…', hint: 'Its points leave the scoreboard (it asks first; 👥 Teams can restore it)' });
+    expect(item()).toMatchObject({ label: '🗑 Remove team…', hint: 'Its points leave the standings (it asks first; 👥 Teams can restore it)' });
     prefs.buzzerServer = was;
     // (Teams only with phone buzzers on.)
     game.settings.buzzer = false;

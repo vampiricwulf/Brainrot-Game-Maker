@@ -50,7 +50,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `D` | 🎲 Roll! (then ↻ Roll again): the dice on screen, or the last dice again (board games: the round's own dice) |
 | `W` | Wheel (on a partner clue: spin for a partner) |
 | `O` | 🏁 Roll-off (on a tie for first, or a buzzer tie) |
-| `S` | 📊 Scoreboard on screen, or off it again (it has no button on the tools row), with 📋 Copy standings |
+| `S` | 📊 Standings on screen, or off it again (it has no button on the tools row), with 📋 Copy standings |
 
 ## Phone buzzers
 
@@ -117,8 +117,8 @@ board-game space, or the stage. Each item shows its key. A tile's or a space's o
   their tokens' − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with
   shops) and 👥 Their sheet (`I`). In one window a 🔒 token has no line there.
 - **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP): − 1, ＋ 1, ✎ Set… and Hide from the
-  plates (for this show). The ones with no plate on the stage at the moment are under the **🏦** chip on the tools
-  row: − 1, ＋ 1, ✎ Set… and 👁 Show on the plates.
+  plates (for this show). All of them, plated or not, are under the **🏦** chip on the tools row too: − 1, ＋ 1, ✎
+  Set… and 👁 Show on the plates.
 - On a ✍ clue, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;
   **📺 With names** adds who). **🛒 Shop…** on the tools row puts a shop on the stage, for the selected player.
 

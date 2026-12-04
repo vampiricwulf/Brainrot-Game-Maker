@@ -1950,7 +1950,7 @@ there.
   ("Wheel: Punishment Wheel → Bankrupt"), so they can be undone like any other score change. Closing the wheel or dice
   with a card neither confirmed nor skipped says so first; closing again goes on without it.
 - **Countdown** (`T`): start, pause, restart, and set a custom duration.
-- **Scoreboard overlay**: toggle a large standings view on the audience window.
+- **📊 Standings** (`S`): toggle a large standings view (headed Standings) on the audience window.
 - **🤫 Send a card…** (PARTNER-CLUES-SPEC.md §12): a private card for chosen players' phones, in any round (a tile's
   card made in the editor, a quick one, or the slide on screen), lasting until the round ends or until taken back;
   `🤫 N cards out` lists them by number ("Card 2 → Ann"), never what's on them, with ↻ Send again and ↩ Take back. At
@@ -2022,7 +2022,7 @@ moves something adds its line there. The main keys:
 | `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: phones say "Paused", no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId) |
 | `Q` | Uncover the next covered item on stage, in the order of their cards |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
-| `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🎲 Roll for it, never asking) · `S` scoreboard overlay | Tools |
+| `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🎲 Roll for it, never asking) · `S` 📊 Standings on screen | Tools |
 | `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does) |
 | `P`, then `1`–`9` | Set current picker to player N |
 | `Shift+P` | Next picker: the seat after the picker (the last wraps round to the first) |
