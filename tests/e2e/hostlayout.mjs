@@ -65,6 +65,7 @@ import {
   leaveAnswer,
   returningHost,
   revealAnyway,
+  startNewGame,
   failureShots,
   assert,
   launchChromium,
@@ -220,6 +221,41 @@ const game = {
 };
 const gameFile = resultsPath('hostlayout.json');
 writeFileSync(gameFile, JSON.stringify(game));
+
+// A fake buzzer room (as in remotebuzz.mjs and popups.mjs): ▶ Start the room works, and the test says which phones joined.
+function fakeRoom() {
+  try {
+    const p = JSON.parse(localStorage.getItem('jb.prefs') || '{}');
+    if (!p.buzzerServer) localStorage.setItem('jb.prefs', JSON.stringify({ ...p, v: 2, buzzerServer: 'https://buzz.test' }));
+  } catch {}
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, init) => {
+    if (String(url) === 'https://buzz.test/api/rooms' && init?.method === 'POST')
+      return new Response(JSON.stringify({ code: 'BCDF', hostToken: 'secret' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    return realFetch(url, init);
+  };
+  const sockets = [];
+  class FakeSocket {
+    static OPEN = 1;
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      sockets.push(this);
+      setTimeout(() => {
+        if (this.readyState !== 0) return;
+        this.readyState = 1;
+        /** @type {any} */ (this).onopen?.({});
+        /** @type {any} */ (this).onmessage?.({ data: JSON.stringify({ t: 'welcome', code: 'BCDF', protocol: 1, serverNow: Date.now() }) });
+      }, 20);
+    }
+    send() {}
+    close() {
+      this.readyState = 3;
+    }
+  }
+  window.WebSocket = /** @type {any} */ (FakeSocket);
+  /** @type {any} */ (window).__say = (m) => sockets.at(-1)?.onmessage?.({ data: JSON.stringify(m) });
+}
 
 try {
   // 1280×900: not wide for its height, so the panel stays under the stage in every round.
@@ -2878,6 +2914,88 @@ try {
     stageWith.with === stageWith.without && toolsH.with === toolsH.without,
     `1280×720: the 🏦 chip leaves the stage its size and the tools row its height (${stageWith.without} → ${stageWith.with}; ${toolsH.without} → ${toolsH.with}px)`,
   );
+  // 👥 Players with the room up, mid-game in one window at 1280×720: under each row its score chip, and on it the phone
+  // group (📱 in or 📵 lost, 📱 Free seat, ⛔ Kick) on one line; the window in the panel's band under the stage, nothing
+  // in it sideways, the stage its size.
+  section('👥 Players with phones, one window');
+  {
+    const phonesGame = { ...game, id: 'g_layout_phones', settings: potSettings };
+    const phonesFile = resultsPath('hostlayout-phones.json');
+    writeFileSync(phonesFile, JSON.stringify(phonesGame));
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await ctx.addInitScript(fakeRoom);
+    const pp = await ctx.newPage();
+    pp.on('pageerror', (e) => errors.push(e.message));
+    await pp.goto(pathToFileURL(file).href);
+    await openGameFile(pp, phonesFile);
+    await pp.getByText(/^Opened “/).waitFor();
+    await pp.getByRole('button', { name: '▶ Play' }).click();
+    const card = pp.getByRole('region', { name: 'Phone buzzers' });
+    await card.waitFor();
+    if (!(await card.getByLabel(/Buzzer mode/).isChecked())) await card.getByLabel(/Buzzer mode/).check();
+    await card.getByRole('button', { name: '▶ Start the room' }).click();
+    await card.getByLabel('Room code BCDF').waitFor();
+    // (Ann's phone in, Bob's lost, Cy with none yet.)
+    await pp.evaluate(() =>
+      /** @type {any} */ (window).__say({
+        t: 'phones',
+        phones: [
+          { conn: 'c1', seatId: 'p1', connected: true },
+          { conn: 'c2', seatId: 'p2', connected: false },
+        ],
+      }),
+    );
+    await startNewGame(pp);
+    await hostPanelIn(pp).waitFor();
+    if (await pp.getByRole('button', { name: 'Skip intro' }).count()) await pp.getByRole('button', { name: 'Skip intro' }).click();
+    await boardIn(stageBoxIn(pp)).waitFor();
+    await pp.waitForTimeout(450);
+    const stageWas = JSON.stringify(await stageBoxIn(pp).boundingBox());
+    await hostPanelIn(pp).getByRole('button', { name: '👥 Players' }).click();
+    const roster = pp.getByRole('dialog', { name: 'Players' });
+    await roster.waitFor();
+    await pp.locator('.in-panel [aria-modal="true"]').first().waitFor();
+    await roster.locator('[data-phone-group="p2"]').waitFor();
+    await pp.waitForTimeout(300);
+    const rows = await roster.evaluate((d) => {
+      const seen = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      const oneLine = (g) => {
+        const mids = [...g.children].filter(seen).flatMap((c) =>
+          (c.matches('.acts') ? [...c.children] : [c]).filter(seen).map((k) => {
+            const r = k.getBoundingClientRect();
+            return r.top + r.height / 2;
+          }),
+        );
+        return mids.length > 0 && Math.max(...mids) - Math.min(...mids) < 6;
+      };
+      const groups = [...d.querySelectorAll('[data-phone-group]')];
+      const chips = [...d.querySelectorAll('.score-chip')];
+      return {
+        groups: groups.length,
+        groupsSeen: groups.filter(seen).length,
+        oneLine: groups.filter(oneLine).length,
+        chips: chips.length,
+        chipsSeen: chips.filter(seen).length,
+        sideways: d.scrollWidth - d.clientWidth,
+        top: Math.round(d.getBoundingClientRect().top),
+      };
+    });
+    const stageNow = await stageBoxIn(pp).boundingBox();
+    assert(
+      rows.groups === 3 && rows.groupsSeen === 3 && rows.oneLine === 3 && rows.chips === 3 && rows.chipsSeen === 3 && rows.sideways <= 1,
+      `1280×720, one window: 👥 Players mid-game with the room up shows each row's phone group, each on one line, and its score chip, nothing sideways (${JSON.stringify(rows)})`,
+    );
+    assert(
+      JSON.stringify(stageNow) === stageWas && rows.top >= stageNow.y + stageNow.height - 1,
+      `and the window stays in the panel's band under the stage, which keeps its size (it starts at ${rows.top}, the stage ends at ${Math.round(stageNow.y + stageNow.height)})`,
+    );
+    await roster.getByRole('button', { name: 'Close', exact: true }).click();
+    await roster.waitFor({ state: 'detached' });
+    await ctx.close();
+  }
   assert(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log('Host layout e2e passed');
 } catch (e) {

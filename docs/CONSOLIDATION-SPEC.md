@@ -784,7 +784,8 @@ No new keys. These hold, and their help lines change where noted:
 - `tests/e2e/lists.mjs:480-487`: unchanged labels, plus the mid-game row menu (Remove player…, no ± Start score…).
 - `tests/e2e/hostlayout.mjs` (slowest; background): 👥 Players rows with the phone group and score chip at 1280×720 in one
   window; the dialog still in the panel's band.
-- `tests/e2e/a11y.mjs`: the new buttons' names; the Kick all question's alertdialog.
+- `tests/e2e/a11y.mjs`: the new buttons' names; the Kick all question (an `InlineAsk` like every ask in a row: a group
+  named by its question, the focus on Keep them; `teambuzz.mjs` checks it, as a11y.mjs has no room).
 
 Several phone files fail here at baseline (fonts), so CI confirms them (as TOKENS-SPEC §10 notes). Run
 `node scripts/e2e-shard.mjs buzzer --quiet` in the background.

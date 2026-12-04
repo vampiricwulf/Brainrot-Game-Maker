@@ -880,6 +880,24 @@ try {
   const playersDlg = page.getByRole('dialog', { name: 'Players' });
   const ariaFocused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? 'BODY');
   const rowNames = () => playersDlg.locator('input.name').evaluateAll((els) => els.map((e) => e.value).join());
+  // Each row's score chip: its ✎ is named with the player and their score, and asks right there, named by its question,
+  // with a Score box and ✎ Set (Cancel puts the chip back).
+  const scoreSet = playersDlg.getByRole('button', { name: /^Player 1’s score: .+\. ✎ Set$/ });
+  assert(
+    (await scoreSet.count()) === 1,
+    `👥 Players mid-game: Player 1’s score chip has its ✎ named for a screen reader (${await scoreSet.getAttribute('aria-label')})`,
+  );
+  await scoreSet.click();
+  const scoreAsk = playersDlg.getByRole('group', { name: 'Player 1’s score:' });
+  await scoreAsk.waitFor();
+  assert(
+    (await scoreAsk.getByRole('textbox', { name: 'Score' }).count()) === 1 &&
+      (await scoreAsk.getByRole('button').allInnerTexts()).map((t) => t.trim()).join(' | ') === 'Cancel | ✎ Set',
+    'its ✎ asks under the row: a group named “Player 1’s score:”, a Score box, Cancel then ✎ Set',
+  );
+  await scoreAsk.getByRole('button', { name: 'Cancel' }).click();
+  await scoreAsk.waitFor({ state: 'detached' });
+  await scoreSet.waitFor();
   await playersDlg
     .getByRole('button', { name: /^Remove / })
     .first()
