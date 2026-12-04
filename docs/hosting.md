@@ -13,7 +13,8 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 - Type a name and press `Enter` to add the next player.
 - Drag a row's ⋮⋮ handle, or press `Alt`+arrows, to reorder.
 - Right-click a row for its color, picture, start score, rename and delete. `F2` renames.
-- **± Start scores** sets the points a player has before the first clue. In a game with tokens or stats, it's **± Starting
+- **± Start scores** sets the points a player has before the first clue, for tonight only (the column reads **Start
+  score (tonight)**: start scores aren't kept with the game). In a game with tokens or stats, it's **± Starting
   values**: each player's own starting tokens and stats show under their row as well (blank: the token's or stat's
   Start). In one window this screen is on stream, so 🔒 ones aren't listed there: set theirs in 💠 Tokens & stats ›
   🔒 Host-only starting values.

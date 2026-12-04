@@ -609,7 +609,8 @@ interface StatField {
 - **Starting values** are set per field (Start: every player starts there), and per player on the ▶ Play screen's
   👥 Players, like "all mammals start with 4 gold": ± Starting values (± Start scores in a game with no tokens or stats
   of players' own) shows each player's start score and, under their row, their own starting values (blank: the
-  field's Start, its grey hint). They're kept with the game (the editor's copy too, one undoable step each). A sample
+  field's Start, its grey hint). They're kept with the game (the editor's copy too, one undoable step each), unlike the
+  start scores, which are for tonight only ("Start score (tonight)"). A sample
   player nobody renamed isn't kept, so it has none (its row says to rename it first). In one window that screen is on
   stream and leaves out a 🔒 one; its per-player starting values are set in 💠 Tokens & stats › 🔒 Host-only starting
   values instead.

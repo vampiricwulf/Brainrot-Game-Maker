@@ -107,6 +107,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'Questions that give tokens: on a board round’s page each row value and each category has ＋ also gives under it (in a game with tokens), and a tile’s clue has 🎁 Gives… beside its Value.',
     '💠 Tokens & stats: counters and items are one Tokens list (＋ Add a token, with its presets), then Stats, Shops and the plates. What an item had is in a token’s ▸ More (Spending one does…, Kept when spent, Worn on, One of a kind), and a shop’s Charges picks Points or any token (the Spent in shops tick is gone). A button’s 🔢 Change a counter and 🎒 Give / take an item are one 💠 Give or take tokens, and a map object’s gold and item piles one 💠 Tokens pile.',
     '⇄ means only Swap now: a board-game link’s ⇄ Both ways is ↔ Both ways, an RPG screen’s ⇄ Make it the main look is ★ Make it the main look, and the map’s ⇄ Move <name> here is 📍 Move <name> here.',
+    '▶ Play’s start scores say they’re for tonight: the column reads Start score (tonight), and ± Start scores’ and ± Start score…’s tooltips say they aren’t kept with the game (each player’s own starting tokens and stats are).',
   ],
 };
 

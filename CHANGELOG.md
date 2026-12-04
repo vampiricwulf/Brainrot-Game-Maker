@@ -62,6 +62,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A Daily Double's player is **who picked it**, as on PARTNER UP!: the menus' ⭐ Ann found it is **★ Ann picked it**, and the box asks **Who picked it?**. The stage's splash is unchanged.
 - With teams, **⛔ Kick all** asks before taking everyone off a team ("Take everyone off Red? The 3 phones on it can’t join it again for 2 minutes."). A single ⛔ Kick still acts at once.
 - The two phone switches say what each does: **New players can ask to join from their phone** is saved with the game, **🔒 Lock seats (tonight)** is for tonight's room only (no new phones, no switching seats).
+- The start score column reads **Start score (tonight)**: start scores aren't kept with the game (each player's starting tokens still are), as the tooltips and the 👥 Players line now say.
 
 ### Fixed
 

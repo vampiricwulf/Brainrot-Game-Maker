@@ -479,7 +479,7 @@ export function rosterMenu(name: string, at: number, count: number, noun: 'playe
     verbs: [
       { label: '🎨 Color…', onclick: acts.color },
       ...(acts.picture ? [{ label: '🖼️ Picture…', onclick: acts.picture }] : []),
-      ...(acts.startScore ? [{ label: '± Start score…', onclick: acts.startScore }] : []),
+      ...(acts.startScore ? [{ label: '± Start score…', hint: 'For tonight only', onclick: acts.startScore }] : []),
     ],
     rename: menuItem.rename(acts.rename),
     move: [menuItem.up(() => acts.move(-1), { disabled: at === 0 }), menuItem.down(() => acts.move(1), { disabled: at === count - 1 })],

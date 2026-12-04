@@ -314,7 +314,7 @@
       {#if avatars}<span class="av-btn"><Avatar player={players[0]} size={30} /></span>{/if}
       <span class="name"></span>
       <span class="chip"></span>
-      <span class="score">Start score</span>
+      <span class="score">Start score (tonight)</span>
       <span class="moves"><span class="btn">▲</span><span class="btn">▼</span><span class="btn">🗑</span></span>
     </div>
   {/if}
@@ -442,8 +442,8 @@
             ? 'A start score isn’t 0, or a starting value is set, so they stay in sight'
             : 'A start score isn’t 0, so they stay in sight'
           : starts
-            ? `Points a ${lower} has before the first clue (0 unless you set one), and where they start each stat (its Start unless you set one)`
-            : `Points a ${lower} has before the first clue (0 unless you set one)`}
+            ? `Points a ${lower} has before the first clue (0 unless you set one), and where they start each stat (its Start unless you set one). Start scores are for tonight only; each ${lower}’s own starting tokens and stats are kept with the game`
+            : `Points a ${lower} has before the first clue (0 unless you set one), for tonight only: not kept with the game`}
         data-start-scores>{starts ? '± Starting values' : '± Start scores'}</button
       >
     {/if}

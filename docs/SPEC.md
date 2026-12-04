@@ -776,7 +776,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 
 ### 6.1 Launch
 1. Open a game (`.brainrot` or the embedded game in a standalone HTML).
-2. **Pre-game screen**: confirm or edit players (names, colors, pictures, starting scores, behind ± Start scores by
+2. **Pre-game screen**: confirm or edit players (names, colors, pictures, starting scores (the column's heading says
+   "Start score (tonight)": they're never kept with the game), behind ± Start scores by
    ＋ Add player, shown whenever one isn't 0; in a game with tokens or stats of players' own it's **± Starting values**, and each
    player's own starting values show under their row too, blank for the token's or stat's Start, kept with the game and shown
    whenever one is set; in one window, where this page is on stream, a 🔒 token or stat (host only or only its holder's) is left out, its name too, with

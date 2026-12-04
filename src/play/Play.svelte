@@ -6592,13 +6592,14 @@
             <!-- Phone buzzer teams: each row is a team, and people join it from their phone with their own name. -->
             <h2 id="pregame-players">👥 Teams</h2>
             <p class="hint">
-              Each row is a team; people join it from their phone{app.playerOnly ? '' : ' (kept with the game for next time)'}. Names and colors can still
-              change during the game.
+              Each row is a team; people join it from their phone{app.playerOnly ? '' : ' (kept with the game for next time). Start scores are for tonight'}.
+              Names and colors can still change during the game.
             </p>
           {:else}
             <h2 id="pregame-players">👥 Players</h2>
             <p class="hint">
-              Who's playing{app.playerOnly ? '' : ' (kept with the game for next time)'}. Names and colors can still change during the game.
+              Who's playing{app.playerOnly ? '' : ' (kept with the game for next time). Start scores are for tonight'}. Names and colors can still change during
+              the game.
             </p>
           {/if}
           <!-- Each player's own starting values, under their row with the start scores (a game with stats of players' own). -->
