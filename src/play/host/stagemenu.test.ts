@@ -66,10 +66,10 @@ describe('the stage’s menu', () => {
         steps: [item('👁 Reveal answer', { id: 'reveal', keys: 'R' }), item('⏱️ Start the countdown', { id: 'clock', keys: 'T' })],
         exits: [item('▦ Done ▶ board', { id: 'done', keys: 'Esc' })],
       },
-      [item('👁 Reveal answer', { id: 'popreveal', keys: 'R' }), item('± Adjust score')],
+      [item('👁 Reveal answer', { id: 'popreveal', keys: 'R' }), item('± Points…')],
       [],
     );
-    expect(lines(m)).toEqual(['# Movies · $400', '👁 Reveal answer · N', '—', '⏱️ Start the countdown · T', '—', '± Adjust score', '—', '▦ Done ▶ board · Esc']);
+    expect(lines(m)).toEqual(['# Movies · $400', '👁 Reveal answer · N', '—', '⏱️ Start the countdown · T', '—', '± Points…', '—', '▦ Done ▶ board · Esc']);
     const first = m.find((i) => 'label' in i);
     if (first && 'onclick' in first) first.onclick();
     expect(ran).toBe('main');

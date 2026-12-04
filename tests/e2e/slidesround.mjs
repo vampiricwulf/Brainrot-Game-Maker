@@ -502,11 +502,11 @@ try {
   assert((await mainButton(p2).count()) === 0 && (await tbClue.isEnabled()), 'a tie for first: no blue button; ❓ Tiebreaker clue is in the tie box');
   await tbClue.click();
   await statusLineIn(p2, { hasText: 'Who won the tiebreaker? Click their 🏆, or press their number then Enter' }).waitFor();
-  // Who won? the tied players only, one 🏆 each; the Amount row folded behind ± Also give points….
+  // Who won? the tied players only, one 🏆 each; the Amount row folded behind ± Points….
   const tbWho = await hostPanelIn(p2).locator('[data-tb-who] button').allInnerTexts();
   assert(
-    tbWho.join() === '🏆 Ann,🏆 Bob' && (await awardRowIn(p2).count()) === 0 && (await p2.getByRole('button', { name: '± Also give points…' }).count()) === 1,
-    `the tiebreaker asks who won, the tied players only (${tbWho.join(' | ')}), its Amount row folded behind ± Also give points…`,
+    tbWho.join() === '🏆 Ann,🏆 Bob' && (await awardRowIn(p2).count()) === 0 && (await p2.getByRole('button', { name: '± Points…' }).count()) === 1,
+    `the tiebreaker asks who won, the tied players only (${tbWho.join(' | ')}), its Amount row folded behind ± Points…`,
   );
   assert((await p2.locator('.info .notes').innerText()) === 'Closest without going over wins', 'the tiebreaker’s host notes show in the info column');
   // N: the answer, then ↩ Back to results (its key on it).
@@ -547,10 +547,10 @@ try {
   assert((await goOnCheck(p2).count()) === 0, 'and N again goes back to the results, still tied');
   await tbClue.click();
   await statusLineIn(p2, { hasText: 'Who won the tiebreaker?' }).waitFor();
-  // Points given in the tiebreaker settle it (± Also give points…, then the amount): the panel says so.
+  // Points given in the tiebreaker settle it (± Points…, then the amount): the panel says so.
   await statusLineIn(p2).click();
   await p2.keyboard.press('1');
-  await p2.getByRole('button', { name: '± Also give points…' }).click();
+  await p2.getByRole('button', { name: '± Points…' }).click();
   await awardRowIn(p2).getByLabel('Amount').fill('100');
   await awardRowIn(p2).getByLabel('Amount').press('Enter');
   await statusLineIn(p2, { hasText: 'Nobody is tied for first any more: ↩ Back to results' }).waitFor();

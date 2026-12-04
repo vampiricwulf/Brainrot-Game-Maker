@@ -114,7 +114,7 @@ try {
   await toBoard();
 
   section('− Deduct on the board still takes points');
-  await page.getByRole('button', { name: '± Adjust score' }).click();
+  await page.getByRole('button', { name: '± Points…' }).click();
   const amountBox = awardRowIn(page).getByLabel('Amount');
   await amountBox.fill('200');
   await amountBox.blur();

@@ -30,7 +30,8 @@ export const RENAMED: [string, string][] = [
   ['↩ Take back', '✖ Take back'],
   ['✕ Close the card window', '✖ Close the card window'],
   ['🗑 End this deal', '✖ Put it away'],
-  ['✕ Close (± Adjust score)', 'Done (± Adjust score)'],
+  ['✕ Close (± Points…)', 'Done (± Adjust score)'],
+  ['✕ Close (± Points…)', '✕ Close (± Adjust score)'],
   ['Finish now…', 'Finish game ▶ (finish early)'],
   ['⛔ Kick all', '✕ All'],
   ['❔ Help', '⌨'],
@@ -72,6 +73,10 @@ export const RENAMED: [string, string][] = [
   ['Next: <round> ▶', 'Next round ▶'],
   ['🏆 Results ▶', 'End game ▶'],
   ['🏆 Results ▶', 'Finish game ▶'],
+  // (The folded Amount row has one name; its tooltip says what for.)
+  ['± Points…', '± Adjust score'],
+  ['± Points…', '± Other points…'],
+  ['± Points…', '± Also give points…'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

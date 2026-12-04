@@ -975,12 +975,12 @@ try {
       'the question up: still no buzzers and no question words; the describer’s phone says so',
     );
     // (The partner clue's panel keeps one height: the buzzers' row isn't kept for the stage's size, and the Amount row
-    // is folded behind ± Other points….)
+    // is folded behind ± Points….)
     assert(
       (await hostPanelIn(p).locator('[data-buzzrow]').count()) === 0 &&
         (await awardRowIn(p).count()) === 0 &&
-        (await p.getByRole('button', { name: '± Other points…' }).count()) === 1,
-      'no buzzers’ row, nothing to open: the Amount row folded behind ± Other points…',
+        (await p.getByRole('button', { name: '± Points…' }).count()) === 1,
+      'no buzzers’ row, nothing to open: the Amount row folded behind ± Points…',
     );
     await p.keyboard.press('u');
     assert(await rtoast('Nobody buzzes on a partner clue'), 'U: nobody buzzes on a partner clue');

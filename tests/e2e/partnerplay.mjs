@@ -576,8 +576,8 @@ try {
   await goOnCheck(page).waitFor({ state: 'detached' });
   assert((await hostPanelIn(page).locator('.players').count()) === 1, 'the players’ chips are there, as on any clue');
   assert(
-    (await awardRowIn(page).count()) === 0 && (await page.getByRole('button', { name: '± Other points…' }).isVisible()),
-    'the Amount row folds behind ± Other points… (✔ Got it / ✘ Missed give the points)',
+    (await awardRowIn(page).count()) === 0 && (await page.getByRole('button', { name: '± Points…' }).isVisible()),
+    'the Amount row folds behind ± Points… (✔ Got it / ✘ Missed give the points)',
   );
   // With the clock running they're still describing: a click on the stage asks the same, never the answer.
   await stage('[data-slide="1"]').click();

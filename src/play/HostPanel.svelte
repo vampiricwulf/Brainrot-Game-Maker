@@ -223,7 +223,7 @@
     selected: string[];
     amount: number | null;
     /**
-     * The Amount row opened by hand (± Adjust score): on the board, and in one window in an RPG or board-game round, a
+     * The Amount row opened by hand (± Points…): on the board, and in one window in an RPG or board-game round, a
      * player's number key too (Play's keys).
      */
     adjust?: boolean;
@@ -395,7 +395,7 @@
     /** Buzzer mode: what phones add to the buzzer row (later buzzes, the phones' status). */
     buzzExtra?: Snippet;
     /**
-     * 🏅 Rank, open (Play's RankRow): it takes the Amount row's place (or the folded one's: ± Adjust score), at its height,
+     * 🏅 Rank, open (Play's RankRow): it takes the Amount row's place (or the folded one's: ± Points…), at its height,
      * so the stage keeps its size.
      */
     rankRow?: Snippet;
@@ -807,7 +807,7 @@
    */
   const phoneFold = $derived(!dual && (side || smallPhone.current));
   /**
-   * A 🤝 partner clue in one window under the stage, its box and the flow row (↩ Put back, ± Other points…, ▦ Done ▶
+   * A 🤝 partner clue in one window under the stage, its box and the flow row (↩ Put back, ± Points…, ▦ Done ▶
    * board) not all in sight with the tools row out (a laptop's 1280×720): the tools row folds behind ⋯ Tools, as in
    * the Final's reveals, so they're whole. Measured with the tools row out as each step comes (and on a resize), never
    * on what the fold itself changes.
@@ -1077,13 +1077,13 @@
     e.preventDefault();
   }
 
-  // (On the board, the Amount row stays folded, ± Adjust score, until a player is selected or it's opened: adjust.)
+  // (On the board, the Amount row stays folded, ± Points…, until a player is selected or it's opened: adjust.)
   let amountBox = $state<HTMLInputElement>();
   /** The keys are in the Amount box: number keys type points there, so the chips' keys go (see .key.gone). */
   let amountKeys = $state(false);
   /**
    * The board's tile the keys came to the Amount box from (2, then Enter on it): its Enter or Esc gives them back there,
-   * so the arrows and Enter go on with the board. Opened with ± Adjust score, they go to the board's tile (the one Tab
+   * so the arrows and Enter go on with the board. Opened with ± Points…, they go to the board's tile (the one Tab
    * reaches), never the page itself. (Elsewhere they're let go, for the shortcuts.)
    */
   let amountFrom: HTMLElement | null = null;
@@ -1099,7 +1099,7 @@
     else box.blur();
   }
   /**
-   * One window, an RPG or board-game round: the Amount row stays folded (± Adjust score, in the tools row) until it's
+   * One window, an RPG or board-game round: the Amount row stays folded (± Points…, in the tools row) until it's
    * opened, by it or a player's number key, or points wait in it (a space's or an object's question put them there),
    * or the keys are in its box (emptied to type other points, it stays till they leave).
    * Picking players there moves and splits the party (or picks who moves), so a pick doesn't open it, and the pad and
@@ -1118,7 +1118,7 @@
     untrack(() => (adjust = false));
   });
   /**
-   * The tiebreaker clue: its 🏆 row settles the tie, so the Amount row folds behind ± Also give points… (opened, it
+   * The tiebreaker clue: its 🏆 row settles the tie, so the Amount row folds behind ± Points… (opened, it
    * stays open for this tiebreaker).
    */
   let tbPoints = $state(false);
@@ -1165,7 +1165,7 @@
   const partnerJudged = $derived(!!partner && partnerVerdict(partner, marks).judged);
   /**
    * A 🤝 partner clue's question (not a steal): ✔ Got it / ✘ Missed give the points, so the Amount row folds behind
-   * ± Other points…. It opens by itself once a player is picked (1–9) or points were given by hand on this clue (someone
+   * ± Points…. It opens by itself once a player is picked (1–9) or points were given by hand on this clue (someone
    * but the two marked, or one of the two before the verdict), and stays open for the clue.
    */
   const partnerFold = $derived(!!partner && partner.stage !== 'pick' && !steal);
@@ -1185,7 +1185,7 @@
     if (partnerFold && (selected.length || handGiven)) untrack(() => (otherFor = partnerPlay));
   });
   /**
-   * The Amount row is open: on the board or in a slides round once a player is picked (or ± Adjust score), so a rules or
+   * The Amount row is open: on the board or in a slides round once a player is picked (or ± Points…), so a rules or
    * break slide stays clean; in one window in an RPG or board-game round once opened or with points waiting (roundFold),
    * in a partner clue as above.
    */
@@ -1201,8 +1201,16 @@
               ? tbPoints
               : true),
   );
-  /** The folded Amount row's button: ± Adjust score, a partner clue's ± Other points…, the tiebreaker's ± Also give points…. */
-  const amountFold = $derived(partnerFold ? '± Other points…' : session.phase === 'tiebreaker' ? '± Also give points…' : '± Adjust score');
+  /** The folded Amount row's button: ± Points… everywhere (its tooltip says what for: amountTip). */
+  const amountFold = '± Points…';
+  /** ± Points…'s tooltip: what the points are for here (a partner clue, the tiebreaker, else by hand). */
+  const amountTip = $derived(
+    partnerFold
+      ? 'Points apart from the pair’s (or press a player’s number): ✔ Got it / ✘ Missed give the pair theirs'
+      : session.phase === 'tiebreaker'
+        ? 'Points as well as the win (🏆 picks the winner)'
+        : "Give or take points by hand (or press a player's number)",
+  );
   // (A box taken away with the keys in it says no blur.)
   $effect(() => {
     if (!showAward) amountKeys = false;
@@ -1375,7 +1383,7 @@
   });
 
   // ---------- The stage's menu: what the panel's own rows add ----------
-  /** ± Adjust score / ± Other points…: the Amount row, opened, the keys in it. */
+  /** ± Points…: the Amount row, opened, the keys in it. */
   function openAmount(): void {
     if (partnerFold) otherFor = partnerPlay;
     else if (session.phase === 'tiebreaker') tbPoints = true;
@@ -2161,16 +2169,7 @@
         {#if scoring && !showAward && !roundFold}
           <!-- (The keys go to the Amount box: the points are typed first, then who gets them. In a partner clue ✔ Got it /
                ✘ Missed give them: this is for anyone else.) -->
-          <button
-            class="ghost"
-            aria-expanded="false"
-            onclick={openAmount}
-            title={partnerFold
-              ? 'Give or take points by hand, as on any clue (or press a player’s number): ✔ Got it / ✘ Missed give the pair theirs'
-              : session.phase === 'tiebreaker'
-                ? 'Give or take points too, as on any clue: the 🏆 row settles the tie without any'
-                : "Give or take points (or press a player's number)"}>{amountFold}</button
-          >
+          <button class="ghost" aria-expanded="false" onclick={openAmount} title={amountTip}>{amountFold}</button>
         {/if}
       {/snippet}
       <!-- The tiebreaker clue: who won it, the tied players only. One click settles the tie with no points, as ＋ Award
@@ -2198,7 +2197,7 @@
       <!-- The flow row, level with the blue button: in a clue ↩ Put back (keep tile) at its far left, the clue's other flow
            steps at its right end (see flowEnd); the Amount row is it while that's open (below). On PARTNER UP! ↩ Put back
            alone (a Daily Double's splash has its own row for it: the ⭐ box's Wager row, its whole room). -->
-      <!-- (Not for a folded Amount row alone in an RPG or board-game round: its ± Adjust score is in the tools row.) -->
+      <!-- (Not for a folded Amount row alone in an RPG or board-game round: its ± Points… is in the tools row.) -->
       <!-- 🏅 Rank: the Amount row's place (the folded one's too), one line at its height. -->
       {#snippet rankSlot()}
         <div class="row award rankrow" class:flowrow={session.phase === 'clue'} data-flowrow data-rank-row role="group" aria-label="🏅 Rank">
@@ -2299,7 +2298,7 @@
                   // (Its Enter goes no further: given back to a tile, it would open it.)
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    // The points typed first (± Adjust score): who gets them next.
+                    // The points typed first (± Points…): who gets them next.
                     if (!pressed.length && amount && !ddHidden)
                       hint(
                         touchScreen.on
@@ -2357,11 +2356,11 @@
               {/if}
               <!-- (An RPG or board-game round's row folds back with players picked too: picking doesn't open it there.) -->
               {#if roundFold}
-                <button class="ghost" onclick={foldAmount} title="Fold the Amount row back (± Adjust score opens it)">✕ Close</button>
+                <button class="ghost" onclick={foldAmount} title="Fold the Amount row back (± Points… opens it)">✕ Close</button>
               {/if}
             {:else if session.phase === 'board' || roundFold}
-              <!-- (It folds the row back: ± Adjust score.) -->
-              <button class="ghost" onclick={foldAmount} title="Fold the Amount row back (± Adjust score opens it)">✕ Close</button>
+              <!-- (It folds the row back: ± Points….) -->
+              <button class="ghost" onclick={foldAmount} title="Fold the Amount row back (± Points… opens it)">✕ Close</button>
             {:else if !toolOnly && !buzzing}
               <!-- (In the tiebreaker this row is for points: its 🏆 row settles the tie.) -->
               <!-- (On a touch screen no keys: who to tap (a clue's chips, the RPG's or board game's players on the stage). Up to
@@ -2430,7 +2429,7 @@
        of the keys' reach while the strip lies over it: nothing out of sight is pressed.) -->
   <div class="row toolsrow" data-tools-row id="host-tools" inert={!!ask && !dual}>
     {@render tools?.()}
-    <!-- One window, an RPG or board-game round: the folded Amount row's ± Adjust score, here (no row of its own: the
+    <!-- One window, an RPG or board-game round: the folded Amount row's ± Points…, here (no row of its own: the
          round's box keeps that room). -->
     {#if roundFold && scoring && !showAward}
       <button
@@ -2438,7 +2437,7 @@
         aria-expanded="false"
         data-adjust-score
         onclick={openAmount}
-        title="Give or take points (or press a player's number): the Amount row opens above">{amountFold}</button
+        title="Give or take points by hand (or press a player's number): the Amount row opens above">{amountFold}</button
       >
     {/if}
     <!-- (A Final's title card too: a way back from it without putting its category on stream.) -->
@@ -2776,7 +2775,7 @@
     min-width: 0;
     min-height: 0;
   }
-  /* The folded row (± Adjust score) as tall as the Amount row: opening a clue doesn't resize the stage. */
+  /* The folded row (± Points…) as tall as the Amount row: opening a clue doesn't resize the stage. */
   /* 🏅 Rank's row: one line, whatever it holds (the stage keeps its size): its chips shrink, cut short. */
   .rankrow {
     flex-wrap: nowrap;

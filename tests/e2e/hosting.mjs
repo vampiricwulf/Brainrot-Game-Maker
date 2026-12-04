@@ -260,18 +260,18 @@ try {
   const pops = (await stage('.pop').allInnerTexts()).filter((t) => t.includes('$400'));
   assert(pops.length === 1 && pops[0] === '✔ Everyone +$400', `a group award shows one pop, led by its ✔ (${pops.join(' | ')})`);
   await page.keyboard.press('Escape');
-  // ± Adjust score, then Esc in the Amount box: the keys go to the board's tile, not the page itself.
-  await page.getByRole('button', { name: '± Adjust score' }).click();
+  // ± Points…, then Esc in the Amount box: the keys go to the board's tile, not the page itself.
+  await page.getByRole('button', { name: '± Points…' }).click();
   await page.waitForFunction(() => document.activeElement?.matches('.panel .award input'));
   await page.keyboard.press('Escape');
   assert(
     await page.evaluate(() => !!document.activeElement?.matches('.stage-box .board .tile[tabindex="0"]')),
-    `Esc in the Amount box opened with ± Adjust score: the keys go to the board's tile (${await focused()})`,
+    `Esc in the Amount box opened with ± Points…: the keys go to the board's tile (${await focused()})`,
   );
   await awardRowIn(page).getByRole('button', { name: '✕ Close' }).click();
   // The Amount box takes no sign: ↓ in the empty box doesn't go below 0, and a typed −100 is 100 (Award or Deduct gives
   // the sign).
-  await page.getByRole('button', { name: '± Adjust score' }).click();
+  await page.getByRole('button', { name: '± Points…' }).click();
   await page.waitForFunction(() => document.activeElement?.matches('.panel .award input'));
   await page.keyboard.press('ArrowDown');
   const down = await awardRowIn(page).locator('input').inputValue();
@@ -288,11 +288,11 @@ try {
   await awardRowIn(page).locator('input').fill('');
   await awardRowIn(page).getByRole('button', { name: 'Clear selection' }).click();
   await awardRowIn(page).getByRole('button', { name: '✕ Close' }).click();
-  // On the board, one player's pop sits over their plate. (± Adjust score puts the keys in the Amount box: the points
+  // On the board, one player's pop sits over their plate. (± Points… puts the keys in the Amount box: the points
   // first, then who gets them.)
-  await page.getByRole('button', { name: '± Adjust score' }).click();
+  await page.getByRole('button', { name: '± Points…' }).click();
   await page.keyboard.type('100');
-  assert((await awardRowIn(page).locator('input').inputValue()) === '100', '± Adjust score puts the keys in the Amount box (typed 100)');
+  assert((await awardRowIn(page).locator('input').inputValue()) === '100', '± Points… puts the keys in the Amount box (typed 100)');
   assert(
     await playerRowsIn(page)
       .locator('.key')

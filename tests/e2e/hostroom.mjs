@@ -9,9 +9,9 @@
 // 3. a 🤝 partner clue's 📤 Hand out the cards, at 1280×720 and 1024×768: its first line reads whole
 //    ("Next: 📋 Copy, then ⏱️ Start", the whole sentence in its tooltip), and the foot says "▾ more" while the card rows
 //    go on under it (gone at the box's end);
-// 4. an RPG round (and a board game) folds its Amount row behind ± Adjust score, in the tools row: the pad's 9 buttons
+// 4. an RPG round (and a board game) folds its Amount row behind ± Points…, in the tools row: the pad's 9 buttons
 //    and the minimap's first row in sight at the box's top, the same with a player picked on the stage (which leaves the
-//    row folded); a player's number opens it, ✕ Close folds it (players picked or not), ± Adjust score opens it;
+//    row folded); a player's number opens it, ✕ Close folds it (players picked or not), ± Points… opens it;
 // 5. a laptop at 200% zoom (640×360, three players, a clue): the chips' box, one chip in sight, says there are more
 //    (data-more, its foot faded), and stops saying it scrolled to its end;
 // 6. a phone on its side (844×390): a wheel or dice tile's box keeps its room over the flow row (the chips give way);
@@ -458,7 +458,7 @@ try {
   {
     const { ctx, page } = await startAt(1280, 720);
     // (Points left in the board's Amount box don't come along into the round: it starts folded.)
-    await hostPanelIn(page).getByRole('button', { name: '± Adjust score' }).click();
+    await hostPanelIn(page).getByRole('button', { name: '± Points…' }).click();
     await awardRowIn(page).getByLabel('Amount').fill('100');
     const opts = await roundNavIn(page).locator('option').allInnerTexts();
     await roundNavIn(page)
@@ -469,7 +469,7 @@ try {
     for (let i = 0; i < 3 && (await until(async () => (await skip.count()) > 0, { timeout: 1500 })); i++) await skip.click();
     await hostPanelIn(page).locator('.rh .pad').waitFor();
     await sleep(400);
-    const adjust = toolsRowIn(page).getByRole('button', { name: '± Adjust score' });
+    const adjust = toolsRowIn(page).getByRole('button', { name: '± Points…' });
     /** The pad's buttons in sight at the box's top, the minimap's first row too, and where the pad is. */
     const pad = () =>
       page.evaluate(() => {
@@ -487,10 +487,7 @@ try {
         };
       });
     const before = await pad();
-    assert(
-      (await awardRowIn(page).count()) === 0 && (await adjust.count()) === 1,
-      'the Amount row folded, its ± Adjust score in the tools row (no row of its own)',
-    );
+    assert((await awardRowIn(page).count()) === 0 && (await adjust.count()) === 1, 'the Amount row folded, its ± Points… in the tools row (no row of its own)');
     assert(
       before.inSight === 9 && before.of === 9 && before.map && before.top === 0,
       `the pad’s 9 buttons and the minimap in sight (${JSON.stringify(before)})`,
@@ -507,7 +504,7 @@ try {
     // ✕ Close folds it back with a player picked too.
     await page.keyboard.press('1');
     await awardRowIn(page).waitFor();
-    assert((await adjust.count()) === 0, 'Annabelle’s number opens the Amount row (± Adjust score goes)');
+    assert((await adjust.count()) === 0, 'Annabelle’s number opens the Amount row (± Points… goes)');
     await awardRowIn(page).getByRole('button', { name: '✕ Close' }).click();
     assert(await until(async () => (await awardRowIn(page).count()) === 0), '✕ Close folds it, players picked');
     await page.keyboard.press('Escape');
@@ -515,7 +512,7 @@ try {
     await awardRowIn(page).waitFor();
     assert(
       await until(async () => await page.evaluate(() => document.activeElement?.closest('[data-award-row]') !== null)),
-      '± Adjust score opens it, the keys in the Amount box',
+      '± Points… opens it, the keys in the Amount box',
     );
     await awardRowIn(page).getByRole('button', { name: '✕ Close' }).click();
     assert(await until(async () => (await awardRowIn(page).count()) === 0), '✕ Close folds it, nobody picked');
@@ -527,7 +524,7 @@ try {
     for (let i = 0; i < 3 && (await until(async () => (await skip.count()) > 0, { timeout: 1500 })); i++) await skip.click();
     await page.locator('.bh').waitFor();
     await sleep(300);
-    assert((await awardRowIn(page).count()) === 0 && (await adjust.count()) === 1, 'a board game: the Amount row folded too, ± Adjust score in the tools row');
+    assert((await awardRowIn(page).count()) === 0 && (await adjust.count()) === 1, 'a board game: the Amount row folded too, ± Points… in the tools row');
     await ctx.close();
   }
 

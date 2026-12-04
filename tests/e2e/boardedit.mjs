@@ -379,8 +379,8 @@ try {
   const card = (name) => stageBoxIn(page).locator('.strip .card', { hasText: name }).innerText();
   await skipTurn(page);
   await page.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();
-  // (One window: the Amount row is folded behind ± Adjust score, in the tools row; a pick on the stage leaves it so.)
-  await toolsRowIn(page).getByRole('button', { name: '± Adjust score' }).click();
+  // (One window: the Amount row is folded behind ± Points…, in the tools row; a pick on the stage leaves it so.)
+  await toolsRowIn(page).getByRole('button', { name: '± Points…' }).click();
   await amountBox.fill('200');
   await amountBox.blur();
   await page.keyboard.press('2');

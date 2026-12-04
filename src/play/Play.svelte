@@ -498,7 +498,7 @@
   // (Its steal is answered as any clue: whoever was answering it still is.)
   const partnerUp = untrack(() => session.phase === 'clue' && !!session.partner && !partnerSteal(session));
   let selected = $state<string[]>(ddUp?.playerId ? [ddUp.playerId] : !partnerUp && buzzUp?.phase === 'answering' && buzzUp.answering ? [buzzUp.answering] : []);
-  /** The host panel's Amount row opened by hand (± Adjust score, or a number key in an RPG or board-game round). */
+  /** The host panel's Amount row opened by hand (± Points…, or a number key in an RPG or board-game round). */
   let amountOpen = $state(false);
   let amount = $state<number | null>(ddUp ? (ddUp.wager ?? null) : untrack(() => currentClueInfo(session, game)?.value ?? null));
   let showLog = $state(false);
@@ -1747,7 +1747,7 @@
    */
   function tiebreakWin(sign: 1 | -1, ids: string[]): void {
     const id = ids[0];
-    if (sign < 0) return hint('Nothing to deduct: click the winner’s 🏆 (± Also give points… to give or take some)');
+    if (sign < 0) return hint('Nothing to deduct: click the winner’s 🏆 (± Points… to give or take some)');
     // (Points given here settled it.)
     if (!tiedForFirst(session).length) return hint('Nobody is tied for first any more: ↩ Back to results');
     if (ids.length > 1) return hint(`Who won? Click their 🏆, or select the one ${pregameTeams ? 'team' : 'player'} who did, then Enter`);
@@ -3743,7 +3743,7 @@
 
   /**
    * The tiebreaker clue: the winner's 🏆 (or their number, then Enter) settles the tie. Its Amount starts at 0 (settling
-   * the tie adds no points; ± Also give points… lets the host type some).
+   * the tie adds no points; ± Points… lets the host type some).
    */
   function tiebreaker(): void {
     whoWasWhoOff();

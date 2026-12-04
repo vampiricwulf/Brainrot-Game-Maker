@@ -326,10 +326,7 @@ try {
   assert(await toast('Start the countdown first (Enter), or click ✘ Missed'), 'Shift+Enter while handing out the cards judges nothing');
   assert((await scoreOf('Bob')) === '$0', 'and gives nothing');
   const amountRow = awardRowIn(page);
-  assert(
-    (await amountRow.count()) === 0 && (await page.getByRole('button', { name: '± Other points…' }).count()) === 1,
-    'the Amount row is folded behind ± Other points…',
-  );
+  assert((await amountRow.count()) === 0 && (await page.getByRole('button', { name: '± Points…' }).count()) === 1, 'the Amount row is folded behind ± Points…');
   await page.keyboard.press('2');
   await amountRow.waitFor();
   await page.keyboard.press('Enter');

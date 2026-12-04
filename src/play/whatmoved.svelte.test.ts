@@ -46,6 +46,7 @@ describe('what moved lately', () => {
       'one 🫣 Peek',
       'Next: <round> ▶ when another round follows',
       'Only a click leaves a round',
+      '± Points… everywhere',
     ])
       expect(game).toContain(w);
     // (The tools row's last button is no longer 📊 Scoreboard.)

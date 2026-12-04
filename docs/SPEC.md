@@ -1103,7 +1103,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   more out of that room; beside the stage a grid: Undo Redo and the lists, then Sound, Audience
   and Scores window across both columns, then Be right back, Stage only and Help Exit, every word kept but ⬛'s `K`, which its tooltip says). On a short window the round's own
   box keeps a few rows in sight (the panel scrolls), a roll's box above it too. **A clue's flow row** (the row level with
-  the main button: the Amount row, or the folded one with ± Other points…) keeps fixed places: ↩ Put back (keep tile)
+  the main button: the Amount row, or the folded one with ± Points…) keeps fixed places: ↩ Put back (keep tile)
   at its far left (on a Daily Double's splash it leads the ⭐ box's Wager row, the box filling the row's room; on
   PARTNER UP! it has a row of its own), then at its right end ◀ Slide (more than one question slide), 👁 Reveal answer
   while the main button is still a slide, and an end place: ▦ Done ▶ board, a quiet skip while the main button is
@@ -1484,9 +1484,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   dashed outlines while it's held and 1.5 s after, and on the whole group while one of it is pressed; nothing at rest.
   The RPG box has one selection line near its top, always there (one height), with one Clear selection for players and objects (the
   award row has no Clear selection of its own in an RPG round), and one `Esc` clears both, after an open card. In one
-  window an RPG or board-game round's Amount row is folded behind **± Adjust score**, at the end of the tools row (no
+  window an RPG or board-game round's Amount row is folded behind **± Points…**, at the end of the tools row (no
   row of its own: the pad's 9 buttons and the minimap's first row stay in sight at 1280×720): a pick on the stage or in
-  the box (which moves and splits the party, or picks who moves) leaves it folded; ± Adjust score, the stage's menu or
+  the box (which moves and splits the party, or picks who moves) leaves it folded; ± Points…, the stage's menu or
   a player's number key (`1–9`) opens it, as do points waiting in it (a space's or an object's question put them
   there; emptied to type others, it stays open while the keys are in its box), and its **✕ Close** folds it again (letting such points go), players picked or not. With an audience
   window it stays open, as before. In one
@@ -1626,7 +1626,7 @@ there.
      📋 Copy, then ⏱️ Start", "Next: 📋 Copy, then 📤 Send", "Next: ⏱️ Start the countdown" once they're copied, "Countdown
      running: 📋 Copy, then 📤 Send"), its whole sentence in its tooltip; on a laptop who plays which part, beside it,
      is cut short instead (whole in its tooltip, the names on the chips; on a phone the row wraps as before).
-     Under the box the Amount row folds behind **± Other points…** (✔ Got it / ✘ Missed give the points): it opens by
+     Under the box the Amount row folds behind **± Points…** (✔ Got it / ✘ Missed give the points): it opens by
      itself once a player is picked (`1–9`, then Enter awards them as on any clue) or points were given by hand on the
      clue, and stays open for it; a steal's row is the Amount row, open. Nobody buzzes. With **steal on a miss**
      (⚖ Game rules' `partnerSteal`, or the clue's own `PartnerRules.steal`), ✘ Missed lets everyone else answer it as
@@ -1796,7 +1796,7 @@ there.
    (it has no blue button; `N` says to settle the tie there):
    - **Tiebreaker clue** (the pre-written `Game.tiebreaker`, if authored; greyed with why otherwise). Its box asks
      "Who won? 🏆 Ann 🏆 Bob", the tied players only: one click settles the tie with no points (as the winner, a number
-     then `Enter`, and ＋ Give with 0 do; another 🏆 changes it), and the Amount row folds behind ± Also give points…
+     then `Enter`, and ＋ Give with 0 do; another 🏆 changes it), and the Amount row folds behind ± Points…
      for points as on any clue; its ↩ Back to results asks with the same 🏆 while nobody has won it, or
    - **Tiebreaker roll-off** between only the tied players (§6.6, `O`), or
    - **Declare co-winners**.
@@ -1865,7 +1865,7 @@ there.
   - **Result**: the winner becomes the **current picker**.
 - **🏅 Rank** (`Shift+Q`, or 🏅 Rank on the tools row, shown as 🏅 alone with a mouse up to 1520px wide, on every screen; not in a Final, at the end, on a Daily Double's splash or before
   a round starts): the Rank
-  row takes the Amount row's place (or the folded ± Adjust score's), one line at its height, so the stage keeps its
+  row takes the Amount row's place (or the folded ± Points…'s), one line at its height, so the stage keeps its
   size. Its heading is what viewers can read: a ranked cover's label, else the open clue's name, else the round's. The
   number keys place players best first (again: out), `=` ties the last one with the one before (a shared place, the
   next one skipped: 1, 1, 3), `Backspace` takes the last off, `Enter` gives, `Esc` closes: these keys are the row's

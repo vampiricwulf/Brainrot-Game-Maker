@@ -81,7 +81,7 @@ describe('the keys filter', () => {
 
   it('names renamed buttons by their new names in every row (the game screen’s, with and without a mouse)', () => {
     const rows = [false, true].flatMap((p) => hostKeys(p).flatMap((g) => g.keys.flat()));
-    const old = ['End game ▶', 'Finish game ▶', 'Next round ▶', '⬛ Cover', '🙈 Hide'];
+    const old = ['End game ▶', 'Finish game ▶', 'Next round ▶', '⬛ Cover', '🙈 Hide', '± Adjust score', '± Other points', '± Also give points'];
     expect(rows.filter((r) => old.some((o) => r.includes(o)))).toEqual([]);
   });
 

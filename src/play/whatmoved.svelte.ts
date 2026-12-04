@@ -56,6 +56,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'The Final’s Ignore the limits is Ignore the limit, as on a Daily Double, and its line says the max the same way: “(max: their score, or $2,000 if they have less)”, ticked “(no max now)”.',
     'Leaving a round has one name everywhere: Next: <round> ▶ when another round follows (it was Next round ▶, the Final’s name ▶ or Go to … ▶), 🏆 Results ▶ when none does (it was End game ▶ and Finish game ▶).',
     'Only a click leaves a round: on a slides round’s last slide N says to click Next: … ▶, as on a played-out board (Enter too; Space on the button is a click). In an RPG round N says where its ▶ is. The Final still takes N twice, and so does a Final nobody plays.',
+    'The folded points row is ± Points… everywhere (it was ± Adjust score, a partner clue’s ± Other points… and the tiebreaker’s ± Also give points…); its tooltip says what the points are for.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',
