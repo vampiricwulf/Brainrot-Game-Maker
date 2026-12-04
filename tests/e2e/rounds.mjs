@@ -528,6 +528,10 @@ try {
   await plays.nth(0).uncheck();
   await plays.nth(1).uncheck();
   assert((await hostPanelIn(page).locator('[data-next]').innerText()).startsWith('🏆 Results'), 'nobody playing: the main button goes on (🏆 Results)');
+  // The Final keeps N twice: with nobody playing, N once only says so (a click goes at once).
+  await page.keyboard.press('n');
+  await toastsIn(page, { hasText: 'Nobody plays this Final: press N again for the 🏆 Results' }).waitFor();
+  assert((await finalControlsIn(page).locator('.nobody').count()) === 1, 'nobody playing: N once says to press it again, and the Final stays');
   await plays.nth(0).check();
   await plays.nth(1).check();
   // The keys go on: N shows the question once every wager is in, R the answer (N would ask first: the think clock still

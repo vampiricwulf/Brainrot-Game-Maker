@@ -478,8 +478,25 @@ try {
   await p2.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('🏆 Results ▶'));
   // (Not in the first moments of a round: see the Go to round guard.)
   await p2.waitForTimeout(450);
+  // Only a click leaves a round: on the last slide N only says to click the blue button, and the slide stays.
   await p2.keyboard.press('n');
+  await toastsIn(p2).filter({ hasText: 'Last slide: click 🏆 Results ▶ to go on' }).waitFor();
+  assert(
+    (await s2.locator('[data-slide="22"]').count()) === 1 && (await mainButton(p2).locator('kbd').count()) === 0,
+    'N on a slides round’s last slide says “Last slide: click 🏆 Results ▶ to go on”, the slide stays, and the blue button has no N on it',
+  );
+  // Enter with the keys on the blue button says so too (never the browser's own press of the button).
+  await mainButton(p2).focus();
+  await p2.keyboard.press('Enter');
+  await p2.waitForTimeout(300);
+  assert(
+    (await s2.locator('[data-slide="22"]').count()) === 1 && (await statusLineIn(p2, { hasText: 'Game over' }).count()) === 0,
+    'Enter on the focused blue button on the last slide doesn’t leave the round',
+  );
+  // Space on it is the keyboard's click: on to the results.
+  await p2.keyboard.press(' ');
   await statusLineIn(p2, { hasText: 'Game over' }).waitFor();
+  assert(true, 'Space on the focused blue button (a click) goes on to the results');
   // A tie for first: no blue button, every way to settle it in the tie box, ❓ Tiebreaker clue first.
   const tbClue = hostPanelIn(p2).locator('[data-tie]').getByRole('button', { name: '❓ Tiebreaker clue' });
   assert((await mainButton(p2).count()) === 0 && (await tbClue.isEnabled()), 'a tie for first: no blue button; ❓ Tiebreaker clue is in the tie box');

@@ -65,7 +65,8 @@ const TODAY = {
     'A partner clue, its card to a phone': { keys: 11, clicks: 0, typed: 0 },
     'A partner clue with no cards, the partner picked by hand': { keys: 7, clicks: 0, typed: 0 },
     'The played-out board': { keys: 0, clicks: 1, typed: 0 },
-    'A slides round': { keys: 3, clicks: 0, typed: 0 },
+    // (Only a click leaves a round: N on the last slide says to click Next: Board game ▶, the click goes on.)
+    'A slides round': { keys: 3, clicks: 1, typed: 0 },
     'A board-game turn, then leaving the round': { keys: 4, clicks: 2, typed: 0 },
     'The Final': { keys: 17, clicks: 0, typed: 3 },
     'A tie at the end: the tiebreaker clue': { keys: 4, clicks: 1, typed: 0 },
@@ -92,7 +93,7 @@ const TODAY = {
 const KEY_GUARD = 1100;
 /** …and a click on the stage within 450 ms of the one before (one double-click is one step). */
 const STAGE_GAP = 500;
-/** …and the round's Next: <round> ▶ (a click, or N on a slides round's last slide) and its question's Yes as they come. */
+/** …and the round's Next: <round> ▶ (only a click) and its question's Yes as they come. */
 const NEW_ROW = 500;
 /** …and a "click again" on the stage (a slides round's last slide) a moment after the click that asked for it. */
 const CLICK_AGAIN = 700;
@@ -528,7 +529,12 @@ async function show(how) {
   if (byKeys) {
     await key('n', 'its second slide', pips('Slide 2 of 3'));
     await key('n', 'its last slide', pips('Slide 3 of 3'));
-    await key('n', 'the board game’s title card', titleCard);
+    // (Only a click leaves a round: N on the last slide says to click Next: Board game ▶.)
+    await key('n', '“Last slide: click Next: Board game ▶ to go on”', async () =>
+      (await toastsIn(host).allInnerTexts()).some((t) => t.includes('Last slide: click Next: Board game ▶ to go on')),
+    );
+    await sleep(NEW_ROW);
+    await main('Next: Board game ▶', 'the board game’s title card', titleCard);
   } else {
     await stageClick('its second slide', pips('Slide 2 of 3'));
     await stageClick('its last slide', pips('Slide 3 of 3'));

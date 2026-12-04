@@ -205,9 +205,11 @@ try {
   await scoresAre([5, 3, 0, 0], 'Ctrl+Z takes Card 2’s ranking back');
   await page.keyboard.press('Control+y');
   await scoresAre([5, 3, 0, 5], 'Ctrl+Y gives it again');
-  await page.keyboard.press('n');
-  const yes = page.getByRole('button', { name: /^Next: Jeopardy! ▶$/ });
-  if (await yes.isVisible({ timeout: 2000 }).catch(() => false)) await yes.click();
+  // (The last slide: only a click on the blue button leaves the round, N says so.)
+  await page
+    .getByRole('button', { name: /^Next: Jeopardy! ▶$/ })
+    .first()
+    .click();
   const skip2 = page.getByRole('button', { name: 'Skip intro' });
   await skip2.waitFor({ timeout: 5000 }).catch(() => {});
   if (await skip2.isVisible().catch(() => false)) await skip2.click();

@@ -128,6 +128,9 @@ The blue button (`N`) is always the show's next step: the round intro, the next 
 **▦ Done ▶ board**, **Next: Double Jeopardy! ▶** (or **🏆 Results ▶** after the last round), and so on. Buttons that give points, open buzzers or roll dice are never blue;
 they have their own places. `Shift+N` goes back one step.
 
+Only a click leaves a round: on a played-out board and on a slides round's last slide, `N` (and `Enter`) only says
+to click **Next: … ▶**, so a key pressed once too often never jumps ahead on stream. The Final still takes `N` twice.
+
 ### The check before going on
 
 If something is still left when you press the blue button (no points given, a wheel not spun, answers not judged), a

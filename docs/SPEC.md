@@ -1124,8 +1124,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   Show answer ▶ / Show wager ▶ / Next player ▶ and 🏆 Results ▶ (or Next: <round> ▶), never greyed; the
   tiebreaker clue's slides, 👁 Reveal answer and ↩ Back to results; a board game's Next turn ▶, ◀ Previous turn quiet
   beside it, none while ✎ Edit board is open (its ✓ Done editing `Esc` is in the edit panel); greyed only while a wheel turns or dice roll), `N`
-  its key in every round (`Enter` too where it's Next: an intro, a slides round, PARTNER UP!, a Daily Double's Wager box,
-  the Final's wager boxes); a played-out board's Next: <round> ▶ goes on only from a click. The end screen has none: a tie
+  its key in every round (`Enter` too where it's Next: an intro, a slides round's slides, PARTNER UP!, a Daily Double's
+  Wager box, the Final's wager boxes); only a click leaves a round: a played-out board's and a slides round's last
+  slide's Next: <round> ▶ go on only from a click (or `Space` on the focused button), `N` and `Enter` saying what to click
+  ("Last slide: click Next: Final Jeopardy! ▶ to go on"), and in an RPG round `N` says where its ▶ is; the Final keeps `N`
+  twice (everyone judged, or nobody playing it). The end screen has none: a tie
   for first is settled in its tie box (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🤝 Declare co-winners), and `N`
   there says so and flashes it. ✔ Right / ＋ Give is green, never blue; 🔔 Open the buzzers (`U`) and a tie's
   🎲 Roll for it (`O`) are in the buzzers' row, a partner clue's 🎡 Spin for a partner (`W`) and 📤 Send and start
@@ -2033,7 +2036,8 @@ A held key counts once: only the arrows (and the numpad in an RPG round) repeat.
 `Tab`, or as the next row of the list the keys were in): the keys keep their shortcuts. Even then only a plain `Enter`
 or `Space` presses it: `Shift+Enter` is always ✘ Missed, ✘ Wrong or − Take, never a press of the button or tile the keys are on
 (✔ Got it, ✔ Right / ＋ Give, ▦ Done ▶ board; a tile opens with `Enter` or `Space`, not `Shift+Enter`). `Enter` on the main button in
-a slides round, on a round's title card or its category reveals, does what the button says, as `N`; on a 🤝 partner
+a slides round (not on its last slide: there, as on a played-out board, it says to click), on a round's title card or
+its category reveals, does what the button says, as `N`; on a 🤝 partner
 clue's PARTNER UP! `Enter` is the blue button wherever the keys are, then the 🤝 box's 📤 Send and start (or ⏱ Start the
 countdown), then ✔ Got it; in the Final's
 steps it says which key (or click) goes on (with the spotlit player's verdict due, “C: right · X: wrong”; in its wager

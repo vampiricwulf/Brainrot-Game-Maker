@@ -207,7 +207,7 @@ describe('the blue button in every moment (1.3)', () => {
     expect(said(mainStep(ctx(g, s)))).toBe('🏆 Results ▶ ·  · clickOnly');
   });
 
-  it('a slides round: Next slide ▶, then the next round on its last slide; Enter on the button is Next; never asks', () => {
+  it('a slides round: Next slide ▶ (Enter on the button is Next), then the next round by a click only on its last slide; never asks', () => {
     const { g, s } = setup();
     const r = newSlidesRound();
     r.extraSlides = [{ ...r.questionSlide, id: 'b' }];
@@ -221,7 +221,10 @@ describe('the blue button in every moment (1.3)', () => {
       'pager',
     ]);
     s.slide = 1;
-    expect(said(mainStep(ctx(g, s)))).toBe('Next: Jeopardy! ▶ · N · enterIsNext');
+    expect(said(mainStep(ctx(g, s)))).toBe('Next: Jeopardy! ▶ ·  · clickOnly');
+    // (Only a click leaves the round: no key, Enter isn't Next there.)
+    expect(mainStep(ctx(g, s))).toMatchObject({ id: 'nextround', clickOnly: true });
+    expect([mainStep(ctx(g, s))!.key, mainStep(ctx(g, s))!.enterIsNext]).toEqual([undefined, undefined]);
     expect(leftNow(ctx(g, s), mainStep(ctx(g, s))!)).toEqual([]);
     // (A slides round gives points too: a player picked with none given never asks, on a slide or at its last.)
     const picked = ctx(g, s, { selected: ['a'], amount: 200 });
@@ -1387,7 +1390,7 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     expect([said(mainStep(c())), mainStep(c())!.id]).toEqual(['Show question ▶ · N · enterIsNext', 'finalshow']);
     // Nobody plays it: on past it.
     f.players = [];
-    expect(said(mainStep(c()))).toBe('🏆 Results ▶ · N · enterIsNext');
+    expect(said(mainStep(c()))).toBe('🏆 Results ▶ · N');
     expect(mainStep(c())!.verb).toMatchObject({ label: onVerb(g, s.currentRound).label });
     f.players = ['a', 'b', 'c'];
     s.finalStep = 'question';

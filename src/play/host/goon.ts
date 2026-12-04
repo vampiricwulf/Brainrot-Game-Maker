@@ -141,7 +141,7 @@ export type Step = {
   run: () => void;
   /** Its key cap; none where N doesn't press it. */
   key?: 'N';
-  /** N only says to click it (a played-out board's Next: <round> ▶). */
+  /** N only says to click it (leaving a round: a played-out board's or a slides round's last slide's Next: <round> ▶). */
   clickOnly?: boolean;
   /** Enter on the focused blue button is this step (the intro, a slides round). */
   enterIsNext?: boolean;
@@ -494,7 +494,8 @@ export function mainStep(c: GoCtx): Step | null {
   if (s.phase === 'slides') {
     const pos = slidePosition(s, c.game);
     if (pos && pos.at < pos.of) return n(FLOW.nextSlide(pos.at, pos.of), 'slide', c.act.slide, { enterIsNext: true, flow: 'pager' });
-    return n(onVerb(c.game, s.currentRound), 'nextround', c.act.nextRound, { enterIsNext: true });
+    // Its last slide goes on only from a click, as a played-out board (N and Enter say to click it).
+    return { id: 'nextround', verb: onVerb(c.game, s.currentRound), run: c.act.nextRound, clickOnly: true };
   }
   if (s.phase === 'boardgame') return turnStep(c);
   // A board played out goes on only from a click (N mashed after the last clue mustn't jump on stream).
@@ -525,7 +526,8 @@ function finalStepOf(c: GoCtx): Step | null {
   if (step === 'wagers')
     return f.players.length
       ? n({ ...FLOW.showQuestion, title: 'The question goes on screen, for the wagers in' }, 'finalshow', c.act.finalShow, { enterIsNext: true })
-      : n({ ...finishVerb(c), title: 'Nobody plays this Final: on past it' }, 'finalshow', c.act.finalShow, { enterIsNext: true });
+      : // (Nobody plays it: N twice goes on, as at the reveals' end; a click at once.)
+        n({ ...finishVerb(c), title: 'Nobody plays this Final: on past it' }, 'finalshow', c.act.finalShow);
   if (step === 'question') {
     const pos = slidePosition(s, c.game);
     if (pos && pos.at < pos.of) return n(FLOW.nextSlide(pos.at, pos.of), 'slide', c.act.slide, { flow: 'pager' });

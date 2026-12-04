@@ -135,6 +135,7 @@
     inside,
     leftNow,
     mainStep,
+    onVerb,
     revealStep as revealGoStep,
     everyonePassed,
     mergeItems,
@@ -982,6 +983,7 @@
     void session.phase;
     void session.finalStep;
     void finalUnjudged(session).length;
+    void session.final?.players.length;
     finishArmed = false;
   });
   // H hid the controls, but a list (?, L, 👥 Players, ⚖ Rules, 🔊 Sound), a wager to type (a Daily Double's, the
@@ -5911,6 +5913,15 @@
         return hint('Type the points, then Enter');
       }
     }
+    // The blue button leaving a round (a played-out board, a slides round's last slide) goes only from a click: Space on it
+    // is the keyboard's click (the browser's own), Enter on it only says to click it, never a press.
+    if (!e.shiftKey && t?.matches('[data-next]') && mainNow?.clickOnly && (e.key === 'Enter' || e.key === ' ')) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        hint(clickToGoOn(mainNow.verb.label));
+      }
+      return;
+    }
     // Enter or Space on a button reached with the keyboard (see tabbedTo) presses it (a tile opens), and on a fold's line
     // opens or closes it (PARTNER UP!'s cards). On a button clicked with the mouse, Enter still awards. (Not Shift+Enter:
     // it's ✘ Missed or − Deduct wherever the keys are, never a press of the ✔ Got it or ＋ Award they're on.)
@@ -6299,6 +6310,11 @@
     if (app.live.timer) announce(clockWords(app.live.timer, added ? 'more' : 'start'), 'clock');
   }
 
+  /** Leaving a round takes a click: what N or Enter says instead (a played-out board, a slides round's last slide). */
+  function clickToGoOn(label: string): string {
+    return session.phase === 'slides' ? `Last slide: click ${label} to go on` : `Round complete: click ${label} to go on`;
+  }
+
   /** N (and the stage's menu), Shift+N (`back`): the moment's next step, or the other way. */
   function nKey(back: boolean, repeat = false): void {
     const e = { shiftKey: back, repeat };
@@ -6335,9 +6351,19 @@
       else if (mainNow) goOn('n', mainNow);
     } else if (session.phase === 'final') {
       // The Final's wagers (one missing: the keys go to its box), its question slides (Shift+N the one before), its
-      // answer, the reveals starting: the blue button, asking first when something's left.
+      // answer, the reveals starting: the blue button, asking first when something's left. Nobody plays it: N twice goes
+      // on, as at the reveals' end (finishArmed).
       if (e.shiftKey) {
         if (session.finalStep === 'question') slideStep(-1);
+      } else if (mainNow?.id === 'finalshow' && !session.final?.players.length) {
+        if (finishArmed) goOn('n', mainNow);
+        else {
+          finishArmed = true;
+          const after = game.rounds[session.currentRound + 1];
+          hint(
+            `Nobody plays this Final: press N again ${after ? `to go on to ${roundName(after, session.currentRound + 1)}` : 'for the 🏆 Results'} (or click ${mainNow.verb.label})`,
+          );
+        }
       } else if (mainNow) goOn('n', mainNow);
     } else if (session.phase === 'clue') {
       // Shift+N: a clue's question slide before. N: the blue button (the next slide, 👁 Reveal answer, ▦ Done ▶ board),
@@ -6352,12 +6378,19 @@
       if (e.shiftKey) slideStep(-1);
       else if (mainNow) goOn('n', mainNow);
     } else if (session.phase === 'slides') {
-      // A slides round: N the next slide, then (after the last) the next round, as the blue button says.
+      // A slides round: N the next slide; on the last one it says to click the blue button (only a click leaves a round).
       if (e.shiftKey) slideStep(-1);
+      else if (mainNow?.clickOnly) hint(clickToGoOn(mainNow.verb.label));
       else if (mainNow) goOn('n', mainNow);
     } else if (session.phase === 'board' && !e.shiftKey && mainNow?.clickOnly) {
       // A played-out board goes on only from its button (N mashed after the last clue mustn't jump on stream).
-      hint(`Round complete: click ${mainNow.verb.label} to go on`);
+      hint(clickToGoOn(mainNow.verb.label));
+    } else if (session.phase === 'rpg' && !e.shiftKey) {
+      // An RPG round has no blue button: N never leaves it, it says where the way on is.
+      const here = game.rounds[session.currentRound];
+      hint(
+        `N doesn’t leave ${here ? roundName(here, session.currentRound) : 'this round'}: ${onVerb(game, session.currentRound).label} at the end of the tools row (it asks first)`,
+      );
     } else if (session.phase === 'board' && !mainNow) {
       // The board has no blue button: N (or Shift+N) says what to do instead of nothing.
       hint('Pick a tile on the board: click it, or Enter on it');

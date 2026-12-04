@@ -116,7 +116,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     keys: [
       [
         'N',
-        'The blue button (bottom right): Next or Reveal, the show’s next step (Show board ▶, Next slide ▶, 👁 Reveal answer, ▦ Done ▶ board, Show question ▶, Next turn ▶…). Leaving a round it says where it goes: Next: <round> ▶, or 🏆 Results ▶ after the last. It never spins, rolls, sends cards, opens the buzzers, gives points or judges: those are in their boxes. With something left it asks first (the check); N again goes on anyway, except into an answer (R does that)',
+        'The blue button (bottom right): Next or Reveal, the show’s next step (Show board ▶, Next slide ▶, 👁 Reveal answer, ▦ Done ▶ board, Show question ▶, Next turn ▶…). Leaving a round it says where it goes: Next: <round> ▶, or 🏆 Results ▶ after the last, and leaving a round takes a click: N says what to click (the Final takes N twice). It never spins, rolls, sends cards, opens the buzzers, gives points or judges: those are in their boxes. With something left it asks first (the check); N again goes on anyway, except into an answer (R does that)',
       ],
       ['Shift+N', 'One step back: the slide before, the turn before, the player before (never asks)'],
       [
@@ -129,7 +129,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Enter',
-        'Next only on a round’s title card and categories, in a slides round (with the keys on the blue button), on PARTNER UP! before the question, and in a Daily Double’s or the Final’s wager box. Elsewhere it does its box’s job: ✔ Right or ＋ Give, ✔ Got it, 📤 Send and start, ✔ Judge all, ▶ Move',
+        'Next only on a round’s title card and categories, in a slides round but not on its last slide (with the keys on the blue button), on PARTNER UP! before the question, and in a Daily Double’s or the Final’s wager box. Elsewhere it does its box’s job: ✔ Right or ＋ Give, ✔ Got it, 📤 Send and start, ✔ Judge all, ▶ Move',
       ],
       [
         'Enter in the check',
@@ -272,7 +272,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
   {
     title: 'Slides round',
     keys: [
-      ['N (or click the stage)', 'The next slide; after the last one, N goes on to the next round (a click on the stage there takes a second click)'],
+      ['N (or click the stage)', 'The next slide; on the last one N says to click Next: <round> ▶ (a click on the stage there takes a second click)'],
       ['Shift+N', 'The slide before'],
     ],
   },
@@ -300,7 +300,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     keys: [
       [
         'N',
-        'The blue button: start the round, Show question (a wager still missing: the keys go to its box), the answer, then in the reveals their typed answer (or their wager) and the next player. The spotlit one not judged yet, it asks first: Enter or C (Shift+Enter or X) judges them, then N goes on. Everyone judged: N twice goes on (🏆 Results ▶, or Next: <round> ▶ when a round follows)',
+        'The blue button: start the round, Show question (a wager still missing: the keys go to its box), the answer, then in the reveals their typed answer (or their wager) and the next player. The spotlit one not judged yet, it asks first: Enter or C (Shift+Enter or X) judges them, then N goes on. Everyone judged, or nobody playing it: N twice goes on (🏆 Results ▶, or Next: <round> ▶ when a round follows; a click goes at once)',
       ],
       ['Enter in a wager box', 'The next wager still to type in; with every wager in, show the question'],
       ['Shift+N', 'Reveals: back to the player before'],
