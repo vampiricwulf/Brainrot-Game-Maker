@@ -142,6 +142,10 @@ export const RENAMED: [string, string][] = [
   ['✔ Add as a new player', '✔ Add'],
   // (One name for the card viewers see before the game; it's in 📺 On stream now.)
   ['📺 Show the Starting soon card', '📺 Show the join screen'],
+  // (One tools-row button for the cards: Out now, then Send a card.)
+  ['🤫 Cards', '🤫 Send a card…'],
+  ['🤫 Cards › Out now', '🤫 N cards out'],
+  ['🪟 Card window: Ann', '🪟 Cards: Ann'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

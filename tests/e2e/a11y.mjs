@@ -6,6 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   failureShots,
   addClassicRounds,
   clickExportHtml,
@@ -820,10 +821,8 @@ try {
   await page.keyboard.press('Shift+Tab');
   assert((await wheelDlg.count()) === 0, `and Shift+Tab on out of the button closes it (${await focused()})`);
   // Only Tab does: the app moving the focus by itself (a check or an offer coming up, a step's main button) leaves
-  // 🤫 Send a card… open, with what's typed in it.
-  const sendDlg = page.getByRole('dialog', { name: 'Send a card' });
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-  await sendDlg.waitFor();
+  // 🤫 Cards open, with what's typed in it.
+  const sendDlg = await cardsTool(page).openSend();
   const typedBox = sendDlg.locator('textarea, input[type="text"], input:not([type])').first();
   await typedBox.fill('Half a card');
   await boardTilesIn(page)
@@ -832,7 +831,7 @@ try {
   await page.waitForTimeout(100);
   assert(
     (await sendDlg.isVisible()) && (await typedBox.inputValue()) === 'Half a card',
-    'the app moving the focus out of 🤫 Send a card… leaves it open, with what was typed',
+    'the app moving the focus out of 🤫 Cards leaves it open, with what was typed',
   );
   await page.keyboard.press('Escape');
   await sendDlg.waitFor({ state: 'detached' });

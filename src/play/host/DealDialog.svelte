@@ -4,7 +4,7 @@
   for this deal if they like, and presses 🎭 Deal: each player dealt in gets one part, at random (with the audience
   window open, the host can choose who gets a part), and a part's card can show a slice of a saved wheel. Nothing goes
   anywhere until 📤 Send: then each player's card goes to their phone as a card of its own (through the same path as
-  🤫 Send a card…).
+  🤫 Cards › Send a card; never listed in its Out now: counted here).
   Then its buttons go by purpose: on phones ↻ Send again and ↩ Take the cards back; on stream 🎭 Show who was who (a
   step: Ctrl+Z takes it off); and, set apart, this deal's 🎭 Deal a new one and 🗑 End this deal.
   In one window viewers see this: it never says who got which part (only how many of each, and everyone dealt in alike,

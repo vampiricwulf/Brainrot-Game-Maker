@@ -1,5 +1,5 @@
 <!--
-  Editor tab: 🤫 Cards, private cards made before the show (cards spec §4). During play 🤫 Send a card… sends one to the
+  Editor tab: 🤫 Cards, private cards made before the show (cards spec §4). During play the tools row's 🤫 Cards sends one to the
   players the host picks, on their phones only, and lists them in this order: drag them in the list, or right-click for
   more. The card open is the one picked, else the first.
 -->
@@ -165,7 +165,7 @@
 <div class="page wide">
   <PageHeader
     title="Cards"
-    sub="Private cards made before the show, in the order 🤫 Send a card… lists them during play. Only the players you send one to see it, on their phones (or 📋 copied, or in the 🪟 card window), never the stream. A tile can have cards of its own too (＋ 🤫 Card in its clue editor), offered when the tile is played."
+    sub="Private cards made before the show, in the order 🤫 Cards › Send a card lists them during play. Only the players you send one to see it, on their phones (or 📋 copied, or in the 🪟 card window), never the stream. A tile can have cards of its own too (＋ 🤫 Card in its clue editor), offered when the tile is played."
   />
 
   <div class="layout">
@@ -256,8 +256,7 @@
           <p><b>No cards yet.</b></p>
           <p>
             Make private cards before the show: words, pictures, GIFs, videos, sounds or a YouTube link on each. During play,
-            <b>🤫 Send a card…</b> in the host panel’s tools row sends one to the players you choose, and only they see it. Add one with <b>＋ Add card</b> on the
-            left.
+            <b>🤫 Cards</b> in the host panel’s tools row sends one to the players you choose, and only they see it. Add one with <b>＋ Add card</b> on the left.
           </p>
         </div>
       {/if}

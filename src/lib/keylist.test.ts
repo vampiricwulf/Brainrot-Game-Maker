@@ -285,4 +285,11 @@ describe('the game’s keys: the blue button and the check', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))['✔ Add']).toBe('✔ Add as a new player');
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))['📺 Show the join screen']).toBe('📺 Show the Starting soon card');
   });
+  it('knows 🤫 Cards, its Out now and 🪟 Card window: Ann by their old names', () => {
+    expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
+      '🤫 Send a card…': '🤫 Cards',
+      '🤫 N cards out': '🤫 Cards › Out now',
+      '🪟 Cards: Ann': '🪟 Card window: Ann',
+    });
+  });
 });

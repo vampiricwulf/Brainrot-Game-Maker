@@ -12,6 +12,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   failureShots,
   boxHasAction,
   flowIs,
@@ -531,9 +532,8 @@ try {
   assert(await until(() => !last()?.cards), 'back on the board: no card in the room’s state');
   await offStream('one person describing to their team');
 
-  // ---------- 🤫 Send a card… to one person, then Everyone else: the rest of their team too ----------
-  await toolsRowIn(host).getByRole('button', { name: '🤫 Send a card…' }).click();
-  const sendBox = host.getByRole('dialog', { name: 'Send a card' });
+  // ---------- 🤫 Cards › Send a card to one person, then Everyone else: the rest of their team too ----------
+  const sendBox = await cardsTool(host).openSend();
   const winLine = await sendBox.locator('.winpick').innerText();
   assert(
     winLine.includes('only one team’s 🤫 cards') && winLine.includes('for a team with no phone'),

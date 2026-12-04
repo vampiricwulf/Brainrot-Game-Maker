@@ -15,7 +15,7 @@
   let { card, index, phoneView = $bindable(false) }: { card: SavedCard; index: number; phoneView: boolean } = $props();
   const uid = $props.id();
 
-  /** Its name repeats what's on it: in one window viewers read a card's name in 🤫 Send a card…. */
+  /** Its name repeats what's on it: in one window viewers read a card's name in 🤫 Cards. */
   const repeats = $derived(nameGivesAway(app.game, card));
 
   let root = $state<HTMLElement>();
@@ -76,8 +76,8 @@
   </div>
   <div class="notes">
     <p class="muted small" id="card-name-note-{uid}">
-      For you to pick it by in 🤫 Send a card…: phones never get it. In one window viewers can read it there, next to who you send it to: call it what it’s for
-      (“Mission 1”), never what’s on it.
+      For you to pick it by in 🤫 Cards › Send a card: phones never get it. In one window viewers can read it there, next to who you send it to: call it what
+      it’s for (“Mission 1”), never what’s on it.
     </p>
     <!-- (Always there, so a screen reader hears the line when it shows.) -->
     <div role="status">
@@ -89,7 +89,7 @@
   <div class="cardbar row" role="group" aria-label="Card “{savedCardName(card, index)}”">
     <label
       class="check"
-      title="How long it stays on their phones once sent: until you take it back (↩ Take back in the cards out), or else until the round ends. You can still change it when you send it"
+      title="How long it stays on their phones once sent: until you take it back (↩ Take back in 🤫 Cards › Out now), or else until the round ends. You can still change it when you send it"
     >
       <input type="checkbox" checked={card.until === 'host'} onchange={(e) => setUntil(e.currentTarget.checked)} /> Stays until you take it back
     </label>

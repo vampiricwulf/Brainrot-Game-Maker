@@ -7,7 +7,7 @@
 // name that repeats what's on the card says so, and the list's right-click ⧉ Duplicate, Alt+↓, F2 and Delete (with ↶ Undo)
 // work as they do for wheels (a rename there ended by a click elsewhere leaves the keys where the click put them). 📱 On their phone shows a card as a phone gets it, 🔍 Find finds one by its words, and 🖼️ Media
 // counts a file used only on a card as used.
-// In play, one window: 🤫 Send a card… › One made in the editor lists them by name and counted, never what's on them
+// In play, one window: 🤫 Cards › Send a card › One made in the editor lists them by name and counted, never what's on them
 // (a tile's card once the tile is played, under its own heading), Lasts follows the card picked, and 📤 Send puts it on
 // the chosen player's phone only, by a press, with neither its name nor a file name ever reaching the room. The same
 // card can't go to the same players twice (↻ Send again is for that); a host reload keeps it out under its id. Two
@@ -20,6 +20,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   editorReady,
   forgetSeen,
   macClicks,
@@ -519,12 +520,8 @@ try {
   };
 
   const tools = toolsRowIn(host);
-  const openSend = async () => {
-    await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-    const d = host.getByRole('dialog', { name: 'Send a card' });
-    await d.waitFor();
-    return d;
-  };
+  const ct = cardsTool(host);
+  const openSend = () => ct.openSend();
   let dialog = await openSend();
   const editorRadio = dialog.getByRole('radio', { name: 'One made in the editor' });
   assert((await editorRadio.isEnabled()) && (await editorRadio.isChecked()), 'no tile played yet: One made in the editor is there, and the first choice');
@@ -535,7 +532,7 @@ try {
     `the 🤫 Cards, by name and counted, never said (${options.join(' | ')})`,
   );
   assert((await pick.locator('optgroup').count()) === 0, 'with no tile’s card to list, no headings');
-  await offStream(host, 'the host page in one window', '🤫 Send a card… open');
+  await offStream(host, 'the host page in one window', '🤫 Cards › Send a card open');
   assert((await dialog.locator('.exposed').innerText()).includes('never what’s on it'), 'the ⚠ line says viewers see a card’s name, never what’s on it');
   assert((await dialog.locator('[data-card-preview]').count()) === 0, 'one window: no What’s on it');
 
@@ -611,7 +608,7 @@ try {
   const groups = await dialog
     .getByRole('combobox', { name: 'The card to send' })
     .locator('optgroup')
-    .evaluateAll((gs) => gs.map((g) => g.label));
+    .evaluateAll((gs) => gs.map((g) => /** @type {HTMLOptGroupElement} */ (g).label));
   assert(JSON.stringify(groups) === JSON.stringify(['🤫 Cards', 'On tiles']), `the 🤫 Cards, then On tiles (${groups.join(' | ')})`);
   const onTiles = await dialog.locator('optgroup[label="On tiles"] option').allInnerTexts();
   assert(JSON.stringify(onTiles) === JSON.stringify(['Movies $200 · Card 1 · 1 line of words']), `On tiles: the played tile’s card (${onTiles.join(' | ')})`);
@@ -634,11 +631,9 @@ try {
   await host.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
   await hostPanelIn(host).waitFor();
   assert(await until(() => states.length > n && cards().length === 1 && cards()[0].id === c1.id), 'reloaded: the card is out under the same id');
-  const outButton = tools.locator('[data-cards-out-count]');
-  assert((await outButton.innerText()).trim() === '🤫 1 card out', 'and the tools row counts it');
-  await outButton.click();
-  const outList = host.locator('[data-cards-out]');
-  await outList.waitFor();
+  const outButton = ct.button;
+  assert((await outButton.innerText()).trim() === '🤫 Cards · 1 out', 'and the tools row counts it');
+  const outList = await ct.openOutNow();
   assert((await words(outList.locator('[data-card-out="Card 1"]'))).includes('Card 1 → Bob'), 'the cards out: Card 1 → Bob');
   assert((await outList.locator('[data-card-from]').count()) === 0, 'one window: never which 🤫 Card it is');
   await offStream(host, 'the host page in one window', 'the cards out open');
@@ -668,8 +663,7 @@ try {
   );
   await host.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
-  await outButton.click();
-  await outList.waitFor();
+  await ct.openOutNow();
   assert(
     (await outList.locator('[data-card-out="Card 1"] [data-card-from]').innerText()).trim() === '· 🤫 Wild card',
     'the cards out: Card 1 is the Wild card',
@@ -702,8 +696,7 @@ try {
   await hostPanelIn(host).waitFor();
   assert(await until(() => cards().length === 0), 'Wild card changed in the editor: the room no longer has it');
   assert(await until(async () => (await cardsOn(bob)) === 0), 'and Bob’s phone drops it');
-  await outButton.click();
-  await outList.waitFor();
+  await ct.openOutNow();
   assert(
     (await outList.locator('[data-card-out="Card 1"] [data-card-state]').innerText()).includes('changed in the editor: off the phones until ↻ Send again'),
     'the cards out say it changed in the editor: off the phones until ↻ Send again',
@@ -774,8 +767,7 @@ try {
   await resumeEdits.click();
   await host.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
   await hostPanelIn(host).waitFor();
-  await outButton.click();
-  await outList.waitFor();
+  await ct.openOutNow();
   const noPhones = await words(outList.locator('[data-card-out] [data-card-state]'));
   assert(
     noPhones.includes('changed in the editor') && noPhones.includes('↩ Take it back and show it again') && !noPhones.includes('↻'),

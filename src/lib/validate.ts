@@ -1047,7 +1047,7 @@ export function savedCardProblems(game: Game, room: CardRoom = {}): Problem[] {
     out.push(...cardLines(game, [c], says, 'cards', place, room));
     if (nameGivesAway(game, c))
       out.push({
-        text: `${says}: its name repeats what’s on it, and in one window viewers read a card’s name in 🤫 Send a card…`,
+        text: `${says}: its name repeats what’s on it, and in one window viewers read a card’s name in 🤫 Cards`,
         tab: 'cards',
         level: 'info',
         place,
@@ -1056,7 +1056,7 @@ export function savedCardProblems(game: Game, room: CardRoom = {}): Problem[] {
     const key = name.toLowerCase();
     if (seen.has(key) && !told.has(key)) {
       told.add(key);
-      out.push({ text: `Two 🤫 cards are called “${name}”: in 🤫 Send a card… you can’t tell them apart`, tab: 'cards', level: 'info', place });
+      out.push({ text: `Two 🤫 cards are called “${name}”: in 🤫 Cards you can’t tell them apart`, tab: 'cards', level: 'info', place });
     }
     seen.add(key);
   });

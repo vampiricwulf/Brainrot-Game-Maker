@@ -1,9 +1,9 @@
 // @ts-check
 // 🤫 Cards anywhere, end to end (docs/PARTNER-CLUES-SPEC.md §11, §12, §14, §22, milestone P3): the built app hosts a game
 // against the real buzzer room (buzzer/ under `wrangler dev`, local), with three phones on the real phone page.
-// 🤫 Send a card… in the tools row sends a quick card (typed words) to one player, then a tile's card made in the editor
+// 🤫 Cards › Send a card in the tools row sends a quick card (typed words) to one player, then a tile's card made in the editor
 // (its words and its picture from this computer) to ⇄ everyone else: each phone gets only what was sent to it, behind
-// Tap to see, and nothing goes before the press. The list of cards out says "Card 1 → Bob", never what's on it; ↻ Send
+// Tap to see, and nothing goes before the press. 🤫 Cards › Out now says "Card 1 → Bob", never what's on it; ↻ Send
 // again renews only that card's id; a host reload keeps the cards out under the same ids; ↩ Take back takes one off.
 // A standard tile's own card (🤫 Just you) and a Daily Double's (💡 Insider tip) are offered in the tile's panel to the
 // picker, sent only by a press, and go when the tile closes; the tile plays as it always does. A card sent until the
@@ -11,12 +11,13 @@
 // later, nor a see-through box). In one window, an SVG already in the game put on a quick card is used with no toast
 // naming it. The audience window, and the host page in one window, never hold a card's words, its file name or its link.
 // A card's picture whose upload is cut off goes again by itself, unless its card was taken back meanwhile; one the server
-// turns down is said in the list of cards out (and the tools row's cards out turns orange), and ↻ Send again puts it up.
+// turns down is said in Out now (and the tools row's 🤫 Cards · 2 out turns orange), and ↻ Send again puts it up.
 // Cat's phone gone, a quick card to everyone says after 📤 Send that Cat has none, and copies it for her from there.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   confirmStrip,
   goOnCheck,
   openGameFile,
@@ -288,11 +289,10 @@ try {
     assert(!found.length, `${when}: ${name} holds no card’s words or file name${found.length ? ` (found ${found.join(', ')})` : ''}`);
   };
 
-  // ---------- 🤫 Send a card…: a quick card to Bob ----------
+  // ---------- 🤫 Cards › Send a card: a quick card to Bob ----------
   const tools = toolsRowIn(host);
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-  dialog = host.getByRole('dialog', { name: 'Send a card' });
-  await dialog.waitFor();
+  const ct = cardsTool(host);
+  dialog = await ct.openSend();
   assert(
     (await dialog.getByRole('radio', { name: 'A quick card' }).isChecked()) && !(await dialog.locator('.exposed').count()),
     'two windows: a quick card is the first choice, and no warning about viewers',
@@ -358,12 +358,10 @@ try {
   await host.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
 
-  // ---------- The list of cards out: labels only, ↻ Send again, ↩ Take back ----------
-  const outButton = tools.locator('[data-cards-out-count]');
-  assert((await outButton.innerText()).trim() === '🤫 2 cards out', 'the tools row says how many cards are out');
-  await outButton.click();
-  const list = host.getByRole('dialog', { name: 'Cards out' });
-  await list.waitFor();
+  // ---------- 🤫 Cards › Out now: labels only, ↻ Send again, ↩ Take back ----------
+  const outButton = ct.button;
+  assert((await outButton.innerText()).trim() === '🤫 Cards · 2 out', 'the tools row’s 🤫 Cards says how many cards are out');
+  const list = await ct.openOutNow();
   /** An element's words on one line (a row's parts are laid out apart). */
   const words = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim();
   const rowText = (label) => words(list.locator(`[data-card-out="${label}"]`));
@@ -405,18 +403,22 @@ try {
     'every state since the reload holds both cards under the same ids (no phone is told anything new)',
   );
   assert((await bob.getByText(SPY).isVisible()) && (await cardsOn(ann)) === 1, 'the phones keep their cards through the host’s reload');
-  assert((await tools.locator('[data-cards-out-count]').innerText()).trim() === '🤫 2 cards out', 'one window: the tools row only counts the cards out');
-  // (On a window up to 1280px wide it shows as 🤫 2, named in full, so the board's tools row keeps one line.)
+  assert((await ct.button.innerText()).trim() === '🤫 Cards · 2 out', 'one window: the tools row only counts the cards out');
+  // (On a window up to 1240px wide with a mouse it shows as 🤫 2, named in full, so the board's tools row keeps one line.)
   await host.setViewportSize({ width: 1024, height: 768 });
-  const outWidth = async () => Math.round((await tools.locator('[data-cards-out-count]').boundingBox()).width);
+  const outWidth = async () => Math.round((await ct.button.boundingBox()).width);
   assert(await until(async () => (await outWidth()) < 60), `1024px wide: the cards out show as 🤫 2 (${await outWidth()}px wide)`);
   assert(
-    (await tools.getByRole('button', { name: '🤫 2 cards out', exact: true }).count()) === 1 && (await tools.boundingBox()).height < 40,
+    (await tools.getByRole('button', { name: '🤫 Cards · 2 out', exact: true }).count()) === 1 && (await tools.boundingBox()).height < 40,
     '1024px wide: still named in full, and the board’s tools row keeps one line',
   );
   await host.setViewportSize({ width: 1400, height: 900 });
-  await tools.locator('[data-cards-out-count]').click();
-  await list.waitFor();
+  await ct.openSend();
+  assert(
+    (await ct.dialog.locator('button[data-out-now]').getAttribute('aria-expanded')) === 'false' && !(await list.count()),
+    'one window: 🤫 Cards opens with Out now folded (▸ Out now (2)), its rows out of sight',
+  );
+  await ct.openOutNow();
   assert((await list.locator('.exposed').count()) === 1, 'one window: the list warns that viewers see it');
   await offStream(host, 'the host page in one window', 'the list of cards out open');
   await list.getByRole('button', { name: 'Take Card 2 back' }).click();
@@ -445,9 +447,7 @@ try {
           ]
         : [],
     });
-    await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-    dialog = host.getByRole('dialog', { name: 'Send a card' });
-    await dialog.waitFor();
+    dialog = await ct.openSend();
     await dialog.getByRole('radio', { name: 'A quick card' }).check();
     await host.waitForTimeout(200);
     const seen = await dialog.evaluate((menu) => {
@@ -511,9 +511,7 @@ try {
   await host.setViewportSize({ width: 1400, height: 900 });
 
   // ---------- One window: an SVG already in the game, on a quick card ----------
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-  dialog = host.getByRole('dialog', { name: 'Send a card' });
-  await dialog.waitFor();
+  dialog = await ct.openSend();
   await dialog.getByRole('radio', { name: 'A quick card' }).check();
   // (Its bytes differ from the game's copy until it's cleaned: the game's own is used then, as it is for any file.)
   await dialog.locator('input[type=file]').setInputFiles({ name: 'flag.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(FLAG_RAW) });
@@ -543,9 +541,7 @@ try {
   const plainPhase = last().phase;
   assert(!(await hostPanelIn(host).locator('[data-tile-cards]').count()), 'a tile with no card has no cards part');
   // "The slide on screen": what viewers see as it comes up, never its hint (in 20 s) nor its see-through box.
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-  dialog = host.getByRole('dialog', { name: 'Send a card' });
-  await dialog.waitFor();
+  dialog = await ct.openSend();
   await dialog.getByRole('radio', { name: 'The slide on screen' }).check();
   const onScreen = await words(dialog.locator('[data-stage-card]'));
   assert(onScreen.startsWith('1 line of words'), `the slide on screen as a card: the question only (${onScreen})`);
@@ -619,7 +615,10 @@ try {
   await leaveAnswer(host).click();
   assert(await until(() => !cards().length), 'the next round: Card 1 (until the round ends) goes');
   assert(await until(async () => !(await cardsOn(bob))), 'Bob’s phone drops it');
-  assert(!(await tools.locator('[data-cards-out-count]').count()), 'no cards out: the tools row says nothing of them');
+  assert(
+    (await ct.button.getAttribute('data-cards-out-count')) === '0' && (await tools.getByRole('button', { name: '🤫 Cards', exact: true }).count()) === 1,
+    'no cards out: the tools row’s button reads 🤫 Cards, count 0',
+  );
   await offStream(host, 'the host page in one window', 'the end');
 
   // ---------- A card's picture that doesn't go up: tried again after a blip, else the list of cards out says so ----------
@@ -646,9 +645,7 @@ try {
   await host.route('**/api/rooms/*/files', filesRoute);
   /** A quick card with a picture of its own, to Bob. */
   const sendPicture = async (name, buffer, label) => {
-    await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-    dialog = host.getByRole('dialog', { name: 'Send a card' });
-    await dialog.waitFor();
+    dialog = await ct.openSend();
     await dialog.getByRole('radio', { name: 'A quick card' }).check();
     await dialog.locator('input[type=file]').setInputFiles({ name, mimeType: 'image/png', buffer });
     await dialog.locator('[aria-label="On the card"]').getByText('🖼️ picture').waitFor();
@@ -665,15 +662,15 @@ try {
     `an upload cut off goes again by itself, and the card then names the room’s file (${uploads - n0} tries)`,
   );
   const outWarn = () => outButton.evaluate((e) => e.classList.contains('warn'));
-  assert(!(await outWarn()), 'its picture went up: the tools row’s 🤫 1 card out isn’t marked');
+  assert(!(await outWarn()), 'its picture went up: the tools row’s 🤫 Cards · 1 out isn’t marked');
   refuse = true;
   n0 = uploads;
   await sendPicture('refused.png', png(40, 40, 200, 120, 90), 'Card 2');
   // (The send dialog is closed: nothing else in sight says so.)
   await tools.locator('[data-cards-out-count="2"].warn').waitFor();
   assert(
-    (await outButton.getAttribute('title')).startsWith('🤫 2 cards out: ⚠ one isn’t all on the phones'),
-    'one the server turns down: the tools row’s 🤫 2 cards out turns orange, and says to open the list',
+    (await outButton.getAttribute('title')).startsWith('🤫 Cards · 2 out: ⚠ one isn’t all on the phones'),
+    'one the server turns down: the tools row’s 🤫 Cards · 2 out turns orange, and says to open Out now',
   );
   // A card taken back while its picture goes up, and that upload cut off: it isn't tried again (the room would only
   // be told to let go of it).
@@ -681,8 +678,7 @@ try {
   hold = new Promise((ok) => (release = ok));
   await sendPicture('taken.png', png(40, 200, 40, 120, 90), 'Card 3');
   assert(await until(() => uploads === n0 + 2), 'Card 3’s picture starts going up');
-  await outButton.click();
-  await list.waitFor();
+  await ct.openOutNow();
   await list.getByRole('button', { name: 'Take Card 3 back' }).click();
   assert(await until(() => cards().length === 2), 'Card 3 is taken back while its picture goes up');
   hold = null;
@@ -711,16 +707,14 @@ try {
   await list.getByRole('button', { name: 'Send Card 2 again' }).click();
   await left2.waitFor({ state: 'detached' });
   assert(await until(() => cards()[1]?.media?.[0]?.file), '↻ Send again puts it up once the server takes it, and the line goes');
-  assert(uploads === n0 + 3 && !(await outWarn()), `once, and the tools row’s 🤫 2 cards out is no longer marked (${uploads - n0} uploads)`);
+  assert(uploads === n0 + 3 && !(await outWarn()), `once, and the tools row’s 🤫 Cards · 2 out is no longer marked (${uploads - n0} uploads)`);
   await host.keyboard.press('Escape');
   await host.unroute('**/api/rooms/*/files', filesRoute);
   await offStream(host, 'the host page in one window', 'a card’s picture that didn’t go up');
 
   // ---------- A quick card for a player with no phone: copied from the line over 📤 Send, once it went ----------
   await cat.context().close();
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-  dialog = host.getByRole('dialog', { name: 'Send a card' });
-  await dialog.waitFor();
+  dialog = await ct.openSend();
   await dialog.getByRole('radio', { name: 'A quick card' }).check();
   await dialog.getByRole('button', { name: 'Everyone', exact: true }).click();
   const LAST = 'Last-call words';

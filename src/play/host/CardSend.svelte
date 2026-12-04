@@ -1,12 +1,12 @@
 <!--
-  🤫 Send a card… (partner-clues spec §12.2), from the tools row in any round: who gets it (players or teams, people on
+  🤫 Cards › Send a card (partner-clues spec §12.2), from the tools row in any round: who gets it (players or teams, people on
   a team, everyone, or everyone else), what (one of the editor's 🤫 Cards, a tile's or a Final's 🤫 card made in the
   editor, or a quick one: words typed or pasted, with a picture, video or sound from this computer, the game's 🖼️ Media
   or pasted, or a link; or the slide on screen, as viewers see it), and how long it lasts (until the round ends, or
   until taken back: a 🤫 Card starts as its own). 📤 Send puts it on their phones, through the same buzzer room path as
   a partner clue's cards; without one, 📋 copies it to them, or 🪟 shows it in the card window. Nothing goes but by
   that press, never more cards than the room takes (↩ Take one back first), and never a card made in the editor again
-  to exactly the players it's out to, for as long (↻ Send again in the cards out is for that).
+  to exactly the players it's out to, for as long (↻ Send again in 🤫 Cards › Out now is for that).
   In one window viewers see this: the 🤫 Cards are listed by name and counted, never said; a tile's are listed by tile
   and name ("Card 2" when it has none) and counted, and only for tiles played or open (the others would say where a
   Daily Double is), and a Final's by the Final's name and theirs only once its category has been on screen (never from
@@ -75,6 +75,7 @@
     onsent,
     pinned = false,
     more,
+    onshowout,
   }: {
     game: Game;
     session: Session;
@@ -84,12 +85,14 @@
     /** It went (📤 Send). */
     onsent?: (c: SentCard) => void;
     /**
-     * In a box that scrolls (the tools row's 🤫 Send a card…): Lasts and 📤 Send (normal size) are pinned at its foot, in
+     * In a box that scrolls (the tools row's 🤫 Cards): Lasts and 📤 Send (normal size) are pinned at its foot, in
      * sight as it opens, and what's under them fades while there's more (the box's data-more: see scrollmore.ts).
      */
     pinned?: boolean;
     /** What the box holds after the form, above the pinned foot (the 🪟 card window's picker). */
     more?: Snippet;
+    /** 🤫 Cards' Out now, unfolded at that card's row (its label): the "already out" line's Out now ▴. */
+    onshowout?: (label: string) => void;
   } = $props();
 
   /**
@@ -444,15 +447,15 @@
     );
   });
   /**
-   * (Its label and where to go: nothing of the card, so this shows in one window too. The cards out offer ↻ Send again
-   * only when phones get cards: for the 🪟 card window, ↩ Take back and show it again.)
+   * (Its label and where to go: nothing of the card, so this shows in one window too. Out now offers ↻ Send again only
+   * when phones get cards: for the 🪟 card window, ↩ Take back and show it again.)
    */
   const alreadyText = $derived(
     !already
       ? ''
       : cardsOn
-        ? `${already.label} is out to them already: ↻ Send it again in the cards out, or ↩ Take it back first`
-        : `${already.label} is out to them already: ↩ Take it back in the cards out first to show it again`,
+        ? `${already.label} is out to them already: ↻ Send it again in Out now, or ↩ Take it back first`
+        : `${already.label} is out to them already: ↩ Take it back in Out now first to show it again`,
   );
   const canSend = $derived(sendTo.length > 0 && hasSomething && !full && !already);
   /** Why 📤 Send (or 🪟 Show) can't go, or ''. */
@@ -838,7 +841,15 @@
         {/if}
       {/if}
     </div>
-    {#if alreadyText}<div class="small muted" data-card-already>{alreadyText}</div>{/if}
+    {#if alreadyText}
+      <div class="small muted" data-card-already>
+        {alreadyText}
+        {#if onshowout && already}
+          {@const label = already.label}
+          <button class="tiny ghost" title="Opens Out now at {label}" onclick={() => onshowout(label)}>Out now ▴</button>
+        {/if}
+      </div>
+    {/if}
   </div>
 </div>
 

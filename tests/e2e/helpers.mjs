@@ -668,6 +668,33 @@ export const logIn = hook('data-log');
 export const logRowsIn = hook('data-log-row');
 
 /**
+ * 🤫 Cards on the host panel's tools row and its box: `button` (`[data-cards-tool]`, its count in
+ * `data-cards-out-count`), `dialog` (named Cards), `openSend()` (opens the box if it's shut: Send a card is in it, under
+ * Out now; returns the box) and `openOutNow()` (opens it and unfolds Out now if it's folded; returns the list,
+ * `[data-cards-out]`). Opening twice leaves it open: a second click on the button would close it.
+ * @param {Page} page
+ */
+export function cardsTool(page) {
+  const button = toolsRowIn(page).locator('[data-cards-tool]');
+  const dialog = page.getByRole('dialog', { name: 'Cards', exact: true });
+  const openSend = async () => {
+    if (!(await dialog.isVisible())) await button.click();
+    await dialog.waitFor();
+    return dialog;
+  };
+  const openOutNow = async () => {
+    await openSend();
+    const fold = dialog.locator('button[data-out-now]');
+    await fold.waitFor();
+    if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+    const list = dialog.locator('[data-cards-out]');
+    await list.waitFor();
+    return list;
+  };
+  return { button, dialog, openSend, openOutNow };
+}
+
+/**
  * @param {Page} page
  * @param {{ ready?: boolean }} [opts]
  */

@@ -972,7 +972,7 @@ describe('🤫 Cards (the editor’s tab)', () => {
     game.cards = [card('sc1', 'Spoon run', newTextEl('Spoon'))];
     expect(mine(game)).toEqual([
       {
-        text: '🤫 Card “Spoon run”: its name repeats what’s on it, and in one window viewers read a card’s name in 🤫 Send a card…',
+        text: '🤫 Card “Spoon run”: its name repeats what’s on it, and in one window viewers read a card’s name in 🤫 Cards',
         tab: 'cards',
         level: 'info',
         place: { tab: 'cards', card: 'sc1' },
@@ -985,7 +985,7 @@ describe('🤫 Cards (the editor’s tab)', () => {
     game.cards = [card('sc1', 'Tip A', newTextEl('One')), card('sc2', 'tip a ', newTextEl('Two')), card('sc3', 'Tip A', newTextEl('Three'))];
     expect(mine(game)).toEqual([
       {
-        text: 'Two 🤫 cards are called “tip a”: in 🤫 Send a card… you can’t tell them apart',
+        text: 'Two 🤫 cards are called “tip a”: in 🤫 Cards you can’t tell them apart',
         tab: 'cards',
         level: 'info',
         place: { tab: 'cards', card: 'sc2' },

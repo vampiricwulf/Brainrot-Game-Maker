@@ -17,6 +17,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   assert,
   editorReady,
   failureShots,
@@ -383,30 +384,29 @@ try {
       await ctx.newCDPSession(page)
     ).send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 3 * MB });
 
-    const tools = toolsRowIn(page);
-    /** 🤫 Send a card… with the editor's 🤫 Card `id` to Bob: the dialog's line about its big file, then 📤 Send. */
+    const ct = cardsTool(page);
+    /**
+     * 🤫 Cards › Send a card with the editor's 🤫 Card `id` to Bob: the Send part's line about its big file, then 📤 Send.
+     * The box stays open (Out now as it was, folded or not).
+     */
     const send = async (id, label) => {
-      await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Send a card' });
-      await dialog.waitFor();
-      await dialog.getByRole('radio', { name: 'One made in the editor' }).check();
-      await dialog.getByRole('combobox', { name: 'The card to send' }).selectOption(`saved:${id}`);
-      const slow = await dialog.locator('[data-card-slow]').innerText();
-      await dialog.getByRole('button', { name: 'Bob', exact: true }).click();
-      await dialog.getByRole('button', { name: '📤 Send' }).click();
-      await dialog.locator('[data-card-said]').getByText(`${label} sent to Bob`).waitFor();
-      await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'detached' });
+      const dialog = await ct.openSend();
+      const part = dialog.locator('[data-card-send]');
+      await part.getByRole('radio', { name: 'One made in the editor' }).check();
+      await part.getByRole('combobox', { name: 'The card to send' }).selectOption(`saved:${id}`);
+      const slow = await part.locator('[data-card-slow]').innerText();
+      // (Still ticked from the last send, with the box left open: a click would untick him.)
+      const bob = part.getByRole('button', { name: 'Bob', exact: true });
+      if ((await bob.getAttribute('aria-pressed')) !== 'true') await bob.click();
+      await part.getByRole('button', { name: '📤 Send' }).click();
+      await part.locator('[data-card-said]').getByText(`${label} sent to Bob`).waitFor();
       return slow;
     };
     const SLOW = '📶 1 video is big: phones on mobile data may wait for it (WiFi is fine)';
-    assert((await send('sc_slow', 'Card 1')) === SLOW, `one window: 🤫 Send a card… counts it, never naming it: “${SLOW}”`);
-    const list = page.locator('[data-cards-out]');
-    /** The list of cards out, open (🤫 Send a card… closes it). */
-    const openList = async () => {
-      if (!(await list.isVisible())) await tools.locator('[data-cards-out-count]').click();
-      await list.waitFor();
-    };
+    assert((await send('sc_slow', 'Card 1')) === SLOW, `one window: 🤫 Cards › Send a card counts it, never naming it: “${SLOW}”`);
+    const list = ct.dialog.locator('[data-cards-out]');
+    /** 🤫 Cards › Out now, open and unfolded. */
+    const openList = () => ct.openOutNow();
     await openList();
     assert((await list.locator('[data-card-slow="Card 1"]').innerText()) === SLOW, 'and so does its row in the cards out');
     // 🗜 Make smaller beside it (stage 7): its window lists the file by its kind and size only. (Padded: the app can't
@@ -426,7 +426,7 @@ try {
     await page.keyboard.press('Escape');
     await shrink.waitFor({ state: 'detached' });
     // (The window over it took the focus: the list it was opened from stays open, under it and after it.)
-    assert(await list.isVisible(), 'Esc closes only that window: the cards out list it was opened from stays open');
+    assert(await list.isVisible(), 'Esc closes only that window: Out now, which it was opened from, stays open');
     // (Its row's words as they went by, since `from`: the percent changes faster than a look at it.)
     const sawUpload = (from = 0) =>
       page.evaluate((from) => new Set((window.__seen ?? []).slice(from).flatMap((t) => t.match(/uploading 1 of 1 \((\d+)%\)…/)?.[1] ?? [])).size, from);
@@ -451,6 +451,7 @@ try {
 
     // The same bytes again (another file of the game): the room holds it, so nothing goes up.
     await send('sc_twin', 'Card 2');
+    assert(await list.isVisible(), 'Out now stays unfolded while the Send part is used');
     assert(await until(() => cards().find((c) => c.text === 'Again')?.media?.[0]?.file === fileId(files.slow)), 'Card 2’s file is the one the room holds');
     assert(posts.length === upAfterOne, `nothing was uploaded for it (${posts.length - upAfterOne} uploads)`);
 

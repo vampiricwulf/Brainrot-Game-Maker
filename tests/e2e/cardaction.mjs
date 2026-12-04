@@ -12,6 +12,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   assert,
   confirmStrip,
   failureShots,
@@ -305,7 +306,8 @@ try {
   await bob.getByRole('button', { name: 'Tap to see' }).waitFor();
   await until(async () => !(await offer.count()));
   const tools = toolsRowIn(host);
-  assert((await tools.locator('[data-cards-out-count]').innerText()).trim() === '🤫 1 card out', 'it is in the cards out, counted');
+  const ct = cardsTool(host);
+  assert((await ct.button.innerText()).trim() === '🤫 Cards · 1 out', 'it is in 🤫 Cards’ Out now, counted');
   await host.keyboard.press('Escape');
 
   // ---------- A wheel slice's: Skip sends nothing; 📤 Send to everyone else ----------
@@ -346,17 +348,15 @@ try {
 
   // ---------- 🪟 The card window: Cat's cards (she has no phone) ----------
   assert(!(await tools.getByRole('button', { name: /🪟/ }).count()), 'the tools row has no 🪟 button while no card window is open');
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-  const sendMenu = host.getByRole('dialog', { name: 'Send a card' });
-  await sendMenu.waitFor();
+  const sendMenu = await ct.openSend();
   const [win] = await Promise.all([host.waitForEvent('popup'), sendMenu.getByRole('button', { name: 'Card window for Cat' }).click()]);
   watch(win, 'card window');
   await win.getByText('For Cat only').waitFor();
   await win.getByText(WHISPER).waitFor();
   assert(!(await win.getByText(MISSION).count()), 'the card window shows Cat’s card, not Bob’s');
-  assert((await tools.getByRole('button', { name: /🪟 Cards: Cat/ }).count()) === 1, 'the tools row says whose cards it shows');
+  assert((await tools.getByRole('button', { name: /🪟 Card window: Cat/ }).count()) === 1, 'the tools row says whose cards it shows');
   // Switched to Bob: his card, with its picture from this computer.
-  await tools.getByRole('button', { name: /🪟 Cards: Cat/ }).click();
+  await tools.getByRole('button', { name: /🪟 Card window: Cat/ }).click();
   await host.getByRole('dialog', { name: 'Card window' }).getByRole('button', { name: 'Card window for Bob' }).click();
   await win.getByText('For Bob only').waitFor();
   await win.getByText(MISSION).waitFor();
@@ -371,8 +371,7 @@ try {
   );
   assert(!(await win.getByText(WHISPER).count()), 'and not Cat’s card');
   // ↩ Take back: the window drops it.
-  await tools.locator('[data-cards-out-count]').click();
-  await host.getByRole('dialog', { name: 'Cards out' }).getByRole('button', { name: 'Take Card 1 back' }).click();
+  await (await ct.openOutNow()).getByRole('button', { name: 'Take Card 1 back' }).click();
   await win.getByText('Nothing private right now').waitFor();
   assert(
     await until(() =>
@@ -390,7 +389,7 @@ try {
   await offStream('the card window open');
 
   // ✕ Close it from the menu.
-  await tools.getByRole('button', { name: /🪟 Cards: Bob/ }).click();
+  await tools.getByRole('button', { name: /🪟 Card window: Bob/ }).click();
   await host.getByRole('dialog', { name: 'Card window' }).getByRole('button', { name: '✕ Close the card window' }).click();
   assert(await until(() => win.isClosed()), 'Close the card window closes it');
   assert(
@@ -467,13 +466,14 @@ try {
   await solo.getByRole('button', { name: 'Start game ▶' }).click();
   await solo.locator('.rh').waitFor();
   const tools2 = toolsRowIn(solo);
-  await tools2.getByRole('button', { name: '🤫 Send a card…' }).click();
-  const soloSend = solo.getByRole('dialog', { name: 'Send a card' });
+  const ct2 = cardsTool(solo);
+  await ct2.openSend();
+  const soloSend = ct2.dialog;
   const [win2] = await Promise.all([solo.waitForEvent('popup'), soloSend.getByRole('button', { name: 'Card window for Cat' }).click()]);
   watch(win2, 'card window, no phones');
   await win2.getByText('Nothing private right now').waitFor();
-  // (🤫 Send a card… stays open, so a card can go to the window next: Esc closes it.)
-  assert(await soloSend.isVisible(), 'opening the card window from 🤫 Send a card… leaves the dialog open');
+  // (🤫 Cards stays open, so a card can go to the window next: Esc closes it.)
+  assert(await soloSend.isVisible(), 'opening the card window from 🤫 Cards leaves its box open');
   await solo.keyboard.press('Escape');
   await soloSend.waitFor({ state: 'detached' });
   await solo.locator('.rpg .hit[data-object="el_spy"]').click();
@@ -529,8 +529,8 @@ try {
   const partAt = await partSound.evaluate((a) => ({ t: +a.currentTime.toFixed(2), paused: a.paused }));
   assert(partEnd, `played, it stops at its Stop at (3 s) and goes back to 1 s, as on a phone (${JSON.stringify(partAt)})`);
   assert(
-    (await tools2.locator('[data-cards-out-count]').innerText()).trim() === '🤫 1 card out' && sockets === 0,
-    'it is in the cards out (to take back), and nothing went anywhere else',
+    (await ct2.button.innerText()).trim() === '🤫 Cards · 1 out' && sockets === 0,
+    'it is in 🤫 Cards’ Out now (to take back), and nothing went anywhere else',
   );
 
   // ---------- No phone buzzers, a board round: 🪟 Show a standard tile's card, then a partner clue's ----------
@@ -544,8 +544,8 @@ try {
   await win2.getByText('Nothing private right now').waitFor();
   assert(true, 'the next round: the offered card (until the round ends) goes from the card window');
   // The buzzer room's limit (8 cards at once) is for phones: with none, the card window takes more.
-  await tools2.getByRole('button', { name: '🤫 Send a card…' }).click();
-  const fillSend = solo.getByRole('dialog', { name: 'Send a card' });
+  await ct2.openSend();
+  const fillSend = ct2.dialog;
   await fillSend.getByRole('radio', { name: 'A quick card' }).check();
   await fillSend.getByRole('button', { name: 'Cat', exact: true }).click();
   for (let i = 1; i <= 9; i++) {
@@ -557,7 +557,7 @@ try {
   }
   await win2.getByText('Extra card 9').waitFor();
   assert(
-    !(await fillSend.locator('[data-cards-full]').count()) && (await tools2.locator('[data-cards-out-count]').innerText()).trim() === '🤫 9 cards out',
+    !(await fillSend.locator('[data-cards-full]').count()) && (await ct2.button.innerText()).trim() === '🤫 Cards · 9 out',
     'all nine are in the card window, and nothing says the phones are full',
   );
   // A quick card for Ann and Cat: 🪟 Show shows it to Cat alone, and the line under it copies it to Ann (its words are
@@ -606,10 +606,10 @@ try {
     'the stream says Cat has a private question',
   );
   assert(!(await shownOf(solo, SECRETS)).length, 'one window: the host page holds none of the card’s words');
-  // 🤫 Send a card… with that card, to Cat, to last the round: it can go (the one out lasts only until the tile closes),
-  // once. With no phones there's no ↻ Send again in the cards out, so the dialog never sends the host there.
-  await tools2.getByRole('button', { name: '🤫 Send a card…' }).click();
-  const tileSend = solo.getByRole('dialog', { name: 'Send a card' });
+  // 🤫 Cards › Send a card with that card, to Cat, to last the round: it can go (the one out lasts only until the tile
+  // closes), once. With no phones there's no ↻ Send again in Out now, so the box never sends the host there.
+  await ct2.openSend();
+  const tileSend = ct2.dialog;
   await tileSend.waitFor();
   await tileSend.getByRole('radio', { name: 'One made in the editor' }).check();
   await tileSend.getByRole('combobox', { name: 'The card to send' }).selectOption('q_tip/t1');
@@ -629,9 +629,7 @@ try {
   );
   await solo.keyboard.press('Escape');
   await tileSend.waitFor({ state: 'detached' });
-  await tools2.locator('[data-cards-out-count]').click();
-  const soloOut = solo.locator('[data-cards-out]');
-  await soloOut.waitFor();
+  const soloOut = await ct2.openOutNow();
   assert(!(await soloOut.getByRole('button', { name: /^Send .* again$/ }).count()), 'the cards out offer no ↻ Send again');
   await soloOut.getByRole('button', { name: `Take ${label} back` }).click();
   await soloOut.locator(`[data-card-out="${label}"]`).waitFor({ state: 'detached' });

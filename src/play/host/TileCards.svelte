@@ -3,7 +3,8 @@
   partner-clues spec §11, §12.2, 🤫 Just you and 💡 Insider tip; or a Final's (FinalControls: from the wagers to the
   last reveal). Each card made in the editor's 🤫 Card tabs, with who it goes to (its Goes to: whoever picked it, a Daily
   Double's player, everyone else, everyone playing the Final; the chips change it), 📤 Send to their phones, then
-  ↻ Send again and ↩ Take back, or 📋 copying it to them, or 🪟 showing it in the card window open for one of them.
+  ↻ Send again and ↩ Take back (in 🤫 Cards › Out now too), or 📋 copying it to them, or 🪟 showing it in the card
+  window open for one of them.
   Nothing goes until the host presses, and the tile or the Final plays as it always does. A tile's card sent here lasts
   until the tile closes; a Final's until the Final ends, and starts with everyone playing it (it follows the ticks until
   its chips are touched). In one window this panel is on stream: it names and counts a card (its name is the host's,

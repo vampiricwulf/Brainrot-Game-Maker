@@ -22,6 +22,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   assert,
   boardIn,
   confirmStrip,
@@ -303,6 +304,7 @@ try {
   };
   const flat = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim();
   const tools = toolsRowIn(host);
+  const ct = cardsTool(host);
   const dialog = host.getByRole('dialog', { name: 'Deal' });
   const openDeal = async () => {
     // (Its button says how the deal stands once there's one: “🎭 Odd one out · sent”.)
@@ -613,8 +615,7 @@ try {
   await dialog.waitFor({ state: 'detached' });
   assert((await reveal.count()) === 1, 'Who was who is up, the deal’s window closed');
   // (A 🤫 quick card to Ann too, until the round ends: leaving the round says it goes, by a count.)
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-  const sendMenu = host.getByRole('dialog', { name: 'Send a card' });
+  const sendMenu = await ct.openSend();
   await sendMenu.getByRole('textbox', { name: 'The card’s words' }).fill('Meet at the bar');
   await sendMenu.getByRole('button', { name: 'Ann', exact: true }).click();
   assert(await sendMenu.getByRole('radio', { name: 'until the round ends' }).isChecked(), 'a 🤫 quick card to Ann, until the round ends');

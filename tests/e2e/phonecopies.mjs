@@ -15,6 +15,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   editorReady,
   forgetSeen,
   openGameFile,
@@ -707,10 +708,8 @@ try {
   aud.on('pageerror', (e) => errors.push(`[audience] ${e.message}`));
   await aud.waitForFunction(() => window.__games.length > 0);
 
-  const tools = toolsRowIn(page);
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-  const send = page.getByRole('dialog', { name: 'Send a card' });
-  await send.waitFor();
+  const ct = cardsTool(page);
+  const send = await ct.openSend();
   await send.getByRole('radio', { name: 'One made in the editor' }).check();
   await send.getByRole('combobox', { name: 'The card to send' }).selectOption('saved:sc_tip');
   for (const name of ['Bob', 'Ann', 'Cy']) await send.getByRole('button', { name, exact: true }).click();

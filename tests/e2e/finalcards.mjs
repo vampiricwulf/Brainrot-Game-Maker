@@ -11,7 +11,7 @@
 // In play, one window: a named tile card is offered by its name; the Final's panel lists its cards under the wager rows
 // (above the step's buttons), each starting with everyone playing it (it follows the ticks, and their Undo), and
 // 📤 Send puts one on those phones beside the wager box, by a press, with neither its name nor a file name ever reaching
-// the room. 🤫 Send a card… lists them once the Final's category is on screen (not from its title card, nor after
+// the room. 🤫 Cards › Send a card lists them once the Final's category is on screen (not from its title card, nor after
 // backing out of it, when its card names never were on the host page); a host reload keeps them out under their ids. Two
 // windows: the column beside the stage shows what's on them, the cards out say which Final and card each one is, never
 // on the audience window. They stay out through the question (a phone's answer box under them) and the answer, and go
@@ -20,6 +20,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   checkItem,
   confirmStrip,
   editorReady,
@@ -455,6 +456,7 @@ try {
 
   // ---------- The Final's title card: its category isn't on screen, nor are its cards' names ----------
   const tools = toolsRowIn(host);
+  const ct = cardsTool(host);
   const toFinal = async () => {
     await sleep(450);
     await roundNavIn(host).locator('button', { hasText: '▶' }).click();
@@ -462,12 +464,10 @@ try {
     await sleep(450);
     await leaveAnswer(host).click();
   };
-  /** 🤫 Send a card… has nothing made in the editor to pick: none of the Final's cards (and no tile played). */
+  /** 🤫 Cards › Send a card has nothing made in the editor to pick: none of the Final's cards (and no tile played). */
   const noneFromEditor = async (when) => {
-    await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-    const d = host.getByRole('dialog', { name: 'Send a card' });
-    await d.waitFor();
-    assert(await d.getByRole('radio', { name: 'One made in the editor' }).isDisabled(), `${when}: 🤫 Send a card… lists none of the Final’s cards`);
+    const d = await ct.openSend();
+    assert(await d.getByRole('radio', { name: 'One made in the editor' }).isDisabled(), `${when}: 🤫 Cards › Send a card lists none of the Final’s cards`);
     await host.keyboard.press('Escape');
     await d.waitFor({ state: 'detached' });
   };
@@ -596,11 +596,9 @@ try {
   assert(await until(async () => (await cardsOn(bob)) === 2), 'Bob’s phone has both');
   assert(!heard.ann.join('').includes('Side-qkzvx') && !heard.cat.join('').includes('Side-qkzvx'), 'Ann’s and Cat’s phones never get anything of it');
 
-  // ---------- 🤫 Send a card…: the Final's cards, once its category is on screen ----------
+  // ---------- 🤫 Cards › Send a card: the Final's cards, once its category is on screen ----------
   const openSend = async () => {
-    await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-    const d = host.getByRole('dialog', { name: 'Send a card' });
-    await d.waitFor();
+    const d = await ct.openSend();
     await d.getByRole('radio', { name: 'One made in the editor' }).check();
     return d;
   };
@@ -609,9 +607,9 @@ try {
   const options = await pick.locator('option').allInnerTexts();
   assert(
     JSON.stringify(options) === JSON.stringify(['Final Jeopardy! · Leader hint · 1 line of words, 1 picture', 'Final Jeopardy! · Card 2 · 1 line of words']),
-    `🤫 Send a card… lists the Final’s cards by name, counted (no tile played: none of a tile’s) (${options.join(' | ')})`,
+    `🤫 Cards › Send a card lists the Final’s cards by name, counted (no tile played: none of a tile’s) (${options.join(' | ')})`,
   );
-  await offStream(host, 'the host page in one window', '🤫 Send a card… open');
+  await offStream(host, 'the host page in one window', '🤫 Cards › Send a card open');
   await host.keyboard.press('Escape');
   await send.waitFor({ state: 'detached' });
 
@@ -650,10 +648,7 @@ try {
     ['Leader hint', HINT, 'zfnqj-hint.png'].every((w) => infoText.includes(w)),
     `the column beside the stage shows what’s on the Final’s cards (${infoText})`,
   );
-  const outButton = tools.locator('[data-cards-out-count]');
-  await outButton.click();
-  const outList = host.getByRole('dialog', { name: 'Cards out' });
-  await outList.waitFor();
+  const outList = await ct.openOutNow();
   const outRow = outList.locator('[data-card-out="Card 1"]');
   assert(
     (await outRow.locator('[data-card-from]').innerText()).trim() === '· Final Jeopardy! · Leader hint',
@@ -664,7 +659,7 @@ try {
   await outList.waitFor({ state: 'detached' });
   send = await openSend();
   pick = send.getByRole('combobox', { name: 'The card to send' });
-  const groups = await pick.locator('optgroup').evaluateAll((gs) => gs.map((g) => g.label));
+  const groups = await pick.locator('optgroup').evaluateAll((gs) => gs.map((g) => /** @type {HTMLOptGroupElement} */ (g).label));
   assert(JSON.stringify(groups) === JSON.stringify(['On tiles', 'In Finals']), `two windows: On tiles, then In Finals (${groups.join(' | ')})`);
   const onTiles = await send.locator('optgroup[label="On tiles"] option').allInnerTexts();
   assert(onTiles.includes('Movies $200 · Clue tip · 1 line of words'), `On tiles: a tile’s card by its name (${onTiles.join(' | ')})`);

@@ -2,7 +2,7 @@
 // 🤫 Cards in every kind of round, end to end (docs/PARTNER-CLUES-SPEC.md §11, §12, §13.6, §14, §15.2, milestone P3):
 // the built app hosts one game of three rounds (a Jeopardy board, an RPG round and a board-game round) against the real
 // buzzer room (buzzer/ under `wrangler dev`, local), with phones for Ann, Bob and Cat on the real phone page (Dan comes
-// late). In each round 🤫 Send a card… in the tools row sends a card to one chosen player: only that phone gets it, and a
+// late). In each round 🤫 Cards › Send a card in the tools row sends a card to one chosen player: only that phone gets it, and a
 // phone that takes the seat after the send doesn't (a freed seat taken by a new phone, a seat given up and picked again,
 // a player's first phone), until ↻ Send again. In one window the host page (what viewers see) never holds a card's
 // words or file names, the list of cards out included, and ↩ Take back takes a card off the phones. A standard tile's
@@ -17,6 +17,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   assert,
   failureShots,
   goOnCheck,
@@ -352,14 +353,13 @@ try {
     assert(!found.length, `${when}: ${name} holds no card’s words or file name${found.length ? ` (found ${found.join(', ')})` : ''}`);
   };
   const tools = toolsRowIn(host);
-  const sendMenu = host.getByRole('dialog', { name: 'Send a card' });
-  const outList = host.getByRole('dialog', { name: 'Cards out' });
-  const outButton = tools.locator('[data-cards-out-count]');
+  const ct = cardsTool(host);
+  // (🤫 Cards: its box holds Out now, folded, then Send a card.)
+  const sendMenu = ct.dialog;
+  const outList = ct.dialog.locator('[data-cards-out]');
+  const outButton = ct.button;
   const rowText = (label) => words(outList.locator(`[data-card-out="${label}"]`));
-  const openSend = async () => {
-    await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-    await sendMenu.waitFor();
-  };
+  const openSend = () => ct.openSend();
   const closeMenu = async (menu) => {
     await host.keyboard.press('Escape');
     await menu.waitFor({ state: 'detached' });
@@ -378,7 +378,7 @@ try {
   // =====================================================================================================================
   section('A Jeopardy round, in one window');
 
-  // ---------- 🤫 Send a card… to Bob, in one window: a quick card, typed out of sight ----------
+  // ---------- 🤫 Cards › Send a card to Bob, in one window: a quick card, typed out of sight ----------
   await openSend();
   const pick = sendMenu.getByRole('combobox', { name: 'The card to send' });
   assert(
@@ -451,10 +451,9 @@ try {
     'a new phone that took Bob’s seat after the send gets nothing of the card, only a note that it missed one',
   );
 
-  // ---------- The list of cards out, in one window: labels only ----------
-  assert((await outButton.innerText()).trim() === '🤫 1 card out', 'the tools row only counts the cards out');
-  await outButton.click();
-  await outList.waitFor();
+  // ---------- 🤫 Cards › Out now, in one window: labels only ----------
+  assert((await outButton.innerText()).trim() === '🤫 Cards · 1 out', 'the tools row only counts the cards out');
+  await ct.openOutNow();
   assert(
     await until(async () => (await rowText('Card 1')).includes('Card 1 → Bob · ✓ seen · Bob’s new phone hasn’t got it: ↻ Send again · until the round ends')),
     `its row: who, seen (by his old phone), the new phone late, how long (${await rowText('Card 1')})`,
@@ -473,7 +472,10 @@ try {
   assert(await until(() => !cards().length), '↩ Take back: no card in the room’s state');
   assert(await until(async () => !(await cardsOn(bob))), 'Bob’s phone drops it');
   await closeMenu(outList);
-  assert(!(await outButton.count()), 'no cards out: the tools row says nothing of them');
+  assert(
+    (await outButton.getAttribute('data-cards-out-count')) === '0' && (await tools.getByRole('button', { name: '🤫 Cards', exact: true }).count()) === 1,
+    'no cards out: the tools row’s button reads 🤫 Cards, count 0',
+  );
   await offStream(host, 'the host page in one window', 'a card taken back');
 
   // ---------- 🤫 Just you: a standard tile's card to the picker, sent by a press ----------
@@ -541,8 +543,7 @@ try {
     'the slide on screen goes as a card, to Bob only',
   );
   await closeMenu(sendMenu);
-  await outButton.click();
-  await outList.waitFor();
+  await ct.openOutNow();
   await outList.getByRole('button', { name: 'Take Card 2 back' }).click();
   assert(await until(() => cards().length === 1 && cards()[0].text === JUST), '↩ Take back: the tile’s card stays');
   await closeMenu(outList);
@@ -626,7 +627,7 @@ try {
     );
   };
 
-  // ---------- 🤫 Send a card… to Cat: a quick card, typed ----------
+  // ---------- 🤫 Cards › Send a card to Cat: a quick card, typed ----------
   await openSend();
   assert(
     (await sendMenu.getByRole('radio', { name: 'A quick card' }).isChecked()) && !(await sendMenu.locator('.exposed').count()),
@@ -671,8 +672,7 @@ try {
   await cat.locator('#me').getByText('Cat').waitFor();
   await cat.locator('#cards-late').getByText(LATE).waitFor();
   assert(!(await cardsOn(cat)) && viewOf('cat').cards?.late === 1, 'back on Cat’s seat, it counts as late: no card, only the note');
-  await outButton.click();
-  await outList.waitFor();
+  await ct.openOutNow();
   assert(await until(async () => (await rowText('Card 1')).includes('Cat’s new phone hasn’t got it')), `the list says so (${await rowText('Card 1')})`);
   await outList.getByRole('button', { name: 'Send Card 1 again' }).click();
   assert(await until(() => cards().length === 1 && cards()[0].id !== quick1.id), '↻ Send again: under a new id');
@@ -743,7 +743,7 @@ try {
   assert(
     (await offer.getByRole('radio', { name: 'until the round ends' }).isChecked()) &&
       (await sendMenu.getByRole('radio', { name: 'until I take it back' }).isChecked()),
-    'the offer and 🤫 Send a card… each keep their own “Lasts” choice',
+    'the offer and 🤫 Cards › Send a card each keep their own “Lasts” choice',
   );
   await closeMenu(sendMenu);
   await chip(offer, 'Dan').click();
@@ -770,12 +770,12 @@ try {
     'a ⚠ line: share only the game window with viewers',
   );
   // Switched to Cat: hers only.
-  await tools.getByRole('button', { name: /🪟 Cards: Dan/ }).click();
+  await tools.getByRole('button', { name: /🪟 Card window: Dan/ }).click();
   await host.getByRole('dialog', { name: 'Card window' }).getByRole('button', { name: 'Card window for Cat' }).click();
   await win.getByText('For Cat only').waitFor();
   await win.getByText(QUICK).waitFor();
   assert(!(await win.getByText(WHISPER).count()) && !(await win.getByText(MISSION).count()), 'switched to Cat: her card only');
-  await tools.getByRole('button', { name: /🪟 Cards: Cat/ }).click();
+  await tools.getByRole('button', { name: /🪟 Card window: Cat/ }).click();
   await host.getByRole('dialog', { name: 'Card window' }).getByRole('button', { name: 'Card window for Dan' }).click();
   await win.getByText('For Dan only').waitFor();
   await win.getByText(WHISPER).waitFor();
@@ -801,7 +801,7 @@ try {
   await win.getByText('Nothing private right now').waitFor();
   assert(await until(async () => !(await cardsOn(ann)) && !(await cardsOn(bob)) && !(await cardsOn(cat))), 'from the phones and the card window too');
 
-  // ---------- 🤫 Send a card… to Dan, who has no phone: it shows in his card window ----------
+  // ---------- 🤫 Cards › Send a card to Dan, who has no phone: it shows in his card window ----------
   await openSend();
   await sendMenu.getByRole('textbox', { name: 'The card’s words' }).fill(FOR_DAN);
   await chip(sendMenu, 'Dan').click();
@@ -916,7 +916,7 @@ try {
   );
   await win2.getByText('The host’s page closed').waitFor();
   assert(!(await win2.getByText(FOR_DAN).count()), 'the card window let go of the card when the host’s page went');
-  assert((await outButton.innerText()).trim() === '🤫 2 cards out', 'one window: the tools row counts the cards out');
+  assert((await outButton.innerText()).trim() === '🤫 Cards · 2 out', 'one window: the tools row counts the cards out');
 
   // 🪟 again: the card window comes back (found again, not a new window), with Dan's card.
   let popups = 0;
@@ -933,8 +933,7 @@ try {
   await closeMenu(sendMenu);
 
   // ---------- The list of cards out in one window; ↻ Send again reaches Dan's phone; ↩ Take back ----------
-  await outButton.click();
-  await outList.waitFor();
+  await ct.openOutNow();
   assert(
     (await rowText('Card 1')).includes('Card 1 → Dan') && (await rowText('Card 2')).includes('Card 2 → Ann'),
     'the list keeps its labels through the reload',

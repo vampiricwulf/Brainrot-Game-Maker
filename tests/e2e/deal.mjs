@@ -15,6 +15,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  cardsTool,
   flowIs,
   forgetSeen,
   mainButton,
@@ -320,6 +321,7 @@ try {
 
   // ---------- 🎭 Deal…: Bob picked as the spy, dealt, nothing sent ----------
   const tools = toolsRowIn(host);
+  const ct = cardsTool(host);
   // (🎭 Deal… says how the deal stands once there's one: “🎭 Odd one out · sent”.)
   const dealTool = tools.locator('[data-deal-tool]');
   const openDeal = async () => {
@@ -488,8 +490,7 @@ try {
   await forgetSeen(host);
   await host.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
-  const quick = host.getByRole('dialog', { name: 'Send a card' });
+  const quick = await ct.openSend();
   await quick.getByRole('radio', { name: 'A quick card' }).check();
   await quick.getByRole('button', { name: 'Ann', exact: true }).click();
   for (let i = 1; i <= 4; i++) {
@@ -546,8 +547,7 @@ try {
     '8 cards are out on the phones, 4 of them the 🎭 deal’s, and this sends 2: they hold 8 at once, all phones together, so ↩ Take 2 back first (the deal’s go together, in 🎭 Deal…)';
   assert((await pFull.innerText()) === bothLine, `and its panel says why, for 📤 Send and start, in sight: “${bothLine}”`);
   // Two quick cards back: both fit, and 📤 Send and start sends them (8 out), the clock running.
-  await tools.locator('[data-cards-out-count]').click();
-  const outList = host.getByRole('dialog', { name: 'Cards out' });
+  const outList = await ct.openOutNow();
   await outList.getByRole('button', { name: 'Take Card 1 back' }).click();
   await outList.getByRole('button', { name: 'Take Card 2 back' }).click();
   assert(await until(() => cards().length === 6), 'two quick cards taken back: the room holds 6');
@@ -562,7 +562,7 @@ try {
   await partner.getByRole('button', { name: 'Take card 1 back' }).click();
   await partner.getByRole('button', { name: 'Take card 2 back' }).click();
   assert(await until(() => cards().length === 6), 'the clock running, both partner cards taken back: 6 out');
-  await tools.getByRole('button', { name: '🤫 Send a card…' }).click();
+  await ct.openSend();
   await quick.getByRole('radio', { name: 'A quick card' }).check();
   await quick.getByRole('button', { name: 'Ann', exact: true }).click();
   await quick.getByRole('textbox', { name: 'The card’s words' }).fill('Note 5');

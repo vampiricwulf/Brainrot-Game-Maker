@@ -87,6 +87,7 @@ async function exitGame() {
 import { deflateSync } from 'node:zlib';
 import {
   appFile,
+  cardsTool,
   failureDir,
   failureShots,
   addClassicRounds,
@@ -2043,13 +2044,12 @@ const imgOk = await player
   .first()
   .evaluate((i) => new Promise((res) => (i.complete ? res(i.naturalWidth > 0) : (i.onload = () => res(true)))));
 assert(imgOk, 'exported game plays with its embedded (edited) image');
-// Its 🎭 Deal… and 🤫 Send a card… don't send the host to an editor it doesn't have.
+// Its 🎭 Deal… and 🤫 Cards don't send the host to an editor it doesn't have.
 const toolsRow = toolsRowIn(player);
 await toolsRow.getByRole('button', { name: '🎭 Deal…' }).click();
 const dealText = await player.getByRole('dialog', { name: 'Deal' }).innerText();
-await toolsRow.getByRole('button', { name: '🤫 Send a card…' }).click();
-const sendText = await player.getByRole('dialog', { name: 'Send a card' }).innerText();
-assert(!/editor/i.test(dealText + sendText), 'the exported file’s 🎭 Deal… and 🤫 Send a card… never mention an editor');
+const sendText = await (await cardsTool(player).openSend()).innerText();
+assert(!/editor/i.test(dealText + sendText), 'the exported file’s 🎭 Deal… and 🤫 Cards never mention an editor');
 await player.close();
 
 assert(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join('; ') : ''));

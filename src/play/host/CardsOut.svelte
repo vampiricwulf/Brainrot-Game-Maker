@@ -1,8 +1,8 @@
 <!--
-  🤫 The cards out now (partner-clues spec §12.2): those sent with 🤫 Send a card… or from a tile's or a Final's panel,
-  each by the label the app gave it ("Card 2 → Ann · ✓ seen"), never what's on it, with ↻ Send again, ↩ Take back and
-  the 📋 copy buttons. In one window this list is on stream: the tools row shows only how many are out, and the list
-  opens only when the host asks for it. With the audience window open, a card from the editor's 🤫 Cards, a tile's or
+  🤫 Cards › Out now, the cards out now (partner-clues spec §12.2): those sent from 🤫 Cards › Send a card or from a
+  tile's or a Final's panel, each by the label the app gave it ("Card 2 → Ann · ✓ seen"), never what's on it, with
+  ↻ Send again, ↩ Take back and the 📋 copy buttons. In one window this list is on stream: 🤫 Cards shows only how many
+  are out, and Out now opens folded, unfolded only when the host asks for it. With the audience window open, a card from the editor's 🤫 Cards, a tile's or
   a Final's also says which it is.
 -->
 <script lang="ts">

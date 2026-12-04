@@ -1623,7 +1623,7 @@
           class:active={tab === 'cards'}
           aria-current={tab === 'cards' ? 'page' : undefined}
           onclick={() => openTab('cards')}
-          title="Private cards made before the show: during play, 🤫 Send a card… sends one to the players you choose, on their phones only, never on stream"
+          title="Private cards made before the show: during play, 🤫 Cards in the tools row sends one to the players you choose, on their phones only, never on stream"
           >🤫 Cards{game.cards?.length ? ` (${game.cards.length})` : ''}</button
         >
         <!-- (Tokens and stats work in every round, but a game needs none: muted, "(optional)", until it has an RPG or board

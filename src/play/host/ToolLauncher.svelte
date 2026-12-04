@@ -1,7 +1,7 @@
 <!--
-  Dice / wheel / roll-off / scoreboard / 🏅 Rank buttons, usable any time (spec §6.6), 🤫 Send a card…, 🎭 Deal…, the cards out
-  and the 🪟 card window (partner-clues spec §11, §12.2, §13.6), and 🔇 Stop sounds while a round intro or the Final's
-  think music may play.
+  Dice / wheel / roll-off / scoreboard / 🏅 Rank buttons, usable any time (spec §6.6), 🤫 Cards (Out now, the cards out,
+  folded, then Send a card), 🎭 Deal… and the 🪟 card window (partner-clues spec §11, §12.2, §13.6), and 🔇 Stop sounds
+  while a round intro or the Final's think music may play.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -61,7 +61,7 @@
      * Final's think music (until its answer).
      */
     onstopsounds?: () => void;
-    /** ↩ Take back a card sent with 🤫 Send a card… or from a tile's panel. */
+    /** ↩ Take back a card sent from 🤫 Cards › Send a card or from a tile's panel. */
     oncardtakeback: (id: string) => void;
     /** A 🎭 deal's cards were taken back (↩ Take the cards back, or a new deal). */
     ondealgone: (cards: SentCard[]) => void;
@@ -70,7 +70,7 @@
     /** The Rank row is open. */
     rankOn?: boolean;
   } = $props();
-  type Menu = 'dice' | 'wheel' | 'rolloff' | 'card' | 'deal' | 'out' | 'win';
+  type Menu = 'dice' | 'wheel' | 'rolloff' | 'cards' | 'deal' | 'win';
   /**
    * The game's and opponents' tokens (🏦 Pot, The Boss: HP), as the show has them, plated or not (so the chip never comes
    * and goes): one 🏦 chip for them all, the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… · 👁 (as a
@@ -99,8 +99,8 @@
   /** Whose cards the 🪟 card window shows (names only). */
   const winName = $derived(cardWindow.open ? session.players.find((p) => p.id === cardWindow.seat)?.name : undefined);
   /**
-   * The 🤫 cards out now (sent with Send a card… or from a tile's panel): the tools row says how many, never what. A 🎭
-   * deal's are under 🎭 Deal….
+   * The 🤫 cards out now (sent from 🤫 Cards › Send a card or from a tile's panel): 🤫 Cards says how many, never what,
+   * and its box lists them in Out now. A 🎭 deal's are under 🎭 Deal….
    */
   const listed = $derived(listedCards(game, session));
   const out = $derived(listed.length);
@@ -109,8 +109,8 @@
   /** The buzzer room's phones get the cards the host sends (else the host copies them, or shows them in 🪟). */
   const cardsOn = $derived(buzzerOn(game.settings) && !!remote.code && remote.status !== 'off' && remote.status !== 'error' && roomHasCards());
   /**
-   * A card out isn't all on the phones (a picture that didn't go up, a phone late for it…): its row in the list is
-   * orange and says what, and so is this button, as nothing else in sight would say so once the send dialog is closed.
+   * A card out isn't all on the phones (a picture that didn't go up, a phone late for it…): its row in Out now is
+   * orange and says what, and so is 🤫 Cards, as nothing else in sight would say so once its box is closed.
    */
   const outWarn = $derived.by(() => {
     if (!out) return false;
@@ -165,7 +165,24 @@
   function toggle(m: Menu, e: MouseEvent): void {
     menu = menu === m ? null : m;
     opener = e.currentTarget as HTMLElement;
+    // (🤫 Cards opens with Out now folded, every time: in one window it says who got each card, so only on a click.)
+    if (menu === 'cards') outOpen = false;
   }
+  /** 🤫 Cards' Out now is unfolded (only while its box is open: it opens folded again). */
+  let outOpen = $state(false);
+  /** 🤫 Cards' box, to find a row of Out now in. */
+  let cardsBox = $state<HTMLElement | null>(null);
+  /** Send a card's "Out now ▴": Out now unfolded, and the card's row (by its label) scrolled into sight. */
+  function showOut(label: string): void {
+    outOpen = true;
+    void tick().then(() => cardsBox?.querySelector(`[data-card-out="${CSS.escape(label)}"]`)?.scrollIntoView({ block: 'nearest' }));
+  }
+  /** What 🤫 Cards' tooltip says: what it's for, or how many are out and what to do. */
+  const cardsTip = $derived(
+    out
+      ? `🤫 Cards · ${out} out: ${outWarn ? '⚠ one isn’t all on the phones: open Out now to see which, and what to do' : 'Out now sends one again or takes it back; Send a card sends another'}`
+      : '🤫 Cards: send a private card to some players’ phones, any time (one of your 🤫 Cards, a tile’s or a Final’s, or a quick one), or show it in a 🪟 card window for one with no phone: only they see it, never on stream',
+  );
   /** A Tab (or Shift+Tab) press is moving the focus now (until the next task), while a menu is open. */
   let tabbing = false;
   /**
@@ -217,8 +234,8 @@
   }
 
   /**
-   * 🪟 The card window for a player (from this click: a popup needs one). From 🤫 Send a card… the dialog stays open, so
-   * the card can go to the window next; from the 🪟 button's own menu, it closes.
+   * 🪟 The card window for a player (from this click: a popup needs one). From 🤫 Cards the box stays open, so the card
+   * can go to the window next; from the 🪟 button's own menu, it closes.
    */
   function cardWindowFor(id: string): void {
     if (!openCardWindow(id)) return void toast(popupBlocked(), 5000);
@@ -422,18 +439,39 @@
       </div>
     {/if}
   </div>
-  <div class="pop" onfocusout={(e) => leave(e, 'card')}>
+  <div class="pop" onfocusout={(e) => leave(e, 'cards')}>
+    <!-- (One button for the cards: what's out, counted, and sending one. Its words go on a narrow window, as 🎭's do:
+         then it reads 🤫 2, orange when a card out isn't all on the phones.) -->
     <button
-      onclick={(e) => toggle('card', e)}
+      class:cardsout={out > 0}
+      class:warn={outWarn}
+      onclick={(e) => toggle('cards', e)}
       aria-haspopup="dialog"
-      aria-expanded={menu === 'card'}
-      title="🤫 Send a card…: a private card on some players’ phones, any time (one of your 🤫 Cards, a tile’s or a Final’s, or a quick one), or a 🪟 card window for one with no phone: only they see it, never on stream"
-      >🤫 <span class="word">Send a card…</span></button
+      aria-expanded={menu === 'cards'}
+      data-cards-tool
+      data-cards-out-count={out}
+      title={cardsTip}
+      >🤫 <span class="word">{out ? 'Cards · ' : 'Cards'}</span>{#if out}{out}<span class="word">{' out'}</span>{/if}</button
     >
-    {#if menu === 'card'}
-      <!-- (Its Lasts and 📤 Send pinned at its foot, the card window's picker above them: see CardSend.) -->
-      <div class="menu wide" role="dialog" aria-label="Send a card" use:anchored={at} use:scrollMore>
-        <CardSend {game} {session} {dual} pinned>
+    {#if menu === 'cards'}
+      <!-- Out now (the cards out, folded: in one window it says who got each card), then Send a card, its Lasts and
+           📤 Send pinned at the box's foot, the card window's picker above them (see CardSend). -->
+      <div class="menu wide" role="dialog" aria-label="Cards" use:anchored={at} use:scrollMore bind:this={cardsBox}>
+        {#if out}
+          <button
+            class="small ghost fold"
+            class:warn={outWarn}
+            data-out-now
+            aria-expanded={outOpen}
+            title={outOpen ? 'Fold the cards out away' : 'The cards out now: who got each one (never what’s on it), ↻ Send again, ↩ Take back'}
+            onclick={() => (outOpen = !outOpen)}>{outOpen ? '▾' : '▸'} Out now ({out}){outWarn ? ' ⚠' : ''}</button
+          >
+          {#if outOpen}<CardsOut {game} {session} {dual} ontakeback={oncardtakeback} />{/if}
+        {:else}
+          <div class="muted small" data-out-none>Nothing out now</div>
+        {/if}
+        <div class="head">Send a card</div>
+        <CardSend {game} {session} {dual} pinned onshowout={showOut}>
           {#snippet more()}<div class="winpick">{@render winPick()}</div>{/snippet}
         </CardSend>
       </div>
@@ -441,7 +479,7 @@
   </div>
   <div class="pop" onfocusout={(e) => leave(e, 'deal')}>
     <!-- (Its name is cut short to keep the row's room: the tooltip says it whole. The words go on a narrow window, as
-         the cards out's do: then the outline, orange when a phone missed it, says there's a deal.) -->
+         🤫 Cards' do: then the outline, orange when a phone missed it, says there's a deal.) -->
     <button
       onclick={(e) => toggle('deal', e)}
       aria-haspopup="dialog"
@@ -463,26 +501,7 @@
       </div>
     {/if}
   </div>
-  {#if out || menu === 'out'}
-    <div class="pop" onfocusout={(e) => leave(e, 'out')}>
-      <button
-        class="cardsout"
-        class:warn={outWarn}
-        onclick={(e) => toggle('out', e)}
-        aria-haspopup="dialog"
-        aria-expanded={menu === 'out'}
-        data-cards-out-count={out}
-        title={`🤫 ${out} card${out === 1 ? '' : 's'} out: ${outWarn ? '⚠ one isn’t all on the phones: open the list to see which, and what to do' : 'send one again, take it back'}`}
-        >🤫 {out} <span class="word">card{out === 1 ? '' : 's'} out</span></button
-      >
-      {#if menu === 'out'}
-        <div class="menu wide" role="dialog" aria-label="Cards out" use:anchored={at}>
-          <CardsOut {game} {session} {dual} ontakeback={oncardtakeback} />
-        </div>
-      {/if}
-    </div>
-  {/if}
-  <!-- (Its own button only while it's open, saying whose cards it shows: it's opened from 🤫 Send a card….) -->
+  <!-- (Its own button only while it's open, saying whose cards it shows: it's opened from 🤫 Cards.) -->
   {#if winName || menu === 'win'}
     <div class="pop" onfocusout={(e) => leave(e, 'win')}>
       <button
@@ -490,7 +509,7 @@
         aria-haspopup="dialog"
         aria-expanded={menu === 'win'}
         class="on"
-        title="The card window: show another player’s cards, or close it">🪟 {winName ? `Cards: ${winName}` : 'Card window'}</button
+        title="The card window: show another player’s cards, or close it">🪟 {winName ? `Card window: ${winName}` : 'Card window'}</button
       >
       {#if menu === 'win'}
         <div class="menu" role="dialog" aria-label="Card window" use:anchored={at}>
@@ -598,10 +617,9 @@
       white-space: nowrap;
     }
   }
-  /* (And up to 1280px wide 🔇 Stop sounds as 🔇 and the cards out as 🤫 2: they come and go beside 🤫 Send a card… and
-     🎭 Deal… in full.) */
+  /* (And up to 1280px wide 🔇 Stop sounds as 🔇 and a deal's state as 🎭: they come and go beside 🤫 Cards in full.) */
   @media (max-width: 1280px) {
-    .tl :is(.stop, .cardsout, .dealt) .word {
+    .tl :is(.stop, .dealt) .word {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -610,20 +628,9 @@
       white-space: nowrap;
     }
   }
-  /* (Two at once, of the round intro's music still on, cards out and a deal on the table: 🔇, 🤫 2 and 🎭 up to 1520px
-     wide; all three up to 1760px.) */
+  /* (Both at once, the round intro's music still on and a deal on the table: 🔇 and 🎭 up to 1520px wide.) */
   @media (max-width: 1520px) {
-    .tl:is(:has(.stop):has(.cardsout), :has(.stop):has(.dealt), :has(.cardsout):has(.dealt)) :is(.stop, .cardsout, .dealt) .word {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  }
-  @media (max-width: 1760px) {
-    .tl:has(.stop):has(.cardsout):has(.dealt) :is(.stop, .cardsout, .dealt) .word {
+    .tl:has(.stop):has(.dealt) :is(.stop, .dealt) .word {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -717,6 +724,18 @@
   .custom > button {
     align-self: stretch;
   }
+  /* Out now's fold: a line of the box, not a button among its others. */
+  .fold {
+    align-self: flex-start;
+    font-weight: 700;
+  }
+  .head {
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0.8;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
   .winpick {
     display: flex;
     flex-direction: column;
@@ -736,6 +755,7 @@
     outline: 1px solid var(--accent);
   }
   .cardsout.warn,
+  .fold.warn,
   .dealt.warn {
     border-color: var(--warn);
     color: var(--warn);

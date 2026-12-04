@@ -122,6 +122,11 @@ selectors inside `page.evaluate()` stay as classes, though inside one the hook w
 hook is worth it only for a part many tests find; for the rest, a role, label or text (`getByRole`, `getByText`) is
 better than a class.
 
+The tools row's 🤫 Cards has a helper of its own, `cardsTool(page)`: its `button` (`[data-cards-tool]`, the count in
+`data-cards-out-count`), its `dialog` (named Cards), `openSend()` (opens the box if it's shut, and returns it) and
+`openOutNow()` (opens it and unfolds Out now, and returns the list, `[data-cards-out]`). Both open only what's shut: a
+second click on the button would close the box.
+
 Type-checking: `npm run check:e2e` (CI and `npm run gate` run it) checks every e2e file that starts with `// @ts-check` against `helpers.mjs`'s
 JSDoc types and Playwright's (not strict; `tests/e2e/window.d.ts` allows the tests' own `window.__…` hooks). Inside a
 `page.evaluate()` callback an element is a plain `Element`, so a property of one kind of element needs a JSDoc cast,

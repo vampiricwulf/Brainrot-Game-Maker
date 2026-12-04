@@ -18,10 +18,10 @@
 // 1366×768, 1200×720, 1024×768 and 960×900, and a long Final name) the stage keeps one size from the board to a clue and
 // with a player picked (the chips where they were on the board, each one's ✔ / ✘ at least 36×32 px and 6–8 px apart) (on a $1,000 clue too: a long name is cut short on ＋ Award and − Deduct, never the amount), and
 // through a 🤝 partner clue from PARTNER UP! (the wheel, 📤 Hand out the cards) to ✔ Got it, its ✔ / ✘ in sight (the wheel's own
-// bar too, and the players' chips where they fit), up to 1240px wide 🤫 Send a card… and 🎭 Deal… show as 🤫 and 🎭
+// bar too, and the players' chips where they fit), up to 1240px wide 🤫 Cards and 🎭 Deal… show as 🤫 and 🎭
 // (named in full), 🔊 Sound opens in the host panel, and every Final wager box is in sight (the Final's own 🤫 cards
 // under them: below the panel's foot, 🤫 1 card ↓ in the step's sticky row goes to them). A three-round game keeps the
-// stage one size from the board to a clue with 🔇 Stop sounds (the round intro's music), a card out, both or neither on
+// stage one size from the board to a clue with 🔇 Stop sounds (the round intro's music), a card out (🤫 Cards · 1 out, never a button more), both or neither on
 // the board's tools row, in both its board rounds (the second's ▶ is a long Final name, cut short and named in full),
 // from 960 to 1366px wide; at 1920 they keep their words. At 1366 and 1024px wide the crowded game's stage keeps the
 // board's size through a Daily Double's splash and slides, a clue with two sounds on its slide and one with two slides,
@@ -48,6 +48,7 @@ import { pathToFileURL } from 'node:url';
 import {
   openMenu,
   appFile,
+  cardsTool,
   boxHasAction,
   confirmStrip,
   flowIs,
@@ -1152,8 +1153,8 @@ try {
   // player picked (a $200 clue, then a $1,000 one), and through a 🤝 partner clue from PARTNER UP! (the wheel, the
   // question and its 📤 Hand out the cards list) to ✔ Got it, with the wheel's bar (✎ Edit wheel…), ✔ Got it / ✘ Missed, the
   // main button and the players' chips in sight; 🔊 Sound opens in the host panel (not over the stage), and every Final
-  // wager box is in sight. (A long Final name, so the board's tools row holds a wide ▶ beside 🤫 Send a card… and
-  // 🎭 Deal…: it still fits on one line, as in a clue.)
+  // wager box is in sight. (A long Final name, so the board's tools row holds a wide ▶ beside 🤫 Cards and 🎭 Deal…: it
+  // still fits on one line, as in a clue.)
   section('A crowded single window');
   /** A second of tone, as a WAV file. */
   const tone = () => {
@@ -1274,11 +1275,11 @@ try {
     const chipsOnBoard = await chipRects();
     if (w <= 1240) {
       const widths = await Promise.all(
-        ['🤫 Send a card…', '🎭 Deal…'].map(async (name) => Math.round((await hostPanelIn(p4).getByRole('button', { name, exact: true }).boundingBox()).width)),
+        ['🤫 Cards', '🎭 Deal…'].map(async (name) => Math.round((await hostPanelIn(p4).getByRole('button', { name, exact: true }).boundingBox()).width)),
       );
       assert(
         widths.every((x) => x < 60),
-        `${w}×${h}: 🤫 Send a card… and 🎭 Deal… show as 🤫 and 🎭, still named in full (${widths.join(' / ')}px wide)`,
+        `${w}×${h}: 🤫 Cards and 🎭 Deal… show as 🤫 and 🎭, still named in full (${widths.join(' / ')}px wide)`,
       );
     }
     for (const value of ['$200', '$1,000']) {
@@ -2534,10 +2535,11 @@ try {
     await ctx.close();
   }
 
-  // 🔇 Stop sounds (the round intro's music goes on over the board until a tile opens) and the cards out come and go on
-  // the board's tools row: with either, both or neither there, a three-round game (Go to round, a long Final name in its
-  // list and on the second round's ▶) keeps the stage one size from the board to a clue, all still named in full.
-  section('🔇 Stop sounds and cards out on the board');
+  // 🔇 Stop sounds (the round intro's music goes on over the board until a tile opens) comes and goes on the board's tools
+  // row, and a card out makes 🤫 Cards read 🤫 Cards · 1 out (never a button more): with either, both or neither, a
+  // three-round game (Go to round, a long Final name in its list and on the second round's ▶) keeps the stage one size
+  // from the board to a clue, all still named in full.
+  section('🔇 Stop sounds and 🤫 Cards on the board');
   // (A second of tone: the intro's own file, so 🔇 Stop sounds shows.)
   const intro = tone();
   const board2 = {
@@ -2587,7 +2589,8 @@ try {
     await boardIn(stageBoxIn(p5)).locator('.tile:not([disabled])').first().waitFor();
     const tools = toolsRowIn(p5);
     const stop = tools.getByRole('button', { name: '🔇 Stop sounds', exact: true });
-    const cardsOut = tools.locator('[data-cards-out-count]');
+    const ct = cardsTool(p5);
+    const buttons = () => tools.getByRole('button').count();
     const stageH = async () => Math.round((await stageBoxIn(p5).boundingBox()).height);
     // Jeopardy!, then Double Jeopardy!, whose ▶ is the Final's long name (cut short on the button, in full in its
     // tooltip and read out in full).
@@ -2598,9 +2601,9 @@ try {
       const at = `${w}×${h}, ${round}`;
       await stop.waitFor();
       const onBoard = { '🔇': await stageH() };
-      // A card out: no phones here, so to Annabelle's 🪟 card window (from 🤫 Send a card…), then that window closed.
-      await tools.getByRole('button', { name: '🤫 Send a card…', exact: true }).click();
-      const send = p5.getByRole('dialog', { name: 'Send a card' });
+      const nNone = await buttons();
+      // A card out: no phones here, so to Annabelle's 🪟 card window (from 🤫 Cards), then that window closed.
+      const send = await ct.openSend();
       const [cardWin] = await Promise.all([p5.waitForEvent('popup'), send.getByRole('button', { name: 'Card window for Annabelle' }).click()]);
       await send.getByRole('button', { name: 'Annabelle', exact: true }).click();
       await send.getByRole('textbox', { name: 'The card’s words' }).fill('A secret');
@@ -2618,16 +2621,18 @@ try {
       await tools.locator('[data-cards-out-count="1"]').waitFor();
       await p5.keyboard.press('Escape');
       await send.waitFor({ state: 'detached' });
-      await tools.getByRole('button', { name: '🪟 Cards: Annabelle' }).click();
+      await tools.getByRole('button', { name: '🪟 Card window: Annabelle' }).click();
       await p5.getByRole('dialog', { name: 'Card window' }).getByRole('button', { name: '✕ Close the card window' }).click();
       await tools.locator('[data-card-window-warn]').waitFor({ state: 'detached' });
       onBoard['🔇 and 🤫 1'] = await stageH();
+      const nOut = await buttons();
+      assert(nOut === nNone, `${at}: a card out adds no button to the tools row (${nNone} buttons, then ${nOut})`);
       const named = await Promise.all(
-        ['🔇 Stop sounds', '🤫 1 card out', '◀ Previous round', next].map((name) => tools.getByRole('button', { name, exact: true }).count()),
+        ['🔇 Stop sounds', '🤫 Cards · 1 out', '◀ Previous round', next].map((name) => tools.getByRole('button', { name, exact: true }).count()),
       );
       assert(
         named.every((c) => c === 1),
-        `${at}: with both there, 🔇 Stop sounds, the cards out, ◀ Previous round and ${next} are still named in full`,
+        `${at}: with both there, 🔇 Stop sounds, 🤫 Cards · 1 out, ◀ Previous round and ${next} are still named in full`,
       );
       if (round === 'Double Jeopardy!') {
         const tip = await tools.getByRole('button', { name: next, exact: true }).getAttribute('title');
@@ -2636,27 +2641,24 @@ try {
       if (w > 1520) {
         // A wide window has room for their words, both there or not.
         const widths = await Promise.all(
-          ['🔇 Stop sounds', '🤫 1 card out', '◀ Previous round'].map(async (name) =>
+          ['🔇 Stop sounds', '🤫 Cards · 1 out', '◀ Previous round'].map(async (name) =>
             Math.round((await tools.getByRole('button', { name, exact: true }).boundingBox()).width),
           ),
         );
         assert(
           widths.every((x) => x > 80),
-          `${at}: with both there, 🔇 Stop sounds, the cards out and ◀ Previous round keep their words (${widths.join(' / ')}px wide)`,
+          `${at}: with both there, 🔇 Stop sounds, 🤫 Cards · 1 out and ◀ Previous round keep their words (${widths.join(' / ')}px wide)`,
         );
       }
       await stop.click();
       await stop.waitFor({ state: 'detached' });
       onBoard['🤫 1'] = await stageH();
-      // The card taken back: neither on the row.
-      await cardsOut.click();
-      await p5
-        .getByRole('dialog', { name: 'Cards out' })
-        .getByRole('button', { name: /^Take .+ back$/ })
-        .click();
+      // The card taken back: 🤫 Cards with no count, and no 🔇.
+      await (await ct.openOutNow()).getByRole('button', { name: /^Take .+ back$/ }).click();
       await tools.locator('[data-cards-out-count="0"]').waitFor();
       await p5.keyboard.press('Escape');
-      await cardsOut.waitFor({ state: 'detached' });
+      await ct.dialog.waitFor({ state: 'detached' });
+      assert((await tools.getByRole('button', { name: '🤫 Cards', exact: true }).count()) === 1, `${at}: the card taken back, 🤫 Cards stays, with no count`);
       onBoard['neither'] = await stageH();
       await boardIn(stageBoxIn(p5)).locator('.tile:not([disabled])').first().click();
       await p5.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));

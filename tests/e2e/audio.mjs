@@ -1032,7 +1032,7 @@ try {
   }
 
   // ---------- 7. 🔇 Stop sounds stops a round intro that goes on (an RPG or slides round has no tile to stop it) ----------
-  // (Up to 1280px wide it shows as 🔇, beside 🤫 Send a card… in full, so the board's tools row keeps one line.)
+  // (Up to 1280px wide it shows as 🔇, beside 🤫 Cards in full, so the board's tools row keeps one line.)
   {
     const context = await browser.newContext({ viewport: { width: 1260, height: 720 } });
     const page = watch(await context.newPage(), 'stop sounds');
@@ -1042,18 +1042,15 @@ try {
     const stop = page.getByRole('button', { name: '🔇 Stop sounds' });
     await stop.waitFor();
     const widths = await Promise.all(
-      [stop, page.getByRole('button', { name: '🤫 Send a card…', exact: true })].map(async (b) => Math.round((await b.boundingBox()).width)),
+      [stop, page.getByRole('button', { name: '🤫 Cards', exact: true })].map(async (b) => Math.round((await b.boundingBox()).width)),
     );
-    assert(
-      widths[0] < 60 && widths[1] > 100,
-      `1260px wide: 🔇 Stop sounds shows as 🔇 (still named in full), 🤫 Send a card… in full (${widths.join(' / ')}px wide)`,
-    );
+    assert(widths[0] < 60 && widths[1] > 60, `1260px wide: 🔇 Stop sounds shows as 🔇 (still named in full), 🤫 Cards in full (${widths.join(' / ')}px wide)`);
     // (Shown as 🔇 or 🎭 alone, a tools button's tooltip still starts with its name.)
     const tips = await Promise.all(
-      ['🔇 Stop sounds', '🤫 Send a card…', '🎭 Deal…'].map((name) => hostPanelIn(page).getByRole('button', { name, exact: true }).getAttribute('title')),
+      ['🔇 Stop sounds', '🤫 Cards', '🎭 Deal…'].map((name) => hostPanelIn(page).getByRole('button', { name, exact: true }).getAttribute('title')),
     );
     assert(
-      tips.every((t, i) => t.startsWith(['🔇 Stop sounds (Shift+M): ', '🤫 Send a card…: ', '🎭 Deal…: '][i])),
+      tips.every((t, i) => t.startsWith(['🔇 Stop sounds (Shift+M): ', '🤫 Cards: ', '🎭 Deal…: '][i])),
       `the tools row’s tooltips name each button first (${tips.join(' | ')})`,
     );
     await stop.click();
