@@ -12,7 +12,7 @@
 import { describeAction as actionWords } from '../../lib/actions';
 import { currentPlayer, HOP_MS, spaceById, spaceShown, waysOn } from '../../lib/boardgame';
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
-import { overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
+import { leftText, overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { pickOf, rightChoice, usableChoices } from '../../lib/choices';
 import { formatPoints, isBoard, isBoardGame, roundName, type Action, type Game, type Id, type Player, type Session } from '../../lib/model';
 import { cardDone, draftDeltas, scoreCards, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
@@ -900,7 +900,7 @@ function finalClockItems(c: GoCtx): LeftItem[] {
     {
       id: 'clock',
       kind: 'first',
-      text: `The countdown is still running (${t.left} s left).`,
+      text: `The countdown is still running (${leftText(t.left)} left).`,
       anyway: FLOW.reveal.anyway,
       quick: [
         { label: '⏱️ Let it run', enter: true, then: 'close', run: () => {}, after: `The countdown runs… then ${FLOW.reveal.label}${keyNote('N')}` },
@@ -1379,7 +1379,7 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
       id: 'playing',
       kind: 'first',
       text: p.clock
-        ? `${pair} ${one ? 'is' : 'are'} still playing (${p.clock.left} s left).`
+        ? `${pair} ${one ? 'is' : 'are'} still playing (${leftText(p.clock.left)} left).`
         : p.rivals && !p.rivalWon
           ? `Not judged yet: who got it?`
           : `Not judged yet: did ${pair} get it?`,

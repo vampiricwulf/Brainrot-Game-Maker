@@ -333,6 +333,12 @@ export function clockText(seconds: number): string {
   return s < 60 ? String(s) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Time left in words, as the check says it beside the clock: "23 s", then m:ss past a minute ("4:59"), as the clock reads. */
+export function leftText(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return s < 60 ? `${s} s` : clockText(s);
+}
+
 export function timerRemaining(t: TimerState, now = Date.now()): number {
   const run = t.startedAt === null ? 0 : (now - t.startedAt) / 1000;
   return Math.max(0, t.total - t.elapsed - run);
