@@ -201,6 +201,7 @@
     raceGuesses,
     roomCardsFull,
     teamsOn,
+    buzzedAgain,
     buzzKey,
     lockAnswers,
     tiebreakOut,
@@ -2003,14 +2004,15 @@
 
   /**
    * Why the tiebreaker's ✘ Wrong (a 0 mark, `tb:<tbAt>`) can't go on these players: one not tied for first, one marked
-   * wrong already, or its winner (another's 🏆 changes that). '' when it can.
+   * wrong already (unless they buzzed in again once U opened the buzzers after everyone missed: buzzedAgain), or its
+   * winner (another's 🏆 changes that). '' when it can.
    */
   function tbMissWhy(ids: string[]): string {
     const tied = tiedForFirst(session).map((p) => p.id);
     const out = ids.find((id) => !tied.includes(id));
     if (out) return `${playerName(session, out)} isn’t tied for first`;
     const marks = clueMarks(session, tbTag(session), session.tbAt ?? 0);
-    const again = ids.find((id) => marks[id] && !marks[id].right);
+    const again = ids.find((id) => marks[id] && !marks[id].right && !(buzzing && buzzedAgain(buzz, id)));
     if (again) return `${playerName(session, again)} is marked wrong already (Ctrl+Z takes it back)`;
     const won = session.tiebreakClue && tiebreakHolds(session, tied) ? ids.find((id) => id === session.rollOffWinner) : undefined;
     if (won) return `${playerName(session, won)} won the tiebreaker: another player’s 🏆 changes it`;

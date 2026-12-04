@@ -297,6 +297,15 @@ export function buzzMissed(b: BuzzState, id: Id, players: Id[], queue: QueuedId[
   return buzzArm({ ...b, answering: null, lockedOut }, players);
 }
 
+/**
+ * Player `id` is answering on the buzzers and isn't locked out: they buzzed in on this opening (after a miss, only once
+ * the buzzers opened again for them, U after everyone missed), so a ✘ is a new answer to judge, not the old one again.
+ * (One the host picked by hand after a miss stays locked out: not this.)
+ */
+export function buzzedAgain(b: BuzzState | null | undefined, id: Id): boolean {
+  return !!b && b.phase === 'answering' && b.answering === id && !b.lockedOut.includes(id);
+}
+
 /** Answered right: the buzzers close for this clue (0 opens them again). */
 export function buzzDone(b: BuzzState): BuzzState {
   return { phase: 'closed', armId: b.armId, answering: null, lockedOut: [...b.lockedOut], done: true, doneBy: b.answering, ...keepPass(b) };

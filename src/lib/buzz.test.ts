@@ -77,6 +77,7 @@ import {
   whoBuzzed,
   practiceLine,
   practiceRows,
+  buzzedAgain,
   buzzKey,
   lockAnswers,
   tiebreakOut,
@@ -702,6 +703,27 @@ describe('hostState (what the buzzer room is told)', () => {
     applyScore(session, game, ['a', 'b'], 200, 'x');
     startTiebreaker(session);
     expect(buzzKey(session)).toBe('tb');
+  });
+
+  it('the tiebreaker: a tied player who buzzes in again once U opened the buzzers after everyone missed answers anew', () => {
+    // Ann and Bo tied, Cy not (locked out from the start).
+    let b = buzzClueOpened(newBuzz(0), true, 1, ['c']);
+    b = buzzTake(b, 'a')!;
+    expect(buzzedAgain(b, 'a')).toBe(true);
+    // Ann misses (locked out), then Bo buzzes and misses: nobody left, the buzzers close.
+    b = buzzMissed(b, 'a', P);
+    expect(buzzedAgain(b, 'a')).toBe(false);
+    b = buzzMissed(buzzTake(b, 'b')!, 'b', P);
+    expect(b.phase).toBe('closed');
+    // Picked by hand now, Ann is still out: a ✘ on her is the old answer again.
+    expect(buzzedAgain(buzzTake(b, 'a', true), 'a')).toBe(false);
+    // U opens them again for the tied (Play's stealArm): Ann buzzes in, a new answer; her miss passes the buzz to Bo.
+    b = buzzTake(buzzArm({ ...b, answering: null, lockedOut: ['c'] }, P), 'a')!;
+    expect(buzzedAgain(b, 'a')).toBe(true);
+    expect(buzzedAgain(b, 'b')).toBe(false);
+    b = buzzMissed(b, 'a', P, ['b']);
+    expect(b).toMatchObject({ phase: 'answering', answering: 'b', lockedOut: ['c', 'a'] });
+    expect(buzzedAgain(b, 'b')).toBe(true);
   });
 
   it('the tiebreaker: a tied player marked ✘ has a result of its kind, and its winner “won” it', () => {

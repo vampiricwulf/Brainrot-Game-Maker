@@ -111,7 +111,7 @@
   import { app, hint, toast } from '../lib/app.svelte';
   import { dropMenu } from '../lib/menustate.svelte';
   import { buzzerOn, remote, roomHasCards, roomMembers } from '../lib/remote.svelte';
-  import { answerRoundId, buzzAnswerUp, teamsOn, tiebreakerRoundId, tiebreakOut } from '../lib/buzz';
+  import { answerRoundId, buzzAnswerUp, buzzedAgain, teamsOn, tiebreakerRoundId, tiebreakOut } from '../lib/buzz';
   import { usableChoices } from '../lib/choices';
   import { clockFits as fitsClock } from './host/clock';
   import { scoresWindow } from '../lib/sync.svelte';
@@ -1989,14 +1989,16 @@
               {:else if tbChip(p.id)}
                 <!-- (The tiebreaker: ✘ only, a wrong answer with no points; who won is the Who won? row's 🏆.) -->
                 {@const won = tbWinner?.id === p.id}
+                <!-- (Marked wrong already: not again, unless they buzzed in again once U opened the buzzers for the tied.) -->
+                {@const missed = marks[p.id]?.right === false && !(buzzing && buzzedAgain(buzz, p.id))}
                 <button
                   class="small quick wrong"
                   onclick={() => (onwrong(p.id), judged())}
-                  disabled={marks[p.id]?.right === false || won}
+                  disabled={missed || won}
                   aria-label="Wrong: {p.name} (no points)"
                   title={won
                     ? `${p.name} won the tiebreaker (another player’s 🏆 changes it)`
-                    : marks[p.id]?.right === false
+                    : missed
                       ? `${p.name} is marked wrong on the tiebreaker (Ctrl+Z takes it back)`
                       : `Wrong: ${p.name}, no points (Shift+Enter)`}>✘</button
                 >
