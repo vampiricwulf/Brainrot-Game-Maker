@@ -251,7 +251,7 @@
   import StartsSecretNote from '../editor/StartsSecretNote.svelte';
   import { ownStartsSet } from './roster';
   import { playerFields, settleGains } from '../lib/toolset';
-  import { liveGame, maskedTokenLabel, tokenHeading, tokenOf } from '../lib/tokens';
+  import { liveGame, tokenOf } from '../lib/tokens';
   import { panelViewer, statWhere } from '../lib/visibility';
   import { lockSeatsHint } from '../lib/phonesheet';
   import GameRules from './GameRules.svelte';
@@ -271,7 +271,7 @@
   import { notJoined, waitingFor } from './phonewords';
   import { keptScores, savedWhen } from './keptgame';
   import { stageWords } from './stagewords';
-  import ScoreLog, { type LogTab } from './ScoreLog.svelte';
+  import ScoreLog from './ScoreLog.svelte';
   import HostInfo from './HostInfo.svelte';
   import AudioHelp from './AudioHelp.svelte';
   import SoundWarnings from './host/SoundWarnings.svelte';
@@ -280,7 +280,6 @@
   import { watchSinks } from '../lib/audioout.svelte';
   import {
     closedClue,
-    counterName,
     finalNextStep,
     logged,
     reopenClue,
@@ -307,7 +306,6 @@
   import {
     addLive,
     bigObject,
-    counterMenu,
     droppedFile,
     dropHere,
     everythingOn,
@@ -324,14 +322,16 @@
     selectionWords,
     sendPlayers,
     START_FIRST,
-    setStatNow,
     staysWords,
     stepParty,
     toggleMap,
+    tokenMenu,
+    tokenQuestion,
     type AvatarDrop,
     type BandPick,
     type RpgAsk,
     type StagePoint,
+    type TokenAskReq,
   } from './rpg/hostops';
   import { dropMenu, isMenuKey, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
@@ -354,7 +354,7 @@
     sideTool,
   } from './boardgame/bgops';
   import { boardEdit, editAt, setEditing } from './boardgame/boardedit.svelte';
-  import { partnerUpVerbs, playerMenu, revealVerbs, spendQuestion, type SeatPhone } from './playermenu';
+  import { partnerUpVerbs, playerMenu, revealVerbs, type SeatPhone } from './playermenu';
   import { makeUp, passUp, rollUp, type UpHost } from './whosup';
   import { padMove } from './numpad';
   import PlayerCard, { playerCards } from './rpg/PlayerCard.svelte';
@@ -366,7 +366,7 @@
   import { stockAsk } from './host/shopask.svelte';
   import { SLIDE_H, SLIDE_W } from '../lib/model';
   import { clone } from '../lib/ops';
-  import type { ActionEvent, Clue, ClueCard, Dir8, FinalRound, Game, ScoreEvent, Session } from '../lib/model';
+  import type { ActionEvent, Clue, ClueCard, Dir8, FinalRound, Game, ScoreEvent, Session, StatField } from '../lib/model';
   import type { Pop } from '../lib/live';
   import { CLICK, CLICK_AGAIN_MS, stageClick, type Click, type ClickAct, type ClickNow } from '../lib/stageclick';
   import {
@@ -557,8 +557,8 @@
     app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: id };
     announce(`${playerName(session, id)}’s sheet on screen`);
   }
-  /** The 📜 Log's tab (L opens the one used last, 🕘 History to begin with). */
-  let logTab = $state<LogTab>('history');
+  /** The 📜 Log's "Only scores" tick (L opens it as it was left; right-clicking ↶ Undo or ↷ Redo, the whole list). */
+  let logScoresOnly = $state(false);
   let showPlayers = $state(false);
   /**
    * The round being played, for ⚖ Rules mid-game: its own rules at the top of the window, and the game's it sets
@@ -4423,8 +4423,7 @@
         sendTo: (players, label) => ((hideControls = false), (rpgMapSend = { players, label }), (rpgMap = true)),
         openCard: (who) => ((hideControls = false), openCards(who)),
         nextPicker: nextPickerNow,
-        setStat: (who, fieldId) => ((hideControls = false), (statAsk = { field: fieldId, player: who })),
-        askSpend: (who, fieldId) => ((hideControls = false), (statAsk = null), (spendAsk = { field: fieldId, player: who })),
+        askToken,
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
@@ -4473,53 +4472,67 @@
       letBack: !on && roomCanFree() && Date.now() - (remote.kicked[id] ?? -Infinity) < KICK_BLOCK_MS,
       free: () => kickPhone(id, true),
       letIn: () => kickPhone(id, true),
-      kick: () => ((hideControls = false), (partners.keepAsk = null), (spendAsk = null), (kickAsk = id)),
+      kick: () => ((hideControls = false), (partners.keepAsk = null), (tokenAsk = null), (kickAsk = id)),
     };
   }
   /**
-   * ✎ Set… a token (a game plate's menu, the tools row's 🏦 chip, a player's menu): its new value, asked in the panel's
-   * strip (`player`: whose, left out for a game's or opponent's; null: not asking). In one window a 🔒 one is "🔒 Token 2".
+   * A token menu's question, asked in the panel's strip (hostops.ts tokenQuestion): ✎ Set… a token (a plate's token chip
+   * or card stat, a game plate, the tools row's 🏦 chip, a player's menu; `player` GAME_OWNER for a game's or an
+   * opponent's), how many to give or drop, or moving a one-of-a-kind token from whoever holds it (null: not asking). In
+   * one window a 🔒 one is "🔒 Token 2". One question at a time in the strip: asking puts a ⛔ Kick question away, and a
+   * tile's keep question or a take-back asked since puts this one away.
    */
-  let statAsk = $state<{ field: string; player?: string } | null>(null);
-  const statQuestion = $derived.by<HostAsk | null>(() => {
-    const f = statAsk ? tokenOf(game, session, statAsk.field) : undefined;
-    const who = statAsk?.player ? session.players.find((p) => p.id === statAsk?.player) : undefined;
-    if (!f || (statAsk?.player && !who)) return null;
-    const nm = maskedTokenLabel(liveGame(game, session), f, panelViewer(!dual), who ? tokenHeading(f) : counterName(f), who?.id);
+  let tokenAsk = $state<TokenAskReq | null>(null);
+  function askToken(req: TokenAskReq): void {
+    hideControls = false;
+    kickAsk = null;
+    tokenAsk = req;
+  }
+  $effect(() => {
+    if (partners.keepAsk) untrack(() => (tokenAsk = null));
+  });
+  $effect(() => {
+    if (takeBackAsk) untrack(() => (tokenAsk = null));
+  });
+  const tokenQuestionAsked = $derived.by<HostAsk | null>(() => {
+    const q = tokenAsk ? tokenQuestion(game, session, tokenAsk, { viewer: panelViewer(!dual), oneWindow: !dual, home: 'strip' }) : null;
+    if (!q) return null;
     return {
-      text: who ? `${who.name}’s new ${nm}:` : `${nm}’s new value:`,
-      field: who ? `${who.name}’s ${nm}` : nm,
-      // (Not the value it has: in one window the panel is on stream, and this box is for the new one.)
-      ok: '✎ Set',
+      text: q.text,
+      field: q.field,
+      number: q.number,
+      value: q.value,
+      ok: q.ok,
       onok: (v) => {
-        statAsk = null;
-        const said = v.trim() && Number.isFinite(Number(v)) ? setStatNow(game, session, who?.id ?? GAME_OWNER, f, Number(v), panelViewer(!dual)) : null;
-        if (said) toast(said);
+        tokenAsk = null;
+        const said = q.onok(v);
+        if (said) toast(said, 3000);
       },
-      oncancel: () => (statAsk = null),
+      oncancel: () => (tokenAsk = null),
     };
   });
+  /** The one token menu (hostops.ts tokenMenu) for player `who`'s token (GAME_OWNER: a game's), asking in the strip. */
+  const tokenMenuFor = (f: StatField, who: string): MenuEntry[] =>
+    tokenMenu(game, session, f, who, {
+      viewer: panelViewer(!dual),
+      oneWindow: !dual,
+      home: 'strip',
+      pos: who !== GAME_OWNER && !!rpgNow(game, session).st?.positions[who],
+      selected,
+      ask: askToken,
+    });
   /**
-   * ▶ Spend or use 🔒 Token 1 from a player's menu (one window): asked first in the panel's strip, as its chip's menu
-   * asks, so one that does nothing is never spent without a question (null: not asking).
+   * A token on a player's score plate, or on their card on the stats strip, right-clicked: its token menu (not the
+   * player's), asking in the strip. Null when it's no token of a player there.
    */
-  let spendAsk = $state<{ field: string; player: string } | null>(null);
-  // (One question at a time in the strip: a ✎ Set…, a tile's keep question or a take-back asked since puts this one away,
-  // each by its own effect, so one still waiting never puts away a spend asked after it. ⛔ Kick puts it away itself.)
-  $effect(() => {
-    if (statAsk) untrack(() => (spendAsk = null));
-  });
-  $effect(() => {
-    if (partners.keepAsk) untrack(() => (spendAsk = null));
-  });
-  $effect(() => {
-    if (takeBackAsk) untrack(() => (spendAsk = null));
-  });
-  const spendAskQuestion = $derived.by<HostAsk | null>(() => {
-    const q = spendAsk ? spendQuestion({ game, session, selected, oneWindow: !dual }, spendAsk.player, spendAsk.field) : null;
-    if (!q) return null;
-    return { text: q.text, ok: q.ok, onok: () => ((spendAsk = null), q.onok()), oncancel: () => (spendAsk = null) };
-  });
+  function tokenMenuAt(t: Element | null): MenuEntry[] | null {
+    const el = t?.closest<HTMLElement>('[data-token]');
+    const who = el?.closest<HTMLElement>('[data-player-id]')?.dataset.playerId;
+    const f = el?.dataset.token ? tokenOf(game, session, el.dataset.token) : undefined;
+    if (!f || !who || !session.players.some((p) => p.id === who)) return null;
+    const items = tokenMenuFor(f, who);
+    return items.length ? items : null;
+  }
   /** ⛔ Kick from phone asked from a player's menu: it asks first, in the panel's strip (null: not asking). */
   let kickAsk = $state<string | null>(null);
   // (One question at a time in the strip: putting a tile back asked since puts this one away.)
@@ -5066,7 +5079,7 @@
       heading = `🖼️ ${o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}`;
       if (o.answer) steps.push({ id: 'reveal', label: o.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle });
     } else if (o.kind === 'rolloff') heading = rollOffHeading(o.purpose, session.phase);
-    else if (o.kind === 'scoreboard') heading = '📊 Scoreboard on screen';
+    else if (o.kind === 'scoreboard') heading = '📊 Standings on screen';
     else if (o.kind === 'sheet') heading = `📺 ${playerName(session, o.playerId)}’s sheet`;
     else if (o.kind === 'shop') heading = `🛒 ${game.shops?.find((s) => s.id === o.shopId)?.name ?? 'Shop'}`;
     const close: StageItem[] =
@@ -5431,6 +5444,9 @@
   function hostMenu(e: MouseEvent): void {
     if (e.defaultPrevented || browserMenuFits(e.target, getSelection())) return;
     const t = e.target instanceof Element ? e.target : null;
+    // (A player's token on a plate or the stats strip: its own menu before theirs.)
+    const tokenItems = tokenMenuAt(t);
+    if (tokenItems) return showMenu(e, tokenItems);
     if (t?.closest('[data-player-id]')) return playerMenuAt(e);
     if (t?.closest('.panel :is([data-next], [data-next-also], [data-step], [data-flow])')) momentMenuAt(e);
   }
@@ -5441,12 +5457,16 @@
     const objId = t.closest<HTMLElement>('[data-object]')?.dataset.object;
     const playerId = t.closest<HTMLElement>('[data-player-id]')?.dataset.playerId;
     const spaceId = t.closest<HTMLElement>('[data-space]')?.dataset.space;
+    // A player's token on their score plate or their card on the stats strip: its token menu (− 1 · ＋ 1 · ✎ Set…, ▶
+    // Spend…), asking in the panel's strip, before their own menu.
+    const tokenItems = tokenMenuAt(t);
+    if (tokenItems) return showMenu(e, tokenItems);
     if (playerId && session.players.some((p) => p.id === playerId)) return playerMenuAt(e);
     // A game's or opponent's token on the score bar: − 1, ＋ 1, ✎ Set… (asked in the panel's strip), 👁 Hide from the plates.
     const counterId = t.closest<HTMLElement>('[data-game-plate]')?.dataset.gamePlate;
     const counter = counterId ? tokenOf(game, session, counterId) : undefined;
     if (counter) {
-      const items = counterMenu(game, session, counter, !dual, () => ((hideControls = false), (statAsk = { field: counter.id })));
+      const items = tokenMenuFor(counter, GAME_OWNER);
       if (items.length) return showMenu(e, items);
     }
     // A ware in the shop on the stage: buy it for someone, or change its stock (asked in the shop's box).
@@ -6236,7 +6256,7 @@
       }
       case 's':
         toggleScoreboard(app.live);
-        announce(app.live.overlay?.kind === 'scoreboard' ? 'Scores on screen' : 'Scores off screen');
+        announce(app.live.overlay?.kind === 'scoreboard' ? 'Standings on screen' : 'Standings off screen');
         break;
       case 'n':
         nKey(e.shiftKey, e.repeat);
@@ -7166,7 +7186,7 @@
         onslide={slideStep}
         onback={() => back()}
         oncancelclue={cancelClue}
-        askcancel={stageAsk ?? statQuestion ?? spendAskQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
+        askcancel={stageAsk ?? tokenQuestionAsked ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
         onreopen={reopenTile}
         onanswerkey={(save) => void answerKey(save)}
         onundo={doUndo}
@@ -7201,9 +7221,9 @@
         oncowinners={winnerCue}
         onjudge={judge}
         logOpen={showLog}
-        onlog={(tab) => {
-          if (tab) logTab = tab;
-          showLog = !!tab || !showLog;
+        onlog={(o) => {
+          if (o?.all) logScoresOnly = false;
+          showLog = !!o || !showLog;
         }}
         onplayers={openPlayers}
         playersCards={cardsOn}
@@ -7294,7 +7314,7 @@
             {dual}
             {selected}
             own={shopOwn}
-            onsetcounter={(id) => ((hideControls = false), (statAsk = { field: id }))}
+            onasktoken={askToken}
             onrolloff={rolloff}
             onstopsounds={introNonce && app.live.sound ? stopSounds : undefined}
             oncardtakeback={cardTakeBack}
@@ -7311,7 +7331,7 @@
       {session}
       {sym}
       hide={!dual}
-      bind:tab={logTab}
+      bind:scoresOnly={logScoresOnly}
       area={panelBox}
       beside={dual ? logBeside : null}
       spinning={spinningIds}
@@ -7400,7 +7420,7 @@
           {@const n = pregameTeams && session.remote ? teamMembers(p.id).length : 0}
           <div class="ask" role="alert">
             <span>
-              Remove <b>{p.name}</b> ({formatPoints(score(session, p.id), sym)})? {pregameTeams ? 'Its' : 'Their'} points leave the scoreboard. You can restore {pregameTeams
+              Remove <b>{p.name}</b> ({formatPoints(score(session, p.id), sym)})? {pregameTeams ? 'Its' : 'Their'} points leave the standings. You can restore {pregameTeams
                 ? 'it'
                 : 'them'} here.
               <!-- (Its phones lose their place on it: a restored team is picked again from the phones.) -->

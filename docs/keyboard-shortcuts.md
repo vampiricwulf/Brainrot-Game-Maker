@@ -24,7 +24,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Shift+Esc` | ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | ⬛ Be right back: viewers see only your "Be right back" card (its words: 📺 On stream, the ⬛ Be right back card (K); right-click ⬛ › ✎ The card’s words…) (again: ▶ Back on) |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo (on a clue, a step from before it asks first: `Ctrl+Z` again does it) |
-| `L` | Log: the history, scores and rolls |
+| `L` | Log: one list of the scores, steps and rolls (Only scores keeps the score changes) |
 | `↓` / `↑` on Go to round | Move the list to another round (or type its first letter); `Enter` asks to go there, `Esc` puts it back. `Alt+↓` opens the list |
 
 ## Players and scores
@@ -50,7 +50,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `D` | 🎲 Roll! (then ↻ Roll again): the dice on screen; with none up, the first `D` puts the last dice up ready and `D` again rolls them (board games: the round's own dice, or the side dice while they're up) |
 | `W` | Wheel (on a partner clue: spin for a partner; a board game whose move is a wheel: spins it) |
 | `O` | 🏁 Roll-off: who picks on a board, who goes first in a board game (on a tie for first at the end: 🏁 Roll-off for the win; in a buzzer tie: 🏁 Roll-off: who answers) |
-| `S` | 📊 Scoreboard on screen, or off it again (it has no button on the tools row), with 📋 Copy standings |
+| `S` | 📊 Standings on screen, or off it again (it has no button on the tools row), with 📋 Copy standings |
 
 ## Phone buzzers
 
@@ -117,9 +117,9 @@ board-game space, or the stage. Each item shows its key. A tile's or a space's o
   picks, `Shift+P`; in a board game 🎲 Make it their turn, `P` then their number), ✎ Set the score…. In a game with tokens or stats: 📺 Show their sheet (`Shift+I`), each of
   their tokens' − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with
   shops) and 👥 Their sheet (`I`). In one window a 🔒 token has no line there.
-- **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP): − 1, ＋ 1, ✎ Set… and Hide from the
-  plates (for this show). The ones with no plate on the stage at the moment are under the **🏦** chip on the tools
-  row: − 1, ＋ 1, ✎ Set… and 👁 Show on the plates.
+- **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP), or its card on the stats strip in an
+  RPG or board game round: − 1, ＋ 1, ✎ Set… and Hide from the plates (for this show). All of them, plated or not, are under the **🏦** chip on the tools row too: − 1, ＋ 1, ✎
+  Set… and 👁 Show on the plates.
 - On a ✍ clue, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;
   **📺 With names** adds who). **🛒 Shop…** on the tools row puts a shop on the stage, for the selected player.
 

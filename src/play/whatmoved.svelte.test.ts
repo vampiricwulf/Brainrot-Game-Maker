@@ -48,15 +48,22 @@ describe('what moved lately', () => {
       'Only a click leaves a round',
       '± Points… everywhere',
       'named as their buttons: ❔ Help',
+      '📊 Scoreboard is 📊 Standings',
+      '📜 Log is one list',
+      'Only scores tick',
     ])
       expect(game).toContain(w);
     // (The tools row's last button is no longer 📊 Scoreboard.)
     expect(game).not.toContain('… 📊 Scoreboard');
     // (A board game's box has no 🛒 Shop… of its own any more: it's on the tools row.)
     expect(game).not.toContain('📺 The board and 🛒 Shop…');
+    // (The 🏦 chip lists every game token, plated or not.)
+    expect(game).toContain('The game’s tokens, plated or not, are one 🏦 chip');
+    expect(game).not.toContain('without a plate');
     for (const l of WHAT_MOVED.game) expect(l.trim(), l).toBe(l);
     expect(renames()).toHaveLength(RENAMED.length);
     expect(renames()).toContain('📊 Scores → 📊 Scoreboard');
+    expect(renames()).toContain('📊 Scoreboard → 📊 Standings');
     expect(renames([['↻ Spin again', 'Spin again']])).toEqual(['Spin again → ↻ Spin again']);
     // The editor's part: its menus' one order, the lists' ⋯, and its new names.
     const editor = WHAT_MOVED.editor.join('\n');

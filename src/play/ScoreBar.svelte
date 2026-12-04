@@ -1,12 +1,6 @@
 <!-- Players' name plates + scores along the bottom of the stage (name + color only, spec §14). -->
 <script module lang="ts">
   /**
-   * The game's and opponents' tokens whose plates the host's own stage draws now (its copy of the bar, `host`): the
-   * tools row's 🏦 chip leaves those to their plate's menu, and keeps the rest (no bar in an RPG round, a clue…).
-   */
-  export const hostPlates = $state<{ on: string[]; by: number }>({ on: [], by: 0 });
-  let copies = 0;
-  /**
    * What the plates' big number was last shown as in this window (the score, or a round's headline token's id): a
    * plate drawn in a round whose big number is another shows the new one as it is, never counting from the old one's.
    */
@@ -17,7 +11,7 @@
   import { whosUp } from '../lib/picker';
   import { textOn } from '../lib/colors';
   import { autofit } from '../lib/autofit';
-  import { formatPoints, type Game, type Session } from '../lib/model';
+  import { formatPoints, pointsTag, type Game, type Session } from '../lib/model';
   import { score } from '../lib/session';
   import { chipWidth, plateRow, plateRowRoom, plateScores } from './flow';
   import { dragDone, dropHover, itemDrag } from './dragdrop.svelte';
@@ -75,14 +69,6 @@
    * count among the plates for the layout (flow.ts), so pops still sit over theirs.
    */
   const extras = $derived(gamePlates(game, session));
-  $effect(() => {
-    if (!host) return;
-    const me = ++copies;
-    hostPlates.on = extras.map((f) => f.id);
-    hostPlates.by = me;
-    // (Gone, or another copy of the bar took over meanwhile: only its own list is taken away.)
-    return () => void (hostPlates.by === me && (hostPlates.on = []));
-  });
   const count = $derived(session.players.length + extras.length);
   // Few plates: wider plates, so long names fit. A long name shrinks a little (never below a size that reads on a
   // scaled-down stream), then ends in "…": one line, whole words, the same height on every plate.
@@ -303,6 +289,14 @@
           ><span class="nm" title={head ? `${head.name} ${formatStat(head, s)}` : formatPoints(s, sym)}>{shown[i]}</span></span
         >
       </span>
+      <!-- (A round whose big number is a token: the leader's glow still goes by the score, and its "$" says so.) -->
+      {#if head && leaders.has(p.id)}<span
+          class="leadtag"
+          data-lead-tag
+          title="Leads on points: the score decides the winner"
+          role="img"
+          aria-label="Leads on points">{pointsTag(sym)}</span
+        >{/if}
       {#if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}
       <!-- (Their wager is in: a dot in their colour, as the answer dots show "in"; ✔ means right.) -->
       {#if ticks.includes(p.id)}<span class="tick" title="Wager in" role="img" aria-label="Wager in"></span>{/if}
@@ -445,7 +439,28 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The Final's "wager in": over the plate's top edge, never over its score (narrow plates have no room beside it). */
+  /* The leader's "$" (a round whose big number is a token): at the plate's top-left, as the 📱 mark is at its top-right,
+     so the plate never changes size. */
+  .leadtag {
+    position: absolute;
+    left: 6px;
+    top: -18px;
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    z-index: 1;
+    border-radius: 17px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 2px solid var(--value);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
   .phone {
     position: absolute;
     right: 6px;
@@ -467,6 +482,7 @@
       opacity: 0;
     }
   }
+  /* The Final's "wager in": over the plate's top edge, never over its score (narrow plates have no room beside it). */
   /* Wholly above the plate (its bottom on the plate's top edge): never over the top of the name. The dot, filled in the
      player's colour (the plate's --c) with a white ring to show on any stage, sits in the box the ✔ had. */
   .tick {

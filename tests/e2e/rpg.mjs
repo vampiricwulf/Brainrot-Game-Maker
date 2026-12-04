@@ -31,6 +31,7 @@ import {
   until,
   giveButtonIn,
   takeButtonIn,
+  logIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -286,31 +287,27 @@ async function secretCard() {
       `one window: converting a host-only token says "a token changed", not it nor how much is left (${converted})`,
     );
     // Spending the ring (▶ Spend or use in its chip's menu, masked: never what kind it is; it scores and gives the gem):
-    // its step, its toast and the 📜 Log's points say “a token”, never its name nor the one it gives.
+    // it never asks (Ctrl+Z is the way back), and its step, its toast and the 📜 Log's points say “a token”, never its
+    // name nor the one it gives.
     await ann.getByRole('button', { name: '🔒 Token 2: more' }).click();
     await p.getByRole('menu').getByRole('menuitem', { name: '▶ Spend or use' }).click();
-    await p.waitForTimeout(450);
-    const spendAsk = await ann.locator('.ia').innerText();
-    assert(
-      !spendAsk.includes('Cursed ring') && !spendAsk.includes('Dragon gem') && spendAsk.includes('🔒 Token 2'),
-      `one window: ▶ Spend asks in the card without naming the ring nor what it does (${spendAsk.replace(/\s+/g, ' ')})`,
-    );
-    await ann.locator('.ia').getByRole('button', { name: 'OK', exact: true }).click();
     await p.waitForTimeout(300);
+    assert(!(await ann.locator('.ia').count()), 'one window: ▶ Spend or use spends at once, with no question in the card');
     const used = await hostPanelIn(p)
       .getByRole('button', { name: /^Last:/ })
       .innerText();
     const said = await toastsIn(p).innerText();
     await closeCards();
     await p.keyboard.press('l');
-    const log = p.locator('aside[aria-label="Log"]');
-    await log.locator('.tab', { hasText: 'Scores' }).click();
+    // (Only scores: the step's row stays, its points after its words.)
+    const log = logIn(p);
+    await log.getByRole('checkbox', { name: 'Only scores' }).check();
     const logText = await log.innerText();
     assert(
       ![used, said, logText].some((t) => t.includes('Cursed ring') || t.includes('Dragon gem') || t.includes('Doom')) &&
         used.includes('spends or uses a token') &&
         /spends or uses a token: \+\$100/.test(logText),
-      `one window: spending a 🔒 token names neither it nor what it gives (${used}; ${said}; ${logText.replace(/\s+/g, ' ')})`,
+      `one window: spending a 🔒 token names neither it nor what it gives, Only scores keeping its points (${used}; ${said}; ${logText.replace(/\s+/g, ' ')})`,
     );
     await p.close();
   } finally {
@@ -919,6 +916,65 @@ async function bigWorld() {
   await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
   const potNow = await cardsWin.locator('[data-game-counter="f_pot"] input').inputValue();
   assert(potNow === '50', `…and it goes into the Pot (🏦 ${potNow})`);
+  // A game token on the plates gets a card of its own on the stats strip, after the players' (none while it's off
+  // them): 👁 Show on the plates from 👥 Players' 🏦 The game puts the Pot there, its right-click has its verbs, and
+  // Hide from the plates takes it off again.
+  const potCard = (p) => p.locator('.rpg .strip [data-counter-card="f_pot"]');
+  assert((await potCard(host).count()) === 0 && (await potCard(aud).count()) === 0, 'the Pot isn’t on the plates: no card for it on the strip');
+  await cardsWin.locator('[data-game-counter="f_pot"]').click({ button: 'right' });
+  await openMenu(host).getByRole('menuitem', { name: '👁 Show on the plates' }).click();
+  for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
+  await cardsWin.waitFor({ state: 'detached' });
+  await potCard(aud).waitFor();
+  const potCardText = (await potCard(aud).innerText()).replace(/\s+/g, ' ').trim();
+  const stripOrder = await aud
+    .locator('.rpg .strip[role="list"] > *')
+    .evaluateAll((els) => els.map((e) => (e.matches('[data-counter-card]') ? 'pot' : 'player')).join());
+  assert(
+    potCardText === 'Pot 🏦50' && stripOrder === 'player,player,player,player,pot' && (await aud.locator('.rpg .strip .card').count()) === 4,
+    `shown on the plates, the Pot has a card on the strip after the players’ (not one of theirs), named and counted (${potCardText}; ${stripOrder})`,
+  );
+  await potCard(host).click({ button: 'right' });
+  const potCardMenu = await menuLines(host);
+  assert(
+    potCardMenu.includes('− 1') && potCardMenu.includes('＋ 1') && potCardMenu.includes('✎ Set…') && potCardMenu.includes('Hide from the plates'),
+    `its card's right-click: − 1, ＋ 1, ✎ Set…, Hide from the plates (${potCardMenu})`,
+  );
+  await openMenu(host).getByRole('menuitem', { name: '＋ 1' }).click();
+  await until(async () => (await potCard(aud).innerText()).includes('51'));
+  assert(true, '＋ 1 from its card: 🏦51');
+  await host.keyboard.press('Control+z');
+  await until(async () => (await potCard(aud).innerText()).includes('50'));
+  await potCard(host).click({ button: 'right' });
+  await openMenu(host).getByRole('menuitem', { name: 'Hide from the plates' }).click();
+  await potCard(aud).waitFor({ state: 'detached' });
+  assert((await potCard(host).count()) === 0, 'Hide from the plates takes its card off the strip');
+  // A player's token on their card on the strip, right-clicked: its token menu (not the player's), as in 👥 Players.
+  await host.locator('.rpg .strip .card').first().locator('[data-token="f_gold"]').click({ button: 'right' });
+  const goldMenu = await menuLines(host);
+  assert(
+    /Gold · Ann$/.test(goldMenu[0]) && goldMenu.slice(1, 4).join('|') === '− 1|＋ 1|✎ Set…' && goldMenu.includes('⬇ Drop here') && !goldMenu.includes('Select'),
+    `a player's 🪙 on the strip opens its token menu, headed by it and whose it is, not the player's (${goldMenu})`,
+  );
+  await host.keyboard.press('Escape');
+  await openMenu(host).waitFor({ state: 'detached' });
+  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
+  await cardsWin.waitFor();
+  // A player's 🔒 token shown on the plates mid-show (👁) is on every player's card on the strip too; Ctrl+Z takes it
+  // off again.
+  const gemsOnCards = async () => (await aud.locator('.rpg .strip .card').allInnerTexts()).filter((t) => t.includes('💎')).length;
+  assert((await gemsOnCards()) === 0, 'the host-only Gems aren’t on the cards');
+  await annCard.locator('[data-token="f_gems"]').click({ button: 'right' });
+  await openMenu(host).getByRole('menuitem', { name: '👁 Show on the plates' }).click();
+  // (👥 Players closed first: Ctrl+Z then goes to the game.)
+  for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
+  await cardsWin.waitFor({ state: 'detached' });
+  assert(
+    await until(async () => (await gemsOnCards()) === 4),
+    `👁 Show on the plates puts the Gems on every player’s card on the strip (${await gemsOnCards()})`,
+  );
+  await host.keyboard.press('Control+z');
+  assert(await until(async () => (await gemsOnCards()) === 0), `Ctrl+Z takes them off the cards again (${await gemsOnCards()})`);
   for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
   await cardsWin.waitFor({ state: 'detached' });
 
@@ -2406,18 +2462,12 @@ try {
   assert(true, `and says whose (“${await page.evaluate(() => document.getElementById('live-region').dataset.said)}”)`);
   await page.keyboard.press('Escape');
 
-  // ▶ Spend 1 (its chip's ▾): the card says what spending one does and asks first.
+  // ▶ Spend 1 (its chip's ▾): it does what spending one does at once, never asking (Ctrl+Z is the way back).
   await openCards();
   const hp = await firstCard.getByLabel(/ HP$/).inputValue();
   await chipMenu(firstCard, 'Potion', '▶ Spend 1');
-  await firstCard.getByText('Player 1 spends 1 Potion: HP −1. Spend it?').waitFor();
-  await page.waitForTimeout(450);
-  await firstCard.locator('.ia').getByRole('button', { name: 'Spend', exact: true }).click();
-  await page.waitForTimeout(200);
-  assert(
-    (await firstCard.getByLabel(/ HP$/).inputValue()) === String(+hp - 1) && (await potions()) === 0,
-    '▶ Spend asks in the card, then does what spending one does and takes the Potion',
-  );
+  await until(async () => (await firstCard.getByLabel(/ HP$/).inputValue()) === String(+hp - 1) && (await potions()) === 0, { what: 'the Potion spent' });
+  assert(!(await firstCard.locator('.ia').count()), '▶ Spend never asks: it does what spending one does and takes the Potion');
   await closeCards();
 
   // Dragging things where they go. An avatar dropped on another screen of the minimap goes there on its own.

@@ -1,7 +1,8 @@
 <!--
   One player's tokens and stats, under their row in 👥 Players (in every round): their stats (text, Yes/no, tags; a
   game's or an opponent's token is on 👥 Players' 🏦 The game line instead), one row of token chips (− n ＋, a one-of-a-kind
-  one by its picture and name; right-click or ▾ for ▶ Spend, Wear, Give to…, ⬇ Drop here, Set… and 👁 Show on the plates;
+  one by its picture and name; right-click or ▾ for the one token menu, hostops.ts tokenMenu: − 1 · ＋ 1 · ✎ Set…,
+  ▶ Spend, Wear, Give to…, ⬇ Drop here and 👁 Show on the plates, its questions asked under the chip in TokenAsk;
   drag a chip onto another player's card or plate to give it, or onto the stage to drop it in an RPG round), ＋ Token…,
   their sheet on screen, and in an RPG round knocked out and hidden. In one window a 🔒 stat, masked, has a ✎ Set… that
   asks its new value (never showing the one it has). Every change is one undoable step.
@@ -15,12 +16,9 @@
 </script>
 
 <script lang="ts">
-  import { menuOf, showMenu, type MenuItem } from '../../lib/menustate.svelte';
+  import { showMenu } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
-  import { describeAction } from '../../lib/actions';
   import { maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statShows } from '../../lib/visibility';
-  import { teamsOn } from '../../lib/buzz';
-  import { buzzerOn } from '../../lib/remote.svelte';
   import { mediaUrls } from '../../lib/media.svelte';
   import {
     newId,
@@ -34,24 +32,12 @@
     type WorldState,
   } from '../../lib/model';
   import { addStat, chipAtZero, logged, playerFields, statValue } from '../../lib/toolset';
-  import {
-    chipFacts,
-    chipShown,
-    liveGame,
-    makeUpToken,
-    moveToken,
-    spendLabel,
-    tokenCount,
-    tokenHeading,
-    uniqueOffer,
-    unwearToken,
-    wearToken,
-    wornCount,
-  } from '../../lib/tokens';
+  import { chipFacts, chipShown, liveGame, makeUpToken, tokenCount, tokenHeading, uniqueOffer, wornCount } from '../../lib/tokens';
   import InlineAsk from '../host/InlineAsk.svelte';
+  import TokenAsk from '../host/TokenAsk.svelte';
   import Peek from '../host/Peek.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { bumpStat, dropHere, giveTo, setStatNow, showItems, useToken } from './hostops';
+  import { bumpStat, giveTo, setStatNow, tokenMenu as oneTokenMenu, type TokenAskReq } from './hostops';
 
   let {
     game,
@@ -67,7 +53,7 @@
     game: Game;
     session: Session;
     player: Player;
-    /** RPG rounds: the world (avatar position, dropping tokens on the screen). */
+    /** RPG rounds: the world (avatar position, dropping tokens on the screen). (▶ Spend reads the round itself: hostops spendNow.) */
     world?: World;
     st?: WorldState;
     /** Board-game rounds: for tokens whose spending sends players somewhere. */
@@ -96,8 +82,6 @@
   const catalog = $derived(playerFields(live).filter((f) => f.type === 'number'));
   const pos = $derived(st?.positions[p.id]);
   const name = $derived(p.name);
-  /** Each player is a team (phone buzzers with Teams): the 🎯 wheel is "Pick a team". */
-  const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
   /** 🫣 Peek held: the 🔒 tokens' and stats' names and values on this card (viewers see them too, while it's held). */
   let unmasked = $state(false);
   /** One window: 🔒 tokens and stats wait for 🫣 Peek. */
@@ -147,16 +131,11 @@
   });
 
   /**
-   * What the card is asking inline (a browser dialog would show on stream): ▶ Spend, how many to give or drop, a token's
-   * new value, a one-of-a-kind token's move from whoever holds it, or a token made up for this show.
+   * What the card is asking inline (a browser dialog would show on stream): a token menu's question (TokenAsk: its new
+   * value, how many to give or drop, a one-of-a-kind token's move from whoever holds it), a masked stat's new value, or
+   * a token made up for this show. (▶ Spend never asks: Ctrl+Z takes it back.)
    */
-  type Ask =
-    | { what: 'spend'; id: string }
-    | { what: 'give'; id: string; to: string }
-    | { what: 'drop'; id: string }
-    | { what: 'set'; id: string }
-    | { what: 'move'; id: string; from: string; text: string }
-    | { what: 'new' };
+  type Ask = { what: 'token'; req: TokenAskReq } | { what: 'set'; id: string } | { what: 'new' };
   let ask = $state<Ask | null>(null);
   const tokenOf = (id: string) => catalog.find((f) => f.id === id);
   /** A token or a stat (a masked stat's ✎ Set… asks too). */
@@ -181,7 +160,7 @@
   function bump(f: StatField, delta: number): void {
     // One of a kind someone else holds: the host's ＋ offers to move it (one step), never a second one.
     const offer = delta > 0 ? uniqueOffer(game, session, f, p.id, viewer) : null;
-    if (offer) return void (ask = { what: 'move', id: f.id, from: offer.from, text: offer.text });
+    if (offer) return void (ask = { what: 'token', req: { what: 'move', field: f.id, player: p.id, from: offer.from, text: offer.text } });
     say(bumpStat(game, session, p.id, f, delta, viewer));
   }
 
@@ -209,70 +188,23 @@
     });
   }
 
-  function spend(id: string): void {
-    ask = null;
-    say(useToken(game, session, p.id, id, { world, st, board, bs, hide, selected, teams, viewer }));
-  }
-
-  /** Give `n` of a token to another player (Give to…, a drag): one step, or why not. */
-  function give(id: string, to: string, n = 1): void {
-    ask = null;
-    say(giveTo(game, session, p.id, to, id, n, hide));
-  }
-
-  /** Drop `n` of a token on their screen (an RPG round): one step, a pile anyone can pick up. */
-  function drop(id: string, n = 1): void {
-    ask = null;
-    say(dropHere(game, session, p.id, id, n, undefined, hide));
-  }
-
-  /** How many a typed answer is (1 or more, whole). */
-  const howMany = (typed: string) => Math.max(1, Math.round(Number(typed)) || 1);
-
-  /** What a chip's menu and face go by: its count and how many are worn, never for one masked on stream (chipFacts). */
-  const facts = (f: StatField) => chipFacts(count(f), worn(f), hid(f), !!f.unique);
-
-  /** Give to… / ⬇ Drop here: with more than one (or a masked one: always), how many is asked first. */
-  const giveAsk = (f: StatField, to: string) => (facts(f).many ? (ask = { what: 'give', id: f.id, to }) : give(f.id, to));
-  const dropAsk = (f: StatField) => (facts(f).many ? (ask = { what: 'drop', id: f.id }) : drop(f.id));
-
   /**
-   * A token chip's menu (right-click, or its ▾): ▶ Spend 1 (▶ Use for kept gear), Wear / Take off, Give to…, ⬇ Drop
-   * here (an RPG round), Set…, 👁 Show on the plates / Hide from the plates. Never its value (on stream in one window),
-   * nor, for a masked one, anything greyed or worded by it (chipFacts).
+   * A token chip's menu (right-click, or its ▾): the one token menu (hostops.ts tokenMenu): − 1 · ＋ 1 · ✎ Set…, ▶ Spend
+   * 1 (▶ Use for kept gear), Wear / Take off, Give to…, ⬇ Drop here (an RPG round), 👁 Show on the plates / Hide from
+   * the plates. Never its value (on stream in one window), nor, for a masked one, anything greyed or worded by it. Its
+   * questions are asked here, under the chip.
    */
   function tokenMenu(e: MouseEvent, f: StatField, from?: HTMLElement): void {
-    const k = facts(f);
-    const now: MenuItem[] = [];
-    // (Any token can be spent: one less, and what it does if anything. Kept gear with nothing to do has no ▶ Use. A masked
-    // one: the same lines whatever kind it is, so the menu doesn't say whether it's kept, worn or what one costs.)
-    if (hid(f)) now.push({ label: '▶ Spend or use', onclick: () => (ask = { what: 'spend', id: f.id }) });
-    else if (f.onUse?.length || (f.spendCost ?? 1) > 0)
-      now.push({ label: spendLabel(f), disabled: k.none, onclick: () => (ask = { what: 'spend', id: f.id }) });
-    if (f.wearable || hid(f)) {
-      now.push({
-        label: 'Wear',
-        disabled: k.allWorn,
-        onclick: () => say(wearToken(game, session, p.id, f) ? null : hid(f) ? 'Nothing changed' : `${name} has none to wear`),
-      });
-      now.push({
-        label: 'Take off',
-        disabled: k.noneWorn,
-        onclick: () => say(unwearToken(game, session, p.id, f) ? null : hid(f) ? 'Nothing changed' : `${name} wears none`),
-      });
-    }
-    const others = session.players.filter((x) => x.id !== p.id);
     showMenu(
       e,
-      menuOf({
-        heading: label(f),
-        now,
-        // (Where it goes: to another player, or onto their screen.)
-        move: [
-          ...others.map((o) => ({ label: `Give to ${o.name}${k.many ? '…' : ''}`, disabled: k.none, onclick: () => giveAsk(f, o.id) })),
-          ...(pos ? [{ label: '⬇ Drop here', disabled: k.none, hint: 'A pile on their screen, anyone can pick it up', onclick: () => dropAsk(f) }] : []),
-        ],
-        extras: [{ label: 'Set…', hint: 'Its new value, asked here', onclick: () => (ask = { what: 'set', id: f.id }) }, ...showItems(game, session, f.id)],
+      oneTokenMenu(game, session, f, p.id, {
+        viewer,
+        oneWindow: hide,
+        home: 'card',
+        pos: !!pos,
+        selected,
+        say: (t) => say(t),
+        ask: (req) => (ask = { what: 'token', req }),
       }),
       from,
     );
@@ -455,45 +387,13 @@
   </div>
   {#if ask}
     {@const a = ask}
-    {@const f = 'id' in a ? fieldOf(a.id) : undefined}
+    {@const f = a.what === 'set' ? fieldOf(a.id) : undefined}
     <!-- (Each time it asks, it comes into view in 👥 Players, which scrolls: the last card's would open below its edge.) -->
     <div class="ask" {@attach (el) => (void ask, el.scrollIntoView({ block: 'nearest' }))}>
       {#if a.what === 'new'}
         <InlineAsk field="Name of the token (this show only)" ok="Give" onok={giveMadeUp} oncancel={() => (ask = null)} />
-      {:else if f && a.what === 'spend'}
-        {@const verb = (f.spendCost ?? 1) === 0 ? 'uses' : `spends ${f.spendCost ?? 1}`}
-        {@const ok = (f.spendCost ?? 1) === 0 ? 'Use' : 'Spend'}
-        <InlineAsk
-          text={hid(f)
-            ? `${name} spends or uses ${label(f)} (🫣 Peek in 👥 Players says what it does). Go ahead?`
-            : f.onUse?.length
-              ? `${name} ${verb} ${tokenHeading(f)}: ${f.onUse.map((x) => describeAction(live, x, 'use', teams, hide ? bs : undefined, masked)).join(', ')}. ${ok} it?`
-              : `${name} ${verb} ${tokenHeading(f)}. ${ok} it?`}
-          ok={hid(f) ? 'OK' : ok}
-          onok={() => spend(f.id)}
-          oncancel={() => (ask = null)}
-        />
-      {:else if f && a.what === 'give'}
-        {@const to = session.players.find((x) => x.id === a.to)?.name ?? 'them'}
-        <InlineAsk
-          text="How many {label(f)} does {name} give {to}?"
-          field="How many"
-          number
-          value="1"
-          ok="Give"
-          onok={(v) => give(f.id, a.to, howMany(v))}
-          oncancel={() => (ask = null)}
-        />
-      {:else if f && a.what === 'drop'}
-        <InlineAsk
-          text="How many {label(f)} does {name} drop here?"
-          field="How many"
-          number
-          value="1"
-          ok="⬇ Drop"
-          onok={(v) => drop(f.id, howMany(v))}
-          oncancel={() => (ask = null)}
-        />
+      {:else if a.what === 'token'}
+        <TokenAsk {game} {session} ask={a.req} {viewer} oneWindow={hide} onclose={() => (ask = null)} onsay={(t) => say(t)} />
       {:else if f && a.what === 'set' && f.type === 'checkbox'}
         <!-- (A masked Yes/no stat: on or off, never saying which it is now.) -->
         <InlineAsk
@@ -504,7 +404,7 @@
           onok={() => setStatTo(f, true)}
           oncancel={() => (ask = null)}
         />
-      {:else if f && a.what === 'set' && f.type !== 'number'}
+      {:else if f && a.what === 'set'}
         <!-- (A masked text or tags stat: the new one typed, blank to clear it.) -->
         <InlineAsk
           text="{name}’s new {label(f)}:"
@@ -513,33 +413,6 @@
           blankOk
           ok="✎ Set"
           onok={(v) => setStatTo(f, v)}
-          oncancel={() => (ask = null)}
-        />
-      {:else if f && a.what === 'set'}
-        <!-- (Not the count it has: in one window the panel is on stream, and this box is for the new one.) -->
-        <InlineAsk
-          text="{name}’s new {label(f)}:"
-          field="{name}’s {label(f)}"
-          number
-          ok="✎ Set"
-          onok={(v) => {
-            // (Set first: `f` is worked out from the ask, which closing clears.)
-            const t = f;
-            ask = null;
-            if (v.trim() && Number.isFinite(Number(v))) set(t, v);
-          }}
-          oncancel={() => (ask = null)}
-        />
-      {:else if f && a.what === 'move'}
-        <InlineAsk
-          text={a.text}
-          ok="Move"
-          onok={() => {
-            // (Read before closing: `a` and `f` are worked out from the ask, which closing clears.)
-            const [from, t] = [a.from, f];
-            ask = null;
-            say(moveToken(game, session, from, p.id, t, 1, viewer));
-          }}
           oncancel={() => (ask = null)}
         />
       {/if}

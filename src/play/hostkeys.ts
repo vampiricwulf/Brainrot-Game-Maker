@@ -90,7 +90,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'],
       [
         'Right-click a player',
-        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it on PARTNER UP! or a Daily Double…), then Select, ★ Make the picker (the picker’s: ★ Next seat picks, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their sheet (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
+        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it on PARTNER UP! or a Daily Double…), then Select, ★ Make the picker (the picker’s: ★ Next seat picks, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set… after its name, which opens its token menu in the same place (▶ Spend 1, ▶ Use for kept gear, Wear, Give to…, 👁), 🛒 Shop for them (a game with shops) and 👥 Their sheet (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no line of its own there: each reads “▶ Spend or use 🔒 Token 1” (the first three), whether they hold one or not and whatever it does (it never asks: Ctrl+Z takes it back). Shift+F10 on their button, or a long press, opens it too',
       ],
       [
         'Right-click the stage',
@@ -98,7 +98,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'L',
-        'Log: the history (go back to any point), scores and rolls; right-click a row of its 🕘 History: ↶ Undo to here, ↩ Put back on the board, ✕ Don’t count for just that score or redo just that undone score (↩ Count again one turned off)',
+        'Log: one list, newest first (go back to any point), the scores and rolls; Only scores keeps the score changes. A row’s ⋯ (or its right-click): ↶ Undo to here, Give to Bob, Change to ✔ / ✘, ↩ Put back on the board, ✕ Don’t count for just that score or redo just that undone score (↩ Count again one turned off); ▸ 3 players opens a score for several players to turn one player’s part off',
       ],
       [
         '↓ / ↑ on Go to round',
@@ -174,13 +174,13 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'N with a tool on screen',
-        'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, 👁 Reveal answer, then Next ▶; any other tool, the scores or a sheet, Next ▶ puts it away. A score effect not given asks first',
+        'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, 👁 Reveal answer, then Next ▶; any other tool, the standings or a sheet, Next ▶ puts it away. A score effect not given asks first',
       ],
       [
         'O',
         '🏁 Roll-off: who’s up, the highest wins: 🏁 Roll-off: who picks on a board, 🏁 Roll-off: who goes first in a board game (their turn); on a tie for first at the end 🏁 Roll-off for the win; in a buzzer tie 🏁 Roll-off: who answers',
       ],
-      ['S', '📊 Scoreboard on screen, or off it again'],
+      ['S', '📊 Standings on screen, or off it again'],
       [
         'I',
         '👥 Players: rename, recolor and reorder them, with each one’s sheet (their tokens and stats) under their row, at the selected player’s (a game that has some, and RPG and board game rounds). In one window its 🔒 ones are masked: hold a card’s 🫣 Peek to see them (viewers see them too while you hold it). A player’s menu: 👥 Their sheet',
@@ -195,12 +195,16 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Onto another player’s plate: one goes to them, as one step (Ctrl+Z gives it back; never past the giver’s min or the taker’s max). In 👥 Players, drag it from one player’s card onto another’s; in an RPG round, onto the stage to drop it there',
       ],
       [
-        'Right-click a game token’s plate',
-        'A game’s or an opponent’s token on a plate of its own (a 🏦 Pot, the Boss’s HP): − 1, ＋ 1, ✎ Set… (its new value, asked in the host panel) and Hide from the plates (for this show)',
+        'Right-click a token on a player’s plate or card',
+        'A player’s token on their score plate, or on their card on the stats strip in an RPG or board game round: its token menu (not the player’s), as in 👥 Players: − 1, ＋ 1, ✎ Set…, ▶ Spend 1, Wear / Take off, Give to…, ⬇ Drop here and 👁; ✎ Set… and how many are asked in the host panel',
+      ],
+      [
+        'Right-click a game token’s plate or card',
+        'A game’s or an opponent’s token on a plate of its own (a 🏦 Pot, the Boss’s HP), or its card on the stats strip in an RPG or board game round: − 1, ＋ 1, ✎ Set… (its new value, asked in the host panel) and Hide from the plates (for this show)',
       ],
       [
         '🏦 on the tools row',
-        'The game’s tokens without a plate on the stage at the moment (all of them in RPG and board game rounds, or while a clue is open): each one’s − 1, ＋ 1, ✎ Set… and 👁 Show on the plates. 👥 Players’ 🏦 The game has them too',
+        'Every game and opponent token, plated or not (never a 🔒 one in one window): each one’s − 1, ＋ 1, ✎ Set… and 👁 Show on the plates. 👥 Players’ 🏦 The game has them too',
       ],
       ['Space', 'Play / pause the slide’s video or audio'],
       ['← / →', 'Seek the media back / forward 5 s'],

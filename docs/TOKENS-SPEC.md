@@ -57,14 +57,14 @@ J10.)
     one of a kind from the rest. A game's or an opponent's masked token never says whose ("a token changed"). ✔ Right / ＋ Give
     and the ✔ buttons say "a token" for a 🔒 part of the reward whoever is picked, never only for those with room.
     What a reward gave, in a step's words (🕘 History and 📜 Log rows, ↶ Undo's tooltip, the Undid and Redid toasts,
-    ⇄ Give to…'s "Now …"), leaves a 🔒 part out in one window for every player, given or not, so a player at its max
+    Give to…'s "Now …"), leaves a 🔒 part out in one window for every player, given or not, so a player at its max
     or one of a kind someone holds never shows there; in two windows the panel names it.
     The pre-game checklist, on stream in one window, has one line for whatever is wrong with a 🔒 token ("🔒 Token 2:
     check its settings", counted once in ⚠ N, its reasons in the host's tooltip only): never its numbers, that it's one
     of a kind, nor its Spend button.
-    The player menu's "▶ Spend or use 🔒 Token N" always asks first in the host panel's strip, as the chip's menu does
-    ("Ann spends or uses 🔒 Token 1 (🫣 Peek in 👥 Players says what it does). Go ahead?"), so a token that does
-    nothing when spent is never spent without a question.
+    ▶ Spend never asks, anywhere (the owner's answer of 2026-12-03, `docs/CONSOLIDATION-SPEC.md` Part 6 Q8), not even
+    the player menu's masked "▶ Spend or use 🔒 Token N" in one window: it is one step, and `Ctrl+Z` is the way back. A
+    masked spend that changed nothing still adds its step ("Ann spends or uses a token"), as above.
 
 ## 3. Model (`src/lib/model.ts`)
 
@@ -137,7 +137,7 @@ A facade every UI file uses. The UI never branches on what a token used to be.
     masked as "a token: not given"). Only the host's own ＋ or a drag offers "Bob has Mario: move him to Ann?", as one
     step. A unique token's count is at most 1 per holder and 1 in total; its stock at most 1, or 0 while held.
     It starts with nobody: it has no Start (repair drops one), and in ± Starting values only the first player given it
-    starts with it (the checklist warns about more). A reward that counts again (Redo, ↩ Count again, ⇄ Give to…) after
+    starts with it (the checklist warns about more). A reward that counts again (Redo, ↩ Count again, Give to…) after
     someone else got it, or ⇄ Convert for several players, never makes a second: the part of the reward counting again
     is left out first, then the later rewards' ("Bob has Mario: not given"), so whoever got it meanwhile keeps it, and
     only the first player picked converts. A part left out is kept in `Session.droppedGains` (undone with the step that
@@ -147,7 +147,7 @@ A facade every UI file uses. The UI never branches on what a token used to be.
     counts again (`keptGains[…].worn`, each reward's own share). A player taken out of the game (👥 Players' Remove)
     still holds theirs: it isn't given, offered or sold to anyone else until they're back ("Ann has Mario: not
     given"), so restoring them never makes a second.
-  - **A max**: a reward that counts again (Redo, ↩ Count again, ⇄ Give to…) never puts a player past a token's max. What
+  - **A max**: a reward that counts again (Redo, ↩ Count again, Give to…) never puts a player past a token's max. What
     would is left out ("Bob can't carry any more Lives: 2 ❤ Lives not given"; masked as "a token: not given"): the
     rewards counting again first, then the latest, only as much as doesn't fit. It's kept in `Session.cutGains`, by
     score event and token, with the same rules as `droppedGains`. Every reward is checked once, as it starts counting,
@@ -186,8 +186,14 @@ A facade every UI file uses. The UI never branches on what a token used to be.
 ### Hosts (👥 Players, I, Shift+I)
 
 - Each player's row has one row of token chips: picture or emoji, name for unique ones, count, − and ＋.
-- A chip's menu: ▶ Spend 1 (▶ Use for kept gear), Wear / Take off, Give to…, ⬇ Drop here (map rounds), Set…,
-  👁 Show on the plates / Hide from the plates (§6).
+- A chip's menu is the one token menu (hostops.ts `tokenMenu`, `docs/CONSOLIDATION-SPEC.md` I.2.7), headed by the token and
+  whose it is ("🎟 Tickets · Ann"; masked in one window: "🔒 Token 2"): − 1, ＋ 1, ✎ Set…,
+  ▶ Spend 1… (▶ Use for kept gear; masked: ▶ Spend or use; it never asks), Wear / Take off, Give to Bob (Give to Bob…
+  with more than one, or masked), ⬇ Drop here (map rounds), 👁 Show on the plates / Hide from the plates (§6). Its
+  questions (✎ Set…, how many, moving a one-of-a-kind token) are asked under the chip (`TokenAsk.svelte`). A token on a
+  player's score plate or stats-strip card, right-clicked, and a token's name in a player's menu open the same menu
+  (asking in the host panel's strip); a game's or opponent's plate and the 🏦 chip have its − 1, ＋ 1, ✎ Set… and 👁, headed "🏦 Pot" and
+  asking by its name ("Pot’s new value:").
 - `＋ Token…` adds one from the catalog or makes one up for this show.
 - Drag any player token from one score plate to another; one Ctrl+Z undoes it.
 - ⇄ Convert offers every player-held token.

@@ -437,7 +437,7 @@
             aria-label="Next player's sheet">▶</button
           >
         {:else}
-          <b>📊 Scoreboard on screen</b>
+          <b>📊 Standings on screen</b>
           {#if o.kind === 'scoreboard' && o.under}
             <span class="muted small"
               >{FLOW.next.label} (or S) puts the {o.under.kind === 'rolloff' ? 'roll-off' : o.under.kind === 'popup' ? 'pop-up' : o.under.kind} back</span

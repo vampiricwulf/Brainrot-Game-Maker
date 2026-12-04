@@ -12,9 +12,9 @@
   import { popupBlocked } from '../../lib/platform';
   import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
   import { counterName, shopSells, statValue } from '../../lib/toolset';
-  import { chipCounters, counterHeading, counterMenu } from '../rpg/hostops';
+  import { counterChips, counterHeading, tokenMenu, type TokenAskReq } from '../rpg/hostops';
+  import { panelViewer } from '../../lib/visibility';
   import { liveGame } from '../../lib/tokens';
-  import { hostPlates } from '../ScoreBar.svelte';
   import { openShop } from './shopops';
   import { dropMenu } from '../../lib/menustate.svelte';
   import { openCategories, openCategoryWheel, openPlayerWheel, openQuickWheel, openTemplateWheel, openWheel, quickDice, rollDice } from '../../lib/overlay';
@@ -37,7 +37,7 @@
     dual = false,
     selected = [],
     own,
-    onsetcounter,
+    onasktoken,
     onrolloff,
     onstopsounds,
     oncardtakeback,
@@ -53,8 +53,8 @@
     selected?: string[];
     /** Who buys in a shop opened from 🛒 Shop… with nobody selected: the RPG party's first member, the board game's turn. */
     own?: string;
-    /** ✎ Set… a game's or opponent's token from the 🏦 chip's menu: its new value, asked in the panel's strip. */
-    onsetcounter?: (fieldId: string) => void;
+    /** A game's or opponent's token's menu (the 🏦 chip's) asks: ✎ Set… its new value, in the panel's strip. */
+    onasktoken?: (a: TokenAskReq) => void;
     onrolloff: (ids: string[], sides: number) => void;
     /**
      * 🔇 Stop sounds: shown while the round intro's music may still be playing (it goes on until a tile opens), or the
@@ -72,11 +72,11 @@
   } = $props();
   type Menu = 'dice' | 'wheel' | 'rolloff' | 'card' | 'deal' | 'out' | 'win';
   /**
-   * The game's and opponents' tokens without a plate on the stage now (🏦 Pot, The Boss: HP), as the show has them: one 🏦
-   * chip for them all, the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… · 👁 (as a plate's). In one
-   * window never a 🔒 one.
+   * The game's and opponents' tokens (🏦 Pot, The Boss: HP), as the show has them, plated or not (so the chip never comes
+   * and goes): one 🏦 chip for them all, the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… · 👁 (as a
+   * plate's). In one window never a 🔒 one.
    */
-  const chips = $derived(chipCounters(game, session, !dual, hostPlates.on));
+  const chips = $derived(counterChips(game, session, !dual));
   /** The shops with something to sell. */
   const openShops = $derived((game.shops ?? []).filter((sh) => shopSells(liveGame(game, session), sh)));
   /** The chip's first token: its own symbol and name ("🏦 Pot"), or 🔢 and its name for one with none ("🔢 Boss: HP"). */
@@ -84,7 +84,15 @@
   function counterDrop(e: MouseEvent): void {
     dropMenu(
       e,
-      chips.flatMap((f) => counterMenu(game, session, f, !dual, () => onsetcounter?.(f.id))),
+      chips.flatMap((f) =>
+        tokenMenu(game, session, f, GAME_OWNER, {
+          viewer: panelViewer(!dual),
+          oneWindow: !dual,
+          home: 'strip',
+          selected,
+          ask: (a) => onasktoken?.(a),
+        }),
+      ),
     );
   }
   let menu = $state<Menu | null>(null);

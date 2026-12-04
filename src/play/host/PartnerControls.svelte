@@ -846,7 +846,7 @@
     if (verdict.judged || steal) {
       // (A sheet or the scores put up over it: the blue button puts that away first, so this says so too.)
       const o = app.live.overlay?.kind;
-      const away = o === 'sheet' ? 'the sheet' : o === 'scoreboard' ? 'the scores' : '';
+      const away = o === 'sheet' ? 'the sheet' : o === 'scoreboard' ? 'the standings' : '';
       const then = session.revealed ? VERBS.done.label : VERBS.reveal.label;
       return {
         text: away

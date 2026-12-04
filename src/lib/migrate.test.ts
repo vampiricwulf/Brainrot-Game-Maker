@@ -12,6 +12,7 @@ import {
   countdownSeconds,
   FINAL_V1_ROUND_ID,
   formatPoints,
+  pointsTag,
   gameProblem,
   gameRules,
   isBoard,
@@ -594,6 +595,10 @@ describe('points with the game’s symbol', () => {
     expect(formatPoints(50, 'R$')).toBe('R$50');
     expect(formatPoints(7, '🧠')).toBe('🧠7');
     expect(formatPoints(7, '')).toBe('7');
+  });
+
+  it('the symbol on its own (the leader’s “$” tag): trimmed, a word as itself, “pts” for none', () => {
+    expect(['$', ' € ', 'pts', 'coins', '🧠', '', '  '].map(pointsTag)).toEqual(['$', '€', 'pts', 'coins', '🧠', 'pts', 'pts']);
   });
 
   it('shortened for a narrow spot: cut down, never rounded up', () => {

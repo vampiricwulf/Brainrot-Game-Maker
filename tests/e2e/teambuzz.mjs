@@ -553,7 +553,7 @@ try {
   await teamsDialog.getByRole('button', { name: 'Remove Player 2' }).click();
   const removeAsk = (await teamsDialog.locator('.ask').innerText()).replace(/\s+/g, ' ');
   assert(
-    removeAsk.includes('Its points leave the scoreboard') && removeAsk.includes('The 1 person on it goes back to picking a team on their phone.'),
+    removeAsk.includes('Its points leave the standings') && removeAsk.includes('The 1 person on it goes back to picking a team on their phone.'),
     `removing a team says its phones go back to picking a team (${removeAsk})`,
   );
   // Removed, then ↩ Restore (a mistake): its phone says it left, then that it's back, and its person rejoins it.

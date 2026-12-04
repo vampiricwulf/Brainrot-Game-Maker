@@ -662,6 +662,10 @@ export const roundRulesIn = hook('data-round-rules');
 export const statusBarIn = hook('data-status-bar');
 /** The slide editor's inspector, beside the canvas (`.insp`). */
 export const inspectorIn = hook('data-inspector');
+/** The 📜 Log: in the host panel's box (one window) or beside it (`aside[aria-label="Log"]`). */
+export const logIn = hook('data-log');
+/** The 📜 Log's rows: scores, steps and rolls, newest first (`.tl .item`); not "● Now" nor the round headings. */
+export const logRowsIn = hook('data-log-row');
 
 /**
  * @param {Page} page

@@ -83,6 +83,16 @@ async function play(/** @type {(game: any) => void} */ change, { dual = false } 
   await plates().first().waitFor();
 }
 
+/** Player `name`'s score set to `n`, with ✎ Set the score… on their plate's menu. */
+async function setScore(/** @type {string} */ name, /** @type {number} */ n) {
+  await plates().filter({ hasText: name }).first().click({ button: 'right', force: true });
+  await page.getByRole('menuitem', { name: '✎ Set the score…' }).click();
+  const ask = page.getByRole('group', { name: `${name}’s score:` });
+  await ask.getByRole('textbox').fill(String(n));
+  await ask.getByRole('textbox').press('Enter');
+  await ask.waitFor({ state: 'detached' });
+}
+
 /**
  * A fixture's tokens: 🎟 Tickets on the plates and a host-only Doom (counters before tokens), then Mario and a 🔒 secret
  * Cursed ring, saved as items as a game from before tokens has them: opening it makes them tokens (after the counters:
@@ -209,8 +219,49 @@ try {
   assert(true, '✎ Set… from her menu: 🎟 5');
   await page.keyboard.press('Control+z');
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
-  // ▶ Spend or use 🔒 Token N from her menu asks first in the strip, as the chip's menu does (it can't say whether the
-  // token does anything): Cancel spends nothing.
+  // Her plate's 🎟 chip, right-clicked: its token menu, not hers, the same lines as in 👥 Players; its questions in the strip.
+  const tixChip = rows().first().locator('[data-plate-chip="token"][data-token="f_tix"]');
+  await tixChip.click({ button: 'right' });
+  const chipLines = await menuLines(page);
+  assert(
+    chipLines.slice(0, 4).join('|') === '# 🎟 Tickets · Ann|− 1|＋ 1|✎ Set…' &&
+      chipLines.includes('▶ Spend 1') &&
+      chipLines.includes('Give to Bob…') &&
+      !chipLines.some((l) => /^(Select|★ Make the picker|👥 Their sheet)/.test(l)) &&
+      !chipLines.some((l) => /\b2\b/.test(l)),
+    `one window: her plate's 🎟 chip opens the token menu (− 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to Bob…), not her player menu, never its value (${chipLines})`,
+  );
+  await openMenu(page).getByRole('menuitem', { name: '✎ Set…', exact: true }).click();
+  const chipSet = page.getByRole('textbox', { name: 'Ann’s 🎟 Tickets' });
+  await chipSet.waitFor();
+  assert((await chipSet.inputValue()) === '' && (await confirmStrip(page).count()) === 1, 'its ✎ Set… asks in the panel’s strip, without the value it has');
+  await chipSet.fill('4');
+  await chipSet.press('Enter');
+  await until(async () => (await tixChip.innerText()).includes('4'), { what: 'Ann’s 🎟 4 from the plate chip’s ✎ Set…' });
+  assert(true, '✎ Set… from her plate’s chip: 🎟 4');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await tixChip.innerText()).includes('2'));
+  // (Give to Bob… asks how many in the strip, in a spin box starting at 1.)
+  await tixChip.click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: 'Give to Bob…', exact: true }).click();
+  const howMany = confirmStrip(page).getByRole('spinbutton', { name: 'How many' });
+  await howMany.waitFor();
+  const giveSays = (await confirmStrip(page).innerText()).replace(/\s+/g, ' ');
+  assert(
+    (await howMany.inputValue()) === '1' && giveSays.includes('How many 🎟 Tickets does Ann give Bob?'),
+    `Give to Bob… asks how many in the strip, from 1 (${giveSays})`,
+  );
+  await confirmStrip(page).getByRole('button', { name: 'Cancel' }).click();
+  await confirmStrip(page).waitFor({ state: 'detached' });
+  // Her menu's 🎟 Tickets (the name on its line) opens the same token menu in its place.
+  await plates().first().click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: '🎟 Tickets', exact: true }).click();
+  await until(async () => (await menuLines(page))[0] === '# 🎟 Tickets · Ann', { what: 'the 🎟 Tickets · Ann token menu in place of hers' });
+  const nameLines = await menuLines(page);
+  assert(nameLines.join('|') === chipLines.join('|'), `her menu’s 🎟 Tickets opens the token menu her plate’s chip has, the same lines (${nameLines})`);
+  await page.keyboard.press('Escape');
+  await openMenu(page).waitFor({ state: 'detached' });
+  // ▶ Spend or use 🔒 Token N from her menu never asks (Part 6 Q8: Ctrl+Z is the way back): one step in masked words.
   const undoSays = () => hostPanelIn(page).locator('button[title^="Undo"], button[title="Nothing to undo"]').first().getAttribute('title');
   const undoBefore = await undoSays();
   await plates().first().click({ button: 'right' });
@@ -218,29 +269,10 @@ try {
     .getByRole('menuitem', { name: /^▶ Spend or use 🔒 Token \d$/ })
     .first()
     .click();
-  const spendAsk = confirmStrip(page);
-  await spendAsk.waitFor();
-  const spendSays = (await spendAsk.innerText()).replace(/\s+/g, ' ');
-  assert(
-    /Ann spends or uses 🔒 Token \d \(🫣 Peek in 👥 Players says what it does\)\. Go ahead\?/.test(spendSays) && !/Doom|Cursed/.test(spendSays),
-    `one window: her menu’s ▶ Spend or use 🔒 Token N asks first in the strip, naming it only as “🔒 Token N” (${spendSays})`,
-  );
-  await spendAsk.getByRole('button', { name: 'Cancel' }).click();
-  await spendAsk.waitFor({ state: 'detached' });
-  assert((await undoSays()) === undoBefore, `Cancel spends nothing: no step (${await undoSays()})`);
-  // (OK spends it, one step in masked words; Ctrl+Z takes it back.)
-  await plates().first().click({ button: 'right' });
-  await openMenu(page)
-    .getByRole('menuitem', { name: /^▶ Spend or use 🔒 Token \d$/ })
-    .first()
-    .click();
-  // (Its answers count once it's ready: a click right after it shows isn't one.)
-  await spendAsk.locator('[data-ask][data-ready]').waitFor();
-  await spendAsk.getByRole('button', { name: 'OK' }).click();
-  await spendAsk.waitFor({ state: 'detached' });
-  await until(async () => (await undoSays()) !== undoBefore);
+  await until(async () => (await undoSays()) !== undoBefore, { what: 'the spend, a step at once' });
+  assert(!(await confirmStrip(page).count()), 'one window: her menu’s ▶ Spend or use 🔒 Token N asks nothing in the strip');
   const undoAfter = await undoSays();
-  assert(!/Doom|Cursed/.test(undoAfter ?? ''), `OK spends it, one step that never names it (${undoAfter})`);
+  assert(!/Doom|Cursed/.test(undoAfter ?? ''), `it spends it, one step that never names it (${undoAfter})`);
   await page.keyboard.press('Control+z');
   await until(async () => (await undoSays()) === undoBefore);
 
@@ -346,9 +378,12 @@ try {
   const shownPlates = (await gamePlates.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
   assert(shownPlates.length === 2 && shownPlates[0] === 'Pot 🏦500' && shownPlates[1] === 'Boss: HP 20', `Pot and Boss have plates (${shownPlates})`);
   assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size');
+  const boardChip = toolsRowIn(page).locator('[data-counter-chip]');
+  await boardChip.waitFor();
+  const boardChipText = (await boardChip.innerText()).replace(/\s+/g, ' ').trim();
   assert(
-    !(await toolsRowIn(page).locator('[data-counter-chip]').count()),
-    'one window: no 🏦 chip on the tools row (Pot and Boss have plates, whose menu has their verbs; Mood is host only)',
+    boardChipText === '🏦 Pot 500 · 1 more ▾',
+    `one window: the 🏦 chip on the tools row lists Pot and Boss though their plates are up (Mood is host only: not there) (${boardChipText})`,
   );
   const panelText = await page.locator('.play > .panel').innerText();
   assert(!panelText.includes('Mood'), 'one window: nothing in the host panel names the host-only token');
@@ -391,26 +426,31 @@ try {
   assert(true, 'Ctrl+Z puts Boss back to 20');
   await gamePlates.nth(1).click({ button: 'right' });
   await openMenu(page).getByRole('menuitem', { name: '✎ Set…' }).click();
-  const setBox = page.getByRole('textbox', { name: 'Boss: HP' });
+  const setBox = page.getByRole('textbox', { name: 'Boss: HP', exact: true });
   await setBox.waitFor();
   assert((await setBox.inputValue()) === '', 'the ✎ Set box doesn’t show the value it has');
   await setBox.fill('7');
   await setBox.press('Enter');
   await until(async () => (await gamePlates.nth(1).innerText()).includes('7'));
   assert(true, '✎ Set… makes it 7');
-  // A clue open: no plates on the stage, so the plated ones are on the 🏦 chip again (Esc back to the board: gone).
+  // (The Pot's ✎ Set… names it as before, without its 🏦; its menu's heading keeps it.)
+  await gamePlates.nth(0).click({ button: 'right' });
+  assert((await menuLines(page))[0] === '# 🏦 Pot', 'the Pot’s menu is headed 🏦 Pot');
+  await openMenu(page).getByRole('menuitem', { name: '✎ Set…' }).click();
+  await page.getByRole('textbox', { name: 'Pot', exact: true }).waitFor();
+  const potAsks = (await confirmStrip(page).innerText()).replace(/\s+/g, ' ');
+  assert(potAsks.includes('Pot’s new value:') && !potAsks.includes('🏦 Pot’s'), `the Pot’s ✎ Set… asks “Pot’s new value:” (${potAsks})`);
+  await confirmStrip(page).getByRole('button', { name: 'Cancel' }).click();
+  await confirmStrip(page).waitFor({ state: 'detached' });
+  // A clue open: no plates on the stage, and the 🏦 chip is the same (Esc back to the board: still there).
   await boardIn(stageBoxIn(page)).locator('.tile').first().click();
   const clueChip = toolsRowIn(page).locator('[data-counter-chip]');
-  await clueChip.waitFor();
+  await until(async () => !(await gamePlates.count()));
   const clueChipText = (await clueChip.innerText()).replace(/\s+/g, ' ').trim();
-  assert(
-    !(await gamePlates.count()) && clueChipText === '🏦 Pot 501 · 1 more ▾',
-    `a clue open (no plates drawn): Pot and Boss are on the 🏦 chip (${clueChipText})`,
-  );
+  assert(clueChipText === '🏦 Pot 501 · 1 more ▾', `a clue open (no plates drawn): the 🏦 chip still lists Pot and Boss (${clueChipText})`);
   await page.keyboard.press('Escape');
   await gamePlates.first().waitFor();
-  await clueChip.waitFor({ state: 'detached' });
-  assert(true, 'back on the board, their plates have them and the chip is gone');
+  assert((await clueChip.count()) === 1, 'back on the board, their plates have them and the 🏦 chip stays: it never comes and goes');
 
   section('A game token without a plate: one 🏦 chip on the tools row, its menu − 1 · ＋ 1 · ✎ Set… · 👁 Show on the plates');
   await play((game) => {
@@ -567,6 +607,8 @@ try {
   await play((game) => {
     counters(game);
     game.rounds[0].headline = 'f_tix';
+    // (Glow on the leader: once Bob leads on points, his glow carries the "$".)
+    game.theme = { ...game.theme, leaderGlow: true };
   });
   await rows().first().waitFor();
   const big = (await plates().first().locator('.score').innerText()).trim();
@@ -591,6 +633,36 @@ try {
     await page.keyboard.press('Escape');
     await boardIn(stageBoxIn(page)).waitFor();
   }
+  {
+    // The leader's glow goes by the score, and in a round whose big number is a token its "$" says so.
+    await setScore('Bob', 200);
+    const tags = stageBoxIn(page).locator('[data-lead-tag]');
+    await tags.first().waitFor();
+    const tagged = await plates().evaluateAll((els) => els.filter((el) => el.querySelector('[data-lead-tag]')).map((el) => el.getAttribute('data-player-id')));
+    const tag = await tags.first().evaluate((el) => ({
+      text: el.textContent?.trim(),
+      title: el.getAttribute('title'),
+      role: el.getAttribute('role'),
+      label: el.getAttribute('aria-label'),
+    }));
+    assert(
+      JSON.stringify(tagged) === '["p2"]' && tag.text === '$' && tag.title === 'Leads on points: the score decides the winner',
+      `Glow on the leader: Bob leads on points, and his glow carries a small $ saying so (${JSON.stringify({ tagged, tag })})`,
+    );
+    // (Inside the plate's button: read out as words, never a bare "$".)
+    assert(tag.role === 'img' && tag.label === 'Leads on points', `the $ tag reads "Leads on points" to a screen reader (${JSON.stringify(tag)})`);
+    assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size with the $ tag');
+  }
+  await play((game) => {
+    counters(game);
+    game.theme = { ...game.theme, leaderGlow: true };
+  });
+  await setScore('Bob', 200);
+  await stageBoxIn(page).locator('.plate.lead').first().waitFor();
+  assert(
+    (await stageBoxIn(page).locator('[data-lead-tag]').count()) === 0,
+    'a round without a headline: the leader glows as ever, with no $ (the big number is the score)',
+  );
 
   section('The editor: ＋ 🎟 Tickets is on the plates; 🔒 Host only or 🔒 Only its holder takes it off them; Ctrl+Z puts it back, one step');
   page = await fresh();
@@ -971,7 +1043,7 @@ try {
   await awardButton.click();
   await annGained(1, '✔ Right again gives it again');
   await page.getByRole('button', { name: /^Wrong: Ann( |$)/ }).click();
-  await annGained(0, '⇄ Switch to ✘ takes it back');
+  await annGained(0, 'switching to ✘ takes it back');
   await page.keyboard.press('Control+z');
   await annGained(1, 'Ctrl+Z of the switch gives it back');
   await page.keyboard.press('Escape');
@@ -1044,7 +1116,7 @@ try {
   };
   /**
    * Answer an inline question in `where` (its answers count once it's ready: a double-click never answers it). One with
-   * no text box (▶ Spend, Move…) has the keys on its Cancel, so Enter there never answers it.
+   * no text box (Move…) has the keys on its Cancel, so Enter there never answers it.
    */
   const answerAsk = async (/** @type {import('playwright-core').Locator} */ where, /** @type {string} */ ok) => {
     await where.locator('[data-ask][data-ready]').waitFor();
@@ -1055,7 +1127,7 @@ try {
     await where.locator('[data-ask]').getByRole('button', { name: ok, exact: true }).click();
   };
 
-  section('A former item spent: a 🧪 Potion saved as an item is a token, ▶ Spend 1 in its chip’s menu does what it did; one Ctrl+Z');
+  section('A former item spent: a 🧪 Potion saved as an item is a token, ▶ Spend 1 in its chip’s menu does what it did, never asking; one Ctrl+Z');
   await play((game) => {
     counters(game);
     game.items.push({ id: 'i_potion', name: 'Potion', stackable: true, onUse: [{ id: 'use1', do: 'stat', field: 'f_tix', op: 'add', amount: 2 }] });
@@ -1069,28 +1141,37 @@ try {
     await annCard.getByRole('button', { name: 'Potion: more' }).click();
     const potMenu = await menuLines(page);
     assert(
-      potMenu[0] === '# Potion' && potMenu.includes('▶ Spend 1') && potMenu.includes('Give to Bob') && potMenu.includes('Set…'),
-      `its chip’s menu: ▶ Spend 1, Give to…, Set… (${potMenu})`,
+      potMenu.slice(0, 4).join('|') === '# Potion · Ann|− 1|＋ 1|✎ Set…' && potMenu.includes('▶ Spend 1') && potMenu.includes('Give to Bob'),
+      `its chip’s menu is the one token menu: − 1 · ＋ 1 · ✎ Set… first, then ▶ Spend 1, Give to… (${potMenu})`,
     );
     await openMenu(page).getByRole('menuitem', { name: '▶ Spend 1' }).click();
-    const asked = (await annCard.locator('[data-ask]').innerText()).replace(/\s+/g, ' ');
-    assert(asked.includes('Ann spends 1 Potion: Tickets +2. Spend it?'), `▶ Spend 1 asks first, saying what it does (${asked})`);
-    await answerAsk(annCard, 'Spend');
     const spent = await until(async () => (await plateChip(0, 'i_potion')) === '' && (await plateChip(0, 'f_tix')) === '🎟 4', 5000);
-    assert(spent, `spent: no Potion on her plate, and its button gave her 🎟 2 more: 🎟 4 (${await chipsOf(0)})`);
+    assert(
+      spent && !(await annCard.locator('[data-ask]').count()),
+      `spent at once, never asking: no Potion on her plate, and its button gave her 🎟 2 more: 🎟 4 (${await chipsOf(0)})`,
+    );
     await closePlayers();
     await page.keyboard.press('Control+z');
     const unspent = await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 1' && (await plateChip(0, 'f_tix')) === '🎟 2', 5000);
     assert(unspent, `one Ctrl+Z takes the spend back whole: Potion 1 and 🎟 2 (${await chipsOf(0)})`);
-    // Set… from its chip's menu: asked on her card, then it's that many.
+    // ✎ Set… from its chip's menu: asked on her card, then it's that many.
     const again = await openPlayers();
     const card = again.getByRole('group', { name: "Ann's card" });
     await card.getByRole('button', { name: 'Potion: more' }).click();
-    await openMenu(page).getByRole('menuitem', { name: 'Set…', exact: true }).click();
+    await openMenu(page).getByRole('menuitem', { name: '✎ Set…', exact: true }).click();
     await card.locator('[data-ask] input').fill('3');
+    const errorsBefore = errors.length;
     await answerAsk(card, '✎ Set');
     const setTo = await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 3', 5000);
-    assert(setTo, `Set… 3 from the chip’s menu: “Potion 3” on her plate (${await chipsOf(0)}; page errors: ${errors.join('; ') || 'none'})`);
+    // (The card's box is answered before it closes: closing clears the ask its question is worked out from.)
+    assert(
+      setTo && errors.length === errorsBefore && !(await card.locator('[data-ask]').count()),
+      `✎ Set… 3 from the chip’s menu: “Potion 3” on her plate, the box gone, no page error (${await chipsOf(0)}; page errors: ${errors.join('; ') || 'none'})`,
+    );
+    // (Its menu's ＋ 1 is the chip's ＋: one more, as one step.)
+    await card.getByRole('button', { name: 'Potion: more' }).click();
+    await openMenu(page).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
+    assert(await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 4', 5000), `＋ 1 from the chip’s menu: “Potion 4” (${await chipsOf(0)})`);
     await closePlayers();
   }
 
@@ -1236,9 +1317,13 @@ try {
     // (The spec's words: "Bob has Mario: move him to Ann?". The app can't know Mario is a him, so "move to Ann?" passes.)
     assert(/Bob has Mario: move (him )?to Ann\?/.test(offerText), `＋ Mario for Ann, Bob has him: it offers to move him, never a second one (${offerText})`);
     assert((await plateChip(0, 't_mario')) === '', 'not given yet');
+    const errorsBeforeMove = errors.length;
     await answerAsk(annCard, 'Move');
     const movedMario = await until(async () => (await plateChip(0, 't_mario')) === 'Mario' && (await plateChip(1, 't_mario')) === '', 5000);
-    assert(movedMario, `Move: Ann has Mario, Bob hasn’t (${await chipsOf(0)} | ${await chipsOf(1)}; page errors: ${errors.join('; ') || 'none'})`);
+    assert(
+      movedMario && errors.length === errorsBeforeMove,
+      `Move: Ann has Mario, Bob hasn’t (${await chipsOf(0)} | ${await chipsOf(1)}; page errors: ${errors.join('; ') || 'none'})`,
+    );
     await closePlayers();
     await page.keyboard.press('Control+z');
     const movedBack = await until(async () => (await plateChip(0, 't_mario')) === '' && (await plateChip(1, 't_mario')) === 'Mario', 5000);

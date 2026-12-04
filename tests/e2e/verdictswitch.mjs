@@ -1,6 +1,6 @@
 // @ts-check
 // A verdict switched on a clue (✔ after ✘): a tile reopened and the page reloaded mid-clue switches only marks from
-// this opening, and 📜 Log › Scores' ↩ Count again on the mark a switch took back takes the switch back (never counted twice).
+// this opening, and the 📜 Log's ↩ Count again on the mark a switch took back takes the switch back (never counted twice).
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -18,6 +18,9 @@ import {
   awardRowIn,
   giveButtonIn,
   takeButtonIn,
+  logIn,
+  logRowsIn,
+  openMenu,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -85,7 +88,7 @@ try {
   await page.keyboard.press('Escape');
   await boardIn(stageBoxIn(page)).waitFor();
 
-  // ---------- 📜 Log › Scores: ↩ Count again on the ✘ a switch took back takes the switch back ----------
+  // ---------- 📜 Log: ↩ Count again on the ✘ a switch took back takes the switch back ----------
   await tile(1).click();
   await opened();
   const before = await scoreOf();
@@ -99,35 +102,37 @@ try {
   await chip().locator('.mark.right').waitFor();
   assert((await scoreOf()) === before + 200, '✘ then ✔ (a switch): +$200');
   await page.keyboard.press('l');
-  await page.locator('aside .tab', { hasText: 'Scores' }).click();
-  const restore = page.locator('aside .ev.undone').getByRole('button', { name: '↩ Count again' });
+  // (The one list: the ✘ the switch took back is its one row not counted.)
+  const offRows = logRowsIn(logIn(page)).filter({ hasText: 'not counted' });
+  await offRows.first().waitFor();
+  await offRows.first().hover();
+  await offRows.first().getByRole('button', { name: '⋯ More' }).click();
+  const restore = openMenu(page).getByRole('menuitem', { name: '↩ Count again' });
   assert(
-    (await restore.count()) === 1 && (await restore.getAttribute('title')) === 'Takes back the switched verdict that replaced it',
-    'the ✘ the switch took back reads undone, its ↩ Count again saying it takes the switch back',
+    (await offRows.count()) === 1 && (await restore.getAttribute('title')) === 'Takes back the switched verdict that replaced it',
+    'the ✘ the switch took back reads “not counted”, its ⋯’s ↩ Count again saying it takes the switch back',
   );
   // At 1280×720 a row's buttons sit side by side (✕ Don’t count and ⇄ were once in one cell, on top of each other).
-  const overlaps = await page.locator('aside .ev').evaluateAll((evs) =>
-    evs.flatMap((ev) => {
-      const boxes = [...ev.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+  const overlaps = await logRowsIn(logIn(page)).evaluateAll((rows) =>
+    rows.flatMap((row) => {
+      const boxes = [...row.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
       return boxes.flatMap((a, i) =>
         boxes
           .slice(i + 1)
           .filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
-          .map(() => ev.textContent?.trim() ?? ''),
+          .map(() => row.textContent?.trim() ?? ''),
       );
     }),
   );
-  const pairs = await page.locator('aside .ev').evaluateAll((evs) => evs.filter((ev) => ev.querySelectorAll('button').length > 1).length);
-  assert(pairs > 0 && !overlaps.length, `no two buttons in a Scores row overlap at 1280×720 (${pairs} rows with two; ${overlaps.join(' | ')})`);
+  const pairs = await logRowsIn(logIn(page)).evaluateAll((rows) => rows.filter((row) => row.querySelectorAll('button').length > 1).length);
+  assert(pairs > 0 && !overlaps.length, `no two buttons in a 📜 Log row overlap at 1280×720 (${pairs} rows with two; ${overlaps.join(' | ')})`);
   await restore.click();
   await until(async () => (await scoreOf()) === before - 200, {
     timeout: 2_000,
     every: 100,
   });
   assert(
-    (await scoreOf()) === before - 200 &&
-      (await page.locator('aside .ev.undone').count()) === 1 &&
-      (await page.locator('aside .ev.undone .delta').innerText()).trim().startsWith('+'),
+    (await scoreOf()) === before - 200 && (await offRows.count()) === 1 && (await offRows.first().innerText()).includes('+$200'),
     `↩ Count again on it: the ✘ counts and the switch is taken back (−$200, not counted twice): ${await scoreOf()}`,
   );
 

@@ -64,14 +64,19 @@ describe('the keys filter', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
       '↩ Cancel (keep tile)': '↩ Put back (keep tile)',
       '📊 Scores': '📊 Scoreboard',
+      '📊 Scoreboard': '📊 Standings',
       '📤 Distribute': '📤 Hand out the cards',
       '◀ Prev round': '◀ Previous round',
     });
-    // The game's keys: S is found by "scores", and says it was 📊 Scores.
-    const s = filterKeys(hostKeys(false), 'scores')
-      .flatMap((g) => g.rows)
-      .find((r) => r.keys === 'S');
-    expect(s).toMatchObject({ words: '📊 Scoreboard on screen, or off it again', was: '📊 Scores' });
+    // The game's keys: S is found by "scores" and by "scoreboard", its names before 📊 Standings (one rename after
+    // another), and says which.
+    const sBy = (filter: string) =>
+      filterKeys(hostKeys(false), filter)
+        .flatMap((g) => g.rows)
+        .find((r) => r.keys === 'S');
+    expect(sBy('scores')).toMatchObject({ words: '📊 Standings on screen, or off it again', was: '📊 Scores' });
+    expect(sBy('scoreboard')).toMatchObject({ words: '📊 Standings on screen, or off it again', was: '📊 Scoreboard' });
+    expect(sBy('standings')?.was).toBeUndefined();
     // The countdown was "the clock" in places: "clock" finds T, saying it was ⏸ Pause the clock.
     const t = filterKeys(hostKeys(false), 'clock')
       .flatMap((g) => g.rows)
@@ -233,14 +238,23 @@ describe('the game’s keys: the blue button and the check', () => {
     const menu = row('Right-click a player')!;
     for (const w of ['📺 Show their sheet (Shift+I)', '− 1, ＋ 1 and ✎ Set…', '▶ Use', '🛒 Shop for them', '👥 Their sheet (I)', '★ Next seat picks'])
       expect(menu, w).toContain(w);
+    // (A token's name opens its token menu, where its ▶ Spend is.)
+    expect(menu).toContain('opens its token menu');
     // (Its verbs first, the red ones last, as the menu has them.)
     expect(menu.indexOf('This moment’s verbs')).toBeLessThan(menu.indexOf('Select'));
     expect(menu.indexOf('👥 Their sheet')).toBeLessThan(menu.indexOf('⛔ Kick from phone'));
     expect(row('Shift+P')).toMatch(/^Shift\+P: ★ Next seat picks.*★ chip/);
     expect(row('O')).toMatch(/^O: 🏁 Roll-off/);
     expect(row('Drag a token from a score plate')).toContain('Ctrl+Z gives it back');
-    expect(row('Right-click a game token’s plate')).toContain('− 1, ＋ 1, ✎ Set…');
-    expect(row('Right-click a game token’s plate')).toContain('Hide from the plates');
+    expect(row('Right-click a game token’s plate or card')).toContain('− 1, ＋ 1, ✎ Set…');
+    // (A player's token there: its own token menu, before the player's.)
+    expect(row('Right-click a token on a player’s plate or card')).toContain('its token menu (not the player’s)');
+    expect(row('Right-click a game token’s plate or card')).toContain('Hide from the plates');
+    // (In an RPG or board game round its card on the stats strip has the same menu.)
+    expect(row('Right-click a game token’s plate or card')).toContain('its card on the stats strip in an RPG or board game round');
+    // (The 🏦 chip lists every game token, its plate on the stage or not.)
+    expect(row('🏦 on the tools row')).toContain('plated or not');
+    expect(row('🏦 on the tools row')).not.toContain('without a plate');
     expect(row('🛒 Shop… on the tools row')).toContain('🛒 Shop for them');
     expect(row('📺 Show their answers on a ✍ clue')).toContain('📺 With names');
     expect(row('1–9, then Enter, on a partner clue each for themselves')).toBeTruthy();

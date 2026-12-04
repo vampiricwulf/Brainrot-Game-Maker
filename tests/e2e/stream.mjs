@@ -2774,11 +2774,12 @@ try {
     'controls hidden, a tap on the touch screen shows Show controls, and the tile it landed on stays shut',
   );
 
-  // The scoreboard (S): copy the standings.
+  // 📊 Standings (S), headed Standings: copy them.
   await page.keyboard.press('s');
   await stageBoxIn(page).locator('.sb .line').first().waitFor();
+  assert((await stageBoxIn(page).locator('.sb h1').innerText()).trim() === 'Standings', 'S’s overlay is headed Standings');
   await page.waitForTimeout(600);
-  await scoresStayOneLine(stageBoxIn(page).locator('.sb .line'), 'the Scoreboard');
+  await scoresStayOneLine(stageBoxIn(page).locator('.sb .line'), 'the Standings');
   await page.getByRole('button', { name: '📋 Copy standings' }).click();
   await page.waitForTimeout(200);
   const clip = await page.evaluate(() => navigator.clipboard.readText());

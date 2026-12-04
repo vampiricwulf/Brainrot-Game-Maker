@@ -11,7 +11,7 @@ import { newWheel } from '../lib/tools';
 import { app } from '../lib/app.svelte';
 import { newLive } from '../lib/live';
 import { hostKeys } from './hostkeys';
-import { partnerUpVerbs, playerMenu, revealVerbs, rosterMenu, spendQuestion, verdictVerbs, type PlayerMenuHost, type SeatPhone } from './playermenu';
+import { partnerUpVerbs, playerMenu, revealVerbs, rosterMenu, verdictVerbs, type PlayerMenuHost, type SeatPhone } from './playermenu';
 
 /** A game of three players on the round `make` makes, being played, and what the menu asked the host's screen to do. */
 function playing(make: (game: Game) => Game['rounds'][number], selected: string[] = []) {
@@ -173,8 +173,6 @@ describe('a player’s menu in every round (💠 tokens)', () => {
         1,
       );
     host.oneWindow = oneWindow;
-    // (One window: a 🔒 token's ▶ line asks first, in the panel's strip.)
-    if (oneWindow) host.askSpend = (id, field) => p.asked.push(`spend ${id} ${field}`);
     return p;
   }
 
@@ -183,9 +181,9 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     expect(labels(playerMenu(host, 'a'))).toEqual(['Ann', 'Select', '★ Make the picker', '✎ Set the score…']);
   });
 
-  it('their sheet, each of their tokens’ − 1 · ＋ 1 · ✎ Set… on one line after its name (a thing only while held), ▶ Spend, and their card', () => {
+  it('their sheet, each of their tokens’ − 1 · ＋ 1 · ✎ Set… on one line after its name (a thing only while held), and their card', () => {
     const { host, asked } = stocked();
-    host.setStat = (id, field) => asked.push(`set ${id} ${field}`);
+    host.askToken = (a) => asked.push(`${a.what} ${a.player} ${a.field}`);
     const items = playerMenu(host, 'a');
     expect(labels(items)).toEqual([
       'Ann',
@@ -201,9 +199,6 @@ describe('a player’s menu in every round (💠 tokens)', () => {
       'Wand: − 1 · ＋ 1 · ✎ Set…',
       'Map: − 1 · ＋ 1 · ✎ Set…',
       'Cursed ring: − 1 · ＋ 1 · ✎ Set…',
-      '▶ Spend 1 Wand',
-      '▶ Spend 1 Map',
-      '▶ Spend 1 Cursed ring',
       '👥 Their sheet',
     ]);
     // (Never a game's token: the Pot is on its plate, the tools row's 🏦 chip and 👥 Players' 🏦 The game.)
@@ -218,6 +213,34 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     const set = items.flatMap((i) => ('row' in i ? i.items : [])).filter((i) => i.label === '✎ Set…');
     (set[2] as { onclick: () => void }).onclick();
     expect(asked).toEqual(['set a lives']);
+  });
+
+  it('a token’s name opens its token menu in the menu’s place: ▶ Spend, Give to…, 👁, the same lines as its chip’s', () => {
+    const { host, game, session, asked } = stocked();
+    host.askToken = (a) => asked.push(`${a.what} ${a.player} ${a.field}${'to' in a ? ` to ${a.to}` : ''}`);
+    const wand = playerMenu(host, 'a').find((i) => 'row' in i && i.row === 'Wand');
+    const more = wand && 'row' in wand ? wand.onrow : undefined;
+    expect(more).toBeTypeOf('function');
+    const menu = more!();
+    // (Its row is the token's name; its menu's heading says whose it is too.)
+    expect(labels(menu)).toEqual(['Wand · Ann', '− 1', '＋ 1', '✎ Set…', '—', '▶ Spend 1', '—', 'Give to Bob', 'Give to Cat', '—', '👁 Show on the plates']);
+    // (▶ Spend never asks: the wheel is up at once, one less Wand.)
+    app.live = newLive();
+    click(menu, '▶ Spend 1');
+    expect(app.live.overlay?.kind).toBe('wheel');
+    expect(
+      statNumber(
+        game,
+        session,
+        'a',
+        game.statFields!.find((f) => f.id === 'wand')!,
+      ),
+    ).toBe(0);
+    expect(asked).toEqual([]);
+    // (Left out without a way to ask in the strip: no ✎ Set…, and the name is only a name.)
+    delete host.askToken;
+    const bare = playerMenu(host, 'a').find((i) => 'row' in i && i.row === 'Map');
+    expect(bare && 'row' in bare ? [bare.onrow, bare.items.map((x) => x.label)] : null).toEqual([undefined, ['− 1', '＋ 1']]);
   });
 
   it('a token made up during the show has a line only while they hold some (not a 0 line for everyone)', () => {
@@ -246,44 +269,30 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     const { host, game, session, asked } = stocked(true);
     const said = labels(playerMenu(host, 'a'));
     expect(said.join(' ')).not.toMatch(/Doom/);
-    // (Neither what kind it is (▶ Use, or what one costs) nor whether they hold any: listed held or not.)
-    // (Every 🔒 one, whatever it does (Doom does nothing when spent), after the ones viewers see: Ann's Wand and Map
-    // keep their lines, and the first 🔒 one fills the last.)
-    expect(said.filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend 1 Wand', '▶ Spend 1 Map', '▶ Spend or use 🔒 Token 1']);
+    // (Neither what kind it is (▶ Use, or what one costs) nor whether they hold any: listed held or not. Every 🔒 one,
+    // whatever it does (Doom does nothing when spent); Ann's Wand and Map have theirs in the menus their names open.)
+    expect(said.filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend or use 🔒 Token 1', '▶ Spend or use 🔒 Token 2']);
     expect(labels(playerMenu(host, 'b')).filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend or use 🔒 Token 1', '▶ Spend or use 🔒 Token 2']);
     // (− 1 and ＋ 1 say what a press does, not a value.)
     expect(said.map((l) => l.replace(/− 1|＋ 1|Spend 1|Token \d/g, '')).join(' ')).not.toMatch(/Cursed|\d/);
-    // (Clicked, it asks first, as its chip's ▶ Spend or use does: nothing spent yet, nothing in the log.)
+    // (Clicked, it spends at once, never asking (Ctrl+Z is the way back): one less, as one step in masked words.)
     const doom = game.statFields!.find((f) => f.id === 'doom')!;
     app.live = newLive();
     const steps = session.actionLog?.length ?? 0;
     click(playerMenu(host, 'a'), '▶ Spend or use 🔒 Token 1');
-    expect(asked).toEqual(['spend a doom']);
-    expect(statNumber(game, session, 'a', doom)).toBe(7);
-    expect(session.actionLog?.length ?? 0).toBe(steps);
-    // (The strip's question names it as the menu does, never what it does; OK spends it: one less, in masked words.)
-    const q = spendQuestion(host, 'a', 'doom')!;
-    expect(q.text).toBe('Ann spends or uses 🔒 Token 1 (🫣 Peek in 👥 Players says what it does). Go ahead?');
-    q.onok();
+    expect(asked).toEqual([]);
     expect(statNumber(game, session, 'a', doom)).toBe(6);
+    expect(session.actionLog?.length ?? 0).toBe(steps + 1);
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann spends or uses a token');
-    expect(spendQuestion(host, 'zz', 'doom')).toBeNull();
   });
 
-  it('one window: with nothing to ask in (no askSpend), no 🔒 ▶ line at all, so none is spent without a question', () => {
-    const { host } = stocked(true);
-    delete host.askSpend;
-    expect(labels(playerMenu(host, 'a')).filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend 1 Wand', '▶ Spend 1 Map']);
-  });
-
-  it('one window: the 🔒 ▶ lines never push out a token they hold that viewers see', () => {
+  it('one window: three 🔒 ▶ lines at most (the rest are on their card)', () => {
     const { host, game } = stocked(true);
     // (Three 🔒 ones that do something, listed before the Wand and the Map Ann holds.)
     const hush = (id: string) => ({ ...newStatField(id), id, audience: 'hidden' as const, onUse: [{ id: `n${id}`, do: 'note' as const, text: 'x' }] });
     game.statFields!.unshift(hush('h1'), hush('h2'), hush('h3'));
     const said = labels(playerMenu(host, 'a')).filter((l) => l.startsWith('▶'));
-    expect(said.slice(0, 2)).toEqual(['▶ Spend 1 Wand', '▶ Spend 1 Map']);
-    expect(said).toHaveLength(3);
+    expect(said).toEqual(['▶ Spend or use 🔒 Token 1', '▶ Spend or use 🔒 Token 2', '▶ Spend or use 🔒 Token 3']);
   });
 
   it('one window: a 🔒 token’s ▶ line is there whether they hold one or not (none: said in masked words)', () => {
@@ -293,13 +302,18 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     expect(labels(playerMenu(host, 'b'))).toContain('▶ Spend or use 🔒 Token 2');
     app.live = newLive();
     click(playerMenu(host, 'b'), '▶ Spend or use 🔒 Token 2');
-    expect(asked).toEqual(['spend b ring']);
-    spendQuestion(host, 'b', 'ring')!.onok();
+    expect(asked).toEqual([]);
     expect(statNumber(game, session, 'b', ring)).toBe(0);
   });
 
   it('a token’s ＋ is one step; spending a wheel works on the board, a world action says it needs an RPG round', () => {
     const { host, game, session } = stocked();
+    host.askToken = () => {};
+    /** ▶ Spend from the menu a token's name opens. */
+    const spend = (name: string) => {
+      const row = playerMenu(host, 'a').find((i) => 'row' in i && i.row === name);
+      click(row && 'row' in row && row.onrow ? row.onrow() : [], /^▶ Spend/);
+    };
     app.live = newLive();
     click(playerMenu(host, 'a'), '＋ 1');
     expect(statNumber(game, session, 'a', game.statFields![0])).toBe(3);
@@ -311,10 +325,10 @@ describe('a player’s menu in every round (💠 tokens)', () => {
         'a',
         game.statFields!.find((f) => f.id === id)!,
       );
-    click(playerMenu(host, 'a'), '▶ Spend 1 Wand');
+    spend('Wand');
     expect(app.live.overlay?.kind).toBe('wheel');
     expect([held('wand'), held('map'), held('ring')]).toEqual([0, 1, 1]);
-    click(playerMenu(host, 'a'), '▶ Spend 1 Map');
+    spend('Map');
     expect([held('wand'), held('map'), held('ring')]).toEqual([0, 1, 1]);
     expect(app.toast).toMatch(/only work in RPG rounds/);
   });
@@ -423,13 +437,13 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     expect(item()).toMatchObject({
       label: '🗑 Remove player…',
       disabled: false,
-      hint: 'Their points leave the scoreboard (it asks first; 👥 Players can restore them)',
+      hint: 'Their points leave the standings (it asks first; 👥 Players can restore them)',
     });
     game.settings.buzzer = true;
     game.settings.buzzTeams = true;
     const was = prefs.buzzerServer;
     prefs.buzzerServer = 'https://buzz.example.workers.dev';
-    expect(item()).toMatchObject({ label: '🗑 Remove team…', hint: 'Its points leave the scoreboard (it asks first; 👥 Teams can restore it)' });
+    expect(item()).toMatchObject({ label: '🗑 Remove team…', hint: 'Its points leave the standings (it asks first; 👥 Teams can restore it)' });
     prefs.buzzerServer = was;
     // (Teams only with phone buzzers on.)
     game.settings.buzzer = false;

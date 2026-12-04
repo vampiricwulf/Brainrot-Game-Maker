@@ -432,7 +432,7 @@ describe('the picker against everyone, each for themselves', () => {
     expect(resultLine(t.s, m, nameIn(t), '$')).toBe('✔ Cat & Eve got it! Cat +$400 · Eve +$400 · Ann +$200');
   });
 
-  it('⇄ Switch to ✔ on the log row of one who lost the race: the full share, as their chip’s ✔, and the board', () => {
+  it('Change to ✔ on the log row of one who lost the race: the full share, as their chip’s ✔, and the board', () => {
     const t = race();
     t.session.currentPickerId = 'a';
     judgePartner(t.session, t.g, true, 400, undefined, 'c');

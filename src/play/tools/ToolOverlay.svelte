@@ -66,7 +66,7 @@
     {:else if o.kind === 'scoreboard'}
       {@const ranked = places(session)}
       <div class="sb" style:--n={ranked.length}>
-        <h1>Scores</h1>
+        <h1>Standings</h1>
         {#each ranked as { player, score, place } (player.id)}
           <div class="line" style:--c={player.color}>
             <span class="rank">{place}</span>

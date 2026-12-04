@@ -1,6 +1,6 @@
 // @ts-check
-// Undo everywhere in play: the 📜 Log's 🕘 History (scores, steps and rolls in one list, back to any point and forward
-// again), host choices that are steps too (a tile marked played, the picker, 👥 Players, a Final's players), and the
+// Undo everywhere in play: the 📜 Log (scores, steps and rolls in one list, back to any point and forward again; Only
+// scores, a score's ⋯, a score for several players opened), host choices that are steps too (a tile marked played, the picker, 👥 Players, a Final's players), and the
 // keys that go with it (0, Esc, K, Shift+N, 1–9 in the reveals, Enter on a board game, keys from the audience window).
 import { pathToFileURL } from 'node:url';
 import {
@@ -29,6 +29,8 @@ import {
   toastsIn,
   until,
   takeButtonIn,
+  logIn,
+  logRowsIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -46,7 +48,7 @@ const scores = async () => (await playerRowsIn(page).locator('.score').allInnerT
 const names = async () => (await playerRowsIn(page).locator('.sel').allInnerTexts()).map((t) => t.replace(/^\d+\s*/, '')).join(', ');
 const selected = () => playerRowsIn(page).locator('.sel[aria-pressed="true"]').count();
 // (Single window: the log opens in the host panel, once it has measured it.)
-const history = async () => (await page.locator('aside .item .text').first().waitFor(), page.locator('aside .item .text').allInnerTexts());
+const history = async () => (await logRowsIn(logIn(page)).first().waitFor(), logRowsIn(logIn(page)).locator('.words').allInnerTexts());
 const nextRound = async () => {
   await page.waitForTimeout(450);
   await roundNavIn(page).locator('button').last().click();
@@ -199,9 +201,22 @@ try {
     `in the game’s 👥 Players, Enter in a name goes to Done, adding nobody; Enter again closes (${await names()})`,
   );
 
-  // 📜 Log opens on 🕘 History: everything, newest first, and "● Now".
+  // 📜 Log: one list (no tabs), everything newest first, and "● Now". L opens it with the keys on its first row's first
+  // button, never on the Only scores tick.
   await page.keyboard.press('l');
-  assert((await page.locator('aside .tab.on').innerText()).includes('History'), 'L opens the log on 🕘 History');
+  const logBox = logIn(page);
+  const onlyScores = logBox.getByRole('checkbox', { name: 'Only scores' });
+  await onlyScores.waitFor();
+  assert(
+    !(await onlyScores.isChecked()) &&
+      (await logBox.getByRole('button', { name: /^(🕘 History|Scores|Rolls)/ }).count()) === 0 &&
+      (await logRowsIn(logBox)
+        .first()
+        .getByRole('button')
+        .first()
+        .evaluate((b) => b === document.activeElement)),
+    'L opens the 📜 Log: one list with no tabs, Only scores unticked, the keys on its first row’s first button',
+  );
   const rows = await history();
   assert(
     rows[0] === 'Renamed Player 1 to Alice' && rows[1] === 'Player 1 picks next' && rows.at(-1) === 'Category 2 $200 marked as played',
@@ -217,7 +232,7 @@ try {
       logKids.some((k) => k.startsWith('round:')) &&
       logKids.some((k) => k.startsWith('now:')) &&
       logKids.every((k) => k.endsWith(':listitem')),
-    `everything in 🕘 History's list is a list item, its round names and ● Now too (${logKids.join(', ')})`,
+    `everything in the 📜 Log's list is a list item, its round names and ● Now too (${logKids.join(', ')})`,
   );
   // Each row's time on one line, as the editor's 🕘 History writes it ("5:34 PM", not "05:34" over "PM").
   const times = await page.locator('aside .item .time').evaluateAll((els) =>
@@ -254,12 +269,56 @@ try {
   await page.waitForTimeout(450);
   await page.locator('aside .ia').getByRole('button', { name: 'Redo 4 steps' }).click();
   assert((await scores()) === '$300 $400 $400' && (await names()).startsWith('Alice'), 'Redo to here brings them all back');
+  // Only scores: the score changes alone (no rename, pick or tile marked), unticked everything again.
+  const everything = await history();
+  await onlyScores.check();
+  const onlyThem = await history();
+  assert(
+    onlyThem.length > 0 && onlyThem.length < everything.length && onlyThem.every((t) => /^[+−]?\$/.test(t)),
+    `Only scores lists the score changes alone (${onlyThem.join(' | ')})`,
+  );
+  assert((await page.locator('aside .now').count()) === 1, 'ticked, the 📜 Log keeps ● Now');
+  // Closed with the tick on, a right-click on the bar's ↶ Undo opens it again with the tick off: the whole history.
+  await page.keyboard.press('Escape');
+  await onlyScores.waitFor({ state: 'detached' });
+  await hostPanelIn(page).getByRole('button', { name: '↶ Undo', exact: true }).click({ button: 'right' });
+  await onlyScores.waitFor();
+  assert(!(await onlyScores.isChecked()), 'a right-click on ↶ Undo opens the 📜 Log with Only scores off');
+  assert((await history()).length === everything.length, 'unticked, the 📜 Log lists everything again');
+  // A score for several players opens (▸ 2 players): each one's part turns off and on alone.
+  const total = async () => (await scores()).split(' ').reduce((n, t) => n + Number(t.replace('−', '-').replace(/[$,]/g, '')), 0);
+  const pair = logRowsIn(logBox, { hasText: '+$100 × 2' }).first();
+  await pair.getByRole('button', { name: '▸ 2 players' }).click();
+  const parts = pair.getByRole('group', { name: 'Each player’s part' });
+  await parts.waitFor();
+  assert(
+    (await pair.getByRole('button', { name: '▾ 2 players' }).getAttribute('aria-expanded')) === 'true' &&
+      (await parts.getByRole('button', { name: '✕ Don’t count' }).count()) === 2,
+    'a score for two players opens on each one’s part, each with ✕ Don’t count',
+  );
+  await parts.getByRole('button', { name: '✕ Don’t count' }).first().click();
+  assert(
+    (await total()) === 1000 && (await parts.getByRole('button', { name: '↩ Count again' }).count()) === 1,
+    `✕ Don’t count on one part takes back only theirs (${await scores()})`,
+  );
+  // (Not an Undo step: Ctrl+Z undoes the step before it, the rename, and the part stays off. Ctrl+Shift+Z redoes it.)
+  await page.keyboard.press('Control+z');
+  assert(
+    (await names()).startsWith('Player 1') && (await total()) === 1000 && (await parts.getByRole('button', { name: '↩ Count again' }).count()) === 1,
+    `Ctrl+Z doesn’t touch a part not counted: it undoes the rename, the part stays off (${await names()}; ${await scores()})`,
+  );
+  await page.keyboard.press('Control+Shift+z');
+  assert((await names()).startsWith('Alice') && (await total()) === 1000, `Ctrl+Shift+Z redoes the rename (${await names()}; ${await scores()})`);
+  await parts.getByRole('button', { name: '↩ Count again' }).click();
+  assert((await scores()) === '$300 $400 $400', `and its ↩ Count again brings it back (${await scores()})`);
+  await pair.getByRole('button', { name: '▾ 2 players' }).click();
+  await parts.waitFor({ state: 'detached' });
   // A row's right-click menu: headed by its own words (all the log shows), Undo to here, and for a score just that one.
   const award = page.locator('aside .item', { hasText: '+$100 × 2' }).first();
   await award.click({ button: 'right' });
   const logMenu = page.getByRole('menu');
   assert(
-    (await logMenu.locator('.heading').innerText()) === (await award.locator('.text').innerText()),
+    (await logMenu.locator('.heading').innerText()) === (await award.locator('.words').innerText()),
     'a row’s menu is headed by its own words, nothing more',
   );
   const logItems = (await logMenu.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0]);
@@ -268,7 +327,10 @@ try {
     `a score row's menu: ↶ Undo to here, ✕ Don’t count (${logItems.join(' | ')})`,
   );
   await logMenu.getByRole('menuitem', { name: '✕ Don’t count' }).click();
-  assert((await scores()) === '$300 $300 $300' && (await names()).startsWith('Alice'), '✕ Don’t count takes back that award only, the steps after it stay');
+  assert(
+    (await scores()) === '$300 $300 $300' && (await names()).startsWith('Alice') && (await award.innerText()).includes('not counted'),
+    '✕ Don’t count takes back that award only, the steps after it stay, its row saying “not counted”',
+  );
   await award.click({ button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: '↩ Count again' }).click();
   assert((await scores()) === '$300 $400 $400', 'and ↩ Count again brings it back');
@@ -300,7 +362,8 @@ try {
   const undoneRows = async () =>
     Promise.all(
       (await page.locator('aside .item.redo').all()).map(
-        async (r) => `${(await r.locator('.text').innerText()).split(' (')[0]} ${await r.locator('.acts button').getAttribute('title')}`,
+        async (r) =>
+          `${(await r.locator('.words').innerText()).split(' (')[0]} ${await r.getByRole('button', { name: '↷ Redo to here' }).getAttribute('title')}`,
       ),
     );
   await logRow('−$10 (Alice)').click({ button: 'right' });
@@ -434,16 +497,24 @@ try {
   await confirmStrip(page).getByRole('button', { name: '↶ Take them back' }).click();
   assert((await scores()) === '$300 $400 $400', `↶ Take them back takes Alice's +$200 back (${await scores()})`);
 
-  // Points given to the wrong player: ⇄ Give to… on the 📜 Log's row moves them, as one step Ctrl+Z takes back.
+  // Points given to the wrong player: Give to… in the 📜 Log row's ⋯ moves them, as one step Ctrl+Z takes back. Its ⋯
+  // has the row's right-click menu, in its order: ↶ Undo to here, Give to (each other player), ✕ Don’t count.
   await page.keyboard.press('2');
   await awardRowIn(page).locator('input').fill('50');
   await awardRowIn(page).locator('input').press('Enter');
   await statusLineIn(page).click({ position: { x: 4, y: 4 } });
   assert((await scores()) === '$300 $450 $400', `Player 2 +$50 (${await scores()})`);
   await page.keyboard.press('l');
-  await page.locator('aside .item', { hasText: '+$50 (Player 2)' }).first().click({ button: 'right' });
-  await page.getByRole('menu').getByRole('menuitem', { name: '⇄ Give to Player 3' }).click();
-  assert((await scores()) === '$300 $400 $450', `⇄ Give to Player 3 moves the points (${await scores()})`);
+  const wrongOne = logRowsIn(logIn(page), { hasText: '+$50 (Player 2)' }).first();
+  await wrongOne.hover();
+  await wrongOne.getByRole('button', { name: '⋯ More' }).click();
+  const fixLines = (await menuLines(page)).slice(1).join(' | ');
+  assert(
+    /^↶ Undo to here( \(off\))? \| — \| Give to [^|]+ \| Give to Player 3 \| — \| ✕ Don’t count$/.test(fixLines),
+    `a score's ⋯: ↶ Undo to here, Give to each other player, ✕ Don’t count, in that order (${fixLines})`,
+  );
+  await openMenu(page).getByRole('menuitem', { name: 'Give to Player 3' }).click();
+  assert((await scores()) === '$300 $400 $450', `Give to Player 3 moves the points (${await scores()})`);
   assert((await history())[0].startsWith('+$50 (Player 2 → Player 3)'), `the history says so (${(await history())[0]})`);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z');

@@ -13,8 +13,15 @@ export type MenuEntry =
   /**
    * A line of small items after its name ("🎟 Tickets  − 1  ＋ 1  ✎ Set…"): a counter's verbs on one line. With no name
    * (''), a pair that belongs together ("↶ Undo Ctrl+Z · ↷ Redo Ctrl+Y"), each with its key and greyed state.
+   * `onrow`: its name is an item too, opening the menu it gives in this one's place, at the same spot (a player's menu:
+   * a token's name opens that token's menu). `rowHint`: the name's tooltip.
    */
-  | { row: string; items: { label: string; onclick: () => void; hint?: string; keys?: string; disabled?: boolean }[] };
+  | {
+      row: string;
+      items: { label: string; onclick: () => void; hint?: string; keys?: string; disabled?: boolean }[];
+      onrow?: () => MenuEntry[];
+      rowHint?: string;
+    };
 
 /** One item of a menu. */
 export type MenuItem = Extract<MenuEntry, { label: string }>;

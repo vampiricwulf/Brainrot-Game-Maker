@@ -44,6 +44,9 @@ import {
   toastsIn,
   toolsRowIn,
   resultsPath,
+  logIn,
+  logRowsIn,
+  until,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -281,8 +284,9 @@ try {
     'the partner chips wait while it spins',
   );
   await page.keyboard.press('l');
-  await page.locator('aside .tab', { hasText: 'Rolls' }).click();
-  assert((await page.locator('aside .roll').first().innerText()).includes('… spinning'), '📜 Log › Rolls doesn’t give the spin away while it spins');
+  // (The wheel's row in the 📜 Log's one list: its newest 🎡.)
+  const spinRow = () => logRowsIn(logIn(page), { hasText: '🎡' }).first();
+  assert((await spinRow().innerText()).includes('… spinning'), 'the 📜 Log doesn’t give the spin away while it spins');
   await page.keyboard.press('Escape');
   await panel.locator('button.chip[aria-pressed="true"]').waitFor({ timeout: 8000 });
   const landed = (await panel.locator('button.chip[aria-pressed="true"]').getAttribute('aria-label')).replace(' is the partner', '');
@@ -296,13 +300,8 @@ try {
   assert(firstInRow && Math.abs(againAt.x - spinAt.x) < 1, 'landed: the same button in the same place reads ↻ Spin again');
   assert((await hostPanelIn(page).locator('[data-partner-tag]').innerText()).includes(`Ann + ${landed}`), 'the tag says the pair');
   await page.keyboard.press('l');
-  const shown = await page
-    .waitForFunction((who) => document.querySelector('aside .roll')?.textContent.includes(who), landed, { timeout: 2000 })
-    .then(
-      () => true,
-      () => false,
-    );
-  assert(shown && !(await page.locator('aside .roll').first().innerText()).includes('spinning'), 'and the log shows the spin once it has landed');
+  const shown = await until(async () => (await spinRow().innerText()).includes(landed), 2000);
+  assert(shown && !(await spinRow().innerText()).includes('spinning'), 'and the log shows the spin once it has landed');
   await page.keyboard.press('Escape');
   assert(await flowIs(page, 'Next ▶'), 'landed: the blue button is Next ▶, and the wheel’s box has no Close of its own');
   assert(

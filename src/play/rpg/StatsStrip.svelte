@@ -1,10 +1,9 @@
-<!-- The stats strip: each player's avatar, name, score and the tokens and stats marked "On the stats strip" (bars, hearts, counts, tags). -->
+<!-- The stats strip: each player's avatar, name, score and the tokens and stats marked "On the stats strip" (bars, hearts, counts, tags), then a card for each game or opponent token on the plates (🏦 Pot, The Boss: HP). -->
 <script lang="ts">
   import { textOn } from '../../lib/colors';
-  import { formatPoints, type Game, type Player, type Session } from '../../lib/model';
+  import { formatPoints, GAME_OWNER, type Game, type Player, type Session, type StatField } from '../../lib/model';
   import { score } from '../../lib/session';
-  import { chipAtZero, formatStat, headlineField, statColor, statValue } from '../../lib/toolset';
-  import { liveGame, shownStats, STAGE_VIEWER } from '../../lib/visibility';
+  import { cardFields, chipAtZero, counterName, formatStat, gamePlates, headlineField, statColor, statValue } from '../../lib/toolset';
   import Avatar from '../../lib/rpg/Avatar.svelte';
   import { dropHover } from '../dragdrop.svelte';
 
@@ -25,23 +24,61 @@
     /** The host's copy of an RPG round: a card can be dragged onto a party (they join it). */
     draggable?: boolean;
   } = $props();
-  // (What viewers see, as the show has it (liveGame): the tokens and stats on the strip, never a 🔒 host-only or
-  // holder-only one, nor a game's or opponent's token.)
+  // (What viewers see, as the show has it (liveGame): the tokens and stats on the strip and those the host showed on the
+  // plates (👁), never one hidden from them, never a 🔒 host-only or holder-only one, nor a game's or opponent's token.)
   /** The round's headline token: the big number in the score's place (the score after it, small). */
   const head = $derived(headlineField(game, session));
-  const fields = $derived(shownStats(liveGame(game, session), STAGE_VIEWER, 'hud').filter((f) => f.id !== head?.id));
+  const fields = $derived(cardFields(game, session));
+  /**
+   * The game's and opponents' tokens on the plates (🏦 Pot, The Boss: HP), as viewers see them (never a 🔒 one) and as
+   * the show has them: a card each after the players' (no avatar, the token's name in its colour, its value as a
+   * player's stat is drawn). Drawn even when only the current party's players are.
+   */
+  const extras = $derived(gamePlates(game, session));
   // Smaller cards when there's a lot on them. Always one row (the stage is scaled into the room above it, so a second
-  // row would only shrink the play): past 6 players the cards are compact and share the width; past 9 they drop the
-  // avatar (the name, in the player's colour, is on the card).
-  const compact = $derived(players.length > 6 || players.length * (1 + fields.length) > 12);
-  const many = $derived(players.length > 6);
-  const noAvatar = $derived(players.length > 9);
+  // row would only shrink the play): past 6 cards (players' and the game's) they're compact and share the width; past 9
+  // the players' drop the avatar (the name, in the player's colour, is on the card).
+  const count = $derived(players.length + extras.length);
+  const compact = $derived(count > 6 || count * (1 + fields.length) > 12);
+  const many = $derived(count > 6);
+  const noAvatar = $derived(count > 9);
   /**
    * More hearts than this (a few players: 10, more: 5) show as "♥ 7/10": a long row of hearts would push what comes
    * after it (the gold) under the next card.
    */
   const heartsUpTo = $derived(players.length <= 3 ? 10 : 5);
 </script>
+
+<!-- A token's or stat's value as a card draws it: a bar, hearts or "♥ 7/10", tags, a Yes/no's name, one of a kind's name
+     while held, a count (a token held like a thing only while held). `own`: a player's (`data-token`: its right-click
+     is theirs); a game's or opponent's is its card's. -->
+{#snippet stat(f: StatField, v: ReturnType<typeof statValue>, own: boolean)}
+  {@const tok = own && f.type === 'number' ? f.id : undefined}
+  {#if f.type === 'number' && f.display === 'bar' && f.max}
+    <span class="bar" title="{f.name} {v}" style:--fc={statColor(f)} data-token={tok}>
+      <span class="fill" style:width="{Math.max(0, Math.min(100, (Number(v) / f.max) * 100))}%"></span>
+      <span class="lbl">{f.name} {v}</span>
+    </span>
+  {:else if f.type === 'number' && f.display === 'hearts' && Math.max(f.max ?? 0, Number(v)) > heartsUpTo}
+    <span class="hearts count" title="{f.name} {v}" style:color={statColor(f)} data-token={tok}>♥ {v}{f.max ? `/${f.max}` : ''}</span>
+  {:else if f.type === 'number' && f.display === 'hearts'}
+    <span class="hearts" title="{f.name} {v}" style:color={statColor(f)} data-token={tok}>
+      {'♥'.repeat(Math.max(0, Math.min(20, Number(v))))}{f.max ? '♡'.repeat(Math.max(0, Math.min(20, f.max) - Math.max(0, Number(v)))) : ''}
+    </span>
+  {:else if f.type === 'tags'}
+    {#each Array.isArray(v) ? [...new Set(v)] : [] as tag (tag)}<span class="tag">{tag}</span>{/each}
+  {:else if f.type === 'checkbox'}
+    {#if v}<span class="tag">{f.name}</span>{/if}
+  {:else if f.type === 'number' && f.unique}
+    <!-- (One of a kind: its name while they hold it, no number.) -->
+    {#if Number(v) > 0}<span class="tag" style:color={f.color} data-token={tok}>{f.symbol ? `${f.symbol} ` : ''}{f.name}</span>{/if}
+  {:else if own && f.type === 'number' && !chipAtZero(f) && !Number(v)}
+    <!-- (A player's token held like a thing, a Potion: only while they hold some.) -->
+  {:else if v !== '' && v !== undefined}
+    <!-- (A game's card has the token's name on it already.) -->
+    <span class="num" style:color={f.color} data-token={tok}>{f.symbol || !own ? '' : `${f.name} `}{formatStat(f, v)}</span>
+  {/if}
+{/snippet}
 
 <div class="strip" class:compact class:many role="list">
   {#each players as p (p.id)}
@@ -63,33 +100,24 @@
                 >{formatPoints(score(session, p.id), game.settings.currencySymbol)}</span
               >{/if}
           {:else if showScore}<span class="score">{formatPoints(score(session, p.id), game.settings.currencySymbol)}</span>{/if}
-          {#each fields as f (f.id)}
-            {@const v = statValue(game, session, p.id, f)}
-            {#if f.type === 'number' && f.display === 'bar' && f.max}
-              <span class="bar" title="{f.name} {v}" style:--fc={statColor(f)}>
-                <span class="fill" style:width="{Math.max(0, Math.min(100, (Number(v) / f.max) * 100))}%"></span>
-                <span class="lbl">{f.name} {v}</span>
-              </span>
-            {:else if f.type === 'number' && f.display === 'hearts' && Math.max(f.max ?? 0, Number(v)) > heartsUpTo}
-              <span class="hearts count" title="{f.name} {v}" style:color={statColor(f)}>♥ {v}{f.max ? `/${f.max}` : ''}</span>
-            {:else if f.type === 'number' && f.display === 'hearts'}
-              <span class="hearts" title="{f.name} {v}" style:color={statColor(f)}>
-                {'♥'.repeat(Math.max(0, Math.min(20, Number(v))))}{f.max ? '♡'.repeat(Math.max(0, Math.min(20, f.max) - Math.max(0, Number(v)))) : ''}
-              </span>
-            {:else if f.type === 'tags'}
-              {#each Array.isArray(v) ? [...new Set(v)] : [] as tag (tag)}<span class="tag">{tag}</span>{/each}
-            {:else if f.type === 'checkbox'}
-              {#if v}<span class="tag">{f.name}</span>{/if}
-            {:else if f.type === 'number' && f.unique}
-              <!-- (One of a kind: its name while they hold it, no number.) -->
-              {#if Number(v) > 0}<span class="tag" style:color={f.color}>{f.symbol ? `${f.symbol} ` : ''}{f.name}</span>{/if}
-            {:else if f.type === 'number' && !chipAtZero(f) && !Number(v)}
-              <!-- (A token held like a thing, a Potion: only while they hold some.) -->
-            {:else if v !== '' && v !== undefined}
-              <span class="num" style:color={f.color}>{f.symbol ? '' : `${f.name} `}{formatStat(f, v)}</span>
-            {/if}
-          {/each}
+          {#each fields as f (f.id)}{@render stat(f, statValue(game, session, p.id, f), true)}{/each}
         </div>
+      </div>
+    </div>
+  {/each}
+  {#each extras as f (f.id)}
+    {@const c = statColor(f)}
+    <div
+      class="gcard"
+      style:--c={c}
+      data-game-plate={host ? f.id : undefined}
+      data-counter-card={f.id}
+      role="listitem"
+      title={host ? 'Right-click for − 1, ＋ 1, ✎ Set…' : undefined}
+    >
+      <div class="info">
+        <div class="name" style:background={c} style:color={textOn(c)}>{counterName(f)}</div>
+        <div class="stats">{@render stat(f, statValue(game, session, GAME_OWNER, f), false)}</div>
       </div>
     </div>
   {/each}
@@ -109,7 +137,7 @@
     gap: 8px;
     padding: 8px 12px;
   }
-  .many .card {
+  .many :is(.card, .gcard) {
     flex: 1 1 0;
     max-width: 300px;
     gap: 8px;
@@ -135,7 +163,9 @@
    * An even share of the width each, but no wider than the card needs: a short name keeps its whole card and what it
    * doesn't need goes to the long ones (otherwise each card shrank in proportion to its width, "Ann" down to "A").
    */
-  .card {
+  /* (A game's or opponent's token card, .gcard, is drawn as a player's, without an avatar.) */
+  .card,
+  .gcard {
     display: flex;
     align-items: center;
     flex: 1 1 0;

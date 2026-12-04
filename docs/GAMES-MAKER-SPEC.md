@@ -634,9 +634,8 @@ interface StatField {
     picture and name, no number), "+N" past what fits. The row is there only when some plate has something to show,
     and not at all with `plates: 'none'`. A count that changes gets a coin blip over its plate; on the host's copy any
     player token drags from plate to plate (one goes, one step). A game's or an opponent's token on the plates gets a
-    plate of its own after the players', whose right-click has − 1 / ＋ 1 / ✎ Set… / Hide from the plates. The game's
-    tokens without a plate on the stage at the moment (all of them in an RPG or board game round, or during a clue)
-    are one 🏦 chip on the host's tools row (`chipCounters`; in one window none for a 🔒 one), its menu a heading per
+    plate of its own after the players', whose right-click has − 1 / ＋ 1 / ✎ Set… / Hide from the plates. All the game's
+    and opponents' tokens, plated or not, are one 🏦 chip on the host's tools row (`chipCounters`; in one window none for a 🔒 one), its menu a heading per
     token with − 1 / ＋ 1 / ✎ Set… / 👁 Show on the plates; all of them are also in 👥 Players' 🏦 The game line.
   - **In every round** of a game with tokens or stats: the players' cards under their rows in 👥 Players (`I`, at the
     selected player's; RPG and board game rounds too, whose boxes keep a line of names with 👥), with 🏦 The game's

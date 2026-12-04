@@ -281,7 +281,7 @@ under its name (the same ＋ also gives, or 🎁 Also gives… in its ⋯ menu; 
 one tile with its 🎁 Gives… chip (its own, or none). A tile's own goes first, then its category's, then its row's: the
 tile's chip says which it goes by ("As the category's: 🎟 1"). Viewers see a small badge on the tile until it's played.
 In play nothing changes: ✔ or ✔ Right gives the points and the reward together (the button says so), and Ctrl+Z or
-⇄ Switch takes both back. A wrong answer never costs any. A 🔒 token is given quietly, and never shows on the tile. A
+switching the verdict (✘ after ✔) takes both back. A wrong answer never costs any. A 🔒 token is given quietly, and never shows on the tile. A
 one-of-a-kind token someone already holds isn't given ("Bob has Mario: not given").
 
 ### Daily Doubles
@@ -386,7 +386,7 @@ The tools row works at any time, in any round:
   **＋ Spin another wheel too… ▾**).
 - **🏁 Roll-off**: who's up (each player rolls a die): on a board the highest picks (🏁 Roll-off: who picks), in a
   board game it's their turn (🏁 Roll-off: who goes first)
-- **📊 Scoreboard** (`S`, no button): on screen, or off it again, with **📋 Copy standings** for chat
+- **📊 Standings** (`S`, no button): on screen, or off it again, with **📋 Copy standings** for chat
 - **🏅 Rank** (`Shift+Q`): placement points, for a debate, a drawing or any task judged by ranking. The Rank row takes
   the Amount row's place (the stage keeps its size), headed with what you're ranking: the open clue, else the round.
   Press the players' numbers best first (or click their chips; again takes one out), `=` to tie the last one with the
@@ -402,25 +402,29 @@ The tools row works at any time, in any round:
   theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, and **Convert** turns score into any
   token the players hold (or back) for the players you pick, as one step.
 - **Tokens** are anything a player has a count of: 🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, 🍄 Mario.
-  Each player's card has a row of token chips, each with − and ＋. A chip's menu has **▶ Spend 1** (what spending one
-  does, as the author set it: always shown to you first; worn gear that isn't used up says **▶ Use**), **Wear** /
-  **Take off**, **Give to Bob** (one for each other player), **⬇ Drop here** (in an RPG round: it becomes a pile on
-  the screen), **Set…** and **👁 Show on the plates** / **Hide from the plates**. **＋ Token…** gives one from the game's list, or makes one up
+  Each player's card has a row of token chips, each with − and ＋. A chip's menu (right-click it, or its ▾) is the one
+  token menu: **− 1**, **＋ 1** and **✎ Set…** (its new value, asked under the chip), **▶ Spend 1** (what spending one
+  does, as the author set it, at once: it never asks, `Ctrl+Z` takes it back; worn gear that isn't used up says
+  **▶ Use**), **Wear** / **Take off**, **Give to Bob** (one for each other player), **⬇ Drop here** (in an RPG round: it
+  becomes a pile on the screen) and **👁 Show on the plates** / **Hide from the plates**. **＋ Token…** gives one from the game's list, or makes one up
   for this show only. Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
   the whole game) shows ✔ or —; ＋ or a drag to someone else asks "Bob has Mario: move to Ann?". Spending one that turns
   out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.
 - A player's right-click menu has, in every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their
-  tokens with **− 1**, **＋ 1** and **✎ Set…**, **▶ Spend 1** for what they hold whose spending does something,
-  **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`). In one window a 🔒 token has no line
-  there; no line gives a value.
+  tokens with **− 1**, **＋ 1** and **✎ Set…** (click the token's name for its whole token menu, as its chip's: ▶ Spend
+  1, Wear, Give to…, 👁), **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`). In one window a 🔒
+  token has no line there, only "▶ Spend or use 🔒 Token 1"; no line gives a value.
 - **Revealing a token mid-show**: **👁 Show on the plates** (in a token chip's menu, a game plate's right-click menu or
-  the 🏦 chip) puts that token on the score plates for every player who has it, for this show only. A 🔒 one then
-  shows to everyone. **Hide from the plates** takes it off again. Each is one step (`Ctrl+Z` undoes it), and the
+  the 🏦 chip) puts that token on the score plates for every player who has it, for this show only, and in RPG and
+  board game rounds on the stats strip's cards. A 🔒 one then shows to everyone. **Hide from the plates** takes it off
+  again, there too. Each is one step (`Ctrl+Z` undoes it), and the
   chip simply appears, with no "+1" pop.
 - **Tokens on the score plates**: drag a token from a player's plate onto another's to give one to them (one step;
   `Ctrl+Z` gives it back; never past the giver's min or the taker's max). In 👥 Players, drag it from one card onto
-  another's; in an RPG round, drop it on the stage to leave it there. A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
+  another's; in an RPG round, drop it on the stage to leave it there. Right-click a token on a player's plate (or on
+  their card on the stats strip, in an RPG or board game round) for its token menu, the same as in 👥 Players; its
+  questions (✎ Set…, how many to give) are asked in the host panel. A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
   came with it ("✔ Ann +$200 · 🎟 +1": one pop per plate). One that changes during a clue says so at the foot of the
   stage.
 - **🛒 Shop… ▾** (a game with shops; a menu of its shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
@@ -428,9 +432,8 @@ The tools row works at any time, in any round:
   the score plates in sight under it, the buyer's plate lit.
 - **A game's or an opponent's token** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for
   the score plates, it has a plate of its own after the players'; right-click it on the stage for **− 1**, **＋ 1**,
-  **✎ Set…** (asked in the panel's strip, the box empty) and **Hide from the plates**. The ones without a plate on the
-  stage at the moment (all of them in an RPG or board game round, or while a clue is open) share one **🏦** chip on the
-  tools row, with its value; click it for each one's **− 1**, **＋ 1**, **✎ Set…** and **👁 Show on the plates**. All
+  **✎ Set…** (asked in the panel's strip, the box empty) and **Hide from the plates**. All of them, plated or not, share
+  one **🏦** chip on the tools row, with the first one's value, so it stays put all game; click it for each one's **− 1**, **＋ 1**, **✎ Set…** and **👁 Show on the plates**. All
   of them are also on 👥 Players' **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
 
 `Esc` puts a tool away (with its score effect not given, it asks in the check first). **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
@@ -694,10 +697,14 @@ one space a turn. You can also:
 after a crash. Resume asks again how the game is shown (single window or separate audience window). A game left with the
 screen covered comes back covered.
 
-Every change can be undone with `Ctrl+Z`, including RPG and board-game moves. **📜 Log** (`L`) shows the game's history,
-and you can go back to any point in it. Points given to the wrong player? Right-click their row in the history (or
-press ⇄ beside it in Scores) for **⇄ Give to <player>**: the same points, for the same clue, in one step. **⇄ Switch to
-✔ / ✘** there changes a verdict given on a clue.
+Every change can be undone with `Ctrl+Z`, including RPG and board-game moves. **📜 Log** (`L`) shows the game's history
+as one list, newest first (scores, moves, tokens and rolls, a roll saying who it was for), and you can go back to any
+point in it with **↶ Undo to here**. Its **Only scores** tick keeps just the score changes (and the steps with points
+inside, like a purchase); it's unticked again when you right-click ↶ Undo or ↷ Redo for the whole history. Points given
+to the wrong player? A score row's **⋯** (or its right-click) has **Give to <player>**: the same points, for the same
+clue, in one step. **Change to ✔ / ✘** there changes a verdict given on a clue, **↩ Put back on the board** puts its
+tile back, and **✕ Don't count** turns just that score off (it reads "not counted"; **↩ Count again** brings it back:
+Ctrl+Z never touches it). A score for several players opens with **▸ 3 players**, to turn one player's part off or on.
 
 ## Streaming tips
 
@@ -733,4 +740,4 @@ Screen readers hear the status line, scores, who's answering and results as the 
 question as it goes on screen and its answer once you reveal it (the Final's and the tiebreaker's too): only the words
 viewers can see, when they see them, so a text box with an entrance delay is read when it comes in. A slide's secret
 text boxes are never read, nor a question still behind a Daily Double's splash, PARTNER UP!, a wheel, dice or the
-scoreboard over the screen, or the cover (it's read once they go).
+standings over the screen, or the cover (it's read once they go).
