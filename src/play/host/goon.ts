@@ -16,7 +16,7 @@ import { overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from 
 import { pickOf, rightChoice, usableChoices } from '../../lib/choices';
 import { formatPoints, isBoard, isBoardGame, roundName, type Action, type Game, type Id, type Player, type Session } from '../../lib/model';
 import { cardDone, draftDeltas, scoreCards, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
-import { partnerCandidates, partnerPickStep, sidesOn } from '../../lib/partner';
+import { partnerCandidates, partnerChoiceLabel, partnerPickStep, sidesOn } from '../../lib/partner';
 import {
   answerShowing,
   coWinnersHold,
@@ -1207,7 +1207,7 @@ function pickItems(c: GoCtx): LeftItem[] {
         must: true,
         text: `Nobody else can be ${picker}’s partner.`,
         quick: [
-          { label: `${picker} plays it alone (Solo)`, enter: true, then: 'close', run: c.act.partnerSolo, after: `${picker} plays it alone · ${next}` },
+          { label: partnerChoiceLabel(picker, true), enter: true, then: 'close', run: c.act.partnerSolo, after: `${picker} plays it alone · ${next}` },
           { label: VERBS.putBack.label, key: '⇧Esc', then: 'close', run: c.act.putBack, aria: 'Put back: the tile goes back on the board, unused' },
         ],
       },

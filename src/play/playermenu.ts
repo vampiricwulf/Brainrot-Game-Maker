@@ -10,7 +10,7 @@ import { app, toast } from '../lib/app.svelte';
 import { teamsOn } from '../lib/buzz';
 import { menuItem, menuOf, type MenuEntry } from '../lib/menustate.svelte';
 import { newId, type Game, type Session, type StatField } from '../lib/model';
-import { sideMoveLabel, sidesOn } from '../lib/partner';
+import { partnerChoiceLabel, sideMoveLabel, sidesOn } from '../lib/partner';
 import { nextInTurn, turnOrderOf } from '../lib/picker';
 import { awardOpen, playerName, typedAnswer } from '../lib/session';
 import { logged, setPicker, shopSells } from '../lib/toolset';
@@ -272,7 +272,7 @@ export function verdictVerbs(name: string, v: Verdict): MenuEntry[] {
 }
 
 /**
- * PARTNER UP!: ★ Ann picked it · 🤝 Make Ann the partner, by their number (who picked it first, then the partner), the
+ * PARTNER UP!: ★ Ann picked it · 🤝 Make Ann the partner (the picker's: 🤝 Ann plays it alone (Solo)), by their number (who picked it first, then the partner), the
  * one that can't be greyed with why. None in any other moment.
  */
 export function partnerUpVerbs(
@@ -315,7 +315,12 @@ export function partnerUpVerbs(
           : '';
   return [
     { label: `★ ${name} picked it`, disabled: picker === id, ...(!picker && key ? { keys: key } : {}), onclick: () => a.picked(id) },
-    { label: `🤝 Make ${name} the partner`, disabled: !!why, ...(why ? { hint: why } : key ? { keys: key } : {}), onclick: () => a.partner(id) },
+    {
+      label: partnerChoiceLabel(name, !!picker && id === picker),
+      disabled: !!why,
+      ...(why ? { hint: why } : key ? { keys: key } : {}),
+      onclick: () => a.partner(id),
+    },
   ];
 }
 

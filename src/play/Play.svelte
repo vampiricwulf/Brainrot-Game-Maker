@@ -101,6 +101,7 @@
     cardRecipients,
     cardSlides,
     partnerCandidates,
+    partnerChoiceLabel,
     sideMoveLabel,
     sidesOn,
     partnerPlayers,
@@ -5122,7 +5123,7 @@
         const n = session.players.indexOf(p) + 1;
         return {
           id: `partner:${p.id}`,
-          label: p.id === s.pickerId ? `${p.name} plays it alone (Solo)` : `Make ${p.name} the partner`,
+          label: partnerChoiceLabel(p.name, p.id === s.pickerId),
           // (Their number while it does this: not while the wheel turns, nor for the partner already.)
           keys: n && n <= 9 && !going && s.partnerId !== p.id ? String(n) : undefined,
           disabled: going || s.partnerId === p.id,

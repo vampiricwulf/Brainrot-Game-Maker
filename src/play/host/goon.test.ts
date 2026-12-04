@@ -787,7 +787,7 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     s.players = s.players.slice(0, 1);
     const none = leftNow(ctx(g, s, { partner: pnow() }), st);
     expect(lines(none)).toEqual([
-      ['first must: Nobody else can be Ann’s partner.', 'Ann plays it alone (Solo) ⏎ · close', '↩ Put back (keep tile) [⇧Esc] · close'],
+      ['first must: Nobody else can be Ann’s partner.', '🤝 Ann plays it alone (Solo) ⏎ · close', '↩ Put back (keep tile) [⇧Esc] · close'],
     ]);
     expect(inside({ key: 'Escape', shift: true }, open(st, none), after)).toMatchObject({ do: 'quick', quick: { label: '↩ Put back (keep tile)' } });
     expect(ringOf(none)).toBeNull();

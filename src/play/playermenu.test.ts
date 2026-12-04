@@ -443,7 +443,8 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     expect(labels(before)).toEqual(['★ Bob picked it', '🤝 Make Bob the partner']);
     expect(before).toMatchObject([{ keys: '2' }, { disabled: true, hint: 'Who picked it comes first' }]);
     session.partner.pickerId = 'a';
-    expect(partnerUpVerbs(session, 'a', act)).toMatchObject([{ disabled: true }, { disabled: true }]);
+    // (The picker's own line is the Solo one, as the stage's menu words it; greyed until they can be on the wheel.)
+    expect(partnerUpVerbs(session, 'a', act)).toMatchObject([{ disabled: true }, { label: '🤝 Ann plays it alone (Solo)', disabled: true }]);
     const bob = partnerUpVerbs(session, 'b', act);
     expect(bob).toMatchObject([{ disabled: false }, { disabled: false, keys: '2' }]);
     click(bob, '🤝 Make Bob the partner');

@@ -83,6 +83,7 @@
     partNames,
     sideIds,
     sideOf,
+    partnerChoiceLabel,
     sideMoveLabel,
     sidesOn,
     sidesText,
@@ -915,7 +916,7 @@
         const n = session.players.indexOf(p) + 1;
         out.push({
           id: `partner:${p.id}`,
-          label: p.id === s.pickerId ? `${p.name} plays it alone (Solo)` : `Make ${p.name} the partner`,
+          label: partnerChoiceLabel(p.name, p.id === s.pickerId),
           // (Their number while it does this: not while the wheel turns, nor for the partner already.)
           keys: n && n <= 9 && !spinning && s.partnerId !== p.id ? String(n) : undefined,
           disabled: spinning || s.partnerId === p.id,

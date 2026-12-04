@@ -478,6 +478,14 @@ export function cycleSide(session: Seats, s: PartnerState, id: Id): 'picker' | '
 }
 
 /**
+ * PARTNER UP!'s choice of one player, worded the same in the stage's menu, the 🤝 box's, their own menu and the check:
+ * "🤝 Make Bob the partner", or for the picker (`solo`) "🤝 Ann plays it alone (Solo)".
+ */
+export function partnerChoiceLabel(name: string, solo: boolean): string {
+  return solo ? `🤝 ${name} plays it alone (Solo)` : `🤝 Make ${name} the partner`;
+}
+
+/**
  * What a press on a player will do with sides (cycleSide), as their chip's menu, the player's menu and the stage's menu
  * all word it: "Bob → the other side", "Bob → Ann’s side" (teams), "Leave Bob out". `picker`: the picker's name.
  */

@@ -250,7 +250,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         '1 – 9 on PARTNER UP!',
-        '★ Who picked it, while nobody is marked yet; then 🤝 the partner, over the wheel (the picker’s own number: they play it alone, when they can be on the wheel; with sides, onto a side, moved on or left out). Not while the wheel turns',
+        '★ Who picked it, while nobody is marked yet; then 🤝 Make … the partner, over the wheel (the picker’s own number: 🤝 … plays it alone (Solo), when they can be on the wheel; with sides, onto a side, moved on or left out). Not while the wheel turns',
       ],
       [
         'Enter on a partner clue',

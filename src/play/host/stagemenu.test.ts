@@ -117,14 +117,26 @@ describe('the stage’s menu', () => {
     const m = stageMenuOf(
       {
         heading: '🤝 Partner clue',
-        steps: [item('🎡 Spin for a partner', { id: 'spin', keys: 'W' }), item('Make Bob the partner', { id: 'partner:b', keys: '2' })],
+        steps: [item('🎡 Spin for a partner', { id: 'spin', keys: 'W' }), item('🤝 Make Bob the partner', { id: 'partner:b', keys: '2' })],
         exits: [item('↩ Put back (keep tile)', { id: 'putback', keys: 'Esc' })],
       },
       // (The box knows its own state: the wheel landed, ↻ Spin again in its place.)
-      [item('↻ Spin again', { id: 'spin', onclick: () => (ran = 'box') }), item('Make Bob the partner', { id: 'partner:b', disabled: true }), item('⇄ Swap')],
+      [
+        item('↻ Spin again', { id: 'spin', onclick: () => (ran = 'box') }),
+        item('🤝 Make Bob the partner', { id: 'partner:b', disabled: true }),
+        item('⇄ Swap'),
+      ],
       [],
     );
-    expect(lines(m)).toEqual(['# 🤝 Partner clue', '↻ Spin again · W', 'Make Bob the partner · 2 (off)', '—', '⇄ Swap', '—', '↩ Put back (keep tile) · Esc']);
+    expect(lines(m)).toEqual([
+      '# 🤝 Partner clue',
+      '↻ Spin again · W',
+      '🤝 Make Bob the partner · 2 (off)',
+      '—',
+      '⇄ Swap',
+      '—',
+      '↩ Put back (keep tile) · Esc',
+    ]);
     const spin = m.find((i) => 'label' in i && i.label === '↻ Spin again');
     if (spin && 'onclick' in spin) spin.onclick();
     expect(ran).toBe('box');

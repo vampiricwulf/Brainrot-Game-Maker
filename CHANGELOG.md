@@ -68,6 +68,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A countdown of a minute or more reads in minutes on the stage and in the host panel: **5:00**, not 300.
 - A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit.
 - A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right), and the ✍ answers box marks an answer in with 📨.
+- PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner").
 
 ### Fixed
 

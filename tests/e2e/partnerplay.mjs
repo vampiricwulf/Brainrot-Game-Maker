@@ -357,9 +357,9 @@ try {
         'Show question ▶ · N',
         '—',
         '↻ Spin again · W',
-        'Make Bob the partner (off)',
-        'Make Cat the partner · 3',
-        'Make Dan the partner · 4',
+        '🤝 Make Bob the partner (off)',
+        '🤝 Make Cat the partner · 3',
+        '🤝 Make Dan the partner · 4',
       ]) &&
       pairedMenu.filter((l) => l.startsWith('Show question ▶')).length === 1 &&
       pairedMenu.includes('⇄ Swap') &&

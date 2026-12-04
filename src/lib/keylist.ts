@@ -112,6 +112,9 @@ export const RENAMED: [string, string][] = [
   ['🔒 Lock seats (tonight)', '🔒 Lock seats: no new phones'],
   // (A shop on the stage: 🚪 only means Exit.)
   ['✕ Close shop', '🚪 Leave shop'],
+  // (PARTNER UP!: one wording in every menu and the check (the names are examples).)
+  ['🤝 Make Bob the partner', 'Make Bob the partner'],
+  ['🤝 Ann plays it alone (Solo)', 'Ann plays it alone (Solo)'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */
