@@ -130,9 +130,12 @@ try {
   await until(
     async () => {
       draft = await stored(host, 'editorDraft');
-      return JSON.stringify(draft ?? {}).includes('Name a cat breed') && JSON.stringify(draft).includes('"right":true');
+      // (Saved up to the last change: B marked right on the third clue.)
+      return !!draft?.rounds?.[0]?.categories?.some((/** @type {any} */ c) =>
+        c.clues.some((/** @type {any} */ cl) => cl.choices?.some((/** @type {any} */ x) => x.text === 'Stockholm' && x.right)),
+      );
     },
-    { timeout: 10_000, every: 100 },
+    { timeout: 10_000, every: 100, what: 'the editor’s draft with all three ✍ clues' },
   );
   draft.statFields = [{ id: 'f_tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true }];
   const dogClue = draft.rounds[0].categories
