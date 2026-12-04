@@ -29,7 +29,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 A phone's line under the name says where the player stands all game, from the scores on stream: **Ann · $400 · 2nd of 6** ("tied for 1st of 3"); before the game starts it shows only the name and score (needs the buzzer server deployed again) (8b707db6).
 - 📱 Once a player's ✍ or Final answer is in, their phone says whom it still waits on ("Waiting on Bob & Cat…"), as the Final's wagers do: only players with a phone, not one who answers out loud, on a line of its own so nothing moves as it comes and goes (needs the buzzer server deployed again) (0e0cfc12, 0af07c2b).
 - 📱 The buzzer room can carry each player's result in one place, for older apps too (needs the buzzer server deployed again).
-- 📱 The app now sends each phone one result for every kind of ruling: buzz-in, ✍, Daily Double, partner, the Final and 🏅.
+- 📱 The app now sends each phone one result for every kind of ruling: buzz-in, ✍, Daily Double, partner, the Final and 🏅 (fa7b17f9, b08f4553).
 
 ### Changed
 
@@ -78,11 +78,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 On phones, **Your tokens** is now **Your sheet** ("Your team’s sheet" on a team), as the host's 👥 Their sheet. With no token of their own to sum up, the line under the name says what's in it ("Stats", "The game’s tokens"), never a 🔒 one; with nothing to name, the link stands alone instead of beside an empty line (needs the buzzer server deployed again) (2a6aa065).
 - 📱 A phone says a wager or answer is in with **📨 Sent** (and "📨 Al sent $300 for your team", "📨 Sent: B"), not ✔, which means right; after a dropped connection it reads "Sending again…" then 📨 Sent (needs the buzzer server deployed again) (767a7ba9, 8d8c8b55).
 - 📱 A phone opened on a link to a game that's gone offers "Join another game", the same button every other end screen has (was "Enter another code") (needs the buzzer server deployed again) (f086e31c).
-- 📱 The buzzer room now knows which phone page each phone runs, so older ones keep working through updates (needs the buzzer server deployed again).
+- 📱 The buzzer room now knows which phone page each phone runs, so older ones keep working through updates (needs the buzzer server deployed again) (77c45edf).
 - A player's right-click menu: a token's name (on its − 1 · ＋ 1 · ✎ Set… line) opens that token's menu in the same place, with ▶ Spend 1, Wear, Give to… and 👁, so the ▶ Spend 1 lines for what they hold are gone from it (in one window the ▶ Spend or use 🔒 Token N lines stay). A game token's plate and the 🏦 chip use the same menu, with the same lines as before.
-- A player's phone shows every ruling the same way, in green or red with the points and tokens won: the Daily Double now shows "✔ Right! +$1,000" over "Your Daily Double", a partner clue each player's own share ("✔ Got it! +$200"), and the end of the game "You came 2nd of 6" (needs the buzzer server deployed again).
-- 📱 Phones on the new page no longer get the old verdict fields; a phone still showing the page from before keeps getting them until it reloads (needs the buzzer server deployed again).
-- 📱 ⬛ Be right back reaches the phones in the card's own words ("Be right back", or yours), between clues too, not only mid-clue as "Paused" (needs the buzzer server deployed again).
+- A player's phone shows every ruling the same way, in green or red with the points and tokens won: the Daily Double now shows "✔ Right! +$1,000" over "Your Daily Double", a partner clue each player's own share ("✔ Got it! +$200"), and the end of the game "You came 2nd of 6" (needs the buzzer server deployed again) (15403605).
+- 📱 Phones on the new page no longer get the old verdict fields; a phone still showing the page from before keeps getting them until it reloads (needs the buzzer server deployed again) (ea9c5d75).
+- 📱 ⬛ Be right back reaches the phones in the card's own words ("Be right back", or yours), between clues too, not only mid-clue as "Paused" (needs the buzzer server deployed again) (0d8442b7).
 
 ### Fixed
 
