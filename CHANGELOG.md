@@ -27,7 +27,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game (c5684f00).
 - Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
 - In a round whose big number is a token, the leader's glow carries a small $ (the points symbol): the score still decides who wins. A screen reader reads it as "Leads on points" (94c2bfa2, 5bd6f0e6).
-- Right-click a token on a player's score plate, or on their card on the stats strip in an RPG or board game round, for that token's menu (− 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to…, 👁…), as in 👥 Players; ✎ Set… and how many to give are asked in the host panel's strip.
+- Right-click a token on a player's score plate, or on their card on the stats strip in an RPG or board game round, for that token's menu (− 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to…, 👁…), as in 👥 Players; ✎ Set… and how many to give are asked in the host panel's strip (b8ffc98c).
 
 ### Changed
 
@@ -73,9 +73,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner"); ❔ Help's filter finds their row by the old words, a name in them (173640e5, 1a84df79).
 - The 🏦 chip on the tools row always lists every game token (the Pot, a boss's HP), whether or not its plate is on the stage, so it no longer comes and goes; ❔ Help's keys list and What moved lately say so (3892997e, 060f07af).
 - S puts 📊 Standings on screen (it was the Scoreboard, headed Scores); removing a player says their points leave the standings (296a9a8d).
-- **▶ Spend** never asks first, from a token chip's menu or a player's menu (▶ Use, and in one window ▶ Spend or use 🔒 Token N, too): it's one step `Ctrl+Z` takes back.
-- A token chip's menu in 👥 Players is the one token menu: it starts with **− 1** · **＋ 1** · **✎ Set…** (its Set… reads ✎ Set…, as everywhere else), then ▶ Spend 1, Wear / Take off, Give to…, ⬇ Drop here and 👁 Show on the plates.
-- **📜 Log** is one list, newest first, with an **Only scores** tick (the 🕘 History, Scores and Rolls tabs are gone); each score's **⋯** (or its right-click) has **Give to…**, **Change to ✔ / ✘**, **↩ Put back on the board** and **✕ Don't count**, a score for several players opens (**▸ 3 players**) to take back one player's part, and a roll says who it was for.
+- **▶ Spend** never asks first, from a token chip's menu or a player's menu (▶ Use, and in one window ▶ Spend or use 🔒 Token N, too): it's one step `Ctrl+Z` takes back (bfbf3e45).
+- A token chip's menu in 👥 Players is the one token menu: it starts with **− 1** · **＋ 1** · **✎ Set…** (its Set… reads ✎ Set…, as everywhere else), then ▶ Spend 1, Wear / Take off, Give to…, ⬇ Drop here and 👁 Show on the plates (64805a06).
+- A player's right-click menu: a token's name (on its − 1 · ＋ 1 · ✎ Set… line) opens that token's menu in the same place, with ▶ Spend 1, Wear, Give to… and 👁, so the ▶ Spend 1 lines for what they hold are gone from it (in one window the ▶ Spend or use 🔒 Token N lines stay). A game token's plate and the 🏦 chip use the same menu, with the same lines as before (c7fdc15a).
+- **📜 Log** is one list, newest first, with an **Only scores** tick (the 🕘 History, Scores and Rolls tabs are gone); each score's **⋯** (or its right-click) has **Give to…**, **Change to ✔ / ✘**, **↩ Put back on the board** and **✕ Don't count**, a score for several players opens (**▸ 3 players**) to take back one player's part, and a roll says who it was for (72f606e7).
 
 ### Fixed
 
