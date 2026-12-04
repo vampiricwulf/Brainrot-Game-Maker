@@ -1362,8 +1362,9 @@ try {
   setState({ phase: 'lobby', clue: null, answering: null });
 
   // 💠 Each phone's own tokens and stats (tokens spec §8): Ann's phone shows only Ann's rows, rebuilt by the room from the
-  // words a phone shows (never a host note or a price), and none of Cat's; a seat the game hasn't got, and Dee's with no
-  // rows, show nothing.
+  // words a phone shows (never a host note or a price), and none of Cat's; a seat the game hasn't got shows nothing, and
+  // Dee's with no rows looks like any seat's (an empty line and Your tokens, "Nothing yet"), so no phone gives away
+  // that its seat holds a 🔒 token.
   const annSheet = [
     { kind: 'token', name: 'Tickets', symbol: '🎟', value: '3', qty: 3 },
     { kind: 'token', name: 'Helmet', symbol: '⛑', value: '2', qty: 2, worn: 1, thing: true, hostNotes: 'Zorblax ring', price: 10 },
@@ -1372,12 +1373,19 @@ try {
     { kind: 'token', name: 'Pot', symbol: '🏦', value: '500', qty: 500, group: 'game' },
   ];
   setState({ sheets: { a: annSheet, c: [{ kind: 'token', name: 'Zorblax', value: '9', qty: 9 }], zz: [{ kind: 'token', name: 'Ghost', value: '1' }] } });
-  await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2 · 🔒 1 secret', { exact: true }).waitFor();
+  await ann.locator('#sheet-line').getByText('🎟 3 · ⛑ Helmet ×2', { exact: true }).waitFor();
   await cat.locator('#sheet-line').getByText('Zorblax 9', { exact: true }).waitFor();
+  await dee.getByRole('button', { name: 'Your tokens' }).waitFor();
   assert(
-    (await dee.locator('#sheet').isHidden()) && (await ann.getByRole('button', { name: 'Your tokens' }).isVisible()),
-    'a phone’s own tokens under its name (“🎟 3 · ⛑ Helmet ×2 · 🔒 1 secret”: a 🔒 one only she sees is only counted there, as a neighbour can read it), with Your tokens; a seat with none shows no line',
+    (await dee.locator('#sheet-line').innerText()) === '' && (await ann.getByRole('button', { name: 'Your tokens' }).isVisible()),
+    'a phone’s own tokens under its name (“🎟 3 · ⛑ Helmet ×2”: a 🔒 one only she sees stays off it, not even counted, as a neighbour can read it), with Your tokens; a seat with none shows Your tokens too, its line empty',
   );
+  await dee.getByRole('button', { name: 'Your tokens' }).click();
+  await dee.locator('#sheet-box').waitFor();
+  const deeList = await dee.locator('#sheet-list li').allInnerTexts();
+  assert(deeList.join('|') === 'Nothing yet', `a seat with no rows: Your tokens says “Nothing yet” (${deeList.join('|')})`);
+  await dee.locator('#sheet-box').getByRole('button', { name: 'Close' }).click();
+  await dee.locator('#sheet-box').waitFor({ state: 'hidden' });
   await ann.getByRole('button', { name: 'Your tokens' }).click();
   await ann.locator('#sheet-box').waitFor();
   const annList = {

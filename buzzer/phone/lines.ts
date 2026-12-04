@@ -195,22 +195,18 @@ export function sheetRowText(r: SheetRow): string {
 /**
  * The one line under the player's name: their own tokens, short, "🎟 3 · 🪙 12 · ⛑ Helmet ×2 · 🍄 Mario" (a count's
  * emoji stands for its name; one with none is named, "Gold 12"). Not their stats, nor the game's tokens: those are in
- * the list. A 🔒 one only they see is only counted, as a neighbour can read this line: "🎟 3 · 🔒 1 secret". Empty when
- * they hold none.
+ * the list. A 🔒 one only they see stays off this line, uncounted, as a neighbour can read it (it's in Your tokens).
+ * Empty when they hold none.
  */
 export function sheetSummary(rows: readonly SheetRow[]): string {
-  const own = rows.filter((r) => r.kind === 'token' && !r.group);
-  const secret = own.filter((r) => r.holder).length;
-  return [
-    ...own
-      .filter((r) => !r.holder)
-      .map((r) => {
-        if (!r.value) return `${sign(r)}${r.name}`;
-        if (r.worn || r.thing) return `${sign(r)}${r.name}${r.qty === 1 ? '' : ` ×${r.value}`}`;
-        return r.symbol ? `${r.symbol} ${r.value}` : `${r.name} ${r.value}`;
-      }),
-    ...(secret ? [`🔒 ${secret} secret`] : []),
-  ].join(' · ');
+  return rows
+    .filter((r) => r.kind === 'token' && !r.group && !r.holder)
+    .map((r) => {
+      if (!r.value) return `${sign(r)}${r.name}`;
+      if (r.worn || r.thing) return `${sign(r)}${r.name}${r.qty === 1 ? '' : ` ×${r.value}`}`;
+      return r.symbol ? `${r.symbol} ${r.value}` : `${r.name} ${r.value}`;
+    })
+    .join(' · ');
 }
 
 /** The mark on a row of Your tokens that only its holder sees (`holder`): the seat's phone, or its team's. */

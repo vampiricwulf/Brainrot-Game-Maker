@@ -724,7 +724,10 @@ export interface PhoneView {
   pass?: PhonePass;
   /** Added later: this phone's seat's latest result (HostState.verdicts): judged on the open buzz-in clue, or 🏅 placed. */
   verdict?: AnswerVerdict;
-  /** Added later ('sheets'): this phone's seat's own tokens and stats (HostState.sheets), none when it has none. */
+  /**
+   * Added later ('sheets'): this phone's seat's own tokens and stats (HostState.sheets): empty when it has none and
+   * another seat has some (every seated phone looks the same), none when no seat has any.
+   */
   sheet?: SheetRow[];
   /** Added later: the host's countdown (HostState.timer), while answers or wagers are asked for. */
   timer?: PhoneTimer;
@@ -872,8 +875,9 @@ export function phoneView(
     ...(seat && cards && (cards.list.length || cards.late) ? { cards } : {}),
     ...(s.locked ? { locked: true as const } : {}),
     ...(seat && s.verdicts?.[seat.id] ? { verdict: { ...s.verdicts[seat.id] } } : {}),
-    // (Only this phone's seat's own sheet: another seat's never.)
-    ...(seat && s.sheets?.[seat.id]?.length ? { sheet: s.sheets[seat.id].map((r) => ({ ...r })) } : {}),
+    // (Only this phone's seat's own sheet: another seat's never. While the game has sheets at all, every seated phone
+    // gets one, an empty one too, so whether a phone shows Your tokens never says whether its seat holds anything.)
+    ...(seat && s.sheets ? { sheet: (s.sheets[seat.id] ?? []).map((r) => ({ ...r })) } : {}),
     ...(seat && s.timer && (s.answers || s.wager) ? { timer: { ...s.timer } } : {}),
     ...(s.held ? { paused: true as const } : {}),
     ...rankView(s, seat?.id),

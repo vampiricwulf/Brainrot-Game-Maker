@@ -267,13 +267,16 @@ A facade every UI file uses. The UI never branches on what a token used to be.
 - **Phone page**: a one-line summary under `#me` ("🎟 3 · 🪙 12 · ⛑ Helmet ×2") and a "Your tokens" button that opens a
   modal like `#any` with the full list (tokens, worn counts, stats, then "The game"). Built with `textContent`
   only; helpers `sheetSummary` and `sheetRowText` in `buzzer/phone/lines.ts`, tested in `lines.test.ts`. Hidden when
-  `v.sheet` is absent. Nothing on the seat pickers; while buzzers are armed only the summary line shows.
+  `v.sheet` is absent: the room sends every seated phone a sheet, an empty one too, whenever any seat has a row
+  (`phoneView`), so all of them show the line and the button alike ("Nothing yet" in an empty list), and none when no
+  seat has one. Nothing on the seat pickers; while buzzers are armed only the summary line shows.
 - **Holder-only rows on the phone's face** (fixed 2026-12-03): the summary line is always in sight, so a neighbour can
   read it. A row only its holder sees carries `holder: true` (`SheetRow`; set by `phoneSheet` from the field's
   visibility as the show has it now, so a token shown on the plates mid-show loses it; `cleanSheetRow` lets it through
-  only when it is `true`, at the host and in the room). The phone keeps those tokens off the summary line, which shows
-  the public ones and then a count, "🎟 3 · 🔒 1 secret" ("🔒 1 secret" alone when every token is secret), and its
-  Your tokens list marks each such row "🔒 only you" ("🔒 only your team" with teams). Holder-only stats get the mark
+  only when it is `true`, at the host and in the room). The phone keeps those tokens off the summary line, not even
+  counted (a count, or the line showing up for that seat alone, would say who holds a secret role, or that a 🔒 token
+  was just given quietly): "🎟 3", or nothing when every token is secret. Its Your tokens list marks each such row
+  "🔒 only you" ("🔒 only your team" with teams). Holder-only stats get the mark
   too (stats are never on the line). Phones from before the flag ignore it and show the row as before.
 - Teams: the seat is the team, so every member sees the team's tokens. A phone that takes a freed seat sees that
   seat's tokens at once (the host controls seats).

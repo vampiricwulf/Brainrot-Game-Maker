@@ -508,7 +508,9 @@ In a game with tokens or stats, each phone shows that player's own (a team's, on
 line ("🎟 3 · 🪙 12 · ⛑ Helmet ×2"), and **Your tokens** opens the full list ("Your team's tokens" on a team): their tokens with how many are worn,
 their stats, then **The game** (the game's and opponents' tokens everyone sees, such as the 🏦 Pot). A token set to
 **🔒 Only its holder** shows on that player's phone and nowhere else, and there only in **Your tokens**, marked
-"🔒 only you": the line under their name, which a neighbour can read, just counts it ("🎟 3 · 🔒 1 secret"). A
+"🔒 only you": the line under their name, which a neighbour can read, leaves it out, not even counted. While any
+player has something to list, every seated phone shows the line and **Your tokens** ("Nothing yet" when it's empty), so
+a phone doesn't give away that its player holds a 🔒 token. A
 **🔒 Host only** one never reaches a phone. No
 phone sees another player's list. While the buzzers are open only the line shows. A game with nothing to list looks
 as before. It needs a buzzer server with this update: an older one doesn't pass the list on (see

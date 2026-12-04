@@ -3713,6 +3713,18 @@ describe('each phone’s own tokens and stats (sheets)', () => {
     expect(g.pa.last('view')!.view.sheet).toBeUndefined();
   });
 
+  it('while any seat has a sheet, every seated phone gets one, an empty one too (none holding nothing looks different)', () => {
+    const g = game();
+    g.send({ t: 'state', state: state({ sheets: { a: [{ kind: 'token', name: 'Traitor', value: '', qty: 1, holder: true }] } }) });
+    expect(g.pa.last('view')!.view.sheet).toEqual([{ kind: 'token', name: 'Traitor', value: '', qty: 1, holder: true }]);
+    expect(g.pb.last('view')!.view.sheet).toEqual([]);
+    expect(JSON.stringify(g.pb.last('view')!.view)).not.toContain('Traitor');
+    // No seat with a row: no sheet on any phone (a game of points alone looks as before).
+    g.send({ t: 'state', state: state({ sheets: { a: [] } }) });
+    expect(g.pa.last('view')!.view.sheet).toBeUndefined();
+    expect(g.pb.last('view')!.view.sheet).toBeUndefined();
+  });
+
   it('a 🔒 holder-only row keeps its mark through the room (the phone keeps it off its face line); a mark that isn’t true is dropped', () => {
     const g = game();
     const sheets = {

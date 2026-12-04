@@ -228,13 +228,15 @@ describe('sheetRowText and sheetSummary: a seat’s own tokens and stats', () =>
     expect(sheetSummary([])).toBe('');
   });
 
-  it('keeps a 🔒 holder-only token off the line (a neighbour can read it), only counted; the list marks it', () => {
+  it('keeps a 🔒 holder-only token off the line (a neighbour can read it), not even counted; the list marks it', () => {
     const wolf = { kind: 'token', name: 'Werewolf', value: '', symbol: '🐺', qty: 1, holder: true } as const;
     const vial = { kind: 'token', name: 'Vial', value: '2', symbol: '🧪', qty: 2, thing: true, holder: true } as const;
     const role = { kind: 'stat', name: 'Role', value: 'Seer', holder: true } as const;
-    expect(sheetSummary([tickets, wolf, bard, role, pot])).toBe('🎟 3 · 🔒 1 secret');
-    expect(sheetSummary([tickets, wolf, vial])).toBe('🎟 3 · 🔒 2 secret');
-    expect(sheetSummary([wolf])).toBe('🔒 1 secret');
+    expect(sheetSummary([tickets, wolf, bard, role, pot])).toBe('🎟 3');
+    // (A quiet gift of another 🔒 one changes nothing on the line; one held alone reads as holding nothing.)
+    expect(sheetSummary([tickets, wolf, vial])).toBe(sheetSummary([tickets]));
+    expect(sheetSummary([wolf])).toBe(sheetSummary([]));
+    expect(sheetSummary([wolf, vial])).toBe('');
     // (A holder-only stat isn't on the line anyway.)
     expect(sheetSummary([tickets, role])).toBe('🎟 3');
     // In the list it's whole, with its mark beside it.

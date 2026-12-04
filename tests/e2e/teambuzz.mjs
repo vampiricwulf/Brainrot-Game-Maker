@@ -766,20 +766,17 @@ try {
     !(await ann.locator('#seats-note').isVisible()) && (await hostPanelIn(host).isVisible()),
     'Resume with my edits: the game goes on with Teams, every phone still on its team',
   );
-  // Each team's phones show its own tokens (the holder-only Clue too: only counted on the line under the name, which a
-  // neighbour can read, and marked in the list), never the 🔒 host-only one. ＋ 1 🎟 for Player 1 from its plate's menu:
+  // Each team's phones show its own tokens (the holder-only Clue too: off the line under the name, which a neighbour can
+  // read, not even counted, and marked in the list), never the 🔒 host-only one. ＋ 1 🎟 for Player 1 from its plate's menu:
   // both its members' phones show 3, Player 2's still 2.
   const sheetLine = (p) => p.locator('#sheet-line');
-  for (const p of [ann, mal, bea]) await sheetLine(p).getByText('🎟 2 · 🔒 1 secret', { exact: true }).waitFor();
+  for (const p of [ann, mal, bea]) await sheetLine(p).getByText('🎟 2', { exact: true }).waitFor();
   await stageBoxIn(host).locator('button[data-player-id]').first().click({ button: 'right' });
   await openMenu(host)
     .getByRole('menuitem', { name: /Tickets: ＋ 1$/ })
     .click();
-  for (const p of [ann, mal]) await sheetLine(p).getByText('🎟 3 · 🔒 1 secret', { exact: true }).waitFor();
-  assert(
-    (await sheetLine(bea).innerText()) === '🎟 2 · 🔒 1 secret',
-    'a team’s tokens on its phones; ＋ 1 🎟 for Player 1 reaches both its members, not Player 2',
-  );
+  for (const p of [ann, mal]) await sheetLine(p).getByText('🎟 3', { exact: true }).waitFor();
+  assert((await sheetLine(bea).innerText()) === '🎟 2', 'a team’s tokens on its phones; ＋ 1 🎟 for Player 1 reaches both its members, not Player 2');
   /** The phone's Your tokens list, opened and shut again: its title and rows. */
   const sheetOf = async (p) => {
     await p.getByRole('button', { name: 'Your tokens' }).click();

@@ -2180,16 +2180,17 @@ let hostGoneAt = 0;
 let hostAwayTimer = 0;
 
 /**
- * This seat's own tokens under the name (PhoneView.sheet, none in a game without them): the line, and Your tokens. While
- * the buzzers are open only the line shows, and the list shuts: nothing over BUZZ!.
+ * This seat's own tokens under the name (PhoneView.sheet, none in a game without them): the line, and Your tokens. On
+ * every seated phone while the game has them, an empty sheet too, so a neighbour can't tell which seat holds a 🔒 one.
+ * While the buzzers are open only the line shows, and the list shuts: nothing over BUZZ!.
  */
 function drawSheet(v: PhoneView): void {
   const rows = v.sheet ?? [];
   const armed = v.phase === 'armed';
   const row = $('sheet');
-  row.hidden = !rows.length;
+  row.hidden = v.sheet === undefined;
   row.classList.toggle('armed', armed);
-  if ((!rows.length || armed) && sheetOpen) closeSheet('drop');
+  if ((v.sheet === undefined || armed) && sheetOpen) closeSheet('drop');
   const line = sheetSummary(rows);
   if ($('sheet-line').textContent !== line) $('sheet-line').textContent = line;
   if (sheetOpen) drawSheetBox(v);
@@ -2218,15 +2219,18 @@ function drawSheetBox(v: PhoneView): void {
     });
   const mine = rows.filter((r) => !r.group);
   const game = rows.filter((r) => r.group === 'game');
-  $('sheet-list').replaceChildren(...items(mine));
-  $('sheet-list').hidden = !mine.length;
+  // (None of their own: said, the same on every phone with none.)
+  const none = document.createElement('li');
+  none.className = 'none';
+  none.textContent = 'Nothing yet';
+  $('sheet-list').replaceChildren(...(mine.length ? items(mine) : [none]));
   $('sheet-game').replaceChildren(...items(game));
   $('sheet-game').hidden = $('sheet-game-title').hidden = !game.length;
 }
 
 /** Opens Your tokens over the page (the keys go to it). */
 function openSheet(): void {
-  if (sheetOpen || !view?.sheet?.length || view.phase === 'armed') return;
+  if (sheetOpen || view?.sheet === undefined || view.phase === 'armed') return;
   sheetOpen = true;
   sheetKey = '';
   drawSheetBox(view);

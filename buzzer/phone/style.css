@@ -556,6 +556,9 @@ textarea:focus {
   font-size: 14px;
   white-space: nowrap;
 }
+.sheet-rows li.none {
+  color: var(--muted);
+}
 /* (Always in sight: a long list scrolls under it, a landscape phone's too.) */
 #sheet-close {
   position: sticky;
