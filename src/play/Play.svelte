@@ -3853,6 +3853,9 @@
       longCue('finalThink');
     }
     if (session.phase === 'final' && session.finalStep === 'answer') stopSounds();
+    // The reveals start on the first player: Enter waits a moment before it judges them (N, then Enter at once, only
+    // says so).
+    if (session.phase === 'final' && session.finalStep === 'reveal') finalShownAt = Date.now();
     winnerCue();
     // The Final went on to the next round (another Final too): its title card's sound.
     if (session.intro?.stage === 'title') introCue();
@@ -6316,7 +6319,11 @@
       // The reveals: N the blue button (the spotlit one's answer or wager, the next player), asking for the spotlit one's
       // verdict first; with everyone judged, N twice finishes (finishArmed). Shift+N: the player before.
       if (e.shiftKey) {
-        if (finalBack(session) && session.final?.current) announce(`Spotlight: ${playerName(session, session.final.current)}`);
+        if (finalBack(session) && session.final?.current) {
+          // (Moved to them: Enter waits a moment before it judges them, as after N.)
+          finalShownAt = Date.now();
+          announce(`Spotlight: ${playerName(session, session.final.current)}`);
+        }
       } else if (mainNow?.id === 'finish' && !leftMain.length) finalRevealNext();
       else if (mainNow) goOn('n', mainNow);
     } else if (session.phase === 'final') {
@@ -7101,6 +7108,9 @@
         {finalTyped}
         {answersNote}
         onshowanswer={showAnswer}
+        onfinalshown={(id) => {
+          if (id === session.final?.current) finalShownAt = Date.now();
+        }}
         bind:timerSeconds
         ontimerstart={partnerTimerStarted}
         bind:bgSteps

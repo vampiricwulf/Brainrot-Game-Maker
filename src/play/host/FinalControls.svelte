@@ -61,6 +61,7 @@
     answersNote = '',
     choicesNote = '',
     onshowanswer = () => {},
+    onshown = () => {},
     onstep,
     onreveal,
     onjudge,
@@ -92,6 +93,8 @@
     choicesNote?: string;
     /** Put a player's typed answer on screen (and spotlight them). */
     onshowanswer?: (id: string) => void;
+    /** A player's wager went up, or the spotlight moved to them: Enter waits a moment before it judges them. */
+    onshown?: (id: string) => void;
     /** The Final went on (finished early, from Finish game ▶ here). */
     onstep: () => void;
     onreveal: () => void;
@@ -754,9 +757,11 @@
                 style:background={p?.color}
                 style:color={p ? textOn(p.color) : undefined}
                 onclick={() => {
+                  const moved = f.current !== id;
                   f.current = id;
                   // (Screen readers hear it: the spotlight is on the stage, not the status line.)
                   announce(`Spotlight: ${p?.name ?? '?'}`);
+                  if (moved) onshown(id);
                 }}
                 onkeydown={(e) => {
                   // Alt+↑/↓ moves them in the order.
@@ -862,7 +867,7 @@
                 {#if hasWager(f, id)}<button
                     class="small"
                     class:slot={wagerSlot(id)}
-                    onclick={() => finalShow(session, id)}
+                    onclick={() => (finalShow(session, id), onshown(id))}
                     aria-label="Show wager: {p?.name ?? '?'}">Show wager</button
                   >{/if}
               </span>
@@ -889,7 +894,7 @@
                 <button
                   class="small"
                   class:slot={wagerSlot(id)}
-                  onclick={() => finalShow(session, id)}
+                  onclick={() => (finalShow(session, id), onshown(id))}
                   disabled={f.shown[id]}
                   aria-label="Show wager: {p?.name ?? '?'}">Show wager</button
                 >

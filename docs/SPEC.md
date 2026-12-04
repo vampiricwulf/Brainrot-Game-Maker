@@ -1771,7 +1771,8 @@ there.
    score animates. The blue button (`N`) does Show wager ▶ and Next player ▶, or with a typed answer Show answer ▶
    and then Next player ▶ (no Show wager ▶: the verdict puts the wager up with it) (Finish game ▶ after the last one); the spotlit row's own Show answer or Show wager is left empty meanwhile (the other rows keep theirs, to
    show a player out of turn). The verdicts are only in the rows, **✔ Right** (`Enter` or `C`) then **✘ Wrong** (`Shift+Enter` or `X`); within a
-   second of the spotlit player's answer or wager going up (or the spotlight moving) `Enter` only says "It just went up:
+   second of the spotlit player's answer or wager going up (a row's Show wager too), or the spotlight moving (the reveals
+   starting, `N`, `Shift+N`, a number key, a click on a name or a plate), `Enter` only says "It just went up:
    press Enter again to judge Ann", never the wager or the answer, and a second `Enter` with the same verdict only says
    they're judged. Neither
    blue; with multiple choice and one marked ✔ Right, the verdict their pick points to is ringed there (in one window

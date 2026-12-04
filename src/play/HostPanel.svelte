@@ -135,6 +135,7 @@
     finalTyped = false,
     answersNote = '',
     onshowanswer = () => {},
+    onfinalshown = () => {},
     timerSeconds = $bindable(null),
     ontimerstart = () => {},
     bgSteps = $bindable(null),
@@ -261,6 +262,8 @@
     answersNote?: string;
     /** Put a player's typed Final answer on screen. */
     onshowanswer?: (playerId: string) => void;
+    /** The Final's reveals: a player's wager went up, or the spotlight moved to them (Enter waits a moment to judge them). */
+    onfinalshown?: (playerId: string) => void;
     /** Seconds typed in the timer box (T uses them too). */
     timerSeconds?: number | null;
     /** The status line's ⏱️ Start (or ▶) started the countdown: a partner clue handing out its cards goes on with it, as with T. */
@@ -2091,6 +2094,7 @@
             {answersNote}
             {choicesNote}
             {onshowanswer}
+            onshown={onfinalshown}
             onstep={onfinalstep}
             {onreveal}
             {onjudge}

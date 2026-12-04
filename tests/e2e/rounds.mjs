@@ -545,6 +545,16 @@ try {
   const spot = () => finalControlsIn(page).locator('.pl.cur .name').innerText();
   assert((await revealMain()).startsWith('Show wager ▶'), `the reveals start on Show wager (${await revealMain()})`);
   const first = await spot();
+  // Started just now: Enter (Shift+Enter here) on the first one only says it just went up, judging nobody.
+  await page.keyboard.press('Shift+Enter');
+  await toastsIn(page, { hasText: `It just went up: press Shift+Enter again to judge ${first}` }).waitFor();
+  assert(
+    (await finalControlsIn(page)
+      .locator('.pl.cur')
+      .getByRole('button', { name: `✘ Wrong: ${first}` })
+      .getAttribute('aria-pressed')) !== 'true',
+    'Shift+Enter right as the reveals start only says so, judging nobody',
+  );
   await page.keyboard.press('n');
   await page.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('Next player'));
   // Enter judges the spotlit player too, but not right after their wager went up: it only says so (their name, never the
@@ -646,6 +656,26 @@ try {
     (await finalControlsIn(page).locator('[data-finish-early]').count()) === 1,
     'the next one’s wager not up yet: the quiet Finish now… for finishing early is there',
   );
+  // Shift+N back to the first one (judged right): Shift+Enter at once only says it just went up, as after N (it judged
+  // them wrong at once).
+  const second = await spot();
+  await page.waitForTimeout(1100);
+  await page.keyboard.press('Shift+n');
+  await page.waitForFunction((f) => document.querySelector('.fj .pl.cur .name')?.textContent === f, first);
+  await page.keyboard.press('Shift+Enter');
+  await toastsIn(page, { hasText: `It just went up: press Shift+Enter again to judge ${first}` }).waitFor();
+  assert((await verdictOf()) === 'right', 'Shift+N moves the spotlight back: Shift+Enter right after it only says so, the verdict kept');
+  // A click on a name in the rows moves it too: Enter right after it only says so.
+  await page.waitForTimeout(1100);
+  await finalControlsIn(page).locator('.pl .name', { hasText: second }).click();
+  await page.waitForFunction((f) => document.querySelector('.fj .pl.cur .name')?.textContent === f, second);
+  await page.keyboard.press('Enter');
+  await toastsIn(page, { hasText: `It just went up: press Enter again to judge ${second}` }).waitFor();
+  assert(
+    (await curRow.getByRole('button', { name: `✔ Right: ${second}` }).getAttribute('aria-pressed')) !== 'true',
+    'a click on their name in the rows moves the spotlight: Enter right after it only says so, judging nobody',
+  );
+  await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur());
   await page.keyboard.press('n');
   // (The last verdict due: the blue button is Finish game ▶ itself, so the quiet one for finishing early is gone.)
   await page.waitForFunction(
