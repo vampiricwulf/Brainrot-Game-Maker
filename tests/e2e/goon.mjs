@@ -945,6 +945,34 @@ try {
     await ctx.close();
   }
   {
+    // The scores (S) over a wheel tile's wheel, not spun: R asks in the check (it put the answer up at once), and its
+    // 🎡 Spin! (Enter) puts the scores away first and spins the tile's own wheel.
+    const { ctx, page } = await host('r under the scores', undefined, wheelFile);
+    await start(page);
+    await boardIn(stageBoxIn(page)).locator('.tile[data-cat="2"]:not([disabled])').first().click();
+    await stageBoxIn(page).locator('.ov .wheel').waitFor();
+    await page.waitForTimeout(500); // past the double-click guard
+    await page.keyboard.press('s');
+    await stageBoxIn(page).locator('.ov .sb').waitFor();
+    await page.keyboard.press('r');
+    await checkItem(page, 'toolgate').waitFor();
+    assert(
+      (await stageBoxIn(page).locator('[data-slide="answer"]').count()) === 0 && (await quick(page, '🎡 Spin!').isVisible()),
+      'the scores over a wheel tile’s wheel: R asks in the check (🎡 Spin!), the answer still hidden',
+    );
+    await goOnCheck(page, { ready: true }).waitFor();
+    await page.keyboard.press('Enter');
+    await goOnCheck(page).waitFor({ state: 'detached' });
+    await page.locator('.ac').waitFor({ timeout: 8000 });
+    assert(
+      (await stageBoxIn(page).locator('.ov .sb').count()) === 0 &&
+        (await stageBoxIn(page).locator('.ov .wheel').count()) === 1 &&
+        (await stageBoxIn(page).locator('[data-slide="answer"]').count()) === 0,
+      'its 🎡 Spin! puts the scores away and spins the tile’s own wheel: it lands with its score effect, the answer still hidden',
+    );
+    await ctx.close();
+  }
+  {
     // Two windows: the host's window isn't on stream, so the controls come back while the check is open.
     const { ctx, page } = await host('hidden, two windows');
     const [aud] = await Promise.all([page.waitForEvent('popup'), page.locator('.mode', { hasText: 'Separate audience window' }).click()]);

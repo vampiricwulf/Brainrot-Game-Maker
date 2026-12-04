@@ -539,14 +539,14 @@ try {
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer on screen'));
   await page.keyboard.press('n');
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Player reveals'));
+  // Started just now: Enter (Shift+Enter here) on the first one only says it just went up, judging nobody (checked below).
+  await page.keyboard.press('Shift+Enter');
   // The reveals: N shows the wager; then their verdict is due, in their row only (C / X), the blue button Next player ▶;
   // N asks for the verdict first (a must: no “anyway”), C there judges them and closes it, then N the next player.
   const revealMain = () => hostPanelIn(page).locator('[data-next]').innerText();
   const spot = () => finalControlsIn(page).locator('.pl.cur .name').innerText();
   assert((await revealMain()).startsWith('Show wager ▶'), `the reveals start on Show wager (${await revealMain()})`);
   const first = await spot();
-  // Started just now: Enter (Shift+Enter here) on the first one only says it just went up, judging nobody.
-  await page.keyboard.press('Shift+Enter');
   await toastsIn(page, { hasText: `It just went up: press Shift+Enter again to judge ${first}` }).waitFor();
   assert(
     (await finalControlsIn(page)
