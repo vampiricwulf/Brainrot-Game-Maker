@@ -107,9 +107,9 @@ describe('a click on the stage', () => {
     ['a partner clue with no blue button: nothing (never its answer)', { partner: handing({ stage: 'live', clock: 'up' }) }, { do: 'none' }],
     // ⭐ A Daily Double.
     [
-      'a Daily Double’s splash, who found it missing: the keys stay in its box',
-      { on: 'dd', step: step('ddshow', 'Show question ▶'), ddWait: 'Who found it? Click their name' },
-      { do: 'say', say: 'Who found it? Click their name', flash: 'dd' },
+      'a Daily Double’s splash, who picked it missing: the keys stay in its box',
+      { on: 'dd', step: step('ddshow', 'Show question ▶'), ddWait: 'Who picked it? Click their name' },
+      { do: 'say', say: 'Who picked it? Click their name', flash: 'dd' },
     ],
     ['a Daily Double’s splash, a wager typed: its question', { on: 'dd', step: step('ddshow', 'Show question ▶') }, { do: 'go' }],
     // 🏆 The Final.

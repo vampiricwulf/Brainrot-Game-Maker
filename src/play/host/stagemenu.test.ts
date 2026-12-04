@@ -86,7 +86,7 @@ describe('the stage’s menu', () => {
     expect(lines(done)).toEqual(['▦ Done ▶ board · N', '—', '↩ Put back (keep tile)']);
   });
 
-  it('a Daily Double: Show question ▶ first, then who found it (the box’s leading items), its other items, the way out', () => {
+  it('a Daily Double: Show question ▶ first, then who picked it (the box’s leading items), its other items, the way out', () => {
     const m = stageMenuOf(
       {
         heading: '⭐ Daily Double',
@@ -94,15 +94,15 @@ describe('the stage’s menu', () => {
         steps: [],
         exits: [item('↩ Put back (keep tile)', { id: 'putback', keys: 'Esc' })],
       },
-      [item('⭐ Ann found it', { lead: true, disabled: true }), item('⭐ Bob found it', { lead: true }), item('True Daily Double')],
+      [item('★ Ann picked it', { lead: true, disabled: true }), item('★ Bob picked it', { lead: true }), item('True Daily Double')],
       [item('⬛ Be right back', { keys: 'K' })],
     );
     expect(lines(m)).toEqual([
       '# ⭐ Daily Double',
       'Show question ▶ · N',
       '—',
-      '⭐ Ann found it (off)',
-      '⭐ Bob found it',
+      '★ Ann picked it (off)',
+      '★ Bob picked it',
       '—',
       'True Daily Double',
       '—',

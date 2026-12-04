@@ -363,7 +363,7 @@ try {
     (await hostPanelIn(page).locator('.dd .chip[aria-pressed="true"]').count()) === 1 &&
       (await ddKeys.count()) === 3 &&
       (await ddKeys.evaluateAll((ks) => ks.every((k) => getComputedStyle(k).visibility === 'hidden'))) &&
-      (await hostPanelIn(page).locator('.dd').innerText()).includes('Who found it? Click another to change.'),
+      (await hostPanelIn(page).locator('.dd').innerText()).includes('Who picked it? Click another to change.'),
     'a Daily Double with a player picked already: the chips show no number keys (those type the wager now), “Click another to change.”',
   );
   // Every player button in a box opens the player's menu, as their score chip does: a right-click, Shift+F10 (the focus
@@ -382,10 +382,10 @@ try {
     chipMenu[0] === `# ${ddName}` && chipMenu.includes('✎ Set the score…') && chipMenu.some((l) => /^(Select|Deselect) · 2/.test(l)),
     `a right-click on a Daily Double chip opens ${ddName}’s menu, keys shown (${chipMenu.join(' | ')})`,
   );
-  // It starts with the moment's verb (who found it: greyed for the one picked), then a line, then Select.
+  // It starts with the moment's verb (who picked it: greyed for the one picked), then a line, then Select.
   assert(
-    chipMenu[1].startsWith(`⭐ ${ddName} found it`) && chipMenu[2] === '—' && /^(Select|Deselect)/.test(chipMenu[3]),
-    `the Daily Double's ⭐ ${ddName} found it comes first, then a line (${chipMenu.join(' | ')})`,
+    chipMenu[1].startsWith(`★ ${ddName} picked it`) && chipMenu[2] === '—' && /^(Select|Deselect)/.test(chipMenu[3]),
+    `the Daily Double's ★ ${ddName} picked it comes first, then a line (${chipMenu.join(' | ')})`,
   );
   // (Last, in red: 🗑 Remove player…, the 👥 Players window's word in a running game, where they can be restored.)
   assert(chipMenu.at(-1) === '🗑 Remove player…', `and it ends with 🗑 Remove player… (${chipMenu.at(-1)})`);
@@ -405,19 +405,19 @@ try {
   await page.keyboard.press('Escape');
   assert((await hostPanelIn(page).locator('.dd .chip[aria-pressed="true"]').innerText()) === pickedBefore, 'and the tap that ends the press doesn’t pick them');
   // The stage's menu on the Daily Double: Show question ▶ first (the blue button's, never greyed: with no wager it keeps
-  // the keys in the Wager box), once only, then who found it (the one picked greyed), the way out.
+  // the keys in the Wager box), once only, then who picked it (the one picked greyed), the way out.
   const ddMenu = await stageMenu();
   assert(
     ddMenu[0] === '# ⭐ Daily Double · Category 4 $200' &&
       ddMenu[1] === 'Show question ▶ · N' &&
       ddMenu.filter((l) => l.startsWith('Show question ▶')).length === 1 &&
-      ddMenu.filter((l) => / found it/.test(l)).length === 3 &&
-      ddMenu.filter((l) => l.endsWith('found it (off)')).length === 1 &&
+      ddMenu.filter((l) => / picked it/.test(l)).length === 3 &&
+      ddMenu.filter((l) => l.endsWith('picked it (off)')).length === 1 &&
       ddMenu.includes('↩ Put back (keep tile) · Esc'),
-    `the stage’s menu on a Daily Double: Show question ▶ first, then who found it (${ddMenu.join(' | ')})`,
+    `the stage’s menu on a Daily Double: Show question ▶ first, then who picked it (${ddMenu.join(' | ')})`,
   );
   // A click on the splash is its Show question ▶: with no wager typed it says so in the status line, and the keys stay in
-  // the Wager box (the click never takes them, so the next digits type the wager, not who found it).
+  // the Wager box (the click never takes them, so the next digits type the wager, not who picked it).
   await page.locator('.dd input[type=number]').focus();
   await stage('.dd-text').click();
   await statusLineIn(page).locator('[data-click-note]', { hasText: 'Type a wager' }).waitFor();

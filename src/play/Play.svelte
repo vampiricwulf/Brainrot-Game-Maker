@@ -2684,7 +2684,7 @@
   let ddShownAt = 0;
   /**
    * The Daily Double's Show question ▶ (the blue button, N, Enter in the Wager box): its question, for the wager typed.
-   * Who found it and the wager are typed, so nothing asks: with one missing (or over the max) the keys stay in the Wager
+   * Who picked it and the wager are typed, so nothing asks: with one missing (or over the max) the keys stay in the Wager
    * box, the names or the box flash, and the status line says what's missing. (Never a phone's wager in one window.)
    */
   function ddGo(): void {
@@ -5291,7 +5291,7 @@
     const mover = !!bg && !!bs && !!o && moverResult(game, bg, o) !== null;
     if (o && !(o.kind === 'wheel' && o.partnerFor) && !mover && !(o.kind === 'dice' && o.mover)) return toolMoment(o);
     if (partner) return partnerMoment(partner);
-    // A Daily Double's splash: who found it and the wager are typed in its box; Show question ▶ is the blue button's (with
+    // A Daily Double's splash: who picked it and the wager are typed in its box; Show question ▶ is the blue button's (with
     // one missing, the keys go to the Wager box).
     if (session.phase === 'clue' && info && session.dd?.stage === 'splash')
       return { heading: `⭐ Daily Double · ${clueName(game, session.currentClue!)}`, steps: [], exits: [putBackItem('Esc')] };

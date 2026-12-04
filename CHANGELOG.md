@@ -59,6 +59,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - What you change during the show says how to keep it: **💾 Keep for next time** (it was 💾 Keep in game on ✎ Edit board and an RPG screen, and 💾 Keep on an object's card), the notes say the changes "last for tonight unless you press 💾 Keep for next time", and the wheel edit's buttons are **💾 Keep as a new wheel…** and **💾 Keep, replacing “…”…**.
 - In a board game's turn, **◀ Back 3** is **⤺ Move back 3** (the slot reads "⤺ Move Ann back: 3"), and the Steps box's tooltip says Ctrl+Z puts a wrong count back.
 - The stage's plate for who is answering reads **🎤 Ann is answering** (it was 🔔, which is for buzzing in).
+- A Daily Double's player is **who picked it**, as on PARTNER UP!: the menus' ⭐ Ann found it is **★ Ann picked it**, and the box asks **Who picked it?**. The stage's splash is unchanged.
 
 ### Fixed
 

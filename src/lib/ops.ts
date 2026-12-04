@@ -272,7 +272,7 @@ function partnerStartCards(clue: Clue, cardFrom: 'answer' | 'empty'): void {
  * Double, a partner clue and a ✍ clue are played by everyone in them, so their phones never offer Pass.
  */
 export function noPassFixed(clue: Clue): string {
-  if (clue.type === 'dailyDouble') return 'a Daily Double is played by the player who found it';
+  if (clue.type === 'dailyDouble') return 'a Daily Double is played by the player who picked it';
   if (clue.type === 'partner') return 'a partner clue is played by its two partners';
   if (clue.type === 'standard' && clue.everyone) return 'everyone answers a ✍ clue';
   return '';

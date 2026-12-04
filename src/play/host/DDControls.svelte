@@ -1,6 +1,6 @@
 <!--
-  Daily Double: who found it and their wager. Show question ▶ is the blue button's (Enter in the Wager box too): with
-  who found it or the wager missing, it keeps the keys here and says what's missing. It opens at its top, the keys in
+  Daily Double: who picked it and their wager. Show question ▶ is the blue button's (Enter in the Wager box too): with
+  who picked it or the wager missing, it keeps the keys here and says what's missing. It opens at its top, the keys in
   the Wager box. Its Wager row starts with what the panel puts there (↩ Put back (keep tile): the box is the whole flow
   row while it's up).
 -->
@@ -53,7 +53,7 @@
     });
   });
 
-  /** Who found it: the splash on stage (and their phone) names them at once, not only once the question shows. */
+  /** Who picked it: the splash on stage (and their phone) names them at once, not only once the question shows. */
   function pick(id: string): void {
     // Someone else's turn: a wager their phone sent isn't this player's.
     if (id !== playerId && session.dd?.draftFrom === 'phone') {
@@ -107,25 +107,25 @@
   // One window: the status line's ⚠ Viewers see this chip says what viewers can read here.
   offerExposed(() => '⚠ Viewers can see this: they see this window, the wager as you type it too.');
 
-  // The stage's menu: who found it (by name, the one picked greyed), after the blue button's Show question ▶. Never the
+  // The stage's menu: who picked it (by name, the one picked greyed), after the blue button's Show question ▶. Never the
   // wager.
   offerMenu('dd', () =>
     session.players.map((p, i) => ({
       lead: true,
-      label: `⭐ ${p.name} found it`,
+      label: `★ ${p.name} picked it`,
       disabled: playerId === p.id,
       keys: !playerId && i < 9 ? String(i + 1) : undefined,
       onclick: () => pick(p.id),
     })),
   );
 
-  // A player's menu starts with it too: ⭐ Bob found it (greyed for the one picked).
+  // A player's menu starts with it too: ★ Bob picked it (greyed for the one picked).
   offerPlayerVerbs('dd', (id) => {
     const i = session.players.findIndex((p) => p.id === id);
     if (i < 0) return [];
     return [
       {
-        label: `⭐ ${session.players[i].name} found it`,
+        label: `★ ${session.players[i].name} picked it`,
         disabled: playerId === id,
         keys: !playerId && i < 9 ? String(i + 1) : undefined,
         onclick: () => pick(id),
@@ -145,7 +145,7 @@
     <span
       ><b>Daily Double!</b>
       <span class="muted"
-        >Who found it?{#if !playerId}{' '}<span class="warn">Pick a {noun}.</span>{:else}{' '}Click another to change.{/if}</span
+        >Who picked it?{#if !playerId}{' '}<span class="warn">Pick a {noun}.</span>{:else}{' '}Click another to change.{/if}</span
       ></span
     >
     {#each session.players as p, i (p.id)}
@@ -157,7 +157,7 @@
         aria-pressed={playerId === p.id}
         data-player-id={p.id}
         onclick={() => pick(p.id)}
-        title={i < 9 ? (playerId ? 'Click to change who found it (number keys pick only while nobody is picked)' : `Key ${i + 1}`) : undefined}
+        title={i < 9 ? (playerId ? 'Click to change who picked it (number keys pick only while nobody is picked)' : `Key ${i + 1}`) : undefined}
       >
         {#if i < 9}<span class="key" class:gone={!!playerId}>{i + 1}</span>{/if}{p.name}
         <span class="score small">{formatPoints(score(session, p.id), sym)}</span>
@@ -180,7 +180,7 @@
         onkeydown={(e) => {
           if (e.key === 'Enter') enter(e);
           else if (e.key === 'Escape') oncancel();
-          // Nobody picked yet: 1–9 pick who found it (as everywhere else), not a wager.
+          // Nobody picked yet: 1–9 pick who picked it (as everywhere else), not a wager.
           else if (!playerId && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && session.players[+e.key - 1]) {
             e.preventDefault();
             pick(session.players[+e.key - 1].id);
@@ -196,7 +196,7 @@
       class="small ghost"
       disabled={!playerId}
       onclick={() => ((wager = cap), typed(cap), wagerBox?.focus())}
-      title={playerId ? undefined : 'Pick who found it first'}>True Daily Double{playerId ? ` (${formatPoints(cap, sym)})` : ''}</button
+      title={playerId ? undefined : 'Pick who picked it first'}>True Daily Double{playerId ? ` (${formatPoints(cap, sym)})` : ''}</button
     >
     {#if playerId}
       {@const rule = `their score, or ${formatPoints(wagerFloor(game.settings), sym)} if they have less`}

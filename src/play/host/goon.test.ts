@@ -293,7 +293,7 @@ describe('the blue button in every moment (1.3)', () => {
     openClue(s, REF, g);
     const st = mainStep(ctx(g, s))!;
     expect([said(st), st.busy, st.id]).toEqual(['Show question ▶ · N · enterIsNext', undefined, 'ddshow']);
-    // (Who found it and the wager are typed: no check, ever. The flow row's Done as a skip isn't on the splash.)
+    // (Who picked it and the wager are typed: no check, ever. The flow row's Done as a skip isn't on the splash.)
     expect([leftNow(ctx(g, s), st), doneStep(ctx(g, s))]).toEqual([[], null]);
     st.run();
     expect(did).toEqual(['ddshow']);
@@ -1337,12 +1337,12 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     expect([said(mainStep(ctx(g, s, { live, selected: ['b'] }))), leftNow(ctx(g, s, { live, selected: ['b'] }), next)]).toEqual(['Next ▶ · N', []]);
   });
 
-  it('a Daily Double’s typed values: who found it, the wager, the max, a phone’s on its way (never its amount)', () => {
+  it('a Daily Double’s typed values: who picked it, the wager, the max, a phone’s on its way (never its amount)', () => {
     const { g, s } = setup();
     board(g).categories[0].clues[1].type = 'dailyDouble';
     openClue(s, REF, g);
     s.dd!.playerId = undefined;
-    expect(ddWaits(ctx(g, s))).toEqual({ say: 'Who found it? Click their name (the keys stay in the Wager box)', at: 'names' });
+    expect(ddWaits(ctx(g, s))).toEqual({ say: 'Who picked it? Click their name (the keys stay in the Wager box)', at: 'names' });
     s.dd!.playerId = 'a';
     // Up to their score, or $2,000 if they have less (not the round's top value).
     expect(ddWaits(ctx(g, s))).toEqual({ say: 'Type a wager (Ann can wager up to $2,000), or True Daily Double', at: 'wager' });

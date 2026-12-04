@@ -469,7 +469,7 @@ function toolStep(c: GoCtx, t: NonNullable<ReturnType<typeof toolOf>>): Step {
   });
 }
 
-/** A Daily Double's splash: Show question ▶, never greyed (who found it and the wager are typed: see ddWaits). */
+/** A Daily Double's splash: Show question ▶, never greyed (who picked it and the wager are typed: see ddWaits). */
 const ddStep = (c: GoCtx): Step =>
   n({ ...FLOW.showQuestion, title: 'The question goes on screen, for their wager' }, 'ddshow', c.act.ddShow, { enterIsNext: true });
 
@@ -1612,7 +1612,7 @@ function popupItems(c: GoCtx, o: Extract<Overlay, { kind: 'popup' }>): LeftItem[
 }
 
 /**
- * A Daily Double's splash, at Show question ▶ (3.4 E): who found it and their wager are typed, so no check opens: the
+ * A Daily Double's splash, at Show question ▶ (3.4 E): who picked it and their wager are typed, so no check opens: the
  * keys stay in the Wager box, the names (or the box) flash, and the status line says what's missing. Null: it can go.
  * In one window a wager sent from a phone is never said.
  */
@@ -1620,7 +1620,7 @@ export function ddWaits(c: GoCtx): { say: string; at: 'names' | 'wager' } | null
   const dd = c.session.dd;
   if (dd?.stage !== 'splash') return null;
   const id = dd.playerId && c.session.players.some((p) => p.id === dd.playerId) ? dd.playerId : undefined;
-  if (!id) return { say: 'Who found it? Click their name (the keys stay in the Wager box)', at: 'names' };
+  if (!id) return { say: 'Who picked it? Click their name (the keys stay in the Wager box)', at: 'names' };
   const who = name(c, id);
   const cap = formatPoints(ddCap(c.session, c.game, id), sym(c));
   const w = dd.draft;

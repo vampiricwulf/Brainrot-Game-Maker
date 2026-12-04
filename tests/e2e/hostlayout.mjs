@@ -413,7 +413,7 @@ try {
   await page.locator('.dd input[type=number]').waitFor();
   states.ddWager = await look();
   assert(
-    (await statusLineIn(page).innerText()).includes('Daily Double: who found it, and their wager'),
+    (await statusLineIn(page).innerText()).includes('Daily Double: who picked it, and their wager'),
     'the status line says what the Daily Double screen wants (no lone “·”)',
   );
   assert(

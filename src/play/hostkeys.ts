@@ -87,7 +87,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'],
       [
         'Right-click a player',
-        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it, ⭐ found it…), then Select, ★ Make the picker (the picker’s: ⏭ Pass to the next seat, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their sheet (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
+        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it on PARTNER UP! or a Daily Double…), then Select, ★ Make the picker (the picker’s: ⏭ Pass to the next seat, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their sheet (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
       ],
       [
         'Right-click the stage',
@@ -236,7 +236,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Shift+Esc', '↩ Put back (keep tile): back to the board, the tile stays playable (not once points were given)'],
       [
         'Enter in the Daily Double wager',
-        'Show question ▶, as N (its player answers it). Who found it or the wager still missing: the keys stay in the box, and the status line says what',
+        'Show question ▶, as N (its player answers it). Who picked it or the wager still missing: the keys stay in the box, and the status line says what',
       ],
       ['Esc on a Daily Double splash', 'Back to the board: the tile stays playable (no wager was taken)'],
       ['Enter on a Daily Double’s question', 'Right for its player (Shift+Enter: wrong), even with nobody selected (their number pressed again lets them go)'],

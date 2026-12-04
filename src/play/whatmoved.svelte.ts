@@ -67,6 +67,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '💾 Keep in game (✎ Edit board, an RPG screen) and an object card’s 💾 Keep are 💾 Keep for next time, and their notes say the changes last for tonight unless you press it. The wheel edit’s 💾 Save as new wheel… and 💾 Replace “…”… are 💾 Keep as a new wheel… and 💾 Keep, replacing “…”….',
     'A board game’s turn: ◀ Back 3 is ⤺ Move back 3 (the slot: ⤺ Move Ann back: 3); a wrong count, Ctrl+Z puts it back (the Steps box says so).',
     'The stage’s plate for who answers says 🎤 Ann is answering (it was 🔔: the bell is for buzzing in).',
+    'A Daily Double: ⭐ Ann found it (the stage’s and a player’s menu) is ★ Ann picked it, and the box asks Who picked it? (it was Who found it?), as PARTNER UP! does. The stage’s splash still says who found it.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

@@ -104,6 +104,9 @@ export const RENAMED: [string, string][] = [
   ['⤺ Move back', '◀ Back'],
   // (🔔 is for buzzing in.)
   ['🎤 Ann is answering', '🔔 Ann is answering'],
+  // (A Daily Double’s player is who picked it, as on PARTNER UP!.)
+  ['★ Ann picked it', '⭐ Ann found it'],
+  ['Who picked it?', 'Who found it?'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

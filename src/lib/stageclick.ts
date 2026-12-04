@@ -119,7 +119,7 @@ export function stageClick(c: ClickNow): Click {
       // the partner.)
       return st ? GO : NONE;
     case 'dd':
-      // Who found it and the wager are typed: the keys stay in its box, which says what's missing.
+      // Who picked it and the wager are typed: the keys stay in its box, which says what's missing.
       if (c.ddWait) return { do: 'say', say: c.ddWait, flash: 'dd' };
       return st ? GO : NONE;
     case 'wagers':

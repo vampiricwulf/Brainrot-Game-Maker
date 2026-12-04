@@ -561,7 +561,7 @@
   const clueSay = $derived.by((): string => {
     if (toolOnly) return toolTileSay;
     if (session.revealed) return 'Answer is showing';
-    if (ddWager) return 'Daily Double: who found it, and their wager';
+    if (ddWager) return 'Daily Double: who picked it, and their wager';
     if (partner?.stage === 'pick') return pickLine;
     if (steal && !steal.by)
       return stealersLeft(session.players, steal, marks).length
@@ -1258,7 +1258,7 @@
 
   /**
    * The quick ✔/✘ buttons: clue phase only (not on a wheel/dice tile with nothing to judge), and during a Daily Double
-   * only for the player who found it.
+   * only for the player who picked it.
    */
   const quickFor = (id: string) =>
     game.settings.deductOnWrong &&

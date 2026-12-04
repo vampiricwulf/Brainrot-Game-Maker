@@ -160,20 +160,20 @@ try {
   await boardTilesIn(boardIn(stageBoxIn(host)))
     .nth(3)
     .click();
-  const dd = hostPanelIn(host).locator('.dd', { hasText: 'Who found it?' });
+  const dd = hostPanelIn(host).locator('.dd', { hasText: 'Who picked it?' });
   await dd.waitFor();
   assert((await form(ann).isHidden()) && (await form(bo).isHidden()), 'nobody picked for the Daily Double yet: no phone has a wager box');
-  assert((await dd.innerText()).includes('Who found it? Pick a player.'), 'the host is asked “Who found it? Pick a player.”');
+  assert((await dd.innerText()).includes('Who picked it? Pick a player.'), 'the host is asked “Who picked it? Pick a player.”');
   // The blue Show question ▶ is never greyed: pressed with nobody picked, the question waits and the status line says why.
   assert(
     (await mainButton(host, 'Show question ▶').isEnabled()) && (await dd.getByRole('button', { name: 'Show question ▶' }).count()) === 0,
     'nobody picked: the blue Show question ▶ is not greyed (and the box has no copy of it)',
   );
   await mainButton(host, 'Show question ▶').click();
-  await statusLineIn(host).locator('[data-click-note]', { hasText: 'Who found it? Click their name (the keys stay in the Wager box)' }).waitFor();
+  await statusLineIn(host).locator('[data-click-note]', { hasText: 'Who picked it? Click their name (the keys stay in the Wager box)' }).waitFor();
   assert(
-    (await dd.count()) === 1 && !(await toastsIn(host, { hasText: 'Who found it?' }).count()),
-    'pressed with nobody picked: the question waits, and the status line (not a toast at the foot) says to click who found it',
+    (await dd.count()) === 1 && !(await toastsIn(host, { hasText: 'Who picked it?' }).count()),
+    'pressed with nobody picked: the question waits, and the status line (not a toast at the foot) says to click who picked it',
   );
   assert(await dd.getByRole('button', { name: 'True Daily Double' }).isDisabled(), 'True Daily Double is off (with no amount) until a player is picked');
   assert(
@@ -181,7 +181,7 @@ try {
     'the phones’ line is there from the start (the box doesn’t grow as a wager comes in)',
   );
   const key1 = dd.locator('.chip .key', { hasText: '1' });
-  assert(await key1.isVisible(), 'nobody picked yet: the chips show their number keys (1–9 pick who found it)');
+  assert(await key1.isVisible(), 'nobody picked yet: the chips show their number keys (1–9 pick who picked it)');
   const ddBox = async () => Math.round((await dd.boundingBox()).height);
   const ddH = await ddBox();
   await dd.locator('.chip', { hasText: 'Player 1' }).click();
@@ -820,7 +820,7 @@ try {
   await boardTilesIn(boardIn(stageBoxIn(host2)))
     .nth(3)
     .click();
-  const dd2 = hostPanelIn(host2).locator('.dd', { hasText: 'Who found it?' });
+  const dd2 = hostPanelIn(host2).locator('.dd', { hasText: 'Who picked it?' });
   await dd2.locator('.chip', { hasText: 'Player 1' }).click();
   await form(al).waitFor();
   assert(

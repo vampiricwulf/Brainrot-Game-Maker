@@ -2,7 +2,7 @@
 // on the stats strip, their score plate, their chip or card in the host panel, their button in any box there (who picked
 // a partner clue, who found a Daily Double, who gets a 🤫 card or a 🎭 part, the Final's rows…), their chip in the turn
 // order. Its heading is their name only (never a card's or a part's). Every change is one undoable step.
-// One order everywhere: this moment's verbs for them (✔ Right / ✘ Wrong, who picked it, the partner, who found it…, the
+// One order everywhere: this moment's verbs for them (✔ Right / ✘ Wrong, who picked it, the partner…, the
 // same list for every player, one that doesn't fit them greyed, so what follows starts at the same depth), a line, then
 // Select · ★ Make the picker · ✎ Set the score…, the round's extras and 👥 Their sheet, their phone's seat while the
 // room is up, and last, in red, ⛔ Kick from phone and 🗑 Remove player (both ask first; 👥 Players can restore them).
@@ -39,7 +39,7 @@ export interface PlayerMenuHost {
   /** ✎ Set… one of their tokens: its new value, asked in the panel's strip (left out: no ✎ Set… lines). */
   setStat?: (id: string, fieldId: string) => void;
   /**
-   * This moment's verbs for them, first in the menu: the boxes' own actions (✔ Right, ★ Ann picked it, ⭐ Bob found it,
+   * This moment's verbs for them, first in the menu: the boxes' own actions (✔ Right, ★ Ann picked it (PARTNER UP!, a Daily Double),
    * 📤 Send to Bob only…), the same list for every player in a moment (one that doesn't fit them greyed).
    */
   verbs?: (id: string) => MenuEntry[];

@@ -1018,7 +1018,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      in the strip.
   3. **A click on the stage does the moment's safe step** (`src/lib/stageclick.ts`, a table of unit tests). Where
      that's the blue button's step it goes through the check (`goOn('stage')`), so a click never loses anything:
-     PARTNER UP! (Show question ▶), a Daily Double's splash (its question; who found it or the wager missing, the status
+     PARTNER UP! (Show question ▶), a Daily Double's splash (its question; who picked it or the wager missing, the status
      line says so and the keys stay in the Wager box: the click never takes them), the spotlit Final player's card
      (Show their answer ▶, Show their wager ▶, Next player ▶; never a verdict), the tiebreaker's answer (↩ Back to results, asking
      who won). Where it's what the stage itself shows, the click
@@ -1180,7 +1180,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   its Next ▶; the tiebreaker clue with nobody its winner while they're still tied, at ↩ Back to results or its row's
   skip: 🏆 Ann won ▶ results for each tied player, `Enter` on the one picked; a board game's question worth points that
   came up this turn with nobody given any, at Next turn ▶: ✔ Right Ann $200 ▶ next turn). A tool from the tools row never asks
-  whether it spun. A Daily Double's who found it and wager, and the Final's wagers, are typed, so they never open it:
+  whether it spun. A Daily Double's who picked it and wager, and the Final's wagers, are typed, so they never open it:
   `N`, `Enter` in the wager box or a click on Show question ▶ with one missing (or over the max) keeps the keys in the
   box (the Final's: the first to fill; in its reveals, Show their wager ▶ with none in goes to that player's row), flashes the
   names or the box and says what's missing in the status line (never a phone's wager in one window). The Final's wagers
@@ -1251,7 +1251,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   own for PARTNER UP! and the Final's reveals): a clue's ✔ Right +$400 / ✘ Wrong −$400 as their chip's ✔ / ✘ give them
   (`⏎` / `⇧⏎` when they're the one selected; a 🤝 partner clue's ✔ Got it / ✘ Missed with their share, a steal's ✔ Stole
   it; in one window a phone's Daily Double wager stays "+ the wager"), PARTNER UP!'s ★ Ann picked it / 🤝 Make Ann the
-  partner, a Daily Double's ⭐ Ann found it, 🤫 Send a card…'s 📤 Send to Ann only / ＋ Add Ann (opened from inside it),
+  partner, a Daily Double's ★ Ann picked it, 🤫 Send a card…'s 📤 Send to Ann only / ＋ Add Ann (opened from inside it),
   the Final's wagers' Plays / Sits out this Final and ✎ Set wager… (the keys in their wager box, which in one window
   keeps a phone's amount hidden), its reveals' 🔦 Spotlight, Show answer, Show wager, ✔ Right `C`, ✘ Wrong `X`; the same
   list for every player in a moment, one that doesn't fit them greyed with why, so the next group starts at the same
@@ -1284,7 +1284,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   box's item for one of the moment's actions takes its place (its words and greyed state are the box's). Within a
   moment an item that can't be used is greyed, never left out. Moments: a round's intro (Skip intro); the board (its
   Next: <round> ▶ once played out, the blue button's); a clue (◀ Slide, 👁 Reveal answer `R`, 🔔 Open the buzzers, ⏱ the
-  countdown; a buzzer tie's 🎲 Roll for it first); a Daily Double (who found it); a 🤝 partner clue (who picked it; the
+  countdown; a buzzer tie's 🎲 Roll for it first); a Daily Double (who picked it); a 🤝 partner clue (who picked it; the
   wheel, each partner by their number, ⇄ Swap; then the cards' step, ✔ Got it / ✘ Missed and the clue's); a wheel,
   dice, pop-up, the scores or a shop (the spin or roll, ✎ Edit wheel, ＋ Spin another wheel too…); the Final (its slide
   before, 👁 Reveal answer `R`, the reveals' player before, ✔ Right `C` / ✘ Wrong `X`, finishing early); the tiebreaker;
@@ -1589,9 +1589,9 @@ there.
      its text in textOn()), and the wager once the host presses the status line's Show wager, or as the question opens
      with ⚖ Game rules › **Show the Daily Double wager when the question opens** (GameSettings.ddShowWager; off, as
      left out: hidden until shown; never on the splash).
-     The ⭐ box's first row is “Daily Double! Who found it?” and the players; its Wager row holds the Wager box, Ignore the
+     The ⭐ box's first row is “Daily Double! Who picked it?” and the players; its Wager row holds the Wager box, Ignore the
      limit and True Daily Double, then the max's words, cut short where the row is narrow. **Show question ▶** is the
-     blue button's (`N`, or `Enter` in the Wager box), never greyed: with who found it or the wager missing, below 0 or
+     blue button's (`N`, or `Enter` in the Wager box), never greyed: with who picked it or the wager missing, below 0 or
      over the max, it keeps the keys in the Wager box and says what to do (“Type a wager (Ann can wager up to $2,000), or
      True Daily Double”; “Waiting on Ann's phone: type their wager here if it doesn't come”). It opens at its top, the
      keys in the Wager box: in one window on a laptop the heading, the players and the Wager row are in view while the
