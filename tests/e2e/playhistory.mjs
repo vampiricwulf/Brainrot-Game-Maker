@@ -277,7 +277,13 @@ try {
     onlyThem.length > 0 && onlyThem.length < everything.length && onlyThem.every((t) => /^[+−]?\$/.test(t)),
     `Only scores lists the score changes alone (${onlyThem.join(' | ')})`,
   );
-  await onlyScores.uncheck();
+  assert((await page.locator('aside .now').count()) === 1, 'ticked, the 📜 Log keeps ● Now');
+  // Closed with the tick on, a right-click on the bar's ↶ Undo opens it again with the tick off: the whole history.
+  await page.keyboard.press('Escape');
+  await onlyScores.waitFor({ state: 'detached' });
+  await hostPanelIn(page).getByRole('button', { name: '↶ Undo', exact: true }).click({ button: 'right' });
+  await onlyScores.waitFor();
+  assert(!(await onlyScores.isChecked()), 'a right-click on ↶ Undo opens the 📜 Log with Only scores off');
   assert((await history()).length === everything.length, 'unticked, the 📜 Log lists everything again');
   // A score for several players opens (▸ 2 players): each one's part turns off and on alone.
   const total = async () => (await scores()).split(' ').reduce((n, t) => n + Number(t.replace('−', '-').replace(/[$,]/g, '')), 0);
@@ -295,6 +301,14 @@ try {
     (await total()) === 1000 && (await parts.getByRole('button', { name: '↩ Count again' }).count()) === 1,
     `✕ Don’t count on one part takes back only theirs (${await scores()})`,
   );
+  // (Not an Undo step: Ctrl+Z undoes the step before it, the rename, and the part stays off. Ctrl+Shift+Z redoes it.)
+  await page.keyboard.press('Control+z');
+  assert(
+    (await names()).startsWith('Player 1') && (await total()) === 1000 && (await parts.getByRole('button', { name: '↩ Count again' }).count()) === 1,
+    `Ctrl+Z doesn’t touch a part not counted: it undoes the rename, the part stays off (${await names()}; ${await scores()})`,
+  );
+  await page.keyboard.press('Control+Shift+z');
+  assert((await names()).startsWith('Alice') && (await total()) === 1000, `Ctrl+Shift+Z redoes the rename (${await names()}; ${await scores()})`);
   await parts.getByRole('button', { name: '↩ Count again' }).click();
   assert((await scores()) === '$300 $400 $400', `and its ↩ Count again brings it back (${await scores()})`);
   await pair.getByRole('button', { name: '▾ 2 players' }).click();
