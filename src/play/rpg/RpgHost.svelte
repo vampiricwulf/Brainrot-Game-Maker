@@ -428,8 +428,8 @@
             hint: 'Viewers see its screen; the pad moves it',
           },
           { label: '▦ Show in split view', disabled: s.parties.length < 2 || !!s.split, onclick: () => (s.split = true) },
-          { label: '🤝 Regroup everyone with this party', disabled: s.parties.length < 2, onclick: () => regroupAll(game, session, pt.id) },
-          { label: '🗺️ Move this party…', onclick: () => ((mapSend = { players: [...pt.members], label: pt.name }), (mapOpen = true)) },
+          { label: '🚩 Regroup everyone with this party', disabled: s.parties.length < 2, onclick: () => regroupAll(game, session, pt.id) },
+          { label: `📍 Send ${pt.name} to…`, onclick: () => ((mapSend = { players: [...pt.members], label: pt.name }), (mapOpen = true)) },
         ],
         rename: menuItem.rename(() => (ask = { what: 'party', party: pt.id }), { keys: false }),
       }),
@@ -524,7 +524,7 @@
       {/each}
       <button class="small" onclick={split} title="The selected players become their own party">✂ Split off selected</button>
       {#if st.parties.length > 1}
-        <button class="small" onclick={() => regroupAll(game, session)} title="G: everyone back together, here">🤝 Regroup</button>
+        <button class="small" onclick={() => regroupAll(game, session)} title="G: everyone back together, here">🚩 Regroup</button>
         <button class="small" class:on={st.split} aria-pressed={!!st.split} onclick={toggleSplit} title="Show every party's screen at once">▦ Split view</button
         >
       {/if}
@@ -602,7 +602,7 @@
             {#if picked && pickedFound}
               <span class="shrink name" title={pickedFound.screen.name}>→ <b>{pickedFound.screen.name}</b></span>
               <button class="small shrink" onclick={() => moveHere()} title="Move {party?.name ?? 'the party'} to {pickedFound.screen.name}"
-                >Move {party?.name ?? 'party'} here</button
+                >📍 Move {party?.name ?? 'party'} here</button
               >
               {#if selected.length}<button
                   class="small shrink"

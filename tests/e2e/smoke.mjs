@@ -1563,7 +1563,7 @@ assert(
 );
 assert((await page.locator('.end .rank').allInnerTexts()).join() === '1,1,3', 'the tied players share first place on stream');
 // A tiebreaker roll-off says so, and its winner wins the game (Undo puts the tie back).
-await page.getByRole('button', { name: '🎲 Tiebreaker roll-off' }).click();
+await page.getByRole('button', { name: '🏁 Roll-off for the win' }).click();
 await page.locator('.stage .wrap .title', { hasText: 'Tiebreaker roll-off!' }).waitFor();
 assert(!(await page.locator('.stage').innerText()).includes('Who goes first'), 'the tiebreaker roll-off is not "Who goes first"');
 await page.keyboard.press('Escape');
@@ -1741,7 +1741,8 @@ await menuNow.getByRole('button', { name: '✎ Open & edit' }).click();
 assert((await editBox.locator('.pct').allInnerTexts()).join() === '25%,75%', '"x3" on a quick wheel line makes it three times as likely');
 await page.keyboard.press('Escape');
 
-// Roll-off: everyone rolls; the winner becomes the current picker.
+// Roll-off: everyone rolls; the winner becomes the current picker. (This one is at Game over, so the stage says
+// "… goes first!"; on a board it says "… picks first!": rounds.mjs.)
 await page.keyboard.press('o');
 await page.getByText(/goes first!/).waitFor({ timeout: 20000 });
 const winnerName = (await page.locator('.win span').innerText()).trim();

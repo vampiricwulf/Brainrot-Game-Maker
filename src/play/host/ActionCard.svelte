@@ -24,10 +24,10 @@
 
   const action = $derived(card.action);
   const sym = $derived(game.settings.currencySymbol);
-  const draft = $derived(scoreDraft(app.live, session, card));
+  const draft = $derived(scoreDraft(app.live, game, session, card));
   const targets = $derived(draft.targets);
   const source = $derived(draft.source);
-  const now = $derived(draftDeltas(app.live, session, card));
+  const now = $derived(draftDeltas(app.live, game, session, card));
   const byId = $derived(Object.fromEntries(session.players.map((p) => [p.id, p])));
 </script>
 
@@ -49,7 +49,7 @@
         disabled={source === p.id}
         title={source === p.id ? `${action.kind === 'steal' ? 'Stolen from' : 'Swapped with'}: pick someone else` : undefined}
         data-player-id={p.id}
-        onclick={() => draftPick(app.live, session, card, p.id)}>{p.name}</button
+        onclick={() => draftPick(app.live, game, session, card, p.id)}>{p.name}</button
       >
     {/each}
   </div>
@@ -63,7 +63,7 @@
           style:border-color={p.color}
           aria-pressed={source === p.id}
           data-player-id={p.id}
-          onclick={() => draftPick(app.live, session, card, p.id, true)}>{p.name}</button
+          onclick={() => draftPick(app.live, game, session, card, p.id, true)}>{p.name}</button
         >
       {/each}
     </div>

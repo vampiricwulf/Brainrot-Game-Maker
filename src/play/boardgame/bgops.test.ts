@@ -17,6 +17,7 @@ import {
   moverResult,
   moverSliceNoNumber,
   moverSliceWords,
+  moverUp,
   offBoard,
   reorderTurns,
   revealSpace,
@@ -25,12 +26,14 @@ import {
   runSpace,
   sendNow,
   setTurn,
+  sideTool,
+  sideWaits,
   spaceActText,
   stepWaysHint,
   turnNow,
 } from './bgops';
 import { describeStep, undo } from '../../lib/session';
-import { openPlayerWheel, quickDice, rollDice, toggleScoreboard } from '../../lib/overlay';
+import { openDice, openPlayerWheel, openWheel, quickDice, rollDice, toggleScoreboard } from '../../lib/overlay';
 
 // (What screen readers are told.)
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
@@ -154,6 +157,43 @@ describe('board game: the round’s mover', () => {
     if (rolled?.kind === 'dice') rolled.startedAt -= rolled.duration;
     rollMover(game, session, live);
     expect(session.rollLog).toHaveLength(2);
+  });
+
+  it('side dice or a side wheel up: the move waits until they’re put away (moverUp tells the move’s own apart)', () => {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const other = newWheel('Prizes', ['Cake', 'Pie']);
+    game.wheels.push(other);
+    game.rounds.push(newBoardGameRound('Board'));
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const live = newLive();
+    // A space's 🎲 Roll d6 (rolled and landed): not the move's.
+    rollDice(live, session, quickDice(6, 1));
+    const side = live.overlay;
+    if (side?.kind === 'dice') side.startedAt -= side.duration;
+    expect([moverUp(game, session, side), sideTool(game, session, live)]).toEqual([false, side]);
+    expect(rollMover(game, session, live)).toBe('Put the 🎲 d6 away first (Esc or Next ▶): then the move');
+    // (The turn box's 🎲 Roll says the same, greyed with no D: D rolls the d6.)
+    expect(sideWaits(game, session, live)).toBe('Put the 🎲 d6 away first (Esc or Next ▶): then the move');
+    expect([live.overlay, session.rollLog]).toEqual([side, [expect.anything()]]);
+    // Under the scores too.
+    toggleScoreboard(live);
+    expect(rollMover(game, session, live)).toMatch(/^Put the 🎲 d6 away first/);
+    toggleScoreboard(live);
+    // A side wheel the same.
+    openWheel(live, session, other);
+    expect(rollMover(game, session, live)).toBe('Put the 🎡 Prizes away first (Esc or Next ▶): then the move');
+    // Put away: the move rolls, and it is the move's own.
+    live.overlay = null;
+    expect(sideWaits(game, session, live)).toBeNull();
+    expect(rollMover(game, session, live)).toBeNull();
+    expect([moverUp(game, session, live.overlay), sideTool(game, session, live)]).toEqual([true, null]);
+    // Dice up ready (not rolled yet) are side dice too; outside a board game nothing is either.
+    openDice(live, quickDice(20, 1));
+    expect(sideTool(game, session, live)?.name).toBe('d20');
+    session.phase = 'board';
+    expect([sideTool(game, session, live), moverUp(game, session, live.overlay)]).toEqual([null, false]);
   });
 });
 

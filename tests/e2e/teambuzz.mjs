@@ -414,7 +414,7 @@ try {
   await host.waitForTimeout(500);
   assert((await small(ann).innerText()) === 'Your team already answered this one', 'a locked-out team stays out: "Your team already answered this one"');
 
-  // ↺ Reset: Al and Bea tie; 🎲 Roll for it. The team that rolled 2nd reads "Tie — your team rolled 2nd" (Ann too,
+  // ↺ Reset: Al and Bea tie; 🏁 Roll-off: who answers. The team that rolled 2nd reads "Tie — your team rolled 2nd" (Ann too,
   // who didn't buzz: never "you rolled"). (Not Ann: her press above, while the buzzers were closed, counts as early, and
   // her phone lights up again by its own reckoning of the room's clock: a press the moment it does could still reach the
   // room inside her wait.) The tie is the two buzzes held, then sent at once with the same reaction time; on a busy
@@ -440,7 +440,7 @@ try {
     // (Both phones off that arm's BUZZ! first, so the next presses go with the next arm.)
     for (const p of [al, bea]) await big(p).getByText('BUZZ!').waitFor({ state: 'detached' });
   }
-  // (🎲 Roll for it is in the buzzers' row, beside the tie: O does it too.)
+  // (🏁 Roll-off: who answers is in the buzzers' row, beside the tie: O does it too.)
   await hostPanelIn(host).locator('[data-buzzrow] button[data-box="rolltie"]').click();
   const won = await Promise.race(
     [al, bea].map((p, i) =>

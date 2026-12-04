@@ -262,7 +262,7 @@
   import AudienceView from './AudienceView.svelte';
   import type { HostAsk, PlayerVerbs } from './host/slots.svelte';
   import { selectItems, stageMenuOf, type Moment, type StageItem, type StageRow } from './host/stagemenu';
-  import { CHECK, FLOW, VERBS } from './host/verbs';
+  import { CHECK, FLOW, rollOffHeading, VERBS } from './host/verbs';
   import { CHECK_GUARD_MS, DOUBLE_CLICK_MS, KEY_GUARD_MS } from './host/guard';
   import { focusedQuietly, focusMain, focusQuiet } from './host/focus';
   import HostPanel from './HostPanel.svelte';
@@ -351,9 +351,12 @@
     runSpace,
     sendNow,
     setTurn,
+    sideTool,
   } from './boardgame/bgops';
-  import { boardEdit, setEditing } from './boardgame/boardedit.svelte';
+  import { boardEdit, editAt, setEditing } from './boardgame/boardedit.svelte';
   import { partnerUpVerbs, playerMenu, revealVerbs, spendQuestion, type SeatPhone } from './playermenu';
+  import { makeUp, passUp, rollUp, type UpHost } from './whosup';
+  import { padMove } from './numpad';
   import PlayerCard, { playerCards } from './rpg/PlayerCard.svelte';
   import PlayersTools from './rpg/PlayersTools.svelte';
   import { editScreen } from './rpg/screenedit.svelte';
@@ -2343,10 +2346,9 @@
       });
       // Settled: now there's a winner to cheer.
       if (app.session === s) winnerCue();
-    } else if (s.phase === 'boardgame') {
-      // A board game's turn, not a board's picker.
-      setTurn(game, s, o.winner);
-    } else setPicker(s, o.winner, ' (roll-off)');
+    }
+    // Who's up: a board's picker, a board game's turn (whosup.ts).
+    else makeUp(upHost(s), o.winner, true);
   }
 
   function rolloff(ids: string[], sides: number, purpose: 'first' | 'tiebreak' = 'first'): void {
@@ -2968,7 +2970,7 @@
     tbWin: (id) => tiebreakWin(1, [id]),
     nextTurn: () => boardTurn(1),
     prevTurn: () => boardTurn(-1),
-    boardRoll: () => dKey(),
+    boardRoll: () => moveRoll(),
     boardMove: (steps, way) => boardMoveBy(steps, way),
     boardLanding: () => boardLanding(),
     rank: (id) => openRank({ id, label: coverLabelNow(slideNow, itemsNow, id) ?? '?' }),
@@ -3780,7 +3782,7 @@
   }
 
   /** Same players (names, colors and pictures) at 0 and a fresh board, via the pre-game screen. */
-  /** The board's ★ picker chip (the status line): ★ a player, ⏭ Pass to the next seat, 🏁 Roll for it, the rule. */
+  /** The board's ★ picker chip (the status line): ★ a player, ★ Next seat picks, 🏁 Roll-off: who picks, the rule. */
   function pickerChipMenu(e: MouseEvent): void {
     dropMenu(
       e,
@@ -3802,7 +3804,7 @@
   }
 
   /**
-   * ⏭ Pass to the next seat (Shift+P, the ★ picker chip's menu, the picker's right-click menu): the seat after the
+   * ★ Next seat picks (Shift+P, the ★ picker chip's menu, the picker's right-click menu): the seat after the
    * picker picks, as a step. Not on a tile of a round played in seat order: its close passes the pick on from whoever
    * picked it.
    */
@@ -3811,6 +3813,23 @@
     nextPicker(session);
     const p = session.players.find((x) => x.id === session.currentPickerId);
     if (p) announce(`${p.name} picks next`);
+  }
+
+  /** Who's up's verbs (P then N, Shift+P, O, a roll-off's winner) on this screen: the picker's and the turn's steps. */
+  function upHost(s: typeof session = session): UpHost {
+    return {
+      game,
+      session: s,
+      setPicker: (id, how) => setPicker(s, id, how),
+      setTurn: (id) => setTurn(game, s, id),
+      nextPicker: nextPickerNow,
+      nextTurn: () => mainNow && goOn('n', mainNow),
+      mainId: mainNow?.id,
+      editing: boardEdit.on,
+      rolloff: (ids) => rolloff(ids, game.settings.rollOffDie || 20),
+      hint,
+      announce,
+    };
   }
 
   function rematch(): void {
@@ -4186,7 +4205,6 @@
 
   // ---------- RPG rounds ----------
 
-  const NUMPAD: Record<string, Dir8> = { Numpad8: 'n', Numpad9: 'ne', Numpad6: 'e', Numpad3: 'se', Numpad2: 's', Numpad1: 'sw', Numpad4: 'w', Numpad7: 'nw' };
   const ALTKEY: Record<string, Dir8> = {
     q: 'nw',
     w: 'n',
@@ -5047,7 +5065,7 @@
     } else if (o.kind === 'popup') {
       heading = `🖼️ ${o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}`;
       if (o.answer) steps.push({ id: 'reveal', label: o.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle });
-    } else if (o.kind === 'rolloff') heading = o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Roll-off';
+    } else if (o.kind === 'rolloff') heading = rollOffHeading(o.purpose, session.phase);
     else if (o.kind === 'scoreboard') heading = '📊 Scoreboard on screen';
     else if (o.kind === 'sheet') heading = `📺 ${playerName(session, o.playerId)}’s sheet`;
     else if (o.kind === 'shop') heading = `🛒 ${game.shops?.find((s) => s.id === o.shopId)?.name ?? 'Shop'}`;
@@ -5249,7 +5267,7 @@
       heading,
       steps: [
         ...(round?.mode === 'boardgame' && round.mover.kind !== 'step'
-          ? [{ id: 'roll', label: (wheel ? VERBS.boardSpin : VERBS.boardRoll).label, keys: 'D', onclick: dKey }]
+          ? [{ id: 'roll', label: (wheel ? VERBS.boardSpin : VERBS.boardRoll).label, keys: 'D', onclick: moveRoll }]
           : []),
         {
           id: 'move',
@@ -5279,7 +5297,7 @@
       ...(at ? [{ label: '🔤 Text here…', onclick: () => ((hideControls = false), (rpgAsk = { what: 'text', at })) }] : []),
       { label: '🗺️ Full map (jump anywhere)', keys: 'J', onclick: () => (rpgMap = true) },
       { label: st.mapShown ? '🗺️ Hide the map from viewers' : '🗺️ Show the map to viewers', keys: 'V', onclick: () => toggleMap(game, session) },
-      { label: '🤝 Regroup', keys: 'G', onclick: regroupKey },
+      { label: '🚩 Regroup', keys: 'G', onclick: regroupKey },
     ];
   }
 
@@ -5486,8 +5504,14 @@
           // (One window: on stream, so a secret space not revealed yet is “? (secret)”, as in its toasts.)
           { heading: spaceSaid(bs, sp, !dual) },
           { label: '🗂 Open its card', onclick: () => ((hideControls = false), (bgSpace = sp.id)) },
+          // (✎ Edit board at it. In one window a secret one not revealed yet keeps its name behind 🫣 Peek in the panel.)
           {
-            label: `📍 Put ${them} here`,
+            label: '✎ Edit this space',
+            hint: 'Open ✎ Edit board with this space picked',
+            onclick: () => ((hideControls = false), (bgSpace = null), editAt(sp.id)),
+          },
+          {
+            label: `📍 Move ${them} here`,
             disabled: !movers.length || movers.every((m) => bs.positions[m]?.space === sp.id),
             onclick: () => sendNow(game, session, movers, { space: sp.id }, !dual),
           },
@@ -5945,8 +5969,7 @@
     if (stageSel.id && itemKey(e)) return;
     // A held key is one press, as a partner clue's Enter (N would run through every slide on stream, R flash the answer):
     // only the arrows repeat (seeking, the party's moves, the numpad's too), and Tab and the page keys keep their own.
-    if (e.repeat && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Escape') && !(session.phase === 'rpg' && NUMPAD[e.code]))
-      return void e.preventDefault();
+    if (e.repeat && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Escape') && !(session.phase === 'rpg' && padMove(e))) return void e.preventDefault();
     // Players picked on the board (2, then Enter with the keys on a tile): the points next, in the Amount box. The tile
     // doesn't open, and 1, 2… still pick more first. (A played tile with points typed: Enter awards, below.)
     if (e.key === 'Enter' && session.phase === 'board' && selected.length && t?.matches('.tile[data-clue]') && (!t.matches('.used') || !amount)) {
@@ -6003,7 +6026,9 @@
       // (By the key's place, not its letter: on a Mac Option+Q types "œ".)
       // Plain arrows too, unless a video or sound is on screen (they seek it, as anywhere).
       const plainArrow = !e.altKey && !e.shiftKey && k.startsWith('arrow') && !firstMedia() ? ALTKEY[k] : undefined;
-      const d = NUMPAD[e.code] ?? plainArrow ?? (e.altKey ? (ALTKEY[k] ?? ALTKEY[e.code.replace(/^Key/, '').toLowerCase()]) : undefined);
+      // (The number pad with NumLock off: with it on, its digits pick players below.)
+      const pad = padMove(e);
+      const d = (pad === 'regroup' ? undefined : pad) ?? plainArrow ?? (e.altKey ? (ALTKEY[k] ?? ALTKEY[e.code.replace(/^Key/, '').toLowerCase()]) : undefined);
       if (d && session.intro) {
         // (Not under the round's title card: nobody would see the party move.)
         e.preventDefault();
@@ -6015,7 +6040,7 @@
         rpgStep(d);
         return;
       }
-      if (e.code === 'Numpad5') {
+      if (pad === 'regroup') {
         e.preventDefault();
         regroupKey();
         return;
@@ -6055,12 +6080,9 @@
       const n = +e.key;
       const reveal = session.phase === 'final' && session.finalStep === 'reveal' ? session.final : undefined;
       if (pickerPending) {
-        // P then a number with no such player (0 among them) just ends the P.
+        // P then a number: they're up (★ the picker; a board game's turn). No such player (0 among them) just ends the P.
         const p = session.players[n - 1];
-        if (p) {
-          setPicker(session, p.id);
-          announce(`${p.name} picks next`);
-        }
+        if (p) makeUp(upHost(), p.id);
       } else if (reveal && n) {
         // The final reveals: spotlight player N (in the players' order, as everywhere else: the score plates' and the
         // panel's), if they're in this Final. (N then shows their wager.)
@@ -6196,7 +6218,7 @@
         break;
       case 'o': {
         if (toolBusy()) break;
-        // A buzzer tie: 🎲 Roll for it (the tied players roll for who answers).
+        // A buzzer tie: 🏁 Roll-off: who answers (the tied players roll for who answers).
         if (buzzing && tie.length >= 2) {
           rollTie();
           break;
@@ -6209,11 +6231,7 @@
             game.settings.rollOffDie || 20,
             'tiebreak',
           );
-        else
-          rolloff(
-            session.players.map((p) => p.id),
-            game.settings.rollOffDie || 20,
-          );
+        else rollUp(upHost());
         break;
       }
       case 's':
@@ -6246,8 +6264,9 @@
         } else if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
         break;
       case 'p':
-        // Shift+P: ⏭ the next seat picks (as the ★ picker chip's ⏭ Pass to), as a step; P then a number: that player.
-        if (e.shiftKey) nextPickerNow();
+        // Who's up (whosup.ts). Shift+P passes it on: ⏭ the next seat picks (as the ★ picker chip's), or a board game's
+        // Next turn ▶ through its check; P then a number: that player picks, or it's their turn.
+        if (e.shiftKey) passUp(upHost());
         else pickerPending = true;
         break;
       case 'l':
@@ -6313,20 +6332,43 @@
     e.preventDefault();
   }
 
-  /** D (and the stage's menu): a board game's own roll, else the dice again. */
-  function dKey(): void {
-    // Board games: roll (or spin) the round's own mover (not under the round's title card: nobody would see it).
-    if (session.phase === 'boardgame' && session.intro) return hint('Start the round first (N, or click the title card)');
-    if (session.phase === 'boardgame') {
-      const why = rollMover(game, session, app.live);
-      // (Each says what to do first, as Enter's do: it goes once the way is picked, N is pressed…)
-      if (why) hint(why);
-      return;
-    }
-    if (!toolBusy()) rollDice(app.live, session, lastDice);
+  /**
+   * A board game's move: roll (or spin) the round's own mover (D, the turn's 🎲 Roll, the check's). Not under the round's
+   * title card (nobody would see it), nor over side dice or a side wheel: it waits until they're put away.
+   */
+  function moveRoll(): void {
+    if (session.intro) return hint('Start the round first (N, or click the title card)');
+    const why = rollMover(game, session, app.live);
+    // (Each says what to do first, as Enter's do: it goes once the way is picked, N is pressed…)
+    if (why) hint(why);
   }
 
-  /** W (and the stage's menu): spin the wheel on screen (a partner clue's on PARTNER UP!), else the first saved one. */
+  /**
+   * D (and the stage's menu): a board game's own roll (side dice up: those roll); else the dice on screen roll (again),
+   * and with none up the last dice go up ready, as W puts a wheel up: D again rolls them, so nothing rolls on stream
+   * unseen. Over a wheel or dice whose score effect isn't given yet it asks in the check first, as Esc does.
+   */
+  function dKey(): void {
+    if (session.phase === 'boardgame') {
+      // Side dice up (a space's roll, 🎲 Dice): D rolls them, as their ↻ Roll again does; the move waits for them.
+      const side = sideTool(game, session, app.live);
+      if (side?.kind === 'dice' && !session.intro) return void (toolBusy() || rollDice(app.live, session, side.preset, side.mover));
+      return moveRoll();
+    }
+    if (toolBusy()) return;
+    // (Under the scores too: they roll, as before.)
+    const o = toolOverlay(app.live);
+    if (o?.kind === 'dice') return rollDice(app.live, session, lastDice);
+    // (Something else up with a score card left: the check asks about it first, as Esc's does.)
+    if (scoreCardsLeft(o, session).length && mainNow?.id === 'tool') return goOn('esc', mainNow);
+    openDice(app.live, lastDice);
+    announce(`🎲 ${lastDice.name} up: D rolls them`);
+  }
+
+  /**
+   * W (and the stage's menu): spin the wheel on screen (a partner clue's on PARTNER UP!), else the first saved one; a
+   * board game whose move is a wheel: that one, as D.
+   */
   function wKey(): void {
     // A partner clue's PARTNER UP!: the partner wheel (W again: spin it again); teams, the picker's own team playing
     // it: the member wheel, for who describes.
@@ -6336,6 +6378,9 @@
       else partnerSpin();
       return;
     }
+    // A board game whose move is a wheel: W spins it, as D does (a side wheel up: that one spins).
+    const { round } = boardNow(game, session);
+    if (round?.mover.kind === 'wheel' && sideTool(game, session, app.live)?.kind !== 'wheel') return moveRoll();
     const o = app.live.overlay;
     if (toolBusy()) return;
     if (o?.kind === 'wheel') {
@@ -7189,12 +7234,7 @@
         passedIds={passed.map((x) => x.seatId)}
         {allPassed}
         onrolloff={(ids) => rolloff(ids, game.settings.rollOffDie || 20, 'tiebreak')}
-        onwhofirst={() =>
-          !toolBusy() &&
-          rolloff(
-            session.players.map((p) => p.id),
-            game.settings.rollOffDie || 20,
-          )}
+        onwhofirst={() => !toolBusy() && rollUp(upHost())}
         onhide={hideByButton}
         onexit={exitGame}
         rankRow={ranking ? rankRowNow : undefined}
@@ -7205,7 +7245,7 @@
           {/if}
           {#if buzzing && buzz.phase === 'answering' && buzz.answering}
             <button onclick={skipAnswering} title="No points taken: they can't buzz again on this clue, and the next in the buzz order answers">
-              ⏭ Skip {playerName(session, buzz.answering)}
+              ⏭ {playerName(session, buzz.answering)} passes
             </button>
           {/if}
           {#if nextInLine}

@@ -36,20 +36,22 @@
   import { describeAction, needsPlayers, outcomeActions, runAction } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
-  import { toast } from '../../lib/app.svelte';
+  import { hint, toast } from '../../lib/app.svelte';
   import { rpgNow } from '../rpg/hostops';
   import { setPicker } from '../../lib/toolset';
   import { copyText, standingsText } from '../standings';
   import { currentClueInfo, toolOnlyClue } from '../../lib/session';
   import { liveGame } from '../../lib/tokens';
-  import { boardNow } from '../boardgame/bgops';
+  import { boardNow, moverUp, setTurn } from '../boardgame/bgops';
   import { offerMenu, step, type NextAction } from './slots.svelte';
+  import { dropMenu } from '../../lib/menustate.svelte';
   import { stepItem, type StageItem } from './stagemenu';
-  import { FLOW, VERBS } from './verbs';
+  import { FLOW, rollOffHeading, VERBS } from './verbs';
   import StepButton from './StepButton.svelte';
   import { oneShot } from '../../lib/oneshot';
   import { offerIn } from './offered.svelte';
   import { announce } from '../../lib/announce';
+  import { wheelUp } from '../whosup';
 
   let {
     game,
@@ -146,6 +148,15 @@
   const picked = $derived(
     o?.kind === 'wheel' && o.players && o.result !== null && o.spin ? session.players.find((p) => p.id === o.segments[o.result!]?.id) : undefined,
   );
+  /** A board game's turn, where the wheel offers it (there's no picker there): whose turn it is now. */
+  const turnBs = $derived(boardNow(game, session).bs);
+  const turnOf = $derived(turnBs?.order[turnBs.turn]);
+  /** The wheel's player now has the go: the board's picker, or a board game's turn. */
+  const pickedUp = $derived(!!picked && (turnBs ? turnOf === picked.id : session.currentPickerId === picked.id));
+  /** Give the wheel's player the go: ★ the picker on a board, 🎲 their turn in a board game (as P then their number). */
+  function makePicked(id: string): void {
+    wheelUp({ game, session, setPicker: (pid, how) => setPicker(session, pid, how), setTurn: (pid) => setTurn(game, session, pid), hint, announce }, id);
+  }
 
   /**
    * Who this spin was for: the player the player wheel picked, else the players tagged, else the player a 🎯 wheel
@@ -240,10 +251,7 @@
    * A board game's own roll (or its movement wheel): its turn box rolls again (🎲 Roll), and it's the turn player's, so
    * the box here has no ↻ Roll again nor "Who was it for?".
    */
-  const boardMover = $derived.by(() => {
-    const { round } = boardNow(game, session);
-    return !!round && ((o?.kind === 'dice' && !!o.mover) || (o?.kind === 'wheel' && round.mover.kind === 'wheel' && o.wheelId === round.mover.wheel));
-  });
+  const boardMover = $derived(moverUp(game, session, o));
   const spin = () => spinWheel(app.live, session, game);
   const roll = () => o?.kind === 'dice' && rollDice(app.live, session, o.preset, o.mover);
 
@@ -273,16 +281,17 @@
     return 'Esc';
   });
 
-  /** ＋ Spin another wheel too…: its list (the stage's menu opens it). */
-  let another = $state<HTMLSelectElement>();
-  function pickAnother(): void {
-    another?.focus();
-    try {
-      another?.showPicker();
-    } catch {
-      // (Where a page can't open it: the list has the keys, and ↓ or Space opens it.)
-    }
+  /** ＋ Spin another wheel too… ▾: its menu (the stage's menu opens it too, dropped from the button). */
+  let another = $state<HTMLButtonElement>();
+  function anotherMenu(e: MouseEvent): void {
+    dropMenu(e, [
+      { heading: 'Spin another wheel too' },
+      ...game.wheels.map((w) => ({ label: w.name, onclick: () => addWheel(app.live, session, game, w.id, teams) })),
+      { label: `🎯 Pick a ${teams ? 'team' : 'player'}`, onclick: () => addWheel(app.live, session, game, PLAYER_WHEEL, teams) },
+    ]);
   }
+  // (After the stage's menu has closed: its button drops this one.)
+  const pickAnother = () => setTimeout(() => another?.click());
   // The stage's menu: the box's buttons in their order, the spin or roll first and the way out last.
   offerMenu('tool', () => {
     if (!o) return [];
@@ -310,9 +319,13 @@
         });
       }
     }
-    if (picked && !busy && !(o.kind === 'wheel' && o.partnerFor) && session.currentPickerId !== picked.id) {
+    if (picked && !busy && !(o.kind === 'wheel' && o.partnerFor) && !pickedUp) {
       const who = picked;
-      out.push({ label: `★ Make ${who.name} the picker`, onclick: () => setPicker(session, who.id) });
+      out.push(
+        turnBs
+          ? { label: '🎲 Make it their turn', hint: `Make it ${who.name}’s turn`, onclick: () => makePicked(who.id) }
+          : { label: `★ Make ${who.name} the picker`, onclick: () => makePicked(who.id) },
+      );
     }
     if (o.kind === 'scoreboard')
       out.push({ label: '📋 Copy standings', onclick: () => copyText(standingsText(game, session), 'Standings copied: paste them in chat') });
@@ -370,23 +383,10 @@
               >
             </span>
           {/each}
-          <select
-            class="small"
-            bind:this={another}
-            aria-label="Spin another wheel too"
-            disabled={busy}
-            title="Spin several wheels at once"
-            onchange={(e) => {
-              const id = e.currentTarget.value;
-              e.currentTarget.value = '';
-              e.currentTarget.blur();
-              if (id) addWheel(app.live, session, game, id, teams);
-            }}
+          <!-- (A menu, not a list box: ↓ on a closed list box would add a wheel at once.) -->
+          <button class="small" bind:this={another} aria-haspopup="menu" disabled={busy} title="Spin several wheels at once" onclick={anotherMenu}
+            >＋ Spin another wheel too… ▾</button
           >
-            <option value="">＋ Spin another wheel too…</option>
-            {#each game.wheels as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
-            <option value={PLAYER_WHEEL}>🎯 Pick a {teams ? 'team' : 'player'}</option>
-          </select>
           {#if spent && !busy}<span class="warn small" role="status">Every slice has landed: Restore to spin again</span>
           {:else if again && landed}<span class="small" role="status">↻ It landed on {outcomeName}: spin again{keyNote('W')}</span>{/if}
           {#if removed}
@@ -406,7 +406,7 @@
           <b>🎲 {o.name}</b>
           {#if spinPlace}<StepButton step={spinPlace} {ring} />{/if}
         {:else if o.kind === 'rolloff'}
-          <b>{o.purpose === 'tiebreak' ? VERBS.rollOff.label : o.purpose === 'buzz' ? '🎲 Buzzer tie' : '🏁 Roll-off'}</b>
+          <b>{rollOffHeading(o.purpose, session.phase)}</b>
           {#if !busy && o.purpose === 'buzz'}
             <span>Answering order: {o.ranking.map((id) => session.players.find((p) => p.id === id)?.name ?? '?').join(' → ')}</span>
           {:else if !busy}
@@ -517,18 +517,18 @@
       <div class="muted small">Editing <b>{editedExtra.name}</b>:</div>
       {#key editedExtra.key}<WheelEdit o={editedExtra} {game} {session} disabled={busy} />{/key}
     {/if}
-    <!-- (Not the partner wheel's: who it landed on is the partner clue's partner, not the board's picker.) -->
+    <!-- (Not the partner wheel's: who it landed on is the partner clue's partner, not the board's picker. In a board game
+         there's no picker: it gives them the turn.) -->
     {#if picked && !busy && !(o.kind === 'wheel' && o.partnerFor)}
       <div class="row">
-        {#if session.currentPickerId === picked.id}
-          <span class="muted small">★ {picked.name} picks the next clue.</span>
+        {#if pickedUp}
+          <span class="muted small">{turnBs ? `🎲 It’s ${picked.name}’s turn.` : `★ ${picked.name} picks the next clue.`}</span>
+        {:else if turnBs}
+          <button class="small" onclick={() => makePicked(picked.id)} title="Make it {picked.name}’s turn" data-player-id={picked.id}>
+            🎲 Make it their turn
+          </button>
         {:else}
-          <button
-            class="small"
-            onclick={() => setPicker(session, picked.id)}
-            title="Mark them as the player who picks the next clue"
-            data-player-id={picked.id}
-          >
+          <button class="small" onclick={() => makePicked(picked.id)} title="Mark them as the player who picks the next clue" data-player-id={picked.id}>
             ★ Make {picked.name} the picker
           </button>
         {/if}
@@ -601,9 +601,6 @@
   .tiny {
     font-size: 12px;
     padding: 0 4px;
-  }
-  select.small {
-    padding: 2px 6px;
   }
   kbd {
     font:

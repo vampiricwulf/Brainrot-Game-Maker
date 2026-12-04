@@ -156,7 +156,7 @@ export function splitOff(game: Game, session: Session, ids: string[]): string | 
   if (!ids.length) return 'Select the players who split off first (1–9)';
   // Everyone, or players standing in different places, would make one party in two places.
   if (ids.length === session.players.length)
-    return st.parties.length === 1 ? 'That’s everyone: select only the ones who split off' : 'That’s everyone: 🤝 Regroup (G) brings everyone together';
+    return st.parties.length === 1 ? 'That’s everyone: select only the ones who split off' : 'That’s everyone: 🚩 Regroup (G) brings everyone together';
   const screens = new Set(ids.map((id) => st.positions[id]?.screen));
   if (screens.size > 1) return 'They aren’t all in one place: split off players standing together (or move them together first)';
   logged(session, `Split off ${names(session, ids)}`, () => splitParty(st, ids));
@@ -234,9 +234,9 @@ export function joinPartyNow(game: Game, session: Session, ids: string[], partyI
 export function moveChoices(session: Session, st: WorldState, selected: string[], go: (players?: string[], label?: string) => void): MenuItem[] {
   const party = activeParty(st);
   return [
-    { label: `▶ Move ${party?.name ?? 'the party'} here`, onclick: () => go() },
+    { label: `📍 Move ${party?.name ?? 'the party'} here`, onclick: () => go() },
     { label: `Only the selected (${selected.length})`, disabled: !selected.length, onclick: () => go(selected, `${selected.length} selected`) },
-    ...st.parties.filter((pt) => pt.id !== party?.id).map((pt) => ({ label: `Move ${pt.name} here`, onclick: () => go(pt.members, pt.name) })),
+    ...st.parties.filter((pt) => pt.id !== party?.id).map((pt) => ({ label: `📍 Move ${pt.name} here`, onclick: () => go(pt.members, pt.name) })),
     ...(st.parties.length > 1
       ? [
           {

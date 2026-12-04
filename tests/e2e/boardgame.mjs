@@ -28,9 +28,11 @@ import {
   hostPanelIn,
   roundTabsIn,
   stageBoxIn,
+  statusLineIn,
   toastsIn,
   resultsPath,
   keepAndLeave,
+  until,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -493,6 +495,7 @@ try {
   await stageBoxIn(page).locator('.title-card').click();
   await page.locator('.bh').waitFor();
   assert((await page.locator('.stage .turn-banner').innerText()).includes('Player 1'), 'Player 1 goes first');
+  assert((await page.locator('.stage .turn-banner').innerText()).trim() === '🎲 Player 1’s turn', 'the turn banner’s sign is the round’s mover: 🎲 for dice');
   assert((await page.locator('.stage .on-board').count()) === 2, 'both pieces are on the board');
   // The round's box, the turn first: the turn box, then the turn order folded to one line (“Turn order: Player 1 → Player
   // 2 ✎ Change”), then ✎ Edit board, 📍 Spaces… and 📺 The board on a line of their own. Beside the stage (this window is
@@ -555,6 +558,72 @@ try {
     await page.getByRole('menu').getByRole('menuitem', { name: '🎲 Make it their turn' }).click();
   }
 
+  // Who's up in a board game is whose turn it is: P then 2 makes it Player 2's (the chip says “Whose turn: press 1–2”),
+  // never a picker (no plate lights one); Shift+P is Next turn ▶, asking first as N does while the turn isn't played;
+  // Ctrl+Z gives the turn back.
+  {
+    await page.keyboard.press('p');
+    await hostPanelIn(page).locator('.pending', { hasText: 'Whose turn: press 1–2' }).waitFor();
+    await page.keyboard.press('2');
+    await page.locator('.stage .turn-banner', { hasText: 'Player 2' }).waitFor();
+    // (The ★ on a host-panel row is the board's picker, never whose turn it is.)
+    assert((await hostPanelIn(page).locator('[data-player-row].picker').count()) === 0, 'P then 2: Player 2’s turn (the banner says so), and no picker is set');
+    // ▭ Scores window: its plates light who's up, here whose turn it is.
+    const [sc] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Shift+A')]);
+    sc.on('pageerror', (e) => errors.push(`scores window: ${e.message}`));
+    await sc.locator('.plate.picker', { hasText: 'Player 2' }).waitFor({ timeout: 5000 });
+    assert((await sc.locator('.plate.picker').count()) === 1, '▭ Scores window: Player 2’s plate is lit, whose turn it is (nobody else’s)');
+    await sc.close();
+    await page.keyboard.press('Shift+P');
+    await checkItem(page, 'roll').waitFor();
+    assert(
+      (await checkItem(page, 'roll').innerText()).includes('Player 2’s turn: 🎲 roll, then ▶ move.'),
+      'Shift+P on a turn not played: the check asks first, as N does',
+    );
+    await page.keyboard.press('Escape');
+    await goOnCheck(page).waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+z');
+    await page.locator('.stage .turn-banner', { hasText: 'Player 1' }).waitFor();
+    assert(true, 'Ctrl+Z gives the turn back to Player 1');
+  }
+
+  // The 🎯 Pick a player wheel gives the turn, not a picker: 🎲 Make it their turn, or 🎲 It’s …’s turn. when it is.
+  {
+    const tools = page.locator('[data-tool-controls]');
+    await hostPanelIn(page).getByRole('button', { name: '🎡 Wheel' }).click();
+    await page.getByRole('button', { name: '🎯 Pick a player', exact: true }).click();
+    await stepButton(tools, '🎡 Spin!').click();
+    const give = tools.getByRole('button', { name: '🎲 Make it their turn' });
+    const already = tools.getByText(/^🎲 It’s Player \d’s turn\.$/);
+    await give.or(already).waitFor({ timeout: 15000 });
+    let landedOn = (await already.count()) ? (await already.innerText()).match(/Player \d/)?.[0] : undefined;
+    if (!landedOn) {
+      landedOn = (await give.getAttribute('title'))?.match(/Player \d/)?.[0];
+      await give.click();
+      await already.waitFor();
+    }
+    assert(
+      !!landedOn &&
+        (await page.locator('.stage .turn-banner').innerText()).includes(landedOn) &&
+        !(await tools.getByRole('button', { name: /★ Make .+ the picker/ }).count()),
+      `the Pick a player wheel: 🎲 Make it their turn, then “🎲 It’s ${landedOn}’s turn.” (no ★ picker)`,
+    );
+    await page.keyboard.press('Escape');
+    await stageBoxIn(page).locator('.ov').waitFor({ state: 'detached' });
+    if (landedOn !== 'Player 1') {
+      await page.locator('.stage .on-board[data-player="Player 1"]').click({ button: 'right' });
+      await page.getByRole('menu').getByRole('menuitem', { name: '🎲 Make it their turn' }).click();
+    }
+  }
+  // P then 2, then P then 1, kept (not undone): the Jeopardy board visited below (◀ Previous round) still asks who picks
+  // first, as nothing in the board game set a picker.
+  await page.keyboard.press('p');
+  await page.keyboard.press('2');
+  await page.locator('.stage .turn-banner', { hasText: 'Player 2' }).waitFor();
+  await page.keyboard.press('p');
+  await page.keyboard.press('1');
+  await page.locator('.stage .turn-banner', { hasText: 'Player 1' }).waitFor();
+
   // Roll with D: the result fills in the steps.
   await page.keyboard.press('d');
   await page.waitForFunction(() => Number(document.querySelector('.bh input[aria-label="Steps"]')?.value) > 0, null, { timeout: 8000 });
@@ -580,6 +649,13 @@ try {
   await page.getByRole('button', { name: '◀ Previous round' }).click();
   await page.waitForTimeout(450);
   assert((await stageBoxIn(page).locator('.ov').count()) === 0, 'and gone once the round changes');
+  // The board round there starts with nobody picking: the board game's O, P, its pieces' menus and the 🎯 wheel only
+  // ever moved the turn.
+  await until(async () => (await statusLineIn(page).innerText()).includes('Who picks first?'), 'the Jeopardy board asks who picks first');
+  assert(
+    (await hostPanelIn(page).locator('[data-player-row].picker').count()) === 0 && (await stageBoxIn(page).locator('.plate.picker').count()) === 0,
+    'the board round after the board game’s turns starts without a picker: “Who picks first?”, no plate lit',
+  );
   await page.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await page.waitForTimeout(450);
   if (await yes.isVisible()) await yes.click();
@@ -793,8 +869,14 @@ try {
   await page.locator(`.stage [data-space][aria-label="${arrowed}"]`).focus();
   await page.keyboard.press('Shift+F10');
   const spaceMenu = await menuLines(page);
-  assert(spaceMenu[0] === `# ${arrowed}` && spaceMenu.some((l) => l.startsWith('📍 Put ')), `Shift+F10 on it opens its menu (${spaceMenu.join(' | ')})`);
-  await page.keyboard.press('Escape');
+  assert(spaceMenu[0] === `# ${arrowed}` && spaceMenu.some((l) => l.startsWith('📍 Move ')), `Shift+F10 on it opens its menu (${spaceMenu.join(' | ')})`);
+  // Its ✎ Edit this space opens ✎ Edit board with that space picked (✓ Done editing goes back to play).
+  await openMenu(page).getByRole('menuitem', { name: '✎ Edit this space' }).click();
+  const doneEditing = page.locator('[data-board-editing]').getByRole('button', { name: '✓ Done editing' });
+  await doneEditing.waitFor();
+  assert((await page.getByLabel('Space name').inputValue()) === arrowed, `✎ Edit this space opens ✎ Edit board at that space (${arrowed})`);
+  await doneEditing.click();
+  await doneEditing.waitFor({ state: 'detached' });
   await openMenu(page).waitFor({ state: 'detached' });
   // A click on the board lets the space go: then D and Enter move the piece (Enter never opens a card).
   const moved = await page.locator('.last').innerText();
@@ -858,6 +940,10 @@ try {
   // Its title card has a Skip intro too.
   await page.getByRole('button', { name: 'Skip intro' }).click();
   assert(!(await page.getByRole('button', { name: /Roll(?!-off)/ }).count()), 'one-space boards have no dice');
+  assert(
+    /^Player \d’s turn$/.test((await page.locator('.stage .turn-banner').innerText()).trim()),
+    `one space a turn: the turn banner has no sign (${await page.locator('.stage .turn-banner').innerText()})`,
+  );
   const way2 = page.locator('.bh .move').getByRole('button', { name: '→ Space 2' });
   assert(
     (await mainLabel(page)) === 'Next turn ▶' && (await way2.evaluate((b) => b.classList.contains('ring') && b.textContent.includes('⏎'))),
@@ -1018,6 +1104,7 @@ try {
   if (await stageBoxIn(page).locator('.title-card').count()) await stageBoxIn(page).locator('.title-card').click();
   assert((await page.locator('.stage [data-space] .n').count()) === 0, 'no space draws a number in its circle');
   assert((await page.getByRole('button', { name: 'Ann later in the turn order' }).count()) === 1, 'the turn order’s arrows say whose they are');
+  assert((await page.locator('.stage .turn-banner').innerText()).trim() === '🎡 Ann’s turn', 'a movement wheel: the turn banner says 🎡');
   // One press spins the movement wheel, and its slice fills in the steps.
   await page.getByRole('button', { name: '🎡 Spin to move' }).click();
   await page.waitForFunction(() => Number(document.querySelector('.bh input[aria-label="Steps"]')?.value) > 0, null, { timeout: 5000 });
@@ -1032,9 +1119,32 @@ try {
     (await stageBoxIn(page).locator('.ov').count()) === 1 && (await page.getByLabel('Steps').inputValue()) === '',
     'a space’s d20 roll doesn’t fill in the steps',
   );
-  // Esc: the dice go, then the card.
+  // Side dice up: D rolls those (not the move), and the move waits until they're put away (the turn box's 🎡 Spin to
+  // move, and W in a round whose move is a wheel, say so). Esc: the dice go, then the card; then W spins the movement
+  // wheel.
+  await page.waitForFunction(() => !document.querySelector('.stage-box .die.rolling'), null, { timeout: 8000 });
+  await page.keyboard.press('d');
+  await stageBoxIn(page).locator('.die.rolling').first().waitFor({ timeout: 3000 });
+  assert((await page.getByLabel('Steps').inputValue()) === '', 'D with a space’s d20 up rolls the d20 again, not the move');
+  await page.waitForFunction(() => !document.querySelector('.stage-box .die.rolling'), null, { timeout: 8000 });
+  const waits = 'Put the 🎲 d20 away first (Esc or Next ▶): then the move';
+  // (The turn box's 🎡 Spin to move is greyed with no D on it, as D rolls the d20: its tooltip says why.)
+  const spinSlot = page.locator('.bh [data-step]', { hasText: '🎡 Spin to move' });
+  assert(
+    (await spinSlot.isDisabled()) && (await spinSlot.getAttribute('title')) === waits && (await spinSlot.locator('kbd').count()) === 0,
+    `the turn box’s spin waits for the side dice: greyed, no D, “${await spinSlot.getAttribute('title')}”`,
+  );
+  await page.keyboard.press('w');
+  await until(async () => (await toast()).includes(waits), 'W says the move waits for the d20');
+  assert((await page.getByLabel('Steps').inputValue()) === '' && (await stageBoxIn(page).locator('.die').count()) > 0, 'W waits too: the d20 stays up');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
+  await page.keyboard.press('w');
+  await page.waitForFunction(() => Number(document.querySelector('.bh input[aria-label="Steps"]')?.value) > 0, null, { timeout: 5000 });
+  assert(true, 'W in a round whose move is a wheel spins it, and where it lands fills in the steps');
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Steps').fill('');
+  await page.getByLabel('Steps').blur();
   // Ann's turn; Bob selected: the Move +3 space's button moves Bob, not Ann.
   await page.keyboard.press('2');
   await page.locator('.stage [data-space="b3"]').click();
@@ -1064,6 +1174,17 @@ try {
   await page.keyboard.press('Enter');
   assert((await toast()).includes('Bob: At Fork: which way?'), `after moving back onto the fork, the next move asks the way again (${await toast()})`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame-file.png` });
+
+  // A race to the finish: this board has one end space (Finish). Someone sent there has won the race: the status line
+  // says so, and ▶ (🏆 Results ▶, its only round) goes on without asking.
+  assert(!(await page.locator('[data-race-finish]').count()), 'nobody on Finish yet: no race line');
+  await page.getByLabel('Send to').selectOption({ label: 'Finish' });
+  await page.locator('[data-race-finish]').waitFor();
+  const raceSaid = await page.locator('[data-race-finish]').innerText();
+  assert(/^🏁 (Ann|Bob) reached Finish$/.test(raceSaid), `the status line says who reached the finish (${raceSaid})`);
+  await page.locator('[data-round-nav] .next').click();
+  await statusLineIn(page, { hasText: 'Game over' }).waitFor();
+  assert(!(await confirmStrip(page).count()), 'the race won, ▶ goes on without asking');
 
   // Twelve players: the stats strip is one row of compact cards, and it never covers a space (Finish is low down).
   section('Twelve players on the board');

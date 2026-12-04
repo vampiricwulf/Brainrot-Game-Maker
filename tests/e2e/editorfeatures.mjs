@@ -773,7 +773,7 @@ try {
     'N: the blue button, asking first, N again goes on anyway except into an answer',
   );
   await page.getByLabel('Filter shortcuts').fill('o in a buzzer tie');
-  await sheet.locator('tr', { hasText: '🎲 Roll for it' }).first().waitFor();
+  await sheet.locator('tr', { hasText: '🏁 Roll-off: who answers' }).first().waitFor();
   await sheet.getByRole('button', { name: 'Editor', exact: true }).click();
   await page.getByLabel('Filter shortcuts').press('Escape');
   assert((await page.getByRole('dialog', { name: 'Editor keyboard shortcuts' }).count()) === 1, 'Esc in the filter clears it first');

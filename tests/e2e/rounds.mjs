@@ -282,10 +282,10 @@ try {
   await until(async () => (await statusLineIn(page).innerText()).includes('Enter opens'));
   const keyedLine = await statusLineIn(page).innerText();
   assert(
-    keyedLine.includes('Who picks first? 🏁 Roll for it · or ★ a player · Enter opens Category 1 $200 · arrows move'),
+    keyedLine.includes('Who picks first? 🏁 Roll-off: who picks · or ★ a player · Enter opens Category 1 $200 · arrows move'),
     `the board comes up with its first open tile in focus, named in the status line, and asks who picks first (${keyedLine})`,
   );
-  assert((await statusLineIn(page).getByRole('button', { name: '🏁 Roll for it' }).count()) === 1, '“🏁 Roll for it” is a button');
+  assert((await statusLineIn(page).getByRole('button', { name: '🏁 Roll-off: who picks' }).count()) === 1, '“🏁 Roll-off: who picks” is a button');
   // A picker (P, then their number): the status line names them, in words.
   const firstName = (await stageBoxIn(page).locator('.plate .name').first().innerText()).trim();
   await page.keyboard.press('p');
@@ -304,11 +304,14 @@ try {
   assert((await statusLineIn(page).locator('[data-next-picker]').count()) === 0, 'a round where the scorer picks next has no ⏭ in the status line');
   await page.keyboard.press('Control+z');
   await until(async () => (await statusLineIn(page).innerText()).includes('Who picks first?'), 'Ctrl+Z takes Shift+P’s picker back');
-  // 🏁 Roll for it: everyone rolls (🏁 Who goes first on stage), and the winner picks.
-  await statusLineIn(page).getByRole('button', { name: '🏁 Roll for it' }).click();
+  // 🏁 Roll-off: who picks: everyone rolls, and the winner picks (on a board the stage says "… picks first!").
+  await statusLineIn(page).getByRole('button', { name: '🏁 Roll-off: who picks' }).click();
   await stageBoxIn(page).locator('.ov').waitFor();
+  await stageBoxIn(page)
+    .getByText(/picks first!/)
+    .waitFor({ timeout: 20_000 });
   await until(async () => / picks · pick a tile/.test(await statusLineIn(page).innerText()), { timeout: 20_000, what: 'the roll’s winner picks' });
-  assert(true, '🏁 Roll for it rolls for everyone, and the status line then says who picks');
+  assert(true, '🏁 Roll-off: who picks rolls for everyone, and the status line then says who picks');
   await page.keyboard.press('Escape');
   await stageBoxIn(page).locator('.ov').waitFor({ state: 'detached' });
   await page.keyboard.press('Control+z');
@@ -872,10 +875,8 @@ try {
   await p3.keyboard.press('Shift+Escape');
   await until(async () => (await seatLine()).includes('Ann picks'), 'Ctrl+Z on the close gives the pick back (the tile put back)');
   await statusLineIn(p3).locator('[data-picker-chip]').click();
-  await openMenu(p3)
-    .getByRole('menuitem', { name: /⏭ Pass to Bob/ })
-    .click();
-  await until(async () => (await seatLine()).includes('Bob picks'), 'the ★ chip’s ⏭ passes the pick to the next seat');
+  await openMenu(p3).getByRole('menuitem', { name: '★ Next seat picks (Bob)' }).click();
+  await until(async () => (await seatLine()).includes('Bob picks'), 'the ★ chip’s ★ Next seat picks passes the pick to the next seat');
   await p3.keyboard.press('Shift+P');
   await p3.keyboard.press('Shift+P');
   await until(async () => (await seatLine()).includes('Ann picks'), 'Shift+P twice more: the last seat wraps round to the first');

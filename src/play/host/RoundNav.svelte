@@ -3,7 +3,8 @@
   tools row. Leaving a round always asks first, in the panel's confirmation strip, its answers saying what they do ("12
   clues are left in Jeopardy! Go on to Double Jeopardy!? Keep playing / Next: Double Jeopardy! ▶"; an RPG or board-game
   round: "Leave Adventure for Board game?"; leave.ts), so a stray click or a double-click never jumps ahead on stream.
-  Only a board played out goes on at once (the panel's blue button has the same name then, goon.ts).
+  Only a board played out goes on at once (the panel's blue button has the same name then, goon.ts), and a board game's
+  race once a player stands on its one end space (▶ stays here: the blue button is Next turn ▶ there).
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -17,6 +18,7 @@
   import { leaveAsk } from './leave';
   import { app, clearToast, hint } from '../../lib/app.svelte';
   import { cardsHeld } from '../../lib/sentcards';
+  import { raceWonNow } from '../../lib/boardgame';
 
   let { game, session, onprev, onnext, ongoto }: { game: Game; session: Session; onprev: () => void; onnext: () => void; ongoto?: (index: number) => void } =
     $props();
@@ -31,6 +33,8 @@
   // (An RPG or board-game round has no clues to count: it's never "done", leaving it always asks. A slides round is done
   // on its last slide.)
   const done = $derived((board && !session.intro && left === 0) || lastSlide);
+  /** A board game's race won (a player on its one end space): ▶ counts the round as done, it doesn't ask. */
+  const raced = $derived(!!raceWonNow(game, session));
   const nextRound = $derived(game.rounds[session.currentRound + 1]);
   /** Where ▶ goes: the next round by its name, or null (the results). */
   const target = $derived(nextRound ? roundName(nextRound, session.currentRound + 1) : null);
@@ -53,12 +57,12 @@
   // button's step, first in the menu.
   offerMenu('board', () => [
     ...(app.test ? [] : [{ label: '◀ Previous round', disabled: session.currentRound === 0, onclick: onprev }]),
-    ...(done ? [] : [{ id: 'nextround', label: nextLabel, hint: 'Asks first', onclick: next }]),
+    ...(done ? [] : [{ id: 'nextround', label: nextLabel, hint: raced ? 'The race is won: it goes at once' : 'Asks first', onclick: next }]),
   ]);
 
   function next(): void {
     if (justShown(shownAt, Date.now(), 1)) return;
-    if (done) return onnext();
+    if (done || raced) return onnext();
     ask('next');
   }
 
@@ -213,7 +217,10 @@
   <!-- Played out, it's the blue button instead (one of them, not two): its room stays here, unseen, so ◀ Previous round
        and Go to round keep their places. (A round's long name is cut short, never its ▶: in full in its tooltip.) -->
   {#if !done}
-    <button class="ghost next" onclick={next} title={`${nextLabel} · ${board ? `${left} clue${left === 1 ? '' : 's'} not played yet` : 'asks first'}`}
+    <button
+      class="ghost next"
+      onclick={next}
+      title={`${nextLabel} · ${board ? `${left} clue${left === 1 ? '' : 's'} not played yet` : raced ? 'the race is won: it goes at once' : 'asks first'}`}
       >{#if target !== null}Next: <span class="nm">{target}</span> ▶{:else}{nextLabel}{/if}</button
     >
   {:else}

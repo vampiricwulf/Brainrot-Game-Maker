@@ -36,6 +36,7 @@
     revealSpace,
     rollMover,
     runLanding,
+    sideWaits,
     sendNow,
     setTurn,
     spaceActText,
@@ -65,6 +66,7 @@
     side = false,
     mover,
     onhistory,
+    onwhofirst,
   }: {
     game: Game;
     session: Session;
@@ -82,6 +84,8 @@
     mover?: Snippet;
     /** Open the 📜 Log's history. */
     onhistory?: () => void;
+    /** 🏁 Roll-off: who goes first (O): everyone rolls, the highest's turn. */
+    onwhofirst?: () => void;
   } = $props();
 
   const now_ = $derived(boardNow(game, session));
@@ -149,7 +153,8 @@
   const rollWords = $derived(round?.mover.kind === 'wheel' ? VERBS.boardSpin.label : `${VERBS.boardRoll.label} ${round ? moverDiceName(game, round) : ''}`);
   /**
    * The turn box's one slot: 🎲 Roll (D), then ▶ Move (Enter) once there's a count, in the same place; greyed while the
-   * dice roll and at a fork (the way first). A one-space board has its ways instead.
+   * dice roll, at a fork (the way first) and, with no key, while side dice or a side wheel are up (D rolls those). A
+   * one-space board has its ways instead.
    */
   const slot = $derived.by((): NextAction | null => {
     if (!round || round.mover.kind === 'step') return null;
@@ -163,6 +168,8 @@
         title: `Enter: move ${turnName} ${n < 0 ? 'back ' : ''}${Math.abs(n)} space${Math.abs(n) === 1 ? '' : 's'}`,
       });
     }
+    const side = sideWaits(game, session, app.live);
+    if (side) return nextStep({ label: rollWords }, roll, { disabled: true, title: side });
     return nextStep({ label: rollWords, key: 'D' }, roll, { title: `D: ${what}` });
   });
   /** The turn box's first line: what to do next, in words a mouse host can follow (on a touch screen, taps, no keys). */
@@ -212,6 +219,11 @@
       { id: 'edit', label: '✎ Edit board', keys: 'E', onclick: () => setEditing(true) },
       { label: '🔀 Shuffle the turn order', hint: 'The turn order, shuffled (whose turn it is stays theirs)', onclick: shuffle },
     );
+    // (Not while dice, a wheel or a roll-off is still going: O waits for it too.)
+    const o = toolOverlay(app.live);
+    const busy = (o?.kind === 'dice' || o?.kind === 'wheel' || o?.kind === 'rolloff') && Date.now() < overlayDoneAt(o);
+    if (onwhofirst && !busy)
+      out.push({ label: '🏁 Roll-off: who goes first', keys: 'O', hint: 'Everyone rolls a die: the highest’s turn', onclick: onwhofirst });
     return out;
   });
 

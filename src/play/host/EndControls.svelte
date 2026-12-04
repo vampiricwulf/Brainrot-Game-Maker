@@ -1,6 +1,6 @@
 <!--
   End of game: tie handling (spec §6.4 step 6), a way back, rematch and shareable results. No blue button here: a tie is
-  settled in its box (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off, 🏆 Declare co-winners), and N says so.
+  settled in its box (❓ Tiebreaker clue, 🏁 Roll-off for the win, 🏆 Declare co-winners), and N says so.
 -->
 <script lang="ts">
   import { app } from '../../lib/app.svelte';
@@ -143,7 +143,7 @@
   {:else if tiebreakHolds( session, level.map((p) => p.id) )}
     <!-- Both are steps: ↶ Undo (Ctrl+Z) takes them back. -->
     <div class="muted">
-      {session.tiebreakClue ? '❓' : '🎲'}
+      {session.tiebreakClue ? '❓' : '🏁'}
       {session.players.find((p) => p.id === session.rollOffWinner)?.name} won the tiebreaker {session.tiebreakClue ? 'clue' : 'roll-off'}.
     </div>
   {:else if coWinnersHold(session) && level.length}

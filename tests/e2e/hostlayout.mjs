@@ -46,6 +46,7 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
+  openMenu,
   appFile,
   boxHasAction,
   confirmStrip,
@@ -1056,7 +1057,10 @@ try {
   // Several wheels, edited: one edit box at a time, and a tall one scrolls in the panel, never up over the stage.
   await p3.getByRole('button', { name: '🎡 Wheel' }).click();
   await p3.getByRole('button', { name: '🎯 Pick a player', exact: true }).click();
-  for (let i = 0; i < 2; i++) await p3.getByLabel('Spin another wheel too').selectOption({ label: '🎯 Pick a player' });
+  for (let i = 0; i < 2; i++) {
+    await p3.getByRole('button', { name: '＋ Spin another wheel too… ▾' }).click();
+    await openMenu(p3).getByRole('menuitem', { name: '🎯 Pick a player' }).click();
+  }
   await p3.getByRole('button', { name: /✎ Edit wheel/ }).click();
   await p3.getByRole('button', { name: 'Edit Pick a player for this spin' }).first().click();
   assert((await p3.getByRole('button', { name: 'Even chances' }).count()) === 1, 'one wheel’s edit box open at a time');

@@ -125,10 +125,8 @@ try {
     (await openMenu(cls).innerText()).includes('Rule: in seat order (⚖ Game rules)'),
     `its menu says the rule and where it's from (${await openMenu(cls).innerText()})`,
   );
-  await openMenu(cls)
-    .getByRole('menuitem', { name: /⏭ Pass to Team 3/ })
-    .click();
-  await until(async () => (await line()).includes('Team 3 picks'), { what: 'the chip’s ⏭ passes it to Team 3' });
+  await openMenu(cls).getByRole('menuitem', { name: '★ Next seat picks (Team 3)' }).click();
+  await until(async () => (await line()).includes('Team 3 picks'), { what: 'the chip’s ★ Next seat picks (Team 3) passes it on' });
   await chip.click();
   await openMenu(cls)
     .getByRole('menuitem', { name: /★ Team 1/ })

@@ -254,8 +254,9 @@
   function forwardKey(e: KeyboardEvent): void {
     if (NO_GESTURE.includes(e.key) && e.key !== 'Escape') return;
     // (A held key's repeats say so: a held Enter mustn't run through a partner clue's steps from here either.)
+    // (NumLock too: with it on, the number pad's digits pick players there as here.)
     const { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat } = e;
-    send({ type: 'key', key: { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat } });
+    send({ type: 'key', key: { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, modifierNumLock: e.getModifierState('NumLock') } });
     if (!ctrlKey && !metaKey && !/^F\d+$/.test(key)) e.preventDefault();
   }
 

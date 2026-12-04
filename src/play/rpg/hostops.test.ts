@@ -256,7 +256,7 @@ describe('dragging avatars on the RPG stage', () => {
     splitParty(st, ['p2']);
     const moves: (string | undefined)[] = [];
     const items = moveChoices(session, st, ['p0'], (players, label) => moves.push(label ?? players?.join()));
-    expect(items.map((i) => ('label' in i ? i.label : ''))).toEqual(['▶ Move Party 2 here', 'Only the selected (1)', 'Move Party 1 here', 'Everyone here']);
+    expect(items.map((i) => ('label' in i ? i.label : ''))).toEqual(['📍 Move Party 2 here', 'Only the selected (1)', '📍 Move Party 1 here', 'Everyone here']);
     for (const i of items) if ('onclick' in i) i.onclick();
     expect(moves).toEqual([undefined, '1 selected', 'Party 1', 'Everyone']);
   });
@@ -691,7 +691,7 @@ describe('splitting off', () => {
     sendPlayers(game, session, ['p0'], beach);
     const st = Object.values(session.worlds!)[0];
     expect(st.parties).toHaveLength(2);
-    expect(splitOff(game, session, ['p0', 'p1', 'p2'])).toBe('That’s everyone: 🤝 Regroup (G) brings everyone together');
+    expect(splitOff(game, session, ['p0', 'p1', 'p2'])).toBe('That’s everyone: 🚩 Regroup (G) brings everyone together');
     expect(splitOff(game, session, ['p0', 'p1'])).toBe('They aren’t all in one place: split off players standing together (or move them together first)');
     expect(st.parties).toHaveLength(2);
     expect(splitOff(game, session, ['p1'])).toBeNull();

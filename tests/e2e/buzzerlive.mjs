@@ -1,7 +1,7 @@
 // @ts-check
 // Phone buzzers, both halves together: the built app hosts a game against the real buzzer room (buzzer/ under
 // `wrangler dev`, local, no Cloudflare account) and two phones play on the real phone page: the queue, a wrong answer,
-// → Next in line, ↺ Reset buzzers, and a tie settled with 🎲 Roll for it. Needs `npm ci` in buzzer/.
+// → Next in line, ↺ Reset buzzers, and a tie settled with 🏁 Roll-off: who answers. Needs `npm ci` in buzzer/.
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
@@ -563,18 +563,18 @@ try {
   await big(p2).getByText('BUZZ!').waitFor();
   await big(p1).getByText('BUZZ!').waitFor();
   assert(true, '↺ Reset buzzers: the locked-out phones can buzz again');
-  // ⏭ Skip: Player 1 (first in) passes with no points taken, and Player 2, next in the order, answers.
+  // ⏭ Player 1 passes: Player 1 (first in) passes with no points taken, and Player 2, next in the order, answers.
   const p1Score = await p1.locator('#me').innerText();
   await press(p1);
   await big(p1).getByText("You're answering!").waitFor();
   await press(p2);
   await big(p2).getByText("You're 2nd").waitFor();
-  await host.getByRole('button', { name: '⏭ Skip Player 1' }).click();
+  await host.getByRole('button', { name: '⏭ Player 1 passes' }).click();
   await big(p2).getByText("You're answering!").waitFor();
   await host.waitForFunction(() => [...document.querySelectorAll('.panel .p .sel[aria-pressed="true"]')].some((e) => e.textContent.includes('Player 2')));
   assert(
     (await p1.locator('#me').innerText()) === p1Score && (await small(p1).innerText()) === 'Player 2 is answering',
-    '⏭ Skip: the one answering passes with no points taken, and the next in the buzz order answers',
+    '⏭ Player 1 passes: the one answering passes with no points taken, and the next in the buzz order answers',
   );
   await host.keyboard.press('Enter');
   await p2
@@ -591,7 +591,7 @@ try {
     'right: "Player 2 got it" on the other phone, "✔ Right! +$…" in green on theirs (not "Get ready…")',
   );
 
-  // ---------- A tie: 🎲 Roll for it sets who answers first ----------
+  // ---------- A tie: 🏁 Roll-off: who answers sets who answers first ----------
   await host.keyboard.press('Escape');
   await boardTilesIn(boardIn(stageBoxIn(host)))
     .nth(1)
@@ -612,10 +612,10 @@ try {
     (await small(p2).innerText()) === 'The host decides who goes first',
     'the same reaction time is a tie: the host panel says so, both phones say "Tie! The host decides who goes first"',
   );
-  // N (👁 Reveal answer) in a tie asks first: 🎲 Roll for it O ⏎, or who answers by their number; Enter rolls for it.
+  // N (👁 Reveal answer) in a tie asks first: 🏁 Roll-off: who answers O ⏎, or who answers by their number; Enter rolls for it.
   await host.keyboard.press('n');
   await checkItem(host, 'tie').waitFor();
-  assert((await quick(host, '🎲 Roll for it').innerText()).includes('⏎'), 'N in a tie asks first, 🎲 Roll for it (O, ⏎) its first fix');
+  assert((await quick(host, '🏁 Roll-off: who answers').innerText()).includes('⏎'), 'N in a tie asks first, 🏁 Roll-off: who answers (O, ⏎) its first fix');
   await goOnCheck(host, { ready: true }).waitFor();
   await host.keyboard.press('Enter');
   await goOnCheck(host).waitFor({ state: 'detached' });

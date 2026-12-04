@@ -116,6 +116,22 @@ export const RENAMED: [string, string][] = [
   // (PARTNER UP!: one wording in every menu and the check (the old names are examples; the new ones as the rows say them).)
   ['🤝 Make … the partner', 'Make Bob the partner'],
   ['🤝 … plays it alone (Solo)', 'Ann plays it alone (Solo)'],
+  // (Every roll-off is 🏁 and says what it decides; the host's pass verb is ★ Next seat picks.)
+  ['★ Next seat picks', '⏭ Pass to'],
+  ['★ First seat picks', '⏭ Start with'],
+  ['🏁 Roll-off: who picks', '🏁 Roll for it'],
+  ['🏁 Roll-off: who answers', '🎲 Roll for it'],
+  ['🏁 Roll-off for the win', '🎲 Tiebreaker roll-off'],
+  // (Who's up: a button's "the picker" is a board game's turn too.)
+  ['Whoever’s up (★ picker, 🎲 turn)', 'The picker (★)'],
+  ['📋 Ready-made wheel ▾', '📋 Spin a ready-made wheel…'],
+  // (Moving a player: 📍 Send … to… from a player or party, 📍 Move … here from a place; the party's sign is 🚩.)
+  ['📍 Send <name> to…', '🗺️ Send to…'],
+  ['📍 Send <party> to…', '🗺️ Move this party…'],
+  ['📍 Move <name> here', '📍 Put <name> here'],
+  ['📍 Move <party> here', '▶ Move <party> here'],
+  ['🚩 Regroup', '🤝 Regroup'],
+  ['⏭ <name> passes', '⏭ Skip <name>'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

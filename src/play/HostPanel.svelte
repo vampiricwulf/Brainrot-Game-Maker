@@ -102,6 +102,7 @@
   import type { RpgAsk } from './rpg/hostops';
   import BoardHost from './boardgame/BoardHost.svelte';
   import { isMover } from './boardgame/bgops';
+  import { raceLine, raceWonNow } from '../lib/boardgame';
   import type { LogTab } from './ScoreLog.svelte';
   import { app, hint, toast } from '../lib/app.svelte';
   import { dropMenu } from '../lib/menustate.svelte';
@@ -350,9 +351,9 @@
     /** The Final reveals: a player marked right or wrong (with its sound). */
     onjudge: (playerId: string, right: boolean) => void;
     onrolloff?: (ids: string[]) => void;
-    /** 🏁 Roll for it (the board's "Who picks first?"): everyone rolls for who picks first. */
+    /** 🏁 Roll-off: who picks (the board's "Who picks first?"): everyone rolls for who picks first. */
     onwhofirst?: () => void;
-    /** The board's ★ picker chip, clicked: its menu (★ a player, ⏭ Pass to the next seat, 🏁 Roll for it, the rule). */
+    /** The board's ★ picker chip, clicked: its menu (★ a player, ★ Next seat picks, 🏁 Roll-off: who picks, the rule). */
     onpickermenu?: (e: MouseEvent) => void;
     /** Open or close the 📜 Log (with a tab: open it on that tab). */
     onlog: (tab?: LogTab) => void;
@@ -383,7 +384,7 @@
     onopenbuzzers?: (all?: boolean) => void;
     /** Buzzer mode: phones tied for the fastest buzz (their names), left to the host. */
     tieNames?: string;
-    /** 🎲 Roll for it: the tied players roll for who answers. */
+    /** 🏁 Roll-off: who answers: the tied players roll for who answers. */
     onrolltie?: () => void;
     /** Buzzer mode with no buzzer room to reach: why phones can't buzz (said instead of "Buzzers open"). */
     phonesDown?: string;
@@ -547,6 +548,15 @@
       return `${step ? 'Pick the way (→ buttons, the space, or Enter when there’s one)' : 'D rolls or spins, then ▶ Move (Enter)'} · Shift+N turn back · click a piece to select them, drag it to send them`;
     const roll = round?.mode === 'boardgame' && round.mover.kind === 'wheel' ? VERBS.boardSpin.label : VERBS.boardRoll.label;
     return `${step ? 'Pick the way (→ buttons, or tap the space)' : `${roll}, then ▶ Move`} · ${VERBS.prevTurn.label} to go back · tap a piece to select them, drag it to send them`;
+  });
+  /**
+   * A board game's race won (its one end space reached): “🏁 Ann reached Finish” on the status line, and ▶ to the next
+   * round goes without asking (RoundNav). In one window a secret finish not revealed yet is “? (secret)”.
+   */
+  const raceSay = $derived.by(() => {
+    const won = raceWonNow(game, session);
+    const bs = won && round ? session.boardgames?.[round.id] : undefined;
+    return won && bs ? raceLine(session, bs, won, !dual) : '';
   });
   /** A slides round's how-to on the status line: N and Shift+N, or on a touch screen the buttons beside the stage. */
   const slidesHow = $derived.by((): string => {
@@ -1536,7 +1546,7 @@
               data-picker-chip
               aria-haspopup="menu"
               onclick={onpickermenu}
-              title="{words}: ★ another {teams ? 'team' : 'player'}, ⏭ pass to the next seat (Shift+P), 🏁 roll for it">★ {words}</button
+              title="{words}: ★ another {teams ? 'team' : 'player'} (or click their plate), ★ next seat picks (Shift+P), 🏁 roll-off">★ {words}</button
             >{:else}{words}{/if}{/snippet}
         {#if picker}
           {@const words = pickerSays(game, session) ?? `${picker.name} picks`}
@@ -1544,20 +1554,22 @@
             >{@render chip(words)} · pick a tile{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
           >
         {:else if policy === 'seat' && session.players.length >= 2}
-          <span class="muted how" title="Nobody picks: ⏭ the first seat picks (Shift+P){keys ? ` · ${keys}` : ''}" use:tinyCut
+          <span class="muted how" title="Nobody picks: ★ the first seat picks (Shift+P){keys ? ` · ${keys}` : ''}" use:tinyCut
             >{@render chip('Who picks?')}{#if keys}{' '}<span class="hint">{keys}</span>{/if}</span
           >
         {:else if session.players.length >= 2 && !used.length && policy !== 'seat'}
           <span
             class="muted how"
-            title="Who picks first? 🏁 Roll for it, or ★ a {teams ? 'team' : 'player'} (right-click them, or P then their number){keys ? ` · ${keys}` : ''}"
+            title="Who picks first? 🏁 Roll-off: who picks, or ★ a {teams
+              ? 'team'
+              : 'player'} (right-click them, click their plate, or P then their number){keys ? ` · ${keys}` : ''}"
             use:tinyCut
             >{@render chip('Who picks first?')}{#if onwhofirst}{' '}<button
                 class="small ghost"
                 data-who-first
                 onclick={onwhofirst}
-                title="Everyone rolls a die: the highest picks first (O)">🏁 Roll for it</button
-              >{:else}{' '}🏁 Roll for it{/if}
+                title="Everyone rolls a die: the highest picks first (O)">🏁 Roll-off: who picks</button
+              >{:else}{' '}🏁 Roll-off: who picks{/if}
             <span class="hint"
               >· or ★ a {teams ? 'team' : 'player'}{#if keys}{' '}· {keys}{/if}</span
             ></span
@@ -1679,6 +1691,7 @@
       <span class="muted hint" title={rpgHow} use:tinyCut={rpgHow}>{rpgHow}</span>
     {:else if session.phase === 'boardgame'}
       <b>{round?.name}</b>
+      {#if raceSay}<span class="say" data-race-finish title={raceSay} use:tinyCut={raceSay}>{raceSay}</span>{/if}
       <span class="muted hint" title={boardHow} use:tinyCut={boardHow}>{boardHow}</span>
     {:else if session.phase === 'slides'}
       <b>{round?.name}</b>
@@ -1716,7 +1729,8 @@
       <span class="unsaved" title="Storage is full or blocked: the scores aren't being saved, so closing or reloading this window loses them">⚠ Not saving</span
       >
     {/if}
-    {#if pickerPending}<span class="pending">Picker: press 1–{Math.min(9, session.players.length)}</span>{/if}
+    {#if pickerPending}<span class="pending">{session.phase === 'boardgame' ? 'Whose turn' : 'Picker'}: press 1–{Math.min(9, session.players.length)}</span
+      >{/if}
     <span class="spacer"></span>
     {@render phoneChip?.()}
     {#if revealFold || mediaFold || phoneFold || partnerToolsFold}
@@ -2136,6 +2150,7 @@
             ring={goon?.ring}
             mover={moverUp ? toolBox : undefined}
             onhistory={() => onlog('history')}
+            {onwhofirst}
           />
         </div>
       {/if}
@@ -2221,7 +2236,7 @@
         {#if buzzing}
           <!-- Buzzer mode: the first one in answers, the others are locked out until the buzzers open again. The buzzers'
                own things go together on a row of their own above the Amount row, one height whatever it says (the stage
-               doesn't resize as people buzz or the slides change): how they stand, who buzzed, ⏭ Skip, → Next in line,
+               doesn't resize as people buzz or the slides change): how they stand, who buzzed, ⏭ Ann passes, → Next in line,
                the order, then ↺ Reset at the end. -->
           <div class="row buzzrow" data-buzzrow>
             {#if phonesDown && !selected.length && buzz?.phase !== 'answering'}

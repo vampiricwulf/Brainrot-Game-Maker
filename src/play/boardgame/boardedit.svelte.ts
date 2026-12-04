@@ -68,6 +68,15 @@ export function editPick(id: string | null): void {
 }
 
 /**
+ * The stage's space menu › ✎ Edit this space: ✎ Edit board opens with that space picked (its panel: name, color,
+ * secret, ⚙ Buttons…). In one window a secret one not revealed yet keeps its name behind 🫣 Peek there, as ever.
+ */
+export function editAt(id: string): void {
+  setEditing(true);
+  editPick(id);
+}
+
+/**
  * A right-click on a space: it's picked, so its menu's ✎ Rename and 🔗 Connect to… (and the panel) act on it. One of
  * several selected stays with them, so Delete still deletes them all; any other is picked alone.
  */

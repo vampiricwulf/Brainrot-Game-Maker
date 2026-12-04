@@ -101,7 +101,7 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
     ...counterItems(h, id),
     ...useItems(h, id),
     ...shopItems(h, id, p.name),
-    ...(phase === 'rpg' ? rpgItems(h, id, p.name) : phase === 'boardgame' ? boardItems(h, id) : []),
+    ...(phase === 'rpg' ? rpgItems(h, id, p.name) : phase === 'boardgame' ? boardItems(h, id, key) : []),
     ...(own || tools
       ? [
           {
@@ -148,7 +148,7 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
             onclick: () => setPicker(session, session.currentPickerId === id ? undefined : id),
           },
           ...(h.nextPicker && session.currentPickerId === id && next && next.id !== id
-            ? [{ label: `⏭ Pass to ${next.name}`, keys: 'Shift+P', hint: 'The seat after them picks', onclick: h.nextPicker }]
+            ? [{ label: `★ Next seat picks (${next.name})`, keys: 'Shift+P', hint: 'The seat after them picks', onclick: h.nextPicker }]
             : []),
         ]
       : []),
@@ -462,20 +462,21 @@ function rpgItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
     },
     { sep: true },
     { label: group.length > 1 ? `✂ Split off ${them}` : '✂ Split off (own party)', disabled: ownAlready, onclick: () => say(splitOff(game, session, group)) },
-    { label: group.length > 1 ? `🗺️ Send ${them} to…` : '🗺️ Send to…', onclick: () => h.sendTo(group, them) },
+    { label: `📍 Send ${them} to…`, onclick: () => h.sendTo(group, them) },
     ...st.parties
       .filter((pt) => !group.every((m) => pt.members.includes(m)))
       .map((pt) => ({ label: `👥 Join ${pt.name}${group.length > 1 ? ` (${them})` : ''}`, onclick: () => say(joinPartyNow(game, session, group, pt.id)) })),
   ];
 }
 
-/** Board-game rounds: their turn, sending them to a zone or back to Start. */
-function boardItems(h: PlayerMenuHost, id: string): MenuEntry[] {
+/** Board-game rounds: their turn (P then their number), sending them to a zone or back to Start. */
+function boardItems(h: PlayerMenuHost, id: string, key: string | undefined): MenuEntry[] {
   const { game, session } = h;
   const { round, bs } = boardNow(game, session);
   if (!round || !bs) return [];
+  const now = bs.order[bs.turn] === id;
   return [
-    { label: '🎲 Make it their turn', disabled: bs.order[bs.turn] === id, onclick: () => setTurn(game, session, id) },
+    { label: '🎲 Make it their turn', disabled: now, keys: key && !now ? `P, ${key}` : undefined, onclick: () => setTurn(game, session, id) },
     ...round.zones.map((z) => ({ label: `🌀 Send to ${z.name}`, onclick: () => sendNow(game, session, [id], { zone: z.id }) })),
     { label: '📍 Send to Start', onclick: () => sendNow(game, session, [id], { space: round.start ?? round.spaces[0]?.id }) },
   ];

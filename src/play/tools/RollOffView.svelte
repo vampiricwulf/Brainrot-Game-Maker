@@ -1,4 +1,4 @@
-<!-- "Who goes first" (or a tiebreaker roll-off for the win): everyone rolls in their color; tied leaders re-roll until one winner remains. -->
+<!-- "Who goes first" ("Who picks first" on a board; a buzzer tie's, or a tiebreaker roll-off for the win): everyone rolls in their color; tied leaders re-roll until one winner remains. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fly } from '../../lib/motion.svelte';
@@ -6,6 +6,7 @@
   import type { Session } from '../../lib/model';
   import { textOn } from '../../lib/colors';
   import Die from './Die.svelte';
+  import { rollOffWords } from '../stagewords';
 
   let { o, session }: { o: Extract<Overlay, { kind: 'rolloff' }>; session: Session } = $props();
   let now = $state(Date.now());
@@ -24,6 +25,7 @@
   const top = $derived(Math.max(...round.players.map((p) => round.rolls[p])));
   const tied = $derived(!rolling && !done && round.players.filter((p) => round.rolls[p] === top).length > 1);
   const winner = $derived(byId[o.winner]);
+  const words = $derived(rollOffWords(o.purpose, session.phase));
 
   function shown(pid: string, i: number): string {
     if (rolling) return String(1 + ((Math.floor(now / 70) * 7919 + i * 104729) % o.sides));
@@ -34,7 +36,7 @@
 <!-- Many players (who goes first with 12): smaller dice and names, so every row, the title and the result stay on the stage. -->
 <div class="wrap" class:many={round.players.length > 8}>
   <div class="title">
-    {roundIdx === 0 ? (o.purpose === 'tiebreak' ? 'Tiebreaker roll-off!' : o.purpose === 'buzz' ? 'Tie! Roll for it' : 'Who goes first?') : 'Re-roll!'}
+    {roundIdx === 0 ? words.title : 'Re-roll!'}
   </div>
   <div class="row">
     {#each round.players as pid, i (pid)}
@@ -58,7 +60,7 @@
     {#if done && winner}
       <div class="win" in:fly={{ y: 60, duration: 400 }}>
         <span dir="auto" style:background={winner.color} style:color={textOn(winner.color)}>{winner.name}</span>
-        {o.purpose === 'tiebreak' ? 'wins the game!' : o.purpose === 'buzz' ? 'answers first!' : 'goes first!'}
+        {words.result}
       </div>
     {/if}
   </div>

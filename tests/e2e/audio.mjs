@@ -926,6 +926,9 @@ try {
     );
     await page.getByRole('button', { name: 'Skip intro' }).click();
     await boardTilesIn(boardIn(page)).first().waitFor();
+    // (D puts the dice up ready, D again rolls them.)
+    await page.keyboard.press('d');
+    await page.locator('[data-tool-controls] [data-step]', { hasText: 'Roll!' }).waitFor();
     await page.keyboard.press('d');
     await page.waitForFunction(() => window.__plays.some((s) => s.endsWith('#dice')));
     const plays = await page.evaluate(() => window.__plays);

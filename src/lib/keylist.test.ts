@@ -136,8 +136,26 @@ describe('the keys filter', () => {
     // "open their card" finds I, saying it was 🗂 Open their card; "who goes first" finds O, already in its words.
     expect(by('open their card', 'I')?.was).toBe('🗂 Open their card');
     expect(by('who goes first', 'O')?.words).toContain('🏁 Roll-off');
-    // The picker's old rule finds ⏭ Pass to the next seat (Shift+P), which names the round's Who picks next.
+    // The picker's old rule finds ★ Next seat picks (Shift+P), which names the round's Who picks next.
     expect(by('scorer picks next', 'Shift+P')?.was).toBe('Scorer picks next');
+  });
+
+  it('knows the pass’s and the roll-offs’ old names, and the rows say the new ones', () => {
+    expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
+      '⏭ Pass to': '★ Next seat picks',
+      '⏭ Start with': '★ First seat picks',
+      '🏁 Roll for it': '🏁 Roll-off: who picks',
+      '🎲 Roll for it': '🏁 Roll-off: who answers',
+      '🎲 Tiebreaker roll-off': '🏁 Roll-off for the win',
+      'The picker (★)': 'Whoever’s up (★ picker, 🎲 turn)',
+    });
+    const rows = [false, true].flatMap((p) => hostKeys(p).flatMap((g) => g.keys.flat()));
+    expect(rows.filter((r) => ['⏭ Pass to', '⏭ Start with', 'Roll for it', '🎲 Tiebreaker roll-off', 'Buzzer tie'].some((o) => r.includes(o)))).toEqual([]);
+    // "pass to" finds Shift+P, saying it was ⏭ Pass to.
+    const shiftP = filterKeys(hostKeys(false), 'pass to')
+      .flatMap((g) => g.rows)
+      .find((r) => r.keys === 'Shift+P');
+    expect(shiftP?.was).toContain('⏭ Pass to');
   });
 
   it('finds the rows by a Daily Double’s and PARTNER UP!’s old words', () => {
@@ -203,7 +221,7 @@ describe('the game’s keys: the blue button and the check', () => {
   it('say Shift+click, Enter where it means Next, O in a buzzer tie, and the check’s keys', () => {
     expect(row('Shift+click on the blue button')).toMatch(/Its step at once, without asking/);
     expect(found('enter wager box').some((r) => r.startsWith('Enter: Next only on a round’s title card'))).toBe(true);
-    expect(row('O in a buzzer tie')).toMatch(/🎲 Roll for it/);
+    expect(row('O in a buzzer tie')).toMatch(/🏁 Roll-off: who answers/);
     for (const k of ['Enter in the check', 'Shift+Enter in the check', 'N in the check', 'R in the check', 'Esc in the check', 'A double press'])
       expect(row(k), k).toBeTruthy();
     // (Esc's bounce, and Enter never "anyway".)
@@ -213,12 +231,12 @@ describe('the game’s keys: the blue button and the check', () => {
 
   it('say a player’s whole menu, the ★ chip’s ⏭, and the plates’, shop’s and answers’ rows, with no secret in them', () => {
     const menu = row('Right-click a player')!;
-    for (const w of ['📺 Show their sheet (Shift+I)', '− 1, ＋ 1 and ✎ Set…', '▶ Use', '🛒 Shop for them', '👥 Their sheet (I)', '⏭ Pass to'])
+    for (const w of ['📺 Show their sheet (Shift+I)', '− 1, ＋ 1 and ✎ Set…', '▶ Use', '🛒 Shop for them', '👥 Their sheet (I)', '★ Next seat picks'])
       expect(menu, w).toContain(w);
     // (Its verbs first, the red ones last, as the menu has them.)
     expect(menu.indexOf('This moment’s verbs')).toBeLessThan(menu.indexOf('Select'));
     expect(menu.indexOf('👥 Their sheet')).toBeLessThan(menu.indexOf('⛔ Kick from phone'));
-    expect(row('Shift+P')).toMatch(/^Shift\+P: ⏭ Pass to the next seat.*★ chip/);
+    expect(row('Shift+P')).toMatch(/^Shift\+P: ★ Next seat picks.*★ chip/);
     expect(row('O')).toMatch(/^O: 🏁 Roll-off/);
     expect(row('Drag a token from a score plate')).toContain('Ctrl+Z gives it back');
     expect(row('Right-click a game token’s plate')).toContain('− 1, ＋ 1, ✎ Set…');

@@ -72,6 +72,7 @@ import {
 } from './partner';
 import { ANY_SERVER, cardWords, phoneCard, type PhoneCan } from './phonecard';
 import { cardsOut, sentCardId, sentSlide, sentState } from './sentcards';
+import { whosUp } from './picker';
 import { usableChoices } from './choices';
 import type { TimerState } from './live';
 import {
@@ -337,7 +338,7 @@ export function phoneStatus(
     case 'board': {
       // Played out: nothing left to pick (the host's main button goes on).
       if (isBoard(round) && roundComplete(session, game)) return { text: `${roundName(round, session.currentRound)} is done` };
-      const id = session.currentPickerId;
+      const id = whosUp(game, session);
       const who = nameOf(id);
       // The picker's phone: "Your pick!" as its big line, what to do under it, where the room takes a small line (cards);
       // one line in a room from before.
@@ -360,8 +361,7 @@ export function phoneStatus(
       // Whose turn it is (the stage's banner says so too): "Your turn!" on that player's phone, the round's name under it.
       if (!round) return null;
       const name = roundName(round, session.currentRound);
-      const bs = session.boardgames?.[round.id];
-      const id = bs?.order[bs.turn];
+      const id = whosUp(game, session);
       const who = nameOf(id);
       if (!who || !id) return { text: name };
       const turn = teamsOn(game.settings) ? 'Your team’s turn!' : 'Your turn!';

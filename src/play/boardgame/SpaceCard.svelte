@@ -122,7 +122,7 @@
       disabled={!who.length || who.every((id) => bs.positions[id]?.space === space.id)}
       onclick={() => sendNow(game, session, who, { space: space.id }, !dual)}
     >
-      📍 Put {selected.length ? `the selected (${selected.length})` : playerName(session, turnId)} here
+      📍 Move {selected.length ? `the selected (${selected.length})` : playerName(session, turnId)} here
     </button>
     <span class="muted small">or drag a piece onto it</span>
     {#if hidden}<button class="small" onclick={reveal}>👁 Reveal to viewers</button>{/if}

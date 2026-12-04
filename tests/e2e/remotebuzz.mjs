@@ -2,7 +2,7 @@
 // Buzzer mode and its options on the pre-game card, starting the room (a refusal in the server's words, then the code,
 // link, QR), the phones list, a new player joining from their phone, opening the buzzers with U, a phone's buzz picking
 // the player (and the audience plate), the queue of buzzes, a wrong answer locking them out, → Next in line, ↺ Reset
-// buzzers, a tie and 🎲 Roll for it, a kick, a reconnect, the room ending mid-game (the panel says so, Start a new
+// buzzers, a tie and 🏁 Roll-off: who answers, a kick, a reconnect, the room ending mid-game (the panel says so, Start a new
 // room), the audience window closed by accident (the host is told), Exit › Keep & leave keeping the room for Resume,
 // another game keeping the room and its players, its Final with a room too old for answers (then back with them after
 // the question: no answers block), and ⏹ Close the room….
@@ -545,7 +545,7 @@ try {
         const award = document.querySelector('.panel .award');
         return !!row.querySelector('[aria-label="Buzz order"]') && !!award && row.getBoundingClientRect().bottom <= award.getBoundingClientRect().top;
       }),
-    'the buzz order, who buzzed and ⏭ Skip are on the buzzers’ row, above the Amount row',
+    'the buzz order, who buzzed and ⏭ … passes are on the buzzers’ row, above the Amount row',
   );
 
   // Wrong: Player 2 is locked out, and Player 3, next in the buzz order, answers at once (the same opening: there's no
@@ -577,7 +577,7 @@ try {
   assert((await pressed())[0].includes('Player 3') && (await pressed()).length === 1, 'a phone buzzing meanwhile doesn’t take Player 3’s turn');
   // ⏭ Skip: Player 3 passes with no points taken; nobody's left in the order, so the buzzers open for the rest.
   const p3Before = (await playerRowsIn(page).locator('.score').allInnerTexts())[2];
-  await page.getByRole('button', { name: '⏭ Skip Player 3' }).click();
+  await page.getByRole('button', { name: '⏭ Player 3 passes' }).click();
   await stateIs((s, a) => s.phase === 'armed' && s.armId === a.armId + 1 && [...s.lockedOut].sort().join() === a.out, {
     armId: armed.armId,
     out: [seats[1].id, seats[2].id].sort().join(),
@@ -619,7 +619,7 @@ try {
   await stateIs((s) => s.phase === 'armed' && s.lockedOut.length === 0 && !s.answering);
   assert((await pressed()).length === 0 && (await queue.count()) === 0, '↺ Reset buzzers opens them for everyone again (Player 2 too) and clears the queue');
 
-  // A tie: the room picks nobody; 🎲 Roll for it sets the answering order.
+  // A tie: the room picks nobody; 🏁 Roll-off: who answers sets the answering order.
   const tieArm = (await state()).armId;
   await say({
     t: 'queue',
@@ -637,7 +637,7 @@ try {
   await shot('rb-3b-tie');
   assert(
     (await hostPanelIn(page).locator('[data-buzzrow] button.ring[data-box="rolltie"]').isVisible()) && (await flowIs(page, '👁 Reveal answer')),
-    'a tie: 🎲 Roll for it (O) is in the buzzers’ row, ringed; the blue button stays 👁 Reveal answer',
+    'a tie: 🏁 Roll-off: who answers (O) is in the buzzers’ row, ringed; the blue button stays 👁 Reveal answer',
   );
   await page.keyboard.press('o');
   await aud.getByText('Tie! Roll for it').waitFor();

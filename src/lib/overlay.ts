@@ -39,6 +39,7 @@ import {
 } from './tools';
 import { templateSegments, type WheelTemplate } from './wheeltemplates';
 import { sideIds, sidesOn } from './partner';
+import { whosUp } from './picker';
 
 type WheelOverlay = Extract<NonNullable<Live['overlay']>, { kind: 'wheel' }>;
 /** The main wheel on screen, or one spun together with it: both can be edited for the spin. */
@@ -246,22 +247,23 @@ export function spinFor(o: Overlay | null | undefined, session: Session): Id[] {
 }
 
 /**
- * Who a score card is for now: the host's choice once they made one, else who the spin was for, else the picker. A swap
- * is with one player.
+ * Who a score card is for now: the host's choice once they made one, else who the spin was for, else whoever's up (the
+ * picker; a board game's turn). A swap is with one player.
  */
-export function scoreDraft(live: Live, session: Session, card: ScoreCard): { targets: Id[]; source?: Id } {
+export function scoreDraft(live: Live, game: Game, session: Session, card: ScoreCard): { targets: Id[]; source?: Id } {
   const one = card.action.kind === 'swapScores';
   const d = live.scoreDrafts?.[card.key];
   if (d?.touched) return { targets: d.targets, ...(d.source ? { source: d.source } : {}) };
   const by = spinFor(toolOverlay(live), session);
-  const base = by.length ? by : session.currentPickerId ? [session.currentPickerId] : [];
+  const up = whosUp(game, session);
+  const base = by.length ? by : up ? [up] : [];
   return { targets: base.slice(0, one ? 1 : undefined) };
 }
 
 /** The host picks who a score card is for (`id` on or off), or who it steals from or swaps with (`source`). */
-export function draftPick(live: Live, session: Session, card: ScoreCard, id: Id, source = false): void {
+export function draftPick(live: Live, game: Game, session: Session, card: ScoreCard, id: Id, source = false): void {
   const one = card.action.kind === 'swapScores';
-  const d = scoreDraft(live, session, card);
+  const d = scoreDraft(live, game, session, card);
   const next: ScoreDraft = source
     ? // (The player stolen from, or swapped with, isn't one it's for.)
       { targets: d.targets.filter((x) => x !== id), source: id, touched: true }
@@ -277,8 +279,8 @@ export function draftPick(live: Live, session: Session, card: ScoreCard, id: Id,
 }
 
 /** What a score card would change now (player → points), and whether it can be given (who it's for, and from whom). */
-export function draftDeltas(live: Live, session: Session, card: ScoreCard): { deltas: Record<Id, number>; ready: boolean } {
-  const d = scoreDraft(live, session, card);
+export function draftDeltas(live: Live, game: Game, session: Session, card: ScoreCard): { deltas: Record<Id, number>; ready: boolean } {
+  const d = scoreDraft(live, game, session, card);
   const deltas = actionDeltas(session, card.action, d.targets, d.source, card.rollTotal);
   return { deltas, ready: d.targets.length > 0 && (!needsSource(card.action) || !!d.source) && Object.keys(deltas).length > 0 };
 }
@@ -293,8 +295,8 @@ export function applyScoreCard(game: Game, session: Session, live: Live, key: st
   const o = toolOverlay(live);
   const card = scoreCards(o).find((c) => c.key === key);
   if ((o?.kind !== 'wheel' && o?.kind !== 'dice') || !card || cardDone(o, session, key)) return null;
-  const d = scoreDraft(live, session, card);
-  if (!opts.skip && !draftDeltas(live, session, card).ready) return null;
+  const d = scoreDraft(live, game, session, card);
+  if (!opts.skip && !draftDeltas(live, game, session, card).ready) return null;
   if (live.scoreDrafts?.[key]) live.scoreDrafts = Object.fromEntries(Object.entries(live.scoreDrafts).filter(([k]) => k !== key));
   if (opts.skip) {
     o.cardsDone = { ...o.cardsDone, [key]: true };

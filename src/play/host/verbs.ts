@@ -4,6 +4,8 @@
  * Each has its key as the main button's key cap shows it (⏎ Enter, ⇧ Shift), where it has one. Words that depend on the
  * moment (a player's name, how many) are functions.
  */
+import type { Session } from '../../lib/model';
+
 export type Verb = {
   label: string;
   /** Its key cap: N, R, W, Esc, ⏎, ⇧N… */
@@ -123,7 +125,7 @@ export const VERBS = {
     key: '0',
     title: '0, or U once everyone has missed or while someone answers: nobody is locked out any more, and the buzzers open for everyone',
   },
-  rollForIt: { label: '🎲 Roll for it', key: 'O', title: 'The tied players roll: the order they roll in is the order they answer in' },
+  rollForIt: { label: '🏁 Roll-off: who answers', key: 'O', title: 'The tied players roll: the order they roll in is the order they answer in' },
 
   // ---------- Wheels and dice ----------
   spin: { label: '🎡 Spin!', key: 'W' },
@@ -171,7 +173,7 @@ export const VERBS = {
 
   // ---------- A tie at the end (its box; ↩ Back to results from the tiebreaker is FLOW's) ----------
   tiebreakerClue: { label: '❓ Tiebreaker clue' },
-  rollOff: { label: '🎲 Tiebreaker roll-off', key: 'O' },
+  rollOff: { label: '🏁 Roll-off for the win', key: 'O' },
   coWinners: { label: '🏆 Declare co-winners' },
 
   // ---------- Leaving a round: its question's answers ----------
@@ -192,3 +194,14 @@ export const VERBS = {
   prevTurn: { label: '◀ Previous turn', key: '⇧N', title: 'Shift+N: back to the turn before' },
   doneEditing: { label: '✓ Done editing', key: 'Esc', title: 'Esc: back to playing (the changes stay in this game)' },
 } as const satisfies Record<string, Verb | ((...args: never[]) => Verb)>;
+
+/**
+ * A roll-off's heading (its tool box, the stage menu): what it decides. 🏁 Roll-off for the win (a tie for first at the
+ * end), 🏁 Roll-off: who answers (a buzzer tie), else who's up: 🏁 Roll-off: who picks on a board, who goes first
+ * elsewhere (as its result says: "Ann picks first." / "Ann goes first.").
+ */
+export function rollOffHeading(purpose: 'first' | 'tiebreak' | 'buzz' | undefined, phase: Session['phase']): string {
+  if (purpose === 'tiebreak') return VERBS.rollOff.label;
+  if (purpose === 'buzz') return VERBS.rollForIt.label;
+  return phase === 'board' || phase === 'clue' ? '🏁 Roll-off: who picks' : '🏁 Roll-off: who goes first';
+}

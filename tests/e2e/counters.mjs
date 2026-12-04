@@ -478,7 +478,8 @@ try {
     counters(game);
     game.shops = [{ id: 'sh_market', name: 'Market', currency: 'f_tix', stock: [{ item: 'i_mario', price: 1, qty: null }] }];
   });
-  await toolsRowIn(page).getByLabel('Open a shop').selectOption({ label: 'Market' });
+  await toolsRowIn(page).getByRole('button', { name: '🛒 Shop… ▾' }).click();
+  await openMenu(page).getByRole('menuitem', { name: 'Market' }).click();
   await stageBoxIn(page).locator('[data-ware]').first().waitFor();
   {
     // The shop over the board stops above the score bar (as the Final's wagers do): the plates stay in sight, the

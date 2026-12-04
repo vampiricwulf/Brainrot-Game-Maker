@@ -54,17 +54,17 @@ describe('a player’s right-click menu', () => {
     expect(labels(playerMenu(host, 'b'))).toContain('☆ Clear the picker');
   });
 
-  it('the picker’s menu passes the pick on: ⏭ Pass to the next seat (Shift+P), under ☆ Clear the picker', () => {
+  it('the picker’s menu passes the pick on: ★ Next seat picks (Shift+P), under ☆ Clear the picker', () => {
     const { host, session, asked } = playing(() => newRound('Jeopardy!'));
     const withNext: PlayerMenuHost = { ...host, nextPicker: () => asked.push('next') };
     session.currentPickerId = 'c';
     const items = playerMenu(withNext, 'c');
-    expect(labels(items)).toEqual(['Cat', 'Select', '☆ Clear the picker', '⏭ Pass to Ann', '✎ Set the score…']);
-    expect(items.find((i) => 'label' in i && i.label === '⏭ Pass to Ann')).toMatchObject({ keys: 'Shift+P' });
-    click(items, '⏭ Pass to Ann');
+    expect(labels(items)).toEqual(['Cat', 'Select', '☆ Clear the picker', '★ Next seat picks (Ann)', '✎ Set the score…']);
+    expect(items.find((i) => 'label' in i && i.label === '★ Next seat picks (Ann)')).toMatchObject({ keys: 'Shift+P' });
+    click(items, '★ Next seat picks (Ann)');
     expect(asked).toEqual(['next']);
     // (Not on anyone else's menu.)
-    expect(labels(playerMenu(withNext, 'a'))).not.toContain('⏭ Pass to Bob');
+    expect(labels(playerMenu(withNext, 'a'))).not.toContain('★ Next seat picks (Bob)');
   });
 
   it('shows the keys that do the same: their number to select them, P then it for the picker', () => {
@@ -87,15 +87,15 @@ describe('a player’s right-click menu', () => {
       '🫥 Hide their avatar',
       '—',
       '✂ Split off (own party)',
-      '🗺️ Send to…',
+      '📍 Send Cat to…',
       '👥 Join Party 1',
       '👥 Their sheet',
     ]);
     // Cat's party is just her: splitting off does nothing more.
     expect(playerMenu(host, 'c').find((i) => 'label' in i && i.label.startsWith('✂'))).toMatchObject({ disabled: true });
     const ann = playerMenu(host, 'a');
-    expect(labels(ann).slice(8)).toEqual(['✂ Split off the 2 selected', '🗺️ Send the 2 selected to…', '👥 Join Party 2 (the 2 selected)', '👥 Their sheet']);
-    click(ann, /^🗺️/);
+    expect(labels(ann).slice(8)).toEqual(['✂ Split off the 2 selected', '📍 Send the 2 selected to…', '👥 Join Party 2 (the 2 selected)', '👥 Their sheet']);
+    click(ann, /^📍 Send/);
     click(ann, '👥 Their sheet');
     expect(asked).toEqual(['send a,b as the 2 selected', 'card a']);
     click(ann, /^👥/);
@@ -121,11 +121,17 @@ describe('a player’s right-click menu', () => {
       '📍 Send to Start',
       '👥 Their sheet',
     ]);
+    // (Its key is P then their number, as ★ Make the picker's on a board; none on the turn's own player, greyed.)
+    const turnLine = (m: MenuEntry[]) => m.find((i) => 'label' in i && i.label === '🎲 Make it their turn') as { keys?: string; disabled?: boolean };
+    expect(turnLine(items)).toMatchObject({ keys: 'P, 3' });
     click(items, '🎲 Make it their turn');
     click(items, '🌀 Send to Shadow Realm');
     const bs = session.boardgames![round.id];
     expect(bs.order[bs.turn]).toBe('c');
     expect(bs.positions.c).toEqual({ zone: 'shadow' });
+    expect(turnLine(playerMenu(host, 'c'))).toMatchObject({ disabled: true, keys: undefined });
+    // (A board game never writes the picker.)
+    expect(session.currentPickerId).toBeUndefined();
   });
 });
 

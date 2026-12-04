@@ -1,7 +1,30 @@
 // Who picks the next tile (Forge Phase 1): a board round's picker policy, the seat order, and who picks once a clue
 // closes. Pure functions over Game and Session, unit-tested in picker.test.ts; play asks here (nothing else decides).
 import type { MenuEntry } from './menustate.svelte';
-import type { Game, Id, PickerPolicy, Session } from './model';
+import { isBoardGame, type Game, type Id, type PickerPolicy, type Session } from './model';
+
+/** What "up" means in the round being played: the board's pick (the picker), or a board game's turn. */
+export type UpKind = 'pick' | 'turn';
+
+/** A board game's turn while one is played (phase `boardgame`), else the pick: every other round has the game's picker. */
+export function upKind(game: Game, session: Pick<Session, 'phase' | 'currentRound'>): UpKind {
+  return session.phase === 'boardgame' && isBoardGame(game.rounds[session.currentRound]) ? 'turn' : 'pick';
+}
+
+/**
+ * Who's up: the one player whose go it is now. In a board game, whose turn it is (its round's turn order); in every
+ * other round, the picker. Undefined when nobody is (no picker yet), or they left. One read over the two stores, which
+ * stay apart: buttons for "the picker", a wheel's score card, a shop's buyer, the lit plate and the phones' "Your turn!"
+ * all go by it.
+ */
+export function whosUp(game: Game, session: Pick<Session, 'phase' | 'currentRound' | 'players' | 'currentPickerId' | 'boardgames'>): Id | undefined {
+  let id: Id | undefined;
+  if (upKind(game, session) === 'turn') {
+    const bs = session.boardgames?.[game.rounds[session.currentRound]!.id];
+    id = bs?.order[bs.turn];
+  } else id = session.currentPickerId;
+  return id && session.players.some((p) => p.id === id) ? id : undefined;
+}
 
 /**
  * Round `roundIdx`'s picker policy: its own (a board's `picker`), else ⚖ Game rules' Who picks next (`settings.picker`),
@@ -33,8 +56,12 @@ export function nextInTurn(order: readonly Id[], current: Id | null | undefined)
   return order[(i + 1) % order.length];
 }
 
-/** A right answer takes the pick in round `roundIdx` ('award', and 'alternate', where the scorer picks). */
+/**
+ * A right answer takes the pick in round `roundIdx` ('award', and 'alternate', where the scorer picks). Never in a board
+ * game: its turn is whose go it is, and a hidden pick there would carry into the next board round.
+ */
 export function awardMovesPicker(game: Game, roundIdx: number): boolean {
+  if (isBoardGame(game.rounds[roundIdx])) return false;
   const p = pickerPolicy(game, roundIdx);
   return p === 'award' || p === 'alternate';
 }
@@ -83,18 +110,18 @@ export function pickerSays(game: Game, session: Pick<Session, 'players' | 'curre
 export interface PickerMenuHost {
   /** ★ Make them the picker. */
   make: (id: string) => void;
-  /** ⏭ The next seat picks (Shift+P). */
+  /** ★ The next seat picks (Shift+P). */
   next: () => void;
   /** ☆ Nobody picks (the picker's own line). Left out: that line is greyed. */
   clear?: () => void;
-  /** 🏁 Everyone rolls for it (O), where it can be used now. */
+  /** 🏁 Roll-off: who picks (O), where it can be used now. */
   roll?: () => void;
 }
 
 /**
  * The board's ★ picker chip's menu (the status line's "★ Ann picks"): ★ each player to make them the picker (P, their
- * number; the picker's own line clears it, where the host can), ⏭ Pass to the next seat (Shift+P, in every policy;
- * with nobody picking yet, ⏭ Start with the first seat), 🏁 Roll for it (O), and the round's rule as a note.
+ * number; the picker's own line clears it, where the host can), ★ Next seat picks (Bob) (Shift+P, in every policy;
+ * with nobody picking yet, ★ First seat picks (Ann)), 🏁 Roll-off: who picks (O), and the round's rule as a note.
  */
 export function pickerMenu(game: Game, session: Pick<Session, 'players' | 'currentRound' | 'currentPickerId'>, h: PickerMenuHost): MenuEntry[] {
   const next = session.players.find((p) => p.id === nextInTurn(turnOrderOf(session), session.currentPickerId));
@@ -118,13 +145,13 @@ export function pickerMenu(game: Game, session: Pick<Session, 'players' | 'curre
     { sep: true },
     {
       // (Nobody picks yet: there's nobody to pass from, so it starts with the first seat.)
-      label: !next ? '⏭ Pass to the next seat' : session.currentPickerId ? `⏭ Pass to ${next.name}` : `⏭ Start with ${next.name}`,
+      label: !next ? '★ Next seat picks' : session.currentPickerId ? `★ Next seat picks (${next.name})` : `★ First seat picks (${next.name})`,
       keys: 'Shift+P',
       disabled: !next || next.id === session.currentPickerId,
       hint: session.currentPickerId ? 'The seat after the picker picks (the last one wraps round to the first)' : 'Nobody picks yet: the first seat picks',
       onclick: h.next,
     },
-    ...(h.roll ? [{ label: '🏁 Roll for it', keys: 'O', hint: 'Everyone rolls a die: the highest picks', onclick: h.roll }] : []),
+    ...(h.roll ? [{ label: '🏁 Roll-off: who picks', keys: 'O', hint: 'Everyone rolls a die: the highest picks', onclick: h.roll }] : []),
     { sep: true },
     { heading: `Rule: ${PICKER_WORDS[policy].toLowerCase()} (${own ? 'this round' : '⚖ Game rules'})` },
   ];

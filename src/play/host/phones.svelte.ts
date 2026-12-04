@@ -304,7 +304,7 @@ export function createPhones(host: PhonesHost) {
   }
 
   /**
-   * A buzzer tie's 🎲 roll goes off the stage once the host acts on who answers (judged, ⏭ Skip, → Next in line): its
+   * A buzzer tie's 🎲 roll goes off the stage once the host acts on who answers (judged, ⏭ Ann passes, → Next in line): its
    * order is applied, and it would cover the question and who's answering now.
    */
   function dropBuzzRoll(armId: number): void {
@@ -314,7 +314,7 @@ export function createPhones(host: PhonesHost) {
     else if (o?.kind === 'scoreboard' && roll(o.under)) o.under = undefined;
   }
 
-  /** ⏭ Skip: the one answering passes, with no points taken (they can't buzz again on this clue). Not an undo step. */
+  /** ⏭ Ann passes: the one answering passes, with no points taken (they can't buzz again on this clue). Not an undo step. */
   function skipAnswering(): void {
     const b = app.live.buzz;
     if (!buzzing || !b?.answering) return;
@@ -322,7 +322,7 @@ export function createPhones(host: PhonesHost) {
     const who = playerName(session, b.answering);
     const next = passOn(b, b.answering);
     host.selected = next ? [next] : [];
-    toast(next ? `Skipped ${who}: ${playerName(session, next)} answers` : `Skipped ${who}: the buzzers are open for the rest`);
+    toast(next ? `${who} passes: ${playerName(session, next)} answers` : `${who} passes: the buzzers are open for the rest`);
   }
 
   /** → Next in line: they answer now, no new opening. Not an undo step (like a buzz). */
@@ -335,7 +335,7 @@ export function createPhones(host: PhonesHost) {
     playCue(app.live, game, 'buzz');
   }
 
-  /** 🎲 Roll for it: the tied players roll; the order they roll in is the order they answer in. */
+  /** 🏁 Roll-off: who answers: the tied players roll; the order they roll in is the order they answer in. */
   function rollTie(): void {
     if (tie.length < 2) return;
     startRollOff(app.live, session, tie, game.settings.rollOffDie || 20, 'buzz', buzz.armId);

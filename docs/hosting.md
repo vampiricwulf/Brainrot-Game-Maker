@@ -19,11 +19,11 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
   Start). In one window this screen is on stream, so 🔒 ones aren't listed there: set theirs in 💠 Tokens & stats ›
   🔒 Host-only starting values.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo changes on this screen.
-- Who picks first: once the board is up, the status line asks "★ Who picks first? 🏁 Roll for it · or ★ a player"
-  until someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the
-  picker**, or `P` then their number). After that it says who picks: "★ Maya picks · pick a tile" ("★ Maya picks (keeps
+- Who picks first: once the board is up, the status line asks "★ Who picks first? 🏁 Roll-off: who picks · or ★ a
+  player" until someone is the picker (**🏁 Roll-off: who picks**, `O`, rolls for everyone; right-click a player ›
+  **★ Make the picker**, click their plate, or `P` then their number). After that it says who picks: "★ Maya picks · pick a tile" ("★ Maya picks (keeps
   the pick)" with ⚖ Rules › Who picks next › The picker keeps the pick). The ★ words are a chip: click it to ★
-  another player, **⏭ Pass to** the next one (`Shift+P`, the last one wraps round to the first) or **🏁 Roll for it**;
+  another player, **★ Next seat picks** (`Shift+P`, the last one wraps round to the first) or **🏁 Roll-off: who picks**;
   it also says the rule. ⚖ Rules › **Who picks next** sets it for every board: whoever scores, the picker keeps
   it, in seat order (the first player picks first and the pick goes round the table after each clue, whoever got it),
   or whoever scores, else the next seat. A board can have its own, in the editor on its page under ⚖ This round's
@@ -163,7 +163,7 @@ A click on the stage does the blue button's step, or what the stage shows: spins
 Right-click (or `Shift+F10`, or a long press) for a menu.
 
 - **A player**, anywhere on the host screen: this moment's actions for them, then **★ Make the picker** (the picker's
-  has **⏭ Pass to** the next seat, `Shift+P`), **✎ Set the score…**, in a game with tokens or stats their sheet, tokens,
+  has **★ Next seat picks**, `Shift+P`; in a board game **🎲 Make it their turn**, `P` then their number), **✎ Set the score…**, in a game with tokens or stats their sheet, tokens,
   what they can spend, shop and **👥 Their sheet** (`I`, see [Tools](#tools)) and, last, **🗑 Remove player…**.
 - **A game's or an opponent's token** on its own score plate: **− 1**, **＋ 1**, **✎ Set…** and **Hide from the
   plates**.
@@ -171,7 +171,7 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
   **🖼️ Picture here…** and **📋 Paste a picture** (see [Pictures and text on the stage](#pictures-and-text-on-the-stage)).
   A tile's menu has them too.
 - **A tile or a board-game space**: its own lines first (▶ Open, ✓ Mark as played, ↩ Put back on the board; a space's
-  🗂 Open its card, 📍 Put … here), then the stage's menu, with ↶ Undo · ↷ Redo and ⬛ Be right back.
+  🗂 Open its card, ✎ Edit this space, 📍 Move … here), then the stage's menu, with ↶ Undo · ↷ Redo and ⬛ Be right back.
 - **A picture or text box you put on the stage**: edit, duplicate, lock, cover, delete.
 
 ## Playing a clue
@@ -367,7 +367,7 @@ they're already judged, their points change with it. `Ctrl+Z` undoes it.
 A tie for first isn't called a win on stream until you settle it in the tie box on the results screen:
 
 - **❓ Tiebreaker clue**: play a clue, then click the winner's 🏆 under **Who won?**
-- **🎲 Tiebreaker roll-off** (`O`): the roll-off's winner wins.
+- **🏁 Roll-off for the win** (`O`): the roll-off's winner wins.
 - **🏆 Declare co-winners**.
 
 If a score changes later into a new tie, the tie box opens again.
@@ -380,10 +380,12 @@ no editor, the start screen offers **View results** and **New game** instead.
 
 The tools row works at any time, in any round:
 
-- **🎲 Dice**
-- **🎡 Wheel**, including a built-in **Pick a player** wheel (**Pick a team** with phone buzzer teams). Several wheels can
-  spin at once.
-- **🏁 Roll-off**: who goes first (each player rolls a die; the highest picks)
+- **🎲 Dice** (`D` puts the last dice up ready, `D` again rolls them)
+- **🎡 Wheel**, including a built-in **Pick a player** wheel (**Pick a team** with phone buzzer teams), and
+  **📋 Ready-made wheel ▾** (a coin flip, yes or no…, spun as it is). Several wheels can spin at once (the wheel's
+  **＋ Spin another wheel too… ▾**).
+- **🏁 Roll-off**: who's up (each player rolls a die): on a board the highest picks (🏁 Roll-off: who picks), in a
+  board game it's their turn (🏁 Roll-off: who goes first)
 - **📊 Scoreboard** (`S`, no button): on screen, or off it again, with **📋 Copy standings** for chat
 - **🏅 Rank** (`Shift+Q`): placement points, for a debate, a drawing or any task judged by ranking. The Rank row takes
   the Amount row's place (the stage keeps its size), headed with what you're ranking: the open clue, else the round.
@@ -421,7 +423,7 @@ The tools row works at any time, in any round:
   another's; in an RPG round, drop it on the stage to leave it there. A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
   came with it ("✔ Ann +$200 · 🎟 +1": one pop per plate). One that changes during a clue says so at the foot of the
   stage.
-- **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
+- **🛒 Shop… ▾** (a game with shops; a menu of its shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
   selected player, else the round's own (the party's first, whose turn it is), else the picker. On a board it leaves
   the score plates in sight under it, the buyer's plate lit.
 - **A game's or an opponent's token** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for
@@ -475,7 +477,7 @@ server still says "You're answering!").
 - The fastest reaction wins, timed on each phone, so the usual delay of a phone's connection doesn't cost the buzz. A very
   slow one (more than about 0.4 s there and back) can still lose a close race.
 - Every buzz is listed in the panel, fastest first. A wrong answer locks that player out and the next one answers.
-  **⏭ Skip** passes them on with no points taken. When nobody is next and the buzzers open again for the rest, the stage
+  **⏭ Ann passes** passes them on with no points taken. When nobody is next and the buzzers open again for the rest, the stage
   says so: "🔔 Buzzers open" with each player, those who missed it struck through.
 - A phone gives a soft nudge (a short buzz and a quiet beep) when something comes for that player alone: their pick, their
   Daily Double, their turn in a board game, a wager or answer box opening, their verdict, everyone waiting on their wager.
@@ -489,7 +491,7 @@ server still says "You're answering!").
   passed (or missed it), it says **Everyone passed** and 👁 Reveal answer wears the ring (or ↺ Reset buzzers to let them
   all buzz again, after a hint, say), and a running countdown stops (`Ctrl+Z` brings it back). Every phone says **Everyone passed** too (a player can still take their pass back; ↺ Reset buzzers puts the phones back to BUZZ!). There's no Pass on ✍ clues, multiple choice, the Final, partner clues (unless 🤝 Make them normal clues is on tonight) or Daily Doubles, nor on a clue
   ticked **🚫 No Pass** in the editor.
-- Buzzes within 0.01 seconds are a tie: **🎲 Roll for it** (`O`), or pick a player yourself.
+- Buzzes within 0.01 seconds are a tie: **🏁 Roll-off: who answers** (`O`), or pick a player yourself.
 
 ### Teams
 
@@ -618,7 +620,8 @@ out until you take the cards back, deal a new one or end it, whatever round you'
 The host panel's RPG box has the parties, **🗺 Map** on stream, a movement pad, a minimap, and a line of the players'
 names (**🛒 Shop…** is on the tools row).
 
-- **Move the party** with the pad, the arrow keys, the numpad or `Alt`+arrows. The minimap expands to the full map
+- **Move the party** with the pad, the arrow keys, the numpad (NumLock off: with it on, its digits pick players) or
+  `Alt`+arrows. The minimap expands to the full map
   (`J`), where you can jump the party anywhere.
 - **The map on stream** (`V`) shows only what viewers know.
 - **Split and regroup** parties (`G` regroups everyone here).
@@ -650,16 +653,23 @@ drag is one undo step. `Esc` clears the selection.
 
 Each turn:
 
-1. **🎲 Roll** (`D`), or spin the movement wheel.
+1. **🎲 Roll** (`D`), or spin the movement wheel (`D` or `W`). With side dice up (a space's 🎲 Roll d6, or 🎲 Dice),
+   `D` rolls those, and the move waits until they're put away (`Esc` or **Next ▶**); a side wheel the same, with `W`.
 2. **▶ Move** (`Enter`, or click the landed dice). At a fork, click the way to go.
 3. Run the space's actions from the landing box.
 4. **Next turn ▶** (`N`), the blue button. It asks first if the turn isn't played yet.
 
-`Shift+N` goes back a turn. You can also:
+`Shift+N` goes back a turn. Who's up is whose turn it is (a board game has no picker): `P` then a number makes it
+that player's turn, `Shift+P` is **Next turn ▶** (as `N`), and `O` (or **🏁 Roll-off: who goes first** in the stage's
+right-click menu) rolls for it. The turn banner on the stage shows 🎲 for dice, 🎡 for a movement wheel and no sign for
+one space a turn. You can also:
 
 - Send players to any space with **📍 Send … to…**.
+- A race: when the board has one end space (a space with no way on), the first player to stand on it has won. The
+  status line says "🏁 Ann reached Finish", and **Next: … ▶** (or **🏆 Results ▶**) goes on without asking.
 - Change the turn order with **✎ Change** on the turn order line.
-- Edit the board while you play with **✎ Edit board** (`E`), and go back with **✓ Done editing** or `Esc`. Its gestures
+- Edit the board while you play with **✎ Edit board** (`E`; a space's right-click menu has **✎ Edit this space**, which
+  opens it with that space picked), and go back with **✓ Done editing** or `Esc`. Its gestures
   are the editor's: drag a space to move it, Shift+click to select several (drag one to move them all), Alt+drag from
   a space to another (or **🔗 Connect to…**) to connect them, and Ctrl+click or double-click the board to add a space.
   On a touch screen its box says it in taps: tap to pick, drag to move, **＋ Space** then a tap to add one, a long press

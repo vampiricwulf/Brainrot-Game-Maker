@@ -1006,7 +1006,7 @@ async function viewers() {
   const before = await plates();
 
   // 🏁 Roll-off (who goes first) for 12: everything on the stage, the result line's room kept from the start.
-  await host.getByRole('button', { name: '🏁 Roll-off' }).click();
+  await host.getByRole('button', { name: '🏁 Roll-off', exact: true }).click();
   await host.getByRole('button', { name: /^Roll for 12/ }).click();
   await aud.locator('.ov .title').waitFor();
   await aud.waitForTimeout(300);
@@ -1886,6 +1886,9 @@ async function tileTools() {
   await stage('.ov .wheel').waitFor();
   await host.keyboard.press('w');
   await host.locator('.tc .result').waitFor();
+  // (D puts the dice up ready in the wheel's place, D again rolls them.)
+  await host.keyboard.press('d');
+  await host.locator('.tc [data-step]', { hasText: 'Roll!' }).waitFor();
   await host.keyboard.press('d');
   // (Landed: the box's Roll again, greyed while they roll, can be pressed.)
   await host.locator('.tc [data-step]:not(:disabled)', { hasText: 'Roll again' }).waitFor();
@@ -1983,6 +1986,8 @@ async function tileTools() {
   await host.keyboard.press('Escape');
   await stage('.timer .num').waitFor();
   await timerAtMost(18);
+  await host.keyboard.press('d');
+  await host.locator('.tc [data-step]', { hasText: 'Roll!' }).waitFor();
   await host.keyboard.press('d');
   await host.locator('.tc .result').waitFor();
   assert((await stage('.slide-area').count()) === 1, 'dice rolled over a dice tile’s question leave the question on stream');

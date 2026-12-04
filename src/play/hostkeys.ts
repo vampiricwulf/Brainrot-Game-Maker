@@ -61,10 +61,13 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Enter / Shift+Enter',
         'What the green and red buttons (✔ Right / ＋ Give, ✘ Wrong / − Take) say: on one player at the clue’s value ✔ Right / ✘ Wrong, where the other one switches a verdict; otherwise ＋ Give / − Take on top',
       ],
-      ['P then 1 – 9', 'Make player N the current picker (on the board, the ★ chip’s menu on the status line ★s one too)'],
+      [
+        'P then 1 – 9',
+        'Make player N who’s up: the current picker (on the board, the ★ chip’s menu on the status line ★s one too), or in a board game 🎲 their turn',
+      ],
       [
         'Shift+P',
-        '⏭ Pass to the next seat: the seat after the picker picks (the last one wraps round to the first), in every round. On the board it’s in the ★ chip’s menu (“★ Maya picks” on the status line, with ★ another player, ☆ Clear on the picker’s own line, 🏁 Roll for it and the round’s Who picks next; with nobody picking yet it’s ⏭ Start with the first seat) and on the picker’s right-click menu',
+        '★ Next seat picks: the seat after the picker picks (the last one wraps round to the first), in every round but a board game (there it’s Next turn ▶). On the board it’s in the ★ chip’s menu (“★ Maya picks” on the status line, with ★ another player, ☆ Clear on the picker’s own line, 🏁 Roll-off: who picks and the round’s Who picks next; with nobody picking yet it’s ★ First seat picks) and on the picker’s right-click menu',
       ],
       [
         'Shift+Q',
@@ -87,7 +90,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'],
       [
         'Right-click a player',
-        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it on PARTNER UP! or a Daily Double…), then Select, ★ Make the picker (the picker’s: ⏭ Pass to the next seat, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their sheet (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
+        'Their menu: on the stage (avatar, piece, strip, score plate) or in the host panel (their score chip, their button in any box). This moment’s verbs for them first (✔ Right / ✘ Wrong in a clue, ★ picked it on PARTNER UP! or a Daily Double…), then Select, ★ Make the picker (the picker’s: ★ Next seat picks, Shift+P), ✎ Set the score…; in a game with tokens or stats 📺 Show their sheet (Shift+I), each of their tokens’ − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with shops) and 👥 Their sheet (I); ⛔ Kick from phone and 🗑 Remove player… last. In one window a 🔒 token has no − 1, ＋ 1 or ✎ Set… line there, and every one reads “▶ Spend or use 🔒 Token 1”, whether they hold one or not and whatever it does (it asks first), after the lines for the tokens viewers see. Shift+F10 on their button, or a long press, opens it too',
       ],
       [
         'Right-click the stage',
@@ -161,13 +164,22 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
   {
     title: 'Tools and media',
     keys: [
-      ['D', '🎲 Roll! (then ↻ Roll again): the dice on screen, or the last dice again (board games: the round’s own dice)'],
-      ['W', '🎡 Spin! (then ↻ Spin again): the wheel on screen, or open the first saved wheel (none saved: 🎡 Wheel makes a quick one)'],
+      [
+        'D',
+        '🎲 Roll! (then ↻ Roll again): the dice on screen; with none up the first D puts the last dice up ready, and D again rolls them (board games: the round’s own dice, or the side dice while they’re up)',
+      ],
+      [
+        'W',
+        '🎡 Spin! (then ↻ Spin again): the wheel on screen, or open the first saved wheel (none saved: 🎡 Wheel makes a quick one; a board game whose move is a wheel: spins it)',
+      ],
       [
         'N with a tool on screen',
         'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, 👁 Reveal answer, then Next ▶; any other tool, the scores or a sheet, Next ▶ puts it away. A score effect not given asks first',
       ],
-      ['O', '🏁 Roll-off: who goes first (on a tie for first at the end: the tied players roll for the win; in a buzzer tie: 🎲 Roll for it)'],
+      [
+        'O',
+        '🏁 Roll-off: who’s up, the highest wins: 🏁 Roll-off: who picks on a board, 🏁 Roll-off: who goes first in a board game (their turn); on a tie for first at the end 🏁 Roll-off for the win; in a buzzer tie 🏁 Roll-off: who answers',
+      ],
       ['S', '📊 Scoreboard on screen, or off it again'],
       [
         'I',
@@ -295,10 +307,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'U',
         'Open the buzzers (🔔 in the buzzers’ row: when they open on your key, after reading the clue; after a right answer, for the rest). While someone answers, or once everyone has missed, U resets them too, as 0 does. Not once the answer is up, nor on a partner clue but for its steal',
       ],
-      ['O in a buzzer tie', '🎲 Roll for it (in the buzzers’ row): the tied players roll, and the order they roll in is the order they answer in'],
+      ['O in a buzzer tie', '🏁 Roll-off: who answers (in the buzzers’ row): the tied players roll, and the order they roll in is the order they answer in'],
       [
         'Shift+Enter on the one answering',
-        'Wrong: they’re locked out of this clue and the next one who buzzed answers at once (⏭ Skip: the same, with no points taken); once nobody who buzzed is left, the buzzers open for the rest',
+        'Wrong: they’re locked out of this clue and the next one who buzzed answers at once (⏭ Ann passes: the same, with no points taken); once nobody who buzzed is left, the buzzers open for the rest',
       ],
     ],
   },
@@ -335,10 +347,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     keys: [
       ['N', 'Title card: start the round'],
       ['← ↑ → ↓', 'Move the party one screen that way (not while a video or sound is on screen: ← / → seek it then, so use the numpad or Alt+arrows)'],
-      ['Numpad 1–9 (not 5)', 'Move the party one screen that way (numpad 5 regroups)'],
+      ['Numpad 1–9 (not 5)', 'With NumLock off: move the party one screen that way (numpad 5 regroups); with it on, its digits pick players'],
       ['Alt+Q W E A D Z X C / Alt+arrows', 'Move the party (laptop keys)'],
       ['J', 'The full map: jump the party (or some players) to any screen'],
-      ['G', 'Regroup everyone here'],
+      ['G', '🚩 Regroup everyone here'],
       ['V', 'Show / hide the map on screen'],
       [
         'Drag on an empty spot',
@@ -360,7 +372,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
   {
     title: 'Board game',
     keys: [
-      ['D', 'Roll the round’s dice (or spin its wheel): the result fills in the steps'],
+      [
+        'D',
+        'Roll the round’s dice (or spin its wheel; W too): the result fills in the steps. With side dice up (a space’s roll, 🎲 Dice), D rolls those: the move waits until they’re put away',
+      ],
       [
         'Enter',
         'Move the steps, ▶ Move or ⤺ Move back for a minus count (on a one-space board, the only way on); a wrong count, Ctrl+Z puts it back. With a player selected and an amount typed, it gives them the points; with a space’s question up, it judges whoever answered, as on a clue',
@@ -369,6 +384,9 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'N / Shift+N',
         'Title card: start the round (N); then Next turn ▶ (asking first while the turn isn’t played: N again goes on) / the previous player’s turn',
       ],
+      ['P then 1 – 9', '🎲 Make it their turn (as a click on their name in the turn order, or their menu’s line)'],
+      ['Shift+P', 'Next turn ▶, as N (asking first while the turn isn’t played), while the blue button is Next turn ▶; else it says where N goes'],
+      ['O', '🏁 Roll-off: who goes first (also in the stage’s right-click menu): everyone rolls, the highest’s turn'],
       ['Alt+← / → on a name', 'Move them earlier / later in the turn order (✎ Change opens it; or drag the chip)'],
       [
         '← ↑ → ↓ on the board',

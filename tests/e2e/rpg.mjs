@@ -242,7 +242,8 @@ async function secretCard() {
     await closeCards();
     // A shop (🛒 Shop… on the tools row, in an RPG round too): the stage and the panel's shop box show the 🔒 ware as "🔒
     // Token 3" (numbered as on the cards), never by name, and buying it steps as "Ann buys a token".
-    await p.getByLabel('Open a shop').selectOption({ label: 'Market' });
+    await p.getByRole('button', { name: '🛒 Shop… ▾' }).click();
+    await openMenu(p).getByRole('menuitem', { name: 'Market' }).click();
     await stageBoxIn(p).locator('.shop').waitFor();
     const shopTc = p.locator('.tc', { hasText: 'Buyer:' });
     const shopStage = await stageBoxIn(p).locator('.shop').innerText();
@@ -684,6 +685,24 @@ async function bigWorld() {
   assert((await cues(aud)).includes('blocked'), '…with the Blocked sound');
   await host.keyboard.press('Numpad4');
   await host.waitForTimeout(400);
+  // NumLock on: the pad's digits pick players, as the row's do, and the party stays where it is. (Playwright's pad keys
+  // report NumLock off: this is the key event a keyboard sends with it on.)
+  {
+    const whereNow = await there();
+    const padDigit = () =>
+      host.evaluate(() =>
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '2', code: 'Numpad2', bubbles: true, cancelable: true, modifierNumLock: true })),
+      );
+    await padDigit();
+    await stageBoxIn(host).locator('.rpg .avatar.picked').first().waitFor({ timeout: 3000 });
+    await host.waitForTimeout(400);
+    assert(
+      (await there()) === whereNow && (await stageBoxIn(host).locator('.rpg .avatar.picked').count()) === 1,
+      `NumLock on: numpad 2 picks player 2, and the party doesn’t move (${await there()})`,
+    );
+    await padDigit();
+    await stageBoxIn(host).locator('.rpg .avatar.picked').first().waitFor({ state: 'detached', timeout: 3000 });
+  }
 
   // Four players with 10 hearts each: a count, so the gold stays on its card.
   const cards = await host.locator('.rpg .strip .card').evaluateAll((els) =>
@@ -1827,7 +1846,7 @@ try {
   await page.keyboard.press('Shift+F10');
   const rpgMenu = await menuLines(page);
   assert(
-    rpgMenu.includes('🗺️ Full map (jump anywhere) · J') && rpgMenu.includes('🤝 Regroup · G'),
+    rpgMenu.includes('🗺️ Full map (jump anywhere) · J') && rpgMenu.includes('🚩 Regroup · G'),
     `Shift+F10 on the stage: the round’s menu (${rpgMenu.join(' | ')})`,
   );
   await page.keyboard.press('Escape');
@@ -1925,7 +1944,7 @@ try {
     `its ✕ stays at the top right, on the title's line (✕ at ${Math.round(xb.x)},${Math.round(xb.y)}; title at y ${Math.round(tb.y)})`,
   );
   await full.getByRole('button', { name: 'Overworld · Screen B1' }).click();
-  await full.getByRole('button', { name: /^▶ Move Party here$/ }).click();
+  await full.getByRole('button', { name: /^📍 Move Party here$/ }).click();
   await page.waitForTimeout(200);
   assert((await where()).includes('Screen B1'), 'the full map jumps the party to the picked screen');
   await page.getByRole('button', { name: '⤢ Full map' }).click();
@@ -1941,13 +1960,13 @@ try {
   await page.keyboard.press('j');
   await full.waitFor();
   await full.getByRole('button', { name: 'Overworld · Screen B1' }).click();
-  const moveHere = full.getByRole('button', { name: /^▶ Move Party here$/ });
+  const moveHere = full.getByRole('button', { name: /^📍 Move Party here$/ });
   await moveHere.waitFor();
   const moveInSight = await moveHere.evaluate((b) => {
     const r = b.getBoundingClientRect();
     return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
   });
-  assert(moveInSight, 'one window at 1024×768 (the map over the panel under the stage): a picked screen’s ▶ Move Party here is in sight');
+  assert(moveInSight, 'one window at 1024×768 (the map over the panel under the stage): a picked screen’s 📍 Move Party here is in sight');
   await page.keyboard.press('Escape');
   await full.waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 1500, height: 1000 });
@@ -1955,7 +1974,8 @@ try {
   // Several wheels at once: the player wheel twice, spun together.
   await page.getByRole('button', { name: '🎡 Wheel' }).click();
   await page.getByRole('button', { name: '🎯 Pick a player', exact: true }).click();
-  await page.getByLabel('Spin another wheel too').selectOption({ label: '🎯 Pick a player' });
+  await page.getByRole('button', { name: '＋ Spin another wheel too… ▾' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '🎯 Pick a player' }).click();
   assert((await page.locator('.stage .many .cell').count()) === 2, 'a second wheel appears next to the first');
   if (process.env.SHOTS)
     await page.keyboard.press('j').then(async () => {
@@ -2279,7 +2299,8 @@ try {
   assert(true, 'Keep for next time copies it to the editor');
 
   // A shop from the Shop menu: buy, then sell back.
-  await page.getByLabel('Open a shop').selectOption({ index: 1 });
+  await page.getByRole('button', { name: '🛒 Shop… ▾' }).click();
+  await openMenu(page).getByRole('menuitem').first().click();
   await page.locator('.shop').waitFor();
   const shopTc = page.locator('.tc', { hasText: 'Buyer:' });
   // A right-click on a ware on the stage: 🛒 Buy for each player, then 📦 Change the stock… (asked in the shop's box).
@@ -2348,7 +2369,8 @@ try {
   await page.locator('.stage .shop').waitFor({ state: 'detached' });
   assert(true, '✕ Close shop closes it');
   // Moving the party on closes a shop left up on stream (Ctrl+Z takes the step back).
-  await page.getByLabel('Open a shop').selectOption({ index: 1 });
+  await page.getByRole('button', { name: '🛒 Shop… ▾' }).click();
+  await openMenu(page).getByRole('menuitem').first().click();
   await page.locator('.stage .shop').waitFor();
   await page.getByRole('button', { name: 'Go North', exact: true }).click();
   await page.locator('.rh .where', { hasText: / · Start$/ }).waitFor();

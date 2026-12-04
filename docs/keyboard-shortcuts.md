@@ -33,8 +33,8 @@ See [Hosting a game](hosting.md) for how the show runs.
 |---|---|
 | `1`–`9` | Select player 1–9 (on PARTNER UP!: who picked it, then the partner; in the Final's reveals: the spotlight) |
 | `0` | Select everyone or no one |
-| `P` then `1`–`9` | Make that player the picker |
-| `Shift+P` | ⏭ Pass to the next seat: the seat after the picker picks (the last wraps round to the first). On the board it's also in the menu of the ★ chip on the status line ("★ Maya picks"), with ★ another player and 🏁 Roll for it |
+| `P` then `1`–`9` | Make that player who's up: the picker (in a board game, their turn) |
+| `Shift+P` | ★ Next seat picks: the seat after the picker picks (the last wraps round to the first); in a board game, Next turn ▶. On the board it's also in the menu of the ★ chip on the status line ("★ Maya picks"), with ★ another player and 🏁 Roll-off: who picks |
 | `Shift+Q` | 🏅 Rank (on the tools row too): press the players' numbers best first (`=` ties with the one before), then `Enter` gives the placement points as one step |
 | `I` | 👥 Players, in every round; with each one's sheet (their tokens and stats) under their row (at the selected player's) in a game that has some, and in RPG and board-game rounds |
 | `Shift+I` | 📺 The selected player's sheet on screen (again: the next selected, then off) |
@@ -47,9 +47,9 @@ See [Hosting a game](hosting.md) for how the show runs.
 | Key | Action |
 |---|---|
 | `T` / `Shift+T` | Start or pause the countdown / 10 more seconds |
-| `D` | 🎲 Roll! (then ↻ Roll again): the dice on screen, or the last dice again (board games: the round's own dice) |
-| `W` | Wheel (on a partner clue: spin for a partner) |
-| `O` | 🏁 Roll-off (on a tie for first, or a buzzer tie) |
+| `D` | 🎲 Roll! (then ↻ Roll again): the dice on screen; with none up, the first `D` puts the last dice up ready and `D` again rolls them (board games: the round's own dice, or the side dice while they're up) |
+| `W` | Wheel (on a partner clue: spin for a partner; a board game whose move is a wheel: spins it) |
+| `O` | 🏁 Roll-off: who picks on a board, who goes first in a board game (on a tie for first at the end: 🏁 Roll-off for the win; in a buzzer tie: 🏁 Roll-off: who answers) |
 | `S` | 📊 Scoreboard on screen, or off it again (it has no button on the tools row), with 📋 Copy standings |
 
 ## Phone buzzers
@@ -97,11 +97,12 @@ screen):
 
 | Key | Action |
 |---|---|
-| Arrows, numpad or `Alt`+arrows (RPG) | Move the party |
+| Arrows, numpad (NumLock off) or `Alt`+arrows (RPG) | Move the party (with NumLock on, the numpad's digits pick players, as the number row's do) |
 | `J` (RPG) | Full map |
 | `V` (RPG) | Map on screen |
-| `G` (RPG) | Regroup everyone here |
-| `D`, then `Enter` (board game) | Roll, then move (▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back). With a player selected and an amount typed, `Enter` gives them the points |
+| `G` (RPG) | 🚩 Regroup everyone here |
+| `D`, then `Enter` (board game) | Roll, then move (with side dice up, `D` rolls those: the move waits until they're put away; ▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back). With a player selected and an amount typed, `Enter` gives them the points |
+| `P` then `1`–`9`, `Shift+P` (board game) | 🎲 Make it their turn; Next turn ▶ (as `N`) |
 | `E` (board game) | ✎ Edit board while you play |
 | Shift+click a space (✎ Edit board, and the editor) | Select several: drag one to move them all, `Delete` deletes them |
 | `Alt`+drag from a space (✎ Edit board, and the editor) | Connect it to the space you let go on (or 🔗 Connect to…) |
@@ -112,8 +113,8 @@ Right-click, `Shift+F10` or the menu key opens the menu of what you point at, or
 board-game space, or the stage. Each item shows its key. A tile's or a space's own lines come first, then the stage's
 (↶ Undo · ↷ Redo, ⬛ Be right back).
 
-- **A player**: this moment's actions for them first, then Select, ★ Make the picker (the picker's has ⏭ Pass to the
-  next seat, `Shift+P`), ✎ Set the score…. In a game with tokens or stats: 📺 Show their sheet (`Shift+I`), each of
+- **A player**: this moment's actions for them first, then Select, ★ Make the picker (the picker's has ★ Next seat
+  picks, `Shift+P`; in a board game 🎲 Make it their turn, `P` then their number), ✎ Set the score…. In a game with tokens or stats: 📺 Show their sheet (`Shift+I`), each of
   their tokens' − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with
   shops) and 👥 Their sheet (`I`). In one window a 🔒 token has no line there.
 - **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP): − 1, ＋ 1, ✎ Set… and Hide from the

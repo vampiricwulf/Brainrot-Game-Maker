@@ -4,6 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
+  openMenu,
   appFile,
   addClassicRounds,
   editorReady,
@@ -266,9 +267,13 @@ try {
       (await boardIn(aud).locator('.tile.host-mark, .tile[data-mark]').count()) === 0,
     `two windows: the host's board marks its Daily Double (${await marked.getAttribute('aria-label')}), the audience window's doesn't`,
   );
+  // D with no dice up puts them up ready (nothing rolls yet); D again rolls them.
+  await page.keyboard.press('d');
+  await page.locator('[data-tool-controls] [data-step]', { hasText: 'Roll!' }).waitFor();
+  assert(!(await aud.evaluate(() => window.__plays.some((s) => s.endsWith('#dice')))), 'D with no dice up puts them up ready: no roll yet');
   await page.keyboard.press('d');
   await aud.waitForFunction(() => window.__plays.some((s) => s.endsWith('#dice')));
-  assert(true, 'rolling dice rattles in the audience window');
+  assert(true, 'D again rolls them, and rolling dice rattles in the audience window');
   // (Esc waits for them to land.)
   await page.locator('[data-tool-controls] .result').waitFor();
   await page.keyboard.press('Escape');
@@ -313,10 +318,19 @@ try {
   await page.keyboard.press('Escape');
   // A ready-made wheel spins as it is, on the audience's screen.
   await page.getByRole('button', { name: '🎡 Wheel' }).click();
-  await page.getByLabel('Spin a ready-made wheel').selectOption({ label: '🪙 Coin flip' });
+  await page.getByRole('button', { name: '📋 Ready-made wheel ▾' }).click();
+  // (A menu: looking through it with the arrow keys puts nothing on stream.)
+  await openMenu(page).getByRole('menuitem', { name: '🪙 Coin flip' }).waitFor();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  assert(
+    !(await page.evaluate(() => !!document.querySelector('[data-tool-controls]')?.textContent?.includes('Coin flip'))),
+    'the ready-made wheels’ menu: the arrow keys put none on stream',
+  );
+  await openMenu(page).getByRole('menuitem', { name: '🪙 Coin flip' }).click();
   assert(
     await page.evaluate(() => !!document.querySelector('[data-tool-controls]')?.textContent?.includes('Coin flip')),
-    '🎡 Wheel › Spin a ready-made wheel… opens it (🪙 Coin flip)',
+    '🎡 Wheel › 📋 Ready-made wheel ▾ opens it (🪙 Coin flip)',
   );
   await page.keyboard.press('Escape');
   // 🗂 Pick a category: a slice for each category with clues left.
