@@ -26,8 +26,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The stage's right-click menu has **↷ Redo** (`Ctrl+Y`) beside ↶ Undo, on one line: "↶ Undo Ctrl+Z · ↷ Redo Ctrl+Y" (be11f8d3, 5e0f2b10).
 - **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game (c5684f00).
 - Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
-- 📱 A phone's line under the name says where the player stands all game, from the scores on stream: **Ann · $400 · 2nd of 6** ("tied for 1st of 3"); before the game starts it shows only the name and score (needs the buzzer server deployed again).
-- 📱 Once a player's ✍ or Final answer is in, their phone says whom it still waits on ("Waiting on Bob & Cat…"), as the Final's wagers do (needs the buzzer server deployed again).
+- 📱 A phone's line under the name says where the player stands all game, from the scores on stream: **Ann · $400 · 2nd of 6** ("tied for 1st of 3"); before the game starts it shows only the name and score (needs the buzzer server deployed again) (8b707db6).
+- 📱 Once a player's ✍ or Final answer is in, their phone says whom it still waits on ("Waiting on Bob & Cat…"), as the Final's wagers do (needs the buzzer server deployed again) (0e0cfc12).
 
 ### Changed
 
@@ -71,11 +71,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit (08846ec9).
 - A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨 (3595e060, 6c50cab3).
 - PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner"); ❔ Help's filter finds their row by the old words, a name in them (173640e5, 1a84df79).
-- 📱 A phone's place in the buzz queue now reads **You’re 2nd in line** (it said "You're 2nd", which read like a place in the game), and a 🏅 place **🥈 2nd place · +$3** (needs the buzzer server deployed again).
-- 📱 Phones say **your name** where they said "seat": **Pick your name**, **Every name is taken**, "The host freed your name", "Someone is already playing as that name", "A card went to you before this phone joined"; a lock reads **The host has locked the player list**. The note while the host is away is the same on the names screen and the buzzer, and a player's says "You’re still in" (needs the buzzer server deployed again).
-- 📱 On phones, **Your tokens** is now **Your sheet** ("Your team’s sheet" on a team), as the host's 👥 Their sheet. With no token of their own to sum up, the line under the name says what's in it ("Stats", "The game’s tokens"), never a 🔒 one; with nothing to name, the link stands alone instead of beside an empty line (needs the buzzer server deployed again).
-- 📱 A phone says a wager or answer is in with **📨 Sent** (and "📨 Al sent $300 for your team", "📨 Sent: B"), not ✔, which means right; after a dropped connection it reads "Sending again…" then 📨 Sent (needs the buzzer server deployed again).
-- 📱 A phone opened on a link to a game that's gone offers "Join another game", the same button every other end screen has (was "Enter another code") (needs the buzzer server deployed again).
+- 📱 A phone's place in the buzz queue now reads **You’re 2nd in line** (it said "You're 2nd", which read like a place in the game), and a 🏅 place **🥈 2nd place · +$3** (needs the buzzer server deployed again) (150ba241).
+- 📱 Phones say **your name** where they said "seat": **Pick your name**, **Every name is taken**, "The host freed your name", "Someone is already playing as that name", "A card went to you before this phone joined"; a lock reads **The host has locked the player list**. The note while the host is away is the same on the names screen and the buzzer, and a player's says "You’re still in" (needs the buzzer server deployed again) (06a1aa83).
+- 📱 On phones, **Your tokens** is now **Your sheet** ("Your team’s sheet" on a team), as the host's 👥 Their sheet. With no token of their own to sum up, the line under the name says what's in it ("Stats", "The game’s tokens"), never a 🔒 one; with nothing to name, the link stands alone instead of beside an empty line (needs the buzzer server deployed again) (2a6aa065).
+- 📱 A phone says a wager or answer is in with **📨 Sent** (and "📨 Al sent $300 for your team", "📨 Sent: B"), not ✔, which means right; after a dropped connection it reads "Sending again…" then 📨 Sent (needs the buzzer server deployed again) (767a7ba9, 8d8c8b55).
+- 📱 A phone opened on a link to a game that's gone offers "Join another game", the same button every other end screen has (was "Enter another code") (needs the buzzer server deployed again) (f086e31c).
 
 ### Fixed
 
@@ -92,9 +92,9 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - With the controls hidden in one window, a hint (such as N's "Round complete: click … to go on") pulses the **Show controls** pill instead of a toast nobody could see (b0086c77).
 - In a wide board font (such as Press Start 2P), the join code's corner badge on stream no longer spills over a slide's words: the corner kept for it is as wide as the badge, or it shows just the code (d84eaa7d).
 - Menu lines show a key only when that key does it right then, and the keys list matches. With a picture or a stage item picked, ▦ Done ▶ board shows no `Esc` (`Esc` puts the picture down first), and on a Daily Double's splash a player's number shows only on ★ … picked it, not on their Select too (2fcc1b01, 569ad0c7, 6423008b, e08f7332, fc14cbed, 6595d3de).
-- 📱 On an iPhone a new private 🤫 card now gives the soft beep, as a pick or a verdict does (it only vibrated, which an iPhone can't). Sending a card again (↻ Send again) still doesn't nudge (needs the buzzer server deployed again).
-- 📱 A Daily Double's wager box on a phone no longer says only the host sees it (the host panel is on stream in one window, and the wager goes on stream): it says **shown on stream with the question** when ⚖ Show the Daily Double wager is on, or **shown on stream if the host shows it** (needs the buzzer server deployed again).
-- 📱 A wager or answer sent just as a phone lost its connection is sent again by itself once it's back ("Sending again…"), instead of asking the player to send it again; not if someone else put a newer one in meanwhile, and if the round closed meanwhile the phone says it wasn't sent (needs the buzzer server deployed again).
+- 📱 On an iPhone a new private 🤫 card now gives the soft beep, as a pick or a verdict does (it only vibrated, which an iPhone can't). Sending a card again (↻ Send again) still doesn't nudge (needs the buzzer server deployed again) (006db0b8).
+- 📱 A Daily Double's wager box on a phone no longer says only the host sees it (the host panel is on stream in one window, and the wager goes on stream): it says **shown on stream with the question** when ⚖ Show the Daily Double wager is on, or **shown on stream if the host shows it** (needs the buzzer server deployed again) (13a13e50).
+- 📱 A wager or answer sent just as a phone lost its connection is sent again by itself once it's back ("Sending again…"), instead of asking the player to send it again; not if someone else put a newer one in meanwhile, and if the round closed meanwhile the phone says it wasn't sent (needs the buzzer server deployed again) (8d8c8b55).
 
 ## 2026-12-02
 
