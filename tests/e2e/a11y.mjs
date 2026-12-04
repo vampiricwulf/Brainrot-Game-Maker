@@ -129,7 +129,7 @@ try {
     'the ⋯ menu’s 📖 How to host opens the hosting guide in a new tab, and ℹ About links to it',
   );
   assert(
-    (await more.getAttribute('aria-label')).includes('Keyboard shortcuts, How to host (guide), About') &&
+    (await more.getAttribute('aria-label')).includes('Settings, Keys, How to host (guide), About') &&
       (await more.getAttribute('title')).includes('📖 How to host (guide), ℹ About'),
     '⋯’s name and tooltip list 📖 How to host (guide) with the rest of its menu',
   );
@@ -142,7 +142,7 @@ try {
   const help = page.getByRole('button', { name: /^Help:/ });
   await help.click();
   const helpText = (await page.getByRole('menu').innerText()).replace(/\s+/g, ' ');
-  const helpAt = ['Keyboard shortcuts', 'Keys during the game', 'Show all tips again', 'How to host (guide)', 'About'].map((w) => helpText.indexOf(w));
+  const helpAt = ['⌨ Keys', 'Keys during the game', 'Show all tips again', 'How to host (guide)', 'About'].map((w) => helpText.indexOf(w));
   assert(
     helpAt.every((n, i) => n >= 0 && (i === 0 || n > helpAt[i - 1])),
     `❔ Help lists the keys, the game's keys, the tips, the guide and ℹ About (${helpText})`,
@@ -197,7 +197,7 @@ try {
 
   // Every window has the same ✕ named Close.
   await more.click();
-  await page.getByRole('menuitem', { name: /Keyboard shortcuts/ }).click();
+  await page.getByRole('menuitem', { name: /⌨ Keys/ }).click();
   // (Named for the part shown: it switches to During the game below.)
   const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   assert(

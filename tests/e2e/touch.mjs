@@ -381,9 +381,9 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('.hint.drop').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: /^Help:/ }).click();
-    const menuKey = page.getByRole('menuitem', { name: /Keyboard shortcuts/ }).locator('kbd');
+    const menuKey = page.getByRole('menuitem', { name: /⌨ Keys/ }).locator('kbd');
     assert((await menuKey.count()) === 1 && !(await shows(menuKey)), 'a menu shows no keys on a touch screen');
-    await page.getByRole('menuitem', { name: /Keyboard shortcuts/ }).click();
+    await page.getByRole('menuitem', { name: /⌨ Keys/ }).click();
     const keys = page.getByRole('dialog', { name: 'Editor keyboard shortcuts' });
     await keys.waitFor();
     assert(await shows(keys.locator('td > kbd').first()), 'the keys window still lists the keys (a keyboard can be plugged in)');
@@ -583,7 +583,7 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('.hint.drop').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: /^Help:/ }).click();
-    assert(await shows(page.getByRole('menuitem', { name: /Keyboard shortcuts/ }).locator('kbd')), 'and its menus show their keys');
+    assert(await shows(page.getByRole('menuitem', { name: /⌨ Keys/ }).locator('kbd')), 'and its menus show their keys');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /Try a sample game/ }).click();
     await page.getByRole('button', { name: '▶ Play' }).click();

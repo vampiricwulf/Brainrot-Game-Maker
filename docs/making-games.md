@@ -161,7 +161,7 @@ card itself.
   items. `Shift+F10`, the menu key, or a row's **⋯** opens it too.
 - Common keys work on whatever is selected: `Delete`, `F2` (rename), `Ctrl+D` (duplicate), `Ctrl+C` / `Ctrl+V`.
 - **List** rows (tokens, stats, wheel slices…) have a ⋮⋮ drag handle, a **⋯** menu and a 🗑 to delete.
-- Press `?` (or **❔ Help › ⌨ Keyboard shortcuts**) to see every shortcut, for the editor and for hosting.
+- Press `?` (or **❔ Help › ⌨ Keys**) to see every shortcut, for the editor and for hosting.
 
 ## Colors
 

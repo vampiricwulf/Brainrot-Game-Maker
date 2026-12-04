@@ -105,6 +105,7 @@ describe('what moved lately', () => {
     expect(editor).toContain('📊 Change a stat → 💠 Give or take tokens');
     expect(editor).toContain('❓ Make them secret / 👁 Not secret → 🙈 Hide them in play / 👁 Not hidden');
     expect(editor).toContain('👁 Reveal an object / 🙈 Hide an object → 👁 Show to viewers / 🙈 Hide from viewers');
+    expect(editor).toContain('⌨ Keyboard shortcuts → ⌨ Keys');
     expect(renames()).toEqual(
       expect.arrayContaining([
         '🗂 Open their card → 👥 Their sheet',

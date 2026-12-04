@@ -700,7 +700,7 @@ try {
 
   // ---------- ⌨ Shortcuts ----------
   await page.getByRole('button', { name: /^More:/ }).click();
-  await page.getByRole('menuitem', { name: /Keyboard shortcuts/ }).click();
+  await page.getByRole('menuitem', { name: /⌨ Keys/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Editor keyboard shortcuts' });
   await sheet.waitFor();
   for (const area of ['Clue', 'Slide', 'Map (RPG)', 'Board game', 'Lists'])

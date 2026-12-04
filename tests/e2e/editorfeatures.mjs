@@ -696,7 +696,7 @@ try {
     !settingsHint.includes('Autosaves') && settingsHint.includes('the phone buzzer server'),
     `⋯ › ⚙ Settings says what’s in it in a browser (${settingsHint})`,
   );
-  await page.getByRole('menuitem', { name: /Keyboard shortcuts/ }).click();
+  await page.getByRole('menuitem', { name: /⌨ Keys/ }).click();
   {
     // After this update the Editor part starts with what moved, open: the menus' one order, the lists' ⋯, the new names.
     const moved = page.getByRole('dialog', { name: 'Editor keyboard shortcuts' }).locator('[data-what-moved]');

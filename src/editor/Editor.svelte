@@ -1232,7 +1232,7 @@
         onclick: () => (settings = true),
       },
       {
-        label: '⌨ Keyboard shortcuts',
+        label: '⌨ Keys',
         hint: "The editor's keys and mouse moves, and the host's during the game",
         keys: '?',
         onclick: () => (shortcuts = 'editor'),
@@ -1252,7 +1252,7 @@
   function helpMenu(e: MouseEvent): void {
     dropMenu(e, [
       {
-        label: '⌨ Keyboard shortcuts',
+        label: '⌨ Keys',
         hint: `The editor's keys and mouse moves, with a filter${movedNew('editor') ? ' · 🆕 What moved lately' : ''}`,
         keys: '?',
         onclick: () => (shortcuts = 'editor'),
@@ -1418,8 +1418,8 @@
         class="ghost help"
         onclick={helpMenu}
         aria-haspopup="menu"
-        aria-label="Help: Keyboard shortcuts, Keys during the game, Show all tips again, How to host (guide), About"
-        title="⌨ Keyboard shortcuts (?), 🎮 Keys during the game, 💡 Show all tips again, 📖 How to host (guide), ℹ About"
+        aria-label="Help: Keys, Keys during the game, Show all tips again, How to host (guide), About"
+        title="⌨ Keys (?), 🎮 Keys during the game, 💡 Show all tips again, 📖 How to host (guide), ℹ About"
         ><span aria-hidden="true">❔</span><span class="word">Help</span>{#if movedNew('editor')}<span class="newdot" data-moved-dot aria-hidden="true"
           ></span>{/if}</button
       >
@@ -1427,8 +1427,8 @@
         class="ghost more"
         onclick={moreMenu}
         aria-haspopup="menu"
-        aria-label="More: Export as a web page, Export JSON, Settings, Keyboard shortcuts, How to host (guide), About"
-        title={'⬇ Export as a web page, { } Export JSON, ⚙ Settings, ⌨ Keyboard shortcuts, 📖 How to host (guide), ℹ About'}>⋯</button
+        aria-label="More: Export as a web page, Export JSON, Settings, Keys, How to host (guide), About"
+        title={'⬇ Export as a web page, { } Export JSON, ⚙ Settings, ⌨ Keys, 📖 How to host (guide), ℹ About'}>⋯</button
       >
       <button
         class="primary play"
