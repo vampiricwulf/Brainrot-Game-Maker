@@ -80,6 +80,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 A phone opened on a link to a game that's gone offers "Join another game", the same button every other end screen has (was "Enter another code") (needs the buzzer server deployed again) (f086e31c).
 - 📱 The buzzer room now knows which phone page each phone runs, so older ones keep working through updates (needs the buzzer server deployed again).
 - A player's right-click menu: a token's name (on its − 1 · ＋ 1 · ✎ Set… line) opens that token's menu in the same place, with ▶ Spend 1, Wear, Give to… and 👁, so the ▶ Spend 1 lines for what they hold are gone from it (in one window the ▶ Spend or use 🔒 Token N lines stay). A game token's plate and the 🏦 chip use the same menu, with the same lines as before.
+- A player's phone shows every ruling the same way, in green or red with the points and tokens won: the Daily Double now shows "✔ Right! +$1,000" over "Your Daily Double", a partner clue each player's own share ("✔ Got it! +$200"), and the end of the game "You came 2nd of 6" (needs the buzzer server deployed again).
 
 ### Fixed
 

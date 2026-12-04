@@ -478,7 +478,9 @@ server still says "You're answering!").
   **⏭ Skip** passes them on with no points taken. When nobody is next and the buzzers open again for the rest, the stage
   says so: "🔔 Buzzers open" with each player, those who missed it struck through.
 - A phone gives a soft nudge (a short buzz and a quiet beep) when something comes for that player alone: their pick, their
-  Daily Double, their turn in a board game, a wager or answer box opening, their verdict, everyone waiting on their wager,
+  Daily Double, their turn in a board game, a wager or answer box opening, their result (once for each ruling: a late
+  change on the same ruling, such as a 🎟 added after the marking, changes the line without a second nudge), everyone
+  waiting on their wager,
   a private 🤫 card sent to them (an iPhone has no vibration, so the beep is what they notice).
 - **↺ Reset buzzers** (`0`) lets everyone buzz again (and forgets who passed). Once everyone has missed it, `U` does the
   same (the buzzers' row says "Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again"). `Ctrl+Z` puts the buzzers back as they
@@ -511,10 +513,13 @@ says whom the question still waits on ("Waiting on Cat…", names only), and the
 waiting on your wager". In a Final they type their answer too, and once their answer is in (there or on a ✍ clue, not
 multiple choice) their phone says whom the answers still wait on, the same way (only players with a phone: not one who answers out loud). Once you judge it in the reveals their phone says
 how it went ("✔ Right! +$1,200"). The same line, in green or red, shows on a ✍ clue's phones as you judge each answer,
-and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"); an Undo takes it off the
-phone again. After 🏅 Rank each placed player's phone says where they came ("🥈 2nd place · +$3"), off a clue too, until
-another tile opens. On that line and a buzz-in clue's, whatever changed on their score plate in the same step goes
-on the line too ("✔ Right! +$200 · 🎟 +1"), as the stream's pop says it.
+and on an ordinary buzz-in clue on the phone of the player you just marked ("✘ Wrong −$200"), on a Daily Double's
+phone once you mark it ("✔ Right! +$1,000" over "Your Daily Double"), and on a partner clue's phones, each with their
+own share ("✔ Got it! +$200"); an Undo takes it off the phone again. Every ruling shows the same way: the newest one
+for that player wins. After 🏅 Rank each placed player's phone says where they came ("🥈 2nd place · +$3"), off a clue
+too, until another tile opens. On every one of those lines, whatever changed on their score plate in the same step
+goes on the line too ("✔ Right! +$200 · 🎟 +1"), as the stream's pop says it. Once the game is over, a phone says
+where its player came out of everyone ("You came 2nd of 6").
 
 Once the answer is on screen (👁 Reveal answer, or the Final's answer and its reveals), every phone shows it under the
 question too ("Answer: What is the Nile?"), never before.

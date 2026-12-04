@@ -42,13 +42,14 @@ const watch = (p, name) => {
 };
 /**
  * The phone's status line comes to say `text`: on its button (the big line while nobody buzzes, the small one under the
- * player's name otherwise), or over the card that took the button's place.
+ * player's name or under this player's own result otherwise), or over the card that took the button's place (either
+ * line there too).
  */
 const says = (p, text) =>
   p
     .waitForFunction(
       (t) =>
-        ['buzz-big', 'buzz-small', 'card-status-big'].some(
+        ['buzz-big', 'buzz-small', 'card-status-big', 'card-status-small'].some(
           (id) => document.getElementById(id)?.textContent === t && !!document.getElementById(id)?.getClientRects().length,
         ),
       text,
@@ -341,6 +342,14 @@ try {
       last()?.status?.text === '✔ Got it! Player 2 +$400 · Player 1 +$200' &&
       !last().status.seats,
     'judged: every phone says “✔ Got it! Player 2 +$400 · Player 1 +$200”',
+  );
+  // Each of the two has their own result too, over it (or over the guess): how the pair did, with their own share.
+  assert(
+    (await says(bob, '✔ Got it! +\u2060$400')) &&
+      (await bob.locator('#card-status.right').count()) === 1 &&
+      (await says(ann, '✔ Got it! +\u2060$200')) &&
+      (await says(ann, 'Your guess: “Shrek-ish”')),
+    'and each one’s own, in green: “✔ Got it! +$400” on the describer’s phone (over its card), “✔ Got it! +$200” over the guess',
   );
   assert(last()?.cards?.length === 1 && last().answers?.open === false, 'the card stays out after judging, and the guess box is locked');
   await host.keyboard.press('r');

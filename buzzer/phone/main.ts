@@ -68,6 +68,10 @@ import {
   verdictClass,
   verdictLine,
   waitingLine,
+  resultKey,
+  ddResultLine,
+  notInLine,
+  placeLines,
 } from './lines';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -665,11 +669,12 @@ function onMessage(m: RoomToPhone): void {
       resendHeld(view);
       resendPending(view);
       // The answers just locked over words typed and not sent: they go now, marked (the room takes them a moment after
-      // the lock). Not once the host has judged this seat: it keeps what it was judged on. Marked 'lock' even after the
+      // the lock). Not once the host has judged this seat (`closed`; `verdict` from a room or host from before): it keeps
+      // what it was judged on. Marked 'lock' even after the
       // clock ran out: what went at time's up is 'time', and these are the words as they are now (typed on since, or
       // never sent then), so "when time ran out" would say they were in at 0 when they weren't.
       const now = view.answer;
-      if (was?.open && was.mine && now && now.id === was.id && !now.open && !now.verdict) sendUnsent(now, 'lock');
+      if (was?.open && was.mine && now && now.id === was.id && !now.open && !(now.closed || now.verdict)) sendUnsent(now, 'lock');
       break;
     }
     case 'waiting':
@@ -1780,6 +1785,11 @@ function renderBuzz(v: PhoneView): void {
   $('answer-form').hidden = !ansUp;
   // Teams: you is your team; member is the name this phone joined it as.
   const team = !!v.teams;
+  /**
+   * This seat's latest result (PhoneView.result), whatever was ruled on: a buzz-in clue, a ✍ one, a Daily Double, the
+   * Final, a partner clue's part, a 🏅 place. Not for one who had their go on another team (it's this team's).
+   */
+  const r = v.result && !you.out ? v.result : null;
   // Private cards: in the buzzer's place while nobody buzzes, the status line above them; above a box when one is up.
   const cards = v.cards?.list ?? [];
   const late = v.cards?.late ?? 0;
@@ -1860,13 +1870,11 @@ function renderBuzz(v: PhoneView): void {
         wager: boxUp ? wager!.id : '',
         answer: ansUp ? ans!.id : '',
         last: wager?.last ? wager.id : '',
-        // (Not by the arm: the buzzers opening again for the others after a miss is the same verdict. Nor by what changed
-        // on the plate with it, which may come a moment after the verdict: the same verdict, its line just longer.)
-        verdict:
-          v.verdict && !you.out
-            ? `${v.clue?.caption ?? ''} ${v.clue?.text ?? ''} ${v.verdict.right} ${v.verdict.delta} ${v.verdict.place ?? ''} ${v.verdict.key ?? ''}`
-            : '',
-        judged: ans?.verdict ? `${ans.id} ${ans.verdict.right} ${ans.verdict.delta}` : '',
+        // (This seat's result, whatever was ruled on: by which ruling and how it went. Not by the arm: the buzzers opening
+        // again for the others after a miss is the same result. Nor by what changed on the plate with it, which may come
+        // a moment after it: the same result, its line just longer. A judged Daily Double's own line turns new with it:
+        // still one nudge.)
+        result: resultKey(r),
       },
       paused,
     ) || fresh.length > 0;
@@ -1896,13 +1904,13 @@ function renderBuzz(v: PhoneView): void {
   let whole = false;
   /** Teams: a teammate's buzz holds your team's place (not yours). */
   const mate = team && !!mine?.by && !mine.byYou ? mine.by : null;
-  /** Not answering this round (a Final this seat sits out): what's on is over the question already. */
-  const notIn = team ? 'Your team isn’t in this one' : 'You’re not in this one';
+  /** Not answering this round (a Final this seat sits out, the tiebreaker it isn't tied in). */
+  const notIn = notInLine(team);
   /**
-   * This seat's latest result: how the host judged it on the open buzz-in clue ("✘ Wrong −$200"), green or red, or where
-   * 🏅 Rank placed it ("🥈 2nd place · +$3"): not for one who had their go on another team (it's this team's).
+   * This seat's latest result as its two parts: green or red ("✘ Wrong −$200", "✔ Got it! +$200"), or where 🏅 Rank
+   * placed it ("🥈 2nd place · +$3"), gold for 1st.
    */
-  const judged = v.verdict && !you.out ? ([verdictClass(v.verdict), verdictLine(v.verdict, sym)] as const) : null;
+  const judged = r ? ([verdictClass(r), verdictLine(r, sym)] as const) : null;
   /** Passing on this clue (an ordinary buzz-in one): the room's, until a press of Pass is in. */
   const pass = v.pass;
   if (passSent && (!pass || pass.id !== passSent.id || !!pass.passed === passSent.on)) {
@@ -1917,7 +1925,7 @@ function renderBuzz(v: PhoneView): void {
     // A partner clue's guess, locked (judged, or the answer is up): how it went, over what this seat sent. Each for
     // themselves, this seat's own verdict ("✔ Right! +$400"), green or red, over it.
     greyed = v.phase === 'lobby';
-    const own = judged && !v.verdict?.place ? judged : null;
+    const own = judged && !r?.place ? judged : null;
     // (A guess typed and not sent that went by itself says so, short: under the status, the words still show.)
     [cls, big, small] = [
       own ? own[0] : 'off',
@@ -1941,10 +1949,10 @@ function renderBuzz(v: PhoneView): void {
     const whose = team ? 'Your team’s' : 'Yours';
     const owner = !ans.auto ? whose : staked ? autoSentLine(ans.auto, { short: whose }) : autoSentLine(ans.auto);
     // Judged (a ✍ clue once the host judges it, the Final in its reveals): how it went over it ("✔ Right! +$1,200"),
-    // green or red.
+    // green or red; a 🏅 place given after it is the newer, so it's that.
     [cls, big, small] = [
-      ans.verdict ? (ans.verdict.right ? 'right' : 'wrong') : 'off',
-      ans.verdict ? verdictLine(ans.verdict, sym) : 'Answers locked',
+      judged ? judged[0] : 'off',
+      judged ? judged[1] : 'Answers locked',
       staked + (ans.text ? `${owner}: ${picked ?? `“${foldLines(ans.text)}”`}` : ans.hidden ? 'The host has it (not shown on this phone)' : 'None sent'),
     ];
   } else if (wager?.kind === 'dd' && wager.mine && !wager.open) {
@@ -1978,16 +1986,20 @@ function renderBuzz(v: PhoneView): void {
     // (Gold for 1st, a shared 1st too.)
     cls = v.final.place === 1 ? 'won' : 'off';
     whole = true;
-  } else if (v.phase === 'lobby' && judged && !v.verdict?.place && v.status) {
-    // A partner clue played each for themselves: this seat judged ("✔ Right! +$400"), green or red, over how it went
-    // (or what's on while the others race on). Greyed: nobody buzzes on it.
+  } else if (judged && r?.kind === 'dd') {
+    // This seat's Daily Double, judged: how it went ("✔ Right! +$1,000"), green or red, over whose it was.
+    [cls, big, small] = [...judged, ddResultLine(team)];
+  } else if (v.phase === 'lobby' && judged && !r?.place && v.status) {
+    // A partner clue: this seat judged, green or red, over how it went: each for themselves a racer's own ("✔ Right!
+    // +$400"), or what's on while the others race on; a fixed part's own share of the pair's ("✔ Got it! +$200").
+    // Greyed: nobody buzzes on it.
     [cls, big, small] = [...judged, v.status];
     greyed = !!v.statusOff;
   } else if (v.phase === 'lobby' && v.statusOff && v.status) {
     // Nobody buzzes (a partner clue): greyed, with who plays which part as the big line and what's going on under it.
     [cls, big, small] = ['off', v.status, v.statusSub ?? ''];
     greyed = true;
-  } else if (v.phase === 'lobby' && judged && v.verdict?.place) {
+  } else if (v.phase === 'lobby' && judged && r?.place) {
     // Where 🏅 Rank placed this seat ("🥈 2nd place · +$3"), off a clue too, until another tile opens: what's on under it,
     // their own pick too ("Your pick! Tell the host which clue"), so the one who picks next still learns their place.
     [cls, big, small] = [...judged, (v.statusSub && !q ? `${v.status ?? ''} ${v.statusSub}`.trim() : v.status) || 'Wait for the next clue'];
@@ -2067,8 +2079,9 @@ function renderBuzz(v: PhoneView): void {
   } else if (mine?.outcome === 'pending' && v.phase === 'armed') {
     [cls, big, small] = ['off', '…', 'Buzzed! Checking who was first'];
   } else if (you.lockedOut) {
-    // (Out: on another team for this clue; the one they're on now hasn't answered.)
-    [cls, big, small] = [...(judged ?? (['off', 'Wait'] as const)), hadGoLine(team, !!you.out, !!pass?.all)];
+    // (Out: on another team for this clue; the one they're on now hasn't answered. Not in this question at all, a
+    // tiebreaker's untied player: says so, rather than that they had their go.)
+    [cls, big, small] = [...(judged ?? (['off', 'Wait'] as const)), you.notIn ? notIn : hadGoLine(team, !!you.out, !!pass?.all)];
   } else if (left > 0) {
     [cls, big, small] = ['locked', 'Too early', `You buzzed before it lit up · wait ${left}s`];
     spoken = 'Wait a moment before buzzing again';
@@ -2085,8 +2098,8 @@ function renderBuzz(v: PhoneView): void {
   // host's status line between clues (none: no line).
   const [cardBig, cardSmall] = !cardsUp ? ['', ''] : plain ? [v.status ?? '', v.statusSub ?? ''] : [big, small];
   $('card-status').hidden = !cardBig;
-  // (The Final's verdict in its colour there too.)
-  $('card-status').className = cardsUp && (cls === 'right' || cls === 'wrong') ? cls : '';
+  // (A result in its colour there too: green or red, gold for a 1st place.)
+  $('card-status').className = cardsUp && (cls === 'right' || cls === 'wrong' || cls === 'won') ? cls : '';
   $('card-status-big').textContent = cardBig;
   $('card-status-small').textContent = cardSmall;
   // A wager or answer that couldn't go again after a dropped connection: said, while its round is on.
@@ -2984,12 +2997,9 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
   }
 }
 
-/** The game is over: "You came 1st" / "with $700 🎉" (teams: your team; a tie says so). */
+/** The game is over: "You came 1st of 6" / "with $700 🎉" (teams: your team; a tie says so). */
 function placeLine(v: PhoneView): { big: string; small: string } {
-  const f = v.final!;
-  const who = v.teams ? 'Your team' : 'You';
-  const big = f.tied ? `${who} tied for ${ordinal(f.place)}` : `${who} came ${ordinal(f.place)}`;
-  return { big, small: `with ${money(v.you!.score, v.currency ?? '')}${f.place === 1 ? ' 🎉' : ''}` };
+  return placeLines(v.final!, !!v.teams, money(v.you!.score, v.currency ?? ''));
 }
 
 /** 0.04 s */

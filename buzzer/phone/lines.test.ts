@@ -20,6 +20,10 @@ import {
   verdictClass,
   verdictLine as line,
   waitingLine,
+  resultKey,
+  ddResultLine,
+  notInLine,
+  placeLines,
 } from './lines';
 
 describe('money', () => {
@@ -74,6 +78,44 @@ describe('verdictLine: the Final’s verdict on a phone', () => {
     expect(verdictClass({ place: 1, delta: 5 })).toBe('won');
     expect(verdictClass({ place: 2, delta: 3 })).toBe('right');
     expect(verdictClass({ place: 5, delta: 0 })).toBe('off');
+  });
+});
+
+describe('a seat’s result on its phone (PhoneView.result), every kind of ruling', () => {
+  const say = (v: Parameters<typeof line>[0], sym = '$') => line(v, sym).replace(/⁠/g, '');
+
+  it('a partner clue’s part: how the pair did, with its own share', () => {
+    expect(say({ kind: 'partner', right: true, delta: 200 })).toBe('✔ Got it! +$200');
+    expect(say({ kind: 'partner', right: false, delta: -200 })).toBe('✘ Missed −$200');
+    expect(say({ kind: 'partner', right: true, delta: 0, extra: ['🎟 +1'] })).toBe('✔ Got it! · 🎟 +1');
+    expect(verdictClass({ kind: 'partner', right: false, delta: 0 })).toBe('wrong');
+    // (Every other kind as a verdict: a Daily Double, ✍, the Final, buzz-in.)
+    for (const kind of ['dd', 'typed', 'final', 'buzz']) expect(say({ kind, right: true, delta: 1000, extra: ['🎟 +1'] })).toBe('✔ Right! +$1,000 · 🎟 +1');
+    expect(say({ kind: 'place', place: 2, delta: 3 })).toBe('🥈 2nd place · +$3');
+  });
+
+  it('the nudge goes by which ruling and how it went, never by what changed on the plate', () => {
+    const r = { kind: 'dd', key: 'b1', right: true, delta: 1000 };
+    expect(resultKey(r)).toBe(resultKey({ ...r, extra: ['🎟 +1'] }));
+    expect(resultKey(r)).not.toBe(resultKey({ ...r, key: 'b2' }));
+    expect(resultKey(r)).not.toBe(resultKey({ ...r, right: false, delta: -1000 }));
+    expect(resultKey({ kind: 'place', key: 'r1', delta: 3, place: 2 })).not.toBe(resultKey({ kind: 'place', key: 'r1', delta: 3, place: 1 }));
+    expect(resultKey(null)).toBe('');
+  });
+
+  it('the small lines: a judged Daily Double, a seat not in this one', () => {
+    expect(ddResultLine(false)).toBe('Your Daily Double');
+    expect(ddResultLine(true)).toBe('Your team’s Daily Double');
+    expect(notInLine(false)).toBe('You’re not in this one');
+    expect(notInLine(true)).toBe('Your team isn’t in this one');
+  });
+
+  it('where a seat came at the end, among how many', () => {
+    expect(placeLines({ place: 2, of: 6 }, false, '$700')).toEqual({ big: 'You came 2nd of 6', small: 'with $700' });
+    expect(placeLines({ place: 1, of: 3 }, true, '$900')).toEqual({ big: 'Your team came 1st of 3', small: 'with $900 🎉' });
+    expect(placeLines({ place: 1, tied: true, of: 3 }, false, '$900').big).toBe('You tied for 1st of 3');
+    // (A room from before says no `of`.)
+    expect(placeLines({ place: 2 }, false, '$700').big).toBe('You came 2nd');
   });
 });
 

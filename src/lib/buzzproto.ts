@@ -22,10 +22,9 @@ export const BUZZ_PROTOCOL = 1;
 /**
  * The phone page's own version, sent with a join or a request to join (PhoneMsg `page`), so the room knows what each
  * phone can read. Bump it when the page needs a field an older page can't read: the room keeps giving an older page
- * the fields it reads. Pages from before send none: read as 1. It becomes 2 in the commit where the page reads
- * `result`, never before.
+ * the fields it reads. Pages from before send none: read as 1. 2: the page reads `result` (PhoneView.result).
  */
-export const PHONE_PAGE = 1;
+export const PHONE_PAGE = 2;
 /** The highest page number the room takes (a phone saying more is read as 1). */
 export const PHONE_PAGE_MAX = 99;
 

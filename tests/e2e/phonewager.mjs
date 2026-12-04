@@ -363,9 +363,12 @@ try {
   await ann.locator('#me').getByText('Player 1 · $700').waitFor();
   // Judged: the phones say how it went (the question still up), not “Wager locked” or “is answering”.
   await small(bo).getByText('Player 1 got the Daily Double').waitFor();
+  await big(ann)
+    .getByText(/^✔ Right! \+\u2060?\$700$/)
+    .waitFor();
   assert(
-    (await small(ann).innerText()) === 'You got it!' && (await big(ann).innerText()) === 'Player 1',
-    `judged: her phone says “You got it!”, the others “Player 1 got the Daily Double” (${await small(ann).innerText()})`,
+    (await small(ann).innerText()) === 'Your Daily Double' && (await ann.locator('#buzz.right').count()) === 1,
+    `judged: her phone says “✔ Right! +$700” in green over “Your Daily Double”, the others “Player 1 got the Daily Double” (${await small(ann).innerText()})`,
   );
   await host.keyboard.press('Escape');
 

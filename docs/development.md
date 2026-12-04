@@ -175,6 +175,16 @@ which every file imports, points Chromium at `tests/e2e/fonts.conf` (this machin
 
 Unit tests sit next to the code they test (`*.test.ts`).
 
+The app, the buzzer server and the phone page are three versions that can each be older than the others: a host runs
+an older app, a self-hosted server isn't deployed again, a phone keeps a page open from before a deploy. So a new
+phone field follows the same pattern (`buzzer/README.md` lists each one): the room names a feature in
+`welcome.features` (`ROOM_FEATURES` in `src/lib/buzzproto.ts`), and the app sends the new field only to a room that
+lists it, while it keeps sending the old field to every room until the old one is retired; the room's `phoneView`
+works the new field out from the old ones when a host doesn't send it; and a phone page says its `PHONE_PAGE` with
+each `join`, so the room can keep giving an older page the fields it reads (bump `PHONE_PAGE` when the page starts
+reading a new field). Add a unit test in `buzzer/src/room.test.ts` for each pair: an old host with a new room, and an
+old page with a new room.
+
 Code is formatted with [Prettier](https://prettier.io/) (and prettier-plugin-svelte for the components): run
 `npm run format` before you commit, and `npm run format:check` says whether anything is left (`npm run gate` runs it;
 CI runs the same check without its cache). Prettier now and then lays out a long call chain (`a.locator(…).evaluateAll(…)`) differently on a second

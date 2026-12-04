@@ -1001,7 +1001,18 @@ try {
   await press(ann);
   await sleep(400);
   assert((await big(ann).innerText()) === 'Dee got it', 'a right answer: "Dee got it" / "You got it!", and a press then is no early buzz');
-  setState({ phase: 'lobby', clue: null, done: null });
+  // A host that sends results: hers, in green, in place of "You got it!" (which stays only for a host from before).
+  setState({ results: { d: { kind: 'buzz', key: 'r-dee', right: true, delta: 400 } } });
+  await big(dee)
+    .getByText(/^✔ Right! \+\u2060?\$400$/)
+    .waitFor();
+  assert(
+    (await dee.locator('#buzz.right').count()) === 1 &&
+      (await small(dee).innerText()) === 'Wait for the next clue' &&
+      (await big(ann).innerText()) === 'Dee got it',
+    'with results: "✔ Right! +$400" in green on hers, over "Wait for the next clue"; "Dee got it" on the others',
+  );
+  setState({ phase: 'lobby', clue: null, done: null, results: undefined });
 
   // On a short phone with a long clue up, "Not you?" opens its question below the screen: the page goes down to it.
   await dee.setViewportSize({ width: 360, height: 640 });
@@ -1307,6 +1318,31 @@ try {
   assert((await nudges(cat)) === 0, 'Cat’s phone, with no card, doesn’t nudge');
   setState({ cards: null });
   await ann.locator('.card[data-card="nudge-card:1"]').waitFor({ state: 'detached' });
+  // Her Daily Double judged: her result and her own line come together, one nudge; what changed on her plate a moment
+  // later lengthens the line with none.
+  const ddWon = { kind: 'dd', key: 'dd-ann', right: true, delta: 1000 };
+  setState({ status: { text: 'Ann got the Daily Double', seats: ['a'], seatsText: 'You got it!' }, results: { a: ddWon } });
+  await big(ann)
+    .getByText(/^✔ Right! \+\u2060?\$1,000$/)
+    .waitFor();
+  assert(
+    (await small(ann).innerText()) === 'Your Daily Double' &&
+      (await ann.locator('#buzz.right').count()) === 1 &&
+      (await big(cat).innerText()) !== '✔ Right! +$1,000',
+    'her Daily Double judged: "✔ Right! +$1,000" in green over "Your Daily Double" (not "You got it!" small under her name)',
+  );
+  assert(
+    await until(async () => (await big(cat).innerText()) === 'Cat' && (await small(cat).innerText()) === 'Ann got the Daily Double'),
+    'Cat’s phone has only the public line: “Ann got the Daily Double” under her name',
+  );
+  await nudged(8, 'her Daily Double’s result: one nudge, not two with her own line');
+  setState({ results: { a: { ...ddWon, extra: ['🎟 +1'] } } });
+  await big(ann)
+    .getByText(/🎟 \+1$/)
+    .waitFor();
+  await nudged(8, 'what changed on her plate, a moment later: the line longer, no second nudge');
+  setState({ status: null, results: undefined });
+  await big(ann).getByText('Ann', { exact: true }).waitFor();
 
   // The browser says the phone went offline (out of Wi-Fi range): "Reconnecting…" covers the buzzer at once, not after
   // half a minute of unanswered pings; online again, it's back in its seat.
@@ -1600,17 +1636,18 @@ try {
   await small(ann).getByText('Wait for the next clue').waitFor();
   assert(true, 'the room carries on for everyone else');
 
-  // Game over: each phone says where it came.
+  // Game over: each phone says where it came, among how many.
   setState({ over: true, currency: '$', scores: { a: 700, b: 400, c: 0, d: 100, j: 50 }, status: { text: 'Game over: thanks for playing!' } });
-  await big(ann).getByText('You came 1st').waitFor();
-  assert((await small(ann).innerText()) === 'with $700 🎉', `game over: "You came 1st / with $700 🎉" (${await small(ann).innerText()})`);
-  await big(dee).getByText('You came 3rd').waitFor();
-  assert(true, 'and the others their own place ("You came 3rd")');
+  const of = hs.seats.length;
+  await big(ann).getByText(`You came 1st of ${of}`, { exact: true }).waitFor();
+  assert((await small(ann).innerText()) === 'with $700 🎉', `game over: "You came 1st of ${of} / with $700 🎉" (${await small(ann).innerText()})`);
+  await big(dee).getByText(`You came 3rd of ${of}`, { exact: true }).waitFor();
+  assert(true, `and the others their own place ("You came 3rd of ${of}")`);
   // A tie for first the tiebreaker settled: its winner came 1st, the one it beat 2nd (not "You tied for 1st" on both).
   setState({ scores: { a: 700, b: 400, c: 0, d: 700, j: 50 }, winner: 'd' });
-  await big(dee).getByText('You came 1st').waitFor();
-  await big(ann).getByText('You came 2nd').waitFor();
-  assert(true, 'a tie for first settled by a tiebreaker: "You came 1st" for its winner, "You came 2nd" for the other');
+  await big(dee).getByText(`You came 1st of ${of}`, { exact: true }).waitFor();
+  await big(ann).getByText(`You came 2nd of ${of}`, { exact: true }).waitFor();
+  assert(true, `a tie for first settled by a tiebreaker: "You came 1st of ${of}" for its winner, "You came 2nd of ${of}" for the other`);
   setState({ scores: { a: 700, b: 400, c: 0, d: 100, j: 50 }, winner: undefined });
   await big(ann).getByText('You came 1st').waitFor();
   await big(dee).getByText('You came 3rd').waitFor();
@@ -1624,18 +1661,18 @@ try {
 
   // The host closes the room.
   host.send({ t: 'close' });
-  await ann.locator('main').getByText('You came 1st with $700 🎉').waitFor();
-  await dee.locator('main').getByText('You came 3rd with $100').waitFor();
-  assert(true, 'closed at the end, the place stays up ("You came 1st with $700 🎉")');
+  await ann.locator('main').getByText(`You came 1st of ${of} with $700 🎉`).waitFor();
+  await dee.locator('main').getByText(`You came 3rd of ${of} with $100`).waitFor();
+  assert(true, `closed at the end, the place stays up ("You came 1st of ${of} with $700 🎉")`);
   // On the laptop, the notice takes the keys: Space (pressed to buzz a moment ago) leaves the place up; Enter takes
   // "Join another game".
-  await jo.locator('main').getByText('You came 4th with $50').waitFor();
+  await jo.locator('main').getByText(`You came 4th of ${of} with $50`).waitFor();
   await jo.waitForFunction(() => document.activeElement?.id === 'msg-title');
   await jo.keyboard.press('Space');
   await sleep(300);
   assert(
     (await jo.locator('#msg-title').isVisible()) && new URL(jo.url()).pathname === `/${room.code}`,
-    'on a laptop, Space leaves "You came 4th with $50" up (not "Join another game")',
+    `on a laptop, Space leaves "You came 4th of ${of} with $50" up (not "Join another game")`,
   );
   await jo.keyboard.press('Enter');
   await jo.getByLabel('Room code').waitFor();

@@ -1579,14 +1579,27 @@ there.
      (and forgets the passes a Reset ended, even after its Undo). The room works out everyone passed from its list too
      (`PhonePass.all`) and every phone says "Everyone passed" (a passed one "· take the pass back to buzz", one out of the
      clue "· everyone else passed"), never what comes next: the host may reset the buzzers and give a hint.
-     On any ordinary buzz-in clue a judged player's phone says how it went from the moment the host judges it, in green
-     or red (`HostState.verdicts`, each phone its own seat's only: "✔ Right! +$400" where it said "You got it!",
-     "✘ Wrong −$200" over "You've had your go on this one"), with the points that mark gave or took; an Undo takes it
-     away. `HostState.verdicts` is each seat's latest result (buzz.ts `seatResults`): that verdict, or where the round's
-     latest 🏅 Rank placed it (`place`, no `right`), given since the last tile opened, so a ranking off a clue reaches
-     the phones too and stays until another tile opens: "🥈 2nd place · +$3" between clues, gold for 1st. Either one carries
-     what changed on that seat's plate in the same step (not yet a ✍ clue's or the Final's verdict) (`extra`, the stream pop's words, from what viewers see:
-     "✔ Right! +$200 · 🎟 +1"). Optional fields: an older room drops a place (it wants `right`) and the extra.
+     **Your result**: every ruling on a seat reaches its phone the same way, as the big line in green or red (gold for a
+     1st place), each phone its own seat's only, with the points and what changed on its plate in the same step, as the
+     stream's pop says it (`extra`: "✔ Right! +$200 · 🎟 +1", from what viewers see), and one soft nudge. The host builds
+     it in one place (buzz.ts `seatResults`, `HostState.results`, a room listing `'results'`), and it reaches the phone
+     no earlier than the stream shows it: an ordinary buzz-in clue's verdict as it's judged ("✔ Right! +$400" where it
+     said "You got it!", "✘ Wrong −$200" over "You've had your go on this one"); a ✍ clue's as each seat is judged (its
+     answer closes then); a Daily Double's player's once judged, over "Your Daily Double"; a partner clue's fixed parts
+     (the giver and the guesser, the sides, a race's picker) once it's judged, how the pair did with their own share
+     ("✔ Got it! +$200" / "✘ Missed −$200"), each-for-themselves racers as on a buzz-in clue; the Final's player as the
+     reveals show each; and where the round's latest 🏅 Rank placed it (`place`), given since the last tile opened, so a
+     ranking off a clue reaches the phones too and stays until another tile opens ("🥈 2nd place · +$3" between clues,
+     gold for 1st). The latest of them wins (by the time of its deciding score event: the last mark, never a sum), an
+     Undo takes it away and Redo brings it back with the same key, so it nudges once per ruling (never again for a plate
+     change arriving a moment later). Nothing for a seat not playing (a Final it sits out, one out of the game, a team
+     member who had their go on another team), nor for manual ± points, a reveal of a token or the tiebreaker. The public
+     news stays the status line's ("Ann got the Daily Double", "Ann got it", "✔ Got it! Bob +$400 · Ann +$200").
+     Older parts keep working for a release: the host still sends the old fields too (`HostState.verdicts`, buzz-in and
+     🏅 only, buzz.ts `legacyVerdicts`; an answer seat's `verdict`; the Daily Double's "You got it!" / "Not this time"),
+     and a room without `'results'` gets only those (its phones as before). A room given no `results` (an app from
+     before) works the result out from those old fields; a phone page from before (`page` 1, PHONE_PAGE) still gets them
+     and reads them as before. When the game is over each phone says where it came among how many ("You came 2nd of 6").
    - *Daily Double*: DD splash, then a wager input for the chosen player (up to max(score, the game's wager floor, $2,000 by default); Ignore the limit, unticked on each Daily Double, takes any wager), then the question.
      On the question, the stage's top-left badge says "Ann · Daily Double" (the name a chip filled with their color,
      its text in textOn()), and the wager once the host presses the status line's Show wager, or as the question opens

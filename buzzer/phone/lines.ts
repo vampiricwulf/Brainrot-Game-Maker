@@ -26,13 +26,17 @@ export function hostAwayLine(ms: number, seated = true): string {
   return `The host has been away ${away}. ${seated ? 'You’re still in: this' : 'This'} page picks up by itself when they’re back.`;
 }
 
-/** A seat's latest result as a phone gets it (PhoneView.verdict): judged right or wrong, or 🏅 placed. */
-type Result = { right?: boolean; delta: number; place?: number; extra?: string[] };
+/**
+ * A seat's latest result as a phone gets it (PhoneView.result): judged right or wrong, or 🏅 placed; `kind`, what was
+ * ruled on (a partner clue's part reads "Got it" / "Missed"); `key`, which ruling.
+ */
+type Result = { right?: boolean; delta: number; place?: number; extra?: string[]; kind?: string; key?: string };
 
 /**
- * This seat's latest result, once the stream shows it: "✔ Right! +$1,200", "✘ Wrong −$2,000" (no amount for 0), or where
- * 🏅 Rank placed it, "🥈 2nd place · +$3" ("4th place" with no points); then what changed on its plate in the same step, as the
- * stream's pop says it: "✔ Right! +$200 · 🎟 +1". (A word joiner keeps the sign on the amount's line.)
+ * This seat's latest result, once the stream shows it: "✔ Right! +$1,200", "✘ Wrong −$2,000" (no amount for 0); a
+ * partner clue's part, how the pair did with its own share, "✔ Got it! +$200", "✘ Missed −$200"; or where 🏅 Rank
+ * placed it, "🥈 2nd place · +$3" ("4th place" with no points); then what changed on its plate in the same step, as
+ * the stream's pop says it: "✔ Right! +$200 · 🎟 +1". (A word joiner keeps the sign on the amount's line.)
  */
 export function verdictLine(v: Result, sym: string): string {
   const more = v.extra?.length ? ` · ${v.extra.join(' · ')}` : '';
@@ -50,10 +54,39 @@ export function verdictClass(v: Result): 'right' | 'wrong' | 'won' | 'off' {
   return v.right ? 'right' : 'wrong';
 }
 
-/** A verdict's words and points: "✔ Right! +$1,200", "✘ Wrong −$2,000" (no amount for 0). */
+/**
+ * A verdict's words and points: "✔ Right! +$1,200", "✘ Wrong −$2,000" (no amount for 0); a partner part's "✔ Got it!"
+ * / "✘ Missed".
+ */
 function verdictWords(v: Result, sym: string): string {
   const amount = v.delta ? ` ${v.delta > 0 ? '+' : '−'}\u2060${money(Math.abs(v.delta), sym)}` : '';
-  return `${v.right ? '✔ Right!' : '✘ Wrong'}${amount}`;
+  const words = v.kind === 'partner' ? (v.right ? '✔ Got it!' : '✘ Missed') : v.right ? '✔ Right!' : '✘ Wrong';
+  return `${words}${amount}`;
+}
+
+/**
+ * What the soft nudge goes by for a result: which ruling (its key: a ranking placing the seat the same again is news),
+ * and how it went. Never what changed on the plate (it may come a moment later: the same result, its line just longer)
+ * or the buzzers' opening (open again for the others after a miss: the same result). None: ''.
+ */
+export function resultKey(r: Result | null | undefined): string {
+  return r ? `${r.key ?? ''} ${r.right ?? ''} ${r.delta} ${r.place ?? ''}` : '';
+}
+
+/** The small line under a judged Daily Double's result. */
+export const ddResultLine = (team: boolean): string => (team ? 'Your team’s Daily Double' : 'Your Daily Double');
+
+/** The small line for a seat not answering this one (a Final it sits out, the tiebreaker it isn't tied in). */
+export const notInLine = (team: boolean): string => (team ? 'Your team isn’t in this one' : 'You’re not in this one');
+
+/**
+ * Where a seat came once the game is over (PhoneView.final): "You came 2nd of 6" / "with $700" ("🎉" for 1st), a tie
+ * "You tied for 1st of 3"; teams, "Your team". Without `of` (a room from before), "You came 2nd".
+ */
+export function placeLines(f: { place: number; tied?: boolean; of?: number }, team: boolean, score: string): { big: string; small: string } {
+  const who = team ? 'Your team' : 'You';
+  const where = `${ordinal(f.place)}${f.of ? ` of ${f.of}` : ''}`;
+  return { big: f.tied ? `${who} tied for ${where}` : `${who} came ${where}`, small: `with ${score}${f.place === 1 ? ' 🎉' : ''}` };
 }
 
 /** What a phone knows of passing on the clue (PhoneView.pass), and whether its seat is a team. */

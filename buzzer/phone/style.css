@@ -1420,6 +1420,9 @@ html:has(#s-buzz:not([hidden])) {
 #card-status.wrong #card-status-big {
   color: var(--bad);
 }
+#card-status.won #card-status-big {
+  color: var(--gold);
+}
 #card-list {
   display: flex;
   flex-direction: column;

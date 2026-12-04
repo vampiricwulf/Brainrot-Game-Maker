@@ -65,6 +65,12 @@ but a buzz could be lost. Some fixes are in the server itself, so they reach pho
 changelog says so on their line): for example, an older server drops empty token lists, so a phone's **Your sheet**
 can vanish from everyone's phone when the only player holding a token drops out or spends it.
 
+Phones and the app keep working across a deploy in either order. Each phone page tells the room which version it is,
+so a phone still showing the page from before keeps getting what it reads until it reloads; and an app newer than the
+server sends the older fields too, so phones on an older server still show each result. A phone shows a newer feature
+(for example one result line for every ruling, the Daily Double's "✔ Right! +$1,000") only once the server is
+deployed again.
+
 ## Let GitHub publish it for you
 
 If you keep your own copy (a fork) of this repository on GitHub, every push to `main` can publish the server. Add two
