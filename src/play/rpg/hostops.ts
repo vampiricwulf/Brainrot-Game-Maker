@@ -795,7 +795,7 @@ export function objectMenu(
     edit,
     run,
     oneWindow = false,
-    alias,
+    alias: given,
     cardOpen = false,
   }: {
     open: () => void;
@@ -813,6 +813,8 @@ export function objectMenu(
   const { st, el } = found;
   const name = objectName(el);
   const shown = audienceSees(found.seen, el, st.objects[elId]);
+  // (One window: what the panel calls it, whoever asks for its menu: the stage's card or blur of it too.)
+  const alias = given ?? (oneWindow ? hiddenNames(st, found.screen, found.seen).get(elId) : undefined);
   const masked = oneWindow && !shown && !!alias;
   const acts = run && !masked ? objectActs(game, session, elId, run, run.selected.length ? run.selected : null, oneWindow) : [];
   const press = (a: ObjectAct) => () => {

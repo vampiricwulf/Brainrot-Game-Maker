@@ -455,6 +455,15 @@ describe('objects and token piles on the RPG stage', () => {
       removed: () => {},
     });
     expect(lines(menu)).toEqual(['🙈 Hidden object 1', '🗂 Open its card', '—', '👁 Show to viewers', '—', '🗑 Remove']);
+    // (Asked for with no alias, as the stage's card or blur of it is: the same, never its name.)
+    const fromStage = objectMenu(game, session, trap.id, {
+      run: { live: newLive(), selected: [] },
+      oneWindow: true,
+      edit: () => {},
+      open: () => {},
+      removed: () => {},
+    });
+    expect(lines(fromStage)).toEqual(lines(menu));
     // (Two windows: viewers don't see the menu.)
     expect(
       lines(objectMenu(game, session, trap.id, { oneWindow: false, alias: '🙈 Hidden object 1', edit: () => {}, open: () => {}, removed: () => {} })),
