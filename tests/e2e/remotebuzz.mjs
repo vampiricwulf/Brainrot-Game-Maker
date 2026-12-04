@@ -1157,11 +1157,11 @@ try {
     `📺 Show the join code covers the stream with “📱 Join on your phone”, a QR code, the code and the link (${(await coverJoin.innerText()).replace(/\s+/g, ' ')})`,
   );
   // (The corner's tick is 📺 On stream's own setting: the same one in ⚖ Rules.)
-  const corner = pop.getByLabel('Join code on stream: in a corner');
-  assert(await corner.isChecked(), 'the pop-up has “Join code on stream: ☐ in a corner”, ticked as 📺 On stream has it');
-  await corner.uncheck();
-  assert(!(await corner.isChecked()) && (await coverJoin.count()) === 1, 'untick it: the code the host asked for stays on the cover');
-  await corner.check();
+  const cornerTick = pop.getByLabel('Join code on stream: in a corner');
+  assert(await cornerTick.isChecked(), 'the pop-up has “Join code on stream: ☐ in a corner”, ticked as 📺 On stream has it');
+  await cornerTick.uncheck();
+  assert(!(await cornerTick.isChecked()) && (await coverJoin.count()) === 1, 'untick it: the code the host asked for stays on the cover');
+  await cornerTick.check();
   // Seats locked while it's up: nobody new can join, so the code comes off (the cover stays).
   await pop.getByLabel(/Lock seats/).check();
   await toastsIn(page, { hasText: 'Joining closed: the code is off the cover' }).waitFor();

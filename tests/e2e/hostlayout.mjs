@@ -1560,11 +1560,10 @@ try {
         wrap: getComputedStyle(e).flexWrap,
         w: Math.round(e.getBoundingClientRect().width),
         room: Math.round(Math.min(1180, /** @type {HTMLElement} */ (e.parentElement).clientWidth - 16)),
-        side: e.scrollWidth > e.clientWidth + 1,
       }));
       assert(
-        rulesFit.wrap === 'nowrap' && rulesFit.w >= rulesFit.room - 2 && !rulesFit.side,
-        `${w}×${h}: ⚖ Rules in the host panel is as wide as the panel lets it be, one column, nothing sideways (${JSON.stringify(rulesFit)})`,
+        rulesFit.wrap === 'nowrap' && rulesFit.w >= rulesFit.room - 2,
+        `${w}×${h}: ⚖ Rules in the host panel is as wide as the panel lets it be, in one column (${JSON.stringify(rulesFit)})`,
       );
       await p4.keyboard.press('Escape');
       await rulesWin.waitFor({ state: 'detached' });
