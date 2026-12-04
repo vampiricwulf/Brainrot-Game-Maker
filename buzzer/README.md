@@ -24,9 +24,9 @@ room, plus the phone page it serves. It is not part of the app's single-file bui
 - **The room owns the race**: while armed, the seat that reacted fastest wins (see Fair timing). It moves to
   "answering" itself (so a second buzz can never also win), tells the host (rank 1), and keeps every later buzz of
   that opening in a queue, fastest first, which it sends the host whenever it changes (for "→ Next in line"). Each
-  phone is told its place ("You're 2nd — 0.12 s behind Ann"). Buzzes within `TIE_MS` (10 ms) of the fastest are a tie:
-  the room picks nobody and the host decides, by hand or by a roll (`rollOrder` in its state sets the tied players'
-  order). Settled by hand, the other tied phones' `result` has `tied` (added later): no time behind to say. To open
+  phone is told its place ("You’re 2nd in line", with "0.12 s behind Ann" under it). Buzzes within `TIE_MS` (10 ms)
+  of the fastest are a tie: the room picks nobody and the host decides, by hand or by a roll (`rollOrder` in its state
+  sets the tied players' order). Settled by hand, the other tied phones' `result` has `tied` (added later): no time behind to say. To open
   the buzzers again (after a wrong answer too) the host sends a new `armId`; the host's own pick (`answering`) always
   wins over the room's.
 - **Phones only see their own view**: phase, clue text (up to 1,000 characters, cut with “…”), who is answering, their
