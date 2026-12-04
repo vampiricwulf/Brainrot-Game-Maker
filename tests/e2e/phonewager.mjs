@@ -443,8 +443,8 @@ try {
   await form(bo).waitFor();
   assert(true, 'a player ticked out sees “You sit this one out” on their phone (ticked back in, the box is back)');
   await sendWager(ann, 1234);
-  await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 ✔ $1,234 from phone' }).waitFor();
-  assert((await box('Player 1').inputValue()) === '1234', 'Player 1’s wager comes in from their phone: “📱 ✔”, in their box');
+  await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 📨 $1,234 from phone' }).waitFor();
+  assert((await box('Player 1').inputValue()) === '1234', 'Player 1’s wager comes in from their phone: “📱 📨”, in their box');
   // Over Player 2's max ($2,000 at $0): refused on the phone.
   await sendWager(bo, 2222);
   await bo
@@ -453,7 +453,7 @@ try {
     .waitFor();
   assert((await box('Player 2').inputValue()) === '', 'over the max: refused on the phone, nothing reaches the host');
   await sendWager(bo, 1999);
-  await row('Player 2').locator('[data-phone-wager]', { hasText: '📱 ✔ $1,999 from phone' }).waitFor();
+  await row('Player 2').locator('[data-phone-wager]', { hasText: '📱 📨 $1,999 from phone' }).waitFor();
   const [inW, rowsH2] = [await tagW('Player 1'), await rows.evaluate((e) => e.getBoundingClientRect().height)];
   assert(
     Math.abs(inW - waitW) < 0.5 && Math.abs(rowsH2 - rowsH) < 0.5,
@@ -469,7 +469,7 @@ try {
   // A change of mind before the host locks: the host's box follows, as a named step. Its name leaves the amounts out (a
   // step keeps its name: with the audience window closed, viewers would see ↶ Undo's toast and the 📜 Log).
   await sendWager(ann, 1300);
-  await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 ✔ $1,300 from phone' }).waitFor();
+  await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 📨 $1,300 from phone' }).waitFor();
   const undo = await host.getByRole('button', { name: '↶ Undo' }).getAttribute('title');
   assert(
     undo.startsWith('Undo: Player 1’s wager (from their phone) (Ctrl+Z') && !undo.includes('$'),
@@ -477,11 +477,11 @@ try {
   );
   // ↶ Undo puts the one before back: the phone says the host has that one (not the $1,300 it sent last); ↷ Redo, its own.
   await host.getByRole('button', { name: '↶ Undo' }).click();
-  await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 ✔ $1,234 from phone' }).waitFor();
+  await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 📨 $1,234 from phone' }).waitFor();
   await ann.locator('#wager-state').getByText('The host has your wager as $1,234').waitFor();
   assert(true, '↶ Undo of a phone’s change: its phone says the host has the one before ($1,234), not the $1,300 it sent');
   await host.getByRole('button', { name: '↷ Redo' }).click();
-  await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 ✔ $1,300 from phone' }).waitFor();
+  await row('Player 1').locator('[data-phone-wager]', { hasText: '📱 📨 $1,300 from phone' }).waitFor();
   // (Then whom the question waits on: Player 3, with no phone, has no wager yet.)
   const wagerSentLine = 'You can change it until the question shows. Waiting on Player 3…';
   await ann.locator('#wager-state').getByText(wagerSentLine, { exact: true }).waitFor();
@@ -907,12 +907,12 @@ try {
   );
   await sendWager(al, 300);
   const team1 = rows2.locator('.wrow', { hasText: 'Player 1' });
-  await team1.locator('[data-phone-wager]', { hasText: '📱 ✔ from phone, sent by Al' }).waitFor();
+  await team1.locator('[data-phone-wager]', { hasText: '📱 📨 from phone, sent by Al' }).waitFor();
   assert(
     (await team1.locator('input[data-wager]').inputValue()) === '' &&
       (await team1.locator('input[data-wager]').getAttribute('placeholder')) === 'hidden' &&
       (await panelHides([300])),
-    'one window: the Final wager a phone sent stays hidden in the host’s panel (“📱 ✔”, sent by Al in its tooltip, the box “hidden”)',
+    'one window: the Final wager a phone sent stays hidden in the host’s panel (“📱 📨”, sent by Al in its tooltip, the box “hidden”)',
   );
   const undo2 = await host2.getByRole('button', { name: '↶ Undo' }).getAttribute('title');
   assert(undo2.startsWith('Undo: Player 1’s wager (from Al’s phone)') && !undo2.includes('$'), `and ↶ Undo names the step without the amount (${undo2})`);
@@ -924,7 +924,7 @@ try {
   );
   assert(await noneOf(cy, [300]), 'Al sends the team’s wager: the host sees “sent by Al”, his teammate sees it, the other team doesn’t');
   await sendWager(amy, 450);
-  await team1.locator('[data-phone-wager]', { hasText: '📱 ✔ from phone, sent by Amy' }).waitFor();
+  await team1.locator('[data-phone-wager]', { hasText: '📱 📨 from phone, sent by Amy' }).waitFor();
   assert(await panelHides([300, 450]), 'a teammate changes it: still hidden in the host’s panel');
   await al.locator('#wager-state').getByText('✔ Amy sent $450 for your team').waitFor();
   assert((await al.locator('#wager-in').inputValue()) === '450', 'a teammate changes it: still one wager for the team, and every member sees the new one');
@@ -943,7 +943,7 @@ try {
     `the host types over it: ↶ Undo names the step with no amount in one window (${undo3})`,
   );
   await host2.getByRole('button', { name: '↶ Undo' }).click();
-  await team1.locator('[data-phone-wager]', { hasText: '📱 ✔ from phone, sent by Amy' }).waitFor();
+  await team1.locator('[data-phone-wager]', { hasText: '📱 📨 from phone, sent by Amy' }).waitFor();
   await al.locator('#wager-state').getByText('✔ Amy sent $450 for your team').waitFor();
   assert((await box1.inputValue()) === '' && (await panelHides([300, 450])), '↶ Undo puts the phone’s wager back, hidden again');
 
@@ -1128,7 +1128,7 @@ try {
     `a team at $0 can wager up to $2,000 (${await al.locator('#wager-info').innerText()})`,
   );
   await sendWager(al, 2000);
-  await rows2.locator('.wrow', { hasText: 'Player 1' }).locator('[data-phone-wager]', { hasText: '📱 ✔ from phone, sent by Al' }).waitFor();
+  await rows2.locator('.wrow', { hasText: 'Player 1' }).locator('[data-phone-wager]', { hasText: '📱 📨 from phone, sent by Al' }).waitFor();
   // (Every wager in first: the blue button is never greyed, so wait for that.)
   await host2.waitForFunction(
     () => ![...document.querySelectorAll('.fj .row .muted')].some((e) => /^(Waiting on|Not a whole number|Over the max)/.test(e.textContent ?? '')),

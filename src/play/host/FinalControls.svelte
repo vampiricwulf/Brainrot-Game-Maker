@@ -630,7 +630,7 @@
                   title={dual
                     ? `${sent[0].toUpperCase()}${sent.slice(1)}. Only you see the amount. You can still change it.`
                     : `In from their phone${by ? `, sent by ${by}` : ''}. The amount stays hidden here (viewers see this window) until you show it in the reveals. Typing a wager replaces it.`}
-                  data-phone-wager={p.id}>📱 ✔<span class="sr-only">{` ${sent}`}</span></span
+                  data-phone-wager={p.id}>📱 📨<span class="sr-only">{` ${sent}`}</span></span
                 >
               {:else if phones.includes(p.id) && !f.phonesLocked}
                 <!-- (One the host typed, or the 0 filled in for nothing to wager: their phone can still send another.) -->
@@ -1097,10 +1097,10 @@
     color: var(--accent);
     font-weight: 600;
   }
-  /* 📱 … and 📱 ✔ take the same room: a wager coming in changes no row's width. */
+  /* 📱 … and 📱 📨 (a wager in; ✔ means right) take the same room: a wager coming in changes no row's width. */
   .ptag {
     display: inline-block;
-    min-width: 2.6em;
+    min-width: 2.8em;
     white-space: nowrap;
   }
   input.bad {
