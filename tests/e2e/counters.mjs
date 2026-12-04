@@ -607,11 +607,18 @@ try {
     const tags = stageBoxIn(page).locator('[data-lead-tag]');
     await tags.first().waitFor();
     const tagged = await plates().evaluateAll((els) => els.filter((el) => el.querySelector('[data-lead-tag]')).map((el) => el.getAttribute('data-player-id')));
-    const tag = await tags.first().evaluate((el) => ({ text: el.textContent?.trim(), title: el.getAttribute('title') }));
+    const tag = await tags.first().evaluate((el) => ({
+      text: el.textContent?.trim(),
+      title: el.getAttribute('title'),
+      role: el.getAttribute('role'),
+      label: el.getAttribute('aria-label'),
+    }));
     assert(
       JSON.stringify(tagged) === '["p2"]' && tag.text === '$' && tag.title === 'Leads on points: the score decides the winner',
       `Glow on the leader: Bob leads on points, and his glow carries a small $ saying so (${JSON.stringify({ tagged, tag })})`,
     );
+    // (Inside the plate's button: read out as words, never a bare "$".)
+    assert(tag.role === 'img' && tag.label === 'Leads on points', `the $ tag reads "Leads on points" to a screen reader (${JSON.stringify(tag)})`);
     assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size with the $ tag');
   }
   await play((game) => {
