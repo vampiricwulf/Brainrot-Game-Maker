@@ -14,7 +14,7 @@
     ok,
     cancel = 'Cancel',
     danger = false,
-    focusCancel = false,
+    focusCancel = true,
     fit = false,
     alt,
     onalt,
@@ -39,8 +39,9 @@
     /** The answer can't be taken back easily (leaving the game): a red button. */
     danger?: boolean;
     /**
-     * With no text box: the focus goes to Cancel, so Enter or Space presses the harmless choice (never the host's
-     * Enter = Award), and Esc there cancels.
+     * With no text box the focus goes to Cancel (the default), so Enter or Space presses the harmless choice (never the
+     * host's Enter, which gives points), and Esc there cancels. False leaves the keys where they were, for a question
+     * whose answer is a harmless step.
      */
     focusCancel?: boolean;
     /**

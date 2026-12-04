@@ -224,7 +224,11 @@ try {
   const oldest = page.locator('aside .item').last();
   await oldest.hover();
   await oldest.getByRole('button', { name: '↶ Undo to here' }).click();
-  assert((await page.locator('aside .ia').innerText()).startsWith('Undo 4 steps'), 'going back more than one step asks inline first');
+  assert(
+    (await page.locator('aside .ia').innerText()).startsWith('Undo 4 steps') &&
+      (await page.locator('aside .ia').evaluate((a) => a.contains(document.activeElement) && document.activeElement?.textContent?.trim() === 'Cancel')),
+    'going back more than one step asks inline first, the keys on its Cancel (no text box: Enter never undoes 4 steps)',
+  );
   await page.waitForTimeout(450);
   await page.locator('aside .ia').getByRole('button', { name: 'Undo 4 steps' }).click();
   assert(

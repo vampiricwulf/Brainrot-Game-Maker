@@ -41,6 +41,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - `R` on a wheel or dice tile before its question asks in the check, as `N` does: spin or roll it first (🎡 Spin! / 🎲 Roll!), wait while it turns, or close it (Show question ▶); `R` again there shows the answer anyway. It used to only say so in the status line, and with the controls hidden in one window it now holds, so nothing shows on stream.
 - Putting a used tile back on the board with points still given for it no longer shows a toast as well: the panel's strip alone says who keeps the points, with ↶ Take them back · Keep them.
 - A click on the stage that starts a 🤝 partner clue's countdown says "Countdown started" with **⏹ Stop the countdown** (it said ↶ Undo, but `Ctrl+Z` never took it back).
+- A question in the panel or a window with no text box puts the keys on its Cancel, so `Enter` or `Space` never answers it by accident: a locked door, 📜 Log's "Undo 5 steps", a token's ▶ Spend and Move, the sound warnings' ↻ Restart and the editor's Discard and history questions.
 
 ### Fixed
 

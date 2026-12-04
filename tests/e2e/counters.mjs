@@ -1041,9 +1041,16 @@ try {
     await dlg.waitFor();
     return dlg;
   };
-  /** Answer an inline question in `where` (its answers count once it's ready: a double-click never answers it). */
+  /**
+   * Answer an inline question in `where` (its answers count once it's ready: a double-click never answers it). One with
+   * no text box (▶ Spend, Move…) has the keys on its Cancel, so Enter there never answers it.
+   */
   const answerAsk = async (/** @type {import('playwright-core').Locator} */ where, /** @type {string} */ ok) => {
     await where.locator('[data-ask][data-ready]').waitFor();
+    if (!(await where.locator('[data-ask] input').count())) {
+      const on = await where.locator('[data-ask]').evaluate((a) => (a.contains(document.activeElement) ? document.activeElement?.textContent?.trim() : null));
+      assert(on === 'Cancel', `the question “${ok}” has no text box: the keys are on its Cancel (${on})`);
+    }
     await where.locator('[data-ask]').getByRole('button', { name: ok, exact: true }).click();
   };
 
