@@ -1147,7 +1147,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   🎲 Roll for it (`O`) are in the buzzers' row, a partner clue's 🎡 Spin for a partner (`W`) and 📤 Send and start
   (`Enter`) in its 🤝 box, a wheel's 🎡 Spin! (`W`) or dice's 🎲 Roll! (`D`) in the tool's box, and a board game's roll and move
   in its turn box: one slot, 🎲 Roll (`D`), then ▶ Move Ann: 3 (`Enter`) in the same place once there's a count (greyed
-  while the dice roll and at a fork), the Steps box and ◀ Back beside it, under a first line saying what to do (“Ann's
+  while the dice roll and at a fork), the Steps box and ⤺ Move back beside it, under a first line saying what to do (“Ann's
   turn: 🎲 Roll, then ▶ Move (or click the dice)”: the keys are on the buttons); a click on the landed dice (or movement
   wheel) moves the token, with `Enter`'s checks. **The check before going on** (`src/play/host/goon.ts`,
   `GoOnCheck.svelte`): the blue button pressed (a click, `N`, `Enter` where it's Next, a click on the stage, the clue
@@ -1429,7 +1429,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   moves the piece. In one window a secret space not revealed yet is named "? (secret)" there too. The host's RPG stage
   is a Tab stop as well: `Shift+F10` there opens the first selected player's menu, else the selected object's, else the
   round's own. `Shift+F10` on a name in the turn order or a player button in the RPG panel opens their menu.
-- **A board game's box** (BoardHost) starts with the turn: the turn box (first line, the one slot, Steps, ◀ Back,
+- **A board game's box** (BoardHost) starts with the turn: the turn box (first line, the one slot, Steps, ⤺ Move back,
   📍 Send … to…), the round's own dice or movement wheel's box under it (HostPanel hands its ToolsControls in as the
   `mover` snippet: never at the panel's top), a fork's ways, the framed landing box (`.acts`: the spaces passed and
   landed on, their buttons, 👁 Reveal space). Beside the stage that part is the column's foot (sticky, the box filling

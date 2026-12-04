@@ -334,14 +334,14 @@ try {
   await page.keyboard.press('Control+z');
   await slot(page, '▶ Move Ann: 1');
   await page.setViewportSize({ width: 1400, height: 1000 });
-  // A count going back (typed, or a wheel's "Back 2"): the slot and ◀ Back say which way they go.
+  // A count going back (typed, or a wheel's "Back 2"): the slot and ⤺ Move back say which way they go.
   await page.getByLabel('Steps').fill('-2');
   await page.getByLabel('Steps').blur();
-  await slot(page, '◀ Back Ann: 2');
+  await slot(page, '⤺ Move Ann back: 2');
   const stepButtons = await page.locator('.bh .move button').allInnerTexts();
   assert(
     (await mainLabel(page)) === 'Next turn ▶' && stepButtons.includes('▶ Forward 2'),
-    `-2 steps: the slot reads ◀ Back Ann: 2, and the other button goes forward (${stepButtons.join(' | ')})`,
+    `-2 steps: the slot reads ⤺ Move Ann back: 2, and the other button goes forward (${stepButtons.join(' | ')})`,
   );
   await page.getByLabel('Steps').fill('');
   await page.getByLabel('Steps').blur();

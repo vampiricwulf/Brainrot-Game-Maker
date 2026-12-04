@@ -1944,7 +1944,7 @@ function turnItems(c: GoCtx): LeftItem[] {
     if (n) {
       const back = n < 0;
       const text = back
-        ? `${who} goes back ${-n}: ◀ move them back.`
+        ? `${who} goes back ${-n}: ⤺ move them back.`
         : t.rolled
           ? `${who} ${t.wheel ? 'spun' : 'rolled'} ${n}: ▶ move them.`
           : `${who} has ${n} to go: ▶ move them.`;
@@ -1957,7 +1957,7 @@ function turnItems(c: GoCtx): LeftItem[] {
           lost: stops,
           quick: [
             {
-              label: `${back ? '◀ Back' : '▶ Move'} ${who}: ${Math.abs(n)}`,
+              label: `${back ? `⤺ Move ${who} back` : `▶ Move ${who}`}: ${Math.abs(n)}`,
               enter: true,
               then: 'keep',
               run: () => c.act.boardMove(n),

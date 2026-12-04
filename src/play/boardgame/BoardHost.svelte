@@ -1,6 +1,6 @@
 <!--
   The host's controls for a board-game round, the turn first: the turn box (its first line says what to do; one slot,
-  🎲 Roll then ▶ Move in the same place, beside the Steps box, ◀ Back and 📍 Send to…), the round's own dice or wheel
+  🎲 Roll then ▶ Move in the same place, beside the Steps box, ⤺ Move back and 📍 Send to…), the round's own dice or wheel
   under it, a fork's ways, then the landing box (the passed and landed spaces' buttons). Beside the stage that part
   sits at the column's foot, by the blue button. Then the card of a space clicked on the stage; the turn order in one
   line (✎ Change unfolds it: drag to reorder, click a name for their turn, 🔀 Shuffle); ✎ Edit board, the spaces' cards,
@@ -159,7 +159,7 @@
       return nextStep({ label: rollWords, key: 'D' }, roll, { disabled: true, title: `Still ${round.mover.kind === 'wheel' ? 'spinning' : 'rolling'}…` });
     if (steps) {
       const n = steps;
-      return nextStep({ label: `${n < 0 ? '◀ Back' : '▶ Move'} ${turnName}: ${Math.abs(n)}`, key: '⏎' }, () => move(n), {
+      return nextStep({ label: `${n < 0 ? `⤺ Move ${turnName} back` : `▶ Move ${turnName}`}: ${Math.abs(n)}`, key: '⏎' }, () => move(n), {
         title: `Enter: move ${turnName} ${n < 0 ? 'back ' : ''}${Math.abs(n)} space${Math.abs(n) === 1 ? '' : 's'}`,
       });
     }
@@ -531,7 +531,7 @@
   </div>
 {/if}
 
-<!-- The turn: its box (first line, the one slot or the ways, Steps, ◀ Back, 📍 Send to…), the round's own dice or wheel
+<!-- The turn: its box (first line, the one slot or the ways, Steps, ⤺ Move back, 📍 Send to…), the round's own dice or wheel
      once rolled, a fork's ways, then the landing box. -->
 {#snippet turnPart()}
   {#if round && bs}
@@ -554,7 +554,7 @@
         {:else if slot}
           <!-- The one slot: 🎲 Roll, then ▶ Move in the same place (ringed while it's what's next). -->
           <StepButton step={slot} ring={ring === 'turnslot'} />
-          <label class="small">
+          <label class="small" title="How many spaces to move (a minus count goes back). Wrong count? Ctrl+Z puts it back">
             Steps
             <input
               type="number"
@@ -575,7 +575,7 @@
           </label>
           <!-- (A negative count, typed or a wheel's "Back 2", moves back: the buttons say which way they go.) -->
           <button class="small" disabled={!steps || !!fork} onclick={() => move(-(steps ?? 0))}
-            >{steps && steps < 0 ? '▶ Forward' : '◀ Back'} {steps ? Math.abs(steps) : ''}</button
+            >{steps && steps < 0 ? '▶ Forward' : '⤺ Move back'} {steps ? Math.abs(steps) : ''}</button
           >
         {/if}
         <span class="spacer"></span>

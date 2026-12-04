@@ -354,7 +354,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     title: 'Board game',
     keys: [
       ['D', 'Roll the round’s dice (or spin its wheel): the result fills in the steps'],
-      ['Enter', 'With nobody selected: move the steps (on a one-space board, the only way on)'],
+      [
+        'Enter',
+        'With nobody selected: move the steps, ▶ Move or ⤺ Move back for a minus count (on a one-space board, the only way on); a wrong count, Ctrl+Z puts it back',
+      ],
       [
         'N / Shift+N',
         'Title card: start the round (N); then Next turn ▶ (asking first while the turn isn’t played: N again goes on) / the previous player’s turn',

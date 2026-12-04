@@ -65,6 +65,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'The Final’s reveals: the blue button’s Show answer ▶ and Show wager ▶ are Show their answer ▶ and Show their wager ▶; a ✍ clue’s 📺 Show answers is 📺 Show their answers.',
     'A tie at the end: 🤝 Declare co-winners is 🏆 Declare co-winners (🤝 is only for partner clues).',
     '💾 Keep in game (✎ Edit board, an RPG screen) and an object card’s 💾 Keep are 💾 Keep for next time, and their notes say the changes last for tonight unless you press it. The wheel edit’s 💾 Save as new wheel… and 💾 Replace “…”… are 💾 Keep as a new wheel… and 💾 Keep, replacing “…”….',
+    'A board game’s turn: ◀ Back 3 is ⤺ Move back 3 (the slot: ⤺ Move Ann back: 3); a wrong count, Ctrl+Z puts it back (the Steps box says so).',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

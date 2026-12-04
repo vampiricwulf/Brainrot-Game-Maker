@@ -100,6 +100,8 @@ export const RENAMED: [string, string][] = [
   ['💾 Keep for next time', '💾 Keep in game'],
   ['💾 Keep for next time', '💾 Keep (an object’s card)'],
   ['💾 Keep as a new wheel…', '💾 Save as new wheel…'],
+  // (A board game’s move back says it moves.)
+  ['⤺ Move back', '◀ Back'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

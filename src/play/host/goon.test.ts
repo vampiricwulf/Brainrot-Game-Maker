@@ -1930,7 +1930,7 @@ describe('a board game’s turn (3.4 L)', () => {
     round.spaces[0].next = [round.spaces[1].id];
     // A count typed, not rolled; going back.
     setSteps(-2);
-    expect(lines(turn(at()).items)).toEqual([['first: Ann goes back 2: ◀ move them back.', '◀ Back Ann: 2 ⏎ · keep']]);
+    expect(lines(turn(at()).items)).toEqual([['first: Ann goes back 2: ⤺ move them back.', '⤺ Move Ann back: 2 ⏎ · keep']]);
     setSteps(2);
     expect(turn(at()).items[0].text).toBe('Ann has 2 to go: ▶ move them.');
     setSteps(null);

@@ -101,7 +101,7 @@ screen):
 | `J` (RPG) | Full map |
 | `V` (RPG) | Map on screen |
 | `G` (RPG) | Regroup everyone here |
-| `D`, then `Enter` (board game) | Roll, then move |
+| `D`, then `Enter` (board game) | Roll, then move (▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back) |
 | `E` (board game) | ✎ Edit board while you play |
 | Shift+click a space (✎ Edit board, and the editor) | Select several: drag one to move them all, `Delete` deletes them |
 | `Alt`+drag from a space (✎ Edit board, and the editor) | Connect it to the space you let go on (or 🔗 Connect to…) |

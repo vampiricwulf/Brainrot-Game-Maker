@@ -665,7 +665,7 @@ try {
   // Sent back onto Start, though, passes nothing (as being sent back past it doesn't).
   await page.getByLabel('Send to').selectOption({ label: 'Space 2' });
   await page.getByLabel('Steps').fill('1');
-  await page.locator('.bh .move').getByRole('button', { name: '◀ Back 1', exact: true }).click();
+  await page.locator('.bh .move').getByRole('button', { name: '⤺ Move back 1', exact: true }).click();
   await page.locator('.acts', { hasText: 'Landed on Start' }).waitFor();
   const backOnto = await page.locator('.acts').innerText();
   assert(
