@@ -899,7 +899,8 @@
           out.push({
             id: `side:${p.id}`,
             label: sideMoveLabel(s, p.id, p.name, name(s.pickerId)),
-            keys: n && n <= 9 ? String(n) : undefined,
+            // (Their number while it does this: not while the wheel turns.)
+            keys: n && n <= 9 && !spinning ? String(n) : undefined,
             disabled: spinning,
             onclick: () => chooseSide(p.id),
           });
@@ -915,7 +916,8 @@
         out.push({
           id: `partner:${p.id}`,
           label: p.id === s.pickerId ? `${p.name} plays it alone (Solo)` : `Make ${p.name} the partner`,
-          keys: n && n <= 9 ? String(n) : undefined,
+          // (Their number while it does this: not while the wheel turns, nor for the partner already.)
+          keys: n && n <= 9 && !spinning && s.partnerId !== p.id ? String(n) : undefined,
           disabled: spinning || s.partnerId === p.id,
           onclick: () => choosePartner(p.id),
         });
