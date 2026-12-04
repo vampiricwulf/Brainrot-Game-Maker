@@ -1323,20 +1323,20 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
     const { g, s } = setup();
     s.phase = 'rpg';
     const live = newLive();
-    live.overlay = {
-      kind: 'popup',
-      nonce: 'p',
-      slide: board(g).categories[0].clues[1].questionSlide,
-      answer: board(g).categories[0].clues[1].answerSlide,
+    s.asked = {
+      id: 'p',
+      at: 1000,
+      round: s.currentRound,
+      from: 'Riddle cat',
+      q: { questionSlide: board(g).categories[0].clues[1].questionSlide, answerSlide: board(g).categories[0].clues[1].answerSlide },
       revealed: false,
       value: 200,
-      at: 1000,
     };
     const reveal = mainStep(ctx(g, s, { live, selected: ['a'] }))!;
     expect([said(reveal), reveal.id, leftNow(ctx(g, s, { live, selected: ['a'] }), reveal)]).toEqual(['👁 Reveal answer · N · reveals', 'popreveal', []]);
     reveal.run();
     expect(did).toEqual(['revealpopup']);
-    if (live.overlay.kind === 'popup') live.overlay.revealed = true;
+    s.asked.revealed = true;
     const c = ctx(g, s, { live, selected: ['a'], amount: 200 });
     const next = mainStep(c)!;
     const items = leftNow(c, next);
@@ -1359,8 +1359,15 @@ describe('wheels, dice, the scores and pop-ups over the stage (3.4 F, G, M)', ()
       'Cat: ＋ Give $200',
       'Cat: − Take',
     ]);
+    // A plain pop-up slide over it (a sign, no answer): its own Next ▶ puts it away, with nothing to ask; the question
+    // is there again after it.
     live.overlay = { kind: 'popup', nonce: 'q', slide: board(g).categories[0].clues[1].questionSlide };
     expect([said(mainStep(ctx(g, s, { live, selected: ['b'] }))), leftNow(ctx(g, s, { live, selected: ['b'] }), next)]).toEqual(['Next ▶ · N', []]);
+    expect(teachLine(open(mainStep(ctx(g, s, { live }))!, []))).toBe('Next time: Esc on the pop-up goes on without asking');
+    // Another round's question is put away: nothing up.
+    live.overlay = null;
+    s.asked.round = s.currentRound + 1;
+    expect(mainStep(ctx(g, s, { live }))).toBeNull();
   });
 
   it('a Daily Double’s typed values: who picked it, the wager, the max, a phone’s on its way (never its amount)', () => {
@@ -1974,6 +1981,9 @@ describe('a board game’s turn (3.4 L)', () => {
     sp.onLand = [{ id: 'q', do: 'question', question: textSlide('Q'), answer: textSlide('A'), value: 200 }];
     moveNow(g, s, 2);
     runSpace(g, s, newLive(), sp, ['a']);
+    // (It's asked, then put away: up, the question's own check asks instead.)
+    expect(s.asked?.value).toBe(200);
+    s.asked = null;
     const t0 = Date.now();
     setQuestion({ value: 200, at: t0 });
     let { st, items } = turn(at());

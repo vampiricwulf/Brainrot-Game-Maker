@@ -296,6 +296,11 @@ export function refindSpaces(session: Session, game: Game): void {
   }
 }
 
+/** A board game's turn, as one key (its round, whose turn, how many turns so far): a question asked on it is judged on it only. */
+export function turnKey(round: number, bs: BoardGameState): string {
+  return JSON.stringify([round, currentPlayer(bs) ?? null, bs.turns ?? 0]);
+}
+
 export function currentPlayer(bs: BoardGameState): Id | undefined {
   return bs.order[bs.turn];
 }

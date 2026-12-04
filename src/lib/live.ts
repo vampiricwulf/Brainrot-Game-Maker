@@ -165,17 +165,15 @@ export type Overlay =
       /** What the scores went up over (a wheel, dice, a roll-off, a pop-up…): S again, or Close, brings it back. */
       under?: Overlay;
     }
-  /** A slide shown over whatever is on air (a sign, dialogue, a jump-scare); with `answer`, a question to reveal. */
+  /**
+   * A slide shown over whatever is on air (a sign, dialogue, a jump-scare). (A question pop-up isn't one: it's
+   * Session.asked, a layer of its own under the tools.)
+   */
   | {
       kind: 'popup';
       nonce: string;
       slide: Slide;
-      answer?: Slide;
-      revealed?: boolean;
-      value?: number;
       title?: string;
-      /** A question's: when it came up (points given since are for it: the check asks before it goes with none given). */
-      at?: number;
     }
   /** One player's full sheet: avatar, stats, inventory. */
   | { kind: 'sheet'; nonce: string; playerId: Id }

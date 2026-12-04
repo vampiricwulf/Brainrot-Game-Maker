@@ -73,6 +73,7 @@ import {
   type Player,
   type Round,
   type ScoreEvent,
+  type AskedQuestion,
   type Session,
   type Slide,
   type SlidesRound,
@@ -664,6 +665,26 @@ export function clueSlideIndex(session: Session, clue: Pick<Clue, 'questionSlide
 export function shownQuestionSlide(session: Session, clue: Pick<Clue, 'questionSlide' | 'extraSlides'>): Slide {
   return questionSlides(clue)[clueSlideIndex(session, clue)];
 }
+
+/** The "❓ Ask a question" pop-up up now, in this round (one left from another round is put away: none). */
+export function askedUp(session: Pick<Session, 'asked' | 'currentRound'>): AskedQuestion | null {
+  const a = session.asked;
+  return a && a.round === session.currentRound ? a : null;
+}
+
+/** A question pop-up's question slides, in order (the first, then more). */
+export function askedSlides(a: AskedQuestion): Slide[] {
+  return questionSlides(a.q);
+}
+
+/** The question pop-up's question slide on screen. */
+export function askedSlide(a: AskedQuestion): Slide {
+  const all = askedSlides(a);
+  return all[Math.min(Math.max(0, a.slide ?? 0), all.length - 1)];
+}
+
+/** Its score-log tag and answer round's key: `ask:<id>`. */
+export const askTag = (a: Pick<AskedQuestion, 'id'>): string => `ask:${a.id}`;
 
 /** The clue whose question slides are being stepped through: the open clue, the Final's question, or the tiebreaker. */
 function slidesOnShow(session: Session, game: Game): Pick<Clue, 'questionSlide' | 'extraSlides'> | undefined {
@@ -1563,7 +1584,7 @@ export function wagerSentBy(f: FinalState | null | undefined, playerId: string):
  * read 0 (so a ✔ for "wager in" still shows), and where they came from goes; a Daily Double's wager goes until it's
  * shown, and the one in the host's box before the question with it. (The host's undo log is left out by the caller.)
  */
-export function forViewers<S extends Pick<Session, 'final' | 'finals' | 'dd' | 'cards' | 'lastCard' | 'deal'>>(s: S): S {
+export function forViewers<S extends Pick<Session, 'final' | 'finals' | 'dd' | 'cards' | 'lastCard' | 'deal' | 'asked'>>(s: S): S {
   const hide = (f: FinalState): FinalState => {
     const { wagerFrom: _f, wagerBy: _b, answers: typed, ...rest } = f;
     const wagers = Object.fromEntries(Object.entries(f.wagers).map(([id, v]) => [id, f.shown[id] || f.results[id] ? v : 0]));
@@ -1589,6 +1610,13 @@ export function forViewers<S extends Pick<Session, 'final' | 'finals' | 'dd' | '
   if (s.dd) {
     const { draft: _d, draftFrom: _f, draftBy: _b, wager, ...dd } = s.dd;
     out.dd = { ...dd, ...(dd.shown && wager !== undefined ? { wager } : {}) };
+  }
+  // A question pop-up as viewers get it (its slides, as they always had them): not its 🤫 cards' words, its notes, nor
+  // its 🎁, nor which choice is right before the answer is up.
+  if (s.asked) {
+    const { cards: _c, hostNotes: _n, onRight: _r, choices, ...q } = s.asked.q;
+    const list = s.asked.revealed ? choices : choices?.map(({ right: _x, ...c }) => c);
+    out.asked = { ...s.asked, q: { ...q, ...(list ? { choices: list } : {}) } };
   }
   return out;
 }
@@ -2306,6 +2334,10 @@ export function migrateSession(session: Session, game: Game): Session {
       else delete c.cards;
     }
   repairDeal(session);
+  // (A question pop-up as saved: one that isn't one goes. Older shows never had one.)
+  if (session.asked !== undefined && session.asked !== null && !(isRecord(session.asked) && isRecord(session.asked.q) && typeof session.asked.id === 'string'))
+    delete session.asked;
+  if (session.tbAt !== undefined && !Number.isFinite(session.tbAt)) delete session.tbAt;
   repairStageItems(session);
   revealsFromParts(session);
   repairTokenParts(session);

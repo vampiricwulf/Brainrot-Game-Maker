@@ -30,10 +30,11 @@ const FILES = [
 ];
 
 /**
- * A read of an old store (`.uncovered`; `.revealed` on anything but the session's answer; an object override's `.shown`)
+ * A read of an old store (`.uncovered`; `.revealed` on anything but the session's answer and a question pop-up's (`asked`); an object override's `.shown`)
  * or of the record's entries (`reveals[…]`).
  */
-const READ = /\.uncovered\b|(?<!\bsession\??)\.revealed\b|\.objects\[[^\]]*\]\??\.shown\b|\bo\??\.shown\b|override\([^)]*\)\.shown\b|\breveals\??\.?\[/;
+const READ =
+  /\.uncovered\b|(?<!\b(?:session|asked)\??)\.revealed\b|\.objects\[[^\]]*\]\??\.shown\b|\bo\??\.shown\b|override\([^)]*\)\.shown\b|\breveals\??\.?\[/;
 
 /** The file without its <style> block, nor its comments (they may name the old stores). */
 const code = (src: string) =>

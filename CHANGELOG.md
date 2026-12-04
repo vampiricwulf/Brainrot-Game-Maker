@@ -136,6 +136,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🙈 Covered is 🙈 Hidden here (✨ Show all, 🙈 Hide them all again), and on an RPG screen it lists the hidden objects; Q (👁 Show next) shows the next one there too (cb4e4443).
 - Older versions of the app show a carded or blurred RPG object as gone and a blurred space as “?”, and forget what you showed during a show when they resume it (2ddd73c9).
 - In a board game, Next turn ▶ asks first when a 🏅 ranked card was shown and nobody was placed on it, and leaving a round says so too; the check now reads "Scenario 4 shown, no placements given" (it said "uncovered"). In an RPG round the status line notes it while it's pending (02762e47).
+- An older version of the app opening a show saved by this one while a question pop-up was up doesn't show that question.
 
 ### Fixed
 
@@ -164,6 +165,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 A wager or answer sent just as a phone lost its connection is sent again by itself once it's back ("Sending again…"), instead of asking the player to send it again; not if someone else put a newer one in meanwhile, and if the round closed meanwhile before it got there the phone says it wasn't sent (needs the buzzer server deployed again) (8d8c8b55, d0787369, 37852a57).
 - In RPG and board game rounds, a game or opponent token on the plates (the 🏦 Pot, 👹 Boss HP) shows as a card of its own after the players' instead of vanishing; right-click it for − 1, ＋ 1, ✎ Set…, as ❔ Help's keys list says (4fbb0dcf, df56406c).
 - A token shown on the plates mid-show (👁) now shows in RPG and board game rounds too, and Hide takes it off there as well (c4483d8a).
+- A question pop-up (❓ Ask a question on an object, a space or a wheel slice) survives a reload, the countdown no longer covers its words, and Ctrl+Z takes back Ask the question. A wheel, the dice or the scores opened over it go over it, and it's there again once they're put away; a second question waits until the first is put away.
 
 ## 2026-12-02
 

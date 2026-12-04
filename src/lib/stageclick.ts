@@ -44,7 +44,7 @@ export type OverClick = {
   busy: boolean;
   /** A shop: it stays until ✕ Close shop (its wares are clicked). */
   shop: boolean;
-  /** A question pop-up with its answer not up yet. */
+  /** A question pop-up (Session.asked, nothing over it) with its answer not up yet. */
   popupHidden: boolean;
   /** A wheel not spun yet ('spent': every slice has landed, it can't). */
   wheel: 'fresh' | 'spent' | null;

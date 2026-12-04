@@ -25,6 +25,8 @@
     slidesRound,
     tiedLeaders,
     toolOnlyClue,
+    askedSlide,
+    askedUp,
   } from '../lib/session';
   import {
     cardSends,
@@ -158,9 +160,10 @@
         c.to.some((t) => t.seat === to.seat && t.member?.id === to.member?.id) &&
         (session.remote?.cardsSeen?.[wireId(c)] ?? []).includes(to.member ? `${to.seat}/${to.member.id}` : to.seat),
     );
+  // The question pop-up up now (two windows: this column is the host's own), with its notes.
   const ask = $derived.by(() => {
-    const o = app.live.overlay;
-    return o?.kind === 'popup' && o.answer ? { q: o.slide, a: o.answer, revealed: !!o.revealed, value: o.value } : null;
+    const a = askedUp(session);
+    return a ? { q: askedSlide(a), a: a.q.answerSlide, revealed: !!a.revealed, value: a.value, notes: a.q.hostNotes?.trim() } : null;
   });
 </script>
 
@@ -215,6 +218,7 @@
     <div class="q">{slideText(ask.q) || '—'}</div>
     <div class="label">Answer {ask.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
     <div class="a">{slideText(ask.a) || '—'}</div>
+    {@render hostNote('📝 Host notes', ask.notes)}
   {/if}
   {#if deal}
     <div class="group" data-deal-info>

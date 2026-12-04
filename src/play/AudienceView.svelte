@@ -41,6 +41,9 @@
     slidesRound,
     standings,
     tiedLeaders,
+    askedSlide,
+    askedSlides,
+    askedUp,
   } from '../lib/session';
   import { everyoneElse, manyVerb, partnerRoles, partnerRules, partSides, raceVerb, rivalPart, rivalsOn, sideIds, sidesOn } from '../lib/partner';
   import { onMount, untrack } from 'svelte';
@@ -456,12 +459,15 @@
    * the room under them (a top band), so they never cover its first line. The countdown alone, over a slide with nothing
    * in its corner (the words in the middle), goes over it: the slide stays full size and still.
    */
+  /** A question pop-up up now (Session.asked). */
+  const asked = $derived(askedUp(session));
   const band = $derived.by(() => {
     const onSlide =
       (session.phase === 'clue' && !own?.setup) ||
       (session.phase === 'final' && (session.finalStep === 'question' || session.finalStep === 'answer')) ||
       session.phase === 'tiebreaker' ||
-      session.phase === 'slides';
+      session.phase === 'slides' ||
+      (!!asked && !live.overlay);
     if (!onSlide) return 0;
     const pill =
       answering ||
@@ -641,6 +647,8 @@
   /** The slide on stream: a clue's, a slides round's, the tiebreaker's, the Final's question or answer (none: undefined). */
   const shownSlide = $derived.by((): Slide | undefined => {
     if (introName) return undefined;
+    // (A question pop-up with nothing over it is what's on stream.)
+    if (asked && !live.overlay) return asked.revealed ? asked.q.answerSlide : askedSlide(asked);
     const sr = slidesRound(session, game);
     if (sr) return shownQuestionSlide(session, sr);
     if (session.phase === 'clue' && info) return session.revealed ? info.clue.answerSlide : shownQuestionSlide(session, info.clue);
@@ -1348,6 +1356,29 @@
 
   <!-- (While the host edits the board, the dice stay up on their stage but let clicks through to the board: a click picks
      a space there, it doesn't move anyone.) -->
+  <!-- A question pop-up (Session.asked): a layer of its own over whatever is on air, drawn as a clue's slide is (moved
+       down under the countdown's or a pill's band, its slide pips); a tool opened over it goes over it. -->
+  {#if asked && !live.overlay}
+    {@const of = askedSlides(asked).length}
+    {@const at = Math.min(asked.slide ?? 0, of - 1)}
+    <div class="asked" data-asked>
+      {#key `${asked.id}-${!!asked.revealed}-${at}`}
+        <div
+          class="full"
+          class:clickable={!!onact}
+          onclick={onact ? () => act('overlay') : undefined}
+          role="presentation"
+          data-slide={asked.revealed ? 'answer' : at + 1}
+          in:fade|global={{ duration: 300 }}
+        >
+          <div class="slide-area" style:scale={fit?.scale} use:inkOf
+            ><SlideView slide={asked.revealed ? asked.q.answerSlide : askedSlide(asked)} {role} reveals={session.reveals} /></div
+          >
+        </div>
+      {/key}
+      {#if of > 1 && !asked.revealed}{@render slidePips(at, of)}{/if}
+    </div>
+  {/if}
   {#if live.overlay}
     {@const editing = !!onact && boardEdit.on && session.phase === 'boardgame'}
     <ToolOverlay
@@ -1725,6 +1756,12 @@
     position: absolute;
     inset: 0;
     background: var(--tile);
+  }
+  /* A question pop-up's layer: over the round's stage, under the countdown and the stream's own corners (as the tools'). */
+  .asked {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
   }
   /* A slide, moved down under a top band when there's something over its top (see band). */
   .slide-area {

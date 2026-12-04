@@ -15,7 +15,7 @@ import { spaceSeen } from '../../lib/hidden';
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { leftText, overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { pickOf, rightChoice, usableChoices } from '../../lib/choices';
-import { formatPoints, isBoard, isBoardGame, roundName, type Action, type Game, type Id, type Player, type Session } from '../../lib/model';
+import { formatPoints, isBoard, isBoardGame, roundName, type Action, type AskedQuestion, type Game, type Id, type Player, type Session } from '../../lib/model';
 import { cardDone, draftDeltas, scoreCards, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
 import { partnerCandidates, partnerChoiceLabel, partnerPickStep, sidesOn } from '../../lib/partner';
 import {
@@ -36,6 +36,7 @@ import {
   toolOnlyClue,
   answerless,
   typedAnswer,
+  askedUp,
 } from '../../lib/session';
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
 import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult } from '../boardgame/bgops';
@@ -437,10 +438,19 @@ const TOOL_WORD: Record<Overlay['kind'], string> = {
   dice: 'dice',
   rolloff: 'roll-off',
   scoreboard: 'standings',
-  popup: 'question',
+  popup: 'pop-up',
   sheet: 'sheet',
   shop: 'shop',
 };
+
+/** A question pop-up (Session.asked): 👁 Reveal answer, then Next ▶, which puts it away (the check asks first). */
+function askedStep(c: GoCtx, a: AskedQuestion): Step {
+  if (!a.revealed)
+    return n({ ...FLOW.reveal, title: 'Its answer goes on screen (R shows or hides it at once) · or click it' }, 'popreveal', c.act.revealPopup, {
+      reveals: true,
+    });
+  return n(FLOW.next, 'tool', c.act.closeTool, { what: 'question' });
+}
 
 /**
  * The blue button over what's over the stage: a tile's own wheel or dice, Show question ▶ (a tile with no question:
@@ -449,10 +459,6 @@ const TOOL_WORD: Record<Overlay['kind'], string> = {
  */
 function toolStep(c: GoCtx, t: NonNullable<ReturnType<typeof toolOf>>): Step {
   const { o } = t;
-  if (o.kind === 'popup' && o.answer && !o.revealed)
-    return n({ ...FLOW.reveal, title: 'Its answer goes on screen (R shows or hides it at once) · or click it' }, 'popreveal', c.act.revealPopup, {
-      reveals: true,
-    });
   const dice = o.kind === 'dice';
   const busy = t.busy ? { busy: `Still ${dice || o.kind === 'rolloff' ? 'rolling' : 'spinning'}: wait for it to land` } : {};
   const what = { what: TOOL_WORD[o.kind] };
@@ -479,6 +485,9 @@ export function mainStep(c: GoCtx): Step | null {
   const s = c.session;
   const tool = toolOf(c);
   if (tool) return toolStep(c, tool);
+  // A question pop-up with no tool over it (a shop over it has its own ✕ Close shop).
+  const asked = c.live.overlay ? null : askedUp(s);
+  if (asked) return askedStep(c, asked);
   if (s.intro) {
     const round = c.game.rounds[s.currentRound];
     const i = s.intro;
@@ -1464,10 +1473,13 @@ function partnerJudgeItems(c: GoCtx): LeftItem[] {
  * Whether a tool from the tools row spun never asks: a host who opened one to look just wants it gone.
  */
 function toolItems(c: GoCtx): LeftItem[] {
+  // (A question pop-up with nothing over it.)
+  const asked = c.live.overlay ? null : askedUp(c.session);
+  if (asked) return popupItems(c, asked);
   const t = toolOf(c);
   if (!t || t.busy) return [];
   const { o } = t;
-  if (o.kind === 'popup') return popupItems(c, o);
+  if (o.kind === 'popup') return [];
   const out: LeftItem[] = [];
   const then = t.own
     ? t.question
@@ -1556,8 +1568,8 @@ function scoreItem(c: GoCtx, card: ScoreCard, to: string, without: string): Left
 const t2 = (to: string) => (to === '▶ question' ? 'the question' : to === '▶ board' ? 'back to the board' : 'put it away');
 
 /** A question pop-up's answer up, at Next ▶ (3.4 M): who's picked and has no points for it since it came up. */
-function popupItems(c: GoCtx, o: Extract<Overlay, { kind: 'popup' }>): LeftItem[] {
-  if (!o.answer || !o.revealed || o.at === undefined) return [];
+function popupItems(c: GoCtx, o: AskedQuestion): LeftItem[] {
+  if (!o.revealed) return [];
   const since = o.at;
   const has = (id: Id) => c.session.scoreLog.some((e) => !e.undone && e.playerId === id && e.ts >= since);
   const picked = c.selected.filter((id) => !has(id) && c.session.players.some((p) => p.id === id));
@@ -2046,7 +2058,7 @@ const decideWord = (a: Action) => (a.do === 'dice' ? 'roll' : a.do === 'wheel' ?
 /** A question worth points that came up this turn and is put away, nobody given any since (as 3.4 A). */
 function questionItems(c: GoCtx, t: Turn): LeftItem[] {
   const q = c.board?.question;
-  if (!q || q.value <= 0 || toolOverlay(c.live)?.kind === 'popup' || c.session.scoreLog.some((e) => !e.undone && e.ts >= q.at)) return [];
+  if (!q || q.value <= 0 || askedUp(c.session) || c.session.scoreLog.some((e) => !e.undone && e.ts >= q.at)) return [];
   const sp = t.last?.landed ? spaceById(t.round, t.last.landed) : undefined;
   const on = sp?.onLand?.some((a) => a.do === 'question') ? ` on ${spaceSay(c, t, sp.id)}` : '';
   const a = c.amount != null && Number.isFinite(c.amount) && c.amount ? Math.abs(c.amount) : q.value;

@@ -6,7 +6,7 @@
  */
 import { app, hint, toast } from '../../lib/app.svelte';
 import { blankName } from '../../lib/model';
-import { playerName, removePlayer, rosterChange } from '../../lib/session';
+import { askedUp, playerName, removePlayer, rosterChange } from '../../lib/session';
 import { overlayDoneAt, toolOverlay, type Overlay } from '../../lib/live';
 import { sidesOn } from '../../lib/partner';
 import { startStep } from '../../lib/toolset';
@@ -66,20 +66,21 @@ export function createMidgame(host: MidgameHost) {
   /** The Players dialog (for the keys after a removal, a Keep or a Restore). */
   let playersBox = $state<HTMLElement>();
 
-  // A question from a card's action ("worth 100"): its value goes in the Amount box, as a tile's does when it opens.
-  let popupNonce = '';
-  /** The board-game turn the question came up on (Enter judges it on that turn only: see boardEnter). */
-  let popupTurn = '';
-  /** A board game: the question worth points that came up this turn (a space's, a slice's), for the check before Next turn ▶. */
-  let bgQuestion = $state<{ value: number; at: number; turn: string } | null>(null);
+  // A question pop-up ("worth 100", Session.asked): its value goes in the Amount box, as a tile's does when it opens.
+  // (Once per firing: by its id, so a reload or an Undo that brings it back doesn't type over the box again.)
+  let askedId = untrack(() => session.asked?.id ?? '');
+  /**
+   * A board game: the question worth points that came up this turn (a space's, a slice's), for the check before Next
+   * turn ▶: the last firing on this turn, kept once it's put away.
+   */
+  let bgQuestion = $state<{ id: string; value: number; at: number; turn: string } | null>(null);
   $effect(() => {
-    const o = app.live.overlay;
-    if (o?.kind !== 'popup' || o.nonce === popupNonce) return;
-    popupNonce = o.nonce;
-    popupTurn = untrack(() => bgAmountKey);
-    if (typeof o.value === 'number') untrack(() => (host.amount = o.value!));
-    if (session.phase === 'boardgame' && typeof o.value === 'number' && o.value > 0 && o.answer)
-      bgQuestion = { value: o.value, at: o.at ?? Date.now(), turn: popupTurn };
+    const a = askedUp(session);
+    if (!a || a.id === askedId) return;
+    askedId = a.id;
+    if (typeof a.value === 'number') untrack(() => (host.amount = a.value!));
+    if (session.phase === 'boardgame' && typeof a.value === 'number' && a.value > 0)
+      bgQuestion = { id: a.id, value: a.value, at: a.at, turn: a.turn ?? untrack(() => bgAmountKey) };
   });
 
   /** G / Numpad 5: everyone back together (with one party there's nothing to do: it says so). */
@@ -237,8 +238,8 @@ export function createMidgame(host: MidgameHost) {
     if (!round || !bs) return false;
     // A space's question up (worth points, or with an answer): Enter judges whoever answered, as on a clue. (Not one
     // left up from an earlier turn: Enter moves the next player, as the main button says.)
-    const q = toolOverlay(app.live);
-    if (q?.kind === 'popup' && (typeof q.value === 'number' || !!q.answer) && popupTurn === bgAmountKey) return false;
+    const q = askedUp(session);
+    if (q && q.turn === bgAmountKey) return false;
     if (bs.fork) {
       hint(`${playerName(session, bs.fork.playerId)} is at a fork: pick the way first (on the stage, or in the host panel)`);
       return true;

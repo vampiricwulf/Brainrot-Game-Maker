@@ -1416,6 +1416,30 @@ export interface PartnerState {
   copied?: { card: Id; to: Id[] }[];
 }
 
+/** A question pop-up up now (Session.asked): a frozen copy of the question, as its button had it when it was asked. */
+export interface AskedQuestion {
+  /** This firing: its answer round (`ask:<id>`) and its score-log tag. */
+  id: Id;
+  /** When it came up: the points given since count for it. */
+  at: number;
+  /** The round it was asked in (leaving the round puts it away). */
+  round: number;
+  /** What asked it ("Riddle cat", "Space 5"), for the host. */
+  from: string;
+  /** `from` in one window's words, where that differs (a secret space not revealed yet: "? (secret)"). */
+  quiet?: string;
+  q: { questionSlide: Slide; answerSlide: Slide } & QuestionParts;
+  /** Its Worth (left out: no number in the Amount box). */
+  value?: number;
+  /** Who answers: whoever set it off (left out: everyone). */
+  who?: Id[];
+  /** The board-game turn it came up on (Enter judges it on that turn only). */
+  turn?: string;
+  /** Its question slide on screen (0 or left out: the first). */
+  slide?: number;
+  revealed?: boolean;
+}
+
 export interface Session {
   gameId: Id;
   players: Player[];
@@ -1472,6 +1496,16 @@ export interface Session {
   finals?: Record<Id, { state: FinalState; step: FinalStep; titleOnly?: boolean }>;
   /** Tiebreaker clue showing the answer. */
   tiebreakerRevealed?: boolean;
+  /**
+   * When the tiebreaker last opened (Date.now()): its answer round (`tb@<tbAt>`) and its marks (`tb:<tbAt>`) are this
+   * play's only. Left out in older saves (then `tb`).
+   */
+  tbAt?: number;
+  /**
+   * The "❓ Ask a question" pop-up up now: saved, so a reload keeps it and Undo can take it back (asking is one step).
+   * Drawn over the stage as a layer of its own (a tool goes over it); one at a time. Leaving its round puts it away.
+   */
+  asked?: AskedQuestion | null;
   /** The host declared the tied leaders co-winners: who they were (true, from older saves: whoever is tied). */
   coWinners?: boolean | Id[];
   /** Won the tiebreaker roll-off (or the tiebreaker clue) for first place: ranked above the players tied with them. */

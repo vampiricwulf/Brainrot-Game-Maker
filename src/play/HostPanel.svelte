@@ -63,6 +63,7 @@
     toolOnlyClue,
     answerless,
     usedTiles,
+    askedUp,
   } from '../lib/session';
   import { awardJob, pressIds } from './flow';
   import MediaControls from './MediaControls.svelte';
@@ -2019,7 +2020,7 @@
   <div class="act">
     <!-- (data-more while its rows scroll on below its foot: see .action's cue.) -->
     <div class="action" data-host-action use:scrollMore>
-      {#if app.live.overlay && !moverUp && session.phase !== 'rpg'}
+      {#if (app.live.overlay || askedUp(session)) && !moverUp && session.phase !== 'rpg'}
         <div class="mode-host tools">{@render toolBox()}</div>
       {/if}
 
@@ -2159,7 +2160,7 @@
             bind:mapSend={rpgMapSend}
             bind:ask={rpgAsk}
             {dual}
-            tools={app.live.overlay ? toolBox : undefined}
+            tools={app.live.overlay || askedUp(session) ? toolBox : undefined}
             onhistory={() => onlog({ all: true })}
           />
         </div>

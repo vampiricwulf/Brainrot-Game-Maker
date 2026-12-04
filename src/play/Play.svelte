@@ -97,6 +97,9 @@
     stampNoReward,
     seatFirst,
     applyRank,
+    askedUp,
+    askedSlide,
+    askedSlides,
   } from '../lib/session';
   import {
     cardRecipients,
@@ -235,7 +238,7 @@
     toggleScoreboard,
     wheelSpentUp,
   } from '../lib/overlay';
-  import type { DicePreset } from '../lib/model';
+  import type { AskedQuestion, DicePreset } from '../lib/model';
   import { tileDice } from '../lib/tools';
   import { dailyDoublesShort } from '../lib/validate';
   import type { Place } from '../lib/historylabel';
@@ -340,7 +343,7 @@
   import { dropMenu, isMenuKey, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
   import { longPress } from '../lib/longpress';
-  import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, unrevealed, waysNow } from '../lib/boardgame';
+  import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, turnKey, unrevealed, waysNow } from '../lib/boardgame';
   import { activeParty, ensureWorld, focusRef, refindPositions } from '../lib/rpg';
   import { hiddenNow, itemShown, spaceSeen } from '../lib/hidden';
   import {
@@ -719,7 +722,7 @@
   // would give them away instead of moving. (Not a move: points typed this turn stay, for 100, 1 Enter, 2 Enter.)
   const bgAmountKey = $derived.by(() => {
     const { bs } = boardNow(game, session);
-    return bs ? JSON.stringify([session.currentRound, currentPlayer(bs) ?? null, bs.turns ?? 0]) : '';
+    return bs ? turnKey(session.currentRound, bs) : '';
   });
   $effect(() => {
     if (bgAmountKey) untrack(() => (amount = null));
@@ -1262,28 +1265,34 @@
       const o = app.live.overlay;
       const gone = (k?: string) => k === 'shop' || k === 'sheet' || k === 'popup' || k === 'dice' || k === 'wheel';
       if (gone(o?.kind)) app.live.overlay = null;
+      // (A question pop-up asked in another round is put away too: askedUp no longer sees it.)
+      if (session.asked && session.asked.round !== session.currentRound) session.asked = null;
       // The scores over one of them stay up, but closing them doesn't bring it back in the new round.
       else if (o?.kind === 'scoreboard' && gone(o.under?.kind)) o.under = undefined;
     });
   });
   // The followed party moving on (the keys, the pad, the map, a doorway, a drag) closes a shop or a pop-up left up on
   // stream, as a new round does. Not one the same step opened beside its move (a pop-up, then Go to Cellar): that one is new.
-  let overlayAt = untrack(() => ({ nonce: app.live.overlay?.nonce, screen: rpgScreen() }));
+  let overlayAt = untrack(() => ({ nonce: app.live.overlay?.nonce, asked: session.asked?.id, screen: rpgScreen() }));
   function rpgScreen(): string | undefined {
     const { st } = rpgNow(game, session);
     return st ? focusRef(st)?.screen : undefined;
   }
   $effect(() => {
     const nonce = app.live.overlay?.nonce;
+    const asked = session.asked?.id;
     const screen = rpgScreen();
     untrack(() => {
       const moved = nonce === overlayAt.nonce && screen !== overlayAt.screen && !!screen && !!overlayAt.screen;
-      overlayAt = { nonce, screen };
+      const sameAsk = asked === overlayAt.asked;
+      overlayAt = { nonce, asked, screen };
       if (!moved) return;
       const o = app.live.overlay;
       const left = (k?: string) => k === 'shop' || k === 'popup';
       if (left(o?.kind)) app.live.overlay = null;
       else if (o?.kind === 'scoreboard' && left(o.under?.kind)) o.under = undefined;
+      // (A question pop-up left up goes too, as it did when it was a pop-up: not one the same step asked.)
+      if (session.asked && sameAsk) session.asked = null;
     });
   });
   /**
@@ -1529,7 +1538,7 @@
     const batch = newId();
     // (An answer judged leads with its ✔ / ✘, a question pop-up's or a board game turn's too; the host's own adjustment
     // has none.) Misses cost nothing: a wrong one takes nothing (− Deduct with no question up still does).
-    const judged = awardVerdict(sign, session.phase, toolOverlay(app.live), !!bgQuestion && bgQuestion.turn === bgAmountKey);
+    const judged = awardVerdict(sign, session.phase, !!askedUp(session), !!bgQuestion && bgQuestion.turn === bgAmountKey);
     const free = !missCounts(sign, judged, missesFreeNow(game, session));
     // (🎁 What a switch to ✔ didn't give, as ✔ says it: "Bob has Mario: not given".)
     const notes: string[] = [];
@@ -2412,11 +2421,11 @@
 
   /** Reveal or hide the answer (R / the host button / clicking the slide). */
   function revealToggle(): void {
-    // A question pop-up (from an RPG object or a wheel slice) reveals its own answer.
-    const o = app.live.overlay;
-    if (o?.kind === 'popup' && o.answer) {
-      o.revealed = !o.revealed;
-      if (o.revealed) playCue(app.live, game, 'reveal');
+    // A question pop-up (from an RPG object, a space or a wheel slice) reveals its own answer, with no tool over it.
+    const asked = !app.live.overlay ? askedUp(session) : null;
+    if (asked) {
+      asked.revealed = !asked.revealed;
+      if (asked.revealed) playCue(app.live, game, 'reveal');
       return;
     }
     // A wheel or dice tile with nothing to ask has no answer: no "Answer is showing", reveal sound or "Clue over" on the
@@ -2506,12 +2515,15 @@
         ? {
             busy: Date.now() < overlayDoneAt(o),
             shop: o.kind === 'shop',
-            popupHidden: o.kind === 'popup' && !!o.answer && !o.revealed,
+            popupHidden: false,
             wheel: o.kind === 'wheel' && !o.spin ? (wheelSpentUp(o, session, game) ? 'spent' : 'fresh') : null,
             diceFresh: o.kind === 'dice' && !o.roll,
             mover: session.phase === 'boardgame' && boardMover(o),
           }
-        : null,
+        : askedUp(session)
+          ? // A question pop-up with nothing over it: a click shows its answer, then is the blue button's (Next ▶).
+            { busy: false, shop: false, popupHidden: !askedUp(session)!.revealed, wheel: null, diceFresh: false, mover: false }
+          : null,
     };
   }
 
@@ -2553,12 +2565,14 @@
         return whoWasWhoOff();
       case 'clock':
         return clockByClick();
-      case 'popreveal':
-        if (o?.kind === 'popup') {
-          o.revealed = true;
+      case 'popreveal': {
+        const asked = askedUp(session);
+        if (asked && !o) {
+          asked.revealed = true;
           playCue(app.live, game, 'reveal');
         }
         return;
+      }
       case 'spin':
         return spinWheel(app.live, session, game);
       case 'roll':
@@ -2668,6 +2682,9 @@
    */
   function closeOverlay(asked = false): void {
     const o = app.live.overlay;
+    // A question pop-up with nothing over it: it goes (what was under it is on air again). Ctrl+Z takes back the step
+    // that asked it, not this.
+    if (!o && askedUp(session)) return void (session.asked = null);
     // The scores over a wheel, dice or a pop-up: closing them shows it again (its result and score card are still to come).
     if (o?.kind === 'scoreboard' && o.under) return void (app.live.overlay = o.under);
     // Still spinning or rolling: it lands first (on stream, then its score effect), as W, D and a click wait. (Not the
@@ -3273,7 +3290,7 @@
     // (A board game's turn: its own dice or movement wheel are part of it, as the check walks it; the turn changing isn't.)
     const { round: bg, bs } = boardNow(game, session);
     const o = app.live.overlay;
-    const over = bg && isMover(bg, toolOverlay(app.live)) ? '' : (o?.nonce ?? '');
+    const over = bg && isMover(bg, toolOverlay(app.live)) ? '' : (o?.nonce ?? (askedUp(session) ? `ask:${askedUp(session)!.id}` : ''));
     const turn = bs ? `${bs.turn}.${bs.turns ?? 0}` : '';
     return `${session.phase}|${session.currentRound}|${openClueKey ?? ''}|${session.revealed}|${session.slide ?? 0}|${session.intro?.stage ?? ''}|${session.dd?.stage ?? ''}|${over}|${session.finalStep ?? ''}|${session.final?.current ?? ''}|${!!session.tiebreakerRevealed}|${turn}`;
   });
@@ -4779,7 +4796,9 @@
     });
   });
   /** Adding is greyed under the cover and a tool (it would go on unseen, under the wheel or the dice). */
-  const addingOff = $derived(app.live.cover ? '⬛ Be right back is up: ▶ Back on first (K)' : app.live.overlay ? 'Close what’s over the stage first' : null);
+  const addingOff = $derived(
+    app.live.cover ? '⬛ Be right back is up: ▶ Back on first (K)' : app.live.overlay || askedUp(session) ? 'Close what’s over the stage first' : null,
+  );
 
   /** The stage's own items in the moment's menu: add text or a picture there; show what's hidden (an RPG screen's too). */
   function stageAddItems(at?: StagePoint): StageItem[] {
@@ -5185,6 +5204,17 @@
    * blue button's step (Show question ▶, ▦ Done ▶ board, Next ▶): only a question pop-up keeps ✕ Close until its
    * answer is up (it goes unseen), and a shop its ✕ Close shop.
    */
+  /** A question pop-up (Session.asked): 👁 Reveal answer (R), and ✕ Close before it (Esc). Next ▶ is the blue button's. */
+  function askedMoment(a: AskedQuestion): Moment {
+    return {
+      heading: '🖼️ Question',
+      steps: [{ id: 'reveal', label: a.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle }],
+      exits: a.revealed
+        ? []
+        : [{ id: 'close', label: VERBS.closeToolBox.label, keys: 'Esc', hint: 'The question goes, its answer unseen', onclick: () => closeOverlay() }],
+    };
+  }
+
   function toolMoment(o: NonNullable<Live['overlay']>): Moment {
     const busy = toolGoing();
     const tile = !!info && tileToolUp(app.live, info.clue);
@@ -5211,18 +5241,12 @@
         onclick: () => rollDice(app.live, session, o.preset, o.mover),
       });
     } else if (o.kind === 'popup') {
-      heading = `🖼️ ${o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}`;
-      if (o.answer) steps.push({ id: 'reveal', label: o.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: revealToggle });
+      heading = `🖼️ ${o.title ?? 'Pop-up slide'}`;
     } else if (o.kind === 'rolloff') heading = rollOffHeading(o.purpose, session.phase);
     else if (o.kind === 'scoreboard') heading = '📊 Standings on screen';
     else if (o.kind === 'sheet') heading = `📺 ${playerName(session, o.playerId)}’s sheet`;
     else if (o.kind === 'shop') heading = `🛒 ${game.shops?.find((s) => s.id === o.shopId)?.name ?? 'Shop'}`;
-    const close: StageItem[] =
-      o.kind === 'shop'
-        ? [{ id: 'close', label: '✕ Close shop', keys: 'Esc', onclick: () => (app.live.overlay = null) }]
-        : o.kind === 'popup' && o.answer && !o.revealed
-          ? [{ id: 'close', label: VERBS.closeToolBox.label, keys: 'Esc', hint: 'The question goes, its answer unseen', onclick: () => closeOverlay() }]
-          : [];
+    const close: StageItem[] = o.kind === 'shop' ? [{ id: 'close', label: '✕ Close shop', keys: 'Esc', onclick: () => (app.live.overlay = null) }] : [];
     return { heading, steps, exits: tile ? [...close, putBackItem('Shift+Esc')] : close };
   }
 
@@ -5362,7 +5386,7 @@
   function escIsDone(): boolean {
     const id = info?.clue.id;
     if (session.phase !== 'clue' || !id || !session.currentClue) return false;
-    if (app.live.coverCode || showLog || app.live.overlay || session.deal?.shown || boxNext.on || rpgObject || bgSpace) return false;
+    if (app.live.coverCode || showLog || app.live.overlay || askedUp(session) || session.deal?.shown || boxNext.on || rpgObject || bgSpace) return false;
     // (A stage item picked, or a placed picture: Esc puts it down first, itemKey's.)
     if (itemPicked()) return false;
     return !ownPlayers(session)?.setup && (session.revealed || clueScored(session, id));
@@ -5478,6 +5502,8 @@
     const { round: bg, bs } = boardNow(game, session);
     const mover = !!bg && !!bs && !!o && moverResult(game, bg, o) !== null;
     if (o && !(o.kind === 'wheel' && o.partnerFor) && !mover && !(o.kind === 'dice' && o.mover)) return toolMoment(o);
+    const asked = askedUp(session);
+    if (asked && !o) return askedMoment(asked);
     if (partner) return partnerMoment(partner);
     // A Daily Double's splash: who picked it and the wager are typed in its box; Show question ▶ is the blue button's (with
     // one missing, the keys go to the Wager box).
@@ -6029,7 +6055,7 @@
   const bgQuestion = $derived(midgame.bgQuestion);
   /** Misses cost nothing, and − Deduct now would be a miss judged (a question up): it takes nothing (award's missCounts). */
   const deductFree = $derived(
-    !missCounts(-1, awardVerdict(-1, session.phase, toolOverlay(app.live), !!bgQuestion && bgQuestion.turn === bgAmountKey), missesFreeNow(game, session)),
+    !missCounts(-1, awardVerdict(-1, session.phase, !!askedUp(session), !!bgQuestion && bgQuestion.turn === bgAmountKey), missesFreeNow(game, session)),
   );
   const {
     regroupKey,
@@ -6358,6 +6384,8 @@
         // the tile, not once its score effect was given.)
         else if (app.live.overlay && e.shiftKey && session.phase === 'clue' && info && tileToolUp(app.live, info.clue)) cancelClue();
         else if (app.live.overlay) closeOverlay();
+        // (A question pop-up with nothing over it: it goes, as it did when it was a pop-up.)
+        else if (askedUp(session)) closeOverlay();
         else if (session.deal?.shown) whoWasWhoOff();
         // (▭ Select in a box waiting for its drag: no box.)
         else if (boxNext.on) {

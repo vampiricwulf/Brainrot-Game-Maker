@@ -18,7 +18,7 @@ import {
 } from '../lib/session';
 import { setPartner, setPartnerGame } from '../lib/partner';
 import type { BoardRound } from '../lib/model';
-import { cuesAfter, MAX_CUES, type Overlay, type SoundCue } from '../lib/live';
+import { cuesAfter, MAX_CUES, type SoundCue } from '../lib/live';
 import { finalNextStep, logged, revealStep, setShown, undoAction, redoAction, type PlateThing } from '../lib/toolset';
 import { liveGame } from '../lib/visibility';
 import { jeopardyGame } from '../lib/testgame';
@@ -142,28 +142,26 @@ describe('score pops', () => {
   });
 
   it('gives an award a verdict on a clue, the tiebreaker, or a question still to judge, and none for an adjustment', () => {
-    expect(awardVerdict(-1, 'clue', null, false)).toBe('wrong');
-    expect(awardVerdict(1, 'tiebreaker', null, false)).toBe('right');
-    // An RPG or board game question pop-up: judged.
-    const question = { kind: 'popup', nonce: 'n', slide: { elements: [] }, answer: { elements: [] }, value: 200, at: 1 } as unknown as Overlay;
-    expect(awardVerdict(-1, 'rpg', question, false)).toBe('wrong');
-    expect(awardVerdict(1, 'boardgame', question, false)).toBe('right');
+    expect(awardVerdict(-1, 'clue', false, false)).toBe('wrong');
+    expect(awardVerdict(1, 'tiebreaker', false, false)).toBe('right');
+    // An RPG or board game question pop-up up (Session.asked): judged.
+    expect(awardVerdict(-1, 'rpg', true, false)).toBe('wrong');
+    expect(awardVerdict(1, 'boardgame', true, false)).toBe('right');
     // A board game turn's question, put away: still that question's.
-    expect(awardVerdict(-1, 'boardgame', null, true)).toBe('wrong');
-    // A plain pop-up (a sign, no answer), or nothing up: the host's own adjustment.
-    const sign = { kind: 'popup', nonce: 'n', slide: { elements: [] } } as unknown as Overlay;
-    expect(awardVerdict(-1, 'rpg', sign, false)).toBeUndefined();
-    expect(awardVerdict(1, 'rpg', null, false)).toBeUndefined();
-    expect(awardVerdict(-1, 'board', null, false)).toBeUndefined();
+    expect(awardVerdict(-1, 'boardgame', false, true)).toBe('wrong');
+    // A plain pop-up (a sign, no answer: never Session.asked), or nothing up: the host's own adjustment.
+    expect(awardVerdict(-1, 'rpg', false, false)).toBeUndefined();
+    expect(awardVerdict(1, 'rpg', false, false)).toBeUndefined();
+    expect(awardVerdict(-1, 'board', false, false)).toBeUndefined();
   });
 
   it('Misses cost nothing: only a wrong answer judged is forgiven; − Deduct on the board and right answers count', () => {
     // (Under the rule: a ✘ on a clue, the tiebreaker or a question pop-up takes nothing.)
     expect(missCounts(-1, 'wrong', true)).toBe(false);
-    expect(missCounts(-1, awardVerdict(-1, 'tiebreaker', null, false), true)).toBe(false);
+    expect(missCounts(-1, awardVerdict(-1, 'tiebreaker', false, false), true)).toBe(false);
     // The host's own − Deduct with no question up (the board, an RPG round) still takes points.
-    expect(missCounts(-1, awardVerdict(-1, 'board', null, false), true)).toBe(true);
-    expect(missCounts(-1, awardVerdict(-1, 'rpg', null, false), true)).toBe(true);
+    expect(missCounts(-1, awardVerdict(-1, 'board', false, false), true)).toBe(true);
+    expect(missCounts(-1, awardVerdict(-1, 'rpg', false, false), true)).toBe(true);
     // Without the rule, and for ✔, nothing changes.
     expect(missCounts(-1, 'wrong', false)).toBe(true);
     expect(missCounts(1, 'right', true)).toBe(true);

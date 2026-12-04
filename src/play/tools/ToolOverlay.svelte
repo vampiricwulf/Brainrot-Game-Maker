@@ -58,7 +58,7 @@
     {:else if o.kind === 'rolloff'}
       <RollOffView {o} {session} />
     {:else if o.kind === 'popup'}
-      <div class="popup"><SlideView slide={o.revealed && o.answer ? o.answer : o.slide} mode="play" {role} /></div>
+      <div class="popup"><SlideView slide={o.slide} mode="play" {role} /></div>
     {:else if o.kind === 'sheet'}
       <PlayerSheet {game} {session} playerId={o.playerId} />
     {:else if o.kind === 'shop'}

@@ -33,6 +33,7 @@
   import WheelEdit from './WheelEdit.svelte';
   import ShopControls from './ShopControls.svelte';
   import CardOffers from './CardOffers.svelte';
+  import AskedControls from './AskedControls.svelte';
   import { newId, PLAYER_WHEEL, type Action } from '../../lib/model';
   import { describeAction, needsPlayers, outcomeActions, outcomeButtons, runAction } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
@@ -41,7 +42,7 @@
   import { rpgNow } from '../rpg/hostops';
   import { setPicker } from '../../lib/toolset';
   import { copyText, standingsText } from '../standings';
-  import { currentClueInfo, toolOnlyClue } from '../../lib/session';
+  import { askedUp, currentClueInfo, toolOnlyClue } from '../../lib/session';
   import { liveGame } from '../../lib/tokens';
   import { boardNow, moverUp, setTurn } from '../boardgame/bgops';
   import { offerMenu, step, type NextAction } from './slots.svelte';
@@ -49,7 +50,6 @@
   import { stepItem, type StageItem } from './stagemenu';
   import { FLOW, rollOffHeading, VERBS } from './verbs';
   import StepButton from './StepButton.svelte';
-  import { oneShot } from '../../lib/oneshot';
   import { offerIn } from './offered.svelte';
   import { announce } from '../../lib/announce';
   import { wheelUp } from '../whosup';
@@ -75,6 +75,8 @@
   /** Each player is a team: the 🎯 wheel picks a team. */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
   const o = $derived(app.live.overlay);
+  /** A question pop-up up now (under any tool: its box shows once the tool is put away). */
+  const asked = $derived(askedUp(session));
   let now = $state(Date.now());
   onMount(() => {
     const id = setInterval(() => (now = Date.now()), 200);
@@ -270,18 +272,6 @@
     if (o?.kind === 'dice' && !boardMover) return step(o.roll ? VERBS.rollAgain : VERBS.roll, roll, { disabled: busy });
     return null;
   });
-  /** A wheel or dice still turning waits for it to land to close (Esc says so); the roll-off and the partner's wheel don't. */
-  const closeWaits = $derived(busy && ((o?.kind === 'wheel' && !o.partnerFor) || o?.kind === 'dice'));
-  /** What Esc (and the stage's menu's ✕ Close) does now, in its tooltip. */
-  const closeTitle = $derived.by(() => {
-    if (closeWaits) return `Still ${o?.kind === 'wheel' ? 'spinning' : 'rolling'}: wait for it to land`;
-    if ((o?.kind === 'wheel' && !o.spin) || (o?.kind === 'dice' && !o.roll))
-      return `Close it without ${o.kind === 'wheel' ? 'spinning' : 'rolling'}${tileDone && !spent ? ' (the tile stays on the board)' : ''}`;
-    if (o?.kind === 'popup' && o.answer && !o.revealed) return 'Close it without showing the answer';
-    if (boardMover && landed) return 'Close it without moving';
-    return 'Esc';
-  });
-
   /** ＋ Spin another wheel too… ▾: its menu (the stage's menu opens it too, dropped from the button). */
   let another = $state<HTMLButtonElement>();
   function anotherMenu(e: MouseEvent): void {
@@ -298,8 +288,6 @@
     if (!o) return [];
     const out: StageItem[] = [];
     if (spinPlace) out.push(stepItem(spinPlace, o.kind === 'dice' ? 'roll' : 'spin'));
-    if (o.kind === 'popup' && o.answer)
-      out.push({ id: 'reveal', label: o.revealed ? VERBS.hide.label : VERBS.reveal.label, keys: 'R', onclick: () => (o.revealed = !o.revealed) });
     if (o.kind === 'wheel') {
       out.push({
         label: '✎ Edit wheel',
@@ -331,9 +319,6 @@
     if (o.kind === 'scoreboard')
       out.push({ label: '📋 Copy standings', onclick: () => copyText(standingsText(game, session), 'Standings copied: paste them in chat') });
     if (o.kind === 'shop') out.push({ id: 'close', label: '✕ Close shop', keys: 'Esc', onclick: () => (app.live.overlay = null) });
-    // (Putting it away is the blue button's, first in the menu: only a question pop-up before its answer has its own ✕ Close.)
-    else if (o.kind === 'popup' && o.answer && !o.revealed)
-      out.push({ id: 'close', label: VERBS.closeToolBox.label, keys: 'Esc', hint: closeTitle, onclick: () => onclose() });
     return out;
   });
 
@@ -418,10 +403,7 @@
             >
           {:else}<span class="muted">Rolling…</span>{/if}
         {:else if o.kind === 'popup'}
-          <b>🖼️ {o.title ?? (o.answer ? 'Question' : 'Pop-up slide')}</b>
-          {#if o.value}<span class="muted small">worth {o.value}</span>{/if}
-          <!-- (Its 👁 Reveal answer is the blue button's.) -->
-          {#if o.answer && o.revealed}<button onclick={() => (o.revealed = false)} title="R">🙈 Hide answer</button>{/if}
+          <b>🖼️ {o.title ?? 'Pop-up slide'}</b>
         {:else if o.kind === 'sheet'}
           {@const i = session.players.findIndex((p) => p.id === o.playerId)}
           <b>📺 {session.players[i]?.name ?? 'Player'}'s sheet</b>
@@ -454,13 +436,8 @@
         {/if}
         <span class="spacer"></span>
         {#if resultText && !busy}<span class="result" title={resultText}>Result: <b>{resultText}</b></span>{/if}
-        <!-- No Close here: putting it away is the blue button's (Show question ▶, ▦ Done ▶ board, Next ▶), or Esc. A question
-           pop-up before its answer keeps ✕ Close, last: it puts the question away unseen (the blue button reveals it). -->
-        {#if o.kind === 'popup' && o.answer && !o.revealed}
-          <button use:oneShot onclick={() => onclose()} title={closeTitle}
-            >{VERBS.closeToolBox.label} <kbd aria-hidden="true">{VERBS.closeToolBox.key}</kbd></button
-          >
-        {/if}
+        <!-- No Close here: putting it away is the blue button's (Show question ▶, ▦ Done ▶ board, Next ▶), or Esc. (A
+             question pop-up before its answer keeps ✕ Close: AskedControls.) -->
       </div>
     {/if}
     <!-- An outcome's When it lands list, in its order: its buttons (a ⏱️ countdown among them) in one row, then its score
@@ -555,6 +532,9 @@
       {/each}
     {/if}
   </div>
+{:else if asked}
+  <!-- A question pop-up (Session.asked), with no tool over it. -->
+  <AskedControls {game} {session} {asked} {dual} {onclose} />
 {/if}
 
 <style>
@@ -593,16 +573,6 @@
   .tiny {
     font-size: 12px;
     padding: 0 4px;
-  }
-  kbd {
-    font:
-      11px/1 ui-monospace,
-      monospace;
-    padding: 1px 4px;
-    margin-left: 4px;
-    border: 1px solid currentColor;
-    border-radius: 4px;
-    opacity: 0.75;
   }
   .result {
     max-width: 50%;

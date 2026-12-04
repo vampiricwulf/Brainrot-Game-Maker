@@ -1210,7 +1210,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   show's next step, in FLOW's words (`src/play/host/verbs.ts`: the round's intro steps, Next slide ▶, 👁 Reveal answer,
   ▦ Done ▶ board, Next: <round> ▶ (🏆 Results ▶ after the last round), a 🤝 partner clue's Show question ▶ on PARTNER UP! and Next ▶ while its wheel is up, a
   Daily Double's Show question ▶, never greyed; over a wheel or dice tile's own tool, Show question ▶ (▦ Done ▶ board on
-  a tile with no question), over a question pop-up 👁 Reveal answer then Next ▶, over any other tool, the scores, a sheet
+  a tile with no question), over a question pop-up 👁 Reveal answer then Next ▶ (a question pop-up is the session's
+  `asked`, saved, so a reload keeps it: a layer of its own on the stage, drawn as a clue's slide is, moved down under the
+  countdown's band; a tool opened over it goes over it and putting the tool away shows it again; one at a time, a second
+  "Ask the question" says "A question is up: judge it, then Next ▶ or ✕ Close"; asking is one step, so `Ctrl+Z` takes it
+  away; leaving its round puts it away), over any other tool, the scores, a sheet
   or a roll-off Next ▶, which only puts it away; the Final's Show question ▶, 👁 Reveal answer, Start player reveals ▶,
   Show their answer ▶ / Show their wager ▶ / Next player ▶ and 🏆 Results ▶ (or Next: <round> ▶), never greyed; the
   tiebreaker clue's slides, 👁 Reveal answer and ↩ Back to results; a board game's Next turn ▶, ◀ Previous turn quiet

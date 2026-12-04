@@ -1055,7 +1055,8 @@ export function forgetGameParts(session: Session): void {
 
 /**
  * The host's own choices a step can put back as they were: the picker, how a tie for first was settled, the players,
- * the tile changed last (the quick ↶ Reopen's), the answers wall on stage and 🤝 Make them normal clues.
+ * the tile changed last (the quick ↶ Reopen's), the answers wall on stage, 🤝 Make them normal clues and the question
+ * pop-up up (Ctrl+Z takes back "Ask the question": not a PARTS key, which comes back as `{}`, never as none).
  */
 const HOST = [
   'currentPickerId',
@@ -1068,6 +1069,7 @@ const HOST = [
   'lastClosed',
   'answerWall',
   'plainPartners',
+  'asked',
 ] as const;
 
 /** Every Final round's state (the one being played, and the ones put away), one per round. */

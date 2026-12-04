@@ -17,7 +17,7 @@ import {
   type World,
   type WorldState,
 } from './model';
-import { movePlayer, sendTo, skipTurns, spaceById, spaceSaid } from './boardgame';
+import { movePlayer, sendTo, skipTurns, spaceById, spaceSaid, turnKey } from './boardgame';
 import { blip, playSound, startTimer, type Live } from './live';
 import { BUILTIN, CUES, cueMedia, cueVolume, hasBuiltin, type CueKey } from './sounds';
 import { addWheel, openPlayerWheel, openWheel, playerWheelName, quickDice, rollDice } from './overlay';
@@ -25,7 +25,7 @@ import { parseDice } from './tools';
 import { layerLabel } from './layerlabel';
 import { actionProblem, objectsWhere } from './refs';
 import { coveredItems } from './usage';
-import { applyScore, nameList } from './session';
+import { applyScore, askedUp, nameList } from './session';
 import { whosUp } from './picker';
 import { activeParty, moveTo, objectIn, partyOn } from './rpg';
 import { putShown, spaceSeen, startsHidden, type SpaceSeen } from './hidden';
@@ -462,17 +462,40 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
     case 'popup':
       live.overlay = { kind: 'popup', nonce: newId(), slide: JSON.parse(JSON.stringify(a.slide)) };
       return said;
-    case 'question':
-      live.overlay = {
-        kind: 'popup',
-        nonce: newId(),
-        slide: JSON.parse(JSON.stringify(a.question)),
-        answer: JSON.parse(JSON.stringify(a.answer)),
-        revealed: false,
-        value: a.value,
-        at: Date.now(),
-      };
+    case 'question': {
+      // One question at a time: another one waits until this one is judged and put away.
+      if (askedUp(session)) return 'A question is up: judge it, then Next ▶ or ✕ Close';
+      // (What asked it, as the button's step says it: "Riddle cat: Ask the question" is Riddle cat's.)
+      const ownerOf = (t: string) => (t.endsWith(`: ${describeAction(game, a)}`) ? t.slice(0, -`: ${describeAction(game, a)}`.length) : t);
+      const from = label === undefined ? 'Question' : ownerOf(text);
+      const quietFrom = quiet && ownerOf(quiet);
+      const r = game.rounds[session.currentRound];
+      const bs = ctx.bs ?? (r?.mode === 'boardgame' ? session.boardgames?.[r.id] : undefined);
+      const who = a.answers === 'trigger' ? cardTargets(ctx, 'trigger') : [];
+      const { id: _id, do: _do, question, answer, value, answers: _who, ...parts } = JSON.parse(JSON.stringify(a)) as typeof a;
+      logged(
+        session,
+        text,
+        () => {
+          session.asked = {
+            id: newId(),
+            at: Date.now(),
+            round: session.currentRound,
+            from,
+            ...(quietFrom && quietFrom !== from ? { quiet: quietFrom } : {}),
+            q: { questionSlide: question, answerSlide: answer, ...parts },
+            ...(typeof value === 'number' ? { value } : {}),
+            ...(who.length ? { who } : {}),
+            ...(bs ? { turn: turnKey(session.currentRound, bs) } : {}),
+          };
+        },
+        undefined,
+        quiet,
+      );
+      // (It goes over whatever was on air: a wheel or dice it came from goes, as before.)
+      if (live.overlay && live.overlay.kind !== 'scoreboard') live.overlay = null;
       return said;
+    }
     case 'sound': {
       // One window: never the file's name (a caller's quiet words, else "Play a sound").
       const shown = ctx.hide && !quiet && label === undefined ? describeAction(game, a, undefined, !!ctx.teams, undefined, true) : said;
