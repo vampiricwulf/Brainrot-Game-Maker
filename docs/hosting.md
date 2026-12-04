@@ -22,9 +22,9 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
 - Who picks first: once the board is up, the status line asks "★ Who picks first? 🏁 Roll for it · or ★ a player"
   until someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the
   picker**, or `P` then their number). After that it says who picks: "★ Maya picks · pick a tile" ("★ Maya picks (keeps
-  the pick)" with ⚖ Game rules › Who picks next › The picker keeps the pick). The ★ words are a chip: click it to ★
+  the pick)" with ⚖ Rules › Who picks next › The picker keeps the pick). The ★ words are a chip: click it to ★
   another player, **⏭ Pass to** the next one (`Shift+P`, the last one wraps round to the first) or **🏁 Roll for it**;
-  it also says the rule. ⚖ Game rules › **Who picks next** sets it for every board: whoever scores, the picker keeps
+  it also says the rule. ⚖ Rules › **Who picks next** sets it for every board: whoever scores, the picker keeps
   it, in seat order (the first player picks first and the pick goes round the table after each clue, whoever got it),
   or whoever scores, else the next seat. A board can have its own, in the editor on its page under ⚖ This round's
   rules › Who picks next, or mid-game in ⚖ Rules › This round.
@@ -187,7 +187,7 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
    wrong verdict? Press the other: it changes their verdict rather than adding to it (✘ −$200, then ✔, ends at +$200),
    and one `Ctrl+Z` puts the ✘ back. On a Daily Double's question with nobody picked, they name its player.
 
-   With ⚖ Game rules › **Misses cost nothing** ticked, a wrong answer takes nothing: ✘ (and the red button while a question is
+   With ⚖ Rules › **Misses cost nothing** ticked, a wrong answer takes nothing: ✘ (and the red button while a question is
    up, a Daily Double's miss, a partner clue's ✘ Missed, a wrong Final) marks the player wrong and locks them out as
    usual, but their score stays, and the pop says "✘ Ann $0". The buttons say $0 (the red one "✘ Wrong Ann $0"). To take
    points anyway, use **✎ Set the score…** in their menu, or − Take with no question up. Wheels, dice and buttons that take points still do (✅ Before
@@ -287,10 +287,10 @@ one-of-a-kind token someone already holds isn't given ("Bob has Mario: not given
 ### Daily Doubles
 
 Pick who picked it, type the wager (or press **True Daily Double**), then `Enter` or **Show question ▶**. A wager goes
-up to the player's score, or up to $2,000 if they have less (at $0 or below too; the $2,000 is set in ⚖ Game rules).
+up to the player's score, or up to $2,000 if they have less (at $0 or below too; the $2,000 is set in ⚖ Rules).
 Tick **Ignore the limit** to take any wager this time. On the question, `Enter` (right) or `Shift+Enter` (wrong) judges
 the player who picked it, even if pressing their number let them go. Viewers don't see the wager until you press **Show
-wager** in the status line, unless ⚖ Game rules › **Show the Daily Double wager when the question opens** is ticked.
+wager** in the status line, unless ⚖ Rules › **Show the Daily Double wager when the question opens** is ticked.
 
 ### Partner clues
 
@@ -322,7 +322,7 @@ clue says **A side of several splits its points** (under ▸ More rules). Each f
 gets the others' share (in full, never split, and the board when they were guessing); the rest of them get 0, and the
 picker gets their part's share. **✘ Missed** gives each of them their missed share. One `Ctrl+Z` takes it all back.
 
-If **A miss on a partner clue lets the others steal it** is on (in ⚖ Game rules, or per clue), ✘ Missed opens the
+If **A miss on a partner clue lets the others steal it** is on (in ⚖ Rules, or per clue), ✘ Missed opens the
 buzzers for everyone else (without phones, pick who steals with `1`–`9`). A right steal gets the tile's value; a wrong
 one loses it.
 
@@ -338,7 +338,7 @@ too. They never show before the answer, and come off when you hide the answer or
 
 First the wagers: players send theirs from their phone, or you type them in (on the stage, each one in puts a dot in
 that player's colour over their plate). Untick a player who sits out. Players
-with a score of 0 or less play the Final too, unless ⚖ Game rules › **Classic Final: players at 0 or less sit it out**
+with a score of 0 or less play the Final too, unless ⚖ Rules › **Classic Final: players at 0 or less sit it out**
 is on: then, as in classic Jeopardy, they sit out until you tick them, their row reading "sits out: classic rules". A
 Final can say otherwise in its ⚖ This round's rules › **Players at 0 or less** (Can play, or Sit it out: their row then
 reads "sits out: this Final's rules"). Wagers go up to

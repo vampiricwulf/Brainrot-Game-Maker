@@ -29,7 +29,7 @@ runs the board, decides who gets points, and controls media.
   hidden; on another page, or once there's a round, the list is first again. A touch screen with no mouse shows no keys on
   buttons and in menus, nor "or drop it here"; the keys window still lists them. On ▶ Play's page before the game, a
   touch screen with no mouse makes every button at least 32 px to tap (the small ones too: ✎ Rename, a player row's ▲
-  ▼ 🗑, ± Start scores, 🔊 Test the sound…), and the ⚖ Game rules and 📺 On stream headings too, with 🗑 further
+  ▼ 🗑, ± Start scores, 🔊 Test the sound…), and the ⚖ Rules and 📺 On stream headings too, with 🗑 further
   from ▼; the editor keeps its dense rows. In the game, a touch screen with no mouse makes the host panel's fixed
   bar (↶ Undo … 🚪 Exit), ⋯ Tools and every button in the Final's reveal rows (▲ ▼, the name, Show answer, ½ Halve,
   0 Nullify, Show wager, ✔ Right, ✘ Wrong) at least 32 px to tap, a wrapped reveal row's lines 10 px apart (✔ Right and
@@ -283,7 +283,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **Values**: edit per round (row defaults), with per-clue overrides. A "×2 for this round" helper. Any integer is allowed, including negatives and 0.
 - **Players**: set on the ▶ Play pre-game screen (§6.1; the editor's Game list starts with 👥 Players & rules ▶, which
   opens it at the players), kept with the game: add/remove (1–20 players; 8 at most by
-  default, ⚖ Game rules › Most players), name, unique color, a picture (an RPG round's avatar and player sheet). The
+  default, ⚖ Rules › Most players), name, unique color, a picture (an RPG round's avatar and player sheet). The
   color picker prevents duplicates and suggests a distinct palette. The score bar shows name plates in each player's
   color.
 - Toggles: Final Jeopardy on/off, negative scores, deduct-on-wrong, misses cost nothing, default countdown.
@@ -783,7 +783,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    whenever one is set; in one window, where this page is on stream, a 🔒 token or stat (host only or only its holder's) is left out, its name too, with
    one line under the list (said once, not under each row: StartsSecretNote) saying how many and that they're set in 💠 Tokens & stats › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
-   ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Game rules, 📱 Phone
+   ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Rules, 📱 Phone
    buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · Be right back card · captions on ·
    question over answers"; **Show the question above the answer**, decision 21: a clue's and the Final's answer slide
    gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
@@ -1229,7 +1229,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   pointer is on it or the keys are in it.
 - **Nothing selects by accident**, in every window and on the phone page: a click, a double-click, a drag or `Ctrl+A`
   turns no words blue (in a single window they'd be on stream). Text selects only in fields, links, the room code (one
-  click takes it whole), error lines, ℹ About's version, build and folders and 🔊 Test the sound's switch and folder; with
+  click takes it whole), error lines, ℹ About's version, build and folders and 🔊 Sound's switch and folder; with
   the audience window open, the host column, typed answers (✍, the Final's, a partner's guess) and the 📜 Log's rows
   too, to copy into chat, let go of when the window closes. `Ctrl+A` on the host screen selects nothing outside a field (the live screen editor keeps its
   select-all). Pictures and videos don't drag off as files: a drag on one moves what it's in.
