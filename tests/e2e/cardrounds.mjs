@@ -800,12 +800,15 @@ try {
   assert(JSON.stringify(cards()[nAsk].to) === to('Bob') && cards()[nAsk].text === RIDDLE, 'to Bob’s seat only');
   await tapOpen(bob, RIDDLE);
   assert(!heardOf('ann', 'Riddle-') && !heardOf('cat', 'Riddle-'), 'nobody else gets it');
+  // (✕ Close in the pop-up's box puts it away unseen.)
   await hostPanelIn(host)
-    .getByRole('button', { name: /✕ Close/ })
-    .first()
+    .locator('[data-asked]')
+    .getByRole('button', { name: /^✕ Close/ })
     .click();
   assert(await until(() => cards().length === nAsk), 'the question put away: its card comes off the phones');
   assert(await until(async () => !(await askBox.count())), 'and its cards box goes with it');
+  await host.keyboard.press('Escape');
+  await riddleCard.waitFor({ state: 'detached' });
   await audClean('cards from actions sent');
 
   // ---------- 🪟 The card window for Dan (no phone): his card only ----------

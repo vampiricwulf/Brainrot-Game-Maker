@@ -1642,6 +1642,9 @@
         timerSteps.set(batch, { clue: info?.clue.id, timer: $state.snapshot(t) as TimerState, at: Date.now() });
       stopTimer(what, ownMiss);
     }
+    // (A question pop-up's own countdown: a right answer, out loud, ends it as a clue's does, in any round. Typed on the
+    // phones, the others still have their time: showing the answer ends it.)
+    if (events.length && sign > 0 && ask && !askTyped && app.live.timer?.ask === ask.id) app.live.timer = null;
     // Buzzer mode: a right answer closes the buzzers; a wrong one locks that player out, and the next in the buzz order
     // answers (with nobody left in it, the buzzers open for the rest).
     const b = app.live.buzz;
