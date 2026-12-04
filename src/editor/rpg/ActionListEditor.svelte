@@ -57,6 +57,7 @@
     viewer = HOST_VIEWER,
     outcome,
     inPlay = false,
+    spaceNames,
   }: {
     actions: Action[] | undefined;
     /** For "Go to" (moves need a world). */
@@ -88,6 +89,8 @@
     outcome?: 'wheel' | 'dice';
     /** In play (a board space's ⚙ Buttons…): a 👁 Show / 🙈 Hide offers no slide item there (one aimed at already keeps it). */
     inPlay?: boolean;
+    /** The board's spaces as the panel names them (✎ Edit board › ⚙ Buttons… in one window: a secret one is “? (secret)”). */
+    spaceNames?: Map<string, string>;
   } = $props();
   /** The first map with a screen: where a new "Go to a screen" button points (the main map may have none). */
   const firstMap = $derived(world?.maps.find((m) => m.screens.length));
@@ -720,7 +723,7 @@
             {/if}
             {#if board?.spaces.length}
               <optgroup label="Spaces on this board">
-                {#each board.spaces as sp (sp.id)}<option value="s:{sp.id}">{sp.name}</option>{/each}
+                {#each board.spaces as sp (sp.id)}<option value="s:{sp.id}">{spaceNames?.get(sp.id) ?? sp.name}</option>{/each}
               </optgroup>
             {/if}
             {#if covered.length && !inPlay}
@@ -757,7 +760,7 @@
             {#if !(a.zone ? board?.zones.some((z) => z.id === a.zone) : board?.spaces.some((sp) => sp.id === a.space))}
               <option value={to}>{a.zone ? '⚠ Deleted zone — pick another' : a.space ? '⚠ Deleted space — pick another' : '— choose —'}</option>
             {/if}
-            {#each board?.spaces ?? [] as sp (sp.id)}<option value="s:{sp.id}">{sp.name}</option>{/each}
+            {#each board?.spaces ?? [] as sp (sp.id)}<option value="s:{sp.id}">{spaceNames?.get(sp.id) ?? sp.name}</option>{/each}
             {#each board?.zones ?? [] as z (z.id)}<option value="z:{z.id}">🌀 {z.name}</option>{/each}
           </select>
           {@render who(a)}

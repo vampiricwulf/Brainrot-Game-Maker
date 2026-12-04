@@ -370,7 +370,15 @@
 {#if boardEdit.buttons}
   {@const s = spaceById(round, boardEdit.buttons)}
   {#if s}
-    <BoardSpaceButtons {round} space={s} name={said(s)} quietName={spaceSaid(seen, s, true)} hidden={quiet(s)} onclose={() => (boardEdit.buttons = null)} />
+    <BoardSpaceButtons
+      {round}
+      space={s}
+      name={said(s)}
+      quietName={spaceSaid(seen, s, true)}
+      hidden={quiet(s)}
+      names={listNames}
+      onclose={() => (boardEdit.buttons = null)}
+    />
   {/if}
 {/if}
 

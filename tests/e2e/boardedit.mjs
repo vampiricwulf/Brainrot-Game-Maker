@@ -722,6 +722,14 @@ try {
     'pressed again, they’re hidden again',
   );
   await buttonsPeek.click();
+  // A 👁 Show to viewers button's list of spaces names the secret one “? (secret)” too, never “Space 7” (on stream).
+  await buttonsWin.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: '👁 Show to viewers' }).click();
+  const showTargets = await buttonsWin.locator('[data-show-target] option').allTextContents();
+  assert(
+    showTargets.some((t) => t.startsWith('? (secret)')) && !showTargets.some((t) => t.includes('Space 7')),
+    `one window: ⚙ Buttons…’ 👁 Show to viewers lists the secret space as “? (secret)” (${showTargets.join(' | ')})`,
+  );
   await buttonsWin.locator('textarea').fill('quicksand');
   await buttonsWin.getByRole('button', { name: 'Done' }).click();
   await buttonsWin.waitFor({ state: 'detached' });

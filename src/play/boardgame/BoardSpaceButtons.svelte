@@ -21,6 +21,7 @@
     name,
     quietName,
     hidden = false,
+    names,
     onclose,
   }: {
     round: BoardGameRound;
@@ -31,6 +32,8 @@
     quietName?: string;
     /** One window, a secret space not revealed yet: its buttons and notes wait for 🫣 Peek. */
     hidden?: boolean;
+    /** The board's spaces as the panel names them, in its 👁 Show / 🙈 Hide and Send to pickers (one window: “? (secret)”). */
+    names?: Map<string, string>;
     onclose: () => void;
   } = $props();
   // One step for the whole edit (with the board's spaces, so Undo puts the buttons back).
@@ -95,9 +98,24 @@
       {:else}
         <div class="body">
           <h5>When passed <span class="muted small">(landing on it counts too · e.g. Start: +2 gold)</span></h5>
-          <ActionListEditor bind:actions={space.onPass} board={round} viewer={panelViewer(!at.dual)} inPlay passing addLabel="＋ Add button (when passed)" />
+          <ActionListEditor
+            bind:actions={space.onPass}
+            board={round}
+            viewer={panelViewer(!at.dual)}
+            spaceNames={names}
+            inPlay
+            passing
+            addLabel="＋ Add button (when passed)"
+          />
           <h5>When landed on</h5>
-          <ActionListEditor bind:actions={space.onLand} board={round} viewer={panelViewer(!at.dual)} inPlay addLabel="＋ Add button (when landed on)" />
+          <ActionListEditor
+            bind:actions={space.onLand}
+            board={round}
+            viewer={panelViewer(!at.dual)}
+            spaceNames={names}
+            inPlay
+            addLabel="＋ Add button (when landed on)"
+          />
           <label class="field">Host notes (off stream, except in a single window)<textarea rows="2" bind:value={space.hostNotes}></textarea></label>
         </div>
       {/if}
