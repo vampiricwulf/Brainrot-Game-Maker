@@ -15,7 +15,7 @@
   import { verdictVerbs } from './playermenu';
   import type { StageItem } from './host/stagemenu';
   import { VERBS } from './host/verbs';
-  import { LEAVE_RESULTS } from './host/nextgame';
+  import { leaveResultsAsk } from './host/nextgame';
   import { notesShowNow } from './host/hostnotes';
   import { justShown } from './host/guard';
   import { focusMain } from './host/focus';
@@ -987,7 +987,7 @@
     // (The results stay viewable from the editor, as ▶ Next game… leaves them: nothing is lost, so not in red.)
     if (askExit && session.phase === 'end')
       return {
-        text: LEAVE_RESULTS,
+        text: leaveResultsAsk(app.playerOnly),
         ok: 'Leave',
         cancel: 'Stay',
         onok: () => onexit(true),

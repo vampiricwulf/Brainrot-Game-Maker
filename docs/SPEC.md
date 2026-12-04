@@ -1771,7 +1771,8 @@ there.
    settle, or who won and that the show is over ("🏆 Bob wins · the show is over: 📋 Copy standings for chat, or 🚪
    Exit"). 🚪 Exit there keeps the results as ▶ Next game… does: it asks "Leave the results? They stay in the editor
    (🏁 Finished game › View results)" (Leave / Stay, not in red), and the editor's line offers View results; only that
-   line's Discard throws them away.
+   line's Discard throws them away. A player-only file has no editor: it asks "Leave the results? They stay here (View
+   results) until you press New game", and its start screen offers View results / New game.
 
 ### 6.5 Scores & players
 - Edit any player's score directly at any time (click the score, then type).

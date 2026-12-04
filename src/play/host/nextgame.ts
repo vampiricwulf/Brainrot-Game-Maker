@@ -18,3 +18,11 @@ export function exitKeeps(phase: Session['phase'], keep: boolean): 'results' | '
 
 /** 🚪 Exit's question on the results screen (nothing is lost: not in red). */
 export const LEAVE_RESULTS = 'Leave the results? They stay in the editor (🏁 Finished game › View results)';
+
+/** The same in a player-only file, which has no editor: the results wait on its start screen until New game. */
+export const LEAVE_RESULTS_HERE = 'Leave the results? They stay here (View results) until you press New game';
+
+/** 🚪 Exit's question on the results screen, for this copy: `playerOnly` (an exported player-only file) or not. */
+export function leaveResultsAsk(playerOnly: boolean): string {
+  return playerOnly ? LEAVE_RESULTS_HERE : LEAVE_RESULTS;
+}
