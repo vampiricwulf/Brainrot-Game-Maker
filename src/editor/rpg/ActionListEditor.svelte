@@ -86,7 +86,7 @@
      * one starts as one), and steal, swap, set or multiply (always a card). "+ dice total × N" is a die's.
      */
     outcome?: 'wheel' | 'dice';
-    /** In play (a board space's ⚙ Buttons…): a 👁 Show / 🙈 Hide can't aim at a slide item there, only in the editor. */
+    /** In play (a board space's ⚙ Buttons…): a 👁 Show / 🙈 Hide offers no slide item there (one aimed at already keeps it). */
     inPlay?: boolean;
   } = $props();
   /** The first map with a screen: where a new "Go to a screen" button points (the main map may have none). */
@@ -144,15 +144,18 @@
   ];
   /** (A button of a game saved before tokens gave or took an item: loading made it a token's, so none is left to show.) */
   const LABEL = { ...Object.fromEntries(KINDS), item: '💠 Give or take tokens' } as Record<ActionKind, string>;
-  /** The game's slide items with a cover, by where they are (“Round 2 › Debate #3 (question) › Card 2”): the editor's only. */
-  const covered = $derived(inPlay ? [] : coveredItems(game));
+  /**
+   * The game's slide items with a cover, by where they are (“Round 2 › Debate #3 (question) › Card 2”). The editor offers
+   * them; in play a button aimed at one keeps it (and says which), but none is offered.
+   */
+  const covered = $derived(coveredItems(game));
   /** Kinds only a board game's spaces have. */
   const BOARD_ONLY: ActionKind[] = ['goto', 'steps', 'skip', 'again'];
   /** What a 👁 Show / 🙈 Hide can aim at here: this screen's objects, this board's spaces (and, a Show's, the next hidden thing). */
   const showHere = $derived<ShowHere>({
     objects: objects.map((o) => o.id),
     spaces: board?.spaces.map((sp) => sp.id) ?? [],
-    items: inPlay ? undefined : covered.map((x) => x.el.id),
+    items: covered.map((x) => x.el.id),
   });
   /** Whether a kind can be added (or pasted) here: a Hide needs something to aim at, a Show always has the next hidden thing. */
   const kindHere = (k: ActionKind): boolean =>
@@ -720,10 +723,12 @@
                 {#each board.spaces as sp (sp.id)}<option value="s:{sp.id}">{sp.name}</option>{/each}
               </optgroup>
             {/if}
-            {#if covered.length}
+            {#if covered.length && !inPlay}
               <optgroup label="Hidden slide items">
                 {#each covered as x (x.el.id)}<option value="i:{x.el.id}">{x.where}</option>{/each}
               </optgroup>
+            {:else if here && t.startsWith('i:')}
+              <option value={t}>{covered.find((x) => `i:${x.el.id}` === t)?.where}</option>
             {/if}
           </select>
         {:else if a.do === 'shop'}
