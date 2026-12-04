@@ -216,7 +216,8 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     const more = wand && 'row' in wand ? wand.onrow : undefined;
     expect(more).toBeTypeOf('function');
     const menu = more!();
-    expect(labels(menu)).toEqual(['Wand', '− 1', '＋ 1', '✎ Set…', '—', '▶ Spend 1', '—', 'Give to Bob', 'Give to Cat', '—', '👁 Show on the plates']);
+    // (Its row is the token's name; its menu's heading says whose it is too.)
+    expect(labels(menu)).toEqual(['Wand · Ann', '− 1', '＋ 1', '✎ Set…', '—', '▶ Spend 1', '—', 'Give to Bob', 'Give to Cat', '—', '👁 Show on the plates']);
     // (▶ Spend never asks: the wheel is up at once, one less Wand.)
     app.live = newLive();
     click(menu, '▶ Spend 1');

@@ -964,7 +964,7 @@ describe('one token menu: the same lines in the same order from every home', () 
   it('a player’s token: − 1 · ＋ 1 · ✎ Set…, ▶ Spend 1, Give to each other player, 👁 Show on the plates', () => {
     const { game, session, f, ctx } = stocked();
     expect(lines(tokenMenu(game, session, f.tix, 'p0', ctx()))).toEqual([
-      '# 🎟 Tickets',
+      '# 🎟 Tickets · Ann',
       '− 1',
       '＋ 1',
       '✎ Set…',
@@ -1001,7 +1001,7 @@ describe('one token menu: the same lines in the same order from every home', () 
     const { game, session, f, ctx } = stocked();
     const menu = tokenMenu(game, session, f.helmet, 'p0', ctx());
     expect(lines(menu)).toEqual([
-      '# ⛑ Helmet',
+      '# ⛑ Helmet · Ann',
       '− 1',
       '＋ 1',
       '✎ Set…',
@@ -1044,8 +1044,8 @@ describe('one token menu: the same lines in the same order from every home', () 
     const none = tokenMenu(game, session, f.ring, 'p0', ctx(true));
     expect(lines(none)).toEqual(lines(menu));
     expect(none.some((m) => 'label' in m && m.disabled)).toBe(false);
-    // (With an audience window, the host sees its name.)
-    expect(lines(tokenMenu(game, session, f.ring, 'p0', ctx()))[0]).toBe('# Cursed ring');
+    // (With an audience window, the host sees its name, and whose it is.)
+    expect(lines(tokenMenu(game, session, f.ring, 'p0', ctx()))[0]).toBe('# Cursed ring · Ann');
   });
 
   it('one of a kind someone else holds: ＋ 1 asks to move it, never a second one', () => {
@@ -1061,13 +1061,8 @@ describe('one token menu: the same lines in the same order from every home', () 
 
   it('a game’s token (the owner matrix): only − 1 · ＋ 1 · ✎ Set… · 👁, and none for a 🔒 one in one window', () => {
     const { game, session, f, ctx } = stocked();
-    expect(lines(tokenMenu(game, session, f.pot, GAME_OWNER, ctx(false, { home: 'strip' })))).toEqual([
-      '# 🏦 Pot',
-      '− 1',
-      '＋ 1',
-      '✎ Set…',
-      '👁 Show on the plates',
-    ]);
+    const menu = tokenMenu(game, session, f.pot, GAME_OWNER, ctx(false, { home: 'strip' }));
+    expect(lines(menu)).toEqual(['# 🏦 Pot', '− 1', '＋ 1', '✎ Set…', '👁 Show on the plates']);
     f.pot.audience = 'hidden';
     expect(tokenMenu(game, session, f.pot, GAME_OWNER, ctx(true, { home: 'strip' }))).toEqual([]);
   });

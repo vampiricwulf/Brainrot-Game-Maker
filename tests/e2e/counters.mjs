@@ -224,7 +224,7 @@ try {
   await tixChip.click({ button: 'right' });
   const chipLines = await menuLines(page);
   assert(
-    chipLines.slice(0, 4).join('|') === '# 🎟 Tickets|− 1|＋ 1|✎ Set…' &&
+    chipLines.slice(0, 4).join('|') === '# 🎟 Tickets · Ann|− 1|＋ 1|✎ Set…' &&
       chipLines.includes('▶ Spend 1') &&
       chipLines.includes('Give to Bob…') &&
       !chipLines.some((l) => /^(Select|★ Make the picker|👥 Their sheet)/.test(l)) &&
@@ -256,7 +256,7 @@ try {
   // Her menu's 🎟 Tickets (the name on its line) opens the same token menu in its place.
   await plates().first().click({ button: 'right' });
   await openMenu(page).getByRole('menuitem', { name: '🎟 Tickets', exact: true }).click();
-  await until(async () => (await menuLines(page))[0] === '# 🎟 Tickets', { what: 'the 🎟 Tickets token menu in place of hers' });
+  await until(async () => (await menuLines(page))[0] === '# 🎟 Tickets · Ann', { what: 'the 🎟 Tickets · Ann token menu in place of hers' });
   const nameLines = await menuLines(page);
   assert(nameLines.join('|') === chipLines.join('|'), `her menu’s 🎟 Tickets opens the token menu her plate’s chip has, the same lines (${nameLines})`);
   await page.keyboard.press('Escape');
@@ -1131,7 +1131,7 @@ try {
     await annCard.getByRole('button', { name: 'Potion: more' }).click();
     const potMenu = await menuLines(page);
     assert(
-      potMenu.slice(0, 4).join('|') === '# Potion|− 1|＋ 1|✎ Set…' && potMenu.includes('▶ Spend 1') && potMenu.includes('Give to Bob'),
+      potMenu.slice(0, 4).join('|') === '# Potion · Ann|− 1|＋ 1|✎ Set…' && potMenu.includes('▶ Spend 1') && potMenu.includes('Give to Bob'),
       `its chip’s menu is the one token menu: − 1 · ＋ 1 · ✎ Set… first, then ▶ Spend 1, Give to… (${potMenu})`,
     );
     await openMenu(page).getByRole('menuitem', { name: '▶ Spend 1' }).click();

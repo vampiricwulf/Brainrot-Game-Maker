@@ -381,9 +381,9 @@ function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
     .map((f): MenuEntry => {
       const all = menu(f);
       const items = all.filter((e): e is MenuItem => 'label' in e && ['− 1', '＋ 1', ...(ask ? ['✎ Set…'] : [])].includes(e.label));
-      const heading = all.find((e) => 'heading' in e);
+      // (Its name, not the menu's heading, which says whose it is: only tokens they see are here.)
       return {
-        row: heading && 'heading' in heading ? heading.heading : tokenHeading(f),
+        row: tokenHeading(f),
         items,
         ...(ask ? { onrow: () => menu(f), rowHint: 'Its token menu: ▶ Spend, Wear, Give to…, 👁 Show on the plates' } : {}),
       };

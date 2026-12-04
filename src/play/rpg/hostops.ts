@@ -1223,8 +1223,8 @@ function tokenLabel(game: Game, session: Session, f: StatField, who: string, vie
 }
 
 /**
- * The one token menu, the same lines in the same order from every home: its name (in one window a 🔒 one "🔒 Token
- * 2"); − 1 · ＋ 1 · ✎ Set…; ▶ Spend 1 (▶ Use for kept gear; masked: ▶ Spend or use); Wear / Take off; Give to Bob (with
+ * The one token menu, the same lines in the same order from every home: the token and whose it is ("🎟 Tickets · Ann";
+ * in one window a 🔒 one "🔒 Token 2"); − 1 · ＋ 1 · ✎ Set…; ▶ Spend 1 (▶ Use for kept gear; masked: ▶ Spend or use); Wear / Take off; Give to Bob (with
  * more than one, or masked: Give to Bob…, asking how many); ⬇ Drop here (an RPG round); 👁 Show on the plates / Hide
  * from the plates. A game's or an opponent's token (`who` GAME_OWNER) has only − 1 · ＋ 1 · ✎ Set… · 👁, and none at
  * all for a 🔒 one in one window. Never its value, and for a masked one nothing greyed or worded by it (chipFacts):
@@ -1298,7 +1298,7 @@ export function tokenMenu(game: Game, session: Session, field: StatField, who: s
         ]
       : []),
   ];
-  return menuOf({ heading: label, now: counts, verbs: now, move, extras: showItems(game, session, f.id) });
+  return menuOf({ heading: hid ? label : `${label} · ${name}`, now: counts, verbs: now, move, extras: showItems(game, session, f.id) });
 }
 
 /**
