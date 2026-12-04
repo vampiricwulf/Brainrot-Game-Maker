@@ -113,6 +113,7 @@ import {
   cleanResult,
   cleanSheets,
   CLUE_TEXT_MAX,
+  COVER_TEXT_MAX,
   KICK_BLOCK_MS,
   type AnswerAsk,
   type AutoSent,
@@ -2262,6 +2263,7 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
   if (x.colorPick === true) extra.colorPick = true;
   if (x.answerShown === true) extra.answerShown = true;
   if (x.held === true) extra.held = true;
+  if (typeof x.cover === 'string' && x.cover.trim()) extra.cover = clip(x.cover.trim(), COVER_TEXT_MAX);
   if (x.practice === true) extra.practice = true;
   if (typeof x.shownAnswer === 'string' && x.shownAnswer.trim()) extra.shownAnswer = clipUnits(x.shownAnswer.trim(), CLUE_TEXT_MAX);
   if (isObj(x.answers) && typeof x.answers.id === 'string' && x.answers.id && x.answers.id.length <= 100 && Array.isArray(x.answers.seats)) {

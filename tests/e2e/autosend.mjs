@@ -192,10 +192,10 @@ try {
     (await answersBox.locator('[data-answer-in]', { hasText: 'Player 1 …' }).count()) === 1 && !(await hostPanelIn(host).innerText()).includes('line one'),
     'typed and not sent: nothing reaches the host while the answers are open',
   );
-  // ⬛ Cover (K): the answers wait. The box goes (its words kept, none sent), the phone says "Paused", and the host hears
+  // ⬛ Cover (K): the answers wait. The box goes (its words kept, none sent), the phone says the card's words ("Be right back"), and the host hears
   // the phones wait; taken off, the box comes back with the words.
   await host.keyboard.press('k');
-  await p1.locator('#buzz-big').getByText('Paused').waitFor();
+  await p1.locator('#buzz-big').getByText('Be right back').waitFor();
   await toastsIn(host).filter({ hasText: '⏸ Phones paused under the cover' }).waitFor();
   await sleep(500);
   assert(

@@ -215,7 +215,7 @@ socket through hibernation, so the room can keep giving a phone page from before
 answer seat's `verdict`), `closed` on `PhoneView.answer`, `of` on `PhoneView.final` (among how many seats), and
 `HostState.notIn` (seats not in the question on now), passed on as `you.notIn`. An app that doesn't see `'results'`
 sends none of them, and keeps sending the old fields (`verdicts`, an answer seat's `verdict`, the Daily Double's
-`seatsText`) to every room.
+`seatsText`) to every room. With the same flag: `HostState.cover`, ⬛ Be right back's words while it's up, in any phase, passed on as `PhoneView.cover` (the page shows them paused; a room from before drops it, and its phones say "Paused" only while `held`).
 
 ## Fair timing
 

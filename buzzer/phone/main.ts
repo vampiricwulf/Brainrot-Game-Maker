@@ -908,7 +908,7 @@ const serverNow = () => Date.now() + offset;
 function buzz(at = performance.now()): void {
   if (!view || view.phase === 'lobby') return;
   // Passed: the buzzer does nothing until the pass is taken back. Paused (the host covered the screen): nothing either.
-  if (view.pass?.passed || view.paused) return;
+  if (view.pass?.passed || view.paused || view.cover) return;
   lastPress = performance.now();
   lostArm = -1;
   const reactMs = litArm === view.armId && view.phase === 'armed' ? Math.max(0, Math.round(at - litAt)) : undefined;
@@ -1757,7 +1757,8 @@ function renderBuzz(v: PhoneView): void {
   // Wagers: the player's own box instead of the buzzer (or what's locked in; someone else wagering; sitting out).
   const wager = v.phase === 'lobby' && v.wager ? v.wager : null;
   /** The host covered the screen: everything waits (no buzzing; a box goes, its words kept, till it comes off). */
-  const paused = !!v.paused;
+  // (⬛ Be right back: `paused` while something waits; `cover`, its words, in any phase from a room that sends them.)
+  const paused = !!v.paused || !!v.cover;
   const boxUp = !!wager?.mine && wager.open && !paused;
   // The question while its clue is on (or answers are asked for it), what's on over it ("Science · $800"); above the
   // wager box, what's on screen ("Final Jeopardy! · US Presidents", "Daily Double — you're up!"; a Daily Double's
@@ -1918,8 +1919,9 @@ function renderBuzz(v: PhoneView): void {
     clearTimeout(passTimer);
   }
   if (paused) {
-    // The host covered the screen ("Be right back"): no buzzing, answers or wagers till it comes off.
-    [cls, big, small] = ['off', 'Paused', 'The host paused the game: wait a moment'];
+    // The host covered the screen ("Be right back"): no buzzing, answers or wagers till it comes off. In the card's own
+    // words when the room sends them (between clues too, and over the end of the game: the stream shows the card).
+    [cls, big, small] = ['off', v.cover || 'Paused', 'The host paused the game: wait a moment'];
     greyed = true;
   } else if (ans && !ans.open && v.statusOff && v.status) {
     // A partner clue's guess, locked (judged, or the answer is up): how it went, over what this seat sent. Each for

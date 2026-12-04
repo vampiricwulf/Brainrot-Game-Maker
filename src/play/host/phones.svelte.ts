@@ -388,6 +388,9 @@ export function createPhones(host: PhonesHost) {
       verdicts: phonesOn ? legacyVerdicts(game, session, markSince, near) : null,
       timer: phoneTimer(app.live.timer, roomClockOffset()),
       held: !!app.live.cover,
+      // (⬛ Be right back's own words in every phase, between clues too, once the game is on: only to a room that takes
+      // results. A room from before gets `held` alone, so its phones say "Paused" only while something waits.)
+      cover: app.live.cover && !app.pregame && phonesOn && roomHasResults() ? game.settings.stream?.coverText?.trim() || 'Be right back' : null,
       sheets: sheetsNow,
     });
     // 🔔 Test the buzzers: the phones' buzzers, getting ready then open, on the practice race's own opening (said to be

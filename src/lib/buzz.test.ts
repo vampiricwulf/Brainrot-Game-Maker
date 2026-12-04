@@ -72,7 +72,7 @@ import {
   practiceLine,
   practiceRows,
 } from './buzz';
-import { CARDS_MAX, cleanSheets, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES, type HostState } from './buzzproto';
+import { CARDS_MAX, cleanSheets, COVER_TEXT_MAX, phoneView, OLD_FILE_LIMITS, ROOM_FEATURES, SHEET_ROWS_MAX, SHEETS_BYTES, type HostState } from './buzzproto';
 import { lockSeatsHint, phoneSheet, sheetsFor, sheetsOn } from './phonesheet';
 import { newStatField, setShown, setStat } from './toolset';
 import { giveToken, makeUpToken, wearToken } from './tokens';
@@ -1866,6 +1866,21 @@ describe('⬛ Be right back holds the phones (hostState `held`)', () => {
     expect(hostState(game, session, newBuzz(), 0, { held: true, answers })).toMatchObject({ held: true, answers: { open: true } });
     expect(hostState(game, session, newBuzz(), 0, { held: true, answers: { ...answers, open: false } }).held).toBeUndefined();
     expect(hostState(game, session, newBuzz(), 0, { held: true }).held).toBeUndefined();
+  });
+
+  it('the card’s words go along in every phase, between clues too (`cover`), trimmed and clipped; the phones show them', () => {
+    const session = newSession(game);
+    // Between clues: nothing waits (no `held`), but the phones still get the card's words.
+    const st = hostState(game, session, newBuzz(), 0, { held: true, cover: '  Back in 5  ' });
+    expect(st.held).toBeUndefined();
+    expect(st.cover).toBe('Back in 5');
+    expect(phoneView(st, 'a').cover).toBe('Back in 5');
+    expect(phoneView(st, null).cover).toBe('Back in 5');
+    expect(phoneView(st, 'a').paused).toBeUndefined();
+    expect([...(hostState(game, session, newBuzz(), 0, { cover: 'x'.repeat(200) }).cover ?? '')].length).toBeLessThanOrEqual(COVER_TEXT_MAX);
+    // None (a room from before, or the cover off): nothing.
+    for (const cover of [null, undefined, '   ']) expect(hostState(game, session, newBuzz(), 0, { held: true, cover }).cover).toBeUndefined();
+    expect(phoneView(hostState(game, session, newBuzz(), 0), 'a').cover).toBeUndefined();
   });
 });
 

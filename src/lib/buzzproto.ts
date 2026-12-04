@@ -343,6 +343,12 @@ export interface HostState {
    */
   held?: boolean;
   /**
+   * Added later: ⬛ Be right back is up, in any phase (between clues too): the cover card's words, as the stream shows
+   * them (`stream.coverText`, else "Be right back"). Its phones show those words, paused, till it comes off. Sent only
+   * to a room that takes results (`'results'` in welcome.features); `held` goes along as before, for what waits.
+   */
+  cover?: string;
+  /**
    * Added later: the answer's words, once the answer is on screen (a clue's after 👁 Reveal answer, the Final's from its
    * answer on through the reveals): never before. Phones show "Answer: …" under the question.
    */
@@ -513,6 +519,8 @@ export interface SeatResult extends AnswerVerdict {
 }
 /** A result's key at most (characters). */
 export const RESULT_KEY_MAX = 100;
+/** ⬛ Be right back's words on the phones (HostState.cover) at most (characters). */
+export const COVER_TEXT_MAX = 80;
 
 /**
  * A seat's result as the room takes it from the host (HostState.verdicts): whole points, and right or wrong, or a place
@@ -809,6 +817,8 @@ export interface PhoneView {
   timer?: PhoneTimer;
   /** Added later: the host covered the screen (HostState.held): no buzzing, answers or wagers until it comes off. */
   paused?: true;
+  /** Added later: ⬛ Be right back is up, in any phase: the cover card's words (HostState.cover). */
+  cover?: string;
   /**
    * Added later (the room adds it): where this phone's seat stands by score, among `of` seats (teams: teams), while the
    * game is on (over: `final`). place: 1 + how many scored more (tied: others have the same score). gap: 1st, how far
@@ -970,6 +980,7 @@ export function phoneView(
     ...(seat && s.sheets ? { sheet: (s.sheets[seat.id] ?? []).map((r) => ({ ...r })) } : {}),
     ...(seat && s.timer && (s.answers || s.wager) ? { timer: { ...s.timer } } : {}),
     ...(s.held ? { paused: true as const } : {}),
+    ...(s.cover ? { cover: s.cover } : {}),
     ...rankView(s, seat?.id),
     ...(s.shownAnswer ? { shownAnswer: s.shownAnswer } : {}),
     ...(s.practice ? { practice: true as const } : {}),

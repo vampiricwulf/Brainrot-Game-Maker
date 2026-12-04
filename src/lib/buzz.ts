@@ -10,6 +10,7 @@ import {
   cleanSheets,
   clip,
   clipUnits,
+  COVER_TEXT_MAX,
   CLUE_TEXT_MAX,
   SETTING_UP,
   STARTS_SOON,
@@ -1262,6 +1263,11 @@ export function hostState(
     timer?: PhoneTimer | null;
     /** ⬛ Be right back is on: what's going on waits (HostState.held), if anything is (a clue, answers or a wager asked for). */
     held?: boolean;
+    /**
+     * ⬛ Be right back is up: the cover card's words (HostState.cover), in any phase, only for a room that takes results
+     * (null: none, or a room from before, whose phones say "Paused" only while something waits, as `held` says).
+     */
+    cover?: string | null;
     /** Each seat's own tokens and stats (phonesheet.ts sheetsFor), only for a room that takes them. */
     sheets?: Record<Id, SheetRow[]> | null;
   } = {},
@@ -1348,6 +1354,7 @@ export function hostState(
     // (The countdown only while phones are asked for answers or wagers: then a player looks down, not at the stream.)
     ...(extra.timer && (extra.answers || extra.wager) ? { timer: extra.timer } : {}),
     ...(held ? { held: true } : {}),
+    ...(extra.cover?.trim() ? { cover: clip(extra.cover.trim(), COVER_TEXT_MAX) } : {}),
     // (A 🏅 place off a clue too: it outlives the clue it may have been given in. A partner clue's, its buzzers closed.)
     ...(extra.verdicts && (onClue || Object.values(extra.verdicts).some((v) => v.place))
       ? { verdicts: Object.fromEntries(Object.entries(extra.verdicts).filter(([id, v]) => seats.some((x) => x.id === id) && (onClue || v.place))) }

@@ -9,6 +9,7 @@ import {
   cleanAnswer,
   clip,
   cleanName,
+  COVER_TEXT_MAX,
   foldLines,
   MAX_PHONES,
   OLD_FILE_LIMITS,
@@ -4203,6 +4204,19 @@ describe('passes', () => {
 });
 
 describe('held (⬛ Cover: the host covered the screen)', () => {
+  it('the cover card’s words reach every phone, between clues too; a state without them takes them off', () => {
+    const g = game();
+    g.send({ t: 'state', state: state({ cover: '  Back in 5  ' }) });
+    for (const p of [g.pa, g.pb, g.pc]) expect(p.last('view')!.view.cover).toBe('Back in 5');
+    // (Nothing waits between clues: no `held`, so a buzz or an answer is refused as ever, not as paused.)
+    expect(g.pa.last('view')!.view.paused).toBeUndefined();
+    g.send({ t: 'state', state: state() });
+    expect(g.pa.last('view')!.view.cover).toBeUndefined();
+    expect(cleanState({ ...state(), cover: 7 })?.cover).toBeUndefined();
+    expect(cleanState({ ...state(), cover: '   ' })?.cover).toBeUndefined();
+    expect([...(cleanState({ ...state(), cover: 'x'.repeat(500) })?.cover ?? '')].length).toBeLessThanOrEqual(COVER_TEXT_MAX);
+  });
+
   const answers = { id: 'clue1', open: true, seats: [{ id: 'a' }, { id: 'b' }] };
   const wager = { id: 'final:r9', kind: 'final' as const, open: true, seats: [{ id: 'a', max: 100 }] };
 

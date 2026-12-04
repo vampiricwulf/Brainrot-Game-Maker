@@ -1289,6 +1289,15 @@ try {
   setState({ phase: 'lobby', clue: null, done: null, verdicts: null, status: pick, scores: { ...hs.scores, a: 200 } });
   await big(ann).getByText('Your pick!').waitFor();
   await nudged(3, 'her pick again after the clue: a nudge again');
+  // ⬛ Be right back between clues (K10): every phone shows the card's words, paused (nothing waits, so no `held`);
+  // taken off, her pick is back with no second nudge.
+  setState({ cover: 'Back in 5' });
+  await big(ann).getByText('Back in 5').waitFor();
+  await big(cat).getByText('Back in 5').waitFor();
+  assert((await small(ann).innerText()) === 'The host paused the game: wait a moment', 'the cover between clues: every phone shows the card’s words');
+  setState({ cover: undefined });
+  await big(ann).getByText('Your pick!').waitFor();
+  await nudged(3, 'her pick back after the cover: no second nudge');
   setState({ status: { text: 'Final Jeopardy! · Rivers' }, wager: finalAsk({}) });
   await ann.locator('#wager-in').waitFor();
   await nudged(4, 'the Final’s wager box opens: a nudge');

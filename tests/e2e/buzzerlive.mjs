@@ -394,8 +394,8 @@ try {
     );
   const open = await sizes();
   await host.keyboard.press('k');
-  await big(p1).getByText('Paused').waitFor();
-  assert((await small(p1).innerText()) === 'The host paused the game: wait a moment', 'K mid-clue: the phones say the game is paused');
+  await big(p1).getByText('Be right back').waitFor();
+  assert((await small(p1).innerText()) === 'The host paused the game: wait a moment', 'K mid-clue: the phones say the game is paused, in the card’s words');
   await pausedLine.waitFor();
   const covered = await sizes();
   assert(
@@ -404,7 +404,7 @@ try {
   );
   await press(p1);
   await sleep(400);
-  assert((await big(p1).innerText()) === 'Paused', 'a press under the cover does nothing (no "Too early")');
+  assert((await big(p1).innerText()) === 'Be right back', 'a press under the cover does nothing (no "Too early")');
   await host.keyboard.press('k');
   await big(p1).getByText('Get ready…').waitFor();
   assert(await pausedLine.isHidden(), 'K again: "Get ready…" on the phones, with no early lock for the press under the cover');
@@ -414,10 +414,13 @@ try {
   assert(true, 'U opens the buzzers on both phones');
   const armsBefore = Object.keys(taps.get(p2).armedAt).map(Number);
   await host.keyboard.press('k');
-  await big(p2).getByText('Paused').waitFor();
+  await big(p2).getByText('Be right back').waitFor();
   await press(p2);
   await sleep(400);
-  assert((await big(p2).innerText()) === 'Paused' && (await selected()).length === 0, 'the buzzers open, K pauses them: a press under the cover picks nobody');
+  assert(
+    (await big(p2).innerText()) === 'Be right back' && (await selected()).length === 0,
+    'the buzzers open, K pauses them: a press under the cover picks nobody',
+  );
   await host.keyboard.press('k');
   await big(p1).getByText('BUZZ!').waitFor();
   await big(p2).getByText('BUZZ!').waitFor();

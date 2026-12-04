@@ -433,8 +433,9 @@ The tools row works at any time, in any round:
 
 `Esc` puts a tool away (with its score effect not given, it asks in the check first). **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
 words are yours: **⬛ Be right back card (K)** in 📺 On stream before the game, at the foot of ⚖ Rules during it, where a right-click on ⬛ › **✎ The card’s words…** takes you; the button's tooltip quotes them); the countdown and any video wait under it.
-So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the
-cover comes off the buzzers open afresh.
+So do phone buzzers: the phones show the card's words ("Be right back") whenever it's up, between clues too, no buzz
+counts (and none is too early), answers and wagers wait, and once the cover comes off the buzzers open afresh. (On a
+buzzer server not deployed again since, the phones say "Paused" instead, and only mid-clue or with a box open.)
 
 ![Two wheels spinning together](screenshots/wheels.png)
 
