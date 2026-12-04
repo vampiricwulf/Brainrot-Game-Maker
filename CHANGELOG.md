@@ -60,6 +60,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In a board game's turn, **◀ Back 3** is **⤺ Move back 3** (the slot reads "⤺ Move Ann back: 3"), and the Steps box's tooltip says Ctrl+Z puts a wrong count back.
 - The stage's plate for who is answering reads **🎤 Ann is answering** (it was 🔔, which is for buzzing in).
 - A Daily Double's player is **who picked it**, as on PARTNER UP!: the menus' ⭐ Ann found it is **★ Ann picked it**, and the box asks **Who picked it?**. The stage's splash is unchanged.
+- With teams, **⛔ Kick all** asks before taking everyone off a team ("Take everyone off Red? The 3 phones on it can’t join it again for 2 minutes."). A single ⛔ Kick still acts at once.
 
 ### Fixed
 

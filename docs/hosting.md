@@ -488,7 +488,9 @@ server still says "You're answering!").
 ### Teams
 
 With **Teams** on, people pick a team on their phone. Whoever buzzes first answers for the team, and a wrong answer
-locks out the whole team. A room holds up to 24 phones.
+locks out the whole team. A room holds up to 24 phones. In the phone list each team's row has **⛔ Kick all**, which
+asks first ("Take everyone off Red? The 3 phones on it can’t join it again for 2 minutes.", **Keep them** or **⛔ Kick
+all**); each person's own ⛔ under it acts at once.
 
 ### Wagers and answers on phones
 

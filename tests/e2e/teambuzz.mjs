@@ -226,6 +226,21 @@ try {
       (await card.getByRole('button', { name: 'Take Zed off Player 2' }).innerText()).trim() === '⛔',
     'a team’s row: “⛔ Kick all” takes everyone off; each person’s ⛔ under it, only them',
   );
+  // ⛔ Kick all asks first, right under the team's row, the keys on Keep them; Esc keeps them (nobody is taken off).
+  await card.getByRole('button', { name: 'Take everyone off Player 2' }).click();
+  const kickAllAsk = card.getByRole('group', { name: /^Take everyone off Player 2\? The (phone|\d phones) on it can’t join it again for 2 minutes\.$/ });
+  await kickAllAsk.waitFor();
+  assert(
+    (await kickAllAsk.getByRole('button').allInnerTexts()).map((t) => t.trim()).join(' | ') === 'Keep them | ⛔ Kick all' &&
+      (await kickAllAsk.getByRole('button', { name: 'Keep them' }).evaluate((b) => b === document.activeElement)),
+    '⛔ Kick all asks first under the team’s row: Keep them (with the keys) or ⛔ Kick all',
+  );
+  await host.keyboard.press('Escape');
+  await kickAllAsk.waitFor({ state: 'detached' });
+  assert(
+    (await zed.locator('#me').innerText()).includes('Zed · Player 2') && (await card.getByRole('button', { name: 'Take Zed off Player 2' }).count()) === 1,
+    'Esc on the question keeps them: Zed is still on Player 2',
+  );
   // The host moves Al to Player 2 and back, and takes Zed off.
   await card.getByLabel('Move Al to another team').selectOption({ label: 'Player 2' });
   await al.locator('#me').getByText('Al · Player 2').waitFor();

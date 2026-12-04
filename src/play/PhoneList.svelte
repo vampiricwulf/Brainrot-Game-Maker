@@ -2,7 +2,8 @@
   Phone buzzers: people asking to join from their phone first, then each player and their phone in the 👥 rows' words
   (📱 in, 📵 lost 0:12, 📱 waiting, ⛔ kicked 1:40…), with 📱 Free seat (new phone) and, apart at the row's end, ⛔ Kick
   (on a narrow list, a phone's screen, just 📱 and ⛔: each row stays on one line).
-  Teams: each team and the people on it (move one to another team, or ⛔ take them off). A player's row opens their menu
+  Teams: each team and the people on it (move one to another team, or ⛔ take them off; ⛔ Kick all asks first, right
+  under the team's row). A player's row opens their menu
   (a right-click, Shift+F10; before the game the 👥 list's, in the game the host's) and F2 renames them before the game.
 -->
 <script lang="ts">
@@ -15,6 +16,7 @@
   import JoinAsk, { joinAsks } from './JoinAsk.svelte';
   import { isMenuKey } from '../lib/menustate.svelte';
   import LockHint from './LockHint.svelte';
+  import InlineAsk from './host/InlineAsk.svelte';
 
   let {
     session,
@@ -98,6 +100,15 @@
     phoneWord({ online: !down, phone: ph ? (ph.connected ? 'in' : 'away') : null, awaySince: phoneAwaySince(id), kickedAt: remote.kicked[id], locked }, now);
   const TONE = { good: 'ok', warn: 'away', plain: 'muted' } as const;
   const downTitle = 'The buzzer room isn’t reachable right now';
+  /** Teams: the team whose ⛔ Kick all is asking first (right under its row), or null. */
+  let askAll = $state<string | null>(null);
+  /** ⛔ Kick all's question: how many phones it takes off, and for how long they're kept out. */
+  const kickAllText = (name: string, n: number) =>
+    `Take everyone off ${name}? ${n === 1 ? 'The phone on it can’t' : `The ${n} phones on it can’t`} join it again for 2 minutes.`;
+  // (Everyone left the team meanwhile, or the room went: the question goes with them, never coming back by itself.)
+  $effect(() => {
+    if (askAll && (down || !membersOf(askAll).length)) askAll = null;
+  });
   /** Phones open on the join screen that haven't picked a name (teams: a team) yet. */
   const picking = $derived(remote.phones.filter((p) => !p.seatId && !p.pendingName && p.connected).length);
 </script>
@@ -132,13 +143,31 @@
           <!-- (Its words set it apart from each person's ⛔ right under it.) -->
           <button
             class="ghost small x danger"
-            onclick={() => onkick(p.id)}
+            onclick={() => (askAll = p.id)}
             disabled={down}
             aria-label="Take everyone off {p.name}"
-            title={down ? downTitle : "Take everyone off this team: those phones can't join it again for 2 minutes"}>⛔ Kick all</button
+            aria-expanded={askAll === p.id}
+            title={down ? downTitle : "Take everyone off this team: those phones can't join it again for 2 minutes (it asks first)"}>⛔ Kick all</button
           >
         {/if}
       </li>
+      {#if askAll === p.id && ms.length}
+        <!-- (Asked right here, not in the panel's strip: before the game there's none, and in the game this list is over
+             it. Keep them has the keys, so Enter or Esc never takes a whole team off by accident.) -->
+        <li class="askrow">
+          <InlineAsk
+            text={kickAllText(p.name, ms.length)}
+            cancel="Keep them"
+            ok="⛔ Kick all"
+            danger
+            onok={() => {
+              askAll = null;
+              onkick(p.id);
+            }}
+            oncancel={() => (askAll = null)}
+          />
+        </li>
+      {/if}
       {#each ms as m (m.member)}
         <li class="member" style:--c={p.color}>
           <span class="name" dir="auto">{m.name}</span>
@@ -297,6 +326,10 @@
   /* (A gap between the harmless 📱 Free seat and ⛔ Kick.) */
   .free + .kick {
     margin-left: 12px;
+  }
+  .askrow {
+    display: block;
+    padding-left: 18px;
   }
   .member {
     padding-left: 18px;
