@@ -1129,6 +1129,21 @@ export function sentTo(session: Pick<Session, 'players' | 'cards'>, s: Pick<Part
 }
 
 /**
+ * Who a card was sent to (and not taken back), in words, each with the part they played as it went (`part`): "Bob
+ * (describer)", "Cat", "the rest of Red Team (guesser)". Names and parts only: never what's on the card.
+ */
+export function sentWords(session: Pick<Session, 'players' | 'cards'>, s: PartnerState, rules: PartnerRules, card: Id): string {
+  const to = sentTo(session, s, card);
+  if (!to.length) return 'nobody';
+  return to
+    .map((t) => {
+      const part = t.part ?? partOfTo(s, t);
+      return part === 'giver' || part === 'guesser' ? `${toName(session, t)} (${lowerWord(partWords(rules)[part])})` : toName(session, t);
+    })
+    .join(', ');
+}
+
+/**
  * A new send's recipients, each with the part they play as it goes (`part`): a send to more than one part goes to the
  * phones as one card per part, and which card each phone has stays as it was sent (partnerCards).
  */

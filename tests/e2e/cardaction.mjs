@@ -674,6 +674,22 @@ try {
   assert(!(await shownOf(solo, SECRETS)).length && sockets === 0, 'the host page holds none of its words, and nothing went anywhere else');
   await win2.getByText('You’re the Describer').waitFor();
   assert(await win2.getByText('Describe it to Ann: don’t say what’s on it!').isVisible(), 'the card window says Cat’s part and what to do, as a phone does');
+  // 🤫 Cards › Out now: it's a Card N row of its own (its buttons there), listed under the tile's 🤝 group too, as the
+  // 🤝 box says it (its name and who), nothing more.
+  const shownOut = await ct2.openOutNow();
+  const shownLine = shownOut.locator('[data-partner-group] [data-partner-shown]');
+  assert(await until(async () => (await shownLine.count()) === 1), 'Out now: the 🤝 group lists the card shown in the 🪟 card window');
+  const shownLabel = (await shownLine.getAttribute('data-partner-shown')) ?? '';
+  assert(
+    /^Card \d+$/.test(shownLabel) &&
+      (await shownOut.locator(`[data-card-out="${shownLabel}"]`).count()) === 1 &&
+      (await shownLine.innerText()).includes('Cat') &&
+      (await shownLine.innerText()).includes('🪟 card window') &&
+      !(await shownLine.getByRole('button').count()),
+    `its own row stays (${shownLabel}), and the group's line only says it (${await shownLine.innerText()})`,
+  );
+  await solo.keyboard.press('Escape');
+  await shownOut.waitFor({ state: 'detached' });
   // Cat saw it: ↩ Put back (keep tile) asks first, as with phones, in the panel (nothing goes over the stage).
   await solo.keyboard.press('Shift+Escape');
   const keepAsk = confirmStrip(solo);

@@ -7,9 +7,8 @@ import { app, toast } from '../../lib/app.svelte';
 import { step } from '../../lib/history.svelte';
 import { clueCardWords, newId, type Id } from '../../lib/model';
 import { currentFinal, currentClueInfo, nameList, playerName, forgetRedo, finalWagerProblems, finalSetWager, wagerFromPhone } from '../../lib/session';
-import { cardSlides, sentSeats } from '../../lib/partner';
 import { phoneCan, syncUploads } from '../../lib/cardfiles.svelte';
-import { cardsOut, listedCards, wireId } from '../../lib/sentcards';
+import { cardsOut, outRows, wireId } from '../../lib/sentcards';
 import { dealHeld, dealtIn } from '../../lib/deals';
 import { windowCards } from '../../lib/cardwindow';
 import { cardWindow, feedCardWindow } from '../../lib/cardwindow.svelte';
@@ -619,12 +618,19 @@ export function createPhones(host: PhonesHost) {
    * phone by itself), so the host is told to ↻ Send them again.
    */
   function cardsOutTo(seatId: string): string[] {
-    // A 🤫 card out to that seat (a 🤝 partner clue's).
-    const s = partner;
-    const out =
-      s && info && phoneCards ? cardSlides(info.clue).flatMap((c, i) => (sentSeats(session, s, c.id).includes(seatId) ? [clueCardWords(c, i)] : [])) : [];
-    // (And the cards out with 🤫 Send a card… or from a tile's panel, by their labels: "Card 3".)
-    if (phoneCards) out.push(...listedCards(game, session).flatMap((c) => (c.to.some((t) => t.seat === seatId) ? [c.label] : [])));
+    // A 🤫 card out to that seat, as 🤫 Cards › Out now lists them: a 🤝 partner clue's by its name on the clue (once,
+    // whichever of its sends), the cards out with 🤫 Send a card… or from a tile's panel by their labels ("Card 3").
+    const out = phoneCards
+      ? outRows(game, session).flatMap((r) =>
+          r.kind === 'partner'
+            ? r.sends.some((x) => x.to.some((t) => t.seat === seatId))
+              ? [clueCardWords(r.card, r.n - 1)]
+              : []
+            : r.card.to.some((t) => t.seat === seatId)
+              ? [r.card.label]
+              : [],
+        )
+      : [];
     // (A 🎭 deal's: for everyone dealt in, a part or not, the same words, while any of its cards is held, whoever was
     // taken out. Only those with a part have a card, so naming it only for them would say who got one.)
     if (phoneCards && dealHeld(game, session).length && dealtIn(session.deal!).some((t) => t.seat === seatId)) out.push('🎭 the deal (in 🎭 Deal…)');

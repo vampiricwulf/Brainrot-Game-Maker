@@ -19,6 +19,7 @@ import {
   appFile,
   failureShots,
   boxHasAction,
+  cardsTool,
   confirmStrip,
   flowIs,
   mainButton,
@@ -471,9 +472,9 @@ try {
 
   // ---------- A host reload in the 📤 Hand out the cards step, nothing sent or got ready: no upload, the list as it was ----------
   /** The host reloads and resumes in one window (`reloaded` runs once the page is back, before Resume game). */
-  const resume = async (reloaded = () => {}) => {
+  const resume = async (/** @type {() => unknown} */ reloaded = () => {}) => {
     await host.reload();
-    reloaded();
+    await reloaded();
     await host.getByRole('button', { name: 'Resume game' }).click();
     await host.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
     await hostPanelIn(host).waitFor();
@@ -586,14 +587,53 @@ try {
   holding = false;
   let before = 0;
   const sentAt = states.length;
-  await resume(() => (before = uploads.length));
+  /**
+   * The game in progress as an older app saved it: the partner clue's sends on its partner state (`partner.sent`), not
+   * with the cards out (Session.cards). Returns how many sends it moved there. (Saved as the newest copy, and the copy
+   * written as the page went away dropped: Resume game reads the stored one again, persist.ts loadPlay.)
+   */
+  const savedTheOldWay = () =>
+    host.evaluate(
+      () =>
+        new Promise((ok) => {
+          const q = indexedDB.open('keyval-store');
+          q.onerror = () => ok(0);
+          q.onsuccess = () => {
+            const db = q.result;
+            const store = db.transaction('keyval', 'readwrite').objectStore('keyval');
+            const g = store.get('playSession');
+            const done = (/** @type {number} */ n) => (db.close(), ok(n));
+            g.onerror = () => done(0);
+            g.onsuccess = () => {
+              const rec = g.result;
+              const s = rec?.session;
+              const mine = (s?.cards ?? []).filter((/** @type {any} */ c) => c.partner);
+              if (!s?.partner || !mine.length) return done(0);
+              s.partner.sent = mine.map((/** @type {any} */ c) => ({ card: c.content.card, to: c.to, at: c.at, hash: c.hash }));
+              s.cards = s.cards.filter((/** @type {any} */ c) => !c.partner);
+              if (!s.cards.length) delete s.cards;
+              rec.savedAt = Date.now();
+              for (const st of [localStorage, sessionStorage]) for (const k of Object.keys(st)) if (k.startsWith('jb.playRescue:')) st.removeItem(k);
+              const put = store.put(rec, 'playSession');
+              put.onsuccess = () => done(mine.length);
+              put.onerror = () => done(0);
+            };
+          };
+        }),
+    );
+  let oldWay = 0;
+  await resume(async () => {
+    before = uploads.length;
+    oldWay = Number(await savedTheOldWay());
+  });
+  assert(oldWay === 2, `the game in progress was saved the old way before Resume game (its ${oldWay} sends on the partner state)`);
   assert(
     await until(() => sendOf('c1')[0]?.media?.[0]?.file && sendOf('c1')[0].media[1]?.file && sendOf('c2')[0]?.media?.[0]?.file),
     'after the reload the uploads finish: card 1’s picture and video, card 2’s picture',
   );
   assert(
     states.slice(sentAt).every((x) => x.cards?.length === 2) && sendOf('c1')[0].id === s1.id && sendOf('c2')[0].id === s2.id,
-    'every state the room got since the reload holds both cards, under the same ids (the room never takes them off the phones)',
+    'every state the room got since the reload holds both cards, under the same ids (the room never takes them off the phones), from a save made the old way too',
   );
   // (A response's body is read after the room's state may already have its id.)
   await answered(3);
@@ -684,6 +724,16 @@ try {
   // ---------- 📤 Send changes: Dan added, then Bob taken off ----------
   await chip('Card 1 to Dan').click();
   await row(1).getByText('changed, not sent yet').waitFor();
+  // (🤫 Cards › Out now says so too, and sends the host to the 🤝 box for it: who gets it is chosen there.)
+  const ct = cardsTool(host);
+  const changedState = (await ct.openOutNow()).locator('[data-partner-out="Card 1"] [data-card-state]');
+  assert(
+    (await textOf(changedState)).includes('changed since it went: 📤 Send changes in the 🤝 box') &&
+      !(await ct.dialog.getByRole('button', { name: /changes/ }).count()),
+    `Out now: card 1’s row says to send the changes from the 🤝 box, and has no button for it (“${await textOf(changedState)}”)`,
+  );
+  await ct.button.click();
+  await ct.dialog.waitFor({ state: 'hidden' });
   assert(!(await dan.locator('.card').count()), 'a chip alone sends nothing (the row reads “changed, not sent yet”)');
   await row(1).getByRole('button', { name: 'Send card 1’s changes' }).click();
   await dan.getByRole('button', { name: 'Tap to see' }).waitFor();
@@ -778,10 +828,54 @@ try {
     'nothing went up again; Ann can fetch the picture now, Dan still can’t',
   );
 
-  // ---------- ↩ Take back card 2 ----------
-  await row(2).getByRole('button', { name: 'Take card 2 back' }).click();
+  // ---------- 🤫 Cards › Out now: the partner clue's cards under its tile, with the 🤝 box's verbs ----------
+  const cardsWords = async () => ((await ct.button.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+  assert(
+    (await ct.button.getAttribute('data-cards-out-count')) === '3' && (await cardsWords()) === '🤫 Cards · 3 out',
+    `🤫 Cards counts the partner clue’s cards out, one per card whatever its sends (“${await cardsWords()}”)`,
+  );
+  const cardsBox = await ct.openSend();
+  assert(
+    (await cardsBox.locator('button[data-out-now]').getAttribute('aria-expanded')) === 'false',
+    'in one window its box opens with Out now folded (it says who got each card)',
+  );
+  const outNow = await ct.openOutNow();
+  const group = outNow.locator('[data-partner-group]');
+  const outRow = (/** @type {number} */ n) => outNow.locator(`[data-partner-out="Card ${n}"]`);
+  assert(
+    (await group.count()) === 1 &&
+      (await textOf(group.locator('.head'))).startsWith('🤝 Movies') &&
+      (await outNow.locator('[data-partner-out]').count()) === 3 &&
+      !(await outNow.locator('[data-card-out]').count()),
+    `Out now: the partner clue’s cards under its tile (“${await textOf(group.locator('.head'))}”), one row each, no Card N row`,
+  );
+  assert(
+    (await textOf(outRow(1))).includes('Dan') && (await textOf(outRow(2))).includes('Cat') && (await textOf(outRow(3))).includes('Ann'),
+    'each row says who has it',
+  );
+  assert((await shownOf(host, SECRETS)).length === 0, 'and nothing of what’s on them');
+  const idsWere = ['c1', 'c2', 'c3'].map((c) => sendOf(c)[0]?.id);
+  await outNow.getByRole('button', { name: 'Send Card 3 again' }).click();
+  assert(await until(() => sendOf('c3').length === 1 && sendOf('c3')[0].id !== idsWere[2]), '↻ Send again in Out now: card 3 under a new id');
+  assert(
+    sendOf('c3')[0].id.startsWith('pc:q_send:c3:') && sendOf('c1')[0].id === idsWere[0] && sendOf('c2')[0].id === idsWere[1],
+    'a partner card’s id still (pc:), and cards 1 and 2 keep theirs',
+  );
+
+  // ---------- ↩ Take back card 2, from Out now: off Cat's phone, and the 🤝 box's row reads not sent ----------
+  await outNow.getByRole('button', { name: 'Take Card 2 back' }).click();
   await cat2.locator('.card').waitFor({ state: 'detached' });
-  assert(!sendOf('c2').length && (await fetchAs(cat2, pic2)) === 404, '↩ Take back: card 2 goes from Cat’s phone, and its picture with it');
+  assert(!sendOf('c2').length && (await fetchAs(cat2, pic2)) === 404, '↩ Take back in Out now: card 2 goes from Cat’s phone, and its picture with it');
+  assert(
+    await until(async () => (await outNow.locator('[data-partner-out]').count()) === 2 && (await cardsWords()) === '🤫 Cards · 2 out'),
+    'and from Out now and the count',
+  );
+  await ct.button.click();
+  await ct.dialog.waitFor({ state: 'hidden' });
+  assert(
+    await until(async () => (await row(2).getByRole('button', { name: 'Send card 2', exact: true }).count()) === 1),
+    'the 🤝 box’s row reads not sent: its 📤 Send is back',
+  );
   assert((await shownOf(host, SECRETS)).length === 0, 'the host page in one window still holds no card’s words, file names or link');
 
   // ---------- Judged, the answer, back to the board ----------

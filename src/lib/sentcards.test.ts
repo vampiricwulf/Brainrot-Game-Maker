@@ -20,7 +20,7 @@ import {
   removePlayer,
   restorePlayer,
 } from './session';
-import { addCard, cardHash, sendCards, setCardName, setPartner, setPartnerGame } from './partner';
+import { addCard, cardHash, sendCards, sendChanges, setCardName, setPartner, setPartnerGame, setRecipients } from './partner';
 import { hostCards, hostState, buzzIdle, newBuzz, phoneStatus, roomCardCount, roomCardsFull, sessionCards } from './buzz';
 import {
   cardsOut,
@@ -30,6 +30,7 @@ import {
   linkItem,
   listedCards,
   nextLabel,
+  outRows,
   quickSlide,
   repairSentCards,
   sendCard,
@@ -622,8 +623,8 @@ describe('🤝 a partner clue’s sends, kept with the cards out', () => {
     const { g, session, s, clue, card } = partner();
     sendCards(session, s, [card], 1000);
     expect(cardsOut(g, session).map((c) => c.partner)).toEqual([clue.id]);
-    // (The list of cards out leaves them to the 🤝 box.)
-    expect(listedCards(g, session)).toEqual([]);
+    // (Listed in Out now, one row for the card.)
+    expect(outRows(g, session).map((r) => r.kind)).toEqual(['partner']);
     const off = (change: (x: Session) => void, game: Game = g) => {
       const x: Session = JSON.parse(JSON.stringify(session));
       change(x);
@@ -652,6 +653,32 @@ describe('🤝 a partner clue’s sends, kept with the cards out', () => {
     setSlideText((edited.rounds[0] as BoardRound).categories[0].clues.find((c) => c.id === clue.id)!.cards![0], 'TIP-changed');
     expect(hostCards(edited, session, { fileBytes: FILE_BYTES, files: {} })).toBeNull();
     expect(roomCardCount(edited, session)).toBe(1);
+  });
+
+  it('Out now: one row per partner card at its first send’s place, all its sends in it; the plain cards in the order sent', () => {
+    const { g, session, s, clue, card } = partner();
+    const two = addCard(clue)!;
+    setSlideText(two, 'TWO-words');
+    const a = sendCard(g, session, { to: [{ seat: 'c' }], content: { slide: quickSlide('A') }, until: 'host' }, 500)!;
+    sendCards(session, s, [card], 1000);
+    const b = sendCard(g, session, { to: [{ seat: 'c' }], content: { slide: quickSlide('B') }, until: 'host' }, 1500)!;
+    sendCards(session, s, [two], 2000);
+    // (Ann gets the first card too, as a send of its own: its row is still one.)
+    setRecipients(session, s, card, ['a', 'b']);
+    sendChanges(session, s, card, 3000);
+    expect(session.cards!.filter((c) => c.partner)).toHaveLength(3);
+    const rows = outRows(g, session);
+    expect(rows.map((r) => (r.kind === 'card' ? r.card.label : `${r.n}:${r.sends.map((x) => x.at).join('+')}`))).toEqual([
+      a.label,
+      '1:1000+3000',
+      b.label,
+      '2:2000',
+    ]);
+    // (The count on 🤫 Cards: one per row.)
+    expect(rows).toHaveLength(4);
+    // A 🎭 deal's cards aren't listed.
+    session.cards = [...session.cards!, { ...a, id: 'd1', label: 'Deal', deal: 'd' }];
+    expect(outRows(g, session)).toHaveLength(4);
   });
 
   it('↻ Send again and ↩ Take back of a card out leave them to the 🤝 box (its verbs act on a card across its sends)', () => {

@@ -2,13 +2,14 @@
 // button that's there (↻ Send again with phones; without them, ↩ Take back and show it again).
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from '../../lib/testgame';
-import { newImageEl, newVideoEl, setSlideText, type SavedCard, type Slide } from '../../lib/model';
+import { newImageEl, newVideoEl, setSlideText, type BoardRound, type SavedCard, type Slide } from '../../lib/model';
 import { phoneCard } from '../../lib/phonecard';
-import { newSession } from '../../lib/session';
+import { newSession, openClue } from '../../lib/session';
+import { addCard, sendCards, setPartner, swapParts } from '../../lib/partner';
 import { remote } from '../../lib/remote.svelte';
-import { sendCard, sentCardId, wireId } from '../../lib/sentcards';
+import { outRows, sendCard, sentCardId, wireId } from '../../lib/sentcards';
 import { clearUploads, uploads } from '../../lib/cardfiles.svelte';
-import { leftLine, seenSeats, sentLine, shrinkIds, slowLine } from './cardrow';
+import { leftLine, outRowLine, seenSeats, sentLine, shrinkIds, slowLine } from './cardrow';
 
 /** Ann (a) and Bob (b); the editor's 🤫 Cards have the Wild card, out to Bob. */
 function setup() {
@@ -132,5 +133,48 @@ describe('🗜 Make smaller on a card’s line', () => {
     // (None smaller left than that copy: 🗜 again would make it the same.)
     expect(shrinkIds(over, 'big', yes, (id) => id !== 'over')).toEqual([]);
     expect(shrinkIds(items, 'slow', yes, yes)).toEqual(['slow', 'other']);
+  });
+});
+
+describe('a 🤝 partner clue’s card in Out now', () => {
+  /** Movies $400 a partner clue, Ann picking it, Bob her partner, its card sent to Bob (the describer). */
+  function partner() {
+    const g = jeopardyGame();
+    g.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: name[0].toLowerCase(), name, color: ['#e6194b', '#3cb44b', '#4363d8'][i] }));
+    const clue = (g.rounds[0] as BoardRound).categories[0].clues[1];
+    clue.type = 'partner';
+    if (!clue.cards?.length) addCard(clue);
+    setSlideText(clue.cards![0], 'CARD-words');
+    const session = newSession(g);
+    session.currentPickerId = 'a';
+    openClue(session, { round: 0, cat: 0, row: 1 }, g);
+    const s = session.partner!;
+    setPartner(session, s, 'b', 'host');
+    sendCards(session, s, [clue.cards![0]], 1000);
+    const row = () => outRows(g, session)[0];
+    return { g, session, s, clue, row };
+  }
+
+  it('reads as its 🤝 box’s row: seen across its sends, a late phone, changed since it went (to the box), edited', () => {
+    const { g, session, s, clue, row } = partner();
+    const id = `pc:${clue.id}:${clue.cards![0].id}:1000`;
+    expect(outRowLine(g, session, row(), false, new Set())).toEqual({ text: 'sent', warn: false });
+    session.remote = { ...session.remote, cardsSeen: { [id]: ['b'] } } as typeof session.remote;
+    expect(outRowLine(g, session, row(), false, new Set()).text).toBe('✓ seen');
+    // (The team's line with the describer's card isn't the card: a phone late for it isn't late for the card.)
+    remote.cardsLate = [
+      { id: `${id}~t`, seatId: 'a' },
+      { id: `${id}~g`, seatId: 'b' },
+    ];
+    try {
+      expect(outRowLine(g, session, row(), false, new Set())).toEqual({ text: 'sent · Bob’s new phone hasn’t got it: ↻ Send again', warn: true });
+    } finally {
+      remote.cardsLate = [];
+    }
+    expect(outRowLine(g, session, row(), false, new Set([id]))).toMatchObject({ warn: true });
+    swapParts(s);
+    expect(outRowLine(g, session, row(), false, new Set()).text).toBe('changed since it went: 📤 Send changes in the 🤝 box');
+    setSlideText(clue.cards![0], 'CARD-edited');
+    expect(outRowLine(g, session, row(), false, new Set())).toEqual({ text: 'changed in the editor: off the phones until ↻ Send again', warn: true });
   });
 });

@@ -23,6 +23,7 @@ import {
   launchChromium,
   section,
   boardIn,
+  cardsTool,
   finalControlsIn,
   hostPanelIn,
   playerRowsIn,
@@ -396,6 +397,17 @@ try {
     await page.keyboard.press('Enter');
     await stageBoxIn(page).locator('[data-partner-badge]').waitFor();
     await measure('partner cards out');
+    // (🤫 Cards open on it: its box sits over the panel, the stage keeps its size. No buzzer room here, so nothing is
+    // out; a crowded 🤝 box may have folded the tools row behind ⋯ Tools, brought out for this and folded again.)
+    const ct = cardsTool(page);
+    const toolsFold = hostPanelIn(page).locator('button.toolsfold');
+    const folded = !(await ct.button.isVisible()) && (await toolsFold.count()) > 0;
+    if (folded) await toolsFold.click();
+    await ct.openSend();
+    await measure('partner clue, 🤫 Cards open');
+    await ct.button.click();
+    await ct.dialog.waitFor({ state: 'hidden' });
+    if (folded) await toolsFold.click();
     await box.getByRole('button', { name: /✔ Got it/ }).click();
     await box.locator('[data-judged]').waitFor();
     await measure('partner judged');

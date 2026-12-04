@@ -23,13 +23,13 @@
   import { audience } from '../../lib/sync.svelte';
   import { cardsLeftOffSends, sendOf, teamsOn } from '../../lib/buzz';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
-  import { listedCards, wireId } from '../../lib/sentcards';
+  import { outRows, wireId } from '../../lib/sentcards';
   import { dealHeld, dealOut, dealPhonesLate, dealState, dealtHere } from '../../lib/deals';
   import { cardWindow, closeCardWindow, openCardWindow } from '../../lib/cardwindow.svelte';
   import CardSend from './CardSend.svelte';
   import CardsOut from './CardsOut.svelte';
   import DealDialog from './DealDialog.svelte';
-  import { sentLine } from './cardrow';
+  import { outRowLine } from './cardrow';
 
   let {
     game,
@@ -41,6 +41,7 @@
     onrolloff,
     onstopsounds,
     oncardtakeback,
+    onpartnertakeback,
     ondealgone,
     onrank,
     rankOn = false,
@@ -63,6 +64,8 @@
     onstopsounds?: () => void;
     /** ↩ Take back a card sent from 🤫 Cards › Send a card or from a tile's panel. */
     oncardtakeback: (id: string) => void;
+    /** ↩ Take back a 🤝 partner clue's card (its id on the clue) from Out now: from every phone, as its 🤝 box's ↩ does. */
+    onpartnertakeback?: (card: string) => void;
     /** A 🎭 deal's cards were taken back (↩ Take the cards back, or a new deal). */
     ondealgone: (cards: SentCard[]) => void;
     /** 🏅 Rank: opens the Rank row (again: closes it), where there's something to rank (left out: not now). */
@@ -99,10 +102,10 @@
   /** Whose cards the 🪟 card window shows (names only). */
   const winName = $derived(cardWindow.open ? session.players.find((p) => p.id === cardWindow.seat)?.name : undefined);
   /**
-   * The 🤫 cards out now (sent from 🤫 Cards › Send a card or from a tile's panel): 🤫 Cards says how many, never what,
-   * and its box lists them in Out now. A 🎭 deal's are under 🎭 Deal….
+   * The 🤫 cards out now (sent from 🤫 Cards › Send a card or from a tile's panel, and the open 🤝 partner clue's, one
+   * row per card): 🤫 Cards says how many, never what, and its box lists them in Out now. A 🎭 deal's are under 🎭 Deal….
    */
-  const listed = $derived(listedCards(game, session));
+  const listed = $derived(outRows(game, session));
   const out = $derived(listed.length);
   /** Each player is a team: the 🎯 wheel picks a team. */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
@@ -115,7 +118,7 @@
   const outWarn = $derived.by(() => {
     if (!out) return false;
     const off = cardsOn ? cardsLeftOffSends(game, session) : new Set<string>();
-    return listed.some((c) => sentLine(game, session, c, cardsOn && roomHasFiles(), off.has(wireId(c)), cardsOn).warn);
+    return listed.some((r) => outRowLine(game, session, r, cardsOn && roomHasFiles(), off, cardsOn).warn);
   });
   const deal = $derived(session.deal ?? null);
   /** What 🎭's tooltip says to do next, by how the deal stands. */
@@ -466,7 +469,7 @@
             title={outOpen ? 'Fold the cards out away' : 'The cards out now: who got each one (never what’s on it), ↻ Send again, ↩ Take back'}
             onclick={() => (outOpen = !outOpen)}>{outOpen ? '▾' : '▸'} Out now ({out}){outWarn ? ' ⚠' : ''}</button
           >
-          {#if outOpen}<CardsOut {game} {session} {dual} ontakeback={oncardtakeback} />{/if}
+          {#if outOpen}<CardsOut {game} {session} {dual} ontakeback={oncardtakeback} {onpartnertakeback} />{/if}
         {:else}
           <div class="muted small" data-out-none>Nothing out now</div>
         {/if}

@@ -7441,6 +7441,7 @@
             onrolloff={rolloff}
             onstopsounds={introNonce && app.live.sound ? stopSounds : undefined}
             oncardtakeback={cardTakeBack}
+            onpartnertakeback={partnerTakeBack}
             ondealgone={dealGone}
           />
         {/snippet}

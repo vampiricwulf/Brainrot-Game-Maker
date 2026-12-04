@@ -524,6 +524,19 @@ try {
     assert(!heard[name].join('').includes('Coral-qkzvt'), `${name} (Green): the line, never the card`);
   }
   assert(!heard.Al.join('').includes('Coral-qkzvt') && !(await al.locator('.card').count()), 'Red: nothing');
+  // 🤫 Cards › Out now: one row for the card, to the describer; the rest of the team's line is no card of its own.
+  const ct = cardsTool(host);
+  const outNow = await ct.openOutNow();
+  const outText = await outNow.locator('[data-partner-out]').allInnerTexts();
+  assert(
+    (await ct.button.getAttribute('data-cards-out-count')) === '1' &&
+      outText.length === 1 &&
+      outText[0].includes(describerName) &&
+      !outText[0].includes('the rest of'),
+    `Out now: one row, the card to ${describerName}, never the team’s line (${outText.join(' / ')})`,
+  );
+  await ct.button.click();
+  await ct.dialog.waitFor({ state: 'hidden' });
   await panel.getByRole('button', { name: /✔ Got it/ }).click();
   await panel.locator('[data-judged]').waitFor();
   assert(await says(al, '✔ Got it! Green +$200'), 'judged: one award to the team, “✔ Got it! Green +$200”');

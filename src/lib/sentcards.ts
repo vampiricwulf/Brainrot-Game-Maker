@@ -202,12 +202,40 @@ export function cardsHeld(game: CardGame, session: Pick<Session, 'cards' | 'curr
 }
 
 /**
- * The list of cards out: those sent with 🤫 Send a card… or from a tile's or a Final's panel. A 🎭 deal's cards are listed by the
- * deal (its row only counts them: one per player would say who got which by what's on each), and a 🤝 partner clue's
- * sends by its 🤝 box.
+ * The list of cards out: those sent with 🤫 Send a card… or from a tile's or a Final's panel, and a 🤝 partner clue's
+ * sends. A 🎭 deal's cards are listed by the deal (its row only counts them: one per player would say who got which by
+ * what's on each).
  */
 export function listedCards(game: CardGame, session: OutSession): SentCard[] {
-  return cardsOut(game, session).filter((c) => !c.deal && !c.partner);
+  return cardsOut(game, session).filter((c) => !c.deal);
+}
+
+/**
+ * A row of 🤫 Cards › Out now: a card out (by its label), or a 🤝 partner clue's card with any send (`sends`: all of
+ * them, as the 🤝 box's row reads them; `n`: its number on the clue).
+ */
+export type OutRow = { kind: 'card'; card: SentCard } | { kind: 'partner'; clue: Id; card: ClueCard; n: number; sends: SentCard[] };
+
+/**
+ * What Out now lists, in the order sent: each card out (listedCards), and a partner clue's card once, at the place of
+ * its first send, with all its sends. 🤫 Cards counts these rows.
+ */
+export function outRows(game: CardGame, session: OutSession): OutRow[] {
+  const rows: OutRow[] = [];
+  for (const c of listedCards(game, session)) {
+    const k = c.content;
+    if (!c.partner || !('card' in k)) {
+      rows.push({ kind: 'card', card: c });
+      continue;
+    }
+    const had = rows.find((r) => r.kind === 'partner' && r.clue === c.partner && r.card.id === k.card);
+    if (had?.kind === 'partner') had.sends.push(c);
+    else {
+      const t = tileCard(game, c.partner, k.card);
+      if (t) rows.push({ kind: 'partner', clue: c.partner, card: t.card, n: t.n, sends: [c] });
+    }
+  }
+  return rows;
 }
 
 /**

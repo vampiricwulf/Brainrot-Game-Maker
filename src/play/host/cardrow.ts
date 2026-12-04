@@ -6,12 +6,12 @@
 import { CARDS_MAX } from '../../lib/buzzproto';
 import { cardFileCounts } from '../../lib/cardfiles.svelte';
 import { nameList } from '../../lib/session';
-import type { Game, Id, SentCard, Session } from '../../lib/model';
-import { countItems } from '../../lib/partner';
+import type { Game, Id, PartnerState, SentCard, Session } from '../../lib/model';
+import { countItems, sendState, sentSeats } from '../../lib/partner';
 import type { CardItem, LeftOut, PhoneItem } from '../../lib/phonecard';
 import { remote } from '../../lib/remote.svelte';
 import { sendOf } from '../../lib/buzz';
-import { sentSlide, sentState, wireId } from '../../lib/sentcards';
+import { sentSlide, sentState, wireId, type OutRow } from '../../lib/sentcards';
 
 const WHY: Record<LeftOut, string> = {
   big: 'too big for the buzzer server',
@@ -65,6 +65,9 @@ export function shrinkIds(items: PhoneItem[], which: 'slow' | 'big', can: (id: I
 /** " (34%)": how far the file going up now got, when it has said. */
 export const pctText = (progress: number | undefined): string => (progress === undefined ? '' : ` (${Math.floor(progress * 100)}%)`);
 
+/** The words for a card out the room isn't told (buzz.ts cardsLeftOff). */
+const LEFT_OFF = `not on the phones: more than ${CARDS_MAX} cards are out (copy it: 📋, or ↩ Take it back)`;
+
 /** The players whose phone showed a card (its send now), by seat. */
 export function seenSeats(session: Pick<Session, 'players' | 'remote'>, c: Parameters<typeof wireId>[0]): Id[] {
   const seen = session.remote?.cardsSeen?.[wireId(c)];
@@ -83,7 +86,7 @@ export function seenSeats(session: Pick<Session, 'players' | 'remote'>, c: Param
  * (remote.cardsLate keeps what a room that turned this window away last said).
  */
 export function sentLine(game: Game, session: Session, c: SentCard, filesOn: boolean, off = false, phones = true): { text: string; warn: boolean } {
-  if (off) return { text: `not on the phones: more than ${CARDS_MAX} cards are out (copy it: 📋, or ↩ Take it back)`, warn: true };
+  if (off) return { text: LEFT_OFF, warn: true };
   if (sentState(game, c) === 'edited')
     return {
       text: phones
@@ -108,4 +111,67 @@ export function sentLine(game: Game, session: Session, c: SentCard, filesOn: boo
   }
   // (A file of it that won't reach the phones turns the row orange too: the line under it says what.)
   return { text: out.join(' · '), warn: late.length > 0 || !!f?.failed };
+}
+
+/**
+ * A 🤝 partner clue's card in Out now, across all its sends, as the 🤝 box's row says it: "✓ seen" (by whom, when not
+ * by everyone it went to), "uploading…", a phone late for it; sent to other players now than its chips say ('changed':
+ * the 🤝 box's 📤 Send changes), or edited in the editor since. `off`: the room isn't told it. (The team's line with
+ * the describer's card, `~t`, is no card of its own: a phone late for that isn't late for the card.)
+ */
+export function partnerLine(
+  game: Game,
+  session: Session,
+  s: PartnerState,
+  r: Extract<OutRow, { kind: 'partner' }>,
+  filesOn: boolean,
+  off = false,
+  phones = true,
+): { text: string; warn: boolean } {
+  if (off) return { text: LEFT_OFF, warn: true };
+  const st = sendState(session, s, r.card);
+  if (st === 'edited') return { text: 'changed in the editor: off the phones until ↻ Send again', warn: true };
+  const name = (id: Id) => session.players.find((p) => p.id === id)?.name ?? '?';
+  const ids = new Set(r.sends.map(wireId));
+  const late: { seat: Id; by?: string }[] = [];
+  if (phones)
+    for (const l of remote.cardsLate)
+      if (ids.has(sendOf(l.id)) && !l.id.endsWith('~t') && !late.some((x) => x.seat === l.seatId && x.by === l.by)) late.push({ seat: l.seatId, by: l.by });
+  const lateSeats = new Set(late.map((l) => l.seat));
+  const seenAll = new Set(r.sends.flatMap((x) => seenSeats(session, x)));
+  const seen = session.players.map((p) => p.id).filter((id) => seenAll.has(id) && !lateSeats.has(id));
+  const to = sentSeats(session, s, r.card.id);
+  const out = [
+    st === 'changed'
+      ? 'changed since it went: 📤 Send changes in the 🤝 box'
+      : seen.length
+        ? `✓ seen${seen.length < to.length ? ` by ${nameList(seen.map(name))}` : ''}`
+        : 'sent',
+  ];
+  const f = filesOn ? cardFileCounts(game, session, r.card) : null;
+  if (f?.going) out.push(`uploading ${Math.min(f.files, f.up + 1)} of ${f.files - f.failed}${pctText(f.progress)}…`);
+  if (late.length) {
+    const whose = late.map((l) => (l.by ? `${l.by}’s phone (${name(l.seat)})` : `${name(l.seat)}’s new phone`));
+    out.push(`${nameList(whose)} ${late.length > 1 ? 'haven’t' : 'hasn’t'} got it: ↻ Send again`);
+  }
+  return { text: out.join(' · '), warn: late.length > 0 || !!f?.failed };
+}
+
+/**
+ * Any row of Out now as it says it (sentLine, or partnerLine for a partner clue's card), and whether it's orange: what
+ * 🤫 Cards and its ▸ Out now go orange by. `leftOff`: the sends the room isn't told (buzz.ts cardsLeftOffSends).
+ */
+export function outRowLine(game: Game, session: Session, r: OutRow, filesOn: boolean, leftOff: Set<string>, phones = true): { text: string; warn: boolean } {
+  if (r.kind === 'card') return sentLine(game, session, r.card, filesOn, leftOff.has(wireId(r.card)), phones);
+  const s = session.partner;
+  if (!s) return { text: 'sent', warn: false };
+  return partnerLine(
+    game,
+    session,
+    s,
+    r,
+    filesOn,
+    r.sends.some((x) => leftOff.has(wireId(x))),
+    phones,
+  );
 }
