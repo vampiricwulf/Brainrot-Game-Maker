@@ -355,20 +355,21 @@
               : "No saved wheels yet: make them in the editor's 🎡 tab, or use a ready-made or quick one."}
           </div>
         {/each}
-        <!-- Ready-made ones, spun as they are (✎ Edit wheel's Save as keeps one in the game). -->
-        <select
+        <!-- Ready-made ones, spun as they are (✎ Edit wheel's Save as keeps one in the game). A menu, not a list box: on a
+             closed list box ↓ (to look through it) would put one on stream at once. -->
+        <button
           class="small"
-          aria-label="Spin a ready-made wheel"
-          value=""
-          onchange={(e) => {
-            const t = WHEEL_TEMPLATES.find((x) => x.key === e.currentTarget.value);
-            e.currentTarget.value = '';
-            if (t) wheel(() => openTemplateWheel(app.live, t, game.settings.currencySymbol));
-          }}
+          aria-haspopup="menu"
+          title="Spin a ready-made wheel as it is (✎ Edit wheel’s Save as keeps it in the game)"
+          onclick={(e) =>
+            dropMenu(e, [
+              { heading: 'Spin a ready-made wheel' },
+              ...WHEEL_TEMPLATES.map((t) => ({
+                label: `${t.icon} ${t.name}`,
+                onclick: () => wheel(() => openTemplateWheel(app.live, t, game.settings.currencySymbol)),
+              })),
+            ])}>📋 Ready-made wheel ▾</button
         >
-          <option value="">📋 Spin a ready-made wheel…</option>
-          {#each WHEEL_TEMPLATES as t (t.key)}<option value={t.key}>{t.icon} {t.name}</option>{/each}
-        </select>
         <div class="muted small">Quick wheel (one option per line)</div>
         <textarea rows="4" bind:value={quickList} placeholder={'Sing a song\nDo 10 push-ups x2\nSkip'} aria-label="Quick wheel options"></textarea>
         <div class="muted small">End a line with x2, x3… to make it that many times as likely.</div>
@@ -503,25 +504,19 @@
   <!-- 🛒 Shop… in every round (RPG and board game rounds too): for the selected player, else the round's own. -->
   <!-- (A shop with nothing in stock is left out: it would open empty on stream. The checklist says so.) -->
   {#if openShops.length}
-    <select
-      class="shop-pick"
-      aria-label="Open a shop"
+    <!-- (A menu, not a list box: ↓ on a closed list box would open a shop on stream at once.) -->
+    <button
+      aria-haspopup="menu"
       title="A shop on the stage: buy for the selected player (else {session.phase === 'rpg'
         ? 'the party’s first player'
         : session.phase === 'boardgame'
           ? 'the player whose turn it is'
           : 'the picker'}; a player’s menu has 🛒 Shop for them)"
-      onchange={(e) => {
-        const id = e.currentTarget.value;
-        e.currentTarget.value = '';
-        e.currentTarget.blur();
+      onclick={(e) => {
         menu = null;
-        if (id) openShop(game, session, id, selected, own);
-      }}
+        dropMenu(e, [{ heading: 'Open a shop' }, ...openShops.map((sh) => ({ label: sh.name, onclick: () => openShop(game, session, sh.id, selected, own) }))]);
+      }}>🛒 <span class="word">Shop…</span> ▾</button
     >
-      <option value="">🛒 Shop…</option>
-      {#each openShops as sh (sh.id)}<option value={sh.id}>{sh.name}</option>{/each}
-    </select>
   {/if}
   {#if chips.length}
     {@const f = chips[0]}
@@ -686,7 +681,7 @@
      and 🏁 Roll-off's) at least 32px to tap, and the dice a little further apart. (A tick box's row, its label,
      not the box itself, which would only stretch.) */
   @media (hover: none) {
-    .menu :is(button, input:not([type='checkbox']), select, label.check) {
+    .menu :is(button, input:not([type='checkbox']), label.check) {
       min-height: 32px;
     }
     .grid {

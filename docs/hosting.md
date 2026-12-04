@@ -381,8 +381,9 @@ no editor, the start screen offers **View results** and **New game** instead.
 The tools row works at any time, in any round:
 
 - **🎲 Dice** (`D` puts the last dice up ready, `D` again rolls them)
-- **🎡 Wheel**, including a built-in **Pick a player** wheel (**Pick a team** with phone buzzer teams). Several wheels can
-  spin at once.
+- **🎡 Wheel**, including a built-in **Pick a player** wheel (**Pick a team** with phone buzzer teams), and
+  **📋 Ready-made wheel ▾** (a coin flip, yes or no…, spun as it is). Several wheels can spin at once (the wheel's
+  **＋ Spin another wheel too… ▾**).
 - **🏁 Roll-off**: who's up (each player rolls a die): on a board the highest picks (🏁 Roll-off: who picks), in a
   board game it's their turn (🏁 Roll-off: who goes first)
 - **📊 Scoreboard** (`S`, no button): on screen, or off it again, with **📋 Copy standings** for chat
@@ -422,7 +423,7 @@ The tools row works at any time, in any round:
   another's; in an RPG round, drop it on the stage to leave it there. A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
   came with it ("✔ Ann +$200 · 🎟 +1": one pop per plate). One that changes during a clue says so at the foot of the
   stage.
-- **🛒 Shop…** (a game with shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
+- **🛒 Shop… ▾** (a game with shops; a menu of its shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
   selected player, else the round's own (the party's first, whose turn it is), else the picker. On a board it leaves
   the score plates in sight under it, the buyer's plate lit.
 - **A game's or an opponent's token** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for

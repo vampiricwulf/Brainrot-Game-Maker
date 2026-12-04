@@ -94,6 +94,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Menu lines show a key only when that key does it right then, and the keys list matches. With a picture or a stage item picked, ▦ Done ▶ board shows no `Esc` (`Esc` puts the picture down first), and on a Daily Double's splash a player's number shows only on ★ … picked it, not on their Select too (2fcc1b01, 569ad0c7, 6423008b, e08f7332, fc14cbed, 6595d3de).
 - Board games: `P` and `Shift+P` no longer set a hidden picker (a board game has none, and it carried into the next board round), and the 🎯 Pick a player wheel offers **🎲 Make it their turn** (or says "🎲 It’s Ann’s turn.") instead of ★ Make Ann the picker.
 - Board games whose move is a wheel: W spins the movement wheel (it opened the first saved wheel).
+- 🎡 Wheel's 📋 Ready-made wheel ▾ (it was 📋 Spin a ready-made wheel…), 🛒 Shop… ▾ and ＋ Spin another wheel too… ▾ are menus now, so an arrow key can't put a wheel or a shop on stream by accident.
 
 ## 2026-12-02
 

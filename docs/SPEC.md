@@ -389,7 +389,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   clue · 🎡 Wheel tile… · 🎲 Dice tile…, then ✍ Everyone answers (standard tiles; on or off), 🚫 No Pass (on or off, one
   step; ticked and greyed where it's always on, its tooltip saying why) and ⬚ Empty tile. A wheel or dice tile opens
   the clue editor with the keys in its Which wheel / Which dice box. Which wheel lists 🎯 Pick a player, the game's own
-  wheels, a **Ready-made (adds a copy to the game)** group (the wheels of 🎡 › 📋 Ready-made wheel…: picked, one is added to the game and the tile
+  wheels, a **Ready-made (adds a copy to the game)** group (the wheels of 🎡 › 📋 Ready-made wheel ▾: picked, one is added to the game and the tile
   uses it, one undo step) and ＋ Add wheel…. In play, a wheel or dice tile with nothing to ask says so in the host
   panel's status line as what to do: "🎡 Wheel tile · spin it (W)" / "🎲 Dice tile · roll it (D)", then "· spun" /
   "· rolled".
@@ -1493,7 +1493,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   while its card is open: the key takes off the object whose card is open, `cardOpen`). In one window a
   masked secret's menu has none of its card's buttons. Steps about an authored secret object (`nameSecret`) keep a
   quiet text, “a hidden object” (objectSay: its card's buttons, rename, class, Lock, NPC stats, Reveal, Go through).
-  **🛒 Shop…** on the tools row (a game with shops, in every round) puts a shop on the stage, for the selected
+  **🛒 Shop… ▾** on the tools row (a game with shops, in every round; a menu of its shops, so an arrow key never opens
+  one unseen) puts a shop on the stage, for the selected
   player, else the round's own (the RPG party's first, the board game's turn), else who's up (the picker), else the first (shopops `openShop`,
   `defaultBuyer`). On a board the shop stops above the score bar's band (ToolOverlay `band`, as the Final's wagers do):
   the plates stay in sight, the buyer's lit, and when their plate already shows what they pay with (the score, or that
@@ -1946,7 +1947,7 @@ there.
   roll in one slot (**🎡 Spin!** `W`, then **↻ Spin again** in its place, greyed while it turns; **🎲 Roll!** `D`, then
   **↻ Roll again**; ringed while it's what's left first, a tile's own tool not spun yet or landed on a "Spin again"
   slice), ✎ Edit wheel
-  and ＋ Spin another wheel too… (each wheel added shows ＋ its name, its ✎ and a red 🗑 that takes it off this spin;
+  and ＋ Spin another wheel too… ▾ (a menu of the saved wheels and 🎯 Pick a player; each wheel added shows ＋ its name, its ✎ and a red 🗑 that takes it off this spin;
   in ✎ Edit wheel a slice's 🗑 takes it off, ↺ Reset slices brings them back), and the result. It has no Close: putting it away is the blue button's step (a wheel or
   dice tile's own: Show question ▶, or ▦ Done ▶ board with no question; anything else: Next ▶), or `Esc`. A question
   pop-up keeps **✕ Close** `Esc` until its answer is up (it puts the question away unseen; the blue button reveals

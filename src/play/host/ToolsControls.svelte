@@ -44,6 +44,7 @@
   import { liveGame } from '../../lib/tokens';
   import { boardNow, moverUp, setTurn } from '../boardgame/bgops';
   import { offerMenu, step, type NextAction } from './slots.svelte';
+  import { dropMenu } from '../../lib/menustate.svelte';
   import { stepItem, type StageItem } from './stagemenu';
   import { FLOW, rollOffHeading, VERBS } from './verbs';
   import StepButton from './StepButton.svelte';
@@ -280,16 +281,17 @@
     return 'Esc';
   });
 
-  /** ＋ Spin another wheel too…: its list (the stage's menu opens it). */
-  let another = $state<HTMLSelectElement>();
-  function pickAnother(): void {
-    another?.focus();
-    try {
-      another?.showPicker();
-    } catch {
-      // (Where a page can't open it: the list has the keys, and ↓ or Space opens it.)
-    }
+  /** ＋ Spin another wheel too… ▾: its menu (the stage's menu opens it too, dropped from the button). */
+  let another = $state<HTMLButtonElement>();
+  function anotherMenu(e: MouseEvent): void {
+    dropMenu(e, [
+      { heading: 'Spin another wheel too' },
+      ...game.wheels.map((w) => ({ label: w.name, onclick: () => addWheel(app.live, session, game, w.id, teams) })),
+      { label: `🎯 Pick a ${teams ? 'team' : 'player'}`, onclick: () => addWheel(app.live, session, game, PLAYER_WHEEL, teams) },
+    ]);
   }
+  // (After the stage's menu has closed: its button drops this one.)
+  const pickAnother = () => setTimeout(() => another?.click());
   // The stage's menu: the box's buttons in their order, the spin or roll first and the way out last.
   offerMenu('tool', () => {
     if (!o) return [];
@@ -381,23 +383,10 @@
               >
             </span>
           {/each}
-          <select
-            class="small"
-            bind:this={another}
-            aria-label="Spin another wheel too"
-            disabled={busy}
-            title="Spin several wheels at once"
-            onchange={(e) => {
-              const id = e.currentTarget.value;
-              e.currentTarget.value = '';
-              e.currentTarget.blur();
-              if (id) addWheel(app.live, session, game, id, teams);
-            }}
+          <!-- (A menu, not a list box: ↓ on a closed list box would add a wheel at once.) -->
+          <button class="small" bind:this={another} aria-haspopup="menu" disabled={busy} title="Spin several wheels at once" onclick={anotherMenu}
+            >＋ Spin another wheel too… ▾</button
           >
-            <option value="">＋ Spin another wheel too…</option>
-            {#each game.wheels as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
-            <option value={PLAYER_WHEEL}>🎯 Pick a {teams ? 'team' : 'player'}</option>
-          </select>
           {#if spent && !busy}<span class="warn small" role="status">Every slice has landed: Restore to spin again</span>
           {:else if again && landed}<span class="small" role="status">↻ It landed on {outcomeName}: spin again{keyNote('W')}</span>{/if}
           {#if removed}
@@ -612,9 +601,6 @@
   .tiny {
     font-size: 12px;
     padding: 0 4px;
-  }
-  select.small {
-    padding: 2px 6px;
   }
   kbd {
     font:

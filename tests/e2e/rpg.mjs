@@ -242,7 +242,8 @@ async function secretCard() {
     await closeCards();
     // A shop (🛒 Shop… on the tools row, in an RPG round too): the stage and the panel's shop box show the 🔒 ware as "🔒
     // Token 3" (numbered as on the cards), never by name, and buying it steps as "Ann buys a token".
-    await p.getByLabel('Open a shop').selectOption({ label: 'Market' });
+    await p.getByRole('button', { name: '🛒 Shop… ▾' }).click();
+    await openMenu(p).getByRole('menuitem', { name: 'Market' }).click();
     await stageBoxIn(p).locator('.shop').waitFor();
     const shopTc = p.locator('.tc', { hasText: 'Buyer:' });
     const shopStage = await stageBoxIn(p).locator('.shop').innerText();
@@ -1955,7 +1956,8 @@ try {
   // Several wheels at once: the player wheel twice, spun together.
   await page.getByRole('button', { name: '🎡 Wheel' }).click();
   await page.getByRole('button', { name: '🎯 Pick a player', exact: true }).click();
-  await page.getByLabel('Spin another wheel too').selectOption({ label: '🎯 Pick a player' });
+  await page.getByRole('button', { name: '＋ Spin another wheel too… ▾' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '🎯 Pick a player' }).click();
   assert((await page.locator('.stage .many .cell').count()) === 2, 'a second wheel appears next to the first');
   if (process.env.SHOTS)
     await page.keyboard.press('j').then(async () => {
@@ -2279,7 +2281,8 @@ try {
   assert(true, 'Keep for next time copies it to the editor');
 
   // A shop from the Shop menu: buy, then sell back.
-  await page.getByLabel('Open a shop').selectOption({ index: 1 });
+  await page.getByRole('button', { name: '🛒 Shop… ▾' }).click();
+  await openMenu(page).getByRole('menuitem').first().click();
   await page.locator('.shop').waitFor();
   const shopTc = page.locator('.tc', { hasText: 'Buyer:' });
   // A right-click on a ware on the stage: 🛒 Buy for each player, then 📦 Change the stock… (asked in the shop's box).
@@ -2348,7 +2351,8 @@ try {
   await page.locator('.stage .shop').waitFor({ state: 'detached' });
   assert(true, '✕ Close shop closes it');
   // Moving the party on closes a shop left up on stream (Ctrl+Z takes the step back).
-  await page.getByLabel('Open a shop').selectOption({ index: 1 });
+  await page.getByRole('button', { name: '🛒 Shop… ▾' }).click();
+  await openMenu(page).getByRole('menuitem').first().click();
   await page.locator('.stage .shop').waitFor();
   await page.getByRole('button', { name: 'Go North', exact: true }).click();
   await page.locator('.rh .where', { hasText: / · Start$/ }).waitFor();

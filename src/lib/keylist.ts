@@ -124,6 +124,7 @@ export const RENAMED: [string, string][] = [
   ['🏁 Roll-off for the win', '🎲 Tiebreaker roll-off'],
   // (Who's up: a button's "the picker" is a board game's turn too.)
   ['Whoever’s up (★ picker, 🎲 turn)', 'The picker (★)'],
+  ['📋 Ready-made wheel ▾', '📋 Spin a ready-made wheel…'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

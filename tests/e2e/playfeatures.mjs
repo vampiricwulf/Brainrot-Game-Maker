@@ -4,6 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
+  openMenu,
   appFile,
   addClassicRounds,
   editorReady,
@@ -317,10 +318,19 @@ try {
   await page.keyboard.press('Escape');
   // A ready-made wheel spins as it is, on the audience's screen.
   await page.getByRole('button', { name: '🎡 Wheel' }).click();
-  await page.getByLabel('Spin a ready-made wheel').selectOption({ label: '🪙 Coin flip' });
+  await page.getByRole('button', { name: '📋 Ready-made wheel ▾' }).click();
+  // (A menu: looking through it with the arrow keys puts nothing on stream.)
+  await openMenu(page).getByRole('menuitem', { name: '🪙 Coin flip' }).waitFor();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  assert(
+    !(await page.evaluate(() => !!document.querySelector('[data-tool-controls]')?.textContent?.includes('Coin flip'))),
+    'the ready-made wheels’ menu: the arrow keys put none on stream',
+  );
+  await openMenu(page).getByRole('menuitem', { name: '🪙 Coin flip' }).click();
   assert(
     await page.evaluate(() => !!document.querySelector('[data-tool-controls]')?.textContent?.includes('Coin flip')),
-    '🎡 Wheel › Spin a ready-made wheel… opens it (🪙 Coin flip)',
+    '🎡 Wheel › 📋 Ready-made wheel ▾ opens it (🪙 Coin flip)',
   );
   await page.keyboard.press('Escape');
   // 🗂 Pick a category: a slice for each category with clues left.
