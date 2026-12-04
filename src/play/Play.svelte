@@ -4851,6 +4851,12 @@
     itemsEdit = { key, id, image: true, placed: true };
   }
 
+  /** A stage item or an unlocked placed picture is picked, and on the stage now (so Esc puts it down: itemKey). */
+  function itemPicked(): boolean {
+    const id = stageSel.id;
+    return !!id && (itemsNow.some((x) => x.id === id) || (!!momentKey && looseNow.some((x) => x.id === id)));
+  }
+
   /** The picked item's keys: Esc puts it down, Delete takes it off, Enter edits it, Ctrl+D copies it, the arrows move it. */
   function itemKey(e: KeyboardEvent): boolean {
     const id = stageSel.id;
@@ -5191,6 +5197,8 @@
     const id = info?.clue.id;
     if (session.phase !== 'clue' || !id || !session.currentClue) return false;
     if (app.live.coverCode || showLog || app.live.overlay || session.deal?.shown || boxNext.on || rpgObject || bgSpace) return false;
+    // (A stage item picked, or a placed picture: Esc puts it down first, itemKey's.)
+    if (itemPicked()) return false;
     return !ownPlayers(session)?.setup && (session.revealed || clueScored(session, id));
   }
 

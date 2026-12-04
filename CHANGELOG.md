@@ -83,7 +83,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - `Enter` in the Amount box at the clue's value switches a verdict, as the buttons and `Enter` elsewhere do, instead of giving the points twice (dca49b01).
 - With the controls hidden in one window, `Esc` no longer closes a wheel or dice with its score effect not given, unseen: it waits (the pill pulses), and so does a second `Esc` or `N`; `H` shows the check (7d542a8f).
 - With the controls hidden in one window, a hint (such as N's "Round complete: click … to go on") pulses the **Show controls** pill instead of a toast nobody could see (b0086c77).
-- Menu lines show a key only when that key does it right then, and the keys list matches (2fcc1b01, 569ad0c7, 6423008b).
+- Menu lines show a key only when that key does it right then, and the keys list matches. With a picture or a stage item picked, ▦ Done ▶ board shows no `Esc` (`Esc` puts the picture down first) (2fcc1b01, 569ad0c7, 6423008b).
 
 ## 2026-12-02
 

@@ -21,6 +21,7 @@ import {
   png,
   resultsPath,
   section,
+  sleep,
   stageBoxIn,
   until,
 } from './helpers.mjs';
@@ -267,6 +268,41 @@ try {
   assert((await audX()) > 350, `the audience window has the moved picture (left ${await audX()})`);
   for (let i = 0; i < 6; i++) await page.keyboard.press('Control+z');
   await until(async () => (await audX()) === 300, 'Ctrl+Z, again and again, puts it all back');
+
+  section('Points given and a picture picked: ▦ Done shows no Esc, as Esc puts the picture down first');
+  // (Ann right before the answer is up: Esc would close the clue, ▦ Done ▶ board a way out with Esc on it.)
+  await page.keyboard.press('1');
+  await page.getByRole('button', { name: /^✔ Right Ann/ }).click();
+  await page.getByRole('button', { name: /^✔ Right Ann/ }).waitFor({ state: 'detached' });
+  await stage.locator('.slide-area [data-el="t1"]').click({ button: 'right' });
+  const scoredMenu = await menuLines(page);
+  assert(scoredMenu.includes('▦ Done ▶ board · Esc'), `points given, ▦ Done ▶ board shows Esc (${scoredMenu.join(' | ')})`);
+  await page.keyboard.press('Escape');
+  await openMenu(page).waitFor({ state: 'detached' });
+  // (Ctrl+Z locked it again.)
+  await stage.locator('.slide-area [data-el="e2"]').click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Unlock it to move it/ })
+    .click();
+  await e2.waitFor();
+  await e2.click({ button: 'right' });
+  const pickedMenu = await menuLines(page);
+  assert(
+    pickedMenu.includes('▦ Done ▶ board') && !pickedMenu.some((l) => l.startsWith('▦ Done ▶ board ·')),
+    `with the picture picked (its right-click picks it), ▦ Done ▶ board shows no Esc (${pickedMenu.join(' | ')})`,
+  );
+  await page.keyboard.press('Escape');
+  await openMenu(page).waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  assertEq(await stage.locator('[data-slide]').count(), 1, 'Esc put the picture down, and the clue stays open');
+  await stage.locator('.slide-area [data-el="t1"]').click({ button: 'right' });
+  assert((await menuLines(page)).includes('▦ Done ▶ board · Esc'), 'with nothing picked, ▦ Done ▶ board shows Esc again');
+  await page.keyboard.press('Escape');
+  await openMenu(page).waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await stage.locator('[data-slide]').waitFor({ state: 'detached' });
+  assert(true, 'and then Esc closes the clue, as the line says');
   assertEq(errors, [], 'no errors');
   console.log('Placed items passed.');
 } catch (e) {
