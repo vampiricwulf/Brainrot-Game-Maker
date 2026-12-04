@@ -1078,6 +1078,10 @@ describe('a ✍ question pop-up on the phones (askedAnswerAsk)', () => {
     expect(askedAnswerAsk(game, session)?.seats).toEqual([{ id: 'b', got: 2, closed: true, verdict: { right: true, delta: 100 } }]);
     a.revealed = true;
     expect(askedAnswerAsk(game, session)?.open).toBe(false);
+    // Locked (its answer was shown, then 🙈 hidden again): still closed.
+    a.revealed = false;
+    session.remote.answers = { ...session.remote.answers!, locked: true };
+    expect(askedAnswerAsk(game, session)?.open).toBe(false);
     // A second firing (a new id) starts empty.
     session.asked = { ...a, id: 'q2', revealed: false };
     expect(askedAnswerAsk(game, session)?.seats).toEqual([{ id: 'b' }]);

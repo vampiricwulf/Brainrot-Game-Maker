@@ -22,9 +22,9 @@ export function pressIds(session: Session, selected: Id[]): Id[] {
  */
 export function awardJob(session: Session, game: Game, ids: Id[], amount: number | null): 'verdict' | 'add' {
   if (ids.length !== 1) return 'add';
-  // A question pop-up, wherever it's up: one player at its worth (one with no worth takes an amount: ＋ Give).
+  // A question pop-up, wherever it's up: one player at its worth (none: a 0 mark, its 🎁 the prize).
   const asked = askedUp(session);
-  if (asked) return asked.value && (amount ?? asked.value) === asked.value ? 'verdict' : 'add';
+  if (asked) return (amount ?? asked.value ?? 0) === (asked.value ?? 0) ? 'verdict' : 'add';
   if (session.phase !== 'clue') return 'add';
   const info = currentClueInfo(session, game);
   const partner = info && session.partner?.clue === info.clue.id ? session.partner : null;

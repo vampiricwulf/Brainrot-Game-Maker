@@ -51,7 +51,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A wheel slice's or die face's **💯 Change the score** button (＋ Add button, in its ▸ More) can be a card you confirm, **Host confirms as a card** (a new one starts that way), and can steal, swap, set or multiply the score too. A slice or face can have several, each its own card in play, in the list's order. Copied to an object, a space or a token, a card is a plain button and a steal or swap is left out (it only works on a slice or face) (5e7a4fa0).
 - ❓ Ask a question can have several slides, host notes, a countdown and who answers: its ✎ Question… (it was Edit slides…) opens one dialog with all of them, and N shows its slides in order in play.
 - A question pop-up can give tokens for a right answer, like a tile: 🎁 in its ✎ Question… dialog, named on ✔ Right and the chips' ✔ while it's up.
-- Players can answer a question pop-up (an RPG riddle, a question space) on their phones, typed or multiple choice.
+- Players can answer a question pop-up (an RPG riddle, a question space) on their phones, typed or multiple choice, until its answer is shown.
 
 ### Changed
 
@@ -140,7 +140,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Older versions of the app show a carded or blurred RPG object as gone and a blurred space as “?”, and forget what you showed during a show when they resume it (2ddd73c9).
 - In a board game, Next turn ▶ asks first when a 🏅 ranked card was shown and nobody was placed on it, and leaving a round says so too; the check now reads "Scenario 4 shown, no placements given" (it said "uncovered"). In an RPG round the status line notes it while it's pending (02762e47).
 - An older version of the app opening a show saved by this one while a question pop-up was up doesn't show that question.
-- A question pop-up's points say where they came from in 📜 Log, and its players can be marked ✔ Right / ✘ Wrong as on a clue: its box says what asked it (❓ Riddle cat: question).
+- A question pop-up's points say where they came from in 📜 Log, and its players can be marked ✔ Right / ✘ Wrong as on a clue (one worth nothing too, for its 🎁): its box says what asked it (❓ Riddle cat: question).
 
 ### Fixed
 

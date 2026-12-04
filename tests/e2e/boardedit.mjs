@@ -414,7 +414,8 @@ try {
   await awardRowIn(page).getByRole('button', { name: '✕ Close' }).click();
   assert(await until(async () => (await awardRowIn(page).count()) === 0), '✕ Close folds the Amount row');
   await page.locator('.acts').getByRole('button', { name: 'Ask the question' }).click();
-  await stageBoxIn(page).locator('.ov').waitFor();
+  // (A question pop-up is a layer of its own on the stage, `asked`, not a tool's overlay.)
+  await stageBoxIn(page).locator('[data-asked]').waitFor();
   await page.evaluate(() => document.activeElement?.blur?.());
   assert((await amountBox.inputValue()) === '100', 'Ask the question: its 100 is in the Amount box');
   // (One window: emptied to type other points, the row stays while the keys are in its box; not folded under them.)
@@ -434,7 +435,7 @@ try {
   await page.keyboard.press('n');
   await page.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.trim().startsWith('Next ▶'));
   await page.keyboard.press('n');
-  await stageBoxIn(page).locator('.ov').waitFor({ state: 'detached' });
+  await stageBoxIn(page).locator('[data-asked]').waitFor({ state: 'detached' });
   await page.keyboard.press('n');
   await page.getByLabel('Steps').fill('5');
   await page.getByLabel('Steps').blur();

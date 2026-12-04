@@ -498,7 +498,7 @@ describe('what the green and red buttons do (awardJob, pressIds)', () => {
       expect(awardJob(s, g, ['c'], value), phase).toBe('add');
     }
   });
-  it('a question pop-up up judges one player at its worth, in any round; one with no worth adds', () => {
+  it('a question pop-up up judges one player at its worth, in any round (none: a 0 mark)', () => {
     const { g, s } = setup();
     const q = { questionSlide: textSlide('Q'), answerSlide: textSlide('A') };
     for (const phase of ['rpg', 'boardgame', 'board', 'slides'] as const) {
@@ -508,8 +508,11 @@ describe('what the green and red buttons do (awardJob, pressIds)', () => {
       expect(awardJob(s, g, ['a'], null), phase).toBe('verdict');
       expect(awardJob(s, g, ['a'], 200), phase).toBe('add');
       expect(awardJob(s, g, ['a', 'b'], 300), phase).toBe('add');
+      // (No worth: a 0 mark, its 🎁 the prize; an amount typed adds.)
       delete s.asked.value;
-      expect(awardJob(s, g, ['a'], null), phase).toBe('add');
+      expect(awardJob(s, g, ['a'], null), phase).toBe('verdict');
+      expect(awardJob(s, g, ['a'], 0), phase).toBe('verdict');
+      expect(awardJob(s, g, ['a'], 200), phase).toBe('add');
     }
     // (Another round's is put away: nothing to judge.)
     s.phase = 'rpg';

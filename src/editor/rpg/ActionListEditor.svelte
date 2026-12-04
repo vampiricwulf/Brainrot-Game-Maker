@@ -665,16 +665,12 @@
               class="n"
             /></label
           >
-          <select
-            class="small"
-            aria-label="Who answers"
-            title="Whose phone gets the answer box with ✍ Everyone answers (anyone can still be marked ✔ / ✘)"
-            value={a.answers ?? 'all'}
-            onchange={(e) => (e.currentTarget.value === 'trigger' ? (a.answers = 'trigger') : delete a.answers)}
+          <label class="small" title="Whose phone gets the answer box with ✍ Everyone answers (anyone can still be marked ✔ / ✘)"
+            >Who answers<select value={a.answers ?? 'all'} onchange={(e) => (e.currentTarget.value === 'trigger' ? (a.answers = 'trigger') : delete a.answers)}>
+              <option value="all">Everyone</option>
+              <option value="trigger">Whoever set it off</option>
+            </select></label
           >
-            <option value="all">Everyone answers</option>
-            <option value="trigger">{board ? spacePlayer : 'Whoever set it off'} answers</option>
-          </select>
           <!-- Every part of it (its slides, notes, countdown, ✍ and choices) in one dialog. (Whether it opens peeking is
                read now: the dialog taking the keys turns the row's Peek off.) -->
           <button

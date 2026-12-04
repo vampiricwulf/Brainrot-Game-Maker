@@ -930,7 +930,9 @@
   const ddHidden = $derived(!dual && session.dd?.stage === 'question' && session.dd.draftFrom === 'phone' && !session.dd.shown);
   /** 0 is an amount too: a Daily Double wagered at 0 or a clue worth 0 (a 0 result), the tiebreaker's winner (no points). */
   const zeroOk = $derived(
-    amount === 0 && ((session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnly)) || session.phase === 'tiebreaker'),
+    (amount === 0 && ((session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnly)) || session.phase === 'tiebreaker')) ||
+      // (A question pop-up worth nothing: a 0 mark, its 🎁 the prize.)
+      (!!popQ && !popQ.value && !amount),
   );
   /** Who the green and red buttons act on: the picked players, or a Daily Double's player with nobody picked (as Enter). */
   const pressed = $derived(pressIds(session, selected));
@@ -1456,12 +1458,12 @@
     // A question pop-up with a worth: ✔ Right / ✘ Wrong at it, first in each player's menu.
     if (popQ) {
       const p = session.players.find((x) => x.id === id);
-      if (!p || !popQ.value) return [];
+      if (!p) return [];
       const enter = selected.length === 1 && selected[0] === id && (amount ?? quickValue) === quickValue;
       return verdictVerbs(p.name, {
         kind: 'clue',
         what: 'question',
-        gets: `+${formatPoints(popQ.value, sym)}`,
+        gets: popQ.value ? `+${formatPoints(popQ.value, sym)}` : formatPoints(0, sym),
         loses: missLoses(id),
         marked: marks[id]?.right,
         free: missFree,

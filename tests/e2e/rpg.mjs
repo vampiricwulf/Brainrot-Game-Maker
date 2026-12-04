@@ -816,7 +816,10 @@ async function bigWorld() {
   await host.keyboard.press('2');
   await hostPanelIn(host).locator('[data-award-row] input').fill('100');
   // (One player at its worth: judged as on a clue, ✘ Wrong.)
-  const takeWords = (await takeButtonIn(hostPanelIn(host)).innerText()).replace(/\s+/g, ' ').trim();
+  // (Its whole label is its aria-label; its job, data-job.)
+  const takeBtn = takeButtonIn(hostPanelIn(host));
+  await until(async () => (await takeBtn.getAttribute('data-job')) === 'verdict', { what: 'the red button judging at its worth' });
+  const takeWords = (await takeBtn.getAttribute('aria-label')) ?? '';
   assert(
     takeWords.startsWith('✘ Wrong') && takeWords.includes('Bob') && takeWords.includes('100'),
     `at its worth the red button judges: ✘ Wrong Bob −$100 (${takeWords})`,

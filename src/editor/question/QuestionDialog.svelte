@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import { app } from '../../lib/app.svelte';
+  import { editedGame } from '../../lib/app.svelte';
   import { clip } from '../../lib/buzzproto';
   import { followClueText } from '../../lib/cluetext';
   import { step } from '../../lib/history.svelte';
@@ -56,13 +56,13 @@
   const title = $derived(`❓ Question${first ? `: ${first}` : ''}`);
   /** 🎁 What a right answer also gives (tokens each player holds): its own window, as a tile's. Not in one window mid-show. */
   let rewarding = $state(false);
-  const gives = $derived(a.onRight?.length ? rewardWords(app.game, a.onRight, HOST_VIEWER) : '');
+  const gives = $derived(a.onRight?.length ? rewardWords(editedGame(), a.onRight, HOST_VIEWER) : '');
 
   function addSlide(): void {
     const from = side === 'q' ? at : qslides.length - 1;
     qi = step(`Added question slide ${from + 2} to the question`, () => {
       const i = addClueSlide(holder, from);
-      followClueText(app.game, [questionSlides(holder)[i]]);
+      followClueText(editedGame(), [questionSlides(holder)[i]]);
       return i;
     });
     side = 'q';
@@ -123,7 +123,7 @@
         </select></label
       >
       <QuestionOptions q={a} only={['everyone', 'countdown']} what="question" />
-      {#if !masked && rewardsOffered(app.game)}
+      {#if !masked && rewardsOffered(editedGame())}
         <button
           class="small"
           data-question-reward

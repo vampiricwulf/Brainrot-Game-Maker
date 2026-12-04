@@ -896,6 +896,19 @@
       r.answers = { id, seats: r.answers?.id === id ? r.answers.seats : {}, locked: true };
     });
   });
+  // A ✍ question pop-up: its answers start when it comes up, and lock once its answer is shown, for good (🙈 Hide answer
+  // doesn't let anyone change theirs), as a ✍ clue's.
+  $effect(() => {
+    const a = askTyped;
+    const id = a ? answerRoundId(session, askTag(a)) : null;
+    const lock = !!a?.revealed;
+    untrack(() => {
+      const r = session.remote;
+      if (!id || !r) return;
+      if (r.answers?.id !== id) r.answers = { id, seats: {}, ...(lock ? { locked: true } : {}) };
+      else if (lock && !r.answers.locked) r.answers = { ...r.answers, locked: true };
+    });
+  });
   // The Final's question shows with phones taking answers: its answers start (kept in FinalState, through a reload and
   // a trip to another round). Only then: once it has gone by without them, it's out loud (finalAnswerAsk).
   $effect(() => {
@@ -1543,7 +1556,10 @@
     // A Daily Double wagered at 0, a partner clue's 0, or a clue worth 0 (not a wheel or dice tile with nothing to judge),
     // is still right or wrong: a 0 result is logged.
     const own = ownPlayers(session);
-    const zero = amt === 0 && session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnlyClue(info.clue));
+    // (A question pop-up worth nothing, its 🎁 the prize: a 0 mark too.)
+    const ask0 = askedUp(session);
+    const zero =
+      (!!ask0 && !ask0.value && !amt) || (amt === 0 && session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnlyClue(info.clue)));
     if (!amt && !zero) return hint('Enter an amount first');
     const batch = newId();
     // (An answer judged leads with its ✔ / ✘, a question pop-up's or a board game turn's too; the host's own adjustment
@@ -1783,7 +1799,8 @@
     const plan = askJudgeAllNow();
     if (!a || !plan) return;
     const amt = amount ?? a.value ?? 0;
-    if (!amt) return hint('Enter an amount first');
+    // (Worth nothing: 0 marks, its 🎁 the prize.)
+    if (!amt && a.value) return hint('Enter an amount first');
     const batch = newId();
     const right = scoreInto(1, plan.right, amt, batch);
     giveRewards(right, a.at);
