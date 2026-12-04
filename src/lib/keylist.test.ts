@@ -226,8 +226,10 @@ describe('the game’s keys: the blue button and the check', () => {
     expect(row('Shift+P')).toMatch(/^Shift\+P: ⏭ Pass to the next seat.*★ chip/);
     expect(row('O')).toMatch(/^O: 🏁 Roll-off/);
     expect(row('Drag a token from a score plate')).toContain('Ctrl+Z gives it back');
-    expect(row('Right-click a game token’s plate')).toContain('− 1, ＋ 1, ✎ Set…');
-    expect(row('Right-click a game token’s plate')).toContain('Hide from the plates');
+    expect(row('Right-click a game token’s plate or card')).toContain('− 1, ＋ 1, ✎ Set…');
+    expect(row('Right-click a game token’s plate or card')).toContain('Hide from the plates');
+    // (In an RPG or board game round its card on the stats strip has the same menu.)
+    expect(row('Right-click a game token’s plate or card')).toContain('its card on the stats strip in an RPG or board game round');
     // (The 🏦 chip lists every game token, its plate on the stage or not.)
     expect(row('🏦 on the tools row')).toContain('plated or not');
     expect(row('🏦 on the tools row')).not.toContain('without a plate');

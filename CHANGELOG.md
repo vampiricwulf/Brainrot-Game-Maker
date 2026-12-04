@@ -88,7 +88,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - With the controls hidden in one window, a hint (such as N's "Round complete: click … to go on") pulses the **Show controls** pill instead of a toast nobody could see (b0086c77).
 - In a wide board font (such as Press Start 2P), the join code's corner badge on stream no longer spills over a slide's words: the corner kept for it is as wide as the badge, or it shows just the code (d84eaa7d).
 - Menu lines show a key only when that key does it right then, and the keys list matches. With a picture or a stage item picked, ▦ Done ▶ board shows no `Esc` (`Esc` puts the picture down first), and on a Daily Double's splash a player's number shows only on ★ … picked it, not on their Select too (2fcc1b01, 569ad0c7, 6423008b, e08f7332, fc14cbed, 6595d3de).
-- In RPG and board game rounds, a game or opponent token on the plates (the 🏦 Pot, 👹 Boss HP) shows as a card of its own after the players' instead of vanishing; right-click it for − 1, ＋ 1, ✎ Set… (4fbb0dcf).
+- In RPG and board game rounds, a game or opponent token on the plates (the 🏦 Pot, 👹 Boss HP) shows as a card of its own after the players' instead of vanishing; right-click it for − 1, ＋ 1, ✎ Set…, as ❔ Help's keys list says (4fbb0dcf).
 - A token shown on the plates mid-show (👁) now shows in RPG and board game rounds too, and Hide takes it off there as well (c4483d8a).
 
 ## 2026-12-02

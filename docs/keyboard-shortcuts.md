@@ -116,8 +116,8 @@ board-game space, or the stage. Each item shows its key. A tile's or a space's o
   next seat, `Shift+P`), ✎ Set the score…. In a game with tokens or stats: 📺 Show their sheet (`Shift+I`), each of
   their tokens' − 1, ＋ 1 and ✎ Set…, ▶ Spend 1 (▶ Use for kept gear) for what they hold, 🛒 Shop for them (a game with
   shops) and 👥 Their sheet (`I`). In one window a 🔒 token has no line there.
-- **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP): − 1, ＋ 1, ✎ Set… and Hide from the
-  plates (for this show). All of them, plated or not, are under the **🏦** chip on the tools row too: − 1, ＋ 1, ✎
+- **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP), or its card on the stats strip in an
+  RPG or board game round: − 1, ＋ 1, ✎ Set… and Hide from the plates (for this show). All of them, plated or not, are under the **🏦** chip on the tools row too: − 1, ＋ 1, ✎
   Set… and 👁 Show on the plates.
 - On a ✍ clue, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;
   **📺 With names** adds who). **🛒 Shop…** on the tools row puts a shop on the stage, for the selected player.

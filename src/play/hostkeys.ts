@@ -183,8 +183,8 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Onto another player’s plate: one goes to them, as one step (Ctrl+Z gives it back; never past the giver’s min or the taker’s max). In 👥 Players, drag it from one player’s card onto another’s; in an RPG round, onto the stage to drop it there',
       ],
       [
-        'Right-click a game token’s plate',
-        'A game’s or an opponent’s token on a plate of its own (a 🏦 Pot, the Boss’s HP): − 1, ＋ 1, ✎ Set… (its new value, asked in the host panel) and Hide from the plates (for this show)',
+        'Right-click a game token’s plate or card',
+        'A game’s or an opponent’s token on a plate of its own (a 🏦 Pot, the Boss’s HP), or its card on the stats strip in an RPG or board game round: − 1, ＋ 1, ✎ Set… (its new value, asked in the host panel) and Hide from the plates (for this show)',
       ],
       [
         '🏦 on the tools row',
