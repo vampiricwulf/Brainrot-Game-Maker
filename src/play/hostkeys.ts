@@ -76,7 +76,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'K or B',
-        '⬛ Be right back: viewers see only your “Be right back” card (its words are yours: 📺 On stream), and the countdown and the clue’s video wait (again: ▶ Back on)',
+        '⬛ Be right back: viewers see only your “Be right back” card (its words are yours: 📺 On stream, the ⬛ Be right back card (K); right-click ⬛ › ✎ The card’s words…), and the countdown and the clue’s video wait (again: ▶ Back on)',
       ],
       ['T', 'Start / pause the countdown, anywhere (the seconds typed in the status line’s ⏱️ box, where a countdown fits)'],
       ['Shift+T', '10 more seconds on the countdown (none up: start one, as T)'],

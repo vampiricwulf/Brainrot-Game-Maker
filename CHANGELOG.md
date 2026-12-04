@@ -50,6 +50,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The folded points row is **± Points…** everywhere (it was ± Adjust score, a partner clue's ± Other points… or the tiebreaker's ± Also give points…); its tooltip says what the points are for there.
 - The windows are named as their buttons: **❔ Help** (it was ⌨ Keyboard shortcuts; its keys are under **⌨ Keys**), **🔊 Sound** (it was 🔊 Test the sound) and **⚖ Rules** (it was ⚖ Game rules), which during the game has **This round**, then **Every round**. The pre-game card is ⚖ Rules too.
 - When the buzzers open (**Open the buzzers**) is in **⚖ Rules › Countdown**, before and during the game, shown while phone buzzers are on (the 📱 list says it and links there; it was under ▸ Buzzer options). Changed during the game, it counts from the next clue.
+- Right-click **⬛ Be right back** for **✎ The card’s words…**: it opens ⚖ Rules at 📺 On stream with the keys in the card's words. Before the game the field is **⬛ Be right back card (K)** (it was Cover card (K)), and 🕘 History says "Be right back card text …".
 
 ### Fixed
 

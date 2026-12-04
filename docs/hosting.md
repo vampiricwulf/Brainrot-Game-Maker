@@ -427,7 +427,7 @@ The tools row works at any time, in any round:
   of them are also on 👥 Players' **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
 
 `Esc` puts a tool away (with its score effect not given, it asks in the check first). **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
-words are yours: 📺 On stream before the game, at the foot of ⚖ Rules during it; the button's tooltip quotes them); the countdown and any video wait under it.
+words are yours: **⬛ Be right back card (K)** in 📺 On stream before the game, at the foot of ⚖ Rules during it, where a right-click on ⬛ › **✎ The card’s words…** takes you; the button's tooltip quotes them); the countdown and any video wait under it.
 So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the
 cover comes off the buzzers open afresh.
 

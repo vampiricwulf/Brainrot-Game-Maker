@@ -126,7 +126,11 @@ describe('the keys filter', () => {
   });
 
   it('knows the bar’s ⬛ Cover and 🙈 Hide, and 👁 Show secrets, by their old names', () => {
-    expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({ '⬛ Cover': '⬛ Be right back', '▶ Uncover': '▶ Back on' });
+    expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
+      '⬛ Cover': '⬛ Be right back',
+      '▶ Uncover': '▶ Back on',
+      'Cover card (K)': '⬛ Be right back card (K)',
+    });
     // (＋ Award / − Deduct say their job now: “award” finds Enter, saying it was ＋ Award.)
     const enter = filterKeys(hostKeys(false), 'award')
       .flatMap((g) => g.rows)
@@ -136,6 +140,11 @@ describe('the keys filter', () => {
       .flatMap((g) => g.rows)
       .find((r) => r.keys === 'K or B');
     expect(k?.words).toContain('⬛ Be right back');
+    // The pre-game field's old name finds it too.
+    const field = filterKeys(hostKeys(false), 'cover card (k)')
+      .flatMap((g) => g.rows)
+      .find((r) => r.keys === 'K or B');
+    expect(field?.was).toContain('Cover card (K)');
     // "hide" finds H, saying it was 🙈 Hide.
     const h = filterKeys(hostKeys(false), 'hide')
       .flatMap((g) => g.rows)

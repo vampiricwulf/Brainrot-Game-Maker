@@ -192,6 +192,7 @@
     playersCards = false,
     onrules,
     rulesTip = '',
+    oncovermenu,
     onhide,
     onexit,
     onaudience,
@@ -364,6 +365,8 @@
     onrules: () => void;
     /** What the round being played sets apart from ⚖ Game rules, for the ⚖ button's tooltip ("This round: misses cost nothing"). */
     rulesTip?: string;
+    /** ⬛ Be right back's right-click: its menu (✎ The card’s words…). */
+    oncovermenu?: (e: MouseEvent) => void;
     onhide: () => void;
     /** Leave the game: `keep`, it stays saved to resume later; else it's discarded. */
     onexit: (keep: boolean) => void;
@@ -2521,6 +2524,7 @@
         aria-pressed={!!app.live.cover}
         aria-label={app.live.cover ? 'Back on (K)' : 'Be right back (K)'}
         onclick={() => (app.live.cover = !app.live.cover)}
+        oncontextmenu={(e) => oncovermenu && (e.preventDefault(), oncovermenu(e))}
         title={app.live.cover ? 'K: viewers see the game again' : `K: viewers see only your “${coverWords}” card`}
       >
         {app.live.cover ? '▶' : '⬛'} <span class="txt">{app.live.cover ? 'Back on' : 'Be right back'}</span> <kbd aria-hidden="true">K</kbd>

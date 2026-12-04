@@ -20,6 +20,7 @@
     soonMinutes = $bindable(5),
     soonLeft = 0,
     during = false,
+    focusWords = false,
   }: {
     /** The game's 📺 On stream settings (`settings.stream`, or {}). */
     stream: StreamSettings;
@@ -36,7 +37,21 @@
     soonLeft?: number;
     /** During the game (⚖ Rules' foot): no “Starting soon” card, its countdown or its words. */
     during?: boolean;
+    /** Opened from ⬛'s right-click › ✎ The card's words…: the keys go to the card's words. */
+    focusWords?: boolean;
   } = $props();
+
+  /** The ⬛ Be right back card's words, with the keys when they were asked for (focusWords). */
+  function wordsFocus(el: HTMLInputElement): void {
+    if (!focusWords) return;
+    // (After the window is placed: before the window's own focus.)
+    queueMicrotask(() => {
+      if (!el.isConnected) return;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: 'center' });
+      el.select();
+    });
+  }
 </script>
 
 <div class="stream-opts">
@@ -69,11 +84,13 @@
     </div>
   {/if}
   <label class="field">
-    Cover card (K)
+    ⬛ Be right back card (K)
     <input
       value={stream.coverText ?? ''}
       placeholder="Be right back"
-      onchange={(e) => setStream('coverText', e.currentTarget.value.trim() || undefined, cardLabel('Cover', e.currentTarget.value))}
+      use:wordsFocus
+      data-cover-words
+      onchange={(e) => setStream('coverText', e.currentTarget.value.trim() || undefined, cardLabel('Be right back', e.currentTarget.value))}
     />
   </label>
   <span class="hint">The theme's banner picture shows on {during ? 'the card' : 'both cards'}, when there is one.</span>

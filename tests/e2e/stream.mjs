@@ -2383,8 +2383,9 @@ async function onStreamDuring() {
   await addClassicRounds(p);
   await playWithPlayers(p, 3);
   await openOnStream(p);
-  await p.getByPlaceholder('Be right back').fill('Snack break');
-  await p.getByPlaceholder('Be right back').press('Tab');
+  // (The pre-game field is named for the button: ⬛ Be right back card (K).)
+  await p.getByLabel('⬛ Be right back card (K)').fill('Snack break');
+  await p.getByLabel('⬛ Be right back card (K)').press('Tab');
   await p.getByRole('button', { name: 'Start game ▶' }).click();
   await p.getByRole('button', { name: 'Skip intro' }).click();
   await boardIn(stageBoxIn(p)).waitFor();
@@ -2419,6 +2420,17 @@ async function onStreamDuring() {
     (await brb.getAttribute('title')) === 'K: viewers see only your “Pizza is here” card',
     `and ⬛ Be right back's tooltip quotes the new words (${await brb.getAttribute('title')})`,
   );
+  // Right-click ⬛ › ✎ The card’s words… opens ⚖ Rules at 📺 On stream, the keys in the card's words.
+  await brb.click({ button: 'right' });
+  await p.getByRole('menuitem', { name: /✎ The card’s words…/ }).click();
+  await win.waitFor();
+  await p.waitForFunction(() => document.activeElement?.matches('[data-rules-stream] [data-cover-words]'));
+  assert(
+    (await onStream.getByLabel('⬛ Be right back card (K)').inputValue()) === 'Pizza is here' && (await onStream.isVisible()),
+    'right-click ⬛ › ✎ The card’s words… opens ⚖ Rules at 📺 On stream, the keys in the ⬛ Be right back card’s words',
+  );
+  await p.keyboard.press('Escape');
+  await win.waitFor({ state: 'detached' });
   // An editor step: in the editor, Ctrl+Z puts the old words back.
   await hostPanelIn(p).getByRole('button', { name: '🚪 Exit' }).click();
   await p.waitForTimeout(450);

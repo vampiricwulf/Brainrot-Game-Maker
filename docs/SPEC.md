@@ -378,7 +378,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   Every round, **📺 On stream** (OnStream.svelte, the pre-game fold's body, `during`): the cover card's words, the
   captions, the join code's corner (phones on), Reduce motion on stream; not the “Starting soon” card or its countdown
   (a pre-game screen). Each change is `setStream` (streamset.ts), as before the game: in the game played at once (the
-  cover's words change on stream while it's up) and one step in the editor's copy.
+  cover's words change on stream while it's up) and one step in the editor's copy, named "Be right back card text
+  “…”". The ⬛ Be right back button's right-click menu has one line, **✎ The card’s words…**, which opens this window
+  with the keys in the card's words (the pre-game field's name: **⬛ Be right back card (K)**).
 - Add/remove/reorder categories and rows (drag and drop, or `Alt`+`←`/`→` on a tile or a category's name for its
   category and `Alt`+`↑`/`↓` on a tile for its row, the keys going with it). Duplicate a category. Make a tile a
   **⬚ Empty tile** (its one name: the clue editor's "⬚ Empty tile (not played)", the tile menu's ⬚ Empty tile).
@@ -780,7 +782,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    one line under the list (said once, not under each row: StartsSecretNote) saying how many and that they're set in 💠 Tokens & stats › 🔒 Host-only starting values; a sample player nobody renamed has none; a row's menu, from a
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
    ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Game rules, 📱 Phone
-   buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · cover card · captions on ·
+   buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · Be right back card · captions on ·
    question over answers"; **Show the question above the answer**, decision 21: a clue's and the Final's answer slide
    gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
    one is up, clear of the countdown's corner), the slide drawn smaller under it; none for a question with no words; on

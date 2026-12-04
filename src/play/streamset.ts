@@ -15,6 +15,6 @@ export function setStreamIn<K extends keyof StreamSettings>(game: Game, key: K, 
   if (app.game.id === game.id) step(label, () => apply(app.game), { during: 'play' });
 }
 
-/** A stream card's words changed, as the 🕘 History says it ("Cover card text “Snack break”"). */
+/** A stream card's words changed, as the 🕘 History says it ("Be right back card text “Snack break”"). */
 export const cardLabel = (card: string, text: string): string =>
   text.trim() ? `${card} card text “${text.trim().slice(0, 40)}”` : `${card} card text back to the default`;

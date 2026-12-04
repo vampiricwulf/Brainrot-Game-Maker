@@ -1,4 +1,4 @@
-// ▶ Play's 📺 On stream fold, closed: what's set, on its line ("📺 On stream · “Starting soon” card · cover card ·
+// ▶ Play's 📺 On stream fold, closed: what's set, on its line ("📺 On stream · “Starting soon” card · Be right back card ·
 // captions on"). Pure: streamgist.test.ts.
 import type { GameSettings } from '../lib/model';
 
@@ -19,7 +19,7 @@ export function streamGist(
   return [
     soon ? `“${short(soon)}”` : '“Starting soon” card',
     ...(o.countdown ? [`countdown ${o.countdown}`] : []),
-    cover ? `cover “${short(cover)}”` : 'cover card',
+    cover ? `cover “${short(cover)}”` : 'Be right back card',
     ...(stream.clueCaption || (o.rpg && stream.placeCaption) ? ['captions on'] : []),
     ...(stream.questionOnAnswer ? ['question over answers'] : []),
     ...(o.phones && stream.hideJoinCode ? ['join code hidden'] : []),

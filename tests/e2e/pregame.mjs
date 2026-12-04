@@ -196,7 +196,7 @@ try {
   const streamFold = page.locator('[data-stream-fold]');
   assert(
     (await streamFold.evaluate((d) => !d.open)) &&
-      (await streamFold.locator('summary').innerText()).includes('📺 On stream · “Starting soon” card · cover card'),
+      (await streamFold.locator('summary').innerText()).includes('📺 On stream · “Starting soon” card · Be right back card'),
     `📺 On stream starts folded, saying what's set (${await streamFold.locator('summary').innerText()})`,
   );
   await openOnStream(page);

@@ -581,8 +581,10 @@
   let showRules = $state(false);
   /** ⚖ Rules opened from the 📱 list's "⚖ Rules ›": "Open the buzzers" is ringed (and has the keys), until it closes. */
   let rulesRing = $state(false);
+  /** ⚖ Rules opened from ⬛'s right-click › ✎ The card’s words…: the keys go to the card's words, at 📺 On stream. */
+  let rulesWords = $state(false);
   $effect(() => {
-    if (!showRules) rulesRing = false;
+    if (!showRules) rulesRing = rulesWords = false;
   });
   let hideControls = $state(false);
   let showKeys = $state(false);
@@ -7116,6 +7118,7 @@
         onplayers={openPlayers}
         playersCards={cardsOn}
         onrules={() => (showRules = true)}
+        oncovermenu={(e) => showMenu(e, [{ label: '✎ The card’s words…', onclick: () => ((rulesWords = true), (showRules = true)) }])}
         rulesTip={roundRulesTip(game, rulesRound)}
         onpickermenu={pickerChipMenu}
         {dual}
@@ -7408,7 +7411,7 @@
            counting at once. -->
       <div class="on-stream" data-rules-stream>
         <h3>📺 On stream</h3>
-        <OnStream {stream} {setStream} rpg={game.rounds.some(isRpg)} phones={phonesOn} {dual} during />
+        <OnStream {stream} {setStream} rpg={game.rounds.some(isRpg)} phones={phonesOn} {dual} during focusWords={rulesWords} />
       </div>
       <div class="modal-foot"><button class="primary" onclick={() => (showRules = false)}>Done</button></div>
     </div>

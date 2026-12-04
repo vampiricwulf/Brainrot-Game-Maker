@@ -56,6 +56,7 @@ export const RENAMED: [string, string][] = [
   // (The bar: what viewers see.)
   ['⬛ Be right back', '⬛ Cover'],
   ['▶ Back on', '▶ Uncover'],
+  ['⬛ Be right back card (K)', 'Cover card (K)'],
   ['⛶ Stage only', '🙈 Hide'],
   // (One window: every panel-only unmask.)
   ['🫣 Peek', '👁 Show secrets'],
