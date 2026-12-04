@@ -961,7 +961,7 @@ try {
   const tieMenu = await stageMenu();
   assert(
     JSON.stringify(tieMenu.slice(0, 4)) ===
-      JSON.stringify(['# Game over · tie for first', '❓ Tiebreaker clue (off)', '🎲 Tiebreaker roll-off · O', '🤝 Declare co-winners']) &&
+      JSON.stringify(['# Game over · tie for first', '❓ Tiebreaker clue (off)', '🎲 Tiebreaker roll-off · O', '🏆 Declare co-winners']) &&
       tieMenu.includes('🔁 Rematch'),
     `a tie at the end: its menu has every way to settle it, then the end screen’s buttons (${tieMenu.join(' | ')})`,
   );
@@ -979,7 +979,7 @@ try {
       ),
     );
   assert(
-    JSON.stringify(tieBox) === JSON.stringify(['❓ Tiebreaker clue (off)', '🎲 Tiebreaker roll-off', '🤝 Declare co-winners']) &&
+    JSON.stringify(tieBox) === JSON.stringify(['❓ Tiebreaker clue (off)', '🎲 Tiebreaker roll-off', '🏆 Declare co-winners']) &&
       (await mainButton(page).count()) === 0,
     `the tie box holds every way to settle it, and the end screen has no blue button (${tieBox.join(' | ')})`,
   );
@@ -1124,8 +1124,8 @@ try {
   await page.keyboard.press('Control+z');
   await page.locator('.tie').waitFor();
   assert((await status()).includes('Game over'), 'Ctrl+Z on the results takes the roll-off back there (the tie is back)');
-  // 🤝 Declare co-winners is said too (then Ctrl+Z: the tie is back to settle).
-  await page.getByRole('button', { name: '🤝 Declare co-winners' }).click();
+  // 🏆 Declare co-winners is said too (then Ctrl+Z: the tie is back to settle).
+  await page.getByRole('button', { name: '🏆 Declare co-winners' }).click();
   await toldOf(/Co-winners: Player 1, Player 2 & Player 3/);
   assert(true, 'screen readers hear the co-winners declared');
   await page.keyboard.press('Control+z');

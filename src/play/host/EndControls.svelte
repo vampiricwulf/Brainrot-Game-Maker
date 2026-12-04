@@ -1,6 +1,6 @@
 <!--
   End of game: tie handling (spec §6.4 step 6), a way back, rematch and shareable results. No blue button here: a tie is
-  settled in its box (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off, 🤝 Declare co-winners), and N says so.
+  settled in its box (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off, 🏆 Declare co-winners), and N says so.
 -->
 <script lang="ts">
   import { app } from '../../lib/app.svelte';

@@ -93,6 +93,8 @@ export const RENAMED: [string, string][] = [
   ['Show their answer ▶', 'Show answer ▶'],
   ['Show their wager ▶', 'Show wager ▶'],
   ['📺 Show their answers', '📺 Show answers'],
+  // (🤝 is only for partner clues.)
+  ['🏆 Declare co-winners', '🤝 Declare co-winners'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

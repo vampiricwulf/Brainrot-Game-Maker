@@ -364,7 +364,7 @@ A tie for first isn't called a win on stream until you settle it in the tie box 
 
 - **❓ Tiebreaker clue**: play a clue, then click the winner's 🏆 under **Who won?**
 - **🎲 Tiebreaker roll-off** (`O`): the roll-off's winner wins.
-- **🤝 Declare co-winners**.
+- **🏆 Declare co-winners**.
 
 If a score changes later into a new tie, the tie box opens again.
 

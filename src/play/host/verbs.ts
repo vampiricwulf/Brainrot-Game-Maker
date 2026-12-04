@@ -172,7 +172,7 @@ export const VERBS = {
   // ---------- A tie at the end (its box; ↩ Back to results from the tiebreaker is FLOW's) ----------
   tiebreakerClue: { label: '❓ Tiebreaker clue' },
   rollOff: { label: '🎲 Tiebreaker roll-off', key: 'O' },
-  coWinners: { label: '🤝 Declare co-winners' },
+  coWinners: { label: '🏆 Declare co-winners' },
 
   // ---------- Leaving a round: its question's answers ----------
   keepPlaying: { label: 'Keep playing' },

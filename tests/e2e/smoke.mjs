@@ -1573,7 +1573,7 @@ assert((await hostPanelIn(page).innerText()).includes(`${rollWinner} won the tie
 assert((await page.locator('.end li').first().innerText()).includes(rollWinner), 'and is first in the standings');
 await page.getByRole('button', { name: 'Undo' }).click();
 await hostPanelIn(page).locator('[data-tie]').getByText('Tie for first:').waitFor();
-await page.getByRole('button', { name: '🤝 Declare co-winners' }).click();
+await page.getByRole('button', { name: '🏆 Declare co-winners' }).click();
 await page.waitForFunction(() => document.querySelector('.end h1')?.textContent?.includes("It's a tie"));
 assert(true, 'co-winners declared on the winner screen');
 await shot('9-winner');

@@ -55,6 +55,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A player's tokens and stats are **their sheet**: their menu's 👥 Their tokens & stats (`I`) is **👥 Their sheet**, and 👥 by a name in an RPG or board-game box reads "Ann’s sheet".
 - ⇄ means only Swap: **Convert** in 👥 Players, **Everyone else** in 🤫 Send a card, **↔ Both ways** on a board-game link, **★ Make it the main look** and **📍 Move <name> here** in the RPG editor (each had a ⇄ in front).
 - The Final's reveals say whose: the blue button is **Show their answer ▶** / **Show their wager ▶** (it was Show answer ▶ / Show wager ▶), and a ✍ clue's 📺 Show answers is **📺 Show their answers**.
+- A tie at the end: **🤝 Declare co-winners** is **🏆 Declare co-winners**, so 🤝 means only partner clues.
 
 ### Fixed
 

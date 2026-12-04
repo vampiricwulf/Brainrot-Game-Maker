@@ -63,6 +63,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'A player’s tokens and stats are their sheet: their menu’s 👥 Their tokens & stats (I) is 👥 Their sheet, and 👥 by a name in an RPG or board game box says “Ann’s sheet”. 📺 Show their sheet (Shift+I) is unchanged.',
     '⇄ means only Swap now: 👥 Players’ ⇄ Convert is Convert, 🤫 Send a card’s ⇄ Everyone else is Everyone else, and a board-game link’s ⇄ Both ways (✎ Edit board) is ↔ Both ways.',
     'The Final’s reveals: the blue button’s Show answer ▶ and Show wager ▶ are Show their answer ▶ and Show their wager ▶; a ✍ clue’s 📺 Show answers is 📺 Show their answers.',
+    'A tie at the end: 🤝 Declare co-winners is 🏆 Declare co-winners (🤝 is only for partner clues).',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

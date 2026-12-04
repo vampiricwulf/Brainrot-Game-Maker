@@ -1142,7 +1142,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   slide's media, as anywhere), `N` and `Enter` saying what to click (`Enter` with players picked gives them the points)
   ("Last slide: click Next: Final Jeopardy! ▶ to go on"), and in an RPG round `N` says where its ▶ is; the Final keeps `N`
   twice (everyone judged, or nobody playing it). The end screen has none: a tie
-  for first is settled in its tie box (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🤝 Declare co-winners), and `N`
+  for first is settled in its tie box (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🏆 Declare co-winners), and `N`
   there says so and flashes it. ✔ Right / ＋ Give is green, never blue; 🔔 Open the buzzers (`U`) and a tie's
   🎲 Roll for it (`O`) are in the buzzers' row, a partner clue's 🎡 Spin for a partner (`W`) and 📤 Send and start
   (`Enter`) in its 🤝 box, a wheel's 🎡 Spin! (`W`) or dice's 🎲 Roll! (`D`) in the tool's box, and a board game's roll and move
@@ -1288,7 +1288,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   wheel, each partner by their number, ⇄ Swap; then the cards' step, ✔ Got it / ✘ Missed and the clue's); a wheel,
   dice, pop-up, the scores or a shop (the spin or roll, ✎ Edit wheel, ＋ Spin another wheel too…); the Final (its slide
   before, 👁 Reveal answer `R`, the reveals' player before, ✔ Right `C` / ✘ Wrong `X`, finishing early); the tiebreaker;
-  a tie at the end (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🤝 Declare co-winners, then the end screen's
+  a tie at the end (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🏆 Declare co-winners, then the end screen's
   buttons); a board game's turn (🎲 Roll `D`, ▶ Move `Enter`, ◀ Previous turn, ✎ Edit board `E`); an RPG round (▭ Select
   in a box `Alt+drag`, Select everything here, 🔤 Text here…, 🗺 Full map `J`, the map for viewers `V`, 🤝 Regroup `G`). While the check is open, a right-click on the stage
   doesn't open it: the check flashes, as a click does. In one window (on stream) it shows only words the panel shows:
