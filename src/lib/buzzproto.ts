@@ -22,7 +22,8 @@ export const BUZZ_PROTOCOL = 1;
 /**
  * The phone page's own version, sent with a join or a request to join (PhoneMsg `page`), so the room knows what each
  * phone can read. Bump it when the page needs a field an older page can't read: the room keeps giving an older page
- * the fields it reads. Pages from before send none: read as 1. 2: the page reads `result` (PhoneView.result).
+ * the fields it reads. Pages from before send none: read as 1. 2: the page reads `result` (PhoneView.result), and the room
+ * gives it none of the old verdict fields (PhoneView.verdict, an answer's `verdict`).
  */
 export const PHONE_PAGE = 2;
 /** The highest page number the room takes (a phone saying more is read as 1). */
@@ -916,7 +917,10 @@ export function phoneView(
   answerHidden = false,
   cards?: PhoneView['cards'] | null,
   phoned?: ReadonlySet<string> | null,
+  page = 1,
 ): PhoneView {
+  // (A page from 2 on reads only `result`: it gets none of the old verdict fields.)
+  const old = page < 2;
   const seat = seatId ? s.seats.find((x) => x.id === seatId) : undefined;
   const a = s.phase === 'answering' && s.answering ? s.seats.find((x) => x.id === s.answering) : undefined;
   // The status line's seats see their own pair of lines (the big one and the small one under it); then its second group's.
@@ -957,10 +961,10 @@ export function phoneView(
     ...wagerView(s, seatId, me, sent, late),
     ...finalView(s, seat?.id),
     ...(s.colorPick && seat && !s.teams ? { colorPick: { taken: s.seats.filter((x) => x.id !== seat.id).map((x) => x.color.toLowerCase()) } } : {}),
-    ...answerView(s, seat?.id, me, answer, answerHidden, phoned),
+    ...answerView(s, seat?.id, me, answer, answerHidden, phoned, old),
     ...(seat && cards && (cards.list.length || cards.late) ? { cards } : {}),
     ...(s.locked ? { locked: true as const } : {}),
-    ...(seat && s.verdicts?.[seat.id] ? { verdict: { ...s.verdicts[seat.id] } } : {}),
+    ...(old && seat && s.verdicts?.[seat.id] ? { verdict: { ...s.verdicts[seat.id] } } : {}),
     // (Only this phone's seat's own sheet: another seat's never. While the game has sheets at all, every seated phone
     // gets one, an empty one too, so whether a phone shows Your sheet never says whether its seat holds anything.)
     ...(seat && s.sheets ? { sheet: (s.sheets[seat.id] ?? []).map((r) => ({ ...r })) } : {}),
@@ -1007,6 +1011,7 @@ function answerView(
   sent?: SentAnswer | null,
   hidden = false,
   phoned?: ReadonlySet<string> | null,
+  old = true,
 ): Pick<PhoneView, 'answer'> {
   const a = s.answers;
   if (!a || !seatId) return {};
@@ -1039,7 +1044,7 @@ function answerView(
       ...(mine && !sent && hidden ? { hidden: true } : {}),
       ...(mine && a.autoSend ? { autoSend: true as const } : {}),
       ...(mine && a.choices?.length ? { choices: a.choices } : {}),
-      ...(seat?.verdict ? { verdict: seat.verdict } : {}),
+      ...(old && seat?.verdict ? { verdict: seat.verdict } : {}),
       ...(seat?.closed ? { closed: true as const } : {}),
       ...(waiting.length ? { waiting } : {}),
     },

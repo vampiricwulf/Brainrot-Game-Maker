@@ -208,7 +208,7 @@ its answer until the round closes). Since players can pass: `'pass'` in `welcome
 phone → room `pass`, room → host `passes` and `PhoneView.pass` (a room from before drops the host's `pass` and ignores
 a phone's: its phones show no Pass; a phone page from before shows none either). Since phones say which page they run: `page`
 on a phone's `join` and `new` (its `PHONE_PAGE`, a whole number from 1 to 99; none, or anything else: 1), kept on its
-socket through hibernation, so the room can keep giving a phone page from before the fields it reads after a redeploy (page 2 reads `PhoneView.result`; page 1, the old `verdict` fields). Since each seat's result is one field for every kind of ruling: `'results'` in
+socket through hibernation, so the room can keep giving a phone page from before the fields it reads after a redeploy (page 2 reads `PhoneView.result`, and the room gives it none of the old `verdict` fields, `PhoneView.verdict` and an answer's `verdict`; page 1 gets both). Since each seat's result is one field for every kind of ruling: `'results'` in
 `welcome.features`, `HostState.results` (per seat: `kind`, one of `buzz`, `typed`, `dd`, `final`, `partner`, `place`,
 `question`, `tiebreak`; `key`, which ruling, up to 100 characters; and a verdict's `right`, `delta`, `place` and
 `extra`), `PhoneView.result` (its own seat's; from a host that sends no `results`, worked out from `verdicts` and its

@@ -3933,6 +3933,46 @@ describe('results (one per seat, every kind of ruling)', () => {
     expect(g.pb.last('view')!.view.result).toBeUndefined();
   });
 
+  it('a page from 2 on gets only the result, a page from before the old fields too (after hibernation as well)', () => {
+    const g = setup();
+    g.room.hostOpen();
+    const answers = {
+      id: 'q1',
+      open: false,
+      seats: [
+        { id: 'a', closed: true, verdict: { right: true, delta: 200 } },
+        { id: 'b', closed: true, verdict: { right: false, delta: -200 } },
+      ],
+    };
+    const results = { a: { kind: 'typed', key: 'q1', right: true, delta: 200 }, b: { kind: 'typed', key: 'q1', right: false, delta: -200 } } as const;
+    const judged = state({ answers, verdicts: { a: { right: true, delta: 200 }, b: { right: false, delta: -200 } }, results });
+    g.send({ t: 'state', state: judged });
+    const pa = g.phone('pa');
+    pa.send({ t: 'join', seatId: 'a', page: 2 });
+    const pb = g.phone('pb');
+    pb.send({ t: 'join', seatId: 'b' });
+    // Page 2: the result, a closed answer, none of the old verdict fields.
+    const two = pa.last('view')!.view;
+    expect(two.result).toEqual({ kind: 'typed', key: 'q1', right: true, delta: 200 });
+    expect(two.verdict).toBeUndefined();
+    expect(two.answer).toMatchObject({ id: 'q1', closed: true });
+    expect(two.answer?.verdict).toBeUndefined();
+    // Page 1 (sent none): the result and the old fields both.
+    const one = pb.last('view')!.view;
+    expect(one.result).toEqual({ kind: 'typed', key: 'q1', right: false, delta: -200 });
+    expect(one.verdict).toEqual({ right: false, delta: -200 });
+    expect(one.answer?.verdict).toEqual({ right: false, delta: -200 });
+    // Woken from hibernation: each socket keeps its page, so the page-2 phone still gets no old fields.
+    const h = setup(structuredClone(g.room.saved), [...g.phoneSaves.values()]);
+    h.room.hostOpen();
+    h.send({ t: 'state', state: judged });
+    const after = h.phoneOf('pa').last('view')!.view;
+    expect(after.result).toMatchObject({ kind: 'typed', right: true });
+    expect(after.verdict).toBeUndefined();
+    expect(after.answer?.verdict).toBeUndefined();
+    expect(h.phoneOf('pb').last('view')!.view.verdict).toEqual({ right: false, delta: -200 });
+  });
+
   it('a host from before (no results): the result comes from its old verdict fields, keyed as the phone’s nudge was', () => {
     const g = game();
     g.arm(1, { clue: { text: 'Q?', caption: 'Cats · $200' }, verdicts: { a: { right: false, delta: -200 } } });

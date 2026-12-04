@@ -2086,7 +2086,7 @@ export class Room {
             cardsLate.push({ id, seatId: p.seatId, ...(me ? { member: me.id, by: me.name } : {}) });
         const pass = this.passView(p);
         const view = {
-          ...phoneView(st, p.seatId, me, by, sent, late, typed, ansHidden, cards, phoned),
+          ...phoneView(st, p.seatId, me, by, sent, late, typed, ansHidden, cards, phoned, p.page ?? 1),
           hostHere: this.hostHere,
           ...(canQueue ? { canQueue: true } : {}),
           ...(pass ? { pass } : {}),
