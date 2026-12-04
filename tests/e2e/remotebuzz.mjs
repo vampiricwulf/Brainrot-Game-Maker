@@ -484,6 +484,36 @@ try {
     corner.how === '📱 Join on your phone' && corner.w > 0 && corner.w <= 440 && corner.h <= 140,
     `the corner’s badge reads “📱 Join on your phone” and fits the 440×140 its corner is kept for (${JSON.stringify(corner)})`,
   );
+  // In a wide board font (Press Start 2P) the badge is wider than 440: the corner kept for it is as wide (or it's small).
+  await aud.evaluate(() => {
+    const st = document.createElement('style');
+    st.id = 'wide-font';
+    st.textContent = `.theme { --board-font: 'Press Start 2P', monospace !important; }`;
+    document.head.append(st);
+  });
+  const measureWide = () =>
+    aud.evaluate(() => {
+      const s = document.querySelector('.stage')?.getBoundingClientRect();
+      const b = /** @type {HTMLElement | null} */ (document.querySelector('.join-badge'));
+      const k = s ? s.width / 1920 : 1;
+      return {
+        font: b ? getComputedStyle(b).fontFamily : '',
+        loaded: document.fonts.check("32px 'Press Start 2P'"),
+        small: !!b?.classList.contains('small'),
+        w: b ? Math.round(b.getBoundingClientRect().width / k) : 0,
+        kept: Number(b?.dataset.keptW ?? 440),
+      };
+    });
+  /** @param {Awaited<ReturnType<typeof measureWide>>} m */
+  const keptFor = (m) => /Press Start 2P/.test(m.font) && m.loaded && (m.small || (m.w > 440 && m.w <= m.kept));
+  // (The font loads, the badge measures wider, then the corner follows: a moment.)
+  const wideFont =
+    (await until(async () => {
+      const m = await measureWide();
+      return keptFor(m) && m;
+    }, 5000)) || (await measureWide());
+  assert(keptFor(wideFont), `in Press Start 2P the corner’s badge is no wider than the corner kept for it (${JSON.stringify(wideFont)})`);
+  await aud.evaluate(() => document.getElementById('wide-font')?.remove());
   await say({ t: 'buzz', armId: armed.armId, seatId: seats[1].id, rank: 1, afterMs: 0 });
   await say({ t: 'queue', armId: armed.armId, queue: [{ seatId: seats[1].id, afterMs: 0 }] });
   await aud.locator('.plate').waitFor();

@@ -44,7 +44,7 @@
   } from '../lib/session';
   import { everyoneElse, manyVerb, partnerRoles, partnerRules, partSides, raceVerb, rivalPart, rivalsOn, sideIds, sidesOn } from '../lib/partner';
   import { onMount, untrack } from 'svelte';
-  import { clearOf, joinSpot, type Ink, type Rect } from '../lib/joinspot';
+  import { BADGE_FULL, clearOf, joinSpot, type Ink, type Rect } from '../lib/joinspot';
   import { holdWhile, provideCover } from '../lib/hold';
   import { imgFallback, mediaUrls } from '../lib/media.svelte';
   import { mediaScope, previewMediaScope, type MediaRole } from '../lib/mediactl.svelte';
@@ -682,7 +682,7 @@
     }
     const of = session.phase === 'clue' && info ? questionSlides(info.clue).length : tb ? questionSlides(tb).length : sr ? questionSlides(sr).length : 1;
     if (of > 1) taken.push({ x: 960 - pipsW(of) / 2, y: 1080 - (foot || 31) - 40, w: pipsW(of), h: 40 });
-    return joinSpot(slide, taken, fit?.scale ?? 1, ink, fit?.originY);
+    return joinSpot(slide, taken, fit?.scale ?? 1, ink, fit?.originY, { w: keptW, h: BADGE_FULL.h });
   });
   /** Under a wheel, dice or roll-off the code goes (its room on the score bar stays: the plates don't move). */
   const codeShown = $derived(!!codeSpot && !live.overlay && (codeSpot !== 'corner' || !!spot));
@@ -691,14 +691,25 @@
    * fonts. Kept while a wheel or dice hides it, so the plates don't move.
    */
   let barJoinW = $state(0);
-  function joinWidth(node: HTMLElement, onBar: boolean) {
+  /**
+   * The full badge's width in a corner, as last measured there with these words in this theme (stage px): a wide board
+   * font (Press Start 2P) makes it wider than the 440 joinSpot keeps by default, and the corner kept is then that wide.
+   */
+  let cornerJoin = $state({ at: '', w: 0 });
+  const cornerAt = $derived(`${themeCss}|${!!live.room?.closed}`);
+  const keptW = $derived(Math.max(BADGE_FULL.w, cornerJoin.at === cornerAt ? cornerJoin.w : 0));
+  /** `at`: the words and theme it shows now (cornerAt): measured again when they change, its size the same or not. */
+  function joinWidth(node: HTMLElement, p: { onBar: boolean; at: string }) {
     const measure = () => {
-      if (onBar && node.offsetWidth) barJoinW = node.offsetWidth;
+      if (!node.offsetWidth) return;
+      if (p.onBar) barJoinW = node.offsetWidth;
+      // (Not the small one: it's just the code.)
+      else if (!node.classList.contains('small')) cornerJoin = { at: p.at, w: node.offsetWidth };
     };
     const ro = new ResizeObserver(measure);
     ro.observe(node);
     measure();
-    return { update: (b: boolean) => ((onBar = b), measure()), destroy: () => ro.disconnect() };
+    return { update: (q: { onBar: boolean; at: string }) => ((p = q), measure()), destroy: () => ro.disconnect() };
   }
   /** Room kept free at the score bar's right end on the board: the join code's (and a gap), the countdown's. */
   const barReserve = $derived((codeSpot === 'bar' ? Math.max(JOIN_ROOM, barJoinW + 16) : 0) + (timerBar ? TIMER_ROOM : 0));
@@ -1401,9 +1412,10 @@
     <div
       class="join-badge"
       class:on-bar={codeSpot === 'bar'}
-      use:joinWidth={codeSpot === 'bar'}
+      use:joinWidth={{ onBar: codeSpot === 'bar', at: cornerAt }}
       class:small={spot?.small}
       data-corner={spot?.corner}
+      data-kept-w={codeSpot === 'corner' ? keptW : undefined}
       style:top={codeSpot === 'bar' && layout.score ? `${layout.score.top + layout.score.height / 2}px` : spot?.corner.startsWith('t') ? '24px' : undefined}
       style:bottom={spot?.corner.startsWith('t') ? 'auto' : undefined}
       style:left={spot?.corner.endsWith('l') ? '24px' : undefined}

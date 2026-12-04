@@ -30,6 +30,13 @@ describe('joinSpot (the join code on a slide)', () => {
     expect(joinSpot(s)).toEqual({ corner: 'br', small: false });
   });
 
+  it('keeps a wider corner for a wider badge (a wide board font)', () => {
+    // Words just left of the usual 440 px corner: free for the usual badge, not for one 688 px wide.
+    const s = slide([1220, 930, 200, 100]);
+    expect(joinSpot(s)).toEqual({ corner: 'br', small: false });
+    expect(joinSpot(s, [], 1, {}, 1080, { w: 688, h: 140 })).toEqual({ corner: 'tr', small: false });
+  });
+
   it('keeps clear of the caption and the countdown band', () => {
     expect(joinSpot(slide(), [{ x: 1400, y: 950, w: 500, h: 100 }])).toEqual({ corner: 'tr', small: false });
     expect(joinSpot(slide([1500, 900, 400, 160]), [{ x: 0, y: 0, w: 1920, h: 150 }])).toEqual({ corner: 'bl', small: false });

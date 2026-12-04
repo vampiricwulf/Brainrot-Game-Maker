@@ -89,14 +89,21 @@ export function cornerRect(corner: Corner, size: { w: number; h: number }): Rect
  * of the line `originY` px down the stage (the bottom: under a countdown; higher with a multiple choice strip under it,
  * slideFit). `taken`: other things on screen there (the caption, the slide dots, the countdown, the choices). `ink`:
  * where text boxes' words are, when measured. An item filling (nearly) the whole stage is a backdrop, not something the
- * badge would hide.
+ * badge would hide. `full`: the full badge's size, wider than BADGE_FULL when its words are (a wide board font).
  */
-export function joinSpot(slide: Slide | undefined, taken: Rect[] = [], scale = 1, ink: Ink = {}, originY = H): { corner: Corner; small: boolean } | null {
+export function joinSpot(
+  slide: Slide | undefined,
+  taken: Rect[] = [],
+  scale = 1,
+  ink: Ink = {},
+  originY = H,
+  full: { w: number; h: number } = BADGE_FULL,
+): { corner: Corner; small: boolean } | null {
   const boxes = slideBoxes(slide, ink, scale, originY);
   const all = [...boxes, ...taken];
   for (const small of [false, true]) {
     for (const corner of CORNERS) {
-      const r = cornerRect(corner, small ? BADGE_SMALL : BADGE_FULL);
+      const r = cornerRect(corner, small ? BADGE_SMALL : full);
       if (!all.some((b) => overlaps(r, b))) return { corner, small };
     }
   }
