@@ -10,7 +10,7 @@
 <script lang="ts">
   import { textOn } from '../lib/colors';
   import { autofit } from '../lib/autofit';
-  import { formatPoints, type Game, type Session } from '../lib/model';
+  import { formatPoints, pointsTag, type Game, type Session } from '../lib/model';
   import { score } from '../lib/session';
   import { chipWidth, plateRow, plateRowRoom, plateScores } from './flow';
   import { dragDone, dropHover, itemDrag } from './dragdrop.svelte';
@@ -287,6 +287,8 @@
           ><span class="nm" title={head ? `${head.name} ${formatStat(head, s)}` : formatPoints(s, sym)}>{shown[i]}</span></span
         >
       </span>
+      <!-- (A round whose big number is a token: the leader's glow still goes by the score, and its "$" says so.) -->
+      {#if head && leaders.has(p.id)}<span class="leadtag" data-lead-tag title="Leads on points: the score decides the winner">{pointsTag(sym)}</span>{/if}
       {#if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}
       <!-- (Their wager is in: a dot in their colour, as the answer dots show "in"; ✔ means right.) -->
       {#if ticks.includes(p.id)}<span class="tick" title="Wager in" role="img" aria-label="Wager in"></span>{/if}
@@ -430,6 +432,28 @@
     white-space: nowrap;
   }
   /* The Final's "wager in": over the plate's top edge, never over its score (narrow plates have no room beside it). */
+  /* The leader's "$" (a round whose big number is a token): at the plate's top-left, as the 📱 mark is at its top-right,
+     so the plate never changes size. */
+  .leadtag {
+    position: absolute;
+    left: 6px;
+    top: -18px;
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    z-index: 1;
+    border-radius: 17px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 2px solid var(--value);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
   .phone {
     position: absolute;
     right: 6px;

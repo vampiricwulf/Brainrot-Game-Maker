@@ -756,7 +756,11 @@
             <option value="pill">Pill</option>
           </select>
         </label>
-        <label class="check" data-k="leaderGlow" title="The plate of the player with the most points glows in the value color">
+        <label
+          class="check"
+          data-k="leaderGlow"
+          title="The plate of the player with the most points glows in the value color. In a round whose big number is a token, a small $ on the glow says it’s for points"
+        >
           <input type="checkbox" checked={!!t.leaderGlow} onchange={(e) => set('leaderGlow', e.currentTarget.checked || undefined)} />
           Glow on the leader
         </label>

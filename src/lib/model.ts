@@ -2165,6 +2165,12 @@ export function boardRounds(game: Game): BoardRound[] {
 /** A points symbol that's a word ("pts", "coins", "kr") goes after the number, with a space; $, €, R$, 🧠… go in front. */
 export const wordSymbol = (sym: string) => /^\p{L}+\.?$/u.test(sym.trim());
 
+/**
+ * The points symbol on its own (the "$" tag on the leader's glow in a round whose big number is a token): the game's
+ * symbol trimmed, a word as itself ("pts", "coins"), "pts" for none.
+ */
+export const pointsTag = (sym: string): string => sym.trim() || 'pts';
+
 /** The digits with the game's points symbol in its place, and "−" in front for less than zero. */
 function withSymbol(n: number, digits: string, sym: string): string {
   return (n < 0 ? '−' : '') + (wordSymbol(sym) ? `${digits} ${sym.trim()}` : sym + digits);

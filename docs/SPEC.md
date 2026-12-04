@@ -2130,7 +2130,10 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   plates' big number in that round, in its symbol, the score moving to the front of the row ("$1,200"); the stats
   strip of an RPG or board game round shows it in the score's place, and each player's chip in the host panel shows it
   beside their score ("🎟6", or "Tickets 6" with no symbol; `data-headline`). Never on the Final, the tiebreaker or the end
-  screen, and who wins still goes by the score. One that's gone, host only or not a player's own number is left out
+  screen, and who wins still goes by the score: with the theme's Glow on the leader, the leader's plate carries a small
+  tag of the points symbol at its top-left ("$", a word symbol as itself, "pts" with none; `data-lead-tag`, titled "Leads
+  on points: the score decides the winner"), on the stage and in the ▭ Scores window, the plate never changing size.
+  One that's gone, host only or not a player's own number is left out
   (the plates show the score) and the checklist warns, never naming a 🔒 one (`toolset.ts` headlineField).
 - The countdown over a slide (a clue, the Final, the tiebreaker, a slides round) sits in its top-right corner. When
   nothing of the slide reaches that corner (a text box by its words, a picture, video or shape by its box; a backdrop

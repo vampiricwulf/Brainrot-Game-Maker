@@ -88,6 +88,16 @@ async function play(/** @type {(game: any) => void} */ change, { dual = false } 
  * Cursed ring, saved as items as a game from before tokens has them: opening it makes them tokens (after the counters:
  * Doom is “🔒 Token 1”, the ring “🔒 Token 2”), held like things (on a plate only while someone has one: “Mario 1”).
  */
+/** Player `name`'s score set to `n`, with ✎ Set the score… on their plate's menu. */
+async function setScore(/** @type {string} */ name, /** @type {number} */ n) {
+  await plates().filter({ hasText: name }).first().click({ button: 'right', force: true });
+  await page.getByRole('menuitem', { name: '✎ Set the score…' }).click();
+  const ask = page.getByRole('group', { name: `${name}’s score:` });
+  await ask.getByRole('textbox').fill(String(n));
+  await ask.getByRole('textbox').press('Enter');
+  await ask.waitFor({ state: 'detached' });
+}
+
 function counters(/** @type {any} */ game) {
   game.statFields = [
     { id: 'f_tix', name: 'Tickets', type: 'number', start: 2, min: 0, symbol: '🎟', audience: 'hud', display: 'counter', onPlates: true },
@@ -565,6 +575,8 @@ try {
   await play((game) => {
     counters(game);
     game.rounds[0].headline = 'f_tix';
+    // (Glow on the leader: once Bob leads on points, his glow carries the "$".)
+    game.theme = { ...game.theme, leaderGlow: true };
   });
   await rows().first().waitFor();
   const big = (await plates().first().locator('.score').innerText()).trim();
@@ -589,6 +601,29 @@ try {
     await page.keyboard.press('Escape');
     await boardIn(stageBoxIn(page)).waitFor();
   }
+  {
+    // The leader's glow goes by the score, and in a round whose big number is a token its "$" says so.
+    await setScore('Bob', 200);
+    const tags = stageBoxIn(page).locator('[data-lead-tag]');
+    await tags.first().waitFor();
+    const tagged = await plates().evaluateAll((els) => els.filter((el) => el.querySelector('[data-lead-tag]')).map((el) => el.getAttribute('data-player-id')));
+    const tag = await tags.first().evaluate((el) => ({ text: el.textContent?.trim(), title: el.getAttribute('title') }));
+    assert(
+      JSON.stringify(tagged) === '["p2"]' && tag.text === '$' && tag.title === 'Leads on points: the score decides the winner',
+      `Glow on the leader: Bob leads on points, and his glow carries a small $ saying so (${JSON.stringify({ tagged, tag })})`,
+    );
+    assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the stage keeps its size with the $ tag');
+  }
+  await play((game) => {
+    counters(game);
+    game.theme = { ...game.theme, leaderGlow: true };
+  });
+  await setScore('Bob', 200);
+  await stageBoxIn(page).locator('.plate.lead').first().waitFor();
+  assert(
+    (await stageBoxIn(page).locator('[data-lead-tag]').count()) === 0,
+    'a round without a headline: the leader glows as ever, with no $ (the big number is the score)',
+  );
 
   section('The editor: ＋ 🎟 Tickets is on the plates; 🔒 Host only or 🔒 Only its holder takes it off them; Ctrl+Z puts it back, one step');
   page = await fresh();
