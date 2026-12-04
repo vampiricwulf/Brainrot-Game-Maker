@@ -1716,7 +1716,8 @@
       <span class="unsaved" title="Storage is full or blocked: the scores aren't being saved, so closing or reloading this window loses them">⚠ Not saving</span
       >
     {/if}
-    {#if pickerPending}<span class="pending">Picker: press 1–{Math.min(9, session.players.length)}</span>{/if}
+    {#if pickerPending}<span class="pending">{session.phase === 'boardgame' ? 'Whose turn' : 'Picker'}: press 1–{Math.min(9, session.players.length)}</span
+      >{/if}
     <span class="spacer"></span>
     {@render phoneChip?.()}
     {#if revealFold || mediaFold || phoneFold || partnerToolsFold}
@@ -2136,6 +2137,7 @@
             ring={goon?.ring}
             mover={moverUp ? toolBox : undefined}
             onhistory={() => onlog('history')}
+            {onwhofirst}
           />
         </div>
       {/if}

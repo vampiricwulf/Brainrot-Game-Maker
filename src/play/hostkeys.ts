@@ -61,7 +61,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Enter / Shift+Enter',
         'What the green and red buttons (✔ Right / ＋ Give, ✘ Wrong / − Take) say: on one player at the clue’s value ✔ Right / ✘ Wrong, where the other one switches a verdict; otherwise ＋ Give / − Take on top',
       ],
-      ['P then 1 – 9', 'Make player N the current picker (on the board, the ★ chip’s menu on the status line ★s one too)'],
+      [
+        'P then 1 – 9',
+        'Make player N who’s up: the current picker (on the board, the ★ chip’s menu on the status line ★s one too), or in a board game 🎲 their turn',
+      ],
       [
         'Shift+P',
         '⏭ Pass to the next seat: the seat after the picker picks (the last one wraps round to the first), in every round. On the board it’s in the ★ chip’s menu (“★ Maya picks” on the status line, with ★ another player, ☆ Clear on the picker’s own line, 🏁 Roll for it and the round’s Who picks next; with nobody picking yet it’s ⏭ Start with the first seat) and on the picker’s right-click menu',
@@ -167,7 +170,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'N with a tool on screen',
         'Its blue button: on a wheel or dice tile, Show question ▶ (▦ Done ▶ board with no question; not spun yet, it asks first: W spins); a question pop-up, 👁 Reveal answer, then Next ▶; any other tool, the scores or a sheet, Next ▶ puts it away. A score effect not given asks first',
       ],
-      ['O', '🏁 Roll-off: who goes first (on a tie for first at the end: the tied players roll for the win; in a buzzer tie: 🎲 Roll for it)'],
+      [
+        'O',
+        '🏁 Roll-off: who goes first, the highest is up: on a board they pick, in a board game it’s their turn (on a tie for first at the end: the tied players roll for the win; in a buzzer tie: 🎲 Roll for it)',
+      ],
       ['S', '📊 Scoreboard on screen, or off it again'],
       [
         'I',
@@ -369,6 +375,9 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'N / Shift+N',
         'Title card: start the round (N); then Next turn ▶ (asking first while the turn isn’t played: N again goes on) / the previous player’s turn',
       ],
+      ['P then 1 – 9', '🎲 Make it their turn (as a click on their name in the turn order, or their menu’s line)'],
+      ['Shift+P', 'Next turn ▶, as N (asking first while the turn isn’t played), while the blue button is Next turn ▶; else it says where N goes'],
+      ['O', '🏁 Roll-off: who goes first (also in the stage’s right-click menu): everyone rolls, the highest’s turn'],
       ['Alt+← / → on a name', 'Move them earlier / later in the turn order (✎ Change opens it; or drag the chip)'],
       [
         '← ↑ → ↓ on the board',

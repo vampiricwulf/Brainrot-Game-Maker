@@ -121,11 +121,17 @@ describe('a player’s right-click menu', () => {
       '📍 Send to Start',
       '👥 Their sheet',
     ]);
+    // (Its key is P then their number, as ★ Make the picker's on a board; none on the turn's own player, greyed.)
+    const turnLine = (m: MenuEntry[]) => m.find((i) => 'label' in i && i.label === '🎲 Make it their turn') as { keys?: string; disabled?: boolean };
+    expect(turnLine(items)).toMatchObject({ keys: 'P, 3' });
     click(items, '🎲 Make it their turn');
     click(items, '🌀 Send to Shadow Realm');
     const bs = session.boardgames![round.id];
     expect(bs.order[bs.turn]).toBe('c');
     expect(bs.positions.c).toEqual({ zone: 'shadow' });
+    expect(turnLine(playerMenu(host, 'c'))).toMatchObject({ disabled: true, keys: undefined });
+    // (A board game never writes the picker.)
+    expect(session.currentPickerId).toBeUndefined();
   });
 });
 

@@ -65,6 +65,7 @@
     side = false,
     mover,
     onhistory,
+    onwhofirst,
   }: {
     game: Game;
     session: Session;
@@ -82,6 +83,8 @@
     mover?: Snippet;
     /** Open the 📜 Log's history. */
     onhistory?: () => void;
+    /** 🏁 Roll-off: who goes first (O): everyone rolls, the highest's turn. */
+    onwhofirst?: () => void;
   } = $props();
 
   const now_ = $derived(boardNow(game, session));
@@ -212,6 +215,11 @@
       { id: 'edit', label: '✎ Edit board', keys: 'E', onclick: () => setEditing(true) },
       { label: '🔀 Shuffle the turn order', hint: 'The turn order, shuffled (whose turn it is stays theirs)', onclick: shuffle },
     );
+    // (Not while dice, a wheel or a roll-off is still going: O waits for it too.)
+    const o = toolOverlay(app.live);
+    const busy = (o?.kind === 'dice' || o?.kind === 'wheel' || o?.kind === 'rolloff') && Date.now() < overlayDoneAt(o);
+    if (onwhofirst && !busy)
+      out.push({ label: '🏁 Roll-off: who goes first', keys: 'O', hint: 'Everyone rolls a die: the highest’s turn', onclick: onwhofirst });
     return out;
   });
 

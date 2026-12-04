@@ -77,6 +77,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'A Final wager in shows on the stage’s plate as a dot in the player’s colour (it was a ✔, which means right), and in the ✍ box an answer in reads 📨 beside the name (it was ✔).',
     'PARTNER UP!’s choices read the same in the stage’s menu, the 🤝 box’s, the player’s own menu and the check: 🤝 Make Bob the partner, and for the one who picked it 🤝 Ann plays it alone (Solo).',
     'In the Final’s wager rows, a wager in from a phone reads 📱 📨 (it was 📱 ✔: ✔ means right).',
+    'In a board game, who’s up is whose turn it is: P then a number makes it their turn (it set a picker nobody saw), Shift+P is Next turn ▶, the 🎯 Pick a player wheel offers 🎲 Make it their turn, and the stage’s right-click menu has 🏁 Roll-off: who goes first.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

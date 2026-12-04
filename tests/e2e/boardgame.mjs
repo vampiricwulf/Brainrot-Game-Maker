@@ -555,13 +555,28 @@ try {
     await page.getByRole('menu').getByRole('menuitem', { name: '🎲 Make it their turn' }).click();
   }
 
-  // A board game has no picker: P and Shift+P say N is Next turn ▶, and set nothing.
-  for (const key of ['p', 'Shift+P']) {
-    await page.keyboard.press(key);
+  // Who's up in a board game is whose turn it is: P then 2 makes it Player 2's (the chip says “Whose turn: press 1–2”),
+  // never a picker (no plate lights one); Shift+P is Next turn ▶, asking first as N does while the turn isn't played;
+  // Ctrl+Z gives the turn back.
+  {
+    const lit = () => hostPanelIn(page).locator('[data-player-row].picker').count();
+    const litBefore = await lit();
+    await page.keyboard.press('p');
+    await hostPanelIn(page).locator('.pending', { hasText: 'Whose turn: press 1–2' }).waitFor();
+    await page.keyboard.press('2');
+    await page.locator('.stage .turn-banner', { hasText: 'Player 2' }).waitFor();
+    assert((await lit()) === litBefore, 'P then 2: Player 2’s turn (the banner says so), and no picker is set');
+    await page.keyboard.press('Shift+P');
+    await checkItem(page, 'roll').waitFor();
     assert(
-      (await toast()) === 'No picker in a board game: N is Next turn ▶' && (await page.locator('.stage .turn-banner').innerText()).includes('Player 1'),
-      `${key}: “No picker in a board game: N is Next turn ▶”, the turn stays Player 1’s (${await toast()})`,
+      (await checkItem(page, 'roll').innerText()).includes('Player 2’s turn: 🎲 roll, then ▶ move.'),
+      'Shift+P on a turn not played: the check asks first, as N does',
     );
+    await page.keyboard.press('Escape');
+    await goOnCheck(page).waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+z');
+    await page.locator('.stage .turn-banner', { hasText: 'Player 1' }).waitFor();
+    assert(true, 'Ctrl+Z gives the turn back to Player 1');
   }
 
   // The 🎯 Pick a player wheel gives the turn, not a picker: 🎲 Make it their turn, or 🎲 It’s …’s turn. when it is.

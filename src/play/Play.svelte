@@ -354,6 +354,7 @@
   } from './boardgame/bgops';
   import { boardEdit, setEditing } from './boardgame/boardedit.svelte';
   import { partnerUpVerbs, playerMenu, revealVerbs, spendQuestion, type SeatPhone } from './playermenu';
+  import { makeUp, passUp, rollUp, type UpHost } from './whosup';
   import PlayerCard, { playerCards } from './rpg/PlayerCard.svelte';
   import PlayersTools from './rpg/PlayersTools.svelte';
   import { editScreen } from './rpg/screenedit.svelte';
@@ -2343,10 +2344,9 @@
       });
       // Settled: now there's a winner to cheer.
       if (app.session === s) winnerCue();
-    } else if (s.phase === 'boardgame') {
-      // A board game's turn, not a board's picker.
-      setTurn(game, s, o.winner);
-    } else setPicker(s, o.winner, ' (roll-off)');
+    }
+    // Who's up: a board's picker, a board game's turn (whosup.ts).
+    else makeUp(upHost(s), o.winner, true);
   }
 
   function rolloff(ids: string[], sides: number, purpose: 'first' | 'tiebreak' = 'first'): void {
@@ -3811,6 +3811,23 @@
     nextPicker(session);
     const p = session.players.find((x) => x.id === session.currentPickerId);
     if (p) announce(`${p.name} picks next`);
+  }
+
+  /** Who's up's verbs (P then N, Shift+P, O, a roll-off's winner) on this screen: the picker's and the turn's steps. */
+  function upHost(s: typeof session = session): UpHost {
+    return {
+      game,
+      session: s,
+      setPicker: (id, how) => setPicker(s, id, how),
+      setTurn: (id) => setTurn(game, s, id),
+      nextPicker: nextPickerNow,
+      nextTurn: () => mainNow && goOn('n', mainNow),
+      mainId: mainNow?.id,
+      editing: boardEdit.on,
+      rolloff: (ids) => rolloff(ids, game.settings.rollOffDie || 20),
+      hint,
+      announce,
+    };
   }
 
   function rematch(): void {
@@ -6055,12 +6072,9 @@
       const n = +e.key;
       const reveal = session.phase === 'final' && session.finalStep === 'reveal' ? session.final : undefined;
       if (pickerPending) {
-        // P then a number with no such player (0 among them) just ends the P.
+        // P then a number: they're up (★ the picker; a board game's turn). No such player (0 among them) just ends the P.
         const p = session.players[n - 1];
-        if (p) {
-          setPicker(session, p.id);
-          announce(`${p.name} picks next`);
-        }
+        if (p) makeUp(upHost(), p.id);
       } else if (reveal && n) {
         // The final reveals: spotlight player N (in the players' order, as everywhere else: the score plates' and the
         // panel's), if they're in this Final. (N then shows their wager.)
@@ -6209,11 +6223,7 @@
             game.settings.rollOffDie || 20,
             'tiebreak',
           );
-        else
-          rolloff(
-            session.players.map((p) => p.id),
-            game.settings.rollOffDie || 20,
-          );
+        else rollUp(upHost());
         break;
       }
       case 's':
@@ -6246,10 +6256,9 @@
         } else if (uncoverNext(session, slideNow, itemsNow) < 0) hint('Nothing covered on stage');
         break;
       case 'p':
-        // A board game has no picker (its turn is whose go it is): P and Shift+P say so and set nothing.
-        if (session.phase === 'boardgame') hint('No picker in a board game: N is Next turn ▶');
-        // Shift+P: ⏭ the next seat picks (as the ★ picker chip's ⏭ Pass to), as a step; P then a number: that player.
-        else if (e.shiftKey) nextPickerNow();
+        // Who's up (whosup.ts). Shift+P passes it on: ⏭ the next seat picks (as the ★ picker chip's), or a board game's
+        // Next turn ▶ through its check; P then a number: that player picks, or it's their turn.
+        if (e.shiftKey) passUp(upHost());
         else pickerPending = true;
         break;
       case 'l':
@@ -7191,12 +7200,7 @@
         passedIds={passed.map((x) => x.seatId)}
         {allPassed}
         onrolloff={(ids) => rolloff(ids, game.settings.rollOffDie || 20, 'tiebreak')}
-        onwhofirst={() =>
-          !toolBusy() &&
-          rolloff(
-            session.players.map((p) => p.id),
-            game.settings.rollOffDie || 20,
-          )}
+        onwhofirst={() => !toolBusy() && rollUp(upHost())}
         onhide={hideByButton}
         onexit={exitGame}
         rankRow={ranking ? rankRowNow : undefined}
