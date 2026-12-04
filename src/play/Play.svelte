@@ -4901,6 +4901,8 @@
     return [
       ...(m.steps.some((it) => it.id === 'clock') ? [] : [clockItem()]),
       { id: 'undo', label: '↶ Undo', keys: 'Ctrl+Z', disabled: !undoText, ...(dual && undoText ? { hint: `Undo: ${undoText}` } : {}), onclick: doUndo },
+      // (Right under it: the step Ctrl+Z took back comes back. In one window, where viewers see it, neither names it.)
+      { id: 'redo', label: '↷ Redo', keys: 'Ctrl+Y', disabled: !redoText, ...(dual && redoText ? { hint: `Redo: ${redoText}` } : {}), onclick: doRedo },
       { id: 'cover', label: app.live.cover ? '▶ Back on' : '⬛ Be right back', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) },
     ];
   }

@@ -146,7 +146,7 @@ try {
   await tile(1).click();
   // A right-click on the stage: the moment's menu, the blue button's step first, on its own (N: it asks first when
   // something's left, as the blue button does), then the clue's own actions with their keys (no second 👁 Reveal
-  // answer), the ways out, then ↶ Undo and ⬛ Be right back. Its ⏱️ Start the countdown does what T does.
+  // answer), the ways out, then ↶ Undo, ↷ Redo and ⬛ Be right back. Its ⏱️ Start the countdown does what T does.
   const clueMenu = await stageMenu({ close: false });
   assert(
     JSON.stringify(clueMenu) ===
@@ -164,6 +164,7 @@ try {
         '📋 Paste a picture · Ctrl+V',
         '—',
         '↶ Undo · Ctrl+Z (off)',
+        '↷ Redo · Ctrl+Y (off)',
         '⬛ Be right back · K',
       ]),
     `a right-click on a clue’s stage gives its menu, the blue button’s step first (${clueMenu.join(' | ')})`,

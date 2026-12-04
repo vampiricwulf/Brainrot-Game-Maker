@@ -20,7 +20,7 @@ describe('the stage’s menu', () => {
     ).toMatchObject({ id: 'reveal', label: '👁 Reveal answer', keys: 'R', hint: VERBS.reveal.title });
   });
 
-  it('a clue: the blue button’s step first (N, on its own), the clue’s own actions, the ways out, then Undo and Cover', () => {
+  it('a clue: the blue button’s step first (N, on its own), the clue’s own actions, the ways out, then Undo, Redo and Cover', () => {
     const m = stageMenuOf(
       {
         heading: 'Movies · $400',
@@ -33,7 +33,7 @@ describe('the stage’s menu', () => {
         exits: [item('▦ Done ▶ board', { id: 'done', keys: 'Esc' }), item('↩ Put back (keep tile)', { id: 'putback', keys: 'Shift+Esc', disabled: true })],
       },
       [],
-      [item('↶ Undo', { keys: 'Ctrl+Z' }), item('⬛ Be right back', { keys: 'K' })],
+      [item('↶ Undo', { keys: 'Ctrl+Z' }), item('↷ Redo', { keys: 'Ctrl+Y', disabled: true }), item('⬛ Be right back', { keys: 'K' })],
     );
     expect(lines(m)).toEqual([
       '# Movies · $400',
@@ -47,6 +47,7 @@ describe('the stage’s menu', () => {
       '↩ Put back (keep tile) · Shift+Esc (off)',
       '—',
       '↶ Undo · Ctrl+Z',
+      '↷ Redo · Ctrl+Y (off)',
       '⬛ Be right back · K',
     ]);
   });

@@ -1254,8 +1254,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   blue button's step on its own (goon.ts `mainStep`, key `N`, through `goOn('menu')`: it asks first when something's
   left, as the blue button does; none where there's no blue button), the moment's own actions with their keys, the
   box's own items, the ways out (▦ Done ▶ board before the answer, a skip that asks first as the clue row's does; ↩ Put
-  back (keep tile); a question pop-up's ✕ Close before its answer; a shop's 🚪 Leave shop), then ↶ Undo `Ctrl+Z` and ⬛
-  Be right back `K` (▶ Back on while it's up). Each step shows once: an item with the blue button's words is that step, and is left out
+  back (keep tile); a question pop-up's ✕ Close before its answer; a shop's 🚪 Leave shop), then ↶ Undo `Ctrl+Z`, ↷ Redo
+  `Ctrl+Y` right under it, and ⬛ Be right back `K` (▶ Back on while it's up). Each step shows once: an item with the blue button's words is that step, and is left out
   (stagemenu.ts `stageMenuOf`), so 👁 Reveal answer `R` shows only while the blue button is still on a slide, and no
   box offers the blue button's step (Show question ▶, Next ▶, a tool's Close). The play screen builds it from the steps
   its keys do (dKey, wKey, clockKey, partnerSpin…), so it works with the controls hidden; while the panel is up, each
@@ -1272,7 +1272,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   buttons); a board game's turn (🎲 Roll `D`, ▶ Move `Enter`, ◀ Previous turn, ✎ Edit board `E`); an RPG round (▭ Select
   in a box `Alt+drag`, Select everything here, 🔤 Text here…, 🗺 Full map `J`, the map for viewers `V`, 🤝 Regroup `G`). While the check is open, a right-click on the stage
   doesn't open it: the check flashes, as a click does. In one window (on stream) it shows only words the panel shows:
-  names and steps, never a card's words, a part, a wager or a typed answer, and ↶ Undo without its step's name. A
+  names and steps, never a card's words, a part, a wager or a typed answer, and ↶ Undo / ↷ Redo without their steps' names. A
   tile's menu shows its keys too (▶ Open `Enter`, ⬛ Be right back `K`). After the ways out, a group of the stage's
   own items (below): **🔤 Text here…**, **🖼️ Picture here…** and **📋 Paste a picture** `Ctrl+V` (**📋 Paste** once an
   item was copied with 📋 Copy) (from `Shift+F10`, with no spot pointed at, **🔤 Add text…** and **🖼️ Add a picture…**,
