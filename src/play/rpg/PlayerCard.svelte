@@ -3,7 +3,8 @@
   game's or an opponent's token is on 👥 Players' 🏦 The game line instead), one row of token chips (− n ＋, a one-of-a-kind
   one by its picture and name; right-click or ▾ for ▶ Spend, Wear, Give to…, ⬇ Drop here, Set… and 👁 Show on the plates;
   drag a chip onto another player's card or plate to give it, or onto the stage to drop it in an RPG round), ＋ Token…,
-  their sheet on screen, and in an RPG round knocked out and hidden. Every change is one undoable step.
+  their sheet on screen, and in an RPG round knocked out and hidden. In one window a 🔒 stat, masked, has a ✎ Set… that
+  asks its new value (never showing the one it has). Every change is one undoable step.
 -->
 <script module lang="ts">
   /**
@@ -158,6 +159,22 @@
     | { what: 'new' };
   let ask = $state<Ask | null>(null);
   const tokenOf = (id: string) => catalog.find((f) => f.id === id);
+  /** A token or a stat (a masked stat's ✎ Set… asks too). */
+  const fieldOf = (id: string) => playerFields(live).find((f) => f.id === id);
+  /** Tags as typed ("a, b, a"): trimmed, no blanks, each once. */
+  const tagsOf = (typed: string) => [
+    ...new Set(
+      typed
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+    ),
+  ];
+  /** A masked stat's ✎ Set… answered: its new value (closing the ask first: `f` is worked out from it). */
+  function setStatTo(f: StatField, v: string | boolean): void {
+    ask = null;
+    set(f, typeof v === 'boolean' ? v : f.type === 'tags' ? tagsOf(v) : v);
+  }
   const say = (text: string | null) => text && toast(text, 3000);
 
   /** ± on a token: one step (hostops.ts bumpStat), "Ann’s tokens changed" for a 🔒 one in one window. */
@@ -300,8 +317,15 @@
       <span class="st" data-stat={f.id}>
         <span class="k" title="{nm}: {hid(f) ? 'kept off stream here' : whereWords(f)}">{nm}{hostOnly(f) && !hid(f) ? ' 🔒' : ''}</span>
         {#if hid(f)}
-          <!-- One window: its value stays off stream but while 🫣 Peek is held. -->
+          <!-- One window: its value stays off stream but while 🫣 Peek is held. Its field waits for that, so ✎ Set…
+               asks its new value, never showing the one it has. -->
           <span class="hid" title="Kept off stream here: 🫣 Peek shows it (viewers see it too)">•••</span>
+          <button
+            class="tiny"
+            aria-label="{p.name} {nm}: set"
+            title="Its new value, asked here (the one it has stays off stream; viewers see what you type)"
+            onclick={() => (ask = { what: 'set', id: f.id })}>✎ Set…</button
+          >
         {:else if f.type === 'checkbox'}
           <input type="checkbox" checked={!!v} onchange={(e) => set(f, e.currentTarget.checked)} aria-label="{p.name} {nm}" />
         {:else if f.type === 'tags'}
@@ -310,15 +334,7 @@
             value={Array.isArray(v) ? v.join(', ') : ''}
             placeholder="tag, tag"
             aria-label="{p.name} {nm}"
-            onchange={(e) =>
-              set(f, [
-                ...new Set(
-                  e.currentTarget.value
-                    .split(',')
-                    .map((t) => t.trim())
-                    .filter(Boolean),
-                ),
-              ])}
+            onchange={(e) => set(f, tagsOf(e.currentTarget.value))}
           />
         {:else}
           <input class="txt" value={String(v)} aria-label="{p.name} {nm}" onchange={(e) => set(f, e.currentTarget.value)} />
@@ -439,7 +455,7 @@
   </div>
   {#if ask}
     {@const a = ask}
-    {@const f = 'id' in a ? tokenOf(a.id) : undefined}
+    {@const f = 'id' in a ? fieldOf(a.id) : undefined}
     <!-- (Each time it asks, it comes into view in 👥 Players, which scrolls: the last card's would open below its edge.) -->
     <div class="ask" {@attach (el) => (void ask, el.scrollIntoView({ block: 'nearest' }))}>
       {#if a.what === 'new'}
@@ -476,6 +492,27 @@
           value="1"
           ok="⬇ Drop"
           onok={(v) => drop(f.id, howMany(v))}
+          oncancel={() => (ask = null)}
+        />
+      {:else if f && a.what === 'set' && f.type === 'checkbox'}
+        <!-- (A masked Yes/no stat: on or off, never saying which it is now.) -->
+        <InlineAsk
+          text="{name}’s {label(f)}:"
+          alt="— Off"
+          onalt={() => setStatTo(f, false)}
+          ok="✔ On"
+          onok={() => setStatTo(f, true)}
+          oncancel={() => (ask = null)}
+        />
+      {:else if f && a.what === 'set' && f.type !== 'number'}
+        <!-- (A masked text or tags stat: the new one typed, blank to clear it.) -->
+        <InlineAsk
+          text="{name}’s new {label(f)}:"
+          field="{name}’s {label(f)}"
+          placeholder={f.type === 'tags' ? 'tag, tag' : undefined}
+          blankOk
+          ok="✎ Set"
+          onok={(v) => setStatTo(f, v)}
           oncancel={() => (ask = null)}
         />
       {:else if f && a.what === 'set'}

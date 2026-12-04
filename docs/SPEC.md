@@ -1042,7 +1042,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   "a token" / "some tokens" (never a count; on a card "🔒 a token"), a list or chip names it "🔒 Token 2" ("🔒 Stat 1"
   for a stat; numbered in the game's order among the tokens whose Shows, as the game has it, isn't everyone, so a
   reveal mid-show renumbers none; in 👥 Players, ⇄ Convert and a shop's box too), a value is "•••" (on the host's card
-  but while its 🫣 Peek is held, which shows the names too), and a change to one is "Ann's
+  but while its 🫣 Peek is held, which shows the names too; a masked token keeps its ± and its menu's Set…, a masked
+  stat has a ✎ Set… that asks its new value, never showing the one it has), and a change to one is "Ann's
   tokens changed" / "a token changed", with no name and no number. For a 🔒 token "at its max" and "can't carry any
   more" are "Ann can't take more of that", and a pile picked up or a shop's shortfall gives no amount; a price in a 🔒
   token is masked. A 🔒 token is never drawn on the score plates, as a game plate, a tools-row chip in one window, a

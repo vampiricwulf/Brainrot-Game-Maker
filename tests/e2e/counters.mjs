@@ -1236,6 +1236,63 @@ try {
     assert(movedBack, 'one Ctrl+Z gives him back to Bob');
   }
 
+  section('One window: a 🔒 text, tags or Yes/no stat, masked, has ✎ Set…: its new value asked, never the one it has');
+  await play((game) => {
+    game.statFields = [
+      { id: 's_side', name: 'Allegiance', type: 'text', start: 'Loyal', audience: 'hidden' },
+      { id: 's_omens', name: 'Omens', type: 'tags', audience: 'hidden' },
+      { id: 's_hexed', name: 'Hexed', type: 'checkbox', audience: 'hidden' },
+    ];
+  });
+  {
+    /** Whether anything in the window names the stats or their values: its words, tooltips and labels. */
+    const named = async () =>
+      page.evaluate(() => {
+        const words = [document.body.innerText];
+        for (const el of document.querySelectorAll('[title], [aria-label]')) words.push(el.getAttribute('title') ?? '', el.getAttribute('aria-label') ?? '');
+        return /Allegiance|Loyal|Traitor|Omens|comet|Hexed/.test(words.join('\n'));
+      });
+    const players = await openPlayers();
+    const annCard = players.getByRole('group', { name: "Ann's card" });
+    const stat = (/** @type {string} */ id) => annCard.locator(`[data-stat="${id}"]`);
+    await stat('s_side').waitFor();
+    const setOf = (/** @type {string} */ id) => stat(id).getByRole('button', { name: /: set$/ });
+    assert(
+      (await stat('s_side').innerText()).includes('•••') && (await setOf('s_side').isVisible()) && !(await named()),
+      `masked, a 🔒 stat is ••• with a ✎ Set… beside it, nothing naming it (${(await stat('s_side').innerText()).replace(/\s+/g, ' ')})`,
+    );
+    await setOf('s_side').click();
+    const asked = (await annCard.locator('[data-ask]').innerText()).replace(/\s+/g, ' ');
+    assert(
+      !(await named()) && (await annCard.locator('[data-ask] input').inputValue()) === '',
+      `its ✎ Set… asks the new value, never showing the one it has (${asked})`,
+    );
+    await annCard.locator('[data-ask] input').fill('Traitor');
+    await answerAsk(annCard, '✎ Set');
+    await setOf('s_omens').click();
+    await annCard.locator('[data-ask] input').fill('comet, eclipse, comet');
+    await answerAsk(annCard, '✎ Set');
+    await setOf('s_hexed').click();
+    await answerAsk(annCard, '✔ On');
+    await annCard.locator('[data-ask]').waitFor({ state: 'detached' });
+    const undoTip = (await hostPanelIn(page).locator('button[title^="Undo:"]').getAttribute('title')) ?? '';
+    assert(!(await named()) && undoTip !== '', `set, still nothing names them, the step’s words neither (${undoTip})`);
+    // (🫣 Peek, held: the values set.)
+    const annPeek = annCard.getByRole('button', { name: /🫣 Peek/ });
+    await annPeek.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(300);
+    const side = await annCard.getByLabel('Ann Allegiance', { exact: true }).inputValue();
+    const omens = await annCard.getByLabel('Ann Omens', { exact: true }).inputValue();
+    const hexed = await annCard.getByLabel('Ann Hexed', { exact: true }).isChecked();
+    await page.mouse.up();
+    assert(
+      side === 'Traitor' && omens === 'comet, eclipse' && hexed,
+      `🫣 Peek held shows what ✎ Set… set: a text, the tags each once, Yes (${side} / ${omens} / ${hexed}; page errors: ${errors.join('; ') || 'none'})`,
+    );
+    await closePlayers();
+  }
+
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {
   await failureShots('counters', [page]);
