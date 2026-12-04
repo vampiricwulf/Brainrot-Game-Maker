@@ -44,6 +44,7 @@
     joinCodeShown = false,
     onshowjoin,
     setStream,
+    lockedWaiting,
   }: {
     session: Session;
     settings: GameSettings;
@@ -74,6 +75,8 @@
     onshowjoin?: (on: boolean) => void;
     /** 📺 On stream's settings (the join code's corner), as ⚖ Rules' 📺 On stream sets them. */
     setStream?: SetStream;
+    /** A freed seat waiting on 🔒 Lock seats, by name, while its toast lasts: the label says "· Ann waiting, seats 🔒". */
+    lockedWaiting?: string;
   } = $props();
   /** A room started again mid-game, its phones not all back: the code to show is the new one (one button, two names). */
   const newMode = $derived(!!onshowcode && (notBack.length > 0 || newCodeShown));
@@ -115,7 +118,7 @@
           ? '📱 ⚠ Phones not connected'
           : remote.status === 'error'
             ? '📱 ⚠ Room lost'
-            : `📱 ${settings.buzzTeams ? `${people} ${people === 1 ? 'person' : 'people'} · ` : ''}${joined}/${session.players.length}${settings.buzzTeams ? ' teams' : ''}${asking ? ` · ${asking} asking` : ''}${full ? ' · room full' : ''}${notBack.length && onshowcode ? ` · ${notBack.length} not back` : ''}`,
+            : `📱 ${settings.buzzTeams ? `${people} ${people === 1 ? 'person' : 'people'} · ` : ''}${joined}/${session.players.length}${settings.buzzTeams ? ' teams' : ''}${asking ? ` · ${asking} asking` : ''}${full ? ' · room full' : ''}${notBack.length && onshowcode ? ` · ${notBack.length} not back` : ''}${lockedWaiting ? ` · ${lockedWaiting} waiting, seats 🔒` : ''}`,
   );
 </script>
 
@@ -125,7 +128,7 @@
   <button
     class="small chip"
     class:warn={trouble}
-    class:ask={asking > 0 || (!!onshowcode && notBack.length > 0)}
+    class:ask={asking > 0 || (!!onshowcode && notBack.length > 0) || !!lockedWaiting}
     aria-expanded={open}
     aria-controls="phone-pop"
     bind:this={chip}

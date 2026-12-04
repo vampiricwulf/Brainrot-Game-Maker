@@ -117,6 +117,9 @@ export interface PhonesHost {
 export type Phones = ReturnType<typeof createPhones>;
 
 /** Call once, from Play's script (its effects belong to Play). */
+/** How long a freed seat waiting on 🔒 Lock seats is said: its toast's while, and the 📱 chip's "· Ann waiting, seats 🔒". */
+const LOCKED_WAIT_MS = 6000;
+
 export function createPhones(host: PhonesHost) {
   const game = $derived(host.game);
   const session = $derived(host.session);
@@ -639,18 +642,31 @@ export function createPhones(host: PhonesHost) {
     else toast(`${asker} has ${who}’s seat now`, 4000);
   }
 
+  /**
+   * 📱 Free seat with the seats 🔒 locked: the player whose phone waits on the lock, for as long as the toast saying so
+   * lasts (the 📱 chip's label says it too: "· Ann waiting, seats 🔒"), or until the seats open.
+   */
+  let lockedWait = $state<string | null>(null);
+  let lockedWaitTimer: ReturnType<typeof setTimeout> | undefined;
+  function waitOnLock(seatId: string | null, ms = LOCKED_WAIT_MS): void {
+    clearTimeout(lockedWaitTimer);
+    lockedWait = seatId;
+    if (seatId) lockedWaitTimer = setTimeout(() => (lockedWait = null), ms);
+  }
+
   function kickPhone(seatId: string, free = false): void {
     // ↩ Let back: the phone kicked off this seat a moment ago may take it again.
     const letBack = free && seatId in remote.kicked && !remote.phones.some((p) => p.seatId === seatId);
     if (!kickSeat(seatId, free)) return roomOffline();
     if (letBack) return toast(`${playerName(session, seatId)}'s phone can take the seat again`, 4000);
     // 🔒 Locked seats take no tap on a name, a freed one's too: the lock has to come off for them to get back in.
-    if (free && session.remote?.locked)
+    if (free && session.remote?.locked) {
       toast(
         `${playerName(session, seatId)}'s seat is free, but 🔒 seats are locked: untick Lock seats so they can tap their name on their new phone (lock them again once they're in)`,
-        6000,
+        LOCKED_WAIT_MS,
       );
-    else if (free) {
+      waitOnLock(seatId);
+    } else if (free) {
       const out = cardsOutTo(seatId);
       if (out.length) toast(`${playerName(session, seatId)}'s seat is free: once they're on the new phone, ↻ Send again ${nameList(out)}`, 6000);
       else toast(`${playerName(session, seatId)}'s seat is free: they can tap their name on their new phone`, 4000);
@@ -802,6 +818,7 @@ export function createPhones(host: PhonesHost) {
   function lockSeats(on: boolean): void {
     if (!session.remote) return;
     session.remote.locked = on || undefined;
+    if (!on) waitOnLock(null);
     toast(on ? `🔒 Seats locked for tonight: only ${pregameTeams ? 'people already on a team' : 'players already in'} can come back` : 'Seats open again');
   }
 
@@ -926,6 +943,10 @@ export function createPhones(host: PhonesHost) {
     },
     set roomPasses(p: RoomPasses | null) {
       roomPasses = p;
+    },
+    /** The player whose freed seat waits on 🔒 Lock seats (for the toast's while), or null. */
+    get lockedWait() {
+      return lockedWait;
     },
     get keepRoomOpen() {
       return keepRoomOpen;

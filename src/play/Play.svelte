@@ -7447,6 +7447,7 @@
               joinCodeShown={codeOnCover(app.live) === 'join'}
               onshowjoin={showJoinCode}
               {setStream}
+              lockedWaiting={phones.lockedWait && session.remote?.locked ? playerName(session, phones.lockedWait) : undefined}
               onshowcode={showNewCode}
             />
           {/if}

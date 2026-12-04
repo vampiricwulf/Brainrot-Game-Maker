@@ -842,9 +842,13 @@ try {
   assert(true, 'with the seats locked, a player with no phone reads “🔒 locked out” on their 👥 row');
   await free.click();
   await toastsIn(page, { hasText: 'untick Lock seats' }).waitFor();
-  assert(true, 'Free seat with the seats locked says to untick Lock seats so they can tap their name');
+  assert(
+    (await chip.innerText()).endsWith(' · Player 2 waiting, seats 🔒'),
+    `Free seat with the seats locked says to untick Lock seats so they can tap their name, and the 📱 chip says so while the toast lasts (${await chip.innerText()})`,
+  );
   await closePlayersWin();
   await lockSeatsTo(false);
+  assert(!(await chip.innerText()).includes('seats 🔒'), 'the seats open again: the chip stops saying so');
   await openPlayersWin();
   // ⛔ Kick by mistake: for its 2 minutes the row offers ↩ Let back, which lets that phone take the seat again.
   await playersWin.getByRole('button', { name: 'Kick Player 2: take their seat back from their phone' }).click();
