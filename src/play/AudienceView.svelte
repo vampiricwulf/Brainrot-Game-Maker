@@ -518,9 +518,9 @@
    */
   const recap = $derived.by(() => {
     if (!stream?.questionOnAnswer || introName) return '';
-    if (session.phase === 'clue' && info && session.revealed && !own?.setup) return questionText(shownQuestionSlide(session, info.clue), session.uncovered);
+    if (session.phase === 'clue' && info && session.revealed && !own?.setup) return questionText(shownQuestionSlide(session, info.clue), session.reveals);
     if (session.phase === 'final' && finalRound && session.finalStep === 'answer')
-      return questionText(shownQuestionSlide(session, finalRound), session.uncovered);
+      return questionText(shownQuestionSlide(session, finalRound), session.reveals);
     return '';
   });
   /** What's along the top of a slide: a badge's or the countdown's band, and the question above the answer. */
@@ -763,7 +763,7 @@
         items={loose}
         among={slide.elements}
         {role}
-        uncovered={session.uncovered}
+        reveals={session.reveals}
         onstart={() => onplacedstart(stageMoment(session, game) ?? '')}
         {onuncover}
         onedit={onplacededit}
@@ -975,7 +975,7 @@
               ><SlideView
                 slide={session.revealed ? info.clue.answerSlide : shownQuestionSlide(session, info.clue)}
                 {role}
-                uncovered={session.uncovered}
+                reveals={session.reveals}
                 {onuncover}
               />{@render placedHandles(session.revealed ? info.clue.answerSlide : shownQuestionSlide(session, info.clue))}</div
             >{/if}
@@ -1074,7 +1074,7 @@
             {@const fAt = clueSlideIndex(session, finalRound)}
             {@const fOf = questionSlides(finalRound).length}
             <div class="slide-area" style:scale={fit?.scale} style:transform-origin={fit && `50% ${fit.originY}px`} data-slide={fAt + 1} use:inkOf>
-              <SlideView slide={shownQuestionSlide(session, finalRound)} {role} uncovered={session.uncovered} {onuncover} />{@render placedHandles(
+              <SlideView slide={shownQuestionSlide(session, finalRound)} {role} reveals={session.reveals} {onuncover} />{@render placedHandles(
                 shownQuestionSlide(session, finalRound),
               )}
             </div>
@@ -1083,7 +1083,7 @@
           {/if}
         {:else if session.finalStep === 'answer'}
           {#if finalRound}<div class="slide-area" style:scale={fit?.scale} style:transform-origin={fit && `50% ${fit.originY}px`} use:inkOf
-              ><SlideView slide={finalRound.answerSlide} {role} uncovered={session.uncovered} {onuncover} />{@render placedHandles(finalRound.answerSlide)}</div
+              ><SlideView slide={finalRound.answerSlide} {role} reveals={session.reveals} {onuncover} />{@render placedHandles(finalRound.answerSlide)}</div
             >{/if}
         {:else if session.finalStep === 'reveal'}
           <div class="reveal" class:clickable={!!onact && !!spotlight} onclick={() => spotlight && act('spotlight')} role="presentation">
@@ -1184,7 +1184,7 @@
     {#key `${sr.id}-${srAt}`}
       <div class="full" class:clickable={!!onact} onclick={() => act('reveal')} role="presentation" data-slide={srAt + 1} in:fade|global={{ duration: 300 }}>
         <div class="slide-area" style:scale={fit?.scale} use:inkOf
-          ><SlideView slide={shownQuestionSlide(session, sr)} {role} uncovered={session.uncovered} {onuncover} />{@render placedHandles(
+          ><SlideView slide={shownQuestionSlide(session, sr)} {role} reveals={session.reveals} {onuncover} />{@render placedHandles(
             shownQuestionSlide(session, sr),
           )}</div
         >
@@ -1209,7 +1209,7 @@
           ><SlideView
             slide={session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb)}
             {role}
-            uncovered={session.uncovered}
+            reveals={session.reveals}
             {onuncover}
           />{@render placedHandles(session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb))}</div
         >
@@ -1247,7 +1247,7 @@
 
   {#if stageItems.length}
     <!-- Pictures and text boxes the host put on the stage for this moment, over it (under the countdown and the tools). -->
-    <StageItems items={stageItems} uncovered={session.uncovered} {role} host={!!onact} onstart={onitemstart} {onuncover} onedit={onitemedit} />
+    <StageItems items={stageItems} reveals={session.reveals} {role} host={!!onact} onstart={onitemstart} {onuncover} onedit={onitemedit} />
   {/if}
 
   {#if strip}

@@ -1,0 +1,160 @@
+// Hidden until you show it (consolidation spec, area C): a slide item under its cover, an RPG object made hidden, a
+// board space made secret. Each is one flag where it's placed (authored in the editor: `cover`, `secret`), plus one
+// record of what the host showed or hid during this show (Session.reveals). Every reader asks here (the guard,
+// hidden.guard.test.ts, fails on any other read of the old stores), so who sees what is decided in one place.
+import type { BoardSpace, Id, RevealKey, Reveals, Session, Slide, SlideElement } from './model';
+import { logged } from './toolset';
+
+/** A thing viewers can be kept from seeing: a slide or stage item, an RPG object (by its world), a board space (by its round). */
+export type Hideable =
+  | { kind: 'item'; el: Pick<SlideElement, 'id' | 'cover'> }
+  /** `added`: put on its screen by the host during the show (they made it in front of viewers: one window names it). */
+  | { kind: 'object'; world: Id; el: SlideElement; added?: boolean }
+  | { kind: 'space'; round: Id; space: Pick<BoardSpace, 'id' | 'secret'> };
+
+/** How a hidden thing looks to viewers: a numbered card, blurred, not there at all, or a "?" tile (a board space). */
+export type HiddenLook = 'card' | 'blur' | 'gone' | 'tile';
+
+/** Objects viewers never see, whatever the host does: hotspots, arrival points and no-go areas. */
+export function neverShown(el: SlideElement): boolean {
+  return (el.kind === 'shape' && !!el.hotspot) || el.role?.class === 'spawn' || el.role?.class === 'blocker';
+}
+
+/** Its key in the record: items by their own id, objects by world, spaces by round. */
+export function revealKey(h: Hideable): RevealKey {
+  if (h.kind === 'item') return `item:${h.el.id}`;
+  if (h.kind === 'object') return `object:${h.world}/${h.el.id}`;
+  return `space:${h.round}/${h.space.id}`;
+}
+
+/** Hidden as it was made (in the editor, or put there by the host hidden): before the host shows or hides it. */
+export function startsHidden(h: Hideable): boolean {
+  if (h.kind === 'item') return !!h.el.cover;
+  if (h.kind === 'object') return !!h.el.secret && !neverShown(h.el);
+  return !!h.space.secret;
+}
+
+/** Hidden from viewers now, by the record `reveals` (Session.reveals). What viewers never see always is. */
+export function hiddenIn(reveals: Reveals | undefined, h: Hideable): boolean {
+  if (h.kind === 'object' && neverShown(h.el)) return true;
+  // (A slide item with no cover has no hidden look: it's never hidden, whatever the record says.)
+  if (h.kind === 'item' && !h.el.cover) return false;
+  const v = reveals?.[revealKey(h)];
+  return v === undefined ? startsHidden(h) : !v;
+}
+
+/** Hidden from viewers now (see hiddenIn). */
+export const hiddenNow = (session: Pick<Session, 'reveals'>, h: Hideable): boolean => hiddenIn(session.reveals, h);
+
+/** A slide or stage item is under its cover now. */
+export const itemHidden = (reveals: Reveals | undefined, el: Pick<SlideElement, 'id' | 'cover'>): boolean => hiddenIn(reveals, { kind: 'item', el });
+
+/** The host showed this slide or stage item (by its id, wherever it is now). */
+export const itemShown = (reveals: Reveals | undefined, id: Id): boolean => reveals?.[`item:${id}`] === true;
+
+/** An RPG object of world `world` is hidden from viewers now (or never shown). */
+export const objectHidden = (reveals: Reveals | undefined, world: Id, el: SlideElement): boolean => hiddenIn(reveals, { kind: 'object', world, el });
+
+/** Where a world's objects are seen from: the record, and the world (its objects' keys). */
+export type ObjectSeen = { reveals?: Reveals; world: Id };
+
+/** The record as a world's objects are seen (see ObjectSeen). */
+export const objectSeen = (session: Pick<Session, 'reveals'>, world: Id): ObjectSeen => ({ reveals: session.reveals, world });
+
+/** Where a board round's spaces are seen from: the record, and the round (its spaces' keys). */
+export type SpaceSeen = { reveals?: Reveals; round: Id };
+
+/** The record as a board round's spaces are seen (see SpaceSeen). */
+export const spaceSeen = (session: Pick<Session, 'reveals'>, round: Id): SpaceSeen => ({ reveals: session.reveals, round });
+
+/** A board space viewers see as hidden now (a “?” tile, or blurred). */
+export const spaceHidden = (seen: SpaceSeen, space: Pick<BoardSpace, 'id' | 'secret'> | undefined): boolean =>
+  !!space && hiddenIn(seen.reveals, { kind: 'space', round: seen.round, space });
+
+/** How it looks to viewers while it's hidden: an item's cover ('hidden' is gone), an object's (none: gone), a space's tile. */
+export function hiddenLook(h: Hideable): HiddenLook {
+  if (h.kind === 'item') return h.el.cover?.look === 'hidden' ? 'gone' : (h.el.cover?.look ?? 'gone');
+  if (h.kind === 'object') {
+    const look = h.el.cover?.look;
+    return look === 'card' || look === 'blur' ? look : 'gone';
+  }
+  return 'tile';
+}
+
+/**
+ * One window must not name it (the host panel is on stream): hidden now, not something viewers never see anyway, and
+ * not put there by the host during the show (they made it in front of viewers).
+ */
+export function nameSecret(session: Pick<Session, 'reveals'>, h: Hideable): boolean {
+  if (h.kind === 'object' && (neverShown(h.el) || h.added)) return false;
+  return hiddenNow(session, h);
+}
+
+/**
+ * Show (true) or hide (false) it for viewers, with no step of its own (inside one: an action, a menu's look). An entry
+ * that equals how the thing was made goes, so the record only keeps what the host changed.
+ */
+export function putShown(session: Pick<Session, 'reveals'>, h: Hideable, shown: boolean): void {
+  const key = revealKey(h);
+  // (A slide item never takes false: hiding one mid-show gives it a cover, and its cover is how it was made.)
+  if (shown !== startsHidden(h) || (h.kind === 'item' && !shown)) return forgetShown(session, key);
+  // (Read back after the ??=: a write onto the value it assigned would be lost in play, as addItem says.)
+  session.reveals ??= {};
+  session.reveals[key] = shown;
+}
+
+/** Forget what the record says of `key` (an item taken off the stage). */
+export function forgetShown(session: Pick<Session, 'reveals'>, key: RevealKey): void {
+  if (session.reveals?.[key] === undefined) return;
+  delete session.reveals[key];
+  if (!Object.keys(session.reveals).length) delete session.reveals;
+}
+
+/** Forget what the record says of a board round's spaces that aren't there any more (the game was edited). */
+export function forgetSpaces(session: Pick<Session, 'reveals'>, round: Id, has: (id: Id) => boolean): void {
+  const prefix = `space:${round}/`;
+  for (const k of Object.keys(session.reveals ?? {}) as RevealKey[]) if (k.startsWith(prefix) && !has(k.slice(prefix.length))) forgetShown(session, k);
+}
+
+/** Show (true) or cover again (false) a slide or stage item by its id, with no step of its own (see putShown). */
+export const putItemShown = (session: Pick<Session, 'reveals'>, id: Id, shown: boolean): void =>
+  putShown(session, { kind: 'item', el: { id, cover: { look: 'card' } } }, shown);
+
+/** Show or hide it for viewers as one logged, undoable step, said `text` (and `quiet` for one window, when that differs). */
+export function setShown(session: Session, h: Hideable, shown: boolean, [text, quiet]: [string, string?]): void {
+  logged(session, text, () => putShown(session, h, shown), undefined, quiet);
+}
+
+/**
+ * The 🙈 Hidden here row, in its order (Q shows the next in it): the items with a cover on the slide on stage, then the
+ * stage's own items, hidden or not (the row shows both).
+ */
+export function hiddenRow(slide: Slide | undefined, items: SlideElement[]): Hideable[] {
+  return [...(slide?.elements ?? []), ...items].filter((e) => e.cover).map((el) => ({ kind: 'item', el }));
+}
+
+/** What's in the row that's hidden now. */
+export const hiddenLeft = (session: Pick<Session, 'reveals'>, row: Hideable[]): Hideable[] => row.filter((h) => hiddenNow(session, h));
+
+/** What a hidden thing's row button says: an item's cover label (its own, else its number among what it's on). */
+export function hiddenLabel(h: Hideable, all: Pick<SlideElement, 'id' | 'cover'>[]): string {
+  if (h.kind !== 'item') return '?';
+  if (h.el.cover?.label) return h.el.cover.label;
+  return String(all.filter((e) => e.cover).findIndex((e) => e.id === h.el.id) + 1);
+}
+
+/** The record's own part for one slice of it (toolset's undo): the slide and stage items, a world's objects, a round's spaces. */
+export function revealSlice(key: RevealKey): string {
+  if (key.startsWith('item:')) return 'reveals:items';
+  const [kind, rest] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  return `reveals:${kind}:${rest.slice(0, rest.indexOf('/'))}`;
+}
+
+/** The keys of a slice (see revealSlice) start with this. */
+export function slicePrefix(slice: string): string {
+  if (slice === 'reveals:items') return 'item:';
+  return `${slice.slice('reveals:'.length)}/`;
+}
+
+/** A key the record can hold: `item:<id>`, `object:<world>/<id>` or `space:<round>/<id>`. */
+export const isRevealKey = (k: string): k is RevealKey => /^item:[^/]+$|^(object|space):[^/]+\/[^/]+$/.test(k);

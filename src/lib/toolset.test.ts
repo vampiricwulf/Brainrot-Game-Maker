@@ -13,7 +13,9 @@ import {
   type Session,
   type Shop,
   type StatField,
+  type WorldState,
 } from './model';
+import { putItemShown, putShown, setShown as showIt, type Hideable } from './hidden';
 import { HOST_VIEWER } from './visibility';
 import { tokenCount, wearToken } from './tokens';
 import {
@@ -1886,5 +1888,52 @@ describe('worn gear with no picture on the avatar (wornEmoji)', () => {
     expect(wornEmoji({ wearable: { slot: 'head' } })).toBe('🎩');
     expect(wornEmoji({ symbol: '$', wearable: { slot: 'hand' } })).toBe('🗡');
     expect(wornEmoji({ symbol: 'G', wearable: { slot: 'body' } })).toBe('🛡');
+  });
+});
+
+describe('Undo and the record of what the host showed (Session.reveals, by slice)', () => {
+  const chest = { ...newTextEl('Chest'), id: 'chest', secret: true };
+  const trap: Hideable = { kind: 'space', round: 'r', space: { id: 's1', secret: true } };
+  const box: Hideable = { kind: 'object', world: 'w', el: chest };
+  const world = (): WorldState => ({ positions: {}, parties: [], active: '', knowledge: {}, objects: {}, added: {}, mapShown: false });
+
+  it('a Show step keeps only its own slice, and its Undo puts back only that', () => {
+    const s = newSession(newGame());
+    putItemShown(s, 'a', true);
+    putShown(s, box, true);
+    showIt(s, trap, true, ['Reveal Trap']);
+    expect(Object.keys(JSON.parse(s.actionLog!.at(-1)!.before))).toEqual(['reveals:space:r']);
+    // (Shown meanwhile, with no step of its own: Undo leaves it be.)
+    putItemShown(s, 'b', true);
+    undoAction(s);
+    expect(s.reveals).toEqual({ 'item:a': true, 'item:b': true, 'object:w/chest': true });
+    redoAction(s);
+    expect(s.reveals).toEqual({ 'item:a': true, 'item:b': true, 'object:w/chest': true, 'space:r/s1': true });
+  });
+
+  it('a move’s Undo leaves what was shown alone', () => {
+    const s = newSession(newGame());
+    s.worlds = { w: world() };
+    logged(s, 'Move', () => {
+      s.worlds!.w.positions = { p1: { map: 'm', screen: 'x', x: 0, y: 0 } };
+    });
+    expect(Object.keys(JSON.parse(s.actionLog!.at(-1)!.before))).toEqual(['worlds']);
+    putShown(s, box, true);
+    undoAction(s);
+    expect(s.worlds!.w.positions).toEqual({});
+    expect(s.reveals).toEqual({ 'object:w/chest': true });
+  });
+
+  it('a step under way picks up a slice shown meanwhile: its Undo doesn’t hide it again', () => {
+    const s = newSession(newGame());
+    const done = startStep(s);
+    putItemShown(s, 'a', true);
+    showIt(s, trap, true, ['Reveal Trap']);
+    done('Edit the stage');
+    expect(Object.keys(JSON.parse(s.actionLog!.at(-1)!.before))).toEqual(['reveals:items']);
+    undoAction(s);
+    expect(s.reveals).toEqual({ 'space:r/s1': true });
+    undoAction(s);
+    expect(s.reveals).toBeUndefined();
   });
 });

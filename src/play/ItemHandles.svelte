@@ -11,7 +11,7 @@
   import { getContext, onDestroy, onMount } from 'svelte';
   import type { MediaRole } from '../lib/mediactl.svelte';
   import { bounds, nearestSnap } from '../lib/layers';
-  import { SLIDE_H, SLIDE_W, type SlideElement } from '../lib/model';
+  import { SLIDE_H, SLIDE_W, type Reveals, type SlideElement } from '../lib/model';
   import { STILL_PX } from '../lib/longpress';
   import { clampOnStage, coverLabel, isCovered, itemNoun, movedBy, resizedBy, rotatedTo, toStage } from '../lib/stageitems';
   import { dragEnderIs, endStageDrag, setDragEnder, stageSel, unpick } from './stagepick.svelte';
@@ -20,7 +20,7 @@
     items,
     kind = 'stage',
     role = 'single',
-    uncovered,
+    reveals,
     onstart,
     onuncover,
     onedit,
@@ -32,7 +32,7 @@
     kind?: 'stage' | 'placed';
     /** The window's (as SlideView's): in one window ('single'), the host's stage is the stream. */
     role?: MediaRole;
-    uncovered?: Record<string, true>;
+    reveals?: Reveals;
     /** A drag begins: returns what ends it as one step (its words), or nothing when nothing moved. */
     onstart?: () => (label: string) => void;
     onuncover?: (id: string) => void;
@@ -67,7 +67,7 @@
    * The items with something to press: in one window, not a covered item that's hidden (SlideView leaves it out of the
    * stream, and its outline or picked frame would show where it is). It's uncovered from 🙈 Covered or ✨ Uncover all.
    */
-  const pressable = $derived(role === 'mirror' ? items : items.filter((e) => !(e.cover?.look === 'hidden' && isCovered(e, uncovered))));
+  const pressable = $derived(role === 'mirror' ? items : items.filter((e) => !(e.cover?.look === 'hidden' && isCovered(e, reveals))));
   /** 🔒 Locked where it is: a stage item locked from its menu. (A placed picture is here because it was unlocked in play: its editor lock doesn't hold it.) */
   const stuck = (el: SlideElement) => kind === 'stage' && !!el.locked;
   /**
@@ -78,7 +78,7 @@
     const noun = el.kind === 'text' ? 'Text box' : 'Picture';
     const n = items.filter((e) => e.kind === el.kind).findIndex((e) => e.id === el.id) + 1;
     const where = kind === 'stage' ? 'on the stage' : 'placed in the editor';
-    const cover = isCovered(el, uncovered) ? ` (covered: ${coverLabel(el, among ?? items)})` : '';
+    const cover = isCovered(el, reveals) ? ` (covered: ${coverLabel(el, among ?? items)})` : '';
     return `${noun} ${n} ${where}${cover}`;
   };
   /** Reached with the keys (Tab), not a click: it's picked, so the arrows, Delete, Enter and the menu key act on it. */
@@ -143,7 +143,7 @@
     const xs = [0, SLIDE_W / 2, SLIDE_W];
     const ys = [0, SLIDE_H / 2, SLIDE_H];
     for (const o of among ?? items) {
-      if (o.id === id || (role !== 'mirror' && o.cover?.look === 'hidden' && isCovered(o, uncovered))) continue;
+      if (o.id === id || (role !== 'mirror' && o.cover?.look === 'hidden' && isCovered(o, reveals))) continue;
       const b = bounds(o);
       xs.push(b.x, b.x + b.w / 2, b.x + b.w);
       ys.push(b.y, b.y + b.h / 2, b.y + b.h);
@@ -182,7 +182,7 @@
       start,
       from: stagePoint(e),
       moved: false,
-      covered: isCovered(el, uncovered),
+      covered: isCovered(el, reveals),
       wasPicked,
       pointerId: e.pointerId,
       holder,

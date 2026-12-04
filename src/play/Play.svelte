@@ -339,8 +339,9 @@
   import { dropMenu, isMenuKey, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
   import { longPress } from '../lib/longpress';
-  import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, waysNow } from '../lib/boardgame';
+  import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, unrevealed, waysNow } from '../lib/boardgame';
   import { activeParty, ensureWorld, focusRef, refindPositions } from '../lib/rpg';
+  import { itemShown, spaceSeen } from '../lib/hidden';
   import {
     boardNow,
     isMover,
@@ -1647,7 +1648,7 @@
   // (Its cover covered again: the Rank row on it closes.)
   $effect(() => {
     const id = ranking?.cover;
-    if (id && !session.uncovered?.[id]) untrack(() => (ranking = null));
+    if (id && !itemShown(session.reveals, id)) untrack(() => (ranking = null));
   });
 
   /** 🏅 Rank opens on what's on now (`cover`: a ranked cover just uncovered), or says why it can't. */
@@ -4777,7 +4778,7 @@
   function stageAddItems(at?: StagePoint): StageItem[] {
     if (!momentKey) return [];
     const off = addingOff ? { disabled: true, hint: addingOff } : {};
-    const left = coveredNow(slideNow, itemsNow, session.uncovered).length;
+    const left = coveredNow(slideNow, itemsNow, session.reveals).length;
     const any = coverablesNow(slideNow, itemsNow).length;
     return [
       { id: 'addtext', label: at ? '🔤 Text here…' : '🔤 Add text…', ...off, onclick: () => askText(at) },
@@ -4904,7 +4905,7 @@
     const el = findItem(session, id)?.el;
     if (!el || !momentKey) return;
     stageSel.id = id;
-    if (!dual && isCovered(el, session.uncovered)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
+    if (!dual && isCovered(el, session.reveals)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
     if (el.kind === 'text') {
       hideControls = false;
       itemAsk = { what: 'words', id };
@@ -4920,7 +4921,7 @@
   function openItemsEdit(id?: string, image = false): void {
     const key = id ? findItem(session, id)?.key : momentKey;
     if (!key) return;
-    if (!image && !dual && (session.stageItems?.[key] ?? []).some((x) => isCovered(x, session.uncovered)))
+    if (!image && !dual && (session.stageItems?.[key] ?? []).some((x) => isCovered(x, session.reveals)))
       return void toast('Uncover them first: in one window, viewers see the editor and everything in it', 4000);
     itemsEdit = { key, id, image };
   }
@@ -4997,7 +4998,7 @@
     const key = momentKey;
     const el = key ? placedAt(game, key, id)?.el : undefined;
     if (!key || !el) return;
-    if (!dual && isCovered(el, session.uncovered)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
+    if (!dual && isCovered(el, session.reveals)) return void toast('Uncover it first: in one window, viewers see what you edit', 4000);
     itemsEdit = { key, id, image: true, placed: true };
   }
 
@@ -5641,7 +5642,7 @@
         // Its own lines first, then the moment's menu (↶ Undo · ↷ Redo, ⬛ Be right back), as a placed picture's do.
         return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
           // (One window: on stream, so a secret space not revealed yet is “? (secret)”, as in its toasts.)
-          { heading: spaceSaid(bs, sp, !dual) },
+          { heading: spaceSaid(spaceSeen(session, round.id), sp, !dual) },
           { label: '🗂 Open its card', onclick: () => ((hideControls = false), (bgSpace = sp.id)) },
           // (✎ Edit board at it. In one window a secret one not revealed yet keeps its name behind 🫣 Peek in the panel.)
           {
@@ -5661,8 +5662,8 @@
           },
           {
             label: '👁 Reveal this space',
-            disabled: !sp.secret || !!bs.revealed?.includes(sp.id),
-            onclick: () => revealSpace(session, bs, sp),
+            disabled: !unrevealed(spaceSeen(session, round.id), sp),
+            onclick: () => revealSpace(session, round, sp),
           },
         ]);
       }

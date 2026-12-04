@@ -354,11 +354,11 @@ describe('editing a board during play: one window', () => {
     expect(session.actionLog!.at(-1)!.quiet).toBeUndefined();
     expect(log()).toEqual(['Connected Space 2 → Space 9', 'Connected Space 2 → Space 9']);
     // Revealed: its name both ways.
-    bs.revealed = [trap.id];
+    session.reveals = { [`space:${round.id}/${trap.id}`]: true };
     editConnect(game, session, trap.id, id('Space 9'));
     expect(log()).toEqual(['Connected Trap door → Space 9', 'Connected Trap door → Space 9']);
     // Deleted with Ann on it, unrevealed again: the quiet text (a single window's toast too) doesn't name it.
-    bs.revealed = [];
+    delete session.reveals;
     bs.positions.a = { space: trap.id };
     editDelete(game, session, trap.id, true);
     expect(log()).toEqual(['Deleted space “Trap door” (Ann moved to Space 4)', 'Deleted space “? (secret)” (Ann moved to Space 4)']);

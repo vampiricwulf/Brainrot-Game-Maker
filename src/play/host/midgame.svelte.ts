@@ -14,6 +14,7 @@ import { step } from '../../lib/history.svelte';
 import { fixedPlayers, playerFixes, type RosterRow } from '../roster';
 import { regroupAll, rpgNow } from '../rpg/hostops';
 import { currentPlayer, waysOn } from '../../lib/boardgame';
+import { spaceSeen } from '../../lib/hidden';
 import { boardNow, moveNow, moverUp, offBoard, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
 import { boardEdit, editDeleteAll, editDisconnect, editIdle, editPicked, setEditing } from '../boardgame/boardedit.svelte';
 import type { Game, Player, Session } from '../../lib/model';
@@ -267,7 +268,7 @@ export function createMidgame(host: MidgameHost) {
         if (selected.length) return false;
         hint(
           ways.length
-            ? stepWaysHint(round, bs, ways, dual)
+            ? stepWaysHint(round, spaceSeen(session, round.id), ways, dual)
             : at
               ? 'No way on from here: N for the next turn'
               : `${playerName(session, id ?? '')} isn’t on the board: N for the next turn`,

@@ -925,7 +925,9 @@ describe('round navigation', () => {
     const [el] = session.stageItems!.board;
     expect(session.stageItems!.board).toHaveLength(1);
     expect(el).toMatchObject({ id: 'a', x: 0, y: 5, cover: { look: 'card' } });
-    expect(session.uncovered).toEqual({ a: true });
+    // (Uncovered items are the record's now: Session.reveals.)
+    expect(session.uncovered).toBeUndefined();
+    expect(session.reveals).toEqual({ 'item:a': true });
     expect(session.looseEls).toBeUndefined();
     expect(session.liveSlides).toBeUndefined();
     session.liveSlides = ['a', 'a', 3 as unknown as string, 'b'];

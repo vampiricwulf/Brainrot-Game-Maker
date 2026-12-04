@@ -8,7 +8,7 @@
   import { imageFallback, cssUrl, embedName, linkHost } from '../links';
   import { mediaUrls } from '../media.svelte';
   import type { MediaRole } from '../mediactl.svelte';
-  import type { Slide, SlideElement } from '../model';
+  import type { Reveals, Slide, SlideElement } from '../model';
   import TextBox from './TextBox.svelte';
   import ShapeView from './ShapeView.svelte';
   import MediaPlayer from './MediaPlayer.svelte';
@@ -25,7 +25,7 @@
     placeholder,
     onfit,
     card = false,
-    uncovered,
+    reveals,
     onuncover,
   }: {
     slide: Slide;
@@ -38,8 +38,8 @@
     onfit?: (id: string, r: FitResult) => void;
     /** A 🤫 card's (the card editors'): a YouTube video's Sound only isn't used there, as phones show the video. */
     card?: boolean;
-    /** Play: the covered items the host has uncovered (session.uncovered); the rest show as their cover to viewers. */
-    uncovered?: Record<string, true>;
+    /** Play: what the host showed (Session.reveals, hidden.ts): covered items not shown show as their cover to viewers. */
+    reveals?: Reveals;
     /** Play, the host's window: a click on a covered item uncovers it (and does nothing else). */
     onuncover?: (id: string) => void;
   } = $props();
@@ -49,7 +49,7 @@
   // Secret objects and hotspots are the host's alone: viewers (and OBS) never get them drawn at all.
   // (A covered item hidden outright is the same to viewers until it's uncovered.)
   const hiddenFromViewers = (el: SlideElement) =>
-    el.secret || (el.kind === 'shape' && el.hotspot) || (mode === 'play' && el.cover?.look === 'hidden' && isCovered(el, uncovered));
+    el.secret || (el.kind === 'shape' && el.hotspot) || (mode === 'play' && el.cover?.look === 'hidden' && isCovered(el, reveals));
   const sorted = $derived([...slide.elements].filter((e) => hostSees || !hiddenFromViewers(e)).sort((a, b) => a.zIndex - b.zIndex));
   const mainText = $derived(slide.elements.find((e) => e.kind === 'text')?.id);
   const bgImage = $derived(slide.background.image ? mediaUrls[slide.background.image] : undefined);
@@ -140,7 +140,7 @@
     {@const entrance = mode === 'play' ? el.entrance : undefined}
     {@const typed = entrance?.type === 'typewriter' && el.kind === 'text'}
     {@const anim = typed ? undefined : entrance}
-    {@const covered = mode === 'play' && isCovered(el, uncovered)}
+    {@const covered = mode === 'play' && isCovered(el, reveals)}
     <div
       class="el {anim ? `anim anim-${anim.type}` : ''}"
       class:secret={el.secret}

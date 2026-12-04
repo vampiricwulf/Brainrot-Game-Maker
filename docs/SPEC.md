@@ -262,7 +262,13 @@ Session {
                                     //   by the moment they're on (stageitems.ts stageMoment: the board, a clue's question
                                     //   slide or answer, a Final's step, a slides round's slide, the end…); '*' (STAGE_EVERY):
                                     //   on every screen. Never written into the game's slides.
-  uncovered?: Record<elementId, true>,  // covered items the host uncovered (a slide's, or one put on the stage)
+  reveals?: Partial<Record<RevealKey, boolean>>,  // what the host showed (true) or hid (false) this show, of what viewers can
+                                    //   be kept from seeing: `item:<id>` a covered slide or stage item, `object:<world>/<id>`
+                                    //   an RPG object, `space:<round>/<id>` a board space. An entry that equals how the thing
+                                    //   was made goes; an item never takes false (its cover is how it was made). Read and
+                                    //   written only through hidden.ts (hidden.guard.test.ts fails on any other reader).
+                                    //   A show saved before it (`uncovered`, an object override's `shown`, a board's
+                                    //   `revealed`) is moved into it when resumed, its Undo and Redo steps too.
   looseEls?: Record<elementId, true>,   // pictures placed in the editor (a slide's, the board's 🖼️ Board images) the
                                     //   host unlocked in play: they drag and resize as the stage's own items do
   liveSlides?: string[]             // the slides (and boards' pictures) changed in play, by their moment's key: the
@@ -1494,7 +1500,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   nothing else); it comes out with a quick turn. One the host put on the stage is picked by a first click (to move it,
   still covered) and uncovered by a click on it picked, unless that's half of a double-click (which edits it, still
   covered). A hidden item has nothing to click in one window (a slide's, one put on the stage, an unlocked placed
-  picture: no outline on hover, no picked frame): it's uncovered from the row below or ✨ Uncover all. Uncovering is the session's (`Session.uncovered`), each one an undo step ("Uncover an
+  picture: no outline on hover, no picked frame): it's uncovered from the row below or ✨ Uncover all. Uncovering is the session's (`Session.reveals`, hidden.ts), each one an undo step ("Uncover an
   item", "Uncover 3 items", "Cover an item again"). **The host panel's 🙈 Covered row** (`host/CoverRow.svelte`, under
   the media row, only while something on stage has a cover) has a button for each, by its card's words (never what's
   under it): one press uncovers it (it then shows 👁, faded), another covers it again; then **✨ Uncover all**, or
@@ -1970,8 +1976,10 @@ there.
   cover is "a covered picture", "a covered text box" in all of them. A picture placed in the editor (§6.2) has its
   own: Unlock a picture to move it, Lock a picture where it is, Move / Resize / Turn a picture, Bring a picture to the
   front, Send a picture to the back, Cover a picture, Take a picture's cover off, Take a picture off the slide (the
-  board). Their undo puts back `Session.stageItems`, `Session.uncovered` and `Session.looseEls`, and the slides kept
-  under `Session.liveSlides` (toolset.ts `PARTS`).
+  board). Their undo puts back `Session.stageItems` and `Session.looseEls`, and the slides kept
+  under `Session.liveSlides` (toolset.ts `PARTS`). What was shown is kept by slice (`Session.reveals`: the slide and
+  stage items, each world's objects, each board round's spaces): a step that shows or hides one thing keeps only its
+  own slice, so its Undo puts back only that, and a move's Undo (the world's part) never hides again what was shown.
 - Session state (scores, used tiles, round, log) is autosaved to IndexedDB after every change for **crash recovery**.
   The countdown goes with it (`SavedPlay.timer`, written again as the page goes away while it runs): resuming brings it
   back with the time it had left then, paused when the game comes back covered (⬛ Be right back, or the cover card a reload in

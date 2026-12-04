@@ -1,3 +1,4 @@
+import { objectSeen } from '../../lib/hidden';
 import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
 import {
@@ -297,9 +298,11 @@ describe('objects and token piles on the RPG stage', () => {
     ]);
     for (const i of items) if ('onclick' in i) i.onclick();
     expect(said).toEqual(['open', 'Removed Potion · Ctrl+Z brings it back']);
-    expect(st.objects[potion.id]).toEqual({ shown: false, taken: true });
+    expect(st.objects[potion.id]).toEqual({ taken: true });
+    expect(session.reveals).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
     undoAction(session, game);
-    expect(Object.values(session.worlds!)[0].objects[potion.id]).toEqual({ shown: false });
+    expect(Object.values(session.worlds!)[0].objects[potion.id]).toBeUndefined();
+    expect(session.reveals).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
     expect(removeObject(game, session, 'nothing')).toBeNull();
   });
 
@@ -420,13 +423,13 @@ describe('objects and token piles on the RPG stage', () => {
       role: { class: 'hazard' as const, actions: [{ id: 'h', do: 'stat' as const, field: 'hp', op: 'add' as const, amount: -1, who: 'all' as const }] },
     };
     screen.slide.elements.push(trap);
-    expect(nameSecret(st, screen, trap)).toBe(true);
+    expect(nameSecret(objectSeen(session, game.worlds![0].id), st, screen, trap)).toBe(true);
     expect(objectSay(trap, true, (n) => `${n}: Zone`)).toEqual(['Trap: Zone', 'A hidden object: Zone']);
     expect(objectSay(trap, false, (n) => `${n}: Zone`)).toEqual(['Trap: Zone', undefined]);
     // What the host made during the show keeps its name (it was made in front of viewers).
     const drawn = { ...newShapeEl('rect'), name: 'Drawing', secret: true };
     addLive(game, session, drawn, 'Add a drawing');
-    expect(nameSecret(st, screen, drawn)).toBe(false);
+    expect(nameSecret(objectSeen(session, game.worlds![0].id), st, screen, drawn)).toBe(false);
     objectActs(game, session, trap.id, { live: newLive(), selected: [] }, null)[0].run();
     expect([stepText(session.actionLog!.at(-1)!, false), stepText(session.actionLog!.at(-1)!, true)]).toEqual([
       'Trap: HP −1 (Ann, Bob & Cat)',
@@ -434,7 +437,7 @@ describe('objects and token piles on the RPG stage', () => {
     ]);
     setObjectShown(game, session, trap.id, true);
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Reveal a hidden object');
-    expect(st.objects[trap.id]?.shown).toBe(true);
+    expect(session.reveals?.[`object:${game.worlds![0].id}/${trap.id}`]).toBe(true);
     // Hidden again: it was seen when hidden, so that step may name it.
     setObjectShown(game, session, trap.id, false);
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Hide Trap');
@@ -473,7 +476,7 @@ describe('objects and token piles on the RPG stage', () => {
       },
     };
     screen.slide.elements.push(idol, boss, lever);
-    expect([...hiddenNames(st, screen).values()]).toEqual(['🙈 Hidden object 1']);
+    expect([...hiddenNames(st, screen, objectSeen(session, game.worlds![0].id)).values()]).toEqual(['🙈 Hidden object 1']);
     const run = { live: newLive(), selected: [] };
     // Two windows (viewers don't see the panel): named, as before.
     expect(objectActs(game, session, lever.id, run, null).map((a) => a.label)).toEqual([
@@ -487,12 +490,12 @@ describe('objects and token piles on the RPG stage', () => {
     const menu = objectMenu(game, session, lever.id, { run, oneWindow: true, open: () => {}, removed: () => {} });
     expect(lines(menu).slice(0, 4)).toEqual(['Lever', 'Reveal 🙈 Hidden object 1 (Start)', 'Reveal a hidden object (Start)', '▶ Run all']);
     expect(acts[0].run().text).toBe('Lever: Reveal a hidden object (Start)');
-    expect(st.objects[idol.id]?.shown).toBe(true);
+    expect(session.reveals?.[`object:${game.worlds![0].id}/${idol.id}`]).toBe(true);
     const step = session.actionLog!.at(-1)!;
     expect([stepText(step, false), stepText(step, true)]).toEqual(['Lever: Reveal Golden Idol (Start)', 'Lever: Reveal a hidden object (Start)']);
     // Hidden again with Ctrl+Z: Redo never names it in one window either.
     undoAction(session);
-    expect(session.worlds![game.worlds![0].id].objects[idol.id]?.shown).toBeFalsy();
+    expect(session.reveals?.[`object:${game.worlds![0].id}/${idol.id}`]).toBeUndefined();
     expect(stepText(session.actionRedo!.at(-1)!, true)).toBe('Lever: Reveal a hidden object (Start)');
     // ▶ Run all: one step, quiet for both.
     objectActs(game, session, lever.id, run, null, true)[2].run();
@@ -769,7 +772,7 @@ describe('dragging a selection together on the RPG stage', () => {
     const sword = { ...newShapeEl('rect'), name: 'Sword', x: 400, y: 300 };
     addLive(game, session, chest, 'Chest');
     addLive(game, session, sword, 'Sword');
-    st.objects[sword.id] = { shown: true };
+    session.reveals = { [`object:${game.worlds![0].id}/${sword.id}`]: true };
     expect(moveGroup(game, session, { p0: { x: 300, y: 600 } }, { [chest.id]: { x: 900, y: 300 }, [sword.id]: { x: 500, y: 300 } })).toBe(
       'Move Ann, Chest & Sword',
     );
@@ -802,7 +805,7 @@ describe('dragging a selection together on the RPG stage', () => {
     // The secret ones are numbered; what viewers never see anyway, or the host added during the show, keeps its name.
     const ring = { ...newShapeEl('rect'), name: 'Ring', secret: true, role: { class: 'item' as const } };
     screen.slide.elements.push(ring);
-    expect([...hiddenNames(st, screen).entries()]).toEqual([[ring.id, '🙈 Hidden object 1']]);
+    expect([...hiddenNames(st, screen, objectSeen(session, game.worlds![0].id)).entries()]).toEqual([[ring.id, '🙈 Hidden object 1']]);
     const heading = (oneWindow: boolean) =>
       objectMenu(game, session, ring.id, { open: () => {}, removed: () => {}, oneWindow, alias: '🙈 Hidden object 1' })[0];
     expect([heading(false), heading(true)]).toEqual([{ heading: 'Ring' }, { heading: '🙈 Hidden object 1' }]);

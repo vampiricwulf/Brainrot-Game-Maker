@@ -26,7 +26,8 @@ import { layerLabel } from './layerlabel';
 import { actionProblem, objectsWhere } from './refs';
 import { applyScore, nameList } from './session';
 import { whosUp } from './picker';
-import { activeParty, moveTo, override, partyOn } from './rpg';
+import { activeParty, moveTo, objectIn, partyOn } from './rpg';
+import { putShown, spaceSeen, type SpaceSeen } from './hidden';
 import { addStat, clampStat, logged, setStat, statFields, statValue, holderName, uniqueHolder } from './toolset';
 import { floored, hurts, type ScoreSource } from './rules';
 import { authored, baseGame, HOST_VIEWER, liveGame, PANEL_VIEWER, STAGE_VIEWER, statSeenBy, statWords } from './visibility';
@@ -232,10 +233,10 @@ const cueLabel = (key: CueKey): string => CUES.find(([k]) => k === key)?.[1] ?? 
 /**
  * A one-line description for buttons and the log ("HP −1", "Potion +2"). `on`: where its button is (cardFor); `teams`:
  * each player is a team (the built-in wheel is "Pick a team"); `secretIn`: one window, the board's state, so a Send to a
- * secret space not revealed yet in it says “? (secret)”. `hush` (one window's words, as with `secretIn`): a 🔒 token's
+ * secret space hidden now in it says “? (secret)”. `hush` (one window's words, as with `secretIn`): a 🔒 token's
  * change is “a token changed” (statWords).
  */
-export function describeAction(game: Game, a: Action, on?: ActionOn, teams = false, secretIn?: BoardGameState, hush = !!secretIn): string {
+export function describeAction(game: Game, a: Action, on?: ActionOn, teams = false, secretIn?: SpaceSeen, hush = !!secretIn): string {
   switch (a.do) {
     case 'stat': {
       // (One window: a host-only token is "a token changed", no name and no number.)
@@ -459,15 +460,15 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       const st = ctx.st;
       const world = ctx.world;
       const [t, q] = step(` (${who ? names(ctx, who) : 'party'})`);
-      logged(session, t, () => moveTo(game, st, world, a.to, { players: who }), undefined, q || undefined);
+      logged(session, t, () => moveTo(game, st, world, a.to, { players: who, reveals: session.reveals }), undefined, q || undefined);
       return said;
     }
     case 'reveal':
     case 'hide': {
-      if (!ctx.st || !a.object) return 'Nothing to reveal';
-      const st = ctx.st;
-      const id = a.object;
-      logged(session, text, () => (override(st, id).shown = a.do === 'reveal'), undefined, quiet);
+      const found = ctx.world && a.object ? objectIn(ctx.world, ctx.st, a.object) : null;
+      if (!ctx.world || !found) return 'Nothing to reveal';
+      const it = { kind: 'object' as const, world: ctx.world.id, el: found.el };
+      logged(session, text, () => putShown(session, it, a.do === 'reveal'), undefined, quiet);
       return said;
     }
     case 'shop':
@@ -503,7 +504,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         session,
         t,
         () => {
-          if (a.do === 'steps') moved = moveEach(board, bs, who, Math.round(a.steps) || 0, !!ctx.hide);
+          if (a.do === 'steps') moved = moveEach(board, bs, who, Math.round(a.steps) || 0, !!ctx.hide, spaceSeen(session, board.id));
           else if (a.do === 'skip') skipTurns(bs, who, a.turns ?? 1);
           else bs.again = who[0];
         },
@@ -536,7 +537,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
  * mover's landing buttons, Roll again) stays the mover's, now made if they moved too. Returns what to tell the host
  * (`hide`: one window, “? (secret)” for a secret space not revealed yet).
  */
-function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], steps: number, hide: boolean): string {
+function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], steps: number, hide: boolean, seen: SpaceSeen): string {
   const before = bs.last;
   // The mover's buttons from this turn (the spaces passed, and the one landed on: landing counts as passing) stay offered
   // after a "Back 3" from there, so a Start bonus passed on the way isn't lost by pressing that first.
@@ -545,7 +546,7 @@ function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], step
   let fork = bs.fork && !who.includes(bs.fork.playerId) ? bs.fork : undefined;
   const lastOf: Record<string, BoardGameState['last']> = {};
   const said = who.map((id) => {
-    const line = movePlayer(board, bs, id, steps, undefined, hide);
+    const line = movePlayer(board, bs, id, steps, undefined, hide, seen);
     if (bs.last && id === before?.playerId && kept.length) bs.last = { ...bs.last, passed: [...new Set([...kept, ...bs.last.passed])] };
     lastOf[id] = bs.last;
     fork ??= bs.fork;

@@ -6,14 +6,15 @@
 <script lang="ts">
   import { textOn } from '../colors';
   import { mediaUrls } from '../media.svelte';
-  import type { BoardGameRound, BoardSpace } from '../model';
+  import type { BoardGameRound, BoardSpace, Reveals } from '../model';
   import { SLIDE_H, SLIDE_W } from '../model';
   import { nameShown } from '../boardgame';
+  import { spaceHidden } from '../hidden';
 
   let {
     round,
     audience = false,
-    revealed = [],
+    reveals,
     selected = [],
     marked = [],
     lit = null,
@@ -25,7 +26,8 @@
     round: BoardGameRound;
     /** Viewers: secret spaces show as "?" and host notes never show. */
     audience?: boolean;
-    revealed?: string[];
+    /** Play: what the host showed or hid (Session.reveals, hidden.ts). */
+    reveals?: Reveals;
     /** Editor: the selected spaces. */
     selected?: readonly string[];
     /** Play, the host's copy: the spaces the host can pick to move on to (a fork's ways), outlined. */
@@ -46,7 +48,7 @@
   } = $props();
 
   const R = 58;
-  const hidden = (s: BoardSpace) => audience && !!s.secret && !revealed.includes(s.id);
+  const hidden = (s: BoardSpace) => audience && spaceHidden({ reveals, round: round.id }, s);
   const byId = $derived(new Map(round.spaces.map((s) => [s.id, s])));
 
   /** Whether a space's name shows under it here (viewers: when ticked; the host editing: always). */

@@ -13,6 +13,8 @@ import {
   type Game,
   type OpenClue,
   type PartnerState,
+  type RevealKey,
+  type Reveals,
   ROUND_RULES,
   type Round,
   type RoundRules,
@@ -27,6 +29,7 @@ import {
   type WorldMap,
 } from './model';
 import { slideHolder } from './stageitems';
+import { revealSlice, slicePrefix } from './hidden';
 import { wireId } from './sentcards';
 import { gainParts } from './gains';
 import type { UndoStep } from './timeline';
@@ -1025,21 +1028,7 @@ export function sell(game: Game, session: Session, shop: Shop, playerId: string,
 // ---------- Action log (undo for everything that isn't score) ----------
 
 /** The parts of a session the action log can put back (madeUp, a list: none is []). */
-const PARTS = [
-  'stats',
-  'keptGains',
-  'droppedGains',
-  'cutGains',
-  'worn',
-  'madeUp',
-  'shown',
-  'worlds',
-  'boardgames',
-  'stock',
-  'stageItems',
-  'uncovered',
-  'looseEls',
-] as const;
+const PARTS = ['stats', 'keptGains', 'droppedGains', 'cutGains', 'worn', 'madeUp', 'shown', 'worlds', 'boardgames', 'stock', 'stageItems', 'looseEls'] as const;
 
 /**
  * The game was edited and play goes on with the edits ("Resume with my edits"): the steps forget the boards, screens and
@@ -1140,6 +1129,9 @@ function capture(session: Session, game?: Game): Record<string, string> {
   for (const r of game?.rounds ?? []) if (r.mode === 'boardgame') out[`board:${r.id}`] = JSON.stringify({ spaces: r.spaces, start: r.start ?? null });
   // Slides (and boards' pictures) the host changed during play: each one's items.
   if (game) for (const k of session.liveSlides ?? []) out[`slide:${k}`] = JSON.stringify(slideHolder(game, k)?.get() ?? null);
+  // What the host showed or hid (Session.reveals), slice by slice: the items, each world's objects, each board's
+  // spaces. A step that shows one thing keeps only its own slice, and a move's Undo (worlds) never touches them.
+  for (const [k, v] of Object.entries(revealSlices(session.reveals))) out[k] = JSON.stringify(v);
   return out;
 }
 
@@ -1173,6 +1165,7 @@ function restore(session: Session, json: string, game?: Game): void {
     else if (k.startsWith('map:') || k.startsWith('screen:')) putBack(game, k, v as WorldMap | Screen | null);
     else if (k.startsWith('board:')) putBoard(game, k.slice(6), v as { spaces: BoardSpace[]; start: string | null } | null);
     else if (k.startsWith('slide:') && game && Array.isArray(v)) slideHolder(game, k.slice(6))?.set(v as SlideElement[]);
+    else if (k.startsWith('reveals:')) putSlice(session, k, v);
   }
   // Viewers keep following the party they were (switched outside any step) while it's still there, and with one party
   // left there's no split view.
@@ -1274,6 +1267,23 @@ function putBack(game: Game | undefined, key: string, v: Pick<WorldMap, 'cols' |
   if (v && i >= 0) map.screens[i] = v as Screen;
   else if (v) map.screens.push(v as Screen);
   else if (i >= 0) map.screens.splice(i, 1);
+}
+
+/** Session.reveals by its slices (see capture): `reveals:items`, `reveals:object:<world>`, `reveals:space:<round>`. */
+function revealSlices(reveals: Reveals | undefined): Record<string, Reveals> {
+  const out: Record<string, Reveals> = {};
+  for (const [k, v] of Object.entries(reveals ?? {}) as [RevealKey, boolean][]) (out[revealSlice(k)] ??= {})[k] = v;
+  return out;
+}
+
+/** One slice of Session.reveals as it was (null or {}: nothing in it); the rest of the record is left as it is. */
+function putSlice(session: Session, slice: string, v: unknown): void {
+  const prefix = slicePrefix(slice);
+  const rest = Object.fromEntries(Object.entries(session.reveals ?? {}).filter(([k]) => !k.startsWith(prefix)));
+  const put = v && typeof v === 'object' ? Object.entries(v as Record<string, unknown>).filter(([k, x]) => k.startsWith(prefix) && typeof x === 'boolean') : [];
+  const next = { ...rest, ...Object.fromEntries(put) } as Reveals;
+  if (Object.keys(next).length) session.reveals = next;
+  else delete session.reveals;
 }
 
 /** A board-game board as it was (its spaces and Start). */

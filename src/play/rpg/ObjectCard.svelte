@@ -8,6 +8,7 @@
   import type { RunContext } from '../../lib/actions';
   import type { ObjectClass, Screen, SlideElement, World, WorldState } from '../../lib/model';
   import { audienceSees, classLabel, neverShown, OBJECT_CLASSES, override } from '../../lib/rpg';
+  import { objectSeen } from '../../lib/hidden';
   import { logged, statFields, statNumber } from '../../lib/toolset';
   import { liveGame, panelViewer, statSeenBy } from '../../lib/visibility';
   import InlineAsk from '../host/InlineAsk.svelte';
@@ -45,9 +46,11 @@
   const { game, session } = $derived(ctx);
   const o = $derived(st.objects[el.id]);
   const role = $derived(el.role);
-  const seen = $derived(audienceSees(el, o));
+  /** How its world's objects are seen now (what the host showed: Session.reveals, hidden.ts). */
+  const from = $derived(objectSeen(session, world.id));
+  const seen = $derived(audienceSees(from, el, o));
   /** Its name is a secret in one window (a step about it says “a hidden object” there: objectSay). */
-  const secretName = $derived(nameSecret(st, screen, el));
+  const secretName = $derived(nameSecret(from, st, screen, el));
   // Who the buttons apply to: the players picked on this card, else the host's selected players, else everyone here.
   let chosen = $state<string[] | null>(null);
   const here = $derived(session.players.filter((p) => st.positions[p.id]?.screen === screen.id).map((p) => p.id));

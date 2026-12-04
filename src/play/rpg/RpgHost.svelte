@@ -81,6 +81,7 @@
   import { dropHover } from '../dragdrop.svelte';
   import { editScreen, screenEdit } from './screenedit.svelte';
   import { RememberedFold } from '../../lib/fold.svelte';
+  import { objectSeen } from '../../lib/hidden';
 
   let {
     game,
@@ -155,9 +156,11 @@
     offerCard: offerIn(session),
   });
   const obj = $derived(object ? objectAt(game, session, object) : null);
-  const objects = $derived(here && st ? screenElements(st, here.screen, false).filter((e) => e.role || e.name) : []);
+  /** How the world's objects are seen now (what the host showed: Session.reveals, hidden.ts). */
+  const seen = $derived(objectSeen(session, world?.id ?? ''));
+  const objects = $derived(here && st ? screenElements(st, here.screen, false, seen).filter((e) => e.role || e.name) : []);
   /** One window (viewers see this panel): what it calls the secret objects here, never their names ("🙈 Hidden object 1"). */
-  const aliases = $derived(here && st && !dual ? hiddenNames(st, here.screen) : new Map<string, string>());
+  const aliases = $derived(here && st && !dual ? hiddenNames(st, here.screen, seen) : new Map<string, string>());
   const last = $derived(lastAction(session, session.currentRound));
   /** A screen picked on the host map, waiting for "Move here". */
   let picked = $state<ScreenRef | null>(null);
@@ -385,7 +388,7 @@
     const s = st;
     const w = world;
     const name = pickedFound?.screen.name;
-    logged(session, `${label ?? party?.name ?? 'Party'} to ${name}`, () => moveTo(game, s, w, to, { players: who }));
+    logged(session, `${label ?? party?.name ?? 'Party'} to ${name}`, () => moveTo(game, s, w, to, { players: who, reveals: session.reveals }));
     // (Screen readers hear where they are now, as after a step. Only selected players: the objects selected stay.)
     if (name) announce(`${label ?? party?.name ?? 'Party'} moved to ${name}`);
     const stays = who ? staysWords(game, session, selectedObjects, !dual) : '';
@@ -648,7 +651,7 @@
                 {st}
                 {ctx}
                 {dual}
-                alias={dual ? undefined : hiddenNames(st, obj.screen).get(obj.el.id)}
+                alias={dual ? undefined : hiddenNames(st, obj.screen, seen).get(obj.el.id)}
                 onclose={() => (object = null)}
                 onedit={() => editObject(obj.screen)}
                 onkeep={app.playerOnly ? undefined : () => keep({ map: obj.map.id, screen: obj.screen.id })}
@@ -843,7 +846,7 @@
     <DrawPad title="Draw on {scr.name}" oninsert={insertDrawing} oncancel={() => (drawpad = false)}>
       {#snippet backdrop()}
         <Stage>
-          <SlideView slide={{ ...screenSlide(st, scr), elements: screenElements(st, scr, false) }} mode="edit" fallbackBg="#2f6b3a" />
+          <SlideView slide={{ ...screenSlide(st, scr), elements: screenElements(st, scr, false, seen) }} mode="edit" fallbackBg="#2f6b3a" />
           <!-- The players where they stand, so a drawing can go over or around them. -->
           {#each session.players.filter((pl) => st.positions[pl.id]?.screen === scr.id && !st.positions[pl.id]?.hidden) as pl (pl.id)}
             {@const pos = st.positions[pl.id]}

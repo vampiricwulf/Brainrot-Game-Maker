@@ -73,12 +73,20 @@ export interface ElementBase {
   secret?: boolean;
   /**
    * Covered until the host uncovers it in play (a click on it, or its menu): viewers see a numbered card, a heavy blur, or
-   * nothing in its place, the host's copy (two windows) sees it faded. What's uncovered is the session's (uncovered).
+   * nothing in its place, the host's copy (two windows) sees it faded. What's uncovered is the session's (Session.reveals).
    */
   cover?: Cover;
   /** Never shown on stream. */
   hostNotes?: string;
 }
+
+/**
+ * A thing in Session.reveals (hidden.ts): a slide or stage item by its id, an RPG object by its world and id, a board
+ * space by its round and id.
+ */
+export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}`;
+/** What the host showed (true) or hid (false) this show, by RevealKey. */
+export type Reveals = Partial<Record<RevealKey, boolean>>;
 
 /** How a covered item looks to viewers until it's uncovered: a card (its number or label), blurred, or not there at all. */
 export type CoverLook = 'card' | 'blur' | 'hidden';
@@ -1549,7 +1557,13 @@ export interface Session {
    * stageMoment: the board, a clue's question slide or answer, a Final's step…; STAGE_EVERY: on every one).
    */
   stageItems?: Record<string, SlideElement[]>;
-  /** Covered items (a slide's, or one put on the stage) the host uncovered, by item id. */
+  /**
+   * What the host showed or hid this show, of things viewers can be kept from seeing (hidden.ts: slide and stage items
+   * under a cover, RPG objects, board spaces). true: shown, false: hidden. An entry that equals how the thing was made
+   * is deleted. Read only through hidden.ts.
+   */
+  reveals?: Reveals;
+  /** legacy: migrateSession only (Covered items the host uncovered, by item id: reveals' `item:` entries now). */
   uncovered?: Record<Id, true>;
   /**
    * Pictures placed in the editor (a slide's, a board's 🖼️ Board images) the host unlocked during the game: they drag and
@@ -1957,7 +1971,7 @@ export interface ObjectOverride {
   taken?: boolean;
   /** A pile of tokens partly picked up (the rest didn't fit under the player's max): what's left of it. */
   amount?: number;
-  /** Revealed (true) or hidden (false) from the audience, overriding `secret`. */
+  /** legacy: migrateSession only (Revealed or hidden from the audience: Session.reveals' `object:` entries now). */
   shown?: boolean;
   x?: number;
   y?: number;
@@ -3577,7 +3591,7 @@ export interface BoardGameState {
   turns?: number;
   /** The zone on screen instead of the board (null: the board). */
   zoneShown?: Id | null;
-  /** Secret spaces the host revealed. */
+  /** legacy: migrateSession only (Secret spaces the host revealed: Session.reveals' `space:` entries now). */
   revealed?: Id[];
   /** Turns each player still has to miss (⏭ Skip next turn). */
   skips?: Record<Id, number>;

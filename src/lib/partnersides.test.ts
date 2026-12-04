@@ -342,9 +342,9 @@ describe('covered text stays off phones and screen readers', () => {
   it('until it’s uncovered', () => {
     const slide = { background: {}, elements: [newTextEl('Seen'), { ...newTextEl('Secret'), y: 600, cover: { look: 'card' as const } }] };
     expect(questionText(slide)).toBe('Seen');
-    expect(questionText(slide, { [slide.elements[1].id]: true })).toBe('Seen\nSecret');
+    expect(questionText(slide, { [`item:${slide.elements[1].id}`]: true })).toBe('Seen\nSecret');
     expect(slideWords(slide)).toBe('Seen.');
-    expect(slideWords(slide, { [slide.elements[1].id]: true })).toBe('Seen. Secret.');
+    expect(slideWords(slide, { [`item:${slide.elements[1].id}`]: true })).toBe('Seen. Secret.');
   });
 });
 

@@ -70,7 +70,7 @@ describe('🏅 ranked covers uncovered with no placements', () => {
     setCover(b, { look: 'card', ranked: true });
     setCover(c, { look: 'card' });
     expect(unrankedCovers(game, session, undefined, [a, b, c])).toEqual([]);
-    session.uncovered = { [a.id]: true, [b.id]: true, [c.id]: true };
+    session.reveals = { [`item:${a.id}`]: true, [`item:${b.id}`]: true, [`item:${c.id}`]: true };
     expect(unrankedCovers(game, session, undefined, [a, b, c])).toEqual([
       { id: a.id, label: 'Scenario 1' },
       { id: b.id, label: 'Card 2' },
@@ -84,7 +84,7 @@ describe('🏅 ranked covers uncovered with no placements', () => {
     const a = livePictureItem('a', { w: 100, h: 100 });
     setCover(a, { look: 'card', label: 'Scenario 1', ranked: true });
     addItem(session, STAGE_EVERY, a);
-    session.uncovered = { [a.id]: true };
+    session.reveals = { [`item:${a.id}`]: true };
     openClue(session, { round: 0, cat: 0, row: 0 }, game);
     const key = rankKeyNow(game, session, a.id);
     expect(key).toBe(`cover#${a.id}`);

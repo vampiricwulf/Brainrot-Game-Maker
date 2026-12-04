@@ -6,13 +6,13 @@
 -->
 <script lang="ts">
   import type { MediaRole } from '../lib/mediactl.svelte';
-  import type { SlideElement } from '../lib/model';
+  import type { Reveals, SlideElement } from '../lib/model';
   import SlideView from '../lib/slide/SlideView.svelte';
   import ItemHandles from './ItemHandles.svelte';
 
   let {
     items,
-    uncovered,
+    reveals,
     role,
     host = false,
     onstart,
@@ -20,7 +20,7 @@
     onedit,
   }: {
     items: SlideElement[];
-    uncovered?: Record<string, true>;
+    reveals?: Reveals;
     role: MediaRole;
     /** The host's window: items can be picked and moved. */
     host?: boolean;
@@ -36,8 +36,8 @@
 
 <div class="stage-items" class:host data-stage-items>
   <!-- (Each item's own cover and uncovering: SlideView, as on a slide.) -->
-  <SlideView {slide} {role} fallbackBg="transparent" {uncovered} />
-  {#if host}<ItemHandles {items} {role} {uncovered} {onstart} {onuncover} {onedit} />{/if}
+  <SlideView {slide} {role} fallbackBg="transparent" {reveals} />
+  {#if host}<ItemHandles {items} {role} {reveals} {onstart} {onuncover} {onedit} />{/if}
 </div>
 
 <style>

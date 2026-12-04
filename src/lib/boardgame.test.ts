@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { linkMoverDice, migrateGame, newGame, type BoardGameRound, type BoardGameState, type Game } from './model';
 import { goToRound, newSession, rebaseSession } from './session';
 import { newWheel } from './tools';
+import type { SpaceSeen } from './hidden';
 import {
   waysOn,
   ensureBoard,
@@ -627,14 +628,16 @@ describe('board game: resuming after spaces were deleted', () => {
     sendTo(bs, ['b'], { zone: 'shadow' });
     movePlayer(round, bs, 'a', 5);
     expect(bs.fork?.at).toBe(ids[2]);
-    bs.revealed = [ids[2]];
+    session.reveals = { [`space:${round.id}/${ids[2]}`]: true, [`space:${round.id}/${ids[3]}`]: true };
     const edited = JSON.parse(JSON.stringify(game)) as Game;
     const r2 = edited.rounds[0] as BoardGameRound;
     r2.spaces = r2.spaces.filter((s) => s.id !== ids[2] && s.id !== ids[1]);
     r2.zones = [];
     rebaseSession(session, game, edited);
     expect(bs.positions).toEqual({ a: { space: ids[0] }, b: { space: ids[0] } });
-    expect([bs.fork, bs.hop, bs.prev?.a, bs.revealed]).toEqual([undefined, undefined, undefined, []]);
+    expect([bs.fork, bs.hop, bs.prev?.a]).toEqual([undefined, undefined, undefined]);
+    // (What the host showed of a deleted space is forgotten; the others' stays.)
+    expect(session.reveals).toEqual({ [`space:${round.id}/${ids[3]}`]: true });
     expect(bs.last?.passed.includes(ids[1])).toBe(false);
     // (Moving on from Start needs Space 2, deleted: that's the board's own business, on the editor's checklist.)
     sendTo(bs, ['a'], { space: ids[3] });
@@ -706,8 +709,8 @@ describe('the host’s lists of spaces', () => {
     const round = newBoardGameRound('Board');
     Object.assign(round.spaces[2], { name: 'Trap Door', secret: true });
     Object.assign(round.spaces[7], { name: 'Treasure', secret: true });
-    const bs: BoardGameState = { order: [], turn: 0, positions: {} };
-    const hidden = spaceListShown(round, bs, true);
+    const seen: SpaceSeen = { round: round.id };
+    const hidden = spaceListShown(round, seen, true);
     expect([hidden.get(round.spaces[2].id), hidden.get(round.spaces[7].id), hidden.get(round.spaces[3].id)]).toEqual([
       '? (secret) (after Space 2)',
       '? (secret) (after Space 7)',
@@ -715,10 +718,10 @@ describe('the host’s lists of spaces', () => {
     ]);
     expect([...hidden.values()].join()).not.toMatch(/Trap Door|Treasure/);
     // With an audience window, or once revealed: the names.
-    expect(spaceListShown(round, bs, false).get(round.spaces[2].id)).toBe('Trap Door');
-    bs.revealed = [round.spaces[2].id];
-    expect(spaceListShown(round, bs, true).get(round.spaces[2].id)).toBe('Trap Door');
-    expect(spaceListShown(round, bs, true).get(round.spaces[7].id)).toBe('? (secret)');
+    expect(spaceListShown(round, seen, false).get(round.spaces[2].id)).toBe('Trap Door');
+    seen.reveals = { [`space:${round.id}/${round.spaces[2].id}`]: true };
+    expect(spaceListShown(round, seen, true).get(round.spaces[2].id)).toBe('Trap Door');
+    expect(spaceListShown(round, seen, true).get(round.spaces[7].id)).toBe('? (secret)');
   });
 });
 
@@ -782,11 +785,11 @@ describe('a race to the finish', () => {
     bs.order = ['a', 'b', 'c'];
     expect(raceWinner(round, bs)).toEqual({ playerId: 'b', space: fin });
     const won = raceWonNow(game, session)!;
-    expect(raceLine(session, bs, won, false)).toBe('🏁 Bob reached Finish');
+    expect(raceLine(session, round, won, false)).toBe('🏁 Bob reached Finish');
     // A secret finish not revealed yet: one window says “? (secret)”.
     fin.secret = true;
-    expect(raceLine(session, bs, won, true)).toBe('🏁 Bob reached ? (secret)');
-    expect(raceLine(session, bs, won, false)).toBe('🏁 Bob reached Finish');
+    expect(raceLine(session, round, won, true)).toBe('🏁 Bob reached ? (secret)');
+    expect(raceLine(session, round, won, false)).toBe('🏁 Bob reached Finish');
     // Under the round's title card, or in another round: nothing.
     session.intro = { stage: 'title', revealed: 0 };
     expect(raceWonNow(game, session)).toBeUndefined();

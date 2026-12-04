@@ -96,6 +96,7 @@ import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
 import { objectsWhere } from '../../lib/refs';
+import { nameSecret as hiddenNameSecret, objectSeen, putShown, type ObjectSeen } from '../../lib/hidden';
 import { formatPoints, GAME_OWNER, newAudioEl, newVideoEl, type BoardGameRound, type BoardGameState, type StatField, type StatValue } from '../../lib/model';
 
 /** The RPG round being played, its world and the world's state (all undefined outside an RPG round). */
@@ -105,7 +106,9 @@ export function rpgNow(game: Game, session: Session) {
   const world = worldById(game, round.world);
   // goToRound set the state up (reading only: this runs inside derived values).
   const st = world ? session.worlds?.[world.id] : undefined;
-  return { round, world, st };
+  // (How its objects are seen: Session.reveals, by the world, hidden.ts.)
+  const seen = world ? objectSeen(session, world.id) : undefined;
+  return { round, world, st, seen };
 }
 
 /**
@@ -130,7 +133,7 @@ export function stepParty(game: Game, session: Session, dir: Dir8): string | nul
   let why: string | null = null;
   // Which party, once there are several.
   const who = st.parties.length > 1 ? (activeParty(st)?.name ?? 'Party') : 'Party';
-  logged(session, `${who} ${DIR_NAME[dir].toLowerCase()}`, () => (why = step(game, st, world, dir)));
+  logged(session, `${who} ${DIR_NAME[dir].toLowerCase()}`, () => (why = step(game, st, world, dir, session.reveals)));
   // A step, through a way that leads somewhere else, or no way at all.
   blip(app.live, why ? 'blocked' : st.lastMove?.dir === 'warp' ? 'doorway' : 'step');
   // Where they are now, for screen readers (it shows on the stage and in the panel, not in the status line).
@@ -152,6 +155,7 @@ export function regroupAll(game: Game, session: Session, partyId?: string): void
       st,
       world,
       session.players.map((p) => p.id),
+      session.reveals,
     );
   });
   // Where everyone is now, for screen readers (as after a step).
@@ -199,7 +203,7 @@ export function sendPlayers(
   if (!world || !st || !found || !ids.length) return null;
   const text = `${label ?? names(session, ids)} → ${found.screen.name}`;
   logged(session, text, () => {
-    moveTo(game, st, world, to, { players: ids, via });
+    moveTo(game, st, world, to, { players: ids, via, reveals: session.reveals });
     // Side by side where they were dropped.
     if (at) ids.forEach((id, i) => Object.assign(st.positions[id], avatarSpot(at.x + (i - (ids.length - 1) / 2) * 170, at.y)));
   });
@@ -233,7 +237,7 @@ export function joinPartyNow(game: Game, session: Session, ids: string[], partyI
   const who = ids.filter((id) => !party?.members.includes(id));
   if (!world || !st || !party || !who.length) return null;
   const text = `${names(session, who)} ${who.length > 1 ? 'join' : 'joins'} ${party.name}`;
-  logged(session, text, () => joinParty(game, st, world, who, party.id));
+  logged(session, text, () => joinParty(game, st, world, who, party.id, session.reveals));
   return text;
 }
 
@@ -364,8 +368,8 @@ export function moveGroup(
   players: Record<string, { x: number; y: number }>,
   objects: Record<string, { x: number; y: number }>,
 ): string | null {
-  const { st } = rpgNow(game, session);
-  if (!st) return null;
+  const { st, seen: from } = rpgNow(game, session);
+  if (!st || !from) return null;
   const who = Object.keys(players).filter((id) => {
     const p = st.positions[id];
     return p && (p.x !== players[id].x || p.y !== players[id].y);
@@ -374,7 +378,7 @@ export function moveGroup(
     const found = objectAt(game, session, id);
     const o = st.objects[id];
     if (!found || ((o?.x ?? found.el.x) === objects[id].x && (o?.y ?? found.el.y) === objects[id].y)) return [];
-    return [{ id, name: objectName(found.el), seen: audienceSees(found.el, o) }];
+    return [{ id, name: objectName(found.el), seen: audienceSees(from, found.el, o) }];
   });
   if (!who.length && !what.length) return null;
   const pl = who.map((id) => session.players.find((p) => p.id === id)?.name ?? '?');
@@ -407,7 +411,7 @@ export function moveObject(game: Game, session: Session, elId: string, at: { x: 
     `Move ${objectName(found.el)}`,
     () => Object.assign(override(found.st, elId), at),
     undefined,
-    audienceSees(found.el, o) ? undefined : `Move ${hiddenCount(1)}`,
+    audienceSees(found.seen, found.el, o) ? undefined : `Move ${hiddenCount(1)}`,
   );
   return true;
 }
@@ -429,12 +433,12 @@ export const boxCatches = (el: SlideElement): boolean => catchable({ class: el.r
  * would catch (in one window, only those viewers see: the others aren't on the stage).
  */
 export function everythingOn(game: Game, session: Session, ref: ScreenRef, oneWindow: boolean): { players: string[]; objects: string[] } {
-  const { world, st } = rpgNow(game, session);
+  const { world, st, seen } = rpgNow(game, session);
   const found = world && findIn(world, ref);
-  if (!st || !found) return { players: [], objects: [] };
+  if (!st || !seen || !found) return { players: [], objects: [] };
   return {
     players: session.players.filter((p) => st.positions[p.id]?.screen === ref.screen && !st.positions[p.id].hidden).map((p) => p.id),
-    objects: screenElements(st, found.screen, oneWindow)
+    objects: screenElements(st, found.screen, oneWindow, seen)
       .filter(boxCatches)
       .map((el) => el.id),
   };
@@ -445,10 +449,10 @@ export function everythingOn(game: Game, session: Session, ref: ScreenRef, oneWi
  * Hidden object 1"…). Not what viewers never see anyway (an arrival point), nor what the host put there during the show
  * (they made it in front of viewers): those keep their names.
  */
-export function hiddenNames(st: WorldState | undefined, screen: Screen): Map<string, string> {
+export function hiddenNames(st: WorldState | undefined, screen: Screen, seen: ObjectSeen): Map<string, string> {
   const out = new Map<string, string>();
   const added = new Set((st?.added[screen.id] ?? []).map((e) => e.id));
-  for (const el of screenElements(st, screen, false))
+  for (const el of screenElements(st, screen, false, seen))
     if (el.secret && !neverShown(el) && !added.has(el.id) && (el.role || el.name)) out.set(el.id, `🙈 Hidden object ${out.size + 1}`);
   return out;
 }
@@ -461,7 +465,7 @@ export function staysWords(game: Game, session: Session, objects: string[], oneW
   const { st } = rpgNow(game, session);
   const found = objects.flatMap((id) => objectAt(game, session, id) ?? []).filter((f) => !st?.objects[f.el.id]?.taken);
   if (!found.length) return '';
-  const shown = found.filter((f) => !oneWindow || audienceSees(f.el, st?.objects[f.el.id])).map((f) => objectName(f.el));
+  const shown = found.filter((f) => !oneWindow || audienceSees(f.seen, f.el, st?.objects[f.el.id])).map((f) => objectName(f.el));
   const hidden = found.length - shown.length;
   const what = shortList([...shown, ...(hidden ? [hiddenCount(hidden)] : [])]);
   const one = found.length === 1;
@@ -480,7 +484,7 @@ export function selectionWords(game: Game, session: Session, players: string[], 
   for (const id of objects) {
     const found = objectAt(game, session, id);
     if (!found) continue;
-    if (oneWindow && !audienceSees(found.el, st?.objects[id])) hidden++;
+    if (oneWindow && !audienceSees(found.seen, found.el, st?.objects[id])) hidden++;
     else shown.push(objectName(found.el));
   }
   const things = [...shown, ...(hidden ? [`${hidden} hidden object${hidden === 1 ? '' : 's'}`] : [])];
@@ -498,7 +502,7 @@ export function removeObject(game: Game, session: Session, elId: string, oneWind
   const found = objectAt(game, session, elId);
   if (!found) return null;
   const name = objectName(found.el);
-  const seen = audienceSees(found.el, found.st.objects[elId]);
+  const seen = audienceSees(found.seen, found.el, found.st.objects[elId]);
   logged(session, `Remove ${name}`, () => (override(found.st, elId).taken = true), undefined, seen ? undefined : `Remove ${hiddenCount(1)}`);
   return `Removed ${oneWindow && !seen ? hiddenCount(1) : name} · Ctrl+Z brings it back`;
 }
@@ -507,8 +511,10 @@ export function removeObject(game: Game, session: Session, elId: string, oneWind
  * An object whose name one window never says (see hiddenNames): a secret one, made in the editor, viewers don't see. Not
  * what viewers never see anyway, nor what the host put there during the show (they made it in front of viewers).
  */
-export function nameSecret(st: WorldState, screen: Screen, el: SlideElement): boolean {
-  return !audienceSees(el, st.objects[el.id]) && !neverShown(el) && !(st.added[screen.id] ?? []).some((e) => e.id === el.id);
+export function nameSecret(seen: ObjectSeen, st: WorldState, screen: Screen, el: SlideElement): boolean {
+  if (st.objects[el.id]?.taken) return !neverShown(el) && !(st.added[screen.id] ?? []).some((e) => e.id === el.id);
+  const added = (st.added[screen.id] ?? []).some((e) => e.id === el.id);
+  return hiddenNameSecret({ reveals: seen.reveals }, { kind: 'object', world: seen.world, el, added });
 }
 
 /**
@@ -525,9 +531,9 @@ export function objectSay(el: SlideElement, secret: boolean, say: (name: string)
 export function setObjectShown(game: Game, session: Session, elId: string, shown: boolean): void {
   const found = objectAt(game, session, elId);
   if (!found) return;
-  const { st, screen, el } = found;
-  const [text, quiet] = objectSay(el, nameSecret(st, screen, el), (n) => `${shown ? 'Reveal' : 'Hide'} ${n}`);
-  logged(session, text, () => (override(st, elId).shown = shown), undefined, quiet);
+  const { st, screen, el, world } = found;
+  const [text, quiet] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${shown ? 'Reveal' : 'Hide'} ${n}`);
+  logged(session, text, () => putShown(session, { kind: 'object', world: world.id, el }, shown), undefined, quiet);
 }
 
 /** What an object's card's buttons run with (the round's run context, without who they're for). */
@@ -556,7 +562,7 @@ export interface ObjectAct {
 export function secretTarget(game: Game, session: Session, a: Action): { screen: string; alias?: string } | null {
   if ((a.do !== 'reveal' && a.do !== 'hide') || !a.object) return null;
   const t = objectAt(game, session, a.object);
-  if (t) return nameSecret(t.st, t.screen, t.el) ? { screen: t.screen.name, alias: hiddenNames(t.st, t.screen).get(t.el.id) } : null;
+  if (t) return nameSecret(t.seen, t.st, t.screen, t.el) ? { screen: t.screen.name, alias: hiddenNames(t.st, t.screen, t.seen).get(t.el.id) } : null;
   // (On a look of its screen not up now: secret as its author made it.)
   const o = game.worlds?.flatMap(objectsWhere).find((x) => x.el.id === a.object);
   return o?.el.secret && !neverShown(o.el) ? { screen: o.screen.name } : null;
@@ -573,7 +579,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   const { world, st, screen, el } = found;
   const o = st.objects[el.id];
   const role = el.role;
-  const secret = nameSecret(st, screen, el);
+  const secret = nameSecret(found.seen, st, screen, el);
   const title = objectName(el);
   const here = session.players.filter((p) => st.positions[p.id]?.screen === screen.id).map((p) => p.id);
   const who = picked ?? here;
@@ -722,8 +728,8 @@ export function goThrough(game: Game, session: Session, elId: string, players: s
   const partyHere = active.some((m) => here.includes(m));
   const movers = players ?? (partyHere ? undefined : here);
   const label = players ? names(session, players) : 'Party';
-  const [text, quiet] = objectSay(el, nameSecret(st, screen, el), (n) => `${label} through ${n}`);
-  logged(session, text, () => moveTo(game, st, world, to, { players: movers, arriveAt: role?.arrive }), undefined, quiet);
+  const [text, quiet] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${label} through ${n}`);
+  logged(session, text, () => moveTo(game, st, world, to, { players: movers, arriveAt: role?.arrive, reveals: session.reveals }), undefined, quiet);
   blip(app.live, 'doorway');
   announce(`${label} went through ${objectName(el)} to ${findIn(world, to)?.screen.name}`);
   return { close: true };
@@ -766,7 +772,7 @@ export function objectMenu(
   if (!found) return [];
   const { st, el } = found;
   const name = objectName(el);
-  const shown = audienceSees(el, st.objects[elId]);
+  const shown = audienceSees(found.seen, el, st.objects[elId]);
   const masked = oneWindow && !shown && !!alias;
   const acts = run && !masked ? objectActs(game, session, elId, run, run.selected.length ? run.selected : null, oneWindow) : [];
   const press = (a: ObjectAct) => () => {
@@ -986,12 +992,12 @@ export function relookPiles(game: Game, session: Session, piles: readonly Droppe
 
 /** The screen an object is on (authored or added) in the current world. */
 export function objectAt(game: Game, session: Session, elId: string) {
-  const { world, st } = rpgNow(game, session);
-  if (!world || !st) return null;
+  const { world, st, seen } = rpgNow(game, session);
+  if (!world || !st || !seen) return null;
   for (const map of world.maps)
     for (const screen of map.screens) {
       const el = allElements(st, screen).find((e) => e.id === elId) ?? screen.slide.elements.find((e) => e.id === elId);
-      if (el) return { world, st, map, screen, el };
+      if (el) return { world, st, map, screen, el, seen };
     }
   return null;
 }

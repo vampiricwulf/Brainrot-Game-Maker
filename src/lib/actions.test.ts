@@ -294,7 +294,7 @@ describe('button labels', () => {
     const st = ensureWorld(session, game, round)!;
     runAction({ game, session, live: newLive(), world: game.worlds![0], st, selected: [] }, reveal, `Elder: ${describeAction(game, reveal)}`);
     expect(session.actionLog?.at(-1)?.text).toBe('Elder: Reveal Hidden chest (Road)');
-    expect(st.objects[chest.id].shown).toBe(true);
+    expect(session.reveals?.[`object:${game.worlds![0].id}/${chest.id}`]).toBe(true);
     // An unnamed one is named as the Layers list names it, not just "object".
     const ellipse = newShapeEl('ellipse');
     road.slide.elements.push(ellipse);

@@ -48,7 +48,7 @@ import { allActions } from './refs';
 import { CUES } from './sounds';
 import { presetTheme } from './theme';
 import { addSampleGame, TEMPLATES } from './samples';
-import { applyScore, finalJudge, finalTag, goToRound, migrateSession, newSession, score } from './session';
+import { applyScore, finalJudge, finalTag, goToRound, migrateSession, newSession, score, UNDO_STARTS } from './session';
 import { newRpgRound } from './rpg';
 import { cardFields, gamePlates, plateThings, redoAction, setShown, statNumber, undoAction } from './toolset';
 import { newLive, type Live } from './live';
@@ -2019,5 +2019,115 @@ describe('When it lands: games and shows saved before a slice’s score effect a
     const under = { kind: 'scoreboard', nonce: 'n2', under: { kind: 'wheel', segments: plainGame(old) } };
     migrateOverlay(under, m);
     expect(shapes(under.under.segments[0].actions)).toEqual(shapes(m.wheels[0].segments[0].actions));
+  });
+});
+
+describe('One record of what the host showed: shows saved before it (docs/CONSOLIDATION-SPEC.md C.5)', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  const world = (objects: Record<string, unknown>) => ({ positions: {}, parties: [], active: '', knowledge: {}, objects, added: {}, mapShown: false });
+  const board = (revealed: string[]) => ({ positions: {}, order: [], turn: 0, revealed });
+  const json = (o: unknown) => JSON.stringify(o);
+  /**
+   * A show saved mid-game the old way: two items uncovered, a hidden chest shown and a rock hidden, a secret space
+   * revealed; the steps that did it (the item b, the chest, the space) and one to redo (the chest hidden again).
+   */
+  function oldShow(): { game: Game; session: Session } {
+    const game = newGame();
+    const s: any = plain(newSession(game));
+    s.uncovered = { a: true, b: true };
+    s.worlds = { w: world({ chest: { shown: true }, rock: { shown: false, x: 5 } }) };
+    s.boardgames = { r: board(['s1']) };
+    s.actionLog = [
+      { id: 'L1', ts: 1, text: 'Uncover b', before: json({ uncovered: { a: true } }) },
+      { id: 'L2', ts: 2, text: 'Reveal Chest', before: json({ worlds: { w: world({ rock: { shown: false, x: 5 } }) } }) },
+      { id: 'L3', ts: 3, text: 'Reveal Trap', before: json({ boardgames: { r: board([]) } }) },
+    ];
+    s.actionRedo = [
+      {
+        id: 'R1',
+        ts: 4,
+        text: 'Hide Chest',
+        before: json({ worlds: { w: world({ chest: { shown: true }, rock: { shown: false, x: 5 } }) } }),
+        after: json({ worlds: { w: world({ chest: { shown: false }, rock: { shown: false, x: 5 } }) } }),
+      },
+    ];
+    return { game, session: s };
+  }
+  const all = { 'item:a': true, 'item:b': true, 'object:w/chest': true, 'object:w/rock': false, 'space:r/s1': true };
+
+  it('keeps what the host showed and hid, in the one record, and the old stores go', () => {
+    const { game, session } = oldShow();
+    migrateSession(session, game);
+    expect(session.reveals).toEqual(all);
+    expect(session.uncovered).toBeUndefined();
+    expect(session.worlds!.w.objects).toEqual({ rock: { x: 5 } });
+    expect('revealed' in session.boardgames!.r).toBe(false);
+    // Each step keeps its own slice of the record, as it was then.
+    const parts = session.actionLog!.map((a) => JSON.parse(a.before));
+    expect(parts[0]).toEqual({ 'reveals:items': { 'item:a': true } });
+    expect(parts[1]['reveals:object:w']).toEqual({ 'object:w/rock': false });
+    expect(parts[1].worlds.w.objects).toEqual({ rock: { x: 5 } });
+    expect(parts[2]['reveals:space:r']).toEqual({});
+    expect('revealed' in parts[2].boardgames.r).toBe(false);
+    expect(JSON.parse(session.actionRedo![0].after!)['reveals:object:w']).toEqual({ 'object:w/chest': false, 'object:w/rock': false });
+  });
+
+  it('Undo and Redo go through each step as they did', () => {
+    const { game, session } = oldShow();
+    migrateSession(session, game);
+    undoAction(session, game);
+    expect(session.reveals).toEqual({ 'item:a': true, 'item:b': true, 'object:w/chest': true, 'object:w/rock': false });
+    undoAction(session, game);
+    expect(session.reveals).toEqual({ 'item:a': true, 'item:b': true, 'object:w/rock': false });
+    undoAction(session, game);
+    expect(session.reveals).toEqual({ 'item:a': true, 'object:w/rock': false });
+    redoAction(session, game);
+    redoAction(session, game);
+    redoAction(session, game);
+    expect(session.reveals).toEqual(all);
+    // The step saved to redo: the chest hidden again (the rest as it is).
+    redoAction(session, game);
+    expect(session.reveals).toEqual({ ...all, 'object:w/chest': false });
+    undoAction(session, game);
+    expect(session.reveals).toEqual(all);
+  });
+
+  it('a show loaded again changes nothing, and one saved with the record keeps its steps as they are', () => {
+    const { game, session } = oldShow();
+    migrateSession(session, game);
+    const once = JSON.stringify(session);
+    migrateSession(session, game);
+    expect(JSON.stringify(session)).toBe(once);
+    const reopened = plain(session);
+    migrateSession(reopened, game);
+    expect(JSON.stringify(reopened)).toBe(once);
+    // (A new show's move step holds its world, with no slice of the record: it stays so.)
+    const s: any = plain(newSession(game));
+    s.reveals = { 'object:w/chest': true };
+    s.actionLog = [{ id: 'M', ts: 1, text: 'Move', before: json({ worlds: { w: world({}) } }) }];
+    migrateSession(s, game);
+    expect(s.actionLog[0].before).toBe(json({ worlds: { w: world({}) } }));
+    expect(s.reveals).toEqual({ 'object:w/chest': true });
+  });
+
+  it('a step that can’t be read goes with every step before it, and Undo says where it starts', () => {
+    const { game, session } = oldShow();
+    session.actionLog!.splice(1, 0, { id: 'bad', ts: 5, text: 'Broken', before: '{nope' });
+    migrateSession(session, game);
+    expect(session.actionLog!.map((a) => a.id).slice(1)).toEqual(['L2', 'L3']);
+    expect(session.actionLog![0]).toMatchObject({ text: UNDO_STARTS, before: '{}' });
+    expect(session.reveals).toEqual(all);
+  });
+
+  it('the record as saved is put right: a key that names nothing, a value that isn’t true or false, an item hidden by it', () => {
+    const game = newGame();
+    const s: any = plain(newSession(game));
+    s.reveals = { 'item:a': true, 'item:b': false, 'object:w/c': false, 'space:r/s': 'yes', other: true, 'object:w': true };
+    migrateSession(s, game);
+    expect(s.reveals).toEqual({ 'item:a': true, 'object:w/c': false });
+    s.reveals = [];
+    migrateSession(s, game);
+    expect('reveals' in s).toBe(false);
   });
 });

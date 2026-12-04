@@ -32,6 +32,7 @@ import { gainParts, gaveReward } from './gains';
 import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { checkedCards, dropOverCards, dropPartnerCards, repairSentCards } from './sentcards';
+import { isRevealKey } from './hidden';
 import { dealForViewers, repairDeal } from './deals';
 import {
   categoryLabel,
@@ -2306,6 +2307,7 @@ export function migrateSession(session: Session, game: Game): Session {
     }
   repairDeal(session);
   repairStageItems(session);
+  revealsFromParts(session);
   repairTokenParts(session);
   tokensFromItems(session, game);
   markCheckedGains(session);
@@ -2676,6 +2678,108 @@ function markCheckedGains(session: Session): void {
 
 const ITEM_KINDS: unknown[] = ['text', 'image', 'video', 'audio', 'shape', 'embed'];
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * A show saved before one record of what the host showed (Session.reveals, hidden.ts), made one with it: what the host
+ * uncovered (Session.uncovered), the objects shown or hidden (each world's ObjectOverride.shown) and the spaces revealed
+ * (each board's BoardGameState.revealed) are its entries, as they are (no game here: an entry that equals how a thing
+ * was made reads the same, and goes the next time it changes). Every step Undo and Redo keep the same way: an `uncovered`
+ * part is the items' slice, and a `worlds` or `boardgames` part keeps its worlds or boards, without those, plus each
+ * one's slice (each old part held all of it, so that's exact). One that can't be read goes with every step before it.
+ * Only what it finds changes, so a second pass changes nothing. Then the record is checked like any saved part.
+ */
+function revealsFromParts(session: Session): void {
+  const parse = (json: unknown): Record<string, unknown> | null => {
+    if (typeof json !== 'string') return null;
+    try {
+      const v: unknown = JSON.parse(json);
+      return isRecord(v) ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  const hasOld = (o: Record<string, unknown>): boolean =>
+    o.uncovered !== undefined ||
+    (isRecord(o.worlds) &&
+      Object.values(o.worlds).some((st) => isRecord(st) && isRecord(st.objects) && Object.values(st.objects).some((x) => isRecord(x) && 'shown' in x))) ||
+    (isRecord(o.boardgames) && Object.values(o.boardgames).some((bs) => isRecord(bs) && 'revealed' in bs));
+  /** The old parts of `o` (the session, or a step's part) moved into reveals entries, by slice; they leave `o`. */
+  const take = (o: Record<string, unknown>, withSlices: boolean): Record<string, Record<string, boolean>> => {
+    const slices: Record<string, Record<string, boolean>> = {};
+    if (o.uncovered !== undefined) {
+      const slice: Record<string, boolean> = (slices['reveals:items'] = {});
+      if (isRecord(o.uncovered)) for (const [id, v] of Object.entries(o.uncovered)) if (v === true && id) slice[`item:${id}`] = true;
+      delete o.uncovered;
+    }
+    if (isRecord(o.worlds))
+      for (const [w, st] of Object.entries(o.worlds)) {
+        const slice: Record<string, boolean> = {};
+        if (isRecord(st) && isRecord(st.objects))
+          for (const [id, x] of Object.entries(st.objects)) {
+            if (!isRecord(x) || !('shown' in x)) continue;
+            if (typeof x.shown === 'boolean' && id) slice[`object:${w}/${id}`] = x.shown;
+            delete x.shown;
+            if (!Object.keys(x).length) delete st.objects[id];
+          }
+        if (withSlices || Object.keys(slice).length) slices[`reveals:object:${w}`] = slice;
+      }
+    if (isRecord(o.boardgames))
+      for (const [r, bs] of Object.entries(o.boardgames)) {
+        const slice: Record<string, boolean> = {};
+        if (isRecord(bs) && 'revealed' in bs) {
+          if (Array.isArray(bs.revealed)) for (const id of bs.revealed) if (typeof id === 'string' && id) slice[`space:${r}/${id}`] = true;
+          delete bs.revealed;
+        }
+        if (withSlices || Object.keys(slice).length) slices[`reveals:space:${r}`] = slice;
+      }
+    return slices;
+  };
+  const steps = [...(session.actionLog ?? []), ...(session.actionRedo ?? [])];
+  const parsed = new Map(steps.flatMap((a) => [a.before, a.after]).map((j) => [j, parse(j)]));
+  // (Saved before the record: a part of the show, or of a step, holds what the host showed the old way. A show saved
+  // with the record holds none, so its steps are left as they are.)
+  const legacy = hasOld(session as unknown as Record<string, unknown>) || [...parsed.values()].some((o) => !!o && hasOld(o));
+  if (legacy) {
+    const convert = (json: string): string | null => {
+      const o = parse(json);
+      if (!o) return null;
+      for (const [k, v] of Object.entries(take(o, true))) if (!(k in o)) o[k] = v;
+      return JSON.stringify(o);
+    };
+    const log = session.actionLog ?? [];
+    for (let i = log.length - 1; i >= 0; i--) {
+      const before = convert(log[i].before);
+      if (before === null) {
+        const ts = log[i].ts;
+        log.splice(0, i + 1);
+        log.unshift({ id: newId(), ts: typeof ts === 'number' ? ts : Date.now(), text: UNDO_STARTS, before: '{}' });
+        break;
+      }
+      log[i].before = before;
+    }
+    const redo = session.actionRedo ?? [];
+    for (let i = redo.length - 1; i >= 0; i--) {
+      const before = convert(redo[i].before);
+      const after = redo[i].after === undefined ? undefined : convert(redo[i].after!);
+      if (before === null || after === null) {
+        redo.splice(0, i + 1);
+        break;
+      }
+      redo[i].before = before;
+      if (after !== undefined) redo[i].after = after;
+    }
+    const now = take(session as unknown as Record<string, unknown>, false);
+    const found = Object.assign({}, ...Object.values(now)) as Record<string, boolean>;
+    if (Object.keys(found).length) session.reveals = { ...found, ...session.reveals };
+  }
+  // The record as saved: its keys name a thing (an item, a world's object, a board's space), its values are true or
+  // false, and an item is never hidden by it (a cover is how it was made).
+  const r: unknown = session.reveals;
+  if (r === undefined) return;
+  if (!isRecord(r)) return void delete session.reveals;
+  for (const [k, v] of Object.entries(r)) if (!isRevealKey(k) || typeof v !== 'boolean' || (k.startsWith('item:') && !v)) delete r[k];
+  if (!Object.keys(r).length) delete session.reveals;
+}
 
 /**
  * What the host put on the stage, uncovered, unlocked and changed during the game, as saved: anything this app can't

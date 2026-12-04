@@ -67,7 +67,7 @@ export function unrankedCovers(game: Game, session: Session, slide: Slide | unde
   if (rankWhyNot(game, session)) return [];
   const own = (el: SlideElement) => (slide?.elements.includes(el) ? slide.elements : items);
   return coverablesNow(slide, items)
-    .filter((el) => el.cover?.ranked && !isCovered(el, session.uncovered) && !rankedNow(session, rankKeyNow(game, session, el.id)).length)
+    .filter((el) => el.cover?.ranked && !isCovered(el, session.reveals) && !rankedNow(session, rankKeyNow(game, session, el.id)).length)
     .map((el) => ({ id: el.id, label: coverHeading(coverLabel(el, own(el))) }));
 }
 

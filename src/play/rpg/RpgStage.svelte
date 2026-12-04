@@ -17,6 +17,7 @@
   import SlideView from '../../lib/slide/SlideView.svelte';
   import AvatarToken from '../../lib/rpg/AvatarToken.svelte';
   import { activeParty, DIR_VEC, findIn, focusRef, neverShown, occupiedScreens, screenElements, screenSlide, worldById } from '../../lib/rpg';
+  import { objectSeen } from '../../lib/hidden';
   import { wornTokens } from '../../lib/tokens';
   import { boxNext, dragGhost, dropHover, dropTarget } from '../dragdrop.svelte';
   import {
@@ -76,6 +77,8 @@
   });
   const world = $derived(worldById(game, round?.world));
   const st = $derived(world ? session.worlds?.[world.id] : undefined);
+  /** How the world's objects are seen now (what the host showed: Session.reveals, hidden.ts). */
+  const seen = $derived(objectSeen(session, world?.id ?? ''));
   /** The host's copy (dual mode) sees secret objects faded; everyone else (viewers, single window) never sees them. */
   const hostCopy = $derived(role === 'mirror');
   /**
@@ -306,7 +309,7 @@
   function stageObject(id: string): { el: SlideElement; screen: string } | undefined {
     for (const ref of panes) {
       const found = world && findIn(world, ref);
-      const el = found ? screenElements(st, found.screen, !hostCopy).find((x) => x.id === id) : undefined;
+      const el = found ? screenElements(st, found.screen, !hostCopy, seen).find((x) => x.id === id) : undefined;
       if (el) return { el, screen: ref.screen };
     }
     return undefined;
@@ -533,7 +536,7 @@
 <svelte:window onkeydowncapture={onband ? bandKey : undefined} />
 
 {#snippet screenPane(ref: ScreenRef, screen: Screen)}
-  {@const els = screenElements(st, screen, !hostCopy)}
+  {@const els = screenElements(st, screen, !hostCopy, seen)}
   <SlideView slide={{ ...screenSlide(st, screen), elements: els }} mode="play" {role} fallbackBg="#2f6b3a" />
   {#each els.filter((e) => e.role?.statsShown) as el (el.id)}
     {@const stats = st?.objects[el.id]?.stats ?? el.role?.stats ?? []}

@@ -16,6 +16,7 @@ import {
   type Session,
 } from './model';
 import { actionProblem, nameList } from './refs';
+import { forgetSpaces, spaceHidden, spaceSeen, type SpaceSeen } from './hidden';
 import { parseDice } from './tools';
 import type { Problem } from './validate';
 import type { Place } from './historylabel';
@@ -92,21 +93,21 @@ export function spaceById(round: BoardGameRound, id: Id | undefined): BoardSpace
   return id ? round.spaces.find((s) => s.id === id) : undefined;
 }
 
-/** A secret space viewers still see as “?” (not revealed yet). */
-export const unrevealed = (bs: BoardGameState, s: BoardSpace | undefined): boolean => !!s?.secret && !bs.revealed?.includes(s.id);
+/** A space viewers see as hidden now (a “?” tile: hidden.ts spaceHidden, by the round's SpaceSeen). */
+export const unrevealed = (seen: SpaceSeen, s: BoardSpace | undefined): boolean => spaceHidden(seen, s);
 
 /**
  * A space's name for the host's panel. `hide`: in one window (the panel is on stream), a secret space not revealed yet
  * is “?”, as on the board.
  */
-export function spaceShown(round: BoardGameRound, bs: BoardGameState, id: Id | undefined, hide: boolean): string {
+export function spaceShown(round: BoardGameRound, seen: SpaceSeen, id: Id | undefined, hide: boolean): string {
   const s = spaceById(round, id);
-  return !s || (hide && unrevealed(bs, s)) ? '?' : s.name;
+  return !s || (hide && unrevealed(seen, s)) ? '?' : s.name;
 }
 
 /** A space's name in what the host is told (toasts, the log). `hide`: in one window, a secret one not revealed yet is “? (secret)”. */
-export const spaceSaid = (bs: BoardGameState, s: BoardSpace | undefined, hide: boolean): string =>
-  !s ? '?' : hide && unrevealed(bs, s) ? '? (secret)' : s.name;
+export const spaceSaid = (seen: SpaceSeen, s: BoardSpace | undefined, hide: boolean): string =>
+  !s ? '?' : hide && unrevealed(seen, s) ? '? (secret)' : s.name;
 
 export function startSpace(round: BoardGameRound): BoardSpace | undefined {
   return spaceById(round, round.start) ?? round.spaces[0];
@@ -140,9 +141,9 @@ export function raceWonNow(game: Game, session: Session): { playerId: Id; space:
 }
 
 /** What the status line says once the race is won: “🏁 Ann reached Finish” (a secret space unrevealed, in one window: “? (secret)”). */
-export function raceLine(session: Session, bs: BoardGameState, won: { playerId: Id; space: BoardSpace }, hide: boolean): string {
+export function raceLine(session: Session, round: BoardGameRound, won: { playerId: Id; space: BoardSpace }, hide: boolean): string {
   const name = session.players.find((p) => p.id === won.playerId)?.name ?? '?';
-  return `🏁 ${name} reached ${spaceSaid(bs, won.space, hide)}`;
+  return `🏁 ${name} reached ${spaceSaid(spaceSeen(session, round.id), won.space, hide)}`;
 }
 
 /**
@@ -182,8 +183,8 @@ export function spaceListNames(round: BoardGameRound): Map<Id, string> {
  * The spaces' names in the host's lists (see spaceListNames). `hide`: one window (the panel is on stream), so a secret
  * one not revealed yet is “? (secret)”, saying where it is when there are more (“? (secret) (after Space 6)”).
  */
-export function spaceListShown(round: BoardGameRound, bs: BoardGameState, hide: boolean): Map<Id, string> {
-  return spaceListNames(hide ? { ...round, spaces: round.spaces.map((x) => (unrevealed(bs, x) ? { ...x, name: '? (secret)' } : x)) } : round);
+export function spaceListShown(round: BoardGameRound, seen: SpaceSeen, hide: boolean): Map<Id, string> {
+  return spaceListNames(hide ? { ...round, spaces: round.spaces.map((x) => (unrevealed(seen, x) ? { ...x, name: '? (secret)' } : x)) } : round);
 }
 
 /**
@@ -255,7 +256,6 @@ export function rehome(round: BoardGameRound, bs: BoardGameState): void {
   }
   if (bs.hop && !bs.hop.path.every(has)) bs.hop = undefined;
   if (bs.prev) for (const [id, s] of Object.entries(bs.prev)) if (!has(s)) delete bs.prev[id];
-  if (bs.revealed?.some((s) => !has(s))) bs.revealed = bs.revealed.filter(has);
   if (bs.zoneShown && !round.zones.some((z) => z.id === bs.zoneShown)) bs.zoneShown = null;
 }
 
@@ -263,7 +263,11 @@ export function rehome(round: BoardGameRound, bs: BoardGameState): void {
 export function refindSpaces(session: Session, game: Game): void {
   for (const [id, bs] of Object.entries(session.boardgames ?? {})) {
     const round = game.rounds.find((r) => r.id === id);
-    if (isBoardGame(round)) rehome(round, bs);
+    if (isBoardGame(round)) {
+      rehome(round, bs);
+      // (What the host showed of a space taken out is forgotten.)
+      forgetSpaces(session, round.id, (s) => !!spaceById(round, s));
+    }
   }
 }
 
@@ -462,7 +466,15 @@ export function clampSteps(n: number): number {
  * actions become buttons for the host). Stops at forks. Returns a line for the host (`hide`: a secret space not revealed
  * yet is “? (secret)” in it, for one window).
  */
-export function movePlayer(round: BoardGameRound, bs: BoardGameState, playerId: Id, steps: number, choose?: Id, hide = false): string {
+export function movePlayer(
+  round: BoardGameRound,
+  bs: BoardGameState,
+  playerId: Id,
+  steps: number,
+  choose?: Id,
+  hide = false,
+  seen: SpaceSeen = { round: round.id },
+): string {
   const from = bs.positions[playerId]?.space;
   if (!from) return 'They aren’t on the board (send them to a space first)';
   steps = clampSteps(steps);
@@ -488,7 +500,7 @@ export function movePlayer(round: BoardGameRound, bs: BoardGameState, playerId: 
   // Going back passes nothing (no Start bonus for being sent back past it, or onto it).
   const passed = steps > 0 ? [...new Set([...prevPassed, ...(w.fork ? w.path : w.path.slice(0, -1))])] : prevPassed;
   bs.last = { playerId, passed, landed: w.fork ? undefined : w.path.at(-1), turn: bs.turns ?? 0, ...(steps < 0 ? { back: true } : {}) };
-  const name = (id?: Id) => spaceSaid(bs, spaceById(round, id), hide);
+  const name = (id?: Id) => spaceSaid(seen, spaceById(round, id), hide);
   if (w.fork) return `At ${name(w.fork.at)}: which way? (${Math.abs(w.fork.stepsLeft)} to go)`;
   if (!w.path.length) return 'Nowhere to go from here';
   return `Landed on ${name(w.path.at(-1))}`;

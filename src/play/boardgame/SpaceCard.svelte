@@ -11,7 +11,8 @@
   import { buzzerOn } from '../../lib/remote.svelte';
   import type { Action, BoardGameRound, BoardGameState, BoardSpace, Game, Session } from '../../lib/model';
   import { liveGame } from '../../lib/tokens';
-  import { spaceSaid, spaceShown } from '../../lib/boardgame';
+  import { spaceSaid, spaceShown, unrevealed } from '../../lib/boardgame';
+  import { spaceSeen } from '../../lib/hidden';
   import { nameList } from '../../lib/session';
   import { actsShown, decidingAction, playerName, revealSpace, runLanding, runSpace, sendNow, spaceActText } from './bgops';
   import { offerIn } from '../host/offered.svelte';
@@ -46,17 +47,19 @@
   const who = $derived(selected.length ? selected : turnId ? [turnId] : []);
   const whoNames = $derived(nameList(who.map((id) => playerName(session, id))) || 'nobody');
   const on = $derived(session.players.filter((p) => bs.positions[p.id]?.space === space.id));
-  const hidden = $derived(!!space.secret && !bs.revealed?.includes(space.id));
+  /** How its spaces are seen now (what the host showed: Session.reveals, hidden.ts). */
+  const seen = $derived(spaceSeen(session, round.id));
+  const hidden = $derived(unrevealed(seen, space));
   const isStart = $derived((round.start ?? round.spaces[0]?.id) === space.id);
   /** Each player is a team (phone buzzers with Teams): the 🎯 wheel is "Pick a team". */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
   /** Its buttons (one window: a secret space's 📝 notes wait for 👁 Reveal to viewers, as its notes field does). */
-  const land = $derived(actsShown(bs, space, space.onLand, !dual));
-  const pass = $derived(actsShown(bs, space, space.onPass, !dual));
+  const land = $derived(actsShown(seen, space, space.onLand, !dual));
+  const pass = $derived(actsShown(seen, space, space.onPass, !dual));
   /** A button's words (a Send to a secret space says “?” in one window, as on the landing row). */
   /** (As the show has its tokens: one shown on the plates mid-show by name.) */
   const live = $derived(liveGame(game, session));
-  const actText = (a: Action, on: 'land' | 'pass') => describeAction(live, a, on, teams, dual ? undefined : bs);
+  const actText = (a: Action, on: 'land' | 'pass') => describeAction(live, a, on, teams, dual ? undefined : seen);
 
   function run(a: Action, on: 'land' | 'pass'): void {
     if (needsPlayers(a, game) && !who.length) return void toast('Pick who it’s for first');
@@ -66,20 +69,20 @@
       runAction(
         { game, session, live: app.live, board: round, bs, hide: !dual, selected, chosen: who, teams, offerCard: offerIn(session, `space:${space.id}`) },
         a,
-        ...spaceActText(game, bs, space, a, on, teams),
+        ...spaceActText(game, seen, space, a, on, teams),
       );
     // (Where the turn's move landed: its landing counts as run.)
     toast(on === 'land' ? runLanding(game, session, space, go) : go(), 3000);
   }
 
   function reveal(): void {
-    revealSpace(session, bs, space);
+    revealSpace(session, round, space);
   }
 </script>
 
-<div class="card" role="dialog" aria-label="Space: {spaceSaid(bs, space, !dual)}">
+<div class="card" role="dialog" aria-label="Space: {spaceSaid(seen, space, !dual)}">
   <div class="row head">
-    <b>{spaceShown(round, bs, space.id, !dual)}</b>
+    <b>{spaceShown(round, seen, space.id, !dual)}</b>
     {#if isStart}<span class="tag">🏁 Start</span>{/if}
     {#if space.secret}<span class="vis" class:off={hidden}>{hidden ? '🙈 Secret: viewers see “?”' : '👁 Revealed'}</span>{/if}
     <span class="spacer"></span>

@@ -45,6 +45,7 @@ import {
   type Slide,
   type SlideElement,
   type TextEl,
+  type Reveals,
 } from './model';
 import {
   cardHash,
@@ -75,6 +76,7 @@ import {
 import { ANY_SERVER, cardWords, phoneCard, type PhoneCan } from './phonecard';
 import { cardsOut, sentSlide, sentState, wireId } from './sentcards';
 import { whosUp } from './picker';
+import { itemHidden } from './hidden';
 import { usableChoices } from './choices';
 import type { TimerState } from './live';
 import {
@@ -291,10 +293,10 @@ export const seenAtOnce = (e: SlideElement): boolean => !e.secret && e.opacity >
  * stay (phones show them), but not its blank lines (a slide's spacing would be empty lines on a phone); cut with "…" at
  * CLUE_TEXT_MAX.
  */
-export function questionText(s: Slide | undefined, uncovered?: Record<string, true>): string {
+export function questionText(s: Slide | undefined, reveals?: Reveals): string {
   if (!s) return '';
-  // (Nor one still covered: its words reach the phones once the host uncovers it.)
-  const texts = s.elements.filter((e): e is TextEl => e.kind === 'text' && seenAtOnce(e) && !!e.text.trim() && !(e.cover && !uncovered?.[e.id]));
+  // (Nor one still covered: its words reach the phones once the host shows it: Session.reveals, hidden.ts.)
+  const texts = s.elements.filter((e): e is TextEl => e.kind === 'text' && seenAtOnce(e) && !!e.text.trim() && !itemHidden(reveals, e));
   texts.sort((a, b) => a.y - b.y || a.x - b.x);
   const words = texts
     .map((t) => t.text.trim())
@@ -1302,7 +1304,7 @@ export function hostState(
       : session.phase === 'final' && (session.finalStep === 'answer' || session.finalStep === 'reveal') && session.intro?.stage !== 'title'
         ? shownFinal(session, game)?.answerSlide
         : undefined;
-  const shown = shownSlide ? questionText(shownSlide, session.uncovered) : '';
+  const shown = shownSlide ? questionText(shownSlide, session.reveals) : '';
   // Under ⬛ Be right back: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.
   const held = !!extra.held && (b.phase !== 'lobby' || !!extra.answers?.open || !!extra.wager?.open);
   const sheets = extra.sheets
@@ -1323,12 +1325,12 @@ export function hostState(
       ? {
           // (A Daily Double's wager screen: no question yet. Its caption says Daily Double, not the tile's value: the
           // wager is what's at stake.)
-          text: dd?.stage === 'splash' ? '' : questionText(shownQuestionSlide(session, info.clue), session.uncovered),
+          text: dd?.stage === 'splash' ? '' : questionText(shownQuestionSlide(session, info.clue), session.reveals),
           caption: `${categoryLabel(info.category)} · ${dd ? 'Daily Double' : formatPoints(info.value, game.settings.currencySymbol)}`,
         }
       : fin
         ? {
-            text: questionText(shownQuestionSlide(session, fin), session.uncovered),
+            text: questionText(shownQuestionSlide(session, fin), session.reveals),
             caption: [finalName(fin), fin.category.trim()].filter(Boolean).join(' · '),
           }
         : null,

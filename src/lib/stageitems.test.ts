@@ -145,7 +145,7 @@ describe('items on the stage', () => {
     expect(findItem(session, b.id)?.key).toBe('other');
     setUncovered(session, a.id, true);
     expect(removeItem(session, a.id)).toBe(true);
-    expect(session.uncovered?.[a.id]).toBeUndefined();
+    expect(session.reveals?.[`item:${a.id}`]).toBeUndefined();
     expect(removeItem(session, a.id)).toBe(false);
     removeItem(session, c.id);
     expect(session.stageItems?.k).toBeUndefined();
@@ -182,15 +182,15 @@ describe('covered items', () => {
     expect(coverLabel(els[1], els)).toBe('1');
     expect(coverLabel(els[2], els)).toBe('2');
     expect(coverLabel(els[3], els)).toBe('Mystery');
-    expect(isCovered(els[0], session.uncovered)).toBe(false);
-    expect(isCovered(els[1], session.uncovered)).toBe(true);
+    expect(isCovered(els[0], session.reveals)).toBe(false);
+    expect(isCovered(els[1], session.reveals)).toBe(true);
     setUncovered(session, els[1].id, true);
-    expect(isCovered(els[1], session.uncovered)).toBe(false);
+    expect(isCovered(els[1], session.reveals)).toBe(false);
     // (Its number stays: the other cards don't renumber as one is uncovered.)
     expect(coverLabel(els[2], els)).toBe('2');
-    expect(coveredNow({ background: {}, elements: els.slice(0, 3) }, [els[3]], session.uncovered).map((e) => e.id)).toEqual([els[2].id, els[3].id]);
+    expect(coveredNow({ background: {}, elements: els.slice(0, 3) }, [els[3]], session.reveals).map((e) => e.id)).toEqual([els[2].id, els[3].id]);
     setUncovered(session, els[1].id, false);
-    expect(session.uncovered).toBeUndefined();
+    expect(session.reveals).toBeUndefined();
     setCover(els[1], null);
     expect(els[1].cover).toBeUndefined();
   });
@@ -336,7 +336,7 @@ describe('undo', () => {
     logged(session, 'Uncover an item', () => setUncovered(session, 'slide-el', true));
     expect(session.actionLog?.map((a) => a.text)).toEqual(['Put a text box on the stage', 'Move a text box', 'Uncover an item']);
     undoAction(session);
-    expect(session.uncovered?.['slide-el']).toBeUndefined();
+    expect(session.reveals?.['item:slide-el']).toBeUndefined();
     undoAction(session);
     expect(findItem(session, el.id)?.el.x).toBe(x0);
     undoAction(session);

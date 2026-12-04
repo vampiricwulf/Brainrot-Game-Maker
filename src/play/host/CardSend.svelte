@@ -55,6 +55,7 @@
   import { cardItems, cardLinks, cardWords, phoneCard, type CardItem } from '../../lib/phonecard';
   import { buzzerOn, remote, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { findIn, focusRef, screenElements, screenSlide, worldById } from '../../lib/rpg';
+  import { objectSeen } from '../../lib/hidden';
   import { cleanTo, fileItem, linkItem, listedCards, memberTo, quickSlide, savedCard, sendCard, sentSlide, sentToText, tileCard } from '../../lib/sentcards';
   import { currentClueInfo, currentFinal, finalReached, shownQuestionSlide, slidesRound } from '../../lib/session';
   import { hideFromViewers } from '../../lib/sync.svelte';
@@ -250,7 +251,7 @@
   // (Not an item still covered on stage: viewers don't see it.)
   const viewed = (s: Slide): Slide => ({
     ...s,
-    elements: s.elements.filter((e) => seenAtOnce(e) && !(e.kind === 'shape' && e.hotspot) && !isCovered(e, session.uncovered)),
+    elements: s.elements.filter((e) => seenAtOnce(e) && !(e.kind === 'shape' && e.hotspot) && !isCovered(e, session.reveals)),
   });
   /**
    * What's on stage now, as viewers see it: the open tile's question slide (its answer once shown), a slides round's
@@ -286,7 +287,7 @@
       const st = world ? session.worlds?.[world.id] : undefined;
       const ref = st && !st.split ? focusRef(st) : null;
       const found = world && ref ? findIn(world, ref) : null;
-      return found ? { ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, true) } : undefined;
+      return found && world ? { ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, true, objectSeen(session, world.id)) } : undefined;
     }
     return undefined;
   });

@@ -36,8 +36,8 @@
 
   let { game, session, round, hide = false }: { game: Game; session: Session; round: BoardGameRound; hide?: boolean } = $props();
   const said = (s: BoardSpace | undefined) => {
-    const { bs } = boardNow(game, session);
-    return bs ? spaceSaid(bs, s, hide) : (s?.name ?? '?');
+    const { seen } = boardNow(game, session);
+    return seen ? spaceSaid(seen, s, hide) : (s?.name ?? '?');
   };
 
   const R = 58;

@@ -558,8 +558,7 @@
    */
   const raceSay = $derived.by(() => {
     const won = raceWonNow(game, session);
-    const bs = won && round ? session.boardgames?.[round.id] : undefined;
-    return won && bs ? raceLine(session, bs, won, !dual) : '';
+    return won && isBoardGame(round) ? raceLine(session, round, won, !dual) : '';
   });
   /** A slides round's how-to on the status line: N and Shift+N, or on a touch screen the buttons beside the stage. */
   const slidesHow = $derived.by((): string => {

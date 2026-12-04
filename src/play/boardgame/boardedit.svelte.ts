@@ -103,8 +103,8 @@ export function editToggle(id: string): void {
 
 /** A space's name as an edit says it (`hide`: one window, a secret one not revealed yet is “? (secret)”). */
 function said(game: Game, session: Session, s: BoardSpace | undefined, hide: boolean): string {
-  const { bs } = boardNow(game, session);
-  return bs ? spaceSaid(bs, s, hide) : (s?.name ?? '?');
+  const { seen } = boardNow(game, session);
+  return seen ? spaceSaid(seen, s, hide) : (s?.name ?? '?');
 }
 
 /**

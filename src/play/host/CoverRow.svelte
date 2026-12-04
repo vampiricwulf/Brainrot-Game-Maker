@@ -15,7 +15,7 @@
   const slide = $derived(slideOnStage(session, game));
   const items = $derived(itemsOnStage(session, stageMoment(session, game)));
   const all = $derived(coverablesNow(slide, items));
-  const left = $derived(all.filter((e) => isCovered(e, session.uncovered)).length);
+  const left = $derived(all.filter((e) => isCovered(e, session.reveals)).length);
   /** Its card's words, numbered among what it's on (the slide's, or the stage's own items). */
   const label = (id: string): string => coverLabelNow(slide, items, id) ?? '?';
 </script>
@@ -24,7 +24,7 @@
   <div class="covers" role="group" aria-label="Covered items" data-cover-row>
     <span class="nm">🙈 Covered</span>
     {#each all as el (el.id)}
-      {@const shut = isCovered(el, session.uncovered)}
+      {@const shut = isCovered(el, session.reveals)}
       <!-- (Named by what pressing it does: its number alone says neither that, nor whether it's covered now.) -->
       <button
         class="small"

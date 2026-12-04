@@ -13,11 +13,13 @@ import {
   type Cover,
   type Game,
   type Id,
+  type Reveals,
   type Session,
   type Slide,
   type SlideElement,
 } from './model';
 import { clueSlideIndex, currentFinal, findClueRef, shownQuestionSlide, slidesRound } from './session';
+import { forgetShown, itemHidden, putItemShown } from './hidden';
 
 /** The key of items that show on every moment (📌 On every screen). */
 export const STAGE_EVERY = '*';
@@ -196,7 +198,7 @@ export function removeItem(session: Session, id: Id): boolean {
   if (!f) return false;
   f.list.splice(f.i, 1);
   if (!f.list.length) delete session.stageItems![f.key];
-  if (session.uncovered?.[id]) delete session.uncovered[id];
+  forgetShown(session, `item:${id}`);
   return true;
 }
 
@@ -245,9 +247,9 @@ export function pinItem(session: Session, id: Id, now: string | null, every: boo
 
 // ---------- Covered items ----------
 
-/** The item is covered now: it has a cover and the host hasn't uncovered it. */
-export function isCovered(el: Pick<SlideElement, 'id' | 'cover'>, uncovered: Record<Id, true> | undefined): boolean {
-  return !!el.cover && !uncovered?.[el.id];
+/** The item is covered now: it has a cover and the host hasn't uncovered it (Session.reveals, hidden.ts). */
+export function isCovered(el: Pick<SlideElement, 'id' | 'cover'>, reveals: Reveals | undefined): boolean {
+  return itemHidden(reveals, el);
 }
 
 /** What a cover card says: its own label, else its number among the covered items of what it's on (1, 2, 3…). */
@@ -265,18 +267,12 @@ export function setCover(el: SlideElement, cover: Cover | null): void {
 
 /** Uncover (true) or cover again (false) an item: a slide's or one on the stage. */
 export function setUncovered(session: Session, id: Id, open: boolean): void {
-  if (open) {
-    session.uncovered ??= {};
-    session.uncovered[id] = true;
-  } else if (session.uncovered) {
-    delete session.uncovered[id];
-    if (!Object.keys(session.uncovered).length) delete session.uncovered;
-  }
+  putItemShown(session, id, open);
 }
 
 /** The covered items on stage now: the slide's, then the stage's own (in their order). */
-export function coveredNow(slide: Slide | undefined, items: SlideElement[], uncovered: Record<Id, true> | undefined): SlideElement[] {
-  return [...(slide?.elements ?? []), ...items].filter((e) => isCovered(e, uncovered));
+export function coveredNow(slide: Slide | undefined, items: SlideElement[], reveals: Reveals | undefined): SlideElement[] {
+  return [...(slide?.elements ?? []), ...items].filter((e) => isCovered(e, reveals));
 }
 
 /** All the items with a cover on stage now, covered or not (for the panel's row of them, in order). */

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
+import { spaceSeen } from '../../lib/hidden';
 import { newGame } from '../../lib/model';
 import { newLive } from '../../lib/live';
 import { ensureBoard, movePlayer, newBoardGameRound } from '../../lib/boardgame';
@@ -208,7 +209,9 @@ describe('board game: the host’s moves on the stage', () => {
     const session = newSession(game);
     goToRound(session, game, 0);
     const bs = () => session.boardgames![round.id];
-    return { game, session, round, bs };
+    /** How its spaces are seen now (Session.reveals). */
+    const seen = () => spaceSeen(session, round.id);
+    return { game, session, round, bs, seen };
   }
 
   it('sends players dropped on a space or a zone there, as one step', () => {
@@ -271,21 +274,21 @@ describe('board game: the host’s moves on the stage', () => {
   });
 
   it('one window: a secret space not revealed yet is “?” in the move’s line and the way to pick (the name with an audience window)', () => {
-    const { game, session, round, bs } = playing();
+    const { game, session, round, seen } = playing();
     Object.assign(round.spaces[2], { name: 'Trap Door', secret: true });
     expect(moveNow(game, session, 2, undefined, 'a', true)).toBe('Ann: Landed on ? (secret)');
     expect(moveNow(game, session, 2, undefined, 'b')).toBe('Bob: Landed on Trap Door');
     // A one-space board's fork, the way to Trap Door being one of them.
     const ways = [round.spaces[2].id, round.spaces[5].id];
-    expect(stepWaysHint(round, bs(), ways, false)).toBe('Which way? → ? or → Space 6 (or click the space)');
-    expect(stepWaysHint(round, bs(), ways, true)).toBe('Which way? → Trap Door or → Space 6 (or click a marked space)');
+    expect(stepWaysHint(round, seen(), ways, false)).toBe('Which way? → ? or → Space 6 (or click the space)');
+    expect(stepWaysHint(round, seen(), ways, true)).toBe('Which way? → Trap Door or → Space 6 (or click a marked space)');
     // Revealed: named everywhere.
-    bs().revealed = [round.spaces[2].id];
+    session.reveals = { [`space:${round.id}/${round.spaces[2].id}`]: true };
     expect(moveNow(game, session, 2, undefined, 'c', true)).toBe('Cat: Landed on Trap Door');
   });
 
   it('one window: a space’s button, a send or a drop onto a secret space says “? (secret)” too, in the toast and the log', () => {
-    const { game, session, round, bs } = playing();
+    const { game, session, round, bs, seen } = playing();
     const trap = Object.assign(round.spaces[2], { name: 'Trap Door', secret: true });
     const s5 = round.spaces[4];
     s5.onLand = [{ id: 'k', do: 'steps', steps: -2 }];
@@ -308,7 +311,7 @@ describe('board game: the host’s moves on the stage', () => {
   });
 
   it('one window: a secret space’s 📝 note waits for 👁 Reveal space, on its buttons, in the toast of ▶ Run (the check’s too) and in the log', () => {
-    const { game, session, round, bs } = playing();
+    const { game, session, round, bs, seen } = playing();
     const trap = Object.assign(round.spaces[2], {
       name: 'Trap Door',
       secret: true,
@@ -317,9 +320,9 @@ describe('board game: the host’s moves on the stage', () => {
         { id: 'n', do: 'note', text: 'Trap door! They fall to the Dungeon' },
       ] as Action[],
     });
-    expect(actsShown(bs(), trap, trap.onLand, true).map((a) => a.do)).toEqual(['score']);
+    expect(actsShown(seen(), trap, trap.onLand, true).map((a) => a.do)).toEqual(['score']);
     // (Two windows: viewers don't see the panel.)
-    expect(actsShown(bs(), trap, trap.onLand, false).map((a) => a.do)).toEqual(['score', 'note']);
+    expect(actsShown(seen(), trap, trap.onLand, false).map((a) => a.do)).toEqual(['score', 'note']);
     sendNow(game, session, ['a'], { space: trap.id });
     expect(runSpace(game, session, newLive(), trap, ['a'], 'onLand', true)).toBe('? (secret): −$100: Ann');
     const ran = session.actionLog!.at(-1)!;
@@ -328,13 +331,13 @@ describe('board game: the host’s moves on the stage', () => {
     expect(runSpace(game, session, newLive(), trap, ['a'])).toBe('Trap Door: −$100: Ann · Trap door! They fall to the Dungeon');
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('? (secret): −$100');
     // Revealed: its note shows, as its name does.
-    revealSpace(session, bs(), trap);
-    expect(actsShown(bs(), trap, trap.onLand, true).map((a) => a.do)).toEqual(['score', 'note']);
+    revealSpace(session, round, trap);
+    expect(actsShown(seen(), trap, trap.onLand, true).map((a) => a.do)).toEqual(['score', 'note']);
     expect(runSpace(game, session, newLive(), trap, ['a'], 'onLand', true)).toBe('Trap Door: −$100: Ann · Trap door! They fall to the Dungeon');
   });
 
   it('a step, points or a card offer made with the audience window open still say “? (secret)” once one window is left', () => {
-    const { game, session, round, bs } = playing();
+    const { game, session, round, bs, seen } = playing();
     const trap = Object.assign(round.spaces[2], { name: 'Trap Door', secret: true, onLand: [{ id: 'p', do: 'score', amount: 100, who: 'party' }] as Action[] });
     const s5 = round.spaces[4];
     s5.onLand = [{ id: 'g', do: 'goto', space: trap.id, who: 'ask' }];
@@ -354,22 +357,22 @@ describe('board game: the host’s moves on the stage', () => {
     const card: Action = { id: 'c', do: 'card', slide: textSlide('Psst'), to: 'trigger' };
     const offers: CardOffer[] = [];
     const ctx = { game, session, live: newLive(), board: round, bs: bs(), selected: [], chosen: ['b'], offerCard: (o: CardOffer) => offers.push(o) };
-    expect(runAction(ctx, card, ...spaceActText(game, bs(), trap, card, 'land', false))).toBe('Trap Door: 🤫 Card for whoever landed there');
+    expect(runAction(ctx, card, ...spaceActText(game, seen(), trap, card, 'land', false))).toBe('Trap Door: 🤫 Card for whoever landed there');
     expect(offers[0]).toMatchObject({ from: 'Trap Door: 🤫 Card for whoever landed there', quiet: '? (secret): 🤫 Card for whoever landed there' });
-    expect(runAction({ ...ctx, hide: true }, card, ...spaceActText(game, bs(), trap, card, 'land', false))).toBe(
+    expect(runAction({ ...ctx, hide: true }, card, ...spaceActText(game, seen(), trap, card, 'land', false))).toBe(
       '? (secret): 🤫 Card for whoever landed there',
     );
     // A space named for what it does says it once; a secret one not revealed keeps its “? (secret)”.
     const again: Action = { id: 'r', do: 'again' };
-    expect(spaceActText(game, bs(), Object.assign(round.spaces[6], { name: 'Roll again' }), again, 'land', false)).toEqual(['Roll again', 'Roll again']);
-    expect(spaceActText(game, bs(), Object.assign(round.spaces[7], { name: 'Roll again', secret: true }), again, 'land', false)).toEqual([
+    expect(spaceActText(game, seen(), Object.assign(round.spaces[6], { name: 'Roll again' }), again, 'land', false)).toEqual(['Roll again', 'Roll again']);
+    expect(spaceActText(game, seen(), Object.assign(round.spaces[7], { name: 'Roll again', secret: true }), again, 'land', false)).toEqual([
       'Roll again',
       '? (secret): Roll again',
     ]);
     // Revealing it: its step says so without the name (an Undo hides it again).
-    revealSpace(session, bs(), trap);
+    revealSpace(session, round, trap);
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Reveal ? (secret)');
-    expect(bs().revealed).toEqual([trap.id]);
+    expect(session.reveals).toEqual({ [`space:${round.id}/${trap.id}`]: true });
   });
 
   it('says whose turn it is in the history, going on or back', () => {

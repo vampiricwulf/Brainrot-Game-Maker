@@ -481,7 +481,7 @@ interface WorldState {
   focus: { kind: 'screen'; at: ScreenRef } | { kind: 'party'; party: Id } | { kind: 'split'; views: ScreenRef[] };
   preview?: ScreenRef;                                // host-only preview (§9.2)
   knowledge: Record<Id /*screen*/, 'unknown' | 'discovered' | 'visited'>;
-  objects: Record<Id /*element*/, ObjectOverride>;     // taken, hidden/revealed, moved, relabeled, stats, locked…
+  objects: Record<Id /*element*/, ObjectOverride>;     // taken, moved, relabeled, stats, locked… (shown or hidden: Session.reveals)
   added: Record<Id /*screen*/, SlideElement[]>;       // objects the host dropped in live (improvised)
   stock: Record<Id /*shop or pool*/, Record<Id /*token*/, number | 'infinite'>>;
   mapShown: boolean;                                  // map overlay on the audience view

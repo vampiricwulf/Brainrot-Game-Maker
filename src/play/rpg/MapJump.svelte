@@ -11,6 +11,7 @@
   import { showMenu } from '../../lib/menustate.svelte';
   import type { Game, Screen, ScreenRef, Session, World, WorldState } from '../../lib/model';
   import { activeParty, findIn, focusRef, moveTo, screenElements, screenSlide } from '../../lib/rpg';
+  import { objectSeen } from '../../lib/hidden';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { nameList } from '../../lib/session';
   import { logged } from '../../lib/toolset';
@@ -113,7 +114,9 @@
     const to = picked;
     const who = players ?? party?.members ?? [];
     if (!who.length) return void toast('Nobody to move');
-    logged(session, `${label ?? party?.name ?? 'Party'} to ${found.screen.name}`, () => moveTo(game, st, world, to, { players: players }));
+    logged(session, `${label ?? party?.name ?? 'Party'} to ${found.screen.name}`, () =>
+      moveTo(game, st, world, to, { players: players, reveals: session.reveals }),
+    );
     toast(`${label ?? party?.name ?? 'Party'} → ${found.screen.name}${players && stays ? ` · ${stays}` : ''}`);
     onclose();
   }
@@ -176,7 +179,11 @@
           {#if found && picked}
             <div class="preview" bind:clientWidth={boxW} style:height="{1080 * scale}px">
               <div class="slide" style:transform="scale({scale})">
-                <SlideView slide={{ ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, false) }} mode="edit" fallbackBg="#2f6b3a" />
+                <SlideView
+                  slide={{ ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, false, objectSeen(session, world.id)) }}
+                  mode="edit"
+                  fallbackBg="#2f6b3a"
+                />
               </div>
             </div>
             <b>{found.map.name} · {found.screen.name}</b>

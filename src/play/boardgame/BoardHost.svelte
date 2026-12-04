@@ -16,6 +16,7 @@
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
+  import { spaceSeen } from '../../lib/hidden';
   import { DragOrder } from '../../lib/dragorder.svelte';
   import { type Action, type BoardSpace, type Game, type Session } from '../../lib/model';
   import { liveGame } from '../../lib/tokens';
@@ -124,16 +125,18 @@
     offerCard: offerIn(session, 'land'),
   });
   const recent = $derived(lastAction(session, session.currentRound));
+  /** How its spaces are seen now (what the host showed: Session.reveals, hidden.ts). */
+  const seen = $derived(spaceSeen(session, round?.id ?? ''));
   /** Zones with players in them, or on screen: their notes (how to escape…) are worth having at hand. */
   const zones = $derived(round && bs ? busyZones(round, bs) : []);
   /** This turn's move is made (or there's nothing to roll: a fork to pick). */
   const moved = $derived(!!bs && (!!bs.fork || (!!last && last.playerId === turnId && (last.turn ?? 0) === (bs.turns ?? 0))));
   /** A space's name here: in one window (on stream), a secret one not revealed yet is “?”, as on the board. */
-  const shown = (id: string | undefined) => (round && bs ? spaceShown(round, bs, id, !dual) : '?');
+  const shown = (id: string | undefined) => (round && bs ? spaceShown(round, seen, id, !dual) : '?');
   /** A passed or landed space's button (a Send to a secret space says “? (secret)” in one window, as its toast does). */
   /** (A button's words, as the show has its tokens: one shown on the plates mid-show by name. A step's words, kept, go by the game's: `g`.) */
   const liveNow = $derived(liveGame(game, session));
-  const actText = (a: Action, on: 'land' | 'pass', g: Game = liveNow) => describeAction(g, a, on, ctx.teams, dual ? undefined : bs);
+  const actText = (a: Action, on: 'land' | 'pass', g: Game = liveNow) => describeAction(g, a, on, ctx.teams, dual ? undefined : seen);
   /** Goes up once the round's own dice (or movement wheel) land: the slot wakes. */
   let landedTick = $state(0);
   $effect(() => {
@@ -232,7 +235,7 @@
    * The spaces' names in the lists below (a name that repeats says where it is: “Bonus (after Space 6)”). In one window
    * (on stream) a secret one not revealed yet is “? (secret)”, as on the board.
    */
-  const listNames = $derived(round && bs ? spaceListShown(round, bs, !dual) : new Map<string, string>());
+  const listNames = $derived(round && bs ? spaceListShown(round, seen, !dual) : new Map<string, string>());
 
   function roll(): void {
     // (As D: under the round's title card nobody would see it.)
@@ -266,7 +269,8 @@
     if (needsPlayers(a, game) && !who) return void hint('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and the landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
-    const go = () => runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, bs, s, a, on, !!ctx.teams) : [`${s.name}: ${actText(a, on, game)}`]));
+    const go = () =>
+      runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, seen, s, a, on, !!ctx.teams) : [`${s.name}: ${actText(a, on, game)}`]));
     // (The landing's own: it counts as run, for the check before Next turn ▶.)
     toast(on === 'land' ? runLanding(game, session, s, go) : go(), 3000);
   }
@@ -338,7 +342,7 @@
   }
 
   function reveal(s: BoardSpace): void {
-    if (bs) revealSpace(session, bs, s);
+    if (round) revealSpace(session, round, s);
   }
 </script>
 
@@ -475,7 +479,7 @@
           }}
         >
           <option value="">📍 Spaces…</option>
-          {#each round.spaces as s (s.id)}<option value={s.id}>{listNames.get(s.id)}{dual && unrevealed(bs, s) ? ' (secret)' : ''}</option>{/each}
+          {#each round.spaces as s (s.id)}<option value={s.id}>{listNames.get(s.id)}{dual && unrevealed(seen, s) ? ' (secret)' : ''}</option>{/each}
         </select>
         <select
           class="small"
@@ -627,26 +631,26 @@
         <div class="row acts" data-landing {@attach (el) => (void last, el.scrollIntoView({ block: 'nearest' }))}>
           {#each passed as s (s.id)}
             <span class="muted small">Passed {shown(s.id)}:</span>
-            {#each actsShown(bs, s, s.onPass, !dual) as a (a.id)}<button class="small" onclick={() => run(s, a, last.playerId, 'pass')}
+            {#each actsShown(seen, s, s.onPass, !dual) as a (a.id)}<button class="small" onclick={() => run(s, a, last.playerId, 'pass')}
                 >{actText(a, 'pass')}</button
               >{/each}
           {/each}
           {#if landed}
             <!-- Landing on a space counts as passing it too (landing on Start still pays), unless sent back onto it
                  (passed on the way there this turn, it's still owed). -->
-            {@const passOn = last.back && !last.passed.includes(landed.id) ? [] : actsShown(bs, landed, landed.onPass, !dual)}
+            {@const passOn = last.back && !last.passed.includes(landed.id) ? [] : actsShown(seen, landed, landed.onPass, !dual)}
             <!-- (One window: a secret space's 📝 notes wait for 👁 Reveal space, as its name does: actsShown.) -->
-            {@const landOn = actsShown(bs, landed, landed.onLand, !dual)}
+            {@const landOn = actsShown(seen, landed, landed.onLand, !dual)}
             <span class="small"
-              >Landed on <b>{shown(landed.id)}</b>{!dual && unrevealed(bs, landed) ? ' (secret)' : ''}{passOn.length
+              >Landed on <b>{shown(landed.id)}</b>{!dual && unrevealed(seen, landed) ? ' (secret)' : ''}{passOn.length
                 ? ' (counts as passing)'
                 : ''}{landOn.length || passOn.length ? ':' : '.'}</span
             >
             {#each passOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'pass')}>{actText(a, 'pass')}</button>{/each}
             {#each landOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'land')}>{actText(a, 'land')}</button>{/each}
-            {#if unrevealed(bs, landed)}<button class="small ghost" onclick={() => reveal(landed)}>👁 Reveal space</button>{/if}
+            {#if unrevealed(seen, landed)}<button class="small ghost" onclick={() => reveal(landed)}>👁 Reveal space</button>{/if}
             <!-- (One window: a secret space's note waits for 👁 Reveal space, as its name does.) -->
-            {#if landed.hostNotes && !dual && !unrevealed(bs, landed)}<span class="notes">📝 {landed.hostNotes}</span>{/if}
+            {#if landed.hostNotes && !dual && !unrevealed(seen, landed)}<span class="notes">📝 {landed.hostNotes}</span>{/if}
           {/if}
         </div>
       {/if}

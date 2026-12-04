@@ -19,6 +19,7 @@ import {
 import { isBoardGame, type Action, type BoardGameRound, type BoardGameState, type BoardSpace, type BoardZone, type Game, type Session } from '../../lib/model';
 import { nameList, stepOf } from '../../lib/session';
 import { logged } from '../../lib/toolset';
+import { setShown, spaceSeen, type SpaceSeen } from '../../lib/hidden';
 import { openWheel, quickDice, rollDice, spinWheel, wheelSpentUp } from '../../lib/overlay';
 import { isRespin, parseDice, sliceLabel } from '../../lib/tools';
 import { overlayDoneAt, toolOverlay, type Live, type Overlay } from '../../lib/live';
@@ -32,7 +33,7 @@ export function boardNow(game: Game, session: Session) {
   const round = game.rounds[session.currentRound];
   if (session.phase !== 'boardgame' || !isBoardGame(round)) return {};
   // goToRound set the state up (reading only: this runs inside derived values).
-  return { round, bs: session.boardgames?.[round.id] };
+  return { round, bs: session.boardgames?.[round.id], seen: spaceSeen(session, round.id) };
 }
 
 export const playerName = (session: Session, id: string | undefined) => session.players.find((p) => p.id === id)?.name ?? '?';
@@ -50,8 +51,8 @@ export function busyZones(round: BoardGameRound, bs: BoardGameState): BoardZone[
  * line is on stream), so a secret space not revealed yet is named “? (secret)”.
  */
 export function moveNow(game: Game, session: Session, steps: number, choose?: string, playerId?: string, hide = false): string {
-  const { round, bs } = boardNow(game, session);
-  if (!round || !bs) return 'No board';
+  const { round, bs, seen } = boardNow(game, session);
+  if (!round || !bs || !seen) return 'No board';
   const who = playerId ?? bs.fork?.playerId ?? currentPlayer(bs);
   if (!who) return 'No players';
   steps = clampSteps(steps);
@@ -63,7 +64,7 @@ export function moveNow(game: Game, session: Session, steps: number, choose?: st
   logged(
     session,
     `${playerName(session, who)} ${steps < 0 ? 'goes back' : 'moves'} ${Math.abs(steps)}`,
-    () => (msg = movePlayer(round, bs, who, steps, choose, hide)),
+    () => (msg = movePlayer(round, bs, who, steps, choose, hide, seen)),
   );
   const step = session.actionLog?.at(-1)?.id;
   if (step && step !== top && !leg) moveCounts.set(step, steps);
@@ -85,8 +86,8 @@ export function offBoard(session: Session, round: BoardGameRound, bs: BoardGameS
  * A one-space board where the player whose turn it is has a choice: “Which way? → Space 4 or → Space 9 (or click the
  * space)”. In one window a secret way not revealed yet is “?”.
  */
-export function stepWaysHint(round: BoardGameRound, bs: BoardGameState, ways: string[], dual: boolean): string {
-  return `Which way? ${ways.map((w) => `→ ${spaceShown(round, bs, w, !dual)}`).join(' or ')} (or click ${dual ? 'a marked space' : 'the space'})`;
+export function stepWaysHint(round: BoardGameRound, seen: SpaceSeen, ways: string[], dual: boolean): string {
+  return `Which way? ${ways.map((w) => `→ ${spaceShown(round, seen, w, !dual)}`).join(' or ')} (or click ${dual ? 'a marked space' : 'the space'})`;
 }
 
 /** The count each move was made with, by its undo step's id: an Undo of the move puts it back in the Steps box. */
@@ -97,13 +98,13 @@ export const moveCounts = new Map<string, number>();
  * space not revealed yet is “? (secret)” in it).
  */
 export function sendNow(game: Game, session: Session, who: string[], to: { space?: string; zone?: string }, hide = false): string | null {
-  const { round, bs } = boardNow(game, session);
+  const { round, bs, seen } = boardNow(game, session);
   const space = round && !to.zone ? spaceById(round, to.space) : undefined;
   const zone = to.zone ? round?.zones.find((z) => z.id === to.zone)?.name : undefined;
   const moving = who.filter((id) => (to.zone ? bs?.positions[id]?.zone !== to.zone : bs?.positions[id]?.space !== to.space));
-  if (!bs || !(zone || space) || !moving.length) return null;
+  if (!bs || !seen || !(zone || space) || !moving.length) return null;
   // (Its step says it both ways: one window shows the quiet one, whichever window sent them.)
-  const [text, quiet] = [false, true].map((h) => `${nameList(moving.map((w) => playerName(session, w)))} → ${zone ?? spaceSaid(bs, space, h)}`);
+  const [text, quiet] = [false, true].map((h) => `${nameList(moving.map((w) => playerName(session, w)))} → ${zone ?? spaceSaid(seen, space, h)}`);
   logged(session, text, () => sendTo(bs, moving, to), undefined, quiet);
   return hide ? quiet : text;
 }
@@ -112,10 +113,10 @@ export function sendNow(game: Game, session: Session, who: string[], to: { space
  * A space's action button as its step and points say it ("Trap Door: Send to Treasure"), and again with a secret space
  * not revealed yet as “? (secret)”, for one window (runAction keeps both).
  */
-export function spaceActText(game: Game, bs: BoardGameState, s: BoardSpace, a: Action, on: 'land' | 'pass', teams: boolean): [text: string, quiet: string] {
+export function spaceActText(game: Game, seen: SpaceSeen, s: BoardSpace, a: Action, on: 'land' | 'pass', teams: boolean): [text: string, quiet: string] {
   // A space named for what it does says it once: “Roll again”, not “Roll again: Roll again”.
   const said = (name: string, what: string) => (name === what ? what : `${name}: ${what}`);
-  return [said(s.name, describeAction(game, a, on, teams)), said(spaceSaid(bs, s, true), describeAction(game, a, on, teams, bs))];
+  return [said(s.name, describeAction(game, a, on, teams)), said(spaceSaid(seen, s, true), describeAction(game, a, on, teams, seen))];
 }
 
 /**
@@ -123,14 +124,15 @@ export function spaceActText(game: Game, bs: BoardGameState, s: BoardSpace, a: A
  * space not revealed yet keeps its 📝 notes back until 👁 Reveal space, as its name and its notes field (they're the
  * host's own words).
  */
-export function actsShown(bs: BoardGameState, s: BoardSpace, list: Action[] | undefined, hide: boolean): Action[] {
-  return hide && unrevealed(bs, s) ? (list ?? []).filter((a) => a.do !== 'note') : (list ?? []);
+export function actsShown(seen: SpaceSeen, s: BoardSpace, list: Action[] | undefined, hide: boolean): Action[] {
+  return hide && unrevealed(seen, s) ? (list ?? []).filter((a) => a.do !== 'note') : (list ?? []);
 }
 
 /** Reveal a secret space to viewers, as one step (its quiet text doesn't name it: an Undo hides it again). */
-export function revealSpace(session: Session, bs: BoardGameState, s: BoardSpace): void {
-  if (bs.revealed?.includes(s.id)) return;
-  logged(session, `Reveal ${s.name}`, () => (bs.revealed = [...(bs.revealed ?? []), s.id]), undefined, `Reveal ${spaceSaid(bs, s, true)}`);
+export function revealSpace(session: Session, round: BoardGameRound, s: BoardSpace): void {
+  const seen = spaceSeen(session, round.id);
+  if (!unrevealed(seen, s)) return;
+  setShown(session, { kind: 'space', round: round.id, space: s }, true, [`Reveal ${s.name}`, `Reveal ${spaceSaid(seen, s, true)}`]);
 }
 
 /** Make it a player's turn (a way to pick at a fork, and a pending Roll again, are dropped). */
@@ -175,9 +177,9 @@ export function runSpace(
   hide = false,
   picked?: string[],
 ): string {
-  const { round, bs } = boardNow(game, session);
+  const { round, bs, seen } = boardNow(game, session);
   const list = space[which] ?? [];
-  if (!round || !bs || !list.length) return `${space.name} has no actions`;
+  if (!round || !bs || !seen || !list.length) return `${space.name} has no actions`;
   const at = bs.last?.landed === space.id ? 'land' : `space:${space.id}`;
   // A roll, a spin or a question decides what comes next (a fight: win or lose): only that runs, and the host presses
   // the outcome it came to (running them all would win and lose at once).
@@ -201,8 +203,8 @@ export function runSpace(
   // window tells the host says a 📝 note of a secret space not revealed yet: see actsShown.)
   const [text, quiet] = [false, true].map(
     (h) =>
-      `${spaceSaid(bs, space, h)}: ${actsShown(bs, space, run, h)
-        .map((a) => describeAction(game, a, on, ctx.teams, h ? bs : undefined))
+      `${spaceSaid(seen, space, h)}: ${actsShown(seen, space, run, h)
+        .map((a) => describeAction(game, a, on, ctx.teams, h ? seen : undefined))
         .join(', ')}`,
   );
   const go = () =>
@@ -210,9 +212,9 @@ export function runSpace(
       session,
       text,
       () => {
-        const shown = actsShown(bs, space, run, hide);
+        const shown = actsShown(seen, space, run, hide);
         said = run.flatMap((a) => {
-          const r = runAction(ctx, a, ...spaceActText(game, bs, space, a, on, ctx.teams));
+          const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, ctx.teams));
           return shown.includes(a) ? [r] : [];
         });
       },

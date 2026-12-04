@@ -11,6 +11,7 @@
  */
 import { describeAction as actionWords, scoreWords } from '../../lib/actions';
 import { currentPlayer, HOP_MS, spaceById, spaceShown, waysOn } from '../../lib/boardgame';
+import { spaceSeen } from '../../lib/hidden';
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { leftText, overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { pickOf, rightChoice, usableChoices } from '../../lib/choices';
@@ -1844,7 +1845,7 @@ function turnOf(c: GoCtx) {
 type Turn = NonNullable<ReturnType<typeof turnOf>>;
 
 /** A space's name as the panel may say it (one window: a secret one not revealed yet is “?”). */
-const spaceSay = (c: GoCtx, t: Turn, id: Id) => spaceShown(t.round, t.bs, id, !c.dual);
+const spaceSay = (c: GoCtx, t: Turn, id: Id) => spaceShown(t.round, spaceSeen(c.session, t.round.id), id, !c.dual);
 
 /** Actions that do their all at once, with nobody to choose: they run, and the turn goes on, in one click. */
 const INSTANT = new Set<Action['do']>(['score', 'stat', 'item', 'sound', 'note', 'reveal', 'hide', 'skip', 'again']);
@@ -1852,7 +1853,7 @@ const instant = (a: Action): boolean => INSTANT.has(a.do) && !('who' in a && a.w
 
 /** What a landing action gives, for its line: “+$100 to Ann”. (Never a 📝 note: host notes stay off the check.) */
 function actSay(c: GoCtx, t: Turn, a: Action, who: string): string {
-  const what = actionWords(c.game, a, 'land', false, c.dual ? undefined : t.bs);
+  const what = actionWords(c.game, a, 'land', false, c.dual ? undefined : spaceSeen(c.session, t.round.id));
   if (a.do !== 'score' && a.do !== 'stat' && a.do !== 'item') return what;
   return a.who === 'all' ? `${what} to everyone` : a.who === 'picker' ? `${what} to the picker` : `${what} to ${who}`;
 }

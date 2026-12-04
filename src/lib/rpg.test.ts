@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { objectSeen } from './hidden';
 import { newGame, newShapeEl, newTextEl, type Game, type RpgRound, type Session, type World } from './model';
 import {
   addScreenBeside,
@@ -219,17 +220,17 @@ describe('RPG: what the audience sees', () => {
     const door = { ...newShapeEl('rect'), hotspot: true, role: { class: 'doorway' as const } };
     const sign = newTextEl('Welcome');
     scr.slide.elements.push(coin, door, sign);
-    expect(screenElements(st, scr, true).map((e) => e.id)).toEqual([sign.id]);
+    expect(screenElements(st, scr, true, objectSeen(session, world.id)).map((e) => e.id)).toEqual([sign.id]);
     // The host sees everything, hidden things marked secret (drawn faded).
     expect(
-      screenElements(st, scr, false)
+      screenElements(st, scr, false, objectSeen(session, world.id))
         .filter((e) => e.secret)
         .map((e) => e.id),
     ).toEqual([coin.id, door.id]);
-    st.objects[coin.id] = { shown: true };
-    expect(audienceSees(coin, st.objects[coin.id])).toBe(true);
+    session.reveals = { [`object:${world.id}/${coin.id}`]: true };
+    expect(audienceSees(objectSeen(session, world.id), coin, st.objects[coin.id])).toBe(true);
     st.objects[coin.id] = { taken: true };
-    expect(screenElements(st, scr, false).some((e) => e.id === coin.id)).toBe(false);
+    expect(screenElements(st, scr, false, objectSeen(session, world.id)).some((e) => e.id === coin.id)).toBe(false);
   });
 
   it('shows the map per its setting: everything, discovered screens only, or nothing', () => {
@@ -262,7 +263,7 @@ describe('RPG: improvising', () => {
     expect(screenSlide(st, a1)).toBe(a1.slide);
     st.variant = { [a1.id]: fire.id };
     expect(screenSlide(st, a1)).toBe(fire.slide);
-    expect(screenElements(st, a1, true)[0].id).toBe(fire.slide.elements[0].id);
+    expect(screenElements(st, a1, true, objectSeen(session, world.id))[0].id).toBe(fire.slide.elements[0].id);
   });
 
   it('a look made during play starts its objects as they are by now (a key already picked up stays picked up)', () => {
@@ -294,7 +295,7 @@ describe('RPG: improvising', () => {
     adoptAdded(st, a1, fire.slide);
     expect(fire.slide.elements.some((e) => e.id === sword.id)).toBe(true);
     st.variant = {};
-    expect(screenElements(st, a1, true).some((e) => e.id === sword.id)).toBe(true);
+    expect(screenElements(st, a1, true, objectSeen(session, world.id)).some((e) => e.id === sword.id)).toBe(true);
   });
 
   it('points a copied look’s Reveal and Hide buttons at its own copies', () => {
@@ -346,15 +347,17 @@ describe('RPG: improvising', () => {
     const editor = JSON.parse(JSON.stringify(game)) as Game;
     const m = world.maps[0];
     const d1 = addScreenBeside(m, screenAt(m, 2, 0)!, 'e', 'D1')!;
-    const sign = newTextEl('Improvised');
+    const sign = { ...newTextEl('Improvised'), secret: true };
     st.added[d1.id] = [sign];
     expect(keepScreen(game, editor, world.id, { map: m.id, screen: d1.id }, st)).toBe('Kept “D1” in the game');
     const kept = editor.worlds![0].maps[0].screens.find((s) => s.id === d1.id)!;
     expect(kept.slide.elements.map((e) => e.id)).toEqual([sign.id]);
+    expect(kept.slide.elements[0].secret).toBe(true);
     expect(editor.worlds![0].maps[0].cols).toBe(4);
-    // Revealed and dragged in play: kept that way.
-    st.objects[sign.id] = { shown: true, x: 50, y: 60 };
-    keepScreen(game, editor, world.id, { map: m.id, screen: d1.id }, st);
+    // Shown (Session.reveals) and dragged in play: kept that way.
+    session.reveals = { [`object:${world.id}/${sign.id}`]: true };
+    st.objects[sign.id] = { x: 50, y: 60 };
+    keepScreen(game, editor, world.id, { map: m.id, screen: d1.id }, st, undefined, session.reveals);
     const again = editor.worlds![0].maps[0].screens.find((s) => s.id === d1.id)!.slide.elements[0];
     expect([again.x, again.y, again.secret]).toEqual([50, 60, undefined]);
     // Kept again: replaced, not duplicated.

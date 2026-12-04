@@ -8,6 +8,7 @@
   import { untrack } from 'svelte';
   import { app } from '../../lib/app.svelte';
   import { applySpaceKind, nameShown, SPACE_KINDS, spaceById, spaceListShown, spaceSaid, unrevealed } from '../../lib/boardgame';
+  import { spaceSeen } from '../../lib/hidden';
   import { numberStat } from '../../lib/rpgpresets';
   import type { BoardGameRound, BoardGameState, BoardSpace, Game, Session } from '../../lib/model';
   import BoardSpaceButtons from './BoardSpaceButtons.svelte';
@@ -49,10 +50,12 @@
   const here = $derived(sel ? session.players.filter((p) => bs.positions[p.id]?.space === sel.id) : []);
   /** One window: the panel is on stream, so a secret space not revealed yet is “? (secret)” in it. */
   const hide = $derived(!dual);
-  const said = (s: BoardSpace | undefined) => spaceSaid(bs, s, hide);
+  /** How its spaces are seen now (what the host showed: Session.reveals, hidden.ts). */
+  const seen = $derived(spaceSeen(session, round.id));
+  const said = (s: BoardSpace | undefined) => spaceSaid(seen, s, hide);
   const name = (id: string) => said(spaceById(round, id));
   /** A secret space not revealed yet whose name would be on stream (one window). */
-  const quiet = (s: BoardSpace) => hide && unrevealed(bs, s);
+  const quiet = (s: BoardSpace) => hide && unrevealed(seen, s);
   /** The secret space whose name box shows its name (🫣 Peek on): only that one, while it stays picked. */
   let shownFor = $state<string | null>(null);
   $effect(() => {
@@ -63,7 +66,7 @@
   });
   const masked = $derived(!!sel && quiet(sel) && shownFor !== sel.id);
   /** The spaces' names in Connect to… (a name that repeats says where it is: “Bonus (after Space 6)”). */
-  const listNames = $derived(spaceListShown(round, bs, hide));
+  const listNames = $derived(spaceListShown(round, seen, hide));
 </script>
 
 <div class="be" data-board-editing>
@@ -193,7 +196,7 @@
                 game,
                 session,
                 s.id,
-                (h) => (h && unrevealed(bs, s) ? 'Renamed space “? (secret)”' : `Renamed space “${was}” to “${v}”`),
+                (h) => (h && unrevealed(seen, s) ? 'Renamed space “? (secret)”' : `Renamed space “${was}” to “${v}”`),
                 (x) => (x.name = v),
               );
             else e.currentTarget.value = s.name;
@@ -220,7 +223,7 @@
               game,
               session,
               s.id,
-              (h) => `Color of “${spaceSaid(bs, s, h)}”`,
+              (h) => `Color of “${spaceSaid(seen, s, h)}”`,
               (x) => (x.color = e.currentTarget.value),
             )}
         />
@@ -232,7 +235,7 @@
           onchange={(e) => {
             const on = e.currentTarget.checked;
             // (Its name stays out of a single window's step either way: it's, or it was, a secret not revealed yet.)
-            const named = (h: boolean) => (h && !bs.revealed?.includes(s.id) ? '? (secret)' : s.name);
+            const named = (h: boolean) => (h && (unrevealed(seen, s) || unrevealed(seen, { ...s, secret: on })) ? '? (secret)' : s.name);
             editSpace(
               game,
               session,
@@ -261,7 +264,7 @@
               game,
               session,
               s.id,
-              (h) => `Made “${spaceSaid(bs, s, h)}” a ${k.label.replace(/^\S+\s/, '')} space`,
+              (h) => `Made “${spaceSaid(seen, s, h)}” a ${k.label.replace(/^\S+\s/, '')} space`,
               (x) => applySpaceKind(x, k.kind, { shop: game.shops?.[0]?.id, hp: numberStat(game, 'HP')?.id }),
             );
         }}
@@ -352,7 +355,7 @@
 {#if boardEdit.buttons}
   {@const s = spaceById(round, boardEdit.buttons)}
   {#if s}
-    <BoardSpaceButtons {round} space={s} name={said(s)} quietName={spaceSaid(bs, s, true)} hidden={quiet(s)} onclose={() => (boardEdit.buttons = null)} />
+    <BoardSpaceButtons {round} space={s} name={said(s)} quietName={spaceSaid(seen, s, true)} hidden={quiet(s)} onclose={() => (boardEdit.buttons = null)} />
   {/if}
 {/if}
 

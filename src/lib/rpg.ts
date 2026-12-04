@@ -14,6 +14,7 @@ import {
   type ObjectOverride,
   type Party,
   type Position,
+  type Reveals,
   type RpgRound,
   type Screen,
   type ScreenRef,
@@ -27,6 +28,7 @@ import {
   type WorldState,
 } from './model';
 import { nameList, objectPointsNowhere, objectsWhere } from './refs';
+import { neverShown, objectHidden, type ObjectSeen } from './hidden';
 import { baseGame, pileName, STAGE_VIEWER, statSeenBy } from './visibility';
 import type { Problem } from './validate';
 import type { Place } from './historylabel';
@@ -219,6 +221,8 @@ export function ensureWorld(session: Session, game: Game, round: RpgRound): Worl
       session.players.map((p) => p.id),
       start,
       null,
+      undefined,
+      session.reveals,
     );
     discover(st, world, start);
   }
@@ -277,7 +281,7 @@ function syncPlayers(session: Session, game: Game, st: WorldState, world: World)
   }
   const at = partyScreen(st, active) ?? Object.values(st.positions)[0];
   active.members.push(...missing);
-  if (at) place(game, st, world, missing, { map: at.map, screen: at.screen }, null);
+  if (at) place(game, st, world, missing, { map: at.map, screen: at.screen }, null, undefined, session.reveals);
 }
 
 /** Where a party is (its first member's screen). */
@@ -336,7 +340,16 @@ export function standArea(game: Game): { left: number; right: number; top: numbe
  * overlaps, all of them clear of the stats strip: a line that would run off the screen slides back onto it, and one
  * too long for it goes on in a second line, further in.
  */
-export function place(game: Game, st: WorldState, world: World, players: string[], to: ScreenRef, via: Dir8 | null, arriveAt?: string): void {
+export function place(
+  game: Game,
+  st: WorldState,
+  world: World,
+  players: string[],
+  to: ScreenRef,
+  via: Dir8 | null,
+  arriveAt?: string,
+  reveals?: Reveals,
+): void {
   const map = world.maps.find((m) => m.id === to.map);
   const screen = map?.screens.find((s) => s.id === to.screen);
   if (!screen) return;
@@ -393,7 +406,9 @@ export function place(game: Game, st: WorldState, world: World, players: string[
   // Where there's room, not over the screen's characters, items, doorways… either (viewers wouldn't see them, and the
   // avatars would take the clicks meant for them). Not the one they arrive at, nor one viewers can't see: stepping
   // around it would give it away.
-  const things = screenElements(st, screen, true).filter((e) => e.role && !['zone', 'spawn', 'blocker'].includes(e.role.class) && e.id !== anchor?.id);
+  const things = screenElements(st, screen, true, { reveals, world: world.id }).filter(
+    (e) => e.role && !['zone', 'spawn', 'blocker'].includes(e.role.class) && e.id !== anchor?.id,
+  );
   const roomy = (row: { x: number; y: number }[]) => clear(row) && row.every((a) => !things.some((b) => onTop(a, b)));
   // Along the edge first, then a little further in (a No-go area right along the edge).
   const search = (ok: (row: { x: number; y: number }[]) => boolean) => {
@@ -413,11 +428,16 @@ export function moveTo(
   st: WorldState,
   world: World,
   to: ScreenRef,
-  { players, via = null, arriveAt }: { players?: string[]; via?: Dir8 | null; arriveAt?: string } = {},
+  {
+    players,
+    via = null,
+    arriveAt,
+    reveals,
+  }: { players?: string[]; via?: Dir8 | null; arriveAt?: string; /** What the host showed (Session.reveals): where they stand. */ reveals?: Reveals } = {},
 ): void {
   const who = players ?? activeParty(st)?.members ?? [];
   if (!who.length) return;
-  place(game, st, world, who, to, via, arriveAt);
+  place(game, st, world, who, to, via, arriveAt, reveals);
   discover(st, world, to);
   if (players) regroupAfterMove(st, who, to);
   st.lastMove = { dir: via ?? 'warp', at: Date.now() };
@@ -453,7 +473,7 @@ function regroupAfterMove(st: WorldState, moved: string[], to: ScreenRef): void 
 export const DIAGONALS_OFF = 'Diagonal moves are off on this map (Map settings › Diagonal moves)';
 
 /** Step the active party one screen in a direction. Returns why it couldn't, or null. */
-export function step(game: Game, st: WorldState, world: World, dir: Dir8): string | null {
+export function step(game: Game, st: WorldState, world: World, dir: Dir8, reveals?: Reveals): string | null {
   const at = focusRef(st);
   const found = at && findIn(world, at);
   if (!found) return 'The party isn’t on a screen';
@@ -461,7 +481,7 @@ export function step(game: Game, st: WorldState, world: World, dir: Dir8): strin
   if (e.kind === 'blocked') return e.note ? `Blocked: ${e.note}` : 'That way is blocked';
   if (e.kind === 'none') return diagonal(dir) && !found.map.diagonals ? DIAGONALS_OFF : `Nothing to the ${DIR_NAME[dir].toLowerCase()}`;
   if (e.kind === 'warp' && !findIn(world, e.to)) return 'That way leads nowhere (its screen was deleted)';
-  moveTo(game, st, world, e.to, { via: e.kind === 'open' ? dir : null });
+  moveTo(game, st, world, e.to, { via: e.kind === 'open' ? dir : null, reveals });
   return null;
 }
 
@@ -496,7 +516,7 @@ export function splitParty(st: WorldState, members: string[]): void {
 }
 
 /** Everyone back in one party on the active party's screen. */
-export function regroup(game: Game, st: WorldState, world: World, allPlayers: string[]): void {
+export function regroup(game: Game, st: WorldState, world: World, allPlayers: string[], reveals?: Reveals): void {
   const at = focusRef(st);
   const keep = activeParty(st) ?? { id: newId(), name: 'Party', members: [] };
   keep.members = [...allPlayers];
@@ -506,7 +526,7 @@ export function regroup(game: Game, st: WorldState, world: World, allPlayers: st
   if (!keep.named) keep.name = 'Party';
   if (at) {
     const away = allPlayers.filter((id) => !sameRef(st.positions[id], at));
-    if (away.length) place(game, st, world, away, at, null);
+    if (away.length) place(game, st, world, away, at, null, undefined, reveals);
   }
 }
 
@@ -529,7 +549,7 @@ export function nameParty(st: WorldState, partyId: string, name: string): void {
  * Players join a party: the ones standing elsewhere go to its screen, all of them leave their own party (which goes
  * once it's empty) and the audience follows the party they joined.
  */
-export function joinParty(game: Game, st: WorldState, world: World, players: string[], partyId: string): void {
+export function joinParty(game: Game, st: WorldState, world: World, players: string[], partyId: string, reveals?: Reveals): void {
   const party = st.parties.find((p) => p.id === partyId);
   const at = partyScreen(st, party);
   const who = players.filter((id) => !party?.members.includes(id));
@@ -537,7 +557,7 @@ export function joinParty(game: Game, st: WorldState, world: World, players: str
   const to = { map: at.map, screen: at.screen };
   const away = who.filter((id) => !sameRef(st.positions[id], to));
   if (away.length) {
-    place(game, st, world, away, to, null);
+    place(game, st, world, away, to, null, undefined, reveals);
     discover(st, world, to);
     st.lastMove = { dir: 'warp', at: Date.now() };
   }
@@ -585,17 +605,16 @@ export function classIcon(c: ObjectClass | '' | undefined): string | undefined {
   return c ? OBJECT_CLASSES.find(([v]) => v === c)?.[1].split(' ')[0] : undefined;
 }
 
-/** Objects viewers never see, whatever the host does: hotspots, arrival points and no-go areas. */
-export function neverShown(el: SlideElement): boolean {
-  return (el.kind === 'shape' && !!el.hotspot) || el.role?.class === 'spawn' || el.role?.class === 'blocker';
-}
+/** Objects viewers never see, whatever the host does: hotspots, arrival points and no-go areas (hidden.ts). */
+export { neverShown };
 
-/** Visible to viewers? Secret objects are host-only unless revealed; hotspots, spawn points and blockers always are. */
-export function audienceSees(el: SlideElement, o: ObjectOverride | undefined): boolean {
+/**
+ * Visible to viewers? Secret objects are host-only unless shown (Session.reveals, hidden.ts: `seen`, the world's);
+ * hotspots, spawn points and blockers never are, nor what was picked up.
+ */
+export function audienceSees(seen: ObjectSeen, el: SlideElement, o: ObjectOverride | undefined): boolean {
   if (o?.taken) return false;
-  if (neverShown(el)) return false;
-  if (o?.shown !== undefined) return o.shown;
-  return !el.secret;
+  return !objectHidden(seen.reveals, seen.world, el);
 }
 
 /**
@@ -603,16 +622,26 @@ export function audienceSees(el: SlideElement, o: ObjectOverride | undefined): b
  * the host added. `audience`: only what viewers may see. Otherwise hidden things come back marked `secret` so the
  * host view can show them faded.
  */
-export function screenElements(st: WorldState | undefined, screen: Screen, audience: boolean): SlideElement[] {
+export function screenElements(st: WorldState | undefined, screen: Screen, audience: boolean, from: ObjectSeen): SlideElement[] {
   const out: SlideElement[] = [];
   for (const el of allElements(st, screen)) {
     const o = st?.objects[el.id];
     if (o?.taken) continue;
-    const seen = audienceSees(el, o);
+    const seen = audienceSees(from, el, o);
     if (audience && !seen) continue;
     out.push({ ...el, x: o?.x ?? el.x, y: o?.y ?? el.y, secret: !seen || undefined } as SlideElement);
   }
   return out;
+}
+
+/** An object of the world by its id, wherever it is (a screen's look up now, an added one, or the screen's own slide). */
+export function objectIn(world: World, st: WorldState | undefined, id: string): { screen: Screen; el: SlideElement } | null {
+  for (const map of world.maps)
+    for (const screen of map.screens) {
+      const el = allElements(st, screen).find((e) => e.id === id) ?? screen.slide.elements.find((e) => e.id === id);
+      if (el) return { screen, el };
+    }
+  return null;
 }
 
 /**
@@ -737,7 +766,15 @@ export function pileElement(f: StatField, n: number): SlideElement {
  * uses that the other copy hasn't got (an item made during the show), and says what (", with item “Item 3”"). Returns
  * what it did.
  */
-export function keepScreen(from: Game, to: Game, worldId: string, ref: ScreenRef, st: WorldState | undefined, bring?: (kept: Screen) => string): string {
+export function keepScreen(
+  from: Game,
+  to: Game,
+  worldId: string,
+  ref: ScreenRef,
+  st: WorldState | undefined,
+  bring?: (kept: Screen) => string,
+  reveals?: Reveals,
+): string {
   const w = from.worlds?.find((x) => x.id === worldId);
   const found = w && findIn(w, ref);
   if (!w || !found) return 'That screen is gone';
@@ -782,7 +819,8 @@ export function keepScreen(from: Game, to: Game, worldId: string, ref: ScreenRef
     const o = st?.objects[el.id];
     if (o?.x !== undefined) el.x = o.x;
     if (o?.y !== undefined) el.y = o.y;
-    if (o?.shown !== undefined) el.secret = !o.shown || undefined;
+    // (What the host showed or hid tonight is written in: Session.reveals, hidden.ts.)
+    if (!neverShown(el)) el.secret = objectHidden(reveals, worldId, el) || undefined;
     if (el.role?.class !== 'item') return;
     const was = el.role.qty ?? 1;
     const n = o?.amount ?? was;

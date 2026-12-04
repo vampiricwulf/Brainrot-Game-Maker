@@ -178,7 +178,7 @@ export function coverLabelNow(slide: Slide | undefined, items: SlideElement[], i
 
 /** Uncover every covered item on stage now. Returns how many. */
 export function uncoverAll(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
-  const left = coveredNow(slide, items, session.uncovered);
+  const left = coveredNow(slide, items, session.reveals);
   if (left.length)
     logged(session, `Uncover ${left.length === 1 ? 'an item' : `${left.length} items`}`, () => left.forEach((e) => setUncovered(session, e.id, true)));
   if (left.length) announce(left.length === 1 ? 'Uncovered the last covered item' : `Uncovered all ${left.length}`);
@@ -190,7 +190,7 @@ export function uncoverAll(session: Session, slide: Slide | undefined, items: Sl
  * slide's, then the stage's own). Returns how many are left covered after it, or -1 when none was.
  */
 export function uncoverNext(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
-  const left = coveredNow(slide, items, session.uncovered);
+  const left = coveredNow(slide, items, session.reveals);
   if (!left.length) return -1;
   uncover(session, left[0].id, true, coverLabelNow(slide, items, left[0].id), !!left[0].cover?.ranked);
   return left.length - 1;
@@ -198,7 +198,7 @@ export function uncoverNext(session: Session, slide: Slide | undefined, items: S
 
 /** Cover them all again (the ones on stage now with a cover). Returns how many. */
 export function coverAll(session: Session, slide: Slide | undefined, items: SlideElement[]): number {
-  const open = coverablesNow(slide, items).filter((e) => !isCovered(e, session.uncovered));
+  const open = coverablesNow(slide, items).filter((e) => !isCovered(e, session.reveals));
   if (open.length)
     logged(session, `Cover ${open.length === 1 ? 'an item' : `${open.length} items`} again`, () => open.forEach((e) => setUncovered(session, e.id, false)));
   if (open.length) announce(open.length === 1 ? 'Covered 1 item again' : `Covered all ${open.length} again`);
@@ -229,7 +229,7 @@ function coverEntries(
   }));
   if (!el.cover) return looks;
   return [
-    isCovered(el, session.uncovered)
+    isCovered(el, session.reveals)
       ? { label: '👁 Uncover it', onclick: () => uncover(session, el.id, true, label?.(), !!el.cover?.ranked) }
       : { label: '🙈 Cover it again', onclick: () => uncover(session, el.id, false, label?.()) },
     ...looks,
