@@ -3821,7 +3821,7 @@
     // Until the rematch starts, the finished game stays viewable from the editor ("View results").
     app.resumable = { game: $state.snapshot(game), session: $state.snapshot(session), savedAt: Date.now() };
     // From the game as it's saved, not the copy just played: what was changed live (✎ Edit board, improvised screens,
-    // items left lying) was for that game only, unless kept (💾 Keep in game).
+    // items left lying) was for that game only, unless kept (💾 Keep for next time).
     if (app.game.id === game.id) {
       const buzzer = game.settings.buzzer;
       app.playGame = clone(app.game);

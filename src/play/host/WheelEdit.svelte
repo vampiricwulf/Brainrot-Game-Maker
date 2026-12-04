@@ -1,5 +1,5 @@
 <!-- The host's edit box for the wheel on screen: switch slices off, change their chances, add or rename slices.
-     Edits change this run of the wheel only; Save as / Replace keep them in the game (each asks in the panel's way:
+     Edits change this run of the wheel only; 💾 Keep as a new wheel… / 💾 Keep, replacing “…”… keep them in the game (each asks in the panel's way:
      Cancel first, the answer last). -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -37,7 +37,7 @@
   }
 
   // Save as and Replace ask inline (a browser dialog would show on stream).
-  /** The name "Save as new wheel" starts with (null: not asking). */
+  /** The name "💾 Keep as a new wheel…" starts with (null: not asking). */
   let saveName = $state<string | null>(null);
   let askOverwrite = $state(false);
 
@@ -161,10 +161,10 @@
     <button class="small" onclick={() => ((rows = rows.map((s) => ({ ...s, weight: 1 }))), apply())}>Even chances</button>
     <button class="small ghost" onclick={reset} title="The wheel's slices as they were before these edits">↺ Reset slices</button>
     <span class="spacer"></span>
-    <button class="small" onclick={() => ask('save')}>💾 Save as new wheel…</button>
+    <button class="small" onclick={() => ask('save')}>💾 Keep as a new wheel…</button>
     {#if preset}
       <button class="small" onclick={() => ask('overwrite')} title="Puts these slices in the saved “{preset.name}”, for the rest of the game (it asks first)"
-        >💾 Replace “{preset.name}”…</button
+        >💾 Keep, replacing “{preset.name}”…</button
       >
     {/if}
   </div>

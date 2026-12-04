@@ -1697,29 +1697,29 @@ await page.keyboard.press('Escape');
 await (await wheelMenu()).getByRole('button', { name: 'Edit Punishment Wheel, then spin' }).click();
 await editBox.getByLabel(`Include ${punishment[0]}`).uncheck();
 assert((await sliceTexts()).length === punishment.length - 1, 'a saved wheel can lose a slice for this spin');
-await editBox.getByRole('button', { name: '💾 Save as new wheel…' }).click();
+await editBox.getByRole('button', { name: '💾 Keep as a new wheel…' }).click();
 // (Asked in the panel's way: Cancel first, the answer last.)
 const naming = editBox.getByRole('group', { name: 'Name for the new wheel' });
 assert(
   (await naming.getByRole('button').allInnerTexts()).map((t) => t.trim()).join(' | ') === 'Cancel | 💾 Save',
-  'Save as new wheel… asks Cancel first, 💾 Save last',
+  '💾 Keep as a new wheel… asks Cancel first, 💾 Save last',
 );
 await editBox.getByRole('textbox', { name: 'Name for the new wheel' }).fill('Punishment lite');
 await answerAsk(editBox.getByRole('button', { name: '💾 Save', exact: true }));
-await page.getByRole('button', { name: '💾 Replace “Punishment lite”…' }).waitFor();
-assert(true, 'Save as new wheel makes a saved wheel (and the one on screen becomes it)');
+await page.getByRole('button', { name: '💾 Keep, replacing “Punishment lite”…' }).waitFor();
+assert(true, '💾 Keep as a new wheel… makes a saved wheel (and the one on screen becomes it)');
 await page.keyboard.press('Escape');
 await (await wheelMenu()).getByRole('button', { name: 'Punishment Wheel', exact: true }).click();
 assert((await sliceTexts()).join() === punishment.join(), 'the original wheel is unchanged');
 await page.keyboard.press('Escape');
-// 💾 Replace “…”…: the saved copy gets a new slice for good.
+// 💾 Keep, replacing “…”…: the saved copy gets a new slice for good.
 await (await wheelMenu()).getByRole('button', { name: 'Edit Punishment lite, then spin' }).click();
 await editBox.getByRole('button', { name: '＋ Add slice' }).click();
 await editBox.getByLabel('Slice 2 label').fill('Dance');
 await editBox.getByLabel('Slice 2 label').press('Enter');
 const replaceAsk = editBox.getByRole('group', { name: `Replace the slices of “Punishment lite” with these ${punishment.length}?` });
 const overwriteMsg = await answerDialog(async () => {
-  await editBox.getByRole('button', { name: '💾 Replace “Punishment lite”…' }).click();
+  await editBox.getByRole('button', { name: '💾 Keep, replacing “Punishment lite”…' }).click();
   // Cancel first, with the keys (Enter there never replaces); Replace last, in red.
   await replaceAsk.waitFor();
   const words = (await replaceAsk.getByRole('button').allInnerTexts()).map((t) => t.trim());

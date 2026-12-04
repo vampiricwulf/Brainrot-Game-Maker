@@ -1,6 +1,6 @@
 <!--
   Editing a screen (or one of its looks) during the game: the screen editor on the game being played, while the
-  game keeps running underneath. Changes stay in this game until the host presses 💾 Keep in game. Everything done
+  game keeps running underneath. Changes last for tonight unless the host presses 💾 Keep for next time. Everything done
   here is one undoable step (Ctrl+Z once it's closed).
 -->
 <script lang="ts">
@@ -69,7 +69,7 @@
           : onAir
             ? 'Live: viewers see changes as you make them.'
             : 'Off air: viewers see it when the party gets here.'}
-        {app.playerOnly ? 'They last for this game only.' : 'They stay in this game unless you press 💾 Keep in game.'}
+        {app.playerOnly ? 'They last for this game only.' : 'They last for tonight unless you press 💾 Keep for next time.'}
       </span>
       <span class="spacer"></span>
       <button class="primary" onclick={onclose} title="Esc">Done</button>

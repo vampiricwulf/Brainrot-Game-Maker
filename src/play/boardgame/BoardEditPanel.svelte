@@ -1,6 +1,6 @@
 <!--
   ✎ Edit board, in the host panel: what's picked on the stage (a space: its name, color, secret, buttons, Start,
-  connections; a link: its direction) and the edits that need no click on the board (＋ Space, 💾 Keep in game).
+  connections; a link: its direction) and the edits that need no click on the board (＋ Space, 💾 Keep for next time).
   The changes are made to the game being played: they last for this game only, unless the host keeps them. In one
   window (viewers see this panel) a secret space not revealed yet is “? (secret)” here, its name box behind 🫣 Peek.
 -->
@@ -74,7 +74,7 @@
     <span class="muted small">
       {dual ? 'Viewers see the changes as you make them (not the dashed marks).' : 'Viewers see this: the board changes as you edit it, with its dashed marks.'}
       {dual ? 'Hidden names show dimmed, here only.' : 'Hidden names show dimmed while you edit (on the stage too), and go again when you’re done.'}
-      The changes last for this game only{app.playerOnly ? '' : ', unless you press 💾 Keep in game'}. Each one is a step:
+      The changes last for {app.playerOnly ? 'this game only' : 'tonight unless you press 💾 Keep for next time'}. Each one is a step:
       <span class="not-touch">Ctrl+Z</span><span class="touch-only">↶ Undo</span> takes it back.
     </span>
     <!-- Back to playing (the panel's main cell is empty while editing: no Next turn ▶ under the edits). -->
@@ -132,7 +132,7 @@
         onclick={() => editKeep(game, session)}
         title="Copy this board as it is now (its spaces, links and buttons) into the game in the editor, so it's there next time"
       >
-        💾 Keep in game
+        💾 Keep for next time
       </button>
     {/if}
   </div>

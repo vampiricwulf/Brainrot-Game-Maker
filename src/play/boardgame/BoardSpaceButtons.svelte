@@ -1,7 +1,7 @@
 <!--
   ✎ Edit board › ⚙ Buttons…: a space's buttons (when passed, when landed on) and its host notes, with the editor's own
   fields, on the game being played. Everything done here is one undoable step (Ctrl+Z once it's closed), and it lasts for
-  this game only unless the host presses 💾 Keep in game. In a single window (viewers see it) a secret space not revealed
+  tonight unless the host presses 💾 Keep for next time. In a single window (viewers see it) a secret space not revealed
   yet keeps its buttons and notes behind 🫣 Peek (on till it closes, or pressed again).
 -->
 <script lang="ts">
@@ -76,7 +76,7 @@
     <div class="modal" role="dialog" aria-modal="true" aria-label="Buttons on {name ?? space.name}" bind:this={box} use:modal>
       <div class="row">
         <b class="modal-title">⚙ {name ?? space.name}</b>
-        <span class="muted small">For this game only{app.playerOnly ? '' : ', unless you press 💾 Keep in game'}.</span>
+        <span class="muted small">{app.playerOnly ? 'For this game only.' : 'For tonight unless you press 💾 Keep for next time.'}</span>
         <span class="spacer"></span>
         {#if hidden}
           <Peek

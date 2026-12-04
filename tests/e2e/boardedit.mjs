@@ -3,7 +3,7 @@
 // disconnect and delete spaces (players on a deleted space move to the one before it), each an undo step (in one window
 // a secret space is “? (secret)” in all of it, its name nowhere on the page, its ⚙ Buttons… behind 🫣 Peek,
 // and a step taken on it with the audience window open says “? (secret)” once that window closes); the audience window
-// follows; 💾 Keep in game writes the board back into the game in the editor, and without it the editor's game
+// follows; 💾 Keep for next time writes the board back into the game in the editor, and without it the editor's game
 // stays as it was.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -535,7 +535,10 @@ try {
     'E edits the board: no blue button under the edits, ✓ Done editing in the edit panel',
   );
   assert((await page.locator('[data-board-editing]').innerText()).includes('Viewers see this'), 'one window: the panel says viewers see it');
-  assert((await page.locator('[data-board-editing]').innerText()).includes('this game only'), 'and that the changes last for this game only');
+  assert(
+    (await page.locator('[data-board-editing]').innerText()).includes('last for tonight unless you press 💾 Keep for next time'),
+    'and that the changes last for tonight unless kept',
+  );
   await page.waitForTimeout(800);
   const ovBefore = await stageBoxIn(page)
     .locator('.ov')
@@ -968,7 +971,7 @@ try {
   if (shots) await page.screenshot({ path: `${shots}/names-playing.png` });
   await page.keyboard.press('Control+z');
   assert((await stageBoxIn(page).locator('.space .label').count()) === 0, 'Ctrl+Z hides it again');
-  // No Keep in game: the editor's game is as it was.
+  // No Keep for next time: the editor's game is as it was.
   await page.getByRole('button', { name: 'Exit' }).click();
   await page.waitForTimeout(450);
   await keepAndLeave(page);
@@ -977,9 +980,9 @@ try {
   await edSpaces.first().waitFor();
   assert(
     (await edSpaces.count()) === 6 && !(await edSpaces.allInnerTexts()).some((t) => t.includes('Space 7')),
-    'without 💾 Keep in game, the game in the editor is unchanged',
+    'without 💾 Keep for next time, the game in the editor is unchanged',
   );
-  // An exported file has no 💾 Keep in game: ✎ Edit board and a space's ⚙ Buttons… say the changes last for this game
+  // An exported file has no 💾 Keep for next time: ✎ Edit board and a space's ⚙ Buttons… say the changes last for this game
   // only, and send no one looking for it.
   const boardHtml = await exportHtml(page);
   const boardFile = resultsPath('boardedit-export.html');
@@ -1001,10 +1004,10 @@ try {
   const buttonsNote = await fileButtons.locator('.row').first().innerText();
   assert(
     fileNote.includes('The changes last for this game only. Each one') &&
-      !fileNote.includes('Keep in game') &&
+      !fileNote.includes('Keep for next time') &&
       buttonsNote.includes('For this game only.') &&
-      !buttonsNote.includes('Keep in game'),
-    `in an exported file, ✎ Edit board and ⚙ Buttons… say the changes last for this game only, with no 💾 Keep in game (${fileNote.replace(/\s+/g, ' ')} · ${buttonsNote.replace(/\s+/g, ' ')})`,
+      !buttonsNote.includes('Keep for next time'),
+    `in an exported file, ✎ Edit board and ⚙ Buttons… say the changes last for this game only, with no 💾 Keep for next time (${fileNote.replace(/\s+/g, ' ')} · ${buttonsNote.replace(/\s+/g, ' ')})`,
   );
   await ctx.close();
 
@@ -1085,9 +1088,9 @@ try {
     await host.screenshot({ path: `${shots}/side-editing.png` });
     await aud.screenshot({ path: `${shots}/audience-follows.png` });
   }
-  // 💾 Keep in game: the editor's game gets the new space.
-  await host.locator('[data-board-editing]').getByRole('button', { name: '💾 Keep in game' }).click();
-  assert((await toastsIn(host).innerText()).includes('Kept the board'), '💾 Keep in game keeps the board');
+  // 💾 Keep for next time: the editor's game gets the new space.
+  await host.locator('[data-board-editing]').getByRole('button', { name: '💾 Keep for next time' }).click();
+  assert((await toastsIn(host).innerText()).includes('Kept the board'), '💾 Keep for next time keeps the board');
   await host.keyboard.press('e');
   await host.locator('[data-board-editing]').waitFor({ state: 'detached' });
   assert(true, 'E ends editing too');

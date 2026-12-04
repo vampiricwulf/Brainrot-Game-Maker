@@ -157,7 +157,7 @@ describe('editing a board during play: the operations', () => {
     expect(linkAt(round, { x: 510, y: 400 })).toBeNull();
   });
 
-  it('💾 Keep in game copies the board into the other copy of the game, and only then', () => {
+  it('💾 Keep for next time copies the board into the other copy of the game, and only then', () => {
     const { game, round, session, bs, id } = setup();
     const saved: Game = JSON.parse(JSON.stringify(game));
     addLiveSpace(round, { x: 900, y: 500 }, round.spaces[0]);

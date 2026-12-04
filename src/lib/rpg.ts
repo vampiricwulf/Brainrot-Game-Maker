@@ -718,7 +718,7 @@ export function addScreenBeside(map: WorldMap, at: Screen, dir: Dir8, name?: str
 /**
  * How a pile of `n` of token `f` looks on the stage, by `f`'s own visibility: its picture (or "📦 3 🧪 Potion"), or for a
  * 🔒 one "📦 🔒 a token", not named. A new element, named so. (The host's ⬇ Drop gives it the token as the show has
- * it; 💾 Keep in game, as the game has it.)
+ * it; 💾 Keep for next time, as the game has it.)
  */
 export function pileElement(f: StatField, n: number): SlideElement {
   const size = 160;
@@ -732,7 +732,7 @@ export function pileElement(f: StatField, n: number): SlideElement {
 }
 
 /**
- * "Keep in game": copy a screen as it is in the game being played (its looks, and the objects added during play)
+ * "Keep for next time": copy a screen as it is in the game being played (its looks, and the objects added during play)
  * into another copy of the game, adding its world or map there if they're missing. `bring` adds what the kept screen
  * uses that the other copy hasn't got (an item made during the show), and says what (", with item “Item 3”"). Returns
  * what it did.

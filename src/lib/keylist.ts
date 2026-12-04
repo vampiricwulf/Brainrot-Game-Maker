@@ -24,7 +24,8 @@ export const RENAMED: [string, string][] = [
   ['✎ Edit deal', '✎ Change it'],
   ['Who was it for?', 'This was for'],
   ['👁 Reveal answer', 'Reveal answer ▶'],
-  ['💾 Replace “…”…', 'Overwrite “…”'],
+  ['💾 Keep, replacing “…”…', 'Overwrite “…”'],
+  ['💾 Keep, replacing “…”…', '💾 Replace “…”…'],
   ['🎭 Show who was who', '🎭 Who was who'],
   ['↩ Take the cards back', '✖ Take back (🎭 Deal…)'],
   ['↩ Take back', '✖ Take back'],
@@ -95,6 +96,10 @@ export const RENAMED: [string, string][] = [
   ['📺 Show their answers', '📺 Show answers'],
   // (🤝 is only for partner clues.)
   ['🏆 Declare co-winners', '🤝 Declare co-winners'],
+  // (What lasts past tonight: 💾 Keep.)
+  ['💾 Keep for next time', '💾 Keep in game'],
+  ['💾 Keep for next time', '💾 Keep (an object’s card)'],
+  ['💾 Keep as a new wheel…', '💾 Save as new wheel…'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

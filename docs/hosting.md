@@ -631,7 +631,7 @@ names (**🛒 Shop…** is on the tools row).
   author picked (🪙 Gold, 🎟 Tickets…). A 🔒 token is "🔒 Token 1" on the stage (no picture), and in one window in the
   shop's box, its menu and what buying one says ("Ann buys a token"); a price or balance in a 🔒 token shows as •••.
 - **✎ Improvise** lets you edit the screen live: add screens, text and drawn objects, and keep them in the game with
-  💾 Keep in game. Drop a picture on the stage to add it.
+  💾 Keep for next time. Drop a picture on the stage to add it.
 
 **Selecting several things:** drag a box on an empty part of the stage, or `Shift`+click. Then drag them together; one
 drag is one undo step. `Esc` clears the selection.

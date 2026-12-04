@@ -204,7 +204,7 @@ describe('rounds between games', () => {
     expect(more).toEqual(['Potion']);
   });
 
-  it('Keep in game brings along the tokens, shops and files a kept screen uses that the editor’s game hasn’t got', () => {
+  it('Keep for next time brings along the tokens, shops and files a kept screen uses that the editor’s game hasn’t got', () => {
     const editor = newGame();
     editor.rounds.push(miniQuestRound(editor));
     const play = clone(editor) as Game;

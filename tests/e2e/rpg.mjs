@@ -475,7 +475,7 @@ async function bigWorld() {
   if ((await checkFold.count()) && (await checkFold.getAttribute('aria-expanded')) === 'false') await checkFold.click();
   // (Checked at the very end, so the rest still runs if it fails.)
   bigWorldChecklist = (await host.locator('nav .problem').allInnerTexts()).join(' | ');
-  // Exported, ✎ Edit screen says its changes last for this game only (the file has no 💾 Keep in game).
+  // Exported, ✎ Edit screen says its changes last for this game only (the file has no 💾 Keep for next time).
   const fileHtml = await exportHtml(host);
   const fileCopy = resultsPath('rpg-big-world.html');
   await fileHtml.saveAs(fileCopy);
@@ -491,7 +491,7 @@ async function bigWorld() {
     .first()
     .innerText();
   assert(
-    fileEditor.includes('They last for this game only.') && !fileEditor.includes('Keep in game'),
+    fileEditor.includes('They last for this game only.') && !fileEditor.includes('Keep for next time'),
     `in an exported file, ✎ Edit screen says the changes last for this game only (${fileEditor.replace(/\s+/g, ' ')})`,
   );
   await filePage.close();
@@ -2274,9 +2274,9 @@ try {
   await page.getByRole('button', { name: 'Go South', exact: true }).click();
   await page.waitForTimeout(200);
   assert((await where()).includes('New south of Start'), 'a screen added live can be walked to');
-  await page.getByRole('button', { name: '💾 Keep in game' }).click();
+  await page.getByRole('button', { name: '💾 Keep for next time' }).click();
   await page.getByText('Kept “New south of Start” in the game').waitFor();
-  assert(true, 'Keep in game copies it to the editor');
+  assert(true, 'Keep for next time copies it to the editor');
 
   // A shop from the Shop menu: buy, then sell back.
   await page.getByLabel('Open a shop').selectOption({ index: 1 });

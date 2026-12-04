@@ -1,5 +1,5 @@
 // ✎ Edit board: the host changes the board of the board game being played (the game being played, never the one in
-// the editor until 💾 Keep in game). Shared by the host panel, the host's stage and the keyboard. Every change is one
+// the editor until 💾 Keep for next time). Shared by the host panel, the host's stage and the keyboard. Every change is one
 // named undo step (the board goes back with it). A step says a secret space not revealed yet two ways: by its name,
 // and as “? (secret)” for a single window, where the panel is on stream (see edit()). `hide`: one window now, for a
 // toast.
@@ -308,8 +308,8 @@ export function editStart(game: Game, session: Session, id: string): void {
 }
 
 /**
- * 💾 Keep in game: the board as it is now goes into the game in the editor, so it's there next time (a step of the
- * editor's history, as the RPG's Keep in game is).
+ * 💾 Keep for next time: the board as it is now goes into the game in the editor, so it's there next time (a step of the
+ * editor's history, as the RPG's Keep for next time is).
  */
 export function editKeep(game: Game, session: Session): void {
   const { round } = boardNow(game, session);

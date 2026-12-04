@@ -1,6 +1,6 @@
 // Editing a board game's board while it's being played (the host's ✎ Edit board): add, move, delete, connect and
 // disconnect spaces on the game being played. Pure functions over a round and its state; the host's UI wraps each in
-// logged(…, game), so it's one named undo step. 💾 Keep in game copies the board into the game in the editor.
+// logged(…, game), so it's one named undo step. 💾 Keep for next time copies the board into the game in the editor.
 import { clampToBoard, closeUpOver, newBoardSpace, nextSpaceName, previousOf, rehome, SPACE_COLORS, spaceById } from './boardgame';
 import type { BoardGameRound, BoardGameState, BoardSpace, Game, Id, Session } from './model';
 import { nameList } from './session';
@@ -144,7 +144,7 @@ export function deleteLiveSpace(
 }
 
 /**
- * 💾 Keep in game: the board as it is now in the game being played (its spaces, their links and buttons, Start) goes
+ * 💾 Keep for next time: the board as it is now in the game being played (its spaces, their links and buttons, Start) goes
  * into the same round of another copy of the game (the editor's). Returns what it did.
  */
 export function keepBoard(from: Game, to: Game, roundId: Id): string {

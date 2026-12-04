@@ -382,7 +382,7 @@ describe('RPG: improvising', () => {
   });
 });
 
-describe('RPG: 💾 Keep in game and piles partly picked up', () => {
+describe('RPG: 💾 Keep for next time and piles partly picked up', () => {
   it('keeps what is left in a pile, named again when it was named for what it had', () => {
     const { game, session, world, round } = setup();
     game.statFields = [{ id: 'potion', name: 'Potion', symbol: '🧪', type: 'number', min: 0, audience: 'sheet' }];
@@ -403,7 +403,7 @@ describe('RPG: 💾 Keep in game and piles partly picked up', () => {
   });
 });
 
-describe('RPG: 💾 Keep in game and a pile of a token the show revealed', () => {
+describe('RPG: 💾 Keep for next time and a pile of a token the show revealed', () => {
   const kept = (editor: Game, screen: string) => editor.worlds![0].maps[0].screens.find((s) => s.id === screen)!.slide.elements;
 
   it('keeps it as the game has the token (🔒, never its name), named for what is left in it', () => {

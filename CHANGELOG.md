@@ -56,6 +56,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - ⇄ means only Swap: **Convert** in 👥 Players, **Everyone else** in 🤫 Send a card, **↔ Both ways** on a board-game link, **★ Make it the main look** and **📍 Move <name> here** in the RPG editor (each had a ⇄ in front).
 - The Final's reveals say whose: the blue button is **Show their answer ▶** / **Show their wager ▶** (it was Show answer ▶ / Show wager ▶), and a ✍ clue's 📺 Show answers is **📺 Show their answers**.
 - A tie at the end: **🤝 Declare co-winners** is **🏆 Declare co-winners**, so 🤝 means only partner clues.
+- What you change during the show says how to keep it: **💾 Keep for next time** (it was 💾 Keep in game on ✎ Edit board and an RPG screen, and 💾 Keep on an object's card), the notes say the changes "last for tonight unless you press 💾 Keep for next time", and the wheel edit's buttons are **💾 Keep as a new wheel…** and **💾 Keep, replacing “…”…**.
 
 ### Fixed
 

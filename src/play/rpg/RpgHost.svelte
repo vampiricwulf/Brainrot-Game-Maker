@@ -770,7 +770,7 @@
               onclick={() => keep()}
               title="Copy this screen as it is now (its looks and added objects) into the game in the editor, so it's there next time"
             >
-              💾 Keep in game
+              💾 Keep for next time
             </button>
           {/if}
         {/if}

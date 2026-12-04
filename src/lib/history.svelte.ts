@@ -32,7 +32,7 @@ export interface HistoryEntry {
   explicit: boolean;
   /** Closed to merging (undone or redone, marked, or an editor's own step). */
   sealed: boolean;
-  /** Made from the host screen (Keep in game, a wheel saved while hosting…). */
+  /** Made from the host screen (Keep for next time, a wheel saved while hosting…). */
   during?: 'play';
   /** Media files whose stored bytes this step can bring back (kept when unused files are cleaned up). */
   media?: string[];
