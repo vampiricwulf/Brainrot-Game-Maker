@@ -3390,7 +3390,7 @@
   }
   /* With a mouse, narrower still under the stage (a laptop zoomed in): ↶ ↷ 🔊 📜 👥 ⚖ ⬛ ⛶ 📺 ❔ as their signs only (still
      read out by name, their tooltips say what they do), so the fixed bar stays one line, 🚪 Exit at its right. */
-  @media (max-width: 940px) and (hover: hover) {
+  @media (max-width: 990px) and (hover: hover) {
     .panel:not(.side) > .fixed :is(.word, .txt) {
       position: absolute;
       width: 1px;
@@ -3468,7 +3468,7 @@
     }
   }
   /* A phone on its side (a touch screen up to 500px tall): the panel under the stage is so short that a second line of
-     the bar would push it off the screen, so there it's signs only, as with a mouse up to 940px (🚪 Exit in words), on one line, 2px under its line. */
+     the bar would push it off the screen, so there it's signs only, as with a mouse up to 990px (🚪 Exit in words), on one line, 2px under its line. */
   @media (hover: none) and (max-height: 500px) {
     .panel:not(.side) > .fixed :is(.word, .txt) {
       position: absolute;

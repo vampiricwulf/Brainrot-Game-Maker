@@ -1011,8 +1011,9 @@ try {
   const at1041 = await helpW();
   assert(at1024 < 45 && at1041 > 55, `❔ Help is its sign only at 1024px wide (${at1024}px), with its word at 1041px (${at1041}px)`);
   await p3.setViewportSize({ width: 1024, height: 600 });
-  // Narrower (a 1366×768 or 1280×720 laptop at 150% zoom): the bar's buttons as their signs, still one line.
-  for (const width of [911, 853]) {
+  // Narrower (a 1366×768 laptop at 140% zoom, or 1366×768 or 1280×720 at 150%): the bar's buttons as their signs,
+  // still one line (⬛ Be right back's words take room enough to wrap it at 941–980px, were they there).
+  for (const width of [985, 961, 911, 853]) {
     await p3.setViewportSize({ width, height: 600 });
     await oneLine(`at ${width}px wide, on the board`);
   }

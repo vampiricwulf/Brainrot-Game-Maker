@@ -1087,7 +1087,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   bar in groups by purpose (Undo, Redo · Log, Players, Rules · ⬛ Be right back (▶ Back on while it's up, its tooltip quoting the card's words), ⛶ Stage only · Sound, Audience, ▭ Scores window, ● while
   open · ❔ Help, Exit; 📜 Log shows pressed while the Log is open, which with an audience window sits beside the host's
   stage preview and info, taking its room from them, so the host panel under them keeps its full width; with a mouse ▭ Scores window as ▭ up to 1340 px wide, ❔ Help as its sign only up to 1040 px, and under about
-  940 px the others too (⬛ Be right back as ⬛), so it stays one line (their tooltips say what they are); a touch screen with no mouse shows no
+  990 px the others too (⬛ Be right back as ⬛), so it stays one line (their tooltips say what they are); a touch screen with no mouse shows no
   tooltips, so there ▭ Scores window, 📺 Audience, ⬛ Be right back (its `K` left off: a touch screen has no keys) and ⛶
   Stage only keep their words at every width, and the rest theirs from
   1100 px wide (one line, its buttons a little smaller up to 1340 px), under that as their signs, 4 px apart (one line

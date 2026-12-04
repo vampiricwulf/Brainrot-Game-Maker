@@ -13,7 +13,7 @@
 // (360×740), a tablet on its side shorter than 768px (1024×700, 1024×600: there the row stays one line) and a phone on
 // its side. Each moment's box keeps its room (60px, or all it needs: the RPG's and the board game's at 1024×600 too),
 // the stage is the same size as with a mouse (on a tablet held upright, at the top, the screen's width, as on a phone),
-// and the fixed bar on screen. With a mouse, nothing changes: the bar's words go to signs at 940–1340px as before, and the
+// and the fixed bar on screen. With a mouse, nothing changes: the bar's words go to signs at 990–1340px as before, and the
 // tools row's at 1040–1240px.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -262,7 +262,7 @@ try {
     const sw = wordOf(b, /^Scores window/);
     const undo = wordOf(b, /^↶/);
     const help = wordOf(b, /^❔/);
-    const want = { sw: false, undo: w > 940, help: w > 1040 };
+    const want = { sw: false, undo: w > 990, help: w > 1040 };
     assert(
       sw === want.sw && undo === want.undo && help === want.help,
       `${say(o)}: ▭ ${sw ? 'with' : 'without'} its word, ↶ Undo ${undo ? 'with' : 'without'}, ❔ Help ${help ? 'with' : 'without'}`,
