@@ -24,8 +24,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In the Final's reveals, `Enter` judges the spotlit player right and `Shift+Enter` wrong (`C` / `X` still work), in the check too; right after their answer or wager goes up, or the spotlight moves to them (the reveals starting, `N`, `Shift+N`, a number key, a click on their name or plate), it asks for a second press, naming only the player (f32d9742, d8ba5964).
 - A slides round can give points: pick a player and type an amount, as on a board (debates, drawing contests). The points row stays folded until you press a player's number, so intro and break slides stay clean, and nothing asks about points on a slide (1f03cc6f).
 - The stage's right-click menu has **↷ Redo** (`Ctrl+Y`) beside ↶ Undo, on one line: "↶ Undo Ctrl+Z · ↷ Redo Ctrl+Y" (be11f8d3, 5e0f2b10).
-- **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game.
-- Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own").
+- **📺 On stream** (the cover card's words, the captions, the join-code corner, Reduce motion on stream) is at the foot of **⚖ Rules** during the game: a change counts at once, and is kept with the game (c5684f00).
+- Before the game, **⚖ Rules** says under each rule which rounds set their own ("Double Jeopardy! sets its own") (6b79b179).
 
 ### Changed
 
@@ -46,12 +46,12 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A click on the stage that starts a 🤝 partner clue's countdown says "Countdown started" with **⏹ Stop the countdown** (it said ↶ Undo, but `Ctrl+Z` never took it back) (79e5ac48).
 - A question in the panel or a window with no text box puts the keys on its Cancel, so `Enter` or `Space` never answers it by accident: a locked door, 📜 Log's "Undo 5 steps", a token's ▶ Spend and Move, the sound warnings' ↻ Restart and the editor's Discard and history questions (87d0055e).
 - The Final's **Ignore the limits** reads **Ignore the limit**, as on a Daily Double, and the line beside it says the max the same way: "(max: their score, or $2,000 if they have less)", or "(no max now)" once ticked. The "type less" tips say the same (b79334d3).
-- Leaving a round says where it goes: **Next: <round> ▶** ("Next: Double Jeopardy! ▶"), or **🏆 Results ▶** after the last (it was Next round ▶, the Final's name ▶, End game ▶ or Finish game ▶), on the blue button, the round's ▶, the stage menu, the Final and the question that asks first ("12 clues are left in Jeopardy! Go on to Double Jeopardy!?"). A long round name is cut short (…) on the buttons, in full in their tooltips. Go to <round> ▶ is only for a jump to a round picked in Go to round that isn't the next one.
-- On a slides round's last slide, `N` no longer jumps to the next round: click **Next: … ▶** (`N` and `Enter` say so; `Space` on the button is a click), as on a played-out board, so only a click leaves a round. In an RPG round `N` says where its ▶ is, and a Final nobody plays takes `N` twice, as its reveals do.
-- The folded points row is **± Points…** everywhere (it was ± Adjust score, a partner clue's ± Other points… or the tiebreaker's ± Also give points…); its tooltip says what the points are for there.
-- The windows are named as their buttons: **❔ Help** (it was ⌨ Keyboard shortcuts; its keys are under **⌨ Keys**), **🔊 Sound** (it was 🔊 Test the sound) and **⚖ Rules** (it was ⚖ Game rules), which during the game has **This round**, then **Every round**. The pre-game card is ⚖ Rules too.
-- When the buzzers open (**Open the buzzers**) is in **⚖ Rules › Countdown**, before and during the game, shown while phone buzzers are on (the 📱 list says it and links there; it was under ▸ Buzzer options). Changed during the game, it counts from the next clue.
-- Right-click **⬛ Be right back** for **✎ The card’s words…**: it opens ⚖ Rules at 📺 On stream with the keys in the card's words. Before the game the field is **⬛ Be right back card (K)** (it was Cover card (K)), and 🕘 History says "Be right back card text …".
+- Leaving a round says where it goes: **Next: <round> ▶** ("Next: Double Jeopardy! ▶"), or **🏆 Results ▶** after the last (it was Next round ▶, the Final's name ▶, End game ▶ or Finish game ▶), on the blue button, the round's ▶, the stage menu, the Final and the question that asks first ("12 clues are left in Jeopardy! Go on to Double Jeopardy!?"). A long round name is cut short (…) on the buttons, in full in their tooltips. Go to <round> ▶ is only for a jump to a round picked in Go to round that isn't the next one (2bb9db93).
+- On a slides round's last slide, `N` no longer jumps to the next round: click **Next: … ▶** (`N` and `Enter` say so; `Space` on the button is a click), as on a played-out board, so only a click leaves a round. In an RPG round `N` says where its ▶ is, and a Final nobody plays takes `N` twice, as its reveals do (6b408409).
+- The folded points row is **± Points…** everywhere (it was ± Adjust score, a partner clue's ± Other points… or the tiebreaker's ± Also give points…); its tooltip says what the points are for there (af869f27).
+- The windows are named as their buttons: **❔ Help** (it was ⌨ Keyboard shortcuts; its keys are under **⌨ Keys**), **🔊 Sound** (it was 🔊 Test the sound) and **⚖ Rules** (it was ⚖ Game rules), which during the game has **This round**, then **Every round**. The pre-game card is ⚖ Rules too (1bcd5f8f).
+- When the buzzers open (**Open the buzzers**) is in **⚖ Rules › Countdown**, before and during the game, shown while phone buzzers are on (the 📱 list says it and links there; it was under ▸ Buzzer options). Changed during the game, it counts from the next clue (c53e3341).
+- Right-click **⬛ Be right back** for **✎ The card’s words…**: it opens ⚖ Rules at 📺 On stream with the keys in the card's words. Before the game the field is **⬛ Be right back card (K)** (it was Cover card (K)), and 🕘 History says "Be right back card text …" (764d5372, 1833d408).
 
 ### Fixed
 
@@ -65,7 +65,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📜 Log › Scores: a score's **✕ Don't count** and **⇄** no longer sit on top of each other at 1280×720 ("U⇄do"): they're side by side (df90803e).
 - `Enter` in the Amount box at the clue's value switches a verdict, as the buttons and `Enter` elsewhere do, instead of giving the points twice (dca49b01).
 - With the controls hidden in one window, `Esc` no longer closes a wheel or dice with its score effect not given, unseen: it waits (the pill pulses), and so does a second `Esc` or `N`; `H` shows the check (7d542a8f).
-- With the controls hidden in one window, a hint (such as N's "Round complete: click … to go on") pulses the **Show controls** pill instead of a toast nobody could see.
+- With the controls hidden in one window, a hint (such as N's "Round complete: click … to go on") pulses the **Show controls** pill instead of a toast nobody could see (b0086c77).
 
 ## 2026-12-02
 
