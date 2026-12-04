@@ -1054,7 +1054,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   holder-only: repaired to host only). What a viewer may not see is said in the same words everywhere: a token is
   "a token" / "some tokens" (never a count; on a card "🔒 a token"), a list or chip names it "🔒 Token 2" ("🔒 Stat 1"
   for a stat; numbered in the game's order among the tokens whose Shows, as the game has it, isn't everyone, so a
-  reveal mid-show renumbers none; in 👥 Players, ⇄ Convert and a shop's box too), a value is "•••" (on the host's card
+  reveal mid-show renumbers none; in 👥 Players, Convert and a shop's box too), a value is "•••" (on the host's card
   but while its 🫣 Peek is held, which shows the names too; a masked token keeps its ± and its menu's Set…, a masked
   stat has a ✎ Set… that asks its new value, never showing the one it has), and a change to one is "Ann's
   tokens changed" / "a token changed", with no name and no number. For a 🔒 token "at its max" and "can't carry any
@@ -2122,7 +2122,7 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   one window), its menu a heading per token with − 1 / ＋ 1 / ✎ Set… and 👁 Show on the plates. A player's menu puts
   each of their tokens on one line instead ("🎟 Tickets − 1 ＋ 1 ✎ Set…"), so it fits a laptop's window. 👥 Players' top
   line, 🏦 The game (`data-game-counters`), has every game token (a 🔒 one's value is ••• in one window; a right-click
-  gives 👁 Show on the plates / Hide from the plates), and ⇄ Convert (hostops `convertNow`, any player-held token, one
+  gives 👁 Show on the plates / Hide from the plates), and Convert (hostops `convertNow`, any player-held token, one
   step for everyone picked).
   A round's headline token (`RoundRules.headline`, a number each player has their own of, that viewers see) is the
   plates' big number in that round, in its symbol, the score moving to the front of the row ("$1,200"); the stats

@@ -456,7 +456,7 @@
       menuOf({
         heading: linkName(round, a.id, b.id),
         verbs: [
-          { label: both ? `→ One way only (${a.name} → ${b.name})` : '⇄ Both ways', onclick: () => bothWays(a.id, b.id) },
+          { label: both ? `→ One way only (${a.name} → ${b.name})` : '↔ Both ways', onclick: () => bothWays(a.id, b.id) },
           { label: '↺ Reverse', disabled: both, onclick: () => reverse(a.id, b.id) },
         ],
         delete: { label: '✂ Disconnect', onclick: () => disconnect(a.id, b.id), keys: 'Delete' },
@@ -1103,7 +1103,7 @@
                   aria-pressed={both}
                   onclick={() => bothWays(sel.id, n)}
                   aria-label="Both ways with {other?.name}"
-                  title={both ? 'Both ways: click for one way only' : 'Make it both ways (back and forth)'}>⇄</button
+                  title={both ? 'Both ways: click for one way only' : 'Make it both ways (back and forth)'}>↔</button
                 >
                 <button class="ghost tiny" onclick={() => disconnect(sel.id, n)} aria-label="Disconnect {sel.name} from {other?.name ?? '?'}" title="Disconnect"
                   >✂</button
@@ -1166,7 +1166,7 @@
           <h4>Link</h4>
           <div class="row" data-edit-link><b>{k.a.name} {k.both ? '↔' : '→'} {k.b.name}</b></div>
           <div class="row">
-            <button class="small" onclick={() => bothWays(k.a.id, k.b.id)}>{k.both ? '→ One way only' : '⇄ Both ways'}</button>
+            <button class="small" onclick={() => bothWays(k.a.id, k.b.id)}>{k.both ? '→ One way only' : '↔ Both ways'}</button>
             <button class="small" disabled={k.both} onclick={() => reverse(k.a.id, k.b.id)}>↺ Reverse</button>
             <span class="spacer"></span>
             <button class="ghost small danger" onclick={() => disconnect(k.a.id, k.b.id)} title="Delete">✂ Disconnect</button>

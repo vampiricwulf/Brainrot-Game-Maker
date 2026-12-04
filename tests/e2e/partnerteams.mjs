@@ -525,7 +525,7 @@ try {
   assert(await until(() => !last()?.cards), 'back on the board: no card in the room’s state');
   await offStream('one person describing to their team');
 
-  // ---------- 🤫 Send a card… to one person, then ⇄ Everyone else: the rest of their team too ----------
+  // ---------- 🤫 Send a card… to one person, then Everyone else: the rest of their team too ----------
   await toolsRowIn(host).getByRole('button', { name: '🤫 Send a card…' }).click();
   const sendBox = host.getByRole('dialog', { name: 'Send a card' });
   const winLine = await sendBox.locator('.winpick').innerText();
@@ -534,7 +534,7 @@ try {
     `its 🪟 Card window is for a team (${winLine.split('.')[0]})`,
   );
   await sendBox.getByRole('button', { name: 'Gus on Green', exact: true }).click();
-  await sendBox.getByRole('button', { name: '⇄ Everyone else' }).click();
+  await sendBox.getByRole('button', { name: 'Everyone else' }).click();
   const chipOn = async (name) => (await sendBox.getByRole('button', { name, exact: typeof name === 'string' }).getAttribute('aria-pressed')) === 'true';
   assert(
     !(await chipOn('Gus on Green')) &&
@@ -544,7 +544,7 @@ try {
       (await chipOn('Bea on Green')) &&
       (await chipOn('Red')) &&
       (await chipOn(/^Blue( \(no phone here\))?$/)),
-    '⇄ Everyone else after Gus alone: the rest of Green (Bo, Gwen, Bea), Red and Blue',
+    'Everyone else after Gus alone: the rest of Green (Bo, Gwen, Bea), Red and Blue',
   );
   await host.keyboard.press('Escape');
 

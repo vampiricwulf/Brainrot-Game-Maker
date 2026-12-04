@@ -925,7 +925,7 @@ describe('± on a token (the card, the plates’ chips, the stage’s menu, a pl
   });
 });
 
-describe('⇄ Convert in 👥 Players: score to any token the players hold and back, for the players picked, as one step', () => {
+describe('Convert in 👥 Players: score to any token the players hold and back, for the players picked, as one step', () => {
   function bank(audience: 'hud' | 'hidden' = 'hud') {
     const game = newGame();
     game.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: `p${i}`, name, color: '#e6194b' }));

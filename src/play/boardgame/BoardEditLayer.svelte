@@ -211,7 +211,7 @@
       editPick(null);
       const both = !!spaceById(round, l.to)?.next.includes(l.from);
       return showMenu(e, [
-        { label: both ? '→ One way only' : '⇄ Both ways', onclick: () => editBothWays(game, session, l) },
+        { label: both ? '→ One way only' : '↔ Both ways', onclick: () => editBothWays(game, session, l) },
         { label: '↺ Reverse', disabled: both, onclick: () => editReverse(game, session, l) },
         { sep: true },
         { label: '✂ Disconnect', danger: true, keys: 'Delete', onclick: () => editDisconnect(game, session, l) },

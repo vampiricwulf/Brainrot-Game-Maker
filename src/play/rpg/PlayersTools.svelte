@@ -1,6 +1,6 @@
 <!--
   The top of 👥 Players, above the players' rows (each with their tokens and stats under it): 🏦 The game, one line with
-  the game's and opponents' tokens (a 🏦 Pot, The Boss: HP; right-click one for 👁 Show on the plates), and ⇄ Convert,
+  the game's and opponents' tokens (a 🏦 Pot, The Boss: HP; right-click one for 👁 Show on the plates), and Convert,
   score to or from any token the players hold, for the players picked here (the ones selected in the host panel to
   begin with). Every change is one undoable step. In one window (the panel's on stream) a 🔒 token is "🔒 Token 2" with
   its value •••, as on a player's card, and its steps say "a token changed".
@@ -24,7 +24,7 @@
   }: {
     game: Game;
     session: Session;
-    /** The players selected in the host panel: ⇄ Convert starts with them. */
+    /** The players selected in the host panel: Convert starts with them. */
     selected: string[];
     /** One window: what's here is on stream (host-only values as •••). */
     hide?: boolean;
@@ -34,7 +34,7 @@
   /** The tokens and stats as the show has them (made up during it, shown or hidden on the plates). */
   const live = $derived(liveGame(game, session));
   const counters = $derived(gameFields(live));
-  /** What ⇄ Convert offers: every token the players hold. */
+  /** What Convert offers: every token the players hold. */
   const currencies = $derived(heldTokens(game, session));
   /**
    * A token's name here: in one window a 🔒 one is "🔒 Token 2" (numbered as on the players' cards), its name kept off
@@ -56,7 +56,7 @@
     if (said) toast(said);
   }
 
-  /** Who ⇄ Convert converts for: the selected players to begin with, then as clicked here. */
+  /** Who Convert converts for: the selected players to begin with, then as clicked here. */
   let picks = $state<string[]>(untrack(() => [...selected]));
   const here = $derived(picks.filter((id) => session.players.some((p) => p.id === id)));
   let amt = $state<number | null>(null);
@@ -146,7 +146,7 @@
     {/if}
     {#if currencies.length}
       <div class="row conv" role="group" aria-label="Convert score">
-        <span class="lead">⇄ Convert</span>
+        <span class="lead">Convert</span>
         <input class="num" type="number" min="0" placeholder="Amt" bind:value={amt} aria-label="Amount to convert" />
         {#if currencies.length > 1}
           <!-- Shows the one the buttons use (the first, until another is picked). -->
@@ -179,7 +179,7 @@
 {/if}
 
 <style>
-  /* (🏦 The game and ⇄ Convert share a line when there's room.) */
+  /* (🏦 The game and Convert share a line when there's room.) */
   .pt {
     display: flex;
     flex-wrap: wrap;

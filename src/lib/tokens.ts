@@ -391,5 +391,5 @@ export function spendToken(game: Game, session: Session, playerId: string, f: St
   return said.length ? said.join(' · ') : `${name} ${verb} ${what}`;
 }
 
-/** The tokens each player holds their own of, as the show has them (made up during it too): ＋ Token…, ⇄ Convert. */
+/** The tokens each player holds their own of, as the show has them (made up during it too): ＋ Token…, Convert. */
 export const heldTokens = (game: Game, session: Session): StatField[] => playerTokens(liveGame(game, session));

@@ -326,10 +326,10 @@ try {
     assert(!(await cardsOn(p)) && !heard[label].join('').includes('qkzvx'), `${label === 'ann' ? 'Ann' : 'Cat'}’s phone: no card, and nothing of it`);
   await offStream(aud, 'the audience window', 'a quick card sent');
 
-  // ---------- ⇄ Everyone else gets the tile's card made in the editor, until taken back ----------
-  await dialog.getByRole('button', { name: '⇄ Everyone else' }).click();
+  // ---------- Everyone else gets the tile's card made in the editor, until taken back ----------
+  await dialog.getByRole('button', { name: 'Everyone else' }).click();
   const pressed = async (name) => (await dialog.getByRole('button', { name, exact: true }).getAttribute('aria-pressed')) === 'true';
-  assert((await pressed('Ann')) && !(await pressed('Bob')) && (await pressed('Cat')), '⇄ Everyone else: Ann and Cat, not Bob');
+  assert((await pressed('Ann')) && !(await pressed('Bob')) && (await pressed('Cat')), 'Everyone else: Ann and Cat, not Bob');
   await dialog.getByRole('radio', { name: 'One made in the editor' }).check();
   const pick = dialog.getByRole('combobox', { name: 'The card to send' });
   const options = await pick.locator('option').allInnerTexts();

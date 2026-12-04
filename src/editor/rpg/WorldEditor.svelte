@@ -593,7 +593,7 @@
           label: clipboard.screen ? `📋 Paste “${clipboard.screen.name}” here` : '📋 Paste screen here',
           disabled: !clipboard.screen,
         }),
-        extras: sel ? [{ label: `⇄ Move ${sel.name} here`, onclick: () => moveOnGrid([sel], c - sel.col, r - sel.row) }] : [],
+        extras: sel ? [{ label: `📍 Move ${sel.name} here`, onclick: () => moveOnGrid([sel], c - sel.col, r - sel.row) }] : [],
         lines: lineGroups(c, r),
       }),
     );
@@ -689,7 +689,7 @@
       open: [{ label: '✎ Edit this look', onclick: () => ((lookId = v.id), (editing = true)) }],
       verbs: [
         {
-          label: '⇄ Make it the main look',
+          label: '★ Make it the main look',
           onclick: () => step(`Made “${v.name}” the main look of ${s.name}`, () => makeMainLook(s, v, world)),
           hint: 'Its own picture takes its place',
         },

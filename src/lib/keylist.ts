@@ -83,6 +83,12 @@ export const RENAMED: [string, string][] = [
   ['❔ Help', '⌨ Keyboard shortcuts'],
   ['🔊 Sound', '🔊 Test the sound'],
   ['⚖ Rules', '⚖ Game rules'],
+  // (⇄ means only Swap.)
+  ['Convert', '⇄ Convert'],
+  ['Everyone else', '⇄ Everyone else'],
+  ['↔ Both ways', '⇄ Both ways'],
+  ['★ Make it the main look', '⇄ Make it the main look'],
+  ['📍 Move <name> here', '⇄ Move <name> here'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

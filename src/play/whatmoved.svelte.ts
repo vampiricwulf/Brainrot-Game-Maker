@@ -61,6 +61,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'When the buzzers open (Open the buzzers) is in ⚖ Rules › Countdown, before and during the game (it was under ▸ Buzzer options and in the 📱 list, which says it now, with ⚖ Rules ›).',
     '⬛ Be right back’s words: right-click it for ✎ The card’s words… (⚖ Rules › 📺 On stream, also during the game); before the game the field is ⬛ Be right back card (K) (it was Cover card (K)).',
     'A player’s tokens and stats are their sheet: their menu’s 👥 Their tokens & stats (I) is 👥 Their sheet, and 👥 by a name in an RPG or board game box says “Ann’s sheet”. 📺 Show their sheet (Shift+I) is unchanged.',
+    '⇄ means only Swap now: 👥 Players’ ⇄ Convert is Convert, 🤫 Send a card’s ⇄ Everyone else is Everyone else, and a board-game link’s ⇄ Both ways (✎ Edit board) is ↔ Both ways.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',
@@ -97,6 +98,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '💠 Tokens & stats (it was 📊 Stats & items): a stat’s Who sees it and its On the score plates tick are one Shows select, and the plates’ settings are a Score plates block after the stats. Each player’s own starting values moved to ▶ Play › 👥 Players › ± Starting values (only 🔒 host-only stats’ stay here, in a fold of their own). New names: Currency → a shop’s Charges, a button’s 📊 Change a stat → 💠 Give or take tokens, an item’s Secret tick → its 🔒 Host only.',
     'Questions that give tokens: on a board round’s page each row value and each category has ＋ also gives under it (in a game with tokens), and a tile’s clue has 🎁 Gives… beside its Value.',
     '💠 Tokens & stats: counters and items are one Tokens list (＋ Add a token, with its presets), then Stats, Shops and the plates. What an item had is in a token’s ▸ More (Spending one does…, Kept when spent, Worn on, One of a kind), and a shop’s Charges picks Points or any token (the Spent in shops tick is gone). A button’s 🔢 Change a counter and 🎒 Give / take an item are one 💠 Give or take tokens, and a map object’s gold and item piles one 💠 Tokens pile.',
+    '⇄ means only Swap now: a board-game link’s ⇄ Both ways is ↔ Both ways, an RPG screen’s ⇄ Make it the main look is ★ Make it the main look, and the map’s ⇄ Move <name> here is 📍 Move <name> here.',
   ],
 };
 

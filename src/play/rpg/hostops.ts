@@ -1065,7 +1065,7 @@ export function setStatNow(game: Game, session: Session, playerId: string, f: St
 }
 
 /**
- * ⇄ Convert (👥 Players): `amt` of each of `ids`' score into token `cf` (`toToken`: any token the players hold), or back
+ * Convert (👥 Players): `amt` of each of `ids`' score into token `cf` (`toToken`: any token the players hold), or back
  * into the score, as one step for them all. Score → token: a player with less score than that is left out, and only
  * what fits under the token's max goes (the rest stays as score). Token → score: never below its min (a player without
  * that much is left out). A 🔒 token's step and points say "a token changed" in one window, and what it tells the host

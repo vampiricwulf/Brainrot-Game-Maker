@@ -437,7 +437,7 @@ try {
   await until(async () => (await chip.innerText()).includes('500'));
   assert(true, 'Ctrl+Z: 500');
 
-  section('⇄ Convert at the top of 👥 Players: any token the players hold, for the players picked there (the selected first), one step');
+  section('Convert at the top of 👥 Players: any token the players hold, for the players picked there (the selected first), one step');
   await play((game) => {
     counters(game);
     // (Gold as a game from before tokens has it, “Spent in shops” ticked: opening it drops the tick.)

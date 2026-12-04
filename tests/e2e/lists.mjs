@@ -585,7 +585,7 @@ try {
   const scale = cb.width / 1920;
   const mid = { x: cb.x + ((l[1] + l[3]) / 2) * scale, y: cb.y + ((l[2] + l[4]) / 2) * scale };
   await page.mouse.click(mid.x, mid.y, { button: 'right' });
-  await page.getByRole('menu').getByRole('menuitem', { name: '⇄ Both ways' }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: '↔ Both ways' }).click();
   assert((await page.locator('.canvas line[marker-start]').count()) === 1, 'right-click a link → Both ways');
   await page.mouse.click(mid.x, mid.y, { button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: '✂ Disconnect' }).click();

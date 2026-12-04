@@ -1,6 +1,6 @@
 <!--
   🤫 Send a card… (partner-clues spec §12.2), from the tools row in any round: who gets it (players or teams, people on
-  a team, everyone, or ⇄ everyone else), what (one of the editor's 🤫 Cards, a tile's or a Final's 🤫 card made in the
+  a team, everyone, or everyone else), what (one of the editor's 🤫 Cards, a tile's or a Final's 🤫 card made in the
   editor, or a quick one: words typed or pasted, with a picture, video or sound from this computer, the game's 🖼️ Media
   or pasted, or a link; or the slide on screen, as viewers see it), and how long it lasts (until the round ends, or
   until taken back: a 🤫 Card starts as its own). 📤 Send puts it on their phones, through the same buzzer room path as
@@ -148,7 +148,7 @@
     to = everyoneOn ? [] : session.players.map((p) => ({ seat: p.id }));
   }
   /**
-   * ⇄ Everyone else: everyone not chosen now, and none of those chosen (the card after "you're the spy"). Teams: a team
+   * Everyone else: everyone not chosen now, and none of those chosen (the card after "you're the spy"). Teams: a team
    * some of whose people were chosen gets its other people.
    */
   function flip(): void {
@@ -597,7 +597,7 @@
       class="chip ghost"
       onclick={flip}
       disabled={!to.length || everyoneOn}
-      title="Everyone you haven’t chosen, instead of those you have (send the next card to the rest)">⇄ Everyone else</button
+      title="Everyone you haven’t chosen, instead of those you have (send the next card to the rest)">Everyone else</button
     >
   </div>
 

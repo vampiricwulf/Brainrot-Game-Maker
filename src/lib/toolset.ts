@@ -66,7 +66,7 @@ export function gameFields(game: Game): StatField[] {
 }
 
 /**
- * The tokens each player (or team) holds their own of: what a shop can charge, ⇄ Convert offers and a question can
+ * The tokens each player (or team) holds their own of: what a shop can charge, Convert offers and a question can
  * give (a game's or opponent's token is no one player's).
  */
 export function playerTokens(game: Game): StatField[] {

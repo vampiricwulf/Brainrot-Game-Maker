@@ -341,7 +341,7 @@
     {@const k = link}
     <div class="row pick" data-edit-link {@attach (el) => (void boardEdit.link, el.scrollIntoView({ block: 'nearest' }))}>
       <b class="small">{said(k.a)} {k.both ? '↔' : '→'} {said(k.b)}</b>
-      <button class="small" onclick={() => editBothWays(game, session, k.l)}>{k.both ? '→ One way only' : '⇄ Both ways'}</button>
+      <button class="small" onclick={() => editBothWays(game, session, k.l)}>{k.both ? '→ One way only' : '↔ Both ways'}</button>
       <button class="small" disabled={k.both} onclick={() => editReverse(game, session, k.l)}>↺ Reverse</button>
       <span class="spacer"></span>
       <button class="ghost small danger" onclick={() => editDisconnect(game, session, k.l)} title="Delete">✂ Disconnect</button>

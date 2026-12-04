@@ -53,6 +53,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - When the buzzers open (**Open the buzzers**) is in **⚖ Rules › Countdown**, before and during the game, shown while phone buzzers are on (the 📱 list says it and links there; it was under ▸ Buzzer options). Changed during the game, it counts from the next clue, and the editor's 🕘 History files it under ⚖ Rules (its Go there opens them) (c53e3341, f3923844).
 - Right-click **⬛ Be right back** for **✎ The card’s words…**: it opens ⚖ Rules at 📺 On stream with the keys in the card's words. Before the game the field is **⬛ Be right back card (K)** (it was Cover card (K)), and 🕘 History says "Be right back card text …" (764d5372, 1833d408).
 - A player's tokens and stats are **their sheet**: their menu's 👥 Their tokens & stats (`I`) is **👥 Their sheet**, and 👥 by a name in an RPG or board-game box reads "Ann’s sheet".
+- ⇄ means only Swap: **Convert** in 👥 Players, **Everyone else** in 🤫 Send a card, **↔ Both ways** on a board-game link, **★ Make it the main look** and **📍 Move <name> here** in the RPG editor (each had a ⇄ in front).
 
 ### Fixed
 

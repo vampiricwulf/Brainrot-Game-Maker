@@ -266,7 +266,7 @@ async function secretCard() {
     );
     await shopTc.getByRole('button', { name: /Leave shop/ }).click();
     await stageBoxIn(p).locator('.shop').waitFor({ state: 'detached' });
-    // Converting the host-only Doom to score (⇄ Convert, at the top of 👥 Players, for Ann; it offers every token the
+    // Converting the host-only Doom to score (Convert, at the top of 👥 Players, for Ann; it offers every token the
     // players hold, Doom as "🔒 Token 1"): its step says "a token changed", no amount of it (the 📜 Log's points are
     // checked below).
     await openAnn();
@@ -806,14 +806,14 @@ async function bigWorld() {
   await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
   const annCard = cardsWin.getByRole('group', { name: "Ann's card" });
   await annCard.waitFor();
-  // ⇄ Convert offers every token the players hold, its list showing the one its buttons convert (not a blank).
+  // Convert offers every token the players hold, its list showing the one its buttons convert (not a blank).
   const conv = cardsWin.getByRole('group', { name: 'Convert score' });
   const convList = conv.getByLabel('Token to convert');
   const convOffers = (await convList.locator('option').allTextContents()).join('|');
   const convertsTo = await convList.evaluate((s) => s.options[s.selectedIndex]?.text ?? '');
   assert(
     convOffers === 'HP|Gold|Gems|Helmet' && convertsTo === 'HP' && (await conv.getByRole('button', { name: 'Score → HP' }).count()) === 1,
-    `⇄ Convert offers every token the players hold, its list showing the one its buttons use (${convOffers}; ${convertsTo})`,
+    `Convert offers every token the players hold, its list showing the one its buttons use (${convOffers}; ${convertsTo})`,
   );
   await convList.selectOption('f_gold');
   assert((await conv.getByRole('button', { name: 'Score → Gold' }).count()) === 1, '…and its buttons follow the token picked');

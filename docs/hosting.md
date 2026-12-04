@@ -393,7 +393,7 @@ The tools row works at any time, in any round:
   player's tokens and stats under their row, beside renaming, recoloring and reordering them. `I` opens it at the
   selected player's; `Esc` closes it. `Shift+I` puts the selected player's sheet on screen (again: the next selected,
   then off). An RPG or board game round's box keeps a line of the players' names, each with 👥 to open 👥 Players at
-  theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, and **⇄ Convert** turns score into any
+  theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, and **Convert** turns score into any
   token the players hold (or back) for the players you pick, as one step.
 - **Tokens** are anything a player has a count of: 🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, 🍄 Mario.
   Each player's card has a row of token chips, each with − and ＋. A chip's menu has **▶ Spend 1** (what spending one
