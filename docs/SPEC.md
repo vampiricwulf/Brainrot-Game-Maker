@@ -1269,7 +1269,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   buyer), the round's extras (party, turn, zones), then 👥 Their sheet (`I`: 👥 Players, with each player's
   card under their row, at theirs; RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it
   there). In one window these lines leave out a 🔒 token's − 1 / ＋ 1 line, call one they can spend "🔒 Token 1" and
-  never show a value; a plain game has none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
+  never show a value (▶ Spend never asks, masked or not: `Ctrl+Z` takes it back); a plain game has none of them; (4) while the buzzer room is up (not with Teams, whose 📱 rows are people), 📱 Free
   seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)…, asked in
   the panel's strip, and 🗑 Remove player… (🗑 Remove team… with phone buzzer teams), which asks in 👥 Players as its 🗑
   does, greyed for the last one left (a running game keeps one). Groups with nothing are left out.

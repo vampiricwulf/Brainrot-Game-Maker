@@ -353,7 +353,7 @@
     setTurn,
   } from './boardgame/bgops';
   import { boardEdit, setEditing } from './boardgame/boardedit.svelte';
-  import { partnerUpVerbs, playerMenu, revealVerbs, spendQuestion, type SeatPhone } from './playermenu';
+  import { partnerUpVerbs, playerMenu, revealVerbs, type SeatPhone } from './playermenu';
   import PlayerCard, { playerCards } from './rpg/PlayerCard.svelte';
   import PlayersTools from './rpg/PlayersTools.svelte';
   import { editScreen } from './rpg/screenedit.svelte';
@@ -4406,7 +4406,6 @@
         openCard: (who) => ((hideControls = false), openCards(who)),
         nextPicker: nextPickerNow,
         setStat: (who, fieldId) => ((hideControls = false), (statAsk = { field: fieldId, player: who })),
-        askSpend: (who, fieldId) => ((hideControls = false), (statAsk = null), (spendAsk = { field: fieldId, player: who })),
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
@@ -4455,7 +4454,7 @@
       letBack: !on && roomCanFree() && Date.now() - (remote.kicked[id] ?? -Infinity) < KICK_BLOCK_MS,
       free: () => kickPhone(id, true),
       letIn: () => kickPhone(id, true),
-      kick: () => ((hideControls = false), (partners.keepAsk = null), (spendAsk = null), (kickAsk = id)),
+      kick: () => ((hideControls = false), (partners.keepAsk = null), (kickAsk = id)),
     };
   }
   /**
@@ -4480,27 +4479,6 @@
       },
       oncancel: () => (statAsk = null),
     };
-  });
-  /**
-   * ▶ Spend or use 🔒 Token 1 from a player's menu (one window): asked first in the panel's strip, as its chip's menu
-   * asks, so one that does nothing is never spent without a question (null: not asking).
-   */
-  let spendAsk = $state<{ field: string; player: string } | null>(null);
-  // (One question at a time in the strip: a ✎ Set…, a tile's keep question or a take-back asked since puts this one away,
-  // each by its own effect, so one still waiting never puts away a spend asked after it. ⛔ Kick puts it away itself.)
-  $effect(() => {
-    if (statAsk) untrack(() => (spendAsk = null));
-  });
-  $effect(() => {
-    if (partners.keepAsk) untrack(() => (spendAsk = null));
-  });
-  $effect(() => {
-    if (takeBackAsk) untrack(() => (spendAsk = null));
-  });
-  const spendAskQuestion = $derived.by<HostAsk | null>(() => {
-    const q = spendAsk ? spendQuestion({ game, session, selected, oneWindow: !dual }, spendAsk.player, spendAsk.field) : null;
-    if (!q) return null;
-    return { text: q.text, ok: q.ok, onok: () => ((spendAsk = null), q.onok()), oncancel: () => (spendAsk = null) };
   });
   /** ⛔ Kick from phone asked from a player's menu: it asks first, in the panel's strip (null: not asking). */
   let kickAsk = $state<string | null>(null);
@@ -7121,7 +7099,7 @@
         onslide={slideStep}
         onback={() => back()}
         oncancelclue={cancelClue}
-        askcancel={stageAsk ?? statQuestion ?? spendAskQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
+        askcancel={stageAsk ?? statQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
         onreopen={reopenTile}
         onanswerkey={(save) => void answerKey(save)}
         onundo={doUndo}

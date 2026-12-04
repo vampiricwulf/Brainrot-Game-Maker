@@ -52,11 +52,6 @@ export interface PlayerMenuHost {
    * call it "🔒 Token 1". Never a value either way.
    */
   oneWindow?: boolean;
-  /**
-   * ▶ Spend or use 🔒 Token 1 (one window): asked first, in the panel's strip, as its chip's menu asks (the menu can't
-   * say whether it does anything, so it's never spent without a question). Left out: no such lines.
-   */
-  askSpend?: (id: string, fieldId: string) => void;
 }
 
 /** A player's seat in the buzzer room, for their menu: what their phone can have done now. */
@@ -385,9 +380,9 @@ function shopItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
 /**
  * ▶ Spend 1 (▶ Use for kept gear) for each token they hold that does something when spent (one line each, the first
  * few): as its ▶ Spend on their card. In one window every 🔒 one reads "▶ Spend or use 🔒 Token 1", held or not and
- * whatever it does (as its chip's menu), listed after the ones viewers see, so it never pushes those out, and it asks
- * first (askSpend), as the chip's menu does: one that does nothing is never spent without a question. Outside an RPG
- * round a move or a reveal says it needs one.
+ * whatever it does (as its chip's menu), listed after the ones viewers see, so it never pushes those out. None asks
+ * first: each is one step Ctrl+Z takes back (spending one they don't have, or one that does nothing, says so in masked
+ * words and changes nothing). Outside an RPG round a move or a reveal says it needs one.
  */
 function useItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   const { game, session } = h;
@@ -396,14 +391,13 @@ function useItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   // (A 🔒 one in one window: whether they hold any, what kind it is and whether spending it does anything never show.
   // ▶ Spending one they don't have says so in masked words. The ones seen first: sort keeps catalog order within each.)
   const masked = (f: StatField) => !statSeenBy(f, viewer, id);
-  const ask = h.askSpend;
   return heldTokens(game, session)
-    .filter((f) => (masked(f) ? !!ask : !!f.onUse?.length && tokenCount(game, session, id, f) > 0))
+    .filter((f) => masked(f) || (!!f.onUse?.length && tokenCount(game, session, id, f) > 0))
     .sort((a, b) => Number(masked(a)) - Number(masked(b)))
     .slice(0, USE_LINES)
     .map((f) => ({
       label: `${masked(f) ? '▶ Spend or use' : spendLabel(f)} ${maskedTokenLabel(live, f, viewer, tokenHeading(f), id)}`,
-      onclick: () => (masked(f) ? ask?.(id, f.id) : spendNow(h, id, f.id)),
+      onclick: () => spendNow(h, id, f.id),
     }));
 }
 
@@ -416,26 +410,6 @@ function spendNow(h: Pick<PlayerMenuHost, 'game' | 'session' | 'selected' | 'one
   const viewer = panelViewer(!!h.oneWindow);
   const said = useToken(game, session, id, fieldId, { world, st, board, bs, hide: !!h.oneWindow, selected: h.selected, teams, viewer });
   if (said) toast(said, 3000);
-}
-
-/**
- * The panel strip's question for a player menu's "▶ Spend or use 🔒 Token 1" (askSpend), in the words its chip's menu
- * asks with (never what it does, nor whether they hold any), and OK spending it. None once the player or token is gone.
- */
-export function spendQuestion(
-  h: Pick<PlayerMenuHost, 'game' | 'session' | 'selected' | 'oneWindow'>,
-  id: string,
-  fieldId: string,
-): { text: string; ok: string; onok: () => void } | null {
-  const who = h.session.players.find((p) => p.id === id);
-  const f = heldTokens(h.game, h.session).find((x) => x.id === fieldId);
-  if (!who || !f) return null;
-  const nm = maskedTokenLabel(liveGame(h.game, h.session), f, panelViewer(!!h.oneWindow), tokenHeading(f), id);
-  return {
-    text: `${who.name} spends or uses ${nm} (🫣 Peek in 👥 Players says what it does). Go ahead?`,
-    ok: 'OK',
-    onok: () => spendNow(h, id, fieldId),
-  };
 }
 
 // ---------- The round's extras ----------

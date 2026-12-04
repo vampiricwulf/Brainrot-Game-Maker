@@ -11,7 +11,7 @@ import { newWheel } from '../lib/tools';
 import { app } from '../lib/app.svelte';
 import { newLive } from '../lib/live';
 import { hostKeys } from './hostkeys';
-import { partnerUpVerbs, playerMenu, revealVerbs, rosterMenu, spendQuestion, verdictVerbs, type PlayerMenuHost, type SeatPhone } from './playermenu';
+import { partnerUpVerbs, playerMenu, revealVerbs, rosterMenu, verdictVerbs, type PlayerMenuHost, type SeatPhone } from './playermenu';
 
 /** A game of three players on the round `make` makes, being played, and what the menu asked the host's screen to do. */
 function playing(make: (game: Game) => Game['rounds'][number], selected: string[] = []) {
@@ -167,8 +167,6 @@ describe('a player’s menu in every round (💠 tokens)', () => {
         1,
       );
     host.oneWindow = oneWindow;
-    // (One window: a 🔒 token's ▶ line asks first, in the panel's strip.)
-    if (oneWindow) host.askSpend = (id, field) => p.asked.push(`spend ${id} ${field}`);
     return p;
   }
 
@@ -247,27 +245,15 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     expect(labels(playerMenu(host, 'b')).filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend or use 🔒 Token 1', '▶ Spend or use 🔒 Token 2']);
     // (− 1 and ＋ 1 say what a press does, not a value.)
     expect(said.map((l) => l.replace(/− 1|＋ 1|Spend 1|Token \d/g, '')).join(' ')).not.toMatch(/Cursed|\d/);
-    // (Clicked, it asks first, as its chip's ▶ Spend or use does: nothing spent yet, nothing in the log.)
+    // (Clicked, it spends at once, never asking (Ctrl+Z is the way back): one less, as one step in masked words.)
     const doom = game.statFields!.find((f) => f.id === 'doom')!;
     app.live = newLive();
     const steps = session.actionLog?.length ?? 0;
     click(playerMenu(host, 'a'), '▶ Spend or use 🔒 Token 1');
-    expect(asked).toEqual(['spend a doom']);
-    expect(statNumber(game, session, 'a', doom)).toBe(7);
-    expect(session.actionLog?.length ?? 0).toBe(steps);
-    // (The strip's question names it as the menu does, never what it does; OK spends it: one less, in masked words.)
-    const q = spendQuestion(host, 'a', 'doom')!;
-    expect(q.text).toBe('Ann spends or uses 🔒 Token 1 (🫣 Peek in 👥 Players says what it does). Go ahead?');
-    q.onok();
+    expect(asked).toEqual([]);
     expect(statNumber(game, session, 'a', doom)).toBe(6);
+    expect(session.actionLog?.length ?? 0).toBe(steps + 1);
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann spends or uses a token');
-    expect(spendQuestion(host, 'zz', 'doom')).toBeNull();
-  });
-
-  it('one window: with nothing to ask in (no askSpend), no 🔒 ▶ line at all, so none is spent without a question', () => {
-    const { host } = stocked(true);
-    delete host.askSpend;
-    expect(labels(playerMenu(host, 'a')).filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend 1 Wand', '▶ Spend 1 Map']);
   });
 
   it('one window: the 🔒 ▶ lines never push out a token they hold that viewers see', () => {
@@ -287,8 +273,7 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     expect(labels(playerMenu(host, 'b'))).toContain('▶ Spend or use 🔒 Token 2');
     app.live = newLive();
     click(playerMenu(host, 'b'), '▶ Spend or use 🔒 Token 2');
-    expect(asked).toEqual(['spend b ring']);
-    spendQuestion(host, 'b', 'ring')!.onok();
+    expect(asked).toEqual([]);
     expect(statNumber(game, session, 'b', ring)).toBe(0);
   });
 

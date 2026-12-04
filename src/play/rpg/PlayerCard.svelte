@@ -17,7 +17,6 @@
 <script lang="ts">
   import { menuOf, showMenu, type MenuItem } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
-  import { describeAction } from '../../lib/actions';
   import { maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statShows } from '../../lib/visibility';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
@@ -147,11 +146,11 @@
   });
 
   /**
-   * What the card is asking inline (a browser dialog would show on stream): ▶ Spend, how many to give or drop, a token's
-   * new value, a one-of-a-kind token's move from whoever holds it, or a token made up for this show.
+   * What the card is asking inline (a browser dialog would show on stream): how many to give or drop, a token's new
+   * value, a one-of-a-kind token's move from whoever holds it, or a token made up for this show. (▶ Spend never asks:
+   * Ctrl+Z takes it back.)
    */
   type Ask =
-    | { what: 'spend'; id: string }
     | { what: 'give'; id: string; to: string }
     | { what: 'drop'; id: string }
     | { what: 'set'; id: string }
@@ -246,9 +245,8 @@
     const now: MenuItem[] = [];
     // (Any token can be spent: one less, and what it does if anything. Kept gear with nothing to do has no ▶ Use. A masked
     // one: the same lines whatever kind it is, so the menu doesn't say whether it's kept, worn or what one costs.)
-    if (hid(f)) now.push({ label: '▶ Spend or use', onclick: () => (ask = { what: 'spend', id: f.id }) });
-    else if (f.onUse?.length || (f.spendCost ?? 1) > 0)
-      now.push({ label: spendLabel(f), disabled: k.none, onclick: () => (ask = { what: 'spend', id: f.id }) });
+    if (hid(f)) now.push({ label: '▶ Spend or use', onclick: () => spend(f.id) });
+    else if (f.onUse?.length || (f.spendCost ?? 1) > 0) now.push({ label: spendLabel(f), disabled: k.none, onclick: () => spend(f.id) });
     if (f.wearable || hid(f)) {
       now.push({
         label: 'Wear',
@@ -460,19 +458,6 @@
     <div class="ask" {@attach (el) => (void ask, el.scrollIntoView({ block: 'nearest' }))}>
       {#if a.what === 'new'}
         <InlineAsk field="Name of the token (this show only)" ok="Give" onok={giveMadeUp} oncancel={() => (ask = null)} />
-      {:else if f && a.what === 'spend'}
-        {@const verb = (f.spendCost ?? 1) === 0 ? 'uses' : `spends ${f.spendCost ?? 1}`}
-        {@const ok = (f.spendCost ?? 1) === 0 ? 'Use' : 'Spend'}
-        <InlineAsk
-          text={hid(f)
-            ? `${name} spends or uses ${label(f)} (🫣 Peek in 👥 Players says what it does). Go ahead?`
-            : f.onUse?.length
-              ? `${name} ${verb} ${tokenHeading(f)}: ${f.onUse.map((x) => describeAction(live, x, 'use', teams, hide ? bs : undefined, masked)).join(', ')}. ${ok} it?`
-              : `${name} ${verb} ${tokenHeading(f)}. ${ok} it?`}
-          ok={hid(f) ? 'OK' : ok}
-          onok={() => spend(f.id)}
-          oncancel={() => (ask = null)}
-        />
       {:else if f && a.what === 'give'}
         {@const to = session.players.find((x) => x.id === a.to)?.name ?? 'them'}
         <InlineAsk

@@ -219,8 +219,7 @@ try {
   assert(true, '✎ Set… from her menu: 🎟 5');
   await page.keyboard.press('Control+z');
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
-  // ▶ Spend or use 🔒 Token N from her menu asks first in the strip, as the chip's menu does (it can't say whether the
-  // token does anything): Cancel spends nothing.
+  // ▶ Spend or use 🔒 Token N from her menu never asks (Part 6 Q8: Ctrl+Z is the way back): one step in masked words.
   const undoSays = () => hostPanelIn(page).locator('button[title^="Undo"], button[title="Nothing to undo"]').first().getAttribute('title');
   const undoBefore = await undoSays();
   await plates().first().click({ button: 'right' });
@@ -228,29 +227,10 @@ try {
     .getByRole('menuitem', { name: /^▶ Spend or use 🔒 Token \d$/ })
     .first()
     .click();
-  const spendAsk = confirmStrip(page);
-  await spendAsk.waitFor();
-  const spendSays = (await spendAsk.innerText()).replace(/\s+/g, ' ');
-  assert(
-    /Ann spends or uses 🔒 Token \d \(🫣 Peek in 👥 Players says what it does\)\. Go ahead\?/.test(spendSays) && !/Doom|Cursed/.test(spendSays),
-    `one window: her menu’s ▶ Spend or use 🔒 Token N asks first in the strip, naming it only as “🔒 Token N” (${spendSays})`,
-  );
-  await spendAsk.getByRole('button', { name: 'Cancel' }).click();
-  await spendAsk.waitFor({ state: 'detached' });
-  assert((await undoSays()) === undoBefore, `Cancel spends nothing: no step (${await undoSays()})`);
-  // (OK spends it, one step in masked words; Ctrl+Z takes it back.)
-  await plates().first().click({ button: 'right' });
-  await openMenu(page)
-    .getByRole('menuitem', { name: /^▶ Spend or use 🔒 Token \d$/ })
-    .first()
-    .click();
-  // (Its answers count once it's ready: a click right after it shows isn't one.)
-  await spendAsk.locator('[data-ask][data-ready]').waitFor();
-  await spendAsk.getByRole('button', { name: 'OK' }).click();
-  await spendAsk.waitFor({ state: 'detached' });
-  await until(async () => (await undoSays()) !== undoBefore);
+  await until(async () => (await undoSays()) !== undoBefore, { what: 'the spend, a step at once' });
+  assert(!(await confirmStrip(page).count()), 'one window: her menu’s ▶ Spend or use 🔒 Token N asks nothing in the strip');
   const undoAfter = await undoSays();
-  assert(!/Doom|Cursed/.test(undoAfter ?? ''), `OK spends it, one step that never names it (${undoAfter})`);
+  assert(!/Doom|Cursed/.test(undoAfter ?? ''), `it spends it, one step that never names it (${undoAfter})`);
   await page.keyboard.press('Control+z');
   await until(async () => (await undoSays()) === undoBefore);
 
@@ -1084,7 +1064,7 @@ try {
   };
   /**
    * Answer an inline question in `where` (its answers count once it's ready: a double-click never answers it). One with
-   * no text box (▶ Spend, Move…) has the keys on its Cancel, so Enter there never answers it.
+   * no text box (Move…) has the keys on its Cancel, so Enter there never answers it.
    */
   const answerAsk = async (/** @type {import('playwright-core').Locator} */ where, /** @type {string} */ ok) => {
     await where.locator('[data-ask][data-ready]').waitFor();
@@ -1095,7 +1075,7 @@ try {
     await where.locator('[data-ask]').getByRole('button', { name: ok, exact: true }).click();
   };
 
-  section('A former item spent: a 🧪 Potion saved as an item is a token, ▶ Spend 1 in its chip’s menu does what it did; one Ctrl+Z');
+  section('A former item spent: a 🧪 Potion saved as an item is a token, ▶ Spend 1 in its chip’s menu does what it did, never asking; one Ctrl+Z');
   await play((game) => {
     counters(game);
     game.items.push({ id: 'i_potion', name: 'Potion', stackable: true, onUse: [{ id: 'use1', do: 'stat', field: 'f_tix', op: 'add', amount: 2 }] });
@@ -1113,11 +1093,11 @@ try {
       `its chip’s menu: ▶ Spend 1, Give to…, Set… (${potMenu})`,
     );
     await openMenu(page).getByRole('menuitem', { name: '▶ Spend 1' }).click();
-    const asked = (await annCard.locator('[data-ask]').innerText()).replace(/\s+/g, ' ');
-    assert(asked.includes('Ann spends 1 Potion: Tickets +2. Spend it?'), `▶ Spend 1 asks first, saying what it does (${asked})`);
-    await answerAsk(annCard, 'Spend');
     const spent = await until(async () => (await plateChip(0, 'i_potion')) === '' && (await plateChip(0, 'f_tix')) === '🎟 4', 5000);
-    assert(spent, `spent: no Potion on her plate, and its button gave her 🎟 2 more: 🎟 4 (${await chipsOf(0)})`);
+    assert(
+      spent && !(await annCard.locator('[data-ask]').count()),
+      `spent at once, never asking: no Potion on her plate, and its button gave her 🎟 2 more: 🎟 4 (${await chipsOf(0)})`,
+    );
     await closePlayers();
     await page.keyboard.press('Control+z');
     const unspent = await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 1' && (await plateChip(0, 'f_tix')) === '🎟 2', 5000);

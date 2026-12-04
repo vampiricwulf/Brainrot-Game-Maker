@@ -285,17 +285,12 @@ async function secretCard() {
       `one window: converting a host-only token says "a token changed", not it nor how much is left (${converted})`,
     );
     // Spending the ring (▶ Spend or use in its chip's menu, masked: never what kind it is; it scores and gives the gem):
-    // its step, its toast and the 📜 Log's points say “a token”, never its name nor the one it gives.
+    // it never asks (Ctrl+Z is the way back), and its step, its toast and the 📜 Log's points say “a token”, never its
+    // name nor the one it gives.
     await ann.getByRole('button', { name: '🔒 Token 2: more' }).click();
     await p.getByRole('menu').getByRole('menuitem', { name: '▶ Spend or use' }).click();
-    await p.waitForTimeout(450);
-    const spendAsk = await ann.locator('.ia').innerText();
-    assert(
-      !spendAsk.includes('Cursed ring') && !spendAsk.includes('Dragon gem') && spendAsk.includes('🔒 Token 2'),
-      `one window: ▶ Spend asks in the card without naming the ring nor what it does (${spendAsk.replace(/\s+/g, ' ')})`,
-    );
-    await ann.locator('.ia').getByRole('button', { name: 'OK', exact: true }).click();
     await p.waitForTimeout(300);
+    assert(!(await ann.locator('.ia').count()), 'one window: ▶ Spend or use spends at once, with no question in the card');
     const used = await hostPanelIn(p)
       .getByRole('button', { name: /^Last:/ })
       .innerText();
@@ -2434,18 +2429,12 @@ try {
   assert(true, `and says whose (“${await page.evaluate(() => document.getElementById('live-region').dataset.said)}”)`);
   await page.keyboard.press('Escape');
 
-  // ▶ Spend 1 (its chip's ▾): the card says what spending one does and asks first.
+  // ▶ Spend 1 (its chip's ▾): it does what spending one does at once, never asking (Ctrl+Z is the way back).
   await openCards();
   const hp = await firstCard.getByLabel(/ HP$/).inputValue();
   await chipMenu(firstCard, 'Potion', '▶ Spend 1');
-  await firstCard.getByText('Player 1 spends 1 Potion: HP −1. Spend it?').waitFor();
-  await page.waitForTimeout(450);
-  await firstCard.locator('.ia').getByRole('button', { name: 'Spend', exact: true }).click();
-  await page.waitForTimeout(200);
-  assert(
-    (await firstCard.getByLabel(/ HP$/).inputValue()) === String(+hp - 1) && (await potions()) === 0,
-    '▶ Spend asks in the card, then does what spending one does and takes the Potion',
-  );
+  await until(async () => (await firstCard.getByLabel(/ HP$/).inputValue()) === String(+hp - 1) && (await potions()) === 0, { what: 'the Potion spent' });
+  assert(!(await firstCard.locator('.ia').count()), '▶ Spend never asks: it does what spending one does and takes the Potion');
   await closeCards();
 
   // Dragging things where they go. An avatar dropped on another screen of the minimap goes there on its own.

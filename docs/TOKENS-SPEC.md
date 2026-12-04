@@ -62,9 +62,9 @@ J10.)
     The pre-game checklist, on stream in one window, has one line for whatever is wrong with a 🔒 token ("🔒 Token 2:
     check its settings", counted once in ⚠ N, its reasons in the host's tooltip only): never its numbers, that it's one
     of a kind, nor its Spend button.
-    The player menu's "▶ Spend or use 🔒 Token N" always asks first in the host panel's strip, as the chip's menu does
-    ("Ann spends or uses 🔒 Token 1 (🫣 Peek in 👥 Players says what it does). Go ahead?"), so a token that does
-    nothing when spent is never spent without a question.
+    ▶ Spend never asks, anywhere (the owner's answer of 2026-12-03, `docs/CONSOLIDATION-SPEC.md` Part 6 Q8), not even
+    the player menu's masked "▶ Spend or use 🔒 Token N" in one window: it is one step, and `Ctrl+Z` is the way back. A
+    masked spend that changed nothing still adds its step ("Ann spends or uses a token"), as above.
 
 ## 3. Model (`src/lib/model.ts`)
 
