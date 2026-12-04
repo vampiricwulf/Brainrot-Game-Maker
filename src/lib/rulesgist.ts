@@ -3,6 +3,7 @@
 // being played sets otherwise. In one window these are on stream: a token viewers can't see is never named.
 import {
   formatPoints,
+  roundName,
   ROUND_RULES,
   wagerFloor,
   WAGER_FLOOR,
@@ -124,6 +125,23 @@ export function roundOverrides(game: Game, round: Round | undefined): RuleNotes 
     const note = `this round: ${lower(w.words)}`;
     if (w.key === 'missesFree' || w.key === 'placement' || w.key === 'picker') out[w.key] = note;
     else if (w.key === 'nonPositive') out.finalClassic = note;
+  }
+  return out;
+}
+
+/**
+ * Before the game: under each game rule some rounds set otherwise, which ones, by name only ("Double Jeopardy! sets its
+ * own", "Round 2 & Final Jeopardy! set their own"). Round names are public: nothing else of the round is said.
+ */
+export function roundsOwning(game: Game): RuleNotes {
+  const by: Partial<Record<keyof RuleNotes, string[]>> = {};
+  game.rounds.forEach((r, i) => {
+    for (const k of Object.keys(roundOverrides(game, r)) as (keyof RuleNotes)[]) (by[k] ??= []).push(roundName(r, i));
+  });
+  const out: RuleNotes = {};
+  for (const [k, names] of Object.entries(by) as [keyof RuleNotes, string[]][]) {
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0];
+    out[k] = `${list} ${names.length > 1 ? 'set their own' : 'sets its own'}`;
   }
   return out;
 }

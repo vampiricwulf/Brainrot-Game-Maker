@@ -370,7 +370,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   the round sets ("This round: misses cost nothing"); then "Every round", the game's rules. ⚖ Rules (the pre-game
   card's heading too) is in parts: Scoring, Turns (Who picks next, Most
   players), Final & specials, Countdown, Round intro, Host panel (the quick ✔/✘); its closed line names every rule
-  that isn't the default. With phone buzzers on, Countdown has **Open the buzzers** (When the clue opens / When I press U
+  that isn't the default. Before the game, under a rule some rounds set their own way, a muted line names them, by name
+  only ("Double Jeopardy! sets its own", "Round 1 & Round 2 set their own": rulesgist.ts roundsOwning). With phone buzzers on, Countdown has **Open the buzzers** (When the clue opens / When I press U
   (after reading it)), before and during the game, after the auto-start tick: set mid-game, it counts from the next
   clue (a clue already open keeps how it opened); its closed line says "Buzzers open on U" when that's set. With phone
   buzzers off it isn't shown (the value is kept). The 📱 chip's list says it in one line ("Buzzers open with the clue ·

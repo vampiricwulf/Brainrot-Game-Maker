@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newFinalRound, newGame, newRound, newSlidesRound, type BoardRound, type FinalRound } from './model';
 import { floored, missesFree, missesFreeNow, missLoss, type ScoreSource } from './rules';
-import { gameRulesGist, roundOverrides, roundRulesGist, roundRulesTip } from './rulesgist';
+import { gameRulesGist, roundOverrides, roundRulesGist, roundRulesTip, roundsOwning } from './rulesgist';
 
 function game(gameRule: boolean, roundRule?: boolean) {
   const g = newGame();
@@ -142,5 +142,22 @@ describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’
     (g.rounds[2] as FinalRound).nonPositive = 'sit';
     expect(roundOverrides(g, g.rounds[2])).toEqual({ finalClassic: 'this round: at 0 or less: sit it out' });
     expect(roundOverrides(g, undefined)).toEqual({});
+  });
+
+  it('before the game: under each rule, the rounds that set their own, by name only', () => {
+    const g = game(false);
+    expect(roundsOwning(g)).toEqual({});
+    const board = g.rounds[0] as BoardRound;
+    board.missesFree = true;
+    board.picker = 'seat';
+    const second = newRound('Double Trouble');
+    second.missesFree = true;
+    g.rounds.splice(1, 0, second);
+    (g.rounds[3] as FinalRound).nonPositive = 'sit';
+    expect(roundsOwning(g)).toEqual({
+      missesFree: 'Round 1 & Double Trouble set their own',
+      picker: 'Round 1 sets its own',
+      finalClassic: 'Final Jeopardy! sets its own',
+    });
   });
 });

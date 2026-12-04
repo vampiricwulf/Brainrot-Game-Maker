@@ -31,6 +31,7 @@
     folded = true,
     hasFinal = false,
     notes = {},
+    owners = {},
     level = 3,
     phones = false,
     onset,
@@ -47,6 +48,8 @@
     hasFinal?: boolean;
     /** Mid-game: the rules the round being played sets otherwise, a note beside each ("this round: misses cost points"). */
     notes?: RuleNotes;
+    /** Before the game: under a rule some rounds set otherwise, which ones ("Round 2 sets its own"). */
+    owners?: RuleNotes;
     /** Its parts' heading level (mid-game, under the window's "Every round": 4). */
     level?: 3 | 4;
     /** Phone buzzers are on (and this copy has a buzzer server): Countdown has "Open the buzzers". */
@@ -99,6 +102,7 @@
 
 {#snippet note(key: keyof RuleNotes)}
   {#if notes[key]}<span class="muted small round-note" data-round-note={key}>({notes[key]})</span>{/if}
+  {#if owners[key]}<span class="muted small round-own" data-round-own={key}>{owners[key]}</span>{/if}
 {/snippet}
 
 {#snippet body()}
@@ -371,6 +375,18 @@
   }
   .round-note {
     margin-left: 4px;
+  }
+  /* (A line of its own under the rule: in a tick's row, wrapped under its words.) */
+  .round-own {
+    display: block;
+  }
+  label.check:has(> .round-own) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  label.check > .round-own {
+    flex-basis: 100%;
+    padding-left: 21px;
   }
   .grid {
     display: grid;

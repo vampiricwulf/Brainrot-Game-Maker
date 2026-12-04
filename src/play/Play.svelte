@@ -255,7 +255,7 @@
   import { lockSeatsHint } from '../lib/phonesheet';
   import GameRules from './GameRules.svelte';
   import RoundRulesFields from '../editor/RoundRulesFields.svelte';
-  import { roundOverrides, roundRulesTip } from '../lib/rulesgist';
+  import { roundOverrides, roundRulesTip, roundsOwning } from '../lib/rulesgist';
   import SettingsDialog from '../editor/SettingsDialog.svelte';
   import InlineAsk from './host/InlineAsk.svelte';
   import AudienceView from './AudienceView.svelte';
@@ -6726,6 +6726,7 @@
           players={session.players.length}
           teams={pregameTeams}
           hasFinal={game.rounds.some(isFinal)}
+          owners={roundsOwning(game)}
           phones={phonesOn}
           onset={setBuzzSetting}
         />

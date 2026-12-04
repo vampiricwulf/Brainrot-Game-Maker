@@ -35,7 +35,8 @@ rules first, then **Every round**) comes in parts: **Scoring** (negative scores,
 2nd, 3rd…, type "5, 3, 2, 1, 0", or leave it blank for 1 point for last place and one more for each place up; the points symbol), **Turns** (who picks next, the
 most players), **Final & specials** (the Classic Final, partner steals, the Daily Double's wager, the wager limit), the
 countdown, the round intro, and **Host panel** (the quick ✔/✘ buttons). Closed, its line names every rule that isn't
-the default. In the editor, **⚖ Game rules…** at the end of a round's ⚖ This round's rules opens the same window.
+the default. Before the game, a rule some rounds set their own way says which under it ("Double Jeopardy! sets its
+own"). In the editor, **⚖ Game rules…** at the end of a round's ⚖ This round's rules opens the same window.
 Mid-game, open it from **⚖ Rules** in the host panel (its tooltip says what this round sets): it starts with **This
 round**, the rules the round being played sets for itself (each change one undoable step in the editor), and a game
 rule this round sets otherwise says so beside it ("this round: misses cost points").

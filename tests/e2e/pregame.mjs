@@ -1,4 +1,4 @@
-// The ▶ Play screen before the game (players, ⚖ Game rules, 📺 On stream's options at the rules' size, and its line
+// The ▶ Play screen before the game (players, ⚖ Game rules and the rounds that set their own, 📺 On stream's options at the rules' size, and its line
 // under Reduce motion on stream while the computer asks for less motion, the sticky Start bar, Ctrl+Z / Ctrl+Y there,
 // History's Go there), the rules mid-game, a rematch keeping the players' pictures, and phone buzzers in a copy without
 // a buzzer server (an old game with Buzzer mode on, an exported player-only file).
@@ -31,6 +31,7 @@ import {
   until,
   resultsPath,
   keepAndLeave,
+  setRoundRule,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -81,6 +82,8 @@ try {
   await page.getByRole('button', { name: '＋ Add round' }).click();
   await page.getByRole('menuitem', { name: /Jeopardy board/ }).click();
   await noDailyDoubles(page);
+  // (The board sets its own 🏅 Placement points: ⚖ Rules before the game names it under that rule.)
+  await setRoundRule(page, '[data-round-placement]', '3, 2, 1');
 
   // ---------- 👥 Players & rules ▶, first in the editor's Game list, opens ▶ Play at the players ----------
   await page.getByRole('button', { name: '🔊 Sounds' }).click();
@@ -177,6 +180,15 @@ try {
   // ---------- The sticky Start bar, with ⚖ Game rules open, at 1280×720 ----------
   const rules = await openRules(page);
   assert((await rules.locator('summary h2').innerText()).includes('⚖ Rules'), 'the rules’ fold is a heading of its own: ⚖ Rules');
+  // Under a rule a round sets its own way, which round, by name only.
+  const ownLine = rules.locator('[data-round-own]');
+  assert(
+    (await ownLine.count()) === 1 &&
+      (await ownLine.getAttribute('data-round-own')) === 'placement' &&
+      / sets its own$/.test(await ownLine.innerText()) &&
+      (await ownLine.boundingBox()).y > (await rules.getByText('🏅 Placement points').boundingBox()).y,
+    `before the game, ⚖ Rules says under 🏅 Placement points which round sets its own (${await ownLine.innerText()})`,
+  );
   await page.evaluate(() => window.scrollTo(0, 0));
   const startBox = await start.boundingBox();
   const onTop = await start.evaluate((b) => {
