@@ -101,10 +101,10 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-place="theme:value"]')?.classList.contains('flash'));
   await clickOn('.board .header');
   await page.waitForFunction(() => document.querySelector('[data-place="theme:boardText"]')?.classList.contains('flash'));
-  assert(!(await page.locator('details.sec[data-sec="plates"]').evaluate((d) => d.open)), 'Score plates starts folded');
+  assert(!(await page.locator('details.sec[data-sec="plates"]').evaluate((d) => d.open)), 'Plates starts folded');
   await clickOn('.score-area .plate');
   await page.waitForFunction(() => document.querySelector('details.sec[data-sec="plates"]')?.open);
-  assert(true, 'a click on a value, a category or a score plate on the preview opens and flashes its setting (Values, Category names, Score plates)');
+  assert(true, 'a click on a value, a category or a score plate on the preview opens and flashes its setting (Values, Category names, Plates)');
   // On a clue its text finds Clue text and the rest of the slide the tile color it's drawn in (not Board › Background image).
   {
     const pick = page.getByRole('combobox', { name: 'Preview' });
@@ -418,7 +418,7 @@ try {
   await page.getByLabel('Tile glow', { exact: true }).check();
   assert((await page.getByLabel('Tile glow color').inputValue()) === '#ffd700', 'so does Tile glow, its gold');
   await page.getByLabel('Tile glow', { exact: true }).uncheck();
-  await openSection('Score plates');
+  await openSection('Plates');
   await page.getByRole('combobox', { name: 'Plate corners' }).selectOption('pill');
   // A pill's round ends don't cut the names.
   // (The name strip's padding and the name's own, which leaves a slanted font's last letter room.)
@@ -427,8 +427,8 @@ try {
     .first()
     .evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft) + parseFloat(getComputedStyle(e.querySelector('.nm')).paddingLeft));
   assert(namePad >= 28, `pill plates keep the names clear of their round ends (${namePad}px)`);
-  await page.getByRole('button', { name: '↺ Plain score plates' }).click();
-  assert((await page.getByRole('combobox', { name: 'Plate corners' }).inputValue()) === '', '↺ Plain score plates takes them back');
+  await page.getByRole('button', { name: '↺ Plain plates' }).click();
+  assert((await page.getByRole('combobox', { name: 'Plate corners' }).inputValue()) === '', '↺ Plain plates takes them back');
   await page.getByLabel('Glow on the leader').check();
   assert((await page.locator('summary', { hasText: 'Tiles' }).innerText()).includes('changed'), 'a section with looks of its own says it’s changed');
   const classic = page.locator('.preset', { hasText: 'Classic' });
@@ -639,7 +639,7 @@ try {
     'right-click a section: Reset Colors to Checkers',
   );
   // Shift+F10 on a setting.
-  await openSection('Score plates');
+  await openSection('Plates');
   await page.getByRole('combobox', { name: 'Plate corners' }).focus();
   await page.keyboard.press('Shift+F10');
   await menu.waitFor();

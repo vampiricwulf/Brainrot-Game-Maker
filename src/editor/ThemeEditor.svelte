@@ -118,7 +118,7 @@
     ['value', 'Values'],
     ['boardText', 'Category names'],
     ['stageText', 'Text on slides & scores'],
-    ['scoreBarBg', 'Score bar'],
+    ['scoreBarBg', 'Plates background'],
   ];
 
   /** Set a theme field (undefined: back to its default). */
@@ -183,7 +183,7 @@
     board: { name: 'Board', keys: ['bannerHeight', 'bannerFit', 'scoreBar', 'stageBg', 'bgGradient', 'bgAngle', 'tileGap'] },
     tiles: { name: 'Tiles', keys: TILE_LOOKS, plain: 'Plain tiles' },
     headers: { name: 'Categories', keys: HEADER_LOOKS, plain: 'Plain categories' },
-    plates: { name: 'Score plates', keys: PLATE_LOOKS, plain: 'Plain score plates' },
+    plates: { name: 'Plates', keys: PLATE_LOOKS, plain: 'Plain plates' },
   };
   /** A setting as it shows (the slide text's worked out for an older game), to compare. */
   const shownValue = (th: Theme, k: keyof Theme) => String((k === 'stageText' ? stageText(th) : th[k]) ?? '').toLowerCase();
@@ -501,7 +501,7 @@
           </label>
         {/if}
         <label class="field" data-k="scoreBar">
-          Score bar
+          Plates
           <select bind:value={t.scoreBar}>
             <option value="bottom">Bottom</option>
             <option value="top">Top</option>
@@ -745,7 +745,7 @@
 
     <details class="sec" bind:open={opened.plates} data-sec="plates">
       <summary
-        >Score plates{#if set2(PLATE_LOOKS)}<span class="changed">· changed</span>{/if}</summary
+        >Plates{#if set2(PLATE_LOOKS)}<span class="changed">· changed</span>{/if}</summary
       >
       <div class="grid">
         <label class="field" data-k="plateShape" data-place="theme:plateShape">
@@ -766,11 +766,11 @@
         </label>
       </div>
       <!-- (Their look is here; what they show is the game's, not the theme's.) -->
-      <p class="hint plates-what" data-plates-pointer>What the plates show under the score (tokens) is set in 💠 Tokens & stats › Score plates.</p>
-      <button
-        class="small ghost reset"
-        disabled={!set2(PLATE_LOOKS)}
-        onclick={() => step('Theme: plain score plates', () => plain(PLATE_LOOKS), { notify: true })}>↺ Plain score plates</button
+      <p class="hint plates-what" data-plates-pointer
+        >What the plates show under the score (tokens) is set in 💠 Tokens & stats › Plates, and per round in ⚖ This round’s rules.</p
+      >
+      <button class="small ghost reset" disabled={!set2(PLATE_LOOKS)} onclick={() => step('Theme: plain plates', () => plain(PLATE_LOOKS), { notify: true })}
+        >↺ Plain plates</button
       >
     </details>
     <p class="hint tip">Right-click a setting or a section (or press Shift+F10 on it) to reset it to the theme it came from, or to copy and paste a color.</p>

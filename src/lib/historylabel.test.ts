@@ -920,17 +920,17 @@ describe('Forge Phase 1: the Tokens & stats rows’ steps', () => {
     expect(statStep((g) => (g.statFields![1].audience = 'hidden'))).toMatchObject({ label: 'Changed who sees it of stat “Class”', icon: '📊' });
   });
 
-  it('“The score plates show” is a Tokens & stats step, not a rule', () => {
+  it('“The plates show” is a Tokens & stats step, not a rule (a round’s own is one of its rules)', () => {
     const before = sample();
     before.settings.plates = 'none';
     const after = structuredClone(before);
     delete after.settings.plates;
     expect(describeStep(diff(before, after), before, after)).toMatchObject({
-      label: 'The score plates show: the tokens on them',
+      label: 'The plates show: the tokens on them',
       where: 'Tokens & stats',
       place: { tab: 'stats' },
     });
-    expect(statStep((g) => (g.settings.plates = 'none')).label).toBe('The score plates show: nothing but the score');
+    expect(statStep((g) => (g.settings.plates = 'none')).label).toBe('The plates show: nothing but the score');
   });
 });
 

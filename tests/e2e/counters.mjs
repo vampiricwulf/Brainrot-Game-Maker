@@ -729,7 +729,7 @@ try {
   assert((await page.getByText('Spent in shops').count()) === 0, 'no “Spent in shops” tick: a shop says what it charges');
   await tix.locator('[data-more]').click();
   const platesCounters = page.locator('[data-plates-counters]');
-  assert((await platesCounters.innerText()).includes('Tickets'), `the Score plates block lists Tickets on the plates (${await platesCounters.innerText()})`);
+  assert((await platesCounters.innerText()).includes('Tickets'), `the Plates block lists Tickets on the plates (${await platesCounters.innerText()})`);
   /** The editor's saved copy of the first stat, and of the settings. */
   const saved = async () => (await stored(page, 'editorDraft')) ?? {};
   /** Wait until the saved Tickets has this audience and On the plates. */
@@ -768,7 +768,7 @@ try {
   const platesShow = page.locator('[data-plates-show]');
   assert(
     (await platesShow.locator('option').allInnerTexts()).join(' | ') === 'The tokens and stats ticked On the plates | Nothing but the score',
-    `the score plates show the ticked tokens and stats, or nothing but the score (${await platesShow.locator('option').allInnerTexts()})`,
+    `the plates show the ticked tokens and stats, or nothing but the score (${await platesShow.locator('option').allInnerTexts()})`,
   );
   await platesShow.selectOption('none');
   await until(async () => (await saved()).settings?.plates === 'none', { timeout: 10_000, every: 100 });
@@ -833,7 +833,7 @@ try {
   );
   await page.getByRole('button', { name: /💠 Tokens & stats/ }).click();
   const headlinesNote = await page.locator('[data-plates-headlines]').innerText();
-  assert(headlinesNote.includes('Tickets'), `the Score plates block names the round whose big number is Tickets (${headlinesNote})`);
+  assert(headlinesNote.includes('Tickets'), `the Plates block names the round whose big number is Tickets (${headlinesNote})`);
 
   section('⚖ This round’s rules › The plates show: nothing but the score in one round, Only these in another; saved, undone, redone, kept after a reload');
   {

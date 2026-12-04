@@ -9,7 +9,7 @@
 // TIME'S UP joined partway in a window reloaded during it, and not shown again in one reloaded after it. A reload
 // mid-game in one window (the window on stream) opens on the game's cover card, never the editor with the clues still
 // to play: Resume game (covered again if it was), or Go to the editor.
-// 🎨 Score bar Top and Hidden, one window: a score pop inside the bar's band, the Final following the setting, and its
+// 🎨 Plates Top and Hidden, one window: a score pop inside the bar's band, the Final following the setting, and its
 // reveal card one width from a short name to a long one.
 // On Pastel, one window: a clue zooming in over the board's background, white tool titles, a long cover text, and no
 // lit tile under a still, hidden cursor.
@@ -2178,7 +2178,7 @@ async function soonOver() {
 }
 
 /**
- * 🎨 Theme › Score bar in one window at 1280×720 (Top, then Hidden): on the board a score pop stays inside the bar's
+ * 🎨 Theme › Plates in one window at 1280×720 (Top, then Hidden): on the board a score pop stays inside the bar's
  * band (never over a row of tiles); the Final follows the setting (plates at the top over its wagers and reveals, or
  * none at all); and the reveal card keeps one width from a short name to a long one and back.
  */
@@ -2213,7 +2213,7 @@ async function finalBar() {
     ],
   });
   for (const scoreBar of ['top', 'hidden']) {
-    section(`Score bar ${scoreBar}, from the board to the Final's reveals`);
+    section(`Plates ${scoreBar}, from the board to the Final's reveals`);
     const game = {
       id: `g_bar_${scoreBar}`,
       version: 2,

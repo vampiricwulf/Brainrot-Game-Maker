@@ -362,7 +362,7 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
       break;
     // The rules, the buzzers and the players are set on the ▶ Play screen (Go there opens it).
     case 'settings': {
-      // (What the score plates show is set on 💠 Tokens & stats.)
+      // (What the plates show is set on 💠 Tokens & stats.)
       if (path[1] === 'plates') {
         at.crumbs.push('Tokens & stats');
         at.icon = '💠';
@@ -869,7 +869,7 @@ const THEME_FIELDS: Record<string, string> = {
   value: 'value color',
   boardText: 'category name color',
   stageText: 'slide text color',
-  scoreBarBg: 'score bar color',
+  scoreBarBg: 'plates background color',
   boardFont: 'category font',
   valueFont: 'value font',
   glow: 'tile glow',
@@ -1019,7 +1019,7 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
 
   if (top === 'settings') {
     // (💠 Tokens & stats' "Nothing but the score": on, or off so each token's own "On the plates" counts again.)
-    if (k === 'plates') return v === 'none' ? 'The score plates show: nothing but the score' : 'The score plates show: the tokens on them';
+    if (k === 'plates') return v === 'none' ? 'The plates show: nothing but the score' : 'The plates show: the tokens on them';
     // (The whole table, whichever of its places changed; cleared, the default.)
     if (opPath(op)[1] === 'placement') return `Rule: Placement points = ${after.settings.placement?.join(', ') ?? PLACEMENT_DEFAULT}`;
     if (k === 'categoryReveal') return `Reveal categories: ${REVEALS[v as string] ?? v}`;

@@ -883,13 +883,13 @@ assert((await page.getByRole('button', { name: 'Tiebreaker', exact: true }).coun
 await page.getByLabel('Include a tiebreaker clue').uncheck();
 assert((await page.getByRole('button', { name: 'Add tiebreaker (optional)' }).count()) === 1, 'the nav shows ＋ Add tiebreaker (optional) while it is off');
 
-// Theme: Brainrot Neon with the score bar on top.
+// Theme: Brainrot Neon with the plates on top.
 await page.getByRole('button', { name: '🎨 Theme' }).click();
 await page.getByRole('button', { name: 'Brainrot Neon', exact: true }).click();
-await page.getByRole('combobox', { name: 'Score bar' }).selectOption('top');
+await page.getByRole('combobox', { name: 'Plates', exact: true }).selectOption('top');
 // (Hidden names the standings' key, S.)
-const barHidden = await page.getByRole('combobox', { name: 'Score bar' }).locator('option[value=hidden]').innerText();
-assert(barHidden === 'Hidden (show them with S, the standings)', `the score bar's Hidden points to S (${barHidden})`);
+const barHidden = await page.getByRole('combobox', { name: 'Plates', exact: true }).locator('option[value=hidden]').innerText();
+assert(barHidden === 'Hidden (show them with S, the standings)', `the plates' Hidden points to S (${barHidden})`);
 // The preview starts on the round last open (the Final), and shows any round.
 const previewing = await page.getByLabel('Preview', { exact: true }).evaluate((e) => e.selectedOptions[0].text);
 assert(previewing.includes('Final'), `the theme preview starts on the round last open (${previewing})`);

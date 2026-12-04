@@ -1,8 +1,8 @@
 <!--
   💠 Tokens & stats: the game's tokens (anything someone has a count of: tickets, lives, gold, the pot, a boss's HP, a
   potion, a sword, Mario), its stats (text, Yes/no, tags) and its shops. Used by every round: the players' cards and
-  menus, the player sheet and the shop; the score plates show the tokens ticked for them, and RPG and board game rounds
-  their stats strip.
+  menus, the player sheet and the shop; the plates show the tokens ticked for them (under the score on a board, on each
+  player's card in RPG and board game rounds).
 -->
 <script lang="ts">
   import PageHeader from './PageHeader.svelte';
@@ -578,7 +578,7 @@
 
 <PageHeader
   title="Tokens & stats"
-  sub="Tokens (anything someone has a count of: tickets, lives, gold, a potion, a sword), stats and shops, for every round (players’ cards, sheets and score plates show them; RPG and board game rounds have a stats strip too). Nothing is enforced: every number can be changed in play."
+  sub="Tokens (anything someone has a count of: tickets, lives, gold, a potion, a sword), stats and shops, for every round (players’ cards and sheets show them, and the plates: on a board under the score, in RPG and board game rounds on each player’s card). Nothing is enforced: every number can be changed in play."
 />
 
 <section>
@@ -892,10 +892,12 @@
 </section>
 
 <section class="plates-block" data-plates-block>
-  <h3>Score plates</h3>
+  <h3>Plates</h3>
   <!-- (The plates are on stream: nothing 🔒 shows there.) -->
-  <label class="field plates" title="What the players’ score plates show under the score, in every round (the stage keeps its size)"
-    >The score plates show<select
+  <label
+    class="field plates"
+    title="What the players’ plates show besides the score, in every round with no choice of its own in ⚖ This round’s rules: under the score on a board, on each player’s card in RPG and board game rounds (the stage keeps its size)"
+    >The plates show<select
       value={game.settings.plates ?? ''}
       onchange={(e) => {
         if (e.currentTarget.value === 'none') game.settings.plates = 'none';

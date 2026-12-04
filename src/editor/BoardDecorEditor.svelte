@@ -611,7 +611,7 @@
                     .slice(0, 3)
                     .map((n) => `“${n}”`)
                     .join(', ')}${overPlates.length > 3 ? ` and ${overPlates.length - 3} more` : ''} cover`} a player's score with {previewPlayers}
-              player{previewPlayers === 1 ? '' : 's'}. Move {overPlates.length === 1 ? 'it' : 'them'} off the score bar, or put {overPlates.length === 1
+              player{previewPlayers === 1 ? '' : 's'}. Move {overPlates.length === 1 ? 'it' : 'them'} off the plates, or put {overPlates.length === 1
                 ? 'it'
                 : 'them'} behind the tiles.
             </p>

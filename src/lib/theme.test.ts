@@ -267,7 +267,7 @@ describe('colors OBS would key out', () => {
         false,
       ),
     ).toEqual([]);
-    expect(keyedThemeColors({ ...t, scoreBarBg: '#00ff00', clueColor: '#00ff00' }, 'green', false)).toEqual(['Score bar', 'Clue text color']);
+    expect(keyedThemeColors({ ...t, scoreBarBg: '#00ff00', clueColor: '#00ff00' }, 'green', false)).toEqual(['Plates background', 'Clue text color']);
   });
 
   it('offers the other key only when it leaves the theme’s colors and the players’ alone', () => {

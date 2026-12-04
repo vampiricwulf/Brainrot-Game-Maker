@@ -219,7 +219,7 @@ export function keyedThemeColors(t: Theme, key: Theme['stageBg'] = t.stageBg, bo
     ['Values', gone(t.value)],
     ['Category names', gone(t.boardText), true],
     ['Text on slides & scores', gone(stageText(t))],
-    ['Score bar', gone(t.scoreBarBg)],
+    ['Plates background', gone(t.scoreBarBg)],
     // (A glow or a border of size 0 doesn't show.)
     ['Tile glow', t.glow !== 'none' && !!lookNumber(t, 'glowSize') && gone(t.glow), true],
     ['Clue text color', gone(clueTextColor(t))],
