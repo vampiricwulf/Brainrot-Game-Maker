@@ -62,6 +62,8 @@ try {
   await host.locator('.tile').first().click();
   const editor = host.getByRole('dialog', { name: 'Edit clue' });
   await editor.locator('[data-field="q"]').fill('Name a dog breed');
+  // (Its host notes: in one window they wait for the answer, as the Final's do.)
+  await editor.locator('[data-field="notes"]').fill('Any breed counts');
   await editor.getByLabel(/Everyone answers/).check();
   await editor.getByRole('button', { name: /Done/ }).click();
   // (And the next one along, for the audience window's part.)
@@ -224,7 +226,14 @@ try {
     (await showAnswers.isHidden()) && (await stageWall.count()) === 0,
     'before the reveal there’s no 📺 Show answers to press, and no answers on the stage',
   );
+  const notes = statusLineIn(host).locator('.notes');
+  assert(
+    (await notes.count()) === 0 && !(await hostPanelIn(host).innerText()).includes('Any breed counts'),
+    'in a single window a ✍ clue’s 📝 host notes stay off the status line while the players write (they may give the answer away)',
+  );
   await host.keyboard.press('r');
+  await notes.getByText('📝 Any breed counts').waitFor();
+  assert(true, '…and show there once the answer is up, as the Final’s do');
   await p1.locator('#buzz-big').getByText('Answers locked').waitFor();
   assert((await p1.locator('#buzz-small').innerText()) === 'Yours: “Shiba Inu”', 'showing the answer locks them: the phone keeps its own in sight');
   const row = (id) => answersBox.locator('li', { hasText: id });

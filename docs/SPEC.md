@@ -894,8 +894,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     on a scaled-down stage. `H` (🙈 Hide) hides the host controls (then
     nothing on the stage shows a focus ring until the host moves the keys: Tab, or the board's arrow keys; Show
     controls shows when the mouse moves, or on a touch screen at a first tap, which does nothing else). The
-    panel's status line shows the 📝 host notes of the clue, the slides round, the tiebreaker or the Final (once its
-    answer is up), with a title saying viewers can see them; with the audience window open they're in the host column
+    panel's status line shows the 📝 host notes of the clue, the slides round, the tiebreaker or the Final, with a
+    title saying viewers can see them. While players write their answers (a ✍ clue where everyone answers on their
+    phone, and the Final), the notes wait until the answer is up, as they may give it away; a buzz-in clue's, the
+    slides' and the tiebreaker's show at once (src/play/host/hostnotes.ts). With the audience window open they're in the host column
     instead. The editor's notes fields say so ("off stream, except in a single window"); a secret board-game space's
     notes wait for 👁 Reveal space, as its name does (its card says “?” until then too, and so does ✎ Edit board: its
     menu, hints and undo steps say “? (secret)”, a step taken with the audience window open too once it closes (each step

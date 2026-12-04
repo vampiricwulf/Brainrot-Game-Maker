@@ -16,6 +16,7 @@
   import type { StageItem } from './host/stagemenu';
   import { VERBS } from './host/verbs';
   import { LEAVE_RESULTS } from './host/nextgame';
+  import { notesShowNow } from './host/hostnotes';
   import { justShown } from './host/guard';
   import { focusMain } from './host/focus';
   import GoOnCheck from './host/GoOnCheck.svelte';
@@ -1601,8 +1602,10 @@
             title="Save the answer key as a page to open on your phone or print">📄 Save</button
           >{after.replace(/^\)/, '')}{:else}{clueSay}{/if}</span
       >
-      {#if info.clue.hostNotes && !dual}<span class="notes" title="Host notes (viewers can see them in this window): {info.clue.hostNotes}"
-          >📝 {info.clue.hostNotes}</span
+      <!-- (A ✍ clue's once its answer is up, as the Final's: the notes may give it away while the players write theirs.) -->
+      {#if info.clue.hostNotes && !dual && notesShowNow(session, everyone)}<span
+          class="notes"
+          title="Host notes (viewers can see them in this window): {info.clue.hostNotes}">📝 {info.clue.hostNotes}</span
         >{/if}
     {:else if session.phase === 'final'}
       <b>{finalRound ? finalName(finalRound) : 'Final'}</b>
@@ -1615,7 +1618,7 @@
         <span class="muted say" title={step} use:tinyCut={step}>{step}</span>
       {/if}
       <!-- (Once its answer is up: the notes may give it away while the players are still writing theirs.) -->
-      {#if finalRound?.hostNotes?.trim() && !dual && !session.intro && (session.finalStep === 'answer' || session.finalStep === 'reveal')}<span
+      {#if finalRound?.hostNotes?.trim() && !dual && notesShowNow(session, false)}<span
           class="notes"
           title="Host notes (viewers can see them in this window): {finalRound.hostNotes}">📝 {finalRound.hostNotes}</span
         >{/if}
