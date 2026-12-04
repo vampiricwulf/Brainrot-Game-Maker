@@ -1536,7 +1536,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   `Alt+←/→`, and 🔀 Shuffle inside), and a line with ✎ Edit board (`E`), 📍 Spaces…, 📺 The board, the Last:
   step, and a line of the players' names (`data-board-players`, each with 👥 opening 👥 Players at their card; 🛒
   Shop… is on the tools row). ✎ Edit board (BoardEditLayer on the stage, BoardEditPanel in the box; a space's stage menu › ✎ Edit this space opens it
-  with that space picked, `editAt`, its name behind 🫣 Peek in one window when it's a secret not revealed yet) has the editor's gestures,
+  with that space picked, `editAt`, its name behind 🫣 Peek in one window when it's a secret not revealed yet; its
+  🙈 Hidden in play select, `[data-space-hidden]`, Not hidden / Hidden as ? / Hidden, blurred, as the editor's, its step
+  “Hidden, blurred: “X”” with “? (secret)” for X in one window) has the editor's gestures,
   one meaning per modifier: Shift+click selects several (`boardEdit.also` beside the picked `sel`: dragged together as
   one step, `Delete` deletes them as one, “Deleted 3 spaces”), Alt+drag from a space or 🔗 Connect to… connects,
   Ctrl+click or a double-click on the board adds. On a touch screen (`hover: none`) the box's hint says it in taps

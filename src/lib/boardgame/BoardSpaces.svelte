@@ -9,7 +9,7 @@
   import type { BoardGameRound, BoardSpace, Reveals } from '../model';
   import { SLIDE_H, SLIDE_W } from '../model';
   import { nameShown } from '../boardgame';
-  import { spaceHidden } from '../hidden';
+  import { hiddenLook, spaceHidden } from '../hidden';
 
   let {
     round,
@@ -109,7 +109,9 @@
 </svg>
 {#each round.spaces as s (s.id)}
   {@const h = hidden(s)}
-  {@const bg = h ? '#555' : s.color}
+  <!-- (Hidden, blurred: viewers see its color and face blurred, never its name; hidden as “?”: a grey “?” tile.) -->
+  {@const blur = h && hiddenLook({ kind: 'space', round: round.id, space: s }) === 'blur'}
+  {@const bg = h && !blur ? '#555' : s.color}
   <!-- (In the editor, and the host's copy in play, it's a button: role and tabindex are only set there. In one window a
        secret one not revealed yet is "?" by name too.) -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -122,6 +124,7 @@
     class:lit={lit === s.id}
     class:start={(round.start ?? round.spaces[0]?.id) === s.id}
     class:secret={!audience && spaceHidden({ reveals, round: round.id }, s)}
+    class:blurred={blur}
     class:grab={!!ondown}
     style:left="{s.x}px"
     style:top="{s.y}px"
@@ -137,7 +140,7 @@
     data-space={s.id}
     data-place="space:{s.id}"
   >
-    {#if h}
+    {#if h && !blur}
       <span class="q">?</span>
     {:else if s.icon && mediaUrls[s.icon]}
       <img src={mediaUrls[s.icon]} alt="" draggable="false" />
@@ -222,6 +225,9 @@
   }
   .space.secret {
     border-style: dashed;
+  }
+  .space.blurred {
+    filter: blur(10px);
   }
   .space.marked {
     outline: 6px solid #ffcc00;

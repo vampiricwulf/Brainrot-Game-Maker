@@ -42,7 +42,11 @@ import {
   raceLine,
   raceWinner,
   raceWonNow,
+  SPACE_LOOKS,
+  spaceHiddenInPlay,
+  setSpaceHiddenInPlay,
 } from './boardgame';
+import { hiddenLook } from './hidden';
 
 /** A loop of 12 plus a fork: space 3 can also go to a shortcut that rejoins at space 6. */
 function setup(): { game: Game; round: BoardGameRound; ids: string[] } {
@@ -523,6 +527,38 @@ describe('board game: moving back where ways split or meet', () => {
     expect(movePlayer(round, bs, 'a', -1)).toBe('Landed on Space 3');
     expect(movePlayer(round, bs, 'a', 2)).toBe('At Space 3: which way? (2 to go)');
     expect(waysNow(round, bs)?.ways).toEqual([ids[3], round.spaces.at(-1)!.id]);
+  });
+});
+
+describe('board game: 🙈 Hidden in play, as ? or blurred', () => {
+  it('the editor’s select: Not hidden, Hidden as ?, Hidden, blurred; every hidden look is secret', () => {
+    expect(SPACE_LOOKS.map(([, l]) => l)).toEqual(['Not hidden', 'Hidden as ?', 'Hidden, blurred']);
+    const s = newBoardSpace(0, 0, 'Trap');
+    expect(spaceHiddenInPlay(s)).toBe('');
+    setSpaceHiddenInPlay(s, 'blur');
+    expect([s.secret, s.hiddenLook, spaceHiddenInPlay(s)]).toEqual([true, 'blur', 'blur']);
+    expect(hiddenLook({ kind: 'space', round: 'r', space: s })).toBe('blur');
+    setSpaceHiddenInPlay(s, 'tile');
+    expect([s.secret, 'hiddenLook' in s, spaceHiddenInPlay(s)]).toEqual([true, false, 'tile']);
+    expect(hiddenLook({ kind: 'space', round: 'r', space: s })).toBe('tile');
+    setSpaceHiddenInPlay(s, 'blur');
+    setSpaceHiddenInPlay(s, '');
+    expect(['secret' in s, 'hiddenLook' in s, spaceHiddenInPlay(s)]).toEqual([false, false, '']);
+  });
+
+  it('a game file’s look is kept only as the blur, on a secret space', () => {
+    const { game, round } = setup();
+    const [a, b, c] = round.spaces;
+    Object.assign(a, { secret: true, hiddenLook: 'blur' });
+    Object.assign(b, { hiddenLook: 'blur' });
+    Object.assign(c, { secret: true, hiddenLook: 'gone' });
+    const back = migrateGame(JSON.parse(JSON.stringify(game)));
+    const spaces = (back.rounds.find((r) => r.id === round.id) as BoardGameRound).spaces;
+    expect(spaces.slice(0, 3).map((x) => [x.secret, x.hiddenLook])).toEqual([
+      [true, 'blur'],
+      [undefined, undefined],
+      [true, undefined],
+    ]);
   });
 });
 

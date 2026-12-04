@@ -3171,7 +3171,11 @@ function repairGame(g: Game): void {
       r.slide = repairSlide(r.slide);
       // (A copied space keeps the ways it had; a way to the first still goes to the first.)
       r.spaces = ownIds<BoardSpace>(r.spaces);
-      for (const sp of r.spaces) for (const k of ['onPass', 'onLand'] as const) if (sp[k] !== undefined) sp[k] = ownIds<Action>(sp[k]);
+      for (const sp of r.spaces) {
+        for (const k of ['onPass', 'onLand'] as const) if (sp[k] !== undefined) sp[k] = ownIds<Action>(sp[k]);
+        // (A hidden look other than the blur, or one on a space that isn't secret, goes: a "?" tile.)
+        if (sp.hiddenLook !== undefined && (sp.hiddenLook !== 'blur' || !sp.secret)) delete sp.hiddenLook;
+      }
       r.zones = ownIds<BoardZone>(r.zones);
       for (const z of r.zones) z.slide = repairSlide(z.slide);
     }
@@ -3543,6 +3547,11 @@ export interface BoardSpace {
   hostNotes?: string;
   /** Viewers see a plain space until the host reveals what it is. */
   secret?: boolean;
+  /**
+   * How a secret space looks to viewers while it's hidden: 'blur', its face (picture, mark, colour) blurred; absent, a
+   * "?" tile (an older version shows that). Kept only with `secret`.
+   */
+  hiddenLook?: 'blur';
   /**
    * Viewers see the space's name under it (absent: they don't, in games made before names could be hidden too). The
    * host always sees it while editing, dimmed when viewers don't.

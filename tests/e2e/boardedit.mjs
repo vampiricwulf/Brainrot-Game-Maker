@@ -689,10 +689,10 @@ try {
   const noSpace7 = (when) => nowhere(when);
   const s7At = await at(750, 560);
   await page.mouse.click(s7At.x, s7At.y);
-  await editPanel.getByLabel('Secret', { exact: true }).check();
+  await editPanel.locator('[data-space-hidden]').selectOption('tile');
   assert(
-    (await last(page)).includes('Secret: “? (secret)”') && !(await undoTip()).includes('Space 7'),
-    `ticking Secret is a step that doesn’t name it (${await last(page)})`,
+    (await last(page)).includes('Hidden as ?: “? (secret)”') && !(await undoTip()).includes('Space 7'),
+    `🙈 Hidden in play ▸ Hidden as ? is a step that doesn’t name it (${await last(page)})`,
   );
   const nameBox = page.getByLabel('Space name');
   assert((await nameBox.evaluate((e) => getComputedStyle(e).webkitTextSecurity)) === 'disc', 'its name box hides its name');
@@ -771,7 +771,7 @@ try {
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
-  await editPanel.locator('label.check', { hasText: 'Secret' }).locator('input:not(:checked)').waitFor();
+  await until(async () => (await editPanel.locator('[data-space-hidden]').inputValue()) === '', 'Ctrl+Z: 🙈 Hidden in play is Not hidden again');
   assert(!(await page.locator('.bh .last').innerText()).includes('? (secret)'), 'Ctrl+Z takes back the connection and the secret');
   // Delete a space with Ann on it: she goes to the space before it, and the path closes up over it.
   const nap = await at(1400, 300);
@@ -1129,6 +1129,19 @@ try {
   await host.mouse.click(b2.x + (650 * b2.width) / 1920, b2.y + (700 * b2.height) / 1080);
   await host.getByLabel('Connect Trap Door to').selectOption({ label: 'Space 3' });
   assert((await last(host)).includes('Connected Trap Door → Space 3'), 'with an audience window, a step on the secret space names it');
+  // 🙈 Hidden in play ▸ Hidden, blurred: viewers see the space's colour blurred, no “?” and never its name; Undo, a “?” again.
+  await host.locator('[data-board-editing] [data-space-hidden]').selectOption('blur');
+  const audTrap = aud.locator('[data-space="b6"]');
+  await aud.waitForFunction(() => !!document.querySelector('[data-space="b6"].blurred'));
+  assert(
+    !(await audTrap.locator('.q, .label').count()) &&
+      (await audTrap.evaluate((e) => getComputedStyle(e).filter)).includes('blur') &&
+      (await last(host)).includes('Hidden, blurred: “Trap Door”'),
+    `Hidden, blurred: viewers see the space blurred, no “?” and no name (${await last(host)})`,
+  );
+  await hostPanelIn(host).locator('button[title^="Undo:"]').click();
+  await audTrap.locator('.q').waitFor();
+  assert(!(await audTrap.evaluate((e) => e.classList.contains('blurred'))), 'Undo: a “?” tile again');
   await aud.close();
   await host.locator('[data-board-editing]', { hasText: 'Viewers see this' }).waitFor();
   const tip = await hostPanelIn(host).locator('button[title^="Undo:"]').getAttribute('title');

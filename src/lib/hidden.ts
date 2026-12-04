@@ -10,7 +10,7 @@ export type Hideable =
   | { kind: 'item'; el: Pick<SlideElement, 'id' | 'cover'> }
   /** `added`: put on its screen by the host during the show (they made it in front of viewers: one window names it). */
   | { kind: 'object'; world: Id; el: SlideElement; added?: boolean }
-  | { kind: 'space'; round: Id; space: Pick<BoardSpace, 'id' | 'secret'> };
+  | { kind: 'space'; round: Id; space: Pick<BoardSpace, 'id' | 'secret' | 'hiddenLook'> };
 
 /** How a hidden thing looks to viewers: a numbered card, blurred, not there at all, or a "?" tile (a board space). */
 export type HiddenLook = 'card' | 'blur' | 'gone' | 'tile';
@@ -68,7 +68,7 @@ export type SpaceSeen = { reveals?: Reveals; round: Id };
 export const spaceSeen = (session: Pick<Session, 'reveals'>, round: Id): SpaceSeen => ({ reveals: session.reveals, round });
 
 /** A board space viewers see as hidden now (a “?” tile, or blurred). */
-export const spaceHidden = (seen: SpaceSeen, space: Pick<BoardSpace, 'id' | 'secret'> | undefined): boolean =>
+export const spaceHidden = (seen: SpaceSeen, space: Pick<BoardSpace, 'id' | 'secret' | 'hiddenLook'> | undefined): boolean =>
   !!space && hiddenIn(seen.reveals, { kind: 'space', round: seen.round, space });
 
 /** How it looks to viewers while it's hidden: an item's cover ('hidden' is gone), an object's (none: gone), a space's tile. */
@@ -78,7 +78,7 @@ export function hiddenLook(h: Hideable): HiddenLook {
     const look = h.el.cover?.look;
     return look === 'card' || look === 'blur' ? look : 'gone';
   }
-  return 'tile';
+  return h.space.hiddenLook === 'blur' ? 'blur' : 'tile';
 }
 
 /**

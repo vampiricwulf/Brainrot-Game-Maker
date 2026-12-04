@@ -38,6 +38,10 @@
     nextSpaceName,
     spaceById,
     spaceToward,
+    SPACE_LOOKS,
+    spaceHiddenInPlay,
+    setSpaceHiddenInPlay,
+    type SpaceLook,
   } from '../../lib/boardgame';
   import { addLiveSpace, connectSpaces, linkAfter, disconnectSpaces, reverseLink, toggleBothWays } from '../../lib/boardedit';
   import BoardSpaces from '../../lib/boardgame/BoardSpaces.svelte';
@@ -490,10 +494,11 @@
           heading: `${list.length} spaces`,
           verbs: [
             {
-              label: list.every((x) => x.secret) ? '👁 Not secret' : '❓ Make them secret',
+              label: list.every((x) => x.secret) ? '👁 Not hidden' : '🙈 Hide them in play',
+              hint: list.every((x) => x.secret) ? 'Viewers see them as they are' : 'Viewers see a “?” in their place until you show them in play',
               onclick: () => {
                 const on = !list.every((x) => x.secret);
-                setAll(on ? 'Secret' : 'Not secret', (x) => (x.secret = on || undefined));
+                setAll(on ? 'Hidden in play' : 'Not hidden', (x) => setSpaceHiddenInPlay(x, on ? spaceHiddenInPlay(x) || 'tile' : ''));
               },
             },
             {
@@ -1005,18 +1010,38 @@
             />
             {#if colors.size > 1}<span class="muted">(mixed)</span>{/if}
           </label>
-          <label class="check small">
-            <input
-              type="checkbox"
-              checked={secret === picked.length}
-              indeterminate={secret > 0 && secret < picked.length}
-              onchange={(e) => {
-                const on = e.currentTarget.checked;
-                setAll(on ? 'Secret' : 'Not secret', (x) => (x.secret = on || undefined));
-              }}
-            />
-            Secret (viewers see “?” until you reveal them)
-          </label>
+          {@const blurred = picked.filter((x) => spaceHiddenInPlay(x) === 'blur').length}
+          <div class="row">
+            <label class="check small">
+              <input
+                type="checkbox"
+                checked={secret === picked.length}
+                indeterminate={secret > 0 && secret < picked.length}
+                onchange={(e) => {
+                  const on = e.currentTarget.checked;
+                  setAll(on ? 'Hidden in play' : 'Not hidden', (x) => setSpaceHiddenInPlay(x, on ? spaceHiddenInPlay(x) || 'tile' : ''));
+                }}
+              />
+              🙈 Hidden in play
+            </label>
+            {#if secret}
+              <select
+                value={blurred === secret ? 'blur' : blurred ? '' : 'tile'}
+                onchange={(e) => {
+                  const look = e.currentTarget.value as SpaceLook;
+                  if (look)
+                    setAll(look === 'blur' ? 'Hidden, blurred' : 'Hidden as ?', (x) => {
+                      if (x.secret) setSpaceHiddenInPlay(x, look);
+                    });
+                }}
+                aria-label="How the hidden ones look"
+              >
+                {#if blurred && blurred < secret}<option value="" disabled>(mixed)</option>{/if}
+                <option value="tile">as ?</option>
+                <option value="blur">blurred</option>
+              </select>
+            {/if}
+          </div>
           {@const named = picked.filter(nameShown).length}
           <label class="check small">
             <input
@@ -1157,7 +1182,15 @@
           <ActionListEditor bind:actions={sel.onPass} board={round} passing addLabel="＋ Add button (when passed)" />
           <h5>When landed on</h5>
           <ActionListEditor bind:actions={sel.onLand} board={round} addLabel="＋ Add button (when landed on)" />
-          <label class="check small"><input type="checkbox" bind:checked={sel.secret} /> Secret (viewers see “?” until you reveal it)</label>
+          <label class="field" title="Viewers see a “?” (or it blurred) in its place until you show it in play"
+            >🙈 Hidden in play<select
+              value={spaceHiddenInPlay(sel)}
+              onchange={(e) => setSpaceHiddenInPlay(sel!, e.currentTarget.value as SpaceLook)}
+              data-space-hidden
+            >
+              {#each SPACE_LOOKS as [v, l] (v)}<option value={v}>{l}</option>{/each}
+            </select></label
+          >
           <label class="field"
             >Host notes (off stream, except in a single window)<textarea rows="2" data-field="space-notes" bind:value={sel.hostNotes}></textarea></label
           >

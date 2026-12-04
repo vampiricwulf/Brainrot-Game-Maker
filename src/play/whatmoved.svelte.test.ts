@@ -103,6 +103,7 @@ describe('what moved lately', () => {
     // (Never a name that's gone since: they were renamed again with tokens.)
     for (const gone of ['Stats and counters', 'Currency → Spent in shops', '→ 🔢 Change a counter']) expect(editor).not.toContain(gone);
     expect(editor).toContain('📊 Change a stat → 💠 Give or take tokens');
+    expect(editor).toContain('❓ Make them secret / 👁 Not secret → 🙈 Hide them in play / 👁 Not hidden');
     expect(renames()).toEqual(
       expect.arrayContaining([
         '🗂 Open their card → 👥 Their sheet',

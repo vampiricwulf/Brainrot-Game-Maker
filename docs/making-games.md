@@ -119,6 +119,10 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 - `Ctrl`+click adds a space, and `Alt`+drag links two spaces. **＋ Add space** adds one after the selected space.
 - Arrow keys move between spaces; `Enter` opens a space's settings.
 - A space's own buttons sit under its name: **🏁 Make it the start**, add a space after it, duplicate, and delete.
+- **🙈 Hidden in play** keeps a space from viewers until you show it in play: **Hidden as ?** (a grey “?” in its place)
+  or **Hidden, blurred** (its colour and picture blurred, never its name). With several selected, the tick hides them
+  all, with the look beside it; their right-click menu has **🙈 Hide them in play** / **👁 Not hidden**. ✎ Edit board in
+  play has the same select.
 - A button's **Who** can be **Whoever’s up (★ picker, 🎲 turn)**: on a board the ★ picker, in a board game whose turn it
   is.
 - **🖼 Board backdrop** edits the picture behind the board. The spaces and their links show faint over it, so a river or

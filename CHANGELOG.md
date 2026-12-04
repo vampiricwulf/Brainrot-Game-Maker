@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- A secret board space can be blurred for viewers instead of a “?”: a space's 🙈 Hidden in play (it was the Secret tick) is Not hidden, Hidden as ? or Hidden, blurred, in the editor and in ✎ Edit board.
 - RPG objects can be hidden under a numbered card or blurred, as slide pictures can: an object's 🙈 Hidden in play (Not hidden, Under a numbered card, Blurred, Gone) is in its panel and its right-click menu (it was the Secret tick), and the slide editor's Covered in play reads 🙈 Hidden in play too.
 - A board space can be hidden again, or hidden mid-show, from its menu or its card (🙈 Hide from viewers): viewers see a “?” in its place until you show it.
 - 💠 **Tokens: counters and items are now one thing.** Tickets, Lives, Gold, the Pot, Boss HP, Potions, Swords, Mario: anything someone has a count of is a token, set up in **💠 Tokens & stats** (it was 📊 Stats & items). A token keeps everything counters and items could do: 🔒 Host only, a Spend or Use result, one of a kind (one in the whole game), never going down, gear to wear in an RPG (two of the same show as one chip, "⛑ Helmet ×2 (1 worn)"), map and space pickups, dragging between plates, shop prices, question rewards and wagers. Each token has its own **On the plates** tick, and there's **Nothing but the score**. Older games and shows open with their counters and items as tokens (25a99ed3, 5e6143c2).

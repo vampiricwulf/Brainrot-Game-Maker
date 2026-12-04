@@ -114,12 +114,13 @@ describe('hidden.ts: one record of what the host showed', () => {
     expect(s.reveals).toBeUndefined();
   });
 
-  it('looks: an item’s cover (hidden is gone), an object’s own (none: gone), a space a “?” tile', () => {
+  it('looks: an item’s cover (hidden is gone), an object’s own (none: gone), a space a “?” tile or blurred', () => {
     expect(hiddenLook({ kind: 'item', el: { ...newImageEl('m'), cover: { look: 'hidden' } } })).toBe('gone');
     expect(hiddenLook({ kind: 'item', el: { ...newImageEl('m'), cover: { look: 'blur' } } })).toBe('blur');
     expect(hiddenLook({ kind: 'object', world: 'w', el: { ...newTextEl('x'), secret: true } })).toBe('gone');
     expect(hiddenLook({ kind: 'object', world: 'w', el: { ...newTextEl('x'), secret: true, cover: { look: 'card' } } })).toBe('card');
     expect(hiddenLook({ kind: 'space', round: 'r', space: space({ secret: true }) })).toBe('tile');
+    expect(hiddenLook({ kind: 'space', round: 'r', space: space({ secret: true, hiddenLook: 'blur' }) })).toBe('blur');
   });
 
   it('one window names a hidden object only when the host made it during the show, or viewers never see it anyway', () => {

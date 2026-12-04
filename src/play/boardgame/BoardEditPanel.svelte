@@ -7,7 +7,19 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { app } from '../../lib/app.svelte';
-  import { applySpaceKind, nameShown, SPACE_KINDS, spaceById, spaceListShown, spaceSaid, unrevealed } from '../../lib/boardgame';
+  import {
+    applySpaceKind,
+    nameShown,
+    setSpaceHiddenInPlay,
+    SPACE_KINDS,
+    SPACE_LOOKS,
+    spaceById,
+    spaceHiddenInPlay,
+    spaceListShown,
+    spaceSaid,
+    unrevealed,
+    type SpaceLook,
+  } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { numberStat } from '../../lib/rpgpresets';
   import type { BoardGameRound, BoardGameState, BoardSpace, Game, Session } from '../../lib/model';
@@ -228,24 +240,27 @@
             )}
         />
       </label>
-      <label class="check small">
-        <input
-          type="checkbox"
-          checked={!!s.secret}
+      <label class="small" title="Viewers see a “?” (or it blurred) in its place until you show it">
+        🙈 Hidden in play
+        <select
+          value={spaceHiddenInPlay(s)}
+          data-space-hidden
           onchange={(e) => {
-            const on = e.currentTarget.checked;
+            const look = e.currentTarget.value as SpaceLook;
+            const word = SPACE_LOOKS.find(([v]) => v === look)?.[1] ?? 'Not hidden';
             // (Its name stays out of a single window's step either way: it's, or it was, a secret not revealed yet.)
-            const named = (h: boolean) => (h && (unrevealed(seen, s) || unrevealed(seen, { ...s, secret: on })) ? '? (secret)' : s.name);
+            const named = (h: boolean) => (h && (unrevealed(seen, s) || unrevealed(seen, { ...s, secret: !!look || undefined })) ? '? (secret)' : s.name);
             editSpace(
               game,
               session,
               s.id,
-              (h) => `${on ? 'Secret' : 'Not secret'}: “${named(h)}”`,
-              (x) => (x.secret = on || undefined),
+              (h) => `${word}: “${named(h)}”`,
+              (x) => setSpaceHiddenInPlay(x, look),
             );
           }}
-        />
-        Secret
+        >
+          {#each SPACE_LOOKS as [v, l] (v)}<option value={v}>{l}</option>{/each}
+        </select>
       </label>
       <label class="check small" title="Viewers see its name under it (you always see it while editing)">
         <input type="checkbox" data-show-name checked={nameShown(s)} onchange={(e) => editShowName(game, session, s.id, e.currentTarget.checked)} />

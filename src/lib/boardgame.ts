@@ -27,6 +27,31 @@ export function newBoardSpace(x: number, y: number, name = 'Space', color = '#43
   return { id: newId(), name, x: Math.round(x), y: Math.round(y), color, next: [] };
 }
 
+/** A space's 🙈 Hidden in play, as the editor offers it: not hidden, hidden as a “?” tile, or hidden blurred. */
+export type SpaceLook = '' | 'tile' | 'blur';
+
+/** Its looks, as the editor's select says them. */
+export const SPACE_LOOKS: [SpaceLook, string][] = [
+  ['', 'Not hidden'],
+  ['tile', 'Hidden as ?'],
+  ['blur', 'Hidden, blurred'],
+];
+
+/** What a space's 🙈 Hidden in play says now. */
+export const spaceHiddenInPlay = (s: Pick<BoardSpace, 'secret' | 'hiddenLook'>): SpaceLook => (!s.secret ? '' : s.hiddenLook === 'blur' ? 'blur' : 'tile');
+
+/** Set a space's 🙈 Hidden in play (every hidden look is `secret`: an older version shows a “?”). */
+export function setSpaceHiddenInPlay(s: BoardSpace, look: SpaceLook): void {
+  if (!look) {
+    delete s.secret;
+    delete s.hiddenLook;
+    return;
+  }
+  s.secret = true;
+  if (look === 'blur') s.hiddenLook = 'blur';
+  else delete s.hiddenLook;
+}
+
 /** Viewers see this space's name under it (hidden unless its box is ticked, in older games too). */
 export function nameShown(s: Pick<BoardSpace, 'showName'>): boolean {
   return !!s.showName;
