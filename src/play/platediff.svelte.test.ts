@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import type { StatField } from '../lib/model';
+import type { BoardRound, StatField } from '../lib/model';
 import { newSession } from '../lib/session';
 import { jeopardyGame } from '../lib/testgame';
 import { setShown, setStat, undoAction } from '../lib/toolset';
@@ -239,5 +239,23 @@ describe('what changes on the score plates (plateDiffs)', () => {
     plateDiffs.feed(game, session);
     expect(plateDiffs.recent).toEqual([]);
     expect(plateDiffs.near('a', u)).toEqual([]);
+  });
+
+  it('a round whose plates carry a token the last one didn’t: it simply appears, no “+3” and nothing on a phone', () => {
+    const { game, session } = setup();
+    const gold: StatField = { id: 'gold', name: 'Gold', type: 'number', start: 0, symbol: '🪙', audience: 'sheet', display: 'counter' };
+    game.statFields!.push(gold);
+    setStat(session, 'a', gold, 3);
+    plateDiffs.feed(game, session);
+    // (⚖ This round’s rules › The plates show: only Tickets and Gold, as a new round or a change mid-game would.)
+    (game.rounds[0] as BoardRound).plates = ['tix', 'gold'];
+    const t = Date.now();
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent).toEqual([]);
+    expect(plateDiffs.near('a', t)).toEqual([]);
+    // From then on its changes are said.
+    setStat(session, 'a', gold, 5);
+    plateDiffs.feed(game, session);
+    expect(plateDiffs.recent.map((c) => c.parts)).toEqual([['🪙 +2']]);
   });
 });

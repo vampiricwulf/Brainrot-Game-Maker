@@ -42,6 +42,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The **📱 chip** can put the join code on stream for a latecomer (**📺 Show the join code**, QR included) and turn the corner code on or off mid-show (4e839ec6, c3beba7a, cee18e24, b5a84538, 2d275e11).
 - The **📱 chip**'s pop-up has **Players can pick their color on their phone**, as ▸ Buzzer options does, so it can change mid-show (54ab0beb).
 - **🔔 Test the buzzers between clues:** the 📱 chip's pop-up has it on the board with no clue open, to check a phone mid-show; opening a tile ends a test that's running. No buzzer server update needed (99ef84d8, cee18e24, 8cb552e3).
+- ⚖ This round's rules › **The plates show**: a round can show nothing but the score, or pick its own tokens and stats (**Only these**), on a board's plates or an RPG or board game round's cards. The ▭ Scores window follows it. A round's **Big number** step now reads "Big number in round …: Tickets".
 
 ### Changed
 

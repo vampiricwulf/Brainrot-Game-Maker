@@ -1566,6 +1566,21 @@ try {
         rulesFit.wrap === 'nowrap' && rulesFit.w >= rulesFit.room - 2,
         `${w}×${h}: ⚖ Rules in the host panel is as wide as the panel lets it be, in one column (${JSON.stringify(rulesFit)})`,
       );
+      // The round's "The plates show" › Only these: its ticks scroll past a few lines, so the window keeps its height and
+      // the stage its size and place (then back to as 💠 Tokens & stats says, which changes nothing on screen).
+      const rulesH = Math.round(rb.height);
+      const platesShow = rulesWin.locator('[data-round-plates]');
+      await platesShow.selectOption('pick');
+      const picks = rulesWin.locator('[data-round-plates-picks]');
+      await picks.waitFor();
+      const pb = await picks.boundingBox();
+      const rb2 = await rulesWin.boundingBox();
+      assert(
+        JSON.stringify(await stageBoxIn(p4).boundingBox()) === stageWas && Math.abs(Math.round(rb2.height) - rulesH) <= 2 && pb.height <= 80,
+        `${w}×${h}: ⚖ Rules › The plates show › Only these: the window keeps its height (${rulesH} → ${Math.round(rb2.height)}), its ticks ${Math.round(pb.height)} px tall at most, the stage as it was`,
+      );
+      await platesShow.selectOption('');
+      await picks.waitFor({ state: 'detached' });
       await p4.keyboard.press('Escape');
       await rulesWin.waitFor({ state: 'detached' });
       // 👥 Players opens in the host panel: a toast said meanwhile stays off the stage too (at the panel's foot).

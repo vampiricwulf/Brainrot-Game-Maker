@@ -6,6 +6,7 @@ import {
   newId,
   newRound,
   newTextEl,
+  type BoardGameRound,
   type BoardRound,
   type FinalRound,
   type Game,
@@ -46,6 +47,7 @@ import {
 } from './session';
 import { jeopardyGame } from './testgame';
 import { addScreenBeside, newWorld } from './rpg';
+import { newBoardGameRound } from './boardgame';
 import { addCard, cardSends, sendCards, setPartner } from './partner';
 import { wireId } from './sentcards';
 import {
@@ -97,6 +99,9 @@ import {
   gamePlates,
   cardFields,
   headlineField,
+  barFields,
+  onPlatesNow,
+  setShown,
 } from './toolset';
 
 /** How many of token `id` a player holds. */
@@ -1485,7 +1490,7 @@ describe('Forge Phase 1: the score plates’ thin row', () => {
     const game = jeopardyGame();
     game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
     expect(plateThings(game, newSession(game), 'a')).toEqual([]);
-    expect(gamePlates(game)).toEqual([]);
+    expect(gamePlates(game, newSession(game))).toEqual([]);
   });
 
   it('the tokens on the plates in the game’s order; never a host-only one or a game token; one held like a thing only while held', () => {
@@ -1516,7 +1521,7 @@ describe('Forge Phase 1: the score plates’ thin row', () => {
     give(game, session, 'a', 'coin');
     game.settings.plates = 'none';
     expect(plateThings(game, session, 'a')).toEqual([]);
-    expect(gamePlates(game)).toEqual([]);
+    expect(gamePlates(game, session)).toEqual([]);
   });
 
   it('a token shown for the show (👁) is on the plates; hidden again, it’s gone', () => {
@@ -1530,16 +1535,17 @@ describe('Forge Phase 1: the score plates’ thin row', () => {
   });
 
   it('a game or opponent counter on the plates gets a plate of its own (never a host-only one)', () => {
-    const { game } = plated();
-    expect(gamePlates(game).map((f) => f.id)).toEqual(['pot']);
+    const { game, session } = plated();
+    expect(gamePlates(game, session).map((f) => f.id)).toEqual(['pot']);
     game.statFields!.push({ ...newStatField('Boss HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', start: 20, onPlates: true, audience: 'hidden' });
-    expect(gamePlates(game).map((f) => f.id)).toEqual(['pot']);
+    expect(gamePlates(game, session).map((f) => f.id)).toEqual(['pot']);
   });
 });
 
 describe('the stats strip’s cards in RPG and board game rounds (cardFields, gamePlates)', () => {
   function carded() {
     const game = jeopardyGame();
+    game.rounds.push(newBoardGameRound());
     game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
     game.statFields = [
       { ...newStatField('HP'), id: 'hp', audience: 'hud', start: 10 },
@@ -1550,7 +1556,9 @@ describe('the stats strip’s cards in RPG and board game rounds (cardFields, ga
       { ...newStatField('Pot'), id: 'pot', owner: 'game', audience: 'hud', start: 100 },
       { ...newStatField('Boss HP'), id: 'boss', owner: 'opponent', opponent: 'The Boss', audience: 'hidden', onPlates: true },
     ];
-    return { game, session: newSession(game) };
+    const session = newSession(game);
+    goToRound(session, game, 2);
+    return { game, session };
   }
   const ids = (fs: { id: string }[]) => fs.map((f) => f.id);
 
@@ -1576,9 +1584,102 @@ describe('the stats strip’s cards in RPG and board game rounds (cardFields, ga
 
   it('leaves the round’s headline to the cards’ big number', () => {
     const { game, session } = carded();
-    (game.rounds[0] as BoardRound).headline = 'hp';
-    goToRound(session, game, 0);
+    (game.rounds[2] as BoardGameRound).headline = 'hp';
     expect(ids(cardFields(game, session))).toEqual(['cls']);
+  });
+});
+
+describe('the plates now (barFields): the round’s own choice, the ticks, and 👁', () => {
+  function barred() {
+    const game = jeopardyGame();
+    game.rounds.push(newBoardGameRound());
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    game.statFields = [
+      { ...newStatField('Tickets'), id: 'tix', audience: 'sheet', onPlates: true },
+      { ...newStatField('Gold'), id: 'gold', audience: 'sheet' },
+      { ...newStatField('Class', 'text'), id: 'cls', audience: 'sheet' },
+      { ...newStatField('Ring'), id: 'ring', audience: 'hidden' },
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', audience: 'sheet', onPlates: true },
+    ];
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    return { game, session, board: game.rounds[0] as BoardRound, bg: game.rounds[2] as BoardGameRound };
+  }
+  const ids = (fs: { id: string }[]) => fs.map((f) => f.id);
+
+  it('a round’s Nothing but the score beats the ticks, and takes 👁 with it', () => {
+    const { game, session, board } = barred();
+    expect(ids(barFields(game, session))).toEqual(['tix', 'pot']);
+    board.plates = 'none';
+    session.shown = { gold: true };
+    expect(barFields(game, session)).toEqual([]);
+    expect(plateThings(game, session, 'a')).toEqual([]);
+    expect(gamePlates(game, session)).toEqual([]);
+  });
+
+  it('a round’s own list beats the ticks and the game’s Nothing but the score; empty, it still takes 👁', () => {
+    const { game, session, board } = barred();
+    game.settings.plates = 'none';
+    expect(barFields(game, session)).toEqual([]);
+    board.plates = ['gold', 'pot'];
+    expect(ids(barFields(game, session))).toEqual(['gold', 'pot']);
+    board.plates = [];
+    expect(barFields(game, session)).toEqual([]);
+    session.shown = { gold: true };
+    expect(ids(barFields(game, session))).toEqual(['gold']);
+  });
+
+  it('a show’s 👁 beats a round’s list: shown comes, hidden goes', () => {
+    const { game, session, board } = barred();
+    board.plates = ['gold', 'pot'];
+    session.shown = { tix: true, pot: false };
+    expect(ids(barFields(game, session))).toEqual(['tix', 'gold']);
+  });
+
+  it('text and tags are left off the thin plates but kept on the cards', () => {
+    const { game, session, bg } = barred();
+    bg.plates = ['cls', 'tix'];
+    goToRound(session, game, 2);
+    expect(ids(barFields(game, session))).toEqual(['tix', 'cls']);
+    expect(ids(cardFields(game, session))).toEqual(['tix', 'cls']);
+    expect(plateThings(game, session, 'a').map((t) => t.id)).toEqual(['tix']);
+  });
+
+  it('a 🔒 one is never there, even named in a round’s list; until it’s shown', () => {
+    const { game, session, board } = barred();
+    board.plates = ['ring', 'tix'];
+    expect(ids(barFields(game, session))).toEqual(['tix']);
+    session.shown = { ring: true };
+    expect(ids(barFields(game, session))).toEqual(['tix', 'ring']);
+  });
+
+  it('slides, the tiebreaker and the end follow the game, whatever the round says', () => {
+    const { game, session, board } = barred();
+    board.plates = 'none';
+    for (const phase of ['slides', 'tiebreaker', 'end'] as const) {
+      session.phase = phase;
+      expect(ids(barFields(game, session))).toEqual(['tix', 'pot']);
+    }
+    game.settings.plates = 'none';
+    expect(barFields(game, session)).toEqual([]);
+  });
+
+  it('👁 Show and Hide keep a choice only where the round shows otherwise; the label follows the round', () => {
+    const { game, session, board } = barred();
+    board.plates = ['gold'];
+    expect(onPlatesNow(game, session, 'gold')).toBe(true);
+    expect(setShown(game, session, 'gold', true)).toBe(false);
+    expect(setShown(game, session, 'tix', true)).toBe(true);
+    expect(session.shown).toEqual({ tix: true });
+    expect(setShown(game, session, 'gold', false)).toBe(true);
+    expect(session.shown).toEqual({ tix: true, gold: false });
+    expect(setShown(game, session, 'gold', true)).toBe(true);
+    expect(session.shown).toEqual({ tix: true });
+    // With nothing but the score: a token shown is still on (to be hidden), none other is.
+    board.plates = 'none';
+    expect([onPlatesNow(game, session, 'tix'), onPlatesNow(game, session, 'gold')]).toEqual([true, false]);
+    expect(setShown(game, session, 'tix', false)).toBe(true);
+    expect(session.shown).toBeUndefined();
   });
 });
 

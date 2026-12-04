@@ -1,6 +1,7 @@
 <!--
   ⚖ This round's rules (Forge Phase 1): what a round can say apart from ⚖ Game rules, each left out to go by them. Whether
-  a miss costs anything, its 🏅 placement points, the token that's the big number on the plates, (a board) who picks
+  a miss costs anything, its 🏅 placement points, the token that's the big number on the plates, what the plates show
+  (as 💠 Tokens & stats says, nothing but the score, or only the tokens and stats picked here), (a board) who picks
   next, and (a Final) whether players at 0 or less play it. Only the ones its kind of round has (model.ts ROUND_RULES);
   folded until opened, the rules as the round plays them on the fold (rulesgist.ts), and a "⚖ Game rules…" link at its
   end. Each change is one editor step, named here.
@@ -14,9 +15,9 @@
   import { PICKER_POLICIES, ROUND_RULES, roundName, type Game, type PickerPolicy, type Round, type RoundRules } from '../lib/model';
   import { PICKER_WORDS } from '../lib/picker';
   import { PLACEMENT_DEFAULT, placementWords, readPlacement } from '../lib/rank';
-  import { roundRulesGist } from '../lib/rulesgist';
-  import { playerFields } from '../lib/toolset';
-  import { STAGE_VIEWER, statSeenBy } from '../lib/visibility';
+  import { platesListWords, roundRulesGist } from '../lib/rulesgist';
+  import { defaultPlates, playerFields, roundPlates, statFields } from '../lib/toolset';
+  import { STAGE_VIEWER, statSeenBy, tokenHeading } from '../lib/visibility';
   import GameRulesLink from './GameRulesLink.svelte';
 
   type Rules = RoundRules & { picker?: PickerPolicy };
@@ -52,14 +53,62 @@
   /** The rules as this round plays them, on the closed fold: its own, then the rest as ⚖ Game rules have them. */
   const gist = $derived(roundRulesGist(game, round));
 
-  /** Set one of the round's rules (`undefined`: as ⚖ Game rules say), as one step named `label`. */
-  function set<K extends 'missesFree' | 'nonPositive' | 'placement' | 'headline' | 'picker'>(key: K, value: Rules[K], label: string): void {
+  /**
+   * What "The plates show" can pick in Only these: the tokens and stats everyone sees as the game has them (never a 🔒
+   * one, even one shown mid-show: this window can be on stream), the players' numbers and Yes/no stats, their text and
+   * tags only in RPG and board game rounds (the thin plates have no room for words), then the game's and opponents'.
+   */
+  const pickable = $derived.by(() => {
+    const words = round.mode === 'rpg' || round.mode === 'boardgame';
+    const seen = statFields(game).filter((f) => statSeenBy(f, STAGE_VIEWER) && (words || f.type === 'number' || f.type === 'checkbox'));
+    return [...seen.filter((f) => !f.owner), ...seen.filter((f) => f.owner && (f.type === 'number' || f.type === 'checkbox'))];
+  });
+  /** What the plates show with no choice of the round's own, in a few words: up to three headings, then "+N". */
+  const platesAsTokens = $derived.by(() => {
+    const d = defaultPlates(game, round.mode);
+    if (d === 'none') return 'nothing but the score';
+    if (!d.length) return 'nothing ticked';
+    const names = d.map(tokenHeading);
+    return names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ');
+  });
+  /** The round's own plates list (Only these), or null. */
+  const pickedPlates = $derived(Array.isArray(rules.plates) ? rules.plates : null);
+
+  /** "The plates show" picked: as 💠 Tokens & stats says, nothing but the score, or Only these (seeded with what it shows now). */
+  function setPlatesMode(v: string): void {
+    if (v === 'none') return set('plates', 'none', 'On the plates', 'nothing but the score');
+    if (v !== 'pick') return set('plates', undefined, 'On the plates', 'as 💠 Tokens & stats says');
+    if (pickedPlates) return;
+    // (Nothing moves until a tick changes: the list starts as what the round shows now.)
+    const now = roundPlates(game, round);
+    const ids = now === 'none' ? [] : now.flatMap((f) => (pickable.some((x) => x.id === f.id) ? [f.id] : []));
+    set('plates', ids, 'On the plates', platesListWords(game, ids));
+  }
+  /** One tick in Only these: the list, in the game's order (ids it names that are gone or 🔒 stay, as the checklist says). */
+  function setPlatesPick(id: string, on: boolean): void {
+    const cur = pickedPlates ?? [];
+    const order = statFields(game).map((f) => f.id);
+    const ids = [...order.filter((x) => (x === id ? on : cur.includes(x))), ...cur.filter((x) => !order.includes(x))];
+    set('plates', ids, 'On the plates', platesListWords(game, ids));
+  }
+
+  /**
+   * Set one of the round's rules (`undefined`: as ⚖ Game rules say), as one step named `label` ("… in round “Dungeon”",
+   * then `what` after a colon when given: "On the plates in round “Dungeon”: ❤ HP, 🪙 Gold").
+   */
+  function set<K extends 'missesFree' | 'nonPositive' | 'placement' | 'headline' | 'plates' | 'picker'>(
+    key: K,
+    value: Rules[K],
+    label: string,
+    what?: string,
+  ): void {
     if (JSON.stringify(rules[key] ?? null) === JSON.stringify(value ?? null)) return;
     const change = (r: Rules) => {
       if (value === undefined) delete r[key];
-      else r[key] = value;
+      // (A list is each copy's own: the game played and the editor's.)
+      else r[key] = (Array.isArray(value) ? [...value] : value) as Rules[K];
     };
-    const named = `${label} in round “${name}”`;
+    const named = `${label} in round “${name}”${what ? `: ${what}` : ''}`;
     if (apply) apply(named, change);
     else step(named, () => change(round as Rules));
   }
@@ -142,14 +191,14 @@
       {#if has.includes('headline')}
         <label
           class="field"
-          title="The big number on the score plates in this round (the score goes onto the plate's row). Each player's own number that viewers see."
+          title="The big number on the plates in this round (the score goes onto the plate's row). Each player's own number that viewers see."
         >
           Big number on the plates<select
             value={rules.headline ?? ''}
             onchange={(e) => {
               const id = e.currentTarget.value || undefined;
               const f = game.statFields?.find((x) => x.id === id);
-              set('headline', id, f ? `Plates show ${f.name}` : 'Plates show the score');
+              set('headline', id, 'Big number', f ? f.name : 'the score');
             }}
             data-round-headline
           >
@@ -160,6 +209,39 @@
             {#each counters as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
           </select>
         </label>
+      {/if}
+      {#if has.includes('plates')}
+        <label
+          class="field"
+          title="What the plates carry besides the big number in this round: under the score on a board, on each player’s card in RPG and board game rounds. With Only these and none ticked, a token you show with 👁 still comes; with Nothing but the score, none does."
+        >
+          The plates show<select
+            value={rules.plates === 'none' ? 'none' : pickedPlates ? 'pick' : ''}
+            onchange={(e) => setPlatesMode(e.currentTarget.value)}
+            data-round-plates
+          >
+            <option value="">As 💠 Tokens & stats says ({platesAsTokens})</option>
+            <option value="none">Nothing but the score</option>
+            <option value="pick">Only these:</option>
+          </select>
+        </label>
+        {#if pickedPlates}
+          <div class="picks" role="group" aria-label="On the plates in this round" data-round-plates-picks>
+            {#each pickable as f (f.id)}
+              <label class="check small"
+                ><input
+                  type="checkbox"
+                  checked={pickedPlates.includes(f.id)}
+                  onchange={(e) => setPlatesPick(f.id, e.currentTarget.checked)}
+                  data-round-plates-pick={f.id}
+                />
+                {tokenHeading(f)}{f.owner ? ' · its own plate' : ''}</label
+              >
+            {:else}
+              <span class="muted small">No tokens or stats everyone sees yet (💠 Tokens & stats)</span>
+            {/each}
+          </div>
+        {/if}
       {/if}
       {#if has.includes('picker')}
         <label class="field" title="Who picks the next tile once a clue closes in this round">
@@ -190,6 +272,15 @@
   }
   summary {
     cursor: pointer;
+  }
+  /* (The ticks wrap, and scroll past a few lines: ⚖ Rules mid-game keeps its height.) */
+  .picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    flex-basis: 100%;
+    max-height: 4.6em;
+    overflow-y: auto;
   }
   .fields {
     display: flex;

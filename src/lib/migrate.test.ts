@@ -18,6 +18,7 @@ import {
   isBoard,
   isFinal,
   MAX_PLAYERS,
+  MAX_ROUND_PLATES,
   MAX_POINTS,
   MAX_TILE_VALUE,
   migrateGame,
@@ -1030,7 +1031,7 @@ describe('Forge Phase 1 settings and round rules in saved games', () => {
   }
   const ruleFields = (g: Game) =>
     g.rounds.map((r) =>
-      Object.fromEntries(['missesFree', 'nonPositive', 'placement', 'headline', 'picker'].filter((k) => k in r).map((k) => [k, (r as never)[k]])),
+      Object.fromEntries(['missesFree', 'nonPositive', 'placement', 'headline', 'plates', 'picker'].filter((k) => k in r).map((k) => [k, (r as never)[k]])),
     );
 
   it('a new game shows the question on the answer slide; an older game, and one saved with it off, do not', () => {
@@ -1084,6 +1085,17 @@ describe('Forge Phase 1 settings and round rules in saved games', () => {
     expect(ruleFields(junk)).toEqual([{}, {}, {}, {}, {}]);
     // (A headline naming a counter that is gone stays: the checklist says so.)
     expect(ruleFields(withRules({}, { headline: 'gone' }))[0]).toEqual({ headline: 'gone' });
+  });
+
+  it('a round’s plates: nothing but the score or a list of ids, kept by a board, an RPG, a board game and a Final', () => {
+    // Board, slides, RPG, board game, Final: a slides round has no plates of its own.
+    expect(ruleFields(withRules({}, { plates: 'none' }))).toEqual([{ plates: 'none' }, {}, { plates: 'none' }, { plates: 'none' }, { plates: 'none' }]);
+    expect(ruleFields(withRules({}, { plates: ['a', 'gone'] }))[0]).toEqual({ plates: ['a', 'gone'] });
+    // (An empty list stays empty: none picked, which isn't 'none'.)
+    expect(ruleFields(withRules({}, { plates: [] }))[0]).toEqual({ plates: [] });
+    for (const bad of ['all', 7, {}, ['a', 'a'], ['a', ''], ['a', 3], [null]]) expect(ruleFields(withRules({}, { plates: bad }))[0]).toEqual({});
+    const long = Array.from({ length: MAX_ROUND_PLATES + 6 }, (_, i) => `f${i}`);
+    expect((ruleFields(withRules({}, { plates: long }))[0] as unknown as { plates: string[] }).plates).toEqual(long.slice(0, MAX_ROUND_PLATES));
   });
 
   it('a game written with every new field loads as written', () => {

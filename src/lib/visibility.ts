@@ -142,12 +142,12 @@ export function tokenFields(game: Game, session?: Pick<Session, 'shown' | 'madeU
 }
 
 /**
- * What the show's choice for token `f` (as the game has it, or as liveGame gave it) is to be, to show it on the plates
- * (`show`) or hide it from them: undefined when that's what the game says anyway (no choice kept).
+ * What the show's choice for a token is to be, to show it on the plates (`show`) or hide it from them: undefined when
+ * that's what the round being played shows without it (`without`: on its plates as the game has it, with the show's
+ * other choices; toolset setShown), so no choice is kept.
  */
-export function shownChoice(f: StatField, show: boolean): boolean | undefined {
-  const own = authored(f).onPlates === true;
-  return own === show ? undefined : show;
+export function shownChoice(without: boolean, show: boolean): boolean | undefined {
+  return without === show ? undefined : show;
 }
 
 /**

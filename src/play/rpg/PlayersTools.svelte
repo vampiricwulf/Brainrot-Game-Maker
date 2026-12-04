@@ -108,7 +108,7 @@
                 <span class="hid" title="Host only: viewers see this window">•••</span>
               {/if}
               <button class="tiny" onclick={() => bump(f, 1)} aria-label="{nm} plus 1">＋</button>
-              {#if game.settings.plates !== 'none' || session.shown?.[f.id] === true}
+              {#if showItems(game, session, f.id).length}
                 <button
                   class="tiny more"
                   aria-label="{nm}: more"

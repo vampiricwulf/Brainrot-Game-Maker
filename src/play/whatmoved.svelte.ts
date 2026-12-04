@@ -136,6 +136,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '⇄ means only Swap now: a board-game link’s ⇄ Both ways is ↔ Both ways, an RPG screen’s ⇄ Make it the main look is ★ Make it the main look, and the map’s ⇄ Move <name> here is 📍 Move <name> here.',
     '▶ Play’s start scores say they’re for tonight: the column reads Start score (tonight), and ± Start scores’ and ± Start score…’s tooltips say they aren’t kept with the game (each player’s own starting tokens and stats are).',
     'A button’s Who: The picker (★) is Whoever’s up (★ picker, 🎲 turn): on a board the ★ picker, in a board game whose turn it is.',
+    '⚖ This round’s rules › The plates show (a board, an RPG or board game round, a Final; ⚖ Rules mid-game too): As 💠 Tokens & stats says, Nothing but the score, or Only these, ticked one by one. Its Big number’s steps read “Big number in round …: Tickets” (they read Plates show Tickets).',
   ],
 };
 

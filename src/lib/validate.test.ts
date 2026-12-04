@@ -1184,3 +1184,32 @@ describe('a round’s headline token', () => {
     expect(headed('pot')[0].text).toBe('Jeopardy!: its headline “Pot” isn’t each player’s own number, so the plates show the score');
   });
 });
+
+describe('a round’s own plates list (platesProblems)', () => {
+  function listed(plates: 'none' | string[]) {
+    const game = jeopardyGame();
+    game.statFields = [
+      { id: 'pts', name: 'Points', type: 'number', audience: 'sheet' },
+      { id: 'doom', name: 'Doom', type: 'number', audience: 'hidden' },
+      { id: 'ring', name: 'Ring', type: 'number', audience: 'holder' },
+      { id: 'pot', name: 'Pot', type: 'number', audience: 'sheet', owner: 'game' },
+    ];
+    (game.rounds[0] as BoardRound).plates = plates;
+    return validate(game).filter((p) => p.text.includes('its plates'));
+  }
+
+  it('fine when it names only what viewers see, or says nothing but the score, or none', () => {
+    expect(listed(['pts', 'pot'])).toEqual([]);
+    expect(listed('none')).toEqual([]);
+    expect(listed([])).toEqual([]);
+  });
+
+  it('counts the ones gone or 🔒, never naming them (on stream in one window)', () => {
+    expect(listed(['pts', 'gone']).map((p) => [p.text, p.level, p.tab])).toEqual([
+      ['Jeopardy!: its plates name a token that is gone or 🔒, left out', 'warn', 0],
+    ]);
+    const [p] = listed(['doom', 'ring', 'gone', 'pts']);
+    expect(p.text).toBe('Jeopardy!: its plates name 3 tokens that are gone or 🔒, left out');
+    expect(p.text).not.toMatch(/Doom|Ring/);
+  });
+});

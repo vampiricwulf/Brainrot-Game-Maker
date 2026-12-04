@@ -32,6 +32,7 @@ import {
   type Game,
   type Id,
   type MediaRef,
+  ROUND_RULES,
   type RoundRules,
   type ScoreAction,
   type Slide,
@@ -461,6 +462,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
 
   out.push(...statsProblems(game), ...toolButtonProblems(game, room), ...savedCardProblems(game, room));
   out.push(...headlineProblems(game));
+  out.push(...platesProblems(game));
   const lowering = scoreLowerers(game);
   if (lowering) out.push(lowering);
 
@@ -623,6 +625,30 @@ function headlineProblems(game: Game): Problem[] {
           ? `its headline “${f.name}” isn’t each player’s own number`
           : null;
     if (why) out.push({ text: `${r.name}: ${why}, so the plates show the score`, tab: i, level: 'warn' });
+  });
+  return out;
+}
+
+/**
+ * A round's own plates list (⚖ This round's rules › The plates show: Only these) that names tokens or stats that are
+ * gone, or 🔒 (host only, or only their holder's): the plates leave them out. Counted, never named (the check shows on
+ * stream in one window).
+ */
+function platesProblems(game: Game): Problem[] {
+  const out: Problem[] = [];
+  game.rounds.forEach((r, i) => {
+    const list = ROUND_RULES[r.mode]?.includes('plates') ? (r as RoundRules).plates : undefined;
+    if (!Array.isArray(list)) return;
+    const bad = list.filter((id) => {
+      const f = game.statFields?.find((x) => x.id === id);
+      return !f || !statSeenBy(f, STAGE_VIEWER);
+    }).length;
+    if (bad)
+      out.push({
+        text: `${r.name}: its plates name ${bad === 1 ? 'a token that is' : `${bad} tokens that are`} gone or 🔒, left out`,
+        tab: i,
+        level: 'warn',
+      });
   });
   return out;
 }

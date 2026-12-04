@@ -45,7 +45,20 @@ import {
 } from '../../lib/rpg';
 import { bounds, catchable, type Box } from '../../lib/layers';
 import { applyScore, nameList, score } from '../../lib/session';
-import { addStat, clampStat, formatStat, lastAction, logged, setStat, counterName, gameFields, statNumber, stepText, tokenMax } from '../../lib/toolset';
+import {
+  addStat,
+  barSaysNothing,
+  clampStat,
+  formatStat,
+  lastAction,
+  logged,
+  setStat,
+  counterName,
+  gameFields,
+  statNumber,
+  stepText,
+  tokenMax,
+} from '../../lib/toolset';
 import {
   chipFacts,
   dropToken,
@@ -1154,12 +1167,13 @@ export function counterChips(game: Game, session: Session | null | undefined, on
 export const counterHeading = (f: StatField): string => tokenHeading(f);
 
 /**
- * 👁 Show on the plates / Hide from the plates for token `id`, as a menu offers it: none with "Nothing but the score"
- * (the plates show no token then, so a 🔒 one would be unmasked on the sheet and phones for nothing), unless it's shown
- * already (it can be hidden again).
+ * 👁 Show on the plates / Hide from the plates for token `id`, as a menu offers it: none while the plates show nothing
+ * but the score (the round's own choice, or the game's with none of its own: the plates show no token then, so a 🔒 one
+ * would be unmasked on the sheet and phones for nothing), unless it's shown already (it can be hidden again). In every
+ * kind of round (a board's plates, an RPG or board game round's cards).
  */
 export function showItems(game: Game, session: Session, id: string): MenuItem[] {
-  return game.settings.plates === 'none' && session.shown?.[id] !== true ? [] : [showItem(game, session, id)];
+  return barSaysNothing(game, session) && session.shown?.[id] !== true ? [] : [showItem(game, session, id)];
 }
 
 /**

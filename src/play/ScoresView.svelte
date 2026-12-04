@@ -24,7 +24,7 @@
   /** The countdown's slot, at the right end. */
   const CLOCK = 280;
   /** The plates fit clear of the countdown's slot as they are: they stay put when it comes and goes. */
-  const clear = $derived(platesClear((session?.players.length ?? 0) + gamePlates(game, session ?? undefined).length, CLOCK));
+  const clear = $derived(platesClear((session?.players.length ?? 0) + (session ? gamePlates(game, session).length : 0), CLOCK));
   // What changes on the plates' rows: a count that changed with a score pops with it, else blips on its own.
   // (Forgotten on the pre-game screen: a new game starts from its own plates.)
   $effect(() => {

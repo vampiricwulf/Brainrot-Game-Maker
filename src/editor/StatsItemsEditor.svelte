@@ -19,7 +19,8 @@
   import { isTextField } from '../lib/undokeys';
   import { pickFile, readTextFile, safeFilename, saveFile, savedWhere } from '../lib/fileio';
   import { importTokens, readTokensCsv, tokensCsv } from '../lib/itemcsv';
-  import { newId, ROUND_RULES, type RoundRules, type Shop, type StatField, type Wearable } from '../lib/model';
+  import { newId, ROUND_RULES, roundName, type RoundRules, type Shop, type StatField, type Wearable } from '../lib/model';
+  import { roundPlatesWords } from '../lib/rulesgist';
   import { allWorldsAsOne } from '../lib/rpg';
   import { worldObjects } from '../lib/refs';
   import {
@@ -139,6 +140,11 @@
         for (const s of game.shops ?? []) if (s.stock.some((x) => x.item === f.id)) s.stock = s.stock.filter((x) => x.item !== f.id);
         // Piles of it are picked up by their own name now (a token made up then).
         for (const w of game.worlds ?? []) for (const el of worldObjects(w)) if (el.role?.class === 'item' && el.role.item === f.id) el.role.item = undefined;
+        // A round's own plates list leaves it out (one left empty stays: none picked, a token shown with 👁 still comes).
+        for (const r of game.rounds) {
+          const own = r as RoundRules;
+          if (Array.isArray(own.plates) && own.plates.includes(f.id)) own.plates = own.plates.filter((x) => x !== f.id);
+        }
       },
       { notify: true },
     );
@@ -275,6 +281,14 @@
       const f = game.statFields?.find((x) => x.id === id);
       const ok = f && !f.owner && f.type === 'number' && !locked(f);
       return [{ round: r.name, token: !f ? '⚠ a deleted token' : ok ? f.name : `⚠ ${f.name} (can’t be shown: the score shows)` }];
+    }),
+  );
+
+  /** The rounds whose ⚖ This round's rules say what their plates show, and what ("Dungeon (❤ HP, 🪙 Gold)"). */
+  const platesRounds = $derived(
+    game.rounds.flatMap((r, i) => {
+      const own = ROUND_RULES[r.mode]?.includes('plates') ? (r as RoundRules).plates : undefined;
+      return own === undefined ? [] : [`${roundName(r, i)} (${roundPlatesWords(game, own)})`];
     }),
   );
 
@@ -893,6 +907,7 @@
     {:else}
       Nothing is on the plates: a token’s On the plates tick puts it there.
     {/if}
+    {#if platesRounds.length}<span data-plates-rounds>Own choice in ⚖ This round’s rules: {platesRounds.join(' · ')}</span>{/if}
   </p>
   <p class="hint" data-plates-headlines>
     {#if headlines.length}

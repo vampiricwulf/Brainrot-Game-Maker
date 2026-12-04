@@ -5,7 +5,7 @@ import { compactPoints, formatPoints, wordSymbol, type Game, type Gain, type Id,
 import { rewardFields, rewardParts } from '../lib/rewards';
 import { currentClueInfo, nameList, partnerSteal } from '../lib/session';
 import { medal, ordinal } from '../lib/rank';
-import type { PlateThing } from '../lib/toolset';
+import { barFields, type PlateThing } from '../lib/toolset';
 import { shownStats, STAGE_VIEWER } from '../lib/visibility';
 
 /** Who Enter / the green and red buttons act on: the picked players, or a Daily Double's player with nobody picked. */
@@ -78,6 +78,7 @@ export function groupPops(
   groupColor: string,
   verdict?: 'right' | 'wrong',
   game?: Game,
+  session?: Session,
 ): Omit<Pop, 'id'>[] {
   const byDelta = new Map<number, ScoreEvent[]>();
   for (const e of events) {
@@ -96,7 +97,7 @@ export function groupPops(
       const p = players.find((x) => x.id === list[0].playerId)!;
       const a = amount(delta, list);
       // (🎁 What came with it on their plate, put on by the host for a window that didn't see it change: popWords.)
-      const moves = game && verdict === 'right' ? list.flatMap((e) => gainMoves(game, p.id, e.gain)) : [];
+      const moves = game && verdict === 'right' ? list.flatMap((e) => gainMoves(game, p.id, e.gain, session)) : [];
       out.push({
         text: a ? `${p.name} ${a}` : p.name,
         who: p.name,
@@ -123,11 +124,17 @@ export function groupPops(
  * ("🎟 +2", "Mario +1"): only the tokens the row shows viewers (plateThings: on the score plates, never a host-only or
  * holder-only one, nothing with "Nothing but the score"). The host puts them on the pop (Pop.moves), so a window opened
  * or reloaded after the award (the ▭ scores window, the audience window) says them too. Give it the game as the show
- * has it (liveGame), so a token shown on the plates mid-show counts.
+ * has it (liveGame), so a token shown on the plates mid-show counts, and the show's `session`, so it's the round's
+ * plates (barFields; left out: each token's tick and the game's setting).
  */
-export function gainMoves(game: Game, playerId: string, gain: Gain | undefined): PlateMove[] {
-  if (!gain || game.settings.plates === 'none') return [];
-  const onPlates = new Set(shownStats(game, STAGE_VIEWER, 'sheet', playerId).flatMap((f) => (f.onPlates && f.type === 'number' ? [f.id] : [])));
+export function gainMoves(game: Game, playerId: string, gain: Gain | undefined, session?: Session): PlateMove[] {
+  if (!gain) return [];
+  if (!session && game.settings.plates === 'none') return [];
+  const onPlates = new Set(
+    (session ? barFields(game, session).filter((f) => !f.owner) : shownStats(game, STAGE_VIEWER, 'sheet', playerId).filter((f) => f.onPlates)).flatMap((f) =>
+      f.type === 'number' ? [f.id] : [],
+    ),
+  );
   const out: PlateMove[] = [];
   for (const s of gain.stats ?? []) {
     const f = rewardFields(game).find((x) => x.id === s.field);

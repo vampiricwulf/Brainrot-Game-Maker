@@ -16,7 +16,7 @@ import {
 } from './model';
 import { PICKER_WORDS, pickerPolicy } from './picker';
 import { PLACEMENT_DEFAULT, placementWords } from './rank';
-import { STAGE_VIEWER, statSeenBy } from './visibility';
+import { STAGE_VIEWER, statSeenBy, tokenHeading } from './visibility';
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
@@ -62,8 +62,22 @@ function headlineName(game: Game, id: string): string {
 }
 
 /**
+ * What a round's own plates list carries, in words: the tokens and stats in it viewers see, by heading, in the game's
+ * order ("🎟 Tickets, ❤ HP"), or "none picked". One gone or 🔒 is left out, never named (on stream in one window).
+ */
+export function platesListWords(game: Game, ids: readonly string[]): string {
+  const names = (game.statFields ?? []).filter((f) => ids.includes(f.id) && statSeenBy(f, STAGE_VIEWER)).map(tokenHeading);
+  return names.length ? names.join(', ') : 'none picked';
+}
+
+/** A round's own plates (RoundRules.plates) in words: "nothing but the score", or what its list carries. */
+export const roundPlatesWords = (game: Game, plates: 'none' | readonly string[]): string =>
+  plates === 'none' ? 'nothing but the score' : platesListWords(game, plates);
+
+/**
  * Each rule round `round` has (ROUND_RULES), in words, as it plays: its own, or as ⚖ Game rules have it. The big number
- * on the plates is said only when the round sets one (the score, as ever, needs no words).
+ * on the plates, and what the plates show, are said only when the round sets them (the score, and what 💠 Tokens & stats
+ * says, need no words).
  */
 export function roundRuleWords(game: Game, round: Round): RoundRuleWords[] {
   const r = round as RoundRules & { picker?: PickerPolicy };
@@ -77,7 +91,9 @@ export function roundRuleWords(game: Game, round: Round): RoundRuleWords[] {
       const table = r.placement ?? s.placement;
       out.push({ key, own: !!r.placement, words: `🏅 ${table ? placementWords(table) : PLACEMENT_DEFAULT}` });
     } else if (key === 'headline') {
-      if (r.headline) out.push({ key, own: true, words: `Plates: ${headlineName(game, r.headline)}` });
+      if (r.headline) out.push({ key, own: true, words: `Big number: ${headlineName(game, r.headline)}` });
+    } else if (key === 'plates') {
+      if (r.plates !== undefined) out.push({ key, own: true, words: `On the plates: ${roundPlatesWords(game, r.plates)}` });
     } else if (key === 'picker') {
       const idx = game.rounds.indexOf(round);
       const p = idx >= 0 ? pickerPolicy(game, idx) : (r.picker ?? s.picker ?? 'award');

@@ -75,7 +75,7 @@ describe('floored: never down from play, spending allowed', () => {
 });
 
 describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’s fold, the ⚖ tooltip, the notes', () => {
-  const plate = (id: string, name: string, audience: 'hud' | 'hidden') => ({ id, name, type: 'number' as const, default: 0, audience });
+  const plate = (id: string, name: string, audience: 'hud' | 'sheet' | 'hidden') => ({ id, name, type: 'number' as const, default: 0, audience });
 
   it('⚖ Game rules’ gist names every rule that isn’t the default', () => {
     const g = newGame();
@@ -123,13 +123,31 @@ describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’
     g.statFields = [plate('s', 'Stars', 'hud'), plate('h', 'Secret', 'hidden')];
     const board = g.rounds[0] as BoardRound;
     board.headline = 's';
-    expect(roundRulesGist(g, board)).toContain('Plates: Stars');
+    expect(roundRulesGist(g, board)).toContain('Big number: Stars');
     board.headline = 'h';
-    expect(roundRulesGist(g, board)).toContain('Plates: ⚠ a token viewers can’t see');
+    expect(roundRulesGist(g, board)).toContain('Big number: ⚠ a token viewers can’t see');
     expect(roundRulesGist(g, board)).not.toContain('Secret');
     expect(roundRulesTip(g, board)).not.toContain('Secret');
     board.headline = 'gone';
-    expect(roundRulesGist(g, board)).toContain('Plates: ⚠ a deleted token');
+    expect(roundRulesGist(g, board)).toContain('Big number: ⚠ a deleted token');
+  });
+
+  it('what the plates show is said only when the round has its own, naming only what viewers see', () => {
+    const g = game(false);
+    g.statFields = [plate('s', 'Stars', 'sheet'), plate('h', 'Secret', 'hidden'), { ...plate('p', 'Pot', 'sheet'), symbol: '🏦', owner: 'game' }];
+    const board = g.rounds[0] as BoardRound;
+    expect(roundRulesGist(g, board)).not.toContain('On the plates');
+    board.plates = 'none';
+    expect(roundRulesGist(g, board)).toContain('On the plates: nothing but the score');
+    expect(roundRulesTip(g, board)).toContain('on the plates: nothing but the score');
+    board.plates = ['h', 'p', 's'];
+    expect(roundRulesGist(g, board)).toContain('On the plates: Stars, 🏦 Pot');
+    expect(roundRulesGist(g, board)).not.toContain('Secret');
+    // (An empty list is none picked, not nothing but the score: a token shown with 👁 still comes.)
+    board.plates = [];
+    expect(roundRulesGist(g, board)).toContain('On the plates: none picked');
+    // (Not a rule ⚖ Game rules has: no note beside one.)
+    expect(roundOverrides(g, board)).toEqual({});
   });
 
   it('the ⚖ tooltip and the notes beside ⚖ Game rules: what the round sets otherwise', () => {

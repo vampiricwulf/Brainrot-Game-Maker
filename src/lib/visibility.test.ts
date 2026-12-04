@@ -332,15 +332,11 @@ describe('a show’s tokens (liveGame): made up during it, shown on the plates o
     expect(authoredTokenLabel(live, live.statFields![0], PANEL_VIEWER)).toBe('HP');
   });
 
-  it('what to keep for a show or hide: nothing when that’s what the game says anyway', () => {
-    const fs = game().statFields!;
-    const [hp, potion, key] = ['hp', 'potion', 'key'].map((id) => fs.find((f) => f.id === id)!);
-    expect([shownChoice(hp, true), shownChoice(hp, false)]).toEqual([true, undefined]);
-    expect([shownChoice(potion, true), shownChoice(potion, false)]).toEqual([undefined, false]);
-    expect(shownChoice(key, true)).toBe(true);
-    // (Of a live token too: by the game's own.)
-    const live = liveGame(game(), session({ shown: { key: true } })).statFields!.find((f) => f.id === 'key')!;
-    expect(shownChoice(live, false)).toBeUndefined();
+  it('what to keep for a show or hide: nothing when that’s what the round shows without it anyway', () => {
+    // (Off the round's plates without the show's choice: showing it is kept, hiding it is nothing to keep.)
+    expect([shownChoice(false, true), shownChoice(false, false)]).toEqual([true, undefined]);
+    // (On them: hiding it is kept.)
+    expect([shownChoice(true, true), shownChoice(true, false)]).toEqual([undefined, false]);
   });
 
   it('revealedOnPlates: the tokens a reveal just put on the plates (so they count from there, with no pop)', () => {

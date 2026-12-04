@@ -14,6 +14,7 @@ import {
   formatStat,
   holderName,
   logged,
+  onPlatesNow,
   playerTokens,
   playStep,
   setStat,
@@ -41,7 +42,7 @@ import {
 } from './visibility';
 
 export { authored, liveGame, maskedTokenLabel, revealedOnPlates, shownChoice, tokenFields, tokenHeading, tokenWords } from './visibility';
-export { chipAtZero, setShown, setWorn, tokenMax, uniqueHolder, uniqueSkip, wornCount, wornTokens } from './toolset';
+export { chipAtZero, onPlatesNow, setShown, setWorn, tokenMax, uniqueHolder, uniqueSkip, wornCount, wornTokens } from './toolset';
 
 /** A token as the show has it (liveGame): the game's or one made up during it. */
 export function tokenOf(game: Game, session: Session | null | undefined, id: Id | null | undefined): StatField | undefined {
@@ -83,11 +84,6 @@ export function chipFacts(
 export function tokenRoom(game: Game, session: Session, playerId: string, f: StatField): number {
   const live = liveGame(game, session);
   return uniqueHolder(live, session, f, playerId) ? 0 : statRoom(live, session, playerId, f);
-}
-
-/** Whether token `id` is on the plates now, as the show has it (the 👁 menu's word: Show on the plates or Hide from them). */
-export function onPlatesNow(game: Game, session: Session, id: Id): boolean {
-  return !!tokenOf(game, session, id)?.onPlates;
 }
 
 /** The 👁 menu item for token `id`: "👁 Show on the plates" when it isn't on them now, else "Hide from the plates". */

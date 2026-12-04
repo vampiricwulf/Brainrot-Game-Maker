@@ -836,6 +836,52 @@ try {
   const headlinesNote = await page.locator('[data-plates-headlines]').innerText();
   assert(headlinesNote.includes('Tickets'), `the Score plates block names the round whose big number is Tickets (${headlinesNote})`);
 
+  section('⚖ This round’s rules › The plates show: nothing but the score in one round, Only these in another; saved, undone, redone, kept after a reload');
+  {
+    const savedPlates = async (/** @type {number} */ i) => (await saved()).rounds?.[i]?.plates;
+    // The board: nothing but the score.
+    await roundTabsIn(page).first().click();
+    await setRoundRule(page, '[data-round-plates]', 'none');
+    await until(async () => (await savedPlates(0)) === 'none', { timeout: 10_000, every: 100, what: 'the board saved with nothing but the score' });
+    const gist = await roundRulesIn(page).first().locator('[data-round-gist]').innerText();
+    assert(gist.includes('On the plates: nothing but the score'), `the fold says so (${gist})`);
+    // The Final: Only these, seeded with what it shows now (Tickets, ticked On the plates, among them), then each one
+    // unticked: none picked, which is still Only these.
+    await roundTabsIn(page).nth(1).click();
+    await setRoundRule(page, '[data-round-plates]', 'pick');
+    await until(async () => Array.isArray(await savedPlates(1)), { timeout: 10_000, every: 100, what: 'the Final saved with its own list' });
+    const seeded = /** @type {string[]} */ (await savedPlates(1));
+    assert(seeded.includes(tixId), `Only these starts as what the round shows now, Tickets among it (${JSON.stringify(seeded)})`);
+    assert(await roundRulesIn(page).first().locator(`[data-round-plates-pick="${tixId}"]`).isChecked(), 'Tickets ticked');
+    for (const id of seeded) await roundRulesIn(page).first().locator(`[data-round-plates-pick="${id}"]`).uncheck();
+    await until(async () => JSON.stringify(await savedPlates(1)) === '[]', { timeout: 10_000, every: 100, what: 'the list empty' });
+    assert(
+      (await roundRulesIn(page).first().locator('[data-round-plates]').inputValue()) === 'pick',
+      'none ticked is still Only these, not nothing but the score',
+    );
+    // One step each: Ctrl+Z ticks the last one again, Ctrl+Y unticks it.
+    const last = seeded[seeded.length - 1];
+    await roundRulesIn(page).first().locator('summary').click();
+    await page.keyboard.press('Control+z');
+    await until(async () => JSON.stringify(await savedPlates(1)) === JSON.stringify([last]), {
+      timeout: 10_000,
+      every: 100,
+      what: 'Ctrl+Z: the last one back',
+    });
+    await page.keyboard.press('Control+y');
+    await until(async () => JSON.stringify(await savedPlates(1)) === '[]', { timeout: 10_000, every: 100, what: 'Ctrl+Y: none picked again' });
+    await page.reload();
+    await roundTabsIn(page).nth(1).click();
+    const finalPlates = roundRulesIn(page).first().locator('[data-round-plates]');
+    await finalPlates.waitFor({ state: 'attached' });
+    assert((await finalPlates.inputValue()) === 'pick', 'the Final’s Only these kept after a reload');
+    await roundTabsIn(page).first().click();
+    assert((await roundRulesIn(page).first().locator('[data-round-plates]').inputValue()) === 'none', 'the board’s nothing but the score kept after a reload');
+    await page.getByRole('button', { name: /💠 Tokens & stats/ }).click();
+    const own = await page.locator('[data-plates-rounds]').innerText();
+    assert(/nothing but the score/.test(own) && /none picked/.test(own), `💠 Tokens & stats names the rounds with their own choice (${own})`);
+  }
+
   section('The editor: 🎁 a row’s “＋ also gives”, and a tile showing the row’s greyed beside its Value');
   await roundTabsIn(page).first().click();
   const rowChip = page.locator('[data-row-reward="0"]');
@@ -1328,6 +1374,19 @@ try {
     await page.keyboard.press('Control+z');
     await until(async () => (await plateChip(0, 'i_ring')) !== '', { what: 'the ring shown again' });
     assert(await noPop(), 'Ctrl+Z of the hide shows it again, with no pop');
+    // ⚖ Rules mid-game in one window: Only these offers what everyone sees as the game has it, never a 🔒 token, not
+    // even the ring shown mid-show.
+    await hostPanelIn(page).getByRole('button', { name: '⚖ Rules', exact: true }).click();
+    const platesShow = page.locator('[data-round-plates]').first();
+    await platesShow.selectOption('pick');
+    const picks = page.locator('[data-round-plates-pick]');
+    await picks.first().waitFor();
+    const offered = await picks.evaluateAll((els) => els.map((el) => el.getAttribute('data-round-plates-pick')));
+    assert(offered.includes('f_tix') && !offered.includes('i_ring') && !offered.includes('f_doom'), `no 🔒 token in the list (${offered})`);
+    const pickWords = await page.locator('[data-round-plates-picks]').innerText();
+    assert(!/Cursed|Doom|🔒/.test(pickWords), `nothing there names a 🔒 token (${pickWords})`);
+    await page.keyboard.press('Escape');
+    await platesShow.waitFor({ state: 'detached' });
   }
 
   section('One of a kind: Bob has Mario; ＋ for Ann offers “move him to Ann?”, one step');

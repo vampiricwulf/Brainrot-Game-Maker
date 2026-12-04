@@ -1586,7 +1586,7 @@
     // pop it switches (two pops, ✔ then ✘, side by side at the foot read as two verdicts).
     if (switched) app.live.pops = app.live.pops.filter((x) => !x.playerId || !ids.includes(x.playerId));
     const shown = events;
-    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged, liveGame(game, session))) pop(p);
+    for (const p of groupPops(shown, session.players, sym, game.theme?.value || '#ffcc00', judged, liveGame(game, session), session)) pop(p);
     // Screen readers: what changed, and where that leaves each player.
     for (const e of shown) {
       const total = formatPoints(score(session, e.playerId), sym);
@@ -1755,7 +1755,7 @@
       [right, 'right'],
       [wrong, 'wrong'],
     ] as const)
-      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v, liveGame(game, session))) pop(p);
+      for (const p of groupPops(list, session.players, sym, game.theme?.value || '#ffcc00', v, liveGame(game, session), session)) pop(p);
     // (Each player's name and total, never what they picked.)
     for (const e of events)
       announce(

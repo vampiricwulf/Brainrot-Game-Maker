@@ -4,6 +4,7 @@ import {
   GAME_OWNER,
   newGame,
   newImageEl,
+  newRound,
   newShapeEl,
   textSlide,
   type Game,
@@ -911,6 +912,25 @@ describe('± on a token (the card, the plates’ chips, the stage’s menu, a pl
     expect(counterMenu(game, session, f.doom, false, () => {}).map((m) => ('label' in m ? m.label : ''))).not.toContain('👁 Show on the plates');
     session.shown = { doom: true };
     expect(showItems(game, session, 'doom').map((m) => m.label)).toEqual(['Hide from the plates']);
+  });
+
+  it('the round’s own plates: its Nothing but the score takes 👁 Show away; its list says what’s on them', () => {
+    const { game, session, f } = counters();
+    const round = newRound('Jeopardy!');
+    game.rounds = [round];
+    round.plates = 'none';
+    expect(showItems(game, session, 'tix')).toEqual([]);
+    // (The game's Nothing but the score doesn't, where the round picks its own.)
+    game.settings.plates = 'none';
+    round.plates = ['tix'];
+    expect(showItems(game, session, 'tix').map((m) => m.label)).toEqual(['Hide from the plates']);
+    expect(showItems(game, session, 'pot').map((m) => m.label)).toEqual(['👁 Show on the plates']);
+    // (Ticked On the plates, but not in the round's list: off them here.)
+    f.pot.onPlates = true;
+    expect(showItems(game, session, 'pot').map((m) => m.label)).toEqual(['👁 Show on the plates']);
+    // An empty list is none picked: 👁 Show still works.
+    round.plates = [];
+    expect(showItems(game, session, 'tix').map((m) => m.label)).toEqual(['👁 Show on the plates']);
   });
 
   it('one verb set: a token is headed by its symbol and name, never its value; the 🏦 chip lists every one, plated or not', () => {

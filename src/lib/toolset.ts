@@ -13,6 +13,8 @@ import {
   type Game,
   type OpenClue,
   type PartnerState,
+  ROUND_RULES,
+  type Round,
   type RoundRules,
   type ScoreEvent,
   type Screen,
@@ -39,8 +41,8 @@ import {
   liveGame,
   MASK,
   PANEL_VIEWER,
+  baseGame,
   shownChoice,
-  shownStats,
   STAGE_VIEWER,
   statSeenBy,
   statWhere,
@@ -379,6 +381,63 @@ export function formatStat(field: StatField, v: StatValue): string {
 export const counterName = (f: StatField): string => (f.owner === 'opponent' && f.opponent ? `${f.opponent}: ${f.name}` : f.name);
 
 /**
+ * The round whose plates show now (the bar): the round being played on a board, in a clue, in an RPG or board game
+ * round and in the Final; none on slides, at the tiebreaker or the end, which follow the game's setting.
+ */
+export function barRound(game: Game, session: Session): Round | undefined {
+  if (session.phase === 'slides' || session.phase === 'tiebreaker' || session.phase === 'end') return undefined;
+  return game.rounds[session.currentRound];
+}
+
+/** A round's own plates (RoundRules.plates), only where its kind of round has them. */
+export const ownPlates = (round: Round | undefined): RoundRules['plates'] =>
+  round && ROUND_RULES[round.mode]?.includes('plates') ? (round as RoundRules).plates : undefined;
+
+/**
+ * What round `round`'s plates carry, as the game has it (without the show's 👁 choices): 'none' for nothing but the
+ * score (its own, or the game's when it has none), else the tokens and stats on them in the game's order, players' and
+ * the game's or opponents', only those viewers see (never a 🔒 one, nor one that's gone): its own list, else each one's
+ * On the plates tick. (RPG and board game rounds with no list of their own, for now: what their stats strip has always
+ * shown, the players' "on the stats strip" ones whatever the game's plates say, and the game's ticked tokens.) No
+ * `round` (slides, the tiebreaker, the end): the game's.
+ */
+export function roundPlates(game: Game, round: Round | undefined): 'none' | StatField[] {
+  const own = ownPlates(round);
+  if (own === 'none') return 'none';
+  if (own) return statFields(game).filter((f) => own.includes(f.id) && statSeenBy(f, STAGE_VIEWER));
+  return defaultPlates(game, round?.mode);
+}
+
+/**
+ * What the plates carry in a round of kind `mode` with no choice of its own, as the game has it (roundPlates): 'none'
+ * with the game's "Nothing but the score", else the tokens and stats ticked On the plates that viewers see.
+ */
+export function defaultPlates(game: Game, mode: Round['mode'] | undefined): 'none' | StatField[] {
+  const seen = statFields(game).filter((f) => statSeenBy(f, STAGE_VIEWER));
+  if (mode === 'rpg' || mode === 'boardgame') return seen.filter((f) => (f.owner ? !!f.onPlates && game.settings.plates !== 'none' : statWhere(f) === 'hud'));
+  if (game.settings.plates === 'none') return 'none';
+  return seen.filter((f) => f.onPlates);
+}
+
+/**
+ * Every token and stat on the plates now (the bar: a board's thin plates, an RPG or board game round's cards, the ▭
+ * window), players' and the game's or opponents', in the game's order, as viewers see them (never a 🔒 one: a 🔒 token is
+ * only there once the host shows it, which makes it everyone's for the show) and as the show has them (liveGame): what
+ * the round shows (roundPlates), then each token the host showed on the plates (👁, Session.shown), never one hidden
+ * from them. Nothing but the score: none, and no 👁 either.
+ */
+export function barFields(game: Game, session: Session): StatField[] {
+  const base = roundPlates(baseGame(game), barRound(game, session));
+  if (base === 'none') return [];
+  const ids = new Set(base.map((f) => f.id));
+  const shown = session.shown ?? {};
+  return statFields(liveGame(game, session)).filter((f) => shown[f.id] !== false && (shown[f.id] === true || ids.has(f.id)) && statSeenBy(f, STAGE_VIEWER));
+}
+
+/** Whether the plates show nothing but the score now (the round's own 'none', or the game's with no choice of its own). */
+export const barSaysNothing = (game: Game, session: Session): boolean => roundPlates(baseGame(game), barRound(game, session)) === 'none';
+
+/**
  * One chip on a player's score plate's thin row: a token on the plates ("🎟 2", "Mario" for one of a kind), or a ticked
  * Yes/no stat on them, by its name. `what`: the token as a change to it is said ("🎟", "Mario").
  */
@@ -397,16 +456,16 @@ export function chipAtZero(f: StatField): boolean {
 
 /**
  * What player `playerId`'s score plate shows on its thin row, as viewers see it (the plates are on stream, so the
- * stage's eyes even in the host's own window), as the show has the tokens (liveGame: one revealed on the plates shows):
- * the tokens and Yes/no stats on the plates, in the game's order (not `skip`, the round's headline). Never a host-only
- * or holder-only one, nor a game or opponent token (those have plates of their own). "Nothing but the score": none.
+ * stage's eyes even in the host's own window), as the show has the tokens: the players' tokens and Yes/no stats on the
+ * plates now (barFields), in the game's order (not `skip`, the round's headline). Never a host-only or holder-only one,
+ * nor a game or opponent token (those have plates of their own), nor text or tags (the thin plates have no room for
+ * words: the cards show them).
  */
 export function plateThings(game: Game, session: Session, playerId: string, skip?: string): PlateThing[] {
-  if (game.settings.plates === 'none') return [];
   const live = liveGame(game, session);
   const out: PlateThing[] = [];
-  for (const f of shownStats(live, STAGE_VIEWER, 'sheet', playerId)) {
-    if (!f.onPlates || f.id === skip) continue;
+  for (const f of barFields(game, session)) {
+    if (f.owner || f.id === skip) continue;
     if (f.type === 'checkbox') {
       if (statValue(live, session, playerId, f)) out.push({ kind: 'stat', id: f.id, text: f.name, color: f.color });
       continue;
@@ -443,27 +502,31 @@ export function headlineField(game: Game, session: Session): StatField | undefin
 }
 
 /**
- * The players' tokens and stats on an RPG or board game round's cards (the stats strip), as viewers see them (never a 🔒
- * one) and as the show has them, in the game's order: those it puts on the strip, then (👁 Show on the plates, for this
- * show) every one the host showed on the plates, never one hidden from them; not the round's headline (the cards' big
- * number). The game's and opponents' tokens have cards of their own (gamePlates).
+ * The players' tokens and stats on an RPG or board game round's cards (the stats strip): the players' ones on the
+ * plates now (barFields), text and tags too, but the round's headline (the cards' big number). The game's and
+ * opponents' tokens have cards of their own (gamePlates).
  */
 export function cardFields(game: Game, session: Session): StatField[] {
   const head = headlineField(game, session)?.id;
-  const shown = session.shown ?? {};
-  return shownStats(liveGame(game, session), STAGE_VIEWER, 'sheet').filter(
-    (f) => f.id !== head && shown[f.id] !== false && (shown[f.id] === true || statWhere(f) === 'hud'),
-  );
+  return barFields(game, session).filter((f) => !f.owner && f.id !== head);
 }
 
 /**
- * The game's and opponents' tokens marked "On the plates": each a plate of its own after the players' (🏦 Pot, 👹 The
- * Boss), as viewers see them (never a host-only one; with the show's `session`, as it has them: liveGame). Not with
- * "Nothing but the score".
+ * The game's and opponents' tokens on the plates now (barFields): each a plate of its own after the players' (🏦 Pot,
+ * 👹 The Boss), or a card of its own on the stats strip, as viewers see them (never a host-only one).
  */
-export function gamePlates(game: Game, session?: Pick<Session, 'shown' | 'madeUp'>): StatField[] {
-  if (game.settings.plates) return [];
-  return gameFields(liveGame(game, session)).filter((f) => f.onPlates && (f.type === 'number' || f.type === 'checkbox') && statSeenBy(f, STAGE_VIEWER));
+export function gamePlates(game: Game, session: Session): StatField[] {
+  return barFields(game, session).filter((f) => !!f.owner && (f.type === 'number' || f.type === 'checkbox'));
+}
+
+/**
+ * Whether token `id` is on the plates now, as the show has it (the 👁 menu's word: Show on the plates, or Hide from
+ * them). With nothing but the score on the plates: whether the host showed it (it's on them again where they show
+ * tokens), so a token shown can still be hidden.
+ */
+export function onPlatesNow(game: Game, session: Session, id: string): boolean {
+  if (barSaysNothing(game, session)) return session.shown?.[id] === true;
+  return barFields(game, session).some((f) => f.id === id);
 }
 
 /**
@@ -476,8 +539,11 @@ export function gamePlates(game: Game, session?: Pick<Session, 'shown' | 'madeUp
  */
 export function setShown(game: Game, session: Session, tokenId: string, show: boolean, after?: () => void): boolean {
   const f = statFields(liveGame(game, session)).find((x) => x.id === tokenId && x.type === 'number');
-  if (!f || !!f.onPlates === show) return false;
-  const choice = shownChoice(f, show);
+  if (!f || onPlatesNow(game, session, tokenId) === show) return false;
+  // (Kept only where it isn't what the round shows anyway: what it shows without the show's choice for this token.)
+  const others = { ...session.shown };
+  delete others[tokenId];
+  const choice = shownChoice(onPlatesNow(game, { ...session, shown: others }, tokenId), show);
   const say = (what: string) => (show ? `Showed ${what} on the plates` : `Hid ${what} from the plates`);
   const label = authoredTokenLabel(game, f, PANEL_VIEWER);
   logged(

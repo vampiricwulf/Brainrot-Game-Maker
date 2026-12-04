@@ -6,7 +6,7 @@
 import { untrack } from 'svelte';
 import type { Pop } from '../lib/live';
 import type { Game, Session } from '../lib/model';
-import { plateThings } from '../lib/toolset';
+import { barFields, plateThings } from '../lib/toolset';
 import { revealedOnPlates } from '../lib/visibility';
 import { moveWords, plateCounts, plateMoves, type PlateMove } from './flow';
 
@@ -49,6 +49,8 @@ class PlateDiffs {
   #last: Record<string, Record<string, number>> = {};
   /** The show's choices of tokens on the plates at the last feed (Session.shown, a copy: it changes in place). */
   #shown: Session['shown'] = undefined;
+  /** The tokens and stats on the plates at the last feed (barFields: a new round, or ⚖ changed, can change them). */
+  #set: Set<string> | undefined = undefined;
   #key = 0;
 
   /** The highest key so far: a watcher started now only says what comes after. */
@@ -59,14 +61,18 @@ class PlateDiffs {
   /**
    * The plates as they are now (in an effect: it reads what the plates show). A player's first look is only taken
    * down, nothing said. Fed from more than one place in a window, the same plates say nothing new. A token shown on the
-   * plates since the last feed (a reveal, or an Undo of a hide) is taken down as it is, nothing said.
+   * plates since the last feed (a reveal, or an Undo of a hide), or one the plates carry now that they didn't (a round
+   * whose plates show others, or its ⚖ The plates show changed), is taken down as it is, nothing said.
    */
   feed(game: Game, session: Session): void {
     const lists = session.players.map((p) => [p.id, plateThings(game, session, p.id)] as const);
     const shown = session.shown ? { ...session.shown } : undefined;
+    const set = new Set(barFields(game, session).map((f) => f.id));
     untrack(() => {
       const revealed = new Set(revealedOnPlates(game, { madeUp: session.madeUp, shown }, this.#shown));
+      if (this.#set) for (const id of set) if (!this.#set.has(id)) revealed.add(id);
       this.#shown = shown;
+      this.#set = set;
       const now = Date.now();
       const said: PlateChange[] = [];
       for (const [id, list] of lists) {
@@ -107,6 +113,7 @@ class PlateDiffs {
       this.#past.clear();
       this.#last = {};
       this.#shown = undefined;
+      this.#set = undefined;
     });
   }
 }

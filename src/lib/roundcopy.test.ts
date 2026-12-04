@@ -97,6 +97,24 @@ describe('rounds between games', () => {
     expect(bundle.worlds).toEqual([]);
   });
 
+  it('a round’s own plates list takes its tokens along, and a copy of one points at the copy', () => {
+    const a = newGame();
+    const board = newRound('Quiz');
+    a.rounds = [board];
+    const tix = { ...newStatField('Tickets'), symbol: '🎟' };
+    const gold = newStatField('Gold');
+    a.statFields = [tix, gold, newStatField('Unused')];
+    board.plates = [gold.id];
+    expect(bundleRound(a, board).statFields?.map((f) => f.name)).toEqual(['Gold']);
+    // Into a game whose Gold has this id but other content: it comes as a copy, and the list names the copy.
+    const b = newGame();
+    b.statFields = [{ ...gold, start: 7 }];
+    const added = addBundledRound(b, bundleRound(a, board));
+    const copy = b.statFields!.find((f) => f.name === 'Gold (copy)')!;
+    expect(copy.id).not.toBe(gold.id);
+    expect(isBoard(added) && added.plates).toEqual([copy.id]);
+  });
+
   it('takes along what its things point at, however far: a wheel only a token’s Spend button spins', () => {
     const a = newGame();
     const tile = newWheel('Tile');

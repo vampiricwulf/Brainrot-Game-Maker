@@ -95,6 +95,7 @@ describe('what moved lately', () => {
       '± Starting values',
       '＋ also gives',
       '🎁 Gives…',
+      'The plates show',
     ])
       expect(editor).toContain(w);
     // (Never a name that's gone since: they were renamed again with tokens.)

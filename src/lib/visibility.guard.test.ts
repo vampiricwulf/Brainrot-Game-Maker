@@ -33,6 +33,8 @@ const FILES = [
   'src/play/platediff.svelte.ts',
   'src/play/host/ToolsControls.svelte',
   'src/editor/StatsItemsEditor.svelte',
+  'src/editor/RoundRulesFields.svelte',
+  'src/lib/rulesgist.ts',
 ];
 
 /** A read of `.audience` or `.secret`, whatever it's read on (`f.audience`, `itemDef(game, x)?.secret`, `d.secret`). */

@@ -400,6 +400,13 @@ export interface RoundRules {
   placement?: Placement;
   /** The counter (a stat field's id) that is the big number on the plates in this round, instead of the score. */
   headline?: Id;
+  /**
+   * What this round's plates carry besides the big number: nothing but the score ('none': no token, and no 👁 Show), or
+   * these tokens and stats, in the game's order (ids of fields everyone sees, players' and the game's or opponents'; an
+   * empty list is "none picked": a token the host shows with 👁 still comes). Left out: each one's On the plates tick,
+   * and the game's "Nothing but the score" (GameSettings.plates).
+   */
+  plates?: 'none' | Id[];
 }
 
 /**
@@ -3195,12 +3202,15 @@ function repairSoundCues(g: Game): void {
 export type RoundRule = keyof RoundRules | 'picker';
 /** The round rules each kind of round has (RoundRules, and a board's picker). */
 export const ROUND_RULES: Record<RoundMode, readonly RoundRule[]> = {
-  board: ['missesFree', 'placement', 'headline', 'picker'],
+  board: ['missesFree', 'placement', 'headline', 'plates', 'picker'],
   slides: ['placement', 'headline'],
-  rpg: ['missesFree', 'placement', 'headline'],
-  boardgame: ['missesFree', 'placement', 'headline'],
-  final: ['missesFree', 'nonPositive'],
+  rpg: ['missesFree', 'placement', 'headline', 'plates'],
+  boardgame: ['missesFree', 'placement', 'headline', 'plates'],
+  final: ['missesFree', 'nonPositive', 'plates'],
 };
+
+/** The most tokens and stats a round's own plates list keeps (RoundRules.plates). */
+export const MAX_ROUND_PLATES = 64;
 
 /**
  * A placement table as saved: whole points from 0 to MAX_POINTS, cut to MAX_PLAYERS places. One that isn't (a place
@@ -3215,7 +3225,7 @@ export function savedPlacement(v: unknown): Placement | undefined {
 function repairRoundRules(r: Round): void {
   const o = r as RoundRules & { picker?: unknown };
   const has = ROUND_RULES[r.mode] ?? [];
-  for (const k of ['missesFree', 'nonPositive', 'placement', 'headline', 'picker'] as const) if (o[k] !== undefined && !has.includes(k)) delete o[k];
+  for (const k of ['missesFree', 'nonPositive', 'placement', 'headline', 'plates', 'picker'] as const) if (o[k] !== undefined && !has.includes(k)) delete o[k];
   if (o.missesFree !== undefined && typeof o.missesFree !== 'boolean') delete o.missesFree;
   if (o.nonPositive !== undefined && o.nonPositive !== 'play' && o.nonPositive !== 'sit') delete o.nonPositive;
   if (o.placement !== undefined) {
@@ -3225,6 +3235,13 @@ function repairRoundRules(r: Round): void {
   }
   // (A headline naming a counter that's gone stays: the checklist says so.)
   if (o.headline !== undefined && (typeof o.headline !== 'string' || !o.headline)) delete o.headline;
+  // Its plates: nothing but the score, or a list of distinct ids (an empty one stays empty: none picked, and a token the
+  // host shows still comes, which 'none' wouldn't let it). (Ids of tokens that are gone stay, as a headline's does.)
+  if (o.plates !== undefined && o.plates !== 'none') {
+    const list = o.plates as unknown;
+    if (!Array.isArray(list) || !list.every((x, i) => typeof x === 'string' && !!x && list.indexOf(x) === i)) delete o.plates;
+    else if (list.length > MAX_ROUND_PLATES) o.plates = list.slice(0, MAX_ROUND_PLATES) as Id[];
+  }
   if (o.picker !== undefined && !PICKER_POLICIES.includes(o.picker as PickerPolicy)) delete o.picker;
 }
 
