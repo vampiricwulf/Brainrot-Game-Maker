@@ -66,6 +66,7 @@
     usedTiles,
     askedUp,
     askTag,
+    tbTag,
   } from '../lib/session';
   import { awardJob, pressIds } from './flow';
   import MediaControls from './MediaControls.svelte';
@@ -1190,10 +1191,24 @@
   // How each player was marked on the open clue (✔ / ✘, or Award / Deduct): on their chip, and the same quick button
   // again isn't taken twice. Only since the clue opened (Play's markSince). (A partner clue knows when it opened, a
   // reload too.)
-  // (A question pop-up's: its own, since it came up.)
+  // (A question pop-up's: its own, since it came up. The tiebreaker's: this play's, its winner ✔.)
   const marks = $derived(
-    popQ ? clueMarks(session, askTag(popQ), popQ.at) : session.phase === 'clue' && info ? clueMarks(session, info.clue.id, partner?.at ?? markSince) : {},
+    popQ
+      ? clueMarks(session, askTag(popQ), popQ.at)
+      : session.phase === 'tiebreaker'
+        ? tbMarks()
+        : session.phase === 'clue' && info
+          ? clueMarks(session, info.clue.id, partner?.at ?? markSince)
+          : {},
   );
+  /** The tiebreaker's marks this play (`tb:<tbAt>`: ✘ Wrong's 0 marks, points given there), with its winner's ✔. */
+  function tbMarks(): Record<string, { right: boolean; delta: number }> {
+    const m = clueMarks(session, tbTag(session), session.tbAt ?? 0);
+    const w = tbWinner?.id;
+    return w ? { ...m, [w]: { right: true, delta: m[w]?.delta ?? 0 } } : m;
+  }
+  /** A tied player's chip in the tiebreaker: their mark and ✘ (a wrong answer, no points; their 🏆 is in Who won?). */
+  const tbChip = (id: string): boolean => tbTied.length >= 2 && tbTied.some((p) => p.id === id);
   /** The open partner clue is judged: each of the two has a mark on it (an Undo takes that away again). */
   const partnerJudged = $derived(!!partner && partnerVerdict(partner, marks).judged);
   /**
@@ -1455,6 +1470,30 @@
    * isn't theirs to judge, or the verdict they already have.
    */
   function verdictsFor(id: string): PlayerVerb[] {
+    // The tiebreaker: ✔ crowns a tied player (their 🏆), ✘ marks them wrong with no points.
+    if (session.phase === 'tiebreaker') {
+      const p = session.players.find((x) => x.id === id);
+      if (!p || tbTied.length < 2) return [];
+      const tied = tbChip(id);
+      const won = tbWinner?.id === id;
+      const list = verdictVerbs(p.name, {
+        kind: 'clue',
+        what: 'tiebreaker',
+        gets: tied ? '🏆' : null,
+        loses: tied ? '(no points)' : null,
+        ...(tied ? {} : { why: `${p.name} isn’t tied for first` }),
+        marked: marks[id]?.right,
+        free: false,
+        enter: selected.length === 1 && selected[0] === id && !amount,
+        right: () => onright(id),
+        wrong: () => onwrong(id),
+      });
+      if (won) {
+        list[0] = { ...list[0], hint: `${p.name} won the tiebreaker` };
+        list[1] = { ...list[1], disabled: true, hint: `${p.name} won the tiebreaker: another player’s 🏆 changes it` };
+      }
+      return list as PlayerVerb[];
+    }
     // A question pop-up with a worth: ✔ Right / ✘ Wrong at it, first in each player's menu.
     if (popQ) {
       const p = session.players.find((x) => x.id === id);
@@ -1896,9 +1935,9 @@
                opening a clue never wraps the row and shrinks the stage, and ✔ / ✘ never move under the host's cursor. The
                mark and ✔ / ✘ are one group: on a window too narrow for the whole chip (a 320px phone) they fold under the
                name and score together, inside the panel, never split or past its edge. -->
-          {#if chipSlots || quickFor(p.id) || (popQ && marks[p.id])}<span class="judge">
-              <!-- (A question pop-up's ✔ / ✘ too, once marked, in any round.) -->
-              {#if chipSlots || popQ}
+          {#if chipSlots || quickFor(p.id) || (popQ && marks[p.id]) || tbChip(p.id)}<span class="judge">
+              <!-- (A question pop-up's ✔ / ✘ too, once marked, in any round; a tied player's in the tiebreaker.) -->
+              {#if chipSlots || popQ || tbChip(p.id)}
                 {@const m = marks[p.id]}
                 {@const gone = !m && !popQ && passedIds.includes(p.id)}
                 <!-- (Passed from their phone: "passed" in the mark's own place, so the chip keeps its width.) -->
@@ -1941,6 +1980,20 @@
                       : partner && !steal
                         ? `Missed: ${p.name} only, ${loses} (their share)`
                         : `Wrong: ${p.name} ${loses}`}>✘</button
+                >
+              {:else if tbChip(p.id)}
+                <!-- (The tiebreaker: ✘ only, a wrong answer with no points; who won is the Who won? row's 🏆.) -->
+                {@const won = tbWinner?.id === p.id}
+                <button
+                  class="small quick wrong"
+                  onclick={() => (onwrong(p.id), judged())}
+                  disabled={marks[p.id]?.right === false || won}
+                  aria-label="Wrong: {p.name} (no points)"
+                  title={won
+                    ? `${p.name} won the tiebreaker (another player’s 🏆 changes it)`
+                    : marks[p.id]?.right === false
+                      ? `${p.name} is marked wrong on the tiebreaker (Ctrl+Z takes it back)`
+                      : `Wrong: ${p.name}, no points (Shift+Enter)`}>✘</button
                 >
               {:else if chipSlots && game.settings.deductOnWrong}
                 <!-- (Hidden copies with the same classes: exactly as wide as the real ones.) -->

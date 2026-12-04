@@ -378,7 +378,8 @@ they're already judged, their points change with it. `Ctrl+Z` undoes it.
 
 A tie for first isn't called a win on stream until you settle it in the tie box on the results screen:
 
-- **❓ Tiebreaker clue**: play a clue, then click the winner's 🏆 under **Who won?**
+- **❓ Tiebreaker clue**: play a clue, then click the winner's 🏆 under **Who won?** A tied player who answers wrong gets
+  ✘ on their chip (its ✘, their menu, or their number then `Shift+Enter`), with no points.
 - **🏁 Roll-off for the win** (`O`): the roll-off's winner wins.
 - **🏆 Declare co-winners**.
 

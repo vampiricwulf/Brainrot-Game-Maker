@@ -702,6 +702,9 @@ export function stepAsked(a: AskedQuestion, d: 1 | -1): boolean {
 /** Its score-log tag and answer round's key: `ask:<id>`. */
 export const askTag = (a: Pick<AskedQuestion, 'id'>): string => `ask:${a.id}`;
 
+/** The tiebreaker's score-log tag this play: `tb:<tbAt>` (an older save paused in it, with no `tbAt`: `tb`). */
+export const tbTag = (session: Pick<Session, 'tbAt'>): string => (session.tbAt !== undefined ? `tb:${session.tbAt}` : 'tb');
+
 /**
  * A score tag for a question that is no board tile: a question pop-up's (`ask:<id>`) or the tiebreaker's (`tb:<tbAt>`,
  * an older save's `tb`). The 📜 Log changes its ✔ / ✘ (logMark) but never offers ↩ Put back on the board for it.
@@ -1945,6 +1948,8 @@ export function coWinnersHold(session: Session): boolean {
 export function startTiebreaker(session: Session): void {
   session.phase = 'tiebreaker';
   session.tiebreakerRevealed = false;
+  // (This play's own marks and answers: tbTag, tb:<tbAt>.)
+  session.tbAt = Date.now();
   // (From its first question slide.)
   delete session.slide;
 }

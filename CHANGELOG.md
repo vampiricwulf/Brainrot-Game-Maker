@@ -52,6 +52,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - ❓ Ask a question can have several slides, host notes, a countdown and who answers: its ✎ Question… (it was Edit slides…) opens one dialog with all of them, and N shows its slides in order in play.
 - A question pop-up can give tokens for a right answer, like a tile: 🎁 in its ✎ Question… dialog, named on ✔ Right and the chips' ✔ while it's up.
 - Players can answer a question pop-up (an RPG riddle, a question space) on their phones, typed or multiple choice, until its answer is shown.
+- The tiebreaker can mark a wrong answer (✘), so a player who missed shows it: their chip's ✘, their menu, or their number then Shift+Enter, with no points (one step: Ctrl+Z takes it back). Its points and marks say they're the tiebreaker's in 📜 Log, which can change them to ✔ / ✘.
 
 ### Changed
 

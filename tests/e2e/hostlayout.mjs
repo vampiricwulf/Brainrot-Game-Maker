@@ -897,6 +897,15 @@ try {
   await page.keyboard.press('Enter');
   await statusLineIn(page, { hasText: `🏆 ${first} won · ↩ Back to results (N)` }).waitFor();
   assert(true, `once ${first} is picked (a number, then Enter), the panel says so and to go back to the results`);
+  // A tied player who answered wrong: their number, then Shift+Enter, a 0 mark (tb:<tbAt>) on their chip, its ✘ greyed.
+  const otherChip = playerRowsIn(page).nth(tiedAt[1]);
+  await page.keyboard.press(String(tiedAt[1] + 1));
+  await page.keyboard.press('Shift+Enter');
+  await until(async () => (await otherChip.locator('.mark').innerText()).trim() === '✘', `${other}'s chip shows ✘`);
+  assert(
+    await otherChip.getByRole('button', { name: `Wrong: ${other} (no points)` }).isDisabled(),
+    `Shift+Enter on ${other} in the tiebreaker marks them ✘ on their chip (no points), its ✘ greyed`,
+  );
   const tbWho = hostPanelIn(page).locator('[data-tb-who]');
   await tbWho.getByRole('button', { name: `🏆 ${other}` }).click();
   await statusLineIn(page, { hasText: `🏆 ${other} won` }).waitFor();
@@ -911,6 +920,9 @@ try {
   await stageBoxIn(page).locator('.timer').waitFor();
   await page.keyboard.press('Control+z');
   await statusLineIn(page, { hasText: `🏆 ${first} won` }).waitFor();
+  // (Then the ✘, a step of its own.)
+  await page.keyboard.press('Control+z');
+  await until(async () => (await otherChip.locator('.mark').innerText()).trim() === '', `${other}'s ✘ taken back`);
   await page.keyboard.press('Control+z');
   await statusLineIn(page, { hasText: 'Who won the tiebreaker?' }).waitFor();
   assert((await statusLineIn(page).innerText()).includes('Tiebreaker'), 'Ctrl+Z on the tiebreaker clue takes its picks back there, one at a time');

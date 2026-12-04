@@ -25,9 +25,11 @@ import {
   rewardFor,
   rewardText,
   score,
+  startTiebreaker,
   stepAsked,
   switchPast,
   switchVerdict,
+  tbTag,
 } from './session';
 import { redoAction, undoAction } from './toolset';
 import { addClueSlide, deleteClueSlide, questionHolder } from './ops';
@@ -268,5 +270,27 @@ describe('🎁 a question pop-up’s reward (D6)', () => {
     (ctx.session as unknown as { askRewards: unknown }).askRewards = 'no';
     migrateSession(ctx.session, ctx.game);
     expect('askRewards' in ctx.session).toBe(false);
+  });
+});
+
+describe('the tiebreaker’s ✘ and its tag (D8)', () => {
+  it('each play of it has its own tag, tb:<tbAt> (an older save paused in it: tb), so its marks are that play’s', () => {
+    const game = newGame();
+    const session = newSession(game);
+    expect(tbTag(session)).toBe('tb');
+    startTiebreaker(session);
+    expect(session.phase).toBe('tiebreaker');
+    expect(typeof session.tbAt).toBe('number');
+    const tag = tbTag(session);
+    expect(tag).toBe(`tb:${session.tbAt}`);
+    expect(offBoardTag(tag)).toBe(true);
+    // ✘ Wrong: a 0 mark, so their chip shows ✘.
+    session.players.push({ id: 'a', name: 'Ann', color: '#f00' } as (typeof session.players)[number]);
+    const e = logZero(session, ['a'], 'Tiebreaker', tag, false)[0];
+    expect(e).toMatchObject({ delta: 0, right: false, clueId: tag, reason: 'Tiebreaker' });
+    expect(clueMarks(session, tag, session.tbAt)).toEqual({ a: { right: false, delta: 0 } });
+    // Played again: a new tag, the first play's ✘ not on it.
+    session.tbAt = session.tbAt! + 1000;
+    expect(clueMarks(session, tbTag(session), session.tbAt)).toEqual({});
   });
 });

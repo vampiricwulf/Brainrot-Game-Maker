@@ -1944,7 +1944,9 @@ there.
    - **Tiebreaker clue** (the pre-written `Game.tiebreaker`, if authored; greyed with why otherwise). Its box asks
      "Who won? 🏆 Ann 🏆 Bob", the tied players only: one click settles the tie with no points (as the winner, a number
      then `Enter`, and ＋ Give with 0 do; another 🏆 changes it), and the Amount row folds behind ± Points…
-     for points as on any clue; its ↩ Back to results asks with the same 🏆 while nobody has won it, or
+     for points as on any clue. A wrong answer is ✘ Wrong (their number then `Shift+Enter`, their chip's ✘, their
+     menu): a 0 mark on their chip, tagged `tb:<tbAt>` in the score log (this play's; an older save's `tb`), which 📜 Log
+     can change to ✔ but never puts back on the board; its ↩ Back to results asks with the same 🏆 while nobody has won it, or
    - **Tiebreaker roll-off** between only the tied players (§6.6, `O`), or
    - **Declare co-winners**.
    The same tie check runs at the end of the game when Final Jeopardy is off.

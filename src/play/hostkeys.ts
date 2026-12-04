@@ -344,6 +344,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['Shift+N', 'The question slide before'],
       ['R', 'Reveal the answer (again: hide it)'],
       ['1 – 9, then Enter', 'The winner, as their 🏆 in the Who won? row does (no points; ± Points… gives some too)'],
+      ['1 – 9, then Shift+Enter', 'That tied player answered wrong: ✘ on their chip, no points (their chip’s ✘ and their menu too)'],
     ],
   },
   {

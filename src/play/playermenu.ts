@@ -247,7 +247,7 @@ export interface Verdict {
   /** The pair's words: a clue's ✔ Right / ✘ Wrong, a 🤝 partner clue's ✔ Got it / ✘ Missed, a steal's ✔ Stole it / ✘ Wrong. */
   kind: 'clue' | 'partner' | 'steal';
   /** What's judged, in the hints: a clue (left out) or a question pop-up. */
-  what?: 'clue' | 'question';
+  what?: 'clue' | 'question' | 'tiebreaker';
   /** What each gives them ("+$400", "−$200", "$0", "+ the wager"); null when this clue isn't theirs to judge. */
   gets: string | null;
   loses: string | null;

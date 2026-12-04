@@ -77,6 +77,7 @@
     stepSlide,
     finalStepFix,
     startTiebreaker,
+    tbTag,
     stepOf,
     logZero,
     tiebreakHolds,
@@ -1544,22 +1545,35 @@
    * ＋ Give / − Take (`verdict` false) always give or take more.
    */
   function award(sign: 1 | -1, ids = selected, amt = amount, picker = true, verdict = false): void {
-    // (The tiebreaker: its Who won? row says who to pick.)
+    // (The tiebreaker: its Who won? row says who to pick; ✘ is for one who answered wrong.)
     if (!ids.length && session.phase === 'tiebreaker' && !amt)
-      return hint(touchScreen.on ? 'Who won? Tap their 🏆' : 'Who won? Click their 🏆, or press their number then Enter');
+      return hint(
+        sign < 0
+          ? `Who was wrong? ${touchScreen.on ? 'Tap their ✘' : 'Press their number, then Shift+Enter (or their ✘)'}`
+          : touchScreen.on
+            ? 'Who won? Tap their 🏆'
+            : 'Who won? Click their 🏆, or press their number then Enter',
+      );
     if (!ids.length)
       return hint(
         `Select a ${pregameTeams ? 'team' : 'player'} first (${touchScreen.on ? 'tap a name' : `press 1–${Math.min(9, session.players.length) || 9} or click a name`})`,
       );
-    // The tiebreaker settles the tie, with or without points (its Amount starts at 0).
-    if (!amt && session.phase === 'tiebreaker') return tiebreakWin(sign, ids);
+    // The tiebreaker settles the tie, with or without points (its Amount starts at 0). Its ✘ Wrong is a 0 mark, below.
+    if (!amt && session.phase === 'tiebreaker') {
+      if (sign > 0) return tiebreakWin(sign, ids);
+      const why = tbMissWhy(ids);
+      if (why) return hint(why);
+    }
     // A Daily Double wagered at 0, a partner clue's 0, or a clue worth 0 (not a wheel or dice tile with nothing to judge),
     // is still right or wrong: a 0 result is logged.
     const own = ownPlayers(session);
     // (A question pop-up worth nothing, its 🎁 the prize: a 0 mark too.)
     const ask0 = askedUp(session);
     const zero =
-      (!!ask0 && !ask0.value && !amt) || (amt === 0 && session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnlyClue(info.clue)));
+      (!!ask0 && !ask0.value && !amt) ||
+      // (The tiebreaker's ✘ Wrong: a 0 mark, so their chip shows it.)
+      (!amt && session.phase === 'tiebreaker') ||
+      (amt === 0 && session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnlyClue(info.clue)));
     if (!amt && !zero) return hint('Enter an amount first');
     const batch = newId();
     // (An answer judged leads with its ✔ / ✘, a question pop-up's or a board game turn's too; the host's own adjustment
@@ -1655,6 +1669,8 @@
   function quickVerdict(id: string, right: boolean): void {
     const ask = askedUp(session);
     if (ask) return award(right ? 1 : -1, [id], ask.value ?? 0, true, true);
+    // (The tiebreaker: ✔ crowns them, as their 🏆; ✘ is a 0 mark.)
+    if (session.phase === 'tiebreaker') return right ? tiebreakWin(1, [id]) : award(-1, [id], 0, true, true);
     if (partner) return partnerQuick(id, right);
     award(right ? 1 : -1, [id], session.dd?.wager ?? info?.value ?? 0, true, true);
   }
@@ -1762,7 +1778,8 @@
   function scoreInto(sign: 1 | -1, ids: string[], amt: number, batch: string, free = false): ScoreEvent[] {
     // (What it's for in the 📜 Log: the question pop-up up (`ask:<id>`), else the open clue.)
     const ask = askedUp(session);
-    const tag = ask ? askTag(ask) : info?.clue.id;
+    // (The tiebreaker's: this play's, `tb:<tbAt>`.)
+    const tag = ask ? askTag(ask) : session.phase === 'tiebreaker' ? tbTag(session) : info?.clue.id;
     if (!amt || (free && sign < 0)) return logZero(session, ids, reasonNow(), tag, sign > 0, batch, free ? amt : undefined);
     const events = applyScore(session, game, ids, sign * Math.abs(amt), reasonNow(), tag, false, batch);
     if (sign < 0) {
@@ -1912,6 +1929,22 @@
     const p = session.players.find((x) => x.id === id);
     if (p) pop({ text: `${p.name} wins the tiebreaker!`, color: p.color });
     selected = [];
+  }
+
+  /**
+   * Why the tiebreaker's ✘ Wrong (a 0 mark, `tb:<tbAt>`) can't go on these players: one not tied for first, one marked
+   * wrong already, or its winner (another's 🏆 changes that). '' when it can.
+   */
+  function tbMissWhy(ids: string[]): string {
+    const tied = tiedForFirst(session).map((p) => p.id);
+    const out = ids.find((id) => !tied.includes(id));
+    if (out) return `${playerName(session, out)} isn’t tied for first`;
+    const marks = clueMarks(session, tbTag(session), session.tbAt ?? 0);
+    const again = ids.find((id) => marks[id] && !marks[id].right);
+    if (again) return `${playerName(session, again)} is marked wrong already (Ctrl+Z takes it back)`;
+    const won = session.tiebreakClue && tiebreakHolds(session, tied) ? ids.find((id) => id === session.rollOffWinner) : undefined;
+    if (won) return `${playerName(session, won)} won the tiebreaker: another player’s 🏆 changes it`;
+    return '';
   }
 
   /** The chroma key OBS takes out (🎨 Theme › Stage background), if the game has one. */
