@@ -1150,9 +1150,14 @@ try {
     await card.getByRole('button', { name: 'Potion: more' }).click();
     await openMenu(page).getByRole('menuitem', { name: '✎ Set…', exact: true }).click();
     await card.locator('[data-ask] input').fill('3');
+    const errorsBefore = errors.length;
     await answerAsk(card, '✎ Set');
     const setTo = await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 3', 5000);
-    assert(setTo, `✎ Set… 3 from the chip’s menu: “Potion 3” on her plate (${await chipsOf(0)}; page errors: ${errors.join('; ') || 'none'})`);
+    // (The card's box is answered before it closes: closing clears the ask its question is worked out from.)
+    assert(
+      setTo && errors.length === errorsBefore && !(await card.locator('[data-ask]').count()),
+      `✎ Set… 3 from the chip’s menu: “Potion 3” on her plate, the box gone, no page error (${await chipsOf(0)}; page errors: ${errors.join('; ') || 'none'})`,
+    );
     // (Its menu's ＋ 1 is the chip's ＋: one more, as one step.)
     await card.getByRole('button', { name: 'Potion: more' }).click();
     await openMenu(page).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
@@ -1302,9 +1307,13 @@ try {
     // (The spec's words: "Bob has Mario: move him to Ann?". The app can't know Mario is a him, so "move to Ann?" passes.)
     assert(/Bob has Mario: move (him )?to Ann\?/.test(offerText), `＋ Mario for Ann, Bob has him: it offers to move him, never a second one (${offerText})`);
     assert((await plateChip(0, 't_mario')) === '', 'not given yet');
+    const errorsBeforeMove = errors.length;
     await answerAsk(annCard, 'Move');
     const movedMario = await until(async () => (await plateChip(0, 't_mario')) === 'Mario' && (await plateChip(1, 't_mario')) === '', 5000);
-    assert(movedMario, `Move: Ann has Mario, Bob hasn’t (${await chipsOf(0)} | ${await chipsOf(1)}; page errors: ${errors.join('; ') || 'none'})`);
+    assert(
+      movedMario && errors.length === errorsBeforeMove,
+      `Move: Ann has Mario, Bob hasn’t (${await chipsOf(0)} | ${await chipsOf(1)}; page errors: ${errors.join('; ') || 'none'})`,
+    );
     await closePlayers();
     await page.keyboard.press('Control+z');
     const movedBack = await until(async () => (await plateChip(0, 't_mario')) === '' && (await plateChip(1, 't_mario')) === 'Mario', 5000);

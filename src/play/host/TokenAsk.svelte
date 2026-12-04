@@ -47,9 +47,9 @@
       value={asked.value}
       ok={asked.ok}
       onok={(v) => {
-        // (Closed first: what it asks is worked out from the ask, which closing clears.)
-        onclose();
+        // (Answered before closing: the question is worked out from the ask, which closing clears.)
         const said = asked.onok(v);
+        onclose();
         if (said) onsay(said);
       }}
       oncancel={onclose}
