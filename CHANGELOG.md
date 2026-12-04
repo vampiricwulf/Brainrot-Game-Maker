@@ -90,6 +90,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Menu lines show a key only when that key does it right then, and the keys list matches. With a picture or a stage item picked, ▦ Done ▶ board shows no `Esc` (`Esc` puts the picture down first), and on a Daily Double's splash a player's number shows only on ★ … picked it, not on their Select too (2fcc1b01, 569ad0c7, 6423008b, e08f7332, fc14cbed, 6595d3de).
 - 📱 On an iPhone a new private 🤫 card now gives the soft beep, as a pick or a verdict does (it only vibrated, which an iPhone can't). Sending a card again (↻ Send again) still doesn't nudge (needs the buzzer server deployed again).
 - 📱 A Daily Double's wager box on a phone no longer says only the host sees it (the host panel is on stream in one window, and the wager goes on stream): it says **shown on stream with the question** when ⚖ Show the Daily Double wager is on, or **shown on stream if the host shows it** (needs the buzzer server deployed again).
+- 📱 A wager or answer sent just as a phone lost its connection is sent again by itself once it's back ("Sending again…"), instead of asking the player to send it again; not if someone else put a newer one in meanwhile, and if the round closed meanwhile the phone says it wasn't sent (needs the buzzer server deployed again).
 
 ## 2026-12-02
 

@@ -8,7 +8,9 @@
  * Dead sockets: a phone back from the background (or a buzz the room doesn't answer) checks the connection with a ping
  * ("Checking connection…") and starts again if no pong comes back in a couple of seconds. A press the room hasn't
  * answered is kept and sent again once back in the seat, if the buzzers are still open for that arm; otherwise the
- * phone says it didn't get through. One socket at a time: a new one replaces the old, whose events are ignored.
+ * phone says it didn't get through. A wager or an answer the room hasn't answered goes once more too ("Sending
+ * again…"), if its round is still open and nobody has put in a newer one meanwhile. One socket at a time: a new one
+ * replaces the old, whose events are ignored.
  *
  * Wagers: while the host takes them (a Daily Double, a Final), the player's own box replaces the buzzer; what they send
  * goes to the host only. Their view says what's in (and once locked, what was locked in). The same for a ✍ clue's
@@ -180,6 +182,18 @@ let wagerErr = '';
 let wagerFor = '';
 /** A wager sent that the room hasn't answered yet. */
 let wagerSending = false;
+/**
+ * The last wager and answer this phone sent (its seat, round and what went) that the room hasn't answered yet, the
+ * socket they went on, and what this seat's round showed when they went (`seen`): if that connection drops, each goes
+ * once more on the new one (resendPending), unless it got there, or someone else has put in a newer one since.
+ */
+let pendingWager: { seat: string; id: string; amount: number; seen: string; on: WebSocket | null } | null = null;
+let pendingAnswer: { seat: string; id: string; text?: string; pick?: string; seen: string; on: WebSocket | null } | null = null;
+/** A wager or answer going again after a dropped connection: its line says "Sending again…" until the room answers. */
+let wagerAgain = false;
+let answerAgain = false;
+/** A wager or answer that couldn't go again: its round closed while the phone was reconnecting (said on the buzzer). */
+let lostSend: { id: string; text: string } | null = null;
 /** A ✍ clue's answer: on its way, the last refusal, what's in the box for (so a new view doesn't wipe what's typed). */
 let answerSending = false;
 let answerErr = '';
@@ -467,14 +481,17 @@ function dropped(s: WebSocket, wait?: number, closeCode?: number): void {
   probeTimer = 0;
   clearTimeout(replyTimer);
   stopSending();
-  // A wager on its way may not have got there: say so, rather than "Sending…" for good.
+  // A wager or answer on its way may not have got there: it goes again by itself once back ("Sending again…",
+  // resendPending), rather than "Sending…" for good. (One the phone sent by itself as time ran out isn't kept.)
   if (wagerSending) {
-    wagerSending = false;
-    wagerErr = 'The connection dropped. If it doesn’t say ✔ Sent once it’s back, send it again.';
+    wagerAgain = !!pendingWager;
+    wagerSending = wagerAgain;
+    if (!wagerAgain) wagerErr = 'The connection dropped. If it doesn’t say ✔ Sent once it’s back, send it again.';
   }
   if (answerSending) {
-    answerSending = false;
-    answerErr = 'The connection dropped. If it doesn’t say ✔ Sent once it’s back, send it again.';
+    answerAgain = !!pendingAnswer;
+    answerSending = answerAgain;
+    if (!answerAgain) answerErr = 'The connection dropped. If it doesn’t say ✔ Sent once it’s back, send it again.';
   }
   render();
   if (notice?.final) return;
@@ -548,7 +565,7 @@ function submitCode(box: HTMLInputElement, err: HTMLElement): void {
     clearInterval(pingTimer);
     connected = everConnected = gameSeen = rejoining = seatMoved = teamAsked = fullJoin = newForm = false;
     attempts = fullTries = 0;
-    seats = view = teamPick = outOf = pendingName = seatId = null;
+    seats = view = teamPick = outOf = pendingName = seatId = pendingWager = pendingAnswer = lostSend = null;
     seatsNote = '';
     void start(c, true);
   } else {
@@ -643,6 +660,7 @@ function onMessage(m: RoomToPhone): void {
       if (sendingArm >= 0 && (view.armId !== sendingArm || view.phase === 'lobby')) stopSending();
       if (lostArm >= 0 && view.armId !== lostArm) lostArm = -1;
       resendHeld(view);
+      resendPending(view);
       // The answers just locked over words typed and not sent: they go now, marked (the room takes them a moment after
       // the lock). Not once the host has judged this seat: it keeps what it was judged on. Marked 'lock' even after the
       // clock ran out: what went at time's up is 'time', and these are the words as they are now (typed on since, or
@@ -666,7 +684,8 @@ function onMessage(m: RoomToPhone): void {
       else if (m.outcome === 'early') vibrate(250);
       break;
     case 'wagered': {
-      wagerSending = false;
+      wagerSending = wagerAgain = false;
+      pendingWager = null;
       const sym = view?.currency ?? '';
       wagerErr = m.ok
         ? ''
@@ -685,7 +704,8 @@ function onMessage(m: RoomToPhone): void {
     case 'answered': {
       // (Words this phone sent by itself: quiet either way. The view says if they went.)
       if (answerSends.shift() === 'auto') break;
-      answerSending = false;
+      answerSending = answerAgain = false;
+      pendingAnswer = null;
       const picked = !!answerTap;
       if (m.ok) answerTapTaken = picked;
       else answerTap = '';
@@ -704,6 +724,7 @@ function onMessage(m: RoomToPhone): void {
     }
     case 'kicked': {
       seatMoved = false;
+      pendingWager = pendingAnswer = null;
       const team = !!view?.teams;
       seatId = null;
       view = null;
@@ -860,6 +881,7 @@ function keepSeat(): void {
 /** Lets go of this seat to pick again. */
 function leaveSeat(): void {
   send({ t: 'leave' });
+  pendingWager = pendingAnswer = null;
   saveSeat(null);
   seatId = null;
   view = null;
@@ -960,6 +982,57 @@ function resendHeld(v: PhoneView): void {
     held = null;
     // Pressing again counts while the buzzers are open (or joins the queue while someone answers); not once closed.
     if (v.phase === 'armed' || v.phase === 'answering') lostArm = v.armId;
+  }
+}
+
+/** What this seat's wager round shows now, to tell whether someone else put in a newer one (pendingWager.seen). */
+const wagerSeen = (w: PhoneWager | undefined): string => (w ? `${w.amount ?? ''} ${w.host ? 'host' : ''} ${w.by ?? ''} ${w.hidden ? 'hidden' : ''}` : '');
+/** The same for its answer round. */
+const answerSeen = (a: PhoneView['answer']): string => (a ? JSON.stringify([a.text ?? '', a.pick ?? '', a.by ?? '', !!a.hidden, a.auto ?? '']) : '');
+
+/**
+ * Back in the seat on a new connection with a wager or an answer the room never answered: it goes again once, if its
+ * round is still open and nothing newer is in. Already there (the view shows it as this phone's): "✔ Sent". Someone
+ * else's newer one in (a teammate's, the host's): not sent, and the line says what's in. Its round closed meanwhile:
+ * "Not sent: the wagers closed while you were reconnecting" on the buzzer.
+ */
+function resendPending(v: PhoneView): void {
+  if (!connected) return;
+  const pw = pendingWager;
+  if (pw && pw.on !== ws) {
+    const w = v.wager;
+    pendingWager = null;
+    wagerSending = wagerAgain = false;
+    if (pw.seat !== seatId) {
+      // (Another seat now: nothing of the old one's goes.)
+    } else if (!w?.mine || w.id !== pw.id || !w.open) lostSend = { id: pw.id, text: 'Not sent: the wagers closed while you were reconnecting' };
+    else if (w.amount === pw.amount && !w.host && (!w.by || !!w.byYou)) {
+      // It got there.
+    } else if (wagerSeen(w) === pw.seen) {
+      send({ t: 'wager', id: pw.id, amount: pw.amount });
+      pendingWager = { ...pw, on: ws };
+      wagerSending = wagerAgain = true;
+      awaitReply();
+    }
+  }
+  const pa = pendingAnswer;
+  if (pa && pa.on !== ws) {
+    const a = v.answer;
+    pendingAnswer = null;
+    answerSending = answerAgain = false;
+    if (pa.pick) answerTap = '';
+    if (pa.seat !== seatId) {
+      // (Another seat now.)
+    } else if (!a?.mine || a.id !== pa.id || !a.open) lostSend = { id: pa.id, text: 'Not sent: the answers closed while you were reconnecting' };
+    else if ((pa.pick ? a.pick === pa.pick : a.text !== undefined && sameAnswer(pa.text ?? '', a.text)) && !a.auto && (!a.by || !!a.byYou)) {
+      // It got there.
+    } else if (answerSeen(a) === pa.seen) {
+      if (pa.pick) answerTap = pa.pick;
+      sendAnswer({ t: 'answer', id: pa.id, ...(pa.pick ? { pick: pa.pick } : { text: pa.text }) }, 'own');
+      pendingAnswer = { ...pa, on: ws };
+      answerSending = answerAgain = true;
+      awaitReply();
+    }
   }
 }
 
@@ -2004,6 +2077,9 @@ function renderBuzz(v: PhoneView): void {
   $('card-status').className = cardsUp && (cls === 'right' || cls === 'wrong') ? cls : '';
   $('card-status-big').textContent = cardBig;
   $('card-status-small').textContent = cardSmall;
+  // A wager or answer that couldn't go again after a dropped connection: said, while its round is on.
+  if (lostSend && lostSend.id !== v.wager?.id && lostSend.id !== v.answer?.id) lostSend = null;
+  if (lostSend && !paused) small = [lostSend.text, small].filter(Boolean).join(' · ');
   if (sendingArm === v.armId && !mine && v.phase !== 'lobby') small = 'Sending…';
   if (lostArm === v.armId && !mine && cls !== 'first' && cls !== 'locked') small = 'Your buzz didn’t get through — press again';
   // Back from the background: until the room answers the ping, a press may be on a dead connection (it's kept).
@@ -2573,7 +2649,7 @@ function renderWager(v: PhoneView, w: PhoneWager, sym: string): void {
 /** The line under the wager box: green for what's in and shown; plain for "not shown here", and under the quiet "✔ Sent". */
 function drawWagerState(w: PhoneWager, team: boolean, sym: string): string {
   const state = wagerState(w, team, sym);
-  drawState('wager-state', state, wagerSending);
+  drawState('wager-state', state, wagerSending, wagerAgain);
   $('wager-state').classList.toggle('plain-note', (!!w.hidden && w.amount === undefined) || quietSent(w, team));
   return state;
 }
@@ -2673,8 +2749,8 @@ function sendUnsent(a: NonNullable<PhoneView['answer']>, why: AutoSent): void {
 const overMax = (w: PhoneWager, amount: number): boolean => !!w.limit && w.max !== undefined && amount > w.max;
 
 /** A box's state line: "Sending…" (grey: not in yet), what's in (green), or an edit not sent yet (amber: it isn't in). */
-function drawState(id: 'answer-state' | 'wager-state', state: string, sending: boolean): void {
-  $(id).textContent = sending ? 'Sending…' : state;
+function drawState(id: 'answer-state' | 'wager-state', state: string, sending: boolean, again = false): void {
+  $(id).textContent = sending ? (again ? 'Sending again…' : 'Sending…') : state;
   $(id).classList.toggle('sending', sending);
   $(id).classList.toggle('unsent', !sending && /^(Not sent yet|Type .* or less|⏱️ Sent)/.test(state));
 }
@@ -2851,7 +2927,7 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
   // (The box holds this round's words now: time may be up already, a box first drawn after a reconnect.)
   sendAtTimeUp();
   const state = answerState(a, team);
-  drawState('answer-state', state, answerSending);
+  drawState('answer-state', state, answerSending, answerAgain);
   // Green for what's in and shown; plain for "not shown here".
   $('answer-state').classList.toggle('plain-note', !!a.hidden && !a.text);
   $('answer-err').textContent = answerErr;
@@ -3310,7 +3386,9 @@ $('wager-form').addEventListener('submit', (e) => {
   }
   wagerErr = '';
   wagerSending = connected;
+  wagerAgain = false;
   if (!connected) wagerErr = 'Not connected: try again in a moment.';
+  else if (seatId) pendingWager = { seat: seatId, id: w.id, amount, seen: wagerSeen(w), on: ws };
   send({ t: 'wager', id: w.id, amount });
   if (connected) awaitReply();
   render();
@@ -3326,7 +3404,9 @@ $('answer-form').addEventListener('submit', (e) => {
   }
   answerErr = '';
   answerSending = connected;
+  answerAgain = false;
   if (!connected) answerErr = 'Not connected: try again in a moment.';
+  else if (seatId) pendingAnswer = { seat: seatId, id: a.id, text, seen: answerSeen(a), on: ws };
   sendAnswer({ t: 'answer', id: a.id, text }, 'own');
   if (connected) awaitReply();
   render();
@@ -3343,7 +3423,9 @@ $('answer-choices').addEventListener('click', (e) => {
   answerTap = pickToShow = pick;
   answerTapTaken = false;
   answerSending = connected;
+  answerAgain = false;
   if (!connected) ((answerErr = 'Not connected: try again in a moment.'), (answerTap = ''));
+  else if (seatId) pendingAnswer = { seat: seatId, id: a.id, pick, seen: answerSeen(a), on: ws };
   sendAnswer({ t: 'answer', id: a.id, pick }, 'own');
   if (connected) awaitReply();
   render();

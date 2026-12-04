@@ -1078,13 +1078,23 @@ try {
   const kept = await host.wait((m) => m.t === 'buzz' && m.armId === 8 && m.rank === 1, 'the press made while checking', 15_000);
   assert(kept.seatId === 'c' && catTap2.routes.length > routes, 'a press while "Checking connection…" on a dead socket still counts, sent once reconnected');
   setState({ phase: 'lobby', clue: null });
-  // An answer, a choice tapped, then a wager, sent into a dead socket: "Sending…" (not the green of "✔ Sent"), and within
-  // seconds, not the half a minute the pings take, "The connection dropped…": the phone checks, and starts again.
-  const deadSend = async (form, fill, value) => {
+  // An answer, a choice tapped, then a wager, sent into a dead socket: "Sending…" (not the green of "✔ Sent"); within
+  // seconds, not the half a minute the pings take, the phone checks and starts again, and sends it once more by itself
+  // ("Sending again…"), so the host gets it once and the phone says it's in, with nothing for the player to do.
+  const deadSend = async (form, fill, value, got) => {
     const state = cat.locator(`#${form}-state`);
     // (A multiple-choice answer: `value` is the choice tapped, which sends it.)
     const choice = fill === 'a choice' ? cat.locator('#answer-choices .choice', { hasText: value }) : null;
     await (choice ?? cat.locator(`#${form}-in`)).waitFor();
+    // (Every line the state shows, however briefly: "Sending again…" may last a moment only.)
+    await cat.evaluate((id) => {
+      window.stateObs?.disconnect();
+      window.stateSeen = [];
+      const el = document.getElementById(id);
+      window.stateObs = new MutationObserver(() => window.stateSeen.push(el.textContent));
+      window.stateObs.observe(el, { childList: true, characterData: true, subtree: true });
+    }, `${form}-state`);
+    const heard = host.got.length;
     routes = catTap2.routes.length;
     catTap2.stall();
     if (choice) await choice.click();
@@ -1095,26 +1105,55 @@ try {
     await state.getByText('Sending…').waitFor();
     const colour = await state.evaluate((e) => getComputedStyle(e).color);
     const at = Date.now();
-    await cat.locator(`#${form}-err`).getByText('The connection dropped.').waitFor({ timeout: 12_000 });
-    const took = Date.now() - at;
     await until(() => catTap2.routes.length !== routes, { timeout: 10_000, every: 250 });
-    await big(cat)
-      .getByText('Cat')
-      .or(choice ?? cat.locator(`#${form}-in`))
+    const took = Date.now() - at;
+    await host.wait((m) => host.got.indexOf(m) >= heard && got(m), `${fill} sent again`, 10_000);
+    await cat
+      .locator(`#${form}-send.sent`)
+      .or(state.getByText(/^✔ Sent/))
       .first()
       .waitFor();
+    await sleep(300);
+    const seen = await cat.evaluate(() => window.stateSeen);
+    const times = host.got.slice(heard).filter(got).length;
     assert(
-      colour !== 'rgb(111, 220, 140)' && took < 10_000 && (await cat.locator(`#${form}-err`).innerText()).startsWith('The connection dropped.'),
-      `${fill} sent into a dead socket: “Sending…” in grey, not the green of “✔ Sent”, then “The connection dropped…” in seconds, kept once back (${colour}, ${took} ms)`,
+      colour !== 'rgb(111, 220, 140)' &&
+        took < 10_000 &&
+        seen.includes('Sending again…') &&
+        times === 1 &&
+        !(await cat.locator(`#${form}-err`).innerText()) &&
+        !(await state.innerText()).startsWith('Sending'),
+      `${fill} sent into a dead socket: “Sending…” in grey, not the green of “✔ Sent”; in seconds the phone starts again and sends it once more (“Sending again…”), the host gets it once, and it says it's in (${colour}, ${took} ms, ${times}×, ${JSON.stringify(seen)})`,
     );
   };
   setState({ clue: { text: 'Q9' }, answers: { id: 'c9', open: true, seats: [{ id: 'c' }] } });
-  await deadSend('answer', 'an answer', 'Saturn');
+  await deadSend('answer', 'an answer', 'Saturn', (m) => m.t === 'answer' && m.id === 'c9' && m.seatId === 'c' && m.text === 'Saturn');
   const moons = ['Saturn', 'Jupiter', 'Uranus'].map((text, i) => ({ id: `m${i}`, text }));
   setState({ answers: { id: 'c9c', open: true, seats: [{ id: 'c' }], choices: moons } });
-  await deadSend('answer', 'a choice', 'Jupiter');
+  await deadSend('answer', 'a choice', 'Jupiter', (m) => m.t === 'answer' && m.id === 'c9c' && m.seatId === 'c' && m.pick === 'm1');
   setState({ clue: null, answers: null, wager: { id: 'c9w', kind: 'final', open: true, seats: [{ id: 'c', max: 1000 }] } });
-  await deadSend('wager', 'a wager', '300');
+  await deadSend('wager', 'a wager', '300', (m) => m.t === 'wager' && m.id === 'c9w' && m.seatId === 'c' && m.amount === 300);
+  // Someone newer put one in meanwhile (here the host typed $500 for Cat): the phone doesn't send its own again over
+  // it, and says what's in.
+  setState({ wager: { id: 'c9x', kind: 'final', open: true, seats: [{ id: 'c', max: 1000 }] } });
+  await cat.locator('#wager-in').waitFor();
+  const heardBefore = host.got.length;
+  routes = catTap2.routes.length;
+  catTap2.stall();
+  await cat.locator('#wager-in').fill('300');
+  await cat.locator('#wager-send').click();
+  await cat.locator('#wager-state').getByText('Sending…').waitFor();
+  setState({ wager: { id: 'c9x', kind: 'final', open: true, seats: [{ id: 'c', max: 1000, amount: 500, fromHost: true }] } });
+  await until(() => catTap2.routes.length !== routes, { timeout: 10_000, every: 250 });
+  await cat
+    .locator('#wager-state')
+    .getByText(/^The host has your wager as \D*500/)
+    .waitFor();
+  await sleep(500);
+  assert(
+    !host.got.slice(heardBefore).some((m) => m.t === 'wager' && m.id === 'c9x') && !(await cat.locator('#wager-err').innerText()),
+    'a wager lost with the connection while the host put in a newer one: not sent again, and the phone says what the host has',
+  );
   setState({ wager: null });
   await big(cat).getByText('Cat').waitFor();
 

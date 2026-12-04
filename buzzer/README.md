@@ -141,9 +141,12 @@ room, plus the phone page it serves. It is not part of the app's single-file bui
   minute how long they've been away, and that the player is still in; the names screen says the same). The app saves the
   buzzers' state with the game, so a host reload mid-clue keeps who is answering and who already missed it.
 - **Phones come back**: a phone that gets its seat back (a reload, a new connection) is told where its buzz of the
-  current opening stands ("You're 2nd…"). A press the room hasn't answered is kept by the phone page and sent again
-  once it is back in its seat, if that opening is still on (the room counts one buzz per seat per opening and answers
-  a repeat with where it stands); otherwise the phone says "Your buzz didn't get through — press again". While it
+  current opening stands ("You’re 2nd in line…"). A press the room hasn't answered is kept by the phone page and sent
+  again once it is back in its seat, if that opening is still on (the room counts one buzz per seat per opening and
+  answers a repeat with where it stands); otherwise the phone says "Your buzz didn't get through — press again". A
+  wager or answer the room hasn't answered goes again once too ("Sending again…"), unless the view shows it got there,
+  someone newer (a teammate, the host) put one in meanwhile, or its round closed (the room takes the latest per seat,
+  and the host skips one it has, so twice is harmless). While it
   can't reach the room, "Reconnecting…" covers its buzzer; after a few tries, a phone the browser says is online says
   the game's buzzer server can't be reached right now, that the host has been told (the host panel says the phones
   aren't connected) and to keep the page open, and only an offline one says to check its Wi-Fi or mobile data.
