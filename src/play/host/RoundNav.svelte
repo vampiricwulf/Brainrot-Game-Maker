@@ -14,14 +14,28 @@
   import { hostAsk, offerMenu } from './slots.svelte';
   import { justShown } from './guard';
   import { secondClick } from '../../lib/oneshot';
-  import { onVerb } from './goon';
+  import { onVerb, rankPending } from './goon';
   import { leaveAsk } from './leave';
   import { app, clearToast, hint } from '../../lib/app.svelte';
   import { cardsHeld } from '../../lib/sentcards';
   import { raceWonNow } from '../../lib/boardgame';
 
-  let { game, session, onprev, onnext, ongoto }: { game: Game; session: Session; onprev: () => void; onnext: () => void; ongoto?: (index: number) => void } =
-    $props();
+  let {
+    game,
+    session,
+    onprev,
+    onnext,
+    ongoto,
+    unranked = [],
+  }: {
+    game: Game;
+    session: Session;
+    onprev: () => void;
+    onnext: () => void;
+    ongoto?: (index: number) => void;
+    /** 🏅 Ranked covers shown with no placements given (the check's unranked): leaving says so (an RPG round's too). */
+    unranked?: { id: string; label: string }[];
+  } = $props();
 
   const round = $derived(game.rounds[session.currentRound]);
   const board = $derived(!!round && isBoard(round));
@@ -170,7 +184,7 @@
       to: typeof what === 'number' ? roundName(game.rounds[what], what) : target,
       next: what === 'next' || what === session.currentRound + 1,
     });
-    const also = goesWith(here);
+    const also = [goesWith(here), ...unranked.map((u) => `${rankPending(u.label)}.`)].filter(Boolean).join(' ');
     setAsk({
       text: also ? `${q.text} ${also}` : q.text,
       ok: q.ok,

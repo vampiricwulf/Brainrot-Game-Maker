@@ -190,7 +190,7 @@ try {
   await page.keyboard.press('n');
   const ask = goOnCheck(page).locator('[data-goon-item="rank:s2"]');
   await ask.waitFor();
-  assert((await ask.innerText()).includes('Card 2 uncovered, no placements given'), `the check: ${await ask.innerText()}`);
+  assert((await ask.innerText()).includes('Card 2 shown, no placements given'), `the check: ${await ask.innerText()}`);
   await goOnCheck(page, { ready: true }).waitFor();
   await quick(page, '🏅 Rank Card 2').click();
   await rankRow().waitFor();

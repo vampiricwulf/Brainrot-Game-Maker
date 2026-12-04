@@ -273,9 +273,10 @@ words and color), or on the stage from a picture's menu (**🙈 Hide it under a 
   name, or "🙈 Hidden object 1" in one window: `Q` and ✨ Show all work on them too.
 - **🏅 Ranked when uncovered** (a covered item's tick in the editor, for a debate's scenarios or a task's entries):
   uncovering one opens **🏅 Rank** headed with its card's words ("Scenario 3", or "Card 2" for a numbered card), never
-  what's under it. Going on (the next slide, the next round, ▦ Done ▶ board) with one uncovered and no placements given
-  asks first: "Scenario 3 uncovered, no placements given", with **🏅 Rank Scenario 3**. ✨ Show all doesn't open it:
-  the check asks about each instead. Covering it again closes its Rank row.
+  what's under it. Going on (the next slide, the next round, ▦ Done ▶ board, a board game's Next turn ▶) with one shown
+  and no placements given asks first: "Scenario 3 shown, no placements given", with **🏅 Rank Scenario 3**. Leaving a
+  round from ◀ ▶ says so too, and in an RPG round the status line notes it while it's pending. ✨ Show all doesn't open
+  it: the check asks about each instead. Hiding it again closes its Rank row. (RPG screens and board spaces have no 🏅.)
 - With the audience window open, your copy of the stage shows the covered ones faded, with a 🙈 label. In a single
   window you see what viewers see (a hidden one isn't there to click: use the 🙈 Hidden here row), and you can't edit a
   covered one until you uncover it.

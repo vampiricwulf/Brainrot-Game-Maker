@@ -7342,6 +7342,7 @@
           answersJudged();
         }}
         onnextround={() => nextRound(1)}
+        unranked={go.unranked}
         onprevround={() => nextRound(-1)}
         ongotoround={(i) => nextRound(i - session.currentRound)}
         onbackfromfinal={backFromFinal}

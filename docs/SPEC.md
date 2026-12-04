@@ -2035,8 +2035,10 @@ there.
   Show all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, else `cover#id` (an item put on the stage always, so one still there after
   its clue closes is the same ranking), and headed with its card's
   label ("Card 2" for a numbered one); covered again, its row closes. The check before going on (`slide`, `nextround`,
-  `done`) asks about each uncovered ranked cover on stage with no ranking counted: "Scenario 4 uncovered, no placements
-  given", with 🏅 Rank Scenario 4.
+  `done`, and a board game's Next turn ▶, `turn`) asks about each shown ranked cover on stage with no ranking counted:
+  "Scenario 4 shown, no placements given" (goon.ts `rankPending`), with 🏅 Rank Scenario 4. Leaving a round from ◀ ▶
+  (RoundNav's question) says the same of each, and an RPG round's status line notes them while they're pending
+  (`data-rank-pending`, by their headings only: safe in one window). No 🏅 on RPG screens or board spaces.
 - **Current picker marker**: the plates highlight who's up (§6.1): the player who picks the next clue, in a board
   game whose turn it is (a glowing outline or arrow in their color). The host can move it anytime by clicking a player's name plate, or with `P` then the player's number. Optional
   setting: after an award, move the marker automatically to the player who was awarded (TV-style control of the board).

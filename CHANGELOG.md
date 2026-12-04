@@ -135,6 +135,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Revealing and hiding is 👁 Show to viewers / 🙈 Hide from viewers everywhere (objects, spaces, pictures), and a hidden object's number no longer changes when another is shown. A hidden object's and a secret space's card says 👁 Viewers see it or 🙈 Hidden from viewers.
 - 🙈 Covered is 🙈 Hidden here (✨ Show all, 🙈 Hide them all again), and on an RPG screen it lists the hidden objects; Q (👁 Show next) shows the next one there too.
 - Older versions of the app show a carded or blurred RPG object as gone and a blurred space as “?”, and forget what you showed during a show when they resume it.
+- In a board game, Next turn ▶ asks first when a 🏅 ranked card was shown and nobody was placed on it, and leaving a round says so too; the check now reads "Scenario 4 shown, no placements given" (it said "uncovered"). In an RPG round the status line notes it while it's pending.
 
 ### Fixed
 

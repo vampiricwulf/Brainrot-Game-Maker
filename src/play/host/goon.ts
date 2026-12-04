@@ -365,7 +365,7 @@ export type GoCtx = {
   final: FinalNow;
   /** A board game's turn (null outside one). */
   board: BoardNow | null;
-  /** 🏅 The ranked covers uncovered on stage with no placements given (rankops.ts unrankedCovers; left out: none). */
+  /** 🏅 The ranked covers shown on stage with no placements given (rankops.ts unrankedCovers; left out: none). */
   unranked?: { id: Id; label: string }[];
   /**
    * The controls hidden (H): what's said goes in a toast (with an audience window; in one window, on air, none
@@ -2173,24 +2173,27 @@ export function leftNow(c: GoCtx, step: Step): LeftItem[] {
                     : step.id === 'results'
                       ? tieItems(c)
                       : step.id === 'turn'
-                        ? turnItems(c)
+                        ? [...turnItems(c), ...rankItems(c)]
                         : [];
   return all.filter((i) => !quieted(c, i));
 }
 
 /**
- * 🏅 A ranked cover uncovered with no placements given (going on to the next slide, round or the board would leave it):
- * "Scenario 4 uncovered, no placements given", with 🏅 Rank it (the Rank row opens on it, the check closes).
+ * 🏅 A ranked cover shown with no placements given (going on to the next slide, round, turn or the board would leave
+ * it): "Scenario 4 shown, no placements given", with 🏅 Rank it (the Rank row opens on it, the check closes).
  */
 function rankItems(c: GoCtx): LeftItem[] {
   return (c.unranked ?? []).map((u): LeftItem => ({
     id: `rank:${u.id}`,
     kind: 'loss',
-    text: `${u.label} uncovered, no placements given`,
+    text: rankPending(u.label),
     lost: 'its placement points',
     quick: [{ label: `🏅 Rank ${u.label}`, then: 'close', run: () => c.act.rank(u.id), aria: `Rank the players on ${u.label}` }],
   }));
 }
+
+/** What's said of a 🏅 ranked cover shown with nobody placed on it yet (by its heading as viewers see it). */
+export const rankPending = (label: string): string => `${label} shown, no placements given`;
 
 /** Its kind silenced this game. */
 const quieted = (c: GoCtx, i: LeftItem): boolean => !!i.quiet && (c.session.goonQuiet ?? []).includes(i.quiet);

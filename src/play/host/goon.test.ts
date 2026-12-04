@@ -1992,6 +1992,16 @@ describe('a board game’s turn (3.4 L)', () => {
     expect(st.id).toBe('turn');
   });
 
+  it('🏅 a ranked card shown with no placements given: Next turn ▶ asks first, with 🏅 Rank it', () => {
+    const { at } = playing();
+    const { st, items } = turn(at({ unranked: [{ id: 'c2', label: 'Card 2' }] }));
+    expect(st.id).toBe('turn');
+    expect(lines(items)).toContainEqual(['loss: Card 2 shown, no placements given', '🏅 Rank Card 2 · close']);
+    items.find((i) => i.id === 'rank:c2')!.quick[0].run();
+    expect(did).toEqual(['rank c2']);
+    expect(turn(at()).items.some((i) => i.id.startsWith('rank:'))).toBe(false);
+  });
+
   it('presses it takes (6.2): D, Enter, N as before; following the blue button N, Enter, Enter, N; N, N skips the turn; Shift+click once', () => {
     const { g, s, live, at, setSteps } = playing();
     const { st, items } = turn(at());
@@ -2011,7 +2021,7 @@ describe('a board game’s turn (3.4 L)', () => {
   });
 });
 
-describe('🏅 a ranked cover uncovered with no placements given', () => {
+describe('🏅 a ranked cover shown with no placements given', () => {
   it('asks before the next slide, the next round or ▦ Done ▶ board, with 🏅 Rank it as its fix', () => {
     const { g, s } = setup();
     const r = newSlidesRound();
@@ -2022,7 +2032,7 @@ describe('🏅 a ranked cover uncovered with no placements given', () => {
     const unranked = [{ id: 'c1', label: 'Scenario 4' }];
     const c = ctx(g, s, { unranked });
     const items = leftNow(c, mainStep(c)!);
-    expect(lines(items)).toEqual([['loss: Scenario 4 uncovered, no placements given', '🏅 Rank Scenario 4 · close']]);
+    expect(lines(items)).toEqual([['loss: Scenario 4 shown, no placements given', '🏅 Rank Scenario 4 · close']]);
     expect(items[0].lost).toBe('its placement points');
     items[0].quick[0].run();
     expect(did).toEqual(['rank c1']);

@@ -20,7 +20,7 @@
   import { justShown } from './host/guard';
   import { focusMain } from './host/focus';
   import GoOnCheck from './host/GoOnCheck.svelte';
-  import { flowSteps, mayAsk, type GoPanel } from './host/goon';
+  import { flowSteps, mayAsk, rankPending, type GoPanel } from './host/goon';
   import { CHECK, FLOW } from './host/verbs';
   import { phoneAwaySince } from './host/phoneaway.svelte';
   import { endLine, tiebreakLine } from './host/endlines';
@@ -160,6 +160,7 @@
     onundo,
     onredo,
     onnextround,
+    unranked = [],
     onprevround,
     ongotoround,
     onbackfromfinal,
@@ -312,6 +313,11 @@
     onredo: () => void;
     onnextround: () => void;
     onprevround: () => void;
+    /**
+     * 🏅 Ranked covers shown with no placements given (the check's): an RPG round's status line notes them while they're
+     * pending, and leaving a round says so. By their headings as viewers see them (never what's under them).
+     */
+    unranked?: { id: string; label: string }[];
     /** Jump to any round (the round picker). */
     ongotoround: (index: number) => void;
     onbackfromfinal: () => void;
@@ -1682,6 +1688,10 @@
       {@const rpgHow = touchScreen.on
         ? 'Move with the pad · tap objects on the stage · drag avatars · drag a box to select several'
         : 'Move with the arrows or the pad (numpad / Alt+arrows) · click objects on the stage · drag avatars · drag a box to select several'}
+      {#if unranked.length}
+        {@const pending = `🏅 ${rankPending(unranked[0].label)}${unranked.length > 1 ? ` (and ${unranked.length - 1} more)` : ''}`}
+        <span class="say" data-rank-pending title={pending} use:tinyCut={pending}>{pending}</span>
+      {/if}
       <span class="muted hint" title={rpgHow} use:tinyCut={rpgHow}>{rpgHow}</span>
     {:else if session.phase === 'boardgame'}
       <b>{round?.name}</b>
@@ -2443,7 +2453,7 @@
       <span class="spacer"></span>
       <!-- Fresh per round, so its click guard also covers the second half of a double-click on "Yes". -->
       {#key session.currentRound}
-        <RoundNav {game} {session} onprev={onprevround} onnext={onnextround} ongoto={ongotoround} />
+        <RoundNav {game} {session} onprev={onprevround} onnext={onnextround} ongoto={ongotoround} {unranked} />
       {/key}
     {/if}
   </div>
