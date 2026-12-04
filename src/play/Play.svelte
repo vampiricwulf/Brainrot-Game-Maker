@@ -1874,9 +1874,10 @@
     if (!ans || ans.id !== tiebreakerRoundId(session) || !(session.tiebreakerRevealed || ans.locked)) return null;
     const tied = tiedForFirst(session).map((p) => p.id);
     const judged: Record<string, true> = Object.fromEntries(Object.keys(judgedOn(session, tbTag(session))).map((id) => [id, true]));
-    // (Its winner, crowned: judged, with no score event.)
-    if (session.rollOffWinner && session.tiebreakClue && tiebreakHolds(session, tied)) judged[session.rollOffWinner] = true;
-    const plan = judgeAllPlan(tied, ans.seats, usableChoices(game.tiebreaker?.choices), judged, true);
+    // (Its winner, crowned: judged, with no score event, and nobody else is crowned over them.)
+    const won = !!session.rollOffWinner && !!session.tiebreakClue && tiebreakHolds(session, tied);
+    if (won) judged[session.rollOffWinner!] = true;
+    const plan = judgeAllPlan(tied, ans.seats, usableChoices(game.tiebreaker?.choices), judged, true, won);
     return plan.right.length || plan.wrong.length || plan.several?.length ? plan : null;
   }
 

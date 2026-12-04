@@ -125,7 +125,7 @@
   const ids = $derived(listed.map((p) => p.id));
   const right = $derived(rightChoice(choices));
   /** Who ✔ Judge all would mark (nobody while answers can still change). */
-  const plan = $derived(onjudgeall && right && !open ? judgeAllPlan(ids, answers, choices, judged, oneWinner) : { right: [], wrong: [] });
+  const plan = $derived(onjudgeall && right && !open ? judgeAllPlan(ids, answers, choices, judged, oneWinner, !!won) : { right: [], wrong: [] });
   const rightLetter = $derived(right ? letter(choices.indexOf(right)) : '');
   /** A single window's ✍ clue: the words' rows, counts and ✔ Judge all keep their room while those aren't there. */
   const keepRoom = $derived(!dual && !hideUntilShown);

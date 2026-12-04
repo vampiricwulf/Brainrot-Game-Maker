@@ -123,6 +123,9 @@ describe('multiple choice', () => {
     expect(judgeAllPlan(['p1', 'p2', 'p3'], { p1: b, p2: a, p3: a }, u, {}, true)).toEqual({ right: ['p1'], wrong: ['p2', 'p3'] });
     expect(judgeAllPlan(['p1', 'p2', 'p3'], { p1: b, p2: b, p3: a }, u, {}, true)).toEqual({ right: [], wrong: ['p3'], several: ['p1', 'p2'] });
     expect(judgeAllPlan(['p1', 'p2'], { p1: a, p2: a }, u, {}, true)).toEqual({ right: [], wrong: ['p1', 'p2'] });
+    // Its winner crowned already (their 🏆): nobody else is, the wrong ones still are.
+    expect(judgeAllPlan(['p1', 'p2', 'p3'], { p1: b, p2: b, p3: a }, u, { p1: 1 }, true, true)).toEqual({ right: [], wrong: ['p3'] });
+    expect(judgeAllPlan(['p1', 'p2'], { p1: b, p2: b }, u, { p1: 1 }, true, true)).toEqual({ right: [], wrong: [] });
     // (Without it, several right are all right, as on a clue.)
     expect(judgeAllPlan(['p1', 'p2'], { p1: b, p2: b }, u)).toEqual({ right: ['p1', 'p2'], wrong: [] });
   });
