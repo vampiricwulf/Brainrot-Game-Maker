@@ -609,6 +609,17 @@ export function startRollOff(
   live.overlay = { ...overlay, rollId: logged.id };
 }
 
+/**
+ * Another round starts: a shop, a sheet, a pop-up, the dice or a wheel left up goes. The scores over one of them stay
+ * up, but closing them doesn't bring it back in the new round.
+ */
+export function leaveRoundTools(live: Live): void {
+  const o = live.overlay;
+  const gone = (k?: string) => k === 'shop' || k === 'sheet' || k === 'popup' || k === 'dice' || k === 'wheel';
+  if (gone(o?.kind)) live.overlay = null;
+  else if (o?.kind === 'scoreboard' && gone(o.under?.kind)) o.under = undefined;
+}
+
 /** The scores on screen, over whatever is up (a wheel still to land, a result still to act on): S again puts it back. */
 export function toggleScoreboard(live: Live): void {
   const o = live.overlay;

@@ -240,6 +240,7 @@
   import { forgetNotBack, phonesBackState, phonesNotBack } from './host/phoneaway.svelte';
   import {
     applyScoreCard,
+    leaveRoundTools,
     openDice,
     openPlayerWheel,
     openWheel,
@@ -1292,13 +1293,9 @@
       setEditing(false);
       if (session.currentRound === overlayRound) return;
       overlayRound = session.currentRound;
-      const o = app.live.overlay;
-      const gone = (k?: string) => k === 'shop' || k === 'sheet' || k === 'popup' || k === 'dice' || k === 'wheel';
-      if (gone(o?.kind)) app.live.overlay = null;
+      leaveRoundTools(app.live);
       // (A question pop-up asked in another round is put away too: askedUp no longer sees it.)
       if (session.asked && session.asked.round !== session.currentRound) askAway();
-      // The scores over one of them stay up, but closing them doesn't bring it back in the new round.
-      else if (o?.kind === 'scoreboard' && gone(o.under?.kind)) o.under = undefined;
     });
   });
   // The followed party moving on (the keys, the pad, the map, a doorway, a drag) closes a shop or a pop-up left up on

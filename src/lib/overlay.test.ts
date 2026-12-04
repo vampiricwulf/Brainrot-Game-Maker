@@ -30,6 +30,7 @@ import {
   spinWheel,
   startRollOff,
   toggleScoreboard,
+  leaveRoundTools,
   wheelEdited,
   wheelPool,
   wheelSpentUp,
@@ -248,6 +249,19 @@ describe('the scores over a tool', () => {
     // Nothing under them: they just go.
     live.overlay = null;
     toggleScoreboard(live);
+    toggleScoreboard(live);
+    expect(live.overlay).toBeNull();
+  });
+
+  it('another round: a wheel left up goes; the scores over one stay up, and closing them doesn’t bring it back', () => {
+    const { session, live } = withPlayers();
+    openPlayerWheel(live, session);
+    leaveRoundTools(live);
+    expect(live.overlay).toBeNull();
+    openPlayerWheel(live, session);
+    toggleScoreboard(live);
+    leaveRoundTools(live);
+    expect(live.overlay).toMatchObject({ kind: 'scoreboard', under: undefined });
     toggleScoreboard(live);
     expect(live.overlay).toBeNull();
   });
