@@ -117,12 +117,19 @@
       {:else if 'heading' in item}
         <div class="heading">{item.heading}</div>
       {:else if 'row' in item}
-        <!-- (A counter's verbs on one line: its name, then each, read out with the name.) -->
-        <div class="mrow" role="group" aria-label={item.row}>
-          <span class="rname">{item.row}</span>
+        <!-- (A counter's verbs on one line: its name, then each, read out with the name. With no name, a pair sharing the
+          line, each with its key: ↶ Undo · ↷ Redo.) -->
+        <div class="mrow" class:bare={!item.row} role="group" aria-label={item.row || undefined}>
+          {#if item.row}<span class="rname">{item.row}</span>{/if}
           {#each item.items as it, j (j)}
-            <button role="menuitem" class="rbtn" title={it.hint} aria-label="{item.row}: {it.label}" onclick={() => run(it.onclick)}
-              ><span class="label">{it.label}</span></button
+            <button
+              role="menuitem"
+              class="rbtn"
+              title={it.hint}
+              aria-label={item.row ? `${item.row}: ${it.label}` : undefined}
+              disabled={it.disabled}
+              onclick={() => run(it.onclick)}
+              ><span class="label">{it.label}</span>{#if it.keys}<kbd aria-hidden="true">{keysText(it.keys)}</kbd>{/if}</button
             >
           {/each}
         </div>
@@ -242,6 +249,17 @@
   }
   .rbtn {
     padding: 4px 8px;
+  }
+  /* A pair with no name: each takes half the line, its key after its words. */
+  .mrow.bare {
+    padding-left: 0;
+  }
+  .bare .rbtn {
+    flex: 1;
+    padding: 5px 10px;
+  }
+  .rbtn kbd {
+    padding-left: 10px;
   }
   .heading {
     padding: 4px 10px 2px;

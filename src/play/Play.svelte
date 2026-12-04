@@ -259,7 +259,7 @@
   import InlineAsk from './host/InlineAsk.svelte';
   import AudienceView from './AudienceView.svelte';
   import type { HostAsk, PlayerVerbs } from './host/slots.svelte';
-  import { selectItems, stageMenuOf, type Moment, type StageItem } from './host/stagemenu';
+  import { selectItems, stageMenuOf, type Moment, type StageItem, type StageRow } from './host/stagemenu';
   import { CHECK, FLOW, VERBS } from './host/verbs';
   import { CHECK_GUARD_MS, DOUBLE_CLICK_MS, KEY_GUARD_MS } from './host/guard';
   import { focusedQuietly, focusMain, focusQuiet } from './host/focus';
@@ -4906,16 +4906,22 @@
   let boxMenu = $state<(() => StageItem[]) | null>(null);
 
   /**
-   * ↶ Undo and ⬛ Be right back, in every moment. (One window: Undo doesn't name its step, as it's on stream.) The
+   * ↶ Undo · ↷ Redo and ⬛ Be right back, in every moment. (One window: neither names its step, as it's on stream.) The
    * countdown too where the moment's own actions don't have it (the board, a round's title card, Game over…): the
    * status line has ⏱️ only where a clock fits, so T and this menu start one anywhere.
    */
-  function standingItems(m: Moment): StageItem[] {
+  function standingItems(m: Moment): (StageItem | StageRow)[] {
     return [
       ...(m.steps.some((it) => it.id === 'clock') ? [] : [clockItem()]),
-      { id: 'undo', label: '↶ Undo', keys: 'Ctrl+Z', disabled: !undoText, ...(dual && undoText ? { hint: `Undo: ${undoText}` } : {}), onclick: doUndo },
-      // (Right under it: the step Ctrl+Z took back comes back. In one window, where viewers see it, neither names it.)
-      { id: 'redo', label: '↷ Redo', keys: 'Ctrl+Y', disabled: !redoText, ...(dual && redoText ? { hint: `Redo: ${redoText}` } : {}), onclick: doRedo },
+      // (One line: ↷ Redo brings back the step Ctrl+Z took back. In one window, where viewers see it, neither names it.)
+      {
+        id: 'undoredo',
+        row: '',
+        items: [
+          { label: '↶ Undo', keys: 'Ctrl+Z', disabled: !undoText, ...(dual && undoText ? { hint: `Undo: ${undoText}` } : {}), onclick: doUndo },
+          { label: '↷ Redo', keys: 'Ctrl+Y', disabled: !redoText, ...(dual && redoText ? { hint: `Redo: ${redoText}` } : {}), onclick: doRedo },
+        ],
+      },
       { id: 'cover', label: app.live.cover ? '▶ Back on' : '⬛ Be right back', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) },
     ];
   }

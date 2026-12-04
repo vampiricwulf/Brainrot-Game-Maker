@@ -6,7 +6,7 @@
  *   the heading ("🤝 Partner clue · Movies $400"), the blue button's step (N: it asks first when something's left, as the
  *   blue button does), a box's leading items (who found a Daily Double), the moment's own actions, the boxes' other
  *   items, the ways out (▦ Done ▶ board, ↩ Put back (keep tile)), the stage's own (🔤 Text here…, 🖼️ Picture here…, its
- *   covered items), then the standing ones (↶ Undo, ⬛ Be right back).
+ *   covered items), then the standing ones (↶ Undo · ↷ Redo on one line, ⬛ Be right back).
  * Each step shows once: an item with the blue button's words is that step, and goes.
  * Within one moment the items keep their places: one that can't be used now is greyed, not left out.
  */
@@ -20,6 +20,9 @@ export type MenuItem = Extract<MenuEntry, { label: string }>;
  * place); `lead`: a box's item that comes before the moment's steps.
  */
 export type StageItem = MenuItem & { id?: string; lead?: boolean };
+
+/** A line of the standing part holding a pair (↶ Undo · ↷ Redo, each with its key). */
+export type StageRow = Extract<MenuEntry, { row: string }> & { id?: string };
 
 /** A moment's own part of the menu, from the steps its keys do. */
 export type Moment = {
@@ -66,7 +69,7 @@ function joined(groups: MenuEntry[][]): MenuEntry[] {
  * the step's key if it has none of its own); the rest come after the steps, or before them when they lead. An item with
  * the blue button's words anywhere else is the same step: it's left out, so no step shows twice.
  */
-export function stageMenuOf(m: Moment, boxes: StageItem[], standing: StageItem[], stage: StageItem[] = []): MenuEntry[] {
+export function stageMenuOf(m: Moment, boxes: StageItem[], standing: (StageItem | StageRow)[], stage: StageItem[] = []): MenuEntry[] {
   const main = m.main;
   const own = [...m.steps, ...(m.exits ?? [])];
   const over = (it: StageItem): StageItem => {
@@ -75,7 +78,7 @@ export function stageMenuOf(m: Moment, boxes: StageItem[], standing: StageItem[]
   };
   // (Once each: two boxes may offer the same.)
   const extra = boxes.filter((b, i) => !own.some((it) => same(b, it)) && boxes.findIndex((x) => same(x, b)) === i);
-  const notMain = (g: StageItem[]) => (main ? g.filter((it) => it.label !== main.label) : g);
+  const notMain = (g: (StageItem | StageRow)[]) => (main ? g.filter((it) => !('label' in it) || it.label !== main.label) : g);
   return [
     ...(m.heading ? [{ heading: m.heading }] : []),
     ...joined([

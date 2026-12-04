@@ -736,17 +736,24 @@ export const openMenu = (page) => page.locator('.cm[role="menu"]');
 export async function menuLines(page) {
   const m = openMenu(page);
   await m.waitFor();
-  return m.evaluate((el) =>
-    [...el.children].map((c) => {
-      if (c.classList.contains('sep')) return '—';
-      if (c.classList.contains('heading')) return `# ${c.textContent.trim()}`;
-      // (A counter's line: "🎟 Tickets: − 1 · ＋ 1 · ✎ Set…".)
-      if (c.classList.contains('mrow'))
-        return `${c.querySelector('.rname')?.textContent.trim()}: ${[...c.querySelectorAll('button .label')].map((b) => b.textContent.trim()).join(' · ')}`;
+  return m.evaluate((el) => {
+    /** An item as it reads: "words · key", " (off)" when greyed. */
+    const item = (/** @type {Element} */ c) => {
       const key = c.querySelector('kbd')?.textContent.trim();
       return `${c.querySelector('.label')?.textContent.trim()}${key ? ` · ${key}` : ''}${/** @type {HTMLButtonElement} */ (c).disabled ? ' (off)' : ''}`;
-    }),
-  );
+    };
+    return [...el.children].map((c) => {
+      if (c.classList.contains('sep')) return '—';
+      if (c.classList.contains('heading')) return `# ${c.textContent.trim()}`;
+      // (A counter's line: "🎟 Tickets: − 1 · ＋ 1 · ✎ Set…". A pair with no name: "↶ Undo · Ctrl+Z / ↷ Redo · Ctrl+Y (off)".)
+      if (c.classList.contains('mrow')) {
+        const name = c.querySelector('.rname')?.textContent.trim();
+        if (!name) return [...c.querySelectorAll('button')].map(item).join(' / ');
+        return `${name}: ${[...c.querySelectorAll('button .label')].map((b) => b.textContent.trim()).join(' · ')}`;
+      }
+      return item(c);
+    });
+  });
 }
 
 /**

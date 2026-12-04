@@ -1256,8 +1256,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   blue button's step on its own (goon.ts `mainStep`, key `N`, through `goOn('menu')`: it asks first when something's
   left, as the blue button does; none where there's no blue button), the moment's own actions with their keys, the
   box's own items, the ways out (▦ Done ▶ board before the answer, a skip that asks first as the clue row's does; ↩ Put
-  back (keep tile); a question pop-up's ✕ Close before its answer; a shop's 🚪 Leave shop), then ↶ Undo `Ctrl+Z`, ↷ Redo
-  `Ctrl+Y` right under it, and ⬛ Be right back `K` (▶ Back on while it's up). Each step shows once: an item with the blue button's words is that step, and is left out
+  back (keep tile); a question pop-up's ✕ Close before its answer; a shop's 🚪 Leave shop), then one line "↶ Undo `Ctrl+Z` · ↷ Redo
+  `Ctrl+Y`" (each greyed when there's nothing to take back or bring back), and ⬛ Be right back `K` (▶ Back on while it's up). Each step shows once: an item with the blue button's words is that step, and is left out
   (stagemenu.ts `stageMenuOf`), so 👁 Reveal answer `R` shows only while the blue button is still on a slide, and no
   box offers the blue button's step (Show question ▶, Next ▶, a tool's Close). The play screen builds it from the steps
   its keys do (dKey, wKey, clockKey, partnerSpin…), so it works with the controls hidden; while the panel is up, each

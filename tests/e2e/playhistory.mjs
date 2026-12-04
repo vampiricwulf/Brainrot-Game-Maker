@@ -141,7 +141,9 @@ try {
   const boardMenu = await menuLines(page);
   const undoItem = openMenu(page).getByRole('menuitem', { name: '↶ Undo' });
   assert(
-    boardMenu.includes('↶ Undo · Ctrl+Z') && (await undoItem.getAttribute('title')) === null && !boardMenu.join().includes('picks next'),
+    boardMenu.some((l) => l.startsWith('↶ Undo · Ctrl+Z / ↷ Redo · Ctrl+Y')) &&
+      (await undoItem.getAttribute('title')) === null &&
+      !boardMenu.join().includes('picks next'),
     `the stage’s menu has ↶ Undo, not naming the step in one window (${boardMenu.join(' | ')})`,
   );
   assert(!boardMenu.some((l) => l.endsWith(' · N')), `a board with tiles left: no blue button's step in its menu (${boardMenu.join(' | ')})`);
@@ -152,15 +154,12 @@ try {
   await page.keyboard.press('Control+Shift+z');
   await page.waitForFunction((was) => document.querySelector('.panel .fixed button[title^="Undo"]')?.getAttribute('title') === was, undoTitle);
   assert(true, 'its ↶ Undo takes the step back (Ctrl+Shift+Z brings it back)');
-  // ↷ Redo is right under ↶ Undo in the stage's menu (Ctrl+Y): taken back again, its Redo brings the step back.
+  // ↷ Redo shares ↶ Undo's line in the stage's menu (Ctrl+Y): taken back again, its Redo brings the step back.
   await page.keyboard.press('Control+z');
   await page.waitForFunction((was) => document.querySelector('.panel .fixed button[title^="Undo"]')?.getAttribute('title') !== was, undoTitle);
   await stageBoxIn(page).click({ button: 'right', position: { x: 12, y: 12 } });
   const redoMenu = await menuLines(page);
-  assert(
-    redoMenu.indexOf('↷ Redo · Ctrl+Y') === redoMenu.indexOf('↶ Undo · Ctrl+Z') + 1,
-    `the stage’s menu has ↷ Redo · Ctrl+Y right under ↶ Undo (${redoMenu.join(' | ')})`,
-  );
+  assert(redoMenu.includes('↶ Undo · Ctrl+Z / ↷ Redo · Ctrl+Y'), `the stage’s menu has ↶ Undo · ↷ Redo on one line, with their keys (${redoMenu.join(' | ')})`);
   await openMenu(page).getByRole('menuitem', { name: '↷ Redo' }).click();
   await page.waitForFunction((was) => document.querySelector('.panel .fixed button[title^="Undo"]')?.getAttribute('title') === was, undoTitle);
   assert(true, 'its ↷ Redo brings the step back');

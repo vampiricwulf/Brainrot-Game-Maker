@@ -6,8 +6,10 @@ import { VERBS } from './verbs';
 
 const item = (label: string, more: Partial<StageItem> = {}): StageItem => ({ label, onclick: () => {}, ...more });
 /** Each line as it reads: "# heading", "words · key", " (off)" when greyed, "—" for a line. */
+const said = (i: { label: string; keys?: string; disabled?: boolean }) => `${i.label}${i.keys ? ` · ${i.keys}` : ''}${i.disabled ? ' (off)' : ''}`;
+/** (A row: "name: " then its items, " / " between them.) */
 const lines = (m: MenuEntry[]) =>
-  m.map((i) => ('sep' in i || 'row' in i ? '—' : 'heading' in i ? `# ${i.heading}` : `${i.label}${i.keys ? ` · ${i.keys}` : ''}${i.disabled ? ' (off)' : ''}`));
+  m.map((i) => ('sep' in i ? '—' : 'row' in i ? `${i.row ? `${i.row}: ` : ''}${i.items.map(said).join(' / ')}` : 'heading' in i ? `# ${i.heading}` : said(i)));
 
 describe('the stage’s menu', () => {
   it('says a key cap in a menu’s words', () => {
@@ -20,7 +22,7 @@ describe('the stage’s menu', () => {
     ).toMatchObject({ id: 'reveal', label: '👁 Reveal answer', keys: 'R', hint: VERBS.reveal.title });
   });
 
-  it('a clue: the blue button’s step first (N, on its own), the clue’s own actions, the ways out, then Undo, Redo and Cover', () => {
+  it('a clue: the blue button’s step first (N, on its own), the clue’s own actions, the ways out, then Undo · Redo and Cover', () => {
     const m = stageMenuOf(
       {
         heading: 'Movies · $400',
@@ -33,7 +35,10 @@ describe('the stage’s menu', () => {
         exits: [item('▦ Done ▶ board', { id: 'done', keys: 'Esc' }), item('↩ Put back (keep tile)', { id: 'putback', keys: 'Shift+Esc', disabled: true })],
       },
       [],
-      [item('↶ Undo', { keys: 'Ctrl+Z' }), item('↷ Redo', { keys: 'Ctrl+Y', disabled: true }), item('⬛ Be right back', { keys: 'K' })],
+      [
+        { id: 'undoredo', row: '', items: [item('↶ Undo', { keys: 'Ctrl+Z' }), item('↷ Redo', { keys: 'Ctrl+Y', disabled: true })] },
+        item('⬛ Be right back', { keys: 'K' }),
+      ],
     );
     expect(lines(m)).toEqual([
       '# Movies · $400',
@@ -46,8 +51,7 @@ describe('the stage’s menu', () => {
       '▦ Done ▶ board · Esc',
       '↩ Put back (keep tile) · Shift+Esc (off)',
       '—',
-      '↶ Undo · Ctrl+Z',
-      '↷ Redo · Ctrl+Y (off)',
+      '↶ Undo · Ctrl+Z / ↷ Redo · Ctrl+Y (off)',
       '⬛ Be right back · K',
     ]);
   });
