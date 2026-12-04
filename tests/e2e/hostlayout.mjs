@@ -1519,6 +1519,17 @@ try {
         JSON.stringify(rsb) === stageWas && rb.y >= rsb.y + rsb.height - 1 && fb.y >= rb.y - 1 && fb.y < rb.y + rb.height,
         `${w}×${h}: ⚖ Rules mid-game opens in the host panel, off the stage, which keeps its size and place, 📺 On stream at its foot in reach (the window starts at ${Math.round(rb.y)}, the stage ends at ${Math.round(rsb.y + rsb.height)})`,
       );
+      // (It takes the panel's width, one column that scrolls: never .modal's 760 px, nor its parts wrapped into columns.)
+      const rulesFit = await rulesWin.evaluate((e) => ({
+        wrap: getComputedStyle(e).flexWrap,
+        w: Math.round(e.getBoundingClientRect().width),
+        room: Math.round(Math.min(1180, /** @type {HTMLElement} */ (e.parentElement).clientWidth - 16)),
+        side: e.scrollWidth > e.clientWidth + 1,
+      }));
+      assert(
+        rulesFit.wrap === 'nowrap' && rulesFit.w >= rulesFit.room - 2 && !rulesFit.side,
+        `${w}×${h}: ⚖ Rules in the host panel is as wide as the panel lets it be, one column, nothing sideways (${JSON.stringify(rulesFit)})`,
+      );
       await p4.keyboard.press('Escape');
       await rulesWin.waitFor({ state: 'detached' });
       // 👥 Players opens in the host panel: a toast said meanwhile stays off the stage too (at the panel's foot).

@@ -8396,6 +8396,9 @@
   /* One window: ⚖ Game rules takes the panel's width (its fields' grids flow into more columns), so more of it shows in
      the band under the stage without scrolling. */
   .backdrop.in-panel .rules-modal,
+  .backdrop.in-panel .players-modal {
+    width: min(1180px, 100%);
+  }
   /* Under a 👥 row: their score first, then their card (tokens and stats), wrapping. */
   .row-below {
     display: flex;
@@ -8418,9 +8421,6 @@
   }
   .score-chip button {
     border-radius: 999px;
-  }
-  .backdrop.in-panel .players-modal {
-    width: min(1180px, 100%);
   }
   /* 👥 Players over the band under the stage: tighter, so more players are in sight. */
   .backdrop.in-panel .players-modal {
