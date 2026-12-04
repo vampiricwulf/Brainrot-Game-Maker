@@ -11,6 +11,7 @@ import {
   roundName,
   savedCardName,
   type Action,
+  type ClueCard,
   type DealPart,
   type Game,
   type MediaKind,
@@ -102,6 +103,9 @@ export interface Described {
   undoPlace: Place | null;
 }
 
+/** A question button's own fields (its ✎ Question… dialog): a change to one is "… question …". */
+const QUESTION_PARTS = new Set(['hostNotes', 'timerSeconds', 'everyone', 'onRight', 'answers', 'value']);
+
 const MEDIA_ICON: Record<MediaKind, string> = { image: '🖼️', video: '🎞️', audio: '🔊', font: '🔤' };
 const SIDE_NAME = { q: 'Question', a: 'Answer' } as const;
 
@@ -160,7 +164,26 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     } else if (a.do === 'question' && (path[i + 1] === 'question' || path[i + 1] === 'answer')) {
       at.crumbs.push('question');
       slide(a[path[i + 1] as 'question' | 'answer'], i + 2, placeFor);
-    }
+    } else if (a.do === 'question' && (path[i + 1] === 'extraSlides' || path[i + 1] === 'cards')) {
+      // (Its ✎ Question… dialog: a question slide after the first, "question 2", or a 🤫 card, "Card 2" or its name.)
+      at.crumbs.push('question');
+      const list = (path[i + 1] === 'cards' ? a.cards : a.extraSlides) ?? [];
+      const n = list.findIndex((s) => s.id === path[i + 2]);
+      if (n < 0) return;
+      if (path[i + 1] === 'cards') {
+        const card = list[n] as ClueCard;
+        at.crumbs.push(clueCardName(card, n));
+        reached(i + 3, 'card', card.name?.trim() || `card ${n + 1}`, '🤫', false);
+      } else {
+        at.crumbs.push(`${SIDE_NAME.q} ${n + 2}`);
+        reached(i + 3, 'slide', `question slide ${n + 2}`, undefined, false);
+      }
+      slide(list[n], i + 3, placeFor);
+    } else if (a.do === 'question' && path[i + 1] === 'choices') {
+      at.crumbs.push('question');
+      const n = a.choices?.findIndex((c) => c.id === path[i + 2]) ?? -1;
+      if (n >= 0) reached(i + 3, 'choice', `choice ${letter(n)} of ${describeAction(game, a)}`, '✍', false);
+    } else if (a.do === 'question' && typeof path[i + 1] === 'string' && QUESTION_PARTS.has(path[i + 1] as string)) at.crumbs.push('question');
   }
 
   function round(r: Round, index: number): void {

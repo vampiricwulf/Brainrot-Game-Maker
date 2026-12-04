@@ -10,6 +10,8 @@ import {
   newShapeEl,
   newTextEl,
   newVideoEl,
+  textSlide,
+  type Action,
   type AudioEl,
   type BoardGameRound,
   type BoardRound,
@@ -962,5 +964,35 @@ describe('Forge Phase 1: a slide thing’s secret is not an item’s', () => {
     const label = describeStep(diff(before, after), before, after).label;
     expect(label).toMatch(/^Hid .* in play$/);
     expect(label).not.toContain('host only');
+  });
+});
+
+describe('a question button’s ✎ Question… dialog', () => {
+  it('names a change to its more slides, its cards and its choices as the question’s', () => {
+    const before = sample();
+    const npc = screens(before)[1].slide.elements[1];
+    npc.role!.actions = [
+      {
+        id: 'q1',
+        do: 'question',
+        question: textSlide('Riddle?'),
+        answer: textSlide('Egg'),
+        extraSlides: [{ id: 'x1', ...textSlide('More') }],
+        cards: [{ id: 'k1', to: 'picker', name: 'Hint', ...textSlide('Shh') }],
+        choices: [
+          { id: 'c1', text: 'Egg' },
+          { id: 'c2', text: 'Ham' },
+        ],
+      },
+    ];
+    const edit = (f: (q: Extract<Action, { do: 'question' }>) => void) => {
+      const after = structuredClone(before);
+      f(screens(after)[1].slide.elements[1].role!.actions![0] as Extract<Action, { do: 'question' }>);
+      return describeStep(diff(before, after), before, after);
+    };
+    expect(edit((q) => ((q.extraSlides![0].elements[0] as TextEl).text = 'Even more')).where).toContain('question › Question 2');
+    expect(edit((q) => ((q.cards![0].elements[0] as TextEl).text = 'Shhh')).where).toContain('question › Hint');
+    expect(edit((q) => (q.choices![1].text = 'Bacon')).label).toContain('choice B');
+    expect(edit((q) => (q.hostNotes = 'Be kind')).where).toContain('question');
   });
 });

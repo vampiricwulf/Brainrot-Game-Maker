@@ -206,7 +206,7 @@ function actionSlides(actions: Action[] | undefined): Slide[] {
   const out: Slide[] = [];
   for (const a of actions ?? []) {
     if (a.do === 'popup' || a.do === 'card') out.push(a.slide);
-    if (a.do === 'question') out.push(a.question, a.answer);
+    if (a.do === 'question') out.push(a.question, ...(a.extraSlides ?? []), a.answer, ...(a.cards ?? []));
   }
   return out;
 }

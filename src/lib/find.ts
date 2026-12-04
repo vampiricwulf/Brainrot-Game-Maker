@@ -23,13 +23,20 @@ function slideWords(s: Slide | undefined): string[] {
   return (s?.elements ?? []).flatMap((e) => [e.kind === 'text' ? e.text : '', e.name ?? '']).filter(Boolean);
 }
 
-/** What buttons say: a slide shown, a 🤫 card, a question asked, a host note. */
+/** What buttons say: a slide shown, a 🤫 card, a question asked (its slides, notes, choices and cards), a host note. */
 function buttonWords(acts: Action[] | undefined): string[] {
   return (acts ?? []).flatMap((a) =>
     a.do === 'popup' || a.do === 'card'
       ? slideWords(a.slide)
       : a.do === 'question'
-        ? [...slideWords(a.question), ...slideWords(a.answer)]
+        ? [
+            ...slideWords(a.question),
+            ...(a.extraSlides ?? []).flatMap(slideWords),
+            ...slideWords(a.answer),
+            ...(a.hostNotes ? [a.hostNotes] : []),
+            ...(a.choices ?? []).map((c) => c.text),
+            ...(a.cards ?? []).flatMap(slideWords),
+          ]
         : a.do === 'note'
           ? [a.text]
           : [],

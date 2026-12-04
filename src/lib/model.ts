@@ -671,29 +671,57 @@ export function cardSlides(clue: Pick<Clue, 'cards'>): ClueCard[] {
   return clue.cards ?? [];
 }
 
-/** The tiebreaker clue: like a board clue's slides (more question slides after the first, then the answer). */
-export interface Tiebreaker {
-  questionSlide: Slide;
-  /** More question slides, shown in order before the answer (left out: just the one). */
+/**
+ * What every Question has, wherever it's asked (a tile, the tiebreaker, an "❓ Ask a question" pop-up): its slides after
+ * the first, 📝 notes, a ⏱️ countdown, ✍ Everyone answers with its choices, 🤫 cards and a 🎁 reward. A place takes the
+ * parts it has (a tile all of them; the tiebreaker no 🎁), with the same names everywhere, so a tile saved before it is
+ * unchanged.
+ */
+export interface QuestionParts {
+  /**
+   * More question slides, shown after the question slide in this order (a lead-in, then more information…): the host
+   * steps through them before revealing the answer. Absent (older games, and most questions): the one question slide.
+   */
   extraSlides?: ExtraSlide[];
-  answerSlide: Slide;
   hostNotes?: string;
+  /** ⏱️ Countdown (s): 0 none, null or left out the game's default. */
+  timerSeconds?: number | null;
+  /**
+   * ✍ Everyone answers (with phone buzzers): no buzzing; each player (on the tiebreaker, each tied player) types an
+   * answer on their phone, only the host sees them, and judges each.
+   */
+  everyone?: boolean;
+  /**
+   * ✍ multiple choice: 2 to CHOICES_MAX choices players pick from on their phone (kept when ✍ is off or the type
+   * changes, unused then, like partner rules).
+   */
+  choices?: Choice[];
+  /** 🤫 cards, in order (Card 1, Card 2…, or their names): at most MAX_CARDS. Never the answer slide itself. */
+  cards?: ClueCard[];
+  /**
+   * 🎁 What a right answer also gives (question rewards): counters (`stat`, op add) and items (`item`, op give) for each
+   * player judged right, with its points or instead of them (Value 0). On a tile, left out: as the category's, else the
+   * row's (clueOnRight). `[]` or null: none, ignoring the row's.
+   */
+  onRight?: Action[] | null;
 }
 
-export interface Clue {
+/**
+ * The tiebreaker clue: like a board clue's slides (more question slides after the first, then the answer), with a
+ * question's ⏱️, ✍ and choices. No 🎁: it gives no points.
+ */
+export interface Tiebreaker extends Pick<QuestionParts, 'extraSlides' | 'hostNotes' | 'timerSeconds' | 'everyone' | 'choices'> {
+  questionSlide: Slide;
+  answerSlide: Slide;
+}
+
+export interface Clue extends QuestionParts {
   id: Id;
   /** Overrides round.values[row]; null means inherit. */
   value: number | null;
   type: ClueType;
   questionSlide: Slide;
-  /**
-   * More question slides, shown after questionSlide in this order (a lead-in, then more information…): the host steps
-   * through them before revealing the answer. Absent (older games, and most clues): the one question slide.
-   */
-  extraSlides?: ExtraSlide[];
   answerSlide: Slide;
-  hostNotes?: string;
-  timerSeconds?: number | null;
   /** For wheel / dice clue types. */
   wheelId?: Id;
   diceId?: Id;
@@ -702,35 +730,17 @@ export interface Clue {
   /** Blank tile, not playable. */
   empty?: boolean;
   /**
-   * Everyone answers (a standard clue, with phone buzzers): no buzzing; each player types an answer on their phone, only
-   * the host sees them, and judges each.
-   */
-  everyone?: boolean;
-  /**
    * No Pass (everyone must play): with phone buzzers, players' phones offer no Pass on this clue. Off (left out) by
    * default and in older games: an ordinary buzz-in clue lets players pass. (Kept when the type changes, unused then.)
    */
   mustPlay?: true;
-  /**
-   * ✍ multiple choice: 2 to CHOICES_MAX choices players pick from on their phone (kept when ✍ is off or the type
-   * changes, unused then, like partner rules).
-   */
-  choices?: Choice[];
   /** A partner clue's rules (kept when the type changes away, like wheelId). */
   partner?: PartnerRules;
-  /** A tile's 🤫 cards, in order (Card 1, Card 2…, or their names): at most MAX_CARDS. Never the answer slide itself. */
-  cards?: ClueCard[];
   /**
    * No answer: the tile is its question slides alone (a board of covered pictures the host uncovers as players choose
    * them, say): there's no Reveal step, and ▦ Done ▶ board follows the last slide. Its answer slide is kept, unused.
    */
   noAnswer?: true;
-  /**
-   * 🎁 What a right answer also gives (question rewards): counters (`stat`, op add) and items (`item`, op give) for each
-   * player judged right, with its points or instead of them (Value 0). Left out: as the category's, else the row's
-   * (clueOnRight). `[]` or null: none, ignoring the row's.
-   */
-  onRight?: Action[] | null;
 }
 
 /**
@@ -1762,7 +1772,13 @@ export type Action = { id: Id } & (
   | { do: 'wheel'; wheel: Id; also?: Id[] }
   | { do: 'dice'; dice: string }
   | { do: 'popup'; slide: Slide }
-  | { do: 'question'; question: Slide; answer: Slide; value?: number }
+  /**
+   * ❓ Ask a question: a Question as a pop-up over whatever is on air, worth `value` (left out: no number in the Amount
+   * box). `answers`: Who answers, 'trigger' whoever set it off (the lander, the object's clicker, the spin's player);
+   * left out, everyone. Its slides keep their own names (an older app reads `question` and `answer`, and plays the rest
+   * as a bare pop-up).
+   */
+  | ({ do: 'question'; question: Slide; answer: Slide; value?: number; answers?: 'trigger' } & QuestionParts)
   /** `cue`: one of the game's sound cues (its file or the built-in sound) instead of `media`. */
   | { do: 'sound'; media: Id; cue?: keyof GameAudio }
   | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who?: Who }
@@ -2088,6 +2104,20 @@ export function setSlideText(slide: Slide, text: string): TextEl | undefined {
 }
 
 /** A clue's question slides in the order they show (the first, then its extra slides). */
+/** Any place a Question is asked: a tile, the tiebreaker, an "❓ Ask a question" button (its `question` and `answer`). */
+export type QuestionPlace = (Pick<Clue, 'questionSlide' | 'answerSlide'> & QuestionParts) | Extract<Action, { do: 'question' }>;
+
+/** A Question's slides and parts, wherever it's asked (a button's `question` is its question slide). */
+export function questionOf(place: QuestionPlace): { questionSlide: Slide; extraSlides: ExtraSlide[]; answerSlide: Slide; parts: QuestionParts } {
+  const action = 'do' in place;
+  return {
+    questionSlide: action ? place.question : place.questionSlide,
+    extraSlides: place.extraSlides ?? [],
+    answerSlide: action ? place.answer : place.answerSlide,
+    parts: place,
+  };
+}
+
 export function questionSlides(clue: Pick<Clue, 'questionSlide' | 'extraSlides'>): Slide[] {
   return clue.extraSlides?.length ? [clue.questionSlide, ...clue.extraSlides] : [clue.questionSlide];
 }
@@ -3224,7 +3254,7 @@ function repairGame(g: Game): void {
     else {
       g.tiebreaker.questionSlide = repairSlide(g.tiebreaker.questionSlide);
       g.tiebreaker.answerSlide = repairSlide(g.tiebreaker.answerSlide);
-      repairExtraSlides(g.tiebreaker, ids);
+      repairQuestionParts(g.tiebreaker, ids);
     }
   }
   // A 🗜 phone copy is a stored file of another file in the game that isn't a copy itself, one per file: any other
@@ -3249,7 +3279,7 @@ function repairGame(g: Game): void {
   repairDeals(g);
   repairSavedCards(g);
   linkMoverDice(g);
-  repairSoundCues(g);
+  repairSoundCues(g, ids);
 }
 
 const AUDIENCES: unknown[] = ['sheet', 'holder', 'hidden'] satisfies StatField['audience'][];
@@ -3370,7 +3400,7 @@ function oneShowTarget(a: Record<string, unknown>): void {
  * aims at one thing (oneShowTarget). Every button in the game, as refs.ts allActions finds them: objects' (every look),
  * tokens' Spend, wheel slices', dice faces' and board spaces'.
  */
-function repairSoundCues(g: Game): void {
+function repairSoundCues(g: Game, ids: Set<Id>): void {
   const lists: unknown[] = [];
   for (const w of g.worlds ?? [])
     for (const m of w.maps)
@@ -3389,7 +3419,47 @@ function repairSoundCues(g: Game): void {
   for (const a of lists.flatMap(actionsIn)) {
     if (a.cue !== undefined && (a.do !== 'sound' || typeof a.cue !== 'string' || !Object.hasOwn(CUE_KEYS, a.cue))) delete a.cue;
     if (a.do === 'reveal' || a.do === 'hide') oneShowTarget(a);
+    if (a.do === 'question') repairQuestionAction(a as unknown as Extract<Action, { do: 'question' }>, ids);
   }
+}
+
+/** Who a pop-up question's 🤫 card can go to: whoever set it off ('picker'), everyone answering ('playing'), nobody. */
+export const ASK_CARD_TO = new Set<unknown>(['picker', 'playing', 'nobody'] satisfies CardGoesTo[]);
+
+/**
+ * A Question's parts as saved, on the tiebreaker and an "❓ Ask a question" button, with a tile's own rules: its slides
+ * after the first, its multiple choices, a ⏱️ that is whole seconds (clueCountdown), notes that are text, ✍ only when
+ * ticked. (A tile's are repaired with the tile.)
+ */
+function repairQuestionParts(q: QuestionParts, ids: Set<Id>): void {
+  repairExtraSlides(q, ids);
+  repairChoices(q);
+  if (q.timerSeconds !== undefined && q.timerSeconds !== null) {
+    const n = typeof q.timerSeconds === 'number' ? clueCountdown(String(q.timerSeconds)) : null;
+    if (n === null) delete q.timerSeconds;
+    else if (n !== q.timerSeconds) q.timerSeconds = n;
+  }
+  if (q.hostNotes !== undefined && typeof q.hostNotes !== 'string') delete q.hostNotes;
+  if (q.everyone !== undefined && q.everyone !== true) delete q.everyone;
+}
+
+/**
+ * An "❓ Ask a question" button as saved: its slides as any slide's, its parts as a tile's (repairQuestionParts), its 🎁
+ * as a tile's reward (null: none), its 🤫 cards going to whoever set it off, everyone or nobody, a Worth that is a
+ * number, and Who answers only when it's whoever set it off.
+ */
+function repairQuestionAction(a: Extract<Action, { do: 'question' }>, ids: Set<Id>): void {
+  a.question = repairSlide(a.question);
+  a.answer = repairSlide(a.answer);
+  repairQuestionParts(a, ids);
+  repairCards(a, ASK_CARD_TO, ids);
+  if (a.onRight !== undefined && a.onRight !== null) {
+    const list = rewardList(a.onRight);
+    if (list) a.onRight = list;
+    else delete a.onRight;
+  }
+  if (a.value !== undefined && !(typeof a.value === 'number' && Number.isFinite(a.value))) delete a.value;
+  if (a.answers !== undefined && a.answers !== 'trigger') delete a.answers;
 }
 
 /** A round rule: one of RoundRules, or a board's picker. */

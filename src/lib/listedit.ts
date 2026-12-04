@@ -32,7 +32,10 @@ export function moveTo<T>(list: T[], from: number, to: number): boolean {
 
 const reSlide = (s: Slide) => s.elements.forEach((e) => (e.id = newId()));
 
-/** Copies of buttons with fresh ids, their pop-up, card and question slides too (so editing one leaves the other). */
+/**
+ * Copies of buttons with fresh ids, their pop-up, card and question slides too (so editing one leaves the other), and
+ * a question's more slides, choices, 🤫 cards and 🎁.
+ */
 export function copyActions(list: readonly Action[]): Action[] {
   return clone(list).map((a) => {
     a.id = newId();
@@ -40,6 +43,12 @@ export function copyActions(list: readonly Action[]): Action[] {
     else if (a.do === 'question') {
       reSlide(a.question);
       reSlide(a.answer);
+      for (const s of [...(a.extraSlides ?? []), ...(a.cards ?? [])]) {
+        s.id = newId();
+        reSlide(s);
+      }
+      for (const c of a.choices ?? []) c.id = newId();
+      for (const r of a.onRight ?? []) r.id = newId();
     }
     return a;
   });

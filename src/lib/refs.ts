@@ -119,5 +119,7 @@ export function allActions(game: Game): Action[] {
       lists.push(...(r.rowOnRight ?? []));
       for (const c of r.categories) lists.push(c.onRight, ...c.clues.map((cl) => cl.onRight ?? undefined));
     }
-  return lists.flatMap((l) => l ?? []);
+  const all = lists.flatMap((l) => l ?? []);
+  // (And a question button's own 🎁, so deleting a token it gives warns as a tile's does.)
+  return [...all, ...all.flatMap((a) => (a.do === 'question' ? (a.onRight ?? []) : []))];
 }
