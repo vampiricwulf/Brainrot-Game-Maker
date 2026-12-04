@@ -436,9 +436,12 @@ export function defaultPlates(game: Game): 'none' | StatField[] {
  * from them. Nothing but the score: none, and no 👁 either.
  */
 export function barFields(game: Game, session: Session): StatField[] {
-  const base = roundPlates(baseGame(game), barRound(game, session));
+  const round = barRound(game, session);
+  const base = roundPlates(baseGame(game), round);
   if (base === 'none') return [];
   const ids = new Set(base.map((f) => f.id));
+  // (The show's own made-up tokens ticked On the plates, as for the game's, where the round has no list of its own.)
+  if (!ownPlates(round)) for (const f of session.madeUp ?? []) if (f.onPlates) ids.add(f.id);
   const shown = session.shown ?? {};
   return statFields(liveGame(game, session)).filter((f) => shown[f.id] !== false && (shown[f.id] === true || ids.has(f.id)) && statSeenBy(f, STAGE_VIEWER));
 }

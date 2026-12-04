@@ -1665,6 +1665,22 @@ describe('the plates now (barFields): the round’s own choice, the ticks, and �
     expect(barFields(game, session)).toEqual([]);
   });
 
+  it('the show’s made-up tokens ticked On the plates are there as the game’s are, where the round has no list', () => {
+    const { game, session, board } = barred();
+    // (A show saved before tokens: an item the game no longer lists, made a token of its own.)
+    session.madeUp = [{ ...newStatField('Mystery token'), id: 'mu_1', audience: 'sheet', onPlates: true }];
+    expect(ids(barFields(game, session))).toEqual(['tix', 'pot', 'mu_1']);
+    expect(onPlatesNow(game, session, 'mu_1')).toBe(true);
+    session.shown = { mu_1: false };
+    expect(ids(barFields(game, session))).toEqual(['tix', 'pot']);
+    delete session.shown;
+    board.plates = [];
+    expect(barFields(game, session)).toEqual([]);
+    expect(onPlatesNow(game, session, 'mu_1')).toBe(false);
+    board.plates = 'none';
+    expect(barFields(game, session)).toEqual([]);
+  });
+
   it('👁 Show and Hide keep a choice only where the round shows otherwise; the label follows the round', () => {
     const { game, session, board } = barred();
     board.plates = ['gold'];
