@@ -47,6 +47,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'One window: 👁 Show secrets in 👥 Players, a hidden object’s 👁 Show, 🤫 Send a card’s 👁 Show, ✎ Edit board’s 👁 Show and 👁 Show its buttons, and the Final’s 👁 are one 🫣 Peek: held to see (👥 Players, the Final’s wagers), or on until its box closes where you type or click behind it (a question button’s Answer has one too). While one is on, the status line’s ⚠ Viewers see this says so.',
     '📜 Log: a score’s ↶ Undo just this score (and in Scores ↶ Undo / ↷ Restore) is ✕ Don’t count / ↩ Count again: Ctrl+Z never touched it, only ↩ Count again brings it back. In Scores its buttons sit side by side.',
     'Every way to play a used tile afresh is ↩ Put back on the board: a tile’s right-click (it was ↶ Reopen this tile), a 📜 Log row’s (↶ Reopen tile) and the status line’s menu, ↩ Put back on the board… ▾ (↶ Reopen a tile… ▾). The status line’s quick ↶ Reopen <tile>, which opens the clue closed last as it was, keeps its name.',
+    'The Final’s reveals: Enter / Shift+Enter judge the spotlit player right / wrong (C / X still do), in the check too, where ✔ Right shows ⏎ and ✘ Wrong ⇧⏎; right after their answer or wager goes up, Enter asks for a second press.',
     'U resets the buzzers once everyone has missed, as 0 and ↺ Reset buzzers do (it said “0 lets everyone buzz again”).',
   ],
   editor: [

@@ -3840,6 +3840,7 @@
     // Their answer or wager is up: they're judged before anyone else is spotlit (N never skips past them).
     if (finalRevealNow(session).at === 'judge') return void goOn('n');
     const r = finalAdvance(session);
+    if (r === 'answer' || r === 'shown' || r === 'next') finalShownAt = Date.now();
     // (Screen readers hear who is spotlit and their wager: they're on the stage and in the rows, not the status line.
     // Never the words of an answer.)
     const now = session.final?.current;
@@ -3875,6 +3876,7 @@
   /** Put a player's typed Final answer on screen (Show answer in their row or on their plate; N does it as it comes). */
   function showAnswer(id: string): void {
     finalShowAnswer(session, id);
+    if (id === session.final?.current) finalShownAt = Date.now();
     announce(`${playerName(session, id)}’s answer is on screen`);
   }
 
@@ -3882,9 +3884,30 @@
   function finalJudgeKey(right: boolean): void {
     const id = session.final?.current;
     // Before the reveals: what starts them (C or X there would otherwise do nothing, and say nothing).
-    if (session.phase === 'final' && session.finalStep === 'answer' && mainNow) return hint(`C / X judge in the reveals: ${mainNow.verb.label} first (N)`);
+    if (session.phase === 'final' && session.finalStep === 'answer' && mainNow) return hint(`Enter / C judge in the reveals: ${mainNow.verb.label} first (N)`);
     if (!id || session.phase !== 'final' || session.finalStep !== 'reveal') return;
     judge(id, right);
+  }
+
+  /**
+   * When the spotlit player's answer or wager went up, or the spotlight moved to them: Enter waits a moment (KEY_GUARD_MS)
+   * before it judges them, so the Enter that showed it, pressed twice, never judges before they're seen.
+   */
+  let finalShownAt = 0;
+
+  /**
+   * Enter / Shift+Enter in the Final's reveals: ✔ Right / ✘ Wrong for the spotlit player, as C / X. Just after their answer
+   * or wager went up it only says so (never the wager or the words: this can be on stream); judged that way already, it
+   * says N goes on (a mashed Enter makes no second log row), and the other verdict re-judges them, as C / X do.
+   */
+  function finalEnter(wrong: boolean): void {
+    const f = session.final;
+    const id = f?.current;
+    if (!f || !id || !f.order.includes(id)) return goOnHint();
+    const who = playerName(session, id);
+    if (Date.now() - finalShownAt < KEY_GUARD_MS) return hint(`It just went up: press ${wrong ? 'Shift+Enter' : 'Enter'} again to judge ${who}`);
+    if (f.results[id] === (wrong ? 'wrong' : 'right')) return hint(`${who} is judged: N goes on`);
+    judge(id, !wrong);
   }
 
   /** The action log goes back into earlier rounds too: Undo and Redo say where, since nobody can see it happen. */
@@ -4357,7 +4380,15 @@
     return [
       ...fromBoxes,
       ...partnerUpVerbs(session, id, { picked: partnerPicker, partner: partnerChoose, spinning: toolGoing() }),
-      ...revealVerbs(session, id, { spotlight, showAnswer, showWager: (who) => finalShow(session, who), judge }),
+      ...revealVerbs(session, id, {
+        spotlight,
+        showAnswer,
+        showWager: (who) => {
+          finalShow(session, who);
+          if (who === session.final?.current) finalShownAt = Date.now();
+        },
+        judge,
+      }),
     ];
   }
 
@@ -5109,15 +5140,15 @@
         ],
       };
     }
-    // The reveals: N shows the spotlit one's answer, then their wager; C / X judge them; then the next one.
+    // The reveals: N shows the spotlit one's answer, then their wager; Enter / C or Shift+Enter / X judge them; then the next one.
     const cur = f.current && f.order.includes(f.current) ? f.current : undefined;
     const judge = !!cur && !f.results[cur] && hasWager(f, cur);
     return {
       heading,
       steps: [
         { id: 'prev', label: `◀ ${noun === 'team' ? 'Team' : 'Player'} before`, keys: 'Shift+N', onclick: () => nKey(true) },
-        { id: 'right', label: '✔ Right', keys: 'C', disabled: !judge, onclick: () => finalJudgeKey(true) },
-        { id: 'wrong', label: '✘ Wrong', keys: 'X', disabled: !judge, onclick: () => finalJudgeKey(false) },
+        { id: 'right', label: '✔ Right', keys: 'Enter / C', disabled: !judge, onclick: () => finalJudgeKey(true) },
+        { id: 'wrong', label: '✘ Wrong', keys: 'Shift+Enter / X', disabled: !judge, onclick: () => finalJudgeKey(false) },
       ],
     };
   }
@@ -5399,6 +5430,7 @@
     if (!f || session.finalStep !== 'reveal') return;
     const round = currentFinal(session, game);
     if (f.order.includes(id)) {
+      if (f.current !== id) finalShownAt = Date.now();
       f.current = id;
       announce(`Spotlight: ${playerName(session, id)}`);
     } else toast(`${playerName(session, id)} isn't playing ${round ? finalName(round) : 'this Final'}`);
@@ -5939,6 +5971,7 @@
         // panel's), if they're in this Final. (N then shows their wager.)
         const id = session.players[n - 1]?.id;
         if (!id || !reveal.order.includes(id)) return;
+        if (reveal.current !== id) finalShownAt = Date.now();
         reveal.current = id;
         announce(`Spotlight: ${playerName(session, id)}`);
       } else if (partner?.stage === 'pick') {
@@ -5967,6 +6000,11 @@
 
     switch (k) {
       case 'enter':
+        // The Final's reveals: ✔ Right / ✘ Wrong for the spotlit player (C / X too), a moment after it went up.
+        if (session.phase === 'final' && session.finalStep === 'reveal') {
+          finalEnter(e.shiftKey);
+          break;
+        }
         // Enter on the blue button where Enter awards nothing (a slides round, a round's title card or its categories
         // coming up): as N. (In clues "1, Enter" awards with the keys on it.)
         if (!selected.length && !e.shiftKey && t?.matches('[data-next]') && t !== guessedMain && mainNow?.enterIsNext) {
@@ -5976,6 +6014,11 @@
         // The Final's steps go on with their own keys (N, C / X): Enter says which.
         if (!selected.length && !e.shiftKey && t?.matches('[data-next]') && session.phase === 'final' && mainNow) {
           goOnHint();
+          break;
+        }
+        // Before the reveals, Enter (as C) says what starts them.
+        if (session.phase === 'final' && session.finalStep === 'answer' && mainNow) {
+          finalJudgeKey(!e.shiftKey);
           break;
         }
         // Board games with nobody selected: move (see boardEnter, in host/midgame.svelte.ts).

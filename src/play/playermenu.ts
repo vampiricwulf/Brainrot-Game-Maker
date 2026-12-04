@@ -304,7 +304,7 @@ export function partnerUpVerbs(
 }
 
 /**
- * The Final's reveals: 🔦 Spotlight (their number) · Show answer · Show wager · ✔ Right C · ✘ Wrong X (the keys while
+ * The Final's reveals: 🔦 Spotlight (their number) · Show answer · Show wager · ✔ Right ⏎ / C · ✘ Wrong ⇧⏎ / X (the keys while
  * they're spotlit). Greyed for one sitting this Final out, so their menu keeps the same places.
  */
 export function revealVerbs(
@@ -321,8 +321,8 @@ export function revealVerbs(
     { label: '🔦 Spotlight', disabled: !plays || now, ...out, ...(plays ? { keys: numberOf(session, id) } : {}), onclick: () => a.spotlight(id) },
     ...(f.answers ? [{ label: 'Show answer', disabled: !plays || !typedAnswer(f, id) || !!f.answerShown?.[id], ...out, onclick: () => a.showAnswer(id) }] : []),
     { label: 'Show wager', disabled: !plays || !!f.shown[id], ...out, onclick: () => a.showWager(id) },
-    { label: '✔ Right', disabled: !plays, ...out, ...(now ? { keys: 'C' } : {}), onclick: () => a.judge(id, true) },
-    { label: '✘ Wrong', disabled: !plays, ...out, ...(now ? { keys: 'X' } : {}), onclick: () => a.judge(id, false) },
+    { label: '✔ Right', disabled: !plays, ...out, ...(now ? { keys: '⏎ / C' } : {}), onclick: () => a.judge(id, true) },
+    { label: '✘ Wrong', disabled: !plays, ...out, ...(now ? { keys: '⇧⏎ / X' } : {}), onclick: () => a.judge(id, false) },
   ];
 }
 

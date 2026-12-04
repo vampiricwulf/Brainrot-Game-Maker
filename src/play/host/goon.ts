@@ -57,6 +57,8 @@ export type Quick = {
   key?: string;
   /** Enter presses it too, and it shows ⏎ (only the first item's main one does). */
   enter?: boolean;
+  /** A second key that presses it in the check (the Final's C / X beside ⏎ / ⇧⏎), said in its tooltip only. */
+  also?: string;
   then: 'go' | 'close' | 'keep';
   tone?: 'good' | 'bad';
   /** A Play function (never a box's). False: it waited, and said why (the check stays as it is). */
@@ -1641,12 +1643,13 @@ function verdictItems(c: GoCtx, step: Step): LeftItem[] {
       kind: 'first',
       must: true,
       text: `${who} isn’t judged yet: judge them, then ${step.verb.label}.`,
-      enterSay: 'C: right · X: wrong',
+      enterSay: 'Enter: right · Shift+Enter: wrong (C / X too)',
       ...(likely ? { box: `verdict:${likely}` } : {}),
       quick: [
         {
           label: VERBS.right(who).label,
-          key: 'C',
+          enter: true,
+          also: 'C',
           then: 'close',
           tone: 'good',
           run: () => c.act.judge(id, true),
@@ -1656,7 +1659,8 @@ function verdictItems(c: GoCtx, step: Step): LeftItem[] {
         },
         {
           label: VERBS.wrong(who).label,
-          key: 'X',
+          key: '⇧⏎',
+          also: 'X',
           then: 'close',
           tone: 'bad',
           run: () => c.act.judge(id, false),
@@ -2247,7 +2251,7 @@ export type Inside =
 const byKey = (items: LeftItem[], cap: string): Quick | null =>
   todo(items)
     .flatMap((i) => i.quick)
-    .find((q) => q.key === cap && !q.why) ?? null;
+    .find((q) => (q.key === cap || q.also === cap) && !q.why) ?? null;
 
 /** What `k` does in `check` at `now`. */
 export function inside(k: KeyIn, check: Pick<Check, 'step' | 'items' | 'at'>, now: number): Inside {

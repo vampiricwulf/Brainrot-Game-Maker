@@ -329,7 +329,8 @@ reads "sits out: this Final's rules"). Wagers go up to
 the player's score, or $2,000 if they have less, as on
 a Daily Double; **Ignore the limits** takes any wager for this Final. Then the blue button walks through it: **Show question ▶**,
 **👁 Reveal answer**, **Start player reveals ▶**, then for each player **Show wager ▶** and **Next player ▶**, and
-finally **Finish game ▶**. Judge each player with **✔ Right** (`C`) or **✘ Wrong** (`X`). With answers typed on phones
+finally **Finish game ▶**. Judge each player with **✔ Right** (`Enter` or `C`) or **✘ Wrong** (`Shift+Enter` or `X`): right
+after their answer or wager goes up (or you spotlight them), `Enter` asks for a second press first. With answers typed on phones
 it goes **Show answer ▶**, then your ✔ Right or ✘ Wrong puts their wager and the verdict up together, then **Next
 player ▶** (there's no Show wager ▶ step).
 **Finish now…** ends early. In a single window, when the players' rows don't all fit, the tools row folds away during

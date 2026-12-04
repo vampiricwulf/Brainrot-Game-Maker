@@ -132,13 +132,13 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Enter in the check',
         'The fix that shows ⏎ (never “… anyway”, nor Not yet); with nothing left, the step, or with players selected where Enter awards, ＋ Award as outside (2 then Enter gives Bob the points)',
       ],
-      ['Shift+Enter in the check', 'The fix that shows ⇧⏎ (− Deduct, ✘ Missed)'],
+      ['Shift+Enter in the check', 'The fix that shows ⇧⏎ (− Deduct, ✘ Missed, the Final’s ✘ Wrong)'],
       ['N in the check', '“… anyway”, except into an answer (R there); with nothing left, the step'],
       ['R in the check', 'Before an answer: 👁 Reveal anyway'],
       ['Esc in the check', 'Not yet: back as it was (a second Esc right after does nothing, so a bounced Esc never closes the clue)'],
       [
         'W, D, U, O, C, X, T in the check',
-        'The fix that shows that key (W spins, U opens the buzzers, O rolls for a tie, C / X judge, T pauses the Final’s countdown…)',
+        'The fix that shows that key (W spins, U opens the buzzers, O rolls for a tie, C / X judge the Final’s spotlit player as ⏎ / ⇧⏎ do, T pauses the Final’s countdown…)',
       ],
       [
         '1 – 9, K, B, M, Space, ← / →, F in the check',
@@ -294,13 +294,17 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     keys: [
       [
         'N',
-        'The blue button: start the round, Show question (a wager still missing: the keys go to its box), the answer, then in the reveals their typed answer (or their wager) and the next player. The spotlit one not judged yet, it asks first: C or X judges them, then N goes on. Everyone judged: N twice finishes',
+        'The blue button: start the round, Show question (a wager still missing: the keys go to its box), the answer, then in the reveals their typed answer (or their wager) and the next player. The spotlit one not judged yet, it asks first: Enter or C (Shift+Enter or X) judges them, then N goes on. Everyone judged: N twice finishes',
       ],
       ['Enter in a wager box', 'The next wager still to type in; with every wager in, show the question'],
       ['Shift+N', 'Reveals: back to the player before'],
       ['R', 'The question: reveal the answer (again: hide it); the countdown stops'],
       ['1 – 9', 'Reveals: spotlight player N (as numbered in the player list)'],
-      ['C / X', 'Reveals: the spotlit player is right / wrong (or right-click their score plate)'],
+      [
+        'Enter / Shift+Enter',
+        'Reveals: the spotlit player is right / wrong, as C / X (just after their answer or wager went up, or the spotlight moved, it asks for a second press). Before the reveals it says what starts them',
+      ],
+      ['C / X', 'Reveals: the spotlit player is right / wrong, as Enter / Shift+Enter (or right-click their score plate)'],
       ['Alt+↑ / ↓ on a name', 'Reveals: move them up / down the order (or drag the row)'],
     ],
   },

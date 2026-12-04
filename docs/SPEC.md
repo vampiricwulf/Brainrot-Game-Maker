@@ -1147,7 +1147,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   countdown `T`; the last one in while it's open, its line says “All phones answered”, teams “All teams answered”), else its
   countdown still running there (“The countdown is still running (27 s left).”: ⏱ Let it run, the `Enter` one, ⏸️ Pause the
   countdown, `T` as outside, and 👁 Reveal anyway; paused or run out, it goes on at once), and the spotlit
-  player not judged yet at Next player ▶ or Finish game ▶, a must whose ✔ Right `C` / ✘ Wrong `X` close the check, so
+  player not judged yet at Next player ▶ or Finish game ▶, a must whose ✔ Right `Enter` / `C` and ✘ Wrong `Shift+Enter` / `X` close the check, so
   the verdict lands on stream before `N` goes on, with no `Enter` and the likely one ringed; a board game's turn at Next
   turn ▶, where one check walks it: its roll (🎲 Roll `D`, `Enter`), “Rolling…” while the dice go, its move (▶ Move
   `Enter`, or at a fork its ways, with no key: the numbers still pick players), “Moving…” while the piece goes, then its
@@ -1761,7 +1761,10 @@ there.
    and the wager goes up with the mark; judging first puts it up too), otherwise show the wager, then mark ✔ / ✘; the
    score animates. The blue button (`N`) does Show wager ▶ and Next player ▶, or with a typed answer Show answer ▶
    and then Next player ▶ (no Show wager ▶: the verdict puts the wager up with it) (Finish game ▶ after the last one); the spotlit row's own Show answer or Show wager is left empty meanwhile (the other rows keep theirs, to
-   show a player out of turn). The verdicts are only in the rows, **✔ Right** (`C`) then **✘ Wrong** (`X`), neither
+   show a player out of turn). The verdicts are only in the rows, **✔ Right** (`Enter` or `C`) then **✘ Wrong** (`Shift+Enter` or `X`); within a
+   second of the spotlit player's answer or wager going up (or the spotlight moving) `Enter` only says "It just went up:
+   press Enter again to judge Ann", never the wager or the answer, and a second `Enter` with the same verdict only says
+   they're judged. Neither
    blue; with multiple choice and one marked ✔ Right, the verdict their pick points to is ringed there (in one window
    once their answer is on screen). With the spotlit player not judged yet, Next player ▶ (or Finish game ▶) asks for
    the verdict first, in the check: ✔ Right / ✘ Wrong there judge them and close it (`N`, `C`, `N`, as before).

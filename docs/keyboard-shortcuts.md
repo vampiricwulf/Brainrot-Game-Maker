@@ -40,7 +40,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Shift+I` | 📺 The selected player's sheet on screen (again: the next selected, then off) |
 | Drag a token from a score plate onto another | One goes to that player (one step; `Ctrl+Z` gives it back; never past the giver's min or the taker's max). In 👥 Players, drag it from one player's card onto another's; in an RPG round, onto the stage to drop it there |
 | `Enter` / `Shift+Enter` | Award / deduct (on one player at the clue's value: ✔ / ✘, where the other one switches a verdict already given) |
-| `C` / `X` | Final reveal: right / wrong |
+| `C` / `X` | Final reveal: right / wrong (or `Enter` / `Shift+Enter`) |
 
 ## Tools and the countdown
 

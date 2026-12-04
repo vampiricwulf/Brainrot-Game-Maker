@@ -1439,7 +1439,7 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     expect(leftNow(c({ left: 27, running: true }, phones), st).map((i) => i.id)).toEqual(['clock']);
   });
 
-  it('the reveals: Show answer ▶, Show wager ▶, Next player ▶; the spotlit player’s verdict is a must at Next player ▶ (✔ C / ✘ X close it, no ⏎)', () => {
+  it('the reveals: Show answer ▶, Show wager ▶, Next player ▶; the spotlit player’s verdict is a must at Next player ▶ (✔ ⏎ or C / ✘ ⇧⏎ or X close it)', () => {
     const { g, s, f } = final('reveal');
     const [first, second, third] = f.order;
     f.answers = { [first]: { text: 'Paris', n: 1 } };
@@ -1452,7 +1452,7 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     const items = leftNow(c(), st);
     const who = s.players.find((p) => p.id === first)!.name;
     expect(said(st)).toBe('Next player ▶ · N');
-    expect(lines(items)).toEqual([[`first must: ${who} isn’t judged yet: judge them, then Next player ▶.`, '✔ Right [C] · close', '✘ Wrong [X] · close']]);
+    expect(lines(items)).toEqual([[`first must: ${who} isn’t judged yet: judge them, then Next player ▶.`, '✔ Right ⏎ · close', '✘ Wrong [⇧⏎] · close']]);
     expect(JSON.stringify(items)).not.toMatch(/Paris|\$100|\$50/);
     const ck = open(st, items);
     expect([goOnDecision('n', st, items, false, false), goOnDecision('shift', st, items, false, false), goOnDecision('n', st, items, true, false)]).toEqual([
@@ -1461,11 +1461,18 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
       'hold',
     ]);
     expect([inside({ key: 'Enter' }, ck, after), inside({ key: 'n' }, ck, after).do, teachLine(ck), ringOf(items)]).toEqual([
-      { do: 'flash', say: 'C: right · X: wrong' },
+      { do: 'quick', quick: items[0].quick[0] },
       'flash',
       '',
       null,
     ]);
+    // Enter / Shift+Enter press ✔ / ✘ (their caps ⏎ and ⇧⏎); C / X still press them (`also`, said in their tooltip).
+    expect([items[0].enterSay, inside({ key: 'Enter', shift: true }, ck, after), items[0].quick.map((q) => q.also)]).toEqual([
+      'Enter: right · Shift+Enter: wrong (C / X too)',
+      { do: 'quick', quick: items[0].quick[1] },
+      ['C', 'X'],
+    ]);
+    expect(inside({ key: 'x' }, ck, after)).toEqual({ do: 'quick', quick: items[0].quick[1] });
     const cKey = inside({ key: 'c' }, ck, after);
     expect(cKey).toMatchObject({ do: 'quick', quick: { label: '✔ Right', then: 'close' } });
     if (cKey.do === 'quick') cKey.quick.run();

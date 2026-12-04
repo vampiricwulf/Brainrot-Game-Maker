@@ -14,6 +14,7 @@
   import { buzzerOn } from '../../lib/remote.svelte';
   import { textOn } from '../../lib/colors';
   import { DragOrder } from '../../lib/dragorder.svelte';
+  import { VERBS } from './verbs';
   import { cardSlides, finalName, formatPoints, MAX_POINTS, roundName, wagerFloor, type Game, type Id, type Session, type WagerSource } from '../../lib/model';
   import {
     currentFinal,
@@ -688,8 +689,8 @@
             Click a name here{onStage} to spotlight it. Reorder by dragging ⋮⋮ (or ▲▼<span class="not-touch">, Alt+↑/↓</span>).
             <!-- (No keys on a touch screen.) -->
             <span class="not-touch"
-              >Keys: N shows their typed answer (or their wager, for a {noun} who answered out loud), C / X judge them (their answer and wager go up with it), then
-              N goes to the next {noun} · Shift+N back · 1–9 spotlight (the number on each row) · C right · X wrong.</span
+              >Keys: N shows their typed answer (or their wager, for a {noun} who answered out loud), Enter or C / Shift+Enter or X judge them (their answer and wager
+              go up with it), then N goes to the next {noun} · Shift+N back · 1–9 spotlight (the number on each row) · Enter or C right · Shift+Enter or X wrong.</span
             >
           </span>
         {:else}
@@ -697,7 +698,8 @@
           <span class="muted small">
             Click a name here{onStage} to spotlight it. Reorder by dragging ⋮⋮ (or ▲▼<span class="not-touch">, Alt+↑/↓</span>).
             <span class="not-touch"
-              >Keys: N shows the wager, C / X judge them, then N goes to the next {noun} · Shift+N back · 1–9 spotlight (the number on each row) · C right · X wrong.</span
+              >Keys: N shows the wager, Enter or C / Shift+Enter or X judge them, then N goes to the next {noun} · Shift+N back · 1–9 spotlight (the number on each
+              row) · Enter or C right · Shift+Enter or X wrong.</span
             >
           </span>
         {/if}
@@ -902,6 +904,7 @@
                 aria-pressed={res === 'right'}
                 disabled={!hasWager(f, id)}
                 onclick={() => onjudge(id, true)}
+                title={f.current === id ? VERBS.right(p?.name ?? '?').title : undefined}
                 aria-label="✔ Right: {p?.name ?? '?'}">✔ Right</button
               >
               <button
@@ -911,6 +914,7 @@
                 aria-pressed={res === 'wrong'}
                 disabled={!hasWager(f, id)}
                 onclick={() => onjudge(id, false)}
+                title={f.current === id ? VERBS.wrong(p?.name ?? '?').title : undefined}
                 aria-label="✘ Wrong: {p?.name ?? '?'}">✘ Wrong</button
               >
             </span>

@@ -163,8 +163,8 @@ export const VERBS = {
 
   // ---------- The Final's reveals (its steps are the blue button's: FLOW) ----------
   /** The spotlit player's verdicts, in their row (and in the check), ✔ then ✘: the likely one ringed, never moved. */
-  right: (who: string): Verb => ({ label: '✔ Right', key: 'C', title: `C: ${who} is right` }),
-  wrong: (who: string): Verb => ({ label: '✘ Wrong', key: 'X', title: `X: ${who} is wrong` }),
+  right: (who: string): Verb => ({ label: '✔ Right', key: 'C', title: `Enter or C: ${who} is right` }),
+  wrong: (who: string): Verb => ({ label: '✘ Wrong', key: 'X', title: `Shift+Enter or X: ${who} is wrong` }),
 
   // ---------- A board tile's right-click menu (the keys list names them too) ----------
   tileOpen: { label: '▶ Open' },

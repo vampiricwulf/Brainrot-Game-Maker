@@ -367,7 +367,7 @@ try {
   // C before the reveals says what starts them (it did nothing, saying nothing).
   await mainButton(page, 'Start player reveals ▶').waitFor();
   await page.keyboard.press('c');
-  await toastsIn(page, { hasText: 'C / X judge in the reveals: Start player reveals ▶ first (N)' }).waitFor();
+  await toastsIn(page, { hasText: 'Enter / C judge in the reveals: Start player reveals ▶ first (N)' }).waitFor();
   assert((await page.locator('.spot').count()) === 0, 'C before the reveals says to start them first (N), and judges nobody');
   await mainButton(page, 'Start player reveals ▶').click();
   await page.locator('.spot').waitFor();
@@ -547,6 +547,22 @@ try {
   const first = await spot();
   await page.keyboard.press('n');
   await page.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('Next player'));
+  // Enter judges the spotlit player too, but not right after their wager went up: it only says so (their name, never the
+  // wager: this window can be on stream), and judges nobody.
+  await page.keyboard.press('Enter');
+  const justUp = toastsIn(page, { hasText: 'It just went up' });
+  await justUp.waitFor();
+  const curRow = finalControlsIn(page).locator('.pl.cur');
+  const verdictOf = async () =>
+    (await curRow.getByRole('button', { name: `✔ Right: ${first}` }).getAttribute('aria-pressed')) === 'true'
+      ? 'right'
+      : (await curRow.getByRole('button', { name: `✘ Wrong: ${first}` }).getAttribute('aria-pressed')) === 'true'
+        ? 'wrong'
+        : '';
+  assert(
+    (await justUp.innerText()).trim() === `It just went up: press Enter again to judge ${first}` && (await verdictOf()) === '',
+    `Enter right after the wager went up only hints, naming the player and no amount (${(await justUp.innerText()).trim()})`,
+  );
   assert(
     !/[✔✘]/.test(await revealMain()) &&
       (await finalControlsIn(page)
@@ -565,6 +581,16 @@ try {
   await page.keyboard.press('c');
   await goOnCheck(page).waitFor({ state: 'detached' });
   assert((await spot()) === first && (await revealMain()).startsWith('Next player'), 'C in the check judges them and closes it, the spotlight staying on them');
+  // A moment later, Shift+Enter judges them wrong (the other verdict re-judges, as X would), Enter right again, and a
+  // second Enter only says they're judged.
+  await page.waitForTimeout(1100);
+  await page.keyboard.press('Shift+Enter');
+  await until(async () => (await verdictOf()) === 'wrong', 'Shift+Enter judges the spotlit player wrong');
+  await page.keyboard.press('Enter');
+  await until(async () => (await verdictOf()) === 'right', 'Enter judges them right again');
+  await page.keyboard.press('Enter');
+  await toastsIn(page, { hasText: `${first} is judged: N goes on` }).waitFor();
+  assert((await verdictOf()) === 'right', 'Enter / Shift+Enter judge the spotlit player (re-judging), and a second Enter only says they’re judged');
   // Already judged, their wager can still be halved or made 0 in their row, and their points follow.
   const row = finalControlsIn(page).locator('.pl.cur');
   const wagerOf = async () => Number((await row.locator('.cell.sw').innerText()).match(/wager\D*([\d,]+)/)[1].replace(/,/g, ''));

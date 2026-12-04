@@ -10,6 +10,7 @@ import { liveGame, makeUpToken } from '../lib/tokens';
 import { newWheel } from '../lib/tools';
 import { app } from '../lib/app.svelte';
 import { newLive } from '../lib/live';
+import { hostKeys } from './hostkeys';
 import { partnerUpVerbs, playerMenu, revealVerbs, rosterMenu, spendQuestion, verdictVerbs, type PlayerMenuHost, type SeatPhone } from './playermenu';
 
 /** A game of three players on the round `make` makes, being played, and what the menu asked the host's screen to do. */
@@ -485,7 +486,7 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     expect(second('c')).toMatchObject({ disabled: true, hint: 'Who picked it comes first' });
   });
 
-  it('the Final’s reveals: Spotlight, Show wager, ✔ Right C / ✘ Wrong X; greyed for one who sits it out', () => {
+  it('the Final’s reveals: Spotlight, Show wager, ✔ Right ⏎ / C, ✘ Wrong ⇧⏎ / X; greyed for one who sits it out', () => {
     const { session } = playing(() => newRound('Jeopardy!'));
     const act = { spotlight: () => {}, showAnswer: () => {}, showWager: () => {}, judge: () => {} };
     session.phase = 'final';
@@ -493,7 +494,21 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     session.final = { players: ['a', 'b'], order: ['a', 'b'], wagers: {}, shown: {}, current: 'a' } as unknown as NonNullable<Session['final']>;
     const ann = revealVerbs(session, 'a', act);
     expect(labels(ann)).toEqual(['🔦 Spotlight', 'Show wager', '✔ Right', '✘ Wrong']);
-    expect(ann.map((i) => ('keys' in i ? (i.keys ?? '') : ''))).toEqual(['1', '', 'C', 'X']);
+    expect(ann.map((i) => ('keys' in i ? (i.keys ?? '') : ''))).toEqual(['1', '', '⏎ / C', '⇧⏎ / X']);
+    // Each key tag says a key the keys list gives that job (Enter and C right, Shift+Enter and X wrong).
+    const final = Object.fromEntries(hostKeys(false).find((g) => g.title === 'Final')!.keys);
+    for (const [tag, right] of [
+      ['⏎ / C', true],
+      ['⇧⏎ / X', false],
+    ] as const) {
+      const keys = tag.replace('⇧⏎', 'Shift+Enter').replace('⏎', 'Enter').split(' / ');
+      const row = (k: string) => Object.entries(final).find(([ks]) => ks.split(' / ').includes(k));
+      for (const k of keys) {
+        const [ks, words] = row(k)!;
+        expect(words, k).toContain('the spotlit player is right / wrong');
+        expect(ks.split(' / ').indexOf(k), k).toBe(right ? 0 : 1);
+      }
+    }
     const cat = revealVerbs(session, 'c', act);
     expect(labels(cat)).toEqual(labels(ann));
     expect(cat.every((i) => 'disabled' in i && i.disabled)).toBe(true);

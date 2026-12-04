@@ -249,7 +249,7 @@
                   class:strong={q === strong}
                   class:lit={lit === q.label}
                   disabled={!!item.done || !!q.why}
-                  title={q.why ?? q.aria}
+                  title={q.why ?? (q.also ? `${q.aria ?? q.label} (${q.key ?? '⏎'} or ${q.also})` : q.aria)}
                   aria-label={q.aria}
                   data-quick
                   onclick={(e) => quick(e, q, item)}
