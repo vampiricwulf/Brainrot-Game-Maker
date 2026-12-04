@@ -42,10 +42,10 @@ export const FLOW = {
     title: 'Back to the board, the tile used (Esc closes at once once points were given or the answer shown)',
     anyway: '▦ Done anyway',
   },
-  // A round played out, or a slides round's last slide: where it goes (the next round, a Final by its name, the end).
-  nextRound: { label: 'Next round ▶', title: 'The next round starts' },
-  toRound: (name: string): FlowVerb => ({ label: `${name} ▶`, title: `${name} starts` }),
-  endGame: { label: 'End game ▶', title: 'The results go on screen' },
+  // Leaving a round (played out, a slides round's last slide, past the Final): one name, where it goes. The next round by
+  // its name (Next: <round> ▶), or 🏆 Results ▶ after the last (goon.ts onVerb).
+  nextNamed: (round: string): FlowVerb => ({ label: `Next: ${round} ▶`, title: `${round} starts` }),
+  results: { label: '🏆 Results ▶', title: 'The results go on screen' },
   // A Daily Double, a 🤝 partner clue's PARTNER UP!, the Final, the tiebreaker, a board game (the rest move later).
   showQuestion: { label: 'Show question ▶', title: 'The question goes on screen', anyway: 'Show question anyway' },
   // (The Final's answer is 👁 Reveal answer too, as on a clue: one name.)
@@ -53,8 +53,6 @@ export const FLOW = {
   showAnswer: { label: 'Show answer ▶', title: 'Their answer goes on screen' },
   showWager: { label: 'Show wager ▶', title: 'Their wager goes on screen' },
   nextPlayer: (noun: string): FlowVerb => ({ label: `Next ${noun} ▶`, title: `The next ${noun} in the reveals` }),
-  finishGame: { label: 'Finish game ▶', title: 'The results go on screen' },
-  nextNamed: (round: string): FlowVerb => ({ label: `Next: ${round} ▶`, title: `${round} starts` }),
   backToResults: { label: '↩ Back to results', title: 'Back to the results', anyway: '↩ Back to results, still tied' },
   nextTurn: { label: 'Next turn ▶', title: 'The next player’s turn', anyway: 'Next turn anyway' },
 } as const satisfies Record<string, FlowVerb | ((...args: never[]) => FlowVerb)>;
@@ -178,8 +176,11 @@ export const VERBS = {
 
   // ---------- Leaving a round: its question's answers ----------
   keepPlaying: { label: 'Keep playing' },
+  /** Going on to the next round (FLOW's words). */
+  nextNamed: (round: string): Verb => ({ label: FLOW.nextNamed(round).label }),
+  /** A jump: a round picked in Go to round that isn't the next one. */
   goToRound: (round: string): Verb => ({ label: `Go to ${round} ▶` }),
-  endGame: { label: 'End game ▶' },
+  results: { label: FLOW.results.label },
 
   // ---------- A board game's turn (its box's: Next turn ▶ is the blue button's, FLOW) ----------
   boardRoll: { label: '🎲 Roll', key: 'D' },

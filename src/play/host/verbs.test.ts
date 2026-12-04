@@ -38,7 +38,7 @@ describe('the host screen’s words for each step', () => {
       tiebreakerClue: '❓ Tiebreaker clue',
       rollOff: '🎲 Tiebreaker roll-off [O]',
       keepPlaying: 'Keep playing',
-      endGame: 'End game ▶',
+      results: '🏆 Results ▶',
       boardRoll: '🎲 Roll [D]',
       boardSpin: '🎡 Spin to move [D]',
       nextTurn: 'Next turn ▶ [N]',
@@ -48,6 +48,8 @@ describe('the host screen’s words for each step', () => {
     expect([VERBS.right('Ann').label, VERBS.wrong('Ann').label, VERBS.wrong('Ann').title]).toEqual(['✔ Right', '✘ Wrong', 'Shift+Enter or X: Ann is wrong']);
     expect([VERBS.move(3).label, VERBS.move(-2).label, VERBS.stepTo('Bonus').label]).toEqual(['▶ Move 3', '◀ Back 2', '→ Bonus']);
     expect(VERBS.goToRound('Double Jeopardy!').label).toBe('Go to Double Jeopardy! ▶');
+    // (Going on to the next round has the blue button's name.)
+    expect(VERBS.nextNamed('Double Jeopardy!').label).toBe(FLOW.nextNamed('Double Jeopardy!').label);
     // (A box's button says only its own key: N is the blue button's.)
     expect(
       all()
@@ -80,10 +82,9 @@ describe('the host screen’s words for each step', () => {
     const fill: Record<string, unknown[]> = {
       revealCategory: [2, 5],
       nextSlide: [1, 3],
-      toRound: ['Final Jeopardy!'],
+      nextNamed: ['Double Jeopardy!'],
       startReveals: ['player'],
       nextPlayer: ['team'],
-      nextNamed: ['Double Jeopardy!'],
     };
     const flow = Object.entries(FLOW).map(([name, v]) => (typeof v === 'function' ? (v as (...a: unknown[]) => Verb)(...fill[name]) : v).label);
     expect(flow).toEqual([
@@ -95,16 +96,13 @@ describe('the host screen’s words for each step', () => {
       'Next slide ▶',
       '👁 Reveal answer',
       '▦ Done ▶ board',
-      'Next round ▶',
-      'Final Jeopardy! ▶',
-      'End game ▶',
+      'Next: Double Jeopardy! ▶',
+      '🏆 Results ▶',
       'Show question ▶',
       'Start player reveals ▶',
       'Show answer ▶',
       'Show wager ▶',
       'Next team ▶',
-      'Finish game ▶',
-      'Next: Double Jeopardy! ▶',
       '↩ Back to results',
       'Next turn ▶',
     ]);

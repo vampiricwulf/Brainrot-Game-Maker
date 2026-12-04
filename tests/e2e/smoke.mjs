@@ -1438,14 +1438,14 @@ if (await hostPanelIn(page).locator('.backdrop').count()) await hostPanelIn(page
 
 // Moving on with tiles left takes an inline second click.
 await page.waitForTimeout(450); // round buttons ignore clicks right after they appear
-await page.getByRole('button', { name: 'Final Brainrot ▶' }).click();
-await page.getByText('25 clues are left in Jeopardy! Go to Final Brainrot?').waitFor();
-assert((await page.locator('.final-label').count()) === 0, 'Final Brainrot ▶ with tiles left asks before moving on, naming what it does');
+await page.getByRole('button', { name: 'Next: Final Brainrot ▶' }).click();
+await page.getByText('25 clues are left in Jeopardy! Go on to Final Brainrot?').waitFor();
+assert((await page.locator('.final-label').count()) === 0, 'Next: Final Brainrot ▶ with tiles left asks before moving on, naming what it does');
 assert((await page.evaluate(() => document.activeElement?.textContent)) === 'Keep playing', 'keyboard focus moves to Keep playing while it asks');
 await page.getByRole('button', { name: 'Keep playing', exact: true }).click();
-await page.getByRole('button', { name: 'Final Brainrot ▶' }).click();
+await page.getByRole('button', { name: 'Next: Final Brainrot ▶' }).click();
 await page.waitForTimeout(450);
-await page.getByRole('button', { name: 'Go to Final Brainrot ▶', exact: true }).click();
+await confirmStrip(page).getByRole('button', { name: 'Next: Final Brainrot ▶', exact: true }).click();
 // Like a board round, the Final opens on its title card; N (or a click) goes on.
 await page.locator('.title-card .round-name').waitFor();
 assert(/final brainrot/i.test(await page.locator('.title-card .round-name').innerText()), 'the Final opens on its title card');
@@ -1460,9 +1460,9 @@ assert(
   'back from Final shows the board again, no intro',
 );
 await page.waitForTimeout(450);
-await page.getByRole('button', { name: 'Final Brainrot ▶' }).click();
+await page.getByRole('button', { name: 'Next: Final Brainrot ▶' }).click();
 await page.waitForTimeout(450);
-await page.getByRole('button', { name: 'Go to Final Brainrot ▶', exact: true }).click();
+await confirmStrip(page).getByRole('button', { name: 'Next: Final Brainrot ▶', exact: true }).click();
 
 // Final Jeopardy: eligible players, private wagers, one-by-one reveal.
 await finalControlsIn(page).waitFor();
@@ -1551,8 +1551,8 @@ assert(true, 'a second N finishes the game');
 // A judgment can still be fixed from the end screen.
 await page.getByRole('button', { name: '◀ Back to final reveals' }).click();
 await page.locator('.spot').waitFor();
-assert(await page.getByRole('button', { name: 'Finish game ▶' }).isVisible(), 'the end screen goes back to the final reveals');
-await page.getByRole('button', { name: 'Finish game ▶' }).click();
+assert(await page.getByRole('button', { name: '🏆 Results ▶' }).isVisible(), 'the end screen goes back to the final reveals');
+await page.getByRole('button', { name: '🏆 Results ▶' }).click();
 await page.locator('.end h1').waitFor();
 assert((await playerRowsIn(page).count()) === 3, 'score chips stay on the end screen so scores can be fixed');
 // P1 550+300 = 850 ties P2 850-0 = 850.

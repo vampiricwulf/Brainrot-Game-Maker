@@ -283,13 +283,13 @@ try {
 
   // ---------- The next round: still handed out ----------
   await sleep(450); // the round buttons ignore clicks right after they appear
-  await tools.getByRole('button', { name: 'Next round ▶' }).click();
+  await tools.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await leaveAnswer(host).waitFor();
   const leaving = (await confirmStrip(host).innerText()).replace(/\s+/g, ' ');
   assert(!leaving.includes('go with') && !leaving.includes('🎭'), `leaving the round doesn’t say the copied cards go with it: they stay (“${leaving}”)`);
   await sleep(500);
   await leaveAnswer(host).click();
-  assert(await until(async () => (await stored(host))?.session?.currentRound === 1), 'Next round ▶: on to Round 2');
+  assert(await until(async () => (await stored(host))?.session?.currentRound === 1), 'Next: Round 2 ▶: on to Round 2');
   assert(
     await until(async () => (await dealButton.getAttribute('data-deal-tool')) === 'handed out'),
     `past the round’s end the deal is still handed out (${await dealButton.getAttribute('data-deal-tool')})`,

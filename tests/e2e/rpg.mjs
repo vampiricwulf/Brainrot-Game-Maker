@@ -1774,7 +1774,7 @@ try {
   playing = true;
   await page.getByRole('button', { name: 'Skip intro' }).click();
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Next round ▶' }).click();
+  await page.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await page.waitForTimeout(450);
   const yes = leaveAnswer(page);
   if (await yes.isVisible()) await yes.click();

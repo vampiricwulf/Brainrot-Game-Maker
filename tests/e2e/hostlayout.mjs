@@ -703,7 +703,7 @@ try {
   // Leaving an RPG or board-game round always asks (nothing to count there), quietly.
   await page.waitForTimeout(450);
   const leave = roundNavIn(page).locator('button', { hasText: '▶' });
-  assert(!(await leave.evaluate((b) => b.classList.contains('primary'))), 'its Next round ▶ is a quiet button');
+  assert(!(await leave.evaluate((b) => b.classList.contains('primary'))), 'its Next: <round> ▶ is a quiet button');
   // By keys: Enter on ▶ asks, Enter on the strip's Cancel gives the keys back to ▶ (the tools row out of reach meanwhile).
   await leave.focus();
   await page.keyboard.press('Enter');
@@ -712,7 +712,7 @@ try {
   await page.keyboard.press('Enter');
   await confirmStrip(page).waitFor({ state: 'detached' });
   await page.waitForFunction(() => document.activeElement?.closest('.rn') && document.activeElement.textContent?.includes('▶'));
-  assert(true, 'Cancel on the leave question gives the keys back to Next round ▶');
+  assert(true, 'Cancel on the leave question gives the keys back to Next: <round> ▶');
   await page.waitForTimeout(450);
   await leave.click();
   assert(
@@ -1989,7 +1989,7 @@ try {
     // (Its answer shown first: Esc then uses the tile up, as ▦ Done does.)
     await p7.keyboard.press('r');
     await p7.keyboard.press('Escape');
-    await p7.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.includes('End game'));
+    await p7.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.includes('🏆 Results'));
     // (A click in its first 400 ms is taken for the end of a double-click, and ignored.)
     await p7.waitForTimeout(450);
     await mainButton(p7).click();
@@ -2473,8 +2473,8 @@ try {
     // Jeopardy!, then Double Jeopardy!, whose ▶ is the Final's long name (cut short on the button, in full in its
     // tooltip and read out in full).
     for (const [round, next] of [
-      ['Jeopardy!', 'Next round ▶'],
-      ['Double Jeopardy!', 'Final Jeopardy: Internet Legends ▶'],
+      ['Jeopardy!', 'Next: Double Jeopardy! ▶'],
+      ['Double Jeopardy!', 'Next: Final Jeopardy: Internet Legends ▶'],
     ]) {
       const at = `${w}×${h}, ${round}`;
       await stop.waitFor();
@@ -2512,7 +2512,7 @@ try {
       );
       if (round === 'Double Jeopardy!') {
         const tip = await tools.getByRole('button', { name: next, exact: true }).getAttribute('title');
-        assert(tip.startsWith('Final Jeopardy: Internet Legends · '), `${at}: ${next}'s tooltip names the Final in full (${tip})`);
+        assert(tip.startsWith('Next: Final Jeopardy: Internet Legends ▶ · '), `${at}: ${next}'s tooltip names the Final in full (${tip})`);
       }
       if (w > 1520) {
         // A wide window has room for their words, both there or not.
@@ -2556,8 +2556,8 @@ try {
         await ask.waitFor();
         // (Its answer ignores a click in its first moment: the second half of a double-click.)
         for (let i = 0; await ask.count(); i++) {
-          if (i === 10) throw new Error('Assertion failed: Go to Double Jeopardy! ▶ on “… Go to Double Jeopardy!?” goes there');
-          await ask.getByRole('button', { name: 'Go to Double Jeopardy! ▶', exact: true }).click();
+          if (i === 10) throw new Error('Assertion failed: Next: Double Jeopardy! ▶ on “… Go on to Double Jeopardy!?” goes there');
+          await ask.getByRole('button', { name: 'Next: Double Jeopardy! ▶', exact: true }).click();
           await ask.waitFor({ state: 'detached', timeout: 1000 }).catch(() => {});
         }
         await p5.getByRole('button', { name: 'Skip intro' }).click();
@@ -2652,7 +2652,7 @@ try {
   };
   const phoneFile = resultsPath('hostlayout-phone.json');
   writeFileSync(phoneFile, JSON.stringify(phoneGame));
-  const goLong = `Go to ${longName} ▶`;
+  const goLong = `Next: ${longName} ▶`;
   for (const dual of [false, true]) {
     const where = dual ? 'with an audience window' : 'in one window';
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 844 } });

@@ -536,7 +536,7 @@ try {
   // ---------- No phone buzzers, a board round: 🪟 Show a standard tile's card, then a partner clue's ----------
   await solo.keyboard.press('Escape');
   await sleep(600);
-  await tools2.getByRole('button', { name: 'Next round ▶' }).click();
+  await tools2.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await leaveAnswer(solo).waitFor();
   await sleep(600);
   await leaveAnswer(solo).click();

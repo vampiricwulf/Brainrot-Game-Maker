@@ -44,6 +44,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A click on the stage that starts a 🤝 partner clue's countdown says "Countdown started" with **⏹ Stop the countdown** (it said ↶ Undo, but `Ctrl+Z` never took it back) (79e5ac48).
 - A question in the panel or a window with no text box puts the keys on its Cancel, so `Enter` or `Space` never answers it by accident: a locked door, 📜 Log's "Undo 5 steps", a token's ▶ Spend and Move, the sound warnings' ↻ Restart and the editor's Discard and history questions (87d0055e).
 - The Final's **Ignore the limits** reads **Ignore the limit**, as on a Daily Double, and the line beside it says the max the same way: "(max: their score, or $2,000 if they have less)", or "(no max now)" once ticked. The "type less" tips say the same (b79334d3).
+- Leaving a round says where it goes: **Next: <round> ▶** ("Next: Double Jeopardy! ▶"), or **🏆 Results ▶** after the last (it was Next round ▶, the Final's name ▶, End game ▶ or Finish game ▶), on the blue button, the round's ▶, the stage menu, the Final and the question that asks first ("12 clues are left in Jeopardy! Go on to Double Jeopardy!?"). A long round name is cut short (…) on the buttons, in full in their tooltips. Go to <round> ▶ is only for a jump to a round picked in Go to round that isn't the next one.
 
 ### Fixed
 

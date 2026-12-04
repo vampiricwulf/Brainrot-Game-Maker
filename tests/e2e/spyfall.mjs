@@ -626,13 +626,13 @@ try {
   await sleep(500);
   const stageBox = () => host.evaluate(() => JSON.stringify(document.querySelector('.stage-box').getBoundingClientRect()));
   const stageWas = await stageBox();
-  await tools.getByRole('button', { name: 'Next round ▶' }).click();
+  await tools.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await leaveAnswer(host).waitFor();
   assert((await stageBox()) === stageWas, `the longer question leaves the stage where it was, its size too (${await stageBox()} vs ${stageWas})`);
   const leaving = (await confirmStrip(host).innerText()).replace(/\s+/g, ' ');
   assert(
-    leaving.includes('Go to Round 2? The 🎭 Odd one out cards and 1 🤫 card go with Round 1.'),
-    `Next round ▶ asks first, saying the deal’s cards and the 🤫 card go with the round (“${leaving}”)`,
+    leaving.includes('Go on to Round 2? The 🎭 Odd one out cards and 1 🤫 card go with Round 1.'),
+    `Next: Round 2 ▶ asks first, saying the deal’s cards and the 🤫 card go with the round (“${leaving}”)`,
   );
   await sleep(500);
   await leaveAnswer(host).click();

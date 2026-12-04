@@ -206,7 +206,7 @@ try {
   await page.keyboard.press('Control+y');
   await scoresAre([5, 3, 0, 5], 'Ctrl+Y gives it again');
   await page.keyboard.press('n');
-  const yes = page.getByRole('button', { name: /^Go to Jeopardy! ▶$/ });
+  const yes = page.getByRole('button', { name: /^Next: Jeopardy! ▶$/ });
   if (await yes.isVisible({ timeout: 2000 }).catch(() => false)) await yes.click();
   const skip2 = page.getByRole('button', { name: 'Skip intro' });
   await skip2.waitFor({ timeout: 5000 }).catch(() => {});
@@ -322,7 +322,7 @@ try {
   await page.keyboard.press('Escape');
   await boardIn(stageBoxIn(page)).waitFor();
   await page.waitForTimeout(500);
-  await page.getByRole('button', { name: 'Next round ▶' }).click();
+  await page.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await answerAsk(leaveAnswer(page));
   const titleCard = stageBoxIn(page).locator('.title-card');
   await titleCard.waitFor({ timeout: 3000 }).catch(() => {});

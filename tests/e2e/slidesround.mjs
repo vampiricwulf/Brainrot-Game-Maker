@@ -245,8 +245,11 @@ try {
   await awardRowIn(page).waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 1400, height: 900 });
   if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/slides-host.png` });
-  await page.getByRole('button', { name: 'Next round ▶' }).first().waitFor();
-  assert(true, 'on the last slide the main button is Next round ▶');
+  await page
+    .getByRole('button', { name: /^Next: .+ ▶$/ })
+    .first()
+    .waitFor();
+  assert(true, 'on the last slide the main button is Next: <round> ▶');
   // Go to round with the keyboard: on a closed list ↓ and ↑ only move it, the keys staying there and nothing asked (a
   // round further on can be reached), the status line saying what Enter does; a round's first letter goes to it (its
   // name comes first, its sign after); Esc puts it back on this round. Enter asks first (a round played out goes on at
@@ -310,10 +313,10 @@ try {
   // click goes on.
   await stage.locator('[data-slide="2"]').click();
   const note = statusLineIn(page).locator('[data-click-note]');
-  await note.filter({ hasText: 'Last slide: click again (or Next round ▶) to go on' }).waitFor();
+  await note.filter({ hasText: /Last slide: click again \(or Next: .+ ▶\) to go on/ }).waitFor();
   assert(
     (await stage.locator('[data-slide="2"]').count()) === 1,
-    'on the last slide a click on the stage says “Last slide: click again (or Next round ▶) to go on”, and the slide stays',
+    'on the last slide a click on the stage says “Last slide: click again (or Next: … ▶) to go on”, and the slide stays',
   );
   // (A double-click is one click: the second click counts a moment after the first.)
   await page.waitForTimeout(700);
@@ -472,7 +475,7 @@ try {
     await p2.keyboard.press('n');
     await s2.locator(`[data-slide="${k}"]`).waitFor();
   }
-  await p2.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('End game ▶'));
+  await p2.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('🏆 Results ▶'));
   // (Not in the first moments of a round: see the Go to round guard.)
   await p2.waitForTimeout(450);
   await p2.keyboard.press('n');

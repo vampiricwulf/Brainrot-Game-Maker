@@ -613,7 +613,7 @@ try {
   // ---------- The next round: a card sent until the round ends goes with it ----------
   // (Its button ignores a click in its first moments on screen: the second half of a double-click.)
   await sleep(500);
-  await tools.getByRole('button', { name: 'Next round ▶' }).click();
+  await tools.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await leaveAnswer(host).waitFor();
   await sleep(500);
   await leaveAnswer(host).click();

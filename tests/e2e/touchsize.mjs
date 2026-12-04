@@ -349,9 +349,11 @@ try {
       ['board game', ['Send to', "Open a space's card"]],
     ]) {
       if (round === 'board game') {
-        // (Next round ▶ and its answer each ignore a click in their first moment.)
+        // (Next: <round> ▶ and its answer each ignore a click in their first moment.)
         await sleep(450);
-        await toolsRowIn(page).getByRole('button', { name: 'Next round ▶' }).click();
+        await toolsRowIn(page)
+          .getByRole('button', { name: /^Next: .+ ▶$/ })
+          .click();
         await sleep(450);
         const yes = leaveAnswer(page);
         if (await yes.isVisible()) await yes.click();

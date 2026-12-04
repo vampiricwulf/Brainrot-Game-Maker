@@ -1341,6 +1341,11 @@
   });
   const next = $derived(blue);
   /**
+   * Next: <round> ▶ (leaving a round): the round's name alone, cut short (…) as on RoundNav's ▶ so a long one never
+   * widens the cell; the full name is in its tooltip. Else null.
+   */
+  const nextTo = (label: string): string | null => /^Next: (.+) ▶$/.exec(label)?.[1] ?? null;
+  /**
    * The blue button's room while a clue's flow row has its places (and the tiebreaker's): as wide as the widest step it
    * takes there (goon.flowSteps), so as it goes from one to the next the row beside it keeps its places and its words
    * (nothing moves under the pointer).
@@ -2405,7 +2410,7 @@
             onclick={(e) => clickNext(e, n)}
             title={n.title ?? n.key}
           >
-            {n.label}{#if n.key}
+            {#if nextTo(n.label)}Next: <span class="nm">{nextTo(n.label)}</span> ▶{:else}{n.label}{/if}{#if n.key}
               <kbd aria-hidden="true">{n.key}</kbd>{/if}
           </button>
         </span>
@@ -3000,6 +3005,20 @@
   }
   .mainroom > [data-next] {
     justify-self: stretch;
+  }
+  /* (Next: <round> ▶: the name cut as RoundNav's is, "Next: " and ▶ whole.) */
+  [data-next] .nm {
+    display: inline-block;
+    max-width: 8.9em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+  @media (max-width: 1340px) {
+    [data-next] .nm {
+      max-width: 4.9em;
+    }
   }
   /* The keycap look for every key hint in the panel, its boxes' too (as weak as a bare kbd rule, so a box's own kbd
      rule still wins). */

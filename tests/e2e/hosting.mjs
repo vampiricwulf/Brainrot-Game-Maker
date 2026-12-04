@@ -757,7 +757,7 @@ try {
   await page.keyboard.press('Escape');
   await page.keyboard.press('h');
 
-  // ---------- Next round from the keyboard: its question stays while the focus is in it, or the pointer on it ----------
+  // ---------- Next: <round> ▶ from the keyboard: its question stays while the focus is in it, or the pointer on it ----------
   await page.waitForTimeout(450);
   const nextBtn = page.locator('.rn > button').last();
   await nextBtn.focus();
@@ -773,9 +773,9 @@ try {
   await goOn.waitFor();
   const asked = (await goOn.innerText()).replace(/\s+/g, ' ');
   assert(
-    /\d+ clues are left in Jeopardy! Go to Final Jeopardy!\? Keep playing Go to Final Jeopardy! ▶/.test(asked) &&
+    /\d+ clues are left in Jeopardy! Go on to Final Jeopardy!\? Keep playing Next: Final Jeopardy! ▶/.test(asked) &&
       (await page.evaluate(() => document.activeElement?.textContent)) === 'Keep playing',
-    `Next round with clues left asks in the confirmation strip, naming its answers (${asked})`,
+    `Next: <round> ▶ with clues left asks in the confirmation strip, naming its answers (${asked})`,
   );
   await page.clock.runFor(4400);
   assert(await goOn.isVisible(), 'the question stays up while the keyboard focus is in it');
@@ -824,7 +824,7 @@ try {
   for (let i = 0; i < (await ticks.count()); i++) if (await ticks.nth(i).isChecked()) playing.push(i);
   for (const i of playing) await ticks.nth(i).uncheck();
   await finalControlsIn(page).locator('.nobody', { hasText: 'Nobody is playing this Final' }).waitFor();
-  assert((await mainLabel(page)).includes('Finish game'), 'nobody playing the Final: it says so, and offers to go on (Finish game)');
+  assert((await mainLabel(page)).includes('🏆 Results'), 'nobody playing the Final: it says so, and offers to go on (🏆 Results)');
   for (const i of [...playing].reverse()) await ticks.nth(i).check();
   assert((await finalControlsIn(page).locator('.nobody').count()) === 0, 'and ticked back in, the Final is played as usual');
   const boxes = finalControlsIn(page).locator('.wagers input[data-wager]');
@@ -938,8 +938,8 @@ try {
 
   // ---------- A tie for first: no fanfare until it's settled; O rolls off the tied leaders ----------
   await finalControlsIn(page).locator('.pl').nth(2).getByRole('button', { name: '✔ Right' }).click();
-  assert((await revealMain()).includes('Finish game'), 'with everyone judged, Finish game is the main button');
-  await page.getByRole('button', { name: 'Finish game ▶' }).click();
+  assert((await revealMain()).includes('🏆 Results'), 'with everyone judged, 🏆 Results is the main button');
+  await page.getByRole('button', { name: '🏆 Results ▶' }).click();
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Game over'));
   // No tie: the keys rest on the end box, with no ring, not on its first button (◀ Back to final reveals).
   await page.waitForFunction(() => document.activeElement?.matches('.panel .end'));
@@ -1036,7 +1036,7 @@ try {
   // (One window: the stage keeps the reveals' size on through the results and a roll-off, landed and closed.)
   const stageH = () => stageBoxIn(page).evaluate((e) => Math.round(e.getBoundingClientRect().height));
   const endSizes = [await stageH()];
-  await page.getByRole('button', { name: 'Finish game ▶' }).click();
+  await page.getByRole('button', { name: '🏆 Results ▶' }).click();
   await page.locator('.tie').waitFor();
   endSizes.push(await stageH());
   await page.waitForTimeout(300);
@@ -1141,7 +1141,7 @@ try {
   await page.keyboard.press('Control+Shift+z');
   await page.waitForFunction(() => document.querySelectorAll('.fj .pl')[2]?.querySelector('button[aria-pressed="true"]'));
   assert((await status()).includes('Player reveals'), 'Redo brings the judgment back in the reveals');
-  await page.getByRole('button', { name: 'Finish game ▶' }).click();
+  await page.getByRole('button', { name: '🏆 Results ▶' }).click();
   await page.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Game over'));
 
   // ---------- Resume asks how the game is shown, and comes back covered ----------
@@ -1170,7 +1170,7 @@ try {
   await statusLineIn(page).click();
   await page.keyboard.press('k');
   await aud.locator('.cover').waitFor({ state: 'detached' });
-  await page.getByRole('button', { name: 'Finish game ▶' }).click();
+  await page.getByRole('button', { name: '🏆 Results ▶' }).click();
   await aud.locator('.end h1').waitFor();
   await page.reload();
   await page.getByRole('button', { name: 'View results' }).click();

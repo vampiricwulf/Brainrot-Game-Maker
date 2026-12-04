@@ -367,7 +367,7 @@ try {
 
   // ---------- Rematch keeps Bo's picture, and a roster edit then doesn't take it off the game ----------
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'End game ▶' }).click();
+  await page.getByRole('button', { name: '🏆 Results ▶' }).click();
   await page.waitForTimeout(450);
   await leaveAnswer(page).click();
   // ---------- ▶ Next game… (a stream of several games): the editor's Open…, the results kept ----------
@@ -657,7 +657,7 @@ try {
   assert((await playerRowsIn(page).count()) === 2, "with the game's players");
   // Its end screen has no ▶ Next game… (that would keep the throwaway test as the game to resume).
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'End game ▶' }).click();
+  await page.getByRole('button', { name: '🏆 Results ▶' }).click();
   await page.waitForTimeout(450);
   await leaveAnswer(page).click();
   await page.getByRole('button', { name: '📋 Copy standings' }).waitFor();

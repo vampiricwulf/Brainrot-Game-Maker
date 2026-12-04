@@ -390,7 +390,7 @@ try {
       assertEq(await mainY(page), plain, `the Final, ${step}: the blue button in the same place`);
     }
     // The reveals fold the tools row away (⋯ Tools): the blue button goes down onto the fixed bar once, then keeps that
-    // place through Show wager, each ✘, Next player and Finish game.
+    // place through Show wager, each ✘, Next player and 🏆 Results.
     await page.keyboard.press('n');
     await statusLineIn(page, { hasText: 'Player reveals' }).waitFor();
     await sleep(300);
@@ -399,9 +399,9 @@ try {
     const moved = [];
     /** @type {string[]} */
     const seen = [];
-    for (let i = 0; i < 12 && !seen.includes('Finish game ▶'); i++) {
+    for (let i = 0; i < 12 && !seen.includes('🏆 Results ▶'); i++) {
       for (const key of ['x', 'n']) {
-        if (key === 'n' && seen.at(-1) === 'Finish game ▶') break;
+        if (key === 'n' && seen.at(-1) === '🏆 Results ▶') break;
         await page.keyboard.press(key);
         await sleep(400);
         const label = await mainLabel(page);
@@ -411,7 +411,7 @@ try {
       }
     }
     assert(
-      seen.includes('Show wager ▶') && seen.includes('Next player ▶') && seen.includes('Finish game ▶') && moved.length === 0,
+      seen.includes('Show wager ▶') && seen.includes('Next player ▶') && seen.includes('🏆 Results ▶') && moved.length === 0,
       `the Final's reveals: the blue button keeps one place (${reveals}; ${moved.join(', ') || 'none moved'}) through ${[...new Set(seen)].join(', ')}`,
     );
     await ctx.close();
@@ -521,7 +521,7 @@ try {
     assert(await until(async () => (await awardRowIn(page).count()) === 0), '✕ Close folds it, nobody picked');
 
     await roundNavIn(page)
-      .getByRole('button', { name: /Next round/ })
+      .getByRole('button', { name: /^Next: .+ ▶$/ })
       .click();
     if (await until(async () => (await leaveAnswer(page).count()) > 0, { timeout: 2000 })) await answerAsk(leaveAnswer(page));
     for (let i = 0; i < 3 && (await until(async () => (await skip.count()) > 0, { timeout: 1500 })); i++) await skip.click();

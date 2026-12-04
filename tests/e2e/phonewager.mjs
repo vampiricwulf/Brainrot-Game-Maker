@@ -1077,7 +1077,7 @@ try {
   );
   await shot('pw-12-pick-reveal-one-window', host2);
   // N, N: Player 2's pick (C) goes up; the row says it isn't B, and its ✔ Right / ✘ Wrong (in that order, neither
-  // blue) ring ✘ Wrong; the blue button is Finish game ▶ (theirs is the last verdict), nothing in it ✔ or ✘. Its
+  // blue) ring ✘ Wrong; the blue button is 🏆 Results ▶ (theirs is the last verdict), nothing in it ✔ or ✘. Its
   // Show answer was empty while the blue button did it.
   await host2.keyboard.press('n');
   await mainButton(host2).filter({ hasText: 'Show answer ▶' }).waitFor();
@@ -1095,8 +1095,8 @@ try {
   assert(hintLines === 1 && pickCut <= 0, `the row's pick reads whole and “✘ not B” stays on one line beside it (${hintLines} line, cut ${pickCut}px)`);
   const rowRings = await rev2.locator('button.ring').allInnerTexts();
   assert(
-    (await flowIs(host2, 'Finish game ▶')) && rowRings.join() === '✘ Wrong' && (await hostPanelIn(host2).locator('button.ring').count()) === 1,
-    `a pick that isn't the ✔ Right one: the row's ✔ Right and ✘ Wrong stay in their places, neither blue, ✘ Wrong ringed (one ring), and the blue button Finish game ▶ (the row: ${rowRings.join()})`,
+    (await flowIs(host2, '🏆 Results ▶')) && rowRings.join() === '✘ Wrong' && (await hostPanelIn(host2).locator('button.ring').count()) === 1,
+    `a pick that isn't the ✔ Right one: the row's ✔ Right and ✘ Wrong stay in their places, neither blue, ✘ Wrong ringed (one ring), and the blue button 🏆 Results ▶ (the row: ${rowRings.join()})`,
   );
 
   // ---------- A team sitting the Final out (a 🔁 Rematch in the same room): its phones name the Final once ----------

@@ -79,6 +79,25 @@ describe('the keys filter', () => {
     expect(t?.was).toContain('⏸ Pause the clock');
   });
 
+  it('names renamed buttons by their new names in every row (the game screen’s, with and without a mouse)', () => {
+    const rows = [false, true].flatMap((p) => hostKeys(p).flatMap((g) => g.keys.flat()));
+    const old = ['End game ▶', 'Finish game ▶', 'Next round ▶', '⬛ Cover', '🙈 Hide'];
+    expect(rows.filter((r) => old.some((o) => r.includes(o)))).toEqual([]);
+  });
+
+  it('knows leaving a round’s old names', () => {
+    expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
+      'Next round ▶': 'Next: <round> ▶',
+      'End game ▶': '🏆 Results ▶',
+      'Finish game ▶': '🏆 Results ▶',
+    });
+    // "end game" finds the blue button's row, saying it was End game ▶.
+    const n = filterKeys(hostKeys(false), 'end game')
+      .flatMap((g) => g.rows)
+      .find((r) => r.keys === 'N' && r.words.includes('🏆 Results ▶'));
+    expect(n?.was).toContain('End game ▶');
+  });
+
   it('knows the tokens & stats’, the rules’ and the Roll-off’s old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
       '🗂 Open their card': '👥 Their tokens & stats',

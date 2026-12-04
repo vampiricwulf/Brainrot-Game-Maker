@@ -1065,8 +1065,8 @@ try {
   await mainButton(page, 'Start player reveals ▶').click();
   await finalControlsIn(page).locator('.pl.cur').waitFor();
   await page.keyboard.press('c');
-  await page.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('Finish game'));
-  await page.getByRole('button', { name: 'Finish game ▶' }).click();
+  await page.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('🏆 Results'));
+  await page.getByRole('button', { name: '🏆 Results ▶' }).click();
   await stateIs((s) => s.over === true);
   const chooser = page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null);
   await page.getByRole('button', { name: '▶ Next game…' }).click();

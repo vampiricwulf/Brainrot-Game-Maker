@@ -747,7 +747,7 @@ try {
   // ---------- 🔁 Rematch in the same room: the phones still in it keep their 📱 on stream ----------
   await host.keyboard.press('Escape');
   await boardIn(stageBoxIn(host)).waitFor();
-  for (const next of ['Final', 'End game']) {
+  for (const next of ['Next: Final', '🏆 Results']) {
     const go = host.locator('.rn > button.next', { hasText: next });
     await go.waitFor();
     // (Each takes clicks only after a moment: the second half of a double-click doesn't count.)

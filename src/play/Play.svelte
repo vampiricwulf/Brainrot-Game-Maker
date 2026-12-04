@@ -3886,7 +3886,8 @@
         finalStep();
       } else {
         finishArmed = true;
-        announce(`Everyone is judged: press N again to ${game.rounds[session.currentRound + 1] ? 'go on' : 'finish'}`);
+        const after = game.rounds[session.currentRound + 1];
+        announce(`Everyone is judged: press N again ${after ? `to go on to ${roundName(after, session.currentRound + 1)}` : 'for the 🏆 Results'}`);
       }
     } else if (r === 'waiting' && session.final?.current) hint(`Mark ${playerName(session, session.final.current)} right (C) or wrong (X) first`);
   }
@@ -5156,7 +5157,7 @@
 
   /**
    * The Final, from its wagers to its reveals. Its next step (Show question ▶, its slides, 👁 Reveal answer, Start player
-   * reveals ▶, Show answer ▶ / Show wager ▶ / Next player ▶, Finish game ▶) is the blue button's.
+   * reveals ▶, Show answer ▶ / Show wager ▶ / Next player ▶, 🏆 Results ▶) is the blue button's.
    */
   function finalMoment(): Moment {
     const round = finalRound;
@@ -5275,7 +5276,7 @@
         steps: clueSteps(),
         exits: [doneItem(), putBackItem('Shift+Esc')],
       };
-    // (A played-out board's Next round ▶ is the blue button's; with clues left, the round's own ▶ asks in the strip.)
+    // (A played-out board's Next: <round> ▶ is the blue button's; with clues left, the round's own ▶ asks in the strip.)
     if (session.phase === 'board') return { heading: here, steps: [] };
     if (session.phase === 'slides') {
       // (The next slide, then the next round, are the blue button's.)

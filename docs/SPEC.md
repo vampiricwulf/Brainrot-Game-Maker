@@ -1081,7 +1081,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   seconds box only where a countdown fits, a clue, the Final's wagers and question, the tiebreaker and a board game's turns,
   and while a countdown is up: `T` and the stage menu's ⏱ Start the countdown start one anywhere), the players' score
   chips, the row of what this moment needs with the one main button (and its key) at its right, the tools with the
-  round navigation (a played-out board keeps Next round ▶'s room there, unseen: the blue button is it; while a
+  round navigation (a played-out board keeps Next: <round> ▶'s room there, unseen: the blue button is it; while a
   situation's box is open, a 🤝 partner clue's, a Daily Double's wager, a tile's own 🎡 / 🎲 or the Final's, the tools
   row is drawn in the ghost look, `.quiettools`, its words, edges and places as they are, so the box is what the eye
   finds), then a fixed
@@ -1117,15 +1117,15 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   is sticky at the action part's foot, except in a one-window 🤝 partner clue once its box has a foot (✔ Got it,
   📤 Send and start), which holds that place. The main button is blue only for the
   show's next step, in FLOW's words (`src/play/host/verbs.ts`: the round's intro steps, Next slide ▶, 👁 Reveal answer,
-  ▦ Done ▶ board, Next round ▶, a 🤝 partner clue's Show question ▶ on PARTNER UP! and Next ▶ while its wheel is up, a
+  ▦ Done ▶ board, Next: <round> ▶ (🏆 Results ▶ after the last round), a 🤝 partner clue's Show question ▶ on PARTNER UP! and Next ▶ while its wheel is up, a
   Daily Double's Show question ▶, never greyed; over a wheel or dice tile's own tool, Show question ▶ (▦ Done ▶ board on
   a tile with no question), over a question pop-up 👁 Reveal answer then Next ▶, over any other tool, the scores, a sheet
   or a roll-off Next ▶, which only puts it away; the Final's Show question ▶, 👁 Reveal answer, Start player reveals ▶,
-  Show answer ▶ / Show wager ▶ / Next player ▶ and Finish game ▶ (or the next round's name), never greyed; the
+  Show answer ▶ / Show wager ▶ / Next player ▶ and 🏆 Results ▶ (or Next: <round> ▶), never greyed; the
   tiebreaker clue's slides, 👁 Reveal answer and ↩ Back to results; a board game's Next turn ▶, ◀ Previous turn quiet
   beside it, none while ✎ Edit board is open (its ✓ Done editing `Esc` is in the edit panel); greyed only while a wheel turns or dice roll), `N`
   its key in every round (`Enter` too where it's Next: an intro, a slides round, PARTNER UP!, a Daily Double's Wager box,
-  the Final's wager boxes); a played-out board's Next round ▶ goes on only from a click. The end screen has none: a tie
+  the Final's wager boxes); a played-out board's Next: <round> ▶ goes on only from a click. The end screen has none: a tie
   for first is settled in its tie box (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🤝 Declare co-winners), and `N`
   there says so and flashes it. ✔ Right / ＋ Give is green, never blue; 🔔 Open the buzzers (`U`) and a tie's
   🎲 Roll for it (`O`) are in the buzzers' row, a partner clue's 🎡 Spin for a partner (`W`) and 📤 Send and start
@@ -1148,7 +1148,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   countdown `T`; the last one in while it's open, its line says “All phones answered”, teams “All teams answered”), else its
   countdown still running there (“The countdown is still running (27 s left).”: ⏱ Let it run, the `Enter` one, ⏸️ Pause the
   countdown, `T` as outside, and 👁 Reveal anyway; paused or run out, it goes on at once), and the spotlit
-  player not judged yet at Next player ▶ or Finish game ▶, a must whose ✔ Right `Enter` / `C` and ✘ Wrong `Shift+Enter` / `X` close the check, so
+  player not judged yet at Next player ▶ or 🏆 Results ▶, a must whose ✔ Right `Enter` / `C` and ✘ Wrong `Shift+Enter` / `X` close the check, so
   the verdict lands on stream before `N` goes on, with no `Enter` and the likely one ringed; a board game's turn at Next
   turn ▶, where one check walks it: its roll (🎲 Roll `D`, `Enter`), “Rolling…” while the dice go, its move (▶ Move
   `Enter`, or at a fork its ways, with no key: the numbers still pick players), “Moving…” while the piece goes, then its
@@ -1201,8 +1201,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   words never carry what players typed, picked or wagered, nor a 🤫 card's words. The stage (and the editor's previews)
   keeps the game's colors under a Windows contrast theme; the host's controls take the contrast colors.
   Questions for the host (Exit, leaving a round, a locked door…) appear in one strip above that bar, never over the
-  stage; in one window it lies over the tools row, so the panel and the stage keep their size, and the tools under it are inert until it is answered. Its answers are the panel's own button size (beside the stage, the column's small ones); one too long for the strip (on a phone, “Go to <a long round name> ▶”) is cut short (…), its ▶ kept, in full in its tooltip and read out in full, so nothing runs past the window's edge. Leaving a round says what it does and its answers name it (“7 clues are left in Jeopardy!. Go to Double
-  Jeopardy!?” Keep playing / Go to Double Jeopardy! ▶; “End the game now? 7 clues are left.” Keep playing / End game ▶;
+  stage; in one window it lies over the tools row, so the panel and the stage keep their size, and the tools under it are inert until it is answered. Its answers are the panel's own button size (beside the stage, the column's small ones); one too long for the strip (on a phone, “Next: <a long round name> ▶”) is cut short (…), its ▶ kept, in full in its tooltip and read out in full, so nothing runs past the window's edge. Leaving a round says what it does and its answers name it (“7 clues are left in Jeopardy! Go on to Double
+  Jeopardy!?” Keep playing / Next: Double Jeopardy! ▶; a round picked in Go to round that isn't the next one: Go to <round> ▶; “Go to the results now? 7 clues are left in Final Round.” Keep playing / 🏆 Results ▶;
   an RPG or board-game round: “Leave Adventure for Board game?”), and what goes with the round: the 🎭 deal's cards
   and the 🤫 cards out that last until it ends, by the deal's name and a count only (“… The 🎭 Odd one out cards and
   2 🤫 cards go with Round 1.”, naming the round left: after “Go to Round 2?” an “it” would read as Round 2); it goes after a few seconds, but not while the
@@ -1262,10 +1262,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   box offers the blue button's step (Show question ▶, Next ▶, a tool's Close). The play screen builds it from the steps
   its keys do (dKey, wKey, clockKey, partnerSpin…), so it works with the controls hidden; while the panel is up, each
   box adds its own actions (offerMenu, in this order: the tool, the clue's row, the Daily Double, the 🤝 box, the Final,
-  the end screen, the board game's turn, the round's ◀ / ▶, its Next round ▶ only while going on early asks), and a
+  the end screen, the board game's turn, the round's ◀ / ▶, its Next: <round> ▶ only while going on early asks), and a
   box's item for one of the moment's actions takes its place (its words and greyed state are the box's). Within a
   moment an item that can't be used is greyed, never left out. Moments: a round's intro (Skip intro); the board (its
-  Next round ▶ once played out, the blue button's); a clue (◀ Slide, 👁 Reveal answer `R`, 🔔 Open the buzzers, ⏱ the
+  Next: <round> ▶ once played out, the blue button's); a clue (◀ Slide, 👁 Reveal answer `R`, 🔔 Open the buzzers, ⏱ the
   countdown; a buzzer tie's 🎲 Roll for it first); a Daily Double (who found it); a 🤝 partner clue (who picked it; the
   wheel, each partner by their number, ⇄ Swap; then the cards' step, ✔ Got it / ✘ Missed and the clue's); a wheel,
   dice, pop-up, the scores or a shop (the spin or roll, ✎ Edit wheel, ＋ Spin another wheel too…); the Final (its slide
@@ -1769,14 +1769,14 @@ there.
 4. **Per-player reveal**, one at a time in an order the host chooses: a typed answer first (show it, then mark ✔ / ✘,
    and the wager goes up with the mark; judging first puts it up too), otherwise show the wager, then mark ✔ / ✘; the
    score animates. The blue button (`N`) does Show wager ▶ and Next player ▶, or with a typed answer Show answer ▶
-   and then Next player ▶ (no Show wager ▶: the verdict puts the wager up with it) (Finish game ▶ after the last one); the spotlit row's own Show answer or Show wager is left empty meanwhile (the other rows keep theirs, to
+   and then Next player ▶ (no Show wager ▶: the verdict puts the wager up with it) (🏆 Results ▶ after the last one, or Next: <round> ▶); the spotlit row's own Show answer or Show wager is left empty meanwhile (the other rows keep theirs, to
    show a player out of turn). The verdicts are only in the rows, **✔ Right** (`Enter` or `C`) then **✘ Wrong** (`Shift+Enter` or `X`); within a
    second of the spotlit player's answer or wager going up (a row's Show wager too), or the spotlight moving (the reveals
    starting, `N`, `Shift+N`, a number key, a click on a name or a plate), `Enter` only says "It just went up:
    press Enter again to judge Ann", never the wager or the answer, and a second `Enter` with the same verdict only says
    they're judged. Neither
    blue; with multiple choice and one marked ✔ Right, the verdict their pick points to is ringed there (in one window
-   once their answer is on screen). With the spotlit player not judged yet, Next player ▶ (or Finish game ▶) asks for
+   once their answer is on screen). With the spotlit player not judged yet, Next player ▶ (or 🏆 Results ▶) asks for
    the verdict first, in the check: ✔ Right / ✘ Wrong there judge them and close it (`N`, `C`, `N`, as before).
    The rows are in straight columns, each in the same place on every row whatever that row holds (a long name or typed
    answer cut short with …, whole in its tooltip): the player (⋮⋮ ▲▼ number name), their typed answer, Show answer,
@@ -1784,7 +1784,7 @@ there.
    typed it, and typing one replaces it), Show wager, then ✔ Right and ✘ Wrong at the right end; on a window under
    900 px wide they wrap, ✔ Right and ✘ Wrong together at the row's right end, at one place in every row (on a touch
    screen the how-to above them names no keys). Finishing early is a quiet **Finish now…** at the left of the box's foot, beside "2 still to
-   judge", away from the verdicts, asking first in the strip; it isn't there while the blue button is Finish game ▶
+   judge", away from the verdicts, asking first in the strip; it isn't there while the blue button is 🏆 Results ▶
    itself. In one window, where the rows don't all fit with it out, the tools row folds away during the reveals (⋯ Tools
    in the status line brings it back; it stays while something in it is on, a deal or cards
    out), so the rows get its room: three or four in sight at 1280×720. Where they fit (1920×1080) it stays. With everyone judged, `N` twice finishes. `1`–`9` spotlight a player by their number (in the players'

@@ -697,7 +697,7 @@ export function createPhones(host: PhonesHost) {
   let keepRoomOpen = false;
   /**
    * ◀ Back to editor (pre-game): the room stays open, its phones told the host is setting up; ▶ Play goes back into it.
-   * Only Exit / End game, ⏹ Close the room… or turning Buzzer mode off close it.
+   * Only Exit / 🏆 Results, ⏹ Close the room… or turning Buzzer mode off close it.
    */
   function backToEditor(fix?: string, at?: Place): void {
     // (A room started here that no phone is in, while the kept game's phones wait in its own: it closes, as with

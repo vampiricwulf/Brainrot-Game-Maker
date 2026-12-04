@@ -5,7 +5,7 @@
 // The show, one window, with phone buzzers and three phones: the round intro, a clue a phone buzzes in on, a Daily
 // Double (by keys the host types the wager; by clicks the player's phone sends it), a wheel tile, a partner clue whose
 // card goes to a phone (🎡 Spin for a partner) and one with no cards (the partner picked by hand), the played-out
-// board's Next round ▶, a slides round, a board-game turn and leaving that round, a three-player Final (the wagers typed
+// board's Next: Intermission ▶, a slides round, a board-game turn and leaving that round, a three-player Final (the wagers typed
 // by the host, or sent from the phones) and a tie at the end settled by the tiebreaker clue. Each step waits for what it
 // should do (never a timer), and goes at a host's pace where the app holds a quick second press back (KEY_GUARD,
 // STAGE_GAP). The check before going on (the blue button pressed with something left) never opens in either run, but
@@ -51,7 +51,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 /**
  * Today's counts, recorded on the app before the usability plan's changes (17e8dbe): each part of the show, by keys and
- * by clicks, the keys pressed, the clicks and the numbers typed. (By keys, a played-out board's Next round ▶ and leaving
+ * by clicks, the keys pressed, the clicks and the numbers typed. (By keys, a played-out board's Next: <round> ▶ and leaving
  * a board game have no key: they're clicks.) A change that takes a host one more step changes its line here, naming the
  * plan's change that allows it (U2's last slide, U12's question, U26's first Enter after T, U7a's second R); one that
  * saves a step changes it too.
@@ -92,7 +92,7 @@ const TODAY = {
 const KEY_GUARD = 1100;
 /** …and a click on the stage within 450 ms of the one before (one double-click is one step). */
 const STAGE_GAP = 500;
-/** …and the round's Next round ▶ (a click, or N on a slides round's last slide) and its question's Yes as they come. */
+/** …and the round's Next: <round> ▶ (a click, or N on a slides round's last slide) and its question's Yes as they come. */
 const NEW_ROW = 500;
 /** …and a "click again" on the stage (a slides round's last slide) a moment after the click that asked for it. */
 const CLICK_AGAIN = 700;
@@ -506,14 +506,14 @@ async function show(how) {
     await main('Show question ▶', 'its question, the clock started', mainIs('👁 Reveal answer'));
     await click(gotIt, '✔ Got it', statusHas('judged'));
   }
-  await answerThenBoard(mainIs('Next round ▶'));
+  await answerThenBoard(mainIs('Next: Intermission ▶'));
   assert((await scoreOf('Bob')) === 900, 'Bob and Cat got it, and the board is played out');
   const scores = Object.fromEntries(await Promise.all(NAMES.map(async (p) => [p, await scoreOf(p)])));
 
-  // ---------- The played-out board: Next round ▶ (only its button goes on) ----------
+  // ---------- The played-out board: Next: Intermission ▶ (only its button goes on) ----------
   await begin('The played-out board');
   await sleep(NEW_ROW);
-  await main('Next round ▶', 'the slides round', mainIs('Next slide ▶'));
+  await main('Next: Intermission ▶', 'the slides round', mainIs('Next slide ▶'));
 
   // ---------- A slides round: three slides, then on ----------
   await begin('A slides round');
@@ -621,11 +621,11 @@ async function show(how) {
     (await spotRow.locator('[aria-pressed="true"]').count()) === 0;
   for (let i = 0; i < NAMES.length; i++) {
     const last = i === NAMES.length - 1;
-    const judging = async () => (await due()) && (await mainIs(last ? 'Finish game ▶' : 'Next player ▶')());
+    const judging = async () => (await due()) && (await mainIs(last ? '🏆 Results ▶' : 'Next player ▶')());
     if (byKeys) await key('n', 'their wager', judging);
     else await main('Show wager ▶', 'their wager', judging);
     const who = (await finalControlsIn(host).locator('.pl.cur .name').innerText()).trim();
-    const next = async () => (await spotRow.locator('[aria-pressed="true"]').count()) === 1 && (await mainIs(last ? 'Finish game ▶' : 'Next player ▶')());
+    const next = async () => (await spotRow.locator('[aria-pressed="true"]').count()) === 1 && (await mainIs(last ? '🏆 Results ▶' : 'Next player ▶')());
     if (byKeys) await key(who === lead ? 'x' : 'c', `${who} judged`, next);
     else await click(spotRow.locator(who === lead ? 'button.bad' : 'button.good'), `${who} judged`, next);
     if (last) break;
@@ -638,7 +638,7 @@ async function show(how) {
   if (byKeys) {
     await key('n', 'N again to finish', armed);
     await key('n', 'the end screen', over);
-  } else await main('Finish game ▶', 'the end screen', over);
+  } else await main('🏆 Results ▶', 'the end screen', over);
   const tied = [lead, second].sort((a, b) => NAMES.indexOf(a) - NAMES.indexOf(b));
   assert((await scoreOf(lead)) === scores[second], `the Final played: ${lead} missed it, and ${tied.join(' and ')} tie for first`);
 

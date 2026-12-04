@@ -31,6 +31,7 @@ import {
   mainQuick,
   mainStep,
   mergeItems,
+  onVerb,
   phoneAnswers,
   quietKinds,
   revealStep,
@@ -182,13 +183,28 @@ describe('the blue button in every moment (1.3)', () => {
     expect(said(mainStep(ctx(g, s)))).toBe('Start the round ▶ · N · enterIsNext');
   });
 
+  it('leaving a round has one name: Next: <the next round> ▶, or 🏆 Results ▶ after the last (onVerb)', () => {
+    const { g, s } = setup();
+    expect(onVerb(g, 0)).toEqual(FLOW.nextNamed('Final Jeopardy!'));
+    expect(onVerb(g, 1)).toEqual(FLOW.results);
+    expect(FLOW.results).toEqual({ label: '🏆 Results ▶', title: 'The results go on screen' });
+    // The played-out board, a slides round's last slide and the Final with nobody playing each go by it.
+    for (const c of board(g).categories.flatMap((x) => x.clues)) s.used[c.id] = true;
+    expect(mainStep(ctx(g, s))!.verb).toEqual(onVerb(g, 0));
+    g.rounds.unshift(newSlidesRound('Intro'));
+    s.phase = 'slides';
+    s.currentRound = 0;
+    expect(mainStep(ctx(g, s))!.verb).toEqual(onVerb(g, 0));
+    expect(mainStep(ctx(g, s))!.verb.label).toBe('Next: Jeopardy! ▶');
+  });
+
   it('a board with tiles left has no blue button; played out, the next round by a click only (N says to click it)', () => {
     const { g, s } = setup();
     expect(mainStep(ctx(g, s))).toBeNull();
     for (const c of board(g).categories.flatMap((x) => x.clues)) s.used[c.id] = true;
-    expect(said(mainStep(ctx(g, s)))).toBe('Final Jeopardy! ▶ ·  · clickOnly');
+    expect(said(mainStep(ctx(g, s)))).toBe('Next: Final Jeopardy! ▶ ·  · clickOnly');
     g.rounds.splice(1, 1);
-    expect(said(mainStep(ctx(g, s)))).toBe('End game ▶ ·  · clickOnly');
+    expect(said(mainStep(ctx(g, s)))).toBe('🏆 Results ▶ ·  · clickOnly');
   });
 
   it('a slides round: Next slide ▶, then the next round on its last slide; Enter on the button is Next; never asks', () => {
@@ -205,7 +221,7 @@ describe('the blue button in every moment (1.3)', () => {
       'pager',
     ]);
     s.slide = 1;
-    expect(said(mainStep(ctx(g, s)))).toBe('Next round ▶ · N · enterIsNext');
+    expect(said(mainStep(ctx(g, s)))).toBe('Next: Jeopardy! ▶ · N · enterIsNext');
     expect(leftNow(ctx(g, s), mainStep(ctx(g, s))!)).toEqual([]);
     // (A slides round gives points too: a player picked with none given never asks, on a slide or at its last.)
     const picked = ctx(g, s, { selected: ['a'], amount: 200 });
@@ -1371,7 +1387,8 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     expect([said(mainStep(c())), mainStep(c())!.id]).toEqual(['Show question ▶ · N · enterIsNext', 'finalshow']);
     // Nobody plays it: on past it.
     f.players = [];
-    expect(said(mainStep(c()))).toBe('Finish game ▶ · N · enterIsNext');
+    expect(said(mainStep(c()))).toBe('🏆 Results ▶ · N · enterIsNext');
+    expect(mainStep(c())!.verb).toMatchObject({ label: onVerb(g, s.currentRound).label });
     f.players = ['a', 'b', 'c'];
     s.finalStep = 'question';
     const fr = g.rounds[1] as FinalRound;
@@ -1602,13 +1619,13 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     f.wagers[second] = 50;
     f.shown[second] = true;
     expect(said(mainStep(c({ final: { ...FIN, teams: true } })))).toBe('Next team ▶ · N');
-    // The last one left to judge: their verdict at Finish game ▶ (a round after the Final: its name).
+    // The last one left to judge: their verdict at 🏆 Results ▶ (a round after the Final: its name).
     f.results[third] = 'wrong';
     const last = mainStep(c())!;
     expect([said(last), last.id, leftNow(c(), last)[0].text]).toEqual([
-      'Finish game ▶ · N',
+      '🏆 Results ▶ · N',
       'finish',
-      `${s.players.find((p) => p.id === second)!.name} isn’t judged yet: judge them, then Finish game ▶.`,
+      `${s.players.find((p) => p.id === second)!.name} isn’t judged yet: judge them, then 🏆 Results ▶.`,
     ]);
     g.rounds.push(newSlidesRound('Outro'));
     expect(said(mainStep(c()))).toBe('Next: Outro ▶ · N');

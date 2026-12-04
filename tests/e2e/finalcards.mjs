@@ -846,7 +846,7 @@ try {
     if ((await right.getAttribute('aria-pressed')) !== 'true') await right.click();
   }
   // (Everyone judged: the blue button finishes, at a click.)
-  await host.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('Finish game ▶'));
+  await host.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('🏆 Results ▶'));
   await mainButton(host).click();
   const ended = statusLineIn(host, { hasText: 'Game over' });
   await ended.waitFor();

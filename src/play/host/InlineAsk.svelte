@@ -75,7 +75,7 @@
   let typed = $state(untrack(() => value));
   let box = $state<HTMLInputElement>();
   let cancelBtn = $state<HTMLButtonElement>();
-  /** What had the keys when it asked (🚪 Exit, Next round ▶…): Cancel gives them back there. */
+  /** What had the keys when it asked (🚪 Exit, Next: <round> ▶…): Cancel gives them back there. */
   let opener: HTMLElement | null = null;
   // Into the box, with the text it starts with selected so typing replaces it. (Not `autofocus`: that leaves the focus
   // on the button that asked, where typing would reach the host's shortcuts.)

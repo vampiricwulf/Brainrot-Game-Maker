@@ -68,6 +68,10 @@ export const RENAMED: [string, string][] = [
   // (The green and red buttons say their job.)
   ['✔ Right / ＋ Give', '＋ Award'],
   ['✘ Wrong / − Take', '− Deduct'],
+  // (Leaving a round has one name, where it goes.)
+  ['Next: <round> ▶', 'Next round ▶'],
+  ['🏆 Results ▶', 'End game ▶'],
+  ['🏆 Results ▶', 'Finish game ▶'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

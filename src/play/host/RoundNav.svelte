@@ -1,19 +1,20 @@
 <!--
-  Prev / Next round (or the final round / End game), and Go to round: quiet buttons at the end of the tools row.
-  Leaving a round always asks first, in the panel's confirmation strip, its answers saying what they do ("12 clues are
-  left in Jeopardy! Go to Double Jeopardy!? Keep playing / Go to Double Jeopardy! ▶"; an RPG or board-game round:
-  "Leave Adventure for Board game?"), so a stray click or a double-click never jumps ahead on stream. Only a board
-  played out goes on at once (the panel's blue button is Next round ▶ then, goon.ts).
+  ◀ Previous round, Next: <round> ▶ (or 🏆 Results ▶ after the last), and Go to round: quiet buttons at the end of the
+  tools row. Leaving a round always asks first, in the panel's confirmation strip, its answers saying what they do ("12
+  clues are left in Jeopardy! Go on to Double Jeopardy!? Keep playing / Next: Double Jeopardy! ▶"; an RPG or board-game
+  round: "Leave Adventure for Board game?"; leave.ts), so a stray click or a double-click never jumps ahead on stream.
+  Only a board played out goes on at once (the panel's blue button has the same name then, goon.ts).
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { isBoard, isFinal, isSlides, playableClues, roundName, type Game, type Session } from '../../lib/model';
+  import { isBoard, isSlides, playableClues, roundName, type Game, type Session } from '../../lib/model';
   import { slidePosition } from '../../lib/session';
   import { ROUND_MODES } from '../../lib/modes';
   import { hostAsk, offerMenu } from './slots.svelte';
   import { justShown } from './guard';
   import { secondClick } from '../../lib/oneshot';
-  import { VERBS } from './verbs';
+  import { onVerb } from './goon';
+  import { leaveAsk } from './leave';
   import { app, clearToast, hint } from '../../lib/app.svelte';
   import { cardsHeld } from '../../lib/sentcards';
 
@@ -30,12 +31,11 @@
   // (An RPG or board-game round has no clues to count: it's never "done", leaving it always asks. A slides round is done
   // on its last slide.)
   const done = $derived((board && !session.intro && left === 0) || lastSlide);
-  const isLast = $derived(session.currentRound >= game.rounds.length - 1);
   const nextRound = $derived(game.rounds[session.currentRound + 1]);
-  const target = $derived(isLast || !nextRound ? 'the end screen' : roundName(nextRound, session.currentRound + 1));
-  /** Where Next round ▶ goes: the next round, a final round by its name, or the end screen. */
-  const nextName = $derived(isLast || !nextRound ? 'End game' : isFinal(nextRound) ? roundName(nextRound) : 'Next round');
-  const nextLabel = $derived(`${nextName} ▶`);
+  /** Where ▶ goes: the next round by its name, or null (the results). */
+  const target = $derived(nextRound ? roundName(nextRound, session.currentRound + 1) : null);
+  /** Its words: Next: <round> ▶, or 🏆 Results ▶ (one name, as the blue button's). */
+  const nextLabel = $derived(onVerb(game, session.currentRound).label);
 
   // Clicks right after this row appears (e.g. the second half of a double-click on "Done ▶ board") are ignored.
   const shownAt = Date.now();
@@ -156,28 +156,21 @@
     asking = what;
     clearTimeout(timer);
     lapse();
-    const name = typeof what === 'number' ? roundName(game.rounds[what], what) : target;
     const here = round ? roundName(round, session.currentRound) : 'this round';
-    // (The end screen, after the last round.)
-    const end = what === 'next' && (isLast || !nextRound);
-    // The question says what leaving does, and its answers name it. A round picked in Go to round is named (it may not
-    // be the next one). (A board played out only asks for a round picked with the arrow keys.)
-    const lefts = `${left} clue${left === 1 ? ' is' : 's are'} left`;
-    // (No full stop after a name that ends in its own: "left in Jeopardy! Go to …".)
-    const text = board
-      ? left
-        ? end
-          ? `End the game now? ${lefts}.`
-          : `${lefts} in ${here}${/[.!?]$/.test(here) ? '' : '.'} Go to ${name}?`
-        : `Go to ${name}?`
-      : end
-        ? `Leave ${here} and end the game?`
-        : `Leave ${here} for ${name}?`;
+    // The question says what leaving does, and its answers name it (leave.ts). A round picked in Go to round is named
+    // (it may not be the next one). (A board played out only asks for a round picked with the arrow keys.)
+    const q = leaveAsk({
+      board,
+      left,
+      here,
+      to: typeof what === 'number' ? roundName(game.rounds[what], what) : target,
+      next: what === 'next' || what === session.currentRound + 1,
+    });
     const also = goesWith(here);
     setAsk({
-      text: also ? `${text} ${also}` : text,
-      ok: (end ? VERBS.endGame : VERBS.goToRound(name)).label,
-      cancel: board && !left ? 'Stay' : VERBS.keepPlaying.label,
+      text: also ? `${q.text} ${also}` : q.text,
+      ok: q.ok,
+      cancel: q.cancel,
       onok: yes,
       oncancel: stop,
     });
@@ -218,13 +211,15 @@
     </select>
   {/if}
   <!-- Played out, it's the blue button instead (one of them, not two): its room stays here, unseen, so ◀ Previous round
-       and Go to round keep their places. (A final round's long name is cut short, never its ▶: in full in its tooltip.) -->
+       and Go to round keep their places. (A round's long name is cut short, never its ▶: in full in its tooltip.) -->
   {#if !done}
-    <button class="ghost next" onclick={next} title={`${nextName} · ${board ? `${left} clue${left === 1 ? '' : 's'} not played yet` : 'asks first'}`}
-      ><span class="nm">{nextName}</span> ▶</button
+    <button class="ghost next" onclick={next} title={`${nextLabel} · ${board ? `${left} clue${left === 1 ? '' : 's'} not played yet` : 'asks first'}`}
+      >{#if target !== null}Next: <span class="nm">{target}</span> ▶{:else}{nextLabel}{/if}</button
     >
   {:else}
-    <span class="next room" aria-hidden="true"><span class="nm">{nextName}</span> ▶</span>
+    <span class="next room" aria-hidden="true"
+      >{#if target !== null}Next: <span class="nm">{target}</span> ▶{:else}{nextLabel}{/if}</span
+    >
   {/if}
 </div>
 
@@ -258,13 +253,14 @@
     border: 1px solid transparent;
     white-space: nowrap;
   }
-  /* A final round's long name on ▶ is cut short (…), as in Go to round, so on the board the tools and the round's ◀ /
-     picker / ▶ stay on one line, as in a clue, and the stage keeps one size. Up to 1340px wide, to the width of the
-     usual "Final Jeopardy!": room for 🔇 Stop sounds and the cards out beside 📊 Scoreboard (in DejaVu Sans, the widest
-     font it's drawn in, the row needs 1330px with the longer cut). */
+  /* A round's long name on ▶ is cut short (…), as in Go to round, never "Next: " or its ▶, so on the board the tools
+     and the round's ◀ / picker / ▶ stay on one line, as in a clue, and the stage keeps one size. Its room is what the
+     name alone had before "Next: " came (about 2.6em less), so the row is no wider. Up to 1340px wide: room for 🔇 Stop
+     sounds and the cards out beside 📊 Scoreboard (in DejaVu Sans, the widest font it's drawn in, the row needs 1330px
+     with the longer cut). */
   .next .nm {
     display: inline-block;
-    max-width: 11.5em;
+    max-width: 8.9em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -272,7 +268,7 @@
   }
   @media (max-width: 1340px) {
     .next .nm {
-      max-width: 7.5em;
+      max-width: 4.9em;
     }
   }
 </style>

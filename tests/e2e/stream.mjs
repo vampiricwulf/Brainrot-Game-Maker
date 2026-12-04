@@ -1188,7 +1188,7 @@ async function viewers() {
     if (/Next player/.test(await main.innerText())) await main.click();
   }
   await host
-    .getByRole('button', { name: /Finish game/ })
+    .getByRole('button', { name: /🏆 Results/ })
     .first()
     .click();
   const yes = host.getByRole('button', { name: 'Yes', exact: true });

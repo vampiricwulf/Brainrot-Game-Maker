@@ -53,10 +53,10 @@ describe('a click on the stage', () => {
     ['a slides round’s next slide', { phase: 'slides', step: step('slide', 'Next slide ▶') }, { do: 'go' }],
     [
       'a slides round’s last slide: it says so first',
-      { phase: 'slides', step: step('nextround', 'Next round ▶') },
-      { do: 'say', say: CLICK.lastSlide('Next round ▶'), arm: true },
+      { phase: 'slides', step: step('nextround', 'Next: Jeopardy! ▶') },
+      { do: 'say', say: CLICK.lastSlide('Next: Jeopardy! ▶'), arm: true },
     ],
-    ['a slides round’s last slide, clicked again: on', { phase: 'slides', step: step('nextround', 'Final Jeopardy! ▶'), armed: true }, { do: 'go' }],
+    ['a slides round’s last slide, clicked again: on', { phase: 'slides', step: step('nextround', 'Next: Final Jeopardy! ▶'), armed: true }, { do: 'go' }],
     // 🤝 A partner clue.
     [
       'PARTNER UP!: Show question ▶, through the check (who picked it, the partner)',
@@ -140,13 +140,13 @@ describe('a click on the stage', () => {
       { on: 'spotlight', phase: 'final', step: step('spot', 'Next player ▶', true) },
       { do: 'go' },
     ],
-    ['the last one’s verdict due: the check too', { on: 'spotlight', phase: 'final', step: step('finish', 'Finish game ▶', true) }, { do: 'go' }],
+    ['the last one’s verdict due: the check too', { on: 'spotlight', phase: 'final', step: step('finish', '🏆 Results ▶', true) }, { do: 'go' }],
     [
       'everyone judged: finishing takes a second click',
-      { on: 'spotlight', phase: 'final', step: step('finish', 'Finish game ▶') },
-      { do: 'say', say: CLICK.finish('Finish game ▶'), arm: true },
+      { on: 'spotlight', phase: 'final', step: step('finish', '🏆 Results ▶') },
+      { do: 'say', say: CLICK.finish('🏆 Results ▶'), arm: true },
     ],
-    ['everyone judged, clicked again: on', { on: 'spotlight', phase: 'final', step: step('finish', 'Finish game ▶'), armed: true }, { do: 'go' }],
+    ['everyone judged, clicked again: on', { on: 'spotlight', phase: 'final', step: step('finish', '🏆 Results ▶'), armed: true }, { do: 'go' }],
     ['the spotlight card on another step: nothing', { on: 'spotlight', phase: 'final', step: step('finalshow') }, { do: 'none' }],
     // ❓ The tiebreaker clue.
     ['the tiebreaker’s question: its answer', { phase: 'tiebreaker', step: step('reveal', '👁 Reveal answer') }, { do: 'go' }],

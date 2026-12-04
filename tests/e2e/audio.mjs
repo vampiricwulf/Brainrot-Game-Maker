@@ -1005,9 +1005,9 @@ try {
     await page.getByRole('button', { name: 'Start game ▶' }).click();
     await page.getByRole('button', { name: 'Skip intro' }).click();
     await page.waitForTimeout(450); // the round buttons ignore clicks right after they appear
-    await page.getByRole('button', { name: 'Final Jeopardy! ▶' }).click();
+    await page.getByRole('button', { name: 'Next: Final Jeopardy! ▶' }).click();
     await page.waitForTimeout(450);
-    await confirmStrip(page).getByRole('button', { name: 'Go to Final Jeopardy! ▶' }).click();
+    await confirmStrip(page).getByRole('button', { name: 'Next: Final Jeopardy! ▶' }).click();
     await page.getByRole('button', { name: 'Start the round ▶' }).click();
     const wagers = finalControlsIn(page).locator('.wagers input[data-wager]');
     await wagers.first().waitFor();
@@ -1189,9 +1189,9 @@ try {
     const introPlayed = () => window.__plays.some((s) => s.endsWith('#roundIntro'));
     await page.evaluate(() => (window.__plays = []));
     await page.waitForTimeout(450); // the round buttons ignore clicks right after they appear
-    await page.getByRole('button', { name: 'Final Jeopardy! ▶' }).click();
+    await page.getByRole('button', { name: 'Next: Final Jeopardy! ▶' }).click();
     await page.waitForTimeout(450);
-    await confirmStrip(page).getByRole('button', { name: 'Go to Final Jeopardy! ▶' }).click();
+    await confirmStrip(page).getByRole('button', { name: 'Next: Final Jeopardy! ▶' }).click();
     await page.locator('.title-card .round-name').filter({ hasText: 'Final Jeopardy!' }).waitFor();
     await page.waitForFunction(introPlayed);
     await page.getByRole('button', { name: 'Start the round ▶' }).click();

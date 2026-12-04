@@ -14,7 +14,7 @@ import { currentPlayer, HOP_MS, spaceById, spaceShown, waysOn } from '../../lib/
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { pickOf, rightChoice, usableChoices } from '../../lib/choices';
-import { formatPoints, isBoard, isBoardGame, isFinal, roundName, type Action, type Game, type Id, type Player, type Session } from '../../lib/model';
+import { formatPoints, isBoard, isBoardGame, roundName, type Action, type Game, type Id, type Player, type Session } from '../../lib/model';
 import { cardDone, draftDeltas, scoreCards, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
 import { partnerCandidates, partnerPickStep, sidesOn } from '../../lib/partner';
 import {
@@ -141,7 +141,7 @@ export type Step = {
   run: () => void;
   /** Its key cap; none where N doesn't press it. */
   key?: 'N';
-  /** N only says to click it (a played-out board's Next round ▶). */
+  /** N only says to click it (a played-out board's Next: <round> ▶). */
   clickOnly?: boolean;
   /** Enter on the focused blue button is this step (the intro, a slides round). */
   enterIsNext?: boolean;
@@ -399,10 +399,13 @@ export type Check = {
 
 const n = (verb: FlowVerb, id: StepId, run: () => void, more: Partial<Step> = {}): Step => ({ id, verb, run, key: 'N', ...more });
 
-/** The next round's words: Next round ▶, a Final by its name, End game ▶. */
-function nextRoundVerb(game: Game, at: number): FlowVerb {
+/**
+ * Leaving the round at `at`: one name wherever it shows (the blue button, RoundNav's ▶, the stage menu, the strip's
+ * answer, the Final's): Next: <the next round's name> ▶, or 🏆 Results ▶ after the last.
+ */
+export function onVerb(game: Game, at: number): FlowVerb {
   const r = game.rounds[at + 1];
-  return !r ? FLOW.endGame : isFinal(r) ? FLOW.toRound(roundName(r, at + 1)) : FLOW.nextRound;
+  return r ? FLOW.nextNamed(roundName(r, at + 1)) : FLOW.results;
 }
 
 /**
@@ -491,12 +494,12 @@ export function mainStep(c: GoCtx): Step | null {
   if (s.phase === 'slides') {
     const pos = slidePosition(s, c.game);
     if (pos && pos.at < pos.of) return n(FLOW.nextSlide(pos.at, pos.of), 'slide', c.act.slide, { enterIsNext: true, flow: 'pager' });
-    return n(nextRoundVerb(c.game, s.currentRound), 'nextround', c.act.nextRound, { enterIsNext: true });
+    return n(onVerb(c.game, s.currentRound), 'nextround', c.act.nextRound, { enterIsNext: true });
   }
   if (s.phase === 'boardgame') return turnStep(c);
   // A board played out goes on only from a click (N mashed after the last clue mustn't jump on stream).
   if (s.phase === 'board')
-    return roundComplete(s, c.game) ? { id: 'nextround', verb: nextRoundVerb(c.game, s.currentRound), run: c.act.nextRound, clickOnly: true } : null;
+    return roundComplete(s, c.game) ? { id: 'nextround', verb: onVerb(c.game, s.currentRound), run: c.act.nextRound, clickOnly: true } : null;
   if (s.phase === 'clue') return clueStep(c);
   if (s.phase === 'final') return finalStepOf(c);
   if (s.phase === 'tiebreaker') return tiebreakerStep(c);
@@ -504,18 +507,14 @@ export function mainStep(c: GoCtx): Step | null {
   return null;
 }
 
-/** On past the Final: the next round by its name, or Finish game ▶. */
-function finishVerb(c: GoCtx): FlowVerb {
-  const at = c.session.currentRound + 1;
-  const after = c.game.rounds[at];
-  return after ? FLOW.nextNamed(roundName(after, at)) : FLOW.finishGame;
-}
+/** On past the Final: the next round by its name, or 🏆 Results ▶. */
+const finishVerb = (c: GoCtx): FlowVerb => onVerb(c.game, c.session.currentRound);
 
 /**
  * The Final's step: Show question ▶ (the wagers; nobody plays: on past it), its question slides, 👁 Reveal answer, Start
- * player reveals ▶, then the reveals one by one (Show answer ▶, Show wager ▶, Next player ▶) and Finish game ▶ (or the
- * next round's name). With the spotlit player's verdict due, it's what comes after it: Next player ▶, or for the last
- * one Finish game ▶ (it asks for the verdict first).
+ * player reveals ▶, then the reveals one by one (Show answer ▶, Show wager ▶, Next player ▶) and 🏆 Results ▶ (or
+ * Next: <round> ▶). With the spotlit player's verdict due, it's what comes after it: Next player ▶, or for the last one
+ * 🏆 Results ▶ (it asks for the verdict first).
  */
 function finalStepOf(c: GoCtx): Step | null {
   const s = c.session;
@@ -1706,7 +1705,7 @@ export function wagersLine(s: Session, game: Game, phones: readonly Id[], limits
 }
 
 /**
- * The Final's spotlit player not judged yet, at Next player ▶ or Finish game ▶ (3.4 I): a must, ✔ Right (C) or ✘ Wrong
+ * The Final's spotlit player not judged yet, at Next player ▶ or 🏆 Results ▶ (3.4 I): a must, ✔ Right (C) or ✘ Wrong
  * (X), each closing the check, so the verdict, the wager and the new score land on stream before N goes on. The likely
  * one (a multiple choice's pick) wears the ring. No answer words, no wager.
  */

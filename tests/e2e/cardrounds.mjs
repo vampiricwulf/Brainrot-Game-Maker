@@ -367,7 +367,7 @@ try {
   const nextRound = async () => {
     // (Its button ignores a click in its first moments on screen: the second half of a double-click.)
     await sleep(600);
-    await tools.getByRole('button', { name: 'Next round ▶' }).click();
+    await tools.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
     await leaveAnswer(host).waitFor();
     await sleep(600);
     await leaveAnswer(host).click();

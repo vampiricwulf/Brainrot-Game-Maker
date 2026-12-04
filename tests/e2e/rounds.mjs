@@ -344,9 +344,9 @@ try {
   await playerRowsIn(page).first().locator('input').fill('500');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(450); // the round buttons ignore clicks right after they appear
-  await page.getByRole('button', { name: 'Midgame Wager ▶' }).click();
+  await page.getByRole('button', { name: 'Next: Midgame Wager ▶' }).click();
   await page.waitForTimeout(450);
-  await confirmStrip(page).getByRole('button', { name: 'Go to Midgame Wager ▶' }).click();
+  await confirmStrip(page).getByRole('button', { name: 'Next: Midgame Wager ▶' }).click();
   // Its title card first, as for a board round.
   await page.locator('.title-card .round-name').filter({ hasText: 'Midgame Wager' }).waitFor();
   await page.getByRole('button', { name: 'Start the round ▶' }).click();
@@ -384,16 +384,16 @@ try {
     .click()
     .catch(() => {});
   const picker = page.getByRole('combobox', { name: 'Go to round' });
-  // With clues left on this board it asks first, like Next round; Keep playing puts the list back on this round.
+  // With clues left on this board it asks first, like Next: <round> ▶; Keep playing puts the list back on this round.
   await picker.selectOption({ label: 'Final Jeopardy! 🏆' });
-  const goTo = page.getByText(/clues? (is|are) left in Double Jeopardy! Go to Final Jeopardy!\?/);
+  const goTo = page.getByText(/clues? (is|are) left in Double Jeopardy! Go on to Final Jeopardy!\?/);
   await goTo.waitFor();
   await page.waitForTimeout(450);
   // (It asks in the strip above the fixed bar.)
   await confirmStrip(page).getByRole('button', { name: 'Keep playing' }).click();
   assert(
     (await goTo.count()) === 0 && (await picker.locator('option:checked').innerText()).includes('Double Jeopardy!'),
-    'Keep playing on “N clues are left in Double Jeopardy! Go to Final Jeopardy!?” stays on this round, and the round list shows it again',
+    'Keep playing on “N clues are left in Double Jeopardy! Go on to Final Jeopardy!?” stays on this round, and the round list shows it again',
   );
   await picker.selectOption({ label: 'Final Jeopardy! 🏆' });
   await page.waitForTimeout(450);
@@ -527,7 +527,7 @@ try {
   // Nobody ticked in: the main button goes on to the end instead.
   await plays.nth(0).uncheck();
   await plays.nth(1).uncheck();
-  assert((await hostPanelIn(page).locator('[data-next]').innerText()).startsWith('Finish game'), 'nobody playing: the main button goes on (Finish game)');
+  assert((await hostPanelIn(page).locator('[data-next]').innerText()).startsWith('🏆 Results'), 'nobody playing: the main button goes on (🏆 Results)');
   await plays.nth(0).check();
   await plays.nth(1).check();
   // The keys go on: N shows the question once every wager is in, R the answer (N would ask first: the think clock still
@@ -677,16 +677,16 @@ try {
   );
   await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur());
   await page.keyboard.press('n');
-  // (The last verdict due: the blue button is Finish game ▶ itself, so the quiet one for finishing early is gone.)
+  // (The last verdict due: the blue button is 🏆 Results ▶ itself, so the quiet one for finishing early is gone.)
   await page.waitForFunction(
-    () => document.querySelector('.panel [data-next]')?.textContent?.startsWith('Finish game') && !document.querySelector('.fj [data-finish-early]'),
+    () => document.querySelector('.panel [data-next]')?.textContent?.startsWith('🏆 Results') && !document.querySelector('.fj [data-finish-early]'),
   );
-  assert(true, 'the last verdict due: the blue button is Finish game ▶, and the quiet Finish now… is gone (one way to finish)');
+  assert(true, 'the last verdict due: the blue button is 🏆 Results ▶, and the quiet Finish now… is gone (one way to finish)');
   await page.keyboard.press('x');
-  await page.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('Finish game'));
+  await page.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('🏆 Results'));
   assert(
     (await finalControlsIn(page).innerText()).includes('still to judge') === false,
-    'with both judged, nobody is left to judge and the main button is Finish game',
+    'with both judged, nobody is left to judge and the main button is 🏆 Results',
   );
   await page.keyboard.press('n');
   await page.keyboard.press('n');
@@ -778,8 +778,8 @@ try {
   await p2.getByRole('menuitem', { name: /Mark as played/ }).click();
   await hostPanelIn(p2, { hasText: 'Round complete!' }).waitFor();
   await p2.keyboard.press('n');
-  await toastsIn(p2, { hasText: 'Round complete: click Old Final ▶ to go on' }).waitFor();
-  assert((await boardIn(stageBoxIn(p2)).count()) === 1, 'N on a played-out board says to click Old Final ▶ to go on (the board stays)');
+  await toastsIn(p2, { hasText: 'Round complete: click Next: Old Final ▶ to go on' }).waitFor();
+  assert((await boardIn(stageBoxIn(p2)).count()) === 1, 'N on a played-out board says to click Next: Old Final ▶ to go on (the board stays)');
 
   // A board round played in seat order (its `picker`, set in a saved game): the first seat picks, never "Who picks first?",
   // the status line says the rule, and ▦ Done passes the pick on (Ctrl+Z gives it back); ⏭ and Shift+P pass it by hand.

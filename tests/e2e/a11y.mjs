@@ -742,7 +742,7 @@ try {
   await nextRoundBtn.click();
   await page.waitForFunction(() => document.activeElement?.textContent === 'Keep playing');
   await page.keyboard.press('Tab');
-  assert((await focused()).startsWith('Go to '), `leaving the round early asks, Tab reaching its Go to … (${await focused()})`);
+  assert((await focused()).startsWith('Next: '), `leaving the round early asks, Tab reaching its Next: … ▶ (${await focused()})`);
   await page.keyboard.press('Escape');
   await strip.waitFor({ state: 'detached' });
   assert((await boardIn(page).count()) === 1, 'and Esc there cancels it, the round still on');

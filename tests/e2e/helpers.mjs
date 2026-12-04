@@ -781,7 +781,7 @@ export async function longPress(target, ms = 800) {
   }, ms);
 }
 
-/** The confirmation strip above the fixed bar (Leave this game?, End the game now? 7 clues are left.…) (`.panel .confirm`). */
+/** The confirmation strip above the fixed bar (Leave this game?, Go to the results now? 7 clues are left in Final Round.…) (`.panel .confirm`). */
 export const confirmStrip = hook('data-confirm-strip');
 
 /**
@@ -810,10 +810,10 @@ export async function keepAndLeave(page) {
 }
 
 /**
- * Leaving a round's question, its answer that goes: Go to Double Jeopardy! ▶, End game ▶ (Keep playing stays).
+ * Leaving a round's question, its answer that goes: Next: Double Jeopardy! ▶, 🏆 Results ▶, or a jump's Go to Round 4 ▶ (Keep playing stays).
  * @param {Page} page
  */
-export const leaveAnswer = (page) => confirmStrip(page).getByRole('button', { name: /^(Go to .+|End game) ▶$/ });
+export const leaveAnswer = (page) => confirmStrip(page).getByRole('button', { name: /^(Next: .+|Go to .+|🏆 Results) ▶$/ });
 
 // ---------- Phone buzzers ----------
 

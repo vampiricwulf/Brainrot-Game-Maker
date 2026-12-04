@@ -862,7 +862,7 @@ try {
     .catch(() => {});
   for (let i = 0; i < 3 && !(await page.locator('.bh').count()); i++) {
     await page.waitForTimeout(450);
-    await page.getByRole('button', { name: 'Next round ▶' }).click();
+    await page.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
     await page.waitForTimeout(450);
     const yes = leaveAnswer(page);
     if (await yes.isVisible()) await yes.click();

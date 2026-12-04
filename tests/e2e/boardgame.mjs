@@ -465,7 +465,7 @@ try {
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   await page.getByRole('button', { name: 'Skip intro' }).click();
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Next round ▶' }).click();
+  await page.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await page.waitForTimeout(450);
   const yes = leaveAnswer(page);
   if (await yes.isVisible()) await yes.click();
@@ -580,7 +580,7 @@ try {
   await page.getByRole('button', { name: '◀ Previous round' }).click();
   await page.waitForTimeout(450);
   assert((await stageBoxIn(page).locator('.ov').count()) === 0, 'and gone once the round changes');
-  await page.getByRole('button', { name: 'Next round ▶' }).click();
+  await page.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await page.waitForTimeout(450);
   if (await yes.isVisible()) await yes.click();
   if (await stageBoxIn(page).locator('.title-card').count()) await stageBoxIn(page).locator('.title-card').click();
@@ -851,7 +851,7 @@ try {
   await startNewGame(page);
   await page.getByRole('button', { name: 'Skip intro' }).click();
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Next round ▶' }).click();
+  await page.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await page.waitForTimeout(450);
   if (await yes.isVisible()) await yes.click();
   await page.locator('.bh').waitFor();
@@ -1276,15 +1276,15 @@ try {
       () => false,
     );
   assert(countBack && !(await one.locator('.fork').count()), `Ctrl+Z of the move to the fork puts its count back (${await stepsBox.inputValue()})`);
-  // (Next round ▶ and its answer each ignore a click in their first moment: the second half of a double-click.)
+  // (Next: <round> ▶ and its answer each ignore a click in their first moment: the second half of a double-click.)
   const leave = confirmStrip(one);
   for (let i = 0; !(await leave.count()); i++) {
-    if (i === 10) throw new Error('Assertion failed: Next round ▶ asks “Leave Board game for …?”');
-    await one.getByRole('button', { name: 'Next round ▶' }).click();
+    if (i === 10) throw new Error('Assertion failed: Next: … ▶ asks “Leave Board game for …?”');
+    await one.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
     await leave.waitFor({ timeout: 1000 }).catch(() => {});
   }
   for (let i = 0; await leave.count(); i++) {
-    if (i === 10) throw new Error('Assertion failed: Go to … ▶ on “Leave Board game for …?” goes on to the next board');
+    if (i === 10) throw new Error('Assertion failed: Next: … ▶ on “Leave Board game for …?” goes on to the next board');
     await leaveAnswer(one).click();
     await leave.waitFor({ state: 'detached', timeout: 1000 }).catch(() => {});
   }

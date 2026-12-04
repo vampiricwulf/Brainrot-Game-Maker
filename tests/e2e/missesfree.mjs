@@ -159,7 +159,9 @@ try {
 
   section('A round whose own rule says "as usual": ✘ deducts');
   await sleep(450);
-  await roundNavIn(page).getByRole('button', { name: 'Next round ▶' }).click();
+  await roundNavIn(page)
+    .getByRole('button', { name: /^Next: .+ ▶$/ })
+    .click();
   await leaveAnswer(page).waitFor();
   await sleep(450);
   await leaveAnswer(page).evaluate((e) => /** @type {HTMLElement} */ (e).click());
@@ -181,7 +183,7 @@ try {
   await sleep(450);
   await roundNavIn(page)
     .getByRole('button', { name: /^Final Jeopardy!/ })
-    .or(roundNavIn(page).getByRole('button', { name: 'Next round ▶' }))
+    .or(roundNavIn(page).getByRole('button', { name: /^Next: .+ ▶$/ }))
     .first()
     .click();
   await leaveAnswer(page).waitFor();

@@ -478,15 +478,15 @@ try {
   assert(Number((await page.locator('.tc .left').innerText()).replace('s', '')) > 30, 'Shift+T adds 10 seconds to the countdown');
   await page.locator('.tc button[title="Hide the countdown"]').click();
 
-  // Next round with tiles left asks, with the focus on its Cancel: Enter presses Cancel, even with a player selected.
+  // Next: <round> ▶ with tiles left asks, with the focus on its Cancel: Enter presses Cancel, even with a player selected.
   await page.keyboard.press('2');
   await page.waitForTimeout(450);
-  await page.getByRole('button', { name: 'Next round ▶' }).click();
+  await page.getByRole('button', { name: /^Next: .+ ▶$/ }).click();
   await leaveAnswer(page).waitFor();
   await page.keyboard.press('Enter');
   assert(
     (await confirmStrip(page).count()) === 0 && (await scores()) === '$300 $400 $400',
-    'while Next round asks, Enter presses the focused Cancel (not Award)',
+    'while Next: <round> ▶ asks, Enter presses the focused Cancel (not Award)',
   );
   await page.keyboard.press('Escape');
 

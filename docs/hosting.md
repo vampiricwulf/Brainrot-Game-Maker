@@ -116,7 +116,7 @@ The panel keeps the same layout in every round:
 3. **The action row** for this moment, with the **blue button** at its right.
 4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Send a card…, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the
    🏦 chip (the game's tokens), with the round
-   navigation (◀ Previous round, the round list, Next round ▶) on the right. Leaving a round early asks
+   navigation (◀ Previous round, the round list, Next: <round> ▶) on the right. Leaving a round early asks
    first. In the round list, `↓` and `↑` only move it (or type a round's first letter); `Enter` asks to go there.
 5. **A fixed bar**: ↶ Undo, ↷ Redo, 📜 Log (shown pressed while it's open; with an audience window it opens beside
    your stage preview, so the panel keeps its width), 👥 Players, ⚖ Rules, ⬛ Be right back, ⛶ Stage only, 🔊 Sound, 📺 Audience,
@@ -125,7 +125,7 @@ The panel keeps the same layout in every round:
 ### The blue button
 
 The blue button (`N`) is always the show's next step: the round intro, the next slide, **👁 Reveal answer**,
-**▦ Done ▶ board**, **Next round ▶**, and so on. Buttons that give points, open buzzers or roll dice are never blue;
+**▦ Done ▶ board**, **Next: Double Jeopardy! ▶** (or **🏆 Results ▶** after the last round), and so on. Buttons that give points, open buzzers or roll dice are never blue;
 they have their own places. `Shift+N` goes back one step.
 
 ### The check before going on
@@ -336,7 +336,7 @@ reads "sits out: this Final's rules"). Wagers go up to
 the player's score, or $2,000 if they have less, as on
 a Daily Double; **Ignore the limit** takes any wager for this Final. Then the blue button walks through it: **Show question ▶**,
 **👁 Reveal answer**, **Start player reveals ▶**, then for each player **Show wager ▶** and **Next player ▶**, and
-finally **Finish game ▶**. Judge each player with **✔ Right** (`Enter` or `C`) or **✘ Wrong** (`Shift+Enter` or `X`): right
+finally **🏆 Results ▶** (or **Next: <round> ▶** when a round follows the Final). Judge each player with **✔ Right** (`Enter` or `C`) or **✘ Wrong** (`Shift+Enter` or `X`): right
 after their answer or wager goes up (or you spotlight them), `Enter` asks for a second press first. With answers typed on phones
 it goes **Show answer ▶**, then your ✔ Right or ✘ Wrong puts their wager and the verdict up together, then **Next
 player ▶** (there's no Show wager ▶ step).

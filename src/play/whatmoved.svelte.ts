@@ -54,6 +54,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'R on a wheel or dice tile before its question asks in the check (spin, roll or close it first), as N does; R again there shows the answer anyway.',
     'A partner clue’s countdown started by a click on the stage: its note’s ↶ Undo is ⏹ Stop the countdown (Ctrl+Z never took it back).',
     'The Final’s Ignore the limits is Ignore the limit, as on a Daily Double, and its line says the max the same way: “(max: their score, or $2,000 if they have less)”, ticked “(no max now)”.',
+    'Leaving a round has one name everywhere: Next: <round> ▶ when another round follows (it was Next round ▶, the Final’s name ▶ or Go to … ▶), 🏆 Results ▶ when none does (it was End game ▶ and Finish game ▶).',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

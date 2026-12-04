@@ -3,7 +3,7 @@
   the question, the answer and a one-by-one reveal (a typed answer, a multiple choice's pick by its letter and whether
   it's the one marked ✔ Right); and its own 🤫 cards (TileCards), from the wagers to the last reveal (below the panel's
   foot, 🤫 N cards ↓ in the step's row goes to them). The blue button is the Final's next step (goon.ts: Show question ▶,
-  👁 Reveal answer, Show answer ▶, Next player ▶, Finish game ▶): this box has the rest, the verdicts in the rows.
+  👁 Reveal answer, Show answer ▶, Next player ▶, 🏆 Results ▶): this box has the rest, the verdicts in the rows.
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte';
@@ -42,8 +42,7 @@
   import { foldLines } from '../../lib/buzzproto';
   import { hostAsk, offerExposed, offerMenu, offerPlayerVerbs } from './slots.svelte';
   import type { StageItem } from './stagemenu';
-  import { wagersLine } from './goon';
-  import { FLOW } from './verbs';
+  import { onVerb, wagersLine } from './goon';
   import AnswersHost from './AnswersHost.svelte';
   import TileCards from './TileCards.svelte';
   import Peek from './Peek.svelte';
@@ -95,7 +94,7 @@
     onshowanswer?: (id: string) => void;
     /** A player's wager went up, or the spotlight moved to them: Enter waits a moment before it judges them. */
     onshown?: (id: string) => void;
-    /** The Final went on (finished early, from Finish game ▶ here). */
+    /** The Final went on (finished early, from Finish now… here). */
     onstep: () => void;
     onreveal: () => void;
     /** Mark a player right or wrong in the reveals (with its sound, as C / X). */
@@ -326,7 +325,7 @@
   const unjudged = $derived(finalUnjudged(session).length);
 
   /**
-   * "Finish game" was pressed with players still unjudged: it asks in the panel's confirmation strip (a browser dialog
+   * Finish now… was pressed with players still unjudged: it asks in the panel's confirmation strip (a browser dialog
    * would show on stream).
    */
   let askFinish = $state(false);
@@ -457,7 +456,7 @@
   /**
    * What the blue button does next in the reveals (lib's finalRevealNow, as goon.ts reads it): the spotlit row's Show
    * answer or Show wager is that button's, so its slot stays empty meanwhile (other rows keep theirs, out of turn); and
-   * with the last one's verdict due, the blue button is Finish game ▶, so finishing early isn't offered twice. Not Show
+   * with the last one's verdict due, the blue button is 🏆 Results ▶ (or Next: <round> ▶), so finishing early isn't offered twice. Not Show
    * wager in a Final with typed answers (wagerSlot).
    */
   const blueDoes = $derived(session.finalStep === 'reveal' ? finalRevealNow(session) : null);
@@ -491,11 +490,11 @@
   });
 
   const after = $derived(game.rounds[session.currentRound + 1]);
-  /** On past the Final: the next round by its name, or Finish game ▶. */
-  const goOn = $derived((after ? FLOW.nextNamed(roundName(after, session.currentRound + 1)) : FLOW.finishGame).label);
+  /** On past the Final: the next round by its name, or 🏆 Results ▶. */
+  const goOn = $derived(onVerb(game, session.currentRound).label);
   /**
    * Finish now…, finishing early while some are still to judge (it asks first), at the left of the box's foot beside
-   * "2 still to judge", away from the verdicts: not while the blue button is Finish game ▶ itself (one way to finish).
+   * "2 still to judge", away from the verdicts: not while the blue button is 🏆 Results ▶ itself (one way to finish).
    */
   const finishEarly = $derived(session.finalStep === 'reveal' && !!unjudged && !askFinish && !blueFinishes);
   const FINISH_NOW = 'Finish now…';
@@ -970,11 +969,12 @@
       {:else if session.finalStep === 'reveal'}
         {#if armed}
           <span class="armed"
-            >Everyone is judged: {touchScreen.on ? 'press the button again' : 'press N again (or the button)'} to {after ? 'go on' : 'finish'}.</span
+            >Everyone is judged: {touchScreen.on ? 'press the button again' : 'press N again (or the button)'}
+            {after ? `to go on to ${roundName(after, session.currentRound + 1)}` : 'for the 🏆 Results'}.</span
           >
         {:else if unjudged}
           {#if finishEarly}
-            <!-- Finishing early, at the left away from the verdicts, asks first (not while the blue button is Finish game ▶
+            <!-- Finishing early, at the left away from the verdicts, asks first (not while the blue button is 🏆 Results ▶
                  itself: one way to finish). -->
             <button class="ghost" data-finish-early onclick={finishNow} title="Ends the Final with {unjudged} still to judge: it asks first, then {goOn}"
               >{FINISH_NOW}</button
