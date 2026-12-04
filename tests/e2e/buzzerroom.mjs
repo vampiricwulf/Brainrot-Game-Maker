@@ -723,6 +723,13 @@ try {
   await kim.keyboard.press('Enter');
   const answer = await host.wait((m) => m.t === 'answer' && m.id === 'ka' && m.seatId === 'k', 'Kim’s answer');
   assert(answer.text === 'Blue Nile' && (await kimBuzzes()) === n, 'typed and sent with Enter ("Blue Nile": its space typed, no buzz)');
+  // Kim's in, Bob and Cat aren't yet: her phone says whom the answers still wait on (names only); none once they lock.
+  setState({ answers: { id: 'ka', open: true, seats: [{ id: 'k', got: 1 }, { id: 'b' }, { id: 'c' }] } });
+  await kim.locator('#answer-wait').getByText('Waiting on Bob & Cat…').waitFor();
+  setState({ answers: { id: 'ka', open: true, seats: [{ id: 'k', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }] } });
+  await kim.locator('#answer-wait').getByText('Waiting on Cat…').waitFor();
+  setState({ answers: { id: 'ka', open: false, seats: [{ id: 'k', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }] } });
+  await kim.locator('#answer-wait').waitFor({ state: 'hidden' });
   setState({ answers: null, clue: null });
   await big(kim).getByText('Kim').waitFor();
 

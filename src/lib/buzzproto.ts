@@ -637,6 +637,12 @@ export interface PhoneAnswer {
   autoSend?: true;
   /** Added later: what this seat has was sent by a phone by itself, unfinished (SentAnswer.auto), and why. */
   auto?: AutoSent;
+  /**
+   * Added later (the room adds it): the answers open, this seat's in: the others in the round whose answer the host
+   * hasn't had yet (names only, in the round's order, from AnswerAsk's `got`), whom the answer waits on. Not with
+   * choices.
+   */
+  waiting?: string[];
 }
 
 /** HostState.wager: who is wagering, and on what. */
@@ -912,6 +918,15 @@ function answerView(s: HostState, seatId: string | undefined, me?: MemberRef | n
   if (!a || !seatId) return {};
   const seat = a.seats.find((x) => x.id === seatId);
   const mine = !!seat;
+  // (This seat's answer in, the answers open: whom they still wait on, names only, as the Final's wagers say. Not by
+  // the words: by whether the host has had each seat's, or judged it. Not with choices: the phone keeps its buttons.)
+  const waiting =
+    a.open && seat && !seat.closed && !a.choices?.length && (!!sent || hidden || !!seat.got)
+      ? a.seats
+          .filter((x) => x.id !== seatId && !x.got && !x.closed)
+          .map((x) => s.seats.find((y) => y.id === x.id)?.name ?? '')
+          .filter(Boolean)
+      : [];
   return {
     answer: {
       id: a.id,
@@ -930,6 +945,7 @@ function answerView(s: HostState, seatId: string | undefined, me?: MemberRef | n
       ...(mine && a.autoSend ? { autoSend: true as const } : {}),
       ...(mine && a.choices?.length ? { choices: a.choices } : {}),
       ...(seat?.verdict ? { verdict: seat.verdict } : {}),
+      ...(waiting.length ? { waiting } : {}),
     },
   };
 }

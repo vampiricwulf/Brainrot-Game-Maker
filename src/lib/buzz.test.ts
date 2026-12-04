@@ -648,6 +648,40 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(phoneView(ask([{ id: 'c', max: 2000 }]), 'c').wager).not.toHaveProperty('last');
   });
 
+  it('phoneView: a ✍ answer in, the phone says whom the answers still wait on (names only, by what the host has had)', () => {
+    const { game, session } = setup();
+    game.players.push({ id: 'c', name: 'Cy', color: '#0000ff' });
+    session.players.push({ id: 'c', name: 'Cy', color: '#0000ff', startScore: 0 });
+    const base = hostState(game, session, newBuzz(), 0);
+    const ask = (seats: { id: string; got?: number; closed?: true }[], open = true) => ({ ...base, answers: { id: 'q', open, seats } });
+    const sent = { text: 'Paris', n: 1 };
+    // Nobody's in: nobody is told who it waits on.
+    const none = ask([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    for (const id of ['a', 'b', 'c']) expect(phoneView(none, id).answer).not.toHaveProperty('waiting');
+    // Ann's in (the host has it, or her phone just sent it): Bo and Cy, never their words.
+    const one = ask([{ id: 'a', got: 1 }, { id: 'b' }, { id: 'c' }]);
+    expect(phoneView(one, 'a').answer).toMatchObject({ waiting: ['Bo', 'Cy'] });
+    expect(phoneView(none, 'a', null, null, null, false, sent).answer).toMatchObject({ waiting: ['Bo', 'Cy'] });
+    expect(phoneView(one, 'b').answer).not.toHaveProperty('waiting');
+    // Bo's in too, Cy judged already (closed): nobody left to wait on.
+    expect(
+      phoneView(
+        ask([
+          { id: 'a', got: 1 },
+          { id: 'b', got: 2 },
+          { id: 'c', closed: true },
+        ]),
+        'a',
+      ).answer,
+    ).not.toHaveProperty('waiting');
+    expect(phoneView(ask([{ id: 'a', got: 1 }, { id: 'b', got: 2 }, { id: 'c' }]), 'a').answer).toMatchObject({ waiting: ['Cy'] });
+    // Not with choices (the buttons keep their place), nor once the answers lock, nor for a seat not in them.
+    const four = ['A', 'B', 'C', 'D'].map((text, i) => ({ id: String(i), text }));
+    expect(phoneView({ ...one, answers: { ...one.answers, choices: four } }, 'a').answer).not.toHaveProperty('waiting');
+    expect(phoneView(ask([{ id: 'a', got: 1 }, { id: 'b' }], false), 'a').answer).not.toHaveProperty('waiting');
+    expect(phoneView(ask([{ id: 'a', got: 1 }, { id: 'b' }]), 'c').answer).not.toHaveProperty('waiting');
+  });
+
   it('game over after a tiebreaker: the room is told who won it, so the phones rank as the end screen does', () => {
     const { game, session } = setup();
     session.phase = 'end';

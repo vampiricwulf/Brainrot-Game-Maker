@@ -2233,7 +2233,7 @@ describe('answers (everyone answers on their phone)', () => {
     g.t.now += 1000;
     // Bea from Blue changes her name and joins Red to read their answer: she sees one is in, never the words.
     const spy = join('spy', 'a', 'Bea');
-    expect(spy.last('view')!.view.answer).toEqual({ id: 'clue1', open: true, mine: true, hidden: true });
+    expect(spy.last('view')!.view.answer).toEqual({ id: 'clue1', open: true, mine: true, hidden: true, waiting: ['Blue'] });
     expect(said(spy.msgs())).not.toContain('Washington');
     // Nor what Ann sends after Bea joined (it's still a teammate's, not hers).
     g.t.now += 1000;
@@ -2523,7 +2523,7 @@ describe('answers (everyone answers on their phone)', () => {
     g.t.now += 1000;
     const other = g.phone('other');
     other.send({ t: 'join', seatId: 'a' });
-    expect(other.last('view')!.view.answer).toEqual({ id: 'clue1', open: true, mine: true, hidden: true });
+    expect(other.last('view')!.view.answer).toEqual({ id: 'clue1', open: true, mine: true, hidden: true, waiting: ['Bob'] });
     expect(said(other.msgs())).not.toContain('Shiba');
     // Coming back with the seat's token (a reload) is the same claim: nothing changes.
     const token = other.last('joined')!.token;

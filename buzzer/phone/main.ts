@@ -2931,6 +2931,11 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
   sendAtTimeUp();
   const state = answerState(a, team);
   drawState('answer-state', state, answerSending, answerAgain);
+  // Whom the answer still waits on, once this seat's is in (as the Final's wagers say it): on a line of its own under
+  // what's in, so nothing over it moves. (Not with choices: the buttons keep their place, with the two lines under them.)
+  const waits = choices ? '' : waitingLine({ waiting: a.waiting }, team);
+  if ($('answer-wait').textContent !== waits) $('answer-wait').textContent = waits;
+  $('answer-wait').hidden = !waits;
   // Green for what's in and shown; plain for "not shown here".
   $('answer-state').classList.toggle('plain-note', !!a.hidden && !a.text);
   $('answer-err').textContent = answerErr;
@@ -2954,7 +2959,7 @@ function renderAnswer(v: PhoneView, a: NonNullable<PhoneView['answer']>, sym: st
       : w?.kind === 'final'
         ? ['Type your answer', staked]
         : ['Everyone answers'];
-  say(sentences([connected ? '' : awayText(), ...what, state, cardsSaid, hostGone ? ($('host-note').textContent ?? '') : '']));
+  say(sentences([connected ? '' : awayText(), ...what, state, waits, cardsSaid, hostGone ? ($('host-note').textContent ?? '') : '']));
   show('s-buzz');
   // (Once laid out: a red line just come, side by side. Multiple choice has no Send: the line itself.)
   if (errCome && getComputedStyle($('s-buzz')).display === 'grid')

@@ -154,8 +154,9 @@ export function standing(r: { place: number; of: number; tied?: boolean }): stri
 const nameList = (names: string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`);
 
 /**
- * The Final's wagers, under a seat's own once it's in: whom the question still waits on ("Waiting on Bob & Cat…"); and
- * on the phone of the last one missing, that it's theirs everyone's waiting on.
+ * The Final's wagers (and a ✍ clue's or the Final's answers), under a seat's own once it's in: whom the question still
+ * waits on ("Waiting on Bob & Cat…"); and on the phone of the last one missing a wager, that it's theirs everyone's
+ * waiting on.
  */
 export function waitingLine(w: { waiting?: string[]; last?: boolean }, team: boolean): string {
   if (w.last) return `Everyone’s waiting on ${team ? 'your team’s' : 'your'} wager.`;
