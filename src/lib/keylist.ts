@@ -105,16 +105,17 @@ export const RENAMED: [string, string][] = [
   // (🔔 is for buzzing in.)
   ['🎤 Ann is answering', '🔔 Ann is answering'],
   // (A Daily Double’s player is who picked it, as on PARTNER UP!.)
-  ['★ Ann picked it', '⭐ Ann found it'],
-  ['Who picked it?', 'Who found it?'],
+  // (Its new name as the keys list's rows say it, so the old one finds them: “found it” finds “★ … picked it”.)
+  ['★ … picked it', '⭐ Ann found it'],
+  ['Who picked it', 'Who found it?'],
   // (Who can join: what each switch does, and for how long.)
   ['New players can ask to join from their phone (you ✔ Add them)', 'Let new players join from their phone (you add them)'],
   ['🔒 Lock seats (tonight)', '🔒 Lock seats: no new phones'],
   // (A shop on the stage: 🚪 only means Exit.)
   ['✕ Close shop', '🚪 Leave shop'],
-  // (PARTNER UP!: one wording in every menu and the check (the names are examples).)
-  ['🤝 Make Bob the partner', 'Make Bob the partner'],
-  ['🤝 Ann plays it alone (Solo)', 'Ann plays it alone (Solo)'],
+  // (PARTNER UP!: one wording in every menu and the check (the old names are examples; the new ones as the rows say them).)
+  ['🤝 Make … the partner', 'Make Bob the partner'],
+  ['🤝 … plays it alone (Solo)', 'Ann plays it alone (Solo)'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

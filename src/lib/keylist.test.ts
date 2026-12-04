@@ -140,6 +140,17 @@ describe('the keys filter', () => {
     expect(by('scorer picks next', 'Shift+P')?.was).toBe('Scorer picks next');
   });
 
+  it('finds the rows by a Daily Double’s and PARTNER UP!’s old words', () => {
+    const rows = (words: string) => filterKeys(hostKeys(false), words).flatMap((g) => g.rows);
+    // “found it” (⭐ Ann found it, Who found it?) finds the player menu’s and the wager’s rows, saying the old names.
+    const found = rows('found it');
+    expect(found.find((r) => r.keys === 'Right-click a player')?.was).toContain('⭐ Ann found it');
+    expect(found.find((r) => r.keys === 'Enter in the Daily Double wager')?.was).toContain('Who found it?');
+    // The partner's old words, a name in them, find PARTNER UP!’s 1 – 9.
+    expect(rows('make bob the partner').find((r) => r.keys === '1 – 9 on PARTNER UP!')?.was).toContain('Make Bob the partner');
+    expect(rows('ann plays it alone').find((r) => r.keys === '1 – 9 on PARTNER UP!')?.was).toContain('Ann plays it alone (Solo)');
+  });
+
   it('knows the bar’s ⬛ Cover and 🙈 Hide, and 👁 Show secrets, by their old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({
       '⬛ Cover': '⬛ Be right back',

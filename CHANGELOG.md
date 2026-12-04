@@ -59,7 +59,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - What you change during the show says how to keep it: **💾 Keep for next time** (it was 💾 Keep in game on ✎ Edit board and an RPG screen, and 💾 Keep on an object's card), the notes say the changes "last for tonight unless you press 💾 Keep for next time", and the wheel edit's buttons are **💾 Keep as a new wheel…** and **💾 Keep, replacing “…”…**, whose questions answer **💾 Keep** too (they said 💾 Save and Replace) (441fd488).
 - In a board game's turn, **◀ Back 3** is **⤺ Move back 3** (the slot reads "⤺ Move Ann back: 3"), and the Steps box's tooltip says Ctrl+Z puts a wrong count back (c705e554, f0cf7fca).
 - The stage's plate for who is answering reads **🎤 Ann is answering** (it was 🔔, which is for buzzing in) (fc706404).
-- A Daily Double's player is **who picked it**, as on PARTNER UP!: the menus' ⭐ Ann found it is **★ Ann picked it**, and the box asks **Who picked it?**. The stage's splash is unchanged (b44f075d).
+- A Daily Double's player is **who picked it**, as on PARTNER UP!: the menus' ⭐ Ann found it is **★ Ann picked it**, and the box asks **Who picked it?**. The stage's splash is unchanged. ❔ Help's filter still finds them by the old words (“found it”) (b44f075d).
 - With teams, **⛔ Kick all** asks before taking everyone off a team ("Take everyone off Red? The 3 phones on it can’t join it again for 2 minutes."). A single ⛔ Kick still acts at once (2fd23d89).
 - The two phone switches say what each does: **New players can ask to join from their phone** is saved with the game, **🔒 Lock seats (tonight)** is for tonight's room only (no new phones, no switching seats) (c8026a21, 3172e3ff).
 - The start score column reads **Start score (tonight)**: start scores aren't kept with the game (each player's starting tokens still are), as the tooltips and the 👥 Players line now say (ee6864d7).
@@ -68,7 +68,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A countdown of a minute or more reads in minutes on the stage and in the host panel: **5:00**, not 300 (the check's "4:59 left" too) (81e7a0a3, 87351bab).
 - A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit (08846ec9).
 - A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨 (3595e060, 6c50cab3).
-- PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner") (173640e5).
+- PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner"); ❔ Help's filter finds their row by the old words, a name in them (173640e5).
 
 ### Fixed
 
