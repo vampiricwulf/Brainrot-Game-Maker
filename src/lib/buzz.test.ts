@@ -1359,6 +1359,22 @@ describe('a seat’s result as its phone gets it (phoneView `result`, `closed`, 
     expect(phoneView(base({ answers, results: {} }), 'a').result).toBeUndefined();
   });
 
+  it('a page from 2 on gets the result without the old verdict fields; a page from before gets both', () => {
+    const answers = { id: 'q1', open: false, seats: [{ id: 'a', closed: true as const, verdict: { right: true, delta: 200 } }] };
+    const s = base({ answers, verdicts: { a: { right: true, delta: 200 } }, results: { a: { kind: 'typed', key: 'q1', right: true, delta: 200 } } });
+    const view = (page?: number) => phoneView(s, 'a', null, null, null, false, null, false, null, null, page);
+    for (const v of [view(), view(1)]) {
+      expect(v.verdict).toEqual({ right: true, delta: 200 });
+      expect(v.answer?.verdict).toEqual({ right: true, delta: 200 });
+    }
+    for (const v of [view(2), view(3)]) {
+      expect(v.result).toEqual({ kind: 'typed', key: 'q1', right: true, delta: 200 });
+      expect(v.verdict).toBeUndefined();
+      expect(v.answer).toMatchObject({ id: 'q1', closed: true });
+      expect(v.answer?.verdict).toBeUndefined();
+    }
+  });
+
   it('an answer seat judged is closed on its phone; the game’s end says among how many', () => {
     const answers = { id: 'q1', open: true, seats: [{ id: 'a', closed: true as const }, { id: 'b' }] };
     expect(phoneView(base({ answers }), 'a').answer).toMatchObject({ open: false, closed: true });
