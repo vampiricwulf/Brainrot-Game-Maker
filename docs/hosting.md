@@ -425,22 +425,26 @@ The tools row works at any time, in any round:
   1, Wear, Give to…, 👁), **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`). In one window a 🔒
   token has no line there, only "▶ Spend or use 🔒 Token 1"; no line gives a value.
 - **Revealing a token mid-show**: **👁 Show on the plates** (in a token chip's menu, a game plate's right-click menu or
-  the 🏦 chip) puts that token on the score plates for every player who has it, for this show only, and in RPG and
-  board game rounds on the stats strip's cards. A 🔒 one then shows to everyone. **Hide from the plates** takes it off
+  the 🏦 chip) puts that token on the plates for every player who has it, for this show only: under the score on a
+  board, on each player's card in RPG and board game rounds (also in a round whose ⚖ This round's rules picked **Only
+  these**; not in one showing **Nothing but the score**). A 🔒 one then shows to everyone. **Hide from the plates** takes it off
   again, there too. Each is one step (`Ctrl+Z` undoes it), and the
   chip simply appears, with no "+1" pop.
-- **Tokens on the score plates**: drag a token from a player's plate onto another's to give one to them (one step;
+- **The plates** show, in every round, the tokens and stats ticked **On the plates** in 💠 Tokens & stats, unless the
+  round's own ⚖ This round's rules › **The plates show** says otherwise (Nothing but the score, or Only these); ⚖ Rules
+  mid-game changes it for the round being played.
+- **Tokens on the plates**: drag a token from a player's plate onto another's to give one to them (one step;
   `Ctrl+Z` gives it back; never past the giver's min or the taker's max). In 👥 Players, drag it from one card onto
   another's; in an RPG round, drop it on the stage to leave it there. Right-click a token on a player's plate (or on
-  their card on the stats strip, in an RPG or board game round) for its token menu, the same as in 👥 Players; its
+  their card, in an RPG or board game round) for its token menu, the same as in 👥 Players; its
   questions (✎ Set…, how many to give) are asked in the host panel. A count that changes there blips over the plate ("🎟 +1"), or joins the player's score pop when it
   came with it ("✔ Ann +$200 · 🎟 +1": one pop per plate). One that changes during a clue says so at the foot of the
   stage.
 - **🛒 Shop… ▾** (a game with shops; a menu of its shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
   selected player, else the round's own (the party's first, whose turn it is), else the picker. On a board it leaves
-  the score plates in sight under it, the buyer's plate lit.
-- **A game's or an opponent's token** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. Marked for
-  the score plates, it has a plate of its own after the players'; right-click it on the stage for **− 1**, **＋ 1**,
+  the plates in sight under it, the buyer's plate lit.
+- **A game's or an opponent's token** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. On the
+  plates, it has a plate of its own after the players' (a card of its own in RPG and board game rounds); right-click it on the stage for **− 1**, **＋ 1**,
   **✎ Set…** (asked in the panel's strip, the box empty) and **Hide from the plates**. All of them, plated or not, share
   one **🏦** chip on the tools row, with the first one's value, so it stays put all game; click it for each one's **− 1**, **＋ 1**, **✎ Set…** and **👁 Show on the plates**. All
   of them are also on 👥 Players' **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
@@ -671,8 +675,8 @@ names (**🛒 Shop…** is on the tools row).
   dropping one (on the stage it's "📦 🔒 a token") and the buttons of an object, a space or a wheel slice that give or
   take one. A change to a 🔒 one reads "a token changed" or "Ann's tokens changed", on the card's ± and in a button's
   step and what it tells you: no name, no number; so does converting score to or from a 🔒 token, and picking up a pile
-  of one ("Ann can't take more of that" when they're at its max). The stats strip, the player sheet and the avatars
-  never show a 🔒 token or stat.
+  of one ("Ann can't take more of that" when they're at its max). The plates (and the cards), the player sheet and the
+  avatars never show a 🔒 token or stat.
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
   picking up, going through a door, talking or shopping. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
   up to the token's max; what's left stays on the screen. A pile of the game's own token (an old gold pile that adds

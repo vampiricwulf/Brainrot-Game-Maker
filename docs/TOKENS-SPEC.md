@@ -34,6 +34,9 @@ J10.)
   Helmets, Mario. Every `StatField` with `type: 'number'` is a token.
 - A **stat** is text, Yes/no (checkbox) or Tags. Stats describe a player and are never spent. They keep working as
   today.
+- **The plates** are the players' row in every round: thin plates under the score on a board, in the Final and the ▭
+  window, and each player's card in RPG and board game rounds (since one plates model, `docs/CONSOLIDATION-SPEC.md`
+  Area F: there is no stats strip of its own). "On the plates" below means both.
 - The board-game piece is called a **piece** in on-screen text, so "token" means only one thing. In
   `PlayerList.svelte:372` the avatar disc is called "the colored disc".
 - Words that leave the UI: "counter", "item" (for inventory), "currency", "Spent in shops", "Stats & items". The
@@ -105,7 +108,7 @@ J10.)
   `gainSum`, as today).
 - `worn?: Record<PlayerId, Record<TokenId, number>>`: how many of a token the player wears. Read as `min(worn, count)`.
 - `madeUp?: StatField[]`: tokens made up during a show (ids `mu_…`), never written to the game. They act like any
-  player token (Everyone, on the sheet, not on the plates by default).
+  player token (Everyone, not on the plates by default).
 - `shown?: Record<TokenId, boolean>`: the host's mid-show visibility override (§6).
 - `inventories` and `granted` are retired (migrated, then deleted). `Gain.items` folds into `Gain.stats`.
 - `stock` keeps its shape; its keys are token ids (the old item ids).
@@ -168,8 +171,9 @@ A facade every UI file uses. The UI never branches on what a token used to be.
   plates), ❤ HP (bar), 💪 Power, 🧪 Potion, ⛑ Helmet (worn), ⚔ Sword (worn), 🍄 Character (one of a kind, with a
   picture), 🏦 Pot (the game's), 👹 Boss HP (an opponent's). Then a short **Stats** list (Text, Yes/no, Tags,
   presets Status and Class), then **Shops** and the plates setting.
-- A token row: picture or emoji, name, whose (each player / the game / an opponent), Start, Shows (Everyone on the
-  strip, Everyone on the sheet, 🔒 Only its holder, 🔒 Host only), On the plates, ▸ More.
+- A token row: picture or emoji, name, whose (each player / the game / an opponent), Start, Shows (Everyone, 🔒 Only
+  its holder, 🔒 Host only; it had Everyone on the strip and Everyone on the sheet until one plates model), On the
+  plates (on text and tags too, for the cards), ▸ More.
 - ▸ More: Min, Max, Shown as (number, bar, hearts), Color, Price, Never goes down from play, One of a kind, Spending one
   does… (an action list), "Kept when spent" (spendCost 0) or the cost, Worn on (slot) and the worn look, Description,
   Host notes. Folded, it lists what it holds, as the item's ▸ More does today. Fields the owner matrix rules out are
@@ -211,7 +215,9 @@ A facade every UI file uses. The UI never branches on what a token used to be.
 
 ## 6. Revealing and hiding mid-show
 
-- `session.shown[tokenId] = true` makes the token **shown on the plates**: an authored `'hidden'` or `'holder'`
+- `session.shown[tokenId] = true` makes the token **shown on the plates** (a board's thin plates and RPG and board game
+  rounds' cards alike, in a round that picked Only these too, never one showing Nothing but the score): an authored
+  `'hidden'` or `'holder'`
   token becomes `'sheet'` for this show, and `onPlates` is on. `false` turns `onPlates` off and leaves the audience
   as authored. When the wanted state equals the authored one, the key is deleted.
 - The menu item reads 👁 **Show on the plates** when the token is not on the plates now, and **Hide from the plates**

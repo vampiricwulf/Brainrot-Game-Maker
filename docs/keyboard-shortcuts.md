@@ -121,7 +121,7 @@ board-game space, or the stage. Each item shows its key. A tile's or a space's o
 - **A row in 👥 Players** (before the game and during it; `F2` renames it): 🎨 Color…, 🖼️ Picture…, ± Start score…
   (before the game), ✎ Rename, ▲ ▼, its phone's 📱 Free seat, ↩ Let back and ⛔ Kick from phone… (it asks under the
   row) while the room is up, then 🗑 Delete player (before the game) or 🗑 Remove player… (during it, asking first).
-- **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP), or its card on the stats strip in an
+- **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP), or its card of its own in an
   RPG or board game round: − 1, ＋ 1, ✎ Set… and Hide from the plates (for this show). All of them, plated or not, are under the **🏦** chip on the tools row too: − 1, ＋ 1, ✎
   Set… and 👁 Show on the plates.
 - On a ✍ clue, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;

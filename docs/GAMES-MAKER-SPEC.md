@@ -65,7 +65,7 @@ These are the answers to the questions asked while writing this spec.
 | Mode name | The map-based mode is called **RPG** (`mode: 'rpg'`). |
 | Next mode | A **Board game** mode (Magic The Noah's spin-to-move loop) comes **next after RPG** (§7.13). |
 | Old games with Final Jeopardy switched off | **Dropped** on upgrade. |
-| Player info on stream | **A stats strip always, plus a full player sheet the host pops up on demand.** |
+| Player info on stream | **A stats strip always, plus a full player sheet the host pops up on demand.** (Since one plates model the strip is the plates drawn as cards: `docs/CONSOLIDATION-SPEC.md` Area F.) |
 | Big shows | Past 12 players, the strip shows **only the focused party**. The scoreboard overlay shows everyone. |
 | Music | Map and screen music **cross-fades**. The same track carries on without restarting. |
 | Player view | **Out of scope.** Host-only for good, so nothing is designed for a player-facing view. |
@@ -212,7 +212,7 @@ Already mode-agnostic today:
 - **Wheels, dice and roll-off:** presets, the player wheel, per-spin edits, the roll log.
 - **Live state:** timer, score pops, sound cues, tool overlays, the scoreboard overlay.
 - **Windows:** audience window, sync, audio output, the Discord audio fix.
-- **Screens:** the theme's score bar and fonts, the end screen, ties and rematch.
+- **Screens:** the theme's plates and fonts, the end screen, ties and rematch.
 
 New tools that every mode can use (built for RPG mode, but not tied to it):
 
@@ -571,16 +571,19 @@ interface StatField {
   display?: 'counter' | 'bar' | 'hearts';  // Shown as: a number, a bar or hearts
   symbol?: string;                         // the emoji or "$" before the number
   // all:
-  audience: 'hud' | 'sheet' | 'holder' | 'hidden';  // Everyone on the stats strip, Everyone on the player sheet,
-                                           //   🔒 Only its holder (their phone and the host), 🔒 Host only (a saved
-                                           //   one with none, or one the app doesn't know, loads host only)
+  audience: 'sheet' | 'holder' | 'hidden'; // Everyone, 🔒 Only its holder (their phone and the host), 🔒 Host only
+                                           //   (a saved one with none, or one the app doesn't know, loads host
+                                           //   only; a game saved before one plates model had 'hud', Everyone on
+                                           //   the stats strip: it loads as 'sheet', Game.platesVersion)
   color?: string;                          // none: red for a bar or hearts, white for a number (the editor's swatch too)
   owner?: 'game' | 'opponent';             // one value for the whole game, or an opponent's (a boss's HP); left out:
                                            //   each player or team has their own
   opponent?: string;                       // the opponent's name
   neverDown?: true;                        // judging and rules never lower it; spending, shops, a drag, ⇄ Convert
                                            //   and the host's own −/+ still do
-  onPlates?: true;                         // tokens and Yes/no: on the score plates (never a 🔒 one)
+  onPlates?: true;                         // on the plates in every round with no choice of its own (never a 🔒
+                                           //   one): numbers and Yes/no on a board's thin plates, text and tags too
+                                           //   on RPG and board game rounds' cards
   // tokens only, and only each player's own (a game's or an opponent's has none but the picture, words and notes):
   icon?: Id;                               // a picture
   description?: string; hostNotes?: string;
@@ -596,10 +599,11 @@ interface StatField {
   ones: **＋ Add a token** offers presets, 🎟 Tickets (on the plates), 🪙 Gold, ❤ Lives (hearts, on the plates), ❤ HP
   (a bar, 0–10), 💪 Power, 🧪 Potion, ⛑ Helmet and ⚔ Sword (worn), 🍄 Character (one of a kind, with a picture),
   🏦 Pot (the game's) and 👹 Boss HP (an opponent's). **＋ Add a stat** (Text, Yes/no, Tags) comes after, then the
-  score plates and the shops. Tokens import and export as a CSV (an older item CSV still imports).
+  plates and the shops. In a game with an RPG or board game round, 🪙 Gold, ❤ HP, 💪 Power and 🏷 Status come ticked On
+  the plates (the cards showed them). Tokens import and export as a CSV (an older item CSV still imports).
 - **A token's row**: its picture or emoji, name, whose it is (each player or team, the game, or an opponent with its
-  name), Start, **Shows** (Everyone, on the stats strip · Everyone, on the player sheet · 🔒 Only its holder ·
-  🔒 Host only; a game's or an opponent's: Everyone · 🔒 Host only) and **On the plates** (a 🔒 one never is). Its
+  name), Start, **Shows** (Everyone · 🔒 Only its holder · 🔒 Host only; a game's or an opponent's: Everyone · 🔒 Host
+  only) and **On the plates** (a 🔒 one never is; a stat's too, text and tags for the cards). Its
   **▸ More** holds Min, Max, Shown as, Color, Price, Never goes down from play, One of a kind, Spending one does… (an
   action list), Kept when spent or Spending uses N, Worn on (a slot) and the worn look, Description and Host notes;
   folded, it lists what it holds. Fields a game's or an opponent's token can't have (worn, spent, sold, one of a kind:
@@ -614,10 +618,13 @@ interface StatField {
   player nobody renamed isn't kept, so it has none (its row says to rename it first). In one window that screen is on
   stream and leaves out a 🔒 one; its per-player starting values are set in 💠 Tokens & stats › 🔒 Host-only starting
   values instead.
-- **Score plates**, a block after the stats: **The score plates show** (`GameSettings.plates`: the tokens and stats
-  ticked On the plates, or 'none', nothing but the score), the ones on the plates as chips (a game's or an opponent's
-  "its own plate"), and the rounds whose ⚖ This round's rules make a token the big number instead of the score.
-  🎨 Theme › Score plates says that what they show is set here. There is no game-wide big number.
+- **Plates**, a block after the stats: **The plates show** (`GameSettings.plates`: the tokens and stats ticked On the
+  plates, or 'none', nothing but the score, RPG and board game rounds' cards too), the ones on the plates as chips (a
+  game's or an opponent's "its own plate"), the rounds with their own choice ("Own choice in ⚖ This round’s rules:
+  Dungeon (❤ HP, 🪙 Gold) · Final (nothing but the score)", `data-plates-rounds`), and the rounds whose ⚖ This round's
+  rules make a token the big number instead of the score. 🎨 Theme › Plates says that what they show is set here, and
+  per round in ⚖ This round's rules › **The plates show** (`RoundRules.plates`: As 💠 Tokens & stats says, Nothing but
+  the score, or Only these, ticked one by one). There is no game-wide big number.
 - **In play:**
   - Every token and stat is editable on the player's card in 👥 Players: a row of token chips (picture or emoji, the
     count, or ✔ / — for a one-of-a-kind one, − and ＋), each chip's menu holding ▶ Spend 1 (▶ Use for kept gear),
@@ -629,10 +636,13 @@ interface StatField {
     (the button says so and takes no step); spending, a shop, a drag, ⇄ Convert and the host's −/+ still do.
   - In one window, a 🔒 token's button, step and message say "a token changed" / "Ann's tokens changed": no name, no
     number (`visibility.ts` statWords).
-  - **On the score plates** (`onPlates`, never a 🔒 one): in every round with a score bar, each plate gets one thin row
+  - **On the plates** (one model, `toolset.ts` barFields: the round's own choice, else `onPlates` and the game's
+    setting, then the show's 👁; never a 🔒 one): on a board, in the Final and the ▭ window each plate gets one thin row
     (22px, from the score's room) with these tokens as chips in the game's order ("🎟 2"; a one-of-a-kind one shows its
     picture and name, no number), "+N" past what fits. The row is there only when some plate has something to show,
-    and not at all with `plates: 'none'`. A count that changes gets a coin blip over its plate; on the host's copy any
+    and not at all with `plates: 'none'` (the game's or the round's). Text and tags skip the thin plates. In RPG and
+    board game rounds the same tokens and stats are on each player's card, and a game's or an opponent's on a card of
+    its own. A count that changes gets a coin blip over its plate; on the host's copy any
     player token drags from plate to plate (one goes, one step). A game's or an opponent's token on the plates gets a
     plate of its own after the players', whose right-click has − 1 / ＋ 1 / ✎ Set… / Hide from the plates. All the game's
     and opponents' tokens, plated or not, are one 🏦 chip on the host's tools row (`chipCounters`; in one window none for a 🔒 one), its menu a heading per
@@ -644,7 +654,7 @@ interface StatField {
     without a world, a move or a reveal says it needs an RPG round, and the token is kept), 🛒 Shop for them, and
     👥 Their tokens & stats (`I`). In one window the menu leaves out 🔒 tokens and never shows a value. A plain game's
     menu is as before.
-  - A round's **headline token** (`RoundRules.headline`) is the big number on the plates (and the stats strip) in that
+  - A round's **headline token** (`RoundRules.headline`) is the big number on the plates (thin or cards) in that
     round, the score moving onto the row; not on the Final or the end screen, and standings still go by the score. The
     checklist warns about one that's gone, 🔒, or not each player's own. It is set on the round's page, in ⚖ This
     round's rules › Big number on the plates.
@@ -959,11 +969,11 @@ Every action also has a button, so a Stream Deck or other hotkey device can send
   drawn** in the audience window or the host's mirror of it. Tests check each of these (§13).
 - **Tokens and stats ask one module** (Forge Phase 1, then tokens): `src/lib/visibility.ts` decides who sees each one
   for four viewers (the host's own window, the host panel in one window, the stage, a player's phone) from its
-  `audience` alone ('hud' and 'sheet' are everyone's, 'holder' its holder's phone and the host's, anything else host
+  `audience` alone ('sheet' is everyone's, 'holder' its holder's phone and the host's, anything else host
   only, so an unknown value fails closed), after `liveGame` applies the show's reveals. `owner` says whose a value is,
   never who sees it. Hidden things are said in one set of words everywhere: "a token" / "some tokens", "🔒 Token N",
   "•••", "a token changed" / "Ann's tokens changed". Its setters (setStatShows, setStatWhere) are what 💠 Tokens &
-  stats writes through, and a 🔒 one leaves the score plates. `visibility.guard.test.ts` fails if a token or stat file
+  stats writes through, and a 🔒 one leaves the plates. `visibility.guard.test.ts` fails if a token or stat file
   reads `audience` itself, and its sentinel checks the stage's, the one-window panel's and another seat's phone's words
   for a 🔒 token's or stat's name (SPEC §6.2, "Who sees tokens and stats").
 - **Cover:** hold B, or toggle it, to put the theme's cover card over the audience view instantly, for fixing
@@ -977,8 +987,9 @@ In an RPG round, from back to front:
 1. **The focused screen:** the slide, with no hidden objects, regions or spawn points. In split view, 2–4 screens,
    each with its party's label.
 2. **Avatars** with nameplates, worn gear, status and floating pops.
-3. **The HUD:** a strip at the bottom or top, following the theme's score-bar setting. It shows each player's avatar,
-   name, score (if the game uses score) and their tokens and stats shown on the stats strip, as numbers, bars or hearts. Status tags appear as
+3. **The HUD:** a strip at the bottom or top, following the theme's Plates setting: the plates drawn as cards. It shows each player's avatar,
+   name, score (if the game uses score) and their tokens and stats on the plates in this round (ticked On the plates,
+   or the round's own choice), as numbers, bars or hearts. Status tags appear as
    chips. It scales down for many players. With more than 12 players the HUD shows only the focused party, and the
    scoreboard overlay shows everyone.
 4. **Map overlay** when shown (§7.12).

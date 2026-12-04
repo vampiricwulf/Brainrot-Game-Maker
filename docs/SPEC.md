@@ -98,6 +98,8 @@ Game {
   statFields?: StatField[],         // tokens (a number: anything someone has a count of) and stats (text, Yes/no, tags):
                                     //   GAMES-MAKER-SPEC §7.7, docs/TOKENS-SPEC.md; shops?, worlds?… there too
   tokensVersion?: 1,                // set once counters and items are tokens (an older file is migrated on load)
+  platesVersion?: 1,                // set once the game has one plates model (no stats strip of its own: an older
+                                    //   file is converted on load, docs/CONSOLIDATION-SPEC.md F.4.5; a newer one refused)
 }
 
 GameSettings {
@@ -117,8 +119,9 @@ GameSettings {
   picker?: 'stay' | 'seat' | 'alternate'  // ⚖ Who picks next on every board without its own (left out: whoever scores,
                                     //   'award'); seat and alternate are for boards, other rounds go by whoever scores.
                                     //   An older game's pickerFollowsAward: false loads as 'stay', true as left out
-  plates?: 'none'                   // what the score plates show besides the score (left out: the tokens and Yes/no
-                                    //   stats ticked On the plates; 'none': nothing but the score). An older 'items'
+  plates?: 'none'                   // what the plates show besides the score in a round with no choice of its own
+                                    //   (left out: the tokens and stats ticked On the plates; 'none': nothing but the
+                                    //   score, RPG and board game rounds' cards too). An older 'items'
                                     //   loads as left out, with the former counters' ticks off (tokens spec §9)
   placement?: number[]              // 🏅 points for 1st, 2nd…: whole points, at most 20 (left out: N down to 1)
   stream?: { …, questionOnAnswer?: boolean }  // the question above the answer slide: on in a new game; only a
@@ -126,9 +129,12 @@ GameSettings {
 }
 
 // A round's own rules, each left out to follow the game's (model.ts ROUND_RULES). A board has missesFree, placement,
-// headline and picker; a slides round placement and headline; an RPG or board-game round all but picker; a Final
-// missesFree and nonPositive. Repaired on load (migrateGame), never filled in.
+// headline, plates and picker; a slides round placement and headline; an RPG or board-game round all but picker; a
+// Final missesFree, nonPositive and plates. Repaired on load (migrateGame), never filled in.
 RoundRules { missesFree?: boolean, placement?: number[], headline?: statFieldId /* the plates' big number */,
+             plates?: 'none' | statFieldId[] /* what the plates show in this round: nothing but the score, or only
+                                                these (at most 64; [] is none picked, not 'none': 👁 still works);
+                                                left out, each one's On the plates tick and the game's setting */,
              picker?: 'award' | 'stay' | 'seat' | 'alternate' /* left out: as the game's picker says */,
              nonPositive?: 'play' | 'sit' /* a Final: players at 0 or less play it or sit it out, whatever the Classic
                                              Final says; left out, as it says. An older Final's allowNonPositive: false
@@ -284,7 +290,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **Players**: set on the ▶ Play pre-game screen (§6.1; the editor's Game list starts with 👥 Players & rules ▶, which
   opens it at the players), kept with the game: add/remove (1–20 players; 8 at most by
   default, ⚖ Rules › Most players), name, unique color, a picture (an RPG round's avatar and player sheet). The
-  color picker prevents duplicates and suggests a distinct palette. The score bar shows name plates in each player's
+  color picker prevents duplicates and suggests a distinct palette. The plates show name plates in each player's
   color. During the show, a name, color or picture fixed in 👥 Players for a player the game already has is kept with it
   too, as each 👥 step ends (midgame.svelte.ts keepFixes, roster.ts fixedPlayers: one editor step, `during: 'play'`; the
   show's ↶ Undo takes back the show's step only), not in a player-only file or ▶ Test this round; players added or
@@ -362,7 +368,13 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (left out), cost nothing, or cost points.
   **🏅 Placement points**: "5, 3, 2, 1, 0" (blank: the game's, else N down to 1, said "1 for last, +1 each place up"
   (`PLACEMENT_DEFAULT` in rank.ts) in its grey hint and the gist; a box that can't be one keeps what it had). **Big number on the plates**: the score, or a number each player has their own of that viewers see (one set
-  that can't be, gone or host only, shows as "⚠ … — pick another"). **Who picks next** (a board): as ⚖ Game rules say,
+  that can't be, gone or host only, shows as "⚠ … — pick another"); its step reads "Big number in round “…”: Tickets".
+  **The plates show** (a board, an RPG or board game round, a Final): **As 💠 Tokens & stats says (🎟 Tickets, ❤ Lives)**
+  (left out; the gist lists up to three, then "+N"), **Nothing but the score** (`'none'`), or **Only these:** with one
+  tick per token or stat viewers see (`data-round-plates-pick`: the players' numbers and Yes/no stats, text and tags only
+  in RPG and board game rounds, then the game's and opponents' tokens marked "· its own plate"). Choosing Only these
+  ticks what the round shows now, so nothing moves until a tick changes; none ticked is not Nothing but the score
+  (👁 Show still works there). The gist says "On the plates: …" only when the round has its own. **Who picks next** (a board): as ⚖ Game rules say,
   whoever scores, the picker keeps it, in seat order, or whoever scores else the next seat (the same words as ⚖ Game
   rules', `PICKER_WORDS` in picker.ts). **Players with a score of 0 or less** (a Final): as ⚖ Game rules say ("can play", or
   with its Classic Final on "sit it out: the Classic Final", the gist's words), can play, or sit it out. Each change is one step, named for the round ("Who picks
@@ -670,7 +682,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 ### 5.7 Theme
 - Presets: **Classic** (blue board, gold values), **Dark**, **Brainrot Neon**, and **Pastel**.
 - Overrides: board background (color/gradient/image/video), tile color, tile font/color, category header style,
-  value text style, used-tile look, score bar style, and player-color accent usage.
+  value text style, used-tile look, plates style, and player-color accent usage.
 - **Category names** fit their cell: they shrink to 30 stage px, then, words still whole, down to 20 (the editor's
   checklist says such a name is too long to read on the board). Only a word too long for its cell even then is
   hyphenated, at a syllable ("ANTI-DIS-…"), never fewer than 4 letters from either end (no "UNIVE-RSE"). A name that's
@@ -692,8 +704,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   The sharing buttons fold under "▸ Share or bring in a theme · file, code, another game" (this computer remembers it
   open or folded; a theme file dropped or opened on the editor opens it); My themes with none saved is one line.
 - **The Theme page's preview** takes clicks (it stays a picture to screen readers and the keys): a value finds Colors ›
-  Values, a tile Tiles & slide background, a category Category names, a score plate Score plates, the score bar Score
-  bar, anything else Board; on a full-screen slide (a clue, the Final's question, a slides round) its text finds Clue
+  Values, a tile Tiles & slide background, a category Category names, a score plate Plates, the plates' band Plates
+  background, anything else Board; on a full-screen slide (a clue, the Final's question, a slides round) its text finds Clue
   text and the rest of the slide Tiles & slide background; its section opens and the setting flashes. The hint above it says "Click the board to find
   its setting". Tile glow's Glow size sits beside its tick in Colors (it was in Tiles).
 
@@ -1088,8 +1100,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   opponent token everyone sees, a token made up mid-show) every seated phone gets a sheet, an empty one too, even when
   nobody holds anything, so they all look alike and Your sheet never vanishes when the only holder drops or spends
   it; while the buzzers are open only the line shows; a game with nothing a seat could see sends nothing, so its phones
-  look as before). Shows has four levels: on the stats strip or
-  only on the player sheet is everyone's; **🔒 Only its holder** (`'holder'`) is its holder's phone's and the host's;
+  look as before). Shows has three levels: **Everyone** (`'sheet'`: the player sheet, and the plates when it's ticked
+  On the plates; a game saved with the old "Everyone, on the stats strip", `'hud'`, is converted on load); **🔒 Only its holder** (`'holder'`) is its holder's phone's and the host's;
   **🔒 Host only**, or a saved value the app doesn't know, is the host's alone (fail closed: repaired on load to host
   only). A token made up mid-show is everyone's. Whose a value is (`owner`: each player or team, the game, an
   opponent) is a separate setting from who sees it, and a game's or an opponent's token belongs to no seat (it is never
@@ -1101,7 +1113,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   stat has a ✎ Set… that asks its new value, never showing the one it has), and a change to one is "Ann's
   tokens changed" / "a token changed", with no name and no number. For a 🔒 token "at its max" and "can't carry any
   more" are "Ann can't take more of that", and a pile picked up or a shop's shortfall gives no amount; a price in a 🔒
-  token is masked. A 🔒 token is never drawn on the score plates, as a game plate, a tools-row chip in one window, a
+  token is masked. A 🔒 token is never drawn on the plates, as a game plate, a tools-row chip in one window, a
   stage right-click entry or a ✎ Set box's value; each step about one keeps a quiet text, which the Log says in one
   window, so a step taken with the audience window open stays masked once it closes. Selling back is a shop rule that
   asks the same question: a 🔒 token is never bought back. `src/lib/visibility.guard.test.ts` keeps the token and stat
@@ -1119,10 +1131,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 - **Revealing a token** (tokens spec §6): **👁 Show on the plates** in a token chip's menu in 👥 Players, a game or
   opponent plate's right-click menu, or its line in the 🏦 chip, puts that token on the plates for every holder, for
   this show only (`Session.shown`, never written to the game): a 🔒 host-only or holder-only one is then seen on the
-  sheet and plates by everyone. In RPG and board game rounds the plates include the stats strip's cards (a player's
-  token on each player's card, a game's or opponent's on a card of its own: `toolset.ts` cardFields, gamePlates).
-  **Hide from the plates** takes it off them, the cards too, even one the strip shows anyway (its Shows stays as
-  authored). Each is one
+  sheet and plates by everyone. The plates are RPG and board game rounds' cards too (a player's token on each
+  player's card, a game's or opponent's on a card of its own: `toolset.ts` barFields, cardFields, gamePlates), and a
+  round whose ⚖ This round's rules picked Only these (none ticked too) gets it as well; one showing Nothing but the
+  score doesn't. **Hide from the plates** takes it off them, the cards too, even one the round shows anyway (its Shows
+  stays as authored). Each is one
   undo step; the step's words name the token ("Showed 💍 Cursed ring on the plates"), its quiet words never do ("Showed
   🔒 Token 2 on the plates"). A reveal makes no "+1" pop and no phone verdict line: the chip simply appears.
 - **A question asked in the panel** (host/InlineAsk.svelte, never a browser dialog: it would show on stream): the
@@ -1292,7 +1305,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   right-click the app has no menu for shows nothing, so the browser's menu (Back, Reload, Print) never shows on stream.
   Fields, links and selected copyable words keep it (cut, copy, paste, open link).
 - **A player's menu wherever they show** (playermenu.ts): a right-click on a player anywhere on the host screen (their
-  avatar or piece, their plate or card on the stats strip, their score chip, their chip in the turn order, and their
+  avatar or piece, their plate or their card in an RPG or board game round, their score chip, their chip in the turn order, and their
   button in every box: who picked a 🤝 partner clue and the people on a team, who found a Daily Double, who gets a 🤫
   card or a 🎭 part and who's dealt in, the Final's wager and reveal rows, ✍ answers' rows, a wheel's "Who was it for?", a
   score card's players, a shop's buyer) opens the same menu (`data-player-id`), headed by the name only (never a card's
@@ -1537,7 +1550,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   **🛒 Shop… ▾** on the tools row (a game with shops, in every round; a menu of its shops, so an arrow key never opens
   one unseen) puts a shop on the stage, for the selected
   player, else the round's own (the RPG party's first, the board game's turn), else who's up (the picker), else the first (shopops `openShop`,
-  `defaultBuyer`). On a board the shop stops above the score bar's band (ToolOverlay `band`, as the Final's wagers do):
+  `defaultBuyer`). On a board the shop stops above the plates' band (ToolOverlay `band`, as the Final's wagers do):
   the plates stay in sight, the buyer's lit, and when their plate already shows what they pay with (the score, or that
   token on their plate) the shop says "Ann is shopping" in place of "Ann has 🎟 3". RPG and board game rounds keep
   the whole stage.
@@ -1547,7 +1560,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 - **An RPG stage's box select** (RpgStage, `caughtBy` in layers.ts): a left-button press that moves 4 px (a finger 10,
   `STILL_PX`, which also stops the long press's menu) draws a box: on an empty part of a screen, on a 🔒 locked object or
   one as big as its screen (a click there still opens its card), anywhere with `Alt` (its keyup kept in the page, for
-  Firefox's menu bar), or after the stage menu's ▭ Select in a box (`Esc` puts that away). Never on the stats strip, the
+  Firefox's menu bar), or after the stage menu's ▭ Select in a box (`Esc` puts that away). Never on the cards' row, the
   map on stream, a tool or the title card (they're over the screens), under ⬛ Be right back, nor with ✎ Edit screen or a window
   open. It catches the drawn targets (`.avatar` pictures, `.hit` click targets) whose middle is inside it: players, and
   objects of class item (a pile of tokens), npc or interactable, unless bigger than the box all round; never doorways, shops,
@@ -1612,7 +1625,7 @@ there.
 
 0. **Round intro** (each step can be turned off in settings): the round title card ("DOUBLE JEOPARDY!") → tiles fill in
    randomly with a cascading animation → categories are revealed one at a time on each host click (or automatically).
-1. **Board**: category headers + tiles (value or custom face). Used tiles are dimmed or blank. The score bar shows each
+1. **Board**: category headers + tiles (value or custom face). Used tiles are dimmed or blank. The plates show each
    player's name, color, and score (one row, up to 20 players).
 2. Host clicks a tile. It zoom-transitions to the **Question slide**. A clue can have several question slides (a
    lead-in, then more): `N` / **Next slide ▶** goes through them before the answer, and viewers see small dots for
@@ -1993,7 +2006,7 @@ there.
   label ("Card 2" for a numbered one); covered again, its row closes. The check before going on (`slide`, `nextround`,
   `done`) asks about each uncovered ranked cover on stage with no ranking counted: "Scenario 4 uncovered, no placements
   given", with 🏅 Rank Scenario 4.
-- **Current picker marker**: the score bar highlights who's up (§6.1): the player who picks the next clue, in a board
+- **Current picker marker**: the plates highlight who's up (§6.1): the player who picks the next clue, in a board
   game whose turn it is (a glowing outline or arrow in their color). The host can move it anytime by clicking a player's name plate, or with `P` then the player's number. Optional
   setting: after an award, move the marker automatically to the player who was awarded (TV-style control of the board).
   The marker is display-only and never blocks the host from picking any tile.
@@ -2178,7 +2191,7 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   less), and a board-fill animation at
   round start. Each step
   arrives as one picture (the session and what's over it in one message), as on the host's own copy.
-- Score bar position is configurable: bottom (default), top, or hidden. The Final follows it too: at the top, its
+- The plates' position is configurable (🎨 Theme › Plates): bottom (default), top, or hidden. The Final follows it too: at the top, its
   wagers and reveals sit under the plates; hidden, they're left out (the reveal card says each player's total, and the
   host spotlights from the panel or with the number keys). A score pop for an answer judged (✔ / ✘ or the green and red buttons on a clue or the
   tiebreaker, or while a question pop-up is up, or for a board game turn's question once it's put away) leads with its
@@ -2191,26 +2204,33 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   and a gap, so it never covers the next plates' names: a long name gives way with "…", and on a plate too narrow for
   any of it the pop shows just the points (always whole; its ✔ / ✘ gives way too when even that is too wide, the green
   or red still saying which). With no plates up (a clue, a slide, the shop) the pops sit at the foot of the stage.
-- The score plates' thin row (Forge Phase 1): once any player has something to show, every plate gets one row of 22px
+- **The plates**: one model (`toolset.ts` barFields), two drawings: thin plates on a board, in the Final's wagers and
+  reveals and in the ▭ Scores window (`ScoreBar.svelte`), and roomy cards in RPG and board game rounds
+  (`rpg/StatsStrip.svelte`). What is on them now: the round's own ⚖ This round's rules › The plates show
+  (`RoundRules.plates`), else each token's and stat's On the plates tick, unless the game's Nothing but the score
+  (`GameSettings.plates`); slides, the tiebreaker and the end follow the game's; then the show's 👁 (`Session.shown`),
+  never in a round showing Nothing but the score. Only what viewers may see.
+- The thin plates' row (Forge Phase 1): once any player has something to show, every plate gets one row of 22px
   between its name and its score (taken from the score's room, so the band stays 230px and the stage keeps its size):
-  the tokens ticked On the plates, in the game's order, as one kind of chip (`data-plate-chip="token"`: "🎟 2", or its
+  the players' tokens on the plates now, in the game's order, as one kind of chip (`data-plate-chip="token"`: "🎟 2", or its
   picture and its count, even 1; a one-of-a-kind token its picture and name with no number; a token held like a thing,
   a Potion or a Helmet, only while held), and the ticked Yes/no stats (a ticked box by its name, `"stat"`), and "+N"
-  past what fits. The show's 👁 Show on the plates / Hide from the plates (`Session.shown`) counts as ticked or not.
+  past what fits (text and tags only on the cards: the thin plates have no room for words). The show's 👁 Show on the
+  plates / Hide from the plates (`Session.shown`) counts as on them or not.
   Only what viewers may see (`visibility.ts` through `liveGame`, the stage's eyes even on the host's own copy): never a
-  🔒 token, not even as "a token". A game with nothing on its plates has no row. `GameSettings.plates` 'none' shows
-  nothing but the score (`toolset.ts` plateThings, `flow.ts` plateRow). A count that changes there gets the coin blip: "🎟 +1" or "Mario +1" floats up over
+  🔒 token, not even as "a token". A game with nothing on its plates has no row. `GameSettings.plates` 'none', or a
+  round's own, shows nothing but the score (`toolset.ts` plateThings, `flow.ts` plateRow). A count that changes there gets the coin blip: "🎟 +1" or "Mario +1" floats up over
   that plate for a moment (absolutely placed: the plate never resizes; with Reduce motion on stream it's just there for
   its moment; none when the row first shows; `flow.ts` rowBlips, plateParts), or joins its player's pop. What changed is
   kept per window across the plates coming and going (`platediff.svelte.ts`, from plateThings: never a 🔒
   token; a token revealed mid-show seeds its last count, so it just appears, with no "+3" and nothing on a phone): a count that changes during a clue or a slide says so at the foot of the stage ("Ann 🎟 +1", or
-  with that player's pop), not in RPG and board game rounds (their stats strip shows it), and the plates coming back
+  with that player's pop), not in RPG and board game rounds (their cards show it), and the plates coming back
   don't say it again. On the host's copy any player token drags from one plate to another: one of it moves,
   as one step (`moveToken`, as from a card: unworn ones first, arriving unworn; refused, with a toast saying why, at
   the giver's min or the taker's max; a one-of-a-kind one held by another asks "Bob has Mario: move to Ann?"; a 🔒 one
   never draws, so never drags). A game's or opponent's token on the plates is a plate of its own after the
   players' ("🏦 Pot", "The Boss: HP"), never a 🔒 one; it counts among the plates for their widths and where pops
-  go (`gamePlates(game, session)`). In RPG and board game rounds the stats strip gives it a card of its own after the
+  go (`gamePlates(game, session)`). In RPG and board game rounds the cards' row gives it a card of its own after the
   players' (no avatar, its name in its colour, its value drawn as a player's stat is; `data-counter-card`), even when
   the strip shows only the current party, counted with the players' cards for the strip's compact sizes, still one
   row; the players' token values there carry `data-token`. A player's token on their plate (`data-plate-chip="token"`
@@ -2412,7 +2432,7 @@ checked by Vitest; **manual** = not automated yet.
 | 🏁 Roll-off (who picks / who goes first) | One-click roll-off (a die per player, in their color; ties re-roll). The winner is who's up: the current picker, or a board game's turn. |
 | Punishment tracking | Roll log only (optional player tag). No on-stream tally or active-effect badges. |
 | Wheel/dice placement | Full-screen overlay on the audience view |
-| Score bar | Name + color only (a player's picture is their RPG avatar, not on the plate) |
+| Plates | Name + color only (a player's picture is their RPG avatar, not on the plate) |
 | Slides | Freeform 16:9 elements |
 | Image editing | Crop/rotate/flip/resize, filters, text/sticker overlays, brush |
 | Theming | Presets + full override |
@@ -2428,7 +2448,7 @@ checked by Vitest; **manual** = not automated yet.
 | Daily Double placement | Manual toggle + "Randomize" button (weighted to lower rows) |
 | Bulk clue entry | Not needed for v1 (editor + JSON import only) |
 | End-game ties | Offer a tiebreaker roll-off, a tiebreaker clue, or co-winners |
-| Max players | 8 (single-row score bar) |
+| Max players | 8 (plates in a single row) |
 | Round intro | TV-style: title card, tile fill, click-to-reveal categories. Each step can be turned off. |
 | Tile face | Value by default; optional custom text/image |
 | Timer end | Visual + optional user sound. No auto-reveal. |
