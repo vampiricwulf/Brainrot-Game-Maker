@@ -76,7 +76,7 @@
     dual?: boolean;
     /** Everyone is judged and N was pressed once: the next N finishes. */
     armed?: boolean;
-    /** "Ignore the limits" is ticked (unticked as each Final starts; bound, so N follows it too). */
+    /** "Ignore the limit" is ticked (unticked as each Final starts; bound, so N follows it too). */
     override?: boolean;
     /** Players (teams) with a phone in the buzzer room: they can send their wager from it. */
     phones?: string[];
@@ -361,7 +361,7 @@
   /**
    * The reveals: a wager typed (or changed) in a player's row until it's shown, as a step. A player with no wager
    * (never taken as 0) gets one here before they can be judged. A whole number, up to their max unless the host
-   * ticked Ignore the limits. Refused, the box goes back to the wager as it was.
+   * ticked Ignore the limit. Refused, the box goes back to the wager as it was.
    */
   function setWager(id: string, box: HTMLInputElement): void {
     const fs = f;
@@ -639,7 +639,7 @@
                   >📱 …<span class="sr-only">{w === undefined ? ' waiting' : ' can still send'}</span></span
                 >
               {/if}
-              <!-- (Each one's max is their score, beside their name, or the game's floor: Ignore the limits' line says so once,
+              <!-- (Each one's max is their score, beside their name, or the game's floor: Ignore the limit's line says so once,
                    so the row stays short and on a short window more wager boxes fit in sight. Its tooltip has the number.
                    Only a max of 0, in a game whose floor is 0, is said here.) -->
               {#if !override && !cap}
@@ -677,8 +677,8 @@
         <span class="muted small">{phoneNote}</span>
       {/if}
       <label class="check small" title="Ticked, any wager is taken. Unticked (as each Final starts), a wager goes up to the {noun}'s max: {rule}.">
-        <input type="checkbox" bind:checked={override} onkeydown={(e) => e.key === 'Enter' && wagersOk && ongo('enter')} data-limits /> Ignore the limits
-        <span class="muted" data-wager-rule>{override ? '(any wager goes)' : `(max: their score, or ${formatPoints(wagerFloor(game.settings), sym)})`}</span>
+        <input type="checkbox" bind:checked={override} onkeydown={(e) => e.key === 'Enter' && wagersOk && ongo('enter')} data-limits /> Ignore the limit
+        <span class="muted" data-wager-rule>{override ? '(no max now)' : `(max: ${rule})`}</span>
       </label>
     {:else if session.finalStep === 'reveal'}
       <!-- The how-to folds away: the rows (and the stage) keep the room. -->

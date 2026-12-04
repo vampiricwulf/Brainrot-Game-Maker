@@ -333,7 +333,7 @@ is on: then, as in classic Jeopardy, they sit out until you tick them, their row
 Final can say otherwise in its ⚖ This round's rules › **Players at 0 or less** (Can play, or Sit it out: their row then
 reads "sits out: this Final's rules"). Wagers go up to
 the player's score, or $2,000 if they have less, as on
-a Daily Double; **Ignore the limits** takes any wager for this Final. Then the blue button walks through it: **Show question ▶**,
+a Daily Double; **Ignore the limit** takes any wager for this Final. Then the blue button walks through it: **Show question ▶**,
 **👁 Reveal answer**, **Start player reveals ▶**, then for each player **Show wager ▶** and **Next player ▶**, and
 finally **Finish game ▶**. Judge each player with **✔ Right** (`Enter` or `C`) or **✘ Wrong** (`Shift+Enter` or `X`): right
 after their answer or wager goes up (or you spotlight them), `Enter` asks for a second press first. With answers typed on phones

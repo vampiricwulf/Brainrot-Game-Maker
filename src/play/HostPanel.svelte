@@ -249,7 +249,7 @@
      * $0 (✎ Set the score… still takes points).
      */
     missFree?: boolean;
-    /** Wagers: "Ignore the limit(s)" is ticked (unticked by default: a wager is held to its max). */
+    /** Wagers: "Ignore the limit" is ticked (unticked by default: a wager is held to its max). */
     wagerLimitsOff?: boolean;
     /** Players (teams) with a phone in the buzzer room that can send their wager from it. */
     wagerPhones?: string[];

@@ -1467,7 +1467,7 @@ export function startFinal(session: Session, game: Game, round: FinalRound): voi
 
 /**
  * A player with nothing to wager (a max of 0: a score of 0 or less in a game whose wagers go up to at least 0) gets a
- * wager of 0 filled in (the host can still type more with Ignore the limits ticked).
+ * wager of 0 filled in (the host can still type more with Ignore the limit ticked).
  */
 function fillNothingToWager(session: Session, game: Game): void {
   const f = session.final;

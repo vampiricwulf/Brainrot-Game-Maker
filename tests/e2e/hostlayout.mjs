@@ -1491,11 +1491,11 @@ try {
             const r = el.getBoundingClientRect();
             return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== el;
           })
-          .map((el) => el.getAttribute('aria-label') ?? 'Ignore the limits'),
+          .map((el) => el.getAttribute('aria-label') ?? 'Ignore the limit'),
       );
       assert(
         hidden.length === 0,
-        `${w}×${h}: every wager box and “Ignore the limits” are in sight on the Final's wager screen${hidden.length ? ` (not: ${hidden.join(', ')})` : ''}`,
+        `${w}×${h}: every wager box and “Ignore the limit” are in sight on the Final's wager screen${hidden.length ? ` (not: ${hidden.join(', ')})` : ''}`,
       );
       assert(
         (await finalControlsIn(p4).locator('input[data-wager]').first().getAttribute('title')).startsWith('Max $'),

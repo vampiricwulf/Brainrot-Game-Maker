@@ -1170,7 +1170,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   names or the box and says what's missing in the status line (never a phone's wager in one window). The Final's wagers
   box's first line already names whose (“Waiting on Bob's phone & Cat”), so there the status line says only what to do
   (“Type their wagers in the boxes below, or untick them to sit out”, “Type a whole number, 0 or more”, “Type less, or
-  tick Ignore the limits”); with the controls hidden it's a toast that names them (“Waiting on Bob's phone & Cat: type
+  tick Ignore the limit”); with the controls hidden it's a toast that names them (“Waiting on Bob's phone & Cat: type
   their wagers, or untick them to sit out”; with an audience window: in one window no toast shows on air). Each item has its quick buttons, saying their job as the green and red buttons do (✔ Right Ann $200 ▶ board `Enter`, ✘ Wrong Ann −$200 ▶ board
   `Shift+Enter` for one player at the clue's value or the Double's wager, a first verdict; ＋ Give Ann $300 ▶ board / − Take with another amount typed, and ＋ Give $200 / − Take on each line with several picked; 🔔 Open the buzzers `U`, 🎲 Roll for it `O`, ⏱ Start the countdown `T`, ✔ Judge all ▶ board, ✍ Judge
   them, ✘ The rest are wrong, 📤 Send it; a partner clue's 🎡 Spin for a partner `W`, the players by number, Solo, ↩ Put
@@ -1739,7 +1739,7 @@ there.
    says which rule decided: "sits out: classic rules" (`data-classic-out`) or "sits out: this Final's rules"
    (`data-round-out`), the host still free to tick them in) and enters each player's wager in the host view only. Wagers are whole numbers,
    0 or more, up to their score, or the game's wager floor ($2,000 unless ⚖ Game rules says otherwise) if they have
-   less. The limit holds by default; Ignore the limits, unticked as each Final starts, takes any wager. A wager stays editable until it's
+   less. The limit holds by default; Ignore the limit, unticked as each Final starts, takes any wager. A wager stays editable until it's
    revealed, and remembers whether the host or the player's phone entered it. With phone buzzers, each player in it (a
    team: anyone on it) can send their wager from their phone until the question is shown; the amount goes to the host
    only (never to the audience window or other phones), and the host can still change it. Over its box a phone says
@@ -2273,7 +2273,7 @@ checked by Vitest; **manual** = not automated yet.
 | Display | Dual-window and single-window, toggleable live |
 | Rounds | Any number of rounds + optional Final |
 | Mechanics | Daily Doubles, negative scores/deductions, Final wagers, timers |
-| Wager cap | Daily Doubles and the Final: max(score, the game's wager floor, $2,000 unless ⚖ Game rules says otherwise), held by default; the host can tick Ignore the limit(s) |
+| Wager cap | Daily Doubles and the Final: max(score, the game's wager floor, $2,000 unless ⚖ Game rules says otherwise), held by default; the host can tick Ignore the limit |
 | Wheel/dice results | General-purpose outcomes (punishments, dares, prompts, numbers) with optional details/media/timer. Score actions are a rare, optional extra, always host-confirmed. |
 | 🏁 Roll-off (who goes first) | One-click roll-off (a die per player, in their color; ties re-roll). The winner becomes the current picker. |
 | Punishment tracking | Roll log only (optional player tag). No on-stream tally or active-effect badges. |

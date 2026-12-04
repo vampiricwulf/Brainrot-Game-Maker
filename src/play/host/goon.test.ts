@@ -1404,8 +1404,8 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     f.wagers = { a: 5000, b: 0, c: 0 };
     expect([finalWaits(c({ wagerLimitsOff: true })), finalWaits(c())!.say, finalWaits(hid())!.say]).toEqual([
       null,
-      'Type less, or tick Ignore the limits',
-      'Over Ann’s max ($2,000): type less, or tick Ignore the limits',
+      'Type less, or tick Ignore the limit',
+      'Over Ann’s max ($2,000): type less, or tick Ignore the limit',
     ]);
     // Cat at $0 can wager up to $2,000 too.
     f.wagers = { a: 2000, b: 0, c: 2000 };

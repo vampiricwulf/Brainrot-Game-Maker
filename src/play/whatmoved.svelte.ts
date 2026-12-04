@@ -53,6 +53,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'Esc on a wheel or dice with its score effect not given asks in the check, as N does (it said so in the status line); Esc again there goes on without it.',
     'R on a wheel or dice tile before its question asks in the check (spin, roll or close it first), as N does; R again there shows the answer anyway.',
     'A partner clue’s countdown started by a click on the stage: its note’s ↶ Undo is ⏹ Stop the countdown (Ctrl+Z never took it back).',
+    'The Final’s Ignore the limits is Ignore the limit, as on a Daily Double, and its line says the max the same way: “(max: their score, or $2,000 if they have less)”, ticked “(no max now)”.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

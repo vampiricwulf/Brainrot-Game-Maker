@@ -973,7 +973,7 @@ function ddMark(game: Game, session: Session): boolean | undefined {
  * The wagers phones may send now (HostState.wager), or null: a Daily Double's player before the question shows (locked
  * once it's up, until they're marked), the Final's players on its wager screen (locked through the question, the
  * answer and the reveals). Each with their
- * max (their score, or the game's wager floor if that's more; held to it unless the host ticked Ignore the limit(s):
+ * max (their score, or the game's wager floor if that's more; held to it unless the host ticked Ignore the limit:
  * `limitsOff`), the wager the host has for them, and
  * `got`: the last phone wager the host took for each (Session.remote.wagerGot), `gotAmounts` how much it was.
  */

@@ -469,10 +469,10 @@ try {
   const wagerBoxes = finalControlsIn(page).locator('.wagers input[data-wager]');
   const plays = finalControlsIn(page).locator('.wagers input[data-plays]');
   const showQuestion = mainButton(page, 'Show question ▶');
-  const limits = page.getByLabel('Ignore the limits');
+  const limits = page.getByLabel('Ignore the limit');
   /** The wager screen's own line saying whose wager it waits on (none: every wager is fine). */
   const waiting = finalControlsIn(page).locator('.row .muted', { hasText: /^(Waiting on|Not a whole number|Over the max)/ });
-  assert(!(await limits.isChecked()), 'the limits hold by default (Ignore the limits unticked)');
+  assert(!(await limits.isChecked()), 'the limits hold by default (Ignore the limit unticked)');
   assert(
     (await plays.count()) === 2 && (await Promise.all([0, 1].map((i) => wagerBoxes.nth(i).inputValue()))).join('|') === '|',
     'each player’s row has its plays tick and its wager box; a player at $0 gets nothing filled in',
@@ -480,8 +480,8 @@ try {
   const tips = await Promise.all([0, 1].map((i) => wagerBoxes.nth(i).getAttribute('title')));
   assert(
     tips.every((t) => t === 'Max $2,000 (their score, or $2,000 if they have less)') &&
-      (await finalControlsIn(page).locator('[data-wager-rule]').innerText()) === '(max: their score, or $2,000)',
-    `both can wager up to $2,000 (one has less, one is at $0): their boxes say so, and the line by Ignore the limits says the rule (${tips.join(' | ')})`,
+      (await finalControlsIn(page).locator('[data-wager-rule]').innerText()) === '(max: their score, or $2,000 if they have less)',
+    `both can wager up to $2,000 (one has less, one is at $0): their boxes say so, and the line by Ignore the limit says the rule (${tips.join(' | ')})`,
   );
   // Show question ▶ is never greyed: pressed with a wager missing, the keys go to its box and the status line says whose.
   assert((await showQuestion.isEnabled()) && (await waiting.count()) === 1, 'Show question waits for the wagers, never greyed');
@@ -501,8 +501,8 @@ try {
   assert((await waiting.count()) === 1 && (await waiting.innerText()).startsWith('Over the max'), 'over $2,000 is over their max with the limits on');
   await limits.check();
   assert(
-    (await waiting.count()) === 0 && (await finalControlsIn(page).locator('[data-wager-rule]').innerText()) === '(any wager goes)',
-    'ticking Ignore the limits lets it go (“any wager goes”)',
+    (await waiting.count()) === 0 && (await finalControlsIn(page).locator('[data-wager-rule]').innerText()) === '(no max now)',
+    'ticking Ignore the limit lets it go (“no max now”)',
   );
   await limits.uncheck();
   await wagerBoxes.nth(1).fill('50');

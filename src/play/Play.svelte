@@ -601,7 +601,7 @@
   /** Everyone in the final reveal is judged and N was pressed once: the next N finishes the game. */
   let finishArmed = $state(false);
   /**
-   * Wagers (a Daily Double's, the Final's): "Ignore the limit(s)" is ticked, so a wager over its max (their score, or the
+   * Wagers (a Daily Double's, the Final's): "Ignore the limit" is ticked, so a wager over its max (their score, or the
    * game's wager floor if that's more) doesn't hold up N / Show question. Unticked by default: the max holds.
    */
   let wagerLimitsOff = $state(false);
@@ -1149,7 +1149,7 @@
       coverHeld.timer = app.live.timer;
     });
   });
-  // "Ignore the limit(s)" is for the wagers being entered now: the next Daily Double or Final starts with the max held
+  // "Ignore the limit" is for the wagers being entered now: the next Daily Double or Final starts with the max held
   // again (the default).
   $effect(() => {
     void session.phase;
@@ -5851,7 +5851,7 @@
     // (A key from the audience window has no target here.)
     const t = e.target instanceof HTMLElement ? e.target : null;
     // Typing in a field (a quick-wheel list, a wager…) is never a shortcut, not even '?'. A ticked checkbox isn't a field,
-    // but Space still ticks it (not the media), and Enter is its own (the wager boxes' Enter, next to "Ignore the limits").
+    // but Space still ticks it (not the media), and Enter is its own (the wager boxes' Enter, next to "Ignore the limit").
     if (t?.closest('input:not([type="checkbox"]), textarea, select, [contenteditable]') || ((e.key === ' ' || e.key === 'Enter') && t?.matches('input')))
       return;
     // An Esc right after Not yet (a bounce) does nothing: it never closes the clue.

@@ -343,7 +343,7 @@ export interface GameSettings {
   earlyBuzzLock?: number;
   /**
    * Wagers (Daily Doubles and the Final) go up to the player's score, or up to this much when their score is less (0
-   * or negative too). Left out: WAGER_FLOOR. The host can tick Ignore the limits for the wagers being entered.
+   * or negative too). Left out: WAGER_FLOOR. The host can tick Ignore the limit for the wagers being entered.
    */
   wagerFloor?: number;
   /**

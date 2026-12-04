@@ -354,7 +354,7 @@ export type GoCtx = {
   ddHidden: boolean;
   /** Misses cost nothing now (the round's rule, else the game's): a − on a question marks it wrong and takes nothing. */
   missFree?: boolean;
-  /** "Ignore the limit(s)" is ticked: a Daily Double's or the Final's wager may be over the max. */
+  /** "Ignore the limit" is ticked: a Daily Double's or the Final's wager may be over the max. */
   wagerLimitsOff: boolean;
   /** Who found the Daily Double has a phone here that can send their wager. */
   ddPhone: boolean;
@@ -1658,13 +1658,13 @@ export function finalWaits(c: GoCtx): { say: string; at: string; row: string } |
       };
     if (whole.length && !c.controlsHidden) return { say: 'Type a whole number, 0 or more', ...box(first) };
     if (whole.length) return { say: `Not a whole number: ${named(c, whole)} (type a whole number, 0 or more)`, ...box(first) };
-    if (!c.controlsHidden) return { say: 'Type less, or tick Ignore the limits', ...box(first) };
+    if (!c.controlsHidden) return { say: 'Type less, or tick Ignore the limit', ...box(first) };
     if (over.length === 1)
       return {
-        say: `Over ${name(c, over[0])}’s max (${formatPoints(finalWagerCap(s, c.game, over[0]), sym(c))}): type less, or tick Ignore the limits`,
+        say: `Over ${name(c, over[0])}’s max (${formatPoints(finalWagerCap(s, c.game, over[0]), sym(c))}): type less, or tick Ignore the limit`,
         ...box(first),
       };
-    return { say: `Over the max: ${named(c, over)} (type less, or tick Ignore the limits)`, ...box(first) };
+    return { say: `Over the max: ${named(c, over)} (type less, or tick Ignore the limit)`, ...box(first) };
   }
   const r = s.finalStep === 'reveal' ? finalRevealNow(s) : null;
   if (r?.at !== 'wager' || !r.id || typeof f.wagers[r.id] === 'number') return null;

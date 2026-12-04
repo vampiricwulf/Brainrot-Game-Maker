@@ -214,7 +214,7 @@
       </label>
       <label
         class="field"
-        title="Daily Doubles and the Final: {nouns} can wager up to their score, or up to this much when they have less (0 or negative too). Blank: {WAGER_FLOOR}. While hosting, Ignore the limits lets you take any wager."
+        title="Daily Doubles and the Final: {nouns} can wager up to their score, or up to this much when they have less (0 or negative too). Blank: {WAGER_FLOOR}. While hosting, Ignore the limit lets you take any wager."
       >
         Wagers go up to their score, or at least
         <input

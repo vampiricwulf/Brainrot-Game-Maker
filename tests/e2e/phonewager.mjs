@@ -424,7 +424,7 @@ try {
     (await box('Player 3').inputValue()) === '' && (await box('Player 3').getAttribute('title')) === 'Max $2,000 (their score, or $2,000 if they have less)',
     'Player 3 at $0 has no 0 filled in: waited on, up to $2,000',
   );
-  assert(!(await host.getByLabel('Ignore the limits').isChecked()), 'the Final starts with Ignore the limits unticked');
+  assert(!(await host.getByLabel('Ignore the limit').isChecked()), 'the Final starts with Ignore the limit unticked');
   await host.waitForFunction(() => document.activeElement?.closest('.wrow')?.textContent?.includes('Player 1'));
   assert(
     (await goOnCheck(host).count()) === 0 && (await statusLineIn(host).innerText()).includes('taking wagers'),

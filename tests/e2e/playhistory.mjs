@@ -605,10 +605,10 @@ try {
   const tip = () => row3.locator('input[data-wager]').getAttribute('title');
   const tip3 = await tip();
   assert(tip3 === 'Max $2,000 (their score, or $2,000 if they have less)', `the wager box of a player below 0 says they can wager up to $2,000 (${tip3})`);
-  await page.getByLabel('Ignore the limits').check();
+  await page.getByLabel('Ignore the limit').check();
   const tip3off = await tip();
   assert(tip3off === 'No max now (their score: −$200)', `with the limits ignored, it says their real score in its tooltip (${tip3off})`);
-  await page.getByLabel('Ignore the limits').uncheck();
+  await page.getByLabel('Ignore the limit').uncheck();
   // (Back to $400 the same way, before the wagers.)
   await plate3.click({ button: 'right', force: true });
   await page.getByRole('menuitem', { name: '✎ Set the score…' }).click();
@@ -640,7 +640,7 @@ try {
   );
   await page.keyboard.press('Escape');
   // (The limits ignored for this Final: below, the reveals take a wager up to the most points. They stay so through it.)
-  await page.getByLabel('Ignore the limits').check();
+  await page.getByLabel('Ignore the limit').check();
   await mainButton(page, 'Show question ▶').click();
   await mainButton(page, '👁 Reveal answer').click();
   // (Its think clock still running: it asks first.)
