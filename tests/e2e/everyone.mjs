@@ -7,7 +7,8 @@
 // how many picked each (in one window only once the answer is up), the stream shows the choices under the question (the
 // right one lit with the answer), and ✔ Judge all marks everyone in one step (the first right one picks next), its
 // score pops above the choices. Last, a 🔁 Rematch in the same room keeps the phones' 📱 on stream. (In the editor
-// first: a ✍ tile with an empty choice says so on the board, and Take the choices off leaves the keys on ＋ Multiple choice.)
+// first: a ✍ tile with an empty choice says so on the board, and Take the choices off leaves the keys on ＋ Multiple choice;
+// the first ✍ clue has a 🎁 reward, 🎟 +1, which its right answer's phone says with the result.)
 // Needs `npm ci` in buzzer/.
 import { pathToFileURL } from 'node:url';
 import {
@@ -33,6 +34,8 @@ import {
   statusLineIn,
   toastsIn,
   giveButtonIn,
+  openGameFile,
+  stored,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -120,6 +123,25 @@ try {
     `＋ Multiple choice gives a ✍ clue A to D, and ✔ Right on B is a step of its own (${choiceUndo})`,
   );
   await editor.getByRole('button', { name: /Done/ }).click();
+  // (The dog-breed clue gives a 🎁 reward, 🎟 +1 on the plates: the game as the editor saved it, with Tickets and the
+  // reward on that clue, opened from a file.)
+  /** @type {any} */
+  let draft = null;
+  await until(
+    async () => {
+      draft = await stored(host, 'editorDraft');
+      return JSON.stringify(draft ?? {}).includes('Name a cat breed') && JSON.stringify(draft).includes('"right":true');
+    },
+    { timeout: 10_000, every: 100 },
+  );
+  draft.statFields = [{ id: 'f_tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true }];
+  const dogClue = draft.rounds[0].categories
+    .flatMap((/** @type {any} */ c) => c.clues)
+    .find((/** @type {any} */ cl) => JSON.stringify(cl).includes('Name a dog breed'));
+  dogClue.onRight = [{ id: 'rw1', do: 'stat', field: 'f_tix', op: 'add', amount: 1 }];
+  await openGameFile(host, { name: 'Everyone.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(draft)) });
+  await host.getByRole('button', { name: 'Open anyway' }).click();
+  await host.getByText(/^Opened “/).waitFor();
 
   await playWithPlayers(host, 2);
   const card = host.getByRole('region', { name: 'Phone buzzers' });
@@ -372,6 +394,15 @@ try {
   assert(
     (await p1.locator('#buzz-small').innerText()) === 'Yours: “Shiba Inu”',
     'judged: Player 1’s phone says ✔ Right! (green), Player 2’s ✘ Wrong (red), each over its own answer',
+  );
+  // The clue's 🎁 reward is in the result too: "✔ Right! +$200 · 🎟 +1"; nothing of it on Player 2's.
+  await p1
+    .locator('#buzz.right #buzz-big')
+    .getByText(/^✔ Right! \+.* · 🎟 \+1$/)
+    .waitFor();
+  assert(
+    !(await p2.locator('#buzz-big').innerText()).includes('🎟'),
+    'a ✍ clue with a 🎁 reward: Player 1’s result says “· 🎟 +1”, Player 2’s (✘) nothing of it',
   );
   // 📺 Show their answers, after the reveal: the stage shows them grouped with the marks, and keeps its size.
   const stageRect = () => stageBoxIn(host).evaluate((e) => JSON.stringify(e.getBoundingClientRect()));
