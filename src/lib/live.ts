@@ -231,10 +231,13 @@ export interface Live {
   /** Panic button: the audience sees only the cover card. */
   cover?: boolean;
   /**
-   * The cover is up for 📺 Show the new code (the 📱 chip, a room started again mid-game): its join line shows the new
-   * code even with the join code hidden from the stream (📺 On stream). Goes with the cover (Esc, K, or every phone back).
+   * The cover is up with the buzzer room's code on it (the 📱 chip): 'new' for 📺 Show the new code (a room started again
+   * mid-game, whose phones ask for its code; it comes down once every phone is back), 'join' for 📺 Show the join code
+   * (a latecomer: "📱 Join on your phone", the QR, the code and the link; it comes off once nobody new can join). Both
+   * show the code even with the join code hidden from the stream (📺 On stream), and go with the cover (Esc, K).
+   * (true, from an older app, is 'new': see codeOnCover.)
    */
-  coverCode?: boolean;
+  coverCode?: 'new' | 'join' | true;
   /** The host is still on the pre-game screen: viewers see a "Starting soon" card (the board would give it away). */
   pregame?: boolean;
   /** When the show starts (ms timestamp): the "Starting soon" card counts down to it. */
@@ -440,3 +443,6 @@ export function cuesAfter(playing: SoundCue[], cue: SoundCue | null): SoundCue[]
   if (playing.some((c) => c.nonce === cue.nonce)) return playing;
   return [...(cue.cut ? [] : playing), cue].slice(-MAX_CUES);
 }
+
+/** Which code the cover shows (Live.coverCode), an older app's `true` read as 'new'. */
+export const codeOnCover = (l: Pick<Live, 'coverCode'>): 'new' | 'join' | null => (l.coverCode === 'join' ? 'join' : l.coverCode ? 'new' : null);

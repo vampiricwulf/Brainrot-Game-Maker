@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addTime,
+  codeOnCover,
   clockText,
   leftText,
   clockWords,
@@ -185,5 +186,16 @@ describe('a wheel or dice tile', () => {
     expect(tileToolUp(live, clue)).toBe(false);
     live.overlay = null;
     expect(tileToolUp(live, clue)).toBe(false);
+  });
+});
+
+describe('codeOnCover', () => {
+  it('reads which code the cover shows, an older app’s true as the new code', () => {
+    expect([codeOnCover({}), codeOnCover({ coverCode: 'join' }), codeOnCover({ coverCode: 'new' }), codeOnCover({ coverCode: true })]).toEqual([
+      null,
+      'join',
+      'new',
+      'new',
+    ]);
   });
 });

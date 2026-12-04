@@ -838,7 +838,14 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    back"), and its pop-up's needs-attention line names them ("not back"), with **📺 Show the new code**: ⬛ Be right back goes up with the new room's code and link
    on it ("📱 The new code: BCDF", even with the join code hidden from the stream; Live.coverCode), the game waiting
    under it as under any cover. It comes down with `Esc`, `K`, or by itself once every one of those phones is back
-   (src/play/host/phoneaway.svelte.ts); over a cover the host put up first (`K`), only the code comes off. In one
+   (src/play/host/phoneaway.svelte.ts); over a cover the host put up first (`K`), only the code comes off. While nobody is
+   waiting for a new code and someone new can still join (phonewords.ts roomClosed, the badge's own test), the pop-up's
+   top line has **📺 Show the join code** instead (one button, two names, never both): the cover with "📱 Join on your
+   phone", the QR code, the code and the link (Live.coverCode 'join'; 'new' for the new code, an older app's `true` read
+   as 'new'), even with the join code hidden from the stream; `Esc` or `K` takes it down, and when the seats lock or the
+   room closes while it's up the code comes off, the cover staying ("Joining closed: the code is off the cover"). Under the
+   top line, "Join code on stream: ☐ in a corner" is 📺 On stream's own setting (streamset.ts setStreamIn, the same 🕘 step
+   "Join code in a corner of the stream on/off"). In one
    window (no audience window: the 📱 pop-up is in the host panel, on stream), with the join code hidden from the stream,
    the pop-up's top line says "••••" in place of the code (no peek: it would be on stream) and keeps 📋 Copy link
    (src/play/host/joincode.ts); with an audience window it shows the code. Nobody left to

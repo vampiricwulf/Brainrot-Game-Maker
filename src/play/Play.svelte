@@ -369,7 +369,7 @@
   import { SLIDE_H, SLIDE_W } from '../lib/model';
   import { clone } from '../lib/ops';
   import type { ActionEvent, Clue, ClueCard, Dir8, FinalRound, Game, ScoreEvent, Session, StatField } from '../lib/model';
-  import type { Pop } from '../lib/live';
+  import { codeOnCover, type Pop } from '../lib/live';
   import { CLICK, CLICK_AGAIN_MS, stageClick, type Click, type ClickAct, type ClickNow } from '../lib/stageclick';
   import {
     audience,
@@ -2199,42 +2199,50 @@
   const notBack = $derived(app.pregame || !phonesOn ? [] : phonesNotBack(session.players.map((p) => p.id)));
   /** Where that wait is: 'back' only the moment the last of those phones is back in the room (see notBackState). */
   const backState = $derived(app.pregame || !phonesOn ? 'none' : phonesBackState(session.players.map((p) => p.id)));
-  /** 📺 Show the new code raised the cover itself (it wasn't up already): taking the code down takes the cover down too. */
+  /** 📺 Show the new code (or the join code) raised the cover itself (it wasn't up already): taking the code down takes the cover down too. */
   let coverForCode = false;
   /**
-   * 📺 Show the new code: ⬛ Be right back up with the new room's code and link on it (even with the join code hidden from the
-   * stream), or down again. It comes down with Esc, or by itself once every phone is back; K takes it down as any cover.
-   * A cover that was up already (K) stays up: only the code goes.
+   * The room's code on ⬛ Be right back (the 📱 chip), even with the join code hidden from the stream: 'new' for 📺 Show
+   * the new code (a room started again mid-game), 'join' for 📺 Show the join code (a latecomer), or null to take it down.
+   * It comes down with Esc; K takes it down as any cover. A cover that was up already (K) stays up: only the code goes.
    */
-  function showNewCode(on: boolean): void {
-    if (on) {
-      coverForCode = !app.live.cover;
+  function showCode(kind: 'new' | 'join' | null): void {
+    if (kind) {
+      if (!codeOnCover(app.live)) coverForCode = !app.live.cover;
       app.live.cover = true;
-      app.live.coverCode = true;
+      app.live.coverCode = kind;
     } else {
       delete app.live.coverCode;
       if (coverForCode) app.live.cover = false;
       coverForCode = false;
     }
   }
-  // The new code goes with the cover (K, the stage menu). Every phone back: the code comes down (and the cover it
-  // raised). Nobody left to wait for otherwise (the room gone too, phones off, their players removed, a reload): only the
-  // code goes, the cover stays. Then the wait is over: a phone gone later is 📵 offline, not "not back".
+  const showNewCode = (on: boolean) => showCode(on ? 'new' : null);
+  const showJoinCode = (on: boolean) => showCode(on ? 'join' : null);
+  // The code goes with the cover (K, the stage menu). The new code: every phone back, it comes down (and the cover it
+  // raised); nobody left to wait for otherwise (the room gone too, phones off, their players removed, a reload), only the
+  // code goes, the cover stays. Then the wait is over: a phone gone later is 📵 offline, not "not back". The join code:
+  // once nobody new can join (the seats locked, the room full or gone), the code comes off and the cover stays.
   $effect(() => {
-    const code = !!app.live.coverCode;
+    const code = codeOnCover(app.live);
     const up = !!app.live.cover;
     const state = backState;
+    const room = app.live.room;
     untrack(() => {
       if (code && !up) {
         delete app.live.coverCode;
         coverForCode = false;
-      } else if (code && state === 'back') {
+      } else if (code === 'new' && state === 'back') {
         const lifted = coverForCode;
         showNewCode(false);
         toast(`Every phone is back in the new room${lifted ? ': the cover came down' : ': the code is off the cover'}`, 4000);
-      } else if (code && state === 'none') {
+      } else if (code === 'new' && state === 'none') {
         delete app.live.coverCode;
         coverForCode = false;
+      } else if (code === 'join' && (!room || room.closed)) {
+        delete app.live.coverCode;
+        coverForCode = false;
+        if (room) toast('Joining closed: the code is off the cover', 4000);
       }
       if (state !== 'waiting') forgetNotBack();
     });
@@ -6317,8 +6325,8 @@
         else revealToggle();
         break;
       case 'escape':
-        // (📺 Show the new code's cover: Esc takes it down, before anything else.)
-        if (app.live.coverCode) showNewCode(false);
+        // (📺 Show the new code's or the join code's cover: Esc takes it down, before anything else.)
+        if (app.live.coverCode) showCode(null);
         else if (showLog) showLog = false;
         // (Shift+Esc on a wheel or dice tile with its own wheel or dice up cancels, as ↩ Put back does: the tool goes with
         // the tile, not once its score effect was given.)
@@ -7413,7 +7421,10 @@
               {lockHint}
               onpick={(id) => ((hideControls = false), openCards(id))}
               {notBack}
-              newCodeShown={!!app.live.coverCode}
+              newCodeShown={codeOnCover(app.live) === 'new'}
+              joinCodeShown={codeOnCover(app.live) === 'join'}
+              onshowjoin={showJoinCode}
+              {setStream}
               onshowcode={showNewCode}
             />
           {/if}

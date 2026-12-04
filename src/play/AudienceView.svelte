@@ -49,7 +49,7 @@
   import { imgFallback, mediaUrls } from '../lib/media.svelte';
   import { mediaScope, previewMediaScope, type MediaRole } from '../lib/mediactl.svelte';
   import { autoPlay } from '../lib/audioout.svelte';
-  import { cuesAfter, soonLeft as soonLeftAt, tileToolUp, type Live, type SoundCue, type StageAction } from '../lib/live';
+  import { codeOnCover, cuesAfter, soonLeft as soonLeftAt, tileToolUp, type Live, type SoundCue, type StageAction } from '../lib/live';
   import { plateCenter, plateWidth, wagersIn } from './flow';
   import { BlipWatch, plateDiffs, popWords, sameStep } from './platediff.svelte';
   import { gamePlates } from '../lib/toolset';
@@ -1451,13 +1451,14 @@
             >{coverText}</span
           ></div
         >
-        {#if live.room && live.coverCode}
-          <!-- (📺 Show the new code: the room started again, the players' phones ask for its code. The join screen's card:
-               a QR code, the code big, the link, for viewers to type or scan from the stream.) -->
+        {#if live.room && codeOnCover(live)}
+          <!-- (📺 Show the new code: the room started again, the players' phones ask for its code; 📺 Show the join code: a
+               latecomer joins. The join screen's card: a QR code, the code big, the link, for viewers to type or scan
+               from the stream.) -->
           <div class="join cover-join" data-cover-join>
             <QrCode text={live.room.link} size={200} label="QR code to join on your phone" />
             <div class="join-text">
-              <div class="join-how">📱 New buzzer code</div>
+              <div class="join-how">{codeOnCover(live) === 'join' ? '📱 Join on your phone' : '📱 New buzzer code'}</div>
               <div class="join-code"><b>{live.room.code}</b></div>
               <div class="join-link">{live.room.link.replace(/^https?:\/\//, '')}</div>
             </div>

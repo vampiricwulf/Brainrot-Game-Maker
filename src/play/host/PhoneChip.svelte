@@ -2,7 +2,9 @@
   Host panel: "📱 3/4", the phones joined. Click for the room: the code and the link, who's asking to join, a line of
   who needs you ("Bob 📵 lost 0:40", or Everyone’s in: a name opens their row in 👥 Players, where their phone's buttons
   are), who may join (new players can ask, 🔒 Lock seats) and when the buzzers open. It lists no players. A
-  room started again mid-game, with phones not back in it ("· 2 not back"): 📺 Show the new code (`onshowcode`). It
+  room started again mid-game, with phones not back in it ("· 2 not back"): 📺 Show the new code (`onshowcode`); else, while
+  someone new can still join, 📺 Show the join code (`onshowjoin`, for a latecomer), and the join code's corner on the
+  stream on or off (📺 On stream's own setting, `setStream`). It
   drops from the chip, always whole in the window and over everything else (see anchored.ts). In a single window it
   stays in the host panel (which grows for it), scrolling if it must, so it doesn't cover the stage viewers see; with an
   audience window it may go over the stage's preview. There, on stream, a join code hidden from the stream is "••••"
@@ -20,6 +22,8 @@
   import { playerName } from '../../lib/session';
   import type { SetBuzzSetting } from '../BuzzerOptions.svelte';
   import { joinCodeMasked, MASKED_CODE } from './joincode';
+  import { app } from '../../lib/app.svelte';
+  import type { SetStream } from '../streamset';
 
   let {
     session,
@@ -37,6 +41,9 @@
     notBack = [],
     newCodeShown = false,
     onshowcode,
+    joinCodeShown = false,
+    onshowjoin,
+    setStream,
   }: {
     session: Session;
     settings: GameSettings;
@@ -61,7 +68,17 @@
     newCodeShown?: boolean;
     /** 📺 Show the new code (true), or take it down (false). */
     onshowcode?: (on: boolean) => void;
+    /** 📺 Show the join code is up (the cover, with the room's code, QR and link on it). */
+    joinCodeShown?: boolean;
+    /** 📺 Show the join code (true), or take it down (false). */
+    onshowjoin?: (on: boolean) => void;
+    /** 📺 On stream's settings (the join code's corner), as ⚖ Rules' 📺 On stream sets them. */
+    setStream?: SetStream;
   } = $props();
+  /** A room started again mid-game, its phones not all back: the code to show is the new one (one button, two names). */
+  const newMode = $derived(!!onshowcode && (notBack.length > 0 || newCodeShown));
+  /** Someone new can still join (the room open, not 🔒 locked or full): the badge's own test (phonewords.ts roomClosed). */
+  const canJoin = $derived(remote.status === 'online' && !!app.live.room && !app.live.room.closed);
 
   let open = $state(false);
   let chip = $state<HTMLButtonElement>();
@@ -146,9 +163,40 @@
             {/if}
             <button class="small" onclick={() => copyText(roomLink(), 'Join link copied')}>📋 Copy link</button>
           {/if}
+          {#if onshowjoin && !newMode && (canJoin || joinCodeShown)}
+            <button
+              class="small"
+              aria-pressed={joinCodeShown}
+              data-show-join-code
+              onclick={() => onshowjoin(!joinCodeShown)}
+              title="Covers the stage (⬛ Be right back) with “📱 Join on your phone”, the QR code, the code and the link, even with the join code hidden from the stream, for a latecomer. The game waits under it. Esc takes it down, and the code comes off once nobody new can join."
+              >📺 Show the join code</button
+            >
+          {/if}
           <span class="spacer"></span>
           <button class="ghost small" onclick={close} aria-label="Close Phone buzzers">✕</button>
         </div>
+        {#if setStream && remote.status !== 'error'}
+          <!-- (📺 On stream's own setting, the same step as there: one state.) -->
+          <label
+            class="check small"
+            data-join-corner
+            title="The join code in a corner of the stream during the game (and on the cover card), while the room is open"
+          >
+            Join code on stream:
+            <input
+              type="checkbox"
+              checked={!settings.stream?.hideJoinCode}
+              onchange={(e) =>
+                setStream(
+                  'hideJoinCode',
+                  e.currentTarget.checked ? undefined : true,
+                  `Join code in a corner of the stream ${e.currentTarget.checked ? 'on' : 'off'}`,
+                )}
+            />
+            in a corner
+          </label>
+        {/if}
         {#if remote.status === 'reconnecting'}
           <p class="warn small" role="status">⚠ Reconnecting to the buzzer room… phones can’t buzz until it’s back.</p>
         {:else if remote.status === 'error'}
@@ -253,6 +301,7 @@
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     align-items: center;
   }

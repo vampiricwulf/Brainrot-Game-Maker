@@ -1089,8 +1089,40 @@ try {
   await say({ t: 'phones', phones: [] });
   await page.waitForTimeout(300);
   assert(!(await chip.innerText()).includes('not back'), 'once all were back, a phone gone later isn’t “not back” again');
+
+  // ---------- 📺 Show the join code: a latecomer mid-game, from the 📱 chip; the corner tick; joining closed ----------
+  const showJoin = pop.getByRole('button', { name: '📺 Show the join code' });
+  assert(
+    (await pop.getByRole('button', { name: '📺 Show the new code' }).count()) === 0,
+    'every phone back: the pop-up’s button is 📺 Show the join code, not the new code',
+  );
+  await showJoin.click();
+  await coverJoin.waitFor();
+  assert(
+    /^📱 Join on your phone\s+BCDF\s/.test(await coverJoin.innerText()) &&
+      (await coverJoin.getByRole('img', { name: 'QR code to join on your phone' }).count()) === 1 &&
+      (await showJoin.getAttribute('aria-pressed')) === 'true',
+    `📺 Show the join code covers the stream with “📱 Join on your phone”, a QR code, the code and the link (${(await coverJoin.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  // (The corner's tick is 📺 On stream's own setting: the same one in ⚖ Rules.)
+  const corner = pop.getByLabel('Join code on stream: in a corner');
+  assert(await corner.isChecked(), 'the pop-up has “Join code on stream: ☐ in a corner”, ticked as 📺 On stream has it');
+  await corner.uncheck();
+  assert(!(await corner.isChecked()) && (await coverJoin.count()) === 1, 'untick it: the code the host asked for stays on the cover');
+  await corner.check();
+  // Seats locked while it's up: nobody new can join, so the code comes off (the cover stays).
+  await pop.getByLabel(/Lock seats/).check();
+  await toastsIn(page, { hasText: 'Joining closed: the code is off the cover' }).waitFor();
+  assert(
+    (await coverJoin.count()) === 0 && (await aud.locator('.cover').count()) === 1,
+    'seats locked while it’s up: the code comes off, the cover stays, and a toast says so',
+  );
+  assert((await showJoin.count()) === 0, 'and 📺 Show the join code isn’t offered while nobody can join');
+  await pop.getByLabel(/Lock seats/).uncheck();
   await page.keyboard.press('Escape');
   await pop.waitFor({ state: 'detached' });
+  await page.keyboard.press('k');
+  await aud.locator('.cover').waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
   await stateIs((s) => s.phase === 'lobby' && !s.clue);
 

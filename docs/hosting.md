@@ -593,6 +593,11 @@ itself once they're all back (a cover you put up yourself with `K` stays: only t
 In one window (no audience window), where the host panel is on stream, the 📱 chip's pop-up shows **••••** in place of
 the code if you hid the join code from the stream; its **📋 Copy link** still copies the link.
 
+For someone arriving late, the 📱 chip's **📺 Show the join code** puts ⬛ Be right back up with **📱 Join on your
+phone**, the QR code, the code and the link (even if you hid the join code from the stream); `Esc` takes it down, and the
+code comes off by itself if the seats lock or nobody new can join. Its **Join code on stream: ☐ in a corner** is the same
+setting as 📺 On stream's.
+
 ### The buzzer server
 
 Release builds come with a buzzer server. A copy built without one says "Phone buzzers aren't set up in this copy",
