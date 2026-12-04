@@ -79,8 +79,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📱 A phone says a wager or answer is in with **📨 Sent** (and "📨 Al sent $300 for your team", "📨 Sent: B"), not ✔, which means right; after a dropped connection it reads "Sending again…" then 📨 Sent (needs the buzzer server deployed again) (767a7ba9, 8d8c8b55).
 - 📱 A phone opened on a link to a game that's gone offers "Join another game", the same button every other end screen has (was "Enter another code") (needs the buzzer server deployed again) (f086e31c).
 - 📱 The buzzer room now knows which phone page each phone runs, so older ones keep working through updates (needs the buzzer server deployed again) (77c45edf).
-- A player's phone shows every ruling the same way, in green or red with the points and tokens won: the Daily Double now shows "✔ Right! +$1,000" over "Your Daily Double", a partner clue each player's own share ("✔ Got it! +$200"), and the end of the game "You came 2nd of 6" (needs the buzzer server deployed again) (15403605).
-- 📱 Phones on the new page no longer get the old verdict fields; a phone still showing the page from before keeps getting them until it reloads (needs the buzzer server deployed again) (ea9c5d75).
+- A player's phone shows every ruling the same way, in green or red with the points and tokens won: the Daily Double now shows "✔ Right! +$1,000" over "Your Daily Double", a partner clue each player's own share ("✔ Got it! +$200"), and the end of the game "You came 2nd of 6" (needs the buzzer server deployed again) (15403605, 7a2a1c65, 53c85fea, 785a18ea, ccf5f372).
+- 📱 Phones on the new page no longer get the old verdict fields; a phone still showing the page from before keeps getting them until it reloads (needs the buzzer server deployed again) (ea9c5d75, 63a836fd).
 - 📱 ⬛ Be right back reaches the phones in the card's own words ("Be right back", or yours), between clues too, not only mid-clue as "Paused" (needs the buzzer server deployed again) (0d8442b7).
 
 ### Fixed
