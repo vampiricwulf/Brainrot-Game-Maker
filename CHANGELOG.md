@@ -100,7 +100,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Board games whose move is a wheel: W spins the movement wheel (it opened the first saved wheel) (7f493cf3).
 - 🎡 Wheel's 📋 Ready-made wheel ▾ (it was 📋 Spin a ready-made wheel…), 🛒 Shop… ▾ and ＋ Spin another wheel too… ▾ are menus now, so an arrow key can't put a wheel or a shop on stream by accident (3673eea1).
 - A roll-off on a board says "Who picks first?" and "Ann picks first!" on the stage, as the panel's 🏁 Roll-off: who picks does (it said "goes first") (fb683263).
-- RPG rounds: with NumLock on, the number pad's digits pick players, as the number row's do; the pad moves the party only with NumLock off (it moved the party either way) (fe410b3e).
+- RPG rounds: with NumLock on, the number pad's digits pick players, as the number row's do; the pad moves the party only with NumLock off (it moved the party either way) (fe410b3e, e6a5a711).
 
 ## 2026-12-02
 
