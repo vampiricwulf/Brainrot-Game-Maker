@@ -93,6 +93,7 @@ import {
   EMBED_SITES,
   isFileId,
   MAX_PHONES,
+  PHONE_PAGE_MAX,
   MEMBER_NAME_MAX,
   ROOM_FILES_MAX,
   WAGER_MAX,
@@ -359,6 +360,11 @@ export interface PhoneSaved {
   rtts?: number[];
   /** The id its browser sent with a join or a request to join (kept for kicks). */
   device?: string;
+  /**
+   * Added later: the phone page's version it sent with a join or a request to join (PHONE_PAGE, a whole number from 1
+   * to PHONE_PAGE_MAX; none: a page from before, read as 1), so the room gives it only what it reads.
+   */
+  page?: number;
   /** Its address (CF-Connecting-IP; kept for kicks and floods). */
   ip?: string;
   /** It connected from an address that flooded a moment ago: it may only take back a seat it holds (see floods). */
@@ -1325,6 +1331,15 @@ export class Room {
       p.device = m.device;
       this.deps.savePhone(strip(p));
     }
+    // (The page's version, as it says it: a page from before says none, read as 1.)
+    if (m.t === 'join' || m.t === 'new') {
+      const page = pageOf(m.page);
+      if ((p.page ?? 1) !== page) {
+        if (page > 1) p.page = page;
+        else delete p.page;
+        this.deps.savePhone(strip(p));
+      }
+    }
     switch (m.t) {
       case 'join':
         if (typeof m.seatId !== 'string' || (m.token !== undefined && typeof m.token !== 'string') || (m.name !== undefined && typeof m.name !== 'string'))
@@ -2139,6 +2154,8 @@ export class Room {
 
 /** How a phone lost its seat to the host: taken back (kick, with a block) or freed for its player's other phone. */
 type Kicked = 'kicked' | 'freed';
+/** The phone page's version a phone said (PhoneMsg `page`): a whole number from 1 to PHONE_PAGE_MAX, else 1. */
+export const pageOf = (v: unknown): number => (Number.isSafeInteger(v) && (v as number) >= 1 && (v as number) <= PHONE_PAGE_MAX ? (v as number) : 1);
 const kickedMsg = (k: Kicked): RoomToPhone => (k === 'freed' ? { t: 'kicked', freed: true } : { t: 'kicked' });
 
 const strip = (p: Phone): PhoneSaved => ({
@@ -2148,6 +2165,7 @@ const strip = (p: Phone): PhoneSaved => ({
   ...(p.pendingName !== undefined ? { pendingName: p.pendingName } : {}),
   ...(p.rtts?.length ? { rtts: p.rtts } : {}),
   ...(p.device ? { device: p.device } : {}),
+  ...(p.page && p.page > 1 ? { page: p.page } : {}),
   ...(p.ip ? { ip: p.ip } : {}),
   ...(p.flooded ? { flooded: true } : {}),
 });

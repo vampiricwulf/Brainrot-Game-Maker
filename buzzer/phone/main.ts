@@ -31,6 +31,7 @@ import {
   foldLines,
   isRoomCode,
   MAX_PHONES,
+  PHONE_PAGE,
   ROOM_ALPHABET,
   SETTING_UP,
   STARTS_SOON,
@@ -420,9 +421,9 @@ function connect(): void {
     retryCardFiles();
     const saved = seatMoved ? null : loadSeat();
     rejoining = !!saved;
-    if (saved) send({ t: 'join', seatId: saved.seatId, token: saved.token, device });
+    if (saved) send({ t: 'join', seatId: saved.seatId, token: saved.token, device, page: PHONE_PAGE });
     // Still waiting for the host to let us in: the room forgot the request when the connection dropped, so ask again.
-    else if (pendingName) send({ t: 'new', name: pendingName, device });
+    else if (pendingName) send({ t: 'new', name: pendingName, device, page: PHONE_PAGE });
     // A few quick pings first, so the room has this phone's round trip before the first buzz.
     ping();
     for (const ms of [300, 600]) setTimeout(() => ws === s && ping(), ms);
@@ -1690,7 +1691,7 @@ function renderSeats(s: SeatsMsg): void {
         // Its own seat (or team place) back, with the token it holds: no name to give again.
         if (mine && saved) {
           rejoining = true;
-          send({ t: 'join', seatId: saved.seatId, token: saved.token, device });
+          send({ t: 'join', seatId: saved.seatId, token: saved.token, device, page: PHONE_PAGE });
           return render();
         }
         // Teams: then your name (the room needs it to put you on the team).
@@ -1699,7 +1700,7 @@ function renderSeats(s: SeatsMsg): void {
           teamAsked = fullJoin = false;
           return render();
         }
-        send({ t: 'join', seatId: x.id, device });
+        send({ t: 'join', seatId: x.id, device, page: PHONE_PAGE });
         // Something at once: the room's answer can take a moment on a slow network.
         seatsNote = `Joining as ${x.name}…`;
         renderSeatsRest(s);
@@ -3521,7 +3522,7 @@ $('new-form').addEventListener('submit', (e) => {
   // (Enter in the box: given with the keys.)
   seatByKeys = document.activeElement === $('new-in');
   pendingName = name;
-  send({ t: 'new', name, device });
+  send({ t: 'new', name, device, page: PHONE_PAGE });
   render();
 });
 $('team-form').addEventListener('submit', (e) => {
@@ -3536,7 +3537,7 @@ $('team-form').addEventListener('submit', (e) => {
   $('team-err').textContent = '';
   seatByKeys = document.activeElement === $('team-in');
   teamAsked = true;
-  send({ t: 'join', seatId: teamPick.id, name, device });
+  send({ t: 'join', seatId: teamPick.id, name, device, page: PHONE_PAGE });
   render();
 });
 $('team-back').addEventListener('click', (e) => {

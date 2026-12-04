@@ -20,6 +20,16 @@
 export const BUZZ_PROTOCOL = 1;
 
 /**
+ * The phone page's own version, sent with a join or a request to join (PhoneMsg `page`), so the room knows what each
+ * phone can read. Bump it when the page needs a field an older page can't read: the room keeps giving an older page
+ * the fields it reads. Pages from before send none: read as 1. It becomes 2 in the commit where the page reads
+ * `result`, never before.
+ */
+export const PHONE_PAGE = 1;
+/** The highest page number the room takes (a phone saying more is read as 1). */
+export const PHONE_PAGE_MAX = 99;
+
+/**
  * What this room can do beyond protocol 1 (the welcome lists them; a room from before lists none). 'teams': seats can be
  * teams that several phones join (HostState.teams). 'wagers': players send their Daily Double or Final wager from
  * their phone (HostState.wager), and only the host hears the amount. 'free': the host can free a seat without blocking
@@ -1255,11 +1265,11 @@ export type PhoneMsg =
    * Claim a seat. With a token (from an earlier 'joined') it takes the seat back even if another socket holds it.
    * device (added later): a random id this browser keeps, so a kick can keep that phone off the seat for a while.
    * Teams (added later): seatId is the team and name the person's own name (a token takes its member back, on whichever
-   * team the host has them now).
+   * team the host has them now). page (added later): the page's PHONE_PAGE (none: 1).
    */
-  | { t: 'join'; seatId: string; token?: string; device?: string; name?: string }
-  /** Ask to join as a new player (only when allowNew). */
-  | { t: 'new'; name: string; device?: string }
+  | { t: 'join'; seatId: string; token?: string; device?: string; name?: string; page?: number }
+  /** Ask to join as a new player (only when allowNew). page (added later): as for 'join'. */
+  | { t: 'new'; name: string; device?: string; page?: number }
   /** reactMs: ms from this phone showing BUZZ! for armId to the press (old phones leave it out). */
   | { t: 'buzz'; armId: number; reactMs?: number }
   | { t: 'leave' }

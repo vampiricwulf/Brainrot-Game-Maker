@@ -1458,6 +1458,26 @@ describe('sending', () => {
     expect(h.hostLast('buzz')).toMatchObject({ seatId: 'c', rank: 1 });
     expect(h.phoneOf('pa').last('view')?.view.answering?.name).toBe('Cat');
   });
+
+  it('a phone page says its version with a join, kept on its socket (it survives hibernation)', () => {
+    const g = setup();
+    g.room.hostOpen();
+    g.send({ t: 'state', state: state() });
+    const pa = g.phone('pa');
+    pa.send({ t: 'join', seatId: 'a', device: 'dev-a', page: 2 });
+    expect(g.phoneSaves.get('pa')?.page).toBe(2);
+    // (A page from before says none: read as 1, and nothing kept.)
+    const pb = g.phone('pb');
+    pb.send({ t: 'join', seatId: 'b' });
+    expect(g.phoneSaves.get('pb')?.page).toBeUndefined();
+    // (Not a whole number from 1 to 99: read as 1.)
+    for (const bad of [0, -1, 1.5, 100, '2', null]) {
+      const p = g.phone(`bad-${String(bad)}`);
+      p.send({ t: 'new', name: 'Zed', page: bad });
+      expect(g.phoneSaves.get(`bad-${String(bad)}`)?.page).toBeUndefined();
+    }
+    expect(g.phoneSaves.get('pa')).toMatchObject({ seatId: 'a', device: 'dev-a', page: 2 });
+  });
 });
 
 describe('untrusted input', () => {
