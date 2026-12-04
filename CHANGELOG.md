@@ -52,23 +52,23 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The windows are named as their buttons: **❔ Help** (it was ⌨ Keyboard shortcuts; its keys are under **⌨ Keys**), **🔊 Sound** (it was 🔊 Test the sound) and **⚖ Rules** (it was ⚖ Game rules), which during the game has **This round**, then **Every round**. The pre-game card is ⚖ Rules too, the ⚖ button's tooltip names 📺 On stream with the rules, and the full-game notes ("⚖ Rules › Most players") and 🕘 History ("Play › Rules") say it the same way (1bcd5f8f, 9fa2bbdc).
 - When the buzzers open (**Open the buzzers**) is in **⚖ Rules › Countdown**, before and during the game, shown while phone buzzers are on (the 📱 list says it and links there; it was under ▸ Buzzer options). Changed during the game, it counts from the next clue, and the editor's 🕘 History files it under ⚖ Rules (its Go there opens them) (c53e3341, f3923844).
 - Right-click **⬛ Be right back** for **✎ The card’s words…**: it opens ⚖ Rules at 📺 On stream with the keys in the card's words. Before the game the field is **⬛ Be right back card (K)** (it was Cover card (K)), and 🕘 History says "Be right back card text …" (764d5372, 1833d408).
-- A player's tokens and stats are **their sheet**: their menu's 👥 Their tokens & stats (`I`) is **👥 Their sheet**, and 👥 by a name in an RPG or board-game box reads "Ann’s sheet".
-- ⇄ means only Swap: **Convert** in 👥 Players, **Everyone else** in 🤫 Send a card, **↔ Both ways** on a board-game link, **★ Make it the main look** and **📍 Move <name> here** in the RPG editor (each had a ⇄ in front).
-- The Final's reveals say whose: the blue button is **Show their answer ▶** / **Show their wager ▶** (it was Show answer ▶ / Show wager ▶), and a ✍ clue's 📺 Show answers is **📺 Show their answers**.
-- A tie at the end: **🤝 Declare co-winners** is **🏆 Declare co-winners**, so 🤝 means only partner clues.
-- What you change during the show says how to keep it: **💾 Keep for next time** (it was 💾 Keep in game on ✎ Edit board and an RPG screen, and 💾 Keep on an object's card), the notes say the changes "last for tonight unless you press 💾 Keep for next time", and the wheel edit's buttons are **💾 Keep as a new wheel…** and **💾 Keep, replacing “…”…**.
-- In a board game's turn, **◀ Back 3** is **⤺ Move back 3** (the slot reads "⤺ Move Ann back: 3"), and the Steps box's tooltip says Ctrl+Z puts a wrong count back.
-- The stage's plate for who is answering reads **🎤 Ann is answering** (it was 🔔, which is for buzzing in).
-- A Daily Double's player is **who picked it**, as on PARTNER UP!: the menus' ⭐ Ann found it is **★ Ann picked it**, and the box asks **Who picked it?**. The stage's splash is unchanged.
-- With teams, **⛔ Kick all** asks before taking everyone off a team ("Take everyone off Red? The 3 phones on it can’t join it again for 2 minutes."). A single ⛔ Kick still acts at once.
-- The two phone switches say what each does: **New players can ask to join from their phone** is saved with the game, **🔒 Lock seats (tonight)** is for tonight's room only (no new phones, no switching seats).
-- The start score column reads **Start score (tonight)**: start scores aren't kept with the game (each player's starting tokens still are), as the tooltips and the 👥 Players line now say.
-- The join code on the stream reads **📱 Join on your phone** while new players can join and **📱 Players’ buzzers** when they can't, the Starting soon card too (it said "Buzz from your phone" even when nobody could join).
-- A tile's or a board-game space's right-click shows its own lines first, then the stage's menu, so ↶ Undo · ↷ Redo and ⬛ Be right back are there too (a space's lost them).
-- A countdown of a minute or more reads in minutes on the stage and in the host panel: **5:00**, not 300 (the check's "4:59 left" too).
-- A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit.
-- A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨.
-- PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner").
+- A player's tokens and stats are **their sheet**: their menu's 👥 Their tokens & stats (`I`) is **👥 Their sheet**, and 👥 by a name in an RPG or board-game box reads "Ann’s sheet" (bb53f28c).
+- ⇄ means only Swap: **Convert** in 👥 Players, **Everyone else** in 🤫 Send a card, **↔ Both ways** on a board-game link, **★ Make it the main look** and **📍 Move <name> here** in the RPG editor (each had a ⇄ in front) (81e6137a).
+- The Final's reveals say whose: the blue button is **Show their answer ▶** / **Show their wager ▶** (it was Show answer ▶ / Show wager ▶), and a ✍ clue's 📺 Show answers is **📺 Show their answers** (1d171376).
+- A tie at the end: **🤝 Declare co-winners** is **🏆 Declare co-winners**, so 🤝 means only partner clues (6fb2b8e8).
+- What you change during the show says how to keep it: **💾 Keep for next time** (it was 💾 Keep in game on ✎ Edit board and an RPG screen, and 💾 Keep on an object's card), the notes say the changes "last for tonight unless you press 💾 Keep for next time", and the wheel edit's buttons are **💾 Keep as a new wheel…** and **💾 Keep, replacing “…”…** (441fd488).
+- In a board game's turn, **◀ Back 3** is **⤺ Move back 3** (the slot reads "⤺ Move Ann back: 3"), and the Steps box's tooltip says Ctrl+Z puts a wrong count back (c705e554, f0cf7fca).
+- The stage's plate for who is answering reads **🎤 Ann is answering** (it was 🔔, which is for buzzing in) (fc706404).
+- A Daily Double's player is **who picked it**, as on PARTNER UP!: the menus' ⭐ Ann found it is **★ Ann picked it**, and the box asks **Who picked it?**. The stage's splash is unchanged (b44f075d).
+- With teams, **⛔ Kick all** asks before taking everyone off a team ("Take everyone off Red? The 3 phones on it can’t join it again for 2 minutes."). A single ⛔ Kick still acts at once (2fd23d89).
+- The two phone switches say what each does: **New players can ask to join from their phone** is saved with the game, **🔒 Lock seats (tonight)** is for tonight's room only (no new phones, no switching seats) (c8026a21, 3172e3ff).
+- The start score column reads **Start score (tonight)**: start scores aren't kept with the game (each player's starting tokens still are), as the tooltips and the 👥 Players line now say (ee6864d7).
+- The join code on the stream reads **📱 Join on your phone** while new players can join and **📱 Players’ buzzers** when they can't, the Starting soon card too (it said "Buzz from your phone" even when nobody could join) (d77f4ec9).
+- A tile's or a board-game space's right-click shows its own lines first, then the stage's menu, so ↶ Undo · ↷ Redo and ⬛ Be right back are there too (a space's lost them) (6772acf5, 341157ad).
+- A countdown of a minute or more reads in minutes on the stage and in the host panel: **5:00**, not 300 (the check's "4:59 left" too) (81e7a0a3, 87351bab).
+- A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit (08846ec9).
+- A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨 (3595e060, 6c50cab3).
+- PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner") (173640e5).
 
 ### Fixed
 
@@ -83,7 +83,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - `Enter` in the Amount box at the clue's value switches a verdict, as the buttons and `Enter` elsewhere do, instead of giving the points twice (dca49b01).
 - With the controls hidden in one window, `Esc` no longer closes a wheel or dice with its score effect not given, unseen: it waits (the pill pulses), and so does a second `Esc` or `N`; `H` shows the check (7d542a8f).
 - With the controls hidden in one window, a hint (such as N's "Round complete: click … to go on") pulses the **Show controls** pill instead of a toast nobody could see (b0086c77).
-- Menu lines show a key only when that key does it right then, and the keys list matches.
+- Menu lines show a key only when that key does it right then, and the keys list matches (2fcc1b01, 569ad0c7, 6423008b).
 
 ## 2026-12-02
 
