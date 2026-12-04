@@ -31,7 +31,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - **🚪 Exit on the results screen keeps the results**, as ▶ Next game… does: it asks "Leave the results? They stay in the editor", and the editor shows **🏁 Finished game › View results**. Before, Leave threw the finished game away. Only that line's **Discard** throws it away now (665d2015). In a player-only file, which has no editor, it says the results stay on its start screen (**View results** / **New game**).
 - In one window, where the host panel is on stream, the **📱 chip's list no longer shows the join code** when you hid it from the stream: it says **••••**, and **📋 Copy link** still copies the link (b486c818).
-- In one window, a **✍ clue's 📝 host notes wait until the answer is shown**, as the Final's do: while players type their answers, the notes (which viewers can read there) might give the answer away. Buzz-in clues, slides and the tiebreaker still show them at once (3fdeda53).
+- In one window, a **✍ clue's 📝 host notes wait until the answer is shown**, as the Final's do: while players type their answers, the notes (which viewers can read there) might give the answer away. Buzz-in clues, slides and the tiebreaker still show them at once. They stay hidden while a new buzzer room is being started mid-clue too, and the answers already sent are kept (3fdeda53).
 - 📱 On a player's phone, the **line under their name no longer prints 🔒 tokens only they can see** (a secret role a neighbour could read): it shows the others and "🔒 1 secret". **Your tokens** lists them with "🔒 only you". A token you show on the plates mid-show is no longer secret there either. A buzzer server you run yourself needs deploying again for this (6856ca17).
 
 ## 2026-12-02

@@ -14,6 +14,7 @@ import { dealHeld, dealtIn } from '../../lib/deals';
 import { windowCards } from '../../lib/cardwindow';
 import { cardWindow, feedCardWindow } from '../../lib/cardwindow.svelte';
 import { overlayDoneAt } from '../../lib/live';
+import { newRoomRemote } from './newroom';
 import { plateDiffs } from '../platediff.svelte';
 import {
   buzzArm,
@@ -357,7 +358,8 @@ export function createPhones(host: PhonesHost) {
     if (!room) return toast(remote.error || "Couldn't start the buzzer room", 5000);
     // Left the game while the room was being made.
     if (app.session !== s) return void closeRoom();
-    s.remote = { ...room, armId: buzz.armId };
+    // (The open ✍ clue's answers come along: see newRoomRemote.)
+    s.remote = newRoomRemote(s.remote, room, buzz.armId);
   }
 
   /**
