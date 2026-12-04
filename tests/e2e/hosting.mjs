@@ -903,7 +903,7 @@ try {
       .slice(0, 2),
   );
   assert(
-    /^(Show wager|Next player) ▶$/.test(await revealMain()) &&
+    /^(Show their wager|Next player) ▶$/.test(await revealMain()) &&
       (await finalControlsIn(page).locator('button.ghost', { hasText: 'Finish now…' }).count()) === 1 &&
       /^Finish now…,\d+ still to judge$/.test((await early).join()),
     `in the reveals the main button is the next step (${await revealMain()}); Finish now… a quiet one at the left of the box's foot, beside how many are still to judge (${(await early).join(' | ')})`,
@@ -916,7 +916,7 @@ try {
   );
   const revealsMenu = await stageMenu();
   assert(
-    /^(Show wager|Next player) ▶ · N$/.test(revealsMenu[1]) &&
+    /^(Show their wager|Next player) ▶ · N$/.test(revealsMenu[1]) &&
       revealsMenu.some((l) => l.startsWith('✔ Right · Enter / C')) &&
       revealsMenu.some((l) => l.startsWith('✘ Wrong · Shift+Enter / X')) &&
       revealsMenu.includes('Finish now…'),

@@ -118,7 +118,7 @@ board-game space, or the stage. Each item shows its key.
 - **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP): − 1, ＋ 1, ✎ Set… and Hide from the
   plates (for this show). The ones with no plate on the stage at the moment are under the **🏦** chip on the tools
   row: − 1, ＋ 1, ✎ Set… and 👁 Show on the plates.
-- On a ✍ clue, once the answer is up, **📺 Show answers** puts the typed answers on the stage (never who wrote which;
+- On a ✍ clue, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;
   **📺 With names** adds who). **🛒 Shop…** on the tools row puts a shop on the stage, for the selected player.
 
 ## In the check

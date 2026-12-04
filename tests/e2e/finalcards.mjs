@@ -826,7 +826,7 @@ try {
   await stageBoxIn(host).locator('.spot-name', { hasText: 'Bob' }).waitFor();
   await host.waitForTimeout(450);
   const cardH = await spotBox();
-  await host.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('Show answer ▶'));
+  await host.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('Show their answer ▶'));
   await mainButton(host).click();
   await stageBoxIn(host).locator('.spot-answer', { hasText: 'nobody ever forgot' }).waitFor();
   const bobSpot = await stageBoxIn(host)

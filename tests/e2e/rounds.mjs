@@ -549,7 +549,7 @@ try {
   // N asks for the verdict first (a must: no “anyway”), C there judges them and closes it, then N the next player.
   const revealMain = () => hostPanelIn(page).locator('[data-next]').innerText();
   const spot = () => finalControlsIn(page).locator('.pl.cur .name').innerText();
-  assert((await revealMain()).startsWith('Show wager ▶'), `the reveals start on Show wager (${await revealMain()})`);
+  assert((await revealMain()).startsWith('Show their wager ▶'), `the reveals start on Show wager (${await revealMain()})`);
   const first = await spot();
   await toastsIn(page, { hasText: `It just went up: press Shift+Enter again to judge ${first}` }).waitFor();
   assert(

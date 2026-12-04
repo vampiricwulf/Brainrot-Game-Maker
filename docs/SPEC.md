@@ -256,7 +256,7 @@ Session {
                                     //   host unlocked in play: they drag and resize as the stage's own items do
   liveSlides?: string[]             // the slides (and boards' pictures) changed in play, by their moment's key: the
                                     //   action log keeps each as it was, so Undo puts it back. Only ever added to.
-  answerWall?: { clue, names?: true } | null,  // 📺 Show answers after the reveal: players' typed answers to that clue
+  answerWall?: { clue, names?: true } | null,  // 📺 Show their answers after the reveal: players' typed answers to that clue
                                     //   on stage (names: with who wrote each); set only by the host's press, one step
   stats?: Record<playerId | '*', Record<fieldId, StatValue>>  // every token's count and stat's value; '*' (GAME_OWNER):
                                     //   a game or opponent token's one value
@@ -922,7 +922,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     lighting ⚠ Viewers see this while it's open (or edit its pictures in the editor or with an audience window); a 🤫 Send
     a card button's Card words show as "••••" the same way, and its Edit card… is off (it would draw the card in full). While a box viewers can read is up (a 🤝 partner clue's, a tile's or
     the Final's 🤫 cards, a Daily Double's wager, a ✍ clue's answers: on the stage too only once the answer is up, at
-    the host's 📺 Show answers), the status line carries one ⚠ Viewers see this
+    the host's 📺 Show their answers), the status line carries one ⚠ Viewers see this
     chip, always in view, saying in its tooltip (and to screen readers) what they can read there; the line keeps one
     line, a clue's or the Final's words cut short (…) on a narrow window, the whole of them in their tooltip. Words cut
     to a sliver (under 3 characters of them: a stray letter) are hidden instead, with the "·" before them (screen
@@ -1020,7 +1020,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      that's the blue button's step it goes through the check (`goOn('stage')`), so a click never loses anything:
      PARTNER UP! (Show question ▶), a Daily Double's splash (its question; who found it or the wager missing, the status
      line says so and the keys stay in the Wager box: the click never takes them), the spotlit Final player's card
-     (Show answer ▶, Show wager ▶, Next player ▶; never a verdict), the tiebreaker's answer (↩ Back to results, asking
+     (Show their answer ▶, Show their wager ▶, Next player ▶; never a verdict), the tiebreaker's answer (↩ Back to results, asking
      who won). Where it's what the stage itself shows, the click
      does it: a title card, a wheel spins, dice roll, landed board-game dice move the piece, a pop-up's answer, and a
      partner clue's countdown while its cards are handed out with none for a phone (the status line: “Countdown started” with
@@ -1133,7 +1133,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   Daily Double's Show question ▶, never greyed; over a wheel or dice tile's own tool, Show question ▶ (▦ Done ▶ board on
   a tile with no question), over a question pop-up 👁 Reveal answer then Next ▶, over any other tool, the scores, a sheet
   or a roll-off Next ▶, which only puts it away; the Final's Show question ▶, 👁 Reveal answer, Start player reveals ▶,
-  Show answer ▶ / Show wager ▶ / Next player ▶ and 🏆 Results ▶ (or Next: <round> ▶), never greyed; the
+  Show their answer ▶ / Show their wager ▶ / Next player ▶ and 🏆 Results ▶ (or Next: <round> ▶), never greyed; the
   tiebreaker clue's slides, 👁 Reveal answer and ↩ Back to results; a board game's Next turn ▶, ◀ Previous turn quiet
   beside it, none while ✎ Edit board is open (its ✓ Done editing `Esc` is in the edit panel); greyed only while a wheel turns or dice roll), `N`
   its key in every round (`Enter` too where it's Next: an intro, a slides round's slides, PARTNER UP!, a Daily Double's
@@ -1182,7 +1182,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   came up this turn with nobody given any, at Next turn ▶: ✔ Right Ann $200 ▶ next turn). A tool from the tools row never asks
   whether it spun. A Daily Double's who found it and wager, and the Final's wagers, are typed, so they never open it:
   `N`, `Enter` in the wager box or a click on Show question ▶ with one missing (or over the max) keeps the keys in the
-  box (the Final's: the first to fill; in its reveals, Show wager ▶ with none in goes to that player's row), flashes the
+  box (the Final's: the first to fill; in its reveals, Show their wager ▶ with none in goes to that player's row), flashes the
   names or the box and says what's missing in the status line (never a phone's wager in one window). The Final's wagers
   box's first line already names whose (“Waiting on Bob's phone & Cat”), so there the status line says only what to do
   (“Type their wagers in the boxes below, or untick them to sit out”, “Type a whole number, 0 or more”, “Type less, or
@@ -1675,7 +1675,7 @@ there.
      the words wait, ✔ ⏱ and the tooltip without them. A phone that typed nothing still says "None sent". Only the host sees the answers (in one window, not until the answer is up: till then each player's row says whether
      theirs is in, in the room the words then take, long ones scrolling in it, so the stage keeps its size); the stream shows ✍ and who has answered
      while answers are open; the host marks each ✔ / ✘ for the tile's value. Once the answer is up, and only at the
-     host's press, **📺 Show answers** puts them on the stage too (decision 20; never before the reveal): grouped, the
+     host's press, **📺 Show their answers** puts them on the stage too (decision 20; never before the reveal): grouped, the
      same words however typed counted once ("Persian ×2", as the first wrote it), most written first, 8 boxes at most
      (the last "+N more"), each ✔ / ✘ once everyone who wrote it is judged so, in a strip along the foot (the answer
      slide drawn smaller over it, in place of the choices'); **📺 With names** adds the players' (teams') names, never
@@ -1786,8 +1786,8 @@ there.
    the question (`HostState.shownAnswer`, "Answer: …"), as on a clue once its answer is revealed; never before.
 4. **Per-player reveal**, one at a time in an order the host chooses: a typed answer first (show it, then mark ✔ / ✘,
    and the wager goes up with the mark; judging first puts it up too), otherwise show the wager, then mark ✔ / ✘; the
-   score animates. The blue button (`N`) does Show wager ▶ and Next player ▶, or with a typed answer Show answer ▶
-   and then Next player ▶ (no Show wager ▶: the verdict puts the wager up with it) (🏆 Results ▶ after the last one, or Next: <round> ▶); the spotlit row's own Show answer or Show wager is left empty meanwhile (the other rows keep theirs, to
+   score animates. The blue button (`N`) does Show their wager ▶ and Next player ▶, or with a typed answer Show their answer ▶
+   and then Next player ▶ (no Show their wager ▶: the verdict puts the wager up with it) (🏆 Results ▶ after the last one, or Next: <round> ▶); the spotlit row's own Show answer or Show wager is left empty meanwhile (the other rows keep theirs, to
    show a player out of turn). The verdicts are only in the rows, **✔ Right** (`Enter` or `C`) then **✘ Wrong** (`Shift+Enter` or `X`); within a
    second of the spotlit player's answer or wager going up (a row's Show wager too), or the spotlight moving (the reveals
    starting, `N`, `Shift+N`, a number key, a click on a name or a plate), `Enter` only says "It just went up:

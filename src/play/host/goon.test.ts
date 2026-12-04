@@ -1566,12 +1566,12 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     expect(leftNow(c({ left: 27, running: true }, phones), st).map((i) => i.id)).toEqual(['clock']);
   });
 
-  it('the reveals: Show answer ▶, Show wager ▶, Next player ▶; the spotlit player’s verdict is a must at Next player ▶ (✔ ⏎ or C / ✘ ⇧⏎ or X close it)', () => {
+  it('the reveals: Show their answer ▶, Show their wager ▶, Next player ▶; the spotlit player’s verdict is a must at Next player ▶ (✔ ⏎ or C / ✘ ⇧⏎ or X close it)', () => {
     const { g, s, f } = final('reveal');
     const [first, second, third] = f.order;
     f.answers = { [first]: { text: 'Paris', n: 1 } };
     const c = (over: Partial<GoCtx> = {}) => ctx(g, s, { final: FIN, ...over });
-    expect([said(mainStep(c())), mainStep(c())!.id, leftNow(c(), mainStep(c())!)]).toEqual(['Show answer ▶ · N', 'spot', []]);
+    expect([said(mainStep(c())), mainStep(c())!.id, leftNow(c(), mainStep(c())!)]).toEqual(['Show their answer ▶ · N', 'spot', []]);
     // Their answer up: the verdict is due, at Next player ▶. N opens the check (must: no anyway), C judges and closes it,
     // then N goes on: N, C, N.
     f.answerShown = { [first]: true };
@@ -1608,9 +1608,9 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
     expect([said(mainStep(c())), leftNow(c(), mainStep(c())!)]).toEqual(['Next player ▶ · N', []]);
     mainStep(c())!.run();
     expect(did.at(-1)).toBe('finalnext');
-    // The next one, no typed answer: Show wager ▶; none in yet, it's typed in their row (no check).
+    // The next one, no typed answer: Show their wager ▶; none in yet, it's typed in their row (no check).
     f.current = second;
-    expect([said(mainStep(c())), leftNow(c(), mainStep(c())!)]).toEqual(['Show wager ▶ · N', []]);
+    expect([said(mainStep(c())), leftNow(c(), mainStep(c())!)]).toEqual(['Show their wager ▶ · N', []]);
     expect(finalWaits(c())).toBeNull();
     delete f.wagers[second];
     expect(finalWaits(c())).toEqual({

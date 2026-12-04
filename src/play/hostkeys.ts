@@ -262,7 +262,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Who of the others got it: they alone get the others’ share, the rest of them 0 (Shift+Enter: ✘ Missed for everyone; Enter alone only asks who)',
       ],
       [
-        '📺 Show answers on a ✍ clue',
+        '📺 Show their answers on a ✍ clue',
         'Once the answer is up: the typed answers on the stage, grouped (“Doge ×2”), or on multiple choices how many picked each, never who; 📺 With names adds who. Again takes them off',
       ],
       ['1–9, then Enter, in a partner clue’s steal', 'After ✘ Missed with steals on: who steals it, then right (Shift+Enter: wrong), as on any clue'],

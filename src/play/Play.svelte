@@ -893,7 +893,7 @@
       app.live.guesses = race;
     });
   });
-  // 📺 Show answers: the wall the host put up, grouped, mirrored for viewers (the audience window never gets the answers
+  // 📺 Show their answers: the wall the host put up, grouped, mirrored for viewers (the audience window never gets the answers
   // themselves, nor who on a team typed one): only while its clue is open with the answer up.
   $effect(() => {
     const w = answerWall(game, session, WALL_MOST);
@@ -912,7 +912,7 @@
     const open = session.phase === 'clue' && session.revealed && !!info && info.clue.id === w.clue;
     if (!open) untrack(() => delete session.answerWall);
   });
-  /** 📺 Show answers (names: with who wrote each) or, null, off the stage: one step. */
+  /** 📺 Show their answers (names: with who wrote each) or, null, off the stage: one step. */
   function answerWallSet(names: boolean | null): void {
     const id = info?.clue.id;
     if (!id || !session.revealed) return;
@@ -5182,7 +5182,7 @@
 
   /**
    * The Final, from its wagers to its reveals. Its next step (Show question ▶, its slides, 👁 Reveal answer, Start player
-   * reveals ▶, Show answer ▶ / Show wager ▶ / Next player ▶, 🏆 Results ▶) is the blue button's.
+   * reveals ▶, Show their answer ▶ / Show their wager ▶ / Next player ▶, 🏆 Results ▶) is the blue button's.
    */
   function finalMoment(): Moment {
     const round = finalRound;

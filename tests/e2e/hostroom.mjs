@@ -411,7 +411,7 @@ try {
       }
     }
     assert(
-      seen.includes('Show wager ▶') && seen.includes('Next player ▶') && seen.includes('🏆 Results ▶') && moved.length === 0,
+      seen.includes('Show their wager ▶') && seen.includes('Next player ▶') && seen.includes('🏆 Results ▶') && moved.length === 0,
       `the Final's reveals: the blue button keeps one place (${reveals}; ${moved.join(', ') || 'none moved'}) through ${[...new Set(seen)].join(', ')}`,
     );
     await ctx.close();

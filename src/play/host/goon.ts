@@ -513,7 +513,7 @@ const finishVerb = (c: GoCtx): FlowVerb => onVerb(c.game, c.session.currentRound
 
 /**
  * The Final's step: Show question ▶ (the wagers; nobody plays: on past it), its question slides, 👁 Reveal answer, Start
- * player reveals ▶, then the reveals one by one (Show answer ▶, Show wager ▶, Next player ▶) and 🏆 Results ▶ (or
+ * player reveals ▶, then the reveals one by one (Show their answer ▶, Show their wager ▶, Next player ▶) and 🏆 Results ▶ (or
  * Next: <round> ▶). With the spotlit player's verdict due, it's what comes after it: Next player ▶, or for the last one
  * 🏆 Results ▶ (it asks for the verdict first).
  */
@@ -1638,7 +1638,7 @@ export function ddWaits(c: GoCtx): { say: string; at: 'names' | 'wager' } | null
 
 /**
  * The Final's typed values (3.1, 3.4 I): a wager missing, not a whole number or over the max, at Show question ▶; the
- * spotlit player with no wager, at Show wager ▶. No check opens: the keys go to the first box to fill (`at`), its row
+ * spotlit player with no wager, at Show their wager ▶. No check opens: the keys go to the first box to fill (`at`), its row
  * flashes (`row`), and the status line says what to do. Null: it can go. In one window a phone's wager is never said.
  * At the wagers the box's first line (wagersLine) names whose, right under the status line, so this says only what to
  * do; with the controls hidden (a toast, no box) it names them too.

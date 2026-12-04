@@ -694,7 +694,7 @@ try {
     await firstRow.locator('button[aria-label^="Show wager"]').evaluate((b) => getComputedStyle(b).visibility === 'hidden'),
     'the spotlit row’s Show wager is empty while the blue button does it',
   );
-  await mainButton(page, 'Show wager ▶').click();
+  await mainButton(page, 'Show their wager ▶').click();
   await page.waitForFunction(() => document.querySelector('.spot-wager')?.textContent?.includes('120'));
   assert((await rowBox.count()) === 0, 'Show wager puts the changed wager on screen, and the field goes');
   await page.keyboard.press('3');

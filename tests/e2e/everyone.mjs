@@ -225,13 +225,13 @@ try {
 
   const stageH = () => stageBoxIn(host).evaluate((e) => Math.round(e.getBoundingClientRect().height));
   const typedH = await stageH();
-  // 📺 Show answers: never before the reveal (its buttons keep their room, unseen).
-  const showAnswers = answersBox.getByRole('button', { name: '📺 Show answers' });
+  // 📺 Show their answers: never before the reveal (its buttons keep their room, unseen).
+  const showAnswers = answersBox.getByRole('button', { name: '📺 Show their answers' });
   const withNames = answersBox.getByRole('button', { name: '📺 With names' });
   const stageWall = stageBoxIn(host).locator('[data-answer-wall]');
   assert(
     (await showAnswers.isHidden()) && (await stageWall.count()) === 0,
-    'before the reveal there’s no 📺 Show answers to press, and no answers on the stage',
+    'before the reveal there’s no 📺 Show their answers to press, and no answers on the stage',
   );
   const notes = statusLineIn(host).locator('.notes');
   const waiting = notes.and(host.locator('[data-notes-peek]'));
@@ -373,7 +373,7 @@ try {
     (await p1.locator('#buzz-small').innerText()) === 'Yours: “Shiba Inu”',
     'judged: Player 1’s phone says ✔ Right! (green), Player 2’s ✘ Wrong (red), each over its own answer',
   );
-  // 📺 Show answers, after the reveal: the stage shows them grouped with the marks, and keeps its size.
+  // 📺 Show their answers, after the reveal: the stage shows them grouped with the marks, and keeps its size.
   const stageRect = () => stageBoxIn(host).evaluate((e) => JSON.stringify(e.getBoundingClientRect()));
   const rectBefore = await stageRect();
   await showAnswers.click();
@@ -381,7 +381,7 @@ try {
   const wallRows = (await stageWall.locator('[data-wall-row]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
   assert(
     wallRows[0] === '✔ Shiba Inu' && wallRows[1].startsWith('✘ Corgi, the short-legged') && (await showAnswers.getAttribute('aria-pressed')) === 'true',
-    `📺 Show answers puts the typed answers on the stage, with ✔ / ✘ as judged, no names (${JSON.stringify(wallRows)})`,
+    `📺 Show their answers puts the typed answers on the stage, with ✔ / ✘ as judged, no names (${JSON.stringify(wallRows)})`,
   );
   assert((await stageRect()) === rectBefore, `and the stage keeps its size and place (${rectBefore})`);
 
@@ -503,7 +503,7 @@ try {
   await clock(p1).waitFor({ state: 'hidden' });
   await clock(p2).waitFor({ state: 'hidden' });
   assert(true, 'showing the answer ends it (on the phones too)');
-  // 📺 Show answers: one group for the same answer however it was typed ("Persian ×2", as the first wrote it), then with names.
+  // 📺 Show their answers: one group for the same answer however it was typed ("Persian ×2", as the first wrote it), then with names.
   const audWall = aud.locator('[data-answer-wall]');
   const audRows = async () => (await audWall.locator('[data-wall-row]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
   await showAnswers.click();
@@ -630,10 +630,10 @@ try {
     'with the answer, the stage’s choices light the one marked ✔ Right (B), the others dimmed',
   );
   if (process.env.SCREENSHOTS) await host.screenshot({ path: `${process.env.SCREENSHOTS}/everyone-choices-locked.png` });
-  // 📺 Show answers on choices: the A–F strip stays (no wall of typed answers), each choice with how many picked it, the
+  // 📺 Show their answers on choices: the A–F strip stays (no wall of typed answers), each choice with how many picked it, the
   // right one still lit; with names, who; pressed again, the counts go. The stage keeps its size.
   const pickCounts = () => stageStrip.locator('.choice').evaluateAll((els) => els.map((e) => e.getAttribute('data-choice-pick')));
-  await answersBox.getByRole('button', { name: '📺 Show answers' }).click();
+  await answersBox.getByRole('button', { name: '📺 Show their answers' }).click();
   await until(async () => (await pickCounts()).every((n) => n !== null), { timeout: 3000, what: 'the counts on the stage’s choices' });
   const shownCounts = await pickCounts();
   assert(
@@ -642,7 +642,7 @@ try {
       (await stageStrip.locator('.choice.right').innerText()).replace(/\s+/g, ' ') === '✔ Stockholm ×1' &&
       (await stageStrip.locator('.choice.dim').count()) === 3 &&
       !(await stageStrip.innerText()).includes('Player'),
-    `📺 Show answers on a multiple-choice clue: the A–D strip stays with "×N" on each (${shownCounts}), the right one lit, no names`,
+    `📺 Show their answers on a multiple-choice clue: the A–D strip stays with "×N" on each (${shownCounts}), the right one lit, no names`,
   );
   await answersBox.getByRole('button', { name: '📺 With names' }).click();
   await stageStrip.locator('.choice.right .names').getByText('Player 2').waitFor();

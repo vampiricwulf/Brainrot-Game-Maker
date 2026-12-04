@@ -483,17 +483,17 @@
   const timerBar = $derived(timerOnBoard && layout.score ? layout.score : null);
   const boardDown = $derived(timerOnBoard && !layout.score ? Math.max(0, TIMER_BAND - layout.board.top) : 0);
   /**
-   * 📺 Show answers: the open ✍ clue's typed answers, grouped, in a strip along the foot of its answer (only what the
+   * 📺 Show their answers: the open ✍ clue's typed answers, grouped, in a strip along the foot of its answer (only what the
    * host put up, after the reveal: Play mirrors it to live.wall). It takes the choices' place there.
    */
   const wall = $derived(session.phase === 'clue' && session.revealed && !!info && !own && !introName && live.wall ? live.wall : null);
   const wallBox = $derived(wall && !wall.picks ? wallStrip(wall.rows.length + (wall.more ? 1 : 0)) : null);
-  /** 📺 Show answers on a clue with multiple choices: how many picked each (and who), on the strip of choices. */
+  /** 📺 Show their answers on a clue with multiple choices: how many picked each (and who), on the strip of choices. */
   const picks = $derived(session.phase === 'clue' ? wall?.picks : undefined);
   /**
    * A ✍ clue's (or a typed Final's) multiple choices, in a strip under the question from its first slide (the phones
    * get them as it opens: never before viewers do), with or without phone buzzers. With the answer it stays only while
-   * one is marked ✔ Right, that one lit (`right`), or while 📺 Show answers is up (`picks`: how many picked each, and with
+   * one is marked ✔ Right, that one lit (`right`), or while 📺 Show their answers is up (`picks`: how many picked each, and with
    * names on who). Never who picked what otherwise.
    */
   const strip = $derived.by((): { key: string; list: UsableChoice[]; right?: string; cols: number; h: number } | null => {
@@ -1246,7 +1246,7 @@
         <div class="choice" class:right={strip.right === c.id} class:dim={!!strip.right && strip.right !== c.id} data-choice-pick={got ? got.count : undefined}>
           <span class="letter" style:background={chipBg} style:color={chipInk}>{strip.right === c.id ? '✔' : letter(i)}</span>
           {#if got}
-            <!-- 📺 Show answers: how many picked it ("×2"), and with names on, who (never who on a team). -->
+            <!-- 📺 Show their answers: how many picked it ("×2"), and with names on, who (never who on a team). -->
             <span class="said">
               <span
                 class="words"
@@ -1270,7 +1270,7 @@
       {/each}
     </div>
   {:else if wall && wallBox}
-    <!-- 📺 Show answers: what the players typed, grouped ("Doge ×2"), most written first, ✔ / ✘ once judged; names only
+    <!-- 📺 Show their answers: what the players typed, grouped ("Doge ×2"), most written first, ✔ / ✘ once judged; names only
          when the host chose them (the players' or teams', never who on a team typed it). -->
     <div class="choices wall" data-answer-wall style:--cols={wallBox.cols} style:height="{wallBox.h - 40}px" in:fade={{ duration: 300 }}>
       {#each wall.rows as r, i (i)}
@@ -1783,7 +1783,7 @@
   .choice.dim {
     opacity: 0.4;
   }
-  /* 📺 Show answers' boxes: the words (and "×2") big, the names small under them, ✔ / ✘ in front once judged. */
+  /* 📺 Show their answers' boxes: the words (and "×2") big, the names small under them, ✔ / ✘ in front once judged. */
   .wall .choice.wrong {
     background: #c53030;
     border-color: #fff;

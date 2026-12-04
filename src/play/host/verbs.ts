@@ -50,8 +50,8 @@ export const FLOW = {
   showQuestion: { label: 'Show question ▶', title: 'The question goes on screen', anyway: 'Show question anyway' },
   // (The Final's answer is 👁 Reveal answer too, as on a clue: one name.)
   startReveals: (noun: string): FlowVerb => ({ label: `Start ${noun} reveals ▶`, title: 'The reveals start' }),
-  showAnswer: { label: 'Show answer ▶', title: 'Their answer goes on screen' },
-  showWager: { label: 'Show wager ▶', title: 'Their wager goes on screen' },
+  showAnswer: { label: 'Show their answer ▶', title: 'Their answer goes on screen' },
+  showWager: { label: 'Show their wager ▶', title: 'Their wager goes on screen' },
   nextPlayer: (noun: string): FlowVerb => ({ label: `Next ${noun} ▶`, title: `The next ${noun} in the reveals` }),
   backToResults: { label: '↩ Back to results', title: 'Back to the results', anyway: '↩ Back to results, still tied' },
   nextTurn: { label: 'Next turn ▶', title: 'The next player’s turn', anyway: 'Next turn anyway' },

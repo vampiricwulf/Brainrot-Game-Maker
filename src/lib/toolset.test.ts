@@ -1155,7 +1155,7 @@ describe('Forge Phase 1: the answers wall and game counters in the steps', () =>
     return { game, session: newSession(game) };
   }
 
-  it('📺 Show answers is one step: Undo takes the wall down, Redo puts it back', () => {
+  it('📺 Show their answers is one step: Undo takes the wall down, Redo puts it back', () => {
     const { game, session } = show();
     logged(session, 'Answers on stage', () => (session.answerWall = { clue: 'c1', names: true }), game);
     expect(session.answerWall).toEqual({ clue: 'c1', names: true });

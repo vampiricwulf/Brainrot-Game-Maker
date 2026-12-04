@@ -89,6 +89,10 @@ export const RENAMED: [string, string][] = [
   ['↔ Both ways', '⇄ Both ways'],
   ['★ Make it the main look', '⇄ Make it the main look'],
   ['📍 Move <name> here', '⇄ Move <name> here'],
+  // (The Final’s reveals and a ✍ clue’s answers say whose.)
+  ['Show their answer ▶', 'Show answer ▶'],
+  ['Show their wager ▶', 'Show wager ▶'],
+  ['📺 Show their answers', '📺 Show answers'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

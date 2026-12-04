@@ -692,7 +692,7 @@ try {
     'the reveal rows: Player 1’s typed answer on one line (two windows: in sight), Player 2 “no typed answer”',
   );
   await rev('Player 1').locator('button.name').click();
-  await mainButton(host).filter({ hasText: 'Show answer ▶' }).waitFor();
+  await mainButton(host).filter({ hasText: 'Show their answer ▶' }).waitFor();
   await host.keyboard.press('n');
   await aud.locator('.spot-answer', { hasText: 'Fleming' }).waitFor();
   assert((await aud.locator('.spot-wager').innerText()).includes('???'), 'N on Player 1: her answer goes on the audience window, her wager not yet');
@@ -746,15 +746,15 @@ try {
     () => document.querySelector('.spot')?.getBoundingClientRect().bottom <= document.querySelector('.score-area')?.getBoundingClientRect().top,
   );
   assert(true, 'the spotlight card, answer line and all, fits above the scores');
-  // Player 2 sent no answer: N spotlights him, and the blue button is Show wager ▶. His row's own Show wager stays (the
+  // Player 2 sent no answer: N spotlights him, and the blue button is Show their wager ▶. His row's own Show wager stays (the
   // rows with an answer keep theirs while the blue button shows the answer: his was left with no button at all) and
   // does what the blue button does.
   await host.keyboard.press('n');
   await aud.locator('.spot-name', { hasText: 'Player 2' }).waitFor();
   const hisShow = rev('Player 2').getByRole('button', { name: 'Show wager: Player 2' });
   assert(
-    (await flowIs(host, 'Show wager ▶')) && (await hisShow.isVisible()) && (await hisShow.isEnabled()),
-    'Player 2 spotlit, no typed answer: the blue button is Show wager ▶, and his row keeps its own Show wager',
+    (await flowIs(host, 'Show their wager ▶')) && (await hisShow.isVisible()) && (await hisShow.isEnabled()),
+    'Player 2 spotlit, no typed answer: the blue button is Show their wager ▶, and his row keeps its own Show wager',
   );
   await hisShow.click();
   await aud.locator('.spot-wager', { hasText: '$2,000' }).waitFor();
@@ -1079,11 +1079,11 @@ try {
   // blue) ring ✘ Wrong; the blue button is 🏆 Results ▶ (theirs is the last verdict), nothing in it ✔ or ✘. Its
   // Show answer was empty while the blue button did it.
   await host2.keyboard.press('n');
-  await mainButton(host2).filter({ hasText: 'Show answer ▶' }).waitFor();
+  await mainButton(host2).filter({ hasText: 'Show their answer ▶' }).waitFor();
   const rev2 = finalControlsIn(host2).locator('.pl', { hasText: 'Player 2' });
   assert(
     await rev2.locator('button[aria-label="Show answer: Player 2"]').evaluate((b) => getComputedStyle(b).visibility === 'hidden'),
-    'the spotlit row’s Show answer is empty while the blue button is Show answer ▶',
+    'the spotlit row’s Show answer is empty while the blue button is Show their answer ▶',
   );
   await host2.keyboard.press('n');
   await rev2.locator('[data-pick-hint]', { hasText: '✘ not B' }).waitFor();

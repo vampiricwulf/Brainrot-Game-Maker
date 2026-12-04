@@ -253,7 +253,7 @@ export interface Live {
    */
   guesses?: { of: string[]; in: string[] };
   /**
-   * 📺 Show answers, after the reveal: the open ✍ clue's typed answers grouped, as Session.answerWall has them up (Play
+   * 📺 Show their answers, after the reveal: the open ✍ clue's typed answers grouped, as Session.answerWall has them up (Play
    * mirrors answerwall.ts answerWall here: the audience window doesn't get the answers themselves). Only the words, how
    * many wrote each, the host's ✔ / ✘ and, with names on, the players' (teams') names: never who on a team typed it. A
    * clue with multiple choices: how many picked each (`picks`, and who with names on), for the A–F strip.

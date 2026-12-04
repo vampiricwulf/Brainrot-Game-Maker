@@ -3,7 +3,7 @@
   the question, the answer and a one-by-one reveal (a typed answer, a multiple choice's pick by its letter and whether
   it's the one marked ✔ Right); and its own 🤫 cards (TileCards), from the wagers to the last reveal (below the panel's
   foot, 🤫 N cards ↓ in the step's row goes to them). The blue button is the Final's next step (goon.ts: Show question ▶,
-  👁 Reveal answer, Show answer ▶, Next player ▶, 🏆 Results ▶): this box has the rest, the verdicts in the rows.
+  👁 Reveal answer, Show their answer ▶, Next player ▶, 🏆 Results ▶): this box has the rest, the verdicts in the rows.
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte';
@@ -462,7 +462,7 @@
   const blueDoes = $derived(session.finalStep === 'reveal' ? finalRevealNow(session) : null);
   const blueFinishes = $derived(blueDoes?.at === 'judge' && !!blueDoes.last);
   /**
-   * The spotlit row's Show wager left empty while the blue button is Show wager ▶: only in a Final without typed answers.
+   * The spotlit row's Show wager left empty while the blue button is Show their wager ▶: only in a Final without typed answers.
    * With them, the blue button only gets to Show wager for one who sent none (the others go answer, then verdict), so
    * theirs was the one row left with no button to show anything, and hosts took it for gone: it stays, doing what the
    * blue button does.

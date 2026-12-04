@@ -66,7 +66,7 @@ describe('a slide between a top band and a multiple choice strip (slideFit)', ()
   });
 });
 
-describe('📺 Show answers: the wall along the foot of the answer (wallStrip)', () => {
+describe('📺 Show their answers: the wall along the foot of the answer (wallStrip)', () => {
   it('up to 4 boxes on a row, two rows at most, and the room it takes from the slide', () => {
     expect(wallStrip(1)).toEqual({ cols: 1, h: 120 + 40 });
     expect(wallStrip(4)).toEqual({ cols: 4, h: 120 + 40 });

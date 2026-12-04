@@ -1185,7 +1185,7 @@ async function viewers() {
   const wrongs = await host.getByRole('button', { name: '✘ Wrong' }).count();
   for (let k = 0; k < wrongs; k++) {
     const main = hostPanelIn(host).locator('[data-next]');
-    if (/Show wager/.test(await main.innerText())) await main.click();
+    if (/Show their wager/.test(await main.innerText())) await main.click();
     await host.getByRole('button', { name: '✘ Wrong' }).nth(k).click();
     if (/Next player/.test(await main.innerText())) await main.click();
   }

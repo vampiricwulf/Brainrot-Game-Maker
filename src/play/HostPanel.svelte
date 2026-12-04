@@ -323,7 +323,7 @@
     onanswerjudge?: (playerId: string, sign: 1 | -1) => void;
     /** ✔ Judge all on a multiple-choice ✍ clue (once its answers are locked). */
     onanswerjudgeall?: () => void;
-    /** 📺 Show answers on a ✍ clue, after the reveal (names: with who wrote each); null takes them off the stage. */
+    /** 📺 Show their answers on a ✍ clue, after the reveal (names: with who wrote each); null takes them off the stage. */
     onanswerwall?: (names: boolean | null) => void;
     onbackfromend: () => void;
     onrematch: () => void;

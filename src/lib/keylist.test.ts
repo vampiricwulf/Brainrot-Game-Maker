@@ -91,6 +91,9 @@ describe('the keys filter', () => {
       '± Other points',
       '± Also give points',
       'tokens & stats',
+      'Show answer ▶',
+      'Show wager ▶',
+      '📺 Show answers',
     ];
     expect(rows.filter((r) => old.some((o) => r.includes(o)))).toEqual([]);
   });
@@ -209,7 +212,7 @@ describe('the game’s keys: the blue button and the check', () => {
     expect(row('Right-click a game token’s plate')).toContain('− 1, ＋ 1, ✎ Set…');
     expect(row('Right-click a game token’s plate')).toContain('Hide from the plates');
     expect(row('🛒 Shop… on the tools row')).toContain('🛒 Shop for them');
-    expect(row('📺 Show answers on a ✍ clue')).toContain('📺 With names');
+    expect(row('📺 Show their answers on a ✍ clue')).toContain('📺 With names');
     expect(row('1–9, then Enter, on a partner clue each for themselves')).toBeTruthy();
   });
 

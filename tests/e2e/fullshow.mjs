@@ -591,7 +591,7 @@ async function show(how) {
       await key('Enter', i < NAMES.length - 1 ? 'the next wager box' : 'the question', i < NAMES.length - 1 ? null : mainIs('👁 Reveal answer'));
     }
     await key('r', 'the answer', mainIs('Start player reveals ▶'));
-    await key('n', 'the reveals', mainIs('Show wager ▶'));
+    await key('n', 'the reveals', mainIs('Show their wager ▶'));
   } else {
     await stageClick('the wagers', wagerScreen);
     for (const p of NAMES) {
@@ -618,7 +618,7 @@ async function show(how) {
     await reach('the check ready', async () => (await goOnCheck(host, { ready: true }).count()) === 1);
     await click(anyway(host), '👁 Reveal anyway: the answer', mainIs('Start player reveals ▶'));
     await host.evaluate(() => (window.__goonSeen = 0));
-    await stageClick('the reveals', mainIs('Show wager ▶'));
+    await stageClick('the reveals', mainIs('Show their wager ▶'));
   }
   // (Their wager up: their verdict due, ✔ Right / ✘ Wrong in their row only; the blue button is what follows it.)
   const spotRow = finalControlsIn(host).locator('.pl.cur');
@@ -629,14 +629,14 @@ async function show(how) {
     const last = i === NAMES.length - 1;
     const judging = async () => (await due()) && (await mainIs(last ? '🏆 Results ▶' : 'Next player ▶')());
     if (byKeys) await key('n', 'their wager', judging);
-    else await main('Show wager ▶', 'their wager', judging);
+    else await main('Show their wager ▶', 'their wager', judging);
     const who = (await finalControlsIn(host).locator('.pl.cur .name').innerText()).trim();
     const next = async () => (await spotRow.locator('[aria-pressed="true"]').count()) === 1 && (await mainIs(last ? '🏆 Results ▶' : 'Next player ▶')());
     if (byKeys) await key(who === lead ? 'x' : 'c', `${who} judged`, next);
     else await click(spotRow.locator(who === lead ? 'button.bad' : 'button.good'), `${who} judged`, next);
     if (last) break;
-    if (byKeys) await key('n', 'the next player', mainIs('Show wager ▶'));
-    else await main('Next player ▶', 'the next player', mainIs('Show wager ▶'));
+    if (byKeys) await key('n', 'the next player', mainIs('Show their wager ▶'));
+    else await main('Next player ▶', 'the next player', mainIs('Show their wager ▶'));
   }
   const armed = async () => (await finalControlsIn(host).locator('.armed').count()) > 0;
   const over = statusHas('Game over');

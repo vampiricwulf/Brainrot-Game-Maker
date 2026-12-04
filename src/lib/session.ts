@@ -576,7 +576,7 @@ export function openClue(session: Session, ref: ClueRef, game?: Game): void {
   session.currentClue = ref;
   delete session.slide;
   session.revealed = false;
-  // (📺 Show answers is for one clue's answer: a new clue starts without it.)
+  // (📺 Show their answers is for one clue's answer: a new clue starts without it.)
   delete session.answerWall;
   session.phase = 'clue';
   const clue = game && getClue(game, ref)?.clue;

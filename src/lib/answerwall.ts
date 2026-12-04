@@ -1,4 +1,4 @@
-// 📺 Show answers after the reveal (decision 20): the players' typed answers to the open clue, grouped, for the stage;
+// 📺 Show their answers after the reveal (decision 20): the players' typed answers to the open clue, grouped, for the stage;
 // on a clue with multiple choices, how many picked each (the A–F strip stays, with the counts). Pure: answerwall.test.ts.
 // Only what the host put up (Session.answerWall), only once the answer is revealed, and never who on a team typed it
 // (an answer's `by`): a name is the seat's (the player's or the team's).
@@ -33,7 +33,7 @@ export interface WallPick {
 }
 
 /**
- * What 📺 Show answers puts on the stage: the answers grouped (`rows`, `more` that didn't fit), or on a clue with
+ * What 📺 Show their answers puts on the stage: the answers grouped (`rows`, `more` that didn't fit), or on a clue with
  * multiple choices `picks` (by choice id, every choice there: 0 when nobody picked it) and no rows: answers that name no
  * choice aren't shown.
  */

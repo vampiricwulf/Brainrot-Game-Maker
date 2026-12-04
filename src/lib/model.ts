@@ -1390,7 +1390,7 @@ export interface Session {
   /** The clue most recently closed (and marked used), for "Reopen last tile". */
   lastClosed?: Id | null;
   /**
-   * 📺 Show answers after the reveal: the players' typed answers to clue `clue` on stage (`names`: with who wrote each).
+   * 📺 Show their answers after the reveal: the players' typed answers to clue `clue` on stage (`names`: with who wrote each).
    * Only the host's press sets it, as one step (an Undo takes it down); null or left out: no wall.
    */
   answerWall?: { clue: Id; names?: true } | null;

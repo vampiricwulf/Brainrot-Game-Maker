@@ -66,7 +66,7 @@
     /** ✔ Judge all (once the answers are locked, with a choice marked ✔ Right). */
     onjudgeall?: () => void;
     /**
-     * A ✍ clue: 📺 Show answers on the stage once the answer is up (names: with who wrote each), or, null, off it again.
+     * A ✍ clue: 📺 Show their answers on the stage once the answer is up (names: with who wrote each), or, null, off it again.
      * (Not the Final's: its answers go up one by one.)
      */
     onwall?: (names: boolean | null) => void;
@@ -140,7 +140,7 @@
           ? 'Waiting…'
           : 'No answer';
   const inMark = (id: string) => (answers[id] ? `✔${answers[id].auto ? ' ⏱️' : ''}` : open ? '…' : '—');
-  /** 📺 Show answers: what's on the stage now for this clue (none: null). */
+  /** 📺 Show their answers: what's on the stage now for this clue (none: null). */
   const wall = $derived(clueId && session.answerWall?.clue === clueId ? session.answerWall : null);
 </script>
 
@@ -155,7 +155,7 @@
     >
   </div>
   {#if onwall}
-    <!-- 📺 Show answers, once the answer is up (never before): its row keeps its room until then, so in one window the stage
+    <!-- 📺 Show their answers, once the answer is up (never before): its row keeps its room until then, so in one window the stage
          on stream doesn't move as it comes. -->
     <p class="wall-row" class:unseen={!session.revealed} aria-hidden={!session.revealed || undefined} inert={!session.revealed}>
       <button
@@ -166,7 +166,7 @@
         title={choices.length
           ? 'How many picked each choice, on the stage’s A–F (“×2”), the right one still lit: never who picked which. Press again to take them off. Ctrl+Z takes it back.'
           : 'The typed answers on the stage, grouped (“Doge ×2”), with ✔ / ✘ as you judge them: never who wrote which. Press again to take them off. Ctrl+Z takes it back.'}
-        >📺 Show answers</button
+        >📺 Show their answers</button
       >
       <button
         class="small"

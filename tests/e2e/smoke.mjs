@@ -1527,8 +1527,8 @@ assert(
 // The spotlit row's Show wager is the blue button's now: its slot is left empty (the other rows keep theirs, out of turn).
 const spotWager = finalControlsIn(page).locator('.pl.cur button[aria-label^="Show wager"]');
 assert(
-  (await flowIs(page, 'Show wager ▶')) && (await spotWager.evaluate((b) => getComputedStyle(b).visibility)) === 'hidden',
-  'the reveals: the blue button is Show wager ▶, and the spotlit row’s own Show wager is empty meanwhile',
+  (await flowIs(page, 'Show their wager ▶')) && (await spotWager.evaluate((b) => getComputedStyle(b).visibility)) === 'hidden',
+  'the reveals: the blue button is Show their wager ▶, and the spotlit row’s own Show wager is empty meanwhile',
 );
 await page.keyboard.press('n');
 await page.waitForFunction(() => document.querySelector('.spot-wager')?.textContent?.includes('Wagered'));

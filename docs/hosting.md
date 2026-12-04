@@ -326,7 +326,7 @@ one loses it.
 ### Everyone answers
 
 Everyone types an answer on their phone (or taps a multiple choice); only you see them. Judge each with ✔ / ✘, or
-**✔ Judge all**. Once the answer is up, **📺 Show answers** puts them on the stage for everyone, grouped ("Persian ×2")
+**✔ Judge all**. Once the answer is up, **📺 Show their answers** puts them on the stage for everyone, grouped ("Persian ×2")
 with your ✔ / ✘, and **📺 With names** says who wrote each. With multiple choices, the choices stay on the stage,
 each with how many picked it ("×2"), the right one lit. Press it again to take them off; `Ctrl+Z` takes it back
 too. They never show before the answer, and come off when you hide the answer or close the clue.
@@ -340,11 +340,11 @@ Final can say otherwise in its ⚖ This round's rules › **Players at 0 or less
 reads "sits out: this Final's rules"). Wagers go up to
 the player's score, or $2,000 if they have less, as on
 a Daily Double; **Ignore the limit** takes any wager for this Final. Then the blue button walks through it: **Show question ▶**,
-**👁 Reveal answer**, **Start player reveals ▶**, then for each player **Show wager ▶** and **Next player ▶**, and
+**👁 Reveal answer**, **Start player reveals ▶**, then for each player **Show their wager ▶** and **Next player ▶**, and
 finally **🏆 Results ▶** (or **Next: <round> ▶** when a round follows the Final). Judge each player with **✔ Right** (`Enter` or `C`) or **✘ Wrong** (`Shift+Enter` or `X`): right
 after their answer or wager goes up (or you spotlight them), `Enter` asks for a second press first. With answers typed on phones
-it goes **Show answer ▶**, then your ✔ Right or ✘ Wrong puts their wager and the verdict up together, then **Next
-player ▶** (there's no Show wager ▶ step).
+it goes **Show their answer ▶**, then your ✔ Right or ✘ Wrong puts their wager and the verdict up together, then **Next
+player ▶** (there's no Show their wager ▶ step).
 **Finish now…** ends early. In a single window, when the players' rows don't all fit, the tools row folds away during
 the reveals; **⋯ Tools** in the status line brings it back.
 
