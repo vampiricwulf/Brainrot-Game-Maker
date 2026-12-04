@@ -19,11 +19,11 @@ Press **▶ Play** to open the pre-game screen. Everything you set here is saved
   Start). In one window this screen is on stream, so 🔒 ones aren't listed there: set theirs in 💠 Tokens & stats ›
   🔒 Host-only starting values.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo changes on this screen.
-- Who picks first: once the board is up, the status line asks "★ Who picks first? 🏁 Roll for it · or ★ a player"
-  until someone is the picker (**🏁 Roll for it**, `O`, rolls for everyone; right-click a player › **★ Make the
-  picker**, or `P` then their number). After that it says who picks: "★ Maya picks · pick a tile" ("★ Maya picks (keeps
+- Who picks first: once the board is up, the status line asks "★ Who picks first? 🏁 Roll-off: who picks · or ★ a
+  player" until someone is the picker (**🏁 Roll-off: who picks**, `O`, rolls for everyone; right-click a player ›
+  **★ Make the picker**, click their plate, or `P` then their number). After that it says who picks: "★ Maya picks · pick a tile" ("★ Maya picks (keeps
   the pick)" with ⚖ Rules › Who picks next › The picker keeps the pick). The ★ words are a chip: click it to ★
-  another player, **⏭ Pass to** the next one (`Shift+P`, the last one wraps round to the first) or **🏁 Roll for it**;
+  another player, **★ Next seat picks** (`Shift+P`, the last one wraps round to the first) or **🏁 Roll-off: who picks**;
   it also says the rule. ⚖ Rules › **Who picks next** sets it for every board: whoever scores, the picker keeps
   it, in seat order (the first player picks first and the pick goes round the table after each clue, whoever got it),
   or whoever scores, else the next seat. A board can have its own, in the editor on its page under ⚖ This round's
@@ -163,7 +163,7 @@ A click on the stage does the blue button's step, or what the stage shows: spins
 Right-click (or `Shift+F10`, or a long press) for a menu.
 
 - **A player**, anywhere on the host screen: this moment's actions for them, then **★ Make the picker** (the picker's
-  has **⏭ Pass to** the next seat, `Shift+P`), **✎ Set the score…**, in a game with tokens or stats their sheet, tokens,
+  has **★ Next seat picks**, `Shift+P`; in a board game **🎲 Make it their turn**, `P` then their number), **✎ Set the score…**, in a game with tokens or stats their sheet, tokens,
   what they can spend, shop and **👥 Their sheet** (`I`, see [Tools](#tools)) and, last, **🗑 Remove player…**.
 - **A game's or an opponent's token** on its own score plate: **− 1**, **＋ 1**, **✎ Set…** and **Hide from the
   plates**.
@@ -367,7 +367,7 @@ they're already judged, their points change with it. `Ctrl+Z` undoes it.
 A tie for first isn't called a win on stream until you settle it in the tie box on the results screen:
 
 - **❓ Tiebreaker clue**: play a clue, then click the winner's 🏆 under **Who won?**
-- **🎲 Tiebreaker roll-off** (`O`): the roll-off's winner wins.
+- **🏁 Roll-off for the win** (`O`): the roll-off's winner wins.
 - **🏆 Declare co-winners**.
 
 If a score changes later into a new tie, the tie box opens again.
@@ -383,7 +383,8 @@ The tools row works at any time, in any round:
 - **🎲 Dice**
 - **🎡 Wheel**, including a built-in **Pick a player** wheel (**Pick a team** with phone buzzer teams). Several wheels can
   spin at once.
-- **🏁 Roll-off**: who goes first (each player rolls a die; the highest picks)
+- **🏁 Roll-off**: who's up (each player rolls a die): on a board the highest picks (🏁 Roll-off: who picks), in a
+  board game it's their turn (🏁 Roll-off: who goes first)
 - **📊 Scoreboard** (`S`, no button): on screen, or off it again, with **📋 Copy standings** for chat
 - **🏅 Rank** (`Shift+Q`): placement points, for a debate, a drawing or any task judged by ranking. The Rank row takes
   the Amount row's place (the stage keeps its size), headed with what you're ranking: the open clue, else the round.
@@ -489,7 +490,7 @@ server still says "You're answering!").
   passed (or missed it), it says **Everyone passed** and 👁 Reveal answer wears the ring (or ↺ Reset buzzers to let them
   all buzz again, after a hint, say), and a running countdown stops (`Ctrl+Z` brings it back). Every phone says **Everyone passed** too (a player can still take their pass back; ↺ Reset buzzers puts the phones back to BUZZ!). There's no Pass on ✍ clues, multiple choice, the Final, partner clues (unless 🤝 Make them normal clues is on tonight) or Daily Doubles, nor on a clue
   ticked **🚫 No Pass** in the editor.
-- Buzzes within 0.01 seconds are a tie: **🎲 Roll for it** (`O`), or pick a player yourself.
+- Buzzes within 0.01 seconds are a tie: **🏁 Roll-off: who answers** (`O`), or pick a player yourself.
 
 ### Teams
 
@@ -655,7 +656,10 @@ Each turn:
 3. Run the space's actions from the landing box.
 4. **Next turn ▶** (`N`), the blue button. It asks first if the turn isn't played yet.
 
-`Shift+N` goes back a turn. You can also:
+`Shift+N` goes back a turn. Who's up is whose turn it is (a board game has no picker): `P` then a number makes it
+that player's turn, `Shift+P` is **Next turn ▶** (as `N`), and `O` (or **🏁 Roll-off: who goes first** in the stage's
+right-click menu) rolls for it. The turn banner on the stage shows 🎲 for dice, 🎡 for a movement wheel and no sign for
+one space a turn. You can also:
 
 - Send players to any space with **📍 Send … to…**.
 - Change the turn order with **✎ Change** on the turn order line.

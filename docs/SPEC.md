@@ -855,12 +855,13 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    as the window, so the Start bar rests at the window's foot.
 3. Start. The board is shown. The host can immediately run a **roll-off** (§6.6) to decide who picks first, or
    set the current picker by hand. Until there is a picker (two or more players, no tile played yet in the round), the
-   status line asks "★ Who picks first? 🏁 Roll for it · or ★ a player" (🏁 Roll for it is a button: everyone rolls);
+   status line asks "★ Who picks first? 🏁 Roll-off: who picks · or ★ a player" (🏁 Roll-off: who picks is a button:
+   everyone rolls; a click on a plate ★s that player too);
    with one, it says who picks ("★ Maya picks · pick a tile (arrows + Enter)"). The ★ words are the **picker chip**: its
    menu lists the players (★ one to make them the picker, `P` then their number; the picker's own line, "★ Maya picks
-   now · ☆ Clear", clears the pick), **⏭ Pass to <next>** (`Shift+P`, in every policy; with nobody picking yet, **⏭ Start
-   with <first seat>**), **🏁 Roll for it** (`O`) and the rule as a note ("Rule: in seat order (this round)"). The picker's own
-   right-click menu has ⏭ Pass to <next> under ☆ Clear the picker too.
+   now · ☆ Clear", clears the pick), **★ Next seat picks (<next>)** (`Shift+P`, in every policy; with nobody picking
+   yet, **★ First seat picks (<first seat>)**), **🏁 Roll-off: who picks** (`O`) and the rule as a note ("Rule: in seat
+   order (this round)"). The picker's own right-click menu has ★ Next seat picks (<next>) under ☆ Clear the picker too.
    Who picks once a clue closes is the board round's own `picker`, else ⚖ Game rules' **Who picks next**
    (`settings.picker`), else `award` (src/lib/picker.ts `pickerPolicy`; a game-wide `seat` or `alternate` is for boards,
    other rounds go by whoever scores): `award`, a right answer takes the pick; `stay`, the picker keeps it; `seat`, ▦ Done ▶ board
@@ -869,11 +870,23 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    there, so no seat is skipped); `alternate`, a right answer takes
    it, and after a clue nobody got right the seat after whoever picked it. ↩ Put back and ✓ Mark as played never move
    it, and Ctrl+Z on the close gives it back. The status line says the rule: "Maya picks (in seat order: Sam next)",
-   "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ⏭
-   passes the pick on); a seat-order round never asks "Who picks first?" (with nobody picking, its chip says "★ Who
-   picks?" and its menu offers
-   ⏭ Start with the first seat). `Shift+P` (⏭ Next picker) passes the pick to the seat after the picker, the last wrapping round,
-   as one step (on a seat-order round's open tile it says the pick passes on as the tile closes).
+   "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ★
+   Next seat picks passes the pick on); a seat-order round never asks "Who picks first?" (with nobody picking, its chip
+   says "★ Who picks?" and its menu offers ★ First seat picks). `Shift+P` (★ Next seat picks) passes the pick to the seat
+   after the picker, the last wrapping round, as one step (on a seat-order round's open tile it says the pick passes on
+   as the tile closes; in a board game it is Next turn ▶, see Who's up below).
+
+   **Who's up** is the one player whose go it is now: on a board (and in every round that isn't a board game) the
+   picker (`Session.currentPickerId`, which can be nobody); in a board game whose turn it is (its round's
+   `BoardGameState.order[turn]`). It is a read (`src/lib/picker.ts` `upKind` / `whosUp`) and one set of verbs
+   (`src/play/whosup.ts` `makeUp` / `passUp` / `rollUp`), never a third field: the two stores stay apart. `P` then a
+   number makes that player up (★ the picker; 🎲 their turn, under a board game's title card it waits as ▶ Move does);
+   `Shift+P` passes it on (★ Next seat picks; in a board game Next turn ▶ through its check, only while the blue button
+   is Next turn ▶, else it says where `N` goes); `O` rolls for it (🏁 Roll-off: who picks / who goes first, the winner
+   up). A button's Who "Whoever's up (★ picker, 🎲 turn)" (stored as `'picker'`), a wheel's score card with nobody
+   tagged, a shop's buyer, the plates' glow (the ▭ Scores window too) and the phones' "Your pick!" / "Your turn!" read
+   it. A right answer never moves the picker in a board-game round (`awardMovesPicker`), and no board-game verb writes
+   it, so a hidden pick never carries into the next board round.
 
 ### 6.2 Display modes (toggleable live)
 The mode isn't saved with the game: it's dual while the audience window is open.
@@ -1144,9 +1157,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   slide's media, as anywhere), `N` and `Enter` saying what to click (`Enter` with players picked gives them the points)
   ("Last slide: click Next: Final Jeopardy! ▶ to go on"), and in an RPG round `N` says where its ▶ is; the Final keeps `N`
   twice (everyone judged, or nobody playing it). The end screen has none: a tie
-  for first is settled in its tie box (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🏆 Declare co-winners), and `N`
+  for first is settled in its tie box (❓ Tiebreaker clue, 🏁 Roll-off for the win `O`, 🏆 Declare co-winners), and `N`
   there says so and flashes it. ✔ Right / ＋ Give is green, never blue; 🔔 Open the buzzers (`U`) and a tie's
-  🎲 Roll for it (`O`) are in the buzzers' row, a partner clue's 🎡 Spin for a partner (`W`) and 📤 Send and start
+  🏁 Roll-off: who answers (`O`) are in the buzzers' row, a partner clue's 🎡 Spin for a partner (`W`) and 📤 Send and start
   (`Enter`) in its 🤝 box, a wheel's 🎡 Spin! (`W`) or dice's 🎲 Roll! (`D`) in the tool's box, and a board game's roll and move
   in its turn box: one slot, 🎲 Roll (`D`), then ▶ Move Ann: 3 (`Enter`) in the same place once there's a count (greyed
   while the dice roll and at a fork), the Steps box and ⤺ Move back beside it, under a first line saying what to do (“Ann's
@@ -1257,7 +1270,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   the Final's wagers' Plays / Sits out this Final and ✎ Set wager… (the keys in their wager box, which in one window
   keeps a phone's amount hidden), its reveals' 🔦 Spotlight, Show answer, Show wager, ✔ Right `C`, ✘ Wrong `X`; the same
   list for every player in a moment, one that doesn't fit them greyed with why, so the next group starts at the same
-  depth; (2) a line, Select · ★ Make the picker · ✎ Set the score…; (3) in an RPG or board game round, or any round of
+  depth; (2) a line, Select · ★ Make the picker (the picker's: ★ Next seat picks (<next>), `Shift+P`) · ✎ Set the
+  score… (a board game's: 🎲 Make it their turn, `P` then their number, with the round's extras); (3) in an RPG or board game round, or any round of
   a game with tokens or stats (Forge Phase 1, tokens): 📺 Show their sheet (`Shift+I`: the selected player's), each of
   their tokens on one line with − 1, ＋ 1 and ✎ Set… (hostops.ts `counterVerbs`, one step each; ✎ Set… asks in the
   panel's strip; a token held like a thing, a Potion or a Helmet, only while they hold some), ▶ Spend 1 (▶ Use for kept
@@ -1286,12 +1300,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   box's item for one of the moment's actions takes its place (its words and greyed state are the box's). Within a
   moment an item that can't be used is greyed, never left out. Moments: a round's intro (Skip intro); the board (its
   Next: <round> ▶ once played out, the blue button's); a clue (◀ Slide, 👁 Reveal answer `R`, 🔔 Open the buzzers, ⏱ the
-  countdown; a buzzer tie's 🎲 Roll for it first); a Daily Double (who picked it); a 🤝 partner clue (who picked it; the
+  countdown; a buzzer tie's 🏁 Roll-off: who answers first); a Daily Double (who picked it); a 🤝 partner clue (who picked it; the
   wheel, each partner by their number, ⇄ Swap; then the cards' step, ✔ Got it / ✘ Missed and the clue's); a wheel,
   dice, pop-up, the scores or a shop (the spin or roll, ✎ Edit wheel, ＋ Spin another wheel too…); the Final (its slide
   before, 👁 Reveal answer `R`, the reveals' player before, ✔ Right `C` / ✘ Wrong `X`, finishing early); the tiebreaker;
-  a tie at the end (❓ Tiebreaker clue, 🎲 Tiebreaker roll-off `O`, 🏆 Declare co-winners, then the end screen's
-  buttons); a board game's turn (🎲 Roll `D`, ▶ Move `Enter`, ◀ Previous turn, ✎ Edit board `E`); an RPG round (▭ Select
+  a tie at the end (❓ Tiebreaker clue, 🏁 Roll-off for the win `O`, 🏆 Declare co-winners, then the end screen's
+  buttons); a board game's turn (🎲 Roll `D`, ▶ Move `Enter`, ◀ Previous turn, ✎ Edit board `E`, 🔀 Shuffle the turn order,
+  🏁 Roll-off: who goes first `O`); an RPG round (▭ Select
   in a box `Alt+drag`, Select everything here, 🔤 Text here…, 🗺 Full map `J`, the map for viewers `V`, 🤝 Regroup `G`). While the check is open, a right-click on the stage
   doesn't open it: the check flashes, as a click does. In one window (on stream) it shows only words the panel shows:
   names and steps, never a card's words, a part, a wager or a typed answer, and ↶ Undo / ↷ Redo without their steps' names. A
@@ -1476,7 +1491,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   masked secret's menu has none of its card's buttons. Steps about an authored secret object (`nameSecret`) keep a
   quiet text, “a hidden object” (objectSay: its card's buttons, rename, class, Lock, NPC stats, Reveal, Go through).
   **🛒 Shop…** on the tools row (a game with shops, in every round) puts a shop on the stage, for the selected
-  player, else the round's own (the RPG party's first, the board game's turn), else the picker, else the first (shopops `openShop`,
+  player, else the round's own (the RPG party's first, the board game's turn), else who's up (the picker), else the first (shopops `openShop`,
   `defaultBuyer`). On a board the shop stops above the score bar's band (ToolOverlay `band`, as the Final's wagers do):
   the plates stay in sight, the buyer's lit, and when their plate already shows what they pay with (the score, or that
   token on their plate) the shop says "Ann is shopping" in place of "Ann has 🎟 3". RPG and board game rounds keep
@@ -1874,12 +1889,14 @@ there.
   (smaller still where that many rows wouldn't fit). A die says what it is ("d6", under its number) only when the roll
   mixes kinds of dice.
   It is usable anytime, for anything (who goes first, how many seconds, punishment severity...).
-- **Roll-off ("who goes first")**: one click rolls one die per player, each die in that player's color, all
+- **Roll-off (🏁 Roll-off: who picks on a board, who goes first elsewhere)**: one click rolls one die per player, each die in that player's color, all
   animating together on the full-screen overlay. The result is a ranked list. If players tie for the top spot, only
   the tied players re-roll automatically until there is a single winner. The die size comes from
   `settings.rollOffDie` (d20 default) and can be changed in the dialog. The host can include or exclude players
   before rolling (e.g. only the tied players at Final, or a tiebreaker between two). The roll-off is written to the roll log.
-  - **Result**: the winner becomes the **current picker**.
+  - **Result**: the winner is **who's up** (§6.1): the current picker on a board, whose turn it is in a board game. A
+    buzzer tie's roll (🏁 Roll-off: who answers) sets who answers in roll order; a tie for first at the end (🏁 Roll-off
+    for the win) settles who wins.
 - **🏅 Rank** (`Shift+Q`, or 🏅 Rank on the tools row, shown as 🏅 alone with a mouse up to 1520px wide, on every screen; not in a Final, at the end, on a Daily Double's splash or before
   a round starts): the Rank
   row takes the Amount row's place (or the folded ± Points…'s), one line at its height, so the stage keeps its
@@ -1903,8 +1920,8 @@ there.
   label ("Card 2" for a numbered one); covered again, its row closes. The check before going on (`slide`, `nextround`,
   `done`) asks about each uncovered ranked cover on stage with no ranking counted: "Scenario 4 uncovered, no placements
   given", with 🏅 Rank Scenario 4.
-- **Current picker marker**: the score bar highlights the player who picks the next clue (a glowing outline or arrow in
-  their color). The host can move it anytime by clicking a player's name plate, or with `P` then the player's number. Optional
+- **Current picker marker**: the score bar highlights who's up (§6.1): the player who picks the next clue, in a board
+  game whose turn it is (a glowing outline or arrow in their color). The host can move it anytime by clicking a player's name plate, or with `P` then the player's number. Optional
   setting: after an award, move the marker automatically to the player who was awarded (TV-style control of the board).
   The marker is display-only and never blocks the host from picking any tile.
 - **Wheel**: any saved preset, or a quick ad-hoc wheel from a text list. Weighted random.
@@ -2022,10 +2039,10 @@ moves something adds its line there. The main keys:
 | `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: phones say "Paused", no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId) |
 | `Q` | Uncover the next covered item on stage, in the order of their cards |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
-| `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🎲 Roll for it, never asking) · `S` scoreboard overlay | Tools |
+| `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` scoreboard overlay | Tools |
 | `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does) |
-| `P`, then `1`–`9` | Set current picker to player N |
-| `Shift+P` | Next picker: the seat after the picker (the last wraps round to the first) |
+| `P`, then `1`–`9` | Player N is up: the current picker, or in a board game their turn |
+| `Shift+P` | ★ Next seat picks: the seat after the picker (the last wraps round to the first); in a board game Next turn ▶ |
 | `Shift+Q` | 🏅 Rank (§6.6): then `1`–`9` place players best first, `=` ties, `Backspace` takes the last off, `Enter` gives the points as one step, `Esc` closes |
 | `Ctrl+Z` / `Ctrl+Shift+Z` (`Ctrl+Y`) | Undo / redo (scores, moves, tiles, the Final…). On a clue with nothing in it to undo yet, `Ctrl+Z` for a step from before it asks first ("Undo Sports $1,000 marked as played (from before this clue)? Ctrl+Z again") |
 | `A` / `Shift+A` | Open or focus the audience window / the scores-only window |
@@ -2304,7 +2321,7 @@ checked by Vitest; **manual** = not automated yet.
 | Mechanics | Daily Doubles, negative scores/deductions, Final wagers, timers |
 | Wager cap | Daily Doubles and the Final: max(score, the game's wager floor, $2,000 unless ⚖ Game rules says otherwise), held by default; the host can tick Ignore the limit |
 | Wheel/dice results | General-purpose outcomes (punishments, dares, prompts, numbers) with optional details/media/timer. Score actions are a rare, optional extra, always host-confirmed. |
-| 🏁 Roll-off (who goes first) | One-click roll-off (a die per player, in their color; ties re-roll). The winner becomes the current picker. |
+| 🏁 Roll-off (who picks / who goes first) | One-click roll-off (a die per player, in their color; ties re-roll). The winner is who's up: the current picker, or a board game's turn. |
 | Punishment tracking | Roll log only (optional player tag). No on-stream tally or active-effect badges. |
 | Wheel/dice placement | Full-screen overlay on the audience view |
 | Score bar | Name + color only (a player's picture is their RPG avatar, not on the plate) |

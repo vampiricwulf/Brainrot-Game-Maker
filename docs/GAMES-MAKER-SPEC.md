@@ -809,7 +809,7 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
 
 - **Board:** a slide with **spaces** placed on it. Each space is a classed object with an index, and the spaces are
   linked in a loop or a path. Paths can fork, and forks ask the host which way to go.
-- **Turns:** a turn order (roll-off or set by hand). On a turn, the active player spins a movement wheel or rolls
+- **Turns:** a turn order (roll-off or set by hand: a click on a name, or `P` then their number; `Shift+P` is Next turn ▶). On a turn, the active player spins a movement wheel or rolls
   dice, and their avatar steps along the spaces. The move animates, and the host confirms or edits the count first.
 - **Spaces:** each carries actions. Examples: Start gives +2 gold when passed, a Goblin space costs 1 gold or a Bad
   Wheel spin, and a Shop space opens a shop. "When passed" and "when landed on" are separate action lists.
@@ -932,8 +932,8 @@ Everything the host can do without prep:
 | Tab / Shift+Tab | Next/previous party (focus) |
 | I | Open the selected player's sheet |
 | O | Open the shop for the current screen (roll-off moves to Shift+O in RPG rounds) |
-| P then 1–9 | Make player N the picker (as today) |
-| Shift+P | Next picker: the seat after the picker (⏭ Pass to, in the board's ★ picker chip menu) |
+| P then 1–9 | Make player N the picker (as today; in a board game, their turn) |
+| Shift+P | ★ Next seat picks: the seat after the picker (in the board's ★ picker chip menu; in a board game, Next turn ▶) |
 | Shift+Q | 🏅 Rank: place players best first (1–9, = ties), Enter gives the placement points as one step |
 | 1–9 | Select players (as today) |
 | Enter / Shift+Enter | Award/deduct score (as today) |
