@@ -814,7 +814,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    labelled "The new code"; the code typed there joins afresh: the name the browser saved is kept), "The host closed
    this room" before that (phone/lines.ts endedNotice). A room made again mid-game (Start a new room, after one was
    lost or closed): the host panel's 📱 chip says how many phones of the last room aren't in it yet ("📱 0/3 · 2 not
-   back"), and its list names them, with **📺 Show the new code**: ⬛ Cover goes up with the new room's code and link
+   back"), and its list names them, with **📺 Show the new code**: ⬛ Be right back goes up with the new room's code and link
    on it ("📱 The new code: BCDF", even with the join code hidden from the stream; Live.coverCode), the game waiting
    under it as under any cover. It comes down with `Esc`, `K`, or by itself once every one of those phones is back
    (src/play/host/phoneaway.svelte.ts); over a cover the host put up first (`K`), only the code comes off. In one
@@ -1072,14 +1072,15 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   situation's box is open, a 🤝 partner clue's, a Daily Double's wager, a tile's own 🎡 / 🎲 or the Final's, the tools
   row is drawn in the ghost look, `.quiettools`, its words, edges and places as they are, so the box is what the eye
   finds), then a fixed
-  bar in groups by purpose (Undo, Redo · Log, Players, Rules · Cover, Hide · Sound, Audience, ▭ Scores window, ● while
+  bar in groups by purpose (Undo, Redo · Log, Players, Rules · ⬛ Be right back (▶ Back on while it's up, its tooltip quoting the card's words), Hide · Sound, Audience, ▭ Scores window, ● while
   open · ❔ Help, Exit; 📜 Log shows pressed while the Log is open, which with an audience window sits beside the host's
   stage preview and info, taking its room from them, so the host panel under them keeps its full width; with a mouse ▭ Scores window as ▭ up to 1340 px wide, ❔ Help as its sign only up to 1040 px, and under about
-  940 px the others too, so it stays one line (their tooltips say what they are); a touch screen with no mouse shows no
-  tooltips, so there ▭ Scores window, 📺 Audience and 🙈 Hide keep their words at every width, and the rest theirs from
+  940 px the others too (⬛ Be right back as ⬛), so it stays one line (their tooltips say what they are); a touch screen with no mouse shows no
+  tooltips, so there ▭ Scores window, 📺 Audience, ⬛ Be right back (its `K` left off: a touch screen has no keys) and 🙈
+  Hide keep their words at every width, and the rest theirs from
   1100 px wide (one line, its buttons a little smaller up to 1340 px), under that as their signs, 4 px apart (one line
-  from about 760 px wide, 780 with ▶ Uncover), on a phone held upright wrapping button by button, its rows 2 px apart
-  (three rows from 320 to 390 px wide, as tall as its two or three were, so the moment's box keeps its room), and on
+  from about 810 px wide, two under that), on a phone held upright wrapping button by button, its rows 2 px apart
+  (three rows from 320 to 390 px wide, ⬛ Be right back as its sign up to 340 px, so the moment's box keeps its room), and on
   a phone on its side (up to 500 px tall) all signs: under the stage on one line, in the column beside it (above)
   wrapping button by button;
   likewise the tools row's 🤫 Send a card… and 🎭 Deal… keep their words on a touch screen (as signs
@@ -1087,7 +1088,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   upright up to 800 px tall (360×740), a tablet on its side shorter than 768 px up to 1240 px wide (1024×700, the panel
   at its shortest; there the row stays one line) or a phone on its side, where their words would take the row a line
   more out of that room; beside the stage a grid: Undo Redo and the lists, then Sound, Audience
-  and Scores window across both columns, then Cover Hide and Help Exit, every word kept). On a short window the round's own
+  and Scores window across both columns, then Be right back Hide and Help Exit, every word kept but ⬛'s `K`, which its tooltip says). On a short window the round's own
   box keeps a few rows in sight (the panel scrolls), a roll's box above it too. **A clue's flow row** (the row level with
   the main button: the Amount row, or the folded one with ± Other points…) keeps fixed places: ↩ Put back (keep tile)
   at its far left (on a Daily Double's splash it leads the ⭐ box's Wager row, the box filling the row's room; on
@@ -1238,7 +1239,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   left, as the blue button does; none where there's no blue button), the moment's own actions with their keys, the
   box's own items, the ways out (▦ Done ▶ board before the answer, a skip that asks first as the clue row's does; ↩ Put
   back (keep tile); a question pop-up's ✕ Close before its answer; a shop's 🚪 Leave shop), then ↶ Undo `Ctrl+Z` and ⬛
-  Cover the screen `K`. Each step shows once: an item with the blue button's words is that step, and is left out
+  Be right back `K` (▶ Back on while it's up). Each step shows once: an item with the blue button's words is that step, and is left out
   (stagemenu.ts `stageMenuOf`), so 👁 Reveal answer `R` shows only while the blue button is still on a slide, and no
   box offers the blue button's step (Show question ▶, Next ▶, a tool's Close). The play screen builds it from the steps
   its keys do (dKey, wKey, clockKey, partnerSpin…), so it works with the controls hidden; while the panel is up, each
@@ -1256,13 +1257,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   in a box `Alt+drag`, Select everything here, 🔤 Text here…, 🗺 Full map `J`, the map for viewers `V`, 🤝 Regroup `G`). While the check is open, a right-click on the stage
   doesn't open it: the check flashes, as a click does. In one window (on stream) it shows only words the panel shows:
   names and steps, never a card's words, a part, a wager or a typed answer, and ↶ Undo without its step's name. A
-  tile's menu shows its keys too (▶ Open `Enter`, ⬛ Cover the screen `K`). After the ways out, a group of the stage's
+  tile's menu shows its keys too (▶ Open `Enter`, ⬛ Be right back `K`). After the ways out, a group of the stage's
   own items (below): **🔤 Text here…**, **🖼️ Picture here…** and **📋 Paste a picture** `Ctrl+V` (**📋 Paste** once an
   item was copied with 📋 Copy) (from `Shift+F10`, with no spot pointed at, **🔤 Add text…** and **🖼️ Add a picture…**,
   put in the middle), then, while anything on stage has a cover, **👁 Uncover the next (2 left)** `Q` and **✨ Uncover
   all (2)** (how many are still covered) or, all uncovered, **🙈 Cover them all again**. A
-  tile's menu has them too, after a line, before ⬛ Cover the screen (the board fills the stage, so the spot is where
-  the tile was clicked). The three adds are greyed under ⬛ Cover ("The screen is covered: uncover it first (K)") and
+  tile's menu has them too, after a line, before ⬛ Be right back (the board fills the stage, so the spot is where
+  the tile was clicked). The three adds are greyed under ⬛ Be right back ("⬛ Be right back is up: ▶ Back on first (K)") and
   while a tool or anything else is over the stage ("Close what's over the stage first").
 - **Pictures and text on the stage** (`src/lib/stageitems.ts`, `src/play/StageItems.svelte`, `src/play/host/stageops.ts`):
   at any moment of the game (the board, a round's title card, a clue's question slide, its answer, a Daily Double's
@@ -1449,7 +1450,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   `STILL_PX`, which also stops the long press's menu) draws a box: on an empty part of a screen, on a 🔒 locked object or
   one as big as its screen (a click there still opens its card), anywhere with `Alt` (its keyup kept in the page, for
   Firefox's menu bar), or after the stage menu's ▭ Select in a box (`Esc` puts that away). Never on the stats strip, the
-  map on stream, a tool or the title card (they're over the screens), under ⬛ Cover, nor with ✎ Edit screen or a window
+  map on stream, a tool or the title card (they're over the screens), under ⬛ Be right back, nor with ✎ Edit screen or a window
   open. It catches the drawn targets (`.avatar` pictures, `.hit` click targets) whose middle is inside it: players, and
   objects of class item (a pile of tokens), npc or interactable, unless bigger than the box all round; never doorways, shops,
   zones, hazards, role-less scenery, anything locked or `neverShown` (in two windows too), and in one window nothing
@@ -1817,7 +1818,7 @@ there.
   under `Session.liveSlides` (toolset.ts `PARTS`).
 - Session state (scores, used tiles, round, log) is autosaved to IndexedDB after every change for **crash recovery**.
   The countdown goes with it (`SavedPlay.timer`, written again as the page goes away while it runs): resuming brings it
-  back with the time it had left then, paused when the game comes back covered (⬛ Cover, or the cover card a reload in
+  back with the time it had left then, paused when the game comes back covered (⬛ Be right back, or the cover card a reload in
   one window opens on) or more than 30 s later, so the host starts it again with T (live.ts `timerBack`).
 
 ### 6.6 Global tools (available anytime from the toolbar)

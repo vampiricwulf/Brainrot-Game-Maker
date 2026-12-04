@@ -322,7 +322,7 @@ export interface HostState {
    */
   timer?: PhoneTimer | null;
   /**
-   * Added later: the host covered the screen (⬛ Cover) mid-clue or while asking for answers or wagers: everything waits.
+   * Added later: the host covered the screen (⬛ Be right back) mid-clue or while asking for answers or wagers: everything waits.
    * No buzz counts (none is early either: no penalty), and no answer, wager or pass is taken, though the rounds stay
    * open. The host sends the buzzers closed meanwhile (an older room still takes no buzz in the race), and opens them
    * with a new armId after it.

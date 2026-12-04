@@ -2421,6 +2421,17 @@ try {
 
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   await page.getByRole('button', { name: 'Skip intro' }).click();
+  // The bar's ⬛ Be right back quotes the card's words typed above, and the status line says them while it's up.
+  const brb = hostPanelIn(page).locator('.fixed .cover-toggle');
+  assert(
+    (await brb.getAttribute('title')) === 'K: viewers see only your “Snack break” card',
+    `⬛ Be right back's tooltip quotes the card's words (${await brb.getAttribute('title')})`,
+  );
+  await page.keyboard.press('k');
+  await statusLineIn(page).getByText('⬛ Viewers see “Snack break”').waitFor();
+  assert((await brb.getAttribute('aria-label')) === 'Back on (K)', 'K: the status line says viewers see “Snack break”, the button reads ▶ Back on');
+  await page.keyboard.press('k');
+  await statusLineIn(page).getByText('⬛ Viewers see “Snack break”').waitFor({ state: 'detached' });
 
   // The host's mouse on the board or a score plate (on stream in one window): the tile keeps its own color (only
   // brighter), the plate its own, not the buttons' grey under the mouse.

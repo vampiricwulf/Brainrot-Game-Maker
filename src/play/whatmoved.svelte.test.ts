@@ -41,6 +41,7 @@ describe('what moved lately', () => {
       'the 📊 Scoreboard button is gone',
       '🛒 Shop…',
       'This round',
+      '⬛ Be right back (▶ Back on',
     ])
       expect(game).toContain(w);
     // (The tools row's last button is no longer 📊 Scoreboard.)

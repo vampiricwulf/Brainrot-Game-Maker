@@ -22,7 +22,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | Arrow keys on the board | Move between tiles; `Enter` opens one |
 | `Esc` | Back to the board at once: the tile is used up once points were given or the answer shown (`Ctrl+Z` opens it again); before that, it's put back, still to play |
 | `Shift+Esc` | ↩ Put back (keep tile): the tile stays playable |
-| `K` or `B` | "Be right back" cover |
+| `K` or `B` | ⬛ Be right back: viewers see only your "Be right back" card (again: ▶ Back on) |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo (on a clue, a step from before it asks first: `Ctrl+Z` again does it) |
 | `L` | Log: the history, scores and rolls |
 | `↓` / `↑` on Go to round | Move the list to another round (or type its first letter); `Enter` asks to go there, `Esc` puts it back. `Alt+↓` opens the list |

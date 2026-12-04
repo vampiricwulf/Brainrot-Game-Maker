@@ -1098,7 +1098,7 @@
     const m = (dual ? remoteMedia : localMedia)[id];
     mediaCommand({ el: id, op: m?.kind === 'external' ? 'stop' : 'pause' });
   }
-  // ⬛ Cover: what's going on waits under it (the countdown, a clue's video or sound), and goes on after it.
+  // ⬛ Be right back: what's going on waits under it (the countdown, a clue's video or sound), and goes on after it.
   let coverHeld: { timer: TimerState | null; media: string[] } | null = null;
   $effect(() => {
     const on = !!app.live.cover;
@@ -2149,7 +2149,7 @@
   /** 📺 Show the new code raised the cover itself (it wasn't up already): taking the code down takes the cover down too. */
   let coverForCode = false;
   /**
-   * 📺 Show the new code: ⬛ Cover up with the new room's code and link on it (even with the join code hidden from the
+   * 📺 Show the new code: ⬛ Be right back up with the new room's code and link on it (even with the join code hidden from the
    * stream), or down again. It comes down with Esc, or by itself once every phone is back; K takes it down as any cover.
    * A cover that was up already (K) stays up: only the code goes.
    */
@@ -3583,7 +3583,7 @@
   function tileMenu(e: MouseEvent, ref: ClueRef): void {
     const clue = getClue(game, ref)?.clue;
     if (!clue) return;
-    const cover = { label: app.live.cover ? '▶ Uncover the screen' : '⬛ Cover the screen', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) };
+    const cover = { label: app.live.cover ? '▶ Back on' : '⬛ Be right back', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) };
     // (The board fills the stage: a picture or text goes on it from a tile's menu too, where it was clicked.)
     const adds = stageAddItems(boardPoint(e));
     const also = adds.length ? [{ sep: true } as const, ...adds] : [];
@@ -4537,7 +4537,7 @@
     });
   });
   /** Adding is greyed under the cover and a tool (it would go on unseen, under the wheel or the dice). */
-  const addingOff = $derived(app.live.cover ? 'The screen is covered: uncover it first (K)' : app.live.overlay ? 'Close what’s over the stage first' : null);
+  const addingOff = $derived(app.live.cover ? '⬛ Be right back is up: ▶ Back on first (K)' : app.live.overlay ? 'Close what’s over the stage first' : null);
 
   /** The stage's own items in the moment's menu: add text or a picture there, uncover what's covered. */
   function stageAddItems(at?: StagePoint): StageItem[] {
@@ -4844,7 +4844,7 @@
   let boxMenu = $state<(() => StageItem[]) | null>(null);
 
   /**
-   * ↶ Undo and ⬛ Cover the screen, in every moment. (One window: Undo doesn't name its step, as it's on stream.) The
+   * ↶ Undo and ⬛ Be right back, in every moment. (One window: Undo doesn't name its step, as it's on stream.) The
    * countdown too where the moment's own actions don't have it (the board, a round's title card, Game over…): the
    * status line has ⏱️ only where a clock fits, so T and this menu start one anywhere.
    */
@@ -4852,7 +4852,7 @@
     return [
       ...(m.steps.some((it) => it.id === 'clock') ? [] : [clockItem()]),
       { id: 'undo', label: '↶ Undo', keys: 'Ctrl+Z', disabled: !undoText, ...(dual && undoText ? { hint: `Undo: ${undoText}` } : {}), onclick: doUndo },
-      { id: 'cover', label: app.live.cover ? '▶ Uncover the screen' : '⬛ Cover the screen', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) },
+      { id: 'cover', label: app.live.cover ? '▶ Back on' : '⬛ Be right back', keys: 'K', onclick: () => (app.live.cover = !app.live.cover) },
     ];
   }
 
@@ -5271,7 +5271,7 @@
   /**
    * The moment's menu (a right-click on the stage, Shift+F10 on the main button or the stage, a long press): the blue
    * button's step first (N, through the check), then the moment's own actions as the keys do them, with what the boxes
-   * open add, then ↶ Undo and ⬛ Cover the screen.
+   * open add, then ↶ Undo and ⬛ Be right back.
    */
   function momentMenuAt(e: MouseEvent, at?: StagePoint, lead: MenuEntry[] = []): void {
     // (With the check open, the moment waits on it: the menu doesn't open, the check flashes, as a click does.)

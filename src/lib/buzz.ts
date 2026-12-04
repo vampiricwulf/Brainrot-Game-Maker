@@ -1142,7 +1142,7 @@ export function hostState(
     pass?: PassAsk | null;
     verdicts?: Record<Id, AnswerVerdict> | null;
     timer?: PhoneTimer | null;
-    /** ⬛ Cover is on: what's going on waits (HostState.held), if anything is (a clue, answers or a wager asked for). */
+    /** ⬛ Be right back is on: what's going on waits (HostState.held), if anything is (a clue, answers or a wager asked for). */
     held?: boolean;
     /** Each seat's own tokens and stats (phonesheet.ts sheetsFor), only for a room that takes them. */
     sheets?: Record<Id, SheetRow[]> | null;
@@ -1164,7 +1164,7 @@ export function hostState(
         ? shownFinal(session, game)?.answerSlide
         : undefined;
   const shown = shownSlide ? questionText(shownSlide, session.uncovered) : '';
-  // Under ⬛ Cover: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.
+  // Under ⬛ Be right back: open buzzers go as closed, and nobody is early (no penalty); they open again with a new armId after.
   const held = !!extra.held && (b.phase !== 'lobby' || !!extra.answers?.open || !!extra.wager?.open);
   const sheets = extra.sheets
     ? cleanSheets(

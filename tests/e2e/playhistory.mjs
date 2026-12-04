@@ -112,7 +112,7 @@ try {
       probe.remove();
       return [getComputedStyle(e).borderTopColor, color];
     });
-  assert(border === own, `a selected player's chip keeps their color (${border}, not the ⬛ Cover's highlight)`);
+  assert(border === own, `a selected player's chip keeps their color (${border}, not the ⬛ Be right back's highlight)`);
   await page.keyboard.press('0');
   assert((await selected()) === 0, '0 again selects no one');
   await page.keyboard.press('0');
@@ -448,11 +448,18 @@ try {
   await statusLineIn(page).click({ position: { x: 4, y: 4 } });
   assert((await scores()) === '$300 $400 $400', `Player 3 back at $400 (${await scores()})`);
 
-  // K covers the screen in any round, and the fixed bar's ⬛ Cover shows it (filled, saying ▶ Uncover).
+  // K covers the screen in any round, and the fixed bar's ⬛ Be right back shows it (filled, saying ▶ Back on).
+  const brb = page.locator('.fixed .cover-toggle');
+  assert(
+    (await brb.getAttribute('aria-label')) === 'Be right back (K)' && (await brb.getAttribute('title')) === 'K: viewers see only your “Be right back” card',
+    `the bar's ⬛ Be right back says what viewers will see (${await brb.getAttribute('title')})`,
+  );
   await page.keyboard.press('k');
   assert(
-    await page.getByRole('button', { name: '▶ Uncover' }).evaluate((e) => e.classList.contains('on')),
-    'K covers the screen on the board (the button says ▶ Uncover)',
+    await page
+      .getByRole('button', { name: 'Back on (K)', exact: true })
+      .evaluate((e) => e.classList.contains('on') && (e.textContent ?? '').includes('Back on')),
+    'K covers the screen on the board (the button says ▶ Back on)',
   );
   await page.keyboard.press('k');
 
@@ -711,7 +718,7 @@ try {
   await aud.locator('.spot').waitFor();
   await aud.locator('.aud').click();
   await aud.keyboard.press('k');
-  await page.waitForFunction(() => [...document.querySelectorAll('.panel .fixed button.on')].some((b) => b.textContent?.includes('Uncover')));
+  await page.waitForFunction(() => [...document.querySelectorAll('.panel .fixed button.on')].some((b) => b.textContent?.includes('Back on')));
   assert(true, 'K pressed in the audience window covers the screen');
   await aud.keyboard.press('k');
   await aud.keyboard.press('2');

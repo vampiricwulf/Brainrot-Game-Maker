@@ -630,7 +630,7 @@ export function createPhones(host: PhonesHost) {
 
   // Whatever the phones need to know (the players, scores, the buzzers, the clue's words) goes to the room as it changes.
   let sentPhase = '';
-  /** The opening the buzzers were held on under ⬛ Cover (sent closed): taken off, they open with a new one. */
+  /** The opening the buzzers were held on under ⬛ Be right back (sent closed): taken off, they open with a new one. */
   let heldArm: number | null = null;
   $effect(() => {
     if (!phonesOn || remote.status === 'off' || remote.status === 'error') return;
@@ -775,7 +775,7 @@ export function createPhones(host: PhonesHost) {
             ? `⚠ Phones not connected: ${remote.error || 'the buzzer room was lost'} (📱 chip). 1–9 still pick.`
             : '⚠ Phones not connected: the buzzer room can’t be reached right now, so phones can’t buzz. 1–9 still pick.',
   );
-  /** ⬛ Cover is on with phones in the room: they're paused (the state sent is held), and the host panel says so. */
+  /** ⬛ Be right back is on with phones in the room: they're paused (the state sent is held), and the host panel says so. */
   const phonesPaused = $derived(phonesOn && !app.pregame && remote.status === 'online' && !!app.live.cover);
   // Covered while phones are asked for answers or wagers (no buzzer row to say it): the host hears they wait too.
   let pausedSaid = false;

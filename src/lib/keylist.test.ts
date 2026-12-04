@@ -105,6 +105,14 @@ describe('the keys filter', () => {
     // The picker's old rule finds ⏭ Pass to the next seat (Shift+P), which names the round's Who picks next.
     expect(by('scorer picks next', 'Shift+P')?.was).toBe('Scorer picks next');
   });
+
+  it('knows the bar’s ⬛ Cover by its old name', () => {
+    expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({ '⬛ Cover': '⬛ Be right back', '▶ Uncover': '▶ Back on' });
+    const k = filterKeys(hostKeys(false), 'cover')
+      .flatMap((g) => g.rows)
+      .find((r) => r.keys === 'K or B');
+    expect(k?.words).toContain('⬛ Be right back');
+  });
 });
 
 describe('the game’s keys: the blue button and the check', () => {

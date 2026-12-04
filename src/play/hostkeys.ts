@@ -71,7 +71,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Esc',
         'Close the log, a tool, Who was who or a card; on a clue: back to the board, the tile used up (with no points given and the answer not shown: put back, still to play); else clear the selection',
       ],
-      ['K or B', 'Cover: viewers see only a “Be right back” card, and the countdown and the clue’s video wait (again: uncover)'],
+      [
+        'K or B',
+        '⬛ Be right back: viewers see only your “Be right back” card (its words are yours: 📺 On stream), and the countdown and the clue’s video wait (again: ▶ Back on)',
+      ],
       ['T', 'Start / pause the countdown, anywhere (the seconds typed in the status line’s ⏱️ box, where a countdown fits)'],
       ['Shift+T', '10 more seconds on the countdown (none up: start one, as T)'],
       [
@@ -85,7 +88,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Right-click the stage',
-        'The moment’s menu: first the blue button’s step (N, asking first as N does), then the moment’s own actions with their keys, what its box adds, the way out, Undo and Cover. Shift+F10 on the blue button (or a long press) opens it too',
+        'The moment’s menu: first the blue button’s step (N, asking first as N does), then the moment’s own actions with their keys, what its box adds, the way out, ↶ Undo and ⬛ Be right back. Shift+F10 on the blue button (or a long press) opens it too',
       ],
       [
         'L',

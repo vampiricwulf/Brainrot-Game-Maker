@@ -5,8 +5,8 @@
 // and Show wager where a row wraps; the RPG's and the board game's menus (＋ Screen…, 📍 Send to…, 📍 Spaces…) at least
 // 28px. A touch screen shows no tooltips, so the bar keeps the words a sign can't say (▭ Scores window, 📺 Audience,
 // 🙈 Hide), and all of its words where they fit on one line (1100px wide and up); on an upright phone its buttons wrap
-// one by one (three rows from 320 to 390px wide, no more than one more than before), on a tablet held upright (768,
-// 820) it's one line; on a phone on its side (740×360) the panel is a column beside the stage: signs, wrapping, the
+// one by one (three rows from 320 to 390px wide, no more than one more than before), on a tablet held upright two
+// lines at 768 and one at 820; on a phone on its side (740×360) the panel is a column beside the stage: signs, wrapping, the
 // tools row behind ⋯ Tools, the bar in two rows at most; on a short touch window not 3:2 (720×500) the panel is under
 // the stage: signs, one line. The
 // tools row keeps 🤫 Send a card… and 🎭 Deal… in words, but on an upright phone up to 800px tall
@@ -133,7 +133,10 @@ const toolWord = (b, re) => b.tools.find((x) => re.test(x.name))?.word;
 
 try {
   section('The fixed bar and ⋯ Tools on a touch screen: 32px to tap, the words a sign can’t say');
-  /** Rows the bar took before (all signs but ⬛ Cover and 🚪 Exit), at most one more now. */
+  /**
+   * Rows the bar took before (all signs but ⬛ Cover and 🚪 Exit), at most one more now, and three at most (at 320px
+   * ⬛ Be right back is its sign, so its words don't take a fourth).
+   */
   const before = { 320: 3, 360: 2, 390: 2 };
   for (const [w, h] of [
     [320, 568],
@@ -191,6 +194,8 @@ try {
       const was = before[/** @type {320 | 360 | 390} */ (w)];
       assert(b.rows <= was + 1 && b.rows <= 3, `${say(t)}: the bar takes ${b.rows} rows, at most one more than its ${was}`);
     } else if (column) assert(b.rows <= 2, `${say(t)}: the column's bar wraps button by button, two rows at most (${b.rows} rows)`);
+    // (A tablet held upright under about 810px: ⬛ Be right back's words take the bar a second line, the stage its size.)
+    else if (w < 810 && h > w) assert(b.rows <= 2, `${say(t)}: the bar on two lines at most (${b.rows} rows)`);
     else assert(b.rows === 1, `${say(t)}: the bar on one line (${b.rows} rows)`);
     // (On a phone up to 700px tall the row is folded behind ⋯ Tools. On a phone up to 800px tall, a tablet on its side
     // shorter than 768px (1024×700, its panel at its shortest) or a phone on its side, the words would take it a line

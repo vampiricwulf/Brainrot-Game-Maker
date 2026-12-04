@@ -159,7 +159,7 @@
               class="small"
               aria-pressed={newCodeShown}
               onclick={() => onshowcode(!newCodeShown)}
-              title="Covers the stage (⬛ Cover) with the new code and link on it, even with the join code hidden from the stream. The game waits under it (the countdown, media, the buzzers). Esc takes it down, and it comes down by itself once every phone is back."
+              title="Covers the stage (⬛ Be right back) with the new code and link on it, even with the join code hidden from the stream. The game waits under it (the countdown, media, the buzzers). Esc takes it down, and it comes down by itself once every phone is back."
               >📺 Show the new code</button
             >
           </div>

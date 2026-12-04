@@ -118,7 +118,7 @@ The panel keeps the same layout in every round:
    navigation (◀ Previous round, the round list, Next round ▶) on the right. Leaving a round early asks
    first. In the round list, `↓` and `↑` only move it (or type a round's first letter); `Enter` asks to go there.
 5. **A fixed bar**: ↶ Undo, ↷ Redo, 📜 Log (shown pressed while it's open; with an audience window it opens beside
-   your stage preview, so the panel keeps its width), 👥 Players, ⚖ Rules, ⬛ Cover, 🙈 Hide, 🔊 Sound, 📺 Audience,
+   your stage preview, so the panel keeps its width), 👥 Players, ⚖ Rules, ⬛ Be right back, 🙈 Hide, 🔊 Sound, 📺 Audience,
    ▭ Scores window, ❔ Help and 🚪 Exit.
 
 ### The blue button
@@ -412,7 +412,8 @@ The tools row works at any time, in any round:
   tools row, with its value; click it for each one's **− 1**, **＋ 1**, **✎ Set…** and **👁 Show on the plates**. All
   of them are also on 👥 Players' **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
 
-`Esc` puts a tool away. **⬛ Cover** (`K` or `B`) shows a "Be right back" card; the countdown and any video wait under it.
+`Esc` puts a tool away. **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
+words are yours: 📺 On stream before the game; the button's tooltip quotes them); the countdown and any video wait under it.
 So do phone buzzers: the phones say "Paused", no buzz counts (and none is too early), answers and wagers wait, and once the
 cover comes off the buzzers open afresh.
 

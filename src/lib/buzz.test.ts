@@ -1568,7 +1568,7 @@ describe('the host’s mark on words a phone sent by itself (autoSentMark)', () 
   });
 });
 
-describe('⬛ Cover holds the phones (hostState `held`)', () => {
+describe('⬛ Be right back holds the phones (hostState `held`)', () => {
   const game = jeopardyGame();
   game.players = [
     { id: 'a', name: 'Ann', color: '#ff0000' },

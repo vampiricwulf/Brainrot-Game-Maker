@@ -378,7 +378,7 @@
     onrolltie?: () => void;
     /** Buzzer mode with no buzzer room to reach: why phones can't buzz (said instead of "Buzzers open"). */
     phonesDown?: string;
-    /** Phone buzzers under ⬛ Cover: the phones are paused (no buzzing, answers or wagers) till it comes off. */
+    /** Phone buzzers under ⬛ Be right back: the phones are paused (no buzzing, answers or wagers) till it comes off. */
     phonesPaused?: boolean;
     /** Phone buzzers: who passed on the open clue from their phone ("Ann, Bob"; teams "Red team (Zoe)"). */
     passNames?: string;
@@ -966,6 +966,8 @@
     else n.run();
   }
 
+  /** The ⬛ Be right back card's words: the host's own (📺 On stream), else "Be right back". */
+  const coverWords = $derived(game.settings.stream?.coverText?.trim() || 'Be right back');
   /** Exit was pressed: it asks in the strip (a browser dialog would show on stream). */
   let askExit = $state(false);
   /** 📺 Audience was pressed with the window open: it asks too (it's usually the stream capture). */
@@ -997,7 +999,7 @@
     // In one window, kept, viewers see the game's cover card (not the editor, with every clue still to play): it says so.
     if (askExit)
       return {
-        text: `Leave this game: keep it to resume later?${dual ? '' : ` Kept, viewers see your “${game.settings.stream?.coverText?.trim() || 'Be right back'}” card until you resume or go to the editor.`}`,
+        text: `Leave this game: keep it to resume later?${dual ? '' : ` Kept, viewers see your “${coverWords}” card until you resume or go to the editor.`}`,
         ok: 'Keep & leave',
         alt: 'Discard & leave',
         altDanger: true,
@@ -1665,7 +1667,7 @@
         ><span aria-hidden="true">⚠<span class="vw">{' '}Viewers see this</span></span><span class="sr-only">{viewersSee.join(' ')}</span></span
       >
     {/if}
-    {#if app.live.cover}<span class="covered">⬛ Viewers see the cover</span>{/if}
+    {#if app.live.cover}<span class="covered">⬛ Viewers see “{coverWords}”</span>{/if}
     {#if app.playUnstored && !app.test}
       <span class="unsaved" title="Storage is full or blocked: the scores aren't being saved, so closing or reloading this window loses them">⚠ Not saving</span
       >
@@ -2454,14 +2456,16 @@
     </span>
     <span class="divider" aria-hidden="true"></span>
     <span class="group g-screen">
+      <!-- (Its words go to its sign where the others' do: see .txt below.) -->
       <button
         class="cover-toggle"
         class:on={app.live.cover}
         aria-pressed={!!app.live.cover}
+        aria-label={app.live.cover ? 'Back on (K)' : 'Be right back (K)'}
         onclick={() => (app.live.cover = !app.live.cover)}
-        title={app.live.cover ? 'K: viewers see the game again' : "K: viewers see only a 'Be right back' card"}
+        title={app.live.cover ? 'K: viewers see the game again' : `K: viewers see only your “${coverWords}” card`}
       >
-        {app.live.cover ? '▶ Uncover' : '⬛ Cover'} <kbd aria-hidden="true">K</kbd>
+        {app.live.cover ? '▶' : '⬛'} <span class="txt">{app.live.cover ? 'Back on' : 'Be right back'}</span> <kbd aria-hidden="true">K</kbd>
       </button>
       <button onclick={onhide} title="H: hide the controls (in a single window, viewers see only the stage)">🙈 <span class="txt">Hide</span></button>
     </span>
@@ -3217,7 +3221,7 @@
     font-size: 12px;
   }
   /* The fixed bar as a two-column grid of its groups, 🚪 Exit in the bottom-right cell: ↶ Undo ↷ Redo and the lists,
-     then the stream's (🔊 Sound, 📺 Audience, ▭ Scores window) across both, then ⬛ Cover 🙈 Hide and ❔ Help 🚪 Exit. */
+     then the stream's (🔊 Sound, 📺 Audience, ▭ Scores window) across both, then ⬛ Be right back 🙈 Hide and ❔ Help 🚪 Exit. */
   .side > .fixed {
     display: grid;
     /* (The left groups as wide as they need, the right ones the rest: Log, Players and Rules stay on one line.) */
@@ -3350,8 +3354,8 @@
     }
   }
   /* With a mouse, under the stage up to 1040px wide, ❔ Help as its sign (still read out by name), before the others:
-     its word would wrap the bar to two lines (with ▶ Uncover and 📺 Audience ●, up to 1008px), where it fitted on one
-     before. */
+     its word would wrap the bar to two lines (with ⬛ Be right back and 📺 Audience ●, up to 1008px), where it fitted on
+     one before. */
   @media (max-width: 1040px) and (hover: hover) {
     .panel:not(.side) > .fixed .g-exit .txt {
       position: absolute;
@@ -3362,7 +3366,7 @@
       white-space: nowrap;
     }
   }
-  /* With a mouse, narrower still under the stage (a laptop zoomed in): ↶ ↷ 🔊 📜 👥 ⚖ 🙈 📺 ❔ as their signs only (still
+  /* With a mouse, narrower still under the stage (a laptop zoomed in): ↶ ↷ 🔊 📜 👥 ⚖ ⬛ 🙈 📺 ❔ as their signs only (still
      read out by name, their tooltips say what they do), so the fixed bar stays one line, 🚪 Exit at its right. */
   @media (max-width: 940px) and (hover: hover) {
     .panel:not(.side) > .fixed :is(.word, .txt) {
@@ -3375,7 +3379,7 @@
     }
   }
   /* A touch screen shows no tooltips, so under the stage the bar keeps the words a sign can't say at every width:
-     ▭ Scores window, 📺 Audience and 🙈 Hide (beside ⬛ Cover). The others (↶ ↷ 📜 👥 ⚖ 🔊 ❔) keep theirs where all
+     ▭ Scores window, 📺 Audience, ⬛ Be right back and 🙈 Hide. The others (↶ ↷ 📜 👥 ⚖ 🔊 ❔) keep theirs where all
      of it fits on one line (from 1100px wide, a tablet on its side, with its buttons a little smaller up to 1340px
      as at 1180px with a mouse); narrower, they go to their signs. On a phone held upright the bar wraps anyway: its
      rows come out of the panel, never the stage. */
@@ -3392,6 +3396,18 @@
     .panel:not(.side) > .fixed,
     .panel:not(.side) > .fixed > .group {
       gap: 4px;
+    }
+  }
+  /* (A phone 340px wide or less: ⬛ Be right back as ⬛, still read out by name, so the bar keeps to three rows and the
+     moment's box its room: with its words it took a fourth.) */
+  @media (hover: none) and (max-width: 340px) {
+    .panel:not(.side) > .fixed .cover-toggle .txt {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
   /* (On a phone held upright its buttons wrap one by one, not a group at a time, so it takes one row more at most.) */
@@ -3430,8 +3446,7 @@
     }
   }
   /* A phone on its side (a touch screen up to 500px tall): the panel under the stage is so short that a second line of
-     the bar would push it off the screen, so there it's signs only, as with a mouse up to 940px (🚪 Exit and ⬛ Cover
-     in words), on one line, 2px under its line. */
+     the bar would push it off the screen, so there it's signs only, as with a mouse up to 940px (🚪 Exit in words), on one line, 2px under its line. */
   @media (hover: none) and (max-height: 500px) {
     .panel:not(.side) > .fixed :is(.word, .txt) {
       position: absolute;
@@ -3901,7 +3916,17 @@
     border-radius: 50%;
     background: var(--accent);
   }
-  /* ▶ Uncover while viewers see the card: filled, so it's plain the stream is covered. */
+  /* ⬛ Be right back's K: beside the stage its tooltip says it, and a touch screen has no keys (nor tooltips) to need it,
+     so there its words keep to one line with ⛶'s (the column's groups each one line; a small phone's bar three rows). */
+  .side .cover-toggle kbd {
+    display: none;
+  }
+  @media (hover: none) {
+    .panel > .fixed .cover-toggle kbd {
+      display: none;
+    }
+  }
+  /* ▶ Back on while viewers see the card: filled, so it's plain the stream is covered. */
   .cover-toggle.on {
     background: var(--warn);
     border-color: var(--warn);

@@ -53,6 +53,9 @@ export const RENAMED: [string, string][] = [
   ['💠 Give or take tokens', '📊 Change a stat'],
   ['💠 Tokens & stats', '📊 Stats & items'],
   ['🔒 Host only', 'Secret'],
+  // (The bar: what viewers see.)
+  ['⬛ Be right back', '⬛ Cover'],
+  ['▶ Back on', '▶ Uncover'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */
