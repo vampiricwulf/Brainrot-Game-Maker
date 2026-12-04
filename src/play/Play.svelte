@@ -3376,6 +3376,22 @@
     if (say) hint(say);
   }
 
+  /**
+   * A hint raised with the controls hidden in one window (its toast isn't drawn there: nobody would see "Round complete:
+   * click … to go on"): the Show controls pill pulses a while instead, as for a held check.
+   */
+  let hintPulse = $state(false);
+  let hintPulseTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    if (!app.airHints) return;
+    untrack(() => {
+      hintPulse = true;
+      clearTimeout(hintPulseTimer);
+      hintPulseTimer = setTimeout(() => (hintPulse = false), 3000);
+    });
+  });
+  $effect(() => () => clearTimeout(hintPulseTimer));
+
   /** A press the guard held back: what it will press lights up, and the status line says it. */
   function lightUp(then: Inside, say: string): void {
     const ck = check;
@@ -7011,8 +7027,9 @@
       <!-- (Never where the focus rescue puts the keys: then it would show, on stream. Tab reaches it.) -->
       <button
         class="show-controls"
-        class:shown={pointerMoved || !!check?.held}
-        class:pulse={heldNote}
+        class:shown={pointerMoved || !!check?.held || hintPulse}
+        class:pulse={heldNote || hintPulse}
+        data-hint-pulse={hintPulse || undefined}
         onclick={() => ((hideAgain = false), (hideControls = false), check?.held && (check = { ...check, held: false, at: Date.now() }))}
         title="H"
         data-no-rescue>Show controls</button
@@ -8048,7 +8065,8 @@
   .show-controls.shown {
     opacity: 0.7;
   }
-  /* The check before going on is waiting, the controls hidden in one window: the pill pulses (H shows it). */
+  /* The check before going on is waiting, or a hint was raised (its toast isn't drawn), the controls hidden in one
+     window: the pill pulses (H shows it). */
   .show-controls.pulse {
     opacity: 1;
     animation: pill-pulse 1s ease-in-out infinite;

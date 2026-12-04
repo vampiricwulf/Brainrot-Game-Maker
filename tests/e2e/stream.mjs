@@ -14,7 +14,7 @@
 // On Pastel, one window: a clue zooming in over the board's background, white tool titles, a long cover text, and no
 // lit tile under a still, hidden cursor.
 // ⚖ Rules during the game: 📺 On stream at its foot (the cover's words change on stream at once, an editor step), and in
-// one window no join code in it.
+// one window no join code in it. A hint with the controls hidden in one window pulses the Show controls pill.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -2446,6 +2446,80 @@ async function onStreamDuring() {
   await ctx.close();
 }
 
+/** The controls hidden in one window (no toast is drawn): a hint pulses the Show controls pill instead. */
+async function hintsHidden() {
+  section('A hint with the controls hidden in one window');
+  const blank = { background: {}, elements: [] };
+  const board = (id, name, clue) => ({
+    id,
+    name,
+    mode: 'board',
+    values: [200],
+    dailyDoubleCount: 0,
+    categories: [{ id: `c_${id}`, title: 'Facts', clues: [{ id: clue, value: null, type: 'standard', questionSlide: blank, answerSlide: blank }] }],
+  });
+  const game = {
+    id: 'g_hidden',
+    version: 2,
+    title: 'Hidden controls',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: 20,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: false,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' },
+      stream: {},
+    },
+    players: [
+      ['Ann', '#e6194b'],
+      ['Bob', '#3cb44b'],
+    ].map(([name, color], i) => ({ id: `p${i + 1}`, name, color })),
+    rounds: [board('r_one', 'One', 'qa'), board('r_two', 'Two', 'qb')],
+    media: [],
+    audio: {},
+    dice: [],
+    theme: {},
+    wheels: [],
+  };
+  const gameFile = resultsPath('stream-hidden.json');
+  writeFileSync(gameFile, JSON.stringify(game));
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`[hidden] ${e.message}`));
+  await p.goto(pathToFileURL(file).href);
+  await openGameFile(p, gameFile);
+  await p.getByText(/^Opened “/).waitFor();
+  await p.getByRole('button', { name: '▶ Play' }).click();
+  await p.getByRole('button', { name: 'Start game ▶' }).click();
+  const skipIntro = p.getByRole('button', { name: 'Skip intro' });
+  if (await skipIntro.isVisible().catch(() => false)) await skipIntro.click();
+  const tile = stageBoxIn(p).locator('.board .tile[data-clue="qa"]');
+  await tile.waitFor();
+  // Played out: the blue button is Next: Two ▶, which only a click takes.
+  await tile.click({ button: 'right' });
+  await p.getByRole('menuitem', { name: /Mark as played/ }).click();
+  await mainButton(p, 'Next: Two ▶').waitFor();
+  await p.keyboard.press('h');
+  const pill = p.locator('.show-controls');
+  await pill.waitFor();
+  assert((await pill.getAttribute('data-hint-pulse')) === null, 'controls hidden: the Show controls pill is still');
+  await p.keyboard.press('n');
+  await p.locator('.show-controls[data-hint-pulse]').waitFor();
+  await p.waitForTimeout(300);
+  assert(
+    (await toastsIn(p).count()) === 0 && (await tile.count()) === 1 && (await stageBoxIn(p).locator('.board .tile[data-clue="qb"]').count()) === 0,
+    'H, then N on a played-out board: no toast on stream, the Show controls pill pulses (“click Next: Two ▶ to go on”), and nothing goes',
+  );
+  await p.keyboard.press('h');
+  await mainButton(p, 'Next: Two ▶').waitFor();
+  assert(true, 'H brings the controls back, the round still the same');
+  await ctx.close();
+}
+
 /** The next round, from a host page. */
 async function nextRoundOf(p) {
   await p.waitForTimeout(450);
@@ -2776,6 +2850,7 @@ try {
   await tileTools();
   await reloadMidGame();
   await onStreamDuring();
+  await hintsHidden();
 
   assert(!dialogs.length, 'no browser dialogs' + (dialogs.length ? ': ' + dialogs.join(' | ') : ''));
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

@@ -64,6 +64,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 📜 Log › Scores: a score's **✕ Don't count** and **⇄** no longer sit on top of each other at 1280×720 ("U⇄do"): they're side by side (df90803e).
 - `Enter` in the Amount box at the clue's value switches a verdict, as the buttons and `Enter` elsewhere do, instead of giving the points twice (dca49b01).
 - With the controls hidden in one window, `Esc` no longer closes a wheel or dice with its score effect not given, unseen: it waits (the pill pulses), and so does a second `Esc` or `N`; `H` shows the check (7d542a8f).
+- With the controls hidden in one window, a hint (such as N's "Round complete: click … to go on") pulses the **Show controls** pill instead of a toast nobody could see.
 
 ## 2026-12-02
 

@@ -1210,7 +1210,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   loss that can wait goes on (a tile's tool not spun, a board game's turn not rolled, too), and a reveal, a must, a score
   effect left or a fork's way to pick is held (nothing changes on stream, the stage keeps its
   size, the Show controls pill pulses, `H` shows the panel with it open; held, a key that would go on “anyway” with a
-  score effect still to do only pulses the pill again, so only the check's buttons can go on without it); in two
+  score effect still to do only pulses the pill again, so only the check's buttons can go on without it). Any other hint
+  raised there (N's "Round complete: click … to go on", a "do this first"), whose toast isn't drawn on stream, pulses
+  the pill a few seconds instead (`app.airHints`); in two
   windows the controls come back while it's open and hide again after, and a click on the stage that opened it says “See the panel ↘ first” there. Its
   words never carry what players typed, picked or wagered, nor a 🤫 card's words. The stage (and the editor's previews)
   keeps the game's colors under a Windows contrast theme; the host's controls take the contrast colors.

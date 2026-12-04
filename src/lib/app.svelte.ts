@@ -22,6 +22,8 @@ export const app = $state<{
   toast: string;
   /** Single window with the host controls hidden: the whole window is on stream, so toasts aren't shown. */
   onAir: boolean;
+  /** Hints raised while `onAir` (their toast isn't drawn): Show controls' pill pulses for each instead. */
+  airHints: number;
   /** IndexedDB autosave works in this browser. */
   storageOk: boolean;
   /**
@@ -52,6 +54,7 @@ export const app = $state<{
   live: newLive(),
   toast: '',
   onAir: false,
+  airHints: 0,
   storageOk: true,
   playUnstored: false,
   editGame: null,
@@ -162,6 +165,8 @@ export function clearToast(): void {
  * it. (Said last, once the moment is as it stays: a change after it in the same handler would put it away at once.)
  */
 export function hint(msg: string, ms = toastMs(msg)): void {
+  // (The controls hidden in one window: no toast is drawn, so the Show controls pill pulses for it.)
+  if (app.onAir) app.airHints++;
   toast(msg, ms);
   toastScene = scene();
 }
