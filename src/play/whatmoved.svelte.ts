@@ -21,7 +21,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '▶ Play: the 📱 Phone buzzers card goes in the order you use it (▶ Start the room right under Phone buzzers on), its options under ▸ Buzzer options.',
     '▶ Play: one ✅ Before you start card, at the foot of the right column under 📺 On stream (after the players on a narrow window): the stream’s tips and warnings (what viewers see in one window, the sound, a closed audience window, no longer under 🖥 Display), then the game’s checks, each with Fix ›. 📺 On stream folds into one line that says what’s set; the start scores are behind ± Start scores.',
     '↩ Put back (keep tile) (Shift+Esc) is at the far left of the clue’s row beside the blue button (it was in the status line), ▦ Done ▶ board a quiet skip at that row’s right end, and 🙈 Hide answer in its place once the answer is up.',
-    'The bar: 🔊 Sound is beside 📺 Audience now, with ▭ Scores window (↶ Undo ↷ Redo · 📜 Log 👥 Players ⚖ Rules · ⬛ Be right back 🙈 Hide · 🔊 Sound 📺 Audience ▭ Scores window · ❔ Help 🚪 Exit).',
+    'The bar: 🔊 Sound is beside 📺 Audience now, with ▭ Scores window (↶ Undo ↷ Redo · 📜 Log 👥 Players ⚖ Rules · ⬛ Be right back ⛶ Stage only · 🔊 Sound 📺 Audience ▭ Scores window · ❔ Help 🚪 Exit).',
     'The Final: finishing early is Finish now… at the left of the box’s foot, beside “2 still to judge” (it was a second Finish game ▶ at the right, by the verdicts). The reveal rows are in straight columns, ✔ Right and ✘ Wrong at the right end; the wager screen’s first line says whose wager it waits on.',
     'The results screen: ▶ Next game… and 🔁 Rematch are on the left now, after 📋 Copy standings (they were at the far right), 🔁 Rematch last and set apart.',
     'The tiebreaker clue: Who won? 🏆 Ann 🏆 Bob (the tied players only) settles it in one click; the Amount row is behind ± Also give points… (a number, then Enter, still picks the winner).',
@@ -43,6 +43,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     '⚖ Rules mid-game opens with This round: the round being played’s own rules, kept in the editor as one step. A game rule the round sets otherwise says so beside it.',
     '🚪 Exit: Discard & leave is red and set apart from Keep & leave. ✖ is gone: a 🤫 card’s ✖ Take back reads ↩ Take back, and the card window’s ✖ Close the card window reads ✕ Close the card window. In the 🎡 box, a wheel spun along with another comes off it with 🗑 (it was ✕), as a slice does in ✎ Edit wheel (it was −).',
     'The bar’s ⬛ Cover is ⬛ Be right back (▶ Back on while it’s up), its tooltip quoting your card’s words; K and B still work.',
+    'The bar’s 🙈 Hide (H) is ⛶ Stage only: your controls go away (H brings them back), so 🙈 means only “viewers stop seeing this”.',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

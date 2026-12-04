@@ -56,6 +56,7 @@ export const RENAMED: [string, string][] = [
   // (The bar: what viewers see.)
   ['⬛ Be right back', '⬛ Cover'],
   ['▶ Back on', '▶ Uncover'],
+  ['⛶ Stage only', '🙈 Hide'],
 ];
 
 /** "Ctrl+" reads "⌘" on a Mac. */

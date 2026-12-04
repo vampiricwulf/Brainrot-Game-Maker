@@ -4,9 +4,9 @@
 // name, ½ Halve, 0 Nullify, Show wager, ✔ Right, ✘ Wrong), whose ✔ Right / ✘ Wrong stay clear of ½ Halve, 0 Nullify
 // and Show wager where a row wraps; the RPG's and the board game's menus (＋ Screen…, 📍 Send to…, 📍 Spaces…) at least
 // 28px. A touch screen shows no tooltips, so the bar keeps the words a sign can't say (▭ Scores window, 📺 Audience,
-// 🙈 Hide), and all of its words where they fit on one line (1100px wide and up); on an upright phone its buttons wrap
-// one by one (three rows from 320 to 390px wide, no more than one more than before), on a tablet held upright two
-// lines at 768 and one at 820; on a phone on its side (740×360) the panel is a column beside the stage: signs, wrapping, the
+// ⬛ Be right back, ⛶ Stage only), and all of its words where they fit on one line (1100px wide and up); on an upright
+// phone its buttons wrap one by one (three rows from 320 to 390px wide, no more than one more than before), on a tablet
+// held upright two lines at 768 and one at 820; on a phone on its side (740×360) the panel is a column beside the stage: signs, wrapping, the
 // tools row behind ⋯ Tools, the bar in two rows at most; on a short touch window not 3:2 (720×500) the panel is under
 // the stage: signs, one line. The
 // tools row keeps 🤫 Send a card… and 🎭 Deal… in words, but on an upright phone up to 800px tall
@@ -175,13 +175,13 @@ try {
       assert(edges.every(Boolean), `${say(t)}: a tap at ⋯ Tools' top or foot reaches it (${edges})`);
     }
     assert(b.foot <= h, `${say(t)}: the fixed bar on screen (its foot at ${b.foot} of ${h})`);
-    const three = [/^Scores window/, /^📺/, /^🙈/].map((re) => wordOf(b, re));
+    const three = [/^Scores window/, /^📺/, /^⛶/].map((re) => wordOf(b, re));
     // (A phone on its side: the column's too narrow for the words, so there they're signs too.)
-    if (h > 500) assert(three.every(Boolean), `${say(t)}: ▭ Scores window, 📺 Audience and 🙈 Hide keep their words (${three})`);
+    if (h > 500) assert(three.every(Boolean), `${say(t)}: ▭ Scores window, 📺 Audience and ⛶ Stage only keep their words (${three})`);
     else
       assert(
         three.every((x) => x === false),
-        `${say(t)}: on its side, ▭ 📺 🙈 as their signs (${three})`,
+        `${say(t)}: on its side, ▭ 📺 ⛶ as their signs (${three})`,
       );
     const rest = [/^↶/, /^↷/, /^📜/, /^👥/, /^⚖/, /^🔊/, /^❔/].map((re) => wordOf(b, re));
     if (w >= 1100) assert(rest.every(Boolean) && b.rows === 1, `${say(t)}: every word shows, on one line (${b.rows} rows)`);
@@ -194,8 +194,9 @@ try {
       const was = before[/** @type {320 | 360 | 390} */ (w)];
       assert(b.rows <= was + 1 && b.rows <= 3, `${say(t)}: the bar takes ${b.rows} rows, at most one more than its ${was}`);
     } else if (column) assert(b.rows <= 2, `${say(t)}: the column's bar wraps button by button, two rows at most (${b.rows} rows)`);
-    // (A tablet held upright under about 810px: ⬛ Be right back's words take the bar a second line, the stage its size.)
-    else if (w < 810 && h > w) assert(b.rows <= 2, `${say(t)}: the bar on two lines at most (${b.rows} rows)`);
+    // (A tablet held upright under about 820px: ⬛ Be right back's and ⛶ Stage only's words take the bar a second line, the
+    // stage its size.)
+    else if (w < 820 && h > w) assert(b.rows <= 2, `${say(t)}: the bar on two lines at most (${b.rows} rows)`);
     else assert(b.rows === 1, `${say(t)}: the bar on one line (${b.rows} rows)`);
     // (On a phone up to 700px tall the row is folded behind ⋯ Tools. On a phone up to 800px tall, a tablet on its side
     // shorter than 768px (1024×700, its panel at its shortest) or a phone on its side, the words would take it a line

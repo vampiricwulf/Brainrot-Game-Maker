@@ -1,5 +1,5 @@
 // The help that shows once on this computer: the editor's 💡 Tips folds (open the first time a place is seen: see
-// editor/Tips.svelte), the note 🙈 Hide gives the first time, and the Final's how-to in the reveals. 💡 Show all tips
+// editor/Tips.svelte), the note ⛶ Stage only gives the first time, and the Final's how-to in the reveals. 💡 Show all tips
 // again forgets that they were seen.
 
 /** The once-only notes (the 💡 Tips folds are every `jb.tips.…`): on the game screen, and a phone's "Made for a computer". */

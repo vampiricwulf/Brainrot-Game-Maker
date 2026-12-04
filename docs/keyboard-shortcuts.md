@@ -65,7 +65,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 |---|---|
 | `A` | Open or bring forward the audience window |
 | `Shift+A` | Open the scores-only window |
-| `H` | Hide or show the host controls |
+| `H` | ⛶ Stage only: your controls go away (again: they come back) |
 | `F` | Full screen |
 | `Space` / `←` `→` / `M` | Play or pause, seek, mute media |
 | `Shift+M` | Stop the game's sounds on stream |

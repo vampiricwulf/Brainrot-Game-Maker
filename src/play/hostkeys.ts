@@ -100,7 +100,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       ['A', 'Open / focus the audience window (never closes it)'],
       ['Shift+A', 'Open / focus ▭ Scores window: only the score plates and the countdown, for a lower third in OBS'],
-      ['H', 'Hide / show the host controls'],
+      ['H', '⛶ Stage only: your controls go away (again: they come back)'],
       ['F', 'Full-screen'],
       [
         '?',

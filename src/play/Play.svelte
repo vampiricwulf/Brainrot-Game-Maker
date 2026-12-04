@@ -991,7 +991,7 @@
   let hideAgain = false;
 
   /**
-   * 🙈 Hide: the controls go. In one window, the first time ever, a short note says how to bring them back (there's no
+   * ⛶ Stage only: the controls go. In one window, the first time ever, a short note says how to bring them back (there's no
    * button for it on screen until the mouse moves). Viewers see it for those few seconds too.
    */
   function hideByButton(): void {
@@ -1008,7 +1008,7 @@
     hideNote = true;
     setTimeout(() => (hideNote = false), 3500);
   }
-  /** The note 🙈 Hide shows the first time: "Press H to bring the controls back". */
+  /** The note ⛶ Stage only shows the first time: "Press H to bring the controls back". */
   let hideNote = $state(false);
   $effect(() => {
     const need = needControls;

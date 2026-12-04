@@ -13,7 +13,7 @@
 // drawn on the RPG stage in one window leaves the stage its size, a confirmation leaves one main button (its own), ✔ / ✘
 // hand the focus to the main button, and
 // on a narrow window the fixed bar stays on one line (🚪 Exit at the right; ❔ Help as its sign up to 1040px, its word
-// above, which opens the keys on During the game, where 💡 Show all tips again brings 🙈 Hide's note back). With six
+// above, which opens the keys on During the game, where 💡 Show all tips again brings ⛶ Stage only's note back). With six
 // players in a single window (at
 // 1366×768, 1200×720, 1024×768 and 960×900, and a long Final name) the stage keeps one size from the board to a clue and
 // with a player picked (the chips where they were on the board, each one's ✔ / ✘ at least 36×32 px and 6–8 px apart) (on a $1,000 clue too: a long name is cut short on ＋ Award and − Deduct, never the amount), and
@@ -242,17 +242,17 @@ try {
     `during the category reveal the status line says so (${introStatus.replace(/\s+/g, ' ')})`,
   );
   await page.getByRole('button', { name: 'Skip intro' }).click();
-  // 🙈 Hide in one window: the first time, a note says how to get the controls back.
+  // ⛶ Stage only in one window: the first time, a note says how to get the controls back.
   // (A fake clock from here, which still runs as time goes, so the note's 3.5 s, set by this click, can be run past at
   // once below instead of waited out.)
   await page.clock.install();
-  await page.getByRole('button', { name: '🙈 Hide', exact: true }).click();
+  await page.getByRole('button', { name: '⛶ Stage only', exact: true }).click();
   await toastsIn(page, { hasText: 'Press H to bring the controls back' }).waitFor();
   await page.keyboard.press('h');
-  await page.getByRole('button', { name: '🙈 Hide', exact: true }).waitFor();
-  assert(true, '🙈 Hide says “Press H to bring the controls back” the first time, and H does');
+  await page.getByRole('button', { name: '⛶ Stage only', exact: true }).waitFor();
+  assert(true, '⛶ Stage only says “Press H to bring the controls back” the first time, and H does');
   // ❔ Help at the bar's end: the keys window, on During the game, its foot with the guide and 💡 Show all tips again
-  // (🙈 Hide's note shows again: its once-only mark is gone, and set again by the next 🙈 Hide).
+  // (⛶ Stage only's note shows again: its once-only mark is gone, and set again by the next ⛶ Stage only).
   // (Its dot: what moved lately, not shown on this computer yet. The keys window opens on it, and it goes.)
   const movedDot = hostPanelIn(page).locator('.fixed [data-moved-dot]');
   assert((await movedDot.count()) === 1, '❔ Help has a dot while what moved lately is new here');
@@ -284,7 +284,7 @@ try {
   await help.waitFor({ state: 'detached' });
   // (Past the first note's 3.5 seconds, so a note now is the new one.)
   await page.clock.runFor(3600);
-  await page.getByRole('button', { name: '🙈 Hide', exact: true }).click();
+  await page.getByRole('button', { name: '⛶ Stage only', exact: true }).click();
   assert(
     await toastsIn(page, { hasText: 'Press H to bring the controls back' })
       .waitFor({ timeout: 2000 })
@@ -292,10 +292,10 @@ try {
         () => true,
         () => false,
       ),
-    '💡 Show all tips again: the next 🙈 Hide says how to get the controls back again',
+    '💡 Show all tips again: the next ⛶ Stage only says how to get the controls back again',
   );
   await page.keyboard.press('h');
-  await page.getByRole('button', { name: '🙈 Hide', exact: true }).waitFor();
+  await page.getByRole('button', { name: '⛶ Stage only', exact: true }).waitFor();
 
   const btn = (name) => hostPanelIn(page).locator('.fixed').getByRole('button', { name, exact: true });
   const box = async (l) => {

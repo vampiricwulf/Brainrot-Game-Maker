@@ -59,7 +59,7 @@ or parts to the players yourself. That works, but it's only a note, with two fix
 
 | Mode | What viewers see | Use it when |
 |---|---|---|
-| **Single window** | This window. Press `H` to hide your controls. You don't see answers before you reveal them. | You share one screen and don't mind viewers seeing your panel, and you keep the 🖨 answer key at hand. |
+| **Single window** | This window. Press `H` (⛶ Stage only) to hide your controls. You don't see answers before you reveal them. | You share one screen and don't mind viewers seeing your panel, and you keep the 🖨 answer key at hand. |
 | **📺 Separate audience window** | A clean window for OBS or Discord. Your window keeps the answers, notes and controls. | You stream. Recommended. |
 
 In two-window mode, **📺 Open it now** (or **Start game**) opens the audience window. Click it once so it can play sound.
@@ -118,7 +118,7 @@ The panel keeps the same layout in every round:
    navigation (◀ Previous round, the round list, Next round ▶) on the right. Leaving a round early asks
    first. In the round list, `↓` and `↑` only move it (or type a round's first letter); `Enter` asks to go there.
 5. **A fixed bar**: ↶ Undo, ↷ Redo, 📜 Log (shown pressed while it's open; with an audience window it opens beside
-   your stage preview, so the panel keeps its width), 👥 Players, ⚖ Rules, ⬛ Be right back, 🙈 Hide, 🔊 Sound, 📺 Audience,
+   your stage preview, so the panel keeps its width), 👥 Players, ⚖ Rules, ⬛ Be right back, ⛶ Stage only, 🔊 Sound, 📺 Audience,
    ▭ Scores window, ❔ Help and 🚪 Exit.
 
 ### The blue button

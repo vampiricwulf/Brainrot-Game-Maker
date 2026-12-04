@@ -891,7 +891,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
     the stage), so the status line names the tile the keys are on ("Maya picks · pick a tile Enter opens Memes $200 ·
     arrows move"; not a secret, the stage shows the tile). The ring (white, in a dark band) stays at least 3 screen px
-    on a scaled-down stage. `H` (🙈 Hide) hides the host controls (then
+    on a scaled-down stage. `H` (⛶ Stage only: "H: your controls go away; in one window viewers see only the stage") hides the host controls (then
     nothing on the stage shows a focus ring until the host moves the keys: Tab, or the board's arrow keys; Show
     controls shows when the mouse moves, or on a touch screen at a first tap, which does nothing else). The
     panel's status line shows the 📝 host notes of the clue, the slides round, the tiebreaker or the Final, with a
@@ -980,7 +980,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     nothing scrolled; the ⚠ Viewers see this chip is just ⚠, as on an upright phone. The tools row folds behind **⋯ Tools** there as on a short phone, and the
     Amount row keeps to one line (the word Amount as its box's placeholder). If its rows still can't all fit, the
     column scrolls (on the smallest, 568×320, a roll's box with the tools row out is a few rows and scrolls). Its
-    messages show over the column, never the stage; with the controls hidden (🙈 Hide) there is no column, and the
+    messages show over the column, never the stage; with the controls hidden (⛶ Stage only) there is no column, and the
     note on bringing them back stays at the stage's foot, clear of the Show controls pill it names. A short
     touch window narrower than that (480×320, a phone upright with its keyboard up) keeps the rule above: there a
     column would leave the stage smaller than it was (`tests/e2e/phonepanel.mjs`).
@@ -1072,14 +1072,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   situation's box is open, a 🤝 partner clue's, a Daily Double's wager, a tile's own 🎡 / 🎲 or the Final's, the tools
   row is drawn in the ghost look, `.quiettools`, its words, edges and places as they are, so the box is what the eye
   finds), then a fixed
-  bar in groups by purpose (Undo, Redo · Log, Players, Rules · ⬛ Be right back (▶ Back on while it's up, its tooltip quoting the card's words), Hide · Sound, Audience, ▭ Scores window, ● while
+  bar in groups by purpose (Undo, Redo · Log, Players, Rules · ⬛ Be right back (▶ Back on while it's up, its tooltip quoting the card's words), ⛶ Stage only · Sound, Audience, ▭ Scores window, ● while
   open · ❔ Help, Exit; 📜 Log shows pressed while the Log is open, which with an audience window sits beside the host's
   stage preview and info, taking its room from them, so the host panel under them keeps its full width; with a mouse ▭ Scores window as ▭ up to 1340 px wide, ❔ Help as its sign only up to 1040 px, and under about
   940 px the others too (⬛ Be right back as ⬛), so it stays one line (their tooltips say what they are); a touch screen with no mouse shows no
-  tooltips, so there ▭ Scores window, 📺 Audience, ⬛ Be right back (its `K` left off: a touch screen has no keys) and 🙈
-  Hide keep their words at every width, and the rest theirs from
+  tooltips, so there ▭ Scores window, 📺 Audience, ⬛ Be right back (its `K` left off: a touch screen has no keys) and ⛶
+  Stage only keep their words at every width, and the rest theirs from
   1100 px wide (one line, its buttons a little smaller up to 1340 px), under that as their signs, 4 px apart (one line
-  from about 810 px wide, two under that), on a phone held upright wrapping button by button, its rows 2 px apart
+  from about 820 px wide, two under that), on a phone held upright wrapping button by button, its rows 2 px apart
   (three rows from 320 to 390 px wide, ⬛ Be right back as its sign up to 340 px, so the moment's box keeps its room), and on
   a phone on its side (up to 500 px tall) all signs: under the stage on one line, in the column beside it (above)
   wrapping button by button;
@@ -1088,7 +1088,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   upright up to 800 px tall (360×740), a tablet on its side shorter than 768 px up to 1240 px wide (1024×700, the panel
   at its shortest; there the row stays one line) or a phone on its side, where their words would take the row a line
   more out of that room; beside the stage a grid: Undo Redo and the lists, then Sound, Audience
-  and Scores window across both columns, then Be right back Hide and Help Exit, every word kept but ⬛'s `K`, which its tooltip says). On a short window the round's own
+  and Scores window across both columns, then Be right back, Stage only and Help Exit, every word kept but ⬛'s `K`, which its tooltip says). On a short window the round's own
   box keeps a few rows in sight (the panel scrolls), a roll's box above it too. **A clue's flow row** (the row level with
   the main button: the Amount row, or the folded one with ± Other points…) keeps fixed places: ↩ Put back (keep tile)
   at its far left (on a Daily Double's splash it leads the ⭐ box's Wager row, the box filling the row's room; on
@@ -1979,7 +1979,7 @@ moves something adds its line there. The main keys:
 | `Shift+Q` | 🏅 Rank (§6.6): then `1`–`9` place players best first, `=` ties, `Backspace` takes the last off, `Enter` gives the points as one step, `Esc` closes |
 | `Ctrl+Z` / `Ctrl+Shift+Z` (`Ctrl+Y`) | Undo / redo (scores, moves, tiles, the Final…). On a clue with nothing in it to undo yet, `Ctrl+Z` for a step from before it asks first ("Undo Sports $1,000 marked as played (from before this clue)? Ctrl+Z again") |
 | `A` / `Shift+A` | Open or focus the audience window / the scores-only window |
-| `L` · `H` · `F` · `?` | Log · hide host controls · full-screen · the key list |
+| `L` · `H` · `F` · `?` | Log · ⛶ Stage only (the host controls go, and come back) · full-screen · the key list |
 
 With an item the host put on the stage picked (§6.2: by a click, or `Tab` to it), these keys are its own before the
 game's (`itemKey` in Play.svelte): `Esc` puts it down (it doesn't go back to the board), `Delete` or `Backspace` takes

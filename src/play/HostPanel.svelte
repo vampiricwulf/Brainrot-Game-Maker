@@ -2467,7 +2467,7 @@
       >
         {app.live.cover ? '▶' : '⬛'} <span class="txt">{app.live.cover ? 'Back on' : 'Be right back'}</span> <kbd aria-hidden="true">K</kbd>
       </button>
-      <button onclick={onhide} title="H: hide the controls (in a single window, viewers see only the stage)">🙈 <span class="txt">Hide</span></button>
+      <button onclick={onhide} title="H: your controls go away; in one window viewers see only the stage">⛶ <span class="txt">Stage only</span></button>
     </span>
     <span class="divider" aria-hidden="true"></span>
     <!-- What goes to the stream: its sound, the audience window and the scores-only window (a lower third for OBS).
@@ -3221,12 +3221,14 @@
     font-size: 12px;
   }
   /* The fixed bar as a two-column grid of its groups, 🚪 Exit in the bottom-right cell: ↶ Undo ↷ Redo and the lists,
-     then the stream's (🔊 Sound, 📺 Audience, ▭ Scores window) across both, then ⬛ Be right back 🙈 Hide and ❔ Help 🚪 Exit. */
+     then the stream's (🔊 Sound, 📺 Audience, ▭ Scores window) across both, then ⬛ Be right back ⛶ Stage only at the
+     left of the last row and ❔ Help 🚪 Exit at its right. */
   .side > .fixed {
     display: grid;
-    /* (The left groups as wide as they need, the right ones the rest: Log, Players and Rules stay on one line.) */
+    /* (↶ Undo ↷ Redo as wide as they need, the lists the rest: Log, Players and Rules stay on one line. The last row
+       spans both, so ⬛ Be right back's and ⛶ Stage only's words don't widen the left column.) */
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: 'edit lists' 'windows windows' 'screen exit';
+    grid-template-areas: 'edit lists' 'windows windows' 'foot foot';
     align-items: start;
   }
   .side .g-edit {
@@ -3236,13 +3238,15 @@
     grid-area: lists;
   }
   .side .g-screen {
-    grid-area: screen;
+    grid-area: foot;
+    justify-self: start;
   }
   .side .g-windows {
     grid-area: windows;
   }
   .side .g-exit {
-    grid-area: exit;
+    grid-area: foot;
+    justify-self: end;
     justify-content: flex-end;
   }
   .side > .fixed > :is(.divider, .spacer) {
@@ -3366,7 +3370,7 @@
       white-space: nowrap;
     }
   }
-  /* With a mouse, narrower still under the stage (a laptop zoomed in): ↶ ↷ 🔊 📜 👥 ⚖ ⬛ 🙈 📺 ❔ as their signs only (still
+  /* With a mouse, narrower still under the stage (a laptop zoomed in): ↶ ↷ 🔊 📜 👥 ⚖ ⬛ ⛶ 📺 ❔ as their signs only (still
      read out by name, their tooltips say what they do), so the fixed bar stays one line, 🚪 Exit at its right. */
   @media (max-width: 940px) and (hover: hover) {
     .panel:not(.side) > .fixed :is(.word, .txt) {
@@ -3379,7 +3383,7 @@
     }
   }
   /* A touch screen shows no tooltips, so under the stage the bar keeps the words a sign can't say at every width:
-     ▭ Scores window, 📺 Audience, ⬛ Be right back and 🙈 Hide. The others (↶ ↷ 📜 👥 ⚖ 🔊 ❔) keep theirs where all
+     ▭ Scores window, 📺 Audience, ⬛ Be right back and ⛶ Stage only. The others (↶ ↷ 📜 👥 ⚖ 🔊 ❔) keep theirs where all
      of it fits on one line (from 1100px wide, a tablet on its side, with its buttons a little smaller up to 1340px
      as at 1180px with a mouse); narrower, they go to their signs. On a phone held upright the bar wraps anyway: its
      rows come out of the panel, never the stage. */
@@ -3917,7 +3921,7 @@
     background: var(--accent);
   }
   /* ⬛ Be right back's K: beside the stage its tooltip says it, and a touch screen has no keys (nor tooltips) to need it,
-     so there its words keep to one line with ⛶'s (the column's groups each one line; a small phone's bar three rows). */
+     so there its words keep to one line with ⛶ Stage only's (the column's groups each one line; a small phone's bar three rows). */
   .side .cover-toggle kbd {
     display: none;
   }
