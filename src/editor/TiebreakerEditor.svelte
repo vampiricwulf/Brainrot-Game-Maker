@@ -32,10 +32,11 @@
   import { tick } from 'svelte';
   import { take } from '../lib/nav.svelte';
   import { ownTextTargets, textStyleTargets } from '../lib/ops';
-  import { setSlideText, slideText, type TextEl } from '../lib/model';
+  import { type TextEl } from '../lib/model';
   import SlideEditor from './slide/SlideEditor.svelte';
   import SlideTabs, { slideKeyOf } from './SlideTabs.svelte';
   import PageHeader from './PageHeader.svelte';
+  import QuestionQuick from './question/QuestionQuick.svelte';
 
   let tbSide = $state<'q' | 'a'>('q');
   // Like a board clue, it can have several question slides, shown in order before the answer.
@@ -96,32 +97,7 @@
     {@render toggle()}
     {@const tb = app.game.tiebreaker}
     <!-- Quick text: the main text of each slide, so a plain tiebreaker never needs the canvas. -->
-    <div class="quick">
-      <label class="field">
-        {qslides.length > 1 ? `Question (slide ${at + 1} of ${qslides.length})` : 'Question'}
-        <textarea
-          bind:this={qField}
-          rows="2"
-          data-field="q"
-          placeholder="Type the tiebreaker question…"
-          value={slideText(qslide)}
-          oninput={(e) => setSlideText(qslide, e.currentTarget.value) && followClueText(app.game, [qslide])}></textarea>
-      </label>
-      <label class="field">
-        Answer (hidden until revealed)
-        <textarea
-          rows="2"
-          data-field="a"
-          placeholder="Type the answer…"
-          value={slideText(tb.answerSlide)}
-          oninput={(e) => setSlideText(tb.answerSlide, e.currentTarget.value) && followClueText(app.game, [tb.answerSlide])}></textarea>
-      </label>
-      <!-- (Across both columns: the rule the host judges by, say "closest without going over wins".) -->
-      <label class="field notes">
-        Host notes (off stream, except in a single window)
-        <textarea rows="1" data-field="notes" value={tb.hostNotes ?? ''} oninput={(e) => (tb.hostNotes = e.currentTarget.value)}></textarea>
-      </label>
-    </div>
+    <QuestionQuick kind="tb" {qslide} {at} count={qslides.length} qplaceholder="Type the tiebreaker question…" answer={tb.answerSlide} notes={tb} bind:qField />
     <SlideTabs
       holder={tb}
       bind:side={tbSide}
@@ -149,8 +125,7 @@
 <style>
   /* The header and fields stay at the readable width of a page of settings; the slide under them fills the screen, as
      a slides round's does, never smaller than it is at that width (see FinalEditor). */
-  .tb > :global(.page-header),
-  .quick {
+  .tb > :global(.page-header) {
     max-width: var(--page-width);
   }
   .tb {
@@ -173,25 +148,5 @@
   }
   .empty .ic {
     font-size: 32px;
-  }
-  .quick {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 12px;
-  }
-  .quick .notes {
-    grid-column: 1 / -1;
-  }
-  .quick textarea {
-    resize: none;
-    field-sizing: content;
-    min-height: calc(2lh + 14px);
-    max-height: calc(4lh + 14px);
-  }
-  @media (max-width: 900px) {
-    .quick {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

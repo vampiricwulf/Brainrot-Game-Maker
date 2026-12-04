@@ -33,7 +33,6 @@
     categoryLabel,
     clueCardName,
     clueCardWords,
-    clueCountdown,
     clueValueTyped,
     formatPoints,
     MAX_CARDS,
@@ -41,7 +40,6 @@
     questionSlides,
     roundName,
     type ClueType,
-    setSlideText,
     slideText,
     type BoardRound,
     type CardGoesTo,
@@ -54,7 +52,8 @@
   import { clip } from '../lib/buzzproto';
   import { questionText } from '../lib/buzz';
   import CardBar from './CardBar.svelte';
-  import SameAsAnswer from './SameAsAnswer.svelte';
+  import QuestionQuick from './question/QuestionQuick.svelte';
+  import QuestionOptions from './question/QuestionOptions.svelte';
   import RecapNote from './RecapNote.svelte';
   import PartnerSettings from './PartnerSettings.svelte';
   import ChoicesEditor from './ChoicesEditor.svelte';
@@ -708,19 +707,7 @@
           />
           No answer<span class="more-words wide-words">{' '}(just its slides)</span></label
         >
-        {#if clue.type === 'standard'}
-          <label
-            class="check"
-            title="✍ Everyone answers (in secret, on their phones). With phone buzzers: nobody buzzes; every player types an answer on their phone, only you see them, and you mark each right or wrong. Without phones it plays as usual."
-            ><input
-              type="checkbox"
-              disabled={clue.empty}
-              aria-label="✍ Everyone answers (in secret, on their phones)"
-              bind:checked={() => !!clue.everyone, (v) => (v ? (clue.everyone = true) : delete clue.everyone)}
-            />
-            ✍ Everyone answers<span class="more-words">{' '}(in secret, on their phones)</span></label
-          >
-        {/if}
+        {#if clue.type === 'standard'}<QuestionOptions q={clue} only={['everyone']} disabled={clue.empty} />{/if}
         <!-- No Pass (everyone must play): the author's choice on an ordinary buzz-in tile; a ✍ clue (and its multiple
              choice), a Daily Double and a partner clue are always played by everyone in them, so it shows ticked and fixed. -->
         <label
@@ -775,21 +762,7 @@
                 : ownReward || 'None'}</button
           >
         {/if}
-        <label class="field" title="Countdown when this clue opens. Blank = game default, 0 = no countdown.">
-          ⏱️ Countdown (s)
-          <!-- Whole seconds, at least 1 (blank: the game's default, 0: none). -->
-          <input
-            type="number"
-            min="0"
-            step="1"
-            class="secs"
-            disabled={clue.empty}
-            placeholder={app.game.settings.defaultTimerSeconds ? String(app.game.settings.defaultTimerSeconds) : 'none'}
-            value={clue.timerSeconds ?? ''}
-            oninput={(e) => (clue.timerSeconds = clueCountdown(e.currentTarget.value))}
-            onchange={(e) => (e.currentTarget.value = clue.timerSeconds === null || clue.timerSeconds === undefined ? '' : String(clue.timerSeconds))}
-          />
-        </label>
+        <QuestionOptions q={clue} only={['countdown']} disabled={clue.empty} />
         <label class="field" title="Show this on the board tile instead of the value">
           Tile shows
           <input
@@ -853,53 +826,22 @@
         <p class="muted empty-note">⬚ An empty tile isn't played: the board shows a blank here. Untick <b>⬚ Empty tile</b> to use this tile again.</p>
       {:else}
         <!-- Quick text: the main text of each slide, so plain clues never need the canvas. Tab moves along. -->
-        <div class="quick" class:four={!!card}>
-          <!-- (A clue with several question slides: the one open below.) -->
-          <label class="field">
-            {qslides.length > 1 ? `Question (slide ${at + 1} of ${qslides.length})` : 'Question'}
-            <textarea
-              bind:this={questionField}
-              dir="auto"
-              data-field="q"
-              rows="2"
-              placeholder={at ? 'Type what this slide adds…' : 'Type the question…'}
-              value={slideText(qslide)}
-              oninput={(e) => setSlideText(qslide, e.currentTarget.value) && followClueText(app.game, [qslide])}></textarea>
-          </label>
-          <label class="field">
-            Answer (hidden until revealed)
-            <textarea
-              bind:this={answerField}
-              dir="auto"
-              data-field="a"
-              rows="2"
-              placeholder="Type the answer…"
-              value={slideText(clue.answerSlide)}
-              oninput={(e) => setSlideText(clue.answerSlide, e.currentTarget.value) && followClueText(app.game, [clue.answerSlide])}></textarea>
-          </label>
-          {#if card}
-            <!-- (The card open, else the last one opened: Card 1 at first. A long name is cut: the modal's height is
-                 fixed. While it's empty, ⧉ Same as the answer sits in its box's corner.) -->
-            <div class="cardq" class:empty={!slideHasContent(card)}>
-              <label class="field">
-                🤫 {clip(clueCardName(card, cardAt), 24)} words (only who you send it to sees them)
-                <textarea
-                  bind:this={cardField}
-                  dir="auto"
-                  data-field="card"
-                  rows="2"
-                  placeholder="Type what they’ll see…"
-                  value={slideText(card)}
-                  oninput={(e) => setSlideText(card, e.currentTarget.value) && followClueText(app.game, [card])}></textarea>
-              </label>
-              {#if !slideHasContent(card)}<SameAsAnswer answer={clue.answerSlide} oncopy={copyAnswer} />{/if}
-            </div>
-          {/if}
-          <label class="field">
-            Host notes (off stream, except in a single window)
-            <textarea rows="2" data-field="notes" value={clue.hostNotes ?? ''} oninput={(e) => (clue.hostNotes = e.currentTarget.value)}></textarea>
-          </label>
-        </div>
+        <QuestionQuick
+          kind="clue"
+          {qslide}
+          {at}
+          count={qslides.length}
+          qplaceholder={at ? 'Type what this slide adds…' : 'Type the question…'}
+          answer={clue.answerSlide}
+          notes={clue}
+          {card}
+          {cardAt}
+          oncopy={copyAnswer}
+          dir="auto"
+          bind:qField={questionField}
+          bind:aField={answerField}
+          bind:cardField
+        />
         <div class="tabs">
           <!-- The question slides in the order they show, then the answer. -->
           <!-- (One Tab stop, the open slide's: ←/→ go along, see tabKey.) -->
@@ -1078,22 +1020,22 @@
     gap: 12px;
   }
   /* Ticks and buttons line up with the fields (under their labels). */
-  .opts .check {
+  .opts :global(.check) {
     min-height: 31px;
   }
   /* (Narrow enough that the Type row, 🖼️ Tile image included, is one line on a 1280 laptop.) */
-  .opts input[type='number'] {
+  .opts :global(input[type='number']) {
     width: 9ch;
   }
   /* An empty tile has no type, value, timer or face. */
-  .opts :is(input, select):disabled {
+  .opts :global(:is(input, select):disabled) {
     opacity: 0.45;
   }
   .empty-note {
     margin: 24px 0;
     text-align: center;
   }
-  .secs {
+  .opts :global(.secs) {
     width: 70px;
   }
   /* 🎁 Gives… (Also gives, in its name): short (its words in full in its name), greyed while it goes by the row's, as Value's placeholder. */
@@ -1114,7 +1056,7 @@
     width: 12ch;
   }
   @media (max-width: 1300px) {
-    .more-words {
+    .opts :global(.more-words) {
       display: none;
     }
   }
@@ -1135,16 +1077,6 @@
     height: 31px;
     border-radius: 4px;
   }
-  .quick {
-    display: grid;
-    grid-template-columns: 1.3fr 1fr 1fr;
-    gap: 12px;
-    /* (The boxes line up at the bottom whatever their labels wrap to: a card's is long.) */
-    align-items: end;
-  }
-  .quick.four {
-    grid-template-columns: 1.2fr 1fr 1fr 1fr;
-  }
   /* The slide editor takes the height the fields above leave (and the width 📱 On their phone leaves). */
   .clue > .card-edit {
     display: flex;
@@ -1155,21 +1087,6 @@
   }
   .card-edit > :global(.se) {
     min-width: 0;
-  }
-  /* An empty card's box holds ⧉ Same as the answer in its corner (SameAsAnswer). */
-  .cardq {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-  }
-  .cardq.empty textarea {
-    padding-bottom: 32px;
-  }
-  .quick textarea {
-    resize: none;
-    field-sizing: content;
-    min-height: calc(2lh + 14px);
-    max-height: calc(4lh + 14px);
   }
   /* The tabs and the slide's buttons on one line where they fit (short names past four; the tabs scroll if they must);
      where the buttons can't sit whole beside 320px of tabs (a laptop beside the sidebar), they drop under them together,
@@ -1225,10 +1142,6 @@
     line-height: 1.25;
   }
   @media (max-width: 900px) {
-    .quick,
-    .quick.four {
-      grid-template-columns: 1fr;
-    }
     .clue > .card-edit {
       flex-direction: column;
       flex: none;

@@ -15,8 +15,6 @@
     finalName,
     MAX_CARDS,
     questionSlides,
-    setSlideText,
-    slideText,
     type CardGoesTo,
     type ClueCard,
     type ExtraSlide,
@@ -27,9 +25,8 @@
   import { addCard, deleteCard, duplicateCard, FINAL_GOES_TO, finalGoesToLabel, moveCard } from '../lib/partner';
   import { clip } from '../lib/buzzproto';
   import { followClueText } from '../lib/cluetext';
-  import { slideHasContent } from '../lib/usage';
   import CardBar from './CardBar.svelte';
-  import SameAsAnswer from './SameAsAnswer.svelte';
+  import QuestionQuick from './question/QuestionQuick.svelte';
   import RecapNote from './RecapNote.svelte';
   import { questionText } from '../lib/buzz';
   import ChoicesEditor from './ChoicesEditor.svelte';
@@ -230,49 +227,21 @@
     {/if}
   </div>
   <!-- Quick text: the main text of each slide, so a plain final never needs the canvas (like the clue editor's). -->
-  <div class="quick" class:four={!!card}>
-    <label class="field">
-      {qslides.length > 1 ? `Question (slide ${at + 1} of ${qslides.length})` : 'Question'}
-      <textarea
-        bind:this={qField}
-        rows="2"
-        data-field="q"
-        placeholder="Type the final question…"
-        value={slideText(qslide)}
-        oninput={(e) => setSlideText(qslide, e.currentTarget.value) && followClueText(app.game, [qslide])}></textarea>
-    </label>
-    <label class="field">
-      Answer (hidden until revealed)
-      <textarea
-        rows="2"
-        data-field="a"
-        placeholder="Type the answer…"
-        value={slideText(round.answerSlide)}
-        oninput={(e) => setSlideText(round.answerSlide, e.currentTarget.value) && followClueText(app.game, [round.answerSlide])}></textarea>
-    </label>
-    {#if card}
-      <!-- (The card open, else the last one opened: Card 1 at first. A long name is cut. While it's empty, ⧉ Same as the
-         answer sits in its box's corner.) -->
-      <div class="cardq" class:empty={!slideHasContent(card)}>
-        <label class="field">
-          🤫 {clip(clueCardName(card, cardAt), 24)} words (only who you send it to sees them)
-          <textarea
-            bind:this={cardField}
-            rows="2"
-            dir="auto"
-            data-field="card"
-            placeholder="Type what they’ll see…"
-            value={slideText(card)}
-            oninput={(e) => setSlideText(card, e.currentTarget.value) && followClueText(app.game, [card])}></textarea>
-        </label>
-        {#if !slideHasContent(card)}<SameAsAnswer answer={round.answerSlide} oncopy={copyAnswer} />{/if}
-      </div>
-    {/if}
-    <label class="field">
-      Host notes (off stream, except in a single window)
-      <textarea rows="2" data-field="round-notes" value={round.hostNotes ?? ''} oninput={(e) => (round.hostNotes = e.currentTarget.value)}></textarea>
-    </label>
-  </div>
+  <QuestionQuick
+    kind="final"
+    {qslide}
+    {at}
+    count={qslides.length}
+    qplaceholder="Type the final question…"
+    answer={round.answerSlide}
+    notes={round}
+    notesField="round-notes"
+    {card}
+    {cardAt}
+    oncopy={copyAnswer}
+    bind:qField
+    bind:cardField
+  />
   <SlideTabs
     bind:this={tabs}
     holder={round}
@@ -343,38 +312,11 @@
   /* The fields stay at the readable width of a page of settings; the slide under them fills the screen, as a slides
      round's does, no taller than the window has room for, and never smaller than it is at the readable width (it sits
      under the Final's settings, so on a laptop that room is small: the page scrolls to it instead). */
-  .grid,
-  .quick {
+  .grid {
     max-width: var(--page-width);
   }
   .card-edit {
     --fit-floor: var(--page-slide-width);
-  }
-  .quick {
-    display: grid;
-    grid-template-columns: 1.3fr 1fr 1fr;
-    gap: 12px;
-    margin-bottom: 12px;
-    /* (The boxes line up at the bottom whatever their labels wrap to: a card's is long.) */
-    align-items: end;
-  }
-  .quick.four {
-    grid-template-columns: 1.2fr 1fr 1fr 1fr;
-  }
-  /* An empty card's box holds ⧉ Same as the answer in its corner (SameAsAnswer). */
-  .cardq {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-  }
-  .cardq.empty textarea {
-    padding-bottom: 32px;
-  }
-  .quick textarea {
-    resize: none;
-    field-sizing: content;
-    min-height: calc(2lh + 14px);
-    max-height: calc(4lh + 14px);
   }
   /* The slide editor takes the width 📱 On their phone leaves. */
   .card-edit {
@@ -387,10 +329,6 @@
     flex: 1;
   }
   @media (max-width: 900px) {
-    .quick,
-    .quick.four {
-      grid-template-columns: 1fr;
-    }
     .card-edit {
       flex-direction: column;
     }
