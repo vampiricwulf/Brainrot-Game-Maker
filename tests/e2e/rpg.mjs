@@ -941,6 +941,9 @@ async function bigWorld() {
   assert((await gemsOnCards()) === 0, 'the host-only Gems aren’t on the cards');
   await annCard.locator('[data-token="f_gems"]').click({ button: 'right' });
   await openMenu(host).getByRole('menuitem', { name: '👁 Show on the plates' }).click();
+  // (👥 Players closed first: Ctrl+Z then goes to the game.)
+  for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
+  await cardsWin.waitFor({ state: 'detached' });
   assert(
     await until(async () => (await gemsOnCards()) === 4),
     `👁 Show on the plates puts the Gems on every player’s card on the strip (${await gemsOnCards()})`,
