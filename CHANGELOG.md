@@ -50,7 +50,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - ▶ Play's 👥 Players: with the buzzer room up, each player's row keeps ▲ ▼ 🗑 on its line at 1280px wide with a wider system font (Linux's): the name box gives way a little more, and the ⋮⋮ grip takes the same room in every font (e7afc88b).
 - RPG rounds: screen music you paused with ⏸ in Playing now, then ▶ pressed on it under ⬛ Be right back, now plays on ▶ Back on. Before, it stayed silent while its row said it was playing (4ef31351).
 - 🔇 Stop sounds (`Shift+M`) pressed under ⬛ Be right back, while it held a slide's video or sound, now goes away at once. Before, it stayed in the tools row until ▶ Back on, and pressing it again did nothing (42f6ebf8).
-- RPG rounds: after clicking or right-clicking a screen on the minimap, the number pad's 8, 4, 6 and 2 (NumLock off) move the party again, as 9, 3, 1 and 7 did. Before, they only moved the minimap's highlight from screen to screen. The arrow keys still do that on the minimap, and in the ⤢ Full map the pad does too.
+- RPG rounds: after clicking or right-clicking a screen on the minimap, the number pad's 8, 4, 6 and 2 (NumLock off) move the party again, as 9, 3, 1 and 7 did. Before, they only moved the minimap's highlight from screen to screen. The arrow keys still do that on the minimap, and in the ⤢ Full map the pad does too (3e65170c).
 
 ## 2026-12-04
 
