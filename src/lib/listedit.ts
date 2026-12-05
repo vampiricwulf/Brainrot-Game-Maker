@@ -108,7 +108,8 @@ export function showTargetHere(t: string, kind: 'reveal' | 'hide', here: ShowHer
 /**
  * What a new Show / Hide button aims at here: the first object, else the first space, else (a Show's) the next hidden
  * thing on stage, else (a Hide's) the first slide item. Never a map screen (the host picks one: an object list's first
- * target stays its screen's first object). Null: a Hide with nothing to aim at (it isn't offered).
+ * target stays its screen's first object). Null: a Hide with nothing else to aim at (newShowTarget then picks a map
+ * screen, if there is one).
  */
 export function firstShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string | null {
   if (here.objects[0]) return `o:${here.objects[0]}`;
