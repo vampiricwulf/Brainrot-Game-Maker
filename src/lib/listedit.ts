@@ -107,15 +107,14 @@ export function showTargetHere(t: string, kind: 'reveal' | 'hide', here: ShowHer
 
 /**
  * What a new Show / Hide button aims at here: the first object, else the first space, else (a Show's) the next hidden
- * thing on stage, else (a Hide's) the first slide item, else the first map screen (never first: an object list's first
+ * thing on stage, else (a Hide's) the first slide item. Never a map screen (the host picks one: an object list's first
  * target stays its screen's first object). Null: a Hide with nothing to aim at (it isn't offered).
  */
 export function firstShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string | null {
   if (here.objects[0]) return `o:${here.objects[0]}`;
   if (here.spaces[0]) return `s:${here.spaces[0]}`;
   if (kind === 'reveal') return 'next';
-  if (here.items?.[0]) return `i:${here.items[0]}`;
-  return here.screens?.[0] ? `c:${here.screens[0]}` : null;
+  return here.items?.[0] ? `i:${here.items[0]}` : null;
 }
 
 /** A pasted Show / Hide button keeps a target that's here (the next hidden thing is everywhere), else aims again (firstShowTarget). */

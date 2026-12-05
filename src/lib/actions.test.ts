@@ -846,7 +846,7 @@ describe('👁 Show / 🙈 Hide aimed at a map screen (merges spec round 2, §M.
     setShowTarget(a, 'o:chest');
     expect(a).toEqual({ id: '1', do: 'reveal', object: 'chest' });
     const here = { objects: ['chest'], spaces: [], screens: ['m1/cave'] };
-    expect([firstShowTarget('reveal', here), firstShowTarget('hide', { objects: [], spaces: [], screens: ['m1/cave'] })]).toEqual(['o:chest', 'c:m1/cave']);
+    expect([firstShowTarget('reveal', here), firstShowTarget('hide', { objects: [], spaces: [], screens: ['m1/cave'] })]).toEqual(['o:chest', null]);
     const pasted: ShowAction = { id: '2', do: 'hide', screen: { map: 'm1', screen: 'cave' } };
     retargetShow(pasted, here);
     expect(showTarget(pasted)).toBe('c:m1/cave');
