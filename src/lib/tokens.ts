@@ -5,7 +5,7 @@
 // what a token used to be. Built on toolset.ts (the store) and actions.ts (what spending one runs).
 import { type Id, type Game, type Session, type StatField } from './model';
 import { blip, type Live } from './live';
-import { describeAction, runAction, type CardOffer, type RunContext } from './actions';
+import { describeAction, runAction, screenTargetWords, type CardOffer, type RunContext } from './actions';
 import { spaceSeen } from './hidden';
 import { hurts } from './rules';
 import {
@@ -366,7 +366,7 @@ export function spendToken(game: Game, session: Session, playerId: string, f: St
       // game a Send to a secret space, never by name.)
       said = actions.map((a) => {
         const text = `${name} ${verb} ${what}: ${describeAction(g, a, 'use', !!w.teams)}`;
-        const quiet = `${name} ${qverb} ${quietly}: ${describeAction(baseGame(g), a, 'use', !!w.teams, w.board ? spaceSeen(session, w.board.id) : undefined, true)}`;
+        const quiet = `${name} ${qverb} ${quietly}: ${screenTargetWords(g, session, a) ?? describeAction(baseGame(g), a, 'use', !!w.teams, w.board ? spaceSeen(session, w.board.id) : undefined, true)}`;
         return runAction(ctx, a, text, quiet === text ? undefined : quiet);
       });
       did = offered || JSON.stringify([session, w.live]) !== before;

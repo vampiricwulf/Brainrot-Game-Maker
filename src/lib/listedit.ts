@@ -6,6 +6,7 @@ import {
   CARD_NAME_MAX,
   DEAL_PART_MAX,
   newId,
+  showScreen,
   type Action,
   type BoardGameRound,
   type BoardSpace,
@@ -58,20 +59,23 @@ export function copyActions(list: readonly Action[]): Action[] {
 export type ShowAction = Extract<Action, { do: 'reveal' | 'hide' }>;
 
 /**
- * What a list's 👁 Show / 🙈 Hide buttons can aim at: the objects on its screen, the spaces on its board, and (the
- * editor's, not ⚙ Buttons… in play) the slide items with a cover anywhere in the game.
+ * What a list's 👁 Show / 🙈 Hide buttons can aim at: the objects on its screen, the spaces on its board, (the
+ * editor's, not ⚙ Buttons… in play) the slide items with a cover anywhere in the game, and the RPG map screens
+ * (`<map>/<screen>`: their place on the viewers' map).
  */
-export type ShowHere = { objects: readonly string[]; spaces: readonly string[]; items?: readonly string[] };
+export type ShowHere = { objects: readonly string[]; spaces: readonly string[]; items?: readonly string[]; screens?: readonly string[] };
 
 /**
  * A Show / Hide button's target, as the editor's select has it: `o:<id>` an object, `s:<id>` a space, `i:<id>` a slide
- * item, `next`, or ''.
+ * item, `next`, `c:<map>/<screen>` a map screen, or ''.
  */
 export function showTarget(a: ShowAction): string {
   if (a.object) return `o:${a.object}`;
   if (a.space) return `s:${a.space}`;
   if (a.item) return `i:${a.item}`;
-  return a.next ? 'next' : '';
+  if (a.next) return 'next';
+  const sc = showScreen(a);
+  return sc ? `c:${sc.map}/${sc.screen}` : '';
 }
 
 /** Aim it at `v` (showTarget's words): one target, the others go. */
@@ -85,6 +89,10 @@ export function setShowTarget(a: ShowAction, v: string): void {
   else if (v.startsWith('o:')) a.object = v.slice(2);
   else if (v.startsWith('s:')) a.space = v.slice(2);
   else if (v.startsWith('i:')) a.item = v.slice(2);
+  else if (v.startsWith('c:') && v.includes('/', 2)) {
+    const [map, screen] = [v.slice(2, v.indexOf('/', 2)), v.slice(v.indexOf('/', 2) + 1)];
+    a.screen = { map, screen };
+  }
 }
 
 /** Whether a target (showTarget's words) is one this list has (the next hidden thing: a Show's, everywhere). */
@@ -93,18 +101,21 @@ export function showTargetHere(t: string, kind: 'reveal' | 'hide', here: ShowHer
   if (t === 'next') return kind === 'reveal';
   if (t.startsWith('o:')) return here.objects.includes(id);
   if (t.startsWith('s:')) return here.spaces.includes(id);
+  if (t.startsWith('c:')) return !!here.screens?.includes(id);
   return t.startsWith('i:') && !!here.items?.includes(id);
 }
 
 /**
  * What a new Show / Hide button aims at here: the first object, else the first space, else (a Show's) the next hidden
- * thing on stage, else (a Hide's) the first slide item. Null: a Hide with nothing to aim at (it isn't offered).
+ * thing on stage, else (a Hide's) the first slide item, else the first map screen (never first: an object list's first
+ * target stays its screen's first object). Null: a Hide with nothing to aim at (it isn't offered).
  */
 export function firstShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string | null {
   if (here.objects[0]) return `o:${here.objects[0]}`;
   if (here.spaces[0]) return `s:${here.spaces[0]}`;
   if (kind === 'reveal') return 'next';
-  return here.items?.[0] ? `i:${here.items[0]}` : null;
+  if (here.items?.[0]) return `i:${here.items[0]}`;
+  return here.screens?.[0] ? `c:${here.screens[0]}` : null;
 }
 
 /** A pasted Show / Hide button keeps a target that's here (the next hidden thing is everywhere), else aims again (firstShowTarget). */

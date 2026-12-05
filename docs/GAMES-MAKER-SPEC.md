@@ -768,7 +768,8 @@ type Action =
                                                                    //   Set to N of a token (or a stat's value)
   // (do: 'item' { item, qty, op: 'give' | 'take' } was an item's give or take: loaded as a do: 'stat' add ±qty)
   | { do: 'score'; amount: number; who: Who }
-  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }  // one target (repair keeps the first)
+  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }  // one target (repair keeps the first);
+                                                                   //   `screen` alone aims at a screen on the viewers' map
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }
   | { do: 'note'; text: string };                                   // host-only reminder, e.g. "roll for trap"

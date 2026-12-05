@@ -212,7 +212,11 @@ export function duplicateMap(world: World, m: WorldMap): WorldMap {
       repoint(role.to);
       if (inside && role.arrive) role.arrive = objects.get(role.arrive) ?? role.arrive;
     }
-    for (const a of role?.actions ?? []) if (a.do === 'move') repoint(a.to);
+    for (const a of role?.actions ?? []) {
+      if (a.do === 'move') repoint(a.to);
+      // (A 👁 Show / 🙈 Hide aimed at a map screen: the copy's.)
+      else if ((a.do === 'reveal' || a.do === 'hide') && a.screen) repoint(a.screen);
+    }
   }
   world.maps.splice(world.maps.indexOf(m) + 1, 0, copy);
   return copy;
@@ -220,7 +224,7 @@ export function duplicateMap(world: World, m: WorldMap): WorldMap {
 
 /**
  * A copy of a whole world (to play in another round, or to change without changing this one's): fresh ids for it, its
- * maps, screens, looks and objects. Its ways out, doorways and 'move' buttons that led inside it lead to the copies.
+ * maps, screens, looks and objects. Its ways out, doorways, 'move' buttons and Show / Hide buttons that led inside it lead to the copies.
  * `taken`: the game's world names, so the copy's says it is one.
  */
 export function duplicateWorld(world: World, taken: readonly string[] = []): World {
@@ -251,7 +255,11 @@ export function duplicateWorld(world: World, taken: readonly string[] = []): Wor
   for (const el of worldObjects(copy)) {
     const role = el.role;
     if (role?.class === 'doorway' && role.to && repoint(role.to) && role.arrive) role.arrive = objects.get(role.arrive) ?? role.arrive;
-    for (const a of role?.actions ?? []) if (a.do === 'move') repoint(a.to);
+    for (const a of role?.actions ?? []) {
+      if (a.do === 'move') repoint(a.to);
+      // (A 👁 Show / 🙈 Hide aimed at a map screen: the copy's.)
+      else if ((a.do === 'reveal' || a.do === 'hide') && a.screen) repoint(a.screen);
+    }
   }
   return copy;
 }

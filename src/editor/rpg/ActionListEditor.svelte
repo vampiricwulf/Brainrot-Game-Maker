@@ -11,6 +11,7 @@
   import { keepNum, shown } from '../tools/numbox';
   import { copyActions, firstShowTarget, moveTo, pasteFor, retargetShow, setShowTarget, showTarget, showTargetHere, type ShowHere } from '../../lib/listedit';
   import { coveredItems } from '../../lib/usage';
+  import { allWorldsAsOne } from '../../lib/rpg';
   import { clone } from '../../lib/ops';
   import { dropMenu, menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import RowTools from '../RowTools.svelte';
@@ -152,11 +153,22 @@
   const covered = $derived(coveredItems(game));
   /** Kinds only a board game's spaces have. */
   const BOARD_ONLY: ActionKind[] = ['goto', 'steps', 'skip', 'again'];
-  /** What a 👁 Show / 🙈 Hide can aim at here: this screen's objects, this board's spaces (and, a Show's, the next hidden thing). */
+  /**
+   * The map screens a 👁 Show / 🙈 Hide can aim at (their place on the viewers' map): this list's world's, else every
+   * world's (a board space's, a token's), named as the editor names them (a world's map before it when there are more).
+   */
+  const mapScreens = $derived.by(() => {
+    const w = world ?? allWorldsAsOne(game);
+    return (w?.maps ?? []).flatMap((m) =>
+      m.screens.map((sc) => ({ value: `c:${m.id}/${sc.id}`, name: (w?.maps.length ?? 0) > 1 ? `${m.name} · ${sc.name}` : sc.name })),
+    );
+  });
+  /** What a 👁 Show / 🙈 Hide can aim at here: this screen's objects, this board's spaces (and, a Show's, the next hidden thing), the map screens. */
   const showHere = $derived<ShowHere>({
     objects: objects.map((o) => o.id),
     spaces: board?.spaces.map((sp) => sp.id) ?? [],
     items: covered.map((x) => x.el.id),
+    screens: mapScreens.map((x) => x.value.slice(2)),
   });
   /** Whether a kind can be added (or pasted) here: a Hide needs something to aim at, a Show always has the next hidden thing. */
   const kindHere = (k: ActionKind): boolean =>
@@ -720,9 +732,11 @@
                   ? '⚠ Deleted space — pick another'
                   : t.startsWith('i:')
                     ? '⚠ Deleted item — pick another'
-                    : t
-                      ? '⚠ Deleted object — pick another'
-                      : '— choose —'}</option
+                    : t.startsWith('c:')
+                      ? '⚠ Deleted screen — pick another'
+                      : t
+                        ? '⚠ Deleted object — pick another'
+                        : '— choose —'}</option
               >{/if}
             {#if a.do === 'reveal'}<option value="next">The next hidden thing on stage</option>{/if}
             {#if objects.length}
@@ -741,6 +755,14 @@
               </optgroup>
             {:else if here && t.startsWith('i:')}
               <option value={t}>{covered.find((x) => `i:${x.el.id}` === t)?.where}</option>
+            {/if}
+            <!-- (Masked, in play in one window: no screen is named, as one nobody has found yet would be on stream.) -->
+            {#if mapScreens.length && !masked}
+              <optgroup label="Screens (the viewers’ map)">
+                {#each mapScreens as sc (sc.value)}<option value={sc.value}>{sc.name}</option>{/each}
+              </optgroup>
+            {:else if here && t.startsWith('c:')}
+              <option value={t}>A map screen</option>
             {/if}
           </select>
         {:else if a.do === 'shop'}

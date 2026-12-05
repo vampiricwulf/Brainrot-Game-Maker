@@ -8,6 +8,7 @@ import {
   outcomeButtons,
   outcomeCards,
   runAction,
+  screenTargetWords,
   scoreEffect,
   scoreWords,
   stageHooks,
@@ -37,7 +38,8 @@ import { cardsOut } from './sentcards';
 import { coveredItems, mediaUsage } from './usage';
 import { actionProblem } from './refs';
 import { logged, stepText, undoAction } from './toolset';
-import { addScreenBeside, ensureWorld, moveTo, newRpgRound, newVariant, newWorld } from './rpg';
+import { addScreenBeside, ensureWorld, mapState, moveTo, newRpgRound, newVariant, newWorld } from './rpg';
+import { objectSeen } from './hidden';
 import { newSession } from './session';
 import { newStatField, statNumber, statValue } from './toolset';
 
@@ -779,5 +781,76 @@ describe('🔊 a sound button', () => {
     ctx.game.media.push({ id: 'pic', name: 'bell.png', mime: 'image/png', size: 1, kind: 'image' });
     ctx.game.statFields!.at(-1)!.icon = 'pic';
     expect(mediaUsage(ctx.game).get('pic')).toBe(1);
+  });
+});
+
+describe('👁 Show / 🙈 Hide aimed at a map screen (merges spec round 2, §M.3.6)', () => {
+  /** An RPG round: Start, and Cave east of it (not visited), on an "Only discovered" map; and a second world. */
+  function rpg() {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    const world = game.worlds![0];
+    const map = world.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const session = newSession(game);
+    const st = ensureWorld(session, game, round)!;
+    const ctx: RunContext = { game, session, live: newLive(), world, st, selected: [] };
+    const on = () => mapState(objectSeen(session, world.id), session.worlds![world.id], map, cave);
+    return { game, session, world, map, cave, st, ctx, on };
+  }
+
+  it('says where it aims; one window’s words never name it (describeAction can’t tell whether it was visited)', () => {
+    const { game, session, map, cave } = rpg();
+    const show: Action = { id: '1', do: 'reveal', screen: { map: map.id, screen: cave.id } };
+    const hide: Action = { id: '2', do: 'hide', screen: { map: map.id, screen: cave.id } };
+    expect([describeAction(game, show), describeAction(game, hide)]).toEqual(['Show Cave on the map', 'Hide Cave from the map']);
+    expect(describeAction(game, show, undefined, false, undefined, true)).toBe('Show a screen on the map');
+    // With the show at hand: "? (not visited)" until the party has stood on it, then its name.
+    expect(screenTargetWords(game, session, show)).toBe('Show ? (not visited) on the map');
+    session.worlds![game.worlds![0].id].knowledge[cave.id] = 'visited';
+    expect(screenTargetWords(game, session, hide)).toBe('Hide Cave from the map');
+    // A screen beside an object is where the object is (an older editor's): the object is the target.
+    expect(screenTargetWords(game, session, { ...show, object: 'chest' } as Action)).toBeUndefined();
+  });
+
+  it('runs as one step: on the viewers’ map, then off; one window’s step and words say “? (not visited)”', () => {
+    const { session, map, cave, ctx, on } = rpg();
+    const show: Action = { id: '1', do: 'reveal', screen: { map: map.id, screen: cave.id } };
+    expect(runAction({ ...ctx, hide: true }, show)).toBe('Show ? (not visited) on the map');
+    expect(on()).toBe('discovered');
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Show Cave on the map', 'Show ? (not visited) on the map']);
+    expect(runAction(ctx, { id: '2', do: 'hide', screen: { map: map.id, screen: cave.id } })).toBe('Hide Cave from the map');
+    expect(on()).toBeNull();
+    undoAction(session);
+    expect(on()).toBe('discovered');
+  });
+
+  it('a map hidden from viewers says so; a deleted screen too, in the checklist as well', () => {
+    const { game, map, cave, ctx } = rpg();
+    const show: Action = { id: '1', do: 'reveal', screen: { map: map.id, screen: cave.id } };
+    map.visibility = 'hidden';
+    expect(runAction(ctx, show)).toBe('That map is hidden from viewers');
+    map.screens = map.screens.filter((x) => x !== cave);
+    expect(actionProblem(game, show)).toBe('That screen no longer exists');
+    expect(runAction(ctx, show)).toBe('That screen no longer exists');
+  });
+
+  it('the editor’s select: c:<map>/<screen> round trips, a screen is never the first target picked', () => {
+    const a: ShowAction = { id: '1', do: 'reveal', object: 'chest' };
+    setShowTarget(a, 'c:m1/cave');
+    expect(a).toEqual({ id: '1', do: 'reveal', screen: { map: 'm1', screen: 'cave' } });
+    expect(showTarget(a)).toBe('c:m1/cave');
+    setShowTarget(a, 'o:chest');
+    expect(a).toEqual({ id: '1', do: 'reveal', object: 'chest' });
+    const here = { objects: ['chest'], spaces: [], screens: ['m1/cave'] };
+    expect([firstShowTarget('reveal', here), firstShowTarget('hide', { objects: [], spaces: [], screens: ['m1/cave'] })]).toEqual(['o:chest', 'c:m1/cave']);
+    const pasted: ShowAction = { id: '2', do: 'hide', screen: { map: 'm1', screen: 'cave' } };
+    retargetShow(pasted, here);
+    expect(showTarget(pasted)).toBe('c:m1/cave');
+    retargetShow(pasted, { objects: ['chest'], spaces: [] });
+    expect(showTarget(pasted)).toBe('o:chest');
   });
 });

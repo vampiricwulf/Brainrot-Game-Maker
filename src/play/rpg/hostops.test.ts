@@ -1353,3 +1353,26 @@ describe('👁 Show on map / 🙈 Hide from map for a screen (merges spec round 
     expect(setScreenShown(session, world, ref, true, true)).toBe(MAP_HIDDEN);
   });
 });
+
+describe('an object’s button aimed at a map screen (merges spec round 2, §M.3.6)', () => {
+  it('one window: its label, what it tells the host and its step say “? (not visited)” until the party has been there', () => {
+    const { game, session, st } = setup();
+    const world = game.worlds![0];
+    const map = world.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const sign = { ...newShapeEl('rect'), name: 'Old map' };
+    sign.role = { class: 'interactable', actions: [{ id: 'x', do: 'reveal', screen: { map: map.id, screen: cave.id } }] };
+    map.screens[0].slide.elements.push(sign);
+    const run = { live: newLive(), selected: [] };
+    expect(objectActs(game, session, sign.id, run, null).map((a) => a.label)).toEqual(['Show Cave on the map']);
+    const [act] = objectActs(game, session, sign.id, run, null, true);
+    expect(act.label).toBe('Show ? (not visited) on the map');
+    expect(act.run().text).toBe('Old map: Show ? (not visited) on the map');
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Old map: Show Cave on the map', 'Old map: Show ? (not visited) on the map']);
+    expect(mapState(objectSeen(session, world.id), session.worlds![world.id], map, cave)).toBe('discovered');
+    // Been there: named.
+    st.knowledge[cave.id] = 'visited';
+    expect(objectActs(game, session, sign.id, run, null, true)[0].label).toBe('Show Cave on the map');
+  });
+});

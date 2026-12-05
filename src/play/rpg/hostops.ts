@@ -90,7 +90,7 @@ import {
 } from '../../lib/tokens';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
-import { describeAction, needsPlayers, runAction, type CardOffer, type RunContext } from '../../lib/actions';
+import { describeAction, needsPlayers, runAction, screenTargetWords, type CardOffer, type RunContext } from '../../lib/actions';
 import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { boardNow } from '../boardgame/bgops';
 import { teamsOn } from '../../lib/buzz';
@@ -693,13 +693,13 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   };
   /**
    * An action's words: one window's (`quiet`) never name a secret object it reveals or hides, saying "a hidden object"
-   * (a button: what the host panel calls it, `alias`, so two of them can be told apart).
+   * (a button: what the host panel calls it, `alias`, so two of them can be told apart), nor a map screen the party
+   * hasn't stood on ("Show ? (not visited) on the map").
    */
   const words = (a: Action, quiet: boolean, alias = false) => {
     const t = quiet && secretTarget(game, session, a);
-    return t
-      ? `${a.do === 'reveal' ? 'Show' : 'Hide'} ${(alias && t.alias) || hiddenCount(1)} (${t.screen})`
-      : describeAction(game, a, undefined, teams, undefined, quiet);
+    if (t) return `${a.do === 'reveal' ? 'Show' : 'Hide'} ${(alias && t.alias) || hiddenCount(1)} (${t.screen})`;
+    return (quiet && screenTargetWords(game, session, a)) || describeAction(game, a, undefined, teams, undefined, quiet);
   };
   /** A step's two texts (ActionEvent.quiet): one window's names neither this object nor what it reveals while they're secret. */
   const say = (what: (quiet: boolean) => string): [text: string, quiet: string | undefined] => {

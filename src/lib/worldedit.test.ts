@@ -239,4 +239,17 @@ describe('world editor: a copy of a whole world', () => {
     expect(door.role.to).toEqual({ map: cave.id, screen: cave.screens[0].id });
     expect(world.maps[0].id).toBe(over.id);
   });
+
+  it('a 👁 Show on the map button aimed at one of its screens aims at the copy’s (merges spec round 2, §M.3.6)', () => {
+    const { world, over, cave } = setup();
+    const sign = newShapeEl('rect');
+    sign.role = { class: 'interactable', actions: [{ id: 'x', do: 'reveal', screen: { map: cave.id, screen: cave.screens[0].id } }] };
+    named(over, 'A1').slide.elements.push(sign);
+    const copy = duplicateWorld(world, ['Land']);
+    const [, cCave] = copy.maps;
+    expect(named(copy.maps[0], 'A1').slide.elements.at(-1)!.role?.actions).toEqual([
+      { id: 'x', do: 'reveal', screen: { map: cCave.id, screen: cCave.screens[0].id } },
+    ]);
+    expect(sign.role.actions).toEqual([{ id: 'x', do: 'reveal', screen: { map: cave.id, screen: cave.screens[0].id } }]);
+  });
 });

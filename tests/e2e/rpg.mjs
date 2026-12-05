@@ -1724,6 +1724,145 @@ async function hiddenLooks() {
   }
 }
 
+/**
+ * An object's 👁 Show button aimed at a map screen (merges spec round 2, M3): with the audience window, it puts the Cave
+ * on viewers' map; in one window its label, what it tells the host and its 📜 Log step say “? (not visited)”, never
+ * “Cave”, until the party has been there.
+ */
+async function screenButton() {
+  section('A button that shows a map screen');
+  const screen = (id, name, col, elements = []) => ({ id, name, col, row: 0, slide: { background: { color: '#2f6b3a' }, elements } });
+  const oldMap = {
+    id: 'el_oldmap',
+    name: 'Old map',
+    kind: 'shape',
+    shape: 'rect',
+    x: 1300,
+    y: 200,
+    w: 200,
+    h: 200,
+    rotation: 0,
+    opacity: 1,
+    zIndex: 1,
+    fill: '#887755',
+    stroke: '#000',
+    strokeWidth: 0,
+    radius: 0,
+    role: { class: 'interactable', actions: [{ id: 'a_cave', do: 'reveal', screen: { map: 'm1', screen: 's_cave' } }] },
+  };
+  const game = {
+    id: 'g_screen_button',
+    version: 2,
+    title: 'Screen button',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: true,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i] })),
+    rounds: [{ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' }],
+    media: [],
+    audio: {},
+    wheels: [],
+    dice: [],
+    theme: {},
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm1',
+            name: 'Overworld',
+            cols: 3,
+            rows: 1,
+            screens: [screen('s_start', 'Start', 0, [oldMap]), screen('s_field', 'Field', 1), screen('s_cave', 'Cave', 2)],
+            visibility: 'discovered',
+            showExits: true,
+            revealNeighbors: false,
+            diagonals: false,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ],
+  };
+  const gameFile = resultsPath('rpg-screen-button.json');
+  writeFileSync(gameFile, JSON.stringify(game));
+  /** The game on its round (`two`: with the audience window open). */
+  async function playIt(ctx, two) {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`[screen button] ${e.message}`));
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, gameFile);
+    await p.getByText(/^Opened “/).waitFor();
+    await editorReady(p);
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).waitFor();
+    let aud = null;
+    if (two) {
+      [aud] = await Promise.all([p.waitForEvent('popup'), p.locator('.mode', { hasText: 'Separate audience window' }).click()]);
+      aud.on('pageerror', (e) => errors.push(`[screen button audience] ${e.message}`));
+      await aud.waitForLoadState('domcontentloaded');
+    } else await p.locator('.mode', { hasText: 'Single window' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await p.locator('.rh').waitFor();
+    return { p, aud };
+  }
+
+  // ---- Two windows: the button puts the Cave on viewers' map ----
+  const ctx2 = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  try {
+    const { p, aud } = await playIt(ctx2, true);
+    await p.getByRole('button', { name: '🗺️ Map on stream' }).click();
+    const caveCell = aud.locator('.map-ov .cell[data-screen="s_cave"]');
+    await aud.locator('.map-ov .cell[data-screen="s_start"]').waitFor();
+    assert((await caveCell.count()) === 0, 'two windows: the Cave isn’t on viewers’ map before the button');
+    await p.locator('.rh .objs button', { hasText: 'Old map' }).click();
+    const card = p.getByRole('dialog', { name: 'Object: Old map' });
+    await card.getByRole('button', { name: 'Show Cave on the map' }).click();
+    await caveCell.waitFor();
+    assert(!(await caveCell.locator('.nm').count()), 'an object’s “Show Cave on the map” puts it on viewers’ map, dimmed and unnamed');
+  } finally {
+    await ctx2.close();
+  }
+
+  // ---- One window: the panel is on stream, and nobody has been to the Cave ----
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  try {
+    const { p } = await playIt(ctx, false);
+    await p.locator('.rh .objs button', { hasText: 'Old map' }).click();
+    const card = p.getByRole('dialog', { name: 'Object: Old map' });
+    const button = card.getByRole('button', { name: 'Show ? (not visited) on the map' });
+    await button.waitFor();
+    assert(!(await card.innerText()).includes('Cave'), 'one window: the button reads “Show ? (not visited) on the map”, never “Cave”');
+    await button.click();
+    const said = await toastsIn(p, { hasText: 'on the map' }).innerText();
+    assert(said.includes('? (not visited)') && !said.includes('Cave'), `what it tells the host doesn’t name it (${said})`);
+    await p.keyboard.press('Escape');
+    await card.waitFor({ state: 'detached' });
+    await p.keyboard.press('l');
+    const log = logIn(p);
+    await log.waitFor();
+    const logText = await log.innerText();
+    assert(
+      logText.includes('Show ? (not visited) on the map') && !logText.includes('Cave'),
+      `its 📜 Log step doesn’t name it (${logText.replace(/\s+/g, ' ').slice(0, 200)})`,
+    );
+    await p.close();
+  } finally {
+    await ctx.close();
+  }
+}
+
 try {
   // (First: in its own window, before the layout checks, which measure fonts that differ from machine to machine.)
   await secretCard();
@@ -2955,6 +3094,7 @@ try {
   await bigWorld();
   await boxSelect();
   await hiddenLooks();
+  await screenButton();
   assert(!errors.length, 'no page errors with hidden objects' + (errors.length ? `: ${errors.join('; ')}` : ''));
   assert(!/Pot pile|points nowhere/.test(bigWorldChecklist), `the big world's checklist doesn't flag the pile of the game's own token (${bigWorldChecklist})`);
   console.log('rpg: all passed');

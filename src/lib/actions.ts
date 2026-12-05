@@ -5,6 +5,7 @@ import {
   GAME_OWNER,
   newId,
   PLAYER_WHEEL,
+  showScreen,
   type Action,
   type BoardGameRound,
   type BoardGameState,
@@ -27,7 +28,7 @@ import { actionProblem, objectsWhere } from './refs';
 import { coveredItems } from './usage';
 import { applyScore, askedUp, nameList } from './session';
 import { whosUp } from './picker';
-import { activeParty, moveTo, objectIn, partyOn } from './rpg';
+import { activeParty, findIn, moveTo, objectIn, partyOn, screenHideable, screenSaid } from './rpg';
 import { putShown, spaceSeen, startsHidden, type SpaceSeen } from './hidden';
 import { addStat, clampStat, logged, setStat, statFields, statValue, holderName, uniqueHolder } from './toolset';
 import { floored, hurts, type ScoreSource } from './rules';
@@ -200,6 +201,27 @@ function cardFor(who: CardWho, on?: ActionOn): string {
   }
 }
 
+/** A map screen's 👁 Show / 🙈 Hide in words: "Show Cave on the map", "Hide Cave from the map". */
+const mapWords = (kind: 'reveal' | 'hide', name: string): string => (kind === 'reveal' ? `Show ${name} on the map` : `Hide ${name} from the map`);
+
+/** A screen of the game's worlds by its ref: the world, map and screen (the given world first, when it has that map). */
+function screenOf(game: Game, ref: { map: string; screen: string }, first?: World) {
+  const world = first?.maps.some((m) => m.id === ref.map) ? first : game.worlds?.find((w) => w.maps.some((m) => m.id === ref.map));
+  const found = world && findIn(world, ref);
+  return world && found ? { world, ...found } : null;
+}
+
+/**
+ * A 👁 Show / 🙈 Hide aimed at a map screen, in one window's words with the show at hand: its name once the party has
+ * stood on it, else "? (not visited)" (describeAction can't tell, so it says "a screen"). Undefined for any other button.
+ */
+export function screenTargetWords(game: Game, session: Pick<Session, 'worlds'>, a: Action): string | undefined {
+  const sc = showScreen(a);
+  if (!sc || (a.do !== 'reveal' && a.do !== 'hide')) return undefined;
+  const found = screenOf(game, sc);
+  return mapWords(a.do, found ? screenSaid(session.worlds?.[found.world.id], found.map, found.screen, true) : 'a screen');
+}
+
 const names = (ctx: RunContext, ids: string[]) => nameList(ids.map((id) => ctx.session.players.find((p) => p.id === id)?.name ?? '?'));
 
 /**
@@ -275,6 +297,10 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'hide': {
       const verb = a.do === 'reveal' ? 'Show' : 'Hide';
       if (a.next) return `${verb} the next hidden thing`;
+      // (A map screen: never named in one window's words, which can't tell a visited one from one nobody has found:
+      // callers with the show at hand name a visited one, screenTargetWords.)
+      const sc = showScreen(a);
+      if (sc) return mapWords(a.do, hush ? 'a screen' : (screenOf(game, sc)?.screen.name ?? 'a screen'));
       // (Its card as viewers see it, never what's under it: “Show card 3”.)
       if (a.item) return `${verb} ${itemCard(game, a.item) ?? 'a slide item'}`;
       if (a.space) {
@@ -567,6 +593,19 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
           : (quiet?.replace(`Hide ${s.name}`, 'Hide ? (secret)') ?? 'Hide ? (secret)');
         logged(session, text, () => putShown(session, it, shown), undefined, q === text ? undefined : q);
         return ctx.hide ? q : text;
+      }
+      const sc = showScreen(a);
+      if (sc) {
+        // A map screen's place on the viewers' map (never the stage): its world is this round's when it has that map.
+        const at = screenOf(liveGame(game, session), sc, ctx.world);
+        if (!at) return 'That screen no longer exists';
+        if (at.map.visibility === 'hidden') return 'That map is hidden from viewers';
+        const it = screenHideable(at.world.id, session.worlds?.[at.world.id], at.map, at.screen);
+        // (One window: named only once the party has stood on it. A caller's quiet words say it already.)
+        const q =
+          quiet ?? (label === undefined ? screenTargetWords(liveGame(game, session), session, a) : describeAction(game, a, undefined, false, undefined, true));
+        logged(session, text, () => putShown(session, it, shown), undefined, q === text ? undefined : q);
+        return ctx.hide ? (q ?? text) : text;
       }
       // (On a look of its screen that isn't up now too: it counts when that look comes up.)
       const found = ctx.world && a.object ? (objectIn(ctx.world, ctx.st, a.object) ?? objectsWhere(ctx.world).find((x) => x.el.id === a.object) ?? null) : null;
