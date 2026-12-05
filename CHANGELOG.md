@@ -20,7 +20,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- 📱 On their phone on a 🤫 card in an ❓ Ask a question button's ✎ Question… window now shows the card as a player's phone gets it (pressing it did nothing before): beside the slide, or above its inspector in a smaller window, so the slide keeps its size. In single-window mode it stays hidden with the card until 🫣 Peek (ca358480).
+- 📱 On their phone on a 🤫 card in an ❓ Ask a question button's ✎ Question… window now shows the card as a player's phone gets it (pressing it did nothing before): beside the slide, or above its inspector in a smaller window, so the slide keeps its size. In single-window mode it's off, even with 🫣 Peek, as viewers would see the card's file names (ca358480).
 - In a narrow window (under 900px), a slide's Edit window (a pop-up slide, an object's dialogue, a board zone's slide, a card button's Edit card…) scrolls, so the bottom of its inspector can be reached instead of being cut off (1592d879).
 
 ## 2026-12-05

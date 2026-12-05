@@ -20,6 +20,7 @@
     question,
     answer,
     phoneView = $bindable(false),
+    phoneOff = false,
     ongoes,
     ondone,
   }: {
@@ -38,6 +39,8 @@
     /** Its tile's or Final's answer slide (whether the card shows it, and what the name mustn't repeat). */
     answer: Slide;
     phoneView: boolean;
+    /** 📱 On their phone is off: viewers see this window (it would name the card's files on stream). */
+    phoneOff?: boolean;
     ongoes: (to: CardGoesTo) => void;
     /** Enter in the Card name box: done naming it (the focus goes back to its tab). */
     ondone: () => void;
@@ -97,10 +100,13 @@
   <span class="end">
     <button
       class="small"
-      class:on={phoneView}
-      aria-pressed={phoneView}
+      class:on={phoneView && !phoneOff}
+      aria-pressed={phoneView && !phoneOff}
+      disabled={phoneOff}
       onclick={() => (phoneView = !phoneView)}
-      title="The card exactly as a player’s phone gets it: its words, then its pictures and videos one under another, and what won’t reach a phone. It goes only to the phones you send it to, never on stream, and nothing goes until you send it. The buzzer server keeps it until the tile closes (a Final’s: until the Final ends) or you take it back, its pictures and videos up to 10 minutes longer; a partner clue’s ⇡ Get it ready puts them there before you send, where no phone can get them. Without a phone, you copy it to them (📋)."
+      title={phoneOff
+        ? 'Viewers see this window, so the card isn’t drawn as a phone gets it here (it names its files): see it in the editor or with an audience window'
+        : 'The card exactly as a player’s phone gets it: its words, then its pictures and videos one under another, and what won’t reach a phone. It goes only to the phones you send it to, never on stream, and nothing goes until you send it. The buzzer server keeps it until the tile closes (a Final’s: until the Final ends) or you take it back, its pictures and videos up to 10 minutes longer; a partner clue’s ⇡ Get it ready puts them there before you send, where no phone can get them. Without a phone, you copy it to them (📋).'}
       >📱 On their phone</button
     >
   </span>

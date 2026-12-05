@@ -410,6 +410,43 @@ try {
     }
     await qPhone.click();
     await qAside.waitFor({ state: 'detached' });
+    // A narrow window (under 900px): the slide editor as wide as the dialog's body, never wider (the dialog doesn't
+    // scroll sideways), with 📱 off and on, and the dialog scrolls down to the inspector's foot.
+    const narrow = () =>
+      qDialog.evaluate((d) => {
+        const body = /** @type {HTMLElement} */ (d.querySelector(':scope > .body')).getBoundingClientRect();
+        const se = /** @type {HTMLElement} */ (d.querySelector('.body > .se')).getBoundingClientRect();
+        d.scrollTop = d.scrollHeight;
+        const side = /** @type {HTMLElement} */ (d.querySelector('.body > .se aside.side')).getBoundingClientRect();
+        const box = d.getBoundingClientRect();
+        const r = {
+          body: Math.round(body.width),
+          se: Math.round(se.width),
+          scrollW: d.scrollWidth,
+          clientW: d.clientWidth,
+          foot: side.bottom,
+          bottom: box.bottom,
+        };
+        d.scrollTop = 0;
+        return r;
+      });
+    for (const [w, h] of [
+      [880, 700],
+      [600, 800],
+    ]) {
+      await host.setViewportSize({ width: w, height: h });
+      await sleep(200);
+      const off = await narrow();
+      await qPhone.click();
+      await qInEditor.waitFor();
+      const on = await narrow();
+      await qPhone.click();
+      await qAside.waitFor({ state: 'detached' });
+      assert(
+        [off, on].every((m) => Math.abs(m.se - m.body) <= 1 && m.scrollW <= m.clientW + 1 && m.foot <= m.bottom + 1),
+        `${w}×${h}: ✎ Question…'s slide editor as wide as the dialog's body, never wider, nothing scrolling sideways, the inspector's foot in reach, with 📱 off and on (${JSON.stringify({ off, on })})`,
+      );
+    }
     await host.setViewportSize({ width: 1400, height: 950 });
     await qDialog.getByRole('button', { name: 'Done' }).click();
     await qDialog.waitFor({ state: 'detached' });

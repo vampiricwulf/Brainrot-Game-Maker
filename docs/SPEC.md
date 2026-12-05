@@ -1003,7 +1003,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     Answer shows as "••••", still typable, its 🫣 Peek showing it while the keys stay in its row, and its ✎ Question… dialog keeps the answer, the notes and the
     right choice "••••" and its Answer tab shut ("Answer ••••": the answer slide would draw it in full) unless that Peek
     is on when it's pressed, or the dialog's own 🫣 Peek: then the Answer tab opens the answer slide, lighting ⚠ Viewers
-    see this while it's open (or edit its pictures in the editor or with an audience window); a 🤫 Send
+    see this while it's open (or edit its pictures in the editor or with an audience window); its 🤫 cards' 📱 On their
+    phone is off, Peek or not (it names the card's files); a 🤫 Send
     a card button's Card words show as "••••" the same way, and its Edit card… is off (it would draw the card in full, and its 📱 On their phone). While a box viewers can read is up (a 🤝 partner clue's, a tile's or
     the Final's 🤫 cards, a Daily Double's wager, a ✍ clue's answers: on the stage too only once the answer is up, at
     the host's 📺 Show their answers), the status line carries one ⚠ Viewers see this

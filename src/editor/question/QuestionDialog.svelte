@@ -6,7 +6,8 @@
   or nobody, and 📱 On their phone: the card as a phone gets it, laid out as 🤫 Cards lay it out, beside the slide editor
   when the window has room for the slide, its inspector and a phone's width, else above the inspector so the slide keeps
   its size). In play in one window (✎ Edit board, viewers see it), the answer, the notes, the cards and the choices' ✔
-  stay "••••" until 🫣 Peek: the Answer and card tabs too, and 📱 On their phone with them (it goes when Peek does).
+  stay "••••" until 🫣 Peek: the Answer and card tabs too. 📱 On their phone is off there even with 🫣 Peek: it names the
+  card's files, and viewers see this window.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -68,8 +69,8 @@
   const cardAt = $derived(Math.min(ci, Math.max(0, cards.length - 1)));
   const card = $derived<ClueCard | undefined>(hide ? undefined : cards[cardAt]);
   const cardOpen = $derived(onCard && !!card);
-  /** The card 📱 On their phone shows: the open one, never while it's hidden (one window without 🫣 Peek). */
-  const phoneCard = $derived(cardOpen && phoneView ? card : undefined);
+  /** The card 📱 On their phone shows: the open one, never in one window, as viewers see it (it names files), 🫣 Peek or not. */
+  const phoneCard = $derived(cardOpen && phoneView && !masked ? card : undefined);
   const open = $derived(cardOpen ? card! : side === 'a' && !hide ? a.answer : qslides[at]);
   const slideKey = $derived(cardOpen ? slideKeyOf(card) : side === 'a' && !hide ? 'a' : slideKeyOf(qslides[at]));
   let qField = $state<HTMLTextAreaElement>();
@@ -262,6 +263,7 @@
         question={qslides}
         answer={a.answer}
         bind:phoneView
+        phoneOff={masked}
         ongoes={setGoesTo}
         ondone={() => box?.querySelector<HTMLElement>('[role="tab"].on')?.focus()}
       />
@@ -340,6 +342,13 @@
   }
   .body > :global(.se) {
     min-width: 0;
+  }
+  /* (A narrow window: the slide, 📱 On their phone and the inspector one under another, as SlideModal and the clue editor
+     have them; in a row the slide editor would take its full width and the dialog would scroll sideways.) */
+  @media (max-width: 900px) {
+    .body {
+      flex-direction: column;
+    }
   }
   /* Above the inspector, as in 🤫 Cards: a tall card scrolls inside it, so the inspector keeps its height. */
   .body :global(.sidecol > .phone-preview) {

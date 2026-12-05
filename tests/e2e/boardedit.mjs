@@ -26,6 +26,7 @@ import {
   hostPanelIn,
   toolsRowIn,
   until,
+  sleep,
   roundTabsIn,
   stageBoxIn,
   statusLineIn,
@@ -968,6 +969,22 @@ try {
   await answerTab.click();
   await qDialog.getByText('ANSWER', { exact: true }).first().waitFor();
   const answerChip = (await statusLineIn(page).locator('[data-viewers]').getAttribute('title')) ?? '';
+  // Peeking, a 🤫 card opens, but its 📱 On their phone is off: it would name the card's files on stream. Pressed
+  // anyway, nothing draws the card as a phone gets it. (The card goes again after.)
+  await qDialog.getByRole('button', { name: '＋ 🤫 Card' }).click();
+  await qDialog.getByRole('tab', { name: '🤫 Card 1' }).waitFor();
+  const qPhone = qDialog.locator('.cardbar').getByRole('button', { name: '📱 On their phone' });
+  await qPhone.evaluate((el) => /** @type {HTMLElement} */ (el).click());
+  await sleep(200);
+  assert(
+    (await qPhone.isDisabled()) &&
+      (await qPhone.getAttribute('aria-pressed')) === 'false' &&
+      !(await page.getByRole('complementary', { name: 'Card on their phone' }).count()) &&
+      !(await page.locator('.phone-preview').count()),
+    `one window: ✎ Question…'s 🤫 card has 📱 On their phone off, even with 🫣 Peek, and nothing draws the card as a phone gets it (${await qPhone.getAttribute('title')})`,
+  );
+  await qDialog.getByRole('button', { name: '🗑 Delete card' }).click();
+  await qDialog.getByRole('tab', { name: '🤫 Card 1' }).waitFor({ state: 'detached' });
   await qDialog.getByRole('button', { name: 'Done' }).click();
   await qDialog.waitFor({ state: 'detached' });
   assert(

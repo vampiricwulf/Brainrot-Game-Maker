@@ -46,7 +46,7 @@ video, audio or YouTube, arranged freely.
   answers** has the tied players type their answer on their phones, and can give it multiple choice (with no right
   answer ticked, you pick the winner with 🏆), and its **⏱️ Countdown** gives it seconds of its own. **＋ 🤫 Card** gives it cards for the tied players (each goes
   only to them, when you send it in play); an ❓ Ask a question button's ✎ Question… dialog has ＋ 🤫 Card too, its
-  cards starting with whoever set it off, or everyone, and each card's 📱 On their phone shows it as a phone gets it.
+  cards starting with whoever set it off, or everyone, and each card's 📱 On their phone shows it as a phone gets it (not in single-window mode, where viewers would see it).
 - The **Checklist** at the foot of the list on the left says what's left to do before ▶ Play (⚠, counted in its
   heading) and notes worth a look (ℹ). It stays in view however many rounds there are; click a line to go and fix it.
   Each round (and the tiebreaker) gets one line, naming two or three things ("Final Jeopardy!: no question, no
