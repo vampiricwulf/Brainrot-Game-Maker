@@ -2427,9 +2427,9 @@ try {
   // A screen viewers have been to shows its look as they see it: Start's hidden Potion and Gate (and its arrival point)
   // aren't drawn, not even faded, till 🫣 Peek.
   const startCellFull = fullMap.locator('.cell[aria-label="Overworld · Start"]');
-  const previewEls = fullSide.locator('.preview .el');
   await startCellFull.click();
-  await previewEls.first().waitFor();
+  // (Its look, not an object: every object on Start is hidden, so none is drawn. `> .slide`: SlideView has its own.)
+  await fullSide.locator('.preview > .slide').waitFor();
   assert(
     (await fullSide.locator('.preview .el.secret').count()) === 0 && !(await fullSide.innerText()).includes('? (not visited)'),
     `one window: a picked screen viewers have been to shows none of its hidden objects (${await fullSide.locator('.preview .el.secret').count()} drawn)`,
