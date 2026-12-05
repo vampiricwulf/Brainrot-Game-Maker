@@ -16,15 +16,15 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- A 🤫 Send a card button (on an RPG object, a space, a token, a wheel slice or a die face) can hand out one of your 🤫 Cards instead of its own: pick it in the button's first box, Which card. Write the card once, and the 🤫 Cards list marks it · out, with ↻ Send again after you change it; the same card already out to a player isn't sent to them twice. Its Lasts can be "as the card says". Deleting such a card still goes at once, with Undo; the checklist then lists the button, and pressing it says "That card no longer exists".
+- A 🤫 Send a card button (on an RPG object, a space, a token, a wheel slice or a die face) can hand out one of your 🤫 Cards instead of its own: pick it in the button's first box, Which card. Write the card once, and the 🤫 Cards list marks it · out, with ↻ Send again after you change it; the same card already out to a player isn't sent to them twice. Its Lasts can be "as the card says". Deleting such a card still goes at once, with Undo; the checklist then lists the button, and pressing it says "That card no longer exists" (d7f82560).
 - An RPG object's ＋ Add button offers 💬 Talk, and making an object a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none; in ▶ Play's ✎ Edit screen, none is made, and the button's ＋ New shop… makes one) (cf3026a7, b25210ca).
 - ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it. Answered with the keys, they stay on the token's chip (9ce93da9, 46b7737f, d98f6ef5, d5d3aedc).
 
 ### Changed
 
 - An RPG object's 💬 Talk and 🛒 Shop are now buttons in its Buttons list, so you can move, copy or delete them, and a character can open more than one shop. Changing an object's kind keeps its buttons, except to Scenery, an Arrival point or a No-go area. ▶ Run all on an object's card no longer runs 💬 Talk or 🛒 Shop buttons (it skipped Talk and Shop already; now it skips 🛒 Open a shop buttons in the list too) (1fe56b96, 8dbb6d1b).
-- Copying buttons, or a round, into another game brings the 🤫 Cards they hand out (a card of the same name and content there is used instead).
-- Older versions of the app can't hand out a 🤫 Card from a button that points at one: it shows as an empty card there, and can't be sent.
+- Copying buttons, or a round, into another game brings the 🤫 Cards they hand out (a card of the same name and content there is used instead) (2755b78b).
+- Older versions of the app can't hand out a 🤫 Card from a button that points at one: it shows as an empty card there, and can't be sent (d7f82560).
 - Older versions of the app show an RPG character's 💬 Talk as “Show slide” and its 🛒 Shop as “Open <shop>”, and say a 🛒 Shop object has no shop (1fe56b96).
 
 ### Fixed
