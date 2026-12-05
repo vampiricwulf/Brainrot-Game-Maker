@@ -1097,10 +1097,11 @@
     color: var(--accent);
     font-weight: 600;
   }
-  /* 📱 … and 📱 📨 (a wager in; ✔ means right) take the same room: a wager coming in changes no row's width. */
+  /* 📱 … and 📱 📨 (a wager in; ✔ means right) take the same room: a wager coming in changes no row's width. (3.1em: 📱 📨 is
+     about 3em wide in Windows' emoji font, Segoe UI Emoji, so a smaller floor let the tag grow as a wager came in.) */
   .ptag {
     display: inline-block;
-    min-width: 2.8em;
+    min-width: 3.1em;
     white-space: nowrap;
   }
   input.bad {
