@@ -430,7 +430,31 @@ try {
   await page.evaluate(() => (window.__room.offline = false));
   await card.getByText('1 of 3 players joined').waitFor({ timeout: 20_000 });
   assert(await card.getByRole('button', { name: '✔ Add' }).isEnabled(), 'back in the room, they work again');
-  await card.getByRole('button', { name: '✔ Add' }).click();
+  // 📺 Show the Starting soon card (one window, before Start): its host line has the Start bar's ask, so someone asking
+  // to join is answered there and the set-up page stays off stream. Two asking: the first one's, "(+1 more)".
+  await say({ t: 'phones', phones: [c1, zedAsks, { conn: 'c8', seatId: null, pendingName: 'Yan', connected: true }] });
+  await barLine.getByText('2 want to join').waitFor();
+  await openOnStream(page);
+  await page.getByRole('button', { name: '📺 Show the Starting soon card' }).click();
+  const joinLine = page.locator('[data-join-screen] [data-join-host-line]');
+  await joinLine.getByText('Zed wants to join').waitFor();
+  assert(
+    (await joinLine.innerText()).includes('(+1 more)') &&
+      (await joinLine.getByRole('button', { name: '✔ Add', exact: true }).count()) === 1 &&
+      (await joinLine.getByRole('button', { name: 'Turn Zed away' }).innerText()) === '✕ No',
+    `two asking: the Starting soon card's host line says the first one's ask, “📱 Zed wants to join [✔ Add] [✕ No] (+1 more)” (${(await joinLine.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await say({ t: 'phones', phones: [c1, zedAsks] });
+  await until(async () => !(await joinLine.innerText()).includes('more'), { what: 'the host line’s “(+1 more)” gone' });
+  // Its ✔ Add adds Zed (checked below, as the room is told), and the line goes back to the room's.
+  await joinLine.getByRole('button', { name: '✔ Add', exact: true }).click();
+  await joinLine.getByText('Room BCDF').waitFor();
+  assert(true, 'the Starting soon card’s host line ✔ Add answers the ask there, and the line is the room’s again');
+  await page
+    .locator('[data-join-screen]')
+    .getByRole('button', { name: /^◀ Back to setup/ })
+    .click();
+  await page.locator('[data-join-screen]').waitFor({ state: 'detached' });
   await page.waitForFunction(() => window.__room.sent.some((m) => m.t === 'accept'));
   const all = await sent();
   const accept = all.find((m) => m.t === 'accept');
