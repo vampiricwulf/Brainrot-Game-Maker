@@ -16,11 +16,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it.
+- ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it (9ce93da9).
 
 ### Fixed
 
-- The host panel's bar under the stage stays on one line with a wider system font (Linux's), ❔ Help and 🚪 Exit at its right: its buttons sit a little closer together, up to 1180px wide. Checked with a mouse at 1041, 1024, 985, 961, 911 and 853px wide, and on a tablet held upright 820px wide (accea2ed).
+- The host panel's bar under the stage stays on one line with a wider system font (Linux's), ❔ Help and 🚪 Exit at its right: its buttons sit a little closer together, up to 1180px wide. Checked with a mouse at 1041, 1024, 985, 961, 911 and 853px wide, and on a tablet held upright 820px wide (accea2ed, d7db1e28).
 - ▶ Play's 👥 Players: with the buzzer room up, each player's row keeps ▲ ▼ 🗑 on its line at 1280px wide with a wider system font (Linux's): the name box gives way a little more, and the ⋮⋮ grip takes the same room in every font (e7afc88b).
 
 ## 2026-12-04
