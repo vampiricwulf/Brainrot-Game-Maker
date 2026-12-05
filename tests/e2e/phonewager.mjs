@@ -464,7 +464,7 @@ try {
   );
   assert(!/1,?999/.test(await said('Player 2')), 'and in the Final too');
   await host.waitForTimeout(300);
-  assert(await noneOf(aud, [1234, 1999]), 'the audience window never has the amounts (only the ✔ that a wager is in)');
+  assert(await noneOf(aud, [1234, 1999]), 'the audience window never has the amounts (only the dot in their colour that a wager is in)');
   assert((await noneOf(ann, [1999])) && (await noneOf(bo, [1234])), 'each phone has its own amount only');
   await shot('pw-3-final-host', host);
   await shot('pw-4-final-audience', aud);
@@ -998,7 +998,7 @@ try {
     head2.includes('1 of 2 teams answered · viewers see this window') &&
       head2.includes('Open the 📺 audience window to read them before they go on screen') &&
       JSON.stringify(chips2) === JSON.stringify(['Player 1 📨', 'Player 2 …']),
-    `one window: Amy taps B for her team, the panel shows “Player 1 ✔” (no letter) and says to open the audience window to read them first (${JSON.stringify(chips2)}; ${head2})`,
+    `one window: Amy taps B for her team, the panel shows “Player 1 📨” (no letter) and says to open the audience window to read them first (${JSON.stringify(chips2)}; ${head2})`,
   );
   await cy.locator('#answer-choices .choice').filter({ hasText: CHOICES[2] }).click();
   await answers2.locator('[data-answer-in]', { hasText: 'Player 2 📨' }).waitFor();
