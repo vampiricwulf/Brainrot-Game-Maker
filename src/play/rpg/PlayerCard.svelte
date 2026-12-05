@@ -303,8 +303,9 @@
       <!-- A chip: its face (picture, emoji or name), − n ＋, how many are worn; right-click or ▾ for the rest. Only the
            face drags (a press on − ＋ or the box that moves a little is still a press). -->
       <span class="tk" class:held={!chipAtZero(f)} data-stat={f.id} data-token={f.id} role="group" aria-label={nm} oncontextmenu={(ev) => tokenMenu(ev, f)}>
-        <!-- (Masked, "🔒 Token 2": its 🔒 first, as a button where it can be revealed, the face " Token 2" so its words
-             still read "🔒 Token 2"; else after its name. Outside the face, which drags and is cut short with "…".) -->
+        <!-- (Masked, "🔒 Token 2": its 🔒 first, as a button where it can be revealed, then the face "Token 2" (the space
+             between them kept, so its words still read "🔒 Token 2"); else after its name. Outside the face, which drags
+             and is cut short with "…".) -->
         {#if rv && masked1}{@render lock(f.id, rv.label)}{/if}
         <span
           class="k"
@@ -320,7 +321,7 @@
             ? ` · drag onto another player’s card or plate to give one${pos ? ' (onto the stage: ⬇ drops it here)' : ''}`
             : ''}"
         >
-          {#if masked1}{rv ? nm.replace(/^🔒/, '') : nm}{:else}{#if fc.pic}<img src={fc.pic} alt="" draggable="false" />{/if}{#if fc.emoji}<span class="em"
+          {#if masked1}{rv ? nm.replace(/^🔒 /, '') : nm}{:else}{#if fc.pic}<img src={fc.pic} alt="" draggable="false" />{/if}{#if fc.emoji}<span class="em"
                 >{fc.emoji}</span
               >{/if}{#if fc.name}{fc.name}{/if}{hostOnly(f) && !rv ? ' 🔒' : ''}{/if}
         </span>

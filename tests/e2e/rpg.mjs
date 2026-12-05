@@ -286,7 +286,7 @@ async function secretCard() {
       .getByRole('button', { name: /^Last:/ })
       .innerText();
     assert(
-      !converted.includes('Doom') && converted.includes('a token changed') && !/\b3\b/.test((await shown()).replace(/🔒 Token \d+/g, '')),
+      !converted.includes('Doom') && converted.includes('a token changed') && !/\b3\b/.test((await shown()).replace(/🔒\s*Token \d+/g, '')),
       `one window: converting a host-only token says "a token changed", not it nor how much is left (${converted})`,
     );
     // Spending the ring (▶ Spend or use in its chip's menu, masked: never what kind it is; it scores and gives the gem):

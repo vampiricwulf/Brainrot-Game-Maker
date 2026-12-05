@@ -99,7 +99,7 @@
             <!-- (Masked, "🔒 Token 2": its 🔒 first, as a button where it can be revealed; else after its name.) -->
             {#if rv && !seen}{@render lock(f.id, rv.label)}{/if}
             <span class="k" title={seen ? nm : `${nm}: host only (viewers don’t see it)`}
-              >{seen ? counterHeading(f) : rv ? nm.replace(/^🔒/, '') : nm}{seen && !rv && !statSeenBy(f, panelViewer(true), GAME_OWNER) ? ' 🔒' : ''}</span
+              >{seen ? counterHeading(f) : rv ? nm.replace(/^🔒 /, '') : nm}{seen && !rv && !statSeenBy(f, panelViewer(true), GAME_OWNER) ? ' 🔒' : ''}</span
             >
             {#if rv && seen}{@render lock(f.id, rv.label)}{/if}
             {#if f.type === 'number'}
