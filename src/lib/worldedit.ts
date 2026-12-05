@@ -2,7 +2,19 @@
 // and columns, copies of screens, maps and looks, and the walls between screens. Screens keep their ids when they
 // move, so everything that points at one (the start, warps, doorways, 'move' buttons, a saved game's party) still
 // does; only a move to another map rewrites where they look for it.
-import { isRpg, newId, type Dir8, type Game, type Screen, type ScreenRef, type ScreenVariant, type SlideElement, type World, type WorldMap } from './model';
+import {
+  isRpg,
+  newId,
+  showScreen,
+  type Dir8,
+  type Game,
+  type Screen,
+  type ScreenRef,
+  type ScreenVariant,
+  type SlideElement,
+  type World,
+  type WorldMap,
+} from './model';
 import { allActions, worldObjects } from './refs';
 import { DIR_VEC, DIRS, freshObjectIds, OPPOSITE, screenAt, type ScreenGrid } from './rpg';
 
@@ -90,13 +102,16 @@ export function copyScreen(s: Screen, name = `${s.name} (copy)`): Screen {
   return copy;
 }
 
-/** Everything in the game that points at the screens `ids`: doorways, ways out (warps) and 'move' buttons. */
+/** Everything in the game that points at the screens `ids`: doorways, ways out (warps), and 'move' and 👁 Show / 🙈 Hide buttons. */
 export function refsTo(game: Game, world: World, ids: ReadonlySet<string>): { doorways: SlideElement[]; ways: ScreenRef[]; buttons: ScreenRef[] } {
   const doorways = worldObjects(world).filter((el) => el.role?.class === 'doorway' && el.role.to && ids.has(el.role.to.screen));
   const ways = world.maps
     .flatMap((m) => m.screens.flatMap((s) => DIRS.map((d) => s.exits?.[d])))
     .flatMap((r) => (r?.kind === 'warp' && ids.has(r.to.screen) ? [r.to] : []));
-  const buttons = allActions(game).flatMap((a) => (a.do === 'move' && ids.has(a.to.screen) ? [a.to] : []));
+  const buttons = allActions(game).flatMap((a) => {
+    const to = a.do === 'move' ? a.to : showScreen(a);
+    return to && ids.has(to.screen) ? [to] : [];
+  });
   return { doorways, ways, buttons };
 }
 
@@ -109,8 +124,8 @@ export function refsText(r: ReturnType<typeof refsTo>): string {
 
 /**
  * Move a screen to another map of its world, to (col, row) or the first free cell (growing the map). What pointed at
- * it points at it there: the start of the rounds playing this world, ways out, doorways and 'move' buttons. Returns
- * false when that cell is taken.
+ * it points at it there: the start of the rounds playing this world, ways out, doorways, and 'move' and 👁 Show / 🙈 Hide
+ * buttons. Returns false when that cell is taken.
  */
 export function moveToMap(game: Game, world: World, s: Screen, from: WorldMap, to: WorldMap, cell?: [number, number]): boolean {
   if (from === to) return false;
