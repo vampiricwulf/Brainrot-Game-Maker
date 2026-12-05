@@ -402,21 +402,21 @@ try {
   // A rule changed mid-game is a step of the show: Ctrl+Z on the game screen takes it back (never a score from before
   // it), its toast naming it in plain words, and Ctrl+Shift+Z brings it back.
   await page.getByRole('button', { name: '⚖ Rules' }).click();
-  const negative = rulesDialog.getByLabel('Allow negative scores');
-  const wasNegative = await negative.isChecked();
-  await negative.click();
+  const negativeMid = rulesDialog.getByLabel('Allow negative scores');
+  const wasNegative = await negativeMid.isChecked();
+  await negativeMid.click();
   await rulesDialog.getByRole('button', { name: 'Done' }).click();
   await rulesDialog.waitFor({ state: 'detached' });
   await page.keyboard.press('Control+z');
   await toastsIn(page, { hasText: `Undid ⚖ Allow negative scores: ${wasNegative ? 'off' : 'on'}` }).waitFor();
   await page.getByRole('button', { name: '⚖ Rules' }).click();
-  assert((await negative.isChecked()) === wasNegative, 'mid-game, Ctrl+Z takes back a rule changed in ⚖ Rules: “Undid ⚖ Allow negative scores: …”');
+  assert((await negativeMid.isChecked()) === wasNegative, 'mid-game, Ctrl+Z takes back a rule changed in ⚖ Rules: “Undid ⚖ Allow negative scores: …”');
   await page.keyboard.press('Escape');
   await rulesDialog.waitFor({ state: 'detached' });
   await page.keyboard.press('Control+Shift+z');
   await toastsIn(page, { hasText: `Redid ⚖ Allow negative scores: ${wasNegative ? 'off' : 'on'}` }).waitFor();
   await page.getByRole('button', { name: '⚖ Rules' }).click();
-  assert((await negative.isChecked()) !== wasNegative, 'and Ctrl+Shift+Z brings it back');
+  assert((await negativeMid.isChecked()) !== wasNegative, 'and Ctrl+Shift+Z brings it back');
   await page.keyboard.press('Escape');
   await rulesDialog.waitFor({ state: 'detached' });
   // Mid-game, Points symbol is saved once it's in (one step, not one a letter): Esc straight after typing still saves
