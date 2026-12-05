@@ -80,7 +80,7 @@
   import { dropHover } from '../dragdrop.svelte';
   import { editScreen, screenEdit } from './screenedit.svelte';
   import { RememberedFold } from '../../lib/fold.svelte';
-  import { objectSeen } from '../../lib/hidden';
+  import { carryShown, objectSeen } from '../../lib/hidden';
 
   let {
     game,
@@ -285,6 +285,7 @@
       () => {
         screen.variants = [...(screen.variants ?? []), look];
         carryObjects(st, ids);
+        if (world) carryShown(session, world.id, ids);
         st.variant ??= {};
         st.variant[screen.id] = look.id;
       },

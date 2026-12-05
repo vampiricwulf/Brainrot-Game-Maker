@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { objectSeen, putShown } from './hidden';
+import { carryShown, objectHidden, objectSeen, putShown } from './hidden';
 import { migrateGame, newGame, newShapeEl, newTextEl, type Game, type RpgRound, type Session, type World } from './model';
 import {
   addScreenBeside,
@@ -285,6 +285,29 @@ describe('RPG: improvising', () => {
     // Its own copy: taking it back on the new look doesn't change the original's.
     st.objects[copy.id].taken = false;
     expect(st.objects[key.id].taken).toBe(true);
+  });
+
+  it('a look made during play shows and hides its objects as the originals are by now (a shown secret stays shown)', () => {
+    const { game, session, world, round } = setup();
+    const st = ensureWorld(session, game, round)!;
+    const a1 = world.maps[0].screens[0];
+    const lava = { ...newTextEl('Lava'), secret: true };
+    const trap = { ...newTextEl('Trap'), secret: true };
+    const sign = newTextEl('Sign');
+    a1.slide.elements.push(lava, trap, sign);
+    putShown(session, { kind: 'object', world: world.id, el: lava }, true);
+    putShown(session, { kind: 'object', world: world.id, el: sign }, false);
+    const { look, ids } = copyLook(st, a1, 'On fire');
+    carryObjects(st, ids);
+    carryShown(session, world.id, ids);
+    const [lava2, trap2, sign2] = look.slide.elements;
+    expect(lava2.id).not.toBe(lava.id);
+    expect(objectHidden(session.reveals, world.id, lava2)).toBe(false);
+    expect(objectHidden(session.reveals, world.id, trap2)).toBe(true);
+    expect(objectHidden(session.reveals, world.id, sign2)).toBe(true);
+    // Its own copy: hiding it again on the new look doesn't hide the original.
+    putShown(session, { kind: 'object', world: world.id, el: lava2 }, false);
+    expect(objectHidden(session.reveals, world.id, lava)).toBe(false);
   });
 
   it('editing a look live keeps objects dropped in play on every look (not only the one being edited)', () => {

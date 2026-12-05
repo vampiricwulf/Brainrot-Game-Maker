@@ -103,6 +103,20 @@ export function putShown(session: Pick<Session, 'reveals'>, h: Hideable, shown: 
   session.reveals[key] = shown;
 }
 
+/**
+ * A look copied in play (copyLook, carryObjects): each copied object is shown or hidden as its original is now, not as
+ * it was made. `ids`: each copy's new id by its original's (freshObjectIds).
+ */
+export function carryShown(session: Pick<Session, 'reveals'>, world: Id, ids: Map<Id, Id>): void {
+  for (const [from, to] of ids) {
+    const v = session.reveals?.[`object:${world}/${from}`];
+    if (v === undefined) continue;
+    // (Read back after the ??=, as putShown says.)
+    session.reveals ??= {};
+    session.reveals[`object:${world}/${to}`] = v;
+  }
+}
+
 /** Forget what the record says of `key` (an item taken off the stage). */
 export function forgetShown(session: Pick<Session, 'reveals'>, key: RevealKey): void {
   if (session.reveals?.[key] === undefined) return;
