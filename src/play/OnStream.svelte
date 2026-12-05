@@ -4,7 +4,8 @@
   (setStream: in the game played and, as one step, in the editor's copy), as GameRules' are, and counts at once (the
   cover's words change on stream while it's up). Before the game it's the pre-game page's 📺 On stream fold, whose first
   line in one window (`pregame`) is 📺 Show the Starting soon card (the card on the stage, for viewers); during it
-  (`during`), the foot of the ⚖ Rules window, without the “Starting soon” card (a pre-game screen).
+  (`during`), the foot of the ⚖ Rules window, without the “Starting soon” card (a pre-game screen). Reduce motion is
+  this computer's setting (as in ⚙ Settings), not the game's: never a step, so the game screen's Ctrl+Z says so (`onpref`).
 -->
 <script lang="ts">
   import { app } from '../lib/app.svelte';
@@ -24,6 +25,7 @@
     focusWords = false,
     pregame,
     showBtn = $bindable(null),
+    onpref,
   }: {
     /** The game's 📺 On stream settings (`settings.stream`, or {}). */
     stream: StreamSettings;
@@ -46,6 +48,8 @@
     pregame?: { show: () => void };
     /** Its button (the keys come back to it from the card). */
     showBtn?: HTMLButtonElement | null;
+    /** One of this computer's settings changed here (Reduce motion on stream): in what words. */
+    onpref?: (what: string) => void;
   } = $props();
 
   /** The ⬛ Be right back card's words, with the keys when they were asked for (focusWords). */
@@ -159,7 +163,14 @@
     </label>
   {/if}
   <label class="check" title={app.playerOnly ? 'Kept on this computer' : 'The same as ⚙ Settings › Reduce motion on stream (kept on this computer)'}>
-    <input type="checkbox" bind:checked={prefs.reduceMotion} onchange={savePrefs} />
+    <input
+      type="checkbox"
+      bind:checked={prefs.reduceMotion}
+      onchange={() => {
+        savePrefs();
+        onpref?.(`Reduce motion on stream ${prefs.reduceMotion ? 'on' : 'off'}`);
+      }}
+    />
     Reduce motion on stream (no pop-ins, fly-ins or confetti)
   </label>
   {#if streamMovesThoughAsked()}<p class="muted small" data-os-motion>{STREAM_MOVES_HINT}</p>{/if}

@@ -2007,7 +2007,8 @@ there.
   tiles, the picker, Players and Final changes, and a mid-show change in ⚖ Rules, 📺 On stream or a buzzer setting, one
   step each in plain words: "⚖ Allow negative scores: off", "📺 Be right back card text “Snack break”", "📱 New players
   from their phone: on" (`settingwords.ts`); its Undo and Redo reach the editor's copy of the game too, as the change
-  did; Buzzer mode itself is only switched before the game) and rolls (a landed one says who it was for: " · For: Ann & Bob"),
+  did; Buzzer mode itself is only switched before the game, and 📺 On stream's Reduce motion on stream is this
+  computer's setting, never a step: the next Ctrl+Z says so first rather than pass it by) and rolls (a landed one says who it was for: " · For: Ann & Bob"),
   newest first, with the undone steps (↷) on top above "● Now", in the order ↷ Redo (Ctrl+Y) brings them
   back: the next one at the bottom, each with how many Redos it is away (Ctrl+Y always brings back what the last Ctrl+Z
   took, even a step restored and undone again). Its header is "📜 Log", an **Only scores** tick, then ✕; opened, the

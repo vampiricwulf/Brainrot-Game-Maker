@@ -4478,6 +4478,11 @@
     else toast('Nothing to undo');
   }
 
+  /**
+   * ⚖ Rules' 📺 On stream › Reduce motion on stream, changed during the show: this computer's setting (as in ⚙ Settings),
+   * not the game's, so never a step. The next Ctrl+Z says so first rather than pass it by for an older step (undoKey).
+   */
+  let prefChanged: { what: string; at: number } | null = null;
   /** When Ctrl+Z last asked about a step from before the open clue (see undoKey). */
   let undoAskedAt = 0;
   /**
@@ -4487,6 +4492,14 @@
    */
   function undoKey(): void {
     const next = nextUndo(session);
+    // A setting of this computer's changed since the newest step (no Undo takes it back): said first, never passed by.
+    const pref = prefChanged;
+    prefChanged = null;
+    if (pref && (!next || next.ts < pref.at))
+      return hint(
+        `📺 ${pref.what}: this computer’s setting, which Ctrl+Z doesn’t undo (⚖ Rules › 📺 On stream changes it back)${undoText ? `. Ctrl+Z again: undo ${undoText}` : ''}`,
+        6000,
+      );
     const at = session.phase === 'clue' ? session.clueAt : undefined;
     if (next && at !== undefined && next.ts < at && undoText && Date.now() - undoAskedAt > 5000) {
       undoAskedAt = Date.now();
@@ -8054,7 +8067,16 @@
            counting at once. -->
       <div class="on-stream" data-rules-stream>
         <h3>📺 On stream</h3>
-        <OnStream {stream} {setStream} rpg={game.rounds.some(isRpg)} phones={phonesOn} {dual} during focusWords={rulesWords} />
+        <OnStream
+          {stream}
+          {setStream}
+          rpg={game.rounds.some(isRpg)}
+          phones={phonesOn}
+          {dual}
+          during
+          focusWords={rulesWords}
+          onpref={(what) => (prefChanged = { what, at: Date.now() })}
+        />
       </div>
       <div class="modal-foot"><button class="primary" onclick={() => (showRules = false)}>Done</button></div>
     </div>

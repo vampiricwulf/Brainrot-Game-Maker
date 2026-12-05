@@ -1040,7 +1040,7 @@ export function forgetGameParts(session: Session): void {
     if (json === undefined) return json;
     try {
       const o = JSON.parse(json) as Record<string, unknown>;
-      for (const k of Object.keys(o)) if (/^(board|screen|map|slide|setting|rules):/.test(k)) delete o[k];
+      for (const k of Object.keys(o)) if (GAME_PART.test(k)) delete o[k];
       return JSON.stringify(o);
     } catch {
       return json;
@@ -1132,8 +1132,9 @@ function capture(session: Session, game?: Game): Record<string, string> {
       for (const s of m.screens) out[`screen:${w.id}/${m.id}/${s.id}`] = JSON.stringify(s);
     }
   // The game's settings, each its own part (an Undo puts back only the one its step changed), and each round's own rules.
+  // (A setting's value wrapped, `{"v":…}`: one set to null, the countdown's "none", isn't one that wasn't set.)
   if (game) {
-    for (const [k, v] of Object.entries(game.settings)) if (v !== undefined) out[`setting:${k}`] = JSON.stringify(v);
+    for (const [k, v] of Object.entries(game.settings)) if (v !== undefined) out[`setting:${k}`] = JSON.stringify({ v });
     for (const r of game.rounds) out[`rules:${r.id}`] = JSON.stringify(roundRulesOf(r));
   }
   // Board-game boards edited during play (✎ Edit board): their spaces and Start.
@@ -1316,12 +1317,12 @@ function roundRulesOf(r: Round): Record<string, unknown> {
   return Object.fromEntries(ROUND_RULE_KEYS.flatMap((k) => (o[k] === undefined ? [] : [[k, o[k]]])));
 }
 
-/** One of the game's settings as it was (null: it wasn't set). */
-function putSetting(game: Game | undefined, key: string, v: unknown): void {
+/** One of the game's settings as it was: its value wrapped, `{ v }` (null: it wasn't set). */
+function putSetting(game: Game | undefined, key: string, was: unknown): void {
   if (!game) return;
   const s = game.settings as unknown as Record<string, unknown>;
-  if (v === null || v === undefined) delete s[key];
-  else s[key] = v;
+  if (was && typeof was === 'object' && 'v' in was) s[key] = (was as { v: unknown }).v;
+  else delete s[key];
 }
 
 /** A round's own rules as they were (each one it didn't have is left out again). */
@@ -1353,8 +1354,10 @@ export function copySettingParts(from: Game, to: Game, parts: string[]): boolean
   for (const p of parts) {
     if (p.startsWith('setting:')) {
       const k = p.slice(8) as keyof GameSettings;
-      if (JSON.stringify(from.settings[k] ?? null) === JSON.stringify(to.settings[k] ?? null)) continue;
-      putSetting(to, k, copy(from.settings[k]));
+      // (Wrapped, as a step keeps it: not set, and set to null, differ.)
+      const v = from.settings[k] === undefined ? null : { v: copy(from.settings[k]) };
+      if (JSON.stringify(v) === JSON.stringify(to.settings[k] === undefined ? null : { v: to.settings[k] })) continue;
+      putSetting(to, k, v);
       changed = true;
     } else if (p.startsWith('rules:')) {
       const r = from.rounds.find((x) => x.id === p.slice(6));
@@ -1395,6 +1398,11 @@ export function logged(session: Session, text: string, change: () => void, game?
 /** What a step says: in a single window (`hide`), its quiet text (a secret space not revealed yet as “? (secret)”). */
 export const stepText = (a: Pick<ActionEvent, 'text' | 'quiet'>, hide: boolean): string => (hide && a.quiet) || a.text;
 
+/** The parts of a step kept only with `game` (capture): its maps and screens, boards, slides, settings and round rules. */
+const GAME_PART = /^(board|screen|map|slide|setting|rules):/;
+/** The `before`s of steps under way that keep the game's parts too (started with `game`). */
+const withGame = new WeakSet<Record<string, string>>();
+
 /** The `before` of each step under way, by session (see startStep). */
 const openSteps = new WeakMap<Session, Set<Record<string, string>>>();
 
@@ -1405,6 +1413,7 @@ const openSteps = new WeakMap<Session, Set<Record<string, string>>>();
  */
 export function startStep(session: Session, game?: Game): (text: string, quiet?: string) => void {
   const before = capture(session, game);
+  if (game) withGame.add(before);
   // (By id, not by place: a step redone meanwhile puts its points back where their time puts them, not at the end.)
   const scored = new Set(session.scoreLog.map((e) => e.id));
   const open = openSteps.get(session) ?? openSteps.set(session, new Set()).get(session)!;
@@ -1418,8 +1427,10 @@ export function startStep(session: Session, game?: Game): (text: string, quiet?:
     // (What's worn too: settleGains puts back on what a reward took off when it counts again, by keptGains.)
     if (keys.includes('stats')) for (const k of ['keptGains', 'droppedGains', 'cutGains', 'worn']) if (!keys.includes(k)) keys.push(k);
     // Steps still under way (the Players dialog's, the live screen editor's) start from this one's result for what it
-    // changed: undoing one of them later never takes this one back with it (a phone wager that came in meanwhile).
-    for (const b of open) for (const k of keys) b[k] = now[k];
+    // changed: undoing one of them later never takes this one back with it (a phone wager that came in meanwhile). One
+    // that keeps nothing of the game (no `game`: the Players dialog's) isn't given the game's parts: it would keep them
+    // as its own change, a step that undoes nothing.
+    for (const b of open) for (const k of keys) if (withGame.has(b) || !GAME_PART.test(k)) b[k] = now[k];
     // Points spent or earned inside the step (a purchase in a shop that charges points) undo with it. Not those of
     // another step (one redone meanwhile, or taken inside this one): that step's Undo takes them.
     const folded = inSteps(session);

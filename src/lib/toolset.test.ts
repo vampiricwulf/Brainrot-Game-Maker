@@ -636,6 +636,35 @@ describe('Undo and Redo in play (the score log and the action log together)', ()
     expect(session.actionLog!.flatMap((a) => settingParts(a))).toEqual([]);
   });
 
+  it('puts a setting back as it was: one set to none (null) is not one left out', () => {
+    const { game, session } = setup();
+    const ed = JSON.parse(JSON.stringify(game)) as Game;
+    game.settings.defaultTimerSeconds = null;
+    ed.settings.defaultTimerSeconds = null;
+    logged(session, '⚖ Default clue countdown: 20 s', () => (game.settings.defaultTimerSeconds = 20), game);
+    copySettingParts(game, ed, settingParts(session.actionLog!.at(-1)!));
+    expect(ed.settings.defaultTimerSeconds).toBe(20);
+    undoAction(session, game);
+    expect(game.settings.defaultTimerSeconds).toBeNull();
+    expect(copySettingParts(game, ed, settingParts(session.actionLog?.at(-1) ?? session.actionRedo!.at(-1)!))).toBe(true);
+    expect(ed.settings.defaultTimerSeconds).toBeNull();
+    // One that wasn't set goes again on Undo.
+    delete game.settings.wagerFloor;
+    logged(session, '⚖ Wagers', () => (game.settings.wagerFloor = 500), game);
+    undoAction(session, game);
+    expect('wagerFloor' in game.settings).toBe(false);
+  });
+
+  it('a step under way that keeps nothing of the game (the Players dialog’s) never takes a setting changed meanwhile', () => {
+    const { game, session } = setup();
+    const done = startStep(session);
+    logged(session, '⚖ Most players: 7', () => (game.settings.maxPlayers = 7), game);
+    done('Players');
+    expect(session.actionLog!.map((a) => a.text)).toEqual(['⚖ Most players: 7']);
+    undoAction(session, game);
+    expect(game.settings.maxPlayers).not.toBe(7);
+  });
+
   it('with nothing to go by (after a reload), redoes the action log first', () => {
     const { game, session } = setup();
     applyScore(session, game, ['a'], 100, 'Clue 1');

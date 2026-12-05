@@ -1714,6 +1714,21 @@ async function tileTools() {
   assert(!(await rulesWin.innerText()).includes('BCDF'), 'one window: ⚖ Rules (its 📺 On stream with the join code’s corner tick) shows no join code');
   await host.keyboard.press('Escape');
   await rulesWin.waitFor({ state: 'detached' });
+  // A buzzer setting changed in the 📱 pop-up mid-show is a step of the show: Ctrl+Z takes it back, named in plain words.
+  const phoneChip = hostPanelIn(host).locator('button.chip[aria-controls="phone-pop"]');
+  const phonePop = host.getByRole('region', { name: 'Phone buzzers' });
+  const colors = phonePop.getByLabel('Players can pick their color on their phone');
+  await phoneChip.click();
+  const colorsWere = await colors.isChecked();
+  await colors.click();
+  await host.keyboard.press('Escape');
+  await phonePop.waitFor({ state: 'detached' });
+  await host.keyboard.press('Control+z');
+  await toastsIn(host, { hasText: `Undid 📱 Players pick their color on their phone: ${colorsWere ? 'off' : 'on'}` }).waitFor();
+  await phoneChip.click();
+  assert((await colors.isChecked()) === colorsWere, 'mid-show, Ctrl+Z takes back a buzzer setting changed in the 📱 pop-up, its toast naming it');
+  await host.keyboard.press('Escape');
+  await phonePop.waitFor({ state: 'detached' });
 
   // A long host note, and the buzzers' row: the stage keeps its size when the clue opens.
   const onBoard = await stageH();
@@ -2443,6 +2458,22 @@ async function onStreamDuring() {
   await toastsIn(p, { hasText: 'Redid 📺 Be right back card text “Pizza is here”' }).waitFor();
   await until(async () => (await brb.getAttribute('title'))?.includes('“Pizza is here”'), { what: 'Ctrl+Shift+Z brings the new words back' });
   assert(true, 'and Ctrl+Shift+Z brings them back');
+  // Reduce motion on stream is this computer's setting, not the game's: no step, and the next Ctrl+Z says so rather
+  // than take back something older unseen.
+  const reduceMotion = async () => {
+    await hostPanelIn(p).getByRole('button', { name: '⚖ Rules', exact: true }).click();
+    await onStream.getByLabel(/Reduce motion on stream/).click();
+    await win.getByRole('button', { name: 'Done' }).click();
+    await win.waitFor({ state: 'detached' });
+  };
+  await reduceMotion();
+  await p.keyboard.press('Control+z');
+  await toastsIn(p, { hasText: 'this computer’s setting, which Ctrl+Z doesn’t undo' }).waitFor();
+  assert(
+    (await brb.getAttribute('title'))?.includes('“Pizza is here”'),
+    'Reduce motion changed mid-show: Ctrl+Z says it doesn’t undo this computer’s setting, and takes nothing older back',
+  );
+  await reduceMotion();
   // Right-click ⬛ › ✎ The card’s words… opens ⚖ Rules at 📺 On stream, the keys in the card's words.
   await brb.click({ button: 'right' });
   await p.getByRole('menuitem', { name: /✎ The card’s words…/ }).click();
