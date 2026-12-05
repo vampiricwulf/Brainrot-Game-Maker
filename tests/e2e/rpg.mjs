@@ -2110,7 +2110,20 @@ try {
   await stageBoxIn(page).locator('.title-card').waitFor();
   await page.getByRole('button', { name: 'Go East', exact: true }).click();
   await toastsIn(page, { hasText: 'Start the round first' }).waitFor();
-  await page.locator('.rh .mapbox .cell[aria-label="Overworld · Screen B1"]').dblclick();
+  // One window (viewers see the panel): the minimap names only the screens viewers have been to, as their map does.
+  const miniMap = page.locator('.rh .mapbox');
+  const startCell0 = miniMap.locator('.cell[aria-label="Overworld · Start"]');
+  const b1Cell = miniMap.locator(
+    `.cell[data-col="${Number(await startCell0.getAttribute('data-col')) + 1}"][data-row="${await startCell0.getAttribute('data-row')}"]`,
+  );
+  const b1Label = await b1Cell.getAttribute('aria-label');
+  assert(
+    !(await miniMap.innerText()).includes('Screen B1') &&
+      b1Label?.startsWith('Overworld · ? (not visited)') &&
+      !(await b1Cell.getAttribute('title'))?.includes('B1'),
+    `one window: the minimap doesn’t name Screen B1 before viewers have been there, in its words, tooltip or label (${b1Label})`,
+  );
+  await b1Cell.dblclick();
   assert(
     (await where()).includes('Start') && (await stageBoxIn(page).locator('.title-card').count()) === 1,
     `under the title card the pad and a double-click on the minimap don’t move the party (${await where()})`,
@@ -2137,9 +2150,30 @@ try {
     .getByRole('menu')
     .getByRole('menuitem', { name: /Full map/ })
     .click();
-  await page.getByRole('dialog', { name: 'Full map' }).waitFor();
+  const fullMap = page.getByRole('dialog', { name: 'Full map' });
+  await fullMap.waitFor();
   assert(true, 'right-click the stage: the full map');
+  // One window: the full map names only the screens viewers have been to; a picked one they haven't keeps its name, its
+  // look and its notes behind 🫣 Peek.
+  const unseenCell = fullMap.locator('.cell[data-unnamed]');
+  assert(
+    !(await fullMap.innerText()).includes('Screen B1') && (await unseenCell.count()) >= 1,
+    'one window: the full map doesn’t name Screen B1 before viewers have been there',
+  );
+  await unseenCell.first().click();
+  const fullSide = fullMap.locator('aside');
+  await fullSide.locator('[data-unseen-screen]').waitFor();
+  assert(
+    !(await fullSide.innerText()).includes('Screen B1') && (await fullSide.innerText()).includes('? (not visited)'),
+    `picked, its card shows neither its name nor its look (${(await fullSide.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await fullMap.getByRole('button', { name: '🫣 Peek', exact: true }).click();
+  assert(
+    (await fullSide.innerText()).includes('Screen B1') && !(await fullSide.locator('[data-unseen-screen]').count()) && !(await unseenCell.count()),
+    '🫣 Peek shows the names, and the picked screen’s look',
+  );
   await page.keyboard.press('Escape');
+  await fullMap.waitFor({ state: 'detached' });
   // Text right there: the host panel asks for it, and it lands where the stage was clicked (its card opens).
   await page.mouse.click(stageBox.x + stageBox.width * 0.75, stageBox.y + stageBox.height * 0.25, { button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: '🔤 Text here…' }).click();

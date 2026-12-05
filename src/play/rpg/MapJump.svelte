@@ -2,7 +2,9 @@
   The host's full map (J, or ⤢ on the minimap): every map of the world, big. Pick a screen to see it, then move the
   party (or only the selected players, or another party) there. Double-click a screen to move the party at once,
   right-click it to choose who goes, or drag a screen's players onto another. Opened to send some players (from their
-  menu), it moves those instead.
+  menu), it moves those instead. In one window (viewers see the host panel, where it opens) it names only the screens
+  viewers have been to, as their map does, and the maps they're shown: a picked screen they haven't been to keeps its
+  name, its look and its notes behind 🫣 Peek (on till it's pressed again or the map closes).
 -->
 <script lang="ts">
   import { modal } from '../../lib/modal';
@@ -10,13 +12,14 @@
   import { hint, toast } from '../../lib/app.svelte';
   import { showMenu } from '../../lib/menustate.svelte';
   import type { Game, Screen, ScreenRef, Session, World, WorldState } from '../../lib/model';
-  import { activeParty, findIn, focusRef, moveTo, screenElements, screenSlide } from '../../lib/rpg';
+  import { activeParty, findIn, focusRef, mapSaid, moveTo, screenElements, screenNamed, screenSaid, screenSlide, UNSEEN_SCREEN } from '../../lib/rpg';
   import { objectSeen } from '../../lib/hidden';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { nameList } from '../../lib/session';
   import { logged } from '../../lib/toolset';
   import { moveChoices, sendPartiesOn, START_FIRST } from './hostops';
   import MapView from './MapView.svelte';
+  import Peek from '../host/Peek.svelte';
   import { PANEL_AREA, type PanelPlace } from '../host/panelarea';
 
   let {
@@ -46,12 +49,18 @@
   const place = getContext<PanelPlace | undefined>(PANEL_AREA);
   const at = $derived(place?.() ?? { dual: true, box: null });
   const area = $derived(at.dual ? null : at.box);
+  /** One window, 🫣 Peek on: every screen's name (and a picked one's look and notes) shows here, viewers seeing them too. */
+  let peek = $state(false);
+  /** One window, 🫣 Peek off: screens and maps as viewers know them (see the top). */
+  const hide = $derived(!at.dual && !peek);
 
   const here = $derived(focusRef(st));
   // Opens on the party's map; the tabs change it from there.
   let mapId = $state(untrack(() => focusRef(st)?.map ?? world.maps[0]?.id));
   let picked = $state<ScreenRef | null>(null);
   const found = $derived(picked ? findIn(world, picked) : null);
+  /** The picked screen is one the panel may name and show (two windows, 🫣 Peek on, or viewers have been there). */
+  const named = $derived(!found || !hide || screenNamed(st, found.map, found.screen));
   const party = $derived(activeParty(st));
   /** Who the main button and a double-click move: the players it was opened for, else the followed party. */
   const who = $derived(send?.label ?? party?.name ?? 'the party');
@@ -72,8 +81,9 @@
   /** Right-click a screen: choose who goes there. */
   function menu(e: MouseEvent, ref: ScreenRef, screen: Screen): void {
     picked = ref;
+    const where = findIn(world, ref);
     showMenu(e, [
-      { heading: screen.name },
+      { heading: where ? screenSaid(st, where.map, screen, hide) : screen.name },
       ...(send ? [{ label: `📍 Move ${send.label} here`, onclick: () => go(send.players, send.label) }, { sep: true as const }] : []),
       ...moveChoices(session, st, selected, go),
     ]);
@@ -149,10 +159,17 @@
         <div class="tabs" role="tablist" aria-label="Maps">
           {#each world.maps as m (m.id)}
             <button role="tab" aria-selected={m.id === mapId} class:on={m.id === mapId} onclick={() => (mapId = m.id)}>
-              {m.name}{m.id === here?.map ? ' •' : ''}
+              {mapSaid(st, world, m, hide && m.id !== here?.map)}{m.id === here?.map ? ' •' : ''}
             </button>
           {/each}
         </div>
+        {#if !at.dual}
+          <Peek
+            mode="toggle"
+            bind:on={peek}
+            title={peek ? 'Hide them again' : 'Shows every screen’s name here, and a picked one’s look and notes (viewers see them too)'}
+          />
+        {/if}
         <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc / J)">✕</button>
         <!-- On a line of its own under the title, so the ✕ stays at the top right however narrow the window. -->
         <span class="muted small hint">
@@ -166,6 +183,7 @@
             {st}
             players={session.players}
             audience={false}
+            {hide}
             focus={here}
             only={mapId}
             big
@@ -178,15 +196,20 @@
         <aside class="side">
           {#if found && picked}
             <div class="preview" bind:clientWidth={boxW} style:height="{1080 * scale}px">
-              <div class="slide" style:transform="scale({scale})">
-                <SlideView
-                  slide={{ ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, false, objectSeen(session, world.id)) }}
-                  mode="edit"
-                  fallbackBg="#2f6b3a"
-                />
-              </div>
+              {#if named}
+                <div class="slide" style:transform="scale({scale})">
+                  <SlideView
+                    slide={{ ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, false, objectSeen(session, world.id)) }}
+                    mode="edit"
+                    fallbackBg="#2f6b3a"
+                  />
+                </div>
+              {:else}
+                <!-- (One window: viewers see this, and haven't been there.) -->
+                <span class="unseen muted small" data-unseen-screen>Viewers haven’t been here: 🫣 Peek shows it</span>
+              {/if}
             </div>
-            <b>{found.map.name} · {found.screen.name}</b>
+            <b>{mapSaid(st, world, found.map, hide && found.map.id !== here?.map)} · {named ? found.screen.name : UNSEEN_SCREEN}</b>
             <span class="muted small">
               {st.knowledge[found.screen.id] === 'visited'
                 ? 'Visited'
@@ -195,7 +218,7 @@
                   : 'Not discovered yet'}
               {#if there.length}· here: {nameList(there.map((p) => p.name))}{/if}
             </span>
-            {#if found.screen.hostNotes}<span class="notes">📝 {found.screen.hostNotes}</span>{/if}
+            {#if found.screen.hostNotes && named}<span class="notes">📝 {found.screen.hostNotes}</span>{/if}
             {#if send}
               <button onclick={() => go(send.players, send.label)}>📍 Move {send.label} here</button>
             {:else}
@@ -327,6 +350,14 @@
     width: 1920px;
     height: 1080px;
     transform-origin: 0 0;
+  }
+  .unseen {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    text-align: center;
   }
   .notes {
     background: var(--panel-2);

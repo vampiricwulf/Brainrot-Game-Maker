@@ -1141,7 +1141,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 - **🫣 Peek** (`src/play/host/Peek.svelte`, `peeks.svelte.ts`) is the one way to see in the panel what one window keeps
   masked there, always the same words. It's held (on while pressed: a 👥 card's 🔒 tokens and stats, the Final's typed
   wagers, the waiting 📝 notes) or a toggle where the host types or clicks behind it (a hidden object's card, 🤫 Send a
-  card's words, ✎ Edit board's secret Name box and ⚙ Buttons…, a ❓ question button's Answer), off when its box closes or
+  card's words, ✎ Edit board's secret Name box and ⚙ Buttons…, a ❓ question button's Answer, an RPG round's ⤢ Full
+  map's screen names), off when its box closes or
   its selection moves. It's never there with an audience window (nothing is masked then). Every peek on lights the status
   line's ⚠ Viewers see this ("🫣 Peeking: viewers see what it uncovers.", a count of the peeks on), and shows a small ⚠
   Viewers see this beside itself (`data-peek-warn`), as 👥 Players and ⚙ Buttons… cover the status line. 👁 means only
@@ -1630,8 +1631,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   window it stays open, as before. In one
   window it counts a secret object ("1 hidden object"), Objects here numbers them ("🙈 Hidden object 1", numbered among the screen's objects made hidden in their authored
   order, so showing one never renumbers the others on stream: its card keeps
-  the name and buttons behind its 🫣 Peek, a toggle on till the card closes; what the host added during the show keeps its name), and steps that move or
-  remove one carry a quiet label ("Move Ann & a hidden object"). No step is recorded for a move that moves nothing;
+  the name and buttons behind its 🫣 Peek, a toggle on till the card closes; what the host added during the show keeps its name). The minimap
+  and the ⤢ Full map (J) name only the screens viewers have been to, as their map does (`screenSaid`, rpg.ts), in their words,
+  tooltips, labels, the pad's tooltips and a screen's right-click menu too: a screen they haven't been to is "? (not visited)",
+  one they haven't found grey, still there to pick, move to and jump to; a map they aren't shown is "Map 2" in the full
+  map's tabs. The full map's 🫣 Peek (a toggle, on till it's pressed again or the map closes) shows the names, and a
+  picked screen's look and 📝 notes, which wait for it too. Steps that move or
+  remove a hidden object carry a quiet label ("Move Ann & a hidden object"). No step is recorded for a move that moves nothing;
   long labels read "Move Ann, Bob, Cy & 5 more". A big object (a quarter of its screen) dragged alone says once a game
   how to lock it or box over it. To another screen only players go (an avatar dropped on a pane, an edge or a party,
   the minimap's Only selected, the full map): the toast says what stays ("Ann & Bob → Meadow · Sword stays on Start").

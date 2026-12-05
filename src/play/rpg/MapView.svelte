@@ -3,12 +3,14 @@
   discovered screens), cut down to the part they know (with a cell around it), with arrows for open ways out that lead
   somewhere unknown, and says so when the party is on a map hidden from them. The host's version shows everything
   and can be clicked (one Tab stop: the arrow keys go from screen to screen); the players on a screen can be dragged
-  to another one.
+  to another one. In one window (`hide`: viewers see the host panel) it names only the screens viewers have been to, as
+  their map does, and a screen they haven't found is grey, nameless, still there to pick (🫣 Peek in the full map shows
+  the names).
 -->
 <script lang="ts">
   import { textOn } from '../../lib/colors';
   import { initials, type Dir8, type Player, type Screen, type ScreenRef, type World, type WorldMap, type WorldState } from '../../lib/model';
-  import { DIR_ARROW, DIR_VEC, DIRS, exitOf, mapCrop, mapState, mapVisible, sameRef } from '../../lib/rpg';
+  import { DIR_ARROW, DIR_VEC, DIRS, exitOf, mapCrop, mapState, mapVisible, sameRef, screenNamed, UNSEEN_SCREEN } from '../../lib/rpg';
   import { dropHover, dropTarget } from '../dragdrop.svelte';
 
   let {
@@ -26,6 +28,7 @@
     onmenu,
     onmove,
     ratio = $bindable(0),
+    hide = false,
   }: {
     world: World;
     st: WorldState | undefined;
@@ -49,6 +52,11 @@
     onmove?: (from: ScreenRef, to: ScreenRef) => void;
     /** Out: the first map's width over its height as drawn (the host's minimap box fits its height to it). */
     ratio?: number;
+    /**
+     * The host's map in one window, 🫣 Peek off (viewers see it): only the screens viewers have been to are named, in
+     * its words, tooltips and labels too, and one they haven't found is grey.
+     */
+    hide?: boolean;
   } = $props();
 
   const maps = $derived((audience ? world.maps.filter((m) => mapVisible(st, m)) : world.maps).filter((m) => !only || m.id === only));
@@ -205,7 +213,9 @@
               {@const s = cells.get(m.id)?.get(`${c},${r}`)}
               {@const k = s ? stateOf(m, s) : null}
               {#if s && k}
-                {@const bg = s.slide.background.color ?? '#2f6b3a'}
+                {@const named = !hide || screenNamed(st, m, s)}
+                {@const said = named ? s.name : `${UNSEEN_SCREEN}, column ${c + 1}, row ${r + 1}`}
+                {@const bg = hide && k === 'unknown' ? '#555' : (s.slide.background.color ?? '#2f6b3a')}
                 {@const cur = sameRef(focus, { map: m.id, screen: s.id })}
                 {@const here = byScreen.get(s.id) ?? []}
                 {@const grab = !!onmove && !!here.length}
@@ -230,10 +240,11 @@
                   oncontextmenu={onmenu ? (e) => onmenu(e, { map: m.id, screen: s.id }, s) : undefined}
                   title={audience
                     ? undefined
-                    : `${s.name}${k === 'unknown' ? ' (not discovered)' : ''}${grab ? ' · drag the players to another screen to move them' : ''}${onpick ? ' · arrow keys: the next screen' : ''}`}
-                  aria-label={audience ? undefined : `${m.name} · ${s.name}`}
+                    : `${named ? `${s.name}${k === 'unknown' ? ' (not discovered)' : ''}` : k === 'unknown' ? '? (not discovered)' : UNSEEN_SCREEN}${grab ? ' · drag the players to another screen to move them' : ''}${onpick ? ' · arrow keys: the next screen' : ''}`}
+                  aria-label={audience ? undefined : `${m.name} · ${said}`}
+                  data-unnamed={named ? undefined : ''}
                 >
-                  {#if !audience || k === 'visited'}<span class="nm">{s.name}</span>{/if}
+                  {#if audience ? k === 'visited' : named}<span class="nm">{s.name}</span>{/if}
                   <span class="dots">
                     {#each here as p (p.id)}<span class="dot" style:background={p.color} style:color={textOn(p.color)} title={p.name}>{initial(p.name)}</span
                       >{/each}

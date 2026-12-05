@@ -38,6 +38,7 @@
     copyLook,
     screenElements,
     screenAt,
+    screenSaid,
     screenSlide,
   } from '../../lib/rpg';
   import LiveScreenEditor from './LiveScreenEditor.svelte';
@@ -164,6 +165,8 @@
   /** A screen picked on the host map, waiting for "Move here". */
   let picked = $state<ScreenRef | null>(null);
   const pickedFound = $derived(picked && world ? findIn(world, picked) : null);
+  /** The picked screen's name, as the panel may say it (one window: viewers see it, so only one they've been to). */
+  const pickedName = $derived(pickedFound ? screenSaid(st, pickedFound.map, pickedFound.screen, !dual) : '');
 
   const variantId = $derived(here && st?.variant?.[here.screen.id]);
   /** The look on now when it isn't the screen's own (✎ Improvise's folded line says it). */
@@ -370,10 +373,12 @@
   function mapMenu(e: MouseEvent, ref: ScreenRef, screen: Screen): void {
     if (!st) return;
     picked = ref;
+    // (One window: viewers see the menu too, so a screen they haven't been to isn't named.)
+    const at = world ? findIn(world, ref) : null;
     showMenu(
       e,
       menuOf({
-        heading: screen.name,
+        heading: at ? screenSaid(st, at.map, screen, !dual) : screen.name,
         verbs: moveChoices(session, st, selected, moveHere),
         extras: [{ label: '⤢ Full map…', onclick: () => ((picked = null), (mapOpen = true)) }],
       }),
@@ -576,7 +581,7 @@
                 disabled={e.kind === 'none'}
                 onclick={() => go(d)}
                 title="{DIR_NAME[d]}: {dest
-                  ? dest.screen.name
+                  ? screenSaid(st, dest.map, dest.screen, !dual)
                   : e.kind === 'blocked'
                     ? `blocked${e.note ? ` (${e.note})` : ''}`
                     : d.length === 2 && !here.map.diagonals
@@ -603,14 +608,14 @@
           <!-- A picked screen's buttons go up here, beside ⤢ Full map: the map keeps its size, so both clicks of a double-click land on the same screen. -->
           <div class="row mini-head" class:pick={!!(picked && pickedFound)}>
             {#if picked && pickedFound}
-              <span class="shrink name" title={pickedFound.screen.name}>→ <b>{pickedFound.screen.name}</b></span>
-              <button class="small shrink" onclick={() => moveHere()} title="Move {party?.name ?? 'the party'} to {pickedFound.screen.name}"
+              <span class="shrink name" title={pickedName}>→ <b>{pickedName}</b></span>
+              <button class="small shrink" onclick={() => moveHere()} title="Move {party?.name ?? 'the party'} to {pickedName}"
                 >📍 Move {party?.name ?? 'party'} here</button
               >
               {#if selected.length}<button
                   class="small shrink"
                   onclick={() => moveHere(selected, `${selected.length} selected`)}
-                  title="Move only the {selected.length} selected to {pickedFound.screen.name}">Only selected ({selected.length})</button
+                  title="Move only the {selected.length} selected to {pickedName}">Only selected ({selected.length})</button
                 >{/if}
               <button class="small ghost" onclick={() => (picked = null)} title="Pick no screen">Cancel</button>
             {/if}
@@ -625,6 +630,7 @@
             {st}
             players={session.players}
             audience={false}
+            hide={!dual}
             focus={focusRef(st)}
             only={here?.map.id}
             fit

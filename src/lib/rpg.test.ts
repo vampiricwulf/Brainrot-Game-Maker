@@ -26,8 +26,12 @@ import {
   mapCrop,
   place,
   standArea,
+  mapSaid,
   mapState,
   moveTo,
+  screenNamed,
+  screenSaid,
+  UNSEEN_SCREEN,
   nameParty,
   newRpgRound,
   newScreen,
@@ -252,6 +256,29 @@ describe('RPG: what the audience sees', () => {
     m.revealNeighbors = true;
     moveTo(game, st, world, { map: m.id, screen: a1.id });
     expect(mapState(st, m, b1)).toBe('discovered');
+  });
+
+  it('one window: the host panel names only the screens and maps viewers know, as their map does', () => {
+    const { game, session, round, world } = setup();
+    const st = ensureWorld(session, game, round)!;
+    const [m, shop] = world.maps;
+    const [a1, b1] = [m.screens[0], m.screens[1]];
+    m.visibility = 'discovered';
+    // Two windows: every name. One window: the start screen (visited), not B1 (not found yet).
+    expect([screenSaid(st, m, b1, false), screenSaid(st, m, a1, true), screenSaid(st, m, b1, true)]).toEqual(['B1', 'A1', UNSEEN_SCREEN]);
+    // Found but not visited (viewers see its cell, never its name), or a map shown whole: still no name.
+    st.knowledge[b1.id] = 'discovered';
+    expect(screenNamed(st, m, b1)).toBe(false);
+    delete st.knowledge[b1.id];
+    m.visibility = 'full';
+    expect(screenNamed(st, m, b1)).toBe(false);
+    // Been there: named. On a map hidden from viewers: never.
+    moveTo(game, st, world, { map: m.id, screen: b1.id });
+    expect(screenSaid(st, m, b1, true)).toBe('B1');
+    m.visibility = 'hidden';
+    expect(screenSaid(st, m, b1, true)).toBe(UNSEEN_SCREEN);
+    // A map viewers aren't shown yet is "Map 2" in one window.
+    expect([mapSaid(st, world, shop, false), mapSaid(st, world, shop, true)]).toEqual([shop.name, 'Map 2']);
   });
 });
 

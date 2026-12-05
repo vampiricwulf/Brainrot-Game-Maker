@@ -943,6 +943,23 @@ export function mapState(st: WorldState | undefined, map: WorldMap, screen: Scre
   return k;
 }
 
+/** A screen viewers don't know by name, as one window's host panel calls it (its name waits for 🫣 Peek there). */
+export const UNSEEN_SCREEN = '? (not visited)';
+
+/**
+ * Whether viewers know a screen by its name, as their map writes it: they've been there, on a map they're shown. In
+ * one window (the host panel on stream) the panel names only these.
+ */
+export const screenNamed = (st: WorldState | undefined, map: WorldMap, screen: Screen): boolean => mapState(st, map, screen) === 'visited';
+
+/** A screen's name as the host panel may say it: its own with two windows (`hide` false), else as viewers know it. */
+export const screenSaid = (st: WorldState | undefined, map: WorldMap, screen: Screen, hide: boolean): string =>
+  !hide || screenNamed(st, map, screen) ? screen.name : UNSEEN_SCREEN;
+
+/** A map's name as the host panel may say it: in one window (`hide`), one viewers aren't shown is "Map 2". */
+export const mapSaid = (st: WorldState | undefined, world: World, map: WorldMap, hide: boolean): string =>
+  !hide || mapVisible(st, map) ? map.name : `Map ${world.maps.indexOf(map) + 1}`;
+
 /** Is a map worth showing to viewers at all? */
 export function mapVisible(st: WorldState | undefined, map: WorldMap): boolean {
   return map.visibility !== 'hidden' && (map.visibility === 'full' || map.screens.some((s) => st?.knowledge[s.id]));
