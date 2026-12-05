@@ -577,6 +577,31 @@ async function bigWorld() {
   await host.waitForTimeout(500);
   const spent = (await busy()) - before;
   assert(spent < 1.5, `ten moves with the map on stream keep the audience window quick (${spent.toFixed(2)}s of script)`);
+  // 👁 Show on map (a screen's right-click on the minimap): viewers' map draws it, dimmed and unnamed; Ctrl+Z takes it off.
+  {
+    const audCell = (id) => aud.locator(`.map-ov .cell[data-screen="${id}"]`);
+    const onMapLine = (name) => host.getByRole('menu').getByRole('menuitem', { name });
+    await host.locator('.rh .mapbox .cell[aria-label="Overworld · Field 3,3"]').click({ button: 'right' });
+    await onMapLine('👁 Show on map').click();
+    await audCell('sc_3_3').waitFor();
+    assert(
+      (await audCell('sc_3_3').getAttribute('class'))?.includes('discovered') && !(await audCell('sc_3_3').locator('.nm').count()),
+      '👁 Show on map puts a screen nobody has found on viewers’ map, dimmed and unnamed',
+    );
+    await host.keyboard.press('Control+z');
+    await audCell('sc_3_3').waitFor({ state: 'detached' });
+    assert(true, 'Ctrl+Z takes it off viewers’ map again');
+    // 🙈 Hide from map on a screen they've visited: gone from their map; walking back onto it shows it again, named.
+    await host.locator('.rh .mapbox .cell[aria-label="Overworld · Field 1,0"]').click({ button: 'right' });
+    await onMapLine('🙈 Hide from map').click();
+    await audCell('sc_1_0').waitFor({ state: 'detached' });
+    assert(true, '🙈 Hide from map takes a visited screen off viewers’ map');
+    await host.keyboard.press('Numpad6');
+    await audCell('sc_1_0').locator('.nm', { hasText: 'Field 1,0' }).waitFor();
+    assert(true, 'walking back onto it shows it again, named');
+    await host.keyboard.press('Numpad4');
+    await host.waitForTimeout(400);
+  }
   await host.getByRole('button', { name: '🗺️ Map on stream' }).click();
 
   // Walking in from the south edge, the avatars stand clear of the stats strip.
@@ -2188,6 +2213,33 @@ try {
   assert(
     await until(async () => (await fullSide.locator('.preview .el.secret').count()) >= 1, 5000),
     '🫣 Peek shows a picked screen’s hidden objects too, faded',
+  );
+  await page.keyboard.press('Escape');
+  await fullMap.waitFor({ state: 'detached' });
+  // One window: 👁 Show on map's heading, toast and step never name a screen nobody has visited.
+  await b1Cell.click({ button: 'right' });
+  const b1Menu = await menuLines(page);
+  assert(
+    b1Menu[0] === '# ? (not visited)' && b1Menu.includes('👁 Show on map') && !b1Menu.join().includes('B1'),
+    `one window: an unvisited screen’s menu is headed “? (not visited)”, with 👁 Show on map (${b1Menu.join(' | ')})`,
+  );
+  await page.getByRole('menu').getByRole('menuitem', { name: '👁 Show on map' }).click();
+  await toastsIn(page, { hasText: 'Show ? (not visited) on the map' }).waitFor();
+  assert((await b1Cell.getAttribute('class'))?.includes('discovered'), 'the minimap shades it as on viewers’ map');
+  // The ⤢ Full map's side: its button works without 🫣 Peek, and never shows the name.
+  await page.keyboard.press('j');
+  await fullMap.waitFor();
+  await fullMap.locator(`.cell[data-screen="${await b1Cell.getAttribute('data-screen')}"]`).click();
+  await fullSide.locator('[data-unseen-screen]').waitFor();
+  assert(
+    (await fullSide.innerText()).includes('On the viewers’ map, not visited'),
+    `the full map’s side says it’s on viewers’ map, not visited (${(await fullSide.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await fullSide.getByRole('button', { name: '🙈 Hide from map' }).click();
+  await toastsIn(page, { hasText: 'Hide ? (not visited) from the map' }).waitFor();
+  assert(
+    (await fullSide.innerText()).includes('Not on the viewers’ map') && !(await fullMap.innerText()).includes('Screen B1'),
+    'its 🙈 Hide from map takes it off again, still without its name',
   );
   await page.keyboard.press('Escape');
   await fullMap.waitFor({ state: 'detached' });

@@ -64,6 +64,7 @@
     joinPartyNow,
     liveText,
     moveChoices,
+    screenShownItem,
     objectAt,
     objectMenu,
     regroupAll,
@@ -369,18 +370,22 @@
       );
   }
 
-  /** Right-click a screen on the minimap: move the party (or some players, or another party) there. */
+  /**
+   * Right-click a screen on the minimap: move the party (or some players, or another party) there, or 👁 Show it on /
+   * 🙈 Hide it from the viewers' map.
+   */
   function mapMenu(e: MouseEvent, ref: ScreenRef, screen: Screen): void {
     if (!st) return;
     picked = ref;
     // (One window: viewers see the menu too, so a screen they haven't been to isn't named.)
     const at = world ? findIn(world, ref) : null;
+    const onMap = world ? screenShownItem(session, world, ref, !dual, (t) => toast(t)) : null;
     showMenu(
       e,
       menuOf({
         heading: at ? screenSaid(st, at.map, screen, !dual) : screen.name,
         verbs: moveChoices(session, st, selected, moveHere),
-        extras: [{ label: '⤢ Full map…', onclick: () => ((picked = null), (mapOpen = true)) }],
+        extras: [...(onMap ? [onMap] : []), { label: '⤢ Full map…', onclick: () => ((picked = null), (mapOpen = true)) }],
       }),
     );
   }

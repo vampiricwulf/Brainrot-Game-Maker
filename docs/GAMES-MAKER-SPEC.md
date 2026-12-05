@@ -834,8 +834,10 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   - player dots;
   - screen names and host notes;
   - doorway links drawn as lines between screens and maps.
-- **Map editing in play:** the host can reveal or hide screens one at a time (click → Reveal/Hide), reveal the whole
-  map (the Zelda "Map item"), or reset knowledge.
+- **Map editing in play:** the host can reveal or hide screens one at a time (right-click a screen on the minimap or
+  the full map → 👁 Show on map / 🙈 Hide from map, the full map's side too: built, merges spec round 2, Area M; a
+  screen on the viewers' map is a `screen:` entry of `Session.reveals`). Revealing the whole map (the Zelda "Map item")
+  and resetting knowledge are not built.
 
 ### 7.13 Board game mode
 

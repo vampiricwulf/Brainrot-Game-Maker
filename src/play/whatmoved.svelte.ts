@@ -103,6 +103,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'U on the tiebreaker: the tied players buzz on their phones (U, or the Buzzers open setting, opens only theirs; 0 resets them, O rolls among them, Shift+Enter marks one wrong). It was answered out loud.',
     '⚖ Rules › Countdown: Start the countdown when a question shows (it was Start the countdown automatically when a clue opens) starts the tiebreaker’s and a question pop-up’s countdown too, with their own seconds or the game’s.',
     'A question pop-up’s box is ❓ Riddle cat: question (it was 🖼️ Question). Its players are judged as on a clue: ✔ Right / ✘ Wrong at its worth from Enter, their menu and the check (＋ Give / − Take for another amount), their chips show the mark, a second ✔ or ✘ switches it, and 📜 Log says “Riddle cat · question” (it said Adjustment) with Change to ✔ / ✘.',
+    'RPG rounds: right-click a screen on the minimap or the ⤢ Full map for 👁 Show on map or 🙈 Hide from map (the viewers’ map; walking still shows screens by itself).',
   ],
   editor: [
     'Every right-click and ⋯ menu goes in one order: ✎ Edit (what a click does), what it can do or be made (Make it a…), ✎ Rename · ⧉ Duplicate · 📋 Copy · 📋 Paste, ▲ ▼ / ◀ ▶ and ＋ Insert, its own extras, its row’s or column’s own group, then ⌫ Clear and 🗑 Delete last, with each item’s key.',

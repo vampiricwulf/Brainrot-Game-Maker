@@ -30,6 +30,7 @@ import {
   findIn,
   focusRef,
   joinParty,
+  mapState,
   moveTo,
   neverShown,
   occupiedScreens,
@@ -40,6 +41,8 @@ import {
   pileElement,
   regroup,
   screenElements,
+  screenHideable,
+  screenSaid,
   splitParty,
   step,
   worldById,
@@ -97,7 +100,16 @@ import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
 import { objectsWhere } from '../../lib/refs';
-import { nameSecret as hiddenNameSecret, objectHidden, objectSeen, putShown, startsHidden, type Hideable, type ObjectSeen } from '../../lib/hidden';
+import {
+  nameSecret as hiddenNameSecret,
+  objectHidden,
+  objectSeen,
+  putShown,
+  setShown as showHidden,
+  startsHidden,
+  type Hideable,
+  type ObjectSeen,
+} from '../../lib/hidden';
 import { formatPoints, GAME_OWNER, newAudioEl, newVideoEl, type BoardGameRound, type BoardGameState, type StatField, type StatValue } from '../../lib/model';
 
 /** The RPG round being played, its world and the world's state (all undefined outside an RPG round). */
@@ -542,6 +554,47 @@ export function setObjectShown(game: Game, session: Session, elId: string, shown
   const { st, screen, el, world } = found;
   const [text, quiet] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${shown ? 'Show' : 'Hide'} ${n}`);
   logged(session, text, () => putShown(session, { kind: 'object', world: world.id, el }, shown), undefined, quiet);
+}
+
+/** Why a screen's 👁 Show on map / 🙈 Hide from map does nothing: its map is never on the viewers' map. */
+export const MAP_HIDDEN = 'This map is hidden from viewers (its ⚙ settings)';
+
+/**
+ * A screen's place on the viewers' map (Session.reveals; never the stage): 👁 Show on map before anyone gets there, or
+ * 🙈 Hide from map (even one they've visited), as one step. Its words name the screen, and in one window (`oneWindow`:
+ * the panel on stream) only once the party has stood on it ("Show ? (not visited) on the map"). Returns what to tell the
+ * host (MAP_HIDDEN on a map hidden from viewers; null: no such screen).
+ */
+export function setScreenShown(session: Session, world: World, ref: ScreenRef, shown: boolean, oneWindow: boolean): string | null {
+  const st = session.worlds?.[world.id];
+  const found = findIn(world, ref);
+  if (!st || !found) return null;
+  if (found.map.visibility === 'hidden') return MAP_HIDDEN;
+  const words = (n: string) => (shown ? `Show ${n} on the map` : `Hide ${n} from the map`);
+  const [text, quiet] = [words(found.screen.name), words(screenSaid(st, found.map, found.screen, true))];
+  showHidden(session, screenHideable(world.id, st, found.map, found.screen), shown, [text, quiet]);
+  return oneWindow ? quiet : text;
+}
+
+/**
+ * A screen's 👁 Show on map or 🙈 Hide from map (whichever applies), for its right-click menu on the minimap and the
+ * full map and the full map's side: greyed on a map hidden from viewers. `done`: what to tell the host after.
+ */
+export function screenShownItem(session: Session, world: World, ref: ScreenRef, oneWindow: boolean, done: (text: string) => void): MenuItem | null {
+  const st = session.worlds?.[world.id];
+  const found = findIn(world, ref);
+  if (!st || !found) return null;
+  const shown = !!mapState(objectSeen(session, world.id), st, found.map, found.screen);
+  const off = found.map.visibility === 'hidden';
+  return {
+    label: shown ? '🙈 Hide from map' : '👁 Show on map',
+    disabled: off,
+    hint: off ? MAP_HIDDEN : shown ? 'Take it off the viewers’ map (walking onto it shows it again)' : 'Put it on the viewers’ map before anyone gets there',
+    onclick: () => {
+      const said = setScreenShown(session, world, ref, !shown, oneWindow);
+      if (said) done(said);
+    },
+  };
 }
 
 /**

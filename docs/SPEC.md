@@ -1642,7 +1642,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   one they haven't found grey, still there to pick, move to and jump to; a map they aren't shown is "Map 2" in the full
   map's tabs, all but the one the party is on (viewers are there: the panel's 🗺️ line names it too). The full map's 🫣 Peek (a toggle, on till it's pressed again or the map closes) shows the names, and a
   picked screen's look and 📝 notes, which wait for it too; a picked screen viewers have been to shows its look as they
-  see it, its hidden objects (and arrival points and hotspots) left out, not faded, till 🫣 Peek. Steps that move or
+  see it, its hidden objects (and arrival points and hotspots) left out, not faded, till 🫣 Peek. A screen's right-click
+  menu on the minimap and the full map, and the full map's side for a picked screen, have **👁 Show on map** / **🙈 Hide
+  from map** (the viewers' map, `Session.reveals`' `screen:` entries; never the stage), one step each, "Show Cave on the
+  map" ("Show ? (not visited) on the map" in one window, `screenSaid`); greyed on a map hidden from viewers ("This map
+  is hidden from viewers (its ⚙ settings)"). Hide works on Full maps and visited screens too; walking onto a screen
+  shows it again, walking next to one the host hid leaves it hidden. The full map's state line reads On the viewers'
+  map, visited / not visited, or Not on the viewers' map (visited). Steps that move or
   remove a hidden object carry a quiet label ("Move Ann & a hidden object"). No step is recorded for a move that moves nothing;
   long labels read "Move Ann, Bob, Cy & 5 more". A big object (a quarter of its screen) dragged alone says once a game
   how to lock it or box over it. To another screen only players go (an avatar dropped on a pane, an edge or a party,

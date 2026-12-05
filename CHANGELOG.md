@@ -17,9 +17,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Added
 
 - ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it. Answered with the keys, they stay on the token's chip (9ce93da9, 46b7737f, d98f6ef5, d5d3aedc).
+- In an RPG round, right-click a screen on the minimap or the ⤢ Full map to show it on the viewers' map before anyone gets there (👁 Show on map), or to hide it again, even one they've visited (🙈 Hide from map). The full map's side has the same button for a picked screen, under a line that says whether it's on the viewers' map and visited. Walking onto a screen shows it again, and each is one step for `Ctrl+Z`. In one window the words never name a screen nobody has visited ("Show ? (not visited) on the map"). On a map hidden from viewers the lines are greyed.
 
 ### Changed
 
+- An older version of the app resuming an RPG show saved by this one puts a visited screen you hid back on viewers' map.
 - RPG rounds: which screens are on the viewers' map is now kept with everything else you've shown or hidden, and the host's minimap and ⤢ Full map shade screens as the viewers' map has them (on a map shown whole, a screen nobody has visited yet is shaded as on the map, not as unknown). An older version of the app resuming an RPG show saved by this one forgets which screens viewers' map showed that nobody has visited yet: they come back unknown (9a63fba4).
 
 ### Fixed

@@ -694,7 +694,11 @@ names (**🛒 Shop…** is on the tools row).
 - **Move the party** with the pad, the arrow keys, the numpad (NumLock off: with it on, its digits pick players) or
   `Alt`+arrows. The minimap expands to the full map
   (`J`), where you can jump the party anywhere.
-- **The map on stream** (`V`) shows only what viewers know.
+- **The map on stream** (`V`) shows only what viewers know: right-click a screen on the minimap or the full map for
+  **👁 Show on map** or **🙈 Hide from map** (walking still shows screens by itself, and walking onto a hidden one shows
+  it again; each is one step for `Ctrl+Z`). The full map's side has the same button for a picked screen, under its line
+  that says whether it's on the viewers' map and visited. In one window its words never name a screen viewers haven't
+  been to ("Show ? (not visited) on the map"). A map hidden from viewers (its ⚙ settings) greys them out.
 - **Split and regroup** parties (`G` regroups everyone here).
 - **Player cards** (`I`, or 👥 by a name: in 👥 Players, under each row) show tokens and stats. In one window a 🔒
   token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it
