@@ -17,12 +17,12 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Added
 
 - ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it. Answered with the keys, they stay on the token's chip (9ce93da9, 46b7737f, d98f6ef5, d5d3aedc).
-- The round intro's music, the Final's think music and a button's long sound (8 seconds or more) each get a row under the status line, named by what they are, with ⏸, volume and ■, so you can see they're still playing and stop or lower just that one.
-- In an RPG round the map's or screen's music has a row too: pause it, turn it down, or ■ silence it until the next track.
+- The round intro's music, the Final's think music and a button's long sound (8 seconds or more) each get a row under the status line, named by what they are, with ⏸, volume and ■, so you can see they're still playing and stop or lower just that one (fbb8340d).
+- In an RPG round the map's or screen's music has a row too: pause it, turn it down, or ■ silence it until the next track (27bb7494).
 
 ### Changed
 
-- 🔇 Stop sounds shows whenever something viewers hear is playing, and it (and Shift+M) now stops everything: the slide's video and sound too, a button's sound and the RPG music. M still mutes the slide's media.
+- 🔇 Stop sounds shows whenever something viewers hear is playing, and it (and Shift+M) now stops everything: the slide's video and sound too, a button's sound and the RPG music. M still mutes the slide's media (12a3d347).
 
 ### Fixed
 
