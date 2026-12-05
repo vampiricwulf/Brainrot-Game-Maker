@@ -386,6 +386,30 @@ try {
     await qPhone.click();
     await qAside.waitFor({ state: 'detached' });
     assert((await qPhone.getAttribute('aria-pressed')) === 'false', '✎ Question…: 📱 On their phone goes with another tab open, and when pressed again');
+    // A smaller window (1000×800): above the inspector, no taller than 🤫 Cards have it, the inspector under it with room
+    // to use, and the slide keeping the size it has with 📱 off.
+    await host.setViewportSize({ width: 1000, height: 800 });
+    const qInEditor = qDialog.locator('.se').getByRole('complementary', { name: 'Card on their phone' });
+    await sleep(200);
+    const q1000Off = await qSlide.boundingBox();
+    await qPhone.click();
+    await qInEditor.waitFor();
+    {
+      const p = await qAside.boundingBox();
+      const insp = await qDialog.locator('.se .sidecol > .side').boundingBox();
+      const qOn = await qSlide.boundingBox();
+      assert(
+        p.height <= 281 &&
+          insp.height >= 150 &&
+          insp.y >= p.y + p.height &&
+          p.x >= qOn.x + qOn.width &&
+          Math.abs(qOn.width - q1000Off.width) < 2 &&
+          Math.abs(qOn.height - q1000Off.height) < 2,
+        `1000×800: ✎ Question…'s 📱 On their phone above the inspector, which keeps room, the slide keeping its size (phone ${Math.round(p.height)}px tall, inspector ${Math.round(insp.y)}–${Math.round(insp.y + insp.height)}; slide ${Math.round(qOn.width)}×${Math.round(qOn.height)} with it, ${Math.round(q1000Off.width)}×${Math.round(q1000Off.height)} without)`,
+      );
+    }
+    await qPhone.click();
+    await qAside.waitFor({ state: 'detached' });
     await host.setViewportSize({ width: 1400, height: 950 });
     await qDialog.getByRole('button', { name: 'Done' }).click();
     await qDialog.waitFor({ state: 'detached' });
