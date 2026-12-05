@@ -106,7 +106,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A tile's or a board-game space's right-click shows its own lines first, then the stage's menu, so ↶ Undo · ↷ Redo and ⬛ Be right back are there too (a space's lost them) (6772acf5, 341157ad).
 - A countdown of a minute or more reads in minutes on the stage and in the host panel: **5:00**, not 300 (the check's "4:59 left" too) (81e7a0a3, 87351bab).
 - A shop on the stage closes with **✕ Close shop** (it was 🚪 Leave shop), so 🚪 only ever means Exit (08846ec9).
-- A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨 (3595e060, 6c50cab3).
+- A Final wager in shows on the plates as a dot in the player's colour, not a ✔ (✔ means right); in the host panel a phone's wager in reads **📱 📨** (it was 📱 ✔), and the ✍ answers box marks an answer in with 📨 (3595e060, 6c50cab3, ac6153ec).
 - PARTNER UP!'s choices read the same everywhere: **🤝 Make Bob the partner**, and for the one who picked it **🤝 Ann plays it alone (Solo)** (their own menu said "Make Ann the partner"); ❔ Help's filter finds their row by the old words, a name in them (173640e5, 1a84df79).
 - A button for “the picker” now means whoever's up: in a board game, whose turn it is (its Who reads **Whoever’s up (★ picker, 🎲 turn)**; it was The picker (★)). So does a wheel's score card with nobody tagged, and a shop's buyer. The ▭ Scores window lights whose turn it is in a board game (c8499173).
 - Points given in a board game (a question space, a pop-up) no longer decide who picks in the next board round (47939b8e).
