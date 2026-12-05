@@ -60,7 +60,7 @@ export function bringAlong(from: Game, to: Game, what: unknown): string {
     const extra = (found[kind] as Named[]).filter((x) => !have.some((y) => y.id === x.id));
     if (!extra.length) continue;
     (to as Record<Kind, Named[]>)[kind] = [...have, ...extra];
-    said.push(...extra.map((x) => `${kindWord(kind, x, word)} “${x.name}”`));
+    said.push(...extra.map((x) => (x.name.trim() ? `${kindWord(kind, x, word)} “${x.name}”` : `untitled ${kindWord(kind, x, word)}`)));
   }
   const files = found.media.filter((m) => !to.media.some((x) => x.id === m.id));
   addMedia(to, files);
@@ -275,7 +275,8 @@ function settleNames<T extends Things>(
         ours.add(before);
         continue;
       }
-      const same = mine.find((y) => key(y.name) === key(x.name));
+      // (One with no name, as an untitled 🤫 Card, is matched by its id only: two untitled cards aren’t the same card.)
+      const same = key(x.name) ? mine.find((y) => key(y.name) === key(x.name)) : undefined;
       if (!same) continue;
       if (
         kind === 'statFields' ? same.type === x.type && sameContent(held(same), held(x)) : sameContent(noIds({ ...same, name: '' }), noIds({ ...x, name: '' }))
@@ -317,12 +318,14 @@ function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied
     if (!extra.length && kind !== 'wheels' && kind !== 'dice') continue;
     for (const x of extra)
       if (changed.has(x.id)) {
-        copied?.push(`“${x.name}” ${kindWord(kind, x, word)}`);
-        // Two of one name (this game's and the copy) would be hard to tell apart in their list.
-        x.name = uniqueName(
-          list.map((y) => y.name),
-          x.name,
-        );
+        copied?.push(x.name.trim() ? `“${x.name}” ${kindWord(kind, x, word)}` : `untitled ${kindWord(kind, x, word)}`);
+        // Two of one name (this game's and the copy) would be hard to tell apart in their list. (An untitled 🤫 Card
+        // stays untitled: its list numbers it.)
+        if (x.name.trim())
+          x.name = uniqueName(
+            list.map((y) => y.name),
+            x.name,
+          );
       }
     (game as Record<Kind, Named[]>)[kind] = [...list, ...extra];
   }

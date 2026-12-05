@@ -208,3 +208,42 @@ describe('buttons that hand out a 🤫 Card, into another game (MERGES-2-SPEC §
     expect(said).toEqual(['“Treasure map” card']);
   });
 });
+
+describe('a round handing out an untitled 🤫 Card, into another game', () => {
+  /** A game whose untitled 🤫 Card a board space's landing hands out. */
+  function withUntitled() {
+    const a = newGame();
+    const card: SavedCard = { id: newId(), name: '', ...textSlide('X marks the spot') };
+    a.cards = [card];
+    const bg = newBoardGameRound('Race');
+    bg.spaces[1].onLand = [{ id: newId(), do: 'card', slide: { background: {}, elements: [] }, saved: card.id, to: 'trigger' }];
+    a.rounds.push(bg);
+    return { a, card, bg };
+  }
+
+  it('is matched by id only, not by its empty name: both cards are kept, the new one still untitled', () => {
+    const { a, card, bg } = withUntitled();
+    const b = newGame();
+    const theirs: SavedCard = { id: newId(), name: '', ...textSlide('Somewhere else') };
+    b.cards = [theirs];
+    const copied: string[] = [];
+    const merged: string[] = [];
+    const r = addBundledRound(b, bundleRound(a, bg), undefined, copied, undefined, merged);
+    expect(b.cards.map((x) => x.name)).toEqual(['', '']);
+    expect(b.cards[1].id).toBe(card.id);
+    expect(copied).toEqual([]);
+    expect(merged).toEqual([]);
+    expect(r.mode === 'boardgame' && r.spaces[1].onLand!.map((x) => x.do === 'card' && x.saved)).toEqual([card.id]);
+  });
+
+  it('one of its id but other content here comes in as a copy, still untitled, and the message names no “”', () => {
+    const { a, card, bg } = withUntitled();
+    const b = newGame();
+    b.cards = [{ ...card, ...textSlide('Changed here') }];
+    const copied: string[] = [];
+    addBundledRound(b, bundleRound(a, bg), undefined, copied);
+    expect(b.cards.map((x) => x.name)).toEqual(['', '']);
+    expect(b.cards[1].id).not.toBe(card.id);
+    expect(copied).toEqual(['untitled card']);
+  });
+});
