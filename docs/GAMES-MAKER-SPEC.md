@@ -485,7 +485,9 @@ interface WorldState {
   parties: { id: Id; name: string; members: Id[]; color?: string }[];   // default: one party with everyone
   focus: { kind: 'screen'; at: ScreenRef } | { kind: 'party'; party: Id } | { kind: 'split'; views: ScreenRef[] };
   preview?: ScreenRef;                                // host-only preview (§9.2)
-  knowledge: Record<Id /*screen*/, 'unknown' | 'discovered' | 'visited'>;
+  knowledge: Record<Id /*screen*/, 'visited'>;        // stood on (names the screen); on the viewers' map or not is
+                                                      // Session.reveals' `screen:<world>/<id>` (a 'discovered' entry is legacy)
+  inReveals?: true;                                   // this world's map is in Session.reveals (older shows are moved over)
   objects: Record<Id /*element*/, ObjectOverride>;     // taken, moved, relabeled, stats, locked… (shown or hidden: Session.reveals)
   added: Record<Id /*screen*/, SlideElement[]>;       // objects the host dropped in live (improvised)
   stock: Record<Id /*shop or pool*/, Record<Id /*token*/, number | 'infinite'>>;

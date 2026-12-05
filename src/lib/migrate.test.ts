@@ -49,7 +49,8 @@ import { CUES } from './sounds';
 import { presetTheme } from './theme';
 import { addSampleGame, TEMPLATES } from './samples';
 import { applyScore, finalJudge, finalTag, goToRound, migrateSession, newSession, score, UNDO_STARTS } from './session';
-import { newRpgRound } from './rpg';
+import { mapState, newRpgRound } from './rpg';
+import { objectSeen } from './hidden';
 import { cardFields, gamePlates, plateThings, redoAction, setShown, statNumber, undoAction } from './toolset';
 import { newLive, type Live } from './live';
 import { cardDone, cardsKey, scoreCards } from './overlay';
@@ -2111,12 +2112,13 @@ describe('One record of what the host showed: shows saved before it (docs/CONSOL
     const reopened = plain(session);
     migrateSession(reopened, game);
     expect(JSON.stringify(reopened)).toBe(once);
-    // (A new show's move step holds its world, with no slice of the record: it stays so.)
+    // (A new show's move step holds its world, with no slice of the record: it stays so. Its world's map is in the
+    // record already.)
     const s: any = plain(newSession(game));
     s.reveals = { 'object:w/chest': true };
-    s.actionLog = [{ id: 'M', ts: 1, text: 'Move', before: json({ worlds: { w: world({}) } }) }];
+    s.actionLog = [{ id: 'M', ts: 1, text: 'Move', before: json({ worlds: { w: { ...world({}), inReveals: true } } }) }];
     migrateSession(s, game);
-    expect(s.actionLog[0].before).toBe(json({ worlds: { w: world({}) } }));
+    expect(s.actionLog[0].before).toBe(json({ worlds: { w: { ...world({}), inReveals: true } } }));
     expect(s.reveals).toEqual({ 'object:w/chest': true });
   });
 
@@ -2138,5 +2140,131 @@ describe('One record of what the host showed: shows saved before it (docs/CONSOL
     s.reveals = [];
     migrateSession(s, game);
     expect('reveals' in s).toBe(false);
+  });
+});
+
+describe('The viewers’ map in the one record: shows saved before it (merges spec round 2, §M.3.5)', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  const json = (o: unknown) => JSON.stringify(o);
+  /** A world state as 8c3ca26d saved it: knowledge holds visited and discovered screens, no `inReveals`. */
+  const world = (knowledge: Record<string, string>, at = 's1') => ({
+    positions: { a: { map: 'disc', screen: at, x: 0, y: 0 } },
+    parties: [{ id: 'p', name: 'Party', members: ['a'] }],
+    active: 'p',
+    knowledge,
+    objects: {},
+    added: {},
+    mapShown: false,
+  });
+  const V = 'visited';
+  const D = 'discovered';
+  /**
+   * An "Only discovered" map (s1–s5 in a row) and a Full one (f1, f2). The party started on s1 (s2 found next to it),
+   * walked to s3 and has stood on f1; a move to s4 (s5 found) was undone, to redo. Steps: the round's start (no world
+   * before it), the move to s3.
+   */
+  function oldShow(): { game: Game; session: Session } {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const disc = {
+      id: 'disc',
+      name: 'Land',
+      cols: 5,
+      rows: 1,
+      visibility: 'discovered' as const,
+      screens: [1, 2, 3, 4, 5].map((i) => ({ id: `s${i}`, name: `S${i}`, col: i - 1, row: 0, slide: textSlide('') })),
+    };
+    const full = {
+      id: 'full',
+      name: 'Sky',
+      cols: 2,
+      rows: 1,
+      visibility: 'full' as const,
+      screens: [1, 2].map((i) => ({ id: `f${i}`, name: `F${i}`, col: i - 1, row: 0, slide: textSlide('') })),
+    };
+    game.worlds = [{ id: 'w', name: 'World', maps: [disc, full] } as any];
+    const round = newRpgRound(game, 'Quest');
+    round.world = 'w';
+    game.rounds.push(round);
+    const s: any = plain(newSession(game));
+    s.worlds = { w: world({ s1: V, s2: D, s3: V, f1: V }, 's3') };
+    s.actionLog = [
+      { id: 'L1', ts: 1, text: 'Round start', before: json({ worlds: null }) },
+      { id: 'L2', ts: 2, text: 'Party to S3', before: json({ worlds: { w: world({ s1: V, s2: D, f1: V }) } }) },
+    ];
+    s.actionRedo = [
+      {
+        id: 'R1',
+        ts: 3,
+        text: 'Party to S4',
+        before: json({ worlds: { w: world({ s1: V, s2: D, s3: V, f1: V }, 's3') } }),
+        after: json({ worlds: { w: world({ s1: V, s2: D, s3: V, f1: V, s4: V, s5: D }, 's4') } }),
+      },
+    ];
+    return { game, session: s };
+  }
+  const key = (id: string) => `screen:w/${id}`;
+  /** On the viewers' map, screen by screen. */
+  const onMap = (game: Game, session: Session) => {
+    const w = game.worlds![0];
+    const st = session.worlds?.w;
+    return Object.fromEntries(w.maps.flatMap((m) => m.screens.map((x) => [x.id, mapState(objectSeen(session, 'w'), st, m, x)])));
+  };
+
+  it('moves every known screen into the record; knowledge keeps only visited; the world is marked', () => {
+    const { game, session } = oldShow();
+    migrateSession(session, game);
+    expect(session.reveals).toEqual({ [key('s1')]: true, [key('s2')]: true, [key('s3')]: true, [key('f1')]: true });
+    expect(session.worlds!.w.knowledge).toEqual({ s1: V, s3: V, f1: V });
+    expect(session.worlds!.w.inReveals).toBe(true);
+    expect(onMap(game, session)).toEqual({ s1: 'visited', s2: 'discovered', s3: 'visited', s4: null, s5: null, f1: 'visited', f2: 'discovered' });
+    // Each step keeps its world's screens slice: the round's start an empty one (no world before it).
+    const [l1, l2] = session.actionLog!.map((a) => JSON.parse(a.before));
+    expect(l1).toEqual({ worlds: null, 'reveals:screen:w': {} });
+    expect(l2['reveals:screen:w']).toEqual({ [key('s1')]: true, [key('s2')]: true, [key('f1')]: true });
+    expect([l2.worlds.w.knowledge, l2.worlds.w.inReveals]).toEqual([{ s1: V, f1: V }, true]);
+    const r1 = session.actionRedo![0];
+    expect(JSON.parse(r1.before)['reveals:screen:w']).toEqual({ [key('s1')]: true, [key('s2')]: true, [key('s3')]: true, [key('f1')]: true });
+    expect(JSON.parse(r1.after!)['reveals:screen:w']).toMatchObject({ [key('s4')]: true, [key('s5')]: true });
+  });
+
+  it('Undo and Redo go through every step with the viewers’ map right; the round’s start leaves no screen on it', () => {
+    const { game, session } = oldShow();
+    migrateSession(session, game);
+    redoAction(session, game);
+    expect(onMap(game, session)).toMatchObject({ s4: 'visited', s5: 'discovered' });
+    undoAction(session, game);
+    expect(onMap(game, session)).toMatchObject({ s3: 'visited', s4: null, s5: null });
+    undoAction(session, game);
+    expect(onMap(game, session)).toMatchObject({ s2: 'discovered', s3: null });
+    undoAction(session, game);
+    expect([session.worlds, session.reveals]).toEqual([{}, undefined]);
+    redoAction(session, game);
+    redoAction(session, game);
+    expect(onMap(game, session)).toMatchObject({ s1: 'visited', s2: 'discovered', s3: 'visited', s4: null });
+  });
+
+  it('a show loaded again changes nothing', () => {
+    const { game, session } = oldShow();
+    migrateSession(session, game);
+    const once = JSON.stringify(session);
+    migrateSession(session, game);
+    expect(JSON.stringify(session)).toBe(once);
+    const reopened = plain(session);
+    migrateSession(reopened, game);
+    expect(JSON.stringify(reopened)).toBe(once);
+  });
+
+  it('an older app resumed it and saved it: its “discovered” screens join the record where it says nothing (a Hide stays)', () => {
+    const { game, session } = oldShow();
+    migrateSession(session, game);
+    const s: any = plain(session);
+    s.worlds.w.knowledge.s4 = D;
+    s.worlds.w.knowledge.s5 = D;
+    s.reveals[key('s5')] = false;
+    migrateSession(s, game);
+    expect([s.reveals[key('s4')], s.reveals[key('s5')]]).toEqual([true, false]);
+    expect(s.worlds.w.knowledge).toEqual({ s1: V, s3: V, f1: V });
   });
 });

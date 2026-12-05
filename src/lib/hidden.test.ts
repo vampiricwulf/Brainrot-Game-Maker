@@ -11,6 +11,7 @@ import {
   putShown,
   revealKey,
   revealSlice,
+  seeScreen,
   setShown,
   slicePrefix,
   startsHidden,
@@ -146,5 +147,75 @@ describe('hidden.ts: one record of what the host showed', () => {
     // An RPG screen's hidden objects go between the slide's and the stage's own.
     const chest: Hideable = { kind: 'object', world: 'w', el: { ...newTextEl('Chest'), secret: true } };
     expect(hiddenRow({ background: {}, elements: [a] }, [own], [chest]).map((h) => h.kind)).toEqual(['item', 'object', 'item']);
+  });
+});
+
+describe('hidden.ts: an RPG map screen’s place on the viewers’ map (merges spec round 2, §M.3)', () => {
+  type ScreenH = Extract<Hideable, { kind: 'screen' }>;
+  const scr = (visibility: 'full' | 'discovered' | 'hidden', visited = false, id = 'cave'): ScreenH => ({
+    kind: 'screen',
+    world: 'w',
+    map: { visibility },
+    screen: { id },
+    visited,
+  });
+
+  it('keys a screen by its world, in its world’s own slice (apart from its objects’)', () => {
+    expect(revealKey(scr('full'))).toBe('screen:w/cave');
+    expect(isRevealKey('screen:w/cave')).toBe(true);
+    expect(isRevealKey('screen:w')).toBe(false);
+    expect(revealSlice('screen:w/cave')).toBe('reveals:screen:w');
+    expect(revealSlice('object:w/cave')).toBe('reveals:object:w');
+    expect(slicePrefix('reveals:screen:w')).toBe('screen:w/');
+  });
+
+  it('is on the map by the truth table: the map’s setting, the record’s entry, and visited', () => {
+    const rows: [ScreenH['map']['visibility'], boolean | undefined, boolean, boolean][] = [
+      // visibility, entry, visited, on the viewers' map
+      ['hidden', undefined, false, false],
+      ['hidden', true, true, false],
+      ['full', undefined, false, true],
+      ['full', undefined, true, true],
+      ['full', true, false, true],
+      ['full', false, false, false],
+      ['full', false, true, false],
+      ['discovered', undefined, false, false],
+      ['discovered', undefined, true, true],
+      ['discovered', true, false, true],
+      ['discovered', true, true, true],
+      ['discovered', false, false, false],
+      ['discovered', false, true, false],
+    ];
+    for (const [visibility, entry, visited, on] of rows) {
+      const s = session();
+      if (entry !== undefined) s.reveals = { 'screen:w/cave': entry };
+      const h = scr(visibility, visited);
+      expect(startsHidden(h)).toBe(visibility !== 'full');
+      expect(hiddenNow(s, h), `${visibility} ${entry} ${visited}`).toBe(!on);
+    }
+  });
+
+  it('keeps every entry it writes for a screen (an object’s equal-to-start one still goes)', () => {
+    const s = session();
+    putShown(s, scr('discovered'), false);
+    putShown(s, { ...scr('full'), screen: { id: 'field' } }, true);
+    expect(s.reveals).toEqual({ 'screen:w/cave': false, 'screen:w/field': true });
+    putShown(s, { kind: 'object', world: 'w', el: { ...newTextEl('Sign'), id: 'sign' } }, true);
+    expect(s.reveals).toEqual({ 'screen:w/cave': false, 'screen:w/field': true });
+  });
+
+  it('walking next to one shows it only where the record says nothing (a host’s Hide stays)', () => {
+    const s = session();
+    seeScreen(s, scr('discovered'));
+    expect(s.reveals).toEqual({ 'screen:w/cave': true });
+    s.reveals = { 'screen:w/cave': false };
+    seeScreen(s, scr('discovered'));
+    expect(s.reveals).toEqual({ 'screen:w/cave': false });
+  });
+
+  it('a screen’s name follows visited, not the record', () => {
+    const s = session();
+    s.reveals = { 'screen:w/cave': true };
+    expect([nameSecret(s, scr('discovered')), nameSecret(s, scr('discovered', true))]).toEqual([true, false]);
   });
 });

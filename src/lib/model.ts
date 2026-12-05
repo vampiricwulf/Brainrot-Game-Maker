@@ -82,9 +82,9 @@ export interface ElementBase {
 
 /**
  * A thing in Session.reveals (hidden.ts): a slide or stage item by its id, an RPG object by its world and id, a board
- * space by its round and id.
+ * space by its round and id, an RPG map screen (its place on the viewers' map) by its world and id.
  */
-export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}`;
+export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}`;
 /** What the host showed (true) or hid (false) this show, by RevealKey. */
 export type Reveals = Partial<Record<RevealKey, boolean>>;
 
@@ -2060,8 +2060,16 @@ export interface WorldState {
   active: Id;
   /** Show every party's screen side by side (split party). */
   split?: boolean;
-  /** 'visited' screens were stood on; 'discovered' ones are known but not visited. */
+  /**
+   * 'visited': stood on (names the screen). Whether a screen is on the viewers' map is `Session.reveals` (`screen:`
+   * keys); a 'discovered' entry is legacy, moved there by `migrateSession`.
+   */
   knowledge: Record<Id, 'discovered' | 'visited'>;
+  /**
+   * This world's map is in `Session.reveals` (set on a new world and by `migrateSession`): tells a state from before
+   * that (its 'discovered' entries still to move) from one after, live and in every step's snapshot.
+   */
+  inReveals?: true;
   objects: Record<Id, ObjectOverride>;
   /** Objects the host added during the game, by screen id. */
   added: Record<Id, SlideElement[]>;

@@ -393,7 +393,7 @@
     const s = st;
     const w = world;
     const name = pickedFound?.screen.name;
-    logged(session, `${label ?? party?.name ?? 'Party'} to ${name}`, () => moveTo(game, s, w, to, { players: who, reveals: session.reveals }));
+    logged(session, `${label ?? party?.name ?? 'Party'} to ${name}`, () => moveTo(game, s, w, to, { players: who, session }));
     // (Screen readers hear where they are now, as after a step. Only selected players: the objects selected stay.)
     if (name) announce(`${label ?? party?.name ?? 'Party'} moved to ${name}`);
     const stays = who ? staysWords(game, session, selectedObjects, !dual) : '';
@@ -628,6 +628,7 @@
           <MapView
             {world}
             {st}
+            reveals={session.reveals}
             players={session.players}
             audience={false}
             hide={!dual}

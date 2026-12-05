@@ -269,7 +269,7 @@ describe('who “the party” is', () => {
     const session = newSession(game);
     const st = ensureWorld(session, game, round)!;
     // Cy goes to the Village on his own (viewers follow him), Ann & Bob stay at the start.
-    moveTo(game, st, world, { map: map.id, screen: village.id }, { players: ['c'] });
+    moveTo(game, st, world, { map: map.id, screen: village.id }, { players: ['c'], session });
     const [ab, c] = st.parties;
     st.active = c.id;
     const ctx: RunContext = { game, session, live: newLive(), world, st, selected: [] };

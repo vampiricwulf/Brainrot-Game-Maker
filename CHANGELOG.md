@@ -18,6 +18,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it. Answered with the keys, they stay on the token's chip (9ce93da9, 46b7737f, d98f6ef5, d5d3aedc).
 
+### Changed
+
+- RPG rounds: which screens are on the viewers' map is now kept with everything else you've shown or hidden, and the host's minimap and ⤢ Full map shade screens as the viewers' map has them (on a map shown whole, a screen nobody has visited yet is shaded as on the map, not as unknown). An older version of the app resuming an RPG show saved by this one forgets which screens viewers' map showed that nobody has visited yet: they come back unknown.
+
 ### Fixed
 
 - During the show, a change in ⚖ Rules (this round's or every round's), in its 📺 On stream part, or to a buzzer setting (new players from their phone, players picking their color, when the buzzers open), and 👥 Players' Raise Most players, is now one step in the 📜 Log, in plain words ("⚖ Allow negative scores: off"). A typed one, such as Points symbol, is one step once it's in, and closing the window with `Esc` straight after typing keeps it. `Ctrl+Z` on the game screen takes that change back, where before it skipped it and took back the score before it. `Ctrl+Shift+Z` brings it back, and the game in the editor follows both. Reduce motion on stream is a setting of this computer, not of the game, so it isn't a step: if you change it, the next `Ctrl+Z` tells you so instead of quietly undoing something older (f10f1d1d, 7b7e3cab, ae37bc63).

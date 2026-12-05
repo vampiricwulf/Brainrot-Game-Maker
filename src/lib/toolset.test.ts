@@ -15,7 +15,7 @@ import {
   type StatField,
   type WorldState,
 } from './model';
-import { putItemShown, putShown, setShown as showIt, type Hideable } from './hidden';
+import { objectSeen, putItemShown, putShown, setShown as showIt, type Hideable } from './hidden';
 import { HOST_VIEWER } from './visibility';
 import { tokenCount, wearToken } from './tokens';
 import {
@@ -48,7 +48,7 @@ import {
   undo,
 } from './session';
 import { jeopardyGame } from './testgame';
-import { addScreenBeside, newWorld } from './rpg';
+import { addScreenBeside, ensureWorld, mapState, moveTo, newRpgRound, newScreen, newWorld, screenHideable } from './rpg';
 import { newBoardGameRound } from './boardgame';
 import { addCard, cardSends, sendCards, setPartner } from './partner';
 import { wireId } from './sentcards';
@@ -2022,6 +2022,44 @@ describe('Undo and the record of what the host showed (Session.reveals, by slice
     undoAction(s);
     expect(s.worlds!.w.positions).toEqual({});
     expect(s.reveals).toEqual({ 'object:w/chest': true });
+  });
+
+  it('a move’s Undo takes back the screens it put on the viewers’ map, and only its world’s screens (merges spec round 2, §M.3.4)', () => {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const w = newWorld('Land');
+    const m = w.maps[0];
+    m.screens = [newScreen(0, 0, 'A1'), newScreen(1, 0, 'B1'), newScreen(2, 0, 'C1')];
+    m.cols = 3;
+    m.rows = 1;
+    m.revealNeighbors = true;
+    game.worlds = [w];
+    const round = newRpgRound(game, 'Quest');
+    game.rounds.push(round);
+    const s = newSession(game);
+    const st = ensureWorld(s, game, round)!;
+    const [a1, b1, c1] = m.screens;
+    // (Undo puts the world state back as a new object: read it from the session each time.)
+    const on = (x: (typeof m.screens)[number]) => mapState(objectSeen(s, w.id), s.worlds![w.id], m, x);
+    const chestOf: Hideable = { kind: 'object', world: w.id, el: chest };
+    // An object Show (no step), then 🙈 Hide from map on B1 (a step), then a move to C1 (next to B1: it stays hidden).
+    putShown(s, chestOf, true);
+    showIt(s, screenHideable(w.id, st, m, b1), false, ['Hide B1 from the map']);
+    expect(Object.keys(JSON.parse(s.actionLog!.at(-1)!.before))).toEqual([`reveals:screen:${w.id}`]);
+    logged(s, 'Party to C1', () => moveTo(game, st, w, { map: m.id, screen: c1.id }, { session: s }));
+    expect(Object.keys(JSON.parse(s.actionLog!.at(-1)!.before)).sort()).toEqual([`reveals:screen:${w.id}`, 'worlds']);
+    expect([on(a1), on(b1), on(c1)]).toEqual(['visited', null, 'visited']);
+    // The move's Undo: C1 off the map again, B1 still hidden.
+    undoAction(s, game);
+    expect([on(a1), on(b1), on(c1)]).toEqual(['visited', null, null]);
+    // The Hide's Undo: B1 back.
+    undoAction(s, game);
+    expect([on(b1), on(c1)]).toEqual(['discovered', null]);
+    expect(s.reveals?.[`object:${w.id}/chest`]).toBe(true);
+    redoAction(s, game);
+    redoAction(s, game);
+    expect([on(b1), on(c1)]).toEqual([null, 'visited']);
+    expect(s.reveals?.[`object:${w.id}/chest`]).toBe(true);
   });
 
   it('a step under way picks up a slice shown meanwhile: its Undo doesn’t hide it again', () => {

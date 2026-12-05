@@ -1,6 +1,8 @@
 // The guard (consolidation spec C.4): only hidden.ts reads what the host showed or hid. The stage, the panel and the
 // steps ask it (hiddenNow, itemHidden, objectHidden, spaceHidden, audienceSees…), never the old stores (a session's
-// `uncovered`, a board's `revealed`, an object override's `shown`) nor the record's entries themselves.
+// `uncovered`, a board's `revealed`, an object override's `shown`) nor the record's entries themselves. And a world's
+// `knowledge` (where the party has stood) is read only in rpg.ts: the rest ask mapState and screenVisited (merges spec
+// round 2, §M.7).
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -44,12 +46,24 @@ const code = (src: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/.*$/gm, '$1');
 
+/** A read of a world's `knowledge` (only rpg.ts reads it: discover, screenVisited, mapState). */
+const KNOWLEDGE = /\.knowledge\b/;
+
 describe('the guard: only hidden.ts reads what the host showed or hid', () => {
   it.each(FILES)('%s asks hidden.ts', (file) => {
     const bad = code(read(file))
       .split('\n')
       .map((line, i) => ({ line, n: i + 1 }))
       .filter(({ line }) => READ.test(line))
+      .map(({ line, n }) => `${file}:${n}: ${line.trim()}`);
+    expect(bad).toEqual([]);
+  });
+
+  it.each(FILES.filter((f) => f !== 'src/lib/rpg.ts'))('%s asks rpg.ts where the party has stood', (file) => {
+    const bad = code(read(file))
+      .split('\n')
+      .map((line, i) => ({ line, n: i + 1 }))
+      .filter(({ line }) => KNOWLEDGE.test(line))
       .map(({ line, n }) => `${file}:${n}: ${line.trim()}`);
     expect(bad).toEqual([]);
   });
@@ -69,5 +83,7 @@ describe('the guard: only hidden.ts reads what the host showed or hid', () => {
       expect(READ.test(line), line).toBe(true);
     // (Not the answer on stage, nor a deal's or a token's shown.)
     for (const line of ['session.revealed', 'session.shown?.[id]', 'session.dd.shown', 'f.shown[id]']) expect(READ.test(line), line).toBe(false);
+    for (const f of ['src/play/rpg/MapView.svelte', 'src/play/rpg/MapJump.svelte']) expect(FILES).toContain(f);
+    expect(KNOWLEDGE.test('st.knowledge[s.id]')).toBe(true);
   });
 });

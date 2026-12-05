@@ -96,6 +96,8 @@ function setup(): { game: Game; session: Session; st: WorldState } {
 }
 
 /** The avatars' boxes (token and nameplate) on a screen. */
+/** The record without the screens on the viewers' map (the start screen is there from the round's start). */
+const shownBesidesScreens = (session: Session) => Object.fromEntries(Object.entries(session.reveals ?? {}).filter(([k]) => !k.startsWith('screen:')));
 const avatars = (st: WorldState) => Object.values(st.positions).map((p) => ({ x: p.x - 60, y: p.y - 60, w: 120, h: 150 }));
 const covers = (el: SlideElement, b: { x: number; y: number; w: number; h: number }) =>
   el.x < b.x + b.w && b.x < el.x + el.w && el.y < b.y + b.h && b.y < el.y + el.h;
@@ -305,10 +307,10 @@ describe('objects and token piles on the RPG stage', () => {
     for (const i of items) if ('onclick' in i) i.onclick();
     expect(said).toEqual(['open', 'Removed Potion · Ctrl+Z brings it back']);
     expect(st.objects[potion.id]).toEqual({ taken: true });
-    expect(session.reveals).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
+    expect(shownBesidesScreens(session)).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
     undoAction(session, game);
     expect(Object.values(session.worlds!)[0].objects[potion.id]).toBeUndefined();
-    expect(session.reveals).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
+    expect(shownBesidesScreens(session)).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
     expect(removeObject(game, session, 'nothing')).toBeNull();
   });
 
@@ -1309,7 +1311,7 @@ describe('🙈 Hidden here on an RPG screen (the row, ✨ Show all and Q)', () =
     expect(ids()).toEqual(['gem', 'chest']);
     expect(hideAllAgain(game, session, undefined, [])).toBe(2);
     expect(session.actionLog!.at(-1)!.text).toBe('Hide 2 objects again');
-    expect(session.reveals).toBeUndefined();
+    expect(shownBesidesScreens(session)).toEqual({});
     // Undone: all shown again (the bridge, never secret, leaves the row once it's shown).
     undoAction(session);
     expect(ids()).toEqual(['gem', 'chest']);

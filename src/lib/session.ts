@@ -74,6 +74,7 @@ import {
   type Round,
   type ScoreEvent,
   type AskedQuestion,
+  type RevealKey,
   type Session,
   type Slide,
   type SlidesRound,
@@ -2429,6 +2430,7 @@ export function migrateSession(session: Session, game: Game): Session {
   }
   repairStageItems(session);
   revealsFromParts(session);
+  screensFromKnowledge(session);
   repairTokenParts(session);
   tokensFromItems(session, game);
   markCheckedGains(session);
@@ -2900,6 +2902,102 @@ function revealsFromParts(session: Session): void {
   if (!isRecord(r)) return void delete session.reveals;
   for (const [k, v] of Object.entries(r)) if (!isRevealKey(k) || typeof v !== 'boolean' || (k.startsWith('item:') && !v)) delete r[k];
   if (!Object.keys(r).length) delete session.reveals;
+}
+
+/**
+ * A show saved before the viewers' map was in the one record (Session.reveals, hidden.ts): each world's known screens
+ * (visited or discovered: before, exactly the ones on the viewers' map) become its `screen:` entries, its `knowledge`
+ * keeps only 'visited', and it's marked (WorldState.inReveals). Every step Undo and Redo keep the same way: a `worlds`
+ * part's unmarked worlds are converted there, and the step keeps those worlds' screens slice beside them, `{}` where a
+ * world isn't in the part yet (the round's start: its Undo then leaves no screen on the map). One that can't be read
+ * goes with every step before it. A marked world with a 'discovered' entry (an older app resumed this show and saved
+ * it) puts it in the record where the record says nothing of that screen (the host's Hide wins). A second pass finds
+ * every world marked and changes nothing.
+ */
+function screensFromKnowledge(session: Session): void {
+  const parse = (json: unknown): Record<string, unknown> | null => {
+    if (typeof json !== 'string') return null;
+    try {
+      const v: unknown = JSON.parse(json);
+      return isRecord(v) ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  /** A world state of `worlds` (the session's, or a step part's) from before the record. */
+  const unmarked = (st: unknown): st is Record<string, unknown> => isRecord(st) && st.inReveals !== true;
+  /** An unmarked world state, converted: its known screens as record entries (raw values, no game here). */
+  const take = (w: string, st: Record<string, unknown>): Record<string, boolean> => {
+    const slice: Record<string, boolean> = {};
+    if (isRecord(st.knowledge))
+      for (const [id, v] of Object.entries(st.knowledge)) {
+        if (v && id && !id.includes('/')) slice[`screen:${w}/${id}`] = true;
+        if (v === 'discovered') delete st.knowledge[id];
+      }
+    st.inReveals = true;
+    return slice;
+  };
+  const steps = [...(session.actionLog ?? []), ...(session.actionRedo ?? [])];
+  const parts = steps.flatMap((a) => [a.before, a.after]).map(parse);
+  // The worlds converted anywhere: a step part that doesn't have one yet keeps its slice empty.
+  const converted = new Set<string>();
+  for (const o of [session as unknown as Record<string, unknown>, ...parts])
+    if (o && isRecord(o.worlds)) for (const [w, st] of Object.entries(o.worlds)) if (unmarked(st)) converted.add(w);
+  if (converted.size) {
+    /** A step's before or after, converted (null: it can't be read). */
+    const convert = (json: string): string | null => {
+      const o = parse(json);
+      if (!o) return null;
+      if (!('worlds' in o)) return json;
+      const worlds = isRecord(o.worlds) ? o.worlds : {};
+      for (const w of converted) {
+        const st = worlds[w];
+        const slice = unmarked(st) ? take(w, st) : st === undefined ? {} : null;
+        if (slice && !(`reveals:screen:${w}` in o)) o[`reveals:screen:${w}`] = slice;
+      }
+      return JSON.stringify(o);
+    };
+    const log = session.actionLog ?? [];
+    for (let i = log.length - 1; i >= 0; i--) {
+      const before = convert(log[i].before);
+      if (before === null) {
+        const ts = log[i].ts;
+        log.splice(0, i + 1);
+        log.unshift({ id: newId(), ts: typeof ts === 'number' ? ts : Date.now(), text: UNDO_STARTS, before: '{}' });
+        break;
+      }
+      log[i].before = before;
+    }
+    const redo = session.actionRedo ?? [];
+    for (let i = redo.length - 1; i >= 0; i--) {
+      const before = convert(redo[i].before);
+      const after = redo[i].after === undefined ? undefined : convert(redo[i].after!);
+      if (before === null || after === null) {
+        redo.splice(0, i + 1);
+        break;
+      }
+      redo[i].before = before;
+      if (after !== undefined) redo[i].after = after;
+    }
+  }
+  // The show as it is now.
+  for (const [w, st] of Object.entries(session.worlds ?? {})) {
+    const raw = st as unknown as Record<string, unknown>;
+    let found: Record<string, boolean> = {};
+    if (raw.inReveals !== true) found = take(w, raw);
+    else if (isRecord(raw.knowledge))
+      // (Marked, with an older app's 'discovered' entries.)
+      for (const [id, v] of Object.entries(raw.knowledge))
+        if (v === 'discovered') {
+          if (id && !id.includes('/')) found[`screen:${w}/${id}`] = true;
+          delete raw.knowledge[id];
+        }
+    for (const [k, v] of Object.entries(found) as [RevealKey, boolean][]) {
+      if (session.reveals?.[k] !== undefined) continue;
+      session.reveals ??= {};
+      session.reveals[k] = v;
+    }
+  }
 }
 
 /**

@@ -134,7 +134,7 @@ export function stepParty(game: Game, session: Session, dir: Dir8): string | nul
   let why: string | null = null;
   // Which party, once there are several.
   const who = st.parties.length > 1 ? (activeParty(st)?.name ?? 'Party') : 'Party';
-  logged(session, `${who} ${DIR_NAME[dir].toLowerCase()}`, () => (why = step(game, st, world, dir, session.reveals)));
+  logged(session, `${who} ${DIR_NAME[dir].toLowerCase()}`, () => (why = step(game, st, world, dir, session)));
   // A step, through a way that leads somewhere else, or no way at all.
   blip(app.live, why ? 'blocked' : st.lastMove?.dir === 'warp' ? 'doorway' : 'step');
   // Where they are now, for screen readers (it shows on the stage and in the panel, not in the status line).
@@ -204,7 +204,7 @@ export function sendPlayers(
   if (!world || !st || !found || !ids.length) return null;
   const text = `${label ?? names(session, ids)} → ${found.screen.name}`;
   logged(session, text, () => {
-    moveTo(game, st, world, to, { players: ids, via, reveals: session.reveals });
+    moveTo(game, st, world, to, { players: ids, via, session });
     // Side by side where they were dropped.
     if (at) ids.forEach((id, i) => Object.assign(st.positions[id], avatarSpot(at.x + (i - (ids.length - 1) / 2) * 170, at.y)));
   });
@@ -238,7 +238,7 @@ export function joinPartyNow(game: Game, session: Session, ids: string[], partyI
   const who = ids.filter((id) => !party?.members.includes(id));
   if (!world || !st || !party || !who.length) return null;
   const text = `${names(session, who)} ${who.length > 1 ? 'join' : 'joins'} ${party.name}`;
-  logged(session, text, () => joinParty(game, st, world, who, party.id, session.reveals));
+  logged(session, text, () => joinParty(game, st, world, who, party.id, session));
   return text;
 }
 
@@ -769,7 +769,7 @@ export function goThrough(game: Game, session: Session, elId: string, players: s
   const movers = players ?? (partyHere ? undefined : here);
   const label = players ? names(session, players) : 'Party';
   const [text, quiet] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${label} through ${n}`);
-  logged(session, text, () => moveTo(game, st, world, to, { players: movers, arriveAt: role?.arrive, reveals: session.reveals }), undefined, quiet);
+  logged(session, text, () => moveTo(game, st, world, to, { players: movers, arriveAt: role?.arrive, session }), undefined, quiet);
   blip(app.live, 'doorway');
   announce(`${label} went through ${objectName(el)} to ${findIn(world, to)?.screen.name}`);
   return { close: true };
