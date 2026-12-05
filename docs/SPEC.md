@@ -2204,7 +2204,8 @@ there.
   every row but a silent loop, a missing file and a failed one, which keep their rows; `listed`, `sounding`). It stops
   everything listed (`stopAll`): `live.sound = null` (every cue, short ones too), the slide's media paused where it is,
   a site's own player taken off the screen, the RPG music silenced until its track changes. `M` still mutes only the
-  slide's media. In a fold for media rows (`mediaFold`) 🔇 doesn't keep the tools row out.
+  slide's media. Where the tools row folds behind ⋯ Tools (`mediaFold`, the Final's reveals, a phone held upright) 🔇
+  folds with it (it no longer keeps the row out): Shift+M and the rows' ■ still work.
 
 ### 6.8 Host keyboard shortcuts
 The full list, by round, is the keys window, **❔ Help** (`src/play/KeysHelp.svelte`; the lists are `src/play/hostkeys.ts`

@@ -1561,17 +1561,19 @@ try {
   }
 
   // ---------- 12. Shift+M stops everything viewers hear: a slide's own clip (paused) and the round intro's music ----------
-  // (A slides round: no tile to stop the intro, so it plays on under the slide's own sound. M still mutes the clip.)
+  // (The intro's music plays on from the board into a slides round, which has no tile to stop it, under the slide's own
+  // sound. M still mutes the clip.)
   {
     const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     const page = watch(await context.newPage(), 'stop everything');
     const files = { m_intro: wav(30), m_clip: wav(20) };
+    const base = classicGame({
+      media: [audioRef('m_intro', 'intro.wav', files.m_intro), audioRef('m_clip', 'clip.wav', files.m_clip)],
+      audio: { roundIntro: 'm_intro' },
+    });
     const game = {
-      ...classicGame({
-        media: [audioRef('m_intro', 'intro.wav', files.m_intro), audioRef('m_clip', 'clip.wav', files.m_clip)],
-        audio: { roundIntro: 'm_intro' },
-      }),
-      rounds: [{ id: 'r_show', name: 'Show', mode: 'slides', questionSlide: textSlide('sq', 'Listen', [soundEl('m_clip', true)]) }],
+      ...base,
+      rounds: [base.rounds[0], { id: 'r_show', name: 'Show', mode: 'slides', questionSlide: textSlide('sq', 'Listen', [soundEl('m_clip', true)]) }],
     };
     const pack = resultsPath('audio-stop-everything.brainrot');
     writeFileSync(pack, await packGame(game, files));
@@ -1582,10 +1584,13 @@ try {
     await page.getByRole('button', { name: 'Start game ▶' }).click();
     await page.waitForFunction(lengthPlaying, [30, true]);
     await playingRow(page, '🎵 Intro music').waitFor();
+    await page.getByRole('button', { name: 'Skip intro' }).click();
+    await page.waitForTimeout(450); // the round buttons ignore clicks right after they appear
+    await page.getByRole('button', { name: 'Next: Show ▶' }).click();
     await page.waitForTimeout(450);
-    await mainButton(page).click();
+    await confirmStrip(page).getByRole('button', { name: 'Next: Show ▶' }).click();
     await page.waitForFunction(lengthPlaying, [20, true]);
-    assert(await page.evaluate(lengthPlaying, [30, true]), 'the round intro’s music plays on under the slide’s own sound');
+    assert(await page.evaluate(lengthPlaying, [30, true]), 'the round intro’s music plays on into a slides round, under the slide’s own sound');
     await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur());
     await page.keyboard.press('Shift+M');
     await page.waitForFunction(lengthPlaying, [30, false]);

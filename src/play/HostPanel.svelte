@@ -778,8 +778,9 @@
   /**
    * The Final's reveals in one window, its rows not all in sight with the tools row out (three or four players on a
    * laptop): the tools row folds behind ⋯ Tools in the status line (nothing there is for this moment), so the reveal list
-   * has its height. A window with room for all folds nothing. What's on in it (📊 pressed, a deal, cards out, 🔇 Stop
-   * sounds, a warning) keeps it out (see .foldtools), and so does a question in the strip, which lies over it.
+   * has its height. A window with room for all folds nothing. What's on in it (📊 pressed, a deal, cards out, a warning)
+   * keeps it out (see .foldtools), and so does a question in the strip, which lies over it. (Not 🔇 Stop sounds: it's
+   * there whenever something viewers hear plays, a clip on the slide too; Shift+M and Playing now's ■ still stop it.)
    */
   const revealFold = $derived(revealsHere && revealCrowded);
   /** With the slide's media rows in, the panel ran over: the fixed bar went out of sight. */
@@ -2818,10 +2819,10 @@
     .panel:not(.dual):not(.side) > .status:has(> :is(.hint, .how), > .muted > .hint) > .spacer {
       flex-grow: 0;
     }
-    /* The tools row kept out there (something in it on, 📊 Scoreboard, 🔇 Stop sounds, a deal, or ⋯ Tools pressed):
+    /* The tools row kept out there (something in it on, 📊 Scoreboard, a deal, or ⋯ Tools pressed):
        the moment's part keeps a few rows in sight, and the panel scrolls instead (the fixed bar's below). */
     .panel:not(.dual):not(.side):not(.foldtools) > .act,
-    .panel.foldtools:not(.dual):not(.side):has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .stop, .cardsout, .winwarn)))
+    .panel.foldtools:not(.dual):not(.side):has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn)))
       > .act {
       min-height: min(150px, 34vh);
     }
@@ -3314,10 +3315,10 @@
   }
   /* Folded in the Final's reveals (see revealFold), unless something in it is on: then it stays, and ⋯ Tools isn't
      needed. */
-  .panel.foldtools > .toolsrow:not(:has(:global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .stop, .cardsout, .winwarn)))) {
+  .panel.foldtools > .toolsrow:not(:has(:global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn)))) {
     display: none;
   }
-  .panel.foldtools:has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .stop, .cardsout, .winwarn))) .toolsfold {
+  .panel.foldtools:has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn))) .toolsfold {
     display: none;
   }
   /* The same for a slide's clips whose rows would push the fixed bar out of sight (see mediaFold). (Not kept out by

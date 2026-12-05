@@ -22,7 +22,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- 🔇 Stop sounds shows whenever something viewers hear is playing, and it (and Shift+M) now stops everything: the slide's video and sound too, a button's sound and the RPG music. M still mutes the slide's media (12a3d347).
+- 🔇 Stop sounds shows whenever something viewers hear is playing, and it (and Shift+M) now stops everything: the slide's video and sound too, a button's sound and the RPG music. M still mutes the slide's media. Where the tools row folds behind ⋯ Tools (a slide's clips, the Final's reveals, a phone held upright), 🔇 folds with it: `Shift+M` and each row's ■ still work (12a3d347).
 
 ### Fixed
 
