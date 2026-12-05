@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- A 🤫 Send a card button's own card shows 📱 On their phone in its Edit card… window, as the 🤫 Cards do: the card exactly as a player's phone gets it, beside the slide (above its inspector in a smaller window, so the slide keeps its size). It's off until you press it, and in single-window mode Edit card… stays off as before, so it never shows on stream (2906e46d, 1592d879, 3caffbb6).
+- A 🤫 Send a card button's own card shows 📱 On their phone in its Edit card… window, as the 🤫 Cards do: the card exactly as a player's phone gets it, beside the slide (above its inspector in a smaller window, so the slide keeps its size). It's off until you press it, and in single-window mode Edit card… stays off as before, so it never shows on stream (2906e46d, 1592d879, 3caffbb6, f4b3c1c5).
 
 ### Fixed
 
