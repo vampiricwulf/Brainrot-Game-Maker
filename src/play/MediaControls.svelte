@@ -3,9 +3,33 @@
 <script lang="ts">
   import { fmtTime, gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, type MediaState } from '../lib/mediactl.svelte';
   import { mediaCommand } from '../lib/sync.svelte';
-  import { toast } from '../lib/app.svelte';
+  import { app, toast } from '../lib/app.svelte';
+  import { MUSIC_VOLUME, setMusic } from '../lib/live';
+  import { musicAt } from '../lib/rpg';
+  import type { Game, Session } from '../lib/model';
 
-  let { dual }: { dual: boolean } = $props();
+  let { dual, game, session }: { dual: boolean; game: Game; session: Session } = $props();
+
+  // A game sound's row (a long cue) sends its element commands, as a clip's does. The RPG music's row is the host's say,
+  // kept in Live.music (setMusic), never a command to its element: the music follows it in whichever window plays it, a
+  // window opened again too.
+  const music = $derived(app.live.music);
+  const pausedOf = (m: MediaState): boolean => (m.kind === 'music' ? !!music?.paused : m.paused);
+  const volumeOf = (m: MediaState): number => (m.kind === 'music' ? (music?.volume ?? MUSIC_VOLUME) : m.volume);
+  function toggle(id: string, m: MediaState): void {
+    if (m.kind === 'music') setMusic(app.live, { paused: music?.paused ? undefined : true });
+    else mediaCommand({ el: id, op: 'toggle' });
+  }
+  function setVolume(id: string, m: MediaState, v: number): void {
+    if (m.kind === 'music') setMusic(app.live, { volume: v });
+    else mediaCommand({ el: id, op: 'volume', value: v });
+  }
+  /** ■: a cue ends; the RPG music's track playing now stays silent until another one plays. */
+  function stop(id: string, m: MediaState): void {
+    if (m.kind !== 'music') return mediaCommand({ el: id, op: 'stop' });
+    const track = musicAt(game, session)?.media;
+    if (track) setMusic(app.live, { off: track });
+  }
 
   // In dual mode the audience window's copies are the real (audible) ones.
   const items = $derived<[string, MediaState][]>(dual ? Object.entries(remoteMedia) : Object.entries(localMedia).filter(([, s]) => s.role !== 'mirror'));
@@ -46,11 +70,10 @@
         {#if gameSound(m)}
           <!-- A long game sound: its name in words (what it is, never its file's), ⏸/▶, volume and ■ (it ends). -->
           <span class="lbl" data-playing-row={m.kind}>{names[i]}</span>
-          <button
-            class="small"
-            onclick={() => mediaCommand({ el: id, op: 'toggle' })}
-            title={m.paused ? 'Play' : 'Pause'}
-            aria-label={m.paused ? 'Play' : 'Pause'}>{m.paused ? '▶' : '⏸'}</button
+          {@const paused = pausedOf(m)}
+          {@const vol = volumeOf(m)}
+          <button class="small" onclick={() => toggle(id, m)} title={paused ? 'Play' : 'Pause'} aria-label={paused ? 'Play' : 'Pause'}
+            >{paused ? '▶' : '⏸'}</button
           >
           <input
             class="vol"
@@ -58,12 +81,17 @@
             min="0"
             max="1"
             step="0.05"
-            value={m.volume}
-            oninput={(e) => mediaCommand({ el: id, op: 'volume', value: +e.currentTarget.value })}
+            value={vol}
+            oninput={(e) => setVolume(id, m, +e.currentTarget.value)}
             aria-label="Volume"
-            aria-valuetext="{Math.round(m.volume * 100)}%"
+            aria-valuetext="{Math.round(vol * 100)}%"
           />
-          <button class="small ghost" onclick={() => mediaCommand({ el: id, op: 'stop' })} title="Stop: it ends" aria-label="Stop">■</button>
+          <button
+            class="small ghost"
+            onclick={() => stop(id, m)}
+            title={m.kind === 'music' ? 'Stop: silent until the next track' : 'Stop: it ends'}
+            aria-label="Stop">■</button
+          >
         {:else if m.missing}
           <!-- (A file missing from this computer: nothing to open. The editor's 🔗 Replace file… fixes it, after the show.) -->
           <span class="msg">{m.kind === 'audio' ? 'This sound’s' : 'This video’s'} file is missing from this computer.</span>

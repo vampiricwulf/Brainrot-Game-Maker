@@ -170,8 +170,10 @@
   import {
     addTime,
     clockWords,
+    musicTrack,
     newLive,
     overlayDoneAt,
+    setMusic,
     startTimer,
     tileToolUp,
     timerRemaining,
@@ -362,7 +364,7 @@
   import { browserMenuFits } from '../lib/nomenu';
   import { longPress } from '../lib/longpress';
   import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, turnKey, unrevealed, waysNow } from '../lib/boardgame';
-  import { activeParty, ensureWorld, focusRef, refindPositions } from '../lib/rpg';
+  import { activeParty, ensureWorld, focusRef, musicAt, refindPositions } from '../lib/rpg';
   import { hiddenNow, itemShown, spaceSeen } from '../lib/hidden';
   import {
     boardNow,
@@ -1343,6 +1345,22 @@
       // (A question pop-up left up goes too, as it did when it was a pop-up: not one the same step asked.)
       if (session.asked && sameAsk) askAway();
     });
+  });
+  // The RPG music's row in Playing now (Live.music): a new round forgets it, and a track ■ silenced plays again once
+  // another track has played (the party went where the music changes).
+  let musicRound = untrack(() => session.currentRound);
+  $effect(() => {
+    const round = session.currentRound;
+    untrack(() => {
+      if (round === musicRound) return;
+      musicRound = round;
+      setMusic(app.live, null);
+    });
+  });
+  const musicNow = $derived(musicAt(game, session)?.media);
+  $effect(() => {
+    const track = musicNow;
+    untrack(() => musicTrack(app.live, track));
   });
   /**
    * The round's party or turn order takes in the players added or removed. A Final's wager screen takes in the players

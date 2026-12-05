@@ -1200,7 +1200,7 @@
       </div>
     {/key}
   {:else if session.phase === 'rpg'}
-    <RpgStage {game} {session} {role} {selected} {selectedObjects} {onobject} {onavatar} {onobjectmove} {onpickup} {ongroupmove} {onband} />
+    <RpgStage {game} {session} {role} {selected} {selectedObjects} {onobject} {onavatar} {onobjectmove} {onpickup} {ongroupmove} {onband} music={live.music} />
   {:else if session.phase === 'boardgame'}
     <BoardGameStage {game} {session} {role} {selected} {ontoken} {onspace} {onspacecard} />
   {:else if session.phase === 'slides' && slidesRound(session, game)}

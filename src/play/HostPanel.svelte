@@ -1849,7 +1849,7 @@
   </div>
 
   <SoundWarnings {dual} onhelp={onsound} />
-  <MediaControls {dual} />
+  <MediaControls {dual} {game} {session} />
   <CoverRow {game} {session} {dual} />
 
   {#if showPlayers}

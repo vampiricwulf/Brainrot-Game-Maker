@@ -1352,6 +1352,99 @@ try {
     await context.close();
   }
 
+  // ---------- 11. Playing now, two windows: the RPG music's row (⏸, volume, ■), kept across the audience window reopening ----------
+  {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    // The music's elements (made in code, never on the page) in the audience window, by their play().
+    await context.addInitScript(() => {
+      if (location.hash !== '#audience') return;
+      window.__music = [];
+      const real = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        if (!this.isConnected && !window.__music.includes(this)) window.__music.push(this);
+        return real.call(this);
+      };
+    });
+    const page = watch(await context.newPage(), 'rpg music row');
+    // Field 0's own song is 30 s long, the map's music (Field 1 has none of its own) 20 s.
+    const files = { m_song: wav(30), m_map: wav(20) };
+    const game = rpgSoundGame({
+      media: [audioRef('m_song', 'song-qzv.wav', files.m_song), audioRef('m_map', 'map-qzv.wav', files.m_map)],
+      screenMusic: 'm_song',
+      music: 'm_map',
+    });
+    const pack = resultsPath('audio-music-row.brainrot');
+    writeFileSync(pack, await packGame(game, files));
+    await page.goto(fileUrl);
+    await openGameFile(page, pack);
+    await page.getByText(/^Opened “/).waitFor();
+    await page.getByRole('button', { name: '▶ Play' }).click();
+    await page.getByRole('button', { name: 'Start game ▶' }).waitFor();
+    let [aud] = await Promise.all([page.waitForEvent('popup'), page.locator('.mode', { hasText: 'Separate audience window' }).click()]);
+    watch(aud, 'rpg music row audience');
+    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    await page.locator('.rh').waitFor();
+    /** In an audience window: the track `secs` long is playing (and how loud), or not. */
+    const track = (w, secs) =>
+      w.evaluate((s) => {
+        const on = window.__music.find((x) => Math.abs(x.duration - s) < 0.5 && !x.paused);
+        return { playing: !!on, volume: on ? on.volume : null };
+      }, secs);
+    const playingIn = (w, secs, want = true) =>
+      w.waitForFunction(([s, on]) => window.__music.some((x) => Math.abs(x.duration - s) < 0.5 && !x.paused) === on, [secs, want]);
+    const off = () => page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur());
+    await playingIn(aud, 30);
+    const row = playingRow(page, '🎵 Screen music');
+    await row.waitFor();
+    assert(!/qzv|\.wav|Field/i.test(await playingNow(page).innerText()), 'the screen’s music has a “🎵 Screen music” row, naming no file or screen');
+    await row.getByRole('button', { name: 'Pause' }).click();
+    await playingIn(aud, 30, false);
+    await row.getByRole('button', { name: 'Play' }).waitFor();
+    await row.getByRole('slider', { name: 'Volume' }).fill('0.3');
+    await off();
+    assert(true, '⏸ pauses it in the audience window');
+    // Closed and opened again: still paused, at that volume (the host's say is kept with the game's live state).
+    await aud.close();
+    await page.locator('[data-audience-lost]').waitFor();
+    [aud] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Reopen (A)' }).click()]);
+    watch(aud, 'rpg music row audience 2');
+    await aud.locator('.rpg').waitFor();
+    await aud.waitForTimeout(1500);
+    assert(!(await track(aud, 30)).playing, 'the audience window closed and opened again: the music is still paused');
+    assert(
+      (await row.getByRole('button', { name: 'Play' }).count()) === 1 && (await row.getByRole('slider', { name: 'Volume' }).inputValue()) === '0.3',
+      'and its row still says so, at the volume the host set',
+    );
+    await row.getByRole('button', { name: 'Play' }).click();
+    await playingIn(aud, 30);
+    await aud.waitForTimeout(1300); // (its fade in)
+    const loud = (await track(aud, 30)).volume ?? 0;
+    assert(Math.abs(loud - 0.3) < 0.02, `▶ plays it again at that volume (${loud.toFixed(2)})`);
+    // ⬛ Be right back with it paused: ▶ Back on leaves it paused.
+    await row.getByRole('button', { name: 'Pause' }).click();
+    await playingIn(aud, 30, false);
+    await off();
+    await page.keyboard.press('k');
+    await aud.locator('.cover').waitFor();
+    await page.keyboard.press('k');
+    await aud.locator('.cover').waitFor({ state: 'detached' });
+    await aud.waitForTimeout(1000);
+    assert(!(await track(aud, 30)).playing, 'paused, then ⬛ Be right back and ▶ Back on: the music is still paused');
+    await row.getByRole('button', { name: 'Play' }).click();
+    await playingIn(aud, 30);
+    // ■: silent until the party goes where another track plays (and the row goes meanwhile).
+    await row.getByRole('button', { name: 'Stop' }).click();
+    await playingIn(aud, 30, false);
+    await row.waitFor({ state: 'detached' });
+    await aud.waitForTimeout(800);
+    assert(!(await track(aud, 30)).playing, '■ silences the screen’s music, and its row goes');
+    await page.getByRole('group', { name: 'Move the party' }).getByRole('button', { name: 'Go East' }).click();
+    await playingIn(aud, 20);
+    await playingRow(page, '🎵 Map music').waitFor();
+    assert(true, 'the party on a screen with another track (the map’s): it plays as usual, with a “🎵 Map music” row');
+    await context.close();
+  }
+
   assert(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join('; ') : ''));
   console.log('Audio E2E passed.');
 } catch (e) {
