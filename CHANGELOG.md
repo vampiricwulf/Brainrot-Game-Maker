@@ -12,21 +12,11 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
-
-### Added
-
-- A 🤫 Send a card button's own card shows 📱 On their phone in its Edit card… window, as the 🤫 Cards do: the card exactly as a player's phone gets it, beside the slide (above its inspector in a smaller window, so the slide keeps its size). It's off until you press it, and in single-window mode Edit card… stays off as before, so it never shows on stream (2906e46d, 1592d879, 3caffbb6, f4b3c1c5).
-
-### Fixed
-
-- 📱 On their phone on a 🤫 card in an ❓ Ask a question button's ✎ Question… window now shows the card as a player's phone gets it (pressing it did nothing before): beside the slide, or above its inspector in a smaller window, so the slide keeps its size. In single-window mode it's off, even with 🫣 Peek, as viewers would see the card's file names (ca358480, cf6afa36).
-- In a narrow window (under 900px), a slide's Edit window (a pop-up slide, an object's dialogue, a board zone's slide, a card button's Edit card…) scrolls, so the bottom of its inspector can be reached instead of being cut off (1592d879).
-
 ## 2026-12-05
 
 ### Added
 
+- A 🤫 Send a card button's own card shows 📱 On their phone in its Edit card… window, as the 🤫 Cards do: the card exactly as a player's phone gets it, beside the slide (above its inspector in a smaller window, so the slide keeps its size). It's off until you press it, and in single-window mode Edit card… stays off as before, so it never shows on stream (2906e46d, 1592d879, 3caffbb6, f4b3c1c5).
 - A 🤫 Send a card button (on an RPG object, a space, a token, a wheel slice or a die face) can hand out one of your 🤫 Cards instead of its own: pick it in the button's first box, Which card. Write the card once, and the 🤫 Cards list marks it · out, with ↻ Send again after you change it; the same card already out to a player isn't sent to them twice. Its Lasts can be "as the card says". Deleting such a card still goes at once, with Undo; the checklist then lists the button, and pressing it says "That card no longer exists" (d7f82560, 47621dbd).
 - An RPG object's ＋ Add button offers 💬 Talk, and making an object a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none; in ▶ Play's ✎ Edit screen, none is made, and the button's ＋ New shop… makes one) (cf3026a7, b25210ca).
 - ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it. Answered with the keys, they stay on the token's chip (9ce93da9, 46b7737f, d98f6ef5, d5d3aedc, 883b4756).
@@ -47,6 +37,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- 📱 On their phone on a 🤫 card in an ❓ Ask a question button's ✎ Question… window now shows the card as a player's phone gets it (pressing it did nothing before): beside the slide, or above its inspector in a smaller window, so the slide keeps its size. In single-window mode it's off, even with 🫣 Peek, as viewers would see the card's file names (ca358480, cf6afa36).
+- In a narrow window (under 900px), a slide's Edit window (a pop-up slide, an object's dialogue, a board zone's slide, a card button's Edit card…) scrolls, so the bottom of its inspector can be reached instead of being cut off (1592d879).
 - A token's Spend buttons, an item's Use buttons and a wheel slice's buttons can have a 🙈 Hide from viewers aimed at a map screen even when the game has no hidden slide items (＋ Add didn't offer it, and pasting a copied “Hide Cave from the map” there said “Those buttons can’t work here”) (5120319c).
 - In one window, a button that shows or hides a map screen the party has already been to now tells you and the 📜 Log what its card says (“Old map: Show Cave on the map”, “Ann uses Map: Show Cave on the map”), where before it said only “Show a screen on the map”. A screen nobody has visited is still never named (088e4e8e).
 - Moving a screen to another map in the World editor keeps the 👁 Show / 🙈 Hide buttons aimed at it working (before, they said the screen no longer existed), and deleting screens counts those buttons in the buttons that now lead nowhere (35271fa3).
