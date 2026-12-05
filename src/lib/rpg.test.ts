@@ -272,11 +272,16 @@ describe('RPG: what the audience sees', () => {
     delete st.knowledge[b1.id];
     m.visibility = 'full';
     expect(screenNamed(st, m, b1)).toBe(false);
-    // Been there: named. On a map hidden from viewers: never.
+    // Been there: named, even on a map hidden from viewers (they saw it on stage).
     moveTo(game, st, world, { map: m.id, screen: b1.id });
     expect(screenSaid(st, m, b1, true)).toBe('B1');
     m.visibility = 'hidden';
-    expect(screenSaid(st, m, b1, true)).toBe(UNSEEN_SCREEN);
+    expect(screenSaid(st, m, b1, true)).toBe('B1');
+    // Moved on a hidden map: the screen the party is on is named, one never visited there isn't.
+    const c1 = m.screens.find((s) => s.id !== a1.id && s.id !== b1.id && !st.knowledge[s.id])!;
+    expect(screenSaid(st, m, c1, true)).toBe(UNSEEN_SCREEN);
+    moveTo(game, st, world, { map: m.id, screen: c1.id });
+    expect([screenSaid(st, m, c1, true), mapState(st, m, c1)]).toEqual([c1.name, null]);
     // A map viewers aren't shown yet is "Map 2" in one window.
     expect([mapSaid(st, world, shop, false), mapSaid(st, world, shop, true)]).toEqual([shop.name, 'Map 2']);
   });

@@ -1632,7 +1632,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   window it counts a secret object ("1 hidden object"), Objects here numbers them ("🙈 Hidden object 1", numbered among the screen's objects made hidden in their authored
   order, so showing one never renumbers the others on stream: its card keeps
   the name and buttons behind its 🫣 Peek, a toggle on till the card closes; what the host added during the show keeps its name). The minimap
-  and the ⤢ Full map (J) name only the screens viewers have been to, as their map does (`screenSaid`, rpg.ts), in their words,
+  and the ⤢ Full map (J) name only the screens viewers have been to (`screenSaid`, rpg.ts; on a map hidden from viewers too, as they saw them on stage), in their words,
   tooltips, labels, the pad's tooltips and a screen's right-click menu too: a screen they haven't been to is "? (not visited)",
   one they haven't found grey, still there to pick, move to and jump to; a map they aren't shown is "Map 2" in the full
   map's tabs. The full map's 🫣 Peek (a toggle, on till it's pressed again or the map closes) shows the names, and a

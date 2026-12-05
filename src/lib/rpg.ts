@@ -947,10 +947,10 @@ export function mapState(st: WorldState | undefined, map: WorldMap, screen: Scre
 export const UNSEEN_SCREEN = '? (not visited)';
 
 /**
- * Whether viewers know a screen by its name, as their map writes it: they've been there, on a map they're shown. In
- * one window (the host panel on stream) the panel names only these.
+ * Whether viewers know a screen by its name: they've been there (on stage, so even on a map hidden from viewers, the
+ * one the party is on too). In one window (the host panel on stream) the panel names only these.
  */
-export const screenNamed = (st: WorldState | undefined, map: WorldMap, screen: Screen): boolean => mapState(st, map, screen) === 'visited';
+export const screenNamed = (st: WorldState | undefined, _map: WorldMap, screen: Screen): boolean => st?.knowledge[screen.id] === 'visited';
 
 /** A screen's name as the host panel may say it: its own with two windows (`hide` false), else as viewers know it. */
 export const screenSaid = (st: WorldState | undefined, map: WorldMap, screen: Screen, hide: boolean): string =>
