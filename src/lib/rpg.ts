@@ -28,7 +28,7 @@ import {
   type WorldState,
 } from './model';
 import { nameList, objectPointsNowhere, objectsWhere } from './refs';
-import { hiddenLook, neverShown, objectHidden, type ObjectSeen } from './hidden';
+import { hiddenIn, hiddenLook, neverShown, objectHidden, putShown, seeScreen, type Hideable, type ObjectSeen } from './hidden';
 import { baseGame, liveGame, pileName, STAGE_VIEWER, statSeenBy } from './visibility';
 import type { Problem } from './validate';
 import type { Place } from './historylabel';
@@ -212,7 +212,7 @@ export function ensureWorld(session: Session, game: Game, round: RpgRound): Worl
     const start = startRef(world, round);
     if (!start) return null;
     const party = { id: newId(), name: 'Party', members: session.players.map((p) => p.id) };
-    session.worlds[world.id] = { positions: {}, parties: [party], active: party.id, knowledge: {}, objects: {}, added: {}, mapShown: false };
+    session.worlds[world.id] = { positions: {}, parties: [party], active: party.id, knowledge: {}, objects: {}, added: {}, mapShown: false, inReveals: true };
     const st = session.worlds[world.id];
     place(
       game,
@@ -224,7 +224,7 @@ export function ensureWorld(session: Session, game: Game, round: RpgRound): Worl
       undefined,
       session.reveals,
     );
-    discover(st, world, start);
+    discover(session, st, world, start);
   }
   const st = session.worlds[world.id];
   syncPlayers(session, game, st, world);
@@ -306,15 +306,21 @@ export function focusRef(st: WorldState): ScreenRef | null {
   return p ? { map: p.map, screen: p.screen } : null;
 }
 
-/** Mark a screen visited, and its open neighbors discovered when the map says so. */
-export function discover(st: WorldState, world: World, ref: ScreenRef): void {
+/**
+ * The party stands on a screen: it's visited, and on the viewers' map (Session.reveals, over a host's Hide), and so are
+ * its open neighbours on the same map when the map says so (unless the host showed or hid one: their word stays).
+ */
+export function discover(session: Pick<Session, 'reveals'>, st: WorldState, world: World, ref: ScreenRef): void {
   st.knowledge[ref.screen] = 'visited';
   const map = world.maps.find((m) => m.id === ref.map);
   const screen = map?.screens.find((s) => s.id === ref.screen);
-  if (!map || !screen || !map.revealNeighbors) return;
+  if (!map || !screen) return;
+  putShown(session, screenHideable(world.id, st, map, screen), true);
+  if (!map.revealNeighbors) return;
   for (const d of DIRS) {
     const e = exitOf(map, screen, d);
-    if ((e.kind === 'open' || e.kind === 'warp') && e.to.map === map.id && !st.knowledge[e.to.screen]) st.knowledge[e.to.screen] = 'discovered';
+    const next = (e.kind === 'open' || e.kind === 'warp') && e.to.map === map.id ? map.screens.find((s) => s.id === e.to.screen) : undefined;
+    if (next) seeScreen(session, screenHideable(world.id, st, map, next));
   }
 }
 
@@ -432,13 +438,19 @@ export function moveTo(
     players,
     via = null,
     arriveAt,
-    reveals,
-  }: { players?: string[]; via?: Dir8 | null; arriveAt?: string; /** What the host showed (Session.reveals): where they stand. */ reveals?: Reveals } = {},
+    session,
+  }: {
+    players?: string[];
+    via?: Dir8 | null;
+    arriveAt?: string;
+    /** What the host showed (Session.reveals): where they stand, and the screens they come to are on the viewers' map. */
+    session: Pick<Session, 'reveals'>;
+  },
 ): void {
   const who = players ?? activeParty(st)?.members ?? [];
   if (!who.length) return;
-  place(game, st, world, who, to, via, arriveAt, reveals);
-  discover(st, world, to);
+  place(game, st, world, who, to, via, arriveAt, session.reveals);
+  discover(session, st, world, to);
   if (players) regroupAfterMove(st, who, to);
   st.lastMove = { dir: via ?? 'warp', at: Date.now() };
 }
@@ -473,7 +485,7 @@ function regroupAfterMove(st: WorldState, moved: string[], to: ScreenRef): void 
 export const DIAGONALS_OFF = 'Diagonal moves are off on this map (Map settings › Diagonal moves)';
 
 /** Step the active party one screen in a direction. Returns why it couldn't, or null. */
-export function step(game: Game, st: WorldState, world: World, dir: Dir8, reveals?: Reveals): string | null {
+export function step(game: Game, st: WorldState, world: World, dir: Dir8, session: Pick<Session, 'reveals'>): string | null {
   const at = focusRef(st);
   const found = at && findIn(world, at);
   if (!found) return 'The party isn’t on a screen';
@@ -481,7 +493,7 @@ export function step(game: Game, st: WorldState, world: World, dir: Dir8, reveal
   if (e.kind === 'blocked') return e.note ? `Blocked: ${e.note}` : 'That way is blocked';
   if (e.kind === 'none') return diagonal(dir) && !found.map.diagonals ? DIAGONALS_OFF : `Nothing to the ${DIR_NAME[dir].toLowerCase()}`;
   if (e.kind === 'warp' && !findIn(world, e.to)) return 'That way leads nowhere (its screen was deleted)';
-  moveTo(game, st, world, e.to, { via: e.kind === 'open' ? dir : null, reveals });
+  moveTo(game, st, world, e.to, { via: e.kind === 'open' ? dir : null, session });
   return null;
 }
 
@@ -566,7 +578,7 @@ export function nameParty(st: WorldState, partyId: string, name: string): void {
  * Players join a party: the ones standing elsewhere go to its screen, all of them leave their own party (which goes
  * once it's empty) and the audience follows the party they joined.
  */
-export function joinParty(game: Game, st: WorldState, world: World, players: string[], partyId: string, reveals?: Reveals): void {
+export function joinParty(game: Game, st: WorldState, world: World, players: string[], partyId: string, session: Pick<Session, 'reveals'>): void {
   const party = st.parties.find((p) => p.id === partyId);
   const at = partyScreen(st, party);
   const who = players.filter((id) => !party?.members.includes(id));
@@ -574,8 +586,8 @@ export function joinParty(game: Game, st: WorldState, world: World, players: str
   const to = { map: at.map, screen: at.screen };
   const away = who.filter((id) => !sameRef(st.positions[id], to));
   if (away.length) {
-    place(game, st, world, away, to, null, undefined, reveals);
-    discover(st, world, to);
+    place(game, st, world, away, to, null, undefined, session.reveals);
+    discover(session, st, world, to);
     st.lastMove = { dir: 'warp', at: Date.now() };
   }
   for (const p of st.parties) p.members = p.members.filter((m) => !who.includes(m));
@@ -952,12 +964,27 @@ export function override(st: WorldState, id: string): ObjectOverride {
 
 // ---------- Map knowledge for the audience ----------
 
-/** What the audience's map shows of a screen: 'visited', 'discovered', or null (hidden). */
-export function mapState(st: WorldState | undefined, map: WorldMap, screen: Screen): 'visited' | 'discovered' | null {
-  if (map.visibility === 'hidden') return null;
-  const k = st?.knowledge[screen.id] ?? null;
-  if (map.visibility === 'full') return k ?? 'discovered';
-  return k;
+/** The party has stood on this screen (it's named from then on). The one reader of `knowledge` outside this file's own. */
+export const screenVisited = (st: WorldState | undefined, screen: Pick<Screen, 'id'>): boolean => st?.knowledge[screen.id] === 'visited';
+
+/** A screen's place on the viewers' map, as hidden.ts sees it (Session.reveals' `screen:` entries, by world). */
+export function screenHideable(
+  world: string,
+  st: WorldState | undefined,
+  map: Pick<WorldMap, 'visibility'>,
+  screen: Pick<Screen, 'id'>,
+): Extract<Hideable, { kind: 'screen' }> {
+  return { kind: 'screen', world, map, screen, visited: screenVisited(st, screen) };
+}
+
+/**
+ * What the audience's map shows of a screen: 'visited' (named), 'discovered' (on the map, not visited: dimmed, no name),
+ * or null (not on it). `seen`: the record and the world (hidden.ts).
+ */
+export function mapState(seen: ObjectSeen, st: WorldState | undefined, map: WorldMap, screen: Screen): 'visited' | 'discovered' | null {
+  const h = screenHideable(seen.world, st, map, screen);
+  if (hiddenIn(seen.reveals, h)) return null;
+  return h.visited ? 'visited' : 'discovered';
 }
 
 /** A screen viewers don't know by name, as one window's host panel calls it (its name waits for 🫣 Peek there). */
@@ -967,27 +994,27 @@ export const UNSEEN_SCREEN = '? (not visited)';
  * Whether viewers know a screen by its name: they've been there (on stage, so even on a map hidden from viewers, the
  * one the party is on too). In one window (the host panel on stream) the panel names only these.
  */
-export const screenNamed = (st: WorldState | undefined, _map: WorldMap, screen: Screen): boolean => st?.knowledge[screen.id] === 'visited';
+export const screenNamed = (st: WorldState | undefined, _map: WorldMap, screen: Screen): boolean => screenVisited(st, screen);
 
 /** A screen's name as the host panel may say it: its own with two windows (`hide` false), else as viewers know it. */
 export const screenSaid = (st: WorldState | undefined, map: WorldMap, screen: Screen, hide: boolean): string =>
   !hide || screenNamed(st, map, screen) ? screen.name : UNSEEN_SCREEN;
 
 /** A map's name as the host panel may say it: in one window (`hide`), one viewers aren't shown is "Map 2". */
-export const mapSaid = (st: WorldState | undefined, world: World, map: WorldMap, hide: boolean): string =>
-  !hide || mapVisible(st, map) ? map.name : `Map ${world.maps.indexOf(map) + 1}`;
+export const mapSaid = (seen: ObjectSeen, st: WorldState | undefined, world: World, map: WorldMap, hide: boolean): string =>
+  !hide || mapVisible(seen, st, map) ? map.name : `Map ${world.maps.indexOf(map) + 1}`;
 
-/** Is a map worth showing to viewers at all? */
-export function mapVisible(st: WorldState | undefined, map: WorldMap): boolean {
-  return map.visibility !== 'hidden' && (map.visibility === 'full' || map.screens.some((s) => st?.knowledge[s.id]));
+/** Is a map worth showing to viewers at all? Not one hidden from them, and only once a screen of it is on their map. */
+export function mapVisible(seen: ObjectSeen, st: WorldState | undefined, map: WorldMap): boolean {
+  return map.visibility !== 'hidden' && map.screens.some((s) => mapState(seen, st, map, s));
 }
 
 /**
  * The part of a map the viewers' map shows: the screens they know of, with one cell around them (where an arrow says
  * a way leads), kept on the grid. A big world mostly unexplored stays readable. Null when they know of none.
  */
-export function mapCrop(st: WorldState | undefined, map: WorldMap): { col: number; row: number; cols: number; rows: number } | null {
-  const known = map.screens.filter((s) => mapState(st, map, s));
+export function mapCrop(seen: ObjectSeen, st: WorldState | undefined, map: WorldMap): { col: number; row: number; cols: number; rows: number } | null {
+  const known = map.screens.filter((s) => mapState(seen, st, map, s));
   if (!known.length) return null;
   const cols = known.map((s) => s.col);
   const rows = known.map((s) => s.row);

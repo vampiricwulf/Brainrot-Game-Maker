@@ -28,7 +28,9 @@ import {
   standArea,
   mapSaid,
   mapState,
+  mapVisible,
   moveTo,
+  screenHideable,
   screenNamed,
   screenSaid,
   UNSEEN_SCREEN,
@@ -149,19 +151,19 @@ describe('RPG: moving', () => {
   it('steps the party, entering from the opposite edge side by side', () => {
     const { game, session, world, round } = setup();
     const st = ensureWorld(session, game, round)!;
-    expect(step(game, st, world, 'e')).toBeNull();
+    expect(step(game, st, world, 'e', session)).toBeNull();
     expect(nameOf(world, focusRef(st))).toBe('B1');
     const [pa, pb] = [st.positions.a, st.positions.b];
     expect(pa.x).toBeLessThan(300); // came in on the west edge
     expect(pa.x).toBe(pb.x);
     expect(Math.abs(pa.y - pb.y)).toBeGreaterThanOrEqual(150);
-    expect(step(game, st, world, 'n')).toMatch(/Nothing to the north/);
+    expect(step(game, st, world, 'n', session)).toMatch(/Nothing to the north/);
     // A diagonal on a map without diagonal moves says so, though a screen is there.
     world.maps[0].diagonals = false;
-    expect(step(game, st, world, 'sw')).toBe(DIAGONALS_OFF);
+    expect(step(game, st, world, 'sw', session)).toBe(DIAGONALS_OFF);
     world.maps[0].diagonals = true;
     world.maps[0].screens[1].exits = { e: { kind: 'blocked', note: 'Lava' } };
-    expect(step(game, st, world, 'e')).toBe('Blocked: Lava');
+    expect(step(game, st, world, 'e', session)).toBe('Blocked: Lava');
   });
 
   it('arrives at a doorway’s spawn point on another map', () => {
@@ -170,7 +172,7 @@ describe('RPG: moving', () => {
     const counter = world.maps[1].screens[0];
     const spawn = { ...newShapeEl('rect'), x: 100, y: 200, w: 40, h: 40, role: { class: 'spawn' as const } };
     counter.slide.elements.push(spawn);
-    moveTo(game, st, world, at(world, 'Counter'), { arriveAt: spawn.id });
+    moveTo(game, st, world, at(world, 'Counter'), { arriveAt: spawn.id, session });
     expect(nameOf(world, focusRef(st))).toBe('Counter');
     expect(Math.abs(st.positions.a.y - 220)).toBeLessThan(2);
   });
@@ -180,7 +182,7 @@ describe('RPG: moving', () => {
     const st = ensureWorld(session, game, round)!;
     splitParty(st, ['b']);
     expect(st.parties.map((p) => p.members)).toEqual([['a'], ['b']]);
-    step(game, st, world, 'e'); // moves the active party: Bob
+    step(game, st, world, 'e', session); // moves the active party: Bob
     expect(nameOf(world, st.positions.b)).toBe('B1');
     expect(nameOf(world, st.positions.a)).toBe('A1');
     expect(occupiedScreens(st).map((r) => nameOf(world, r))).toEqual(['B1', 'A1']);
@@ -192,7 +194,7 @@ describe('RPG: moving', () => {
   it('adds players who join mid-game to the active party where it stands', () => {
     const { game, session, world, round } = setup();
     const st = ensureWorld(session, game, round)!;
-    step(game, st, world, 'e');
+    step(game, st, world, 'e', session);
     session.players.push({ id: 'c', name: 'Cat', color: '#4363d8', startScore: 0 });
     ensureWorld(session, game, round);
     expect(nameOf(world, st.positions.c)).toBe('B1');
@@ -203,7 +205,7 @@ describe('RPG: moving', () => {
     const { game, session, world, round } = setup();
     const st = ensureWorld(session, game, round)!;
     splitParty(st, ['b']);
-    step(game, st, world, 'e'); // Bob's party, followed by viewers
+    step(game, st, world, 'e', session); // Bob's party, followed by viewers
     st.split = true;
     session.players = session.players.filter((p) => p.id !== 'b');
     ensureWorld(session, game, round);
@@ -247,15 +249,15 @@ describe('RPG: what the audience sees', () => {
     const m = world.maps[0];
     const [a1, b1] = [m.screens[0], m.screens[1]];
     m.visibility = 'discovered';
-    expect([mapState(st, m, a1), mapState(st, m, b1)]).toEqual(['visited', null]);
+    expect([mapState(objectSeen(session, world.id), st, m, a1), mapState(objectSeen(session, world.id), st, m, b1)]).toEqual(['visited', null]);
     m.visibility = 'full';
-    expect(mapState(st, m, b1)).toBe('discovered');
+    expect(mapState(objectSeen(session, world.id), st, m, b1)).toBe('discovered');
     m.visibility = 'hidden';
-    expect(mapState(st, m, a1)).toBeNull();
+    expect(mapState(objectSeen(session, world.id), st, m, a1)).toBeNull();
     m.visibility = 'discovered';
     m.revealNeighbors = true;
-    moveTo(game, st, world, { map: m.id, screen: a1.id });
-    expect(mapState(st, m, b1)).toBe('discovered');
+    moveTo(game, st, world, { map: m.id, screen: a1.id }, { session });
+    expect(mapState(objectSeen(session, world.id), st, m, b1)).toBe('discovered');
   });
 
   it('one window: the host panel names only the screens and maps viewers know, as their map does', () => {
@@ -267,23 +269,26 @@ describe('RPG: what the audience sees', () => {
     // Two windows: every name. One window: the start screen (visited), not B1 (not found yet).
     expect([screenSaid(st, m, b1, false), screenSaid(st, m, a1, true), screenSaid(st, m, b1, true)]).toEqual(['B1', 'A1', UNSEEN_SCREEN]);
     // Found but not visited (viewers see its cell, never its name), or a map shown whole: still no name.
-    st.knowledge[b1.id] = 'discovered';
-    expect(screenNamed(st, m, b1)).toBe(false);
-    delete st.knowledge[b1.id];
+    putShown(session, screenHideable(world.id, st, m, b1), true);
+    expect([screenNamed(st, m, b1), mapState(objectSeen(session, world.id), st, m, b1)]).toEqual([false, 'discovered']);
+    delete session.reveals![`screen:${world.id}/${b1.id}`];
     m.visibility = 'full';
     expect(screenNamed(st, m, b1)).toBe(false);
     // Been there: named, even on a map hidden from viewers (they saw it on stage).
-    moveTo(game, st, world, { map: m.id, screen: b1.id });
+    moveTo(game, st, world, { map: m.id, screen: b1.id }, { session });
     expect(screenSaid(st, m, b1, true)).toBe('B1');
     m.visibility = 'hidden';
     expect(screenSaid(st, m, b1, true)).toBe('B1');
     // Moved on a hidden map: the screen the party is on is named, one never visited there isn't.
     const c1 = m.screens.find((s) => s.id !== a1.id && s.id !== b1.id && !st.knowledge[s.id])!;
     expect(screenSaid(st, m, c1, true)).toBe(UNSEEN_SCREEN);
-    moveTo(game, st, world, { map: m.id, screen: c1.id });
-    expect([screenSaid(st, m, c1, true), mapState(st, m, c1)]).toEqual([c1.name, null]);
+    moveTo(game, st, world, { map: m.id, screen: c1.id }, { session });
+    expect([screenSaid(st, m, c1, true), mapState(objectSeen(session, world.id), st, m, c1)]).toEqual([c1.name, null]);
     // A map viewers aren't shown yet is "Map 2" in one window.
-    expect([mapSaid(st, world, shop, false), mapSaid(st, world, shop, true)]).toEqual([shop.name, 'Map 2']);
+    expect([mapSaid(objectSeen(session, world.id), st, world, shop, false), mapSaid(objectSeen(session, world.id), st, world, shop, true)]).toEqual([
+      shop.name,
+      'Map 2',
+    ]);
   });
 });
 
@@ -622,7 +627,7 @@ describe('RPG: screens moved in the editor while the game is on', () => {
   it('resumes with the party on its screen wherever it went, or at the start when it was deleted', () => {
     const { game, session, world, round } = setup();
     const st = ensureWorld(session, game, round)!;
-    moveTo(game, st, world, at(world, 'B1'));
+    moveTo(game, st, world, at(world, 'B1'), { session });
     const edited = JSON.parse(JSON.stringify(game)) as Game;
     const [over, shop] = edited.worlds![0].maps;
     const b1 = over.screens.find((s) => s.name === 'B1')!;
@@ -662,7 +667,7 @@ describe('RPG: things pointing at deleted screens, items and shops', () => {
     const a1 = world.maps[0].screens[0];
     a1.exits = { n: { kind: 'warp', to: at(world, 'Counter') } };
     world.maps[1].screens = [];
-    expect(step(game, st, world, 'n')).toContain('leads nowhere');
+    expect(step(game, st, world, 'n', session)).toContain('leads nowhere');
     expect(nameOf(world, focusRef(st))).toBe('A1');
     expect(rpgProblems(game, round, 'Quest', 0)).toContainEqual({
       text: 'Quest: a way out of “A1” leads nowhere',
@@ -732,19 +737,19 @@ describe('RPG: some players moving on their own', () => {
     session.players.push({ id: 'c', name: 'Cat', color: '#4363d8', startScore: 0 });
     const st = ensureWorld(session, game, round)!;
     // Ann alone through a doorway to the shop: she's a party of her own, and the audience follows her.
-    moveTo(game, st, world, at(world, 'Counter'), { players: ['a'] });
+    moveTo(game, st, world, at(world, 'Counter'), { players: ['a'], session });
     expect(st.parties.map((p) => p.members)).toEqual([['b', 'c'], ['a']]);
     expect(st.parties.map((p) => p.name)).toEqual(['Party 1', 'Party 2']);
     expect(nameOf(world, focusRef(st))).toBe('Counter');
     // Bob follows her: he joins her party.
-    moveTo(game, st, world, at(world, 'Counter'), { players: ['b'] });
+    moveTo(game, st, world, at(world, 'Counter'), { players: ['b'], session });
     expect(st.parties.map((p) => p.members)).toEqual([['c'], ['a', 'b']]);
     // Cat, the whole of her party, goes elsewhere: her party stays hers.
     const cats = st.parties[0].id;
-    moveTo(game, st, world, at(world, 'B2'), { players: ['c'] });
+    moveTo(game, st, world, at(world, 'B2'), { players: ['c'], session });
     expect(st.parties.find((p) => p.members.includes('c'))?.id).toBe(cats);
     // …and then to the shop too: everyone is one party again.
-    moveTo(game, st, world, at(world, 'Counter'), { players: ['c'] });
+    moveTo(game, st, world, at(world, 'Counter'), { players: ['c'], session });
     expect(st.parties.map((p) => p.members)).toEqual([['a', 'b', 'c']]);
     expect(st.parties[0].name).toBe('Party');
     expect(st.split).toBe(false);
@@ -756,11 +761,11 @@ describe('RPG: joining a party, and naming one', () => {
     const { game, session, world, round } = setup();
     session.players.push({ id: 'c', name: 'Cat', color: '#4363d8', startScore: 0 });
     const st = ensureWorld(session, game, round)!;
-    moveTo(game, st, world, at(world, 'Counter'), { players: ['a'] });
+    moveTo(game, st, world, at(world, 'Counter'), { players: ['a'], session });
     const [rest, ann] = st.parties;
     st.active = rest.id;
     // Bob joins Ann's party: he goes to the shop, and viewers follow them.
-    joinParty(game, st, world, ['b'], ann.id);
+    joinParty(game, st, world, ['b'], ann.id, session);
     expect(st.parties.map((p) => p.members)).toEqual([['c'], ['a', 'b']]);
     expect(nameOf(world, st.positions.b)).toBe('Counter');
     // Beside her, not on top of her.
@@ -768,12 +773,12 @@ describe('RPG: joining a party, and naming one', () => {
     expect(st.active).toBe(ann.id);
     // Cat too: her party (now empty) goes, and with one party left there's no split view.
     st.split = true;
-    joinParty(game, st, world, ['c'], ann.id);
+    joinParty(game, st, world, ['c'], ann.id, session);
     expect(st.parties.map((p) => p.members)).toEqual([['a', 'b', 'c']]);
     expect(st.parties[0].name).toBe('Party');
     expect(st.split).toBe(false);
     // Joining a party they're already in changes nothing.
-    joinParty(game, st, world, ['a'], ann.id);
+    joinParty(game, st, world, ['a'], ann.id, session);
     expect(st.parties.map((p) => p.members)).toEqual([['a', 'b', 'c']]);
   });
 
@@ -784,7 +789,7 @@ describe('RPG: joining a party, and naming one', () => {
     nameParty(st, st.parties[0].id, 'Heroes');
     splitParty(st, ['c']);
     expect(st.parties.map((p) => p.name)).toEqual(['Heroes', 'Party 2']);
-    moveTo(game, st, world, at(world, 'Counter'), { players: ['b'] });
+    moveTo(game, st, world, at(world, 'Counter'), { players: ['b'], session });
     expect(st.parties.map((p) => p.name)).toEqual(['Heroes', 'Party 2', 'Party 3']);
     st.active = st.parties[0].id;
     regroup(game, st, world, ['a', 'b', 'c']);
@@ -803,23 +808,23 @@ describe('RPG: where arriving players stand', () => {
     over.cols = over.rows = 3;
     const session = newSession(s.game);
     const st = ensureWorld(session, s.game, s.round)!;
-    moveTo(s.game, st, s.world, at(s.world, '1,1'), {});
+    moveTo(s.game, st, s.world, at(s.world, '1,1'), { session });
     return { ...s, session, st };
   }
   const spots = (st: ReturnType<typeof four>['st']) => ['a', 'b', 'c', 'd'].map((id) => ({ x: st.positions[id].x, y: st.positions[id].y }));
   const apart = (ps: { x: number; y: number }[]) => ps.every((p, i) => ps.every((q, j) => i === j || Math.abs(p.x - q.x) >= 150 || Math.abs(p.y - q.y) >= 150));
 
   it('walking north, they stand clear of the stats strip along the bottom', () => {
-    const { game, world, st } = four();
-    expect(step(game, st, world, 'n')).toBeNull();
+    const { game, world, st, session } = four();
+    expect(step(game, st, world, 'n', session)).toBeNull();
     const area = standArea(game);
     expect(spots(st).every((p) => p.y <= area.bottom && p.y <= 1080 - 150 - 80)).toBe(true);
     expect(apart(spots(st))).toBe(true);
   });
 
   it('going into a corner, they stand side by side (not pushed onto each other at the edge)', () => {
-    const { game, world, st } = four();
-    expect(step(game, st, world, 'nw')).toBeNull();
+    const { game, world, st, session } = four();
+    expect(step(game, st, world, 'nw', session)).toBeNull();
     const ps = spots(st);
     expect(new Set(ps.map((p) => p.x)).size).toBe(4);
     expect(apart(ps)).toBe(true);
@@ -899,13 +904,101 @@ describe('RPG: the viewers’ map of a big world', () => {
     over.cols = over.rows = 20;
     const st = ensureWorld(session, game, round)!;
     // Only the start (0,0) known.
-    expect(mapCrop(st, over)).toEqual({ col: 0, row: 0, cols: 2, rows: 2 });
-    st.knowledge[over.screens[5 * 20 + 7].id] = 'discovered';
-    expect(mapCrop(st, over)).toEqual({ col: 0, row: 0, cols: 9, rows: 7 });
+    expect(mapCrop(objectSeen(session, world.id), st, over)).toEqual({ col: 0, row: 0, cols: 2, rows: 2 });
+    putShown(session, screenHideable(world.id, st, over, over.screens[5 * 20 + 7]), true);
+    expect(mapCrop(objectSeen(session, world.id), st, over)).toEqual({ col: 0, row: 0, cols: 9, rows: 7 });
     over.visibility = 'full';
-    expect(mapCrop(st, over)).toEqual({ col: 0, row: 0, cols: 20, rows: 20 });
+    expect(mapCrop(objectSeen(session, world.id), st, over)).toEqual({ col: 0, row: 0, cols: 20, rows: 20 });
     over.visibility = 'hidden';
-    expect(mapCrop(st, over)).toBeNull();
+    expect(mapCrop(objectSeen(session, world.id), st, over)).toBeNull();
+  });
+});
+
+describe('RPG: the viewers’ map is in the one record of what’s shown (merges spec round 2, §M.3)', () => {
+  /** On the viewers' map: 'visited', 'discovered' (dimmed) or null. */
+  const on = (session: Session, world: World, st: Parameters<typeof mapState>[1], name: string) => {
+    const ref = at(world, name);
+    const map = world.maps.find((m) => m.id === ref.map)!;
+    return mapState(
+      objectSeen(session, world.id),
+      st,
+      map,
+      map.screens.find((s) => s.id === ref.screen)!,
+    );
+  };
+  const hide = (session: Session, world: World, name: string, shown = false) => {
+    const ref = at(world, name);
+    const map = world.maps.find((m) => m.id === ref.map)!;
+    putShown(
+      session,
+      screenHideable(
+        world.id,
+        session.worlds?.[world.id],
+        map,
+        map.screens.find((s) => s.id === ref.screen)!,
+      ),
+      shown,
+    );
+  };
+
+  it('walking writes the record: onto a screen shows it (over a Hide), next to one only where the record says nothing', () => {
+    const { game, session, round, world } = setup();
+    const m = world.maps[0];
+    m.revealNeighbors = true;
+    const st = ensureWorld(session, game, round)!;
+    // The start, and its neighbours B1, A2 and B2.
+    expect(st.inReveals).toBe(true);
+    expect(session.reveals).toMatchObject({ [`screen:${world.id}/${at(world, 'A1').screen}`]: true, [`screen:${world.id}/${at(world, 'B1').screen}`]: true });
+    expect(['A1', 'B1', 'C1'].map((n) => on(session, world, st, n))).toEqual(['visited', 'discovered', null]);
+    expect(st.knowledge).toEqual({ [at(world, 'A1').screen]: 'visited' });
+    // The host hides C1 (not found yet) and B1: walking to B1 (next to C1) shows B1 again, not C1.
+    hide(session, world, 'C1');
+    hide(session, world, 'B1');
+    expect(on(session, world, st, 'B1')).toBeNull();
+    moveTo(game, st, world, at(world, 'B1'), { session });
+    expect(['B1', 'C1'].map((n) => on(session, world, st, n))).toEqual(['visited', null]);
+    // Onto it: shown.
+    moveTo(game, st, world, at(world, 'C1'), { session });
+    expect(on(session, world, st, 'C1')).toBe('visited');
+  });
+
+  it('a Full map’s Hide; a hidden map’s screens never show; a visited screen with no entry is on the map', () => {
+    const { game, session, round, world } = setup();
+    const m = world.maps[0];
+    m.visibility = 'full';
+    const st = ensureWorld(session, game, round)!;
+    expect(on(session, world, st, 'C1')).toBe('discovered');
+    hide(session, world, 'C1');
+    expect(on(session, world, st, 'C1')).toBeNull();
+    // Even a visited one.
+    hide(session, world, 'A1');
+    expect(on(session, world, st, 'A1')).toBeNull();
+    // The shop map is hidden from viewers: standing on it, shown by the host, it never is.
+    moveTo(game, st, world, at(world, 'Counter'), { session });
+    hide(session, world, 'Counter', true);
+    expect(on(session, world, st, 'Counter')).toBeNull();
+    expect(mapVisible(objectSeen(session, world.id), st, world.maps[1])).toBe(false);
+    // An older app's save: visited, with no entry (it deleted the record's screens).
+    m.visibility = 'discovered';
+    st.knowledge[at(world, 'B2').screen] = 'visited';
+    expect(on(session, world, st, 'B2')).toBe('visited');
+  });
+
+  it('a Full map switched to “Only discovered” keeps the screens walked near; mapVisible and mapCrop follow the record', () => {
+    const { game, session, round, world } = setup();
+    const m = world.maps[0];
+    m.visibility = 'full';
+    m.revealNeighbors = true;
+    const st = ensureWorld(session, game, round)!;
+    const seen = objectSeen(session, world.id);
+    m.visibility = 'discovered';
+    expect(['A1', 'B1', 'C1'].map((n) => on(session, world, st, n))).toEqual(['visited', 'discovered', null]);
+    expect(mapCrop(seen, st, m)).toEqual({ col: 0, row: 0, cols: 3, rows: 2 });
+    // Every screen hidden: the map isn't shown at all.
+    for (const s of m.screens) putShown(session, screenHideable(world.id, st, m, s), false);
+    expect([mapVisible(objectSeen(session, world.id), st, m), mapCrop(objectSeen(session, world.id), st, m)]).toEqual([false, null]);
+    hide(session, world, 'C1', true);
+    expect(mapCrop(objectSeen(session, world.id), st, m)).toEqual({ col: 1, row: 0, cols: 2, rows: 2 });
   });
 });
 

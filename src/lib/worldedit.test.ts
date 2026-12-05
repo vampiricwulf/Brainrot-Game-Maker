@@ -97,7 +97,7 @@ describe('world editor: moving screens on the grid', () => {
 });
 
 describe('world editor: between maps', () => {
-  it('moves a screen to another map; the start, ways out, doorways and move buttons follow it', () => {
+  it('moves a screen to another map; the start, ways out, doorways, move and Show / Hide buttons follow it', () => {
     const { game, world, over, cave, round } = setup();
     const b2 = named(over, 'B2');
     round.start = { map: over.id, screen: b2.id };
@@ -105,7 +105,17 @@ describe('world editor: between maps', () => {
     const door = newShapeEl('rect');
     door.role = { class: 'doorway', to: { map: over.id, screen: b2.id }, actions: [{ id: 'm', do: 'move', to: { map: over.id, screen: b2.id } }] };
     named(cave, 'Mouth').slide.elements.push(door);
-    expect(refsText(refsTo(game, world, new Set([b2.id])))).toBe('1 doorway, 1 way out and 1 button');
+    // A sign's 👁 Show / 🙈 Hide aimed at it on the viewers' map.
+    const sign = newShapeEl('rect');
+    sign.role = {
+      class: 'interactable',
+      actions: [
+        { id: 's', do: 'reveal', screen: { map: over.id, screen: b2.id } },
+        { id: 'h', do: 'hide', screen: { map: over.id, screen: b2.id } },
+      ],
+    };
+    named(over, 'A1').slide.elements.push(sign);
+    expect(refsText(refsTo(game, world, new Set([b2.id])))).toBe('1 doorway, 1 way out and 3 buttons');
     expect(moveToMap(game, world, b2, over, cave)).toBe(true);
     expect(layout(cave)).toEqual(['Mouth B2']);
     expect(over.screens).not.toContain(b2);
@@ -113,6 +123,7 @@ describe('world editor: between maps', () => {
     expect(startRef(world, round)).toEqual(there);
     expect(named(over, 'A1').exits?.e).toEqual({ kind: 'warp', to: there });
     expect([door.role.to, door.role.actions![0]]).toMatchObject([there, { to: there }]);
+    expect(sign.role.actions).toMatchObject([{ screen: there }, { screen: there }]);
     // A taken cell refuses.
     expect(moveToMap(game, world, named(over, 'A1'), over, cave, [0, 0])).toBe(false);
   });
@@ -238,5 +249,18 @@ describe('world editor: a copy of a whole world', () => {
     // The original is untouched.
     expect(door.role.to).toEqual({ map: cave.id, screen: cave.screens[0].id });
     expect(world.maps[0].id).toBe(over.id);
+  });
+
+  it('a 👁 Show on the map button aimed at one of its screens aims at the copy’s (merges spec round 2, §M.3.6)', () => {
+    const { world, over, cave } = setup();
+    const sign = newShapeEl('rect');
+    sign.role = { class: 'interactable', actions: [{ id: 'x', do: 'reveal', screen: { map: cave.id, screen: cave.screens[0].id } }] };
+    named(over, 'A1').slide.elements.push(sign);
+    const copy = duplicateWorld(world, ['Land']);
+    const [, cCave] = copy.maps;
+    expect(named(copy.maps[0], 'A1').slide.elements.at(-1)!.role?.actions).toEqual([
+      { id: 'x', do: 'reveal', screen: { map: cCave.id, screen: cCave.screens[0].id } },
+    ]);
+    expect(sign.role.actions).toEqual([{ id: 'x', do: 'reveal', screen: { map: cave.id, screen: cave.screens[0].id } }]);
   });
 });

@@ -12,7 +12,7 @@
   import { app, hint, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { clickWord, keyNote, touchScreen } from '../../lib/touch.svelte';
-  import { describeAction, needsPlayers, runAction, type RunContext } from '../../lib/actions';
+  import { describeAction, needsPlayers, runAction, screenTargetWords, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
@@ -136,7 +136,9 @@
   /** A passed or landed space's button (a Send to a secret space says “? (secret)” in one window, as its toast does). */
   /** (A button's words, as the show has its tokens: one shown on the plates mid-show by name. A step's words, kept, go by the game's: `g`.) */
   const liveNow = $derived(liveGame(game, session));
-  const actText = (a: Action, on: 'land' | 'pass', g: Game = liveNow) => describeAction(g, a, on, ctx.teams, dual ? undefined : seen);
+  // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
+  const actText = (a: Action, on: 'land' | 'pass', g: Game = liveNow) =>
+    (!dual && screenTargetWords(g, session, a)) || describeAction(g, a, on, ctx.teams, dual ? undefined : seen);
   /** Goes up once the round's own dice (or movement wheel) land: the slot wakes. */
   let landedTick = $state(0);
   $effect(() => {

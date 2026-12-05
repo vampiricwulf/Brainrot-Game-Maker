@@ -1,21 +1,22 @@
 <!--
-  A world's maps as grids of screens. The audience's version shows only what its map settings allow (whole map, or
-  discovered screens), cut down to the part they know (with a cell around it), with arrows for open ways out that lead
-  somewhere unknown, and says so when the party is on a map hidden from them. The host's version shows everything
-  and can be clicked (one Tab stop: the arrow keys go from screen to screen); the players on a screen can be dragged
+  A world's maps as grids of screens. The audience's version shows only the screens on the viewers' map (its map
+  settings, where the party has walked, what the host showed or hid: Session.reveals), cut down to the part they know
+  (with a cell around it), with arrows for open ways out that lead somewhere unknown, and says so when the party is on a
+  map hidden from them. The host's version shows everything, shaded as the viewers' map has it, and can be clicked (one Tab stop: the arrow keys go from screen to screen); the players on a screen can be dragged
   to another one. In one window (`hide`: viewers see the host panel) it names only the screens viewers have been to, as
   their map does, and a screen they haven't found is grey, nameless, still there to pick (🫣 Peek in the full map shows
   the names).
 -->
 <script lang="ts">
   import { textOn } from '../../lib/colors';
-  import { initials, type Dir8, type Player, type Screen, type ScreenRef, type World, type WorldMap, type WorldState } from '../../lib/model';
-  import { DIR_ARROW, DIR_VEC, DIRS, exitOf, mapCrop, mapState, mapVisible, sameRef, screenNamed, UNSEEN_SCREEN } from '../../lib/rpg';
+  import { initials, type Dir8, type Player, type Reveals, type Screen, type ScreenRef, type World, type WorldMap, type WorldState } from '../../lib/model';
+  import { DIR_ARROW, DIR_VEC, DIRS, exitOf, mapCrop, mapState, mapVisible, sameRef, screenNamed, screenVisited, UNSEEN_SCREEN } from '../../lib/rpg';
   import { dropHover, dropTarget } from '../dragdrop.svelte';
 
   let {
     world,
     st,
+    reveals,
     players,
     audience,
     focus,
@@ -32,6 +33,8 @@
   }: {
     world: World;
     st: WorldState | undefined;
+    /** What the host showed or hid (Session.reveals): which screens are on the viewers' map. */
+    reveals: Reveals | undefined;
     players: Player[];
     audience: boolean;
     focus?: ScreenRef | null;
@@ -59,14 +62,21 @@
     hide?: boolean;
   } = $props();
 
-  const maps = $derived((audience ? world.maps.filter((m) => mapVisible(st, m)) : world.maps).filter((m) => !only || m.id === only));
+  /** The record as this world's screens are seen (hidden.ts). */
+  const seen = $derived({ reveals, world: world.id });
+  const maps = $derived((audience ? world.maps.filter((m) => mapVisible(seen, st, m)) : world.maps).filter((m) => !only || m.id === only));
   /** Viewers: the party is on a map they aren't shown. */
   const focusHidden = $derived(audience && !!focus && !maps.some((m) => m.id === focus.map));
-  const stateOf = (m: WorldMap, s: Screen) => (audience ? mapState(st, m, s) : (st?.knowledge[s.id] ?? 'unknown'));
+  /**
+   * Viewers: on their map or not. The host: every screen, shaded as the viewers' map has it (on a map hidden from them,
+   * the screens the party has stood on as visited: they've seen those on stage).
+   */
+  const stateOf = (m: WorldMap, s: Screen) =>
+    audience ? mapState(seen, st, m, s) : (mapState(seen, st, m, s) ?? (m.visibility === 'hidden' && screenVisited(st, s) ? 'visited' : 'unknown'));
   /** Screens by cell, per map (big maps look each cell up once instead of searching the list). */
   const cells = $derived(new Map(maps.map((m) => [m.id, new Map(m.screens.map((s) => [`${s.col},${s.row}`, s]))])));
   /** The cells each map draws: viewers see the part they know (and a cell around it), the host all of it. */
-  const areas = $derived(new Map(maps.map((m) => [m.id, (audience ? mapCrop(st, m) : nearby(m)) ?? { col: 0, row: 0, cols: m.cols, rows: m.rows }])));
+  const areas = $derived(new Map(maps.map((m) => [m.id, (audience ? mapCrop(seen, st, m) : nearby(m)) ?? { col: 0, row: 0, cols: m.cols, rows: m.rows }])));
   $effect(() => {
     const b = maps[0] && areas.get(maps[0].id);
     ratio = b ? (b.cols * 16) / (b.rows * 9) : 0;
@@ -139,13 +149,13 @@
       const grid = cells.get(m.id);
       const byId = new Map(m.screens.map((s) => [s.id, s]));
       for (const s of m.screens) {
-        if (!mapState(st, m, s)) continue;
+        if (!mapState(seen, st, m, s)) continue;
         const ds = DIRS.filter((d) => {
           const e = exitOf(m, s, d, grid);
           if (e.kind !== 'open' && e.kind !== 'warp') return false;
           if (e.kind === 'warp' && e.to.map !== m.id) return true;
           const dest = byId.get(e.to.screen);
-          return !dest || !mapState(st, m, dest);
+          return !dest || !mapState(seen, st, m, dest);
         });
         if (ds.length) out.set(s.id, ds);
       }

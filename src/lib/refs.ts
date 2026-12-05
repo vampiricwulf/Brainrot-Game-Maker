@@ -2,7 +2,7 @@
 // shop) and whether it's still there. Deleting something can leave these pointing nowhere: the editor's checklist
 // lists them, and running such a button says why it can't instead of misbehaving.
 import { coveredItems } from './usage';
-import { PLAYER_WHEEL, type Action, type BoardGameRound, type Game, type Screen, type SlideElement, type World, type WorldMap } from './model';
+import { PLAYER_WHEEL, showScreen, type Action, type BoardGameRound, type Game, type Screen, type SlideElement, type World, type WorldMap } from './model';
 
 /**
  * Why an action can't run as set up (what it points at was deleted, or nothing is chosen), or null. `outcome`: it's in a
@@ -47,6 +47,12 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
         const boards = [...(where.board ? [where.board] : []), ...game.rounds.filter((r): r is BoardGameRound => r.mode === 'boardgame')];
         return boards.some((r) => r.spaces.some((x) => x.id === a.space)) ? null : 'That space no longer exists';
       }
+      const sc = showScreen(a);
+      // (A map screen, in any world of the game: a button anywhere can aim at one.)
+      if (sc)
+        return game.worlds?.some((w) => w.maps.some((m) => m.id === sc.map && m.screens.some((x) => x.id === sc.screen)))
+          ? null
+          : 'That screen no longer exists';
       if (!a.object) return null;
       const worlds = where.world ? [where.world] : (game.worlds ?? []);
       return !worlds.length || worlds.some((w) => worldObjects(w).some((el) => el.id === a.object)) ? null : 'That object no longer exists';

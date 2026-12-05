@@ -694,7 +694,7 @@
     {/if}
     {#if st.mapShown}
       <div class="map-ov bar-{bar}" style:--strip="{stripH}px" transition:fade={{ duration: 200 }}>
-        <MapView {world} {st} players={session.players} audience fit focus={panes[0]} />
+        <MapView {world} {st} reveals={session.reveals} players={session.players} audience fit focus={panes[0]} />
       </div>
     {/if}
   {:else}

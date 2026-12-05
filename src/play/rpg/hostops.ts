@@ -30,6 +30,7 @@ import {
   findIn,
   focusRef,
   joinParty,
+  mapState,
   moveTo,
   neverShown,
   occupiedScreens,
@@ -40,6 +41,8 @@ import {
   pileElement,
   regroup,
   screenElements,
+  screenHideable,
+  screenSaid,
   splitParty,
   step,
   worldById,
@@ -87,7 +90,7 @@ import {
 } from '../../lib/tokens';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
-import { describeAction, needsPlayers, runAction, type CardOffer, type RunContext } from '../../lib/actions';
+import { describeAction, needsPlayers, runAction, screenTargetWords, type CardOffer, type RunContext } from '../../lib/actions';
 import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { boardNow } from '../boardgame/bgops';
 import { teamsOn } from '../../lib/buzz';
@@ -97,7 +100,16 @@ import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
 import { objectsWhere } from '../../lib/refs';
-import { nameSecret as hiddenNameSecret, objectHidden, objectSeen, putShown, startsHidden, type Hideable, type ObjectSeen } from '../../lib/hidden';
+import {
+  nameSecret as hiddenNameSecret,
+  objectHidden,
+  objectSeen,
+  putShown,
+  setShown as showHidden,
+  startsHidden,
+  type Hideable,
+  type ObjectSeen,
+} from '../../lib/hidden';
 import { formatPoints, GAME_OWNER, newAudioEl, newVideoEl, type BoardGameRound, type BoardGameState, type StatField, type StatValue } from '../../lib/model';
 
 /** The RPG round being played, its world and the world's state (all undefined outside an RPG round). */
@@ -134,7 +146,7 @@ export function stepParty(game: Game, session: Session, dir: Dir8): string | nul
   let why: string | null = null;
   // Which party, once there are several.
   const who = st.parties.length > 1 ? (activeParty(st)?.name ?? 'Party') : 'Party';
-  logged(session, `${who} ${DIR_NAME[dir].toLowerCase()}`, () => (why = step(game, st, world, dir, session.reveals)));
+  logged(session, `${who} ${DIR_NAME[dir].toLowerCase()}`, () => (why = step(game, st, world, dir, session)));
   // A step, through a way that leads somewhere else, or no way at all.
   blip(app.live, why ? 'blocked' : st.lastMove?.dir === 'warp' ? 'doorway' : 'step');
   // Where they are now, for screen readers (it shows on the stage and in the panel, not in the status line).
@@ -204,7 +216,7 @@ export function sendPlayers(
   if (!world || !st || !found || !ids.length) return null;
   const text = `${label ?? names(session, ids)} → ${found.screen.name}`;
   logged(session, text, () => {
-    moveTo(game, st, world, to, { players: ids, via, reveals: session.reveals });
+    moveTo(game, st, world, to, { players: ids, via, session });
     // Side by side where they were dropped.
     if (at) ids.forEach((id, i) => Object.assign(st.positions[id], avatarSpot(at.x + (i - (ids.length - 1) / 2) * 170, at.y)));
   });
@@ -238,7 +250,7 @@ export function joinPartyNow(game: Game, session: Session, ids: string[], partyI
   const who = ids.filter((id) => !party?.members.includes(id));
   if (!world || !st || !party || !who.length) return null;
   const text = `${names(session, who)} ${who.length > 1 ? 'join' : 'joins'} ${party.name}`;
-  logged(session, text, () => joinParty(game, st, world, who, party.id, session.reveals));
+  logged(session, text, () => joinParty(game, st, world, who, party.id, session));
   return text;
 }
 
@@ -544,6 +556,47 @@ export function setObjectShown(game: Game, session: Session, elId: string, shown
   logged(session, text, () => putShown(session, { kind: 'object', world: world.id, el }, shown), undefined, quiet);
 }
 
+/** Why a screen's 👁 Show on map / 🙈 Hide from map does nothing: its map is never on the viewers' map. */
+export const MAP_HIDDEN = 'This map is hidden from viewers (its ⚙ settings)';
+
+/**
+ * A screen's place on the viewers' map (Session.reveals; never the stage): 👁 Show on map before anyone gets there, or
+ * 🙈 Hide from map (even one they've visited), as one step. Its words name the screen, and in one window (`oneWindow`:
+ * the panel on stream) only once the party has stood on it ("Show ? (not visited) on the map"). Returns what to tell the
+ * host (MAP_HIDDEN on a map hidden from viewers; null: no such screen).
+ */
+export function setScreenShown(session: Session, world: World, ref: ScreenRef, shown: boolean, oneWindow: boolean): string | null {
+  const st = session.worlds?.[world.id];
+  const found = findIn(world, ref);
+  if (!st || !found) return null;
+  if (found.map.visibility === 'hidden') return MAP_HIDDEN;
+  const words = (n: string) => (shown ? `Show ${n} on the map` : `Hide ${n} from the map`);
+  const [text, quiet] = [words(found.screen.name), words(screenSaid(st, found.map, found.screen, true))];
+  showHidden(session, screenHideable(world.id, st, found.map, found.screen), shown, [text, quiet]);
+  return oneWindow ? quiet : text;
+}
+
+/**
+ * A screen's 👁 Show on map or 🙈 Hide from map (whichever applies), for its right-click menu on the minimap and the
+ * full map and the full map's side: greyed on a map hidden from viewers. `done`: what to tell the host after.
+ */
+export function screenShownItem(session: Session, world: World, ref: ScreenRef, oneWindow: boolean, done: (text: string) => void): MenuItem | null {
+  const st = session.worlds?.[world.id];
+  const found = findIn(world, ref);
+  if (!st || !found) return null;
+  const shown = !!mapState(objectSeen(session, world.id), st, found.map, found.screen);
+  const off = found.map.visibility === 'hidden';
+  return {
+    label: shown ? '🙈 Hide from map' : '👁 Show on map',
+    disabled: off,
+    hint: off ? MAP_HIDDEN : shown ? 'Take it off the viewers’ map (walking onto it shows it again)' : 'Put it on the viewers’ map before anyone gets there',
+    onclick: () => {
+      const said = setScreenShown(session, world, ref, !shown, oneWindow);
+      if (said) done(said);
+    },
+  };
+}
+
 /**
  * The RPG part of the 🙈 Hidden here row: the objects on the screen viewers follow (every party's in split view, as the
  * stage shows them) that were made hidden or are hidden now, in each screen's order. Not what viewers never see anyway.
@@ -640,13 +693,13 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   };
   /**
    * An action's words: one window's (`quiet`) never name a secret object it reveals or hides, saying "a hidden object"
-   * (a button: what the host panel calls it, `alias`, so two of them can be told apart).
+   * (a button: what the host panel calls it, `alias`, so two of them can be told apart), nor a map screen the party
+   * hasn't stood on ("Show ? (not visited) on the map").
    */
   const words = (a: Action, quiet: boolean, alias = false) => {
     const t = quiet && secretTarget(game, session, a);
-    return t
-      ? `${a.do === 'reveal' ? 'Show' : 'Hide'} ${(alias && t.alias) || hiddenCount(1)} (${t.screen})`
-      : describeAction(game, a, undefined, teams, undefined, quiet);
+    if (t) return `${a.do === 'reveal' ? 'Show' : 'Hide'} ${(alias && t.alias) || hiddenCount(1)} (${t.screen})`;
+    return (quiet && screenTargetWords(game, session, a)) || describeAction(game, a, undefined, teams, undefined, quiet);
   };
   /** A step's two texts (ActionEvent.quiet): one window's names neither this object nor what it reveals while they're secret. */
   const say = (what: (quiet: boolean) => string): [text: string, quiet: string | undefined] => {
@@ -769,7 +822,7 @@ export function goThrough(game: Game, session: Session, elId: string, players: s
   const movers = players ?? (partyHere ? undefined : here);
   const label = players ? names(session, players) : 'Party';
   const [text, quiet] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${label} through ${n}`);
-  logged(session, text, () => moveTo(game, st, world, to, { players: movers, arriveAt: role?.arrive, reveals: session.reveals }), undefined, quiet);
+  logged(session, text, () => moveTo(game, st, world, to, { players: movers, arriveAt: role?.arrive, session }), undefined, quiet);
   blip(app.live, 'doorway');
   announce(`${label} went through ${objectName(el)} to ${findIn(world, to)?.screen.name}`);
   return { close: true };

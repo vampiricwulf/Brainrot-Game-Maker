@@ -13,12 +13,25 @@
   import { hint, toast } from '../../lib/app.svelte';
   import { showMenu } from '../../lib/menustate.svelte';
   import type { Game, Screen, ScreenRef, Session, World, WorldState } from '../../lib/model';
-  import { activeParty, findIn, focusRef, mapSaid, moveTo, screenElements, screenNamed, screenSaid, screenSlide, UNSEEN_SCREEN } from '../../lib/rpg';
+  import {
+    activeParty,
+    findIn,
+    focusRef,
+    mapSaid,
+    mapState,
+    moveTo,
+    screenElements,
+    screenNamed,
+    screenSaid,
+    screenSlide,
+    screenVisited,
+    UNSEEN_SCREEN,
+  } from '../../lib/rpg';
   import { objectSeen } from '../../lib/hidden';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { nameList } from '../../lib/session';
   import { logged } from '../../lib/toolset';
-  import { moveChoices, sendPartiesOn, START_FIRST } from './hostops';
+  import { moveChoices, screenShownItem, sendPartiesOn, START_FIRST } from './hostops';
   import MapView from './MapView.svelte';
   import Peek from '../host/Peek.svelte';
   import { PANEL_AREA, type PanelPlace } from '../host/panelarea';
@@ -56,6 +69,8 @@
   const hide = $derived(!at.dual && !peek);
 
   const here = $derived(focusRef(st));
+  /** The record as this world's screens and objects are seen (hidden.ts). */
+  const seen = $derived(objectSeen(session, world.id));
   // Opens on the party's map; the tabs change it from there.
   let mapId = $state(untrack(() => focusRef(st)?.map ?? world.maps[0]?.id));
   let picked = $state<ScreenRef | null>(null);
@@ -79,14 +94,19 @@
     if (again) go(send?.players, send?.label);
   }
 
-  /** Right-click a screen: choose who goes there. */
+  /** 👁 Show on map / 🙈 Hide from map for a screen (in one window, its words name it only once visited: viewers see this). */
+  const onMapItem = (ref: ScreenRef) => screenShownItem(session, world, ref, !at.dual, (t) => toast(t));
+
+  /** Right-click a screen: choose who goes there, or show it on (hide it from) the viewers' map. */
   function menu(e: MouseEvent, ref: ScreenRef, screen: Screen): void {
     picked = ref;
     const where = findIn(world, ref);
+    const onMap = onMapItem(ref);
     showMenu(e, [
       { heading: where ? screenSaid(st, where.map, screen, hide) : screen.name },
       ...(send ? [{ label: `📍 Move ${send.label} here`, onclick: () => go(send.players, send.label) }, { sep: true as const }] : []),
       ...moveChoices(session, st, selected, go),
+      ...(onMap ? [{ sep: true as const }, onMap] : []),
     ]);
   }
 
@@ -125,9 +145,7 @@
     const to = picked;
     const who = players ?? party?.members ?? [];
     if (!who.length) return void toast('Nobody to move');
-    logged(session, `${label ?? party?.name ?? 'Party'} to ${found.screen.name}`, () =>
-      moveTo(game, st, world, to, { players: players, reveals: session.reveals }),
-    );
+    logged(session, `${label ?? party?.name ?? 'Party'} to ${found.screen.name}`, () => moveTo(game, st, world, to, { players: players, session }));
     toast(`${label ?? party?.name ?? 'Party'} → ${found.screen.name}${players && stays ? ` · ${stays}` : ''}`);
     onclose();
   }
@@ -161,7 +179,7 @@
           <!-- (The party's own map keeps its name, hidden from viewers or not: they're there, and 🗺️'s line names it.) -->
           {#each world.maps as m (m.id)}
             <button role="tab" aria-selected={m.id === mapId} class:on={m.id === mapId} onclick={() => (mapId = m.id)}>
-              {mapSaid(st, world, m, hide && m.id !== here?.map)}{m.id === here?.map ? ' •' : ''}
+              {mapSaid(seen, st, world, m, hide && m.id !== here?.map)}{m.id === here?.map ? ' •' : ''}
             </button>
           {/each}
         </div>
@@ -185,6 +203,7 @@
           <MapView
             {world}
             {st}
+            reveals={session.reveals}
             players={session.players}
             audience={false}
             {hide}
@@ -203,7 +222,7 @@
               {#if named}
                 <div class="slide" style:transform="scale({scale})">
                   <SlideView
-                    slide={{ ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, hide, objectSeen(session, world.id)) }}
+                    slide={{ ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, hide, seen) }}
                     mode="edit"
                     fallbackBg="#2f6b3a"
                   />
@@ -213,15 +232,17 @@
                 <span class="unseen muted small" data-unseen-screen>Viewers haven’t been here: 🫣 Peek shows it</span>
               {/if}
             </div>
-            <b>{mapSaid(st, world, found.map, hide && found.map.id !== here?.map)} · {named ? found.screen.name : UNSEEN_SCREEN}</b>
+            <b>{mapSaid(seen, st, world, found.map, hide && found.map.id !== here?.map)} · {named ? found.screen.name : UNSEEN_SCREEN}</b>
             <span class="muted small">
-              {st.knowledge[found.screen.id] === 'visited'
-                ? 'Visited'
-                : st.knowledge[found.screen.id] === 'discovered'
-                  ? 'Discovered, not visited'
-                  : 'Not discovered yet'}
+              {mapState(seen, st, found.map, found.screen)
+                ? `On the viewers’ map, ${screenVisited(st, found.screen) ? 'visited' : 'not visited'}`
+                : `Not on the viewers’ map${screenVisited(st, found.screen) ? ' (visited)' : ''}`}
               {#if there.length}· here: {nameList(there.map((p) => p.name))}{/if}
             </span>
+            {@const onMap = onMapItem(picked)}
+            {#if onMap}
+              <button class="small" disabled={onMap.disabled} title={onMap.hint} onclick={onMap.onclick}>{onMap.label}</button>
+            {/if}
             {#if found.screen.hostNotes && named}<span class="notes">📝 {found.screen.hostNotes}</span>{/if}
             {#if send}
               <button onclick={() => go(send.players, send.label)}>📍 Move {send.label} here</button>
@@ -246,7 +267,7 @@
           {:else}
             <p class="muted small">
               Pick a screen on the map{send ? ` to send ${send.label} there` : ''}. The yellow outline is where {party?.name ?? 'the party'} is now; faded screens
-              aren’t discovered yet.
+              aren’t on the viewers’ map.
             </p>
           {/if}
         </aside>

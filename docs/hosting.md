@@ -703,7 +703,11 @@ names (**🛒 Shop…** is on the tools row).
 - **Move the party** with the pad, the arrow keys, the numpad (NumLock off: with it on, its digits pick players) or
   `Alt`+arrows. The minimap expands to the full map
   (`J`), where you can jump the party anywhere.
-- **The map on stream** (`V`) shows only what viewers know.
+- **The map on stream** (`V`) shows only what viewers know: right-click a screen on the minimap or the full map for
+  **👁 Show on map** or **🙈 Hide from map** (walking still shows screens by itself, and walking onto a hidden one shows
+  it again; each is one step for `Ctrl+Z`). The full map's side has the same button for a picked screen, under its line
+  that says whether it's on the viewers' map and visited. In one window its words never name a screen viewers haven't
+  been to ("Show ? (not visited) on the map"). A map hidden from viewers (its ⚙ settings) greys them out.
 - **The music** (a screen's track, else its map's) has a row in Playing now, **🎵 Screen music** or **🎵 Map music**:
   ⏸ pauses it, its slider turns it down, ■ silences it until the party goes where another track plays. What you set
   stays when the audience window is closed and opened again, and a paused track stays paused after ⬛ Be right back.

@@ -264,11 +264,16 @@ Session {
                                     //   on every screen. Never written into the game's slides.
   reveals?: Partial<Record<RevealKey, boolean>>,  // what the host showed (true) or hid (false) this show, of what viewers can
                                     //   be kept from seeing: `item:<id>` a covered slide or stage item, `object:<world>/<id>`
-                                    //   an RPG object, `space:<round>/<id>` a board space. An entry that equals how the thing
-                                    //   was made goes; an item never takes false (its cover is how it was made). Read and
-                                    //   written only through hidden.ts (hidden.guard.test.ts fails on any other reader).
-                                    //   A show saved before it (`uncovered`, an object override's `shown`, a board's
-                                    //   `revealed`) is moved into it when resumed, its Undo and Redo steps too.
+                                    //   an RPG object, `space:<round>/<id>` a board space, `screen:<world>/<id>` an RPG map
+                                    //   screen's place on the viewers' map (never the stage). An entry that equals how the
+                                    //   thing was made goes; an item never takes false (its cover is how it was made); a
+                                    //   screen's entry is always kept (walking onto one writes true, walking next to one
+                                    //   true only where there's no entry, so a host's Hide stays). A map set to Hidden never
+                                    //   shows; with no entry a screen is on the map on a Full map or once visited. Read and
+                                    //   written only through hidden.ts (hidden.guard.test.ts fails on any other reader; a
+                                    //   world's `knowledge` is read only in rpg.ts). A show saved before it (`uncovered`, an
+                                    //   object override's `shown`, a board's `revealed`, a world's 'discovered' screens) is
+                                    //   moved into it when resumed, its Undo and Redo steps too.
   looseEls?: Record<elementId, true>,   // pictures placed in the editor (a slide's, the board's 🖼️ Board images) the
                                     //   host unlocked in play: they drag and resize as the stage's own items do
   liveSlides?: string[]             // the slides (and boards' pictures) changed in play, by their moment's key: the
@@ -1637,7 +1642,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   one they haven't found grey, still there to pick, move to and jump to; a map they aren't shown is "Map 2" in the full
   map's tabs, all but the one the party is on (viewers are there: the panel's 🗺️ line names it too). The full map's 🫣 Peek (a toggle, on till it's pressed again or the map closes) shows the names, and a
   picked screen's look and 📝 notes, which wait for it too; a picked screen viewers have been to shows its look as they
-  see it, its hidden objects (and arrival points and hotspots) left out, not faded, till 🫣 Peek. Steps that move or
+  see it, its hidden objects (and arrival points and hotspots) left out, not faded, till 🫣 Peek. A screen's right-click
+  menu on the minimap and the full map, and the full map's side for a picked screen, have **👁 Show on map** / **🙈 Hide
+  from map** (the viewers' map, `Session.reveals`' `screen:` entries; never the stage), one step each, "Show Cave on the
+  map" ("Show ? (not visited) on the map" in one window, `screenSaid`); greyed on a map hidden from viewers ("This map
+  is hidden from viewers (its ⚙ settings)"). Hide works on Full maps and visited screens too; walking onto a screen
+  shows it again, walking next to one the host hid leaves it hidden. The full map's state line reads On the viewers'
+  map, visited / not visited, or Not on the viewers' map (visited). Steps that move or
   remove a hidden object carry a quiet label ("Move Ann & a hidden object"). No step is recorded for a move that moves nothing;
   long labels read "Move Ann, Bob, Cy & 5 more". A big object (a quarter of its screen) dragged alone says once a game
   how to lock it or box over it. To another screen only players go (an avatar dropped on a pane, an edge or a party,
@@ -2047,8 +2058,10 @@ there.
   front, Send a picture to the back, Cover a picture, Take a picture's cover off, Take a picture off the slide (the
   board). Their undo puts back `Session.stageItems` and `Session.looseEls`, and the slides kept
   under `Session.liveSlides` (toolset.ts `PARTS`). What was shown is kept by slice (`Session.reveals`: the slide and
-  stage items, each world's objects, each board round's spaces): a step that shows or hides one thing keeps only its
-  own slice, so its Undo puts back only that, and a move's Undo (the world's part) never hides again what was shown.
+  stage items, each world's objects, each board round's spaces, each world's screens on the viewers' map): a step that
+  shows or hides one thing keeps only its own slice, so its Undo puts back only that, and a move's Undo (the world's
+  part, and its world's screens slice: the screens it put on the viewers' map) never hides again an object that was
+  shown.
 - Session state (scores, used tiles, round, log) is autosaved to IndexedDB after every change for **crash recovery**.
   The countdown goes with it (`SavedPlay.timer`, written again as the page goes away while it runs): resuming brings it
   back with the time it had left then, paused when the game comes back covered (⬛ Be right back, or the cover card a reload in

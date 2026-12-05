@@ -123,6 +123,28 @@ const game = {
   dice: [],
   theme: {},
   wheels: [],
+  // (An RPG world no round plays: a 👁 Show button can aim at its screens, which one window never names.)
+  worlds: [
+    {
+      id: 'w_caves',
+      name: 'Caves',
+      maps: [
+        {
+          id: 'm_caves',
+          name: 'Caves',
+          cols: 1,
+          rows: 1,
+          screens: [{ id: 'c_crystal', name: 'Crystal Cave', col: 0, row: 0, slide: { background: { color: '#223344' }, elements: [] } }],
+          visibility: 'discovered',
+          showExits: true,
+          revealNeighbors: false,
+          diagonals: true,
+          wrap: false,
+          transition: 'cut',
+        },
+      ],
+    },
+  ],
 };
 const gameFile = resultsPath('boardedit.json');
 writeFileSync(gameFile, JSON.stringify(game));
@@ -735,6 +757,12 @@ try {
   assert(
     showTargets.some((t) => t.startsWith('? (secret)')) && !showTargets.some((t) => t.includes('Space 7')),
     `one window: ⚙ Buttons…’ 👁 Show to viewers lists the secret space as “? (secret)” (${showTargets.join(' | ')})`,
+  );
+  // …and offers no map screens (one nobody has found would be named on stream).
+  const showGroups = await buttonsWin.locator('[data-show-target] optgroup').evaluateAll((gs) => gs.map((g) => g.getAttribute('label')));
+  assert(
+    !showGroups.some((g) => g?.startsWith('Screens')) && !showTargets.some((t) => t.includes('Crystal Cave')),
+    `one window: ⚙ Buttons…’ 👁 Show to viewers offers no Screens group (${showGroups.join(' | ')})`,
   );
   await buttonsWin.locator('textarea').fill('quicksand');
   await buttonsWin.getByRole('button', { name: 'Done' }).click();

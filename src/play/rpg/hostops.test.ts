@@ -15,7 +15,7 @@ import {
   type StatField,
   type WorldState,
 } from '../../lib/model';
-import { addScreenBeside, ensureWorld, newRpgRound, splitParty } from '../../lib/rpg';
+import { addScreenBeside, ensureWorld, mapState, newRpgRound, splitParty } from '../../lib/rpg';
 import { goToRound, newSession, score } from '../../lib/session';
 import { liveGame } from '../../lib/tokens';
 import { panelViewer } from '../../lib/visibility';
@@ -69,6 +69,9 @@ import {
   type TokenMenuCtx,
   splitOff,
   START_FIRST,
+  MAP_HIDDEN,
+  screenShownItem,
+  setScreenShown,
   staysWords,
   stepParty,
   wayOffEdge,
@@ -95,6 +98,8 @@ function setup(): { game: Game; session: Session; st: WorldState } {
   return { game, session, st };
 }
 
+/** The record without the screens on the viewers' map (the start screen is there from the round's start). */
+const shownBesidesScreens = (session: Session) => Object.fromEntries(Object.entries(session.reveals ?? {}).filter(([k]) => !k.startsWith('screen:')));
 /** The avatars' boxes (token and nameplate) on a screen. */
 const avatars = (st: WorldState) => Object.values(st.positions).map((p) => ({ x: p.x - 60, y: p.y - 60, w: 120, h: 150 }));
 const covers = (el: SlideElement, b: { x: number; y: number; w: number; h: number }) =>
@@ -305,10 +310,10 @@ describe('objects and token piles on the RPG stage', () => {
     for (const i of items) if ('onclick' in i) i.onclick();
     expect(said).toEqual(['open', 'Removed Potion · Ctrl+Z brings it back']);
     expect(st.objects[potion.id]).toEqual({ taken: true });
-    expect(session.reveals).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
+    expect(shownBesidesScreens(session)).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
     undoAction(session, game);
     expect(Object.values(session.worlds!)[0].objects[potion.id]).toBeUndefined();
-    expect(session.reveals).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
+    expect(shownBesidesScreens(session)).toEqual({ [`object:${game.worlds![0].id}/${potion.id}`]: false });
     expect(removeObject(game, session, 'nothing')).toBeNull();
   });
 
@@ -1309,9 +1314,82 @@ describe('🙈 Hidden here on an RPG screen (the row, ✨ Show all and Q)', () =
     expect(ids()).toEqual(['gem', 'chest']);
     expect(hideAllAgain(game, session, undefined, [])).toBe(2);
     expect(session.actionLog!.at(-1)!.text).toBe('Hide 2 objects again');
-    expect(session.reveals).toBeUndefined();
+    expect(shownBesidesScreens(session)).toEqual({});
     // Undone: all shown again (the bridge, never secret, leaves the row once it's shown).
     undoAction(session);
     expect(ids()).toEqual(['gem', 'chest']);
+  });
+});
+
+describe('👁 Show on map / 🙈 Hide from map for a screen (merges spec round 2, §M.2)', () => {
+  it('is one step in plain words; one window never names a screen nobody has visited; a map hidden from viewers says so', () => {
+    const { game, session } = setup();
+    const world = game.worlds![0];
+    const map = world.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const ref = { map: map.id, screen: cave.id };
+    const on = () => mapState(objectSeen(session, world.id), session.worlds![world.id], map, cave);
+    // Not visited, not found: 👁 Show on map. One window's words don't name it; the step keeps both.
+    const item = screenShownItem(session, world, ref, true, () => {})!;
+    expect([item.label, item.disabled]).toEqual(['👁 Show on map', false]);
+    expect(setScreenShown(session, world, ref, true, true)).toBe('Show ? (not visited) on the map');
+    expect(on()).toBe('discovered');
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Show Cave on the map', 'Show ? (not visited) on the map']);
+    expect(Object.keys(JSON.parse(step.before))).toEqual([`reveals:screen:${world.id}`]);
+    expect(screenShownItem(session, world, ref, false, () => {})!.label).toBe('🙈 Hide from map');
+    // Hidden again (two windows: named), then Undo brings it back.
+    expect(setScreenShown(session, world, ref, false, false)).toBe('Hide Cave from the map');
+    expect(on()).toBeNull();
+    undoAction(session, game);
+    expect(on()).toBe('discovered');
+    // A visited screen hidden: one window names it (viewers have been there).
+    const start = { map: map.id, screen: map.screens[0].id };
+    expect(setScreenShown(session, world, start, false, true)).toBe('Hide Start from the map');
+    // A map hidden from viewers: greyed, and it says why.
+    map.visibility = 'hidden';
+    const off = screenShownItem(session, world, ref, true, () => {})!;
+    expect([off.disabled, off.hint]).toEqual([true, MAP_HIDDEN]);
+    expect(setScreenShown(session, world, ref, true, true)).toBe(MAP_HIDDEN);
+  });
+});
+
+describe('an object’s button aimed at a map screen (merges spec round 2, §M.3.6)', () => {
+  it('one window: its label, what it tells the host and its step say “? (not visited)” until the party has been there', () => {
+    const { game, session, st } = setup();
+    const world = game.worlds![0];
+    const map = world.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const sign = { ...newShapeEl('rect'), name: 'Old map' };
+    sign.role = { class: 'interactable', actions: [{ id: 'x', do: 'reveal', screen: { map: map.id, screen: cave.id } }] };
+    map.screens[0].slide.elements.push(sign);
+    const run = { live: newLive(), selected: [] };
+    expect(objectActs(game, session, sign.id, run, null).map((a) => a.label)).toEqual(['Show Cave on the map']);
+    const [act] = objectActs(game, session, sign.id, run, null, true);
+    expect(act.label).toBe('Show ? (not visited) on the map');
+    expect(act.run().text).toBe('Old map: Show ? (not visited) on the map');
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Old map: Show Cave on the map', 'Old map: Show ? (not visited) on the map']);
+    expect(mapState(objectSeen(session, world.id), session.worlds![world.id], map, cave)).toBe('discovered');
+    // Been there: named.
+    st.knowledge[cave.id] = 'visited';
+    expect(objectActs(game, session, sign.id, run, null, true)[0].label).toBe('Show Cave on the map');
+  });
+
+  it('one window, once the party has been there: what it tells the host and its step keep the object’s name', () => {
+    const { game, session, st } = setup();
+    const map = game.worlds![0].maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    st.knowledge[cave.id] = 'visited';
+    const sign = { ...newShapeEl('rect'), name: 'Old map' };
+    sign.role = { class: 'interactable', actions: [{ id: 'x', do: 'hide', screen: { map: map.id, screen: cave.id } }] };
+    map.screens[0].slide.elements.push(sign);
+    const [act] = objectActs(game, session, sign.id, { live: newLive(), selected: [] }, null, true);
+    expect(act.label).toBe('Hide Cave from the map');
+    const before = session.actionLog?.length ?? 0;
+    expect(act.run().text).toBe('Old map: Hide Cave from the map');
+    expect(session.actionLog!.length).toBe(before + 1);
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Old map: Hide Cave from the map', 'Old map: Hide Cave from the map']);
   });
 });

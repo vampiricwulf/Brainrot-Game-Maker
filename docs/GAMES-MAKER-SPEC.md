@@ -485,7 +485,9 @@ interface WorldState {
   parties: { id: Id; name: string; members: Id[]; color?: string }[];   // default: one party with everyone
   focus: { kind: 'screen'; at: ScreenRef } | { kind: 'party'; party: Id } | { kind: 'split'; views: ScreenRef[] };
   preview?: ScreenRef;                                // host-only preview (§9.2)
-  knowledge: Record<Id /*screen*/, 'unknown' | 'discovered' | 'visited'>;
+  knowledge: Record<Id /*screen*/, 'visited'>;        // stood on (names the screen); on the viewers' map or not is
+                                                      // Session.reveals' `screen:<world>/<id>` (a 'discovered' entry is legacy)
+  inReveals?: true;                                   // this world's map is in Session.reveals (older shows are moved over)
   objects: Record<Id /*element*/, ObjectOverride>;     // taken, moved, relabeled, stats, locked… (shown or hidden: Session.reveals)
   added: Record<Id /*screen*/, SlideElement[]>;       // objects the host dropped in live (improvised)
   stock: Record<Id /*shop or pool*/, Record<Id /*token*/, number | 'infinite'>>;
@@ -766,7 +768,8 @@ type Action =
                                                                    //   Set to N of a token (or a stat's value)
   // (do: 'item' { item, qty, op: 'give' | 'take' } was an item's give or take: loaded as a do: 'stat' add ±qty)
   | { do: 'score'; amount: number; who: Who }
-  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }  // one target (repair keeps the first)
+  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }  // one target (repair keeps the first);
+                                                                   //   `screen` alone aims at a screen on the viewers' map
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }
   | { do: 'note'; text: string };                                   // host-only reminder, e.g. "roll for trap"
@@ -832,8 +835,10 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   - player dots;
   - screen names and host notes;
   - doorway links drawn as lines between screens and maps.
-- **Map editing in play:** the host can reveal or hide screens one at a time (click → Reveal/Hide), reveal the whole
-  map (the Zelda "Map item"), or reset knowledge.
+- **Map editing in play:** the host can reveal or hide screens one at a time (right-click a screen on the minimap or
+  the full map → 👁 Show on map / 🙈 Hide from map, the full map's side too: built, merges spec round 2, Area M; a
+  screen on the viewers' map is a `screen:` entry of `Session.reveals`). Revealing the whole map (the Zelda "Map item")
+  and resetting knowledge are not built.
 
 ### 7.13 Board game mode
 

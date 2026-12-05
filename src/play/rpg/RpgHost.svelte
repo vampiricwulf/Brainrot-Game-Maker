@@ -64,6 +64,7 @@
     joinPartyNow,
     liveText,
     moveChoices,
+    screenShownItem,
     objectAt,
     objectMenu,
     regroupAll,
@@ -369,18 +370,22 @@
       );
   }
 
-  /** Right-click a screen on the minimap: move the party (or some players, or another party) there. */
+  /**
+   * Right-click a screen on the minimap: move the party (or some players, or another party) there, or 👁 Show it on /
+   * 🙈 Hide it from the viewers' map.
+   */
   function mapMenu(e: MouseEvent, ref: ScreenRef, screen: Screen): void {
     if (!st) return;
     picked = ref;
     // (One window: viewers see the menu too, so a screen they haven't been to isn't named.)
     const at = world ? findIn(world, ref) : null;
+    const onMap = world ? screenShownItem(session, world, ref, !dual, (t) => toast(t)) : null;
     showMenu(
       e,
       menuOf({
         heading: at ? screenSaid(st, at.map, screen, !dual) : screen.name,
         verbs: moveChoices(session, st, selected, moveHere),
-        extras: [{ label: '⤢ Full map…', onclick: () => ((picked = null), (mapOpen = true)) }],
+        extras: [...(onMap ? [onMap] : []), { label: '⤢ Full map…', onclick: () => ((picked = null), (mapOpen = true)) }],
       }),
     );
   }
@@ -393,7 +398,7 @@
     const s = st;
     const w = world;
     const name = pickedFound?.screen.name;
-    logged(session, `${label ?? party?.name ?? 'Party'} to ${name}`, () => moveTo(game, s, w, to, { players: who, reveals: session.reveals }));
+    logged(session, `${label ?? party?.name ?? 'Party'} to ${name}`, () => moveTo(game, s, w, to, { players: who, session }));
     // (Screen readers hear where they are now, as after a step. Only selected players: the objects selected stay.)
     if (name) announce(`${label ?? party?.name ?? 'Party'} moved to ${name}`);
     const stays = who ? staysWords(game, session, selectedObjects, !dual) : '';
@@ -628,6 +633,7 @@
           <MapView
             {world}
             {st}
+            reveals={session.reveals}
             players={session.players}
             audience={false}
             hide={!dual}

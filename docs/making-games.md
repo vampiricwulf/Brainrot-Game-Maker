@@ -117,6 +117,9 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 - `Shift`-click or drag a box to select several screens.
 - Click ⛔ between two screens to block the way.
 - A screen's **Ways out** shows where each side leads. **▸ Change…** lets you edit it.
+- A button's **👁 Show to viewers** / **🙈 Hide from viewers** can aim at a screen (under **Screens (the viewers’ map)**):
+  it puts that screen on the viewers' map before anyone gets there (“you read the old map: the Cave appears”), or takes
+  it off. It does nothing on a map hidden from viewers. In one window the button never names a screen nobody has visited.
 
 ## The board game
 

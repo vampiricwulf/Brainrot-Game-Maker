@@ -51,6 +51,7 @@ describe('what moved lately', () => {
       '📊 Scoreboard is 📊 Standings',
       '📜 Log is one list',
       'Only scores tick',
+      '👁 Show on map or 🙈 Hide from map',
     ])
       expect(game).toContain(w);
     // (The tools row's last button is no longer 📊 Scoreboard.)

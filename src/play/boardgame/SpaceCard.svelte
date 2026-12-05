@@ -6,7 +6,7 @@
 <script lang="ts">
   import { app, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
-  import { describeAction, needsPlayers, runAction } from '../../lib/actions';
+  import { describeAction, needsPlayers, runAction, screenTargetWords } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import type { Action, BoardGameRound, BoardGameState, BoardSpace, Game, Session } from '../../lib/model';
@@ -59,7 +59,9 @@
   /** A button's words (a Send to a secret space says “?” in one window, as on the landing row). */
   /** (As the show has its tokens: one shown on the plates mid-show by name.) */
   const live = $derived(liveGame(game, session));
-  const actText = (a: Action, on: 'land' | 'pass') => describeAction(live, a, on, teams, dual ? undefined : seen);
+  // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
+  const actText = (a: Action, on: 'land' | 'pass') =>
+    (!dual && screenTargetWords(live, session, a)) || describeAction(live, a, on, teams, dual ? undefined : seen);
 
   function run(a: Action, on: 'land' | 'pass'): void {
     if (needsPlayers(a, game) && !who.length) return void toast('Pick who it’s for first');

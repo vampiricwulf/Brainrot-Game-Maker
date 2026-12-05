@@ -1,8 +1,9 @@
 // Hidden until you show it (consolidation spec, area C): a slide item under its cover, an RPG object made hidden, a
-// board space made secret. Each is one flag where it's placed (authored in the editor: `cover`, `secret`), plus one
-// record of what the host showed or hid during this show (Session.reveals). Every reader asks here (the guard,
+// board space made secret, an RPG map screen's place on the viewers' map. Each is one flag where it's placed (authored
+// in the editor: `cover`, `secret`, a map's visibility), plus one record of what the host showed or hid during this show
+// (Session.reveals). Every reader asks here (the guard,
 // hidden.guard.test.ts, fails on any other read of the old stores), so who sees what is decided in one place.
-import type { BoardSpace, Id, RevealKey, Reveals, Session, Slide, SlideElement } from './model';
+import type { BoardSpace, Id, RevealKey, Reveals, Screen, Session, Slide, SlideElement, WorldMap } from './model';
 import { logged } from './toolset';
 
 /** A thing viewers can be kept from seeing: a slide or stage item, an RPG object (by its world), a board space (by its round). */
@@ -10,7 +11,12 @@ export type Hideable =
   | { kind: 'item'; el: Pick<SlideElement, 'id' | 'cover'> }
   /** `added`: put on its screen by the host during the show (they made it in front of viewers: one window names it). */
   | { kind: 'object'; world: Id; el: SlideElement; added?: boolean }
-  | { kind: 'space'; round: Id; space: Pick<BoardSpace, 'id' | 'secret' | 'hiddenLook'> };
+  | { kind: 'space'; round: Id; space: Pick<BoardSpace, 'id' | 'secret' | 'hiddenLook'> }
+  /**
+   * An RPG map screen's place on the viewers' map (never the stage: viewers always see the party's screen), by its
+   * world. `visited`: the party has stood on it (WorldState.knowledge, read in rpg.ts).
+   */
+  | { kind: 'screen'; world: Id; map: Pick<WorldMap, 'visibility'>; screen: Pick<Screen, 'id'>; visited: boolean };
 
 /** How a hidden thing looks to viewers: a numbered card, blurred, not there at all, or a "?" tile (a board space). */
 export type HiddenLook = 'card' | 'blur' | 'gone' | 'tile';
@@ -24,6 +30,7 @@ export function neverShown(el: SlideElement): boolean {
 export function revealKey(h: Hideable): RevealKey {
   if (h.kind === 'item') return `item:${h.el.id}`;
   if (h.kind === 'object') return `object:${h.world}/${h.el.id}`;
+  if (h.kind === 'screen') return `screen:${h.world}/${h.screen.id}`;
   return `space:${h.round}/${h.space.id}`;
 }
 
@@ -31,6 +38,7 @@ export function revealKey(h: Hideable): RevealKey {
 export function startsHidden(h: Hideable): boolean {
   if (h.kind === 'item') return !!h.el.cover;
   if (h.kind === 'object') return !!h.el.secret && !neverShown(h.el);
+  if (h.kind === 'screen') return h.map.visibility !== 'full';
   return !!h.space.secret;
 }
 
@@ -39,7 +47,11 @@ export function hiddenIn(reveals: Reveals | undefined, h: Hideable): boolean {
   if (h.kind === 'object' && neverShown(h.el)) return true;
   // (A slide item with no cover has no hidden look: it's never hidden, whatever the record says.)
   if (h.kind === 'item' && !h.el.cover) return false;
+  // (A map hidden from viewers never shows. With no entry, a screen the party has stood on is on their map: only an
+  // older app's save makes that state, and it keeps the party's own screens there.)
+  if (h.kind === 'screen' && h.map.visibility === 'hidden') return true;
   const v = reveals?.[revealKey(h)];
+  if (v === undefined && h.kind === 'screen') return startsHidden(h) && !h.visited;
   return v === undefined ? startsHidden(h) : !v;
 }
 
@@ -71,8 +83,9 @@ export const spaceSeen = (session: Pick<Session, 'reveals'>, round: Id): SpaceSe
 export const spaceHidden = (seen: SpaceSeen, space: Pick<BoardSpace, 'id' | 'secret' | 'hiddenLook'> | undefined): boolean =>
   !!space && hiddenIn(seen.reveals, { kind: 'space', round: seen.round, space });
 
-/** How it looks to viewers while it's hidden: an item's cover ('hidden' is gone), an object's (none: gone), a space's tile. */
+/** How it looks to viewers while it's hidden: an item's cover ('hidden' is gone), an object's (none: gone), a space's tile, a screen not on the map. */
 export function hiddenLook(h: Hideable): HiddenLook {
+  if (h.kind === 'screen') return 'gone';
   if (h.kind === 'item') return h.el.cover?.look === 'hidden' ? 'gone' : (h.el.cover?.look ?? 'gone');
   if (h.kind === 'object') {
     const look = h.el.cover?.look;
@@ -86,21 +99,34 @@ export function hiddenLook(h: Hideable): HiddenLook {
  * not put there by the host during the show (they made it in front of viewers).
  */
 export function nameSecret(session: Pick<Session, 'reveals'>, h: Hideable): boolean {
+  // (A screen's name follows where the party has stood, not the viewers' map: rpg.ts' screenNamed.)
+  if (h.kind === 'screen') return !h.visited;
   if (h.kind === 'object' && (neverShown(h.el) || h.added)) return false;
   return hiddenNow(session, h);
 }
 
 /**
  * Show (true) or hide (false) it for viewers, with no step of its own (inside one: an action, a menu's look). An entry
- * that equals how the thing was made goes, so the record only keeps what the host changed.
+ * that equals how the thing was made goes, so the record only keeps what the host changed. Not a screen's: it's always
+ * kept, so a host's Hide outlasts walking next to it (seeScreen), and a Full map's seen screens a switch to "Only
+ * discovered".
  */
 export function putShown(session: Pick<Session, 'reveals'>, h: Hideable, shown: boolean): void {
   const key = revealKey(h);
   // (A slide item never takes false: hiding one mid-show gives it a cover, and its cover is how it was made.)
-  if (shown !== startsHidden(h) || (h.kind === 'item' && !shown)) return forgetShown(session, key);
+  if (h.kind !== 'screen' && (shown !== startsHidden(h) || (h.kind === 'item' && !shown))) return forgetShown(session, key);
   // (Read back after the ??=: a write onto the value it assigned would be lost in play, as addItem says.)
   session.reveals ??= {};
   session.reveals[key] = shown;
+}
+
+/** Walking next to a screen (its map's revealNeighbors): on the viewers' map, unless the record says something of it already (a host's Hide stays). */
+export function seeScreen(session: Pick<Session, 'reveals'>, h: Extract<Hideable, { kind: 'screen' }>): void {
+  const key = revealKey(h);
+  if (session.reveals?.[key] !== undefined) return;
+  // (Read back after the ??=, as putShown says.)
+  session.reveals ??= {};
+  session.reveals[key] = true;
 }
 
 /**
@@ -152,7 +178,10 @@ export function hiddenRow(slide: Slide | undefined, items: SlideElement[], objec
 /** What's in the row that's hidden now. */
 export const hiddenLeft = (session: Pick<Session, 'reveals'>, row: Hideable[]): Hideable[] => row.filter((h) => hiddenNow(session, h));
 
-/** The record's own part for one slice of it (toolset's undo): the slide and stage items, a world's objects, a round's spaces. */
+/**
+ * The record's own part for one slice of it (toolset's undo): the slide and stage items, a world's objects, a round's
+ * spaces, a world's screens.
+ */
 export function revealSlice(key: RevealKey): string {
   if (key.startsWith('item:')) return 'reveals:items';
   const [kind, rest] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
@@ -165,5 +194,5 @@ export function slicePrefix(slice: string): string {
   return `${slice.slice('reveals:'.length)}/`;
 }
 
-/** A key the record can hold: `item:<id>`, `object:<world>/<id>` or `space:<round>/<id>`. */
-export const isRevealKey = (k: string): k is RevealKey => /^item:[^/]+$|^(object|space):[^/]+\/[^/]+$/.test(k);
+/** A key the record can hold: `item:<id>`, `object:<world>/<id>`, `space:<round>/<id>` or `screen:<world>/<id>`. */
+export const isRevealKey = (k: string): k is RevealKey => /^item:[^/]+$|^(object|space|screen):[^/]+\/[^/]+$/.test(k);

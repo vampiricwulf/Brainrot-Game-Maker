@@ -82,9 +82,9 @@ export interface ElementBase {
 
 /**
  * A thing in Session.reveals (hidden.ts): a slide or stage item by its id, an RPG object by its world and id, a board
- * space by its round and id.
+ * space by its round and id, an RPG map screen (its place on the viewers' map) by its world and id.
  */
-export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}`;
+export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}`;
 /** What the host showed (true) or hid (false) this show, by RevealKey. */
 export type Reveals = Partial<Record<RevealKey, boolean>>;
 
@@ -1848,8 +1848,9 @@ export type Action = { id: Id } & (
   /**
    * 👁 Show to viewers / 🙈 Hide from viewers, aimed at one thing (at most one of these is set: repair keeps the first):
    * an RPG `object` (on `screen`), a board `space`, a slide `item` with a cover (anywhere in the game: a Hide covers it
-   * again), or `next`, the next hidden thing on stage in the 🙈 Hidden here row's order (Q's: a Show's only). An older
-   * version reads a space, an item or next as nothing to reveal, and does nothing.
+   * again), or `next`, the next hidden thing on stage in the 🙈 Hidden here row's order (Q's: a Show's only). With none
+   * of those, `screen` alone aims at that RPG map screen's place on the viewers' map (showScreen). An older version reads
+   * a space, an item, next or a screen as nothing to reveal, and does nothing.
    */
   | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }
   | { do: 'timer'; seconds: number }
@@ -2060,8 +2061,16 @@ export interface WorldState {
   active: Id;
   /** Show every party's screen side by side (split party). */
   split?: boolean;
-  /** 'visited' screens were stood on; 'discovered' ones are known but not visited. */
+  /**
+   * 'visited': stood on (names the screen). Whether a screen is on the viewers' map is `Session.reveals` (`screen:`
+   * keys); a 'discovered' entry is legacy, moved there by `migrateSession`.
+   */
   knowledge: Record<Id, 'discovered' | 'visited'>;
+  /**
+   * This world's map is in `Session.reveals` (set on a new world and by `migrateSession`): tells a state from before
+   * that (its 'discovered' entries still to move) from one after, live and in every step's snapshot.
+   */
+  inReveals?: true;
   objects: Record<Id, ObjectOverride>;
   /** Objects the host added during the game, by screen id. */
   added: Record<Id, SlideElement[]>;
@@ -3436,6 +3445,17 @@ const actionsIn = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ?
 
 /** What a 👁 Show / 🙈 Hide button can aim at, in the order repair keeps the first of. */
 export const SHOW_TARGETS = ['object', 'space', 'item', 'next'] as const;
+
+/**
+ * The RPG map screen a 👁 Show / 🙈 Hide button aims at (its place on the viewers' map): its `screen` when it has none of
+ * SHOW_TARGETS (beside an `object`, `screen` was only where the object is). Undefined for any other button.
+ */
+export function showScreen(a: Action): ScreenRef | undefined {
+  if (a.do !== 'reveal' && a.do !== 'hide') return undefined;
+  const s = a.screen;
+  if (!s || typeof s.map !== 'string' || typeof s.screen !== 'string' || SHOW_TARGETS.some((k) => a[k] !== undefined)) return undefined;
+  return s;
+}
 
 /** A 👁 Show / 🙈 Hide button as saved aims at one thing: the first target set is kept, any other (or a broken one) goes. */
 function oneShowTarget(a: Record<string, unknown>): void {
