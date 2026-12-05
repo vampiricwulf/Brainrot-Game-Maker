@@ -132,6 +132,13 @@ describe('running buttons that point nowhere', () => {
     expect(ctx.session.stats?.a?.[potion.id]).toBe(1);
   });
 
+  it('won’t open a shop that was deleted, or none chosen, and says which', () => {
+    const ctx = setup();
+    expect(runAction(ctx, { id: '1', do: 'shop', shop: 'gone' })).toBe('That shop no longer exists');
+    expect(runAction(ctx, { id: '2', do: 'shop', shop: '' })).toBe('No shop chosen');
+    expect(ctx.live.overlay).toBeNull();
+  });
+
   it('won’t send players to a deleted space or zone, or move them to a deleted screen', () => {
     const ctx = setup();
     const board = newBoardGameRound();

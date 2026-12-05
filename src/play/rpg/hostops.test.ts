@@ -1423,5 +1423,11 @@ describe('an RPG object’s 🛒 Open a shop buttons on its card', () => {
     expect(gone).toMatchObject({ label: '🛒 Shop', disabled: true, title: 'That shop no longer exists: pick another with ✎ Edit' });
     expect(gone.run().text).toBe('That shop no longer exists: pick another with ✎ Edit');
     expect(run.live.overlay).toBeNull();
+    // One added while the game had no shops has none chosen: greyed out, saying so.
+    keeper.role!.actions![0] = { id: 'a', do: 'shop', shop: '' };
+    const [none] = objectActs(game, session, keeper.id, run, null);
+    expect(none).toMatchObject({ label: '🛒 Shop', disabled: true, title: 'No shop chosen: pick one with ✎ Edit' });
+    expect(none.run().text).toBe('No shop chosen: pick one with ✎ Edit');
+    expect(run.live.overlay).toBeNull();
   });
 });

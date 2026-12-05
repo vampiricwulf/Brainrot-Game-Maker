@@ -587,6 +587,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       return said;
     }
     case 'shop':
+      if (!a.shop) return 'No shop chosen';
       if (!game.shops?.some((s) => s.id === a.shop)) return 'That shop no longer exists';
       // The player it's for does the buying (the host can switch the buyer in the shop).
       live.overlay = { kind: 'shop', nonce: newId(), shopId: a.shop, buyer: targets(ctx, 'ask')[0] ?? targets(ctx, 'party')[0] };

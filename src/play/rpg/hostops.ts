@@ -726,14 +726,15 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   const list = role?.actions ?? [];
   const shops = list.filter((a) => a.do === 'shop').length;
   for (const a of list) {
-    const shopGone = a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop);
+    // (One made in a game with no shops has none chosen.)
+    const shopGone = a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop) ? (a.shop ? SHOP_GONE : NO_SHOP) : null;
     acts.push({
       id: `a:${a.id}`,
       label: a.do === 'shop' ? shopLabel(game, a.shop, shops) : words(a, oneWindow, true),
       ...(needsPlayers(a, game) && !who.length ? { asks: 'who' as const } : {}),
-      ...(shopGone ? { disabled: true, title: SHOP_GONE } : {}),
+      ...(shopGone ? { disabled: true, title: shopGone } : {}),
       run: () =>
-        shopGone ? { text: SHOP_GONE } : needsPlayers(a, game) && !who.length ? { text: 'Pick who it’s for first' } : { text: runAction(ctx, a, ...said(a)) },
+        shopGone ? { text: shopGone } : needsPlayers(a, game) && !who.length ? { text: 'Pick who it’s for first' } : { text: runAction(ctx, a, ...said(a)) },
     });
   }
   // ▶ Run all: every button but 💬 Talk and 🛒 Shop, as one step.
@@ -759,6 +760,8 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
 
 /** An Open a shop button whose shop was deleted: greyed out on the card, with this hint. */
 const SHOP_GONE = 'That shop no longer exists: pick another with ✎ Edit';
+/** One with no shop chosen (added while the game had none): greyed out too, with this hint. */
+const NO_SHOP = 'No shop chosen: pick one with ✎ Edit';
 
 /** What an object's ▶ Run all runs: every button in its list but 💬 Talk and 🛒 Open a shop (they open something to stay on). */
 export const runAllOf = (list: readonly Action[]): Action[] => list.filter((a) => !(a.do === 'popup' && a.talk) && a.do !== 'shop');
