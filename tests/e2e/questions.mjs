@@ -1,11 +1,15 @@
 // @ts-check
 // Question pop-ups and the tiebreaker, typed on the phones (✍), against the real buzzer room (buzzer/ under
-// `wrangler dev`), in one window. A board-game space asks a ✍ question, Who answers: Whoever set it off: only the
-// lander's phone gets the answer box, its host notes wait while she types, its band names whose turn it is, a countdown
-// over it moves its slide down under the band (its first line uncovered), ✔ gives the question's 🎁, and a second
-// landing on the same space starts with an empty box (its own round). Then a ✍ tiebreaker: the tied players type, and
-// once its answer has been on screen their answers stay locked when it's hidden again. The stage keeps the clue's size
-// with each one's answers in the host panel (the pop-up's box under the turn box, the tiebreaker's under its 🏆 row).
+// `wrangler dev`), in one window, three players. A board-game space asks a ✍ question, Who answers: Whoever set it off:
+// only the lander's phone gets the answer box, its host notes wait while she types, its band names whose turn it is, its
+// countdown starts on its own (Start the countdown when a question shows) and moves its slide down under the band (its
+// first line uncovered), its two question slides step with N and Shift+N (● ○ on stream), ✔ gives the question's 🎁,
+// and a second landing on the same space starts with an empty box (its own round). Then a ✍ tiebreaker for the two tied
+// players: its countdown starts on its own, only the tied phones get a box, its notes wait while they type, once its
+// answer has been on screen their answers stay locked when it's hidden again, its 🤫 card goes to the tied players only
+// (never its words in the panel) and comes off the phones at ↩ Back to results, ✘ marks a tied player wrong, and ✔ in
+// the answers box crowns the other, whose phone says so. The stage keeps the clue's size with each one's answers in the
+// host panel (the pop-up's box under the turn box, the tiebreaker's under its 🏆 row).
 // Needs `npm ci` in buzzer/.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -68,6 +72,9 @@ const text = (t, y = 340, h = 400) => ({
 const slide = (t, y, h) => ({ background: { color: '#0a1a6b' }, elements: [text(t, y, h)] });
 const NOTES = 'Any shade of blue counts';
 const QUESTION = 'What colour is the sky?';
+const QUESTION_2 = 'Hint: look up';
+const TB_NOTES = 'Closest wins, over or under';
+const TB_CARD = 'Tb-qzxw hint';
 const sp = (id, name, x, next, more = {}) => ({ id, name, x, y: 500, color: '#4363d8', next, ...more });
 const game = {
   id: 'g_questions',
@@ -82,12 +89,13 @@ const game = {
     currencySymbol: '$',
     rollOffDie: 20,
     pickerFollowsAward: true,
-    timerAutoStart: false,
+    timerAutoStart: true,
     roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
     maxPlayers: 8,
     buzzer: true,
   },
-  players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i], startScore: 500 })),
+  // (Cy plays too, and isn't in the tiebreaker: Ann's ✔ on the question puts her ahead, Bob's Final wager levels them.)
+  players: ['Ann', 'Bob', 'Cy'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b', '#4363d8'][i], startScore: 500 })),
   rounds: [
     {
       id: 'r_board',
@@ -96,7 +104,11 @@ const game = {
       values: [200],
       dailyDoubleCount: 0,
       categories: [
-        { id: 'cat0', title: 'Memes', clues: [{ id: 'c1', value: null, type: 'standard', questionSlide: slide('A clue'), answerSlide: slide('Its answer') }] },
+        {
+          id: 'cat0',
+          title: 'Memes',
+          clues: [{ id: 'c1', value: null, type: 'standard', questionSlide: slide('A clue'), answerSlide: slide('Its answer'), timerSeconds: 0 }],
+        },
       ],
     },
     {
@@ -112,7 +124,9 @@ const game = {
               id: 'a_q',
               do: 'question',
               question: slide(QUESTION, 20, 200),
+              extraSlides: [{ id: 'x_q2', ...slide(QUESTION_2, 20, 200) }],
               answer: slide('Blue'),
+              timerSeconds: 90,
               value: 100,
               answers: 'trigger',
               everyone: true,
@@ -145,7 +159,14 @@ const game = {
   dice: [{ id: 'dp1', name: 'Move die', dice: [{ id: 'd1', sides: 6, count: 1 }], showTotal: true }],
   statFields: [{ id: 'f_tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true }],
   items: [],
-  tiebreaker: { questionSlide: slide('Closest to 100?'), answerSlide: slide('97'), everyone: true },
+  tiebreaker: {
+    questionSlide: slide('Closest to 100?'),
+    answerSlide: slide('97'),
+    everyone: true,
+    hostNotes: TB_NOTES,
+    timerSeconds: 120,
+    cards: [{ id: 'k_tb', to: 'playing', ...slide(TB_CARD) }],
+  },
 };
 const gameFile = resultsPath('questions.json');
 writeFileSync(gameFile, JSON.stringify(game));
@@ -176,7 +197,7 @@ try {
   const code = await startRoomOn(host.getByRole('region', { name: 'Phone buzzers' }));
   /** @type {Record<string, import('playwright-core').Page>} */
   const phones = {};
-  for (const name of ['Ann', 'Bob']) {
+  for (const name of ['Ann', 'Bob', 'Cy']) {
     const p = watch(await (await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true })).newPage(), name);
     await p.goto(`${base}/${code}`);
     await p.getByRole('heading', { name: 'Tap your name' }).waitFor();
@@ -184,8 +205,8 @@ try {
     await p.locator('#me').getByText(name).waitFor();
     phones[name] = p;
   }
-  const { Ann: ann, Bob: bob } = phones;
-  await host.getByRole('region', { name: 'Phone buzzers' }).getByText('2 of 2 players joined').waitFor();
+  const { Ann: ann, Bob: bob, Cy: cy } = phones;
+  await host.getByRole('region', { name: 'Phone buzzers' }).getByText('3 of 3 players joined').waitFor();
   await host.getByRole('button', { name: 'Start game ▶' }).click();
   await host.getByRole('button', { name: 'Skip intro' }).click();
   await boardIn(stageBoxIn(host)).locator('.tile:not([disabled])').first().waitFor();
@@ -245,10 +266,14 @@ try {
   await ann.getByLabel(/Your answer/).waitFor();
   assert((await ann.locator('#clue').innerText()).includes(QUESTION), 'the lander’s phone (Ann’s) shows the question and an answer box');
   await sleep(500);
-  assert(
-    (await bob.locator('#answer-form').isHidden()) && !(await bob.getByLabel(/Your answer/).isVisible()),
-    'Who answers is Whoever set it off: Bob’s phone gets no box',
-  );
+  for (const [p, who] of /** @type {const} */ ([
+    [bob, 'Bob'],
+    [cy, 'Cy'],
+  ]))
+    assert(
+      (await p.locator('#answer-form').isHidden()) && !(await p.getByLabel(/Your answer/).isVisible()),
+      `Who answers is Whoever set it off: ${who}’s phone gets no box`,
+    );
   // (Its band names whose turn it is: the pop-up covers the board and its turn banner.)
   assert(
     (await stageBoxIn(host).locator('[data-asked] [data-asked-turn]').innerText()).includes('Ann'),
@@ -273,11 +298,11 @@ try {
     'the pop-up’s typed answers are in the host panel (its box, under the turn box), Ann’s only, off the stage',
   );
   await measure('✍ pop-up in a board game');
-  // A countdown over it: the slide moves down under the band, so its first line is never under the countdown.
-  await blur();
-  await host.keyboard.press('t');
+  // Its countdown started on its own as it showed (Start the countdown when a question shows), and over it the slide
+  // moves down under the band, so its first line is never under the countdown.
   const timer = stageBoxIn(host).locator('.timer');
   await timer.waitFor();
+  assert(true, 'the pop-up’s own countdown started on its own as it showed (Start the countdown when a question shows)');
   await host.waitForTimeout(500);
   const band = await host.evaluate(() => {
     const t = document.querySelector('.stage-box .timer').getBoundingClientRect();
@@ -289,15 +314,35 @@ try {
     `a countdown over a pop-up: its slide moves down under the band, its first line not covered (${JSON.stringify(band)})`,
   );
   await measure('✍ pop-up with the countdown up');
-  // 👁 Reveal answer (N): the notes show, Ann's answer locks; ✔ on her gives the points and the question's 🎁. (Its
-  // countdown still running, the check may ask first: 👁 anyway.)
+  // Its two question slides: viewers see ● ○; N shows the second, Shift+N goes back a slide, N again.
+  const pips = stageBoxIn(host).locator('[data-asked] [data-slide-pips]');
+  const pipsAt = (n) =>
+    host.waitForFunction((n) => document.querySelector('.stage-box [data-asked] [data-slide-pips]')?.getAttribute('aria-label') === `Slide ${n} of 2`, n);
+  await pipsAt(1);
+  assert(
+    (await stageBoxIn(host).locator('[data-asked]').innerText()).includes(QUESTION),
+    'a pop-up with two question slides opens on its first (viewers see ● ○)',
+  );
   await blur();
+  await host.keyboard.press('n');
+  await pipsAt(2);
+  await stageBoxIn(host).locator('[data-asked]').getByText(QUESTION_2).waitFor();
+  assert(true, 'N shows its second question slide');
+  await host.keyboard.press('Shift+N');
+  await pipsAt(1);
+  await stageBoxIn(host).locator('[data-asked]').getByText(QUESTION).waitFor();
+  assert(true, 'Shift+N goes back a slide');
+  await host.keyboard.press('n');
+  await pipsAt(2);
+  // 👁 Reveal answer (N): the dots go, the notes show, Ann's answer locks; ✔ on her gives the points and the question's
+  // 🎁. (Its countdown still running, the check may ask first: 👁 anyway.)
   await host.keyboard.press('n');
   if (await until(async () => (await goOnCheck(host, { ready: true }).count()) > 0, { timeout: 1500 })) {
     await anyway(host).click();
     await goOnCheck(host).waitFor({ state: 'detached' });
   }
   await statusLineIn(host).locator('[data-asked-notes]').getByText(NOTES).waitFor();
+  await pips.waitFor({ state: 'detached' });
   await ann.locator('#buzz-big').getByText('Answers locked').waitFor();
   assert(true, 'its answer shown: the notes are on the status line, and Ann’s phone is locked');
   const annRow = answersBox.locator('li', { hasText: 'Ann' });
@@ -315,7 +360,7 @@ try {
   await stageBoxIn(host).locator('[data-asked]').waitFor({ state: 'detached' });
 
   // A second landing on the same space: its own round, Ann's box empty again.
-  for (const who of ['Bob', 'Ann']) {
+  for (const who of ['Bob', 'Cy', 'Ann']) {
     await mainButton(host, 'Next turn ▶').click({ modifiers: ['Shift'] });
     await host.locator('.stage .turn-banner', { hasText: who }).waitFor();
   }
@@ -338,16 +383,17 @@ try {
   await finalControlsIn(host).locator('.wagers input[data-wager]').first().waitFor();
   // (The scores from the Final's wager rows: a board-game round's panel has no player rows.)
   const pts = await Promise.all(
-    ['p1', 'p2'].map(async (id) =>
+    ['p1', 'p2', 'p3'].map(async (id) =>
       Number((await finalControlsIn(host).locator(`.wagers [data-player="${id}"] .check .small`).innerText()).replace('−', '-').replace(/[^\d-]/g, '')),
     ),
   );
-  const top = Math.max(...pts);
-  // (Wagers that bring both level when both are right: a tie for first.)
-  for (const [i, id] of ['p1', 'p2'].entries())
+  const top = Math.max(pts[0], pts[1]);
+  assert(pts[2] < top, `Cy is behind (${pts.join(', ')})`);
+  // (Wagers that bring Ann and Bob level when both are right: a tie for first, Cy behind. Cy wagers nothing.)
+  for (const [i, id] of ['p1', 'p2', 'p3'].entries())
     await finalControlsIn(host)
       .locator(`.wagers input[data-wager="${id}"]`)
-      .fill(String(top - pts[i]));
+      .fill(String(i < 2 ? top - pts[i] : 0));
   for (const label of ['Show question ▶', '👁 Reveal answer', 'Start player reveals ▶']) {
     await host.waitForFunction((l) => document.querySelector('.panel [data-next]')?.textContent?.startsWith(l), label);
     await mainButton(host).click();
@@ -355,15 +401,27 @@ try {
     if (label === '👁 Reveal answer') await revealAnyway(host);
   }
   await finalControlsIn(host).locator('.pl').first().waitFor();
-  for (let i = 0; i < 2; i++) await finalControlsIn(host).locator('.pl').nth(i).getByRole('button', { name: '✔ Right' }).click();
+  for (let i = 0; i < 3; i++) await finalControlsIn(host).locator('.pl').nth(i).getByRole('button', { name: '✔ Right' }).click();
   await mainButton(host).click();
   await statusLineIn(host, { hasText: 'Game over' }).waitFor();
   await hostPanelIn(host).locator('[data-tie]').getByRole('button', { name: '❓ Tiebreaker clue' }).click();
   await stageBoxIn(host, { hasText: 'Closest to 100?' }).waitFor();
+  await stageBoxIn(host).locator('.timer').waitFor();
+  assert(true, 'the tiebreaker’s countdown starts on its own as it opens (Start the countdown when a question shows)');
   for (const p of [ann, bob]) await p.getByLabel(/Your answer/).waitFor();
-  assert(true, 'the ✍ tiebreaker: both tied phones get an answer box');
+  await sleep(500);
+  assert(
+    (await cy.locator('#answer-form').isHidden()) && !(await cy.getByLabel(/Your answer/).isVisible()),
+    'the ✍ tiebreaker: both tied phones get an answer box, Cy’s (not tied) none',
+  );
   const tbWho = hostPanelIn(host).locator('[data-tb-who]');
   await tbWho.waitFor();
+  // In one window its notes wait while the tied players type: 🫣 Peek in their place, the words nowhere in the panel.
+  await peek.waitFor();
+  assert(
+    !(await hostPanelIn(host).evaluate((el) => el.outerHTML)).includes(TB_NOTES),
+    'in one window the ✍ tiebreaker’s 📝 notes wait while the tied players type (“📝 🫣 Peek”, the words nowhere in the panel)',
+  );
   // (Both answer, so nothing is left to ask about before its answer shows.)
   for (const [p, said] of /** @type {const} */ ([
     [ann, '95'],
@@ -374,6 +432,7 @@ try {
   }
   await answersBox.locator('[data-answer-in]', { hasText: 'Ann 📨' }).waitFor();
   await answersBox.locator('[data-answer-in]', { hasText: 'Bob 📨' }).waitFor();
+  assert((await answersBox.locator('[data-answer-in]').count()) === 2, 'the answers box lists the tied players only (not Cy)');
   const under = await host.evaluate(() => {
     const who = document.querySelector('.panel [data-tb-who]').getBoundingClientRect();
     const box = document.querySelector('.panel [aria-label="Answers from phones"]').getBoundingClientRect();
@@ -381,10 +440,20 @@ try {
   });
   assert(under && (await underStage(answersBox)), 'the tied players’ typed answers are under the 🏆 row, in the host panel, off the stage');
   await measure('✍ tiebreaker with phones');
-  // Its answer shown (R), then hidden again (R): their answers stay locked, as a ✍ clue's.
+  // Its answer shown (R; its countdown still running, the check may ask first: 👁 anyway): the notes show. Then hidden
+  // again (R): their answers stay locked, as a ✍ clue's.
   await blur();
   await host.keyboard.press('r');
+  if (await until(async () => (await goOnCheck(host, { ready: true }).count()) > 0, { timeout: 1500 })) {
+    await anyway(host).click();
+    await goOnCheck(host).waitFor({ state: 'detached' });
+  }
   await ann.locator('#buzz-big').getByText('Answers locked').waitFor();
+  await statusLineIn(host)
+    .locator('.notes', { hasText: `📝 ${TB_NOTES}` })
+    .waitFor();
+  assert(true, 'its answer shown: the tiebreaker’s notes are on the status line');
+  await blur();
   await host.keyboard.press('r');
   await host.waitForTimeout(800);
   await answersBox.getByRole('status').getByText('locked (the answer was on screen)').waitFor();
@@ -392,6 +461,50 @@ try {
     (await ann.locator('#answer-form').isHidden()) && (await bob.locator('#answer-form').isHidden()),
     'the ✍ tiebreaker’s answer shown then hidden: the tied phones stay locked, and its box says the answer was on screen',
   );
+
+  // Its 🤫 card: to the tied players only (Ann and Bob, never Cy), by 📤 Send; never its words in the panel.
+  const tbCards = hostPanelIn(host).locator('[data-tb-cards]');
+  await tbCards.waitFor();
+  const chips = (await tbCards.locator('[data-tile-card] .chip').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  assert(
+    chips.join('|') === 'Ann ✓|Bob ✓' && !(await hostPanelIn(host).evaluate((el) => el.outerHTML)).includes(TB_CARD),
+    `the tiebreaker’s card offers the tied players only, both ticked (${chips.join(', ')}), and its words are nowhere in the panel`,
+  );
+  await tbCards.getByRole('button', { name: /^Send / }).click();
+  for (const p of [ann, bob]) {
+    const cover = p.getByRole('button', { name: 'Tap to see' });
+    await cover.waitFor();
+    await cover.tap();
+    await p.getByText(TB_CARD).waitFor();
+  }
+  await sleep(500);
+  assert((await cy.locator('.card').count()) === 0 && !(await cy.getByText(TB_CARD).count()), '📤 Send: Ann’s and Bob’s phones get it, Cy’s nothing');
+  // ✘ Bob in the answers box: a 0 mark, no points. ✔ Ann crowns her, as her 🏆 would, and her phone says she won it.
+  const tbRow = (who) => answersBox.locator(`[data-answer-row]`, { hasText: who });
+  await tbRow('Bob')
+    .getByRole('button', { name: /^Wrong: Bob/ })
+    .click();
+  await tbRow('Bob').getByText('✘ Wrong').waitFor();
+  assert((await statusLineIn(host).innerText()).includes('Who won the tiebreaker?'), '✘ on Bob marks him wrong, and nobody has won yet');
+  await tbRow('Ann')
+    .getByRole('button', { name: /^Right: Ann/ })
+    .click();
+  await statusLineIn(host, { hasText: '🏆 Ann won' }).waitFor();
+  await tbRow('Ann').getByText('✔ Right').waitFor();
+  assert(
+    (await tbWho.locator('button[aria-pressed="true"]').innerText()) === '🏆 Ann',
+    '✔ on Ann in the answers box crowns her, the same as her 🏆 (pressed in the Who won? row)',
+  );
+  // (Its card open on her phone, the line is above it, not in the big buzzer.)
+  await ann.getByText('🏆 You won the tiebreaker!').filter({ visible: true }).first().waitFor();
+  assert(true, 'Ann’s phone says “🏆 You won the tiebreaker!”');
+  // ↩ Back to results (its answer hidden again, N would show it first): the tiebreaker's card comes off the tied phones.
+  await hostPanelIn(host)
+    .getByRole('button', { name: /^↩ Back to results/ })
+    .click();
+  await statusLineIn(host, { hasText: 'Game over' }).waitFor();
+  for (const p of [ann, bob]) await until(async () => !(await p.getByText(TB_CARD).count()), { what: 'the tiebreaker’s card off the phone' });
+  assert(true, '↩ Back to results: the tiebreaker’s card comes off the tied phones');
 
   const all = Object.entries(sizes);
   const [, first] = all[0];
