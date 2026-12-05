@@ -37,10 +37,11 @@ video, audio or YouTube, arranged freely.
   questions whose turns go round in seat order and whose misses cost nothing. On the first screen, **🏫 Classroom board**
   (beside ✨ Try a sample game) makes a whole game of it: four teams (Team 1–4, rename them on ▶ Play) and no phones needed.
 - **📥 Import rounds…** brings rounds in from a `.brainrot` file or from a game exported as a web page. The worlds,
-  wheels, dice, tokens, stats, shops and files a round uses come along with it. If something with the same name
-  already exists but differs, it comes in as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed
-  too: one ticked comes with the wheel it draws from (this game's own when it has the same wheel). That game's 🤫 Cards tab,
-  sounds and theme stay in it.
+  wheels, dice, tokens, stats, shops and files a round uses come along with it, and so do the 🤫 Cards its buttons
+  hand out (copied buttons bring them too). If something with the same name already exists but differs, it comes in
+  as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed too: one ticked comes with the wheel it
+  draws from (this game's own when it has the same wheel). The rest of that game's 🤫 Cards tab, its sounds and theme
+  stay in it.
 - **＋ Add tiebreaker (optional)**, at the end of the round list, adds a tiebreaker clue. Its page's **✍ Everyone
   answers** has the tied players type their answer on their phones, and can give it multiple choice (with no right
   answer ticked, you pick the winner with 🏆), and its **⏱️ Countdown** gives it seconds of its own. **＋ 🤫 Card** gives it cards for the tied players (each goes

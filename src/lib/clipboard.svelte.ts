@@ -13,6 +13,7 @@ import {
   type Game,
   type MediaRef,
   type Round,
+  type SavedCard,
   type Screen,
   type Shop,
   type Slide,
@@ -23,8 +24,8 @@ import {
 } from './model';
 
 /**
- * A round with what it needs from its game (its RPG world, the wheels, dice, tokens, stats and shops it uses, its
- * files), so it goes into another game whole (roundcopy.ts).
+ * A round with what it needs from its game (its RPG world, the wheels, dice, tokens, stats, shops and 🤫 Cards it uses,
+ * its files), so it goes into another game whole (roundcopy.ts).
  */
 export interface RoundBundle {
   round: Round;
@@ -37,6 +38,8 @@ export interface RoundBundle {
   dice: DicePreset[];
   statFields: StatField[];
   shops: Shop[];
+  /** The 🤫 Cards its buttons hand out. */
+  cards: SavedCard[];
   media: MediaRef[];
 }
 
@@ -68,6 +71,8 @@ export const clipboard = $state<{
   /** And the tokens, stats and shops (a token a button gives, a shopkeeper's shop), and those that they use. */
   shops: Shop[];
   statFields: StatField[];
+  /** And the 🤫 Cards that buttons hand out (a 🤫 Send a card pointing at one: it comes along, as a shop does). */
+  cards: SavedCard[];
   /** Written to the system clipboard with a copy, so a paste can tell whether something newer was copied since. */
   token: string;
   /** The readable text/plain part of that copy. */
@@ -87,6 +92,7 @@ export const clipboard = $state<{
   dice: [],
   shops: [],
   statFields: [],
+  cards: [],
   token: '',
   text: '',
 });
@@ -100,7 +106,7 @@ const OLD_CLIP_TYPE = 'application/x-jeopardy-slide-items';
 const once = <T extends { id: string }>(list: T[]): T[] => list.filter((x, i) => list.findIndex((y) => y.id === x.id) === i);
 
 /** What a copied thing can use of its game besides files: it goes along with it, so it works in another game too. */
-const USED = ['wheels', 'dice', 'shops', 'statFields'] as const;
+const USED = ['wheels', 'dice', 'shops', 'statFields', 'cards'] as const;
 type Used = (typeof USED)[number];
 const listOf = (from: Partial<Record<Used, { id: string }[]>>, k: Used): { id: string }[] => from[k] ?? [];
 
@@ -138,8 +144,8 @@ export function holdMedia(game: Game): void {
 }
 
 /**
- * Copying a clue, a screen or buttons (`x`): keep the wheels, dice, tokens, stats and shops of this game it uses, and the
- * files it and they show, so it pastes into another game with them.
+ * Copying a clue, a screen or buttons (`x`): keep the wheels, dice, tokens, stats, shops and 🤫 Cards of this game it
+ * uses, and the files it and they show, so it pastes into another game with them.
  */
 export function holdUsedBy(game: Game, x: unknown): void {
   // Until nothing more comes in: a token's Spend buttons point at shops and other tokens, a shop at the tokens it sells
@@ -159,8 +165,8 @@ export const toolHere = (game: Game, id: string | undefined): boolean =>
   !!id && [...game.wheels, ...game.dice, ...clipboard.wheels, ...clipboard.dice].some((t) => t.id === id);
 
 /**
- * Pasting `x` (held with holdUsedBy) in another game: add the wheels, dice, tokens, stats, shops and files it uses (and
- * those use) that this game doesn't have.
+ * Pasting `x` (held with holdUsedBy) in another game: add the wheels, dice, tokens, stats, shops, 🤫 Cards and files it
+ * uses (and those use) that this game doesn't have.
  */
 export function adoptUsedBy(game: Game, x: unknown): void {
   const missing = (json: string) => USED.map((k) => listOf(clipboard, k).filter((t) => json.includes(t.id) && !listOf(game, k).some((y) => y.id === t.id)));

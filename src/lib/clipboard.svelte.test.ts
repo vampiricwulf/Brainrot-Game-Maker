@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { adoptUsedBy, clipboard, copyElements, holdMedia, holdUsedBy, pastingGone, toolHere } from './clipboard.svelte';
-import { newCategory, newClue, newGame, newId, newTextEl, type BoardRound, type Game, type Shop, type StatField } from './model';
+import {
+  newCategory,
+  newClue,
+  newGame,
+  newId,
+  newImageEl,
+  newTextEl,
+  textSlide,
+  type Action,
+  type BoardRound,
+  type Game,
+  type SavedCard,
+  type Shop,
+  type StatField,
+} from './model';
+import { copyActions } from './listedit';
+import { actionProblem } from './refs';
+import { addBundledRound, bundleRound } from './roundcopy';
+import { newBoardGameRound } from './boardgame';
 import { pasteCategory } from './ops';
 import { jeopardyGame } from './testgame';
 import { newScreen } from './rpg';
@@ -115,5 +133,78 @@ describe('copying a category that gives tokens into another game', () => {
     adoptUsedBy(b, round.categories[0]);
     expect(b.statFields?.map((x) => x.name)).toEqual(['Tickets', 'Key']);
     expect(round.categories[0].onRight?.map((x) => (x.do === 'stat' ? x.field : ''))).toEqual([tix.id, key.id]);
+  });
+});
+
+describe('buttons that hand out a 🤫 Card, into another game (MERGES-2-SPEC §K.5)', () => {
+  /** A game whose 🤫 Card “Treasure map” (with a picture) the Map token's Spend and a board space's landing hand out. */
+  function withCard() {
+    const a = newGame();
+    const map: SavedCard = { id: newId(), name: 'Treasure map', ...textSlide('X marks the spot') };
+    map.elements.push(newImageEl('m3'));
+    a.cards = [{ id: newId(), name: 'Unused', ...textSlide('Nope') }, map];
+    a.media.push({ id: 'm3', name: 'map.png', mime: 'image/png', size: 10, kind: 'image' });
+    const point = (): Action => ({ id: newId(), do: 'card', slide: { background: {}, elements: [] }, saved: map.id, to: 'trigger' });
+    const bg = newBoardGameRound('Race');
+    bg.spaces[1].onLand = [point()];
+    a.rounds.push(bg);
+    return { a, map, point, bg };
+  }
+  const clear = () => {
+    clipboard.cards = [];
+    clipboard.shops = [];
+    clipboard.statFields = [];
+    clipboard.media = [];
+  };
+
+  it('pasted buttons bring the card they hand out, and its files, once', () => {
+    const { a, map, point } = withCard();
+    clear();
+    clipboard.actions = [point(), point()];
+    holdUsedBy(a, clipboard.actions);
+    expect(clipboard.cards.map((c) => c.name)).toEqual(['Treasure map']);
+    const b = newGame();
+    expect(b.cards).toBeUndefined();
+    const pasted = copyActions(clipboard.actions);
+    adoptUsedBy(b, pasted);
+    adoptUsedBy(b, copyActions(clipboard.actions));
+    expect(b.cards?.map((c) => c.name)).toEqual(['Treasure map']);
+    expect(b.media.map((m) => m.id)).toEqual(['m3']);
+    for (const x of pasted) expect(actionProblem(b, x)).toBeNull();
+    expect(pasted.every((x) => x.do === 'card' && x.saved === map.id)).toBe(true);
+    // (Buttons that hand out none bring none: the game keeps no 🤫 Cards list.)
+    const c = newGame();
+    clear();
+    holdUsedBy(a, [{ id: 'n', do: 'note', text: 'Hi' }]);
+    adoptUsedBy(c, [{ id: 'n', do: 'note', text: 'Hi' }]);
+    expect(c.cards).toBeUndefined();
+  });
+
+  it('a round copied into another game brings the card; one of the same name and content there is that game’s own', () => {
+    const { a, map, bg } = withCard();
+    const b = newGame();
+    const copied: string[] = [];
+    const r = addBundledRound(b, bundleRound(a, bg), undefined, copied);
+    expect(b.cards?.map((c) => c.name)).toEqual(['Treasure map']);
+    expect(b.media.map((m) => m.id)).toEqual(['m3']);
+    const land = r.mode === 'boardgame' ? r.spaces[1].onLand! : [];
+    expect(land.every((x) => actionProblem(b, x) === null)).toBe(true);
+    // Into a game with a card of that name and content (its own ids): that card is used, none is added.
+    const c = newGame();
+    const mine: SavedCard = { ...JSON.parse(JSON.stringify(map)), id: newId() };
+    mine.elements = mine.elements.map((e) => ({ ...e, id: newId() }));
+    c.cards = [mine];
+    const merged: string[] = [];
+    const r2 = addBundledRound(c, bundleRound(a, bg), undefined, undefined, undefined, merged);
+    expect(c.cards.map((x) => x.id)).toEqual([mine.id]);
+    expect(merged).toEqual(['Treasure map']);
+    expect(r2.mode === 'boardgame' && r2.spaces[1].onLand!.map((x) => x.do === 'card' && x.saved)).toEqual([mine.id]);
+    // One of that name but other content comes in named apart, as a copy.
+    const d = newGame();
+    d.cards = [{ id: newId(), name: 'Treasure map', ...textSlide('Somewhere else') }];
+    const said: string[] = [];
+    addBundledRound(d, bundleRound(a, bg), undefined, said);
+    expect(d.cards.map((x) => x.name)).toEqual(['Treasure map', 'Treasure map (copy)']);
+    expect(said).toEqual(['“Treasure map” card']);
   });
 });
