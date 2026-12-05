@@ -16,18 +16,18 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- An RPG object's ＋ Add button offers 💬 Talk, and making an object a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none; in ▶ Play's ✎ Edit screen, none is made, and the button's ＋ New shop… makes one) (cf3026a7).
+- An RPG object's ＋ Add button offers 💬 Talk, and making an object a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none; in ▶ Play's ✎ Edit screen, none is made, and the button's ＋ New shop… makes one) (cf3026a7, b25210ca).
 - ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it. Answered with the keys, they stay on the token's chip (9ce93da9, 46b7737f, d98f6ef5, d5d3aedc).
 
 ### Changed
 
-- An RPG object's 💬 Talk and 🛒 Shop are now buttons in its Buttons list, so you can move, copy or delete them, and a character can open more than one shop. Changing an object's kind keeps its buttons, except to Scenery, an Arrival point or a No-go area. ▶ Run all on an object's card no longer runs 💬 Talk or 🛒 Shop buttons (it skipped Talk and Shop already; now it skips 🛒 Open a shop buttons in the list too) (1fe56b96).
+- An RPG object's 💬 Talk and 🛒 Shop are now buttons in its Buttons list, so you can move, copy or delete them, and a character can open more than one shop. Changing an object's kind keeps its buttons, except to Scenery, an Arrival point or a No-go area. ▶ Run all on an object's card no longer runs 💬 Talk or 🛒 Shop buttons (it skipped Talk and Shop already; now it skips 🛒 Open a shop buttons in the list too) (1fe56b96, 8dbb6d1b).
 - Older versions of the app show an RPG character's 💬 Talk as “Show slide” and its 🛒 Shop as “Open <shop>”, and say a 🛒 Shop object has no shop (1fe56b96).
 
 ### Fixed
 
-- A 🛒 Open a shop button added while the game had no shops now says "No shop chosen: pick one with ✎ Edit" on its object's card in ▶ Play, not "That shop no longer exists".
-- A game last edited in an older version, reopened: `Ctrl+Z` no longer brings back an RPG object's dialogue slide or shop as that version kept them, out of sight in the editor and in play (they came back as a 💬 Talk or 🛒 Open a shop button only on the next load). Its undo history starts again there instead.
+- A 🛒 Open a shop button added while the game had no shops now says "No shop chosen: pick one with ✎ Edit" on its object's card in ▶ Play, not "That shop no longer exists" (df6896a9).
+- A game last edited in an older version, reopened: `Ctrl+Z` no longer brings back an RPG object's dialogue slide or shop as that version kept them, out of sight in the editor and in play (they came back as a 💬 Talk or 🛒 Open a shop button only on the next load). Its undo history starts again there instead (0c76f127).
 - In an RPG round in one window, 💬 Talk on a hidden character showed its name at the top of the host panel, on stream. It now says “🙈 Hidden object 1” until you show the character (ace42a2f).
 - During the show, a change in ⚖ Rules (this round's or every round's), in its 📺 On stream part, or to a buzzer setting (new players from their phone, players picking their color, when the buzzers open), and 👥 Players' Raise Most players, is now one step in the 📜 Log, in plain words ("⚖ Allow negative scores: off"). A typed one, such as Points symbol, is one step once it's in, and closing the window with `Esc` straight after typing keeps it. `Ctrl+Z` on the game screen takes that change back, where before it skipped it and took back the score before it. `Ctrl+Shift+Z` brings it back, and the game in the editor follows both. Reduce motion on stream is a setting of this computer, not of the game, so it isn't a step: if you change it, the next `Ctrl+Z` tells you so instead of quietly undoing something older (f10f1d1d, 7b7e3cab, ae37bc63).
 - After Resume with my edits, `Ctrl+Z` no longer stops on a step that only changed the game itself (a setting or a rule, a board or a screen edited in play): the edits replaced it, so it changed nothing and still said "Undid …". Those steps leave the 📜 Log then (fb83baa7).
