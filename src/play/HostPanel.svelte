@@ -2796,6 +2796,13 @@
       min-height: min(clamp(280px, 44vh, 440px), 62vh);
     }
   }
+  /* A phone held upright, one window: "Who picks first? 🏁 Roll-off: who picks" drops its "· or ★ a player" (whole in
+     the how-to's tooltip), so the line stays on one row and the action part keeps its room. */
+  @media (orientation: portrait) and (max-width: 600px) {
+    .panel:not(.dual):not(.side) > .status > .how:has(> [data-who-first]) > .hint {
+      display: none;
+    }
+  }
   /* A short phone held upright (700px tall or less), one window: the status line's how-to (or a board round's "Pick a
      tile on the board.") keeps to one line, cut short (…), its whole text in its tooltip; it takes the line's room
      left, so it never pushes the line onto two. (The tools row folds behind ⋯ Tools there too: see phoneFold.) */
