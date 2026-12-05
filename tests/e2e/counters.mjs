@@ -1390,7 +1390,8 @@ try {
     const hidTips = (await undoRedo()).join(' | ');
     assert(hidTips.includes('Undo: Hid 🔒 Token 2 from the plates'), `↶ Undo’s tooltip: “Hid 🔒 Token 2 from the plates” (${hidTips})`);
     assert(
-      !(await named()) && (await players.getByRole('group', { name: "Ann's card" }).locator('[data-token="i_ring"]').innerText()).includes('🔒 Token 2'),
+      !(await named()) &&
+        (await players.getByRole('group', { name: "Ann's card" }).locator('[data-token="i_ring"]').innerText()).replace(/\s+/g, ' ').includes('🔒 Token 2'),
       'hidden: her card says “🔒 Token 2” again, and nothing names it',
     );
     await closePlayers();
