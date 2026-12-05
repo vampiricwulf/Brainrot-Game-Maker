@@ -271,7 +271,7 @@ try {
   const words = host.getByLabel('Card words').last();
   await words.fill(SCROLL);
   // Its own card's Edit card…: 📱 On their phone in the window's head (off at first, as in 🤫 Cards) shows the card as
-  // a phone gets it, beside the slide editor (MERGES-2-SPEC §K.5, K3).
+  // a phone gets it, beside the slide editor or above its inspector (MERGES-2-SPEC §K.5, K3).
   await host.getByRole('button', { name: 'Edit card…' }).last().click();
   const cardWin = host.getByRole('dialog', { name: '🤫 Card (on the phones of whoever gets it)' });
   const onPhone = cardWin.getByRole('button', { name: '📱 On their phone' });
@@ -286,6 +286,30 @@ try {
     (await onPhone.getAttribute('aria-pressed')) === 'true' && (await phoneAside.innerText()).includes(SCROLL),
     `📱 On their phone shows the card’s words as a phone gets them (“${(await phoneAside.innerText()).replace(/\s+/g, ' ').slice(0, 80)}”)`,
   );
+  // Laid out as 🤫 Cards lay it out: with room for the slide, its inspector and a phone (1400 wide), beside the whole
+  // slide editor; on a smaller window above the inspector, so the slide keeps the size it has with 📱 off.
+  const cardSlide = cardWin.locator('.se .canvas').first();
+  const inEditor = cardWin.locator('.se').getByRole('complementary', { name: 'Card on their phone' });
+  {
+    const p = await phoneAside.boundingBox();
+    const se = await cardWin.locator('.se').first().boundingBox();
+    assert(
+      !(await inEditor.count()) && p.x >= se.x + se.width,
+      `1400×950: 📱 On their phone beside the whole slide editor (editor's right ${Math.round(se.x + se.width)}, phone at x ${Math.round(p.x)})`,
+    );
+  }
+  await host.setViewportSize({ width: 1000, height: 800 });
+  await until(async () => (await inEditor.count()) === 1, '1000×800: 📱 On their phone moves above the inspector');
+  const slideOn = await cardSlide.boundingBox();
+  const p1000 = await phoneAside.boundingBox();
+  await onPhone.click();
+  await phoneAside.waitFor({ state: 'detached' });
+  const slideOff = await cardSlide.boundingBox();
+  assert(
+    p1000.x >= slideOn.x + slideOn.width && Math.abs(slideOn.width - slideOff.width) < 2,
+    `1000×800: 📱 On their phone above the inspector, beside the slide, which keeps its size (${Math.round(slideOn.width)}px with it, ${Math.round(slideOff.width)}px without)`,
+  );
+  await host.setViewportSize({ width: 1400, height: 950 });
   await cardWin.getByRole('button', { name: 'Done' }).click();
   await cardWin.waitFor({ state: 'detached' });
   const whoGets = host.getByLabel('Who gets it').last();

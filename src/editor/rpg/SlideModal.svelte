@@ -1,8 +1,9 @@
 <!--
   Edit a slide in a dialog (pop-up slides, dialogue, question and answer slides of actions). A 🤫 Send a card button's
   own card (`phone`: its game) gets 📱 On their phone in its head, off at first as in the editor's 🤫 Cards: the card as
-  a phone gets it, beside the slide editor (MERGES-2-SPEC §K.5, K3). In one window its Edit card… is off, so this never
-  opens there.
+  a phone gets it, laid out as 🤫 Cards lay it out: beside the slide editor when the window has room for the slide, its
+  inspector and a phone's width, else above the inspector so the slide keeps its size (MERGES-2-SPEC §K.5, K3). In one
+  window its Edit card… is off, so this never opens there.
 -->
 <script lang="ts">
   import { modal } from '../../lib/modal';
@@ -27,6 +28,10 @@
   } = $props();
   let box = $state<HTMLDivElement>();
   let phoneView = $state(false);
+  /** Beside the slide editor from this width of the window's body, as SavedCardEditor's (🤫 Cards) rule. */
+  const BESIDE_MIN = 1080;
+  let bodyWidth = $state(0);
+  const beside = $derived(bodyWidth >= BESIDE_MIN);
 
   /** Esc closes it (the slide editor takes an Esc that deselects first), unless it's for a picker open inside. */
   function key(e: KeyboardEvent): void {
@@ -57,12 +62,13 @@
       <button class="primary" onclick={onclose}>Done</button>
       <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
     </div>
-    <!-- (📱 On their phone beside the slide editor, as a 🎭 deal part's card window has it, never over its toolbar or
-         inspector.) -->
-    <div class="body">
-      <SlideEditor {slide} fill placeholder="Click to type" {fallbackBg} />
-      {#if phone && phoneView}<PhoneCardPreview game={phone} card={slide} />{/if}
+    <!-- (📱 On their phone sits beside the slide editor, or above its inspector, as in 🤫 Cards, never over its toolbar
+         or inspector.) -->
+    <div class="body" bind:clientWidth={bodyWidth}>
+      <SlideEditor {slide} fill placeholder="Click to type" {fallbackBg} sidetop={phone && phoneView && !beside ? preview : undefined} />
+      {#if phone && phoneView && beside}{@render preview()}{/if}
     </div>
+    {#snippet preview()}<PhoneCardPreview game={phone!} card={slide} />{/snippet}
   </div>
 </div>
 

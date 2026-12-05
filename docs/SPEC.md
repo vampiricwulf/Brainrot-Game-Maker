@@ -2177,7 +2177,7 @@ there.
   points at (named, "Treasure map · 1 line of words", and sent by reference, so it's marked · out and gets ↻ Send
   again after an edit; the same card already out to exactly those players for as long is refused, pointing at Out now).
   In the editor, a button's own card's Edit card… has **📱 On their phone** in its head (off at first, as in 🤫 Cards):
-  the card as a phone gets it, beside the slide editor (in one window mid-show Edit card… is off, so it never shows). At most 8 are out at once (the room counts a partner card once per part). Its box scrolls in the room over the tools row with Lasts and 📤 Send (a full-size button)
+  the card as a phone gets it, beside the slide editor or above its inspector as in 🤫 Cards (in one window mid-show Edit card… is off, so it never shows). At most 8 are out at once (the room counts a partner card once per part). Its box scrolls in the room over the tools row with Lasts and 📤 Send (a full-size button)
   pinned at its foot, in sight as it opens; while more of the box is out of sight, the edge just above them fades
   (`data-more`, scrollmore.ts). What was sent shows just above them, and a box given the keys is scrolled clear of them. A 🪟 card window shows one player's cards, for a player with no phone. A player taken out
   keeps their place on the cards (a ↻ Send again meanwhile too), left out of the list while they're out; once they're back (Ctrl+Z, ↩ Restore)

@@ -16,7 +16,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- A 🤫 Send a card button's own card shows 📱 On their phone in its Edit card… window, as the 🤫 Cards do: the card exactly as a player's phone gets it, beside the slide. It's off until you press it, and in single-window mode Edit card… stays off as before, so it never shows on stream (2906e46d, 1592d879).
+- A 🤫 Send a card button's own card shows 📱 On their phone in its Edit card… window, as the 🤫 Cards do: the card exactly as a player's phone gets it, beside the slide (above its inspector in a smaller window, so the slide keeps its size). It's off until you press it, and in single-window mode Edit card… stays off as before, so it never shows on stream (2906e46d, 1592d879).
+
+### Fixed
+
+- In a narrow window (under 900px), a slide's Edit window (a pop-up slide, an object's dialogue, a board zone's slide, a card button's Edit card…) scrolls, so the bottom of its inspector can be reached instead of being cut off (1592d879).
 
 ## 2026-12-05
 

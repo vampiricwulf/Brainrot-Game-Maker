@@ -889,7 +889,7 @@ One Changed line says so.
 - **K3 (the owner said yes, 2026-12-05)**: the own card's Edit card… gets the 📱 On their phone preview
   (`PhoneCardPreview.svelte`), which stays shut when masked: Edit card… is off there, so its window never opens. Built
   in `SlideModal.svelte`'s head (its `phone` prop, the card's only), off at first as in 🤫 Cards, beside the slide
-  editor as a 🎭 deal part's card window has it.
+  editor in a wide window, else above its inspector, as in 🤫 Cards (the same 1080px rule as `SavedCardEditor.svelte`).
 
 ### K.6 Keys
 
