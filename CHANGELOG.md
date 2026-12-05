@@ -20,7 +20,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- RPG rounds: which screens are on the viewers' map is now kept with everything else you've shown or hidden, and the host's minimap and ⤢ Full map shade screens as the viewers' map has them (on a map shown whole, a screen nobody has visited yet is shaded as on the map, not as unknown). An older version of the app resuming an RPG show saved by this one forgets which screens viewers' map showed that nobody has visited yet: they come back unknown.
+- RPG rounds: which screens are on the viewers' map is now kept with everything else you've shown or hidden, and the host's minimap and ⤢ Full map shade screens as the viewers' map has them (on a map shown whole, a screen nobody has visited yet is shaded as on the map, not as unknown). An older version of the app resuming an RPG show saved by this one forgets which screens viewers' map showed that nobody has visited yet: they come back unknown (9a63fba4).
 
 ### Fixed
 
