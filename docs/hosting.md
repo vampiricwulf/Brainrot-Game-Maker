@@ -127,11 +127,20 @@ The panel keeps the same layout in every round:
    up. With ⚖ Rules › Countdown's **Start the countdown when a question shows** ticked, a clue, the tiebreaker and a
    question pop-up start theirs as they show (their own seconds, else the game's); the Final always starts its own,
    and a partner clue starts it on 📤 Send and start.
+
+   Under it, **Playing now** has a row for every long sound viewers hear, named by what it is, never by its file: the
+   slide's clips ("Video", "Sound", "Video 1"…, with their full controls), **🎵 Intro music** and **🎵 Think music**
+   (when they're a file of the game's), **🔊 Sound** (a button's sound 8 seconds long or more) and an RPG round's
+   **🎵 Screen music** / **🎵 Map music**. A game sound's or the music's row has ⏸, volume and ■: ■ ends a sound, and
+   silences the music until the party goes where another track plays. Short sounds (right, wrong, the buzz, dice, the
+   wheel's ticks) get no row. `Space`, `←` `→`, `M` and `Y` reach only the slide's clips, never these rows.
 2. **Score chips** for each player.
 3. **The action row** for this moment, with the **blue button** at its right.
 4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Cards, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the
-   🏦 chip (the game's tokens), with the round
-   navigation (◀ Previous round, the round list, Next: <round> ▶) on the right. Leaving a round early asks
+   🏦 chip (the game's tokens), and **🔇 Stop sounds** (`Shift+M`) whenever something in Playing now is playing: it
+   stops everything viewers hear, the slide's video and sound too (paused where they are), every game sound, and the
+   RPG music (silent until its track changes). `M` still only mutes the slide's media. The round
+   navigation (◀ Previous round, the round list, Next: <round> ▶) is on the right. Leaving a round early asks
    first. In the round list, `↓` and `↑` only move it (or type a round's first letter); `Enter` asks to go there.
 5. **A fixed bar**: ↶ Undo, ↷ Redo, 📜 Log (shown pressed while it's open; with an audience window it opens beside
    your stage preview, so the panel keeps its width), 👥 Players, ⚖ Rules, ⬛ Be right back, ⛶ Stage only, 🔊 Sound, 📺 Audience,
@@ -695,6 +704,9 @@ names (**🛒 Shop…** is on the tools row).
   `Alt`+arrows. The minimap expands to the full map
   (`J`), where you can jump the party anywhere.
 - **The map on stream** (`V`) shows only what viewers know.
+- **The music** (a screen's track, else its map's) has a row in Playing now, **🎵 Screen music** or **🎵 Map music**:
+  ⏸ pauses it, its slider turns it down, ■ silences it until the party goes where another track plays. What you set
+  stays when the audience window is closed and opened again, and a paused track stays paused after ⬛ Be right back.
 - **Split and regroup** parties (`G` regroups everyone here).
 - **Player cards** (`I`, or 👥 by a name: in 👥 Players, under each row) show tokens and stats. In one window a 🔒
   token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it

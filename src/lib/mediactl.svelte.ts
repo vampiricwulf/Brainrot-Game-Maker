@@ -148,6 +148,36 @@ export const gameSound = (s: Pick<MediaState, 'kind'>): boolean => s.kind === 'c
  */
 export const keepsPlace = (s: MediaState): boolean => s.kind !== 'external' && !gameSound(s) && s.duration > 0 && !s.waiting;
 
+/**
+ * Playing now's rows that 🔇 Stop sounds (Shift+M) reaches, and that make it show (MERGES-2 §P.2): every row but a silent
+ * loop (a GIF turned video: stopping it would freeze the picture), a file missing from this computer and one that failed.
+ * Those keep their rows.
+ */
+export function listed<T extends MediaState>(rows: [string, T][]): [string, T][] {
+  return rows.filter(([, s]) => !s.silent && !s.missing && !s.failed);
+}
+
+/**
+ * Something viewers hear is playing: a listed row not paused (a site's own player while it's showing: the app can't
+ * tell), or one waiting under ⬛ Be right back (`held`).
+ */
+export function sounding<T extends MediaState>(rows: [string, T][], held: (id: string, s: T) => boolean = () => false): boolean {
+  return listed(rows).some(([id, s]) => (s.kind === 'external' ? s.shown !== false : !s.paused) || held(id, s));
+}
+
+/**
+ * 🔇 Stop sounds (Shift+M): everything listed stops. A slide's media pauses (it stays on its slide, where it was), a
+ * site's own player is taken off the screen, a game sound ends (`send`: the commands, as the rows' own); the RPG music
+ * is silenced until its track changes (`silence`: Live.music, the host's to write, never a command).
+ */
+export function stopAll<T extends MediaState>(rows: [string, T][], send: (cmd: MediaCmd) => void, silence: () => void): void {
+  for (const [el, s] of listed(rows)) {
+    if (s.kind === 'music') silence();
+    // (A site's own player already taken off stays off.)
+    else if (s.kind !== 'external' || s.shown !== false) send({ el, op: s.kind === 'cue' || s.kind === 'external' ? 'stop' : 'pause' });
+  }
+}
+
 export function registerMedia(id: string, role: MediaRole, handle: MediaHandle, state: MediaState, start = 0): void {
   entries.set(id, { role, handle, start, scope });
   const k = kept.get(`${role}:${id}`);

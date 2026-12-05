@@ -6,13 +6,17 @@ import {
   handover,
   keepsPlace,
   keyTarget,
+  listed,
   localMedia,
   mediaScope,
   previewMediaScope,
   registerMedia,
   setMediaRole,
+  sounding,
+  stopAll,
   unregisterMedia,
   updateMedia,
+  type MediaCmd,
   type MediaHandle,
   type MediaState,
 } from './mediactl.svelte';
@@ -218,5 +222,62 @@ describe('Playing now’s rows of game sounds (a long cue, the RPG music)', () =
       keepsPlace(state({ kind: 'external', duration: 30 })),
       keepsPlace(state({ duration: 30, waiting: true })),
     ]).toEqual([false, false, false]);
+  });
+});
+
+describe('🔇 Stop sounds (Shift+M): everything listed in Playing now', () => {
+  const rows = (...s: Partial<MediaState>[]): [string, MediaState][] => s.map((x, i) => [`e${i}`, state(x)]);
+
+  it('lists every row but a silent loop (a GIF: stopping it would freeze it), a missing file and a failed one', () => {
+    const all = rows(
+      { kind: 'video' },
+      { silent: true },
+      { missing: true, failed: true },
+      { failed: true },
+      { kind: 'cue' },
+      { kind: 'music' },
+      { kind: 'external' },
+    );
+    expect(listed(all).map(([id]) => id)).toEqual(['e0', 'e4', 'e5', 'e6']);
+  });
+
+  it('shows while a listed row plays (a site’s own player while it shows), or one waits under ⬛', () => {
+    expect(sounding(rows({ paused: true }, { silent: true }))).toBe(false);
+    expect(sounding(rows({ paused: true }, { kind: 'cue' }))).toBe(true);
+    expect(sounding(rows({ paused: true, kind: 'music' }))).toBe(false);
+    expect(sounding(rows({ kind: 'external', paused: true, shown: true }))).toBe(true);
+    expect(sounding(rows({ kind: 'external', paused: true, shown: false }))).toBe(false);
+    // (A playing GIF, or a failed clip, never.)
+    expect(sounding(rows({ silent: true }, { failed: true }))).toBe(false);
+    expect(sounding(rows({ paused: true, kind: 'cue' }), () => true)).toBe(true);
+  });
+
+  it('pauses a slide’s media, takes a site’s own player off, ends a game sound and silences the RPG music', () => {
+    const sent: MediaCmd[] = [];
+    let silenced = 0;
+    const all = rows(
+      { kind: 'video' },
+      { kind: 'audio', paused: true },
+      { kind: 'youtube' },
+      { kind: 'external' },
+      { kind: 'external', shown: false },
+      { kind: 'cue' },
+      { kind: 'music' },
+      { kind: 'video', silent: true },
+      { kind: 'audio', missing: true, failed: true },
+    );
+    stopAll(
+      all,
+      (c) => sent.push(c),
+      () => silenced++,
+    );
+    expect(sent).toEqual([
+      { el: 'e0', op: 'pause' },
+      { el: 'e1', op: 'pause' },
+      { el: 'e2', op: 'pause' },
+      { el: 'e3', op: 'stop' },
+      { el: 'e5', op: 'stop' },
+    ]);
+    expect(silenced).toBe(1);
   });
 });

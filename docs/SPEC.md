@@ -2186,6 +2186,25 @@ there.
 - Keyboard: `Space` play/pause, `←/→` seek ±5 s, `M` mute.
 - On the stage, clicking a video or a sound's speaker icon plays or pauses it (in dual mode, in the audience window)
   instead of revealing the answer. The host sees ⏸ on a playing sound's icon; the audience sees the plain icon.
+- **Playing now** (`MediaControls.svelte`, under the status line, `aria-label="Playing now"`; MERGES-2-SPEC Area P):
+  every long sound viewers hear has a row, named by role, never by file nor by what set it off. A **long** sound is
+  (1) the slide's media, every row as above; (2) the round intro's and the Final's think music when it's a file of the
+  game's (`SoundCue.role` `'intro'` / `'think'`: 🎵 Intro music, 🎵 Think music), from the moment it starts; (3) an RPG
+  round's music while a track plays (🎵 Screen music, 🎵 Map music); (4) any other game cue with a file (a 🔊 Play a
+  sound action, a cue key a button plays, a sting given a long file: `'sound'`, 🔊 Sound, numbered when two) once its
+  length is known to be `LONG_SOUND_S` (8) seconds or more, or unknown or endless (live.ts `isLong`). Built-in sounds
+  and the short cues (right, wrong, buzz, coin, the Daily Double sting, time's up, wheel ticks, dice, board steps,
+  blips) never. A game sound's row (`MediaState.kind` `'cue'`, registered by `cueRow` where the cue plays) and the
+  music's (`'music'`, `MusicPlayer.svelte`) have ⏸/▶, volume and ■ only; never a key's target (`keyTarget`), never
+  kept or put back (`keepsPlace`), and they hold themselves under ⬛. ■ ends a cue (it leaves the list); the music's
+  ⏸, volume and ■ are the host's, kept in `Live.music` (`setMusic` alone writes it, on the host): ■ silences that track
+  (`off`, its media id) until another one plays (`musicTrack`), and a new round forgets it all. Only the window that
+  plays the game's sound registers (one window, or the audience window, reporting back); the mirror never does.
+- **🔇 Stop sounds** (the tools row; `Shift+M`) shows whenever a **listed** row is playing, or waits under ⬛ (listed:
+  every row but a silent loop, a missing file and a failed one, which keep their rows; `listed`, `sounding`). It stops
+  everything listed (`stopAll`): `live.sound = null` (every cue, short ones too), the slide's media paused where it is,
+  a site's own player taken off the screen, the RPG music silenced until its track changes. `M` still mutes only the
+  slide's media. In a fold for media rows (`mediaFold`) 🔇 doesn't keep the tools row out.
 
 ### 6.8 Host keyboard shortcuts
 The full list, by round, is the keys window, **❔ Help** (`src/play/KeysHelp.svelte`; the lists are `src/play/hostkeys.ts`
@@ -2217,6 +2236,7 @@ moves something adds its line there. The main keys:
 | `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId. `HostState.cover`, to a room that lists `'results'`: the card's words, in every phase, which phones show paused; a room from before gets `held` alone and its phones say "Paused") |
 | `Q` | 👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; an RPG screen's hidden objects) |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
+| `Shift+M` | 🔇 Stop sounds: everything viewers hear (§6.7, Playing now): the slide's media paused, game sounds ended, the RPG music silenced until its track changes. `M` mutes the slide's media only |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` 📊 Standings on screen | Tools |
 | `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does) |
 | `P`, then `1`–`9` | Player N is up: the current picker, or in a board game their turn |
@@ -2387,7 +2407,8 @@ thumbnail.png      # board preview
 There is no built-in SFX library in v1, but audio can be attached anywhere:
 - Slide audio elements (question/answer).
 - Optional game-level hooks: board-open music, Daily Double sting, time's-up, Final think music, and winner music.
-  Each hook is an optional user file and plays in the audience window.
+  Each hook is an optional user file and plays in the audience window. A long one (the round intro's or think music, a
+  button's sound of 8 s or more) has a row in the host panel's Playing now (§6.7), and 🔇 Stop sounds stops it.
 
 ---
 

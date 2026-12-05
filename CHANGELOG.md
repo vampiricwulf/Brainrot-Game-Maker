@@ -20,6 +20,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The round intro's music, the Final's think music and a button's long sound (8 seconds or more) each get a row under the status line, named by what they are, with ⏸, volume and ■, so you can see they're still playing and stop or lower just that one.
 - In an RPG round the map's or screen's music has a row too: pause it, turn it down, or ■ silence it until the next track.
 
+### Changed
+
+- 🔇 Stop sounds shows whenever something viewers hear is playing, and it (and Shift+M) now stops everything: the slide's video and sound too, a button's sound and the RPG music. M still mutes the slide's media.
+
 ### Fixed
 
 - During the show, a change in ⚖ Rules (this round's or every round's), in its 📺 On stream part, or to a buzzer setting (new players from their phone, players picking their color, when the buzzers open), and 👥 Players' Raise Most players, is now one step in the 📜 Log, in plain words ("⚖ Allow negative scores: off"). A typed one, such as Points symbol, is one step once it's in, and closing the window with `Esc` straight after typing keeps it. `Ctrl+Z` on the game screen takes that change back, where before it skipped it and took back the score before it. `Ctrl+Shift+Z` brings it back, and the game in the editor follows both. Reduce motion on stream is a setting of this computer, not of the game, so it isn't a step: if you change it, the next `Ctrl+Z` tells you so instead of quietly undoing something older (f10f1d1d, 7b7e3cab, ae37bc63).

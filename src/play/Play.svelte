@@ -416,7 +416,7 @@
     pushState,
   } from '../lib/sync.svelte';
   import { mediaUsage, slideMediaIds } from '../lib/usage';
-  import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia } from '../lib/mediactl.svelte';
+  import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, sounding, stopAll as stopListed } from '../lib/mediactl.svelte';
   import { registerGameFonts } from '../lib/fonts';
   import { inTauri, popupBlocked, toggleFullscreen } from '../lib/platform';
   import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
@@ -1550,7 +1550,7 @@
    * sounds either. (Not the built-in sound: it's short, and ends by itself.)
    */
   let introNonce = $state<string | undefined>();
-  /** A cue whose music may go on a while: it stops whatever is still playing, and 🔇 Stop sounds shows meanwhile. */
+  /** A cue whose music may go on a while: it stops whatever is still playing (its row in Playing now says it's on). */
   function longCue(key: 'roundIntro' | 'finalThink'): void {
     playCue(app.live, game, key, true, key === 'roundIntro' ? 'intro' : 'think');
     const s = app.live.sound;
@@ -1560,10 +1560,30 @@
   function introCue(): void {
     longCue('roundIntro');
   }
-  /** 🔇 Stop sounds (Shift+M): every game sound playing on stream stops (a round intro that goes on, say). */
-  function stopSounds(): void {
+  /** The game's sound cues stop (the Final's answer going up stops its think music): not a slide's media. */
+  function stopCues(): void {
     app.live.sound = null;
     introNonce = undefined;
+  }
+  /** Playing now's rows (MediaControls'): the window whose media viewers hear. */
+  const nowRows = $derived(dual ? Object.entries(remoteMedia) : Object.entries(localMedia).filter(([, s]) => s.role !== 'mirror'));
+  /**
+   * Something viewers hear is playing (MERGES-2 §P.5): a listed row of Playing now, or one waiting under ⬛ Be right back
+   * (a game sound waits by itself; a slide's media the cover paused). Then 🔇 Stop sounds shows.
+   */
+  const soundOn = $derived(sounding(nowRows, (id, s) => !!app.live.cover && (gameSound(s) || !!coverHeld?.media.includes(id))));
+  /**
+   * 🔇 Stop sounds (Shift+M): everything viewers hear stops. Every game cue (short ones with no row too), a slide's
+   * media (paused where it is; a site's own player taken off), and the RPG music, silent until its track changes.
+   */
+  function stopSounds(): void {
+    stopCues();
+    stopListed(nowRows, mediaCommand, () => {
+      const track = musicAt(game, session)?.media;
+      if (track) setMusic(app.live, { off: track });
+    });
+    // (Under the cover: what it paused stays paused after it.)
+    if (coverHeld) coverHeld.media = [];
   }
 
   function reasonNow(): string {
@@ -4257,7 +4277,7 @@
       // (The think music stops the Final's intro, if it's still going.)
       longCue('finalThink');
     }
-    if (session.phase === 'final' && session.finalStep === 'answer') stopSounds();
+    if (session.phase === 'final' && session.finalStep === 'answer') stopCues();
     // The reveals start on the first player: Enter waits a moment before it judges them (N, then Enter at once, only
     // says so).
     if (session.phase === 'final' && session.finalStep === 'reveal') finalShownAt = Date.now();
@@ -4465,7 +4485,7 @@
           app.live.timer = null;
           startTimer(app.live, currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30);
           longCue('finalThink');
-        } else if (session.finalStep === 'answer') stopSounds();
+        } else if (session.finalStep === 'answer') stopCues();
       }
       return t;
     };
@@ -6815,7 +6835,7 @@
         break;
       }
       case 'm': {
-        // Shift+M: 🔇 Stop sounds (the game's own sounds, not the slide's media).
+        // Shift+M: 🔇 Stop sounds (everything viewers hear: the slide's media too, the game's sounds, the RPG music).
         if (e.shiftKey) {
           stopSounds();
           break;
@@ -7839,7 +7859,7 @@
             own={shopOwn}
             onasktoken={askToken}
             onrolloff={rolloff}
-            onstopsounds={introNonce && app.live.sound ? stopSounds : undefined}
+            onstopsounds={soundOn ? stopSounds : undefined}
             oncardtakeback={cardTakeBack}
             onpartnertakeback={partnerTakeBack}
             ondealgone={dealGone}

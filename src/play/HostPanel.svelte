@@ -3320,11 +3320,12 @@
   .panel.foldtools:has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .stop, .cardsout, .winwarn))) .toolsfold {
     display: none;
   }
-  /* The same for a slide's clips whose rows would push the fixed bar out of sight (see mediaFold). */
-  .panel.mediafold > .toolsrow:not(:has(:global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .stop, .cardsout, .winwarn)))) {
+  /* The same for a slide's clips whose rows would push the fixed bar out of sight (see mediaFold). (Not kept out by
+     🔇 Stop sounds: it's there whenever they play, and their rows have ■ and Shift+M stops them all.) */
+  .panel.mediafold > .toolsrow:not(:has(:global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn)))) {
     display: none;
   }
-  .panel.mediafold:has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .stop, .cardsout, .winwarn))) .toolsfold {
+  .panel.mediafold:has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn))) .toolsfold {
     display: none;
   }
   /* Under the stage, with 🔇 Stop sounds, cards out or a 🎭 deal's state in the tools row (they come and go on the

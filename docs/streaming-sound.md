@@ -4,6 +4,10 @@
 
 With an audience window open, the game's sound plays from the **audience window**, so that's the window to share.
 
+During the game, the host panel's **Playing now** rows (under the status line) list every long sound viewers hear: the
+slide's clips, the round intro's or think music, a button's long sound and an RPG round's music, each with ⏸, volume
+and ■. **🔇 Stop sounds** (`Shift+M`) stops all of it at once.
+
 To check it, open **🔊 Test the sound…** in ✅ Before you start (or **🔊 Sound** in the host panel during the game). The
 window, **🔊 Sound**, has:
 

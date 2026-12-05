@@ -1,7 +1,9 @@
 // @ts-check
 // Streaming the sound: the 🔊 Sound window, Test sound in single and dual mode, blocked sounds reported to the
 // host (an RPG round's music too, which starts on the click), the Game audio output picker, and the desktop app's
-// settings (with a stand-in for its native side).
+// settings (with a stand-in for its native side). Playing now (MERGES-2 Area P): a button's long sound and the RPG
+// music get rows (⏸, volume, ■; the music's kept across the audience window reopening), and 🔇 Stop sounds / Shift+M
+// stop everything viewers hear, a slide's own clip too.
 // Headless Chromium has no speakers, and it's launched with autoplay allowed (as after a click in each
 // window), so a blocking browser and fake speakers are simulated with init scripts where a check needs them.
 import { createServer } from 'node:http';
@@ -179,6 +181,108 @@ function rpgSoundGame({ actions = [], media = [], music, screenMusic }) {
     ],
   };
 }
+/** A text box and a slide with it, for classicGame. */
+const textEl = (id, t) => ({
+  id,
+  kind: 'text',
+  text: t,
+  x: 160,
+  y: 340,
+  w: 1600,
+  h: 400,
+  rotation: 0,
+  opacity: 1,
+  zIndex: 1,
+  font: 'Arial',
+  size: 72,
+  weight: 700,
+  italic: false,
+  underline: false,
+  uppercase: false,
+  color: '#fff',
+  align: 'center',
+  vAlign: 'middle',
+  lineHeight: 1.2,
+  letterSpacing: 0,
+  autoFit: true,
+});
+const textSlide = (id, t, more = []) => ({ background: { color: '#0a1a6b' }, elements: [textEl(id, t), ...more] });
+/** A slide's sound (`media`), its speaker icon showing; `autoplay`: it plays by itself when its slide shows. */
+const soundEl = (media, autoplay) => ({
+  id: `snd_${media}`,
+  kind: 'audio',
+  media,
+  visible: true,
+  x: 860,
+  y: 800,
+  w: 200,
+  h: 200,
+  rotation: 0,
+  opacity: 1,
+  zIndex: 2,
+  autoplay,
+  loop: false,
+  muted: false,
+  volume: 1,
+});
+/**
+ * A board round (Jeopardy!, one category of two clues) then Final Jeopardy!, with title cards; `finalQuestion`: more
+ * elements on the Final's question slide; `media` and `audio` (🔊 Sounds' files) the game's.
+ * @param {{ media?: object[], audio?: object, finalQuestion?: object[] }} opts
+ */
+function classicGame({ media = [], audio = {}, finalQuestion = [] }) {
+  const clue = (id, q) => ({ id, value: null, type: 'standard', questionSlide: textSlide(`${id}q`, q), answerSlide: textSlide(`${id}a`, `${q}?`) });
+  return {
+    id: 'g_classic_sound',
+    version: 2,
+    title: 'Classic sound',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: false,
+      roundIntro: { titleCard: true, tileFill: false, categoryReveal: 'off' },
+      maxPlayers: 8,
+    },
+    players: [
+      { id: 'p1', name: 'Player 1', color: '#e6194b' },
+      { id: 'p2', name: 'Player 2', color: '#3cb44b' },
+    ],
+    rounds: [
+      {
+        id: 'r_board',
+        name: 'Jeopardy!',
+        mode: 'board',
+        values: [200, 400],
+        dailyDoubleCount: 0,
+        categories: [{ id: 'cat0', title: 'Memes', clues: [clue('c1', 'First'), clue('c2', 'Second')] }],
+      },
+      {
+        id: 'r_final',
+        name: 'Final Jeopardy!',
+        mode: 'final',
+        category: 'Internet History',
+        questionSlide: textSlide('fq', 'The first video', finalQuestion),
+        answerSlide: textSlide('fa', 'Me at the zoo'),
+        timerSeconds: 30,
+        allowNonPositive: true,
+      },
+    ],
+    media,
+    audio,
+    wheels: [],
+    dice: [],
+    theme: {},
+    statFields: [],
+    items: [],
+  };
+}
+/** In the page: an <audio> `secs` long is playing (`[secs, true]`), or none is (`[secs, false]`). For waitForFunction. */
+const lengthPlaying = ([secs, on]) => [...document.querySelectorAll('audio')].some((a) => Math.abs(a.duration - secs) < 0.5 && !a.paused && !a.ended) === on;
 /** A game's audio file, for rpgSoundGame's `media`. */
 const audioRef = (id, name, buffer) => ({ id, name, mime: 'audio/wav', size: buffer.length, kind: 'audio' });
 /** The host panel's Playing now rows, and one of them by name. */
@@ -1079,21 +1183,23 @@ try {
     await context.close();
   }
 
-  // ---------- 6b. The Final's think music: 🔇 Stop sounds is there while it plays (over the question's own clip, say) ----------
+  // ---------- 6b. The Final's think music over the question's own clip: 🔇 Stop sounds stops both ----------
   {
     const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     const page = watch(await context.newPage(), 'think music');
+    // The think music is 30 s long, the question's own sound (it plays by itself) 20 s.
+    const files = { m_think: wav(30), m_clip: wav(20) };
+    const game = classicGame({
+      media: [audioRef('m_think', 'think.wav', files.m_think), audioRef('m_clip', 'clip.wav', files.m_clip)],
+      audio: { finalThink: 'm_think' },
+      finalQuestion: [soundEl('m_clip', true)],
+    });
+    const pack = resultsPath('audio-think-clip.brainrot');
+    writeFileSync(pack, await packGame(game, files));
     await page.goto(fileUrl);
-    await addClassicRounds(page);
-    await page.getByRole('button', { name: '🔊 Sounds' }).click();
-    await page
-      .locator('.sound', { hasText: 'Final round think music' })
-      .getByRole('button', { name: /^Choose file for/ })
-      .click();
-    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '⬆ Upload sound file…' }).click()]);
-    await fc.setFiles({ name: 'think.wav', mimeType: 'audio/wav', buffer: wav(30) });
-    await page.getByText('🔊 think.wav').waitFor();
-    await playWithPlayers(page, 2);
+    await openGameFile(page, pack);
+    await page.getByText(/^Opened “/).waitFor();
+    await page.getByRole('button', { name: '▶ Play' }).click();
     await page.getByRole('button', { name: 'Start game ▶' }).click();
     await page.getByRole('button', { name: 'Skip intro' }).click();
     await page.waitForTimeout(450); // the round buttons ignore clicks right after they appear
@@ -1106,17 +1212,20 @@ try {
     for (let i = 0; i < (await wagers.count()); i++) await wagers.nth(i).fill('0');
     await page.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.startsWith('Show question ▶'));
     await mainButton(page).click();
-    await page.waitForFunction(introPlaying, true);
+    await page.waitForFunction(lengthPlaying, [30, true]);
+    await page.waitForFunction(lengthPlaying, [20, true]);
+    await playingRow(page, '🎵 Think music').waitFor();
     const stop = page.getByRole('button', { name: '🔇 Stop sounds' });
     const shown = await stop.waitFor({ timeout: 5000 }).then(
       () => true,
       () => false,
     );
-    assert(shown, 'the Final’s question: 🔇 Stop sounds is there while its think music plays');
+    assert(shown, 'the Final’s question: 🔇 Stop sounds is there while its think music plays (a “🎵 Think music” row too)');
     await stop.click();
-    await page.waitForFunction(introPlaying, false);
+    await page.waitForFunction(lengthPlaying, [30, false]);
+    await page.waitForFunction(lengthPlaying, [20, false]);
     await stop.waitFor({ state: 'detached' });
-    assert(true, 'and it stops the think music, then goes away');
+    assert(true, 'and it stops the think music and pauses the question’s own clip too, then goes away');
     await context.close();
   }
 
@@ -1442,6 +1551,51 @@ try {
     await playingIn(aud, 20);
     await playingRow(page, '🎵 Map music').waitFor();
     assert(true, 'the party on a screen with another track (the map’s): it plays as usual, with a “🎵 Map music” row');
+    // Shift+M (🔇 Stop sounds) silences it too.
+    await off();
+    await page.keyboard.press('Shift+M');
+    await playingIn(aud, 20, false);
+    await playingRow(page, '🎵 Map music').waitFor({ state: 'detached' });
+    assert(true, 'Shift+M silences the RPG music (until its track changes)');
+    await context.close();
+  }
+
+  // ---------- 12. Shift+M stops everything viewers hear: a slide's own clip (paused) and the round intro's music ----------
+  // (A slides round: no tile to stop the intro, so it plays on under the slide's own sound. M still mutes the clip.)
+  {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const page = watch(await context.newPage(), 'stop everything');
+    const files = { m_intro: wav(30), m_clip: wav(20) };
+    const game = {
+      ...classicGame({
+        media: [audioRef('m_intro', 'intro.wav', files.m_intro), audioRef('m_clip', 'clip.wav', files.m_clip)],
+        audio: { roundIntro: 'm_intro' },
+      }),
+      rounds: [{ id: 'r_show', name: 'Show', mode: 'slides', questionSlide: textSlide('sq', 'Listen', [soundEl('m_clip', true)]) }],
+    };
+    const pack = resultsPath('audio-stop-everything.brainrot');
+    writeFileSync(pack, await packGame(game, files));
+    await page.goto(fileUrl);
+    await openGameFile(page, pack);
+    await page.getByText(/^Opened “/).waitFor();
+    await page.getByRole('button', { name: '▶ Play' }).click();
+    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    await page.waitForFunction(lengthPlaying, [30, true]);
+    await playingRow(page, '🎵 Intro music').waitFor();
+    await page.waitForTimeout(450);
+    await mainButton(page).click();
+    await page.waitForFunction(lengthPlaying, [20, true]);
+    assert(await page.evaluate(lengthPlaying, [30, true]), 'the round intro’s music plays on under the slide’s own sound');
+    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur());
+    await page.keyboard.press('Shift+M');
+    await page.waitForFunction(lengthPlaying, [30, false]);
+    await page.waitForFunction(lengthPlaying, [20, false]);
+    await page.getByRole('button', { name: '🔇 Stop sounds' }).waitFor({ state: 'detached' });
+    await playingRow(page, '🎵 Intro music').waitFor({ state: 'detached' });
+    assert(true, 'Shift+M stops the intro’s music and pauses the slide’s own sound (its row stays, paused), and 🔇 Stop sounds goes');
+    await page.keyboard.press('m');
+    await page.waitForFunction(() => [...document.querySelectorAll('audio')].some((a) => Math.abs(a.duration - 20) < 0.5 && a.muted));
+    assert(true, 'M still mutes the slide’s sound');
     await context.close();
   }
 
