@@ -277,8 +277,11 @@ try {
     await host.keyboard.press('i');
     const teamsWin = host.getByRole('dialog', { name: 'Teams' });
     await teamsWin.getByLabel(`Move ${name} to another team`).selectOption({ label: team });
+    // Moving someone rebuilds their row under the new team, so the keys may already be on the window (one Esc closes
+    // it) rather than on the select (Esc leaves it, a second closes the window). A second Esc with the window shut would
+    // close the clue.
     await host.keyboard.press('Escape');
-    await host.keyboard.press('Escape');
+    if (await teamsWin.isVisible()) await host.keyboard.press('Escape');
     await teamsWin.waitFor({ state: 'detached' });
   };
 
