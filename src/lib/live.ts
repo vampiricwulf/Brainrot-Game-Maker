@@ -70,7 +70,15 @@ export interface SoundCue {
   volume?: number;
   /** The built-in sound to play instead in a window that doesn't have `media` loaded (a cue's chosen file). */
   fallback?: string;
+  /**
+   * What its row in the host panel's Playing now is called (spec MERGES-2 §P.2): the round intro's music, the Final's
+   * think music, or a button's sound. Short cues have none.
+   */
+  role?: SoundRole;
 }
+
+/** A cue's row in Playing now: 🎵 Intro music, 🎵 Think music, 🔊 Sound. */
+export type SoundRole = 'intro' | 'think' | 'sound';
 
 /**
  * Full-screen tool overlay (spec §5.6/§6.6). Results are decided when the host acts; both windows animate
@@ -420,7 +428,7 @@ export function blip(live: Live, key: CueKey): void {
   live.blip = { key, nonce: newId(), at: Date.now() };
 }
 
-export function playSound(live: Live, media: string | undefined, cut = false, volume = 1, fallback?: string): void {
+export function playSound(live: Live, media: string | undefined, cut = false, volume = 1, fallback?: string, role?: SoundRole): void {
   live.sound = media
     ? {
         media,
@@ -429,8 +437,22 @@ export function playSound(live: Live, media: string | undefined, cut = false, vo
         ...(cut ? { cut } : {}),
         ...(volume < 1 ? { volume } : {}),
         ...(fallback && fallback !== media ? { fallback } : {}),
+        ...(role ? { role } : {}),
       }
     : null;
+}
+
+/** A game cue's file this long or longer (seconds) gets a row in Playing now (the intro's and think music always do). */
+export const LONG_SOUND_S = 8;
+
+/**
+ * A cue playing a file of the game's (never a built-in sound) gets a row in Playing now: the round intro's and the
+ * Final's think music from the start, any other once its length is known to be LONG_SOUND_S or more, or unknown or
+ * endless (a stream: `Infinity`, or `NaN` once its metadata is in).
+ */
+export function isLong(cue: Pick<SoundCue, 'role'>, duration: number): boolean {
+  if (cue.role === 'intro' || cue.role === 'think') return true;
+  return !Number.isFinite(duration) || duration >= LONG_SOUND_S;
 }
 
 /** At most this many cues play at once (the oldest stops for a new one). */

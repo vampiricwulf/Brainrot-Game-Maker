@@ -3,9 +3,12 @@ import {
   addTime,
   codeOnCover,
   clockText,
+  isLong,
+  LONG_SOUND_S,
   leftText,
   clockWords,
   newLive,
+  playSound,
   soonLeft,
   SOON_NOW_MS,
   startTimer,
@@ -197,5 +200,29 @@ describe('codeOnCover', () => {
       'new',
       'new',
     ]);
+  });
+});
+
+describe('Playing now: which game sounds are long', () => {
+  it('a button’s sound once its length is known to be 8 s or more, or unknown or endless (a stream)', () => {
+    expect(LONG_SOUND_S).toBe(8);
+    expect(isLong({ role: 'sound' }, 8)).toBe(true);
+    expect(isLong({ role: 'sound' }, 7.9)).toBe(false);
+    expect(isLong({}, 2)).toBe(false);
+    expect(isLong({ role: 'sound' }, Infinity)).toBe(true);
+    expect(isLong({}, NaN)).toBe(true);
+  });
+
+  it('the round intro’s and the Final’s think music always (they may go on a while)', () => {
+    expect(isLong({ role: 'intro' }, 1)).toBe(true);
+    expect(isLong({ role: 'think' }, 3)).toBe(true);
+  });
+
+  it('playSound keeps what its row is called (a short cue has none)', () => {
+    const live = newLive();
+    playSound(live, 'm_intro', true, 0.5, 'builtin:roundIntro', 'intro');
+    expect(live.sound).toMatchObject({ media: 'm_intro', cut: true, volume: 0.5, fallback: 'builtin:roundIntro', role: 'intro' });
+    playSound(live, 'builtin:right');
+    expect(live.sound && 'role' in live.sound).toBe(false);
   });
 });

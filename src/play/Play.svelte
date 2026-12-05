@@ -414,7 +414,7 @@
     pushState,
   } from '../lib/sync.svelte';
   import { mediaUsage, slideMediaIds } from '../lib/usage';
-  import { keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia } from '../lib/mediactl.svelte';
+  import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia } from '../lib/mediactl.svelte';
   import { registerGameFonts } from '../lib/fonts';
   import { inTauri, popupBlocked, toggleFullscreen } from '../lib/platform';
   import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
@@ -1207,8 +1207,9 @@
         const t = app.live.timer;
         const running = t && !t.expired && t.startedAt !== null ? t : null;
         if (running) toggleTimer(app.live);
+        // (Not a game sound's or the RPG music's row: those wait under the cover by themselves, holdWhile and coverUp.)
         const media = Object.entries(dual ? remoteMedia : localMedia)
-          .filter(([, m]) => !m.paused && (dual || (m as { role?: string }).role !== 'mirror'))
+          .filter(([, m]) => !m.paused && !gameSound(m) && (dual || (m as { role?: string }).role !== 'mirror'))
           .map(([id]) => id);
         for (const id of media) hush(id);
         coverHeld = { timer: running, media };
@@ -1227,7 +1228,7 @@
     if (!app.live.cover) return;
     const map = dual ? remoteMedia : localMedia;
     const playing = Object.entries(map)
-      .filter(([, m]) => !m.paused && (dual || (m as { role?: string }).role !== 'mirror'))
+      .filter(([, m]) => !m.paused && !gameSound(m) && (dual || (m as { role?: string }).role !== 'mirror'))
       .map(([id]) => id);
     untrack(() => {
       if (!coverHeld) return;
@@ -1533,7 +1534,7 @@
   let introNonce = $state<string | undefined>();
   /** A cue whose music may go on a while: it stops whatever is still playing, and 🔇 Stop sounds shows meanwhile. */
   function longCue(key: 'roundIntro' | 'finalThink'): void {
-    playCue(app.live, game, key, true);
+    playCue(app.live, game, key, true, key === 'roundIntro' ? 'intro' : 'think');
     const s = app.live.sound;
     introNonce = s && !s.media.startsWith(BUILTIN) ? s.nonce : undefined;
   }

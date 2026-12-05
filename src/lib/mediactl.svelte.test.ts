@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyLocal,
   handover,
+  keepsPlace,
   keyTarget,
   localMedia,
   mediaScope,
@@ -185,5 +186,37 @@ describe('the row the host’s keys reach (Space, ← →, M, Y)', () => {
     expect(keyTarget(rows({ missing: true, failed: true }))).toBeUndefined();
     // (A link that failed is still reached: Y opens it.)
     expect(keyTarget(rows({ failed: true, openUrl: 'https://example.com/a.mp4' }, {}))?.[0]).toBe('e0');
+  });
+
+  it('never a game sound’s or the RPG music’s row (Playing now), alone or beside a silent loop', () => {
+    const rows = (...s: Partial<MediaState>[]): [string, MediaState][] => s.map((x, i) => [`e${i}`, state(x)]);
+    expect(keyTarget(rows({ kind: 'cue' }))).toBeUndefined();
+    expect(keyTarget(rows({ kind: 'music' }))).toBeUndefined();
+    expect(keyTarget(rows({ kind: 'cue' }, { kind: 'music' }, { silent: true }))?.[0]).toBe('e2');
+    expect(keyTarget(rows({ kind: 'cue' }, { kind: 'video' }))?.[0]).toBe('e1');
+  });
+});
+
+describe('Playing now’s rows of game sounds (a long cue, the RPG music)', () => {
+  it('are never kept where they were, nor put back in a window opened again', () => {
+    mediaScope('clue:0.0.0');
+    const h = fake();
+    registerMedia('cue:n1', 'single', h, state({ kind: 'cue', duration: 30, time: 12 }));
+    unregisterMedia('cue:n1');
+    registerMedia('cue:n1', 'single', h, state({ kind: 'cue', duration: 30 }));
+    updateMedia('cue:n1', { duration: 30 });
+    expect(h.calls).toEqual([]);
+    // (As the audience window opens: no handover for them.)
+    registerMedia('music', 'single', fake(), state({ kind: 'music', duration: 60, time: 5 }));
+    setMediaRole('music', 'mirror');
+    expect(handover.has('music')).toBe(false);
+    expect([keepsPlace(state({ kind: 'cue', duration: 30 })), keepsPlace(state({ kind: 'music', duration: 30 }))]).toEqual([false, false]);
+    // (A clip with a length still is; one not loaded, a site's own player, or one waiting for its entrance isn't.)
+    expect(keepsPlace(state({ kind: 'video', duration: 30 }))).toBe(true);
+    expect([
+      keepsPlace(state({ duration: 0 })),
+      keepsPlace(state({ kind: 'external', duration: 30 })),
+      keepsPlace(state({ duration: 30, waiting: true })),
+    ]).toEqual([false, false, false]);
   });
 });

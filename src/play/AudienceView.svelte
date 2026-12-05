@@ -77,7 +77,7 @@
   import AnsweringPlate from './AnsweringPlate.svelte';
   import QrCode from '../lib/QrCode.svelte';
   import CuePlayer from './CuePlayer.svelte';
-  import { soundUrl } from './cues';
+  import { cueRow, ownFile, soundUrl } from './cues';
   import { choiceStrip, JOIN_ROOM, PILL_BAND, QUESTION_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM, wallStrip } from './stagefit';
   import { questionText } from '../lib/buzz';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
@@ -1529,7 +1529,8 @@
     </div>
   {/if}
 
-  <!-- Game sound cues: played (and reported if the browser blocks it) where the sound belongs, never in the host's mirror. -->
+  <!-- Game sound cues: played (and reported if the browser blocks it) where the sound belongs, never in the host's mirror.
+       A long one has a row in the host panel's Playing now (cueRow). -->
   {#if role !== 'mirror'}
     {#each cues as c (c.nonce)}
       {@const url = failed.includes(c.nonce) ? soundUrl(c.fallback) : (soundUrl(c.media) ?? soundUrl(c.fallback))}
@@ -1538,6 +1539,7 @@
           use:loudness={c.volume ?? 1}
           use:autoPlay={url}
           use:holdWhile={!!live.cover}
+          use:cueRow={{ cue: c, role, file: ownFile(c, failed.includes(c.nonce)), done: cueDone }}
           onended={() => cueDone(c.nonce)}
           onerror={() => c.fallback && !failed.includes(c.nonce) && (failed = [...failed, c.nonce])}
         ></audio>

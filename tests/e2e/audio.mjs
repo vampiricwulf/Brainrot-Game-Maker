@@ -5,7 +5,7 @@
 // Headless Chromium has no speakers, and it's launched with autoplay allowed (as after a click in each
 // window), so a blocking browser and fake speakers are simulated with init scripts where a check needs them.
 import { createServer } from 'node:http';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
@@ -24,7 +24,9 @@ import {
   boardTilesIn,
   finalControlsIn,
   hostPanelIn,
+  packGame,
   playerRowsIn,
+  resultsPath,
   roundTabsIn,
   toastsIn,
 } from './helpers.mjs';
@@ -95,6 +97,93 @@ async function toPregame(page, url, { introSound = false, introSeconds = 2 } = {
   }
   await playWithPlayers(page, 2);
 }
+
+/**
+ * An RPG game (no round intro, no title card): one map of two screens, Field 0 and Field 1, with a Radio on Field 0
+ * whose card has `actions`; `music` on the map and `screenMusic` on Field 0 (media ids), and the game's `media`.
+ * @param {{ actions?: object[], media?: object[], music?: string, screenMusic?: string }} opts
+ */
+function rpgSoundGame({ actions = [], media = [], music, screenMusic }) {
+  const slide = (color, elements = []) => ({ background: { color }, elements });
+  const radio = {
+    id: 'el_radio',
+    name: 'Radio',
+    kind: 'shape',
+    shape: 'rect',
+    x: 900,
+    y: 300,
+    w: 200,
+    h: 200,
+    rotation: 0,
+    opacity: 1,
+    zIndex: 1,
+    fill: '#aa5500',
+    stroke: '#000',
+    strokeWidth: 0,
+    radius: 0,
+    role: { class: 'npc', actions },
+  };
+  return {
+    id: 'g_playing_now',
+    version: 2,
+    title: 'Playing now',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: false,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' },
+      maxPlayers: 8,
+    },
+    players: [
+      { id: 'p1', name: 'Ann', color: '#e6194b' },
+      { id: 'p2', name: 'Bob', color: '#3cb44b' },
+    ],
+    rounds: [{ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' }],
+    media,
+    audio: {},
+    soundsOff: { roundIntro: true },
+    wheels: [],
+    dice: [],
+    theme: {},
+    statFields: [],
+    items: [],
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm_main',
+            name: 'Overworld',
+            cols: 2,
+            rows: 1,
+            screens: [
+              { id: 's_0', name: 'Field 0', col: 0, row: 0, slide: slide('#432', [radio]), ...(screenMusic ? { music: screenMusic } : {}) },
+              { id: 's_1', name: 'Field 1', col: 1, row: 0, slide: slide('#234') },
+            ],
+            visibility: 'full',
+            showExits: true,
+            revealNeighbors: true,
+            diagonals: false,
+            wrap: false,
+            transition: 'cut',
+            ...(music ? { music } : {}),
+          },
+        ],
+      },
+    ],
+  };
+}
+/** A game's audio file, for rpgSoundGame's `media`. */
+const audioRef = (id, name, buffer) => ({ id, name, mime: 'audio/wav', size: buffer.length, kind: 'audio' });
+/** The host panel's Playing now rows, and one of them by name. */
+const playingNow = (page) => hostPanelIn(page).getByRole('group', { name: 'Playing now', exact: true });
+const playingRow = (page, name) => playingNow(page).getByRole('group', { name, exact: true });
 
 const dialog = (page) => page.getByRole('dialog', { name: 'Sound', exact: true });
 const result = (page) => dialog(page).locator('.result');
@@ -1203,6 +1292,63 @@ try {
     await page.locator('.title-card .round-name').filter({ hasText: 'Final round 2' }).waitFor();
     await page.waitForFunction(introPlayed);
     assert(true, 'a Final straight after another Final plays the round intro with its title card, as every other round does');
+    await context.close();
+  }
+
+  // ---------- 10. Playing now: a button's long sound gets a row (never its file's name); a short one doesn't ----------
+  {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const page = watch(await context.newPage(), 'playing now');
+    const files = { m_long: wav(10), m_short: wav(2) };
+    const game = rpgSoundGame({
+      media: [audioRef('m_long', 'long-qzv.wav', files.m_long), audioRef('m_short', 'short-qzv.wav', files.m_short)],
+      actions: [
+        { id: 'a_long', do: 'sound', media: 'm_long' },
+        { id: 'a_short', do: 'sound', media: 'm_short' },
+      ],
+    });
+    const pack = resultsPath('audio-playing-now.brainrot');
+    writeFileSync(pack, await packGame(game, files));
+    await page.goto(fileUrl);
+    await openGameFile(page, pack);
+    await page.getByText(/^Opened “/).waitFor();
+    await page.getByRole('button', { name: '▶ Play' }).click();
+    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    await page.locator('.rh').waitFor();
+    await page.locator('.rpg .hit[data-object="el_radio"]').click();
+    const card = page.getByRole('dialog', { name: 'Object: Radio' });
+    await card.waitFor();
+    // (One window: its buttons never name the files either.)
+    const plays = card.getByRole('button', { name: /^Play (a sound|long-qzv\.wav|short-qzv\.wav)$/ });
+    /** The <audio> playing a file `secs` long, as the page has it (the one window plays the game's sound). */
+    const cueAudio = (secs) =>
+      page.evaluate((s) => {
+        const a = [...document.querySelectorAll('audio')].find((x) => Math.abs(x.duration - s) < 0.5);
+        return a ? { paused: a.paused, time: a.currentTime } : null;
+      }, secs);
+    await plays.nth(0).click();
+    const row = playingRow(page, '🔊 Sound');
+    await row.waitFor();
+    const words = await playingNow(page).innerText();
+    assert(!/qzv|\.wav|long|short/i.test(words), `a 10 s 🔊 Play a sound: a “🔊 Sound” row in Playing now, naming no file (${words.replace(/\s+/g, ' ')})`);
+    assert(
+      (await row.getByRole('button', { name: 'Pause' }).count()) === 1 &&
+        (await row.getByRole('slider', { name: 'Volume' }).count()) === 1 &&
+        (await row.getByRole('button', { name: 'Stop' }).count()) === 1 &&
+        (await row.getByRole('slider', { name: 'Seek' }).count()) === 0 &&
+        (await row.getByRole('button', { name: 'Mute' }).count()) === 0,
+      'its row has ⏸, volume and ■ only (no seek, no mute, no loop)',
+    );
+    await row.getByRole('button', { name: 'Pause' }).click();
+    await row.getByRole('button', { name: 'Play' }).waitFor();
+    assert((await cueAudio(10))?.paused === true, '⏸ pauses it (it stays in the list, ▶ to go on)');
+    await row.getByRole('button', { name: 'Stop' }).click();
+    await row.waitFor({ state: 'detached' });
+    assert((await cueAudio(10)) === null, '■ ends it: the row goes, and so does the sound');
+    await plays.nth(1).click();
+    await page.waitForFunction(() => [...document.querySelectorAll('audio')].some((x) => Math.abs(x.duration - 2) < 0.5));
+    await page.waitForTimeout(300);
+    assert((await playingNow(page).count()) === 0, 'a 2 s 🔊 Play a sound gets no row (short sounds never do)');
     await context.close();
   }
 

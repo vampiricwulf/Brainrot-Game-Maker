@@ -735,6 +735,10 @@ describe('🔊 a sound button', () => {
     ctx.game.audio = { right: 'ding' };
     runAction(ctx, right);
     expect([ctx.live.sound?.media, ctx.live.sound?.volume, ctx.live.sound?.fallback]).toEqual(['ding', 0.4, 'builtin:right']);
+    // (A button's sound: should it be long, its row in Playing now is "🔊 Sound".)
+    expect(ctx.live.sound?.role).toBe('sound');
+    runAction(ctx, file(ctx));
+    expect([ctx.live.sound?.media, ctx.live.sound?.role]).toEqual(['boing', 'sound']);
   });
 
   it('a cue switched off in 🔊 Sounds plays nothing and says so', () => {

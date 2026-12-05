@@ -1,6 +1,7 @@
-<!-- Host playback controls for media on the current slide (spec §6.7). -->
+<!-- Host playback controls for media on the current slide (spec §6.7), and Playing now's rows for the long game sounds
+     viewers hear (the round intro's music, a button's long sound: MERGES-2 §P). -->
 <script lang="ts">
-  import { fmtTime, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, type MediaState } from '../lib/mediactl.svelte';
+  import { fmtTime, gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, type MediaState } from '../lib/mediactl.svelte';
   import { mediaCommand } from '../lib/sync.svelte';
   import { toast } from '../lib/app.svelte';
 
@@ -9,7 +10,7 @@
   // In dual mode the audience window's copies are the real (audible) ones.
   const items = $derived<[string, MediaState][]>(dual ? Object.entries(remoteMedia) : Object.entries(localMedia).filter(([, s]) => s.role !== 'mirror'));
 
-  const icon = { video: '🎞️', audio: '🔊', youtube: '▶️', remote: '🌐', external: '▶️' } as const;
+  const icon = { video: '🎞️', audio: '🔊', youtube: '▶️', remote: '🌐', external: '▶️', cue: '🔊', music: '🎵' } as const;
   /** The row the keys reach (Space, ← →, M, Y): only its tooltips name them. */
   const keyed = $derived(keyTarget(items)?.[0]);
   /** A key's name in the tooltip of row `id`'s button ("Mute (M)"), on the row the keys reach. */
@@ -34,13 +35,36 @@
 </script>
 
 {#if items.length}
-  <div class="mc" class:many={items.length > 1}>
+  <div class="mc" class:many={items.length > 1} role="group" aria-label="Playing now">
     <!-- "Click the audience window once" is in SoundWarnings: it applies to every sound, not only slide media. -->
     {#each items as [id, m], i (id)}
       <div class="item" class:failed={m.failed} role="group" aria-label={names[i]}>
-        <span class="ic" title={names[i]}>{icon[m.kind]}</span>
-        {#if names[i] !== m.label}<span class="nm" aria-hidden="true">{names[i].slice(m.label.length + 1)}</span>{/if}
-        {#if m.missing}
+        {#if !gameSound(m)}
+          <span class="ic" title={names[i]}>{icon[m.kind]}</span>
+          {#if names[i] !== m.label}<span class="nm" aria-hidden="true">{names[i].slice(m.label.length + 1)}</span>{/if}
+        {/if}
+        {#if gameSound(m)}
+          <!-- A long game sound: its name in words (what it is, never its file's), ⏸/▶, volume and ■ (it ends). -->
+          <span class="lbl" data-playing-row={m.kind}>{names[i]}</span>
+          <button
+            class="small"
+            onclick={() => mediaCommand({ el: id, op: 'toggle' })}
+            title={m.paused ? 'Play' : 'Pause'}
+            aria-label={m.paused ? 'Play' : 'Pause'}>{m.paused ? '▶' : '⏸'}</button
+          >
+          <input
+            class="vol"
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={m.volume}
+            oninput={(e) => mediaCommand({ el: id, op: 'volume', value: +e.currentTarget.value })}
+            aria-label="Volume"
+            aria-valuetext="{Math.round(m.volume * 100)}%"
+          />
+          <button class="small ghost" onclick={() => mediaCommand({ el: id, op: 'stop' })} title="Stop: it ends" aria-label="Stop">■</button>
+        {:else if m.missing}
           <!-- (A file missing from this computer: nothing to open. The editor's 🔗 Replace file… fixes it, after the show.) -->
           <span class="msg">{m.kind === 'audio' ? 'This sound’s' : 'This video’s'} file is missing from this computer.</span>
         {:else if m.failed}
@@ -168,6 +192,12 @@
   }
   .vol {
     width: 80px;
+  }
+  /* A game sound's row: its name in words. */
+  .lbl {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
   }
   /* (Which of two clips with the same icon: its number.) */
   .nm {

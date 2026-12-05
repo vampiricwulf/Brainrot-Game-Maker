@@ -515,7 +515,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       const shown = ctx.hide && !quiet && label === undefined ? describeAction(game, a, undefined, !!ctx.teams, undefined, true) : said;
       if (!a.cue) {
         if (!a.media) return 'No sound chosen';
-        playSound(live, a.media);
+        playSound(live, a.media, false, 1, undefined, 'sound');
         return shown;
       }
       // A built-in cue, as 🔊 Sounds has it: its file (the built-in sound where that's missing), at its volume.
@@ -524,7 +524,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         return game.soundsOff?.[a.cue]
           ? `The ${cueLabel(a.cue)} sound is switched off in 🔊 Sounds`
           : `The ${cueLabel(a.cue)} sound has no file: choose one in 🔊 Sounds`;
-      playSound(live, media, false, cueVolume(game, a.cue), hasBuiltin(a.cue) ? BUILTIN + a.cue : undefined);
+      playSound(live, media, false, cueVolume(game, a.cue), hasBuiltin(a.cue) ? BUILTIN + a.cue : undefined, 'sound');
       return shown;
     }
     case 'move': {
