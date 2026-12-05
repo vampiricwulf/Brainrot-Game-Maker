@@ -2574,8 +2574,8 @@ try {
   assert((await page.getByRole('button', { name: 'Stop countdown' }).count()) === 1, 'next to ■ Stop');
   const streamLine = await streamFold.locator('summary').innerText();
   assert(
-    /“Back in a sec, chat” · countdown [12]:\d\d · cover “Snack break” · captions on/.test(streamLine),
-    `📺 On stream’s line says what’s set (${streamLine})`,
+    /“Back in a sec, chat” · 📺 Show it · countdown [12]:\d\d · cover “Snack break” · captions on/.test(streamLine),
+    `📺 On stream’s line says what’s set, with 📺 Show it in one window (${streamLine})`,
   );
   // A new game shows the question above the answer (an older one doesn't, until this is ticked); the line says so.
   const qOnA = page.getByLabel(/Show the question above the answer/);
