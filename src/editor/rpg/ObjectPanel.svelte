@@ -5,6 +5,7 @@
   import { step } from '../../lib/history.svelte';
   import { COVER_LABEL_MAX, type ObjectClass, type Slide, type SlideElement, type World } from '../../lib/model';
   import { addTalk, firstTalk } from '../../lib/listedit';
+  import { shopButtonFor } from '../../lib/rpgpresets';
   import { classLabel, findIn, hiddenInPlay, OBJECT_CLASSES, setHiddenInPlay, type PlayLook } from '../../lib/rpg';
   import ColorBox from '../../lib/ColorBox.svelte';
   import { playerTokens } from '../../lib/toolset';
@@ -57,6 +58,9 @@
       if (c === 'item' && !el.role.item && !el.role.nothing) el.role.item = playerTokens(game)[0]?.id;
       if (c === 'item') el.role.qty ??= 1;
       if (c === 'spawn' || c === 'blocker') el.name ||= c === 'spawn' ? 'Arrival point' : 'No-go area';
+      // A 🛒 Shop gets its 🛒 Shop button (with a new shop if the game has none), in the same step. (A 🧙 Character gets
+      // no empty 💬 Talk: ＋ Add dialogue slide, right there, adds one with something to type.)
+      if (c === 'shop') shopButtonFor(game, el.role, owner);
     };
     // Throwing away something written (stats, buttons) says so, with Undo: one arrow key on the select does it.
     const dropped = Object.keys(old).filter(
@@ -69,6 +73,8 @@
   }
 
   const target = $derived(el.role?.to ? findIn(world, el.role.to) : null);
+  /** What a new shop made for it is called after (“Old Man’s shop”). */
+  const owner = $derived(el.name?.trim() || undefined);
 
   const who = () => (el.name?.trim() ? `“${el.name.trim()}”` : 'the character');
   let statsEl = $state<HTMLElement>();
@@ -215,7 +221,7 @@
     {/if}
     {#if r.class !== 'spawn' && r.class !== 'blocker'}
       <div class="muted small">Buttons in play (you always confirm them):</div>
-      <ActionListEditor bind:actions={r.actions} {world} objects={others} object />
+      <ActionListEditor bind:actions={r.actions} {world} objects={others} object {owner} />
     {/if}
   {/if}
   <label class="field" title="Viewers don't see it until you show it in play (👁 Show to viewers, or Q)"

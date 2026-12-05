@@ -70,6 +70,7 @@
     inPlay = false,
     spaceNames,
     object = false,
+    owner,
   }: {
     actions: Action[] | undefined;
     /** For "Go to" (moves need a world). */
@@ -103,8 +104,10 @@
     inPlay?: boolean;
     /** The board's spaces as the panel names them (✎ Edit board › ⚙ Buttons… in one window: a secret one is “? (secret)”). */
     spaceNames?: Map<string, string>;
-    /** An RPG object's buttons: a 💬 Talk is one of them (pasted anywhere else, it's a plain 🪧 Show a slide). */
+    /** An RPG object's buttons: ＋ Add button offers 💬 Talk, which stays one when pasted here (elsewhere it's a plain 🪧 Show a slide). */
     object?: boolean;
+    /** The RPG object's name: a shop made in a 🛒 Open a shop row is called after it (“Old Man’s shop”). */
+    owner?: string;
   } = $props();
   /** The first map with a screen: where a new "Go to a screen" button points (the main map may have none). */
   const firstMap = $derived(world?.maps.find((m) => m.screens.length));
@@ -178,7 +181,9 @@
   const kindHere = (k: ActionKind): boolean =>
     BOARD_ONLY.includes(k) ? !!board : k === 'move' ? !board : k === 'reveal' || k === 'hide' ? firstShowTarget(k, showHere) !== null : true;
 
-  function make(kind: ActionKind): Action | null {
+  /** What ＋ Add button adds: a kind, or (an RPG object's) a 💬 Talk. */
+  type AddKind = ActionKind | 'talk';
+  function make(kind: AddKind): Action | null {
     const id = newId();
     switch (kind) {
       case 'stat':
@@ -197,6 +202,8 @@
         return { id, do: 'dice', dice: 'd20' };
       case 'popup':
         return { id, do: 'popup', slide: textSlide('') };
+      case 'talk':
+        return object ? { id, do: 'popup', slide: textSlide(''), talk: true } : null;
       case 'card':
         return { id, do: 'card', slide: textSlide(''), to: 'trigger' };
       case 'question':
@@ -300,7 +307,7 @@
   let listEl = $state<HTMLElement>();
 
   /** A new button: the focus goes to its first setting (the stat, the points, the note…). */
-  function add(kind: ActionKind): void {
+  function add(kind: AddKind): void {
     const a = make(kind);
     if (!a) return;
     actions = [...(actions ?? []), a];
@@ -399,12 +406,22 @@
     dropMenu(
       e,
       // Board spaces send players to a space (there are no screens); 🙈 Hide needs an object or a space here to aim at.
-      KINDS.filter(([k]) => kindHere(k)).map(([k, l]) => ({
-        label: l,
-        onclick: () => add(k),
-        disabled: k === 'move' && !firstMap,
-        hint: k === 'move' && !firstMap ? (world ? 'Add a screen to a map first' : 'Add an RPG round (a world of screens) first') : undefined,
-      })),
+      // (An RPG object's list has 💬 Talk too, after 🪧 Show a slide.)
+      KINDS.filter(([k]) => kindHere(k))
+        .flatMap(([k, l]): [AddKind, string][] =>
+          k === 'popup' && object
+            ? [
+                [k, l],
+                ['talk', '💬 Talk'],
+              ]
+            : [[k, l]],
+        )
+        .map(([k, l]) => ({
+          label: l,
+          onclick: () => add(k),
+          disabled: k === 'move' && !firstMap,
+          hint: k === 'move' && !firstMap ? (world ? 'Add a screen to a map first' : 'Add an RPG round (a world of screens) first') : undefined,
+        })),
     );
   }
 
@@ -760,7 +777,8 @@
             {/if}
           </select>
         {:else if a.do === 'shop'}
-          <span class="shop"><ShopSelect bind:value={() => a.shop || undefined, (v) => (a.shop = v ?? '')} /></span>
+          <span class="shop"><ShopSelect bind:value={() => a.shop || undefined, (v) => (a.shop = v ?? '')} name={owner ? `${owner}’s shop` : undefined} /></span
+          >
         {:else if a.do === 'timer'}
           <input
             type="number"

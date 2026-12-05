@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, newTextEl, type BoardSpace, type Game, type RpgRound } from './model';
+import { newGame, newTextEl, textSlide, type Action, type BoardSpace, type Game, type RpgRound } from './model';
 import { addFork, applySpaceKind, nameShown, newBoardGameRound, SPACE_KINDS, spaceKindOf, spaceNumber } from './boardgame';
-import { enemyObject, enemyRole, newShop, numberStat, presetStat } from './rpgpresets';
+import { enemyObject, enemyRole, newShop, numberStat, presetStat, shopButtonFor } from './rpgpresets';
 import { classIcon, classLabel, ensureWorld } from './rpg';
 import { newSession } from './session';
 import { layerIcon } from './layerlabel';
@@ -257,5 +257,22 @@ describe('templates with shops and fights', () => {
     const r = loop.make(game);
     if (!isBoardGame(r)) throw new Error('not a board game');
     expect(r.spaces[0].onPass?.[1]).toMatchObject({ do: 'stat', field: game.statFields![0].id, op: 'add', amount: 2 });
+  });
+});
+
+describe('an object made a 🛒 Shop in the editor gets its 🛒 Shop button (shopButtonFor)', () => {
+  it('first in its list, for the game’s first shop; with none, a new one named after it; never a second one', () => {
+    const game = newGame();
+    const role: { actions?: Action[] } = { actions: [{ id: 't', do: 'popup', slide: textSlide('Hi'), talk: true }] };
+    const a = shopButtonFor(game, role, 'Old Man’s shop')!;
+    expect(game.shops?.map((s) => s.name)).toEqual(['Old Man’s shop']);
+    expect(role.actions!.map((x) => x.id)).toEqual([a.id, 't']);
+    expect(a).toMatchObject({ do: 'shop', shop: game.shops![0].id });
+    expect(shopButtonFor(game, role, 'Old Man’s shop')).toBeNull();
+    expect(role.actions).toHaveLength(2);
+    // With shops in the game: the first, nothing made.
+    const other: { actions?: Action[] } = {};
+    expect(shopButtonFor(game, other)).toMatchObject({ do: 'shop', shop: game.shops![0].id });
+    expect(game.shops).toHaveLength(1);
   });
 });

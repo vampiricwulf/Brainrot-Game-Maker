@@ -33,6 +33,18 @@ export function newShop(game: Game, name?: string): Shop {
   return s;
 }
 
+/**
+ * An object made a 🛒 Shop in the editor gets its 🛒 Open a shop button, first in its list, unless it has one: for the
+ * game's first shop, or a new one (newShop, `name`: "Old Man’s shop") when the game has none. Returns the button added.
+ */
+export function shopButtonFor(game: Game, role: Pick<ObjectRole, 'actions'>, name?: string): Action | null {
+  if (role.actions?.some((a) => a.do === 'shop')) return null;
+  const shop = game.shops?.[0] ?? newShop(game, name);
+  const a: Action = { id: newId(), do: 'shop', shop: shop.id };
+  role.actions = [a, ...(role.actions ?? [])];
+  return a;
+}
+
 /** The game's number stat called `name` (any case), if it has one. */
 export function numberStat(game: Game, name: string): StatField | undefined {
   const n = name.toLowerCase();
