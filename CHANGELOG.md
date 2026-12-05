@@ -21,7 +21,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- An RPG object's 💬 Talk and 🛒 Shop are now buttons in its Buttons list, so you can move, copy or delete them, and a character can open more than one shop. Changing an object's kind keeps its buttons, except to an Arrival point or a No-go area. ▶ Run all on an object's card no longer runs 💬 Talk or 🛒 Shop buttons (it skipped Talk and Shop already; now it skips 🛒 Open a shop buttons in the list too) (1fe56b96).
+- An RPG object's 💬 Talk and 🛒 Shop are now buttons in its Buttons list, so you can move, copy or delete them, and a character can open more than one shop. Changing an object's kind keeps its buttons, except to Scenery, an Arrival point or a No-go area. ▶ Run all on an object's card no longer runs 💬 Talk or 🛒 Shop buttons (it skipped Talk and Shop already; now it skips 🛒 Open a shop buttons in the list too) (1fe56b96).
 - Older versions of the app show an RPG character's 💬 Talk as “Show slide” and its 🛒 Shop as “Open <shop>”, and say a 🛒 Shop object has no shop (1fe56b96).
 
 ### Fixed

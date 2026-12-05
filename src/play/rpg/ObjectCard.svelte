@@ -107,7 +107,7 @@
     logged(session, `Rename ${title} to ${name}`, () => (el.name = name || undefined), game, secretName ? 'Rename a hidden object' : undefined);
   }
 
-  /** Make it a pile of tokens, a zone, a hazard…: the rest (its buttons) is set up in the live editor. It keeps its buttons. */
+  /** Make it a pile of tokens, a zone, a hazard…: the rest (its buttons) is set up in the live editor. It keeps its buttons (but not made Scenery, which has no role to keep them in). */
   function setClass(c: string): void {
     const [text, quiet] = objectSay(el, secretName, (n) => `${n}: ${classLabel(c as ObjectClass | '')}`);
     logged(

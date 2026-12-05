@@ -664,6 +664,12 @@ try {
   await note.getByRole('button', { name: '↶ Undo' }).click();
   await until(async () => (await rowNames()) === '🛒 Open a shop, 💬 Talk', 'Undo brought its buttons back');
   assert((await page.getByLabel('Object class').inputValue()) === 'shop', 'a change to Arrival point says it drops the buttons, and Undo brings both back');
+  // So does one to Scenery (no role to keep them in).
+  await page.getByLabel('Object class').selectOption({ label: 'Scenery' });
+  await note.filter({ hasText: 'Character: now Scenery (removed its buttons)' }).waitFor();
+  await note.getByRole('button', { name: '↶ Undo' }).click();
+  await until(async () => (await rowNames()) === '🛒 Open a shop, 💬 Talk', 'Undo brought its buttons back from Scenery');
+  assert((await page.getByLabel('Object class').inputValue()) === 'shop', 'a change to Scenery says it drops the buttons, and Undo brings both back');
   // One Ctrl+Z takes the 🛒 Shop class and the button it added back together.
   await page.keyboard.press('Control+z');
   await until(async () => (await rowNames()) === '💬 Talk', 'Ctrl+Z took the class change and its 🛒 Open a shop back');

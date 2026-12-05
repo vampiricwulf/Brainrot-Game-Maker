@@ -46,7 +46,7 @@
 
   function setClass(c: string): void {
     // Only what the new class uses carries over (a character's stats aren't a doorway's). Its buttons, 💬 Talk and
-    // 🛒 Shop among them, stay, but for spawn points and no-go areas, which have none.
+    // 🛒 Shop among them, stay, but for Scenery (no role to keep them in), spawn points and no-go areas, which have none.
     const keep = new Set<string>(c ? [...(c === 'spawn' || c === 'blocker' ? [] : ['actions']), ...(CLASS_KEYS[c as ObjectClass] ?? [])] : []);
     const old = (el.role ?? {}) as Record<string, unknown>;
     const apply = () => {
