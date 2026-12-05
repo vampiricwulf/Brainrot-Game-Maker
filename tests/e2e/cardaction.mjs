@@ -477,6 +477,12 @@ try {
   );
 
   // ---------- A button handing out one of the 🤫 Cards (MERGES-2-SPEC §K) ----------
+  // (The card window's menu put away first, if it stayed open: the stage takes the click.)
+  const winMenu = host.getByRole('dialog', { name: 'Card window' });
+  if (await winMenu.isVisible()) {
+    await host.keyboard.press('Escape');
+    await winMenu.waitFor({ state: 'detached' });
+  }
   await host.locator('.rpg .hit[data-object="el_chest"]').click();
   const chestCard = host.getByRole('dialog', { name: 'Object: Old chest' });
   await chestCard.waitFor();

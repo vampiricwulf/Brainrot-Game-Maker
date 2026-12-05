@@ -679,25 +679,25 @@
         {:else if a.do === 'card'}
           <!-- (Only offered when it runs: the host checks who gets it and presses 📤 Send. Mid-show in one window, ⚙ Buttons…
             is on stream: its words are masked and Edit card… stays shut, and the 🤫 Cards are named, never counted.)
-            [Which card ▾] first when the game has 🤫 Cards: its own card (the words box, Edit card…) or one of them, by
-            reference (its summary and ✎ Open in 🤫 Cards). -->
+            [Which card ▾] first: its own card (the words box, Edit card…) or one of the 🤫 Cards, by reference (its summary
+            and ✎ Open in 🤫 Cards). -->
           {@const cards = game.cards ?? []}
           {@const ci = a.saved ? cards.findIndex((c) => c.id === a.saved) : -1}
-          {#if a.saved || cards.length}
-            <select
-              value={a.saved ?? ''}
-              onchange={(e) => {
-                pointCard(a, e.currentTarget.value);
-                e.currentTarget.value = a.saved ?? '';
-              }}
-              aria-label="Which card"
-              title="Its own card, or one of the 🤫 Cards: written once, it's marked · out when sent, with ↻ Send again after you change it"
-            >
-              <option value="">Its own card</option>
-              {#if a.saved && ci < 0}<option value={a.saved}>⚠ Deleted card — pick another</option>{/if}
-              {#each cards as c, i (c.id)}<option value={c.id}>Hand out: {savedCardName(c, i)}</option>{/each}
-            </select>
-          {/if}
+          <select
+            value={a.saved ?? ''}
+            onchange={(e) => {
+              pointCard(a, e.currentTarget.value);
+              e.currentTarget.value = a.saved ?? '';
+            }}
+            aria-label="Which card"
+            title={cards.length || a.saved
+              ? 'Its own card, or one of the 🤫 Cards: written once, it’s marked · out when sent, with ↻ Send again after you change it'
+              : 'Its own card: make cards in the 🤫 Cards tab to hand one of them out instead'}
+          >
+            <option value="">Its own card</option>
+            {#if a.saved && ci < 0}<option value={a.saved}>⚠ Deleted card — pick another</option>{/if}
+            {#each cards as c, i (c.id)}<option value={c.id}>Hand out: {savedCardName(c, i)}</option>{/each}
+          </select>
           {#if a.saved}
             {#if ci >= 0 && !masked}<span class="small muted" data-card-summary>{cardSummary(game, cards[ci]) || 'Nothing on it yet'}</span>{/if}
             {#if ci >= 0 && app.screen === 'editor' && !app.editGame}
