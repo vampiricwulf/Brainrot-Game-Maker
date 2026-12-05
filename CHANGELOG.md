@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- The host panel's bar under the stage stays on one line with a wider system font (Linux's), on a window 991 to 1180px wide and on a tablet held upright 820px wide, ❔ Help and 🚪 Exit at its right: its buttons sit a little closer together.
+
 ## 2026-12-04
 
 ### Added

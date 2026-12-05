@@ -3223,6 +3223,14 @@
     padding-top: 8px;
     border-top: 1px solid var(--border);
   }
+  /* Under the stage ❔ Help 🚪 Exit go to the right by their own margin, not the spacer's: a spacer between two gaps
+     took a gap's room more from a full line. (A phone held upright keeps the spacer: there the groups are undone.) */
+  .panel:not(.side) > .fixed > .spacer {
+    display: none;
+  }
+  .panel:not(.side) > .fixed > .g-exit {
+    margin-left: auto;
+  }
   /* The intro's category just revealed: a long name is cut short (shorter in a window under 900px wide), so the status
      line wraps no sooner than it did without the name. */
   .catname {
@@ -3572,9 +3580,16 @@
       display: none;
     }
   }
-  /* A narrow window under the stage: the fixed bar's buttons a little smaller, so 🚪 Exit stays on its line at the right
-     instead of wrapping to the left under ↶ Undo, and the Amount row's too, so a clue's buttons stay on one line. */
+  /* A narrow window under the stage: the fixed bar's buttons a little smaller and 4px apart (as beside the stage and on
+     a touch screen), so 🚪 Exit stays on its line at the right instead of wrapping under ↶ Undo, with room to spare on
+     a wider font (Linux's DejaVu Sans takes the bar about 50px wider than Windows' Segoe UI: at 1041px, ❔ Help in
+     words, and at 991px, signs but ⬛ Be right back and 🚪 Exit, it still has about 25px left there); and the Amount
+     row's too, so a clue's buttons stay on one line. */
   @media (max-width: 1180px) {
+    .panel:not(.side) > .fixed,
+    .panel:not(.side) > .fixed > .group {
+      gap: 4px;
+    }
     .panel:not(.side) > .act :global(button) {
       padding: 5px 9px;
     }
@@ -3587,7 +3602,7 @@
       min-height: 30px;
     }
     .panel:not(.side) > .fixed :global(button) {
-      padding: 5px 8px;
+      padding: 5px 7px;
       font-size: 13px;
     }
     .panel:not(.side) > .fixed > .divider {
@@ -3674,6 +3689,9 @@
     .panel:not(.side) > .fixed > .group {
       display: contents;
     }
+    .panel:not(.side) > .fixed > .spacer {
+      display: block;
+    }
   }
   @media (hover: none) and (max-width: 1340px) {
     .panel:not(.side) > .fixed :global(button) {
@@ -3682,6 +3700,13 @@
     }
     .panel:not(.side) > .fixed > .divider {
       margin: 0;
+    }
+  }
+  /* (Where ↶ ↷ 📜 👥 ⚖ 🔊 ❔ are their signs, 5px each side: the signs are 32px squares anyway, and the words keep a
+     tablet held upright 820px wide to one line with room to spare on a wider font, about 25px with DejaVu Sans.) */
+  @media (hover: none) and (max-width: 1099px) {
+    .panel:not(.side) > .fixed :global(button) {
+      padding-inline: 5px;
     }
   }
   /* A touch screen (no mouse): the fixed bar's buttons and ⋯ Tools at least 32px to tap (they're 26-28px otherwise).
