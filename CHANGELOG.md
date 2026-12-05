@@ -32,8 +32,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - RPG rounds in one window (viewers see the host panel): in the ⤢ Full map (`J`), a picked screen viewers have been to no longer shows its hidden objects faded in its preview, nor its arrival points; it shows the screen as viewers know it, and 🫣 Peek shows the hidden ones too (05baf92c).
 - The host panel's bar under the stage stays on one line with a wider system font (Linux's), ❔ Help and 🚪 Exit at its right: its buttons sit a little closer together, up to 1180px wide. Checked with a mouse at 1041, 1024, 985, 961, 911 and 853px wide, and on a tablet held upright 820px wide (accea2ed, d7db1e28).
 - ▶ Play's 👥 Players: with the buzzer room up, each player's row keeps ▲ ▼ 🗑 on its line at 1280px wide with a wider system font (Linux's): the name box gives way a little more, and the ⋮⋮ grip takes the same room in every font (e7afc88b).
-- RPG rounds: screen music you paused with ⏸ in Playing now, then ▶ pressed on it under ⬛ Be right back, now plays on ▶ Back on. Before, it stayed silent while its row said it was playing.
-- 🔇 Stop sounds (`Shift+M`) pressed under ⬛ Be right back, while it held a slide's video or sound, now goes away at once. Before, it stayed in the tools row until ▶ Back on, and pressing it again did nothing.
+- RPG rounds: screen music you paused with ⏸ in Playing now, then ▶ pressed on it under ⬛ Be right back, now plays on ▶ Back on. Before, it stayed silent while its row said it was playing (4ef31351).
+- 🔇 Stop sounds (`Shift+M`) pressed under ⬛ Be right back, while it held a slide's video or sound, now goes away at once. Before, it stayed in the tools row until ▶ Back on, and pressing it again did nothing (42f6ebf8).
 
 ## 2026-12-04
 
