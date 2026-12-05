@@ -4,6 +4,7 @@
   remembers whether it was open); mid-game, the same rules open in a window from the host panel, and in the editor from
   a round's ⚖ This round's rules (`folded={false}`). Saved with the game: the play screen keeps the editor's copy of it
   in step (an undoable change in its history). `notes`: the rules the round being played sets otherwise, said beside them.
+  Mid-game (`onrule`), each change is one 📜 Log step too, named in plain words: Ctrl+Z on the game screen takes it back.
 -->
 <script lang="ts">
   import {
@@ -23,6 +24,7 @@
   import { PLACEMENT_DEFAULT, placementWords, readPlacement } from '../lib/rank';
   import { gameRulesGist, type RuleNotes } from '../lib/rulesgist';
   import type { SetBuzzSetting } from './BuzzerOptions.svelte';
+  import { ruleStep, ruleTick } from './settingwords';
 
   let {
     s,
@@ -36,6 +38,7 @@
     phones = false,
     onset,
     ringArm = false,
+    onrule,
   }: {
     s: GameSettings;
     /** Players in the game now ("Most players" never goes below it). */
@@ -58,7 +61,29 @@
     onset?: SetBuzzSetting;
     /** Opened from the 📱 pop-up's "⚖ Rules ›": "Open the buzzers" is ringed and has the keys. */
     ringArm?: boolean;
+    /** Mid-game: makes a change (`change` on the game's settings) as one 📜 Log step named `label`. */
+    onrule?: (label: string, change: (s: GameSettings) => void) => void;
   } = $props();
+
+  /** One rule changed: mid-game a step of its own (onrule), else straight in the settings (the editor's history keeps it). */
+  function rule(label: string, change: (x: GameSettings) => void): void {
+    if (onrule) onrule(label, change);
+    else change(s);
+  }
+  /** A tick's rule: on (`true`), or off (left out when `drop`, as a game saved without it has it). */
+  function tick<K extends keyof GameSettings>(key: K, on: boolean, what: string, drop = false): void {
+    if (!!s[key] === on) return;
+    rule(ruleTick(what, on), (x) => {
+      if (!on && drop) delete x[key];
+      else (x as unknown as Record<string, boolean>)[key] = on;
+    });
+  }
+  /** One of the round intro's settings. */
+  function intro<K extends keyof GameSettings['roundIntro']>(key: K, v: GameSettings['roundIntro'][K], words: string): void {
+    if (s.roundIntro[key] === v) return;
+    rule(words, (x) => (x.roundIntro[key] = v));
+  }
+  const REVEAL_WORDS = { click: 'one at a time when I click', auto: 'one at a time automatically', off: 'all at once' } as const;
 
   /** "Open the buzzers", ringed and with the keys when it was asked for (ringArm). */
   function armRing(el: HTMLSelectElement): void {
@@ -109,7 +134,13 @@
   <div class="body">
     <svelte:element this={part} class="part">Scoring</svelte:element>
     <div class="grid">
-      <label class="check"><input type="checkbox" bind:checked={s.allowNegativeScores} /> Allow negative scores</label>
+      <label class="check"
+        ><input
+          type="checkbox"
+          checked={s.allowNegativeScores}
+          onchange={(e) => tick('allowNegativeScores', e.currentTarget.checked, 'Allow negative scores')}
+        /> Allow negative scores</label
+      >
       <!-- (Left out until ticked: a game saved without it takes points for a miss, as ever. A round can say otherwise.) -->
       <label
         class="check"
@@ -118,7 +149,7 @@
         <input
           type="checkbox"
           checked={!!s.missesFree}
-          onchange={(e) => (e.currentTarget.checked ? (s.missesFree = true) : delete s.missesFree)}
+          onchange={(e) => tick('missesFree', e.currentTarget.checked, 'Misses cost nothing', true)}
           data-misses-free
         />
         Misses cost nothing (scores never go down for a wrong answer){@render note('missesFree')}
@@ -138,8 +169,9 @@
             // ("5, 3, 2, 1, 0"; blank: back to the default, which a game leaves out; one that can't be a table keeps the last.)
             const table = readPlacement(e.currentTarget.value);
             if (table === undefined) {
-              if (s.placement !== undefined) delete s.placement;
-            } else if (table && JSON.stringify(table) !== JSON.stringify(s.placement)) s.placement = table;
+              if (s.placement !== undefined) rule(ruleStep('🏅 Placement points', `back to ${PLACEMENT_DEFAULT}`), (x) => delete x.placement);
+            } else if (table && JSON.stringify(table) !== JSON.stringify(s.placement))
+              rule(ruleStep('🏅 Placement points', placementWords(table)), (x) => (x.placement = table));
             e.currentTarget.value = placementWords(s.placement);
           }}
           data-placement
@@ -148,8 +180,16 @@
       </label>
       <label class="field">
         Points symbol
+        <!-- (Before the game, as it's typed; mid-game, once it's in: one step, not one a letter.) -->
         <input
-          bind:value={s.currencySymbol}
+          value={s.currencySymbol ?? ''}
+          oninput={onrule ? undefined : (e) => (s.currencySymbol = e.currentTarget.value)}
+          onchange={onrule
+            ? (e) => {
+                const v = e.currentTarget.value;
+                if (v !== s.currencySymbol) rule(ruleStep('Points symbol', v.trim() ? `“${v}”` : 'none'), (x) => (x.currencySymbol = v));
+              }
+            : undefined}
           placeholder="$, pts, 🧠, or blank"
           maxlength="6"
           title="A word (pts, coins) goes after the number: 200 pts. $, € or 🧠 goes in front: $200"
@@ -171,8 +211,8 @@
           value={s.picker ?? 'award'}
           onchange={(e) => {
             const v = e.currentTarget.value as PickerPolicy;
-            if (v === 'award') delete s.picker;
-            else if (PICKER_POLICIES.includes(v)) s.picker = v;
+            if (!PICKER_POLICIES.includes(v) || v === (s.picker ?? 'award')) return;
+            rule(ruleStep('Who picks next', PICKER_WORDS[v].toLowerCase()), (x) => (v === 'award' ? delete x.picker : (x.picker = v)));
           }}
           data-picker-rule
         >
@@ -190,7 +230,7 @@
             // Never fewer than the players already listed; emptied (or not a number), it keeps the last value.
             const v = e.currentTarget.value.trim() === '' ? NaN : +e.currentTarget.value;
             const n = Number.isFinite(v) ? mostPlayers(Math.round(v), players) : s.maxPlayers;
-            if (n !== s.maxPlayers) s.maxPlayers = n;
+            if (n !== s.maxPlayers) rule(ruleStep(`Most ${nouns}`, String(n)), (x) => (x.maxPlayers = n));
             e.currentTarget.value = String(s.maxPlayers);
           }}
         />
@@ -213,7 +253,7 @@
           <input
             type="checkbox"
             checked={!!s.finalClassic}
-            onchange={(e) => (e.currentTarget.checked ? (s.finalClassic = true) : delete s.finalClassic)}
+            onchange={(e) => tick('finalClassic', e.currentTarget.checked, 'Classic Final', true)}
             data-final-classic
           />
           Classic Final: {nouns} at 0 or less sit it out{@render note('finalClassic')}
@@ -226,8 +266,11 @@
           ? ''
           : ' Each partner clue can say otherwise in the editor.'}"
       >
-        <input type="checkbox" checked={!!s.partnerSteal} onchange={(e) => (e.currentTarget.checked ? (s.partnerSteal = true) : delete s.partnerSteal)} /> A miss
-        on a partner clue lets the others steal it
+        <input
+          type="checkbox"
+          checked={!!s.partnerSteal}
+          onchange={(e) => tick('partnerSteal', e.currentTarget.checked, 'Steals after a partner clue’s miss', true)}
+        /> A miss on a partner clue lets the others steal it
       </label>
       <!-- (Left out until ticked: the wager stays hidden until the host's Show wager, as before.) -->
       <label
@@ -237,7 +280,7 @@
         <input
           type="checkbox"
           checked={!!s.ddShowWager}
-          onchange={(e) => (e.currentTarget.checked ? (s.ddShowWager = true) : delete s.ddShowWager)}
+          onchange={(e) => tick('ddShowWager', e.currentTarget.checked, 'Show the Daily Double wager when the question opens', true)}
           data-dd-show-wager
         /> Show the Daily Double wager when the question opens
       </label>
@@ -257,9 +300,10 @@
             const t = e.currentTarget.value.trim();
             const v = t === '' ? WAGER_FLOOR : +t;
             const n = Number.isSafeInteger(v) && v >= 0 && v <= MAX_POINTS ? v : wagerFloor(s);
+            const words = ruleStep('Wagers go up to their score, or at least', formatPoints(n, s.currencySymbol));
             if (n === WAGER_FLOOR) {
-              if (s.wagerFloor !== undefined) delete s.wagerFloor;
-            } else if (n !== s.wagerFloor) s.wagerFloor = n;
+              if (s.wagerFloor !== undefined) rule(words, (x) => delete x.wagerFloor);
+            } else if (n !== s.wagerFloor) rule(words, (x) => (x.wagerFloor = n));
             e.currentTarget.value = String(wagerFloor(s));
           }}
           data-wager-floor
@@ -280,13 +324,18 @@
           onchange={(e) => {
             // Whole seconds, at least 1 (blank or 0: no countdown).
             const n = countdownSeconds(e.currentTarget.value);
-            if (n !== s.defaultTimerSeconds) s.defaultTimerSeconds = n;
+            if (n !== s.defaultTimerSeconds) rule(ruleStep('Default clue countdown', n === null ? 'none' : `${n} s`), (x) => (x.defaultTimerSeconds = n));
             e.currentTarget.value = n === null ? '' : String(n);
           }}
         />
       </label>
       <label class="check" data-auto-clock
-        ><input type="checkbox" bind:checked={s.timerAutoStart} /> Start the countdown when a question shows
+        ><input
+          type="checkbox"
+          checked={s.timerAutoStart}
+          onchange={(e) => tick('timerAutoStart', e.currentTarget.checked, 'Start the countdown when a question shows')}
+        />
+        Start the countdown when a question shows
         <span class="muted small round-own" data-auto-clock-note>The Final always starts its own countdown; a partner clue starts it on 📤 Send and start.</span
         ></label
       >
@@ -311,11 +360,29 @@
 
     <svelte:element this={part} class="part">Round intro</svelte:element>
     <div class="grid">
-      <label class="check"><input type="checkbox" bind:checked={s.roundIntro.titleCard} /> Show each round's title card</label>
-      <label class="check"><input type="checkbox" bind:checked={s.roundIntro.tileFill} /> Tiles fill in with an animation</label>
+      <label class="check"
+        ><input
+          type="checkbox"
+          checked={s.roundIntro.titleCard}
+          onchange={(e) => intro('titleCard', e.currentTarget.checked, ruleTick('Show each round’s title card', e.currentTarget.checked))}
+        /> Show each round's title card</label
+      >
+      <label class="check"
+        ><input
+          type="checkbox"
+          checked={s.roundIntro.tileFill}
+          onchange={(e) => intro('tileFill', e.currentTarget.checked, ruleTick('Tiles fill in with an animation', e.currentTarget.checked))}
+        /> Tiles fill in with an animation</label
+      >
       <label class="field">
         Reveal categories
-        <select bind:value={s.roundIntro.categoryReveal}>
+        <select
+          value={s.roundIntro.categoryReveal}
+          onchange={(e) => {
+            const v = e.currentTarget.value as keyof typeof REVEAL_WORDS;
+            if (v in REVEAL_WORDS) intro('categoryReveal', v, ruleStep('Reveal categories', REVEAL_WORDS[v]));
+          }}
+        >
           <option value="click">One at a time when I click (N)</option>
           <option value="auto">One at a time automatically</option>
           <option value="off">All at once</option>
@@ -326,7 +393,8 @@
     <svelte:element this={part} class="part">Host panel</svelte:element>
     <div class="grid">
       <label class="check">
-        <input type="checkbox" bind:checked={s.deductOnWrong} /> Show quick ✔/✘ buttons (one click for right or wrong)
+        <input type="checkbox" checked={s.deductOnWrong} onchange={(e) => tick('deductOnWrong', e.currentTarget.checked, 'Quick ✔/✘ buttons')} /> Show quick ✔/✘ buttons
+        (one click for right or wrong)
       </label>
     </div>
   </div>

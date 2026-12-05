@@ -30,6 +30,7 @@
     roundName,
     wholePoints,
     type ClueRef,
+    type GameSettings,
     type PickerPolicy,
     type RoundRules,
   } from '../lib/model';
@@ -302,6 +303,7 @@
   import { watchSinks } from '../lib/audioout.svelte';
   import {
     closedClue,
+    copySettingParts,
     finalNextStep,
     logged,
     reopenClue,
@@ -311,6 +313,7 @@
     redoFrom,
     revealStep,
     setPicker,
+    settingParts,
     nextPicker,
     stepText,
     undoAction,
@@ -614,20 +617,38 @@
    */
   const rulesRound = $derived(game.rounds[session.currentRound]);
   /**
-   * A change to the round being played's own rules, from ⚖ Rules: made in the game played, and kept in the editor's copy
-   * as one undoable step there (as ⚖ Game rules' changes are).
+   * A change to the round being played's own rules, from ⚖ Rules: made in the game played as one 📜 Log step (Ctrl+Z on
+   * the game screen takes it back), and kept in the editor's copy as one undoable step there (as ⚖ Game rules' changes are).
    */
   function applyRoundRule(label: string, set: (r: RoundRules & { picker?: PickerPolicy }) => void): void {
     const r = rulesRound;
     if (!r) return;
     const lets = isFinal(r) ? finalLetsNonPositive(game, r) : null;
-    set(r as RoundRules);
+    if (app.pregame) set(r as RoundRules);
+    else logged(session, `⚖ ${label}`, () => set(r as RoundRules), game);
     // (The Final being played: who's in it was settled as its wagers began. Said, so the change doesn't seem to do nothing.)
     if (isFinal(r) && session.phase === 'final' && session.final?.roundId === r.id && finalLetsNonPositive(game, r) !== lets)
       hint('Who plays this Final is set already: tick players in or out at the wagers');
     // (The app's copy of this game: the editor's, or a play-only file's own, as ⚖ Game rules' changes are kept.)
     const ed = app.game.id === game.id ? app.game.rounds.find((x) => x.id === r.id) : undefined;
     if (ed && ed !== r) step(label, () => set(ed as RoundRules), { during: 'play' });
+  }
+  /**
+   * A change in ⚖ Rules' Every round mid-game: one 📜 Log step (Ctrl+Z on the game screen takes it back). The editor's
+   * copy of the game follows the game's rules by itself (pregame.svelte.ts, RULES).
+   */
+  function applyGameRule(label: string, change: (s: GameSettings) => void): void {
+    if (app.pregame) change(game.settings);
+    else logged(session, label, () => change(game.settings), game);
+  }
+  /**
+   * An Undo or Redo of a mid-show change in ⚖ Rules, 📺 On stream or a buzzer setting: the editor's copy of this game
+   * follows it (one step there, as the change was), so ◀ Back to editor finds what's played.
+   */
+  function settingsFollow(a: ActionEvent, undone: boolean): void {
+    const parts = settingParts(a);
+    if (!parts.length || app.game.id !== game.id || app.game === game) return;
+    step(`${undone ? 'Undid' : 'Redid'} ${a.text}`, () => copySettingParts(game, app.game, parts), { during: 'play' });
   }
   /** ⚖ Rules mid-game (the host panel's ⚖ Rules): this round's, then the same rules as before the game, in a window. */
   let showRules = $state(false);
@@ -4379,6 +4400,7 @@
       undone.push({ log: 'action', id: a.id });
       pairClockFollow(was);
       resetFollow(a, true);
+      settingsFollow(a, true);
       clockFollow(a, true);
       if (openNow() !== clueWas) clueFollow(a);
       // A Daily Double's player back (taken out, then the Undo): picked again, for its ✔ / ✘ and Enter.
@@ -4435,6 +4457,7 @@
       pairClockFollow(was);
       if (a) {
         resetFollow(a, false);
+        settingsFollow(a, false);
         clockFollow(a, false);
         if (openNow() !== clueWas) clueFollow(a);
       }
@@ -8024,6 +8047,7 @@
           phones={phonesOn}
           onset={setBuzzSetting}
           ringArm={rulesRing}
+          onrule={applyGameRule}
         />
       </div>
       <!-- What viewers see beyond the game (the cover's words, the captions, the join code's corner), as before the game,

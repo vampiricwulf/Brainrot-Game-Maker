@@ -32,6 +32,7 @@ import { rowPhoneActs, rowPhoneWord, teamRow, type RowPhone, type TeamRow } from
 import { keptProgress, keptRound } from '../keptgame';
 import { streamGist } from '../streamgist';
 import { setStreamIn, type SetStream } from '../streamset';
+import { ruleStep, streamStep } from '../settingwords';
 import { RememberedFold } from '../../lib/fold.svelte';
 import { clone, randomizePartnerTiles } from '../../lib/ops';
 import type { Game, GameSettings, MediaRef, Session, StatValue } from '../../lib/model';
@@ -667,8 +668,14 @@ export function createPregame(host: PregameHost) {
 
   const stream = $derived(game.settings.stream ?? {});
 
-  /** A stream card's words or a caption, here and in the editor's copy of this game (kept, undoable there). */
-  const setStream: SetStream = (key, value, label) => setStreamIn(game, key, value, label);
+  /**
+   * A stream card's words or a caption, here and in the editor's copy of this game (kept, undoable there). Mid-show
+   * (⚖ Rules' 📺 On stream, the 📱 pop-up's corner tick) it's a 📜 Log step too: Ctrl+Z on the game screen takes it back.
+   */
+  const setStream: SetStream = (key, value, label) => {
+    if (app.pregame) setStreamIn(game, key, value, label);
+    else logged(session, streamStep(label), () => setStreamIn(game, key, value, label), game);
+  };
 
   /** Phone buzzer teams are on: the pre-game list is of teams (people join them from their phone). */
   const pregameTeams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
@@ -722,7 +729,11 @@ export function createPregame(host: PregameHost) {
 
   /** At the most players (👥 Players, or before the game): one more may join. */
   function raiseMost(): void {
-    if (game.settings.maxPlayers < MAX_PLAYERS) game.settings.maxPlayers++;
+    if (game.settings.maxPlayers >= MAX_PLAYERS) return;
+    const raise = () => game.settings.maxPlayers++;
+    // (Mid-show, a ⚖ Rules change like any other: a 📜 Log step of its own, which Ctrl+Z takes back.)
+    if (app.pregame) raise();
+    else logged(session, ruleStep(`Most ${pregameTeams ? 'teams' : 'players'}`, String(game.settings.maxPlayers + 1)), raise, game);
   }
 
   // ---------- Undo and redo before the game ----------

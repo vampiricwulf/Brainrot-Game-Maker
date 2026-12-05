@@ -399,6 +399,26 @@ try {
   await rulesDialog.waitFor();
   await page.keyboard.press('Escape');
   assert((await rulesDialog.count()) === 0, 'Enter on the rules window closes it, as Esc does');
+  // A rule changed mid-game is a step of the show: Ctrl+Z on the game screen takes it back (never a score from before
+  // it), its toast naming it in plain words, and Ctrl+Shift+Z brings it back.
+  await page.getByRole('button', { name: '⚖ Rules' }).click();
+  const negative = rulesDialog.getByLabel('Allow negative scores');
+  const wasNegative = await negative.isChecked();
+  await negative.click();
+  await rulesDialog.getByRole('button', { name: 'Done' }).click();
+  await rulesDialog.waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+z');
+  await toastsIn(page, { hasText: `Undid ⚖ Allow negative scores: ${wasNegative ? 'off' : 'on'}` }).waitFor();
+  await page.getByRole('button', { name: '⚖ Rules' }).click();
+  assert((await negative.isChecked()) === wasNegative, 'mid-game, Ctrl+Z takes back a rule changed in ⚖ Rules: “Undid ⚖ Allow negative scores: …”');
+  await page.keyboard.press('Escape');
+  await rulesDialog.waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+Shift+z');
+  await toastsIn(page, { hasText: `Redid ⚖ Allow negative scores: ${wasNegative ? 'off' : 'on'}` }).waitFor();
+  await page.getByRole('button', { name: '⚖ Rules' }).click();
+  assert((await negative.isChecked()) !== wasNegative, 'and Ctrl+Shift+Z brings it back');
+  await page.keyboard.press('Escape');
+  await rulesDialog.waitFor({ state: 'detached' });
 
   // ---------- Rematch keeps Bo's picture, and a roster edit then doesn't take it off the game ----------
   await page.waitForTimeout(450);

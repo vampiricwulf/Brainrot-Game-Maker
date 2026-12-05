@@ -2431,6 +2431,18 @@ async function onStreamDuring() {
     (await brb.getAttribute('title')) === 'K: viewers see only your “Pizza is here” card',
     `and ⬛ Be right back's tooltip quotes the new words (${await brb.getAttribute('title')})`,
   );
+  // A step of the show too: Ctrl+Z on the game screen takes the new words back, its toast naming the change, and
+  // Ctrl+Shift+Z brings them back.
+  await p.keyboard.press('Control+z');
+  await toastsIn(p, { hasText: 'Undid 📺 Be right back card text “Pizza is here”' }).waitFor();
+  await until(async () => (await brb.getAttribute('title'))?.includes('“Snack break”'), {
+    what: 'mid-game, Ctrl+Z takes back the cover card’s new words (⬛’s tooltip quotes “Snack break” again)',
+  });
+  assert(true, 'mid-game, Ctrl+Z takes back the cover card’s new words: “Undid 📺 Be right back card text “Pizza is here””');
+  await p.keyboard.press('Control+Shift+z');
+  await toastsIn(p, { hasText: 'Redid 📺 Be right back card text “Pizza is here”' }).waitFor();
+  await until(async () => (await brb.getAttribute('title'))?.includes('“Pizza is here”'), { what: 'Ctrl+Shift+Z brings the new words back' });
+  assert(true, 'and Ctrl+Shift+Z brings them back');
   // Right-click ⬛ › ✎ The card’s words… opens ⚖ Rules at 📺 On stream, the keys in the card's words.
   await brb.click({ button: 'right' });
   await p.getByRole('menuitem', { name: /✎ The card’s words…/ }).click();

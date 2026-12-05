@@ -11,6 +11,7 @@ import {
   type BoardSpace,
   type FinalState,
   type Game,
+  type GameSettings,
   type OpenClue,
   type PartnerState,
   type RevealKey,
@@ -1039,7 +1040,7 @@ export function forgetGameParts(session: Session): void {
     if (json === undefined) return json;
     try {
       const o = JSON.parse(json) as Record<string, unknown>;
-      for (const k of Object.keys(o)) if (/^(board|screen|map|slide):/.test(k)) delete o[k];
+      for (const k of Object.keys(o)) if (/^(board|screen|map|slide|setting|rules):/.test(k)) delete o[k];
       return JSON.stringify(o);
     } catch {
       return json;
@@ -1083,7 +1084,9 @@ function finalStates(session: Session): FinalState[] {
  * What a step can change, part by part as JSON: the session's parts and the host's choices, and with `game` each map
  * and screen of the game being played (improvising changes those: a new screen, a new look, renaming an object on a
  * screen). Tiles go one by one, so a step only puts back the tiles it changed itself (closing a clue is a step of its
- * own: closeClue). A Final keeps who plays, the reveal order and the wagers (its results follow the score log).
+ * own: closeClue). A Final keeps who plays, the reveal order and the wagers (its results follow the score log). With
+ * `game` too, each of its settings and each round's own rules, one by one (a mid-show change in ⚖ Rules, 📺 On stream or
+ * a buzzer setting is a step).
  */
 function capture(session: Session, game?: Game): Record<string, string> {
   const out: Record<string, string> = {};
@@ -1128,6 +1131,11 @@ function capture(session: Session, game?: Game): Record<string, string> {
       out[`map:${w.id}/${m.id}`] = JSON.stringify({ cols: m.cols, rows: m.rows });
       for (const s of m.screens) out[`screen:${w.id}/${m.id}/${s.id}`] = JSON.stringify(s);
     }
+  // The game's settings, each its own part (an Undo puts back only the one its step changed), and each round's own rules.
+  if (game) {
+    for (const [k, v] of Object.entries(game.settings)) if (v !== undefined) out[`setting:${k}`] = JSON.stringify(v);
+    for (const r of game.rounds) out[`rules:${r.id}`] = JSON.stringify(roundRulesOf(r));
+  }
   // Board-game boards edited during play (✎ Edit board): their spaces and Start.
   for (const r of game?.rounds ?? []) if (r.mode === 'boardgame') out[`board:${r.id}`] = JSON.stringify({ spaces: r.spaces, start: r.start ?? null });
   // Slides (and boards' pictures) the host changed during play: each one's items.
@@ -1167,6 +1175,8 @@ function restore(session: Session, json: string, game?: Game): void {
     else if (k.startsWith('pair:')) putPair(session, k.slice(5), v as Pair | null);
     else if (k.startsWith('map:') || k.startsWith('screen:')) putBack(game, k, v as WorldMap | Screen | null);
     else if (k.startsWith('board:')) putBoard(game, k.slice(6), v as { spaces: BoardSpace[]; start: string | null } | null);
+    else if (k.startsWith('setting:')) putSetting(game, k.slice(8), v);
+    else if (k.startsWith('rules:')) putRoundRules(game, k.slice(6), v as Record<string, unknown> | null);
     else if (k.startsWith('slide:') && game && Array.isArray(v)) slideHolder(game, k.slice(6))?.set(v as SlideElement[]);
     else if (k.startsWith('reveals:')) putSlice(session, k, v);
   }
@@ -1295,6 +1305,66 @@ function putBoard(game: Game | undefined, roundId: string, v: { spaces: BoardSpa
   if (!v || r?.mode !== 'boardgame') return;
   r.spaces = v.spaces;
   r.start = v.start ?? undefined;
+}
+
+/** Every round rule (RoundRules, and a board's picker): what a round can set apart from the game's settings. */
+const ROUND_RULE_KEYS = ['missesFree', 'nonPositive', 'placement', 'headline', 'plates', 'picker'] as const;
+
+/** A round's own rules, as a step keeps them (only those it has). */
+function roundRulesOf(r: Round): Record<string, unknown> {
+  const o = r as unknown as Record<string, unknown>;
+  return Object.fromEntries(ROUND_RULE_KEYS.flatMap((k) => (o[k] === undefined ? [] : [[k, o[k]]])));
+}
+
+/** One of the game's settings as it was (null: it wasn't set). */
+function putSetting(game: Game | undefined, key: string, v: unknown): void {
+  if (!game) return;
+  const s = game.settings as unknown as Record<string, unknown>;
+  if (v === null || v === undefined) delete s[key];
+  else s[key] = v;
+}
+
+/** A round's own rules as they were (each one it didn't have is left out again). */
+function putRoundRules(game: Game | undefined, roundId: string, v: Record<string, unknown> | null): void {
+  const r = game?.rounds.find((x) => x.id === roundId) as unknown as Record<string, unknown> | undefined;
+  if (!r || !v) return;
+  for (const k of ROUND_RULE_KEYS) {
+    if (v[k] === undefined) delete r[k];
+    else r[k] = v[k];
+  }
+}
+
+/** The game's settings and round rules a step changed (its `setting:` and `rules:` parts). */
+export function settingParts(e: Pick<ActionEvent, 'before'>): string[] {
+  try {
+    return Object.keys(JSON.parse(e.before) as Record<string, unknown>).filter((k) => k.startsWith('setting:') || k.startsWith('rules:'));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Those parts (settingParts) from the game played into another copy of it (the editor's), as the game played has them
+ * now: an Undo or Redo of a mid-show change in ⚖ Rules, 📺 On stream or a buzzer setting reaches the editor's copy too.
+ * Returns whether anything changed there.
+ */
+export function copySettingParts(from: Game, to: Game, parts: string[]): boolean {
+  let changed = false;
+  for (const p of parts) {
+    if (p.startsWith('setting:')) {
+      const k = p.slice(8) as keyof GameSettings;
+      if (JSON.stringify(from.settings[k] ?? null) === JSON.stringify(to.settings[k] ?? null)) continue;
+      putSetting(to, k, copy(from.settings[k]));
+      changed = true;
+    } else if (p.startsWith('rules:')) {
+      const r = from.rounds.find((x) => x.id === p.slice(6));
+      const t = to.rounds.find((x) => x.id === p.slice(6));
+      if (!r || !t || JSON.stringify(roundRulesOf(r)) === JSON.stringify(roundRulesOf(t))) continue;
+      putRoundRules(to, t.id, copy(roundRulesOf(r)));
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 /** Only the newest steps keep their snapshots (a long show must not grow without bound). */

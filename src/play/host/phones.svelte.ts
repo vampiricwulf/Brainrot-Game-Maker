@@ -87,6 +87,7 @@ import { chime } from '../../lib/chime';
 import type { RoomBuzz, RoomAnswer, RoomCardSeen, RoomPasses, RoomQueue, RoomWager } from '../../lib/roomlink';
 import type { SetBuzzSetting } from '../BuzzerOptions.svelte';
 import { roomClosed } from '../phonewords';
+import { buzzStep } from '../settingwords';
 import { startRollOff } from '../../lib/overlay';
 import type { Place } from '../../lib/historylabel';
 import { isColorTaken, nextFreeColor, obsKeyed } from '../../lib/colors';
@@ -172,11 +173,19 @@ export function createPhones(host: PhonesHost) {
    */
   const phonesOn = $derived(buzzerOn(game.settings));
 
-  /** A buzzer setting, here and in the editor's copy of this game (kept, undoable there). Turning it off ends the room. */
+  /**
+   * A buzzer setting, here and in the editor's copy of this game (kept, undoable there). Turning it off ends the room.
+   * Mid-show it's a 📜 Log step too (Ctrl+Z on the game screen takes it back, the editor's copy following): not Buzzer
+   * mode, whose switch is only before the game (off, it ends the room, which no Undo opens again).
+   */
   const setBuzzSetting: SetBuzzSetting = (key, value, label) => {
     const apply = (g: Game) => (g.settings[key] = value);
-    apply(game);
-    if (app.game.id === game.id) step(label, () => apply(app.game), { during: 'play' });
+    const both = () => {
+      apply(game);
+      if (app.game.id === game.id) step(label, () => apply(app.game), { during: 'play' });
+    };
+    if (!app.pregame && key !== 'buzzer') logged(session, buzzStep(key, value), both, game);
+    else both();
     if (key === 'buzzer' && !value && session.remote) closePhoneRoom();
   };
   const earlyMs = $derived(Math.round((game.settings.earlyBuzzLock ?? 1) * 1000));

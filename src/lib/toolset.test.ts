@@ -59,8 +59,11 @@ import {
   clampStat,
   closeClue,
   closedClue,
+  copySettingParts,
+  forgetGameParts,
   reopenClue,
   lastAction,
+  settingParts,
   startStep,
   logged,
   hasWorldRound,
@@ -578,6 +581,59 @@ describe('Undo and Redo in play (the score log and the action log together)', ()
     undoLast(session, undone);
     applyScore(session, game, ['a'], 5, 'Oops');
     expect([redoFrom(session, undone), undone.length]).toEqual([undefined, 0]);
+  });
+
+  it('takes back a mid-show change in ⚖ Rules, 📺 On stream or a buzzer setting, not the score before it', () => {
+    const { game, session } = setup();
+    const board = newRound('Round 1');
+    game.rounds.push(board);
+    // (The editor's copy of the game: an Undo in play reaches it too.)
+    const ed = JSON.parse(JSON.stringify(game)) as Game;
+    const neg = game.settings.allowNegativeScores;
+    game.settings.stream = { coverText: 'Snack break' };
+    applyScore(session, game, ['a'], 100, 'Clue 1');
+    logged(session, '⚖ Allow negative scores', () => (game.settings.allowNegativeScores = !neg), game);
+    logged(session, '📺 Be right back card text', () => (game.settings.stream = { ...game.settings.stream, coverText: 'Pizza' }), game);
+    logged(session, '📱 New players from their phone: on', () => (game.settings.phoneJoin = true), game);
+    logged(session, '⚖ Who picks next in round 1', () => (board.picker = 'seat'), game);
+    // Each change is one step, holding only what it changed.
+    expect(session.actionLog!.map((a) => settingParts(a))).toEqual([
+      ['setting:allowNegativeScores'],
+      ['setting:stream'],
+      ['setting:phoneJoin'],
+      [`rules:${board.id}`],
+    ]);
+    session.actionLog!.at(-1)!.ts = Date.now() + 1;
+    const undone: Undone[] = [];
+    // Ctrl+Z takes the newest back first (a rule, not the score from before it).
+    for (let i = 0; i < 4; i++) {
+      const a = lastAction(session);
+      const s = session.scoreLog.filter((x) => !x.undone).at(-1);
+      expect(!!a && (!s || a.ts >= s.ts)).toBe(true);
+      undone.push({ log: 'action', id: undoAction(session, game)!.id });
+    }
+    expect([board.picker, game.settings.phoneJoin, game.settings.stream, game.settings.allowNegativeScores, score(session, 'a')]).toEqual([
+      undefined,
+      undefined,
+      { coverText: 'Snack break' },
+      neg,
+      100,
+    ]);
+    // Redo brings them back; the editor's copy takes what a step changed, as the game played has it now.
+    for (let i = 0; i < 4; i++) redoAction(session, game);
+    expect([board.picker, game.settings.phoneJoin, game.settings.stream?.coverText, game.settings.allowNegativeScores]).toEqual(['seat', true, 'Pizza', !neg]);
+    const parts = session.actionLog!.flatMap((a) => settingParts(a));
+    expect(copySettingParts(game, ed, parts)).toBe(true);
+    expect([(ed.rounds[0] as BoardRound).picker, ed.settings.phoneJoin, ed.settings.stream?.coverText, ed.settings.allowNegativeScores]).toEqual([
+      'seat',
+      true,
+      'Pizza',
+      !neg,
+    ]);
+    expect(copySettingParts(game, ed, parts)).toBe(false);
+    // Resumed with the editor's edits: the steps forget them, as they forget the screens and boards.
+    forgetGameParts(session);
+    expect(session.actionLog!.flatMap((a) => settingParts(a))).toEqual([]);
   });
 
   it('with nothing to go by (after a reload), redoes the action log first', () => {
