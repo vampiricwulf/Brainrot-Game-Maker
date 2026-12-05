@@ -1539,8 +1539,17 @@ try {
     await aud.locator('.cover').waitFor({ state: 'detached' });
     await aud.waitForTimeout(1000);
     assert(!(await track(aud, 30)).playing, 'paused, then ⬛ Be right back and ▶ Back on: the music is still paused');
+    // Paused, ⬛ Be right back, and ▶ under it: it waits for ▶ Back on, then plays.
+    await page.keyboard.press('k');
+    await aud.locator('.cover').waitFor();
     await row.getByRole('button', { name: 'Play' }).click();
+    await off();
+    await aud.waitForTimeout(1000);
+    assert(!(await track(aud, 30)).playing, 'paused, ⬛ Be right back, then ▶ under it: the music still waits');
+    await page.keyboard.press('k');
+    await aud.locator('.cover').waitFor({ state: 'detached' });
     await playingIn(aud, 30);
+    assert(true, 'and ▶ Back on plays it');
     // ■: silent until the party goes where another track plays (and the row goes meanwhile).
     await row.getByRole('button', { name: 'Stop' }).click();
     await playingIn(aud, 30, false);

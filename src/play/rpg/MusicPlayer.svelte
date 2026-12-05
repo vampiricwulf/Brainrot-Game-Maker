@@ -136,7 +136,7 @@
     });
   });
 
-  // The host's ⏸ / ▶ in Playing now (not under the cover: that one waits for it).
+  // The host's ⏸ / ▶ in Playing now (▶ under the cover waits for it).
   let pausedWas = untrack(() => paused);
   $effect(() => {
     const p = paused;
@@ -145,7 +145,11 @@
       pausedWas = p;
       if (!current) return;
       if (p && !current.paused) current.pause();
-      else if (!p && current.paused && !covered() && !held) start(current);
+      else if (!p && current.paused) {
+        // (▶ under the cover: it starts on ▶ Back on.)
+        if (covered()) held = true;
+        else if (!held) start(current);
+      }
     });
   });
 
