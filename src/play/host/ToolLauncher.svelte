@@ -58,8 +58,8 @@
     onasktoken?: (a: TokenAskReq) => void;
     onrolloff: (ids: string[], sides: number) => void;
     /**
-     * 🔇 Stop sounds: shown while the round intro's music may still be playing (it goes on until a tile opens), or the
-     * Final's think music (until its answer).
+     * 🔇 Stop sounds: shown while something viewers hear is playing (a row of Playing now: the slide's media, the round
+     * intro's or think music, a button's long sound, the RPG music), or waits under ⬛; it stops all of it.
      */
     onstopsounds?: () => void;
     /** ↩ Take back a card sent from 🤫 Cards › Send a card or from a tile's panel. */
@@ -567,7 +567,7 @@
     <button
       class="stop"
       onclick={() => ((menu = null), onstopsounds())}
-      title="🔇 Stop sounds (Shift+M): the game's sounds on stream, like the round intro's music or the Final's think music"
+      title="🔇 Stop sounds (Shift+M): everything viewers hear stops: the slide's video and sound, the intro or think music, a button's sound, the RPG music"
       >🔇 <span class="word">Stop sounds</span></button
     >
   {/if}

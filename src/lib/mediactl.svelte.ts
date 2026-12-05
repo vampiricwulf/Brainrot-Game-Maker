@@ -10,8 +10,12 @@ export type MediaRole = 'single' | 'mirror' | 'audience';
 
 export interface MediaState {
   label: string;
-  /** 'external': a site's own player (Google Drive, Streamable) that the app can't pause, seek or mute. */
-  kind: 'video' | 'audio' | 'youtube' | 'remote' | 'external';
+  /**
+   * 'external': a site's own player (Google Drive, Streamable) that the app can't pause, seek or mute. 'cue': a long game
+   * sound (the round intro's music, a button's sound: live.ts isLong); 'music': an RPG screen's or map's music. Those two
+   * are Playing now's own rows (spec MERGES-2 §P.2): ⏸/▶, volume and ■ only, never a key's target, nowhere kept.
+   */
+  kind: 'video' | 'audio' | 'youtube' | 'remote' | 'external' | 'cue' | 'music';
   paused: boolean;
   time: number;
   duration: number;
@@ -128,8 +132,50 @@ export function previewMediaScope(): () => void {
  * if there's other media, and never one whose file is missing. Its row alone says so in its buttons' tooltips.
  */
 export function keyTarget<T extends MediaState>(rows: [string, T][]): [string, T] | undefined {
-  const live = rows.filter(([, s]) => !s.missing);
+  // (Never a game sound's or the RPG music's row: Space doesn't pause the intro's music instead of a clip.)
+  const live = rows.filter(([, s]) => !s.missing && !gameSound(s));
   return live.find(([, s]) => !s.silent) ?? live[0];
+}
+
+/** A row of Playing now's own (a long game sound, the RPG music), not a slide's media. */
+export const gameSound = (s: Pick<MediaState, 'kind'>): boolean => s.kind === 'cue' || s.kind === 'music';
+
+/**
+ * A row whose place is put back when its window comes back (the audience window opened again: sync's hello): a slide's
+ * media with a length, not a site's own player (it can't be sought), nor one still waiting to play by itself (it does
+ * there, after its entrance). Never a game sound (one never plays again in a window opened later) nor the RPG music (it
+ * follows Live.music, not a time).
+ */
+export const keepsPlace = (s: MediaState): boolean => s.kind !== 'external' && !gameSound(s) && s.duration > 0 && !s.waiting;
+
+/**
+ * Playing now's rows that 🔇 Stop sounds (Shift+M) reaches, and that make it show (MERGES-2 §P.2): every row but a silent
+ * loop (a GIF turned video: stopping it would freeze the picture), a file missing from this computer and one that failed.
+ * Those keep their rows.
+ */
+export function listed<T extends MediaState>(rows: [string, T][]): [string, T][] {
+  return rows.filter(([, s]) => !s.silent && !s.missing && !s.failed);
+}
+
+/**
+ * Something viewers hear is playing: a listed row not paused (a site's own player while it's showing: the app can't
+ * tell), or one waiting under ⬛ Be right back (`held`).
+ */
+export function sounding<T extends MediaState>(rows: [string, T][], held: (id: string, s: T) => boolean = () => false): boolean {
+  return listed(rows).some(([id, s]) => (s.kind === 'external' ? s.shown !== false : !s.paused) || held(id, s));
+}
+
+/**
+ * 🔇 Stop sounds (Shift+M): everything listed stops. A slide's media pauses (it stays on its slide, where it was), a
+ * site's own player is taken off the screen, a game sound ends (`send`: the commands, as the rows' own); the RPG music
+ * is silenced until its track changes (`silence`: Live.music, the host's to write, never a command).
+ */
+export function stopAll<T extends MediaState>(rows: [string, T][], send: (cmd: MediaCmd) => void, silence: () => void): void {
+  for (const [el, s] of listed(rows)) {
+    if (s.kind === 'music') silence();
+    // (A site's own player already taken off stays off.)
+    else if (s.kind !== 'external' || s.shown !== false) send({ el, op: s.kind === 'cue' || s.kind === 'external' ? 'stop' : 'pause' });
+  }
 }
 
 export function registerMedia(id: string, role: MediaRole, handle: MediaHandle, state: MediaState, start = 0): void {
@@ -162,7 +208,7 @@ export function setMediaRole(id: string, role: MediaRole): void {
   if (!e || e.role === role) return;
   const st = localMedia[id];
   // (Not a site's own player, nor one not loaded yet or still waiting to play by itself: those start afresh there.)
-  if (e.role === 'single' && role === 'mirror' && st && st.kind !== 'external' && st.duration > 0 && !st.waiting)
+  if (e.role === 'single' && role === 'mirror' && st && keepsPlace(st))
     handover.set(id, { time: st.time, paused: st.paused, muted: st.muted && !st.blocked, volume: st.volume, loop: st.loop, at: Date.now() });
   else handover.delete(id);
   e.role = role;
@@ -206,7 +252,7 @@ export function unregisterMedia(id: string): void {
   const st = localMedia[id];
   // Only in the scope it came up in: not the editor's preview's media (it came up in none). Nor one still waiting to
   // play by itself: it starts afresh, after its entrance again.
-  if (e && st && scope && e.scope === scope && st.kind !== 'external' && !st.waiting)
+  if (e && st && scope && e.scope === scope && st.kind !== 'external' && !gameSound(st) && !st.waiting)
     kept.set(`${e.role}:${id}`, { time: st.time, muted: st.muted, paused: st.paused, volume: st.volume, loop: st.loop });
   restoring.delete(id);
   handover.delete(id);

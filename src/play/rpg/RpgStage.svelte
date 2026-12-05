@@ -12,11 +12,24 @@
   import { STILL_PX } from '../../lib/longpress';
   import { fade, fly } from '../../lib/motion.svelte';
   import type { MediaRole } from '../../lib/mediactl.svelte';
+  import type { LiveMusic } from '../../lib/live';
   import { mediaUrls } from '../../lib/media.svelte';
   import { isRpg, SLIDE_H, SLIDE_W, type Game, type Position, type Screen, type ScreenRef, type Session, type SlideElement } from '../../lib/model';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import AvatarToken from '../../lib/rpg/AvatarToken.svelte';
-  import { activeParty, DIR_VEC, findIn, focusRef, neverShown, occupiedScreens, screenElements, screenSlide, screenStage, worldById } from '../../lib/rpg';
+  import {
+    activeParty,
+    DIR_VEC,
+    findIn,
+    focusRef,
+    musicAt,
+    neverShown,
+    occupiedScreens,
+    screenElements,
+    screenSlide,
+    screenStage,
+    worldById,
+  } from '../../lib/rpg';
   import { objectSeen } from '../../lib/hidden';
   import { wornTokens } from '../../lib/tokens';
   import { boxNext, dragGhost, dropHover, dropTarget } from '../dragdrop.svelte';
@@ -49,10 +62,13 @@
     onpickup,
     ongroupmove,
     onband,
+    music: musicSet,
   }: {
     game: Game;
     session: Session;
     role: MediaRole;
+    /** What the host set for the music in Playing now (Live.music): paused, how loud, a track silenced. */
+    music?: LiveMusic;
     /** Host: the selected players (ringed in the host's copy in dual mode, never on stream). */
     selected?: string[];
     /** Host: the objects selected on the stage (Shift/Ctrl+click), ringed in the host's copy. */
@@ -112,12 +128,8 @@
   const stripPlayers = $derived(session.players.length > 12 && party ? session.players.filter((p) => party.members.includes(p.id)) : session.players);
   const bar = $derived(game.theme?.scoreBar ?? 'bottom');
   const placeCaption = $derived(!!game.settings.stream?.placeCaption);
-  const music = $derived.by(() => {
-    const ref = panes[0];
-    const found = world && ref ? findIn(world, ref) : null;
-    const id = found?.screen.music ?? found?.map.music;
-    return id ? mediaUrls[id] : undefined;
-  });
+  /** The track playing now (the first pane's screen's, else its map's): the host works it out the same way. */
+  const music = $derived(musicAt(game, session));
 
   /** Split view: each screen at half size, in a 2×2 grid; two side by side in the middle, a third centred below. */
   function paneAt(i: number, n: number): string {
@@ -690,7 +702,7 @@
     <div class="empty">{world ? `${world.name} has no screen to start on yet.` : 'This round has no world yet.'}</div>
   {/if}
 </div>
-{#if role !== 'mirror'}<MusicPlayer src={music} />{/if}
+{#if role !== 'mirror'}<MusicPlayer src={music && mediaUrls[music.media]} media={music?.media} from={music?.from} music={musicSet} {role} />{/if}
 
 <style>
   .rpg {

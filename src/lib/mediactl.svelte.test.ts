@@ -4,14 +4,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyLocal,
   handover,
+  keepsPlace,
   keyTarget,
+  listed,
   localMedia,
   mediaScope,
   previewMediaScope,
   registerMedia,
   setMediaRole,
+  sounding,
+  stopAll,
   unregisterMedia,
   updateMedia,
+  type MediaCmd,
   type MediaHandle,
   type MediaState,
 } from './mediactl.svelte';
@@ -185,5 +190,94 @@ describe('the row the host’s keys reach (Space, ← →, M, Y)', () => {
     expect(keyTarget(rows({ missing: true, failed: true }))).toBeUndefined();
     // (A link that failed is still reached: Y opens it.)
     expect(keyTarget(rows({ failed: true, openUrl: 'https://example.com/a.mp4' }, {}))?.[0]).toBe('e0');
+  });
+
+  it('never a game sound’s or the RPG music’s row (Playing now), alone or beside a silent loop', () => {
+    const rows = (...s: Partial<MediaState>[]): [string, MediaState][] => s.map((x, i) => [`e${i}`, state(x)]);
+    expect(keyTarget(rows({ kind: 'cue' }))).toBeUndefined();
+    expect(keyTarget(rows({ kind: 'music' }))).toBeUndefined();
+    expect(keyTarget(rows({ kind: 'cue' }, { kind: 'music' }, { silent: true }))?.[0]).toBe('e2');
+    expect(keyTarget(rows({ kind: 'cue' }, { kind: 'video' }))?.[0]).toBe('e1');
+  });
+});
+
+describe('Playing now’s rows of game sounds (a long cue, the RPG music)', () => {
+  it('are never kept where they were, nor put back in a window opened again', () => {
+    mediaScope('clue:0.0.0');
+    const h = fake();
+    registerMedia('cue:n1', 'single', h, state({ kind: 'cue', duration: 30, time: 12 }));
+    unregisterMedia('cue:n1');
+    registerMedia('cue:n1', 'single', h, state({ kind: 'cue', duration: 30 }));
+    updateMedia('cue:n1', { duration: 30 });
+    expect(h.calls).toEqual([]);
+    // (As the audience window opens: no handover for them.)
+    registerMedia('music', 'single', fake(), state({ kind: 'music', duration: 60, time: 5 }));
+    setMediaRole('music', 'mirror');
+    expect(handover.has('music')).toBe(false);
+    expect([keepsPlace(state({ kind: 'cue', duration: 30 })), keepsPlace(state({ kind: 'music', duration: 30 }))]).toEqual([false, false]);
+    // (A clip with a length still is; one not loaded, a site's own player, or one waiting for its entrance isn't.)
+    expect(keepsPlace(state({ kind: 'video', duration: 30 }))).toBe(true);
+    expect([
+      keepsPlace(state({ duration: 0 })),
+      keepsPlace(state({ kind: 'external', duration: 30 })),
+      keepsPlace(state({ duration: 30, waiting: true })),
+    ]).toEqual([false, false, false]);
+  });
+});
+
+describe('🔇 Stop sounds (Shift+M): everything listed in Playing now', () => {
+  const rows = (...s: Partial<MediaState>[]): [string, MediaState][] => s.map((x, i) => [`e${i}`, state(x)]);
+
+  it('lists every row but a silent loop (a GIF: stopping it would freeze it), a missing file and a failed one', () => {
+    const all = rows(
+      { kind: 'video' },
+      { silent: true },
+      { missing: true, failed: true },
+      { failed: true },
+      { kind: 'cue' },
+      { kind: 'music' },
+      { kind: 'external' },
+    );
+    expect(listed(all).map(([id]) => id)).toEqual(['e0', 'e4', 'e5', 'e6']);
+  });
+
+  it('shows while a listed row plays (a site’s own player while it shows), or one waits under ⬛', () => {
+    expect(sounding(rows({ paused: true }, { silent: true }))).toBe(false);
+    expect(sounding(rows({ paused: true }, { kind: 'cue' }))).toBe(true);
+    expect(sounding(rows({ paused: true, kind: 'music' }))).toBe(false);
+    expect(sounding(rows({ kind: 'external', paused: true, shown: true }))).toBe(true);
+    expect(sounding(rows({ kind: 'external', paused: true, shown: false }))).toBe(false);
+    // (A playing GIF, or a failed clip, never.)
+    expect(sounding(rows({ silent: true }, { failed: true }))).toBe(false);
+    expect(sounding(rows({ paused: true, kind: 'cue' }), () => true)).toBe(true);
+  });
+
+  it('pauses a slide’s media, takes a site’s own player off, ends a game sound and silences the RPG music', () => {
+    const sent: MediaCmd[] = [];
+    let silenced = 0;
+    const all = rows(
+      { kind: 'video' },
+      { kind: 'audio', paused: true },
+      { kind: 'youtube' },
+      { kind: 'external' },
+      { kind: 'external', shown: false },
+      { kind: 'cue' },
+      { kind: 'music' },
+      { kind: 'video', silent: true },
+      { kind: 'audio', missing: true, failed: true },
+    );
+    stopAll(
+      all,
+      (c) => sent.push(c),
+      () => silenced++,
+    );
+    expect(sent).toEqual([
+      { el: 'e0', op: 'pause' },
+      { el: 'e1', op: 'pause' },
+      { el: 'e2', op: 'pause' },
+      { el: 'e3', op: 'stop' },
+      { el: 'e5', op: 'stop' },
+    ]);
+    expect(silenced).toBe(1);
   });
 });

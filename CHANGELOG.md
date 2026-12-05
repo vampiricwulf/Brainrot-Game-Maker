@@ -17,6 +17,12 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Added
 
 - ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it. Answered with the keys, they stay on the token's chip (9ce93da9, 46b7737f, d98f6ef5, d5d3aedc).
+- The round intro's music, the Final's think music and a button's long sound (8 seconds or more) each get a row under the status line, named by what they are, with ⏸, volume and ■, so you can see they're still playing and stop or lower just that one (fbb8340d).
+- In an RPG round the map's or screen's music has a row too: pause it, turn it down, or ■ silence it until the next track (27bb7494).
+
+### Changed
+
+- 🔇 Stop sounds shows whenever something viewers hear is playing, and it (and Shift+M) now stops everything: the slide's video and sound too, a button's sound and the RPG music. M still mutes the slide's media. Where the tools row folds behind ⋯ Tools (a slide's clips, the Final's reveals, a phone held upright), 🔇 folds with it: `Shift+M` and each row's ■ still work (12a3d347, d6309993).
 
 ### Fixed
 
@@ -26,6 +32,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - RPG rounds in one window (viewers see the host panel): in the ⤢ Full map (`J`), a picked screen viewers have been to no longer shows its hidden objects faded in its preview, nor its arrival points; it shows the screen as viewers know it, and 🫣 Peek shows the hidden ones too (05baf92c).
 - The host panel's bar under the stage stays on one line with a wider system font (Linux's), ❔ Help and 🚪 Exit at its right: its buttons sit a little closer together, up to 1180px wide. Checked with a mouse at 1041, 1024, 985, 961, 911 and 853px wide, and on a tablet held upright 820px wide (accea2ed, d7db1e28).
 - ▶ Play's 👥 Players: with the buzzer room up, each player's row keeps ▲ ▼ 🗑 on its line at 1280px wide with a wider system font (Linux's): the name box gives way a little more, and the ⋮⋮ grip takes the same room in every font (e7afc88b).
+- RPG rounds: screen music you paused with ⏸ in Playing now, then ▶ pressed on it under ⬛ Be right back, now plays on ▶ Back on. Before, it stayed silent while its row said it was playing (4ef31351).
+- 🔇 Stop sounds (`Shift+M`) pressed under ⬛ Be right back, while it held a slide's video or sound, now goes away at once. Before, it stayed in the tools row until ▶ Back on, and pressing it again did nothing (42f6ebf8).
 
 ## 2026-12-04
 

@@ -502,6 +502,23 @@ export function findIn(world: World, ref: ScreenRef): { map: WorldMap; screen: S
   return map && screen ? { map, screen } : null;
 }
 
+/**
+ * The music playing in an RPG round now (MERGES-2 §P.3): the first pane's screen's track (the followed party's screen,
+ * or in split view the first screen with players on it), else its map's, as the stage plays it; by its media id
+ * (Game.media), never a URL (each window makes its own). None outside an RPG round, or with no track there.
+ */
+export function musicAt(game: Game, session: Session): { media: string; from: 'screen' | 'map' } | undefined {
+  const round = game.rounds[session.currentRound];
+  const world = isRpg(round) ? worldById(game, round.world) : undefined;
+  const st = world ? session.worlds?.[world.id] : undefined;
+  if (!world || !st) return undefined;
+  const ref = st.split ? occupiedScreens(st)[0] : focusRef(st);
+  const found = ref ? findIn(world, ref) : null;
+  if (found?.screen.music) return { media: found.screen.music, from: 'screen' };
+  if (found?.map.music) return { media: found.map.music, from: 'map' };
+  return undefined;
+}
+
 // ---------- Parties ----------
 
 /** Split `members` off into a new party that becomes active (they stay where they are). */

@@ -8,7 +8,7 @@
 //   (e.g. the desktop app had to create the window through its own window API).
 // The audience window picks one link, so nothing is processed twice.
 import { getBlob } from './media.svelte';
-import { applyLocal, handover, onLocalMediaChange, remoteMedia, type MediaCmd, type MediaState } from './mediactl.svelte';
+import { applyLocal, handover, keepsPlace, onLocalMediaChange, remoteMedia, type MediaCmd, type MediaState } from './mediactl.svelte';
 import { newId, type Game, type MediaRef, type Session } from './model';
 import type { Live } from './live';
 import { inTauri } from './platform';
@@ -298,10 +298,9 @@ function fromAudience(msg: AudienceMsg): void {
     mediaWas = {};
     for (const [k, m] of Object.entries(remoteMedia))
       // Not a site's own player (it can't be sought), nor one that hadn't loaded yet (it starts afresh anyway), nor one
-      // still waiting to play by itself (it does there, after its entrance). Muted only if the host muted it, not a
-      // blocked autoplay's fallback.
-      if (m.kind !== 'external' && m.duration > 0 && !m.waiting)
-        mediaWas[k] = { paused: m.paused, muted: m.muted && !m.blocked, time: m.time, volume: m.volume, loop: m.loop, at, until: at + 10000 };
+      // still waiting to play by itself (it does there, after its entrance), nor a game sound or the RPG music
+      // (keepsPlace). Muted only if the host muted it, not a blocked autoplay's fallback.
+      if (keepsPlace(m)) mediaWas[k] = { paused: m.paused, muted: m.muted && !m.blocked, time: m.time, volume: m.volume, loop: m.loop, at, until: at + 10000 };
     // Just opened mid-clue: it takes the clip over from where the host's own copy had it.
     for (const [k, h] of handover) mediaWas[k] ??= { ...h, until: at + 10000 };
     handover.clear();

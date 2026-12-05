@@ -70,7 +70,15 @@ export interface SoundCue {
   volume?: number;
   /** The built-in sound to play instead in a window that doesn't have `media` loaded (a cue's chosen file). */
   fallback?: string;
+  /**
+   * What its row in the host panel's Playing now is called (spec MERGES-2 §P.2): the round intro's music, the Final's
+   * think music, or a button's sound. Short cues have none.
+   */
+  role?: SoundRole;
 }
+
+/** A cue's row in Playing now: 🎵 Intro music, 🎵 Think music, 🔊 Sound. */
+export type SoundRole = 'intro' | 'think' | 'sound';
 
 /**
  * Full-screen tool overlay (spec §5.6/§6.6). Results are decided when the host acts; both windows animate
@@ -285,6 +293,41 @@ export interface Live {
    * (it doesn't stop a sound the host started), unless switched off in 🔊 Sounds.
    */
   blip?: { key: CueKey; nonce: string; at: number } | null;
+  /**
+   * The RPG round's music, as the host set it in Playing now (MERGES-2 §P.3): written only by setMusic, in the host's
+   * window. Kept here, not in the element, so it survives the audience window closing and opening again. Gone when the
+   * round changes; never saved with the show.
+   */
+  music?: LiveMusic;
+}
+
+/** Playing now's RPG music row: ⏸, how loud, and the track ■ silenced. */
+export interface LiveMusic {
+  /** ⏸: it waits (▶ goes on). */
+  paused?: true;
+  /** 0–1 (left out: MUSIC_VOLUME). */
+  volume?: number;
+  /** ■: this track (its media id, Game.media) stays silent until another plays. */
+  off?: Id;
+}
+
+/** How loud the RPG music plays unless the host changed it. */
+export const MUSIC_VOLUME = 0.6;
+
+/**
+ * The one writer of Live.music (the host's window: the audience window's Live is overwritten by the next send): a
+ * `patch` (a key set to undefined goes), or null to forget it all (a new round). Nothing left: Live.music goes.
+ */
+export function setMusic(live: Live, patch: { paused?: true | undefined; volume?: number | undefined; off?: Id | undefined } | null): void {
+  const next: LiveMusic = { ...(patch ? live.music : {}), ...patch };
+  for (const k of Object.keys(next) as (keyof LiveMusic)[]) if (next[k] === undefined) delete next[k];
+  if (Object.keys(next).length) live.music = next;
+  else delete live.music;
+}
+
+/** The RPG track now (rpg.ts musicAt's media): one ■ silenced plays again once another track has played (none counts). */
+export function musicTrack(live: Live, media: Id | undefined): void {
+  if (live.music?.off && live.music.off !== media) setMusic(live, { off: undefined });
 }
 
 export function newLive(): Live {
@@ -420,7 +463,7 @@ export function blip(live: Live, key: CueKey): void {
   live.blip = { key, nonce: newId(), at: Date.now() };
 }
 
-export function playSound(live: Live, media: string | undefined, cut = false, volume = 1, fallback?: string): void {
+export function playSound(live: Live, media: string | undefined, cut = false, volume = 1, fallback?: string, role?: SoundRole): void {
   live.sound = media
     ? {
         media,
@@ -429,8 +472,22 @@ export function playSound(live: Live, media: string | undefined, cut = false, vo
         ...(cut ? { cut } : {}),
         ...(volume < 1 ? { volume } : {}),
         ...(fallback && fallback !== media ? { fallback } : {}),
+        ...(role ? { role } : {}),
       }
     : null;
+}
+
+/** A game cue's file this long or longer (seconds) gets a row in Playing now (the intro's and think music always do). */
+export const LONG_SOUND_S = 8;
+
+/**
+ * A cue playing a file of the game's (never a built-in sound) gets a row in Playing now: the round intro's and the
+ * Final's think music from the start, any other once its length is known to be LONG_SOUND_S or more, or unknown or
+ * endless (a stream: `Infinity`, or `NaN` once its metadata is in).
+ */
+export function isLong(cue: Pick<SoundCue, 'role'>, duration: number): boolean {
+  if (cue.role === 'intro' || cue.role === 'think') return true;
+  return !Number.isFinite(duration) || duration >= LONG_SOUND_S;
 }
 
 /** At most this many cues play at once (the oldest stops for a new one). */

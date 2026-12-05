@@ -39,6 +39,8 @@
 // 360 to 1920px wide (big scores, ½ Halve and 0 Nullify, typed answers or none, one window or two) no control in a reveal
 // row is drawn over another or past its row, the stage its size, and a panel scrolled down stays so as a row changes.
 // An RPG and a board-game round's box keeps one width from its title card to play, clear of the main button's cell.
+// One window at 1280×720: Playing now's rows (the intro's music, a clue's sounds, an RPG round's music and a button's
+// long sound) leave the stage its size and place, and the fixed bar in sight.
 // On a phone (430 to 320px wide), in one window and with
 // an audience window, the leave-round question's "Go to <a long round name> ▶" is cut short (its ▶ kept, named in full
 // and in its tooltip), nothing in it past the window's edge and no sideways scroll; in one window the stage keeps its
@@ -1168,11 +1170,12 @@ try {
   // wager box is in sight. (A long Final name, so the board's tools row holds a wide ▶ beside 🤫 Cards and 🎭 Deal…: it
   // still fits on one line, as in a clue.)
   section('A crowded single window');
-  /** A second of tone, as a WAV file. */
-  const tone = () => {
-    const w = Buffer.alloc(44 + 8000, 128);
+  /** A second of tone (or `seconds` of it), as a WAV file. */
+  const tone = (seconds = 1) => {
+    const n = 8000 * seconds;
+    const w = Buffer.alloc(44 + n, 128);
     w.write('RIFF', 0);
-    w.writeUInt32LE(36 + 8000, 4);
+    w.writeUInt32LE(36 + n, 4);
     w.write('WAVE', 8);
     w.write('fmt ', 12);
     w.writeUInt32LE(16, 16);
@@ -1183,8 +1186,8 @@ try {
     w.writeUInt16LE(1, 32);
     w.writeUInt16LE(8, 34);
     w.write('data', 36);
-    w.writeUInt32LE(8000, 40);
-    for (let i = 0; i < 8000; i++) w[44 + i] = 128 + Math.round(40 * Math.sin((i / 8000) * 2 * Math.PI * 440));
+    w.writeUInt32LE(n, 40);
+    for (let i = 0; i < n; i++) w[44 + i] = 128 + Math.round(40 * Math.sin((i / 8000) * 2 * Math.PI * 440));
     return w;
   };
   const crowdFile = resultsPath('hostlayout-crowd.brainrot');
@@ -2567,8 +2570,9 @@ try {
   // three-round game (Go to round, a long Final name in its list and on the second round's ▶) keeps the stage one size
   // from the board to a clue, all still named in full.
   section('🔇 Stop sounds and 🤫 Cards on the board');
-  // (A second of tone: the intro's own file, so 🔇 Stop sounds shows.)
-  const intro = tone();
+  // (Two minutes of tone: the intro's own file, so it has a 🎵 Intro music row in Playing now and 🔇 Stop sounds shows
+  // while it plays, longer than each round's steps here.)
+  const intro = tone(120);
   const board2 = {
     id: 'r_board2',
     name: 'Double Jeopardy!',
@@ -2717,6 +2721,184 @@ try {
   // An RPG and a board-game round with title cards, one window at 1280×720: the round's box keeps one width from its
   // title card (Start the round ▶) to play (an RPG round's walking, no blue button; a board game's ◀ Previous turn and
   // Next turn ▶), its right edge never under the main button's cell, which keeps its place at the right.
+  // Playing now's rows in one window at 1280×720 (MERGES-2 §P.7): the round intro's music on the board, a clue's two
+  // sounds, then an RPG round's screen music and an object's 10 s sound. The rows are in the host panel, never over the
+  // stage: its box keeps its size and place with them and without, and where they'd push the fixed bar out of sight the
+  // tools row folds behind ⋯ Tools by its rule (🚪 Exit stays in sight).
+  section('Playing now in one window, 1280×720');
+  {
+    const radio = {
+      id: 'el_radio',
+      name: 'Radio',
+      kind: 'shape',
+      shape: 'rect',
+      x: 900,
+      y: 300,
+      w: 200,
+      h: 200,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 1,
+      fill: '#aa5500',
+      stroke: '#000',
+      strokeWidth: 0,
+      radius: 0,
+      role: { class: 'npc', actions: [{ id: 'a_long', do: 'sound', media: 'm_long' }] },
+    };
+    const clipEl = (id, x) => ({
+      id,
+      kind: 'audio',
+      media: 'm_clip',
+      visible: true,
+      x,
+      y: 800,
+      w: 200,
+      h: 200,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 2,
+      autoplay: true,
+      loop: false,
+      muted: false,
+      volume: 1,
+    });
+    const sounds = { m_intro: tone(120), m_music: tone(120), m_long: tone(10), m_clip: tone(30) };
+    const ref = (id) => ({ id, name: `${id}.wav`, mime: 'audio/wav', size: sounds[id].length, kind: 'audio' });
+    const playBoard = {
+      ...board,
+      id: 'r_pn_board',
+      dailyDoubleCount: 0,
+      categories: board.categories.map((c, ci) => ({
+        ...c,
+        clues: c.clues.map((cl, ri) =>
+          ci === 0 && ri === 0
+            ? {
+                ...cl,
+                id: 'c_pn',
+                type: 'standard',
+                questionSlide: { ...cl.questionSlide, elements: [...cl.questionSlide.elements, clipEl('pn1', 600), clipEl('pn2', 1100)] },
+              }
+            : { ...cl, type: 'standard' },
+        ),
+      })),
+    };
+    const playFile = resultsPath('hostlayout-playing-now.brainrot');
+    writeFileSync(
+      playFile,
+      await packGame(
+        {
+          ...game,
+          id: 'g_layout_playing',
+          settings: { ...game.settings, roundIntro: { titleCard: true, tileFill: false, categoryReveal: 'off' } },
+          rounds: [playBoard, { id: 'r_pn_rpg', name: 'Adventure', mode: 'rpg', world: 'w_pn' }],
+          worlds: [
+            {
+              id: 'w_pn',
+              name: 'World',
+              maps: [
+                {
+                  id: 'm_pn',
+                  name: 'Overworld',
+                  cols: 1,
+                  rows: 1,
+                  screens: [{ id: 'sc_pn', name: 'Field', col: 0, row: 0, music: 'm_music', slide: { background: { color: '#553322' }, elements: [radio] } }],
+                  visibility: 'full',
+                  showExits: true,
+                  revealNeighbors: true,
+                  diagonals: false,
+                  wrap: false,
+                  transition: 'cut',
+                },
+              ],
+            },
+          ],
+          media: Object.keys(sounds).map(ref),
+          audio: { roundIntro: 'm_intro' },
+        },
+        sounds,
+      ),
+    );
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const pp = await ctx.newPage();
+    pp.on('pageerror', (e) => errors.push(e.message));
+    await pp.goto(pathToFileURL(file).href);
+    await openGameFile(pp, playFile);
+    await pp.getByText(/^Opened “/).waitFor();
+    await pp.getByRole('button', { name: '▶ Play' }).click();
+    await pp.getByRole('button', { name: 'Start game ▶' }).click();
+    const rowsNow = hostPanelIn(pp).getByRole('group', { name: 'Playing now', exact: true });
+    const row = (name) => rowsNow.getByRole('group', { name, exact: true });
+    const boxAt = async () => {
+      const b = await stageBoxIn(pp).boundingBox();
+      return [b.x, b.y, b.width, b.height].map(Math.round).join(',');
+    };
+    /** 🚪 Exit, on the fixed bar, is in sight. */
+    const barInSight = () =>
+      pp.evaluate(() => {
+        const exit = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Exit'));
+        return !!exit && Math.round(exit.getBoundingClientRect().bottom) <= innerHeight;
+      });
+    /** @type {Record<string, string>} */
+    const sizes = {};
+    const fits = [];
+    await row('🎵 Intro music').waitFor();
+    await pp.getByRole('button', { name: 'Skip intro' }).click();
+    await boardIn(stageBoxIn(pp)).locator('.tile:not([disabled])').first().waitFor();
+    await row('🎵 Intro music').waitFor();
+    sizes['the board, 🎵 Intro music'] = await boxAt();
+    fits.push(await barInSight());
+    await boardIn(stageBoxIn(pp)).locator('.tile[data-clue="c_pn"]').click();
+    await rowsNow.locator('.item').nth(1).waitFor();
+    await row('🎵 Intro music').waitFor({ state: 'detached' });
+    await pp.waitForTimeout(400);
+    sizes['a clue, its two sounds'] = await boxAt();
+    fits.push(await barInSight());
+    // (Esc: back to the board, the tile put back: no rows.)
+    await pp.keyboard.press('Escape');
+    await rowsNow.waitFor({ state: 'detached' });
+    await boardIn(stageBoxIn(pp)).locator('.tile:not([disabled])').first().waitFor();
+    sizes['the board, no rows'] = await boxAt();
+    await pp.waitForTimeout(450); // (the round buttons ignore clicks right after they appear)
+    await toolsRowIn(pp).getByRole('button', { name: 'Next: Adventure ▶', exact: true }).click();
+    const ask = confirmStrip(pp);
+    await ask.waitFor();
+    // (Its answer ignores a click in its first moment: the second half of a double-click.)
+    for (let i = 0; await ask.count(); i++) {
+      if (i === 10) throw new Error('Assertion failed: Next: Adventure ▶ on the board goes there');
+      await ask.getByRole('button', { name: 'Next: Adventure ▶', exact: true }).click();
+      await ask.waitFor({ state: 'detached', timeout: 1000 }).catch(() => {});
+    }
+    await statusLineIn(pp, { hasText: 'Title card' }).waitFor();
+    await pp.waitForTimeout(450);
+    await mainButton(pp).click();
+    await statusLineIn(pp, { hasText: 'Title card' }).waitFor({ state: 'detached' });
+    await row('🎵 Screen music').waitFor();
+    // (The round intro's music, which plays on in an RPG round: ■ on its row ends it.)
+    if (await row('🎵 Intro music').count()) {
+      await row('🎵 Intro music').getByRole('button', { name: 'Stop' }).click();
+      await row('🎵 Intro music').waitFor({ state: 'detached' });
+    }
+    await stageBoxIn(pp).locator('.rpg .hit[data-object="el_radio"]').click();
+    await pp
+      .getByRole('dialog', { name: 'Object: Radio' })
+      .getByRole('button', { name: /^Play (a sound|m_long\.wav)$/ })
+      .click();
+    await row('🔊 Sound').waitFor();
+    sizes['an RPG round, 🎵 Screen music and 🔊 Sound'] = await boxAt();
+    fits.push(await barInSight());
+    const all = Object.values(sizes);
+    assert(
+      all.every((x) => x === all[0]),
+      `1280×720, one window: the stage keeps its size and place with Playing now's rows and without (${Object.entries(sizes)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('; ')})`,
+    );
+    assert(
+      fits.every(Boolean),
+      `and with rows up, the fixed bar (🚪 Exit) stays in sight, the tools row folding behind ⋯ Tools where they'd push it out (${fits.join(' / ')})`,
+    );
+    await ctx.close();
+  }
   section('RPG and board-game rounds, title card to play');
   {
     const modesFile = resultsPath('hostlayout-modes.json');
