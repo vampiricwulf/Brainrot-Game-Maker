@@ -30,7 +30,6 @@ import {
   boardIn,
   finalControlsIn,
   hostPanelIn,
-  playerRowsIn,
   roundNavIn,
   stageBoxIn,
   statusLineIn,
@@ -73,6 +72,7 @@ const sp = (id, name, x, next, more = {}) => ({ id, name, x, y: 500, color: '#43
 const game = {
   id: 'g_questions',
   version: 2,
+  platesVersion: 1,
   title: 'Questions night',
   settings: {
     allowNegativeScores: true,
@@ -334,10 +334,15 @@ try {
 
   // ---------- The Final, to a tie for first; then the ✍ tiebreaker ----------
   section('A ✍ tiebreaker');
-  const pts = (await playerRowsIn(host).locator('.score').allInnerTexts()).map((t) => Number(t.replace('−', '-').replace(/[^\d-]/g, '')));
-  const top = Math.max(...pts);
   await nextRound();
   await finalControlsIn(host).locator('.wagers input[data-wager]').first().waitFor();
+  // (The scores from the Final's wager rows: a board-game round's panel has no player rows.)
+  const pts = await Promise.all(
+    ['p1', 'p2'].map(async (id) =>
+      Number((await finalControlsIn(host).locator(`.wagers [data-player="${id}"] .check .small`).innerText()).replace('−', '-').replace(/[^\d-]/g, '')),
+    ),
+  );
+  const top = Math.max(...pts);
   // (Wagers that bring both level when both are right: a tie for first.)
   for (const [i, id] of ['p1', 'p2'].entries())
     await finalControlsIn(host)
