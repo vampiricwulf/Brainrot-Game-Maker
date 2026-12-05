@@ -158,6 +158,7 @@
       <div class="row head">
         <b class="modal-title">🗺️ Jump to a screen</b>
         <div class="tabs" role="tablist" aria-label="Maps">
+          <!-- (The party's own map keeps its name, hidden from viewers or not: they're there, and 🗺️'s line names it.) -->
           {#each world.maps as m (m.id)}
             <button role="tab" aria-selected={m.id === mapId} class:on={m.id === mapId} onclick={() => (mapId = m.id)}>
               {mapSaid(st, world, m, hide && m.id !== here?.map)}{m.id === here?.map ? ' •' : ''}

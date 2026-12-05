@@ -1635,7 +1635,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   and the ⤢ Full map (J) name only the screens viewers have been to (`screenSaid`, rpg.ts; on a map hidden from viewers too, as they saw them on stage), in their words,
   tooltips, labels, the pad's tooltips and a screen's right-click menu too: a screen they haven't been to is "? (not visited)",
   one they haven't found grey, still there to pick, move to and jump to; a map they aren't shown is "Map 2" in the full
-  map's tabs. The full map's 🫣 Peek (a toggle, on till it's pressed again or the map closes) shows the names, and a
+  map's tabs, all but the one the party is on (viewers are there: the panel's 🗺️ line names it too). The full map's 🫣 Peek (a toggle, on till it's pressed again or the map closes) shows the names, and a
   picked screen's look and 📝 notes, which wait for it too; a picked screen viewers have been to shows its look as they
   see it, its hidden objects (and arrival points and hotspots) left out, not faded, till 🫣 Peek. Steps that move or
   remove a hidden object carry a quiet label ("Move Ann & a hidden object"). No step is recorded for a move that moves nothing;
