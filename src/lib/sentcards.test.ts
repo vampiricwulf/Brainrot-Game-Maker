@@ -45,6 +45,8 @@ import {
   tileRecipients,
 } from './sentcards';
 import { OLD_FILE_LIMITS } from './buzzproto';
+import { runAction, type CardOffer } from './actions';
+import { newLive } from './live';
 
 /** How big a file the buzzer server takes in these tests (one that doesn't say: 16 MB). */
 const FILE_BYTES = OLD_FILE_LIMITS.fileBytes;
@@ -328,6 +330,25 @@ describe('one of the editor’s 🤫 Cards', () => {
     delete g.cards;
     expect(sentState(g, c)).toBe('gone');
     expect(sendCard(g, session, { to: [{ seat: 'b' }], content: { saved: 'sc1' }, until: 'host' })).toBeNull();
+  });
+
+  it('handed out by a button pointing at it: sent by reference from the offer, it’s out (· out), and edited once the card changes', () => {
+    const { g, session } = setup();
+    g.cards = [saved('sc1', 'Treasure map', 'MAP-plugh')];
+    const offers: CardOffer[] = [];
+    runAction(
+      { game: g, session, live: newLive(), selected: [], chosen: ['b'], offerCard: (o) => offers.push(o) },
+      { id: 'btn', do: 'card', slide: { background: {}, elements: [] }, saved: 'sc1', to: 'trigger' },
+    );
+    const o = offers[0];
+    expect(o.saved).toBe('sc1');
+    const c = sendCard(g, session, { to: o.to.map((seat) => ({ seat })), content: { saved: o.saved! }, until: o.until }, 1000)!;
+    expect(c.content).toEqual({ saved: 'sc1' });
+    // (What the 🤫 Cards list marks “· out”: a card out from that 🤫 Card.)
+    expect(listedCards(g, session).filter((x) => 'saved' in x.content && x.content.saved === 'sc1')).toHaveLength(1);
+    expect(sentState(g, c)).toBe('sent');
+    setSlideText(g.cards[0], 'MAP-changed');
+    expect(sentState(g, c)).toBe('edited');
   });
 
   it('↻ Send again sends what’s on it now; one deleted in the editor (▶ Resume with my edits) is taken back', () => {

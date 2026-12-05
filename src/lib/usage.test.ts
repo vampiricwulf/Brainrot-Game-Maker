@@ -141,6 +141,18 @@ describe('every 🤫 card in the game (allCardSlides)', () => {
     expect(allCardSlides(game).map((r) => r.where)).toContain('Token: Map');
   });
 
+  it('a 🤫 Card three buttons point at is listed once, as the card; their placeholders add nothing', () => {
+    const game = jeopardyGame();
+    game.cards = [{ id: 'sc', name: 'Treasure map', background: {}, elements: [{ ...newVideoEl('map'), id: 'v_map' }] }];
+    const point = (id: string): Action => ({ id, do: 'card', slide: { background: {}, elements: [] }, saved: 'sc' });
+    game.statFields = [{ id: 'it', name: 'Map', type: 'number', start: 0, audience: 'sheet', spendCost: 1, onUse: [point('a')] }];
+    const wheel = newWheel('Spin');
+    wheel.segments[0].actions = [point('b'), point('c')];
+    game.wheels = [wheel];
+    expect(allCardSlides(game).map((r) => r.where)).toEqual(['Card: Treasure map']);
+    expect(mediaUsage(game).get('map')).toBe(1);
+  });
+
   it('says where each of a file’s videos and sounds on cards starts and stops (not on other slides)', () => {
     const game = jeopardyGame();
     const board = game.rounds[0];

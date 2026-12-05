@@ -15,6 +15,8 @@
 // audience window. A card changed in the editor (▶ Resume with my edits) comes off the phones until ↻ Send again. With
 // no phones (the room closed), one shown in the 🪟 card window comes out of it, and its row says to ↩ Take it back and
 // show it again: there's no ↻ Send again.
+// A 🤫 Card a button points at (the Map token's Spend hands out Tip A) deletes at once, with Undo: the checklist then lists
+// the button, and Undo clears the line (MERGES-2-SPEC §K.5).
 // And the checklist's lines about a wheel or an item put the keys on its row, out of the checklist.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -147,6 +149,18 @@ try {
     cards: [
       { id: 'sc_wild', name: 'Wild card', until: 'host', ...slide(text(WILD)) },
       { id: 'sc_tip', name: 'Tip A', ...slide(text(TIP), image('tip', 400)) },
+    ],
+    // (Spending a Map hands out Tip A: the button points at the 🤫 Card, holding no copy of it.)
+    statFields: [
+      {
+        id: 'i_map',
+        name: 'Map',
+        type: 'number',
+        start: 0,
+        min: 0,
+        audience: 'sheet',
+        onUse: [{ id: 'b_tip', do: 'card', slide: slide(), saved: 'sc_tip', to: 'trigger' }],
+      },
     ],
   };
   const packPath = resultsPath('saved-cards.brainrot');
@@ -482,6 +496,23 @@ try {
   await host.keyboard.press('Delete');
   await listIs('Wild card, Tip A');
   assert((await cardsTab.innerText()).trim() === '🤫 Cards (2)', 'Private card 3 deleted: 🤫 Cards (2)');
+
+  // ---------- A 🤫 Card a button points at, deleted: at once, with Undo; the checklist lists the button ----------
+  const pointsNowhere = host.locator('nav .problem', { hasText: 'Token “Map”: a Spend button points nowhere (its card no longer exists)' });
+  assert(!(await pointsNowhere.count()), 'with Tip A there, the Map token’s button points somewhere');
+  await row('Tip A').focus();
+  await host.keyboard.press('Delete');
+  await listIs('Wild card');
+  assert(
+    await until(async () => (await words(notice).catch(() => '')).startsWith('Deleted card “Tip A”')),
+    `the 🤫 Card a button hands out deletes at once, no warning first, and the note says so (${await words(notice).catch(() => '')})`,
+  );
+  await pointsNowhere.waitFor();
+  assert(true, 'the checklist lists the token whose button handed it out');
+  await notice.getByRole('button', { name: /Undo/ }).click();
+  await listIs('Wild card, Tip A');
+  await pointsNowhere.waitFor({ state: 'detached' });
+  assert(true, 'the note’s ↶ Undo brings it back, and the checklist’s line goes');
 
   // =====================================================================================================================
   // B. Play, one window, against the real buzzer room

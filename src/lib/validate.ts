@@ -981,8 +981,8 @@ function cardFileProblems(game: Game, card: Slide, room: CardRoom): CardFileProb
   return out;
 }
 
-/** The cards of the 🤫 Send a card buttons in some lists of buttons. */
-const cardsIn = (...lists: (Action[] | undefined)[]): Slide[] => lists.flatMap((l) => l ?? []).flatMap((a) => (a.do === 'card' ? [a.slide] : []));
+/** The cards of the 🤫 Send a card buttons in some lists of buttons (one pointing at a 🤫 Card: that card's own checks). */
+const cardsIn = (...lists: (Action[] | undefined)[]): Slide[] => lists.flatMap((l) => l ?? []).flatMap((a) => (a.do === 'card' && !a.saved ? [a.slide] : []));
 
 /** The cardFileProblems of some cards, each said once: "<says> has <this>", going to `place`, each at its own level. */
 function cardLines(game: Game, cards: Slide[], says: string, tab: Problem['tab'], place: Place, room: CardRoom): Problem[] {

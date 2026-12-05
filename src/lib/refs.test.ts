@@ -46,6 +46,16 @@ describe('what points nowhere', () => {
     expect(shop({ class: 'npc' })).toBe(false);
   });
 
+  it('a 🤫 card button pointing at a 🤫 Card that was deleted (its own card always works)', () => {
+    const game = newGame();
+    game.cards = [{ id: 'tm', name: 'Treasure map', background: {}, elements: [] }];
+    const card = { id: 'a', do: 'card' as const, slide: { background: {}, elements: [] }, saved: 'tm' };
+    expect(actionProblem(game, card)).toBeNull();
+    game.cards = [];
+    expect(actionProblem(game, card)).toBe('That card no longer exists');
+    expect(actionProblem(game, { ...card, saved: undefined })).toBeNull();
+  });
+
   it('Show / Hide a deleted space (on its own board, or any) or slide item; the next hidden thing is always there', () => {
     const game = newGame();
     const round = newBoardGameRound('Board');

@@ -251,6 +251,14 @@ ScoreAction =
   | { kind: 'swapScores' }                             // between two chosen players
   | { kind: 'setClueValue', amount: number }           // changes the current clue's prefilled value
 
+// The 🤫 card action (Action { do: 'card', slide, saved?, to?, until? }): running it only offers the card in the host
+// panel; 📤 Send there sends it. Its own card is `slide` (a copy goes). With `saved` (a 🤫 Card's id, Game.cards) it
+// hands out that card by reference (· out in the 🤫 Cards list, ↻ Send again after an edit, never twice to the same
+// players for as long), and `slide` is only an empty placeholder (an older app reads it unguarded): the file holds no
+// copy of the card. `until`: 'host' (until taken back), or 'round' (only with `saved`, over a card that lasts until
+// taken back); left out, its own card lasts until the round ends and a 🤫 Card as the card says when the button runs.
+// A deleted 🤫 Card: the button says "That card no longer exists" and the checklist lists it (MERGES-2-SPEC §K).
+
 // Runtime (not part of the authored game)
 Session {
   gameId, players: Player[] /* {id,name,color,score} */,
@@ -2152,7 +2160,9 @@ there.
   row per card by its name on the clue and who has it with their part, with its 🤝 box's ↻ Send again, ↩ Take back and
   📋 (📤 Send changes stays in the box). Then **Send a card**: a private card for chosen players' phones, in any round
   (a tile's card made in the editor, a quick one, or the slide on screen), lasting until the round ends or until taken
-  back. At most 8 are out at once (the room counts a partner card once per part). Its box scrolls in the room over the tools row with Lasts and 📤 Send (a full-size button)
+  back. A 🤫 Send a card button's offer is the same box with its card fixed: its own card, or one of the 🤫 Cards it
+  points at (named, "Treasure map · 1 line of words", and sent by reference, so it's marked · out and gets ↻ Send
+  again after an edit; the same card already out to exactly those players for as long is refused, pointing at Out now). At most 8 are out at once (the room counts a partner card once per part). Its box scrolls in the room over the tools row with Lasts and 📤 Send (a full-size button)
   pinned at its foot, in sight as it opens; while more of the box is out of sight, the edge just above them fades
   (`data-more`, scrollmore.ts). What was sent shows just above them, and a box given the keys is scrolled clear of them. A 🪟 card window shows one player's cards, for a player with no phone. A player taken out
   keeps their place on the cards (a ↻ Send again meanwhile too), left out of the list while they're out; once they're back (Ctrl+Z, ↩ Restore)

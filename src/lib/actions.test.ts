@@ -25,8 +25,10 @@ import {
   newSlidesRound,
   newTextEl,
   newImageEl,
+  newSavedCard,
   newShapeEl,
   PLAYER_WHEEL,
+  cardPlaceholder,
   textSlide,
   type Action,
   type CardWho,
@@ -657,6 +659,57 @@ describe('🤫 a card button (partner-clues spec §12.2)', () => {
     const [copy] = copyActions([card]);
     expect(copy.do === 'card' && copy.slide.elements.map((e) => e.id)).not.toContain(pic.id);
     expect(copy.do === 'card' && copy.slide.elements).toHaveLength(2);
+  });
+});
+
+describe('🤫 a card button pointing at one of the 🤫 Cards (MERGES-2-SPEC §K)', () => {
+  function pointed() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob'].map((name, i) => ({ id: 'ab'[i], name, color: '#e6194b' }));
+    const map = { ...newSavedCard('Treasure map'), ...textSlide('X marks the spot') };
+    game.cards = [map];
+    const session = newSession(game);
+    const offers: CardOffer[] = [];
+    const ctx: RunContext = { game, session, live: newLive(), selected: [], chosen: ['b'], offerCard: (o) => offers.push(o) };
+    const card: Extract<Action, { do: 'card' }> = { id: 'c1', do: 'card', slide: cardPlaceholder(), saved: map.id, to: 'trigger' };
+    return { game, session, ctx, offers, card, map };
+  }
+
+  it('offers the 🤫 Card’s slide with `saved`, never naming it in what the host is told', () => {
+    const { game, ctx, offers, card, map } = pointed();
+    const said = runAction(ctx, card, `Mystery: ${describeAction(game, card)}`);
+    expect(offers).toHaveLength(1);
+    expect(offers[0]).toMatchObject({ saved: map.id, to: ['b'], until: 'round' });
+    const t = offers[0].slide.elements[0];
+    expect(t.kind === 'text' && t.text).toBe('X marks the spot');
+    // (A copy: what's offered isn't the card itself.)
+    expect(offers[0].slide.elements).not.toBe(map.elements);
+    expect(said).toBe('Mystery: 🤫 Card for whoever set it off');
+    for (const to of ['trigger', 'party', 'ask', 'others'] as const) expect(describeAction(game, { ...card, to })).not.toMatch(/Treasure|marks/);
+  });
+
+  it('lasts as the button says when it says one, else as the card says when it runs', () => {
+    const { ctx, offers, card, map } = pointed();
+    const run = (until: 'host' | 'round' | undefined, own: 'host' | undefined) => {
+      if (own) map.until = own;
+      else delete map.until;
+      runAction(ctx, { ...card, ...(until ? { until } : {}) });
+      return offers.at(-1)!.until;
+    };
+    expect(run('host', undefined)).toBe('host');
+    expect(run('round', 'host')).toBe('round');
+    expect(run(undefined, 'host')).toBe('host');
+    expect(run(undefined, undefined)).toBe('round');
+  });
+
+  it('with its 🤫 Card deleted, says “That card no longer exists” and offers nothing', () => {
+    const { game, ctx, offers, card } = pointed();
+    game.cards = [];
+    expect(actionProblem(game, card)).toBe('That card no longer exists');
+    expect(runAction(ctx, card)).toBe('That card no longer exists');
+    expect(offers).toEqual([]);
+    // (Its own card is always there.)
+    expect(actionProblem(game, { id: 'o', do: 'card', slide: textSlide('Hi') })).toBeNull();
   });
 });
 

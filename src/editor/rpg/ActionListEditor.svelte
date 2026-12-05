@@ -4,7 +4,9 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import { editedGame, toast } from '../../lib/app.svelte';
+  import { app, editedGame, toast } from '../../lib/app.svelte';
+  import { goTo } from '../../lib/nav.svelte';
+  import { cardSummary } from '../../lib/partner';
   import { adoptUsedBy, clipboard, holdUsedBy, toolHere } from '../../lib/clipboard.svelte';
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
   import { step } from '../../lib/history.svelte';
@@ -28,9 +30,11 @@
   import { isTextField } from '../../lib/undokeys';
   import { announce } from '../../lib/announce';
   import {
+    cardPlaceholder,
     isRewardAction,
     newId,
     PLAYER_WHEEL,
+    savedCardName,
     setSlideText,
     slideText,
     textSlide,
@@ -306,12 +310,39 @@
 
   let listEl = $state<HTMLElement>();
 
-  /** A new button: the focus goes to its first setting (the stat, the points, the note…). */
+  /** A new button: the focus goes to its first setting (the stat, the points, the note…; a 🤫 card's words). */
   function add(kind: AddKind): void {
     const a = make(kind);
     if (!a) return;
     actions = [...(actions ?? []), a];
-    void tick().then(() => listEl?.querySelector<HTMLElement>(`[data-action="${a.id}"] .fields :is(input, select, textarea, button)`)?.focus());
+    const first = a.do === 'card' ? '[aria-label="Card words"]' : ':is(input, select, textarea, button)';
+    void tick().then(() => listEl?.querySelector<HTMLElement>(`[data-action="${a.id}"] .fields ${first}`)?.focus());
+  }
+
+  type CardRow = Extract<Action, { do: 'card' }>;
+  /**
+   * A 🤫 Send a card button's card: one of the 🤫 Cards (`id`), by reference (no copy of it in the button: its slide is an
+   * empty placeholder), or its own (''), a new empty one. Pointing it at a card the first time sets its Lasts to "as the
+   * card says"; its own card has no "until the round ends" to say (that's how it lasts anyway).
+   */
+  function pointCard(a: CardRow, id: string): void {
+    const cards = game.cards ?? [];
+    const i = cards.findIndex((c) => c.id === id);
+    if ((id && i < 0) || id === (a.saved ?? '')) return;
+    const change = () => {
+      if (id) {
+        if (!a.saved) delete a.until;
+        a.saved = id;
+        a.slide = cardPlaceholder();
+      } else {
+        delete a.saved;
+        a.slide = textSlide('');
+        if (a.until === 'round') delete a.until;
+      }
+    };
+    // (Live in play, the game being edited isn't the editor's: no step of its history.)
+    if (app.editGame) change();
+    else step(id ? `Pointed a button at card “${savedCardName(cards[i], i)}”` : 'Gave a button its own card', change);
   }
 
   // Deleting is done at once: the note at the bottom offers Undo.
@@ -647,32 +678,75 @@
           <button class="small" onclick={() => (editing = { action: a, which: 'slide' })}>Edit slide…</button>
         {:else if a.do === 'card'}
           <!-- (Only offered when it runs: the host checks who gets it and presses 📤 Send. Mid-show in one window, ⚙ Buttons…
-            is on stream: its words are masked and Edit card… stays shut.) -->
-          <input
-            value={slideText(a.slide)}
-            oninput={(e) => setSlideText(a.slide, e.currentTarget.value)}
-            placeholder="What’s on the card (only who gets it sees it)"
-            aria-label="Card words"
-            title={masked ? 'Viewers see this window, so the card stays hidden here: you can still type it' : undefined}
-            style:-webkit-text-security={masked ? 'disc' : undefined}
-          />
-          <button
-            class="small"
-            disabled={masked}
-            onclick={() => {
-              if (!masked) editing = { action: a, which: 'slide' };
-            }}
-            title={masked
-              ? 'Viewers see this window: edit the card’s pictures in the editor or with an audience window'
-              : 'Pictures, videos, sounds, links: on their phones under the words'}>Edit card…</button
-          >
+            is on stream: its words are masked and Edit card… stays shut, and the 🤫 Cards are named, never counted.)
+            [Which card ▾] first when the game has 🤫 Cards: its own card (the words box, Edit card…) or one of them, by
+            reference (its summary and ✎ Open in 🤫 Cards). -->
+          {@const cards = game.cards ?? []}
+          {@const ci = a.saved ? cards.findIndex((c) => c.id === a.saved) : -1}
+          {#if a.saved || cards.length}
+            <select
+              value={a.saved ?? ''}
+              onchange={(e) => {
+                pointCard(a, e.currentTarget.value);
+                e.currentTarget.value = a.saved ?? '';
+              }}
+              aria-label="Which card"
+              title="Its own card, or one of the 🤫 Cards: written once, it's marked · out when sent, with ↻ Send again after you change it"
+            >
+              <option value="">Its own card</option>
+              {#if a.saved && ci < 0}<option value={a.saved}>⚠ Deleted card — pick another</option>{/if}
+              {#each cards as c, i (c.id)}<option value={c.id}>Hand out: {savedCardName(c, i)}</option>{/each}
+            </select>
+          {/if}
+          {#if a.saved}
+            {#if ci >= 0 && !masked}<span class="small muted" data-card-summary>{cardSummary(game, cards[ci]) || 'Nothing on it yet'}</span>{/if}
+            {#if ci >= 0 && app.screen === 'editor' && !app.editGame}
+              <button
+                class="small"
+                onclick={() => void goTo({ tab: 'cards', card: a.saved })}
+                title="Edit the card itself (every button handing it out changes too)">✎ Open in 🤫 Cards</button
+              >
+            {/if}
+          {:else}
+            <input
+              value={slideText(a.slide)}
+              oninput={(e) => setSlideText(a.slide, e.currentTarget.value)}
+              placeholder="What’s on the card (only who gets it sees it)"
+              aria-label="Card words"
+              title={masked ? 'Viewers see this window, so the card stays hidden here: you can still type it' : undefined}
+              style:-webkit-text-security={masked ? 'disc' : undefined}
+            />
+            <button
+              class="small"
+              disabled={masked}
+              onclick={() => {
+                if (!masked) editing = { action: a, which: 'slide' };
+              }}
+              title={masked
+                ? 'Viewers see this window: edit the card’s pictures in the editor or with an audience window'
+                : 'Pictures, videos, sounds, links: on their phones under the words'}>Edit card…</button
+            >
+          {/if}
           <select bind:value={() => a.to ?? 'trigger', (v) => (a.to = v)} aria-label="Who gets it" title="Who it starts with: you can change it before 📤 Send">
             {#each cardWho as [v, label] (v)}<option value={v}>{label}</option>{/each}
           </select>
-          <select bind:value={() => a.until ?? 'round', (v) => (a.until = v === 'host' ? 'host' : undefined)} aria-label="How long it lasts">
-            <option value="round">until the round ends</option>
-            <option value="host">until you take it back</option>
-          </select>
+          {#if a.saved}
+            <!-- (Left at "as the card says", the 🤫 Card's own Lasts when the button runs: MERGES-2-SPEC §K.2.) -->
+            <select
+              bind:value={() => a.until ?? '', (v) => (v === 'host' || v === 'round' ? (a.until = v) : delete a.until)}
+              aria-label="How long it lasts"
+              title="You can still change it before 📤 Send"
+            >
+              <option value="">as the card says ({cards[ci]?.until === 'host' ? 'until you take it back' : 'until the round ends'})</option>
+              <option value="round">until the round ends</option>
+              <option value="host">until you take it back</option>
+            </select>
+          {:else}
+            <select bind:value={() => a.until ?? 'round', (v) => (a.until = v === 'host' ? 'host' : undefined)} aria-label="How long it lasts">
+              <option value="round">until the round ends</option>
+              <option value="host">until you take it back</option>
+            </select>
+          {/if}
         {:else if a.do === 'question'}
           <input value={slideText(a.question)} oninput={(e) => setSlideText(a.question, e.currentTarget.value)} placeholder="Question" aria-label="Question" />
           <input

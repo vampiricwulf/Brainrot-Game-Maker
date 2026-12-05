@@ -79,6 +79,8 @@ export interface CardOffer {
   quiet?: string;
   /** A copy of the card. */
   slide: Slide;
+  /** One of the 🤫 Cards (Game.cards), by id: 📤 Send sends it by reference (marked · out, ↻ Send again after an edit). */
+  saved?: Id;
   /** Who it starts with (the host can change it): players' ids. */
   to: string[];
   until: 'round' | 'host';
@@ -632,14 +634,19 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
     case 'card': {
       // Only offered: the host checks who gets it and presses 📤 Send in the panel (the owner's rule: nothing goes to a
       // phone but by the host's press). A copy, so editing the button later doesn't change a card already offered.
+      // One pointing at a 🤫 Card offers that card (as the editor has it now) by reference: its Lasts wins when it says one,
+      // else the card's own (MERGES-2-SPEC §K.2). (Deleted: actionProblem said so above.)
       if (!ctx.offerCard) return 'Cards can’t be sent from here';
       const to = cardTargets(ctx, a.to);
+      const card = a.saved ? game.cards?.find((c) => c.id === a.saved) : undefined;
+      if (a.saved && !card) return 'That card no longer exists';
       ctx.offerCard({
         from: text,
         ...(quiet && quiet !== text ? { quiet } : {}),
-        slide: JSON.parse(JSON.stringify(a.slide)),
+        slide: JSON.parse(JSON.stringify(card ? { background: card.background, elements: card.elements } : a.slide)),
+        ...(card ? { saved: card.id } : {}),
         to,
-        until: a.until === 'host' ? 'host' : 'round',
+        until: (a.until ?? (card ? card.until : undefined)) === 'host' ? 'host' : 'round',
       });
       // (Short: the offer in the panel says the rest, and a long toast would sit over it.)
       return said;

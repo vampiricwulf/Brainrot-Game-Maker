@@ -151,6 +151,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'An ❓ Ask a question button’s Edit slides… is ✎ Question…: one dialog with its slides (＋ Slide for more, shown in order with N), Worth, Who answers (Everyone, or Whoever set it off), ✍ Everyone answers with its choices, ⏱️ Countdown (s) and 📝 Host notes. Its row has Who answers too.',
     '❔ Help’s and ⋯’s ⌨ Keyboard shortcuts → ⌨ Keys, as the keys window’s first part is called (? still opens it; 🎮 Keys during the game opens it on During the game).',
     'An RPG object’s 💬 Talk and 🛒 Shop are buttons in its Buttons list: reorder, copy or delete them like any other, and a character can have more than one shop. ＋ Add dialogue slide still adds its 💬 Talk. Changing an object’s kind keeps its buttons (all but Scenery, 🚩 Arrival point and ⛔ No-go area).',
+    'A 🤫 Send a card button can hand out one of the 🤫 Cards: pick it in the row’s first select, Which card (Its own card is the old way).',
   ],
 };
 

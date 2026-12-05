@@ -2208,6 +2208,32 @@ describe('an RPG object’s old 💬 Talk and 🛒 Shop fields become buttons in
   });
 });
 
+describe('a 🤫 card button pointing at a 🤫 Card, as saved (repair)', () => {
+  it('holds no copy of the card (an empty placeholder), drops a bad reference, and lasts “until the round ends” only when pointed', () => {
+    const game = newGame();
+    game.cards = [{ id: 'tm', name: 'Treasure map', ...textSlide('X marks the spot') }];
+    const wheel = newWheel('W');
+    (wheel.segments[0] as { actions?: unknown }).actions = [
+      // (An older app typed words into its placeholder: the reference wins.)
+      { id: 'a', do: 'card', slide: textSlide('Typed in an older app'), saved: 'tm', until: 'round' },
+      { id: 'b', do: 'card', slide: textSlide('Own'), saved: 5, until: 'round' },
+      { id: 'c', do: 'card', slide: textSlide('Own'), saved: '', until: 'forever' },
+      { id: 'd', do: 'card', slide: textSlide('Own'), until: 'host' },
+    ];
+    game.wheels.push(wheel);
+    const g = migrateGame(JSON.parse(JSON.stringify(game)));
+    const [a, b, c, d] = g.wheels.at(-1)!.segments[0].actions! as Extract<Action, { do: 'card' }>[];
+    expect(a).toEqual({ id: 'a', do: 'card', slide: { background: {}, elements: [] }, saved: 'tm', until: 'round' });
+    expect(b).not.toHaveProperty('saved');
+    expect(b).not.toHaveProperty('until');
+    expect(slideText(b.slide)).toBe('Own');
+    expect(c).not.toHaveProperty('saved');
+    expect(c).not.toHaveProperty('until');
+    expect(d.until).toBe('host');
+    expect(migrateGame(JSON.parse(JSON.stringify(g)))).toEqual(g);
+  });
+});
+
 describe('a show saved before 💬 Talk and 🛒 Shop were buttons (migrateSession)', () => {
   const json = (o: unknown) => JSON.stringify(o);
   const shape = (id: string, role: Record<string, unknown>): SlideElement => ({ ...newShapeEl('rect'), id, role }) as unknown as SlideElement;

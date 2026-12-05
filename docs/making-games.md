@@ -160,6 +160,11 @@ A card can hold words, pictures, GIFs, videos, sounds or a link. Only the player
 from a single window, viewers can read a card's name in the send dialog (never what's on it), so keep the secret on the
 card itself.
 
+A **🤫 Send a card** button (on an RPG object, a board space, a token's Spend, a wheel slice or a die face) can hand
+out one of these instead of its own card: pick it in the button's first box (**Which card**: Its own card, or Hand
+out: Treasure map). Write the card once, and every button handing it out sends it as it is now. Its **Lasts** can be
+"as the card says" (the card's own), or until the round ends, or until you take it back.
+
 ## Menus, lists and shortcuts
 
 - **Right-click** almost anything for a menu: rounds, tiles, categories, list rows, map screens, spaces, avatars and

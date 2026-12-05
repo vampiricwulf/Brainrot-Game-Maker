@@ -26,7 +26,8 @@ function slideWords(s: Slide | undefined): string[] {
 /** What buttons say: a slide shown, a 🤫 card, a question asked (its slides, notes, choices and cards), a host note. */
 function buttonWords(acts: Action[] | undefined): string[] {
   return (acts ?? []).flatMap((a) =>
-    a.do === 'popup' || a.do === 'card'
+    // (A 🤫 card button pointing at a 🤫 Card: its words are found under that card.)
+    a.do === 'popup' || (a.do === 'card' && !a.saved)
       ? slideWords(a.slide)
       : a.do === 'question'
         ? [

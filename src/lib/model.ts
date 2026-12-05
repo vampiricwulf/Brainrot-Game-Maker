@@ -1869,10 +1869,13 @@ export type Action = { id: Id } & (
   | { do: 'again'; who?: Who }
   /**
    * 🤫 A private card (partner-clues spec §12.2): running it only offers the card in the host panel, and it goes to
-   * phones when the host presses 📤 Send there. `slide`: what's on it (a copy goes). `until`: it lasts until the host
-   * takes it back, else until the round ends.
+   * phones when the host presses 📤 Send there. `slide`: what's on it (a copy goes). `saved`: one of the 🤫 Cards
+   * (Game.cards), by id: it's offered by reference, and `slide` is only an empty placeholder (an older app reads it
+   * unguarded; it holds nothing of the card). `until`: it lasts until the host takes it back ('host') or until the round
+   * ends ('round', only with `saved`: over a 🤫 Card's own "until you take it back"); left out, a button's own card lasts
+   * until the round ends and a 🤫 Card as the card says (SavedCard.until) when the button runs.
    */
-  | { do: 'card'; slide: Slide; to?: CardWho; until?: 'host' }
+  | { do: 'card'; slide: Slide; saved?: Id; to?: CardWho; until?: 'host' | 'round' }
 );
 export type ActionKind = Action['do'];
 
@@ -3480,7 +3483,8 @@ function oneShowTarget(a: Record<string, unknown>): void {
 
 /**
  * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). A 👁 Show / 🙈 Hide button
- * aims at one thing (oneShowTarget), and only an object's pop-up is a 💬 Talk. Every button in the game, as refs.ts
+ * aims at one thing (oneShowTarget), only an object's pop-up is a 💬 Talk, and a 🤫 card button pointing at a 🤫 Card
+ * holds no copy of it (repairCardAction). Every button in the game, as refs.ts
  * allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces'.
  */
 function repairSoundCues(g: Game, ids: Set<Id>): void {
@@ -3508,7 +3512,22 @@ function repairSoundCues(g: Game, ids: Set<Id>): void {
     if (a.do === 'question') repairQuestionAction(a as unknown as Extract<Action, { do: 'question' }>, ids);
     // 💬 Talk: only an object's pop-up is one.
     if (a.talk !== undefined && !(a.talk === true && a.do === 'popup' && talks.has(a))) delete a.talk;
+    if (a.do === 'card') repairCardAction(a);
   }
+}
+
+/** A pointed 🤫 card button's empty placeholder slide (its `slide`: an older app reads one without a guard). */
+export const cardPlaceholder = (): Slide => ({ background: {}, elements: [] });
+
+/**
+ * A 🤫 Send a card button as saved: a `saved` that isn't a 🤫 Card's id (a non-empty string) goes; with one, `slide` is
+ * the empty placeholder (words an older app typed into it are dropped: the reference wins); `until` is 'host', or
+ * 'round' with `saved`.
+ */
+function repairCardAction(a: Record<string, unknown>): void {
+  if (a.saved !== undefined && (typeof a.saved !== 'string' || !a.saved)) delete a.saved;
+  if (a.saved !== undefined) a.slide = cardPlaceholder();
+  if (a.until !== undefined && !(a.until === 'host' || (a.until === 'round' && a.saved !== undefined))) delete a.until;
 }
 
 /** Who a pop-up question's 🤫 card can go to: whoever set it off ('picker'), everyone answering ('playing'), nobody. */

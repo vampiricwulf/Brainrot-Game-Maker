@@ -181,7 +181,8 @@ export function allCardSlides(game: Game): SlideRef[] {
   const out: SlideRef[] = [];
   const sent = (actions: Action[] | undefined, where: string) => {
     for (const a of actions ?? []) {
-      if (a.do === 'card') out.push({ slide: a.slide, where });
+      // (One pointing at a 🤫 Card is that card, listed once below as “Card: <name>”.)
+      if (a.do === 'card' && !a.saved) out.push({ slide: a.slide, where });
       // (An "❓ Ask a question" button's Question's own cards.)
       if (a.do === 'question') (a.cards ?? []).forEach((slide, j) => out.push({ slide, where: `${where} (question, ${clueCardWords(slide, j)})` }));
     }
@@ -214,7 +215,8 @@ export function allCardSlides(game: Game): SlideRef[] {
 function actionSlides(actions: Action[] | undefined): Slide[] {
   const out: Slide[] = [];
   for (const a of actions ?? []) {
-    if (a.do === 'popup' || a.do === 'card') out.push(a.slide);
+    // (A 🤫 card button pointing at a 🤫 Card has an empty placeholder: its files are the card's.)
+    if (a.do === 'popup' || (a.do === 'card' && !a.saved)) out.push(a.slide);
     if (a.do === 'question') out.push(a.question, ...(a.extraSlides ?? []), a.answer, ...(a.cards ?? []));
   }
   return out;
