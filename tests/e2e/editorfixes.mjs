@@ -652,7 +652,7 @@ try {
   await until(async () => (await rowNames()) === '🛒 Open a shop, 💬 Talk', 'made a 🛒 Shop, its list is 🛒 Open a shop then 💬 Talk');
   const shopPicked = await buttonRows
     .first()
-    .getByLabel('Shop')
+    .getByLabel('Shop', { exact: true })
     .evaluate((s) => /** @type {HTMLSelectElement} */ (s).selectedOptions[0]?.text ?? '');
   assert(
     !(await note.filter({ hasText: 'now Shop' }).count()) && !!shopPicked && !shopPicked.startsWith('—') && !shopPicked.startsWith('⚠'),

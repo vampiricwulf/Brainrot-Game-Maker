@@ -1701,7 +1701,10 @@ async function hiddenLooks() {
     // 💬 Talk on the hidden Mist chest (🫣 Peek on its card): the pop-up's box and the moment's heading (the stage's
     // menu) call it “🙈 Hidden object 2”, never its name; 👁 Shown, both name it.
     await hostPanelIn(p).locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 2', exact: true }).click();
-    const mist = p.getByRole('dialog', { name: 'Object: 🙈 Hidden object 2' });
+    // (Its card's name is its title: the alias, its name while 🫣 Peek is on or once it's shown. One card is open.)
+    const mist = p.getByRole('dialog', { name: /^Object: / });
+    await mist.waitFor();
+    assert((await mist.getAttribute('aria-label')) === 'Object: 🙈 Hidden object 2', 'the Mist chest’s card is “🙈 Hidden object 2”');
     await mist.getByRole('button', { name: '🫣 Peek', exact: true }).click();
     await mist.getByRole('button', { name: '💬 Talk', exact: true }).click();
     const popBox = p.locator('[data-tool-controls]');
@@ -1729,19 +1732,22 @@ async function hiddenLooks() {
     assert(shownLines.includes('# 🖼️ Mist chest'), `👁 Shown: the moment's heading names it (${shownLines.join(' | ')})`);
     // ▶ Run all on a card whose buttons are 💬 Talk, 🛒 Shop, HP −1 and +$500: one step, the points and HP only, with
     // no pop-up and no shop up after it.
-    const mistShown = p.getByRole('dialog', { name: 'Object: Mist chest' });
-    await mistShown.getByRole('button', { name: 'Close', exact: true }).click();
-    await mistShown.waitFor({ state: 'detached' });
+    await mist.getByRole('button', { name: 'Close', exact: true }).click();
+    await mist.waitFor({ state: 'detached' });
     await p.keyboard.press('Escape');
     await popBox.waitFor({ state: 'detached' });
-    await hostPanelIn(p).locator('.rh .objs').getByRole('button', { name: 'Merchant', exact: true }).click();
+    await hostPanelIn(p).locator('.rh .objs button', { hasText: 'Merchant' }).click();
     const merchant = p.getByRole('dialog', { name: 'Object: Merchant' });
+    await merchant.waitFor();
     const merchantButtons = await merchant.getByRole('button').allInnerTexts();
     assert(
       ['💬 Talk', '🛒 Shop', 'HP −1', '+$500', '▶ Run all'].every((b) => merchantButtons.some((t) => t.trim() === b)),
       `the Merchant's card has 💬 Talk, 🛒 Shop, its buttons and ▶ Run all (${merchantButtons.join(' | ')})`,
     );
     await merchant.getByRole('button', { name: '▶ Run all', exact: true }).click();
+    // (The last step's line is under the objects list, once the card is closed.)
+    await merchant.getByRole('button', { name: 'Close', exact: true }).click();
+    await merchant.waitFor({ state: 'detached' });
     const last = hostPanelIn(p).getByRole('button', { name: /^Last:/ });
     await until(async () => /Merchant: HP −1, \+\$500/.test(await last.innerText()), 'the Merchant’s ▶ Run all ran as one step');
     await p.waitForTimeout(300);
