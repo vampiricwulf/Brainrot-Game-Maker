@@ -89,7 +89,7 @@ These win over every other part of this spec.
 
 | Area | What merges | Saved model and migration | Phones and the buzzer server | One window | Cost | Steps |
 |---|---|---|---|---|---|---|
-| **R** | Two routes to talk and to shop become one Buttons list | Game: `dialogue` and `shop` become list entries, by shape, in `repairScreenSlide`; session: objects added during a show and the log's `screen:` snapshots, in `migrateSession` | None | Talk's title is masked (a fix: today it names a hidden character) | Small–medium | R1–R3 |
+| **R** | Two routes to talk and to shop become one Buttons list | Game: `dialogue` and `shop` become list entries, by shape, in `repairScreenSlide`; session: objects added during a show and the log's `screen:` and `worlds` snapshots, in `migrateSession` | None | Talk's title is masked (a fix: today it names a hidden character) | Small–medium | R1–R3 |
 | **M** | Discovery joins the one record of what viewers see | Session: knowledge's "discovered" becomes `reveals` `screen:` keys, live and in the log; a marker per world | None | Names stay secret until visited (as built); the new verbs never name an unvisited screen | Medium | M1–M3 |
 | **K** | A button's card and the 🤫 Cards become one card written once | Game: `saved` on the card action, an empty placeholder slide beside it; `until: 'round'` | None (the wire already carries `{ saved }` cards as "Card N") | Names only, as the 🤫 Cards list already shows | Medium | K1–K3 |
 | **P** | Three players' controls become one list and one stop | None | None | Rows are named by role, never by file | Medium | P1–P3 |
@@ -174,17 +174,25 @@ These win over every other part of this spec.
 - **The move** (`objectButtons(role)`, new, exported for its test), called from `repairScreenSlide`
   (`model.ts:2907-2916`) for every element with a role, so it runs on every game load (`repairGame`'s world walk,
   `model.ts:3281-3291`, every screen and look):
-  1. A `dialogue` becomes `{ id: newId(), do: 'popup', slide: repairSlide(dialogue), talk: true }`, put **first** in
-     `actions`.
-  2. A `shop` becomes `{ id: newId(), do: 'shop', shop }`, put **right after it** (first when there was no dialogue),
-     unless the list already has an Open a shop entry for that same shop (then the field just goes: no second 🛒).
+  1. A `dialogue` becomes `{ id: `${el.id}-talk`, do: 'popup', slide: repairSlide(dialogue), talk: true }`, put
+     **first** in `actions`.
+  2. A `shop` becomes `{ id: `${el.id}-shop`, do: 'shop', shop }`, put **right after it** (first when there was no
+     dialogue), unless the list already has an Open a shop entry for that same shop (then the field just goes: no
+     second 🛒).
+  - **Ids derived from the element's, not `newId()`** (action ids only need to be unique in their list, `ownIds`): the
+    same object is moved in the game, in `added` and in every step snapshot (§R.3.2), and each must give its entries
+    the same ids, or an Undo that puts a migrated screen back changes every entry's id under the open card (its
+    `a:<id>` buttons). An id already taken in that list (a hand-made one) falls back to `ownIds`' new id.
   3. Both keys are deleted. A second run finds neither, so nothing changes.
   4. On **every kind** of object, not only 🧙 Character: play shows Talk on any kind with a dialogue (`hostops.ts:708`
      doesn't check the class), and an ✋ Interactable's saved dialogue must move too. A `shop` on a class that isn't
      npc or shop (a hand-edited file) moves the same way.
-- **The `talk` marker is repaired** in `repairSoundCues`' walk (`model.ts:3453-3478`, which already visits every list):
+- **The `talk` marker is repaired** in `repairSoundCues`' walk (`model.ts:3456-3482`, which already visits every list):
   `talk` stays only when it's `true`, on a `popup`, in an object's list (`el.role.actions`). On a token's Spend, a
-  wheel slice, a die face or a board space it's deleted.
+  wheel slice, a die face or a board space it's deleted. The walk today pushes every list into one flat `lists` and
+  can't tell an object's from the others: it gains a second array, `objectLists` (the first loop's), and the `talk`
+  rule reads "in `objectLists`, keep it; anywhere else, delete it". The move must run first: `repairScreenSlide` (the
+  world walk, `model.ts:3281-3291`) runs before `repairSoundCues` (`:3335`), so keep that order.
 - **The samples** (`samples.ts:176`, `:213-221`) are written in the new shape directly: the Shopkeeper's list is
   `[Talk, Open Village shop]`, the Riddle cat's `[Talk, Ask the question]`.
 - **The presets**: `rpgpresets.ts` `enemyRole` is unchanged (it has no dialogue or shop).
@@ -200,7 +208,14 @@ The old shape also lives outside `game.worlds`, and an older show resumed after 
    screen's slide and looks go through `objectButtons`, and the snapshot is written back. (Precedent: C5's
    `revealsFromParts` converts the log the same way.) A snapshot that won't parse is left as it is (it's trimmed by the
    existing rule).
-3. Both are idempotent for the same reason as the game's move.
+3. **The step log's `worlds` parts.** `worlds` is one of the log's PARTS (`toolset.ts:1032`): every step that changed
+   any world state keeps the whole `session.worlds` in its `before` and `after`, and with it each world's `added`
+   objects (`model.ts:2066-2067`). An Undo puts that part back wholesale (`restore`, `toolset.ts:1165-1177`), so an
+   added object saved before R would come back with its old fields. Every `actionLog` and `actionRedo` `before` and
+   `after` whose `worlds` part parses: each `added` element with a role goes through `objectButtons`, and the snapshot
+   is written back. (Same rule for one that won't parse as step 2.)
+4. All three are idempotent for the same reason as the game's move, and the derived ids (§R.3.1) make the live
+   object, its `added` copies and its snapshots agree.
 
 `objectButtons` lives in `model.ts` (pure, no Svelte), and `migrateSession` calls a `buttonsFromFields(session)` step
 right after `revealsFromParts` (`session.ts:2431`).
@@ -227,11 +242,19 @@ they never hold the old shape. A round bundle copied into the game goes through 
     `from: { world, el }`.
 - `live.ts:177-182`: the popup overlay gains `from?: { world: Id; el: Id }` ("the object a 💬 Talk came from: one
   window's title is masked while it's name-secret").
-- `ToolsControls.svelte:405-406`: **the title is masked when drawn, not when written**: in one window, when `o.from`
-  names an object that's name-secret now (`nameSecret`, `hidden.ts:95-98`), it shows that screen's alias
-  (`hiddenNames`, `hostops.ts:437-444`) or "A hidden object"; otherwise `o.title`. So a Show mid-pop-up brings the name
-  back, and the real name in `live.overlay` is never drawn in one window. (Two windows: the audience window never draws
-  the title.)
+- **The title is masked when drawn, not when written**, by one pure helper `talkTitle(game, session, o, oneWindow)`
+  (beside `hiddenNames` in `hostops.ts`) that **both** places drawing it call:
+  - `ToolsControls.svelte:405-406` (the pop-up's box: `🖼️ {o.title ?? 'Pop-up slide'}`), and
+  - `Play.svelte:5551-5552` (the moment's heading over the host panel's steps: `` heading = `🖼️ ${o.title ?? 'Pop-up
+    slide'}` ``), which is on stream in one window too.
+
+  In one window, when `o.from` names an object that's name-secret now (`nameSecret`, `hidden.ts:88-91`), it gives that
+  screen's alias (`hiddenNames`, `hostops.ts:437-444`) or "A hidden object"; **when `o.from` names an object that
+  can't be found any more** (✎ Improvise removed it, or its round's world is gone), it gives "Pop-up slide", never
+  `o.title` (whether it was secret can't be told now); otherwise `o.title`. So a Show mid-pop-up brings the name back,
+  and the real name in `live.overlay` is never drawn in one window. (Two windows: the audience window never draws the
+  title, `ToolOverlay.svelte:60-61`.) Grep `o.title` / `overlay.title` when building R1: these two are the only
+  readers at 8c3ca26d.
 - `refs.ts` `objectPointsNowhere` (`:93-104`): the two field rules (`:99`, `:101`) go. New: "a 🛒 Shop object with no
   Open a shop entry" (`r.class === 'shop' && !(r.actions ?? []).some((a) => a.do === 'shop')`). A deleted shop is caught
   by `actionProblem` on the entry, as for any other kind, on every class.
@@ -243,6 +266,11 @@ they never hold the old shape. A round bundle copied into the game goes through 
   `talk` (else `'pop-up'`), so history still reads "… › dialogue".
 - `listedit.ts` `pasteFor` (`:118-134`) and `ActionListEditor.svelte` `paste` (`:344-374`): a pasted Talk entry keeps
   `talk` only on an RPG object's list.
+- `historylabel.ts:939` `SLIDE_KEYS` keeps `'dialogue'` (older history entries' paths still name it); nothing else
+  there changes.
+- **What pressing it says**: the field's Talk and Shop returned `{}` (no words). As list entries they return
+  `runAction`'s words like every entry (`hostops.ts:729-735`), so the card says "Riddle cat: 💬 Talk"; in one window
+  `say` already gives "A hidden object: 💬 Talk" for a name-secret object (`hostops.ts:652-656`). Nothing new is named.
 
 ### R.4 Who sees what
 
@@ -321,28 +349,34 @@ None change. Talk and Shop are reached by click or the object's menu, as today.
   Shop object whose list already opens that shop, and a hand-edited shop on a Hazard: after `migrateGame` the lists are
   `[Talk, Open, …old]`, `[Talk, …]`, `[Open]` (no second one), `[Open, …]`; a second `migrateGame` changes nothing
   (deep equal).
-- `src/lib/session.test.ts` (or `migrate.test.ts`): a saved show with an added npc carrying a dialogue, and a step whose
-  `screen:` snapshot holds a dialogue and a shop: after `migrateSession`, both are entries; Undo of that step puts back
-  the screen with entries, not fields.
+- `src/lib/session.test.ts` (or `migrate.test.ts`): a saved show with an added npc carrying a dialogue, a step whose
+  `screen:` snapshot holds a dialogue and a shop, and a step (a move) whose `worlds` part holds that added npc with its
+  dialogue: after `migrateSession`, all three are entries, with the same ids in the live state and in the snapshots;
+  Undo of each step puts back entries, not fields; a second `migrateSession` changes nothing (deep equal).
 - `src/lib/actions.test.ts`: `describeAction` of a pop-up with `talk` is "💬 Talk"; `runAction` with `ctx.owner` sets
   the title and `from`; without `owner`, no title.
 - `src/lib/model` repair: `talk` on a wheel slice's pop-up is dropped; on an object's kept.
 - `src/play/rpg/hostops.test.ts`: two Open a shop entries read "🛒 Market" and "🛒 Tavern"; a deleted shop's entry is
   disabled with its hint.
-- A unit test for the masked title, in whichever module draws it (move the choice into a small pure helper beside
-  `hiddenNames`, `talkTitle(game, session, o, oneWindow)`, and test that).
+- `talkTitle(game, session, o, oneWindow)` (hostops.test.ts): name-secret → the alias; shown → the name; two windows →
+  the name; `from` naming an object that's gone → "Pop-up slide"; no `from` (a plain Show a slide) → `o.title` or
+  "Pop-up slide".
 
 #### e2e, files whose assertions this makes outdated (update; not run by this spec's author)
 - `tests/e2e/editorfixes.mjs:637-642`: "Character: now Shop (removed its dialogue slide)" no longer appears (the list
-  survives). Rewrite: change the class to 🛒 Shop, check no notice and that "✎ Edit dialogue slide…" is still there;
-  then to 🚩 Arrival point, check the notice "removed its … buttons", and Undo brings the class and the dialogue back.
+  survives). Rewrite: change the class to 🛒 Shop and check no notice, and that the Buttons list still has its
+  💬 Talk row (**not** "✎ Edit dialogue slide…": that button is drawn only for a 🧙 Character, `ObjectPanel.svelte:186,
+  200-206`, so it's gone on a Shop); then to 🚩 Arrival point, check the notice "removed its … buttons", and Undo brings
+  the class and the Talk row back. From R3 on, the change to 🛒 Shop also adds an Open a shop entry (§R.5): the list is
+  then `[Open, Talk]` and one Undo takes the class and the entry back together; update the check in R3.
 - `tests/e2e/worldfixes.mjs:151, 162`: the Shopkeeper's "🛒 Shop" button keeps its name by §R.2's rule (one shop
   entry): check only. `:264` (the Boss's ▶ Run all): the Boss has dice, HP, reveal and score, still more than one
   runnable entry: check only.
 
 #### e2e, to add (in existing files)
 - `tests/e2e/rpg.mjs`, in an existing one-window section: a hidden character with a Talk entry; 🫣 Peek its card and
-  press 💬 Talk: the host panel's title reads "🖼️ 🙈 Hidden object 1", never its name; 👁 Show it: the title names it.
+  press 💬 Talk: the pop-up's box title and the heading over the panel's steps both read "🖼️ 🙈 Hidden object 1", and
+  the panel's text holds the name nowhere; 👁 Show it: both name it.
 - `tests/e2e/rpg.mjs`: an object whose list is `[Talk, Shop, HP −1, +$500]`: ▶ Run all leaves the stage without a pop-up
   or a shop and gives the points.
 - `tests/e2e/editorfixes.mjs`: ＋ Add button on an RPG object offers 💬 Talk; the Shop class on an object with no shop
@@ -366,8 +400,8 @@ None change. Talk and Shop are reached by click or the object's menu, as today.
 ### R.9 Build steps
 
 1. **R1** · **RPG: 💬 Talk on a hidden character no longer names it in one window** (§R.3.3, the title masked when drawn;
-   `from` on the pop-up overlay, `owner` on `RunContext`, the field's Talk sets them too). Tests: the masked-title unit
-   test, `rpg.mjs`'s one-window check. *Fixed: In an RPG round in one window, 💬 Talk on a hidden character showed its
+   `from` on the pop-up overlay, `owner` on `RunContext`, the field's Talk sets them too; `talkTitle` in both
+   `ToolsControls.svelte` and `Play.svelte`'s heading). Tests: `talkTitle`'s unit test, `rpg.mjs`'s one-window check. *Fixed: In an RPG round in one window, 💬 Talk on a hidden character showed its
    name at the top of the host panel, on stream. It now says “🙈 Hidden object 1” until you show the character.*
 2. **R2** · **RPG: an object's 💬 Talk and 🛒 Shop are buttons in its Buttons list** (§R.3, §R.5: the model, the
    game and session migration, every reader, the card's labels and disabled shop, ▶ Run all skipping both, the
@@ -404,7 +438,7 @@ R1 is independent and can ship alone first. R2 before R3.
   `docs/GAMES-MAKER-SPEC.md:835` asks for "reveal or hide screens one at a time (click → Reveal/Hide)", unbuilt.
 - **The one record** (`hidden.ts`, CONSOLIDATION-SPEC Area C, built): `RevealKey` is `item:`, `object:<world>/<id>`,
   `space:<round>/<id>` (`model.ts:87-89`); `revealSlice` gives each world's objects their own Undo slice
-  (`hidden.ts:156-160`); `isRevealKey` (`:168`). Screens aren't in it.
+  (`hidden.ts:156-160`); `isRevealKey` (`:169`). Screens aren't in it.
 - **Undo today**: a move's step holds the `worlds` part (positions, parties, knowledge…: `toolset.ts:1032` PARTS), so
   undoing a move takes back what it discovered.
 - **Actions**: `{ do: 'reveal' | 'hide'; object?; screen?; space?; item?; next? }` (`model.ts:1854`). `screen` is today
@@ -433,21 +467,35 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
 
 #### M.3.1 Session (`src/lib/model.ts`, `src/lib/hidden.ts`)
 
-- `RevealKey` (`model.ts:87`) gains `` `screen:${Id}/${Id}` `` (world/screen). `isRevealKey` (`hidden.ts:168`) accepts
+- `RevealKey` (`model.ts:87`) gains `` `screen:${Id}/${Id}` `` (world/screen). `isRevealKey` (`hidden.ts:169`) accepts
   `screen`. `revealSlice` and `slicePrefix` work unchanged (generic on `kind:world/`): each world's screens are the
   slice `reveals:screen:<world>`, apart from its objects' `reveals:object:<world>`.
-- `Hideable` gains `{ kind: 'screen'; world: Id; map: Pick<WorldMap, 'visibility'>; screen: Pick<Screen, 'id'> }`.
+- `Hideable` gains `{ kind: 'screen'; world: Id; map: Pick<WorldMap, 'visibility'>; screen: Pick<Screen, 'id'>;
+  visited: boolean }` (`visited`: the world's `knowledge[screen.id] === 'visited'`, read in `rpg.ts`).
   - `revealKey`: `screen:<world>/<screen>`.
   - `startsHidden`: `map.visibility !== 'full'`.
-  - `hiddenIn`: a map set to `'hidden'` is always hidden (like `neverShown`); else the record, else `startsHidden`.
+  - `hiddenIn`: a map set to `'hidden'` is always hidden (like `neverShown`); else the record's entry (`false` hidden,
+    `true` shown); with **no entry**, shown on a Full map **or when visited**, else hidden (§M.3.2).
   - `nameSecret` is **not** used for screens: a screen's name follows visited (`screenNamed`, unchanged).
-  - `putShown` normalises as for the others (an entry equal to `startsHidden` is deleted).
+  - **`putShown` does not normalise screens: it always writes the entry** (`true` or `false`). The others drop an
+    entry equal to how the thing was made (`hidden.ts:97-104`), and for a screen that would break two rules:
+    - On an "Only discovered" map a host's 🙈 Hide of an unvisited screen equals its start, so it would be deleted, and
+      the next walk next to it (which writes `true` "only where there is no entry") would show it again: the spec's
+      choice that a neighbour the host hid stays hidden could not hold.
+    - On a Full map every `true` (walking, neighbours) would be dropped, so a map switched from Full to "Only
+      discovered" mid-show (✎ Improvise, Resume with my edits) would lose every screen viewers had seen. Today
+      `knowledge` keeps them; kept entries keep them too.
+
+    The screens' slice is about as big as `knowledge` is today (one entry per screen viewers know), so nothing grows.
+  - **`seeScreen(session, h)`** (new, `hidden.ts`): writes `true` only where the record has no entry for it (walking
+    next to a screen). It lives in `hidden.ts` because the guard (`hidden.guard.test.ts`) forbids reading
+    `reveals[…]` in `rpg.ts`; likewise `mapState` asks `hiddenIn`, never the record.
 - `WorldState.knowledge` (`model.ts:2064`) keeps its type for older apps, but the new app writes only `'visited'`
   there. Its comment: "'visited': stood on (names the screen). Whether a screen is on the viewers' map is
   `Session.reveals` (`screen:` keys); a 'discovered' entry is legacy, moved there by `migrateSession`."
 - `WorldState.inReveals?: true` (new): "this world's map is in `Session.reveals`". Set by `ensureWorld` on a new world
   and by the migration. It tells a state from before M (convert it) from one after (leave it), in the live state and in
-  every step snapshot. An older app ignores it.
+  every step snapshot. An older app ignores it (and keeps it: it copies the world state whole).
 
 #### M.3.2 The truth table: is a screen on the viewers' map?
 
@@ -456,15 +504,22 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
 | hidden | any | any | never | — (the map isn't drawn: `mapVisible` false) |
 | full | none | no | yes | dimmed, unnamed |
 | full | none | yes | yes | named |
+| full | `true` | any | yes | as visited says |
 | full | `false` (host hid it) | any | **no** | — (spec's choice: Hide works on Full maps) |
-| discovered | none | any | no | — |
+| discovered | none | no | no | — |
+| discovered | none | yes | **yes** | named (spec's choice: see below) |
 | discovered | `true` | no | yes | dimmed, unnamed |
 | discovered | `true` | yes | yes | named |
+| discovered | `false` (host hid it) | any | no | — |
 
-- Walking **onto** a screen writes `true` (via `putShown`: on a Full map that deletes a `false`), so walking onto a
-  screen the host hid shows it again.
-- Walking **next to** one (`revealNeighbors`) writes `true` only where there is **no entry**: a neighbour the host hid
-  stays hidden **(spec's choice)**. Neighbours are on the same map only, as today.
+- Walking **onto** a screen writes `true` (`putShown`, over a `false`), so walking onto a screen the host hid shows it
+  again.
+- Walking **next to** one (`revealNeighbors`) writes `true` only where there is **no entry** (`seeScreen`): a neighbour
+  the host hid keeps its `false` and stays hidden **(spec's choice)**. Neighbours are on the same map only, as today.
+- **Visited with no entry counts as on the map.** The new app never makes that state (walking writes `true`), but an
+  older app resuming a newer show and saving it does: it writes `'visited'` into `knowledge` and nothing into
+  `reveals`. Reading it as shown keeps the party's own screens on viewers' map after such a round trip. (The older
+  app's `'discovered'` entries are picked up by §M.3.5 step 1b.)
 - A map shows (`mapVisible`) when it isn't `'hidden'` and any of its screens is on the viewers' map.
 - `mapCrop`, the exit arrows into unknown cells (`MapView.svelte:136-150`) and the crop margin read "on the viewers'
   map" instead of `knowledge`. Nothing else in how they work changes.
@@ -472,13 +527,13 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
 #### M.3.3 Functions (`src/lib/rpg.ts`)
 
 - `discover(st, world, ref)` becomes `discover(session, st, world, ref)` (`session: Pick<Session, 'reveals'>`): it writes
-  `knowledge[ref.screen] = 'visited'` and `putShown(session, screen, true)`, then the neighbours by the rule above. Its
+  `knowledge[ref.screen] = 'visited'` and `putShown(session, screen, true)`, then the neighbours with `seeScreen`. Its
   three callers (`rpg.ts:227, 441, 561`) pass it. `moveTo` and `joinParty` take `session` (`Pick<Session, 'reveals'>`)
   where they take `reveals` today (`rpg.ts:425-436, 551`), and pass `session.reveals` on to `place` as now. Every caller
   of `moveTo` and `joinParty` changes (grep: `RpgHost.svelte`, `MapJump.svelte`, `hostops.ts` `goThrough` and
   `sendPartiesOn`, `actions.ts` `case 'move'`, the party menu).
-- `mapState(st, map, screen)` becomes `mapState(seen, st, map, screen)` with `seen: ObjectSeen` (`hidden.ts:59-62`:
-  the record and the world), returning `'visited' | 'discovered' | null` by the table (`'discovered'` now means "on the
+- `mapState(st, map, screen)` becomes `mapState(seen, st, map, screen)` with `seen: ObjectSeen` (`hidden.ts:58`:
+  the record and the world; it asks `hiddenIn` with `visited` from `st`), returning `'visited' | 'discovered' | null` by the table (`'discovered'` now means "on the
   map, not visited"). `mapVisible` and `mapCrop` take `seen` too. Their callers: `MapView.svelte` (gains a `reveals`
   prop; `RpgStage`, `RpgHost`, `MapJump` pass `session.reveals`), `mapSaid` (`rpg.ts:960-961`).
 - **The host's map** (`MapView.svelte:65`, `audience={false}`): its cell state becomes "on the viewers' map" from the
@@ -486,7 +541,9 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
   shows, shaded as today. The host still sees, picks, moves to and jumps to every screen (two windows: named; one
   window: as built, §1.3).
 - `setScreenShown(game, session, world, ref, shown, oneWindow)` (new, `hostops.ts` beside `setObjectShown`): one logged
-  step via `setShown` (`hidden.ts:136-139`), its words by §M.2 (quiet words with `screenSaid`).
+  step via `setShown` (`hidden.ts:138-140`), its words by §M.2 (quiet words with `screenSaid`).
+- `screenVisited(st, screen)` (new, `rpg.ts`): the one reader of `'visited'` outside `rpg.ts`' own functions;
+  `MapJump.svelte:218-222`'s state line uses it and `mapState` (the guard, §M.7).
 
 #### M.3.4 Undo (`src/lib/toolset.ts`)
 
@@ -500,17 +557,28 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
 
 `screensFromKnowledge(session)`, after `revealsFromParts` (and after R's `buttonsFromFields`, Part 4.2):
 
-1. For each world `w` in `session.worlds` without `inReveals`: every `knowledge` entry (visited or discovered) becomes
-   `reveals['screen:'+w+'/'+id] = true`; then `'discovered'` entries are deleted from `knowledge`; then `inReveals =
-   true`. (Before M, the screens on the map were exactly the known ones, visited or discovered, so this is exact. On a
-   Full map a `true` entry is a no-op: `hiddenIn` reads it right, and `putShown` tidies it the next time that screen
-   changes. Raw values, as C5's rule.)
-2. Every `actionLog` and `actionRedo` `before` and `after`: in each `worlds` part, each world without `inReveals` is
-   converted the same way, the `true` entries going into a `reveals:screen:<w>` key of that snapshot (added only when
-   the snapshot has none), `'discovered'` stripped from its knowledge, `inReveals` set. Each old part held the world's
-   whole knowledge, so the conversion is exact. A snapshot that won't parse is trimmed with every step before it, and
-   the log notes `UNDO_STARTS`, as C5's step 4.
-3. A second run finds every world marked, so nothing changes.
+1. The live state:
+   - a. For each world `w` in `session.worlds` without `inReveals`: every `knowledge` entry (visited or discovered)
+     becomes `reveals['screen:'+w+'/'+id] = true`; then `'discovered'` entries are deleted from `knowledge`; then
+     `inReveals = true`. (Before M, the screens on the map were exactly the known ones, visited or discovered, so this
+     is exact. On a Full map a `true` entry reads the same as none. Raw values, as C5's rule.)
+   - b. For each world **with** `inReveals` that still has `'discovered'` entries (an older app resumed this show after
+     M and saved it): each becomes `true` where the record has **no entry** (a host's `false` wins), and is deleted from
+     `knowledge`. Its `'visited'` entries need nothing (§M.3.2's visited rule).
+2. Every `actionLog` and `actionRedo` step: in each `worlds` part, each world without `inReveals` is converted the same
+   way (its `'discovered'` stripped, `inReveals` set), and its `true` entries go into that snapshot's
+   `reveals:screen:<w>` key. **Both sides of a step get the key**: `restore` only puts back the keys a snapshot holds
+   (`toolset.ts:1165-1205`), so if `after` gained the slice and `before` didn't, an Undo would put the world back and
+   leave the screens it revealed on the map. So:
+   - when a world is in one side's `worlds` part and not the other's (the step made the world: the round's start), or
+     a side's `worlds` is `null`, that side's key is `{}` (`putSlice` reads it as "nothing in the slice");
+   - when a side already has a `reveals:screen:<w>` key (it can't before M; a hand-edited save), it's left as it is.
+
+   A world converted in a snapshot is marked there, so the step's two sides and the live state agree. Each old part
+   held the world's whole knowledge, so the conversion is exact. A snapshot that won't parse is trimmed with every step
+   before it, and the log notes `UNDO_STARTS`, as C5's step 4. (Old log snapshots never get step 1b: an Undo past a
+   cross-version save puts back what that step kept, as for every other part.)
+3. A second run finds every world marked and no `'discovered'` entry, so nothing changes.
 
 #### M.3.6 Game (`src/lib/model.ts`): the screen target, no file migration
 
@@ -524,12 +592,26 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
   writes `a.screen = { map, screen }` for it (`:78-89`); `showTargetHere` checks `here.screens`; `ShowHere` gains
   `screens?: readonly string[]` (`c:` targets). `firstShowTarget` never picks a screen first (an object list's first
   target stays its screen's first object).
-- `describeAction` (`actions.ts:274-289`): a screen target reads "Show Cave on the map" / "Hide Cave from the map"; in one
-  window's words (`hush`), a screen not visited reads "Show a screen on the map" (the record isn't known there:
-  describeAction has no session; the step's own words use `screenSaid` with the session).
-- `runAction` (`actions.ts:542-577`): a screen target finds its world (`ctx.world` if it has that map, else any world
-  of the game with it) and calls `putShown` in one logged step, words as above. A map set to "hidden" answers "That map
-  is hidden from viewers".
+- `describeAction` (`actions.ts:274-289`): a screen target reads "Show Cave on the map" / "Hide Cave from the map". In
+  one window's words (`hush`) it is **always** "Show a screen on the map" / "Hide a screen from the map":
+  `describeAction` has no session, so it can't tell a visited screen from an unvisited one, and it must not guess.
+  Callers that have the session name a visited screen themselves:
+  - `objectActs`' `words` (`hostops.ts:645-650`), the board's and the tokens' button labels: in one window, a screen
+    target is labelled with `screenSaid` (the name once visited, "? (not visited)" before), as `secretTarget` does for
+    objects;
+  - `runAction`'s step and the text it returns (its `label`/`quiet` come from those callers; with no `quiet` and
+    `ctx.hide`, it words the step with `screenSaid` itself).
+
+  (A 🚶 move's "Go to Cave" names its screen in one window today, `actions.ts:267-273`: out of this spec's scope, and
+  harmless once the party is there.)
+- `runAction` (`actions.ts:542-577`, the `reveal`/`hide` case): a screen target finds its world (`ctx.world` if it has
+  that map, else any world of the game with it) and calls `putShown` in one logged step, words as above. A map set to
+  "hidden" answers "That map is hidden from viewers".
+- **The editor's target select** (`ActionListEditor.svelte:714-745`): a new optgroup "Screens (the viewers' map)", its
+  options the screens' names (the editor names every screen). **Masked** (`viewer.kind === 'panel'`: ⚙ Buttons…
+  in play in one window, `BoardSpaceButtons.svelte:101-115`), the group isn't offered, and a button that already aims
+  at a screen shows its option as "A map screen", so the select never names an unvisited screen on stream.
+  (`ScreenPicker`, used for 🚶 Go to, has no mask today: left as it is.)
 - `refs.ts` `actionProblem` (`:42-53`): a screen target whose screen is gone: "That screen no longer exists".
 - `worldedit.ts` `duplicateWorld` (`:226-256`) and the map duplicate above it (`:200-218`) repoint a Show/Hide's
   `screen` with `repoint`, as they do a `move`'s `to`.
@@ -548,10 +630,14 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
   given screens).
 - **💾 Keep writes nothing for screens**: there's no per-screen flag in the game to keep (`rpg.ts:837`
   `keepScreen` copies a screen's looks and objects, not whether viewers see it).
-- **Older apps opening a new session** (a mid-show resume across versions): they read only `knowledge` (visited now).
-  Screens shown but not visited come back unknown (safe). **A visited screen the host hid comes back on their map**
-  (the one unsafe direction: it needs an older app resuming a newer show, and viewers have been there). One Changed
-  line says both.
+- **Older apps opening a new session** (a mid-show resume across versions): they read only `knowledge` (visited now),
+  and their session repair **deletes every `screen:` key** from `reveals` (`session.ts:2901` keeps only what
+  `isRevealKey` knows), so whatever the host showed or hid on the maps is gone after they save. Screens shown but not
+  visited come back unknown (safe). **A visited screen the host hid comes back on their map**
+  (the one unsafe direction: it needs an older app resuming a newer show, and viewers have been there). Each half
+  gets its Changed line in the step that causes it (§M.9). **Back in the new app** after such a resume, what the older
+  app discovered is picked up (§M.3.5 step 1b) and the party's visited screens stay on the map (§M.3.2's visited rule);
+  the host's Shows and Hides from before it are lost (the older app deleted them).
 - **Older apps opening a new game file**: a screen-target button does nothing (safe).
 - **Phones**: nothing.
 
@@ -569,8 +655,11 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
 - **The full map's state line** (`MapJump.svelte:218-222`): by §M.2's words.
 - **Jumping and moving to any screen**, the pad, the party menu, drag-to-move: unchanged.
 - **`mapShown` (🗺 Map on stream, V) and split view**: unchanged (outside any step, `toolset.ts` `SHOWN`).
+- **A map's visibility changed mid-show** (✎ Improvise, Resume with my edits): Full → "Only discovered" keeps every
+  screen viewers had seen (the record keeps its `true` entries on Full maps too, §M.3.1), as `knowledge` does today;
+  "Only discovered" → Full shows the rest; → "Hidden" takes the map off, and back again brings the entries back.
 - **A screen deleted mid-show** (✎ Improvise): its `screen:` entry stays harmlessly (no screen reads it). The
-  `forgetSpaces` pattern isn't needed; a builder may add `forgetScreens` beside it (`hidden.ts:120-124`).
+  `forgetSpaces` pattern isn't needed; a builder may add `forgetScreens` beside it (`hidden.ts:128-131`).
 
 ### M.6 Keys
 
@@ -584,22 +673,32 @@ None. (Show/Hide on map is a menu and button verb. J, V and the pad are unchange
 - `src/lib/toolset.test.ts`: a move's Undo now restores `reveals:screen:<w>` too, and leaves `reveals:object:<w>`.
 - `src/lib/actions.test.ts`: tests that build `knowledge` by hand.
 - `src/lib/migrate.test.ts`: the fixtures with `knowledge`.
-- `src/lib/hidden.guard.test.ts`: add `MapView.svelte`, `MapJump.svelte` and `RpgStage.svelte` to its list; add `.knowledge` reads
-  outside `rpg.ts` and `hidden.ts` to what it fails on (allowed: `MapJump`'s visited test, via a `screenVisited` helper
-  in `rpg.ts`, which replaces the raw read at `:218`).
+- `src/lib/hidden.guard.test.ts`: `MapView.svelte`, `MapJump.svelte` and `RpgStage.svelte` are in `FILES` already
+  (`dir('src/play/rpg/')`), so the record's reads there are guarded as they stand. Add a second check, `KNOWLEDGE =
+  /\.knowledge\b/`, over `FILES` **minus `src/lib/rpg.ts`** (which owns `knowledge`: `discover`, `screenNamed`,
+  `screenVisited`, `mapState` read it, `rpg.ts:311-317, 941-965`), so `MapView.svelte:65`'s raw host read and
+  `MapJump.svelte:218-220`'s go through `mapState` and `screenVisited`. Its "would catch a read" case gains a
+  `st.knowledge[s.id]` line. (`rpg.ts` stays under the first check: `discover` and `mapState` reach the record through
+  `seeScreen`, `putShown` and `hiddenIn`.)
 
 #### Unit, to add
-- `src/lib/hidden.test.ts`: the screen key; `startsHidden` and `hiddenIn` for every row of §M.3.2's table;
-  `putShown` deletes an entry equal to the map's start; `revealSlice('screen:w/s')` is `reveals:screen:w`.
-- `src/lib/rpg.test.ts`: walking onto a screen the host hid shows it; walking next to it doesn't; a Full map's Hide;
-  a hidden map's screens never show; `mapVisible` and `mapCrop` follow the record.
+- `src/lib/hidden.test.ts`: the screen key (`isRevealKey` takes `screen:w/s`); `startsHidden` and `hiddenIn` for every
+  row of §M.3.2's table; `putShown` on a screen keeps the entry it writes (a `false` on a discovered map, a `true` on a
+  Full one), while an object's equal-to-start entry still goes; `seeScreen` writes `true` on no entry and leaves a
+  `false`; `revealSlice('screen:w/s')` is `reveals:screen:w`.
+- `src/lib/rpg.test.ts`: walking onto a screen the host hid shows it; walking next to an unvisited one the host hid on
+  an "Only discovered" map doesn't (the case normalising would break); a Full map's Hide; a hidden map's screens never
+  show; a visited screen with no entry is on the map; a Full map switched to "Only discovered" keeps the screens walked
+  near; `mapVisible` and `mapCrop` follow the record.
 - `src/lib/toolset.test.ts`: Hide on map, then a move elsewhere, then Undo twice. Each Undo restores only its own
   changes: the screen stays hidden after the move's Undo and is shown again after the Hide's Undo. An object Show in
   the same world survives both.
 - `src/lib/migrate.test.ts`: a saved show (from 8c3ca26d's shape) with visited and discovered screens on a discovered
   map and a Full map, and Undo/Redo snapshots of two moves: after `migrateSession` the record holds them, `knowledge`
   only visited, `inReveals` set; Undo and Redo through every step keep the viewers' map right; a second pass changes
-  nothing.
+  nothing. Plus: the round's first step (its `before` has no world, its `after` does): both sides get the slice key
+  (`{}` before), and its Undo leaves no screen on the map; a marked world with a stray `'discovered'` entry (step 1b)
+  becomes `true`, and one where the host's `false` is set stays `false`.
 - `src/lib/actions.test.ts`: a screen target's describe, run, one-window words, a hidden map's answer; `refs` for a
   deleted screen; `listedit` `showTarget`/`setShowTarget` round trip for `c:`.
 - `src/lib/worldedit.test.ts`: `duplicateWorld` repoints a screen target.
@@ -616,6 +715,9 @@ None. (Show/Hide on map is a menu and button verb. J, V and the pad are unchange
 - `tests/e2e/rpg.mjs`, one window: the same menu's heading and the step's words read "? (not visited)" for an unvisited
   screen; the ⤢ Full map's side button works without 🫣 Peek and never shows the name.
 - `tests/e2e/rpg.mjs`: an object button "Show Cave on the map" puts it on the audience map.
+- `tests/e2e/rpg.mjs`, one window: the same button on an object, with Cave not visited: its label, the toast and the
+  📜 Log step read "? (not visited)" or "a screen", never "Cave"; and a board-game space's ⚙ Buttons… (one window)
+  offers no "Screens" group (M3).
 
 ### M.8 Docs and changelog
 - `docs/GAMES-MAKER-SPEC.md:835` ("Map editing in play"): built, one screen at a time (the whole map and "reset
@@ -633,13 +735,14 @@ None. (Show/Hide on map is a menu and button verb. J, V and the pad are unchange
 1. **M1** · **RPG: what viewers' map shows is in the one record of what's shown, old shows moved over** (§M.3.1–M.3.5:
    the screen kind, `inReveals`, `discover`/`mapState` and their callers, the host map's shading, the guard,
    `screensFromKnowledge` with the log). Nothing on screen changes. Docs: SPEC.md's model and undo parts. *Changed: An
-   older version of the app resuming a show forgets which unvisited screens were on the viewers' map (they come back
-   unknown), and would show a visited screen you hid from it.* (This line goes out with M2, which is when a host can
-   first hide one: R and M's lines for older versions are kept short, Part 4.4.)
+   older version of the app resuming an RPG show forgets which screens viewers' map showed that nobody has visited yet
+   (they come back unknown).* (M1 causes it: it takes `'discovered'` out of `knowledge`.)
 2. **M2** · **RPG: 👁 Show on map and 🙈 Hide from map for a screen** (§M.2, §M.3.3 `setScreenShown`, the menus, the
    full map's side button and state line). Docs: hosting.md, GAMES-MAKER-SPEC.md, WHAT_MOVED. *Added: In an RPG round,
    right-click a screen on the minimap or the ⤢ Full map to show it on the viewers' map before anyone gets there, or to
-   hide it again (even one they've visited). Walking onto it shows it again; each is one step for Ctrl+Z.*
+   hide it again (even one they've visited). Walking onto it shows it again; each is one step for Ctrl+Z.* Plus
+   *Changed: An older version of the app resuming such a show puts a visited screen you hid back on viewers' map.*
+   (M2 causes it: it's the first step a host can hide one with.)
 3. **M3** · *[After K2, Part 5.]* **Actions: 👁 Show / 🙈 Hide can aim at a map screen** (§M.3.6). Docs:
    making-games.md, GAMES-MAKER-SPEC.md's actions. *Added: A button can show a screen on the viewers' map, or hide it
    (“you read the old map: the Cave appears”).*
@@ -918,10 +1021,20 @@ would freeze the picture), and they never make 🔇 show.
   `'intro'` / `'think'`; `runAction` `case 'sound'` (`actions.ts:513-529`) and other `playSound` callers set
   `'sound'`. `playSound` (`live.ts:423`) takes it. (Short cues pass none.)
 - `MediaState.kind` (`mediactl.svelte.ts:14`) gains `'cue'` and `'music'`; `MediaRole` is unchanged.
-- `Live` gains `music?: { paused?: true; volume?: number; off?: string }`: the RPG music's ⏸, its volume (0–1, left
-  out: 0.6 as today) and the track ■ silenced (its media id). In `Live`, not in the element, so they **survive the
-  audience window closing and opening again** and a re-render of the stage. Cleared when the round changes. Not saved
-  with the show (`persist.ts` `SavedPlay` is unchanged): a resumed show plays its music again.
+- `Live` gains `music?: { paused?: true; volume?: number; off?: Id }`: the RPG music's ⏸, its volume (0–1, left
+  out: 0.6 as today) and the track ■ silenced, by **its media id** (`Game.media`), never the element's `src` (a URL
+  made in each window, so the host's and the audience window's differ). In `Live`, not in the element, so they
+  **survive the audience window closing and opening again** and a re-render of the stage. Deleted when
+  `session.currentRound` changes (an `$effect` in `Play.svelte`, beside the one that puts a pop-up or shop away when
+  the party moves, `:1328-1345`). Not saved with the show (`persist.ts` `SavedPlay` holds
+  no `Live`): a resumed show plays its music again.
+- **Only the host writes `Live.music`.** `Live` goes one way, host to audience window (`sync.svelte.ts`: the audience
+  window sends back only `hello` and `audience-event`s: media reports, activation, sounds played, `:295-325`); a write
+  in the audience window would be overwritten by the next send and never reach the host. So the music row's ⏸/▶,
+  volume and ■, and Stop-all, write `Live.music` in the host's window (`setMusic(live, patch)`, `live.ts`), and never
+  go as a `mediaCommand`. The track playing now is worked out on the host by the same helper the stage uses,
+  `musicAt(game, session)` (new, `rpg.ts`: the followed party's screen's track, else its map's; `{ media, from:
+  'screen' | 'map' }`), so ■ writes `off: musicAt(…).media`.
 - `LONG_SOUND_S = 8` in `live.ts`, with `isLong(cue, duration)`.
 - **Saving**: nothing new is saved with the game. Old games need no change. Phones: nothing.
 
@@ -931,16 +1044,30 @@ would freeze the picture), and they never make 🔇 show.
   `'intro'` and `'think'` at once; `'sound'` and role-less file cues on `loadedmetadata` when `isLong`. Id
   `cue:<nonce>`; label by §P.2; handle: play / pause / setVolume / stop (`cueDone(nonce)`). It unregisters on
   `ended`, removal or a cut.
-- **RPG music** (`MusicPlayer.svelte`) registers its `current` element as `music`, label by which track it is
-  (`RpgStage` passes whether `music` came from the screen or the map), handle writing `Live.music`. It reads
-  `Live.music`: `paused` pauses, `volume` sets the fade's target, `off === src` keeps it silent (no element plays).
+- **RPG music** (`MusicPlayer.svelte`) registers its `current` element as `music` **to report** (paused, volume,
+  `waiting`), label by which track it is. `RpgStage` (`:693`) passes `musicAt`'s result: the URL as today (`src`), plus
+  `media` and `from`. It reads `Live.music`: `paused` pauses, `volume` sets the fade's target, `off === media` keeps it
+  silent (no element plays). Its handle's `play`/`pause`/`setVolume`/`stop` are never called by the panel (the row
+  writes `Live.music`, §P.3); `seek`, `setMuted` and `setLoop` are no-ops (`MediaHandle` requires them).
   **The blocked-autoplay retry** (`:62-75`) skips a track the host paused or silenced (today any click in the window
   would start it again: in one window that's every click on the panel).
+- **Cue rows' commands** go as slide media's do (`mediaCommand`, applied where the element is: in two windows the
+  audience window, whose `cueDone(nonce)`, `AudienceView.svelte:582`, is its own). Their handle's `seek`, `setMuted`
+  and `setLoop` are no-ops.
+- **Reopening the audience window** (`fromAudience` 'hello', `sync.svelte.ts:295-310`): today every reported row with a
+  duration gets a `mediaWas` entry that is sought, paused and muted back on the new window. **`cue` and `music` rows
+  are left out of it**: a cue never plays again in a reopened window (the 4 s rule), and the music follows
+  `Live.music`, not a remembered time.
 - **Only the window that plays the game's sound registers**: one window, `role 'single'`; two windows, the audience
   window's elements (`'audience'`), reporting through the existing `remoteMedia` path. The mirror plays and registers
   nothing (`AudienceView.svelte:582`, `RpgStage.svelte:693`). No new channel.
 - `MediaControls.svelte` draws a `cue` or `music` row with ⏸/▶, a volume slider and ■ only (no seek, no mute, no loop,
-  no ⏮). The group has `aria-label="Playing now"`. Slide media rows are unchanged.
+  no ⏮). The group has `aria-label="Playing now"`. Slide media rows are unchanged. A `music` row's controls write
+  `Live.music` (above); a `cue` row's send `mediaCommand`s.
+- **The stage keeps its size.** The rows are drawn where the media rows are now (`HostPanel.svelte:1852`, in the host
+  panel, never over the stage), in every kind of round, RPG ones included. They count toward the rule that folds the
+  tools row behind ⋯ Tools when rows would push the bar out of sight (`whatmoved.svelte.ts:39`); in one window at
+  1280×720 the stage's box doesn't move or shrink when they come and go (a check, §P.7).
 
 ### P.5 Every feature of every part, and how it's kept
 
@@ -957,7 +1084,9 @@ would freeze the picture), and they never make 🔇 show.
   on (`holdWhile` already resumes only what it paused; `MusicPlayer` reads `Live.music.paused`). External players keep
   their "can't be paused" row, missing files their messages, a slide's media its place when its slide comes back.
 - **🔇 Stop sounds** (`ToolLauncher.svelte:566-572`): shown whenever any listed row is playing (or held under ⬛), not
-  only for the intro (`Play.svelte:7823`'s `introNonce` test becomes "any listed row"). Its tooltip: "🔇 Stop sounds
+  only for the intro (`Play.svelte:7823`'s `introNonce` test becomes "any listed row"). Stopping still sets
+  `live.sound = null` as today, so **every** cue stops, short ones with no row included (a 5 s sound, a sting); then it
+  stops what's listed (slide media paused, external players taken off, music silenced by `Live.music.off`). Its tooltip: "🔇 Stop sounds
   (Shift+M): everything viewers hear stops: the slide's video and sound, the intro or think music, a button's sound,
   the RPG music". It still shows as 🔇 alone up to 1280px wide (`ToolLauncher.svelte:623-636`).
 - **Keys (spec's choice)**: Space, ←/→, M and Y reach **slide media rows only**, through `keyTarget` as today; cue and
@@ -984,8 +1113,10 @@ the RPG music)". `docs/keyboard-shortcuts.md:74` the same. **RENAMED**: none (th
 - `src/lib/mediactl.svelte.test.ts`: `keyTarget` never picks a `cue` or `music` row (alone or beside a silent loop);
   a helper `listed(rows)` leaves out silent, missing and failed rows; `stopAll` sends pause to slide media, stop to an
   external player and a cue, and silences music.
-- `src/play/` a unit for the music's ■ state: `Live.music.off` cleared by a new track, kept across a reopen (state
-  only).
+- `src/play/` a unit for the music's ■ state: `Live.music.off` (a media id) cleared by a new track, kept across a
+  reopen (state only); `musicAt` (screen beats map, none); `setMusic` is the only writer.
+- `src/lib/sync.svelte.test.ts` (or the nearest test of `fromAudience`): on `hello`, `cue` and `music` rows get no
+  `mediaWas` entry; a video row still does.
 
 #### e2e, files whose assertions this makes outdated (update)
 - `tests/e2e/audio.mjs:993-1031` (6b, the think music "over the question's own clip"): after 🔇 Stop sounds, the
@@ -1006,6 +1137,9 @@ the RPG music)". `docs/keyboard-shortcuts.md:74` the same. **RENAMED**: none (th
   Shift+M silences it; ⬛ Be right back with it paused, then ▶ Back on: still paused.
 - `tests/e2e/audio.mjs`: a clue with a video and the intro music still on: Shift+M pauses the video and stops the
   music; M on the video still mutes it.
+- `tests/e2e/hostlayout.mjs`, one window at 1280×720: an RPG round with screen music playing and a 10 s 🔊 Play a sound
+  from an object (two rows), then a board round's clue with a video and the intro music (rows up): the stage's box
+  (`helpers.mjs`' `stageBoxIn`) is the same size and place as with no rows, and the tools row folds behind ⋯ Tools by its rule.
 
 ### P.8 Docs and changelog
 - `docs/SPEC.md` §6.7 (`:2182-2188`): "Playing now": the rows, "long", what Stop stops; the keys table's Shift+M; the
@@ -1041,14 +1175,17 @@ P1 before P3 (P3 lists what P1 registers). P2 any time after P1.
 
 | File | R | K | M | P | How to keep apart |
 |---|---|---|---|---|---|
-| `src/lib/model.ts` | `ObjectRole`, popup `talk`, `objectButtons`, repair | card action `saved`/`until`, repair | `RevealKey`, `WorldState.inReveals` | — | each adds its own function; repair changes go in `repairSoundCues`' one loop in the order R, K |
+| `src/lib/model.ts` | `ObjectRole`, popup `talk`, `objectButtons`, repair (`repairSoundCues` gains `objectLists`) | card action `saved`/`until`, repair | `RevealKey`, `WorldState.inReveals` | — | each adds its own function; repair changes go in `repairSoundCues`' one loop in the order R, K (K's rule reads the flat `lists`, R's `objectLists`) |
 | `src/lib/actions.ts` | popup describe/run, `RunContext.owner` | card run, `CardOffer.saved` | screen target describe/run | `playSound` role in `case 'sound'` | different `case`s |
 | `src/lib/refs.ts` | `objectPointsNowhere` | `case 'card'` | screen target in `case 'reveal'` | — | different functions/cases |
 | `src/lib/listedit.ts`, `ActionListEditor.svelte` | ＋ Add 💬 Talk, paste `talk`, owner prop | the card row | the screen target (`:714-745`) | — | **M3 waits for K1 and K2** (Part 5) |
-| `src/play/rpg/hostops.ts` | `objectActs` | — | `goThrough`/`sendPartiesOn` call `moveTo(…, session)`; `setScreenShown` | — | M1 changes call sites only; R2 the body of `objectActs` |
-| `src/lib/rpg.ts` | `OBJECT_CLASSES` hint (`:588`) | — | `discover`, `moveTo`, `joinParty`, `mapState`… | — | R touches one string |
+| `src/play/rpg/hostops.ts` | `objectActs`; `talkTitle` (R1) | — | `goThrough`/`sendPartiesOn` call `moveTo(…, session)`; `setScreenShown`; a screen target's one-window words in `objectActs`' `words` (M3) | — | M1 changes call sites only; R2 the body of `objectActs`; M3's change to `words` lands after R2 (lane order) |
+| `src/lib/rpg.ts` | `OBJECT_CLASSES` hint (`:588`) | — | `discover`, `moveTo`, `joinParty`, `mapState`, `screenVisited`… | `musicAt` (P2, new) | R touches one string; P adds one function |
+| `src/lib/hidden.ts` | `nameSecret` read only (R1) | — | the `screen` kind, `putShown`'s screen rule, `seeScreen` | — | only M edits it |
+| `src/lib/live.ts` | the popup overlay's `from` (R1) | — | — | `SoundCue.role`, `Live.music`, `setMusic`, `LONG_SOUND_S`/`isLong` (P1, P2) | different types; R1's is one field |
+| `src/play/Play.svelte` | the pop-up heading through `talkTitle` (`:5551-5552`, R1) | — | — | 🔇's test (`:7823`), Shift+M, clearing `Live.music` on a round change (P2, P3) | different lines |
 | `src/lib/session.ts` `migrateSession` | `buttonsFromFields` | — | `screensFromKnowledge` | — | two lines after `revealsFromParts`, R's first |
-| `src/play/rpg/RpgStage.svelte` | — | — | `MapView`'s `reveals` | `MusicPlayer` track kind | P2 and M1 edit different lines |
+| `src/play/rpg/RpgStage.svelte` | — | — | `MapView`'s `reveals` | `MusicPlayer`'s `media` and `from` (from `musicAt`) | P2 and M1 edit different lines |
 | `src/play/whatmoved.svelte.ts`, `CHANGELOG.md`, `docs/SPEC.md` | lines | lines | lines | lines | append; rebase before each commit |
 | `src/lib/migrate.test.ts`, `rpg.test.ts`, `hostops.test.ts` | fixtures | — | fixtures | — | separate `describe` blocks |
 
@@ -1056,10 +1193,10 @@ P1 before P3 (P3 lists what P1 registers). P2 any time after P1.
 
 | Step | What | Where |
 |---|---|---|
-| R2 | `ObjectRole.dialogue` / `.shop` become list entries | `repairScreenSlide` (game, every load); `migrateSession` (`added` objects, the log's `screen:` snapshots) |
+| R2 | `ObjectRole.dialogue` / `.shop` become list entries (ids derived from the element's) | `repairScreenSlide` (game, every load); `migrateSession` (`added` objects, the log's `screen:` snapshots and its `worlds` parts' `added`) |
 | R2 | `talk` kept only on an object's pop-up | `repairSoundCues`' walk |
 | K1 | a pointed card's `slide` reset to the placeholder; `saved` and `until` checked | `repairSoundCues`' walk |
-| M1 | knowledge's "discovered" (and every known screen) into `reveals` `screen:` keys, live and in the log; `inReveals` | `migrateSession`, after R's step |
+| M1 | knowledge's "discovered" (and every known screen) into `reveals` `screen:` keys, live and in the log (both sides of each step); `inReveals`; a marked world's stray "discovered" (an older app's) into the live record where it has no entry | `migrateSession`, after R's step |
 | P | none | — |
 
 ### 4.3 What an older app loses on a file (or show) saved by the new one
@@ -1067,18 +1204,21 @@ P1 before P3 (P3 lists what P1 registers). P2 any time after P1.
 - R2 (game): Talk reads "Show slide" (no title) and Shop "Open <shop>", both in its Run all; a 🛒 Shop object gets
   "points nowhere" and an empty Shop picker. Nothing hidden is shown.
 - K1 (game): a pointed button offers an empty card and can't send it.
-- M1 (session): unvisited screens shown on the map come back unknown (safe); a visited screen the host hid comes back
-  (unsafe, minor). M3 (game): a screen-target button does nothing.
-- P: nothing saved.
+- M1 (session): unvisited screens shown on the map come back unknown (safe). M2 (session): a visited screen the host
+  hid comes back (unsafe, minor). M3 (game): a screen-target button does nothing.
 
-Each is one Changed line in the changelog of the step that causes it (R2, K1, M2).
+Each is one Changed line in the changelog of the step that causes it (R2, K1, M1, M2).
+- P: nothing saved.
 
 ### 4.4 One window, in one list
 
 - R1: Talk's title masked while the object is name-secret.
 - M2: the new menu lines and steps use `screenSaid`; nothing new is named.
+- M3: `describeAction`'s one-window words for a screen target never name it; callers with the session name a visited
+  one by `screenSaid`; the in-play ⚙ Buttons… (masked) offers no Screens group.
 - K1: names only in ⚙ Buttons… and the offer; the words stay dotted, Edit card… shut.
-- P1–P2: rows by role, never by file or by what set them off.
+- P1–P2: rows by role, never by file or by what set them off. The rows sit in the host panel, never over the stage:
+  the stage keeps its size.
 
 ### 4.5 Phones
 
@@ -1090,11 +1230,14 @@ never the name). No buzzer server deploy is needed.
 ## Part 5. Build order
 
 Every step is one commit on `main` that leaves `main` releasable: it builds, passes `npm run check`, `npm test`,
-`npm run check:e2e`, `npm run format:check`, the shard check, and carries its changelog line under `## Unreleased`.
-The e2e files it names are updated with it. Each push is a release: before pushing, `npm run gate` in the background,
-then `node scripts/version.mjs stamp` and the `Changelog: …` commit with the hashes. The owner works only in `main`: a
-"lane" is a queue of commits one worker can take while another takes a second queue; both pull and rebase before every
-commit, and neither leaves edits to a shared file (4.1) uncommitted across steps.
+`npm run check:e2e`, `npm run format:check`, `(cd buzzer && npm run check)` and the shard check, and carries its
+changelog line under `## Unreleased`; a `Changelog: the hashes for …` commit adds the hashes after it. The e2e files it
+names are updated with it, and kept clean by `npm run check:e2e`, but **not run while building** (owner's rule: no
+e2e file, shard or smoke run per step). The full suite (`npm run gate`, which runs every e2e file) runs **once, at the
+end**, when the owner says; pushing and `node scripts/version.mjs stamp` are the owner's too, after it. Every push is a
+release, so nothing is pushed between steps. The owner works only in `main`: a "lane" is a queue of commits one worker
+can take while another takes a second queue; both pull and rebase before every commit, and neither leaves edits to a
+shared file (4.1) uncommitted across steps.
 
 **Lane 1 (the action editor): R then K.**
 1. R1 (can ship first and alone: it's a one-window fix).
@@ -1108,8 +1251,8 @@ commit, and neither leaves edits to a shared file (4.1) uncommitted across steps
    `actions.ts` and `refs.ts` that lane 1 edits. Lane 2 stops after M2 until K2 is on `main`.
 
 **Lane 3 (sound): P.**
-1. P1, then P2, then P3. Free of lanes 1 and 2 except `actions.ts`' `case 'sound'` (one line, P1) and
-   `RpgStage.svelte` (P2, M1).
+1. P1, then P2, then P3. Free of lanes 1 and 2 except `actions.ts`' `case 'sound'` (one line, P1), `RpgStage.svelte`
+   (P2, M1), `rpg.ts` (P2's `musicAt`), `live.ts` (R1's overlay `from`) and `Play.svelte` (R1's heading).
 
 **What lanes 1 and 2 could break in each other (both touch RPG), and how to keep it apart:**
 - `migrateSession`: R2 adds `buttonsFromFields`, M1 adds `screensFromKnowledge`, both right after `revealsFromParts`.
@@ -1143,3 +1286,16 @@ commit, and neither leaves edits to a shared file (4.1) uncommitted across steps
 10. **P: Space, ←/→, M and Y never reach the new rows** (§P.5).
 11. **P: 🔇 shows whenever any listed row plays**, a clue's own video included (§P.5).
 12. **K3 (📱 On their phone in a button's own Edit card…)** is built only on the owner's yes.
+13. **R: a migrated Talk or Shop entry's id comes from its object's** (`<el.id>-talk`, `<el.id>-shop`), so the game,
+    `added` objects and step snapshots agree (§R.3.1).
+14. **R: a Talk pop-up whose object can't be found any more** is titled "Pop-up slide" in one window, never its saved
+    name (§R.3.3).
+15. **M: a screen's entry in the record is never tidied away** (`putShown` writes `true` or `false` as given), so a
+    host's Hide survives walking next to it and a Full map's seen screens survive a switch to "Only discovered"
+    (§M.3.1).
+16. **M: a visited screen with no entry counts as on viewers' map** (only an older app's save makes that state)
+    (§M.3.2).
+17. **M3: a screen target's one-window words** are generic in `describeAction` ("Show a screen on the map"); callers
+    with the session name a visited one; the in-play ⚙ Buttons… in one window offers no Screens group (§M.3.6).
+18. **P: the RPG music row writes `Live.music` on the host**, keyed by the track's media id, never a media command to
+    the audience window (§P.3, §P.4).
