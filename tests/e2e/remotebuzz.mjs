@@ -1165,6 +1165,8 @@ try {
   // Seats locked while it's up: nobody new can join, so the code comes off (the cover stays).
   await pop.getByLabel(/Lock seats/).check();
   await toastsIn(page, { hasText: 'Joining closed: the code is off the cover' }).waitFor();
+  // (The audience window gets the new cover a moment after the toast.)
+  await aud.locator('.cover .join.cover-join').waitFor({ state: 'detached' });
   // (The cover's own one-line join note can stay, in its closed words: the code's card, with its QR code, is what goes.)
   assert(
     (await aud.locator('.cover .join.cover-join').count()) === 0 && (await aud.locator('.cover').count()) === 1,
@@ -1195,16 +1197,17 @@ try {
   await boardIn(aud2).waitFor();
   await lost.waitFor({ state: 'detached' });
   assert(true, 'Reopen (A) opens it again, the board on it, and the strip goes');
-  // A reopened window that still needs a click asks with a small chip in its corner: the stage isn't dimmed (it's on
-  // stream). (Whether this browser still needs that click for a window opened by a click varies, so it's checked when it shows.)
+  // A reopened window that still needs a click asks with a small chip in its top left corner (the join code has the
+  // bottom right): the stage isn't dimmed (it's on stream). (Whether this browser still needs that click for a window
+  // opened by a click varies, so it's checked when it shows.)
   await aud2.waitForTimeout(300);
   const chip2 = aud2.locator('.activate');
   if (await chip2.count()) {
     const chipBox = await chip2.boundingBox();
     const vpAud = aud2.viewportSize();
     assert(
-      chipBox.width < vpAud.width / 3 && chipBox.height < 60 && chipBox.x > vpAud.width / 2 && chipBox.y > vpAud.height / 2,
-      `"Click to enable sound" is a small chip in the corner (${Math.round(chipBox.width)}×${Math.round(chipBox.height)}), no dimming layer over the stage`,
+      chipBox.width < vpAud.width / 3 && chipBox.height < 60 && chipBox.x < vpAud.width / 2 && chipBox.y < vpAud.height / 2,
+      `"Click to enable sound" is a small chip in the top left corner (${Math.round(chipBox.width)}×${Math.round(chipBox.height)}), no dimming layer over the stage`,
     );
   } else console.log('  - (this window may already play sound: no chip to check)');
 
