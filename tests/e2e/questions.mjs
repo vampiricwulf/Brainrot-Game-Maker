@@ -404,10 +404,14 @@ try {
   for (let i = 0; i < 3; i++) await finalControlsIn(host).locator('.pl').nth(i).getByRole('button', { name: '✔ Right' }).click();
   await mainButton(host).click();
   await statusLineIn(host, { hasText: 'Game over' }).waitFor();
+  assert((await stageBoxIn(host).locator('.timer').count()) === 0, 'no countdown on the end screen (the Final’s is gone)');
   await hostPanelIn(host).locator('[data-tie]').getByRole('button', { name: '❓ Tiebreaker clue' }).click();
   await stageBoxIn(host, { hasText: 'Closest to 100?' }).waitFor();
   await stageBoxIn(host).locator('.timer').waitFor();
-  assert(true, 'the tiebreaker’s countdown starts on its own as it opens (Start the countdown when a question shows)');
+  // (Its own 120 s, read as m:ss or seconds: more than the Final's 30.)
+  const tbClock = (await stageBoxIn(host).locator('.timer').innerText()).trim();
+  const tbLeft = tbClock.includes(':') ? Number(tbClock.split(':')[0]) * 60 + Number(tbClock.split(':')[1]) : Number(tbClock);
+  assert(tbLeft > 30, `the tiebreaker’s own countdown starts on its own as it opens (Start the countdown when a question shows): ${tbClock}`);
   for (const p of [ann, bob]) await p.getByLabel(/Your answer/).waitFor();
   await sleep(500);
   assert(
