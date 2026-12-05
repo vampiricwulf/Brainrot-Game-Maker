@@ -81,9 +81,12 @@
   .body > :global(.se) {
     min-width: 0;
   }
+  /* (A narrow window: the slide, its inspector and 📱 On their phone one under another, scrolling to reach them.) */
   @media (max-width: 900px) {
     .body {
       flex-direction: column;
+      overflow-x: hidden;
+      overflow-y: auto;
     }
   }
 </style>
