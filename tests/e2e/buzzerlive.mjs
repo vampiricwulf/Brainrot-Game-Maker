@@ -124,6 +124,9 @@ try {
   assert((await bar.innerText()).includes(code), `◀ Back to editor keeps the room open (the editor says "The buzzer room ${code} is still open")`);
   await small(p1).getByText('The host is setting up — hang on').waitFor();
   assert((await big(p1).innerText()) === 'Player 1', 'the phones stay in their seats: "The host is setting up — hang on"');
+  // (Meanwhile the stage gets a magenta background for OBS's chroma key: a phone can't pick a colour it would take out.)
+  await host.getByRole('button', { name: '🎨 Theme' }).click();
+  await host.getByLabel('Stage background (OBS)').selectOption('magenta');
   await host.getByRole('button', { name: '▶ Play' }).click();
   await card.locator(`[aria-label="Room code ${code}"]`).waitFor();
   await card.getByText('2 of 2 players joined').waitFor();
@@ -362,6 +365,15 @@ try {
   await picker.waitFor({ state: 'hidden' });
   await plateIs('rgb(171, 205, 239)');
   assert(await colours.isHidden(), 'a tap off it keeps the colour: the host has #abcdef, and the palette shuts');
+  // A colour the stage's chroma key would take out (magenta, on a magenta key): the host refuses it, so that player
+  // never vanishes on stream. (The colour after it, below, gets there: the phone's picks still reach the host.)
+  await openAny();
+  await hexBox.fill('#ff00ff');
+  await okBtn.click();
+  await picker.waitFor({ state: 'hidden' });
+  await sleep(1000);
+  assert((await plateColour()) === 'rgb(171, 205, 239)', 'a keyed-out magenta picked on a magenta chroma key: the host refuses it, the plate keeps #abcdef');
+  if (await colours.isVisible()) await p1.getByRole('button', { name: '🎨 Change your color' }).click();
   // OK: on the phone at once, on the stream only once it's pressed.
   await openAny();
   await hexBox.fill('#123456');
