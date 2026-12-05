@@ -87,7 +87,12 @@
   .body > :global(.se) {
     min-width: 0;
   }
-  /* (A narrow window: the slide, its inspector and 📱 On their phone one under another, scrolling to reach them.) */
+  /* Above the inspector, as in 🤫 Cards: a tall card scrolls inside it, so the inspector keeps its height. */
+  .body :global(.sidecol > .phone-preview) {
+    flex: none;
+    max-height: min(30vh, 280px);
+  }
+  /* (A narrow window: the slide, 📱 On their phone and the inspector one under another, scrolling to reach them.) */
   @media (max-width: 900px) {
     .body {
       flex-direction: column;

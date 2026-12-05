@@ -302,12 +302,35 @@ try {
   await until(async () => (await inEditor.count()) === 1, '1000×800: 📱 On their phone moves above the inspector');
   const slideOn = await cardSlide.boundingBox();
   const p1000 = await phoneAside.boundingBox();
+  const inspector = cardWin.locator('.se .sidecol > .side');
+  const insp1000 = await inspector.boundingBox();
+  assert(
+    p1000.height <= 281 && insp1000.height >= 150 && insp1000.y >= p1000.y + p1000.height && insp1000.y + insp1000.height <= 800,
+    `1000×800: 📱 On their phone no taller than 🤫 Cards have it, the inspector under it and in sight (phone ${Math.round(p1000.height)}px tall, inspector ${Math.round(insp1000.y)}–${Math.round(insp1000.y + insp1000.height)})`,
+  );
   await onPhone.click();
   await phoneAside.waitFor({ state: 'detached' });
   const slideOff = await cardSlide.boundingBox();
   assert(
     p1000.x >= slideOn.x + slideOn.width && Math.abs(slideOn.width - slideOff.width) < 2,
     `1000×800: 📱 On their phone above the inspector, beside the slide, which keeps its size (${Math.round(slideOn.width)}px with it, ${Math.round(slideOff.width)}px without)`,
+  );
+  // A narrow window (under 900px): the slide, 📱 On their phone and the inspector one under another, the window's body
+  // scrolling down to the inspector's foot.
+  await host.setViewportSize({ width: 800, height: 700 });
+  await onPhone.click();
+  await inEditor.waitFor();
+  const reach = await cardWin.evaluate((d) => {
+    const body = /** @type {HTMLElement} */ (d.querySelector(':scope > .body'));
+    body.scrollTop = body.scrollHeight;
+    const side = /** @type {HTMLElement} */ (d.querySelector('.se .sidecol > .side')).getBoundingClientRect();
+    const phone = /** @type {HTMLElement} */ (d.querySelector('.phone-preview')).getBoundingClientRect();
+    const box = body.getBoundingClientRect();
+    return { scrolls: body.scrollHeight > body.clientHeight, phone: phone.height, side: side.height, foot: side.bottom, bottom: box.bottom };
+  });
+  assert(
+    reach.scrolls && reach.phone > 50 && reach.side > 100 && reach.foot <= reach.bottom + 1,
+    `800×700: the window scrolls to its inspector's foot, 📱 On their phone above it (${JSON.stringify(reach)})`,
   );
   await host.setViewportSize({ width: 1400, height: 950 });
   await cardWin.getByRole('button', { name: 'Done' }).click();
