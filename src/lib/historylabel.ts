@@ -136,7 +136,7 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     if (!owned) at.place = place;
   };
 
-  /** Into a slide's elements (i: the segment after the slide), then an object's dialogue and buttons. */
+  /** Into a slide's elements (i: the segment after the slide), then an object's buttons (its 💬 Talk's dialogue among them). */
   function slide(s: Slide | undefined, i: number, placeFor: (element: string) => Place, main?: Side | NonNullable<At['main']>): void {
     if (!s || path[i] !== 'elements') return;
     const el = byId<SlideElement>(s.elements, path[i + 1]);
@@ -146,10 +146,7 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     if (main && el === s.elements.find((x) => x.kind === 'text')) at.main = main === 'q' ? 'question' : main === 'a' ? 'answer' : main;
     if (path[i + 2] !== 'role' || !el.role) return;
     owned = true;
-    if (path[i + 3] === 'dialogue') {
-      at.crumbs.push('dialogue');
-      slide(el.role.dialogue, i + 4, placeFor);
-    } else if (path[i + 3] === 'actions') actions(el.role.actions, i + 4, placeFor);
+    if (path[i + 3] === 'actions') actions(el.role.actions, i + 4, placeFor);
   }
 
   /** Into a list of buttons (an object's, a space's, an item's, a wheel slice's). */
@@ -159,7 +156,7 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     if (!a) return;
     reached(i + 1, 'button', describeAction(game, a), undefined, false);
     if ((a.do === 'popup' || a.do === 'card') && path[i + 1] === 'slide') {
-      at.crumbs.push(a.do === 'card' ? 'card' : 'pop-up');
+      at.crumbs.push(a.do === 'card' ? 'card' : a.do === 'popup' && a.talk ? 'dialogue' : 'pop-up');
       slide(a.slide, i + 2, placeFor);
     } else if (a.do === 'question' && (path[i + 1] === 'question' || path[i + 1] === 'answer')) {
       at.crumbs.push('question');

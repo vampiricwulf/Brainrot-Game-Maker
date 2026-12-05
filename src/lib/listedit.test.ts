@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addTalk,
   clearOffset,
   copyActions,
   copyDealPart,
@@ -14,6 +15,8 @@ import {
   copyTotal,
   copyZone,
   faceLines,
+  firstTalk,
+  isTalk,
   moveTo,
   pasteFor,
 } from './listedit';
@@ -251,5 +254,22 @@ describe('pasting buttons: score cards and effects are a slice’s or face’s',
       { id: 't1', do: 'timer', seconds: 10 },
     ]);
     expect(JSON.stringify(copied)).toBe(before);
+  });
+});
+
+describe('💬 Talk buttons in lists', () => {
+  const talk: Action = { id: 't', do: 'popup', slide: textSlide('Hello'), talk: true };
+  it('pasted onto an RPG object’s list it stays a 💬 Talk; anywhere else it’s a plain Show a slide', () => {
+    expect(pasteFor([talk], false, true)).toEqual([talk]);
+    expect(pasteFor([talk], false)).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
+    expect(pasteFor([talk], true)).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
+  });
+  it('the editor’s dialogue slide is the first 💬 Talk; ＋ Add dialogue slide puts a new one first', () => {
+    const role: { actions?: Action[] } = { actions: [{ id: 'n', do: 'note', text: 'x' }] };
+    expect(firstTalk(role.actions)).toBeUndefined();
+    const t = addTalk(role);
+    expect(role.actions!.map((a) => a.id)).toEqual([t.id, 'n']);
+    expect(firstTalk(role.actions)).toBe(t);
+    expect(isTalk(t) && slideText(t.slide)).toBe('');
   });
 });

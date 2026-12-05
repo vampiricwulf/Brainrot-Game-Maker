@@ -1590,7 +1590,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   world rounds: **📍 Send … to…** from a player (their menu) or a party (its chip's menu), **📍 Move … here** from a place
   (a space's menu and card, a screen on the map); the party's sign is 🚩 (🚩 Regroup `G`), so 🤝 means only partner clues. An object's card and its menu (hostops
   `objectMenu`, in the list and on the stage) draw one list, `objectActs` (✋ … picks up, 🚪 Go through / Only …, 🔒 Lock,
-  💬 Talk, 🛒 Shop, each action, ▶ Run all), in the card's words and order; in the menu, one that asks first (`asks`:
+  then its Buttons list in order (💬 Talk and 🛒 Shop are entries in it, first by default: a pop-up marked `talk`,
+  titled with the object's name and masked in one window while it's name-secret, `talkTitle`; an Open a shop reads
+  "🛒 Shop", "🛒 <shop>" with more than one, greyed out when its shop is gone), ▶ Run all (all but 💬 Talk and
+  🛒 Shop), in the card's words and order; in the menu, one that asks first (`asks`:
   nobody to run it for, a locked door) opens the card, and after them come 🗂 Open its card, ✎ Edit (the live editor,
   `screenedit.svelte.ts`, so the stage's menu opens it too), 🙈 Hide / 👁 Reveal, 🗑 Remove (`Delete`, shown only
   while its card is open: the key takes off the object whose card is open, `cardOpen`). In one window a

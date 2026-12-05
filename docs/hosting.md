@@ -707,7 +707,7 @@ names (**🛒 Shop…** is on the tools row).
   of one ("Ann can't take more of that" when they're at its max). The plates (and the cards), the player sheet and the
   avatars never show a 🔒 token or stat.
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
-  picking up, going through a door, talking or shopping. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
+  picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
   up to the token's max; what's left stays on the screen. A pile of the game's own token (an old gold pile that adds
   to the 🏦 Pot) adds to that one value.
 - **Shops**: right-click a ware on the stage to buy it for a player. A shop charges points or whichever token its

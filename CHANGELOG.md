@@ -18,6 +18,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it. Answered with the keys, they stay on the token's chip (9ce93da9, 46b7737f, d98f6ef5, d5d3aedc).
 
+### Changed
+
+- An RPG object's 💬 Talk and 🛒 Shop are now buttons in its Buttons list, so you can move, copy or delete them, and a character can open more than one shop. Changing an object's kind keeps its buttons, except to an Arrival point or a No-go area. ▶ Run all on an object's card no longer runs 💬 Talk or 🛒 Shop buttons (it skipped Talk and Shop already; now it skips 🛒 Open a shop buttons in the list too).
+- Older versions of the app show an RPG character's 💬 Talk as “Show slide” and its 🛒 Shop as “Open <shop>”, and say a 🛒 Shop object has no shop.
+
 ### Fixed
 
 - In an RPG round in one window, 💬 Talk on a hidden character showed its name at the top of the host panel, on stream. It now says “🙈 Hidden object 1” until you show the character.

@@ -216,7 +216,13 @@ describe('templates with shops and fights', () => {
     expect(game.shops?.[0]).toMatchObject({ name: 'Village shop', currency: game.statFields?.[1].id });
     const els = game.worlds![0].maps[0].screens.flatMap((s) => s.slide.elements);
     const keeper = els.find((e) => e.name === 'Shopkeeper')!;
-    expect(keeper.role).toMatchObject({ class: 'npc', shop: game.shops![0].id });
+    expect(keeper.role).toMatchObject({
+      class: 'npc',
+      actions: [
+        { do: 'popup', talk: true },
+        { do: 'shop', shop: game.shops![0].id },
+      ],
+    });
     const boss = els.find((e) => e.name === 'Boss')!;
     const chest = els.find((e) => e.name === 'Treasure')!;
     expect(chest.secret).toBe(true);

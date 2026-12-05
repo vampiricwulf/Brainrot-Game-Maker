@@ -19,6 +19,7 @@ import {
   type Slide,
   type StatField,
   type WheelSegment,
+  textSlide,
 } from './model';
 import { clone } from './ops';
 
@@ -115,17 +116,33 @@ export function retargetShow(a: ShowAction, here: ShowHere): void {
 /**
  * Copied buttons as a list takes them on paste. A wheel slice's or die face's (`outcome`) keeps them as they are: score
  * cards and effects mean something there. Any other list leaves out a score effect (steal, swap, set, multiply, dice
- * total: it can't work there) and makes a score card a plain button (for the host to pick who, as a new one is).
+ * total: it can't work there) and makes a score card a plain button (for the host to pick who, as a new one is). A
+ * 💬 Talk stays one only on an RPG object's list (`object`); anywhere else it's a plain 🪧 Show a slide.
  */
-export function pasteFor(list: readonly Action[], outcome: boolean): Action[] {
-  if (outcome) return [...list];
-  return list.flatMap((a): Action[] => {
+export function pasteFor(list: readonly Action[], outcome: boolean, object = false): Action[] {
+  const talks = object ? [...list] : list.map((a): Action => (a.do === 'popup' && a.talk ? (({ talk: _talk, ...plain }) => plain)(a) : a));
+  if (outcome) return talks;
+  return talks.flatMap((a): Action[] => {
     if (a.do !== 'score') return [a];
     if (a.effect) return [];
     if (!a.card) return [a];
     const { card: _card, ...plain } = a;
     return [{ ...plain, who: plain.who ?? 'ask' }];
   });
+}
+
+/** A 💬 Talk button (a 🪧 Show a slide marked as Talk). */
+export type TalkAction = Extract<Action, { do: 'popup' }> & { talk: true };
+export const isTalk = (a: Action): a is TalkAction => a.do === 'popup' && a.talk === true;
+
+/** An RPG object's first 💬 Talk button: what the editor's "dialogue slide" opens. */
+export const firstTalk = (list: readonly Action[] | undefined): TalkAction | undefined => list?.find(isTalk);
+
+/** A new 💬 Talk (an empty slide to type in), put first in an object's buttons. */
+export function addTalk(role: { actions?: Action[] }): TalkAction {
+  const a: TalkAction = { id: newId(), do: 'popup', slide: textSlide(''), talk: true };
+  role.actions = [a, ...(role.actions ?? [])];
+  return a;
 }
 
 /** 'Potion (copy)', or 'Potion (copy 2)' when that's taken (a copy of 'Potion (copy)' too, never '(copy) (copy)'). */

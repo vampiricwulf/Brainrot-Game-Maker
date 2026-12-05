@@ -32,11 +32,18 @@ describe('what points nowhere', () => {
     expect(actionProblem(game, go, { world: other })).toBe('That screen is in “W”, not this round’s world');
   });
 
-  it('Reveal / Hide a deleted object; a Shop with no shop chosen', () => {
+  it('Reveal / Hide a deleted object; a 🛒 Shop with no 🛒 Open a shop button, or one whose shop is gone', () => {
     const { game } = withWorld();
     expect(actionProblem(game, { id: 'a', do: 'reveal', object: 'gone' })).toBe('That object no longer exists');
     const { world } = withWorld();
-    expect(objectPointsNowhere(game, { id: 'o', kind: 'shape', role: { class: 'shop' } } as never, world)).toBe(true);
+    const shop = (role: SlideElement['role']) => objectPointsNowhere(game, { id: 'o', kind: 'shape', role } as never, world);
+    expect(shop({ class: 'shop' })).toBe(true);
+    expect(shop({ class: 'shop', actions: [{ id: 'n', do: 'note', text: 'Hi' }] })).toBe(true);
+    game.shops = [{ id: 'sh', name: 'Market', currency: 'gold', stock: [] }];
+    expect(shop({ class: 'shop', actions: [{ id: 'b', do: 'shop', shop: 'sh' }] })).toBe(false);
+    // (A deleted shop's button points nowhere on any kind of object.)
+    expect(shop({ class: 'npc', actions: [{ id: 'b', do: 'shop', shop: 'gone' }] })).toBe(true);
+    expect(shop({ class: 'npc' })).toBe(false);
   });
 
   it('Show / Hide a deleted space (on its own board, or any) or slide item; the next hidden thing is always there', () => {

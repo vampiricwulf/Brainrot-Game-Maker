@@ -259,7 +259,7 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'dice':
       return `Roll ${a.dice}`;
     case 'popup':
-      return 'Show slide';
+      return a.talk ? '💬 Talk' : 'Show slide';
     case 'question':
       return 'Ask the question';
     case 'sound':
@@ -462,9 +462,17 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       }
       return said;
     }
-    case 'popup':
-      live.overlay = { kind: 'popup', nonce: newId(), slide: JSON.parse(JSON.stringify(a.slide)) };
+    case 'popup': {
+      // (A 💬 Talk is titled with its object's name: one window's host panel masks it while it's a secret, talkTitle.)
+      const o = a.talk ? ctx.owner : undefined;
+      live.overlay = {
+        kind: 'popup',
+        nonce: newId(),
+        slide: JSON.parse(JSON.stringify(a.slide)),
+        ...(o ? { title: o.name, from: { world: o.world, el: o.el } } : {}),
+      };
       return said;
+    }
     case 'question': {
       // One question at a time: another one waits until this one is judged and put away.
       if (askedUp(session)) return 'A question is up: judge it, then Next ▶ or ✕ Close';

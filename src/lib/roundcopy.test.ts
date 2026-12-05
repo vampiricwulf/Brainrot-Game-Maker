@@ -277,7 +277,7 @@ describe('rounds between games', () => {
     play.statFields!.push({ id: 'i3', name: 'Token 3', type: 'number', start: 0, min: 0, audience: 'sheet', price: 2 });
     play.shops!.push({ id: 'sh2', name: 'Character’s shop', currency: play.shops![0].currency, stock: [{ item: 'i3', qty: null }] });
     play.media.push({ id: 'pic', name: 'pic.png', mime: 'image/png', size: 1, kind: 'image' });
-    village.slide.elements.push({ ...newImageEl('pic'), role: { class: 'npc', shop: 'sh2' } });
+    village.slide.elements.push({ ...newImageEl('pic'), role: { class: 'npc', actions: [{ id: 'buy', do: 'shop', shop: 'sh2' }] } });
     const ref = { map: world.maps[0].id, screen: village.id };
     expect(keepScreen(play, editor, world.id, ref, undefined, (kept) => bringAlong(play, editor, kept))).toBe(
       'Kept “Village” in the game, with token “Token 3”, shop “Character’s shop” and 1 file',

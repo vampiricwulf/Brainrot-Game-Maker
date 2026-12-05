@@ -219,3 +219,26 @@ describe('fileDeleted', () => {
     expect(itemFileDeleted(game, textSlide('Hi').elements[0])).toBe(false);
   });
 });
+
+describe('an RPG object’s 💬 Talk in the slides list', () => {
+  it('its slide is listed once, as the object’s dialogue', () => {
+    const game = jeopardyGame();
+    game.rounds.push(newRpgRound(game));
+    const screen = game.worlds![0].maps[0].screens[0];
+    const cat = { ...newImageEl('m1'), name: 'Riddle cat' };
+    const talk = textSlide('Hi');
+    cat.role = {
+      class: 'npc',
+      actions: [
+        { id: 't', do: 'popup', slide: talk, talk: true },
+        { id: 'p', do: 'popup', slide: textSlide('Sign') },
+      ],
+    };
+    screen.slide.elements.push(cat);
+    const said = allSlides(game).filter((s) => s.where.includes('Riddle cat'));
+    expect(said.map((s) => [s.slide === talk, s.where.endsWith('Riddle cat (dialogue)')])).toEqual([
+      [true, true],
+      [false, false],
+    ]);
+  });
+});

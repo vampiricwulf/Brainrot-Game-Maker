@@ -781,3 +781,23 @@ describe('🔊 a sound button', () => {
     expect(mediaUsage(ctx.game).get('pic')).toBe(1);
   });
 });
+
+describe('a 💬 Talk button (a pop-up marked as Talk)', () => {
+  const talk: Action = { id: 't', do: 'popup', slide: textSlide('Hello'), talk: true };
+  it('says “💬 Talk”; a plain pop-up “Show slide”', () => {
+    const { game } = setup();
+    expect(describeAction(game, talk)).toBe('💬 Talk');
+    expect(describeAction(game, { id: 'p', do: 'popup', slide: textSlide('Hi') })).toBe('Show slide');
+  });
+  it('titles its pop-up with the object whose button it is, and says where it came from; without one, no title', () => {
+    const ctx = setup();
+    runAction({ ...ctx, owner: { world: 'w', el: 'npc', name: 'Old Man' } }, talk);
+    expect(ctx.live.overlay).toMatchObject({ kind: 'popup', title: 'Old Man', from: { world: 'w', el: 'npc' } });
+    runAction(ctx, talk);
+    expect(ctx.live.overlay).not.toHaveProperty('title');
+    expect(ctx.live.overlay).not.toHaveProperty('from');
+    // (A plain Show a slide on an object isn't titled.)
+    runAction({ ...ctx, owner: { world: 'w', el: 'npc', name: 'Old Man' } }, { id: 'p', do: 'popup', slide: textSlide('Hi') });
+    expect(ctx.live.overlay).not.toHaveProperty('title');
+  });
+});

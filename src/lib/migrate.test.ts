@@ -27,6 +27,7 @@ import {
   newGame,
   newRound,
   newSavedCard,
+  newShapeEl,
   newTextEl,
   savedCardName,
   slideText,
@@ -34,13 +35,16 @@ import {
   migrateOverlay,
   typedPoints,
   wholePoints,
+  type Action,
   type BoardRound,
   type FinalRound,
   type Game,
   type RoundRules,
   type SavedCard,
   type Session,
+  type SlideElement,
 } from './model';
+import { newWheel } from './tools';
 import { validate } from './validate';
 import type { StatField } from './model';
 import { statShows } from './visibility';
@@ -2138,5 +2142,128 @@ describe('One record of what the host showed: shows saved before it (docs/CONSOL
     s.reveals = [];
     migrateSession(s, game);
     expect('reveals' in s).toBe(false);
+  });
+});
+
+describe('an RPG object’s old 💬 Talk and 🛒 Shop fields become buttons in its list (by shape)', () => {
+  const shape = (id: string, role: Record<string, unknown>): SlideElement => ({ ...newShapeEl('rect'), id, role }) as unknown as SlideElement;
+  /** A game saved before: a character with a dialogue and a shop, an interactable with a dialogue, a shop whose list
+   * already opens its shop, and a hazard with a hand-edited shop (and a look of its screen with the character too). */
+  function oldGame(): Game {
+    const game = newGame();
+    game.rounds = [newRpgRound(game)];
+    game.shops = [{ id: 'sh', name: 'Market', currency: 'gold', stock: [] }];
+    const screen = game.worlds![0].maps[0].screens[0];
+    screen.slide.elements.push(
+      shape('npc', { class: 'npc', dialogue: textSlide('Hello'), shop: 'sh', actions: [{ id: 'h', do: 'score', amount: 5, who: 'ask' }] }),
+      shape('lever', { class: 'interactable', dialogue: textSlide('Creak'), actions: [{ id: 'n', do: 'note', text: 'Pull it' }] }),
+      shape('stall', { class: 'shop', shop: 'sh', actions: [{ id: 'o', do: 'shop', shop: 'sh' }] }),
+      shape('trap', { class: 'hazard', shop: 'sh', actions: [{ id: 's', do: 'score', amount: -5, who: 'ask' }] }),
+    );
+    screen.variants = [{ id: 'night', name: 'Night', slide: { background: {}, elements: [shape('npc', { class: 'npc', dialogue: textSlide('Zzz') })] } }];
+    return game;
+  }
+  const lists = (g: Game) =>
+    Object.fromEntries(
+      g.worlds![0].maps[0].screens[0].slide.elements.flatMap((e) =>
+        e.role ? [[e.id, (e.role.actions ?? []).map((a) => `${a.id}:${a.do}${a.do === 'popup' && a.talk ? ':talk' : ''}`)]] : [],
+      ),
+    );
+
+  it('on load: 💬 Talk first, then 🛒 Open a shop (none twice), on every kind, ids from the object’s; a second load changes nothing', () => {
+    const g = migrateGame(JSON.parse(JSON.stringify(oldGame())));
+    expect(lists(g)).toMatchObject({
+      npc: ['npc-talk:popup:talk', 'npc-shop:shop', 'h:score'],
+      lever: ['lever-talk:popup:talk', 'n:note'],
+      stall: ['o:shop'],
+      trap: ['trap-shop:shop', 's:score'],
+    });
+    const npc = g.worlds![0].maps[0].screens[0].slide.elements.find((e) => e.id === 'npc')!;
+    expect(npc.role).not.toHaveProperty('dialogue');
+    expect(npc.role).not.toHaveProperty('shop');
+    expect(slideText((npc.role!.actions![0] as Extract<Action, { do: 'popup' }>).slide)).toBe('Hello');
+    expect(g.worlds![0].maps[0].screens[0].variants![0].slide.elements[0].role!.actions!.map((a) => a.id)).toEqual(['npc-talk']);
+    expect(migrateGame(JSON.parse(JSON.stringify(g)))).toEqual(g);
+  });
+
+  it('an id the list already has is not taken twice', () => {
+    const old = oldGame();
+    (old.worlds![0].maps[0].screens[0].slide.elements[0].role!.actions![0] as { id: string }).id = 'npc-talk';
+    const ids = lists(migrateGame(JSON.parse(JSON.stringify(old)))).npc.map((s) => s.split(':')[0]);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.slice(1)).toEqual(['npc-shop', 'npc-talk']);
+  });
+
+  it('💬 Talk is kept only on an object’s pop-up: a wheel slice’s, a token’s Spend and a non-pop-up lose it', () => {
+    const game = oldGame();
+    const wheel = newWheel('W');
+    (wheel.segments[0] as { actions?: unknown }).actions = [{ id: 'p', do: 'popup', slide: textSlide('Hi'), talk: true }];
+    game.wheels.push(wheel);
+    const lever = game.worlds![0].maps[0].screens[0].slide.elements[1].role!;
+    lever.actions = [{ id: 'q', do: 'note', text: 'x', talk: true } as never, { id: 'r', do: 'popup', slide: textSlide('?'), talk: 'yes' } as never];
+    const g = migrateGame(JSON.parse(JSON.stringify(game)));
+    expect(g.wheels.at(-1)!.segments[0].actions![0]).not.toHaveProperty('talk');
+    expect(lists(g).lever).toEqual(['lever-talk:popup:talk', 'q:note', 'r:popup']);
+    expect(lists(g).npc[0]).toBe('npc-talk:popup:talk');
+  });
+});
+
+describe('a show saved before 💬 Talk and 🛒 Shop were buttons (migrateSession)', () => {
+  const json = (o: unknown) => JSON.stringify(o);
+  const shape = (id: string, role: Record<string, unknown>): SlideElement => ({ ...newShapeEl('rect'), id, role }) as unknown as SlideElement;
+  /** The game (moved on load), and a show of it: a guest added during it with a dialogue, a step that kept the screen as
+   * it was saved then (old fields), and a move that kept the worlds with the guest the old way (and its Redo). */
+  function oldShow() {
+    const old = newGame();
+    old.rounds = [newRpgRound(old)];
+    old.shops = [{ id: 'sh', name: 'Market', currency: 'gold', stock: [] }];
+    old.worlds![0].maps[0].screens[0].slide.elements.push(shape('npc', { class: 'npc', dialogue: textSlide('Hello'), shop: 'sh' }));
+    const oldScreen = JSON.parse(json(old.worlds![0].maps[0].screens[0]));
+    const game = migrateGame(JSON.parse(json(old)));
+    const w = game.worlds![0];
+    const sc = w.maps[0].screens[0];
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const st = session.worlds![w.id];
+    const guest = () => shape('guest', { class: 'npc', dialogue: textSlide('Hey') });
+    st.added[sc.id] = [guest()];
+    const worldsThen = JSON.parse(json(session.worlds));
+    const s = JSON.parse(json(session)) as Session;
+    s.actionLog = [
+      { id: 'L1', ts: 1, text: 'Edit Village', before: json({ [`screen:${w.id}/${w.maps[0].id}/${sc.id}`]: oldScreen }) },
+      { id: 'L2', ts: 2, text: 'Move', before: json({ worlds: worldsThen }) },
+    ];
+    s.actionRedo = [{ id: 'R1', ts: 3, text: 'Move', before: json({ worlds: worldsThen }), after: json({ worlds: worldsThen }) }];
+    return { game, session: s, w: w.id, sc: sc.id, key: `screen:${w.id}/${w.maps[0].id}/${sc.id}` };
+  }
+  const ids = (el: { role?: { actions?: { id: string }[] } } | undefined) => el?.role?.actions?.map((a) => a.id);
+
+  it('moves the added objects and the steps’ screens and worlds, with the game’s ids; Undo puts back buttons; a second pass changes nothing', () => {
+    const { game, session, w, sc, key } = oldShow();
+    migrateSession(session, game);
+    expect(ids(session.worlds![w].added[sc][0])).toEqual(['guest-talk']);
+    expect(session.worlds![w].added[sc][0].role).not.toHaveProperty('dialogue');
+    const screenThen = JSON.parse(session.actionLog![0].before)[key];
+    expect(ids(screenThen.slide.elements.find((e: SlideElement) => e.id === 'npc'))).toEqual(['npc-talk', 'npc-shop']);
+    expect(ids(game.worlds![0].maps[0].screens[0].slide.elements.find((e) => e.id === 'npc'))).toEqual(['npc-talk', 'npc-shop']);
+    for (const json of [session.actionLog![1].before, session.actionRedo![0].before, session.actionRedo![0].after!])
+      expect(ids(JSON.parse(json).worlds[w].added[sc][0])).toEqual(['guest-talk']);
+    const again = JSON.parse(JSON.stringify(session));
+    migrateSession(again, game);
+    expect(again).toEqual(session);
+    // Undo of each step puts back buttons, not the old fields.
+    undoAction(session, game);
+    expect(ids(session.worlds![w].added[sc][0])).toEqual(['guest-talk']);
+    undoAction(session, game);
+    const npc = game.worlds![0].maps[0].screens[0].slide.elements.find((e) => e.id === 'npc')!;
+    expect(ids(npc)).toEqual(['npc-talk', 'npc-shop']);
+    expect(npc.role).not.toHaveProperty('dialogue');
+  });
+
+  it('a snapshot that won’t parse is left as it is', () => {
+    const { game, session } = oldShow();
+    session.actionRedo = [{ id: 'bad', ts: 4, text: 'Broken', before: '{nope' }];
+    migrateSession(session, game);
+    expect(session.actionRedo[0].before).toBe('{nope');
   });
 });

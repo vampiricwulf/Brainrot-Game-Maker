@@ -3,14 +3,14 @@
   import { tick } from 'svelte';
   import { editedGame } from '../../lib/app.svelte';
   import { step } from '../../lib/history.svelte';
-  import { COVER_LABEL_MAX, textSlide, type ObjectClass, type Slide, type SlideElement, type World } from '../../lib/model';
+  import { COVER_LABEL_MAX, type ObjectClass, type Slide, type SlideElement, type World } from '../../lib/model';
+  import { addTalk, firstTalk } from '../../lib/listedit';
   import { classLabel, findIn, hiddenInPlay, OBJECT_CLASSES, setHiddenInPlay, type PlayLook } from '../../lib/rpg';
   import ColorBox from '../../lib/ColorBox.svelte';
   import { playerTokens } from '../../lib/toolset';
   import { tokenHeading } from '../../lib/visibility';
   import ActionListEditor from './ActionListEditor.svelte';
   import ScreenPicker from './ScreenPicker.svelte';
-  import ShopSelect from './ShopSelect.svelte';
   import SlideModal from './SlideModal.svelte';
 
   /** `slide`: the one being edited (the screen's own, or one of its looks), where Reveal / Hide find the objects. */
@@ -19,20 +19,18 @@
   let dialogueOpen = $state(false);
 
   const CLASSES = OBJECT_CLASSES;
-  /** The settings each class uses (see ObjectRole). */
+  /** The settings each class uses (see ObjectRole). Its buttons (💬 Talk and 🛒 Shop among them) are every class's. */
   const CLASS_KEYS: Partial<Record<ObjectClass, string[]>> = {
     doorway: ['to', 'arrive', 'locked'],
     item: ['item', 'qty', 'nothing'],
-    npc: ['shop', 'stats', 'statsShown', 'dialogue'],
-    shop: ['shop'],
+    npc: ['stats', 'statsShown'],
+    shop: [],
   };
 
   /** What a class change can throw away, as the Undo notice names it. */
   const DROPPED_NAMES: Record<string, string> = {
     to: 'destination',
     locked: 'lock',
-    dialogue: 'dialogue slide',
-    shop: 'shop',
     stats: 'stats',
     actions: 'buttons',
   };
@@ -46,8 +44,8 @@
   }
 
   function setClass(c: string): void {
-    // Only what the new class uses carries over: a character turned into a doorway mustn't keep its 💬 Talk and 🛒 Shop
-    // (hidden here, still on its card in play). Buttons stay, but for spawn points and no-go areas, which have none.
+    // Only what the new class uses carries over (a character's stats aren't a doorway's). Its buttons, 💬 Talk and
+    // 🛒 Shop among them, stay, but for spawn points and no-go areas, which have none.
     const keep = new Set<string>(c ? [...(c === 'spawn' || c === 'blocker' ? [] : ['actions']), ...(CLASS_KEYS[c as ObjectClass] ?? [])] : []);
     const old = (el.role ?? {}) as Record<string, unknown>;
     const apply = () => {
@@ -60,7 +58,7 @@
       if (c === 'item') el.role.qty ??= 1;
       if (c === 'spawn' || c === 'blocker') el.name ||= c === 'spawn' ? 'Arrival point' : 'No-go area';
     };
-    // Throwing away something written (a dialogue, a shop, buttons) says so, with Undo: one arrow key on the select does it.
+    // Throwing away something written (stats, buttons) says so, with Undo: one arrow key on the select does it.
     const dropped = Object.keys(old).filter(
       (k) => DROPPED_NAMES[k] && !keep.has(k) && old[k] != null && old[k] !== false && !(Array.isArray(old[k]) && !(old[k] as unknown[]).length),
     );
@@ -96,10 +94,21 @@
     step(`Deleted stat “${st.name || 'Stat'}” of ${who()}`, () => r.stats?.splice(i, 1), { notify: true });
   }
 
+  /** Its first 💬 Talk button: the dialogue slide a character's ＋ Add dialogue slide adds (first in its buttons) and opens. */
+  const talk = $derived(firstTalk(el.role?.actions));
+
   function removeDialogue(): void {
     const r = el.role;
-    if (!r?.dialogue) return;
-    step(`Deleted the dialogue slide of ${who()}`, () => (r.dialogue = undefined), { notify: true });
+    const t = talk;
+    if (!r || !t) return;
+    step(
+      `Deleted the dialogue slide of ${who()}`,
+      () => {
+        r.actions = r.actions?.filter((a) => a.id !== t.id);
+        if (!r.actions?.length) r.actions = undefined;
+      },
+      { notify: true },
+    );
   }
   const others = $derived(slide.elements.filter((e) => e.id !== el.id));
   /** What a pile can be of: the tokens each player holds their own of. */
@@ -198,23 +207,15 @@
         {#if r.stats?.length}<label class="check small"><input type="checkbox" bind:checked={r.statsShown} /> Viewers see its stats</label>{/if}
       </div>
       <div class="row">
-        <button class="small" onclick={() => ((r.dialogue ??= textSlide('')), (dialogueOpen = true))}
-          >{r.dialogue ? '✎ Edit dialogue slide…' : '＋ Add dialogue slide'}</button
-        >
-        {#if r.dialogue}<button class="ghost small danger" onclick={removeDialogue} aria-label="Delete dialogue" title="Delete dialogue (Undo brings it back)"
+        <button class="small" onclick={() => (talk || addTalk(r), (dialogueOpen = true))}>{talk ? '✎ Edit dialogue slide…' : '＋ Add dialogue slide'}</button>
+        {#if talk}<button class="ghost small danger" onclick={removeDialogue} aria-label="Delete dialogue" title="Delete dialogue (Undo brings it back)"
             >🗑</button
           >{/if}
       </div>
     {/if}
-    {#if r.class === 'npc' || r.class === 'shop'}
-      <div class="field">
-        {r.class === 'npc' ? 'Shop (its card in play gets a 🛒 Shop button)' : 'Shop'}
-        <ShopSelect bind:value={r.shop} none={r.class === 'npc' ? '— no shop —' : undefined} name={el.name?.trim() ? `${el.name.trim()}’s shop` : undefined} />
-      </div>
-    {/if}
     {#if r.class !== 'spawn' && r.class !== 'blocker'}
       <div class="muted small">Buttons in play (you always confirm them):</div>
-      <ActionListEditor bind:actions={r.actions} {world} objects={others} />
+      <ActionListEditor bind:actions={r.actions} {world} objects={others} object />
     {/if}
   {/if}
   <label class="field" title="Viewers don't see it until you show it in play (👁 Show to viewers, or Q)"
@@ -252,8 +253,8 @@
   </label>
 </section>
 
-{#if dialogueOpen && el.role?.dialogue}
-  <SlideModal slide={el.role.dialogue} title="Dialogue slide for {el.name || 'this character'}" onclose={() => (dialogueOpen = false)} />
+{#if dialogueOpen && talk}
+  <SlideModal slide={talk.slide} title="Dialogue slide for {el.name || 'this character'}" onclose={() => (dialogueOpen = false)} />
 {/if}
 
 <style>

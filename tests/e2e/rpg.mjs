@@ -1551,6 +1551,7 @@ async function hiddenLooks() {
     ],
     theme: {},
     statFields: [{ id: 'f_hp', name: 'HP', type: 'number', start: 10, min: 0, max: 10, display: 'hearts', audience: 'hud' }],
+    shops: [{ id: 'sh_market', name: 'Market', currency: 'score', stock: [] }],
     worlds: [
       {
         id: 'w1',
@@ -1584,11 +1585,24 @@ async function hiddenLooks() {
                       'Mist chest',
                       1300,
                       200,
-                      { class: 'interactable', dialogue: { background: { color: '#223344' }, elements: [] } },
+                      {
+                        class: 'interactable',
+                        actions: [{ id: 'a_mist_talk', do: 'popup', slide: { background: { color: '#223344' }, elements: [] }, talk: true }],
+                      },
                       { secret: true, cover: { look: 'blur' } },
                     ),
                     // (Ann and Bob arrive well clear of both, so neither is under a click on them.)
                     shape('el_spawn', 'Arrival point', 860, 760, { class: 'spawn' }),
+                    // (▶ Run all on its card: HP −1 and +$500, never its 💬 Talk or 🛒 Shop.)
+                    shape('el_merchant', 'Merchant', 1500, 700, {
+                      class: 'npc',
+                      actions: [
+                        { id: 'a_m_talk', do: 'popup', slide: { background: { color: '#334422' }, elements: [] }, talk: true },
+                        { id: 'a_m_shop', do: 'shop', shop: 'sh_market' },
+                        { id: 'a_m_hp', do: 'stat', field: 'f_hp', op: 'add', amount: -1, who: 'ask' },
+                        { id: 'a_m_pts', do: 'score', amount: 500, who: 'ask' },
+                      ],
+                    }),
                   ],
                 },
               },
@@ -1713,6 +1727,28 @@ async function hiddenLooks() {
     await p.keyboard.press('Escape');
     await openMenu(p).waitFor({ state: 'detached' });
     assert(shownLines.includes('# 🖼️ Mist chest'), `👁 Shown: the moment's heading names it (${shownLines.join(' | ')})`);
+    // ▶ Run all on a card whose buttons are 💬 Talk, 🛒 Shop, HP −1 and +$500: one step, the points and HP only, with
+    // no pop-up and no shop up after it.
+    const mistShown = p.getByRole('dialog', { name: 'Object: Mist chest' });
+    await mistShown.getByRole('button', { name: 'Close', exact: true }).click();
+    await mistShown.waitFor({ state: 'detached' });
+    await p.keyboard.press('Escape');
+    await popBox.waitFor({ state: 'detached' });
+    await hostPanelIn(p).locator('.rh .objs').getByRole('button', { name: 'Merchant', exact: true }).click();
+    const merchant = p.getByRole('dialog', { name: 'Object: Merchant' });
+    const merchantButtons = await merchant.getByRole('button').allInnerTexts();
+    assert(
+      ['💬 Talk', '🛒 Shop', 'HP −1', '+$500', '▶ Run all'].every((b) => merchantButtons.some((t) => t.trim() === b)),
+      `the Merchant's card has 💬 Talk, 🛒 Shop, its buttons and ▶ Run all (${merchantButtons.join(' | ')})`,
+    );
+    await merchant.getByRole('button', { name: '▶ Run all', exact: true }).click();
+    const last = hostPanelIn(p).getByRole('button', { name: /^Last:/ });
+    await until(async () => /Merchant: HP −1, \+\$500/.test(await last.innerText()), 'the Merchant’s ▶ Run all ran as one step');
+    await p.waitForTimeout(300);
+    assert(
+      !(await popBox.count()) && !/Talk|Shop|Market/.test(await last.innerText()),
+      `▶ Run all gave HP −1 and +$500 with no pop-up or shop up, its step leaving out 💬 Talk and 🛒 Shop (${await last.innerText()})`,
+    );
   } finally {
     await ctx.close();
   }

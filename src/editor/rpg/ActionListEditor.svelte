@@ -9,7 +9,18 @@
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
   import { step } from '../../lib/history.svelte';
   import { keepNum, shown } from '../tools/numbox';
-  import { copyActions, firstShowTarget, moveTo, pasteFor, retargetShow, setShowTarget, showTarget, showTargetHere, type ShowHere } from '../../lib/listedit';
+  import {
+    copyActions,
+    firstShowTarget,
+    isTalk,
+    moveTo,
+    pasteFor,
+    retargetShow,
+    setShowTarget,
+    showTarget,
+    showTargetHere,
+    type ShowHere,
+  } from '../../lib/listedit';
   import { coveredItems } from '../../lib/usage';
   import { clone } from '../../lib/ops';
   import { dropMenu, menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
@@ -58,6 +69,7 @@
     outcome,
     inPlay = false,
     spaceNames,
+    object = false,
   }: {
     actions: Action[] | undefined;
     /** For "Go to" (moves need a world). */
@@ -91,6 +103,8 @@
     inPlay?: boolean;
     /** The board's spaces as the panel names them (✎ Edit board › ⚙ Buttons… in one window: a secret one is “? (secret)”). */
     spaceNames?: Map<string, string>;
+    /** An RPG object's buttons: a 💬 Talk is one of them (pasted anywhere else, it's a plain 🪧 Show a slide). */
+    object?: boolean;
   } = $props();
   /** The first map with a screen: where a new "Go to a screen" button points (the main map may have none). */
   const firstMap = $derived(world?.maps.find((m) => m.screens.length));
@@ -145,6 +159,8 @@
   ];
   /** (A button of a game saved before tokens gave or took an item: loading made it a token's, so none is left to show.) */
   const LABEL = { ...Object.fromEntries(KINDS), item: '💠 Give or take tokens' } as Record<ActionKind, string>;
+  /** A row's name: its kind's, a 💬 Talk's its own. */
+  const nameOf = (a: Action): string => (isTalk(a) ? '💬 Talk' : LABEL[a.do]);
   /**
    * The game's slide items with a cover, by where they are (“Round 2 › Debate #3 (question) › Card 2”). The editor offers
    * them; in play a button aimed at one keeps it (and says which), but none is offered.
@@ -294,7 +310,7 @@
   // Deleting is done at once: the note at the bottom offers Undo.
   function remove(a: Action): void {
     step(
-      `Deleted button “${LABEL[a.do]}”`,
+      `Deleted button “${nameOf(a)}”`,
       () => {
         actions = (actions ?? []).filter((x) => x.id !== a.id);
         if (!actions.length) actions = undefined;
@@ -308,7 +324,7 @@
     const list = [...(actions ?? [])];
     const [copy] = copyActions([a]);
     list.splice(list.findIndex((x) => x.id === a.id) + 1, 0, copy);
-    step(`Duplicated button “${LABEL[a.do]}”`, () => (actions = list));
+    step(`Duplicated button “${nameOf(a)}”`, () => (actions = list));
   }
 
   /** A button's menu: its ⋯, a right-click on it (not in its text fields, which keep the browser's own), Shift+F10 in it. */
@@ -316,7 +332,7 @@
     const n = actions?.length ?? 0;
     const k = clipboard.actions.length;
     return menuOf({
-      heading: LABEL[a.do],
+      heading: nameOf(a),
       duplicate: menuItem.duplicate(() => duplicate(a)),
       move: [menuItem.up(() => move(i, i - 1), { disabled: i === 0 }), menuItem.down(() => move(i, i + 1), { disabled: i === n - 1 })],
       // (The whole set, to paste on another object, token, space or slice.)
@@ -345,7 +361,7 @@
     // (The same kinds ＋ Add button offers here.)
     const fits = (a: Action) => (reward ? isRewardAction(a) : a.do === 'move' ? !board && !!firstMap : kindHere(a.do));
     // (A slice's or face's keeps its score cards and effects; any other list leaves out an effect and plays a card as a button.)
-    const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), !!outcome);
+    const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), !!outcome, object);
     const left = clipboard.actions.length - copies.length;
     if (!copies.length) return void toast('Those buttons can’t work here');
     for (const a of copies) {
@@ -397,8 +413,8 @@
     const list = [...(actions ?? [])];
     const a = list[i];
     if (!a || !moveTo(list, i, j)) return;
-    step(`Moved button “${LABEL[a.do]}” ${j < i ? 'up' : 'down'}`, () => (actions = list));
-    announce(`Button “${LABEL[a.do]}” moved to ${j + 1} of ${list.length}`);
+    step(`Moved button “${nameOf(a)}” ${j < i ? 'up' : 'down'}`, () => (actions = list));
+    announce(`Button “${nameOf(a)}” moved to ${j + 1} of ${list.length}`);
   }
 
   const rows = new DragOrder();
@@ -455,9 +471,9 @@
           aria-hidden="true"
           title="Drag to reorder (or Alt+↑/↓)">⋮⋮</span
         >
-        <b class="small">{LABEL[a.do]}</b>
+        <b class="small">{nameOf(a)}</b>
         <span class="spacer"></span>
-        <RowTools menu={() => rowItems(a, i)} name={LABEL[a.do]} remove={() => remove(a)} deleteLabel="Delete button {i + 1}: {LABEL[a.do]}" size="tiny" />
+        <RowTools menu={() => rowItems(a, i)} name={nameOf(a)} remove={() => remove(a)} deleteLabel="Delete button {i + 1}: {nameOf(a)}" size="tiny" />
       </div>
       <div class="fields">
         {#if a.do === 'stat'}

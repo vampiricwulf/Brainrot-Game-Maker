@@ -117,6 +117,9 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 - `Shift`-click or drag a box to select several screens.
 - Click ⛔ between two screens to block the way.
 - A screen's **Ways out** shows where each side leads. **▸ Change…** lets you edit it.
+- An object's **Buttons** are what its card offers in play, in order. A character's 💬 Talk (＋ Add dialogue slide adds
+  it) and 🛒 Shop are buttons in the list too: move, copy or delete them like any other, and give a character more than
+  one shop. Changing an object's kind keeps its buttons, except to 🚩 Arrival point or ⛔ No-go area.
 
 ## The board game
 

@@ -585,7 +585,7 @@ export const OBJECT_CLASSES: [ObjectClass | '', string, string][] = [
   ['', 'Scenery', 'Just part of the picture'],
   ['doorway', '🚪 Doorway', 'Leads to another screen (any map)'],
   ['item', '💠 Tokens', 'A pile of tokens: Gold, a Potion, a Sword…'],
-  ['npc', '🧙 Character', 'Someone to talk to: dialogue, own stats, maybe a shop'],
+  ['npc', '🧙 Character', 'Someone to talk to: 💬 Talk, own stats, maybe a 🛒 Shop'],
   ['shop', '🛒 Shop', 'Opens a shop'],
   ['hazard', '⚠ Hazard', 'A trap, a pit, a Bad Wheel space…'],
   ['zone', '🟩 Zone', 'An area (a forest, lava, a safe spot) with buttons of its own'],

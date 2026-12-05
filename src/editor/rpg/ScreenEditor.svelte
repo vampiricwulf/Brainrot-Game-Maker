@@ -161,7 +161,7 @@
   {/snippet}
   {#snippet tools(add: (el: SlideElement) => void)}
     <button onclick={() => addDoorway(add)} title="Leads to another screen (any map): pick where in its settings">🚪 Doorway</button>
-    <button onclick={() => addCharacter(add)} title="Someone to talk to: dialogue, own stats, maybe a shop">🧙 Character</button>
+    <button onclick={() => addCharacter(add)} title="Someone to talk to: 💬 Talk, own stats, maybe a 🛒 Shop">🧙 Character</button>
     <button onclick={() => addEnemy(add)} title="Something to fight: a character with its own HP and Power, and buttons for the fight">👹 Enemy</button>
     <button onclick={() => add(spawnPoint())} title="Where players appear when they arrive on this screen (never shown to viewers)">🚩 Arrival point</button>
     <button onclick={(e) => pileMenu(e, add)} aria-haspopup="menu" title="Put a pile of a token on this screen, for players to pick up">💠 Tokens ▾</button>

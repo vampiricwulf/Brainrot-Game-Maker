@@ -94,7 +94,7 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
       cardSlides(r).forEach((slide, j) => out.push({ slide, where: `${roundName(r, ri)} (${clueCardWords(slide, j)})` }));
     } else if (r.mode === 'slides') questionSlides(r).forEach((slide, j) => out.push({ slide, where: `${roundName(r, ri)} (slide ${j + 1})` }));
   });
-  // RPG worlds: every screen, and the slides objects and actions show (dialogue, pop-ups, questions).
+  // RPG worlds: every screen, and the slides objects' buttons show (💬 Talk's dialogue, pop-ups, questions).
   for (const w of game.worlds ?? [])
     for (const m of w.maps)
       for (const sc of m.screens) {
@@ -102,8 +102,10 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
           const where = `${w.name} · ${m.name} · ${sc.name}${look.name ? ` (${look.name})` : ''}`;
           out.push({ slide: look.slide, where });
           for (const el of look.slide.elements) {
-            if (el.role?.dialogue) out.push({ slide: el.role.dialogue, where: `${where} · ${el.name || 'object'} (dialogue)` });
-            for (const s of actionSlides(el.role?.actions)) out.push({ slide: s, where: `${where} · ${el.name || 'object'}` });
+            // (A 💬 Talk's slide is its dialogue.)
+            const talks = new Set((el.role?.actions ?? []).flatMap((a) => (a.do === 'popup' && a.talk ? [a.slide] : [])));
+            for (const s of actionSlides(el.role?.actions))
+              out.push({ slide: s, where: `${where} · ${el.name || 'object'}${talks.has(s) ? ' (dialogue)' : ''}` });
           }
         }
       }
@@ -208,7 +210,7 @@ export function allCardSlides(game: Game): SlideRef[] {
   return out;
 }
 
-/** Slides inside a list of actions (pop-ups, 🤫 cards and questions). */
+/** Slides inside a list of actions (pop-ups, 💬 Talk's dialogue, 🤫 cards and questions). */
 function actionSlides(actions: Action[] | undefined): Slide[] {
   const out: Slide[] = [];
   for (const a of actions ?? []) {

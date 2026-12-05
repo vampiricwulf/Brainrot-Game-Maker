@@ -634,12 +634,21 @@ try {
   assert((await note.innerText()).includes('Deleted the dialogue slide of “Character”'), 'and so does deleting its dialogue slide');
   await note.getByRole('button', { name: '↶ Undo' }).click();
   assert((await page.getByRole('button', { name: 'Edit dialogue slide…' }).count()) === 1, 'whose Undo brings it back');
-  // Changing its class (one arrow key on the select does it) throws the dialogue away: that says so too, with Undo.
+  // Changing its kind keeps its buttons, its 💬 Talk among them, and says nothing; to 🚩 Arrival point (which has no
+  // buttons) it says what it threw away, with Undo.
+  const buttonRows = page.getByRole('list', { name: 'Buttons' }).getByRole('listitem');
+  const talkRows = () => buttonRows.filter({ hasText: '💬 Talk' }).count();
   await page.getByLabel('Object class').selectOption('shop');
-  await note.filter({ hasText: 'Character: now Shop (removed its dialogue slide)' }).waitFor();
+  await page.waitForTimeout(300);
+  assert(
+    !(await note.filter({ hasText: 'now Shop' }).count()) && (await talkRows()) === 1,
+    'a class change to 🛒 Shop says nothing, and its Buttons list keeps its 💬 Talk row',
+  );
+  await page.getByLabel('Object class').selectOption('spawn');
+  await note.filter({ hasText: 'Character: now Arrival point (removed its buttons)' }).waitFor();
   await note.getByRole('button', { name: '↶ Undo' }).click();
-  await page.getByRole('button', { name: 'Edit dialogue slide…' }).waitFor();
-  assert((await page.getByLabel('Object class').inputValue()) === 'npc', 'a class change that drops the dialogue says so, and Undo brings both back');
+  await until(async () => (await talkRows()) === 1, 'Undo brought the 💬 Talk row back');
+  assert((await page.getByLabel('Object class').inputValue()) === 'shop', 'a change to Arrival point says it drops the buttons, and Undo brings both back');
   await page.getByRole('button', { name: '◀ Back to the map' }).click();
   // A map renamed on its tab, then the round's name box clicked: the typing goes there, not to the tab.
   const mapTab = page.getByRole('tablist', { name: 'Maps' }).getByRole('tab');
