@@ -1247,20 +1247,20 @@ try {
   routes = catTap2.routes.length;
   catTap2.stall();
   await cat.locator('#wager-in').fill('300');
-  await cat.locator('#wager-send').click();
+  // (Tapped, as on a phone: a mouse press would leave the focus in the box, which then keeps the 300 as an edit not sent.)
+  await cat.locator('#wager-send').tap();
   await cat.locator('#wager-state').getByText('Sending…').waitFor();
   setState({ wager: { id: 'c9x', kind: 'final', open: true, seats: [{ id: 'c', max: 1000, amount: 500, fromHost: true }] } });
   await until(() => catTap2.routes.length !== routes, { timeout: 10_000, every: 250 });
   await cat
     .locator('#wager-state')
-    .getByText(/^Not sent yet: tap Send wager to send it\. What the host has: \D*500$/)
+    .getByText(/^The host has your wager as \D*500/)
     .waitFor();
   await sleep(500);
-  // (Its box, which kept the focus, keeps the 300 that never got there: an edit not sent, as the line says.)
   assert(
     !host.got.slice(heardBefore).some((m) => m.t === 'wager' && m.id === 'c9x') &&
       !(await cat.locator('#wager-err').innerText()) &&
-      (await cat.locator('#wager-in').inputValue()) === '300',
+      (await cat.locator('#wager-in').inputValue()) === '500',
     'a wager lost with the connection while the host put in a newer one: not sent again, and the phone says what the host has',
   );
   setState({ wager: null });
