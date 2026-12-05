@@ -601,9 +601,17 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         if (!at) return 'That screen no longer exists';
         if (at.map.visibility === 'hidden') return 'That map is hidden from viewers';
         const it = screenHideable(at.world.id, session.worlds?.[at.world.id], at.map, at.screen);
-        // (One window: named only once the party has stood on it. A caller's quiet words say it already.)
+        // (One window: named only once the party has stood on it. A caller's quiet words say it already; with none, its
+        // words are kept once the screen is named for viewers, else a caller's label gives way to words that don't name it.)
+        const lg = liveGame(game, session);
+        const named = screenTargetWords(lg, session, a);
         const q =
-          quiet ?? (label === undefined ? screenTargetWords(liveGame(game, session), session, a) : describeAction(game, a, undefined, false, undefined, true));
+          quiet ??
+          (named === describeAction(lg, a, undefined, !!ctx.teams)
+            ? text
+            : label === undefined
+              ? named
+              : describeAction(game, a, undefined, false, undefined, true));
         logged(session, text, () => putShown(session, it, shown), undefined, q === text ? undefined : q);
         return ctx.hide ? (q ?? text) : text;
       }

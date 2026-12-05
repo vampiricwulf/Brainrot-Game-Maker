@@ -828,6 +828,24 @@ describe('👁 Show / 🙈 Hide aimed at a map screen (merges spec round 2, §M.
     expect(on()).toBe('discovered');
   });
 
+  it('one window, a caller’s label and no quiet words: kept once the screen is visited, never before', () => {
+    const { session, map, cave, ctx } = rpg();
+    const hide: Action = { id: '1', do: 'hide', screen: { map: map.id, screen: cave.id } };
+    const show: Action = { id: '2', do: 'reveal', screen: { map: map.id, screen: cave.id } };
+    // Not visited: the label (which names it) gives way to words that don't.
+    expect(runAction({ ...ctx, hide: true }, show, 'Old map: Show Cave on the map')).toBe('Show a screen on the map');
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Show a screen on the map');
+    // Visited: viewers have been there, so the caller's words stand, in the step too.
+    session.worlds![ctx.world!.id].knowledge[cave.id] = 'visited';
+    const before = session.actionLog!.length;
+    expect(runAction({ ...ctx, hide: true }, hide, 'Old map: Hide Cave from the map')).toBe('Old map: Hide Cave from the map');
+    const step = session.actionLog!.at(-1)!;
+    expect(session.actionLog!.length).toBe(before + 1);
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Old map: Hide Cave from the map', 'Old map: Hide Cave from the map']);
+    expect(runAction({ ...ctx, hide: true }, show, 'Old map: Show Cave on the map')).toBe('Old map: Show Cave on the map');
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Old map: Show Cave on the map');
+  });
+
   it('a map hidden from viewers says so; a deleted screen too, in the checklist as well', () => {
     const { game, map, cave, ctx } = rpg();
     const show: Action = { id: '1', do: 'reveal', screen: { map: map.id, screen: cave.id } };
