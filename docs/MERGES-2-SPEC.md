@@ -886,8 +886,10 @@ One Changed line says so.
   and the same-id-other-content rule (`roundcopy.ts:169-207`) take `cards` as they take `shops` (a card of the same name
   and content is matched, as `settleNames` does for shops: `ROUND_NAMES` gains `'cards'`). There's no inline-copy
   fallback: a card that can't come along (none: it always can) would leave a checklist line.
-- **Optional extra (not required, K3)**: the own card's Edit card… gets the 📱 On their phone preview
-  (`PhoneCardPreview.svelte`), which stays shut when masked.
+- **K3 (the owner said yes, 2026-12-05)**: the own card's Edit card… gets the 📱 On their phone preview
+  (`PhoneCardPreview.svelte`), which stays shut when masked: Edit card… is off there, so its window never opens. Built
+  in `SlideModal.svelte`'s head (its `phone` prop, the card's only), off at first as in 🤫 Cards, beside the slide
+  editor as a 🎭 deal part's card window has it.
 
 ### K.6 Keys
 
@@ -941,8 +943,8 @@ None.
    empty card there.*
 2. **K2** · **Buttons: copying a button that hands out a 🤫 Card brings the card along** (§K.5 copy and paste, round
    copy). *Changed: Copying buttons, or a round, into another game brings the 🤫 Cards they hand out.*
-3. **K3** · *[Optional; only on the owner's yes, Part 6.]* **Buttons: 📱 On their phone in a button's own Edit card…**.
-   *Added: …*
+3. **K3** · *[The owner said yes on 2026-12-05, Part 6.]* **Buttons: 📱 On their phone in a button's own Edit card…**.
+   *Added: A 🤫 Send a card button's own card shows 📱 On their phone in its Edit card… window, as the 🤫 Cards do.*
 
 ---
 
@@ -1287,7 +1289,8 @@ shared file (4.1) uncommitted across steps.
 9. **P: "long" is 8 seconds or more** (or unknown length) for cues other than the intro and think music (§P.2).
 10. **P: Space, ←/→, M and Y never reach the new rows** (§P.5).
 11. **P: 🔇 shows whenever any listed row plays**, a clue's own video included (§P.5).
-12. **K3 (📱 On their phone in a button's own Edit card…)** is built only on the owner's yes.
+12. **K3 (📱 On their phone in a button's own Edit card…)** is built only on the owner's yes. **The owner said yes
+    (2026-12-05)**: built, off at first, shut in one window (§K.5).
 13. **R: a migrated Talk or Shop entry's id comes from its object's** (`<el.id>-talk`, `<el.id>-shop`), so the game,
     `added` objects and step snapshots agree (§R.3.1).
 14. **R: a Talk pop-up whose object can't be found any more** is titled "Pop-up slide" in one window, never its saved

@@ -666,7 +666,7 @@ A card is a private message: words, a link, a picture, a video or a sound. It go
   there too, under its tile ("🤝 Movies $200"); who gets them is still chosen in its 🤝 box (📤 Send changes).
 - RPG objects, tokens (what spending one does), wheel slices, die faces and board spaces can have a **🤫 Send a card**
   button too, with its own card, or one of the 🤫 Cards (then it's marked · out, and ↻ Send again after you change
-  it).
+  it). Its own card's **Edit card…** has **📱 On their phone**, as the 🤫 Cards do.
 
 Big GIFs, videos and sounds are slow on phones. **🗜 Make smaller** makes a smaller copy for phones (see
 [Pictures and videos sent to phones](buzzer-server.md#pictures-and-videos-sent-to-phones)).

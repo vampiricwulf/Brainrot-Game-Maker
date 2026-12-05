@@ -1,22 +1,32 @@
-<!-- Edit a slide in a dialog (pop-up slides, dialogue, question and answer slides of actions). -->
+<!--
+  Edit a slide in a dialog (pop-up slides, dialogue, question and answer slides of actions). A 🤫 Send a card button's
+  own card (`phone`: its game) gets 📱 On their phone in its head, off at first as in the editor's 🤫 Cards: the card as
+  a phone gets it, beside the slide editor (MERGES-2-SPEC §K.5, K3). In one window its Edit card… is off, so this never
+  opens there.
+-->
 <script lang="ts">
   import { modal } from '../../lib/modal';
-  import type { Slide } from '../../lib/model';
+  import type { Game, Slide } from '../../lib/model';
   import SlideEditor from '../slide/SlideEditor.svelte';
+  import PhoneCardPreview from '../PhoneCardPreview.svelte';
 
   let {
     slide,
     title,
     onclose,
     fallbackBg,
+    phone,
   }: {
     slide: Slide;
     title: string;
     onclose: () => void;
     /** What shows with no background set, as on stage (a board game's zone has its own color). */
     fallbackBg?: string;
+    /** A 🤫 card's: the game it's in (its files), for 📱 On their phone. */
+    phone?: Game;
   } = $props();
   let box = $state<HTMLDivElement>();
+  let phoneView = $state(false);
 
   /** Esc closes it (the slide editor takes an Esc that deselects first), unless it's for a picker open inside. */
   function key(e: KeyboardEvent): void {
@@ -34,10 +44,25 @@
   <div class="modal slide-modal" role="dialog" aria-modal="true" aria-label={title} use:modal bind:this={box}>
     <div class="modal-head">
       <h2 class="modal-title">✎ {title}</h2>
+      {#if phone}
+        <button
+          class="small"
+          class:on={phoneView}
+          aria-pressed={phoneView}
+          onclick={() => (phoneView = !phoneView)}
+          title="The card exactly as a player’s phone gets it: its words, then its pictures and videos one under another, and what won’t reach a phone"
+          >📱 On their phone</button
+        >
+      {/if}
       <button class="primary" onclick={onclose}>Done</button>
       <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
     </div>
-    <div class="body"><SlideEditor {slide} fill placeholder="Click to type" {fallbackBg} /></div>
+    <!-- (📱 On their phone beside the slide editor, as a 🎭 deal part's card window has it, never over its toolbar or
+         inspector.) -->
+    <div class="body">
+      <SlideEditor {slide} fill placeholder="Click to type" {fallbackBg} />
+      {#if phone && phoneView}<PhoneCardPreview game={phone} card={slide} />{/if}
+    </div>
   </div>
 </div>
 
@@ -51,6 +76,14 @@
     flex: 1;
     min-height: 0;
     display: flex;
-    flex-direction: column;
+    gap: 8px;
+  }
+  .body > :global(.se) {
+    min-width: 0;
+  }
+  @media (max-width: 900px) {
+    .body {
+      flex-direction: column;
+    }
   }
 </style>

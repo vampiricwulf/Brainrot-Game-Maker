@@ -1,7 +1,7 @@
 // @ts-check
 // 🤫 Cards from actions and the 🪟 card window, end to end (docs/PARTNER-CLUES-SPEC.md §11, §12.2, §13.6, §14, milestone
 // P3): the built app hosts an RPG round against the real buzzer room (buzzer/ under `wrangler dev`, local), with phones
-// for Ann and Bob (Cat has none). In the editor, a token's Spending one does… offers 🤫 Send a card, with who gets it. In play, an
+// for Ann and Bob (Cat has none). In the editor, a token's Spending one does… offers 🤫 Send a card, with who gets it, and its card's Edit card… 📱 On their phone. In play, an
 // object's 🤫 button and a wheel slice's only offer their card in the host panel: nothing reaches the room until the
 // host presses 📤 Send there, and Skip sends nothing. The 🪟 card window shows only its player's cards (a picture from
 // this computer included), "Nothing private right now" between them, and the audience window never gets one of its
@@ -270,6 +270,24 @@ try {
   );
   const words = host.getByLabel('Card words').last();
   await words.fill(SCROLL);
+  // Its own card's Edit card…: 📱 On their phone in the window's head (off at first, as in 🤫 Cards) shows the card as
+  // a phone gets it, beside the slide editor (MERGES-2-SPEC §K.5, K3).
+  await host.getByRole('button', { name: 'Edit card…' }).last().click();
+  const cardWin = host.getByRole('dialog', { name: '🤫 Card (on the phones of whoever gets it)' });
+  const onPhone = cardWin.getByRole('button', { name: '📱 On their phone' });
+  const phoneAside = cardWin.getByRole('complementary', { name: 'Card on their phone' });
+  assert(
+    (await onPhone.getAttribute('aria-pressed')) === 'false' && !(await phoneAside.count()),
+    'a button’s own card in Edit card… offers 📱 On their phone, off at first',
+  );
+  await onPhone.click();
+  await phoneAside.waitFor();
+  assert(
+    (await onPhone.getAttribute('aria-pressed')) === 'true' && (await phoneAside.innerText()).includes(SCROLL),
+    `📱 On their phone shows the card’s words as a phone gets them (“${(await phoneAside.innerText()).replace(/\s+/g, ' ').slice(0, 80)}”)`,
+  );
+  await cardWin.getByRole('button', { name: 'Done' }).click();
+  await cardWin.waitFor({ state: 'detached' });
   const whoGets = host.getByLabel('Who gets it').last();
   const options = await whoGets.locator('option').allInnerTexts();
   assert(

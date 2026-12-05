@@ -127,7 +127,7 @@
    * The host panel in one window (viewers see it): a ❓ question's answer and a 🤫 card's words are "••••" in their
    * fields (still typable), a question's ✎ Question… keeps its answer, notes and right choice "••••" (the Answer tab
    * shut) unless its row's 🫣 Peek was on when it was pressed or its own 🫣 Peek is, and a card's Edit card… stays shut
-   * (it would draw the card in full). A question's 🫣 Peek shows its answer.
+   * (it would draw the card in full, and its 📱 On their phone). A question's 🫣 Peek shows its answer.
    */
   const masked = $derived(viewer.kind === 'panel');
   /** The ❓ question whose answer 🫣 Peek shows (one at a time): off once its row loses the keys, or the box closes. */
@@ -708,7 +708,7 @@
           <!-- (Only offered when it runs: the host checks who gets it and presses 📤 Send. Mid-show in one window, ⚙ Buttons…
             is on stream: its words are masked and Edit card… stays shut, and the 🤫 Cards are named, never counted.)
             [Which card ▾] first: its own card (the words box, Edit card…) or one of the 🤫 Cards, by reference (its summary
-            and ✎ Open in 🤫 Cards). -->
+            and ✎ Open in 🤫 Cards). Its own card's Edit card… has 📱 On their phone, as the 🤫 Cards do. -->
           {@const cards = game.cards ?? []}
           {@const ci = a.saved ? cards.findIndex((c) => c.id === a.saved) : -1}
           <select
@@ -988,6 +988,7 @@
     <SlideModal
       slide={e.action.slide}
       title={e.action.do === 'card' ? '🤫 Card (on the phones of whoever gets it)' : 'Pop-up slide'}
+      phone={e.action.do === 'card' ? game : undefined}
       onclose={() => (editing = null)}
     />
   {:else if e.action.do === 'question'}
