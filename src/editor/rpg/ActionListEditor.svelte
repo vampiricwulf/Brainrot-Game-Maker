@@ -9,7 +9,18 @@
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
   import { step } from '../../lib/history.svelte';
   import { keepNum, shown } from '../tools/numbox';
-  import { copyActions, firstShowTarget, moveTo, pasteFor, retargetShow, setShowTarget, showTarget, showTargetHere, type ShowHere } from '../../lib/listedit';
+  import {
+    copyActions,
+    firstShowTarget,
+    moveTo,
+    newShowTarget,
+    pasteFor,
+    retargetShow,
+    setShowTarget,
+    showTarget,
+    showTargetHere,
+    type ShowHere,
+  } from '../../lib/listedit';
   import { coveredItems } from '../../lib/usage';
   import { allWorldsAsOne } from '../../lib/rpg';
   import { clone } from '../../lib/ops';
@@ -170,9 +181,18 @@
     items: covered.map((x) => x.el.id),
     screens: mapScreens.map((x) => x.value.slice(2)),
   });
-  /** Whether a kind can be added (or pasted) here: a Hide needs something to aim at, a Show always has the next hidden thing. */
+  /**
+   * Whether a kind can be added (or pasted) here: a Hide needs something to aim at (a map screen too, unless the list is
+   * masked, which hides the Screens group), a Show always has the next hidden thing.
+   */
   const kindHere = (k: ActionKind): boolean =>
-    BOARD_ONLY.includes(k) ? !!board : k === 'move' ? !board : k === 'reveal' || k === 'hide' ? firstShowTarget(k, showHere) !== null : true;
+    BOARD_ONLY.includes(k)
+      ? !!board
+      : k === 'move'
+        ? !board
+        : k === 'reveal' || k === 'hide'
+          ? (masked ? firstShowTarget(k, showHere) : newShowTarget(k, showHere)) !== null
+          : true;
 
   function make(kind: ActionKind): Action | null {
     const id = newId();
@@ -206,7 +226,7 @@
       case 'reveal':
       case 'hide': {
         const a: Action = { id, do: kind };
-        setShowTarget(a, firstShowTarget(kind, showHere) ?? '');
+        setShowTarget(a, newShowTarget(kind, showHere) ?? '');
         return a;
       }
       case 'shop':
@@ -355,7 +375,13 @@
   /** The copied set, after these ones (the ones that can't work here are left out). */
   function paste(): void {
     // (The same kinds ＋ Add button offers here.)
-    const fits = (a: Action) => (reward ? isRewardAction(a) : a.do === 'move' ? !board && !!firstMap : kindHere(a.do));
+    // (A Show / Hide aimed at something here fits as it is.)
+    const fits = (a: Action) =>
+      reward
+        ? isRewardAction(a)
+        : a.do === 'move'
+          ? !board && !!firstMap
+          : kindHere(a.do) || ((a.do === 'reveal' || a.do === 'hide') && showTargetHere(showTarget(a), a.do, showHere));
     // (A slice's or face's keeps its score cards and effects; any other list leaves out an effect and plays a card as a button.)
     const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), !!outcome);
     const left = clipboard.actions.length - copies.length;

@@ -117,9 +117,17 @@ export function firstShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string
   return here.items?.[0] ? `i:${here.items[0]}` : null;
 }
 
-/** A pasted Show / Hide button keeps a target that's here (the next hidden thing is everywhere), else aims again (firstShowTarget). */
+/**
+ * What a new (or pasted) Show / Hide button aims at here: firstShowTarget, else (a Hide where nothing else is here, such
+ * as a token's Spend list) the first map screen. Null: nothing to aim at.
+ */
+export function newShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string | null {
+  return firstShowTarget(kind, here) ?? (here.screens?.[0] ? `c:${here.screens[0]}` : null);
+}
+
+/** A pasted Show / Hide button keeps a target that's here (the next hidden thing is everywhere), else aims again (newShowTarget). */
 export function retargetShow(a: ShowAction, here: ShowHere): void {
-  if (!showTargetHere(showTarget(a), a.do, here)) setShowTarget(a, firstShowTarget(a.do, here) ?? '');
+  if (!showTargetHere(showTarget(a), a.do, here)) setShowTarget(a, newShowTarget(a.do, here) ?? '');
 }
 
 /**

@@ -15,7 +15,11 @@ import {
   copyZone,
   faceLines,
   moveTo,
+  newShowTarget,
   pasteFor,
+  retargetShow,
+  showTarget,
+  type ShowAction,
 } from './listedit';
 import { newBoardGameRound } from './boardgame';
 import { CARD_NAME_MAX, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
@@ -251,5 +255,27 @@ describe('pasting buttons: score cards and effects are a slice’s or face’s',
       { id: 't1', do: 'timer', seconds: 10 },
     ]);
     expect(JSON.stringify(copied)).toBe(before);
+  });
+});
+
+describe('a new or pasted 🙈 Hide where map screens are the only target (a token’s Spend list, an item’s Use, a slice)', () => {
+  const onlyScreens = { objects: [], spaces: [], items: [], screens: ['m1/cave', 'm1/lake'] };
+
+  it('aims at the first map screen, and only when nothing else is here', () => {
+    expect(newShowTarget('hide', onlyScreens)).toBe('c:m1/cave');
+    // Anything else here comes first (an object list's first target stays its first object), and a Show has the next hidden thing.
+    expect(newShowTarget('hide', { ...onlyScreens, objects: ['chest'] })).toBe('o:chest');
+    expect(newShowTarget('hide', { ...onlyScreens, items: ['pic'] })).toBe('i:pic');
+    expect(newShowTarget('reveal', onlyScreens)).toBe('next');
+    expect(newShowTarget('hide', { objects: [], spaces: [] })).toBeNull();
+  });
+
+  it('a pasted one keeps its screen when it’s here, else aims at the first one', () => {
+    const lake: ShowAction = { id: '1', do: 'hide', screen: { map: 'm1', screen: 'lake' } };
+    retargetShow(lake, onlyScreens);
+    expect(showTarget(lake)).toBe('c:m1/lake');
+    const chest: ShowAction = { id: '2', do: 'hide', object: 'chest' };
+    retargetShow(chest, onlyScreens);
+    expect(chest).toEqual({ id: '2', do: 'hide', screen: { map: 'm1', screen: 'cave' } });
   });
 });
