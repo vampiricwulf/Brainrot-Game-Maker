@@ -2167,10 +2167,27 @@ try {
     !(await fullSide.innerText()).includes('Screen B1') && (await fullSide.innerText()).includes('? (not visited)'),
     `picked, its card shows neither its name nor its look (${(await fullSide.innerText()).replace(/\s+/g, ' ')})`,
   );
+  // A screen viewers have been to shows its look as they see it: Start's hidden Potion and Gate (and its arrival point)
+  // aren't drawn, not even faded, till 🫣 Peek.
+  const startCellFull = fullMap.locator('.cell[aria-label="Overworld · Start"]');
+  const previewEls = fullSide.locator('.preview .el');
+  await startCellFull.click();
+  await previewEls.first().waitFor();
+  assert(
+    (await fullSide.locator('.preview .el.secret').count()) === 0 && !(await fullSide.innerText()).includes('? (not visited)'),
+    `one window: a picked screen viewers have been to shows none of its hidden objects (${await fullSide.locator('.preview .el.secret').count()} drawn)`,
+  );
+  await unseenCell.first().click();
+  await fullSide.locator('[data-unseen-screen]').waitFor();
   await fullMap.getByRole('button', { name: '🫣 Peek', exact: true }).click();
   assert(
     (await fullSide.innerText()).includes('Screen B1') && !(await fullSide.locator('[data-unseen-screen]').count()) && !(await unseenCell.count()),
     '🫣 Peek shows the names, and the picked screen’s look',
+  );
+  await startCellFull.click();
+  assert(
+    await until(async () => (await fullSide.locator('.preview .el.secret').count()) >= 1, 5000),
+    '🫣 Peek shows a picked screen’s hidden objects too, faded',
   );
   await page.keyboard.press('Escape');
   await fullMap.waitFor({ state: 'detached' });

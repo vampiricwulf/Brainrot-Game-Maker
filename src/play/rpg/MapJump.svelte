@@ -4,7 +4,8 @@
   right-click it to choose who goes, or drag a screen's players onto another. Opened to send some players (from their
   menu), it moves those instead. In one window (viewers see the host panel, where it opens) it names only the screens
   viewers have been to, as their map does, and the maps they're shown: a picked screen they haven't been to keeps its
-  name, its look and its notes behind 🫣 Peek (on till it's pressed again or the map closes).
+  name, its look and its notes behind 🫣 Peek (on till it's pressed again or the map closes), and one they have shows
+  only what they see of it (its hidden objects wait for 🫣 Peek too).
 -->
 <script lang="ts">
   import { modal } from '../../lib/modal';
@@ -167,7 +168,9 @@
           <Peek
             mode="toggle"
             bind:on={peek}
-            title={peek ? 'Hide them again' : 'Shows every screen’s name here, and a picked one’s look and notes (viewers see them too)'}
+            title={peek
+              ? 'Hide them again'
+              : 'Shows every screen’s name here, and a picked one’s look (its hidden objects too) and notes (viewers see them too)'}
           />
         {/if}
         <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc / J)">✕</button>
@@ -199,7 +202,7 @@
               {#if named}
                 <div class="slide" style:transform="scale({scale})">
                   <SlideView
-                    slide={{ ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, false, objectSeen(session, world.id)) }}
+                    slide={{ ...screenSlide(st, found.screen), elements: screenElements(st, found.screen, hide, objectSeen(session, world.id)) }}
                     mode="edit"
                     fallbackBg="#2f6b3a"
                   />
