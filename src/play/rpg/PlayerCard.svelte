@@ -5,7 +5,9 @@
   ▶ Spend, Wear, Give to…, ⬇ Drop here and 👁 Show on the plates, its questions asked under the chip in TokenAsk;
   drag a chip onto another player's card or plate to give it, or onto the stage to drop it in an RPG round), ＋ Token…,
   their sheet on screen, and in an RPG round knocked out and hidden. In one window a 🔒 stat, masked, has a ✎ Set… that
-  asks its new value (never showing the one it has). Every change is one undoable step.
+  asks its new value (never showing the one it has). A 🔒 token's 🔒 is a button where 👁 Show on the plates is offered:
+  it asks "Reveal 💍 Cursed ring to viewers?" under the card (in one window "Reveal 🔒 Token 2 to viewers?", never its
+  name), 👁 Reveal or Not yet. Every change is one undoable step.
 -->
 <script module lang="ts">
   /**
@@ -37,7 +39,7 @@
   import TokenAsk from '../host/TokenAsk.svelte';
   import Peek from '../host/Peek.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { bumpStat, giveTo, setStatNow, tokenMenu as oneTokenMenu, type TokenAskReq } from './hostops';
+  import { bumpStat, giveTo, revealAsk, setStatNow, showNow, tokenMenu as oneTokenMenu, type TokenAskReq } from './hostops';
 
   let {
     game,
@@ -131,11 +133,29 @@
   /**
    * What the card is asking inline (a browser dialog would show on stream): a token menu's question (TokenAsk: its new
    * value, how many to give or drop, a one-of-a-kind token's move from whoever holds it), a masked stat's new value, or
-   * a token made up for this show. (▶ Spend never asks: Ctrl+Z takes it back.)
+   * a token made up for this show, or whether to reveal a 🔒 token (its 🔒 clicked). (▶ Spend never asks: Ctrl+Z takes
+   * it back.)
    */
-  type Ask = { what: 'token'; req: TokenAskReq } | { what: 'set'; id: string } | { what: 'new' };
+  type Ask = { what: 'token'; req: TokenAskReq } | { what: 'set'; id: string } | { what: 'new' } | { what: 'reveal'; id: string };
   let ask = $state<Ask | null>(null);
   const tokenOf = (id: string) => catalog.find((f) => f.id === id);
+  /**
+   * A 🔒 token's 🔒 as a button (hostops revealAsk): what it asks, or null where it's plain (one viewers see, as the show
+   * has it, or the plates showing nothing but the score). In one window it names the token masked, 🫣 Peek held or not.
+   */
+  const reveal = (f: StatField) => revealAsk(game, session, f, p.id, hide);
+  /** A reveal asked about that can't be any more (shown meanwhile, the round's plates changed): the ask goes. */
+  $effect(() => {
+    const a = ask;
+    if (a?.what !== 'reveal') return;
+    const f = tokenOf(a.id);
+    if (!f || !reveal(f)) ask = null;
+  });
+  /** 👁 Reveal: on the plates (and the sheets) for every holder, for this show, as one step (Ctrl+Z hides it again). */
+  function revealNow(id: string): void {
+    ask = null;
+    showNow(game, session, id, true);
+  }
   /** A token or a stat (a masked stat's ✎ Set… asks too). */
   const fieldOf = (id: string) => playerFields(live).find((f) => f.id === id);
   /** Tags as typed ("a, b, a"): trimmed, no blanks, each once. */
@@ -279,9 +299,13 @@
       {@const fc = face(f)}
       {@const drags = chipFacts(n, w, masked1, !!f.unique).drags}
       {@const about = masked1 ? undefined : (f.hostNotes ?? f.description)}
+      {@const rv = reveal(f)}
       <!-- A chip: its face (picture, emoji or name), − n ＋, how many are worn; right-click or ▾ for the rest. Only the
            face drags (a press on − ＋ or the box that moves a little is still a press). -->
       <span class="tk" class:held={!chipAtZero(f)} data-stat={f.id} data-token={f.id} role="group" aria-label={nm} oncontextmenu={(ev) => tokenMenu(ev, f)}>
+        <!-- (Masked, "🔒 Token 2": its 🔒 first, as a button where it can be revealed, the face " Token 2" so its words
+             still read "🔒 Token 2"; else after its name. Outside the face, which drags and is cut short with "…".) -->
+        {#if rv && masked1}{@render lock(f.id, rv.label)}{/if}
         <span
           class="k"
           draggable={drags ? 'true' : undefined}
@@ -296,9 +320,11 @@
             ? ` · drag onto another player’s card or plate to give one${pos ? ' (onto the stage: ⬇ drops it here)' : ''}`
             : ''}"
         >
-          {#if masked1}{nm}{:else}{#if fc.pic}<img src={fc.pic} alt="" draggable="false" />{/if}{#if fc.emoji}<span class="em">{fc.emoji}</span
-              >{/if}{#if fc.name}{fc.name}{/if}{hostOnly(f) ? ' 🔒' : ''}{/if}
+          {#if masked1}{rv ? nm.replace(/^🔒/, '') : nm}{:else}{#if fc.pic}<img src={fc.pic} alt="" draggable="false" />{/if}{#if fc.emoji}<span class="em"
+                >{fc.emoji}</span
+              >{/if}{#if fc.name}{fc.name}{/if}{hostOnly(f) && !rv ? ' 🔒' : ''}{/if}
         </span>
+        {#if rv && !masked1}{@render lock(f.id, rv.label)}{/if}
         <button class="tiny" onclick={() => bump(f, -1)} aria-label="{p.name} {nm} minus 1">−</button>
         {#if masked1}
           <!-- One window: its count stays off stream (± still work, unseen) but while 🫣 Peek is held. -->
@@ -383,6 +409,10 @@
       >
     </span>
   </div>
+  {#snippet lock(id: string, what: string)}
+    <!-- A 🔒 token's 🔒: asks to reveal it to viewers (named masked in one window). -->
+    <button class="tiny lock" title="Reveal to viewers…" aria-label="{what}: reveal to viewers…" onclick={() => (ask = { what: 'reveal', id })}>🔒</button>
+  {/snippet}
   {#if ask}
     {@const a = ask}
     {@const f = a.what === 'set' ? fieldOf(a.id) : undefined}
@@ -390,6 +420,13 @@
     <div class="ask" {@attach (el) => (void ask, el.scrollIntoView({ block: 'nearest' }))}>
       {#if a.what === 'new'}
         <InlineAsk field="Name of the token (this show only)" ok="Give" onok={giveMadeUp} oncancel={() => (ask = null)} />
+      {:else if a.what === 'reveal'}
+        {@const rf = tokenOf(a.id)}
+        {@const rv = rf && reveal(rf)}
+        {#if rv}
+          <!-- (Not yet has the keys, as the app's asks do: Enter or Space there changes nothing.) -->
+          <InlineAsk text={rv.text} ok="👁 Reveal" cancel="Not yet" onok={() => revealNow(a.id)} oncancel={() => (ask = null)} />
+        {/if}
       {:else if a.what === 'token'}
         <TokenAsk {game} {session} ask={a.req} {viewer} oneWindow={hide} onclose={() => (ask = null)} onsay={(t) => say(t)} />
       {:else if f && a.what === 'set' && f.type === 'checkbox'}
@@ -523,6 +560,16 @@
   }
   .more {
     padding: 1px 3px;
+  }
+  .tk .lock {
+    padding: 1px 3px;
+  }
+  /* A touch screen: a 🔒 to reveal is 32px to tap. */
+  @media (hover: none) {
+    .tk .lock {
+      min-width: 32px;
+      min-height: 32px;
+    }
   }
   .add {
     max-width: 130px;

@@ -14,6 +14,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it.
+
 ### Fixed
 
 - The host panel's bar under the stage stays on one line with a wider system font (Linux's), ❔ Help and 🚪 Exit at its right: its buttons sit a little closer together, up to 1180px wide. Checked with a mouse at 1041, 1024, 985, 961, 911 and 853px wide, and on a tablet held upright 820px wide (accea2ed).

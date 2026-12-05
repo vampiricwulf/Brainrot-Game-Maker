@@ -1265,21 +1265,21 @@ try {
   }
 
   section('👁 Show on the plates mid-show: a 🔒 host-only token appears (no “+1”), Hide takes it off; in one window nothing names it while it’s hidden');
+  /** Whether anything in the window names the ring: its words, its tooltips and labels, its lists, its toasts. */
+  const named = async () =>
+    page.evaluate(() => {
+      const words = [document.body.innerText];
+      for (const el of document.querySelectorAll('[title], [aria-label]')) words.push(el.getAttribute('title') ?? '', el.getAttribute('aria-label') ?? '');
+      for (const o of document.querySelectorAll('option')) words.push(o.textContent ?? '');
+      return words.join('\n').includes('Cursed');
+    });
+  /** The ↶ Undo and ↷ Redo buttons' tooltips. */
+  const undoRedo = async () =>
+    hostPanelIn(page)
+      .locator('button[title^="Undo:"], button[title^="Redo:"]')
+      .evaluateAll((bs) => bs.map((b) => b.getAttribute('title') ?? ''));
   await play(counters);
   {
-    /** Whether anything in the window names the ring: its words, its tooltips and labels, its lists, its toasts. */
-    const named = async () =>
-      page.evaluate(() => {
-        const words = [document.body.innerText];
-        for (const el of document.querySelectorAll('[title], [aria-label]')) words.push(el.getAttribute('title') ?? '', el.getAttribute('aria-label') ?? '');
-        for (const o of document.querySelectorAll('option')) words.push(o.textContent ?? '');
-        return words.join('\n').includes('Cursed');
-      });
-    /** The ↶ Undo and ↷ Redo buttons' tooltips. */
-    const undoRedo = async () =>
-      hostPanelIn(page)
-        .locator('button[title^="Undo:"], button[title^="Redo:"]')
-        .evaluateAll((bs) => bs.map((b) => b.getAttribute('title') ?? ''));
     /** Any pop or coin blip on the stage. */
     const pops = () => stageBoxIn(page).locator('[data-plate-pop], [data-plate-blip]');
     /** No pop on the stage for a moment (as long as a "+1" would take to show). */
@@ -1386,6 +1386,82 @@ try {
     assert(!/Cursed|Doom|🔒/.test(pickWords), `nothing there names a 🔒 token (${pickWords})`);
     await page.keyboard.press('Escape');
     await platesShow.waitFor({ state: 'detached' });
+  }
+
+  section('👥 Players: a 🔒 token’s 🔒 asks “Reveal 🔒 Token 2 to viewers?”; Not yet changes nothing, 👁 Reveal shows it, Ctrl+Z hides it');
+  await play(counters);
+  {
+    let players = await openPlayers();
+    const annCard = players.getByRole('group', { name: "Ann's card" });
+    await players.getByLabel('Give Ann a token').selectOption({ label: '🔒 Token 2' });
+    const ringCard = annCard.locator('[data-token="i_ring"]');
+    await ringCard.waitFor();
+    const lock = ringCard.getByRole('button', { name: '🔒 Token 2: reveal to viewers…', exact: true });
+    assert(
+      (await lock.count()) === 1 &&
+        (await lock.getAttribute('title')) === 'Reveal to viewers…' &&
+        (await ringCard.innerText()).replace(/\s+/g, ' ').includes('🔒 Token 2 − ••• ＋'),
+      `one window: the ring’s chip reads “🔒 Token 2 − ••• ＋”, its 🔒 a button “Reveal to viewers…” (${await ringCard.innerText()})`,
+    );
+    // (A button the keys reach: Tab stops on it.)
+    await lock.focus();
+    assert(await lock.evaluate((b) => b === document.activeElement && b.tabIndex >= 0), 'its 🔒 takes the keys');
+    // Tickets, which viewers see, has no 🔒 at all.
+    assert(
+      !(await annCard
+        .locator('[data-token="f_tix"]')
+        .getByRole('button', { name: /reveal to viewers/ })
+        .count()),
+      '🎟 Tickets has no 🔒 to click',
+    );
+    const stepsBefore = (await undoRedo()).join(' | ');
+    await lock.click();
+    const ask = annCard.locator('[data-ask]');
+    await annCard.locator('[data-ask][data-ready]').waitFor();
+    const asked = (await ask.innerText()).replace(/\s+/g, ' ');
+    assert(
+      asked.includes('Reveal 🔒 Token 2 to viewers?') &&
+        asked.includes('the plates and sheets for every player holding it') &&
+        asked.includes('tonight only') &&
+        asked.includes('Ctrl+Z') &&
+        (await ask.getByRole('button', { name: '👁 Reveal', exact: true }).count()) === 1,
+      `it asks under her card: “Reveal 🔒 Token 2 to viewers?”, on the plates and sheets for tonight, Ctrl+Z takes it back, 👁 Reveal (${asked})`,
+    );
+    const keysOn = await ask.evaluate((a) => (a.contains(document.activeElement) ? document.activeElement?.textContent?.trim() : null));
+    assert(keysOn === 'Not yet', `the keys are on Not yet (${keysOn})`);
+    assert(!(await named()), 'one window: with the ask open, nothing names the ring (its words, tooltips, labels)');
+    await ask.getByRole('button', { name: 'Not yet', exact: true }).click();
+    await ask.waitFor({ state: 'detached' });
+    assert(
+      (await plateChip(0, 'i_ring')) === '' && (await undoRedo()).join(' | ') === stepsBefore && !(await named()),
+      'Not yet: nothing changed (not on her plate, no step taken), and nothing names it',
+    );
+    await lock.click();
+    await annCard.locator('[data-ask][data-ready]').waitFor();
+    await ask.getByRole('button', { name: '👁 Reveal', exact: true }).click();
+    await until(async () => (await plateChip(0, 'i_ring')) !== '', { what: 'the ring on Ann’s plate' });
+    assert(/^Cursed rin.* 1$/.test(await plateChip(0, 'i_ring')), `👁 Reveal: Ann’s plate has the ring and its count (${await plateChip(0, 'i_ring')})`);
+    assert(
+      !(await ringCard.getByRole('button', { name: /reveal to viewers/ }).count()) && !(await ask.count()),
+      'shown on the plates: its 🔒 is gone from her card, and so is the ask',
+    );
+    const shownTips = (await undoRedo()).join(' | ');
+    assert(shownTips.includes('Undo: Showed 🔒 Token 2 on the plates'), `one step, its quiet words masked (${shownTips})`);
+    await closePlayers();
+    await page.keyboard.press('Control+z');
+    await until(async () => (await plateChip(0, 'i_ring')) === '', { what: 'the ring off Ann’s plate again' });
+    assert(true, 'Ctrl+Z hides it again');
+    await until(async () => !(await named()), { timeout: 10_000, what: 'nothing naming the ring once it’s hidden again' });
+    players = await openPlayers();
+    assert(
+      (await players
+        .getByRole('group', { name: "Ann's card" })
+        .locator('[data-token="i_ring"]')
+        .getByRole('button', { name: '🔒 Token 2: reveal to viewers…' })
+        .count()) === 1,
+      'hidden again: her card has “🔒 Token 2” and its 🔒 to click once more',
+    );
+    await closePlayers();
   }
 
   section('One of a kind: Bob has Mario; ＋ for Ann offers “move him to Ann?”, one step');

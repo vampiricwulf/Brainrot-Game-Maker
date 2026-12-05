@@ -1239,12 +1239,33 @@ export function showItem(game: Game, session: Session, id: string): MenuItem {
   return {
     label,
     hint: on ? 'Off the plates for the rest of this show (Undo puts it back)' : 'On the plates for every holder, for this show (it’s never saved to the game)',
-    // (Piles of it dropped during the show look as it does now, in the same step.)
-    onclick: () => {
-      const piles = droppedPiles(game, session, id);
-      void setShown(game, session, id, !on, () => relookPiles(game, session, piles));
-    },
+    onclick: () => void showNow(game, session, id, !on),
   };
+}
+
+/**
+ * Show token `id` on the plates for this show, or hide it from them (toolset setShown: one step, its own Log words),
+ * the piles of it dropped during the show looking as it does then, in the same step. Returns whether anything changed.
+ */
+export function showNow(game: Game, session: Session, id: string, show: boolean): boolean {
+  const piles = droppedPiles(game, session, id);
+  return setShown(game, session, id, show, () => relookPiles(game, session, piles));
+}
+
+/**
+ * 👥 Players' 🔒 on token `f` (held by `owner`: a player's id, or GAME_OWNER for the 🏦 The game line), as a button
+ * that asks to reveal it: what it asks, or null where the 🔒 is no button. Only for a token viewers don't see as the
+ * show has it (`f` from liveGame: one shown already has no 🔒) and only where 👁 Show on the plates is offered (not
+ * while the plates show nothing but the score: it would unmask it on the sheets and phones for nothing). In one window
+ * (`oneWindow`: the panel's on stream) it names the token masked ("🔒 Token 2"), 🫣 Peek held or not, so Not yet leaks
+ * nothing; never a count.
+ */
+export function revealAsk(game: Game, session: Session, f: StatField, owner: string, oneWindow: boolean): { label: string; text: string } | null {
+  if (f.type !== 'number' || statSeenBy(f, PANEL_VIEWER, owner)) return null;
+  if (!showItems(game, session, f.id).length) return null;
+  const label = maskedTokenLabel(liveGame(game, session), f, panelViewer(oneWindow), tokenHeading(f), owner);
+  const where = owner === GAME_OWNER ? 'the plates' : 'the plates and sheets for every player holding it';
+  return { label, text: `Reveal ${label} to viewers? It goes on ${where}, for tonight only (Ctrl+Z takes it back).` };
 }
 
 // ---------- One token menu (👥 Players' chip, a plate's token, a player's menu, a game plate, the 🏦 chip) ----------

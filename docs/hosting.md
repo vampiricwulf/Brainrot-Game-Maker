@@ -443,7 +443,11 @@ The tools row works at any time, in any round:
   board, on each player's card in RPG and board game rounds (also in a round whose ⚖ This round's rules picked **Only
   these**; not in one showing **Nothing but the score**). A 🔒 one then shows to everyone. **Hide from the plates** takes it off
   again, there too. Each is one step (`Ctrl+Z` undoes it), and the
-  chip simply appears, with no "+1" pop.
+  chip simply appears, with no "+1" pop. In 👥 Players a 🔒 token's **🔒** (on a player's chip, or on 🏦 The game's line)
+  is a button too, wherever 👁 Show on the plates is offered: it asks "Reveal 💍 Cursed ring to viewers?" (it goes on the
+  plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back), **👁 Reveal** or **Not
+  yet** (the keys start on Not yet). In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it, so Not yet
+  gives nothing away. A token on the plates already has no 🔒.
 - **The plates** show, in every round, the tokens and stats ticked **On the plates** in 💠 Tokens & stats, unless the
   round's own ⚖ This round's rules › **The plates show** says otherwise (Nothing but the score, or Only these); ⚖ Rules
   mid-game changes it for the round being played.
@@ -694,7 +698,8 @@ names (**🛒 Shop…** is on the tools row).
 - **Split and regroup** parties (`G` regroups everyone here).
 - **Player cards** (`I`, or 👥 by a name: in 👥 Players, under each row) show tokens and stats. In one window a 🔒
   token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it
-  reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Token…** list). Its steps say
+  reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Token…** list; a token's 🔒
+  asks to reveal it to viewers, by that number). Its steps say
   "a token" or "some tokens" (giving one to Bob says "Bob's tokens changed"), as do the points it gives in the 📜 log, picking one up,
   dropping one (on the stage it's "📦 🔒 a token") and the buttons of an object, a space or a wheel slice that give or
   take one. A change to a 🔒 one reads "a token changed" or "Ann's tokens changed", on the card's ± and in a button's

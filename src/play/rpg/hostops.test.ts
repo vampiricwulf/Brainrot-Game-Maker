@@ -17,6 +17,7 @@ import {
 } from '../../lib/model';
 import { addScreenBeside, ensureWorld, newRpgRound, splitParty } from '../../lib/rpg';
 import { goToRound, newSession, score } from '../../lib/session';
+import { liveGame } from '../../lib/tokens';
 import { panelViewer } from '../../lib/visibility';
 import { newStatField, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
 import {
@@ -57,7 +58,9 @@ import {
   selectionWords,
   sendPartiesOn,
   sendPlayers,
+  revealAsk,
   setObjectShown,
+  showNow,
   showItems,
   shortList,
   tokenMenu,
@@ -978,6 +981,40 @@ describe('± on a token (the card, the plates’ chips, the stage’s menu, a pl
     // An empty list is none picked: 👁 Show still works.
     round.plates = [];
     expect(showItems(game, session, 'tix').map((m) => m.label)).toEqual(['👁 Show on the plates']);
+  });
+
+  it('👥 Players’ 🔒 as a button: what it asks, masked in one window, none once it’s shown or while the plates say nothing', () => {
+    const { game, session, f } = counters();
+    game.statFields!.push({ ...newStatField('Cursed ring'), id: 'ring', audience: 'holder', symbol: '💍', min: 0 });
+    const ring = () => liveGame(game, session).statFields!.find((x) => x.id === 'ring')!;
+    const doom = () => liveGame(game, session).statFields!.find((x) => x.id === 'doom')!;
+    // With an audience window: by its name. A player's goes on the plates and sheets, the game's on the plates.
+    expect(revealAsk(game, session, ring(), 'p0', false)).toEqual({
+      label: '💍 Cursed ring',
+      text: 'Reveal 💍 Cursed ring to viewers? It goes on the plates and sheets for every player holding it, for tonight only (Ctrl+Z takes it back).',
+    });
+    expect(revealAsk(game, session, doom(), GAME_OWNER, false)?.text).toBe(
+      'Reveal Doom to viewers? It goes on the plates, for tonight only (Ctrl+Z takes it back).',
+    );
+    // One window: masked, numbered as everywhere ("🔒 Token 2": Doom is 1), never its name.
+    const masked = revealAsk(game, session, ring(), 'p0', true)!;
+    expect(masked.label).toBe('🔒 Token 2');
+    expect(masked.text).toContain('Reveal 🔒 Token 2 to viewers?');
+    expect(masked.text).not.toContain('Cursed');
+    // A token viewers see, or a stat: no button.
+    expect(revealAsk(game, session, f.tix, 'p0', true)).toBeNull();
+    expect(revealAsk(game, session, { ...newStatField('Mood'), id: 'mood', type: 'text', audience: 'hidden' }, 'p0', true)).toBeNull();
+    // Revealed (one step, Ctrl+Z takes it back): no 🔒 to click; undone, it asks again.
+    expect(showNow(game, session, 'ring', true)).toBe(true);
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Showed 💍 Cursed ring on the plates', quiet: 'Showed 🔒 Token 2 on the plates' });
+    expect(revealAsk(game, session, ring(), 'p0', true)).toBeNull();
+    undoAction(session, game);
+    expect(session.shown?.ring).toBeUndefined();
+    expect(revealAsk(game, session, ring(), 'p0', true)?.label).toBe('🔒 Token 2');
+    // Nothing but the score: no 👁 Show on the plates in its menu, so its 🔒 is no button either.
+    game.settings.plates = 'none';
+    expect(revealAsk(game, session, ring(), 'p0', true)).toBeNull();
+    expect(revealAsk(game, session, doom(), GAME_OWNER, false)).toBeNull();
   });
 
   it('one verb set: a token is headed by its symbol and name, never its value; the 🏦 chip lists every one, plated or not', () => {

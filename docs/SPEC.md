@@ -1155,7 +1155,15 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   score doesn't. **Hide from the plates** takes it off them, the cards too, even one the round shows anyway (its Shows
   stays as authored). Each is one
   undo step; the step's words name the token ("Showed 💍 Cursed ring on the plates"), its quiet words never do ("Showed
-  🔒 Token 2 on the plates"). A reveal makes no "+1" pop and no phone verdict line: the chip simply appears.
+  🔒 Token 2 on the plates"). A reveal makes no "+1" pop and no phone verdict line: the chip simply appears. In 👥
+  Players a 🔒 token's 🔒 (a player's chip, "🔒 Token 2" masked or "💍 Cursed ring 🔒", and 🏦 The game's line) is a
+  button ("Reveal to viewers…", 32 px to tap on a touch screen) wherever 👁 Show on the plates is offered
+  (`hostops.ts` revealAsk): it asks under the card or the line, InlineAsk style, "Reveal 💍 Cursed ring to viewers? It
+  goes on the plates and sheets for every player holding it, for tonight only (Ctrl+Z takes it back)." (a game's
+  token: on the plates), **👁 Reveal** or **Not yet**, the keys on Not yet. 👁 Reveal is the same step as 👁 Show on the
+  plates (`showNow`: setShown, piles dropped during the show relooked). In one window the ask names it masked
+  ("Reveal 🔒 Token 2 to viewers?"), 🫣 Peek held or not, so Not yet leaks nothing. A token viewers see as the show has
+  it (one shown already) has no 🔒; a 🔒 stat's 🔒 stays a mark (stats aren't revealed).
 - **A question asked in the panel** (host/InlineAsk.svelte, never a browser dialog: it would show on stream): the
   question, a box when it wants a name or a number, then **Cancel** first, the answers between, and the answer last,
   blue (red when it can't easily be taken back), each named for what it does. In a box `Enter` answers and `Esc`
