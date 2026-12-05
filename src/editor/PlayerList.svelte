@@ -854,7 +854,11 @@
   .player.drop-after::after {
     bottom: -5px;
   }
+  /* (One width whatever the font draws ⋮⋮ with: 4px in Segoe UI, 20px in DejaVu Sans, so a row fits the same.) */
   .grip {
+    flex: none;
+    width: 14px;
+    white-space: nowrap;
     cursor: grab;
     color: var(--muted);
     font-size: 12px;
@@ -864,11 +868,11 @@
     width: 16px;
     text-align: right;
   }
-  /* Narrower when the row is short of room (the pre-game screen's column), so ▲ ▼ 🗑 stay on the row's line; up to
-     200px when there's room. */
+  /* Narrower when the row is short of room (the pre-game screen's column, a phone word and its buttons' room in the
+     row at 1280px), so ▲ ▼ 🗑 stay on the row's line with about 25px to spare; up to 200px when there's room. */
   .name {
-    flex: 1 1 110px;
-    min-width: 110px;
+    flex: 1 1 80px;
+    min-width: 80px;
     max-width: 200px;
     border-left-width: 6px;
   }
