@@ -335,6 +335,66 @@ try {
   await host.setViewportSize({ width: 1400, height: 950 });
   await cardWin.getByRole('button', { name: 'Done' }).click();
   await cardWin.waitFor({ state: 'detached' });
+  // A ❓ Ask a question button's ✎ Question… dialog: its 🤫 card's bar has 📱 On their phone (off at first), which shows
+  // the card's words as a phone gets them, laid out as 🤫 Cards lay it out (at 1280×720: beside the slide editor, the
+  // slide keeping its size), gone with another tab open and when pressed again. (The button goes again after.)
+  {
+    await host.getByRole('button', { name: '＋ Add button' }).last().click();
+    await host.getByRole('menuitem', { name: '❓ Ask a question' }).click();
+    const askRow = host.locator('[data-action]').last();
+    await askRow.getByRole('button', { name: '✎ Question…' }).click();
+    const qDialog = host.locator('[data-question-dialog]');
+    await qDialog.waitFor();
+    await qDialog.getByRole('button', { name: '＋ 🤫 Card' }).click();
+    await qDialog.getByRole('tab', { name: '🤫 Card 1' }).waitFor();
+    const askWords = 'Ask-card-wqzpk hint';
+    await qDialog.locator('textarea[data-field="card"]').fill(askWords);
+    const qPhone = qDialog.locator('.cardbar').getByRole('button', { name: '📱 On their phone' });
+    const qAside = qDialog.getByRole('complementary', { name: 'Card on their phone' });
+    assert(
+      (await qPhone.getAttribute('aria-pressed')) === 'false' && !(await qAside.count()),
+      '✎ Question…: a 🤫 card’s bar offers 📱 On their phone, off at first',
+    );
+    await host.setViewportSize({ width: 1280, height: 720 });
+    const qSlide = qDialog.locator('.se .canvas').first();
+    await sleep(200);
+    const qOff = await qSlide.boundingBox();
+    await qPhone.click();
+    await qAside.waitFor();
+    assert(
+      (await qPhone.getAttribute('aria-pressed')) === 'true' && (await qAside.innerText()).includes(askWords),
+      `✎ Question…: 📱 On their phone shows the card’s words as a phone gets them (“${(await qAside.innerText()).replace(/\s+/g, ' ').slice(0, 80)}”)`,
+    );
+    {
+      const p = await qAside.boundingBox();
+      const se = await qDialog.locator('.se').first().boundingBox();
+      const d = await qDialog.boundingBox();
+      const qOn = await qSlide.boundingBox();
+      assert(
+        p.x >= se.x + se.width - 1 &&
+          p.x + p.width <= d.x + d.width + 1 &&
+          p.y + p.height <= d.y + d.height + 1 &&
+          Math.abs(qOn.width - qOff.width) < 2 &&
+          Math.abs(qOn.height - qOff.height) < 2,
+        `1280×720: ✎ Question…'s 📱 On their phone beside the slide editor, in the dialog, the slide keeping its size (editor's right ${Math.round(se.x + se.width)}, phone ${Math.round(p.x)}–${Math.round(p.x + p.width)}, dialog's right ${Math.round(d.x + d.width)}; slide ${Math.round(qOn.width)}×${Math.round(qOn.height)} with it, ${Math.round(qOff.width)}×${Math.round(qOff.height)} without)`,
+      );
+    }
+    await qDialog.getByRole('tab', { name: 'Question', exact: true }).click();
+    await qAside.waitFor({ state: 'detached' });
+    await qDialog.getByRole('tab', { name: '🤫 Card 1' }).click();
+    await qAside.waitFor();
+    await qPhone.click();
+    await qAside.waitFor({ state: 'detached' });
+    assert((await qPhone.getAttribute('aria-pressed')) === 'false', '✎ Question…: 📱 On their phone goes with another tab open, and when pressed again');
+    await host.setViewportSize({ width: 1400, height: 950 });
+    await qDialog.getByRole('button', { name: 'Done' }).click();
+    await qDialog.waitFor({ state: 'detached' });
+    await askRow.getByRole('button', { name: /^Delete button/ }).click();
+    await until(
+      async () => !(await host.locator('[data-question-dialog]').count()) && !(await askRow.getByRole('button', { name: '✎ Question…' }).count()),
+      'the question button goes again',
+    );
+  }
   const whoGets = host.getByLabel('Who gets it').last();
   const options = await whoGets.locator('option').allInnerTexts();
   assert(

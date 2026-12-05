@@ -3,8 +3,10 @@
   them. Worth, Who answers, ✍ Everyone answers (with its multiple choices) and ⏱️ Countdown (s) on one row; the quick
   fields (Question, Answer, 📝 Host notes); the slide tabs (Question 1…n, 🤫 Card 1…k, Answer, ＋ Slide, ＋ 🤫 Card,
   🗑 Delete slide / card) over the open slide, with the open card's bar (its name, Goes to: whoever set it off, everyone
-  or nobody). In play in one window (✎ Edit board, viewers see it), the answer, the notes, the cards and the choices' ✔
-  stay "••••" until 🫣 Peek: the Answer and card tabs too.
+  or nobody, and 📱 On their phone: the card as a phone gets it, laid out as 🤫 Cards lay it out, beside the slide editor
+  when the window has room for the slide, its inspector and a phone's width, else above the inspector so the slide keeps
+  its size). In play in one window (✎ Edit board, viewers see it), the answer, the notes, the cards and the choices' ✔
+  stay "••••" until 🫣 Peek: the Answer and card tabs too, and 📱 On their phone with them (it goes when Peek does).
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -17,6 +19,7 @@
   import { addClueSlide, cardFromAnswer, deleteClueSlide, questionHolder } from '../../lib/ops';
   import { addCard, ASK_GOES_TO, askGoesToLabel, deleteCard } from '../../lib/partner';
   import CardBar from '../CardBar.svelte';
+  import PhoneCardPreview from '../PhoneCardPreview.svelte';
   import Peek from '../../play/host/Peek.svelte';
   import ChoicesEditor from '../ChoicesEditor.svelte';
   import RewardDialog from '../RewardDialog.svelte';
@@ -55,12 +58,18 @@
   let onCard = $state(false);
   let ci = $state(0);
   let phoneView = $state(false);
+  /** 📱 On their phone beside the slide editor from this width of the dialog's body, as SavedCardEditor's (🤫 Cards) rule. */
+  const BESIDE_MIN = 1080;
+  let bodyWidth = $state(0);
+  const beside = $derived(bodyWidth >= BESIDE_MIN);
   let bar = $state<ReturnType<typeof CardBar>>();
   let cardField = $state<HTMLTextAreaElement>();
   const cards = $derived(a.cards ?? []);
   const cardAt = $derived(Math.min(ci, Math.max(0, cards.length - 1)));
   const card = $derived<ClueCard | undefined>(hide ? undefined : cards[cardAt]);
   const cardOpen = $derived(onCard && !!card);
+  /** The card 📱 On their phone shows: the open one, never while it's hidden (one window without 🫣 Peek). */
+  const phoneCard = $derived(cardOpen && phoneView ? card : undefined);
   const open = $derived(cardOpen ? card! : side === 'a' && !hide ? a.answer : qslides[at]);
   const slideKey = $derived(cardOpen ? slideKeyOf(card) : side === 'a' && !hide ? 'a' : slideKeyOf(qslides[at]));
   let qField = $state<HTMLTextAreaElement>();
@@ -257,17 +266,23 @@
         ondone={() => box?.querySelector<HTMLElement>('[role="tab"].on')?.focus()}
       />
     {/if}
-    <div class="body">
+    <!-- (📱 On their phone sits beside the slide editor, or above its inspector, as in 🤫 Cards, never over its toolbar
+         or inspector.) -->
+    <div class="body" bind:clientWidth={bodyWidth}>
       {#key slideKey}
         <SlideEditor
           slide={open}
           fill
+          sidetop={phoneCard && !beside ? preview : undefined}
           quickfield={cardOpen ? 'card' : side === 'a' && !hide ? 'a' : 'q'}
           badge={cardOpen ? '🤫 ONLY WHO YOU SEND IT TO SEES IT' : side === 'a' && !hide ? 'ANSWER' : undefined}
           placeholder={cardOpen ? 'Click to type what they’ll see' : side === 'a' && !hide ? 'Click to type the answer' : 'Click to type the question'}
         />
       {/key}
+      {#if phoneCard && beside}{@render preview()}{/if}
     </div>
+    <!-- (No clue: a question's card has no role or hint line, as the Final's and the tiebreaker's.) -->
+    {#snippet preview()}{#if phoneCard}<PhoneCardPreview game={editedGame()} card={phoneCard} />{/if}{/snippet}
   </div>
 </div>
 
@@ -321,7 +336,15 @@
     flex: 1;
     min-height: 320px;
     display: flex;
-    flex-direction: column;
+    gap: 8px;
+  }
+  .body > :global(.se) {
+    min-width: 0;
+  }
+  /* Above the inspector, as in 🤫 Cards: a tall card scrolls inside it, so the inspector keeps its height. */
+  .body :global(.sidecol > .phone-preview) {
+    flex: none;
+    max-height: min(30vh, 280px);
   }
   .small {
     font-size: 12px;
