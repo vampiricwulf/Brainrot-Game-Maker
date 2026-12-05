@@ -179,6 +179,11 @@ export type Overlay =
       nonce: string;
       slide: Slide;
       title?: string;
+      /**
+       * The object a 💬 Talk came from (its name is `title`): one window's host panel draws its title masked while it's
+       * name-secret (talkTitle).
+       */
+      from?: { world: Id; el: Id };
     }
   /** One player's full sheet: avatar, stats, inventory. */
   | { kind: 'sheet'; nonce: string; playerId: Id }

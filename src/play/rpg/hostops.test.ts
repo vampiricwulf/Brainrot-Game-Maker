@@ -71,6 +71,7 @@ import {
   START_FIRST,
   staysWords,
   stepParty,
+  talkTitle,
   wayOffEdge,
 } from './hostops';
 import { newLive } from '../../lib/live';
@@ -1313,5 +1314,62 @@ describe('🙈 Hidden here on an RPG screen (the row, ✨ Show all and Q)', () =
     // Undone: all shown again (the bridge, never secret, leaves the row once it's shown).
     undoAction(session);
     expect(ids()).toEqual(['gem', 'chest']);
+  });
+});
+
+describe('a 💬 Talk pop-up’s title in the host panel (talkTitle)', () => {
+  /** A hidden character with a dialogue on the start screen, its 💬 Talk pressed: the pop-up up now. */
+  function talked(oneWindow = true) {
+    const s = setup();
+    const screen = s.game.worlds![0].maps[0].screens[0];
+    const npc = { ...newShapeEl('rect'), name: 'Secret Assassin', secret: true, role: { class: 'npc' as const, dialogue: textSlide('Boo') } };
+    screen.slide.elements.push(npc);
+    const live = newLive();
+    objectActs(s.game, s.session, npc.id, { live, selected: [] }, ['p0'], oneWindow)
+      .find((a) => a.label === '💬 Talk')!
+      .run();
+    const o = live.overlay as Extract<NonNullable<typeof live.overlay>, { kind: 'popup' }>;
+    return { ...s, screen, npc, o };
+  }
+
+  it('one window: a name-secret character’s pop-up is titled by its alias, its name once it’s shown; two windows: its name', () => {
+    const { game, session, npc, o } = talked();
+    expect(o).toMatchObject({ kind: 'popup', title: 'Secret Assassin', from: { world: game.worlds![0].id, el: npc.id } });
+    expect(talkTitle(game, session, o, true)).toBe('🙈 Hidden object 1');
+    expect(talkTitle(game, session, o, false)).toBe('Secret Assassin');
+    // 👁 Shown mid-pop-up: its name comes back.
+    setObjectShown(game, session, npc.id, true);
+    expect(talkTitle(game, session, o, true)).toBe('Secret Assassin');
+  });
+
+  it('one window: a hidden one with no alias is “A hidden object”', () => {
+    const { game, session, o, npc } = talked();
+    // (An object with no name nor kind gets no alias: hiddenNames numbers only named ones.)
+    npc.name = '';
+    delete (npc as Partial<typeof npc>).role;
+    expect(talkTitle(game, session, o, true)).toBe('A hidden object');
+  });
+
+  it('one window: an object that can’t be found any more is “Pop-up slide”, never its saved name', () => {
+    // Removed in play (🗑 Remove).
+    const a = talked();
+    removeObject(a.game, a.session, a.npc.id);
+    expect(talkTitle(a.game, a.session, a.o, true)).toBe('Pop-up slide');
+    expect(talkTitle(a.game, a.session, a.o, false)).toBe('Secret Assassin');
+    // Taken off its screen (✎ Improvise).
+    const b = talked();
+    b.screen.slide.elements = b.screen.slide.elements.filter((e) => e.id !== b.npc.id);
+    expect(talkTitle(b.game, b.session, b.o, true)).toBe('Pop-up slide');
+    // Another world's, or no RPG round up.
+    const c = talked();
+    expect(talkTitle(c.game, c.session, { ...c.o, from: { world: 'elsewhere', el: c.npc.id } }, true)).toBe('Pop-up slide');
+    c.session.phase = 'board';
+    expect(talkTitle(c.game, c.session, c.o, true)).toBe('Pop-up slide');
+  });
+
+  it('a pop-up with no object (a plain Show a slide) keeps its own title, else “Pop-up slide”', () => {
+    const { game, session } = setup();
+    expect(talkTitle(game, session, {}, true)).toBe('Pop-up slide');
+    expect(talkTitle(game, session, { title: 'A sign' }, true)).toBe('A sign');
   });
 });

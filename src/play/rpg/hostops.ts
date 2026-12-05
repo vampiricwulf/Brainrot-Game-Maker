@@ -9,6 +9,7 @@ import {
   type Action,
   type Dir8,
   type Game,
+  type Id,
   type Position,
   type Screen,
   type ScreenRef,
@@ -466,6 +467,22 @@ export function hiddenNames(st: WorldState | undefined, screen: Screen, seen: Ob
 }
 
 /**
+ * The title the host panel draws over a pop-up (its box, and the heading over its steps). A 💬 Talk's is its object's
+ * name (`title`, from `from`). In one window the panel is on stream, so that name is never drawn while the object is
+ * name-secret (nameSecret): its alias there ("🙈 Hidden object 1", hiddenNames), else "A hidden object". Nor once the
+ * object can't be found (removed, or its round's world isn't up): whether it was secret can't be told, so "Pop-up slide".
+ * Masked when drawn, not when written, so a 👁 Show mid-pop-up brings its name back.
+ */
+export function talkTitle(game: Game, session: Session, o: { title?: string; from?: { world: Id; el: Id } }, oneWindow: boolean): string {
+  const plain = o.title ?? 'Pop-up slide';
+  if (!oneWindow || !o.from) return plain;
+  const found = objectAt(game, session, o.from.el);
+  if (!found || found.world.id !== o.from.world || found.st.objects[found.el.id]?.taken) return 'Pop-up slide';
+  if (!nameSecret(found.seen, found.st, found.screen, found.el)) return plain;
+  return hiddenNames(found.st, found.screen, found.seen).get(found.el.id) ?? 'A hidden object';
+}
+
+/**
  * Players sent to another screen go without the objects selected (they stay on their screen): what the toast adds,
  * "Sword stays on Start", "Sword & Gold pile stay on Start" ('' with none). One window never names a hidden one.
  */
@@ -637,6 +654,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     at: screen.id,
     offerCard: offerIn(session, `object:${el.id}`),
     hide: oneWindow,
+    owner: { world: world.id, el: el.id, name: title },
   };
   /**
    * An action's words: one window's (`quiet`) never name a secret object it reveals or hides, saying "a hidden object"
@@ -710,7 +728,10 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     acts.push({
       id: 'talk',
       label: '💬 Talk',
-      run: () => ((run.live.overlay = { kind: 'popup', nonce: newId(), slide: JSON.parse(JSON.stringify(dialogue)), title }), {}),
+      run: () => (
+        (run.live.overlay = { kind: 'popup', nonce: newId(), slide: JSON.parse(JSON.stringify(dialogue)), title, from: { world: world.id, el: el.id } }),
+        {}
+      ),
     });
   }
   if (role?.shop) {

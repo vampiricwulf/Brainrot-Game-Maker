@@ -10,6 +10,7 @@ import {
   type BoardGameState,
   type CardWho,
   type Game,
+  type Id,
   type ScoreAction,
   type Session,
   type Slide,
@@ -53,6 +54,8 @@ export interface RunContext {
   chosen?: string[];
   /** RPG rounds: the screen the object whose button it is stands on ("party" is the party standing there). */
   at?: string;
+  /** RPG rounds: the object whose button it is (a 💬 Talk's pop-up is titled with its name). */
+  owner?: { world: Id; el: Id; name: string };
   /**
    * Where a 🤫 card action's card is offered to the host (the host panel's offers, where only 📤 Send sends it).
    * Without it, a card action does nothing.

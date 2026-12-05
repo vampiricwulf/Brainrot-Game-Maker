@@ -1578,7 +1578,15 @@ async function hiddenLooks() {
                       { class: 'npc', stats: [{ name: 'Poison', value: 7 }], statsShown: true },
                       { secret: true, cover: { look: 'card' } },
                     ),
-                    shape('el_mist', 'Mist chest', 1300, 200, { class: 'interactable' }, { secret: true, cover: { look: 'blur' } }),
+                    // (Its 💬 Talk: the pop-up's title in the host panel, which one window puts on stream.)
+                    shape(
+                      'el_mist',
+                      'Mist chest',
+                      1300,
+                      200,
+                      { class: 'interactable', dialogue: { background: { color: '#223344' }, elements: [] } },
+                      { secret: true, cover: { look: 'blur' } },
+                    ),
                     // (Ann and Bob arrive well clear of both, so neither is under a click on them.)
                     shape('el_spawn', 'Arrival point', 860, 760, { class: 'spawn' }),
                   ],
@@ -1676,6 +1684,35 @@ async function hiddenLooks() {
     await until(async () => (await hereSays()).includes('👁 Secret Assassin'), 'a dice face’s Show the next hidden thing showed card 1');
     assert((await hereSays()).includes('🙈 Hidden object 2'), `and only card 1 (${await hereSays()})`);
     await until(async () => (await rpg.locator('.cover-card').count()) === 0, 'viewers see it, not its card');
+    // 💬 Talk on the hidden Mist chest (🫣 Peek on its card): the pop-up's box and the moment's heading (the stage's
+    // menu) call it “🙈 Hidden object 2”, never its name; 👁 Shown, both name it.
+    await hostPanelIn(p).locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 2', exact: true }).click();
+    const mist = p.getByRole('dialog', { name: 'Object: 🙈 Hidden object 2' });
+    await mist.getByRole('button', { name: '🫣 Peek', exact: true }).click();
+    await mist.getByRole('button', { name: '💬 Talk', exact: true }).click();
+    const popBox = p.locator('[data-tool-controls]');
+    await popBox.waitFor();
+    // (Peek off again: the card's own title and buttons go back behind the mask.)
+    await mist.getByRole('button', { name: '🫣 Peek', exact: true }).click();
+    const panelSays = async () => (await hostPanelIn(p).innerText()).replace(/\s+/g, ' ');
+    await stageBoxIn(p).click({ button: 'right', position: { x: 12, y: 12 } });
+    const momentLines = await menuLines(p);
+    await p.keyboard.press('Escape');
+    await openMenu(p).waitFor({ state: 'detached' });
+    assert(
+      (await popBox.innerText()).includes('🖼️ 🙈 Hidden object 2') &&
+        momentLines.includes('# 🖼️ 🙈 Hidden object 2') &&
+        !/mist/i.test(await panelSays()) &&
+        !momentLines.some((l) => /mist/i.test(l)),
+      `one window: 💬 Talk on a hidden object titles its pop-up “🙈 Hidden object 2”, in its box and the stage's menu, never its name (${(await popBox.innerText()).replace(/\s+/g, ' ')}; ${momentLines.join(' | ')})`,
+    );
+    await mist.getByRole('button', { name: '👁 Show to viewers' }).click();
+    await until(async () => (await popBox.innerText()).includes('🖼️ Mist chest'), '👁 Shown: the pop-up’s box names it');
+    await stageBoxIn(p).click({ button: 'right', position: { x: 12, y: 12 } });
+    const shownLines = await menuLines(p);
+    await p.keyboard.press('Escape');
+    await openMenu(p).waitFor({ state: 'detached' });
+    assert(shownLines.includes('# 🖼️ Mist chest'), `👁 Shown: the moment's heading names it (${shownLines.join(' | ')})`);
   } finally {
     await ctx.close();
   }
