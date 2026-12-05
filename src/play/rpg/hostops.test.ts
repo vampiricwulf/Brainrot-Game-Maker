@@ -1384,10 +1384,13 @@ describe('a 💬 Talk pop-up’s title in the host panel (talkTitle)', () => {
     expect(talkTitle(c.game, c.session, c.o, true)).toBe('Pop-up slide');
   });
 
-  it('a pop-up with no object (a plain Show a slide) keeps its own title, else “Pop-up slide”', () => {
+  it('a pop-up with no object (a plain Show a slide) is “Pop-up slide”; a Talk saved without its object is too, in one window', () => {
     const { game, session } = setup();
     expect(talkTitle(game, session, {}, true)).toBe('Pop-up slide');
-    expect(talkTitle(game, session, { title: 'A sign' }, true)).toBe('A sign');
+    expect(talkTitle(game, session, {}, false)).toBe('Pop-up slide');
+    // (Its object can't be told, so whether it's a secret can't either: two windows still show it.)
+    expect(talkTitle(game, session, { title: 'Secret Assassin' }, true)).toBe('Pop-up slide');
+    expect(talkTitle(game, session, { title: 'Secret Assassin' }, false)).toBe('Secret Assassin');
   });
 });
 

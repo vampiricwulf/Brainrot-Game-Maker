@@ -470,11 +470,13 @@ export function hiddenNames(st: WorldState | undefined, screen: Screen, seen: Ob
  * name (`title`, from `from`). In one window the panel is on stream, so that name is never drawn while the object is
  * name-secret (nameSecret): its alias there ("🙈 Hidden object 1", hiddenNames), else "A hidden object". Nor once the
  * object can't be found (removed, or its round's world isn't up): whether it was secret can't be told, so "Pop-up slide".
- * Masked when drawn, not when written, so a 👁 Show mid-pop-up brings its name back.
+ * Nor a title without `from` (only a 💬 Talk has one, and an older version wrote it without its object). Masked when
+ * drawn, not when written, so a 👁 Show mid-pop-up brings its name back.
  */
 export function talkTitle(game: Game, session: Session, o: { title?: string; from?: { world: Id; el: Id } }, oneWindow: boolean): string {
   const plain = o.title ?? 'Pop-up slide';
-  if (!oneWindow || !o.from) return plain;
+  if (!oneWindow) return plain;
+  if (!o.from) return 'Pop-up slide';
   const found = objectAt(game, session, o.from.el);
   if (!found || found.world.id !== o.from.world || found.st.objects[found.el.id]?.taken) return 'Pop-up slide';
   if (!nameSecret(found.seen, found.st, found.screen, found.el)) return plain;
