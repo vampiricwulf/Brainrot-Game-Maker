@@ -2101,11 +2101,18 @@ try {
   await page.getByText('Locked (you can still open it in play)').click();
   await page.locator('[data-hidden-in-play]').selectOption('gone');
   await page.getByRole('button', { name: '🚩 Arrival' }).click();
-  // A character selling from Shop 2: once that shop is deleted, its Shop box says so (not a blank box).
+  // A character whose 🛒 Open a shop button opens Shop 2: once that shop is deleted, the button's Shop box says so (not
+  // a blank box).
   await page.getByRole('button', { name: '◼ Shape ▾' }).click();
   await page.getByRole('button', { name: '▭ Rectangle' }).click();
   await page.getByLabel('Object class').selectOption('npc');
-  await page.getByLabel('Shop', { exact: true }).selectOption({ label: 'Shop 2' });
+  const objButtons = page.getByRole('list', { name: 'Buttons' });
+  await objButtons.locator('[data-add-action]').click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /🛒 Open a shop/ })
+    .click();
+  await objButtons.getByLabel('Shop', { exact: true }).selectOption({ label: 'Shop 2' });
   await page.getByRole('button', { name: '◀ Back to the map' }).click();
   await tokensTab.click();
   await page.getByRole('button', { name: 'Delete shop' }).nth(1).click();
@@ -2114,8 +2121,8 @@ try {
   await page.getByRole('button', { name: '✎ Edit screen' }).click();
   const canvasBox = await page.locator('.canvas').boundingBox();
   await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
-  const shopShown = await page.getByLabel('Shop', { exact: true }).locator('option:checked').innerText();
-  assert(shopShown === '⚠ Deleted shop — pick another', `a character's deleted shop says so (${shopShown})`);
+  const shopShown = await objButtons.getByLabel('Shop', { exact: true }).locator('option:checked').innerText();
+  assert(shopShown === '⚠ Deleted shop — pick another', `a character's 🛒 Open a shop button says its shop was deleted (${shopShown})`);
   await page.keyboard.press('Delete');
   await page.getByRole('button', { name: '◀ Back to the map' }).click();
 
@@ -2139,16 +2146,23 @@ try {
   );
   await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
   await roundTabsIn(page, { hasText: 'Adventure' }).click();
-  // A character's Shop box makes a shop right there, and says where shops are set up.
+  // A character's 🛒 Open a shop button: its Shop box makes a shop right there, named after the character, and says where
+  // shops are set up.
   await page.getByRole('button', { name: 'Screen Start' }).click();
   await page.getByRole('button', { name: '✎ Edit screen' }).click();
   await page.getByRole('button', { name: '🧙 Character' }).click();
   await page.getByPlaceholder('e.g. Old Man, Cave door').fill('Old Man');
-  assert((await page.locator('[data-shop-hint]').innerText()).includes('💠 Tokens & stats'), 'the Shop box says shops are set up in 💠 Tokens & stats');
-  await page.getByLabel('Shop', { exact: true }).selectOption({ label: '＋ New shop…' });
-  const madeShop = await page.getByLabel('Shop', { exact: true }).locator('option:checked').innerText();
+  await objButtons.locator('[data-add-action]').click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /🛒 Open a shop/ })
+    .click();
+  const shopHint = objButtons.locator('[data-shop-hint]');
+  assert((await shopHint.innerText()).includes('💠 Tokens & stats'), 'the Shop box says shops are set up in 💠 Tokens & stats');
+  await objButtons.getByLabel('Shop', { exact: true }).selectOption({ label: '＋ New shop…' });
+  const madeShop = await objButtons.getByLabel('Shop', { exact: true }).locator('option:checked').innerText();
   assert(
-    madeShop === 'Old Man’s shop' && (await page.locator('[data-shop-hint]').innerText()).includes('Made “Old Man’s shop”, selling all 2 tokens'),
+    madeShop === 'Old Man’s shop' && (await shopHint.innerText()).includes('Made “Old Man’s shop”, selling all 2 tokens'),
     `＋ New shop… makes one selling the tokens held like things (the Potion and the Hat), and picks it (${madeShop})`,
   );
   // The Layers list shows what an object is by its icon.
