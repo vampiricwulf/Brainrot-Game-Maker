@@ -8031,7 +8031,14 @@
       class="modal rules-modal"
       role="dialog"
       aria-label="Rules"
-      use:modal={{ esc: () => (showRules = false), enter: () => (showRules = false) }}
+      use:modal={{
+        // (Esc blurs the field first, so a mid-game field saved on its change, such as Points symbol, is saved.)
+        esc: () => {
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          showRules = false;
+        },
+        enter: () => (showRules = false),
+      }}
       use:scrollMore
     >
       <div class="row" data-head>

@@ -419,6 +419,23 @@ try {
   assert((await negative.isChecked()) !== wasNegative, 'and Ctrl+Shift+Z brings it back');
   await page.keyboard.press('Escape');
   await rulesDialog.waitFor({ state: 'detached' });
+  // Mid-game, Points symbol is saved once it's in (one step, not one a letter): Esc straight after typing still saves
+  // it, as a step Ctrl+Z takes back.
+  await page.getByRole('button', { name: '⚖ Rules' }).click();
+  const symbol = rulesDialog.getByLabel('Points symbol');
+  const wasSymbol = await symbol.inputValue();
+  await symbol.fill('ptz');
+  await page.keyboard.press('Escape');
+  await rulesDialog.waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+z');
+  await toastsIn(page, { hasText: 'Undid ⚖ Points symbol: “ptz”' }).waitFor();
+  await page.getByRole('button', { name: '⚖ Rules' }).click();
+  assert(
+    (await symbol.inputValue()) === wasSymbol,
+    'mid-game, a Points symbol typed and closed with Esc is saved, as one step Ctrl+Z takes back: “Undid ⚖ Points symbol: “ptz””',
+  );
+  await page.keyboard.press('Escape');
+  await rulesDialog.waitFor({ state: 'detached' });
 
   // ---------- Rematch keeps Bo's picture, and a roster edit then doesn't take it off the game ----------
   await page.waitForTimeout(450);
