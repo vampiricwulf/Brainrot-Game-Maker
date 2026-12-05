@@ -1046,11 +1046,20 @@ export function forgetGameParts(session: Session): void {
       return json;
     }
   };
+  // A step that kept only parts of the game (a setting changed, a board edited) now changes nothing: it goes, so Ctrl+Z
+  // doesn't say it undid it and use up a press.
+  const emptied = new Set<ActionEvent>();
   for (const e of [...(session.actionLog ?? []), ...(session.actionRedo ?? [])]) {
+    const was = e.before;
     e.before = strip(e.before) ?? e.before;
     if (e.after !== undefined) e.after = strip(e.after);
     // A clue closed before the edits isn't opened again as it was (its slides may have changed): only its tile comes back.
     delete e.closed;
+    if (was !== '{}' && e.before === '{}' && (e.after ?? '{}') === '{}' && !e.score?.length && !e.opened) emptied.add(e);
+  }
+  if (emptied.size) {
+    if (session.actionLog) session.actionLog = session.actionLog.filter((e) => !emptied.has(e));
+    if (session.actionRedo) session.actionRedo = session.actionRedo.filter((e) => !emptied.has(e));
   }
 }
 

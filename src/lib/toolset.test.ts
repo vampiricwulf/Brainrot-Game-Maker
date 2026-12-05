@@ -634,6 +634,21 @@ describe('Undo and Redo in play (the score log and the action log together)', ()
     // Resumed with the editor's edits: the steps forget them, as they forget the screens and boards.
     forgetGameParts(session);
     expect(session.actionLog!.flatMap((a) => settingParts(a))).toEqual([]);
+    // A step that only changed a setting now changes nothing, so it goes: Ctrl+Z never says it undid it.
+    expect(session.actionLog).toEqual([]);
+    expect(undoAction(session, game)).toBeNull();
+    expect(game.settings.allowNegativeScores).toBe(!neg);
+  });
+
+  it('after the edits, keeps a step that still puts something back (a token) and drops one that only changed a setting', () => {
+    const { game, session } = setup();
+    const hp = game.statFields![0];
+    logged(session, 'Ann hurt', () => addStat(game, session, 'a', hp, -1), game);
+    logged(session, '⚖ Allow negative scores', () => (game.settings.allowNegativeScores = !game.settings.allowNegativeScores), game);
+    undoAction(session, game);
+    forgetGameParts(session);
+    expect(session.actionLog!.map((a) => a.text)).toEqual(['Ann hurt']);
+    expect(session.actionRedo).toEqual([]);
   });
 
   it('puts a setting back as it was: one set to none (null) is not one left out', () => {
